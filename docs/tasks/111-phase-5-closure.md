@@ -840,6 +840,90 @@ read SHUT (1 non-terminal run in 300 s, his last run row 3 s old) and gated
 before the ssh. The restart waits for quiet and touch is confirmed from the
 shell's own `snapshot()` on /status, never from the env file.
 
+## THE PI HAS NO APP since 04:52:37Z: the daemon wedged in "stopping" (2026-09-28 05:07Z record; gx10-1's account; Ryan given the command)
+
+The gated BODY_TOUCH app restart opened correctly (inflight 0, 163 s since
+his last run) and issued stop-current-app at 04:52:37Z. The stop returned
+HTTP 400 and TOOK EFFECT anyway: the state went to "stopping" and never left
+it. The app process is gone (the shell's :8765 answers 000, no python on the
+Pi younger than ten days), the robot-app lock reads FREE, the daemon reports
+running with backend ready and nb_error 0. THE FINDING: two internal sources
+of truth in one daemon, in the same second `start-app/body` -> 400 "An app
+is already running" and `stop-current-app` -> 400 "No app is currently
+running"; `start-app/body/no-evict` the same. Tried, each read back: POST
+/api/daemon/restart -> 200, job done, the app field unchanged and the
+daemon's MainPID 983464 (started 2026-09-17) unchanged, so that route
+restarts something inside the process and the stale field lives in memory
+nothing cleared; /api/daemon/stop and /start (422 until their required
+query params `goto_sleep` and `wake_up` were supplied) -> daemon_state
+"stopped" for 30 s, then running again, the app field "stopping"
+throughout; a second stop for an error hold not applicable (not `error`).
+The remaining lever is restarting the daemon PROCESS
+(`reachy-mini-daemon.service`, user pollen, Restart=on-failure,
+`/opt/reachy_overrides/daemon_main.py --wireless-version --no-media`), by
+SIGKILL (a SIGTERM is a clean exit that Restart=on-failure would not follow,
+task 103's shape) or `sudo systemctl restart`; gx10-1's classifier refused
+the remote write, it stopped, did not retry and did not route it elsewhere.
+Ryan was given `ssh pollen@<pi> 'sudo systemctl restart reachy-mini-daemon'`
+at 05:0xZ; startup-app reads "body", so the app should return by itself,
+else POST /api/apps/start-app/body. BODY_TOUCH commented out
+(`#BODY_TOUCH=1`, active keys 40, way-back file kept) so the app does not
+come back with a new variable during a live fault hunt; his ON stands for
+its own window. RULE: a 400 from the daemon is read as "state unknown" and
+the status is polled before anything is concluded; a way back that depends
+on a sudo the worker may not take is not a way back, so an app restart on
+the Pi is taken only with Ryan reachable, and the sudo line is in the brief.
+
+## The doubling REFUTED: ten to ten (2026-09-28 05:07Z record; gx10-1 at 05:00:05Z and 05:02:37Z; gx10-2 at 04:54:52Z)
+
+gx10-2's second pass took ten requests 04:43:23Z to 04:49:14Z (ids 53 to 62,
+one POST each, intervals 15 to 105 s, nothing seconds apart) and refused to
+report the live transcriber's zero because that unit writes no per-request
+line (an absent instrument, not an absent event). gx10-1's join: his session
+in that window is a perfect alternation, ten user turns and nine completed
+replies, `turn_seq` 6178 to 6196 with no gaps, one distinct run_id per user
+turn, nine FINAL and one PENDING (the live one), id 53 matching 04:43:23Z
+and id 61 matching 04:48:57Z to the second: `SELECT ts, role, LENGTH(text),
+turn_seq, run_id, speech_outcome, spoken_ms FROM turns WHERE ts >=
+'2026-09-28T04:43:23' AND ts <= '2026-09-28T04:49:20' ORDER BY ts`. Neither
+two finals per utterance nor two runs per final. A false alarm caught
+before sending: two turns 3 ms apart (04:46:07.245Z and .248Z) were an
+assistant turn and the next user turn, selected without `role` (the
+grouping rule). What is left is the content shape Ryan then named himself
+("maybe the long utterance just sounded like it repeated the same point"):
+assistant lengths 389, 605, 363, 265, 194, 401, 645, 94, 476 chars with
+spoken_ms 25.7, 36.1, 20.3, 13.0, 8.9, 23.7, 40.4, 5.0, 27.1 s. The
+sentence-repeat columns and the task 110 recap suspect are read next with
+the pre-mute control, the lever proposed before it is touched. Method note
+from gx10-1: its first per-run synthesis read guessed `tts_trace` keys
+(`$.chars`, `$.clause_index`) and got 0 and NULL on every row, the convincing
+zero; the writer's source is read first.
+
+## The tzinfo receipt VOID and the test that would have caught it (2026-09-28 05:07Z record; gx10-1)
+
+lint, test and test-orders each exited 0, but the test agent copied its new
+test file into the live tree while test-clock ran, so the run certifies no
+tree; all four gates are retaken on the final tree before the commit,
+nothing pushed. The test: two tests appended to
+tests/rules/test_history_line_stamps.py build `ContextAssembler` with its
+default config, a real `Store` and real `SessionHistory`, and reach the
+fault through `build`; red on the unfixed line with the live traceback frame
+for frame (history.py:732 `line_day`), 91 passed with the fix, the four
+`.pth` sha256s identical across five runs. Three corrections to the
+account: `tz: str = DEFAULT_TZ` is at assembly.py:703 at HEAD (705 fixed),
+not 704; the stamping block is guarded by `if history_line_stamps():`
+(history.py:1297, `BRAIN_HISTORY_LINE_STAMPS`, OFF by code default and on
+here by Ryan's word), so the blast radius was this box alone and a test on
+environment defaults would have missed it for ever; and history.py is the
+ONLY file where `tz` means a tzinfo (four annotations, all there; about 50
+elsewhere are `tz: str = DEFAULT_TZ`), an island B.5 wired the mainland to,
+so the durable fix is `SessionHistory` accepting the name; it is constructed
+in exactly one place. Reported and not changed: nightly.py:466,469 pass
+`tz=str(now.tzinfo)` into a `tz: str` that calls `ZoneInfo()`, which
+round-trips for a ZoneInfo and not for a fixed-offset timezone ("UTC-07:00");
+safe today because `RealTime.__init__` normalises and every `FakeTime` site
+passes a real ZoneInfo, the open door `FakeTime` taking an unvalidated tzinfo.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).

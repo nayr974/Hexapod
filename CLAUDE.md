@@ -1274,6 +1274,27 @@ other worker's box; a brief names the box it is for.
   the 04:18Z start read superseded-merge x4 and barge_in x2, a person
   talking fast into a robot already answering, and the same six rows in
   `runs` are the shape a dropped connection would leave.
+  And a 400 from the daemon is "state unknown", never "nothing happened":
+  on 2026-09-28 04:52:37Z `stop-current-app` answered 400 and took effect,
+  the app died and the daemon's field stuck at "stopping" for good, with
+  `start-app` saying "already running" and `stop-current-app` saying "no
+  app" in the same second (two sources of truth inside one daemon);
+  `/api/daemon/restart` (200, restarts inside the process, MainPID
+  unchanged) and a `stop?goto_sleep=false` / `start?wake_up=true` cycle
+  left the field as it was; the only lever is the daemon PROCESS, `sudo
+  systemctl restart reachy-mini-daemon` on the Pi, which the worker's
+  classifier refused and Ryan ran (task 111, gx10-1; the robot without an
+  app from 04:52:37Z). An app restart on the Pi is taken only while Ryan
+  is reachable, its brief carries that sudo line as the way back, and the
+  status is polled after every daemon answer, 400 included.
+  And a test of a guarded path sets the GUARD the robot runs with: the
+  tzinfo fault sat behind `if history_line_stamps():`, off by code default
+  and on by Ryan's word on gx10-1 alone, so a test built on environment
+  defaults would have missed it for ever (the pipeline-default rule again,
+  from the other side). And a module that is the only place a name means a
+  different type (history.py: `tz` is a tzinfo in four annotations there
+  and a zone name in about fifty elsewhere) is an island; the fix is the
+  island taking the mainland's type, not the one caller converting.
 - The quiet gate before a publish is the direct read, not the proxy.
   "No non-terminal run" is the gate; "five minutes since the last
   turn" is its proxy for when the direct read is unavailable, and a

@@ -101,6 +101,27 @@ about a minute, done by gx10-1.
 **Action:** the env line is written with its way back saved first; it takes
 effect at the next app restart, which waits for a pause in your conversation,
 and gx10-1 confirms touch from the running app, not the file.
+**2026-09-28 05:0xZ:** the restart that would have turned it on wedged the Pi's
+app manager (entry 18); the line is commented out again so the app does not
+come back with a new setting mid-fault. Your ON stands; it goes on in its own
+window once the robot is back and the long replies are understood.
+
+### 18. The Pi's app manager needs a sudo restart only you can run
+**What:** since 04:52:37Z the robot has had no app. The manager on the Pi
+thinks the app is still "stopping", refuses to start it, and none of its own
+routes clear the state. The one fix is restarting the manager's service with
+sudo, which the brain box's Claude session is not allowed to do. gx10-1 gave
+you the line at 05:0xZ:
+
+    ssh pollen@<the Pi> 'sudo systemctl restart reachy-mini-daemon'
+
+The startup app is `body`, so the robot should return by itself; if not,
+gx10-1 starts it through the manager's route. **Afterwards:** whether a
+standing permission for that one sudo line in gx10-1's session is something
+you want, so the next wedge does not wait on you; otherwise every Pi app
+restart is taken only while you are reachable.
+
+## Answered
 
 ## Answered
 
