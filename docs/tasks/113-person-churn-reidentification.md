@@ -1682,6 +1682,38 @@ window; caught by repeated timestamps, redone against `tail -8000` (today's
 the day, this one a quantitative memory claim from four other days' data made
 while retracting a memory claim.
 
+## B.6 LIVE: perception restarted 17:32:26Z on cfcf9ca1 (2026-09-28 17:35Z record; gx10-1's step line); the replay flake an open finding; a gate task for the list
+
+Gate in the same call as the restart: quiet gate OPEN (four clauses) with
+state.mute beside them (true, brain.body, 12:20:18.466Z), git status 0 dirty,
+union gate OPEN. New MainPID 353372, CHILD 353384 (was 3455919), started
+17:32:25. THE TEN SWALLOW SITES READ ZERO by the both-halves query (`SELECT
+source, json_extract(json,'$.site'), COUNT(*) FROM ledger WHERE
+json_extract(json,'$.event')='swallowed_exception' AND ts >
+'2026-09-28T17:32:27.831' GROUP BY 1,2` -> empty), a zero from keys that
+exist. mint_withheld 0 and rung_departures_dropped 0 present (continuity).
+First rows bounded by tick_started: tick_started 17:32:27.831Z,
+objects.rehydrated .974Z, gist_call 28.292Z, sev_call 33.000Z, tick_summary
+17:33:27.864Z; nothing missing. First-minute WARNING/ERROR 0. THE RECEIPT AND
+THE FLAKE TOGETHER: cfcf9ca1 lint 0, test EXIT 2, test-orders 0, test-clock 0
+(5 artefacts per offset), rc_all=1; one SIGSEGV in seven full-suite runs of
+that replay under load, then one named re-run of the failed gate, 6,789
+passed EXIT 0 at 17:32:09Z, one in eight; the restart taken on a green of the
+gate that had been red, not on a judgement that the red did not matter; the
+receipt's record still says test EXIT 2. NO CAUSE: memory and driver
+eliminated by the memwatch; the CUDA-context race a candidate. gx10-2's zero
+is NOT a second sample (`ModuleNotFoundError: No module named 'nvidia'`; its
+suite creates no CUDA context), handed over as a sentence rather than a
+number. TASK FOR THE LIST (gx10-2's idea, not taken while diagnosing inside
+the gate): the replay gate captures stderr to a file and asserts its LENGTH
+against the known-healthy value instead of printing a 3,000-char tail;
+healthy stderr is a fixed string, five captures all 826 bytes, sha256
+763a40a4588f6103, under nvidia-nvimgcodec-cu13 0.9.0.20,
+opencv-python-headless 5.0.0.93, tensorrt 11.3.0.99, cuda-python 13.4.1,
+driver 580.173.02, kernel 6.17.0-1032-nvidia; "826 -> N bytes" would have
+announced the segfault at once. Ryan still has not clicked (three reads).
+gx10-2 told to push B.7.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence

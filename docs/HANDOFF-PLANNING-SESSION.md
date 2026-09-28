@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 17:35Z: B.6 LIVE, perception restarted 17:32:26Z on cfcf9ca1 (child 353384; the ten swallow sites read zero by the both-halves query; first rows and first-minute count clean); the restart taken on a named green re-run of the gate that had been red, the receipt's EXIT 2 kept in the record; the replay SIGSEGV an open finding, one in eight under load, no cause; task for the list: the replay gate asserts its stderr length against the 826-byte healthy baseline (provenance recorded). gx10-2 cleared to push B.7. Ryan still muted
+
 ## 2026-09-28 16:52Z: gx10-1 retracted its memory explanation for the replay SIGSEGV from the memwatch record (the passing run had less available and a higher driver peak than the failing one); no established cause; the three orders decide. A dateless memwatch grep matched five days at once, caught, now a CLAUDE.md line (window a dateless log by position before a time pattern). My message said the line was in CLAUDE.md one commit early again (anchor fault); landed here
 
 ## 2026-09-28 16:48Z: B.6's receipt RED on gx10-1, perception not restarted: one replay SIGSEGV'd (exit 139, "Failed to retain CUDA primary context") under whole-tree load with 13 GiB available beside the engine; the other sequence and a standalone re-run passed; not called transient on one sample; test-orders' three more runs decide; if it recurs the replay gate itself needs to run serially. B.7 held
