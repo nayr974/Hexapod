@@ -1545,6 +1545,20 @@ deployed; touch_hz is staged and imported by no unit. A red is fixed forward
 on origin, never rewritten. gx10-1 told before any restart on that hash. The
 habit from it: the incoming-code check is its own call, read, then the push
 is another; or the chain gates on an exit code, never a printed listing.
+VERDICT (2026-09-28 13:28Z): GREEN on eed975e9 exactly: lint clean, shadow-lint 482
+tracked files; test-orders 3 x 6,771 (369.73 / 370.20 / 372.91 s), 0
+anchored FAILED or ERROR, EXIT 0 at 13:26:34Z; 6,771 = 6,753 + gx10-1's 18
+new tests and the lint population 481 -> 482 with its new test file, two
+independent signs the run covered the union. The crossing cost no defect and
+still cost the guarantee: nineteen minutes of a union nobody had run. The
+receipt certifies eed975e9, not the tip (d83eff8d is docs and CLAUDE.md, no
+code in the range). Results 113 section 16b already carries Part C's
+after-read plan item for item (the churn_metric.py command with --days 7
+--base-rate 0.1940; 73 of 387 beside the raw 75 and the all-time 197 of
+1,187; the two predictions moving different columns; the max(ts) rule; the
+presence-driven clock from the 08:34:09Z restart on 17535b0b with the
+earliest valid read 2026-10-05T08:34:09Z; corrected in fc1f18d1 from
+5fffb4a4, the hash the guard was pushed on before any restart existed).
 
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
