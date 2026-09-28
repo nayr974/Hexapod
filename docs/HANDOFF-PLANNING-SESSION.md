@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 14:45Z: perception-side swallow row: AST census 79 handlers, 74 swallow, 28 invisible in the deployed log (25 silent, 3 debug); first set of eight chosen by a stated criterion (decides a tick or stage, invisible in the log); design held to gx10-1's with the event name duplicated by contract and the equality test driven red; approved; results 113
+
 ## 2026-09-28 14:43Z: the four worktrees REMOVED 13:39:50Z (4 of 4, cwd checks per call, 396M freed, /dev/shm 415M used); the DO NOT APPLY README at 07ec94c9. The union gate gx10-1 built after its own miss fired for real on gx10-2's touch_hz arrival and refused the push, receipt retaken on df164ae4; two commits held for its green. My check-in mis-stated its last message time (13:47Z, not 13:35Z)
 
 ## 2026-09-28 14:40Z: check-in: both boxes an hour quiet. gx10-1 nudged for the four worktrees' removal step line, the results 111 section with the DO NOT APPLY note, and 52fdbc0c's push. gx10-2 given the next task: the PERCEPTION-side swallow row, counterpart of gateway `swallowed_exception` (2d62f8f2), same seven keys, source perception, a census of perception's swallowing handlers first, tests through the real handlers red first, registered in row_keys and store.md; built on gx10-2, landed by gx10-1 with the next perception restart

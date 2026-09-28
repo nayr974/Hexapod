@@ -1560,6 +1560,34 @@ presence-driven clock from the 08:34:09Z restart on 17535b0b with the
 earliest valid read 2026-10-05T08:34:09Z; corrected in fc1f18d1 from
 5fffb4a4, the hash the guard was pushed on before any restart existed).
 
+## The perception-side swallow row: census done, first set chosen by a stated criterion (2026-09-28 14:45Z record; gx10-2; results 113, not a new number)
+
+Census from the AST, not grep (a text match cannot see a `raise` three lines
+down): 79 except-Exception handlers in perception/src/perception/; 5
+re-raise; 74 SWALLOW, of which 25 SILENT (no log call), 36 warning, 10
+exception, 3 debug. THE FINDING: 28 of 74 swallow with nothing reaching the
+deployed log (the unit does not emit debug), the tzinfo shape. CRITERION for
+the first set, stated before the pick: swallows, protects a tick or a stage
+rather than a tool or a probe, and is invisible in the deployed log. Eight
+sites: gist.busy :555 and :574 (silent; returns BUSY on an unreadable store,
+so the gist stage silently does not run); gist._speech_busy :1058 (silent);
+gist._room_active :1281 (silent; return True on any failure);
+ingest_head.idle :1171 and :1185 (silent; returns not-idle, a gate);
+ingest_head.fetch :641 (silent; drops the frame, returns ERROR);
+room.frame_luma :399 (debug only). Each DECIDES something, which is why they
+beat the other twenty (a None a caller can see against a stage that quietly
+stops and looks like a quiet room). Design held to gx10-1's: event
+`swallowed_exception`, seven keys, `source: perception`, since_start_s from
+the perception child's own start, class and sha8 never the message, the
+write outside the handler's try with ERROR on failure. Perception may not
+import brain (row_keys.py's header), so the event name is duplicated by
+contract as the speech-onset keys are, with tests/rules/test_row_keys.py:483's
+precedent holding the copies equal, driven red by changing one copy. Tests
+through the real handlers red first; live tree on gx10-2; incoming-code
+check as its own call; the hash to gx10-1 for the next perception restart.
+The full 74-row census goes into results 113 beside the eight. APPROVED as
+designed.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
