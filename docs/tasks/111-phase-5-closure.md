@@ -1199,6 +1199,25 @@ and shows the hour deciding instead, red first; it lands after B.3/B.4 and
 E.8, and the constant's name and the query that reads today's rows-per-minute
 go into results 113 so the horizon can be re-read after the guard.
 
+## Entry 19 RULED by Ryan: content, not tags (2026-09-28 07:24Z)
+
+Ryan: "the emotion tags have nothing to do with that concern, the concern is
+with the content of the reply. I think it just needs to be directed to be
+terse and not repeat itself". The emotion-tag clauses (AGENTS.md:50 and
+:66) are NOT touched; the density finding stays in the record as measured
+and unacted. The lever is a CONTENT directive: the prompt tells the model to
+be terse and never to restate, summarise or re-ask in the same reply a point
+it has already made, and AGENTS.md:46's "one plain sentence, then stop"
+paragraph is placed so the tag clauses no longer read as contradicting it
+(the tag mandate is about the opening token, not the number of beats). The
+CURIOSITIES.md sentence at :102 comes out in the same patch. Landing: the
+prompt-landing sequence with the patch under bench/111, gated brain
+restart, step line with the boot-first-rows read. After-read on his turns:
+spoken chars median and the p25 floor against A (194 / 132) and B (103),
+and, since the bookend re-ask is semantic, his own ear; the emotion-tag
+density is read too, as a column and not a lever, so the record shows
+whether content alone moved the length.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).

@@ -153,6 +153,15 @@ about how the robot sounds:** fewer tags means less emotive range per reply,
 which you have ranked first for the voice. Also in the same landing: the
 prompt tells the robot about a file `CURIOSITIES.md` that does not exist,
 which can only make it invent; that line comes out regardless.
+**Ryan, 2026-09-28 06:5xZ:** "the emotion tags have nothing to do with that
+concern, the concern is with the content of the reply. I think it just needs
+to be directed to be terse and not repeat itself"
+**Action:** the emotion-tag instructions are left exactly as they are. The
+prompt gets a direct instruction to be terse and not restate a point it has
+already made in the same reply, and the existing "one plain sentence, then
+stop" paragraph is put where nothing four lines later contradicts it. The
+missing-file line comes out in the same change. One restart, then the reply
+length is read again on your turns.
 
 ## Answered
 

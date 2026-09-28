@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 07:24Z: ENTRY 19 RULED by Ryan: "the emotion tags have nothing to do with that concern, the concern is with the content of the reply ... directed to be terse and not repeat itself". Tags untouched; the prompt gains a terse-and-no-restatement directive with the one-sentence paragraph placed so nothing contradicts it; CURIOSITIES.md line out; one gated brain restart; after-read on his turns by spoken-chars median and his ear, tag density kept as a column
+
 ## 2026-09-28 06:49Z: R2 and E.8 on origin at 25cd9579 and 3765d651 (gx10-2, 6,743 x 3 orders green; hashes rewritten by the rebase, the old ones do not exist); gx10-1 runs the replays on 25cd9579 and its green lands B.3/B.4, then the tzinfo push and the perception restart. CLAUDE.md: a receipt names the gates that skipped on it. 16b's seven-day clock has not started under the mute
 
 ## 2026-09-28 06:46Z: union receipt final on gx10-1 (rc_all=1; the whole red is R2; test-clock's "calendar finding" label on the replays is a mislabel, the unshifted run discriminates; CLAUDE.md). Ryan MUTED the robot at 05:18:56Z, five minutes after pasting the long reply; entry 19 may be why it is silent, told him. A muted mic is a fifth free zero for the quiet gate (CLAUDE.md). No touch event has ever reached the ledger; frames_sent is the tap's discriminator. d9ef02e6 not yet on origin at 06:34Z
