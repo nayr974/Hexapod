@@ -1208,6 +1208,35 @@ Ryan's ruling ("last seen") is unaffected; the age goes in the tool's reply
 and the LOOK log line, which today prints yaw, frame, head yaw and pose age
 and never last_bearing_age_s.
 
+## B.3 and B.4 ON ORIGIN (2026-09-28 05:53Z record; gx10-2's step line 05:52:06Z): f42e14a0 (B.3), 5fffb4a4 (B.4); gx10-1 restarts perception on 5fffb4a4
+
+One green union receipt on a clean tree after B.4's commit and before the
+push: lint clean, shadow_lint 481 tracked files; test 6,736 passed, 25
+skipped, 1 xfailed; test-orders 3 orders of 6,736 (372.47 / 368.99 / 369.15
+s), 0 anchored FAILED or ERROR, EXIT 0 at 05:50:32Z, log
+~/bench-archive/113/b34_union_orders_20260928T053156Z.log, run as a
+transient --user service and read from its log. The receipt survives the
+rebase because the pull brought 16 commits touching CLAUDE.md and five docs
+files and no code (`git diff --name-only HEAD...origin/main | grep -v
+'^docs/'` returned CLAUDE.md alone). Both hashes verified
+`merge-base --is-ancestor` on origin/main by both sessions. For gx10-1's
+step line: the boot's own first rows and the first-minute WARNING/ERROR
+counts against the previous boot (the first perception publish under that
+rule); the after-read is the churn metric's RESIDUAL column against section
+16a's 73 of 387, never the raw. E.8 SHRINKS: the premise is refuted by a
+test that predates the report
+(tests/contract/test_console_perception_views.py::test_when_every_instance_has_decayed_the_durable_row_still_answers,
+passing: found True, located false, bearing_conf 0.775 undecayed); there is
+no LLM-facing look tool (tools/registry.py has none; tools/camera.py's
+"look" is the describe), so the route already reports the age and the only
+surface missing it is look.py's log line. E.8 is the log line, the cap and
+the tests. The cap goes in look.py, not object_bearing, because the route is
+the Pi's surface too (task 111 D.1/D.6) and capping there would change the
+Pi to fix the brain; the constant is 3600 s, bounded from below by task 34's
+written decision ("what a [LOOK:desk] an hour later has to work from",
+asserted by a green test), the smallest cap that breaks no promise already
+made, marked unmeasured and Ryan's to move.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
