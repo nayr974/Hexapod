@@ -91,7 +91,22 @@ def _match(label: str, score: float, *, gap: float | None = None) -> Match:
                  gap=gap)
 
 
-def face(x: float = 100.0, *, emb, label: str | None = None,
+#: TASK 113 B.3: A PERSON MOVES AND A PHOTOGRAPH DOES NOT. Ryan ruled the mint
+#: guard on 2026-09-28, so a face that never moves four pixels gets no pid, and a
+#: fixture has to say which it means. Every person fixture in this tree used to
+#: hold one bbox for a whole visit -- 39 tests failed the moment the guard landed,
+#: all of them a person standing like a photograph, because nothing before this
+#: cared whether a face moved.
+MOVE_PX_PER_TICK = 3.0
+
+
+def moving_face(*args, tick_n: int = 0, **kw):
+    """A person: the bbox advances `MOVE_PX_PER_TICK` per tick."""
+    return still_face(*args, **{**kw, "x": kw.get("x", 100.0)
+                                      + MOVE_PX_PER_TICK * tick_n})
+
+
+def still_face(x: float = 100.0, *, emb, label: str | None = None,
          cos: float = 0.62) -> Face:
     """One detected, identifiable face, matched by the gallery or not.
 
@@ -129,13 +144,23 @@ def _rig(gallery: Gallery | None = None):
     return PersonsStage(faces, clock=lambda: clock[0]), faces, clock
 
 
-def _run(stage, faces, clock, frames, seconds: float) -> None:
+def _run(stage, faces, clock, frames, seconds: float, *,
+         from_tick: int = 0) -> int:
+    """`frames` is a list, or a CALLABLE taking the tick number (task 113 B.3).
+
+    A moving person needs the callable: the list form re-shows one `Face` object
+    every tick, so the bbox never moves and the mint guard refuses the pid. The
+    return value is the next tick, for a second `_run` on the same person.
+    """
     end = clock[0] + seconds
+    n = from_tick
     while clock[0] < end:
-        faces.see(frames)
+        faces.see(frames(n) if callable(frames) else frames)
         stage.assign_stage(None)
         stage.update_stage(None)
         clock[0] += TICK
+        n += 1
+    return n
 
 
 def _dwell_kinds(stage) -> list[str]:
@@ -217,7 +242,7 @@ def test_a_named_face_dwelling_past_twenty_seconds_is_never_asked_who_it_is():
     """
     gallery = Gallery(people={"id:Ryan": [RYAN]}, labels={"id:Ryan": "Ryan"})
     stage, faces, clock = _rig(gallery)
-    _run(stage, faces, clock, [face(emb=RYAN, label="Ryan")],
+    _run(stage, faces, clock, lambda n: [moving_face(emb=RYAN, label="Ryan", tick_n=n)],
          ANON_WAKE_DWELL_S + 4.0)
 
     live = stage.tracker.live()
@@ -238,7 +263,8 @@ def test_an_unnamed_face_at_the_same_dwell_still_wakes_exactly_once():
     """THE CONTROL, on the same rig for the same time: rules 5's "one wake per
     person" is untouched for the people it is for."""
     stage, faces, clock = _rig()
-    _run(stage, faces, clock, [face(emb=STRANGER)], ANON_WAKE_DWELL_S + 4.0)
+    _run(stage, faces, clock, 
+             lambda n: [moving_face(emb=STRANGER, tick_n=n)], ANON_WAKE_DWELL_S + 4.0)
 
     live = stage.tracker.live()
     assert [t.label for t in live] == [None]
@@ -249,7 +275,7 @@ def test_an_unnamed_face_at_the_same_dwell_still_wakes_exactly_once():
 
     # and it does not fire a second time while they stand there
     stage.pending_wakes.clear()
-    _run(stage, faces, clock, [face(emb=STRANGER)], 10.0)
+    _run(stage, faces, clock, lambda n: [moving_face(emb=STRANGER, tick_n=n)], 10.0)
     assert _dwell_kinds(stage) == []
 
 
@@ -263,7 +289,7 @@ def test_the_restart_window_shape_a_re_mint_folded_onto_the_canonical_pid():
     gallery = Gallery(people={"id:Ryan": [RYAN]}, labels={"id:Ryan": "Ryan"},
                       pids={"id:Ryan": "450ed9"})
     stage, faces, clock = _rig(gallery)
-    _run(stage, faces, clock, [face(emb=RYAN, label="Ryan")],
+    _run(stage, faces, clock, lambda n: [moving_face(emb=RYAN, label="Ryan", tick_n=n)],
          ANON_WAKE_DWELL_S + 4.0)
 
     assert stage.tracker.live()[0].pid == "450ed9", (

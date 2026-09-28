@@ -45,6 +45,7 @@ from perception.people import (
     PeopleModel,
     PersonsStage,
     entity_key,
+    may_mint_for,
 )
 from perception.persistence import (
     IN_VIEW_GRACE_S,
@@ -137,6 +138,22 @@ A_ISH = unit(0.95, 0.32, 0, 0, 0, 0, 0, 0)     # cos ~0.948 with A
 #: was to soften the tracker with `getattr(det.match, "gap", None)`, which would
 #: have let the NEXT divergence pass in silence. Building it from the real class
 #: makes that impossible: a field added to `Match` is a field this fixture has.
+#: TASK 113 B.3: AN OBSERVATION AS `PeopleModel.tick` BUILDS ONE.
+#:
+#: `may_mint` is derived from a track STATUS through the product's own
+#: `may_mint_for`, never written as a literal here. A fixture that said
+#: `may_mint=True` would be asserting a fact about a track it does not have, and
+#: would go on asserting it after the product's rule changed -- the eight
+#: hand-written `Match` stubs of task 112 C.13, in a predicate instead of a type.
+#:
+#: The default status is `unknown_stable`: these tests drive the ledger's mint
+#: ARITHMETIC (eight hits in five seconds, the clustering, the hysteresis bar),
+#: and their subject is a face that has already been seen to move. A phantom case
+#: passes `status=STATUS_IDENTIFYING` and says so.
+def obs(key: str, embedding, *, status: str = STATUS_UNKNOWN_STABLE, **kw):
+    return Observation(key, embedding, may_mint=may_mint_for(status), **kw)
+
+
 def _match(label: str, score: float, *, gap: float | None = None) -> Match:
     return Match(label=label, key=label, score=score, best=score, n_compared=1,
                  gap=gap)
@@ -620,10 +637,10 @@ def test_eight_hits_in_five_seconds_mint_a_person_and_the_id_survives():
     downstream key ... stays continuous across the mint boundary"."""
     ledger = AnonLedger()
     t = 1000.0
-    first = ledger.assign_tick([Observation("t1", A)], t)["t1"]
+    first = ledger.assign_tick([obs("t1", A)], t)["t1"]
     for _ in range(MINT_FRAMES - 1):
         t += TICK
-        token = ledger.assign_tick([Observation("t1", A)], t)["t1"]
+        token = ledger.assign_tick([obs("t1", A)], t)["t1"]
     assert token == first                       # the id never changed
     assert token in ledger.persons
     assert ledger.minted == 1
@@ -637,7 +654,7 @@ def test_an_empty_tick_clears_the_live_tokens():
     ledger = AnonLedger()
     t = 1000.0
     for _ in range(MINT_FRAMES):
-        ledger.assign_tick([Observation("t1", A)], t)
+        ledger.assign_tick([obs("t1", A)], t)
         t += TICK
     assert ledger.unknown_count == 1
     ledger.assign_tick([], t + TICK)
@@ -649,11 +666,11 @@ def test_one_wake_per_person_at_twenty_seconds_of_dwell_and_only_once():
     ledger = AnonLedger()
     t = 1000.0
     while t < 1000.0 + ANON_WAKE_DWELL_S - 1.0:
-        ledger.assign_tick([Observation("t1", A)], t)
+        ledger.assign_tick([obs("t1", A)], t)
         assert ledger.due_wakes(t) == []
         t += TICK
     while t < 1000.0 + ANON_WAKE_DWELL_S + 1.0:
-        ledger.assign_tick([Observation("t1", A)], t)
+        ledger.assign_tick([obs("t1", A)], t)
         t += TICK
     wakes = ledger.due_wakes(t)
     assert len(wakes) == 1 and wakes[0].kind == f"unknown:{wakes[0].pid}:dwell"
@@ -661,7 +678,7 @@ def test_one_wake_per_person_at_twenty_seconds_of_dwell_and_only_once():
     assert ledger.due_wakes(t) == []
     # and a track fork does not fire a second one: the wake is keyed on the pid
     t += TICK
-    ledger.assign_tick([Observation("a-brand-new-track-id", A)], t)
+    ledger.assign_tick([obs("a-brand-new-track-id", A)], t)
     assert ledger.due_wakes(t) == []
 
 
@@ -670,7 +687,7 @@ def test_a_wake_only_fires_for_a_person_who_is_still_in_the_room():
     ledger = AnonLedger()
     t = 1000.0
     while t < 1000.0 + ANON_WAKE_DWELL_S + 1.0:
-        ledger.assign_tick([Observation("t1", A)], t)
+        ledger.assign_tick([obs("t1", A)], t)
         t += TICK
     ledger.assign_tick([], t)              # they left before 20 s was noticed
     assert ledger.due_wakes(t) == []
@@ -680,11 +697,11 @@ def test_a_gap_over_five_seconds_restarts_the_visit():
     ledger = AnonLedger()
     t = 1000.0
     for _ in range(MINT_FRAMES):
-        ledger.assign_tick([Observation("t1", A)], t)
+        ledger.assign_tick([obs("t1", A)], t)
         t += TICK
     pid = next(iter(ledger.persons))
     t += DWELL_CONTINUOUS_GAP_S + 1.0
-    ledger.assign_tick([Observation("t1", A)], t)
+    ledger.assign_tick([obs("t1", A)], t)
     assert ledger.persons[pid].dwell_s(t) == pytest.approx(0.0, abs=1e-6)
 
 
@@ -694,7 +711,7 @@ def test_the_bank_learns_conservatively_and_stays_capped():
     ledger = AnonLedger()
     t = 1000.0
     for _ in range(MINT_FRAMES):
-        ledger.assign_tick([Observation("t1", A)], t)
+        ledger.assign_tick([obs("t1", A)], t)
         t += TICK
     person = ledger.persons[next(iter(ledger.persons))]
     assert len(person.prototypes) <= K_PROTOTYPES
@@ -702,12 +719,12 @@ def test_the_bank_learns_conservatively_and_stays_capped():
     # a face that matches (above theta) but not well enough to learn from
     boundary = unit(0.5, 0.866, 0, 0, 0, 0, 0, 0)         # cos 0.5 with A
     assert ANON_THETA <= 0.5 < ABSORB_MIN_COS
-    ledger.assign_tick([Observation("t1", boundary)], t)
+    ledger.assign_tick([obs("t1", boundary)], t)
     assert len(person.prototypes) == before
 
     for i in range(40):                                    # many distinct poses
         t += TICK
-        ledger.assign_tick([Observation("t1", A, yaw_ratio=0.05 * (i % 15),
+        ledger.assign_tick([obs("t1", A, yaw_ratio=0.05 * (i % 15),
                                         eye_roll_deg=3.0 * (i % 15),
                                         brightness=0.1 * (i % 9))], t)
     assert len(person.prototypes) <= K_PROTOTYPES
@@ -894,9 +911,23 @@ def test_occupancy_does_not_flap_across_a_stale_tick():
     # person in `entities`, so `n_present` reads 0 for the first second or so
     # of a new face where it used to read 1 from the very first frame. That is
     # the floor, and it is asserted here rather than tolerated.
-    assert before_mint == {0}
-    # After the mint, the original point stands: no flap across stale ticks.
-    assert counts == {1}
+    #: **THIS FIXTURE NEVER MINTS NOW, AND THE ASSERTION SAYS SO.**
+    #:
+    #: `face(emb=A)` is one bbox for forty ticks, so after task 113 B.3 (Ryan,
+    #: 2026-09-28) it is a photograph and the ledger never speaks for it. The old
+    #: assertion was `before_mint == {0}` on the reading that "until the ledger
+    #: mints, the room is EMPTY" -- which was true when the mint arrived about a
+    #: second in. It no longer does, and the room is NOT empty: admission counts
+    #: detections, so `n_present` goes to 1 and stays there with no pid behind it.
+    #:
+    #: That is Ryan's accepted trade, visible as an assertion: "counted present
+    #: but never get an id". The thing this test is actually for -- no flap across
+    #: a stale tick -- is asserted on the sequence being monotone rather than on
+    #: the pid arriving: 0 before admission, 1 after, and never back to 0.
+    assert counts == set(), "a motionless face was minted"
+    assert before_mint == {0, 1}, before_mint
+    assert stage.snapshot()["n_present"] == 1, "the last tick lost the person"
+    assert stage.ledger.describe()["counters"]["mint_withheld"] >= 1
 
 
 # =====================================================================

@@ -2224,6 +2224,98 @@ cannot answer for what the real class needs is a fake that has stopped standing
 in for it. The test's own subject, the `label` column, is untouched and must not
 start depending on a head pose to say what it says.
 
+## B.3: the mint guard, built on Ryan's word — and what 53 fixtures said
+
+**Ryan, 2026-09-28: "Yes."** A pid is minted only for a track at
+`unknown_stable` or `known` — seen to move, or recognised.
+
+`Observation.may_mint` carries the fact across the module boundary, set in
+`PeopleModel.tick` through `people.may_mint_for(status)`. Section 5's rule lets
+only a vector and a little metadata cross, and motion is a property of the bbox
+over time, which is the tracker's; so the fact travels as a boolean, the same
+shape and for the same reason as task 36 H.2's `identity_pid`. The ledger never
+reads `motion_validated`, and the rule test that forbids it still passes.
+
+**The field is keyword-only with NO default.** A default would decide the
+robot's behaviour for every caller that forgot it: `True` silently restores the
+phantom mint, `False` silently stops all minting and *reads as the guard
+working*. "A default that selects a pipeline is a fixture, not a default." A site
+that does not state it is a `TypeError`, and fourteen of them were.
+
+**The guard refuses the MINT, not the clustering.** The cluster keeps
+accumulating, so the tick a track first moves mints off evidence already
+gathered — which is what keeps the cost 2.571 s and not 2.571 s plus five more
+frames.
+
+**`mint_withheld`** publishes inside `describe()`'s counters beside B.0.1's: a
+real person appears there for a tick or two, a picture on the wall for its whole
+life. A guard nobody can see firing is a guard nobody can price afterwards.
+
+### The price Ryan was quoted, now measured on the built guard
+
+A.2 priced the rule with none of it written, by measuring the two moments it
+would sit between. The guard now measures itself:
+
+| | predicted (A.2) | measured (B.3) |
+| --- | --- | --- |
+| a picture on the wall | never minted | **never minted** |
+| a person moving slowly, minted at | 3.143 s | **3.142 s** |
+| the delay that costs | 2.571 s | **2.57 s** |
+| either case, enters the room at | 0.571 s | **0.571 s** |
+
+**Presence does not move**, and the test that says so had to be inverted to keep
+saying it: it required `entered_at == minted_at`, which held only because both
+were 0.571 s before the guard existed. It now requires entry to be the SAME
+number across a photograph and a person while the mint differs completely, which
+is the stronger form of "presence does not depend on the ledger".
+
+### Every person fixture in the tree stood like a photograph
+
+53 tests failed on the first run of the guard. **14** were the `TypeError` above.
+The other **39 all meant "a person" and held one bbox for a whole visit** —
+because nothing before this cared whether a face moved. That is the finding, not
+the breakage, and it is exactly the cost Ryan's own entry accepted: "a person who
+never moves four pixels over a whole visit would be counted present but never get
+an id."
+
+Each rig now has two helpers named for what they produce — `moving_face` (a few
+px a tick, past `MIN_BBOX_MOTION_PX` inside the mint window) and `still_face` —
+so a reader sees which a test has without knowing a default, and the drivers take
+a per-tick factory instead of re-showing one `Face` object. `tests/rules/
+churn_sequences.py`'s `_dwell` moves too, and the **A.2 sweep boundaries survived
+it**: the occlusion split, the 0.43 drift bar and the pan blind band all read
+exactly as before, so those measurements never depended on the face being still.
+
+Four tests had their truth change, and each now asserts the new one with the old
+named as history: eight frames of a wall picture no longer mint; a mint row can
+never read `status: identifying` again (the field that priced the guard now
+proves it); `person.enter` is keyed `tr:` for a face not yet minted; and a
+motionless face is admitted, present, and never identified.
+
+### Three consequences worth knowing before the publish
+
+**1. A provisional token was becoming a pid.** `track.pid = token` was
+unconditional, and `assign_tick` answers with the cluster's provisional id when
+it does not mint. Before the guard, admission and the mint coincided, so anything
+reading `track.pid` saw a real pid; the guard broke that invariant and
+`entity_key` published `anon:<provisional_id>` — a phantom wearing an anonymous
+person's key with no ledger row behind it. Caught by the first fixture to run.
+`track.pid` is now set only when the ledger has one, which also keeps every
+event's `pid` field honest.
+
+**2. The `tr:` rung is now universal.** Every person enters as `tr:<track>` and
+is rekeyed to `anon:<pid>` on moving — the third rung of rules 5's ladder, which
+Part A measured as rare (86 episodes). So a visit's RAW key count rises by one
+almost everywhere.
+
+**3. Which changes how Ryan's acceptance metric must be read.**
+`tools/churn_metric.py` reports raw keys per visit AND residual components after
+joining `was_key` edges (`:139-140`), and `person.key_migrated` carries that edge
+— checked. **So the residual column is comparable with the pre-decision baseline
+in section 16 and the raw column is not.** A reader comparing raw keys after this
+publish against the baseline filed before it would see a churn explosion that is
+entirely the new rung.
+
 ## 15. gx10-2's two A.3 lines, and the mechanism behind the 0.43 (2026-09-26)
 
 Both arrived from gx10-2's A.2 harness against the real module. Recorded with

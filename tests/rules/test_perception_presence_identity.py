@@ -61,7 +61,7 @@ from perception.persistence import PERSON_TTL_S
 from perception.persons import MINT_FRAMES, MINT_WINDOW_S
 from perception.room import RoomStage
 from perception.tick import LogLedger
-from perception.track import TrackManager
+from perception.track import UNKNOWN_STABLE_SECONDS, TrackManager
 
 TICK = 0.125  # 8 Hz, the deployed pull rate
 
@@ -79,7 +79,22 @@ A = unit(1, 0, 0, 0, 0, 0, 0, 0)
 PROFILE_YAW = 0.8
 
 
-def face(x: float = 860.0, *, emb=None, yaw: float = 0.1) -> Face:
+#: TASK 113 B.3: A PERSON MOVES AND A PHOTOGRAPH DOES NOT. Ryan ruled the mint
+#: guard on 2026-09-28, so a face that never moves four pixels gets no pid, and a
+#: fixture has to say which it means. Every person fixture in this tree used to
+#: hold one bbox for a whole visit -- 39 tests failed the moment the guard landed,
+#: all of them a person standing like a photograph, because nothing before this
+#: cared whether a face moved.
+MOVE_PX_PER_TICK = 3.0
+
+
+def moving_face(*args, tick_n: int = 0, **kw):
+    """A person: the bbox advances `MOVE_PX_PER_TICK` per tick."""
+    return still_face(*args, **{**kw, "x": kw.get("x", 860.0)
+                                      + MOVE_PX_PER_TICK * tick_n})
+
+
+def still_face(x: float = 860.0, *, emb=None, yaw: float = 0.1) -> Face:
     """One detection. `emb=None` is a face the embedder never looked at."""
     det = Detection(
         bbox=(x, 440.0, x + 200.0, 640.0), score=0.9,
@@ -92,7 +107,7 @@ def face(x: float = 860.0, *, emb=None, yaw: float = 0.1) -> Face:
 
 def profile_face(x: float = 860.0) -> Face:
     """A person in profile: detected, tracked, and never embedded."""
-    f = face(x, emb=None, yaw=PROFILE_YAW)
+    f = still_face(x, emb=None, yaw=PROFILE_YAW)
     assert not f.detection.identifiable, "the fixture must be past the yaw gate"
     assert f.embedding is None, "a profile is never embedded (faces_stage)"
     return f
@@ -135,8 +150,14 @@ class Rig:
 
     def run(self, seconds: float, faces=(), *, dt: float = TICK) -> None:
         end = self.mono[0] + seconds
+        _n = 0
         while self.mono[0] < end:
-            self.tick(faces, dt=dt)
+            #: `faces` may be a CALLABLE taking the tick number, which is what a
+            #: moving person needs: the old form passed one built `Face` and
+            #: re-used the object every tick, so the bbox never changed and
+            #: `motion_validated` never fired (task 113 B.3).
+            self.tick(faces(_n) if callable(faces) else faces, dt=dt)
+            _n += 1
 
     @property
     def payload(self):
@@ -221,7 +242,7 @@ def test_a_profile_that_turns_to_the_camera_is_recognised_without_re_entering():
     before = next(iter(rig.entities.values()))
     first_seen = before.first_seen
 
-    rig.run(MINT_WINDOW_S * 2, [face(emb=A)])          # they turn round
+    rig.run(MINT_WINDOW_S * 2, lambda n: [moving_face(emb=A, tick_n=n)])          # they turn round
     assert rig.payload["n_present"] == 1, "one human became two rows"
     assert len(rig.entities) == 1
     after = next(iter(rig.entities.values()))
@@ -284,7 +305,7 @@ def test_the_two_counters_are_the_same_number_asked_of_different_evidence():
     assert (MINT_FRAMES, MINT_WINDOW_S) == (8, 5.0)      # rules 5, `Mint`
 
     rig = Rig()
-    rig.run(MINT_WINDOW_S * 2, [face(emb=A)])            # a frontal face
+    rig.run(MINT_WINDOW_S * 2, lambda n: [moving_face(emb=A, tick_n=n)])            # a frontal face
     track = next(iter(rig.persons.tracker.tracks.values()))
     now = rig.persons.now
     assert track.pid_minted, "the identity counter did not mint"
@@ -304,7 +325,7 @@ def test_a_known_track_is_admitted_outright():
     counter, so a `known` track never waits on a detection count."""
     model = PeopleModel()
     mgr = TrackManager()
-    result = mgr.assign([face(emb=A)], 1000.0)
+    result = mgr.assign([still_face(emb=A)], 1000.0)
     mgr.update(1000.0, result)
     track = next(iter(mgr.tracks.values()))
     track.status, track.label = "known", "Ryan"
@@ -345,7 +366,12 @@ def test_the_phantom_residual_is_taken_knowingly():
     B.2's dwell gate -- untouched by this correction -- is what stops that.
     """
     rig = Rig()
-    rig.run(1.5, [face(emb=A)])                      # one glance, twelve frames
+    #: PAST THE STATUS FLOOR (task 113 B.3): 1.5 s mints nothing for anybody now,
+    #: so a test about the pid a glance leaves behind has to outlast
+    #: `UNKNOWN_STABLE_SECONDS`. It is still a glance -- far short of the 20 s
+    #: bank floor, which is what this test is about.
+    rig.run(UNKNOWN_STABLE_SECONDS + 1.5,
+            lambda n: [moving_face(emb=A, tick_n=n)])
     assert rig.payload["n_present"] == 1, "the glance is counted present"
     pid = next(iter(rig.persons.ledger.persons))
     assert rig.persons.ledger.persons[pid].prototypes == [], (

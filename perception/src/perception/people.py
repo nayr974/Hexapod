@@ -61,6 +61,7 @@ from .track import (
     IDENTITY_LINGER_S,
     STATUS_KNOWN,
     STATUS_UNCERTAIN,
+    STATUS_UNKNOWN_STABLE,
     NoCameraMotion,
     Track,
     TrackManager,
@@ -371,6 +372,26 @@ def entity_key(track: Track) -> str:
     if track.pid:
         return f"anon:{track.pid}"
     return f"tr:{track.track_id}"
+
+
+def may_mint_for(status: str) -> bool:
+    """TASK 113 B.3 (Ryan, 2026-09-28: "Yes."): may a track at `status` mint a pid?
+
+    `unknown_stable` means the bbox has been seen to MOVE -- the motion guard
+    gates that status and nothing else (`track.py:835`) -- and `known` means the
+    face is recognised. `identifying` is where a picture on the wall stays for
+    ever, and it is the one this refuses. `uncertain` (a known track inside its
+    linger) is refused here and handled earlier: `_assign_one` gives a lingering
+    track with no live pid no answer at all, which is not a mint either.
+
+    **ONE EXPRESSION, NOT TWO.** This exists so a test cannot write `may_mint=True`
+    as a literal: a fixture that says "this face came from a track that had moved"
+    must say it the way the product says it, or the two drift and the fixture
+    stops describing the robot. It is the reader-and-writer-share-the-constant
+    rule applied to a predicate (task 112 C.13's eight `Match` stubs are what it
+    looks like when they do not).
+    """
+    return status in (STATUS_UNKNOWN_STABLE, STATUS_KNOWN)
 
 
 def _resolution_evidence(track: Track, old_key: str) -> dict[str, Any]:
@@ -1179,6 +1200,14 @@ class PersonsStage:
             observations.append(Observation(
                 key=track.track_id, embedding=track.embedding,
                 yaw_ratio=track.yaw_ratio, eye_roll_deg=track.eye_roll_deg,
+                # TASK 113 B.3 (Ryan, 2026-09-28: "Yes."): may this face mint?
+                # `unknown_stable` means the bbox has been seen to MOVE -- the
+                # motion guard gates that status and nothing else -- and `known`
+                # means it is recognised. `identifying` is where a picture on the
+                # wall stays for ever, and it is the one this refuses. Read from
+                # the status recomputed at step 1 of THIS tick, so it cannot be
+                # stale inside it, like the two facts below.
+                may_mint=may_mint_for(track.status),
                 # TASK 36 PART H.2: THE IDENTITY THE TRACK CARRIES CROSSES
                 # THE BOUNDARY HERE, on the observation, because this is the
                 # one object that holds both the track and the ledger -- the
@@ -1230,7 +1259,30 @@ class PersonsStage:
         for track_id, token in tokens.items():
             track = self.tracker.tracks.get(track_id)
             if track is not None:
-                track.pid = token
+                #: TASK 113 B.3: A PROVISIONAL TOKEN IS NOT A PID, and before the
+                #: mint guard nothing had to say so. `assign_tick` answers with
+                #: the pid when it minted and with the CLUSTER's provisional id
+                #: when it did not, and the comment below has always said the
+                #: string alone cannot tell them apart. The old invariant was
+                #: that by the time a track was admitted the ledger had minted,
+                #: so `track.pid` held a real pid whenever anything read it.
+                #:
+                #: THE GUARD BREAKS THAT INVARIANT: a photograph now clusters to
+                #: eight frames, is admitted on detections, and is refused its
+                #: mint -- so this line used to hand it a provisional id and
+                #: `entity_key` published `anon:<prov_id>`, a phantom wearing an
+                #: anonymous person's key with no ledger row behind it. The test
+                #: `test_a_few_frames_short_of_the_mint_are_still_not_a_person`
+                #: caught it on the first run of the guard.
+                #:
+                #: rules 5's ladder is `id:<name>` else `anon:<pid>` else
+                #: `tr:<track_id>`, and a track with no pid is the third rung by
+                #: construction. So the pid is set only when the ledger HAS one,
+                #: which also keeps every event's `pid` field honest -- Part A
+                #: found `tr:` rows with a null pid "that did in fact resolve",
+                #: and this is the other direction of the same confusion.
+                minted = token in self.ledger.persons
+                track.pid = token if minted else None
                 # `token` is the ledger's answer, and rules 5 makes the
                 # provisional id BECOME the pid, so the string alone cannot
                 # say whether the mint has happened. This object holds both
@@ -1245,7 +1297,7 @@ class PersonsStage:
                 # flag attests to the mint and gates nothing. It is published
                 # on `Track.as_dict` and read by the console and the replay
                 # report, which is why it is kept rather than deleted.
-                track.pid_minted = track.pid_minted or token in self.ledger.persons
+                track.pid_minted = track.pid_minted or minted
 
         # 2b. TASK 35 PART C.1: one bank per person, kept.
         self._merge_resolved_pids(now)

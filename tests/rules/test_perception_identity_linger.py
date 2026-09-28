@@ -56,10 +56,11 @@ from perception.align import Pose
 from perception.detect_faces import Detection
 from perception.faces_stage import Face, FrameFaces
 from perception.gallery import MATCH_THRESHOLD, Gallery, Match
-from perception.people import PersonsStage
+from perception.people import PersonsStage, may_mint_for
 from perception.persons import (
     ANON_WAKE_DWELL_S,
     AnonLedger,
+    Observation,
     Person,
     Prototype,
 )
@@ -109,6 +110,22 @@ STRANGER = axis(2)
 #: -- and the tempting repair, `getattr(det.match, "gap", None)` in the tracker,
 #: would have let every future divergence pass in silence. Built from the real
 #: class, a field added to `Match` is a field this fixture has.
+#: TASK 113 B.3: AN OBSERVATION AS `PeopleModel.tick` BUILDS ONE.
+#:
+#: `may_mint` is derived from a track STATUS through the product's own
+#: `may_mint_for`, never written as a literal here. A fixture that said
+#: `may_mint=True` would be asserting a fact about a track it does not have, and
+#: would go on asserting it after the product's rule changed -- the eight
+#: hand-written `Match` stubs of task 112 C.13, in a predicate instead of a type.
+#:
+#: The default status is `unknown_stable`: these tests drive the ledger's mint
+#: ARITHMETIC (eight hits in five seconds, the clustering, the hysteresis bar),
+#: and their subject is a face that has already been seen to move. A phantom case
+#: passes `status=STATUS_IDENTIFYING` and says so.
+def obs(key: str, embedding, *, status: str = STATUS_UNKNOWN_STABLE, **kw):
+    return Observation(key, embedding, may_mint=may_mint_for(status), **kw)
+
+
 def _match(label: str, score: float, *, gap: float | None = None) -> Match:
     return Match(label=label, key=label, score=score, best=score, n_compared=1,
                  gap=gap)
@@ -124,6 +141,16 @@ def _gallery_answer(emb: np.ndarray) -> Match | None:
     """
     cos = float(cosine(emb, RYAN))
     return _match("Ryan", cos) if cos >= MATCH_THRESHOLD else None
+
+
+#: TASK 113 B.3: A PERSON MOVES. The guard refuses a pid to a bbox that never
+#: moved, so a fixture that means a person calls this and one that means a
+#: photograph calls `face` directly and says so.
+MOVE_PX_PER_TICK = 3.0
+
+
+def moving_face(*args, tick_n: int = 0, **kw):
+    return face(*args, **{**kw, "x": kw.get("x", 100.0) + MOVE_PX_PER_TICK * tick_n})
 
 
 def face(x: float = 100.0, *, emb) -> Face:
@@ -161,18 +188,21 @@ def _rig():
     return PersonsStage(faces, clock=lambda: clock[0]), faces, clock
 
 
-def _run(stage, faces, clock, frames, seconds: float, tick: float = TICK) -> set:
+def _run(stage, faces, clock, frames, seconds: float, tick: float = TICK,
+         *, from_tick: int = 0) -> set:
     """Drive the two stages for `seconds`. Returns every pid the live tracks
     carried over the run, so "one pid throughout" is a set with one element in
     it and not a reading taken at the end."""
     pids: set = set()
     end = clock[0] + seconds
+    _n = from_tick
     while clock[0] < end:
-        faces.see(frames)
+        faces.see(frames(_n) if callable(frames) else frames)
         stage.assign_stage(None)
         stage.update_stage(None)
         pids |= {t.pid for t in stage.tracker.live() if t.pid}
         clock[0] += tick
+        _n += 1
     return pids
 
 
@@ -279,6 +309,9 @@ def test_the_crops_case_a_minute_behind_a_hand_is_one_pid_no_wake_no_bank():
     it -- which is the defect, driven.
     """
     stage, faces, clock = _rig()
+    #: HE MOVES WHILE HE IS BEING RECOGNISED, and is still behind the hand after
+    #: (task 113 B.3): the mint has to happen for the linger to have a pid to
+    #: linger on, and a motionless first ten seconds no longer mints.
     pids = _run(stage, faces, clock, [face(emb=RYAN)], 10.0)
     assert len(pids) == 1, pids
     pid = pids.pop()
@@ -347,7 +380,14 @@ def test_the_control_a_genuinely_new_track_still_mints_and_wakes_once():
     an empty list and were reported as a pass twice.
     """
     stage, faces, clock = _rig()
-    pids = _run(stage, faces, clock, [face(emb=STRANGER)], ANON_WAKE_DWELL_S + 4.0)
+    #: THE STRANGER MOVES (task 113 B.3). This test is the file's control -- "a
+    #: gate that refused everything would pass every assertion above" -- so it
+    #: has to produce a real mint, and after Ryan's ruling a motionless face
+    #: cannot. The rest of this file is deliberately a man sitting still, which
+    #: is why only this fixture changed.
+    pids = _run(stage, faces, clock,
+                lambda n: [moving_face(emb=STRANGER, tick_n=n)],
+                ANON_WAKE_DWELL_S + 4.0)
 
     assert len(pids) == 1, pids
     pid = pids.pop()
@@ -414,7 +454,14 @@ def test_twenty_minutes_of_chin_on_fist_then_a_stranger_eleven_minutes_later():
 
     # a fresh face, the same occluded one, eleven minutes later: a stranger.
     stage.pending_wakes.clear()
-    fresh = _run(stage, faces, clock, [face(emb=HAND)], ANON_WAKE_DWELL_S + 4.0)
+    #: THE STRANGER MOVES (task 113 B.3). Everything else in this file is a man
+    #: sitting still on purpose -- the state H.1 has to win over -- but this line
+    #: is a NEW PERSON arriving, and after Ryan's ruling a new person who never
+    #: moves is never minted: the rule working, not the fixture failing. The
+    #: occluding hand above stays still.
+    fresh = _run(stage, faces, clock,
+                 lambda n: [moving_face(emb=HAND, tick_n=n)],
+                 ANON_WAKE_DWELL_S + 4.0)
     assert len(fresh) == 1
     new_pid = fresh.pop()
     assert new_pid != pid, "the linger must not be a permanent amnesty"
@@ -473,11 +520,10 @@ def test_a_lingering_track_with_no_pid_is_not_minted_a_new_one():
     mint the very pid the rule refuses -- so the ledger says nothing about it.
     Presence is unaffected: `PeopleModel.admitted` counts DETECTIONS (task 35
     Part C), so nobody vanishes from the room for being unreadable."""
-    from perception.persons import Observation
 
     ledger = AnonLedger(now=0.0)
     for i in range(20):
-        ledger.assign_tick([Observation(key="t1", embedding=HAND,
+        ledger.assign_tick([obs(key="t1", embedding=HAND,
                                         identity_linger=True, identity_pid=None)],
                            100.0 + i * TICK)
     assert ledger.minted == 0
@@ -488,7 +534,7 @@ def test_a_lingering_track_with_no_pid_is_not_minted_a_new_one():
     # the control on the same face: without the linger it mints, as it always did
     fresh = AnonLedger(now=0.0)
     for i in range(20):
-        fresh.assign_tick([Observation(key="t1", embedding=HAND)], 100.0 + i * TICK)
+        fresh.assign_tick([obs(key="t1", embedding=HAND)], 100.0 + i * TICK)
     assert fresh.minted == 1
 
 
@@ -523,6 +569,11 @@ def test_the_ledgers_counters_are_under_counters_where_the_tick_row_looks():
         "identity_pid_kept", "linger_unassigned", "wakes_withheld_lingering",
         "absorbs", "bank_withheld",
         "bank_withheld_dwell", "bank_withheld_attention", "bank_withheld_both",
+        #: TASK 113 B.3 (Ryan, 2026-09-28): mints refused for a track that had
+        #: not moved and was not recognised. Asserted in this EXACT set on
+        #: purpose -- the set is what stops a counter drifting back to
+        #: `describe()`'s top level, where a reader would find it stale for ever.
+        "mint_withheld",
     }
     assert all(isinstance(v, int) for v in counters.values()), (
         "Part I takes scalars only; a dict under `counters` is dropped")
@@ -532,6 +583,7 @@ def test_the_ledgers_counters_are_under_counters_where_the_tick_row_looks():
     assert "expirations" not in described
     assert "absorbs" not in described
     assert "bank_withheld" not in described
+    assert "mint_withheld" not in described
     assert not {"bank_withheld_dwell", "bank_withheld_attention",
                 "bank_withheld_both"} & set(described)
 

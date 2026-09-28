@@ -68,6 +68,7 @@ from perception.room import (
     luma_class,
 )
 from perception.tick import LogLedger, StoreSocketLedger
+from perception.track import UNKNOWN_STABLE_SECONDS
 
 TICK = 0.125  # 8 Hz, Part A's pull rate
 
@@ -98,7 +99,22 @@ def _match(label: str, score: float, *, gap: float | None = None) -> Match:
                  gap=gap)
 
 
-def face(x: float = 860.0, y: float = 440.0, s: float = 200.0, *,
+#: TASK 113 B.3: A PERSON MOVES AND A PHOTOGRAPH DOES NOT. Ryan ruled the mint
+#: guard on 2026-09-28, so a face that never moves four pixels gets no pid, and a
+#: fixture has to say which it means. Every person fixture in this tree used to
+#: hold one bbox for a whole visit -- 39 tests failed the moment the guard landed,
+#: all of them a person standing like a photograph, because nothing before this
+#: cared whether a face moved.
+MOVE_PX_PER_TICK = 3.0
+
+
+def moving_face(*args, tick_n: int = 0, **kw):
+    """A person: the bbox advances `MOVE_PX_PER_TICK` per tick."""
+    return still_face(*args, **{**kw, "x": kw.get("x", 860.0)
+                                      + MOVE_PX_PER_TICK * tick_n})
+
+
+def still_face(x: float = 860.0, y: float = 440.0, s: float = 200.0, *,
          emb=None, label: str | None = None, cos: float = 0.0,
          yaw: float = 0.1) -> Face:
     det = Detection(
@@ -162,8 +178,14 @@ class Rig:
 
     def run(self, seconds: float, faces=(), **kw) -> None:
         end = self.mono[0] + seconds
+        _n = 0
         while self.mono[0] < end:
-            self.tick(faces() if callable(faces) else faces, **kw)
+            #: `faces` may be a CALLABLE taking the tick number, which is what a
+            #: moving person needs: the old form passed one built `Face` and
+            #: re-used the object every tick, so the bbox never changed and
+            #: `motion_validated` never fired (task 113 B.3).
+            self.tick(faces(_n) if callable(faces) else faces, **kw)
+            _n += 1
 
     @property
     def payload(self):
@@ -192,7 +214,7 @@ def test_the_row_is_the_shape_the_contract_froze_and_people_is_an_int():
     four people stand in it. The roster gets its own key.
     """
     rig = Rig()
-    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])
+    rig.run(MINT_WINDOW_S + 1.0, lambda n: [moving_face(emb=A, tick_n=n)])
     row = rig.payload
     for key in ("ts", "camera_ok", "people", "unknowns"):
         assert key in row, key
@@ -215,7 +237,7 @@ def test_the_brains_own_gate_reads_our_row_and_decides_present():
     from brain.turn import gates
 
     rig = Rig()
-    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])
+    rig.run(MINT_WINDOW_S + 1.0, lambda n: [moving_face(emb=A, tick_n=n)])
     row, wall = rig.payload, rig.wall[0]
 
     respond, why = gates.presence_decision(row, wall, fresh_s=60.0)
@@ -235,7 +257,7 @@ def test_the_brains_room_block_renders_our_row_and_our_entities():
     from brain.context import blocks
 
     rig = Rig()
-    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])
+    rig.run(MINT_WINDOW_S + 1.0, lambda n: [moving_face(emb=A, tick_n=n)])
     rows = [{"key": k, **v} for k, v in _writes(rig.store, "entities")]
     text = blocks.render_room(rig.payload, rows, now=rig.wall[0])
     assert "Blind" not in text
@@ -258,7 +280,7 @@ def test_the_minds_presence_and_room_sense_read_the_same_row():
     from mind import vitals
 
     rig = Rig()
-    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])
+    rig.run(MINT_WINDOW_S + 1.0, lambda n: [moving_face(emb=A, tick_n=n)])
 
     class _Store:
         def get(self, table, key):
@@ -285,7 +307,7 @@ def test_ts_is_the_wall_clock_and_keeps_ticking_through_a_dead_camera():
     from brain.turn import gates
 
     rig = Rig()
-    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])
+    rig.run(MINT_WINDOW_S + 1.0, lambda n: [moving_face(emb=A, tick_n=n)])
     rig.run(600.0, camera="dark", dark=600.0)          # ten minutes blind
 
     row, wall = rig.payload, rig.wall[0]
@@ -309,7 +331,12 @@ def test_a_frozen_ts_would_have_handed_the_floor_gate_the_solo_bypass():
     from brain.turn import gates
 
     rig = Rig()
-    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A), face(x=200, emb=B)])
+    #: TWO PEOPLE, BOTH MOVING (task 113 B.3). An earlier mechanical pass left
+    #: `tick_n` on the wrong one of the pair; a still second person would be a
+    #: photograph and never minted, which is not what "n_present == 2" means.
+    rig.run(UNKNOWN_STABLE_SECONDS + MINT_WINDOW_S + 1.0,
+            lambda n: [moving_face(emb=A, tick_n=n),
+                       moving_face(x=200.0, emb=B, tick_n=n)])
     assert rig.payload["n_present"] == 2
     last_frame_ts = rig.payload["ts"]          # the last tick with a fresh frame
 
@@ -342,7 +369,7 @@ def test_camera_ok_is_false_for_every_blind_state_and_the_row_says_which(camera)
     from brain.context import blocks
 
     rig = Rig()
-    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])
+    rig.run(MINT_WINDOW_S + 1.0, lambda n: [moving_face(emb=A, tick_n=n)])
     rig.tick(camera=camera, frozen=20.0)
     row = rig.payload
     assert row["camera_ok"] is False
@@ -355,7 +382,7 @@ def test_a_frozen_camera_empties_the_room_in_the_row_as_a_dark_one_does():
     out = {}
     for camera in ("frozen", "dark"):
         rig = Rig()
-        rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])
+        rig.run(MINT_WINDOW_S + 1.0, lambda n: [moving_face(emb=A, tick_n=n)])
         rig.run(PERSON_TTL_S + 20.0, camera=camera, frozen=60.0, dark=60.0)
         out[camera] = (rig.payload["n_present"], rig.payload["camera_ok"])
     assert out["frozen"] == out["dark"] == (0, False)
@@ -370,7 +397,7 @@ def test_a_present_person_writes_an_entity_row_with_last_seen_and_confidence():
     """The brief: "`entities` rows for people with `last_seen` and
     `confidence`". `kind` and `source` are the contract's enums."""
     rig = Rig()
-    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])
+    rig.run(MINT_WINDOW_S + 1.0, lambda n: [moving_face(emb=A, tick_n=n)])
     rows = dict(_writes(rig.store, "entities"))
     assert len(rows) == 1
     key, row = next(iter(rows.items()))
@@ -392,11 +419,12 @@ def test_uncertain_is_not_absent_and_sits_below_the_unsure_bar():
     is in frame"; "Consumers ... must treat `uncertain` as not-absent"."""
     rig = Rig()
     # A known person, then only a stranger in frame: the name lingers.
-    rig.run(3.0, [face(emb=A, label="ryan", cos=0.8)])
+    rig.run(3.0, lambda n: [moving_face(emb=A, label="ryan", cos=0.8, tick_n=n)])
     for track in rig.persons.tracker.live():
         track.status, track.label, track.confidence = "known", "ryan", 0.8
-    rig.tick([face(emb=A, label="ryan", cos=0.8)])
-    rig.run(10.0, [face(x=200, emb=B)])            # a different, unnamed face
+    rig.tick([still_face(emb=A, label="ryan", cos=0.8)])
+    rig.run(10.0,
+        lambda n: [moving_face(x=200, emb=B, tick_n=n)])            # a different, unnamed face
 
     states = rig.payload["identity_states"]
     assert states.get("ryan") == "uncertain"
@@ -411,7 +439,7 @@ def test_a_departure_writes_the_row_once_more_at_zero():
     """`entities` is keyed and the contract has no delete, so "gone" is said in
     the columns that exist: confidence 0.0 on the last `last_seen`."""
     rig = Rig()
-    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])
+    rig.run(MINT_WINDOW_S + 1.0, lambda n: [moving_face(emb=A, tick_n=n)])
     key = next(iter(dict(_writes(rig.store, "entities"))))
     rig.run(PERSON_TTL_S + 20.0)
     final = [v for k, v in _writes(rig.store, "entities") if k == key][-1]
@@ -434,26 +462,27 @@ def test_a_change_is_written_at_once_and_an_unchanged_room_every_five_seconds():
     second into the live brain plus a markdown re-render twice a second."""
     assert HEARTBEAT_S == 5.0
     rig = Rig(entities=False)
-    rig.tick([face(emb=A)])
+    rig.tick([still_face(emb=A)])
     assert rig.room.counters.state_writes == 1          # the first tick writes
 
     # Settle: the enter hold, the status entry and the 60 s event window all
     # move the row on their own, and each of them SHOULD.
-    rig.run(70.0, [face(emb=A)])
+    rig.run(70.0, lambda n: [moving_face(emb=A, tick_n=n)])
     ticks, writes = rig.room.counters.ticks, rig.room.counters.state_writes
     assert writes < ticks / 20                          # nowhere near 8 Hz
 
     # step to the tick just after a write, so the heartbeat's phase is known
     mark = rig.room.counters.state_writes
     while rig.room.counters.state_writes == mark:
-        rig.tick([face(emb=A)])
+        rig.tick([still_face(emb=A)])
 
     before = rig.room.counters.state_writes
-    rig.run(HEARTBEAT_S - 2 * TICK, [face(emb=A)])      # nothing decision-bearing moves
+    rig.run(HEARTBEAT_S - 2 * TICK,
+        lambda n: [moving_face(emb=A, tick_n=n)])      # nothing decision-bearing moves
     assert rig.room.counters.state_writes == before     # ... so nothing is written
     assert rig.room.counters.state_skipped > 20
 
-    rig.run(3 * TICK, [face(emb=A)])
+    rig.run(3 * TICK, lambda n: [moving_face(emb=A, tick_n=n)])
     assert rig.room.counters.state_writes == before + 1
     assert rig.room.counters.heartbeats >= 1
 
@@ -464,15 +493,16 @@ def test_an_event_in_the_window_does_not_make_the_row_flicker_at_eight_hertz():
     the monotonic stamp every tick would flip its last millisecond on clock
     drift and write `room_now` at the full pull rate for a whole minute."""
     rig = Rig(entities=False)
-    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])          # emits person.enter
+    rig.run(MINT_WINDOW_S + 1.0,
+        lambda n: [moving_face(emb=A, tick_n=n)])          # emits person.enter
     assert rig.payload["events"] and rig.payload["events"][0]["at"].endswith("Z")
     stamp = rig.payload["events"][0]["at"]
 
     mark = rig.room.counters.state_writes
     while rig.room.counters.state_writes == mark:
-        rig.tick([face(emb=A)])
+        rig.tick([still_face(emb=A)])
     before = rig.room.counters.state_writes
-    rig.run(HEARTBEAT_S - 2 * TICK, [face(emb=A)])
+    rig.run(HEARTBEAT_S - 2 * TICK, lambda n: [moving_face(emb=A, tick_n=n)])
     assert rig.room.counters.state_writes == before
     assert rig.payload["events"][0]["at"] == stamp
     assert len(rig.room._event_ts) == len(rig.payload["events"])   # pruned, not grown
@@ -480,7 +510,7 @@ def test_an_event_in_the_window_does_not_make_the_row_flicker_at_eight_hertz():
 
 def test_an_occupancy_change_does_not_wait_for_the_heartbeat():
     rig = Rig(entities=False)
-    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])
+    rig.run(MINT_WINDOW_S + 1.0, lambda n: [moving_face(emb=A, tick_n=n)])
     before = rig.room.counters.state_writes
     at = rig.mono[0]
     # TASK 35 PART B.1 MOVED WHERE THIS TEST STARTS COUNTING, not what it
@@ -491,7 +521,7 @@ def test_an_occupancy_change_does_not_wait_for_the_heartbeat():
     # the mint is run through and the write is asserted to have happened well
     # inside HEARTBEAT_S of the second face first appearing.
     while rig.room.counters.state_writes == before:
-        rig.tick([face(emb=A), face(x=200, emb=B)])     # a second person arrives
+        rig.tick([still_face(emb=A), still_face(x=200, emb=B)])     # a second person arrives
         assert (rig.mono[0] - at) < HEARTBEAT_S, "no write before the heartbeat"
     assert rig.room.counters.state_writes == before + 1
     assert rig.payload["n_present"] == 2
@@ -509,7 +539,7 @@ def test_a_store_that_refuses_costs_a_row_and_never_a_tick():
             raise OSError("gone")
 
     rig = Rig(store=_Angry())
-    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])
+    rig.run(MINT_WINDOW_S + 1.0, lambda n: [moving_face(emb=A, tick_n=n)])
     assert rig.room.counters.ticks > 20
     assert rig.room.counters.write_failures > 0
     assert rig.payload["n_present"] == 1                # the model is unharmed
@@ -525,14 +555,14 @@ def test_one_wake_per_anonymous_person_at_twenty_seconds_reaches_the_sink():
     wake_fired`. B.2 decides it; B.3 drains `take_wakes()` exactly once."""
     assert ANON_WAKE_DWELL_S == 20.0
     rig = Rig(entities=False)
-    rig.run(ANON_WAKE_DWELL_S + 5.0, [face(emb=A)])
+    rig.run(ANON_WAKE_DWELL_S + 5.0, lambda n: [moving_face(emb=A, tick_n=n)])
     wakes = [r for r in rig.store.rows if r.get("event") == "wake"]
     assert len(wakes) == 1
     assert wakes[0]["kind"].endswith(":dwell") and wakes[0]["kind"].startswith("unknown:")
     assert wakes[0]["dwell_s"] >= ANON_WAKE_DWELL_S
     assert rig.room.counters.wakes == 1
     # and it keeps being one for the rest of the visit
-    rig.run(30.0, [face(emb=A)])
+    rig.run(30.0, lambda n: [moving_face(emb=A, tick_n=n)])
     assert rig.room.counters.wakes == 1
 
 
@@ -549,7 +579,7 @@ def test_a_wake_is_recorded_undelivered_and_the_socket_gains_no_wake_method():
 
     assert set(METHODS) == {"get", "set", "append", "query"}
     rig = Rig(entities=False)
-    rig.run(ANON_WAKE_DWELL_S + 5.0, [face(emb=A)])
+    rig.run(ANON_WAKE_DWELL_S + 5.0, lambda n: [moving_face(emb=A, tick_n=n)])
     row = next(r for r in rig.store.rows if r.get("event") == "wake")
     assert row["delivered"] is False and row["why_not"]
     assert rig.room.counters.wakes_delivered == 0
@@ -607,8 +637,8 @@ def test_the_lighting_event_joins_the_four_type_queue_with_its_cap():
         "person.enter", "person.leave", "person.identity_resolved",
         "scene.lighting_change"}
     rig = Rig(entities=False)
-    rig.run(1.0, [face(emb=A)], luma=0.5)
-    rig.run(1.0, [face(emb=A)], luma=0.1)
+    rig.run(1.0, [still_face(emb=A)], luma=0.5)
+    rig.run(1.0, [still_face(emb=A)], luma=0.1)
     types = [e["type"] for e in rig.payload["events"]]
     assert "scene.lighting_change" in types
     assert len(rig.payload["events"]) <= ROOM_EVENT_MAX == 5
@@ -619,7 +649,7 @@ def test_the_lighting_event_joins_the_four_type_queue_with_its_cap():
 def test_a_frozen_camera_does_not_re_assert_its_one_frames_brightness():
     """caveat 8 at the lighting seam: a stale tick measures nothing."""
     rig = Rig(entities=False)
-    rig.run(1.0, [face(emb=A)], luma=0.5)
+    rig.run(1.0, [still_face(emb=A)], luma=0.5)
     rig.run(60.0, camera="frozen", frozen=60.0)
     assert rig.room.lighting.klass == LIGHT_NORMAL
     assert rig.room.lighting.changes == 0
@@ -643,7 +673,7 @@ def test_every_roster_entry_names_the_frame_its_bearing_is_in():
     identity TF is the frame itself; say so". The row says so per person, and
     once for the roster."""
     rig = Rig(entities=False)
-    rig.run(MINT_WINDOW_S + 1.0, [face(x=1600, emb=A)])
+    rig.run(MINT_WINDOW_S + 1.0, lambda n: [moving_face(x=1600, emb=A, tick_n=n)])
     person = rig.payload["roster"][0]
     assert person["frame"] == IDENTITY_TF == "head_camera"
     assert rig.payload["roster_frame"] == IDENTITY_TF
@@ -668,7 +698,7 @@ def test_the_gaze_map_is_empty_so_the_live_floor_gate_is_unchanged():
     from brain.turn import gates
 
     rig = Rig(entities=False)
-    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A, yaw=0.0)])
+    rig.run(MINT_WINDOW_S + 1.0, lambda n: [moving_face(emb=A, yaw=0.0, tick_n=n)])
     assert rig.payload["gaze"] == {}
     assert gates.gaze_on_robot(rig.payload, None, rig.wall[0]) is False
     assert "attentive" in rig.payload["roster"][0]
@@ -697,7 +727,12 @@ async def test_the_room_writes_land_in_a_real_store_over_the_real_socket(tmp_pat
         sink = StoreSocketLedger(str(sock))
         try:
             rig = Rig(store=sink)
-            await asyncio.to_thread(rig.run, MINT_WINDOW_S + 1.0, [face(emb=A)])
+            #: A PERSON, SO IT MOVES AND IT RUNS PAST THE STATUS FLOOR (B.3):
+            #: an `entities` row for a face with no pid is keyed `tr:` and this
+            #: test asserts one row for one present person.
+            await asyncio.to_thread(
+                rig.run, UNKNOWN_STABLE_SECONDS + MINT_WINDOW_S + 1.0,
+                lambda n: [moving_face(emb=A, tick_n=n)])
             row = await asyncio.to_thread(sink.get, "state", ROOM_STATE_KEY)
             entities = await asyncio.to_thread(sink.query, "entities", None, None, 10)
         finally:
@@ -774,7 +809,7 @@ def test_the_brains_two_renderers_are_pure_functions_of_what_we_write():
     from brain.context import blocks, views
 
     rig = Rig()
-    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])
+    rig.run(MINT_WINDOW_S + 1.0, lambda n: [moving_face(emb=A, tick_n=n)])
     row, now = rig.payload, rig.wall[0]
     entities = _stored(rig)
 
@@ -810,7 +845,7 @@ def test_the_section_nine_gaps_are_gaps_in_the_render_and_not_in_our_row():
     from brain.context import blocks
 
     rig = Rig()
-    rig.run(ANON_WAKE_DWELL_S + 1.0, [face(emb=A)])
+    rig.run(ANON_WAKE_DWELL_S + 1.0, lambda n: [moving_face(emb=A, tick_n=n)])
     row = rig.payload
     entities = _stored(rig)
     text = blocks.render_room(row, entities, now=rig.wall[0])
@@ -864,7 +899,7 @@ def _posed_rig(head_yaw_deg, *, reporting=True):
     return rig
 
 
-def _seen(rig, seconds=MINT_WINDOW_S + 1.0):
+def _seen(rig, seconds=UNKNOWN_STABLE_SECONDS + MINT_WINDOW_S + 1.0):
     """Drive a person into the room model until the ledger mints them a pid,
     ticking the POSE reader too.
 
@@ -875,11 +910,20 @@ def _seen(rig, seconds=MINT_WINDOW_S + 1.0):
     `PoseReader` is a stage -- `latest()` returns what it last READ -- so a rig
     that built one and never ran it would exercise the no-pose path while
     believing it exercised the other.
+
+    TASK 113 B.3 MADE IT LONGER AND MADE IT MOVE. The guard admits a mint only
+    at `unknown_stable` or `known`, so a still face is never minted however long
+    it is shown, and `entity_rows` would only ever see the `tr:` key this
+    docstring calls a tombstone. `MINT_WINDOW_S + 1.0` was enough when eight
+    frames were the whole floor; the status floor is `UNKNOWN_STABLE_SECONDS`
+    further on.
     """
     end = rig.mono[0] + seconds
+    n = 0
     while rig.mono[0] < end:
         rig.pose(slot("ok"))
-        rig.tick([face(x=1600.0, emb=A)])
+        rig.tick([moving_face(x=1600.0, emb=A, tick_n=n)])
+        n += 1
 
 
 @pytest.mark.parametrize("head_yaw", [0.0, 30.0, -30.0])

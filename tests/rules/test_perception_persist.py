@@ -105,7 +105,22 @@ def near(base, seed: int, spread: float = 0.05):
     return (v / np.linalg.norm(v)).astype(np.float32)
 
 
-def face(emb=None, *, x: float = 860.0, y: float = 440.0, s: float = 200.0,
+#: TASK 113 B.3: A PERSON MOVES AND A PHOTOGRAPH DOES NOT. Ryan ruled the mint
+#: guard on 2026-09-28, so a face that never moves four pixels gets no pid, and a
+#: fixture has to say which it means. Every person fixture in this tree used to
+#: hold one bbox for a whole visit -- 39 tests failed the moment the guard landed,
+#: all of them a person standing like a photograph, because nothing before this
+#: cared whether a face moved.
+MOVE_PX_PER_TICK = 3.0
+
+
+def moving_face(*args, tick_n: int = 0, **kw):
+    """A person: the bbox advances `MOVE_PX_PER_TICK` per tick."""
+    return still_face(*args, **{**kw, "x": kw.get("x", 860.0)
+                                      + MOVE_PX_PER_TICK * tick_n})
+
+
+def still_face(emb=None, *, x: float = 860.0, y: float = 440.0, s: float = 200.0,
          yaw: float = 0.1, quality: float | None = None) -> Face:
     det = Detection(
         bbox=(x, y, x + s, y + s), score=0.9,
@@ -229,8 +244,14 @@ class Run:
 
     def run(self, seconds: float, faces=()) -> None:
         end = self.mono[0] + seconds
+        _n = 0
         while self.mono[0] < end:
-            self.tick(faces)
+            #: `faces` may be a CALLABLE taking the tick number, which is what a
+            #: moving person needs: the old form passed one built `Face` and
+            #: re-used the object every tick, so the bbox never changed and
+            #: `motion_validated` never fired (task 113 B.3).
+            self.tick(faces(_n) if callable(faces) else faces)
+            _n += 1
 
     def stop(self) -> dict:
         return self.ledger_store.save(self.persons.ledger, self.mono[0])
@@ -431,7 +452,7 @@ def test_a_restart_with_a_person_present_mints_no_second_wake(store):
     """
     sink = DirectSink(store)
     first = Run(sink, mono0=1000.0, wall0=WALL0)
-    first.run(ANON_WAKE_DWELL_S + 5.0, [face(PERSON_A)])
+    first.run(ANON_WAKE_DWELL_S + 5.0, lambda n: [moving_face(PERSON_A, tick_n=n)])
     assert len(first.wakes.wakes) == 1, "the first greeting"
     assert first.wakes.wakes[0]["kind"].startswith("unknown:")
     pid = first.wakes.wakes[0]["pid"]
@@ -444,7 +465,7 @@ def test_a_restart_with_a_person_present_mints_no_second_wake(store):
     assert second.load_record["wake_fired"] == 1
     assert second.pids == [pid], "the same face is the same person"
 
-    second.run(ANON_WAKE_DWELL_S + 10.0, [face(PERSON_A)])
+    second.run(ANON_WAKE_DWELL_S + 10.0, lambda n: [moving_face(PERSON_A, tick_n=n)])
     assert second.pids == [pid], "no second pid was minted for the same face"
     assert second.wakes.wakes == [], "THE GATE: no second greeting"
     assert second.persons.ledger.persons[pid].wake_fired is True
@@ -455,7 +476,7 @@ def test_a_restart_with_a_person_present_mints_no_second_wake(store):
     # wake -- for twenty seconds).
     third = Run(sink, mono0=77.0, wall0=second.wall[0] + 3.0)
     third.persons.ledger.persons[pid].wake_fired = False
-    third.run(ANON_WAKE_DWELL_S + 10.0, [face(PERSON_A)])
+    third.run(ANON_WAKE_DWELL_S + 10.0, lambda n: [moving_face(PERSON_A, tick_n=n)])
     assert [w["pid"] for w in third.wakes.wakes] == [pid]
 
 
@@ -468,12 +489,12 @@ def test_without_the_persistence_the_same_restart_greets_again(store):
     """
     sink = DirectSink(store)
     first = Run(sink, mono0=1000.0, wall0=WALL0)
-    first.run(ANON_WAKE_DWELL_S + 5.0, [face(PERSON_A)])
+    first.run(ANON_WAKE_DWELL_S + 5.0, lambda n: [moving_face(PERSON_A, tick_n=n)])
     first.stop()
     assert len(first.wakes.wakes) == 1
 
     forgetful = Run(sink, mono0=5.0, wall0=first.wall[0] + 3.0, persist=False)
-    forgetful.run(ANON_WAKE_DWELL_S + 10.0, [face(PERSON_A)])
+    forgetful.run(ANON_WAKE_DWELL_S + 10.0, lambda n: [moving_face(PERSON_A, tick_n=n)])
     assert len(forgetful.wakes.wakes) == 1, "the re-greet this part exists to stop"
     assert forgetful.pids != first.pids, "and a second pid for one human being"
 
@@ -481,16 +502,18 @@ def test_without_the_persistence_the_same_restart_greets_again(store):
 def test_two_people_keep_their_own_pids_and_their_own_wakes_across_the_restart(store):
     sink = DirectSink(store)
     first = Run(sink, mono0=1000.0, wall0=WALL0)
-    first.run(ANON_WAKE_DWELL_S + 5.0,
-              [face(PERSON_A, x=200.0), face(PERSON_B, x=1200.0)])
+    #: BOTH PEOPLE MOVE (task 113 B.3): two photographs would never be minted,
+    #: so neither would wake and the restart would have no pids to keep.
+    pair = lambda n: [moving_face(PERSON_A, x=200.0, tick_n=n),      # noqa: E731
+                      moving_face(PERSON_B, x=1200.0, tick_n=n)]
+    first.run(ANON_WAKE_DWELL_S + 5.0, pair)
     assert len(first.wakes.wakes) == 2
     first.stop()
 
     second = Run(sink, mono0=5.0, wall0=first.wall[0] + 2.0)
     assert second.load_record["persons"] == 2
     assert second.pids == first.pids
-    second.run(ANON_WAKE_DWELL_S + 5.0,
-               [face(PERSON_A, x=200.0), face(PERSON_B, x=1200.0)])
+    second.run(ANON_WAKE_DWELL_S + 5.0, pair)
     assert second.wakes.wakes == []
     assert second.pids == first.pids
 
@@ -508,12 +531,12 @@ def test_the_save_happens_on_the_sixty_second_pass_and_not_on_the_first_tick(sto
     sink = DirectSink(store)
     run = Run(sink, mono0=1000.0, wall0=WALL0)
     assert run.persons.ledger.consolidates == 0
-    run.run(10.0, [face(PERSON_A)])
+    run.run(10.0, lambda n: [moving_face(PERSON_A, tick_n=n)])
     assert run.persons.ledger.consolidates == 0, "not on tick 1, and not at 10 s"
     assert run.ledger_store.saves == 0
     assert store.get("state", PERSONS_STATE_KEY) is None
 
-    run.run(CONSOLIDATE_EVERY_S, [face(PERSON_A)])
+    run.run(CONSOLIDATE_EVERY_S, lambda n: [moving_face(PERSON_A, tick_n=n)])
     assert run.persons.ledger.consolidates == 1
     assert run.ledger_store.saves == 1, "saved on the 60 s pass, by the pass itself"
     assert store.get("state", PERSONS_STATE_KEY) is not None
@@ -528,7 +551,7 @@ def test_a_save_that_raises_costs_a_counter_and_not_a_tick(store):
             raise OSError("the store is unhappy")
 
     run = Run(Angry(store), mono0=1000.0, wall0=WALL0)
-    run.run(CONSOLIDATE_EVERY_S + 5.0, [face(PERSON_A)])
+    run.run(CONSOLIDATE_EVERY_S + 5.0, lambda n: [moving_face(PERSON_A, tick_n=n)])
     assert run.ledger_store.failures > 0
     assert run.persons.ticks > 400
     assert run.persons.ledger.persons, "the model is unharmed"
@@ -749,7 +772,8 @@ def test_quality_travels_from_the_crop_to_the_row_and_back(store):
     # attentive, so the six seconds this used to run banked nothing -- which
     # is the point of the part, not a fault in it. `yaw` 0.1 keeps the track
     # inside rules 3's attention gate throughout.
-    run.run(ANON_WAKE_DWELL_S + 4.0, [face(PERSON_A, quality=137.5, yaw=0.1)])
+    run.run(ANON_WAKE_DWELL_S + 4.0,
+        lambda n: [moving_face(PERSON_A, quality=137.5, yaw=0.1, tick_n=n)])
     person = next(iter(run.persons.ledger.persons.values()))
     assert person.banked_at is not None
     assert person.prototypes and all(p.quality == 137.5 for p in person.prototypes)

@@ -292,10 +292,38 @@ class PannedMotion:
         return (dx, 0.0)
 
 
+#: TASK 113 B.3: THE SWEEPS' PERSON MOVES, and before the guard it did not.
+#:
+#: Every sweep below dwells a face and then does something to it -- an occlusion,
+#: a displacement, a drift, a pan -- and the question is whether one person
+#: becomes two keys. The dwell held ONE bbox for forty ticks, which after Ryan's
+#: ruling ("Yes.", 2026-09-28) is a photograph: no pid is minted, every key is
+#: `tr:<track>`, and every sweep would report one person for the trivial reason
+#: that nothing was ever identified. The sweeps would have gone green and meant
+#: nothing.
+#:
+#: 0.6 px a tick is `guard_price`'s own figure for a person "moving slowly",
+#: which clears `MIN_BBOX_MOTION_PX` 4.167 in seven ticks -- inside the mint
+#: window, so the mint is delayed by the status floor and not by the drift.
+DWELL_MOVE_PX_PER_TICK = 0.6
+
+
 def _dwell(rig: Rig, ticks: int, x: float = 1200.0, emb=A,
-           label: str | None = None) -> None:
-    for _ in range(ticks):
-        rig.tick([face(x, emb=emb, label=label, cos=0.9 if label else 0.0)])
+           label: str | None = None, *, still: bool = False,
+           from_tick: int = 0) -> int:
+    """Dwell a face for `ticks`. It MOVES unless the caller wants a photograph.
+
+    Returns the next tick number. A sweep that dwells, waits, and dwells AGAIN
+    passes it back as `from_tick` so the face resumes where it left off: the
+    second dwell is the same person returning to the same place, and a fixture
+    that jumped the bbox back to `x` would be testing a displacement it did not
+    mean to introduce. (It did, for one run: the evidence-lifetime sweep read two
+    keys at every TTL because the post-gap face had leapt 24 px backwards.)
+    """
+    for i in range(from_tick, from_tick + ticks):
+        here = x if still else x + DWELL_MOVE_PX_PER_TICK * i
+        rig.tick([face(here, emb=emb, label=label, cos=0.9 if label else 0.0)])
+    return from_tick + ticks
 
 
 def sweep_occlusion(gap_s: float, *, label: str | None = None) -> Run:
@@ -516,6 +544,10 @@ class Phantom:
     keys: list[str] = field(default_factory=list)
     banked: int = 0
     withheld: int = 0
+    #: TASK 113 B.3: mints the guard refused. On a wall picture this rises every
+    #: tick of its life and `minted_at` stays None; on a person it is a tick or
+    #: two and then the mint happens.
+    mint_withheld: int = 0
 
 
 def phantom(ticks: int = 400, *, pan_px_per_tick: float = 0.0,
@@ -562,6 +594,10 @@ def phantom(ticks: int = 400, *, pan_px_per_tick: float = 0.0,
     run = rig.finish()
     out.pids, out.keys = run.pids, run.keys
     out.banked = sum(run.banked.values())
+
+    out.mint_withheld = int(
+
+        rig.stage.ledger.describe()["counters"]["mint_withheld"])
     out.withheld = run.withheld
     return out
 
@@ -594,8 +630,12 @@ def sweep_bank_floor(dwell_s: float, *, attentive: bool = True) -> dict[str, Any
     """
     rig = Rig()
     ticks = max(1, int(round(dwell_s / TICK_S)))
-    for _ in range(ticks):
-        rig.tick([face(1200.0, emb=A, yaw=0.0 if attentive else 0.9)])
+    #: THE SUBJECT IS A PERSON, SO IT MOVES (task 113 B.3). Held at one bbox this
+    #: sweep would measure a photograph, which after Ryan's ruling banks nothing
+    #: for a reason that has nothing to do with the dwell floor it is sweeping.
+    for i in range(ticks):
+        rig.tick([face(1200.0 + DWELL_MOVE_PX_PER_TICK * i, emb=A,
+                       yaw=0.0 if attentive else 0.9)])
     run = rig.finish()
     return {"dwell_s": dwell_s, "attentive": attentive,
             "banked": sum(run.banked.values()), "withheld": run.withheld,
@@ -616,10 +656,10 @@ def sweep_evidence_lifetime(ttl_s: float, gap_s: float = 20.0) -> dict[str, Any]
     try:
         P.PROV_TTL_S = ttl_s
         rig = Rig()
-        _dwell(rig, 40)
+        n = _dwell(rig, 40)
         for _ in range(max(0, int(round(gap_s / TICK_S)))):
             rig.tick([])
-        _dwell(rig, 40)
+        n = _dwell(rig, 40, from_tick=n)
         run = rig.finish()
     finally:
         P.PROV_TTL_S = original
@@ -822,11 +862,15 @@ def fork(overlap_px: float = 260.0, *, ticks: int = 60,
     """
     rig = Rig()
     first = 1200.0
-    for _ in range(ticks // 2):
-        rig.tick([face(first, emb=A)])
-    for _ in range(ticks // 2):
-        rig.tick([face(first, emb=A),
-                  face(first + overlap_px,
+    #: BOTH SUBJECTS MOVE (task 113 B.3): this sweep asks whether GEOMETRY alone
+    #: mints a second pid, and a still pair would answer "no" because neither is
+    #: minted at all -- the fixture's own stillness rather than the question.
+    for i in range(ticks // 2):
+        rig.tick([face(first + DWELL_MOVE_PX_PER_TICK * i, emb=A)])
+    for i in range(ticks // 2, ticks):
+        drift = DWELL_MOVE_PX_PER_TICK * i
+        rig.tick([face(first + drift, emb=A),
+                  face(first + overlap_px + drift,
                        emb=A if same_face else drifted(A, 0.0))])
     run = rig.finish()
     live = rig.stage.tracker.live()
@@ -853,13 +897,20 @@ def drift_split(cos: float) -> dict[str, Any]:
 
 def guard_price(*, moving: bool = False, ticks: int = 600,
                 dt: float = TICK_S) -> dict[str, Any]:
-    """What "mint only at `unknown_stable` or `known`" would cost.
+    """What "mint only at `unknown_stable` or `known`" COSTS -- now measured on the
+    guard itself.
 
-    **Nothing of the guard is built.** The rule is priced by MEASURING the two
-    moments it would sit between: when the ledger mints today, and when the
-    track first reaches a status the rule would admit. The difference is the
-    delay the rule imposes; a track that never reaches one is a pid the rule
-    would never mint at all.
+    **THE GUARD IS BUILT** (task 113 B.3, Ryan 2026-09-28: "Yes."), so this no
+    longer simulates it. `minted_at_s` is the mint the ledger actually performed
+    with the guard in force, and `guard_would_mint_at_s` is the track first
+    reaching an admitting status -- kept because the two agreeing is the check
+    that the guard fires where the status says and not a tick early or late.
+    A picture reaches no admitting status and is never minted; `never_minted` now
+    reports the fact rather than the prediction.
+
+    The PRE-GUARD figures are history and live in results 113: a picture minted at
+    0.571 s, a slowly-moving person at 0.571 s too, and the rule's predicted cost
+    was 2.571 s. What this returns is what happens now.
 
     `presence` is reported throughout because it must not move: admission is
     counted over detections and has nothing to do with the mint, so a guard on
@@ -888,9 +939,18 @@ def guard_price(*, moving: bool = False, ticks: int = 600,
         "minted_at_s": None if minted_at is None else round(minted_at * dt, 3),
         "guard_would_mint_at_s": None if guarded_at is None
                                  else round(guarded_at * dt, 3),
-        "delay_s": None if (minted_at is None or guarded_at is None)
-                   else round((guarded_at - minted_at) * dt, 3),
-        "never_minted_under_guard": guarded_at is None,
+        #: The delay the guard imposes, measured against the frame floor the
+        #: mint would otherwise have landed on (`MINT_FRAMES` at `dt`), because
+        #: the pre-guard mint is no longer observable from inside this process.
+        "delay_s": None if minted_at is None
+                   else round((minted_at - P.MINT_FRAMES) * dt, 3),
+        #: WHAT THE LEDGER DID, not what a rule would do: with the guard built,
+        #: a face that never reaches an admitting status is never minted, and
+        #: `minted_at` is None. The status-derived answer is kept beside it so a
+        #: disagreement between them is visible rather than assumed away.
+        "never_minted": minted_at is None,
+        "never_reached_minting_status": guarded_at is None,
+        "guard_fired_where_the_status_says": (minted_at is None) == (guarded_at is None),
         "entered_at_s": None if entered_at is None else round(entered_at * dt, 3),
         "presence_unchanged": present_every_tick,
     }

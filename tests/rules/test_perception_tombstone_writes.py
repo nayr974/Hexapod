@@ -126,6 +126,16 @@ def _match(label: str, score: float, *, gap: float | None = None) -> Match:
                  gap=gap)
 
 
+#: TASK 113 B.3: A PERSON MOVES. The guard refuses a pid to a bbox that never
+#: moved, so a fixture that means a person calls this and one that means a
+#: photograph calls `face` directly and says so.
+MOVE_PX_PER_TICK = 3.0
+
+
+def moving_face(*args, tick_n: int = 0, **kw):
+    return face(*args, **{**kw, "x": kw.get("x", 860.0) + MOVE_PX_PER_TICK * tick_n})
+
+
 def face(x: float = 860.0, *, emb, label: str | None = None,
          cos: float = 0.0) -> Face:
     det = Detection(
@@ -185,8 +195,10 @@ class Rig:
 
     def run(self, seconds: float, faces=()) -> None:
         end = self.mono[0] + seconds
+        _n = 0
         while self.mono[0] < end:
-            self.tick(faces)
+            self.tick(faces(_n) if callable(faces) else faces)
+            _n += 1
 
     def entity_keys(self) -> list[str]:
         return [k for t, k, _ in self.store.sets if t == "entities"]
@@ -315,7 +327,7 @@ def test_a_live_run_writes_nothing_to_the_retired_row(monkeypatch):
     """
     monkeypatch.setattr(persons_mod.secrets, "token_hex", lambda _n: "450ed9")
     rig = _room({"anon:450ed9": "id:Ryan"})
-    rig.run(40.0, [face(emb=RYAN)])
+    rig.run(40.0, lambda n: [moving_face(emb=RYAN, tick_n=n)])
 
     keys = rig.entity_keys()
     assert keys, "the run wrote no entities rows at all; the rig is not exercising it"
@@ -323,7 +335,22 @@ def test_a_live_run_writes_nothing_to_the_retired_row(monkeypatch):
         f"still writing the retired row: {sorted(set(keys))}")
     assert "id:Ryan" in keys
     enters = rig.event_rows("person.enter")
-    assert enters and all(r["key"] == "id:Ryan" for r in enters), (
+    assert enters, "nobody entered the room"
+    #: **`person.enter` IS KEYED `tr:` NOW, AND THAT IS THE LADDER WORKING.**
+    #:
+    #: This asserted `id:Ryan` on every enter. After task 113 B.3 the mint waits
+    #: for the track to move or be recognised, while admission still counts
+    #: detections -- so the enter fires first and rules 5's ladder gives a face
+    #: with no pid its third rung, `tr:<track>`. Results 113 Part A measured the
+    #: pre-guard distribution (329 of 372 enters `anon:`, 34 `tr:`, 9 `id:`); the
+    #: guard moves that towards `tr:`, and a consumer joining an enter to a pid
+    #: must follow the `was_key` edge rather than read the enter's key.
+    #:
+    #: What this test is FOR is unchanged and still asserted above: the retired
+    #: row is never written, and the entity ends up `id:Ryan`.
+    assert all(not r["key"].startswith("anon:450ed9") for r in enters), (
+        f"an enter was keyed on the retired row: {[r['key'] for r in enters]}")
+    assert {r["key"] for r in enters} <= {"tr:450ed9", "id:Ryan"}, (
         f"person.enter keys: {[r['key'] for r in enters]}")
     assert rig.room.counters.retired_entity_writes > 0
 

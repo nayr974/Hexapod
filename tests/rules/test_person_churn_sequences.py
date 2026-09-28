@@ -68,14 +68,32 @@ def test_a_picture_on_the_wall_is_minted_and_admitted_and_banked():
     never consult it, so the phantom is minted, admitted, entered, and after
     the dwell floor it earns a DURABLE PROTOTYPE, which is the matching surface
     every future stranger is compared against.
+
+    **RYAN RULED THE GUARD ON 2026-09-28 ("Yes.") AND THIS TEST IS NOW ITS
+    RECEIPT.** The paragraph above is what the store holds and what results 34
+    recorded; it is not what the robot does any more. The phantom is still
+    detected, still admitted, still enters the room -- presence was never the
+    problem and the ruling does not touch it -- and it is NEVER MINTED, so it
+    never reaches the durable bank that every future stranger would be matched
+    against. He was asked whether there is a picture with a face in the outer
+    third of the robot's view and answered "yes, a record cover"; this is the
+    sequence that record cover used to run.
     """
     p = S.phantom(400)
-    assert p.minted_at is not None, "a still face was never minted"
-    assert p.minted_at <= S.LIVE["MINT_FRAMES"] + 1, p.minted_at
+
+    #: PRESENCE IS UNTOUCHED, which is the half of the ruling that had to not
+    #: move: admission counts DETECTIONS, so the thing on the wall is still seen.
     assert p.admitted_at is not None and p.entered_at is not None
     assert p.motion_validated is False
-    assert p.status == "identifying"
-    assert p.banked >= 1, "the phantom did not reach a durable bank"
+    assert p.status == "identifying", "a still face left `identifying`"
+
+    #: AND IT IS NEVER AN IDENTITY. These three were the fault; they are now the
+    #: fix, and each one is a separate claim: no pid, so no bank, so no matching
+    #: surface for the next stranger to be compared against.
+    assert p.minted_at is None, "the guard minted a photograph"
+    assert p.banked == 0, "a face with no pid earned a durable prototype"
+    assert p.mint_withheld >= 1, (
+        "the refusal was not counted, so nobody can price the guard afterwards")
 
 
 def _gated_on(source: str, name: str) -> bool:
@@ -119,9 +137,20 @@ def test_nothing_outside_the_tracker_DECIDES_on_motion_validated():
 
     from perception import people, persons
 
-    assert "motion_validated" not in inspect.getsource(persons)
-    assert not _gated_on(inspect.getsource(people), "motion_validated"), (
-        "people.py now decides on motion_validated")
+    #: BOTH MODULES ASKED THE SAME QUESTION THE SAME WAY (task 113 B.3).
+    #:
+    #: This used to substring-check `persons` and `_gated_on` only `people`, and
+    #: B.3's guard broke it on a COMMENT -- the comment explaining that the guard
+    #: rests on the track's STATUS and deliberately not on the flag. A test whose
+    #: two halves check one claim two ways fails on the half that is blunter, and
+    #: the blunter half cannot tell a guard from a sentence about a guard. Its own
+    #: docstring above already said why (`_gated_on` exists because "a substring
+    #: check cannot tell a guard from a recorder"); it was applied to one module
+    #: and not the other. "When two registries do one job, the second is read
+    #: against the first."
+    for module in (persons, people):
+        assert not _gated_on(inspect.getsource(module), "motion_validated"), (
+            f"{module.__name__} now decides on motion_validated")
 
 
 @pytest.mark.parametrize("pan,compensated,validated", [
@@ -182,10 +211,25 @@ def test_a_longer_evidence_lifetime_holds_a_twenty_second_gap_together():
     assert today["today"] is True
     assert today["pids"] == 2, "today's TTL no longer splits a 20 s gap"
     assert today["people"] == 1, "the split is joined only by the was_key edge"
+    assert today["keys"] == 3, "two pids plus the tr: rung each visit now opens"
     for ttl in (30.0, 60.0, 300.0):
         row = S.sweep_evidence_lifetime(ttl)
         assert row["pids"] == 1, (ttl, row)
-        assert row["keys"] == 1, (ttl, row)
+        #: **ONE KEY BECAME TWO WHEN THE GUARD LANDED, and the pid count did
+        #: not.** Task 113 B.3 delays the mint past admission, so every person
+        #: now enters the room as `tr:<track>` and is rekeyed to `anon:<pid>` when
+        #: they move -- the `tr:` rung of rules 5's ladder, which used to be rare
+        #: (Part A found 86 episodes) and is now universal. The pid is still one,
+        #: the person is still one, and the extra key is a MIGRATION joined by a
+        #: `was_key` edge, not a second identity.
+        #:
+        #: This is the number to watch in Ryan's own acceptance metric:
+        #: `tools/churn_metric.py` counts raw keys per visit AND residual
+        #: components after joining `was_key` (`:139-140`), so the RAW column will
+        #: jump for every visit after this publish and the RESIDUAL column is the
+        #: one comparable with the pre-decision baseline in results 113 section 16.
+        assert row["keys"] == 2, (ttl, row)
+        assert row["people"] == 1, (ttl, row)
 
 
 def test_the_provisional_ttl_is_what_splits_a_live_track():
@@ -201,16 +245,29 @@ def test_the_provisional_ttl_is_what_splits_a_live_track():
 
 
 def _mints(run_ticks, *, ticks=40, then=None):
-    """Drive a rig and collect every `person.minted` event it emitted."""
+    """Drive a rig and collect every `person.minted` event it emitted.
+
+    `run_ticks` and `then` take the TICK NUMBER, so the face they build can move.
+    It has to: after task 113 B.3 a face held at one bbox is never minted, so a
+    fixture about the mint ROW has to produce a mint first, and a still one would
+    collect an empty list and assert nothing (the tests here would have passed on
+    `rows == []` if they had been written the other way round).
+    """
     rig = S.Rig()
     rows = []
-    for _ in range(ticks):
-        rig.tick([run_ticks()])
+    for i in range(ticks):
+        rig.tick([run_ticks(i)])
         rows += [e for e in rig.stage.last_events if e.type == "person.minted"]
-    for _ in range(0 if then is None else ticks):
-        rig.tick([then()])
+    for i in range(0 if then is None else ticks):
+        rig.tick([then(ticks + i)])
         rows += [e for e in rig.stage.last_events if e.type == "person.minted"]
     return rows
+
+
+def _moving(x=1200.0, **kw):
+    """A face factory for `_mints`: `x` advances with the tick number."""
+    return lambda n, _x=x, _kw=kw: S.face(
+        _x + S.DWELL_MOVE_PX_PER_TICK * n, **_kw)
 
 
 def test_a_mint_records_the_cosine_it_was_refused_at():
@@ -221,8 +278,8 @@ def test_a_mint_records_the_cosine_it_was_refused_at():
     ledger held a face live while minting another pid, the store cannot say
     whether the match failed narrowly or not at all (Part A.3).
     """
-    rows = _mints(lambda: S.face(1200.0, emb=S.A),
-                  then=lambda: S.face(1200.0, emb=S.drifted(S.A, 0.3)))
+    rows = _mints(_moving(emb=S.A),
+                  then=_moving(emb=S.drifted(S.A, 0.3)))
     assert len(rows) == 2, [r.detail for r in rows]
     first, second = rows[0].detail, rows[1].detail
 
@@ -241,17 +298,30 @@ def test_the_mint_row_carries_the_tracks_status_and_motion_flag():
     at `unknown_stable` or `known`" refuses every `identifying`-only mint, and
     that includes a real person who never moves four compensated pixels. These
     two fields together turn that cost into a count."""
-    rows = _mints(lambda: S.face(1200.0, emb=S.A))
-    assert rows, "a still face minted nothing"
+    rows = _mints(_moving(emb=S.A))
+    assert rows, "nothing minted, so the row's fields prove nothing"
     detail = rows[0].detail
-    assert detail["status"] == "identifying"
-    assert detail["motion_validated"] is False
+
+    #: **THIS ASSERTION INVERTED WHEN THE GUARD LANDED, and the inversion is the
+    #: guard's own receipt.** It read `status == "identifying"`, which is what a
+    #: mint looked like before task 113 B.3: a face minted while the tracker was
+    #: still deciding what it was. After Ryan's ruling a mint can only happen at
+    #: `unknown_stable` or `known`, so a `person.minted` row that says
+    #: `identifying` would mean the guard had been bypassed. The field that used
+    #: to record the cost now proves the rule.
+    assert detail["status"] in ("unknown_stable", "known"), detail
+    assert detail["status"] != "identifying", (
+        "a mint happened at `identifying`: the guard was bypassed")
+    #: And `unknown_stable` is gated on the motion flag, so a mint at that status
+    #: carries it -- the two fields agree, which is what makes either readable.
+    if detail["status"] == "unknown_stable":
+        assert detail["motion_validated"] is True, detail
 
 
 def test_the_mint_row_carries_no_embedding():
     """Counts and flags. A vector on a ledger row is a face in the store."""
-    rows = _mints(lambda: S.face(1200.0, emb=S.A),
-                  then=lambda: S.face(1200.0, emb=S.drifted(S.A, 0.0)))
+    rows = _mints(_moving(emb=S.A),
+                  then=_moving(emb=S.drifted(S.A, 0.0)))
     for row in rows:
         blob = repr(row.detail)
         assert "array" not in blob and "ndarray" not in blob
@@ -277,8 +347,8 @@ def test_the_mint_reason_never_claims_a_refusal_that_cannot_happen():
     assert not _gated_on(src, "_live_tokens"), (
         "the mint path now decides on the live tokens; `reason` may need a "
         "third value and this test's premise has to be re-read")
-    rows = _mints(lambda: S.face(1200.0, emb=S.A),
-                  then=lambda: S.face(1200.0, emb=S.drifted(S.A, 0.0)))
+    rows = _mints(_moving(emb=S.A),
+                  then=_moving(emb=S.drifted(S.A, 0.0)))
     for row in rows:
         assert row.detail["reason"] in ("theta", "none_live")
         assert "best_was_live" in row.detail
@@ -421,13 +491,20 @@ def test_the_mint_guard_never_mints_a_picture_and_delays_a_person():
     identity by a couple of seconds.
     """
     picture = S.guard_price(moving=False, dt=DEPLOYED_DT)
-    assert picture["minted_at_s"] is not None, "the picture is minted today"
-    assert picture["never_minted_under_guard"] is True
+    assert picture["never_minted"] is True, "the guard minted a photograph"
+    assert picture["minted_at_s"] is None
+    assert picture["guard_fired_where_the_status_says"] is True
 
     person = S.guard_price(moving=True, dt=DEPLOYED_DT)
-    assert person["never_minted_under_guard"] is False
-    assert person["delay_s"] > 0
-    assert person["delay_s"] < 5.0, person
+    assert person["never_minted"] is False, "the guard refused a real person"
+    assert person["guard_fired_where_the_status_says"] is True
+    #: THE PRICE RYAN WAS QUOTED, NOW MEASURED ON THE BUILT GUARD. A.2 predicted
+    #: the mint at 3.143 s and the delay at 2.571 s with nothing of the guard
+    #: written; the guard measures 3.142 and 2.57. Asserted to 50 ms, which is
+    #: under one tick at the deployed rate -- a band that a prediction being
+    #: right by luck would not survive.
+    assert person["minted_at_s"] == pytest.approx(3.143, abs=0.05), person
+    assert person["delay_s"] == pytest.approx(2.571, abs=0.05), person
 
 
 def test_the_mint_guard_costs_no_presence():
@@ -435,13 +512,26 @@ def test_the_mint_guard_costs_no_presence():
     has nothing to do with the mint, so a guard on the mint must leave the
     room's occupancy exactly as it was -- a person the robot cannot name is
     still a person in the room."""
-    for moving in (False, True):
-        row = S.guard_price(moving=moving, dt=DEPLOYED_DT)
-        assert row["entered_at_s"] is not None
-        assert row["presence_unchanged"] is True
-        assert row["entered_at_s"] == row["minted_at_s"], (
-            "entry and mint have come apart; presence may now depend on the "
-            "ledger, which is what this test exists to notice")
+    rows = {m: S.guard_price(moving=m, dt=DEPLOYED_DT) for m in (False, True)}
+    for row in rows.values():
+        assert row["entered_at_s"] is not None, "nothing entered the room"
+        assert row["presence_unchanged"] is True, "the room's occupancy flickered"
+
+    #: THE ASSERTION INVERTED WHEN THE GUARD LANDED, and the new form is the
+    #: stronger one. It used to require `entered_at_s == minted_at_s`, which held
+    #: only because both were 0.571 s before the guard existed. The guard's whole
+    #: purpose is to separate them -- a photograph enters and never mints, a
+    #: person enters and mints 2.57 s later -- so requiring equality would now
+    #: assert the guard does not work.
+    #:
+    #: What must be true is that ENTRY IS THE SAME NUMBER in both cases while the
+    #: mint is completely different: identical presence across a photograph and a
+    #: person is presence not depending on the ledger, which is what this test
+    #: exists to notice.
+    assert rows[False]["entered_at_s"] == rows[True]["entered_at_s"], (
+        "presence now depends on whether a pid was minted")
+    assert rows[False]["minted_at_s"] is None and rows[True]["minted_at_s"], (
+        "the two cases must differ in the MINT, or the fixture proves nothing")
 
 
 # ------------------- the pair: the hold AND the hysteresis window

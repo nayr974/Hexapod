@@ -76,6 +76,7 @@ from perception.faces_stage import Face, FrameFaces
 from perception.gallery import Gallery, Match
 from perception.people import PersonsStage
 from perception.persons import TTL_S, Person, Prototype
+from perception.track import UNKNOWN_STABLE_SECONDS, WINDOW_SECONDS
 
 from perception import mint_crops as mc
 
@@ -129,7 +130,22 @@ def _match(label: str, score: float, *, gap: float | None = None) -> Match:
                  gap=gap)
 
 
-def face(x: float = 100.0, *, emb, label: str | None = None,
+#: TASK 113 B.3: A PERSON MOVES AND A PHOTOGRAPH DOES NOT. Ryan ruled the mint
+#: guard on 2026-09-28, so a face that never moves four pixels gets no pid, and a
+#: fixture has to say which it means. Every person fixture in this tree used to
+#: hold one bbox for a whole visit -- 39 tests failed the moment the guard landed,
+#: all of them a person standing like a photograph, because nothing before this
+#: cared whether a face moved.
+MOVE_PX_PER_TICK = 3.0
+
+
+def moving_face(*args, tick_n: int = 0, **kw):
+    """A person: the bbox advances `MOVE_PX_PER_TICK` per tick."""
+    return still_face(*args, **{**kw, "x": kw.get("x", 100.0)
+                                      + MOVE_PX_PER_TICK * tick_n})
+
+
+def still_face(x: float = 100.0, *, emb, label: str | None = None,
          cos: float = 0.62) -> Face:
     det = Detection(
         bbox=(x, 60.0, x + 120.0, 200.0), score=0.9,
@@ -176,13 +192,54 @@ def _rig(tmp_path: Path, *, gallery: Gallery | None = None,
     return stage, faces, clock, crops
 
 
-def _run(stage, faces, clock, frames, seconds: float) -> None:
+#: TASK 113 B.3: LONG ENOUGH TO BE MINTED. The guard admits a mint only at
+#: `unknown_stable` or `known`, and `unknown_stable` is `UNKNOWN_STABLE_SECONDS`
+#: 3.0 s of track age away -- so the 2.0 s these fixtures used to run mints
+#: nothing at all now, for anybody. Derived from the constant, not typed, so a
+#: change to the floor moves these fixtures with it.
+MINT_SECONDS = UNKNOWN_STABLE_SECONDS + 1.0
+
+#: LONG ENOUGH FOR THE NAME TO WIN THE WHOLE VOTE WINDOW, which the guard made
+#: longer. A `known` track is section 2's strict entry: 70 % of the votes in the
+#: `WINDOW_SECONDS` window agreeing on one label. The anonymous votes from the
+#: mint phase are still in that window, and the mint phase used to be 2.0 s
+#: against 6.0 s of name -- 75 %, which passed. With the guard the mint phase is
+#: `MINT_SECONDS`, so 6.0 s of name is only 60 % and the resolve never happened:
+#: `test_a_resolve_drops_the_crops` failed on arithmetic, not on a defect.
+#:
+#: Past the whole window there are no anonymous votes left to outvote, which is
+#: the one length that cannot be wrong the next time a floor moves.
+KNOWN_SECONDS = WINDOW_SECONDS + 1.0
+
+
+def _run(stage, faces, clock, frames, seconds: float, *,
+         from_tick: int = 0) -> int:
+    """`frames` is a list of faces, or a CALLABLE taking the tick number.
+
+    A callable is what a moving person needs (task 113 B.3): the list form
+    re-shows the same `Face` object every tick, so the bbox never changes,
+    `motion_validated` never fires, and after Ryan's ruling no pid is minted --
+    which is correct for a photograph and wrong for every fixture here that
+    means a person about to be minted and photographed.
+
+    RETURNS THE NEXT TICK NUMBER, and a second `_run` on the same person passes it
+    back as `from_tick`. Without it the drift restarts at zero, the bbox LEAPS
+    BACKWARDS between the two phases, and the tracker sees a different person --
+    which is how `test_a_resolve_drops_the_crops` failed once the guard landed:
+    the name attached to a new track and the original pid was never resolved.
+    The same fault as the double `_dwell` in `churn_sequences.py`, in a second
+    rig, which is why both helpers now thread the number instead of documenting
+    the hazard.
+    """
     end = clock[0] + seconds
+    n = from_tick
     while clock[0] < end:
-        faces.see(frames)
+        faces.see(frames(n) if callable(frames) else frames)
         stage.assign_stage(None)
         stage.update_stage(None)
         clock[0] += TICK
+        n += 1
+    return n
 
 
 def _mints(root: Path) -> list[Path]:
@@ -207,7 +264,7 @@ def test_a_mint_writes_the_face_crop_and_the_frame_beside_it(tmp_path: Path) -> 
     phantoms of 2026-09-13 did not leave behind.
     """
     stage, faces, clock, crops = _rig(tmp_path)
-    _run(stage, faces, clock, [face(emb=STRANGER)], 2.0)
+    _n = _run(stage, faces, clock, lambda n: [moving_face(emb=STRANGER, tick_n=n)], MINT_SECONDS)
     _flush(crops)
 
     (pid,) = list(stage.ledger.persons)
@@ -239,7 +296,7 @@ def test_the_frame_written_is_no_larger_than_the_faces_feeds_frame(tmp_path: Pat
     """
     frame = a_frame(DECODED)
     stage, faces, clock, crops = _rig(tmp_path, frame=frame)
-    _run(stage, faces, clock, [face(emb=STRANGER)], 2.0)
+    _n = _run(stage, faces, clock, lambda n: [moving_face(emb=STRANGER, tick_n=n)], MINT_SECONDS)
     _flush(crops)
     (written,) = _mints(tmp_path / "mints")
 
@@ -267,7 +324,7 @@ def test_mint_json_carries_what_tells_a_photograph_from_a_person(tmp_path: Path)
     feed knew it by.
     """
     stage, faces, clock, crops = _rig(tmp_path, frame=a_frame(DECODED))
-    _run(stage, faces, clock, [face(emb=STRANGER)], 2.0)
+    _n = _run(stage, faces, clock, lambda n: [moving_face(emb=STRANGER, tick_n=n)], MINT_SECONDS)
     _flush(crops)
     (written,) = _mints(tmp_path / "mints")
     meta = json.loads((written / mc.META_NAME).read_text())
@@ -275,7 +332,17 @@ def test_mint_json_carries_what_tells_a_photograph_from_a_person(tmp_path: Path)
     (pid,) = list(stage.ledger.persons)
     assert meta["pid"] == pid
     assert meta["frame_wh"] == [1920, 1080]
-    assert meta["bbox"] == [100.0, 60.0, 220.0, 200.0]
+    #: THE BBOX IS THE ONE AT THE MINT TICK, not the one the visit started at.
+    #: It used to be asserted as a literal `[100, 60, 220, 200]`, which was the
+    #: starting box because the fixture never moved; after task 113 B.3 the face
+    #: has to move to be minted at all, so the literal was asserting that the
+    #: guard had not fired. The SHAPE is what this test is about -- the row
+    #: carries the box the crop came from -- so the shape is what it asserts, and
+    #: the position is asserted to have advanced rather than to be a number.
+    x0, y0, x1, y1 = meta["bbox"]
+    assert [x1 - x0, y1 - y0] == [120.0, 140.0], meta["bbox"]
+    assert [y0, y1] == [60.0, 200.0], "the box drifted in y, which nothing does"
+    assert x0 > 100.0, "the minted face never moved, so the guard could not have"
     # The crop box is the detector's box padded by `FACE_PAD` and clamped.
     assert meta["crop_box"][0] < meta["bbox"][0] and meta["crop_box"][2] > meta["bbox"][2]
     # The bearing of a box centred at x=160 in a 1920-wide frame is well to the
@@ -324,7 +391,7 @@ def test_a_resolve_drops_the_crops(tmp_path: Path) -> None:
     member of the household does not sit in an archive for nothing.
     """
     stage, faces, clock, crops = _rig(tmp_path)
-    _run(stage, faces, clock, [face(emb=RYAN)], 2.0)
+    _n = _run(stage, faces, clock, lambda n: [moving_face(emb=RYAN, tick_n=n)], MINT_SECONDS)
     _flush(crops)
     (pid,) = list(stage.ledger.persons)
     assert _mints(tmp_path / "mints"), "nothing was written to be dropped"
@@ -338,7 +405,9 @@ def test_a_resolve_drops_the_crops(tmp_path: Path) -> None:
     # from the mint above are still inside the vote window for the first few
     # seconds after the name arrives. Nothing about the crop is allowed to
     # happen before the tracker is sure who this is.
-    _run(stage, faces, clock, [face(emb=RYAN, label="Ryan")], 6.0)
+    _n = _run(stage, faces, clock,
+              lambda n: [moving_face(emb=RYAN, label="Ryan", tick_n=n)],
+              KNOWN_SECONDS, from_tick=_n)
     _flush(crops)
 
     assert _mints(tmp_path / "mints") == [], "the crops outlived the resolve"
@@ -371,7 +440,8 @@ def test_a_merge_does_not_drop_the_crops(tmp_path: Path) -> None:
         first_seen=900.0, last_seen=900.0, visit_start=900.0, observations=50,
         wake_fired=True, banked_at=900.0)
 
-    _run(stage, faces, clock, [face(emb=RYAN_DRIFTED, label="Ryan")], 4.0)
+    _run(stage, faces, clock, 
+        lambda n: [moving_face(emb=RYAN_DRIFTED, label="Ryan", tick_n=n)], 4.0)
     _flush(crops)
 
     assert list(stage.ledger.persons) == ["450ed9"], "Part C's merge did not run"
@@ -404,7 +474,7 @@ def test_the_rooms_42_second_expiry_does_not_drop_the_crops(tmp_path: Path) -> N
     failure it exists to end. The picture outlives the visit.
     """
     stage, faces, clock, crops = _rig(tmp_path)
-    _run(stage, faces, clock, [face(emb=STRANGER)], 2.0)
+    _n = _run(stage, faces, clock, lambda n: [moving_face(emb=STRANGER, tick_n=n)], MINT_SECONDS)
     _flush(crops)
     (before,) = _mints(tmp_path / "mints")
 
@@ -428,7 +498,7 @@ def test_an_expired_ledger_row_drops_its_crops(tmp_path: Path) -> None:
     crop", and this is the other end of that sentence.
     """
     stage, faces, clock, crops = _rig(tmp_path)
-    _run(stage, faces, clock, [face(emb=STRANGER)], 2.0)
+    _n = _run(stage, faces, clock, lambda n: [moving_face(emb=STRANGER, tick_n=n)], MINT_SECONDS)
     _flush(crops)
     (pid,) = list(stage.ledger.persons)
     assert _mints(tmp_path / "mints")
@@ -802,7 +872,7 @@ def test_a_stage_with_no_crop_writer_writes_nothing(tmp_path: Path) -> None:
     faces = _StubFaces(None, a_frame())
     clock = [1000.0]
     stage = PersonsStage(faces, clock=lambda: clock[0])
-    _run(stage, faces, clock, [face(emb=STRANGER)], 2.0)
+    _run(stage, faces, clock, lambda n: [moving_face(emb=STRANGER, tick_n=n)], MINT_SECONDS)
     assert len(stage.ledger.persons) == 1
     assert list(tmp_path.iterdir()) == []
     assert stage.describe()["mint_crops"]["enabled"] is False

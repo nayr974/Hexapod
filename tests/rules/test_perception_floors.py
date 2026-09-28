@@ -58,9 +58,14 @@ from perception.persons import (
     bank_gate_arms,
     bank_is_open,
 )
+from perception.pixel_scale import MIN_BBOX_MOTION_PX, MIN_BBOX_MOTION_SAMPLES
 from perception.room import RoomStage
 from perception.tick import LogLedger
-from perception.track import ATTENTION_YAW_MAX, TrackManager
+from perception.track import (
+    ATTENTION_YAW_MAX,
+    UNKNOWN_STABLE_SECONDS,
+    TrackManager,
+)
 
 TICK = 0.125  # 8 Hz, the deployed pull rate
 
@@ -81,7 +86,40 @@ A = unit(1, 0, 0, 0, 0, 0, 0, 0)
 WALL_X = 1400.0
 
 
-def face(x: float = 860.0, *, emb=None, yaw: float = 0.1) -> Face:
+#: TASK 113 B.3: A PERSON MOVES AND A PHOTOGRAPH DOES NOT, and after Ryan's
+#: ruling ("Yes.", 2026-09-28) that difference decides whether a pid is minted at
+#: all. So the two are separate helpers with names that say which is which, and
+#: no test has to know a default to read what it has.
+#:
+#: Every fixture in this tree used to hold its person at ONE bbox for a whole
+#: visit -- 39 tests failed the moment the guard landed, all of them "a person"
+#: standing like a photograph, because nothing before this cared whether a face
+#: moved. That is the finding, not the breakage.
+#:
+#: The drift is `MOVE_PX_PER_TICK` a tick, chosen so a track clears
+#: `MIN_BBOX_MOTION_PX` (4.167 px at this resolution) inside the mint window
+#: rather than long after it: the guard should cost a real person a couple of
+#: seconds, and a fixture that crept slower would be measuring the fixture.
+MOVE_PX_PER_TICK = 3.0
+
+#: Ticks of `MOVE_PX_PER_TICK` drift needed to clear `MIN_BBOX_MOTION_PX`, plus
+#: the sample floor the tracker needs before it will look at the spread at all.
+#: Derived from the two constants rather than counted by hand, so a change to
+#: either moves this with it.
+MINT_BBOX_TICKS = max(
+    MIN_BBOX_MOTION_SAMPLES,
+    int(MIN_BBOX_MOTION_PX / MOVE_PX_PER_TICK) + 1,
+) + int(UNKNOWN_STABLE_SECONDS / TICK) + 1
+
+
+def moving_face(x: float = 860.0, *, emb=None, yaw: float = 0.1,
+                tick_n: int = 0) -> Face:
+    """A person: the bbox advances `MOVE_PX_PER_TICK` per tick from `x`."""
+    return still_face(x + MOVE_PX_PER_TICK * tick_n, emb=emb, yaw=yaw)
+
+
+def still_face(x: float = 860.0, *, emb=None, yaw: float = 0.1) -> Face:
+    """A photograph: one bbox, for ever. `motion_validated` never fires."""
     det = Detection(
         bbox=(x, 440.0, x + 200.0, 640.0), score=0.9,
         landmarks=np.zeros((5, 2), dtype=np.float32),
@@ -136,9 +174,18 @@ class Rig:
         self.wall[0] += dt
 
     def run(self, seconds: float, faces=(), *, dt: float = TICK) -> None:
+        """`faces` is a list or a CALLABLE taking the tick number.
+
+        A callable is what a moving person needs: the old form passed one built
+        `Face` and re-used the object every tick, so the bbox never changed and
+        `motion_validated` never fired. A list still works and still means a
+        photograph -- which is now a thing a test can mean on purpose.
+        """
         end = self.mono[0] + seconds
+        n = 0
         while self.mono[0] < end:
-            self.tick(faces, dt=dt)
+            self.tick(faces(n) if callable(faces) else faces, dt=dt)
+            n += 1
 
     @property
     def payload(self):
@@ -171,7 +218,7 @@ def test_a_single_tick_detection_reaches_neither_entities_nor_a_bank():
     ever saw again -- the 42.1-42.3 s lifetimes in results 34.
     """
     rig = Rig()
-    rig.tick([face(WALL_X, emb=A)])
+    rig.tick([still_face(WALL_X, emb=A)])
 
     assert rig.entities == {}, "one frame opened an entities row"
     assert rig.ledger.persons == {}, "one frame minted a pid"
@@ -188,16 +235,64 @@ def test_a_single_tick_detection_reaches_neither_entities_nor_a_bank():
 
 
 def test_a_few_frames_short_of_the_mint_are_still_not_a_person():
-    """The floor is `MINT_FRAMES` within `MINT_WINDOW_S`, not "more than one"."""
+    """The frame floor is `MINT_FRAMES` within `MINT_WINDOW_S`, not "more than
+    one" -- and AFTER TASK 113 B.3 the frame floor is no longer sufficient.
+
+    **THIS TEST'S SECOND HALF CHANGED WHEN RYAN RULED** ("Yes.", 2026-09-28). The
+    eighth hit used to mint; now the cluster is full and the mint is WITHHELD,
+    because this face is at `WALL_X` and has never moved, so its track never
+    reaches `unknown_stable`. That is the whole ruling: eight frames of a
+    photograph are still a photograph.
+
+    The old assertion is kept as the contrast below, inverted, because the
+    interesting fact is no longer "the eighth mints" but "the eighth would have".
+    """
     rig = Rig()
     for _ in range(MINT_FRAMES - 1):
-        rig.tick([face(WALL_X, emb=A)])
+        rig.tick([still_face(WALL_X, emb=A)])
     assert rig.entities == {} and rig.ledger.persons == {}
     assert rig.ledger.provisional, "the evidence is gathering, in a cluster"
 
-    rig.tick([face(WALL_X, emb=A)])              # the eighth
-    assert list(rig.ledger.persons), "the eighth hit inside the window mints"
-    assert list(rig.entities) == [f"anon:{next(iter(rig.ledger.persons))}"]
+    rig.tick([still_face(WALL_X, emb=A)])              # the eighth
+    assert rig.ledger.persons == {}, "a still face minted under the guard"
+    #: The cluster IS full -- the guard refuses the mint, not the clustering, so
+    #: the pid lands on the first tick the thing moves and not eight frames later.
+    window = [c for c in rig.ledger.provisional.values() if len(c.vectors) >= MINT_FRAMES]
+    assert window, "the guard refused the clustering too, which would delay a person"
+    assert rig.ledger.describe()["counters"]["mint_withheld"] >= 1, (
+        "the refusal is not counted, so nobody can price it")
+
+    #: AND IT IS STILL IN THE ROOM, on the third rung of rules 5's ladder.
+    #:
+    #: My first draft of this test asserted `rig.entities == {}` and was WRONG:
+    #: Ryan's ruling is explicit that presence does not move ("the robot knows
+    #: someone is in the room at the same moment either way"), and admission
+    #: counts DETECTIONS, so eight detections are a present thing whether or not
+    #: a pid was minted. What must be true is the KEY: `id:<name>` else
+    #: `anon:<pid>` else `tr:<track_id>`, and a face with no pid is the third
+    #: rung. The first run of the guard published `anon:<provisional_id>` here --
+    #: a phantom wearing an anonymous person's key with no ledger row behind it --
+    #: which is the defect this assertion now holds shut.
+    assert list(rig.entities), "presence moved: the guard is not supposed to"
+    key = next(iter(rig.entities))
+    assert key.startswith("tr:"), f"a face with no pid is keyed {key!r}"
+    assert rig.entities[key].pid is None, "a provisional token became a pid"
+
+
+def test_the_same_eight_frames_mint_the_moment_the_thing_moves():
+    """The other side of the guard, and the reason its cost is 2.571 s and not
+    2.571 s plus five more: the cluster survives the refusal, so the tick that
+    validates motion mints immediately off evidence already gathered."""
+    rig = Rig()
+    for _ in range(MINT_FRAMES):
+        rig.tick([still_face(WALL_X, emb=A)])
+    assert rig.ledger.persons == {}, "precondition: withheld while still"
+
+    #: Now it moves. Nothing else changes -- same embedding, same rig.
+    for n in range(1, MINT_BBOX_TICKS + 1):
+        rig.tick([moving_face(WALL_X, emb=A, tick_n=n)])
+    assert list(rig.ledger.persons), (
+        "a face that moved past the motion bar still did not mint")
 
 
 # =====================================================================
@@ -219,7 +314,7 @@ def test_eleven_phantoms_two_minutes_apart_produce_no_rows_and_no_banks():
     rig = Rig()
     assert 120.0 > PROV_TTL_S
     for _ in range(11):
-        rig.tick([face(WALL_X, emb=A)])          # one detection
+        rig.tick([still_face(WALL_X, emb=A)])          # one detection
         rig.run(120.0, [], dt=1.0)               # two minutes of an empty room
 
     assert rig.ledger.persons == {}, "a phantom minted a pid"
@@ -242,16 +337,36 @@ def test_a_face_that_clears_the_mint_in_one_glance_still_never_banks():
     seconds after the glance the pid cannot be matched by anything either,
     because the visit's evidence expires on the provisional cluster's own
     horizon.
+
+    **AFTER TASK 113 B.3 (Ryan, 2026-09-28) THE WALL PICTURE IS NOT MINTED AT
+    ALL**, so the banking question no longer arises for it and the paragraph above
+    is the history of what the store holds rather than what the robot now does.
+    The eleven in results 34 were minted; a twelfth would not be. Both halves are
+    asserted below, because the banking rule is still a real rule for a real
+    person and the two used to be one test.
     """
     rig = Rig()
-    rig.run(1.5, [face(WALL_X, emb=A)])          # one glance, twelve frames
-    pid = next(iter(rig.ledger.persons))
-    person = rig.ledger.persons[pid]
+    rig.run(1.5, [still_face(WALL_X, emb=A)])          # one glance, twelve frames
+    assert rig.ledger.persons == {}, "the wall picture minted under the guard"
+    assert rig.ledger.describe()["counters"]["mint_withheld"] >= 1
+
+    #: The rule this test was written for, on a face that DID move: one glance is
+    #: a pid and no bank. Ryan's ruling changed who gets a pid, not what a glance
+    #: earns.
+    #: PAST `UNKNOWN_STABLE_SECONDS`, and that is the guard's cost stated as a
+    #: fixture: a glance of 1.5 s now mints NOTHING for anybody, because the
+    #: status a mint needs is 3.0 s of age away. The old test ran 1.5 s and
+    #: minted; the new one has to wait, which is the 2.571 s Ryan was quoted.
+    moving = Rig()
+    moving.run(UNKNOWN_STABLE_SECONDS + 1.5,
+               lambda n: [moving_face(emb=A, tick_n=n)])
+    pid = next(iter(moving.ledger.persons))
+    person = moving.ledger.persons[pid]
     assert person.prototypes == [], "a head glance earned a bank"
     assert person.banked_at is None
     assert person.evidence, "and it must still be matchable during its visit"
 
-    rig.run(PROV_TTL_S + 2.0, [])
+    moving.run(PROV_TTL_S + 2.0, [])
     assert person.evidence == [], "the visit's evidence outlived the visit"
     assert person.best_cos(A) == 0.0, (
         "a pid that never earned a bank must not be matchable afterwards -- "
@@ -274,7 +389,7 @@ def test_a_person_who_never_looks_at_the_robot_dwells_but_does_not_bank():
     rig = Rig()
     away = 0.5
     assert ATTENTION_YAW_MAX < away < 0.7
-    rig.run(ANON_WAKE_DWELL_S + 5.0, [face(emb=A, yaw=away)])
+    rig.run(ANON_WAKE_DWELL_S + 5.0, lambda n: [moving_face(emb=A, yaw=away, tick_n=n)])
     person = next(iter(rig.ledger.persons.values()))
     assert not person.prototypes and person.banked_at is None
     assert rig.ledger.bank_withheld > 0
@@ -295,7 +410,7 @@ def test_a_real_entry_mints_banks_at_the_dwell_and_wakes_once():
     tick before it -- and wakes once.
     """
     rig = Rig()
-    rig.run(ANON_WAKE_DWELL_S + 10.0, [face(emb=A)])
+    rig.run(ANON_WAKE_DWELL_S + 10.0, lambda n: [moving_face(emb=A, tick_n=n)])
 
     assert len(rig.ledger.persons) == 1, "one human is one pid"
     person = next(iter(rig.ledger.persons.values()))
@@ -402,7 +517,7 @@ def test_the_count_and_the_roster_agree_at_the_millisecond_they_came_apart():
     pass over `entities`.
     """
     rig = Rig()
-    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])
+    rig.run(MINT_WINDOW_S + 1.0, lambda n: [moving_face(emb=A, tick_n=n)])
     entity = next(iter(rig.entities.values()))
 
     # Stand the entity exactly where tick 157 stood it: an age that is over
@@ -432,7 +547,7 @@ def test_the_occupancy_pass_counts_one_human_once_and_returns_its_keys():
     tri-state and every roster row's flag are read off it."""
     model = PeopleModel()
     mgr = TrackManager()
-    result = mgr.assign([face(100.0, emb=A), face(900.0, emb=A)], 1000.0)
+    result = mgr.assign([still_face(100.0, emb=A), still_face(900.0, emb=A)], 1000.0)
     mgr.update(1000.0, result)
     known, stranger = mgr.live()
     known.pid, known.pid_minted = "aaa111", True
@@ -538,7 +653,7 @@ def test_the_bank_gate_saying_yes_arrives_on_the_tick_summary_row():
     rig = Rig()
 
     # 1. Before the dwell: the gate is shut on its dwell arm alone.
-    rig.run(ANON_WAKE_DWELL_S - 2.0, [face(emb=A)])
+    rig.run(ANON_WAKE_DWELL_S - 2.0, lambda n: [moving_face(emb=A, tick_n=n)])
     person = next(iter(rig.ledger.persons.values()))
     assert person.banked_at is None, "banked before the dwell"
     assert person.dwell_s(rig.mono[0]) < ANON_WAKE_DWELL_S
@@ -552,7 +667,7 @@ def test_the_bank_gate_saying_yes_arrives_on_the_tick_summary_row():
         "the row's values are not the gate's own")
 
     # 2. Past the dwell: the same face, the same bar, and now it banks.
-    rig.run(10.0, [face(emb=A)])
+    rig.run(10.0, lambda n: [moving_face(emb=A, tick_n=n)])
     assert person.banked_at is not None and person.prototypes
     after = _summary_counters(rig)
     assert after["absorbs"] > 0, (
@@ -588,7 +703,7 @@ def test_the_bank_gate_saying_no_arrives_with_the_dwell_already_satisfied():
     assert ATTENTION_YAW_MAX < away < 0.7, (
         "the yaw must be outside the attention gate and inside rules 4's 0.7 "
         "embed gate, or this run is not testing the attention arm")
-    rig.run(ANON_WAKE_DWELL_S + 10.0, [face(emb=A, yaw=away)])
+    rig.run(ANON_WAKE_DWELL_S + 10.0, lambda n: [moving_face(emb=A, yaw=away, tick_n=n)])
 
     person = next(iter(rig.ledger.persons.values()))
     assert person.dwell_s(rig.mono[0]) > ANON_WAKE_DWELL_S, (
@@ -617,7 +732,7 @@ def test_the_two_counters_are_not_left_behind_at_the_top_level():
     of the two.
     """
     rig = Rig()
-    rig.run(ANON_WAKE_DWELL_S + 10.0, [face(emb=A)])
+    rig.run(ANON_WAKE_DWELL_S + 10.0, lambda n: [moving_face(emb=A, tick_n=n)])
     described = rig.persons.describe()["ledger"]
     assert "absorbs" not in described and "bank_withheld" not in described
     assert {"absorbs", "bank_withheld"} <= set(described["counters"])
@@ -667,7 +782,7 @@ def test_the_two_counters_are_not_left_behind_at_the_top_level():
 # embeds and still mints and the only thing missing is the attention.
 
 
-#: The `face()` default, named because these tests assert it is INSIDE the
+#: The `still_face()` default, named because these tests assert it is INSIDE the
 #: attention gate -- an arm that is satisfied by accident is an arm that can
 #: stop being satisfied without any test going red.
 LOOKING = 0.1
@@ -735,7 +850,7 @@ def test_withheld_on_the_dwell_arm_alone_with_the_attention_satisfied():
     assert LOOKING <= ATTENTION_YAW_MAX, (
         "the yaw must be inside the attention gate or this run is not testing "
         "the dwell arm alone")
-    rig.run(ANON_WAKE_DWELL_S - 2.0, [face(emb=A, yaw=LOOKING)])
+    rig.run(ANON_WAKE_DWELL_S - 2.0, lambda n: [moving_face(emb=A, yaw=LOOKING, tick_n=n)])
 
     person = next(iter(rig.ledger.persons.values()))
     assert _track_attentive(rig) == [True], (
@@ -777,7 +892,7 @@ def test_withheld_on_the_attention_arm_alone_past_the_dwell():
     assert ATTENTION_YAW_MAX < AWAY < 0.7, (
         "the yaw must be outside the attention gate and inside rules 4's 0.7 "
         "embed gate, or this run is not testing the attention arm")
-    rig.run(ANON_WAKE_DWELL_S + 2.0, [face(emb=A, yaw=AWAY)])
+    rig.run(ANON_WAKE_DWELL_S + 2.0, lambda n: [moving_face(emb=A, yaw=AWAY, tick_n=n)])
     person = next(iter(rig.ledger.persons.values()))
     assert person.dwell_s(rig.mono[0]) > ANON_WAKE_DWELL_S, (
         "the dwell arm is not satisfied at the base scrape, so the delta below "
@@ -787,7 +902,7 @@ def test_withheld_on_the_attention_arm_alone_past_the_dwell():
     base = _summary_counters(rig)
     _arms_partition(base, where="the attention arm, base scrape")
 
-    rig.run(10.0, [face(emb=A, yaw=AWAY)])
+    rig.run(10.0, lambda n: [moving_face(emb=A, yaw=AWAY, tick_n=n)])
     assert person.dwell_s(rig.mono[0]) > ANON_WAKE_DWELL_S
     assert _track_attentive(rig) == [False]
     after = _summary_counters(rig)
@@ -824,7 +939,7 @@ def test_withheld_with_both_arms_shut_is_one_no_counted_once():
     file standing and double the number Part B hands Ryan.
     """
     rig = Rig()
-    rig.run(ANON_WAKE_DWELL_S - 2.0, [face(emb=A, yaw=AWAY)])
+    rig.run(ANON_WAKE_DWELL_S - 2.0, lambda n: [moving_face(emb=A, yaw=AWAY, tick_n=n)])
 
     person = next(iter(rig.ledger.persons.values()))
     assert person.dwell_s(rig.mono[0]) < ANON_WAKE_DWELL_S, "the dwell arm is open"
@@ -864,15 +979,15 @@ def test_the_three_arms_partition_one_process_with_all_three_nonzero():
     `ABSORB_MIN_COS`).
     """
     rig = Rig()
-    rig.run(10.0, [face(emb=A, yaw=AWAY)])
-    rig.run(8.0, [face(emb=A, yaw=LOOKING)])
+    rig.run(10.0, lambda n: [moving_face(emb=A, yaw=AWAY, tick_n=n)])
+    rig.run(8.0, lambda n: [moving_face(emb=A, yaw=LOOKING, tick_n=n)])
     person = next(iter(rig.ledger.persons.values()))
     assert person.dwell_s(rig.mono[0]) < ANON_WAKE_DWELL_S, (
         "the middle phase must still be under the dwell or the dwell arm never "
         "fires alone")
-    rig.run(4.0, [face(emb=A, yaw=LOOKING)])
+    rig.run(4.0, lambda n: [moving_face(emb=A, yaw=LOOKING, tick_n=n)])
     assert person.banked_at is not None, "the gate never opened in this run"
-    rig.run(6.0, [face(emb=A, yaw=AWAY)])
+    rig.run(6.0, lambda n: [moving_face(emb=A, yaw=AWAY, tick_n=n)])
     assert _track_attentive(rig) == [False]
     assert person.dwell_s(rig.mono[0]) > ANON_WAKE_DWELL_S
 
@@ -901,7 +1016,7 @@ def test_the_three_arms_are_under_counters_where_the_tick_row_looks():
     counter outside `counters` reaches the replay report and no ledger row ever
     written (`json LIKE '%absorbs%'` 0 all-time, results 113 A.3)."""
     rig = Rig()
-    rig.run(ANON_WAKE_DWELL_S + 10.0, [face(emb=A, yaw=AWAY)])
+    rig.run(ANON_WAKE_DWELL_S + 10.0, lambda n: [moving_face(emb=A, yaw=AWAY, tick_n=n)])
     described = rig.persons.describe()["ledger"]
     names = {"bank_withheld_dwell", "bank_withheld_attention",
              "bank_withheld_both"}

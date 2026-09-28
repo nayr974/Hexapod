@@ -403,6 +403,27 @@ class Observation:
     #: `known` and the vote has let go. A lingering track with no pid is a
     #: different answer from a lingering track with one: see `_assign_one`.
     identity_linger: bool = False
+    #: TASK 113 B.3, RYAN'S RULING ("Yes.", 2026-09-28): MAY THIS FACE MINT A PID?
+    #:
+    #: True when the track has reached `unknown_stable` or `known` -- it has been
+    #: seen to MOVE (the motion guard gates `unknown_stable` and nothing else,
+    #: `track.py:835`) or it is RECOGNISED. False for `identifying`, which is
+    #: where a picture on the wall stays for ever.
+    #:
+    #: WHY THE LEDGER CANNOT DECIDE THIS ITSELF. Section 5's boundary rule lets
+    #: only a vector and a little metadata cross, and motion is a property of the
+    #: BBOX over time, which is the tracker's and not this module's. So the fact
+    #: crosses as a boolean, the same shape and for the same reason as
+    #: `identity_pid` (task 36 H.2): this module's answer handed back to it, and
+    #: a fact about the face in front of the camera. No track id, nothing stored.
+    #:
+    #: KEYWORD-ONLY AND WITHOUT A DEFAULT, deliberately. A default would decide
+    #: the robot's behaviour for every caller that forgot it -- True silently
+    #: restores the phantom mint, False silently stops all minting and reads as
+    #: the guard working. "A default that selects a PIPELINE is a fixture, not a
+    #: default": every construction site states it, and a site that does not is
+    #: a TypeError rather than a silent arm.
+    may_mint: bool = field(kw_only=True)
 
 
 @dataclass
@@ -738,6 +759,11 @@ class AnonLedger:
         #:                          so the two rules can be told apart in a row.
         self.identity_pid_kept = 0
         self.linger_unassigned = 0
+        #: TASK 113 B.3: mints refused because the track had not moved and was
+        #: not recognised. The number that prices Ryan's ruling after the fact:
+        #: a real person who waits appears here once and then mints, a picture on
+        #: the wall appears here on every tick of its life and never mints.
+        self.mint_withheld = 0
         self.wakes_withheld_lingering = 0
 
     # ---- the per-tick entry point -------------------------------------
@@ -915,8 +941,39 @@ class AnonLedger:
         cluster.vectors.append((o.embedding, bucket, now, o.quality))
         cluster.last_hit = now
 
-        # 3. mint: rules 5, "8 consistent provisional hits within 5.0 s".
+        # 3. mint: rules 5, "8 consistent provisional hits within 5.0 s", AND
+        #    TASK 113 B.3's GUARD: the track must have moved or be recognised.
+        #
+        # RYAN RULED THIS ON 2026-09-28 ("Yes."), against a measured price: a
+        # picture on the wall is never minted; a real person moving slowly is
+        # minted 2.571 s later (0.571 -> 3.143 s in the harness); and PRESENCE
+        # DOES NOT MOVE, because `PeopleModel.admitted` counts DETECTIONS and has
+        # nothing to do with the mint. A person the robot cannot yet name is
+        # still a person in the room.
+        #
+        # THE CLUSTER IS STILL BUILT AND STILL ACCUMULATES. The guard refuses the
+        # MINT, not the clustering, so the moment the track moves -- the next tick
+        # after `unknown_stable` -- the window is already full and the pid is
+        # minted at once rather than eight frames later. That is what makes the
+        # cost 2.571 s and not 2.571 s plus five more.
+        #
+        # A.2 measured why this is wired here and not to the motion flag alone:
+        # `motion_validated` gates the `unknown_stable` status and NOTHING else
+        # (`track.py:835`; the string does not occur in `people.py` or this file),
+        # so the status is the fact with the guard already applied to it. And
+        # A.5.2's reading is why B.1 had to land first: below about 0.8 deg/s of
+        # head rate the flag can be set by a slow PAN rather than by the subject,
+        # so a guard resting on it before B.1's residual carry "would refuse real
+        # people and admit pictures, which is the wrong error in both directions
+        # at once". B.1 is live.
         window = [v for v in cluster.vectors if now - v[2] <= MINT_WINDOW_S]
+        if len(window) >= MINT_FRAMES and not o.may_mint:
+            #: Counted, not silent: a guard nobody can see firing is a guard
+            #: nobody can price afterwards. `mint_withheld` is the number that
+            #: answers "how often does a real person wait", and `person.minted`
+            #: rows stay the record of the mints that happened.
+            self.mint_withheld += 1
+            return cluster.prov_id
         if len(window) >= MINT_FRAMES:
             pid = self._mint(cluster, now)
             #: TASK 113 B.0.2: WHAT THE MINT WAS REFUSED AT, recorded at the
@@ -1491,6 +1548,12 @@ class AnonLedger:
                 # Task 36 Part H.3: dwell wakes refused because the pid's track
                 # is in its linger.
                 "wakes_withheld_lingering": self.wakes_withheld_lingering,
+                # TASK 113 B.3 (Ryan, 2026-09-28): mints refused for a track
+                # that had not moved and was not recognised. A real person is
+                # here for a tick or two before minting; a picture on the wall
+                # is here for its whole life. THE ONE NUMBER THAT SEPARATES THE
+                # GUARD WORKING FROM THE GUARD REFUSING PEOPLE.
+                "mint_withheld": self.mint_withheld,
                 # TASK B.0.1, the two arms of the banking gate. Task 35 B.2's
                 # own numbers, moved here from the top level of this dict so
                 # they reach `tick_summary.stage_counters['persons.ledger']`
