@@ -1087,6 +1087,40 @@ state `may_mint` from the track's status by the product's own expression,
 never a literal. Ryan's "yes, a record cover" makes A.5's 57 sites a
 physical object.
 
+## B.3 DONE on gx10-2 (2026-09-28 03:56Z record; e4b94918, push pending the orders receipt); the price holds; a provisional token was becoming a pid; the metric's reading changes
+
+Lint clean at 481 files; 6,731 passed. THE PRICE HOLDS: A.2 measured the
+rule with none of it built (mint at 3.143 s, delay 2.571 s, presence
+unmoved); the built guard measures 3.142 s and 2.57 s, a picture never
+minted, both cases entering the room at 0.571 s. The three conditions:
+`moving_face` and `still_face` in every rig, drivers taking a per-tick
+factory; a not-minted test per rig (the floors rig also asserting the
+cluster survives the refusal, which is what keeps the cost at 2.57 s); the
+fourteen sites through `people.may_mint_for(status)`, no literal anywhere.
+THREE FINDINGS beyond the 53: (1) `track.pid = token` was unconditional and
+`assign_tick` answers the CLUSTER's provisional id when it does not mint, so
+under the guard a photograph clustered, was admitted, was refused its mint,
+and `entity_key` published `anon:<provisional_id>`, a phantom wearing an
+anonymous person's key with NO LEDGER ROW behind it; caught by the first
+fixture run; `track.pid` is set only when the ledger has one, which also
+keeps every event's `pid` honest (Part A's `tr:` rows with a null pid that had
+resolved were the same confusion from the other side). (2) The `tr:` rung is
+now UNIVERSAL: every person enters as `tr:<track>` and is rekeyed to
+`anon:<pid>` when they move (86 such episodes in the whole store before; now
+every visit). (3) So the ACCEPTANCE METRIC'S RAW COLUMN IS NOT COMPARABLE
+with the section 16 baseline; the RESIDUAL column (after joining `was_key`
+edges, which `person.key_migrated` carries, checked in source) is; a raw
+comparison after this publish reads a churn explosion that is the new rung.
+In results 113 and now in Part C's reading rule. The A.2 sweep boundaries
+survived the moving dwell unchanged. One reverted overreach: a blanket
+conversion of test_perception_identity_linger.py, whose premise is a man
+sitting still (H.1 must win over the demotion), reverted to moving only for
+the arriving-new-person fixtures. RULED: gx10-1 receipts e4b94918 when it
+lands and holds the perception publish for B.4 so the guard and the hold go
+live together, unless B.4 is more than a few hours out, in which case B.3
+publishes alone; the publish's step line reads the new child's `mint_withheld`
+and the first `tr:` enter row.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
@@ -1118,6 +1152,10 @@ REFUTED is a rate the test cannot distinguish from the base with the week's
 n, stated as nominal if the read is taken early. The all-time control and the
 per-GAP_S table are re-run with it so the number is not an artefact of one
 boundary.
+Since B.3 (2026-09-28), every person enters as `tr:` and is rekeyed on
+minting, so the after-read compares the RESIDUAL column (edges joined) with
+the baseline's residual, never the raw keys-per-visit, which would read the
+new rung as churn.
 
 The second half needs Ryan: the task 31 recorder (`perception-tick --record
 <name>`, `~/bench-archive/`, over 5 MB) captures a sequence of him arriving,

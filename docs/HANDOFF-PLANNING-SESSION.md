@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 03:56Z: 113 B.3 DONE on gx10-2 (e4b94918, pushing after the orders): the built guard measures 3.142 s and 2.57 s against A.2's 3.143 and 2.571, the price quoted to Ryan holding to a millisecond. Found on the way: a provisional cluster token was being published as an anonymous person's key with no ledger row (fixed: track.pid only when the ledger has one); the tr: rung is now every visit, so the acceptance metric's residual column is the comparable one, not the raw. Ruled: gx10-1 receipts it and holds the publish for B.4 unless B.4 is hours out
+
 ## 2026-09-28 03:42Z: two hours with the mic open in an empty house (gx10-1's read 03:41Z): both children up, NRestarts 0, gate OPEN, state.mute false as set at 01:40Z and not re-flipped; ledger max(ts) twelve seconds before the read (a live store), and since 01:40Z zero presence, turn, run and object rows (the object churn of yesterday's dark room is 0 tonight, a stiller room, not a fault). The unmute cost nothing. Holds unchanged: Ryan's permission rule; gx10-2's B.3/B.4/E.8
 
 ## 2026-09-28 02:03Z: 113 B.3 (the mint guard) built on gx10-2: may_mint keyword-only with no default, the mint refused not the clustering, a mint_withheld counter. 53 failures: 14 sites that never stated their opinion, and 39 person fixtures that stand like photographs and so are not persons under Ryan's rule. Ruled: the rigs default to a moving face with a named still-face helper for phantoms, one not-minted test per rig, the 14 sites from the product's own expression
