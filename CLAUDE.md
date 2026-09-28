@@ -1176,6 +1176,15 @@ other worker's box; a brief names the box it is for.
   neither side had counted them (task 49 Part E, 18:44Z). A plausible
   correction from a reader who has been right all evening is still a
   claim, with a query.
+  And a citation that does not resolve in this tree is checked for which
+  TREE it names before it is called stale: the ported rules cite
+  `C:\Repos\RRRobot` at a named commit, deliberately never vendored, so a
+  missing file is the expected state and not rot. On 2026-09-28 a careful
+  report that replay.py's `room_model.py:85` was "three weeks out of date"
+  was one command from a repair that would have re-pointed four of 94 such
+  citations at a local file that does not exist (task 113 B.5, gx10-2; the
+  check cost one `head -30` of docs/rules/perception.md). Upstream citations
+  carry the repo name at the site (`RRRobot room_model.py:85`).
   And a population is defined by cause, never cleaned by value: on
   2026-09-23 a refit of the first-clause conversion constants ran over
   every clause-0 row and tripled the fit's lower tail; a suspicious

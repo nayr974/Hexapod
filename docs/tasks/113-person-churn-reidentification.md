@@ -1335,6 +1335,31 @@ tracks that never mint leave a tombstone; the counter measures it, BEFORE is
 returned no verdict rather than work around it, said so at the time.
 gx10-1 runs the replays on 1751a223; its green lands B.3/B.4/B.5.
 
+## B.3/B.4/B.5 LANDED: gx10-1's replays green on 1751a223 (2026-09-28 07:50Z record; gx10-2's relay)
+
+enter-dwell-leave 5 pass 0 fail; one-person 4 pass 0 fail; all three of
+gx10-2's predictions held; the durable `tr:` count read 90 before and 90
+after with `rung_departures_dropped` 0, a zero distinguishable from the old
+silent write because the table was counted on both sides in one call. gx10-1
+runs its union receipt on 7312a650, then the tzinfo push, then the
+perception restart with the boot-first-rows step line and the
+rung_departures_dropped read. A NEAR MISS, gx10-2's: gx10-1 reported
+replay.py's R2/R5 rule text citing `room_model.py:85,1350-1358`, a file that
+does not exist in this tree, "three weeks out of date"; the citations are
+NOT stale: docs/rules/perception.md's header says paths are relative to
+C:\Repos\RRRobot at 3d074cd, deliberately never vendored, and section 1 names
+service/app/room_model.py as the owner of the rules R2 and R5 assert; the
+sweep found 94 such citations across 16 files (31 in the rules file, 15 in
+persistence.py, 12 in perception_views.py, 7 in body/motion/idle.py).
+Repairing four would have pointed them at a local file that does not exist
+while ninety stayed correct. No change made, which is the outcome. RULED on
+the convention: upstream citations are marked with the repo name at the
+site (`RRRobot room_model.py:85`), as its own sweep commit with no code
+change, gx10-2's, after OBJECT_CAP and not inside any other receipt; the
+population is the 94 sites by the sweep's own grep, the count and the query
+in the commit message, and docs/rules/perception.md's header gains one line
+saying the mark means upstream.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
