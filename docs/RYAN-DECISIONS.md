@@ -11,88 +11,8 @@ each section.
 
 ## Open
 
-### 1. Phantom guard at the mint (task 113)
-**What:** the robot creates a person id for any face detected eight times in
-five seconds, including a picture on the wall or background detail. The fix
-is to mint an id only for a face the tracker has seen move (or already
-recognises). The slow-pan tracker fix this depends on is live since 21:01Z.
-**Cost, measured:** a picture is never minted. A real stranger's id arrives
-about 2.6 s later than today. Presence is unchanged: the robot knows someone
-is in the room at the same moment either way. A person who never moves four
-pixels over a whole visit would be counted present but never get an id;
-history cannot count how often that happens, but a day of the new per-mint
-record will.
-**Recommendation:** yes. If you would rather see the count first, wait a day
-after 2026-09-26 21:01Z and ask for it.
-
-### 2. Hold face evidence longer, and lengthen the lenient window (task 113)
-**What:** a face out of view for more than 10 s cannot be re-matched at any
-similarity; its short-lived evidence is gone. And for 1.5 s after a match the
-robot accepts a similarity of 0.43 instead of 0.48, which most of your
-lighting-changed faces need. Two settings, moved together: the evidence hold
-(`PROV_TTL_S`, 10 s today, proposed 300 s) and the lenient window
-(`ANON_HYSTERESIS_WINDOW_S`, 1.5 s today, proposed to match the hold).
-**Cost, measured:** nothing new is stored on disk by either. Ceiling of about
-100 of the 486 lost identities in the store's whole history (13.7 days; there
-is no older population to compare against). The hold decides
-whether a returning face can rejoin at all; the window decides how far its
-appearance may have drifted when it does.
-**Recommendation:** yes to both, 300 s each. You choose the window's length if
-you want something shorter than the hold.
-
-### 3. Save faces sooner (task 113)
-**What:** today a face is saved for later matching only after 20 s of facing
-the camera. Lowering that floor would save faces of people who were only
-briefly present.
-**Cost, measured:** it would have helped in 17 of 486 cases at a 5 s floor,
-and only ONE case that item 2 does not also cover. Its real cost is not
-privacy but phantoms: a picture on the wall already earns a saved face at
-today's 20 s floor, so a lower floor saves phantoms sooner and in greater
-number, and every saved face is what future strangers are matched against.
-A yes here partly undoes a yes to item 1.
-**Recommendation:** no.
-
-### 4. A picture at the far left edge of the robot's view?
-**What:** one anonymous identity was recognised as you exactly once over a
-six-hour stretch when your nearest conversation was an hour and a half away,
-and the task 35 results two weeks ago had already flagged the same identity
-as resolving to you while clearing no match bar. The six largest clusters of
-never-recognised "people" sit between 38 and 48 degrees off the camera's
-axis, four of them at the very edge (the lens sees about 48 degrees each
-side) and two well inside it, on both sides.
-**Question:** is there a picture or poster with a face anywhere in the outer
-third of what the robot sees from its usual spot, left or right?
-
-### 5. The two deleted engine logs (tasks 61 and 64)
-**What was done:** two engine container logs held in memory on the brain box
-for your decision were deleted unread by the brain box's own clean-up sweep
-on 2026-09-26 at 14:49Z. The hold was not a named list; it was the sweep's
-own rule ("keep a folder whose contents are newer than its task's last
-commit"), and the same operation, while rescuing the memory recordings OUT
-of those two folders, made a commit that moved that date past their
-contents. The sweep then removed 31 folders where its dry run had said 29,
-and the mismatch was read after the deletion, not before; a stop was
-available and was read too late. Both memory recordings were already saved.
-The files were engine console output nobody had read (672 KB and 699 KB in
-the listing taken before the deletion), so what was lost is the possibility
-of reading them, not known content. The outcome is the one I had
-recommended, but the decision was yours and was taken for you by accident.
-A hold is now an explicit list, and a count that differs from its dry run
-stops before the first deletion.
-**Nothing to decide;** here so you know.
-
-### 6. The muted microphone
-**What:** the console mute has been on since 2026-09-25 18:19:17Z, set ten
-seconds after your last turn, almost certainly by you on leaving. Nobody has
-touched it. The robot cannot hear until you release it.
-
-### 7. Pi write permission in the brain box's session
-**What:** the brain box's Claude session was denied permission to write files
-on the Pi over ssh. Until you add a rule in that session, two things cannot
-deploy: the head tap to mute and unmute (built, `BODY_TOUCH` goes on in the
-env at deploy), and the daemon bind (task 111 E.3).
-
 ### 8. Your look at the new console
+**Ryan, 2026-09-28:** "Not yet." Stays open until he is with the robot.
 **What:** the organism view is live: Home with the six-domain map (World,
 Perceive, Feel, Think, Act, Remember), a page per domain, object and person
 detail pages, charts on Feel and Act, the robot controls under Settings.
@@ -103,6 +23,7 @@ curiosity count card and reverie card, and a "Why this pid" card on each
 person's page. Your reading is the acceptance; say what is wrong or missing.
 
 ### 9. Your ear on the speech changes
+**Ryan, 2026-09-28:** "Not yet." Stays open until he is with the robot.
 **What:** live at three restarts: the two-line recap of the robot's last
 reply in its prompt and the short timestamps in the conversation log (task
 110) since 2026-09-25 23:27Z; the empty-final fix since 2026-09-26 01:45Z;
@@ -113,6 +34,7 @@ line correctly, whether transcription is better, and whether anything reads
 worse.
 
 ### 10. The first LOOK after the aiming fix
+**Ryan, 2026-09-28:** "Not yet." Stays open until he is with the robot.
 **What:** the robot now aims a look in its body frame when the object's row
 carries a pose (task 111 D.6). Ask it to look at something it has seen since
 2026-09-26 14:01Z; older rows fall back to the old behaviour. The log line
@@ -122,8 +44,9 @@ the corrected aim and the old aim are the same number, so `in body` alone
 proves the plumbing, not the aim.
 
 ### 11. What [LOOK:] should mean, and the empty-room camera gate (task 111 E.8, E.9)
-**E.8:** the robot's look tool fails when the named object has not been seen
-in the last 60 s. Recommended: look toward where it was last seen.
+**E.8, ANSWERED 2026-09-28 (Ryan: "Last seen"):** the look tool looks toward
+where the object was last seen instead of failing after 60 s. Being built.
+**E.9 still open:**
 **E.9:** a lever is live and off (since today's 13:18Z perception restart)
 that stops the camera describer firing on an empty room (motion without
 presence), with about a 20-minute grace after the last person leaves.
@@ -171,4 +94,98 @@ your return.
 
 ## Answered
 
-(none yet)
+### 1. Phantom guard at the mint (task 113)
+**What:** the robot creates a person id for any face detected eight times in
+five seconds, including a picture on the wall or background detail. The fix
+is to mint an id only for a face the tracker has seen move (or already
+recognises). The slow-pan tracker fix this depends on is live since 21:01Z.
+**Cost, measured:** a picture is never minted. A real stranger's id arrives
+about 2.6 s later than today. Presence is unchanged: the robot knows someone
+is in the room at the same moment either way. A person who never moves four
+pixels over a whole visit would be counted present but never get an id;
+history cannot count how often that happens, but a day of the new per-mint
+record will.
+**Recommendation:** yes. If you would rather see the count first, wait a day
+after 2026-09-26 21:01Z and ask for it.
+**Ryan, 2026-09-28:** "Yes."
+**Action:** the mint guard is built (task 113 B.3, gx10-2) and lands at the next perception publish; the slow-pan fix it depends on is live.
+
+### 2. Hold face evidence longer, and lengthen the lenient window (task 113)
+**What:** a face out of view for more than 10 s cannot be re-matched at any
+similarity; its short-lived evidence is gone. And for 1.5 s after a match the
+robot accepts a similarity of 0.43 instead of 0.48, which most of your
+lighting-changed faces need. Two settings, moved together: the evidence hold
+(`PROV_TTL_S`, 10 s today, proposed 300 s) and the lenient window
+(`ANON_HYSTERESIS_WINDOW_S`, 1.5 s today, proposed to match the hold).
+**Cost, measured:** nothing new is stored on disk by either. Ceiling of about
+100 of the 486 lost identities in the store's whole history (13.7 days; there
+is no older population to compare against). The hold decides
+whether a returning face can rejoin at all; the window decides how far its
+appearance may have drifted when it does.
+**Recommendation:** yes to both, 300 s each. You choose the window's length if
+you want something shorter than the hold.
+**Ryan, 2026-09-28:** "hold face evidence longer yes, but there is a tension with responsive action when somebody who was not present approaches the robot."
+**Action:** built as task 113 B.4 with the tension as a stated constraint: a genuinely new person arriving during the hold must still be treated as new (minted, greeted, waking the arrival path), so the lenient window is a separate knob measured against look-alike strangers in the harness before its length is set; the hold itself goes to 300 s.
+
+### 3. Save faces sooner (task 113)
+**What:** today a face is saved for later matching only after 20 s of facing
+the camera. Lowering that floor would save faces of people who were only
+briefly present.
+**Cost, measured:** it would have helped in 17 of 486 cases at a 5 s floor,
+and only ONE case that item 2 does not also cover. Its real cost is not
+privacy but phantoms: a picture on the wall already earns a saved face at
+today's 20 s floor, so a lower floor saves phantoms sooner and in greater
+number, and every saved face is what future strangers are matched against.
+A yes here partly undoes a yes to item 1.
+**Recommendation:** no.
+**Ryan, 2026-09-28:** "no"
+**Action:** not built; the phantom cost is the reason on record.
+
+### 4. A picture at the far left edge of the robot's view?
+**What:** one anonymous identity was recognised as you exactly once over a
+six-hour stretch when your nearest conversation was an hour and a half away,
+and the task 35 results two weeks ago had already flagged the same identity
+as resolving to you while clearing no match bar. The six largest clusters of
+never-recognised "people" sit between 38 and 48 degrees off the camera's
+axis, four of them at the very edge (the lens sees about 48 degrees each
+side) and two well inside it, on both sides.
+**Question:** is there a picture or poster with a face anywhere in the outer
+third of what the robot sees from its usual spot, left or right?
+**Ryan, 2026-09-28:** "yes, a record cover."
+**Action:** the wall picture is a record cover with a face; the phantom guard (item 1) is the fix, and the candidate identity is a phantom, not a person. Recorded in task 113.
+
+### 5. The two deleted engine logs (tasks 61 and 64)
+**What was done:** two engine container logs held in memory on the brain box
+for your decision were deleted unread by the brain box's own clean-up sweep
+on 2026-09-26 at 14:49Z. The hold was not a named list; it was the sweep's
+own rule ("keep a folder whose contents are newer than its task's last
+commit"), and the same operation, while rescuing the memory recordings OUT
+of those two folders, made a commit that moved that date past their
+contents. The sweep then removed 31 folders where its dry run had said 29,
+and the mismatch was read after the deletion, not before; a stop was
+available and was read too late. Both memory recordings were already saved.
+The files were engine console output nobody had read (672 KB and 699 KB in
+the listing taken before the deletion), so what was lost is the possibility
+of reading them, not known content. The outcome is the one I had
+recommended, but the decision was yours and was taken for you by accident.
+A hold is now an explicit list, and a count that differs from its dry run
+stops before the first deletion.
+**Nothing to decide;** here so you know.
+**Ryan, 2026-09-28:** "Ok."
+**Action:** none; recorded as read.
+
+### 6. The muted microphone
+**What:** the console mute has been on since 2026-09-25 18:19:17Z, set ten
+seconds after your last turn, almost certainly by you on leaving. Nobody has
+touched it. The robot cannot hear until you release it.
+**Ryan, 2026-09-28:** "Notes, you can unmute if possible."
+**Action:** gx10-1 unmutes through the console's own mute route and records the state before and after; the robot listens again.
+
+### 7. Pi write permission in the brain box's session
+**What:** the brain box's Claude session was denied permission to write files
+on the Pi over ssh. Until you add a rule in that session, two things cannot
+deploy: the head tap to mute and unmute (built, `BODY_TOUCH` goes on in the
+env at deploy), and the daemon bind (task 111 E.3).
+**Ryan, 2026-09-28:** "I grant permission verbally, but can't run commands at the moment."
+**Action:** recorded as your authorisation for the head-tap deploy and the daemon bind. The permission itself is a rule in the brain box's Claude session that only you can add at that terminal; gx10-1 attempts the deploy under your word and stops on any denial rather than routing around it. If it is denied again, this comes back to you as one command to run when you are at a keyboard.
+
