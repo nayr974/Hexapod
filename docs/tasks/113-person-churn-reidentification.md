@@ -1300,6 +1300,41 @@ merge-base --is-ancestor on origin/main by the planning session. Ryan's
 seven-day clock has not started; presence rows are the camera's and
 unaffected. OBJECT_CAP queued behind B.3/B.4 landing.
 
+## B.5 ON ORIGIN (2026-09-28 07:47Z record; gx10-2's step line 07:45:12Z; 1751a223): R5's instrument fault fixed, and the real finding under it, the departure writer that mints tombstones
+
+lint clean (481 tracked); test 6,747 passed, 25 skipped, 1 xfailed;
+test-orders 3 orders of 6,747, EXIT 0 at 07:33:14Z. SKIP LIST by name (the
+new rule's own case): both golden replays (no recordings under
+~/bench-archive/31), 11 detector-overlay tests, 5 Tier A probes in
+test_context.py, 1 tier probe in test_model_gateway.py, 1 enrolment replay
+wanting --live; the 6,747 did not run the two gates the commit is about.
+WHAT B.5 IS: gx10-1's replay run put R2 green on the real data and, R2 no
+longer masking it, R5 went red on 34-c3-enter-dwell-leave. Two faults, one
+symptom. (1) R5's own red was an instrument fault like R2's: a rung key
+stops being sighted by REKEY, not by absence (tr:83ec56 and pid 139e06 are
+one human); carved out only for a tr: key on a tick where another key took
+its place, since a rung key vanishing with nothing replacing it is still the
+forget fault, now the common case; both halves driven from constructed rows
+first. (2) R5 WAS ALSO RIGHT about something else: gx10-1 read 90 rows `key
+LIKE 'tr:%'` in the live entities table, all live, 0 of 90 ever given a pid,
+named, merged or retired since 2026-09-12. room.py:1012-1017 refuses to
+persist such a row ("a track id is not a who ... a tombstone the minute it
+is written, and entities cannot delete one"), a measured property of every
+such row. The second writer is the DEPARTURE: `_write_entities` merges the
+guarded `entity_rows()` with the unguarded `_departed_rows()`, which builds
+from `self._entity_rows.get(key) or fallback`; for a rung key there is no
+entry BECAUSE the guard skipped it, so the fallback mints exactly what the
+guard exists to prevent, at the moment the person is gone for good.
+Pre-existing; B.3 multiplies it (a picture on a wall is the track that dies
+on the rung). Fixed by applying the live guard to the departure, counted as
+`rung_departures_dropped`; an existing rung row is still closed at
+ABSENT_CONFIDENCE; the 90 are NOT deleted (a decision with a dry run, not a
+side effect). gx10-1's 20-40x estimate corrected in size not direction: only
+tracks that never mint leave a tombstone; the counter measures it, BEFORE is
+90 rows in sixteen days. gx10-2 held fifteen minutes on a classifier that
+returned no verdict rather than work around it, said so at the time.
+gx10-1 runs the replays on 1751a223; its green lands B.3/B.4/B.5.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
