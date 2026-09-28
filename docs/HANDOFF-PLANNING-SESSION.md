@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 13:34Z: THE HEAD TAP worked once (11:44:21Z, double_tap unmuted, writer brain.body) then fired 33 phantoms every 20 s from 12:05Z (pose channel 1,095 spikes against accel 16: the robot's own head motion reads as a knock); BODY_TOUCH OFF again at 12:20:22Z; THE ROBOT IS MUTED BY PHANTOM 33 and gx10-1's classifier refused the token read, so Ryan clears it with one console click (entry 21); the discriminator is his choice (entry 20, accel corroboration recommended). Worktrees: sevpause removed, four diffs preserved at 52fdbc0c, classification running
+
 ## 2026-09-28 13:30Z: the worktree sweep STOPPED: four of the six hold 32 uncommitted files (and one untracked test in no commit); git refused --force-less removal on the first; 106d removed (clean, ruled) under a heading that called the call dry, which git worktree remove cannot be; claude-kf/wt is live, not stale. Ruled: sevpause removed; the four preserved as patches under bench/111 then classified dead/dropped per file by a read-only agent before any removal. My part: ruled on "merged" without asking for git status per worktree (CLAUDE.md)
 
 ## 2026-09-28 13:28Z: gx10-2's after-the-fact union receipt on eed975e9 GREEN (3 x 6,771, 482 tracked); no defect, the guarantee still cost nineteen minutes. Results 113 16b already holds Part C's after-read plan, earliest valid read 2026-10-05T08:34:09Z. gx10-2's queue: 16b only

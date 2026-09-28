@@ -98,6 +98,15 @@ terminal.** Body 0.8.4 is on the robot with the head-tap code installed and
 OFF at its default. Turning it on is one env line and an app restart of
 about a minute, done by gx10-1.
 **Ryan, 2026-09-28 04:4xZ, at the robot to gx10-1:** ON.
+**Outcome, 2026-09-28 12:20Z:** it worked, then it misfired, and it is OFF again.
+Two knocks at 11:44:20Z were paired as a double tap and unmuted the robot in
+the same millisecond, written by the body, not the console: your feature
+end to end. Then from 12:05Z a phantom double tap fired every twenty seconds,
+33 in fifteen minutes, muting and unmuting alternately. The robot's own head
+movement on a twenty-second cycle reads as a knock on the pose channel (1,095
+pose spikes against 16 from the accelerometer). gx10-1 turned the tap off at
+12:20:22Z with a ten-second app restart. Entry 20 asks how to tell your knock
+from its own motion.
 **Action:** the env line is written with its way back saved first; it takes
 effect at the next app restart, which waits for a pause in your conversation,
 and gx10-1 confirms touch from the running app, not the file.
@@ -167,6 +176,23 @@ already made in the same reply, and the existing "one plain sentence, then
 stop" paragraph is put where nothing four lines later contradicts it. The
 missing-file line comes out in the same change. One restart, then the reply
 length is read again on your turns.
+
+### 20. Head tap: how should the robot tell your knock from its own head movement?
+**Asked 2026-09-28 12:4xZ.** The tap works (entry 17) but the pose sensor reads the
+robot's own head motion, settling every twenty seconds, as a knock: 1,095 of
+1,111 spikes came from pose, 16 from the accelerometer. Three ways to fix it,
+and the choice has your taste in it: (a) ignore pose-only spikes and count a
+knock only when the accelerometer agrees, which the numbers favour; (b) drop
+the pose channel entirely; (c) ignore taps while the robot is moving its own
+head, which risks a tap being missed exactly when the robot is animated.
+**Recommended:** (a). The tap stays off until you choose. Nothing to run.
+
+### 21. The robot is muted by that bug right now, and only you can clear it
+**Asked 2026-09-28 12:4xZ.** Phantom tap number 33 left the robot MUTED at
+12:20:18Z. gx10-1 could not clear it: the console's unmute route needs its
+token, and its permission classifier refused the read. One click on unmute in
+your console UI clears it. A muted robot looks like a broken one; this one is
+muted by a bug, not by you.
 
 ## Answered
 

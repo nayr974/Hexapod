@@ -1539,6 +1539,40 @@ The planning session's part of the fault: it ruled removal on "merged"
 without asking for `git status --porcelain` per worktree, which is the one
 read that would have said no.
 
+## THE HEAD TAP: one real double tap, then 33 phantoms; BODY_TOUCH OFF again at 12:20:22Z (2026-09-28 13:34Z record; gx10-1)
+
+IT WORKED END TO END on the swallow-row restart: body.touch 11:44:20.394Z
+(released 21 ms later), body.touch 11:44:21.608Z (22 ms), body.gesture
+double_tap fired=1 gap_s=1.214 at 11:44:21.609Z, state.mute -> false in the
+same millisecond, writer brain.body. Both edges on the wire as contract 3.6
+requires; the brain's recogniser (task 39 Part E, never fed a real tap in
+three weeks) paired them. THEN 33 PHANTOMS from 12:05:38Z, a double_tap
+every twenty seconds (gaps 19.96, 20.15, 19.83, 20.02, 20.01, 260.01 = 13 x
+20, then 20.00 thirty times), the pairing gap inside each 0.85 to 0.92 s; 17
+of them muted him, alternating; the robot muted by the last at 12:20:18.466Z.
+The config comment's predicted failure mode ("the robot muting itself while
+looking like a robot that is not listening"), arriving in the window Ryan was
+present for. CAUSE AS FAR AS THE COUNTERS GO: 1,111 spikes since 06:29Z,
+spikes_pose 1,095, spikes_accel 16; touch.py compares commanded against
+measured head pose, so a head motion on a 20 s cycle (idle, gaze, breath)
+whose settle lags its command reads as a knock; 2,218 frames sent, 0 dropped,
+0 read errors, both channels ok: hardware and pairing fine, the missing piece
+a discriminator between a knock and the robot's own motion, which the accel
+channel's 16 against 1,095 says it largely has. The fix is a design choice
+with Ryan's taste in it (RYAN-DECISIONS entry 20: accel corroboration,
+drop pose, or gate on motion idle, the third the kind that silently disables
+the feature); not proposed tonight. DONE at 12:20:22Z: BODY_TOUCH=0 (counts:
+=1 lines 0, =0 lines 1, 41 keys), the two-call way back (stop to null on the
+first poll, running at t+3 s, about 10 s outage), confirmed from the running
+shell (config.touch_enabled False, touch_out None), zero body.touch and
+body.gesture rows since. THE ROBOT IS STILL MUTED by phantom 33: the console
+unmute route needs CONSOLE_TOKEN, gx10-1's read of the child's environ into a
+non-printing python was refused by its classifier as credential exploration,
+it stopped and did not route around it (entry 21: one click in Ryan's console
+UI, or his word to let gx10-1 take that read). Worktrees: sevpause removed;
+the four diffs preserved and committed at 52fdbc0c (4,760 lines including
+e9v2's 741-line untracked test); a read-only agent classifying the 32 files.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).
