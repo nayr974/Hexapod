@@ -1141,6 +1141,59 @@ carry a null `$.pid` and a pid-per-visit count reads fewer pids; correct, not
 a defect, and not a population. Publish plan as ruled; step-line readings
 bounded on the new child's own start.
 
+## B.4 BUILT on gx10-2 (2026-09-28 05:36Z record; 43f72d8e, union receipt with B.3 in flight, push follows it); the hold at 300 s, the window left at 1.5 s
+
+PROV_TTL_S 10.0 -> 300.0 (the hold Ryan said yes to); ANON_HYSTERESIS_WINDOW_S
+1.5 -> 1.5, unchanged, and that is the finding. Ryan's tension ("responsive
+action when somebody who was not present approaches") is about the lenient
+bar's window. Measured with stranger_table: a departure, then a DIFFERENT
+face at cos 0.43 to 0.47 (inside the lenient band, below ANON_THETA 0.48)
+arriving away_s later; JOIN means the stranger inherited the departed pid (no
+mint, no greeting, no arrival wake):
+
+    win \ away    0.5    1.0    5.0   30.0  120.0  290.0
+       1.5       JOIN   JOIN      .      .      .      .
+      10.0       JOIN   JOIN   JOIN      .      .      .
+      60.0       JOIN   JOIN   JOIN   JOIN      .      .
+     300.0       JOIN   JOIN   JOIN   JOIN   JOIN   JOIN
+
+At a 300 s window a look-alike arriving 290 s later inherits his pid. The
+hold ALONE joins nobody at any distance (0.43/0.45/0.47 at away 290 s with the
+hold at 300 s: 2 pids each), because outside the window the bar is the full
+0.48. So the half of his ruling that buys a real face's return is free, and
+lengthening the window buys drift tolerance and stranger-joining in equal
+measure: a symmetric cosine bar cannot tell "my face drifted" from "a
+different face at the same cosine". No window is free of joins once the
+look-alike can arrive sooner than the window is long, 1.5 s included; 1.5 s
+is the shortest exposure on offer, not a clean one. lint clean (481 tracked);
+test 6,736 passed, 25 skipped, 1 xfailed; tests/rules 0 anchored FAILED or
+ERROR. Entry 12's recording spec corrected by the planning session: a 30-60 s
+gap now tests that the hold works; only a gap past five minutes shows the old
+split. RULED: gx10-1 holds the perception publish for B.4's push and restarts
+on the hash gx10-2 sends, guard and hold together.
+
+## E.8's premise does not survive the code (2026-09-28 05:36Z record; gx10-2, read-only; mechanism to be established before building)
+
+The brief and handoff said the look tool "fails when the object has not been
+seen in 60 s". In the tree it does not: perception_views.object_bearing:1595
+is `matches = fresh or matches`, so a class whose every instance has decayed
+still answers found: True with located: false and last_bearing_age_s set;
+`_located_objects` is called with no forget_th by any caller (zero, grepped),
+so the 0.10 threshold filters nothing on this path; bearing_conf is
+deliberately the UNDECAYED confidence (:1361-1369) so the Pi's 0.25 floor
+does not refuse a memory answer; look.py refuses only on not-found, yaw None
+or conf < 0.25. The observed ~54 s horizon is something else; candidates:
+OBJECT_CAP = 200 with order="last_seen desc" (a CAP not a TTL: on a ~30k-row
+object table a busy detector fills the newest 200 with the last minute, so an
+hour-old desk is never a candidate); the Pi's own _try_object_look, not in
+this tree; or `located: false` read as the refusal. gx10-2 settles it with
+read-only SQL on the live store and records the mechanism in results 113
+before writing E.8. The planning session's "60 s" came from a worker report
+relayed into the handoff, not from a query it holds; the code read stands.
+Ryan's ruling ("last seen") is unaffected; the age goes in the tool's reply
+and the LOOK log line, which today prints yaw, frame, head yaw and pose age
+and never last_bearing_age_s.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence

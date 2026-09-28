@@ -61,11 +61,11 @@ seven hours of nothing.
 **What:** when convenient and in front of the robot, one recording of you
 arriving, turning your head away and back, stepping out of frame twice (once
 for about a second, once for 30 to 60 seconds) and returning, and standing
-still while the robot pans. The two gap lengths matter: today's evidence
-lives 10 seconds and the lenient match window 1.5 seconds, so a gap under
-ten seconds rejoins you today and would prove nothing, while a 30 to 60
-second gap is exactly what item 2 would change. It replays through the real
-pipeline to prove the identity fixes. Not held for.
+still while the robot pans, plus one gap LONGER than five minutes if you can
+spare it. (Corrected 2026-09-28: item 2's hold is now built at 300 seconds, so a
+30 to 60 second gap tests that the hold works, and only a gap past five
+minutes still shows the old split.) It replays through the real pipeline to
+prove the identity fixes. Not held for.
 
 ### 13. The rest gate's first wake
 **What:** the sleeping gate is enforcing (task 111). Its first real stir and
