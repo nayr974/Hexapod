@@ -2683,6 +2683,106 @@ instrument that finds the rest of them is `make test-clock`, not a grep.
 1 xfailed — 6736 before E.8, so the seven new tests are the whole difference and
 nothing else moved.
 
+## E.9: the look horizon is ONE constant, and the fixture trap fired a third time
+
+Planning ruled this after I routed the finding rather than taking it: the horizon
+must be one named constant, "never the emergent property of two numbers in two
+files".
+
+### What it was
+
+| | |
+| --- | --- |
+| `look.py`'s age cap | 3,600 s — stated, brain-side only |
+| `OBJECT_CAP` 200 rows | a horizon **only when divided by row churn** |
+| gx10-1's live measurement | newest 200 object rows span **82.8 min**, 18 labels, ~2.4 rows/min, 30,619 object rows |
+
+So the row cap's horizon was ~4,970 s against a 3,600 s age cap: the age cap
+decided, **by 38 %**, and only for the brain. The Pi, which reads the same route,
+had a horizon of ~83 minutes that drifted with the detector's churn and that no
+constant recorded. At 3.3 rows/min they cross.
+
+### What it is
+
+`OBJECT_MAX_AGE_S = 3600.0` in `perception_views.py`, **the single definition**.
+`look.py` no longer carries its own copy — `LOOK_MAX_AGE_S` is gone and
+`max_age_s=None` means "the route's constant", read through the lazy import that
+module already uses, so a second spelling cannot drift from it.
+
+**The bound is a SQL predicate, before `LIMIT`.** `store.query`'s `where` takes a
+one-entry operator dict (`store.py:361`), so the age filter is in the statement.
+This is the whole reason it works: **a filter applied in Python after the row
+limit would fix nothing, because the truncation is what loses the row.** Anyone
+who simplifies it into a comprehension re-opens the defect, and the code says so.
+
+`OBJECT_BEARING_ROW_CAP = 2000` replaces the 200 for the bearing query — a
+**safety bound, no longer a horizon**: an hour holds ~144 rows at the measured
+2.4/min, so the row count cannot bind unless churn passes ~33 rows a minute,
+twelve times today's. Kept separate from `OBJECT_CAP`, which is the *display* cap
+the room and roster pages take off the top; raising that would change what those
+pages show to fix what the look aims at.
+
+### Stated as a REMOVAL, because it is one
+
+Objects between the hour and ~83 minutes **stop being answered**, to the Pi as
+well as the brain — on gx10-1's table, roughly the top quartile of the candidate
+list (p75 4,800 s, p95 4,929 s). Planning's first ruling said this "only ADDS
+answers"; I corrected the sign before building, and it confirmed the removal as
+intended and is telling Ryan the robot will stop turning toward things it last saw
+over an hour ago. **Nothing about this is additive at today's churn**; the benefit
+appears only once the row cap would otherwise have decided.
+
+One consequence named rather than discovered later: an object row with **no**
+`last_seen` is now excluded by `>=`, where it previously rode on the benefit of
+the doubt `_persistence_now` gives an unstamped row. Every writer of an object row
+stamps it, so this should be the empty set — and a row that cannot be aged cannot
+be held to an age.
+
+### Two tests seen red, and one that had to be inverted
+
+Red first, each for its own reason: **250 fresher objects pushed a desk seen 50
+minutes ago out of the candidate list** (the row count deciding the horizon), and
+**the route still answered a 75-minute-old object** (the Pi's horizon).
+
+And `test_the_two_hundred_row_candidate_cap_is_a_bound_on_what_can_be_aimed_at`,
+written for E.8 three hours earlier, **asserted the defect**. Its premise is now
+repaired, so it is kept *inverted* rather than deleted — the same drive, the
+opposite answer — so the change of meaning sits where the old claim was.
+
+### The E.8 diagnostic the fix nearly took away
+
+With the bound at the route, `object_bearing` refused before `look.py` could see
+the age, so E.8's loud refusal silently became "resolved to nothing" — exactly the
+"your desk is too old" vs "I have never seen a desk" distinction E.8 exists to
+make. Caught by E.8's own test going red. `look.py` now asks the route **not** to
+apply the bound (`max_age_s=None`) and applies the route's constant itself, so it
+can still say the age and the cap. One constant, both diagnostics.
+
+### The fixture trap, a third time in one session
+
+The moment the route read an age, **seven contract tests with nothing to do with
+ages went red**: they drive the route over HTTP, which takes the real clock, and
+`tests/contract/test_console_perception_views.py` was anchored on the literal
+`SEED_TS = "2026-09-12T21:22:48.784Z"` — sixteen days old.
+
+That is C.10's rule paying out for the third time today, after the mood series and
+`test_body_look_at.py`'s `NOW`, and each time the mechanism was the same: **a new
+reader turns a dormant literal into a stale row.** The anchor is now
+`SEED_EPOCH = time.time() - 600.0`, with `_OFFSETS` naming each stamp's distance
+from it, so the **transcription is preserved where it carries meaning** — the
+field shapes and the intervals between stamps are exactly as read off the live
+store; only the anchor moves, so the rows are "the same visit, ending a few
+minutes ago" instead of "the same visit, in September".
+
+**A near miss inside this one**, worth more than the fix: my own REMOVAL test
+passed on the first run, and for a moment it could have passed because the query
+returned *nothing at all* rather than because the bound worked — a convincing
+zero. It is discriminating only because the crossing test beside it requires a
+NON-empty result from the same query. I checked the `where` clause directly
+against a seeded row before believing either.
+
+`make lint` clean; `make test` **6750 passed**, 25 skipped, 1 xfailed.
+
 ## 15. gx10-2's two A.3 lines, and the mechanism behind the 0.43 (2026-09-26)
 
 Both arrived from gx10-2's A.2 harness against the real module. Recorded with

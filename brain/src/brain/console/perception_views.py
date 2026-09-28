@@ -1176,6 +1176,42 @@ IN_VIEW_GRACE_S = 4.0
 OBJECT_FORGET_TH = 0.10
 OBJECT_TTL_S = 60.0
 
+#: TASK 113: **THE LOOK HORIZON, AS ONE CONSTANT.** How old a bearing may be and
+#: still be offered as an answer, for every consumer of this route.
+#:
+#: Before this, the horizon was the EMERGENT PROPERTY OF TWO NUMBERS IN TWO
+#: FILES: `look.py`'s age cap (an hour) and `OBJECT_CAP` below (a count of rows,
+#: which becomes a time only when divided by the detector's row-churn rate).
+#: gx10-1 measured that rate on the live table at 2026-09-28T06:07:04Z, on
+#: pre-B.3 code: the newest 200 object rows spanned **82.8 minutes** across 18
+#: distinct labels, ~2.4 new rows a minute, in a table of 30,619 object rows
+#: against 881 person rows. So the row cap's horizon was ~4,970 s against this
+#: 3,600 s -- the age cap decided, but by 38 %, and the row cap is not a
+#: constant: at 3.3 rows a minute they cross, and past that the ROW COUNT
+#: silently becomes the look horizon, under the stated hour, with no constant
+#: recording it. That is `OBJECT_CAP` standing in for a time it never named.
+#:
+#: 3,600 s is task 34's own number, not a chosen one: its decision, asserted by
+#: `test_when_every_instance_has_decayed_the_durable_row_still_answers`, is
+#: "what a `[LOOK:desk]` an hour later has to work from". That bounds this cap
+#: FROM BELOW -- a shorter one reverses a decision a green test holds.
+#:
+#: **NOT MEASURED against Ryan's room.** Nothing here has read how long his
+#: furniture stays put. It is a floor with a reason, and his to move.
+OBJECT_MAX_AGE_S = 3600.0
+
+#: The row bound on the CANDIDATE query, once `OBJECT_MAX_AGE_S` above bounds it
+#: by time. This is a SAFETY BOUND and no longer a horizon: at the 2.4 rows a
+#: minute gx10-1 measured, an hour holds about 144 object rows, so 2,000 is
+#: roughly fourteen hours of headroom and the row count cannot bind unless the
+#: detector's churn passes ~33 rows a minute -- twelve times today's. If it ever
+#: does, the age bound still decides and this number only costs rows scanned.
+#:
+#: Separate from `OBJECT_CAP`, deliberately: that one is the DISPLAY cap the room
+#: and roster pages take off the top of `last_seen desc`, and raising it would
+#: change what those pages show to fix what the look aims at.
+OBJECT_BEARING_ROW_CAP = 2000
+
 #: RRRobot `spatial.py:60`, `COMMANDED_YAW_SIGN = _sign_env(
 #: "PRESENCE_COMMANDED_YAW_SIGN", -1.0)`. `command_yaw_deg` (`spatial.py:150`)
 #: is `COMMANDED_YAW_SIGN * degrees(wrap_pi(azimuth))`, and the Pi feeds the
@@ -1331,6 +1367,7 @@ def _persistence_now(row: Mapping[str, Any], live: Mapping[str, Any],
 def _located_objects(store: Any, snapshot: Mapping[str, Any] | None,
                      missing: list[str], *, now: float,
                      limit: int = OBJECT_CAP,
+                     max_age_s: float | None = None,
                      forget_th: float | None = None) -> list[dict[str, Any]]:
     """Every object row that carries a bearing, with the live half folded in.
 
@@ -1344,7 +1381,22 @@ def _located_objects(store: Any, snapshot: Mapping[str, Any] | None,
     live = {o.get(OBJECT_KEY): o for o in ((snapshot or {}).get(ROOM_OBJECTS) or [])
             if isinstance(o, Mapping)}
     out: list[dict[str, Any]] = []
-    for row in _rows(store, "entities", missing, where={"kind": "object"},
+    # TASK 113: THE AGE BOUND GOES IN THE STATEMENT, BEFORE `LIMIT`.
+    # `store.query`'s `where` takes a one-entry operator dict (`store.py:361`),
+    # so this is a SQL predicate and not a filter over the result. That is the
+    # whole of why it works: an age filter applied in Python AFTER the row limit
+    # would fix nothing at all, because the truncation is what loses the row.
+    # Whoever simplifies this into a comprehension re-opens the defect.
+    #
+    # An object row with no `last_seen` is excluded by `>=`, where before it was
+    # kept on the benefit of the doubt `_persistence_now` gives an unstamped row.
+    # Named as a consequence: every writer of an object row stamps it
+    # (`perception/objects.py`), so this should be the empty set, and a row that
+    # cannot be aged cannot be held to an age.
+    where: dict[str, Any] = {"kind": "object"}
+    if max_age_s is not None:
+        where["last_seen"] = {">=": _iso(now - float(max_age_s))}
+    for row in _rows(store, "entities", missing, where=where,
                      order="last_seen desc", limit=limit):
         key = row.get("key")
         entry = live.get(key) or {}
@@ -1506,7 +1558,8 @@ def _ambiguous(matches: list[dict[str, Any]], best: dict[str, Any],
 
 def object_bearing(store: Any, ref: str, *, now: float | None = None,
                    ambiguity_tol_rad: float = AMBIGUITY_TOL_RAD,
-                   object_limit: int = OBJECT_CAP,
+                   object_limit: int = OBJECT_BEARING_ROW_CAP,
+                   max_age_s: float | None = OBJECT_MAX_AGE_S,
                    persons: bool | None = None) -> dict[str, Any]:
     """One egocentric bearing for `[LOOK:<ref>]`, in RRRobot's shape.
 
@@ -1582,7 +1635,8 @@ def object_bearing(store: Any, ref: str, *, now: float | None = None,
     people_enabled = OBJECT_BEARING_PERSONS if persons is None else bool(persons)
 
     snapshot = _state(store, ROOM_STATE_KEY, missing)
-    located = _located_objects(store, snapshot, missing, now=at, limit=object_limit)
+    located = _located_objects(store, snapshot, missing, now=at,
+                               limit=object_limit, max_age_s=max_age_s)
     matches = [o for o in located
                if (normalised and o["class"] == normalised) or o["key"] == token]
     # Task 36 C.2, and it is TWO layers on purpose. The instances the room

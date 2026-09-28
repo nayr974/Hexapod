@@ -98,23 +98,10 @@ LOOK_MIN_BEARING_CONF = 0.25
 #: re-derived: the number is Part D's to change against the real motion code.
 LOOK_HOLD_MS = 2500
 
-#: TASK 113 E.8, Ryan 2026-09-28 asked what `[LOOK:]` should mean: **"Last
-#: seen."** So a bearing from memory aims the head -- which the route has
-#: always answered and nothing here refused -- and this is the age past which
-#: it stops.
-#:
-#: **3600 s is the repository's number, not a chosen one.** Task 34's decision,
-#: quoted in `perception_views.object_bearing` and asserted by a passing test,
-#: is "what a `[LOOK:desk]` an hour later has to work from". That is the only
-#: age this repo has ever written down as one a look must still satisfy, so it
-#: bounds this cap FROM BELOW: any cap under an hour silently reverses a
-#: decision a green test holds. An hour is therefore the smallest cap that
-#: breaks no promise already made.
-#:
-#: **It is NOT measured against Ryan's room** -- nothing here has read how long
-#: his furniture stays put, and gx10-2 does not read the live store. It is a
-#: floor with a reason, and he can move it.
-LOOK_MAX_AGE_S = 3600.0
+#: TASK 113: the look horizon is ONE constant and it lives at the route, as
+#: `perception_views.OBJECT_MAX_AGE_S` -- read through the same lazy import this
+#: module already uses, so a second spelling of the number cannot drift from it.
+#: `max_age_s=None` below means "the route's constant".
 
 #: Task 35 Part H's person branch, off here as well as behind its own flag.
 #: See the module docstring; flipping this is task 38 Part D.4's decision.
@@ -135,7 +122,7 @@ def look_at_for(
     persons: bool = LOOK_AT_PERSONS,
     min_conf: float = LOOK_MIN_BEARING_CONF,
     hold_ms: int = LOOK_HOLD_MS,
-    max_age_s: float = LOOK_MAX_AGE_S,
+    max_age_s: float | None = None,
     now: float | None = None,
     ts: str | None = None,
 ) -> Frame | None:
@@ -163,8 +150,14 @@ def look_at_for(
     from ..console import perception_views
 
     try:
+        # `max_age_s=None` asks the route NOT to apply its own age bound, so
+        # this call site can see the age of a bearing it is about to refuse and
+        # SAY it. The route applies the bound for every other consumer (the Pi),
+        # and the cap compared against here is the route's own constant, so the
+        # horizon is one number however it is reached. The row bound still
+        # applies, and it is a safety bound far above an hour's rows.
         answer = perception_views.object_bearing(store, token, persons=persons,
-                                                 now=now)
+                                                 now=now, max_age_s=None)
     except Exception:  # noqa: BLE001 - a bearing is never worth a turn
         log.warning("look_at: the object_bearing route raised for %r", token,
                     exc_info=True)
@@ -222,6 +215,8 @@ def look_at_for(
     # TASK 113 E.8. The age, read once and used twice: to refuse, and to say so.
     # `last_bearing_age_s` is the row's own `last_seen` against `now` -- the
     # route has served it on every answer since task 35 H and nothing read it.
+    cap = (perception_views.OBJECT_MAX_AGE_S if max_age_s is None
+           else float(max_age_s))
     age = answer.get("last_bearing_age_s")
     try:
         age_s = float(age) if age is not None else None
@@ -231,7 +226,7 @@ def look_at_for(
     # which is the rule `_persistence_now` already applies to an unstamped row
     # (`perception_views.py:1315-1316`); a second spelling of that judgement
     # here would be the thing to argue with, not the silence.
-    if age_s is not None and age_s > max_age_s:
+    if age_s is not None and age_s > cap:
         # NOT "resolved to nothing". A refusal that says only that is
         # indistinguishable from a ref the route cannot answer at all, and the
         # difference between "your desk is too old" and "I have never seen a
@@ -239,7 +234,7 @@ def look_at_for(
         log.info(
             "look_at: %r resolved at %.1f deg in %s but it was last seen %s s "
             "ago, past the %s s cap; no frame sent",
-            token, float(yaw), frame, age_s, max_age_s,
+            token, float(yaw), frame, age_s, cap,
         )
         return None
     # The frame is on the line so the first `[LOOK:` turns after a pose arrives
@@ -379,7 +374,6 @@ def look_at_tap(
 __all__ = [
     "LOOK_AT_PERSONS",
     "LOOK_HOLD_MS",
-    "LOOK_MAX_AGE_S",
     "LOOK_LABEL",
     "LOOK_MIN_BEARING_CONF",
     "MAX_LIVE_RUNS",

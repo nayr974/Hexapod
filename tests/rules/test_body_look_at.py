@@ -32,7 +32,6 @@ from brain.body import v2
 from brain.body.look import (
     LOOK_AT_PERSONS,
     LOOK_HOLD_MS,
-    LOOK_MAX_AGE_S,
     LOOK_MIN_BEARING_CONF,
     LookAtTap,
     look_at_for,
@@ -557,15 +556,15 @@ def test_the_refusal_says_the_age_and_the_cap_and_not_merely_nothing(store, capl
         assert look_at_for(store, "desk", now=now) is None
     line = "\n".join(r.getMessage() for r in caplog.records)
     assert "7200" in line, line
-    assert str(int(LOOK_MAX_AGE_S)) in line, line
+    assert str(int(pv.OBJECT_MAX_AGE_S)) in line, line
 
 
 def test_the_cap_is_driven_on_both_sides_of_its_own_boundary(store):
     """A cap tested only well inside or well outside passes at any value."""
     now = 1_800_000_000.0
-    _restamp(store, "obj:desk:9", age_s=LOOK_MAX_AGE_S, now=now)
+    _restamp(store, "obj:desk:9", age_s=pv.OBJECT_MAX_AGE_S, now=now)
     assert look_at_for(store, "desk", now=now) is not None, "at the cap it aims"
-    _restamp(store, "obj:desk:9", age_s=LOOK_MAX_AGE_S + 1.0, now=now)
+    _restamp(store, "obj:desk:9", age_s=pv.OBJECT_MAX_AGE_S + 1.0, now=now)
     assert look_at_for(store, "desk", now=now) is None, "one second past, it does not"
 
 
@@ -581,7 +580,7 @@ def test_the_cap_is_an_hour_because_task_34_wrote_an_hour(store):
     which is why it is the number. It is NOT measured against Ryan's room, and
     the constant's own comment says so; he can move it.
     """
-    assert LOOK_MAX_AGE_S == 3600.0
+    assert pv.OBJECT_MAX_AGE_S == 3600.0
     now = 1_800_000_000.0
     _restamp(store, "obj:desk:9", age_s=3599.0, now=now)
     assert look_at_for(store, "desk", now=now) is not None, (
@@ -597,21 +596,22 @@ def test_a_fresh_object_is_unaffected_and_its_age_is_on_the_line(store, caplog):
     assert "0.0" in "\n".join(r.getMessage() for r in caplog.records)
 
 
-def test_the_two_hundred_row_candidate_cap_is_a_bound_on_what_can_be_aimed_at(
+def test_the_row_cap_was_a_horizon_and_is_now_only_a_safety_bound(
     store,
 ):
-    """**A BOUND NOBODY HAS SHOWN TO BITE, proved to exist rather than
-    asserted about Ryan's room.** `_located_objects` reads `entities` with
-    `order="last_seen desc"` and `limit=OBJECT_CAP` (200), so an object falls
-    out of the candidate list once 200 DISTINCT objects have been seen more
-    recently -- whatever its age and whatever the cap above says.
+    """**THIS TEST USED TO ASSERT THE DEFECT, AND NOW ASSERTS ITS REPAIR.**
 
-    This was the leading candidate for the 60 s story and it is the weaker one
-    it looks: perception UPDATES `last_seen` on an existing row rather than
-    inserting one per sighting, so a room with a handful of objects never fills
-    200 slots. Driven here because a bound in the code is a bound whether or
-    not today's room reaches it -- and this box does not read the live store,
-    so what the room does is gx10-1's query, not this test's claim.
+    It was written for E.8 as "the 200-row candidate cap is a bound on what can
+    be aimed at", driving 200 fresher objects and expecting the desk to become
+    unreachable. That WAS the behaviour, and gx10-1's read of the live table
+    showed it bit at about 83 minutes -- under a longer age cap it would have
+    silently become the look horizon.
+
+    The bound is now by AGE in the statement, with the row limit raised to a
+    safety bound (`OBJECT_BEARING_ROW_CAP`) far above an hour's rows. So the
+    same drive must now give the opposite answer, and the old assertion is
+    kept here inverted rather than deleted, so the change of meaning is on the
+    record where the old claim was.
     """
     now = 1_800_000_000.0
     _restamp(store, "obj:desk:9", age_s=10.0, now=now)
@@ -622,5 +622,75 @@ def test_the_two_hundred_row_candidate_cap_is_a_bound_on_what_can_be_aimed_at(
             "frame": "head_camera", "last_seen": pv._iso(now - 1.0),
             "confidence": 0.9, "source": "head",
         }, writer="perception.objects")
-    assert look_at_for(store, "desk", now=now) is None, (
-        "200 fresher objects pushed the desk out of the candidate list")
+    assert look_at_for(store, "desk", now=now) is not None, (
+        "200 fresher objects no longer decide the horizon; only the hour does")
+    assert pv.OBJECT_BEARING_ROW_CAP > pv.OBJECT_CAP
+
+
+# ---------------- task 113: the horizon is ONE constant, not two numbers
+
+def test_the_row_cap_does_not_decide_the_look_horizon_under_the_hour(store):
+    """**THE CROSSING, DRIVEN.** `_located_objects` reads `entities` with
+    `order="last_seen desc"` and a row LIMIT, so an object leaves the candidate
+    list once that many DISTINCT objects have been seen more recently --
+    whatever its age, and whatever `OBJECT_MAX_AGE_S` says.
+
+    gx10-1's read of the live table (2026-09-28T06:07:04Z, pre-B.3): the newest
+    200 object rows spanned 82.8 minutes, ~2.4 new rows a minute, 18 distinct
+    labels, 30,619 object rows. So the row cap's horizon was ~4,970 s against a
+    3,600 s age cap -- the age cap decided, **by 38 %**. At 3.3 rows a minute
+    they cross, and past that the ROW COUNT becomes the horizon, under the
+    stated hour, with no constant recording it.
+
+    This test puts the churn past the crossing on purpose: enough fresher
+    objects that the old 200-row cap would have dropped a desk seen well
+    INSIDE the hour. The hour must decide, not the row count.
+    """
+    now = 1_800_000_000.0
+    _restamp(store, "obj:desk:9", age_s=3000.0, now=now)   # inside the hour
+    for i in range(250):                                    # past the old cap
+        store.set("entities", f"obj:crowd:{i}", {
+            "kind": "object", "label": f"crowd{i}", "yaw": 0.1,
+            "frame": "head_camera", "last_seen": pv._iso(now - 1.0),
+            "confidence": 0.9, "source": "head",
+        }, writer="perception.objects")
+
+    assert look_at_for(store, "desk", now=now) is not None, (
+        "250 fresher objects pushed a desk seen 50 minutes ago out of the "
+        "candidate list: the ROW COUNT decided the horizon, not the hour")
+
+
+def test_the_hour_still_decides_when_the_room_is_crowded(store):
+    """The other side, so the test above cannot pass by removing every bound:
+    past the hour the answer is refused even with the candidate list wide
+    open."""
+    now = 1_800_000_000.0
+    _restamp(store, "obj:desk:9", age_s=pv.OBJECT_MAX_AGE_S + 1.0, now=now)
+    for i in range(250):
+        store.set("entities", f"obj:crowd:{i}", {
+            "kind": "object", "label": f"crowd{i}", "yaw": 0.1,
+            "frame": "head_camera", "last_seen": pv._iso(now - 1.0),
+            "confidence": 0.9, "source": "head",
+        }, writer="perception.objects")
+    assert look_at_for(store, "desk", now=now) is None
+
+
+def test_the_route_stops_answering_past_the_hour_which_is_a_REMOVAL(store):
+    """**STATED AS A REMOVAL, NEVER AS ADDITIVE** (planning ruled it intended,
+    2026-09-28, after I corrected the sign).
+
+    The Pi's parser reads this route too, and its horizon was ~83 minutes and
+    drifting. It is now the stated hour, so objects between 60 and ~83 minutes
+    old STOP being answered -- on gx10-1's live table that was roughly the top
+    quartile of the candidate list (p75 4,800 s, p95 4,929 s). Nothing about
+    this change is additive at today's churn; the benefit appears only once the
+    row cap would otherwise have decided.
+
+    Asserted at the ROUTE, because that is the consumer this repo does not own.
+    """
+    now = 1_800_000_000.0
+    _restamp(store, "obj:desk:9", age_s=4_500.0, now=now)   # inside the OLD horizon
+    answer = pv.object_bearing(store, "desk", now=now, persons=False)
+    assert answer["found"] is False, (
+        "an object 75 minutes old is past the stated hour and must no longer "
+        "be answered, to the Pi as well as to the brain")

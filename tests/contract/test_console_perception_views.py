@@ -86,6 +86,34 @@ REFRESH_TARGET = "/api/perception/attention/refresh_target"
 #: it with no pid and no bank. Both are seeded, because a fixture with only one
 #: of them would not exercise `also_keyed` -- which is the join that makes the
 #: two rows one person on the page.
+#: TASK 113: **THE FIXTURE'S ANCHOR IS DERIVED, NOT WRITTEN DOWN** (task 112
+#: C.10's rule, and the OBJECT_CAP age bound is the reader that armed it).
+#:
+#: Every stamp below was the literal `2026-09-12T21:22:48.784Z` and its
+#: siblings -- the stamps these rows really carried when they were transcribed
+#: off a read-only copy. That was harmless for sixteen days because nothing in
+#: this file read an AGE. The moment `object_bearing` bounded its candidates by
+#: age, seven tests that have nothing to do with ages went red at once, because
+#: the routes they drive over HTTP take the REAL clock and the rows were sixteen
+#: days old.
+#:
+#: **The transcription is preserved where it carries meaning.** The field shapes
+#: and the OFFSETS between the stamps are exactly as read; only the anchor moves,
+#: so the rows are now "the same visit, ending a few minutes ago" instead of "the
+#: same visit, in September". `_OFFSETS` names each one against the anchor.
+SEED_EPOCH = time.time() - 600.0
+_OFFSETS = {"id_row": 7.510, "second_anon": 143.012,
+            "bank_first_seen": -45209.451,
+            "camera_dark_since": -10380.962, "camera_error_since": -10162.340}
+
+
+def _stamp(offset: float = 0.0) -> str:
+    """The fixture's anchor plus `offset` seconds, in the store's spelling."""
+    import datetime as _d
+    return (_d.datetime.fromtimestamp(SEED_EPOCH + offset, _d.UTC)
+            .isoformat(timespec="milliseconds").replace("+00:00", "Z"))
+
+
 PID = "450ed9"
 ANON_KEY = f"anon:{PID}"
 ID_KEY = "id:Ryan"
@@ -105,7 +133,7 @@ def _seed(store: Store) -> None:
     `wake_delivered.kind` is `"<identity|unknown>:<pid>:<reason>"` with no
     `pid` field of its own.
     """
-    now = "2026-09-12T21:22:48.784Z"
+    now = _stamp()
     store.set("entities", ANON_KEY, {
         "kind": "person", "label": "Ryan", "enrolled_by": "conversation",
         "face_person_id": PID, "yaw": -0.3493, "frame": "head_camera",
@@ -113,11 +141,13 @@ def _seed(store: Store) -> None:
     }, writer="perception.persons")
     store.set("entities", ID_KEY, {
         "kind": "person", "label": "Ryan", "yaw": -0.0447, "frame": "head_camera",
-        "last_seen": "2026-09-12T21:22:56.294Z", "confidence": 1.0, "source": "head",
+        "last_seen": _stamp(_OFFSETS["id_row"]), "confidence": 1.0,
+        "source": "head",
     }, writer="perception.room")
     store.set("entities", "anon:b8d2a2", {
         "kind": "person", "yaw": -0.8443, "frame": "head_camera",
-        "last_seen": "2026-09-12T21:25:11.796Z", "confidence": 0.0, "source": "head",
+        "last_seen": _stamp(_OFFSETS["second_anon"]), "confidence": 0.0,
+        "source": "head",
     }, writer="perception.persons")
 
     # The bank: twelve filled slots, one per (brightness, yaw, roll) bucket.
@@ -126,7 +156,7 @@ def _seed(store: Store) -> None:
             "person_key": ANON_KEY, "prototype_index": i,
             "embedding": b"\x00" * 2048,
             "bucket": f"{i % 3},{i % 3},{i % 3}", "quality": 100.0 + i,
-            "first_seen": "2026-09-12T08:49:19.333Z", "last_seen": now,
+            "first_seen": _stamp(_OFFSETS["bank_first_seen"]), "last_seen": now,
         }, writer="perception.persons")
 
     # Task 31's objects: bearings only, no position (rules 9).
@@ -165,14 +195,15 @@ def _seed(store: Store) -> None:
     for i in range(3):
         store.append("ledger", {"source": "perception", "json": {
             "event": "camera_fault", "state": "dark",
-            "since": "2026-09-12T18:29:47.822Z", "seconds": 15.0 + i * 10,
+            "since": _stamp(_OFFSETS["camera_dark_since"]),
+            "seconds": 15.0 + i * 10,
             "camera_url": "http://192.168.88.2:8765/camera/latest.jpg",
             "pull_hz": 8.0, "dark_s": 15.0 + i * 10, "frozen_s": 0.0,
             "consecutive": 122 + i, "http_status": 503, "error": None, "at": at,
         }}, writer="perception.tick")
     store.append("ledger", {"source": "perception", "json": {
         "event": "camera_fault", "state": "error",
-        "since": "2026-09-12T18:33:26.444Z", "seconds": 45.273,
+        "since": _stamp(_OFFSETS["camera_error_since"]), "seconds": 45.273,
         "camera_url": "http://192.168.88.2:8765/camera/latest.jpg",
         "pull_hz": 8.0, "dark_s": 0.0, "frozen_s": 0.0, "http_status": None,
         "error": "ConnectionRefusedError: [Errno 111] Connection refused",
@@ -185,7 +216,8 @@ def _seed(store: Store) -> None:
     }}, writer="perception.tick")
     store.append("ledger", {"source": "perception", "json": {
         "event": "camera_recovered", "was": "dark",
-        "since": "2026-09-12T18:29:47.822Z", "at": at, "etag": '"6aa59b27-j171"',
+        "since": _stamp(_OFFSETS["camera_dark_since"]), "at": at,
+        "etag": '"6aa59b27-j171"',
         "seq": 171,
     }}, writer="perception.tick")
 
@@ -657,7 +689,7 @@ def test_the_contract_names_the_two_vocabulary_differences() -> None:
 #: The object fixture's own stamp (`_seed`). Every assertion about ordering
 #: pins `now` to a fixed offset from it, because the fixture's timestamps are
 #: fixed and a wall-clock `now` would make each age a function of the year.
-SEED_TS = "2026-09-12T21:22:48.784Z"
+SEED_TS = _stamp()
 
 
 def _at(seconds: float) -> float:
