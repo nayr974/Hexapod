@@ -1296,9 +1296,12 @@ ERROR, EXIT 0 at 06:47:43Z. Both hashes changed at the push (a pull --rebase
 rewrote d9ef02e6 and 965de9dc, which no longer exist; corrected with gx10-1
 directly); the rebase brought docs and CLAUDE.md only. Verified
 merge-base --is-ancestor on origin/main by the planning session. Ryan's
-05:18Z mute pauses the turns B.4's benefit shows in, so section 16b's
-seven-day clock has not started; presence rows are the camera's and
-unaffected. OBJECT_CAP queued behind B.3/B.4 landing.
+05:18Z mute pauses the turns B.4's benefit shows in. (CORRECTED 2026-09-28: the
+mute was not standing, and 16b's clock is CAMERA-driven, presence rows not
+turns; it started at the 08:34:09Z perception restart and runs whenever
+someone is in the room; the read is valid once max(ts) of the presence rows
+has moved seven days past 08:34:09Z, reported with max(ts) beside it.)
+OBJECT_CAP queued behind B.3/B.4 landing.
 
 ## B.5 ON ORIGIN (2026-09-28 07:47Z record; gx10-2's step line 07:45:12Z; 1751a223): R5's instrument fault fixed, and the real finding under it, the departure writer that mints tombstones
 
