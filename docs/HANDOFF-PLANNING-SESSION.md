@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 06:34Z: the age-bound ruling's sign corrected by gx10-2 before building: it is a REMOVAL for the Pi (objects 60 to ~83 minutes old, today's top quartile, stop being answered), not an addition; ruled intended with its true sign, one hour for both consumers; the bound goes in SQL before LIMIT
+
 ## 2026-09-28 06:32Z: BODY_TOUCH LIVE on 0.8.4 (eight-second app restart at 06:29:34Z; gate all four clauses printed; producer at 49.1 Hz achieved, both channels ok, zero errors; Ryan asked to tap). RULED on gx10-2's finding: OBJECT_CAP's row horizon (200 / rows-per-minute, about 83 min today, 40 min at 5 a minute) can silently decide under task 34's hour; `_located_objects` bounds by age with the one constant shared with E.8's cap, row cap raised to a stated safety bound; adds answers only for the Pi; gx10-2 builds it after B.3/B.4 and E.8, crossing test red first. R2 update at d9ef02e6 on gx10-2, pushing about 06:49Z
 
 ## 2026-09-28 06:28Z: gap 2 retracted by gx10-1 (HeadTouch.snapshot publishes samples, read_errors, poll_s and channel states by design); my 0.8.5 ruling withdrawn; the touch window runs on the installed 0.8.4 (BODY_TOUCH=1 uncommented, gated app restart, touch_out read, Ryan's first tap) and goes FIRST, independent of the perception publish behind R2. CLAUDE.md: the key-list rule's second half, read the writer before asserting an absence

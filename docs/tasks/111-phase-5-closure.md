@@ -1177,10 +1177,23 @@ candidates by AGE, `last_seen` within ONE named constant shared with E.8's
 cap (3,600 s, task 34's hour as its lower bound, unmeasured, Ryan's to
 move), ordered last_seen desc, with the row cap raised to a safety bound far
 above any hour's rows (stated, with the rows-per-minute it assumes) so the
-horizon is the one constant and never emergent. For the Pi consumer this
-only ADDS answers (objects 40 to 60 minutes old that the row cap dropped),
-which is the promise task 34 made; nothing it answers today becomes
-not-found. gx10-2 builds it in a worktree with a test that constructs the
+horizon is the one constant and never emergent. CORRECTED 2026-09-28 06:34Z by
+gx10-2 before building: the sign was BACKWARDS. gx10-1's read puts the
+newest 200 object rows at 0 to 4,966 s (median 3,255, p75 4,800, p95 4,929),
+so objects 40 to 60 minutes old are already candidates today (nothing to add
+back under 3.3 rows a minute), and objects between the hour and about 83
+minutes, roughly the top quartile of today's list, ARE answered today and
+become found: false under the bound. The change is a REMOVAL for the Pi:
+its horizon goes from about 83 minutes and drifting to a stated 60, the same
+hour for both consumers. RULED INTENDED, with its true sign, and the change
+says so plainly. Build notes from gx10-2: the bound goes in SQL before LIMIT
+(`where={"kind": "object", "last_seen": {">=": cutoff}}`); an age filter
+in Python after the 200-row limit would fix nothing, because the truncation
+is what loses the row; with the bound in SQL the row cap stops being a
+horizon and its safety value need only exceed an hour's rows (144 at 2.4 a
+minute, measured pre-B.3 and said so); the post-limit filters for
+merged_into and a missing bearing were a third number feeding one horizon,
+made irrelevant by the bound. gx10-2 builds it in a worktree with a test that constructs the
 crossing (rows per minute high enough that the row cap would have decided)
 and shows the hour deciding instead, red first; it lands after B.3/B.4 and
 E.8, and the constant's name and the query that reads today's rows-per-minute
