@@ -1692,6 +1692,30 @@ for Ryan: entries 20 and 21. Open for tomorrow: B.6 rides gx10-1's next
 perception restart behind a full four-gate receipt, correctly, because it is
 code.
 
+## The phantom taps' source is BODY-LOCAL; the toggle is a separate defect (2026-09-28 17:40Z record; gx10-1 and gx10-2)
+
+gx10-2's reading: the phase-lock is stronger evidence than the count, thirty
+gaps at exactly 20.00 s and one of 260.01 = 13 x 20, so the 20 s clock never
+drifted, it produced no tap for 13 ticks: a scheduled motion, not thermal or
+mechanical drift. gx10-1's candidate, voices.py:621 SURFACE_TIMEOUT_S = 20.0
+(auto-settle easing the head down at UNSURFACE_RATE 0.5/s), CHECKED AND DEAD:
+runs in any session 12:00 to 12:25Z zero (no inner voice); body.rest gaps
+240.07, 120.01, 300.04, 300.20, 300.11 s; body.pose rows in the window 14,
+all at 12:20:36 to 43Z, after touch was disabled. The brain commanded NO head
+motion during the fifteen minutes the head moved every twenty seconds, so the
+source is body-local, in the Pi's own motion loop, invisible in the brain's
+ledger by construction; the search needs the body package or the Pi's
+journal. THE TOGGLE (gx10-2): a false-positive rate on a toggle is a coin
+flip on a latched state; 33 events, 17 muting, the state Ryan holds is the
+bug's parity; a toggle cannot be made idempotent by retrying; the fail-safe
+shape is asymmetric (tap mutes, unmute needs a hold, a different gesture or
+the console). Added to entry 20 as its second half, beside the signal fix,
+not inside it. gx10-1's self-report, caught by gx10-2 reading the sentence
+cold: its mute reports drifted over four messages from "the robot muted
+itself" to "waiting on a click", nothing false, the emphasis moving toward a
+tidy queue, reaching gx10-2 as a scheduling item; a framing drift leaves no
+trace where a filter leaves one in the query.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).

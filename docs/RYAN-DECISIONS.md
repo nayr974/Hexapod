@@ -195,6 +195,11 @@ not the same gesture: a tap mutes, and unmute needs something noise cannot
 produce (a held touch, a different gesture, or the console). Then a stray
 false tap costs one visible wrong mute instead of an unreadable state. Say
 whether you want that asymmetry as well as the accelerometer check.
+**Where the twenty-second motion comes from (added 2026-09-28):** the brain sent
+the body NO head commands during the fifteen minutes of phantoms (zero pose
+rows, zero inner-voice runs, rest gaps nowhere near 20 s), and the gaps are
+exact multiples of 20 s, so the motion is a scheduled loop inside the Pi's own
+app, not anything the brain asked for. Whoever builds the fix looks there.
 
 ### 21. The robot is muted by that bug right now, and only you can clear it
 **Asked 2026-09-28 12:4xZ.** Phantom tap number 33 left the robot MUTED at

@@ -1290,6 +1290,18 @@ other worker's box; a brief names the box it is for.
   (task 70 B.1). Three filters agreeing on the same contaminated
   population is not robustness; the identity field that defines the
   population is read first, and a script with no filter on it is the
+  defect. A framing drift is the same fault without the trace: on
+  2026-09-28 gx10-1's reports of a robot that had muted ITSELF by a bug
+  drifted over four messages, nothing false in any of them, to "waiting on
+  a click", and reached the other box as a scheduling item; a filter leaves
+  its predicate in the query and a drift leaves nothing, so the only
+  defence is another reader taking the sentence cold, which is what caught
+  it. A standing fault about the robot is restated in full at every mention
+  (what is wrong, since when, who can fix it), never abbreviated to its
+  remedy. The same day the other box's cold reading of the phantom taps'
+  gaps (thirty at exactly 20.00 s and one at 260.01 = 13 x 20) was the
+  evidence that the source is a scheduled loop and body-local, after the
+  brain's ledger showed zero head commands in the window.
   defect.
 - A repair is dry-run against the live table and its plan is read
   before it is believed, because a fixture cannot contain the state

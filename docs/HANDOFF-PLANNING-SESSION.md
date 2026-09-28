@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 17:40Z: the phantom taps' 20 s source is BODY-LOCAL (zero brain head commands in the window; gaps exact multiples of 20 s; gx10-1's SURFACE_TIMEOUT candidate checked and dead), added to entry 20 for whoever builds the fix. gx10-1's framing drift on the mute (self-reported, caught by gx10-2 reading cold) is a CLAUDE.md line: a standing fault is restated in full at every mention. Ryan muted five and a quarter hours
+
 ## 2026-09-28 17:39Z: entry 20 gains its second half (gx10-2): the tap is a toggle, so a residual false-tap rate lands on a latch whose state is the bug's parity; the fail-safe shape is asymmetric (tap mutes; unmute needs a hold, a different gesture or the console); put to Ryan beside the accel question, not as a new entry
 
 ## 2026-09-28 17:37Z: RULED: B.7 stays unpulled on gx10-1 at cfcf9ca1 (the B.6 receipt's tree); "the pull is the publish" is now a CLAUDE.md rule (a box whose units read the working tree keeps HEAD at the last receipted commit between landings; pull, receipt and restart together). The bench .py's non-collection explained by testpaths, not the filename (CLAUDE.md beside the 5 MB rule; my record corrected)
