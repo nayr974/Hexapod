@@ -1067,6 +1067,26 @@ the Pi permission granted verbally, gx10-1 attempting the head tap and the
 daemon bind under his word and stopping on any denial. 8, 9, 10: "Not
 yet." The hourly check-in resumes.
 
+## B.3 built; 53 failures that are the guard telling the truth (2026-09-28 02:03Z record; gx10-2, unpushed); RULED
+
+`Observation` gains `may_mint`, set in PeopleModel.tick from `track.status in
+(unknown_stable, known)` (the status already carries the motion guard, so the
+ledger never reads the flag); `_assign_one` refuses the MINT, not the
+clustering, so the pid arrives the moment the track moves (the 2.571 s cost);
+a `mint_withheld` counter beside B.0.1's. `may_mint` is keyword-only with NO
+default (a default would decide the robot's behaviour for every caller that
+forgot it), which surfaced 14 construction sites with an opinion never
+written down. THE OTHER 39 are the finding: every fixture representing a
+person holds its bbox perfectly still, so under Ryan's rule none of them is
+a person ("one human is one pid: assert 0 == 1", eight files); no fixture
+in the tree ever needed its person to move. RULED: the rigs' default becomes
+a MOVING face, with the helper named for what it produces and a separate
+still-face helper for phantom cases stated explicitly; one test per rig that
+a still face is NOT minted, so a drift back to still is read; the 14 sites
+state `may_mint` from the track's status by the product's own expression,
+never a literal. Ryan's "yes, a record cover" makes A.5's 57 sites a
+physical object.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
