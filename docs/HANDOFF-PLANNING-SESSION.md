@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 04:01Z: results 113 section 16a (gx10-1, 2d64fb43): the residual-column caveat written into the baseline's own section before B.3 lands, with the residual figures (73 of 387; 197 of 1,187) beside the raw. Rule to CLAUDE.md: an instrument arriving looks like the quantity changing; a baseline names the column that survives the coming change. Second moving column named ahead: tr: keys carry no pid, so pid-per-visit falls after B.3 by design. B.3 held for B.4 as ruled
+
 ## 2026-09-28 03:56Z: 113 B.3 DONE on gx10-2 (e4b94918, pushing after the orders): the built guard measures 3.142 s and 2.57 s against A.2's 3.143 and 2.571, the price quoted to Ryan holding to a millisecond. Found on the way: a provisional cluster token was being published as an anonymous person's key with no ledger row (fixed: track.pid only when the ledger has one); the tr: rung is now every visit, so the acceptance metric's residual column is the comparable one, not the raw. Ruled: gx10-1 receipts it and holds the publish for B.4 unless B.4 is hours out
 
 ## 2026-09-28 03:42Z: two hours with the mic open in an empty house (gx10-1's read 03:41Z): both children up, NRestarts 0, gate OPEN, state.mute false as set at 01:40Z and not re-flipped; ledger max(ts) twelve seconds before the read (a live store), and since 01:40Z zero presence, turn, run and object rows (the object churn of yesterday's dark room is 0 tonight, a stiller room, not a fault). The unmute cost nothing. Holds unchanged: Ryan's permission rule; gx10-2's B.3/B.4/E.8

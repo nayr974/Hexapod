@@ -598,6 +598,19 @@ other worker's box; a brief names the box it is for.
   counts (gx10-1, 08:3xZ). A change's liveness is read from the pid of
   the process that runs it, and a number that agrees with the hypothesis
   is checked against the process before it is filed.
+  And an INSTRUMENT ARRIVING looks exactly like the quantity changing:
+  when a writer or a key changes, the metric's definition changed with it,
+  and the pre-change number is a different measurement wearing the same
+  name. Three times in three days on gx10-1 (2026-09-26 to 28):
+  `person.key_migrated`'s writer went live and the edge count rose; the
+  `expired` count began counting what its cutoff had always dropped
+  (asserted as a change, retracted, corrected); and task 113 B.3 gave every
+  visit a `tr:` rung, so the churn metric's raw keys-per-visit rises
+  mechanically the moment the guard starts working. A baseline is filed
+  with the column that survives the coming change named (there, the
+  residual after joining edges: 73 of 387 against the raw 75), in the
+  section the after-read will be compared in, written BEFORE the change
+  lands (results 113 section 16a, 2d64fb43).
   Running the unit from a built artefact rather than the tree is its own
   brief item. The unit file is part of the publish: a restart step line
   names `make units-install` (or its no-op) before the stop, and the

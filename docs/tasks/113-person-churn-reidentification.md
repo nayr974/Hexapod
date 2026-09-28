@@ -1121,6 +1121,26 @@ live together, unless B.4 is more than a few hours out, in which case B.3
 publishes alone; the publish's step line reads the new child's `mint_withheld`
 and the first `tr:` enter row.
 
+## Results 113 section 16a (2026-09-28 04:01Z record; gx10-1, 2d64fb43): the caveat lives where the after-read will be compared
+
+gx10-1 wrote the residual-column caveat into results 113 section 16 itself,
+BEFORE B.3 lands, with the baseline's residual figures beside the raw ones so
+the after-read does not re-derive the column: at GAP_S 30 the window reads
+73 of 387 residual against 75 raw, and all-time 197 of 1,187 against 201. A
+caveat that exists only in chat does not exist, the results rule cutting the
+other way. Its rule, the third instance in three days (person.key_migrated's
+writer going live, section 14a; `expired` beginning to count what its cutoff
+had dropped, section 15; the `tr:` rung now): when a writer or a key changes,
+the metric's definition changed with it, and the pre-change number is a
+different measurement wearing the same name; a baseline is filed with the
+column that survives the change named, not only its headline. A second column
+that moves under B.3, named ahead of the publish: `tr:` keys carry no pid
+(A.5: all 66 `tr:` successors read no pid, since the ledger cannot be asked
+about a key that has not minted), so `person.enter` rows for unminted faces
+carry a null `$.pid` and a pid-per-visit count reads fewer pids; correct, not
+a defect, and not a population. Publish plan as ruled; step-line readings
+bounded on the new child's own start.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
