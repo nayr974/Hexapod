@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 15:22Z: 113 B.6 on origin at e6056f16 (gx10-2; perception's swallowed_exception half; 3 x 6,787): seven sites not eight (frame_luma failed the criterion), sev._speech_busy named as above the cut and first for the next pass, the row_keys mirror test's five shared names guarded against excusal; census as a script. Lands with gx10-1's next perception restart. gx10-2 back to 16b
+
 ## 2026-09-28 14:45Z: perception-side swallow row: AST census 79 handlers, 74 swallow, 28 invisible in the deployed log (25 silent, 3 debug); first set of eight chosen by a stated criterion (decides a tick or stage, invisible in the log); design held to gx10-1's with the event name duplicated by contract and the equality test driven red; approved; results 113
 
 ## 2026-09-28 14:43Z: the four worktrees REMOVED 13:39:50Z (4 of 4, cwd checks per call, 396M freed, /dev/shm 415M used); the DO NOT APPLY README at 07ec94c9. The union gate gx10-1 built after its own miss fired for real on gx10-2's touch_hz arrival and refused the push, receipt retaken on df164ae4; two commits held for its green. My check-in mis-stated its last message time (13:47Z, not 13:35Z)

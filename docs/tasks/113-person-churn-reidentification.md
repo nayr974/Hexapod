@@ -1588,6 +1588,29 @@ check as its own call; the hash to gx10-1 for the next perception restart.
 The full 74-row census goes into results 113 beside the eight. APPROVED as
 designed.
 
+## B.6 ON ORIGIN: perception's swallowed_exception half at e6056f16 (2026-09-28 15:22Z record; gx10-2's step line 15:21:06Z; lands with gx10-1's next perception restart)
+
+Receipt: lint clean (482 tracked); test-orders 3 x 6,787, 0 anchored FAILED
+or ERROR, EXIT 0 at 15:20:45Z, ~/bench-archive/113/b6_orders_20260928T150212Z.log;
+skips named as before. The incoming-code check ran as its own call (3 docs
+commits incoming) and the push as a second; the habit held on its first
+landing since the crossing. THREE DIFFERENCES from the brief, all in results
+113 B.6: (1) seven sites, not eight: room.frame_luma failed the criterion on
+inspection ("lighting is a class, never a gate"; returns None, visible to the
+caller), dropped rather than kept for a round number, listed with that
+reason. (2) The ranked not-chosen list names one omission ABOVE the cut on
+merit: sev._speech_busy returns (True, 'probe_error', ...), silent, decides,
+the twin of the instrumented gist.speech_busy; excluded by this change's size,
+named as the first site of the next pass; a list implying every omission was
+principled would have been the wrong artefact. (3) The mirror test found the
+seam: perception's half turned 14 names red in test_row_keys.py and the five
+that stayed green are exactly the ones that must be shared; the 14 are
+excused by name with the reason each diverges, and a NEW test asserts the
+five cannot be excused, so the exclusion cannot grow to cover the event name
+(the guard on the guard). The census is code, bench/113/gx10-2/swallow_census.py,
+so the 28-of-74 population is rebuilt by running it. gx10-2's queue: 16b from
+2026-10-05T08:34:09Z.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
