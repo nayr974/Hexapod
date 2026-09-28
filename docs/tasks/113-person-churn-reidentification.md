@@ -1740,6 +1740,30 @@ the restart are taken together when there is a reason for a restart, never a
 pull tonight for tidiness leaving an unreceipted tree under the unit
 overnight. B.7 is instrumentation, nothing waits on it.
 
+## B.8 ON ORIGIN at e066880e: the replay gate's healthy-stderr assertion (2026-09-28 19:09Z record; gx10-2's step line 19:08:21Z; untrusted until gx10-1 drives it)
+
+Receipt: lint clean (484 tracked); test-orders 3 x 6,798, 0 anchored, EXIT 0
+at 19:08:03Z, ~/bench-archive/113/b8_orders_20260928T184931Z.log; incoming
+check first (5 docs commits). TWO STATED LIMITS: (1) a green on gx10-2 says
+nothing about the constant: the gate cannot run there (no recordings, no
+nvidia.nvimgcodec), so 826 / 763a40a4588f6103 are transcribed from gx10-1's
+message and no instrument has confirmed them; gx10-1 drives it once healthy
+and once with a planted line before it is trusted, and if the healthy run
+reds the constant is wrong, not the gate. (2) The baseline's CONTENT is not
+committed (gx10-1 recorded length and sha; the bytes live on its box), so the
+gate prints the observed stderr whole; the diff path is built and tested
+against a fixture and turns on when the bytes are committed, asked for. THREE
+DESIGN POINTS: the verdict is computed once and carried into both assertions,
+because a clean exit with NOVEL stderr is a change nothing else in the gate
+would see; the sha is not decoration (length alone passes a same-length
+substitution; the mutant dropping it is caught by its own test); the failure
+message says a decoder or driver change is a deliberate re-baseline, not a
+fault, with the four package versions, driver and kernel beside the constant,
+because a version bump is the likeliest trigger and a gate that always fails
+trains the push past it. The fourth gate today whose population lives on one
+box (the replays, the overlay tests, the segfault, this), in results 113 as
+that. Rides gx10-1's next pull-receipt-restart with B.7.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence

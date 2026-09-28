@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 19:09Z: 113 B.8 on origin at e066880e (gx10-2; the replay gate asserts its stderr's length and sha against the 826-byte baseline, prints the whole stderr on mismatch, names a version bump as a re-baseline); untrusted until gx10-1 drives it healthy and planted; the baseline bytes asked for so the diff path turns on. Rides the next pull-receipt-restart with B.7
+
 ## 2026-09-28 17:40Z: the phantom taps' 20 s source is BODY-LOCAL (zero brain head commands in the window; gaps exact multiples of 20 s; gx10-1's SURFACE_TIMEOUT candidate checked and dead), added to entry 20 for whoever builds the fix. gx10-1's framing drift on the mute (self-reported, caught by gx10-2 reading cold) is a CLAUDE.md line: a standing fault is restated in full at every mention. Ryan muted five and a quarter hours
 
 ## 2026-09-28 17:39Z: entry 20 gains its second half (gx10-2): the tap is a toggle, so a residual false-tap rate lands on a latch whose state is the bug's parity; the fail-safe shape is asymmetric (tap mutes; unmute needs a hold, a different gesture or the console); put to Ryan beside the accel question, not as a new entry
