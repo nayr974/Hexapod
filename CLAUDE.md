@@ -1396,7 +1396,11 @@ other worker's box; a brief names the box it is for.
   other engine-side ERROR run in the window, and the engine answering
   `/v1/models` 200 at the read; a zero under a failed third clause is
   reported as the outage, never as quiet, and a bench does not start
-  on it.
+  on it. A fifth free zero, 2026-09-28: a MUTED microphone. `state.mute`
+  true means no turn could have begun, so a gate reading OPEN over a muted
+  robot is open for a reason the step line names (gx10-1's touch window,
+  06:29Z, read OPEN partly because Ryan had muted at 05:18:56Z); the gate
+  prints the mute state beside its four clauses.
   And a probe's 000 is read against the target's LIVE argv (host and
   port) before it is read as dead: on 2026-09-26 a gate probed :8000 for an
   engine serving on `--port 18300` and a wrong-port 000 read exactly like
@@ -1912,7 +1916,14 @@ other worker's box; a brief names the box it is for.
   asking whether a clock call is assigned to `now` cannot tell a duration
   from a comparison); one offset probes only windows shorter than
   itself, and a test asserting the age of a file it created fails at every
-  offset as an artefact, not a finding (task 112 C.10, gx10-2). And a
+  offset as an artefact, not a finding (task 112 C.10, gx10-2). And the
+  gate's LABEL is not its cause: it sees only shifted runs and compares the
+  failure set against the artefact list, so a test that is simply red at
+  +0 is reported as "a calendar finding, a literal the clock has walked
+  past" at every offset, the same signature as an aged literal (the two R2
+  replays, 2026-09-28, gx10-1 nearly hunting a stamp in a file with none);
+  the verdict is trusted, the attribution is checked against the unshifted
+  run on the same tree. And a
   loader's `expired: 0` is a convincing zero when the expiry happens in the
   QUERY (`last_seen >= cutoff`) and the counter sees only what arrives:
   persons_store dropped six banks that morning and reported none.

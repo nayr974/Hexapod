@@ -1270,6 +1270,24 @@ restart. Until then the tzinfo fix is committed locally (fab16292, e90ce12d
 after the rebase) and unpushed, perception stays on pre-B.3 code, the prompt
 patch inert under bench/111, BODY_TOUCH off. E.8 waits behind R2.
 
+## Union receipt FINAL on gx10-1 (2026-09-28 06:46Z record; receipt-union, HEAD e90ce12d, rc_all=1 at 06:43:31Z)
+
+lint EXIT 0 (481 tracked); test EXIT 2 (2 failed, 6,738 passed, 22 skipped,
+395.81 s); test-orders EXIT 2 (the same two in all three orders); test-clock
+EXIT 2 with seven failures at each of +30/+180/+400: the five registered
+artefacts plus the two R2 replays, identical at every offset, so no new
+calendar finding and the whole red is R2. test-clock LABELS the replays
+"CALENDAR FINDING(S): a literal the clock has walked past", which they are
+not (red at +0); the gate compares shifted failures against artefacts and
+cannot tell an aged literal from a plainly broken test; the unshifted run is
+the discriminator (CLAUDE.md). Expectation once R2 lands: 5 per offset, EXIT
+0. State: tzinfo commit local, perception pre-B.3, d9ef02e6 not yet on
+origin at 06:34Z. A census: no touch or gesture event has EVER been written
+to the ledger by any writer, so at Ryan's first tap `frames_sent` is the only
+instrument separating "the body never put the edge on the wire" from "the
+brain did not recognise it". Tap state 06:34:21Z: samples 13,249 climbing,
+all spike and frame counters 0, read_errors 0.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
