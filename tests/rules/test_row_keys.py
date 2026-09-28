@@ -323,6 +323,17 @@ def turn_admitted_row() -> dict:
         speaker_epoch="e1", merged_fragments=7)
 
 
+def swallowed_exception_row() -> dict:
+    """The real writer, from a real exception. `build_swallowed_exception_row`
+    is what `Brain._record_swallow` calls at both handlers."""
+    from brain.app import build_swallowed_exception_row
+
+    return build_swallowed_exception_row(
+        site=bk.SWALLOWED_SITE_PREFIX_WARM,
+        exc=TypeError("tzinfo argument must be None or of a tzinfo subclass"),
+        since_start_s=0.046, session_id="reachy")
+
+
 #: surface name -> (the module that declares it, the row it produces)
 FIXTURES = {
     "body_pose": body_pose_state_row,
@@ -342,6 +353,7 @@ FIXTURES = {
     "turn_coalesced": turn_coalesced_row,
     "queued_run_dropped": queued_dropped_row,
     "turn_admitted": turn_admitted_row,
+    "swallowed_exception": swallowed_exception_row,
 }
 
 

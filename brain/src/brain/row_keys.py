@@ -409,6 +409,21 @@ __all__ = [
     "TOOL_LOOP_OPENS_WITH_PROMISE",
     "TOOL_LOOP_WRITES",
     "TOOL_LOOP_READS",
+    "SWALLOWED_SOURCE",
+    "SWALLOWED_WRITER",
+    "SWALLOWED_EXCEPTION_EVENT",
+    "SWALLOWED_SITE",
+    "SWALLOWED_SITE_PREFIX_WARM",
+    "SWALLOWED_SITE_WARM_OUTER",
+    "SWALLOWED_SITE_HISTORY_RESEAL",
+    "SWALLOWED_SITE_HISTORY_ROW",
+    "SWALLOWED_SITES",
+    "SWALLOWED_EXC_TYPE",
+    "SWALLOWED_EXC_SHA8",
+    "SWALLOWED_SINCE_START_S",
+    "SWALLOWED_SESSION_ID",
+    "SWALLOWED_WRITES",
+    "SWALLOWED_READS",
     "Surface",
 ]
 
@@ -1862,6 +1877,138 @@ TOOL_LOOP_READS: frozenset[str] = frozenset({
     TOOL_LOOP_EVENT_KEY, TOOL_LOOP_RUN_ID, TOOL_LOOP_CALLS,
 })
 
+
+# =====================================================================
+# the swallowed exception -- `brain/app.py`'s background handlers
+# =====================================================================
+
+# WHY THIS ROW EXISTS. On 2026-09-25 a one-line type error in
+# `context/assembly.py` made `refresh_history` raise on every turn, and the
+# robot answered nothing for six runs. The exception was NOT silent:
+# `brain.log` carried it as a WARNING from 46 ms after the boot that landed
+# it, 48 lines of it, caught by two `except Exception` handlers --
+# `Brain._seal_before_warm` (the prefix warm's pre-seal) and
+# `Brain.reseal_history`, whose docstring says "Never raises". Nobody read
+# them for two days.
+#
+# THE HANDLERS ARE CORRECT and this does not change them: they exist so a
+# background failure never costs Ryan a turn. The defect is that a swallowed
+# exception left no COUNTABLE trace -- only log lines, which no routine read
+# passes over. This is the row, so "did anything swallow an exception since
+# the last boot" is a `select count(*)` and not a grep over a transcript.
+#
+# NEVER THE EXCEPTION MESSAGE. The class name and a hash of `repr(exc)`, and
+# nothing else. `str(exc)` is a field we do not control, and `reseal_history`
+# sits on the HISTORY path, whose whole content is Ryan's conversation: a
+# `KeyError` or `ValueError` raised from a text-handling line can carry a
+# fragment of it. The message stays in `brain.log`, which is already governed
+# as a transcript-bearing file; the row carries what can be counted. This is
+# that rule applied to the instrument built to replace reading `brain.log`.
+
+#: `ledger.source` and `ledger.writer`. `gateway` for the reason
+#: `BRAIN_STARTED_EVENT`, `TURN_CUT_EVENT` and the `body.*` rows all wear it:
+#: `ledger.source` is CHECK-constrained (widening it is a full rebuild of the
+#: table and its external-content FTS5 index) and `gateway` is already "this
+#: side of the process talking about itself". `context/recall.py:
+#: LEDGER_SOURCES` excludes `gateway`, so nothing here is ever put in front of
+#: the model as a memory. VERIFIED against `app.py:START_LEDGER_SOURCE` and
+#: `Brain._record_history_row`, which are the two writers already on this path.
+SWALLOWED_SOURCE = "gateway"
+SWALLOWED_WRITER = "brain.app"
+
+#: The event name. ONE constant, imported by the writer (`app.py:
+#: Brain._record_swallow`) and by every reader -- CLAUDE.md, "a reader and a
+#: writer share the key as one constant, never as two strings", the
+#: `pcm_sec`/`pcm_seconds` shape that has cost five findings. Read it back
+#: with `select count(*) from ledger where
+#: json_extract(json,'$.event')='swallowed_exception'`.
+SWALLOWED_EXCEPTION_EVENT = "swallowed_exception"
+
+#: `json.site`: a stable slug naming the HANDLER, not the raising line. The
+#: raising line moves with every edit; the handler is the thing that decided
+#: to swallow, and it is what a reader groups by.
+SWALLOWED_SITE = "site"
+
+#: The four handlers instrumented today. A fifth of the same shape is a fifth
+#: constant here and a fifth call, never a literal at the call site.
+#:
+#: `context.prefix_warm` and `context.warm_outer` ARE TWO SITES AND NOT ONE,
+#: and the distinction is the whole reason the slug exists. Both sit on the
+#: prefix warm and **both fired on the same exception on 2026-09-25**: the
+#: pre-seal caught it inside `_seal_before_warm`, and then the warm's own
+#: build path raised the same `TypeError` again into `warm_prefix`'s outer
+#: handler. A census that collapsed them would read one failure where there
+#: were two handlers, and would lose the fact that the OUTER one is the one
+#: whose `finally` sets `Brain.ready`.
+SWALLOWED_SITE_PREFIX_WARM = "context.prefix_warm"
+
+#: `warm_prefix`'s outer `except Exception` ("a tier that is down must not
+#: block readiness"). **THIS HANDLER ALSO SET READINESS**: its `finally` sets
+#: `self.ready = True` whatever was swallowed here, so a row at this site
+#: means the brain reported itself ready and went on serving turns in that
+#: state. That is a fact about what the robot DID, not merely about what
+#: failed, and it is why this site is worth its own row rather than a log line
+#: a reader would have to know the code to interpret.
+SWALLOWED_SITE_WARM_OUTER = "context.warm_outer"
+
+SWALLOWED_SITE_HISTORY_RESEAL = "history.reseal"
+
+#: `Brain._record_history_row`'s handler: the `history_reseed` / summary row
+#: that could not be written. **LOAD-BEARING BEYOND ITSELF.** The step-line
+#: clause landed 2026-09-28 is "a `history_reseed` row present within 5 s of
+#: `brain_started`". If the reseal HAPPENS and its row fails to write, that
+#: handler hides it at DEBUG -- which the deployed brain does not emit -- and
+#: the clause reads ABSENT, indistinguishable from a reseal that never ran.
+#: The two want opposite repairs. This row is what separates them.
+#:
+#: THIS SITE'S FAILURE IS ITSELF A FAILED LEDGER WRITE, so the row reporting
+#: it goes to the store that has just refused one. The depth is bounded at two
+#: by construction: `Brain._record_swallow`'s own handler calls `log.error`
+#: and nothing else -- never itself, never another row recorder -- so a store
+#: that refuses every insert costs two attempts and one ERROR line, not a
+#: stack. `tests/rules/test_swallowed_exception.py` drives exactly that store
+#: and counts the attempts.
+SWALLOWED_SITE_HISTORY_ROW = "history.reseed_row"
+
+#: Every slug declared, so a reader can assert it knows all of them.
+SWALLOWED_SITES: frozenset[str] = frozenset({
+    SWALLOWED_SITE_PREFIX_WARM, SWALLOWED_SITE_WARM_OUTER,
+    SWALLOWED_SITE_HISTORY_RESEAL, SWALLOWED_SITE_HISTORY_ROW,
+})
+
+#: `json.exc_type`: the exception CLASS NAME, `type(exc).__name__`, and
+#: nothing more. `TypeError` is what the 2026-09-25 rows would have said.
+SWALLOWED_EXC_TYPE = "exc_type"
+
+#: `json.exc_sha8`: the first 8 hex of sha256 over `repr(exc)`. The point is
+#: COLLAPSE -- 48 identical swallows share one recognisable value, and a
+#: different failure in the same handler is visibly a different one -- without
+#: the row ever carrying the text that distinguishes them. Not reversible.
+SWALLOWED_EXC_SHA8 = "exc_sha8"
+
+#: `json.since_start_s`: seconds between this process's `brain_started` row
+#: and the swallow. "The new child's first minute" is then a WHERE clause on
+#: one row (`since_start_s < 60`) and not arithmetic joining two tables by
+#: timestamp, which is what the 2026-09-25 reconstruction had to do.
+SWALLOWED_SINCE_START_S = "since_start_s"
+
+#: `json.session_id`: the session the handler was working on, or null where
+#: the site knows none. `reseal_history` always knows one.
+SWALLOWED_SESSION_ID = "session_id"
+
+#: `"ts"` is spelled as a literal here for the reason `GENERIC_KEYS` names:
+#: it is a column on `entities`, `turns`, `runs` and `ledger` as well, and is
+#: declared-but-not-linted by design.
+SWALLOWED_WRITES: frozenset[str] = frozenset({
+    EVENT, "ts", SWALLOWED_SITE, SWALLOWED_EXC_TYPE, SWALLOWED_EXC_SHA8,
+    SWALLOWED_SINCE_START_S, SWALLOWED_SESSION_ID,
+})
+
+#: What a reader names. Everything: the row has seven keys and each is one of
+#: the questions it was built for.
+SWALLOWED_READS: frozenset[str] = SWALLOWED_WRITES
+
+
 # =====================================================================
 # what the lint fires on, and what it does not
 # =====================================================================
@@ -2378,6 +2525,9 @@ SURFACES: dict[str, Surface] = {
     "turn_dropped": Surface("turn_dropped",
                             "brain/turn/rows.py:build_turn_dropped_row",
                             TURN_DROPPED_WRITES, TURN_DROPPED_READS),
+    "swallowed_exception": Surface(
+        "swallowed_exception", "brain/app.py:build_swallowed_exception_row",
+        SWALLOWED_WRITES, SWALLOWED_READS),
 }
 
 #: WHICH EVENT NAMES THE LINT FIRES ON, AND THE ONE IT MUST NOT. Every event
@@ -2395,6 +2545,9 @@ LINTED_EVENTS: frozenset[str] = (PERCEPTION_EVENTS - {WAKE}) | {
     QUEUED_DROPPED_EVENT, TURN_ADMITTED_EVENT,
     # RESULTS 111 NEXT-SLICE 26's sixth.
     TURN_DROPPED_EVENT,
+    # The swallowed-exception row. Unique in the tree and the key a reader
+    # selects on.
+    SWALLOWED_EXCEPTION_EVENT,
 } | BODY_EVENTS
 
 #: What the lint actually fires on: every declared key of every surface above,

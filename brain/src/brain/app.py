@@ -112,6 +112,18 @@ from .integrations import (
     PROBE_TIMEOUT_S,
 )
 from .row_keys import (
+    SWALLOWED_EXC_SHA8,
+    SWALLOWED_EXC_TYPE,
+    SWALLOWED_EXCEPTION_EVENT,
+    SWALLOWED_SESSION_ID,
+    SWALLOWED_SINCE_START_S,
+    SWALLOWED_SITE,
+    SWALLOWED_SITE_HISTORY_RESEAL,
+    SWALLOWED_SITE_HISTORY_ROW,
+    SWALLOWED_SITE_PREFIX_WARM,
+    SWALLOWED_SITE_WARM_OUTER,
+    SWALLOWED_SOURCE,
+    SWALLOWED_WRITER,
     SYSTEM_SHA,
     WARM_SEALED_TAIL,
     WARM_TAIL_FALLBACK,
@@ -1372,11 +1384,62 @@ def log_send_ahead(voice: VoiceConfig | None) -> None:
     )
 
 
+# ---------------------------------------------------------------------------
+# THE SWALLOWED-EXCEPTION ROW. `brain/row_keys.py` has the whole argument;
+# in one line: two `except Exception` handlers below are CORRECT and stay --
+# they exist so a background failure never costs Ryan a turn -- but on
+# 2026-09-25 one of them swallowed the same `TypeError` 48 times over two days
+# and left nothing anyone could COUNT. This is the countable trace.
+# ---------------------------------------------------------------------------
+
+def swallow_sha8(exc: BaseException) -> str:
+    """The first 8 hex of sha256 over `repr(exc)`.
+
+    WHY A HASH AND NOT THE MESSAGE. `str(exc)` is a field we do not control,
+    and `reseal_history` sits on the history path, whose whole content is
+    Ryan's conversation: a `KeyError` or `ValueError` raised from a
+    text-handling line can carry a fragment of it. The hash gives the one
+    thing a reader needs -- "is this the same failure as the other 47?" --
+    and carries nothing back. `repr` rather than `str` so a bare
+    `KeyError('x')` and `ValueError('x')` of the same class are still told
+    apart by their arguments.
+    """
+    import hashlib
+
+    return hashlib.sha256(repr(exc).encode("utf-8", "replace")).hexdigest()[:8]
+
+
+def build_swallowed_exception_row(
+    *, site: str, exc: BaseException, since_start_s: float,
+    session_id: str | None = None, ts: str | None = None,
+) -> dict[str, Any]:
+    """One `ledger` row per swallowed exception. Pure, so the round trip in
+    `tests/rules/test_row_keys.py` asserts `set(row) == SWALLOWED_WRITES`
+    against the real writer."""
+    return {
+        "event": SWALLOWED_EXCEPTION_EVENT,
+        "ts": ts or _utc_now_iso(),
+        SWALLOWED_SITE: site,
+        SWALLOWED_EXC_TYPE: type(exc).__name__,
+        SWALLOWED_EXC_SHA8: swallow_sha8(exc),
+        SWALLOWED_SINCE_START_S: round(max(0.0, since_start_s), 3),
+        SWALLOWED_SESSION_ID: session_id,
+    }
+
+
 class Brain:
     """The process: everything built, wired and torn down in one place."""
 
     def __init__(self, config: Config) -> None:
         self.config = config
+        #: Monotonic: the instant this process's `brain_started` row was
+        #: built, and the zero of `swallowed_exception.since_start_s`.
+        #: Stamped here so a brain that never reaches `_record_start` (no
+        #: store, a test) still measures from something real, and re-stamped
+        #: in `_record_start` so the number on the row and the `ts` on the
+        #: `brain_started` row name the same instant rather than differing by
+        #: however long `start()` took to open the store.
+        self._started_mono: float = time.monotonic()
         self.store: Any = None
         self.store_server: Any = None
         #: Task 38 Part B. None until `start()`; `health()` answers before
@@ -2714,6 +2777,20 @@ class Brain:
                                 "(%s); serving anyway", retry_exc)
         except Exception as exc:  # noqa: BLE001 - a tier that is down must not block readiness
             result["error"] = f"{type(exc).__name__}: {exc}"
+            # The countable trace, and a SEPARATE site from the pre-seal's
+            # above: on 2026-09-25 both fired on the same `TypeError`, because
+            # `refresh_history` sits on the pre-seal AND on this method's own
+            # build path. A census that collapsed them would read one failure
+            # where two handlers swallowed.
+            #
+            # THIS HANDLER ALSO SET READINESS. The `finally` immediately below
+            # sets `self.ready = True` whatever was swallowed here, so a row at
+            # this site says the brain reported itself ready and went on
+            # serving turns in that state -- a fact about what the robot DID,
+            # which the WARNING line never said and a reader had to know the
+            # code to infer. Nothing about that behaviour changes here.
+            self._record_swallow(SWALLOWED_SITE_WARM_OUTER, exc,
+                                 session_id=session)
             log.warning("context: prefix warm failed (%s); serving anyway", exc)
         finally:
             result["ms"] = int((time.monotonic() - t0) * 1000)
@@ -2809,12 +2886,21 @@ class Brain:
             raise
         except Exception as exc:  # noqa: BLE001 - a failed seal is not a failed start
             out["error"] = f"{type(exc).__name__}: {exc}"
+            # The countable trace. The handler still swallows -- nothing below
+            # re-raises and the return value is unchanged.
+            self._record_swallow(SWALLOWED_SITE_PREFIX_WARM, exc,
+                                 session_id=session_id)
             log.warning("history: the pre-warm seal of session %s failed (%s); "
                         "the warm runs on the region as it stands", session_id, exc)
         return out
 
     def _record_start(self) -> None:
         """Task 36 Part K.1 and K.3: one `brain_started` row per unit start.
+
+        It is also where `swallowed_exception.since_start_s` takes its zero:
+        that field claims to be "seconds since this process's `brain_started`"
+        and must therefore be measured from the instant that row is built,
+        not from `__init__`.
 
         **Where, and why here.** After `reconcile_boot` and before
         `build_app`: the store is open (so the row has a sink and is not
@@ -2843,6 +2929,9 @@ class Brain:
         take the robot down is worse than one that misses a reading. A store
         that refuses the insert is logged and stepped over.
         """
+        #: The zero of `swallowed_exception.since_start_s`, taken beside the
+        #: `ts` `start_rows` is about to stamp on the `brain_started` row.
+        self._started_mono = time.monotonic()
         rows = start_rows(
             config=self.config,
             repo_root=pathlib.Path(__file__).resolve().parents[3],
@@ -3892,6 +3981,10 @@ class Brain:
             raise
         except Exception as exc:  # noqa: BLE001 - a failed reseal is not a failed brain
             result["error"] = f"{type(exc).__name__}: {exc}"
+            # The countable trace. "Never raises" in the docstring above still
+            # holds: this records and returns, it does not re-raise.
+            self._record_swallow(SWALLOWED_SITE_HISTORY_RESEAL, exc,
+                                 session_id=session_id)
             log.warning("history: the reseal failed (%s); keeping the previous seal", exc)
         finally:
             if result["ran"] and throttle:
@@ -4328,8 +4421,75 @@ class Brain:
         try:
             self.store.append("ledger", {"source": "gateway", "json": reseed.as_dict()},
                               writer="brain.context.history")
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            # The countable trace, and THIS ONE IS LOAD-BEARING BEYOND ITSELF.
+            # The step-line clause landed 2026-09-28 is "a `history_reseed` row
+            # present within 5 s of `brain_started`". If the reseal HAPPENS and
+            # its row fails to write, the DEBUG line below hides it -- the
+            # deployed brain does not emit DEBUG at all -- and that clause reads
+            # ABSENT, indistinguishable from a reseal that never ran. Those two
+            # want opposite repairs: one is a broken seal, the other a broken
+            # store. This row is what separates them.
+            #
+            # THE RECURSION HAZARD, HANDLED DELIBERATELY. This site's failure
+            # IS a failed ledger write, so the row reporting it goes to the
+            # store that has just refused one. `_record_swallow`'s own handler
+            # calls `log.error` and nothing else -- never itself, never another
+            # row recorder -- so the depth is exactly two however the store
+            # behaves, and a store refusing every insert costs two attempts and
+            # one ERROR line rather than a stack.
+            self._record_swallow(SWALLOWED_SITE_HISTORY_ROW, exc)
             log.debug("history: the reseed ledger row could not be written", exc_info=True)
+
+    def _record_swallow(self, site: str, exc: BaseException, *,
+                        session_id: str | None = None) -> None:
+        """One `ledger` row per SWALLOWED exception, at the handler that
+        swallowed it. `brain/row_keys.py` has the argument.
+
+        **This method must not raise**, because it is called from inside an
+        `except` block whose whole contract is that the caller never sees the
+        failure. A swallow row that could take a turn down would be worse than
+        the defect it records.
+
+        **AND ITS OWN FAILURE MUST NOT VANISH INTO NOTHING**, which is the
+        defect one level up. So the write is wrapped in its own handler --
+        never the bare `except Exception` that motivated this -- and that
+        handler logs at **ERROR** with the site name. `_record_history_row`
+        above keeps its DEBUG line, which on this box is not emitted at all --
+        which is precisely why that site now calls this method as well. ERROR
+        is the level the first-minute WARNING/ERROR count sees, so an
+        instrument that cannot write still leaves the one trace that is read.
+        A brain with no store is the same case: there is no ledger to write
+        to, and the log line is the only trace there can be.
+
+        **THE DEPTH IS BOUNDED AT TWO, BY CONSTRUCTION.** One of the four
+        sites (`history.reseed_row`) IS a failed ledger write, so this method
+        is sometimes asked to write a row to a store that has just refused
+        one. The handler below calls `log.error` and NOTHING else: it never
+        calls itself, never calls `_record_history_row`, and writes no second
+        row. So a store that refuses every insert costs exactly two attempts
+        -- the original row, then this one -- and one ERROR line.
+        `tests/rules/test_swallowed_exception.py` drives that store and counts
+        the attempts rather than taking the argument on trust.
+        """
+        row = build_swallowed_exception_row(
+            site=site, exc=exc, session_id=session_id,
+            since_start_s=time.monotonic() - self._started_mono,
+        )
+        try:
+            if self.store is None:
+                raise RuntimeError("the store is not open")
+            self.store.append(
+                "ledger",
+                {"source": SWALLOWED_SOURCE, "json": row},
+                writer=SWALLOWED_WRITER,
+            )
+        except Exception:  # noqa: BLE001 - the instrument never costs a turn
+            log.error(
+                "swallowed: the %s row for %s at site %s could not be written",
+                SWALLOWED_EXCEPTION_EVENT, row[SWALLOWED_EXC_TYPE], site,
+                exc_info=True,
+            )
 
     # ------------------------------------------------- task 11 Part D
     def _render_prelude(self) -> None:

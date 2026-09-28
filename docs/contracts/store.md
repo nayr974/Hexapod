@@ -149,7 +149,7 @@ not a typo that survives in the store.
 | `model_gateway` | the gateway's own per-request accounting |
 | `scheduler` | jobs: start, end, misfire, after-guard, "skipped, unreachable" |
 | `perception` | what the robot saw or heard about the room |
-| `gateway` | the brain talking to itself about a turn, including the tool loop's `tool_loop` row, the per-request `turn_request` row and the history region's `history_reseed` / `history_summary` rows |
+| `gateway` | the brain talking to itself about a turn, including the tool loop's `tool_loop` row, the per-request `turn_request` row, the history region's `history_reseed` / `history_summary` rows and the `swallowed_exception` row |
 | `integration` | an integration's reachability transitions |
 | `memory` | `remember_fact`, `mark_moment`, `note_curiosity` (`REWRITE-PLAN.md:697`) |
 | `mood` | 6.4's mood model and its like/dislike association ledger (`REWRITE-PLAN.md:676-680`) |
@@ -631,6 +631,40 @@ are the history region's, written by `Brain._record_history_row`.
   Before this it existed only on `/health.history` as a per-process counter,
   so across 17 brain restarts the store held no evidence the fix had ever
   fired (`docs/results/104-promise-without-a-call.md` §5).
+
+**`swallowed_exception`, a fourth gateway row, added 2026-09-28.** One row per
+exception caught by one of the brain's deliberate background `except Exception`
+handlers, which swallow so that a failure behind the turn never costs Ryan a
+reply: `event`, `ts`, `site`, `exc_type`, `exc_sha8`, `since_start_s` and
+`session_id`, declared at `brain/row_keys.py:SWALLOWED_WRITES` and written by
+`Brain._record_swallow`. It exists because on 2026-09-25 a `TypeError` in
+`context/assembly.py` was swallowed 48 times over two days and the robot
+answered nothing for six runs: the handlers were right, but a swallow left only
+log lines, and this makes it a `select count(*)`.
+
+* **The four `site` slugs** are `context.prefix_warm` (`_seal_before_warm`),
+  `context.warm_outer` (`warm_prefix`'s outer handler, **whose `finally` sets
+  `Brain.ready`** — a row here means the brain reported itself ready and served
+  in that state), `history.reseal` and `history.reseed_row`. The first two are
+  separate on purpose: both fired on the same exception on 2026-09-25, and a
+  census that collapsed them would read one failure where two handlers
+  swallowed.
+* **`history.reseed_row` is the one to read beside a missing `history_reseed`.**
+  A reseal that HAPPENS whose row fails to write leaves the step-line clause "a
+  `history_reseed` row within 5 s of `brain_started`" reading ABSENT, exactly
+  as a reseal that never ran does; those two want opposite repairs, and this
+  row is what separates them.
+* **`exc_sha8` is the first 8 hex of SHA-256 over `repr(exc)`, and the message
+  is NEVER on the row.** `str(exc)` is a field we do not control and
+  `reseal_history` sits on the history path, whose whole content is Ryan's
+  conversation, so a `KeyError` from a text-handling line can carry a fragment
+  of it. The hash answers "is this the same failure as the other 47" and
+  carries nothing back; the message stays in `brain.log`.
+* **`since_start_s`** is seconds from this process's `brain_started` row, so
+  "the new child's first minute" is a WHERE clause on one row rather than
+  arithmetic joining two tables by timestamp. **A failed write of this row
+  itself is logged at ERROR**, never DEBUG, so an instrument that cannot write
+  is still visible to a WARNING/ERROR count.
 
 ### `runs.gate`: the trace, and the admission marker (task 11 addendum)
 
