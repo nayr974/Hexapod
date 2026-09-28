@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 09:59Z: CORRECTION: "muted since 05:18Z" was false from 06:36Z. The console's action rows show unmute 06:36Z, 20 turns of Ryan's in three windows (all answered), re-mute 09:05Z; a state row read once at 06:34Z was quoted for hours by gx10-1 and by me to Ryan three times. After-read unaffected (0 turns since 09:43Z); gate legitimately open. The 10 FINAL runs 06:09 to 09:04 join population A as A' (37) beside the published 27. CLAUDE.md: a state row answers now, never how long; duration goes to event rows. Ryan told
+
 ## 2026-09-28 09:46Z: correction from gx10-2: the OBJECT_CAP union test-clock gap was already closed by gx10-1's prompt-landing receipt on a tree containing 15e6acb9; gx10-2's own run is a second reading, filed as such. Habit recorded: a gate ruled to close a gap is checked against the other box's receipts first
 
 ## 2026-09-28 09:45Z: THE PROMPT DIRECTIVE IS LIVE: brain restarted 09:43:11Z on 18da764c (child 3603841; four-gate receipt rc_all=0; gate and clean tree in one call; the bounded reseed clause read 0.302 s PRESENT on its first real use; knobs from the child's environ; AGENTS.md sha d970c787; first-minute warnings 0). No first run yet: the mic is still muted since 05:18:56Z, the after-read's clock has not started. gx10-1's push-exit-through-a-pipe fault caught by its own contradiction, now a CLAUDE.md line. gx10-2 clears to push 98d90e47

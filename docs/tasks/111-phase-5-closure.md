@@ -1307,8 +1307,10 @@ Knobs from the CHILD's environ, one name at a time: BRAIN_HISTORY_LINE_STAMPS
 /home/ryan/Repos/Hexapod/prompts (the live prompt is the repo's).
 prompts/AGENTS.md sha256 d970c787c1358aef (was 10ff335273afb04e); the
 directive appears exactly once. First-minute WARNING/ERROR count 0. FIRST RUN
-AFTER: none, because Ryan's mic is still muted (state.mute true, brain.console,
-since 05:18:56.263Z); the after-read's clock has not started; the gate read
+AFTER: none, because Ryan's mic is muted (state.mute true, brain.console; the
+step line said "since 05:18:56.263Z", CORRECTED 2026-09-28: muted at
+09:05:02.924Z after three speaking windows since the first mute, see the
+section below); the after-read's clock has not started; the gate read
 OPEN partly for that reason and now prints state.mute. After-read as ruled:
 spoken-char median and p25 against A (194 / 132) and B (103), his ear on the
 semantic bookend, [EMOTION:*] per reply as an UNACTED column. A REPORTING
@@ -1319,6 +1321,37 @@ origin: NO" contradicted it; the second push ran unpiped and the ancestor
 check confirms it. Rule: a step line asserts the OUTCOME (the commit is an
 ancestor of origin/main), never the exit code of the command meant to
 produce it.
+
+## "Muted since 05:18Z" was FALSE from 06:36Z: a state row read once and quoted for hours (2026-09-28 09:59Z record; gx10-1's own correction, repeated by the planning session to Ryan)
+
+The console's append-only robot_action rows (`SELECT source,
+json_extract(json,'$.event'), json_extract(json,'$.action'), ts FROM ledger
+WHERE json_extract(json,'$.action') IS NOT NULL OR source='console' ORDER BY
+ts DESC`): 05:18:56.263Z mute; 06:09:49.059Z volume; 06:36:47.750Z UNMUTE;
+06:38:03.895Z mute; 06:58:28.710Z mute; 06:58:46.739Z UNMUTE; 06:58:54.055Z
+UNMUTE; 07:01:44.765Z mute; 09:05:02.924Z mute (current). His turns after the
+first mute: 12 in the 06:00 hour (06:09:34.230Z to 06:59:46.119Z), 6 in the
+07:00 hour (07:00:44.557Z to 07:01:33.124Z), 2 in the 09:00 hour
+(09:04:19.726Z to 09:04:44.189Z): 20 turns, 10 FINAL runs by latest state
+per run_id from 06:09:38.854Z to 09:04:44.191Z, zero in any other state.
+HOW: `state.mute` read once at 06:34Z (value true, updated_at 05:18:56.263Z)
+and a CURRENT-VALUE row converted into a DURATION; the row is a scalar with a
+last-write stamp and carries no history, so mute -> unmute -> mute looks like
+an unbroken mute with an older stamp; the sentence was then quoted at 09:43Z
+and 09:56Z unre-run (the same-call rule failed literally), and by the
+planning session to Ryan at least three times. Caught because a re-read
+showed updated_at moved to 09:05:02Z with the value unchanged: a moving
+stamp on an unchanged value is a toggle. WHAT CHANGES: nothing in the
+after-read's conclusion (turns since 09:43:11Z = 0; he muted 38 minutes
+before the restart); the 09:43:08Z gate was legitimately OPEN (last run
+09:04:44). WHAT WAS WRITTEN OFF: those 10 FINAL runs, 06:09 to 09:04 on the
+OLD prompt after population A's 05:30Z cut, are the same arm. RULED: A stays
+published at its measured 27 (its figures are quoted in three files); A' =
+A plus the 10 (37 FINAL) is reported beside it with the two sub-windows
+named, and the after-read compares against both. The counters over
+08:35:11.412Z to 09:56:15.876Z (1 h 21 m, 10 person.enter rows):
+rung_departures_dropped 0 and mint_withheld 0, real zeros over a stated
+window; reported as a rate when the window is worth quoting.
 
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 

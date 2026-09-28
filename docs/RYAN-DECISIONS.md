@@ -141,10 +141,12 @@ what you heard. The cause is Thursday's "reply starts with a tag" change
 this read on your turns; it grew four times more than the bench predicted.
 The prompt also still says "use emotion tags very often, multiple per
 reply", four lines from a paragraph that says one plain sentence then stop.
-**Note, 2026-09-28 06:5xZ:** the robot has been muted since 05:18:56Z (your console
-mute, five minutes after you pasted the long reply). If the long replies are
-why, this entry is what unmutes it: the fix is staged and lands with one
-restart on your word. A head tap now unmutes it too.
+**Note, 2026-09-28 06:5xZ, CORRECTED 2026-09-28 10:0xZ:** I told you the robot had
+been muted since 05:18Z. That was a current-value row read once and quoted for
+hours; the console's own action log shows you unmuted at 06:36Z and spoke in
+three windows (20 turns, all answered) before muting again at 09:05Z, which is
+the mute that stands now. The prompt fix landed at 09:43Z; nothing you said
+was on the new prompt yet. A head tap unmutes it.
 **Recommended:** keep the mandatory opening tag (it fixed a real fault) and
 replace only the quota sentence with: a tag marks a real change of mood, not
 a quota; a short reply usually carries just the one it opened with. One

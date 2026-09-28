@@ -1323,7 +1323,17 @@ other worker's box; a brief names the box it is for.
   confirmed a published fix sat unread for ninety minutes because the
   worker believed there had been none (task 50 Part H, 23:35Z). A count
   or an absence quoted in a step line carries the query and the time
-  it ran, and is run again if either is older than the sentence.
+  it ran, and is run again if either is older than the sentence. And a
+  STATE row answers "what is it now", never "how long has it been": its
+  `updated_at` is the last WRITE, not the last change, so an unchanged value
+  under a moving stamp is a toggle and an unchanged stamp is only silence.
+  On 2026-09-28 `state.mute` (true, stamped 05:18:56Z) read once at 06:34Z
+  became "muted since 05:18Z" in four worker messages and three to Ryan,
+  through an unmute at 06:36Z, 20 turns of his and a re-mute at 09:05Z;
+  caught when a re-read showed the stamp moved and the value not. Duration
+  questions go to the append-only event rows (here `console.robot_action`),
+  and the first check is whether such a stream exists for the fact; the
+  transition-against-state rule from the other side.
 - The way back on the Pi is two calls with the stop confirmed between
   them, and no step is reported before its own confirmation returns:
   `stop-current-app`, then poll `current-app-status` until the current
