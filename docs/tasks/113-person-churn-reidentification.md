@@ -1438,6 +1438,15 @@ gx10-2: that run was on its own HEAD 0cbcbc44 BEFORE the rebase onto the
 tzinfo code; gx10-1's test-clock was on 17535b0b; the union on origin has
 had none. RULED: take it on 15e6acb9 (one 20-minute run), recorded as the
 gap closed after the push, not as coverage that existed at the push.
+CORRECTED 2026-09-28 09:46Z by gx10-2: the gap was ALREADY CLOSED by gx10-1's
+four-gate receipt for the prompt landing, which ran on a tree containing
+15e6acb9 (gx10-1 rebased onto OBJECT_CAP before landing the prompt) and
+includes test-clock; gx10-2's own run, launched 09:41Z on 98d90e47 before it
+knew, is a second independent reading and is filed as that, not as the
+closer. The habit it names: a gate ruled to close a gap is checked against
+the other box's receipts first (`merge-base --is-ancestor` of the commit
+against the tree the receipt ran on), because a receipt taken after a rebase
+covers both sides and neither box's own record shows it.
 DOC-SITE EDITS done at 98d90e47, held unpushed for gx10-1's brain restart
 at gx10-1's own request: the published "today" window of task 35 Part C is
 not today; 372 reproduces to the row only at an undocumented cutoff (first
