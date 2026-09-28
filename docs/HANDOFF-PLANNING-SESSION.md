@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 16:52Z: gx10-1 retracted its memory explanation for the replay SIGSEGV from the memwatch record (the passing run had less available and a higher driver peak than the failing one); no established cause; the three orders decide. A dateless memwatch grep matched five days at once, caught, now a CLAUDE.md line (window a dateless log by position before a time pattern). My message said the line was in CLAUDE.md one commit early again (anchor fault); landed here
+
 ## 2026-09-28 16:48Z: B.6's receipt RED on gx10-1, perception not restarted: one replay SIGSEGV'd (exit 139, "Failed to retain CUDA primary context") under whole-tree load with 13 GiB available beside the engine; the other sequence and a standalone re-run passed; not called transient on one sample; test-orders' three more runs decide; if it recurs the replay gate itself needs to run serially. B.7 held
 
 ## 2026-09-28 16:42Z: B.7 on gx10-2: three sites (sev._speech_busy, sev._verdict, speech_onset._verdict), B.6's exclusion reason for two of them found wrong ("has a counter" applied to sites the instrumented ones share) and corrected in place; four stay out on the criterion's real clause; approved, push held for gx10-1's word

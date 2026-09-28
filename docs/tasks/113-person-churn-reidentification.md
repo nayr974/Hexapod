@@ -1659,6 +1659,29 @@ whole-tree load (a spurious red trains the push past it), and the gate needs
 to run serially or be robust to CUDA contention, a task before any perception
 publish. Perception untouched on child 3455906; gx10-2 holds B.7.
 
+## The SIGSEGV's memory explanation REFUTED by the memwatch record (2026-09-28 16:51Z record; gx10-1's correction before the orders decide)
+
+The engine's memwatch (sampling every 5 to 6 s since 2026-09-23) covered the
+failure. At the segfault (16:46:37, the sample before the 16:46:38 crash):
+avail 14,181 MiB, free 4,765, driver 95,132. During the passing standalone
+re-run (16:49 to 16:50): avail 13,038 to 14,422, free 3,281 to 4,740, driver
+95,235 to 95,336. Across the failing gate (16:40 to 16:46, 83 samples) driver
+94,265 to 95,423; across the pass (37 samples) 94,343 to 95,961. The passing
+run had LESS available and a HIGHER driver peak than the failing one; the
+watchdog's floors (MemAvailable 6 GiB, MemFree 2 GiB) nowhere near on either
+side. Both box-is-tight arguments are dead; what survives is one of two
+sequences failing and a standalone pass that is the wrong experiment. NO
+ESTABLISHED CAUSE: SIGSEGV plus "Failed to retain CUDA primary context" with
+memory and driver allocation eliminated; a race in CUDA context creation when
+the replay's subprocess starts beside another context holder is a candidate
+and not a mechanism. The three orders remain the evidence. A TRAP in the
+reading: the memwatch's sample lines carry HH:MM:SS and no date over five days
+of file, so `grep '^16:4'` matched five days interleaved and looked like one
+window; caught by repeated timestamps, redone against `tail -8000` (today's
+05:31 to 16:50); a pattern that matches more than it should, the eighth of
+the day, this one a quantitative memory claim from four other days' data made
+while retracting a memory claim.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence

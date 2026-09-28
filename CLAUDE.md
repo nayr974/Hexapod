@@ -1349,7 +1349,11 @@ other worker's box; a brief names the box it is for.
   the sentence that quotes it, and a timestamp from another host
   carries that host and its offset or is converted before it is
   written; a bare Z is only ever this box's own `date -u`. The Pi runs
-  BST and the GX10s run UTC, so every Pi journal line is exactly one
+  BST and the GX10s run UTC (and a log whose lines carry a time and no DATE
+  is windowed by position, a `tail` known to span only today, before any
+  time pattern is applied: `grep '^16:4'` over five days of the engine's
+  memwatch returned five days interleaved as one window, gx10-1,
+  2026-09-28, caught by repeated stamps), so every Pi journal line is exactly one
   hour ahead of anything quoted beside it: on 2026-09-14 a pre-flight
   was stamped "2026-09-15T00:46Z" because the hour was read off the
   Pi's local-time warnings and given a Z, and the planning session
