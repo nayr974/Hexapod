@@ -186,6 +186,15 @@ knock only when the accelerometer agrees, which the numbers favour; (b) drop
 the pose channel entirely; (c) ignore taps while the robot is moving its own
 head, which risks a tap being missed exactly when the robot is animated.
 **Recommended:** (a). The tap stays off until you choose. Nothing to run.
+**A second half to the same question (added 2026-09-28):** the tap is a TOGGLE,
+so whatever false-tap rate remains lands on a switch whose state becomes the
+parity of the bug: 33 phantoms left you muted; 32 would have left you
+unmuted with the same defect present. Fewer false taps lower the odds but do
+not change that. The shape that fails safe is one where mute and unmute are
+not the same gesture: a tap mutes, and unmute needs something noise cannot
+produce (a held touch, a different gesture, or the console). Then a stray
+false tap costs one visible wrong mute instead of an unreadable state. Say
+whether you want that asymmetry as well as the accelerometer check.
 
 ### 21. The robot is muted by that bug right now, and only you can clear it
 **Asked 2026-09-28 12:4xZ.** Phantom tap number 33 left the robot MUTED at

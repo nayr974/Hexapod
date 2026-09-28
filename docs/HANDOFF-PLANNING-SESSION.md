@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 17:39Z: entry 20 gains its second half (gx10-2): the tap is a toggle, so a residual false-tap rate lands on a latch whose state is the bug's parity; the fail-safe shape is asymmetric (tap mutes; unmute needs a hold, a different gesture or the console); put to Ryan beside the accel question, not as a new entry
+
 ## 2026-09-28 17:37Z: RULED: B.7 stays unpulled on gx10-1 at cfcf9ca1 (the B.6 receipt's tree); "the pull is the publish" is now a CLAUDE.md rule (a box whose units read the working tree keeps HEAD at the last receipted commit between landings; pull, receipt and restart together). The bench .py's non-collection explained by testpaths, not the filename (CLAUDE.md beside the 5 MB rule; my record corrected)
 
 ## 2026-09-28 17:36Z: 113 B.7 on origin at 5b6fbf85 (gx10-2; 3 x 6,791; the three sev/speech_onset verdict sites), pushed on gx10-1's word; an arriving captured .py under bench/ judged by the collected population (6,816 = 6,791 + 25), not by its name. Rides the next perception restart when there is a reason. Both queues closed: gx10-1 to B.7's restart and Ryan's first run; gx10-2 to 16b
