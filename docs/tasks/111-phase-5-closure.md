@@ -1289,6 +1289,37 @@ echoes; different scopes, consistent instruction, not re-cut for cosmetics.
 gx10-2's OBJECT_CAP pushed (15e6acb9); its four doc-site edits held until
 after the brain restart.
 
+## THE PROMPT DIRECTIVE IS LIVE: brain restarted 09:43:11Z on 18da764c (2026-09-28 09:45Z record; gx10-1's step line, to the record first)
+
+dc937525 rebased to 18da764c, ancestor of origin/main verified before the
+restart; the rebase brought three planning-session commits touching CLAUDE.md
+and docs only (`git log --name-only HEAD..origin/main`, 0 code files).
+Receipt on 15e6acb9, the tree the patch was applied to: lint 0, test 0,
+test-orders 0, test-clock 0 with exactly 5 artefacts at each offset, rc_all=0
+at 09:42:00Z. Gate in the same call as the restart: four clauses OPEN, git
+status 0 dirty. brain.service old MainPID 2855476 / child 2855486; NEW
+MainPID 3603836 / CHILD 3603841 (3 fds on hexapod.db), started 09:43:11. THE
+BOUNDED RESEED CLAUSE on its first real use: brain_started 09:43:12.404Z,
+history_reseed lag 0.302 s PRESENT inside the 5 s clause; previous boot
+0.738; the ten before the fix ABSENT; computed with LEAD over brain_started.
+Knobs from the CHILD's environ, one name at a time: BRAIN_HISTORY_LINE_STAMPS
+1, BRAIN_RECAP_TAIL_LINES 2, BRAIN_PROMPTS_ROOT
+/home/ryan/Repos/Hexapod/prompts (the live prompt is the repo's).
+prompts/AGENTS.md sha256 d970c787c1358aef (was 10ff335273afb04e); the
+directive appears exactly once. First-minute WARNING/ERROR count 0. FIRST RUN
+AFTER: none, because Ryan's mic is still muted (state.mute true, brain.console,
+since 05:18:56.263Z); the after-read's clock has not started; the gate read
+OPEN partly for that reason and now prints state.mute. After-read as ruled:
+spoken-char median and p25 against A (194 / 132) and B (103), his ear on the
+semantic bookend, [EMOTION:*] per reply as an UNACTED column. A REPORTING
+FAULT caught by a contradiction: the first push was rejected (3 behind) and
+the step line printed "push exit 0", because `git push --quiet 2>&1 | tail
+-2; echo "push exit $?"` reads TAIL's status; the next line "mine on
+origin: NO" contradicted it; the second push ran unpiped and the ancestor
+check confirms it. Rule: a step line asserts the OUTCOME (the commit is an
+ancestor of origin/main), never the exit code of the command meant to
+produce it.
+
 ## Part E: Ryan's decisions, collected (asked once, in plain words)
 
 E.1. Head tap: keep the feature (build the poller) or drop it (B.3).

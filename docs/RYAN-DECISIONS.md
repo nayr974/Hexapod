@@ -153,6 +153,9 @@ about how the robot sounds:** fewer tags means less emotive range per reply,
 which you have ranked first for the voice. Also in the same landing: the
 prompt tells the robot about a file `CURIOSITIES.md` that does not exist,
 which can only make it invent; that line comes out regardless.
+**Live, 2026-09-28 09:43Z:** the directive is on the robot (brain restarted on
+18da764c; emotion-tag lines untouched, checked by diff). The reply-length
+read on your turns starts when you unmute.
 **Ryan, 2026-09-28 06:5xZ:** "the emotion tags have nothing to do with that
 concern, the concern is with the content of the reply. I think it just needs
 to be directed to be terse and not repeat itself"

@@ -146,7 +146,13 @@ other worker's box; a brief names the box it is for.
   backtick-quoted fragment inside a double-quoted `git commit -m`
   runs as a command and eats the clause (task 55, 21:40Z). A wait or
   a watch is driven once against the line it is meant to see before
-  it is trusted, like any other check.
+  it is trusted, like any other check. And an exit code read through a
+  pipe is the LAST command's: on 2026-09-28 `git push --quiet 2>&1 | tail
+  -2; echo "push exit $?"` printed "push exit 0" on a push rejected as 3
+  behind, and only the next line, "mine on origin: NO", contradicted it
+  (gx10-1, the prompt landing). A step line asserts the OUTCOME (`git
+  merge-base --is-ancestor HEAD origin/main`), never the exit code of the
+  command that was supposed to produce it.
 - A dry run exercises the same modality as the real payload, not
   merely the same endpoint, and a route on the live engine is
   exercised first with the exact shape production would send, never
