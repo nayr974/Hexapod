@@ -1764,6 +1764,35 @@ trains the push past it. The fourth gate today whose population lives on one
 box (the replays, the overlay tests, the segfault, this), in results 113 as
 that. Rides gx10-1's next pull-receipt-restart with B.7.
 
+## B.8 DRIVEN AND TRUSTED on gx10-1 (2026-09-28 19:41Z record; gx10-1's step line at 18:5xZ, sent to gx10-2 first and to the record second, the rule of the morning broken again and self-reported)
+
+THE CONSTANT: six full-stderr captures from passing replay runs, two
+sequences on three occasions including the standalone re-run of the sequence
+that SIGSEGV'd (b5-34-c3-enter-dwell-leave.err, b5-34-c3-one-person.err,
+b6-retry.err, rep-34-c3-enter-dwell-leave.err, rep-34-c3-one-person.err,
+replay.err): ALL 826 bytes, ALL sha16 763a40a4588f6103; six for six (gx10-1
+had said five; the count went up when counted). HEALTHY DRIVE: verdict empty,
+passes. PLANTED DRIVE: one line inserted at the FRONT, where the real one sat
+and where `run.stderr[-3000:]` structurally could not look: CAUGHT, "826 ->
+885 bytes, sha16 763a40a4588f6103 -> bf6bf503ba4b1123", the re-baseline
+sentence, and the note that it printed the stderr whole for want of the
+baseline file. HOW, without breaking the hold: `git show
+origin/main:tests/replay/test_perception_gate.py` into the scratchpad and
+the verdict function exec'd there against the real captured bytes; a pure
+function, so a genuine drive of gx10-2's code at zero cost to the live tree,
+no checkout, no PYTHONPATH, no __file__ assertion needed because nothing
+imported the package (cheaper than the planning session's scratch-checkout
+proposal; the __file__ guard is for a test that imports the package under
+test). THE BYTES committed locally at 61e022b1
+(bench/113/gx10-1/healthy-replay-stderr.txt, 826 bytes, versions, driver and
+kernel in the message), NOT pushed: pushing means rebasing B.7's perception
+code into the live tree and the pull is the publish; they ride the same
+pull-receipt-restart, and the gate prints the stderr whole meanwhile. B.8 IS
+TRUSTED on the stated condition. (395cdd64 on origin, "the stderr constant is
+measured, not transcribed", is gx10-2's record of this drive.) Correction to
+the planning session's check-in: gx10-1's previous message was 17:38Z, not
+17:41Z.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence

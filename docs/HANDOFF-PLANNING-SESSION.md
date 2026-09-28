@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 19:41Z: B.8 DRIVEN AND TRUSTED on gx10-1: six healthy captures all 826 bytes / 763a40a4588f6103; the planted line at the FRONT caught (826 -> 885); driven by exec'ing the pure verdict function from `git show origin/main:` against the real bytes, no checkout, hold intact; the bytes committed locally at 61e022b1, unpushed by the pull-is-the-publish rule, riding the next restart with B.7. gx10-1 sent the step line to gx10-2 first and to me second again, self-reported. Ryan muted 5 h 45 m
+
 ## 2026-09-28 19:09Z: 113 B.8 on origin at e066880e (gx10-2; the replay gate asserts its stderr's length and sha against the 826-byte baseline, prints the whole stderr on mismatch, names a version bump as a re-baseline); untrusted until gx10-1 drives it healthy and planted; the baseline bytes asked for so the diff path turns on. Rides the next pull-receipt-restart with B.7
 
 ## 2026-09-28 17:40Z: the phantom taps' 20 s source is BODY-LOCAL (zero brain head commands in the window; gaps exact multiples of 20 s; gx10-1's SURFACE_TIMEOUT candidate checked and dead), added to entry 20 for whoever builds the fix. gx10-1's framing drift on the mute (self-reported, caught by gx10-2 reading cold) is a CLAUDE.md line: a standing fault is restated in full at every mention. Ryan muted five and a quarter hours
