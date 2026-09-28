@@ -662,7 +662,8 @@ def assert_rules(observer: RunObserver, wakes: list[dict[str, Any]],
     if not first_seen_persistence:
         checks.append(Check(
             "R1 people do not ramp: 1.0 on the first sighting",
-            "rules 1, `Linear decay, people` + caveat 4 (`room_model.py:84,613,642`)",
+            "rules 1, `Linear decay, people` + caveat 4 "
+            "(RRRobot `service/app/room_model.py:84,613,642`)",
             "not-exercised",
             "no person entity appeared in this sequence, so there was no first "
             "sighting to check. The brief's 'admit after the ramp' is the OBJECT "
@@ -670,7 +671,8 @@ def assert_rules(observer: RunObserver, wakes: list[dict[str, Any]],
     else:
         checks.append(Check(
             "R1 people do not ramp: 1.0 on the first sighting",
-            "rules 1, `Linear decay, people` + caveat 4 (`room_model.py:84,613,642`)",
+            "rules 1, `Linear decay, people` + caveat 4 "
+            "(RRRobot `service/app/room_model.py:84,613,642`)",
             "fail" if bad else "pass",
             (f"{len(bad)} entit{'y' if len(bad) == 1 else 'ies'} entered the room "
              f"model below 1.0: {bad}" if bad else
@@ -949,7 +951,8 @@ def assert_rules(observer: RunObserver, wakes: list[dict[str, Any]],
         headroom = round(end_t - max(last_seen_t.values()), 3) if last_seen_t else 0.0
         checks.append(Check(
             "R5 forget after absence, with NO viewpoint condition",
-            "rules 1, `Forget threshold, people` (`room_model.py:85,1350-1358`), "
+            "rules 1, `Forget threshold, people` "
+            "(RRRobot `service/app/room_model.py:85,1350-1358`), "
             f"re-derived TTL {PERSON_TTL_S} s (results 31 B.2.3); rules 5's "
             f"{PERSON_LEAVE_HOLD_S} s leave hold",
             "not-exercised",
@@ -973,7 +976,8 @@ def assert_rules(observer: RunObserver, wakes: list[dict[str, Any]],
                             f"clause caveat 4 removes")
         checks.append(Check(
             "R5 forget after absence, with NO viewpoint condition",
-            "rules 1, `Forget threshold, people` (`room_model.py:85,1350-1358`), "
+            "rules 1, `Forget threshold, people` "
+            "(RRRobot `service/app/room_model.py:85,1350-1358`), "
             f"re-derived TTL {PERSON_TTL_S} s (results 31 B.2.3); rules 5's "
             f"{PERSON_LEAVE_HOLD_S} s leave hold",
             "fail" if problems else "pass",
