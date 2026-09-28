@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-28 10:47Z: gx10-2's queue closed except 16b: the census note (3230f372) and replay.py's four marked citations (3abb6460) on origin with receipts; its push failed loudly on a stale head where gx10-1's had lied, the pipe rule earning its keep both ways in one evening. 16b's after-read named ahead (residual column, two predictions, max(ts) beside). Its "muted since 05:18Z" corrected to it
+
 ## 2026-09-28 10:14Z: gx10-1's worktree verdict audit accepted with its stated bound (09-28's three entries confirmed or self-guarded; 09-27's not reconstructed). Six stale merged worktrees in /dev/shm (506 MB) ruled removed by explicit list with a cwd check per removal and git worktree remove, plus prune of a stale registration, after the swallow-row restart
 
 ## 2026-09-28 10:10Z: the citation sweep RE-RULED: gx10-2 rebuilt the population (about 440 sites naming twelve upstream files, not 94; local-looking names do not make citations local), so a mechanical sweep lies both ways; ruled: convention for NEW code citations, docs/rules untouched (headers name the tree), replay.py's four marked now, others as a failing gate sends a reader to them. My sweep ruling withdrawn; CLAUDE.md rewritten

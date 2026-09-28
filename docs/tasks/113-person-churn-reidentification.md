@@ -1498,6 +1498,32 @@ sweep ruling is withdrawn; CLAUDE.md's line rewritten to this. The check
 that would have caught the 94: rebuild the population from the definition
 before quoting its size.
 
+## gx10-2's queue CLOSED except 16b (2026-09-28 10:47Z record; step line 10:45:55Z)
+
+3230f372 (the 329/34/9 census's real window and rehydration note, pushed
+10:19:52Z; lint clean, test-orders 3 x 6,752, EXIT 0 10:19:23Z,
+~/bench-archive/113/census_orders_20260928T100052Z.log) and 3abb6460
+(replay.py's four upstream citations carry their repo, pushed 10:45:55Z;
+lint clean, test 6,752, test-orders 3 x 6,752, EXIT 0 10:45:38Z,
+~/bench-archive/113/cite_orders_20260928T102704Z.log); both ancestors of
+origin/main, verified here. Skips named: the two replays, 11 overlay tests, 5
+Tier A probes, 1 tier probe, 1 --live enrolment replay. The census push was
+rejected on its first attempt (four planning-session commits had landed) and
+FAILED LOUDLY because the push is &&-chained with a merge-base assertion and
+no pipe; the four were docs and CLAUDE.md only by `git log --name-only`. The
+four citations' classification is in the commit: all four cite the room
+model R2 and R5 assert, and the line sets match docs/rules/perception.md's
+table cell for cell (:84,613,642 linear decay; :85,1350-1358 forget
+threshold), the evidence a reader needs since upstream line numbers cannot
+be resolved from here. OPEN: 16b's after-read only. Named ahead for it:
+rung_departures_dropped moves on the camera alone (gx10-1 sends it with its
+window before Ryan speaks); the residual column (73 of 387 at GAP_S 30) with
+the two pre-registered predictions (B.3 raises raw and leaves the residual
+flat; B.4 lowers the residual at every GAP_S), valid once max(ts) has moved
+seven days past the landing and reported with max(ts) beside it. gx10-2's
+step line repeated "muted since 05:18:56Z"; corrected to it: the mute that
+stands is 09:05:02Z after three speaking windows.
+
 ## Part B: the re-identification rule (designed after Part A; the builder is named then)
 
 Whatever Part A names, the fix is built as a rule with the state sequence
