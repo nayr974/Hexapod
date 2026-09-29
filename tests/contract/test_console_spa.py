@@ -124,14 +124,24 @@ CONTRACT_PATHS = {
 #: and route behaviour is judged by Ryan from the console's history views").
 #: The Phase 7 "Not yet" placeholder was retired by task 117.
 VIEW_IDS = (
+    # Task 112 Part C.1: Home is the organism and the landing page, so the map
+    # is the first view in the list as well as the first mode.
     "home",
+    # Task 117: the pages that are a domain's own (`nav: false`), in the Home
+    # section of the file: the mind's four history views (task 23) and the two
+    # perception views (task 33 Part C). The room and the fault line are pages;
+    # a person is the World person page, not a view of its own.
+    "affect", "route", "nights", "speech",
+    "room", "faults",
+    # The debugging wall. Task 98's Prompt view sits beside Live, where a
+    # person looking at what the robot just did looks for what it was told.
     "overview", "live", "prompt", "ledgers",
+    # Settings. Task 112 C.2 moved Jobs and Robot here so the controls and the
+    # schedules are in ONE place; task 116 added the four pages "Not yet" named.
     "robot",
     "people", "voice", "hearing", "danger",
     "jobs",
     "knobs", "health",
-    "affect", "route", "nights", "speech",
-    "room", "faults",
 )
 
 

@@ -50,27 +50,32 @@ address and never reaches the DOM.
 
 ## The views
 
-`REWRITE-PLAN.md` 6.5's order, Phase 2's scope:
+Three modes, one address space. Task 117 consolidated the views of the three
+eras (the Phase 2 wall, the Organism, and task 114/116's additions): where the
+console had two of something, the Organism's is the one that stayed.
 
-| # | view | routes |
+| mode | tabs | notes |
 |---|---|---|
-| 1 | Overview | `GET /api/health`, `GET /api/runs`, `GET /api/state/knobs/robot.volume`, `POST /api/robot/{start,stop,restart,volume,mute,unmute}` |
-| 2 | Live | `GET /api/events` (SSE), `GET /api/turns`, `GET /api/runs`, `GET /api/ledger?source=gateway` |
-| 2b | Prompt | *(task 98)* `GET /api/prompt`, `GET /api/prompt/latest`, `GET /api/prompt/{prompt_id}` — the whole context the robot was fed, turn by turn: the system message split into its blocks with the seal drawn, the tail, and the Scene line beside the whole scene gist. The source is an in-memory ring in the assembler; **nothing about a prompt is persisted anywhere** |
-| 3 | Ledgers | `GET /api/runs`, `GET /api/jobs`, `GET /api/ledger` |
-| 4 | Knobs | `GET /api/knobs`, `PUT /api/knobs/{name}` |
-| 5 | Health | `GET /api/health` |
-| — | Not yet | the Phase 7 routes, named and not called |
+| **Home** | Organism, World, Perceive, Feel, Think, Act, Remember | the map and the six domain pages. Room, Faults, Affect, Route, Speech and Nights are a domain section's own page (`nav: false`); their old `#/room`-style addresses still land, drawn under the map |
+| **Live** | Overview, Transcript, Prompt, Ledgers | the debugging wall. Transcript is the view `#/live` (`GET /api/events`, `/api/turns`, `/api/runs`, the gate trace) |
+| **Settings** | Robot, People, Voice, Hearing, Danger, Jobs, Knobs, Health | every control is here or in the top bar; the Robot page's "Not built here" card names what is still not built |
 
-Galleries, enrollment, voice-clone management, STT substitutions, robot
-control beyond start/stop/volume/mute, and the perception views are Phase 7:
-the "Not yet" tab lists them with the route each will use.
+One of each, since task 117:
 
-The table above is Phase 2's scope and has never been extended: the mind's
-history views (Affect, Route, Nights, Speech — task 23) and the perception
-views (Room, Faults — task 33 Part C) are in the bundle and not in it.
-`tests/contract/test_console_spa.py:VIEW_IDS` is the list that is kept true,
-because a test asserts it against the file.
+- **a person page**: `#/world/person/<key>`, which also shows what the camera
+  saw when an unnamed pid was minted, and the wakes;
+- **a transcript**: `transcript()` draws both the chat panel and Live's
+  Transcript, with the task 51 rules in one place;
+- **a camera picture**: the camera strip (frame plus face boxes), used by
+  Perceive › Camera and World › Room;
+- **a units table**: `unitsTable()` on Overview, and on Robot with the
+  start / stop / restart buttons;
+- **a mute and volume**: the top bar;
+- **a poller shape**: `every()`. Every view's interval goes through it, so the
+  Pause button and a hidden tab stop all of them.
+
+`tests/contract/test_console_spa.py:VIEW_IDS` is the list of views that is kept
+true, because a test asserts it against the file.
 
 ## The Organism View (task 112, rebuilt in task 114)
 
@@ -85,7 +90,7 @@ Home is RRRobot's web2 console as it was built, not as its spec listed it
 |---|---|
 | `#/home` | the map (WORLD, PERCEIVE, FEEL, THINK, ACT, REMEMBER), and under every node a column of summaries, one per child page |
 | `#/<domain>` | the map with that node active and one column per child page hanging off it |
-| `#/<domain>/<page>` | a child page: the map as the way back, the sibling pages, the section in full with its raw JSON, and where one exists the full page (Room, Faults, Affect, Route, Prompt, Live, Speech, Nights) |
+| `#/<domain>/<page>` | a child page: the map as the way back, the sibling pages, the section in full with its raw JSON, and where one exists the full page (Room, Faults, Affect, Route, Prompt, Transcript, Speech, Nights) |
 | `#/world/obj/<key>`, `#/world/person/<key>`, `#/think/<mind domain>` | entity and mind domain pages, under the map |
 
 A dot travelling a wire is a message between two layers, drawn from the event
