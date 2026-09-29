@@ -78,6 +78,7 @@ from typing import Any
 from ..row_keys import (
     APP_RESTART_REQUESTED,
     APP_RESTART_SUPPRESSED,
+    BODY_POSE_STATE_KEY,
     CAMERA_FAULT,
     CAMERA_RECOVERED,
     OBJECT_BEARING_RAD,
@@ -89,6 +90,10 @@ from ..row_keys import (
     PERSON_LEAVE,
     PERSON_MINTED,
     PERSON_REAPPEAR,
+    POSE_MOVING,
+    POSE_PITCH_DEG,
+    POSE_RECEIVED_AT,
+    POSE_YAW_DEG,
     ROOM_CAMERA_DARK_S,
     ROOM_CAMERA_FROZEN_S,
     ROOM_CAMERA_OK,
@@ -425,6 +430,81 @@ def _camera(room: Mapping[str, Any] | None, rows: list[dict[str, Any]], *,
     }
 
 
+#: TASK 114 PART D: the head camera's horizontal field of view, for the
+#: console's radar cone. The brain never imports perception, so the number is
+#: repeated here with its sources: `perception/pixel_scale.py:30` (IMX708 wide,
+#: sensor mode `R2304x1296at30fps`, "HFOV 98") and `perception/objects.py:913`,
+#: whose bearing formula is built on it. A constant, served beside the pose so
+#: the page never carries a second copy of it.
+HEAD_CAMERA_HFOV_DEG = 98.0
+
+#: How old the head pose may be and still aim the radar's cone. The body sends
+#: `pose` at its own rate; a cone drawn from a pose a minute old is a claim
+#: about where the head was, not where it is, so past this the cone is not
+#: drawn and the answer says why.
+HEAD_POSE_FRESH_S = 5.0
+
+
+def _body_bearing(live: Mapping[str, Any] | None, live_yaw_key: str,
+                  row: Mapping[str, Any] | None) -> dict[str, Any]:
+    """The bearing THROUGH the head pose, as one source recorded it.
+
+    TASK 114 PART D, for the radar. The live tick (the roster entry or the
+    admitted object) is asked first and the durable row second, and ALL FOUR
+    fields come from whichever answered: a body yaw from the tick beside a
+    frame from the row would be two readings of one thing in two frames, the
+    exact shape task 111 D.6's defect had. Read off the source and never
+    recomputed: the brain has today's head yaw at best, and a remembered
+    bearing may have been taken during another pan. Nothing answered is a
+    camera-frame reading (`IDENTITY_TF`), never a body frame by default.
+    """
+    if live and _num_or_none(live.get(live_yaw_key)) is not None:
+        src, yaw = live, _num_or_none(live.get(live_yaw_key))
+    elif row and _num_or_none(row.get("body_yaw_deg")) is not None:
+        src, yaw = row, _num_or_none(row.get("body_yaw_deg"))
+    else:
+        return {"body_yaw_deg": None, ROSTER_YAW_FRAME: IDENTITY_TF,
+                ROSTER_HEAD_YAW_DEG: None, ROSTER_POSE_AGE_S: None}
+    return {
+        "body_yaw_deg": yaw,
+        ROSTER_YAW_FRAME: src.get(ROSTER_YAW_FRAME) or IDENTITY_TF,
+        ROSTER_HEAD_YAW_DEG: _num_or_none(src.get(ROSTER_HEAD_YAW_DEG)),
+        ROSTER_POSE_AGE_S: _num_or_none(src.get(ROSTER_POSE_AGE_S)),
+    }
+
+
+def _head(store: Any, at: float) -> dict[str, Any]:
+    """Where the head is pointing now, for the radar's cone (task 114 Part D).
+
+    `state.body_pose` is written by the brain from the body's `pose` frame
+    (row_keys, "`state.body_pose`"). Its age is taken from `received_at`, the
+    BRAIN's clock, and never from `ts`, the body's, which is not proved to
+    agree. An absent or stale pose is answered with `absent`, so the page draws
+    no cone rather than a cone pointing wherever the head last was.
+    """
+    out: dict[str, Any] = {"yaw_deg": None, "pitch_deg": None, "moving": None,
+                           "age_s": None, "hfov_deg": HEAD_CAMERA_HFOV_DEG,
+                           "fresh_s": HEAD_POSE_FRESH_S, "absent": None}
+    pose = _state(store, BODY_POSE_STATE_KEY, [])
+    if pose is None:
+        out["absent"] = "state.body_pose has no row: the body has sent no pose"
+        return out
+    received = _num_or_none(pose.get(POSE_RECEIVED_AT))
+    out["age_s"] = None if received is None else round(max(0.0, at - received), 3)
+    out["yaw_deg"] = _num_or_none(pose.get(POSE_YAW_DEG))
+    out["pitch_deg"] = _num_or_none(pose.get(POSE_PITCH_DEG))
+    moving = pose.get(POSE_MOVING)
+    out["moving"] = moving if isinstance(moving, bool) else None
+    if out["yaw_deg"] is None:
+        out["absent"] = "state.body_pose carries no yaw"
+    elif out["age_s"] is None:
+        out["absent"] = "state.body_pose carries no received_at, so its age is unknown"
+    elif out["age_s"] > HEAD_POSE_FRESH_S:
+        out["absent"] = (f"the head pose is {out['age_s']:.0f} s old, past "
+                         f"{HEAD_POSE_FRESH_S:.0f} s")
+    return out
+
+
 def room(store: Any, *, now: float | None = None, hours: int = DEFAULT_HOURS,
          people_limit: int = PEOPLE_CAP,
          object_limit: int = OBJECT_CAP) -> dict[str, Any]:
@@ -508,6 +588,9 @@ def room(store: Any, *, now: float | None = None, hours: int = DEFAULT_HOURS,
                               banked.get(key, 0)),
             "first_seen": row.get("ts"),
             "frame": row.get("frame") or entry.get("frame"),
+            # TASK 114 PART D: the body-frame bearing for the radar, the live
+            # tick's when this person is on the roster, else the row's.
+            **_body_bearing(entry, ROSTER_YAW_DEG, row),
         })
     # `p` here is THIS FUNCTION'S OWN output row, not a `roster[]` entry -- it
     # mirrors the roster's spelling on purpose and is not that row, so the
@@ -541,6 +624,7 @@ def room(store: Any, *, now: float | None = None, hours: int = DEFAULT_HOURS,
             "last_seen_age_s": _age_s(row.get("last_seen"), at),
             "admitted": key in admitted,
             "frame": row.get("frame"),
+            **_body_bearing(live_obj, ROSTER_YAW_DEG, row),
         })
     for key, live_obj in admitted.items():  # admitted but no row written yet
         if key not in {o["key"] for o in objects}:
@@ -550,6 +634,7 @@ def room(store: Any, *, now: float | None = None, hours: int = DEFAULT_HOURS,
                 "bearing_deg": _deg(live_obj.get(OBJECT_BEARING_RAD)),
                 "confidence": live_obj.get("confidence"), "last_seen": None,
                 "last_seen_age_s": None, "admitted": True, "frame": None,
+                **_body_bearing(live_obj, ROSTER_YAW_DEG, None),
             })
     objects.sort(key=lambda o: (not o["admitted"], -(o["confidence"] or 0.0)))
 
@@ -573,6 +658,7 @@ def room(store: Any, *, now: float | None = None, hours: int = DEFAULT_HOURS,
             "gist": (snapshot or {}).get("gist"),
         },
         "camera": _camera(snapshot, ledger_rows, now=at, hours=hours),
+        "head": _head(store, at),
         "people": people,
         "objects": objects,
         "events": events,

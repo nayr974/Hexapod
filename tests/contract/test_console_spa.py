@@ -112,6 +112,8 @@ CONTRACT_PATHS = {
     "/api/prompt",
     "/api/prompt/latest",
     "/api/prompt/{}",
+    # Task 114 Part D: the chat panel's one write.
+    "/api/message",
 }
 
 #: The five views `REWRITE-PLAN.md` 6.5 lists, in its order, then task 23's four
@@ -470,9 +472,12 @@ def test_the_controls_and_the_schedules_live_in_settings_and_nowhere_else(
     script: str,
 ) -> None:
     """Task 112 C.2. A control a person has to hunt for in two places is a
-    control they use in the wrong one, so `start`/`stop`/`restart`, volume,
-    mute and unmute are in Settings' Robot page ALONE, and the job schedules in
-    Settings' Jobs page alone. Overview keeps the unit table as a READING."""
+    control they use in the wrong one, so `start`/`stop`/`restart` are in
+    Settings' Robot page ALONE, and the job schedules in Settings' Jobs page
+    alone. Overview keeps the unit table as a READING. Mute and volume are the
+    one exception, on Ryan's word (task 114 Part D, 2026-09-29): they sit in the
+    top bar of every page as well, through the SAME two routes, which
+    `test_the_top_bar_mute_and_volume_use_the_robot_pages_routes` holds."""
     def view(vid: str, mode: str) -> str:
         """One view's own code: up to the next view OR the next top-level
         function, whichever comes first. `unitBtn` and `robotPanel` are DEFINED
@@ -750,11 +755,14 @@ def test_the_map_polls_the_composite_route_from_exactly_one_place(script: str) -
 
 
 def test_the_status_strip_reads_mute_and_never_writes_it(script: str) -> None:
-    """The microphone's switch is Ryan's. The strip shows it and cannot flip it.
+    """The strip is a READER. It shows the mic state and never writes it.
 
-    Asserted over the strip's own function rather than over the file, because
-    the Health view legitimately has robot controls; what must not exist is a
-    write behind a chip in the chrome of every page.
+    Task 112 C.1 made the whole strip read-only. Ryan put a mute button and a
+    volume slider in the top bar on 2026-09-29 (task 114 Part D), and they are
+    their own functions (`setMute`, the slider's `change` handler), so the
+    renderer that runs on every overview poll still cannot write: a write
+    inside a poll would be a switch flipped by a timer. Asserted over the
+    strip's own function rather than over the file.
     """
     body = script.split("function strip(", 1)[1].split("\n}", 1)[0]
     for forbidden in ("api(", "fetch(", "POST", "/api/robot", "confirm("):
@@ -1098,3 +1106,111 @@ def test_the_stranded_views_are_child_pages_of_their_domains(script: str) -> Non
         assert any(f'view: "{view}"' in src for _, src in sections[domain]), (
             f"the {view} view is not a child page of {domain}")
         assert view in VIEW_IDS, view
+
+
+# -------------------------------- Task 114 Part D: RRRobot's live parts, rebuilt
+#
+# Ryan, 2026-09-29: "Let's build the live camera strip, the radar, the same
+# "chat" side panel, and the volume/mute buttons in the top bar".
+
+
+def _fn(script: str, head: str) -> str:
+    """One top-level function's body, from its head to the next top-level
+    function or the end of its closing brace."""
+    return script.split(head, 1)[1].split("\n}\n", 1)[0]
+
+
+def test_the_top_bar_mute_and_volume_use_the_robot_pages_routes(
+    script: str, source: str,
+) -> None:
+    """ONE mute and one volume path: the top bar posts to the same routes the
+    Robot page does (`MuteSwitch`, which the head tap shares; the state row and
+    the frame), never a route of its own. The slider sends on `change` (the
+    release) and not on `input`, which fires for every pixel of a drag and would
+    be a frame to the robot each time."""
+    assert 'id="c-mute"' in source and 'id="vol"' in source
+    mute = _fn(script, "async function setMute(")
+    assert '"/api/robot/" + (want ? "mute" : "unmute")' in mute
+    assert 'method: "POST"' in mute
+    head = script.split("const volIn = ", 1)[1].split("function readVolume(", 1)[0]
+    on_input = head.split('addEventListener("input"', 1)[1].split("\n", 1)[0]
+    assert "api(" not in on_input, "the slider writes while it is dragged"
+    on_change = head.split('addEventListener("change"', 1)[1]
+    assert '"/api/robot/volume"' in on_change and "level" in on_change
+    # A click before the strip has read the state does nothing rather than guess.
+    assert "if (mutedNow !== null) setMute(!mutedNow)" in script
+    from brain.console import knobs as knobmod
+
+    spec = next(s for s in knobmod.CATALOGUE if s.name == "robot.volume")
+    assert f'id="vol" type="range" min="0" max="100" step="1" value="{spec.value}"' in source, (
+        "the slider does not open at robot.volume's default")
+
+
+def test_the_chat_panel_sends_web_turns_and_draws_from_rows(script: str) -> None:
+    """The panel SENDS (Ryan's "the same chat side panel": RRRobot's sent). Its
+    one write is `POST /api/message` with a `client_msg_id`; what it draws is
+    the engine's own `turn` rows, deduplicated by id, with a streamed reply
+    replaced by its row -- the Live view's rules, which stopped every line being
+    drawn twice (task 51 item 3)."""
+    dock = script.split("const dock = {", 1)[1].split("\n};", 1)[0]
+    assert '"/api/message"' in dock and "client_msg_id" in dock
+    assert 'stream.on("turn"' in dock and "this.rows.has(row.id)" in dock
+    assert "this.live.has(row.run_id)" in dock, "a streamed reply is not replaced by its row"
+    # A dropped message (no run) says so and leaves nothing waiting for a row.
+    assert "if (!r.run_id)" in dock and "not taken" in dock
+    # The only persistence is this tab's.
+    for name in ("localStorage", "indexedDB", "document.cookie"):
+        assert name not in dock
+
+
+def test_the_chat_panel_opens_folded_and_the_gate_hides_it(script: str) -> None:
+    """An open floating panel sat over the bottom right of every page (the Act
+    column; on a phone half the screen) in the first headless look, so it opens
+    folded unless this tab opened or pinned it. And it is hidden behind the
+    token gate, where it could only fail."""
+    dock = script.split("const dock = {", 1)[1].split("\n};", 1)[0]
+    assert 'el("aside", { id: "chatdock" }' in dock, "the panel is built open"
+    assert 'getItem("hexapod.console.chatopen") === "1"' in dock
+    for fn in ("function showGate(", "function hideGate("):
+        assert "#chatdock" in _fn(script, fn), fn
+
+
+def test_the_camera_reads_are_never_counted_as_the_robots_pulls(script: str) -> None:
+    """`health.pulls` counts `faces.json` fetches as the ROBOT's (task 36): the
+    console polling it once a second would have made the instrument read a
+    healthy robot whatever the robot did. Every console read of it carries
+    `?from=console`, which the route leaves out of the count."""
+    reads = re.findall(r'"/api/perception/faces\.json[^"]*"', script)
+    assert reads, "the extraction found no faces.json read"
+    for r in reads:
+        assert "from=console" in r, r
+
+
+def test_the_radar_places_only_body_frame_bearings(script: str) -> None:
+    """A camera-relative bearing is an angle the head itself can move; adding
+    today's head yaw to one taken during another pan places it wrong (task 111
+    D.6). The radar draws only `yaw_frame === "body"` and COUNTS the rest, so a
+    reader sees that something was left out rather than a room with a hole."""
+    body = _fn(script, "function radar(")
+    assert 'item.yaw_frame !== "body"' in body
+    assert "unplaced += 1; return;" in body
+    assert "camera-only bearing, not placed" in body
+    # The cone is drawn from the route's head, and not at all when it is absent.
+    assert "!head.absent" in body
+    assert "head_yaw_deg" not in body, "a stored head yaw is being re-applied"
+
+
+def test_the_frame_blob_is_allowed_and_nothing_wider(source: str) -> None:
+    """The frame is fetched with the token and shown as a `blob:` URL (an
+    <img> cannot carry a header). `'self'` does not cover `blob:`, and the Room
+    thumbnail had never displayed for that reason (measured, results 114 Part
+    D). `img-src` gains `blob:` and `data:` alone; no other directive widens."""
+    match = re.search(r'<meta http-equiv="Content-Security-Policy" content="([^"]+)"', source)
+    assert match
+    parts = (x.strip() for x in match.group(1).split(";"))
+    policy = {p.split()[0]: p.split()[1:] for p in parts if p}
+    assert set(policy["img-src"]) <= {"'self'", "data:", "blob:"}
+    assert "blob:" in policy["img-src"]
+    for directive, srcs in policy.items():
+        if directive != "img-src":
+            assert "blob:" not in srcs, directive

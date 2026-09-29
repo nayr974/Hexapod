@@ -8,8 +8,14 @@
      reference of any kind: no script src, no stylesheet link, no font, no
      image. 'unsafe-inline' is needed because the whole app IS the inline
      style and script blocks of this one file. connect-src 'self' is what the
-     fetches and the EventSource use. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+     fetches and the EventSource use. img-src carries blob: (task 114 Part D)
+     because the camera frame and the mint crops are fetched WITH the token and
+     shown as blob: URLs (an <img> cannot send a header), and 'self' does not
+     cover blob:. Without it the Room view's thumbnail, shown that way since
+     task 33, was refused by the browser and never displayed; measured both
+     ways in bench/114/cloud/csp_ab.mjs. A blob: URL is minted by this page from
+     bytes this page fetched from 'self'; it reaches nothing outside the box. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:,">
 <style>
@@ -321,6 +327,78 @@ section.card.mapnav{padding-bottom:.5rem}
 .leafnav{display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.7rem;align-items:center}
 .leafnav a{text-decoration:none}
 .leafnav a.b.on{background:var(--accent);border-color:var(--accent);color:#fff}
+/* TASK 114 PART D. The camera strip: the frame and the faces over it in ONE
+   svg with the frame's own viewBox, so a box cannot drift off its face. */
+.camstrip{background:#05070a;border:1px solid var(--line);border-radius:7px;overflow:hidden;
+  line-height:0}
+.camstrip svg{display:block;width:100%;height:auto;aspect-ratio:16/9}
+.camstrip .camfield{fill:#05070a}
+.camstrip .face{fill:none;stroke:#8fd0ff}
+.camstrip .face.named{stroke:#4ec9a0}
+.camstrip .face.attentive{stroke:#e0b341}
+.camstrip .lmk{fill:#8fd0ff;opacity:.8}
+.camstrip .flabel{fill:#e6e9ee;font-family:var(--mono);paint-order:stroke;stroke:#05070a;
+  stroke-width:3px}
+.cap{font:10.5px/1.6 var(--mono);color:var(--dim2);margin-top:.2rem;overflow-wrap:anywhere}
+.camgrid{display:grid;gap:.9rem;grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+@media (max-width:900px){.camgrid{grid-template-columns:minmax(0,1fr)}}
+a.oblk .livebit{display:grid;gap:.35rem;margin:.25rem 0 .35rem}
+a.oblk .livebit .radar{max-width:9.5rem;margin:0 auto}
+/* The radar: the body frame, ahead up, left left. */
+.radar{display:block;width:100%;max-width:26rem;margin:0 auto;height:auto}
+.radar .ring{fill:none;stroke:var(--line)}
+.radar .axis{stroke:var(--line);stroke-dasharray:2 3}
+.radar .cone{fill:var(--accent);opacity:.14;stroke:var(--accent);stroke-opacity:.5}
+.radar .robot{fill:var(--accent)}
+.radar .object{fill:none;stroke:var(--dim);stroke-width:1.5}
+.radar .object.solid{fill:var(--accent);stroke:none}
+.radar .person{fill:none;stroke:#e0b341;stroke-width:1.5}
+.radar .person.solid{fill:#e0b341;stroke:none}
+.radar .rlab{fill:var(--dim2);font:8px var(--mono)}
+.radar.compact .rlab{font-size:9px}
+.radar .rname{fill:var(--dim);font:8.5px var(--mono)}
+/* The chat dock: bottom right on every page, or pinned as a side panel that
+   pushes the page left (RRRobot's "pinned chat"). */
+#chatdock{position:fixed;right:.9rem;bottom:.9rem;width:23rem;max-height:62vh;z-index:30;
+  display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);
+  border-radius:9px;box-shadow:0 8px 28px rgba(0,0,0,.35)}
+#chatdock:not(.open) #chatlog,#chatdock:not(.open) #chatform{display:none}
+#chathead{display:flex;gap:.35rem;align-items:center;padding:.35rem .6rem;
+  border-bottom:1px solid var(--line)}
+#chathead span{flex:1;font-size:11px;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--dim)}
+#chathead button{padding:.1rem .45rem;font-size:12px}
+#chathead button.on{border-color:var(--accent);color:var(--accent)}
+#chatlog{overflow-y:auto;padding:.4rem .6rem;flex:1;min-height:9rem}
+#chatform{display:flex;gap:.35rem;padding:.45rem;border-top:1px solid var(--line)}
+#chatform input{flex:1;width:auto;min-width:0}
+.msg{margin:.35rem 0}
+.msg .meta{font:10.5px/1.5 var(--mono);color:var(--dim2)}
+.msg .body{background:var(--panel2);border-radius:7px;padding:.3rem .55rem;white-space:pre-wrap;
+  overflow-wrap:anywhere;font-size:13px}
+.msg.user .body{border-left:3px solid var(--accent)}
+.msg.assistant .body{border-left:3px solid var(--ok)}
+.msg.streaming .body::after{content:"\258c";color:var(--accent)}
+.msg.pending{opacity:.7}
+.msg.dropped .body{text-decoration:line-through;opacity:.6}
+.msg.dropped .meta{color:var(--bad)}
+.mchip{font:11px/1.6 var(--mono);color:var(--dim);margin:.2rem 0}
+.mchip.bad{color:var(--bad)} .mchip.wake{color:var(--warn)} .mchip.dim{color:var(--dim2)}
+body:not(.chatpinned) main{padding-bottom:4rem}
+body.chatpinned main,body.chatpinned header{padding-right:calc(24rem + .9rem)}
+body.chatpinned #chatdock{top:0;right:0;bottom:0;width:24rem;max-height:none;border-radius:0;
+  box-shadow:none;border-top:0;border-bottom:0;border-right:0}
+@media (max-width:760px){
+  #chatdock{left:.5rem;right:.5rem;width:auto}
+  body.chatpinned main,body.chatpinned header{padding-right:.9rem}
+  body.chatpinned #chatdock{top:auto;left:.5rem;right:.5rem;bottom:.5rem;width:auto;max-height:62vh;
+    border:1px solid var(--line);border-radius:9px}
+}
+/* The top bar's two controls. */
+button#c-mute{cursor:pointer;background:none}
+button#c-mute:hover{border-color:var(--accent)}
+#c-vol{display:inline-flex;align-items:center;gap:.35rem}
+#c-vol input{width:5.5rem;padding:0;accent-color:var(--accent)}
 </style>
 </head>
 <body>
@@ -357,10 +435,14 @@ section.card.mapnav{padding-bottom:.5rem}
   <nav id="nav"></nav>
   <span class="spacer"></span>
   <!-- The status strip the spec's chrome calls for: mute, rest, the poll, the
-       stream, the brain. It READS mute and never writes it. The microphone's
-       switch is Ryan's, and a chip that can flip it is a chip that can flip it
-       by accident; the robot page keeps the control. -->
-  <span class="chip" id="c-mute">mute -</span>
+       stream, the brain. Task 112 C.1 made the mic chip a reading only; task
+       114 Part D put the switch and the volume here on Ryan's word (2026-09-29,
+       "the volume/mute buttons in the top bar"), as RRRobot's header had them.
+       `strip()` still only reads; `setMute` and the slider's handler write. -->
+  <button class="chip" id="c-mute" title="the microphone: click to mute or unmute">mic -</button>
+  <span class="chip" id="c-vol" title="the robot's speaker volume">vol
+    <input id="vol" type="range" min="0" max="100" step="1" value="70" disabled
+           aria-label="the robot's speaker volume"> <span id="vol-v">70</span></span>
   <span class="chip" id="c-rest">rest -</span>
   <button id="pause" title="Pause the shared overview poll">pause</button>
   <span class="chip" id="c-session">session -</span>
@@ -458,6 +540,8 @@ function showGate(msg) {
   $("#gate").classList.remove("hidden");
   $("#chrome").classList.add("hidden");
   $("#view").classList.add("hidden");
+  // The conversation is behind the token like everything else it shows.
+  const d = $("#chatdock"); if (d) d.classList.add("hidden");
   const e = $("#gate-err");
   if (msg) { e.textContent = msg; e.classList.remove("hidden"); } else { e.classList.add("hidden"); }
   const i = $("#gate-token"); i.value = ""; i.focus();
@@ -466,6 +550,7 @@ function hideGate() {
   $("#gate").classList.add("hidden");
   $("#chrome").classList.remove("hidden");
   $("#view").classList.remove("hidden");
+  const d = $("#chatdock"); if (d) d.classList.remove("hidden");
 }
 $("#gate-form").addEventListener("submit", ev => {
   ev.preventDefault();
@@ -596,7 +681,9 @@ function strip(o) {
   const why = f => ((o && o.absent) || {})[f] || "";
   const muted = o && o.act ? o.act.muted : undefined;
   set("#c-mute", muted === true ? "mic muted" : muted === false ? "mic live" : "mic —",
-      muted === null || muted === undefined ? why("act.muted") : "", muted ? "warn" : "");
+      muted === null || muted === undefined ? why("act.muted")
+        : "click to " + (muted ? "unmute" : "mute"), muted ? "warn" : "");
+  mutedNow = muted === true ? true : muted === false ? false : null;
   const rest = o && o.quiet ? o.quiet.resting : undefined;
   set("#c-rest", rest === true ? "resting" : rest === false ? "awake" : "rest —",
       rest === null || rest === undefined ? why("quiet.resting")
@@ -1049,6 +1136,15 @@ function setGlance(b, node) {
 const GLANCE_EVERY_MS = 120000;
 function glances(blocks, changed) {
   let live = true;
+  //: A section with a `live` part (the camera strip and radar) mounts it once,
+  //: above its summary, and it runs on its own polls until the page goes.
+  const mounted = [];
+  for (const b of blocks) {
+    if (!b.s.sec.live) continue;
+    const holder = el("div", { class: "livebit" });
+    b.a.insertBefore(holder, b.v);
+    try { mounted.push(b.s.sec.live(holder)); } catch (e) { holder.appendChild(glanceErr(e)); }
+  }
   const slow = blocks.filter(b => !b.s.sec.over);
   const refresh = () => loadInTurn(slow.map(b => b.s.sec), () => live, (i, data, err) => {
     if (setGlance(slow[i], err ? glanceErr(err) : glanceOf(slow[i].s.sec, data))) changed(slow[i]);
@@ -1064,7 +1160,10 @@ function glances(blocks, changed) {
         if (setGlance(b, node)) changed(b);
       }
     },
-    stop() { live = false; clearInterval(timer); }
+    stop() {
+      live = false; clearInterval(timer);
+      for (const m of mounted) { try { if (m && m.stop) m.stop(); } catch (e) {} }
+    }
   };
 }
 
@@ -1747,7 +1846,26 @@ const DOMAINS = [
         over: o => glRows([
           ovRow(o, "world", "camera_ok", "camera", v => v ? "ok" : "fault"),
           ovRow(o, "world", "camera_ok_from", "judged from"),
-          ovRow(o, "perceive", "faults", "fault reports", v => String(v))])
+          ovRow(o, "perceive", "faults", "fault reports", v => String(v))]),
+        //: TASK 114 PART D: RRRobot's camera cluster (M6.11) -- the live strip
+        //: and a compact radar in the column, so the eye is on the landing
+        //: page; the child page carries both large.
+        live: host => {
+          const a = cameraStrip(host), b = radar(host, { compact: true });
+          return { stop() { a.stop(); b.stop(); } };
+        },
+        top: root => {
+          const eye = card("The camera, live"), where = card("Around the robot");
+          root.appendChild(el("div", { class: "camgrid" }, eye, where));
+          const a = cameraStrip(eye, { big: true, frameMs: 1000, facesMs: 500 });
+          const b = radar(where, { everyMs: 1500 });
+          where.appendChild(el("p", { class: "note dim2" },
+            "The body frame: ahead is up, left is left. Only what carries a body-frame ",
+            "bearing is placed; a bearing taken only against the camera is an angle the ",
+            "head itself can move, so it is counted and not drawn. The cone is the camera's ",
+            "98\u00b0 view where the head points now, drawn only from a pose under five seconds old."));
+          return { stop() { a.stop(); b.stop(); } };
+        }
       }],
       ["Describes", withOver(listRows("/api/ledger", { source: "perception", limit: 120 }, r => (r.ledger || [])
           .filter(x => ((x.json || {}).event) === "sev_call"),
@@ -2465,6 +2583,10 @@ function sectionPage(spec, s, root) {
     const sec = s.sec;
     const stops = [];
     let live = true;
+    if (sec.top) {
+      const r = sec.top(root);
+      if (r && r.stop) stops.push(r);
+    }
     if (sec.page) {
       const r = sec.page(root);
       if (r && r.stop) stops.push(r);
@@ -3909,6 +4031,406 @@ VIEWS.push({ id: "notyet", mode: "live", label: "Not yet", render(root) {
   return null;
 }});
 
+// ======================================= TASK 114 PART D: RRRobot's live parts
+// Ryan, 2026-09-29: "Let's build the live camera strip, the radar, the same
+// "chat" side panel, and the volume/mute buttons in the top bar". RRRobot's
+// `livestrip.js`, `radar.js`, `chat.js` and `main.js`'s header, rebuilt on this
+// console's rules: no canvas and no library (SVG), every read through `api()`
+// with the token, and every number that has no reading drawn as absent.
+
+// ---------------------------------------------------------- top-bar controls
+// The mic's switch and the speaker volume, in the top bar on Ryan's word,
+// which reverses task 112 C.1's read-only strip. `strip()` still only READS;
+// the writes are these two functions, and both go through the routes the
+// Robot page has always used, so there is still ONE mute (`MuteSwitch`, which
+// the head tap shares) and one volume path (the state row, then the frame).
+async function setMute(want) {
+  const b = $("#c-mute");
+  b.disabled = true;
+  try {
+    const r = await api("/api/robot/" + (want ? "mute" : "unmute"),
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    mutedNow = !!r.muted;
+    b.textContent = mutedNow ? "mic muted" : "mic live";
+    b.className = "chip" + (mutedNow ? " warn" : "");
+    b.title = (r.clients === 0 ? "stored; no robot is connected to take the frame. " : "")
+      + "click to " + (mutedNow ? "unmute" : "mute");
+  } catch (e) {
+    if (!(e instanceof Unauthorized)) b.title = "the switch failed: " + (e.status || "") + " " + e.message;
+  }
+  b.disabled = false;
+}
+//: What the strip last read, so a click knows which way to switch. `null` is
+//: "not read yet", and the button then does nothing rather than guess.
+let mutedNow = null;
+$("#c-mute").addEventListener("click", () => { if (mutedNow !== null) setMute(!mutedNow); });
+
+//: The volume. It shows `robot.volume`'s catalogue default (70) until the knob
+//: is read, as the Robot page does, and it SENDS ONLY ON RELEASE: a drag is
+//: dozens of `input` events and each would be a frame to the robot.
+const volIn = $("#vol"), volOut = $("#vol-v");
+volIn.addEventListener("input", () => { volOut.textContent = volIn.value; });
+volIn.addEventListener("change", async () => {
+  const level = Number(volIn.value);
+  volIn.disabled = true;
+  try {
+    const r = await api("/api/robot/volume", { method: "POST",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ level }) });
+    volOut.textContent = String(r.level);
+    $("#c-vol").title = "the robot's speaker volume, " + r.level
+      + (r.clients === 0 ? " (stored; no robot connected)" : "");
+  } catch (e) {
+    if (!(e instanceof Unauthorized)) $("#c-vol").title = "the volume failed: " + e.message;
+  }
+  volIn.disabled = false;
+});
+function readVolume() {
+  api("/api/state/knobs/robot.volume").then(r => {
+    volIn.value = r.row.value; volOut.textContent = String(r.row.value); volIn.disabled = false;
+  }).catch(() => { volIn.disabled = false; });
+}
+
+// -------------------------------------------------------- a shared poller
+// RRRobot's store (`store.js`): ONE fetch loop per URL however many panels
+// read it, so a strip on Home and the dock beside it do not double a poll.
+// Every loop stops when its last reader leaves and pauses with the page.
+const polls = new Map();
+function share(url, everyMs, fn) {
+  let p = polls.get(url);
+  if (!p) {
+    p = { url, every: everyMs, subs: new Set(), timer: null, last: null, busy: false };
+    polls.set(url, p);
+  }
+  p.every = Math.min(p.every, everyMs);
+  p.subs.add(fn);
+  if (p.last) { try { fn(p.last.data, p.last.err); } catch (e) { console.error(e); } }
+  const tick = async () => {
+    if (p.busy || hub.paused || document.hidden) return;
+    p.busy = true;
+    let data = null, err = null;
+    try { data = await api(p.url); } catch (e) { err = e; }
+    p.busy = false;
+    if (err instanceof Unauthorized) return;
+    p.last = { data, err };
+    for (const f of Array.from(p.subs)) { try { f(data, err); } catch (e) { console.error(e); } }
+  };
+  if (!p.timer) { tick(); p.timer = setInterval(tick, p.every); }
+  return () => {
+    p.subs.delete(fn);
+    if (!p.subs.size) { clearInterval(p.timer); polls.delete(url); }
+  };
+}
+
+// --------------------------------------------------------- the camera strip
+// RRRobot `livestrip.js`: the frame with what perception sees drawn over it.
+// Here the frame is `GET /api/perception/frame` (fetched with the token and
+// shown as a `blob:` URL, since an <img> cannot carry a header) and the boxes
+// are `faces.json`, which is in pixels of the SAME decoded frame
+// (`console/api.py`, the frame route's docstring: "the console draws them over
+// the thumbnail itself -- one source of truth for the geometry"). One SVG with
+// the frame's own viewBox holds both, so the boxes cannot drift off the image.
+//
+// The frame route answers 503 unless perception writes thumbnails
+// (`PERCEPTION_FRAME_SNAPSHOT=1`); the boxes are still drawn then, on a dark
+// field of the frame's shape, with the reason in the caption. `faces.json` is
+// read `?from=console` so these reads are never counted as the robot's pulls.
+function cameraStrip(host, opts) {
+  opts = opts || {};
+  const box = el("div", { class: "camstrip" + (opts.big ? " big" : "") });
+  const cap = el("div", { class: "cap" }, "waiting for the camera");
+  host.appendChild(el("div", null, box, cap));
+  let W = 16, H = 9, url = null, frameNote = "", faceNote = "", live = true;
+  const layer = svg("svg", { viewBox: "0 0 16 9", preserveAspectRatio: "xMidYMid meet",
+                             role: "img", "aria-label": "the head camera and the faces in it" });
+  const bg = svg("rect", { x: 0, y: 0, width: 16, height: 9, class: "camfield" });
+  const img = svg("image", { x: 0, y: 0, width: 16, height: 9, preserveAspectRatio: "xMidYMid meet" });
+  const marks = svg("g");
+  layer.appendChild(bg); layer.appendChild(img); layer.appendChild(marks);
+  box.appendChild(layer);
+  const size = (w, h) => {
+    if (!(w > 0 && h > 0) || (w === W && h === H)) return;
+    W = w; H = h;
+    layer.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    for (const n of [bg, img]) { n.setAttribute("width", W); n.setAttribute("height", H); }
+  };
+  const caption = () => { cap.textContent = [frameNote, faceNote].filter(Boolean).join(" · "); };
+
+  const pullFrame = async () => {
+    if (!live || hub.paused || document.hidden) return;
+    try {
+      const got = await apiBlob("/api/perception/frame");
+      const next = URL.createObjectURL(got.blob);
+      img.setAttribute("href", next);
+      if (url) URL.revokeObjectURL(url);
+      url = next;
+      const age = Number(got.headers.get("X-Frame-Age-S"));
+      frameNote = "frame " + (isNaN(age) ? "" : agoS(age));
+    } catch (e) {
+      if (e instanceof Unauthorized) return;
+      if (url) { URL.revokeObjectURL(url); url = null; }
+      img.removeAttribute("href");
+      frameNote = "no picture: " + (e.status === 503 ? (e.message || "the frame route is off") : e.message);
+    }
+    caption();
+  };
+  const drawFaces = (doc, err) => {
+    marks.textContent = "";
+    if (err || !doc) {
+      faceNote = err && err.status === 503 ? "no faces feed: " + err.message
+        : "faces feed failed: " + ((err && err.message) || "no answer");
+      caption();
+      return;
+    }
+    const f = doc.frame || {};
+    size(Number(f.w), Number(f.h));
+    const faces = doc.faces || [];
+    const px = Math.max(1, W / 320);
+    for (const face of faces) {
+      const b = face.bbox || [];
+      if (b.length < 4) continue;
+      const cls = "face" + (face.attentive ? " attentive" : "") + (face.label ? " named" : "");
+      marks.appendChild(svg("rect", { x: b[0], y: b[1], width: b[2], height: b[3], class: cls,
+                                      "stroke-width": 2 * px }));
+      for (const p of (face.landmarks || [])) {
+        if (p && p.length >= 2) marks.appendChild(svg("circle", { cx: p[0], cy: p[1], r: 2.2 * px, class: "lmk" }));
+      }
+      const t = svg("text", { x: b[0] + 3 * px, y: Math.max(12 * px, b[1] - 4 * px), class: "flabel",
+                              "font-size": 11 * px });
+      t.textContent = face.label || (face.pid ? "pid " + face.pid : face.status || "face");
+      marks.appendChild(t);
+    }
+    faceNote = faces.length ? faces.length + (faces.length === 1 ? " face" : " faces")
+      + (doc.camera === "error" ? " · camera error" : "") : "no face in view";
+    caption();
+  };
+  pullFrame();
+  const frameTimer = setInterval(pullFrame, opts.frameMs || 5000);
+  const off = share("/api/perception/faces.json?from=console", opts.facesMs || 1000, drawFaces);
+  return { stop() { live = false; clearInterval(frameTimer); off(); if (url) URL.revokeObjectURL(url); } };
+}
+
+// ---------------------------------------------------------------- the radar
+// RRRobot `radar.js`: an egocentric map of where things are around the robot,
+// with the camera's field of view as a cone. Hexapod's version is drawn in the
+// BODY frame and places only what has a body-frame bearing (`yaw_frame` is
+// `body`): a camera-relative bearing is an angle the head itself can move, and
+// adding today's head yaw to one recorded during another pan would place it
+// wrong (task 111 D.6's defect). Those are counted under the map, not drawn.
+// `body_yaw_deg` is LEFT-positive (`perception/room.py`: head yaw minus the
+// camera bearing), so left is left on the screen.
+function radar(host, opts) {
+  opts = opts || {};
+  const S = 200, C = S / 2, R = opts.compact ? 80 : 74;
+  // 16 units of margin each side so "RIGHT" and "LEFT" are not clipped.
+  const map = svg("svg", { viewBox: `-16 0 ${S + 32} ${S}`, class: "radar" + (opts.compact ? " compact" : ""),
+                           role: "img", "aria-label": "where people and objects are around the robot" });
+  const foot = el("div", { class: "cap" }, "waiting for the room");
+  host.appendChild(el("div", null, map, foot));
+  const at = (deg, r) => {
+    const a = deg * Math.PI / 180;
+    return [C - r * Math.sin(a), C - r * Math.cos(a)];
+  };
+  const draw = (room, err) => {
+    map.textContent = "";
+    for (const f of [0.5, 1]) map.appendChild(svg("circle", { cx: C, cy: C, r: R * f, class: "ring" }));
+    map.appendChild(svg("path", { d: `M ${C - R} ${C} L ${C + R} ${C} M ${C} ${C - R} L ${C} ${C + R}`, class: "axis" }));
+    const words = opts.compact ? ["A", "B", "L", "R"] : ["AHEAD", "BEHIND", "LEFT", "RIGHT"];
+    const lab = (x, y, t, anchor) => {
+      const n = svg("text", { x, y, class: "rlab", "text-anchor": anchor || "middle" });
+      n.textContent = t; map.appendChild(n);
+    };
+    lab(C, C - R - 5, words[0]); lab(C, C + R + 12, words[1]);
+    lab(C - R - 4, C + 3, words[2], "end"); lab(C + R + 4, C + 3, words[3], "start");
+    if (err || !room) { foot.textContent = "no room: " + ((err && err.message) || "no answer"); return; }
+    const head = room.head || {};
+    if (!head.absent && typeof head.yaw_deg === "number") {
+      const half = (head.hfov_deg || 98) / 2;
+      const [x0, y0] = at(head.yaw_deg - half, R), [x1, y1] = at(head.yaw_deg + half, R);
+      // Sweep from the right edge of the view to the left, counter-clockwise on
+      // screen, which is increasing left-positive yaw.
+      map.appendChild(svg("path", { d: `M ${C} ${C} L ${x0} ${y0} A ${R} ${R} 0 0 0 ${x1} ${y1} Z`, class: "cone" }));
+    }
+    map.appendChild(svg("path", { d: `M ${C} ${C - 7} L ${C - 5} ${C + 5} L ${C + 5} ${C + 5} Z`, class: "robot" }));
+    let placed = 0, unplaced = 0;
+    const place = (item, kind, solid, r) => {
+      if (item.yaw_frame !== "body" || typeof item.body_yaw_deg !== "number") { unplaced += 1; return; }
+      placed += 1;
+      const [x, y] = at(item.body_yaw_deg, r);
+      const cls = kind + (solid ? " solid" : "");
+      map.appendChild(kind === "person"
+        ? svg("path", { d: `M ${x} ${y - 5} L ${x + 5} ${y} L ${x} ${y + 5} L ${x - 5} ${y} Z`, class: cls })
+        : svg("circle", { cx: x, cy: y, r: solid ? 3.6 : 3, class: cls }));
+      if (!opts.compact) {
+        const t = svg("text", { x: x + (x < C ? -7 : 7), y: y + 3, class: "rname",
+                                "text-anchor": x < C ? "end" : "start" });
+        t.textContent = String(kind === "person" ? (item.display || item.pid || "someone")
+                                                 : (item.label || "object")).slice(0, 16);
+        map.appendChild(t);
+      }
+    };
+    for (const o of room.objects || []) place(o, "object", o.admitted, o.admitted ? R * 0.82 : R * 0.95);
+    for (const p of room.people || []) {
+      if (p.on_roster || p.in_view) place(p, "person", p.in_view, R * 0.6);
+    }
+    foot.textContent = placed + " placed"
+      + (unplaced ? " · " + unplaced + " with a camera-only bearing, not placed" : "")
+      + " · " + (head.absent ? "no cone: " + head.absent : "head " + sign(head.yaw_deg) + "°");
+  };
+  const off = share("/api/perception/room?hours=1", opts.everyMs || 3000, draw);
+  return { stop() { off(); } };
+}
+
+// ------------------------------------------------------------ the chat dock
+// RRRobot `chat.js`, "chat is not a destination you leave -- it docks on every
+// screen": the conversation as it happens, beside whatever page is open, and a
+// box that SENDS (Ryan, 2026-09-29, "the same "chat" side panel"). A typed
+// message is a `web` turn into the robot's session (`POST /api/message`) and
+// the robot answers it aloud, as RRRobot's did.
+//
+// Drawn by the Live view's rules (task 51 item 3), because those rules are what
+// stopped every line being drawn twice: a turn is drawn from its `turn` ROW,
+// which the engine writes before it emits the frame; a reply streams into a
+// live bubble that the reply's own row then replaces; a run that ends without
+// a row (silent, aborted, failed) leaves a chip saying so. What the panel
+// sends is shown at once as "sending" and replaced by its row, or marked as
+// not taken when the gates dropped it -- a dropped turn writes no row.
+const dock = {
+  built: false, rows: new Set(), live: new Map(), pending: [],
+  build() {
+    if (this.built) return;
+    this.built = true;
+    const log = el("div", { id: "chatlog" });
+    const input = el("input", { id: "chatinput", type: "text", maxlength: "2000",
+                                autocomplete: "off", placeholder: "say something to the robot…" });
+    const form = el("form", { id: "chatform" }, input, el("button", { class: "p", type: "submit" }, "send"));
+    const pin = el("button", { title: "pin as a side panel" }, "pin");
+    const fold = el("button", { title: "fold the panel" }, "–");
+    const head = el("div", { id: "chathead" }, el("span", null, "conversation"), pin, fold);
+    // Folded until asked for: an open floating panel sits over the bottom right
+    // of every page (the Act column, the radar's key) and on a phone over half
+    // the screen. Open or pinned is remembered for this tab only.
+    const panel = el("aside", { id: "chatdock" }, head, log, form);
+    document.body.appendChild(panel);
+    this.log = log;
+    const setOpen = o => {
+      panel.classList.toggle("open", o);
+      fold.textContent = o ? "–" : "+";
+      fold.title = o ? "fold the panel" : "open the panel";
+      try { sessionStorage.setItem("hexapod.console.chatopen", o ? "1" : "0"); } catch (e) {}
+    };
+    fold.addEventListener("click", () => setOpen(!panel.classList.contains("open")));
+    try { setOpen(sessionStorage.getItem("hexapod.console.chatopen") === "1"); } catch (e) { setOpen(false); }
+    const setPin = p => {
+      document.body.classList.toggle("chatpinned", p);
+      if (p) setOpen(true);
+      pin.classList.toggle("on", p);
+      // This tab only, like the token: sessionStorage, never anything that
+      // outlives the tab.
+      try { sessionStorage.setItem("hexapod.console.chatpin", p ? "1" : "0"); } catch (e) {}
+    };
+    pin.addEventListener("click", () => setPin(!document.body.classList.contains("chatpinned")));
+    try { if (sessionStorage.getItem("hexapod.console.chatpin") === "1") setPin(true); } catch (e) {}
+    form.addEventListener("submit", ev => { ev.preventDefault(); this.send(input); });
+    stream.on("turn", e => this.onRow(e.data || {}));
+    stream.on("assistant_delta", e => this.onDelta(e.data || {}));
+    stream.on("run_state", e => this.onEnd(e.data || {}));
+    stream.on("frame", e => this.onFrame(e.data || {}));
+    this.history();
+  },
+  history() {
+    api("/api/turns" + qs({ limit: 40 })).then(r => {
+      for (const row of (r.turns || []).slice().reverse()) this.onRow(row);
+    }).catch(() => {});
+  },
+  atBottom() { const l = this.log; return l.scrollHeight - l.scrollTop - l.clientHeight < 60; },
+  put(node, follow) {
+    this.log.appendChild(node);
+    while (this.log.children.length > 300) this.log.removeChild(this.log.firstChild);
+    if (follow) this.log.scrollTop = this.log.scrollHeight;
+  },
+  bubble(role, who, text, cls) {
+    return el("div", { class: "msg " + role + (cls ? " " + cls : "") },
+      el("div", { class: "meta" }, who), el("div", { class: "body" }, text));
+  },
+  chip(text, cls) { this.put(el("div", { class: "mchip " + (cls || "") }, text), this.atBottom()); },
+  onRow(row) {
+    if (!row || row.role === "system") return;
+    if (row.id !== undefined && row.id !== null) {
+      if (this.rows.has(row.id)) return;
+      this.rows.add(row.id);
+    }
+    const follow = this.atBottom();
+    if (row.role === "assistant" && row.run_id && this.live.has(row.run_id)) {
+      const node = this.live.get(row.run_id);
+      if (node.parentNode) node.parentNode.removeChild(node);
+      this.live.delete(row.run_id);
+    }
+    if (row.role === "user") {
+      const i = this.pending.findIndex(p => p.text === row.text);
+      if (i >= 0) { const p = this.pending.splice(i, 1)[0]; if (p.node.parentNode) p.node.parentNode.removeChild(p.node); }
+    }
+    const who = row.role === "user"
+      ? (row.speaker || "you") + (row.source && row.source !== "voice" ? " · " + row.source : "")
+      : "reachy" + (row.speech_outcome && row.speech_outcome !== "spoken" ? " · " + row.speech_outcome : "");
+    this.put(this.bubble(row.role, who + " · " + clock(row.ts).slice(11, 19), row.text || ""), follow);
+  },
+  onDelta(d) {
+    const id = d.run_id || "live";
+    let node = this.live.get(id);
+    const follow = this.atBottom();
+    if (!node) {
+      node = this.bubble("assistant", "reachy", "", "streaming");
+      this.live.set(id, node);
+      this.put(node, follow);
+    }
+    node.lastChild.textContent += (d.text || "");
+    if (follow) this.log.scrollTop = this.log.scrollHeight;
+  },
+  onEnd(d) {
+    const node = this.live.get(d.run_id);
+    if (node) node.classList.remove("streaming");
+    const st = String(d.state || "").toUpperCase();
+    if (st === "SILENT") this.chip("stayed silent", "dim");
+    else if (st === "ERROR" || st === "ABORTED") {
+      this.chip(st.toLowerCase() + (d.reason ? ": " + String(d.reason).slice(0, 120) : ""), "bad");
+    }
+  },
+  onFrame(f) {
+    if (f.type === "tool_call") this.chip("⚙ " + String(f.name || "tool").replace(/^mcp__\w+__/, ""), "tool");
+    else if (f.type === "wake") this.chip("⚡ " + (f.kind || "wake") + (f.source ? " · " + f.source : ""), "wake");
+  },
+  async send(input) {
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = "";
+    const id = "console-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
+    const node = this.bubble("user", "you · sending", text, "pending");
+    this.pending.push({ text, node });
+    this.put(node, true);
+    try {
+      const r = await api("/api/message", { method: "POST", headers: { "Content-Type": "application/json" },
+                                            body: JSON.stringify({ text, client_msg_id: id }) });
+      if (!r.run_id) {
+        node.classList.add("dropped");
+        node.firstChild.textContent = "you · not taken: the gates dropped it (" + r.admission + ")";
+        this.pending = this.pending.filter(p => p.node !== node);
+      } else {
+        node.firstChild.textContent = "you · sent, " + r.admission;
+      }
+    } catch (e) {
+      if (e instanceof Unauthorized) return;
+      node.classList.add("dropped");
+      node.firstChild.textContent = "you · not sent: " + (e.status || "") + " " + e.message;
+      this.pending = this.pending.filter(p => p.node !== node);
+    }
+  },
+  remove() {
+    const p = $("#chatdock");
+    if (p) p.remove();
+    document.body.classList.remove("chatpinned");
+  }
+};
+
 // ------------------------------------------------------------------ start-up
 // The mode switch. A mode button goes to the FIRST view of its mode, so the
 // modes are always reachable even while a mode has one page; the page list
@@ -3937,6 +4459,8 @@ function boot() {
   stream.start();
   hub.sub(strip);          // the strip is the permanent subscriber: see `hub`
   hub.setPaused(false);
+  readVolume();
+  dock.build();            // task 114 Part D: the conversation on every page
   route();
 }
 if (tok()) { hideGate(); boot(); } else { showGate(); }

@@ -98,3 +98,14 @@ never his words; the pages that show text are the ones that always have.
 `bench/114/cloud/look.mjs` renders every page headless against a seeded and
 an empty throwaway brain (`look_server.py`, loopback only); it uses node, which
 is a bench tool on a machine that has it and never part of the bundle.
+
+On every page (task 114 Part D, Ryan 2026-09-29):
+
+| where | what | routes |
+|---|---|---|
+| top bar | the mic switch and the speaker volume; the same `MuteSwitch` and volume path as Settings › Robot. The slider sends on release only | `POST /api/robot/{mute,unmute,volume}`, `GET /api/state/knobs/robot.volume` |
+| bottom right | the conversation panel: his turns and the robot's replies as the engine writes them, and a box that SENDS a typed message as a `web` turn the robot answers aloud. Folded until opened; `pin` docks it as a side panel (this tab only) | `POST /api/message`, `GET /api/turns`, the event stream |
+| Perceive › Camera, and its Home summary | the camera frame with perception's face boxes drawn over it, and a radar of the room in the body frame with the camera's cone. Only a body-frame bearing is placed; a camera-only one is counted, not drawn | `GET /api/perception/frame`, `GET /api/perception/faces.json?from=console` (never counted as the robot's pulls), `GET /api/perception/room` |
+
+The frame is shown as a `blob:` URL, so the CSP's `img-src` carries `blob:`;
+before that, the Room view's thumbnail was refused and had never shown.

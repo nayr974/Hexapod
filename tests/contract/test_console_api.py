@@ -89,6 +89,8 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     ("PUT", "/api/stt/substitutions"),
     ("POST", "/api/speakers/{id}/relabel"),
     ("POST", "/api/session/reset"),
+    # Task 114 Part D: the chat panel's send (Ryan, 2026-09-29).
+    ("POST", "/api/message"),
     # Perception proxies
     ("GET", "/api/perception/frame"),
     ("GET", "/api/perception/mint-crop"),  # task 35 Part D
@@ -1428,14 +1430,26 @@ def test_the_store_tap_publishes_turn_knob_and_integration_events(app, seeded: S
 
 
 def test_rule_1_no_handler_touches_the_turn_engine(app) -> None:
-    """"the only calls into the turn engine are `robot` actions and `session/reset`\""""
+    """"the only calls into the turn engine are `robot` actions, `session/reset`
+    and `POST /api/message`'s one `submit`\"" (task 114 Part D amended the rule
+    on Ryan's word). One submit, in the message handler, and still no abort:
+    the console can hand the engine a turn of his and can never cut one."""
     import inspect
 
     from brain.console import api as apimod
 
     source = inspect.getsource(apimod)
     assert "await api.engine" not in source
-    assert ".submit(" not in source and ".abort(" not in source
+    assert ".abort(" not in source
+    assert source.count(".submit(") == 1, "a second way into the engine"
+    handler = source.split('@router.post("/message"', 1)[1].split("@router.", 1)[0]
+    assert "await engine.submit(turn)" in handler
+    # Read off the CALL, not the handler's text: the docstring names both
+    # values, and a substring test passed with the call's `via` mutated to
+    # "voice" (task 114 Part D's audit).
+    call = re.search(r"Turn\((.*?)\)\n", handler, re.S)
+    assert call, "the handler builds no Turn"
+    assert 'trigger="web"' in call.group(1) and 'via="web"' in call.group(1), call.group(1)
 
 
 def test_rule_3_no_engine_endpoint_is_reachable_through_the_console(app, client) -> None:
@@ -1779,3 +1793,93 @@ def test_the_contract_promises_object_bearing_resolves_a_person(
     assert body["object_id"] == "id:Ryan"
     assert body["instance_id"] == "450ed9"
     assert body["yaw_deg"] is not None
+
+
+# ------------------------------------------ task 114 Part D: the chat panel's send
+
+
+class _Engine:
+    """The one method `POST /api/message` calls, recording what it was given."""
+
+    def __init__(self, run_id: str | None = "run-web-1", admission: str = "run_now") -> None:
+        from brain.turn.states import Admission
+
+        self.turns: list[Any] = []
+        self.run_id = run_id
+        self.admission = Admission(admission)
+
+    async def submit(self, turn: Any) -> tuple[str | None, Any]:
+        self.turns.append(turn)
+        return self.run_id, self.admission
+
+
+def test_a_message_is_a_web_turn_submitted_like_the_robots_own(app, client,
+                                                                seeded: Store) -> None:
+    engine = _Engine()
+    app.state.console.engine = engine
+    before = len(seeded.query("ledger", where={"source": "console"}, limit=1000))
+    response = client.post("/api/message", headers=auth(),
+                           json={"text": "  what can you see?  ", "client_msg_id": "c-1"})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body == {"run_id": "run-web-1", "admission": "run_now", "session": "reachy",
+                    "chars": 17, "client_msg_id": "c-1"}
+    (turn,) = engine.turns
+    assert turn.text == "what can you see?", "trimmed, otherwise his words as typed"
+    assert (turn.trigger, turn.via, turn.session_id) == ("web", "web", "reachy")
+    assert turn.client_msg_id == "c-1"
+    rows = seeded.query("ledger", where={"source": "console"}, order="id asc", limit=1000)
+    assert len(rows) - before == 1, "rule 4: one ledger row for the write"
+    row = rows[-1]["json"]
+    assert row["event"] == "message" and row["chars"] == 17 and row["run_id"] == "run-web-1"
+    # The words never reach the console's ledger row, under any key.
+    assert "what can you see" not in json.dumps(row)
+
+
+def test_a_dropped_message_answers_with_no_run(app, client) -> None:
+    app.state.console.engine = _Engine(run_id=None, admission="dropped")
+    body = client.post("/api/message", headers=auth(), json={"text": "hello"}).json()
+    assert body["run_id"] is None and body["admission"] == "dropped"
+
+
+@pytest.mark.parametrize("payload", [
+    {}, {"text": ""}, {"text": "   "}, {"text": 7}, {"text": "x" * 2001},
+    {"text": "hi", "client_msg_id": ""}, {"text": "hi", "client_msg_id": "x" * 65},
+    {"text": "hi", "client_msg_id": 3},
+])
+def test_a_malformed_message_is_refused_before_the_engine_sees_it(app, client,
+                                                                   payload) -> None:
+    engine = _Engine()
+    app.state.console.engine = engine
+    response = client.post("/api/message", headers=auth(), json=payload)
+    assert response.status_code == 422, (payload, response.text)
+    assert engine.turns == [], "a refused message reached the engine"
+
+
+def test_the_longest_message_allowed_is_accepted(app, client) -> None:
+    engine = _Engine()
+    app.state.console.engine = engine
+    response = client.post("/api/message", headers=auth(), json={"text": "x" * 2000})
+    assert response.status_code == 200 and len(engine.turns) == 1
+
+
+def test_a_message_to_a_brain_with_no_engine_is_503_and_needs_the_token(client) -> None:
+    assert client.post("/api/message", json={"text": "hi"}).status_code == 401
+    response = client.post("/api/message", headers=auth(), json={"text": "hi"})
+    assert response.status_code == 503
+
+
+def test_the_consoles_own_faces_reads_are_not_counted_as_the_robots(app, client) -> None:
+    """`health.pulls.faces.json` is the robot's fetches: its zero means the Pi
+    is not pointed at this brain. The camera strip marks its reads
+    `?from=console`; an unmarked read is still counted, found or not."""
+    def total() -> int:
+        routes = app.state.console.pulls.snapshot()["routes"]
+        return routes["faces.json"]["pulls"]
+
+    before = total()
+    client.get("/api/perception/faces.json?from=console", headers=auth())
+    client.get("/api/perception/faces.json?from=console", headers=auth())
+    assert total() == before, "a console read was counted as the robot's"
+    client.get("/api/perception/faces.json", headers=auth())
+    assert total() == before + 1, "the robot's read was not counted"

@@ -1,0 +1,82 @@
+{
+ "home": {
+  "strips": 1,
+  "frameShown": true,
+  "faceBoxes": 2,
+  "labels": [
+   "pid 1",
+   "someone else"
+  ],
+  "caption": "frame 2s ago · 2 faces",
+  "radarFoot": "4 placed · 1 with a camera-only bearing, not placed · head -24.10°",
+  "radarPeople": 1,
+  "radarObjects": 3,
+  "cone": 1,
+  "dock": true,
+  "dockOpenOnArrival": false,
+  "hscroll": false,
+  "errors": []
+ },
+ "camera": {
+  "boxesThen": [
+   405.4472178912989,
+   784.5527821087011
+  ],
+  "boxesNow": [
+   414.2792619950762,
+   775.7207380049239
+  ],
+  "moved": true,
+  "radarNames": [
+   "mug",
+   "shelf",
+   "door",
+   "someone"
+  ],
+  "errors": []
+ },
+ "chat": {
+  "mine": 1,
+  "replies": 3,
+  "pendingLeft": 0,
+  "streamingLeft": 0,
+  "pinned": true,
+  "lastMeta": [
+   "you · web · 21:43:44",
+   "reachy · 21:43:45"
+  ],
+  "midway": {
+   "streaming": 1
+  },
+  "store": [
+   {
+    "role": "assistant",
+    "source": null,
+    "same": true
+   },
+   {
+    "role": "user",
+    "source": "web",
+    "same": true
+   }
+  ],
+  "chars": 36,
+  "ledgerMessageRow": {
+   "chars": 36,
+   "carriesText": false
+  },
+  "errors": []
+ },
+ "topbar": {
+  "mutedBefore": true,
+  "afterFirstClick": false,
+  "chipAfter": "mic live",
+  "afterSecondClick": true,
+  "volumeKnob": 55,
+  "volumeState": 55,
+  "volLabel": "55"
+ },
+ "phone": {
+  "hscroll": false
+ }
+}

@@ -121,7 +121,88 @@ if SEED:
 
 app = FastAPI()
 bus = EventBus()
-mount_console(app, store=store, token=TOKEN, session_id="reachy", bus=bus)
+
+# ---------------------------------------------------------------- task 114 D
+# LOOK_CAMERA=1: a live camera for the strip and the radar, and an engine for
+# the chat panel. The frame is a JPEG made by make_frame.mjs; faces.json is
+# rewritten every 0.25 s with two boxes drifting over the two faces in it (the
+# document the Pi reads, in the shape `api.read_faces_feed` checks); the head
+# pose is written by its real writer, `BodyTelemetry.pose`, sweeping +-25 deg;
+# and the engine writes real `turns` rows and publishes a streamed reply
+# through this bus, so the panel is exercised on the real SSE path.
+CAMERA = os.environ.get("LOOK_CAMERA", "0") == "1"
+extra = {}
+if CAMERA:
+    import asyncio, math as _m, threading, time as _t
+    from brain.body.telemetry import BodyTelemetry
+    from brain.row_keys import (ROOM_OBJECTS, ROOM_ROSTER, ROOM_STATE_KEY, ROSTER_HEAD_YAW_DEG,
+                                ROSTER_POSE_AGE_S, ROSTER_YAW_DEG, ROSTER_YAW_FRAME)
+    cam = d / "cam"; cam.mkdir()
+    frame = cam / "frame.jpg"
+    frame.write_bytes(pathlib.Path(os.environ["LOOK_FRAME"]).read_bytes())
+    faces = cam / "faces.json"
+    tele = BodyTelemetry(store)
+    state("room_now", {"ts": iso(0), "n_present": 1, "camera_ok": True, ROOM_ROSTER: [
+        {"key": "anon:1", "pid": "1", "identity": None, "in_view": True, "status": "identifying",
+         ROSTER_YAW_DEG: 18.0, ROSTER_YAW_FRAME: "body", ROSTER_HEAD_YAW_DEG: 10.0,
+         ROSTER_POSE_AGE_S: 0.1},
+        {"key": "anon:2", "pid": "2", "identity": None, "in_view": False, "status": "lost"}],
+        ROOM_OBJECTS: [
+        {"key": "obj:mug", "label": "mug", "confidence": 0.9, "bearing_rad": -0.3,
+         ROSTER_YAW_DEG: 27.2, ROSTER_YAW_FRAME: "body", ROSTER_HEAD_YAW_DEG: 10.0,
+         ROSTER_POSE_AGE_S: 0.2}]})
+    store.set("entities", "obj:shelf", {"kind": "object", "label": "shelf", "yaw": 0.4,
+              "body_yaw_deg": -70.0, "yaw_frame": "body", "head_yaw_deg": -47.0,
+              "pose_age_s": 0.3}, writer="c1-look")
+    store.set("entities", "obj:door", {"kind": "object", "label": "door", "yaw": 0.1,
+              "body_yaw_deg": 150.0, "yaw_frame": "body", "head_yaw_deg": 60.0,
+              "pose_age_s": 0.3}, writer="c1-look")
+
+    def camera_loop():
+        t0 = _t.time()
+        while True:
+            t = _t.time() - t0
+            dx = 12 * _m.sin(t / 2.0)
+            doc = {"ts": _t.time(), "camera": "new", "frame": {"w": 1280, "h": 720}, "faces": [
+                {"track_id": 1, "status": "identifying", "label": None, "pid": "1",
+                 "attentive": True, "bbox": [410 + dx, 190, 140, 176],
+                 "landmarks": [[450 + dx, 250], [510 + dx, 250], [480 + dx, 285],
+                               [455 + dx, 320], [505 + dx, 320]]},
+                {"track_id": 2, "status": "confirmed", "label": "someone else", "pid": "2",
+                 "attentive": False, "bbox": [780 - dx, 240, 110, 140], "landmarks": []}]}
+            tmp = cam / "faces.tmp"
+            tmp.write_text(json.dumps(doc)); tmp.replace(faces)
+            if int(t * 4) % 8 == 0:
+                os.utime(frame, None)
+                tele.pose({"yaw_deg": round(25 * _m.sin(t / 6.0), 2), "pitch_deg": -4.0,
+                           "moving": False})
+            _t.sleep(0.25)
+    threading.Thread(target=camera_loop, daemon=True).start()
+
+    class LookEngine:
+        """Writes the two turn rows and streams the reply, as a run would."""
+        n = 0
+        async def submit(self, turn):
+            from brain.turn.states import Admission
+            LookEngine.n += 1
+            run_id = f"look-run-{LookEngine.n}"
+            store.append("turns", {"session_id": "reachy", "role": "user", "text": turn.text,
+                                   "source": "web", "run_id": run_id}, writer="c1-look")
+            async def reply():
+                words = ("I can see a mug on the desk and someone by the shelf.").split(" ")
+                for i, w in enumerate(words):
+                    await asyncio.sleep(0.12)
+                    bus.publish("assistant_delta", {"type": "assistant_delta", "run_id": run_id,
+                                                    "seq": i, "text": w + " "})
+                store.append("turns", {"session_id": "reachy", "role": "assistant",
+                                       "text": " ".join(words), "run_id": run_id,
+                                       "speech_outcome": "spoken"}, writer="c1-look")
+                bus.publish("run_state", {"type": "run_state", "run_id": run_id, "state": "FINAL"})
+            asyncio.get_running_loop().create_task(reply())
+            return run_id, Admission.RUN_NOW
+    extra = {"frame_path": frame, "faces_path": faces, "engine": LookEngine()}
+
+mount_console(app, store=store, token=TOKEN, session_id="reachy", bus=bus, **extra)
 
 #: A local-only hook so the look harness can make the brain publish a real SSE
 #: event and watch which node flashes. It exists only in this throwaway server;
