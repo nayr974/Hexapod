@@ -1,0 +1,73 @@
+{
+ "room": {
+  "mode": "Home",
+  "tabs": [
+   "Organism",
+   "World",
+   "Perceive",
+   "Feel",
+   "Think",
+   "Act",
+   "Remember"
+  ],
+  "on": "World",
+  "hash": "#/room",
+  "map": true,
+  "strip": 1,
+  "personLinks": 4,
+  "inlinePerson": false
+ },
+ "person": {
+  "cards": [
+   "not yet introduced",
+   "Where",
+   "Who",
+   "Face bank",
+   "Also this person",
+   "Why this pid",
+   "Wakes",
+   "Story",
+   "Raw"
+  ],
+  "pictures": 2
+ },
+ "personNamed": {
+  "pictures": 0
+ },
+ "robot": {
+  "cards": [
+   "Units",
+   "Mute and volume",
+   "Not built here"
+  ],
+  "buttons": 15,
+  "volumeInputs": 1
+ },
+ "live": {
+  "mode": "Live",
+  "tabs": [
+   "Overview",
+   "Transcript",
+   "Prompt",
+   "Ledgers"
+  ],
+  "on": "Transcript",
+  "bubbles": 2
+ },
+ "home": {
+  "mode": "Home",
+  "tabs": [
+   "Organism",
+   "World",
+   "Perceive",
+   "Feel",
+   "Think",
+   "Act",
+   "Remember"
+  ],
+  "on": "Organism"
+ },
+ "paused": 0,
+ "resumed": 2,
+ "errors": []
+}

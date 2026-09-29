@@ -1,0 +1,1679 @@
+{
+ "seeded": {
+  "home": {
+   "title": "The organism",
+   "errs": [],
+   "wires": 13,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [],
+   "blocks": 34,
+   "blocksLoading": 0,
+   "leafnav": [],
+   "cards": [
+    "The organism",
+    "Quiet"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element.",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+   ]
+  },
+  "world": {
+   "title": "World",
+   "errs": [],
+   "wires": 10,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "World"
+   ],
+   "blocks": 3,
+   "blocksLoading": 0,
+   "leafnav": [],
+   "cards": [
+    "World"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "perceive": {
+   "title": "Perceive",
+   "errs": [],
+   "wires": 11,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Perceive"
+   ],
+   "blocks": 4,
+   "blocksLoading": 0,
+   "leafnav": [],
+   "cards": [
+    "Perceive"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element.",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+   ]
+  },
+  "feel": {
+   "title": "Feel",
+   "errs": [],
+   "wires": 13,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Feel"
+   ],
+   "blocks": 6,
+   "blocksLoading": 0,
+   "leafnav": [],
+   "cards": [
+    "Feel"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "think": {
+   "title": "Think",
+   "errs": [],
+   "wires": 16,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Think"
+   ],
+   "blocks": 9,
+   "blocksLoading": 0,
+   "leafnav": [],
+   "cards": [
+    "Think"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element.",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+   ]
+  },
+  "act": {
+   "title": "Act",
+   "errs": [],
+   "wires": 16,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Act"
+   ],
+   "blocks": 9,
+   "blocksLoading": 0,
+   "leafnav": [],
+   "cards": [
+    "Act"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element.",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ]
+  },
+  "remember": {
+   "title": "Remember",
+   "errs": [],
+   "wires": 10,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Remember"
+   ],
+   "blocks": 3,
+   "blocksLoading": 0,
+   "leafnav": [],
+   "cards": [
+    "Remember"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "world/room": {
+   "title": "World › Room",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "World"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ World",
+    "Room",
+    "Objects",
+    "People"
+   ],
+   "cards": [
+    "World › Room",
+    "The camera",
+    "The room now",
+    "Objects",
+    "Recent events"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element.",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+   ]
+  },
+  "world/objects": {
+   "title": "World › Objects",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "World"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ World",
+    "Room",
+    "Objects",
+    "People"
+   ],
+   "cards": [
+    "World › Objects"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "world/obj/obj:mug": {
+   "title": "mug",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "World"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [],
+   "cards": [
+    "mug",
+    "Reading",
+    "What a look would be told",
+    "Raw"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "world/person/anon:1": {
+   "title": "someone",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "World"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [],
+   "cards": [
+    "someone",
+    "Where",
+    "Who",
+    "Face bank",
+    "Also this person",
+    "Why this pid",
+    "Wakes",
+    "Story",
+    "Raw"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "perceive/camera": {
+   "title": "The camera, live",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Perceive"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Perceive",
+    "Camera",
+    "Describes",
+    "Hearing",
+    "Faults"
+   ],
+   "cards": [
+    "The camera, live",
+    "Around the robot",
+    "Perceive › Camera"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element.",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+   ]
+  },
+  "perceive/faults": {
+   "title": "The perception fault line",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Perceive"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Perceive",
+    "Camera",
+    "Describes",
+    "Hearing",
+    "Faults"
+   ],
+   "cards": [
+    "The perception fault line"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "perceive/hearing": {
+   "title": "Perceive › Hearing",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Perceive"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Perceive",
+    "Camera",
+    "Describes",
+    "Hearing",
+    "Faults"
+   ],
+   "cards": [
+    "Perceive › Hearing"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "feel/mood-now": {
+   "title": "Feel › Mood now",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Feel"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Feel",
+    "Mood now",
+    "Valence",
+    "Arousal",
+    "Drives",
+    "Rest",
+    "Opinions"
+   ],
+   "cards": [
+    "Feel › Mood now",
+    "Affect history"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "feel/drives": {
+   "title": "Feel › Drives",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Feel"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Feel",
+    "Mood now",
+    "Valence",
+    "Arousal",
+    "Drives",
+    "Rest",
+    "Opinions"
+   ],
+   "cards": [
+    "Feel › Drives"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "feel/opinions": {
+   "title": "opinions",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Feel"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Feel",
+    "Mood now",
+    "Valence",
+    "Arousal",
+    "Drives",
+    "Rest",
+    "Opinions"
+   ],
+   "cards": [
+    "opinions"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "think/decisions": {
+   "title": "Route and intentions",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Think"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Think",
+    "Decisions",
+    "What it was told",
+    "Domains",
+    "Rhythm",
+    "Curiosities",
+    "Reverie",
+    "Rhythm row",
+    "Preoccupation",
+    "Intentions"
+   ],
+   "cards": [
+    "Route and intentions"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "think/what-it-was-told": {
+   "title": "Turns",
+   "errs": [
+    "503 this brain has no context assembler, so no prompt has been assembled — {\n \"why\": \"the console was mounted without a brain, or the brain builds no prompts (B"
+   ],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Think"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Think",
+    "Decisions",
+    "What it was told",
+    "Domains",
+    "Rhythm",
+    "Curiosities",
+    "Reverie",
+    "Rhythm row",
+    "Preoccupation",
+    "Intentions"
+   ],
+   "cards": [
+    "Turns",
+    "This prompt",
+    "Scene — what the camera saw",
+    "System message",
+    "The turn (the user message)"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element.",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+   ]
+  },
+  "think/rhythm": {
+   "title": "Think › Rhythm",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Think"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Think",
+    "Decisions",
+    "What it was told",
+    "Domains",
+    "Rhythm",
+    "Curiosities",
+    "Reverie",
+    "Rhythm row",
+    "Preoccupation",
+    "Intentions"
+   ],
+   "cards": [
+    "Think › Rhythm"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "think/reverie-arms": {
+   "title": "Think › Reverie",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Think"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Think",
+    "Decisions",
+    "What it was told",
+    "Domains",
+    "Rhythm",
+    "Curiosities",
+    "Reverie",
+    "Rhythm row",
+    "Preoccupation",
+    "Intentions"
+   ],
+   "cards": [
+    "Think › Reverie"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "think/preoccupation-row": {
+   "title": "Think › Preoccupation",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Think"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Think",
+    "Decisions",
+    "What it was told",
+    "Domains",
+    "Rhythm",
+    "Curiosities",
+    "Reverie",
+    "Rhythm row",
+    "Preoccupation",
+    "Intentions"
+   ],
+   "cards": [
+    "Think › Preoccupation"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element.",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ]
+  },
+  "think/preoccupation": {
+   "title": "preoccupation",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Think"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [],
+   "cards": [
+    "preoccupation"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "act/conversation": {
+   "title": "Stream",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Act"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Act",
+    "Conversation",
+    "Speech today",
+    "Runs",
+    "First sound",
+    "Mute",
+    "Body pose",
+    "Time to first token",
+    "Total run time",
+    "Where the time went"
+   ],
+   "cards": [
+    "Stream",
+    "Transcript",
+    "Runs",
+    "Gate trace",
+    "Events"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "act/speech-today": {
+   "title": "A day's speech",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Act"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Act",
+    "Conversation",
+    "Speech today",
+    "Runs",
+    "First sound",
+    "Mute",
+    "Body pose",
+    "Time to first token",
+    "Total run time",
+    "Where the time went"
+   ],
+   "cards": [
+    "A day's speech"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "act/runs": {
+   "title": "Act › Runs",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Act"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Act",
+    "Conversation",
+    "Speech today",
+    "Runs",
+    "First sound",
+    "Mute",
+    "Body pose",
+    "Time to first token",
+    "Total run time",
+    "Where the time went"
+   ],
+   "cards": [
+    "Act › Runs"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "act/first-sound": {
+   "title": "Act › First sound",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Act"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Act",
+    "Conversation",
+    "Speech today",
+    "Runs",
+    "First sound",
+    "Mute",
+    "Body pose",
+    "Time to first token",
+    "Total run time",
+    "Where the time went"
+   ],
+   "cards": [
+    "Act › First sound"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "remember/becoming": {
+   "title": "Remember › Becoming",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Remember"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Remember",
+    "Becoming",
+    "Episodes",
+    "People"
+   ],
+   "cards": [
+    "Remember › Becoming",
+    "Nights"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "phone:home": {
+   "horizontalScroll": false,
+   "scrollWidth": 390
+  },
+  "phone:think": {
+   "horizontalScroll": false,
+   "scrollWidth": 390
+  },
+  "phone:think/decisions": {
+   "horizontalScroll": false,
+   "scrollWidth": 390
+  }
+ },
+ "pulses": {
+  "heard (voice user_message)": {
+   "status": 200,
+   "maxDots": 1,
+   "classes": {
+    "pd in": 37
+   }
+  },
+  "a run answers (first delta)": {
+   "status": 200,
+   "maxDots": 2,
+   "classes": {
+    "pd ": 36
+   }
+  },
+  "speech out (second delta)": {
+   "status": 200,
+   "maxDots": 1,
+   "classes": {
+    "pd out": 35
+   }
+  },
+  "kept (turn)": {
+   "status": 200,
+   "maxDots": 1,
+   "classes": {
+    "pd keep": 18
+   }
+  },
+  "tool call": {
+   "status": 200,
+   "maxDots": 1,
+   "classes": {
+    "pd ": 18
+   }
+  },
+  "job (no flow)": {
+   "status": 200,
+   "maxDots": 0,
+   "classes": {}
+  }
+ },
+ "empty": {
+  "home": {
+   "title": "The organism",
+   "errs": [],
+   "wires": 13,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [],
+   "blocks": 34,
+   "blocksLoading": 0,
+   "leafnav": [],
+   "cards": [
+    "The organism",
+    "Quiet"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element.",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+   ]
+  },
+  "world": {
+   "title": "World",
+   "errs": [],
+   "wires": 10,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "World"
+   ],
+   "blocks": 3,
+   "blocksLoading": 0,
+   "leafnav": [],
+   "cards": [
+    "World"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "perceive": {
+   "title": "Perceive",
+   "errs": [],
+   "wires": 11,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Perceive"
+   ],
+   "blocks": 4,
+   "blocksLoading": 0,
+   "leafnav": [],
+   "cards": [
+    "Perceive"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element.",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+   ]
+  },
+  "feel": {
+   "title": "Feel",
+   "errs": [],
+   "wires": 13,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Feel"
+   ],
+   "blocks": 6,
+   "blocksLoading": 0,
+   "leafnav": [],
+   "cards": [
+    "Feel"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "think": {
+   "title": "Think",
+   "errs": [],
+   "wires": 16,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Think"
+   ],
+   "blocks": 9,
+   "blocksLoading": 0,
+   "leafnav": [],
+   "cards": [
+    "Think"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element.",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+   ]
+  },
+  "act": {
+   "title": "Act",
+   "errs": [],
+   "wires": 16,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Act"
+   ],
+   "blocks": 9,
+   "blocksLoading": 0,
+   "leafnav": [],
+   "cards": [
+    "Act"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element.",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ]
+  },
+  "remember": {
+   "title": "Remember",
+   "errs": [],
+   "wires": 10,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Remember"
+   ],
+   "blocks": 3,
+   "blocksLoading": 0,
+   "leafnav": [],
+   "cards": [
+    "Remember"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "world/room": {
+   "title": "World › Room",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "World"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ World",
+    "Room",
+    "Objects",
+    "People"
+   ],
+   "cards": [
+    "World › Room",
+    "The camera",
+    "The room now",
+    "Objects",
+    "Recent events"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element.",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+   ]
+  },
+  "world/objects": {
+   "title": "World › Objects",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "World"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ World",
+    "Room",
+    "Objects",
+    "People"
+   ],
+   "cards": [
+    "World › Objects"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "world/obj/obj:mug": {
+   "title": "obj:mug",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "World"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [],
+   "cards": [
+    "obj:mug"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element.",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ]
+  },
+  "world/person/anon:1": {
+   "title": "not yet introduced",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "World"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [],
+   "cards": [
+    "not yet introduced",
+    "Raw"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "perceive/camera": {
+   "title": "The camera, live",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Perceive"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Perceive",
+    "Camera",
+    "Describes",
+    "Hearing",
+    "Faults"
+   ],
+   "cards": [
+    "The camera, live",
+    "Around the robot",
+    "Perceive › Camera"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element.",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+   ]
+  },
+  "perceive/faults": {
+   "title": "The perception fault line",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Perceive"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Perceive",
+    "Camera",
+    "Describes",
+    "Hearing",
+    "Faults"
+   ],
+   "cards": [
+    "The perception fault line"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "perceive/hearing": {
+   "title": "Perceive › Hearing",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Perceive"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Perceive",
+    "Camera",
+    "Describes",
+    "Hearing",
+    "Faults"
+   ],
+   "cards": [
+    "Perceive › Hearing"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "feel/mood-now": {
+   "title": "Feel › Mood now",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Feel"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Feel",
+    "Mood now",
+    "Valence",
+    "Arousal",
+    "Drives",
+    "Rest",
+    "Opinions"
+   ],
+   "cards": [
+    "Feel › Mood now",
+    "Affect history"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element.",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ]
+  },
+  "feel/drives": {
+   "title": "Feel › Drives",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Feel"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Feel",
+    "Mood now",
+    "Valence",
+    "Arousal",
+    "Drives",
+    "Rest",
+    "Opinions"
+   ],
+   "cards": [
+    "Feel › Drives"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element.",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ]
+  },
+  "feel/opinions": {
+   "title": "opinions",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Feel"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Feel",
+    "Mood now",
+    "Valence",
+    "Arousal",
+    "Drives",
+    "Rest",
+    "Opinions"
+   ],
+   "cards": [
+    "opinions"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "think/decisions": {
+   "title": "Route and intentions",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Think"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Think",
+    "Decisions",
+    "What it was told",
+    "Domains",
+    "Rhythm",
+    "Curiosities",
+    "Reverie",
+    "Rhythm row",
+    "Preoccupation",
+    "Intentions"
+   ],
+   "cards": [
+    "Route and intentions"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "think/what-it-was-told": {
+   "title": "Turns",
+   "errs": [
+    "503 this brain has no context assembler, so no prompt has been assembled — {\n \"why\": \"the console was mounted without a brain, or the brain builds no prompts (B"
+   ],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Think"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Think",
+    "Decisions",
+    "What it was told",
+    "Domains",
+    "Rhythm",
+    "Curiosities",
+    "Reverie",
+    "Rhythm row",
+    "Preoccupation",
+    "Intentions"
+   ],
+   "cards": [
+    "Turns",
+    "This prompt",
+    "Scene — what the camera saw",
+    "System message",
+    "The turn (the user message)"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element.",
+    "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+   ]
+  },
+  "think/rhythm": {
+   "title": "Think › Rhythm",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Think"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Think",
+    "Decisions",
+    "What it was told",
+    "Domains",
+    "Rhythm",
+    "Curiosities",
+    "Reverie",
+    "Rhythm row",
+    "Preoccupation",
+    "Intentions"
+   ],
+   "cards": [
+    "Think › Rhythm"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "think/reverie-arms": {
+   "title": "Think › Reverie",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Think"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Think",
+    "Decisions",
+    "What it was told",
+    "Domains",
+    "Rhythm",
+    "Curiosities",
+    "Reverie",
+    "Rhythm row",
+    "Preoccupation",
+    "Intentions"
+   ],
+   "cards": [
+    "Think › Reverie"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "think/preoccupation-row": {
+   "title": "Think › Preoccupation",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Think"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Think",
+    "Decisions",
+    "What it was told",
+    "Domains",
+    "Rhythm",
+    "Curiosities",
+    "Reverie",
+    "Rhythm row",
+    "Preoccupation",
+    "Intentions"
+   ],
+   "cards": [
+    "Think › Preoccupation"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element.",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ]
+  },
+  "think/preoccupation": {
+   "title": "preoccupation",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Think"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [],
+   "cards": [
+    "preoccupation"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "act/conversation": {
+   "title": "Stream",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Act"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Act",
+    "Conversation",
+    "Speech today",
+    "Runs",
+    "First sound",
+    "Mute",
+    "Body pose",
+    "Time to first token",
+    "Total run time",
+    "Where the time went"
+   ],
+   "cards": [
+    "Stream",
+    "Transcript",
+    "Runs",
+    "Gate trace",
+    "Events"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "act/speech-today": {
+   "title": "A day's speech",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Act"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Act",
+    "Conversation",
+    "Speech today",
+    "Runs",
+    "First sound",
+    "Mute",
+    "Body pose",
+    "Time to first token",
+    "Total run time",
+    "Where the time went"
+   ],
+   "cards": [
+    "A day's speech"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "act/runs": {
+   "title": "Act › Runs",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Act"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Act",
+    "Conversation",
+    "Speech today",
+    "Runs",
+    "First sound",
+    "Mute",
+    "Body pose",
+    "Time to first token",
+    "Total run time",
+    "Where the time went"
+   ],
+   "cards": [
+    "Act › Runs"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "act/first-sound": {
+   "title": "Act › First sound",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Act"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Act",
+    "Conversation",
+    "Speech today",
+    "Runs",
+    "First sound",
+    "Mute",
+    "Body pose",
+    "Time to first token",
+    "Total run time",
+    "Where the time went"
+   ],
+   "cards": [
+    "Act › First sound"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+   ]
+  },
+  "remember/becoming": {
+   "title": "Remember › Becoming",
+   "errs": [],
+   "wires": 7,
+   "flowWires": 7,
+   "nodes": 6,
+   "active": [
+    "Remember"
+   ],
+   "blocks": 0,
+   "blocksLoading": 0,
+   "leafnav": [
+    "↑ Remember",
+    "Becoming",
+    "Episodes",
+    "People"
+   ],
+   "cards": [
+    "Remember › Becoming",
+    "Nights"
+   ],
+   "horizontalScroll": false,
+   "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element.",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ]
+  },
+  "phone:home": {
+   "horizontalScroll": false,
+   "scrollWidth": 390
+  },
+  "phone:think": {
+   "horizontalScroll": false,
+   "scrollWidth": 390
+  },
+  "phone:think/decisions": {
+   "horizontalScroll": false,
+   "scrollWidth": 390
+  }
+ }
+}

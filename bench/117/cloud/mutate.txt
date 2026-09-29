@@ -1,0 +1,17 @@
+baseline tests/contract/test_console_spa.py: 68 tests, 0 not passing
+caught      test_every_poll_honours_pause_and_a_hidden_tab  <- 'index.html: if (!hub.paused && !document.hidden) fn();'
+caught      test_every_poll_honours_pause_and_a_hidden_tab  <- 'index.html:   const stopLoad = every(10000, load);'
+caught      test_the_chat_panel_sends_web_turns_and_draws_from_rows  <- 'index.html:         if (rows.has(row.id)) return;\\n'
+caught      test_one_transcript_draws_both_the_panel_and_live  <- 'index.html:       if (opts.chips) offs.push(stream.on("frame"'
+caught      test_one_transcript_draws_both_the_panel_and_live  <- 'index.html:   const tx = transcript(turnsBox, { detail: true }'
+caught      test_a_person_has_one_page_and_it_is_the_organisms  <- 'index.html:           el("a", { href: "#/world/person/" + enco'
+caught      test_a_person_has_one_page_and_it_is_the_organisms  <- 'index.html:     if (p.pid && !p.name) {\\n      mint.appendChild'
+caught      test_the_people_page_asks_for_a_picture_only_of_someone_unnamed  <- 'index.html:     img.addEventListener("load", () => URL.revokeO'
+caught      test_the_controls_and_the_schedules_live_in_settings_and_nowhere_else  <- 'index.html:     fill(units, unitsTable(h.units));'
+caught      test_the_controls_and_the_schedules_live_in_settings_and_nowhere_else  <- 'index.html:     el("p", { class: "note" }, "The mic switch and'
+caught      test_a_domains_page_is_reached_from_the_organism_and_old_links_still_land  <- 'index.html:   const mine = VIEWS.filter(v => v.mode === mode &'
+caught      test_a_domains_page_is_reached_from_the_organism_and_old_links_still_land  <- 'index.html:   if (home && home.view) { v = home.view; path = h'
+caught      test_a_domains_page_is_reached_from_the_organism_and_old_links_still_land  <- 'index.html: VIEWS.push({ id: "faults", mode: "home", nav: fals'
+caught      test_the_not_yet_view_is_retired_and_its_items_are_named_in_settings  <- 'index.html:       dt("speaker relabel"),'
+caught      test_the_volume_box_shows_the_knobs_own_default_before_it_reads_one  <- 'index.html:     const r = await api("/api/robot/volume", { met'
+15 mutants, 15 caught, 0 not

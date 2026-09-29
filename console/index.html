@@ -112,8 +112,6 @@ input[type=number]{width:8rem} input[type=text],input[type=password]{width:14rem
 .hidden{display:none !important}
 .kv{display:grid;grid-template-columns:max-content 1fr;gap:.15rem .8rem;font-size:12.5px}
 .kv dt{color:var(--dim)} .kv dd{margin:0;font-family:var(--mono);word-break:break-word}
-.notyet li{margin-bottom:.5rem}
-.notyet code{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:0 .3rem}
 /* Task 33 Part C. The thumbnail is capped in CSS as well as at the route:
    the route refuses an image larger than the faces feed's frame, and this
    keeps whatever it does serve inside the card on a narrow window. */
@@ -370,6 +368,7 @@ a.oblk .livebit .radar{max-width:9.5rem;margin:0 auto}
 #chathead button{padding:.1rem .45rem;font-size:12px}
 #chathead button.on{border-color:var(--accent);color:var(--accent)}
 #chatlog{overflow-y:auto;padding:.4rem .6rem;flex:1;min-height:9rem}
+.scroll.tx{padding:.2rem .3rem}
 #chatform{display:flex;gap:.35rem;padding:.45rem;border-top:1px solid var(--line)}
 #chatform input{flex:1;width:auto;min-width:0}
 .msg{margin:.35rem 0}
@@ -387,6 +386,9 @@ a.oblk .livebit .radar{max-width:9.5rem;margin:0 auto}
 .pcard{border:1px solid var(--line);border-radius:8px;padding:.6rem;background:var(--panel2)}
 .pcard .pic{aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:#07090d;border-radius:6px;overflow:hidden;margin-bottom:.4rem;font-size:12px}
 .pcard .pic img{width:100%;height:100%;object-fit:cover}
+.pcard .pic figure{margin:0;width:100%;height:100%}
+figure.mint{margin:0 .6rem .4rem 0;display:inline-block;vertical-align:top}
+figure.mint img{max-width:18rem;max-height:14rem;border-radius:6px;display:block}
 .pcard input{min-width:0;flex:1}
 .cols2{display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:1rem}
 .mchip.bad{color:var(--bad)} .mchip.wake{color:var(--warn)} .mchip.dim{color:var(--dim2)}
@@ -579,7 +581,10 @@ $("#lock").addEventListener("click", () => { dropTok(); showGate("Locked. The to
 // puts it in location, history or the DOM.
 const stream = {
   es: null, last: 0, hello: null, state: "off", handlers: {},
-  on(name, fn) { (this.handlers[name] = this.handlers[name] || []).push(fn); },
+  on(name, fn) {
+    (this.handlers[name] = this.handlers[name] || []).push(fn);
+    return () => { this.handlers[name] = (this.handlers[name] || []).filter(f => f !== fn); };
+  },
   emit(name, ev) { for (const fn of (this.handlers[name] || [])) { try { fn(ev); } catch (e) { console.error(e); } } },
   start() {
     if (this.es || !tok()) return;
@@ -642,8 +647,8 @@ const hub = {
     if (b) {
       b.classList.toggle("on", this.paused);
       b.textContent = this.paused ? "paused" : "pause";
-      b.title = this.paused ? "Resume the shared overview poll"
-                            : "Pause the shared overview poll";
+      b.title = this.paused ? "Resume every poll on the page"
+                            : "Pause every poll on the page (the stream stays open)";
     }
     if (this.paused) this.sleep(); else this.wake(0);
     // Tell the subscribers. Without this the page keeps whatever it last said
@@ -697,6 +702,17 @@ function strip(o) {
 }
 $("#pause").addEventListener("click", () => hub.setPaused(!hub.paused));
 
+//: EVERY POLL ON THE PAGE GOES THROUGH HERE (task 117). Six views used to own a
+//: bare `setInterval` each, and only the shared store above honoured the Pause
+//: button, so Overview, Robot, Health and Room went on polling behind a page
+//: that said it was paused, and in a tab nobody was looking at. `fn` is skipped,
+//: not queued, while paused or hidden; the next tick after either lifts runs it.
+//: Returns the stop function a view hands back to the router.
+function every(ms, fn) {
+  const t = setInterval(() => { if (!hub.paused && !document.hidden) fn(); }, ms);
+  return () => clearInterval(t);
+}
+
 // ----------------------------------------------------------------- the router
 // Three modes (A.1: "One page"), ONE address space. `#/<view>` is the whole
 // address and the mode is DERIVED from the view rather than stored beside it,
@@ -726,10 +742,24 @@ function viewFor(hash) {
   return VIEWS.find(x => x.id === want)
       || VIEWS.find(x => x.id === HOME_VIEW) || VIEWS[0];
 }
+//: TASK 117: a view that is a domain's page (`nav: false`) is drawn AS that
+//: page, under the map, whichever address reached it: `#/room` is `#/world/room`
+//: without the address bar being rewritten, so every link and bookmark made
+//: while Room was a Live tab still lands, and lands on the organism.
+function homeOf(v) {
+  if (!v || v.nav !== false || typeof DOMAINS === "undefined") return null;
+  for (const d of DOMAINS) {
+    const s = sectionsOf(d.id).find(x => x.sec.view === v.id);
+    if (s) return { view: VIEWS.find(x => x.id === d.id), path: [s.slug] };
+  }
+  return null;
+}
 function navFor(mode) {
   const n = $("#nav");
   n.textContent = "";
-  const mine = VIEWS.filter(v => v.mode === mode);
+  //: `nav: false` is a page of a domain (task 117): it is reached from its
+  //: section on the organism, not from a second tab in another mode.
+  const mine = VIEWS.filter(v => v.mode === mode && v.nav !== false);
   // A mode with one page needs no page list. Home has one page until C.2 puts
   // the six domain pages beside the map.
   if (mine.length < 2) return;
@@ -740,7 +770,10 @@ function navFor(mode) {
   }
 }
 function route() {
-  const v = viewFor(location.hash);
+  let v = viewFor(location.hash);
+  let path = parseHash(location.hash).path;
+  const home = homeOf(v);
+  if (home && home.view) { v = home.view; path = home.path.concat(path); }
   if (mode !== v.mode) { mode = v.mode; navFor(mode); }
   for (const b of document.querySelectorAll("#modes button")) b.classList.toggle("on", b.dataset.mode === v.mode);
   for (const a of document.querySelectorAll("#nav a")) a.classList.toggle("on", a.dataset.id === v.id);
@@ -748,7 +781,7 @@ function route() {
   root.textContent = "";
   if (current && current.stop) { try { current.stop(); } catch (e) {} }
   current = null;
-  try { current = v.render(root, parseHash(location.hash).path) || null; }
+  try { current = v.render(root, path) || null; }
   catch (e) { root.appendChild(el("div", { class: "err" }, String(e))); }
 }
 let current = null;
@@ -1156,7 +1189,7 @@ function glances(blocks, changed) {
     if (setGlance(slow[i], err ? glanceErr(err) : glanceOf(slow[i].s.sec, data))) changed(slow[i]);
   });
   refresh();
-  const timer = setInterval(() => { if (!hub.paused) refresh(); }, GLANCE_EVERY_MS);
+  const stopTimer = every(GLANCE_EVERY_MS, refresh);
   return {
     draw(o) {
       for (const b of blocks) {
@@ -1167,7 +1200,7 @@ function glances(blocks, changed) {
       }
     },
     stop() {
-      live = false; clearInterval(timer);
+      live = false; stopTimer();
       for (const m of mounted) { try { if (m && m.stop) m.stop(); } catch (e) {} }
     }
   };
@@ -1338,7 +1371,7 @@ function underMap(domain, root, draw) {
   return { stop() { org.stop(); if (inner && inner.stop) inner.stop(); } };
 }
 
-VIEWS.push({ id: "home", mode: "home", label: "Map", render(root) {
+VIEWS.push({ id: "home", mode: "home", label: "Organism", render(root) {
   const lanes = {}, blocks = [];
   for (const n of NODES) {
     const col = el("div", { class: "ocol" },
@@ -2444,6 +2477,9 @@ function personPage(key, root) {
       ["first seen", p.first_seen ? ago(p.first_seen) : null],
       ["seen", p.last_seen_age_s === null ? null : agoS(p.last_seen_age_s)],
     ]));
+    if (p.provisional) who.appendChild(el("p", { class: "note" },
+      "Unconfirmed: the robot has heard the name " + p.provisional + " for this "
+      + "person and has not confirmed it. It is not a label."));
     box.appendChild(who);
 
     const bank = p.bank || {};
@@ -2522,7 +2558,34 @@ function personPage(key, root) {
           + "\u2014 the shape a picture on a wall has."));
       }
     }
+    // TASK 35 PART D, moved here from the Room view by task 117: what the
+    // camera saw when this pid was minted. Only for a row with no name; a named
+    // person's crops are dropped by the tick and refused by the route (403).
+    if (p.pid && !p.name) {
+      mint.appendChild(el("h3", null, "what the camera saw"));
+      mint.appendChild(el("div", { class: "shot" },
+        mintPicture(p.pid, "face"), mintPicture(p.pid, "frame")));
+      mint.appendChild(el("p", { class: "note dim2" }, "Written on the mint and dropped when "
+        + "the pid resolves to a person or its ledger row expires; the archive is bounded, "
+        + "so an old pid may have no picture."));
+    }
     box.appendChild(mint);
+
+    // The wakes this person raised, delivered, or that enrolled them (the Room
+    // view's table until task 117; the route has always served it here).
+    const w = p.wakes || {};
+    const wakes = card("Wakes");
+    wakes.appendChild(kpis([["delivered", w.delivered_count], ["of which spoke", w.spoke_count]]));
+    wakes.appendChild(table(["at", "event", "kind / outcome", "spoke", "why", "run"],
+      [].concat(w.delivered || [], w.raised || [], w.enrolment || [])
+        .sort((a, b) => (b.id || 0) - (a.id || 0)),
+      (x, col) => col === "at" ? el("td", { class: "mono dim" }, clock(x.at || x.at_ts))
+        : col === "event" ? el("td", { class: "mono" }, num(x.event))
+        : col === "kind / outcome" ? el("td", { class: "mono" }, num(x.kind || x.outcome))
+        : col === "spoke" ? el("td", null, x.spoke === undefined ? "-" : badge(String(x.spoke), x.spoke ? "ok" : ""))
+        : col === "why" ? el("td", { class: "wrap" }, num(x.why || x.why_not || x.tool_status))
+        : el("td", { class: "mono dim2" }, num(x.run_id))));
+    box.appendChild(wakes);
 
     // THE STORY, which since task 111 can see across the `tr:` -> `anon:` rung:
     // `person.key_migrated` carries `was_key` and the join is on it.
@@ -2696,6 +2759,46 @@ for (const spec of DOMAINS) {
 }
 
 // ============================================================ 1. OVERVIEW
+//: TASK 117: the units table and the brain tiles, ONE each. Overview (a
+//: reading), Robot (the same table with the start / stop / restart buttons) and
+//: Health (the tiles above its probe bodies) drew three versions between them.
+function unitsTable(units, opts) {
+  opts = opts || {};
+  const cols = ["unit", "state", "sub", "pid", "restarts", "since", "health", "ms"]
+    .concat(opts.actions ? ["action"] : []);
+  return table(cols, units || [], (u, c) => {
+    if (c === "unit") return el("td", null, el("strong", null, u.name), el("div", { class: "dim2 mono" }, u.unit));
+    if (c === "state") return el("td", null, badge(u.state || "?", u.state === "active" ? "ok" : u.state === "failed" ? "bad" : "warn"));
+    if (c === "sub") return el("td", { class: "dim" }, u.sub_state || "-");
+    if (c === "pid") return el("td", { class: "mono" }, num(u.main_pid));
+    if (c === "restarts") return el("td", { class: "mono" }, num(u.restarts));
+    if (c === "since") return el("td", { class: "dim" }, u.since ? ago(u.since) : "-");
+    if (c === "health") return el("td", null, u.health
+      ? badge(u.health.ok ? "200" : (u.health.status || u.health.error || "down"), u.health.ok ? "ok" : "bad")
+      : el("span", { class: "dim2" }, "in-process"));
+    if (c === "ms") return el("td", { class: "mono dim" }, u.health ? ms(u.health.ms) : "-");
+    return el("td", null, el("div", { class: "row" },
+      unitBtn("start", u), unitBtn("stop", u), unitBtn("restart", u)));
+  });
+}
+function brainTiles(h) {
+  return el("div", { class: "tiles" },
+    tile("status", h.status, h.status === "ok" ? "ok" : "warn"),
+    tile("uptime", h.uptime_s ? Math.round(h.uptime_s) + " s" : "-"),
+    tile("brain", (h.versions || {}).brain),
+    tile("python", (h.versions || {}).python),
+    tile("schema", (h.versions || {}).schema),
+    tile("console api", (h.versions || {}).console_api),
+    tile("prefix tokens", (h.prefix || {}).tokens),
+    tile("prefix warm", (h.prefix || {}).warm ? ((h.prefix.warm.ok ? "ok " : "failed ") + ms(h.prefix.warm.ms)) : "-",
+         (h.prefix || {}).warm && h.prefix.warm.ok ? "ok" : "warn"),
+    tile("tools", (h.tools || {}).count),
+    tile("ring", (h.events || {}).buffered + "/" + (h.events || {}).ring),
+    tile("subscribers", (h.events || {}).subscribers),
+    tile("db", (h.store || {}).bytes ? (h.store.bytes / 1048576).toFixed(2) + " MiB" : "-"),
+    tile("gates", (h.gates || {}).presence + "/" + (h.gates || {}).rest + "/" + (h.gates || {}).floor));
+}
+
 VIEWS.push({ id: "overview", mode: "live", label: "Overview", render(root) {
   const top = card("Brain"), units = card("Units"), integ = card("Integrations");
   const sess = card("Session"), run = card("Last run");
@@ -2705,7 +2808,6 @@ VIEWS.push({ id: "overview", mode: "live", label: "Overview", render(root) {
   root.appendChild(el("div", { class: "grid" }, top, sess));
   root.appendChild(units);
   root.appendChild(el("div", { class: "grid" }, run, integ));
-  let timer = null;
   const load = async () => {
     let h, runs;
     try {
@@ -2715,35 +2817,8 @@ VIEWS.push({ id: "overview", mode: "live", label: "Overview", render(root) {
     $("#c-brain").lastChild.textContent = "brain " + h.status;
     $("#c-session").textContent = "session " + ((h.brain && h.brain.session_id) || "-");
 
-    fill(top, el("div", { class: "tiles" },
-      tile("status", h.status, h.status === "ok" ? "ok" : "warn"),
-      tile("uptime", h.uptime_s ? Math.round(h.uptime_s) + " s" : "-"),
-      tile("brain", (h.versions || {}).brain),
-      tile("python", (h.versions || {}).python),
-      tile("schema", (h.versions || {}).schema),
-      tile("console api", (h.versions || {}).console_api),
-      tile("prefix tokens", (h.prefix || {}).tokens),
-      tile("prefix warm", (h.prefix || {}).warm ? ((h.prefix.warm.ok ? "ok " : "failed ") + ms(h.prefix.warm.ms)) : "-",
-           (h.prefix || {}).warm && h.prefix.warm.ok ? "ok" : "warn"),
-      tile("tools", (h.tools || {}).count),
-      tile("ring", (h.events || {}).buffered + "/" + (h.events || {}).ring),
-      tile("db", (h.store || {}).bytes ? (h.store.bytes / 1048576).toFixed(2) + " MiB" : "-"),
-      tile("gates", (h.gates || {}).presence + "/" + (h.gates || {}).rest + "/" + (h.gates || {}).floor)));
-
-    const us = h.units || [];
-    fill(units, table(["unit", "state", "sub", "pid", "restarts", "since", "health", "ms"], us,
-      (u, c) => {
-        if (c === "unit") return el("td", null, el("strong", null, u.name), el("div", { class: "dim2 mono" }, u.unit));
-        if (c === "state") return el("td", null, badge(u.state || "?", u.state === "active" ? "ok" : u.state === "failed" ? "bad" : "warn"));
-        if (c === "sub") return el("td", { class: "dim" }, u.sub_state || "-");
-        if (c === "pid") return el("td", { class: "mono" }, num(u.main_pid));
-        if (c === "restarts") return el("td", { class: "mono" }, num(u.restarts));
-        if (c === "since") return el("td", { class: "dim" }, u.since ? ago(u.since) : "-");
-        if (c === "health") return el("td", null, u.health
-          ? badge(u.health.ok ? "200" : (u.health.status || u.health.error || "down"), u.health.ok ? "ok" : "bad")
-          : el("span", { class: "dim2" }, "in-process"));
-        return el("td", { class: "mono dim" }, u.health ? ms(u.health.ms) : "-");
-      }));
+    fill(top, brainTiles(h));
+    fill(units, unitsTable(h.units));
 
     const ints = (h.integrations || {}).integrations || [];
     const creds = (h.integrations || {}).credentials || {};
@@ -2796,8 +2871,8 @@ VIEWS.push({ id: "overview", mode: "live", label: "Overview", render(root) {
 
   };
   load();
-  timer = setInterval(load, 5000);
-  return { stop() { clearInterval(timer); } };
+  const stopLoad = every(5000, load);
+  return { stop() { stopLoad(); } };
 }});
 
 function dt(s) { return el("dt", null, s); }
@@ -2836,56 +2911,38 @@ function unitBtn(action, u) {
   }, action);
 }
 
-function robotPanel(h) {
-  // Robot control, Phase-2 scope: volume, mute, unmute. `start`/`stop` are on
-  // the unit rows above. Everything else is Phase 7 (see "Not yet").
-  // 70 is `robot.volume`'s catalogue default (brain/console/knobs.py), so the
-  // box shows the level the robot would converge to if the store were empty,
-  // rather than a number (50) that was never anybody's default. The real value
-  // is read from the knob below and overwrites it.
-  const vol = el("input", { type: "number", min: 0, max: 100, step: 1, value: 70 });
-  const out = el("p", { class: "note" }, "");
-  const send = async (path, body) => {
-    try {
-      const r = await api(path, { method: "POST", headers: { "Content-Type": "application/json" },
-                                  body: JSON.stringify(body || {}) });
-      out.textContent = (r.note || (r.action + " ok")) + " · clients " + (r.clients === undefined ? "-" : r.clients);
-      out.className = "note";
-    } catch (e) { out.textContent = e.status + " " + e.message + " " + j(e.detail || {}); out.className = "note bad"; }
-  };
-  api("/api/state/knobs/robot.volume").then(r => { vol.value = r.row.value; }).catch(() => {});
+function robotPanel() {
+  // TASK 117: the controls are the TOP BAR's, on every page (Ryan's ruling,
+  // task 114 Part D); this page used to carry a second set of the same three.
+  // What stays is what the controls do, which the top bar has no room to say.
   return el("div", null,
-    el("div", { class: "row" },
-      el("span", { class: "dim" }, "volume"), vol,
-      el("button", { onclick: () => send("/api/robot/volume", { level: Number(vol.value) }) }, "set"),
-      el("button", { onclick: () => send("/api/robot/mute") }, "mute"),
-      el("button", { onclick: () => send("/api/robot/unmute") }, "unmute")),
-    el("p", { class: "note" }, "volume is stored as ", el("code", null, "knobs.robot.volume"),
+    el("p", { class: "note" }, "The mic switch and the volume are in the top bar, on every page. ",
+      "Volume is stored as ", el("code", null, "knobs.robot.volume"),
       " and ", el("code", null, "state.volume"), " and sent as the body v2 ", el("code", null, "volume"),
       " frame (4.14, task 39 Part D.9). The body applies it as a software gain in its output ",
       "callback, so it takes effect on the next device block, not after the audio already buffered; ",
       "it is re-pushed on every reconnect. Body protocol v1 declared no volume frame, which is why ",
-      "this box stored the level and sent nothing until now (task 13 Part A, difference 1). ",
-      el("code", null, "mute"), "/", el("code", null, "unmute"), " send a frame too."),
-    out);
+      "this box stored the level and sent nothing until task 39 (task 13 Part A, difference 1). ",
+      "Mute is ", el("code", null, "MuteSwitch"), ", the one mute the head tap shares."));
 }
 
 // ================================================== 2. LIVE (transcript + runs)
-VIEWS.push({ id: "live", mode: "live", label: "Live", render(root) {
+VIEWS.push({ id: "live", mode: "live", label: "Transcript", render(root) {
   const info = card("Stream"), tr = card("Transcript"), rs = card("Runs"), gt = card("Gate trace"), ev = card("Events");
   root.appendChild(info);
   root.appendChild(el("div", { class: "grid" }, tr, el("div", { class: "gate-wrap", style: "gap:.9rem;display:flex" }, rs, gt)));
   root.appendChild(ev);
 
-  const turnsBox = el("div", { class: "scroll" });
+  const turnsBox = el("div", { class: "scroll tx" });
   const runsBox = el("div");
   const gateBox = el("div", { class: "scroll" });
   const evBox = el("div", { class: "scroll" });
   fill(tr, turnsBox); fill(rs, runsBox); fill(gt, gateBox); fill(ev, evBox);
 
   const runs = new Map();     // run_id -> {run_id, state, ttft_ms, total_ms, gate, ts}
-  const live = new Map();     // run_id -> the streaming assistant node
-  const seen = new Set();
+  //: The transcript is the chat panel's component (`transcript()`, task 117),
+  //: with each line's run id; frames go to the Events pane, never the lines.
+  const tx = transcript(turnsBox, { detail: true }).attach();
 
   const showInfo = () => {
     const h = stream.hello || {};
@@ -2900,19 +2957,6 @@ VIEWS.push({ id: "live", mode: "live", label: "Live", render(root) {
       el("p", { class: "note" }, "GET /api/events — hello, then the Last-Event-ID replay, then live. ",
         "Timings and the gate trace are not frames: they are read from ",
         el("code", null, "/api/runs"), " and ", el("code", null, "/api/ledger?source=gateway"), "."));
-  };
-
-  const addTurn = (row, cls) => {
-    const key = "t" + row.id;
-    if (row.id && seen.has(key)) return;
-    if (row.id) seen.add(key);
-    const node = el("div", { class: "turn " + (cls || row.role || "") },
-      el("div", { class: "who" }, (row.role || cls || "?") + " · " + clock(row.ts).slice(11, 19) +
-        (row.speaker ? " · " + row.speaker : "") + (row.run_id ? " · " + String(row.run_id).slice(0, 10) : "")),
-      el("div", { class: "txt" }, row.text || ""));
-    turnsBox.appendChild(node);
-    turnsBox.scrollTop = turnsBox.scrollHeight;
-    return node;
   };
 
   const renderRuns = () => {
@@ -2973,24 +3017,6 @@ VIEWS.push({ id: "live", mode: "live", label: "Live", render(root) {
   const handlers = {
     hello: () => showInfo(),
     heartbeat: () => showInfo(),
-    // Task 51 item (3), the assistant drawn twice (results 51 Part A
-    // source 3): the row REPLACES its streamed node. `_finalize`
-    // persists the assistant row (`engine.py:3944`) BEFORE the terminal frame
-    // (`:3963`), so this event lands first and `run_state` used to find a node
-    // it could only un-`live` (`:615`) -- leaving the streamed copy and the row
-    // side by side, two bubbles with two stamps. Dropping it HERE and not in
-    // `run_state` is the whole point: the node goes only when the row that
-    // supersedes it actually arrives. A merge abort writes no assistant row
-    // (`engine.py:3941-3943`), and its partial text must stay on screen -- so
-    // that run keeps its node and `run_state` still only clears the class.
-    turn: e => {
-      const row = e.data || {};
-      if (row.role === "assistant" && row.run_id) {
-        const node = live.get(row.run_id);
-        if (node) { if (node.parentNode) node.parentNode.removeChild(node); live.delete(row.run_id); }
-      }
-      addTurn(row);
-    },
     run_state: e => {
       const d = e.data || {};
       const id = d.run_id || d.run || "?";
@@ -2998,54 +3024,32 @@ VIEWS.push({ id: "live", mode: "live", label: "Live", render(root) {
       cur.state = d.state || d.run_state || cur.state;
       runs.set(id, cur); renderRuns(); showInfo();
       if (["FINAL", "SILENT", "ABORTED", "ERROR"].includes(cur.state)) {
-        const node = live.get(id); if (node) { node.classList.remove("live"); live.delete(id); }
         setTimeout(() => { pullRun(id); pullGate(); }, 400);
       }
     },
-    assistant_delta: e => {
-      const d = e.data || {};
-      const id = d.run_id || "live";
-      let node = live.get(id);
-      if (!node) {
-        node = addTurn({ ts: e.ts, role: "assistant", run_id: id, text: "" }, "assistant");
-        node.classList.add("live"); live.set(id, node);
-      }
-      node.lastChild.textContent += (d.text || d.delta || "");
-      turnsBox.scrollTop = turnsBox.scrollHeight;
-    },
     frame: e => {
-      // Task 51 item (3), the utterance drawn twice (results 51 Part A
-      // source 2): NOT drawn in the transcript. The engine
-      // persists the user row before it emits this frame
-      // (`engine.py:2259` then `:2276-2292`), so the `turn` event above has
-      // already drawn the same utterance -- from the row, with an `id` the
-      // dedupe at `:538` can key on and the row's own `ts`. Drawing the frame
-      // too gave every utterance two bubbles with two stamps. It stays in the
-      // Events pane below, where the frame is the point.
+      // NOT drawn in the transcript (task 51 item 3, `transcript()` says
+      // why); it stays in the Events pane below, where the frame is the point.
       logEvent(e);
     },
     knob: e => logEvent(e), job: e => logEvent(e), mood: e => logEvent(e),
     integration: e => logEvent(e), health: e => logEvent(e), perception: e => logEvent(e)
   };
-  for (const name in handlers) stream.on(name, handlers[name]);
-  const bound = handlers;
+  const offs = Object.keys(handlers).map(name => stream.on(name, handlers[name]));
 
   showInfo(); renderRuns(); pullGate();
-  api("/api/turns" + qs({ limit: 30 })).then(r => {
-    for (const row of (r.turns || []).slice().reverse()) addTurn(row);
-  }).catch(e => fail(root, e));
+  tx.history(30).catch(e => fail(root, e));
   api("/api/runs" + qs({ limit: 15 })).then(r => {
     for (const row of (r.runs || [])) if (!runs.has(row.run_id))
       runs.set(row.run_id, Object.assign({}, row, { at: Date.parse(row.ts) || 0 }));
     renderRuns();
   }).catch(() => {});
   stream.start();
-  const beat = setInterval(showInfo, 4000);
+  const stopBeat = every(4000, showInfo);
   return { stop() {
-    clearInterval(beat);
-    for (const name in bound) {
-      stream.handlers[name] = (stream.handlers[name] || []).filter(f => f !== bound[name]);
-    }
+    stopBeat();
+    tx.detach();
+    for (const off of offs) off();
   }};
 }});
 
@@ -3280,28 +3284,14 @@ function lab(text, node) { return el("label", null, text, node); }
 // wrong one. Unchanged in content: the same `unitBtn` and `robotPanel` the wall
 // called, with the same confirmations.
 VIEWS.push({ id: "robot", mode: "settings", label: "Robot", render(root) {
-  const units = card("Units"), panel = card("Robot");
+  const units = card("Units"), panel = card("Mute and volume");
   root.appendChild(units);
   root.appendChild(panel);
+  fill(panel, robotPanel());
   const load = async () => {
     let h;
     try { h = await api("/api/health"); } catch (e) { return fail(root, e); }
-    fill(units, table(["unit", "state", "sub", "pid", "since", "health", "action"], h.units || [],
-      (u, c) => {
-        if (c === "unit") return el("td", null, el("strong", null, u.name),
-          el("div", { class: "dim2 mono" }, u.unit));
-        if (c === "state") return el("td", null, badge(u.state || "?",
-          u.state === "active" ? "ok" : u.state === "failed" ? "bad" : "warn"));
-        if (c === "sub") return el("td", { class: "dim" }, u.sub_state || "-");
-        if (c === "pid") return el("td", { class: "mono" }, num(u.main_pid));
-        if (c === "since") return el("td", { class: "dim" }, u.since ? ago(u.since) : "-");
-        if (c === "health") return el("td", null, u.health
-          ? badge(u.health.ok ? "200" : (u.health.status || u.health.error || "down"), u.health.ok ? "ok" : "bad")
-          : el("span", { class: "dim2" }, "in-process"));
-        return el("td", null, el("div", { class: "row" },
-          unitBtn("start", u), unitBtn("stop", u), unitBtn("restart", u)));
-      }));
-    fill(panel, robotPanel(h));
+    fill(units, unitsTable(h.units, { actions: true }));
   };
   //: TASK 112 C.5. The spec's Settings also names BACKEND and DANGER OPS, and
   //: neither is built. They are listed rather than omitted, because a
@@ -3313,6 +3303,16 @@ VIEWS.push({ id: "robot", mode: "settings", label: "Robot", render(root) {
       dt("backend"),
       dd("no route: the engine's address and model are in the unit's "
          + "environment, and nothing serves or accepts them"),
+      dt("voice clone upload"),
+      dd(el("span", null, el("code", null, "POST /api/voice/clone"), " writes on the brain's box "
+         + "(gx10-1); the speech engine runs on gx10-2 and reads its own checkout, so an upload "
+         + "here would never be heard (results 116)")),
+      dt("speaker relabel"),
+      dd(el("span", null, el("code", null, "POST /api/speakers/{id}/relabel"),
+         " exists and sends a body frame; no view is built for it")),
+      dt("deploy"),
+      dd(el("span", null, el("code", null, "POST /api/robot/deploy"),
+         " answers 501: a body version is a wheel installed over ssh")),
       dt("danger ops"),
       dd(el("span", null, "built on Ryan's word (RYAN-DECISIONS 23): ",
          el("a", { href: "#/danger" }, "Danger"), " holds the new conversation, the robot app "
@@ -3321,8 +3321,8 @@ VIEWS.push({ id: "robot", mode: "settings", label: "Robot", render(root) {
       "Start, stop, restart, volume, mute and unmute are above; the three "
       + "danger ops are on their own page so none of them is one click from here.")));
   load();
-  const t = setInterval(load, 10000);
-  return { stop() { clearInterval(t); } };
+  const stopLoad = every(10000, load);
+  return { stop() { stopLoad(); } };
 }});
 
 // ========================================== TASK 116: the pages "Not yet" named
@@ -3342,7 +3342,6 @@ VIEWS.push({ id: "people", mode: "settings", label: "People", render(root) {
   const named = card("Known by name"), unnamed = card("Seen, not named");
   root.appendChild(named);
   root.appendChild(unnamed);
-  const urls = [];
   const load = async () => {
     let g;
     try { g = await api("/api/perception/gallery"); } catch (e) { return fail(root, e); }
@@ -3356,7 +3355,7 @@ VIEWS.push({ id: "people", mode: "settings", label: "People", render(root) {
         return el("td", { class: "dim" }, p.last_seen ? ago(p.last_seen) : "-");
       })));
     const grid = el("div", { class: "pgrid" });
-    for (const p of g.unnamed || []) grid.appendChild(strangerCard(p, urls, load));
+    for (const p of g.unnamed || []) grid.appendChild(strangerCard(p, load));
     fill(unnamed, el("div", null,
       el("p", { class: "note dim" }, (g.unnamed_total || 0) + " anonymous people seen"
         + (g.unnamed_total > (g.unnamed || []).length ? ", newest " + (g.unnamed || []).length + " shown" : "")
@@ -3365,19 +3364,12 @@ VIEWS.push({ id: "people", mode: "settings", label: "People", render(root) {
       (g.unnamed || []).length ? grid : el("p", { class: "dim" }, "nobody unnamed")));
   };
   load();
-  return { stop() { for (const u of urls) URL.revokeObjectURL(u); } };
+  return null;
 }});
 
-function strangerCard(p, urls, reload) {
-  const pic = el("div", { class: "pic dim2" }, p.crop ? "loading…" : "no picture kept");
-  if (p.crop) {
-    apiBlob("/api/perception/mint-crop" + qs({ pid: p.pid, which: "face" })).then(r => {
-      const url = URL.createObjectURL(r.blob);
-      urls.push(url);
-      pic.textContent = "";
-      pic.appendChild(el("img", { src: url, alt: "the face first seen as " + p.pid }));
-    }).catch(e => { pic.textContent = "no picture: " + errText(e); });
-  }
+function strangerCard(p, reload) {
+  const pic = el("div", { class: "pic dim2" },
+    p.crop ? mintPicture(p.pid, "face", { bare: true }) : "no picture kept");
   const name = el("input", { type: "text", maxlength: "72", placeholder: "their name", autocomplete: "off" });
   const out = el("div", { class: "note" });
   const send = async insist => {
@@ -3395,7 +3387,8 @@ function strangerCard(p, urls, reload) {
   const form = el("form", { class: "row" }, name, el("button", { class: "p", type: "submit" }, "name"));
   form.addEventListener("submit", ev => { ev.preventDefault(); if (name.value.trim()) send(false); });
   return el("div", { class: "pcard" }, pic,
-    el("div", { class: "mono dim" }, "pid " + p.pid + " · " + num(p.prototypes) + " proto"),
+    el("div", { class: "mono dim" }, el("a", { href: "#/world/person/" + encodeURIComponent(p.key) },
+      "pid " + p.pid), " · " + num(p.prototypes) + " proto"),
     el("div", { class: "dim2" }, "first " + (p.first_seen ? ago(p.first_seen) : "-")
       + " · last " + (p.last_seen ? ago(p.last_seen) : "-")),
     form, out);
@@ -3748,7 +3741,6 @@ VIEWS.push({ id: "health", mode: "settings", label: "Health", render(root) {
   const top = card("Health"), engines = card("Engines"), rest = card("Brain"), raw = card("Raw");
   root.appendChild(top); root.appendChild(engines);
   root.appendChild(el("div", { class: "grid" }, rest)); root.appendChild(raw);
-  let timer = null;
   const load = async force => {
     let h;
     try { h = await api("/api/health" + (force ? "?force=1" : "")); } catch (e) { fail(root, e); return; }
@@ -3758,13 +3750,7 @@ VIEWS.push({ id: "health", mode: "settings", label: "Health", render(root) {
         el("span", { class: "dim mono" }, h.ts),
         el("button", { onclick: () => load(true) }, "force refresh"),
         el("span", { class: "note" }, "the unit probes are cached 3 s; ?force=1 bypasses it")),
-      el("div", { class: "tiles" },
-        tile("uptime", Math.round(h.uptime_s) + " s"),
-        tile("brain", (h.versions || {}).brain), tile("python", (h.versions || {}).python),
-        tile("schema", (h.versions || {}).schema), tile("console api", (h.versions || {}).console_api),
-        tile("store", (h.store || {}).bytes ? (h.store.bytes / 1048576).toFixed(2) + " MiB" : "-"),
-        tile("events buffered", (h.events || {}).buffered),
-        tile("subscribers", (h.events || {}).subscribers)));
+      brainTiles(h));
 
     fill(engines, el("div", { class: "grid" }, (h.units || []).map(u =>
       el("section", { class: "card", style: "background:var(--panel2)" },
@@ -3793,8 +3779,8 @@ VIEWS.push({ id: "health", mode: "settings", label: "Health", render(root) {
   };
   const sub = (name, obj) => el("div", null, el("h2", null, name), el("pre", null, obj === null || obj === undefined ? "null" : j(obj)));
   load(false);
-  timer = setInterval(() => load(false), 5000);
-  return { stop() { clearInterval(timer); } };
+  const stopLoad = every(5000, () => load(false));
+  return { stop() { stopLoad(); } };
 }});
 
 // ================================================ 6. THE MIND'S HISTORY
@@ -3842,7 +3828,7 @@ const missingNote = r => (r.missing && r.missing.length)
       " — the sections below are what the store had, not a quiet day")
   : null;
 
-VIEWS.push({ id: "affect", mode: "live", label: "Affect", render(root) {
+VIEWS.push({ id: "affect", mode: "home", nav: false, label: "Affect", render(root) {
   const c = card("Affect history");
   root.appendChild(c);
   (async () => {
@@ -3870,7 +3856,7 @@ VIEWS.push({ id: "affect", mode: "live", label: "Affect", render(root) {
   })();
 }});
 
-VIEWS.push({ id: "route", mode: "live", label: "Route", render(root) {
+VIEWS.push({ id: "route", mode: "home", nav: false, label: "Route", render(root) {
   const c = card("Route and intentions");
   root.appendChild(c);
   (async () => {
@@ -3900,7 +3886,7 @@ VIEWS.push({ id: "route", mode: "live", label: "Route", render(root) {
   })();
 }});
 
-VIEWS.push({ id: "nights", mode: "live", label: "Nights", render(root) {
+VIEWS.push({ id: "nights", mode: "home", nav: false, label: "Nights", render(root) {
   const c = card("Nights");
   root.appendChild(c);
   const input = el("input", { type: "date", value: new Date().toISOString().slice(0, 10) });
@@ -3936,7 +3922,7 @@ VIEWS.push({ id: "nights", mode: "live", label: "Nights", render(root) {
   load();
 }});
 
-VIEWS.push({ id: "speech", mode: "live", label: "Speech", render(root) {
+VIEWS.push({ id: "speech", mode: "home", nav: false, label: "Speech", render(root) {
   const c = card("A day's speech");
   root.appendChild(c);
   const input = el("input", { type: "date", value: new Date().toISOString().slice(0, 10) });
@@ -4002,6 +3988,30 @@ async function apiBlob(path) {
   return { blob: await r.blob(), headers: r.headers };
 }
 
+//: ONE picture of a mint (task 117: the Room view and People each had their
+//: own). `GET /api/perception/mint-crop` exists only for a pid nobody can name
+//: (task 35 Part D: the crop is dropped when a name lands, and the route 403s a
+//: named pid). Fetched with the bearer, since an <img> cannot carry one, and the
+//: blob URL is revoked as soon as the image has decoded, so nothing leaks.
+function mintPicture(pid, which, opts) {
+  opts = opts || {};
+  const fig = el("figure", { class: "mint" }, el("div", { class: "dim2" }, "loading…"));
+  apiBlob("/api/perception/mint-crop" + qs({ pid, which })).then(got => {
+    const url = URL.createObjectURL(got.blob);
+    const img = el("img", { src: url, alt: "the " + which + " the camera saw when " + pid + " was first seen" });
+    img.addEventListener("load", () => URL.revokeObjectURL(url));
+    img.addEventListener("error", () => URL.revokeObjectURL(url));
+    const at = got.headers.get("X-Crop-Minted-At"), deg = got.headers.get("X-Crop-Bearing-Deg");
+    fig.replaceChildren(img, opts.bare ? null : el("figcaption", { class: "dim2 mono" },
+      which + " " + (got.headers.get("X-Crop-Size") || "")
+      + (at ? ", " + clock(Number(at) * 1000) : "") + (deg ? ", " + deg + "\u00b0" : "")));
+  }).catch(e => {
+    fig.replaceChildren(el("p", { class: "dim" }, which + ": " + (e.status || "") + " " + (e.message || e)
+      + (e.detail && e.detail.why ? " — " + e.detail.why : "")));
+  });
+  return fig;
+}
+
 // A bearing, drawn. The room model's frame is the head camera (IDENTITY_TF),
 // so this is a fan across the lens and not a map: rules 9 is explicit that
 // there is no position to put here, only an angle.
@@ -4013,115 +4023,16 @@ const bearingBar = deg => {
     el("span", { class: "mono" }, Number(deg).toFixed(1) + "°"));
 };
 
-VIEWS.push({ id: "room", mode: "live", label: "Room", render(root) {
+VIEWS.push({ id: "room", mode: "home", nav: false, label: "Room", render(root) {
   const cam = card("The camera"), who = card("The room now"), what = card("Objects");
-  const ev = card("Recent events"), page = card("Person");
-  page.classList.add("hidden");
+  const ev = card("Recent events");
   root.appendChild(cam); root.appendChild(who);
-  root.appendChild(page); root.appendChild(what); root.appendChild(ev);
-  let timer = null, url = null;
-
-  const shot = el("div", { class: "shot" });
-  // The blob: URLs this view has minted for mint crops, revoked when the page
-  // is rebuilt and when the view is torn down. Same rule as the thumbnail
-  // above: an <img> cannot carry an Authorization header, so the JPEG comes
-  // back through fetch with the bearer and the token never reaches the DOM.
-  let cropUrls = [];
-  const dropCrops = () => { cropUrls.forEach(u => URL.revokeObjectURL(u)); cropUrls = []; };
-
-  const cropCard = pid => {
-    const box = el("div", null,
-      el("h3", null, "what the camera saw when this pid was minted"),
-      el("p", { class: "note" },
-        "Written on the mint and dropped when the pid resolves to a person or " +
-        "its ledger row expires (task 35 Part D). The archive is bounded: the " +
-        "oldest mints are evicted first, so an old pid may have no picture."));
-    const row = el("div", { class: "shot" });
-    box.appendChild(row);
-    ["face", "frame"].forEach(async which => {
-      let got;
-      try { got = await apiBlob("/api/perception/mint-crop" + qs({ pid, which })); }
-      catch (e) {
-        row.appendChild(el("p", { class: "dim" },
-          which + ": " + (e.status || "") + " " + (e.message || e) +
-          (e.detail && e.detail.why ? " — " + e.detail.why : "")));
-        return;
-      }
-      const url = URL.createObjectURL(got.blob);
-      cropUrls.push(url);
-      const at = got.headers.get("X-Crop-Minted-At");
-      row.appendChild(el("figure", null,
-        el("img", { src: url, alt: "the " + which + " of the mint of " + pid }),
-        el("figcaption", { class: "dim2 mono" },
-          which + " " + (got.headers.get("X-Crop-Size") || "") +
-          (at ? ", " + clock(Number(at) * 1000) : "") +
-          (got.headers.get("X-Crop-Bearing-Deg")
-            ? ", " + got.headers.get("X-Crop-Bearing-Deg") + "°" : ""))));
-    });
-    return box;
-  };
-
-  const showPerson = async key => {
-    dropCrops();
-    page.textContent = ""; page.appendChild(el("h2", null, "Person"));
-    page.classList.remove("hidden");
-    page.scrollIntoView({ block: "nearest" });
-    let r;
-    try { r = await api("/api/perception/person" + qs({ key })); }
-    catch (e) { return fail(page, e); }
-    if (!r.exists) page.appendChild(el("p", { class: "note" },
-      "The store holds no entity row for " + key + ". Nothing has seen this person."));
-    page.appendChild(el("div", { class: "tiles" },
-      tile("who", r.display), tile("key", r.key), tile("pid", num(r.pid)),
-      tile("enrolled by", r.enrolled_by || "nobody"),
-      tile("banked", r.bank.banked + " / " + r.bank.slots),
-      tile("wakes delivered", r.wakes.delivered_count),
-      tile("of which spoke", r.wakes.spoke_count),
-      tile("first seen", clock(r.first_seen)), tile("last seen", clock(r.last_seen))));
-    if (r.provisional) page.appendChild(el("p", { class: "note" },
-      "Unconfirmed: the robot has heard the name " + r.provisional + " for this " +
-      "person and has not confirmed it. It is not a label."));
-    if ((r.also_keyed || []).length) page.appendChild(el("p", { class: "note" },
-      ["The same person also has ", r.also_keyed.map(a =>
-        [el("a", { href: "#", onclick: e => { e.preventDefault(); showPerson(a.key); } },
-          a.key), " (matched on " + a.matched_on + ") "]),
-       "— enrolment rekeys a person and does not delete the old row."]));
-    // TASK 35 PART D: THE PICTURE OF WHAT WAS MINTED, for an anonymous row.
-    // Eleven phantoms were minted in an empty room on 2026-09-13 and all they
-    // left was a bearing; perception now writes the face crop and the reduced
-    // frame on every mint, and this is where a person looks at them. Only for
-    // a row with no name: a named person's crops are dropped by the tick, and
-    // the route refuses them anyway (403).
-    if (r.pid && !r.name) page.appendChild(cropCard(r.pid));
-    page.appendChild(el("h3", null, "the bank — " + r.bank.banked + " of " +
-      r.bank.slots + " slots, " + r.bank.free + " free"));
-    page.appendChild(el("p", { class: "note" }, r.bank.note));
-    page.appendChild(table(["slot", "bucket", "quality", "first seen", "last seen"],
-      r.bank.prototypes || [], (x, col) => col === "slot"
-        ? el("td", { class: "mono" }, num(x.prototype_index))
-        : col === "bucket" ? el("td", { class: "mono" }, num(x.bucket))
-        : col === "quality" ? el("td", { class: "mono" },
-            x.quality === null || x.quality === undefined ? "-" : Number(x.quality).toFixed(1))
-        : el("td", { class: "mono dim" }, clock(x[col === "first seen" ? "first_seen" : "last_seen"]))));
-    page.appendChild(el("h3", null, "wakes"));
-    page.appendChild(table(["at", "event", "kind / outcome", "spoke", "why", "run"],
-      [].concat(r.wakes.delivered || [], r.wakes.raised || [], r.wakes.enrolment || [])
-        .sort((a, b) => (b.id || 0) - (a.id || 0)),
-      (x, col) => col === "at" ? el("td", { class: "mono dim" }, clock(x.at || x.at_ts))
-        : col === "event" ? el("td", { class: "mono" }, num(x.event))
-        : col === "kind / outcome" ? el("td", { class: "mono" }, num(x.kind || x.outcome))
-        : col === "spoke" ? el("td", null, x.spoke === undefined ? "-" : badge(String(x.spoke), x.spoke ? "ok" : ""))
-        : col === "why" ? el("td", { class: "wrap" }, num(x.why || x.why_not || x.tool_status))
-        : el("td", { class: "mono dim2" }, num(x.run_id))));
-    page.appendChild(el("h3", null, "what the room model recorded"));
-    page.appendChild(table(["at", "event", "identity", "detail"], r.events || [],
-      (x, col) => col === "detail"
-        ? el("td", { class: "wrap dim" }, x.present_s !== undefined ? ("present " + x.present_s + "s")
-            : x.away_s !== undefined ? ("away " + x.away_s + "s")
-            : x.was_key ? ("was " + x.was_key) : "")
-        : el("td", { class: "mono" }, col === "at" ? clock(x.at) : num(x[col]))));
-  };
-
+  root.appendChild(what); root.appendChild(ev);
+  //: TASK 117: the frame is the camera strip Perceive › Camera shows (boxes
+  //: over it), not a second renderer of the same thumbnail; and a person is
+  //: the World person page, not a second person page drawn in here.
+  const shot = el("div");
+  const strip = cameraStrip(shot, {});
   const load = async () => {
     let r;
     try { r = await api("/api/perception/room"); } catch (e) { return fail(root, e); }
@@ -4163,8 +4074,7 @@ VIEWS.push({ id: "room", mode: "live", label: "Room", render(root) {
     who.appendChild(table(["who", "here", "attention", "last seen", "bearing", "bank", "enrolled by", "key"],
       r.people, (x, col) => {
         if (col === "who") return el("td", null,
-          el("a", { href: "#", onclick: e => { e.preventDefault(); showPerson(x.key); } },
-            x.display), x.introduced ? null : el("span", { class: "dim2" }, " "));
+          el("a", { href: "#/world/person/" + encodeURIComponent(x.key) }, x.display));
         if (col === "here") return el("td", null, x.on_roster
           ? badge(x.in_view ? "in view" : "lingering", x.in_view ? "ok" : "warn")
           : el("span", { class: "dim2" }, "no"));
@@ -4202,32 +4112,12 @@ VIEWS.push({ id: "room", mode: "live", label: "Room", render(root) {
             : x.now ? x.was + " → " + x.now : "")));
   };
 
-  const loadShot = async () => {
-    let got;
-    try { got = await apiBlob("/api/perception/frame"); }
-    catch (e) {
-      shot.textContent = "";
-      shot.appendChild(el("p", { class: "dim" },
-        (e.status || "") + " " + (e.message || e) +
-        (e.detail && e.detail.enable ? " — " + e.detail.enable : "")));
-      return;
-    }
-    if (url) URL.revokeObjectURL(url);
-    url = URL.createObjectURL(got.blob);
-    shot.textContent = "";
-    shot.appendChild(el("img", { src: url, alt: "the head camera's last frame" }));
-    shot.appendChild(el("div", { class: "dim2 mono" },
-      (got.headers.get("X-Frame-Size") || "") + ", " +
-      (got.headers.get("X-Frame-Age-S") || "?") + " s old, bound " +
-      (got.headers.get("X-Frame-Bound") || "?")));
-  };
-
-  load(); loadShot();
-  timer = setInterval(() => { load(); loadShot(); }, 5000);
-  return { stop() { clearInterval(timer); if (url) URL.revokeObjectURL(url); dropCrops(); } };
+  load();
+  const stopLoad = every(5000, load);
+  return { stop() { stopLoad(); strip.stop(); } };
 }});
 
-VIEWS.push({ id: "faults", mode: "live", label: "Faults", render(root) {
+VIEWS.push({ id: "faults", mode: "home", nav: false, label: "Faults", render(root) {
   const c = card("The perception fault line");
   root.appendChild(c);
   const hours = el("select", null, [1, 6, 24, 72, 168, 336].map(h =>
@@ -4288,24 +4178,6 @@ VIEWS.push({ id: "faults", mode: "live", label: "Faults", render(root) {
   return null;
 }});
 
-// ============================================================== 6. NOT YET
-VIEWS.push({ id: "notyet", mode: "live", label: "Not yet", render(root) {
-  const items = [
-    ["Voice clone upload", ["POST /api/voice/clone"],
-     "The route writes deploy/tts-qwen3-vc/ on the brain's box (gx10-1); the speech engine runs on gx10-2 and reads its own checkout, so an upload here would never be heard. Needs a way to reach the other box (results 116). Face galleries, console enrolment, the voice settings and the STT fixes are built: Settings \u203a People, Voice and Hearing (task 116)."],
-    ["Speaker relabel", ["POST /api/speakers/{id}/relabel"],
-     "The route exists and sends a body frame; a view for it is not built. The new conversation, the robot app restart and the wipe are Settings \u203a Danger (task 116); deploy still answers 501 (a body version is a wheel install over ssh)."],
-    ["State views per engine, raw", ["GET /api/state/{table}", "GET /api/state/{table}/{key}"],
-     "The generic state reader is live and the Ledgers view uses it. The 6.5 HISTORY views are no longer here: task 23 built them as Affect, Route, Nights and Speech, and task 33 built the perception views as Room and Faults."]
-  ];
-  root.appendChild(card("Phase 7 — not built here",
-    el("p", { class: "note" }, "REWRITE-PLAN 6.5 lists these; task 13's brief puts them in Phase 7. ",
-      "The routes exist now and are listed so the next session can point a view at them."),
-    el("ul", { class: "notyet" }, items.map(([name, routes, why]) =>
-      el("li", null, el("strong", null, name), " — ", el("span", { class: "dim" }, why),
-        el("div", null, routes.map(r => [el("code", null, r), " "])))))));
-  return null;
-}});
 
 // ======================================= TASK 114 PART D: RRRobot's live parts
 // Ryan, 2026-09-29: "Let's build the live camera strip, the radar, the same
@@ -4390,10 +4262,10 @@ function share(url, everyMs, fn) {
     p.last = { data, err };
     for (const f of Array.from(p.subs)) { try { f(data, err); } catch (e) { console.error(e); } }
   };
-  if (!p.timer) { tick(); p.timer = setInterval(tick, p.every); }
+  if (!p.timer) { tick(); p.timer = every(p.every, tick); }
   return () => {
     p.subs.delete(fn);
-    if (!p.subs.size) { clearInterval(p.timer); polls.delete(url); }
+    if (!p.subs.size) { p.timer(); polls.delete(url); }
   };
 }
 
@@ -4480,9 +4352,9 @@ function cameraStrip(host, opts) {
     caption();
   };
   pullFrame();
-  const frameTimer = setInterval(pullFrame, opts.frameMs || 5000);
+  const stopFrames = every(opts.frameMs || 5000, pullFrame);
   const off = share("/api/perception/faces.json?from=console", opts.facesMs || 1000, drawFaces);
-  return { stop() { live = false; clearInterval(frameTimer); off(); if (url) URL.revokeObjectURL(url); } };
+  return { stop() { live = false; stopFrames(); off(); if (url) URL.revokeObjectURL(url); } };
 }
 
 // ---------------------------------------------------------------- the radar
@@ -4556,22 +4428,119 @@ function radar(host, opts) {
   return { stop() { off(); } };
 }
 
+// ------------------------------------------------------- the transcript
+// ONE implementation of the task 51 rules, used by the chat panel on every page
+// and by Live's Transcript pane (task 117: each used to carry its own copy, and
+// the rules that stopped every line being drawn twice lived in two places).
+//
+// A turn is drawn from its `turn` ROW, deduplicated by row id. The engine
+// persists a row BEFORE it emits the matching frame (`engine.py:2259` then
+// `:2276-2292` for the user; `:3944` then `:3963` for the assistant), so the
+// row is the one source: a `frame` is never drawn as a line. A reply streams
+// into a live bubble that its own row then REPLACES, and only the row: a merge
+// abort writes no assistant row (`engine.py:3941-3943`), so its partial text
+// stays on screen and `run_state` only clears the live mark. Opts: `detail`
+// adds the run id and speaker to each line (Live); `chips` notes a silent,
+// failed or aborted run and each tool call and wake (the panel).
+function transcript(log, opts) {
+  opts = opts || {};
+  const rows = new Set(), live = new Map(), offs = [];
+  const atBottom = () => log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+  const put = (node, follow) => {
+    log.appendChild(node);
+    while (log.children.length > (opts.max || 300)) log.removeChild(log.firstChild);
+    if (follow) log.scrollTop = log.scrollHeight;
+  };
+  const bubble = (role, who, text, cls) => el("div", { class: "msg " + role + (cls ? " " + cls : "") },
+    el("div", { class: "meta" }, who), el("div", { class: "body" }, text));
+  const chip = (text, cls) => { if (opts.chips) put(el("div", { class: "mchip " + (cls || "") }, text), atBottom()); };
+  const t = {
+    pending: [],
+    onRow(row) {
+      if (!row || row.role === "system") return;
+      if (row.id !== undefined && row.id !== null) {
+        if (rows.has(row.id)) return;
+        rows.add(row.id);
+      }
+      const follow = atBottom();
+      if (row.role === "assistant" && row.run_id && live.has(row.run_id)) {
+        const node = live.get(row.run_id);
+        if (node.parentNode) node.parentNode.removeChild(node);
+        live.delete(row.run_id);
+      }
+      if (row.role === "user") {
+        const i = t.pending.findIndex(p => p.text === row.text);
+        if (i >= 0) { const p = t.pending.splice(i, 1)[0]; if (p.node.parentNode) p.node.parentNode.removeChild(p.node); }
+      }
+      let who = row.role === "user"
+        ? (row.speaker || "you") + (row.source && row.source !== "voice" ? " · " + row.source : "")
+        : "reachy" + (row.speech_outcome && row.speech_outcome !== "spoken" ? " · " + row.speech_outcome : "");
+      who += " · " + clock(row.ts).slice(11, 19);
+      if (opts.detail && row.run_id) who += " · " + String(row.run_id).slice(0, 10);
+      put(bubble(row.role, who, row.text || ""), follow);
+    },
+    onDelta(d) {
+      const id = d.run_id || "live";
+      let node = live.get(id);
+      const follow = atBottom();
+      if (!node) {
+        node = bubble("assistant", "reachy" + (opts.detail && d.run_id ? " · " + String(d.run_id).slice(0, 10) : ""),
+                      "", "streaming");
+        live.set(id, node);
+        put(node, follow);
+      }
+      node.lastChild.textContent += (d.text || d.delta || "");
+      if (follow) log.scrollTop = log.scrollHeight;
+    },
+    onEnd(d) {
+      const st = String(d.state || d.run_state || "").toUpperCase();
+      if (!["FINAL", "SILENT", "ABORTED", "ERROR"].includes(st)) return;
+      const node = live.get(d.run_id);
+      if (node) node.classList.remove("streaming");
+      if (st === "SILENT") chip("stayed silent", "dim");
+      else if (st === "ERROR" || st === "ABORTED") {
+        chip(st.toLowerCase() + (d.reason ? ": " + String(d.reason).slice(0, 120) : ""), "bad");
+      }
+    },
+    onFrame(f) {
+      if (f.type === "tool_call") chip("⚙ " + String(f.name || "tool").replace(/^mcp__\w+__/, ""), "tool");
+      else if (f.type === "wake") chip("⚡ " + (f.kind || "wake") + (f.source ? " · " + f.source : ""), "wake");
+    },
+    //: What the panel sends, drawn at once and replaced by its row.
+    pend(text) {
+      const node = bubble("user", "you · sending", text, "pending");
+      t.pending.push({ text, node });
+      put(node, true);
+      return node;
+    },
+    unpend(node) { t.pending = t.pending.filter(p => p.node !== node); },
+    history(limit) {
+      return api("/api/turns" + qs({ limit })).then(r => {
+        for (const row of (r.turns || []).slice().reverse()) t.onRow(row);
+      });
+    },
+    attach() {
+      offs.push(stream.on("turn", e => t.onRow(e.data || {})),
+                stream.on("assistant_delta", e => t.onDelta(e.data || {})),
+                stream.on("run_state", e => t.onEnd(e.data || {})));
+      if (opts.chips) offs.push(stream.on("frame", e => t.onFrame(e.data || {})));
+      return t;
+    },
+    detach() { while (offs.length) offs.pop()(); }
+  };
+  return t;
+}
+
 // ------------------------------------------------------------ the chat dock
 // RRRobot `chat.js`, "chat is not a destination you leave -- it docks on every
 // screen": the conversation as it happens, beside whatever page is open, and a
 // box that SENDS (Ryan, 2026-09-29, "the same "chat" side panel"). A typed
 // message is a `web` turn into the robot's session (`POST /api/message`) and
-// the robot answers it aloud, as RRRobot's did.
-//
-// Drawn by the Live view's rules (task 51 item 3), because those rules are what
-// stopped every line being drawn twice: a turn is drawn from its `turn` ROW,
-// which the engine writes before it emits the frame; a reply streams into a
-// live bubble that the reply's own row then replaces; a run that ends without
-// a row (silent, aborted, failed) leaves a chip saying so. What the panel
-// sends is shown at once as "sending" and replaced by its row, or marked as
-// not taken when the gates dropped it -- a dropped turn writes no row.
+// the robot answers it aloud, as RRRobot's did. It is drawn by `transcript()`;
+// what it sends is shown at once as "sending" and replaced by its row, or
+// marked as not taken when the gates dropped it -- a dropped turn writes no row.
 const dock = {
-  built: false, rows: new Set(), live: new Map(), pending: [],
+  built: false, t: null,
   build() {
     if (this.built) return;
     this.built = true;
@@ -4587,7 +4556,6 @@ const dock = {
     // the screen. Open or pinned is remembered for this tab only.
     const panel = el("aside", { id: "chatdock" }, head, log, form);
     document.body.appendChild(panel);
-    this.log = log;
     const setOpen = o => {
       panel.classList.toggle("open", o);
       fold.textContent = o ? "–" : "+";
@@ -4607,89 +4575,22 @@ const dock = {
     pin.addEventListener("click", () => setPin(!document.body.classList.contains("chatpinned")));
     try { if (sessionStorage.getItem("hexapod.console.chatpin") === "1") setPin(true); } catch (e) {}
     form.addEventListener("submit", ev => { ev.preventDefault(); this.send(input); });
-    stream.on("turn", e => this.onRow(e.data || {}));
-    stream.on("assistant_delta", e => this.onDelta(e.data || {}));
-    stream.on("run_state", e => this.onEnd(e.data || {}));
-    stream.on("frame", e => this.onFrame(e.data || {}));
-    this.history();
-  },
-  history() {
-    api("/api/turns" + qs({ limit: 40 })).then(r => {
-      for (const row of (r.turns || []).slice().reverse()) this.onRow(row);
-    }).catch(() => {});
-  },
-  atBottom() { const l = this.log; return l.scrollHeight - l.scrollTop - l.clientHeight < 60; },
-  put(node, follow) {
-    this.log.appendChild(node);
-    while (this.log.children.length > 300) this.log.removeChild(this.log.firstChild);
-    if (follow) this.log.scrollTop = this.log.scrollHeight;
-  },
-  bubble(role, who, text, cls) {
-    return el("div", { class: "msg " + role + (cls ? " " + cls : "") },
-      el("div", { class: "meta" }, who), el("div", { class: "body" }, text));
-  },
-  chip(text, cls) { this.put(el("div", { class: "mchip " + (cls || "") }, text), this.atBottom()); },
-  onRow(row) {
-    if (!row || row.role === "system") return;
-    if (row.id !== undefined && row.id !== null) {
-      if (this.rows.has(row.id)) return;
-      this.rows.add(row.id);
-    }
-    const follow = this.atBottom();
-    if (row.role === "assistant" && row.run_id && this.live.has(row.run_id)) {
-      const node = this.live.get(row.run_id);
-      if (node.parentNode) node.parentNode.removeChild(node);
-      this.live.delete(row.run_id);
-    }
-    if (row.role === "user") {
-      const i = this.pending.findIndex(p => p.text === row.text);
-      if (i >= 0) { const p = this.pending.splice(i, 1)[0]; if (p.node.parentNode) p.node.parentNode.removeChild(p.node); }
-    }
-    const who = row.role === "user"
-      ? (row.speaker || "you") + (row.source && row.source !== "voice" ? " · " + row.source : "")
-      : "reachy" + (row.speech_outcome && row.speech_outcome !== "spoken" ? " · " + row.speech_outcome : "");
-    this.put(this.bubble(row.role, who + " · " + clock(row.ts).slice(11, 19), row.text || ""), follow);
-  },
-  onDelta(d) {
-    const id = d.run_id || "live";
-    let node = this.live.get(id);
-    const follow = this.atBottom();
-    if (!node) {
-      node = this.bubble("assistant", "reachy", "", "streaming");
-      this.live.set(id, node);
-      this.put(node, follow);
-    }
-    node.lastChild.textContent += (d.text || "");
-    if (follow) this.log.scrollTop = this.log.scrollHeight;
-  },
-  onEnd(d) {
-    const node = this.live.get(d.run_id);
-    if (node) node.classList.remove("streaming");
-    const st = String(d.state || "").toUpperCase();
-    if (st === "SILENT") this.chip("stayed silent", "dim");
-    else if (st === "ERROR" || st === "ABORTED") {
-      this.chip(st.toLowerCase() + (d.reason ? ": " + String(d.reason).slice(0, 120) : ""), "bad");
-    }
-  },
-  onFrame(f) {
-    if (f.type === "tool_call") this.chip("⚙ " + String(f.name || "tool").replace(/^mcp__\w+__/, ""), "tool");
-    else if (f.type === "wake") this.chip("⚡ " + (f.kind || "wake") + (f.source ? " · " + f.source : ""), "wake");
+    this.t = transcript(log, { chips: true }).attach();
+    this.t.history(40).catch(() => {});
   },
   async send(input) {
     const text = input.value.trim();
     if (!text) return;
     input.value = "";
     const id = "console-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
-    const node = this.bubble("user", "you · sending", text, "pending");
-    this.pending.push({ text, node });
-    this.put(node, true);
+    const node = this.t.pend(text);
     try {
       const r = await api("/api/message", { method: "POST", headers: { "Content-Type": "application/json" },
                                             body: JSON.stringify({ text, client_msg_id: id }) });
       if (!r.run_id) {
         node.classList.add("dropped");
         node.firstChild.textContent = "you · not taken: the gates dropped it (" + r.admission + ")";
-        this.pending = this.pending.filter(p => p.node !== node);
+        this.t.unpend(node);
       } else {
         node.firstChild.textContent = "you · sent, " + r.admission;
       }
@@ -4697,7 +4598,7 @@ const dock = {
       if (e instanceof Unauthorized) return;
       node.classList.add("dropped");
       node.firstChild.textContent = "you · not sent: " + (e.status || "") + " " + e.message;
-      this.pending = this.pending.filter(p => p.node !== node);
+      this.t.unpend(node);
     }
   },
   remove() {
