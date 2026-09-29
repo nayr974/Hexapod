@@ -1,0 +1,13 @@
+baseline: 54 tests, 0 not passing
+caught      test_the_section_table_is_read_the_way_the_bundle_reads_it  <- '      ["Runs", Object.assign(listRows('
+caught      test_every_section_has_a_summary_and_its_own_address  <- '        glance: r => {\\n          const ds = (r && r.decision'
+caught      test_every_section_has_a_summary_and_its_own_address  <- '        slug: "reverie-arms",\\n'
+caught      test_a_summary_never_prints_his_words  <- '["newest", ds.length ? agoOf(ds[0].at) : null'
+caught      test_the_map_is_on_every_page_of_the_organism  <- 'if (path[0] === "obj") return underMap("world", root, r => o'
+caught      test_pulses_travel_only_on_messages_the_stream_carries  <- 'if (d.type === "wake") return "~think";'
+caught      test_pulses_travel_only_on_messages_the_stream_carries  <- 'says:    { hops: ["act", "world"]'
+caught      test_the_cascade_climbs_and_descends  <- 'const climb = (domain, wire) => wires.travel(wire, true,'
+caught      test_the_cascade_climbs_and_descends  <- 'const changed = b.sig !== undefined && b.sig !== sig;'
+caught      test_the_stranded_views_are_child_pages_of_their_domains  <- 'withOver(Object.assign(stateRow("mind.becoming"), { view: "n'
+caught      test_the_domain_pages_load_their_sections_one_at_a_time  <- '      try { data = await sec.load(); err = null; break; }'
+11 mutants, 11 caught, 0 not

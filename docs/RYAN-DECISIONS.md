@@ -213,6 +213,22 @@ token, and its permission classifier refused the read. One click on unmute in
 your console UI clears it. A muted robot looks like a broken one; this one is
 muted by a bug, not by you.
 
+### 22. The console's organism view: a chat panel on every page, and your look
+**Asked 2026-09-29 21:2xZ** (task 114). The organism view is rebuilt the way
+RRRobot built it: the map on every page, a column of summaries under each
+domain, a page behind every summary, and pulses travelling between the layers
+(`docs/results/114-console-organism-port.md`, screenshots in
+`bench/114/cloud/look/`). Two things are yours. (a) RRRobot had a chat panel
+on every page that could also SEND a typed message into the conversation.
+This console has no route that sends one, so the choice is a read-only panel
+(the live transcript beside every page, a console change only) or one that
+sends, which adds a way to put words into your conversation from the
+browser. **Recommended:** read-only first. (b) Your look at the new Home and
+domain pages on the real robot once gx10-1 pulls; what RRRobot had that you
+miss is the list for the next pass. Also not built yet, with no decision
+needed: the camera strip with face boxes, the radar, a health dot with a
+popover, the Wall's drag-drop layouts.
+
 ## Answered
 
 ### 1. Phantom guard at the mint (task 113)

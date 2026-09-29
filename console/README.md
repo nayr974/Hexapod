@@ -71,3 +71,30 @@ history views (Affect, Route, Nights, Speech — task 23) and the perception
 views (Room, Faults — task 33 Part C) are in the bundle and not in it.
 `tests/contract/test_console_spa.py:VIEW_IDS` is the list that is kept true,
 because a test asserts it against the file.
+
+## The Organism View (task 112, rebuilt in task 114)
+
+Three modes over one address space (`#/<view>`, A.1, Ryan: "One page"):
+**Home** is the organism, **Live** the debugging wall the tables above
+describe, **Settings** the robot controls, jobs, knobs and health.
+
+Home is RRRobot's web2 console as it was built, not as its spec listed it
+(`docs/tasks/114-console-organism-port.md` is the reading of that code):
+
+| address | what it is |
+|---|---|
+| `#/home` | the map (WORLD, PERCEIVE, FEEL, THINK, ACT, REMEMBER), and under every node a column of summaries, one per child page |
+| `#/<domain>` | the map with that node active and one column per child page hanging off it |
+| `#/<domain>/<page>` | a child page: the map as the way back, the sibling pages, the section in full with its raw JSON, and where one exists the full page (Room, Faults, Affect, Route, Prompt, Live, Speech, Nights) |
+| `#/world/obj/<key>`, `#/world/person/<key>`, `#/think/<mind domain>` | entity and mind domain pages, under the map |
+
+A dot travelling a wire is a message between two layers, drawn from the event
+stream (`run_state`, `assistant_delta`, `frame`, `turn`) or from what changed
+between two overview polls; the stream has no `perception` or `mood`
+producer, and the page says so. A summary whose content changes flashes and
+sends a dot up to its node. Summaries carry counts, labels, ages and shapes,
+never his words; the pages that show text are the ones that always have.
+
+`bench/114/cloud/look.mjs` renders every page headless against a seeded and
+an empty throwaway brain (`look_server.py`, loopback only); it uses node, which
+is a bench tool on a machine that has it and never part of the bundle.
