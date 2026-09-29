@@ -1,0 +1,28 @@
+baseline tests/contract/test_console_api.py: 71 tests, 0 not passing
+baseline tests/contract/test_console_danger.py: 11 tests, 0 not passing
+baseline tests/contract/test_console_people.py: 5 tests, 0 not passing
+baseline tests/contract/test_console_spa.py: 64 tests, 0 not passing
+caught      test_the_gallery_keeps_pictures_only_of_people_it_cannot_name  <- 'api.py:             if row.get("name"):\\n                na'
+caught      test_the_gallery_keeps_pictures_only_of_people_it_cannot_name  <- 'api.py:             elif row.get("pid") and not row.get("r'
+caught      test_a_robot_name_is_taken_only_when_insisted_on  <- 'api.py:         if refusal is not None and not insist:'
+caught      test_a_named_person_cannot_be_named_again_and_the_token_is_required  <- 'api.py:         if str(row.get("label") or "").strip() or '
+caught      test_the_console_names_a_stranger_through_the_tools_own_writer  <- 'api.py: enrolled_by="console", writer=WRITER)'
+caught      test_the_console_names_a_stranger_through_the_tools_own_writer  <- 'enrolment.py:     tomb = {"kind": "person", "label": None, "merg'
+caught      test_a_refused_stt_table_stores_and_installs_nothing  <- 'fixups.py:         if key in builtin:'
+caught      test_a_refused_stt_table_stores_and_installs_nothing  <- 'fixups.py:             if probe.search(written):'
+caught      test_stt_substitutions_replace_the_table_and_go_live  <- 'fixups.py:     if extra.pattern is not None:'
+caught      test_a_refused_stt_table_stores_and_installs_nothing  <- 'api.py:             fixups.compile_console_rules(rules)\\n'
+caught      test_a_stored_stt_table_is_live_from_the_next_boot  <- '__init__.py:                 live = fixups.set_console_rules(st'
+caught      test_a_wipe_whose_count_moved_erases_nothing_and_writes_no_backup  <- 'danger.py:     if live["total"] != int(expected_total):'
+caught      test_the_wipe_erases_the_scope_and_keeps_every_setting  <- 'danger.py:     "perception.persons", "room_now",'
+caught      test_the_wipe_erases_the_scope_and_keeps_every_setting  <- 'danger.py:         conn.execute("DELETE FROM entities WHERE k'
+caught      test_the_detached_body_stops_both_and_always_starts_both  <- 'danger.py:     finally:\\n        for unit in (PERCEPTION_UNIT,'
+caught      test_the_verdict_is_read_from_the_last_runs_anchored_lines  <- 'danger.py:         lines = lines[starts[-1]:]'
+caught      test_an_app_held_in_error_is_stopped_a_second_time  <- 'danger.py:         if state == "error" and not stopped_twice:'
+caught      test_a_wedged_stop_names_the_sudo_repair_and_never_starts  <- 'danger.py:         elif waited >= stop_budget_s:\\n            '
+caught      test_the_app_restart_waits_for_a_run_in_flight_unless_forced  <- 'api.py: "(SELECT MAX(id) FROM runs WHERE run_id = r.run_id'
+caught      test_the_route_launches_only_on_the_plans_own_phrase  <- 'api.py:         if phrase.strip() != current["confirm_phra'
+caught      test_the_people_page_asks_for_a_picture_only_of_someone_unnamed  <- 'index.html:   if (p.crop) {\\n    apiBlob('
+caught      test_the_danger_page_confirms_every_op_and_types_the_wipe  <- 'index.html: { confirm: phrase.value.trim() }'
+caught      test_the_voice_page_sends_only_what_changed_and_names_the_clone_gap  <- 'index.html:         if (String(v) !== String(k.value)) body[FI'
+23 mutants, 23 caught, 0 not

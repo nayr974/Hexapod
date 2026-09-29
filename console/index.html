@@ -383,6 +383,12 @@ a.oblk .livebit .radar{max-width:9.5rem;margin:0 auto}
 .msg.dropped .body{text-decoration:line-through;opacity:.6}
 .msg.dropped .meta{color:var(--bad)}
 .mchip{font:11px/1.6 var(--mono);color:var(--dim);margin:.2rem 0}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(13rem,1fr));gap:.7rem}
+.pcard{border:1px solid var(--line);border-radius:8px;padding:.6rem;background:var(--panel2)}
+.pcard .pic{aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:#07090d;border-radius:6px;overflow:hidden;margin-bottom:.4rem;font-size:12px}
+.pcard .pic img{width:100%;height:100%;object-fit:cover}
+.pcard input{min-width:0;flex:1}
+.cols2{display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:1rem}
 .mchip.bad{color:var(--bad)} .mchip.wake{color:var(--warn)} .mchip.dim{color:var(--dim2)}
 body:not(.chatpinned) main{padding-bottom:4rem}
 body.chatpinned main,body.chatpinned header{padding-right:calc(24rem + .9rem)}
@@ -3308,14 +3314,290 @@ VIEWS.push({ id: "robot", mode: "settings", label: "Robot", render(root) {
       dd("no route: the engine's address and model are in the unit's "
          + "environment, and nothing serves or accepts them"),
       dt("danger ops"),
-      dd("deliberately absent: a reset, a redeploy or a wipe is Ryan's to "
-         + "want before it is anybody's to build")),
+      dd(el("span", null, "built on Ryan's word (RYAN-DECISIONS 23): ",
+         el("a", { href: "#/danger" }, "Danger"), " holds the new conversation, the robot app "
+         + "restart and the memory wipe"))),
     el("p", { class: "note dim2" },
-      "Start, stop, restart, volume, mute and unmute are above and are the "
-      + "whole of what this console can do to the robot.")));
+      "Start, stop, restart, volume, mute and unmute are above; the three "
+      + "danger ops are on their own page so none of them is one click from here.")));
   load();
   const t = setInterval(load, 10000);
   return { stop() { clearInterval(t); } };
+}});
+
+// ========================================== TASK 116: the pages "Not yet" named
+// Ryan, 2026-09-29: "move on to the 3 Not Yet pages and 4 settings". Four
+// Settings pages: People (the gallery and console enrolment), Voice, Hearing
+// (the STT fixes) and Danger (reset, restart the robot app, wipe; RYAN-DECISIONS
+// 23). Each writes through a route the contract names, with the token.
+
+const postJson = (path, body, method) => api(path, { method: method || "POST",
+  headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+const errText = e => (e.status ? e.status + " " : "") + e.message;
+
+VIEWS.push({ id: "people", mode: "settings", label: "People", render(root) {
+  //: The picture rule, as the page states it: a crop is kept only of someone
+  //: the robot cannot name, and naming them drops it (task 35 Part D). So the
+  //: named half has no pictures by design, and the unnamed half does.
+  const named = card("Known by name"), unnamed = card("Seen, not named");
+  root.appendChild(named);
+  root.appendChild(unnamed);
+  const urls = [];
+  const load = async () => {
+    let g;
+    try { g = await api("/api/perception/gallery"); } catch (e) { return fail(root, e); }
+    fill(named, el("div", null,
+      el("p", { class: "note dim" }, "No picture of a named person is kept: " + g.rule + "."),
+      table(["name", "named by", "prototypes", "last seen"], g.named || [], (p, c) => {
+        if (c === "name") return el("td", null, el("a", {
+          href: "#/world/person/" + encodeURIComponent(p.key) }, p.name));
+        if (c === "named by") return el("td", { class: "dim" }, p.enrolled_by || "-");
+        if (c === "prototypes") return el("td", { class: "mono" }, num(p.prototypes));
+        return el("td", { class: "dim" }, p.last_seen ? ago(p.last_seen) : "-");
+      })));
+    const grid = el("div", { class: "pgrid" });
+    for (const p of g.unnamed || []) grid.appendChild(strangerCard(p, urls, load));
+    fill(unnamed, el("div", null,
+      el("p", { class: "note dim" }, (g.unnamed_total || 0) + " anonymous people seen"
+        + (g.unnamed_total > (g.unnamed || []).length ? ", newest " + (g.unnamed || []).length + " shown" : "")
+        + ". Naming one writes the name the way the robot's own enrolment does, marked as named from the "
+        + "console; perception reads it within about a minute and then drops the picture."),
+      (g.unnamed || []).length ? grid : el("p", { class: "dim" }, "nobody unnamed")));
+  };
+  load();
+  return { stop() { for (const u of urls) URL.revokeObjectURL(u); } };
+}});
+
+function strangerCard(p, urls, reload) {
+  const pic = el("div", { class: "pic dim2" }, p.crop ? "loading…" : "no picture kept");
+  if (p.crop) {
+    apiBlob("/api/perception/mint-crop" + qs({ pid: p.pid, which: "face" })).then(r => {
+      const url = URL.createObjectURL(r.blob);
+      urls.push(url);
+      pic.textContent = "";
+      pic.appendChild(el("img", { src: url, alt: "the face first seen as " + p.pid }));
+    }).catch(e => { pic.textContent = "no picture: " + errText(e); });
+  }
+  const name = el("input", { type: "text", maxlength: "72", placeholder: "their name", autocomplete: "off" });
+  const out = el("div", { class: "note" });
+  const send = async insist => {
+    try {
+      const r = await postJson("/api/perception/enroll", { pid: p.pid, name: name.value, insist: !!insist });
+      out.textContent = r.name + " is kept. " + r.note; out.className = "note ok";
+      setTimeout(reload, 1200);
+    } catch (e) {
+      if (e.status === 409 && e.detail && e.detail.insistable) {
+        if (confirm(e.message + "\n\nName them that anyway?")) return send(true);
+      }
+      out.textContent = errText(e); out.className = "note bad";
+    }
+  };
+  const form = el("form", { class: "row" }, name, el("button", { class: "p", type: "submit" }, "name"));
+  form.addEventListener("submit", ev => { ev.preventDefault(); if (name.value.trim()) send(false); });
+  return el("div", { class: "pcard" }, pic,
+    el("div", { class: "mono dim" }, "pid " + p.pid + " · " + num(p.prototypes) + " proto"),
+    el("div", { class: "dim2" }, "first " + (p.first_seen ? ago(p.first_seen) : "-")
+      + " · last " + (p.last_seen ? ago(p.last_seen) : "-")),
+    form, out);
+}
+
+VIEWS.push({ id: "voice", mode: "settings", label: "Voice", render(root) {
+  const c = card("How the robot speaks"), clone = card("A new voice");
+  root.appendChild(c);
+  root.appendChild(clone);
+  const NAMES = ["tts.voice", "tts.speed", "tts.volume", "tts.instruct"];
+  const FIELD = { "tts.voice": "voice", "tts.speed": "speed", "tts.volume": "volume", "tts.instruct": "instruct" };
+  //: Outside the card, so the reload after a save does not erase its result.
+  const out = el("div", { class: "note" });
+  c.after(out);
+  const load = async () => {
+    let r;
+    try { r = await api("/api/knobs"); } catch (e) { return fail(root, e); }
+    const knobs = (r.knobs || []).filter(k => NAMES.includes(k.key));
+    const inputs = {};
+    const save = async () => {
+      const body = {};
+      for (const k of knobs) {
+        const v = readEditor(k, inputs[k.key]);
+        if (String(v) !== String(k.value)) body[FIELD[k.key]] = v;
+      }
+      if (!Object.keys(body).length) { out.textContent = "nothing changed"; out.className = "note dim"; return; }
+      try {
+        const res = await postJson("/api/voice/settings", body, "PUT");
+        const later = Object.values(res.settings).filter(s => s.restart_required).map(s => s.knob);
+        out.textContent = "written: " + Object.keys(res.settings).join(", ")
+          + (later.length ? " · takes effect on the next brain restart: " + later.join(", ") : " · live");
+        out.className = "note ok";
+        setTimeout(load, 600);
+      } catch (e) { out.textContent = errText(e) + " " + j(e.detail || {}); out.className = "note bad"; }
+    };
+    fill(c, el("div", null,
+      table(["setting", "now", "new"], knobs, (k, col) => {
+        if (col === "setting") return el("td", null, el("strong", null, FIELD[k.key]),
+          el("div", { class: "dim2 mono" }, k.key));
+        if (col === "now") return el("td", { class: "mono" }, String(k.value));
+        inputs[k.key] = editorFor(k);
+        return el("td", null, inputs[k.key]);
+      }),
+      el("div", { class: "row" }, el("button", { class: "p", onclick: save }, "save")),
+      el("p", { class: "note dim2" }, "These are the knobs the brain sends with every speech request, so a "
+        + "change reaches the speech box on the robot's next sentence without touching that box.")));
+  };
+  fill(clone, el("div", null,
+    el("p", { class: "note" }, "Cloning a voice is not offered here, and not for want of a form. ",
+      el("code", null, "POST /api/voice/clone"), " writes the clip and ", el("code", null, "voices.json"),
+      " into ", el("code", null, "deploy/tts-qwen3-vc/"), " on the box the brain runs on (gx10-1). The "
+      + "speech engine now runs on gx10-2 and reads that directory in gx10-2's own checkout, so a clip "
+      + "uploaded here would never be heard. Getting a clip to the other box is a design question for "
+      + "the planning session (results 116), not a button.")));
+  load();
+  return null;
+}});
+
+VIEWS.push({ id: "hearing", mode: "settings", label: "Hearing", render(root) {
+  const builtin = card("Built-in fixes"), mine = card("Your fixes");
+  root.appendChild(builtin);
+  root.appendChild(mine);
+  const load = async () => {
+    let r;
+    try { r = await api("/api/stt/substitutions"); } catch (e) { return fail(root, e); }
+    fill(builtin, el("div", null,
+      el("p", { class: "note dim" }, "Rewritten in what the robot hears before anyone reads it: "
+        + r.semantics + ". Edited in code only (brain/turn/fixups.py, your ruling of 2026-09-18). "
+        + "The robot answers to: " + r.wake_names.join(", ") + "."),
+      table(["heard", "written"], r.builtin, (row, c) =>
+        el("td", { class: "mono" }, c === "heard" ? row[0] : row[1]))));
+    const rows = el("div");
+    const addRow = (h, w) => {
+      const a = el("input", { type: "text", value: h || "", placeholder: "heard as", maxlength: "40" });
+      const b = el("input", { type: "text", value: w || "", placeholder: "write as", maxlength: "40" });
+      const line = el("div", { class: "row" }, a, el("span", { class: "dim" }, "→"), b,
+        el("button", { onclick: () => line.remove() }, "remove"));
+      line._pair = () => [a.value.trim(), b.value.trim()];
+      rows.appendChild(line);
+    };
+    for (const [h, w] of r.console) addRow(h, w);
+    const out = el("div", { class: "note" });
+    const save = async () => {
+      const table_ = Array.from(rows.children).map(x => x._pair()).filter(p => p[0] || p[1]);
+      try {
+        const res = await postJson("/api/stt/substitutions", { substitutions: table_ }, "PUT");
+        out.textContent = res.count + " fix(es) saved and live: " + res.note; out.className = "note ok";
+      } catch (e) { out.textContent = errText(e); out.className = "note bad"; }
+    };
+    fill(mine, el("div", null,
+      el("p", { class: "note dim" }, "Whole words, as spoken, never patterns; at most " + r.max_rules
+        + ". A fix may not repeat a built-in one, and what it writes may not be another fix's heard "
+        + "word. A fix that writes \"Reachy\" puts the robot's name in the text, which wakes it like "
+        + "any other \"Reachy\". What you type into the conversation panel is never rewritten."),
+      rows,
+      el("div", { class: "row" }, el("button", { onclick: () => addRow() }, "add a fix"),
+        el("button", { class: "p", onclick: save }, "save")),
+      out));
+  };
+  load();
+  return null;
+}});
+
+VIEWS.push({ id: "danger", mode: "settings", label: "Danger", render(root) {
+  //: RYAN-DECISIONS 23. Every op here shows what it will do before it does
+  //: it, and the wipe asks for a phrase carrying the count it will erase.
+  const reset = card("Start a new conversation"), app = card("Restart the robot app"),
+        wipe = card("Wipe the robot's memory");
+  root.appendChild(reset);
+  root.appendChild(app);
+  root.appendChild(wipe);
+
+  const rOut = el("div", { class: "note" });
+  fill(reset, el("div", null,
+    el("p", { class: "note dim" }, "The 04:00 boundary, now: the robot starts a new session and the "
+      + "conversation it was in becomes history. Nothing is deleted."),
+    el("button", { class: "danger", onclick: async () => {
+      if (!confirm("Start a new conversation now?")) return;
+      try { const r = await postJson("/api/session/reset", {});
+        rOut.textContent = "new session; previous " + (r.previous || "-") + " · robots told: " + r.clients;
+        rOut.className = "note ok";
+      } catch (e) { rOut.textContent = errText(e); rOut.className = "note bad"; }
+    } }, "new conversation"), rOut));
+
+  const aOut = el("div", { class: "note" });
+  const restart = async force => {
+    aOut.textContent = "stopping the app, then starting it… (up to a minute)"; aOut.className = "note dim";
+    try {
+      const r = await postJson("/api/robot/app_restart", force ? { force: true } : {});
+      aOut.textContent = r.app + " is running again (" + r.steps.length + " daemon calls)";
+      aOut.className = "note ok";
+    } catch (e) {
+      if (e.status === 409 && e.detail && e.detail.runs) {
+        if (confirm("The robot is in the middle of a reply (" + e.detail.runs.join(", ")
+          + "). Restarting now cuts it off. Restart anyway?")) return restart(true);
+        aOut.textContent = "held: a reply is in flight"; aOut.className = "note dim"; return;
+      }
+      aOut.textContent = errText(e) + ((e.detail && e.detail.repair) ? " · the fix only you can run: "
+        + e.detail.repair : "");
+      aOut.className = "note bad";
+    }
+  };
+  fill(app, el("div", null,
+    el("p", { class: "note dim" }, "The daemon's way back: stop the body app, wait until the daemon says "
+      + "it is gone (a second stop if it is stuck in error), start it, wait until it reads running. "
+      + "About ten seconds of a robot with no app. If the daemon wedges at \"stopping\", only restarting "
+      + "the daemon on the Pi clears it, and this page names the line."),
+    el("button", { class: "danger", onclick: () => { if (confirm("Restart the robot app now?")) restart(false); } },
+      "restart the robot app"), aOut));
+
+  const plan = el("div"), wOut = el("div", { class: "note" }), phrase = el("input", {
+    type: "text", placeholder: "type the phrase shown", autocomplete: "off" });
+  const showPlan = async () => {
+    let p;
+    try { p = await postJson("/api/danger/wipe", { dry_run: true }); }
+    catch (e) { plan.replaceChildren(el("p", { class: "note bad" }, errText(e))); return null; }
+    const rowsOf = o => Object.entries(o).map(([k, v]) => ({ k, v }));
+    plan.replaceChildren(el("div", null,
+      el("div", { class: "cols2" },
+        el("div", null, el("h3", null, "Erased: " + num(p.total)),
+          table(["what", "rows"], rowsOf(p.erase), (r, c) => el("td", { class: c === "rows" ? "mono" : "" },
+            c === "what" ? r.k : num(r.v)))),
+        el("div", null, el("h3", null, "Kept"),
+          table(["what", "rows"], rowsOf(p.kept).concat(rowsOf(p.kept_state_by_prefix)
+            .map(r => ({ k: "state " + r.k + "…", v: r.v }))), (r, c) =>
+            el("td", { class: c === "rows" ? "mono" : "" }, c === "what" ? r.k : num(r.v))))),
+      el("p", { class: "note dim" }, "Settings and config stay: knobs, jobs, the ledger (the system's "
+        + "record), the room's objects, and every state row outside " + p.state_prefixes_erased.join(" ")
+        + ". A full backup is written to " + p.backup_dir + " before anything is erased. Perception and "
+        + "the brain stop, the rows go, and both start again, so this console disconnects for a minute."),
+      el("p", null, "To erase, type ", el("code", null, p.confirm_phrase), ":")));
+    return p;
+  };
+  const doWipe = async () => {
+    try {
+      const r = await postJson("/api/danger/wipe", { confirm: phrase.value.trim() });
+      wOut.textContent = "wiping: " + num(r.total) + " rows. " + r.note; wOut.className = "note warn";
+      phrase.value = "";
+      setTimeout(readVerdict, 20000);
+    } catch (e) {
+      wOut.textContent = errText(e) + (e.status === 409 ? " — the plan below is the store as it is now" : "");
+      wOut.className = "note bad";
+      if (e.status === 409) showPlan();
+    }
+  };
+  const readVerdict = async () => {
+    try {
+      const v = await api("/api/danger/wipe");
+      if (v.state === "none") return;
+      wOut.textContent = "last wipe: " + v.state + (v.state === "running" ? " (read again shortly)" : "");
+      wOut.className = "note " + (v.state === "ok" ? "ok" : v.state === "failed" ? "bad" : "dim");
+    } catch (e) { /* the brain may be restarting */ }
+  };
+  fill(wipe, el("div", null,
+    el("p", { class: "note" }, "Erases the conversation, the mind, faces and names (your ruling, "
+      + "RYAN-DECISIONS 23). Irreversible except from the backup."),
+    el("button", { onclick: showPlan }, "show what would be erased"), plan,
+    el("form", { class: "row", onsubmit: ev => { ev.preventDefault(); doWipe(); } },
+      phrase, el("button", { class: "danger", type: "submit" }, "wipe")),
+    wOut));
+  readVerdict();
+  return null;
 }});
 
 VIEWS.push({ id: "jobs", mode: "settings", label: "Jobs", render(root) {
@@ -4009,16 +4291,10 @@ VIEWS.push({ id: "faults", mode: "live", label: "Faults", render(root) {
 // ============================================================== 6. NOT YET
 VIEWS.push({ id: "notyet", mode: "live", label: "Not yet", render(root) {
   const items = [
-    ["Face galleries", ["GET /api/perception/gallery?person="],
-     "Still 503, and not for want of a view: no crop of a NAMED person is stored anywhere. face_prototypes.embedding is a 2048-byte vector and the aligned tile lives for one tick, so a gallery means deciding to persist face images of the people in this house \u2014 a Phase 7 decision. Task 35 Part D writes a crop on every ANONYMOUS mint and deletes it the moment an enrolment names that pid, which is the opposite of an enrolled gallery; it is on the Room view's person page, beside the bank's shape (task 33 Part C)."],
-    ["Enrollment from the console", ["POST /api/perception/enroll"],
-     "Still 503. Task 33 Part C is read-only, the brain cannot call perception (the store socket runs the other way), and enrolled_by='console' is Phase 7. The path that works is the conversation's, enrolled_by='conversation' (task 32 Part B)."],
-    ["Voice clone management", ["POST /api/voice/clone", "PUT /api/voice/settings", "PUT /api/knobs/tts.voice"],
-     "The route writes deploy/tts-qwen3-vc/<id>.wav and voices.json and returns; nothing is enabled until tts.voice is set, and tts-qwen3-vc.service must be restarted (~35 s). Not driven from here in Phase 2."],
-    ["STT substitutions", ["PUT /api/stt/substitutions"],
-     "Stores state.stt_substitutions and does not apply: this brain has no STT substitution service (task 13 Part A, difference 4)."],
-    ["Robot control beyond start / stop / volume / mute", ["POST /api/robot/restart", "POST /api/robot/deploy", "POST /api/speakers/{id}/relabel", "POST /api/session/reset"],
-     "deploy answers 501 (it is an SSH build against the Pi: make robot-deploy). relabel and session/reset exist and send body frames; they are Phase 7 views here."],
+    ["Voice clone upload", ["POST /api/voice/clone"],
+     "The route writes deploy/tts-qwen3-vc/ on the brain's box (gx10-1); the speech engine runs on gx10-2 and reads its own checkout, so an upload here would never be heard. Needs a way to reach the other box (results 116). Face galleries, console enrolment, the voice settings and the STT fixes are built: Settings \u203a People, Voice and Hearing (task 116)."],
+    ["Speaker relabel", ["POST /api/speakers/{id}/relabel"],
+     "The route exists and sends a body frame; a view for it is not built. The new conversation, the robot app restart and the wipe are Settings \u203a Danger (task 116); deploy still answers 501 (a body version is a wheel install over ssh)."],
     ["State views per engine, raw", ["GET /api/state/{table}", "GET /api/state/{table}/{key}"],
      "The generic state reader is live and the Ledgers view uses it. The 6.5 HISTORY views are no longer here: task 23 built them as Affect, Route, Nights and Speech, and task 33 built the perception views as Room and Faults."]
   ];

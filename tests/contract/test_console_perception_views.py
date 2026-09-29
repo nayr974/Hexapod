@@ -641,25 +641,9 @@ def test_the_body_camera_is_still_unavailable(client) -> None:
 
 
 # ------------------------------------------------------------- the two stubs
-
-
-def test_the_gallery_and_enroll_stubs_say_why_they_are_still_stubs(client) -> None:
-    """Task 33 Part C left both, and the refusal names the working path.
-
-    A 503 that says only "not available" sends a reader to the wrong end. The
-    gallery's says no face crop is stored anywhere; enrol's says the read-only
-    slice and the conversation path that does work.
-    """
-    gallery = client.get("/api/perception/gallery", headers=auth())
-    assert gallery.status_code == 503
-    detail = gallery.json()["error"]["detail"]
-    assert detail["available"] is False
-    assert "vector" in detail["why"]
-    assert detail["instead"].startswith("GET /api/perception/person")
-
-    enroll = client.post("/api/perception/enroll", headers=auth(), json={})
-    assert enroll.status_code == 503
-    assert "read-only" in enroll.json()["error"]["detail"]["why"]
+#
+# `gallery` and `enroll` were stubs here from task 33 Part C. Task 116 built
+# both; their tests are `tests/contract/test_console_people.py`.
 
 
 # -------------------------------------------------------------- the contract

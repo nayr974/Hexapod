@@ -47,6 +47,7 @@ import json
 import logging
 import os
 import pathlib
+import re
 import time
 from typing import Any
 
@@ -153,6 +154,8 @@ ROBOT_ACTIONS = (
     #: reading a value with no writer, and `robot.beeps` is outside `APPLIERS`
     #: on purpose, so the knob recorded an intent and sent nothing.
     "beeps", "unbeep",
+    #: TASK 116: the robot app restart, the daemon's two-call way back.
+    "app_restart",
 )
 
 #: Which units `start`/`stop`/`restart` may name, by the short name the health
@@ -332,6 +335,9 @@ MINT_CROP_FILENAMES = {"face": "face.jpg", "frame": "frame.jpg"}
 MINT_CROP_META = "mint.json"
 MINT_CROP_MAX_BYTES = 400_000
 MINT_CROP_MEDIA_TYPE = "image/jpeg"
+#: TASK 116: the gallery lists at most this many anonymous people, newest
+#: first; `unnamed_total` says how many there were.
+GALLERY_UNNAMED_CAP = 60
 
 
 def default_mint_crops_dir() -> pathlib.Path:
@@ -445,6 +451,18 @@ class ConsoleAPI:
         from .health import run_systemctl
 
         self.systemctl = systemctl or run_systemctl
+        # TASK 116: the danger ops' edges, each swappable by a test as `engine`
+        # is. `danger_launch(argv) -> (rc, output)` starts the detached wipe;
+        # `pi_call(base, path, method)` is one request to the Pi's daemon.
+        from . import danger as _danger
+
+        self.danger_launch = _launch_detached
+        self.pi_call = _danger._call
+        self.pi_sleep = time.sleep
+        self.wipe_backup_dir = _danger.default_backup_dir()
+        self.wipe_log = pathlib.Path(
+            os.environ.get("CONSOLE_WIPE_LOG")
+            or "~/.local/state/hexapod/log/console-wipe.log").expanduser()
         # The Pi's pulls, counted, because `access_log=False` counts nothing.
         # Hung on the API and handed to the monitor, so `GET /api/health` shows
         # the same object the `ledger` rows are sampled from.
@@ -1418,30 +1436,66 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         api.ledger(request, "voice_settings", {"settings": written})
         return {"settings": written}
 
-    @router.put("/stt/substitutions", summary="replace the whole substitution table")
+    @router.get("/stt/substitutions", summary="the hearing fixes: built-in and console")
+    async def stt_substitutions_get(request: Request) -> dict[str, Any]:
+        """TASK 116: what the brain rewrites in a transcript before anyone reads it.
+
+        `builtin` is `brain.turn.fixups.FIXUPS` (task 45, Ryan's ruled table,
+        edited only in code). `console` is the table this route's PUT installs.
+        `stored` is what `state.stt_substitutions` holds, which differs from
+        `console` only when a stored table was refused at boot.
+        """
+        api.authorize(request)
+        from ..turn import fixups
+
+        row = api.store.get("state", "stt_substitutions")
+        stored = ((row or {}).get("json") or {}).get("rules") if row else None
+        return {
+            "builtin": [[h, w] for h, w in fixups.FIXUPS.items()],
+            "wake_names": list(fixups.WAKE_NAMES),
+            "console": [list(r) for r in fixups.console_rules()],
+            "stored": stored,
+            "max_rules": fixups.CONSOLE_RULES_MAX,
+            "semantics": ("whole words, any case, the replacement wearing the case it was "
+                          "heard in; applied once at voice ingest, built-ins first; a typed "
+                          "console message is never rewritten"),
+        }
+
+    @router.put("/stt/substitutions", summary="replace the console's substitution table")
     async def stt_substitutions(request: Request) -> dict[str, Any]:
+        """TASK 116: validated by `fixups.compile_console_rules`, stored, and LIVE.
+
+        Until task 116 this stored a table nothing read. Now the table is
+        validated first (a 422 installs and stores nothing), stored in
+        `state.stt_substitutions`, and installed in this process, so the next
+        voice turn is read through it. The ledger row carries the COUNT, never
+        the words: a rule can be a guest's name.
+        """
         api.authorize(request)
         body = await _json_body(request)
         table = body.get("substitutions", body.get("table"))
         if table is None:
             raise ConsoleError(
-                422, 'the body must be {"substitutions": [[pattern, replacement], ...]}', None
+                422, 'the body must be {"substitutions": [[heard, written], ...]}', None
             )
+        from ..turn import fixups
+
         rules = _substitutions(table)
+        try:
+            fixups.compile_console_rules(rules)
+        except ValueError as exc:
+            raise ConsoleError(422, str(exc), None) from None
         api.store.set(
             "state", "stt_substitutions", {"json": {"rules": rules}}, writer=WRITER
         )
+        live = fixups.set_console_rules(rules)
         api.ledger(request, "stt_substitutions", {"count": len(rules)})
         return {
             "count": len(rules),
-            "substitutions": rules,
-            "applied": False,
-            "note": (
-                "stored in state.stt_substitutions. This brain has no STT substitution "
-                "service: the wake-name aliases the gates use are the seeded constant "
-                "brain.turn.gates.SEEDED_WAKE_ALIASES (BRAIN_WAKE_ALIASES). See the "
-                "task 13 results."
-            ),
+            "substitutions": [list(r) for r in live],
+            "applied": True,
+            "note": ("live now: the next voice turn is read through these, after the "
+                     "built-in rules"),
         }
 
     @router.post("/speakers/{speaker_id}/relabel", summary="rename a speaker and tell the robot")
@@ -1588,6 +1642,59 @@ def build_router(api: ConsoleAPI) -> APIRouter:
             {"previous": previous, "session_id": session_id, "clients": clients},
         )
         return {"previous": previous, "session": result, "clients": clients}
+
+    @router.get("/danger/wipe", summary="the last memory wipe's verdict, from its own log")
+    async def danger_wipe_status(request: Request) -> dict[str, Any]:
+        api.authorize(request)
+        from . import danger
+
+        return {"log": str(api.wipe_log), **danger.read_verdict(api.wipe_log)}
+
+    @router.post("/danger/wipe", summary="erase conversation, mind, faces and names")
+    async def danger_wipe(request: Request) -> Any:
+        """TASK 116, RYAN-DECISIONS 23. `{"dry_run": true}` or `{"confirm": "wipe N"}`.
+
+        The dry run is the plan: every count erased and kept. The confirmation
+        is the plan's own `confirm_phrase`, which carries the total, so a store
+        that changed between the two answers 409 with the new plan instead of
+        erasing a different set than the one Ryan read. A matching
+        confirmation starts `brain.console.danger wipe` as a transient systemd
+        service and answers 202: that process stops perception and this brain
+        first (`danger.py`'s header says why it cannot be done in here),
+        recounts and refuses on a difference, backs up, erases, and starts both.
+        """
+        api.authorize(request)
+        body = await _json_body(request)
+        from . import danger
+
+        current = danger.plan(api.store._conn, api.mint_crops_dir)
+        if body.get("dry_run") is True:
+            return {"dry_run": True, **current,
+                    "backup_dir": str(api.wipe_backup_dir),
+                    "stops_then_starts": [danger.PERCEPTION_UNIT, danger.BRAIN_UNIT]}
+        phrase = body.get("confirm")
+        if not isinstance(phrase, str) or not phrase:
+            raise ConsoleError(422, 'wipe takes {"dry_run": true} or {"confirm": "wipe N"}', None)
+        if phrase.strip() != current["confirm_phrase"]:
+            raise ConsoleError(409, "the confirmation does not match the store as it is now",
+                               {"plan": current, "got": phrase[:40]})
+        unit = "hexapod-wipe-" + time.strftime("%Y%m%dT%H%M%S", time.gmtime())
+        argv = danger.launch_argv(db=api.store.path, mint_dir=api.mint_crops_dir,
+                                  backup_dir=api.wipe_backup_dir,
+                                  expected_total=current["total"], log_path=api.wipe_log,
+                                  unit=unit)
+        rc, output = await asyncio.to_thread(api.danger_launch, argv)
+        api.ledger(request, "wipe_launch", {"total": current["total"], "unit": unit,
+                                            "rc": rc, "erase": current["erase"]})
+        if rc != 0:
+            raise ConsoleError(502, "the wipe process could not be started",
+                               {"rc": rc, "output": output, "argv": argv})
+        return JSONResponse(
+            {"started": True, "unit": unit, "total": current["total"],
+             "log": str(api.wipe_log), "backup_dir": str(api.wipe_backup_dir),
+             "note": ("perception and this brain stop now and start again when the wipe "
+                      "is done; the console reconnects, then reads GET /api/danger/wipe")},
+            status_code=202)
 
     @router.post("/message", summary="a typed message into the robot's conversation")
     async def message(request: Request) -> dict[str, Any]:
@@ -1798,61 +1905,111 @@ def build_router(api: ConsoleAPI) -> APIRouter:
                              perception_views.MAX_HOURS),
         )
 
-    @router.get("/perception/gallery", summary="the enrolled face gallery (Phase 7)")
+    @router.get("/perception/gallery", summary="who the robot knows, and who it cannot name")
     async def perception_gallery(request: Request) -> dict[str, Any]:
-        """STILL A STUB, AND IT IS NOT AN OVERSIGHT. Task 33 Part C left it.
+        """TASK 116: the gallery, built on the one picture rule this system has.
 
-        A gallery is "enrolled face **thumbnails**" and there are none. What
-        enrolment banks is `face_prototypes.embedding`: 2048 bytes of float32,
-        which migration 0011 is explicit is a vector and not a picture, and
-        which `perception_views.py` refuses to render for that reason. Nothing
-        anywhere in this repository stores a face crop -- not perception (the
-        aligned tile is a tensor that lives for one tick), not the store (no
-        column), not the runtime directory. Building this route means deciding
-        to persist face images of the people in Ryan's house, which is a
-        decision about a camera in a home and not a console view, and task 33's
-        own "Out of scope" line puts enrolment views beyond the person page in
-        Phase 7.
+        Task 33 Part C left this a stub because "no face crop is stored
+        anywhere". That stopped being true at task 35 Part D: perception writes
+        a crop when it MINTS a pid (`perception/mint_crops.py`), and DELETES it
+        when an enrolment names that pid, and `GET /api/perception/mint-crop`
+        refuses a named pid's crop with a 403 as the second end of that rule.
+        So the gallery has two halves and only one of them has pictures:
 
-        What the brief asked for instead -- "prototypes banked" -- is on
-        `GET /api/perception/person`, as the bank's shape: twelve slots, which
-        are filled, each slot's bucket, quality and seen stamps, and never the
-        bytes.
+          * `named`: the people it knows by name, with who named them and how
+            many prototypes are banked. **No picture, by rule** -- a named
+            member of the household is exactly who the drop exists for.
+          * `unnamed`: anonymous people it has seen, newest first, each with
+            `crop` true when a mint crop is on disk. The page shows the crop so
+            Ryan can say who it is (`POST /api/perception/enroll`).
+
+        Built from `perception_views.people`, the person index the person page
+        already reads, so a row here and a row there are the same row.
         """
         api.authorize(request)
-        raise _perception_unavailable(
-            "gallery",
-            {"person": request.query_params.get("person"),
-             "why": "no face crop is stored anywhere; face_prototypes.embedding "
-                    "is a 2048-byte vector and is never rendered",
-             "instead": "GET /api/perception/person?key=<entity key>"},
-        )
+        rows = perception_views.people(api.store)
+        named, unnamed = [], []
+        for row in rows:
+            if row.get("name"):
+                named.append(row)
+            elif row.get("pid") and not row.get("retired_reason"):
+                pid = str(row["pid"])
+                row["crop"] = safe_pid(pid) and (
+                    api.mint_crops_dir / pid / MINT_CROP_FILENAMES["face"]).is_file()
+                unnamed.append(row)
+        return {
+            "named": named,
+            "unnamed": unnamed[:GALLERY_UNNAMED_CAP],
+            "unnamed_total": len(unnamed),
+            "rule": ("a picture is kept only of someone the robot cannot name; naming "
+                     "them drops it (task 35 Part D)"),
+        }
 
-    @router.post("/perception/enroll", summary="enrol a face (Phase 7)")
+    @router.post("/perception/enroll", summary="name a person the robot has seen")
     async def perception_enroll(request: Request) -> dict[str, Any]:
-        """STILL A STUB, AND DELIBERATELY. Task 33 Part C is read-only.
+        """TASK 116: console enrolment, `entities.enrolled_by = 'console'`.
 
-        Two reasons, either of which is sufficient. First, this route's body is
-        "multipart image plus name" and it forwards to perception -- and the
-        brain cannot call perception at all: the only socket between the two
-        runs the other way (`perception_views.py`'s header). Second, enrolment
-        by the console is `entities.enrolled_by = 'console'`, which migration
-        0011 declared and which task 33's "Out of scope" assigns to Phase 7;
-        the path that works today is the conversation's
-        (`enrolled_by = 'conversation'`, task 32 Part B), and a second writer
-        of the same column, built without the tool's name validation and
-        provisional rule, is how a mis-heard name becomes a permanent label.
+        Task 33 Part C refused this for two reasons, and both are answered:
 
-        The detail names the working path rather than only refusing.
+          * "the brain cannot call perception" -- it does not need to. The
+            conversation's enrolment writes `entities` through the store and
+            perception picks the name up on its next gallery pass
+            (`perception/gallery.py:load_gallery`); this does the same.
+          * "a second writer of the same column, built without the tool's
+            name validation and provisional rule" -- this writes through the
+            TOOL'S OWN `write_enrolment` (moved to module level for it) and
+            runs the tool's own name validation (`_name`: the shape rule and
+            the always-refused words). The provisional step is not skipped by
+            accident: it exists because a name HEARD once may be misheard, and
+            here the name is TYPED by the person deciding, which is what
+            migration 0011 defined `console` for.
+
+        Body: `{"pid": "<hex>", "name": "...", "insist": false}`. The pid must
+        be an anonymous person row (`anon:<pid>`) that is not already named or
+        merged. A robot-name refusal ("Reachy", "Reggie") is the insistable
+        kind in the tool, and here too: 409 unless `insist` is true.
         """
         api.authorize(request)
-        raise _perception_unavailable(
-            "enroll",
-            {"why": "task 33 Part C is read-only; enrolment by console is "
-                    "entities.enrolled_by='console', which is Phase 7",
-             "instead": "the conversation path (brain/tools/enrolment.py), "
-                        "which writes enrolled_by='conversation'"},
-        )
+        body = await _json_body(request)
+        from ..tools import enrolment as enrolmod
+        from ..tools import reserved_names
+
+        pid = str(body.get("pid") or "").strip()
+        if not safe_pid(pid):
+            raise ConsoleError(422, "pid must be a short alphanumeric id", {"pid": pid[:64]})
+        try:
+            name = enrolmod._name({"name": body.get("name")})
+        except enrolmod.RefusedName as exc:
+            raise ConsoleError(422, str(exc), {"rule": exc.refusal.rule,
+                                               "insistable": False}) from None
+        except enrolmod.SchemaError as exc:
+            raise ConsoleError(422, str(exc), None) from None
+        insist = body.get("insist") is True
+        refusal = reserved_names.refusal_for(name)
+        if refusal is not None and not insist:
+            raise ConsoleError(409, f"{name!r} is refused because {refusal.because}",
+                               {"rule": refusal.rule, "insistable": True,
+                                "insist_with": {"insist": True}})
+        anon = enrolmod.entity_key(pid)
+        row = api.store.get("entities", anon)
+        if row is None or row.get("kind") != "person":
+            raise ConsoleError(404, "no anonymous person has this pid", {"key": anon})
+        if str(row.get("label") or "").strip() or str(row.get("merged_into") or "").strip():
+            raise ConsoleError(409, "this person is already named or merged",
+                               {"key": anon, "label": row.get("label"),
+                                "merged_into": row.get("merged_into")})
+        key = enrolmod.write_enrolment(api.store, name=name, pid=pid, anon=anon,
+                                       enrolled_by="console", writer=WRITER)
+        api.ledger(request, "enroll", {"pid": pid, "entity_key": key,
+                                       "merged_from": anon if anon != key else None,
+                                       "insisted": bool(refusal is not None and insist)})
+        return {
+            "entity_key": key, "name": name, "pid": pid,
+            "merged_from": anon if anon != key else None,
+            "enrolled_by": "console",
+            "note": ("perception reads the name on its next gallery pass, within about a "
+                     "minute, and then drops this pid's crop"),
+        }
 
     @router.get("/perception/faces.json",
                 summary="the faces document the robot polls at 4 Hz (task 31 B.5)")
@@ -2032,6 +2189,33 @@ def _perception_unavailable(what: str, detail: dict[str, Any] | None) -> Console
     )
 
 
+def _runs_in_flight(store: Any, window_s: int) -> list[str]:
+    """Run ids whose LATEST state in the window is not terminal.
+
+    `runs` holds one row per state transition, so a finished run leaves PENDING
+    and STREAMING rows behind for ever; only the latest row per run says where
+    it is (CLAUDE.md, the quiet gate's first clause, task 71).
+    """
+    cutoff = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(time.time() - window_s))
+    rows = store._conn.execute(
+        "SELECT run_id, state FROM runs r WHERE ts >= ? AND id = "
+        "(SELECT MAX(id) FROM runs WHERE run_id = r.run_id)", (cutoff,)).fetchall()
+    terminal = {"final", "silent", "aborted", "error"}
+    return [str(r[0]) for r in rows if str(r[1]).lower() not in terminal]
+
+
+def _launch_detached(argv: list[str]) -> tuple[int, str]:
+    """Run `systemd-run ...` and return its exit code and output.
+
+    `systemd-run` itself returns as soon as the transient unit is started; the
+    wipe then runs in that unit's own cgroup, outside this process's.
+    """
+    import subprocess
+
+    done = subprocess.run(argv, capture_output=True, text=True, check=False, timeout=30)
+    return done.returncode, (done.stdout + done.stderr).strip()[:2000]
+
+
 def _substitutions(raw: Any) -> list[list[str]]:
     """"validated as a list of `[pattern, replacement]`" -- and nothing else."""
     if not isinstance(raw, list):
@@ -2061,6 +2245,32 @@ async def _robot_action(
     api: ConsoleAPI, request: Request, action: str, body: dict[str, Any]
 ) -> Any:
     from ..body import mute as mutemod
+
+    if action == "app_restart":
+        # TASK 116, RYAN-DECISIONS 23: "Restart the robot app". The daemon's
+        # two-call way back (`danger.restart_app`), and refused while a run is
+        # in flight: a restart with a run in flight leaves the shell holding a
+        # reply it can never finish (CLAUDE.md, task 39 F.1). The in-flight
+        # read is the LATEST state per run_id in the window, never a count of
+        # PENDING rows, which every finished run leaves behind (task 71).
+        from . import danger
+
+        if body.get("force") is not True:
+            live = _runs_in_flight(api.store, 900)
+            if live:
+                raise ConsoleError(409, "a run is in flight; wait, or send force",
+                                   {"runs": live[:10], "force_with": {"force": True}})
+        app = str(body.get("app") or danger.DEFAULT_APP)
+        if not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", app):
+            raise ConsoleError(422, "app must be a short app name", {"app": app[:40]})
+        result = await asyncio.to_thread(danger.restart_app, app=app, call=api.pi_call,
+                                         sleep=api.pi_sleep)
+        api.ledger(request, "app_restart", {"app": app, "ok": result["ok"],
+                                            "steps": len(result["steps"]),
+                                            "why": result.get("why")})
+        if not result["ok"]:
+            raise ConsoleError(502, result.get("why") or "the app restart failed", result)
+        return result
 
     if action in ("mute", "unmute"):
         # TASK 39 PART E: ONE MUTE, AND THIS IS NO LONGER ITS ONLY ASKER.

@@ -624,6 +624,66 @@ EXPECTED_S = 0.0
 PLACEHOLDER = ""
 
 
+def write_enrolment(store: Any, *, name: str, pid: str, anon: str,
+                    enrolled_by: str = ENROLLED_BY, writer: str = WRITER) -> str:
+    """ONE ENTITY PER PERSON. Task 34 Part C, and the reason it is here.
+
+    MODULE LEVEL SINCE TASK 116, so the console's enrolment (`POST
+    /api/perception/enroll`, `enrolled_by="console"`) writes through THIS
+    function and not a copy of it: a second writer of the same column is how
+    one of the two forgets the merge. `enrolled_by` and `writer` are the only
+    things that differ between the two callers.
+
+    Migration 0011 rekeys and does not delete, and this tool was half of
+    why: it put the label on the `anon:<pid>` row, and perception then
+    keyed the same live track `id:<name>` as soon as the gallery matched
+    the face -- two rows, both truthfully displaying "Ryan", one of them
+    with the bank and the other with the key every name-shaped consumer
+    builds. This makes the confirm write BOTH sides of that seam in one
+    act, so the pair is never created again.
+
+    **The surviving key is `id:<name>`** (migration 0012's header carries
+    the whole argument). It gets the label, the provenance and **the
+    pid**, which is what lets `gallery.load_gallery` find the bank: the
+    bank stays keyed `anon:<pid>` for ever, because that is perception's
+    key and perception never learns the name.
+
+    **The anonymous row is retired, not deleted** -- nothing in this
+    system can delete an `entities` row, and it should not be deleted
+    anyway: perception writes it every time this person is in frame before
+    their face locks. Its `label` is cleared so nothing lists them twice,
+    `merged_into` points at the survivor so a consumer holding the old key
+    is one `get` from the name, and `face_person_id` is left exactly where
+    it is.
+
+    Returns the surviving key. The retirement is best-effort and logged:
+    the name is on the right row the instant the first write lands, and a
+    person's name must not be lost to a second write that failed.
+    """
+    key = named_key(name)
+    row: dict[str, Any] = {"kind": "person", "label": name,
+                           "enrolled_by": enrolled_by}
+    if pid:
+        row["face_person_id"] = pid
+    # THE ACL, HELD TO FROM INSIDE. `acl.py` and `docs/contracts/store.md`:
+    # the ceiling is enforced at the socket and this tool is in the brain, so
+    # it makes the server's own call itself. A `WriteRefused` here is a bug in
+    # this tool, not in the model's arguments -- it is caught by the executor
+    # and reported like any other failure rather than raised.
+    ENROLMENT.check("set", {"table": "entities", "key": key, "value": row})
+    store.set("entities", key, row, writer=writer)
+    if not anon or anon == key:
+        return key
+    tomb = {"kind": "person", "label": None, "merged_into": key}
+    try:
+        ENROLMENT.check("set", {"table": "entities", "key": anon, "value": tomb})
+        store.set("entities", anon, tomb, writer=writer)
+    except Exception:  # noqa: BLE001 -- the name is already on the right row
+        log.warning("enrolment: %s was not retired into %s", anon, key,
+                    exc_info=True)
+    return key
+
+
 def build(config: ToolsConfig) -> list[Tool]:
     """The enrolment family: `enrol_face`."""
     path = faces_path(config)
@@ -863,56 +923,8 @@ def build(config: ToolsConfig) -> list[Tool]:
         }
 
     def _merge(ctx: Any, *, name: str, pid: str, anon: str) -> str:
-        """ONE ENTITY PER PERSON. Task 34 Part C, and the reason it is here.
-
-        Migration 0011 rekeys and does not delete, and this tool was half of
-        why: it put the label on the `anon:<pid>` row, and perception then
-        keyed the same live track `id:<name>` as soon as the gallery matched
-        the face -- two rows, both truthfully displaying "Ryan", one of them
-        with the bank and the other with the key every name-shaped consumer
-        builds. This makes the confirm write BOTH sides of that seam in one
-        act, so the pair is never created again.
-
-        **The surviving key is `id:<name>`** (migration 0012's header carries
-        the whole argument). It gets the label, the provenance and **the
-        pid**, which is what lets `gallery.load_gallery` find the bank: the
-        bank stays keyed `anon:<pid>` for ever, because that is perception's
-        key and perception never learns the name.
-
-        **The anonymous row is retired, not deleted** -- nothing in this
-        system can delete an `entities` row, and it should not be deleted
-        anyway: perception writes it every time this person is in frame before
-        their face locks. Its `label` is cleared so nothing lists them twice,
-        `merged_into` points at the survivor so a consumer holding the old key
-        is one `get` from the name, and `face_person_id` is left exactly where
-        it is.
-
-        Returns the surviving key. The retirement is best-effort and logged:
-        the name is on the right row the instant the first write lands, and a
-        person's name must not be lost to a second write that failed.
-        """
-        key = named_key(name)
-        row: dict[str, Any] = {"kind": "person", "label": name,
-                               "enrolled_by": ENROLLED_BY}
-        if pid:
-            row["face_person_id"] = pid
-        # THE ACL, HELD TO FROM INSIDE. `acl.py` and `docs/contracts/store.md`:
-        # the ceiling is enforced at the socket and this tool is in the brain, so
-        # it makes the server's own call itself. A `WriteRefused` here is a bug in
-        # this tool, not in the model's arguments -- it is caught by the executor
-        # and reported like any other failure rather than raised.
-        ENROLMENT.check("set", {"table": "entities", "key": key, "value": row})
-        ctx.store.set("entities", key, row, writer=WRITER)
-        if not anon or anon == key:
-            return key
-        tomb = {"kind": "person", "label": None, "merged_into": key}
-        try:
-            ENROLMENT.check("set", {"table": "entities", "key": anon, "value": tomb})
-            ctx.store.set("entities", anon, tomb, writer=WRITER)
-        except Exception:  # noqa: BLE001 -- the name is already on the right row
-            log.warning("enrolment: %s was not retired into %s", anon, key,
-                        exc_info=True)
-        return key
+        """The conversation's enrolment: `write_enrolment` as `conversation`."""
+        return write_enrolment(ctx.store, name=name, pid=pid, anon=anon)
 
     def _confirm(ctx: Any, name: str, now: float) -> dict[str, Any]:
         pending = read_provisional(ctx.store, now=now)
@@ -1031,6 +1043,7 @@ __all__ = [
     "default_faces_path",
     "entity_key",
     "faces_path",
+    "write_enrolment",
     "provisional_label",
     "read_feed",
     "read_provisional",

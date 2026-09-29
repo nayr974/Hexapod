@@ -109,3 +109,12 @@ On every page (task 114 Part D, Ryan 2026-09-29):
 
 The frame is shown as a `blob:` URL, so the CSP's `img-src` carries `blob:`;
 before that, the Room view's thumbnail was refused and had never shown.
+
+Settings also holds (task 116):
+
+| page | what |
+|---|---|
+| People | the gallery: named people (no picture, by task 35 Part D's rule) and unnamed ones with the crop from when each was first seen, and a box to name them (`enrolled_by = console`, through the enrolment tool's own writer) |
+| Voice | the four speech knobs; cloning is explained, not offered (the clone route writes on the brain's box and the speech engine is on gx10-2) |
+| Hearing | the built-in hearing fixes (read-only) and a console table the brain applies after them |
+| Danger | a new conversation, restarting the robot app (the daemon's two-call way back), and the memory wipe (dry run, typed phrase, backup, done by a detached process; RYAN-DECISIONS 23) |

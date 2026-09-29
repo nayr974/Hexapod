@@ -228,6 +228,30 @@ muted by a bug, not by you.
 
 ## Answered
 
+### 23. The console's danger ops: what "wipe" erases and what "redeploy" does
+**Asked 2026-09-29, in the cloud session.** Ryan asked for the console's
+danger ops (reset, redeploy, wipe), which entry 16 had held for his word.
+Two needed his scope:
+
+- "wipe" is irreversible and nothing recorded which memory it means;
+- a "redeploy" button would bypass the publish rule's full test run.
+
+**Ryan, 2026-09-29:** wipe: "Conversation + Mind + Faces + Names, but not any
+settings or config"; redeploy: "Restart the robot app".
+
+**Action (task 116):**
+- **Wipe** runs a dry run first that shows every table and row count it
+  would erase. It then writes a full database backup before the first
+  delete, and runs only on a typed confirmation that carries those counts.
+- **Knobs and settings or config state rows are kept.** The ledger is kept
+  too, as the system's record, and the dry run lists it as kept so the line
+  is visible.
+- **Redeploy** stops and starts the body app on the Pi through the daemon's
+  two-call way back, polling between the calls.
+- Entry 14 (when the Phase 5 reset happens) stays open: the button existing
+  is not the reset happening.
+
+
 ### 22. The console's organism view: a chat panel on every page, and your look
 **Asked 2026-09-29 21:2xZ** (task 114). The organism view is rebuilt the way
 RRRobot built it: the map on every page, a column of summaries under each

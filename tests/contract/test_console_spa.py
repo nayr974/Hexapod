@@ -114,6 +114,8 @@ CONTRACT_PATHS = {
     "/api/prompt/{}",
     # Task 114 Part D: the chat panel's one write.
     "/api/message",
+    # Task 116: the danger ops' wipe (plan, confirm, verdict).
+    "/api/danger/wipe",
 }
 
 #: The five views `REWRITE-PLAN.md` 6.5 lists, in its order, then task 23's four
@@ -135,7 +137,10 @@ VIEW_IDS = (
     # schedules are in ONE place. Jobs came out of the Ledgers view and Robot
     # out of the Overview wall's unit rows and the card beside them; both
     # unchanged in content.
-    "robot", "jobs",
+    "robot",
+    # Task 116: the four pages "Not yet" named, as Settings pages.
+    "people", "voice", "hearing", "danger",
+    "jobs",
     "knobs", "health",
     "affect", "route", "nights", "speech",
     # Task 33 Part C: Phase 4's "the console's perception views". The room and
@@ -651,25 +656,22 @@ def test_an_optional_block_is_never_appended_raw(script: str) -> None:
 
 
 def test_settings_names_what_it_does_not_have(script: str) -> None:
-    """Task 112 C.5. The spec's Settings names backend and danger ops; neither
-    is built, and a switchboard with a missing switch and no note looks like a
-    switchboard with every switch. They are LISTED as absent, with the reason,
-    and the danger-ops reason is that they are Ryan's to want first."""
+    """Task 112 C.5. The spec's Settings names backend and danger ops. Backend
+    is still not built and is LISTED as absent with the reason; danger ops were
+    built by task 116 on Ryan's word (RYAN-DECISIONS 23) on a page of their own,
+    and the Robot page's card now points there instead of wiring them itself."""
     robot = script.split('id: "robot", mode: "settings"', 1)[1].split("VIEWS.push(", 1)[0]
     # The card is APPENDED, as a statement, not merely mentioned: a substring
     # test passes on a card left in a dead branch, which is how the first
     # version of this test scored a hole that was real.
     assert re.search(r'^\s*root\.appendChild\(card\("Not built here"', robot, re.M), (
         "the card is not appended unconditionally")
-    assert "backend" in robot and "danger ops" in robot
-    # Asserted on phrases the source does not split across a `+`: a test that
-    # depends on where a string was wrapped fails on a reflow and says nothing
-    # about the behaviour.
-    assert "deliberately absent" in robot
-    assert "anybody's to build" in robot
-    # and it did not quietly grow one
-    for op in ("/api/session/reset", "/api/robot/deploy"):
-        assert op not in robot, f"{op} is wired into Settings"
+    assert "backend" in robot and "nothing serves or accepts them" in robot
+    assert 'href: "#/danger"' in robot and "RYAN-DECISIONS 23" in robot
+    # and the Robot page did not quietly grow the ops itself
+    for op in ("/api/session/reset", "/api/robot/deploy", "/api/danger/wipe",
+               "/api/robot/app_restart"):
+        assert op not in robot, f"{op} is wired into the Robot page"
 
 
 def test_the_rhythm_panel_draws_the_grid_the_writer_keeps(script: str) -> None:
@@ -810,9 +812,12 @@ def test_the_phase_7_views_say_not_yet_and_name_their_routes(script: str) -> Non
     # "Galleries and perception frames" became "Face galleries" when task 33
     # Part C built the frame and the room views and left the gallery a stub for
     # a reason of its own (no face crop is stored anywhere).
-    for subject in ("Face galleries", "Enrollment", "Voice clone",
-                    "STT substitutions", "Robot control"):
+    # Task 116 built the gallery, enrolment, the voice settings, the STT
+    # fixes and the danger ops; the clone upload stays, with the box split.
+    for subject in ("Voice clone upload", "Speaker relabel"):
         assert subject in notyet, subject
+    for built in ("Face galleries", "Enrollment from the console", "STT substitutions"):
+        assert f'["{built}"' not in notyet, f"{built} is still listed as not built"
     named = set(re.findall(r'"(?:GET|POST|PUT) (/api/[^"?]*)', notyet))
     assert named, "the Phase 7 view names no routes"
     for path in named:
@@ -821,10 +826,9 @@ def test_the_phase_7_views_say_not_yet_and_name_their_routes(script: str) -> Non
     # Room view shows the thumbnail, so the Not yet card no longer names the
     # route. `/api/perception/gallery` takes its place, with the reason it is
     # still a stub written beside it.
-    for expected in ("/api/perception/gallery", "/api/perception/enroll",
-                     "/api/voice/clone", "/api/stt/substitutions",
-                     "/api/session/reset"):
+    for expected in ("/api/voice/clone", "/api/speakers/{id}/relabel"):
         assert expected in notyet, expected
+    assert "gx10-2" in notyet, "the clone gap does not name the box split"
 
 
 def test_a_live_robot_action_is_confirmed_before_it_is_sent(script: str) -> None:
@@ -844,7 +848,11 @@ def test_the_bundle_documents_the_two_part_a_differences_it_shows(script: str) -
     """
     assert "software gain in its output" in script
     assert "declared no volume frame" in script
-    assert "no STT substitution service" in script
+    # Task 13's third difference, "no STT substitution service", was retired
+    # by task 116: the brain has applied its built-in fixes since task 45, and
+    # the console's own table is live now. The page says what IS true.
+    assert "no STT substitution service" not in script
+    assert "Edited in code only (brain/turn/fixups.py" in script
 
 
 def test_the_volume_box_shows_the_knobs_own_default_before_it_reads_one(
@@ -1214,3 +1222,57 @@ def test_the_frame_blob_is_allowed_and_nothing_wider(source: str) -> None:
     for directive, srcs in policy.items():
         if directive != "img-src":
             assert "blob:" not in srcs, directive
+
+
+# ------------------------------------------ Task 116: the pages "Not yet" named
+
+
+def _view(script: str, vid: str) -> str:
+    return script.split(f'id: "{vid}", mode: "settings"', 1)[1].split("VIEWS.push(", 1)[0]
+
+
+def test_the_people_page_asks_for_a_picture_only_of_someone_unnamed(script: str) -> None:
+    """The picture rule: a crop exists only for an anonymous pid (task 35 Part
+    D). The page asks for one only through the unnamed half's card, only when
+    the gallery says a crop is on disk, and never for a named person."""
+    people = _view(script, "people")
+    assert '"/api/perception/gallery"' in people
+    named = people.split('fill(named,', 1)[1].split('const grid', 1)[0]
+    assert "mint-crop" not in named and "apiBlob" not in named
+    card = script.split("function strangerCard(", 1)[1].split("\n}\n", 1)[0]
+    assert "if (p.crop)" in card and '"/api/perception/mint-crop"' in card
+    assert '"/api/perception/enroll"' in card
+    # A robot-name refusal is overridden only after Ryan says so.
+    assert "e.detail.insistable" in card and "confirm(" in card and "send(true)" in card
+
+
+def test_the_hearing_page_writes_the_console_table_and_never_the_builtins(script: str) -> None:
+    hearing = _view(script, "hearing")
+    assert '"/api/stt/substitutions"' in hearing and '"PUT"' in hearing
+    builtin = hearing.split("fill(builtin,", 1)[1].split("const rows", 1)[0]
+    assert "input" not in builtin, "the built-in table is editable on the page"
+    assert "r.console" in hearing
+
+
+def test_the_voice_page_sends_only_what_changed_and_names_the_clone_gap(script: str) -> None:
+    voice = _view(script, "voice")
+    assert '"/api/voice/settings"' in voice and '"PUT"' in voice
+    assert "String(v) !== String(k.value)" in voice
+    assert '"/api/voice/clone"' not in voice.replace("POST /api/voice/clone", ""), (
+        "the page posts to the clone route")
+    assert "gx10-2" in voice
+
+
+def test_the_danger_page_confirms_every_op_and_types_the_wipe(script: str) -> None:
+    danger = _view(script, "danger")
+    # Each op asks first.
+    assert danger.count("confirm(") >= 3
+    # The wipe: a dry run first, then only the typed phrase is sent.
+    assert '{ dry_run: true }' in danger
+    assert '{ confirm: phrase.value.trim() }' in danger
+    assert "p.confirm_phrase" in danger
+    # The app restart: a reply in flight is put to Ryan, and forced only on yes.
+    assert "e.detail.runs" in danger and "restart(true)" in danger
+    assert '"/api/robot/app_restart"' in danger and '"/api/session/reset"' in danger
+    # The daemon wedge's repair line is shown, never run.
+    assert "e.detail.repair" in danger
