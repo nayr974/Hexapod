@@ -72,6 +72,14 @@ from .pulls import FACES, OBJECT_BEARING, REFRESH_TARGET, PullCounters
 log = logging.getLogger("brain.console")
 
 WRITER = "brain.console"
+
+#: TASK 114 PART D: the longest message the chat panel may send. Ryan types
+#: these; a sentence is under two hundred characters and a pasted page is not
+#: what the panel is for. The bound is checked here, not trusted to the page.
+MESSAGE_MAX_CHARS = 2000
+#: `client_msg_id` is the page's own echo key, returned in the engine's
+#: `user_message` frame so the panel can drop its own bubble's duplicate.
+MESSAGE_ID_MAX_CHARS = 64
 LEDGER_SOURCE = "console"
 
 #: `GET /api/state/{table}` reaches every store table. The two virtual ones are
@@ -1581,6 +1589,54 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         )
         return {"previous": previous, "session": result, "clients": clients}
 
+    @router.post("/message", summary="a typed message into the robot's conversation")
+    async def message(request: Request) -> dict[str, Any]:
+        """TASK 114 PART D: the chat panel's send. Ryan, 2026-09-29: "the same
+        "chat" side panel" -- RRRobot's, which sent (`/web/message`).
+
+        The turn is submitted exactly as the robot's own `chat.send` submits
+        one (`body/server.py`), with `trigger="web"` and `via="web"`: the
+        priority table has carried `web` beside `voice` at 100 since task 11
+        (`turn/states.py`), and the gate stack treats the two alike
+        (`turn/gates.py`). So a typed message is a turn of his like a spoken
+        one: the gates may drop it, the engine may queue or coalesce it, and
+        the robot answers it aloud on the session it serves.
+
+        **The ledger row carries the length, never the words** (CLAUDE.md: a
+        log records the LENGTH of the text it handled). The words go where
+        every turn's words go, the `turns` row the engine writes, and nowhere
+        else.
+        """
+        api.authorize(request)
+        body = await _json_body(request)
+        text = body.get("text")
+        if not isinstance(text, str) or not text.strip():
+            raise ConsoleError(422, 'message takes {"text": "..."}, not empty', None)
+        text = text.strip()
+        if len(text) > MESSAGE_MAX_CHARS:
+            raise ConsoleError(422, f"a message is at most {MESSAGE_MAX_CHARS} characters",
+                               {"chars": len(text), "max_chars": MESSAGE_MAX_CHARS})
+        msg_id = body.get("client_msg_id")
+        if msg_id is not None and (not isinstance(msg_id, str) or not msg_id
+                                   or len(msg_id) > MESSAGE_ID_MAX_CHARS):
+            raise ConsoleError(422, f"client_msg_id is a string of 1..{MESSAGE_ID_MAX_CHARS}",
+                               None)
+        engine = api.engine
+        if engine is None:
+            raise ConsoleError(503, "this brain has no turn engine, so nothing can take a message",
+                               {"why": "the console was mounted without a brain"})
+        from ..turn.turns import Turn
+
+        turn = Turn(text=text, session_id=api.session_id, client_msg_id=msg_id,
+                    trigger="web", via="web")
+        run_id, admission = await engine.submit(turn)
+        admitted = getattr(admission, "value", str(admission))
+        api.ledger(request, "message",
+                   {"chars": len(text), "run_id": run_id, "admission": admitted,
+                    "client_msg_id": msg_id, "session": api.session_id})
+        return {"run_id": run_id, "admission": admitted, "session": api.session_id,
+                "chars": len(text), "client_msg_id": msg_id}
+
     # ---------------------------------------------------- perception proxies
 
     @router.get("/perception/frame",
@@ -1820,15 +1876,25 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         router between us and its reader.
         """
         api.authorize(request)
+        #: TASK 114 PART D: the console's camera strip reads this document too,
+        #: and `pulls` is "the robot's own fetches" -- read first because a zero
+        #: here means the robot is not pointed at this brain at all. A console
+        #: poll counted beside the Pi's would make that zero impossible to see.
+        #: So the console marks its reads `?from=console` and they are not
+        #: counted. The Pi never sends the parameter (its client builds the
+        #: bare path), so every unmarked read is still the robot's.
+        robot = request.query_params.get("from") != "console"
         try:
             document, age = api.read_faces_feed()
         except ConsoleError:
             # Counted before it is raised: the 503s are the half of this feed's
             # traffic that says perception stopped, and they are exactly as
             # invisible as the 200s under `access_log=False`.
-            api.pulls.record(FACES, found=False)
+            if robot:
+                api.pulls.record(FACES, found=False)
             raise
-        api.pulls.record(FACES, found=True)
+        if robot:
+            api.pulls.record(FACES, found=True)
         return JSONResponse(
             document,
             headers={"Cache-Control": "no-store", "X-Faces-Age-S": f"{age:.3f}"},

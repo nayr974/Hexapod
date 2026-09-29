@@ -112,6 +112,8 @@ CONTRACT_PATHS = {
     "/api/prompt",
     "/api/prompt/latest",
     "/api/prompt/{}",
+    # Task 114 Part D: the chat panel's one write.
+    "/api/message",
 }
 
 #: The five views `REWRITE-PLAN.md` 6.5 lists, in its order, then task 23's four
@@ -470,9 +472,12 @@ def test_the_controls_and_the_schedules_live_in_settings_and_nowhere_else(
     script: str,
 ) -> None:
     """Task 112 C.2. A control a person has to hunt for in two places is a
-    control they use in the wrong one, so `start`/`stop`/`restart`, volume,
-    mute and unmute are in Settings' Robot page ALONE, and the job schedules in
-    Settings' Jobs page alone. Overview keeps the unit table as a READING."""
+    control they use in the wrong one, so `start`/`stop`/`restart` are in
+    Settings' Robot page ALONE, and the job schedules in Settings' Jobs page
+    alone. Overview keeps the unit table as a READING. Mute and volume are the
+    one exception, on Ryan's word (task 114 Part D, 2026-09-29): they sit in the
+    top bar of every page as well, through the SAME two routes, which
+    `test_the_top_bar_mute_and_volume_use_the_robot_pages_routes` holds."""
     def view(vid: str, mode: str) -> str:
         """One view's own code: up to the next view OR the next top-level
         function, whichever comes first. `unitBtn` and `robotPanel` are DEFINED
@@ -533,13 +538,25 @@ def test_the_domain_pages_load_their_sections_one_at_a_time(script: str) -> None
     503 rather than queueing, so a page that fired its sections in parallel made
     its OWN second series panel fail. It awaits them in turn.
 
-    Asserted over the page builder: the load is a loop with an `await` in it and
-    not a `.then` per section, and the 503 it would otherwise cause is the
-    reason written beside it.
+    Task 114 moved the loop out of the domain page into `loadInTurn`, which the
+    summaries of Home and of every domain page and the child pages all read
+    through, so it is asserted along the chain: each page reaches `loadInTurn`,
+    and `loadInTurn` is a loop with an `await` in it (not a `.then` per section)
+    with the reason written beside it and a shed read waiting what it is told.
     """
-    body = script.split("function domainPage(", 1)[1].split("\nfunction ", 1)[0]
-    assert "await sec.load()" in body, "sections are not awaited in turn"
-    assert "Semaphore(1)" in body, "the reason is not recorded where it applies"
+    loop = script.split("async function loadInTurn(", 1)[1].split("\n}\n", 1)[0]
+    assert "await sec.load()" in loop, "sections are not awaited in turn"
+    assert "for (let i = 0" in loop, "the reads are not one loop"
+    helper_doc = script.split("async function loadInTurn(", 1)[0].rsplit("\n\n", 1)[1]
+    assert "Semaphore(1)" in helper_doc, "the reason is not recorded where it applies"
+    assert "retry_after_s" in loop, "a shed read does not wait what the route asks"
+    glances = script.split("function glances(", 1)[1].split("\n}\n", 1)[0]
+    assert "loadInTurn(" in glances
+    for fn in ("function domainPage(", "function sectionPage("):
+        body = script.split(fn, 1)[1].split("\nfunction ", 1)[0]
+        assert "glances(" in body or "loadInTurn(" in body, f"{fn} reads around the loop"
+    home = script.split('id: "home", mode: "home"', 1)[1].split("VIEWS.push(", 1)[0]
+    assert "glances(" in home, "Home reads its summaries around the loop"
 
 
 def test_the_chart_primitives_are_hand_rolled(script: str, source: str) -> None:
@@ -738,11 +755,14 @@ def test_the_map_polls_the_composite_route_from_exactly_one_place(script: str) -
 
 
 def test_the_status_strip_reads_mute_and_never_writes_it(script: str) -> None:
-    """The microphone's switch is Ryan's. The strip shows it and cannot flip it.
+    """The strip is a READER. It shows the mic state and never writes it.
 
-    Asserted over the strip's own function rather than over the file, because
-    the Health view legitimately has robot controls; what must not exist is a
-    write behind a chip in the chrome of every page.
+    Task 112 C.1 made the whole strip read-only. Ryan put a mute button and a
+    volume slider in the top bar on 2026-09-29 (task 114 Part D), and they are
+    their own functions (`setMute`, the slider's `change` handler), so the
+    renderer that runs on every overview poll still cannot write: a write
+    inside a poll would be a switch flipped by a timer. Asserted over the
+    strip's own function rather than over the file.
     """
     body = script.split("function strip(", 1)[1].split("\n}", 1)[0]
     for forbidden in ("api(", "fetch(", "POST", "/api/robot", "confirm("):
@@ -900,3 +920,297 @@ def test_the_reverie_card_names_the_writer_it_was_told_did_not_exist(
     assert "row.present" in card, "the card cannot tell absent from empty"
     assert "not run yet" in card
     assert "curiosity.reverie-<id>" in card, "the card does not say where the arms live"
+
+
+# ------------------------------------ Task 114: the Organism View as RRRobot built it
+#
+# `docs/tasks/114-console-organism-port.md` is the reading of RRRobot's web2 code
+# these tests hold the port to: the map on every organism page, a column of
+# summaries under every node, a child page behind every summary, and pulses
+# that travel the wires between the layers.
+
+
+def _domain_sections(script: str) -> dict[str, list[tuple[str, str]]]:
+    """`{domain: [(title, the section's source), ...]}` out of `DOMAINS`.
+
+    A section is a line opening `["<Title>", ` at the table's own indent; its
+    source runs to the next section or the end of its domain.
+    """
+    block = script.split("const DOMAINS = [", 1)[1].split("\n];", 1)[0]
+    out: dict[str, list[tuple[str, str]]] = {}
+    for dom in re.split(r'\n  \{ id: "', block)[1:]:
+        name = dom.split('"', 1)[0]
+        parts = re.split(r'\n      \["([^"]+)", ', dom)
+        out[name] = [(parts[i], parts[i + 1]) for i in range(1, len(parts) - 1, 2)]
+    return out
+
+
+def _slug(title: str, source: str) -> str:
+    """The address a section answers at: its own `slug:` or `named(...)`, else
+    `slugOf(title)` as the bundle computes it."""
+    named = re.match(r'\s*named\("([^"]+)"', source)
+    own = re.match(r'\s*\{\s*slug:\s*"([^"]+)"', source)
+    if named or own:
+        return (named or own).group(1)
+    return re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", title.lower()))
+
+
+def test_the_section_table_is_read_the_way_the_bundle_reads_it(script: str) -> None:
+    """The helpers above are the instrument for the next four tests, so they are
+    shown a table they must find rows in before their answers are believed: six
+    domains, every one with sections, and titles the other tests already pin."""
+    sections = _domain_sections(script)
+    assert tuple(sections) == DOMAIN_IDS
+    assert all(sections[d] for d in DOMAIN_IDS), sections
+    titles = {t for rows in sections.values() for t, _ in rows}
+    assert {"Curiosities", "Reverie", "Rhythm row", "Mood now", "Runs"} <= titles
+
+
+def test_every_section_has_a_summary_and_its_own_address(script: str) -> None:
+    """RRRobot M6: every child page is summarised in a column and opened from
+    it. So every section can draw a glance -- its own, the overview's, or one of
+    the helpers', each of which brings one -- and answers at a slug that is
+    unique in its domain and shadows nothing already addressed there: an
+    entity page under World (`obj/`, `person/`), a mind domain page under
+    Think (`#/think/<domain>`)."""
+    from brain.console.domain_views import DOMAIN_NAMES
+
+    helpers = ("stateRow(", "listRows(", "seriesPanel(", "mindSection(")
+    for domain, rows in _domain_sections(script).items():
+        slugs = []
+        for title, source in rows:
+            assert (any(h in source for h in helpers) or "glance:" in source
+                    or "over:" in source or "withOver(" in source), (
+                f"{domain} / {title} has no summary to put in its column")
+            slugs.append(_slug(title, source))
+        assert len(slugs) == len(set(slugs)), f"{domain} has two sections at one address: {slugs}"
+        if domain == "world":
+            assert not {"obj", "person"} & set(slugs), slugs
+        if domain == "think":
+            # A section may take a mind domain's address only when its child
+            # page IS that domain's page (`mindSection("<name>"`): then
+            # `#/think/<name>` is the same page with the map around it.
+            for (title, source), slug in zip(rows, slugs, strict=True):
+                if slug in DOMAIN_NAMES:
+                    assert f'mindSection("{slug}"' in source, (
+                        f"Think / {title} hides the mind domain page #/think/{slug}")
+    for fn in ("stateRow", "listRows", "seriesPanel", "mindSection"):
+        body = script.split(f"const {fn} = (", 1)[1].split("\n});", 1)[0]
+        assert "glance:" in body, f"{fn} brings no glance"
+
+
+def test_a_summary_never_prints_his_words(script: str) -> None:
+    """Hexapod's summaries are counts, labels, ages and shapes (task 114 section
+    3): RRRobot's columns printed heard utterances, questions, the inner voice.
+    No section in the table reads a field that carries prose, and a state row's
+    summary shows only what passes the contract's label test -- 24 characters
+    or fewer and no space."""
+    block = script.split("const DOMAINS = [", 1)[1].split("\n];", 1)[0]
+    # Whole names: `.intents` (a count of them) is not `.intent` (the words).
+    for prose in ("said", "text", "why", "impulse", "intent", "question",
+                  "concern", "partial", "statement"):
+        assert not re.search(r"\." + prose + r"\b", block), f"a section reads .{prose}"
+    label = script.split("const isLabel = v =>", 1)[1].split(";\n", 1)[0]
+    assert "v.length <= 24" in label and r"!/\s/.test(v)" in label
+    glance = script.split("const stateRow = (key, body) =>", 1)[1].split("\n});", 1)[0]
+    glance = glance.split("glance:", 1)[1]
+    assert "isLabel(" in glance, "a state row's summary is not filtered to labels"
+
+
+def test_the_map_is_on_every_page_of_the_organism(script: str) -> None:
+    """RRRobot `main.js`: "The Organism map renders on EVERY page (Ryan, M6.1: it
+    IS the navigation)". Home hangs a column off every node; a domain page fans
+    its columns off its own active node; a child page, an entity page and a mind
+    domain page each wear the map above them."""
+    home = script.split('id: "home", mode: "home"', 1)[1].split("VIEWS.push(", 1)[0]
+    assert "organism(" in home and "lanes" in home, "Home has no columns under its nodes"
+    assert "sectionsOf(n.id)" in home and "glanceBlock(" in home
+    domain = script.split("function domainPage(", 1)[1].split("\nfunction ", 1)[0]
+    assert "organism(" in domain and "active: spec.id" in domain and "fan:" in domain
+    leaf = script.split("function sectionPage(", 1)[1].split("\nfunction ", 1)[0]
+    assert "underMap(" in leaf
+    under = script.split("function underMap(", 1)[1].split("\nfunction ", 1)[0]
+    assert "organism(" in under and "active: domain" in under
+    routes = script.split("for (const spec of DOMAINS) {", 1)[1].split("\n}\n", 1)[0]
+    for page in ("objectPage(", "personPage(", "mindDomainPage("):
+        lines = [ln for ln in routes.splitlines() if page in ln]
+        assert lines, f"{page} is not routed"
+        for ln in lines:
+            assert "underMap(" in ln, f"{page} is drawn without the map: {ln.strip()}"
+    block = script.split("function glanceBlock(", 1)[1].split("\n}\n", 1)[0]
+    assert 'el("a", { class: "oblk", href: leafHref(' in block, "a summary does not open its page"
+
+
+def test_pulses_travel_only_on_messages_the_stream_carries(script: str) -> None:
+    """A dot on a wire is a claim that a message passed between two layers, so
+    each one is drawn from an event name the brain's bus publishes and a frame
+    type the brain builds -- never from a name with no producer counted on as
+    one -- and every hop of every flow rides a wire that is drawn."""
+    from brain.console.events import CONTRACT_EVENTS, EXTRA_EVENTS
+
+    body = script.split("function flowFor(", 1)[1].split("\n}\n", 1)[0]
+    names = set(re.findall(r'ev\.name === "([a-z_]+)"', body))
+    assert names, "the extraction found no event names"
+    assert names <= set(CONTRACT_EVENTS) | set(EXTRA_EVENTS), names - set(CONTRACT_EVENTS)
+    frames_src = (REPO_ROOT / "brain" / "src" / "brain" / "body" / "frames.py").read_text()
+    built = set(re.findall(r'"type": "([a-z_]+)"', frames_src))
+    types = set(re.findall(r'd\.type === "([a-z_]+)"', body))
+    assert types and types <= built, types - built
+    wires = set(re.findall(r'\{ from: "([a-z]+)", to: "([a-z]+)"', script))
+    assert len(wires) == 7, wires
+    flow_block = script.split("const FLOWS = {", 1)[1].split("\n};", 1)[0]
+    flows = re.findall(r'hops: \[([^\]]+)\]', flow_block)
+    assert flows, "the extraction found no flows"
+    for hops in flows:
+        ids = re.findall(r'"([a-z]+)"', hops)
+        for a, b in zip(ids, ids[1:], strict=False):
+            assert (a, b) in wires, f"a flow hops {a} to {b}, and no wire joins them"
+    # The two names with no producer are said so on the page, not silently
+    # counted on to move World and Feel.
+    assert "the stream carries no perception or mood event today" in script
+    polls = re.findall(r'\["(@?[a-z]+)", \(a, b\) =>', script)
+    assert polls, "the extraction found no poll flows"
+    flow_names = set(re.findall(r'\n  ([a-z]+): +\{ hops:', script))
+    for name in polls:
+        assert name in flow_names or name.lstrip("@") in DOMAIN_IDS, name
+
+
+def test_the_cascade_climbs_and_descends(script: str) -> None:
+    """RRRobot M6.4/M6.5: a summary whose content changed flashes and sends a dot
+    UP its connector to the node; a message landing on a node sends a dot DOWN to
+    what hangs off it. Drift is not change: relative ages and decimals are
+    taken out of the signature before two renders are compared."""
+    org = script.split("function organism(", 1)[1].split("\n}\n", 1)[0]
+    climb = org.split("const climb = ", 1)[1].split(";\n", 1)[0]
+    assert "travel(wire, true" in climb, "the upward leg does not run the wire backwards"
+    descend = org.split("const descend = ", 1)[1].split("\n  };", 1)[0]
+    assert 'travel(id + "|", false' in descend and '"fan:" + i, false' in descend
+    for page in ('id: "home", mode: "home"', "function domainPage("):
+        body = script.split(page, 1)[1].split("VIEWS.push(", 1)[0].split("\nfunction ", 1)[0]
+        assert "org.climb(" in body, f"{page}: a changed summary does not climb"
+    sig = script.split("const glanceSig = node =>", 1)[1].split(";\n", 1)[0]
+    assert "ago" in sig and r"\d+\.\d+" in sig
+    setg = script.split("function setGlance(", 1)[1].split("\n}\n", 1)[0]
+    assert "b.sig !== undefined" in setg, "a first render would count as a change"
+
+
+def test_the_stranded_views_are_child_pages_of_their_domains(script: str) -> None:
+    """Task 112 left the real detail -- the room, the fault line, the affect
+    history, the route, the prompt, the transcript, the day's speech, the
+    nights -- as tabs under Live that no domain reached. Each is now the child
+    page of the section that summarises it, and stays under Live as well."""
+    homes = {"room": "world", "faults": "perceive", "affect": "feel", "route": "think",
+             "prompt": "think", "live": "act", "speech": "act", "nights": "remember"}
+    sections = _domain_sections(script)
+    for view, domain in homes.items():
+        assert any(f'view: "{view}"' in src for _, src in sections[domain]), (
+            f"the {view} view is not a child page of {domain}")
+        assert view in VIEW_IDS, view
+
+
+# -------------------------------- Task 114 Part D: RRRobot's live parts, rebuilt
+#
+# Ryan, 2026-09-29: "Let's build the live camera strip, the radar, the same
+# "chat" side panel, and the volume/mute buttons in the top bar".
+
+
+def _fn(script: str, head: str) -> str:
+    """One top-level function's body, from its head to the next top-level
+    function or the end of its closing brace."""
+    return script.split(head, 1)[1].split("\n}\n", 1)[0]
+
+
+def test_the_top_bar_mute_and_volume_use_the_robot_pages_routes(
+    script: str, source: str,
+) -> None:
+    """ONE mute and one volume path: the top bar posts to the same routes the
+    Robot page does (`MuteSwitch`, which the head tap shares; the state row and
+    the frame), never a route of its own. The slider sends on `change` (the
+    release) and not on `input`, which fires for every pixel of a drag and would
+    be a frame to the robot each time."""
+    assert 'id="c-mute"' in source and 'id="vol"' in source
+    mute = _fn(script, "async function setMute(")
+    assert '"/api/robot/" + (want ? "mute" : "unmute")' in mute
+    assert 'method: "POST"' in mute
+    head = script.split("const volIn = ", 1)[1].split("function readVolume(", 1)[0]
+    on_input = head.split('addEventListener("input"', 1)[1].split("\n", 1)[0]
+    assert "api(" not in on_input, "the slider writes while it is dragged"
+    on_change = head.split('addEventListener("change"', 1)[1]
+    assert '"/api/robot/volume"' in on_change and "level" in on_change
+    # A click before the strip has read the state does nothing rather than guess.
+    assert "if (mutedNow !== null) setMute(!mutedNow)" in script
+    from brain.console import knobs as knobmod
+
+    spec = next(s for s in knobmod.CATALOGUE if s.name == "robot.volume")
+    assert f'id="vol" type="range" min="0" max="100" step="1" value="{spec.value}"' in source, (
+        "the slider does not open at robot.volume's default")
+
+
+def test_the_chat_panel_sends_web_turns_and_draws_from_rows(script: str) -> None:
+    """The panel SENDS (Ryan's "the same chat side panel": RRRobot's sent). Its
+    one write is `POST /api/message` with a `client_msg_id`; what it draws is
+    the engine's own `turn` rows, deduplicated by id, with a streamed reply
+    replaced by its row -- the Live view's rules, which stopped every line being
+    drawn twice (task 51 item 3)."""
+    dock = script.split("const dock = {", 1)[1].split("\n};", 1)[0]
+    assert '"/api/message"' in dock and "client_msg_id" in dock
+    assert 'stream.on("turn"' in dock and "this.rows.has(row.id)" in dock
+    assert "this.live.has(row.run_id)" in dock, "a streamed reply is not replaced by its row"
+    # A dropped message (no run) says so and leaves nothing waiting for a row.
+    assert "if (!r.run_id)" in dock and "not taken" in dock
+    # The only persistence is this tab's.
+    for name in ("localStorage", "indexedDB", "document.cookie"):
+        assert name not in dock
+
+
+def test_the_chat_panel_opens_folded_and_the_gate_hides_it(script: str) -> None:
+    """An open floating panel sat over the bottom right of every page (the Act
+    column; on a phone half the screen) in the first headless look, so it opens
+    folded unless this tab opened or pinned it. And it is hidden behind the
+    token gate, where it could only fail."""
+    dock = script.split("const dock = {", 1)[1].split("\n};", 1)[0]
+    assert 'el("aside", { id: "chatdock" }' in dock, "the panel is built open"
+    assert 'getItem("hexapod.console.chatopen") === "1"' in dock
+    for fn in ("function showGate(", "function hideGate("):
+        assert "#chatdock" in _fn(script, fn), fn
+
+
+def test_the_camera_reads_are_never_counted_as_the_robots_pulls(script: str) -> None:
+    """`health.pulls` counts `faces.json` fetches as the ROBOT's (task 36): the
+    console polling it once a second would have made the instrument read a
+    healthy robot whatever the robot did. Every console read of it carries
+    `?from=console`, which the route leaves out of the count."""
+    reads = re.findall(r'"/api/perception/faces\.json[^"]*"', script)
+    assert reads, "the extraction found no faces.json read"
+    for r in reads:
+        assert "from=console" in r, r
+
+
+def test_the_radar_places_only_body_frame_bearings(script: str) -> None:
+    """A camera-relative bearing is an angle the head itself can move; adding
+    today's head yaw to one taken during another pan places it wrong (task 111
+    D.6). The radar draws only `yaw_frame === "body"` and COUNTS the rest, so a
+    reader sees that something was left out rather than a room with a hole."""
+    body = _fn(script, "function radar(")
+    assert 'item.yaw_frame !== "body"' in body
+    assert "unplaced += 1; return;" in body
+    assert "camera-only bearing, not placed" in body
+    # The cone is drawn from the route's head, and not at all when it is absent.
+    assert "!head.absent" in body
+    assert "head_yaw_deg" not in body, "a stored head yaw is being re-applied"
+
+
+def test_the_frame_blob_is_allowed_and_nothing_wider(source: str) -> None:
+    """The frame is fetched with the token and shown as a `blob:` URL (an
+    <img> cannot carry a header). `'self'` does not cover `blob:`, and the Room
+    thumbnail had never displayed for that reason (measured, results 114 Part
+    D). `img-src` gains `blob:` and `data:` alone; no other directive widens."""
+    match = re.search(r'<meta http-equiv="Content-Security-Policy" content="([^"]+)"', source)
+    assert match
+    parts = (x.strip() for x in match.group(1).split(";"))
+    policy = {p.split()[0]: p.split()[1:] for p in parts if p}
+    assert set(policy["img-src"]) <= {"'self'", "data:", "blob:"}
+    assert "blob:" in policy["img-src"]
+    for directive, srcs in policy.items():
+        if directive != "img-src":
+            assert "blob:" not in srcs, directive

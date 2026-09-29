@@ -1618,3 +1618,96 @@ def test_the_mint_row_is_not_folded_into_the_story(fixture_store):
                          writer="perception.room")
     body = pv.person(fixture_store, ANON_KEY, now=_at(600.0))
     assert all(r.get("event") != "person.minted" for r in body["events"])
+
+
+# -------------------------------------------- task 114 Part D: the radar's fields
+
+
+def _radar_store(store: Store, *, pose_age_s: float | None) -> float:
+    """A room whose two sources DISAGREE, which is where a reader that picks
+    per field and one that picks per source give different answers.
+
+    The pose row is written by its writer, `BodyTelemetry.pose`. The roster has
+    no writer small enough to call from here, so it is seeded by hand as
+    `fixture_store` seeds it -- every key spelled through `row_keys`, the
+    constants the reader itself imports.
+    """
+    from brain.body.telemetry import BodyTelemetry
+    from brain.row_keys import (
+        ROOM_OBJECTS,
+        ROOM_ROSTER,
+        ROOM_STATE_KEY,
+        ROSTER_HEAD_YAW_DEG,
+        ROSTER_POSE_AGE_S,
+        ROSTER_YAW_DEG,
+        ROSTER_YAW_FRAME,
+    )
+
+    now = time.time()
+    if pose_age_s is not None:
+        BodyTelemetry(store, clock=lambda: now - pose_age_s).pose(
+            {"yaw_deg": 20.0, "pitch_deg": -5.0, "moving": False})
+    live = {"key": "anon:aa11", "pid": "aa11", "in_view": True,
+            ROSTER_YAW_DEG: 12.5, ROSTER_YAW_FRAME: "body",
+            ROSTER_HEAD_YAW_DEG: 20.0, ROSTER_POSE_AGE_S: 0.1}
+    obj = {"key": "obj:mug:1", "label": "mug", "confidence": 0.9, "bearing_rad": 0.1,
+           ROSTER_YAW_DEG: 14.27, ROSTER_YAW_FRAME: "body",
+           ROSTER_HEAD_YAW_DEG: 20.0, ROSTER_POSE_AGE_S: 0.2}
+    store.set("state", ROOM_STATE_KEY, {"json": {
+        "ts": _stamp(), "n_present": 1, ROOM_ROSTER: [live], ROOM_OBJECTS: [obj]}},
+        writer="test")
+    # The person's row recorded ANOTHER reading in ANOTHER frame, earlier.
+    store.set("entities", "anon:aa11", {"kind": "person", "label": None, "yaw": 0.3,
+              "body_yaw_deg": -40.0, "yaw_frame": "head_camera", "head_yaw_deg": 5.0,
+              "pose_age_s": 9.0}, writer="test")
+    # A remembered object off the roster: only its row can answer.
+    store.set("entities", "obj:desk:2", {"kind": "object", "label": "desk", "yaw": -0.5,
+              "body_yaw_deg": 61.0, "yaw_frame": "body", "head_yaw_deg": 32.4,
+              "pose_age_s": 0.4}, writer="test")
+    # And one with no body-frame reading at all.
+    store.set("entities", "obj:lamp:3", {"kind": "object", "label": "lamp", "yaw": 0.2},
+              writer="test")
+    return now
+
+
+def test_the_radar_reads_each_bearing_whole_from_one_source(store: Store) -> None:
+    now = _radar_store(store, pose_age_s=1.0)
+    body = pv.room(store, now=now)
+    person = next(p for p in body["people"] if p["key"] == "anon:aa11")
+    # The live tick answers, and ALL FOUR come from it: the row's -40 in the
+    # camera frame must not be paired with the tick's frame, nor the reverse.
+    assert (person["body_yaw_deg"], person["yaw_frame"], person["head_yaw_deg"],
+            person["pose_age_s"]) == (12.5, "body", 20.0, 0.1)
+    objects = {o["key"]: o for o in body["objects"]}
+    assert objects["obj:mug:1"]["body_yaw_deg"] == 14.27, "the admitted object's tick"
+    desk = objects["obj:desk:2"]
+    assert (desk["body_yaw_deg"], desk["yaw_frame"], desk["head_yaw_deg"],
+            desk["pose_age_s"]) == (61.0, "body", 32.4, 0.4), "off the roster: its row"
+    lamp = objects["obj:lamp:3"]
+    assert lamp["body_yaw_deg"] is None and lamp["yaw_frame"] == "head_camera", \
+        "no body-frame reading is a camera-frame one, never a body frame by default"
+    assert lamp["head_yaw_deg"] is None and lamp["pose_age_s"] is None
+
+
+def test_the_radar_cone_comes_from_a_fresh_pose_by_the_brains_clock(store: Store) -> None:
+    now = _radar_store(store, pose_age_s=1.0)
+    head = pv.room(store, now=now)["head"]
+    assert head["yaw_deg"] == 20.0 and head["pitch_deg"] == -5.0 and head["moving"] is False
+    assert head["age_s"] == pytest.approx(1.0, abs=0.01)
+    assert head["hfov_deg"] == 98.0 and head["absent"] is None
+
+
+def test_a_stale_or_missing_pose_draws_no_cone_and_says_why(tmp_path: Path) -> None:
+    with Store.open(tmp_path / "stale.db") as stale:
+        stale.day_boundary(writer="test", session_id="reachy")
+        now = _radar_store(stale, pose_age_s=30.0)
+        head = pv.room(stale, now=now)["head"]
+        assert head["yaw_deg"] == 20.0, "the reading is served; the cone is refused"
+        assert "30 s old" in head["absent"]
+    with Store.open(tmp_path / "none.db") as none:
+        none.day_boundary(writer="test", session_id="reachy")
+        now = _radar_store(none, pose_age_s=None)
+        body = pv.room(none, now=now)
+        assert body["head"]["yaw_deg"] is None and "no row" in body["head"]["absent"]
+        assert "state.body_pose" not in body["missing"], \
+            "a pose the body never sent is not a read that failed"
