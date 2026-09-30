@@ -38,6 +38,35 @@ nothing is lost by waiting. These four set its starting behaviour:
 **What is ready:** the design only. Phase A (the body idling visibly and
 the arrival greeting on by default) needs none of these answers.
 
+**Extended 2026-09-30 after five adversarial reviews** (results 128). The
+reviewers found five more decisions the design was making on your behalf:
+5. **A daily cap on the robot speaking on its own.** RRRobot had none on
+   your word (2026-06-13, "I don't want a cap on acting"), and the first
+   draft had quietly put one back (24 remarks and 8 openers a day). The
+   design now keeps NONE. **Recommendation: none**; say a number if you want
+   one.
+6. **Glancing at you while you work.** Today the head follows your face
+   whenever it sees one. The design makes the default a room-watcher that
+   glances at you every 30 to 90 seconds and answers a look with a look,
+   with the eyes changing colour on the small "perk". Is that wanted at
+   your desk, and how often? **Recommendation: yes, at the slow end**, and
+   the first week's rate is read on your turns.
+7. **The words that mean "be quiet".** The existing list is seven phrases
+   (be quiet, not now, shut up, hush, quiet down, leave me alone, stop
+   talking). The design reuses it unchanged and adds nothing; anything
+   added is yours to name.
+8. **Whether a knock on the head should ever mean anything but mute.** The
+   design treats a knock as the mute gesture only (entry 20).
+   **Recommendation: leave it so.**
+9. **Whether the room-describer may name an activity** ("desk", "eating",
+   "moving"; a closed list, never a sentence) and how long a row about it
+   is kept. The design uses it for "is he interruptible" and keeps the rows
+   like other perception rows. **Recommendation: yes, with the wipe
+   covering it.**
+**What is ready:** the design at revision 3 and the implementation plan
+(`docs/architecture/social-autonomy-plan.md`). Nothing in the plan's first
+four phases waits on these answers except 6, which sets a rate, not whether.
+
 ### 8. Your look at the new console
 **Ryan, 2026-09-28:** "Not yet." Stays open until he is with the robot.
 **What:** the organism view is live: Home with the six-domain map (World,

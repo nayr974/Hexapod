@@ -1,692 +1,663 @@
 # Social autonomy: an architecture for a robot that behaves like someone who lives here
 
-**Status:** design, not built. Written 2026-09-30 in the cloud session and
-revised twice the same day: once after a cold review of the first draft, once
-after reading the robot's real repertoire out of the code. Section 10 lists
-what each revision changed and why.
+**Status:** design, not built. **Revision 3**, 2026-09-30, after five
+adversarial reviews (`docs/results/128-adversarial-reviews.md`; the verbatim
+reviews are `bench/128/cloud/review-{1..5}-*.md`). Section 10 lists what each
+revision changed. The implementation plan is
+`docs/architecture/social-autonomy-plan.md`.
 
 **Asked by Ryan, 2026-09-30:** "design the parallel architecture that
 addresses the findings you described. That said, do not just repeat the
 RRRobot design without consideration if that design can be improved or
 replaced with something better. The goal is dynamic social behaviour 'like a
-real person' would exhibit." And then: "how do we address these in code and
-architecture given the limited abilities of the robot".
+real person' would exhibit." Then: "how do we address these in code and
+architecture given the limited abilities of the robot". Then: "do a set of
+adversarial reviews of that document ... address the results and then write
+an implementation plan".
 
-**Reads with:** `docs/architecture/autonomy-rrrobot-vs-hexapod.md` (what exists,
-what RRRobot had, and why the robot does not act today).
+**Reads with:** `docs/architecture/autonomy-rrrobot-vs-hexapod.md` (what
+exists, what RRRobot had, and why the robot does not act today).
 
-**The one-paragraph version.** The robot has a head that turns and tilts,
-antennas and eye colours driven by eleven emotions, a slow mood posture, a
-doze, nine synthesised sounds it has never played, and a voice. It can see
-faces and who they are, whether a head is turned toward it, arrivals,
-speech and who spoke, one sentence a minute about the room, and a touch. It
-cannot see a smile, hear a laugh, or measure distance. This design builds
-person-like social behaviour out of exactly that: small, cheap, nonverbal
-acts most of the time, answered bids before its own, speech only when a bid
-was answered or a promise is due, a visible stance, and a nightly loop that
-learns how welcome it is. **Phases A to E need no new body capability and no
-new perception model.**
+**The one-paragraph version.** The robot has a head the brain steers through
+one gaze slot, antennas and eye colours driven by eleven emotions, a slow mood
+posture, a doze, nine synthesised sounds of which six have never played, and
+a voice. It can see faces and who they are, whether a head is turned toward
+it (noisily), arrivals, speech and who spoke, one sentence a minute about the
+room, and a touch that already means "mute". It cannot see a smile, hear a
+laugh, or measure distance. This design builds person-like behaviour out of
+that: a gaze that is not a stare, answered bids before its own, small acts
+most of the time, speech only when a bid was answered or a promise is due, a
+visible openness, and a nightly loop that learns how welcome it is without
+ever being trained silent by what it cannot see. It keeps RRRobot's damper
+invariant, its exemption of bids from blame, its held queue and its
+cooldowns, and it drops nothing of RRRobot's without saying so.
 
 ---
 
 ## 1. What "like a real person" asks for
 
-Start from what people who share a space actually do, not from the systems
-either codebase happens to have. Someone who lives with you:
+Someone who lives with you:
 
-1. **Is visibly alive when nothing is happening.** They breathe, shift, glance
-   up when you move, look out of the window. Most social behaviour is
-   nonverbal and costs nearly nothing.
+1. **Is visibly alive when nothing is happening,** and is not staring at you
+   while it waits. Most social behaviour is nonverbal and costs nearly
+   nothing.
 2. **Answers your small bids before making their own.** You look over, they
    look back. You say something to the room, they glance up. Far more of
    daily social life is answering than starting.
-3. **Has their own business.** They are reading, tidying, listening to
-   something. That makes them less needy, and it is where the things they later
-   bring up come from ("I was just reading about...").
-4. **Times what they say to openings, not to a clock.** They speak when you
-   come in, look up, finish something, or pause. They do not speak every
-   fifteen minutes.
-5. **Escalates gradually and reads the answer.** First a glance, then a small
-   sound, then a word, and only then a conversation. If you do not look up,
-   they drop it. If you do, they go on.
-6. **Shows whether they are open.** Turned toward you and available, absorbed
-   in something, or withdrawn after a "not now". You can tell without asking.
-7. **Keeps a mental list** of things to tell you, things to ask, and promises
-   made, and brings them up when the moment fits, at the latest before the
-   item goes stale. A promise due now is said now, without warming up to it.
-8. **Knows each person differently.** They know who likes to chat in the
-   morning, who is in a hurry, what was said yesterday, and how that went.
-9. **Has moods that show,** mostly in how they move and how much they
-   initiate, and only sometimes in what they say.
-10. **Learns the household's rhythm and their own welcome.** Being told "not
-    now" twice teaches them; so does being answered. And they keep trying
-    occasionally, or they would never learn that the answer changed.
+3. **Has their own business.** Reading, tidying, listening. It makes them
+   less needy, and it is where what they later bring up comes from.
+4. **Times what they say to openings, not to a clock.** When you come in,
+   look up, finish something, or pause.
+5. **Escalates gradually and reads the answer.** A glance, then a small
+   sound, then a word, then a conversation; and they drop it if you do not
+   look up.
+6. **Shows whether they are open,** so you can tell without asking.
+7. **Keeps a mental list** and brings it up when the moment fits; a promise
+   due now is said now.
+8. **Knows each person differently.**
+9. **Has moods that show,** mostly in how they move.
+10. **Learns the household's rhythm and their own welcome,** and keeps
+    trying occasionally, or they would never learn the answer changed.
 
-These ten are the requirements. Each is checked in section 7. Requirement 2
-is met with the bids this robot can SEE (a look, a touch, speech), because a
-smile and a laugh are not among them (section 3.0).
+These are the requirements; section 7 checks each. Requirement 2 is met with
+the bids this robot can SEE (a turn of the head, speech); a smile and a laugh
+are not among them, and a touch is spoken for (section 3.0).
 
-## 2. What to keep from RRRobot, and what to replace
+## 2. RRRobot: what is kept, what is changed, and what is not carried
 
-| RRRobot idea | verdict | why |
+The first drafts got RRRobot wrong in four rows; the loyalist review
+(`bench/128/cloud/review-2-rrrobot.md`) corrected them against the code at
+`3d074cd`. The table now says what RRRobot did.
+
+| RRRobot mechanism | what it did (cited) | verdict |
 |---|---|---|
-| Emergence from many narrow, honest systems, not a script | **keep** | The right philosophy, and it is what makes behaviour surprising without being random |
-| Affect as a gain, never a command | **keep** | It prevents the "annoying for no reason" failure mode structurally |
-| One mouth; deliberation is read-only; the speculation firewall | **keep** | Safety and honesty properties that cost nothing to carry |
-| A slow nightly loop that rebuilds the character from what was lived | **keep, and widen** | It is where the robot changes over weeks. Widened so the character it writes includes what the robot WANTS (the motive gains), not only what it says (section 3.10) |
-| **A proactive cron tick** (every 5 minutes, "15 ± 4 min when present") | **replace** | Clockwork initiation is the least human thing in the design. People initiate on OPENINGS (requirement 4). A boredom drive keeps the robot initiating in a static room, but spends itself at a lull, not at a jitter |
-| **One scalar pressure gate** (want + pressure − dampers ≥ θ, with a model "act" bid) | **replace** | It merges two different questions: how much the robot wants to, and whether now is a good moment. The dampers make every act fight quiet hours, rest and recency at once, and its only output is speech. Section 3.6 separates motive from moment, and prices the moment per action |
-| **An LLM appraiser every 5 s** as the source of urges | **replace** | Costly, noisy, and it needs dedupes and habituation to stop it chattering. Urges come from cheap deterministic MOTIVES fed by events. The model is used where language or interpretation is needed: what to say, and what a new scene means |
-| Speech as the default output of autonomy | **replace** | Requirements 1, 2 and 5: most behaviour is a glance, an orientation, a sound or a posture. Speech sits at the top of a ladder, reached by escalation or by an obligation |
-| Pursuit: hands and no mouth | **keep and widen** | The right idea for requirement 3. Widen it into the robot's own ACTIVITIES, visible in the body, not only background research |
-| The reach-out budget ("~20 h to raise something with Ryan") | **replace** | A fixed budget is a crude stand-in for knowing how welcome you are. Replace it with per-person RECEPTIVITY learned from how bids land (requirement 10). A daily cap stays as a backstop, never as the driver |
-| The proposal spool with TTLs | **keep, as the agenda** | Section 3.5. Items gain a subject, a person, a shelf life and a best moment |
-| Rituals learned from arrivals | **keep** | They become agenda items with a trigger, not a separate firing path |
-| The wordless bid (a turn, an antenna perk, a chirp) | **keep, built from existing frames** | It is rung 3 of the ladder, composed from `look_at`, `emotion` and a sound bank (section 3.6); no new frame |
-| Nothing in RRRobot | **add: answering** | RRRobot's autonomy, like the first draft of this design, is about the robot starting things. Requirement 2 is the missing half (section 3.4) |
-| Nothing in RRRobot | **add: stance** | A visible, persistent state of openness (section 3.3) |
+| Emergence from many narrow, honest systems | the design philosophy | **keep** |
+| Affect as a gain that cannot blow through a live damper: `drive_net = max(0, bid+pressure−dampers)`, gain applied to `drive_net`, positive gain clamped to 0 at night (`route:449-453, 518-533, 469-476`) | the one structural safety invariant | **keep, exactly** (section 3.6) |
+| One mouth; read-only deliberation; the speculation firewall | | **keep** |
+| The nightly loop (becoming, reflect, eras) | | **keep, and widen** so it writes motive gains (3.10) |
+| The proactive tick: `*/5 8-22`, a present gap of 15 ± 4 min re-rolled per tick, rituals claimed first, needs pick the lane (`tick:63-65, 810, 985`) | opening-blind in its cadence, opening-aware in its lanes | **replace the cadence** with openings; **keep** the lane idea as motives |
+| The S1 appraiser: deterministic needs, lane election, the intent binder, the opportunity and intention scanners and the rhythm comparator all run BEFORE the model; the model is skipped on an unchanged brief and never runs in an empty room (`drives.py:5-9`; `IV:2046, 2161-2258, 2496, 3646-3658, 3803-3806`) | the design's "deterministic motives fed by events" already existed | **keep the deterministic half.** What is replaced is `ACT_BID = 16 > θ = 14`, the model's own act judgement as a gate term (`route:44`), and the 5 s ceiling |
+| The Glance: a camera frame on every appraisal, a 15 s floor on a static scene, the Watcher's episode for habituation (`IV:3060-3063, 3206-3231, 3801-3802`) | scene understanding at ≤ 15 s with memory | **not carried in the first phases,** and named as a loss: this design's scene is one gist a minute. Revisit in Phase F with an event-gated frame |
+| Tiers hold/feel/note/act; a thin connection act became the wordless bid; feel nudged mood at ≤ 1/45 s (`route:24, 607-622`; `IV:4098-4106`) | the ladder existed; its lower rungs never rendered because `REACHYD_MOODPUSH=0` (`AGENTS.md:158`) | **keep;** L5 is the rendering RRRobot lacked, not a speech-first design replaced |
+| Answering: an `affectionate 0.4` emote-back on a directed gesture regardless of gate tier (`IV:1911-1943`); arrival and stranger-dwell wakes; the engagement valve on 2 s of gaze; face-lock chirp, nod, ListeningVoice, DoA turn on the Pi | RRRobot answered everything but a bare look, which it treated as a window for its own initiations | **keep as a port;** the one addition is answering a bare look (3.4) |
+| The reception dampers: told_silent with a 600 s half-life lifted by an address; a 7-day hush score; standing pulls halving per unmet fire; **bids exempt from rebuff attribution** ("a hush after a wordless perk is ambient", `IV:2635, 2647`; `route:49, 94-98, 323-330`) | every reception term decays; bids are never blamed | **keep all four** (3.6, 3.10) |
+| The ~20 h reach-out budget: an anti-nag on the robot's OWN raises, spent only when gate-open and engaged, refunded if never voiced, never spent by rituals (`tick:80, 830-851, 936-950`) | not a welcome model | **replaced** by the per-person posteriors, with its refund rule kept as "not raised again the same day" |
+| **No daily act cap**, removed 2026-06-13 on Ryan's word (`route:36-38`); the 40 is the tick's present-day backstop | a ruling | **kept as ruled:** no cap in this design; the question is put to him again in section 8 with his ruling as the default |
+| The held queue at the focus boundary: cap 5, TTL 900 s, flushed oldest-first when the valve opens, gates re-checked, binds and due intentions exempt (`IV:57-62, 2970-3024`) | | **keep** (3.5) |
+| Dedupes and cooldowns: `_is_dup_impulse`, `_scene_sig`, per-scanner refractories, the recency ramp, respool declines, row TTLs (`IV:178-249, 1551-1554`; `route:45`; `ivp:41-56`) | | **keep, as ports;** section 3.5's habituation names them |
+| Activity-novelty: canonicalisation, a 2-gist confirm and a 3/3 vote, because the free-text scene signature flaps (`activity_novelty.py:5-10`; `IV:185-192`) | | **keep** for the gist's activity field (3.2) |
+| The C1 activity picker: research/watch/write/listen with weights, recency damping and availability, "variety by PRESSURE, not a rotation scheduler"; solo work discharges restlessness; `pursuit_note`s; the artifact shelf (`tick:356-363, 443-500, 623-638`; `drives.py:129-169`) | | **keep the picker rule, the residue and the discharge;** the body signature is the addition (3.7) |
+| The stance vector readiness/approach/warmth/talk as a mood-derived gain and a prompt line (`mood.py:500-580`) | a different thing under the same word | **kept as is;** this design's visible state is renamed OPENNESS (3.3) |
+| CONVERSING damps only the connection lane; RESTING is continuous and a strong pull is how the inner voice wakes; a mute stamps told_silent ~30 min after unmute (`route:50-61`; `IV:2922-2934`) | three semantics the first drafts lost | **keep all three** (3.6) |
+
+**Not carried, with the reason each** (from review 2, finding 12):
+
+| RRRobot piece | why not carried now | status |
+|---|---|---|
+| correspond (a written, zero-interruption channel) | fits requirement 7 better than speech; needs a console surface | **loss; revisit** after Phase E |
+| the 20-min intent binder ("I'm thirsty" bound to a mug appearing, `route:129-153, 252-269`) | needs the object stream and a careful privacy read | **loss; revisit** with the agenda |
+| taste-verdicts, concept tastes, `taste_gain` | learning taste from what the robot said; no daytime consumer here yet | later |
+| the IV self-effects GOAL/NOTE/REFLECT/REMEMBER (`ivp:60-62, 113-127`) | L4 job 1 gains a self-effect channel in Phase E | Phase E |
+| the feel tier as continuous appraisal | mood moves on events and on the gist's affect read; the 1/45 s nudge is not needed with no 5 s tick | dropped, stated |
+| things; soma beats; the Watcher's pull intensity; the look errand; the frustration outlet; rhythm-deviation and predict-surprise minting | each is a candidate source; the candidate interface takes them one at a time | later, as candidate writers |
 
 ## 3. The architecture
 
-Six layers. The data runs upward and the decisions downward.
-
 ```
  L6  LEARNING (nightly)       people, rhythm, receptivity, motive gains -> parameters, agenda
- L5  EXPRESSION               one action vocabulary -> body (gaze, posture, sound, face, speech)
- L4  DELIBERATION (LLM)       what to say / what a scene means; called on events, not ticks
- L3  MOMENT (the timing)      answer bids; expected value of a rung vs its cost; stance
- L2  MOTIVES & AGENDA         drives, curiosity, agenda items, commitments, activities -> candidates
- L1  SOCIAL SCENE             one live model: who is here, what they are doing, attention, openings
- L0  REFLEX (on the robot)    breathing, gaze follow, orient to sound/motion, idle, mood posture
+ L5  EXPRESSION               one action vocabulary -> body; delivered-or-not is recorded
+ L4  DELIBERATION (LLM)       what to say / what a scene means; capped, ambient priority
+ L3  MOMENT (the timing)      answer bids; drive x welcome vs cost; openness; the gaze policy
+ L2  MOTIVES & AGENDA         drives, curiosity, agenda, obligations, activities -> candidates
+ L1  SOCIAL SCENE             one live model: who is here, what they do, attention, openings
+ L0  REFLEX                   breathing, the relay's gaze, idle, orient, mood posture
 ```
 
 **Where the language model is used.** Perception's gist and SEV describes
-already call Tier A and feed L1; that is unchanged. On the autonomy's own
-behalf, only L4 calls a model, and only when L3 has chosen something that
-needs words or when L1 has flagged something that needs interpreting. The
-periodic appraiser goes.
+already call Tier A and feed L1. On the autonomy's own behalf only L4 calls a
+model, on events, under per-job hourly caps, at ambient wire priority and
+registered as abortable for Ryan's turns (3.8).
 
-### 3.0 The repertoire this is built on (read from the code, 2026-09-30)
+### 3.0 The repertoire this is built on (read from the code, 2026-09-30, corrected by review 4)
 
-**Outputs.** The brain sends the body twelve frame kinds
-(`brain/src/brain/body/v2.py`, `docs/contracts/body-protocol-v1.md`). The
-social layers use these:
+**Outputs.** Body protocol v2 (`docs/contracts/body-protocol-v2.md` 4.10-4.12;
+`brain/src/brain/body/v2.py` builds fifteen outbound types). The social layers
+use:
 
 | frame | fields | what moves | used by the brain today |
 |---|---|---|---|
-| `gaze` target / hold / release | `yaw_deg, pitch_deg, ttl_ms` (`v2.py:505-575`) | head yaw and pitch; body yaw follows automatically (`motion/sdk.py:254`, `bodyfollow.py`) | yes, the perception relay at 30 Hz |
-| `look_at` | `yaw_deg, pitch_deg, kind ∈ {person, object, place, raw}, hold_ms` (`v2.py:577`) | a directed turn, 0.5 s turn and 2.5 s hold (`consumer.py:94-95`) | only from the `[LOOK:]` tag in a reply |
-| `emotion` | `tag, intensity 0-1` (`v2.py:640`); eleven tags: sad, excited, surprised, thinking, curious, confused, happy, affectionate, sleepy, focused, angry (`emotion_specs.py:92-434`) | head and antenna pose, and the eye LEDs' colour (`shell/eyes.py:198-210`) | only from the `[EMOTION:]` tag in a reply |
-| `mood` | `dominant, intensity, valence, arousal` (`v2.py:407`) | a slow ambient posture (`manager.py:468`) | on socket connect only |
-| `rest` | `depth 0-1, resting` (`v2.py:468`) | the doze: pitch, head height, antenna droop, eyes dim (`motion/config.py:95-111`) | yes |
-| `sfx` | `bank` from nine synthesised banks: ack, ambient, clobber, face_lock, greeting, reject, thinking, thinking_intro, tool (`v2.py:245-255`) | the speaker; the ack chirp is 250 ms at peak 0.18 (`shell/sfx.py:124-129`) | ack, tool and ambient only (`brain/body/sfx.py:209-218`); **greeting, face_lock, reject and clobber have never been sent** |
-| speech | the run engine's door; a `proactive` priority exists (`turn/states.py:78`) with no submitter | the voice | yes, on turns |
+| `gaze` target | `yaw_deg, pitch_deg, ttl_ms` (`v2.py:505`) | head yaw and pitch; body yaw follows (`motion/sdk.py:254`, `bodyfollow.py`) | the perception relay, ~5.5 Hz fresh (`gaze_relay.py`) |
+| `gaze` hold | `hold{yaw,pitch}, ttl_ms` (`v2.py:548`) | pins the head, suppresses the local tracker; **released by the next relay target** (`body/frames.py:873-875`, contract rule 2) | perception, for recordings |
+| `look_at` | `kind ∈ {person, object, place, raw}, hold_ms` (`v2.py:577`) | `person`: a provisional gaze target superseded by the next relay frame (`body/motion/gaze.py:393-397, 608-612`); other kinds: an open-loop `DirectedTurnVoice` that silences gaze for turn+hold, no cancel (`manager.py:445-458`) | the `[LOOK:]` tag only; the person branch is off by Ryan's word (RYAN-DECISIONS 16, `look.py:49-63`) |
+| `emotion` | `tag, intensity` (`v2.py:640`); eleven tags (`emotion_specs.py:92-434`) | head and antenna pose, eye colour on each bump (`manager.py:407-417`, `eyes.py:198-210`); head pulls fade in 3 s, half-lives 4 s; additive, never cleared; **not suppressed in rest** (`voices.py:588-592`) | the `[EMOTION:]` tag only |
+| `mood` | `dominant, intensity, valence, arousal` (`v2.py:407`) | the sustained ambient posture (`manager.py:468-473`) | on socket connect only; converge state, so a push must also write the row |
+| `rest` | `depth, resting` (`v2.py:468`) | the doze (`motion/config.py:95-111`) | yes |
+| `sfx` | `bank` of nine (`v2.py:245-255`): `face_lock` is a 45 ms tick "I have you", `greeting` the boot sound (`shell/sfx.py:469-482`), the family "reads as a UI sound rather than the robot trying to talk" (`:126-129`); gated on the `beeps` knob; serial with speech in one FIFO (`audio.py:3818-3843`) | the speaker | ack, tool, ambient; **six never sent** |
+| speech | the run engine's `proactive` door, priority 20 (`turn/states.py:78`), no submitter; the presence/rest/floor gates run for `voice` only (`gates.py:1316-1320`); no mute gate; BUSY behind any active run (`engine.py:1118-1122`); the turn text is persisted as a `role=user` row (`engine.py:4542-4553`) | the voice | yes, on turns |
 
-**It cannot:** command the antennas, roll or height directly (they move only
-inside an emotion, the mood posture, rest and breathing); approach anyone;
-express with anything but a head and one RGB LED per eye. The shell has no
-local face tracker (`GazeConsumer` is built with none, `app.py:727`), so
-head-follow is the brain's, over the link.
+**Two robot paths:** `hub.broadcast` arms the overflow abort of the active
+run; `hub.broadcast_robot` is lossy and never aborts (`hub.py:137-183`).
+Everything social uses the second.
 
-**Body reflexes, as they are:** breathing ON; idle glances OFF
-(`idle.py:130`); the motion reaction is DEAD, not off: its camera worker has
-no `get_motion_reaction()` and the exception is swallowed per tick
-(`voices.py:1439-1442`); sound-direction turning is NOT implemented (the
-direction of arrival is reported at 1 Hz as `sensors.doa_deg`, parsed by the
-brain at `v2.py:883`, consumed by nothing); the listening, nod and
-speech-wobble voices are registered and never driven (`manager.py:309-319`);
-touch is OFF until an env line at a deploy Ryan is present for
-(`shell/config.py:379`, RYAN-DECISIONS 20).
+**It cannot:** command antennas, roll or height directly; approach; express
+with more than a head and one RGB LED per eye. The shell has no local face
+tracker (`app.py:727`), so the head is the brain's over the link.
+
+**Body reflexes:** breathing ON; idle glances OFF (`idle.py:130`); the motion
+reaction DEAD (no `get_motion_reaction` exists; `voices.py:1440-1442`
+swallows); no sound-direction turn: the `sensors` frame is parsed by
+`v2.parse` but never dispatched to it (`server.py:99-104, 650`), so the DoA
+is on the wire and dropped; `nod_acknowledge` and `set_listening` have no
+callers (`manager.py:464, 484`); touch OFF until an env line
+(`shell/config.py:379`), and a knock is half of the mute gesture
+(`brain/body/mute.py:1-13`, RYAN-DECISIONS 20).
 
 **Inputs.**
 
 | signal | where | rate and quality |
 |---|---|---|
-| faces, identity (named, anonymous pid), bearing | `room.py:840-893`; `persons.py` | 8 Hz tick; `room_now` rewritten on any change (`room.py:935`) and at least every 5 s (`:161`) |
-| **a person looking at the robot** | `roster[].attentive` (`room.py:864`): head yaw within about 35° for a 1.5 s median, with hysteresis (`track.py:141-162`) | HEAD POSE, not eyes. Rules caveat 5 records it flipping "multiple times per minute on a static person". The floor gate's `gaze` map has been `{}` since task 31 by decision (`room.py:805-826`), so `gaze_on_robot()` has never returned True |
-| arrival, return, departure | `person.enter`, `person.reappear`, `person.leave` (`people.py:142-182`) | leave is 42 s late by design (`PERSON_TTL_S` + `PERSON_LEAVE_HOLD_S`, `people.py:96-97,142`); enter has a 600 s refractory |
-| speech start and end, who spoke | the voice gateway's VAD and diarization (`vad.py:347-364`, `diarization.py:246-338`) | sub-second; speaker ids unreliable across utterances; voice-to-face binding uses the attentive pid (`turn/binder.py`) |
-| activity | `room_now.gist.text`, one prose sentence every 60 s (`gist.py:1510-1524`); `room_now.doing.text` per motion event, 6 s cooldown (`sev.py:3917-3934`) | prose only; the describe costs about 3 s of Tier A |
-| objects | `room_now.objects` (`room.py:735-766`) | 1 fps, forty classes |
-| touch | body telemetry to a ledger row (`telemetry.py:222-236`) | when enabled |
-| **not available** | facial expression; laughter or sighs (STT emits text only); distance (`distance_for_face_px` exists at `pixel_scale.py:132`, used only for thresholds); an acoustic room-quiet detector; motion energy on `room_now` | |
+| faces, identity, bearing | `room.py:840-893`; `persons.py`; `persons_store.py:20-33` (`last_seen`, a 3600 s absence reset) | 8 Hz; `room_now` rewritten on any change (`room.py:935`) or every 5 s (`:161`) |
+| a head turned to the robot | `roster[].attentive` (`room.py:864`): head yaw ≤ 0.35 ratio for a 1.5 s median, hysteresis to 0.47 (`track.py:141-162`); flips several times a minute on a static person (`docs/rules/perception.md:71`); `track.py:1141-1152` computes `attentive_flip` per transition with no ledger writer | HEAD POSE, not eyes; the floor gate's `gaze` map is `{}` by decision (`room.py:805-826`) and the contract defines it as the pose worker's ±10° (`store.md:742`) |
+| arrival | the `wake` ledger row (`arrival:<name>` after 300 s, `unknown:<pid>:dwell` after 20 s), the ONLY presence trigger by construction (`presence.py:28-52`); `person.enter`/`reappear`/`leave` are records (emitters `people.py:821-874`; leave 30 + 12 s late, `persistence.py:179`, `people.py:142`) | seconds |
+| speech start and end, who spoke | the gateway's VAD and diarization (`vad.py:347-364`, `diarization.py:246-338`) | sub-second; speaker ids unreliable across utterances |
+| addressed or not | the gate row (`ledger source='gateway' kind='gate'`, `trace` carrying `floor:shadow:...` or `floor:classifier:ambient`); all three gates default to `shadow` and admit everything (`gates.py:49-55`) | per turn |
+| activity | `room_now.gist.text`, one sentence every 60 s under a 60-token ceiling with no env override (`gist.py:173, 207-213`); `room_now.doing.text` per SEV event | prose; the description is deliberately NOT on the ledger row (`gist.py:1200-1231`) |
+| objects | `room_now.objects` (`room.py:735-766`) | 1 fps |
+| **not available** | expression; laughter or sighs; distance (`pixel_scale.py:132` exists, used for thresholds only); an acoustic room-quiet reader; SEV's motion metric on `room_now`; a conversation-end marker (only per-utterance `turn_end` and two silence proxies, `residents.py:655-668`) | |
 
-Everything below uses only this table, plus the four perception changes in
-section 5.1.
+**The brain's read of `room_now`:** by `store.get` on demand, or a
+`Store.register_view_hook` that runs synchronously inside the store's socket
+handler (`store.py:388-417`), i.e. inside perception's 25.4 ms write. A hook
+may enqueue; it may not compute.
 
-### 3.1 L0: reflex (the body, always on)
+### 3.1 L0: reflex, and the gaze policy
 
-**Its job** is requirement 1. The robot is never still like a stopped
-machine.
+**Its job** is requirement 1, including its second clause: alive, and not a
+stare.
 
-**Design:**
-- Idle glances ON (`idle.py:130`); the motion reaction given a worker or
-  removed (`voices.py:1439`); both on the next Pi deploy taken for any reason.
-- **The orient reflex is brain-side, needing no Pi change:** when no face is
-  in view and `sensors.doa_deg` arrives with confidence, a `look_at kind=raw`
-  toward it. The signal is already on the wire and unread.
-- **Audience behaviour:** when two people talk to each other, the robot
-  follows whoever is speaking with its gaze (the relay already follows the
-  attentive face; the floor logic knows who has the floor) and does not
-  interject.
-- The `mood` frame is pushed on change, rate-limited, not only on connect.
-- L0 takes three inputs from above: **arousal** (mood and circadian),
-  **attention target** (L3), and **stance** (section 3.3).
+**The relay is the one writer of the gaze slot.** No layer sends `gaze
+hold` or `look_at` for social purposes; both are released or superseded by
+the relay within a frame (systems 1, 2). Instead `GazeRelay` gains a
+**policy** L3 sets, and the relay chooses what target to push:
+
+| policy | what the relay pushes | used for |
+|---|---|---|
+| `follow(person)` | that person's face, as today | engaged; answering a look |
+| `glance(person, dwell_s)` | that face for `dwell_s`, then back to the previous policy | the acknowledge rung |
+| `explore(period_s)` | idle targets from `ExploreBuckets` (`idle.py`, off today) at the idle slew (35°/s, `idle.py:156`), with a check-in glance at any present person every `checkin_s` | available (the default when nobody is engaging), absorbed |
+| `away(person)` | targets that exclude that person's bearing | withdrawn |
+| `orient(bearing)` | one target at a DoA bearing, when the relay's `last_push_at` is older than the target TTL | the orient reflex |
+
+So the baseline is a room-watching robot that looks up at you, not a robot
+locked on your face. "Look back" becomes a visible act again: a turn from
+elsewhere to the person. This is brain-side code in the relay, no Pi change.
+
+**Also at L0:**
+- the `mood` frame pushed on change, rate-limited, and the row written so a
+  reconnect converges to the same posture (systems 15);
+- the orient reflex: a dispatch arm for the `sensors` frame and a telemetry
+  row (code 5), a confidence floor, two consecutive 1 Hz samples ≥ 60° off
+  the current yaw, and the `orient` policy for one glance (HRI 11);
+- audience behaviour with two people talking: `follow` switches to the new
+  speaker only after 2 s of speech from the new bearing (HRI 14);
+- at the next Pi deploy: idle glances ON, the motion reaction given a worker
+  or removed, a non-lexical vocalisation bank (3.6).
 
 ### 3.2 L1: the social scene
 
-**Its job** is one live, shared answer to "what is going on socially", which
-every layer reads. It replaces the half-empty brief (14 of 27 sections
-`_absent`) with a structured state.
+**Its job** is one live answer to "what is going on socially", replacing the
+half-empty brief. It lives in the brain (`brain/social/scene.py`), because it
+needs the gateway's speech state and body telemetry as well as `room_now`,
+and because perception cannot write brain state over the socket (ACL,
+`presence.py:134-140`).
 
-**It lives in the brain,** not in perception: it needs speech state (the
-gateway) and touch (body telemetry) as well as `room_now`. A module
-`brain/social/scene.py` reads the store's `room_now`, subscribes to the
-gateway's speech events and body telemetry, and writes the `social.scene`
-state row on change and `social.opening` ledger events. Latency from a
-perception change: one 8 Hz tick plus the brain's read.
+**Feed:** a store view hook on `state.room_now` that ENQUEUES the new row to
+the scene task (never computes in the hook), plus the gateway's speech events
+and the gate rows. Latency from a perception change: one 8 Hz tick, the 25 ms
+write, the queue.
 
-**Contents,** each field with its producer and its age:
-- **People present:** identity (named, known-unnamed, stranger), since when,
-  bearing, whether their head is turned to the robot (`attentive`), and **how
-  long they were away** before this appearance (the persons store's
-  last-seen; a minute to the kitchen is not a day at work).
-- **Activity and availability:** from the gist's structured `activity` and
-  `interruptible` fields (perception change 2), with how long the activity
-  has run. Availability is a STATE, so a 60 s cadence is fine for it.
-- **Conversational state:** idle, someone speaking (speech onset), talking to
-  the robot (the turn gates admitted it), talking to each other or to the
-  room (a `final` the gates did not admit as addressed), just ended.
-- **Openings:** EVENTS, not states. Each carries a kind, a strength, the
-  detector that produced it, and an expiry sized to that detector's latency:
+**Contents** (`social.scene`, a state row on change):
+- **People:** identity (named, anonymous pid, stranger), since when, bearing,
+  `attentive` (level), the current attentive EPISODE's start, and the absence
+  before this appearance (from `persons_store` `last_seen`).
+- **Activity and availability:** the gist's `activity` (a CLOSED ENUM chosen
+  in perception: idle, desk, eating, talking, moving, resting, unknown) and
+  `interruptible` (0-1), as sibling keys of `text`, never inside it, confirmed
+  across two gists before a change is believed (RRRobot's activity-novelty
+  rule). Availability is a state; a 60 s cadence is fine for it.
+- **Conversation:** idle; someone speaking; talking to the robot (the gate row
+  admitted it as addressed); talking to the room (the gate row's trace says
+  ambient); and **ended**, defined as a conjunction with numbers: no
+  non-terminal run on `reachy`, `state.voice.speaking` false, no speech
+  onset busy, and 25 s since the last `turn_end` (the audio tail after FINAL
+  is p50 9.3 s, p95 30.4 s, `gist.py:231-239`). Written as a field with its
+  own test sequence (systems 4).
+- **Openings** (`social.opening` ledger events), each with a kind, strength,
+  detector and window:
 
-  | opening | built from | latency | window | quality |
-  |---|---|---|---|---|
-  | a look at the robot | the RISING EDGE of `attentive` after ≥ 10 s not attentive | one tick | ~4 s | noisy (head pose). Acceptable because rungs 0 and 1 cost nothing: a false opening costs a glance |
-  | an arrival or return | `person.enter` / `person.reappear` plus absence duration | seconds | ~20 s | good; the 600 s enter refractory already habituates it |
-  | a touch | body `touch` | immediate | ~3 s | good once `BODY_TOUCH` is on |
-  | a pause after speech | the gateway's `speech_end` / `turn_end` | under a second | ~5 s | good |
-  | someone speaks to the room, not to the robot | a `final` the turn gates did not admit as addressed | about a second | ~5 s | good; the answer is rung 1, never words |
-  | a finished activity, a transition | a change in the gist's `activity` field | up to 60 s | ~60 s | weak |
-  | "the room went quiet" | no speech onset for N minutes and SEV's low-motion re-check (`sev.py:276`) reading low | tens of seconds | long | weak |
-  | a departure | `person.leave`, 42 s late | late | none | a look after them at most, never a spoken goodbye |
+  | opening | built from | window | quality |
+  |---|---|---|---|
+  | a look at the robot | `person.attentive_flip` to true after ≥ 10 s not attentive (a new ledger event from the transition `track.py` already computes; perception change 1) | the attentive EPISODE | noisy head pose; free rungs absorb the noise |
+  | an arrival or return | the `wake` row plus absence duration | ~20 s | good; perception's re-greet rules already habituate it |
+  | a pause after speech | the gateway's `turn_end` | ~5 s | good |
+  | someone speaks to the room | a gate row whose trace reads ambient | ~5 s | good; habituated in answering (3.4) |
+  | a finished activity | a confirmed change of the gist's `activity` enum | ~60 s | weak |
+  | a departure | `person.leave`, 42 s late | none | a look at most, never a spoken goodbye |
+  | "the room went quiet" | **needs a reader** SEV's motion metric is not on `room_now`; listed in 5.1 as a later change | | not in the first phases |
 
-  A laugh, a sigh and a smile are NOT openings here: this robot cannot detect
-  them. If ever wanted, an audio-event classifier beside STT on gx10-2 is a
-  separate task; nothing below depends on it.
+  Not openings on this robot: a laugh, a sigh, a smile (undetectable) and a
+  touch (it is the mute gesture; rules 2).
 
-### 3.3 Stance: the robot's visible openness
+### 3.3 Openness: the robot's visible state
 
-**Its job** is requirement 6. Stance is one variable, held by L3, rendered by
-L0 from existing frames, and written as a ledger event on change
-(`social.stance`):
+(Renamed from "stance": RRRobot's `Stance:` is a mood-derived gain and prompt
+line, `mood.py:500-580`, and stays as it is.)
 
-| stance | rendering (existing frames) | what it does to L3 |
+**Its job** is requirement 6. Openness is one variable held by L3, persisted
+in `state.social.moment` (3.6), written as `social.openness` on change, and
+rendered as a MOTION PATTERN through the gaze policy and `mood`, never as a
+pose that decays in seconds (HRI 4):
+
+| openness | rendering | effect on L3 |
 |---|---|---|
-| **available** | `mood` at mid arousal; gaze free (the relay follows faces) | the default; bids start at their normal rung |
-| **engaged** | `gaze hold` on the person, refreshed while the conversation runs | answering outranks everything; own initiations pause |
-| **absorbed** | `look_at kind=place` at a fixed spot (the window, the room's centre) with a long `hold_ms`, `emotion thinking` or `focused` at 0.3; `sfx ambient` loop optional | connection's value is lowered; bids to the robot are still answered, one rung lower |
-| **withdrawn** | `look_at kind=place` away from the person; `mood` at low arousal, neutral valence | no initiations toward that person for a cooldown; answering still happens |
-| **resting** | `rest` depth, as today | only a name or a touch reaches it |
-
-A person can read the stance without a word, which is most of what "open" or
-"leave me alone" is between people. And a stance CHANGE is itself a small,
-honest social act: turning back toward someone after a cooldown says the
-cooldown ended.
+| **available** | `explore` with a check-in glance every 30-90 s; `mood` mid arousal | bids at their normal rung |
+| **engaged** | `follow(person)`; the listening voice when the Pi drives it | answering outranks everything; connection initiations pause; curiosity's rungs 0-2 continue (RRRobot's lane scoping) |
+| **absorbed** | `explore` among 2-3 nearby targets every 3-8 s, a check-in every 60-120 s; `mood` low arousal; NO emotion re-bumps and NO ambient loop | connection's value lowered; a look is still answered one rung lower |
+| **withdrawn** | `away(person)`; `mood` low arousal, neutral valence; **no display change beyond returning to an activity** (a turn-away reads as sulking, HRI 5) | no initiations toward that person until the cooldown ends; answering continues |
+| **resting** | `rest` depth, continuous (RRRobot's), and L3 suppresses its own emotion frames while `resting` because the body does not (systems 11) | a name, a touch that is not a mute pair, or an obligation whose value clears the rest damper reaches it |
 
 ### 3.4 Answering: the person's bids come first
 
-**Its job** is requirement 2. Every opening that a person produces TOWARD the
-robot is also a bid to it, and it is answered at the matching rung by default.
-The table holds only bids this robot can see:
+**Its job** is requirement 2. RRRobot answered gestures, arrivals, strangers,
+touch and sound; what it did not do was answer a bare look (review 2,
+finding 3). The table holds what this robot can see:
 
-| the person's bid | detected by | the answer (same rung, mirrored) |
+| the person's bid | detected by | the answer |
 |---|---|---|
-| turns to look at the robot | `attentive` rising edge | look back and hold (rung 1) |
-| a touch | body `touch` | acknowledge and express (rungs 1 to 2) |
-| says something to the room, not to the robot | an unadmitted `final` | orient and hold (rung 1); no words unless addressed |
-| addresses the robot | the turn gates | the turn system, as today |
+| turns to look at the robot | the start of an attentive episode | if the policy is not already `follow`, a `glance` (rung 0); antennas at rung 1 if the episode lasts ≥ 2 s |
+| says something to the room | a gate row reading ambient | a `glance` on the first such utterance after ≥ 5 min of quiet; the next two in 5 min are ignored (habituation in answering, HRI 11) |
+| addresses the robot | the turn system | as today |
+| a touch | | **not a bid** (RYAN-DECISIONS 20) |
 
-Answering costs almost nothing, does not intrude (the person started it), and
-is where reciprocity is learned first. So it outranks initiating, it happens
-in every stance but resting, and it is Phase C's first deliverable (section
-6). It also produces the outcome rows L6 needs before the robot has made a
-single bid of its own.
+Answering outranks initiating, happens in every openness but resting, and its
+outcome rows go to the ANSWERED posterior, never pooled with initiations
+(HRI 8).
 
 ### 3.5 L2: motives, and the agenda
 
-**Its job** is WANTS, each a candidate with a value. These are cheap,
-deterministic and continuous.
+**Its job** is WANTS, each a candidate with a value. `mind/drives.py`
+supplies integrating LEVELS (`social_level` from presence samples and the
+last exchange, `tick()` returns `{drive: level}`, `drives.py:100-166`); the
+candidate wrapper is new.
 
-| motive | what it produces | from what exists |
+| motive | candidate | from |
 |---|---|---|
-| **Connection** | a want to engage a present person, growing with time since real exchange, scaled by familiarity | `mind/drives.py` (social) |
-| **Curiosity** | wanting to look at, ask about, or learn something, from novelty in the scene (a new object, a changed activity) or an open question | `mind/curiosity.py`; `object.enter`; the gist's activity |
-| **Agenda** | an item to raise (below) | the proposal spool, becoming's outputs, rituals |
-| **Care** | responding to a long absence or a missed routine | `mind/rhythm.py` "expected but missing" (there is no distress detector; care is about absence and rhythm here) |
-| **Own activity** | continuing, starting or finishing its own occupation (section 3.7) | a new, small module |
-| **Rest** | wanting to doze, which suppresses the others, as a real motive rather than only a damper | `body/rest_watch.py`, rest depth |
+| connection | engage a present person; value = the social level, scaled by familiarity | `drives.py` |
+| curiosity | look at or ask about a new object or a changed activity | `curiosity.py`; `object.enter`; the gist enum |
+| agenda | an item to raise | below |
+| care | a long absence or a missed routine (no distress detector exists) | `rhythm.py` |
+| own activity | continue, start or finish an occupation | 3.7 |
+| rest | doze, a continuous damper on the rest | `rest_watch.py` |
 
-**Each candidate states:**
-- **Target:** a person, the room, or itself.
-- **Value:** how much it matters now.
-- **Lowest rung that serves it:** a glance serves connection; a question does
-  not serve curiosity about an object.
-- **Shelf life:** when it stops mattering.
-- **Obligation** (optional): a must-by. A candidate with an obligation due
-  enters at the rung that discharges it (a reminder is rung 4) and does not
-  climb from a glance. Its value is set high enough to pay that rung's cost at
-  any availability short of a hard gate. This is requirement 7's last clause.
+**Each candidate states** target, value (in cost units, section 7's scale),
+the lowest rung that serves it, a shelf life, and an optional **obligation**
+(a must-by) that enters at its own rung (a reminder is rung 4) with value
+enough to clear any availability short of a hard gate.
 
-**Affect is a gain on value, never a candidate by itself.** RRRobot's rule,
-kept. **The motive GAINS are character** (how curious, how sociable, how
-careful), and the nightly loop writes them (section 3.10).
+**Pressure integrates.** A candidate's value carries RRRobot's per-drive
+pressure with a 5-minute half-life (`route:290-304`), so wants below
+threshold accumulate rather than vanish (review 2, finding 5).
 
-**The agenda** is the list a person carries: news, a question, a follow-up on
-yesterday, a reminder that was asked for, a ritual ("good morning" the first
-time they see you). It is persisted in the store.
-- **An item** holds a subject, a target person (or anyone), an origin, a
-  **best moment** (first sight today, a return after a long absence, after
-  they finish X, before Y, any calm opening), a **shelf life**, and an
-  optional **must-by**.
-- **Writers:**
-  - the nightly faculties (becoming, loom and reverie produce "worth sharing"
-    items; rituals produce first-sight items);
-  - intentions and reminders ("remind me when I get home" becomes an item with
-    a must-by and a trigger);
-  - the own-activity layer (something it found);
-  - L4 itself (a follow-up question).
-- **Habituation lives here, not in a global cooldown:** a first-sight ritual
-  fires once per day per person; a "you're back" item needs an absence above
-  a threshold; an item raised and not taken up is not raised again the same
-  day.
-- **This is where the unwired Hexapod pieces get their caller:** intentions,
-  binds, rituals and predict offers stop being separate firing paths. Each is
-  an agenda item, and L3 is the one thing that spends them.
+**The held queue** (RRRobot's, `IV:57-62`): a candidate that loses only to
+availability is held (cap 5, TTL 900 s) and re-tried at the next opening with
+every gate re-checked; obligations are exempt.
 
-### 3.6 L3: the moment, where timing lives
+**Affect is a gain on drive,** applied after the dampers (3.6), and the
+motive GAINS are character, written nightly (3.10).
 
-**Its job** is requirements 4, 5 and 10. It answers "should I do something
-now, and how big?" It holds the stance (section 3.3), answers bids first
-(section 3.4), and then considers the robot's own candidates. It lives in
-`brain/social/moment.py`, runs on openings and on a slow 1 s tick for the
-boredom floor, and REPLACES `mind_loop`'s 10 s tick and `route.py`'s gate.
+**The agenda** persists in the store: subject, target, origin, best moment,
+shelf life, optional must-by. Writers: the nightly faculties, intentions and
+reminders, own activities, L4. **Habituation is RRRobot's, ported:** a
+first-sight ritual once per day per person (the ritual daily cooldown); a
+"you're back" item needs an absence above the persons store's 3600 s reset;
+an item raised and not taken up is not raised again the same day (the
+respool decline rule, `ivp:56`). Intentions, binds, rituals and predict
+offers become agenda items; L3 is the one thing that spends them.
 
-**The decision, stated as an expected value.** For a candidate `c`, a person
-`p`, and a rung `r`:
+### 3.6 L3: the moment
+
+**Its job** is requirements 4, 5 and 10. It lives in `brain/social/moment.py`,
+runs on openings and on a 1 s tick for the boredom clock and the held queue,
+holds openness and the gaze policy, answers bids first, then considers its
+own candidates. **It replaces the mind loop's APPRAISE and ROUTE jobs by
+name**; the PRESENCE and RESIDENTS jobs stay on `TICK_S` (code 1). Of
+`route.py`, the pressure formula, the dampers and the hard gates move here;
+`match_intent`, `fire_intent`, `record_bind`, `TOLD_SILENT_RE` and
+`DURABLE_STATE` stay where `intentions.py` imports them (code 2).
+
+**The decision,** RRRobot's damper invariant kept and the welcome term added:
 
 ```
-welcome  = P(p receives rung r well | p, r, context)      a probability, learned (L6),
-                                                           SAMPLED from its posterior, not its mean
-benefit  = value(c) x (1 + affect_gain) x welcome
-intrude  = cost(r) x availability_penalty(p) x (1 - welcome)
-act      if benefit > intrude, at the strongest live opening involving p
-         (or at the boredom floor, below, when no opening is live)
+drive    = max(0, value(c) + pressure(c) − dampers(p, r))     dampers: quiet hours, told_silent,
+                                                               rest depth, recency, conversing
+                                                               (connection only), post-unmute
+gain     = affect_gain, clamped to ≤ 0 in the deep-night window
+welcome  = P(p receives rung r well | p, r, context)          learned (3.10); ONE draw per
+                                                               (person, rung) per episode
+benefit  = drive × (1 + gain) × welcome
+intrude  = cost(r) × availability_penalty(p) × (1 − welcome)
+act      if benefit > intrude, at the strongest live opening involving p,
+         or from the held queue at the next opening
+explore  with probability ε per (person, day) a rung ≤ 3 candidate bypasses
+         `welcome` once, so a person the robot has stopped bidding to is tried
 ```
 
-Every term is a quantity with a meaning: `welcome` is a probability, `value`
-and `cost` are on one scale, and `availability_penalty` is 1 when the person
-is idle and rises with focus (from the gist's `interruptible`). A stranger has
-a low `welcome`, so only cheap rungs clear; a commitment has a high `value`,
-so a costly rung clears even against focus. Nothing needs a special case.
+A damper that dominates zeroes the drive and no gain recovers it (RRRobot's
+`route:449-453`). One draw per episode, never per tick, so the bid rate is
+the posterior's and not the tick's (HRI 2). Every term has a scale in section
+7.
 
-**Sampling `welcome` from its posterior** (rather than using its mean) is
-what stops a cautious prior from locking a person out for ever: an uncertain
-posterior sometimes samples high, the robot tries a bid, and the answer moves
-the posterior. As certainty grows the samples settle. This is requirement 10's
-last sentence, and it is the one piece of the design that guarantees the
-learning loop keeps turning.
+**The ladder,** ordered by MOTION MAGNITUDE on this body (HRI 7), each rung a
+composition sent by L5 with what renders today and what needs the Pi:
 
-**The ACTION LADDER,** each rung a composition of existing frames sent by L5,
-with a cost that rises steeply:
+| rung | what it is | rendering today (no Pi change) | after the next Pi deploy | cost |
+|---|---|---|---|---|
+| 0 glance | turn to the person and back | gaze policy `glance(person, 1.5 s)` | | 0 |
+| 1 perk | antennas up, hold the glance | `glance(person, 3 s)` + `emotion curious 0.2` (eyes will change; accepted, and it is question 6 in section 8) | an antenna-only pull | 1 |
+| 2 vocal bid | a short non-lexical sound with a rising contour, at the end of the turn toward the person | `glance` + `emotion curious 0.4` + `sfx face_lock` (a UI tick, labelled as the stand-in) | a bank of 3-5 vocalisations ("hm?", "oh", an in-breath), never `greeting` | 3 |
+| 3 display | an emotion at ≤ 0.4 chosen by mood valence (affectionate, curious, happy at low intensity; never `surprised`) | `emotion <tag> ≤ 0.4`; not while speaking; not stacked on a reply's own tags | | 5 |
+| 4 remark | one short sentence, no question | the `proactive` door, through the submitter below; content from the agenda or own activity, **never from the gist's description of the person** (HRI 7) | | 12 |
+| 5 open | a question or a topic | the same door | | 20 |
 
-| rung | composition (all existing frames) | starting cost |
-|---|---|---|
-| 0 attend | `look_at kind=person` at the person's bearing | 0 |
-| 1 acknowledge | `gaze hold` on the person for 2 to 3 s, plus `emotion curious` at 0.3 (a small tilt and antenna lift) | 1 |
-| 2 express | `emotion <tag>` at 0.5 to 0.7, the tag chosen by mood valence (happy, affectionate, curious, surprised); a `mood` push if the mood changed | 2 |
-| 3 bid | `look_at person` + `emotion curious 0.6` + `sfx face_lock` or `sfx greeting` (short, synthesised on the Pi, never yet played): RRRobot's wordless bid, from parts that exist | 5 |
-| 4 remark | one short sentence, no question, through the run engine's `proactive` door; `[EMOTION:]` and `[LOOK:]` tags as today | 12 |
-| 5 open | a question or a topic, which invites a conversation; the same door | 20 |
+**Escalation** climbs one rung per attentive EPISODE on a positive response,
+never per edge (HRI 1). **Responses on LEVEL:**
+- **positive:** `attentive` held for ≥ 2 s of the window after the act;
+  speech the gate row admits as addressed; the bearing moving toward centre;
+- **none:** nothing inside the window. **Not evidence** for the posterior
+  (HRI 8); the candidate cools down;
+- **negative:** a `TOLD_SILENT_RE` match (the existing constant,
+  `route.py:171-173`, now person-scoped; the phrase list is his to extend); a
+  barge-in on autonomous speech; `attentive` low for ≥ 10 s after a rung ≥ 3
+  act. **Rungs ≤ 2 are exempt from negative attribution** (RRRobot's
+  doctrine). A negative sets withdrawn toward that person for the told_silent
+  half-life (600 s, `route.py:80`), lifted early by an address.
 
-**Escalation reads the answer:**
-- A candidate starts at the lowest rung that serves it (or at its obligation
-  rung). It climbs one rung only if the last rung RECEIVED a response inside
-  its window.
-- **A response is defined** from what is observable, in three classes:
-  - **positive:** `attentive` rising inside the window; speech onset that the
-    turn gates admit as addressed; a touch; the person's bearing moving toward
-    the robot's centre (approach, from bearing alone);
-  - **none:** nothing inside the window. WEAK evidence, and weaker here than
-    on a robot that could see a smile: a person who smiled and did not turn
-    reads as none;
-  - **negative:** a transcript matching a short refusal list ("not now",
-    "shh", "quiet", "stop"), MATCHED in the brain and never logged (CLAUDE.md:
-    lengths, never words); a mute; a barge-in on autonomous speech;
-    `attentive` falling within 2 s of a rung-3+ act. Strong, person-scoped.
-- No response means the candidate cools down. A negative response sets the
-  stance to withdrawn toward that person for a cooldown, and L6 learns from
-  it.
-- **Handoff:** the moment speech is answered with speech, the conversation
-  belongs to the turn system, stance goes to engaged, and L3 makes no
-  initiations until L1 reports the conversation ended. The autonomy starts
-  conversations; it does not run them.
+**Mute is a state, not a response** (rules 3): while `state.mute` is true,
+rungs 4-5 and every speech-derived opening and class are off and no outcome is
+scored; after an unmute a 30-minute quiet damper applies (RRRobot's).
 
-**Hard gates stay hard:** a live call; a private moment; mute; the deep-night
-window, except rungs 0 and 1; the robot's own doze, except a name or touch.
-Quiet hours are a cost MULTIPLIER on rungs 3 to 5, not a flat damper on
-everything, so the robot still looks up when someone walks through at night
-and does not talk.
+**The proactive submitter** (systems 3) reads `state.mute`, the rest depth,
+the speech hold and the active run before submitting; a BUSY or a preemption
+is recorded as `delivered: false`, never as "none"; the turn's user-row text
+is a fixed marker the history renderer labels as the robot's own prompt,
+never rendered as Ryan's; the call rides `AMBIENT_PRIORITY` and registers as
+abortable.
 
-**Backstops, not drivers:** a refractory per rung (no two rung-3 bids to the
-same person inside a minute; no two rung-4 remarks inside ten), and a daily
-cap on rungs 4 and 5. If either is ever the thing that decides, the costs are
-wrong and get raised.
+**Handoff:** when speech is answered with speech, openness goes to engaged,
+connection initiations pause, rungs 0-2 for curiosity continue, and L3
+resumes when the scene's `ended` field flips.
 
-**Boredom as a floor on opening.** In a static room with someone present,
-"nothing has happened" slowly becomes a weak opening in its own right. The
-robot will eventually bid, but at the next lull, not on a timer.
+**Hard gates:** the deep-night window (`route.py:94`, 02-06; rest's quiet
+hours are 23-08, `gates.py:194-195`, a different constant and a damper, not a
+gate); a private moment (two or more known present, not addressed: rung 0
+only, through the relay); `live_call` only once it has a producer (it has
+none, `docs/rules/mind-inner-voice.md:519`). The `beeps` knob gates every
+`sfx`.
 
-### 3.7 Own activities: the robot's business
+**Backstops, not drivers, and no daily cap** (RRRobot 13): a per-rung
+refractory (rung 2: 60 s per person; rung 4: 600 s), derived by query over
+`social.act`, never a counter. If a refractory ever decides, the costs are
+wrong.
 
-**Its job** is requirement 3, and it replaces "Pursuit, hands and no mouth"
-with something visible. The robot has a small repertoire of things it does
-when it is not engaging:
-- watching the window or the room ("people-watching" through the scene
-  events);
-- listening to music (`mind/music.py` already READS what Roon is playing;
-  playing something itself would be new, and is question 4 in section 8);
-- reading, which is silent research on an open curiosity (RRRobot's Pursuit
-  work);
-- tidying its memory (the reflective faculties, shown as a pensive posture);
-- dozing.
+**Persistence** (systems 8): openness, the current episode, the held queue,
+the boredom clock and the per-person cooldowns live in one
+`state.social.moment` row written on change and loaded at boot.
 
-**Each activity:**
-- has a **body signature**, which is the absorbed stance's rendering (a
-  `look_at place` with a long hold, an emotion at low intensity, a tempo), so
-  it is legible;
-- **lowers connection's value** while it is absorbing;
-- can **produce agenda items** ("I read something about...").
+**Boredom** drives an OWN ACTIVITY change, visible through the gaze policy; a
+bid to a person needs an agenda item behind it, or the robot has nothing to
+say and does not pretend to (HRI 10).
 
-**Choosing one** is motive-driven: curiosity chooses reading; low arousal and
-no one present chooses dozing; Ryan's music playing chooses listening. After a
-conversation ends, the robot returns to an activity rather than staring, which
-is how a person signals that the exchange is over without making it awkward.
+### 3.7 Own activities
 
-### 3.8 L4: deliberation (the language model, used sparingly)
+**Its job** is requirement 3. RRRobot's C1 picker is kept (`tick:443-459`:
+weight × recency damping × availability, "variety by pressure, not a rotation
+scheduler"), with its residue (`pursuit_note`s become agenda items) and its
+discharge (an activity lowers restlessness, `drives.py:129-169`). The addition
+is the body signature: each activity is an `absorbed` gaze pattern with its
+own targets and tempo (watching: the room; reading: a fixed spot with slow
+saccades; listening: slow arousal; dozing: rest). After a conversation ends
+the robot returns to an activity rather than staring.
 
-The model is called for three jobs:
-1. **Words for a chosen rung 4 or 5:** given the candidate, the scene, the
-   person and the recent conversation. It may still decline (`STAY_SILENT`),
-   because it can see nuance the numbers cannot, and it may answer with a
-   lower rung ("just look over") when the words would be forced.
-2. **Scene interpretation** when L1 flags something new and ambiguous: a new
-   object, an unusual activity. Its output is an L1 fact, an L2 candidate, or
-   a mood shift, never an action. This is where the old appraiser's "feel" and
-   "note" verbs go; its "act" verb is gone.
-3. **Stream of thought when idle and alone,** at a slow rate. It turns the
-   day's material into agenda items. This is where loom and reverie already
-   sit.
+### 3.8 L4: deliberation
 
-### 3.9 L5: expression, one vocabulary
+Three jobs, each with an hourly call cap (systems 10), at ambient wire
+priority, abortable, and preceded by a `/metrics` snapshot when landed:
+1. **words for a chosen rung 4 or 5** (cap: the rung-4 refractory's rate; it
+   may decline with `STAY_SILENT` or answer with a lower rung);
+2. **scene interpretation** on a confirmed activity change or a new object
+   (cap 6/h; it may carry a frame, RRRobot's Glance, in Phase F);
+3. **stream of thought when idle and alone** (loom and reverie, as today).
 
-**Every rung is a composition** (the table in section 3.6) of frames the body
-already renders: `look_at`, `gaze`, `emotion`, `mood`, `sfx`, `rest`, and
-speech with the existing `[EMOTION:]` and `[LOOK:]` tags. **No new body frame
-and no Pi deploy** is needed for the ladder or for stance. The helper that
-emits a composition is `brain/body/bid.py`, beside `look.py`, `emotion.py`
-and `sfx.py`, which each already emit one of its parts.
+### 3.9 L5: expression
 
-**Output is always observed:** each act is a ledger event (`social.act`:
-rung, target, candidate kind, stance, the opening it used) and its response
-is another (`social.outcome`: the class from section 3.6 and the latency).
-That pair is the unit L6 learns from, and the rows carry KINDS and TIMES,
-never words.
+`brain/body/bid.py` composes each rung from the gaze policy, `emotion`,
+`sfx` and the proactive submitter, and sends every lossy frame through
+`broadcast_robot` (systems 11). Each act is a `social.act` row (rung, target
+key, candidate kind, openness, opening, **`delivered`** from the queued count)
+and its response a `social.outcome` row (class, latency). Outcomes are scored
+only on delivered acts. No emotion frame while `speaking`; none while
+`resting`. The `social` ledger source is new (`schema.sql:143-148`) and is
+kept OUT of recall's `LEDGER_SOURCES`; its rows carry kinds and times, never
+words.
 
-**Speech keeps its one mouth:** the run engine, with its gates, turn-taking
-and barge-in. An autonomous remark is a turn with a trigger other than voice,
-submitted through the same door with the `proactive` priority that exists and
-nothing submits.
+### 3.10 L6: learning
 
-### 3.10 L6: learning, the slow loop
+Nightly, one more faculty:
+- **Two receptivity posteriors per person,** answered and initiated, never
+  pooled (HRI 8), Beta with a nightly DISCOUNT (a window, not counts;
+  RRRobot 2), hierarchical: a shared prior, per-person after a few dozen
+  rows, per-context only where the rows support it. Positive and negative
+  update; "none" does not. Stored under `mind.people.<key>.*` so the wipe
+  takes them (RYAN-DECISIONS 23/25); strangers get the shared prior and no
+  per-pid cell until Ryan rules (section 8).
+- **Motive gains** as becoming's numeric output, moved only on lived,
+  answered moments.
+- **Rhythm; agenda housekeeping;** becoming, reflect and eras unchanged in
+  kind.
 
-**Nightly,** on the day's `social.act` / `social.outcome` pairs, as one more
-faculty in `mind/nightly.py`:
-- **Receptivity** as a Beta posterior on "received well", learned
-  hierarchically because the data is sparse (one household, mostly one
-  person): a shared prior for everyone, a per-person posterior once that
-  person has a few dozen rows, and per-context (hour band, activity) only where
-  the rows support it. The prior starts cautious (question 1 in section 8).
-  Negative outcomes count several times what "none" counts.
-- **Motive gains,** the character's wants: becoming's output today is text
-  about who the robot is; it gains numbers (curiosity, connection, care) that
-  L2 reads, so the nightly loop changes what the robot DOES, not only what it
-  says about itself. The firewall applies: a gain moves on lived, answered
-  moments, never on speculation.
-- **Rhythm:** when each person is usually around and free (`mind/rhythm.py`
-  exists).
-- **Agenda housekeeping:** expired items dropped, missed commitments noted
-  honestly, and raised-but-not-taken-up items demoted.
-- **Becoming, reflect and eras,** unchanged in kind. They now have lived
-  autonomous moments to digest, which closes the loop the comparison found
-  open.
+## 4. Why this should produce person-like behaviour
 
-## 4. Why this should produce emergent, person-like behaviour
+- The gaze policy makes the baseline a room-watcher that looks up at you, so
+  a glance is an act and a stare is not the default.
+- Answering comes first and is learned separately, so the robot is
+  reciprocal from day one and its initiations are not trained by its answers.
+- Small acts are free and gated by openings; speech is earned by an answered
+  bid or owed by a promise.
+- The damper invariant means a "not now" cannot be overridden by a good mood,
+  and the exemption of bids from blame means a quiet person does not train
+  the robot silent.
+- Openness is visible, and a withdrawal is only what the robot stops doing.
+- Content comes from the agenda and its own activities, never from describing
+  the person.
+- The gate is a rule, and it is meant to be; the variety comes from the
+  inputs, which is what RRRobot said too.
 
-- **Answering comes first,** so the robot is reciprocal from day one, and its
-  first learning comes from moments the person started.
-- **Many cheap, small actions** (rungs 0 to 2) happen often and are gated by
-  openings. That produces aliveness without chatter, and it is exactly what
-  a head, two antennas and two eyes are good at.
-- **Talking is earned by reciprocity,** not by a threshold: a conversation
-  happens when bids are answered. So the robot talks more with the people who
-  engage and less when ignored, and that difference emerges per person without
-  a rule for it.
-- **Stance makes the inside visible,** so the person can steer it without
-  words, and the robot's withdrawals and returns read as manners, not as
-  outages.
-- **Content comes from its own life** (activities, the agenda) and not from
-  prompting. So what it brings up varies and is grounded.
-- **Timing comes from the household,** through openings and rhythms, so it
-  feels responsive rather than scheduled.
-- **The slow loop changes all of the above over weeks,** including what it
-  wants. Behaviour next month is not behaviour today, and it moved for
-  reasons that are in the record.
-
-## 5. Mapping onto the Hexapod codebase
+## 5. Mapping onto the codebase
 
 | layer | reuse | new or changed |
 |---|---|---|
-| L0 | `body` gaze relay, rest, emotion; `idle.py`; the floor logic; `sensors.doa_deg` | Brain-side: the orient reflex from DoA; mood pushed on change; arousal, attention-target and stance inputs. Pi-side, at the next deploy: idle ON; the motion reaction fixed or removed; touch ON |
-| L1 | `room_now` (roster, `attentive`, events, gist, objects), the gateway's speech events, body telemetry | `brain/social/scene.py`: the `social.scene` state row, `social.opening` events with detector and window, absence duration. The brief renders from it (no `_absent` sections) |
-| stance | rest depth | A stance variable in L3, `social.stance` events, rendered by L0 from `mood`, `gaze hold`, `look_at place` |
-| answering | `attentive`, touch, the turn gates' addressed decision | The mirror table (section 3.4) as L3's first pass |
-| L2 | `mind/drives.py`, `curiosity.py`, `rhythm.py`, `rituals.py`, `intentions.py`, the proposal spool | A candidate interface with obligation; the agenda table with habituation; own-activity choice; motive gains read from the character |
-| L3 | `mind/route.py`'s gains and hard gates; `mind_loop/deliver.py`'s lulls | `brain/social/moment.py`: the expected-value decision with sampled receptivity; the ladder; escalation on a defined response; the handoff; backstops. **`route.py`'s scalar gate and `TICK_S = 10` retire** |
-| L4 | `mind_loop` propose and deliver, the gateway, `STAY_SILENT` | Calls triggered by events, not a 10 s appraisal tick; a lower-rung answer allowed |
-| L5 | `brain/body/look.py`, `emotion.py`, `sfx.py`; the run engine's `proactive` priority | `brain/body/bid.py`, the composition helper; `social.act` and `social.outcome` rows. No body protocol change |
-| L6 | `mind/nightly.py` faculties, becoming, rhythm | A receptivity fold (hierarchical); motive gains as becoming's numeric output; agenda housekeeping |
+| L0 | `gaze_relay.py`; `idle.py`'s `ExploreBuckets`; `mood`; `sensors` on the wire | the relay's POLICY interface; the `sensors` dispatch arm and row; mood pushed on change with the row written; Pi step: idle ON, motion reaction fixed or removed, a vocalisation bank |
+| L1 | `room_now`, the gate rows, the gateway's speech events, `persons_store.last_seen`, `residents.py`'s lull | `brain/social/scene.py`; the view hook that enqueues; `social.scene`, `social.opening`; the `ended` field; `person.attentive_flip` as an event (perception change 1) |
+| openness | rest depth; `mood` | the variable, its rendering through the policy, `social.openness` |
+| answering | the attentive episode, the gate row trace | L3's first pass, with habituation |
+| L2 | `drives.py` levels, `curiosity.py`, `rhythm.py`, `rituals.py`, `intentions.py`, the proposal spool, RRRobot's picker rule | the candidate wrapper; pressure with a half-life; the held queue; the agenda table; own-activity choice |
+| L3 | `route.py`'s formula, dampers and hard gates (moved); `TOLD_SILENT_RE` (reused, person-scoped); `residents.py`'s lull | `brain/social/moment.py`; the APPRAISE and ROUTE jobs retired by name; `state.social.moment` |
+| L4 | `mind_loop` propose/deliver, `STAY_SILENT`, ambient priority | per-job caps; the proactive submitter's checks and marker text; the history renderer's label |
+| L5 | `look.py`, `emotion.py`, `sfx.py`; `broadcast_robot`; the `proactive` door | `brain/body/bid.py`; `social.act` with `delivered`; `social.outcome`; the `social` source excluded from recall |
+| L6 | `mind/nightly.py`, becoming, rhythm | the two-posterior fold with discount; `mind.people.*`; motive gains |
 
-### 5.1 The four perception changes, ranked by cost
+### 5.1 Perception changes, ranked by cost
 
-1. **Fill `room_now.gaze` from `attentive`** and emit `person.attentive` on
-   its rising edge (`room.py:805-826`). The floor gate's gaze term
-   (`FLOOR_W_GAZE = 0.6`) starts working the same day. Task 31 put it out of
-   scope; this design puts it in. One function and one event.
-2. **Structure the gist.** The describe already runs every 60 s on Tier A;
-   asking it for `{"activity": ..., "interruptible": 0-1}` beside its sentence
-   costs no extra call. That is the availability estimate and the
-   finished-activity opening.
-3. **Publish distance** on the roster from `distance_for_face_px`, which
-   exists. It sharpens availability (close is not far) and gives "approach".
-4. **Consume the direction of arrival** in the brain (L0's orient reflex
-   above). Listed here because it is a perception signal with no reader.
+1. **`person.attentive_flip` as a ledger event** from the transition
+   `track.py:1141-1152` already computes; `room_now.gaze` stays `{}` and
+   `test_perception_room.py:702-704` stays as it is. The floor gate is NOT
+   touched by this design; if its map is ever filled that is its own brief,
+   benched in shadow with the verdict flips counted and the key spelling
+   asserted against `Turn.speaker` (systems 5, rules 5, code 4).
+2. **The gist's `activity` enum and `interruptible`** as sibling keys of
+   `text`, parsed in perception's fold; `GIST_MAX_TOKENS` raised by the
+   measured cost and `finish_reason='length'` re-read after landing; the
+   prompt change is a prompt landing on the prompt Ryan ruled on 2026-09-24
+   (rules 11); confirmed across two gists before a change is believed.
+3. **Distance** on the roster from `distance_for_face_px`.
+4. **SEV's motion-low on `room_now`** (for the room-quiet opening; later).
 
-### 5.2 Tests
+### 5.2 Tests, by the repo's rules
 
-They follow the repo's rules: every reader's fixture is built by calling the
-writer; every new gate is driven once to SHUT and once to OPEN through its
-entry point; the boredom floor, the refractories and escalation are tested as
-SEQUENCES (a fresh process, an opening, no response, the window elapsing),
-not as predicates; and the refusal-list matcher is tested with a transcript
-fixture that is never printed.
+Every reader's fixture is built by calling the writer; every gate is driven
+once to SHUT and once to OPEN through its entry point; the episode logic, the
+held queue, the refractories and escalation are tested as SEQUENCES (a fresh
+process, an opening, no response, the window elapsing, a restart mid-cooldown);
+the `TOLD_SILENT_RE` scope test carries a fixture of sentences that must NOT
+match; every window and cooldown derives from `now`, never a literal stamp,
+and runs under `make test-clock`; "once per day" names its zone (the
+scheduler's `America/Vancouver`) and its stamp source; every `query` passes
+`order`; the moment's process singletons are swapped and restored per test
+file; a guard that must be seen raises `BaseException`; the pipeline knob
+(moment vs the old route job) is set in every helper from the live value; the
+scene renders against the empty store; the assembler is driven by its caller;
+the mutation audit runs on an unmutated green baseline.
 
-## 6. Build order: the smallest steps that make the robot visibly alive first
+## 6. Build order
 
-Each phase is shippable alone, measured, and reversible by a knob. The order
-is chosen so that the first four phases need NO Pi deploy: everything runs
-in the brain and perception on gx10-1.
+Each phase names its box, what it needs, and its measure; the plan
+(`social-autonomy-plan.md`) carries the work packages, gates, landing steps
+and acceptance. Phases A to E need no Pi deploy.
 
-1. **Phase A, aliveness, brain-side (days).**
-   - Perception change 1 (the gaze map and `person.attentive`), which also
-     revives the floor gate's dead term.
-   - The orient reflex from DoA; the mood push on change.
-   - The arrival greeting on by default, and put in the env example.
-   - Measure: `person.attentive` edges per present hour; orient acts per
-     hour; Ryan's read of "does it look alive".
-2. **Phase B, the scene.**
-   - `brain/social/scene.py`; the brief renders from it; `social.opening`
-     events with their detector and window; absence duration; perception
-     change 2 (the structured gist).
-   - Measure: openings per hour by kind, and the fraction of scene fields
-     fresh.
-3. **Phase C, answering and stance.**
-   - The mirror table: look back, hold, express. Stance rendered from `mood`,
-     `gaze hold` and `look_at place`. `social.act` and `social.outcome` rows
-     from day one.
-   - No initiations yet. Measure: bids answered within their window, and the
-     first receptivity rows.
-4. **Phase D, initiating on the nonverbal rungs (0 to 3).**
-   - The expected-value decision with the cautious prior, `bid.py` (and the
-     first `sfx greeting` the robot has ever played), escalation on response,
-     the backstops.
-   - Measure: bids per hour, response rate by rung, time to response.
-5. **Phase E, the agenda and speech (rungs 4 and 5).**
-   - The agenda table; intentions, reminders, rituals and becoming outputs
-     written to it; obligations; L4 words for chosen items; the handoff; the
-     `proactive` door's first submitter.
-   - Measure: items raised against expired, replies per remark, commitments
-     met by must-by.
-6. **Phase F, own activities.**
-   - The repertoire, body signatures, and reading producing agenda items.
-7. **Phase G, learning.**
-   - The nightly receptivity fold; motive gains from becoming; the parameters
-     move from their priors.
-8. **At the next Pi deploy, whenever it is taken:** idle glances ON, the
-   motion reaction fixed or removed, touch ON. Phase A's measures are
-   re-read after it.
+1. **A, the gaze policy and the scene's inputs** (gx10-1, brain and
+   perception): the relay's policy with `explore` and `glance`; the
+   `sensors` arm; mood on change; `person.attentive_flip`; the greeting's env
+   line added to `deploy/brain.env.example` (the code default stays off,
+   rules 12). Measure: attentive episodes per present hour; time the head
+   spends on the person versus exploring.
+2. **B, the scene** (gx10-1): `scene.py`, the hook, `social.opening`, the
+   `ended` field, the structured gist with its ceiling. Measure: openings per
+   hour by kind; `finish_reason='length'` count.
+3. **C, answering and openness** (gx10-1): the mirror table with habituation,
+   openness rendered, `state.social.moment`, `social.act`/`outcome` with
+   `delivered`. Measure: looks answered inside the window.
+4. **D, initiating on rungs 0-3** (gx10-1): `moment.py` with the damper form,
+   one-draw-per-episode, the held queue, refractories by query, `bid.py`.
+   Measure: bids per hour by rung; response rate by rung; refractory hits
+   (should be ~0).
+5. **E, the agenda and speech** (gx10-1): the agenda table and its writers,
+   obligations, the proactive submitter and the history label, L4 words with
+   caps, a `/metrics` snapshot before. Measure: items raised vs expired;
+   replies per remark; TTFT under collision.
+6. **F, own activities and the Glance** (gx10-1).
+7. **G, learning** (gx10-1, nightly).
+8. **Pi step,** when a deploy is taken for any reason and after the stand-down
+   lifts: idle ON, the motion reaction, the vocalisation bank, touch ON on task
+   118's body, by the wheel route and the daemon's two-call way back (RYAN-
+   DECISIONS 18, 20).
 
-## 7. How we will know it works (requirement by requirement)
+## 7. How we will know it works
 
-Each metric is a query over `social.*` rows. **Today's baseline** (results
-35, 106 and 111, and the body's own counters): 0 initiations of its own, 73
-spoken greetings over the record, gaze pushed 22,576 times, 98 rest rows, 1
-inner-voice delivery, `sfx.played` 0 for the shell's whole life, and the
-floor gate's gaze term never fired.
+Baseline (results 35, 106, 111; the body's counters): 0 initiations, 73
+greetings, gaze pushed 22,576 times, 98 rest rows, 1 inner-voice delivery,
+`sfx.played` 0, the floor gate's gaze term never fired.
 
-| requirement | measure | healthy looks like |
+| requirement | measure | healthy |
 |---|---|---|
-| 1 visibly alive | rung 0-2 actions per present hour | tens per hour, spread out, not bursts |
-| 2 answers bids | share of the person's bids (attentive edges, touches, room-directed speech) answered inside the window | high, from Phase C |
-| 3 own business | share of absent time in an activity; agenda items sourced from activities | most idle time is "doing something" |
-| 4 opening-timed | share of initiations inside an opening's window | high; almost none mid-activity |
-| 5 escalates and reads | the rung distribution; the share of rung 4+ preceded by an answered bid or carrying an obligation | a pyramid; most speech follows an answered bid |
-| 6 shows openness | stance changes per hour; withdrawals that follow a negative outcome | present, and withdrawals only after a cause |
-| 7 keeps a list | agenda raised before expiry; commitments met by their must-by | high; missed commitments are few and admitted |
-| 8 per-person | the receptivity posterior per person diverges from the shared prior | yes, within weeks |
-| 9 moods show | `mood` pushes and emotion frames per hour correlated with mood changes | visible, not constant |
-| 10 learns its welcome | negative-outcome rate falls over weeks at fixed opportunity; bids to an uncertain person do not fall to zero | falling, and still exploring |
+| 1 alive, not staring | rung 0-2 acts per present hour; share of present time the policy is `follow` | tens per hour; follow well under half |
+| 2 answers bids | share of attentive episodes answered inside the window | high, from Phase C |
+| 3 own business | share of absent time in an activity; agenda items from activities | most |
+| 4 opening-timed | share of initiations inside an opening's window | high |
+| 5 escalates | rung distribution; share of rung 4+ preceded by an answered episode or carrying an obligation | a pyramid |
+| 6 openness | `social.openness` changes per hour; withdrawals only after a negative | present |
+| 7 keeps a list | raised before expiry; must-bys met | high |
+| 8 per-person | posteriors diverge from the shared prior | within weeks |
+| 9 moods show | `mood` pushes per hour correlated with mood changes | visible |
+| 10 learns its welcome | negative rate falls at fixed opportunity; ε-bids never zero | falling, still exploring |
 
-**Annoyance is measured too:** refusal-list matches per day (counts, never
-the words), and barge-ins on autonomous speech. Each is a regression signal,
-and never a number to push to zero by silencing the robot.
+**Annoyance:** `TOLD_SILENT_RE` matches inside response windows per day
+(counts); barge-ins on autonomous speech. Regression signals, never pushed to
+zero by silencing the robot.
 
-**Starting values,** all guesses to be moved by measurement, none a rule:
-the rung costs in section 3.6; a shared prior of Beta(2, 6) on `welcome` (a
-mean of 0.25, uncertain); the response windows in section 3.2's table; the
-availability penalty 1 idle, 3 in focus, hard-gated on a call; the withdrawn
-cooldown 20 minutes after a negative, 5 after three unanswered bids; the
-boredom floor reaching a rung-3 opening's strength after about 40 minutes of
-shared quiet; the daily backstop 24 remarks and 8 openers.
+**Starting values,** guesses to be moved: costs 0/1/3/5/12/20; `value` in cost
+units: connection level 0-10, curiosity 0-8, an agenda item 4-12 by origin,
+an obligation 30; pressure half-life 300 s; dampers in the same units: quiet
+hours 8 on rungs ≥ 2, told_silent 26 decaying at 600 s, rest 22 × depth,
+recency 40 decaying at 600 s, conversing 20 on connection, post-unmute 10 for
+1800 s; `affect_gain` in [−0.5, +0.5]; the shared prior Beta(2, 6) on
+`welcome`, discounted nightly by 0.9; ε = 0.05 per person per day;
+availability penalty 1 idle, 3 in focus; windows per detector in 3.2; the
+boredom clock 40 min to an activity change; refractories rung 2 60 s, rung 4
+600 s; **no daily cap.**
 
 ## 8. Decisions that are Ryan's (RYAN-DECISIONS 26)
 
-1. **How sociable by default?** The prior on `welcome` and the rung costs. A
-   cautious start learns up; a warm start learns down.
-2. **Hours:** keep a hard deep-night window, and let quiet hours only price
-   speech (this design's default)?
-3. **Strangers and guests:** may the robot initiate (rungs 3 to 5) with people
-   it does not know, or only acknowledge and answer them (rungs 0 to 2)?
-4. **Its own business:** which activities are allowed. For example, may it put
-   music on when alone, and at what volume and hours (RRRobot's rule was
-   office only, volume 8, 17:00 to 22:00)?
+1. How sociable to start: the prior and the costs (recommend cautious).
+2. Hours: a hard 02-06 window; quiet hours 23-08 price speech only
+   (recommend yes).
+3. Strangers: acknowledge and answer only, no per-person record, no
+   initiation (recommend yes).
+4. Its own activities, and whether it may put music on.
+5. **A daily cap on speech:** RRRobot had none on his word (2026-06-13);
+   this design keeps none. Confirm, or name a number.
+6. **Glancing at him while he works:** the relay follows faces today; this
+   design makes the default a room-watcher that glances at him every 30-90 s
+   and answers a look with a look, with an eye-colour change at rung 1. Is
+   that wanted at his desk, and at what rate?
+7. **The refusal words:** `TOLD_SILENT_RE` has seven phrases; which to add,
+   if any.
+8. **Whether a knock should ever mean anything but mute.**
+9. **Whether the gist may name an activity** (a closed enum, never prose) and
+   for how long a `social.opening` row about it is kept.
 
-## 9. Risks
+## 9. Risks and failure modes
 
-- **The "looking at me" signal is head pose, and it is noisy.** Caveat 5 has
-  it flipping several times a minute on a static person. The design survives
-  it because the two lowest rungs cost nothing and "none" is weak evidence;
-  the rising-edge rule with a 10 s quiet period is the first filter, and the
-  edge rate is Phase A's first measurement.
-- **Availability comes from a language model's reading of one frame a
-  minute.** It will be wrong sometimes. It is a state, so wrong for a minute,
-  and the penalty it drives only prices rungs 3 to 5.
-- **No smile, no laugh.** A positive response the robot cannot see is
-  counted as none, which biases receptivity downward. Mitigation: "none"
-  counts a fraction of a negative, and sampling keeps trying.
-- **A departure is a late signal.** `person.leave` arrives 42 s after the
-  last sighting, so a spoken goodbye would land on an empty room. Until
-  perception has a "heading out" cue, a departure gets a look, not a word.
-- **The body is the actor.** Nothing here works while the body app is down,
-  and it has had outages (RYAN-DECISIONS 18). Head-follow is the brain's over
-  the link, so a link fault is a frozen head.
-- **New rows mean new privacy surfaces.** Scene activity and outcome rows are
-  about Ryan. They record kinds and times, never words (CLAUDE.md), and the
-  refusal-list matcher matches and never logs.
-- **Learning from one person is learning from few rows.** The hierarchy
-  (shared, then per-person, then per-context) is there so a context cell with
-  three rows does not drive anything.
-- **Porting RRRobot's constants was the easy path, and it led here.** Every
-  number in this design is a starting guess that is measured and moved, and
-  none is a rule.
+| condition | what L3 does | what is recorded |
+|---|---|---|
+| body app down | `broadcast_robot` queues nothing; acts carry `delivered: false`; no outcome scored | `social.act` rows with `delivered: false` |
+| perception down | `room_now` stale; no openings; the boredom clock pauses (no "present") | none |
+| gx10-2 down (STT, TTS) | rungs 4-5 fail at the submitter's TTS check; speech openings vanish; rungs 0-3 continue | `delivered: false` on speech |
+| mute | rungs 4-5 and speech classes off; no outcomes; the post-unmute damper after | `social.openness` unchanged |
+| brain restart | `state.social.moment` reloads openness, the episode, the queue and cooldowns | the boot's first rows |
+| link fault | the relay stops pushing; the body holds its last target; the design cannot fix a frozen head from the brain | |
+
+Other risks: the head-pose signal is noisy (priced by free rungs and the
+10 s edge filter); availability is a model's reading of one frame a minute
+(a state, wrong for a minute); no smile means "none" is common (so it is not
+evidence); a departure is late (a look, never a goodbye); posteriors from one
+person are few rows (hierarchy); every number here is a starting guess.
 
 ## 10. What each revision changed (2026-09-30)
 
-### Revision 1: after a cold review of the first draft
+**Revision 1** (after a cold review of the first draft): answering, stance,
+the expected-value gate, sampling, obligations, the handoff, absence
+duration, response classes, hierarchical learning, motive gains, starting
+values, the late departure, backstops. The table is in `git show
+4988e85:docs/architecture/social-autonomy-design.md` section 10.
 
-| fault in the first draft | fix |
-|---|---|
-| Only covered the robot initiating; answering a person's small bids was missing | Requirement 2; section 3.4; Phase C is answering before initiating |
-| No persistent, visible state of openness between openings | Requirement 6; stance (section 3.3) |
-| The gate was a product of unitless terms | An expected-value comparison with `welcome` as a probability (section 3.6) |
-| A cautious prior plus a threshold could lock a person out for ever | `welcome` is sampled from its posterior, not its mean |
-| A reminder due now would have climbed the ladder from a glance | Obligations enter at their rung (section 3.5) |
-| Nothing said who owns a conversation once it starts | The handoff to the turn system; stance engaged |
-| "Arrival" conflated a return from the kitchen with coming home | Absence duration in the scene; habituation in the agenda |
-| "Responded" was undefined, and every opening had the same few-second window | Three response classes; a window per detector, sized to its latency |
-| Learning per person × rung × context from mostly one person is too sparse | A hierarchical posterior |
-| "Only L4 calls a model" was false (the gist and SEV describes do) | Restated in section 3 |
-| The nightly loop changed what the robot says, not what it wants | Motive gains as becoming's numeric output |
-| No starting numbers, no row names, no baseline | Section 7's starting values; `social.*` events; today's counts |
-| A spoken goodbye on `person.leave` would land on an empty room | The late-signal row in the openings table; risk noted |
-| No backstop against high frequency at low rungs | Refractories and a daily cap, named as backstops |
+**Revision 2** (after reading the repertoire): the inventory, laughter and
+expression dropped, compositions instead of a bid frame, openings with
+detectors, phases without a Pi deploy. The table is in `git show
+e71290e:...` section 10.
 
-### Revision 2: after reading the robot's repertoire out of the code
+**Revision 3** (after five adversarial reviews; verification in results 128):
 
-Ryan asked how the gaps are addressed given the robot's limited abilities.
-The answer was first written as an appendix (section 11 at `e4f8d88`) and
-then folded into the body, so that no table above promises a signal or a
-frame the robot lacks.
-
-| what the design assumed | what the code says | fix |
+| theme | what was wrong | fix |
 |---|---|---|
-| A laugh, a sigh, a smile as openings and as positive responses | STT emits text only; there is no expression or audio-event detector | Dropped from the openings, the mirror table and the response classes; "none" is noted as weaker here; risk added |
-| A `bid` frame the body would need | `look_at`, `emotion` and nine `sfx` banks exist, four of them never sent; `sfx.played` has read 0 for the shell's life | Every rung is a composition of existing frames (section 3.6); `brain/body/bid.py` is a brain-side helper; no protocol change, no Pi deploy for phases A to E |
-| Stance would need new body behaviour | `mood`, `gaze hold`, `look_at place` and `rest` render all five | Rendering column in section 3.3 |
-| "A look at the robot" as a good opening | `attentive` is head yaw within ~35° over 1.5 s, noisy; and the floor gate's `gaze` map has been `{}` by decision since task 31, so its gaze term never fired | The rising edge after a quiet period; perception change 1 fills the map; the noise is priced by the free low rungs; risk added |
-| Activity and availability from "the gist and scene describes" | Both are one prose sentence; nothing structured | Perception change 2: two fields on the existing 60 s call |
-| Care responding to "apparent distress" | No distress signal exists | Care is about absence and rhythm |
-| Orienting to sound as a body reflex | Not implemented on the Pi; the DoA is on the wire and unread | A brain-side `look_at raw` from `sensors.doa_deg`, in Phase A |
-| Body reflexes "off" | Idle glances OFF; the motion reaction DEAD (a missing method swallowed per tick); touch OFF until an env line | Named as they are; grouped into "the next Pi deploy" so nothing early waits on one |
-| Distance available for availability | Not published; a function exists | Perception change 3 |
-| Phase A depended on a Pi deploy | Only the body defaults do | Phase A is brain-side; the Pi items are their own step |
+| head ownership | `gaze hold` is released by the next relay frame; `look_at person` is superseded in a tick; `look_at place/raw` silences gaze with no cancel; three stances rendered identically; the default gaze was a stare | the relay owns the slot; L3 sets a POLICY (follow, glance, explore, away, orient); openness is a motion pattern; no holds, no `look_at` |
+| the response signal | rising-edge positives could not fire while the person kept looking; head-pose negatives cost 20 min of turning away; "none" ratcheted the posterior down | level-based classes per episode; rungs ≤ 2 exempt from blame; "none" is not evidence; withdrawn is only what the robot stops doing |
+| the gate | per-draw sampling made a Poisson process; affect could scale benefit without bound; no value scale; a daily cap reversed Ryan's ruling; the held queue was dropped | one draw per episode plus an ε floor; RRRobot's `max(0, ·)` before the gain and the night clamp; a value table; no cap; the held queue |
+| rulings | touch as a bid (the mute gesture); mute as a rebuff; `look_at` at people (entry 16); the greeting default | touch removed; mute a state with a post-unmute damper; no `look_at person`; the env line only |
+| the record | the `activity` field would store the description of Ryan; raw enters as triggers; a second refusal list; `TICK_S` retirement would retire the greeting; `route.py` hosts intents | a closed enum as a sibling key, the `social` source out of recall; the wake row; `TOLD_SILENT_RE` reused; APPRAISE and ROUTE retired by name; the formula moves, intents stay |
+| the proactive door | voice-only gates, no mute gate, BUSY, the text persisted as Ryan's | the submitter's checks; `delivered`; a marker text with a renderer label; ambient priority |
+| RRRobot | four "replace"/"add" rows mischaracterised it; dedupes and the picker claimed as new; pieces dropped silently | section 2 rewritten with citations; a "not carried" table |
+| operations | nothing survived a restart; failure modes unstated; L4 uncapped; the structured gist collided with the 60-token ceiling; the DoA frame is never dispatched; "conversation ended" had no detector | `state.social.moment`; the failure table; per-job caps; sibling keys and a raised ceiling; a dispatch arm; the `ended` conjunction |
+| citations | the v1 contract, `sev.py:276`, `manager.py:309-319`, `deliver.py`'s lulls, four banks, the emitters' lines | corrected in 3.0 |
+
+Findings checked and rejected or narrowed are listed in results 128
+section 3.

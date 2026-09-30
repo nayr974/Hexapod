@@ -1,0 +1,405 @@
+# Social autonomy: the implementation plan
+
+**Status:** plan, 2026-09-30, for design revision 3
+(`docs/architecture/social-autonomy-design.md`). Written in the cloud session
+on Ryan's word ("address the results and then write an implementation
+plan"). Each work package below is written to become one brief under
+`docs/tasks/`; the planning session assigns the numbers. Nothing here has
+been run.
+
+**Ground rules the plan carries into every package** (CLAUDE.md):
+- **Box:** every package is gx10-1's unless it says otherwise; gx10-2 has no
+  unit that imports `brain/` or `perception/`. The Pi step is its own package.
+- **Worktree:** `brain/`, `mind/` and `perception/` edits on gx10-1 happen in
+  a sparse worktree on tmpfs with `UV_PROJECT_ENVIRONMENT` and `UV_NO_SYNC=1`,
+  `PYTHONPATH` on the worktree's src dirs and `<package>.__file__` asserted
+  inside it; the `.pth` sha256 read before and after.
+- **Gates before a push:** `make lint`, whole-tree `make test`,
+  `make test-orders`, `make test-clock`, on a still tree, with the receipt on
+  the union after any rebase; a perception change is not landed until gx10-1
+  has run the golden replays (`~/bench-archive/31`).
+- **Landing:** a restart is a publish: `python3 tools/quiet_gate.py
+  --window-seconds 900 && systemctl --user restart <unit>` in ONE chained
+  call, 600 s since his last turn while he is awake; the step line names the
+  commit (`merge-base --is-ancestor`), the child pid that holds the store,
+  the knobs from the running process, the WARNING and ERROR counts in the
+  first minute, and the boot's expected first rows.
+- **Records:** a results file per package under `docs/results/`, raw under
+  `bench/NN/`; every count with its query; a `/metrics` snapshot before any
+  change whose effect is read from the engine.
+- **Privacy:** rows carry kinds, times and lengths, never words; the
+  `social` ledger source is excluded from recall's `LEDGER_SOURCES`; no
+  `SELECT json` on a text-bearing source in any results file.
+- **Tests:** fixtures built by calling the writer; sequences, not
+  predicates; a new check is seen to fail first; no literal stamps a window
+  reads; every `query` passes `order`; singletons swapped per file; a guard
+  that must be seen raises `BaseException`; the mutation audit on an
+  unmutated green baseline with `.pyc` dropped and mtime pushed.
+- **Knobs:** every package lands behind an env knob defaulting OFF in code,
+  armed by an env line and an announced restart, with the way back being the
+  line removed. The pipeline-selecting knob (`BRAIN_SOCIAL_MOMENT`) is set in
+  every test helper from the live value.
+
+## Phase A: the gaze policy and the scene's inputs
+
+### A1. `GazeRelay` policy interface (brain)
+
+- **Files:** `brain/src/brain/body/gaze_relay.py`; a new
+  `brain/src/brain/body/gaze_policy.py`; `idle.py`'s `ExploreBuckets` logic
+  ported brain-side (the body's copy stays off until the Pi step).
+- **Interface:** `GazeRelay.set_policy(Policy)` where `Policy` is one of
+  `Follow(key)`, `Glance(key, dwell_s, then=Policy)`, `Explore(period_s,
+  checkin_s)`, `Away(key)`, `Orient(bearing_deg, ttl_s)`. The relay keeps
+  pushing at its own cadence; the policy decides which target. Default at
+  boot: `Follow(any)`, i.e. today's behaviour, until `BRAIN_GAZE_POLICY=1`.
+- **Rows:** `social.gaze_policy` ledger event on change (policy kind,
+  target key, no bearing of a person beyond what `room_now` already carries).
+- **Tests:** a fixture that builds relay frames by calling perception's gaze
+  writer; sequences: `Explore` with a person present produces a check-in
+  glance inside `checkin_s`; `Glance` returns to the previous policy after
+  `dwell_s`; `Away(key)` never pushes that key's bearing; a `Follow` switch
+  needs 2 s of speech from the new bearing; a policy set while the relay is
+  paused (`BRAIN_GAZE_RELAY=0`) pushes nothing. A must-fail run: a mutant
+  that ignores `dwell_s`.
+- **Landing:** brain restart, gated. Step line reads `BRAIN_GAZE_POLICY`
+  from the child's environ (one name, matched, never printed) and the first
+  `social.gaze_policy` row.
+- **Measure:** share of present time in `Follow` vs `Explore` per hour,
+  from `social.gaze_policy` rows; head-motion rate from the body's `pose`
+  frames (results 111's instrument).
+- **Acceptance:** with `Explore` on and Ryan at his desk, `Follow` under
+  50 % of present time and at least one check-in glance per 90 s; no
+  relay-frame rate change (5.5 Hz ± 0.5).
+- **Depends on:** nothing. **Pi:** none.
+
+### A2. The `sensors` frame and the orient reflex (brain)
+
+- **Files:** `brain/src/brain/body/server.py` (`BODY_TELEMETRY_FRAMES` gains
+  `sensors`; the dispatch arm at `:650`), `brain/src/brain/body/telemetry.py`
+  (a `doa` row: bearing, confidence, ts, at most 1 Hz, and only when
+  confidence ≥ floor), `gaze_policy.py` (`Orient`).
+- **Rule:** orient only when the relay's `last_push_at` is older than the
+  target TTL (no face on the slot), two consecutive samples ≥ 60° off the
+  current yaw, confidence ≥ 0.6; one glance, `Orient` TTL 3 s.
+- **Tests:** a `sensors` frame built by the body's own builder
+  (`body/frames.py`) reaches the telemetry method (seen to fail first with the
+  arm absent); the two-sample rule as a sequence; no orient while a face is
+  on the slot.
+- **Landing:** with A1's restart. **Measure:** orient acts per hour; the
+  share followed by a face appearing within 5 s (the reflex's own hit rate).
+- **Acceptance:** the arm dispatches; zero orients while a face is tracked;
+  hit rate reported, no target.
+- **Depends on:** A1. **Pi:** none (the frame is already sent).
+
+### A3. Mood pushed on change (brain)
+
+- **Files:** `brain/src/brain/body/server.py:294` (`_mood_frame`), the mood
+  writer in `mind/mood.py`'s consumer; a rate limit of one push per 30 s.
+- **Rule:** the push writes the same row the converge path reads, so a
+  reconnect converges to the pushed posture (systems 15).
+- **Tests:** a mood change produces one frame within the limit and a second
+  change inside 30 s produces none; a reconnect after a push replays the
+  pushed values (fixture from the writer).
+- **Landing:** with A1. **Measure:** `mood` frames per hour vs mood-row
+  changes per hour.
+- **Depends on:** nothing.
+
+### A4. `person.attentive_flip` as a ledger event (perception)
+
+- **Files:** `perception/src/perception/people.py` (the emitter, beside
+  `person.reappear` at `:838, 874`), `row_keys.py` (the new key in
+  `ROOM_EVENT_TYPES` and the census), `docs/rules/perception.md` (the name it
+  already uses at `:71`).
+- **Rule:** one event per transition with `attentive`, `key`, and the
+  transition's `was`; `room_now.gaze` stays `{}`;
+  `tests/rules/test_perception_room.py:702-704` unchanged.
+- **Tests:** the emitter driven by the track fixture the existing attentive
+  tests use; the census test gains the key; the golden replays run on gx10-1
+  and the event count per recording recorded.
+- **Landing:** perception restart, gated; the step line reads the new
+  child's first `tick_started` and the first `attentive_flip` row bounded by
+  it.
+- **Measure:** flips per present hour on a static person (the noise figure
+  the rules quote as "multiple times per minute", now measured).
+- **Acceptance:** the event exists, the replays are green, the flip rate is
+  in results.
+- **Depends on:** nothing. **Not a gate change.**
+
+### A5. The greeting's env line
+
+- **Files:** `deploy/brain.env.example` gains `BRAIN_MIND_PRESENCE_WAKES=1`
+  with its comment; the code default stays off (`loop.py:152`).
+- **Landing:** docs only; the live env already has it on (results 35).
+
+## Phase B: the scene
+
+### B1. `brain/social/scene.py` and the feed (brain)
+
+- **Files:** new package `brain/src/brain/social/` (`__init__.py`,
+  `scene.py`, `rows.py` with the row constants shared by every writer and
+  reader); `brain/src/brain/store/schema.sql` (the `social` ledger source
+  and its FTS exclusion; a migration); `brain/src/brain/context/recall.py`
+  (`LEDGER_SOURCES` unchanged, with a test that asserts `social` is absent
+  from it).
+- **Feed:** `Store.register_view_hook("room_now", enqueue)` where `enqueue`
+  puts the row on an `asyncio.Queue` and returns; the scene task drains it.
+  The gateway's speech events and the gate rows are read by subscription
+  where one exists and by an ordered query otherwise.
+- **State:** `social.scene` (people with `attentive`, episode start, absence;
+  activity enum and `interruptible` when B2 lands; conversation state
+  including `ended`).
+- **The `ended` conjunction:** no non-terminal run on `reachy` (the latest
+  state per `run_id`, never a row count), `state.voice.speaking` false, no
+  speech onset busy, 25 s since the last `turn_end`. Each clause driven to
+  true and false in a sequence test; the whole tested as the sequence "run
+  ends, audio tail 12 s, then 25 s".
+- **Openings:** `social.opening` rows for: the attentive episode start (after
+  ≥ 10 s not attentive), the `wake` row plus absence, `turn_end`, an ambient
+  gate row (first after ≥ 5 min quiet; the next two in 5 min suppressed),
+  and later the activity change.
+- **Tests:** every opening built by calling its writer (the wake sink, the
+  gate row writer, the gateway's `turn_end`); the hook never computes (a
+  test that times the hook under a slow consumer); the empty store renders an
+  empty scene; a restart mid-episode reloads it.
+- **Landing:** brain restart, gated, behind `BRAIN_SOCIAL_SCENE=1`; a
+  `/metrics` snapshot is not needed (no engine calls).
+- **Measure:** openings per hour by kind; hook latency p50/p95 (the store's
+  own write timing, results 31 B.3's instrument).
+- **Acceptance:** the scene row is fresh within 2 s of a `room_now` change;
+  the opening census matches the design's kinds; no `social` row carries a
+  text field.
+- **Depends on:** A4.
+
+### B2. The structured gist (perception, a prompt landing)
+
+- **Files:** `perception/src/perception/gist.py` (`GIST_SYSTEM` at
+  `:327-370`; the fold at `:1510-1524`; `GIST_MAX_TOKENS` at `:212`).
+- **Rule:** the model returns the sentence AND two lines `activity: <enum>`
+  and `interruptible: <0-1>`; the fold parses them into sibling keys of
+  `text` and never leaves them in `text`; the enum is closed (idle, desk,
+  eating, talking, moving, resting, unknown); an unparseable answer keeps the
+  sentence and sets `activity: unknown`. The ceiling is raised by the
+  measured cost of the two lines (bench: 40 calls on the stand-in path with
+  the old and new prompt, `completion_tokens` and `finish_reason` per call).
+  A change of `activity` is believed only when two consecutive gists agree
+  (activity-novelty's rule).
+- **Prompt landing:** repair, green, commit; apply, green, commit; gated
+  restart, with the patch held under `bench/NN/` between (CLAUDE.md's prompt
+  rule). The prompt is the one Ryan ruled on 2026-09-24; the results file
+  says what changed in it, and the scene's `_clamp` line is checked to still
+  render prose (`blocks.py:367-429`).
+- **Tests:** the parser on the writer's own output shapes (a sentence with
+  and without the lines, the lines in either order, a cut-off answer); the
+  two-gist confirm as a sequence; `_gist_line` renders no `activity:` text.
+- **Measure:** `finish_reason='length'` count per day before and after
+  (task 88's instrument); the enum's census after a day.
+- **Acceptance:** `length` finishes not above the baseline; the enum
+  populated on ≥ 90 % of rows; the console's Scene line unchanged in shape.
+- **Depends on:** RYAN-DECISIONS 26 question 9 (recommendation: yes).
+
+## Phase C: answering and openness
+
+### C1. Openness and `state.social.moment` (brain)
+
+- **Files:** `brain/src/brain/social/moment.py` (the variable and its
+  persistence only, in this package), `gaze_policy.py` (the rendering table
+  of design 3.3), the `mood` push (A3).
+- **Rows:** `state.social.moment` (openness, current episode, held queue,
+  boredom clock, per-person cooldowns) written on change, loaded at boot;
+  `social.openness` on change.
+- **Tests:** a restart mid-withdrawal reloads withdrawn and its expiry; each
+  openness renders the policy the table says; resting suppresses L3's own
+  emotion frames (a sequence with `rest` depth rising); the moment row's
+  clock fields derive from `now` and pass `make test-clock`.
+- **Landing:** with C2. **Depends on:** A1, B1.
+
+### C2. Answering (brain)
+
+- **Files:** `moment.py` (the mirror table as the first pass), `bid.py`
+  (rungs 0 and 1 only), `rows.py` (`social.act`, `social.outcome`).
+- **Rules:** an attentive episode start → `Glance` if the policy is not
+  `Follow`; rung 1 (`emotion curious 0.2`) if the episode lasts ≥ 2 s; an
+  ambient gate row → `Glance` with the 5-minute habituation; no act while
+  `speaking` or `resting`; every frame through `broadcast_robot`; `delivered`
+  from the queued count; outcomes scored only on delivered acts, on LEVEL,
+  into the ANSWERED posterior's rows.
+- **Tests:** the habituation as a sequence (three ambient rows in five
+  minutes → one glance); an act with no robot client → `delivered: false` and
+  no outcome row; an outcome on a held gaze (level, not edge) reads positive;
+  a mutant that scores on the edge is caught.
+- **Landing:** brain restart, gated, behind `BRAIN_SOCIAL_ANSWER=1`.
+- **Measure:** episodes answered inside the window; acts per hour; the
+  first `social.outcome` census.
+- **Acceptance:** ≥ 80 % of attentive episodes ≥ 2 s answered; zero acts
+  while speaking (query); zero outcome rows on undelivered acts.
+- **Depends on:** C1.
+
+## Phase D: initiating on rungs 0 to 3
+
+### D1. Candidates, pressure and the held queue (mind, brain)
+
+- **Files:** `mind/src/mind/candidates.py` (the wrapper: target, value,
+  lowest rung, shelf life, obligation; pressure with a 300 s half-life);
+  `drives.py` unchanged (levels in); `curiosity.py` and `rhythm.py` gain a
+  `candidates(now, scene)` function each; `moment.py` (the held queue, cap
+  5, TTL 900 s, flushed at the next opening with gates re-checked).
+- **Tests:** pressure integrates below threshold and decays (clock-shifted);
+  the held queue's TTL and its flush order; obligations bypass the queue;
+  fixtures built from the drives' own tick.
+- **Depends on:** B1.
+
+### D2. The moment's gate, one draw per episode, refractories (brain)
+
+- **Files:** `moment.py`; `mind/route.py` (the formula, the dampers and the
+  hard gates MOVE here with their tests; `match_intent`, `fire_intent`,
+  `record_bind`, `TOLD_SILENT_RE`, `DURABLE_STATE` stay);
+  `brain/mind_loop/loop.py` (`APPRAISE_JOB` and `ROUTE_JOB` unregistered
+  when `BRAIN_SOCIAL_MOMENT=1`; PRESENCE and RESIDENTS untouched;
+  `tests/rules/test_mind_loop.py:779-781` updated for the knob).
+- **Rules:** `drive = max(0, value + pressure − dampers)`; gain after; the
+  night clamp; one `welcome` draw per (person, rung, episode); ε = 0.05 per
+  person per day; refractories by query over `social.act`; no daily cap;
+  `TOLD_SILENT_RE` reused with person scope through
+  `capture_told_silent`'s heard window; mute as a state with the 1800 s
+  post-unmute damper; the deep-night window 02-06 as the hard gate; rung 3's
+  `sfx` gated on `beeps`.
+- **Tests:** the damper invariant (a dominating damper zeroes drive at every
+  gain, seen to fail on a mutant that applies gain first); one draw per
+  episode (a mutant that redraws per tick is caught by a rate test over a
+  simulated hour); ε fires for a person whose posterior is at the floor;
+  the refusal fixture of sentences that must NOT match; mute blocks rungs
+  4-5 and scores nothing; a restart reloads cooldowns; the whole as the
+  sequence "opening, rung 0, positive, rung 1, none, cool down".
+- **Bench before landing:** an hour of simulated scene rows at the prior,
+  reporting bids per hour by rung, idle and focused (the pre-registered
+  reading the HRI review asked for), recorded in results.
+- **Landing:** brain restart, gated, behind `BRAIN_SOCIAL_MOMENT=1` (the
+  pipeline knob; every helper reads it).
+- **Measure:** bids per hour by rung; response rate by rung; refractory
+  hits (should be ~0); `welcome` draws per episode (exactly 1).
+- **Acceptance:** the bench's figures within the pre-registered bands; on
+  the robot, refractory hits 0 in the first day; no act while speaking.
+- **Depends on:** C2, D1.
+
+### D3. `bid.py` rungs 2 and 3 (brain)
+
+- **Files:** `brain/src/brain/body/bid.py`.
+- **Rules:** rung 2 = `Glance` + `emotion curious 0.4` + `sfx face_lock`,
+  the tick labelled as a stand-in in the row (`render: standin_tick`) until
+  the Pi bank exists; rung 3 = an emotion ≤ 0.4 by valence, never
+  `surprised`, never stacked on a reply's tags, never while speaking.
+- **Tests:** composition per rung by frame type and field; `beeps` off
+  suppresses the tick; a rung 3 while `speaking` is refused.
+- **Depends on:** D2.
+
+## Phase E: the agenda and speech
+
+### E1. The agenda table and its writers (mind)
+
+- **Files:** `mind/src/mind/agenda.py` (schema, TTLs, best-moment
+  matching, the same-day decline rule); `rituals.py`, `intentions.py`,
+  `becoming.py`, `loom.py`, `reverie.py` gain `agenda_items()`; the proposal
+  spool's rows migrate.
+- **Tests:** each writer's items built by calling it; expiry under
+  `test-clock`; "once per day per person" with the zone named
+  (`America/Vancouver`) and the day from the row's stamp; a raised item not
+  re-raised the same day.
+- **Depends on:** D1.
+
+### E2. The proactive submitter and the history label (brain)
+
+- **Files:** `brain/src/brain/social/submit.py`; `brain/turn/engine.py`
+  (`4542-4553`: the user row for `trigger == "proactive"` carries the fixed
+  marker and `source="social"`); `brain/context/history.py:1293-1297` (rows
+  with `source == "social"` rendered as the robot's own prompt, never as the
+  user's); `deliver.py:537-543` (the inner voice's grounding block, the
+  same); `mind_loop/loop.py:576-578`'s `SpeechHold.admission()` reused.
+- **Rules:** before submitting: `state.mute` false, rest depth under the
+  damper, the speech hold open, no active run on `reachy`, TTS answering
+  (one request); BUSY or preemption → `delivered: false`; the call at
+  `AMBIENT_PRIORITY`, registered abortable; the directive's prefix cost read
+  from `prompt_tokens_cached` before and after.
+- **Tests:** each pre-check as a SHUT/OPEN pair through the entry point; the
+  history renderer with a social row (fixture from the engine's own writer);
+  a BUSY collision as a sequence with a live run.
+- **`/metrics` snapshot** stored before the landing.
+- **Landing:** brain restart, gated, behind `BRAIN_SOCIAL_SPEECH=1`.
+- **Measure:** remarks per day; replies per remark; TTFT of Ryan's turns
+  that collide with a remark (the collision instrument from results 106).
+- **Acceptance:** zero history lines rendering a social row as his; every
+  undelivered remark carries a reason; the collision TTFT reported.
+- **Depends on:** D2, E1.
+
+### E3. L4 words with caps (brain)
+
+- **Files:** `mind_loop/propose.py` and `deliver.py` reused for rungs 4-5;
+  `social/l4.py` with per-job hourly caps (words: the rung-4 refractory's
+  rate; interpretation: 6/h; thought: unchanged) and `STAY_SILENT` or a
+  lower-rung answer honoured.
+- **Tests:** caps as sequences; a lower-rung answer routes to `bid.py`.
+- **Depends on:** E2.
+
+## Phase F: own activities and the Glance
+
+- **F1.** `mind/src/mind/activities.py`: RRRobot's picker rule (weight ×
+  recency damping × availability), the residue as agenda items, the
+  discharge of restlessness; `gaze_policy.py` gains the per-activity
+  `Explore` parameters. Tests: variety without a rotation (a sequence over a
+  simulated day); the discharge on the drives' own tick.
+- **F2.** An event-gated frame for L4 job 2 (RRRobot's Glance), under the
+  6/h cap, with the frame never stored (the gist row's rule). A `/metrics`
+  snapshot before; the describe-collision TTFT after.
+
+## Phase G: learning
+
+- **G1.** `mind/src/mind/receptivity.py`: two Beta posteriors per person
+  (answered, initiated) under `mind.people.<key>.receptivity.*`, a nightly
+  discount of 0.9, hierarchical (shared, per-person after 30 rows,
+  per-context after 30 in the cell); positive and negative update, "none"
+  does not; strangers hold the shared prior only. One more nightly faculty in
+  `mind/nightly.py`. Tests: the fold on `social.act`/`outcome` rows built by
+  `bid.py` and the outcome writer; "none" leaves the posterior unchanged;
+  the wipe (`danger.py`) takes `mind.people.*` (a test that runs the wipe on
+  a seeded store).
+- **G2.** Motive gains as becoming's numeric output, read by `candidates.py`;
+  moved only on rows whose outcome is positive or negative.
+- **Measure:** posteriors per person per night; ε-bids per day (never 0).
+
+## The Pi step (body; when a deploy is taken for any reason)
+
+- **Precondition:** the stand-down of 2026-09-28 lifted; Ryan reachable
+  (RYAN-DECISIONS 18); the body at task 118's accelerometer-only touch.
+- **Changes:** `IDLE_REFRESH_ENABLED = True` (`idle.py:130`); the motion
+  reaction given a `get_motion_reaction` on its worker or the voice removed
+  from `_always_on` (`manager.py:300-301`); a `vocal` sfx bank of 3-5
+  non-lexical clips with a rising contour (added to `SFX_BANKS` on both
+  sides, the emitter refusing unknown names as today); `BODY_TOUCH=1` in the
+  env; the stale "sfx plays nothing" docstrings in `consumer.py` corrected
+  with a date.
+- **Route:** `uv build body --wheel -o body/env/wheels`, the wheel to the
+  Pi, `pip install --force-reinstall --no-deps`, the daemon's two-call way
+  back, `pip show body`, the app status and the camera's 200; never `make
+  robot-deploy`.
+- **After:** D3's rung 2 switches from the tick to the bank
+  (`render: vocal`); A1's `Explore` may hand idle glances back to the body
+  or keep them brain-side (measured: which produces fewer relay frames).
+
+## Order and dependencies
+
+```
+A1 --> A2 --> C1 --> C2 --> D2 --> D3 --> E2 --> E3
+A3 --'        ^      ^      ^             ^
+A4 --> B1 ----'      |      |             |
+B2 (prompt) ---------'      |             |
+D1 -------------------------'   E1 -------'
+F1, F2 after E3;  G1, G2 after D2 (rows exist) and E2 (speech rows exist)
+Pi step: independent, chained on the stand-down and task 118
+```
+
+## What is put to Ryan, and what is not held
+
+RYAN-DECISIONS 26 (questions 1-9). Nothing operational is held for his word:
+restarts, the prompt landing and the Pi deploy are taken by the worker at
+the step line under the gates above. What waits on him is a rate (question
+6), a list (7) and three yes/no design choices (5, 8, 9), each with a
+recommendation the plan already follows.
