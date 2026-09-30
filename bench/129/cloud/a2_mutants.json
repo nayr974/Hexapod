@@ -1,0 +1,10 @@
+{"file": "brain/src/brain/body/orient.py",
+ "tests": ["tests/rules/test_social_orient.py"],
+ "mutants": {
+  "one sample is enough": ["        if prev is None or at - prev[1] > PAIR_WINDOW_S \\\n                or abs(prev[0]) < MIN_OFF_DEG or abs(prev[0] - doa_deg) > AGREE_DEG:", "        if False:"],
+  "face ignored": ["        if seen and at - max(seen) <= FACE_RECENT_S:", "        if False:"],
+  "only the pushed face counts": ["                            getattr(self.relay.policy, \"last_face_at\", None))", "                            None)"],
+  "no refractory": ["        if self.last_orient_at is not None and at - self.last_orient_at < REFRACTORY_S:", "        if False:"],
+  "confidence ignored": ["        if confidence is not None and confidence < CONFIDENCE_FLOOR:", "        if False:"],
+  "near sounds turn the head": ["        if abs(doa_deg) < MIN_OFF_DEG:", "        if False:"]
+ }}

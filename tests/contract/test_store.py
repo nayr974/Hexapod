@@ -926,6 +926,7 @@ LEDGER_SOURCES = (
     "replay",
     "preoccupation",
     "belief",
+    "social",
 )
 
 #: The five `ledger` rows a v4 database is built with below: every source that
@@ -973,7 +974,8 @@ def _v4_database(tmp_path: Path) -> Path:
         "               'memory', 'mood', 'soma', 'appraiser', 'becoming', 'console',\n"
         "               'taste', 'rhythm', 'intent', 'route',\n"
         "               'rituals', 'episodic', 'people', 'intentions', 'predict',\n"
-        "               'loom', 'reverie', 'replay', 'preoccupation', 'belief')),",
+        "               'loom', 'reverie', 'replay', 'preoccupation', 'belief',\n"
+        "               'social')),",
         "    source TEXT NOT NULL CHECK (source IN (\n"
         "               'model_gateway', 'scheduler', 'perception', 'gateway', 'integration')),",
         1,

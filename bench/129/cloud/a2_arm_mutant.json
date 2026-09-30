@@ -1,0 +1,5 @@
+{"file": "brain/src/brain/body/server.py",
+ "tests": ["tests/rules/test_social_orient.py", "tests/rules/test_body_telemetry.py"],
+ "mutants": {
+  "the sensors arm absent": ["    \"sensors\": \"sensors\",\n}", "}"]
+ }}

@@ -1,0 +1,10 @@
+baseline on the unmutated file: rc=0 failed=0
+no window: CAUGHT rc=1
+    test_a_second_change_inside_the_window_waits_and_the_latest_is_pushed_at_its_end
+no trailing push: CAUGHT rc=1
+    test_a_second_change_inside_the_window_waits_and_the_latest_is_pushed_at_its_end
+any state key fires: CAUGHT rc=1
+    test_other_state_writes_do_not_fire
+pushed from the writer's thread: CAUGHT rc=1
+    test_a_write_from_another_thread_is_pushed_on_the_loop
+restored byte for byte: True

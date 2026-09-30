@@ -947,6 +947,17 @@ class Config:
     #: perception's env, which ships UNSET), and with no document the relay
     #: costs one failed `open` per poll and counts it.
     gaze_relay: bool = True
+    #: Social autonomy A1: `BRAIN_GAZE_POLICY=1` makes the relay's boot policy
+    #: `Explore` (watch the room, check in on a face every 30-90 s) instead of
+    #: `Follow(None)`, which relays every face frame exactly as before. OFF in
+    #: code; the way back is removing the env line. See
+    #: `brain/body/gaze_policy.py`.
+    gaze_policy: bool = False
+    #: Social autonomy A3: `BRAIN_MOOD_ON_CHANGE=1` pushes the `mood` frame when
+    #: `state.mind.mood` changes (at most one per 30 s, the latest pushed when
+    #: the window closes), built by the same method as the connect push. OFF in
+    #: code: a body then hears the mood only when it connects, as before.
+    mood_on_change: bool = False
     #: The document both sides name. Read here with perception's own env name,
     #: exactly as `PERCEPTION_FACES_PATH` is read by the console route, so
     #: there is one path and not two. `None` takes
@@ -1211,6 +1222,8 @@ class Config:
             prelude=_flag(get("BRAIN_PRELUDE"), True),
             debug_frames=_flag(get("BRAIN_DEBUG_FRAMES"), False),
             gaze_relay=_flag(get("BRAIN_GAZE_RELAY"), True),
+            gaze_policy=_flag(get("BRAIN_GAZE_POLICY"), False),
+            mood_on_change=_flag(get("BRAIN_MOOD_ON_CHANGE"), False),
             gaze_path=get("PERCEPTION_GAZE_PATH") or None,
             max_tokens=int(get("BRAIN_MAX_TOKENS", "512")),
             thinking=_flag(get("BRAIN_THINKING"), DEFAULT_THINKING),
@@ -1468,6 +1481,10 @@ class Brain:
         #: Task 38 Part E.4: the gaze relay. `None` when `BRAIN_GAZE_RELAY` is
         #: off or before `start()`; `health()` must answer either way.
         self.gaze_relay: Any = None
+        #: Social autonomy A3. `None` unless `BRAIN_MOOD_ON_CHANGE=1`.
+        self.mood_push: Any = None
+        #: Social autonomy A2. `None` unless `BRAIN_GAZE_POLICY=1`.
+        self.orient: Any = None
         #: Task 43 Part A: the rest watcher. `None` before `start()`, and
         #: `health()` must answer either way. It is the ONLY thing that
         #: advances `W` when no turn is arriving -- `self.gates.rest.tick` had
@@ -1641,11 +1658,22 @@ class Brain:
     #: deadline. Task 36 Part A.2.
     _shutdown_step: str = "none"
 
+    def _gaze_policy_row(self, policy: Any, previous: Any, at: float) -> None:
+        """One `social.gaze_policy` row per policy change. Social autonomy A1."""
+        from .body.gaze_policy import describe
+        from .social import rows as social_rows
+
+        row = {"event": social_rows.GAZE_POLICY, **describe(policy),
+               "from": previous.kind}
+        self.store.append("ledger", {"source": social_rows.SOURCE, "json": row},
+                          writer="brain.body.gaze_policy")
+
     async def start(self) -> Any:
         from .body import BodyTelemetry, BrainIdentity, ConvergeState, Hub, build_app
         from .body import emotion as body_emotion
         from .body import look as body_look
         from .body import sfx as body_sfx
+        from .body.gaze_policy import GazePolicyDriver, boot_policy
         from .body.gaze_relay import GazeRelay
         from .body.gesture import GestureRecogniser
         from .body.mute import MuteSwitch
@@ -2073,8 +2101,24 @@ class Brain:
         # since perception ships with `PERCEPTION_GAZE_PATH` unset) is a
         # counter on `/health` rather than a silence.
         if cfg.gaze_relay:
+            # Social autonomy A1: the policy the relay consults. `Follow(None)`
+            # unless `BRAIN_GAZE_POLICY=1`; every change writes one
+            # `social.gaze_policy` row (kinds and keys, never a bearing).
             self.gaze_relay = GazeRelay(
-                self.hub, session_id=cfg.session_id, path=cfg.gaze_path)
+                self.hub, session_id=cfg.session_id, path=cfg.gaze_path,
+                policy=GazePolicyDriver(boot_policy(cfg.gaze_policy),
+                                        on_change=self._gaze_policy_row))
+            log.info("gaze relay: policy %s (BRAIN_GAZE_POLICY=%s)",
+                     self.gaze_relay.policy.policy.kind,
+                     "1" if cfg.gaze_policy else "0")
+            if cfg.gaze_policy:
+                # Social autonomy A2: the orient reflex, fed each DoA reading
+                # by the telemetry sink. Only with the policy on: it SETS a
+                # policy, and with the knob off the relay stays `Follow(None)`.
+                from .body.orient import OrientReflex
+
+                self.orient = OrientReflex(self.gaze_relay)
+                self.body_telemetry.on_doa = self.orient.feed
         else:
             log.info("gaze relay: off (BRAIN_GAZE_RELAY); no gaze frame will "
                      "reach /robot from perception's document")
@@ -2107,10 +2151,17 @@ class Brain:
             "body identity on hello: brain_id=%s instance_id=%s (%s)",
             self.identity.brain_id, self.identity.instance_id, self.identity.source,
         )
+        converge = ConvergeState(self.store)
+        if cfg.mood_on_change:
+            from .body.mood_push import MoodPusher
+
+            # Built here, attached to the store on the running loop in
+            # `_lifespan` (the hook posts to that loop).
+            self.mood_push = MoodPusher(self.hub, converge, session_id=cfg.session_id)
         self.app = build_app(
             engine=self.engine,
             hub=self.hub,
-            converge=ConvergeState(self.store),
+            converge=converge,
             token=cfg.token,
             debug_frames=cfg.debug_frames,
             default_session_id=cfg.session_id,
@@ -2337,6 +2388,8 @@ class Brain:
         # turn -- see `_teardown`'s `gaze_relay` step and task 36 Part A.
         if self.gaze_relay is not None:
             self.gaze_relay.start()
+        if self.mood_push is not None:
+            self.mood_push.attach(self.store, asyncio.get_running_loop())
         # Task 43 Part A, here for the reason above it: a 20 s timer whose only
         # await is a sleep, so the teardown's cancel is a loop turn.
         if self.rest_watch is not None:
@@ -4758,6 +4811,11 @@ class Brain:
                 # no relay at all (`BRAIN_GAZE_RELAY=0`).
                 "gaze_relay": (self.gaze_relay.snapshot()
                                if self.gaze_relay else None),
+                # Social autonomy A2: `null` when BRAIN_GAZE_POLICY is off.
+                "orient": (self.orient.snapshot() if self.orient else None),
+                # Social autonomy A3: `null` when BRAIN_MOOD_ON_CHANGE is off.
+                "mood_push": (self.mood_push.snapshot()
+                              if self.mood_push else None),
                 # Task 39 Part E: the double tap. `detected` beside `fired`
                 # beside `toggles` is three different failures told apart --
                 # nobody tapped, the warm-up suppressed it, and the gesture

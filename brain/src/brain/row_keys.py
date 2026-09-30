@@ -142,6 +142,7 @@ __all__ = [
     "TURN_SEQ",
     "APP_RESTART_REQUESTED",
     "BODY_EVENTS",
+    "BODY_DOA_EVENT",
     "BODY_IMU_EVENT",
     "BODY_POSE_EVENT",
     "BODY_POSE_READS",
@@ -1699,6 +1700,10 @@ SPEECH_OUTCOME_READS: frozenset[str] = frozenset({
 BODY_POSE_EVENT = "body.pose"
 BODY_TOUCH_EVENT = "body.touch"
 BODY_IMU_EVENT = "body.imu_event"
+#: SOCIAL AUTONOMY A2. One row per `sensors` frame that carries a DoA bearing
+#: (contract 3.9: on change, at most 1 Hz). Keys: `event`, `session_id`, `ts`,
+#: `doa_deg`, `doa_confidence`, `head_yaw_deg` (the last pose at receipt).
+BODY_DOA_EVENT = "body.doa"
 #: TASK 39 PART E. One row per DETECTED double tap, fired or suppressed.
 #: Separate from `body.touch`, which is the raw edge: a reader asking "did the
 #: gesture work" must not have to re-run the detector over the edges to find
@@ -1773,7 +1778,7 @@ BODY_SPEAKER_EVENT = "body.speaker"
 BODY_EVENTS: frozenset[str] = frozenset({
     BODY_POSE_EVENT, BODY_TOUCH_EVENT, BODY_IMU_EVENT, BODY_GESTURE_EVENT,
     BODY_EMOTION_EVENT, BODY_REST_EVENT, BODY_SFX_EVENT, BODY_SPEAKER_EVENT,
-    BODY_SFX_SUPPRESSED_EVENT,
+    BODY_SFX_SUPPRESSED_EVENT, BODY_DOA_EVENT,
 })
 
 # =====================================================================

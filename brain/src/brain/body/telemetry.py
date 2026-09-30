@@ -87,6 +87,7 @@ from collections.abc import Callable
 from typing import Any
 
 from ..row_keys import (
+    BODY_DOA_EVENT,
     BODY_IMU_EVENT,
     BODY_POSE_EVENT,
     BODY_POSE_STATE_KEY,
@@ -163,9 +164,15 @@ class BodyTelemetry:
         writer: str = WRITER,
         source: str = LEDGER_SOURCE,
         clock: Callable[[], float] = time.time,
+        on_doa: Callable[..., Any] | None = None,
     ) -> None:
         self.store = store
         self.writer = writer
+        #: SOCIAL AUTONOMY A2: called with `(doa_deg, confidence, head_yaw_deg,
+        #: at)` for every DoA reading, after its row is written. The orient
+        #: reflex (`brain/body/orient.py`). A consumer that raises is counted
+        #: and stepped over; the instrument never stops the robot.
+        self.on_doa = on_doa
         self.source = source
         self.clock = clock
         #: None until the first pose of this process. The first pose is a
@@ -181,6 +188,13 @@ class BodyTelemetry:
         #: Contract 3.11, added 2026-09-24. Stays 0 against a body older than
         #: 0.8.3, which is the rollback and sends no such frame.
         self.speaker_reports = 0
+        #: SOCIAL AUTONOMY A2. `sensors` frames seen, and those that carried a
+        #: bearing. Contract 3.9: "`doa_deg` is null until the array is
+        #: measured to expose one", so `doas` 0 with `sensors` climbing is the
+        #: honest reading of a body that has not measured it.
+        self.sensors_seen = 0
+        self.doas = 0
+        self._head_yaw: float | None = None
         self.errors = 0
 
     # -- the three frames ---------------------------------------------------
@@ -198,6 +212,7 @@ class BodyTelemetry:
             seq=self.poses,
         )
         self._set("state", BODY_POSE_STATE_KEY, row)
+        self._head_yaw = row[POSE_YAW_DEG]
 
         moving = bool(row[POSE_MOVING])
         if moving == self._moving:
@@ -323,6 +338,37 @@ class BodyTelemetry:
             "end_reason": data.get("end_reason"),
         })
 
+    def sensors(self, data: dict[str, Any], *, session_id: str = "") -> None:
+        """Contract 3.9. A bearing becomes a `body.doa` row; a null is counted.
+
+        Social autonomy A2. Battery fields are not recorded here (nothing reads
+        them yet). The row carries the head's yaw from the last pose at
+        receipt, because a DoA in the head frame is a bearing only together
+        with where the head pointed.
+        """
+        self.sensors_seen += 1
+        doa = data.get("doa_deg")
+        if not isinstance(doa, (int, float)) or isinstance(doa, bool):
+            return
+        self.doas += 1
+        confidence = data.get("doa_confidence")
+        confidence = (float(confidence) if isinstance(confidence, (int, float))
+                      and not isinstance(confidence, bool) else None)
+        self._append({
+            EVENT: BODY_DOA_EVENT,
+            "session_id": session_id,
+            POSE_TS: data.get("ts"),
+            "doa_deg": float(doa),
+            "doa_confidence": confidence,
+            "head_yaw_deg": self._head_yaw,
+        })
+        if self.on_doa is not None:
+            try:
+                self.on_doa(float(doa), confidence, self._head_yaw, self.clock())
+            except Exception:  # noqa: BLE001 - the instrument never stops the robot
+                self.errors += 1
+                log.warning("body telemetry: the DoA consumer raised", exc_info=True)
+
     def snapshot(self) -> dict[str, Any]:
         """The counters, for `/health`, a log line and a test."""
         return {
@@ -335,6 +381,8 @@ class BodyTelemetry:
             # 0.8.2 -- the rollback -- produces for ever, which is why it is a
             # counter beside the others and not a health flag.
             "speaker_reports": self.speaker_reports,
+            "sensors": self.sensors_seen,
+            "doas": self.doas,
             "errors": self.errors,
         }
 

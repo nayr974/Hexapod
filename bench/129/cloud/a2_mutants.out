@@ -1,0 +1,25 @@
+baseline on the unmutated file: rc=0 failed=0
+one sample is enough: CAUGHT rc=1
+    test_two_agreeing_samples_far_off_turn_the_head_once_toward_the_sound
+    test_a_sound_near_the_front_or_samples_that_disagree_do_nothing
+    test_a_low_confidence_when_one_is_sent_is_refused
+    test_the_refractory_holds_between_orients
+    test_no_orient_while_a_face_is_tracked_even_when_explore_drops_it
+face ignored: CAUGHT rc=1
+    test_no_orient_while_a_face_is_tracked_even_when_explore_drops_it
+only the pushed face counts: CAUGHT rc=1
+    test_no_orient_while_a_face_is_tracked_even_when_explore_drops_it
+no refractory: CAUGHT rc=1
+    test_the_refractory_holds_between_orients
+confidence ignored: CAUGHT rc=1
+    test_a_low_confidence_when_one_is_sent_is_refused
+near sounds turn the head: CAUGHT rc=1
+    test_a_sound_near_the_front_or_samples_that_disagree_do_nothing
+restored byte for byte: True
+baseline on the unmutated file: rc=0 failed=0
+the sensors arm absent: CAUGHT rc=1
+    test_a_sensors_frame_with_a_bearing_writes_one_doa_row
+    test_a_null_bearing_is_counted_and_writes_nothing
+    test_the_doa_consumer_raising_is_counted_and_the_row_still_lands
+    test_telemetry_feeds_the_reflex_end_to_end
+restored byte for byte: True

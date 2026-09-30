@@ -101,6 +101,10 @@ BODY_TELEMETRY_FRAMES: dict[str, str] = {
     "touch": "touch",
     "imu_event": "imu_event",
     "speaker_report": "speaker_report",
+    #: Social autonomy A2. Contract 3.9 was parsed by `v2.parse` and fell
+    #: through this dispatcher to nothing (the code-grounding review's
+    #: finding 5); the DoA it carries is the orient reflex's input.
+    "sensors": "sensors",
 }
 
 

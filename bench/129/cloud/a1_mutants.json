@@ -1,0 +1,32 @@
+{
+ "file": "brain/src/brain/body/gaze_policy.py",
+ "tests": [
+  "tests/rules/test_social_gaze_policy.py"
+ ],
+ "mutants": {
+  "dwell ignored": [
+   "        if isinstance(policy, Glance) and at - self.since >= float(policy.dwell_s):",
+   "        if isinstance(policy, Glance) and False:"
+  ],
+  "explore passes every face": [
+   "            passes = self._checkin_until is not None and at < self._checkin_until",
+   "            passes = True"
+  ],
+  "slew ignored": [
+   "    if abs(delta) <= step:\n        return goal",
+   "    if True:\n        return goal"
+  ],
+  "away passes the face": [
+   "        # Away never passes a face: it is exploring away from one.",
+   "        if isinstance(policy, Away):\n            passes = True"
+  ],
+  "no check-in ever": [
+   "                if self._present(at):",
+   "                if False:"
+  ],
+  "orient ignores a face": [
+   "                self.set(self._resolve_then(policy.then), at)\n                return self.on_frame(frame, at)",
+   "                pass"
+  ]
+ }
+}

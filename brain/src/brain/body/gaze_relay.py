@@ -183,6 +183,7 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from . import v2
+from .gaze_policy import FOLLOW_ANY, GazePolicyDriver, Policy
 from .server import DEFAULT_SESSION_ID
 
 log = logging.getLogger(__name__)
@@ -485,6 +486,9 @@ class RelayCounters:
     #: `seq` the new producer will ever write and the feed would be silently
     #: dead until the brain restarted.
     rewinds: int = 0
+    #: face frames the gaze policy chose not to push (A1). Always 0 under
+    #: the default `Follow(None)`.
+    policy_dropped: int = 0
 
     def as_dict(self) -> dict[str, int]:
         return asdict(self)
@@ -507,6 +511,7 @@ class GazeRelay:
         poll_period_s: float = POLL_PERIOD_S,
         max_frames_per_poll: int = MAX_FRAMES_PER_POLL,
         clock: Any = time.time,
+        policy: GazePolicyDriver | None = None,
     ) -> None:
         self.hub = hub
         self.session_id = session_id
@@ -522,6 +527,16 @@ class GazeRelay:
         self.last_refusal: str | None = None
         self.last_error: str | None = None
         self.last_push_at: float | None = None
+        #: The last push of a PERCEPTION face target, as against any push.
+        #: The orient reflex (A2) reads this: "no face on the slot" is a face
+        #: push older than the target TTL, and a synthetic explore target the
+        #: relay made itself must not read as a face.
+        self.last_face_push_at: float | None = None
+        #: Social autonomy A1: what the relay does with each frame. With the
+        #: default `Follow(None)` every frame passes exactly as before this
+        #: existed and no synthetic frame is ever made, so a brain with
+        #: `BRAIN_GAZE_POLICY` unset relays byte for byte what it did.
+        self.policy = policy if policy is not None else GazePolicyDriver(FOLLOW_ANY)
         self.seen = False
         self._present = False
         self._task: asyncio.Task[None] | None = None
@@ -600,6 +615,38 @@ class GazeRelay:
         """
         at = self._clock() if now is None else float(now)
         self.counters.polls += 1
+        pushed = self._poll_document(at)
+        # THE POLICY'S OWN TARGET, on every poll whatever the document said:
+        # an explore target is the robot watching the room, and it goes on
+        # when perception's document is absent or stale, as a person's eyes
+        # keep moving when they see nobody. `Follow`, the default, never
+        # makes one.
+        try:
+            synthetic = self.policy.tick(at)
+        except Exception as exc:  # noqa: BLE001 - a policy never takes the loop down
+            synthetic = None
+            self.last_error = f"policy tick: {type(exc).__name__}: {exc}"
+            self._log_once("policy:tick", logging.ERROR,
+                           "gaze relay: the gaze policy's tick raised")
+        if synthetic is not None and not self._refuse(synthetic):
+            self._push(synthetic, at)
+            pushed += 1
+        return pushed
+
+    def set_policy(self, policy: Policy, *, now: float | None = None) -> bool:
+        """Put a gaze policy in force (L3's one lever on the head). Never raises.
+
+        True when it changed. See `gaze_policy.py` for what each one pushes.
+        """
+        at = self._clock() if now is None else float(now)
+        try:
+            return self.policy.set(policy, at)
+        except Exception as exc:  # noqa: BLE001
+            self.last_error = f"set_policy: {type(exc).__name__}: {exc}"
+            return False
+
+    def _poll_document(self, at: float) -> int:
+        """The document half of a poll: read, refuse or relay, advance."""
         try:
             document = self.read_document(now=at)
         except DocumentError as exc:
@@ -707,25 +754,41 @@ class GazeRelay:
             frame = entry.get("frame")
             if self._refuse(frame):
                 continue
-            queued, dropped = self.hub.broadcast_robot(self.session_id, frame)
-            self.counters.pushed += 1
-            self.counters.delivered += queued
-            self.counters.dropped += dropped
-            if queued == 0 and dropped == 0:
-                self.counters.no_client += 1
-            elif dropped:
-                self._log_once("dropped", logging.WARNING,
-                               "gaze relay: a robot queue is full; gaze frames "
-                               "are being dropped (they are lossy by "
-                               "declaration and no run is aborted for one)")
+            # The policy sees a frame only after both gates: a refused frame
+            # is not a face the policy may remember a bearing from.
+            try:
+                frame = self.policy.on_frame(frame, at)
+            except Exception as exc:  # noqa: BLE001 - fail OPEN to today's relay
+                self.last_error = f"policy: {type(exc).__name__}: {exc}"
+                self._log_once("policy:frame", logging.ERROR,
+                               "gaze relay: the gaze policy raised on a frame; "
+                               "relaying it unfiltered")
+            if frame is None:
+                self.counters.policy_dropped += 1
+                continue
+            self._push(frame, at)
+            if isinstance(frame.get("target"), dict):
+                self.last_face_push_at = at
             pushed += 1
-        if pushed:
-            self.last_push_at = at
         # The cursor advances past everything in this document, refusals
         # included: a frame this relay refused must never be retried on the
         # next poll, or one bad frame is a permanent, silent 16 Hz of refusals.
         self.cursor = max(self.cursor, doc_seq)
         return pushed
+
+    def _push(self, frame: Frame, at: float) -> None:
+        queued, dropped = self.hub.broadcast_robot(self.session_id, frame)
+        self.counters.pushed += 1
+        self.counters.delivered += queued
+        self.counters.dropped += dropped
+        self.last_push_at = at
+        if queued == 0 and dropped == 0:
+            self.counters.no_client += 1
+        elif dropped:
+            self._log_once("dropped", logging.WARNING,
+                           "gaze relay: a robot queue is full; gaze frames "
+                           "are being dropped (they are lossy by "
+                           "declaration and no run is aborted for one)")
 
     def _join_at_newest(self, doc_seq: int, held: int, why: str) -> None:
         """Take the newest frame and count the backlog behind it as skipped.
@@ -844,6 +907,7 @@ class GazeRelay:
             "last_refusal": self.last_refusal,
             "last_error": self.last_error,
             "counters": self.counters.as_dict(),
+            "policy": self.policy.snapshot(at=at),
         }
 
 

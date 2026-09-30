@@ -1,0 +1,152 @@
+"""`mood` pushed when the mood changes, not only at connect. Social autonomy A3.
+
+THE GAP. Contract 4.5's `mood` is the body's slow ambient floor, and this brain
+sends it in exactly one place: the converge push when a body connects
+(`server.py`, `ConvergeState.frames`). The mind rewrites `state.mind.mood`
+(`row_keys.MOOD_STATE_KEY`) as it moves, and none of that reached a body that
+stayed connected. The design's requirement 9 ("moods show",
+`docs/architecture/social-autonomy-design.md` 3.3 and section 7) needs the
+posture to follow the mood, which a connect-time frame cannot do.
+
+THE SHAPE, AND WHY IT CANNOT DIVERGE FROM A RECONNECT. The frame pushed here is
+built by `ConvergeState._mood_frame()`, the same method the connect push
+calls, from the same row. So a body that reconnects converges to exactly what
+the last push said (the systems review's finding 15); there is no second
+builder to drift. `REACHYD_MOODPUSH=0` and the 35-minute freshness rule apply
+here for the same reason: they are inside that method.
+
+RATE. At most one push per `MIN_INTERVAL_S` (30 s). A change inside the window
+is not dropped: the LATEST row is pushed when the window closes (a trailing
+push), so the body never ends a burst of changes on a stale mood. A row
+rewritten with the same four values pushes nothing.
+
+THREADS. A store view hook runs in whatever thread wrote the row, and mind jobs
+can write from an executor. The hook therefore does nothing but hand the event
+to the loop with `call_soon_threadsafe`; every read, build and broadcast
+happens on the loop, where the relay's broadcasts already run.
+
+LOSSY. `hub.broadcast_robot`: drop-and-count, never an abort (the gaze relay's
+header has the argument). A mood frame that misses a full queue costs one
+posture until the next change or the next connect.
+
+Behind `BRAIN_MOOD_ON_CHANGE`, OFF in code (the plan's knob rule).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+from typing import Any
+
+from ..row_keys import MOOD_STATE_KEY
+
+log = logging.getLogger(__name__)
+
+#: The knob, read by `brain.app.Config.from_env` with this constant as the key.
+ENABLED_ENV = "BRAIN_MOOD_ON_CHANGE"
+#: The plan's A3 rate: one push per 30 s at most.
+MIN_INTERVAL_S = 30.0
+#: The view hook's name on the store.
+HOOK_NAME = "mood_push"
+
+
+def _signature(frame: dict[str, Any] | None) -> tuple | None:
+    if frame is None:
+        return None
+    return (frame.get("dominant"), frame.get("intensity"), frame.get("valence"),
+            frame.get("arousal"))
+
+
+class MoodPusher:
+    """The hook, the window and the counters. One per brain."""
+
+    def __init__(self, hub: Any, converge: Any, *, session_id: str,
+                 min_interval_s: float = MIN_INTERVAL_S,
+                 clock: Any = time.monotonic) -> None:
+        self.hub = hub
+        self.converge = converge
+        self.session_id = session_id
+        self.min_interval_s = float(min_interval_s)
+        self.clock = clock
+        self.loop: asyncio.AbstractEventLoop | None = None
+        self.last_push_at: float | None = None
+        self._last_sig: tuple | None = None
+        self._trailing: asyncio.TimerHandle | None = None
+        self.counts = {"changes": 0, "pushed": 0, "unchanged": 0, "deferred": 0,
+                       "no_frame": 0, "dropped": 0, "no_client": 0, "faults": 0}
+
+    # ---- wiring ---------------------------------------------------------
+
+    def attach(self, store: Any, loop: asyncio.AbstractEventLoop) -> None:
+        """Register the view hook on `state` writes; bind the loop it posts to."""
+        self.loop = loop
+        store.register_view_hook(HOOK_NAME, self.on_write, tables=("state",))
+
+    def on_write(self, table: str, key: str | None) -> None:
+        """The store's view hook. Any thread. Never raises, never blocks."""
+        if table != "state" or key != MOOD_STATE_KEY or self.loop is None:
+            return
+        try:
+            self.loop.call_soon_threadsafe(self.changed)
+        except RuntimeError:  # the loop is closed: the brain is stopping
+            pass
+
+    # ---- on the loop ------------------------------------------------------
+
+    def changed(self) -> None:
+        """The mood row was written. Push now, or once the window closes."""
+        self.counts["changes"] += 1
+        now = self.clock()
+        if self.last_push_at is not None and now - self.last_push_at < self.min_interval_s:
+            if self._trailing is None and self.loop is not None:
+                delay = self.min_interval_s - (now - self.last_push_at)
+                self._trailing = self.loop.call_later(delay, self._flush)
+            self.counts["deferred"] += 1
+            return
+        self._push(now)
+
+    def _flush(self) -> None:
+        self._trailing = None
+        self._push(self.clock())
+
+    def _push(self, now: float) -> None:
+        try:
+            frame = self.converge._mood_frame()
+        except Exception:  # noqa: BLE001 - a posture never costs the loop
+            self.counts["faults"] += 1
+            log.exception("mood push: building the frame raised")
+            return
+        if frame is None:
+            # disabled, absent or stale: exactly the connect push's answer
+            self.counts["no_frame"] += 1
+            return
+        sig = _signature(frame)
+        if sig == self._last_sig:
+            self.counts["unchanged"] += 1
+            return
+        try:
+            queued, dropped = self.hub.broadcast_robot(self.session_id, frame)
+        except Exception:  # noqa: BLE001
+            self.counts["faults"] += 1
+            log.exception("mood push: the broadcast raised")
+            return
+        self._last_sig = sig
+        self.last_push_at = now
+        self.counts["pushed"] += 1
+        self.counts["dropped"] += int(dropped)
+        if queued == 0 and dropped == 0:
+            self.counts["no_client"] += 1
+
+    def cancel(self) -> None:
+        if self._trailing is not None:
+            self._trailing.cancel()
+            self._trailing = None
+
+    def snapshot(self) -> dict[str, Any]:
+        return {"min_interval_s": self.min_interval_s,
+                "pending": self._trailing is not None,
+                "counts": dict(self.counts)}
+
+
+__all__ = ["ENABLED_ENV", "HOOK_NAME", "MIN_INTERVAL_S", "MoodPusher"]

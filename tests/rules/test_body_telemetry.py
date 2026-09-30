@@ -533,9 +533,15 @@ def test_every_name_the_dispatcher_routes_to_exists_on_the_sink():
     it would raise `AttributeError` inside the receive loop, one frame at a
     time, in a process nobody is watching.
     """
+    instance = BodyTelemetry(None)
     for wire, method in BODY_TELEMETRY_FRAMES.items():
         assert wire in v2.BODY_FRAMES, wire
         assert callable(getattr(BodyTelemetry, method, None)), method
+        # ... and on an INSTANCE: the dispatcher calls `getattr(telemetry,
+        # name)`, and a counter assigned in `__init__` under the same name
+        # shadows the method there and nowhere on the class (social autonomy
+        # A2 did exactly this with `self.sensors = 0`; caught by its own test).
+        assert callable(getattr(instance, method, None)), method
     # and `status` is deliberately not one of them (results 37 C.3)
     assert "status" not in BODY_TELEMETRY_FRAMES
 

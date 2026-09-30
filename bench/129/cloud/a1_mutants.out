@@ -1,0 +1,16 @@
+baseline on the unmutated file: rc=0 failed=0
+dwell ignored: CAUGHT rc=1
+    test_glance_passes_the_face_for_its_dwell_then_returns_to_explore
+explore passes every face: CAUGHT rc=1
+    test_explore_with_a_person_present_watches_the_room_and_checks_in
+    test_glance_passes_the_face_for_its_dwell_then_returns_to_explore
+slew ignored: CAUGHT rc=1
+    test_explore_targets_obey_the_slew_limit_and_carry_the_producers_ttl
+    test_orient_turns_to_a_bearing_then_returns_and_a_face_ends_it_early
+away passes the face: CAUGHT rc=1
+    test_away_never_pushes_that_persons_face_and_keeps_clear_of_their_bearing
+no check-in ever: CAUGHT rc=1
+    test_explore_with_a_person_present_watches_the_room_and_checks_in
+orient ignores a face: CAUGHT rc=1
+    test_orient_turns_to_a_bearing_then_returns_and_a_face_ends_it_early
+restored byte for byte: True

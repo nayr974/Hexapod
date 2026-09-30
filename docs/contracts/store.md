@@ -138,7 +138,7 @@ fresh database and **never** on that one.
 `bench/11/partC/STORE-NOTE.md` §4; the same warning is in
 `0004_recall.sql`'s header.
 
-### `ledger.source`: the twenty-five values, and what a new one costs (migrations 0005-0008)
+### `ledger.source`: the twenty-six values, and what a new one costs (migrations 0005-0008, 0018)
 
 `source` names the writer's **kind**; `writer` names the module. The column is
 CHECK-constrained, so an unknown value is an `IntegrityError` at the insert and
@@ -207,6 +207,20 @@ distinction the store could never get back without another rebuild, and the
 rebuild is what this file is paying for. None of the ten is in `recall.py`'s
 `LEDGER_SOURCES`, on `console`'s argument again: the autobiography reaches the
 model as the rendered `STORY.md` and the blocks, not as its own bookkeeping.
+
+Migration `0018` (social autonomy, package A1, 2026-09-30) added a
+twenty-sixth, `social`, by the same rebuild a fifth time, recreating migration
+0016's expression index `ledger_source_event_id` with the table:
+
+| value | who writes it |
+|---|---|
+| `social` | the social-autonomy layer (`docs/architecture/social-autonomy-design.md` 3.2-3.9): gaze-policy changes, openings, openness and focus, each act and its outcome. Kinds, rungs, times and target keys, never words |
+
+Not in `recall.py`'s `LEDGER_SOURCES` (the robot's bid log is not memory;
+`tests/contract/test_store_social_source.py` asserts the absence). Its rows ARE
+in `ledger_fts`: an external-content index's rebuild and delete trigger
+assume every row is indexed, so excluding one source from it would corrupt it;
+the rows carry no text a search could find.
 
 Reading them back: `brain/context/recall.py`'s `LEDGER_SOURCES` is the list
 recall's FTS5 leg will put in front of the model -- `perception`,

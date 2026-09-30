@@ -1,0 +1,8 @@
+{"file": "brain/src/brain/body/mood_push.py",
+ "tests": ["tests/rules/test_social_mood_push.py"],
+ "mutants": {
+  "no window": ["        if self.last_push_at is not None and now - self.last_push_at < self.min_interval_s:", "        if False:"],
+  "no trailing push": ["                self._trailing = self.loop.call_later(delay, self._flush)", "                self._trailing = None"],
+  "any state key fires": ["        if table != \"state\" or key != MOOD_STATE_KEY or self.loop is None:", "        if self.loop is None:"],
+  "pushed from the writer's thread": ["            self.loop.call_soon_threadsafe(self.changed)", "            self.changed()"]
+ }}

@@ -145,7 +145,8 @@ CREATE TABLE IF NOT EXISTS ledger (
                'memory', 'mood', 'soma', 'appraiser', 'becoming', 'console',
                'taste', 'rhythm', 'intent', 'route',
                'rituals', 'episodic', 'people', 'intentions', 'predict',
-               'loom', 'reverie', 'replay', 'preoccupation', 'belief')),
+               'loom', 'reverie', 'replay', 'preoccupation', 'belief',
+               'social')),
     json   TEXT NOT NULL
 );
 
