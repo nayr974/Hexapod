@@ -1,0 +1,11 @@
+unmutated: 0 failed
+CAUGHT (1 failed): the dot ignores the engines
+CAUGHT (1 failed): boot never starts the dot
+CAUGHT (1 failed): Overview draws its own brain chip again
+CAUGHT (1 failed): the key's order is swapped
+CAUGHT (1 failed): the form posts the bare tag
+CAUGHT (1 failed): the page polls and wipes a typed name
+CAUGHT (2 failed): the relabel suffix is not a route
+CAUGHT (1 failed): a bare second use of the speakers prefix
+SURVIVED (0 failed): worstOf picks the best reading (look-only: no text check can see it)
+8 of 9 caught; bundle sha256 restored 4e34549cd55abfb7

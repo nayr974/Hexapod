@@ -52,6 +52,10 @@ nav a.on{background:var(--accent);color:#fff}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;
   background:var(--idle);margin-right:.4rem;vertical-align:1px}
 .dot.ok{background:var(--ok)} .dot.bad{background:var(--bad)} .dot.warn{background:var(--warn)}
+button.chip{background:none;cursor:pointer}
+#health-pop{position:fixed;top:3.2rem;right:16px;z-index:60;width:min(440px,calc(100vw - 32px));
+  max-height:70vh;overflow:auto;background:var(--panel);border:1px solid var(--line);
+  border-radius:9px;padding:.6rem .75rem;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 main{padding:.9rem;display:flex;flex-direction:column;gap:.9rem;max-width:1600px}
 section.card{background:var(--panel);border:1px solid var(--line);border-radius:9px;
   padding:.7rem .85rem;min-width:0}
@@ -455,10 +459,18 @@ button#c-mute:hover{border-color:var(--accent)}
   <button id="pause" title="Pause the shared overview poll">pause</button>
   <span class="chip" id="c-session">session -</span>
   <span class="chip" id="c-stream"><span class="dot" id="d-stream"></span>stream</span>
-  <span class="chip" id="c-brain"><span class="dot" id="d-brain"></span>brain</span>
+  <!-- Task 120: the worst-of dot. It was the brain chip, which Overview alone
+       set, so on every other page it read whatever Overview last said. It now
+       folds every reading `/api/health` carries (the brain, the store, this
+       box's units, the engines) into one colour, polled on every page, and a
+       click lists each reading. -->
+  <button class="chip" id="c-brain" aria-haspopup="dialog" aria-expanded="false"
+          title="the worst of every health reading: click for each"><span class="dot"
+          id="d-brain"></span>health</button>
   <button id="lock" title="Forget the token in this tab">lock</button>
 </header>
 
+<div id="health-pop" class="hidden" role="dialog" aria-label="health, reading by reading"></div>
 <main id="view" class="hidden"></main>
 
 <script>
@@ -711,6 +723,91 @@ $("#pause").addEventListener("click", () => hub.setPaused(!hub.paused));
 function every(ms, fn) {
   const t = setInterval(() => { if (!hub.paused && !document.hidden) fn(); }, ms);
   return () => clearInterval(t);
+}
+
+//: TASK 120: THE TOP BAR'S WORST-OF DOT. One colour for everything `/api/health`
+//: reports, the worst of them, and a popover that lists each reading so the
+//: colour is never the only thing a person gets. The levels are the ones the
+//: tables below already draw: a unit `failed` or a probe that did not answer 200
+//: is bad; a unit not `active`, or an engine the brain did not probe, is warn.
+//: An `/api/health` that did not answer is bad, and says so.
+const LEVEL_RANK = { ok: 0, warn: 1, bad: 2 };
+function probeSays(p) {
+  return p ? (p.ok ? "200" : String(p.status || p.error || "down")) : null;
+}
+function healthParts(h) {
+  const parts = [];
+  const st = h.status;
+  parts.push({ what: "brain status", level: st === "ok" ? "ok" : st === "warming" ? "warn" : "bad",
+               says: st || "no status" });
+  const store = h.store || {};
+  parts.push({ what: "store", level: store.open ? "ok" : "bad", says: store.open ? "open" : "not open" });
+  for (const u of h.units || []) {
+    const said = probeSays(u.health);
+    const level = u.state === "failed" || (u.health && !u.health.ok) ? "bad"
+      : u.state === "active" ? "ok" : "warn";
+    parts.push({ what: u.name, level, says: (u.state || "?") + (said ? " \u00b7 " + said : "") });
+  }
+  for (const e of h.engines || []) {
+    const said = probeSays(e.health);
+    parts.push({ what: e.name, level: !e.health ? "warn" : e.health.ok ? "ok" : "bad",
+                 says: (e.host || "?") + " \u00b7 " + (said || "not probed") });
+  }
+  return parts;
+}
+function worstOf(parts) {
+  return parts.reduce((w, p) => (LEVEL_RANK[p.level] > LEVEL_RANK[w] ? p.level : w), "ok");
+}
+let healthRead = null;
+function healthDot(h, err) {
+  const parts = err ? [{ what: "console api", level: "bad", says: errText(err) }] : healthParts(h || {});
+  healthRead = { parts, at: Date.now(), engines: !err && Array.isArray((h || {}).engines) };
+  const worst = worstOf(parts);
+  const worstParts = parts.filter(p => p.level === worst);
+  dot("#d-brain", worst);
+  const c = $("#c-brain");
+  if (c) c.lastChild.textContent = worst === "ok" ? "health ok"
+    : worstParts[0].what + (worstParts.length > 1 ? " +" + (worstParts.length - 1) : "")
+      + (worst === "bad" ? " down" : " unsure");
+  if (!$("#health-pop").classList.contains("hidden")) drawHealthPop();
+}
+function drawHealthPop() {
+  const pop = $("#health-pop");
+  pop.textContent = "";
+  const r = healthRead;
+  if (!r) { pop.appendChild(el("p", { class: "dim" }, "not read yet")); return; }
+  pop.appendChild(table(["reading", "state", "says"], r.parts, (p, c) => {
+    if (c === "reading") return el("td", null, el("strong", null, p.what));
+    if (c === "state") return el("td", null, badge(p.level, p.level));
+    return el("td", { class: "mono dim wrap" }, p.says);
+  }));
+  pop.appendChild(el("p", { class: "note dim2" },
+    "worst of " + r.parts.length + " readings, from /api/health " + ago(new Date(r.at).toISOString())
+    + (r.engines ? "" : "; this brain reports no engines (a brain before task 118)") + ". ",
+    el("a", { href: "#/health" }, "Health"), " has each probe's body."));
+}
+async function pollHealth() {
+  if (!tok()) return;
+  try { healthDot(await api("/api/health")); }
+  catch (e) { if (!(e instanceof Unauthorized)) healthDot(null, e); }
+}
+function toggleHealthPop(open) {
+  const pop = $("#health-pop"), c = $("#c-brain");
+  const show = open === undefined ? pop.classList.contains("hidden") : open;
+  pop.classList.toggle("hidden", !show);
+  c.setAttribute("aria-expanded", show ? "true" : "false");
+  if (show) drawHealthPop();
+}
+$("#c-brain").addEventListener("click", ev => { ev.stopPropagation(); toggleHealthPop(); });
+document.addEventListener("click", ev => {
+  if (!$("#health-pop").contains(ev.target)) toggleHealthPop(false);
+});
+document.addEventListener("keydown", ev => { if (ev.key === "Escape") toggleHealthPop(false); });
+let stopHealthDot = null;
+function startHealthDot() {
+  if (stopHealthDot) stopHealthDot();
+  pollHealth();
+  stopHealthDot = every(10000, pollHealth);
 }
 
 // ----------------------------------------------------------------- the router
@@ -3603,8 +3700,7 @@ VIEWS.push({ id: "overview", mode: "live", label: "Overview", render(root) {
     try {
       [h, runs] = await Promise.all([api("/api/health"), api("/api/runs" + qs({ limit: 12 }))]);
     } catch (e) { fail(root, e); return; }
-    dot("#d-brain", h.status === "ok" ? "ok" : h.status === "warming" ? "warn" : "bad");
-    $("#c-brain").lastChild.textContent = "brain " + h.status;
+    healthDot(h);            // task 120: the top bar's worst-of, from this same read
     $("#c-session").textContent = "session " + ((h.brain && h.brain.session_id) || "-");
 
     fill(top, brainTiles(h));
@@ -4045,9 +4141,6 @@ VIEWS.push({ id: "robot", mode: "settings", label: "Robot", render(root) {
       dd(el("span", null, el("code", null, "POST /api/voice/clone"), " writes on the brain's box "
          + "(gx10-1); the speech engine runs on gx10-2 and reads its own checkout, so an upload "
          + "here would never be heard (results 116)")),
-      dt("speaker relabel"),
-      dd(el("span", null, el("code", null, "POST /api/speakers/{id}/relabel"),
-         " exists and sends a body frame; no view is built for it")),
       dt("deploy"),
       dd(el("span", null, el("code", null, "POST /api/robot/deploy"),
          " answers 501: a body version is a wheel installed over ssh")),
@@ -4127,6 +4220,87 @@ function strangerCard(p, reload) {
     el("div", { class: "dim2" }, "first " + (p.first_seen ? ago(p.first_seen) : "-")
       + " · last " + (p.last_seen ? ago(p.last_seen) : "-")),
     form, out);
+}
+
+//: TASK 120: THE SPEAKER RELABEL VIEW. `POST /api/speakers/{id}/relabel` has
+//: existed since task 34 with no page. A binding is keyed by the TURN
+//: (`<speaker_epoch>:<turn_seq>:<speaker_N>`, migration 0014), because the
+//: diarizer's tags renumber and a row keyed short of the turn is a standing map
+//: the next lone speaker inherits (the route's docstring). So the page names a
+//: voice ONE TURN AT A TIME, and every form sends the whole key, never the bare
+//: tag, whose resolution to "the newest turn carrying it" is the route's
+//: fallback for callers that cannot know the turn. No poll: a refresh would
+//: wipe a name being typed; the button re-reads.
+VIEWS.push({ id: "speakers", mode: "settings", label: "Speakers", render(root) {
+  const heard = card("Voices heard"), bound = card("Names given");
+  root.appendChild(heard);
+  root.appendChild(bound);
+  const load = async () => {
+    let t, b;
+    try {
+      [t, b] = await Promise.all([
+        api("/api/turns" + qs({ limit: 60 })),
+        api("/api/state/speaker_bindings" + qs({ order: "id desc", limit: 50 }))]);
+    } catch (e) { return fail(root, e); }
+    const byKey = {};
+    for (const r of b.rows || []) byKey[r.key] = r;
+    const voiced = (t.turns || []).filter(x => x.role === "user" && x.speaker && x.speaker_epoch
+      && x.turn_seq !== null && x.turn_seq !== undefined);
+    fill(heard, el("div", null,
+      el("div", { class: "row" },
+        el("p", { class: "note dim" }, voiced.length + " of the newest " + (t.turns || []).length
+          + " turns carry a diarizer tag. A name applies to that turn only: the tags renumber, "
+          + "so the next turn is not assumed to be the same voice."),
+        el("button", { onclick: load }, "refresh")),
+      table(["turn", "at", "voice", "named", "heard", "name it"], voiced, (x, c) => {
+        const key = speakerKey(x);
+        if (c === "turn") return el("td", { class: "mono" }, String(x.turn_seq));
+        if (c === "at") return el("td", { class: "dim" }, ago(x.ts));
+        if (c === "voice") return el("td", { class: "mono" }, x.speaker,
+          el("div", { class: "dim2" }, x.speaker_epoch));
+        if (c === "named") {
+          const r = byKey[key];
+          return el("td", null, r ? badge(r.name || "?", "ok") : el("span", { class: "dim2" }, "-"));
+        }
+        if (c === "heard") return el("td", { class: "wrap dim" }, String(x.text || "").slice(0, 90));
+        return el("td", null, relabelForm(key, x.session_id, load));
+      })));
+    fill(bound, table(["key", "name", "by", "confidence", "from turn", "at"], b.rows || [], (r, c) => {
+      if (c === "key") return el("td", { class: "mono dim" }, r.key);
+      if (c === "name") return el("td", null, el("strong", null, r.name || "-"));
+      if (c === "by") return el("td", { class: "dim" }, r.bound_by || "-");
+      if (c === "confidence") return el("td", { class: "mono" }, num(r.confidence));
+      if (c === "from turn") return el("td", { class: "mono" }, num(r.seq_floor));
+      return el("td", { class: "dim" }, r.updated_at ? ago(r.updated_at) : "-");
+    }));
+  };
+  load();
+  return null;
+}});
+
+//: The binding key, built the way `brain/turn/binder.py:binding_key` builds it.
+function speakerKey(t) {
+  return t.speaker_epoch + ":" + t.turn_seq + ":" + t.speaker;
+}
+function relabelForm(key, session, reload) {
+  const name = el("input", { type: "text", maxlength: "72", placeholder: "who spoke", autocomplete: "off" });
+  const out = el("span", { class: "note" });
+  const form = el("form", { class: "row" }, name, el("button", { class: "p", type: "submit" }, "name"), out);
+  form.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    if (!name.value.trim()) return;
+    try {
+      const r = await postJson("/api/speakers/" + encodeURIComponent(key) + "/relabel",
+                               { name: name.value.trim(), session });
+      //: `clients` is how many robot connections the frame was queued to; 0
+      //: means the store has the name and the robot was not told (the route).
+      out.textContent = r.name + " for turn " + r.turn_seq
+        + (r.clients ? ", and the robot was told" : "; the robot is not connected, so only the store has it");
+      out.className = "note " + (r.clients ? "ok" : "warn");
+      setTimeout(reload, 1500);
+    } catch (e) { out.textContent = errText(e); out.className = "note bad"; }
+  });
+  return form;
 }
 
 VIEWS.push({ id: "voice", mode: "settings", label: "Voice", render(root) {
@@ -4692,6 +4866,7 @@ function boot() {
   hub.sub(strip);          // the strip is the permanent subscriber: see `hub`
   hub.setPaused(false);
   readVolume();
+  startHealthDot();        // task 120: the top bar's worst-of, on every page
   dock.build();            // task 114 Part D: the conversation on every page
   route();
 }

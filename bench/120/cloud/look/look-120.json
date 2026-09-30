@@ -1,0 +1,120 @@
+{
+  "dot": {
+    "cls": "dot bad",
+    "label": "brain status +4 down"
+  },
+  "pop": {
+    "open": true,
+    "rows": [
+      [
+        "brain status",
+        "bad",
+        "unknown"
+      ],
+      [
+        "store",
+        "ok",
+        "open"
+      ],
+      [
+        "perception",
+        "warn",
+        "unknown"
+      ],
+      [
+        "brain",
+        "warn",
+        "unknown"
+      ],
+      [
+        "tier_a",
+        "bad",
+        "127.0.0.1:8000 · ConnectError"
+      ],
+      [
+        "tier_b",
+        "bad",
+        "127.0.0.1:8004 · ConnectError"
+      ],
+      [
+        "tts",
+        "bad",
+        "127.0.0.1:8013 · ConnectError"
+      ],
+      [
+        "stt",
+        "bad",
+        "127.0.0.1:18801 · ConnectError"
+      ]
+    ],
+    "note": "worst of 8 readings, from /api/health 3s ago. Health has each probe's body.",
+    "link": true
+  },
+  "popClosedByEscape": true,
+  "speakers": {
+    "rows": [
+      [
+        "3",
+        "42s ago",
+        "speaker_0f3484d44",
+        "-"
+      ],
+      [
+        "2",
+        "42s ago",
+        "speaker_1f3484d44",
+        "Sam"
+      ],
+      [
+        "1",
+        "42s ago",
+        "speaker_0f3484d44",
+        "-"
+      ]
+    ],
+    "forms": 3,
+    "tabs": [
+      "Robot",
+      "People",
+      "Speakers",
+      "Voice",
+      "Hearing",
+      "Danger",
+      "Jobs",
+      "Knobs",
+      "Health"
+    ]
+  },
+  "afterName": {
+    "note": "Sam for turn 2; the robot is not connected, so only the store has it"
+  },
+  "afterReload": {
+    "bindings": [
+      [
+        "f3484d44:2:speaker_1",
+        "Sam",
+        "console",
+        "1",
+        "2",
+        "2s ago"
+      ]
+    ],
+    "namedCol": [
+      "-",
+      "Sam",
+      "-"
+    ]
+  },
+  "robotCard": [
+    "backend",
+    "voice clone upload",
+    "deploy",
+    "danger ops"
+  ],
+  "phone": {
+    "scrollW": 390,
+    "clientW": 390,
+    "popRight": 374
+  },
+  "errors": []
+}

@@ -58,7 +58,7 @@ console had two of something, the Organism's is the one that stayed.
 |---|---|---|
 | **Home** | Organism, World, Perceive, Feel, Think, Act, Remember | the map and the six domain pages. Room, Faults, Affect, Route, Speech and Nights are a domain section's own page (`nav: false`); their old `#/room`-style addresses still land, drawn under the map |
 | **Live** | Overview, Transcript, Prompt, Ledgers | the debugging wall. Transcript is the view `#/live` (`GET /api/events`, `/api/turns`, `/api/runs`, the gate trace) |
-| **Settings** | Robot, People, Voice, Hearing, Danger, Jobs, Knobs, Health | every control is here or in the top bar; the Robot page's "Not built here" card names what is still not built |
+| **Settings** | Robot, People, Speakers, Voice, Hearing, Danger, Jobs, Knobs, Health | every control is here or in the top bar; the Robot page's "Not built here" card names what is still not built |
 
 One of each, since task 117:
 
@@ -75,6 +75,9 @@ One of each, since task 117:
   Health. Tier A, Tier B, TTS and STT are read at the addresses the brain's
   config names, and have no buttons (task 118);
 - **a mute and volume**: the top bar;
+- **a health dot**: the top bar's, the worst of every reading `/api/health`
+  carries (brain, store, units, engines), polled on every page, with a
+  popover listing each (task 120);
 - **a poller shape**: `every()`. Every view's interval goes through it, so the
   Pause button and a hidden tab stop all of them.
 
@@ -124,6 +127,7 @@ Settings also holds (task 116):
 | page | what |
 |---|---|
 | People | the gallery: named people (no picture, by task 35 Part D's rule) and unnamed ones with the crop from when each was first seen, and a box to name them (`enrolled_by = console`, through the enrolment tool's own writer) |
+| Speakers | voice turns with a diarizer tag, each with a box to name that turn's voice (`POST /api/speakers/{id}/relabel` with the whole `<epoch>:<turn>:<tag>` key, never the bare tag), and the names given so far |
 | Voice | the four speech knobs; cloning is explained, not offered (the clone route writes on the brain's box and the speech engine is on gx10-2) |
 | Hearing | the built-in hearing fixes (read-only) and a console table the brain applies after them |
 | Danger | a new conversation, restarting the robot app (the daemon's two-call way back), and the memory wipe (dry run, typed phrase, backup, done by a detached process; RYAN-DECISIONS 23) |

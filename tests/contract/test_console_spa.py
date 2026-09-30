@@ -139,7 +139,7 @@ VIEW_IDS = (
     # Settings. Task 112 C.2 moved Jobs and Robot here so the controls and the
     # schedules are in ONE place; task 116 added the four pages "Not yet" named.
     "robot",
-    "people", "voice", "hearing", "danger",
+    "people", "speakers", "voice", "hearing", "danger",
     "jobs",
     "knobs", "health",
 )
@@ -690,9 +690,11 @@ def test_settings_names_what_it_does_not_have(script: str) -> None:
                "/api/robot/app_restart"):
         assert f'api("{op}' not in robot and f'postJson("{op}' not in robot, (
             f"{op} is wired into the Robot page")
-    # Task 117: the "Not yet" view's last three items live on this card.
-    for item in ("voice clone upload", "speaker relabel", "deploy"):
+    # Task 117: the "Not yet" view's last three items lived on this card;
+    # task 120 built the relabel view, so its line left the card.
+    for item in ("voice clone upload", "deploy"):
         assert f'dt("{item}")' in robot, item
+    assert 'dt("speaker relabel")' not in robot, "a built page is still listed as not built"
 
 
 def test_the_rhythm_panel_draws_the_grid_the_writer_keeps(script: str) -> None:
@@ -822,7 +824,21 @@ def test_every_api_path_the_spa_calls_is_a_route_in_the_contract(script: str) ->
     # what this test is about; everything from `?` on is the caller's.
     literals = set(re.findall(r'["\'](/api/[A-Za-z0-9_./\-]*)', script))
     assert literals, "no /api/ literals found -- the extraction is wrong"
+    # Task 120: a parameter in the MIDDLE of a path, `"/api/speakers/" +
+    # encodeURIComponent(key) + "/relabel"`, is read with its suffix, so the
+    # suffix is checked too rather than the prefix passing as `/api/speakers/{}`.
+    pairs = re.findall(
+        r'["\'](/api/[A-Za-z0-9_./\-]*/)["\']\s*\+\s*[^"\'+;]+\+\s*["\'](/[A-Za-z0-9_./\-]+)',
+        script)
+    for prefix, suffix in pairs:
+        path = prefix + "{}" + suffix
+        assert _matches_a_contract_route(path), f"{path} is not a contract route"
     for literal in literals:
+        # Skipped only when EVERY use of the prefix carries a suffix, so a bare
+        # second use of the same prefix is still checked as `prefix{}`.
+        uses = len(re.findall(r'["\']' + re.escape(literal) + r'["\']', script))
+        if literal.endswith("/") and uses and uses == sum(p == literal for p, _ in pairs):
+            continue
         path = literal + "{}" if literal.endswith("/") else literal
         assert _matches_a_contract_route(path), f"{literal} is not a contract route"
 
@@ -833,12 +849,11 @@ def test_the_not_yet_view_is_retired_and_its_items_are_named_in_settings(script:
     card, each still naming its route, and the view is gone."""
     assert 'id: "notyet"' not in script
     robot = script.split('id: "robot", mode: "settings"', 1)[1].split("VIEWS.push(", 1)[0]
-    for route_ in ("POST /api/voice/clone", "POST /api/speakers/{id}/relabel",
-                   "POST /api/robot/deploy"):
+    for route_ in ("POST /api/voice/clone", "POST /api/robot/deploy"):
         assert route_ in robot, route_
         assert _matches_a_contract_route(route_.split(" ", 1)[1])
     assert "gx10-2" in robot, "the clone gap does not name the box split"
-    for item in ("voice clone upload", "speaker relabel", "deploy"):
+    for item in ("voice clone upload", "deploy"):
         assert f'dt("{item}")' in robot, f"the card has no line for {item}"
 
 
@@ -1368,3 +1383,53 @@ def test_a_person_has_one_page_and_it_is_the_organisms(script: str) -> None:
     assert "if (p.pid && !p.name)" in person and 'mintPicture(p.pid, "face")' in person
     assert 'card("Wakes")' in person and "p.provisional" in person
     assert script.count('apiBlob("/api/perception/mint-crop"') == 1, "a second crop fetch"
+
+
+def test_the_top_bar_dot_is_the_worst_of_every_health_reading(script: str) -> None:
+    """Task 120. The top bar's brain chip was set by Overview alone, so on every
+    other page it said whatever Overview last read. It is now the worst of every
+    reading `/api/health` carries (the brain, the store, this box's units, the
+    engines), polled on every page through `every()`, with a popover that lists
+    each reading so a colour is never all a person gets."""
+    parts = script.split("function healthParts(", 1)[1].split("\n}\n", 1)[0]
+    for field in ("h.status", "h.store", "h.units", "h.engines"):
+        assert field in parts, f"the dot does not read {field}"
+    assert '"failed"' in parts and '"active"' in parts and "e.health.ok" in parts
+    worst = script.split("function worstOf(", 1)[1].split("\n}\n", 1)[0]
+    assert "LEVEL_RANK" in worst
+    assert "const LEVEL_RANK = { ok: 0, warn: 1, bad: 2 };" in script
+    dot_ = script.split("function healthDot(", 1)[1].split("\n}\n", 1)[0]
+    assert 'dot("#d-brain", worst)' in dot_ and '"console api"' in dot_, (
+        "an /api/health that did not answer must read bad and say so")
+    start = script.split("function startHealthDot(", 1)[1].split("\n}\n", 1)[0]
+    assert "every(10000, pollHealth)" in start and "stopHealthDot()" in start
+    boot = script.split("function boot(", 1)[1].split("\n}\n", 1)[0]
+    # A live line, not a mention: a commented-out call still contains the text.
+    assert re.search(r"^\s*startHealthDot\(\);", boot, re.M), "boot never starts the dot"
+    wall = script.split('id: "overview", mode: "live"', 1)[1].split("VIEWS.push(", 1)[0]
+    assert "healthDot(h)" in wall and '"brain " + h.status' not in wall
+    pop = script.split("function drawHealthPop(", 1)[1].split("\n}\n", 1)[0]
+    assert 'href: "#/health"' in pop and "r.parts" in pop
+
+
+def test_the_speakers_page_names_a_voice_one_turn_at_a_time(script: str) -> None:
+    """Task 120. `POST /api/speakers/{id}/relabel` keys a binding by the TURN,
+    because the diarizer's tags renumber and a key short of the turn is a
+    standing map the next lone speaker inherits. So every form on the page sends
+    the WHOLE key, built in the binder's order, never the bare tag."""
+    from brain.turn import binder
+
+    key_fn = script.split("function speakerKey(", 1)[1].split("\n}\n", 1)[0]
+    assert 't.speaker_epoch + ":" + t.turn_seq + ":" + t.speaker' in key_fn
+    # The JS order is the writer's order: the binder builds the same string.
+    built = binder.binding_key("speaker_1", "f3484d44", 7)
+    assert built == "f3484d44:7:speaker_1" and binder.SPEAKER_KEY_RE.match(built)
+    form = script.split("function relabelForm(", 1)[1].split("\n}\n", 1)[0]
+    assert '"/api/speakers/" + encodeURIComponent(key) + "/relabel"' in form
+    assert "session" in form and "r.clients" in form, (
+        "the page must say when the robot was not told")
+    page = script.split('id: "speakers", mode: "settings"', 1)[1].split("VIEWS.push(", 1)[0]
+    assert "relabelForm(key, x.session_id, load)" in page and "speakerKey(x)" in page
+    assert 'x.role === "user"' in page and "x.speaker_epoch" in page
+    assert "/api/state/speaker_bindings" in page and "/api/turns" in page
+    assert "every(" not in page, "a poll would wipe a name being typed"
