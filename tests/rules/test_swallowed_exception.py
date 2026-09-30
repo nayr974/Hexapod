@@ -227,10 +227,13 @@ async def test_the_2026_09_25_line_itself_leaves_the_pre_warm_row(store, monkeyp
     assert brain.ready is True, "and readiness is still set, as before"
 
 
-def test_the_four_sites_are_the_four_that_are_declared():
+def test_the_eleven_sites_are_the_eleven_that_are_declared():
+    """The four of 2026-09-28, and the seven task 123's census chose."""
     assert bk.SWALLOWED_SITES == {
         "context.prefix_warm", "context.warm_outer",
         "history.reseal", "history.reseed_row",
+        "voice_admission.onset", "voice_admission.engine", "gateway.ambient_hold",
+        "history.boundary", "turn.gate.presence", "turn.gate.rest", "turn.gate.floor",
     }
 
 

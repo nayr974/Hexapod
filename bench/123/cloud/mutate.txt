@@ -1,0 +1,11 @@
+unmutated: 0 failed
+CAUGHT (1 failed): THE DEFECT: an unreadable boundary reads as day zero again
+CAUGHT (1 failed): the boundary row is not written
+CAUGHT (1 failed): the engine read writes no row
+CAUGHT (1 failed): the onset read writes no row
+CAUGHT (1 failed): the rate limit is gone
+CAUGHT (1 failed): the ambient valve writes no row
+CAUGHT (1 failed): the presence gate writes no row
+CAUGHT (1 failed): the rest gate writes no row
+CAUGHT (1 failed): the floor gate writes the presence site
+9 of 9 caught; all 4 files sha256-restored

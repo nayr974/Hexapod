@@ -165,10 +165,11 @@ import logging
 import math
 import re
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from ..row_keys import (
+    SWALLOWED_SITE_HISTORY_BOUNDARY,
     TOOL_LOOP_CALLS,
     TOOL_LOOP_EVENT,
     TOOL_LOOP_EVENT_KEY,
@@ -2092,23 +2093,35 @@ class HistorySource:
     """
 
     def __init__(self, store: Any, *, logger: logging.Logger | None = None,
-                 limit: int = 400) -> None:
+                 limit: int = 400,
+                 swallowed: Callable[[str, BaseException], None] | None = None) -> None:
         self.store = store
         self.log = logger or _LOG
         self.limit = max(1, int(limit))
+        #: Task 123: the brain's swallowed-exception recorder, or None.
+        self._swallowed = swallowed
 
-    def boundary_seq(self) -> int:
+    def boundary_seq(self, unreadable: int = 0) -> int:
         """`state.day_boundary.boundary_seq`, or 0 before the first boundary.
 
         `Store.day_boundary`: "The boundary key is the highest turn id at the
         moment of the boundary, not a timestamp ... so history queries scope
         with ``id > boundary_seq``."
+
+        TASK 123: a read that RAISES returns `unreadable`, and `refresh` passes
+        the boundary the history already has. It used to return 0, which
+        `refresh` read as a new day and RESET the region: one store hiccup
+        emptied the day's conversation out of the prompt, and because
+        `last_row_id` survives a reset those turns were not read back, until a
+        restart. An unreadable boundary is not a new one.
         """
         try:
             row = self.store.get("state", "day_boundary")
-        except Exception:  # noqa: BLE001 - a store hiccup must not cost a turn
+        except Exception as exc:  # noqa: BLE001 - a store hiccup must not cost a turn
             self.log.debug("history: state.day_boundary unreadable", exc_info=True)
-            return 0
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_HISTORY_BOUNDARY, exc)
+            return int(unreadable)
         record = (row or {}).get("json") if row else None
         if not isinstance(record, Mapping):
             return 0
@@ -2183,7 +2196,7 @@ class HistorySource:
         plus its tokens, and a prefix that moved underneath it would be a cache
         miss and a different conversation.
         """
-        boundary = self.boundary_seq()
+        boundary = self.boundary_seq(unreadable=history.boundary_seq)
         if boundary != history.boundary_seq:
             history.reset(boundary)
         # Task 14 Part D.10: the summary a previous process wrote goes back on

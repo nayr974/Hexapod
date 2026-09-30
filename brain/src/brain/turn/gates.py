@@ -98,7 +98,14 @@ from typing import Any
 
 from ..body import frames
 from ..gateway import GatewayError, JsonRequest
-from ..row_keys import ROOM_CAMERA_OK, ROOM_STATE_KEY, ROOM_UNKNOWNS
+from ..row_keys import (
+    ROOM_CAMERA_OK,
+    ROOM_STATE_KEY,
+    ROOM_UNKNOWNS,
+    SWALLOWED_SITE_GATE_FLOOR,
+    SWALLOWED_SITE_GATE_PRESENCE,
+    SWALLOWED_SITE_GATE_REST,
+)
 from .clock import Clock, LoopClock
 from .fixups import MISHEARD_AS_REACHY
 from .gate import GateDecision
@@ -1224,8 +1231,13 @@ class GateStack:
         wall_clock: Callable[[], float] | None = None,
         writer: str = WRITER,
         localtime: Callable[[], time.struct_time] | None = None,
+        swallowed: Callable[[str, BaseException], None] | None = None,
     ) -> None:
         self.config = config or GateConfig()
+        #: Task 123: the brain's swallowed-exception recorder, or None. The
+        #: three fail-open gates ADMIT the turn on an exception and keep only
+        #: the ruling string; the row keeps which exception.
+        self._swallowed = swallowed
         self.store = store
         self.gateway = gateway
         self.clock: Clock = clock or LoopClock()
@@ -1433,8 +1445,10 @@ class GateStack:
                 # `engine.py:469-479`: one stale sample "must never deafen a
                 # live conversation".
                 respond, reason = True, "recent-presence-grace"
-        except Exception:
+        except Exception as exc:
             log.debug("presence gate errored (fail-open)", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_PRESENCE, exc)
             return Ruling(False, "presence:fail-open")
         if respond:
             return Ruling(False, f"presence:{reason}")
@@ -1466,8 +1480,10 @@ class GateStack:
                 detail={"w": round(self.rest.w, 3), "depth": round(self.rest.depth, 3)},
                 on_drop=lambda: self.rest.stir("speech", now),
             )
-        except Exception:
+        except Exception as exc:
             log.debug("rest gate errored (fail-open)", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_REST, exc)
             return Ruling(False, "rest:fail-open")
 
     # -- gate 3: floor ----------------------------------------------------
@@ -1562,8 +1578,10 @@ class GateStack:
                 detail=detail,
                 on_drop=ambient,
             )
-        except Exception:
+        except Exception as exc:
             log.debug("floor gate errored (fail-open)", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_FLOOR, exc)
             return Ruling(False, "floor:fail-open")
 
     def _busy(self, session_id: str) -> bool:

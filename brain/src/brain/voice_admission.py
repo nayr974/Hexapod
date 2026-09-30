@@ -9,21 +9,49 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import time
+from collections.abc import Callable
 from typing import Any
 
 from .gateway import AmbientAborted, AmbientHeld
+from .row_keys import SWALLOWED_SITE_ADMISSION_ENGINE, SWALLOWED_SITE_ADMISSION_ONSET
 from .speech_onset import writer
 
 POLL_S = 0.05
+#: Task 123: `busy` is polled every `POLL_S`, so a read that keeps raising
+#: would write twenty rows a second. One row per site per this interval; the
+#: rest are counted in `swallow_suppressed`.
+SWALLOW_EVERY_S = 60.0
 
 
 class VoiceAdmission:
-    def __init__(self, brain: Any, *, enabled: bool = True) -> None:
+    def __init__(self, brain: Any, *, enabled: bool = True,
+                 monotonic: Callable[[], float] = time.monotonic) -> None:
         self.brain = brain
         self.enabled = enabled
         self.warm_held = 0
         self.warm_aborted = 0
         self.read_errors = 0
+        self._monotonic = monotonic
+        self._swallow_last: dict[str, float] = {}
+        #: Rows NOT written because the site wrote one inside `SWALLOW_EVERY_S`.
+        self.swallow_suppressed: dict[str, int] = {}
+
+    def _swallowed(self, site: str, exc: BaseException) -> None:
+        """Task 123: the brain's swallowed-exception row, one per site a minute.
+
+        Never raises: it is called from inside the handlers below, whose whole
+        contract is that the caller never sees a failure (`_record_swallow`
+        does not raise either)."""
+        now = self._monotonic()
+        last = self._swallow_last.get(site)
+        if last is not None and now - last < SWALLOW_EVERY_S:
+            self.swallow_suppressed[site] = self.swallow_suppressed.get(site, 0) + 1
+            return
+        self._swallow_last[site] = now
+        record = getattr(self.brain, "_record_swallow", None)
+        if callable(record):
+            record(site, exc)
 
     def busy(self) -> bool:
         if not self.enabled:
@@ -32,13 +60,15 @@ class VoiceAdmission:
             state = writer().snapshot()
             if state['enabled'] and state['busy_effective']:
                 return True
-        except Exception:  # this observation cannot erase the independent run guard
+        except Exception as exc:  # this observation cannot erase the independent run guard
             self.read_errors += 1
+            self._swallowed(SWALLOWED_SITE_ADMISSION_ONSET, exc)
         try:
             engine = self.brain.engine
             return bool(engine is not None and engine.voice_in_flight())
-        except Exception:
+        except Exception as exc:
             self.read_errors += 1
+            self._swallowed(SWALLOWED_SITE_ADMISSION_ENGINE, exc)
             return False
 
     async def run_warm(self, issue: Any) -> None:

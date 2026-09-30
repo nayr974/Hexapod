@@ -1,0 +1,331 @@
+<unknown>:1650: SyntaxWarning: invalid escape sequence '\w'
+<unknown>:721: SyntaxWarning: invalid escape sequence '\w'
+total except-Exception handlers: 336
+  re-raise (nothing swallowed): 12
+  SWALLOW:                      324
+  swallow handlers by log level: {'-silent-': 71, 'exception': 89, 'warning': 97, 'debug': 60, 'error': 1, 'info': 6}
+
+    brain/src/brain/app.py:433   disk_snapshot                      -silent-     return None
+    brain/src/brain/app.py:482   engine_identity                    -silent-     out['error'] = f'{type(exc).__name__}: {exc}'
+    brain/src/brain/app.py:513   lock_tier_a                        -silent-     out['error'] = f'{type(exc).__name__}: {exc}' ; return out
+    brain/src/brain/app.py:606   _git                               -silent-     out['error'] = f'{type(exc).__name__}: {exc}' ; return None
+    brain/src/brain/app.py:2163  _mount_console                     exception    log.exception('console: mounting failed; /robot and /health are unaffe
+    brain/src/brain/app.py:2215  _on_speech                         exception    log.exception('yield: could not %s the hold', 'set' if active else 'cl
+    brain/src/brain/app.py:2226  _on_speech                         exception    log.exception('sfx: could not note speech %s', active)
+    brain/src/brain/app.py:2407  warm_tool_specs                    exception    log.exception('tools: the registry could not render its specs; the pre
+    brain/src/brain/app.py:2778  warm_prefix                        warning      result['error'] = f'{type(exc).__name__}: {exc}' ; self._record_swallo
+    brain/src/brain/app.py:2841  _prefix_cache_totals               -silent-     return None
+    brain/src/brain/app.py:2887  _seal_before_warm                  warning      out['error'] = f'{type(exc).__name__}: {exc}' ; self._record_swallow(S
+    brain/src/brain/app.py:3101  _build_mind                        warning      log.warning('mind: could not be built (%s: %s)', type(exc).__name__, e
+    brain/src/brain/app.py:3163  _build_integrations                warning      log.warning('integrations: could not be built (%s)', exc, exc_info=Tru
+    brain/src/brain/app.py:3268  _align                             warning      log.warning('context: Tier A /tokenize is unreachable (%s); serving th
+    brain/src/brain/app.py:3319  _on_tools_changed                  exception    log.exception('tools: the registry could not render its specs for the 
+    brain/src/brain/app.py:3396  realign_and_rewarm                 warning      result['error'] = f'{type(exc).__name__}: {exc}' ; log.warning('tools:
+    brain/src/brain/app.py:3540  _arm_per_turn_seal                 exception    log.exception('history: the per-turn seal hook could not be registered
+    brain/src/brain/app.py:3558  _on_turn_row                       -silent-     return
+    brain/src/brain/app.py:3810  summarise_history                  warning      wait = region.fail_summary() ; error = f'{type(exc).__name__}: {exc}' 
+    brain/src/brain/app.py:3982  reseal_history                     warning      result['error'] = f'{type(exc).__name__}: {exc}' ; self._record_swallo
+    brain/src/brain/app.py:4009  _speech_held                       debug        log.debug('history: the yield valve could not be read', exc_info=True)
+    brain/src/brain/app.py:4030  _speech_hold                       debug        log.debug('history: the yield valve could not be read', exc_info=True)
+    brain/src/brain/app.py:4076  _defer_warm                        -silent-     return False
+    brain/src/brain/app.py:4097  _defer_warm                        -silent-     armed = False
+    brain/src/brain/app.py:4145  _defer_per_turn_seal               -silent-     return False
+    brain/src/brain/app.py:4155  _defer_per_turn_seal               -silent-     armed = False
+    brain/src/brain/app.py:4412  _persist_summary                   debug        log.debug('history: the summary state row could not be written', exc_i
+    brain/src/brain/app.py:4424  _record_history_row                debug        self._record_swallow(SWALLOWED_SITE_HISTORY_ROW, exc) ; log.debug('his
+    brain/src/brain/app.py:4487  _record_swallow                    error        log.error('swallowed: the %s row for %s at site %s could not be writte
+    brain/src/brain/app.py:4516  _render_prelude                    warning      log.warning('context: the daily prelude could not be rendered (%s)', e
+    brain/src/brain/app.py:4542  _start_views                       warning      log.warning('views: could not be started (%s)', exc) ; self.views = No
+    brain/src/brain/app.py:5035  shutdown                           exception    log.exception('brain: shutdown failed at step %r', self._shutdown_step
+    brain/src/brain/app.py:2987  _record_start                      warning      log.warning('start: the %s ledger row could not be written', row['even
+    brain/src/brain/app.py:3046  _build_embedder                    warning      log.warning('embedder: %s is on disk but did not load (%s); recall deg
+    brain/src/brain/app.py:3445  _reseal_regions                    warning      log.warning('history: session %s could not be re-sealed onto the reali
+    brain/src/brain/app.py:4307  _run_pending_warms                 debug        log.debug('context: the deferred prefix warm failed', exc_info=True)
+    brain/src/brain/app.py:4372  _later                             debug        log.debug('history: the summary retry failed', exc_info=True)
+    brain/src/brain/app.py:4631  _record_engine_boot                warning      log.warning('engine verification: the %s ledger row could not be writt
+    brain/src/brain/app.py:2774  warm_prefix                        warning      result['error'] = f'{type(retry_exc).__name__}: {retry_exc}' ; log.war
+brain/src/brain/body/emotion.py:583   _write_row                         exception    self.row_errors += 1 ; log.exception('emotion: the body.emotion row co
+brain/src/brain/body/emotion.py:371   __call__                           exception    log.exception('emotion: the tap raised on a %s frame', (frame or {}).g
+brain/src/brain/body/emotion.py:514   _decide                            exception    took = False ; log.exception("emotion: offering run %s's anchor raised
+brain/src/brain/body/gaze_relay.py:624   poll                               -silent-     self.counters.unreadable += 1 ; self.last_error = f'{type(exc).__name_
+brain/src/brain/body/gaze_relay.py:762   _refuse                            -silent-     self.counters.refused_schema += 1 ; self.last_refusal = f'schema: {exc
+brain/src/brain/body/gaze_relay.py:818   stop                               -silent-     pass
+brain/src/brain/body/gaze_relay.py:792   run                                exception    log.exception('gaze relay: the poll raised; continuing')
+brain/src/brain/body/gesture.py:447   _record                            exception    self.errors += 1 ; log.exception('gesture: the body.gesture row could 
+brain/src/brain/body/gesture.py:461   _toggle                            exception    self.errors += 1 ; log.exception('gesture: the double tap could not to
+brain/src/brain/body/hub.py:202   pump                               debug        log.debug('pump for %s stopped: send failed', client.id, exc_info=True
+brain/src/brain/body/identity.py:156   _resolve                           exception    log.exception('body identity: state.%s could not be read; this brain c
+brain/src/brain/body/identity.py:176   _resolve                           exception    log.exception('body identity: state.%s could not be written; the minte
+brain/src/brain/body/look.py:161   look_at_for                        warning      log.warning('look_at: the object_bearing route raised for %r', token, 
+brain/src/brain/body/look.py:298   __call__                           exception    log.exception('look_at: the tap raised on a %s frame', (frame or {}).g
+brain/src/brain/body/mute.py:187   read                               exception    log.exception('mute: state.mute could not be read; reporting unmuted')
+brain/src/brain/body/mute.py:224   set                                debug        log.debug('mute: the knobs mirror could not be written', exc_info=True
+brain/src/brain/body/rest_watch.py:188   tick                               -silent-     self._fault('clock') ; return None
+brain/src/brain/body/rest_watch.py:195   tick                               -silent-     self._fault('tick') ; return None
+brain/src/brain/body/rest_watch.py:206   tick                               -silent-     self._fault('save')
+brain/src/brain/body/rest_watch.py:227   tick                               -silent-     self._fault('take_frame') ; frame = None
+brain/src/brain/body/rest_watch.py:309   _write_row                         -silent-     self._fault('row')
+brain/src/brain/body/rest_watch.py:315   _tau_s                             -silent-     return None
+brain/src/brain/body/rest_watch.py:252   tick                               -silent-     self._fault('push')
+brain/src/brain/body/rest_watch.py:335   run                                -silent-     self._fault('loop')
+brain/src/brain/body/server.py:185   _state                             exception    log.exception('converge: state.%s could not be read', key) ; return No
+brain/src/brain/body/sfx.py:715   _person_cut_it_off                 debug        log.debug('sfx: classifying an abort reason failed', exc_info=True) ; 
+brain/src/brain/body/sfx.py:686   _append                            exception    self.row_errors += 1 ; log.exception('sfx: the %s row could not be wri
+brain/src/brain/body/sfx.py:339   __call__                           exception    log.exception('sfx: the tap raised on a %s frame', (frame or {}).get('
+brain/src/brain/body/telemetry.py:346   _set                               warning      self.errors += 1 ; log.warning('body telemetry: %s.%s could not be wri
+brain/src/brain/body/telemetry.py:356   _append                            warning      self.errors += 1 ; log.warning('body telemetry: the %s ledger row coul
+brain/src/brain/console/api.py:727   _named_pid                         -silent-     return None
+brain/src/brain/console/api.py:778   ledger                             exception    log.exception('console: the ledger row for %s could not be written', e
+brain/src/brain/console/api.py:1333  knob_write                         exception    log.exception('console: applying knob %s failed', name) ; error = f'{t
+brain/src/brain/console/danger.py:237   run_wipe                           -silent-     log_line(f'ERROR {type(exc).__name__}: {exc}')
+brain/src/brain/console/danger.py:293   _call                              -silent-     return (None, f'{type(exc).__name__}: {exc}')
+brain/src/brain/console/domain_views.py:157   mind_domain                        warning      log.warning('console: %s could not be read', spec['key'], exc_info=Tru
+brain/src/brain/console/domain_views.py:248   objects                            warning      log.warning('console: entities could not be read for objects', exc_inf
+brain/src/brain/console/domain_views.py:253   objects                            -silent-     pose = {}
+brain/src/brain/console/domain_views.py:456   _state_body                        -silent-     absent[key] = f'the `state` read for {key} failed' ; return {}
+brain/src/brain/console/domain_views.py:620   mind_curiosities                   warning      log.warning('console: the curiosity census could not be read', exc_inf
+brain/src/brain/console/domain_views.py:340   run_derivations                    warning      log.warning('console: turns could not be read for run derivations', ex
+brain/src/brain/console/domain_views.py:675   mind_curiosities                   warning      log.warning('console: %s could not be read', spec['key'], exc_info=Tru
+brain/src/brain/console/events.py:242   publish                            exception    log.exception('console: publishing a %r event failed', name) ; return 
+brain/src/brain/console/events.py:451   hook                               debug        log.debug('console: the store tap failed on %s/%s', table, key, exc_in
+brain/src/brain/console/events.py:402   broadcast                          debug        log.debug('console: a frame could not be published', exc_info=True)
+brain/src/brain/console/events.py:239   publish                            debug        log.debug('console: a subscriber refused an event', exc_info=True)
+brain/src/brain/console/health.py:177   probe_http                         -silent-     return {'url': url, 'ok': False, 'status': None, 'ms': round((time.per
+brain/src/brain/console/health.py:320   units_health                       exception    log.exception('console: refreshing the unit health failed') ; self._ca
+brain/src/brain/console/knobs.py:314   seed                               exception    log.exception('console: seeding knob %s failed', spec.name)
+brain/src/brain/console/mind_views.py:78    _rows                              warning      log.warning('console: %s could not be read for a mind view', table, ex
+brain/src/brain/console/mind_views.py:86    _state                             -silent-     return None
+brain/src/brain/console/mind_views.py:511   _mark                              -silent-     outcome = row.get(SPEECH_OUTCOME) ; if outcome in (None, '', 'spoken')
+brain/src/brain/console/overview_views.py:91    _rows                              warning      failed.add(table) ; log.warning('console: %s could not be read for the
+brain/src/brain/console/perception_views.py:233   _rows                              warning      log.warning('console: %s could not be read for a perception view', tab
+brain/src/brain/console/perception_views.py:244   _state                             -silent-     missing.append(f'state.{key}') ; return None
+brain/src/brain/console/perception_views.py:258   _provisional                       -silent-     missing.append(f'state.{PROVISIONAL_STATE_KEY}') ; return {}
+brain/src/brain/console/prompt_views.py:86    tools_now                          -silent-     names = []
+brain/src/brain/console/pulls.py:145   record                             debug        log.debug('pull counters: recording %s failed', route, exc_info=True) 
+brain/src/brain/console/pulls.py:207   _write                             debug        self.flush_errors += 1 ; log.debug('pull counters: the ledger row coul
+brain/src/brain/console/series_views.py:120   _event_rows                        debug        log.debug('console: the event predicate was refused; falling back to t
+brain/src/brain/console/series_views.py:359   series                             warning      log.warning('console: series %s could not be read', name, exc_info=Tru
+brain/src/brain/context/align.py:263   block_size_from_metrics            debug        _LOG.debug('prefix block: %s did not answer (%s)', url, exc) ; return 
+brain/src/brain/context/align.py:370   _scrape_metrics                    debug        _LOG.debug('%s: %s did not answer (%s)', what, url, exc) ; return None
+brain/src/brain/context/assembly.py:590   _state                             debug        self.log.debug('live blocks: state %r unreadable', key, exc_info=True)
+brain/src/brain/context/assembly.py:616   room_and_gist                      debug        self.log.debug('live blocks: entities unreadable', exc_info=True) ; en
+brain/src/brain/context/assembly.py:1295  _record_prompt                     debug        self.log.debug('context: the prompt ring skipped one assembly (%s)', t
+brain/src/brain/context/assembly.py:1537  _signal_reseed                     exception    self.log.exception('history: the reseed hook failed for session %s', r
+brain/src/brain/context/blocks.py:166   render_now                         -silent-     dt = datetime.fromtimestamp(now)
+brain/src/brain/context/history.py:2109  boundary_seq                       debug        self.log.debug('history: state.day_boundary unreadable', exc_info=True
+brain/src/brain/context/history.py:2132  summary_row                        debug        self.log.debug('history: %s unreadable', summary_state_key(session_id)
+brain/src/brain/context/history.py:2198  refresh                            debug        self.log.debug('history: turns unreadable for %s', history.session_id,
+brain/src/brain/context/history.py:2289  _tool_loop_row                     debug        self.log.debug('history: ledger unreadable for run %s', run_id, exc_in
+brain/src/brain/context/prelude.py:298   prelude_for_store                  -silent-     row = None
+brain/src/brain/context/prelude.py:401   rebuild_prelude_and_rewarm         warning      error = f'{type(exc).__name__}: {exc}' ; log.warning('prelude: rebuild
+brain/src/brain/context/prelude.py:413   rebuild_prelude_and_rewarm         warning      error = error or f'{type(exc).__name__}: {exc}' ; log.warning('prelude
+brain/src/brain/context/prelude.py:311   prelude_for_store                  -silent-     session_id = None
+brain/src/brain/context/prelude.py:429   rebuild_prelude_and_rewarm         warning      error = error or f'{type(exc).__name__}: {exc}' ; log.warning('prelude
+brain/src/brain/context/prelude.py:469   _realign                           warning      log.warning('prelude: Tier A /tokenize is unreachable (%s); aligning b
+brain/src/brain/context/recall.py:283   recall                             warning      log.warning('recall: embed failed; running the lexical legs only', exc
+brain/src/brain/context/recall.py:307   recall                             warning      log.warning('recall: the %s leg failed', name, exc_info=True) ; reason
+brain/src/brain/context/recall.py:374   recall_for_turn                    warning      log.warning('recall: gateway.embed failed', exc_info=True)
+brain/src/brain/context/recall.py:536   _scope_to_session                  warning      log.warning('recall: the session scope over turns failed', exc_info=Tr
+brain/src/brain/context/recall.py:544   _scope_to_session                  warning      log.warning('recall: the session scope over ledger failed', exc_info=T
+brain/src/brain/context/self_block.py:472   _quiet                             -silent-     hour = _dt.datetime.fromtimestamp(now).hour
+brain/src/brain/context/self_block.py:410   compose                            debug        _LOG.debug('self block: %s could not be rendered', spec.name, exc_info
+brain/src/brain/context/tokenizer.py:186   _calibrate                         -silent-     return 0
+brain/src/brain/context/views.py:538   on_write                           exception    self.failures += 1 ; self.log.exception('views: render failed after a 
+brain/src/brain/context/views.py:597   _self_rows                         debug        self.log.debug('views: integration rows unreadable', exc_info=True) ; 
+brain/src/brain/context/views.py:634   _provisional                       debug        self.log.debug('views: provisional names unreadable', exc_info=True) ;
+brain/src/brain/context/views.py:577   _render_mind                       exception    self.failures += 1 ; self.log.exception('views: %s could not be render
+brain/src/brain/context/warm_loop.py:326   open_mics                          -silent-     return 0
+brain/src/brain/context/warm_loop.py:348   runs_in_flight                     debug        log.debug("periodic warm: the engine's run registry could not be read"
+brain/src/brain/context/warm_loop.py:381   tick                               warning      self.errors += 1 ; log.warning('periodic warm: the warm raised (%s); t
+brain/src/brain/context/warm_loop.py:443   _counters_now                      -silent-     return None
+brain/src/brain/context/warm_loop.py:457   _read_counters                     -silent-     return None
+brain/src/brain/context/warm_loop.py:207   provide                            -silent-     after = None
+brain/src/brain/context/warm_loop.py:434   _counters_now                      -silent-     return None
+brain/src/brain/context/warm_loop.py:469   run                                exception    self.errors += 1 ; log.exception('periodic warm: the tick raised; the 
+brain/src/brain/engine_boot.py:54    read_boot                          -silent-     out['reason'] = type(exc).__name__ + ': boot identity unavailable'
+brain/src/brain/gateway/gateway.py:274   _with_extra                        exception    log.exception('model gateway: a ledger_extra provider raised for a %s 
+brain/src/brain/gateway/gateway.py:640   _check_ambient_hold                -silent-     return
+brain/src/brain/gateway/ledger.py:194   write_row                          exception    log.exception('model gateway: ledger write failed for a %s call on tie
+brain/src/brain/gateway_voice/anchors.py:291   offer                              exception    self.errors += 1 ; log.exception('anchors: the sink for session %s rai
+brain/src/brain/gateway_voice/anchors.py:214   attach                             exception    self.errors += 1 ; log.exception('anchors: the sink for session %s rai
+brain/src/brain/gateway_voice/anchors.py:346   run_terminal                       exception    self.errors += 1 ; log.exception('anchors: releasing run %s on session
+brain/src/brain/gateway_voice/anchors.py:358   _emit_now                          exception    self.errors += 1 ; log.exception('anchors: emitting a held [EMOTION:%s
+brain/src/brain/gateway_voice/driven.py:259   _speech                            exception    log.exception('voice: the speech-hold callback failed (%s)', why)
+brain/src/brain/gateway_voice/driven.py:519   _is_barge                          debug        log.debug('voice: classifying an abort reason failed', exc_info=True) 
+brain/src/brain/gateway_voice/driven.py:323   _run                               exception    log.exception('voice: observing a %s frame failed', frame.get('type'))
+brain/src/brain/gateway_voice/driven.py:501   _pending_speech                    exception    log.exception('voice: asking a sink whether speech is pending failed')
+brain/src/brain/gateway_voice/floor.py:169   _live                              debug        log.debug('the floor probe for %r failed', speaker, exc_info=True) ; r
+brain/src/brain/gateway_voice/floor.py:360   barge                              exception    log.exception('voice: cancelling the speaking reply for a barge failed
+brain/src/brain/gateway_voice/floor.py:368   barge                              exception    log.exception('voice: dropping a queued reply for a barge failed')
+brain/src/brain/gateway_voice/server.py:171   realtime                           warning      log.warning('voice: session start failed: %s', exc) ; app.state.voice_
+brain/src/brain/gateway_voice/session.py:944   _close_ingest                      exception    log.exception('voice: writing the mic_ingest row failed')
+brain/src/brain/gateway_voice/session.py:1268  send                               debug        log.debug('voice: send of a %s frame failed', frame.get('type'), exc_i
+brain/src/brain/gateway_voice/session.py:1290  _ensure_stt                        warning      self._stt_failed = True ; log.warning('voice: STT engine not reachable
+brain/src/brain/gateway_voice/session.py:1336  _rotate_stt                        warning      self._stt_clock.note_failure() ; log.warning('voice: STT session reope
+brain/src/brain/gateway_voice/session.py:1493  _attach_diarization                debug        log.debug('voice: STT stream carries no diarization state', exc_info=T
+brain/src/brain/gateway_voice/session.py:1567  _record_diarization                exception    log.exception('voice: writing the stt_diarization row failed')
+brain/src/brain/gateway_voice/session.py:2282  _write_dropped                     exception    log.exception('voice: writing the speech_dropped row failed')
+brain/src/brain/gateway_voice/session.py:2315  _open_tts                          warning      self._tts_failed = True ; self._tts_failures += 1 ; log.warning('voice
+brain/src/brain/gateway_voice/session.py:2402  _note_speaking                     exception    log.exception('voice: noting the speaking state failed')
+brain/src/brain/gateway_voice/session.py:2575  _speak                             -silent-     failure = f'TTS failed: {exc}' ; await self._flush_trim(trim, trace, e
+brain/src/brain/gateway_voice/session.py:3189  _commit                            -silent-     self.endpointer.commit_failed(exc) ; return
+brain/src/brain/gateway_voice/session.py:3772  _emit_anchor                       exception    log.exception('voice: emitting [EMOTION:%s] at %d samples failed', anc
+brain/src/brain/gateway_voice/session.py:3982  _heard_block                       exception    log.exception('voice: reading the first-sound stamp failed') ; return 
+brain/src/brain/gateway_voice/session.py:4160  _emit_cut_row                      exception    log.exception('voice: writing the turn_cut row failed')
+brain/src/brain/gateway_voice/session.py:1425  on_binary                          exception    log.exception('voice: STT push failed') ; await self.send_error(protoc
+brain/src/brain/gateway_voice/session.py:1601  _close_diarization_record          -silent-     return
+brain/src/brain/gateway_voice/session.py:2769  _send_frames                       -silent-     return
+brain/src/brain/gateway_voice/session.py:2965  _cancel_tts                        exception    log.exception('voice: writing the speech_cancelled row failed')
+brain/src/brain/gateway_voice/session.py:3453  _pump_brain                        exception    log.exception('voice: handling a %s frame failed', frame.get('type'))
+brain/src/brain/gateway_voice/session.py:3753  _release_anchors                   exception    log.exception('voice: releasing [EMOTION:%s] undated failed', anchor.t
+brain/src/brain/gateway_voice/session.py:4293  _finish_turn                       exception    log.exception('voice: writing the turn_marks row failed')
+brain/src/brain/gateway_voice/session.py:4314  _finish_turn                       exception    log.exception('voice: writing the tts_trace row failed')
+brain/src/brain/gateway_voice/session.py:4377  _finish_turn                       exception    log.exception('voice: writing the turn_null_run row failed')
+brain/src/brain/gateway_voice/stt.py:483   _read                              info         log.info('voice: STT socket ended (%s)', exc) ; self._fail(f'STT socke
+brain/src/brain/gateway_voice/stt.py:592   _resolve_diarization               exception    log.exception('voice: the diarization callback failed')
+brain/src/brain/gateway_voice/stt.py:643   aclose                             debug        log.debug('voice: STT socket close failed', exc_info=True)
+brain/src/brain/gateway_voice/turn_end.py:505   _finalize                          -silent-     self.commit_failed(exc) ; return
+brain/src/brain/gateway_voice/turn_end.py:542   _emit                              exception    log.exception('voice: hallucination filter raised; treating the turn a
+brain/src/brain/gateway_voice/vad.py:414   load_vad                           warning      log.warning('voice: Silero VAD could not be loaded (%s); VAD degrades 
+brain/src/brain/integrations/base.py:413   probe_once                         debug        outcome = ProbeOutcome.down(f'{type(exc).__name__}: {exc}') ; self.log
+brain/src/brain/integrations/base.py:511   _write_state                       warning      self.log.warning('integration %s: %s could not be written', self.name,
+brain/src/brain/integrations/base.py:537   _write_ledger                      warning      self.log.warning('integration %s: ledger append failed', self.name, ex
+brain/src/brain/integrations/base.py:471   _register                          warning      self.log.warning('integration %s: family %s could not be built (%s); t
+brain/src/brain/integrations/base.py:480   _register                          warning      self.log.warning('integration %s: family %s was refused by the registr
+brain/src/brain/integrations/base.py:492   _withdraw                          warning      self.log.warning('integration %s: withdrawing %s failed', self.name, f
+brain/src/brain/integrations/briefing.py:155   _host                              -silent-     return sanitize_error(url)
+brain/src/brain/integrations/briefing.py:263   _record                            warning      log.warning('briefing: ledger append failed', exc_info=True)
+brain/src/brain/integrations/briefing.py:320   run                                warning      log.warning('briefing: state.%s could not be written', CACHE_KEY, exc_
+brain/src/brain/integrations/roon.py:108   __call__                           debug        log.debug('roon: closing the probe socket failed', exc_info=True)
+brain/src/brain/integrations/roon.py:181   __call__                           -silent-     return {'ok': False, 'reason': sanitize_error(f'{type(exc).__name__}: 
+brain/src/brain/mind_loop/appraise.py:286   appraise                           info         telemetry.update({'ok': False, 'error': f'{type(exc).__name__}: {exc}'
+brain/src/brain/mind_loop/brief.py:180   _alive_preoccupations              -silent-     return []
+brain/src/brain/mind_loop/brief.py:184   _alive_preoccupations              warning      log.warning('brief: preoccupations could not be read', exc_info=True) 
+brain/src/brain/mind_loop/brief.py:193   _bare                              -silent-     return None
+brain/src/brain/mind_loop/brief.py:518   build                              warning      log.warning('brief: section %s failed', name, exc_info=True)
+brain/src/brain/mind_loop/briefing_music.py:145   roon_status                        warning      log.warning('music: %s could not be read', ROON_STATE, exc_info=True) 
+brain/src/brain/mind_loop/briefing_music.py:246   register_jobs                      warning      log.warning('music: job %s could not be registered', spec.name, exc_in
+brain/src/brain/mind_loop/deliver.py:449   recent_tool_calls                  -silent-     return []
+brain/src/brain/mind_loop/deliver.py:535   grounding_block                    -silent-     rows = []
+brain/src/brain/mind_loop/deliver.py:613   await_terminal                     -silent-     text = ''
+brain/src/brain/mind_loop/deliver.py:600   await_terminal                     -silent-     rows = []
+brain/src/brain/mind_loop/loop.py:951   _reflective_health                 warning      log.warning('mind: the reflective health could not be read', exc_info=
+brain/src/brain/mind_loop/loop.py:1012  attach                             warning      log.warning('mind: the reflective jobs could not be registered', exc_i
+brain/src/brain/mind_loop/loop.py:1023  attach                             warning      log.warning('mind: the music jobs could not be registered', exc_info=T
+brain/src/brain/mind_loop/loop.py:299   _arm                               warning      log.warning('mind: could not arm %s', job, exc_info=True)
+brain/src/brain/mind_loop/loop.py:998   attach                             warning      log.warning('mind: job %s could not be registered', spec.name, exc_inf
+brain/src/brain/mind_loop/presence.py:417   read_undelivered                   warning      log.warning('presence: the ledger could not be read', exc_info=True) ;
+brain/src/brain/mind_loop/presence.py:451   newest_id                          warning      log.warning('presence: the ledger could not be read', exc_info=True) ;
+brain/src/brain/mind_loop/reflective.py:973   register_jobs                      warning      log.warning('reflective: the enabled set could not be described (%s: %
+brain/src/brain/mind_loop/reflective.py:401   held                               -silent-     return False
+brain/src/brain/mind_loop/reflective.py:586   _pass_once                         info         log.info('%s: model call failed (%s: %s)', faculty, type(exc).__name__
+brain/src/brain/mind_loop/reflective.py:990   register_jobs                      warning      log.warning('reflective: job %s could not be registered', spec.name, e
+brain/src/brain/mind_loop/reflective.py:644   _predict_once                      info         log.info('predict: model call failed (%s: %s)', type(exc).__name__, ex
+brain/src/brain/mind_loop/residents.py:128   present_now                        warning      log.warning('presence: state.room_now could not be read', exc_info=Tru
+brain/src/brain/mind_loop/residents.py:202   mine_utterances                    warning      log.warning('mining: turns could not be read', exc_info=True) ; return
+brain/src/brain/mind_loop/residents.py:597   read_curiosities                   warning      log.warning('curiosities could not be read', exc_info=True) ; return [
+brain/src/brain/mind_loop/residents.py:622   last_turn_at                       -silent-     return None
+brain/src/brain/mind_loop/residents.py:447   extract_intents                    info         log.info('intent: extraction failed (%s: %s)', type(exc).__name__, exc
+brain/src/brain/mind_loop/route_effects.py:229   context_for                        -silent-     rest = None
+brain/src/brain/mind_loop/route_effects.py:379   note_curiosity                     warning      log.warning('effects: curiosity %s could not be written', key, exc_inf
+brain/src/brain/mind_loop/route_effects.py:402   _raw_state                         -silent-     return None
+brain/src/brain/mind_loop/route_effects.py:418   spike_curiosity                    -silent-     return False
+brain/src/brain/mind_loop/speech_outcome.py:254   note_audio                         exception    log.exception('speech outcome: recording failed for run %r', run_id or
+brain/src/brain/mind_loop/speech_outcome.py:278   note_chunk                         exception    log.exception('speech outcome: counting a chunk failed')
+brain/src/brain/mind_loop/speech_outcome.py:314   note_cancelled                     exception    log.exception('speech outcome: recording a dropped reply failed for ru
+brain/src/brain/mind_loop/speech_outcome.py:346   note_terminal                      exception    log.exception('speech outcome: recording a terminal state failed')
+brain/src/brain/mind_loop/speech_outcome.py:392   note_run_end                       exception    log.exception('speech outcome: recording a terminal failed')
+brain/src/brain/mind_loop/speech_outcome.py:424   apply_pending                      exception    log.exception('speech outcome: applying a held mark for run %r failed'
+brain/src/brain/mind_loop/speech_outcome.py:544   _stamp                             exception    log.exception('speech outcome: stamping turn %s failed', turn_id)
+brain/src/brain/scheduler/hold.py:182   held                               -silent-     external = False
+brain/src/brain/scheduler/hold.py:232   _fire_release_waiters              exception    log.exception('yield: a release waiter raised')
+brain/src/brain/scheduler/ledger.py:244   _event                             warning      log.warning('scheduler ledger append failed for %s: %s', name, exc)
+brain/src/brain/scheduler/nightly.py:547   build_nightly                      warning      log.warning('nightly: could not be built (%s: %s)', type(exc).__name__
+brain/src/brain/scheduler/nightly.py:365   target_date                        -silent-     previous = None
+brain/src/brain/scheduler/nightly.py:429   attach                             warning      log.warning('nightly: job %s could not be registered', job, exc_info=T
+brain/src/brain/scheduler/scheduler.py:399   _run_capped                        warning      log.warning('job %s failed: %s', spec.name, error) ; return (ERROR, f'
+brain/src/brain/scheduler/scheduler.py:487   _catch_up_quietly                  warning      log.warning('boot catch-up failed: %s', exc) ; return []
+brain/src/brain/speaking_state.py:164   note                               exception    with self._lock: ;     self.write_errors += 1 ; log.exception('voice: 
+brain/src/brain/speech_onset.py:487   _write_locked                      warning      self.write_errors += 1 ; self.last_error = f'{type(exc).__name__}: {ex
+brain/src/brain/store/server.py:365   _dispatch                          -silent-     return {'id': request_id, 'ok': False, 'error': {'type': type(exc).__n
+brain/src/brain/store/store.py:416   _fire_view_hooks                   exception    log.exception('view hook %r failed after a write to %s', name, table)
+brain/src/brain/tools/camera.py:207   onset_state                        debug        log.debug('camera: the onset state would not read', exc_info=True) ; r
+brain/src/brain/tools/camera.py:591   camera                             warning      log.warning('camera frame would not decode', exc_info=True) ; return {
+brain/src/brain/tools/camera.py:657   camera                             warning      log.warning('camera describe call failed', exc_info=True) ; return {'o
+brain/src/brain/tools/deep_think.py:161   tick                               debug        log.debug('deep_think: the progress hook raised', exc_info=True)
+brain/src/brain/tools/deep_think.py:201   record                             exception    log.exception('the deep_think ledger row was not stored')
+brain/src/brain/tools/deep_think.py:291   deep_think                         warning      log.warning('deep_think failed', exc_info=True) ; if not thinking: ;  
+brain/src/brain/tools/deep_think.py:310   deep_think                         warning      log.warning('deep_think fallback failed', exc_info=True) ; failure = f
+brain/src/brain/tools/enrolment.py:476   read_provisional                   warning      log.warning('enrolment: %s unreadable', PROVISIONAL_STATE_KEY, exc_inf
+brain/src/brain/tools/enrolment.py:525   read_refusals                      warning      log.warning('enrolment: %s unreadable', REFUSED_STATE_KEY, exc_info=Tr
+brain/src/brain/tools/enrolment.py:681   write_enrolment                    warning      log.warning('enrolment: %s was not retired into %s', anon, key, exc_in
+brain/src/brain/tools/enrolment.py:702   _ledger                            warning      log.warning('enrolment: ledger row for %s failed', event, exc_info=Tru
+brain/src/brain/tools/enrolment.py:1003  enrol_face                         warning      log.warning('enrol_face failed (confirmed=%s)', confirmed, exc_info=Tr
+brain/src/brain/tools/enrolment.py:725   _banked                            info         log.info('enrolment: face_prototypes unreadable (pre-0011 store?)', ex
+brain/src/brain/tools/memory.py:230   _upsert_state                      warning      log.warning('state %s could not be read before the write', key, exc_in
+brain/src/brain/tools/memory.py:408   remember_fact                      warning      log.warning('remember_fact could not write %s', key, exc_info=True) ; 
+brain/src/brain/tools/memory.py:438   mark_moment                        warning      log.warning('mark_moment could not write', exc_info=True) ; return {'o
+brain/src/brain/tools/memory.py:479   note_curiosity                     warning      log.warning('note_curiosity could not write %s', key, exc_info=True) ;
+brain/src/brain/tools/registry.py:458   execute                            warning      message = f'{type(exc).__name__}: {exc}' ; log.warning('tool %s raised
+brain/src/brain/tools/registry.py:331   _notify                            exception    log.exception('tools: a registry watcher raised for family %s', family
+brain/src/brain/tools/rest.py:111   _rest                              warning      log.warning('rest tool could not arm doze: %s', exc) ; return {'ok': F
+brain/src/brain/tools/web.py:300   web_search                         warning      message = str(exc) ; if 'no results' in message.lower(): ;     return 
+brain/src/brain/turn/binder.py:341   look                               warning      log.warning('speaker binder: %s unreadable', self.path, exc_info=True)
+brain/src/brain/turn/engine.py:922   _route_for                         exception    log.exception('route: failed; falling back to the queue') ; return Rou
+brain/src/brain/turn/engine.py:1064  _reply_audible                     -silent-     return False
+brain/src/brain/turn/engine.py:1101  _abort_ambient_for                 debug        log.debug('submit: the ambient abort failed', exc_info=True) ; return 
+brain/src/brain/turn/engine.py:1185  _gate_decision                     exception    log.exception('gate raised; failing open and admitting the turn') ; re
+brain/src/brain/turn/engine.py:1442  overheard                          exception    log.exception('overheard row was not stored') ; return None
+brain/src/brain/turn/engine.py:1493  _epoch_and_seq_for_speaker         debug        log.debug('chat.bind: turns unreadable for the epoch of %r', speaker, 
+brain/src/brain/turn/engine.py:1632  label_for                          -silent-     return speaker
+brain/src/brain/turn/engine.py:1720  bind_speaker_to_face               warning      log.warning('speaker binder: look() raised', exc_info=True) ; return N
+brain/src/brain/turn/engine.py:1777  bind_speaker_to_face               warning      log.warning('speaker binder: %s -> %s not written', speaker, decision.
+brain/src/brain/turn/engine.py:1865  _face_ledger                       debug        log.debug('speaker binder: ledger row for %s failed', event, exc_info=
+brain/src/brain/turn/engine.py:1970  _answer_presence_wake              warning      log.warning('enrolment wake: route 2 failed on run %s', run.run_id, ex
+brain/src/brain/turn/engine.py:2028  _binding_disagrees                 debug        log.debug('enrolment wake: speaker_bindings[%s] unreadable', key, exc_
+brain/src/brain/turn/engine.py:2294  _enrol_provisionally               warning      log.warning('enrolment wake: the tool_calls row was not stored', exc_i
+brain/src/brain/turn/engine.py:2337  _enrolment_wake_ledger             debug        log.debug('enrolment wake: the ledger row was not stored', exc_info=Tr
+brain/src/brain/turn/engine.py:2424  _drive                             exception    log.exception('run %s crashed in the drive path', run.run_id) ; run.er
+brain/src/brain/turn/engine.py:2638  _progress_for                      exception    log.exception('speech progress lookup failed; pacing off for this run'
+brain/src/brain/turn/engine.py:2709  _disarm_echo                       debug        log.debug('the echo_suppressed ledger row could not be written', exc_i
+brain/src/brain/turn/engine.py:3775  _record_request                    exception    log.exception('the turn_request ledger row for %s was not stored', run
+brain/src/brain/turn/engine.py:3853  _note_room_block                   debug        log.debug('the room block could not be measured for %s', run.run_id, e
+brain/src/brain/turn/engine.py:3885  _tool_specs                        exception    log.exception('the tool registry could not render its specs; this turn
+brain/src/brain/turn/engine.py:3987  _not_offered                       debug        log.debug('tool_not_offered: ledger row failed', exc_info=True)
+brain/src/brain/turn/engine.py:4017  _execute_tool                      exception    log.exception("tool %s failed outside the registry's own guard", call.
+brain/src/brain/turn/engine.py:4126  _record_tool_call                  exception    log.exception('the tool_calls row for %s was not stored', call.name)
+brain/src/brain/turn/engine.py:4196  _record_tool_loop                  exception    log.exception('the tool_loop ledger row was not stored')
+brain/src/brain/turn/engine.py:4245  _prepare_recall                    exception    log.exception('recall failed for run %s; the turn goes out without it'
+brain/src/brain/turn/engine.py:4328  _record_recall                     exception    log.exception('the recall ledger row was not stored')
+brain/src/brain/turn/engine.py:4400  _gate_terminal                     exception    log.exception('gate terminal hook raised; the run is unaffected') ; re
+brain/src/brain/turn/engine.py:4472  _emit_raw                          exception    log.exception('broadcast of a %s frame failed', frame.get('type'))
+brain/src/brain/turn/engine.py:4685  _record_name_fixup                 exception    log.exception('name fixup was applied but not recorded')
+brain/src/brain/turn/engine.py:4864  _record_pacing                     exception    log.exception('the decode_pacing ledger row was not stored')
+brain/src/brain/turn/engine.py:1994  _one_in_view                       warning      log.warning('enrolment wake: look() raised', exc_info=True) ; return N
+brain/src/brain/turn/engine.py:3695  _fold_state                        -silent-     value = None
+brain/src/brain/turn/engine.py:4082  _speak_placeholder                 exception    log.exception('the registry could not resolve %s for its placeholder',
+brain/src/brain/turn/engine.py:4269  _run                               warning      log.warning('embed failed for turns row %s (run %s); the turn is unaff
+brain/src/brain/turn/enrolment_wake.py:530   extract                            warning      ms = (time.perf_counter() - started) * 1000.0 ; log.warning('enrolment
+brain/src/brain/turn/enrolment_wake.py:616   extract_assent                     warning      ms = (time.perf_counter() - started) * 1000.0 ; log.warning('enrolment
+brain/src/brain/turn/fixups.py:335   fix_turn                           -silent-     return False
+brain/src/brain/turn/gates.py:480   read_room                          debug        log.debug('state.room_now read failed (fail-open)', exc_info=True) ; r
+brain/src/brain/turn/gates.py:823   save                               debug        log.debug('state.rest write failed', exc_info=True)
+brain/src/brain/turn/gates.py:850   load                               debug        log.debug('state.rest read failed; starting awake', exc_info=True)
+brain/src/brain/turn/gates.py:1267  decide                             exception    log.exception('gate stack raised; failing open and admitting the turn'
+brain/src/brain/turn/gates.py:1436  _presence                          debug        log.debug('presence gate errored (fail-open)', exc_info=True) ; return
+brain/src/brain/turn/gates.py:1469  _rest                              debug        log.debug('rest gate errored (fail-open)', exc_info=True) ; return Rul
+brain/src/brain/turn/gates.py:1565  _floor                             debug        log.debug('floor gate errored (fail-open)', exc_info=True) ; return Ru
+brain/src/brain/turn/gates.py:1574  _busy                              debug        log.debug('robot_busy lookup failed; treating as idle', exc_info=True)
+brain/src/brain/turn/gates.py:1638  _classify                          debug        log.debug('floor classifier failed soft', exc_info=True) ; return None
+brain/src/brain/turn/gates.py:1672  _exchange_tail                     debug        log.debug('classifier tail read failed', exc_info=True) ; return []
+brain/src/brain/turn/gates.py:1713  on_terminal                        debug        log.debug('gate terminal hook failed', exc_info=True)
+brain/src/brain/turn/gates.py:1756  _record                            debug        log.debug('gate ledger write failed', exc_info=True)
+brain/src/brain/turn/gates.py:1770  _room_seen                         debug        log.debug('room snapshot could not be summarised for the record', exc_
+brain/src/brain/turn/heard.py:282   speaking                           debug        log.debug('the speaking probe for %s failed', session_id, exc_info=Tru
+brain/src/brain/turn/pacing.py:921   request_flush                      exception    log.exception("the speaker's flush hook failed; the wait continues") ;
+brain/src/brain/turn/pacing.py:962   note_head_end                      exception    log.exception("the speaker's head-end hook failed; the hold continues"
+brain/src/brain/turn/pacing.py:834   note_first_audio_sent              exception    log.exception('a first-audio waiter raised; the audio is unaffected')
+brain/src/brain/turn/why.py:526   find_turn_marks_id                 debug        log.debug('turn_marks lookup failed', exc_info=True) ; return None
+brain/src/brain/turn/why.py:555   write_row                          debug        log.debug('the %s ledger row was not stored', row.get('event'), exc_in
+brain/src/brain/voice_admission.py:35    busy                               -silent-     self.read_errors += 1
+brain/src/brain/voice_admission.py:40    busy                               -silent-     self.read_errors += 1 ; return False

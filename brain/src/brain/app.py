@@ -1706,6 +1706,8 @@ class Brain:
                 ),
             ),
             ledger=store_ledger_sink(self.store),
+            # Task 123: `_check_ambient_hold`'s swallowed exception, recorded.
+            swallowed=self._record_swallow,
             # Task 11 Part C: the recall embedder, in this process and behind
             # the same ledger. Built (and loaded) here so no turn pays the
             # 187 ms, and so `/health` can say which one this box got.
@@ -1780,7 +1782,8 @@ class Brain:
             # store, scoped to the day boundary, appended to the stable prefix
             # once each run is terminal. `BRAIN_HISTORY=0` hands it `None` and
             # the prompt is the one task 12 sealed.
-            history=HistorySource(self.store, logger=log) if cfg.history else None,
+            history=(HistorySource(self.store, logger=log, swallowed=self._record_swallow)
+                     if cfg.history else None),
             history_max_blocks=cfg.history_max_blocks,
             history_robot_label=cfg.history_robot_label,
             # Task 14 Part E.2: `spend_down` or `per_turn`, one per process.
@@ -1812,6 +1815,7 @@ class Brain:
             store=self.store,
             gateway=self.gateway,
             clock=clock,
+            swallowed=self._record_swallow,
         )
         # TASK 70 PART A.3, why the gate stack and the `rest` family are built
         # ABOVE `_render_prelude`/`_align` and not below them: `rest` is a tool

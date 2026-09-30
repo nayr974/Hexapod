@@ -1970,10 +1970,44 @@ SWALLOWED_SITE_HISTORY_RESEAL = "history.reseal"
 #: and counts the attempts.
 SWALLOWED_SITE_HISTORY_ROW = "history.reseed_row"
 
+#: TASK 123 (2026-09-30): THE BRAIN'S FIRST CENSUS. perception's AST census
+#: (`bench/113/gx10-2/swallow_census.py`) run over `brain/`: 336 `except
+#: Exception` handlers, 324 swallow, 131 invisible at the deployed INFO level
+#: (71 silent, 60 debug). Every one was read (results 123 and
+#: `bench/123/cloud/`), and these seven were instrumented by perception's
+#: criterion: each swallows, protects a turn or a loop, is invisible, and
+#: DECIDES -- all seven in the direction that keeps work happening, the one
+#: nobody notices.
+#:
+#: `VoiceAdmission.busy`'s two reads. Either raising reads NOT BUSY, so a warm
+#: or an ambient call is admitted over a person speaking. Polled every 50 ms,
+#: so these two write at most one row per site per minute (the rest counted).
+SWALLOWED_SITE_ADMISSION_ONSET = "voice_admission.onset"
+SWALLOWED_SITE_ADMISSION_ENGINE = "voice_admission.engine"
+#: `ModelGateway._check_ambient_hold`: a valve that raises is NOT HELD, so an
+#: ambient call runs while the robot speaks. The one place the yield rule is
+#: enforced for every request.
+SWALLOWED_SITE_AMBIENT_HOLD = "gateway.ambient_hold"
+#: `HistorySource.boundary_seq`: an unreadable `state.day_boundary`. It used to
+#: read 0, which `refresh` took for a new day and RESET the history region --
+#: the day's conversation left the prompt until a restart. It now keeps the
+#: boundary the history already has, and writes this row.
+SWALLOWED_SITE_HISTORY_BOUNDARY = "history.boundary"
+#: `GateStack`'s three fail-open gates. Each ADMITS the turn and records the
+#: ruling `<gate>:fail-open`; the exception itself went to DEBUG, which the
+#: deployed brain does not emit. The ruling says a gate failed, the row says
+#: which exception.
+SWALLOWED_SITE_GATE_PRESENCE = "turn.gate.presence"
+SWALLOWED_SITE_GATE_REST = "turn.gate.rest"
+SWALLOWED_SITE_GATE_FLOOR = "turn.gate.floor"
+
 #: Every slug declared, so a reader can assert it knows all of them.
 SWALLOWED_SITES: frozenset[str] = frozenset({
     SWALLOWED_SITE_PREFIX_WARM, SWALLOWED_SITE_WARM_OUTER,
     SWALLOWED_SITE_HISTORY_RESEAL, SWALLOWED_SITE_HISTORY_ROW,
+    SWALLOWED_SITE_ADMISSION_ONSET, SWALLOWED_SITE_ADMISSION_ENGINE,
+    SWALLOWED_SITE_AMBIENT_HOLD, SWALLOWED_SITE_HISTORY_BOUNDARY,
+    SWALLOWED_SITE_GATE_PRESENCE, SWALLOWED_SITE_GATE_REST, SWALLOWED_SITE_GATE_FLOOR,
 })
 
 #: `json.exc_type`: the exception CLASS NAME, `type(exc).__name__`, and

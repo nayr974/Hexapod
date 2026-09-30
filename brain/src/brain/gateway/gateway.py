@@ -22,14 +22,14 @@ import contextlib
 import json
 import logging
 import time
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
 import httpx
 
-from ..row_keys import system_sha
+from ..row_keys import SWALLOWED_SITE_AMBIENT_HOLD, system_sha
 from .embed import EMBED_DIM, Embedder, default_embedder
 from .errors import (
     AmbientAborted,
@@ -509,8 +509,12 @@ class ModelGateway:
         transport: httpx.AsyncBaseTransport | None = None,
         embedder: Embedder | None = None,
         ambient_hold: Any = None,
+        swallowed: Callable[[str, BaseException], None] | None = None,
     ) -> None:
         self.config = config or GatewayConfig.default()
+        #: Task 123: the brain's swallowed-exception recorder
+        #: (`Brain._record_swallow`), or None for a gateway built outside it.
+        self._swallowed = swallowed
         self.ledger: LedgerSink = ledger if ledger is not None else InMemoryLedger()
         self._transport = transport
         self._clients: dict[str, httpx.AsyncClient] = {}
@@ -637,7 +641,11 @@ class ModelGateway:
         try:
             if not hold.held():
                 return
-        except Exception:  # noqa: BLE001 - a broken valve never stops a call
+        except Exception as exc:  # noqa: BLE001 - a broken valve never stops a call
+            # Task 123: it does, silently, let an ambient call run while the
+            # robot speaks; the row says which exception.
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_AMBIENT_HOLD, exc)
             return
         consumer = str((req.tags or {}).get("consumer") or "ambient")
         reason = str(getattr(hold, "reason", "") or "the robot is speaking")

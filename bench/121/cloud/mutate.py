@@ -57,7 +57,9 @@ MUTANTS = [
 def run() -> int:
     argv = [sys.executable, "-m", "pytest", "-p", "no:randomly", "-rA", *SUITES]
     out = subprocess.run(argv, capture_output=True, text=True).stdout
-    return len(re.findall(r"^(FAILED|ERROR) ", out, re.M))
+    # A TEST verdict, `FAILED path::name` or `ERROR path::name`; never a bare
+    # `^ERROR `, which also matches a captured log line (`ERROR    brain.app:`).
+    return len(re.findall(r"^(FAILED|ERROR) \S+::", out, re.M))
 
 
 def drop_pyc(path: pathlib.Path) -> None:
