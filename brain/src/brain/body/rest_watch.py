@@ -304,6 +304,12 @@ class RestWatcher:
                 "sent": bool(sent),
                 "tau_s": self._tau_s(),
                 "mode": getattr(self.rest.config, "rest_mode", None),
+                #: A6 (`BRAIN_REST_CIRCADIAN`), so the curve leaves evidence:
+                #: the divisor on tau this tick (knob off: 1.0, or
+                #: `rest_night_mult` inside quiet hours) and what a wake would
+                #: lift W to (knob off: 1.0).
+                "tau_mult": self._rest_read("tau_mult"),
+                "wake_ceiling": self._rest_read("wake_ceiling"),
             })
             self.rows += 1
         except Exception:  # noqa: BLE001 - the instrument never stops the robot
@@ -313,6 +319,12 @@ class RestWatcher:
         try:
             return round(float(self.rest.tau_s()), 1)
         except Exception:  # noqa: BLE001
+            return None
+
+    def _rest_read(self, name: str) -> float | None:
+        try:
+            return round(float(getattr(self.rest, name)()), 4)
+        except Exception:  # noqa: BLE001 - the instrument never stops the robot
             return None
 
     def _fault(self, where: str) -> None:
