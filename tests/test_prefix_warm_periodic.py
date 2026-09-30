@@ -810,5 +810,10 @@ async def test_the_real_warm_stamps_the_field_the_interval_guard_reads():
     open_mic()
     brain.engine = FakeEngine()
     assert loop.hold() == HELD_INTERVAL
-    clock.advance(120.0)
+    # Past the boundary, never ON it: this clock starts at the REAL
+    # `time.monotonic()`, and `(a + 120.0) - a` is one ulp short of 120.0 for
+    # about a quarter of the values in [904, 1024) (the sum crosses 1024), so
+    # an exact 120.0 read "within the interval" on a process whose clock sat
+    # there (task 118's receipt; reproduced by pinning the clock at 957.939).
+    clock.advance(120.0 + 1e-6)
     assert loop.hold() is None

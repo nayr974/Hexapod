@@ -1359,6 +1359,19 @@ function unitsTable(units, opts) {
       unitBtn("start", u), unitBtn("stop", u), unitBtn("restart", u)));
   });
 }
+//: TASK 118: the engines the brain talks to, as READINGS: where each answers
+//: (`host`: gx10-2, or the container's loopback port) and whether its /health
+//: did. No buttons: none of them is a unit this box's systemctl can act on.
+function enginesTable(engines) {
+  return table(["engine", "host", "health", "ms"], engines || [], (e, c) => {
+    if (c === "engine") return el("td", null, el("strong", null, e.name));
+    if (c === "host") return el("td", { class: "mono dim" }, e.host || "-");
+    if (c === "health") return el("td", null, e.health
+      ? badge(e.health.ok ? "200" : (e.health.status || e.health.error || "down"), e.health.ok ? "ok" : "bad")
+      : el("span", { class: "dim2" }, "not probed"));
+    return el("td", { class: "mono dim" }, e.health ? ms(e.health.ms) : "-");
+  });
+}
 function brainTiles(h) {
   return el("div", { class: "tiles" },
     tile("status", h.status, h.status === "ok" ? "ok" : "warn"),
@@ -3595,7 +3608,7 @@ VIEWS.push({ id: "overview", mode: "live", label: "Overview", render(root) {
     $("#c-session").textContent = "session " + ((h.brain && h.brain.session_id) || "-");
 
     fill(top, brainTiles(h));
-    fill(units, unitsTable(h.units));
+    fill(units, unitsTable(h.units), el("h3", null, "engines"), enginesTable(h.engines));
 
     const ints = (h.integrations || {}).integrations || [];
     const creds = (h.integrations || {}).credentials || {};
@@ -4465,7 +4478,7 @@ function readEditor(k, node) {
 
 // ------------------------------------------------------------------- 5. HEALTH
 VIEWS.push({ id: "health", mode: "settings", label: "Health", render(root) {
-  const top = card("Health"), engines = card("Engines"), rest = card("Brain"), raw = card("Raw");
+  const top = card("Health"), engines = card("Units and engines"), rest = card("Brain"), raw = card("Raw");
   root.appendChild(top); root.appendChild(engines);
   root.appendChild(el("div", { class: "grid" }, rest)); root.appendChild(raw);
   const load = async force => {
@@ -4479,21 +4492,19 @@ VIEWS.push({ id: "health", mode: "settings", label: "Health", render(root) {
         el("span", { class: "note" }, "the unit probes are cached 3 s; ?force=1 bypasses it")),
       brainTiles(h));
 
-    fill(engines, el("div", { class: "grid" }, (h.units || []).map(u =>
+    //: TASK 118: this box's units, then the engines the brain uses, each with
+    //: what its /health answered. The engines are not this box's units: Tier B,
+    //: TTS and STT run on gx10-2 and Tier A is a container.
+    fill(engines, unitsTable(h.units), el("div", { class: "grid" }, (h.engines || []).map(e =>
       el("section", { class: "card", style: "background:var(--panel2)" },
-        el("h2", null, u.name + " — " + u.unit),
-        el("div", { class: "row", style: "margin-bottom:.4rem" },
-          badge(u.state || "?", u.state === "active" ? "ok" : u.state === "failed" ? "bad" : "warn"),
-          badge(u.sub_state || "-"), badge("pid " + num(u.main_pid)),
-          badge("restarts " + num(u.restarts)), badge(u.enabled || "-"),
-          u.since ? el("span", { class: "dim" }, ago(u.since)) : null),
-        u.health
+        el("h2", null, e.name + " — " + (e.host || "?")),
+        e.health
           ? el("div", null,
-              el("p", { class: "note mono" }, u.health.url + " → " +
-                (u.health.ok ? u.health.status + " in " + ms(u.health.ms) : (u.health.error || u.health.status))),
-              el("pre", null, u.health.body === null || u.health.body === undefined
-                ? "(no body — vLLM's /health answers 200 empty)" : j(u.health.body)))
-          : el("p", { class: "note" }, "no loopback probe: this is the process serving the console; its health body is the Brain panel below")))));
+              el("p", { class: "note mono" }, e.health.url + " → " +
+                (e.health.ok ? e.health.status + " in " + ms(e.health.ms) : (e.health.error || e.health.status))),
+              el("pre", null, e.health.body === null || e.health.body === undefined
+                ? "(no body — vLLM's /health answers 200 empty)" : j(e.health.body)))
+          : el("p", { class: "note" }, "not probed yet")))));
 
     fill(rest,
       el("div", { class: "grid" },

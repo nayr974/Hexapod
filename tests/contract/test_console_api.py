@@ -595,14 +595,22 @@ def test_health_covers_the_brain_the_units_the_store_and_the_integrations(
         "store_socket": None,
         "store_socket_up": False,
     }
+    # TASK 118: the UNITS are this box's (perception and the brain); the
+    # engines are readings of the addresses the brain uses, two of them on
+    # gx10-2 and one a container, and none of them is asked of systemctl here.
     units = {unit["name"]: unit for unit in body["units"]}
-    assert set(units) == {"tier_a", "tier_b", "tts", "stt", "brain"}
-    assert units["tier_a"]["state"] == "active" and units["tier_a"]["main_pid"] == 4242
-    assert units["tier_a"]["health"]["ok"] is True
+    assert set(units) == {"perception", "brain"}
+    assert units["perception"]["state"] == "active" and units["perception"]["main_pid"] == 4242
     assert units["brain"]["health"] is None  # this process; no HTTP call to itself
+    engines = {e["name"]: e for e in body["engines"]}
+    assert set(engines) == {"tier_a", "tier_b", "tts", "stt"}
+    assert all(e["health"]["ok"] is True for e in engines.values())
+    assert engines["stt"]["url"] == "http://127.0.0.1:18801/health", "ws:// is read as http"
     assert body["events"]["ring"] == 1000
-    # Every unit is asked for with one `systemctl --user show`.
-    assert [call[0] for call in systemctl.calls] == ["show"] * 5
+    # Every unit is asked for with one `systemctl --user show`, and only units.
+    assert [call[0] for call in systemctl.calls] == ["show"] * 2
+    assert not any("tier-a-vllm" in " ".join(c) or "tts-qwen3" in " ".join(c)
+                   for c in systemctl.calls)
 
 
 def test_the_health_object_is_cached_for_a_few_seconds(client, systemctl: StubSystemctl) -> None:
@@ -611,7 +619,7 @@ def test_the_health_object_is_cached_for_a_few_seconds(client, systemctl: StubSy
     client.get("/api/health", headers=auth())
     assert len(systemctl.calls) == first, "the second call re-forked systemctl"
     client.get("/api/health?force=1", headers=auth())
-    assert len(systemctl.calls) == first + 5
+    assert len(systemctl.calls) == first + 2
 
 
 def test_parse_show_and_unit_state() -> None:
@@ -912,9 +920,14 @@ def test_robot_beeps_is_ledgered_like_every_other_robot_action(
 def test_robot_unit_actions_go_to_systemctl_user_and_never_run_live(
     client, systemctl: StubSystemctl
 ) -> None:
-    response = client.post("/api/robot/restart", headers=auth(), json={"unit": "tts"})
+    response = client.post("/api/robot/restart", headers=auth(), json={"unit": "perception"})
     assert response.status_code == 200
-    assert ["restart", "tts-qwen3-vc.service"] in systemctl.calls
+    assert ["restart", "perception.service"] in systemctl.calls
+    # TASK 118: the speech units run on gx10-2; this box's systemctl cannot
+    # act on them, so the console refuses rather than act on nothing.
+    for gone in ("tts", "stt", "tier_b", "tier_a"):
+        assert client.post("/api/robot/restart", headers=auth(),
+                           json={"unit": gone}).status_code == 422, gone
     assert response.json()["rc"] == 0
     # an unknown unit, a missing unit, and the unit serving this request
     assert client.post("/api/robot/start", headers=auth(), json={}).status_code == 422
@@ -953,13 +966,7 @@ def test_robot_deploy_says_what_to_run_instead(client) -> None:
 def test_an_unknown_robot_action_is_404(client) -> None:
     assert client.post("/api/robot/dance", headers=auth(), json={}).status_code == 404
     assert set(ROBOT_ACTIONS) >= {"start", "stop", "deploy", "volume", "mute", "unmute"}
-    assert set(UNIT_ALIASES.values()) == {
-        "tier-a-vllm.service",
-        "tier-b-vllm.service",
-        "tts-qwen3-vc.service",
-        "stt-nemo-speech.service",
-        "brain.service",
-    }
+    assert set(UNIT_ALIASES.values()) == {"perception.service", "brain.service"}
 
 
 # ------------------------------------------------------- voice, stt, speakers
@@ -1945,3 +1952,24 @@ def test_the_consoles_own_faces_reads_are_not_counted_as_the_robots(app, client)
     assert total() == before, "a console read was counted as the robot's"
     client.get("/api/perception/faces.json", headers=auth())
     assert total() == before + 1, "the robot's read was not counted"
+
+
+def test_the_engines_are_probed_where_the_brain_actually_talks_to_them() -> None:
+    """TASK 118. The probe addresses come from the running config, so gx10-1's
+    page reads Tier A on the container's port and the speech engines on gx10-2,
+    where the table used to probe loopback ports nothing listened on."""
+    from types import SimpleNamespace
+
+    from brain.console.health import ENGINES, engines_from, health_url
+
+    brain = SimpleNamespace(config=SimpleNamespace(
+        tier_a_url="http://127.0.0.1:18300", tier_b_url="http://10.0.0.46:8004/v1",
+        voice=SimpleNamespace(tts_url="http://10.0.0.46:8013",
+                              stt_url="ws://10.0.0.46:18801/v1/realtime")))
+    got = {e["name"]: health_url(e["url"]) for e in engines_from(brain)}
+    assert got == {"tier_a": "http://127.0.0.1:18300/health",
+                   "tier_b": "http://10.0.0.46:8004/health",
+                   "tts": "http://10.0.0.46:8013/health",
+                   "stt": "http://10.0.0.46:18801/health"}
+    # A brain with no config (a test, a bare mount) falls back to the defaults.
+    assert engines_from(None) == ENGINES

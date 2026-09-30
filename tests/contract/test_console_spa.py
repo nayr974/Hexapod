@@ -509,6 +509,21 @@ def test_the_controls_and_the_schedules_live_in_settings_and_nowhere_else(
     assert "/api/jobs" in jobs
 
 
+def test_the_engines_are_readings_beside_the_units_never_buttons(script: str) -> None:
+    """Task 118: `/api/health` splits this box's units from the engines the
+    brain talks to (Tier B, TTS and STT on gx10-2; Tier A a container). The
+    overview and Health both read `h.engines`, and no engine is offered a
+    systemctl button: the console's user manager has none of them."""
+    engines = script.split("function enginesTable(", 1)[1].split("\n}\n", 1)[0]
+    assert "unitBtn(" not in engines and "/api/robot/" not in engines
+    assert "e.host" in engines and "e.health.ok" in engines
+    assert script.count("function enginesTable(") == 1
+    wall = script.split('id: "overview", mode: "live"', 1)[1].split("VIEWS.push(", 1)[0]
+    assert "enginesTable(h.engines)" in wall
+    health = script.split('id: "health", mode: "settings"', 1)[1].split("VIEWS.push(", 1)[0]
+    assert "h.engines" in health and "unitBtn(" not in health
+
+
 def test_every_list_panel_reads_the_array_key_its_route_actually_returns(
     script: str, client: Any,
 ) -> None:

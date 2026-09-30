@@ -69,7 +69,11 @@ One of each, since task 117:
 - **a camera picture**: the camera strip (frame plus face boxes), used by
   Perceive › Camera and World › Room;
 - **a units table**: `unitsTable()` on Overview, and on Robot with the
-  start / stop / restart buttons;
+  start / stop / restart buttons. It lists this box's own units only
+  (perception, brain);
+- **an engines table**: `enginesTable()` on Overview, with probe bodies on
+  Health. Tier A, Tier B, TTS and STT are read at the addresses the brain's
+  config names, and have no buttons (task 118);
 - **a mute and volume**: the top bar;
 - **a poller shape**: `every()`. Every view's interval goes through it, so the
   Pause button and a hidden tab stop all of them.

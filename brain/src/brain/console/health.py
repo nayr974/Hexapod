@@ -1,4 +1,4 @@
-"""`GET /api/health`: the brain, the five units, the store, perception, tools.
+"""`GET /api/health`: the brain, this box's units, the engines, the store, tools.
 
 `docs/contracts/console-api.md`: "brain, each engine's `/health`, store,
 perception socket, integrations' reachability, uptime, versions", and the task
@@ -35,6 +35,7 @@ import shutil
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 from ..row_keys import (
     HEALTH_GATES,
@@ -74,18 +75,57 @@ SHOW_PROPERTIES = (
     "ActiveEnterTimestamp",
 )
 
-#: The five units of `deploy/`, in start order, with the health endpoint each
-#: one answers on loopback. `brain` is this process: its unit is named so the
-#: console can show whether systemd thinks it is running, and its health body
-#: comes from `Brain.health()` in-process rather than from an HTTP call to
-#: itself.
+#: TASK 118: the `--user` units that run on THIS box, which are the only ones
+#: `systemctl` here can read or act on. The list used to be the five units of
+#: task 13's single-box `deploy/`, and by 2026-09-30 three of them ran on the
+#: other box (Tier B, TTS and STT moved to gx10-2 in tasks 17 and 19) and the
+#: fourth was retired: Tier A serves from the `qwen38-flash` container, not
+#: `tier-a-vllm.service`. So the table showed units that are not here, probed
+#: loopback ports nothing listens on, and offered start / stop / restart on them.
+#: Perception was missing, though it is this box's unit and the wipe stops it.
+#: `brain` is this process; its health body comes from `Brain.health()`.
 UNITS: tuple[dict[str, Any], ...] = (
-    {"name": "tier_a", "unit": "tier-a-vllm.service", "url": "http://127.0.0.1:8000/health"},
-    {"name": "tier_b", "unit": "tier-b-vllm.service", "url": "http://127.0.0.1:8004/health"},
-    {"name": "tts", "unit": "tts-qwen3-vc.service", "url": "http://127.0.0.1:8013/health"},
-    {"name": "stt", "unit": "stt-nemo-speech.service", "url": "http://127.0.0.1:18801/health"},
+    {"name": "perception", "unit": "perception.service", "url": None},
     {"name": "brain", "unit": "brain.service", "url": None},
 )
+
+#: The engines the brain USES, by name, with the fallback addresses the brain's
+#: own defaults give (`app.py:DEFAULT_TIER_*_URL`, `stt.DEFAULT_STT_URL`, the
+#: voice config's TTS default). The live list is built from the running
+#: config by `engines_from(brain)`, so the page probes what the robot talks to
+#: and not what a constant says. Their `/health` answers without a key (the
+#: gx10-2 README's exposure table). An engine is a READING: it runs on the
+#: other box or in a container, and this console has no button for it.
+ENGINES: tuple[dict[str, Any], ...] = (
+    {"name": "tier_a", "url": "http://127.0.0.1:8000"},
+    {"name": "tier_b", "url": "http://127.0.0.1:8004"},
+    {"name": "tts", "url": "http://127.0.0.1:8013"},
+    {"name": "stt", "url": "ws://127.0.0.1:18801/v1/realtime"},
+)
+
+
+def health_url(url: str) -> str:
+    """The engine's `/health`, from the address the brain talks to it on.
+
+    `ws://host:port/v1/realtime` becomes `http://host:port/health`; an http
+    base keeps its scheme and host and drops any path (`/v1`)."""
+    parts = urlsplit(str(url))
+    scheme = {"ws": "http", "wss": "https"}.get(parts.scheme, parts.scheme or "http")
+    return urlunsplit((scheme, parts.netloc, "/health", "", ""))
+
+
+def engines_from(brain: Any) -> tuple[dict[str, Any], ...]:
+    """The four engines from the running brain's config, else `ENGINES`."""
+    cfg = getattr(brain, "config", None)
+    voice = getattr(cfg, "voice", None)
+    found = {
+        "tier_a": getattr(cfg, "tier_a_url", None),
+        "tier_b": getattr(cfg, "tier_b_url", None),
+        "tts": getattr(voice, "tts_url", None),
+        "stt": getattr(voice, "stt_url", None),
+    }
+    return tuple({"name": e["name"], "url": found.get(e["name"]) or e["url"]}
+                 for e in ENGINES)
 
 Runner = Callable[[list[str]], Awaitable[tuple[int, str, str]]]
 Prober = Callable[[str], Awaitable[dict[str, Any]]]
@@ -199,6 +239,7 @@ class HealthMonitor:
         store: Any = None,
         bus: Any = None,
         units: tuple[dict[str, Any], ...] = UNITS,
+        engines: tuple[dict[str, Any], ...] | None = None,
         runner: Runner = run_systemctl,
         prober: Prober = probe_http,
         ttl_s: float = TTL_S,
@@ -210,6 +251,7 @@ class HealthMonitor:
         self.store = store
         self.bus = bus
         self.units = tuple(units)
+        self.engines = tuple(engines) if engines is not None else engines_from(brain)
         self.runner = runner
         self.prober = prober
         self.ttl_s = float(ttl_s)
@@ -220,6 +262,7 @@ class HealthMonitor:
         #: rather than vanishing -- an absent instrument must look absent.
         self.pulls = pulls
         self._cache: list[dict[str, Any]] | None = None
+        self._engines_cache: list[dict[str, Any]] = []
         self._cached_at = -1e9
         self._lock = asyncio.Lock()
         self._last_states: dict[str, str] = {}
@@ -254,6 +297,15 @@ class HealthMonitor:
             out.append(entry)
         return out
 
+    async def _refresh_engines(self) -> list[dict[str, Any]]:
+        """One `/health` per engine, concurrently, so a dead one costs one
+        timeout and not four in a row."""
+        async def one(spec: dict[str, Any]) -> dict[str, Any]:
+            url = health_url(spec["url"])
+            return {"name": spec["name"], "host": urlsplit(url).netloc, "url": url,
+                    "health": await self.prober(url)}
+        return list(await asyncio.gather(*(one(e) for e in self.engines)))
+
     async def units_health(self, *, force: bool = False) -> list[dict[str, Any]]:
         now = self.clock()
         if not force and self._cache is not None and now - self._cached_at < self.ttl_s:
@@ -264,6 +316,7 @@ class HealthMonitor:
                 return self._cache
             try:
                 self._cache = await self._refresh_units()
+                self._engines_cache = await self._refresh_engines()
             except Exception:
                 log.exception("console: refreshing the unit health failed")
                 self._cache = self._cache or []
@@ -286,6 +339,7 @@ class HealthMonitor:
             "versions": self._versions(brain_health, store),
             "brain": brain_health,
             "units": units,
+            "engines": list(self._engines_cache),
             "store": store,
             # The contract's own field name, and the shape of task 12 Part D:
             # `{credentials, integrations}` with no value of any key rendered.
@@ -437,7 +491,10 @@ __all__ = [
     "SHOW_PROPERTIES",
     "SYSTEMCTL_TIMEOUT_S",
     "TTL_S",
+    "ENGINES",
     "UNITS",
+    "engines_from",
+    "health_url",
     "HealthMonitor",
     "parse_show",
     "probe_http",

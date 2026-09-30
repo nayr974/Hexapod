@@ -29,8 +29,11 @@ hot-reload path for a NEW voice: adding one needs
 and, because the unit declares `Requires=tier-b-vllm.service` and barriers on
 Tier B's `/health`, that restart is not free -- roughly 35 s of engine time
 with the chain already up. This module never performs it. It writes the files,
-returns `restart_required`, and leaves the restart to a person or to
-`POST /api/robot/restart` with `{"unit": "tts"}`.
+returns `restart_required`, and leaves the restart to a person. (Task 118:
+this named `POST /api/robot/restart {"unit": "tts"}`, which since the speech
+box moved acts on a box that does not run the unit and now answers 422; the
+unit runs on gx10-2, and results 116 section 3 records that this route writes
+on the wrong box too.)
 
 WHY THE MULTIPART PARSER IS HERE. FastAPI's `File`/`Form` (and Starlette's
 `request.form()`) need `python-multipart`, which this workspace does not
@@ -281,7 +284,7 @@ def clone(
         "restart_required": {
             "unit": TTS_UNIT,
             "command": f"systemctl --user restart {TTS_UNIT}",
-            "route": 'POST /api/robot/restart {"unit": "tts"}',
+            "box": "gx10-2 (deploy/gx10-2/tts-qwen3-vc.service); not this console's",
             "why": (
                 "run_server.py reads /config/voices.json at import and precomputes "
                 "the speaker embeddings on startup; there is no hot-reload for a new voice"

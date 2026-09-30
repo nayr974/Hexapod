@@ -158,18 +158,16 @@ ROBOT_ACTIONS = (
     "app_restart",
 )
 
-#: Which units `start`/`stop`/`restart` may name, by the short name the health
-#: object uses. `brain` is deliberately absent from `stop` and `restart`: this
-#: process serves the console, so stopping it from the console would be a
-#: request that can never answer, and restarting it would drop the SSE stream
-#: that is meant to report the result.
+#: Which units `start`/`stop`/`restart` may name: THIS box's `--user` units
+#: (`health.UNITS`), by the short name the health object uses. TASK 118: this
+#: named Tier A, Tier B, TTS and STT until 2026-09-30, three of which run on
+#: gx10-2 and one of which (`tier-a-vllm.service`) is retired for the
+#: `qwen38-flash` container, so `systemctl --user` here acted on units this box
+#: does not run. `brain` stays so the refusal below can name it: this process
+#: serves the console, so stopping it from the console would be a request that
+#: can never answer.
 UNIT_ALIASES = {
-    "tier_a": "tier-a-vllm.service",
-    "tier-a": "tier-a-vllm.service",
-    "tier_b": "tier-b-vllm.service",
-    "tier-b": "tier-b-vllm.service",
-    "tts": "tts-qwen3-vc.service",
-    "stt": "stt-nemo-speech.service",
+    "perception": "perception.service",
     "brain": "brain.service",
 }
 SELF_UNIT = "brain.service"
