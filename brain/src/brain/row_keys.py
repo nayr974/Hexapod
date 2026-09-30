@@ -214,6 +214,9 @@ __all__ = [
     "OBJECT_ENTER",
     "OBJECT_LEAVE",
     "PERCEPTION_EVENTS",
+    "ATTENTIVE_FLIP_ATTENTIVE",
+    "ATTENTIVE_FLIP_PRIOR_S",
+    "PERSON_ATTENTIVE_FLIP",
     "PERSON_ENTER",
     "PERSON_IDENTITY_RESOLVED",
     "PERSON_KEY_MIGRATED",
@@ -519,6 +522,18 @@ PERSON_KEY_MIGRATED = "person.key_migrated"
 #: NOT in `ROOM_EVENT_TYPES`: this is an instrument, and ROOM.md does not need
 #: a line saying a stranger was minted.
 PERSON_MINTED = "person.minted"
+#: SOCIAL-AUTONOMY A4: one row per TRANSITION of a person's head-pose
+#: `attentive` flag (section 3's median yaw ratio with hysteresis), written by
+#: `people.PeopleModel._attention_flips`. Keys: `key`, `identity`, `pid` (the
+#: sibling person events' three), `attentive` (the NEW value) and
+#: `ATTENTIVE_FLIP_PRIOR_S` (how long the previous value was held, seconds).
+#: No row for a person's first reading (there is no previous state to flip
+#: from) and none on a leave. NOT in `ROOM_EVENT_TYPES`: rules 3 records the
+#: flag flipping "multiple times per minute on a static person", which is why
+#: ROOM.md omits it (`docs/rules/perception.md` section 3).
+PERSON_ATTENTIVE_FLIP = "person.attentive_flip"
+ATTENTIVE_FLIP_ATTENTIVE = "attentive"
+ATTENTIVE_FLIP_PRIOR_S = "prior_s"
 OBJECT_ENTER = "object.enter"
 OBJECT_LEAVE = "object.leave"
 OBJECTS_REHYDRATED = "objects.rehydrated"
@@ -597,6 +612,7 @@ PERCEPTION_EVENTS: frozenset[str] = frozenset({
     APP_RESTART_REQUESTED, APP_RESTART_SUPPRESSED,
     WAKE, RETIRED_WRITE_SUMMARY,
     PERSON_ENTER, PERSON_LEAVE, PERSON_REAPPEAR, PERSON_IDENTITY_RESOLVED,
+    PERSON_ATTENTIVE_FLIP,
     OBJECT_ENTER, OBJECT_LEAVE, OBJECTS_REHYDRATED, SCENE_LIGHTING_CHANGE,
     SEV_EVENT, SEV_DROPPED, SEV_SILENT, SEV_RECOVERED,
     SEV_HELD, SEV_ABORTED, SEV_CALL, SEV_PAUSED, SEV_RESUMED,

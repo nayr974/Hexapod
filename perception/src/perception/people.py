@@ -57,7 +57,13 @@ from .persons import (
     Observation,
     Wake,
 )
+from .row_keys import (
+    ATTENTIVE_FLIP_ATTENTIVE,
+    ATTENTIVE_FLIP_PRIOR_S,
+    PERSON_ATTENTIVE_FLIP,
+)
 from .track import (
+    ATTENTION_MIN_SAMPLES,
     IDENTITY_LINGER_S,
     STATUS_KNOWN,
     STATUS_UNCERTAIN,
@@ -261,6 +267,16 @@ class PersonEntity:
     #: the person is in the room -- and this is the field that keeps that from
     #: meaning "we have never seen this face before".
     was_known_as: str | None = None
+    #: SOCIAL-AUTONOMY A4: the attention state `person.attentive_flip` is
+    #: measured against, and when it began (the tick clock). Deliberately NOT
+    #: `attentive` above, which is the published roster flag and copies the
+    #: track's on every sighting -- including a FRESH track's dataclass
+    #: default `False`, which is no reading at all (`Track._update_attention`
+    #: holds the flag below `ATTENTION_MIN_SAMPLES`). `None` until this person's
+    #: first real reading: a first reading has no previous state, so it sets
+    #: these and emits nothing. Neither is published (`as_dict` is unchanged).
+    attention_state: bool | None = None
+    attention_since: float | None = None
 
     def age_s(self, now: float) -> float:
         """Seconds since the last sighting, **as published**.
@@ -394,6 +410,18 @@ def may_mint_for(status: str) -> bool:
     return status in (STATUS_UNKNOWN_STABLE, STATUS_KNOWN)
 
 
+def attention_read(track: Track) -> bool:
+    """Did `Track._update_attention` compute the flag on this tick?
+
+    It returns early, leaving `attentive` as it was, below
+    `ATTENTION_MIN_SAMPLES` yaws in the window, and `TrackManager.update` runs
+    it after the prune, so the window's length after the update stage IS the
+    answer. On a fresh track the held value is the dataclass default, not a
+    reading (social-autonomy A4).
+    """
+    return len(track.yaws) >= ATTENTION_MIN_SAMPLES
+
+
 def _resolution_evidence(track: Track, old_key: str) -> dict[str, Any]:
     """`person.identity_resolved`'s detail: the claim, and what backs it.
 
@@ -523,6 +551,10 @@ class PeopleModel:
         #    for why that matters to everything else that reads it.
         seen: set[str] = set()
         prior_seen: dict[str, float | None] = {}
+        #: A4: one attention reading per ENTITY per tick, the last sighting's
+        #: (the same last-wins `sight` gives the published flag), keyed by the
+        #: object because a rekey inside `_bind` can change `entity.key`.
+        readings: dict[int, tuple[PersonEntity, bool]] = {}
         for track in tracks:
             if track.misses != 0:
                 continue
@@ -536,6 +568,8 @@ class PeopleModel:
                 continue
             entity.sight(track, now)
             seen.add(entity.key)
+            if attention_read(track):
+                readings[id(entity)] = (entity, bool(track.attentive))
             # TASK 36 PART H.5: THE RE-GREET RULE MEASURES ABSENCE, AND A MAN
             # WITH HIS HAND ON HIS FACE IS NOT ABSENT.
             #
@@ -570,6 +604,9 @@ class PeopleModel:
                 prior_seen.setdefault(name, self.identity_last_seen.get(name))
                 self.identity_last_seen[name] = now
 
+        # 1b. SOCIAL-AUTONOMY A4: `person.attentive_flip`, once per transition.
+        self._attention_flips(readings.values(), now, emitted)
+
         # 2. decay everyone who was not seen (rules 1, "Linear decay, people").
         for entity in self.entities.values():
             if entity.key not in seen and dt > 0:
@@ -583,6 +620,50 @@ class PeopleModel:
 
         self.events.extend(emitted)
         return emitted
+
+    # ---- attention -------------------------------------------------------
+
+    @staticmethod
+    def _attention_flips(readings: Iterable[tuple[PersonEntity, bool]],
+                         now: float, emitted: list[Event]) -> None:
+        """SOCIAL-AUTONOMY A4: one `person.attentive_flip` per TRANSITION of a
+        person's head-pose attention, never per tick.
+
+        The row carries the new value and `prior_s`, how long the previous
+        value was held -- the design's "a look" opening is "to true after
+        >= 10 s not attentive", so the consumer needs the prior state's length
+        and cannot rebuild it from flips it may not have seen.
+
+        THREE NON-EVENTS, DECIDED HERE:
+          * a person's FIRST reading sets the state and emits nothing. There is
+            no previous state, and the tracker's own `attentive_flip`
+            (`TrackManager.update`) cannot be used for this reason: it compares
+            against the dataclass default `False`, so every track whose first
+            median says attentive reports a flip out of nothing.
+          * a sighting from a track whose attention was not computed this tick
+            (fewer than `ATTENTION_MIN_SAMPLES` yaws in its window; a new track
+            taking over a live row) is not a reading and changes nothing.
+          * a person who is not sighted gives no reading, and a leave deletes
+            the row, so a departure never emits a flip.
+
+        `prior_s` for the first flip is measured from the first reading, which
+        comes after the admission floor, so it is a LOWER bound on the time the
+        state really held -- conservative for a ">= N s" rule.
+        """
+        for entity, attentive in readings:
+            if entity.attention_state is None or entity.attention_since is None:
+                entity.attention_state = attentive
+                entity.attention_since = now
+                continue
+            if attentive == entity.attention_state:
+                continue
+            emitted.append(Event(
+                PERSON_ATTENTIVE_FLIP, now, entity.key,
+                identity=entity.identity, pid=entity.pid,
+                detail={ATTENTIVE_FLIP_ATTENTIVE: attentive,
+                        ATTENTIVE_FLIP_PRIOR_S: round(now - entity.attention_since, 3)}))
+            entity.attention_state = attentive
+            entity.attention_since = now
 
     # ---- keying and migration -------------------------------------------
 
