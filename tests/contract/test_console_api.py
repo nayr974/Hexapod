@@ -87,6 +87,10 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     ("POST", "/api/voice/clone"),
     ("PUT", "/api/voice/settings"),
     ("PUT", "/api/stt/substitutions"),
+    # Task 116: the STT table's read, and the danger ops' wipe.
+    ("GET", "/api/stt/substitutions"),
+    ("POST", "/api/danger/wipe"),
+    ("GET", "/api/danger/wipe"),
     ("POST", "/api/speakers/{id}/relabel"),
     ("POST", "/api/session/reset"),
     # Task 114 Part D: the chat panel's send (Ryan, 2026-09-29).
@@ -1051,25 +1055,87 @@ def test_voice_settings_are_stored_as_knobs(client, seeded: Store) -> None:
     ).status_code == 422
 
 
-def test_stt_substitutions_replace_the_table_and_are_validated(client, seeded: Store) -> None:
+@pytest.fixture
+def stt_rules_restored():
+    """`fixups`'s console rules are process-wide; this file restores them.
+
+    CLAUDE.md: a singleton a test file touches is swapped and restored by that
+    file's own fixture, or a PUT here leaks into `test_fixups.py` in another
+    order.
+    """
+    from brain.turn import fixups
+
+    before = [list(r) for r in fixups.console_rules()]
+    fixups.set_console_rules([])
+    yield fixups
+    fixups.set_console_rules(before)
+
+
+def test_stt_substitutions_replace_the_table_and_go_live(
+    client, seeded: Store, stt_rules_restored
+) -> None:
+    """TASK 116: the table is validated, stored AND applied to the next turn."""
+    fixups = stt_rules_restored
     ok = client.put(
         "/api/stt/substitutions",
         headers=auth(),
-        json={"substitutions": [["Richie", "Reachy"], ["Ritchie", "Reachy"]]},
+        json={"substitutions": [["Jon", "John"], ["Kaylee", "Kayleigh"]]},
     )
-    assert ok.status_code == 200 and ok.json()["count"] == 2
+    assert ok.status_code == 200 and ok.json()["count"] == 2 and ok.json()["applied"] is True
     assert seeded.get("state", "stt_substitutions")["json"]["rules"] == [
-        ["Richie", "Reachy"],
-        ["Ritchie", "Reachy"],
+        ["Jon", "John"],
+        ["Kaylee", "Kayleigh"],
     ]
+    assert fixups.apply("tell jon and richie") == "tell john and reachy"
+    got = client.get("/api/stt/substitutions", headers=auth()).json()
+    assert got["console"] == [["Jon", "John"], ["Kaylee", "Kayleigh"]]
+    assert ["Richie", "Reachy"] in got["builtin"] and "Reachy" in got["wake_names"]
     replaced = client.put(
-        "/api/stt/substitutions", headers=auth(), json={"substitutions": [["a", "b"]]}
+        "/api/stt/substitutions", headers=auth(), json={"substitutions": [["Rob", "Robb"]]}
     )
     assert replaced.json()["count"] == 1
-    assert seeded.get("state", "stt_substitutions")["json"]["rules"] == [["a", "b"]]
-    for bad in ({"substitutions": "nope"}, {"substitutions": [["only"]]},
-                {"substitutions": [[1, 2]]}, {}):
-        assert client.put("/api/stt/substitutions", headers=auth(), json=bad).status_code == 422
+    assert fixups.apply("jon and rob") == "jon and robb", "the old table is gone"
+    # The ledger carries the count and never a rule's words.
+    row = seeded.query("ledger", where={"source": "console"}, order="id desc", limit=1)[0]
+    assert row["json"] == {**row["json"], "event": "stt_substitutions", "count": 1}
+    assert "Robb" not in json.dumps(row["json"])
+
+
+@pytest.mark.parametrize("bad", [
+    {"substitutions": "nope"}, {"substitutions": [["only"]]},
+    {"substitutions": [[1, 2]]}, {},
+    {"substitutions": [["Jo.*", "x"]]},                 # a pattern, not a word
+    {"substitutions": [["Richie", "Rich"]]},            # shadows a built-in
+    {"substitutions": [["Jon", "Jon Smith"]]},          # not idempotent
+    {"substitutions": [["Jon", "a"], ["jon", "b"]]},    # twice
+])
+def test_a_refused_stt_table_stores_and_installs_nothing(
+    client, seeded: Store, stt_rules_restored, bad
+) -> None:
+    fixups = stt_rules_restored
+    fixups.set_console_rules([["Kaylee", "Kayleigh"]])
+    r = client.put("/api/stt/substitutions", headers=auth(), json=bad)
+    assert r.status_code == 422, r.text
+    assert seeded.get("state", "stt_substitutions") is None
+    assert fixups.console_rules() == (("Kaylee", "Kayleigh"),)
+
+
+def test_a_stored_stt_table_is_live_from_the_next_boot(tmp_path, stt_rules_restored) -> None:
+    """The console mounts inside the brain, so a mount is a boot: the stored
+    table is installed then, and a table the rules refuse is not."""
+    from brain.console import mount_console
+    from fastapi import FastAPI
+
+    fixups = stt_rules_restored
+    with Store.open(tmp_path / "boot.db") as store:
+        store.set("state", "stt_substitutions", {"json": {"rules": [["Jon", "John"]]}},
+                  writer="brain.console")
+        mount_console(FastAPI(), store=store, token="t", serve_static=False, seed_knobs=False)
+        assert fixups.console_rules() == (("Jon", "John"),)
+        store.set("state", "stt_substitutions", {"json": {"rules": [["J.*", "x"]]}},
+                  writer="brain.console")
+        mount_console(FastAPI(), store=store, token="t", serve_static=False, seed_knobs=False)
+        assert fixups.console_rules() == (("Jon", "John"),), "a refused table replaced a good one"
 
 
 def test_speaker_relabel_updates_the_binding_and_emits_the_frame(
@@ -1182,23 +1248,19 @@ def test_session_reset_runs_the_day_boundary_and_tells_the_robot(
     ("method", "path"),
     [
         ("GET", "/api/perception/frame?source=body"),
-        ("GET", "/api/perception/gallery?person=ryan"),
-        ("POST", "/api/perception/enroll"),
     ],
 )
 def test_the_perception_proxies_answer_the_unavailable_shape(client, method, path) -> None:
     """Task 13 Part A difference 6, narrowed by task 33 Part C.
 
-    This list was five paths. Two of them are built now (`room` and
-    `frame?source=head`, `tests/contract/test_console_perception_views.py`), so
-    they are not asserted 503 here any more -- a test that demanded the stub
-    would be a test against the thing being built. The three below are still
-    503 and each for its own recorded reason:
+    This list was five paths. Two were built by task 33 (`room` and
+    `frame?source=head`, `tests/contract/test_console_perception_views.py`)
+    and two by task 116 (`gallery` and `enroll`,
+    `tests/contract/test_console_people.py`), so they are not asserted 503 here
+    any more -- a test that demanded the stub would be a test against the thing
+    being built. The one below is still 503 for its recorded reason:
 
-      * `frame?source=body` -- there is one camera, on the head link;
-      * `gallery` -- no face crop is stored anywhere, and persisting face
-        images is a Phase 7 decision;
-      * `enroll` -- Part C is read-only and `enrolled_by='console'` is Phase 7.
+      * `frame?source=body` -- there is one camera, on the head link.
 
     `phase: 4` is still what the shape carries: `_perception_unavailable` is
     one shape for every refusal and the two Phase 7 reasons ride in `why`.

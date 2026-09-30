@@ -157,8 +157,122 @@ def _written_for_match(match: re.Match[str]) -> str:
     return _match_case(heard, _WRITTEN_FOR[heard.lower()])
 
 
+# ---------------------------------------------------------------------------
+# TASK 116: THE CONSOLE'S RULES, beside the eight above and never instead of
+# them. `PUT /api/stt/substitutions` has stored a table in
+# `state.stt_substitutions` since task 13 and nothing read it (the route's own
+# note said "this brain has no STT substitution service", written before this
+# module existed). They are applied HERE, in the same one call at ingest,
+# AFTER the built-ins, with the built-ins' semantics exactly: a literal whole
+# word or phrase, any case, the replacement wearing the case it was heard in.
+#
+# Three things a console rule cannot do, each refused at compile time:
+#   * be a pattern -- the heard side is words (letters, digits, apostrophes,
+#     hyphens and single spaces), never regex source, because `cc0bd41`
+#     priced fuzzy matching and rejected it;
+#   * shadow a built-in (`Richie` is Ryan's ruled table's; editing it is a
+#     code change with his words beside it, not a console row);
+#   * break idempotence -- no replacement may contain any rule's heard word,
+#     so applying the whole set twice changes nothing, as `fix_turn` promises.
+#
+# And one thing it does not do: a console rule is NOT a wake name. `WAKE_NAMES`
+# is derived from `FIXUPS` alone. A console rule whose replacement is "Reachy"
+# puts the wake word into the text, which the gates then read like any other
+# "Reachy" -- that is the rule working, and it is said on the console page.
+# ---------------------------------------------------------------------------
+
+#: At most this many console rules, and this long a side. A house's
+#: mishearings are a handful; a thousand-rule table is a mistake being made.
+CONSOLE_RULES_MAX = 64
+CONSOLE_SIDE_MAX = 40
+
+_WORDS_RE = re.compile(r"[^\W_][\w'\-]*(?: [^\W_][\w'\-]*)*")
+
+
+@dataclasses.dataclass(frozen=True)
+class _Compiled:
+    rules: tuple[tuple[str, str], ...] = ()
+    written_for: tuple[tuple[str, str], ...] = ()
+    pattern: re.Pattern[str] | None = None
+
+
+_console = _Compiled()
+
+
+def compile_console_rules(rules: object) -> _Compiled:
+    """Validate `[[heard, written], ...]` and build its one alternation.
+
+    Raises `ValueError` with the reason, which the console route returns as a
+    422 before anything is stored.
+    """
+    if not isinstance(rules, (list, tuple)):
+        raise ValueError("the rules are a list of [heard, written] pairs")
+    if len(rules) > CONSOLE_RULES_MAX:
+        raise ValueError(f"at most {CONSOLE_RULES_MAX} rules")
+    builtin = {h.lower() for h in FIXUPS}
+    pairs: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for i, rule in enumerate(rules):
+        if not (isinstance(rule, (list, tuple)) and len(rule) == 2
+                and all(isinstance(x, str) for x in rule)):
+            raise ValueError(f"rule {i} is not a [heard, written] pair of strings")
+        heard_s = " ".join(rule[0].split())
+        written = " ".join(rule[1].split())
+        for side, value in (("heard", heard_s), ("written", written)):
+            if not value or len(value) > CONSOLE_SIDE_MAX or not _WORDS_RE.fullmatch(value):
+                raise ValueError(
+                    f"rule {i}: {side} {value!r} must be 1 to {CONSOLE_SIDE_MAX} "
+                    "characters of words (letters, digits, apostrophes, hyphens, "
+                    "single spaces), never a pattern")
+        key = heard_s.lower()
+        if key in builtin:
+            raise ValueError(f"rule {i}: {heard_s!r} is one of the built-in rules")
+        if key in seen:
+            raise ValueError(f"rule {i}: {heard_s!r} appears twice")
+        seen.add(key)
+        pairs.append((heard_s, written))
+    every_heard = [h for h, _w in pairs] + list(FIXUPS)
+    if pairs:
+        probe = re.compile(
+            r"\b(?:" + "|".join(re.escape(h) for h in every_heard) + r")\b", re.IGNORECASE)
+        for i, (_h, written) in enumerate(pairs):
+            if probe.search(written):
+                raise ValueError(
+                    f"rule {i}: the replacement {written!r} contains a heard word, so "
+                    "applying the rules twice would change the text again")
+    if not pairs:
+        return _Compiled()
+    # Longest first, so "Rich Ard" wins over "Rich" when both are rules.
+    ordered = sorted(pairs, key=lambda p: -len(p[0]))
+    return _Compiled(
+        rules=tuple(pairs),
+        written_for=tuple((h.lower(), w) for h, w in pairs),
+        pattern=re.compile(
+            r"\b(?:" + "|".join(re.escape(h) for h, _w in ordered) + r")\b", re.IGNORECASE),
+    )
+
+
+def set_console_rules(rules: object) -> tuple[tuple[str, str], ...]:
+    """Validate and install the console's rules for this process. Returns them.
+
+    A process-wide value, so a test that installs rules restores `[]` in its
+    own fixture (CLAUDE.md: a singleton a test file touches is swapped and
+    restored by that file). Raises `ValueError` and installs NOTHING on a bad
+    table: the previous rules stay live.
+    """
+    global _console
+    compiled = compile_console_rules(rules)
+    _console = compiled
+    return compiled.rules
+
+
+def console_rules() -> tuple[tuple[str, str], ...]:
+    """The console rules this process is applying now."""
+    return _console.rules
+
+
 def apply(text: str) -> str:
-    """Every rule applied to `text` -- seven to `Reachy`, one to `Sidney`.
+    """Every rule applied to `text`: the eight built-ins, then the console's.
 
     Whole words only, any case, and a no-op (the same object) when nothing
     matches -- which is 98.3% of turns (`docs/results/45-name-fixups.md`,
@@ -166,7 +280,13 @@ def apply(text: str) -> str:
     """
     if not text:
         return text
-    return _PATTERN.sub(_written_for_match, text)
+    out = _PATTERN.sub(_written_for_match, text)
+    extra = _console
+    if extra.pattern is not None:
+        table = dict(extra.written_for)
+        out = extra.pattern.sub(
+            lambda m: _match_case(m.group(0), table[m.group(0).lower()]), out)
+    return out
 
 
 @dataclasses.dataclass(frozen=True)
@@ -223,6 +343,11 @@ def fix_turn(turn: object) -> bool:
 
 __all__ = [
     "CANONICAL_NAME",
+    "CONSOLE_RULES_MAX",
+    "CONSOLE_SIDE_MAX",
+    "compile_console_rules",
+    "console_rules",
+    "set_console_rules",
     "FIXUPS",
     "MISHEARD_AS_REACHY",
     "WAKE_NAMES",

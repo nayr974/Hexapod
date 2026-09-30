@@ -137,6 +137,22 @@ def mount_console(
             ", ".join(added) or "-",
         )
 
+    # TASK 116: the console's STT rules, live from boot. Only a STORED table is
+    # installed (a store with no row leaves the process's rules as they are),
+    # and a table stored before task 116 that the stricter rules refuse is
+    # logged and NOT installed: the eight built-ins go on working either way.
+    with contextlib.suppress(Exception):
+        row = store.get("state", "stt_substitutions")
+        stored = ((row or {}).get("json") or {}).get("rules") if row else None
+        if stored is not None:
+            from ..turn import fixups
+
+            try:
+                live = fixups.set_console_rules(stored)
+                log.info("console: %d STT rule(s) from state.stt_substitutions", len(live))
+            except ValueError as exc:
+                log.warning("console: state.stt_substitutions not applied: %s", exc)
+
     # The `turn`, `job`, `knob` and `integration` events of the contract's
     # table. Registered for those four tables only, so no other write pays for
     # it -- `ledger` in particular, which takes tens of rows per turn.

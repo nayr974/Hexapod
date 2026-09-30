@@ -114,35 +114,34 @@ CONTRACT_PATHS = {
     "/api/prompt/{}",
     # Task 114 Part D: the chat panel's one write.
     "/api/message",
+    # Task 116: the danger ops' wipe (plan, confirm, verdict).
+    "/api/danger/wipe",
 }
 
-#: The five views `REWRITE-PLAN.md` 6.5 lists, in its order, then task 23's four
-#: history views, then the Phase 7 placeholder.
-#:
-#: The four in the middle ARE 6.5's history views. Task 13 built the console
-#: with them named in the "Not yet" card and routed to Phase 7; `REWRITE-PLAN.md`
-#: section 7 then made them half of the Phase 3 gate — "mood and route behaviour
-#: is judged by Ryan from the console's history views" — so task 23 built them
-#: and the "Not yet" card no longer names them.
+#: Every view, in the order the file pushes them (task 117 grouped the file by
+#: mode: Home, then Live, then Settings). Task 23's four history views are
+#: `REWRITE-PLAN.md` 6.5's; section 7 made them half of the Phase 3 gate ("mood
+#: and route behaviour is judged by Ryan from the console's history views").
+#: The Phase 7 "Not yet" placeholder was retired by task 117.
 VIEW_IDS = (
     # Task 112 Part C.1: Home is the organism and the landing page, so the map
     # is the first view in the list as well as the first mode.
     "home",
-    # Task 98's Prompt view sits beside Live, where a person looking at what the
-    # robot just did looks for what it was told.
-    "overview", "live", "prompt", "ledgers",
-    # Task 112 C.2: Jobs and Robot moved into Settings so the controls and the
-    # schedules are in ONE place. Jobs came out of the Ledgers view and Robot
-    # out of the Overview wall's unit rows and the card beside them; both
-    # unchanged in content.
-    "robot", "jobs",
-    "knobs", "health",
+    # Task 117: the pages that are a domain's own (`nav: false`), in the Home
+    # section of the file: the mind's four history views (task 23) and the two
+    # perception views (task 33 Part C). The room and the fault line are pages;
+    # a person is the World person page, not a view of its own.
     "affect", "route", "nights", "speech",
-    # Task 33 Part C: Phase 4's "the console's perception views". The room and
-    # the fault line are pages; a person is reached from the room page and
-    # rendered in place, so it is not a nav entry of its own.
     "room", "faults",
-    "notyet",
+    # The debugging wall. Task 98's Prompt view sits beside Live, where a
+    # person looking at what the robot just did looks for what it was told.
+    "overview", "live", "prompt", "ledgers",
+    # Settings. Task 112 C.2 moved Jobs and Robot here so the controls and the
+    # schedules are in ONE place; task 116 added the four pages "Not yet" named.
+    "robot",
+    "people", "voice", "hearing", "danger",
+    "jobs",
+    "knobs", "health",
 )
 
 
@@ -492,12 +491,20 @@ def test_the_controls_and_the_schedules_live_in_settings_and_nowhere_else(
     assert "robotPanel(" not in wall, "the wall still has the robot panel"
     assert '"/api/robot/' not in wall
     assert "/api/health" in wall, "the wall lost the unit reading with the controls"
+    # Task 117: ONE units table; the buttons are an option only Robot passes.
+    assert "unitsTable(h.units)" in wall and "actions: true" not in wall
 
     ledgers = view("ledgers", "live")
     assert "/api/jobs" not in ledgers, "the jobs table is still in Ledgers"
 
     robot = view("robot", "settings")
-    assert "unitBtn(" in robot and "robotPanel(" in robot
+    assert "unitsTable(h.units, { actions: true })" in robot and "robotPanel(" in robot
+    table_ = script.split("function unitsTable(", 1)[1].split("\n}\n", 1)[0]
+    assert 'unitBtn("stop", u)' in table_ and "opts.actions" in table_
+    # Task 117: mute and volume are the top bar's alone (Ryan, task 114 Part D).
+    panel = script.split("function robotPanel(", 1)[1].split("\n}\n", 1)[0]
+    assert '"/api/robot/' not in panel and "input" not in panel
+    assert script.count("function unitsTable(") == 1 and script.count("function brainTiles(") == 1
     jobs = view("jobs", "settings")
     assert "/api/jobs" in jobs
 
@@ -651,25 +658,26 @@ def test_an_optional_block_is_never_appended_raw(script: str) -> None:
 
 
 def test_settings_names_what_it_does_not_have(script: str) -> None:
-    """Task 112 C.5. The spec's Settings names backend and danger ops; neither
-    is built, and a switchboard with a missing switch and no note looks like a
-    switchboard with every switch. They are LISTED as absent, with the reason,
-    and the danger-ops reason is that they are Ryan's to want first."""
+    """Task 112 C.5. The spec's Settings names backend and danger ops. Backend
+    is still not built and is LISTED as absent with the reason; danger ops were
+    built by task 116 on Ryan's word (RYAN-DECISIONS 23) on a page of their own,
+    and the Robot page's card now points there instead of wiring them itself."""
     robot = script.split('id: "robot", mode: "settings"', 1)[1].split("VIEWS.push(", 1)[0]
     # The card is APPENDED, as a statement, not merely mentioned: a substring
     # test passes on a card left in a dead branch, which is how the first
     # version of this test scored a hole that was real.
     assert re.search(r'^\s*root\.appendChild\(card\("Not built here"', robot, re.M), (
         "the card is not appended unconditionally")
-    assert "backend" in robot and "danger ops" in robot
-    # Asserted on phrases the source does not split across a `+`: a test that
-    # depends on where a string was wrapped fails on a reflow and says nothing
-    # about the behaviour.
-    assert "deliberately absent" in robot
-    assert "anybody's to build" in robot
-    # and it did not quietly grow one
-    for op in ("/api/session/reset", "/api/robot/deploy"):
-        assert op not in robot, f"{op} is wired into Settings"
+    assert "backend" in robot and "nothing serves or accepts them" in robot
+    assert 'href: "#/danger"' in robot and "RYAN-DECISIONS 23" in robot
+    # and the Robot page did not quietly grow the ops itself
+    for op in ("/api/session/reset", "/api/robot/deploy", "/api/danger/wipe",
+               "/api/robot/app_restart"):
+        assert f'api("{op}' not in robot and f'postJson("{op}' not in robot, (
+            f"{op} is wired into the Robot page")
+    # Task 117: the "Not yet" view's last three items live on this card.
+    for item in ("voice clone upload", "speaker relabel", "deploy"):
+        assert f'dt("{item}")' in robot, item
 
 
 def test_the_rhythm_panel_draws_the_grid_the_writer_keeps(script: str) -> None:
@@ -804,27 +812,47 @@ def test_every_api_path_the_spa_calls_is_a_route_in_the_contract(script: str) ->
         assert _matches_a_contract_route(path), f"{literal} is not a contract route"
 
 
-def test_the_phase_7_views_say_not_yet_and_name_their_routes(script: str) -> None:
-    """"the routes exist and the views show "not yet"" (the brief)."""
-    notyet = script.split('id: "notyet"', 1)[1]
-    # "Galleries and perception frames" became "Face galleries" when task 33
-    # Part C built the frame and the room views and left the gallery a stub for
-    # a reason of its own (no face crop is stored anywhere).
-    for subject in ("Face galleries", "Enrollment", "Voice clone",
-                    "STT substitutions", "Robot control"):
-        assert subject in notyet, subject
-    named = set(re.findall(r'"(?:GET|POST|PUT) (/api/[^"?]*)', notyet))
-    assert named, "the Phase 7 view names no routes"
-    for path in named:
-        assert _matches_a_contract_route(path), f"{path} is not a contract route"
-    # `/api/perception/frame` left this list when task 33 Part C built it: the
-    # Room view shows the thumbnail, so the Not yet card no longer names the
-    # route. `/api/perception/gallery` takes its place, with the reason it is
-    # still a stub written beside it.
-    for expected in ("/api/perception/gallery", "/api/perception/enroll",
-                     "/api/voice/clone", "/api/stt/substitutions",
-                     "/api/session/reset"):
-        assert expected in notyet, expected
+def test_the_not_yet_view_is_retired_and_its_items_are_named_in_settings(script: str) -> None:
+    """Task 117. After task 116 built four of its five items, the Phase 7 "Not
+    yet" view held three lines. They are on Settings › Robot's "Not built here"
+    card, each still naming its route, and the view is gone."""
+    assert 'id: "notyet"' not in script
+    robot = script.split('id: "robot", mode: "settings"', 1)[1].split("VIEWS.push(", 1)[0]
+    for route_ in ("POST /api/voice/clone", "POST /api/speakers/{id}/relabel",
+                   "POST /api/robot/deploy"):
+        assert route_ in robot, route_
+        assert _matches_a_contract_route(route_.split(" ", 1)[1])
+    assert "gx10-2" in robot, "the clone gap does not name the box split"
+    for item in ("voice clone upload", "speaker relabel", "deploy"):
+        assert f'dt("{item}")' in robot, f"the card has no line for {item}"
+
+
+def test_a_domains_page_is_reached_from_the_organism_and_old_links_still_land(
+    script: str,
+) -> None:
+    """Task 117, "prioritise the Organism view where duplication exists". Room,
+    Faults, Affect, Route, Speech and Nights were Live tabs AND the pages of a
+    domain section. They are `nav: false` now: no tab of their own, drawn as
+    their domain's page, and `#/room` resolves to `#/world/room` without the
+    address being rewritten."""
+    pages = ("room", "faults", "affect", "route", "nights", "speech")
+    sections = _domain_sections(script)
+    for vid in pages:
+        pushed = r'VIEWS\.push\(\{ id: "' + vid + r'", mode: "home", nav: false,'
+        assert re.search(pushed, script), vid
+        assert any(f'view: "{vid}"' in src for rows in sections.values() for _, src in rows), vid
+    nav = script.split("function navFor(mode) {", 1)[1].split("\n}", 1)[0]
+    assert "v.nav !== false" in nav
+    home = script.split("function homeOf(v) {", 1)[1].split("\n}", 1)[0]
+    assert "x.sec.view === v.id" in home
+    route_ = script.split("function route() {", 1)[1].split("\n}", 1)[0]
+    assert "const home = homeOf(v);" in route_
+    assert "if (home && home.view) { v = home.view; path = home.path.concat(path); }" in route_
+    # The debugging wall keeps what is only a debugging wall's.
+    live = re.findall(r'VIEWS\.push\(\{ id: "([a-z]+)", mode: "live"', script)
+    assert live == ["overview", "live", "prompt", "ledgers"], live
+    assert 'label: "Organism"' in script
+    assert 'id: "live", mode: "live", label: "Transcript"' in script
 
 
 def test_a_live_robot_action_is_confirmed_before_it_is_sent(script: str) -> None:
@@ -844,23 +872,29 @@ def test_the_bundle_documents_the_two_part_a_differences_it_shows(script: str) -
     """
     assert "software gain in its output" in script
     assert "declared no volume frame" in script
-    assert "no STT substitution service" in script
+    # Task 13's third difference, "no STT substitution service", was retired
+    # by task 116: the brain has applied its built-in fixes since task 45, and
+    # the console's own table is live now. The page says what IS true.
+    assert "no STT substitution service" not in script
+    assert "Edited in code only (brain/turn/fixups.py" in script
 
 
 def test_the_volume_box_shows_the_knobs_own_default_before_it_reads_one(
-    script: str,
+    script: str, source: str,
 ) -> None:
     """A number nobody ever chose is worse than the one the store would use.
 
-    The box used to open at 50, which is neither `robot.volume`'s catalogue
-    default (70) nor anything the store would return; a person who pressed
-    `set` without touching it set the robot to a level the console invented.
+    The Robot page's box used to open at 50, which is neither `robot.volume`'s
+    catalogue default (70) nor anything the store would return. Since task 117
+    the top bar's slider is the only volume control, and it opens at the
+    catalogue's default until the knob is read.
     """
     from brain.console import knobs as knobmod
 
     spec = next(s for s in knobmod.CATALOGUE if s.name == "robot.volume")
-    assert f"max: 100, step: 1, value: {spec.value}" in script
+    assert f'id="vol" type="range" min="0" max="100" step="1" value="{spec.value}"' in source
     assert '/api/state/knobs/robot.volume' in script
+    assert script.count('"/api/robot/volume"') == 1, "a second volume control"
 
 
 def test_the_curiosities_card_takes_the_no_writer_path_before_the_count(
@@ -1098,7 +1132,8 @@ def test_the_stranded_views_are_child_pages_of_their_domains(script: str) -> Non
     """Task 112 left the real detail -- the room, the fault line, the affect
     history, the route, the prompt, the transcript, the day's speech, the
     nights -- as tabs under Live that no domain reached. Each is now the child
-    page of the section that summarises it, and stays under Live as well."""
+    page of the section that summarises it. Task 117 took the six that are not
+    the debugging wall's out of Live's tabs (Prompt and Live stay there too)."""
     homes = {"room": "world", "faults": "perceive", "affect": "feel", "route": "think",
              "prompt": "think", "live": "act", "speech": "act", "nights": "remember"}
     sections = _domain_sections(script)
@@ -1151,16 +1186,44 @@ def test_the_chat_panel_sends_web_turns_and_draws_from_rows(script: str) -> None
     one write is `POST /api/message` with a `client_msg_id`; what it draws is
     the engine's own `turn` rows, deduplicated by id, with a streamed reply
     replaced by its row -- the Live view's rules, which stopped every line being
-    drawn twice (task 51 item 3)."""
+    drawn twice (task 51 item 3), and since task 117 the same code."""
     dock = script.split("const dock = {", 1)[1].split("\n};", 1)[0]
     assert '"/api/message"' in dock and "client_msg_id" in dock
-    assert 'stream.on("turn"' in dock and "this.rows.has(row.id)" in dock
-    assert "this.live.has(row.run_id)" in dock, "a streamed reply is not replaced by its row"
+    assert "transcript(log, { chips: true }).attach()" in dock
+    tx = script.split("function transcript(log, opts) {", 1)[1].split("\n}\n", 1)[0]
+    assert 'stream.on("turn"' in tx and "if (rows.has(row.id)) return;" in tx
+    assert "live.has(row.run_id)" in tx, "a streamed reply is not replaced by its row"
     # A dropped message (no run) says so and leaves nothing waiting for a row.
-    assert "if (!r.run_id)" in dock and "not taken" in dock
+    assert "if (!r.run_id)" in dock and "not taken" in dock and "this.t.unpend(node)" in dock
     # The only persistence is this tab's.
     for name in ("localStorage", "indexedDB", "document.cookie"):
-        assert name not in dock
+        assert name not in dock and name not in tx
+
+
+def test_one_transcript_draws_both_the_panel_and_live(script: str) -> None:
+    """Task 117. The Live view's Transcript pane and the chat panel each had a
+    copy of the task 51 rules; one copy is one place for them to be wrong.
+    Both now construct `transcript()`, and neither draws a turn itself."""
+    live = script.split('id: "live", mode: "live"', 1)[1].split("VIEWS.push(", 1)[0]
+    assert "transcript(turnsBox, { detail: true }).attach()" in live
+    assert "tx.history(" in live and "tx.detach()" in live
+    for own in ("addTurn", 'handlers.turn', "turn: e =>", "assistant_delta: e =>"):
+        assert own not in live, f"the Live view still draws turns itself: {own}"
+    assert script.count("function transcript(") == 1
+    # A frame is never a line: the transcript does not subscribe to `frame`
+    # unless it only draws chips from it.
+    tx = script.split("function transcript(log, opts) {", 1)[1].split("\n}\n", 1)[0]
+    assert 'if (opts.chips) offs.push(stream.on("frame"' in tx
+
+
+def test_every_poll_honours_pause_and_a_hidden_tab(script: str) -> None:
+    """Task 117. Only the shared store honoured the Pause button; six views ran
+    bare `setInterval`s behind a page that said it was paused. Now one helper
+    owns every interval, and it skips while paused or hidden."""
+    helper = script.split("function every(ms, fn) {", 1)[1].split("\n}", 1)[0]
+    assert "!hub.paused && !document.hidden" in helper
+    assert script.count("setInterval(") == 1, "an interval outside every()"
+    assert "setInterval(" in helper
 
 
 def test_the_chat_panel_opens_folded_and_the_gate_hides_it(script: str) -> None:
@@ -1214,3 +1277,79 @@ def test_the_frame_blob_is_allowed_and_nothing_wider(source: str) -> None:
     for directive, srcs in policy.items():
         if directive != "img-src":
             assert "blob:" not in srcs, directive
+
+
+# ------------------------------------------ Task 116: the pages "Not yet" named
+
+
+def _view(script: str, vid: str) -> str:
+    return script.split(f'id: "{vid}", mode: "settings"', 1)[1].split("VIEWS.push(", 1)[0]
+
+
+def test_the_people_page_asks_for_a_picture_only_of_someone_unnamed(script: str) -> None:
+    """The picture rule: a crop exists only for an anonymous pid (task 35 Part
+    D). The page asks for one only through the unnamed half's card, only when
+    the gallery says a crop is on disk, and never for a named person."""
+    people = _view(script, "people")
+    assert '"/api/perception/gallery"' in people
+    named = people.split('fill(named,', 1)[1].split('const grid', 1)[0]
+    assert "mint-crop" not in named and "apiBlob" not in named
+    card = script.split("function strangerCard(", 1)[1].split("\n}\n", 1)[0]
+    assert "p.crop ? mintPicture(p.pid" in card
+    helper = script.split("function mintPicture(", 1)[1].split("\n}\n", 1)[0]
+    assert '"/api/perception/mint-crop"' in helper
+    # The blob URL is released once the picture has decoded (task 117).
+    assert "URL.revokeObjectURL(url)" in helper
+    assert '"/api/perception/enroll"' in card
+    # A robot-name refusal is overridden only after Ryan says so.
+    assert "e.detail.insistable" in card and "confirm(" in card and "send(true)" in card
+
+
+def test_the_hearing_page_writes_the_console_table_and_never_the_builtins(script: str) -> None:
+    hearing = _view(script, "hearing")
+    assert '"/api/stt/substitutions"' in hearing and '"PUT"' in hearing
+    builtin = hearing.split("fill(builtin,", 1)[1].split("const rows", 1)[0]
+    assert "input" not in builtin, "the built-in table is editable on the page"
+    assert "r.console" in hearing
+
+
+def test_the_voice_page_sends_only_what_changed_and_names_the_clone_gap(script: str) -> None:
+    voice = _view(script, "voice")
+    assert '"/api/voice/settings"' in voice and '"PUT"' in voice
+    assert "String(v) !== String(k.value)" in voice
+    assert '"/api/voice/clone"' not in voice.replace("POST /api/voice/clone", ""), (
+        "the page posts to the clone route")
+    assert "gx10-2" in voice
+
+
+def test_the_danger_page_confirms_every_op_and_types_the_wipe(script: str) -> None:
+    danger = _view(script, "danger")
+    # Each op asks first.
+    assert danger.count("confirm(") >= 3
+    # The wipe: a dry run first, then only the typed phrase is sent.
+    assert '{ dry_run: true }' in danger
+    assert '{ confirm: phrase.value.trim() }' in danger
+    assert "p.confirm_phrase" in danger
+    # The app restart: a reply in flight is put to Ryan, and forced only on yes.
+    assert "e.detail.runs" in danger and "restart(true)" in danger
+    assert '"/api/robot/app_restart"' in danger and '"/api/session/reset"' in danger
+    # The daemon wedge's repair line is shown, never run.
+    assert "e.detail.repair" in danger
+
+
+def test_a_person_has_one_page_and_it_is_the_organisms(script: str) -> None:
+    """Task 117, "prioritise the Organism view where duplication exists". The
+    Room view drew its own person page (tiles, bank, wakes, the mint crop)
+    beside World's uniform one. Room now links to `#/world/person/<key>`, and
+    what only Room showed -- the pictures, the wakes, the unconfirmed name --
+    moved to the World page."""
+    room = script.split('id: "room", mode:', 1)[1].split("VIEWS.push(", 1)[0]
+    assert '"#/world/person/" + encodeURIComponent(x.key)' in room
+    for gone in ("showPerson", "cropCard", "/api/perception/person", "/api/perception/frame",
+                 "apiBlob("):
+        assert gone not in room, f"the Room view still has its own {gone}"
+    assert "cameraStrip(" in room, "the Room view draws the frame itself"
+    person = script.split("function personPage(", 1)[1].split("\nfunction ", 1)[0]
+    assert "if (p.pid && !p.name)" in person and 'mintPicture(p.pid, "face")' in person
+    assert 'card("Wakes")' in person and "p.provisional" in person
+    assert script.count('apiBlob("/api/perception/mint-crop"') == 1, "a second crop fetch"

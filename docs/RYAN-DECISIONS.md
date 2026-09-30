@@ -205,6 +205,19 @@ the body NO head commands during the fifteen minutes of phantoms (zero pose
 rows, zero inner-voice runs, rest gaps nowhere near 20 s), and the gaps are
 exact multiples of 20 s, so the motion is a scheduled loop inside the Pi's own
 app, not anything the brain asked for. Whoever builds the fix looks there.
+**Looked for, 2026-09-29 (cloud session, `docs/results/115-phantom-tap-source.md`):**
+- **Not found in our body code.** No fixed 20-second timer exists in it.
+- **The doze "nod" does not match exactly.** It is the only head motion near
+  20 s: a head-up catch every 20.3 s at doze depth 0.93, and 19.7 s at 0.94.
+  It cannot give the exact 20.00 s the robot showed at any depth the brain
+  sends.
+- **The touch gate reopens while the robot's head is still moving** after a
+  quick motion of its own. That is a way its own motion can read as a knock,
+  unproven on the robot.
+- **Three reads on the robot would settle the source.**
+
+None of this changes your choice above. Option (a) removes a pose-only phantom
+whatever moved the head.
 
 ### 21. The robot is muted by that bug right now, and only you can clear it
 **Asked 2026-09-28 12:4xZ.** Phantom tap number 33 left the robot MUTED at
@@ -214,6 +227,30 @@ your console UI clears it. A muted robot looks like a broken one; this one is
 muted by a bug, not by you.
 
 ## Answered
+
+### 23. The console's danger ops: what "wipe" erases and what "redeploy" does
+**Asked 2026-09-29, in the cloud session.** Ryan asked for the console's
+danger ops (reset, redeploy, wipe), which entry 16 had held for his word.
+Two needed his scope:
+
+- "wipe" is irreversible and nothing recorded which memory it means;
+- a "redeploy" button would bypass the publish rule's full test run.
+
+**Ryan, 2026-09-29:** wipe: "Conversation + Mind + Faces + Names, but not any
+settings or config"; redeploy: "Restart the robot app".
+
+**Action (task 116):**
+- **Wipe** runs a dry run first that shows every table and row count it
+  would erase. It then writes a full database backup before the first
+  delete, and runs only on a typed confirmation that carries those counts.
+- **Knobs and settings or config state rows are kept.** The ledger is kept
+  too, as the system's record, and the dry run lists it as kept so the line
+  is visible.
+- **Redeploy** stops and starts the body app on the Pi through the daemon's
+  two-call way back, polling between the calls.
+- Entry 14 (when the Phase 5 reset happens) stays open: the button existing
+  is not the reset happening.
+
 
 ### 22. The console's organism view: a chat panel on every page, and your look
 **Asked 2026-09-29 21:2xZ** (task 114). The organism view is rebuilt the way
