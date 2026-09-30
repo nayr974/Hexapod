@@ -556,3 +556,147 @@ became:
 | No starting numbers, no row names, no baseline | Section 7's starting values; `social.*` events; today's counts |
 | A spoken goodbye on `person.leave` would land on an empty room | The late-signal row in the openings table; risk noted |
 | No backstop against high frequency at low rungs | Refractories and a daily cap, named as backstops |
+
+## 11. Building it on the robot we have: each gap against the real repertoire
+
+Added 2026-09-30 after Ryan asked how the gaps are addressed "given the
+limited abilities of the robot". Everything in this section was read from the
+code in this tree the same day; each row cites its site. The short answer:
+**phases A to E need no new body capability and no new perception model.**
+They compose frames the body already renders and signals perception already
+publishes, plus four small perception changes. Two things the design named
+(laughter and facial expression) cannot be detected on this robot and are
+dropped from the tables above; the design does not depend on them.
+
+### 11.1 What the robot can do (outputs), verified
+
+The brain sends the body twelve frame kinds (`brain/src/brain/body/v2.py`,
+`docs/contracts/body-protocol-v1.md`). The ones the social layers use:
+
+| frame | fields | what moves | used by the brain today |
+|---|---|---|---|
+| `gaze` target / hold / release | `yaw_deg, pitch_deg, ttl_ms` (`v2.py:505-575`) | head yaw and pitch; body yaw follows automatically (`motion/sdk.py:254`, `bodyfollow.py`) | yes, the perception relay at 30 Hz |
+| `look_at` | `yaw_deg, pitch_deg, kind ∈ {person, object, place, raw}, hold_ms` (`v2.py:577`) | a directed turn, 0.5 s turn and 2.5 s hold (`consumer.py:94-95`) | only from the `[LOOK:]` tag in a reply |
+| `emotion` | `tag, intensity 0-1` (`v2.py:640`); eleven tags: sad, excited, surprised, thinking, curious, confused, happy, affectionate, sleepy, focused, angry (`emotion_specs.py:92-434`) | head and antenna pose, and the eye LEDs' colour (`shell/eyes.py:198-210`) | only from the `[EMOTION:]` tag in a reply |
+| `mood` | `dominant, intensity, valence, arousal` (`v2.py:407`) | a slow ambient posture (`manager.py:468`) | on socket connect only |
+| `rest` | `depth 0-1, resting` (`v2.py:468`) | the doze: pitch, head height, antenna droop, eyes dim (`motion/config.py:95-111`) | yes |
+| `sfx` | `bank` from nine synthesised banks: ack, ambient, clobber, face_lock, greeting, reject, thinking, thinking_intro, tool (`v2.py:245-255`) | the speaker; the ack chirp is 250 ms at peak 0.18 (`shell/sfx.py:124-129`) | ack, tool and ambient only (`brain/body/sfx.py:209-218`); **greeting, face_lock, reject and clobber have never been sent** |
+| speech | the run engine's door; a `proactive` priority exists (`turn/states.py:78`) with no submitter | the voice | yes, on turns |
+
+**What it cannot do:** no direct antenna, roll or height command (they move
+only inside an emotion, the mood posture, rest and breathing); no approach or
+locomotion; no hands; the eyes are one RGB LED each. The body has no local
+face tracker in the shell (`GazeConsumer` is built with none, `app.py:727`),
+so head-follow is the brain's over the link.
+
+**Body reflexes, as they are:** breathing ON; idle glances OFF
+(`idle.py:130`); the motion reaction is dead, not off: its camera worker has
+no `get_motion_reaction()` and the exception is swallowed per tick
+(`voices.py:1439-1442`); sound-direction turning is NOT implemented (the
+direction of arrival is reported at 1 Hz as `sensors.doa_deg`, parsed by the
+brain at `v2.py:883`, and consumed by nothing); the listening, nod and
+speech-wobble voices are registered and never driven (`manager.py:309-319`);
+touch is OFF until an env line at a deploy Ryan is present for
+(`shell/config.py:379`, RYAN-DECISIONS 20).
+
+### 11.2 What the robot can see (inputs), verified
+
+| signal | where | rate and quality |
+|---|---|---|
+| faces, identity (named, anonymous pid), bearing | `room.py:840-893`; `persons.py` | 8 Hz tick; `room_now` rewritten on any change (`room.py:935`) and at least every 5 s (`:161`) |
+| **a person looking at the robot** | `roster[].attentive` (`room.py:864`): head yaw within about 35° for a 1.5 s median, with hysteresis (`track.py:141-162`) | HEAD POSE, not eyes. Rules caveat 5 records it flipping "multiple times per minute on a static person". And the floor gate's `gaze` map has been `{}` since task 31 by decision (`room.py:805-826`), so `gaze_on_robot()` has never returned True |
+| arrival, return, departure | `person.enter`, `person.reappear`, `person.leave` (`people.py:142-182`) | leave is 42 s late by design; enter has a 600 s refractory |
+| speech start and end, who spoke | the voice gateway's VAD and diarization (`vad.py:347-364`, `diarization.py:246-338`) | sub-second; speaker ids unreliable across utterances; voice-to-face binding uses the attentive pid (`turn/binder.py`) |
+| activity | `room_now.gist.text`, one prose sentence every 60 s (`gist.py:1510-1524`); `room_now.doing.text` per motion event, 6 s cooldown (`sev.py:3917-3934`) | prose only, no structured field; the describe costs about 3 s of Tier A |
+| objects | `room_now.objects` (`room.py:735-766`) | 1 fps, forty classes |
+| touch | body telemetry to a ledger row (`telemetry.py:222-236`) | when enabled |
+| **not available** | facial expression; laughter or sighs (STT emits text only); distance (`distance_for_face_px` exists at `pixel_scale.py:132` and is used only for thresholds; the largest box is "nearest"); an acoustic room-quiet detector; motion energy on `room_now` | |
+
+### 11.3 The ladder, composed from existing frames
+
+No `bid` frame is needed. Each rung is a small composition L5 sends:
+
+| rung | composition (all existing frames) |
+|---|---|
+| 0 attend | `look_at kind=person` at the person's bearing |
+| 1 acknowledge | `gaze hold` on the person for 2 to 3 s, plus `emotion curious` at 0.3 (a small head tilt and antenna lift) |
+| 2 express | `emotion <tag>` at 0.5 to 0.7, chosen by mood valence (happy, affectionate, curious, surprised); a `mood` push if the mood changed |
+| 3 bid | `look_at person` + `emotion curious 0.6` + `sfx face_lock` or `sfx greeting` (short, already synthesised, never yet played) |
+| 4 remark, 5 open | the run engine with the `proactive` priority; `[EMOTION:]` and `[LOOK:]` tags as today |
+
+The `bid` frame in section 5 becomes a brain-side helper (`brain/body/bid.py`)
+that emits that composition and writes the `social.act` row; the body's
+protocol does not change, which keeps phases A to D off the Pi deploy path.
+
+### 11.4 Stance, rendered with what exists
+
+| stance | rendering |
+|---|---|
+| available | `mood` at mid arousal; gaze free (the relay follows faces) |
+| engaged | `gaze hold` on the person, refreshed while the conversation runs |
+| absorbed | `look_at kind=place` at a fixed spot (the window, the room's centre) with a long `hold_ms`, `emotion thinking` or `focused` at 0.3, `sfx ambient` loop optional |
+| withdrawn | `look_at kind=place` away from the person, `mood` at low arousal and neutral valence |
+| resting | `rest` depth, as today |
+
+### 11.5 Openings, with the detector each one has
+
+| opening | built from | quality, and what to do about it |
+|---|---|---|
+| a look at the robot | the RISING EDGE of `roster[].attentive` after ≥ 10 s not attentive | noisy head-pose proxy. It is acceptable because rungs 0 and 1 cost nothing: a false opening costs a glance. The same edge fills the floor gate's dead `gaze` map (perception change 1, below) |
+| arrival, return | `person.enter` / `person.reappear` plus absence duration from the persons store's last-seen | good; the 600 s enter refractory already habituates it |
+| a pause after speech | the gateway's `speech_end` / `turn_end` | good |
+| someone speaks to the room, not to the robot | a `final` transcript the turn gates did not admit as addressed | good; the answer is rung 1, never words |
+| a touch | body `touch` | good once `BODY_TOUCH` is on |
+| a finished activity, a transition | a change in the gist's structured `activity` field (perception change 2) | slow (60 s cadence), weak; window 60 s |
+| the room went quiet | no speech onset for N minutes and SEV's low-motion re-check (`sev.py:276`) reporting low | derivable in the brain from rows it has; slow, weak |
+| a laugh, a sigh, a smile | **dropped**: not detectable here | if ever wanted: an audio-event classifier beside STT on gx10-2, a separate task |
+| a departure | `person.leave`, 42 s late | a look after them at most |
+
+### 11.6 Responses, from what can be observed
+
+| class | signals available |
+|---|---|
+| positive | `attentive` rising inside the window; speech onset with the turn gates admitting it as addressed; a touch; the person's bearing moving toward the robot's centre (approach, from bearing only) |
+| none | nothing inside the window |
+| negative | a transcript matching a short refusal list ("not now", "shh", "quiet", "stop"), MATCHED in the brain and never logged; a mute; a barge-in on autonomous speech; `attentive` falling within 2 s of a rung-3+ act |
+
+No smile or laugh in the positive class, which is why "none" is weak
+evidence: a person who smiled and did not look reads as none.
+
+### 11.7 The four perception changes, ranked by cost
+
+1. **Fill `room_now.gaze` from `attentive`** and emit `person.attentive` on
+   its rising edge (`room.py:805-826`). The floor gate's gaze term
+   (`FLOOR_W_GAZE = 0.6`) starts working the same day. Task 31 put it out of
+   scope; this design puts it in. One function and one event.
+2. **Structure the gist.** The describe already runs every 60 s on Tier A;
+   asking it for `{"activity": ..., "interruptible": 0-1}` beside its sentence
+   costs no extra call. That is the availability estimate and the
+   finished-activity opening.
+3. **Publish distance** on the roster from `distance_for_face_px`, which
+   exists. It sharpens availability (close is not far) and gives "approach".
+4. **Consume the direction of arrival:** when no face is in view and
+   `sensors.doa_deg` arrives with confidence, `look_at kind=raw` toward it.
+   The orient reflex, brain-side, no body change.
+
+Body-side, and only when a Pi deploy is taken for other reasons: idle glances
+ON (`idle.py:130`); the motion reaction either given a worker or removed
+(`voices.py:1439`); touch ON in the env.
+
+### 11.8 Where the code lives
+
+- **L1 in the brain,** not perception: the scene needs speech state (the
+  gateway) and touch (body telemetry) as well as `room_now`. A small module
+  `brain/social/scene.py` reads the store's `room_now`, subscribes to the
+  gateway's speech events and body telemetry, writes `social.scene` and
+  `social.opening`. Latency: one 8 Hz tick plus the brain's read.
+- **L2 and L3 replace `mind_loop`'s tick,** not sit beside it: `route.py`'s
+  gate and `TICK_S = 10` retire; `brain/social/moment.py` runs on openings
+  and on a slow 1 s tick for the boredom floor. The mind faculties
+  (`drives`, `curiosity`, `rhythm`, `rituals`, `intentions`) stay where they
+  are and gain the candidate interface.
+- **L5 is `brain/body/bid.py`** and the run engine's `proactive` door.
+- **L6 is one more nightly faculty** in `mind/nightly.py`.
+- **Tests** follow the repo's rules: every reader's fixture is built by calling
+  the writer; every new gate is driven once to SHUT and once to OPEN; the
+  boredom floor and the refractories are tested as sequences, not predicates.
