@@ -97,6 +97,33 @@ your return.
   something once a second person is enrolled; until then it reads as
   "no second identity" by design. Whether to enrol anyone else is yours.
 
+### 25. The memory wipe keeps the ledger: should it?
+**Asked 2026-09-30, in the cloud session, with task 124's review.** You ruled
+the wipe as "Conversation + Mind + Faces + Names, but not any settings or
+config" (entry 23). The ledger (the system's own record of what it did) is
+kept, and results 116 said so. The review found it holds more of you than
+that note said:
+- `turn_cut` rows carry the unfinished words of cut-off turns (318 at task 47);
+- enrolment and speaker-relabel rows carry names;
+- its search index covers all of it.
+
+Separately, the wipe's backup and SQLite's freed pages still hold the erased
+text until the file is compacted.
+**The choice:**
+- **(a)** Keep the ledger as it is. It is history, not a setting, and it is
+  how anything that went wrong is found afterwards.
+- **(b)** Keep the ledger but erase the rows that carry words or names
+  (`turn_cut`, `enroll`, `speaker_relabel` and the like), and compact the
+  database after the wipe.
+- **(c)** Erase the whole ledger with everything else.
+
+**Cost:** (b) is a list of event names in the wipe plus a VACUUM while the
+units are stopped anyway, so a few more seconds of downtime. (c) is one line,
+but the next fault has no record behind it.
+**Recommendation:** (b).
+**Ready:** nothing changes until you answer. The wipe runs only when you
+start it.
+
 ### 17. Head tap to mute and unmute (BODY_TOUCH): on or off?
 **Asked 2026-09-28 04:2xZ, in the brain box's session while you were at its
 terminal.** Body 0.8.4 is on the robot with the head-tap code installed and

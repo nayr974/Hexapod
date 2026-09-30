@@ -1436,8 +1436,9 @@ def test_the_speakers_page_names_a_voice_one_turn_at_a_time(script: str) -> None
     assert built == "f3484d44:7:speaker_1" and binder.SPEAKER_KEY_RE.match(built)
     form = script.split("function relabelForm(", 1)[1].split("\n}\n", 1)[0]
     assert '"/api/speakers/" + encodeURIComponent(key) + "/relabel"' in form
-    assert "session" in form and "r.clients" in form, (
-        "the page must say when the robot was not told")
+    # Task 124: the name is the store's; v2 section 8 has no robot consumer for
+    # the frame, so the page never claims the robot was told.
+    assert "session" in form and "robot was told" not in form
     page = script.split('id: "speakers", mode: "settings"', 1)[1].split("VIEWS.push(", 1)[0]
     assert "relabelForm(key, x.session_id, load)" in page and "speakerKey(x)" in page
     assert 'x.role === "user"' in page and "x.speaker_epoch" in page

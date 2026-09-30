@@ -33,6 +33,9 @@ deploy/brain.env
 
 # task 07/09: derived runtime speaker cache, regenerated from deploy/tts-qwen3-vc/voice.wav on first TTS start
 deploy/tts-qwen3-vc/speakers/*.pt
+# task 124: a cloned voice's clip (`<id>-<sha8>.wav`, voice_store.py) is a
+# person's voice and never enters git. voice.wav, the robot's own, is tracked.
+deploy/tts-qwen3-vc/*-*.wav
 
 # Task 17: the reverse-transfer server's live pid, a runtime artefact.
 bench/17/reverse-transfer.pid

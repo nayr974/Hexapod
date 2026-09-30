@@ -920,7 +920,10 @@ def test_robot_unit_actions_go_to_systemctl_user_and_never_run_live(
 ) -> None:
     response = client.post("/api/robot/restart", headers=auth(), json={"unit": "perception"})
     assert response.status_code == 200
-    assert ["restart", "perception.service"] in systemctl.calls
+    # Task 124: queued with --no-block; a restart longer than the status read's
+    # 2 s timeout answered 502 while systemd carried on.
+    assert ["restart", "--no-block", "perception.service"] in systemctl.calls
+    assert response.json()["queued"] is True
     # TASK 118: the speech units run on gx10-2; this box's systemctl cannot
     # act on them, so the console refuses rather than act on nothing.
     for gone in ("tts", "stt", "tier_b", "tier_a"):
@@ -2023,6 +2026,28 @@ def test_the_engines_are_probed_where_the_brain_actually_talks_to_them() -> None
                    "stt": "http://10.0.0.46:18801/health"}
     # A brain with no config (a test, a bare mount) falls back to the defaults.
     assert engines_from(None) == ENGINES
+
+
+def test_a_speech_box_refusing_the_brains_key_is_502_never_the_consoles_401() -> None:
+    """Task 124. Passed through as 401, the page read it as ITS token refused
+    and showed the login gate."""
+    from brain.console import voice as voicemod
+    from brain.console.errors import ConsoleError
+
+    for far in (401, 403):
+        async def refuses(url, headers, payload, timeout, far=far):
+            return far, {"error": "Unauthorized"}
+
+        with pytest.raises(ConsoleError) as caught:
+            asyncio.run(voicemod.forward(base_url="http://192.168.200.2:8013", key="k",
+                                         name="n", ref_text="t", audio=_wav(), post=refuses))
+        assert caught.value.status == 502 and caught.value.detail["status"] == far
+
+
+def test_a_non_ascii_token_is_a_401_not_a_500(client) -> None:
+    """Task 124. `compare_digest` on a non-ASCII str raises TypeError."""
+    r = client.get("/api/health?token=%C3%A9")
+    assert r.status_code == 401
 
 
 def test_health_names_where_a_voice_clone_goes() -> None:

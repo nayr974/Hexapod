@@ -183,3 +183,39 @@ def test_a_named_person_cannot_be_named_again_and_the_token_is_required(rig) -> 
     assert again.status_code == 409
     assert store.get("entities", "id:Sam")["label"] == "Sam"
     assert store.get("entities", "id:Pat") is None
+
+
+def test_a_retired_row_is_not_a_person_to_name(rig) -> None:
+    """Task 124. Results 116 said the route refused a retired row; it did not.
+    The row is written exactly as task 35's repair wrote it (see the gallery
+    test above for why that write is mirrored, not imported)."""
+    client, store, _mints = rig
+    _see(store, "ff44aa", 4)
+    store._conn.execute("DELETE FROM face_prototypes WHERE person_key = ?", ("anon:ff44aa",))
+    store.set("entities", "anon:ff44aa",
+              {"kind": "person", "retired_reason": "phantom_bank_2026-09-13"},
+              writer="bench.35.repair_one_bank")
+    r = client.post("/api/perception/enroll", headers=auth(),
+                    json={"pid": "ff44aa", "name": "Sam"})
+    assert r.status_code == 409 and "retired" in r.json()["error"]["message"]
+    assert store.get("entities", "id:Sam") is None
+
+
+def test_a_name_the_robot_already_knows_is_not_given_to_another_face(rig) -> None:
+    """Task 124. `write_enrolment` sets `id:<name>.face_person_id` to the NEW
+    pid, and perception links a name to one pid, so naming a stranger with a
+    known person's name orphaned that person's bank in one click."""
+    client, store, _mints = rig
+    _see(store, "aa11bb", 1)
+    _see(store, "cc22dd", 2)
+    enrolment.write_enrolment(store, name="Ryan", pid="cc22dd", anon="anon:cc22dd")
+    # The exact spelling, and another case of it: `named_key` keeps case, so a
+    # lower-case "ryan" would otherwise be a second person under one name.
+    for typed in ("Ryan", "ryan"):
+        r = client.post("/api/perception/enroll", headers=auth(),
+                        json={"pid": "aa11bb", "name": typed})
+        assert r.status_code == 409, (typed, r.text)
+        assert r.json()["error"]["detail"]["face_person_id"] == "cc22dd"
+    assert store.get("entities", "id:ryan") is None
+    assert store.get("entities", "id:Ryan")["face_person_id"] == "cc22dd"
+    assert store.get("entities", "anon:aa11bb")["merged_into"] in (None, "")

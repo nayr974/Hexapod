@@ -1,0 +1,15 @@
+unmutated: 0 failed
+CAUGHT (2 failed): H1: the wipe keeps the robot's facts about people
+CAUGHT (1 failed): M5: a retired row can be named
+CAUGHT (1 failed): H2: a known name is given to another face
+CAUGHT (1 failed): H2: the name is compared with case
+CAUGHT (1 failed): M3: a second wipe is launched
+CAUGHT (1 failed): M1: the route writes no launch line
+CAUGHT (1 failed): M1: the verdict ignores a launch line
+CAUGHT (1 failed): M8: any running app is taken for this one
+CAUGHT (1 failed): M3: a second app restart runs
+CAUGHT (1 failed): M6: the speech box's 401 logs the console out
+CAUGHT (1 failed): M4: unit actions block on the status timeout
+CAUGHT (1 failed): sec L1: a non-ASCII token is a 500
+CAUGHT (1 failed): M10: the page claims the robot was told
+13 of 13 caught; all 4 files sha256-restored

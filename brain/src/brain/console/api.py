@@ -459,6 +459,10 @@ class ConsoleAPI:
         self.danger_launch = _launch_detached
         self.pi_call = _danger._call
         self.pi_sleep = time.sleep
+        #: Task 124: the wipe launched from THIS process, if any (its unit), and
+        #: the one app restart that may be in flight.
+        self.wipe_launched: str | None = None
+        self.app_restart_lock = asyncio.Lock()
         self.wipe_backup_dir = _danger.default_backup_dir()
         self.wipe_log = pathlib.Path(
             os.environ.get("CONSOLE_WIPE_LOG")
@@ -807,7 +811,9 @@ class ConsoleAPI:
 
 
 def _equal(a: str, b: str) -> bool:
-    return hmac.compare_digest(a, b)
+    # Bytes, not str: `compare_digest` raises TypeError on a non-ASCII str, so
+    # `?token=%C3%A9` answered 500 with a traceback instead of 401 (task 124).
+    return hmac.compare_digest(a.encode("utf-8"), b.encode("utf-8"))
 
 
 #: TASK 112 B.1. ONE composite read at a time, and a caller that finds the gate
@@ -1684,7 +1690,15 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         if phrase.strip() != current["confirm_phrase"]:
             raise ConsoleError(409, "the confirmation does not match the store as it is now",
                                {"plan": current, "got": phrase[:40]})
+        # TASK 124: ONE wipe per brain process. The unit name is per-second, so
+        # two confirms a few seconds apart launched two wipes into one log. The
+        # first stops this brain; until the replacement serves, a second is 409.
+        if api.wipe_launched is not None:
+            raise ConsoleError(409, "a wipe was already launched from this brain; it stops "
+                                    "and restarts the brain, so wait for that",
+                               {"launched": api.wipe_launched})
         unit = "hexapod-wipe-" + time.strftime("%Y%m%dT%H%M%S", time.gmtime())
+        await asyncio.to_thread(danger.note_launch, api.wipe_log, unit)
         argv = danger.launch_argv(db=api.store.path, mint_dir=api.mint_crops_dir,
                                   backup_dir=api.wipe_backup_dir,
                                   expected_total=current["total"], log_path=api.wipe_log,
@@ -1695,6 +1709,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         if rc != 0:
             raise ConsoleError(502, "the wipe process could not be started",
                                {"rc": rc, "output": output, "argv": argv})
+        api.wipe_launched = unit
         return JSONResponse(
             {"started": True, "unit": unit, "total": current["total"],
              "log": str(api.wipe_log), "backup_dir": str(api.wipe_backup_dir),
@@ -2004,6 +2019,26 @@ def build_router(api: ConsoleAPI) -> APIRouter:
             raise ConsoleError(409, "this person is already named or merged",
                                {"key": anon, "label": row.get("label"),
                                 "merged_into": row.get("merged_into")})
+        # TASK 124. A retired row (task 35's phantom repair) is not somebody a
+        # name can be given to; results 116 said this was refused and it was not.
+        if str(row.get("retired_reason") or "").strip():
+            raise ConsoleError(409, "this row was retired and is not a person to name",
+                               {"key": anon, "retired_reason": row.get("retired_reason")})
+        # TASK 124. A name that already belongs to ANOTHER face: `write_enrolment`
+        # sets `id:<name>.face_person_id` to the new pid, and perception links a
+        # name to one pid, so the known person's bank would be orphaned by one
+        # click. Refused; renaming a known person is not this route's job.
+        # Compared WITHOUT CASE across every named person: `named_key` keeps the
+        # case, so "ryan" beside "Ryan" would be a second row and a second face
+        # under one name, which is the same fault by another spelling.
+        wanted = name.casefold()
+        for other in api.store.query("entities", where={"kind": "person"}, limit=5000):
+            label = str(other.get("label") or "").strip()
+            held = str(other.get("face_person_id") or "").strip()
+            if label and label.casefold() == wanted and held and held != pid:
+                raise ConsoleError(
+                    409, f"{name!r} is already the name of someone the robot knows",
+                    {"key": other.get("key"), "label": label, "face_person_id": held})
         key = enrolmod.write_enrolment(api.store, name=name, pid=pid, anon=anon,
                                        enrolled_by="console", writer=WRITER)
         api.ledger(request, "enroll", {"pid": pid, "entity_key": key,
@@ -2269,8 +2304,13 @@ async def _robot_action(
         app = str(body.get("app") or danger.DEFAULT_APP)
         if not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", app):
             raise ConsoleError(422, "app must be a short app name", {"app": app[:40]})
-        result = await asyncio.to_thread(danger.restart_app, app=app, call=api.pi_call,
-                                         sleep=api.pi_sleep)
+        # TASK 124: ONE at a time. Two interleaved stop/start sequences against
+        # the daemon are how its field wedges at "stopping" (CLAUDE.md, task 111).
+        if api.app_restart_lock.locked():
+            raise ConsoleError(409, "an app restart is already in progress", None)
+        async with api.app_restart_lock:
+            result = await asyncio.to_thread(danger.restart_app, app=app, call=api.pi_call,
+                                             sleep=api.pi_sleep)
         api.ledger(request, "app_restart", {"app": app, "ok": result["ok"],
                                             "steps": len(result["steps"]),
                                             "why": result.get("why")})
@@ -2518,7 +2558,11 @@ async def _robot_action(
             {"unit": unit, "action": action},
         )
     started = time.perf_counter()
-    rc, out, err = await api.systemctl([action, unit])
+    # TASK 124: `--no-block`. The action went through the status reads' 2 s
+    # timeout, so a perception restart that took longer answered 502 (rc 124)
+    # while systemd carried on. The job is queued; the unit's state is read
+    # below and on the next poll, and the answer says queued, never done.
+    rc, out, err = await api.systemctl([action, "--no-block", unit])
     ms = round((time.perf_counter() - started) * 1000, 1)
     api.ledger(
         request,
@@ -2532,6 +2576,7 @@ async def _robot_action(
     payload = {
         "action": action,
         "unit": unit,
+        "queued": rc == 0,
         "rc": rc,
         "ms": ms,
         "stdout": out.strip()[:2000],

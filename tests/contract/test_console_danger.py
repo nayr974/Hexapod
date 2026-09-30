@@ -22,7 +22,7 @@ import numpy as np
 import pytest
 from brain.console import danger, mount_console
 from brain.store import Store
-from brain.tools import enrolment
+from brain.tools import enrolment, memory
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from perception.persons import AnonLedger, Person, Prototype
@@ -65,6 +65,10 @@ def _fill(store: Store, mints: Path) -> None:
     for key in ("mind.mood", "curiosity.some-slug", "enrolment.provisional",
                 "history.summary.reachy", "room_now"):
         store.set("state", key, {"json": {"x": 1}}, writer="test")
+    # Task 124: a fact the robot learned about a person, by the memory tool's
+    # own key builder and writer (`remember_fact` calls both).
+    memory._upsert_state(store, memory.fact_key("Ryan", "likes", "black coffee"),
+                         {"fact": "black coffee", "last_seen": "2026-09-30T00:00:00Z"})
     for key in ("mute", "volume", "stt_substitutions", "rest", "integration.slack"):
         store.set("state", key, {"json": {"keep": True}}, writer="test")
     store.set("entities", "obj:desk:9", {"kind": "object", "label": "desk"},
@@ -104,8 +108,9 @@ def test_the_dry_run_counts_what_goes_and_what_stays(rig) -> None:
     assert erase["face_prototypes"] == 2 and erase["mint_crop_dirs"] == 1
     # Five seeded keys plus `perception.persons`, perception's own ledger row
     # (written by `LedgerStore.save` above), which must go too, or perception
-    # would load the wiped people back from it.
-    assert erase["state"] == 6
+    # would load the wiped people back from it. And (task 124) the memory
+    # tool's `fact.` row, the seventh.
+    assert erase["state"] == 7
     # `schema_version` lives in `state` and matches no erase prefix: the
     # keep-by-default design is what protects it.
     assert plan["kept_state_by_prefix"]["schema_version"] == 1
@@ -138,7 +143,8 @@ def test_the_wipe_erases_the_scope_and_keeps_every_setting(rig) -> None:
     assert store.get("entities", "obj:desk:9")["label"] == "desk"
     for key in ("mute", "volume", "stt_substitutions", "rest", "integration.slack"):
         assert store.get("state", key) is not None, key
-    for key in ("mind.mood", "curiosity.some-slug", "room_now", "perception.persons"):
+    for key in ("mind.mood", "curiosity.some-slug", "room_now", "perception.persons",
+                memory.fact_key("Ryan", "likes", "black coffee")):
         assert store.get("state", key) is None, key
     assert store.get("state", "schema_version") is not None
     assert store.query("knobs", limit=500) == knobs_before
@@ -232,6 +238,34 @@ def test_the_route_launches_only_on_the_plans_own_phrase(rig) -> None:
     assert client.get("/api/danger/wipe", headers=auth()).json()["state"] == "ok"
 
 
+def test_a_second_wipe_from_the_same_brain_is_refused(rig) -> None:
+    """Task 124. The unit name is per-second, so two confirms a few seconds
+    apart launched two wipes into one log."""
+    client, store, tmp, api, launched = rig
+    _fill(store, tmp / "mints")
+    phrase = client.post("/api/danger/wipe", headers=auth(), json={"dry_run": True}).json()
+    ok = client.post("/api/danger/wipe", headers=auth(), json={"confirm": phrase["confirm_phrase"]})
+    assert ok.status_code == 202
+    again = client.post("/api/danger/wipe", headers=auth(),
+                        json={"confirm": phrase["confirm_phrase"]})
+    assert again.status_code == 409 and len(launched) == 1
+    assert again.json()["error"]["detail"]["launched"] == ok.json()["unit"]
+
+
+def test_a_launched_wipe_never_reads_as_the_last_ones_ok(rig) -> None:
+    """Task 124. A wipe that dies before its first line used to leave the
+    previous run's WIPE_OK as the verdict. The route's own launch line starts
+    the new run."""
+    client, store, tmp, api, _launched = rig
+    _fill(store, tmp / "mints")
+    api.wipe_log.write_text("begin earlier\nWIPE_OK\n", encoding="utf-8")
+    phrase = client.post("/api/danger/wipe", headers=auth(), json={"dry_run": True}).json()
+    assert client.post("/api/danger/wipe", headers=auth(),
+                       json={"confirm": phrase["confirm_phrase"]}).status_code == 202
+    status = client.get("/api/danger/wipe", headers=auth()).json()
+    assert status["state"] == "running" and status["lines"][0].startswith("launch hexapod-wipe-")
+
+
 # ---------------------------------------------------------- the app restart
 
 
@@ -315,3 +349,42 @@ def test_an_unreachable_daemon_is_reported_and_nothing_is_sent(rig) -> None:
     r = client.post("/api/robot/app_restart", headers=auth(), json={})
     assert r.status_code == 502 and "did not answer" in r.json()["error"]["message"]
     assert calls == ["GET"]
+
+
+def test_the_app_restart_fails_when_another_app_is_running(rig) -> None:
+    """Task 124. `running` is not enough; when the daemon names the app, it must
+    be the one asked for."""
+    client, *_ = rig
+
+    class Named(Daemon):
+        def __call__(self, base, path, method="GET"):
+            status, body = super().__call__(base, path, method)
+            if isinstance(body, dict) and body.get("state") == "running":
+                body = {**body, "info": {"name": "some_other_app"}}
+            return status, body
+
+    r = _restart(client, Named([None, None, "running"]))
+    assert r.status_code == 502 and "some_other_app" in r.json()["error"]["message"]
+    fine = _restart(client, Named.__bases__[0]([None, None, "running"]))
+    assert fine.status_code == 200 and fine.json()["app_confirmed"] is False
+
+
+def test_a_second_app_restart_while_one_runs_is_refused(rig) -> None:
+    """Task 124. Two interleaved stop/start sequences are how the daemon wedges.
+    A restart in flight holds `app_restart_lock`; one that finds it held is 409
+    and sends the daemon nothing."""
+    client, _store, _tmp, api, _launched = rig
+
+    class Held:
+        def locked(self) -> bool:
+            return True
+
+    real = api.app_restart_lock
+    api.app_restart_lock = Held()
+    daemon = Daemon([None, None, "running"])
+    try:
+        r = _restart(client, daemon)
+    finally:
+        api.app_restart_lock = real
+    assert r.status_code == 409 and daemon.calls == []
+    assert _restart(client, Daemon([None, None, "running"])).status_code == 200

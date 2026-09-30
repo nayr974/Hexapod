@@ -78,8 +78,14 @@ WIPE_TABLES: tuple[str, ...] = (
 WIPE_ENTITY_KIND = "person"
 
 #: `state` keys erased by prefix. Everything else in `state` is kept.
+#:
+#: TASK 124: `fact.` added. The memory tool keeps what the robot learned about a
+#: person as `fact.<who>.<kind>.<slug>` (`tools/memory.py:fact_key`), which is
+#: Mind and Names by Ryan's ruling, and the first list kept it. Checked against
+#: every writer of `state` in brain, mind and perception (results 124): the
+#: other families are the room, the body, settings and bookkeeping.
 WIPE_STATE_PREFIXES: tuple[str, ...] = (
-    "mind.", "curiosity.", "enrolment.", "history.", "briefing.",
+    "mind.", "curiosity.", "fact.", "enrolment.", "history.", "briefing.",
     "perception.persons", "room_now",
 )
 
@@ -243,14 +249,30 @@ def run_wipe(*, db: pathlib.Path, mint_dir: pathlib.Path | None, backup_dir: pat
     return ok
 
 
+def note_launch(log_path: pathlib.Path, unit: str) -> None:
+    """The ROUTE's line, written before the process is started (task 124).
+
+    Only the detached process wrote `begin`, so a wipe that died before its
+    first line left the previous run's `WIPE_OK` as the newest verdict: a
+    console reading "ok" for a wipe that never ran. With this line the last
+    run is the one just launched, and it reads `running` until it says more.
+    """
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    stamp = dt.datetime.now(dt.UTC).isoformat(timespec="seconds")
+    with open(log_path, "a", encoding="utf-8") as handle:
+        handle.write(f"launch {unit} {stamp}\n")
+
+
 def read_verdict(log_path: pathlib.Path) -> dict[str, Any]:
     """The last wipe's verdict, from anchored lines of its own log."""
     try:
         lines = log_path.read_text(encoding="utf-8").splitlines()
     except FileNotFoundError:
         return {"state": "none", "lines": []}
-    # The log is appended run after run; the verdict is the LAST run's.
-    starts = [i for i, line in enumerate(lines) if line.startswith("begin ")]
+    # The log is appended run after run; the verdict is the LAST run's, and a
+    # run starts at the route's `launch` line or the process's `begin`.
+    starts = [i for i, line in enumerate(lines)
+              if line.startswith("begin ") or line.startswith("launch ")]
     if starts:
         lines = lines[starts[-1]:]
     state = "running"
@@ -298,6 +320,17 @@ def _call(base: str, path: str, method: str = "GET",
         return status, raw[:500]
 
 
+def _app_name(body: Any) -> str | None:
+    """The running app's name, when the daemon reports one (task 124).
+
+    The recorded shape of `current-app-status` (docs/rules/pi-daemon.md) names
+    only `state`, so a body without a name is "unknown", never a match."""
+    if not isinstance(body, dict):
+        return None
+    name = body.get("name") or (body.get("info") or {}).get("name")
+    return str(name) if name else None
+
+
 def _app_state(body: Any) -> str | None:
     """`current-app-status` reads `null` for "no current app" (CLAUDE.md)."""
     if body is None:
@@ -332,8 +365,11 @@ def restart_app(*, app: str = DEFAULT_APP, base: str | None = None,
                       if path.endswith("current-app-status") and status == 200 else None})
         return status, body
 
+    seen_name: list[str | None] = [None]
+
     def status_now(name: str) -> str | None:
         status, body = step(name, f"{APPS}/current-app-status")
+        seen_name[0] = _app_name(body) if status == 200 else None
         return _app_state(body) if status == 200 else f"http-{status}"
 
     before = status_now("before")
@@ -361,7 +397,16 @@ def restart_app(*, app: str = DEFAULT_APP, base: str | None = None,
     while True:
         state = status_now("poll-start")
         if state == "running":
-            return {"ok": True, "steps": steps, "base": base, "app": app}
+            # Task 124: running is not enough; it must be THIS app. A daemon
+            # that names the app and names another is a failure; one that
+            # names none cannot be checked, and the answer says so.
+            if seen_name[0] is not None and seen_name[0] != app:
+                return {"ok": False, "steps": steps, "base": base,
+                        "why": f"{seen_name[0]!r} is running, not {app!r}"}
+            return {"ok": True, "steps": steps, "base": base, "app": app,
+                    "app_confirmed": seen_name[0] == app,
+                    "not_checked": ("the camera's 200 and perception seeing a person "
+                                    "(CLAUDE.md's last two steps) are read by a person")}
         if waited >= start_budget_s:
             return {"ok": False, "steps": steps, "base": base,
                     "why": f"{app} did not read running in {start_budget_s:.0f} s "
@@ -404,5 +449,5 @@ __all__ = [
     "BRAIN_UNIT", "DEFAULT_APP", "DEFAULT_DAEMON_BASE", "KEPT_TABLES", "PERCEPTION_UNIT",
     "WEDGE_REPAIR", "WIPE_ENTITY_KIND", "WIPE_FAILED", "WIPE_OK", "WIPE_STATE_PREFIXES",
     "WIPE_TABLES", "WipeRefused", "backup", "daemon_base", "default_backup_dir", "execute",
-    "launch_argv", "main", "plan", "read_verdict", "restart_app", "run_wipe",
+    "launch_argv", "main", "note_launch", "plan", "read_verdict", "restart_app", "run_wipe",
 ]

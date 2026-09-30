@@ -232,6 +232,12 @@ async def forward(
     if status != 200:
         detail = dict(body.get("detail") or {}) if isinstance(body.get("detail"), dict) else {}
         detail.update({"voice": identifier, "forwards_to": target, "status": status})
+        # TASK 124: the far side's 401/403 is about the BRAIN'S key, and passing
+        # it through as a 401 made the console drop Ryan's own token and show
+        # the login gate. It is a 502: the speech box refused this brain.
+        if status in (401, 403):
+            raise ConsoleError(
+                502, f"the speech box refused this brain's key ({status})", detail)
         raise ConsoleError(
             status if 400 <= status < 500 else 502,
             str(body.get("error") or f"the speech box answered {status}"),

@@ -4293,11 +4293,11 @@ function relabelForm(key, session, reload) {
     try {
       const r = await postJson("/api/speakers/" + encodeURIComponent(key) + "/relabel",
                                { name: name.value.trim(), session });
-      //: `clients` is how many robot connections the frame was queued to; 0
-      //: means the store has the name and the robot was not told (the route).
-      out.textContent = r.name + " for turn " + r.turn_seq
-        + (r.clients ? ", and the robot was told" : "; the robot is not connected, so only the store has it");
-      out.className = "note " + (r.clients ? "ok" : "warn");
+      //: TASK 124: the name is the STORE's. Body protocol v2 section 8 has no
+      //: robot consumer for `speaker_relabel`, so claiming the robot heard it
+      //: claimed a delivery that means nothing; the brain reads the binding.
+      out.textContent = r.name + " is stored as the voice of turn " + r.turn_seq;
+      out.className = "note ok";
       setTimeout(reload, 1500);
     } catch (e) { out.textContent = errText(e); out.className = "note bad"; }
   });
