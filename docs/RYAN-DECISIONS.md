@@ -182,6 +182,15 @@ stop" paragraph is put where nothing four lines later contradicts it. The
 missing-file line comes out in the same change. One restart, then the reply
 length is read again on your turns.
 
+### 21. The robot is muted by that bug right now, and only you can clear it
+**Asked 2026-09-28 12:4xZ.** Phantom tap number 33 left the robot MUTED at
+12:20:18Z. gx10-1 could not clear it: the console's unmute route needs its
+token, and its permission classifier refused the read. One click on unmute in
+your console UI clears it. A muted robot looks like a broken one; this one is
+muted by a bug, not by you.
+
+## Answered
+
 ### 20. Head tap: how should the robot tell your knock from its own head movement?
 **Asked 2026-09-28 12:4xZ.** The tap works (entry 17) but the pose sensor reads the
 robot's own head motion, settling every twenty seconds, as a knock: 1,095 of
@@ -218,15 +227,13 @@ app, not anything the brain asked for. Whoever builds the fix looks there.
 
 None of this changes your choice above. Option (a) removes a pose-only phantom
 whatever moved the head.
-
-### 21. The robot is muted by that bug right now, and only you can clear it
-**Asked 2026-09-28 12:4xZ.** Phantom tap number 33 left the robot MUTED at
-12:20:18Z. gx10-1 could not clear it: the console's unmute route needs its
-token, and its permission classifier refused the read. One click on unmute in
-your console UI clears it. A muted robot looks like a broken one; this one is
-muted by a bug, not by you.
-
-## Answered
+**Ryan, 2026-09-30, in the cloud session:** option (a), and for the second
+half "Keep the double-tap toggle". So a knock counts only when the
+accelerometer agrees, and the same double tap still mutes and unmutes.
+**Action (task 118):** the body reports a knock only on an accelerometer
+spike. A pose-jerk spike alone is counted and never sent. The tap stays off
+until gx10-1 deploys the new body version and turns `BODY_TOUCH` on again, in
+the usual window.
 
 ### 23. The console's danger ops: what "wipe" erases and what "redeploy" does
 **Asked 2026-09-29, in the cloud session.** Ryan asked for the console's

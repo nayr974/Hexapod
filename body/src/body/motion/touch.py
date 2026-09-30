@@ -36,7 +36,20 @@ BOTH EDGES GO ON THE WIRE, AND THAT IS A REQUIREMENT OF THE FAR SIDE
   branch permanently unreached, and an unreachable branch is the fault this
   repo keeps finding.
 
-TWO CHANNELS, OR-COMBINED, BECAUSE ONE OF THEM IS NOT ALWAYS THERE
+TWO CHANNELS, AND SINCE TASK 118 THE ACCELEROMETER MUST AGREE
+
+  RYAN, 2026-09-30 (RYAN-DECISIONS 20): a knock counts only when the
+  accelerometer agrees, and the double tap stays a toggle. On 2026-09-28 the
+  pose channel alone produced 1,095 of 1,111 spikes and 33 phantom double taps
+  in fifteen minutes, the robot's own head motion read as a knock (task 111;
+  task 115 searched for the motion's source). So by default a press goes on the
+  wire only on an ACCELEROMETER spike. A pose-jerk spike without one is counted
+  in `pose_only_ignored` and sent nowhere. With no IMU at all, no tap can be
+  felt, and `/status` says why rather than a Lite unit going back to phantoms.
+  `require_accel=False` restores the OR of the two channels described below,
+  for a unit whose owner chooses it; nothing on the robot passes it.
+
+  The channels, as they were built (task 111 B.3):
 
   * ACCELEROMETER. `|a|` high-passed against an EMA gravity baseline. Present
     on the wireless unit and absent on a Lite one, and a knock is a ~20 ms
@@ -49,8 +62,9 @@ TWO CHANNELS, OR-COMBINED, BECAUSE ONE OF THEM IS NOT ALWAYS THERE
 
   A single knock that trips both lands inside the far side's
   `BUMP_MIN_GAP_S` (0.15 s, "closer = same knock") and is counted once there.
-  So OR-ing here cannot manufacture a double tap, and this module does not
-  need a ringing guard of its own beyond each channel's refractory.
+  So OR-ing (with `require_accel=False`) cannot manufacture a double tap, and
+  this module needs no ringing guard of its own beyond each channel's
+  refractory.
 
 THE VALUES ARE THE MEASURED ONES, WITH THEIR MEASUREMENTS
 
@@ -102,6 +116,7 @@ __all__ = [
     "POSE_RATE_RAD_S",
     "REFRACTORY_S",
     "SETTLE_S",
+    "REQUIRE_ACCEL",
     "TOUCH_HZ",
     "TOUCH_SENSOR",
     "AccelSpikes",
@@ -147,6 +162,10 @@ POSE_RATE_RAD_S = 1.5
 
 #: `config.py:563`: "one knock's ringing = one spike".
 REFRACTORY_S = 0.08
+
+#: RYAN-DECISIONS 20, 2026-09-30: "a knock counts only when the accelerometer
+#: agrees". The default every caller on the robot gets.
+REQUIRE_ACCEL = True
 
 #: `frames.TOUCH_SENSORS`' first member, and `gesture.GESTURE_SENSOR`. The far
 #: side ignores a touch frame on any other sensor, so the two spellings have to
@@ -388,6 +407,7 @@ class TouchReporter(threading.Thread):
         max_cmd_speed: float = MAX_CMD_SPEED,
         settle_s: float = SETTLE_S,
         monotonic: Any = None,
+        require_accel: bool = REQUIRE_ACCEL,
     ) -> None:
         super().__init__(name="body-touch-out", daemon=True)
         self.manager = manager
@@ -406,6 +426,7 @@ class TouchReporter(threading.Thread):
         self.poll_s = 1.0 / max(1.0, float(touch_hz))
         self.max_cmd_speed = float(max_cmd_speed)
         self.settle_s = float(settle_s)
+        self.require_accel = bool(require_accel)
 
         self._stopping = threading.Event()
         self._tracker = DisturbanceTracker()
@@ -424,6 +445,11 @@ class TouchReporter(threading.Thread):
         self.spikes = 0
         self.spikes_accel = 0
         self.spikes_pose = 0
+        #: Pose-jerk spikes with no accelerometer spike beside them, which the
+        #: robot's own head motion produces and a knock does not (decision 20).
+        #: Counted, never sent: this is the number that shows the phantoms are
+        #: still happening and being refused.
+        self.pose_only_ignored = 0
         self.frames_sent = 0
         self.frames_dropped = 0
         self.samples = 0
@@ -485,6 +511,10 @@ class TouchReporter(threading.Thread):
 
         pose_spike = self._sample_pose(cmd_head, settled, now, dt)
         accel_spike = self._sample_accel(settled, now, dt)
+        if pose_spike and not accel_spike and self.require_accel:
+            # The accelerometer did not agree: not a knock (decision 20).
+            self.pose_only_ignored += 1
+            pose_spike = False
         if pose_spike or accel_spike:
             self.spikes += 1
             self._press(now, "accel" if accel_spike else "pose")
@@ -545,8 +575,10 @@ class TouchReporter(threading.Thread):
             imu = None
         if imu is None:
             self._say("_imu_state", "absent",
-                      "touch: no IMU (a Lite unit, or no data yet); bump "
-                      "detection is on the pose-jerk channel alone")
+                      "touch: no IMU (a Lite unit, or no data yet); "
+                      + ("a knock needs the accelerometer to agree, so no tap can "
+                         "be felt until it reads" if self.require_accel
+                         else "bump detection is on the pose-jerk channel alone"))
             return None
         try:
             a = imu["accelerometer"]
@@ -636,6 +668,8 @@ class TouchReporter(threading.Thread):
             "spikes": self.spikes,
             "spikes_accel": self.spikes_accel,
             "spikes_pose": self.spikes_pose,
+            "require_accel": self.require_accel,
+            "pose_only_ignored": self.pose_only_ignored,
             "frames_sent": self.frames_sent,
             "frames_dropped": self.frames_dropped,
             "read_errors": self.read_errors,

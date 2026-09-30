@@ -31,7 +31,13 @@ import pathlib
 
 import jsonschema
 import pytest
-from body.motion.touch import ACCEL_MS2, MAX_CMD_SPEED, SETTLE_S, TouchReporter
+from body.motion.touch import (
+    ACCEL_MS2,
+    MAX_CMD_SPEED,
+    REQUIRE_ACCEL,
+    SETTLE_S,
+    TouchReporter,
+)
 from brain.body import v2
 from brain.body.gesture import TOUCH_WARMUP_S, GestureRecogniser
 from brain.body.mute import MuteSwitch
@@ -283,8 +289,12 @@ def test_the_robots_own_move_is_not_a_tap_and_a_knock_after_it_still_is(
     whole move as one jerk on the FIRST settled poll, which is why
     `PoseJerk.reset()` is called on every unsettled sample and not merely once
     when the move begins.
+
+    Driven with `require_accel=False` (task 118): the pose channel's own gate is
+    the subject, and since decision 20 the robot's default never sends a
+    pose-only knock at all.
     """
-    rig = Rig(tmp_path)
+    rig = Rig(tmp_path, require_accel=False)
     rig.poll(10)
     rig.gesture.note_uptime("reachy", 3600.0, now=rig.t)
     #: No accelerometer at all: a Lite unit, so the pose-jerk channel is the
@@ -426,9 +436,9 @@ def test_a_rotation_only_knock_is_seen_by_the_rotation_leg(tmp_path) -> None:
     A knock on the side of the head twists it without moving its centre, so the
     translation leg reads nothing and the whole detection rests on the
     rotation one. With the leg dropped this is a knock the robot cannot feel,
-    and no other test would have said so.
+    and no other test would have said so. `require_accel=False`, as above.
     """
-    rig = Rig(tmp_path)
+    rig = Rig(tmp_path, require_accel=False)
     rig.poll(10)
     rig.gesture.note_uptime("reachy", 3600.0, now=rig.t)
     rig.source.accel = None          # pose channel alone, as on a Lite unit
@@ -458,3 +468,85 @@ def test_the_threshold_is_below_the_measured_knock_range() -> None:
     """Hardware 2026-07-11: real knocks 7-16 m/s^2. A threshold inside that
     range would miss the soft half of real taps."""
     assert ACCEL_MS2 < 7.0
+
+
+# ==========================================================================
+# 4. Task 118, RYAN-DECISIONS 20: a knock counts only when the accelerometer
+#    agrees, and the double tap stays a toggle
+# ==========================================================================
+
+
+def _jerk(rig, lift: float) -> None:
+    """The head deflected by `lift` metres in one poll with the IMU quiet: the
+    shape the pose channel read as a knock 1,095 times on 2026-09-28."""
+    rig.source.head = (REST[0], REST[1], (0.0, 0.0, 1.0, 0.2 + lift), REST[3])
+    rig.poll()
+
+
+def test_the_default_is_the_decision() -> None:
+    assert REQUIRE_ACCEL is True
+
+
+def test_the_robots_own_head_motion_every_twenty_seconds_never_mutes_it(rig) -> None:
+    """**THE PHANTOMS OF 2026-09-28, REPLAYED.** A pose-jerk pair 0.9 s apart
+    every twenty seconds, with the accelerometer at gravity throughout: before
+    the fix, each pair was a double tap and the mute toggled 33 times in fifteen
+    minutes. Now not one touch frame goes out, the mute never moves, and the
+    refusals are counted where `/status` shows them."""
+    before = len(rig.sent)
+    lift = 0.0
+    for _ in range(6):                       # two minutes of phantoms
+        lift += 0.002
+        _jerk(rig, lift)
+        rig.poll(44)                         # 0.9 s, inside the 1.4 s max gap
+        lift += 0.002
+        _jerk(rig, lift)
+        rig.poll(int(20.0 / POLL_S))
+    snap = rig.reporter.snapshot()
+    assert len(rig.sent) == before, "a pose-only spike reached the wire"
+    assert rig.muted() is False
+    assert snap["spikes_pose"] == 0 and snap["pose_only_ignored"] >= 12, snap
+    assert snap["require_accel"] is True
+
+
+def test_a_real_knock_still_mutes_and_unmutes(rig) -> None:
+    """The feature Ryan kept: the accelerometer agrees on a real knock, and the
+    double tap is still the toggle, both ways."""
+    rig.knock()
+    rig.poll(48)
+    rig.knock()
+    assert rig.muted() is True
+    rig.poll(120)
+    rig.knock()
+    rig.poll(48)
+    rig.knock()
+    assert rig.muted() is False
+    assert rig.reporter.snapshot()["spikes_accel"] == 4
+
+
+def test_a_knock_both_channels_see_is_one_press(rig) -> None:
+    """A knock that also jerks the head arrives on both channels in the same
+    poll; the accelerometer is what agrees, and it is one press, not two."""
+    rig.source.accel = KNOCK
+    _jerk(rig, 0.003)
+    rig.source.accel = GRAVITY
+    rig.poll()
+    assert [f["touched"] for f in rig.sent] == [True, False]
+    assert rig.reporter.snapshot()["pose_only_ignored"] == 0
+
+
+def test_with_no_imu_no_tap_can_be_felt_and_status_says_why(tmp_path) -> None:
+    """A unit with no accelerometer has nothing to agree with. Under the
+    decision it feels no tap at all rather than falling back to the channel that
+    made the phantoms, and its state says so."""
+    rig = Rig(tmp_path)
+    rig.poll(10)
+    rig.gesture.note_uptime("reachy", 3600.0, now=rig.t)
+    rig.source.accel = None
+    rig.poll(5)
+    _jerk(rig, 0.005)
+    rig.poll(48)
+    _jerk(rig, 0.010)
+    snap = rig.reporter.snapshot()
+    assert rig.sent == [] and rig.muted() is False
+    assert snap["imu"] == "absent" and snap["pose_only_ignored"] == 2
