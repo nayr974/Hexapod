@@ -89,8 +89,19 @@ WIPE_STATE_PREFIXES: tuple[str, ...] = (
     "perception.persons", "room_now",
 )
 
+#: Erased whole, and NOT in the confirmation total. RYAN-DECISIONS 25, Ryan,
+#: 2026-09-30: "yes, erase the whole ledger. This feature is designed for
+#: essentially a one-time go-live reset". The ledger is part of the robot's
+#: memory, not only its log: the memory tool's marked moments live there and
+#: the mind's episodic, people and rhythm faculties read them back. It is out of
+#: the total because perception writes ledger rows every second, so a phrase
+#: that counted them would never match; it is erased whole, whatever its count,
+#: and the backup written first is the record of everything before the wipe.
+#: Its search index (`ledger_fts`) follows by its delete trigger.
+WIPE_WHOLE: tuple[str, ...] = ("ledger",)
+
 #: Tables never touched, named so the dry run can say so.
-KEPT_TABLES: tuple[str, ...] = ("knobs", "jobs", "ledger", "schema_migrations")
+KEPT_TABLES: tuple[str, ...] = ("knobs", "jobs", "schema_migrations")
 
 #: The two units that hold the erased memory in their processes.
 PERCEPTION_UNIT = "perception.service"
@@ -138,9 +149,13 @@ def plan(conn: sqlite3.Connection, mint_dir: pathlib.Path | None) -> dict[str, A
         "SELECT COUNT(*) FROM entities WHERE kind IS NOT ? OR kind IS NULL",
         (WIPE_ENTITY_KIND,)).fetchone()[0])
     total = sum(erase.values())
+    whole = {t: int(conn.execute(f'SELECT COUNT(*) FROM "{t}"').fetchone()[0])
+             for t in WIPE_WHOLE}
     return {
         "erase": erase,
         "total": total,
+        #: Erased whole, counted here for the page and outside `total` (above).
+        "erase_whole": whole,
         "kept": kept,
         "kept_state_by_prefix": dict(sorted(kept_state.items())),
         "state_prefixes_erased": list(WIPE_STATE_PREFIXES),
@@ -181,7 +196,7 @@ def execute(conn: sqlite3.Connection, *, expected_total: int,
     saved = backup(conn, backup_dir)
     conn.execute("BEGIN IMMEDIATE")
     try:
-        for table in WIPE_TABLES:
+        for table in WIPE_TABLES + WIPE_WHOLE:
             conn.execute(f'DELETE FROM "{table}"')
         conn.execute("DELETE FROM entities WHERE kind = ?", (WIPE_ENTITY_KIND,))
         keys = [str(k) for (k,) in conn.execute("SELECT key FROM state")]
@@ -192,6 +207,10 @@ def execute(conn: sqlite3.Connection, *, expected_total: int,
     except Exception:
         conn.execute("ROLLBACK")
         raise
+    # A go-live reset: the erased rows' text must not stay in SQLite's freed
+    # pages. Both writers are stopped (the detached process's first step), so the
+    # rewrite takes nothing from anyone; the backup above already holds it all.
+    conn.execute("VACUUM")
     removed = 0
     if mint_dir is not None and mint_dir.is_dir():
         for child in mint_dir.iterdir():
@@ -200,7 +219,7 @@ def execute(conn: sqlite3.Connection, *, expected_total: int,
                 removed += 1
     after = plan(conn, mint_dir)
     return {"erased": live["erase"], "backup": saved, "crop_dirs_removed": removed,
-            "left_after": after["erase"]}
+            "left_after": {**after["erase"], **after["erase_whole"]}}
 
 
 def launch_argv(*, db: pathlib.Path, mint_dir: pathlib.Path | None,
@@ -448,6 +467,7 @@ if __name__ == "__main__":
 __all__ = [
     "BRAIN_UNIT", "DEFAULT_APP", "DEFAULT_DAEMON_BASE", "KEPT_TABLES", "PERCEPTION_UNIT",
     "WEDGE_REPAIR", "WIPE_ENTITY_KIND", "WIPE_FAILED", "WIPE_OK", "WIPE_STATE_PREFIXES",
-    "WIPE_TABLES", "WipeRefused", "backup", "daemon_base", "default_backup_dir", "execute",
-    "launch_argv", "main", "note_launch", "plan", "read_verdict", "restart_app", "run_wipe",
+    "WIPE_TABLES", "WIPE_WHOLE", "WipeRefused", "backup", "daemon_base", "default_backup_dir",
+    "execute", "launch_argv", "main", "note_launch", "plan", "read_verdict", "restart_app",
+    "run_wipe",
 ]

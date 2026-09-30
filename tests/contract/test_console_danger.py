@@ -148,7 +148,9 @@ def test_the_wipe_erases_the_scope_and_keeps_every_setting(rig) -> None:
         assert store.get("state", key) is None, key
     assert store.get("state", "schema_version") is not None
     assert store.query("knobs", limit=500) == knobs_before
-    assert len(store.query("ledger", limit=500)) > 0
+    # RYAN-DECISIONS 25: the ledger goes whole, and its search index with it.
+    assert store.query("ledger", limit=500) == []
+    assert store._conn.execute("SELECT COUNT(*) FROM ledger_fts").fetchone()[0] == 0
     assert not any((tmp / "mints").iterdir())
     # The backup holds what was erased, and was written before the erase.
     backup = Path(result["backup"]["path"])
@@ -156,8 +158,29 @@ def test_the_wipe_erases_the_scope_and_keeps_every_setting(rig) -> None:
     try:
         assert len(copy.query("turns", limit=10)) == 2
         assert copy.get("entities", "id:Ryan")["label"] == "Ryan"
+        assert len(copy.query("ledger", limit=500)) > 0, "the backup is the ledger's record"
     finally:
         copy.close()
+
+
+def test_the_ledger_is_erased_whole_and_its_growth_never_moves_the_phrase(rig) -> None:
+    """RYAN-DECISIONS 25. Perception writes ledger rows every second, so the
+    ledger is outside the confirmed total: a row landing between the dry run
+    and the erase changes neither the phrase nor the recount, and it goes too."""
+    _client, store, tmp, _api, _launched = rig
+    _fill(store, tmp / "mints")
+    before = danger.plan(store._conn, tmp / "mints")
+    assert before["erase_whole"]["ledger"] > 0 and "ledger" not in before["kept"]
+    store.append("ledger", {"source": "perception", "json": {"event": "tick"}},
+                 writer="perception.tick")
+    after = danger.plan(store._conn, tmp / "mints")
+    assert after["confirm_phrase"] == before["confirm_phrase"]
+    assert after["erase_whole"]["ledger"] == before["erase_whole"]["ledger"] + 1
+    result = danger.execute(store._conn, expected_total=before["total"],
+                            mint_dir=tmp / "mints", backup_dir=tmp / "backups")
+    assert result["left_after"]["ledger"] == 0
+    freelist = store._conn.execute("PRAGMA freelist_count").fetchone()[0]
+    assert freelist == 0, "the erased rows' pages were not vacuumed"
 
 
 def test_a_wipe_whose_count_moved_erases_nothing_and_writes_no_backup(rig) -> None:

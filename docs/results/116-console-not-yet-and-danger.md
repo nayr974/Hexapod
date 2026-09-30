@@ -109,6 +109,13 @@ kept so the line is visible. It does carry some of Ryan's words:
 `turn_cut.partial`, 318 rows at task 47. If he wants it wiped too, that is
 one more line in `WIPE_TABLES`.
 
+**CORRECTED 2026-09-30 (RYAN-DECISIONS 25, task 127):** the ledger is now
+erased whole. Ryan: "yes, erase the whole ledger. This feature is designed for
+essentially a one-time go-live reset". The ledger holds part of the robot's
+memory: the memory tool's marked moments, which the mind's episodic faculty
+reads back, and perception's arrivals, which the people and rhythm faculties
+read. The backup written before the erase is the record of what came before.
+
 **Why the wipe runs in its own process.** Perception re-saves its person
 ledger every 60 s from memory, and the brain's faculties re-write their state
 rows. A wipe inside the live brain would be partly undone within a minute. So

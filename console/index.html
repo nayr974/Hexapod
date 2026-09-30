@@ -4513,13 +4513,18 @@ VIEWS.push({ id: "danger", mode: "settings", label: "Danger", render(root) {
       el("div", { class: "cols2" },
         el("div", null, el("h3", null, "Erased: " + num(p.total)),
           table(["what", "rows"], rowsOf(p.erase), (r, c) => el("td", { class: c === "rows" ? "mono" : "" },
-            c === "what" ? r.k : num(r.v)))),
+            c === "what" ? r.k : num(r.v))),
+          //: RYAN-DECISIONS 25: the ledger goes whole, and is outside the typed
+          //: total because perception adds rows to it every second.
+          el("p", { class: "note dim" }, "Also erased whole, whatever its count then: "
+            + rowsOf(p.erase_whole || {}).map(r => r.k + " (" + num(r.v) + " rows now)").join(", ")
+            + ". It is not in the number you type, because it grows every second.")),
         el("div", null, el("h3", null, "Kept"),
           table(["what", "rows"], rowsOf(p.kept).concat(rowsOf(p.kept_state_by_prefix)
             .map(r => ({ k: "state " + r.k + "…", v: r.v }))), (r, c) =>
             el("td", { class: c === "rows" ? "mono" : "" }, c === "what" ? r.k : num(r.v))))),
-      el("p", { class: "note dim" }, "Settings and config stay: knobs, jobs, the ledger (the system's "
-        + "record), the room's objects, and every state row outside " + p.state_prefixes_erased.join(" ")
+      el("p", { class: "note dim" }, "Settings and config stay: knobs, jobs, the room's objects, "
+        + "and every state row outside " + p.state_prefixes_erased.join(" ")
         + ". A full backup is written to " + p.backup_dir + " before anything is erased. Perception and "
         + "the brain stop, the rows go, and both start again, so this console disconnects for a minute."),
       el("p", null, "To erase, type ", el("code", null, p.confirm_phrase), ":")));
