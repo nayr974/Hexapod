@@ -20,6 +20,13 @@ nothing else needs editing. That is deliberate (planning-session ruling,
 | When Ryan restores the wired 10 GbE link | `10.0.0.45` — `enP7s7` |
 | When the 200G QSFP56 DAC is in | the ConnectX-7 address |
 
+**CORRECTED 2026-09-30 (task 126):** the DAC went in on 2026-09-08, and since
+then `box.env` has read `HEXAPOD_BIND_ADDR=192.168.200.2`, the ConnectX-7
+address on the /30 point-to-point link to gx10-1 (`192.168.200.1`). Its own
+comment, lines 15-21, records the change and the flip back
+(`HEXAPOD_BIND_ADDR=10.0.0.46`). The table above is the plan as written on
+2026-09-06; the file is what the units read.
+
 Today's value is Wi-Fi for a recorded reason: `enP7s7` has had **no carrier**
 since the 2026-09-06 23:30 boot, after holding `10.0.0.45` earlier the same day.
 See task 17 Part A, difference 3. The engines are bound to the LAN address and
@@ -31,7 +38,9 @@ See task 17 Part A, difference 3. The engines are bound to the LAN address and
 these three engines for every turn, so the exposure below is not an experiment's
 risk any more, it is the robot's.
 
-Bound on `10.0.0.46` (never `0.0.0.0`), each engine now takes a key:
+Bound on `10.0.0.46` (never `0.0.0.0`), each engine now takes a key
+(**CORRECTED 2026-09-30, task 126:** bound on `192.168.200.2` since 2026-09-08,
+per `box.env`; TTS is also published on `127.0.0.1:8013`):
 
 | Port | Engine | Key comes from | Guarded | Left open |
 |---|---|---|---|---|
@@ -208,6 +217,15 @@ All three, in common:
 
 - `tier-a-vllm.service` dropped from `After=`. `Requires=tier-b-vllm.service`
   is kept — Tier B does run on this box.
+  **CORRECTED 2026-09-30 (task 126):** since task 102 (2026-09-25) Tier B is
+  `tier-b-qwen36-a3b.service`, and this unit reads
+  `Requires=tier-b-qwen36-a3b.service` and `After=... tier-b-qwen36-a3b.service`
+  (its own `After=` and `Requires=` lines). `tier-b-vllm.service` is the way back,
+  documented in `tier-b-qwen36-a3b.service`'s header. `stt-nemo-speech.service`
+  still names `tier-b-vllm.service` in its `After=` (`:286`); ordering against a
+  unit that is not loaded is a no-op, so it is harmless and left for gx10-2 to
+  tidy at its next edit of that unit, since a directive change needs a reload
+  on the box.
 - The Tier B health gate now polls `${HEXAPOD_BIND_ADDR}:8004`, since that is
   where Tier B listens here.
 - **Published on both addresses.** `docker run -p` takes repeats, so the

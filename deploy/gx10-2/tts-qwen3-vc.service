@@ -1,4 +1,6 @@
 # TTS voice-clone engine (faster-qwen3-tts, built locally) on gx10-1.
+# CORRECTED 2026-09-30 (task 126): this is gx10-2's overlay and runs on gx10-2
+# (deploy/gx10-2/README.md). The line above is the shared unit's, carried over.
 #
 # ==================== TESTED 2026-09-06 ========================
 # TESTED 2026-09-06 -- cold start 310 s from the chain's single start command
@@ -416,6 +418,8 @@ ExecStartPre=-/usr/bin/python3 /home/ryan/repos/Hexapod/deploy/drop-pagecache.py
 # deploy YAML's value and has nothing to apply to here).
 # `chunk_size: 4` (= 320 ms at the 12.5 Hz codec) and the pinned `seed: 1234`
 # live in deploy/tts-qwen3-vc/voices.json; see the block after ExecStop.
+# CORRECTED 2026-09-30 (task 126): voices.json reads `chunk_size: 8` (640 ms),
+# and the file is what the server reads; the 4 above is the task-06 value.
 # ================================================================
 ExecStart=/usr/bin/sg docker -c "/usr/bin/docker run --rm --name qwen3-tts-vc \
     --device nvidia.com/gpu=all \
@@ -526,6 +530,12 @@ WantedBy=default.target
 #                   24 kHz mono 16-bit PCM, 9.68 s, 464 684 B. The clip every
 #                   engine in tasks 05 and 06 cloned from.
 #   run_server.py   the packaging repo's own file, verbatim:
+#                   CORRECTED 2026-09-30 (task 126): no longer verbatim and the
+#                   sha below no longer matches. Ours since: the bearer key
+#                   (task 22), the timed stream (task 72), POST/GET /voices
+#                   beside voice_store.py (task 121). At d60ecbb9c4e4e5a4...
+#                   on this commit's tree; run_server.py imports voice_store
+#                   from its own directory, so the two travel together.
 #   sha256 16a6c710481ab1bd4daefe2f194fcaee0ee839b72ea6740fed98e87f2c497610
 #                   identical to the copies task 05 and task 06 ran. It is NOT
 #                   baked into the image; the image expects it on /config,
@@ -546,6 +556,9 @@ WantedBy=default.target
 # the supported mechanism and no ExecStartPost curl is needed. POST /voice-seed
 # is only a runtime helper that rewrites that same key in the same file (the
 # server hot-reloads it on mtime); it is what
+# [UNVERIFIED, 2026-09-30 (task 126): no mtime reload is in run_server.py; if
+#  it exists it is upstream's openai_server, which is in the image only. Brief
+#  119 Part A reads it. Until then this is a claim, not a fact.]
 # bench/06/runs/drift/qwen3_tts_fq2/README.md §2 used, because it was changing
 # the seed between renders.
 #
