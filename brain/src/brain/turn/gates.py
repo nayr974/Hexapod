@@ -194,6 +194,34 @@ FRAME_KEEPALIVE_S = 60.0
 QUIET_START = 23
 QUIET_END = 8
 
+#: A6 of `docs/architecture/social-autonomy-plan.md` (RYAN-DECISIONS 26.2,
+#: "night is energy, not a gate"), behind `BRAIN_REST_CIRCADIAN`, default OFF.
+#: With it on, the one-step quiet-hours halving above is replaced by this curve
+#: on LOCAL hour: (hour, tau divisor) anchors, linear between, hours past
+#: midnight written as 24+ so the list is monotone. 1x through the day, 2x at
+#: 23:00, 4x flat from 01:00 to 05:00, back to 1x by 08:00. At 4x a 60-minute
+#: tau is 15 minutes: awake to drowsy (W 0.35) in 15*ln(1/0.35) = 15.7 min.
+REST_CIRCADIAN_CURVE: tuple[tuple[float, float], ...] = (
+    (8.0, 1.0),
+    (21.0, 1.0),
+    (23.0, 2.0),
+    (25.0, 4.0),
+    (29.0, 4.0),
+    (32.0, 1.0),
+)
+#: What a wake grants at the curve's peak: `wake_ceiling = 1 - (1 - this) *
+#: (mult - 1) / (peak - 1)`, so 1.0 by day and 0.6 at 4x. Floored at
+#: `rest_drowsy_at + REST_CIRCADIAN_CEILING_MARGIN` so a woken robot is awake.
+REST_CIRCADIAN_CEILING_MIN = 0.6
+REST_CIRCADIAN_CEILING_MARGIN = 0.2
+#: The zone the curve reads its hour in. NOT the process zone: `RestScalar`'s
+#: default `localtime` is `time.localtime`, the box's zone, which on gx10-1 is
+#: Etc/UTC (CLAUDE.md, the scheduler-zone clock rule, 2026-09-27), and 03:00Z
+#: is 20:00 in Vancouver. The same zone as `scheduler/jobs.yaml`'s `timezone:`
+#: and `context.blocks.DEFAULT_TZ` (a test holds the three equal); spelled here
+#: rather than imported so the gates keep no import edge onto `context`.
+REST_CIRCADIAN_TZ = "America/Vancouver"
+
 #: Rules 7, `floor.py:38`: "baseline bar (quiet room); the one bar knob worth
 #: exposing".
 FLOOR_THETA0 = 0.35
@@ -364,6 +392,13 @@ class GateConfig:
     rest_stir: float = REST_STIR
     quiet_start: int = QUIET_START
     quiet_end: int = QUIET_END
+    #: `BRAIN_REST_CIRCADIAN` (A6). OFF in code: off, `tau_s` and `wake` are
+    #: today's byte for byte, and this default is the way back. On, the curve
+    #: `REST_CIRCADIAN_CURVE` replaces `rest_night_mult`/`quiet_*` (both then
+    #: unread by the scalar) and a wake is capped by `RestScalar.wake_ceiling`.
+    rest_circadian: bool = False
+    #: `BRAIN_REST_CIRCADIAN_TZ`: the zone the curve's hour is read in.
+    rest_circadian_tz: str = REST_CIRCADIAN_TZ
 
     floor_mode: str = MODE_SHADOW
     floor_theta0: float = FLOOR_THETA0
@@ -404,6 +439,10 @@ class GateConfig:
             rest_stir=_float(get("BRAIN_REST_STIR"), REST_STIR),
             quiet_start=_int(get("BRAIN_QUIET_START"), QUIET_START),
             quiet_end=_int(get("BRAIN_QUIET_END"), QUIET_END),
+            rest_circadian=(get("BRAIN_REST_CIRCADIAN") or "").strip().lower()
+            in ("1", "true", "yes", "on"),
+            rest_circadian_tz=(get("BRAIN_REST_CIRCADIAN_TZ") or "").strip()
+            or REST_CIRCADIAN_TZ,
             floor_mode=_mode(get("BRAIN_GATE_FLOOR"), MODE_SHADOW),
             floor_theta0=_float(get("BRAIN_FLOOR_THETA0"), FLOOR_THETA0),
             floor_classifier=(get("BRAIN_FLOOR_CLASSIFIER") or "1").strip().lower()
@@ -597,6 +636,45 @@ def is_quiet(hour: int, start: int, end: int) -> bool:
     return hour >= start or hour < end
 
 
+def circadian_mult(hour: float) -> float:
+    """The tau divisor at local `hour` (fractional, 0 <= hour < 24), A6.
+
+    Piecewise linear over `REST_CIRCADIAN_CURVE`; an hour before the first
+    anchor (08:00) is read as the next day's (hour + 24).
+    """
+    points = REST_CIRCADIAN_CURVE
+    h = float(hour) % 24.0
+    if h < points[0][0]:
+        h += 24.0
+    for (h0, m0), (h1, m1) in zip(points, points[1:], strict=False):
+        if h0 <= h <= h1:
+            return m0 if h1 == h0 else m0 + (m1 - m0) * (h - h0) / (h1 - h0)
+    return points[-1][1]
+
+
+def _zone_localtime(
+    zone: str, wall_clock: Callable[[], float]
+) -> Callable[[], time.struct_time]:
+    """`time.localtime` in `zone` rather than the process's zone.
+
+    An unknown zone falls back to `REST_CIRCADIAN_TZ` with a warning: a typo in
+    the env file must not stop the brain from booting.
+    """
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+    try:
+        tz = ZoneInfo(zone)
+    except (ZoneInfoNotFoundError, ValueError):
+        log.warning("rest: unknown BRAIN_REST_CIRCADIAN_TZ %r; using %s",
+                    zone, REST_CIRCADIAN_TZ)
+        tz = ZoneInfo(REST_CIRCADIAN_TZ)
+
+    def localtime() -> time.struct_time:
+        return dt.datetime.fromtimestamp(wall_clock(), tz).timetuple()
+
+    return localtime
+
+
 class RestScalar:
     """Wakefulness `W` in [0, 1], its hysteresis, and the frames it earns.
 
@@ -619,10 +697,20 @@ class RestScalar:
     ) -> None:
         self.config = config
         self.clock = clock
-        self.localtime = localtime or time.localtime
         #: Wall seconds, for the one thing measured across a restart: the
-        #: elapsed time in `load`. Everything else here is monotonic.
+        #: elapsed time in `load`, and (A6, knob on) the circadian hour.
+        #: Everything else here is monotonic.
         self.wall_clock: Callable[[], float] = wall_clock or time.time
+        #: Knob off: the process zone, as it always was (byte-identical). Knob
+        #: on and nothing injected: the wall clock read in `rest_circadian_tz`,
+        #: because the process zone on gx10-1 is UTC. An injected `localtime`
+        #: (the tests) wins either way.
+        if localtime is not None:
+            self.localtime = localtime
+        elif config.rest_circadian:
+            self.localtime = _zone_localtime(config.rest_circadian_tz, self.wall_clock)
+        else:
+            self.localtime = time.localtime
         self.w = 1.0
         self.resting = False
         #: None until the first tick. A `LoopClock` has no time before the
@@ -658,11 +746,35 @@ class RestScalar:
         span = max(1e-6, self.config.rest_drowsy_at - self.config.rest_rest_at)
         return max(0.0, min(1.0, (self.config.rest_drowsy_at - self.w) / span))
 
+    def tau_mult(self) -> float:
+        """The divisor on tau now. Knob off: today's one step (`rest_night_mult`
+        inside quiet hours, else 1). Knob on: `circadian_mult` at local hour."""
+        now = self.localtime()
+        if self.config.rest_circadian:
+            return circadian_mult(now.tm_hour + now.tm_min / 60.0 + now.tm_sec / 3600.0)
+        if is_quiet(now.tm_hour, self.config.quiet_start, self.config.quiet_end):
+            return max(1.0, self.config.rest_night_mult)
+        return 1.0
+
+    def wake_ceiling(self) -> float:
+        """What a wake lifts W to (A6). 1.0 with the knob off or the scalar
+        disabled; on, `1 - (1 - CEILING_MIN) * (mult - 1) / (peak - 1)`,
+        never under `rest_drowsy_at + CEILING_MARGIN` and never over 1."""
+        if not self.config.rest_circadian or not self.enabled:
+            return 1.0
+        peak = max(m for _, m in REST_CIRCADIAN_CURVE)
+        mult = self.tau_mult()
+        ceiling = 1.0 - (1.0 - REST_CIRCADIAN_CEILING_MIN) * (mult - 1.0) / (peak - 1.0)
+        floor = self.config.rest_drowsy_at + REST_CIRCADIAN_CEILING_MARGIN
+        return max(0.0, min(1.0, max(ceiling, floor)))
+
     def tau_s(self) -> float:
-        """`rest.py:151-153`: tau in seconds, floored at 60 s, halved at night."""
+        """`rest.py:151-153`: tau in seconds, floored at 60 s, halved at night
+        (A6, knob on: divided by the circadian curve instead)."""
         tau = max(REST_TAU_FLOOR_S, self.config.rest_tau_min * 60.0)
-        if is_quiet(self.localtime().tm_hour, self.config.quiet_start, self.config.quiet_end):
-            tau /= max(1.0, self.config.rest_night_mult)
+        mult = self.tau_mult()
+        if mult != 1.0:
+            tau /= mult
         return tau
 
     def tick(self, now: float | None = None) -> None:
@@ -679,12 +791,18 @@ class RestScalar:
         self._recompute(now)
 
     def wake(self, reason: str, now: float | None = None) -> None:
-        """`rest.py:157-170`. Full reset; an event only if there was a doze."""
+        """`rest.py:157-170`. Full reset; an event only if there was a doze.
+
+        A6, knob on: "full" is the circadian `wake_ceiling` (0.6 at 03:00),
+        and a wake never LOWERS W -- a robot at 0.8 woken at 01:00 stays at
+        0.8 -- so it is `max(W, ceiling)`. Knob off the ceiling is 1.0 and this
+        is today's `W = 1.0` exactly.
+        """
         now = self.clock.now() if now is None else now
         if self.resting or self.depth > 0.0:
             self._event = ("wake", reason)
             self.woke_from_rest_at = now
-        self.w = 1.0
+        self.w = max(self.w, self.wake_ceiling()) if self.config.rest_circadian else 1.0
         self.last_tick = now
         self.last_reset_reason = reason
         self._recompute(now)
