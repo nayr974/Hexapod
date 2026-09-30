@@ -16,6 +16,28 @@ now"). Nothing runs on either box; the robot keeps what it has. Entries 20
 and 21 are the two that matter while stood down: the robot is muted by the
 phantom tap and one console click clears it.**
 
+### 26. How social should the robot be? Four settings for the new autonomy design
+**Asked 2026-09-30 in the cloud session.** The design is
+`docs/architecture/social-autonomy-design.md`. Nothing in it is built, so
+nothing is lost by waiting. These four set its starting behaviour:
+1. **How chatty to start.** Cautious, meaning mostly glances and small
+   gestures, speaking only after you answer one, and learning upward from
+   there? Or warm, speaking more from day one and learning downward when
+   told "not now"? **Recommendation: cautious.** A robot that talks too much
+   early is worse than one that warms up.
+2. **Hours.** Keep a hard deep-night window where it only looks, and
+   outside it let quiet hours only make speech more expensive (not
+   forbidden)? **Recommendation: yes.**
+3. **Guests and strangers.** May it start a conversation with someone it
+   does not know, or only look at and acknowledge them?
+   **Recommendation: acknowledge only.**
+4. **Its own activities.** Which may it do when not engaging you: watching
+   the room, "reading" (silent research on its curiosities), dozing, and
+   whether it may put music on itself (and if so, where, how loud and when;
+   RRRobot's rule was the office, volume 8, 17:00 to 22:00).
+**What is ready:** the design only. Phase A (the body idling visibly and
+the arrival greeting on by default) needs none of these answers.
+
 ### 8. Your look at the new console
 **Ryan, 2026-09-28:** "Not yet." Stays open until he is with the robot.
 **What:** the organism view is live: Home with the six-domain map (World,
