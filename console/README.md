@@ -128,6 +128,6 @@ Settings also holds (task 116):
 |---|---|
 | People | the gallery: named people (no picture, by task 35 Part D's rule) and unnamed ones with the crop from when each was first seen, and a box to name them (`enrolled_by = console`, through the enrolment tool's own writer) |
 | Speakers | voice turns with a diarizer tag, each with a box to name that turn's voice (`POST /api/speakers/{id}/relabel` with the whole `<epoch>:<turn>:<tag>` key, never the bare tag), and the names given so far |
-| Voice | the four speech knobs; cloning is explained, not offered (the clone route writes on the brain's box and the speech engine is on gx10-2) |
+| Voice | the four speech knobs, and a clone form drawn only when `/api/health` carries `voice_clone` (the brain forwards the clip to gx10-2's `POST /voices`; the voice is spoken after gx10-2 restarts its speech unit) |
 | Hearing | the built-in hearing fixes (read-only) and a console table the brain applies after them |
 | Danger | a new conversation, restarting the robot app (the daemon's two-call way back), and the memory wipe (dry run, typed phrase, backup, done by a detached process; RYAN-DECISIONS 23) |

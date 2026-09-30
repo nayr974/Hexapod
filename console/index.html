@@ -4138,9 +4138,10 @@ VIEWS.push({ id: "robot", mode: "settings", label: "Robot", render(root) {
       dd("no route: the engine's address and model are in the unit's "
          + "environment, and nothing serves or accepts them"),
       dt("voice clone upload"),
-      dd(el("span", null, el("code", null, "POST /api/voice/clone"), " writes on the brain's box "
-         + "(gx10-1); the speech engine runs on gx10-2 and reads its own checkout, so an upload "
-         + "here would never be heard (results 116)")),
+      dd(el("span", null, el("code", null, "POST /api/voice/clone"), " now forwards the clip to "
+         + "gx10-2 (task 119 C-E; the form is on ", el("a", { href: "#/voice" }, "Voice"), " once the brain "
+         + "runs that code). A clone is spoken only after gx10-2 moves its voice store out of the "
+         + "checkout and restarts its speech unit (task 119 Parts A and B, gx10-2's)")),
       dt("deploy"),
       dd(el("span", null, el("code", null, "POST /api/robot/deploy"),
          " answers 501: a body version is a wheel installed over ssh")),
@@ -4345,16 +4346,69 @@ VIEWS.push({ id: "voice", mode: "settings", label: "Voice", render(root) {
       el("p", { class: "note dim2" }, "These are the knobs the brain sends with every speech request, so a "
         + "change reaches the speech box on the robot's next sentence without touching that box.")));
   };
-  fill(clone, el("div", null,
-    el("p", { class: "note" }, "Cloning a voice is not offered here, and not for want of a form. ",
-      el("code", null, "POST /api/voice/clone"), " writes the clip and ", el("code", null, "voices.json"),
-      " into ", el("code", null, "deploy/tts-qwen3-vc/"), " on the box the brain runs on (gx10-1). The "
-      + "speech engine now runs on gx10-2 and reads that directory in gx10-2's own checkout, so a clip "
-      + "uploaded here would never be heard. Getting a clip to the other box is a design question for "
-      + "the planning session (results 116), not a button.")));
+  cloneCard(clone);
   load();
   return null;
 }});
+
+//: TASK 119 PART E: the clone form. It is drawn only when `/api/health` carries
+//: the `voice_clone` block, which is how a brain says it FORWARDS the clip to
+//: the speech box (Part D). A brain before that wrote the clip into its own
+//: checkout on gx10-1, where the engine on gx10-2 never reads, so on such a
+//: brain the card says why there is no form rather than offering one that
+//: would store a voice nobody hears. The words of the clip travel with it, and
+//: are needed: the speech box builds the voice from the clip AND its words.
+//: Nothing is enabled by an upload: the voice is chosen in the setting above
+//: once gx10-2 has restarted its speech unit (the answer says so).
+async function cloneCard(host) {
+  let h;
+  try { h = await api("/api/health"); } catch (e) { return fill(host, el("div", { class: "err" }, errText(e))); }
+  const vc = h && h.voice_clone;
+  if (!vc || !vc.forwards_to) {
+    return fill(host, el("p", { class: "note" },
+      "Cloning is not offered by this brain. It predates the forwarder (task 119 Part D), so ",
+      el("code", null, "POST /api/voice/clone"), " would write into gx10-1's checkout, and the speech "
+      + "engine on gx10-2 would never read it. The form appears here once the brain restarts on code "
+      + "that forwards the clip to gx10-2."));
+  }
+  const file = el("input", { type: "file", accept: ".wav,audio/wav,audio/x-wav" });
+  const words = el("textarea", { rows: "3", maxlength: "2000",
+    placeholder: "exactly the words spoken in the clip" });
+  const name = el("input", { type: "text", maxlength: "64", placeholder: "a name for the voice", autocomplete: "off" });
+  const replace = el("input", { type: "checkbox" });
+  const out = el("div", { class: "note" });
+  const form = el("form", null,
+    el("div", { class: "row" }, lab("clip (WAV) ", file)),
+    el("div", null, lab("its words ", words)),
+    el("div", { class: "row" }, lab("name ", name), lab(" replace one of this name ", replace)),
+    el("div", { class: "row" }, el("button", { class: "p", type: "submit" }, "send to the speech box")),
+    out);
+  form.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const f = file.files && file.files[0];
+    if (!f || !words.value.trim() || !name.value.trim()) {
+      out.textContent = "a clip, its words and a name are all needed"; out.className = "note bad"; return;
+    }
+    const fd = new FormData();
+    fd.append("audio", f, f.name);
+    fd.append("ref_text", words.value.trim());
+    fd.append("name", name.value.trim());
+    out.textContent = "sending " + f.size + " bytes..."; out.className = "note dim";
+    try {
+      const r = await api("/api/voice/clone" + (replace.checked ? "?replace=1" : ""), { method: "POST", body: fd });
+      const later = r.restart_required;
+      out.textContent = "stored on the speech box as \u201c" + r.voice + "\u201d"
+        + (r.replaced ? " (replacing the old one)" : "") + ". "
+        + (later ? "It is spoken after " + later.unit + " restarts on gx10-2; then choose it as the voice above."
+                 : "Choose it as the voice above.");
+      out.className = "note ok";
+    } catch (e) { out.textContent = errText(e); out.className = "note bad"; }
+  });
+  fill(host, el("div", null,
+    el("p", { class: "note dim" }, "The clip goes to ", el("code", null, vc.forwards_to),
+      vc.keyed ? " with the brain's speech key." : " with NO key: the speech box refuses writes without one."),
+    form));
+}
 
 VIEWS.push({ id: "hearing", mode: "settings", label: "Hearing", render(root) {
   const builtin = card("Built-in fixes"), mine = card("Your fixes");

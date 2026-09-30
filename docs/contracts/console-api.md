@@ -293,7 +293,7 @@ The knobs table is the only tuning write path.
 |---|---|---|
 | `PUT /api/knobs/{name}` | `{ "value": ... }` | validated against `type`, `min`, `max`, `choices`; 422 with the bounds on failure; `restart_required` knobs return 202 and a note |
 | `POST /api/robot/{action}` | `action` in `start`, `stop`, `deploy`, `volume`, `mute`, `unmute`, and the additions `restart`, `beep` and *(task 116)* `app_restart`; body per action (`volume`: `{ "level": 0..100 }`; `beep`: `{ "bank": "ack", "stop": false }`, both optional; `app_restart`: `{ "force": false, "app": "body" }`) | sends the matching body-protocol frame or systemd action; returns the resulting state. `app_restart` (RYAN-DECISIONS 23, "Restart the robot app") is the daemon's two-call way back against `CONSOLE_PI_DAEMON_BASE`: stop, poll `current-app-status` until the app is gone (a second stop for an app held in ERROR), start, poll until running; **409** with the run ids when a run's latest state in the last 900 s is not terminal, unless `force`; **502** with the step log and, for a state stuck at "stopping", the daemon-restart line only Ryan can run |
-| `POST /api/voice/clone` | multipart: `audio` (wav), `ref_text`, `name` | writes the reference under the TTS unit's voices directory, registers it in `voices.json`, returns the voice id; nothing is enabled until `PUT /api/knobs/tts.voice` |
+| `POST /api/voice/clone` | multipart: `audio` (wav), `ref_text`, `name`; `?replace=1` | checks the slug, the words, the size and RIFF/WAVE here, then **forwards** the clip (base64 JSON) to `POST <BRAIN_VOICE_TTS_URL>/voices` on the speech box with `BRAIN_VOICE_TTS_KEY`, which validates and stores it; returns the speech box's answer plus `forwarded_to` and `restart_required` (a gx10-2 unit). Writes nothing on the brain's box. A refusal on the far side comes back with its status; an unreachable one is 503 naming the address; nothing is enabled until `PUT /api/knobs/tts.voice`. CORRECTED 2026-09-30 (task 119 D): it wrote into gx10-1's checkout, unread by the engine on gx10-2 |
 | `PUT /api/voice/settings` | speed, volume, and the engine's documented per-request options | stored as knobs |
 | `GET /api/stt/substitutions` | none | *(task 116)* `builtin` (`brain.turn.fixups.FIXUPS`, edited in code only), `wake_names`, `console` (the table this process applies), `stored` (`state.stt_substitutions`), `max_rules`, `semantics` |
 | `PUT /api/stt/substitutions` | `{ "substitutions": [[heard, written], ...] }` | replaces the console's table and **applies it** *(task 116)*: validated by `fixups.compile_console_rules` (whole words, never a pattern; not a built-in's heard word; no replacement containing any heard word, so the set is idempotent; at most 64), stored in `state.stt_substitutions`, installed live, and installed again at the next mount from the stored row. 422 stores and installs nothing. The ledger row carries the count, never the words |
@@ -679,6 +679,10 @@ Full detail, with the evidence for each, in
    writes gx10-1's. As the boxes are split, an uploaded voice lands where the
    engine never reads it. The console does not offer the upload (Settings ›
    Voice says why); the route is unchanged.
+   CORRECTED 2026-09-30 (task 119 Part D): the route no longer writes here. It
+   forwards the clip to the speech box's own `POST /voices`
+   (`deploy/tts-qwen3-vc/run_server.py`, `voice_store.py`), and the store and
+   the restart are gx10-2's; `/api/health` carries `voice_clone.forwards_to`.
 6. **The perception routes answer 503** with
    `detail: {available: false, phase: 4, ...}`. This file did not fix the
    "unavailable" shape; that is it.

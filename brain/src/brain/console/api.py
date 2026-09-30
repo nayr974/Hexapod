@@ -416,7 +416,7 @@ class ConsoleAPI:
         engine: Any = None,
         session_id: str = "reachy",
         systemctl: Any = None,
-        voices_dir: pathlib.Path | None = None,
+        voice_post: Any = None,
         console_dir: pathlib.Path | None = None,
         scheduler: Any = None,
         heartbeat_s: float = HEARTBEAT_S,
@@ -442,7 +442,9 @@ class ConsoleAPI:
         self.hub = hub if hub is not None else getattr(brain, "hub", None)
         self.engine = engine if engine is not None else getattr(brain, "engine", None)
         self.session_id = session_id
-        self.voices_dir = voicemod.voices_dir(voices_dir)
+        #: Task 119 Part D: how a clone reaches the speech box. `None` is the
+        #: real HTTP post; a test hands in the speech server's own route.
+        self.voice_post = voice_post
         self.console_dir = console_dir
         self._scheduler = scheduler
         self.heartbeat_s = float(heartbeat_s)
@@ -1387,21 +1389,27 @@ def build_router(api: ConsoleAPI) -> APIRouter:
             raise ConsoleError(
                 422, f"the multipart body is missing {', '.join(missing)}", {"missing": missing}
             )
-        result = voicemod.clone(
-            directory=api.voices_dir,
+        base_url, key = voicemod.tts_target(api.brain)
+        result = await voicemod.forward(
+            base_url=base_url,
+            key=key,
             name=parts["name"].text,
             ref_text=parts["ref_text"].text,
             audio=parts["audio"].data,
             replace=request.query_params.get("replace") in ("1", "true", "yes"),
+            post=api.voice_post,
         )
+        # Bytes and characters, never the clip or its words.
         api.ledger(
             request,
             "voice_clone",
             {
                 "voice": result["voice"],
-                "audio_bytes": result["audio_bytes"],
-                "voices_json": result["voices_json"],
-                "restart_required": result["restart_required"]["unit"],
+                "audio_bytes": len(parts["audio"].data),
+                "ref_text_chars": result.get("ref_text_chars"),
+                "forwarded_to": result["forwarded_to"],
+                "replaced": result.get("replaced"),
+                "speakable_now": bool(result.get("speakable_now")),
             },
         )
         return result

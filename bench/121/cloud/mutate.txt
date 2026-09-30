@@ -1,0 +1,16 @@
+unmutated: 0 failed
+CAUGHT (1 failed): the robot's own voice may be replaced
+CAUGHT (3 failed): an existing voice is replaced without asking
+CAUGHT (4 failed): the slug is not checked
+CAUGHT (2 failed): a clip that is not WAVE is kept
+CAUGHT (1 failed): the clip is not removed when voices.json fails
+CAUGHT (1 failed): a replace overwrites the running server's clip
+CAUGHT (1 failed): the write does not take voice-seed's lock
+CAUGHT (1 failed): a keyless server accepts writes
+CAUGHT (1 failed): any truthy replace replaces
+CAUGHT (1 failed): the brain forwards without its key
+CAUGHT (1 failed): a far-side refusal reads as success
+CAUGHT (1 failed): a far side that is down raises a bare error
+CAUGHT (1 failed): health omits the forwarder block
+CAUGHT (2 failed): the clone form is drawn on a brain without a forwarder
+14 of 14 caught; all 5 files sha256-restored

@@ -223,6 +223,75 @@ async def set_voice_seed(request: Request):
     return JSONResponse({"ok": True, "voice": voice_name, "seed": seed})
 
 
+# ---------------------------------------------------------------- task 119 C
+#
+# A CLONED VOICE ARRIVES HERE. The brain's `POST /api/voice/clone` used to write
+# into gx10-1's checkout, where this engine never reads (results 116 section 3);
+# it now forwards the clip to this route over the link and the key it already
+# uses to speak. The checks and the write live in `voice_store.py` beside this
+# file, so tests drive them without the image.
+#
+# JSON with the clip base64-encoded, not multipart: upstream's FastAPI in the
+# image is not known to carry `python-multipart`, and base64 needs nothing.
+#
+# REFUSED WITHOUT A KEY. The bearer middleware above is off when `TTS_API_KEY`
+# is empty, and this route WRITES to the box, on an address the LAN can reach.
+# So it checks for itself and answers 403 when no key is configured, rather than
+# inheriting the middleware's "no key, no check".
+#
+# NOT LOGGED: the clip and `ref_text` (a person's voice and words). One line
+# carries the id, the byte count and the character count.
+
+import base64
+import binascii
+from pathlib import Path
+
+import voice_store  # beside this file: /config/voice_store.py in the container
+
+#: The directory mounted as `/voices` and `/config`. An env override for tests
+#: and for task 119 Part B's move of the store out of the checkout.
+_VOICE_ROOT = Path(os.environ.get('TTS_VOICE_ROOT', '/config'))
+#: base64 is 4 bytes per 3, plus padding; checked before the body is decoded.
+_MAX_BODY = voice_store.MAX_AUDIO_BYTES * 4 // 3 + 64 * 1024
+
+
+@openai_server.app.post('/voices')
+async def add_voice(request: Request):
+    if not _API_KEY:
+        return JSONResponse({'error': 'this server has no TTS_API_KEY and refuses writes '
+                                      'without one'}, status_code=403)
+    length = request.headers.get('content-length', '')
+    if length.isdigit() and int(length) > _MAX_BODY:
+        return JSONResponse({'error': f'the body is {length} bytes; the cap is {_MAX_BODY}'},
+                            status_code=413)
+    try:
+        data = await request.json()
+    except ValueError:
+        return JSONResponse({'error': 'the body must be JSON'}, status_code=400)
+    if not isinstance(data, dict):
+        return JSONResponse({'error': 'the body must be a JSON object'}, status_code=400)
+    raw = data.get('audio_b64')
+    try:
+        audio = base64.b64decode(raw, validate=True) if isinstance(raw, str) else b''
+    except (binascii.Error, ValueError):
+        return JSONResponse({'error': 'audio_b64 is not valid base64'}, status_code=422)
+    loop = asyncio.get_event_loop()
+    try:
+        result = await loop.run_in_executor(None, lambda: voice_store.register(
+            _VOICE_ROOT, data.get('id'), data.get('ref_text'), audio,
+            replace=data.get('replace') is True, lock=_voices_lock))
+    except voice_store.VoiceError as exc:
+        return JSONResponse({'error': str(exc), 'detail': exc.detail}, status_code=exc.status)
+    logger.info('voices.registered voice=%s bytes=%d ref_text_chars=%d replaced=%s',
+                result['voice'], result['bytes'], result['ref_text_chars'], result['replaced'])
+    return JSONResponse(result)
+
+
+@openai_server.app.get('/voices')
+async def get_voices():
+    return JSONResponse(voice_store.listing(_VOICE_ROOT))
+
+
 _SEED_SAMPLES_DIR = '/config/seed_samples'
 
 

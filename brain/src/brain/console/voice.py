@@ -1,39 +1,29 @@
-"""`POST /api/voice/clone`: the reference clip, `voices.json`, and the restart.
+"""`POST /api/voice/clone`: the clip goes to the speech box, which owns the store.
 
-The one design decision the task brief left open: *where* the clone route
-writes, and *what restart* the TTS unit needs. Both answers are read off
-`deploy/tts-qwen3-vc.service` and `deploy/tts-qwen3-vc/run_server.py`, not
-chosen here.
+TASK 119 PART D (2026-09-30). This route used to write `<id>.wav` and a
+`voices.json` entry into `deploy/tts-qwen3-vc/` in the checkout of the box the
+brain runs on, gx10-1. The live speech engine runs on gx10-2 and reads gx10-2's
+own store, so an uploaded voice landed where it was never read (results 116
+section 3 item 1). The route now:
 
-WHERE. The unit binds one host directory into the container twice:
+1. checks what it can without the far side (the slug, the words, the size,
+   RIFF/WAVE by its bytes), so a bad upload is refused here with the same
+   statuses as before;
+2. forwards the clip, base64 in JSON, to `POST <tts_url>/voices` with the key
+   the brain already speaks with (`BRAIN_VOICE_TTS_URL`,
+   `BRAIN_VOICE_TTS_KEY`, read from the RUNNING brain's config), where
+   `deploy/tts-qwen3-vc/voice_store.py` validates it again and writes it;
+3. returns gx10-2's answer. A refusal there is passed through with its status
+   and detail; an engine that does not answer is a 503 naming the address.
 
-    -v /home/ryan/Repos/Hexapod/deploy/tts-qwen3-vc:/voices:ro
-    -v /home/ryan/Repos/Hexapod/deploy/tts-qwen3-vc:/config:rw
+Nothing is written on this box, and there is no fallback that would: a
+fallback writing where nothing reads is the fault this replaced.
 
-and starts the server with `--voices /config/voices.json`. So the voices
-directory is `deploy/tts-qwen3-vc/` in this repo; a clip written there as
-`<id>.wav` is `/voices/<id>.wav` inside the container, which is exactly the
-form the existing `ref_voice` entry uses. `speakers/` beside it is where the
-server caches the computed speaker embedding (`speaker_embeddings`), and the
-unit's fifth `ExecStartPre` creates it.
-
-WHAT RESTART. `run_server.py` reads `/config/voices.json` **once, at import**
-(`voices_data`, and the packaging module's own `openai_server.voices`), and
-precomputes every voice's speaker embedding on the ASGI lifespan
-(`_precompute_all_embeddings`). Its one runtime writer, `POST /voice-seed`,
-rewrites the `seed` key of a voice that already exists. There is therefore no
-hot-reload path for a NEW voice: adding one needs
-
-    systemctl --user restart tts-qwen3-vc.service
-
-and, because the unit declares `Requires=tier-b-vllm.service` and barriers on
-Tier B's `/health`, that restart is not free -- roughly 35 s of engine time
-with the chain already up. This module never performs it. It writes the files,
-returns `restart_required`, and leaves the restart to a person. (Task 118:
-this named `POST /api/robot/restart {"unit": "tts"}`, which since the speech
-box moved acts on a box that does not run the unit and now answers 422; the
-unit runs on gx10-2, and results 116 section 3 records that this route writes
-on the wrong box too.)
+WHAT RESTART. gx10-2's server reads its voice table at startup, so a new voice
+is spoken after `tts-qwen3-vc.service` restarts on gx10-2 (`speakable_now:
+false` in the answer). The console cannot restart it: that unit is not on this
+box, and the unit routes refuse it (task 118). Whether the engine could take a
+voice without a restart is task 119 Part A's question.
 
 WHY THE MULTIPART PARSER IS HERE. FastAPI's `File`/`Form` (and Starlette's
 `request.form()`) need `python-multipart`, which this workspace does not
@@ -47,27 +37,22 @@ smaller than the cost of adding it. Recorded as a difference.
 
 from __future__ import annotations
 
-import json
+import base64
 import logging
-import os
-import pathlib
 import re
-import tempfile
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from .errors import ConsoleError
 
 log = logging.getLogger("brain.console.voice")
 
-#: `deploy/tts-qwen3-vc`, from this file: brain/src/brain/console/voice.py ->
-#: parents[4] is the repo root. `CONSOLE_TTS_VOICES_DIR` overrides it.
-DEFAULT_VOICES_DIR = pathlib.Path(__file__).resolve().parents[4] / "deploy" / "tts-qwen3-vc"
-#: The unit's own mount points, used to write container-side paths into
-#: `voices.json` -- the file is read by the server, not by us.
-CONTAINER_VOICES = "/voices"
-CONTAINER_CONFIG = "/config"
-#: The unit that must be restarted before a new voice can be spoken.
+#: The unit on gx10-2 that must restart before a new voice is spoken.
 TTS_UNIT = "tts-qwen3-vc.service"
+#: The speech server's route (`deploy/tts-qwen3-vc/run_server.py`, task 119 C).
+VOICES_PATH = "/voices"
+#: A 32 MiB clip is ~43 MiB of base64 over the link; generous, and bounded.
+FORWARD_TIMEOUT_S = 60.0
 
 #: An upload cap. The reference clip that every task 05/06 measurement cloned
 #: from is 464,684 bytes of 24 kHz mono PCM (9.68 s); 32 MB is ~11 minutes of
@@ -159,71 +144,39 @@ def is_wav(data: bytes) -> bool:
     return len(data) > 44 and data[:4] == b"RIFF" and data[8:12] == b"WAVE"
 
 
-def voices_dir(override: str | os.PathLike[str] | None = None) -> pathlib.Path:
-    raw = override or os.environ.get("CONSOLE_TTS_VOICES_DIR") or DEFAULT_VOICES_DIR
-    return pathlib.Path(raw).expanduser()
+Poster = Callable[[str, dict[str, str], dict[str, Any], float], Awaitable[tuple[int, Any]]]
 
 
-def read_voices(directory: pathlib.Path) -> dict[str, Any]:
-    path = directory / "voices.json"
+async def http_post(url: str, headers: dict[str, str], payload: dict[str, Any],
+                    timeout: float) -> tuple[int, Any]:
+    """`(status, parsed JSON or None)`. Raises on a connection failure."""
+    import httpx
+
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        response = await client.post(url, headers=headers, json=payload)
     try:
-        loaded = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return {}
-    except (OSError, ValueError) as exc:
-        raise ConsoleError(
-            500, f"the TTS unit's voices.json could not be read: {exc}", {"path": str(path)}
-        ) from None
-    return loaded if isinstance(loaded, dict) else {}
+        return response.status_code, response.json()
+    except ValueError:
+        return response.status_code, None
 
 
-def write_voices(directory: pathlib.Path, voices: dict[str, Any]) -> pathlib.Path:
-    """Rewrite `voices.json` atomically, in the shape the server writes itself.
-
-    `json.dump(..., indent=2, ensure_ascii=False)` is `run_server.py`'s own
-    `POST /voice-seed` formatting, so a console write and a seed write leave
-    the file looking the same. The temporary file is in the same directory, so
-    `os.replace` is atomic and the server can never read half a file.
-    """
-    path = directory / "voices.json"
-    fd, tmp = tempfile.mkstemp(dir=str(directory), prefix=".voices-", suffix=".json")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(voices, handle, indent=2, ensure_ascii=False)
-            handle.write("\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(tmp, path)
-    except Exception:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
-        raise
-    return path
+def tts_target(brain: Any) -> tuple[str | None, str]:
+    """`(base url, key)` from the RUNNING brain's voice config; `(None, "")`
+    when there is no brain or no configured TTS address."""
+    voice = getattr(getattr(brain, "config", None), "voice", None)
+    url = getattr(voice, "tts_url", None)
+    key = getattr(voice, "tts_key", "") or ""
+    return (str(url).rstrip("/") if url else None), str(key)
 
 
-def clone(
-    *,
-    directory: pathlib.Path,
-    name: str,
-    ref_text: str,
-    audio: bytes,
-    replace: bool = False,
-    language: str = "English",
-    chunk_size: int = 8,
-) -> dict[str, Any]:
-    """Write the clip, register the voice, and say what restart it needs.
-
-    Nothing is enabled by this: the contract says so in as many words --
-    "nothing is enabled until `PUT /api/knobs/tts.voice`" -- and the returned
-    object repeats it, because a person who has just uploaded a voice and heard
-    the old one is otherwise looking at a bug that is not one.
-    """
+def check(name: str, ref_text: str, audio: bytes) -> tuple[str, str]:
+    """What this side can refuse without the far side. `(id, ref_text)`."""
     identifier = voice_id(name)
     text = (ref_text or "").strip()
     if not text:
         raise ConsoleError(
             422,
-            "ref_text is required: run_server.py skips the speaker-embedding "
+            "ref_text is required: the speech box skips the speaker-embedding "
             "precompute for a voice that has none",
             {"name": identifier},
         )
@@ -239,58 +192,69 @@ def clone(
         raise ConsoleError(
             415, "audio must be a RIFF/WAVE file", {"head": audio[:4].decode("latin-1", "replace")}
         )
-    if not directory.is_dir():
-        raise ConsoleError(
-            503,
-            "the TTS unit's voices directory does not exist on this box",
-            {"path": str(directory)},
-        )
-    voices = read_voices(directory)
-    existed = identifier in voices
-    if existed and not replace:
-        raise ConsoleError(
-            409,
-            f"the voice {identifier!r} already exists; pass replace=1 to overwrite it",
-            {"name": identifier, "voices": sorted(voices)},
-        )
-    wav_path = directory / f"{identifier}.wav"
-    wav_path.write_bytes(audio)
-    voices[identifier] = {
-        "ref_audio": f"{CONTAINER_VOICES}/{identifier}.wav",
+    return identifier, text
+
+
+async def forward(
+    *,
+    base_url: str | None,
+    key: str,
+    name: str,
+    ref_text: str,
+    audio: bytes,
+    replace: bool = False,
+    post: Poster | None = None,
+) -> dict[str, Any]:
+    """Check, then hand the clip to the speech box. Writes nothing here.
+
+    Nothing is enabled by this: the contract says "nothing is enabled until
+    `PUT /api/knobs/tts.voice`", and the answer repeats it.
+    """
+    identifier, text = check(name, ref_text, audio)
+    if not base_url:
+        raise ConsoleError(503, "this brain has no TTS address configured", {"voice": identifier})
+    target = base_url + VOICES_PATH
+    payload = {
+        "id": identifier,
         "ref_text": text,
-        "language": language,
-        "chunk_size": chunk_size,
-        "speaker_embeddings": f"{CONTAINER_CONFIG}/speakers/{identifier}.pt",
+        "audio_b64": base64.b64encode(audio).decode("ascii"),
+        "replace": bool(replace),
     }
-    json_path = write_voices(directory, voices)
-    (directory / "speakers").mkdir(exist_ok=True)
-    log.info(
-        "console: voice %s registered (%d bytes) in %s; %s needs a restart",
-        identifier,
-        len(audio),
-        json_path,
-        TTS_UNIT,
-    )
-    return {
-        "voice": identifier,
-        "audio_path": str(wav_path),
-        "audio_bytes": len(audio),
-        "container_path": voices[identifier]["ref_audio"],
-        "voices_json": str(json_path),
-        "voices": sorted(voices),
-        "replaced": existed,
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    try:
+        status, body = await (post or http_post)(target, headers, payload, FORWARD_TIMEOUT_S)
+    except Exception as exc:  # the far side did not answer: say where
+        raise ConsoleError(
+            503, f"the speech box did not answer at {target}: {type(exc).__name__}",
+            {"voice": identifier, "forwards_to": target},
+        ) from None
+    body = body if isinstance(body, dict) else {}
+    if status != 200:
+        detail = dict(body.get("detail") or {}) if isinstance(body.get("detail"), dict) else {}
+        detail.update({"voice": identifier, "forwards_to": target, "status": status})
+        raise ConsoleError(
+            status if 400 <= status < 500 else 502,
+            str(body.get("error") or f"the speech box answered {status}"),
+            detail,
+        )
+    log.info("console: voice %s forwarded (%d bytes, %d chars) to %s; speakable_now=%s",
+             identifier, len(audio), len(text), target, body.get("speakable_now"))
+    result: dict[str, Any] = {
+        **body,
+        "voice": body.get("voice", identifier),
+        "forwarded_to": target,
         "enabled": False,
         "enable_with": "PUT /api/knobs/tts.voice",
-        "restart_required": {
-            "unit": TTS_UNIT,
-            "command": f"systemctl --user restart {TTS_UNIT}",
-            "box": "gx10-2 (deploy/gx10-2/tts-qwen3-vc.service); not this console's",
-            "why": (
-                "run_server.py reads /config/voices.json at import and precomputes "
-                "the speaker embeddings on startup; there is no hot-reload for a new voice"
-            ),
-        },
     }
+    if not body.get("speakable_now"):
+        restart = body.get("restart") or {}
+        result["restart_required"] = {
+            "unit": restart.get("unit", TTS_UNIT),
+            "command": f"systemctl --user restart {restart.get('unit', TTS_UNIT)}",
+            "box": "gx10-2 (deploy/gx10-2/tts-qwen3-vc.service); not this console's",
+            "why": restart.get("reason", "the speech box reads its voice table at startup"),
+        }
+    return result
 
 
 #: The knobs `PUT /api/voice/settings` writes, and the request key each takes.
@@ -306,18 +270,17 @@ SETTINGS_KNOBS = {
 
 
 __all__ = [
-    "CONTAINER_CONFIG",
-    "CONTAINER_VOICES",
-    "DEFAULT_VOICES_DIR",
+    "FORWARD_TIMEOUT_S",
     "MAX_UPLOAD_BYTES",
     "SETTINGS_KNOBS",
     "TTS_UNIT",
+    "VOICES_PATH",
     "Part",
-    "clone",
+    "check",
+    "forward",
+    "http_post",
     "is_wav",
     "parse_multipart",
-    "read_voices",
+    "tts_target",
     "voice_id",
-    "voices_dir",
-    "write_voices",
 ]

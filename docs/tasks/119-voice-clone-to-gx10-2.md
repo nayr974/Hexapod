@@ -171,6 +171,18 @@ Answer, each with file and line in the image, and the image digest:
 4. Show `ref_voice` still speaks, identically seeded, by comparing the first
    render against one taken before.
 
+**Added 2026-09-30, after Parts C and D landed in the repo (results 121):**
+- `run_server.py` now does `import voice_store` from its OWN directory. A
+  mount of `run_server.py` as a single file must mount
+  `deploy/tts-qwen3-vc/voice_store.py` beside it, or the server fails at
+  import.
+- The store the route writes is `TTS_VOICE_ROOT` (default `/config`). Point it
+  at the new store, or keep `/config` mounted on it.
+- **Until this part is done, `POST /voices` is not used:** with today's
+  mounts it writes into gx10-2's checkout, which is the dirty tree this part
+  exists to prevent. The route needs `TTS_API_KEY` set and refuses writes
+  without it, so it is inert on a keyless unit either way.
+
 ### Part C: `POST /voices` and `GET /voices` on `run_server.py`
 
 **Validation at the boundary**, where every refusal is a 4xx and writes

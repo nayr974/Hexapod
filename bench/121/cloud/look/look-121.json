@@ -1,0 +1,16 @@
+{
+  "old": {
+    "text": "A NEW VOICE\n\nCloning is not offered by this brain. It predates the forwarder (task 119 Part D), so POST /api/voice/clone would write into gx10-1's checkout, and the speech engine on gx10-2 would never read it. The form appears here once the brain restarts on code that forwards the clip to gx10-2.",
+    "forms": 0,
+    "inputs": 0
+  },
+  "before": {
+    "text": "A NEW VOICE\n\nThe clip goes to http://192.168.200.2:8013/voices with the brain's speech key.\n\nclip (WAV) \nits words \nname \nreplace one of this name \nsend to the speech box",
+    "forms": 1,
+    "inputs": 4
+  },
+  "sent": "stored on the speech box as “evening_voice”. It is spoken after tts-qwen3-vc.service restarts on gx10-2; then choose it as the voice above.",
+  "again": "409 the voice 'evening_voice' exists; send replace to overwrite it",
+  "replaced": "stored on the speech box as “evening_voice” (replacing the old one). It is spoken after tts-qwen3-vc.service restarts on gx10-2; then choose it as the voice above.",
+  "errors": []
+}

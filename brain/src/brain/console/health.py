@@ -340,6 +340,10 @@ class HealthMonitor:
             "brain": brain_health,
             "units": units,
             "engines": list(self._engines_cache),
+            # Task 119 Part D: where a cloned voice goes. Its PRESENCE is what
+            # the console's upload form waits for: a brain without Part D
+            # wrote clones on this box, where nothing reads them.
+            "voice_clone": self._voice_clone(),
             "store": store,
             # The contract's own field name, and the shape of task 12 Part D:
             # `{credentials, integrations}` with no value of any key rendered.
@@ -400,6 +404,12 @@ class HealthMonitor:
             "schema": store.get("schema_version"),
             "console_api": 1,
         }
+
+    def _voice_clone(self) -> dict[str, Any]:
+        from .voice import VOICES_PATH, tts_target
+
+        base, key = tts_target(self.brain)
+        return {"forwards_to": (base + VOICES_PATH) if base else None, "keyed": bool(key)}
 
     def _store_health(self) -> dict[str, Any]:
         store = self.store if self.store is not None else getattr(self.brain, "store", None)

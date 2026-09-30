@@ -10,7 +10,8 @@ Everything runs on a seeded temporary store with the gateway stubbed, on
 Starlette's `TestClient`. Nothing here starts an engine, forks `systemctl`, or
 touches the live store, the live brain or the robot: the systemd runner is a
 stub that records its argv (`StubSystemctl`), the engine probe is a stub, and
-the TTS voices directory is a `tmp_path`.
+a voice clone is forwarded to the speech box's own route loaded in-process
+(`tests/deploy/tts_server.py`) over a `tmp_path` store.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ import threading
 import time
 from datetime import date, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -256,12 +258,6 @@ def app(seeded: Store, hub: Hub, systemctl: StubSystemctl, tmp_path: Path):
     """The brain's app with the console mounted, and nothing else running."""
     application = FastAPI()
     brain = StubBrain(seeded, hub)
-    voices = tmp_path / "voices"
-    voices.mkdir()
-    (voices / "voices.json").write_text(
-        json.dumps({"ref_voice": {"ref_audio": "/voices/voice.wav", "ref_text": "hi"}}),
-        encoding="utf-8",
-    )
     static = tmp_path / "console"
     static.mkdir()
     (static / "index.html").write_text("<h1>console: not built yet</h1>", encoding="utf-8")
@@ -273,7 +269,6 @@ def app(seeded: Store, hub: Hub, systemctl: StubSystemctl, tmp_path: Path):
         session_id="reachy",
         hub=hub,
         systemctl=systemctl,
-        voices_dir=voices,
         static_dir=static,
         # 15 s is the contract's heartbeat; the tests use a short one so a
         # stream test never waits a quarter of a minute to notice a close.
@@ -603,6 +598,9 @@ def test_health_covers_the_brain_the_units_the_store_and_the_integrations(
     assert units["perception"]["state"] == "active" and units["perception"]["main_pid"] == 4242
     assert units["brain"]["health"] is None  # this process; no HTTP call to itself
     engines = {e["name"]: e for e in body["engines"]}
+    # Task 119 D: the block the clone form waits for, on the route's own answer.
+    # StubBrain has no voice config, so it names no address.
+    assert body["voice_clone"] == {"forwards_to": None, "keyed": False}
     assert set(engines) == {"tier_a", "tier_b", "tts", "stt"}
     assert all(e["health"]["ok"] is True for e in engines.values())
     assert engines["stt"]["url"] == "http://127.0.0.1:18801/health", "ws:// is read as http"
@@ -983,9 +981,33 @@ def _wav(seconds: float = 0.1, rate: int = 24000) -> bytes:
     return header + data
 
 
-def test_voice_clone_writes_the_voices_directory_and_asks_for_a_restart(
-    client, seeded: Store, tmp_path: Path
+@pytest.fixture
+def clone_rig(seeded: Store, hub: Hub, systemctl: StubSystemctl, tmp_path: Path, monkeypatch):
+    """The console, a brain whose config names a speech box, and that speech
+    box: `run_server.py`'s own app over a `tmp_path` store (task 119 C/D)."""
+    from tests.deploy.tts_server import KEY, load_server, poster, seed_store
+
+    root = tmp_path / "gx10-2-store"
+    seed_store(root)
+    far = load_server(monkeypatch, root, KEY)
+    post = poster(far.openai_server.app)
+    brain = StubBrain(seeded, hub)
+    brain.config = SimpleNamespace(voice=SimpleNamespace(
+        tts_url="http://192.168.200.2:8013", tts_key=KEY))
+    application = FastAPI()
+    api = mount_console(application, store=seeded, token=TOKEN, brain=brain,
+                        session_id="reachy", hub=hub, systemctl=systemctl,
+                        voice_post=post, serve_static=False)
+    assert api is not None
+    with TestClient(application) as client:
+        yield client, root, post
+
+
+def test_voice_clone_is_forwarded_to_the_speech_box_and_nothing_is_written_here(
+    clone_rig, seeded: Store, tmp_path: Path
 ) -> None:
+    client, root, post = clone_rig
+    here_before = sorted(p for p in tmp_path.rglob("*") if root not in p.parents)
     audio = _wav()
     response = client.post(
         "/api/voice/clone",
@@ -995,23 +1017,25 @@ def test_voice_clone_writes_the_voices_directory_and_asks_for_a_restart(
     )
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["voice"] == "ryan_evening"
-    assert body["enabled"] is False
+    assert body["voice"] == "ryan_evening" and body["enabled"] is False
     assert body["enable_with"] == "PUT /api/knobs/tts.voice"
+    assert body["forwarded_to"] == "http://192.168.200.2:8013/voices"
+    assert body["speakable_now"] is False
     assert body["restart_required"]["unit"] == "tts-qwen3-vc.service"
-    assert body["restart_required"]["command"] == (
-        "systemctl --user restart tts-qwen3-vc.service"
-    )
-    written = Path(body["audio_path"])
-    assert written.read_bytes() == audio
-    voices = json.loads(Path(body["voices_json"]).read_text(encoding="utf-8"))
-    assert voices["ryan_evening"]["ref_audio"] == "/voices/ryan_evening.wav"
-    assert voices["ryan_evening"]["ref_text"] == "Hello there, this is the reference."
-    assert voices["ryan_evening"]["speaker_embeddings"] == "/config/speakers/ryan_evening.pt"
-    assert "ref_voice" in voices, "the existing voice was not preserved"
-    row = seeded.query("ledger", where={"source": "console"}, order="id desc", limit=1)[0]
-    assert row["json"]["event"] == "voice_clone" and row["json"]["voice"] == "ryan_evening"
-    # A second upload of the same name is a 409 unless replace= is passed.
+    assert "gx10-2" in body["restart_required"]["box"]
+    # It went where the brain speaks, with the brain's key.
+    assert [c["url"] for c in post.calls] == ["http://192.168.200.2:8013/voices"]
+    assert post.calls[0]["headers"] == {"Authorization": "Bearer test-key-not-a-secret"}
+    # The speech box's store holds it; this side wrote nothing.
+    entry = json.loads((root / "voices.json").read_text())["ryan_evening"]
+    assert (root / entry["ref_audio"].rsplit("/", 1)[-1]).read_bytes() == audio
+    assert entry["ref_text"] == "Hello there, this is the reference."
+    assert sorted(p for p in tmp_path.rglob("*") if root not in p.parents) == here_before
+    row = seeded.query("ledger", where={"source": "console"}, order="id desc", limit=1)[0]["json"]
+    assert row["event"] == "voice_clone" and row["voice"] == "ryan_evening"
+    assert row["audio_bytes"] == len(audio) and row["ref_text_chars"] == 35
+    assert "Hello" not in json.dumps(row), "the ledger row carries the words"
+    # The far side's refusal comes back with its status: a second upload is 409.
     again = client.post(
         "/api/voice/clone",
         headers=auth(),
@@ -1019,6 +1043,32 @@ def test_voice_clone_writes_the_voices_directory_and_asks_for_a_restart(
         data={"ref_text": "again", "name": "ryan evening"},
     )
     assert again.status_code == 409
+    assert again.json()["error"]["detail"]["forwards_to"].endswith("/voices")
+    replaced = client.post(
+        "/api/voice/clone?replace=1",
+        headers=auth(),
+        files={"audio": ("clip.wav", _wav(0.2), "audio/wav")},
+        data={"ref_text": "again", "name": "ryan evening"},
+    )
+    assert replaced.status_code == 200 and replaced.json()["replaced"] is True
+
+
+def test_voice_clone_says_where_when_the_speech_box_does_not_answer(client) -> None:
+    from brain.console import voice as voicemod
+    from brain.console.errors import ConsoleError
+
+    async def down(url, headers, payload, timeout):
+        raise ConnectionError("refused")
+
+    with pytest.raises(ConsoleError) as caught:
+        asyncio.run(voicemod.forward(base_url="http://192.168.200.2:8013", key="k",
+                                     name="n", ref_text="t", audio=_wav(), post=down))
+    assert caught.value.status == 503 and "192.168.200.2:8013/voices" in str(caught.value)
+    # A brain with no TTS address answers 503 through the route and posts nowhere.
+    r = client.post("/api/voice/clone", headers=auth(),
+                    files={"audio": ("c.wav", _wav(), "audio/wav")},
+                    data={"ref_text": "t", "name": "n"})
+    assert r.status_code == 503 and "no TTS address" in r.json()["error"]["message"]
 
 
 def test_voice_clone_rejects_a_body_that_is_not_a_clone(client) -> None:
@@ -1973,3 +2023,13 @@ def test_the_engines_are_probed_where_the_brain_actually_talks_to_them() -> None
                    "stt": "http://10.0.0.46:18801/health"}
     # A brain with no config (a test, a bare mount) falls back to the defaults.
     assert engines_from(None) == ENGINES
+
+
+def test_health_names_where_a_voice_clone_goes() -> None:
+    """Task 119 Part D. The console's upload form is shown only when this block
+    is present: a brain before Part D wrote clones on this box, unread."""
+    brain = SimpleNamespace(config=SimpleNamespace(voice=SimpleNamespace(
+        tts_url="http://192.168.200.2:8013/", tts_key="k")))
+    assert HealthMonitor(brain=brain)._voice_clone() == {
+        "forwards_to": "http://192.168.200.2:8013/voices", "keyed": True}
+    assert HealthMonitor(brain=None)._voice_clone() == {"forwards_to": None, "keyed": False}

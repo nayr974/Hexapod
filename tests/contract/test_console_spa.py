@@ -1343,13 +1343,23 @@ def test_the_hearing_page_writes_the_console_table_and_never_the_builtins(script
     assert "r.console" in hearing
 
 
-def test_the_voice_page_sends_only_what_changed_and_names_the_clone_gap(script: str) -> None:
+def test_the_voice_page_sends_only_what_changed_and_clones_only_through_a_forwarder(
+    script: str,
+) -> None:
+    """Task 119 Part E. The clone form exists, and is drawn ONLY when the brain's
+    health carries `voice_clone.forwards_to`: a brain before Part D would write
+    the clip on gx10-1, where nothing reads it."""
     voice = _view(script, "voice")
     assert '"/api/voice/settings"' in voice and '"PUT"' in voice
     assert "String(v) !== String(k.value)" in voice
-    assert '"/api/voice/clone"' not in voice.replace("POST /api/voice/clone", ""), (
-        "the page posts to the clone route")
-    assert "gx10-2" in voice
+    assert "cloneCard(clone)" in voice
+    card_ = script.split("async function cloneCard(", 1)[1].split("\n}\n", 1)[0]
+    gate = card_.index("if (!vc || !vc.forwards_to)")
+    assert gate < card_.index('"/api/voice/clone"'), "the form is drawn before the gate"
+    assert card_.index("return fill(host", gate) < card_.index("new FormData()")
+    for field in ('"audio"', '"ref_text"', '"name"'):
+        assert f"fd.append({field}" in card_, field
+    assert "gx10-2" in card_
 
 
 def test_the_danger_page_confirms_every_op_and_types_the_wipe(script: str) -> None:
