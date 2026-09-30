@@ -1387,6 +1387,18 @@ def live(app):
     assert not thread.is_alive(), "the test server did not stop"
 
 
+def _next_frame(lines) -> dict[str, Any]:
+    """The next event that is NOT a heartbeat, which a client skips (the
+    contract's "Event stream"). Task 125: reading "the next event" raced the
+    fixture's 0.2 s heartbeat: whole-tree order 2 (seed 1601842858) read a
+    `heartbeat` where the `run_state` was expected, and a 0.25 s pause after
+    `hello` reproduces it every time."""
+    while True:
+        event = _read_event(lines)
+        if event.get("event") != "heartbeat":
+            return event
+
+
 def _read_event(lines) -> dict[str, Any]:
     """Read one `id/event/data` block off an SSE line iterator."""
     out: dict[str, Any] = {}
@@ -1429,7 +1441,7 @@ def test_the_stream_delivers_a_run_state_within_100ms_of_the_engine_emitting_one
         assert _read_event(lines)["event"] == "hello"
         started = time.perf_counter()
         broadcast("reachy", {"type": "run_state", "run_id": "run-9", "state": "final"})
-        seen = _read_event(lines)
+        seen = _next_frame(lines)
         elapsed = time.perf_counter() - started
     assert seen["event"] == "run_state"
     assert seen["data"]["data"]["run_id"] == "run-9"
@@ -1469,7 +1481,7 @@ def test_the_stream_replays_after_a_reconnect_with_last_event_id(app, live) -> N
         assert hello["event"] == "hello"
         assert hello["data"]["first_id"] == 1 and hello["data"]["last_id"] == 5
         assert hello["data"]["gap"] is False
-        replayed = [_read_event(lines) for _ in range(3)]
+        replayed = [_next_frame(lines) for _ in range(3)]
     assert [event["id"] for event in replayed] == [3, 4, 5]
     assert [event["data"]["data"]["run_id"] for event in replayed] == ["run-2", "run-3", "run-4"]
 
@@ -1487,7 +1499,7 @@ def test_replay_past_the_ring_gives_what_is_left_and_says_there_is_a_gap(app, li
         hello = _read_event(lines)
         assert hello["data"]["gap"] is True
         assert hello["data"]["replayed_from"] == 6
-        replayed = [_read_event(lines) for _ in range(4)]
+        replayed = [_next_frame(lines) for _ in range(4)]
     assert [event["id"] for event in replayed] == [7, 8, 9, 10]
 
 
