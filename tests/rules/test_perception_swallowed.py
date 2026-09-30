@@ -254,11 +254,43 @@ def test_the_onset_verdict_writes_a_row_on_a_torn_read(recorder, rows):
     assert [r[pk.SWALLOWED_SITE] for r in rows] == [pk.SWALLOWED_SITE_ONSET_VERDICT]
 
 
-def test_all_ten_sites_are_declared_and_none_is_a_literal():
+def test_the_speaking_verdict_writes_a_row_on_a_torn_state_row(recorder, rows):
+    """Task 122. The gateway's `state.voice.speaking` row arriving with a json
+    column that will not parse reads NOT SPEAKING, so the gist stage may start
+    a call inside a reply (the fault task 75 fixed). Driven through the probe
+    the stage really calls, with the row as a store client would hand it back."""
+    from perception.gist import SPEAKING_SCHEMA_UNKNOWN
+
+    def torn_state(table, *_a, **_k):
+        if table == "state":
+            return [{"key": pk.SPEAKING_STATE_KEY, "json": '{"v": 1, "speaking": tr'}]
+        return []
+
+    probe = SpeechProbe(torn_state, swallowed=recorder)
+    busy, reason, detail = probe.busy()
+    assert busy is False and reason == "" and detail == {}
+    assert [r[pk.SWALLOWED_SITE] for r in rows] == [pk.SWALLOWED_SITE_GIST_SPEAKING_VERDICT]
+    assert rows[0][pk.SWALLOWED_EXC_TYPE] == "JSONDecodeError"
+    # A row that parses but is not the schema is a verdict, not a swallow.
+    rows.clear()
+
+    def foreign_schema(table, *_a, **_k):
+        return [{"key": pk.SPEAKING_STATE_KEY, "json": {"something": "else"}}] \
+            if table == "state" else []
+
+    assert SpeechProbe(foreign_schema, swallowed=recorder).busy()[0] is False
+    assert rows == []
+    from perception.gist import speaking_verdict
+
+    assert speaking_verdict({"json": "{"}, 0.0)[1] == {"verdict": SPEAKING_SCHEMA_UNKNOWN}
+
+
+def test_all_eleven_sites_are_declared_and_none_is_a_literal():
     """A site slug exists as a constant or not at all: the row's whole value is
     that a reader can group by `site`, and a literal at a call site is how two
     spellings of one handler end up in a census."""
-    assert len(pk.SWALLOWED_SITES) == 10
+    assert len(pk.SWALLOWED_SITES) == 11
+    assert pk.SWALLOWED_SITE_GIST_SPEAKING_VERDICT in pk.SWALLOWED_SITES
     assert pk.SWALLOWED_SITE_SEV_SPEECH_BUSY in pk.SWALLOWED_SITES
     assert pk.SWALLOWED_SITE_SEV_PAUSE_VERDICT in pk.SWALLOWED_SITES
     assert pk.SWALLOWED_SITE_ONSET_VERDICT in pk.SWALLOWED_SITES

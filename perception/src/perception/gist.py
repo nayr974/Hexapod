@@ -159,6 +159,7 @@ from .row_keys import (
     SPEAKING_WRITTEN_WALL,
     SWALLOWED_SITE_GIST_ROOM_ACTIVE,
     SWALLOWED_SITE_GIST_RUNS_BUSY,
+    SWALLOWED_SITE_GIST_SPEAKING_VERDICT,
     SWALLOWED_SITE_GIST_SPEECH_BUSY,
     SWALLOWED_SITE_GIST_STATE_BUSY,
 )
@@ -414,7 +415,9 @@ def _writer_alive(pid: Any) -> bool:
     return True
 
 
-def speaking_verdict(row: Any, now: float) -> tuple[bool, dict[str, Any]]:
+def speaking_verdict(row: Any, now: float,
+                     swallowed: Callable[[str, BaseException], None] | None = None,
+                     ) -> tuple[bool, dict[str, Any]]:
     """Is the gateway still making audio? `state.voice.speaking`, read once.
 
     TASK 75 PART B.2. The row is `brain.speaking_state.SpeakingWriter`'s and
@@ -439,6 +442,11 @@ def speaking_verdict(row: Any, now: float) -> tuple[bool, dict[str, Any]]:
     A store read that RAISES is NOT one of these: that is handled by the
     caller and stays `REASON_UNREADABLE`, "unknown is not quiet", because a
     socket that will not answer is a different fact from an absent claim.
+
+    A json column that will not PARSE reads not busy like the rest, and says
+    so on `swallowed` (task 122): that one decides silently in the direction
+    that lets a gist call start inside a reply, so it writes the swallowed-
+    exception row the stage's other silent handlers write.
     """
     if not isinstance(row, dict):
         return False, {"verdict": SPEAKING_NO_ROW}
@@ -449,7 +457,8 @@ def speaking_verdict(row: Any, now: float) -> tuple[bool, dict[str, Any]]:
         # a client that hands back the raw column must not read as quiet.
         try:
             state = json.loads(state)
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            (swallowed or no_swallow_recorder)(SWALLOWED_SITE_GIST_SPEAKING_VERDICT, exc)
             return False, {"verdict": SPEAKING_SCHEMA_UNKNOWN}
     if not isinstance(state, dict) or state.get(SPEAKING_VERSION) != SPEAKING_SCHEMA:
         return False, {"verdict": SPEAKING_SCHEMA_UNKNOWN}
@@ -592,7 +601,8 @@ class SpeechProbe:
             return True, REASON_UNREADABLE, {"table": "state",
                                              "key": SPEAKING_STATE_KEY,
                                              "error": f"{type(exc).__name__}: {exc}"}
-        busy, detail = speaking_verdict(rows[0] if rows else None, now)
+        busy, detail = speaking_verdict(rows[0] if rows else None, now,
+                                        swallowed=self._swallowed)
         if busy:
             return True, REASON_SPEAKING, detail
         return False, "", {}

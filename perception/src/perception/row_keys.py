@@ -1372,7 +1372,7 @@ SWALLOWED_EXC_SHA8 = "exc_sha8"
 #: copy gives: the number and that row's `ts` must name the same instant.
 SWALLOWED_SINCE_START_S = "since_start_s"
 
-#: THE TEN HANDLERS INSTRUMENTED (seven in B.6, three in B.7), by the criterion
+#: THE HANDLERS INSTRUMENTED (seven in B.6, three in B.7, one in task 122), by the criterion
 #: stated in results 113: the
 #: handler swallows, it protects a tick or a stage rather than a tool or a probe,
 #: and it is INVISIBLE in the deployed log (silent, or debug which the unit does
@@ -1414,6 +1414,17 @@ SWALLOWED_SITE_SEV_SPEECH_BUSY = "sev.speech_busy"
 SWALLOWED_SITE_SEV_PAUSE_VERDICT = "sev.pause_verdict"
 SWALLOWED_SITE_ONSET_VERDICT = "speech_onset.verdict"
 
+#: TASK 122 (2026-09-30). The one handler results 113's ranked list left in
+#: neither list. B.6 put `gist.speaking_verdict` in its "named verdict" group
+#: beside `sev._verdict` and `speech_onset._verdict`; B.7 re-read that group,
+#: instrumented those two, and re-excluded `sev._presence`, `sev._actor` and
+#: `sev._pose_px` by name -- and never named this one either way. It meets the
+#: criterion as B.7 applied it to its twins: it swallows a `json.loads` failure
+#: on the gateway's `state.voice.speaking` row, SILENTLY, and DECIDES in the
+#: direction nobody notices -- a torn row reads NOT SPEAKING, so the gist stage
+#: starts a call inside a reply, the fault task 75 fixed.
+SWALLOWED_SITE_GIST_SPEAKING_VERDICT = "gist.speaking_verdict"
+
 #: **`room.frame_luma` WAS THE EIGHTH AND IS NOT INSTRUMENTED.** It met two of
 #: the three tests -- it swallows, and it logs at debug which the deployed unit
 #: does not emit -- and failed the one that matters: it does not DECIDE. Its own
@@ -1430,7 +1441,7 @@ SWALLOWED_SITES: frozenset[str] = frozenset({
     SWALLOWED_SITE_HEAD_IDLE_RUNS, SWALLOWED_SITE_HEAD_IDLE_TURNS,
     SWALLOWED_SITE_HEAD_FETCH,
     SWALLOWED_SITE_SEV_SPEECH_BUSY, SWALLOWED_SITE_SEV_PAUSE_VERDICT,
-    SWALLOWED_SITE_ONSET_VERDICT,
+    SWALLOWED_SITE_ONSET_VERDICT, SWALLOWED_SITE_GIST_SPEAKING_VERDICT,
 })
 
 #: `"ts"` is spelled as a literal for the reason `GENERIC_KEYS` names: it is a
