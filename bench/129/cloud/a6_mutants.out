@@ -1,0 +1,31 @@
+baseline on the unmutated file: rc=0 failed=0
+curve ignored: CAUGHT rc=1
+    test_scalar_reads_minutes_not_just_the_hour
+    test_production_path_reads_the_zone_not_utc
+    test_unknown_zone_falls_back_and_boots
+    test_dst_transition_day_is_sane[0]
+    test_dst_transition_day_is_sane[1]
+    test_sequence_at_three_am
+    test_a_wake_never_lowers_w
+wake always to 1.0: CAUGHT rc=1
+    test_sequence_at_three_am
+    test_a_wake_never_lowers_w
+wake may lower W: CAUGHT rc=1
+    test_a_wake_never_lowers_w
+no ceiling floor: CAUGHT rc=1
+    test_ceiling_never_under_drowsy_plus_margin[0.5]
+    test_ceiling_never_under_drowsy_plus_margin[0.7]
+    test_ceiling_never_under_drowsy_plus_margin[0.9]
+ceiling by day too: CAUGHT rc=1
+    test_knob_off_is_todays_tau_and_wake[0.0]
+    test_knob_off_is_todays_tau_and_wake[2.0]
+    test_knob_off_is_todays_tau_and_wake[3.0]
+    test_knob_off_is_todays_tau_and_wake[7.5]
+    test_knob_off_is_todays_tau_and_wake[23.0]
+    test_disabled_scalar_wakes_to_one
+process zone, not Vancouver: CAUGHT rc=1
+    test_production_path_reads_the_zone_not_utc
+    test_unknown_zone_falls_back_and_boots
+    test_dst_transition_day_is_sane[0]
+    test_dst_transition_day_is_sane[1]
+restored byte for byte: True
