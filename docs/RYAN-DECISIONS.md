@@ -97,26 +97,6 @@ your return.
   something once a second person is enrolled; until then it reads as
   "no second identity" by design. Whether to enrol anyone else is yours.
 
-### 24. Cloning a voice: whose, and do you want a consent step?
-**Asked 2026-09-30, in the cloud session, with task 119's brief.** The brief
-(`docs/tasks/119-voice-clone-to-gx10-2.md`) designs how a voice uploaded in
-the console reaches the speech engine on gx10-2. The console would clone
-from any clip it is given, with its words, and it adds no check of whose
-voice it is.
-**The choice:**
-- **(a)** Any clip, as the route does now.
-- **(b)** A consent line on the upload form. The person uploading ticks
-  "this is my voice, or I have the speaker's permission", and the ledger row
-  records that it was ticked (never the clip or its words).
-- **(c)** Only your own voice.
-
-**Cost:** (b) is one checkbox and one ledger field in the brief's Part E. (c)
-cannot be checked by the robot, so in practice it is (b) with narrower
-wording.
-**Recommendation:** (b).
-**Ready:** nothing is built yet. The brief's Parts A to D do not depend on
-the answer; Part E does.
-
 ### 17. Head tap to mute and unmute (BODY_TOUCH): on or off?
 **Asked 2026-09-28 04:2xZ, in the brain box's session while you were at its
 terminal.** Body 0.8.4 is on the robot with the head-tap code installed and
@@ -210,6 +190,30 @@ your console UI clears it. A muted robot looks like a broken one; this one is
 muted by a bug, not by you.
 
 ## Answered
+
+### 24. Cloning a voice: whose, and do you want a consent step?
+**Asked 2026-09-30, in the cloud session, with task 119's brief.** The brief
+(`docs/tasks/119-voice-clone-to-gx10-2.md`) designs how a voice uploaded in
+the console reaches the speech engine on gx10-2. The console would clone
+from any clip it is given, with its words, and it adds no check of whose
+voice it is.
+**The choice:**
+- **(a)** Any clip, as the route does now.
+- **(b)** A consent line on the upload form. The person uploading ticks
+  "this is my voice, or I have the speaker's permission", and the ledger row
+  records that it was ticked (never the clip or its words).
+- **(c)** Only your own voice.
+
+**Cost:** (b) is one checkbox and one ledger field in the brief's Part E. (c)
+cannot be checked by the robot, so in practice it is (b) with narrower
+wording.
+**Recommendation:** (b).
+**Ready:** nothing is built yet. The brief's Parts A to D do not depend on
+the answer; Part E does.
+**Ryan, 2026-09-30, in the cloud session:** "We don't need a consent
+checkbox, this is a hobby project that will be used by myself alone".
+**Action:** (a). No consent step; brief 119 section 8 updated to
+say so. The route clones any clip it is given.
 
 ### 20. Head tap: how should the robot tell your knock from its own head movement?
 **Asked 2026-09-28 12:4xZ.** The tap works (entry 17) but the pose sensor reads the

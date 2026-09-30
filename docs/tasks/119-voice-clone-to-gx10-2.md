@@ -262,8 +262,9 @@ Each with its command, versions (image digest, driver, CUDA, the
 - The unit header's hot-reload line is either true or corrected.
 - `make lint` and `make test` are green on the union tree before each push.
 
-## 8. Not decided here
+## 8. Decided
 
-**Whose voices may be cloned is Ryan's decision**, asked as RYAN-DECISIONS 24
-with a recommendation of a consent line on the form. Parts A to D do not
-depend on the answer; Part E's form waits for it.
+**No consent step** (RYAN-DECISIONS 24, Ryan, 2026-09-30: "We don't need a
+consent checkbox, this is a hobby project that will be used by myself
+alone"). The route clones any clip it is given, and Part E's form has no
+consent field.
