@@ -67,8 +67,9 @@ been run.
 - **Measure:** share of present time in `Follow` vs `Explore` per hour,
   from `social.gaze_policy` rows; head-motion rate from the body's `pose`
   frames (results 111's instrument).
-- **Acceptance:** with `Explore` on and Ryan at his desk, `Follow` under
-  50 % of present time and at least one check-in glance per 90 s; no
+- **Acceptance:** with `Explore` on and Ryan at his desk and silent, `Follow`
+  under 50 % of present time and at least one check-in glance per 90 s (the
+  focus rule of C1 then governs conversation); no
   relay-frame rate change (5.5 Hz ± 0.5).
 - **Depends on:** nothing. **Pi:** none.
 
@@ -130,6 +131,34 @@ been run.
 - **Files:** `deploy/brain.env.example` gains `BRAIN_MIND_PRESENCE_WAKES=1`
   with its comment; the code default stays off (`loop.py:152`).
 - **Landing:** docs only; the live env already has it on (results 35).
+
+### A6. Night as energy (brain; RYAN-DECISIONS 26.2)
+
+- **Files:** `brain/src/brain/turn/gates.py` (`RestScalar.tau_s` at
+  `:661-666`, `RestScalar.wake` at `:681-690`, `GateConfig` for the knob and
+  two curve constants); `brain/src/brain/body/rest_watch.py` (the `body.rest`
+  row gains `tau_mult` and `wake_ceiling`, so the curve leaves evidence).
+- **Rule:** behind `BRAIN_REST_CIRCADIAN` (default off, so the dataclass
+  default is the way back): the night step becomes a curve on local hour,
+  1x by day, 2x at 23:00, 4x from 01:00 to 05:00, 1x by 08:00, linear between;
+  `wake()` sets W to a ceiling of 1.0 by day falling to 0.6 at 03:00, never
+  below `rest_drowsy_at + 0.2`. Everything else in the scalar is unchanged:
+  the hysteresis, the depth formula, the frame gate, and the turn path's
+  "resting answers only its name".
+- **Tests:** the curve at each anchor hour and between, across DST (the
+  scheduler's zone, not UTC, CLAUDE.md's clock rule); the ceiling never under
+  the drowsy threshold; a sequence at 03:00 local: quiet from awake to drowsy
+  in about 16 minutes, a wake to 0.6, drowsy again in about 8; the same
+  sequence at 12:00 unchanged from today's (a must-fail run with a mutant
+  that applies the ceiling by day). The helpers set the knob from the live
+  env value (CLAUDE.md's pipeline-default rule).
+- **Landing:** brain restart, gated; the step line reads the knob from the
+  child's environ and the first `body.rest` row's `tau_mult`.
+- **Measure:** `body.rest` rows per night (W, depth, `tau_mult`); time from
+  the last turn to `resting` by hour of night, from the rows, before and after.
+- **Acceptance:** the night's time-to-rest falls against the week before at
+  the same hours; no change by day.
+- **Depends on:** nothing. **Pi:** none.
 
 ## Phase B: the scene
 
@@ -195,20 +224,34 @@ been run.
   (task 88's instrument); the enum's census after a day.
 - **Acceptance:** `length` finishes not above the baseline; the enum
   populated on ≥ 90 % of rows; the console's Scene line unchanged in shape.
-- **Depends on:** RYAN-DECISIONS 26 question 9 (recommendation: yes).
+- **Depends on:** nothing further; RYAN-DECISIONS 26.9 ruled yes.
 
 ## Phase C: answering and openness
 
-### C1. Openness and `state.social.moment` (brain)
+### C1. Openness, focus and `state.social.moment` (brain)
 
-- **Files:** `brain/src/brain/social/moment.py` (the variable and its
+- **Files:** `brain/src/brain/social/moment.py` (the variables and their
   persistence only, in this package), `gaze_policy.py` (the rendering table
-  of design 3.3), the `mood` push (A3).
-- **Rows:** `state.social.moment` (openness, current episode, held queue,
-  boredom clock, per-person cooldowns) written on change, loaded at boot;
-  `social.openness` on change.
+  of design 3.3 and the focus table of 3.1), the `mood` push (A3).
+- **Focus (RYAN-DECISIONS 26.6):** `F(p)` per present person, set to 1 by an
+  addressed utterance or a reply, +0.3 on an answered bid, decaying with a
+  20 s half-life from the later of the last `turn_end` and the end of the
+  robot's speech. `F ≥ 0.6`: `Follow` with a 0.6-1.5 s glance aside every
+  15-40 s (more often while the robot speaks); `0.25-0.6`: `Follow` with a
+  look aside every 6-12 s; under 0.25: `Explore` with check-ins every 30-90 s
+  rising to 60-120 s. A look in silence is answered with a `Glance` and does
+  not raise `F`.
+- **Rows:** `state.social.moment` (openness, focus per person, current
+  episode, held queue, boredom clock, per-person cooldowns) written on
+  change, loaded at boot; `social.openness` on change; `social.focus` when a
+  person's `F` crosses a threshold (not per tick).
 - **Tests:** a restart mid-withdrawal reloads withdrawn and its expiry; each
-  openness renders the policy the table says; resting suppresses L3's own
+  openness renders the policy the table says; focus as a SEQUENCE built from
+  the gateway's own `turn_end` and speaking writers: a conversation holds
+  `Follow` with glances away inside the stated band, then silence leaves
+  `Follow` in about 15 s and reaches `Explore` by about 40 s; a look in
+  silence yields one `Glance` and no rise in `F` (a must-fail run with a
+  mutant that lets a glance raise `F`); resting suppresses L3's own
   emotion frames (a sequence with `rest` depth rising); the moment row's
   clock fields derive from `now` and pass `make test-clock`.
 - **Landing:** with C2. **Depends on:** A1, B1.
@@ -257,11 +300,13 @@ been run.
   when `BRAIN_SOCIAL_MOMENT=1`; PRESENCE and RESIDENTS untouched;
   `tests/rules/test_mind_loop.py:779-781` updated for the knob).
 - **Rules:** `drive = max(0, value + pressure − dampers)`; gain after; the
-  night clamp; one `welcome` draw per (person, rung, episode); ε = 0.05 per
+  depth clamp; one `welcome` draw per (person, rung, episode); ε = 0.05 per
   person per day; refractories by query over `social.act`; no daily cap;
   `TOLD_SILENT_RE` reused with person scope through
   `capture_told_silent`'s heard window; mute as a state with the 1800 s
-  post-unmute damper; the deep-night window 02-06 as the hard gate; rung 3's
+  post-unmute damper; no deep-night gate (RYAN-DECISIONS 26.2: the gain clamps to ≤ 0
+  while rest depth > 0, and night reaches the gate through A6's energy and
+  the rest damper); strangers on the shared prior at every rung; rung 3's
   `sfx` gated on `beeps`.
 - **Tests:** the damper invariant (a dominating damper zeroes drive at every
   gain, seen to fail on a mutant that applies gain first); one draw per
@@ -346,6 +391,12 @@ been run.
   discharge of restlessness; `gaze_policy.py` gains the per-activity
   `Explore` parameters. Tests: variety without a rotation (a sequence over a
   simulated day); the discharge on the drives' own tick.
+- **F3.** Music (RYAN-DECISIONS 26.4, RRRobot's rule: the office zone,
+  volume 8, 17:00-22:00 local, someone present, no live conversation,
+  stopped by a `TOLD_SILENT_RE` match). Needs a Roon play transport first:
+  `integrations/roon.py` has the status reader and `NOT_BUILT` for play,
+  pause and volume, so F3 starts with that transport and a stub-core test,
+  then the activity. The hours are read in the scheduler's zone.
 - **F2.** An event-gated frame for L4 job 2 (RRRobot's Glance), under the
   6/h cap, with the frame never stored (the gist row's rule). A `/metrics`
   snapshot before; the describe-collision TTFT after.
@@ -356,7 +407,8 @@ been run.
   (answered, initiated) under `mind.people.<key>.receptivity.*`, a nightly
   discount of 0.9, hierarchical (shared, per-person after 30 rows,
   per-context after 30 in the cell); positive and negative update, "none"
-  does not; strangers hold the shared prior only. One more nightly faculty in
+  does not; strangers hold the shared prior only and no cell is kept for
+  an unknown face (design 3.10). One more nightly faculty in
   `mind/nightly.py`. Tests: the fold on `social.act`/`outcome` rows built by
   `bid.py` and the outcome writer; "none" leaves the posterior unchanged;
   the wipe (`danger.py`) takes `mind.people.*` (a test that runs the wipe on
@@ -388,7 +440,7 @@ been run.
 
 ```
 A1 --> A2 --> C1 --> C2 --> D2 --> D3 --> E2 --> E3
-A3 --'        ^      ^      ^             ^
+A3 --'        ^      ^      ^             ^        A6: independent
 A4 --> B1 ----'      |      |             |
 B2 (prompt) ---------'      |             |
 D1 -------------------------'   E1 -------'
@@ -396,10 +448,11 @@ F1, F2 after E3;  G1, G2 after D2 (rows exist) and E2 (speech rows exist)
 Pi step: independent, chained on the stand-down and task 118
 ```
 
-## What is put to Ryan, and what is not held
+## What Ryan ruled, and what is not held
 
-RYAN-DECISIONS 26 (questions 1-9). Nothing operational is held for his word:
-restarts, the prompt landing and the Pi deploy are taken by the worker at
-the step line under the gates above. What waits on him is a rate (question
-6), a list (7) and three yes/no design choices (5, 8, 9), each with a
-recommendation the plan already follows.
+RYAN-DECISIONS 26, answered 2026-09-30: warm; night as energy (A6); strangers
+may start conversations; all activities, music on RRRobot's rule (F3); no cap;
+gaze by focus (C1); the refusal words unchanged; a knock is mute only; the
+activity enum allowed (B2). Nothing in the plan now waits on him. Nothing
+operational is held for his word: restarts, the prompt landing and the Pi
+deploy are taken by the worker at the step line under the gates above.

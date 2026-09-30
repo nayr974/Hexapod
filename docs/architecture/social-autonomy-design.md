@@ -1,6 +1,7 @@
 # Social autonomy: an architecture for a robot that behaves like someone who lives here
 
-**Status:** design, not built. **Revision 3**, 2026-09-30, after five
+**Status:** design, not built. **Revision 4**, 2026-09-30, carrying Ryan's
+rulings on RYAN-DECISIONS 26 (section 8) onto revision 3, which followed five
 adversarial reviews (`docs/results/128-adversarial-reviews.md`; the verbatim
 reviews are `bench/128/cloud/review-{1..5}-*.md`). Section 10 lists what each
 revision changed. The implementation plan is
@@ -188,8 +189,25 @@ the relay within a frame (systems 1, 2). Instead `GazeRelay` gains a
 | `away(person)` | targets that exclude that person's bearing | withdrawn |
 | `orient(bearing)` | one target at a DoA bearing, when the relay's `last_push_at` is older than the target TTL | the orient reflex |
 
-So the baseline is a room-watching robot that looks up at you, not a robot
-locked on your face. "Look back" becomes a visible act again: a turn from
+**Focus decides between them** (RYAN-DECISIONS 26.6: "Focus on a person
+should decay based on interaction"). L3 keeps a focus level `F(p)` in [0, 1]
+per present person. Interaction raises it: an addressed utterance or a reply
+of the robot's sets it to 1, an answered bid adds 0.3. Silence decays it with a
+20 s half-life, counted from the later of the last `turn_end` and the end of
+the robot's own speech. The policy follows `F`:
+
+| focus | policy | glances away |
+|---|---|---|
+| `F ≥ 0.6` (an active conversation) | `follow(person)` | occasional only: one 0.6-1.5 s look aside every 15-40 s while he speaks, somewhat more often while the robot speaks (a speaker looks away to think; a listener looks at the speaker) |
+| `0.25 ≤ F < 0.6` (the conversation trailing off) | `follow`, with a look aside every 6-12 s that grows longer each time | |
+| `F < 0.25` (silence) | `explore`, with check-ins at a rate that falls with `F`: 30-90 s just after a conversation, 60-120 s once it has fully decayed | the head is in the room; it does not hold his gaze |
+
+With the 20 s half-life a conversation that stops leaves follow in about 15 s
+and reaches the room policy in about 40 s, close to the scene's `ended` field
+(25 s after the last `turn_end`, 3.2). A look from him in silence is answered
+with a `glance`, which does not raise `F`; only an exchange does. So the
+baseline is a room-watching robot that looks up at you, not a robot locked on
+your face. "Look back" becomes a visible act again: a turn from
 elsewhere to the person. This is brain-side code in the relay, no Pi change.
 
 **Also at L0:**
@@ -260,8 +278,8 @@ pose that decays in seconds (HRI 4):
 
 | openness | rendering | effect on L3 |
 |---|---|---|
-| **available** | `explore` with a check-in glance every 30-90 s; `mood` mid arousal | bids at their normal rung |
-| **engaged** | `follow(person)`; the listening voice when the Pi drives it | answering outranks everything; connection initiations pause; curiosity's rungs 0-2 continue (RRRobot's lane scoping) |
+| **available** | the focus policy (3.1): `explore` with check-ins while `F` is low; `mood` mid arousal | bids at their normal rung |
+| **engaged** | the focus policy at high `F`: `follow(person)` with occasional glances away; the listening voice when the Pi drives it | answering outranks everything; connection initiations pause; curiosity's rungs 0-2 continue (RRRobot's lane scoping) |
 | **absorbed** | `explore` among 2-3 nearby targets every 3-8 s, a check-in every 60-120 s; `mood` low arousal; NO emotion re-bumps and NO ambient loop | connection's value lowered; a look is still answered one rung lower |
 | **withdrawn** | `away(person)`; `mood` low arousal, neutral valence; **no display change beyond returning to an activity** (a turn-away reads as sulking, HRI 5) | no initiations toward that person until the cooldown ends; answering continues |
 | **resting** | `rest` depth, continuous (RRRobot's), and L3 suppresses its own emotion frames while `resting` because the body does not (systems 11) | a name, a touch that is not a mute pair, or an obligation whose value clears the rest damper reaches it |
@@ -341,7 +359,7 @@ name**; the PRESENCE and RESIDENTS jobs stay on `TICK_S` (code 1). Of
 drive    = max(0, value(c) + pressure(c) − dampers(p, r))     dampers: quiet hours, told_silent,
                                                                rest depth, recency, conversing
                                                                (connection only), post-unmute
-gain     = affect_gain, clamped to ≤ 0 in the deep-night window
+gain     = affect_gain, clamped to ≤ 0 while rest depth > 0 (low energy)
 welcome  = P(p receives rung r well | p, r, context)          learned (3.10); ONE draw per
                                                                (person, rung) per episode
 benefit  = drive × (1 + gain) × welcome
@@ -363,7 +381,7 @@ composition sent by L5 with what renders today and what needs the Pi:
 | rung | what it is | rendering today (no Pi change) | after the next Pi deploy | cost |
 |---|---|---|---|---|
 | 0 glance | turn to the person and back | gaze policy `glance(person, 1.5 s)` | | 0 |
-| 1 perk | antennas up, hold the glance | `glance(person, 3 s)` + `emotion curious 0.2` (eyes will change; accepted, and it is question 6 in section 8) | an antenna-only pull | 1 |
+| 1 perk | antennas up, hold the glance | `glance(person, 3 s)` + `emotion curious 0.2` (eyes will change; accepted with RYAN-DECISIONS 26.6) | an antenna-only pull | 1 |
 | 2 vocal bid | a short non-lexical sound with a rising contour, at the end of the turn toward the person | `glance` + `emotion curious 0.4` + `sfx face_lock` (a UI tick, labelled as the stand-in) | a bank of 3-5 vocalisations ("hm?", "oh", an in-breath), never `greeting` | 3 |
 | 3 display | an emotion at ≤ 0.4 chosen by mood valence (affectionate, curious, happy at low intensity; never `surprised`) | `emotion <tag> ≤ 0.4`; not while speaking; not stacked on a reply's own tags | | 5 |
 | 4 remark | one short sentence, no question | the `proactive` door, through the submitter below; content from the agenda or own activity, **never from the gist's description of the person** (HRI 7) | | 12 |
@@ -397,9 +415,30 @@ abortable.
 connection initiations pause, rungs 0-2 for curiosity continue, and L3
 resumes when the scene's `ended` field flips.
 
-**Hard gates:** the deep-night window (`route.py:94`, 02-06; rest's quiet
-hours are 23-08, `gates.py:194-195`, a different constant and a damper, not a
-gate); a private moment (two or more known present, not addressed: rung 0
+**Night is energy, not a gate** (RYAN-DECISIONS 26.2: "I'd rather this be a
+system that gives the robot less energy / makes it fall asleep faster at
+night"). RRRobot's deep-night window (`route.py:94`, 02-06) is NOT carried as
+a gate. Night acts through the rest scalar (`RestScalar`, `turn/gates.py:567-
+761`), in two changes behind `BRAIN_REST_CIRCADIAN` (default off):
+- **Drowsiness comes faster the deeper the night.** Today `tau_s()` halves tau
+  in one step inside quiet hours (23-08, `gates.py:194-195`, `:661-666`). It
+  becomes a smooth curve on local hour: 1x through the day, ramping from
+  21:00 to 2x at 23:00, to 4x from 01:00 to 05:00, and back to 1x by 08:00.
+  At 4x a 60-minute tau is 15 minutes, so a quiet room takes the robot from
+  awake to drowsy (W 0.35) in about 16 minutes at 3 a.m. against 63 at noon.
+- **A wake at night lifts it less.** `wake()` sets W to 1.0 today
+  (`gates.py:681-690`). It sets W to a circadian ceiling instead: 1.0 by day,
+  falling to 0.6 at 03:00. The ceiling stays above the drowsy threshold, so
+  a woken robot is awake and answers normally, but after about 8 minutes of quiet at 3 a.m. it is
+  drowsy again (from 0.6 at tau 15 min), against 63 at noon.
+Low energy reaches L3 through the rest damper (22 × depth, section 7) and the
+gain clamp above. So a late-night initiative has to clear a damper that grows
+with the night instead of hitting a wall, and a robot that is dozing does not
+start anything short of an obligation. Answering is unchanged: the turn path's
+wake and the "resting answers only its name" rule (`gates.py:347`) stay as
+they are.
+
+**Hard gates:** a private moment (two or more known present, not addressed: rung 0
 only, through the relay); `live_call` only once it has a producer (it has
 none, `docs/rules/mind-inner-voice.md:519`). The `beeps` knob gates every
 `sfx`.
@@ -427,6 +466,13 @@ is the body signature: each activity is an `absorbed` gaze pattern with its
 own targets and tempo (watching: the room; reading: a fixed spot with slow
 saccades; listening: slow arousal; dozing: rest). After a conversation ends
 the robot returns to an activity rather than staring.
+
+All four activities are allowed (RYAN-DECISIONS 26.4): watching, reading
+(silent research on its curiosities), dozing, and music. Music keeps RRRobot's
+rule: the office zone, volume 8, 17:00 to 22:00 local, only with someone
+present, never while a conversation is live, and stopped by any "be quiet"
+match. It needs a Roon play transport: this port has the status reader only
+(`integrations/roon.py`, `NOT_BUILT`), so music lands last.
 
 ### 3.8 L4: deliberation
 
@@ -458,8 +504,10 @@ Nightly, one more faculty:
   RRRobot 2), hierarchical: a shared prior, per-person after a few dozen
   rows, per-context only where the rows support it. Positive and negative
   update; "none" does not. Stored under `mind.people.<key>.*` so the wipe
-  takes them (RYAN-DECISIONS 23/25); strangers get the shared prior and no
-  per-pid cell until Ryan rules (section 8).
+  takes them (RYAN-DECISIONS 23/25); strangers may reach every rung
+  (RYAN-DECISIONS 26.3) from the shared prior, with a told_silent or a
+  withdrawal held for the visit only, and no per-pid cell is kept for an
+  unknown face.
 - **Motive gains** as becoming's numeric output, moved only on lived,
   answered moments.
 - **Rhythm; agenda housekeeping;** becoming, reflect and eras unchanged in
@@ -584,36 +632,37 @@ greetings, gaze pushed 22,576 times, 98 rest rows, 1 inner-voice delivery,
 (counts); barge-ins on autonomous speech. Regression signals, never pushed to
 zero by silencing the robot.
 
-**Starting values,** guesses to be moved: costs 0/1/3/5/12/20; `value` in cost
+**Starting values,** guesses to be moved, WARM by RYAN-DECISIONS 26.1: costs
+0/1/3/5/8/14; `value` in cost
 units: connection level 0-10, curiosity 0-8, an agenda item 4-12 by origin,
 an obligation 30; pressure half-life 300 s; dampers in the same units: quiet
 hours 8 on rungs ≥ 2, told_silent 26 decaying at 600 s, rest 22 × depth,
 recency 40 decaying at 600 s, conversing 20 on connection, post-unmute 10 for
-1800 s; `affect_gain` in [−0.5, +0.5]; the shared prior Beta(2, 6) on
-`welcome`, discounted nightly by 0.9; ε = 0.05 per person per day;
+1800 s; `affect_gain` in [−0.5, +0.5]; the shared prior Beta(4, 4) on
+`welcome` (mean 0.5, learning down from "not now"), discounted nightly by 0.9; ε = 0.05 per person per day;
 availability penalty 1 idle, 3 in focus; windows per detector in 3.2; the
 boredom clock 40 min to an activity change; refractories rung 2 60 s, rung 4
-600 s; **no daily cap.**
+600 s; **no daily cap**; focus: interaction to 1, an answered bid +0.3,
+half-life 20 s, thresholds 0.6 and 0.25; the circadian tau multiplier 1x-4x and
+the wake ceiling 1.0-0.6.
 
-## 8. Decisions that are Ryan's (RYAN-DECISIONS 26)
+## 8. Ryan's rulings (RYAN-DECISIONS 26, answered 2026-09-30)
 
-1. How sociable to start: the prior and the costs (recommend cautious).
-2. Hours: a hard 02-06 window; quiet hours 23-08 price speech only
-   (recommend yes).
-3. Strangers: acknowledge and answer only, no per-person record, no
-   initiation (recommend yes).
-4. Its own activities, and whether it may put music on.
-5. **A daily cap on speech:** RRRobot had none on his word (2026-06-13);
-   this design keeps none. Confirm, or name a number.
-6. **Glancing at him while he works:** the relay follows faces today; this
-   design makes the default a room-watcher that glances at him every 30-90 s
-   and answers a look with a look, with an eye-colour change at rung 1. Is
-   that wanted at his desk, and at what rate?
-7. **The refusal words:** `TOLD_SILENT_RE` has seven phrases; which to add,
-   if any.
-8. **Whether a knock should ever mean anything but mute.**
-9. **Whether the gist may name an activity** (a closed enum, never prose) and
-   for how long a `social.opening` row about it is kept.
+| # | question | ruling | where it lands |
+|---|---|---|---|
+| 1 | how sociable to start | warm | section 7: Beta(4, 4), rungs 4-5 cost 8 and 14 |
+| 2 | hours | night lowers energy and brings sleep sooner; no hard window | 3.6 "night is energy"; plan G3 |
+| 3 | strangers | may start conversations | 3.10; nothing kept past the visit |
+| 4 | own activities | all four; music on RRRobot's rule | 3.7; music waits on a Roon play transport |
+| 5 | a daily cap | none | 3.6 backstops |
+| 6 | gaze at his desk | focus decays with interaction; occasional glances away in conversation; no held gaze after silence | 3.1 focus table |
+| 7 | the refusal words | unchanged | `TOLD_SILENT_RE` as is |
+| 8 | a knock | mute only | 3.2, 3.4 |
+| 9 | the activity enum | yes | 3.2; the wipe covers the rows |
+
+One default the design takes without a question, because the ruling does not
+reach it: no receptivity posterior is stored for an unknown face (3.10). It
+changes if strangers who come back often should be learned like residents.
 
 ## 9. Risks and failure modes
 
@@ -661,3 +710,13 @@ e71290e:...` section 10.
 
 Findings checked and rejected or narrowed are listed in results 128
 section 3.
+
+**Revision 4** (Ryan's rulings on RYAN-DECISIONS 26, 2026-09-30):
+
+| ruling | what changed |
+|---|---|
+| warm | prior Beta(2, 6) to Beta(4, 4); rung 4-5 costs 12/20 to 8/14 |
+| night as energy | the 02-06 hard gate and the night gain clamp removed; the rest scalar's night step becomes a circadian tau curve plus a lower wake ceiling at night; the gain clamps on rest depth instead |
+| strangers may start conversations | strangers reach all rungs from the shared prior; nothing kept past the visit |
+| all activities, music on RRRobot's rule | music named with its rule and its missing transport |
+| gaze decays with interaction | a per-person focus level chooses between follow (with occasional glances away), a trailing-off follow, and explore with check-ins |

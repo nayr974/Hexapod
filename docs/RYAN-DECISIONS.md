@@ -16,57 +16,6 @@ now"). Nothing runs on either box; the robot keeps what it has. Entries 20
 and 21 are the two that matter while stood down: the robot is muted by the
 phantom tap and one console click clears it.**
 
-### 26. How social should the robot be? Four settings for the new autonomy design
-**Asked 2026-09-30 in the cloud session.** The design is
-`docs/architecture/social-autonomy-design.md`. Nothing in it is built, so
-nothing is lost by waiting. These four set its starting behaviour:
-1. **How chatty to start.** Cautious, meaning mostly glances and small
-   gestures, speaking only after you answer one, and learning upward from
-   there? Or warm, speaking more from day one and learning downward when
-   told "not now"? **Recommendation: cautious.** A robot that talks too much
-   early is worse than one that warms up.
-2. **Hours.** Keep a hard deep-night window where it only looks, and
-   outside it let quiet hours only make speech more expensive (not
-   forbidden)? **Recommendation: yes.**
-3. **Guests and strangers.** May it start a conversation with someone it
-   does not know, or only look at and acknowledge them?
-   **Recommendation: acknowledge only.**
-4. **Its own activities.** Which may it do when not engaging you: watching
-   the room, "reading" (silent research on its curiosities), dozing, and
-   whether it may put music on itself (and if so, where, how loud and when;
-   RRRobot's rule was the office, volume 8, 17:00 to 22:00).
-**What is ready:** the design only. Phase A (the body idling visibly and
-the arrival greeting on by default) needs none of these answers.
-
-**Extended 2026-09-30 after five adversarial reviews** (results 128). The
-reviewers found five more decisions the design was making on your behalf:
-5. **A daily cap on the robot speaking on its own.** RRRobot had none on
-   your word (2026-06-13, "I don't want a cap on acting"), and the first
-   draft had quietly put one back (24 remarks and 8 openers a day). The
-   design now keeps NONE. **Recommendation: none**; say a number if you want
-   one.
-6. **Glancing at you while you work.** Today the head follows your face
-   whenever it sees one. The design makes the default a room-watcher that
-   glances at you every 30 to 90 seconds and answers a look with a look,
-   with the eyes changing colour on the small "perk". Is that wanted at
-   your desk, and how often? **Recommendation: yes, at the slow end**, and
-   the first week's rate is read on your turns.
-7. **The words that mean "be quiet".** The existing list is seven phrases
-   (be quiet, not now, shut up, hush, quiet down, leave me alone, stop
-   talking). The design reuses it unchanged and adds nothing; anything
-   added is yours to name.
-8. **Whether a knock on the head should ever mean anything but mute.** The
-   design treats a knock as the mute gesture only (entry 20).
-   **Recommendation: leave it so.**
-9. **Whether the room-describer may name an activity** ("desk", "eating",
-   "moving"; a closed list, never a sentence) and how long a row about it
-   is kept. The design uses it for "is he interruptible" and keeps the rows
-   like other perception rows. **Recommendation: yes, with the wipe
-   covering it.**
-**What is ready:** the design at revision 3 and the implementation plan
-(`docs/architecture/social-autonomy-plan.md`). Nothing in the plan's first
-four phases waits on these answers except 6, which sets a rate, not whether.
-
 ### 8. Your look at the new console
 **Ryan, 2026-09-28:** "Not yet." Stays open until he is with the robot.
 **What:** the organism view is live: Home with the six-domain map (World,
@@ -241,6 +190,84 @@ your console UI clears it. A muted robot looks like a broken one; this one is
 muted by a bug, not by you.
 
 ## Answered
+
+### 26. How social should the robot be? Four settings for the new autonomy design
+**Asked 2026-09-30 in the cloud session.** The design is
+`docs/architecture/social-autonomy-design.md`. Nothing in it is built, so
+nothing is lost by waiting. These four set its starting behaviour:
+1. **How chatty to start.** Cautious, meaning mostly glances and small
+   gestures, speaking only after you answer one, and learning upward from
+   there? Or warm, speaking more from day one and learning downward when
+   told "not now"? **Recommendation: cautious.** A robot that talks too much
+   early is worse than one that warms up.
+2. **Hours.** Keep a hard deep-night window where it only looks, and
+   outside it let quiet hours only make speech more expensive (not
+   forbidden)? **Recommendation: yes.**
+3. **Guests and strangers.** May it start a conversation with someone it
+   does not know, or only look at and acknowledge them?
+   **Recommendation: acknowledge only.**
+4. **Its own activities.** Which may it do when not engaging you: watching
+   the room, "reading" (silent research on its curiosities), dozing, and
+   whether it may put music on itself (and if so, where, how loud and when;
+   RRRobot's rule was the office, volume 8, 17:00 to 22:00).
+**What is ready:** the design only. Phase A (the body idling visibly and
+the arrival greeting on by default) needs none of these answers.
+
+**Extended 2026-09-30 after five adversarial reviews** (results 128). The
+reviewers found five more decisions the design was making on your behalf:
+5. **A daily cap on the robot speaking on its own.** RRRobot had none on
+   your word (2026-06-13, "I don't want a cap on acting"), and the first
+   draft had quietly put one back (24 remarks and 8 openers a day). The
+   design now keeps NONE. **Recommendation: none**; say a number if you want
+   one.
+6. **Glancing at you while you work.** Today the head follows your face
+   whenever it sees one. The design makes the default a room-watcher that
+   glances at you every 30 to 90 seconds and answers a look with a look,
+   with the eyes changing colour on the small "perk". Is that wanted at
+   your desk, and how often? **Recommendation: yes, at the slow end**, and
+   the first week's rate is read on your turns.
+7. **The words that mean "be quiet".** The existing list is seven phrases
+   (be quiet, not now, shut up, hush, quiet down, leave me alone, stop
+   talking). The design reuses it unchanged and adds nothing; anything
+   added is yours to name.
+8. **Whether a knock on the head should ever mean anything but mute.** The
+   design treats a knock as the mute gesture only (entry 20).
+   **Recommendation: leave it so.**
+9. **Whether the room-describer may name an activity** ("desk", "eating",
+   "moving"; a closed list, never a sentence) and how long a row about it
+   is kept. The design uses it for "is he interruptible" and keeps the rows
+   like other perception rows. **Recommendation: yes, with the wipe
+   covering it.**
+**What is ready:** the design at revision 3 and the implementation plan
+(`docs/architecture/social-autonomy-plan.md`). Nothing in the plan's first
+four phases waits on these answers except 6, which sets a rate, not whether.
+**Ryan, 2026-09-30, in the cloud session:** "1. Warm. 2. I'd rather this be a
+system that gives the robot less energy / makes it fall asleep faster at night.
+3. It may start conversations. 4. All, same rules on music. 5. No cap. 6. Focus
+on a person should decay based on interaction. Through an active conversation,
+the robot may only glance away on occasion. After a period of silence, it does
+not hold its gaze. 7. Unchanged. 8. Just mute. 9. Yes."
+**Action (design revision 4, the same day):**
+1. Warm: the shared prior on `welcome` is Beta(4, 4) and rungs 4-5 cost 8 and
+   14; it learns downward from "not now".
+2. No hard deep-night gate. Night is ENERGY: the rest scalar's night step
+   becomes a smooth circadian curve (drowsiness comes on faster the deeper the
+   night), and a wake at night lifts wakefulness only to a lower ceiling, so
+   the robot drifts back to sleep sooner. Low energy damps its initiative
+   through the existing rest damper. Answering him is unchanged.
+3. Strangers may reach every rung, from the shared prior; nothing about them
+   persists past the visit (no per-person posterior for an unknown face).
+4. All four activities. Music under RRRobot's rule: the office zone, volume 8,
+   17:00 to 22:00. It needs a Roon play transport, which is not built
+   (`integrations/roon.py`, `NOT_BUILT`), so music is the last activity to land.
+5. No cap.
+6. Gaze follows a per-person FOCUS level that interaction raises and silence
+   decays: in conversation the head stays on the person with an occasional
+   brief glance away; after silence focus falls and the head returns to the
+   room with check-ins, never a held stare.
+7. `TOLD_SILENT_RE` unchanged.
+8. A knock is mute only.
+9. The activity enum is allowed and the wipe covers its rows.
 
 ### 25. The memory wipe keeps the ledger: should it?
 **Asked 2026-09-30, in the cloud session, with task 124's review.** You ruled
