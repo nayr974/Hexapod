@@ -100,9 +100,10 @@ development is done. Phase 5 closure ends with it. Say when.
 **Ryan, 2026-10-01:** "I'll reset it manually now that there's a console feature for this."
 **Note before you click:** the wipe that erases the whole ledger (task 127)
 is live only after gx10-1's brain restart; until then the console runs the
-older wipe that keeps the ledger. And the wipe erases the 99 answered turns
-the reply-length reading needs, so gx10-1 takes that reading first and I tell
-you when the wipe is safe to run.
+older wipe that keeps the ledger. The 99 answered turns the reply-length
+reading needs are SAVED (a snapshot of the whole store on the brain box,
+2026-10-01 20:41Z, 768 MB, sha recorded), so the wipe is safe to run the
+moment the restarted console is live; gx10-1 tells you when that is.
 
 ### 15. What comes after task 113
 **What:** Phase 6 as planned (depth camera, base) is out of the rewrite's

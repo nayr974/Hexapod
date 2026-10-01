@@ -1914,6 +1914,14 @@ other worker's box; a brief names the box it is for.
   line an unrelated-looking edit to `testpaths` would silently remove
   (gx10-2's check, gx10-1's correction). An edit to testpaths is checked
   against what bench/ holds.
+- A snapshot of the LIVE store is `VACUUM INTO`, never sqlite3's `.backup`:
+  `.backup` restarts its copy whenever the source is written, and the brain
+  writes constantly, so on 2026-10-01 it stalled at 266 MB of 716 for ten
+  minutes with no sign but a file size that stopped moving; `VACUUM INTO`
+  takes one read transaction and finished in four seconds (gx10-1, the
+  pre-wipe snapshot). A copy in progress is watched by its size, never by
+  waiting for an exit, and a half-copied file carries a header that says it
+  is fine.
 - No file over 5 MB goes under `bench/`. SQLite snapshots and other large
   raw artefacts stay on the box under `~/bench-archive/<task>/` with their
   sha256 and path recorded in the results; `bench/` keeps the derived
