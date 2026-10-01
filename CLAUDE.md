@@ -1808,7 +1808,13 @@ other worker's box; a brief names the box it is for.
   coordination window (each box holding pushes while the other's receipt
   runs) was considered and rejected: both boxes pushed past their own checks
   within four hours of each other that day, and a rule that depends on two
-  sessions remembering to wait is the weakest kind.
+  sessions remembering to wait is the weakest kind. And the docs-only route
+  is decided by the COMMIT's paths, never by what the step called it: on
+  2026-10-01 a "results 119 record" commit carried the live TTS unit file
+  (`deploy/gx10-2/tts-qwen3-vc.service`, installed by symlink, running),
+  swept in by `git add -A`, and eight test files name that unit; gx10-2 read
+  its own commit before pushing and took the four gates. The check is the
+  gate's path computation, which is why the exception exists only as one.
   And a byte-identical FILE is not a byte-identical TREE: a build is
   identified by its version string, never by a spot check of one module.
   On 2026-09-24 one quantization file was diffed identical between a
