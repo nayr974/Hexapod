@@ -65,6 +65,12 @@ markers = [
     # twenty seconds a sequence. It runs in `make test` on purpose -- that is
     # what a gate is -- and skips itself anywhere the recordings are absent.
     "slow: shells out to a replay; ~20 s a sequence, gx10-1 only",
+    # Task 127: SPLIT OUT OF THE MAIN RUN, not skipped. The detector's
+    # subprocess needs a CUDA primary context, and under whole-tree load it
+    # sometimes cannot retain one -- SIGSEGV, once in seven runs on
+    # 2026-09-28 and again on 10-01. `make test` runs `-m "not replay"`
+    # then `-m replay` alone, so nothing else is live when it starts.
+    "replay: runs the real detector against recorded sequences; run ALONE",
 ]
 # pytest-asyncio: strict mode, so every async test carries its own
 # `@pytest.mark.asyncio` and nothing is collected by accident. The fixture loop

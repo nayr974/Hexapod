@@ -47,9 +47,11 @@ help:  ## this list
 # needs -- so it is a green run that exercised none of it, which is the shape
 # of task 35's two replays that "passed" from the bare venv. `make test-overlay`
 # is that command; run it when perception changes.
-test:  ## the row-keys lint, then uv run pytest (the tests/ tree)
+test:  ## the row-keys lint, then the suite, then the replay gate ALONE
 	$(UV) run python tools/row_keys_lint.py
-	$(UV) run pytest
+	$(UV) run pytest -m "not replay"
+	@echo "--- the replay gate, alone: nothing else in the suite is live ---"
+	$(UV) run pytest -m replay
 
 test-overlay:  ## the tests that need perception's cv2 overlay (task 42 Part B)
 	$(UV) run --with opencv-python-headless==5.0.0.93 pytest \
@@ -123,7 +125,9 @@ test-orders:  ## the whole tree N times in N different module orders, counts che
 	UV="$(UV)" $(PY) tools/test_orders.py --orders $(ORDERS) \
 	    $(if $(SEEDS),--seeds "$(SEEDS)",) \
 	    $(if $(DROP),--drop $(DROP),) \
-	    $(if $(COLLECT_ONLY),--collect-only,) $(ARGS)
+	    $(if $(COLLECT_ONLY),--collect-only,) -m "not replay" $(ARGS)
+	@echo "--- the replay gate, alone, after the orders ---"
+	$(UV) run pytest -m replay
 
 row-keys:  ## the row-keys lint alone (task 36 Part J.2)
 	$(UV) run python tools/row_keys_lint.py

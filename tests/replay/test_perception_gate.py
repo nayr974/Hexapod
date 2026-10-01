@@ -154,6 +154,10 @@ def _overlay() -> list[str]:
 
 
 @pytest.mark.slow
+#: TASK 127: `replay` keeps these OUT of the main pytest run and in a second
+#: invocation of their own. Not a skip and not a flaky mark -- the gate still
+#: runs the real detector on the real recordings. The reason is below.
+@pytest.mark.replay
 @pytest.mark.parametrize("name,frames", sorted(SEQUENCES.items()))
 def test_the_recorded_sequence_replays_clean(tmp_path, name, frames):
     seq = ARCHIVE / name
