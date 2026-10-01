@@ -226,11 +226,30 @@ def _dst_transitions(year: int) -> list[dt.date]:
 
 @pytest.mark.parametrize("which", [0, 1])
 def test_dst_transition_day_is_sane(which):
-    """Across next year's spring-forward and fall-back, every 15 minutes of
-    wall time: no crash, the multiplier within [1, 4], 4x across the 01:00 to
-    05:00 plateau where both transitions land, and no jump bigger than the
-    curve's steepest 15 minutes."""
-    year = dt.datetime.now(ZONE).year + 1
+    """Across a spring-forward and a fall-back, every 15 minutes of wall time:
+    no crash, the multiplier within [1, 4], 4x across the 01:00 to 05:00
+    plateau where both transitions land, and no jump bigger than the curve's
+    steepest 15 minutes.
+
+    THE YEAR IS A LITERAL AND MUST STAY ONE. This read `now.year + 1` until
+    2026-10-01, when it began failing on both boxes: America/Vancouver has NO
+    offset change after 2026-03-08 in tzdata 2026c -- British Columbia's
+    permanent DST -- so `_dst_transitions(2027)` is empty and the
+    `len(...) == 2` precondition is gone for this zone PERMANENTLY, not until
+    next January. The Python `tzdata` package is not installed, so `zoneinfo`
+    reads the host's `/usr/share/zoneinfo` and the suite's answer depends on a
+    system package rather than on anything in this repo.
+
+    The subject under test is THE CURVE ACROSS AN OFFSET CHANGE, which is a
+    fact about the code and not about the calendar, so it is tested on a year
+    that still has both transitions in every tzdata. Do not "modernise" this
+    back to a computed year: a date a test derives from the clock is as fragile
+    as one it hard-codes, and which is right depends on whether the subject is
+    anchored to the calendar or to a fact about the world. This one is not.
+    """
+    #: 2025 has both transitions (2025-03-09, 2025-11-02) in every tzdata
+    #: release; see the docstring before changing it.
+    year = 2025
     transitions = _dst_transitions(year)
     assert len(transitions) == 2, transitions
     day = transitions[which]
