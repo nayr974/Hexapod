@@ -119,7 +119,11 @@ your return.
 - Danger ops (reset, redeploy, wipe) in the console's Settings: built only if
   you want them.
 - Looking at people (`LOOK_AT_PERSONS`) is off by your word; say when.
-  **Ryan, 2026-10-01:** "Looking at people can go on." Goes on at the restart.
+  **Ryan, 2026-10-01:** "Looking at people can go on." Found at the restart to
+  be a code constant pinned by a test, not a setting, with a second half
+  nobody has confirmed; it becomes a proper setting in its own small landing
+  after tonight's restarts, and is called on only once a person in the room
+  is seen to move the head.
 - The embed half of the request-id check completes itself the first time you
   talk to the robot.
 - The robot's face gallery holds one enrolled person (you). The new
