@@ -25,6 +25,11 @@ channels. The pose-jerk channel alone produced 1,095 of 1,111 spikes on
 2026-09-28 and 33 phantom double taps in fifteen minutes: the robot's own head
 motion, every 20 s, read as a knock.
 
+**Dated correction, 2026-10-01:** the store says **37** phantom double taps, not
+33, and 18 of them landed muted, not 17. The query and the breakdown are in
+section 5.6; the 33 above is the figure that circulated and it is superseded.
+Nothing else in this section depends on it.
+
 **What changed** (`body/src/body/motion/touch.py`, body 0.8.4 → **0.8.5**):
 - `REQUIRE_ACCEL = True`, a new `TouchReporter(require_accel=...)` parameter
   whose default is that constant. Nothing on the robot passes it.
@@ -179,3 +184,369 @@ after the restart:
 
 An engine reading "down" at an address the brain really uses is a real
 finding. It is not a console fault.
+
+## 5. The mute path, end to end (2026-10-01, before the 0.8.5 wheel)
+
+Ryan ruled on entry 20 before the wheel was built. **His ruling, verbatim:** "I
+would like the same action to mute and unmute, a double tap to the head detected
+by the accelerometer, and the mute should mute in one place (not two different
+mute mechanisms, one on the robot and one in the brain for example)". Planning
+made the trace below the first step, on the grounds that 37 of his turns had
+landed while `state.mute` read true.
+
+- **Who and where:** gx10-1, a read-only analyst session, repo at `af5a6b85`.
+  Nothing was edited but this file; no code, no unit, no Pi, no restart.
+- **The store** was opened read-only (`file:…?mode=ro`, `uri=True`) at
+  `~/.local/share/hexapod/hexapod.db`. Every count below is next to the query
+  that produced it. `ledger` has no `event` column; the event name is
+  `json_extract(json,'$.event')`.
+
+### 5.1 There is one mute, so there is nothing to unify
+
+**The ruling's "one place" requirement is already met in the code.** A reader
+skimming for a re-plumb will not find one, and should not look for one.
+
+| role | where |
+|---|---|
+| the state | `state.mute`, bare-scalar json — `brain/body/mute.py:85-86`, written at `:217-219` |
+| the only writer | `brain/body/mute.py:197-245` (`MuteSwitch.set` / `.toggle`) |
+| the only enforcement | `body/shell/audio.py:1911-1915`, `MuteGate.send` |
+| reader, the wire | `brain/body/server.py:199`, `ConvergeState.frames()` re-push on every reconnect |
+| reader, the display | `brain/console/overview_views.py:179-184`, via `muted_from_row` |
+| reader, the robot | `body/shell/audio.py:3925` |
+| derived flag | `body/frames.py:764-765` — `state.muted`, written only from the brain's frame |
+| mirror | `knobs.robot.mute` (`mute.py:92`, `console/knobs.py:166-170`), deliberately absent from `APPLIERS` (`knobs.py:267-276`) |
+
+`tests/rules/test_one_mute.py:206-212` already pins this by walking every file
+under `brain/src/brain` with `ast` and asserting `("state","mute")` is written in
+exactly one file, exactly once. The double tap is already the same toggle as the
+console's button: `brain/body/gesture.py:409-411` calls
+`switch.toggle(source="gesture")` on the one object `app.py:2081` builds.
+
+**The robot side was searched and is clean.** No independent mic gate, no VAD
+suppression, no capture stop, no local toggle anywhere under `body/src/body/`.
+The old app's 1.5 s TTS self-mute window and its text/echo gates were
+deliberately not carried, and `body/shell/audio.py:18-45` says so. The body holds
+no mute opinion of its own.
+
+### 5.2 What the mute actually gates: the uplink, and capture is not stopped
+
+`MuteSwitch` gates nothing in the brain. It writes the row, mirrors the knob,
+pushes a `mute` frame and logs. The only thing that stops audio is the robot's
+own `MuteGate.send`, which drops the PCM **before** `ws.send_bytes`
+(`body/shell/audio.py:1911-1915`); `MicUplink` is handed `gate.send` and never
+holds a socket (`:2544-2545`).
+
+- **Nothing in `brain/turn/`, `brain/gateway_voice/` or `brain/mind_loop/` reads
+  the mute row.** Every `mute` hit in those three packages is the English word in
+  a docstring (`turn/gates.py:14,563`; `turn/gate.py:14`;
+  `gateway_voice/ingest.py:20,24,42`; `gateway_voice/session.py:182,932`;
+  `gateway_voice/floor.py:31,178`; `gateway_voice/gates.py:650-655`).
+  `brain/mind_loop/` returns nothing at all.
+- **Capture is not stopped.** The `RawInputStream` stays open and the queue keeps
+  filling; mute stops the send. "Muted" and "the microphone is closed" are
+  different facts and only the second is a privacy claim.
+- STT output reaching the turn loop is therefore not gated. It is simply never
+  produced, because no audio arrived.
+
+### 5.3 The robot spoke for two days while muted. That is a scope decision for Ryan, not a defect
+
+This is the paragraph that explains the complaint. With the microphone shut, the
+robot still talked:
+
+```sql
+select coalesce(speech_outcome,'NULL'), count(*), sum(coalesce(spoken_ms,0))
+  from turns where role='assistant' and ts >= '2026-09-29T18:47:55.292Z' group by 1;
+-- ('silent', 3, 0)   ('spoken', 34, 198670)
+```
+
+**34 of 37 replies spoken, 198.67 s of speech, across two days with
+`state.mute` true.** From the room that is indistinguishable from a mute that
+does not work, and it is almost certainly what the ruling is reacting to.
+
+It is not a second mechanism and not a stale row. These are robot-INITIATED
+turns: `brain/mind_loop/presence.py:457-470` builds them with `via=None`,
+`trigger="presence"`, and nothing on that path consults the mute. The mute's
+scope is the uplink, by construction.
+
+**Whether "mute" should also stop the robot's own voice is outside his words and
+is not assumed here.** It is a decision, and it is being put to him. If the
+answer is yes it is a new gate on the mind-loop path, not a unification, and it
+is not part of the 0.8.5 deploy.
+
+### 5.4 The 37 turns, and what a state row can answer
+
+```sql
+select key, ts, updated_at, writer, json from state where key = 'mute';
+-- ('mute','2026-09-11T07:04:48.435Z','2026-09-29T18:47:55.292Z','brain.console','true')
+
+select json_extract(json,'$.trigger'), json_extract(json,'$.via'), count(*), min(ts), max(ts)
+  from ledger where json_extract(json,'$.event') = 'turn_admitted'
+   and ts >= '2026-09-29T18:47:55.292Z' group by 1, 2;
+-- ('presence', NULL, 37, '2026-09-29T18:48:09.124Z', '2026-10-01T19:48:30.018Z')
+
+select count(*) from ledger where json_extract(json,'$.event') = 'turn_admitted'
+   and json_extract(json,'$.via') = 'voice' and ts >= '2026-09-29T18:47:55.292Z';
+-- (0)
+
+select ts from ledger where json_extract(json,'$.event') = 'turn_admitted'
+   and json_extract(json,'$.via') = 'voice' order by id desc limit 1;
+-- ('2026-09-29T18:47:22.956Z')
+```
+
+All 37 are presence wakes. The last microphone turn in the store predates the
+mute by 32.3 s, and there has not been one since. The mute held.
+
+**The instrument lesson, and it was paid for three times in one day.** A `state`
+row answers "what is it now" and never "how long": there is one row per key, so
+`updated_at` is the last WRITE, not the last CHANGE, and a re-write of the same
+value moves it. On 2026-09-28 one read of `state.mute` became "muted since
+05:18:56Z" in seven messages across an unmute at 06:36Z, 20 turns and a re-mute
+at 09:05Z. The same row was then read a third way in this trace. History must
+come from the ledger.
+
+**And the reason the question had no answer: a gesture toggle writes no ledger
+row.** `brain/app.py:2081-2084` constructs
+`MuteSwitch.for_hub(self.store, self.hub, session_id=cfg.session_id, writer=TELEMETRY_WRITER,)`
+with **no `ledger=` argument**, so `self.ledger is None` at `mute.py:229` and the
+line is skipped. Confirmed in the store: all 185 `mute`/`unmute` rows are the
+console's, and the 37 gesture toggles of 2026-09-28 survive only as the `muted`
+field on their own `body.gesture` rows.
+
+```sql
+select json_extract(json,'$.event'), json_extract(json,'$.action'), count(*), min(ts), max(ts)
+  from ledger where json_extract(json,'$.action') in ('mute','unmute')
+    or json_extract(json,'$.event') in ('mute','unmute','body.gesture') group by 1, 2;
+-- ('robot_action','mute',   93, '2026-09-11T07:04:48.436Z', '2026-09-29T18:47:55.292Z')
+-- ('robot_action','unmute', 92, '2026-09-11T15:18:39.234Z', '2026-09-29T08:40:59.066Z')
+-- ('body.gesture', NULL,    37, '2026-09-28T06:58:36.915Z', '2026-09-28T12:20:18.466Z')
+```
+
+**This is the gap to close.** With it closed, "how long has it been muted" is a
+ledger query from either asker instead of a guess off one row.
+
+### 5.5 `clients` does not mean the robot heard it
+
+The mute's answer carries a `clients` count and the console's own docstring
+(`console/api.py:788-795`) claims "0 means the Reachy is not connected and the
+frame went nowhere". A non-zero count proves nothing about the robot:
+
+- `ConsoleAPI.broadcast` returns `len(self.hub.clients(session))`
+  (`console/api.py:788-805`), and `Hub.clients` (`body/hub.py:128-129`) returns
+  **every** client of the session including `kind="web"` console sockets.
+  `Hub.broadcast` delivers to all kinds.
+- All 185 rows read exactly `clients=2`:
+  ```sql
+  select json_extract(json,'$.clients'), count(*) from ledger
+    where json_extract(json,'$.action') in ('mute','unmute') group by 1;
+  -- (2, 185)
+  ```
+- **Whether either of those two clients was the robot is NOT ESTABLISHED**, on
+  any of the 185 rows, by this trace or any other.
+- Worse: the `mute` frame is not `guaranteed` — only `run_state` is
+  (`body/hub.py` `broadcast`) — so on a full 256-frame robot queue it would be
+  **silently dropped**, leaving the row true and the microphone live, and the
+  switch could not tell. No `robot-overflow` abort exists in the store
+  (`select … where json_extract(json,'$.reason') like '%overflow%'` returns no
+  rows), so this has not been observed; it is a hole in the design, not an
+  incident.
+
+### 5.6 The parity numbers, corrected, and the all-history leak rate
+
+**Superseding the 33 phantoms / 17 muted that has been circulating (mine, and
+also in section 1 above and RYAN-DECISIONS 17), the store says 37 and 18:**
+
+```sql
+select json_extract(json,'$.gesture'), json_extract(json,'$.fired'),
+       json_extract(json,'$.suppressed'), json_extract(json,'$.muted'), count(*)
+  from ledger where json_extract(json,'$.event') = 'body.gesture' group by 1,2,3,4;
+-- ('double_tap', 1, '', 0, 19)
+-- ('double_tap', 1, '', 1, 18)
+```
+
+37 rows, all on 2026-09-28, all fired, none suppressed: **19 landed unmuted, 18
+landed muted**, the last at 2026-09-28T12:20:18.466Z with `muted=1`. 2,248
+`body.touch` edge rows, also only that one day. An odd phantom count left him
+muted; an even one would not have. That is the parity gx10-2 named, in the
+store's own numbers.
+
+**The leak rate over all history: 1 in 382.** Reconstructing the 75 muted
+intervals from the 185 console rows and counting voice admissions inside them,
+scoped to the live session:
+
+```sql
+-- intervals built in python by pairing mute -> unmute over:
+--   select ts, json_extract(json,'$.action') from ledger
+--     where json_extract(json,'$.action') in ('mute','unmute') order by ts;
+-- then per interval (s, e):
+select count(*) from ledger where json_extract(json,'$.event') = 'turn_admitted'
+   and json_extract(json,'$.via') = 'voice'
+   and json_extract(json,'$.session_id') = 'reachy' and ts > s and ts < e;
+-- summed: 1    (total voice turn_admitted on 'reachy', whole store: 382)
+```
+
+The one is a boundary race, not a leak: mute written 2026-09-20T00:55:36.292Z,
+the turn's `commit_ts` 1789865737.289 = 00:55:37.289Z, so the speech was already
+in flight 1.0 s before the row was written.
+
+**The scoping IS the finding, and the first pass got it wrong.** Unscoped, the
+same query returned **41**, and I reported 41 before checking. 40 of those were
+`bench-56-A/B/C/D` harness sessions injecting synthetic `via='voice'` turns, not
+the robot's microphone:
+
+```sql
+select session_id, source, count(*) from turns
+  where ts > '2026-09-21T06:55:41.470Z' and ts < '2026-09-21T14:53:26.209Z' group by 1,2;
+-- bench-56-A…/B…/C…/D…: 10 'voice' + 10 NULL each;  reachy: 5 NULL
+```
+
+A count over `turns` or `turn_admitted` that does not name `session_id='reachy'`
+is a count over the bench as well as the robot.
+
+### 5.7 `turns.source` NULL is by design, and the trap it sets
+
+`brain/turn/engine.py:4551`, in `_persist_user_turn`:
+
+```python
+"source": run.turn.via if run.turn.via in ("voice", "web") else None,
+```
+
+The column's CHECK allows only `voice | web | overheard`. `via` is `"voice"` at
+`gateway_voice/session.py:3406,4371` and `body/server.py:533,601`; `"web"` at
+`console/api.py:1759`; and **`None`** at `mind_loop/presence.py:465` and
+`mind_loop/deliver.py:642,665`. So every robot-initiated turn stores NULL, and
+always has. `'overheard'` has its own path (`engine.py:1438`).
+
+```sql
+select substr(ts,1,10), coalesce(source,'NULL'), count(*) from turns
+  where role = 'user' and ts >= '2026-09-25' group by 1, 2 order by 1, 2;
+-- 2026-09-25  NULL 13 | voice 32
+-- 2026-09-28  NULL 21 | voice 71
+-- 2026-09-29  NULL 15 | voice 20
+-- 2026-09-30  NULL 21
+-- 2026-10-01  NULL 15
+```
+
+**This is not a regression and not the same question as the mute.** The 28th
+carried `voice` because Ryan spoke; since the mute he has not, so only presence
+wakes remain.
+
+**The trap, written down because it was nearly walked into:** an after-read
+filtering `source='voice'` over the last two days returns an EMPTY window, and
+the emptiness would have been reported as a result. A filter on a column whose
+NULL is a design choice is a filter that can manufacture a zero. The population
+to name is `via`/`trigger` on the `turn_admitted` ledger row, not `turns.source`.
+
+### 5.8 What the 0.8.5 deploy needs, and the two brain one-liners
+
+**The wheel needs no re-plumb.** Section 4's four steps stand unchanged, then
+`BODY_TOUCH=1` and the Pi `body` app restart. What kills the 20-second phantom is
+already written: `body/motion/touch.py:168` `REQUIRE_ACCEL = True` and `:514`
+(`pose_spike and not accel_spike and self.require_accel` → counted in
+`pose_only_ignored`, sent nowhere). The toggle shape is untouched, which is the
+"same action to mute and unmute" half of the ruling. No brain change, no
+perception change, no store migration.
+
+Two separate brain items, each one line, each needing a gated brain restart, and
+neither blocking the wheel:
+
+1. **`brain/app.py:2081-2084`: pass a `ledger=` sink to `MuteSwitch.for_hub`,**
+   so a gesture toggle writes the same `mute`/`unmute` row the console's does.
+   This is 5.4's gap and it is the one that makes the mute's history readable.
+2. **Count robot-kind clients, not all clients** (`brain/body/mute.py:162-169`
+   and `console/api.py:788-805`), so `clients` means what both docstrings claim.
+   This is 5.5.
+
+### 5.9 The Pi's running body version, ESTABLISHED from the Pi before the install
+
+Section 5.9 was written as an open question and was closed thirty minutes later
+by reading the robot rather than a document. Recording both, because the open
+state is the lesson:
+
+Three figures were in circulation -- **0.8.4** (`docs/HANDOFF-PLANNING-SESSION.md:19`
+and `docs/RYAN-DECISIONS.md:132`), **0.8.1** (carried in a separate gx10-1 trace
+the same day), **0.8.5** (`body/pyproject.toml:60`, the repo) -- and 0.8.3, 0.8.4
+and 0.8.5 are all committed (`9a6ba7d0`, `84c5d24f`, `4cf1e3b9`), so the repo
+could not answer which was installed.
+
+**The Pi answers it. Read at 2026-10-01T22:52Z, before any install:**
+
+| read | answer |
+|---|---|
+| `/venvs/apps_venv/bin/pip show body` over ssh | `0.8.4` |
+| `http://192.168.88.2:8765/status` -> `version` | `0.8.4` |
+| the same `/status` -> `config.touch_enabled` | `False` |
+| -> `config.env_file`, `config.env_keys_read` | `/venvs/apps_venv/lib/python3.12/.env`, 41 |
+| -> `touch_out` | `null` |
+
+So **0.8.4 was deployed and 0.8.1 was never a deployed-version claim at all** --
+it was the code-ancestry figure for the person-gaze branch (the files are
+ancestors of the 0.8.0 -> 0.8.1 bump, which makes them present in 0.8.4 too).
+Two traces carried two numbers that were answers to two different questions, and
+only one of them was about what is installed. No body versions were skipped.
+
+**And `config.env_file` is why this read mattered more than the version did.**
+The shell DOES read an env file: `pick()` takes the process environment first and
+the file second, `load_dotenv`'s order (`body/shell/config.py:587-594`), with the
+path a literal `DEFAULT_ENV_FILE` overridable by `BODY_ENV_FILE`
+(`config.py:42`). "The shell reads no env file" is recorded in CLAUDE.md as a
+claim that would have sent `BODY_TOUCH` down a different route. The running app
+names the file it read and the count of keys it got from it, so the first move is
+to ask it.
+
+## 6. The 0.8.5 deploy, taken 2026-10-01T22:52Z
+
+Operational, taken at the step line, not held for his word -- he has authorised
+robot deploys in those terms ("I shouldn't need to be the one to do it and I
+authorize any and all deploys to the robot", 2026-09-23). The route is the one
+every body version has taken, NOT `make robot-build-wheel` and NOT
+`make robot-deploy`, both of which drive RRRobot's wheel and deploy script.
+
+| step | result |
+|---|---|
+| `uv build body --wheel -o body/env/wheels` | `body-0.8.5-py3-none-any.whl`, 463,589 bytes, sha256 `13dfe983e2c9adeb` |
+| way back, written FIRST | `/venvs/apps_venv/lib/python3.12/.env.bak-20261001T2252Z`, 13,163 bytes, sha256 `33407ab368336ff6` |
+| copy, sha re-read on the Pi | `13dfe983e2c9adeb`, matches |
+| `pip install --force-reinstall --no-deps` | uninstalled 0.8.4, installed 0.8.5 (`--no-deps` load-bearing; the Pi has 5.9 G free, 56 % used) |
+| `pip show body` | `0.8.5` |
+| `BODY_TOUCH` | `0` -> `1`; still 41 assignments, 13,163 bytes, and every non-`BODY_TOUCH` line byte-identical to the backup |
+| app restart, the daemon's two-call way back | 22:52:31.336Z: `stop-current-app` HTTP 200, polled to `null`, `start-app/body` HTTP 200 `starting`, polled to `running` |
+| `/status` after | `version 0.8.5`, `config.touch_enabled True`, `touch_out` populated where it was `null`, `link.connected true` |
+| `camera/latest.jpg` | HTTP 200 |
+
+**The producer is alive and the guard is armed.** `touch_out` now reads
+`require_accel = True`, `imu = 'ok'`, `pose = 'ok'`, `read_errors = 0`,
+`poll_s = 0.02`, `settle_s = 0.35`.
+
+### 6.1 WHAT THE FIRST 90 SECONDS DO NOT PROVE
+
+Ninety seconds, seven samples of `/status` at 15 s intervals, 22:53:18Z to
+22:54:48Z:
+
+| | start | end |
+|---|---|---|
+| `samples` | 1,524 | 5,918 |
+| `spikes` / `spikes_accel` / `spikes_pose` | 0 / 0 / 0 | 0 / 0 / 0 |
+| `pose_only_ignored` | 1 | **1** |
+| `frames_sent` / `frames_dropped` | 0 / 0 | 0 / 0 |
+
+**This is not evidence that the phantom is cured, and it must not be read as
+any.** `pose_only_ignored` did not climb and `spikes_pose` stayed at 0, which
+means the guard had nothing to reject: there were no pose spikes in the window at
+all. The 2026-09-28 phantoms came from **the robot's own commanded head motion**
+settling like a knock, and the robot was idle throughout -- so the window did not
+contain the condition the phantom needs. The single `pose_only_ignored = 1` is
+from the startup settle (`unsettled_samples` was 95 at the first read), not from a
+phantom refused.
+
+What would establish the cure is a window **with** head motion and
+`spikes_pose > 0` while `frames_sent` stays 0 -- i.e. the guard observed
+rejecting the thing that fired 37 times. What establishes the FEATURE is Ryan
+tapping: `spikes_accel` and `spikes` rising together, `frames_sent` incrementing,
+one `body.gesture` row with `gesture='double_tap'`, and `state.mute` inverting
+once per tap pair. `frames_sent` is the discriminator between a producer that is
+silent and one that is broken, and it currently reads 0 for the first reason.
+
+**A clean sweep in a window that could not have failed is the shape of evidence
+this project has been wrong about before.** It is recorded here as a null, not a
+pass.
