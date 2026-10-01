@@ -140,3 +140,61 @@ forbids it, and the edit is to `deploy/gx10-2/tts-qwen3-vc.service`.
 Ordered after gx10-1's brain restart, because that restart's readiness barrier
 waits on this TTS and a second stop under it would hold the robot.
 
+---
+
+## The union re-gate, and a "3 against 2" that was two different quantities
+
+Window 1's own gate went red on two DST tests — `tzdata 2026c` has no
+America/Vancouver transition after **2026-03-08** (British Columbia's permanent
+DST in the data), so a test asserting two transitions *next year* is permanently
+false, and `zoneinfo` here reads `/usr/share/zoneinfo` because the Python
+`tzdata` package is not installed. gx10-1 confirmed it independently on its box
+and took the fix (the year pinned to 2025). Re-gated on the union at `d726dbb7`:
+
+    make lint         clean, 503 tracked files
+    make test         7002 passed, 23 skipped, 2 deselected, 1 xfailed
+    make test-orders  3 orders, 7002 each, 0 anchored FAILED/ERROR, EXIT=0
+                      ~/bench-archive/119/orders_20261001T223359Z.log
+
+**`make test` now runs the replay cases in a second invocation, and the two boxes
+reported 3 skipped against 2 selected. Both were right.** `-m replay` selects
+**exactly 2** — only `tests/replay/test_perception_gate.py:160` carries the
+marker, parametrised over the two sequences. The third SKIPPED line is
+
+    tests/rules/test_perception_sev.py:81  — pytest.importorskip("cv2")
+
+a **module-level import skip, which fires before the marker expression is
+applied**, so pytest lists it in the skip summary of a `-m replay` run although
+the marker never selected it. The arithmetic settles it without relying on anyone's
+reading of pytest: **3 not-deselected + 7,025 deselected = 7,028**, the same 7,028
+items the first invocation collected. Had selection been 3, the deselected count
+would read 7,025 against 3 *selected*; instead the third sits outside deselection
+entirely.
+
+So nothing is missing between the boxes, and the entry worth keeping is the
+distinction rather than the third test's name: **"3 skipped" and "2 selected" have
+the same units and answer different questions**, and comparing them across boxes
+reads as a missing test.
+
+**B.8's diff path is on from this commit.** gx10-1 committed the healthy-stderr
+baseline, verified here **by its bytes rather than by the commit** — 826 bytes,
+sha256 prefix `763a40a4588f6103`, matching `HEALTHY_STDERR_BYTES` and
+`HEALTHY_STDERR_SHA16` in the gate. A rebase rewrites a hash and not a file, which
+is why the file was the thing checked.
+
+### One correction to this file's own picture
+
+Window 1 was taken while the record elsewhere said the robot had been muted by the
+33rd phantom double-tap at 2026-09-28T12:20:18.466Z (`writer: brain.body`). As of
+gx10-1's 22:38Z restart, `state.mute`'s last write is
+**2026-09-29T18:47:55.292Z, `writer: brain.console`** — a day later and from the
+console. So the glitch muted the robot, and then something at the console muted it
+again; the mute standing during these windows is **not** the bug's parity. Noted
+here because "still stuck on a glitch" and "muted deliberately" want different
+conversations with Ryan.
+
+It also makes window 2 cheap — 0 runs since the restart, so there is no turn to
+lose — and that is not a reason to take it less carefully. A muted mic is the
+**fifth free zero**: "no non-terminal run" reads identically on a muted box and a
+healthy idle one, so window 2 leans on direct reads (`is-active`, the `/health`
+codes, the before/after shas) and not on that clause.
