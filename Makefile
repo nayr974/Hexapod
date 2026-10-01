@@ -125,7 +125,7 @@ test-orders:  ## the whole tree N times in N different module orders, counts che
 	UV="$(UV)" $(PY) tools/test_orders.py --orders $(ORDERS) \
 	    $(if $(SEEDS),--seeds "$(SEEDS)",) \
 	    $(if $(DROP),--drop $(DROP),) \
-	    $(if $(COLLECT_ONLY),--collect-only,) -m "not replay" $(ARGS)
+	    $(if $(COLLECT_ONLY),--collect-only,) -- -m "not replay" $(ARGS)
 	@echo "--- the replay gate, alone, after the orders ---"
 	$(UV) run pytest -m replay
 
