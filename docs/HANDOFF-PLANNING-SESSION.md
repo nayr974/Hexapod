@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-01 22:57Z: TTS WINDOW 2 DONE (22:55:32.210Z to 22:56:16.632Z, 44.4 s of which 42 s the readiness barrier): the voice store is out of the checkout at ~/.local/state/hexapod/tts-voices (seed byte-identical: voice.wav, voices.json, speakers/ref_voice.pt), run_server.py and voice_store.py mounted as files side by side under /srv, TTS_VOICE_ROOT=/config read from the process, zero dir-mounts of the checkout, nine directive lines changed with the way back in the header. Ryan spoke around the window and got no speech (animation and chat log fine), then reported it working; gx10-1 reads his silent turn's stamps against the window. The well-formed clone probe and two syntheses follow
+
 ## 2026-10-01 22:56Z: Ryan: "the double tap action should make a sound". Ruled into the body deploy as 0.8.6: a cue on the mute STATE change (two tones, via the existing sfx route, driven by the brain's mute frame so it reflects the switch, not the detection), tests red first; gx10-1 to send a one-message design first if the code disagrees
 
 ## 2026-10-01 22:55Z: results 119's gx10-2 section on origin at e5e21b2f (7,002 x 3). gx10-2 opening TTS window 2 (task 119 Part B: the voice store seeded to ~/.local/state/hexapod/tts-voices/, the unit's mounts and TTS_VOICE_ROOT repointed, run_server.py mounted with voice_store.py beside it, unit diffed directive by directive, then the well-formed probe). Ryan asked to hold his test turn until the window closes
