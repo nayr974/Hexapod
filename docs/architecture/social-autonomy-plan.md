@@ -1,11 +1,94 @@
 # Social autonomy: the implementation plan
 
-**Status:** plan, 2026-09-30, for design revision 3
+**Status:** plan, 2026-09-30, for design revision 4
 (`docs/architecture/social-autonomy-design.md`). Written in the cloud session
 on Ryan's word ("address the results and then write an implementation
 plan"). Each work package below is written to become one brief under
-`docs/tasks/`; the planning session assigns the numbers. Nothing here has
-been run.
+`docs/tasks/`; the planning session assigns the numbers.
+
+## Handoff, 2026-10-01 (read this first)
+
+**Where it stands.** Phase A's CODE is on `main` (`fb3e368`, results 129),
+written and gated in the cloud; NOTHING is live. Every behaviour is behind a
+knob that is off in code, except A4's ledger event and migration 0018, which
+arrive with the next perception and brain restarts.
+
+| package | state | record |
+|---|---|---|
+| A1 gaze policy (`BRAIN_GAZE_POLICY`), migration 0018 (`social` source) | code on main, not live | results 129 s2-3 |
+| A2 `sensors` dispatch, orient reflex (inside `BRAIN_GAZE_POLICY`) | code on main, not live | results 129 s4 |
+| A3 mood on change (`BRAIN_MOOD_ON_CHANGE`) | code on main, not live | results 129 s5 |
+| A4 `person.attentive_flip` (no knob) | code on main, not live; golden replays owed on gx10-1 | results 129 s5 |
+| A5 env line | done (docs) | |
+| A6 night as energy (`BRAIN_REST_CIRCADIAN`) | code on main, not live | results 129 s6 |
+| B1 to G2, the Pi step | not started | below |
+
+**What gx10-1 owes before phase A is live** (results 129 section 8, in
+order): the receipt and the golden replays; migration 0018's time measured on
+a backup-API copy of the live store (it rebuilds `ledger` at the brain's next
+boot); a perception restart (A4); a brain restart; then each knob armed in
+its own announced restart with the measure the package names. The stand-down
+of 2026-09-28 (RYAN-DECISIONS) is his to lift before any of it.
+
+**Deviations already taken in phase A** (each argued in results 129 and in
+the module's header): no FTS exclusion for `social` (it would corrupt an
+external-content index; recall's `LEDGER_SOURCES` excludes it instead); the
+orient reflex's 0.6 confidence floor applies only when the body sends one
+(it never does today), two agreeing samples stand in; "no face on the slot"
+is "no face TRACKED", seen or pushed; a 10 s orient refractory; A3 pushes the
+latest mood when the 30 s window closes rather than dropping it; A1's
+"switch `Follow` after 2 s of speech from a new bearing" moved to C1.
+
+**What can be done next without a box, and what cannot.** Code and tests
+for B1, C1, C2, D1, D2 (less its simulated-hour bench, which is CPU-only and
+CAN run in the cloud), D3, E1, E2, F1, F3's Roon transport against a stub
+core, G1 and G2. NOT without a box: B2 (a prompt landing with a bench on the
+engine), E3's and F2's engine reads, every landing and measure, the Pi step.
+
+**B1, read before starting: the inputs as the code has them** (surveyed
+2026-10-01 by a read-only agent; items 3, 4 and 5 were re-read by the cloud
+session, the rest are the agent's citations and are checked before use):
+
+1. `state.room_now` is written by perception (`perception/room.py:974`) on a
+   signature change or every 5 s; a write over the store socket runs
+   `Store.set` on the brain's asyncio loop (`store/server.py:352-363`), so a
+   view hook fires in the brain. Roster keys are `ROSTER_*` in
+   `perception/row_keys.py` (`key`, `identity`, `pid`, `attentive`,
+   `present_s`, `bearing_deg`, ...).
+2. **The deployed microphone path emits no end-of-turn event the brain can
+   subscribe to.** The mic socket runs `drive=0` and the Pi re-submits the
+   text as `chat.send`; the first brain-side trace is the `turns` row with
+   `role="user"` (`turn/engine.py:4542`) and a `turn_admitted` ledger row.
+   The scene's `ended` conjunction (design 3.2: "25 s since the last
+   `turn_end`") must be re-stated on the `turns` row or the `turn_marks`
+   ledger row, by a view hook on `turns`/`ledger`. This changes B1 and C1.
+3. *The gate row is `"kind": "gate"`, not `event`* (`turn/gates.py:1873`,
+   `source='gateway'`), voice turns only, in `brain/turn/gates.py` (not
+   `gateway_voice/gates.py`). Addressed against ambient is the `gate` field:
+   `floor:classifier:ambient` and `floor:margin:ambient` (admit false) against
+   `floor:name`, `floor:solo`, `floor:*:respond`.
+4. *Absence:* the wake row's `away_s` (named people, gone >= 300 s,
+   `people.py:1057`) and `person.reappear`'s `away_s` (re-entries within
+   600 s, `people.py:921, 957`). An anonymous person away longer has no
+   absence figure the brain reads; the scene says `unknown`, never 0.
+5. *Speaking:* `state.voice.speaking` (`row_keys.SPEAKING_STATE_KEY`), written
+   on change by `SpeakingWriter.note` (`speaking_state.py:131`); in process,
+   `speaking_state.writer().describe()["busy"]`. The onset singleton is
+   `speech_onset.writer().snapshot()["busy_effective"]`, a file, no hook.
+6. Non-terminal runs: `console/api.py:_runs_in_flight` (latest row per
+   `run_id`, no session filter) or `tools/quiet_gate.py`'s `CLAUSE1_SQL`;
+   in memory, `RunEngine._session_busy(session_id)`.
+7. `state.mute` is a bare boolean (`body/mute.py:217-219`); decode it with
+   `muted_from_row`, never `.get("muted")`.
+8. The lifespan pattern: build in `start()`, `start()`/`attach()` the task or
+   hook in `_lifespan`, stop in `_teardown` under a `_shutdown_step` label
+   (A1-A3 follow it; `app.py`).
+
+**Tools left for the next session.** `bench/129/cloud/mutate.py` is the
+must-fail harness (spec JSON: file, tests, mutants); every phase A package
+was audited with it. Agents in worktrees import the MAIN tree's code through
+the shared venv, so test an agent's work after merging it, never in its
+worktree; and never merge into a tree a gate is running on.
 
 **Ground rules the plan carries into every package** (CLAUDE.md):
 - **Box:** every package is gx10-1's unless it says otherwise; gx10-2 has no
