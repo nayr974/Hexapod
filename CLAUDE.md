@@ -2049,7 +2049,14 @@ other worker's box; a brief names the box it is for.
   600 s have passed since his last turn (the gate re-read immediately
   before it), while he is awake and talking; when he is away the direct
   read alone decides (gx10-1, 2026-09-25 01:54Z, held ten minutes after
-  his 01:43:33Z turn).
+  his 01:43:33Z turn). The 600 s is a CLAUSE OF THE GATE, not a rule the
+  worker remembers: on 2026-10-01 23:06:50Z a perception restart was taken
+  577.8 s after his last turn with the four-clause gate OPEN, because
+  clause 1 asks about runs in flight and nothing asked about his quiet
+  (gx10-1, self-reported after computing it for the message). The gate
+  prints the elapsed since the last `role='user'` turn and exits SHUT under
+  600 s while he is present (a named task); until it does, the step line
+  prints that number beside the clauses.
 - `make lint` gates every push from 2026-09-25 (task 105: 300 to 0, of
   which 115 were fixed in code and 185 scoped out by config, the vendored
   TTS trio and two per-file E501 ignores; UP006/UP045/UP007, 118 errors,

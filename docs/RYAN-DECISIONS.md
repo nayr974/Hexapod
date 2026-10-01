@@ -25,7 +25,11 @@ phantom tap and one console click clears it.**
 **Ryan, 2026-10-01:** "I'm not sure what the decisions are here, can you clarify."
 **Ryan, 2026-10-01 23:3xZ, first look:** "on the console there is no camera image
 frame, just black text and 'no picture: the camera thumbnail has not been
-written'". gx10-1 is reading what writes the thumbnail and why it is absent.
+written'". **Fixed 23:06Z:** the writer is a perception stage that ships OFF
+behind a switch (its boot record had said so in its own words); turned on,
+perception restarted, the picture file is refreshing once a second at a cost
+of microseconds per tick. Reload the console. The console told you the
+symptom and dropped the cure, which is a small fix to its caption.
 **Clarified:** entries 8, 9 and 10 carry no decision. Each is an acceptance:
 you look or listen and say what is wrong or missing, or nothing. After the
 brain restart gx10-1 sends the console address and a short list of what to
