@@ -254,7 +254,7 @@ digest.
    makes it safe. Decided 2026-09-14 09:59Z (7758323): with the fallback off there is
    no selector, so the answer is forced, and the mechanism is the real
    choice: the old app's `look_yaw_with_hold` registers a
-   `DirectedTurnVoice` with `GAZE_SUPPRESSION` 0.0 (`voices.py:1502`),
+   `DirectedTurnVoice` with `GAZE_SUPPRESSION` 0.0 (`voices.py:1499` today; this brief cited `:1502` -- CORRECTION 2026-10-01),
    which silences gaze for the whole 3 s turn-and-hold, so a person
    look built that way cannot be taken over by perception's next frame
    (results 36 G.5's open loop replacing a closed one, and it would
