@@ -258,6 +258,17 @@ one-check change on the self-start path and a brain restart.
 hear you 37 times since Tuesday; those were its own turns. Your last spoken
 turn is 2026-09-29T18:47:22Z. To talk to it now, unmute from the console.
 
+### 28. The tap sound while the robot is speaking
+**Asked 2026-10-01 23:1xZ, with the sound being built (body 0.8.6).** The robot has one
+speaker and no mixing, so a cue played while it is talking would land mid-word
+as a splice rather than cut the speech off. 0.8.6 therefore plays the cue only
+when the robot is not speaking: a double tap during a reply still mutes or
+unmutes, silently. That may be exactly when you tap. The alternative, playing
+the cue once the reply ends, is a later release if you want it. Also yours
+later: the two tones themselves (a falling one for mute, a rising one for
+unmute, same loudness as the acknowledgement chirp) are a first guess for your
+ear. Nothing waits on this.
+
 ## Answered
 
 ### 26. How social should the robot be? Four settings for the new autonomy design
