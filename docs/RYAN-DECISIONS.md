@@ -122,8 +122,12 @@ your return.
   **Ryan, 2026-10-01:** "Looking at people can go on." Found at the restart to
   be a code constant pinned by a test, not a setting, with a second half
   nobody has confirmed; it becomes a proper setting in its own small landing
-  after tonight's restarts, and is called on only once a person in the room
-  is seen to move the head.
+  after tonight's restarts. Corrected the same night by gx10-1's trace: the
+  flag has refused 471 of your 472 "look at" requests since 2026-09-14 (436
+  of them "look at Ryan"), so turning it on is right; but the following you
+  already see is the face-tracking relay, on the whole time, which outranks
+  this. What "on" buys is that asking the robot to look at you works; the
+  check is that request succeeding on the record.
 - The embed half of the request-id check completes itself the first time you
   talk to the robot.
 - The robot's face gallery holds one enrolled person (you). The new
