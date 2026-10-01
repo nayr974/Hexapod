@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-01 23:30Z: task 119 Part B on origin at 61436b2f (gx10-2; four gates on the union, 7,002 x 3; verified ancestor here). The 2026-09-15 reload case recurred: the rebase rewrote the TTS unit file with identical content and systemd flagged NeedDaemonReload; the loaded directives were compared against the file (identical), reloaded to clear the flag, MainPID 2006510 unchanged. gx10-2's box: TTS on the new mounts, store byte-identical to seed, five units active, tree clean on origin; queue 16b
+
 ## 2026-10-01 23:16Z: landing order ruled with gx10-1: one push, then the gated brain restart first (BRAIN_LOOK_AT_PERSONS=1; the quiet since 22:57Z exists now, and the cue should meet the published brain so the Pi window is a single-variable test), then the 0.8.6 Pi window with Ryan tapping. Ryan told the restart needs nothing from him and the tap test wants him a few minutes after
 
 ## 2026-10-01 23:14Z: gx10-1 building 0.8.6 (the cue) and the BRAIN_LOOK_AT_PERSONS knob in two worktrees with no file in common; the agents run only their targeted tests and the four gates are gx10-1's on the publishing tree (two gating agents would contend for the CUDA detector). Before-state for the cue step line read: version 0.8.5, beeps_enabled true (no state.beeps row exists, so the beeps-off path has never been exercised; dropped_beeps_off 0 is a free zero and the beeps-off test is its first drive), sfx.played 65, nine banks, mic.dropped_muted 4,435, touch frames_sent 18
