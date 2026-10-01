@@ -101,9 +101,13 @@ development is done. Phase 5 closure ends with it. Say when.
 **Note before you click:** the wipe that erases the whole ledger (task 127)
 is live only after gx10-1's brain restart; until then the console runs the
 older wipe that keeps the ledger. The 99 answered turns the reply-length
-reading needs are SAVED (a snapshot of the whole store on the brain box,
-2026-10-01 20:41Z, 768 MB, sha recorded), so the wipe is safe to run the
-moment the restarted console is live; gx10-1 tells you when that is.
+reading needs are SAVED (a snapshot of the whole store on the brain box at
+2026-10-01T20:41:23Z, 768 MB, sha 4bb95389…, 7,925 turns, 12,089 runs,
+879,777 ledger rows, 40,598 entities). Two separate facts: the data is safe
+NOW, so you may wipe at any time and nothing is lost; which WIPE you get
+depends on the brain restart. The console live now runs the older wipe that
+keeps the ledger; the whole-ledger wipe you asked for (task 127) is in the
+pulled tree and runs after the restart, which is waiting on a test fix.
 
 ### 15. What comes after task 113
 **What:** Phase 6 as planned (depth camera, base) is out of the rewrite's
