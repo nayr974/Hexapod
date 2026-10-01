@@ -189,6 +189,45 @@
 # Stop order:  the reverse.
 # ================================================================
 
+# ---------------------------------------------------------------- task 119 B
+# THE STORE LEFT THE CHECKOUT, 2026-10-01 (brief 119 Part B, results 119).
+#
+# WHY. `deploy/tts-qwen3-vc` was mounted rw at /config, so on this box `git pull`
+# wrote under a live server AND `POST /voices` would have written into the
+# checkout -- `voice_store.register()` writes `<id>-<sha8>.wav` and rewrites
+# `voices.json`, the file this server reads. Brief 119 forbade the route until
+# this part landed (`:181-186`): "with today's mounts it writes into gx10-2's
+# checkout, which is the dirty tree this part exists to prevent."
+#
+# WHAT CHANGED, four lines and one env:
+#   /voices, /config   -> ~/.local/state/hexapod/tts-voices  (was the checkout)
+#   run_server.py      -> mounted AS A FILE at /srv/run_server.py:ro
+#   voice_store.py     -> mounted BESIDE IT at /srv/voice_store.py:ro, because
+#                         run_server.py does `import voice_store` from its OWN
+#                         directory and a lone file-mount fails at import
+#                         (brief 119 `:174-178`)
+#   TTS_VOICE_ROOT=/config   explicit, though /config is already the default, so
+#                         the root a reader sees in the env matches the mount
+#   python3 /srv/run_server.py   (was /config/run_server.py)
+#
+# The store was seeded once from the repo, verified byte-for-byte:
+#   voice.wav     3833d22d5f5ca8f6ad76bb467a94ebe4  464,684 B
+#   voices.json   2f7e1aab547c9583686dfe6eac6ad748      349 B
+#   speakers/ref_voice.pt  00fa8b552d54822b99216e6424cb4260  37,045 B
+# The repo copy is now the SEED and not the live store.
+#
+# THE WAY BACK, if this is wrong: restore the four `-v` lines and the ExecStart
+# path to the checkout and drop `-e TTS_VOICE_ROOT`, i.e.
+#   -v .../deploy/tts-qwen3-vc:/voices:ro
+#   -v .../deploy/tts-qwen3-vc:/config:rw
+#   python3 /config/run_server.py
+# then `systemctl --user daemon-reload && systemctl --user restart
+# tts-qwen3-vc.service`. The new store can stay; the old one is still the repo's
+# tracked copy, untouched. `git diff` on this file shows the whole change.
+#
+# INSTALL: edit THIS file, then `systemctl --user daemon-reload`. NEVER
+# `make units-install` -- see the warning above; it overwrote this overlay once.
+
 [Unit]
 Description=TTS voice clone: faster-qwen3-tts (Qwen3-TTS-12Hz-1.7B-Base) on :8013, gx10-2 LAN overlay (Hexapod)
 Documentation=file:///home/ryan/repos/Hexapod/bench/06/engines/qwen3_tts_fq2/BUILD.md
@@ -429,11 +468,14 @@ ExecStart=/usr/bin/sg docker -c "/usr/bin/docker run --rm --name qwen3-tts-vc \
     -e TTS_API_KEY=${TTS_API_KEY} \
     -e HF_HUB_OFFLINE=1 \
     -e TRANSFORMERS_OFFLINE=1 \
+    -e TTS_VOICE_ROOT=/config \
     -v /home/ryan/.cache/huggingface:/hf:ro \
-    -v /home/ryan/repos/Hexapod/deploy/tts-qwen3-vc:/voices:ro \
-    -v /home/ryan/repos/Hexapod/deploy/tts-qwen3-vc:/config:rw \
+    -v /home/ryan/.local/state/hexapod/tts-voices:/voices:ro \
+    -v /home/ryan/.local/state/hexapod/tts-voices:/config:rw \
+    -v /home/ryan/repos/Hexapod/deploy/tts-qwen3-vc/run_server.py:/srv/run_server.py:ro \
+    -v /home/ryan/repos/Hexapod/deploy/tts-qwen3-vc/voice_store.py:/srv/voice_store.py:ro \
     faster-qwen3-tts-dgx-spark:local-u026 \
-    python3 /config/run_server.py \
+    python3 /srv/run_server.py \
       --model /hf/hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/fd4b254389122332181a7c3db7f27e918eec64e3 \
       --voices /config/voices.json \
       --port 8000 \

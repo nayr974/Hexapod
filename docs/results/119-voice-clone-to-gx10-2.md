@@ -198,3 +198,125 @@ lose — and that is not a reason to take it less carefully. A muted mic is the
 **fifth free zero**: "no non-terminal run" reads identically on a muted box and a
 healthy idle one, so window 2 leans on direct reads (`is-active`, the `/health`
 codes, the before/after shas) and not on that clause.
+
+---
+
+## gx10-2, window 2: Part B — the store leaves the checkout (2026-10-01)
+
+    STOP        2026-10-01T22:55:32.210Z
+    START       2026-10-01T22:55:34.144Z
+    HEALTH 200  2026-10-01T22:56:16.632Z
+    OUTAGE      44.4 s     MainPID 2006510, NRestarts 0
+
+The 42 s between start and health is **the unit's own ExecStartPre readiness
+chain**, not a hang: `systemctl start` blocked on it and `/health` answered 200 on
+the *first* poll after it returned. The unit was serving, not merely active. Worth
+recording because gx10-1's `wait-engine.sh tts` barrier can sit that long on a
+healthy start and is distinguishable from a dead engine only by how long it waits.
+
+### Ryan spoke inside the window, and the record says so
+
+Three turns at **22:55:36Z, 22:55:38Z and 22:56:11Z**, all inside
+22:55:32Z–22:56:16Z: the emotion animation played and the chat log showed the
+turn, and **no speech came out**, because the container was down and the brain's
+request was refused. The first turn after, **22:56:51Z, spoke for 25 s through the
+new mounts with every clause clean** (gx10-1's read). So the silence was the
+window and not the mounts, established from his turn stamps against the unit's
+rather than from anybody's confidence.
+
+**An instrument note from the same minute.** My first look for those requests used
+`journalctl --user -u tts-qwen3-vc`, which carries systemd's own lines and showed
+none — the server's access log goes to **docker's stdout**, so `docker logs` is the
+stream. Nine `POST /v1/audio/speech` all **200** were there. Reading the wrong
+stream and finding nothing looks exactly like reading the right stream and finding
+nothing.
+
+### What changed: nine directive lines
+
+    -e TTS_VOICE_ROOT=/config                                     added
+    -v ~/.local/state/hexapod/tts-voices:/voices:ro               was the checkout
+    -v ~/.local/state/hexapod/tts-voices:/config:rw               was the checkout
+    -v .../deploy/tts-qwen3-vc/run_server.py:/srv/run_server.py:ro    added
+    -v .../deploy/tts-qwen3-vc/voice_store.py:/srv/voice_store.py:ro  added
+    python3 /srv/run_server.py                            was /config/run_server.py
+
+Diffed with comments excluded, so the count is the change and not the prose.
+`voice_store.py` is mounted **beside** `run_server.py` because the latter does
+`import voice_store` from its own directory and a lone file-mount fails at import
+(brief `:174-178`). The way back — the four `-v` lines and the ExecStart path to
+restore, and that the new store may stay because the repo copy is the untouched
+seed — is written into the unit's header. `make units-install` not used; the
+unit's own header records the day it overwrote three overlays.
+
+From `docker inspect` on the running container, and `TTS_VOICE_ROOT` read from the
+running process as that one name:
+
+    ~/.local/state/hexapod/tts-voices -> /voices (ro)  and  /config (rw)
+    .../run_server.py -> /srv/run_server.py (ro)
+    .../voice_store.py -> /srv/voice_store.py (ro)
+    dir-mounts of the checkout: 0
+    TTS_VOICE_ROOT=/config
+
+**Seed verified byte-for-byte before the switch**: `voice.wav` `3833d22d…`
+464,684 B, `voices.json` `2f7e1aab…` 349 B, `speakers/ref_voice.pt` `00fa8b55…`
+37,045 B.
+
+### The well-formed probe
+
+    POST /voices  200   probe_119, clip 12,844 B, ref_text 31 chars
+    stored        ~/.local/state/hexapod/tts-voices/probe_119-44920737.wav
+    new root's voices.json   349 -> 588 B      CHANGED
+    tracked voices.json      2f7e1aab… 349 B   UNTOUCHED
+    git status deploy/tts-qwen3-vc/            0 dirty
+
+### `speakable_now: false` IS WRONG, and that answers Part A
+
+The route's reply said the voice is spoken "after the unit restarts". It spoke
+**immediately, no restart**. And a 200 was not taken as proof — the same text
+through both voices, with a determinism control:
+
+| voice | bytes | sha12 |
+| --- | --- | --- |
+| `ref_voice` | 215,084 | `f0bb5e0fa53d` |
+| `probe_119` | 295,724 | `f542b86c2c0a` |
+| `ref_voice` again | 215,084 | `f0bb5e0fa53d` |
+
+`ref_voice` byte-identical twice makes synthesis deterministic for a fixed
+text+voice, which is what makes the middle row evidence: different bytes, so the
+new voice was genuinely used and not silently replaced by a fallback.
+
+**So upstream's `openai_server` does re-read its voice table after startup.** The
+unit's header carried that as `[UNVERIFIED, 2026-09-30 (task 126)… Brief 119 Part
+A reads it. Until then this is a claim, not a fact.]` It is now a fact, in the
+**opposite direction** from the assumption, and both `speakable_now: false` and the
+`restart` advice in `run_server.py`'s reply are over-cautious.
+
+### Three findings the probe produced
+
+**1. The container writes root-owned, mode 0600 — an operability regression the
+move introduced.** Under the old mount the files were ryan's; `voices.json` came
+back `-rw------- root root` and **could no longer be read** by the operator: no
+sha check, no inspection, no backup, without root this box's worker does not have.
+The directory is still ryan's, so unlink works and read does not. Wants a `--user`
+on the `docker run` or a umask, which is a unit change and therefore its own
+window.
+
+**2. MY OWN ERROR, caught by the route's own report.** Cleaning up, I ran `rm` on
+the probe's `.wav` without thinking that the index would not follow — **one of two
+files that are one record**. `GET /voices` reported it honestly as
+`probe_119 … clip: false`. The store was then restored to **exactly its seeded
+state**: the root-owned `voices.json` unlinked, the tracked seed copied back, the
+probe's embedding removed. All three files byte-identical to the seed and
+ryan-owned again; `GET /voices` reads `voices: ['ref_voice']`, `orphans: []`. That
+`GET /voices` reports `clip` and `orphans` at all is what made the mistake visible
+in one call.
+
+**3. A removed voice answers 200 with a 44-byte render**, a header and no audio,
+rather than 404. A silent success in the convincing-zero family. Recorded, not
+chased.
+
+### Speech unchanged, byte-identically
+
+After all of the above, `ref_voice` on the same text returns **215,084 bytes,
+sha12 `f0bb5e0fa53d`** — the same bytes as before the probe sequence. Not "a 200":
+the same audio.
