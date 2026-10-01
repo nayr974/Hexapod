@@ -402,7 +402,13 @@ accelerometer-only detection is body 0.8.5 as built, deployed in its own
 window once gx10-1 has traced the mute path end to end and made it ONE
 mechanism (the trace is the first step, because 37 of your turns landed while
 the mute row read true, which says the row and the microphone are not one
-thing today).
+thing today). (Corrected the same night: the row and the microphone ARE one
+thing; those turns were the robot's own. One mechanism confirmed.)
+**Ryan, 2026-10-01 23:2xZ:** "the double tap action should make a sound"
+**Action:** the body plays a short cue when the mute state actually changes
+(two tones, muted and unmuted), so the console button chirps too; built into
+the same body release as the accelerometer-only tap (0.8.6) and deployed in
+one window with you tapping.
 **Asked 2026-09-28 12:4xZ.** The tap works (entry 17) but the pose sensor reads the
 robot's own head motion, settling every twenty seconds, as a knock: 1,095 of
 1,111 spikes came from pose, 16 from the accelerometer. Three ways to fix it,
