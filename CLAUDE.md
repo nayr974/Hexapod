@@ -2104,6 +2104,20 @@ other worker's box; a brief names the box it is for.
   `now` minus a stated interval, never written as a literal; the sweep for
   the shape is every literal stamp in tests/ (50 files carry September
   stamps) that an expiry, linger or window reads against.
+  The mirror, 2026-10-01: a date a test DERIVES from the clock is as fragile
+  as one it hard-codes, and which is right depends on whether the subject is
+  anchored to the calendar or to a fact about the world. test_rest_circadian
+  asked for `now.year + 1`'s two DST transitions in America/Vancouver, and in
+  tzdata 2026c that zone has none after 2026-03-08 (British Columbia's
+  permanent DST), so the test went red on both boxes at once and would stay
+  red for ever; the Python tzdata package is not installed, so the suite's
+  answer comes from the HOST's /usr/share/zoneinfo and not from the repo.
+  The year is pinned to one that has the transitions, with the reason in the
+  test's own text so nobody "modernises" it back (gx10-2's diagnosis,
+  gx10-1's fix). The live consequence outranks the test: since 2026-03-08
+  the robot's zone never falls back, and anything that assumed a November
+  offset change (the scheduler reads jobs.yaml in that zone) is a pending
+  audit.
   The instrument for the shape is the suite run with the clock SHIFTED
   (`tools/pytest_clock_shift`, `make test-clock` at 30, 180 and 400 days),
   not a grep of stamps: on 2026-09-27 it found a mood series seeded 28.8
