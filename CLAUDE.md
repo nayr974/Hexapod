@@ -2146,7 +2146,19 @@ other worker's box; a brief names the box it is for.
   on a clean run (one artefact echoed once per offset by the Makefile's
   tail) and would have read 0 only if the artefacts had stopped failing,
   the very condition the checker exists to catch (gx10-2); the gate's own
-  verdict line is the instrument for that log. And a
+  verdict line is the instrument for that log. And a `-q --tb=no` log
+  names only FAILURES, so a test's name absent from it is the absence of a
+  failure, never of a run: on 2026-10-01 a grep of the three clock logs for
+  the replay case read 0 of 3 and was one sentence from "the clock gate
+  skips the replays" when it runs them every time (gx10-1); whether a gate
+  RUNS a test is read from its selector and its collected count, not its
+  log. The replay cases now run in their own pytest invocation after the
+  main suite in `make test` and `make test-orders` (marker `replay`; `--`
+  before the passthrough, since argparse reads a leading `-m` as an option;
+  one invocation after the three orders, because tools/test_orders.py
+  compares per-order counts against a baseline collection), driven as
+  7,024 + 2 = 7,026 and five isolated passes; `make test-clock` still runs
+  them inside loaded suites and is the unprotected arm, a named task. And a
   loader's `expired: 0` is a convincing zero when the expiry happens in the
   QUERY (`last_seen >= cutoff`) and the counter sees only what arrives:
   persons_store dropped six banks that morning and reported none.
