@@ -23,6 +23,9 @@ phantom tap and one console click clears it.**
 
 ### 8. Your look at the new console
 **Ryan, 2026-10-01:** "I'm not sure what the decisions are here, can you clarify."
+**Ryan, 2026-10-01 23:3xZ, first look:** "on the console there is no camera image
+frame, just black text and 'no picture: the camera thumbnail has not been
+written'". gx10-1 is reading what writes the thumbnail and why it is absent.
 **Clarified:** entries 8, 9 and 10 carry no decision. Each is an acceptance:
 you look or listen and say what is wrong or missing, or nothing. After the
 brain restart gx10-1 sends the console address and a short list of what to
