@@ -266,8 +266,11 @@ when the robot is not speaking: a double tap during a reply still mutes or
 unmutes, silently. That may be exactly when you tap. The alternative, playing
 the cue once the reply ends, is a later release if you want it. Also yours
 later: the two tones themselves (a falling one for mute, a rising one for
-unmute, same loudness as the acknowledgement chirp) are a first guess for your
-ear. Nothing waits on this.
+unmute, a little quieter than the acknowledgement chirp and an octave below
+it, 392 and 784 Hz) are a first guess for your ear. The quieter level is
+deliberate: at the chirp's exact loudness the rising unmute tone would have
+been indistinguishable from the acknowledgement the robot plays on every turn,
+and a test exists that catches that. Nothing waits on this.
 
 ## Answered
 
