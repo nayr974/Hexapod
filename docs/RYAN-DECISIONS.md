@@ -235,6 +235,22 @@ gx10-1 can see, only by the console's display; 37 of your turns landed while it
 read true. Whether it gates the microphone at all is a read for the resume,
 not something we know.
 
+### 27. Should mute also silence the robot's own voice?
+**Asked 2026-10-01 23:0xZ.** The mute works and there is only one: the console
+button and the head tap call the same switch, and the robot drops your audio
+before it leaves the Pi. You muted from the console on 2026-09-29 at 18:47Z
+and have not unmuted; no word of yours has reached the brain since. But the
+robot kept TALKING: 37 self-started turns (it noticing you in the room) in
+two days, 34 of them spoken aloud, 199 seconds of speech in total, because
+nothing on that path looks at the mute. From the room that is exactly what a
+broken mute looks like. Two choices: (a) mute means "stop listening" only,
+as now; (b) mute also means "stop speaking on your own" (it would still
+answer the console's typed messages). **Recommendation: (b).** It is a
+one-check change on the self-start path and a brain restart.
+**Also, as corrections to what you were told tonight:** the robot did NOT
+hear you 37 times since Tuesday; those were its own turns. Your last spoken
+turn is 2026-09-29T18:47:22Z. To talk to it now, unmute from the console.
+
 ## Answered
 
 ### 26. How social should the robot be? Four settings for the new autonomy design
