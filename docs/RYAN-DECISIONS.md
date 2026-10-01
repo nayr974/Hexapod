@@ -11,6 +11,11 @@ each section.
 
 ## Open
 
+**Resumed 2026-10-01 20:4xZ on your word** ("Let's try to sort out any outstanding
+issues with previous work before focusing on the rest of the autonomy work"):
+the boxes are landing and verifying tasks 114 to 127; the autonomy knobs stay
+off until that is done and you have ruled on the items below.
+
 **Stood down 2026-09-28 19:5xZ on your word ("lets stand down any dev work for
 now"). Nothing runs on either box; the robot keeps what it has. Entries 20
 and 21 are the two that matter while stood down: the robot is muted by the
