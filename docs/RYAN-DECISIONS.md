@@ -22,6 +22,11 @@ and 21 are the two that matter while stood down: the robot is muted by the
 phantom tap and one console click clears it.**
 
 ### 8. Your look at the new console
+**Ryan, 2026-10-01:** "I'm not sure what the decisions are here, can you clarify."
+**Clarified:** entries 8, 9 and 10 carry no decision. Each is an acceptance:
+you look or listen and say what is wrong or missing, or nothing. After the
+brain restart gx10-1 sends the console address and a short list of what to
+try for each.
 **Ryan, 2026-09-28:** "Not yet." Stays open until he is with the robot.
 **What:** the organism view is live: Home with the six-domain map (World,
 Perceive, Feel, Think, Act, Remember), a page per domain, object and person
@@ -56,7 +61,10 @@ proves the plumbing, not the aim.
 ### 11. What [LOOK:] should mean, and the empty-room camera gate (task 111 E.8, E.9)
 **E.8, ANSWERED 2026-09-28 (Ryan: "Last seen"):** the look tool looks toward
 where the object was last seen instead of failing after 60 s. Being built.
-**E.9 still open:**
+**E.9, ANSWERED 2026-10-01 (Ryan: "Turn it on"):** the empty-room gate goes on at
+gx10-1's next perception restart, the knob read from its writer and printed
+from the running process.
+**E.9 as asked:**
 **E.9:** a lever is live and off (since today's 13:18Z perception restart)
 that stops the camera describer firing on an empty room (motion without
 presence), with about a 20-minute grace after the last person leaves.
@@ -68,6 +76,11 @@ leaving and one came later in 7.5 hours; the grace keeps 21 of 22 and drops
 seven hours of nothing.
 
 ### 12. A short camera recording for task 113
+**Ryan, 2026-10-01:** "What's the purpose of this, is it for a repeatable test suite?"
+**Answer:** yes. The two recordings from mid-September are the replay gate
+that runs in the test suite and caught two real faults on Sunday; neither
+contains the moves the new face fixes are about (a short absence, a long one,
+a head turn, a pan). One recording of those becomes a third permanent replay.
 **What:** when convenient and in front of the robot, one recording of you
 arriving, turning your head away and back, stepping out of frame twice (once
 for about a second, once for 30 to 60 seconds) and returning, and standing
@@ -84,6 +97,12 @@ wake with you present is a reading nobody else can take.
 ### 14. The Phase 5 memory reset
 **What:** you said the robot's memory is cleared once brain and cortex
 development is done. Phase 5 closure ends with it. Say when.
+**Ryan, 2026-10-01:** "I'll reset it manually now that there's a console feature for this."
+**Note before you click:** the wipe that erases the whole ledger (task 127)
+is live only after gx10-1's brain restart; until then the console runs the
+older wipe that keeps the ledger. And the wipe erases the 99 answered turns
+the reply-length reading needs, so gx10-1 takes that reading first and I tell
+you when the wipe is safe to run.
 
 ### 15. What comes after task 113
 **What:** Phase 6 as planned (depth camera, base) is out of the rewrite's
@@ -95,6 +114,7 @@ your return.
 - Danger ops (reset, redeploy, wipe) in the console's Settings: built only if
   you want them.
 - Looking at people (`LOOK_AT_PERSONS`) is off by your word; say when.
+  **Ryan, 2026-10-01:** "Looking at people can go on." Goes on at the restart.
 - The embed half of the request-id check completes itself the first time you
   talk to the robot.
 - The robot's face gallery holds one enrolled person (you). The new
@@ -344,6 +364,16 @@ checkbox, this is a hobby project that will be used by myself alone".
 say so. The route clones any clip it is given.
 
 ### 20. Head tap: how should the robot tell your knock from its own head movement?
+**Ryan, 2026-10-01:** "I would like the same action to mute and unmute, a double tap to
+the head detected by the accelerometer, and the mute should mute in one place
+(not two different mute mechanisms, one on the robot and one in the brain for
+example)"
+**Action:** the double tap stays one toggle for both directions; the
+accelerometer-only detection is body 0.8.5 as built, deployed in its own
+window once gx10-1 has traced the mute path end to end and made it ONE
+mechanism (the trace is the first step, because 37 of your turns landed while
+the mute row read true, which says the row and the microphone are not one
+thing today).
 **Asked 2026-09-28 12:4xZ.** The tap works (entry 17) but the pose sensor reads the
 robot's own head motion, settling every twenty seconds, as a knock: 1,095 of
 1,111 spikes came from pose, 16 from the accelerometer. Three ways to fix it,
