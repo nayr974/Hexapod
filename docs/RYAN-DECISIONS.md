@@ -188,6 +188,14 @@ length is read again on your turns.
 token, and its permission classifier refused the read. One click on unmute in
 your console UI clears it. A muted robot looks like a broken one; this one is
 muted by a bug, not by you.
+**Resolved by your own hand, read 2026-10-01:** the console's action rows show
+you unmuted at 18:05Z and again 19:13Z on the 28th, and you have talked to the
+robot 212 times since (last 2026-10-01T19:48Z), every reply completing. Nothing
+owed here. One correction to what you were told on Sunday: the `state.mute`
+row we quoted as "still muted" is written by the console and read, as far as
+gx10-1 can see, only by the console's display; 37 of your turns landed while it
+read true. Whether it gates the microphone at all is a read for the resume,
+not something we know.
 
 ## Answered
 
