@@ -1321,6 +1321,15 @@ other worker's box; a brief names the box it is for.
   database's creation, so the runner correctly did nothing and the check
   reported "version 17" over the old table (task 111 D.1, gx10-2). A dry
   run that does not remove the bookkeeping row is a dry run of nothing.
+  And `schema_migrations.applied_at` is the migration's START, not its end:
+  `migrate()` takes `now` once at the call site (store.py:183) and reuses
+  it for every migration in the loop and the schema_version row, so a live
+  duration is a bound from that stamp to the first post-migration log line
+  (0018 on 2026-10-01: at most 11.53 s against the copy's 10.45; systemd's
+  2.3 s `restart` return was the activation, not the migration, and would
+  have been published as "fourfold overstated" without the read). A
+  migrator that is to be timed logs its own elapsed; this one does not, a
+  named task.
 - No agent edits `docs/HANDOFF-PLANNING-SESSION.md`: it is the planning
   session's file, appended by one writer, and a shared append-only log is
   the worst target for a read-modify-write. On 2026-09-25 20:1xZ an agent
