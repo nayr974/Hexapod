@@ -412,9 +412,13 @@ thing; those turns were the robot's own. One mechanism confirmed.)
 (two tones, muted and unmuted), so the console button chirps too; a second
 body release (0.8.6). **Already on the robot since 2026-10-01 22:52Z:** body
 0.8.5, the accelerometer-only tap, with the tap switched ON, under your
-standing authorisation. A double tap mutes or unmutes you now, SILENTLY,
-until 0.8.6 lands; a sudden quiet after a tap is the mute working, not
-failing.
+standing authorisation. **Verified by your own taps:** three double taps at
+22:54:56Z, 22:54:59Z and 22:55:12Z toggled the mute off, on, off, each
+written by the body to the millisecond; you unmuted yourself by tapping.
+And the phantom is cured with the condition present: 9 spikes tonight, all 9
+accelerometer-confirmed, 0 pose-only sent, 3 refused (against 1,095 pose to
+16 accel on the 28th). Entry 20's first half is done. The cue (0.8.6) is the
+remaining half.
 **Asked 2026-09-28 12:4xZ.** The tap works (entry 17) but the pose sensor reads the
 robot's own head motion, settling every twenty seconds, as a knock: 1,095 of
 1,111 spikes came from pose, 16 from the accelerometer. Three ways to fix it,
