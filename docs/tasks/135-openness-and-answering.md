@@ -102,8 +102,10 @@ summarising row is `turn_marks` (per reply, unconditional, already carrying
 seen-to-fail beside it (`_float_or(..., 0.0)` against `_number_or_none`
 asserted to disagree; a measured zero reads 0.0; the console cell tests
 `== null`). Also found: `brain/body/v2.py` dropped `samples_out` and
-`played_s` entirely, so the plumbing is part of Part B. My "results 135 s5"
-citation in the brief was wrong (the note lives in results 118 8.5(b)).
+`played_s` entirely, so the plumbing is part of Part B. The "results 135 s5"
+citation was gx10-1's transcription of gx10-2's "results 134 section 5",
+relayed unopened (its own correction); the note lives in results 134 and 118
+8.5(b).
 
 ## Not in scope
 
