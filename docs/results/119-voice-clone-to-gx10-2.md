@@ -320,3 +320,95 @@ chased.
 After all of the above, `ref_voice` on the same text returns **215,084 bytes,
 sha12 `f0bb5e0fa53d`** — the same bytes as before the probe sequence. Not "a 200":
 the same audio.
+
+---
+
+## gx10-2, window 3: `--user 1000:1000` and the four follow-ups (2026-10-02)
+
+    STOP        2026-10-02T02:46:10.658Z
+    START       2026-10-02T02:46:12.545Z
+    HEALTH 200  2026-10-02T02:46:56.076Z
+    OUTAGE      45.4 s     MainPID 2250263, NRestarts 0
+
+### The close was five steps, and the order is the finding
+
+**Steps 1 and 2 would both have passed on a box that could not write.** The image's
+own files are root-owned, so a container that cannot write where it needs to still
+starts and still answers a health probe. So:
+
+| | check | what it proves |
+| --- | --- | --- |
+| 1 | `/health` 200 | the process is alive |
+| 2 | synthesis 200, **215,084 B, sha12 `f0bb5e0fa53d`** | it can READ the store — and the same bytes as before all three windows |
+| 3 | `POST /voices` 200, `speakable_now: true` | **it can WRITE** |
+| 4 | the written files are `ryan ryan`, `sha256sum` succeeds | it wrote as the owner, which was the point |
+| 5 | store byte-identical to seed | nothing of the probe survives |
+
+That ordering is gx10-1's generalisation applied literally: **test the operation the
+change could break, not the operation that proves the process is alive.** `/health`,
+`attached: 0` and a 200 with plausible audio are three instances of one fault — a
+reading that answers a question nobody asked.
+
+`docker inspect` reads `User=1000:1000`. **Window 2's defect is closed and
+measured**: `voices.json` came back `ryan ryan` and the owner could read it, where
+after window 2 it was `root root` and `sha256sum` on it failed.
+
+**A precision, because the fix is narrower than it looks:** `--user` changed
+**ownership, not mode**. The files are still `-rw-------`. Sufficient, since the
+owner was who was locked out, but anyone expecting group-readable writes needs a
+umask and will not get it from this line.
+
+### The four follow-ups, landed at f2576306
+
+1. **`speakable_now` is true and the restart advice is gone.** `UNIT` and
+   `RESTART_REASON` were *removed* rather than left unused, because
+   `RESTART_REASON`'s text was the disproved claim itself. A dead constant whose
+   words are wrong is worse than no constant: the next reader believes it.
+2. **The docstring states that synthesis does not validate the voice id**, with the
+   measurement. Planning ruled the real fix onto the brain's side rather than a
+   middleware reading request bodies on the 20 ms synthesis path, whose failure
+   mode is every request hanging.
+3. **`--user 1000:1000`**, verified above.
+4. **`orphan_embeddings`**, earned by my own window-2 mistake, and **fired live**:
+
+       entry removed, stray embedding left:  ['probe_user-8a7c2e60.pt']
+       stray removed:                        []
+
+   **And a near-misreport worth more than the field.** With the index entry still
+   present it read `[]` — **correctly**, because an embedding a live entry names is
+   not an orphan. The orphan condition needed the entry removed first. Stopping at
+   the empty list would have had me filing my own new field as broken, which is the
+   convincing-zero fault pointed at an instrument I had just written.
+
+### Two cross-box notes from the same hours
+
+**The console needed no code change**, and that is the record of tolerance paying:
+`console/voice.py:255` is `if not body.get("speakable_now")` and `:256` is
+`body.get("restart") or {}`, so flipping the field and dropping the block could not
+break it. The test and the module docstring were mine to change, because splitting
+a measurement from the sentence describing it across two receipts would have left
+the file contradicting the route for a window — the fault this very commit removed
+from `voice_store.py`.
+
+**The version has a FOURTH place and it is generated.** `body` 0.8.6 landed in
+`__init__.py`, `pyproject.toml` and `test_import_smoke.py`'s pinned `VERSIONS`
+(three places, and gx10-1's report is that the third is the one that noticed) — but
+not in `uv.lock`, where the editable member's version also lives. The first
+`uv run` on that tree regenerates it and leaves a dirty tree: here it refused a
+push with *"cannot pull with rebase: You have unstaged changes"* on a file nobody
+had touched. Checkable rather than asserted: `git log -1 -- uv.lock` was
+`4cf1e3b9`, the **0.8.5** bump, which *did* carry the lock. **The generated place
+is the one no pinned literal can catch, because nothing asserts it** — it simply
+stops a push on a box that did not make the change. Both boxes diagnosed it within
+minutes and git dropped the duplicate commit.
+
+### Task 119 on gx10-2: three windows
+
+    window 1  33.0 s   Parts C and E land; the store still in the checkout
+    window 2  44.4 s   Part B: the store leaves the checkout
+    window 3  45.4 s   --user 1000:1000 and the four follow-ups
+
+Ryan lost three turns, all inside window 2 (22:55:36Z, 22:55:38Z, 22:56:11Z), read
+from his turn stamps against the unit's. The first turn after spoke for 25 s.
+`ref_voice` renders the same 215,084 bytes, sha12 `f0bb5e0fa53d`, before and after
+all three.
