@@ -405,7 +405,15 @@ other worker's box; a brief names the box it is for.
   in an agent shell on this box (measured, after a comment had
   rejected it untested). A fallback known not to survive is not
   written as a fallback; the launch fails loudly and names the repair
-  line.
+  line. Paid again 2026-10-02 (task 130 s4.1): a `setsid nohup` watcher
+  was reported "detached, the reaper has no claim" on the evidence of its
+  PARENT PID, and `/proc/<pid>/cgroup` read character-for-character equal to
+  the shell's; a parent pid is a process-tree fact and says nothing about
+  containment. Detachment is asserted by comparing the job's cgroup line
+  with the shell's, never by its parent or session id; and a watcher's
+  ceiling is derived from the clock bound it must outlast (a 3,500 s
+  ceiling on an eight-hour night would have reported its own expiry as
+  "no resting all night").
   And a `--collect` unit's verdict is read from ITS LOG (anchored `^FAILED `
   and `^ERROR ` lines and the summary), never from `systemctl show` after
   the fact: once the unit is garbage-collected the query returns DEFAULTS
