@@ -2062,7 +2062,12 @@ other worker's box; a brief names the box it is for.
   (gx10-1, self-reported after computing it for the message). The gate
   prints the elapsed since the last `role='user'` turn and exits SHUT under
   600 s while he is present (a named task); until it does, the step line
-  prints that number beside the clauses.
+  prints that number beside the clauses, AND the clock time it was measured
+  at: a duration quoted without its instant is unreadable by anyone else and
+  unverifiable later (on 2026-10-02 00:04Z a correct 1,598 s against a 23:38Z
+  turn read as impossible to the planning session, which had assumed the hour
+  had not rolled; the figure was computed in one query with now(), which is
+  why it survived midnight).
 - `make lint` gates every push from 2026-09-25 (task 105: 300 to 0, of
   which 115 were fixed in code and 185 scoped out by config, the vendored
   TTS trio and two per-file E501 ignores; UP006/UP045/UP007, 118 errors,
