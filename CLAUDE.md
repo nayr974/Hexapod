@@ -413,7 +413,15 @@ other worker's box; a brief names the box it is for.
   with the shell's, never by its parent or session id; and a watcher's
   ceiling is derived from the clock bound it must outlast (a 3,500 s
   ceiling on an eight-hour night would have reported its own expiry as
-  "no resting all night").
+  "no resting all night"). And a detached job's output path is named in
+  the results file as a path ANOTHER session can open: the harness scratchpad
+  is session-specific, so "on the scratchpad" is unusable by the morning's
+  reader (task 130 s4.2: the log mirrored into `bench/130/` every 60 s by a
+  second transient unit). And a watcher that can die needs a reader that
+  tells a killed watcher from a quiet night: the mirror writes `MIRROR FINAL`
+  on the source's terminal line and `LOST MEASUREMENT` when the unit is gone
+  with no terminal line, because the two are identical in the morning
+  otherwise and only one is a result.
   And a `--collect` unit's verdict is read from ITS LOG (anchored `^FAILED `
   and `^ERROR ` lines and the summary), never from `systemctl show` after
   the fact: once the unit is garbage-collected the query returns DEFAULTS
