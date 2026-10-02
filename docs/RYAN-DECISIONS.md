@@ -648,6 +648,10 @@ box: the engine freed 6.45 GB, its conversation memory is 616,720 tokens
 (about 38 times your conversation), and the new engine's mounts and settings
 are identical to the old except the one value. Whether this ends the test
 crashes is being tested now, not claimed. Entry 36 closed.
+**Tested 2026-10-02 21:4xZ:** the full test run passed on all four gates with ZERO
+GPU out-of-memory lines in the driver's log at the replay test's minutes and
+zero across the whole period since the swap, against 166 such lines in
+thirteen episodes earlier today. The change did what it was for.
 
 ## Answered
 
