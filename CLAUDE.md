@@ -2356,6 +2356,27 @@ other worker's box; a brief names the box it is for.
   on a clean run (one artefact echoed once per offset by the Makefile's
   tail) and would have read 0 only if the artefacts had stopped failing,
   the very condition the checker exists to catch (gx10-2); the gate's own
+  And the sweep's "CALENDAR FINDING" is its WORDING for any red it did not
+  expect, not a diagnosis: on 2026-10-02 the 682-frame replay went red at
+  +180 and +400 and clean at +30, two mechanisms were built on it (a
+  real-clock stamp the shift could not reach; a 90/91-day year crossing) and a
+  bisect was planned, and the failing assertion read no clock at all: it was
+  task 113's stderr guard catching one added line, an nvjpeg allocator failure
+  in the GPU decoder, with the child exiting 0 and writing a full report; the
+  same offset passed 20 minutes later on the same HEAD and 16 of 16 isolated
+  (task 130, gx10-1). An offset that produces both outcomes is not a
+  threshold; a traceback is read before any mechanism is named; and the
+  replay cases are clock-insulated by design (`tick.py:1676`, the clock is
+  the file times), so `make test-clock` runs `-m "not replay"` per offset,
+  the marker's own contract, which `test` and `test-orders` already honour.
+  A flaky GPU case is never added to `ARTEFACTS` (it passes most runs, so the
+  stale-artefact clause would red every healthy sweep, and it would silence
+  the one instrument that sees the decoder losing CUDA resources). The
+  replay child failing to get CUDA resources (three times in nine hours on
+  2026-10-02; the 09-28 and 10-01 SIGSEGVs the same family) is a condition of
+  a box whose engine holds 89 GiB of a 121 GiB pool, recorded as the box's
+  and not the tree's, with MemAvailable and device-free sampled at 1 Hz
+  across the replay before any memory cause is asserted.
   verdict line is the instrument for that log. And a `-q --tb=no` log
   names only FAILURES, so a test's name absent from it is the absence of a
   failure, never of a run: on 2026-10-01 a grep of the three clock logs for

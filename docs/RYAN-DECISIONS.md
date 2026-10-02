@@ -516,6 +516,21 @@ between the boxes (convenient, one more credential to manage), or keep it so
 that only your laptop can reach both (nothing new to manage; one-off
 transfers use the cable or your laptop)? Recommendation: keep it as it is
 unless transfers become frequent.
+**Corrected 2026-10-02 09:1xZ: the cable route is NOT available without you either.**
+The brain box's own permission settings refused to open a file server on the
+cable, and it rightly did not work around that or change its settings on a
+request from another session. It also said what I should have: the frames are
+pictures of your home, and an unauthenticated server is a weaker channel than a
+login key, not a cleverer one. So the forty frames wait on you. Three ways,
+all yours: (1) add the speech box's key to the brain box (fingerprint
+SHA256:ZcDTrvfhGRsbssh6xLkokF0CtpD2eXJ13IlbYdQ/97E, comment gx10-2-hexapod), a
+standing login between the boxes; (2) copy the 7.4 MB folder
+~/bench-archive/133/frames/ from the brain box to the speech box's /dev/shm
+through your laptop, which already has keys to both; the hash list inside the
+folder lets the speech box verify every file; (3) allow the brain box's
+session to bind a listener on the cable. **Recommendation: (2).** Nothing
+else is blocked on it: the halving, the sleep rule and the scene wiring all
+proceed; only the camera-count and room-describer checks on real frames wait.
 
 ## Answered
 
