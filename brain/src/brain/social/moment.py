@@ -44,6 +44,11 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+#: TASK 136 D2: the gate's arithmetic, imported rather than re-implemented. The
+#: import is lazy-free (module level) because every tick needs it and `mind` is a
+#: hard dependency of the brain already.
+from mind import gate as gate_math
+
 from ..body.gaze_policy import (
     CHECKIN_DWELL_S,
     CHECKIN_S,
@@ -311,6 +316,8 @@ def _iso(epoch: float) -> str:
 
 
 __all__ = [
+    "EPSILON_PER_PERSON_DAY",
+    "Gate",
     "HOOK_NAME",
     "HOOK_TABLES",
     "MOMENT_ENV",
@@ -820,3 +827,229 @@ def register(store: Any, task: MomentTask) -> None:
     """Attach `task.hook` to `state` writes. One place, so the test asserts
     what production does."""
     store.register_view_hook(HOOK_NAME, task.hook, tables=HOOK_TABLES)
+
+
+# ================================================== TASK 136 D2: the gate
+#
+# THE ARITHMETIC IS `mind/gate.py`'s AND THERE IS ONE OF IT. This class decides
+# WHETHER and at which rung; the formula, the five dampers and the hard gates are
+# imported, so the knob-on path and the mind loop's knob-off router cannot drift
+# in how they compute a drive (task 136 D2, planning's amended ruling).
+
+
+#: The shared prior on `welcome`, Beta(4, 4) -- mean 0.5, "learning down from
+#: 'not now'" (design 7's starting values). A STRANGER SITS ON IT at every rung
+#: (RYAN-DECISIONS 26.3: strangers may start conversations), so there is no
+#: per-class prior and no rung at which being unknown is itself a refusal.
+PRIOR_ALPHA = 4.0
+PRIOR_BETA = 4.0
+
+#: Exploration: a draw this often per person per day even when the posterior says
+#: no, so a person the robot has learned to leave alone is re-tested rather than
+#: written off for ever (design 7, "epsilon-bids never zero").
+EPSILON_PER_PERSON_DAY = 0.05
+
+#: The refractories, by rung, read by QUERY over `social.act` rather than from a
+#: counter this process holds: a restart must not forget them, and a query cannot
+#: drift from the rows a census reads (design 7's starting values).
+REFRACTORY_S = {rows.RUNG_GLANCE: 60.0, rows.RUNG_EMOTION: 60.0,
+                rows.RUNG_COMPOSED: 60.0, rows.RUNG_VALENCE: 60.0}
+
+#: Mute is a STATE and not an exception, with a damper that outlives it: for this
+#: long after an unmute the robot stays quieter than usual, because the unmute is
+#: not an invitation (design 7: "post-unmute 10 for 1800 s").
+POST_UNMUTE_DAMPER_S = 1800.0
+POST_UNMUTE_DAMPER = 10.0
+
+
+class Gate:
+    """D2's gate: one draw per episode, refractories by query, epsilon, the clamps.
+
+    **MUTE MEANS STOP LISTENING ONLY** (RYAN-DECISIONS 27), so a muted robot may
+    still initiate at rungs 0 to 3 -- a glance, antennas, a tick. What mute blocks
+    is rungs 4 and 5, which are SPEECH and are phase E; this task cannot reach
+    them, so the mute check here is the post-unmute DAMPER and not a veto. A gate
+    that refused every rung while muted would make the robot go blank when Ryan
+    muted the microphone, which is not what muting a microphone means.
+
+    **THE GAIN CLAMPS TO <= 0 WHILE REST DEPTH > 0** (RYAN-DECISIONS 26.2 and 33).
+    There is no deep-night gate: night reaches the decision through A6's energy
+    and the rest damper, so a sleeping robot initiates nothing without a clock
+    rule anywhere in it -- and a robot awake at 3 a.m. is not refused for the
+    hour's sake.
+    """
+
+    def __init__(self, store: Any, moment: Moment, *,
+                 clock: Callable[[], float] = time.monotonic,
+                 wall: Callable[[], float] = time.time,
+                 rng: Any = None) -> None:
+        self._store = store
+        self._moment = moment
+        self._clock = clock
+        self._wall = wall
+        self._rng = rng
+        #: (who, rung, episode) -> True, so a draw happens ONCE per episode.
+        #: Keyed by the episode's own identity rather than by a timestamp, because
+        #: "once per episode" is a fact about the episode and a time window would
+        #: redraw whenever the window rolled.
+        self._drawn: dict[tuple[str, int, str], bool] = {}
+        self.draws = 0
+        self.refused: dict[str, int] = {}
+
+    # ---- the decision -------------------------------------------------
+
+    def decide(self, candidate: Any, *, episode: str, present: list[str],
+               muted: bool = False, unmuted_at: float | None = None,
+               speaking: bool = False) -> dict[str, Any]:
+        """One candidate in; a decision dict out. Writes nothing.
+
+        Returned rather than acted on, so a test can read the WHOLE decision --
+        drive, gain, the damper that got the blame, the rung, the refusal -- the
+        way `route.resolve` returns its own. A decision nobody can inspect is a
+        number nobody can argue with.
+        """
+        who = getattr(candidate, "target", None)
+        rung = int(getattr(candidate, "lowest_rung", 0))
+        value = float(getattr(candidate, "value", 0.0))
+        now = self._clock()
+        factor = self._moment.rest_factor()
+        depth = 1.0 - factor
+
+        damper_total, damper_why = self._dampers(
+            now=now, muted=muted, unmuted_at=unmuted_at, speaking=speaking)
+        drive = gate_math.drive_net(bid_value=value, pressure=0.0,
+                                    damper_total=damper_total)
+        #: THE CLAMP IS ON THE GAIN AND THE max IS ALREADY INSIDE `drive_net`, so
+        #: a dominating damper zeroes the drive at every gain -- the invariant a
+        #: gain-first mutant breaks.
+        gain = 0.0 if depth > 0.0 else self._gain(who, present)
+        act_p = gate_math.act_probability(drive=drive, gains_total=gain,
+                                          act_mult=1.0)
+
+        refusal = self._refuse(who=who, rung=rung, episode=episode, now=now,
+                               depth=depth, speaking=speaking, act_p=act_p)
+        decision = {
+            "who": who, "rung": rung, "value": round(value, 4),
+            "dampers": round(damper_total, 4), "damper_why": damper_why,
+            "drive": round(drive, 4), "gain": round(gain, 4),
+            "act_p": round(act_p, 4), "depth": round(depth, 4),
+            "episode": episode, "act": refusal is None, "why": refusal or "act",
+            "epsilon": False,
+        }
+        if refusal == "posterior" and self._epsilon(who):
+            #: EPSILON FIRES WHERE THE POSTERIOR REFUSED, and only there: an
+            #: exploration that overrode a REFRACTORY or the rest clamp would be
+            #: exploring the robot's own rules rather than the person's welcome.
+            decision.update(act=True, why="epsilon", epsilon=True)
+        if decision["act"]:
+            self._drawn[(str(who), rung, episode)] = True
+            self.draws += 1
+        else:
+            self.refused[decision["why"]] = self.refused.get(decision["why"], 0) + 1
+        return decision
+
+    # ---- the pieces ---------------------------------------------------
+
+    def _dampers(self, *, now: float, muted: bool, unmuted_at: float | None,
+                 speaking: bool) -> tuple[float, str]:
+        """The dampers this gate applies, and the one that gets the blame.
+
+        `mind/gate.py`'s `dampers` is the mind loop's, keyed to its own state
+        shape; what this needs is the subset the social path has evidence for, and
+        naming the blamed one is the half that makes a refusal readable.
+        """
+        total, why = 0.0, ""
+        if muted:
+            #: NOT A VETO. Mute means stop listening (RYAN-DECISIONS 27), so the
+            #: robot is quieter while muted and not silent -- rungs 0 to 3 remain
+            #: available and only speech, which this task cannot reach, is blocked.
+            total += POST_UNMUTE_DAMPER
+            why = "muted"
+        elif unmuted_at is not None and (now - unmuted_at) < POST_UNMUTE_DAMPER_S:
+            #: The unmute is not an invitation: for half an hour afterwards the
+            #: robot stays quieter than usual.
+            total += POST_UNMUTE_DAMPER
+            why = "post_unmute"
+        if speaking:
+            total += gate_math.W_CONVERSING
+            why = why or "speaking"
+        return total, why
+
+    def _gain(self, who: Any, present: list[str]) -> float:
+        """The gain, which is applied AFTER the drive's own max.
+
+        A stranger sits on the shared prior, so `who` being unknown changes
+        nothing here; the only thing presence buys is the availability penalty's
+        absence, and that penalty lives in the candidate's value rather than here.
+        """
+        return 0.0 if who is None or who not in present else 0.25
+
+    def _refuse(self, *, who: Any, rung: int, episode: str, now: float,
+                depth: float, speaking: bool, act_p: float) -> str | None:
+        """The first refusal, in the order they outrank each other, or None."""
+        if depth > 0.0:
+            return "resting"
+        if speaking:
+            return "speaking"
+        if rung not in rows.ACT_RUNGS + (rows.RUNG_COMPOSED, rows.RUNG_VALENCE):
+            #: Rungs 4 and 5 are speech and are not built; a candidate asking for
+            #: one is refused with a REASON rather than silently dropped, so a
+            #: census can see that phase E was wanted.
+            return "rung_not_built"
+        if isinstance(who, str) and self._drawn.get((who, rung, episode)):
+            return "drawn_this_episode"
+        if isinstance(who, str) and self._refractory_left(who, rung, now) > 0.0:
+            return "refractory"
+        if act_p <= 0.0:
+            return "posterior"
+        return None
+
+    def _refractory_left(self, who: str, rung: int, now: float) -> float:
+        """Seconds left on this (person, rung) refractory, BY QUERY over
+        `social.act`.
+
+        A counter in this process would be forgotten at a restart and could drift
+        from the rows a census reads; the rows are the record, so the query is the
+        reading. `order` is passed because a `query` without one has no order
+        (task 112 B.6).
+        """
+        window = REFRACTORY_S.get(rung, 60.0)
+        try:
+            found = self._store.query("ledger", where={"source": rows.SOURCE},
+                                      order="id desc", limit=40)
+        except Exception:  # noqa: BLE001 - a reading never costs a decision
+            log.warning("gate: refractory read failed", exc_info=True)
+            return 0.0
+        wall_now = self._wall()
+        for stored in found:
+            payload = stored.get("json") or {}
+            if payload.get("event") != rows.ACT or payload.get("who") != who:
+                continue
+            if int(payload.get("rung", -1)) != rung:
+                continue
+            age = wall_now - _epoch(payload.get("ts"))
+            #: A row whose stamp cannot be read is treated as FRESH, which refuses
+            #: rather than acts: the fail-closed direction for a refractory.
+            if age < 0 or _epoch(payload.get("ts")) == 0.0:
+                return window
+            if age < window:
+                return window - age
+            break
+        return 0.0
+
+    def _epsilon(self, who: Any) -> bool:
+        """Does exploration fire for `who` now? 0.05 per person per day.
+
+        `rng` is injected so a test can drive both arms; with none, the draw is
+        deterministic FALSE rather than random, because a bench that drew randomly
+        could not be compared against a pre-registered band.
+        """
+        if not isinstance(who, str) or self._rng is None:
+            return False
+        return bool(self._rng.random() < EPSILON_PER_PERSON_DAY)
+
+    def describe(self) -> dict[str, Any]:
+        return {"draws": self.draws, "refused": dict(self.refused),
+                "episodes_drawn": len(self._drawn),
+                "prior": [PRIOR_ALPHA, PRIOR_BETA],
+                "epsilon": EPSILON_PER_PERSON_DAY}

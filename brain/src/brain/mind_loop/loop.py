@@ -131,6 +131,15 @@ class MindConfig:
     #: "never advances the cursor", so it is off until the slice that wires
     #: Tier B's consumers.
     taste_verdicts: bool = False
+    #: TASK 136 D2: `BRAIN_SOCIAL_MOMENT`, read here as well as in the brain's own
+    #: `Config` because THIS object is what `attach` consults and a knob read in
+    #: one place and acted on in another is how `BRAIN_PREFIX_BLOCK` came to be
+    #: pinned for an engine that had changed (task 55 D). Same name, same
+    #: allowlist form, so the two cannot disagree about what the operator set.
+    #:
+    #: Off by default, which is every box today: with it off `attach` registers
+    #: exactly the jobs it registered before task 136.
+    social_moment: bool = False
     #: `BRAIN_MIND_YIELD`, task 14 Part D. `REWRITE-PLAN.md` 6.1's yield rule:
     #: the ambient jobs are held while the robot speaks. **On by default**,
     #: because 6.1 states the rule unconditionally and task 06 measured the
@@ -165,6 +174,9 @@ class MindConfig:
 
         return cls(
             enabled=flag("BRAIN_MIND_LOOP", cls.enabled),
+            #: `flag` above IS the allowlist form (1/true/yes/on), which is what
+            #: `app._on` does -- so this knob reads the same either side.
+            social_moment=flag("BRAIN_SOCIAL_MOMENT", False),
             session_id=get("BRAIN_SESSION_ID", "reachy") or "reachy",
             proposer_session=get("BRAIN_MIND_PROPOSER_SESSION", deliver.PROPOSER_SESSION)
             or deliver.PROPOSER_SESSION,
@@ -954,6 +966,27 @@ class MindLoop:
 
     # -------------------------------------------------------------- wiring
 
+    def superseded_jobs(self) -> frozenset[str]:
+        """The jobs the moment's gate replaces, or an empty set. TASK 136 D2.
+
+        `BRAIN_SOCIAL_MOMENT=1` moves the routing decision to
+        `brain/social/moment.py`: the gate there computes the drive from the same
+        arithmetic (`mind/gate.py`, one spelling) and draws at most once per
+        episode, so leaving `mind_route` and `mind_appraise` registered beside it
+        would give the robot two deciders -- and the older one has no notion of an
+        opening, a rung or a per-person refractory.
+        
+        EMPTY WHEN THE KNOB IS OFF, which is every box today, so `attach`
+        registers exactly what it registered before this task.
+        """
+        #: READ OFF `MindConfig`, which is a DECLARED field rather than a
+        #: `getattr` default: a `getattr(config, "social_moment", False)` would
+        #: read False for ever if the field were ever renamed, which is the
+        #: reader-with-no-writer fault wearing a knob's clothes.
+        if self.config.social_moment:
+            return frozenset({ROUTE_JOB, APPRAISE_JOB})
+        return frozenset()
+
     def handlers(self) -> dict[str, Any]:
         return {
             MOOD_JOB: self.tick_mood,
@@ -992,7 +1025,21 @@ class MindLoop:
                 scheduler.mark_ambient(APPRAISE_JOB)
         handlers = self.handlers()
         registered: list[str] = []
+        #: TASK 136 D2: the two jobs the moment's gate REPLACES, unregistered when
+        #: the knob is on. `PRESENCE_JOB` and `RESIDENTS_JOB` are untouched by
+        #: design -- presence is what tells the gate a person is there, and the
+        #: residents' bookkeeping is nobody's duplicate.
+        #:
+        #: WITH THE KNOB OFF THIS IS A NO-OP BY CONSTRUCTION, and that is the
+        #: TESTED case rather than the assumed one: a knob whose off-path nobody
+        #: drove is how twenty test files came to exercise a pipeline the robot
+        #: was not running (task 84 B). `test_mind_loop.py` asserts both arms.
+        superseded = self.superseded_jobs()
         for spec in JOB_SPECS:
+            if spec.name in superseded:
+                log.info("mind: %s not registered -- the moment's gate has it "
+                         "(%s=1)", spec.name, "BRAIN_SOCIAL_MOMENT")
+                continue
             try:
                 scheduler.add_job(spec, handlers[spec.name])
             except Exception:  # noqa: BLE001 - one bad job is not a dead brain

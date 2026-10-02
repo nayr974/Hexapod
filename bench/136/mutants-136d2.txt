@@ -1,0 +1,18 @@
+caught  the max leaves the formula (the damper invariant's own mutant)
+caught  the mute multiplier is dropped
+caught  the draw is not remembered, so every tick redraws
+caught  the episode is not part of the draw's key
+caught  the gain is not clamped at depth
+caught  resting no longer refuses
+caught  MUTE BECOMES A VETO, which RYAN-DECISIONS 27 forbids
+caught  the post-unmute damper has no window
+caught  the refractory is ignored
+caught  an unreadable act stamp is treated as OLD rather than fresh
+caught  epsilon overrides every refusal, not just the posterior
+caught  epsilon is random without an injected rng
+caught  a speech rung is accepted as if it existed
+caught  the knob-off path withholds jobs anyway
+caught  the knob-on path takes the gate's own inputs too
+caught  a withheld job is registered and merely unscheduled
+
+16 mutants, 0 hole(s)

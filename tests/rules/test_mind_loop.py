@@ -908,3 +908,92 @@ def test_mark_moment_keeps_its_own_high_default(store):
     rows = store.query("ledger", where={"source": "memory"}, order="id desc", limit=1)
     row = rows[0]
     assert row["json"]["significance"] == "high"
+
+
+class _FakeScheduler:
+    """`Scheduler.add_job`'s surface and nothing else, so the registration is
+    observable without a real due table. The real scheduler is driven by
+    `test_the_jobs_register_on_a_real_scheduler` above; this one exists to make
+    the DIFFERENCE between the knob's two arms readable."""
+
+    def __init__(self) -> None:
+        self.added: list[tuple] = []
+
+    def add_job(self, spec, handler, *, delay_s=None) -> None:
+        #: `delay_s` because the reflective faculties' own registration passes it
+        #: (`reflective.py:989`). A double that lacked it swallowed nine jobs into
+        #: `attach`'s own `except` and the count came out wrong -- the stand-in
+        #: has to carry the WHOLE signature its caller uses, which is task 112
+        #: C.13's hand-written-stub lesson in a scheduler's clothing.
+        self.added.append((spec, handler))
+
+    def mark_ambient(self, name: str) -> None:
+        pass
+
+
+# ================================================================ TASK 136 D2
+#
+# The moment's gate supersedes two of these jobs when `BRAIN_SOCIAL_MOMENT=1`.
+# BOTH ARMS ARE DRIVEN, and the knob-OFF arm is the one that matters tonight:
+# with the knob off this must register exactly what it registered before task 136,
+# and "it is a no-op by construction" is not a test. Task 84 B is the precedent --
+# twenty test files exercised a pipeline the robot was not running, because the
+# dataclass default picked the branch and nobody drove the other one.
+
+
+async def test_the_knob_OFF_registers_exactly_the_jobs_it_always_did(store):
+    """The no-op arm, driven. This is every box today."""
+    from brain.mind_loop.loop import APPRAISE_JOB, JOB_SPECS, ROUTE_JOB
+
+    loop = make_loop(store, StubGateway())
+    assert loop.config.social_moment is False, "the default must be off"
+    assert loop.superseded_jobs() == frozenset()
+
+    scheduler = _FakeScheduler()
+    registered = loop.attach(scheduler)
+    assert registered[:len(JOB_SPECS)] == [spec.name for spec in JOB_SPECS]
+    assert ROUTE_JOB in registered and APPRAISE_JOB in registered
+    assert len(registered) == 21, "the knob-off arm changed the registration count"
+
+
+async def test_the_knob_ON_withholds_route_and_appraise_and_NOTHING_ELSE(store):
+    """The gate has those two; `mind_presence` and `mind_residents` it does not.
+
+    Presence is what tells the gate a person is there, and the residents'
+    bookkeeping is nobody's duplicate -- so a knob that took them too would
+    remove the gate's own inputs. The assertion is therefore on the DIFFERENCE
+    between the two arms, not on a list.
+    """
+    from brain.mind_loop.loop import (
+        APPRAISE_JOB,
+        PRESENCE_JOB,
+        RESIDENTS_JOB,
+        ROUTE_JOB,
+    )
+
+    off = make_loop(store, StubGateway())
+    off_names = set(off.attach(_FakeScheduler()))
+
+    on = make_loop(store, StubGateway())
+    on.config.social_moment = True
+    assert on.superseded_jobs() == frozenset({ROUTE_JOB, APPRAISE_JOB})
+    on_names = set(on.attach(_FakeScheduler()))
+
+    assert off_names - on_names == {ROUTE_JOB, APPRAISE_JOB}
+    assert on_names - off_names == set()
+    assert {PRESENCE_JOB, RESIDENTS_JOB} <= on_names, "the gate's own inputs went"
+
+
+async def test_a_withheld_job_is_not_merely_unscheduled(store):
+    """It must not reach the scheduler at all. A registered job with no schedule
+    is a different state -- `mind_deliver` lives in it deliberately -- and a
+    withheld job that was registered could still be armed by anything that calls
+    `_arm`, which is exactly the double-decider this knob exists to prevent."""
+    from brain.mind_loop.loop import APPRAISE_JOB, ROUTE_JOB
+
+    loop = make_loop(store, StubGateway())
+    loop.config.social_moment = True
+    scheduler = _FakeScheduler()
+    loop.attach(scheduler)
+    added = {spec.name for spec, _handler in scheduler.added}
+    assert ROUTE_JOB not in added and APPRAISE_JOB not in added

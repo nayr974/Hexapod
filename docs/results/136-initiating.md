@@ -227,6 +227,114 @@ the proof a reviewer should want: the same tests, one more file, nothing added a
 nothing lost. A move that changed a count would be a move that changed behaviour
 or coverage, and this one changed neither.
 
+## 3c. D2 part 2: the moment's gate
+
+`Gate` in `brain/social/moment.py`, importing `mind/gate.py`'s arithmetic so the
+knob-on path and the mind loop's knob-off router cannot drift. `decide` RETURNS a
+decision rather than acting on one — drive, gain, the damper that got the blame,
+the rung, the refusal — the way `route.resolve` returns its own, because a
+decision nobody can inspect is a number nobody can argue with.
+
+**The refusals, in the order they outrank each other:** `resting`, `speaking`,
+`rung_not_built`, `drawn_this_episode`, `refractory`, `posterior`. Each is a
+named string on the decision, so a rate that looks wrong is diagnosable rather
+than mysterious.
+
+**ONE DRAW PER (person, rung, episode)**, keyed by the episode's own identity and
+not by a time window — a window would redraw whenever it rolled, which turns "one
+draw per episode" into "one per window". The plan's instrument is a rate test over
+a simulated hour: 360 ticks in one episode must produce **1** draw, and a mutant
+that forgets the draw produces 360.
+
+**The refractory is read BY QUERY over `social.act`**, not from a counter this
+process holds: a restart must not forget it and a counter can drift from the rows
+a census reads. A test rebuilds the gate with no memory and the refusal still
+holds.
+
+**MUTE IS NOT A VETO** (RYAN-DECISIONS 27: mute means stop listening only). A
+muted robot may still glance, move its antennas and tick; what mute blocks is
+rungs 4 and 5, which are speech and phase E. The mute check here is therefore a
+DAMPER, with the 1800 s post-unmute damper beside it, because an unmute is not an
+invitation. A gate that refused every rung while muted would make the robot go
+blank when Ryan muted the microphone, which is not what muting a microphone means.
+
+**The gain clamps to <= 0 while rest depth > 0** and there is no deep-night gate:
+night reaches the decision through the rest damper and A6's energy, so a sleeping
+robot initiates nothing without a clock rule anywhere in it — and a robot awake at
+3 a.m. is not refused for the hour's sake.
+
+**A stranger sits on the shared prior** Beta(4, 4) at every rung, asserted as the
+ABSENCE of a difference between a named key and an anonymous one. **No daily cap**
+(26.5): thirty episodes in an hour all draw, and what limits the rate is the
+refractory and the dampers rather than a counter that stops the robot dead.
+
+**Epsilon fires where the POSTERIOR refused and only there.** An exploration that
+overrode a refractory or the rest clamp would be exploring the robot's own rules
+rather than the person's welcome — driven as a test, and the mutant that widens it
+to every refusal is caught. Without an injected `rng` it is deterministically off,
+because a bench that drew randomly could not be compared against a pre-registered
+band.
+
+### The loop's knob, with the off-path as the tested case
+
+`MindLoop.superseded_jobs()` returns `{mind_route, mind_appraise}` when
+`BRAIN_SOCIAL_MOMENT=1` and an empty set otherwise; `attach` skips what it names.
+`mind_presence` and `mind_residents` are untouched BY DESIGN — presence is what
+tells the gate a person is there, and the residents' bookkeeping is nobody's
+duplicate — and the test asserts the DIFFERENCE between the two arms rather than a
+list, so a knob that took the gate's own inputs is caught.
+
+**The knob-off arm is driven, not assumed.** It registers exactly the 21 jobs it
+registered before task 136, and that is a test because "it is a no-op by
+construction" is not one: task 84 B is the precedent, where twenty test files
+exercised a pipeline the robot was not running because a dataclass default picked
+the branch and nobody drove the other. The knob is declared on `MindConfig` and
+read from `BRAIN_SOCIAL_MOMENT` in its own `from_env` with the same allowlist form
+the brain's `Config` uses, so the two cannot disagree about what the operator set.
+
+A third thing the suite caught: my `_FakeScheduler` double lacked `add_job`'s
+`delay_s` keyword, which the reflective faculties' own registration passes, so
+nine jobs vanished into `attach`'s `except` and the count came out wrong. A
+stand-in carries the WHOLE signature its caller uses (task 112 C.13's lesson in a
+scheduler's clothing).
+
+### D2 part 2's audit, and the hole it found
+
+`bench/136/mutate_136d2.py`: **16 mutants, 0 holes** — after a first run read one.
+The hole was the fail-closed branch for an act row whose `ts` cannot be read: my
+refractory test only ever wrote good stamps, so the guard was untested. Closing it
+needed **the one fixture in that file not built by calling the writer**, and that
+is the point — `Answerer` always writes a good stamp, so the state the guard exists
+for cannot be produced by the writer, and a fixture rule that forbade the
+hand-written row would forbid testing the guard. The row is labelled as
+representing what no current writer produces, and the guard treats it as FRESH,
+which refuses: a refused act is a quiet robot for 60 s, an unrefused one is two
+acts the person experiences as a stutter, and the costs are not symmetric.
+
+**And one test corrected my model of the composition rather than the code.** The
+plan's sequence ends "none, cool down", and I asserted the per-episode rule would
+be the refusal. It was the REFRACTORY: the answerer had written a rung-1 act
+seconds earlier, so the gate read that row first. Both rules are live and the
+refractory simply outranks the draw there; asserting the one I expected would have
+been asserting my model of the composition instead of the composition. The test
+now drives both refusals in the order the robot meets them.
+
+### D2 part 2's gates
+
+All four on a still tree (`gatesd2d`, 20:41:48Z to 21:26:55Z): lint 0
+(shadow-lint **520** files), test 0 (**7292 passed** = 7273 + 19, the 16 gate
+tests and the 3 loop-knob tests), test-orders 0 (seeds 391554388 / 1622588176 /
+649364819, each **7317 collected in 255 files**), test-clock 0 (+30/+180/+400,
+the 5 known artefacts and nothing else).
+
+**I launched that chain twice with lint unverified and stopped it twice within
+seconds.** Both times `ruff check .` had an error I had not run for — an import
+order, then a `lambda` assignment — in the file I had just written. The lesson is
+the one already in section 3's receipt from this morning and it is worth repeating
+because I repeated the fault: a per-directory lint is not the gate's population,
+and the only habit that works is running the gate's own command before starting a
+45-minute chain. Nothing was published from either stopped run.
+
 ## 4. What is NOT here, and in what order it comes
 
 1. **D2's move**: the formula, the dampers and the hard gates out of
