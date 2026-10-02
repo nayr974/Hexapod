@@ -63,6 +63,24 @@ after it, so a change in the robot's behaviour has one cause.
    tests re-anchored, its own gated restart; the A1/A2 measure then runs
    under the halved constants with the check-in acceptance rebased to the
    new period (gaze_policy.py:89, :109).**
+   **Ryan's second rule, 2026-10-02 07:15Z, verbatim: "more feedback on the looking
+   around, if the robot is falling asleep it should essentially stop moving.
+   The closer to falling asleep, the less the movement. Once the eyes are
+   blank it should stop completely." RULED (s2.3, the landing after the
+   halving): the gaze policy reads the rest state the brain already holds
+   (`RestScalar`'s depth and `resting`, `gates.py:567-761`; the `body.rest`
+   row's W/depth/resting is the record of it; read it in process, never from
+   the row) and scales Explore by (1 - depth): the period divided by it, the
+   yaw range and the slew multiplied by it, so motion falls in proportion as
+   drowsiness rises; at `resting` true (the band where the eyes are off)
+   Explore and Away push nothing and Orient is off too; waking (the
+   name-gate, speech) is the scalar's existing business and is not touched.
+   Tests: the sequence awake -> drowsy -> resting -> wake with the goals per
+   minute and the yaw range read at each step, a must-fail that ignores depth,
+   and the fixture built by driving the scalar, never by setting depth by
+   hand. Task 131's code (on origin at b4d48582, knob off) rides this restart
+   with BRAIN_SOCIAL_SCENE left off; it is armed later in its own restart. The
+   A1/A2 two hours start after THIS restart, not the halving's.**
    RULED on order: step 3 (A3) HOLDS until A1/A2 has its two hours; step 4
    (A6) is taken out of order NOW, because its first whole night is tonight,
    its instrument (`body.rest` rows) is disjoint from A1/A2's (`social.gaze_

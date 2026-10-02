@@ -444,6 +444,16 @@ speed setting, and at half speed it would have given up before it finished
 turning toward a sound; it keeps full speed. "Look away from someone" is
 slower too, by design.
 
+### 33. The idle head and sleep (your word, 2026-10-02)
+**Ryan, 2026-10-02 07:1xZ:** "more feedback on the looking around, if the robot is
+falling asleep it should essentially stop moving. The closer to falling asleep,
+the less the movement. Once the eyes are blank it should stop completely."
+**Done:** the room-watching now reads the robot's own tiredness. As it gets
+drowsier the looks get rarer, smaller and slower in proportion, and once it is
+resting (eyes blank) the idle head stops entirely, the sound-turn included.
+Waking on its name or on speech is unchanged. A second small landing on the
+brain box right after the halving; the two are measured together.
+
 ## Answered
 
 ### 26. How social should the robot be? Four settings for the new autonomy design
