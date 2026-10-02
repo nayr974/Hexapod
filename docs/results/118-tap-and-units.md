@@ -269,8 +269,15 @@ turns: `brain/mind_loop/presence.py:457-470` builds them with `via=None`,
 `trigger="presence"`, and nothing on that path consults the mute. The mute's
 scope is the uplink, by construction.
 
-**Whether "mute" should also stop the robot's own voice is outside his words and
-is not assumed here.** It is a decision, and it is being put to him. If the
+**RULED 2026-10-02 05:2xZ, entry 27 closed. His words: "muting should not
+silence speech."** So mute means **stop listening, and only that**; the
+self-start path is unchanged and there is no build. The 34 spoken replies below
+are **intended behaviour**, not a defect -- a muted robot that still talks is
+what he wants, and the complaint his report was really about was the repeat.
+
+**The paragraph as written before the ruling, kept because the reasoning stands:**
+whether "mute" should also stop the robot's own voice is outside his words and
+is not assumed here. It is a decision, and it is being put to him. If the
 answer is yes it is a new gate on the mind-loop path, not a unification, and it
 is not part of the 0.8.5 deploy.
 
@@ -925,6 +932,44 @@ single asks for `8b4914`, `f9de09`, `d5dda4`, `c514c6`, `5d0daa`. These fail for
 a different reason than the flag -- an unknown ref, not a disabled branch -- so
 **they will keep failing now the knob is on.** Tied to 8.2: `speaker_1` as a look
 target is the same invented label the false splits produce.
+
+### 8.11 body 0.8.7: the tap's tone DEFERRED, not suppressed -- after 8.5
+
+**Ruled 2026-10-02 05:2xZ, entry 28. His words: "A double tap while speaking
+should play the tone after."** So 0.8.6's speaking guard was the right shape and
+the wrong answer: it **suppresses** the cue, and he wants it **deferred**.
+
+**Queued AFTER 8.5, because both touch `body/shell/audio.py`** and 8.5 is first.
+
+The behaviour: a double tap during a reply **toggles the mute at once**, exactly
+as 0.8.6 does, and the matching tone is **held until that reply's audio ends and
+then played -- never dropped.**
+
+**Constraints to carry in, each of which is a way to get it wrong:**
+
+* **The cue waits for the PLAYBACK DRAIN, not the brain's clause end.** One
+  speaker, one serial FIFO, no mixing -- the brain thinking a reply is finished
+  is not the speaker having finished saying it.
+* **The deferred cue is a per-toggle value TAKEN when it plays** (the
+  `_audio_run_id` rule). So **two taps during one reply play ONE tone, the last
+  state's**, not both in sequence.
+* **If the mute toggles back before the reply ends, the cue reflects the FINAL
+  state.** A tap and an untap during one reply is a no-op to the ear, which is
+  right: the state did not change.
+* The speaking guard's test is driven with the sequence **(speaking, tap, audio
+  ends, cue)** and with the untidy case **(tap, tap, audio ends)**.
+* **The ack-identity test at 0.16 stays**, and the tones are unchanged.
+
+**And a counter changes meaning, which the record should not lose:**
+`sfx.mute_cue.suppressed_speaking` -- the number I said was "the one to read back
+in a few days" -- **stops being a suppression count and becomes a deferral
+count.** It has never fired (0 across every read on 0.8.6), so nothing is lost by
+renaming it, but a reader who finds it at 0 after 0.8.7 must not conclude the tap
+never landed during a reply.
+
+**Deploy by the documented route when built, not held for his word.** Step line
+names the version from `pip show body` and **the first cue after a deliberate tap
+during a BENCH reply, never his** -- the live session is never a bench.
 
 ### The number worth keeping from all of it
 
