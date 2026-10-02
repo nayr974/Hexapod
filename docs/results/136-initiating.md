@@ -1,0 +1,140 @@
+# Results 136: D1 candidates and the held queue, D3 rungs 2 and 3
+
+**Box:** gx10-2 builds; gx10-1 lands with 135 in one gated brain restart.
+**Brief:** `docs/tasks/136-initiating-rungs-0-to-3.md`. **Plans:** D1, D2, D3;
+designs 3.5, 3.6. **Written:** 2026-10-02, this box's `date -u`. **Raw:**
+`bench/136/`.
+
+**D2 AND THE SIMULATED-HOUR BENCH ARE NOT IN THIS COMMIT** and are not started.
+D2 moves the routing formula, the dampers and the hard gates out of
+`mind/route.py` into `moment.py` with their tests — a cross-package refactor of
+about 400 lines that can break the live mind loop — so it gets its own commit and
+its own receipt rather than riding on D1's and D3's. Section 5 says exactly what
+is left and in what order.
+
+**Nothing is live.** `BRAIN_SOCIAL_MOMENT` is off in code and absent from
+gx10-1's `brain.env`; nothing here speaks, and rungs 4 and 5 (speech) are phase E.
+
+## 1. D1: a candidate, its pressure, and the held queue
+
+`mind/src/mind/candidates.py` is the wrapper the gate consumes: source, target,
+value, lowest rung, shelf life, obligation and a `why` SLUG. Two faculties
+produce these and one gate consumes them, so the dataclass is the contract — a
+dict would let each side spell the fields its own way, which is the fault this
+repo paid for in eleven invented keys.
+
+**The pressure is route's, not a second implementation.** `decay_pressure` and
+`add_pressure` are IMPORTED: rule 126/127's 300 s half-life, the 0.05 floor and
+the 20.0 cap already live in `mind/route.py` and the live loop already uses them.
+The test asserts the identity (`cand.decay_pressure is route.decay_pressure`)
+rather than re-checking the arithmetic, because what matters is that there is one
+of them.
+
+**`candidates(now, scene)` on each faculty, wrapping what the faculty already
+decides.** Curiosity's come from `open_rows` valued at `effective_salience` —
+the decayed reading the render and the budgets already use, not the stored
+number — and ask for **rung 2**, because a glance cannot ask anything. Rhythm's
+wrap `compare`'s own answers and ask for **rung 3**: rhythm expresses rather than
+asks, and "the room is quieter than this hour usually is" is a feeling about the
+day, not news. `compare` keeps its own confidence tests and rule 155's "an
+unknown present is not a deviation, it is an absence of evidence", so an unknown
+presence yields no candidate without this module having an opinion.
+
+**The target is a person only when there is exactly one.** A question is about
+the world and becomes about a person when there is one to ask; with two present
+the candidate carries `None` and the gate decides what an untargeted curiosity is
+worth. Picking the first roster key would be an invented join.
+
+**The held queue** is on the moment row 135 already carries: cap 5 dropping the
+**oldest** (not the cheapest — a queue that dropped by value would starve a quiet
+candidate for ever, and the TTL already removes the stale), TTL 900 s, and a
+flush that **takes** the queue rather than reading it, so one opening cannot act
+on the same candidates twice. A `shelf_life_s` past the queue's TTL is refused by
+the constructor, because such a candidate is unreachable. **An obligation bypasses
+the queue entirely**: holding a promise behind four curiosities until an opening
+is how it quietly becomes a lie.
+
+## 2. D3: rungs 2 and 3
+
+`compose(rung)` returns the frame TYPES a rung is made of and its stand-in label,
+separately from the sending, so the composition is assertable per rung without a
+hub — which is D3's own test list — and the one place that decides what a rung IS
+is not also the place that writes frames.
+
+| rung | parts | notes |
+| --- | --- | --- |
+| 0 | `glance` | a relay policy, not a frame |
+| 1 | `emotion` | `curious 0.2` |
+| 2 | `glance`, `emotion`, `sfx` | `curious 0.4`; the tick labelled `render: standin_tick` |
+| 3 | `emotion` by valence | capped at 0.4, **never** `surprised`, nothing near zero valence |
+
+**The tick is a stand-in and the row says so.** `face_lock` is a camera fact on
+the Pi (`body/sfx.py:58`) and the bank D3 asks for does not exist, so the act row
+carries `render: standin_tick`. A borrowed sound passing for the designed one is
+what that label refuses — the same discipline as task 119's `speakable_now`,
+where a guess about upstream reached a test.
+
+**`beeps` off suppresses the tick and nothing else.** A rung 2 with beeps off is
+still a delivered glance and emotion, and the row carries **two** parts rather
+than three, which is how a reader tells a suppressed tick from a missing one.
+
+**Rung 3 never uses `surprised`** however the valence reads: a surprise is a
+reflex the body already owns, and an initiation that looks like a startle reads as
+the robot being alarmed by its own idea. A valence near zero sends **nothing** —
+rung 3 exists to express something, and "nothing in particular" is better said by
+staying still than by a tag chosen to fill the slot.
+
+**`initiate` is separate from `answer` because the EVIDENCE differs**, not
+because the frames do: an initiation's outcome belongs to a different posterior
+(design 3.4, HRI 8), and pooling them would learn neither. A rung 3 while
+speaking is refused, and every rung is refused while resting — the same clamp
+RYAN-DECISIONS 26.2 and 33 put on the gain, applied again at the act's own door.
+
+## 3. The gates
+
+All four on a still tree as one transient `--user` unit (`gates136b`, 14:45:55Z
+to 15:30:55Z):
+
+| Gate | Exit | What it read |
+| --- | --- | --- |
+| `make lint` | 0 | `ruff` clean; row-keys clean; shadow-lint **517 files** |
+| `make test` | 0 | **7273 passed**, 23 skipped, 2 deselected, 1 xfailed; 0 anchored `FAILED `/`ERROR `; replay gate alone 3 skipped |
+| `make test-orders` | 0 | seeds 148126162 / 643125148 / 1606132838, each **7298 collected in 253 files** |
+| `make test-clock` | 0 | +30, +180, +400 days, each **"the 5 known artefacts and nothing else"** |
+
+7273 = 7240 + 33 (18 for D3, 15 for D1); 7298 in 253 files against 135's 7265 in
+252; shadow-lint 517 against 515, `candidates.py` and the new test file.
+
+**THE FIRST RUN OF THIS CHAIN WENT RED ON `make lint`** — an import-order error in
+`tests/rules/test_social_candidates.py`, the one new file I had not linted
+individually (I had run `ruff` over `mind/` and `brain/` and over the module I
+was editing at the time, and the test file was written last). The chain was
+stopped by its unit, the whole tree was linted in one call (`ruff check .`, the
+row-keys lint and shadow-lint), and the gates re-ran from the start. **A
+per-directory lint is not the gate's population**; the gate's is the tree, and the
+only reliable habit is to run the gate's own command before starting it.
+
+## 4. What is NOT here, and in what order it comes
+
+1. **D2's move**: the formula, the dampers and the hard gates out of
+   `mind/route.py` into `moment.py` with their tests; `match_intent`,
+   `fire_intent`, `record_bind`, `TOLD_SILENT_RE` and `DURABLE_STATE` stay;
+   `APPRAISE_JOB` and `ROUTE_JOB` unregistered under the knob. Its own commit
+   and receipt, because it can break the live mind loop and because a refactor
+   mixed with new features makes a bisect useless.
+2. **The simulated-hour bench**, whose bands are pre-registered in this file
+   BEFORE it runs, with the test that puts a result in each band and the power
+   line beside the n. Not started, and the bands are not written yet — writing
+   them after the bench would be the thing the HRI review asked us not to do.
+
+## 5. Untested rules, named as untested
+
+* **No candidate has ever reached a gate**, because the gate is D2. D1's
+  candidates are produced and queued in tests and nothing consumes them yet.
+* **No rung 2 or 3 has ever been sent by a decision** — `initiate` is driven
+  directly in tests; what will call it is D2's draw.
+* **The tick has never been heard.** `render: standin_tick` says the bank is not
+  the designed one; whether the stand-in is tolerable is Ryan's ear after a Pi
+  deploy that is not in any task yet.
+* **Nothing has run with the knob on**, so D1's and D3's figures are this box's
+  tests only.

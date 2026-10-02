@@ -415,6 +415,35 @@ class Moment:
         self._focus[who] = (f, reason, now)
         return f
 
+    def hold_candidate(self, candidate: Any) -> bool:
+        """TASK 136 D1: put a candidate on the held queue. False if it bypassed it.
+
+        AN OBLIGATION BYPASSES THE QUEUE (plan D1) and this returns False for it
+        without holding it: an obligation is something the robot said it would do,
+        and holding one behind four curiosities until an opening is how a promise
+        quietly becomes a lie. The caller flushes it at once.
+        """
+        from mind.candidates import hold
+        if getattr(candidate, "obligation", False):
+            return False
+        self._held = hold(self._held, candidate, now=self._clock())
+        return True
+
+    def flush_held(self) -> list[dict[str, Any]]:
+        """The live held entries, oldest first, and the queue EMPTIED.
+
+        TAKEN, not read (the `_audio_run_id` rule): a flush that left the queue in
+        place would offer the same candidates at the next opening too, and the
+        gates are re-checked per flush precisely because a candidate that was
+        worth doing then may not pass now. Expired entries are dropped here rather
+        than returned, so an opening never acts on something stale.
+        """
+        from mind.candidates import due
+        now = self._clock()
+        live = due(self._held, now=now)
+        self._held = []
+        return live
+
     def withdraw(self, who: str, *, for_s: float) -> None:
         """Hold `who` at arm's length until the cooldown ends (design 3.3)."""
         self._withdrawn[who] = self._clock() + max(0.0, float(for_s))

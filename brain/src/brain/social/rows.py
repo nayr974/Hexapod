@@ -266,7 +266,27 @@ RUNG_EMOTION = 1
 ACT_RUNGS: tuple[int, ...] = (RUNG_GLANCE, RUNG_EMOTION)
 ACT_GLANCE = "glance"
 ACT_EMOTION = "emotion"
-ACT_KINDS: tuple[str, ...] = (ACT_GLANCE, ACT_EMOTION)
+#: TASK 136, plan D3. Rung 2 is a COMPOSITION -- a glance, a stronger emotion and
+#: a tick -- and rung 3 an emotion chosen by valence. Both are still wordless;
+#: speech is rungs 4 and 5, which are phase E and not built.
+ACT_COMPOSED = "composed"
+ACT_KINDS: tuple[str, ...] = (ACT_GLANCE, ACT_EMOTION, ACT_COMPOSED)
+RUNG_COMPOSED = 2
+RUNG_VALENCE = 3
+#: `rung 2 = Glance + emotion curious 0.4 + sfx face_lock`, and rung 3 is an
+#: emotion <= 0.4 BY VALENCE. The intensities are the plan's.
+RUNG2_INTENSITY = 0.4
+RUNG3_MAX_INTENSITY = 0.4
+#: THE TICK IS A STAND-IN AND THE ROW SAYS SO. `face_lock` is a camera fact on
+#: the Pi (`body/sfx.py:58`) and the bank D3 wants does not exist yet, so the act
+#: row carries `render: standin_tick` -- a rule recorded as untested rather than a
+#: sound pretending to be the one the design asked for.
+RENDER_STANDIN_TICK = "standin_tick"
+SFX_FACE_LOCK = "face_lock"
+#: Rung 3 never uses this tag however the valence reads: a surprise is a reflex
+#: the body already owns (`SurprisedImpulseVoice`), and an INITIATION that looks
+#: like a startle would read as the robot being alarmed by its own idea.
+RUNG3_FORBIDDEN_TAG = "surprised"
 #: `delivered` comes from the QUEUED COUNT of `broadcast_robot`, never from the
 #: fact that the act was decided: a robot with no client takes every decision
 #: and reaches nobody, and an outcome scored on such an act would be scoring the
@@ -274,6 +294,11 @@ ACT_KINDS: tuple[str, ...] = (ACT_GLANCE, ACT_EMOTION)
 ACT_KEYS = frozenset({
     "event", "ts", "kind", "rung", "who", "why", "opening", "delivered",
     "clients", "openness", "f",
+    #: D3: what the act was COMPOSED of (frame types, never their contents) and
+    #: whether any part of it is a stand-in. Present on every act row from task
+    #: 136 on, `[]` and None at rungs 0 and 1, because a field that appears later
+    #: is a parser surprise.
+    "parts", "render",
 })
 
 #: `social.outcome`: scored ONLY on delivered acts, and on the LEVEL rather than
@@ -307,6 +332,14 @@ ACT_COOLDOWN_S = 30.0
 
 __all__ = [
     "ACT",
+    "RUNG3_FORBIDDEN_TAG",
+    "SFX_FACE_LOCK",
+    "RENDER_STANDIN_TICK",
+    "RUNG3_MAX_INTENSITY",
+    "RUNG2_INTENSITY",
+    "RUNG_VALENCE",
+    "RUNG_COMPOSED",
+    "ACT_COMPOSED",
     "ACTIVITY_CADENCE_S",
     "ACT_COOLDOWN_S",
     "ACT_EMOTION",

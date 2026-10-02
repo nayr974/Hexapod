@@ -265,3 +265,134 @@ def test_every_act_and_outcome_row_lands_under_the_social_source(store):
     for stored in found:
         assert set(stored["json"]) in (rows.ACT_KEYS, rows.OUTCOME_KEYS,
                                        rows.OPENNESS_ROW_KEYS, rows.FOCUS_ROW_KEYS)
+
+
+# ================================================================= TASK 136 D3
+#
+# Rungs 2 and 3: composition per rung BY FRAME TYPE AND FIELD, which is D3's own
+# test list. The composition is asserted through `compose` (no hub needed, so the
+# decision is testable without the transport) and then through the real send, so
+# the two cannot drift.
+
+
+@pytest.mark.parametrize(("rung", "expected_parts"), [
+    (rows.RUNG_GLANCE, ["glance"]),
+    (rows.RUNG_EMOTION, ["emotion"]),
+    (rows.RUNG_COMPOSED, ["glance", "emotion", "sfx"]),
+])
+def test_each_rungs_COMPOSITION_is_what_the_plan_says(rung, expected_parts):
+    parts, _render = bid_mod.compose(rung)
+    assert parts == expected_parts
+
+
+def test_rung_2_carries_its_TICK_AS_A_STANDIN_and_the_row_says_so(store):
+    """`face_lock` is a camera fact on the Pi and the bank D3 asks for does not
+    exist, so the row carries `render: standin_tick`. A borrowed sound passing for
+    the designed one is the thing this label refuses -- the same discipline as
+    task 119's `speakable_now`, where a guess about upstream reached a test."""
+    now = [1000.0]
+    m, answerer, hub, _relay = build(store, clock=lambda: now[0])
+    m.tick(present=["id:Ryan"])
+    row = answerer.initiate(rung=rows.RUNG_COMPOSED, who="id:Ryan", why="curiosity")
+    assert row["kind"] == rows.ACT_COMPOSED and row["rung"] == 2
+    assert row["parts"] == ["glance", "emotion", "sfx"]
+    assert row["render"] == rows.RENDER_STANDIN_TICK
+    assert set(row) == rows.ACT_KEYS
+    kinds = [f["type"] for f in hub.frames]
+    assert "emotion" in kinds and "sfx" in kinds
+    emotion = next(f for f in hub.frames if f["type"] == "emotion")
+    assert emotion["intensity"] == pytest.approx(rows.RUNG2_INTENSITY)
+
+
+def test_BEEPS_OFF_suppresses_the_tick_and_nothing_else(store):
+    """Contract 4.7 at the play site. The gate silences the SOUND; it does not
+    cancel the act, so a rung 2 with beeps off is still a glance and an emotion --
+    and the row carries two parts rather than three, which is how a reader tells
+    a suppressed tick from a missing one."""
+    now = [1000.0]
+    m, answerer, hub, _relay = build(store, clock=lambda: now[0])
+    m.tick(present=["id:Ryan"])
+    row = answerer.initiate(rung=rows.RUNG_COMPOSED, who="id:Ryan",
+                            why="curiosity", beeps=False)
+    assert row["parts"] == ["glance", "emotion"]
+    assert row["render"] is None, "a stand-in was labelled on an act with no tick"
+    assert [f["type"] for f in hub.frames].count("sfx") == 0
+    assert row["delivered"] is True
+
+
+@pytest.mark.parametrize(("valence", "tag"), [
+    (0.8, "happy"), (0.3, "happy"), (-0.8, "sad"), (-0.3, "sad"),
+    (0.1, None), (0.0, None), (-0.2, None),
+])
+def test_rung_3s_tag_is_chosen_BY_VALENCE_and_near_zero_says_nothing(valence, tag):
+    """"an emotion <= 0.4 by valence". A valence near zero returns NOTHING rather
+    than a neutral tag: rung 3 exists to express something, and "nothing in
+    particular" is better said by staying still than by a tag chosen to fill the
+    slot."""
+    assert bid_mod.valence_tag(valence) == tag
+
+
+def test_rung_3_NEVER_uses_surprised_however_the_valence_reads():
+    """A surprise is a reflex the body already owns (`SurprisedImpulseVoice`), and
+    an INITIATION that looks like a startle reads as the robot being alarmed by
+    its own idea."""
+    tags = {bid_mod.valence_tag(v / 10.0) for v in range(-10, 11)}
+    assert rows.RUNG3_FORBIDDEN_TAG not in tags
+
+
+def test_rung_3_is_capped_at_0_4_whatever_the_valence(store):
+    now = [1000.0]
+    m, answerer, hub, _relay = build(store, clock=lambda: now[0])
+    m.tick(present=["id:Ryan"])
+    answerer.initiate(rung=rows.RUNG_VALENCE, who="id:Ryan", why="mood",
+                      valence=1.0)
+    emotion = next(f for f in hub.frames if f["type"] == "emotion")
+    assert emotion["intensity"] <= rows.RUNG3_MAX_INTENSITY
+    assert emotion["tag"] == "happy"
+
+
+def test_a_rung_3_WHILE_SPEAKING_is_refused(store):
+    """D3's own test. On top of the robot's own voice an unaccompanied expression
+    reads as a twitch rather than a feeling."""
+    now = [1000.0]
+    m, answerer, hub, _relay = build(store, clock=lambda: now[0])
+    m.tick(present=["id:Ryan"])
+    assert answerer.initiate(rung=rows.RUNG_VALENCE, who="id:Ryan", why="mood",
+                             valence=0.8, speaking=True) is None
+    assert hub.frames == []
+
+
+def test_an_initiation_at_REST_is_refused_at_every_rung(store):
+    """The gain clamps to <= 0 while rest depth > 0 (RYAN-DECISIONS 26.2 and 33),
+    and this is the same refusal at the act's own door: a resting robot initiates
+    nothing, whatever a gate upstream computed."""
+    now = [1000.0]
+    m, answerer, hub, _relay = build(store, clock=lambda: now[0], rest=_Rest(1.0))
+    m.tick(present=["id:Ryan"])
+    for rung in (rows.RUNG_COMPOSED, rows.RUNG_VALENCE):
+        assert answerer.initiate(rung=rung, who="id:Ryan", why="x",
+                                 valence=0.8) is None
+    assert hub.frames == []
+
+
+def test_a_rung_3_with_nothing_to_say_writes_NO_ROW(store):
+    """No parts, no act: a row for an act that sent nothing would put a decision
+    nobody could perceive into the census the acceptance reads."""
+    now = [1000.0]
+    m, answerer, _hub, _relay = build(store, clock=lambda: now[0])
+    m.tick(present=["id:Ryan"])
+    assert answerer.initiate(rung=rows.RUNG_VALENCE, who="id:Ryan", why="mood",
+                             valence=0.0) is None
+    found = store.query("ledger", where={"source": rows.SOURCE},
+                        order="id desc", limit=5)
+    assert [r for r in found if r["json"]["event"] == rows.ACT] == []
+
+
+def test_the_answering_rungs_carry_parts_and_no_render(store):
+    """Rungs 0 and 1 gained the two fields in 136 and must read `[]`/None rather
+    than absent, because a field that appears later is a parser surprise."""
+    now = [1000.0]
+    m, answerer, _hub, _relay = build(store, clock=lambda: now[0])
+    m.tick(present=["id:Ryan"])
+    row = answerer.answer(opening(rows.OPENING_ATTENTIVE))
+    assert row["parts"] == ["glance"] and row["render"] is None

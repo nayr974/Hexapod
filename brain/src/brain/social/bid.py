@@ -117,13 +117,23 @@ def rung_for(*, kind: str, episode_s: float | None, policy_kind: str | None) -> 
 
 def act_row(*, ts: str, kind: str, rung: int, who: str | None, why: str,
             opening: str | None, delivered: bool, clients: int,
-            openness: str, f: float | None) -> dict[str, Any]:
-    """`social.act`: one row per act TRIED, delivered or not."""
+            openness: str, f: float | None,
+            parts: list[str] | None = None,
+            render: str | None = None) -> dict[str, Any]:
+    """`social.act`: one row per act TRIED, delivered or not.
+
+    `parts` names the FRAME TYPES an act was composed of and never their
+    contents, so a reader of the census can see that a rung 2 really was a
+    glance plus an emotion plus a tick without the row carrying a word. `render`
+    is non-null only when some part of the act is a STAND-IN for something the
+    design asked for and the robot does not have yet (D3's tick).
+    """
     return {"event": rows.ACT, "ts": ts, "kind": kind, "rung": int(rung),
             "who": who, "why": why, "opening": opening,
             "delivered": bool(delivered), "clients": int(clients),
             "openness": openness,
-            "f": None if f is None else round(float(f), 4)}
+            "f": None if f is None else round(float(f), 4),
+            "parts": list(parts or []), "render": render}
 
 
 def outcome_row(*, ts: str, act: str, kind: str, rung: int, who: str | None,
@@ -153,6 +163,53 @@ def verdict_for(*, attentive_after: bool | None) -> str:
     if attentive_after is None:
         return rows.OUTCOME_NEUTRAL
     return rows.OUTCOME_POSITIVE if attentive_after else rows.OUTCOME_NEGATIVE
+
+
+def valence_tag(valence: float) -> str | None:
+    """TASK 136 D3: rung 3's emotion tag, chosen by VALENCE. None means "nothing".
+
+    "an emotion <= 0.4 by valence, NEVER `surprised`" (plan D3). The forbidden
+    tag is not a matter of taste: a surprise is a reflex the body already owns
+    (`SurprisedImpulseVoice`), and an INITIATION that looks like a startle reads
+    as the robot being alarmed by its own idea.
+
+    A valence near zero returns None rather than a neutral tag, because rung 3
+    exists to express something and "nothing in particular" is better said by
+    staying still than by a tag chosen to fill the slot.
+    """
+    if valence >= 0.25:
+        return "happy"
+    if valence <= -0.25:
+        return "sad"
+    return None
+
+
+def compose(rung: int, *, valence: float = 0.0,
+            beeps: bool = True) -> tuple[list[str], str | None]:
+    """The frame TYPES a rung is composed of, and its stand-in label if any.
+
+    Returned rather than sent, so the composition can be asserted per rung by
+    type and field without a hub -- which is D3's test list -- and so the one
+    place that decides what a rung IS is not also the place that writes frames.
+
+    `beeps` OFF SUPPRESSES THE TICK AND NOTHING ELSE (contract 4.7, and the
+    plan's "rung 3's `sfx` gated on `beeps`" applied at rung 2 as well, where
+    the only sfx is the tick). A rung 2 with beeps off is still a glance and an
+    emotion: the gate silences the sound, it does not cancel the act.
+    """
+    if rung == rows.RUNG_GLANCE:
+        return ([rows.ACT_GLANCE], None)
+    if rung == rows.RUNG_EMOTION:
+        return (["emotion"], None)
+    if rung == rows.RUNG_COMPOSED:
+        parts = [rows.ACT_GLANCE, "emotion"]
+        if beeps:
+            parts.append("sfx")
+            return (parts, rows.RENDER_STANDIN_TICK)
+        return (parts, None)
+    if rung == rows.RUNG_VALENCE:
+        return (["emotion"] if valence_tag(valence) else [], None)
+    return ([], None)
 
 
 def _iso(epoch: float) -> str:
@@ -210,14 +267,15 @@ class Answerer:
         if rung is None:
             self.declined += 1
             return None
-        queued = self._send(rung, who)
+        queued, parts, render = self._send(rung, who)
         row = act_row(
             ts=_iso(self._wall()),
             kind=rows.ACT_GLANCE if rung == rows.RUNG_GLANCE else rows.ACT_EMOTION,
             rung=rung, who=who, why=kind, opening=opening.get("event"),
             delivered=queued > 0, clients=queued,
             openness=self._moment.openness,
-            f=self._moment.focus_of(who) if isinstance(who, str) else None)
+            f=self._moment.focus_of(who) if isinstance(who, str) else None,
+            parts=parts, render=render)
         self._append(row)
         self.acts += 1
         if queued > 0:
@@ -225,6 +283,43 @@ class Answerer:
             #: ONLY A DELIVERED ACT GETS AN OUTCOME, which is why the pending
             #: list is appended to here and not above the send.
             self._pending.append((self._clock() + rows.OUTCOME_WINDOW_S, row))
+        if isinstance(who, str):
+            self._moment._cooldowns[who] = self._clock() + rows.ACT_COOLDOWN_S
+        return row
+
+    def initiate(self, *, rung: int, who: str | None, why: str,
+                 valence: float = 0.0, beeps: bool = True,
+                 speaking: bool = False) -> dict[str, Any] | None:
+        """TASK 136 D3: an act the robot STARTS, at rungs 2 and 3. Writes the row.
+
+        SEPARATE FROM `answer` BECAUSE THE EVIDENCE IS DIFFERENT, not because the
+        frames are: an initiation's outcome belongs to a different posterior
+        (design 3.4, HRI 8), and pooling them would learn neither. D2's gate is
+        what decides WHETHER and at which rung; this is what the decision does.
+
+        A RUNG 3 WHILE SPEAKING IS REFUSED, and so is any rung while resting:
+        rung 3 is an expression stacked on nothing else, and on top of the
+        robot's own voice it reads as a twitch rather than a feeling (plan D3).
+        """
+        if speaking or self._moment.rest_factor() <= 0.0:
+            self.declined += 1
+            return None
+        queued, parts, render = self._send(rung, who, valence=valence, beeps=beeps)
+        if not parts:
+            self.declined += 1
+            return None
+        row = act_row(
+            ts=_iso(self._wall()),
+            kind=rows.ACT_COMPOSED if rung == rows.RUNG_COMPOSED else rows.ACT_EMOTION,
+            rung=rung, who=who, why=why, opening=None,
+            delivered=queued > 0, clients=queued,
+            openness=self._moment.openness,
+            f=self._moment.focus_of(who) if isinstance(who, str) else None,
+            parts=parts, render=render)
+        self._append(row)
+        self.acts += 1
+        if queued > 0:
+            self.delivered += 1
         if isinstance(who, str):
             self._moment._cooldowns[who] = self._clock() + rows.ACT_COOLDOWN_S
         return row
@@ -255,25 +350,70 @@ class Answerer:
 
     # ---- the seams ---------------------------------------------------
 
-    def _send(self, rung: int, who: Any) -> int:
-        """The frame, through `broadcast_robot`. Returns the QUEUED count.
+    def _send(self, rung: int, who: Any, *, valence: float = 0.0,
+              beeps: bool = True) -> tuple[int, list[str], str | None]:
+        """The rung's frames, through `broadcast_robot`. Returns (queued, parts, render).
 
         Rung 0 is a policy on the relay rather than a frame of its own: the relay
         is the one writer of the gaze slot (design 3.1), so a glance is set as a
         policy and the relay pushes the targets. Its "queued" is therefore the
         relay's own client count, which is what `delivered` has to mean for it.
+
+        A COMPOSED RUNG IS DELIVERED IF ANY PART WAS, and the parts that went are
+        what the row names: a rung 2 whose tick was suppressed by `beeps` is still
+        a delivered glance and emotion, and the row says so by carrying two parts
+        rather than three (task 136 D3).
         """
+        parts, render = compose(rung, valence=valence, beeps=beeps)
+        if not parts:
+            return (0, [], None)
+        queued = 0
+        sent: list[str] = []
         try:
-            if rung == rows.RUNG_GLANCE:
-                return self._glance(who)
-            frame = build_emotion(RUNG1_TAG, RUNG1_INTENSITY)
-            if self._hub is None:
-                return 0
-            queued, _dropped = self._hub.broadcast_robot(self._session_id, frame)
-            return int(queued)
+            for part in parts:
+                if part == rows.ACT_GLANCE:
+                    got = self._glance(who)
+                elif part == "emotion":
+                    got = self._emotion(rung, valence)
+                else:
+                    got = self._sfx()
+                if got > 0:
+                    sent.append(part)
+                queued = max(queued, got)
         except Exception:  # noqa: BLE001 - an act never costs a turn
             log.warning("bid: send failed (rung %s)", rung, exc_info=True)
+            return (0, sent, render)
+        return (queued, sent, render if "sfx" in sent else None)
+
+    def _emotion(self, rung: int, valence: float) -> int:
+        """The emotion frame for a rung. Tag and intensity are the plan's."""
+        if rung == rows.RUNG_VALENCE:
+            tag = valence_tag(valence)
+            if tag is None or tag == rows.RUNG3_FORBIDDEN_TAG:
+                return 0
+            intensity = min(rows.RUNG3_MAX_INTENSITY,
+                            rows.RUNG3_MAX_INTENSITY * abs(valence))
+        elif rung == rows.RUNG_COMPOSED:
+            tag, intensity = RUNG1_TAG, rows.RUNG2_INTENSITY
+        else:
+            tag, intensity = RUNG1_TAG, RUNG1_INTENSITY
+        if self._hub is None:
             return 0
+        queued, _dropped = self._hub.broadcast_robot(
+            self._session_id, build_emotion(tag, intensity))
+        return int(queued)
+
+    def _sfx(self) -> int:
+        """Rung 2's tick, as a STAND-IN. `face_lock` is a camera fact on the Pi
+        (`body/sfx.py:58`) and the bank D3 asks for does not exist, so the row
+        says `render: standin_tick` rather than letting a borrowed sound pass for
+        the one the design wanted."""
+        from ..body.v2 import build_sfx
+        if self._hub is None:
+            return 0
+        queued, _dropped = self._hub.broadcast_robot(
+            self._session_id, build_sfx(rows.SFX_FACE_LOCK))
+        return int(queued)
 
     def _glance(self, who: Any) -> int:
         from ..body.gaze_policy import Glance
@@ -310,6 +450,8 @@ class Answerer:
 
 __all__ = [
     "ANSWER_ENV",
+    "compose",
+    "valence_tag",
     "RUNG1_INTENSITY",
     "RUNG1_TAG",
     "Answerer",

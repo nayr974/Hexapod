@@ -388,6 +388,33 @@ class Deviation:
     text: str
 
 
+def candidates(expected: Mapping[str, Any] | None, observed: Observed, now: float,
+               scene: Mapping[str, Any] | None = None) -> list[Any]:
+    """TASK 136 D1: a deviation from the day's shape, as a `Candidate`.
+
+    RHYTHM EXPRESSES RATHER THAN ASKS, so its candidates ask for rung 3 (an
+    emotion by valence) and not rung 2: "the room is quieter than this hour
+    usually is" is a feeling about the day, and a composed act with a tick would
+    announce it as news.
+
+    `compare` IS THE ONE PLACE THAT DECIDES WHETHER A DEVIATION EXISTS, including
+    its confidence tests and rule 155's "an unknown present is not a deviation,
+    it is an absence of evidence". This wraps its answers and adds nothing: a
+    second opinion about what counts as a deviation is how the two drift.
+
+    **NO WORDS.** `Deviation.text` is prose for the inner voice and must not reach
+    a `social` row; the candidate carries the deviation's `kind`, which is a slug.
+    """
+    from .candidates import Candidate
+
+    out: list[Any] = []
+    for deviation in compare(expected, observed):
+        out.append(Candidate(
+            source="rhythm", target=None, value=1.0, lowest_rung=3,
+            why=str(deviation.kind)))
+    return out
+
+
 def compare(
     expected: Mapping[str, Any] | None, observed: Observed, *, min_n: int = COARSE_MIN_N
 ) -> list[Deviation]:

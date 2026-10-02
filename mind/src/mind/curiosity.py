@@ -145,6 +145,53 @@ def open_rows(store: StoreLike) -> list[tuple[str, dict[str, Any]]]:
     return [(k, r) for k, r in read_curiosities(store) if is_open(r)]
 
 
+#: Below this a question is not worth raising at all; it is the pressure
+#: floor's value, so a candidate and a pressure entry disappear together.
+PRESSURE_FLOOR_VALUE = 0.05
+
+
+def candidates(store: StoreLike, now: float,
+               scene: Mapping[str, Any] | None = None) -> list[Any]:
+    """TASK 136 D1: this faculty's open questions, as `Candidate`s.
+
+    ONE PER OPEN CURIOSITY, valued at its DECAYED salience -- `effective_salience`
+    and not the stored number, because the render and the budgets already read
+    through it and a third reading of the same quantity is how two of them drift.
+
+    THE TARGET IS A PERSON ONLY WHEN THERE IS EXACTLY ONE. A question has no
+    target of its own: it is about the world, and it becomes about a person only
+    when there is one person to ask. With nobody present, or with two, the
+    candidate carries `None` and the gate decides what an untargeted curiosity is
+    worth -- which is honest about the ambiguity rather than picking the first
+    roster key, and that pick is exactly the kind of invented join this repo has
+    paid for.
+
+    **NO WORDS LEAVE HERE.** The candidate's `why` is the curiosity's KEY, a slug,
+    because a `social.act` row carries no text and the question itself is Ryan's.
+    """
+    from .candidates import RUNG_MAX_BUILT, Candidate
+
+    people = []
+    if isinstance(scene, Mapping):
+        people = [p.get("who") for p in (scene.get("people") or [])
+                  if isinstance(p, Mapping) and p.get("who")]
+    target = people[0] if len(people) == 1 and isinstance(people[0], str) else None
+    out: list[Any] = []
+    for key, row in open_rows(store):
+        value = effective_salience(row, now)
+        if value < PRESSURE_FLOOR_VALUE:
+            continue
+        out.append(Candidate(
+            source="curiosity", target=target, value=value,
+            #: A question wants rung 2 at least: a glance alone cannot ask
+            #: anything, and rungs 4 and 5 (speech) are phase E, so the ceiling
+            #: this task can honour is rung 3.
+            lowest_rung=min(2, RUNG_MAX_BUILT), why=str(key)))
+    #: HIGHEST VALUE FIRST, so a gate that takes the head of the list takes the
+    #: loudest question rather than whichever row the store returned first.
+    return sorted(out, key=lambda c: -c.value)
+
+
 def _refractory_s(store: StoreLike) -> float:
     """s11's knob. Default 0, which is off, which is the shipped state."""
     try:
