@@ -78,6 +78,17 @@ interleaved, Tier B) before the prompt lands on Tier A; the new key is added
 to the camera result's documented key list and its test; the cost to a real
 greeting (wake to first speech) is the number reported.
 
+**The Tier B parse read, ruled 2026-10-02 07:01Z:** in parallel, after gx10-2's 131 push.
+gx10-1 selects the frames (20 with a person by the roster, 20 with none, from
+its keyframe store, times recorded) and copies them over the point-to-point
+link to gx10-2's `/dev/shm` with a dry run that prints the argv; the frames
+are images of Ryan's home: never under the repo, removed when the bench ends
+(the removal in the results). gx10-2 stands the harness up against the
+CURRENT camera prompt first (parse of `description` only, the baseline), so
+when the two-line prompt lands only the question is new; the roster label is
+the NOMINAL label and every disagreement between `people_in_frame` and the
+roster is listed by frame time, since the disagreements are the phantoms.
+
 ## Part B: the design, built in a worktree, landed in its own restart
 
 The rule to implement, scoped by Part A's mechanism: a presence wake runs the
