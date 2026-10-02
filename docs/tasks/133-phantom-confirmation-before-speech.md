@@ -48,6 +48,36 @@ and a wake whose confirmation finds nobody produces no speech.
    read is never made. These are three different fixes and Part B does not
    start until the record says which.
 
+## Part A's reading (2026-10-02 06:57Z record; gx10-1, chat report, results 133 to carry the queries)
+
+Since the 09-28 landing, session reachy, 72 presence runs: 2 made a camera
+read, 66 spoke, 1 read and spoke (baseline the week before: 51, 2, 45, 2); all
+12 camera calls in the window carry a run_id (10 voice, 2 presence), so the 2
+is real. The dominant mechanism is the brief's THIRD candidate: the read is
+never made (70 of 72 spoke without one). On both runs that did read, the read
+began 16.1 s and 12.7 s after STREAMING (the second candidate, on the whole of
+its population). And the camera tool has NO VERDICT KEY: over all 189 camera
+results the keys are ok, description, frame, tier, error, aborted_for_voice,
+look_ms, onset; nothing names a person, a count or an empty frame; "nobody is
+in frame" exists only inside the model's prose. Ryan's "typically it takes a
+camera read" is 2 of 72 wakes, or is scoped to the phantoms he saw; either
+way the fix is the same.
+
+**RULED for Part B (2026-10-02 06:57Z):** the confirmation cannot read the roster alone,
+because the roster IS the phantom (a false face the detector tracked); the
+camera's description is the independent modality and it must become
+structured. The camera tool's describe call gains a closed second question,
+`people_in_frame: <int>` (the same two-line technique as task 132's enum;
+parsed into a sibling key of `description`, never left in the prose;
+unparseable -> null), and the wake path FAILS CLOSED: a presence wake actions
+a speaking turn only when the inner voice's read returns people_in_frame >=
+1; null or 0 writes the confirmation row (roster n_present, people_in_frame,
+read ms, times; no words) and ends. The parse rate of the new line is measured
+on the stand-in path first (gx10-2, 40 frames with and without a person,
+interleaved, Tier B) before the prompt lands on Tier A; the new key is added
+to the camera result's documented key list and its test; the cost to a real
+greeting (wake to first speech) is the number reported.
+
 ## Part B: the design, built in a worktree, landed in its own restart
 
 The rule to implement, scoped by Part A's mechanism: a presence wake runs the
