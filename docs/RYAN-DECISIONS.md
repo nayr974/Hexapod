@@ -643,6 +643,11 @@ pre-check passed and the full test run green for the first time today (both
 replay tests passed on a clean box). The old engine is kept on disk under a
 new name as the way back. The robot's voice is down about ten minutes while
 the new engine loads.
+**Back 2026-10-02 21:05:11Z,** down 612 s. The numbers came out as predicted on the
+box: the engine freed 6.45 GB, its conversation memory is 616,720 tokens
+(about 38 times your conversation), and the new engine's mounts and settings
+are identical to the old except the one value. Whether this ends the test
+crashes is being tested now, not claimed. Entry 36 closed.
 
 ## Answered
 
