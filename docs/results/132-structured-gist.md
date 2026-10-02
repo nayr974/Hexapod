@@ -197,3 +197,115 @@ lengths, token counts and the parse result.
 * The console Scene line is asserted to render no `activity:` text, on a fold
   built by calling perception's own `GistStage.fold()`, and on the empty store
   as well as the seeded one.
+
+---
+
+# ADDENDUM 2026-10-02 ~18:0xZ: the frames run, and what it settled
+
+Run on gx10-2 against Tier B with gx10-1's 40 frames (`bench/133/gx10-2/
+bench_frames.py`, output `frames-20261002T175818Z.json`), 80 calls, both arms
+interleaved per frame, 0 errors. **The frames were images of Ryan's home on
+/dev/shm only, verified by `sha256sum -c` (40 of 40 OK, the one FAILED line being
+`SHA256SUMS` hashing its own then-empty self), and removed when the bench ended
+with the time recorded in section A4 below.**
+
+## A1. THE LABELS WERE VOID, and the run was not computed by label
+
+gx10-1 found, and I verified independently before computing anything, that the
+two "halves" are **the same frames**: 19 byte-identical pairs by sha256, 0
+differing pairs, 1 frame unique to each side. The "empty-room" control does not
+exist. Its method line had been written from a `person.leave` at 05:42:54 without
+reading the next event — a `person.enter` at **06:43:40** — and every frame in
+that half is stamped after it.
+
+**The anchor that settles it is his voice, not the roster:** he spoke at
+**06:45:54.369Z**, inside the "empty-room" half's own time range. So
+`room_now.n_present` read 0 while he was present and talking — the
+phantom-presence fault running in the opposite direction, and a finding about the
+ROSTER rather than about the labels. It belongs to perception, not to this task.
+
+The mislabelling is gx10-1's and it says so plainly. What matters here is that
+**no by-label number was published**: the run declared its label provenance as
+`filenames` in its own summary because the manifest never arrived, and the
+by-label breakdown was never computed. Refusing the filenames as provenance is
+what caught this before a figure went into a results file rather than after.
+
+## A2. `interruptible` IS NOT A BIT — AND IT IS NOT A MEASUREMENT EITHER
+
+Over 40 with-person frames it used **eleven distinct values** (0.0 through 1.0 in
+0.1 steps), p50 0.7, mean 0.61, with 20 of 40 strictly between the extremes. So
+the empty-room smoke test's "0.0 or 1.0 and nothing between" was an artefact of
+that one frame, and the brief's planned remedy — re-asking it as a closed
+three-level word — is **not** needed for the reason we thought.
+
+**It is needed for a better reason.** The 19 byte-identical pairs are an
+unplanned determinism check (gx10-1's observation): identical input, so any
+difference is the model's own variance. On that check:
+
+| field | agreement on identical input |
+| --- | --- |
+| `people_in_frame` (camera arm) | **17 of 19** — and both misses are parse failures, never a different count |
+| `activity` (gist arm) | **14 of 19** |
+| `interruptible` (gist arm) | **3 of 19** |
+
+`interruptible` disagreed with itself on 16 of 19 identical images, including
+**1.0 against 0.0** on the same bytes. Its variance is as large as its range:
+**a single reading carries no information**, and a consumer that thresholds it is
+thresholding noise. Completion tokens were identical on only 3 of 19 and the
+sentence length on 1 of 19, so the whole answer varies — but the enum survives
+that variance far better than the number does, which is the asymmetry worth
+acting on.
+
+**THE CONSEQUENCE FOR CODE ALREADY LANDED (task 135 C1).** `openness_for` maps an
+`occupied` reading to the `absorbed` openness. With this variance that mapping
+would flip the robot's openness between ticks on a room that had not changed.
+C1's pass-through is unaffected — the scene carries whatever the fold carries —
+but **the openness table must not consume `interruptible` until it is stable**,
+and the options are: require the two-gist confirm for it as `activity` already
+has, or drop it from the openness table and keep it as telemetry only. That is a
+decision for planning and gx10-1, not a quiet edit here; results 135's section 7
+already lists the openness table as untested on a robot, and this is now a known
+reason it should not be armed as written.
+
+Nothing in this run justifies the second prompt patch the brief anticipated. What
+it justifies is a confirm or a demotion on the CONSUMER side.
+
+## A3. The enum's discrimination is NOT ESTABLISHED
+
+Over the 40 with-person frames: `desk` 19, `idle` 19, `eating` 1, `unknown` 1,
+and `activity_raw` empty — so the model never invented a word outside the
+vocabulary, which is the parser's own result and holds.
+
+But **there is no empty-room half to compare against**, so nothing here says the
+enum discriminates. Reporting `idle` 19 as evidence either way would be reading a
+distribution over one condition as a contrast between two. A genuine control
+needs Ryan's real absence, bounded by the event AFTER the leave rather than by
+the leave alone, and that window is gx10-1's to collect — the same window tasks
+130 A1/A2 and the 0.8.7 rest measurement are waiting on.
+
+## A4. 133's pre-build read, and the frames' removal
+
+`people_in_frame` parsed on **38 of 40** answers, `finish_reason='length'` on
+**0** — so the hazard the smoke run predicted (the closed question sitting last,
+after a thorough description, where the ceiling eats it) **did not fire at the
+tool's live 600-token ceiling**. The question stays where brief 133 puts it; the
+prediction was sound and the measurement says the ceiling has room.
+
+Two answers read **0 people** — and they are the two sides of one byte-identical
+pair (`sev_2bcbcc2597eb` / `present_sev_2bcbcc2597eb`), so the model is
+*consistently* wrong about that one frame rather than randomly wrong across many.
+With all 40 frames being with-person, those two are disagreements with a label
+his own voice anchors, and they are listed here by frame rather than scored away.
+The other two non-parses are the determinism pair above.
+
+The engine's `/metrics` bracketing the run read a delta of **84** requests against
+my 80 calls, so four arrived from elsewhere in the window; every row carries its
+own `_count` deltas and 76 of 80 are clean by that test (G 40 of 40, C 36 of 40),
+which is the per-row protection the pooled figure cannot give.
+
+**The frames were removed at 2026-10-02T18:00:32Z**, from `/dev/shm/frames-133/`
+and nowhere else, with the absence confirmed in the same call (`ls` on the
+directory returning "No such file or directory") and a sweep of `/dev/shm` for
+anything else named for them returning nothing; nothing under `bench/`
+or `docs/` holds a frame, a sentence or a description — only token counts,
+lengths, the parse results and the hashes.

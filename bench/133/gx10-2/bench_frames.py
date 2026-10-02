@@ -302,6 +302,9 @@ def main() -> int:
     ap.add_argument("--frames", required=True)
     ap.add_argument("--manifest", default="")
     ap.add_argument("--out", default=str(REPO / "bench" / "133" / "gx10-2"))
+    ap.add_argument("--labels-from-names", action="store_true",
+                    help="proceed with labels derived from the filenames, "
+                         "recording that provenance in the summary")
     ap.add_argument("--dry-run", action="store_true",
                     help="two frames, one of each label, one call per arm")
     args = ap.parse_args()
@@ -312,10 +315,24 @@ def main() -> int:
         raise SystemExit(f"no *.jpg under {root}")
     manifest = pathlib.Path(args.manifest or (root / "frames-manifest.txt"))
     labels = check_labels(frames, manifest)
+    #: THE PROVENANCE OF THE LABELS IS RECORDED, NOT ASSUMED. gx10-1's manifest is
+    #: the record and the filenames are its own inference from them ("check that
+    #: pairing against the manifest rather than against my reading of the
+    #: filenames"), so a run without the manifest is allowed ONLY with
+    #: `--labels-from-names` and says so in its summary. Every per-call row is
+    #: keyed by frame NAME, so a by-label breakdown is a pure re-read once the
+    #: manifest's text arrives -- the 80 engine calls never have to be repeated.
+    labels["provenance"] = "manifest" if manifest.exists() else "filenames"
+    if not manifest.exists() and not args.labels_from_names:
+        raise SystemExit(
+            f"{manifest} is absent: the labels are gx10-1's record and the "
+            f"filenames are its inference from them. Re-run with "
+            f"--labels-from-names to proceed on the names, which the summary "
+            f"will then declare, or copy the manifest in.")
     if labels["disagreements"]:
         raise SystemExit(f"the manifest and the filenames disagree on "
                          f"{labels['disagreements']}; nothing was sent")
-    if labels["missing_from_manifest"]:
+    if manifest.exists() and labels["missing_from_manifest"]:
         raise SystemExit(f"{len(labels['missing_from_manifest'])} frame(s) are not in "
                          f"the manifest; nothing was sent")
     key = read_key()
@@ -329,6 +346,7 @@ def main() -> int:
         frames = chosen
 
     print(f"bench 132+133: {len(frames)} frame(s) from {root}", flush=True)
+    print(f"  LABEL PROVENANCE: {labels['provenance']}")
     print(f"  labels from {manifest.name}: {labels['named_person']} with a person, "
           f"{labels['named_empty']} empty, {labels['in_manifest']} of "
           f"{len(frames)} named in it, 0 disagreements", flush=True)
