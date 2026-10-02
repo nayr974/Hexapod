@@ -1861,6 +1861,26 @@ other worker's box; a brief names the box it is for.
   init line read v0.1.dev20073+g8e685d198, a source build a month older,
   with nine modules bind-mounted over it (task 99 Part J, gx10-2's
   catch).
+- `open(p, "w").write(open(p).read().replace(a, b))` EMPTIES the file: the
+  write-mode open is evaluated first and truncates, the inner read then
+  returns `""`, and `write("")` finishes cleanly. On 2026-10-02 03:24:05Z
+  479d3b28 went to origin under a message claiming results 118 8.6a and
+  deleted all 957 lines of the file (gx10-1; reproduced on a scratch file,
+  11 bytes in, 0 out; restored by be4166a5 at 03:27:14Z, 1,009 lines). Three
+  guards passed and each checked the attempt, not the result: the anchor
+  count was asserted against a variable read before the truncation, the
+  "written" line printed from reaching the script's last line, and `make
+  lint` is green on an empty markdown file. A record edit reads, closes,
+  modifies, writes in a separate `with`, and asserts the file's CONTENTS
+  after (the anchor present, the length grown); the planning session's `rw`
+  helper has the same shape and gains the same post-assert. The fifth of one
+  family in a night (a `tail -3`, a `tail -8`, a key whitelist, an unfiltered
+  session, a write that reported success from finishing): an instrument that
+  cannot tell you it is incomplete, repaired each time by asserting on the
+  RESULT, which is 8.7's helper's job too. And the stat-against-message read
+  below is the ONLY check that could have caught it, because nothing about
+  the content was wrong, only its quantity: a docs push chains stat against
+  message, then a markers-and-line-count read of the file AT ORIGIN after.
 - A commit message is read against `git show --stat` before the push,
   because a message is a claim about work and a commit can carry a
   message about work that did not happen: on 2026-09-17 an edit
