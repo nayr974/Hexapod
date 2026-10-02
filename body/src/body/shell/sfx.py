@@ -1,4 +1,4 @@
-"""The filler sounds: eight banks synthesised at boot, and one that is a record.
+"""The filler sounds: ten banks synthesised at boot, and one that is a record.
 
 WHERE EACH SOUND COMES FROM
 
@@ -10,14 +10,14 @@ WHERE EACH SOUND COMES FROM
   (`audio_subprocess.py:1493-1494`) -- and the only recorded clip, the tool
   chirp, is a zlib+base64 string literal inside `audio/filler_sounds.py`.
 
-  This module is the same shape. Eight banks are SYNTHESISED here with
+  This module is the same shape. Ten banks are SYNTHESISED here with
   `math`, `array` and `random`, for a reason of this package's own: `body` is
   stdlib-only and `dependencies = []`, so there is no numpy to synthesise
   with, and these clips are built straight to int16 little-endian bytes --
   which is exactly what the speaker stream and the wire want, so nothing
   converts anything.
 
-  The ninth, the TOOL CUE, is the old app's recording, ported whole in task
+  The eleventh, the TOOL CUE, is the old app's recording, ported whole in task
   77: five 3.5-inch floppy-drive seeks from a freesound.org release under
   CC0, embedded as int16 PCM in `sfx_tool_pcm.py` beside this file. That
   module's docstring carries the provenance, the licence and the two things
@@ -127,6 +127,57 @@ ACK_MAX_S = 0.25
 #: sound rather than the robot trying to talk" (`filler_sounds.py:53-56`),
 #: after the user-requested bump 0.10 -> 0.18.
 ACK_PEAK = 0.18
+
+#: THE MUTE CUE'S TWO TONES. Body 0.8.6, Ryan's ruling: "the double tap action
+#: should make a sound". The sound is on the mute STATE CHANGE and not on the
+#: tap, because the body never sees a tap -- it reports raw `touch` edges and
+#: the brain decides (`shell/audio.py`'s `_is_muted`). So these two are played
+#: by the body itself when the `mute` frame changes the state it holds, which
+#: is the one pair of banks in this file the brain never sends.
+#:
+#: DESCENDING for the mute and ASCENDING for the unmute, which is the direction
+#: `ack` (ascending) and `clobber` (descending, "we cancelled what we were
+#: saying") already establish here. An OCTAVE apart rather than `ack`'s minor
+#: third, and a register below it, so the pair cannot be mistaken for the
+#: acknowledgement chirp the brain sends on every admitted turn: the two sounds
+#: mean different things and must not be confusable.
+#:
+#: The LENGTH bound is the ack chirp's, for the ack chirp's reason: a cue that
+#: outlasts 250 ms can land inside a reply. A test asserts it off the rendered
+#: bytes rather than trusting this comment.
+#:
+#: THE PEAK IS NOT THE ACK'S, AND THE DESIGN SAID IT SHOULD BE. 0.8.6 was
+#: specified at `ACK_PEAK` parity, and at 0.18 the ascending `mute_off` clip
+#: satisfied all three properties `tests/rules/test_body_sfx.py:518` uses to
+#: IDENTIFY the ack bank off the PCM (peak 0.18 within 0.005, ascending in
+#: every clip, at most `ACK_MAX_S`), so that test -- whose docstring says the
+#: near misses are "named so a future bank cannot quietly join them" -- went
+#: red, and it was right to. That predicate is how this package tells one
+#: sound from another, so two banks matching it means two sounds a listener
+#: has no reliable way to tell apart, and the ack is sent on every admitted
+#: turn while this reports a state. 0.16 is out of the ack's band in the same
+#: direction and by the same margin as `greeting`'s, which is already excluded
+#: that way, and it keeps the cue quieter than the ack rather than louder.
+MUTE_CUE_PEAK = 0.16
+#:
+#: THE TONES ARE FOR RYAN'S EAR AND ARE NOT INHERITED AS CORRECT. Nothing in
+#: the old app made a sound on a mute, so unlike every other bank here there is
+#: no previous value to carry: these two frequencies are this session's first
+#: guess at "the robot stopped listening" and "the robot is listening again",
+#: chosen to be unmistakable from each other and from `ack`. They are the one
+#: judgement in the mute cue that belongs to his ear on this speaker, and
+#: changing them is changing two numbers.
+MUTE_CUE_LOW_HZ = 392.0
+MUTE_CUE_HIGH_HZ = 784.0
+
+#: The two bank names, as constants because the renderer and the one play site
+#: in `shell/audio.py` must share the spelling rather than each hold a string:
+#: a reader and a writer that agree by transcription are the fault family this
+#: repo has paid for more than once. `brain/body/v2.py`'s `SFX_BANKS` is a
+#: third copy by necessity (the brain does not import the body) and a test
+#: asserts it against `SfxBanks().names()`.
+MUTE_ON_BANK = "mute_on"
+MUTE_OFF_BANK = "mute_off"
 
 #: THE TOOL CUE'S BOUNDS, and they are the OLD APP'S RECORDING'S, measured.
 #: Ryan, 2026-09-23, twice. First: "the tool call worked, but did not play the
@@ -298,7 +349,8 @@ class SfxBanks:
         up a new value" -- and a setting that needs a restart is a setting
         nobody changes. Here the render is `math`, `array` and `random` over a
         few seconds of 16 kHz audio: MEASURED on gx10-1 2026-09-15 at ~30 ms
-        for all nine banks, so it can happen between two beeps. It must not
+        for the nine banks there were then, and 0.8.6's two mute cues are one
+        enveloped sine burst each, so it can happen between two beeps. It must not
         happen on the output callback's thread, and it does not -- no caller of
         this method is on one.
 
@@ -365,6 +417,8 @@ class SfxBanks:
             "reject": self._reject_bank(chirp, rate),
             "greeting": self._greeting_bank(chirp, rate),
             "face_lock": self._face_lock_bank(chirp, rate),
+            MUTE_ON_BANK: self._mute_cue_bank(chirp, rate, falling=True),
+            MUTE_OFF_BANK: self._mute_cue_bank(chirp, rate, falling=False),
             "thinking": self._blip_bank(SEED_THINKING, N_THINKING, think, rate),
             "thinking_intro": self._blip_bank(
                 SEED_THINKING_INTRO, N_THINKING_INTRO, think * 1.6, rate, longer=True
@@ -425,7 +479,7 @@ class SfxBanks:
 
         COST: about 34,000 samples of pure-Python multiply per render, ~25 ms
         on gx10-1, against the ~30 ms `set_scales` already spends on the other
-        eight banks. It is still nowhere near an output callback -- see
+        banks. It is still nowhere near an output callback -- see
         `set_scales` on who may call it.
         """
         gain = (TOOL_PEAK / sfx_tool_pcm.SOURCE_PEAK) * vol
@@ -480,6 +534,39 @@ class SfxBanks:
     def _face_lock_bank(vol: float, rate: int) -> list[bytes]:
         """A single short high tick for "I have you"."""
         return [_to_pcm16(_tone(1200.0, 0.045, 0.10 * vol, rate))]
+
+    @staticmethod
+    def _mute_cue_bank(vol: float, rate: int, *, falling: bool) -> list[bytes]:
+        """The mute cue, one direction. ONE VARIANT, and that is the design.
+
+        Every other short bank here holds several variants and `pick` chooses
+        at random, so the robot does not sound mechanical when it chirps
+        repeatedly. This one must not: it reports a STATE, and the same state
+        change has to make the same sound every time or the sound carries no
+        information. `pick`'s random branch is therefore never exercised for
+        these two banks -- a one-clip bank returns its one clip for any
+        variant, including the wire's `cue: null`.
+
+        The shape is `_ack_bank`'s, with the interval widened to an octave and
+        the pair swapped end for end by `falling`: two enveloped sine bursts
+        with 20 ms of silence between them, 0.20 s in total, which is inside
+        `ACK_MAX_S` with room. `MUTE_CUE_LOW_HZ` and `MUTE_CUE_HIGH_HZ` carry
+        why these frequencies and whose ear they are for, and `MUTE_CUE_PEAK`
+        carries why the level is not the ack chirp's.
+        """
+        peak = MUTE_CUE_PEAK * vol
+        first, second = (
+            (MUTE_CUE_HIGH_HZ, MUTE_CUE_LOW_HZ)
+            if falling
+            else (MUTE_CUE_LOW_HZ, MUTE_CUE_HIGH_HZ)
+        )
+        return [
+            _to_pcm16(
+                _tone(first, 0.08, peak, rate)
+                + _silence(0.02, rate)
+                + _tone(second, 0.10, peak, rate)
+            )
+        ]
 
     @staticmethod
     def _blip_bank(
@@ -544,6 +631,11 @@ __all__ = [
     "ACK_PEAK",
     "DEFAULT_RATE",
     "FULL_SCALE",
+    "MUTE_CUE_HIGH_HZ",
+    "MUTE_CUE_LOW_HZ",
+    "MUTE_CUE_PEAK",
+    "MUTE_OFF_BANK",
+    "MUTE_ON_BANK",
     "N_AMBIENT",
     "N_THINKING",
     "N_THINKING_INTRO",

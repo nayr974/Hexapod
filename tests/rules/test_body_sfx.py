@@ -117,8 +117,14 @@ def test_the_brains_bank_list_is_the_bodys_asset_list() -> None:
     assert v2.SFX_BANKS == banks.names()
     assert v2.SFX_BANKS == (
         "ack", "ambient", "clobber", "face_lock", "greeting",
-        "reject", "thinking", "thinking_intro", "tool",
+        "mute_off", "mute_on", "reject", "thinking", "thinking_intro",
+        "tool",
     )
+    # `mute_off` and `mute_on` are body 0.8.6's, and they are the one pair in
+    # this list the brain never sends: the body plays them itself when the
+    # `mute` frame changes the state it holds. They are here anyway, because
+    # this tuple is the body's ASSET LIST transcribed, and a brain that cannot
+    # name an asset the body has is a console that cannot audition it.
     # And the two the body loops rather than plays once, which is the dispatch
     # in `_on_sfx` and the only pair a `stop` frame means anything for.
     for bank in v2.SFX_LOOP_BANKS:

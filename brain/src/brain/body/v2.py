@@ -242,12 +242,21 @@ LOOK_KINDS: tuple[str, ...] = ("person", "object", "place", "raw")
 #: `tests/rules/test_body_sfx.py` asserts this equals `SfxBanks().names()`, so
 #: a bank added or renamed on the body side fails a test here rather than
 #: leaving the brain able to name something that no longer exists.
+#: `mute_off` and `mute_on` are body 0.8.6's, and they are the one pair in
+#: this list the brain never sends: the BODY plays them itself when a `mute`
+#: frame changes the state it holds (`body/shell/audio.py`'s `_on_mute_cue`,
+#: Ryan's ruling that the double tap should make a sound). They belong here
+#: anyway, because this tuple is the body's ASSET LIST transcribed and not a
+#: list of what the brain emits -- a brain that cannot name an asset the body
+#: has is a console that cannot audition it.
 SFX_BANKS: tuple[str, ...] = (
     "ack",
     "ambient",
     "clobber",
     "face_lock",
     "greeting",
+    "mute_off",
+    "mute_on",
     "reject",
     "thinking",
     "thinking_intro",

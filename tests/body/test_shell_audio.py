@@ -3920,3 +3920,521 @@ def test_the_counters_a_window_reads_are_on_the_status_surface() -> None:
     assert snap["filler_flushed_s"] == 0.5
     assert snap["speaker"]["filler_clears"] == 1
     assert snap["run"]["buffered_at_start"] == 0
+
+
+# ===========================================================================
+# R. The mute cue -- body 0.8.6, Ryan's ruling: "the double tap action should
+#    make a sound"
+#
+#    The sound is on the STATE CHANGE, not on the tap. The body never sees a
+#    tap: it reports raw `touch` edges and the brain decides (section D's
+#    `test_the_body_holds_no_mute_opinion_of_its_own`). So the trigger is the
+#    `mute` frame arriving with a value different from the one this process
+#    last observed -- which means a tap the brain did not act on stays silent,
+#    and a console mute chirps too, because `frames.mute` carries neither a
+#    source nor a `ts` and the body cannot tell the two apart. One mechanism,
+#    one sound.
+# ===========================================================================
+
+
+def push_mute(service, state, muted: bool) -> None:
+    """One `mute` frame through the PRODUCTION ORDERING, and nothing else.
+
+    `link.py:305-307` is `frames.apply(self.state, frame)` and then, on the
+    same thread, `self._on_frame(frame)` -> `app.py:_on_brain_frame` ->
+    `audio.handle(frame)`. Both halves, in that order, because the whole
+    design turns on `apply` having ALREADY overwritten `state.muted` by the
+    time `handle` runs (`frames.py:764-765` assigns unconditionally). A test
+    that called only `handle` would be testing a handler that still had the
+    old value in reach, which is not the handler the robot runs.
+    """
+    frame = {"type": "mute", "muted": muted}
+    assert frames.apply(state, frame) is True
+    service.handle(frame)
+    for thread in list(service._threads):
+        thread.join(timeout=2.0)
+
+
+def cued(service) -> int:
+    return service.snapshot()["sfx"]["mute_cue"]["played"]
+
+
+def _halves_hz(pcm: bytes, rate: int) -> tuple[float, float]:
+    """The pitch of each half of a clip, by zero crossings. Two numbers.
+
+    THE METHOD IS `tests/rules/test_body_sfx.py`'s `_measure`, deliberately
+    the same one: that file already decides a bank's DIRECTION off the PCM
+    this way, and a second method for the same question would be a second
+    answer to defend. `sfx.py` renders with `math.sin` and nothing else, so a
+    zero-crossing rate is reading enough to tell an octave apart without a
+    DFT and without numpy (`body` is stdlib-only and so is this test).
+
+    A half that contains the rendered silence reads LOW, because silence
+    crosses nothing -- which is why this is only ever used to compare the two
+    halves of one clip against each other and never as a frequency.
+    """
+    got = array_module.array("h")
+    got.frombytes(pcm)
+    half = len(got) // 2
+
+    def zcr(seg) -> float:
+        crossings = sum(
+            1 for i in range(1, len(seg)) if (seg[i - 1] < 0) != (seg[i] < 0)
+        )
+        return crossings * rate / (2.0 * max(1, len(seg)))
+
+    return zcr(got[:half]), zcr(got[half:])
+
+
+# -- the two banks ----------------------------------------------------------
+
+
+def test_the_two_directions_are_two_different_sounds() -> None:
+    """Asserted on the RENDERED BYTES, not on the names.
+
+    `tests/rules/test_body_sfx.py:518`'s discipline: two bank names prove a
+    dict has two keys, and what Ryan asked for is two sounds. Descending for
+    the mute and ascending for the unmute, which is the vocabulary `ack`
+    (ascending, `sfx.py:_ack_bank`) and `clobber` (descending, "we cancelled
+    what we were saying") already establish in this file.
+    """
+    banks = sfxmod.SfxBanks(16000)
+    assert banks.has("mute_on")
+    assert banks.has("mute_off")
+    on_clips = banks.banks["mute_on"]
+    off_clips = banks.banks["mute_off"]
+    assert on_clips and off_clips
+    assert on_clips != off_clips, "the two directions are one sound wearing two names"
+
+    # The CONTOUR, off the samples. Ryan's words were "descending for mute,
+    # ascending for unmute", so the direction is asserted on the rendered
+    # tones and not on the constants that were meant to produce them.
+    for name, clips in (("mute_on", on_clips), ("mute_off", off_clips)):
+        for clip in clips:
+            first, second = _halves_hz(clip, 16000)
+            if name == "mute_on":
+                assert second < first, f"{name} must fall: {first} -> {second}"
+            else:
+                assert second > first, f"{name} must rise: {first} -> {second}"
+
+
+def test_the_cue_cannot_land_inside_the_reply_it_belongs_to() -> None:
+    """The ack chirp's two bounds, applied to the two new banks.
+
+    `sfx.py`'s `ACK_MAX_S` 0.25 s ("so it never overlaps with the actual TTS
+    reply") and `ACK_PEAK` 0.18 ("below conversational TTS level ... so it
+    reads as a UI sound rather than the robot trying to talk"). The cue is a
+    UI sound by the same argument, so it takes the same two numbers -- and
+    they are asserted here rather than written in a comment, which is the
+    rule `test_the_ack_chirp_is_short_enough_never_to_overlap_a_reply`
+    already applies to the ack.
+    """
+    banks = sfxmod.SfxBanks(16000)
+    for name in ("mute_on", "mute_off"):
+        for clip in banks.banks[name]:
+            seconds = len(clip) / 2 / 16000
+            assert seconds <= sfxmod.ACK_MAX_S, f"{name} is {seconds:.3f} s"
+            peak = _peak_of(clip) / sfxmod.FULL_SCALE
+            assert peak <= sfxmod.ACK_PEAK, f"{name} is louder than the ack chirp"
+            assert peak == pytest.approx(sfxmod.MUTE_CUE_PEAK, abs=0.002)
+
+
+def test_the_mute_cue_cannot_join_the_ack_banks_identity() -> None:
+    """**THE COLLISION THE DESIGN DID NOT SEE, as a check.**
+
+    `tests/rules/test_body_sfx.py:518` identifies the ack bank by SEARCHING
+    every rendered bank for three properties -- peak 0.18 within 0.005,
+    ascending in every clip, at most `ACK_MAX_S` -- and asserts that exactly
+    ONE bank is all three, with its own docstring saying the near misses are
+    "named so a future bank cannot quietly join them". An `mute_off` rendered
+    at `ACK_PEAK` parity, ascending and under the bound, as this design first
+    specified, IS all three, and that test went red.
+
+    It was right to. The predicate is how this repo tells one sound from
+    another off the PCM, so two banks satisfying it means two sounds a
+    listener has no reliable way to tell apart -- and the ack chirp is sent
+    on every admitted turn while the mute cue reports a state. So the peak
+    moved to `MUTE_CUE_PEAK`, out of the ack's band in the same direction and
+    by the same margin as `greeting`'s 0.16, and this asserts the separation
+    from the mute cue's side rather than leaving it to the other file to
+    notice again.
+    """
+    assert abs(sfxmod.MUTE_CUE_PEAK - sfxmod.ACK_PEAK) > 0.005, (
+        "the mute cue is back inside the band the ack bank is identified by"
+    )
+    assert sfxmod.MUTE_CUE_PEAK < sfxmod.ACK_PEAK, "and quieter, not louder"
+
+
+def test_the_banks_are_reproducible_like_every_other_bank() -> None:
+    """Section 13's carried property, extended to the two new banks: the
+    render is deterministic, so two boots make the same sound."""
+    first = sfxmod.SfxBanks(16000)
+    second = sfxmod.SfxBanks(16000)
+    for name in ("mute_on", "mute_off"):
+        assert first.banks[name] == second.banks[name], name
+
+
+# -- the transition, and the boot ------------------------------------------
+
+
+def test_a_mute_frame_that_changes_the_state_plays_one_cue() -> None:
+    """The feature, through the real handler and the real frame.
+
+    Two frames, two directions, two sounds -- and the clip that reaches the
+    speaker is the one for the direction the state actually went.
+    """
+    state = frames.BodyState()
+    service = make_service(state=state)
+    banks = service.banks
+
+    push_mute(service, state, False)   # the first frame is an OBSERVATION
+    assert cued(service) == 0
+    assert service.speaker.samples_written == 0
+
+    push_mute(service, state, True)
+    assert cued(service) == 1
+    assert service.speaker.buffered_samples > 0
+    played = service.speaker.pull(service.speaker.buffered_samples)
+    assert played.startswith(banks.banks["mute_on"][0][:64])
+
+    push_mute(service, state, False)
+    assert cued(service) == 2
+    played = service.speaker.pull(service.speaker.buffered_samples)
+    assert played.startswith(banks.banks["mute_off"][0][:64])
+
+
+def test_the_first_mute_frame_after_a_boot_is_silent_either_way() -> None:
+    """THE BOOT, and it is both values, not just the one planning named.
+
+    `state.muted` is `False` at process start (`frames.py:664`), so a
+    comparison against the STATE's default is silent on a first `muted=false`
+    and chirps on a first `muted=true` -- a robot that boots into a muted
+    brain announcing a mute nobody just performed. The rule is the stronger
+    one: the first mute frame of a process is an observation, never a sound.
+    """
+    for first in (False, True):
+        state = frames.BodyState()
+        service = make_service(state=state)
+        push_mute(service, state, first)
+        assert cued(service) == 0, f"a boot into muted={first} made a sound"
+        assert service.speaker.samples_written == 0
+        # And the observation was RECORDED, so the next real change chirps.
+        push_mute(service, state, not first)
+        assert cued(service) == 1
+
+
+def _false_init_naive(first_value: bool) -> int:
+    """SEEN TO FAIL: the memory initialised `False` instead of `None`.
+
+    One character of difference from the shipped shape, and it is the
+    difference between a robot that boots quietly and one that announces a
+    mute nobody performed.
+    """
+    last = False
+    return 1 if first_value != last else 0
+
+
+def test_the_false_initialised_memory_is_seen_to_fail_on_a_muted_boot() -> None:
+    assert _false_init_naive(False) == 0, "both shapes agree on this half"
+    assert _false_init_naive(True) == 1, (
+        "the `False` memory is supposed to be wrong here; if it is not, this "
+        "test has stopped testing anything"
+    )
+    # The shipped shape, same input, through the real handler.
+    state = frames.BodyState()
+    service = make_service(state=state)
+    push_mute(service, state, True)
+    assert cued(service) == 0
+
+
+# -- THE LOAD-BEARING ONE: the reconnect re-push ---------------------------
+
+
+def _arrival_naive(pushes: list[bool]) -> int:
+    """SEEN TO FAIL: "a mute frame arrived, so make the sound".
+
+    The shape anyone writes first, and the reason the re-push is the test
+    that had to be red first. `ConvergeState.frames()` re-pushes absolute
+    state on EVERY reconnect (`brain/body/server.py:199`), so this counts one
+    cue per LAN flap.
+    """
+    return len(pushes)
+
+
+def _ts_naive(pushes: list[bool], *, frames_sent: list[dict]) -> int:
+    """SEEN TO FAIL the other way: "a frame whose `ts` I have not seen is new".
+
+    `frames.mute` emits `{"type":"mute","muted":bool}` and NOTHING else
+    (`brain/body/frames.py:105-107`), and `server.py` stamps no `ts` on the
+    way out -- so `frame.get("ts")` is `None` on every mute frame the robot
+    will ever receive. This implementation is quiet across the flaps by
+    accident and then MISSES THE REAL CHANGE, which is the half that costs
+    Ryan the feature.
+    """
+    seen: set = set()
+    cues = 0
+    for frame in frames_sent:
+        ts = frame.get("ts")
+        if ts not in seen:
+            seen.add(ts)
+            cues += 1
+    return cues
+
+
+def test_a_reconnect_re_push_is_silent_and_a_missed_change_is_not() -> None:
+    """**THE HARD REQUIREMENT.** Both halves, and both naive shapes failing.
+
+    HALF ONE. The body is up and holds `muted=true` because Ryan tapped the
+    head and the brain toggled the one mute. The LAN flaps ten times. Each
+    reconnect re-pushes absolute state (`brain/body/server.py:199-200`:
+    `frames.mute(bool(store state.mute))`), which is BYTE-IDENTICAL to the
+    frame that caused the change -- no `ts`, no source, nothing to tell them
+    apart. The body must stay silent, because nothing changed.
+
+    HALF TWO. The body is disconnected. While it is away the console unmutes,
+    and the broadcast reaches nobody. On reconnect the re-push carries
+    `muted=false` against a held `true`: the body must chirp exactly once,
+    because the state genuinely changed and this re-push is the first the
+    body hears of it. The same comparison answers both halves, which is why
+    it is a comparison and not a connect counter.
+    """
+    state = frames.BodyState()
+    service = make_service(state=state)
+
+    push_mute(service, state, False)          # boot: the observation
+    push_mute(service, state, True)           # the tap: one cue
+    assert cued(service) == 1
+
+    # HALF ONE: ten flaps, ten re-pushes of the value already held.
+    sent = []
+    for _ in range(10):
+        sent.append({"type": "mute", "muted": True})
+        push_mute(service, state, True)
+    assert cued(service) == 1, "a re-push chirped; every LAN flap is now a beep"
+    assert state.muted is True
+
+    # Both naive shapes, on exactly these ten frames.
+    assert _arrival_naive([True] * 10) == 10, (
+        "the arrival-triggered shape is supposed to chirp ten times here"
+    )
+    assert _ts_naive([True] * 10, frames_sent=sent) == 1, (
+        "the ts-triggered shape chirps once and then goes blind"
+    )
+
+    # HALF TWO: the change the body slept through.
+    missed = [{"type": "mute", "muted": False}]
+    push_mute(service, state, False)
+    assert cued(service) == 2, (
+        "the body missed the unmute while it was away and stayed silent on "
+        "the re-push that told it"
+    )
+    assert state.muted is False
+    # The ts shape is silent here -- `None` is already in its `seen` set --
+    # which is the failure that costs the feature rather than the one that
+    # costs the quiet.
+    assert _ts_naive([False], frames_sent=sent + missed) == 1, (
+        "ts-naive counted the ten flaps and the real change as one event"
+    )
+
+
+# -- the two gates ---------------------------------------------------------
+
+
+def test_the_cue_is_gated_on_beeps_like_every_other_sound() -> None:
+    """Contract 4.7 at the play site, which is where `_on_sfx` puts it too.
+
+    The cue is the FIRST sound this body makes of its own volition -- every
+    other clip is played because a brain `sfx` frame asked for it -- so the
+    `beeps` knob is the only thing standing between it and a robot the
+    console cannot silence. That makes this gate load-bearing rather than
+    tidy.
+    """
+    state = frames.BodyState()
+    service = make_service(state=state)
+    push_mute(service, state, False)
+
+    state.beeps_enabled = False
+    push_mute(service, state, True)
+    assert cued(service) == 0
+    assert service.speaker.samples_written == 0
+    assert service.snapshot()["sfx"]["mute_cue"]["suppressed_beeps"] == 1
+
+    state.beeps_enabled = True
+    push_mute(service, state, False)
+    assert cued(service) == 1
+
+
+def test_a_reply_that_is_speaking_is_not_chirped_over() -> None:
+    """The body-side twin of `tests/rules/test_body_sfx.py:604`.
+
+    The brain suppresses the ack on `reply_was_audible` and that test records
+    why it matters more here: "the shell's `_on_sfx` has NO equivalent: it
+    writes the clip straight to the speaker. This is the only guard between a
+    chirp and a reply the robot is saying out loud." The speaker does not
+    mix and does not interrupt -- one serial FIFO -- so a cue written mid
+    reply SPLICES into the sentence at whatever buffer boundary it lands on,
+    which is an arbitrary point and likely mid-word. The predicate is the one
+    the thinking loop already breaks on: `run.started and not run.ended`.
+    """
+    state = frames.BodyState()
+    service = make_service(state=state)
+    attach_socket(service, FakeSocket())
+    push_mute(service, state, False)
+
+    service.begin_speech("r1")
+    service._on_audio_start({"sample_rate": 24000})
+    run = service._current_run()
+    assert run is not None and run.started and not run.ended
+
+    push_mute(service, state, True)
+    assert cued(service) == 0, "the cue spliced into a sentence"
+    assert service.speaker.samples_written == 0
+    assert service.snapshot()["sfx"]["mute_cue"]["suppressed_speaking"] == 1
+
+    # The reply ends; the next real change is cued again.
+    run.ended = True
+    push_mute(service, state, False)
+    assert cued(service) == 1
+
+
+def test_the_memory_moves_even_when_the_cue_is_suppressed() -> None:
+    """The bug this stops is the one that would have shipped.
+
+    A memory updated only when a sound was MADE records "the last value I
+    chirped", not "the last value I observed" -- so a change suppressed by
+    beeps-off or by a speaking reply would leave the memory stale, and the
+    next re-push of the value the body already holds would chirp. The memory
+    is the body's record of what it has SEEN.
+    """
+    state = frames.BodyState()
+    service = make_service(state=state)
+    push_mute(service, state, False)
+
+    state.beeps_enabled = False
+    push_mute(service, state, True)              # suppressed, not played
+    assert cued(service) == 0
+    state.beeps_enabled = True
+
+    push_mute(service, state, True)              # the re-push of what is held
+    assert cued(service) == 0, "the suppressed change left the memory behind"
+
+    push_mute(service, state, False)             # a real change again
+    assert cued(service) == 1
+
+
+# -- the cue and the rest of the audio path --------------------------------
+
+
+def test_a_muted_body_still_plays_the_cue() -> None:
+    """Playback and the uplink share nothing the mute touches.
+
+    `MuteGate.send` is the only thing in the module that puts bytes on the
+    voice socket (`audio.py:1911-1915`, AST-enforced at one call site) and it
+    drops PCM BEFORE `send_bytes`. Capture is not stopped and playback is a
+    different object, a different thread and a different device. So the one
+    assertion that matters is both halves at once: the clip reaches the
+    speaker and nothing reaches the socket.
+    """
+    state = frames.BodyState()
+    service = make_service(state=state)
+    sock = FakeSocket()
+    attach_socket(service, sock)
+    push_mute(service, state, False)
+
+    push_mute(service, state, True)
+    assert cued(service) == 1
+    assert service.speaker.buffered_samples > 0, "a muted robot went silent on its own cue"
+
+    for _ in range(20):
+        service.gate.send(silence(512))
+    assert sock.bytes_sent == 0
+    assert service.gate.stats.dropped_muted == 20
+
+
+def test_the_cue_is_the_kind_the_run_start_flush_keeps() -> None:
+    """A one-shot cue, not filler and not speech -- `_on_sfx`'s third category.
+
+    `cue=True` so `drop_filler` keeps it (a reply starting must not delete a
+    cue that preceded it) and so no first-speech stamp is taken on a beep;
+    still dropped by `clear()`, because a barge-in clears everything.
+    """
+    state = frames.BodyState()
+    service = make_service(state=state)
+    attach_socket(service, FakeSocket())
+    push_mute(service, state, False)
+    push_mute(service, state, True)
+    queued = service.speaker.buffered_samples
+    assert queued > 0
+
+    service.begin_speech("r1")
+    service._on_audio_start({"sample_rate": 24000})
+    assert service.speaker.buffered_samples == queued, "the reply deleted the cue"
+    assert service.filler_samples_flushed == 0
+    service.speaker.pull(queued)
+    assert service.speaker.first_speech_out is None, "a beep was stamped as the reply"
+
+    service.speaker.write(silence(800), cue=True)
+    service.speaker.clear()
+    assert service.speaker.buffered_samples == 0
+
+
+def test_the_cue_is_written_off_the_link_thread() -> None:
+    """`handle` returns without touching the device.
+
+    The frame handler runs on the one thread that reads the brain socket
+    (`link.py:288-312`), and `speaker.write` blocks above the high-water mark.
+    So the write goes through `_spawn` -- the module's only `threading.Thread`
+    construction, which is itself AST-enforced -- exactly as `_on_sfx`'s
+    one-shot does.
+    """
+    state = frames.BodyState()
+    service = make_service(state=state)
+    push_mute(service, state, False)
+
+    # Recorded at `_spawn` and not by looking for a live thread afterwards:
+    # `_tracked` discards the thread the moment the target returns, so a clip
+    # this short is usually gone before the assertion runs and the test would
+    # pass or fail on scheduling. The route is the property; the thread is an
+    # implementation of it.
+    spawned: list[str] = []
+    real_spawn = service._spawn
+    service._spawn = lambda name, target: (spawned.append(name), real_spawn(name, target))[1]
+
+    frame = {"type": "mute", "muted": True}
+    frames.apply(state, frame)
+    service.handle(frame)
+    assert spawned == ["body-sfx"], "the cue was written on the link's own thread"
+
+    for thread in list(service._threads):
+        thread.join(timeout=2.0)
+    assert cued(service) == 1
+    assert service.speaker.samples_written > 0
+
+
+def test_the_three_counters_are_on_the_status_surface() -> None:
+    """ZERO IS A REAL READING, so this drives each one off zero.
+
+    The counters are the only evidence the sound happened: the brain's ledger
+    records the mute and the gesture, and nothing on the wire records the
+    cue.
+    """
+    state = frames.BodyState()
+    service = make_service(state=state)
+    snap = service.snapshot()["sfx"]["mute_cue"]
+    assert snap == {"played": 0, "suppressed_speaking": 0, "suppressed_beeps": 0}
+
+    push_mute(service, state, False)
+    push_mute(service, state, True)
+    state.beeps_enabled = False
+    push_mute(service, state, False)
+    state.beeps_enabled = True
+    attach_socket(service, FakeSocket())
+    service.begin_speech("r1")
+    service._on_audio_start({"sample_rate": 24000})
+    push_mute(service, state, True)
+
+    assert service.snapshot()["sfx"]["mute_cue"] == {
+        "played": 1,
+        "suppressed_speaking": 1,
+        "suppressed_beeps": 1,
+    }

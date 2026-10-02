@@ -262,6 +262,21 @@ The echo check itself:
 All four are **`multiprocessing.Value` slots created in the main process before spawn, not
 commands** — so they survive a subprocess crash and respawn.
 
+> **Where the new app has diverged on `mute`, dated 2026-10-01 (body 0.8.6).** Two
+> differences, both deliberate, recorded here because this section is what a porter reads
+> about `mute` and the rows below are the OLD app's and stay as they are. (1) In the new app
+> `mute` **does** stop audio leaving the robot: `MuteGate.send` is the one binary send path
+> and it drops PCM before `send_bytes`, which is section 20.1's fix. (2) **A mute change now
+> makes a sound**, which the old app never did: on Ryan's ruling "the double tap action should
+> make a sound", the body plays one short cue from its own banks when the `mute` frame carries
+> a value different from the one it already holds (`shell/audio.py`'s `_on_mute_cue`). It is
+> keyed on the STATE CHANGE and not on the tap, so a tap the brain did not act on is silent
+> and a console mute chirps too; it is gated on `beeps` like every other sound; it is
+> suppressed while a reply is audible; and the first mute frame of a process is an
+> observation, never a sound, because the brain re-pushes `mute` as absolute state on every
+> reconnect. **This is the first sound the body makes of its own volition** — every other clip
+> it plays was asked for by a brain `sfx` frame.
+
 | rule or constant | value | source | reason (quoted, dated) | port note |
 |---|---|---|---|---|
 | `mute` frame | `{"type":"mute","muted":bool}` → `on_mute` → `AudioBridge.set_mic_muted` → `_mic_muted_flag` (`"b"`, default `0`, `lock=False`) | `brain_bridge.py:292-302`; `audio_bridge.py:254-258`, `171` | "pushed on toggle + on every connect so state converges across robot/brain restarts). Side-channel — sync, guarded, never part of the speech path." (`brain_bridge.py:293-295`) | **carry the push-on-connect convergence rule** — it is what makes a frame-driven toggle safe across restarts |
@@ -278,6 +293,15 @@ commands** — so they survive a subprocess crash and respawn.
 **Correcting the brief's premise:** there are no audio files. Every sound the body makes that
 is not TTS is **synthesised in numpy at subprocess start**, except the tool chirp, which is a
 recording **embedded as a base64 string literal in the .py**.
+
+> **The new app's bank list, dated 2026-10-01 (body 0.8.6).** `shell/sfx.py` renders **eleven**
+> banks in stdlib `math`/`array` (no numpy on the Pi), ten synthesised and one — `tool` — the
+> old app's recording ported whole in task 77. Nine until 0.8.6; `mute_on` and `mute_off` are
+> the two new ones and the only pair the brain never sends (see section 12's addendum). Their
+> peak is **not** the ack chirp's 0.18: at parity the ascending `mute_off` satisfied all three
+> properties `tests/rules/test_body_sfx.py` uses to identify the ack bank off the PCM, so two
+> banks would have been indistinguishable by the only check that tells them apart; 0.16 puts
+> the pair outside that band, as `greeting` already is.
 
 | rule or constant | value | source | reason (quoted, dated) | port note |
 |---|---|---|---|---|

@@ -2572,6 +2572,18 @@ class AudioService:
         self.sfx_played = 0
         self.sfx_dropped_beeps = 0
         self.sfx_dropped_unknown = 0
+        #: BODY 0.8.6, and the whole of the mute cue's state. `None` means this
+        #: process has not been told what the mute is yet, and that is the
+        #: distinction the cue turns on: THE FIRST MUTE FRAME OF A PROCESS IS
+        #: AN OBSERVATION, NEVER A SOUND. A `bool` here could not say that --
+        #: `state.muted` is already `False` before any frame arrives
+        #: (`frames.py`'s `BodyState`), so a body that booted into a muted
+        #: brain would announce a mute nobody had just performed. See
+        #: `_on_mute_cue`, which is the only reader and the only writer.
+        self._mute_cue_seen: bool | None = None
+        self.mute_cue_played = 0
+        self.mute_cue_suppressed_speaking = 0
+        self.mute_cue_suppressed_beeps = 0
         #: Task 40. How many filler flushes this process has done and how many
         #: samples went with them -- the counter that makes the user's felt
         #: 2.5 s a number instead of a complaint.
@@ -3739,6 +3751,11 @@ class AudioService:
         kind = frame.get("type")
         if kind == "sfx":
             self._on_sfx(frame)
+        elif kind == "mute":
+            # Contract 4.7's other half, and body 0.8.6's only new arm. Takes
+            # no argument on purpose: everything it needs is the state
+            # `frames.apply` has already written.
+            self._on_mute_cue()
         elif kind == "volume":
             # Contract 4.14. Read from the STATE and not from the frame, for
             # the reason this docstring gives: `frames.apply` is the only
@@ -3887,6 +3904,87 @@ class AudioService:
             self._sfx_stop.pop(bank, None)
 
         self._spawn("body-sfx-loop", _loop)
+
+    def _on_mute_cue(self) -> None:
+        """One sound when the mute STATE CHANGES. Body 0.8.6.
+
+        RYAN'S RULING, 2026-10-01, in his words: "the double tap action should
+        make a sound". What is built is a sound on the state CHANGE and not on
+        the tap, and the difference is the design rather than a detail: this
+        body never sees a tap. It reports raw `touch` edges and judges nothing
+        (`_is_muted`, below, carries that decision and its reasons). So a tap
+        the brain detected and did not act on stays silent, and a mute from
+        the console chirps too -- `frames.mute` carries neither a source nor a
+        `ts`, so this body could not tell the two apart if it wanted to. One
+        mechanism, one sound.
+
+        THE STATE IS READ, NEVER THE FRAME, for `handle`'s `volume` reason:
+        `frames.apply` is the only reader of the wire and the only writer of
+        `BodyState`. It has already assigned by the time this runs, and it
+        assigns UNCONDITIONALLY, so the old value is gone and the comparison
+        has to be against a memory of this module's own. That memory is
+        `_mute_cue_seen`, and it is `bool | None`:
+
+        THE FIRST MUTE FRAME OF A PROCESS IS AN OBSERVATION, NEVER A SOUND.
+
+        AND A RE-PUSH MUST BE SILENT, which is the requirement that shaped
+        everything above. The brain re-pushes `mute` as absolute state on
+        EVERY reconnect (contract 2.1, `ConvergeState.frames()`), so a cue
+        triggered by a frame ARRIVING would chirp on every LAN flap, and the
+        re-push is byte-identical to the frame that caused the change -- there
+        is no `ts` on it and no source, so nothing but the value can tell
+        them apart. The comparison is what makes one rule right in both
+        directions: a re-push carries the value already held and says nothing,
+        while a change the body slept through carries a different one and is
+        cued once, because for this body that re-push IS the change.
+
+        THE MEMORY MOVES ON EVERY FRAME, played or not. It records what this
+        body has SEEN, not what it last played: a memory that only moved when
+        the speaker did would leave a suppressed change behind it and then
+        chirp on the next re-push of a value already held.
+        """
+        muted = bool(self.state.muted)
+        previous, self._mute_cue_seen = self._mute_cue_seen, muted
+        if previous is None or previous == muted:
+            return
+        if not self.state.beeps_enabled:
+            # Contract 4.7 at the play site, exactly where `_on_sfx` puts it,
+            # and load-bearing here for a reason it is not there: this cue is
+            # the first sound this body makes of its OWN volition -- every
+            # other clip is played because a brain `sfx` frame asked for it --
+            # so the `beeps` knob is the only thing between it and a robot the
+            # console cannot silence.
+            self.mute_cue_suppressed_beeps += 1
+            return
+        run = self._current_run()
+        if run is not None and run.started and not run.ended:
+            # The predicate `_start_thinking_loop`'s loop breaks on, for the
+            # same reason: the speaker does not MIX and does not interrupt --
+            # one serial FIFO (`SpeakerBuffer._pending`) -- so a clip written
+            # now is spliced into the sentence at whatever buffer boundary it
+            # lands on, which is an arbitrary point and most likely mid-word.
+            # The brain suppresses its own ack on the same ground ("no chirp
+            # piled on top of a just-cleared speaker"). THE COST IS NAMED: a
+            # state change while the robot is talking makes no sound, and this
+            # counter is what says how often that happens.
+            self.mute_cue_suppressed_speaking += 1
+            return
+        clip = self.banks.pick(
+            sfxmod.MUTE_ON_BANK if muted else sfxmod.MUTE_OFF_BANK
+        )
+        if not clip:
+            # 19.5's rule at this play site too: an absent bank is silence,
+            # never a raise, and this one is called from the thread that reads
+            # the brain socket.
+            return
+        self.mute_cue_played += 1
+        # `cue=True` and off this thread, both for `_on_sfx`'s reasons: the
+        # one-shot category survives the run-start flush and stamps nothing as
+        # the reply, and `write` blocks above the high-water mark, which must
+        # never happen on the thread that reads the brain socket.
+        self._spawn(
+            "body-sfx", lambda: self.speaker.write(clip, timeout=1.0, cue=True)
+        )
 
     def _is_muted(self) -> bool:
         """The brain's mute, read. THE BODY HOLDS NO MUTE OPINION OF ITS OWN.
@@ -4110,6 +4208,17 @@ class AudioService:
                 "dropped_beeps_off": self.sfx_dropped_beeps,
                 "dropped_unknown_bank": self.sfx_dropped_unknown,
                 "beeps_enabled": self.state.beeps_enabled,
+                # BODY 0.8.6. The ONLY evidence the mute cue happened: the
+                # brain's ledger records the mute and the gesture that asked
+                # for it, and nothing on the wire records the sound. The two
+                # suppressions are here beside the plays because a cue that
+                # never fires and a cue that fires and is suppressed look the
+                # same from the room.
+                "mute_cue": {
+                    "played": self.mute_cue_played,
+                    "suppressed_speaking": self.mute_cue_suppressed_speaking,
+                    "suppressed_beeps": self.mute_cue_suppressed_beeps,
+                },
             },
             "doa": {
                 "present": self.doa is not None,

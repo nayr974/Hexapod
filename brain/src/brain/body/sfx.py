@@ -139,7 +139,7 @@ THE ACK BANK IS `ack`, AND THAT IS PROVEN ON THE RENDERED BYTES
   every clip (C5->G5, A4->E5, a 500->800 Hz sweep), and every clip at most
   180 ms.
 
-  Decoding all nine of the shell's rendered banks and measuring them, `ack` is
+  Decoding all eleven of the shell's rendered banks and measuring them, `ack` is
   the ONLY bank that is all three -- 0.180 peak, 0.180 s, and a second half
   higher in pitch than the first (511->878, 544->989, 478->833 Hz). The one
   other ascending bank, `greeting`, renders at 0.360 s (over `ACK_MAX_S`) and

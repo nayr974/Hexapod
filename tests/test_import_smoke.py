@@ -25,9 +25,13 @@ import pytest
 # INSTALLED as a wheel rather than run from the tree: the robot reports it on
 # GET /status, and that is how a window knows which bytes it is measuring.
 # 0.1.0 slice 1 -> 0.2.0 the camera -> 0.2.1 the action-signal pull fix.
+# 0.8.5 the accelerometer-corroborated head tap -> 0.8.6 the mute cue
+# (2026-10-02). 0.8.6 went red here first, exactly as the line below
+# predicts: the bump was made in body/__init__.py and body/pyproject.toml
+# and not here. THREE places, and this is the one that notices.
 # It went red between Part C and Part E because the bump was made here and
 # not there; that is the whole point of pinning it.
-VERSIONS = {"brain": "0.0.0", "mind": "0.0.0", "perception": "0.0.0", "body": "0.8.5"}
+VERSIONS = {"brain": "0.0.0", "mind": "0.0.0", "perception": "0.0.0", "body": "0.8.6"}
 PACKAGES = list(VERSIONS)
 
 
