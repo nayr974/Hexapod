@@ -100,6 +100,24 @@ the 20 with-person frames are collected during his next presence, the same
 window as A1/A2's two hours. gx10-2 stands the harness up now and receives the
 halves as they exist.
 
+## Part A.2: the enter loop and the demotion (2026-10-02 07:12Z; gx10-1, read-only, before Part B)
+
+Observed on Ryan's return (06:43:40Z): about 44 `person.enter` rows for
+`id:Ryan` in 26 minutes against two leaves; six non-Ryan keys entering (`tr:*`
+x5, `anon:5d0daa`), the 09-28 tombstone shape entering as people; and the
+roster holding him as `anon:450ed9`, `identity: null`, the same pid the A4
+flips name as Ryan. A known person demoted to anonymous is the name-ask from
+the other side and the strongest lead for his report. Read, per day for the
+last seven days and bounded by perception's own boots (`tick_started`): enters
+per present hour on `id:Ryan`; `tr:` and `anon:` enters; identity losses
+(the roster's `identity` going from Ryan to null for a pid, from `room_now`
+snapshots or the ledger's key-migration rows, census first). The question is
+whether this is NEW with the 23:06:50Z perception boot (A4's emitter and E.9
+went live together) or standing since 09-28's landing, and the answer decides
+whether Part B proceeds on this tree or a perception regression is chased
+first (results 113's rules; the golden replays as the instrument). Counts
+with queries; keys by prefix, never listed beyond the prefix.
+
 ## Part B: the design, built in a worktree, landed in its own restart
 
 The rule to implement, scoped by Part A's mechanism: a presence wake runs the
