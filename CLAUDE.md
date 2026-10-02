@@ -2649,6 +2649,14 @@ other worker's box; a brief names the box it is for.
   recomputation of a value the writer derives from the same fields in one
   tick) is named and left alive, never closed with a fixture row no writer
   produces, which would be the invented-shape fault from the write side.
+  And a scheduler DOUBLE missing one keyword of the real `add_job` (`delay_s`)
+  sent nine registrations into `attach`'s except and made the job count come
+  out wrong (task 136 D2, gx10-2, 2026-10-02): the stub lesson in a
+  scheduler's clothing; a double of a registry mirrors the real signature or
+  the test counts what the except swallowed. And the knob-OFF arm of a knob
+  that changes job registration is a TEST asserting the difference between
+  the arms (the 21 jobs registered exactly as today with the knob off), never
+  an assumed no-op (task 84 B's reason).
   And a hand-written STUB of a writer's type is the fixture rule's fault
   in a class: on 2026-09-27 one field added to `Match` raised AttributeError
   in seven test files and a bench harness, each carrying its own stand-in
