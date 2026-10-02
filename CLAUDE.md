@@ -2412,9 +2412,16 @@ other worker's box; a brief names the box it is for.
   `docs/results/130-phase-a-arming.md`'s flake tally with its receipt, so the
   rate is measured (1 in 2 in-tree, 0 in 22 isolated as of 10:00Z) and not
   remembered; at two events in any four receipts the replay arm gains a
-  box-state precondition (a MemAvailable floor read at the child's start)
-  rather than more tolerance. A receipt can be green and carry a recorded
-  box-condition event; that is the honest shape. And the live
+  box-state precondition on THE QUANTITY MEASURED TO MOVE, never on one
+  assumed: the first draft said a MemAvailable floor, and the 1 Hz record of
+  the next failure (10:13Z, both children SIGSEGV 139, `Failed to retain CUDA
+  primary context`) read 13.8 GB available and pressure 0.00 at the children's
+  start, the pressure rising to 0.72 only AFTER they died; a floor on host
+  memory would have passed, the children would have died anyway, and the
+  gate would have reported safety. The cause is a GPU-context question, not
+  host memory, and is not known. A receipt can be green and carry a recorded
+  box-condition event; that is the honest shape. A SIGSEGV is never
+  re-run: the rule's second condition exists for it. And the live
   perception log is a FILE (`perception.service:243-244`,
   `StandardOutput=append:%h/.local/state/hexapod/log/perception.log`, 212 MB
   and 289,017 lines on 2026-10-02), not journald: `journalctl --user -u
