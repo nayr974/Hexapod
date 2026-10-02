@@ -47,7 +47,12 @@ import logging
 from collections.abc import Mapping
 from typing import Any
 
-from ..row_keys import MARKS_TRANSCRIPT_CHARS, MARKS_TRANSCRIPT_WORDS, TURN_MARKS_EVENT
+from ..row_keys import (
+    MARKS_TRANSCRIPT_CHARS,
+    MARKS_TRANSCRIPT_WORDS,
+    PLAYED_MS_PI,
+    TURN_MARKS_EVENT,
+)
 from .heard import NOTHING, Listening
 
 log = logging.getLogger(__name__)
@@ -327,6 +332,7 @@ def build_aborted_row(
     client_msg_id: str | None = None,
     gate: str | None = None,
     listening: Listening | None = None,
+    played_ms_pi: float | None = None,
 ) -> dict[str, Any]:
     """The `json` payload of one `run_aborted` row. Pure.
 
@@ -361,6 +367,52 @@ def build_aborted_row(
     question) against room conversation. `self_audible IS NULL` is an abort
     with no utterance behind it at all, which is neither of the three and was
     invisible before.
+
+    ------------------------------------------------------------------
+    `played_ms_pi` -- TASK 135 PART B, results 118 8.5
+    ------------------------------------------------------------------
+
+    **THE DEFECT.** This row's answer to "did the robot finish saying it" was
+    read off `speaking_audio_ms`, and results 118 8.5 found it reading `0`
+    while **0.32 s was audible**: 0.64 s synthesised, `cleared_samples: 5120`
+    at 16 kHz discarded, and the published figure built by subtracting a
+    DISCARD counter from the synthesis length. A discard counter is not a
+    playback counter, and `buffered_max` is a high-water mark rather than a
+    total, so neither number the row carried could answer the question. The
+    witness who could was in the room: Ryan heard the speech.
+
+    **THE FIX IS A DIFFERENT SOURCE, NOT A DIFFERENT SUM.** `played_ms_pi` is
+    the Pi's own `played_s` for this run (`samples_out / device_rate`, body
+    0.8.7, `body/src/body/frames.py:543`), and the name says so, because this
+    row now carries three true quantities that a hurried reader will mistake
+    for each other:
+
+      * `speaking_audio_ms` -- PCM this process handed the speaking socket,
+        "what the Pi COULD have played" (`heard.Speaking`, ruling 4), and
+        `None` when the socket was not playing at the abort's instant.
+      * `speaking_elapsed_ms` -- wall clock since `audio.start`.
+      * `played_ms_pi` -- what the DEVICE was given, measured on the Pi
+        against its own rate.
+
+    `speaking_audio_ms` KEEPS ITS MEANING AND ITS SPELLING. It is not
+    repaired, renamed or removed: every row written before today means the
+    gateway's count by it, `bench/83/gx10-1/in-flight.md` derives the
+    in-flight lead from `speaking_audio_ms - speaking_elapsed_ms`, and a
+    field that quietly changes source under one name is the "instrument
+    arriving" fault CLAUDE.md names three times. What changes is which field
+    answers the question.
+
+    **`None`, NEVER `0`.** An abort with no `speaker_report` for its run has
+    not been measured, and a `0` would say nothing reached the room -- three
+    zeros meaning "not measured" is a recorded fault of this repo and this is
+    the row it was recorded on. `brain/turn/played.py` names the cases that
+    legitimately read `None`, of which one is common at a barge: `chat.abort`
+    and the cancelled `speaker_report` are two frames, and `_record_aborted`
+    runs inside `_finalize` before the second can land. **THE UNTIDY CASE IS
+    THE ONE THIS FIELD EXISTS FOR** -- an abort AFTER the audio finished,
+    where `cleared_samples` reads 0 exactly as it does for an abort at the
+    first word (`body/src/body/frames.py:513-517` says so at the emitter) and
+    `played_ms_pi` reads the full length.
     """
     row: dict[str, Any] = {
         "event": ABORTED_EVENT,
@@ -378,6 +430,12 @@ def build_aborted_row(
         "via": via,
         "client_msg_id": client_msg_id,
         "gate": gate or None,
+        #: TASK 135 PART B. Present on EVERY aborted row, `None` when the
+        #: body reported no playback for this run. Written here rather than
+        #: inside `Listening` because its source is the BODY socket's
+        #: `speaker_report`, not the speaking socket's probe, and a field's
+        #: home is its writer.
+        PLAYED_MS_PI: None if played_ms_pi is None else round(float(played_ms_pi), 1),
     }
     # Beside `why`, never inside it: `why` and every field above keep the
     # exact shape and meaning they had this morning, and a reader of the

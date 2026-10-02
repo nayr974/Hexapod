@@ -3495,10 +3495,23 @@ VIEWS.push({ id: "speech", mode: "home", nav: false, label: "Speech", render(roo
       "A reply marked [not spoken: …] was never heard and [cut off: …] was heard only in part. " +
       "Repetition here may be the robot's own replies being cut off and retried, not the person " +
       "repeating themselves."));
+    // TASK 135 PART B. The BLANK is the point of the new column, so it is
+    // explained where it is read: results 118 8.5 published 0.32 s of audible
+    // speech as a zero, because the figure came from a DISCARD counter
+    // (cleared_samples) subtracted from the synthesis length. A dash here is
+    // "not measured" and never "nothing reached the room".
+    body.appendChild(el("p", { class: "note" },
+      "\u201cplayed (pi)\u201d is the Pi speaker's own figure for what reached the room, from " +
+      "its speaker_report. A dash means the body reported no playback for that run \u2014 an " +
+      "older body, a reply that never spoke, or a report that had not arrived when the row was " +
+      "written \u2014 and it is not a zero: 0 ms would mean nothing was audible. \u201cms\u201d " +
+      "beside it is the gateway's own spoken_ms, which is what was SENT rather than what was " +
+      "heard, and the two disagreeing is the finding, not an error."));
     (r.sessions || []).forEach(sess => {
       body.appendChild(el("h3", null, sess.session_id + " — " + sess.heard + " of " +
         sess.attempted + " replies heard"));
-      body.appendChild(table(["at", "who", "said", "outcome", "ms", "chunks"], sess.turns || [],
+      body.appendChild(table(["at", "who", "said", "outcome", "played (pi)", "ms", "chunks"],
+        sess.turns || [],
         (turn, col) => {
           if (col === "said") return el("td", { class: "wrap" }, (turn.text || ""),
             turn.mark ? el("span", { class: "dim2" }, turn.mark) : null);
@@ -3506,6 +3519,15 @@ VIEWS.push({ id: "speech", mode: "home", nav: false, label: "Speech", render(roo
           if (col === "outcome") return el("td", null, turn.speech_outcome
             ? badge(turn.speech_outcome, turn.speech_outcome === "spoken" ? "ok"
                 : (turn.speech_outcome === "cut" ? "warn" : "bad")) : el("span", { class: "dim2" }, "-"));
+          // TASK 135 PART B, BESIDE `speech_outcome` AS THE BRIEF ASKS. The
+          // null test is `== null`, which catches undefined too and does NOT
+          // catch 0: `num()` and a truthiness test would both render a
+          // measured zero as a dash, and telling those two apart is the whole
+          // reason the field exists.
+          if (col === "played (pi)") return el("td", { class: "mono" },
+            turn.played_ms_pi == null
+              ? el("span", { class: "dim2", title: "no speaker_report for this run" }, "-")
+              : turn.played_ms_pi + " ms");
           if (col === "ms") return el("td", { class: "mono" }, num(turn.spoken_ms));
           if (col === "chunks") return el("td", { class: "mono" }, num(turn.chunks));
           return el("td", { class: "mono dim" }, (turn.at || "").slice(11, 19));

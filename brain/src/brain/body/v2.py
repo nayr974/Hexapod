@@ -50,6 +50,7 @@ WHY THE TIMESTAMP HAS ITS OWN FUNCTION
 from __future__ import annotations
 
 import datetime as _dt
+import math
 import pathlib
 from typing import Any, NamedTuple
 
@@ -883,6 +884,23 @@ def parse(frame: Any) -> Inbound | None:
                 "behind_ms": _float_or(frame.get("behind_ms"), 0.0),
                 "device_rate": _int_or(frame.get("device_rate")),
                 "end_reason": reason if reason in SPEAKER_END_REASONS else None,
+                # TASK 135 PART B. body 0.8.7's two fields (task 134 item 3),
+                # and the ONLY two on this frame that are NOT coerced to zero:
+                # `_number_or_none`, never `_int_or`/`_float_or`, because these
+                # answer "what reached the room" and a zero is an answer to
+                # that question. An older body sends neither and the brain
+                # must read `None` -- results 118 8.5 published 0 against
+                # 0.32 s of speech Ryan had heard, and `samples_out` is the
+                # one field on the row that measures what the DEVICE was
+                # given (`body/src/body/frames.py:502-517`).
+                #
+                # `played_s` is taken as the body computed it and not
+                # re-derived from `samples_out / device_rate`: the division is
+                # done once, on the frame, against the device's own rate
+                # (`frames.py:543`), and a second definition here is how the
+                # gateway's 24 kHz gets into a figure about a 16 kHz device.
+                "samples_out": _count_or_none(frame.get("samples_out")),
+                "played_s": _number_or_none(frame.get("played_s")),
             },
         )
     if kind == "sensors":
@@ -941,6 +959,45 @@ def _int_or(value: Any, default: int = 0) -> int:
         return int(value)
     except (TypeError, ValueError):
         return default
+
+
+def _number_or_none(value: Any) -> float | None:
+    """A finite, non-negative number, or `None`. **NEVER a zero default.**
+
+    TASK 135 PART B. `_int_or` and `_float_or` above are right for contract
+    3.11's COUNTS, where a missing field and a zero mean the same thing ("no
+    underrun of that kind"). They are wrong for the two fields body 0.8.7
+    added, because `played_s` answers "what reached the room": `0.0` says
+    nothing was audible, which is a measurement, and a body before 0.8.7 (or
+    the 0.8.2 rollback) sends no such field at all, which is not. Results 118
+    8.5 is the fault in full -- a figure of 0 published beside speech Ryan had
+    heard -- and three zeros meaning "not measured" is a recorded fault of
+    this repo in its own right.
+
+    A bool is refused because a bool is an `int` in Python and is not a count
+    of samples; a negative is refused because the body sends these as deltas
+    against the reply's `start_mark` and a negative delta is a broken counter
+    rather than a duration; a NaN or an infinity is refused for the same
+    reason `_int_or` refuses a list -- a record is never worth the socket, and
+    an unreadable answer must not be read as the good one.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    out = float(value)
+    if not math.isfinite(out) or out < 0.0:
+        return None
+    return out
+
+
+def _count_or_none(value: Any) -> int | None:
+    """`_number_or_none` for a SAMPLE COUNT: an `int`, or `None`.
+
+    Separate from `_number_or_none` only so the row carries `8192` and not
+    `8192.0` for a count of samples -- the type a reader of the column will
+    aggregate. The refusals are the same and live in one place.
+    """
+    out = _number_or_none(value)
+    return None if out is None else int(out)
 
 
 def _fault(value: Any) -> str:

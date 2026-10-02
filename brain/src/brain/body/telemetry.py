@@ -101,6 +101,7 @@ from ..row_keys import (
     POSE_TS,
     POSE_YAW_DEG,
 )
+from ..turn.played import PLAYED
 
 log = logging.getLogger(__name__)
 
@@ -320,6 +321,13 @@ class BodyTelemetry:
         bound.
         """
         self.speaker_reports += 1
+        # TASK 135 PART B, AND IT IS BEFORE THE ROW DELIBERATELY. The registry
+        # is what `run_aborted` and `turn_marks` read, and a store write that
+        # raises must not cost the figure: `_append` is wrapped by the caller,
+        # not here, so an ordering that wrote the row first would lose the
+        # number on exactly the box whose store is unhappy. `PLAYED.note`
+        # cannot raise on a bad frame -- it drops what it cannot read.
+        PLAYED.note(data.get("run_id"), data.get("played_s"))
         self._append({
             EVENT: BODY_SPEAKER_EVENT,
             "session_id": session_id,
@@ -336,6 +344,19 @@ class BodyTelemetry:
             "behind_ms": data.get("behind_ms"),
             "device_rate": data.get("device_rate"),
             "end_reason": data.get("end_reason"),
+            # TASK 135 PART B. **THE WHITELIST IS THE FAULT THIS CLOSES.**
+            # This row was read through fifteen names on 2026-10-02 and
+            # `samples_out` -- the one field on the frame that measures
+            # PLAYBACK -- was not among them, so "did the robot finish saying
+            # it" was answered from `cleared_samples`, a DISCARD counter,
+            # subtracted from the synthesis length (results 118 8.1a/8.5,
+            # retracted). The two fields body 0.8.7 sends are carried here
+            # under the body's own spellings. `None` on an older body, which
+            # `brain/body/v2.py:_number_or_none` keeps `None` rather than
+            # coercing to 0: a row that said 0 here would say the reply was
+            # inaudible.
+            "samples_out": data.get("samples_out"),
+            "played_s": data.get("played_s"),
         })
 
     def sensors(self, data: dict[str, Any], *, session_id: str = "") -> None:

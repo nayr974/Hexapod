@@ -79,6 +79,7 @@ __all__ = [
     "SPEAKING_STATE_KEY",
     "SPEAKING_VERSION",
     "SPEAKING_WRITTEN_WALL",
+    "PLAYED_MS_PI",
     "SEV_ABORTED",
     "SEV_HELD",
     "APP_RESTART_REQUESTED",
@@ -680,6 +681,34 @@ SPEAKING_KEYS: frozenset[str] = frozenset({
     SPEAKING_PID, SPEAKING_WRITTEN_WALL, SPEAKING_DEADLINE_WALL,
     SPEAKING_SESSION_ID, SPEAKING_RUN_ID,
 })
+
+
+# =====================================================================
+# `played_ms_pi` -- TASK 135 PART B: WHAT REACHED THE ROOM
+# =====================================================================
+
+#: HOW LONG THE PI'S SPEAKER ACTUALLY PLAYED, in milliseconds, from the body's
+#: own `played_s` on `speaker_report` (body 0.8.7, task 134 item 3,
+#: `body/src/body/frames.py:543`). It is on the brain's `turn_marks` and
+#: `run_aborted` rows.
+#:
+#: WHY IT IS DECLARED IN THIS MODULE, WHICH HAS NO READER FOR IT TODAY.
+#: `brain/row_keys.py` and this file are deliberate duplicates held equal by
+#: `tests/rules/test_row_keys.py::test_the_two_keys_modules_agree`, and task
+#: 132 is why the pair is written in one commit: a key added to one module
+#: alone was **8 anchored FAILED** in a file the change never touched, with
+#: lint and the change's own tests green throughout, visible only to the whole
+#: tree. So the declaration lands on both sides at once, and the one that has
+#: no consumer yet says so rather than leaving its absence to be discovered by
+#: the next key.
+#:
+#: **`None`, NEVER `0`.** A run with no `speaker_report` has not been
+#: measured; `0` would say nothing reached the room. Results 118 8.5 published
+#: a 0 against 0.32 s of speech Ryan had heard, the figure having been built
+#: from `cleared_samples` -- a DISCARD counter -- subtracted from the
+#: synthesis length. `brain/turn/played.py` names the cases that legitimately
+#: read `None`.
+PLAYED_MS_PI = "played_ms_pi"
 
 
 # =====================================================================

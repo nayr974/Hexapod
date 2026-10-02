@@ -71,6 +71,7 @@ from ..row_keys import (
     MARKS_STREAMING_CHARS,
     MARKS_STT_SOURCE,
     MARKS_TEXTS_DIFFER,
+    PLAYED_MS_PI,
     TURN_MARKS_EVENT,
 )
 
@@ -328,12 +329,23 @@ def build_turn_marks_row(
     heard: Mapping[str, Any] | None = None,
     speech_end_key: float | str | None = None,
     stt_source: Mapping[str, Any] | None = None,
+    played_ms_pi: float | None = None,
 ) -> dict[str, Any]:
     """The `json` payload of one `turn_marks` row. Pure, so the test is cheap.
 
     `now_monotonic` and `now_wall` are the same instant on the two clocks; they
     are what turns a monotonic mark into the wall-clock `anchor_ts` that joins
     this row to the robot's journal.
+
+    `played_ms_pi` (task 135 Part B) is the Pi's own `played_s` for this
+    reply's run, in milliseconds, and it belongs on THIS row because this is
+    the row that already carries `pcm_seconds` -- what the gateway SENT.
+    Sent against played, side by side, is the pair results 118 8.5 could not
+    make: the figure it published as "reached the room" was `cleared_samples`,
+    a DISCARD counter, subtracted from the synthesis length. **`None` is not
+    zero**: a reply whose `speaker_report` never arrived has not been
+    measured, and the caller passes `turn/played.PLAYED.peek(run_id)`, which
+    answers for the run or answers `None`.
     """
     present = {name: float(marks[name]) for name in MARK_NAMES if name in marks}
     # TASK 95 (2026-09-25): `first_heard` IS NEVER AN ANCHOR, INCLUDING THE
@@ -387,6 +399,14 @@ def build_turn_marks_row(
         "pcm_bytes": int(pcm_bytes),
         "pcm_seconds": round(pcm_bytes / (2.0 * sample_rate), 3) if sample_rate else None,
         "sample_rate": int(sample_rate),
+        # TASK 135 PART B: THE OTHER END OF `pcm_seconds`. That number is what
+        # the gateway handed the socket at 24 kHz -- "what the Pi could have
+        # played" -- and this one is what the Pi's DEVICE was given, measured
+        # on the Pi against its own rate. Present on every row and `None`
+        # whenever the body reported no playback for this run, for the reason
+        # `MARKS_MIC` is: a key that appears and disappears makes every reader
+        # write a branch, and a 0 here would say the reply was inaudible.
+        PLAYED_MS_PI: None if played_ms_pi is None else round(float(played_ms_pi), 1),
         # TASK 39 PART E: THE OTHER DIRECTION, ON THE SAME ROW. The three keys
         # above are the SPEAKER -- "the PCM seconds sent to the Pi ... which is
         # what the Pi could have played" (ruling 4) -- at the TTS engine's

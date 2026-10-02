@@ -30,7 +30,12 @@ from collections.abc import Mapping
 from typing import Any
 
 from ..mind_loop.presence import WAKE_EVENT
-from ..row_keys import SPEECH_CHUNKS, SPEECH_OUTCOME, SPEECH_SPOKEN_MS
+from ..row_keys import (
+    PLAYED_MS_PI,
+    SPEECH_CHUNKS,
+    SPEECH_OUTCOME,
+    SPEECH_SPOKEN_MS,
+)
 from ..turn import why as _why
 
 log = logging.getLogger("brain.console.mind")
@@ -64,6 +69,10 @@ _OUTCOMES = ("spoken", "cut", "cancelled", "silent")
 #: (`brain/turn/why.py`).
 NULL_RUN_SOURCE = _why.LEDGER_SOURCE
 NULL_RUN_EVENT = _why.NULL_RUN_EVENT
+#: TASK 135 PART B. The two events of that same source that carry
+#: `played_ms_pi`: the per-reply summary and the abort. Imported, never
+#: re-spelled, for `NULL_RUN_EVENT`'s reason.
+PLAYED_EVENTS = (_why.TURN_MARKS_EVENT, _why.ABORTED_EVENT)
 #: How many of that day's `source='gateway'` rows the speech page reads. The
 #: source also carries `turn_marks`, `decode_pacing`, `tool_loop`, `recall`
 #: and `run_aborted`, and the day is narrowed in SQL (`ts LIKE '<day>%'`, the
@@ -375,6 +384,14 @@ def speech(store: Any, *, date: str | None = None) -> dict[str, Any]:
     The transcript itself is not shown for those turns, because it was never
     stored: the `turn_null_run` row carries its characters and words, which is
     what the drop left behind.
+
+    TASK 135 PART B adds `played_ms_pi` BESIDE `speech_outcome`, which is the
+    one reader this task builds. The column answers the question the outcome
+    cannot: `cut` says the audio stopped and says nothing about how much of it
+    the room heard, and `spoken_ms` is the gateway's own count. This is the
+    Pi's. A **blank** cell is "the body reported no playback for that run",
+    which is not the same as a zero and is rendered differently for that
+    reason -- results 118 8.5 is the whole argument.
     """
     day = date or _dt.datetime.now(_dt.UTC).date().isoformat()
     missing: list[str] = []
@@ -382,6 +399,12 @@ def speech(store: Any, *, date: str | None = None) -> dict[str, Any]:
     rows = _rows(store, "turns", order="id desc", limit=4000)
     if not rows:
         missing.append("turns")
+
+    # ONE read of the day's `source='gateway'` rows for both consumers below.
+    # The limit is a guard against a log viewer, not a window (NULL_RUN_LIMIT),
+    # and reading it twice would halve the day this page can show.
+    gateway = _gateway_rows(store, day)
+    played = _played_by_run(gateway)
 
     sessions: dict[str, dict[str, Any]] = {}
 
@@ -408,6 +431,12 @@ def speech(store: Any, *, date: str | None = None) -> dict[str, Any]:
             "speech_outcome": outcome,
             "spoken_ms": row.get(SPEECH_SPOKEN_MS),
             "chunks": row.get(SPEECH_CHUNKS),
+            # TASK 135 PART B. `None` when no row of this day carries a
+            # playback figure for this turn's run -- an older body, a run that
+            # never spoke, or a report that had not landed when the row was
+            # written. Present and null on every entry, so the page never
+            # branches on a row's vintage.
+            PLAYED_MS_PI: played.get(str(row.get("run_id") or "")),
             "mark": _mark(row),
             # A turn with a `turns` row is a turn that ran; the two fields are
             # present and null, so the page never has to ask whether a row is
@@ -426,7 +455,7 @@ def speech(store: Any, *, date: str | None = None) -> dict[str, Any]:
                 bucket["heard"] += 1
             bucket[outcome] += 1
 
-    for entry, session in _null_run_entries(store, day):
+    for entry, session in _null_run_entries(gateway, day):
         bucket = bucket_for(session)
         bucket["turns"].append(entry)
         bucket["no_run"] += 1
@@ -452,18 +481,69 @@ def speech(store: Any, *, date: str | None = None) -> dict[str, Any]:
     }
 
 
-def _null_run_entries(store: Any, day: str) -> list[tuple[dict[str, Any], str]]:
-    """One page row per `turn_null_run` ledger row of `day`, with its session.
+def _gateway_rows(store: Any, day: str) -> list[dict[str, Any]]:
+    """One day's `source='gateway'` ledger rows, newest first.
+
+    TASK 135 PART B split this out of `_null_run_entries`: two consumers now
+    read the same rows (the null-run entries and `played_ms_pi`) and a page
+    that ran the query twice would be reading 8,000 rows to serve 4,000 of the
+    day each time, which is the cap becoming a window.
 
     Read under `source='gateway'`, which also carries `turn_marks`,
-    `decode_pacing` and the rest, so the event is filtered here rather than in
-    the query -- `Store.query` matches columns and the discriminator lives
-    inside `json` (`docs/contracts/store.md`).
+    `decode_pacing` and the rest, so the event is filtered by the CALLER
+    rather than in the query -- `Store.query` matches columns and the
+    discriminator lives inside `json` (`docs/contracts/store.md`).
     """
-    out: list[tuple[dict[str, Any], str]] = []
-    rows = _rows(store, "ledger",
+    return _rows(store, "ledger",
                  where={"source": NULL_RUN_SOURCE, "ts": {"like": f"{day}%"}},
                  order="id desc", limit=NULL_RUN_LIMIT)
+
+
+def _played_by_run(rows: list[dict[str, Any]]) -> dict[str, float]:
+    """run id -> the Pi's playback figure in ms, from the day's gateway rows.
+
+    TASK 135 PART B. The field is written on two events (`turn_marks` for
+    every reply, `run_aborted` for an aborted one) and a run can have both; the
+    LARGER wins, because the two rows are written at different instants and the
+    later report is the one with more of the playback in it. `max` and not
+    "the newest row" for the same reason the registry keeps the larger: a row
+    written before the body's report landed carries `None` and must not
+    overwrite a figure that exists.
+
+    **A `None` ON THE ROW IS NOT RECORDED.** The dict holds only runs that
+    were measured, so `played.get(run_id)` answers `None` for "no report"
+    whether the row said so explicitly or no row exists -- one absence, not
+    two. `0.0` IS recorded, because a report of zero samples is a measurement
+    that nothing reached the room and is exactly the reading this field was
+    built to tell apart from silence.
+
+    **SELECTED BY KEY NAME.** `run_aborted` carries `heard_text`, Ryan's own
+    speech; this reads two numeric keys off the payload by name and never the
+    row. CLAUDE.md's rule, and `run_aborted` is named in it.
+    """
+    out: dict[str, float] = {}
+    for row in rows:
+        payload = row.get("json")
+        if not isinstance(payload, Mapping) or payload.get("event") not in PLAYED_EVENTS:
+            continue
+        run_id = payload.get("run_id")
+        value = payload.get(PLAYED_MS_PI)
+        if not run_id or isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        key = str(run_id)
+        known = out.get(key)
+        out[key] = float(value) if known is None else max(known, float(value))
+    return out
+
+
+def _null_run_entries(rows: list[dict[str, Any]],
+                      day: str) -> list[tuple[dict[str, Any], str]]:
+    """One page row per `turn_null_run` ledger row of `day`, with its session.
+
+    `rows` comes from `_gateway_rows`, newest first, and the event is filtered
+    here: the source carries several and the discriminator lives inside `json`.
+    """
+    out: list[tuple[dict[str, Any], str]] = []
     for row in reversed(rows):
         payload = row.get("json")
         if not isinstance(payload, Mapping) or payload.get("event") != NULL_RUN_EVENT:
@@ -484,6 +564,11 @@ def _null_run_entries(store: Any, day: str) -> list[tuple[dict[str, Any], str]]:
                 "speech_outcome": None,
                 "spoken_ms": None,
                 "chunks": None,
+                # TASK 135 PART B: structurally absent. A turn that produced
+                # no run produced no audio, so there is nothing the body could
+                # have played -- and the key is still present and null, so the
+                # page has one shape for every row.
+                PLAYED_MS_PI: None,
                 "mark": f" [no run: {payload.get('gate') or '?'}]",
                 "gate": payload.get("gate"),
                 "reason": payload.get("reason"),

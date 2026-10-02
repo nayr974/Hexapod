@@ -84,6 +84,7 @@ from ..turn import why  # noqa: F401
 from ..turn.clock import Clock
 from ..turn.committed import COMMITS
 from ..turn.heard import HEARD, Speaking
+from ..turn.played import PLAYED
 from . import protocol, second_pass
 from .anchors import ANCHORS
 from .config import VoiceConfig
@@ -4284,6 +4285,16 @@ class VoiceSession:
                     # `pcm_bytes` above is what this socket SENT at 24 kHz;
                     # this is what arrived from the microphone at 16 kHz.
                     mic=self.ingest.snapshot(),
+                    # TASK 135 PART B: what the Pi's DEVICE played for this
+                    # reply, beside `pcm_seconds`, which is what this socket
+                    # SENT. Read for THIS reply's run and never for the
+                    # session: `PLAYED.peek` answers for the run id or answers
+                    # `None`, so a reply whose report has not arrived cannot
+                    # be handed the previous reply's figure -- the silent,
+                    # cumulative failure `speech_end_registry` was written
+                    # about. `run_id` is None on a turn that had no run, and
+                    # `peek` answers `None` for that too.
+                    played_ms_pi=PLAYED.peek(run_id),
                 )
                 written = self.ledger(row)
                 # `marks.store_marks_sink` hands back `ledger.id`; a test's

@@ -372,6 +372,7 @@ __all__ = [
     "MARKS_STREAMING_CHARS",
     "MARKS_STT_SOURCE",
     "MARKS_TEXTS_DIFFER",
+    "PLAYED_MS_PI",
     "TURN_MARKS_WRITES",
     "TURN_CUT_EVENT",
     "TURN_CUT_READS",
@@ -1521,6 +1522,41 @@ MARKS_SECOND_PASS_TRUNCATED = "second_pass_truncated"
 #: deadline that was never the problem. The status is not a secret.
 MARKS_SECOND_PASS_STATUS = "second_pass_status"
 
+# =====================================================================
+# `played_ms_pi` -- TASK 135 PART B: WHAT REACHED THE ROOM
+# =====================================================================
+
+#: HOW LONG THE PI'S SPEAKER ACTUALLY PLAYED, in milliseconds, from the body's
+#: own `played_s` on `speaker_report` (body 0.8.7, task 134 item 3,
+#: `body/src/body/frames.py:543`). On TWO rows deliberately -- `turn_marks`,
+#: the per-reply summary beside `pcm_seconds`, and `run_aborted`, where the
+#: question was asked and answered wrongly -- and on both under ONE spelling,
+#: which is this module's whole argument.
+#:
+#: **WHY IT IS NAMED FOR ITS SOURCE.** `pcm_seconds` on the same row is what
+#: the GATEWAY sent at 24 kHz ("what the Pi could have played", ruling 4) and
+#: `speaking_audio_ms` on `run_aborted` is the same quantity at the abort's
+#: instant. Both are true and neither is audible. This one is the DEVICE's,
+#: measured on the Pi against its own `device_rate`, and a reader who cannot
+#: tell the three apart will pick whichever is nearest -- which is exactly
+#: what happened: results 118 8.5 published `speaking_audio_ms: 0` while
+#: **0.32 s was audible**, the figure having been built from `cleared_samples`
+#: (a DISCARD counter) subtracted from the synthesis length. A discard counter
+#: is not a playback counter and `buffered_max` is a high-water mark, not a
+#: total. The suffix is the correction.
+#:
+#: **`None`, NEVER `0`.** A run with no `speaker_report` has not been
+#: measured; `0` would say nothing reached the room. The distinction is the
+#: point of the field and `brain/turn/played.py` names the four cases that
+#: legitimately read `None` (an older body, a run that never spoke, a run
+#: whose report has not landed yet, and the 0.8.2 rollback). It is PRESENT
+#: and null rather than absent, so no reader has to branch on the row's
+#: vintage -- `MARKS_MIC`'s rule.
+#:
+#: NOT `MARKS_PLAYED_MS_PI`: one quantity, one name, on whichever row carries
+#: it. `N_PRESENT` is the precedent.
+PLAYED_MS_PI = "played_ms_pi"
+
 TURN_MARKS_WRITES: frozenset[str] = frozenset({
     EVENT, MARKS_RUN_ID, MARKS_SESSION_ID, MARKS_SOCKET_ID, MARKS_CLIENT_MSG_ID,
     MARKS_REASON, MARKS_DRIVE, MARKS_DRIVEN, MARKS_ANCHOR, MARKS_ANCHOR_TS,
@@ -1531,6 +1567,9 @@ TURN_MARKS_WRITES: frozenset[str] = frozenset({
     MARKS_STT_SOURCE, MARKS_SECOND_PASS_MS, MARKS_STREAMING_CHARS,
     MARKS_SECOND_PASS_CHARS, MARKS_TEXTS_DIFFER,
     MARKS_SECOND_PASS_TRUNCATED, MARKS_SECOND_PASS_STATUS,
+    #: TASK 135 PART B. Always on the row, `None` when the body reported no
+    #: playback for the run.
+    PLAYED_MS_PI,
 })
 
 #: `brain/turn/why.py:find_turn_marks_id` joins a dropped turn to its row on
@@ -1547,6 +1586,11 @@ TURN_MARKS_READS: frozenset[str] = frozenset({
     MARKS_SPEECH_END_TO_FIRST_HEARD, MARKS_FIRST_HEARD_ANCHOR,
     #: Task 108 Part C reads the distribution and the differ rate.
     MARKS_STT_SOURCE, MARKS_SECOND_PASS_MS, MARKS_TEXTS_DIFFER,
+    #: TASK 135 PART B: the console's turn panel shows it beside
+    #: `speech_outcome` (`brain/console/mind_views.py:speech`), which is the
+    #: only reader this task builds -- results 135 records that the field has
+    #: no other consumer yet, so nobody reads its presence for one.
+    PLAYED_MS_PI,
 })
 
 

@@ -131,6 +131,7 @@ from .pacing import (
     cut_at_first_clause,
     cut_at_sentence_end,
 )
+from .played import PLAYED
 from .sampling import TurnSampling
 from .states import Admission, RunState
 from .turn_route import (
@@ -1269,6 +1270,12 @@ class RunEngine:
                 # playing while this one waited -- which is the shape a Part C
                 # queue would produce, and worth having from the first day.
                 listening=HEARD.snapshot(session.session_id),
+                # TASK 135 PART B. Structurally `None` here -- a turn that
+                # aged out of the slot never had a `Run` and so never had a
+                # reply the body could play -- and read through the same call
+                # as the other site rather than left to the default, so the
+                # row has one writer's rule and not two.
+                played_ms_pi=PLAYED.peek(run_id),
             ),
             writer=self.writer,
         )
@@ -4918,6 +4925,13 @@ class RunEngine:
             client_msg_id=run.turn.client_msg_id,
             gate=run.gate,
             listening=HEARD.snapshot(run.session_id),
+            # TASK 135 PART B: what the Pi's speaker actually played for THIS
+            # run, keyed on the run id and never on the session, so an abort
+            # whose `speaker_report` has not landed reads `None` instead of
+            # the previous reply's figure. The untidy case this exists for --
+            # an abort after the audio finished -- has its report already in
+            # hand here, which is the case `speaking_audio_ms` read as 0.
+            played_ms_pi=PLAYED.peek(run.run_id),
         )
         why.write_row(self.store, row, writer=self.writer)
 
