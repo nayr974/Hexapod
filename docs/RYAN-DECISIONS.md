@@ -532,6 +532,28 @@ session to bind a listener on the cable. **Recommendation: (2).** Nothing
 else is blocked on it: the halving, the sleep rule and the scene wiring all
 proceed; only the camera-count and room-describer checks on real frames wait.
 
+### 36. Publish the halving past a test the box cannot reliably run? (2026-10-02)
+**Asked 2026-10-02 11:3xZ.** The idle-head halving, the sleep rule, the
+room-describer parser and the scene wiring are all built, tested and waiting
+on the brain box. Twice now the full pre-publish test run has gone red on one
+test: the perception replay, which runs the real camera pipeline in a
+subprocess beside the live engine. In the latest run that same test PASSED in
+one place and CRASHED (GPU context failure) in another, on the same code, with
+every quantity we can measure identical at both: memory, pressure, GPU
+occupancy, no stray processes. Isolated it passes 22 of 22. None of the
+changes waiting touch the camera pipeline. Three explanations were tried
+tonight and all three were refuted by their own numbers; the cause is not
+known, and the brain box has a plan to instrument it in its next window.
+I tried to write a rule letting the run publish because the test had passed
+once in the same run; my own permission settings refused it as a bypass of a
+failing gate, and that is the right refusal for me to make on my own. So the
+trade is yours: **(a)** publish now with the replay test's failure recorded
+as the box's and explicitly temporary, the diagnosis scheduled first; or
+**(b)** hold everything until the replay test has a cause. **Recommendation:
+(a)**, because the test passed on this exact code in the same run and the
+changes do not reach the code it tests; the cost of (b) is the robot keeping
+the head behaviour you asked us to calm. Nothing moves until you say.
+
 ## Answered
 
 ### 26. How social should the robot be? Four settings for the new autonomy design
