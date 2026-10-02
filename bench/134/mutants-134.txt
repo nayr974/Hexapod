@@ -1,0 +1,17 @@
+caught  breathing is exempt from rest again
+caught  the partition and the voice disagree
+caught  breathing stops before she is asleep
+caught  the cue is dropped while speaking, as 0.8.6 did
+caught  the drain does not pay the deferred cue
+caught  the pending value is READ, not taken
+caught  the pending value is READ, not taken (its consequence a reply later)
+caught  a tap and an untap chirp anyway
+caught  the heard state never moves, so every drain chirps
+caught  a barge swallows the tone
+caught  the renamed counter comes back under its old name
+caught  the row loses the playback field
+caught  played_s is derived on the gateway's axis, not the device's
+caught  the row carries the LIFETIME total instead of the delta
+caught  a late abort reports nothing played
+
+15 mutants, 0 hole(s), 0 broken

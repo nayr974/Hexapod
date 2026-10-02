@@ -2582,8 +2582,29 @@ class AudioService:
         #: `_on_mute_cue`, which is the only reader and the only writer.
         self._mute_cue_seen: bool | None = None
         self.mute_cue_played = 0
-        self.mute_cue_suppressed_speaking = 0
+        #: TASK 134 ITEM 2, body 0.8.7. RENAMED from
+        #: `mute_cue_suppressed_speaking`, because its MEANING changed: 0.8.6
+        #: counted cues thrown away while speaking, 0.8.7 counts cues DEFERRED
+        #: to the drain. A counter that changes meaning under the same name is
+        #: the instrument-arriving fault (CLAUDE.md), and a 0 read after this
+        #: version would otherwise mean "no tap landed during a reply" when it
+        #: means "none was deferred".
+        self.mute_cue_deferred = 0
+        #: Deferred cues that ended up saying NOTHING because the state came
+        #: back to what the room had already heard -- a tap and an untap inside
+        #: one reply. Counted rather than silent, so "the tone never came" can
+        #: be told from "there was nothing to say".
+        self.mute_cue_deferred_cancelled = 0
         self.mute_cue_suppressed_beeps = 0
+        #: THE STATE OWED TO THE EAR, or None. A per-toggle value that is TAKEN
+        #: when it plays (the `_audio_run_id` rule: a per-turn value is swapped
+        #: to None, never merely read, or it bleeds into the next one).
+        self._mute_cue_pending: bool | None = None
+        #: WHAT THE ROOM HAS HEARD, which is not what this body has SEEN
+        #: (`_mute_cue_seen`). It moves only when a cue actually plays, so two
+        #: toggles inside one reply collapse to one tone -- the final state's --
+        #: and a toggle that returns to the heard state makes no sound at all.
+        self._mute_cue_heard: bool | None = None
         #: Task 40. How many filler flushes this process has done and how many
         #: samples went with them -- the counter that makes the user's felt
         #: 2.5 s a number instead of a complaint.
@@ -3318,6 +3339,12 @@ class AudioService:
         # Once per run: `_cancel_run` returns above if `run.cancelled`, and
         # `_tick_playback` returns on a cancelled run before its end branch.
         self._emit_speaker_report(run, "cancelled")
+        # TASK 134 ITEM 2: and the cue the reply deferred, for the same reason
+        # the drain plays it -- `speaker.clear()` has just run, so there is no
+        # sentence left for a clip to be spliced into. A barge is still an end of
+        # audio, and a tone owed to the ear is owed whichever way the reply
+        # finished.
+        self._flush_mute_cue("cancel")
         if abort and reason is not None:
             # Contract 3.2: `reason` is required and closed, and
             # `frames.chat_abort` raises on anything outside the set -- "the
@@ -3531,6 +3558,10 @@ class AudioService:
                 # instant at which the device has finished this reply, and it
                 # is the instant `run_id` is still in hand (`run.run_id`, two
                 # lines up on the same object). See `_emit_speaker_report`.
+                # TASK 134 ITEM 2: the deferred mute cue plays HERE, at the
+                # speaker's own drain, which is what Ryan's "after" means. After
+                # the report, so the row describes the reply's audio and not the
+                # cue's.
                 self._emit_speaker_report(
                     run, "drained" if drained else "deadline"
                 )
@@ -3540,6 +3571,7 @@ class AudioService:
                 # outliving the reply. `_drain_anchored` just above has
                 # already fired everything the position did reach.
                 self._drop_anchored(run, "end")
+                self._flush_mute_cue("drain")
                 return
             self._emit_playback(run, "position")
             return
@@ -3735,6 +3767,11 @@ class AudioService:
                 behind_ms=behind_ms,
                 device_rate=self.cfg.speaker_rate,
                 end_reason=end_reason,
+                # TASK 134 ITEM 3: a DELTA like every other count on this frame,
+                # against the same `start_mark`. The lifetime `samples_out` is
+                # hundreds of millions on this robot; a row carrying it would say
+                # this reply played for a day.
+                samples_out=end.samples_out - start.samples_out,
             )
         )
 
@@ -3945,7 +3982,15 @@ class AudioService:
         """
         muted = bool(self.state.muted)
         previous, self._mute_cue_seen = self._mute_cue_seen, muted
-        if previous is None or previous == muted:
+        if previous is None:
+            #: 0.8.7: the first frame is still an OBSERVATION and still silent,
+            #: but it also sets what the room believes -- the robot is already
+            #: behaving this way, audibly, whether or not a tone ever said so.
+            #: Without this a tap-and-untap during the first reply of a process
+            #: would compare against None and chirp for a state nothing changed.
+            self._mute_cue_heard = muted
+            return
+        if previous == muted:
             return
         if not self.state.beeps_enabled:
             # Contract 4.7 at the play site, exactly where `_on_sfx` puts it,
@@ -3967,7 +4012,17 @@ class AudioService:
             # piled on top of a just-cleared speaker"). THE COST IS NAMED: a
             # state change while the robot is talking makes no sound, and this
             # counter is what says how often that happens.
-            self.mute_cue_suppressed_speaking += 1
+            #
+            # DEFERRED SINCE 0.8.7, NOT DROPPED. Ryan, 2026-10-01
+            # (RYAN-DECISIONS 28): "A double tap while speaking should play the
+            # tone after." The toggle itself still happens at once -- the mute is
+            # the brain's and this body only honours it -- and what waits is the
+            # SOUND, until the speaker's own drain. The reason it cannot play now
+            # is unchanged and is in the lines above: one serial FIFO, no mixing,
+            # so a clip written mid-reply is spliced in at an arbitrary buffer
+            # boundary, most likely mid-word.
+            self._mute_cue_pending = muted
+            self.mute_cue_deferred += 1
             return
         clip = self.banks.pick(
             sfxmod.MUTE_ON_BANK if muted else sfxmod.MUTE_OFF_BANK
@@ -3978,10 +4033,58 @@ class AudioService:
             # the brain socket.
             return
         self.mute_cue_played += 1
+        self._mute_cue_heard = muted
         # `cue=True` and off this thread, both for `_on_sfx`'s reasons: the
         # one-shot category survives the run-start flush and stamps nothing as
         # the reply, and `write` blocks above the high-water mark, which must
         # never happen on the thread that reads the brain socket.
+        self._spawn(
+            "body-sfx", lambda: self.speaker.write(clip, timeout=1.0, cue=True)
+        )
+
+    def _flush_mute_cue(self, why: str) -> None:
+        """Play the cue a reply deferred, if the ear is still owed one. 0.8.7.
+
+        CALLED WHERE THE AUDIO ENDS, not where the brain's clauses do: the
+        speaker's own drain (and the cancel path, where the audio was thrown
+        away and there is nothing left to splice into). Ryan asked for the tone
+        "after", and after means after the sound stopped.
+
+        THE PENDING VALUE IS TAKEN, never read: swapped to None in one step, for
+        the `_audio_run_id` rule's reason -- a per-turn value that survives its
+        turn gets consulted by a turn it does not belong to, which is exactly
+        how the second-pass fields appeared on wake turns 36 minutes apart
+        (task 108 B.7).
+
+        TWO TOGGLES IN ONE REPLY COLLAPSE TO ONE TONE, the final state's,
+        because `_mute_cue_pending` holds a STATE and not a queue of events. And
+        a tap-and-untap inside one reply says NOTHING: the pending state equals
+        what the room already heard, so there is nothing to tell it. That is the
+        difference between announcing state and replaying events, and it is why
+        the cue is a state.
+        """
+        pending, self._mute_cue_pending = self._mute_cue_pending, None
+        if pending is None:
+            return
+        if pending == self._mute_cue_heard:
+            self.mute_cue_deferred_cancelled += 1
+            log.info("deferred mute cue resolved to silence on %s: the state "
+                     "came back to the one already heard", why)
+            return
+        if not self.state.beeps_enabled:
+            #: Re-read at the PLAY site and not trusted from the defer: the knob
+            #: can have been turned off during the reply, and contract 4.7's
+            #: gate belongs where the sound is made.
+            self.mute_cue_suppressed_beeps += 1
+            return
+        clip = self.banks.pick(
+            sfxmod.MUTE_ON_BANK if pending else sfxmod.MUTE_OFF_BANK
+        )
+        if not clip:
+            return
+        self.mute_cue_played += 1
+        self._mute_cue_heard = pending
+        log.info("deferred mute cue played on %s (muted=%s)", why, pending)
         self._spawn(
             "body-sfx", lambda: self.speaker.write(clip, timeout=1.0, cue=True)
         )
@@ -4210,13 +4313,27 @@ class AudioService:
                 "beeps_enabled": self.state.beeps_enabled,
                 # BODY 0.8.6. The ONLY evidence the mute cue happened: the
                 # brain's ledger records the mute and the gesture that asked
-                # for it, and nothing on the wire records the sound. The two
+                # for it, and nothing on the wire records the sound. The
                 # suppressions are here beside the plays because a cue that
                 # never fires and a cue that fires and is suppressed look the
                 # same from the room.
+                #
+                # BODY 0.8.7 RENAMED ONE KEY AND ADDED ONE. `suppressed_speaking`
+                # is GONE, not kept as an alias: it counted cues thrown away
+                # while the robot talked, and 0.8.7 defers them instead, so the
+                # same name over a different meaning would make a 0 read as "no
+                # tap during a reply" (CLAUDE.md, the counter whose meaning turns
+                # under its own name). A reader of /status across the deploy sees
+                # the key disappear, which is the honest signal that the
+                # behaviour changed; `deferred` and `deferred_cancelled` are what
+                # it became -- the second being a tap and an untap inside one
+                # reply, which correctly says nothing.
                 "mute_cue": {
                     "played": self.mute_cue_played,
-                    "suppressed_speaking": self.mute_cue_suppressed_speaking,
+                    "deferred": self.mute_cue_deferred,
+                    "deferred_cancelled": self.mute_cue_deferred_cancelled,
+                    "pending": self._mute_cue_pending,
+                    "heard": self._mute_cue_heard,
                     "suppressed_beeps": self.mute_cue_suppressed_beeps,
                 },
             },

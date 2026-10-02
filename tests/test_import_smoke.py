@@ -31,7 +31,13 @@ import pytest
 # and not here. THREE places, and this is the one that notices.
 # It went red between Part C and Part E because the bump was made here and
 # not there; that is the whole point of pinning it.
-VERSIONS = {"brain": "0.0.0", "mind": "0.0.0", "perception": "0.0.0", "body": "0.8.6"}
+#: THE THIRD PLACE THE BODY'S VERSION LIVES, and the one that notices: task 134
+#: bumped `body/pyproject.toml` and `body/src/body/__init__.py` and this map went
+#: red on the whole-tree gate, in a file the change never touched. `body` is the
+#: only package here with a real version because it is the only one that ships as
+#: a wheel to another machine -- the other three are imported in place and their
+#: 0.0.0 is honest.
+VERSIONS = {"brain": "0.0.0", "mind": "0.0.0", "perception": "0.0.0", "body": "0.8.7"}
 PACKAGES = list(VERSIONS)
 
 

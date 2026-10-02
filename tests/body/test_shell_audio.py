@@ -4289,7 +4289,16 @@ def test_a_reply_that_is_speaking_is_not_chirped_over() -> None:
     push_mute(service, state, True)
     assert cued(service) == 0, "the cue spliced into a sentence"
     assert service.speaker.samples_written == 0
-    assert service.snapshot()["sfx"]["mute_cue"]["suppressed_speaking"] == 1
+    #: BODY 0.8.7: DEFERRED, not suppressed. Ryan, 2026-10-01: "A double tap
+    #: while speaking should play the tone after." The reason it cannot play NOW
+    #: is unchanged -- one serial FIFO, no mixing -- so the guard above stays and
+    #: what changed is that the tone is kept rather than dropped.
+    snap = service.snapshot()["sfx"]["mute_cue"]
+    assert snap["deferred"] == 1
+    assert snap["pending"] is True, "the tone owed to the ear is not remembered"
+    assert "suppressed_speaking" not in snap, (
+        "the renamed counter is back; a 0 under the old name reads as 'no tap "
+        "during a reply' when it means 'none deferred'")
 
     # The reply ends; the next real change is cued again.
     run.ended = True
@@ -4421,7 +4430,8 @@ def test_the_three_counters_are_on_the_status_surface() -> None:
     state = frames.BodyState()
     service = make_service(state=state)
     snap = service.snapshot()["sfx"]["mute_cue"]
-    assert snap == {"played": 0, "suppressed_speaking": 0, "suppressed_beeps": 0}
+    assert snap == {"played": 0, "deferred": 0, "deferred_cancelled": 0,
+                    "pending": None, "heard": None, "suppressed_beeps": 0}
 
     push_mute(service, state, False)
     push_mute(service, state, True)
@@ -4435,6 +4445,276 @@ def test_the_three_counters_are_on_the_status_surface() -> None:
 
     assert service.snapshot()["sfx"]["mute_cue"] == {
         "played": 1,
-        "suppressed_speaking": 1,
+        "deferred": 1,
+        "deferred_cancelled": 0,
+        #: THE TONE IS STILL OWED here: the reply has not drained, which is the
+        #: whole of 0.8.7 -- `pending` is the ear's unpaid debt and `heard` is
+        #: what it was last told.
+        "pending": True,
+        "heard": True,
         "suppressed_beeps": 1,
     }
+
+
+def test_the_record_carries_WHAT_REACHED_THE_ROOM_in_samples_and_seconds() -> None:
+    """TASK 134 ITEM 3, body 0.8.7, and results 118 8.5a is the reason.
+
+    **The question "did the robot finish saying it" was answered from a DISCARD
+    counter.** A reader took `cleared_samples` off the synthesis length and
+    published 0.32 s as what "reached the room" for a reply that had played in
+    full -- because `samples_out`, the only counter on this box that measures
+    PLAYBACK (`audio.py:1037`, incremented in the device callback), was counted
+    in the speaker's own snapshot and never put on the row. A high-water mark
+    (`buffered_max`) is not a total and a discard counter is not a playback
+    counter; a row with no column for a quantity cannot refute a witness who was
+    in the room.
+
+    SEEN RED FIRST: with the two fields absent from `frames.speaker_report` this
+    test fails on `KeyError: 'samples_out'` at the first assertion, which is the
+    state every row in the store is in today.
+    """
+    clock = FakeClock()
+    service = make_service(clock=clock)
+    attach_socket(service, FakeSocket())
+    service.begin_speech("r_played")
+    service._on_audio_start({"sample_rate": 24000})
+    #: 49152 gateway samples at 24 kHz = 32768 on the device axis, which is
+    #: EXACTLY 64 pulls of 512. A ragged number leaves a remainder that the next
+    #: `pull` reads as a partial fill -- an underrun this test never meant to
+    #: create -- and leaves samples in the buffer for a clear to take.
+    feed_pcm(service, silence(49152))               # 32768 device samples
+    for _ in range(64):                             # every sample, no remainder
+        service.speaker.pull(512)
+    service._on_text(json.dumps({"type": "audio.end"}).encode())
+    clock.advance(0.1)
+    service._tick_playback()
+
+    record = _speaker_records(service)[0]
+    assert record["samples_out"] == 32768
+    #: SECONDS ON THE DEVICE AXIS, derived once in the frame builder rather than
+    #: by each reader: 31744 / 16000, not the gateway's 24 kHz. That axis
+    #: confusion is the trap `playback.first_speech_sample` carries and the
+    #: reason `device_rate` is on this frame at all.
+    assert record["device_rate"] == 16000
+    assert record["played_s"] == pytest.approx(32768 / 16000, abs=1e-3)
+    #: A DELTA, like every other count here. The lifetime counter is the same
+    #: number on this fresh service, so the test drives a SECOND reply to prove
+    #: the subtraction rather than asserting it on a coincidence.
+    service.begin_speech("r_second")
+    service._on_audio_start({"sample_rate": 24000})
+    feed_pcm(service, silence(4800))                # 3200 device samples
+    for _ in range(6):
+        service.speaker.pull(512)
+    service._on_text(json.dumps({"type": "audio.end"}).encode())
+    clock.advance(0.1)
+    service._tick_playback()
+    second = _speaker_records(service)[1]
+    assert second["samples_out"] == 3072, (
+        "the lifetime total is 35840 here; a row carrying it would say this "
+        "reply played for twice as long as the whole session")
+
+
+def test_an_abort_AFTER_the_audio_FINISHED_says_the_full_length_not_zero() -> None:
+    """**THE UNTIDY FIXTURE, and it is the one results 118 8.5a got wrong.**
+
+    A barge at the first word and an abort after the last one are the two cases
+    this row has to tell apart, and `cleared_samples` reads 0 for BOTH: there was
+    nothing left in the buffer to throw away either because it was all played or
+    because it was never fed. The old row therefore said the same thing about a
+    reply the listener heard in full and one they heard none of.
+
+    Here the audio plays out completely and the abort arrives afterwards. The
+    old row says `cleared_samples: 0`; the new one says 32768 samples and 2.048 s
+    actually went to the device, which is the sentence Ryan's own ear would
+    confirm.
+    """
+    clock = FakeClock()
+    service = make_service(clock=clock)
+    attach_socket(service, FakeSocket())
+    service.begin_speech("r_late_abort")
+    service._on_audio_start({"sample_rate": 24000})
+    feed_pcm(service, silence(49152))               # 32768 device samples
+    for _ in range(64):                             # every sample played, none left
+        service.speaker.pull(512)
+    #: DRIVEN BY THE REAL INBOUND FRAME, not by calling `_cancel_run` with a
+    #: string: that method takes the live `SpeechRun`, and my first attempt
+    #: passed the reason in its place. `barge_in` over the socket is also what
+    #: the robot actually receives, so this exercises the path rather than the
+    #: method.
+    service._on_text(json.dumps({"type": "barge_in"}).encode())
+
+    record = _speaker_records(service)[0]
+    assert record["end_reason"] == "cancelled"
+    assert record["cleared_samples"] == 0, (
+        "nothing was left to clear -- which is exactly why this row used to be "
+        "unreadable")
+    assert record["samples_out"] == 32768
+    assert record["played_s"] == pytest.approx(2.048, abs=1e-3)
+
+
+def _speak_and_drain(service, clock, run_id: str, *, samples: int = 4096) -> None:
+    """One whole reply, fed and played out to the speaker's own drain.
+
+    The drain is where the deferred cue plays, so a test that only set
+    `run.ended = True` would be asserting about the flag and not the sound.
+    """
+    service.begin_speech(run_id)
+    service._on_audio_start({"sample_rate": 24000})
+    feed_pcm(service, silence(int(samples * 1.5)))   # 24k -> 16k device axis
+    for _ in range(samples // 512):
+        service.speaker.pull(512)
+    service._on_text(json.dumps({"type": "audio.end"}).encode())
+    clock.advance(0.1)
+    service._tick_playback()
+
+
+def test_a_tap_DURING_a_reply_plays_its_tone_AFTER_the_audio_drains() -> None:
+    """TASK 134 ITEM 2, and Ryan's words are the whole specification.
+
+    2026-10-01 (RYAN-DECISIONS 28): "A double tap while speaking should play the
+    tone after." body 0.8.6 suppressed it -- the counter
+    `mute_cue_suppressed_speaking` read 1 on the night of 2026-10-02 because he
+    tapped during a reply and heard nothing (results 118 8.11).
+
+    AFTER MEANS AFTER THE SOUND STOPPED, which is the speaker's own drain and
+    not the brain's clause end: the brain can finish sending a reply seconds
+    before the device finishes playing it, and a tone at the clause end would
+    land in the middle of what the listener is still hearing.
+    """
+    clock = FakeClock()
+    state = frames.BodyState()
+    service = make_service(state=state, clock=clock)
+    attach_socket(service, FakeSocket())
+    push_mute(service, state, False)                 # the first observation
+    assert cued(service) == 0
+
+    service.begin_speech("r_tap")
+    service._on_audio_start({"sample_rate": 24000})
+    feed_pcm(service, silence(6144))                 # 4096 device samples
+    push_mute(service, state, True)                  # he taps mid-reply
+    assert cued(service) == 0, "the tone spliced into the sentence"
+    assert service.snapshot()["sfx"]["mute_cue"]["deferred"] == 1
+
+    for _ in range(8):                               # 8 * 512 = 4096, all of it
+        service.speaker.pull(512)
+    service._on_text(json.dumps({"type": "audio.end"}).encode())
+    clock.advance(0.1)
+    service._tick_playback()
+
+    assert cued(service) == 1, "the deferred tone never arrived"
+    snap = service.snapshot()["sfx"]["mute_cue"]
+    assert snap["pending"] is None, "the pending value was read, not TAKEN"
+    assert snap["heard"] is True
+
+
+def test_TWO_toggles_in_one_reply_play_ONE_tone_the_final_states() -> None:
+    """A state, not a queue of events. Two changes inside one reply owe the ear
+    ONE sentence -- "you are muted now" -- and playing both would say it twice
+    about a robot whose state moved once as far as the room is concerned."""
+    clock = FakeClock()
+    state = frames.BodyState()
+    service = make_service(state=state, clock=clock)
+    attach_socket(service, FakeSocket())
+    push_mute(service, state, False)
+
+    service.begin_speech("r_two")
+    service._on_audio_start({"sample_rate": 24000})
+    feed_pcm(service, silence(6144))
+    push_mute(service, state, True)
+    push_mute(service, state, False)
+    push_mute(service, state, True)                  # three changes, one debt
+    assert service.snapshot()["sfx"]["mute_cue"]["deferred"] == 3
+    assert cued(service) == 0
+
+    for _ in range(8):
+        service.speaker.pull(512)
+    service._on_text(json.dumps({"type": "audio.end"}).encode())
+    clock.advance(0.1)
+    service._tick_playback()
+    assert cued(service) == 1, "one tone, not three"
+    assert service.snapshot()["sfx"]["mute_cue"]["heard"] is True
+
+
+def test_a_tap_AND_AN_UNTAP_in_one_reply_say_NOTHING_to_the_ear() -> None:
+    """The state came back to the one the room already heard, so there is
+    nothing to tell it -- and that is COUNTED rather than silent, because "the
+    tone never came" and "there was nothing to say" are different faults."""
+    clock = FakeClock()
+    state = frames.BodyState()
+    service = make_service(state=state, clock=clock)
+    attach_socket(service, FakeSocket())
+    push_mute(service, state, False)
+
+    service.begin_speech("r_undo")
+    service._on_audio_start({"sample_rate": 24000})
+    feed_pcm(service, silence(6144))
+    push_mute(service, state, True)
+    push_mute(service, state, False)                 # tap, untap
+    for _ in range(8):
+        service.speaker.pull(512)
+    service._on_text(json.dumps({"type": "audio.end"}).encode())
+    clock.advance(0.1)
+    service._tick_playback()
+
+    assert cued(service) == 0, "a tone played for a state nothing changed"
+    snap = service.snapshot()["sfx"]["mute_cue"]
+    assert snap["deferred"] == 2
+    assert snap["deferred_cancelled"] == 1
+    assert snap["pending"] is None
+
+
+def test_a_BARGE_also_pays_the_deferred_tone() -> None:
+    """A barge is an end of audio too, and `speaker.clear()` has just emptied
+    the buffer, so there is no sentence left to splice into. A tone owed to the
+    ear is owed whichever way the reply finished."""
+    clock = FakeClock()
+    state = frames.BodyState()
+    service = make_service(state=state, clock=clock)
+    attach_socket(service, FakeSocket())
+    push_mute(service, state, False)
+
+    service.begin_speech("r_barge")
+    service._on_audio_start({"sample_rate": 24000})
+    feed_pcm(service, silence(6144))
+    push_mute(service, state, True)
+    assert cued(service) == 0
+    service._on_text(json.dumps({"type": "barge_in"}).encode())
+
+    assert cued(service) == 1, "the barge swallowed the tone the drain would pay"
+    assert service.snapshot()["sfx"]["mute_cue"]["pending"] is None
+
+
+def test_the_tone_is_NOT_deferred_past_the_reply_it_belongs_to() -> None:
+    """The `_audio_run_id` rule: a per-turn value is TAKEN, not read. If the
+    pending state survived its drain it would be consulted by the NEXT reply's
+    drain and play a tone for a toggle two replies old -- which is exactly how
+    the second-pass fields appeared on wake turns 36 minutes apart (108 B.7)."""
+    clock = FakeClock()
+    state = frames.BodyState()
+    service = make_service(state=state, clock=clock)
+    attach_socket(service, FakeSocket())
+    push_mute(service, state, False)
+
+    service.begin_speech("r_first")
+    service._on_audio_start({"sample_rate": 24000})
+    feed_pcm(service, silence(6144))
+    push_mute(service, state, True)
+    for _ in range(8):
+        service.speaker.pull(512)
+    service._on_text(json.dumps({"type": "audio.end"}).encode())
+    clock.advance(0.1)
+    service._tick_playback()
+    assert cued(service) == 1
+
+    _speak_and_drain(service, clock, "r_second")      # nothing tapped in it
+    assert cued(service) == 1, "the next reply replayed the last one's tone"
+    #: AND THE SECOND REPLY RESOLVED NOTHING, which is the assertion that
+    #: discriminates. A pending value merely READ rather than TAKEN survives its
+    #: drain, and the next reply's drain then compares it against `heard`, finds
+    #: them equal and counts a CANCELLATION -- silent to the ear, so `cued` alone
+    #: cannot see it. The audit found exactly that hole: the `heard` guard was
+    #: masking the missing take.
+    snap = service.snapshot()["sfx"]["mute_cue"]
+    assert snap["pending"] is None, "the pending state outlived its reply"
+    assert snap["deferred_cancelled"] == 0, (
+        "the second reply resolved a debt that belonged to the first")

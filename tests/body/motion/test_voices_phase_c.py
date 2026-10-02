@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-import math
-
 import pytest
-
 from body.motion.bus import ForceBus
 from body.motion.channels import (
     CH_ANT_LEFT,
@@ -19,13 +16,13 @@ from body.motion.channels import (
 )
 from body.motion.integrator import TARGET_HZ, step
 from body.motion.voices import (
-    BreathingVoice,
     AttentionVoice,
+    BreathingVoice,
     LookVoice,
     NodVoice,
     ParkVoice,
+    RestingVoice,
 )
-
 
 DT = 1.0 / TARGET_HZ
 
@@ -74,6 +71,87 @@ def test_breathing_voice_oscillates_head_tz_and_antennas():
     # `t` is passed and ignored: no voice in this file reads a clock and
     # none derives phase from `t` (rules 19.3). Driving with t=0.0 every
     # tick would break any voice that did, which is the point of doing it.
+
+
+def test_breathing_voice_contributes_NOTHING_at_full_REST_DEPTH():
+    """TASK 134 ITEM 1, AND RYAN'S WORDS ARE THE SPECIFICATION.
+
+    2026-10-02 (RYAN-DECISIONS 34): "I'd rather the robot be totally silent
+    while sleeping and if there is any sleeping effect it should be removed."
+
+    THE MEASUREMENT THAT PRODUCED IT, so this test says what it is defending:
+    with the robot resting at both ends of a 90 s window (08:07:38Z to
+    08:09:08Z) `health.motion_detail.sends_attempted` rose by 27 -- **0.300
+    sends per second** -- and the mover sending them was this voice, whose
+    `head.tz` bob crosses the 1 mm send dedup about once every three seconds.
+    No sleep sound effect existed to remove (eleven banks); the "sleeping
+    effect" he could hear was the MOTION.
+
+    **THE FACTOR IS TAKEN FROM `RestingVoice.suppress`, NOT PASSED AS 0.** An
+    earlier version of this test called `contribute(my_factor=0.0)` directly and
+    passed against the UNCHANGED code, because the `my_factor <= 0` early return
+    was already there: it tested a predicate this task did not touch. What task
+    134 changed is the COMPOSITION -- whether the resting voice asks for this one
+    to be faded at all -- so the factor comes from the real suppression pass,
+    which is the sequence and not the predicate (CLAUDE.md: a guard is tested
+    against the state sequence that ordered it).
+
+    At depth 1 the factor must be 0 and the voice must put NOTHING on the bus --
+    not a small pull, not a zero-target pull with weight. A zero-weight pull is
+    still a contribution the integrator carries, and a zero-TARGET pull would
+    fight another voice for the channel.
+    """
+    #: DRIVEN EXACTLY AS `test_idle_and_rest.py` DRIVES IT, and both details
+    #: matter: `enabled=True`, because `set_resting` returns early without it,
+    #: and the integrator loop, because the doze EASES at `SINK_RATE` 0.10/s and
+    #: `set_resting` only sets a TARGET. My first attempt did neither and read a
+    #: factor of 1.0 -- it would have reported "the resting voice does not fade
+    #: breathing" about a voice that had never been asleep.
+    resting = RestingVoice(enabled=True)
+    resting.set_resting(1.0, True, None, "night", 0.0)
+    channels = build_default_channels()
+    bus = ForceBus(N_CHANNELS)
+    for i in range(2000):
+        step(channels, [resting], i * 0.02, 0.02, bus=bus)
+    suppression: dict[str, float] = {}
+    resting.suppress(40.0, suppression)
+    factor = suppression.get(BreathingVoice.name, 1.0)
+    assert factor == pytest.approx(0.0, abs=1e-3), (
+        "the resting voice does not fade breathing; Ryan asked for silence")
+
+    voice = BreathingVoice()
+    voice.set_rest_depth(1.0)
+    for _ in range(round(5.0 / DT)):
+        bus = ForceBus(N_CHANNELS)
+        voice.contribute(t=0.0, dt=DT, bus=bus, my_factor=factor)
+    for channel in (CH_HEAD_TZ, CH_ANT_LEFT, CH_ANT_RIGHT):
+        target, weight = bus.weighted_target(channel)
+        assert weight == 0.0, f"channel {channel} still carries weight at rest"
+        assert target == 0.0, f"channel {channel} still pulled at rest"
+
+
+def test_breathing_still_breathes_on_the_way_DOWN_and_the_sway_fades_first():
+    """The re-shaping survives the ruling: she slows and deepens as she sinks,
+    and only STOPS at the bottom. Ryan asked for silence while SLEEPING, which
+    is depth 1 -- a robot that stopped breathing the moment the depth left zero
+    would be a different change, and a worse one.
+
+    The antenna sway fades on its own `(1 - d)` term, so at half depth the bob
+    is still there and the sway is halved: "hanging antennas don't wag".
+    """
+    voice = BreathingVoice()
+    voice.set_rest_depth(0.5)
+    ticks = round(2.5 / DT)
+    for _ in range(ticks):
+        bus = ForceBus(N_CHANNELS)
+        voice.contribute(t=0.0, dt=DT, bus=bus, my_factor=0.5)
+    z_target, z_weight = bus.weighted_target(CH_HEAD_TZ)
+    assert z_weight == pytest.approx(BreathingVoice.WEIGHT * 0.5)
+    assert abs(z_target) > 0.0, "she stopped breathing before she was asleep"
+    #: DEEPER, not shallower: the amplitude carries `(1 + 0.5 * d)`.
+    assert abs(z_target) > BreathingVoice.Z_AMPLITUDE * 0.9
+    sway_target, _w = bus.weighted_target(CH_ANT_LEFT)
+    assert abs(sway_target) < BreathingVoice.ANT_AMPLITUDE, "the sway did not fade"
 
 
 def test_breathing_voice_low_weight_is_dominated_by_higher_voice():

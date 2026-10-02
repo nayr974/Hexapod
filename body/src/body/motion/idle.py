@@ -197,16 +197,26 @@ REST_SUPPRESSED: tuple[str, ...] = (
     "NodVoice",
     "DirectedTurnVoice",
     "SpeechWobbleVoice",
+    #: TASK 134 ITEM 1: moved here from `REST_EXEMPT` on Ryan's word
+    #: (RYAN-DECISIONS 34, 2026-10-02): "I'd rather the robot be totally silent
+    #: while sleeping and if there is any sleeping effect it should be removed."
+    #: It carried the head bob AND the antenna sway, and at 0.300 sends/s on a
+    #: resting robot it was the only thing still moving.
+    "BreathingVoice",
 )
 
-#: The seven the doze does NOT fade, with what each one means for a sleeping
+#: The SIX the doze does not fade, with what each one means for a sleeping
 #: robot. This is the exception, and it is the point.
+#:
+#: IT WAS SEVEN UNTIL TASK 134. `BreathingVoice` was exempt -- "she still
+#: breathes", re-shaped rather than silenced -- and that was the design until
+#: Ryan heard it: "I'd rather the robot be totally silent while sleeping and if
+#: there is any sleeping effect it should be removed" (RYAN-DECISIONS 34,
+#: 2026-10-02). The sentence below it was written about a robot nobody had
+#: listened to at rest for ninety seconds; 0.300 sends/s is what it cost.
 REST_EXEMPT: dict[str, str] = {
     "EmotionVoice": "she still feels: emotion keeps its pose and its modulation",
     "MoodVoice": "she still feels: ambient mood keeps colouring the body",
-    "BreathingVoice": "she still breathes -- re-shaped by depth, not silenced: "
-                      "slower, deeper, and the antenna sway fades because "
-                      "'hanging antennas don't wag'",
     "ConfusedShakeVoice": "she still startles, at full strength",
     "SurprisedImpulseVoice": "she still startles, at full strength",
     "ParkVoice": "she still parks on shutdown -- and park suppresses REST, "

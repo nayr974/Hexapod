@@ -437,6 +437,7 @@ def speaker_report(
     behind_ms: float,
     device_rate: int,
     end_reason: str,
+    samples_out: int = 0,
     ts: str | None = None,
 ) -> Frame:
     """Contract 3.11. ONE record per reply, at the end of its audio.
@@ -498,6 +499,21 @@ def speaker_report(
                        measurement) or `deadline` (the drain deadline fired on
                        a device that stopped consuming; `behind_ms` is a lower
                        bound).
+      `samples_out` / `played_s`  **TASK 134 ITEM 3, body 0.8.7, and the field
+                       the row existed without for three weeks.** Samples this
+                       reply handed the DEVICE, as a delta, and the same number
+                       in seconds at `device_rate`. Results 118 8.5a: the
+                       question "did the robot finish saying it" was answered
+                       from `cleared_samples` -- a DISCARD counter -- subtracted
+                       from the synthesis length, and published as 0.32 s
+                       "reached the room" for a reply that had played in full.
+                       A discard counter is not a playback counter and
+                       `buffered_max` is a high-water mark, not a total; this is
+                       the only field on the row that measures what the device
+                       was given. It is present on EVERY speech row including an
+                       aborted one, because an abort after the audio finished
+                       and an abort at the first word are the two cases the row
+                       has to tell apart, and `cleared_samples` reads 0 for both.
     """
     if end_reason not in SPEAKER_END_REASONS:
         raise ValueError(
@@ -518,6 +534,14 @@ def speaker_report(
         "behind_ms": round(float(behind_ms), 1),
         "device_rate": int(device_rate),
         "end_reason": end_reason,
+        "samples_out": int(samples_out),
+        #: DERIVED HERE, not by the reader, so one definition exists: the device
+        #: axis is `device_rate` and not the gateway's 24 kHz, which is the trap
+        #: `playback.first_speech_sample` carries and the reason `device_rate` is
+        #: on this frame at all. A rate of 0 would be a broken device rather than
+        #: a reason to divide by zero.
+        "played_s": round(int(samples_out) / float(device_rate), 3)
+                    if int(device_rate) > 0 else 0.0,
     }
 
 

@@ -42,9 +42,18 @@ ALL_VOICE_NAMES = {
 # ==========================================================================
 
 def test_the_rest_suppression_list_is_the_voices_own() -> None:
-    """One list, two readers. Never two tuples that have to agree."""
+    """One list, two readers. Never two tuples that have to agree.
+
+    NINE SINCE TASK 134, not eight: `BreathingVoice` moved from the exempt side
+    on Ryan's word (RYAN-DECISIONS 34, 2026-10-02), "I'd rather the robot be
+    totally silent while sleeping and if there is any sleeping effect it should
+    be removed." The count is still asserted rather than left open, because the
+    whole value of this pair is that a voice cannot drift onto one side alone.
+    """
     assert set(idle.REST_SUPPRESSED) == set(RestingVoice.SUPPRESS_TARGETS)
-    assert len(idle.REST_SUPPRESSED) == 8
+    assert len(idle.REST_SUPPRESSED) == 9
+    assert "BreathingVoice" in RestingVoice.SUPPRESS_TARGETS
+    assert "BreathingVoice" not in idle.REST_EXEMPT
 
 
 def test_the_rest_partition_is_exhaustive_over_every_registered_voice() -> None:
@@ -68,7 +77,7 @@ def test_the_rest_partition_is_exhaustive_over_every_registered_voice() -> None:
         assert (ALL_VOICE_NAMES | {"NewIdeaVoice"}) == declared
 
 
-def test_the_sleeping_robot_still_feels_breathes_startles_and_parks() -> None:
+def test_the_sleeping_robot_still_feels_startles_and_parks_but_NO_LONGER_BREATHES() -> None:
     """The exception, driven rather than described.
 
     At full depth the attending voices are faded to zero and the exempt ones
@@ -90,10 +99,15 @@ def test_the_sleeping_robot_still_feels_breathes_startles_and_parks() -> None:
     for name in idle.REST_EXEMPT:
         assert name not in suppression, f"{name} is exempt: {idle.REST_EXEMPT[name]}"
 
-    # And the four the exemption is FOR are named in the mapping's reasons.
+    # And the three the exemption is now FOR are named in the mapping's reasons.
+    # "breathes" is NOT among them any more: task 134 moved breathing to the
+    # suppressed side, so a reason still claiming it would be a comment asserting
+    # a property the code no longer has.
     reasons = " ".join(idle.REST_EXEMPT.values())
-    for word in ("feels", "breathes", "startles", "parks"):
+    for word in ("feels", "startles", "parks"):
         assert word in reasons
+    assert "breathes" not in reasons, (
+        "the exempt list still says she breathes at rest; Ryan asked for silence")
 
 
 def test_the_suppression_is_a_gradient_and_not_a_switch() -> None:

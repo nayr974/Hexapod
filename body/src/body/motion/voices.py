@@ -406,6 +406,15 @@ class BreathingVoice:
     depth 1) and DEEPENS (amplitude up ~50%), and the antenna sway
     fades out — hanging antennas don't wag. Phase is integrated (not
     `f·t`) so a frequency change never causes a phase-jump twitch.
+
+    AND SINCE TASK 134 IT IS ALSO SUPPRESSED BY DEPTH, so at depth 1 this
+    voice contributes NOTHING: Ryan, 2026-10-02 (RYAN-DECISIONS 34), "I'd
+    rather the robot be totally silent while sleeping and if there is any
+    sleeping effect it should be removed." The re-shaping above still applies
+    on the way down -- breathing slows and deepens as she sinks -- and then
+    stops, rather than continuing slower for ever. The measured cost of not
+    stopping was 0.300 sends/s on a resting robot (08:07:38Z to 08:09:08Z),
+    which is this voice's `head.tz` crossing the 1 mm send dedup.
     """
 
     name = "BreathingVoice"
@@ -585,10 +594,19 @@ class RestingVoice:
 
     name = "RestingVoice"
 
+    #: TASK 134 ITEM 1, AND BREATHING IS IN IT NOW BY RYAN'S WORD. He said on
+    #: 2026-10-02 (RYAN-DECISIONS 34): "I'd rather the robot be totally silent
+    #: while sleeping and if there is any sleeping effect it should be removed."
+    #: Measured first, 08:07:38Z to 08:09:08Z with the robot resting at both
+    #: ends: `sends_attempted` +27 in 90 s, **0.300/s**, which is the breathing
+    #: voice's `head.tz` crossing the 1 mm send dedup about once every three
+    #: seconds. No sleep sound effect existed to remove (eleven banks); the
+    #: noise was the MOTION, and this is where it stops.
     SUPPRESS_TARGETS = (
         "AttentionVoice", "MotionReactionVoice", "ListeningVoice",
         "ProcessingVoice", "LookVoice", "NodVoice", "DirectedTurnVoice",
         "SpeechWobbleVoice",
+        "BreathingVoice",
     )
 
     # Depth easing (per-second rates). Sinking is slow — the brain's own
