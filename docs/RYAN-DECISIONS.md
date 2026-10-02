@@ -431,6 +431,10 @@ turns at half the speed, in a small landing with its own restart. The glance
 back at you while you work is left as it is for now and its rate is reported
 so you can say whether that wants halving too. This also answers the question
 I was going to ask you about how the new behaviour reads (entry 26, item 6).
+**On the robot 2026-10-02 22:53:20Z:** the halving is live (brain restarted, clean
+boot, 0 errors in its first minute), two and a half minutes after your last
+turn. The sound-turn reflex kept its speed. The sleep rule is still the next
+restart. Watch the idle head when you can and say how it reads now.
 **One number before you watch it (2026-10-02 07:1xZ):** halving the speed cancels
 halving the frequency in one respect. Simulated: before, the head was moving
 about 41 percent of each minute; after, about 40 percent, only slower and to

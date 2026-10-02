@@ -1834,7 +1834,11 @@ other worker's box; a brief names the box it is for.
   written that way returned the all-time count and looked like data
   (task 89 B.5, gx10-1's read). A windowed count is checked against its
   all-time control in the same call; equal is the instrument, not the
-  answer.
+  answer. The same trap on `brain.log`, which stamps `2026-10-02 22:54:14,328`
+  with a SPACE: a bound written with a `T` selected the wrong set out of
+  309,179 all-time ERROR lines and read 158 ERRORs in a boot's first minute
+  that had 0 (task 130's landing restart, gx10-1, 2026-10-02, re-derived
+  before it was filed); a log bound is written in the log's own stamp format.
   The third member: an ISO-text bound written WITH a trailing `Z` drops
   every row in its own boundary second, because `'.'` (0x2E) sorts below
   `'Z'` (0x5A), so `'…41.475Z' < '…41Z'`; `ts >= '…22:52:41Z'` returned 27
