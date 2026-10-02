@@ -2041,6 +2041,14 @@ other worker's box; a brief names the box it is for.
   only as a CHECK in the push gate: the gate computes the outgoing paths and
   refuses the docs-only route if any path lies outside those prefixes, and
   the check is driven against a planted `brain/` path before it is trusted.
+  The "names any of those paths" grep is for a docs path inside an `open(`,
+  `Path(` or `read_text(` CALL, a dependency, never a citation in prose: 71
+  tracked tests and tools cite CLAUDE.md in docstrings, so the check as first
+  worded could never pass for the commits it was written for, and on
+  2026-10-02 gx10-1 printed "CLAUDE.md: named by 71" and pushed anyway in the
+  same chain (the printed-listing fault, repeated; safe in substance,
+  established after the push, the wrong order). The check EXITS non-zero on a
+  read dependency and the push chains on that exit, never on the listing.
   The planning session's own pushes have always been this case. A
   coordination window (each box holding pushes while the other's receipt
   runs) was considered and rejected: both boxes pushed past their own checks
