@@ -1015,6 +1015,20 @@ class Config:
     #: Read with `_on`, the ALLOWLIST form, so a typo in `brain.env` leaves it
     #: off; every older `BRAIN_*` flag is a denylist and fails the other way.
     social_scene: bool = False
+    #: TASK 135 PART A, plans C1 and C2. `BRAIN_SOCIAL_MOMENT=1` holds the
+    #: openness, the focus per person and `state.social.moment`, and renders a
+    #: gaze policy through `GazeRelay.set_policy`; `BRAIN_SOCIAL_ANSWER=1`
+    #: answers a person's bid at rung 0 (a glance) or rung 1 (`emotion curious
+    #: 0.2`). **Neither speaks.** Both read with `_on`, the ALLOWLIST form, so a
+    #: typo leaves them off; both default off, which is the way back.
+    #:
+    #: ANSWER NEEDS MOMENT: the answerer reads the openness, the cooldowns and
+    #: the rest factor off the moment, so `BRAIN_SOCIAL_ANSWER=1` alone is a
+    #: knob with nothing behind it. `from_env` does not silently fix that -- it
+    #: is a logged refusal at start-up, because a knob that quietly means
+    #: nothing is worse than one that complains.
+    social_moment: bool = False
+    social_answer: bool = False
     #: The document both sides name. Read here with perception's own env name,
     #: exactly as `PERCEPTION_FACES_PATH` is read by the console route, so
     #: there is one path and not two. `None` takes
@@ -1285,6 +1299,8 @@ class Config:
             # `_on`, not `_flag`: a new knob uses the ALLOWLIST form, so a
             # typo in brain.env leaves the scene off (CLAUDE.md, 2026-10-02).
             social_scene=_on(get("BRAIN_SOCIAL_SCENE")),
+            social_moment=_on(get("BRAIN_SOCIAL_MOMENT")),
+            social_answer=_on(get("BRAIN_SOCIAL_ANSWER")),
             gaze_path=get("PERCEPTION_GAZE_PATH") or None,
             max_tokens=int(get("BRAIN_MAX_TOKENS", "512")),
             thinking=_flag(get("BRAIN_THINKING"), DEFAULT_THINKING),

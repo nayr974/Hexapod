@@ -1,0 +1,776 @@
+"""TASK 135 PART A, plan C1: openness, focus, and `state.social.moment`.
+
+WHAT THIS MODULE IS. The robot's own side of the social state: how open it is
+(design 3.3's five states), how engaged it is with each present person (3.1's
+focus level `F`), and the bookkeeping C2 and phase D read. It holds the
+VARIABLES and their PERSISTENCE; the rendering table turns them into a gaze
+policy and nothing here pushes a frame.
+
+**NOTHING HERE SPEAKS OR MOVES BY ITSELF.** It decides a policy and hands it to
+`GazeRelay.set_policy` (`gaze_relay.py:636`, A1's own seam -- C1 adds no seam),
+and the relay is the one writer of the gaze slot. Both knobs default off.
+
+FOUR DEVIATIONS FROM THE PLAN'S C1 TEXT, each a ruling already taken:
+
+  1. THE EXPLORE BANDS ARE RYAN'S AND ARE NAMED, NOT RESTATED. He asked on
+     2026-10-02 for the idle head to be halved (RYAN-DECISIONS 32): "the pause
+     between looks doubles (it was 4 to 10 seconds, becomes 8 to 20)". That
+     landing is gx10-1's and at the time of writing is held, so this module
+     imports `EXPLORE_PERIOD_S`, `CHECKIN_S` and `CHECKIN_DWELL_S` from
+     `gaze_policy` and restates no number -- the table follows the halving the
+     moment it lands, with no edit here. The SLEW is deliberately not referenced
+     at all: it is the relay's business, and its constants do not exist in this
+     tree yet.
+  2. REST SCALES AND THEN SILENCES EVERY IDLE POLICY (s2.3, RYAN-DECISIONS 33).
+     The factor is `1 - depth` read from the in-process `RestScalar`, never from
+     the `body.rest` row: one reader, and the row is a record rather than a
+     source. At `resting` the openness IS `resting`, `Orient` is off and this
+     module pushes nothing.
+  3. THE ATTENTIVE OPENING CARRIES ITS HOLD (131). C2 fires on the
+     `social.opening` ROW, never on `person.attentive_flip`, so the ~100 raw
+     flips an hour (results 130 s1) never reach a policy.
+  4. `interruptible` IS A PASS-THROUGH (131 B1.1). The table maps VALUES to
+     openness with an explicit anything-else arm, because task 132 may re-ask
+     the question as a three-level word and a threshold at 0.5 would then
+     compare a string with a float.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import logging
+import math
+import time
+from collections.abc import Callable
+from typing import Any
+
+from ..body.gaze_policy import (
+    CHECKIN_DWELL_S,
+    CHECKIN_S,
+    EXPLORE_PERIOD_S,
+    Away,
+    Explore,
+    Follow,
+    Policy,
+)
+from . import rows
+
+log = logging.getLogger("brain.social.moment")
+
+#: The `writer` on every row this module writes.
+WRITER = "brain.social.moment"
+
+#: The knob, in the ALLOWLIST form (`app._on`): only 1, true, yes and on turn it
+#: on, so a typo leaves it off. Every older `BRAIN_*` flag is a denylist and
+#: fails the other way (CLAUDE.md, 2026-10-02).
+MOMENT_ENV = "BRAIN_SOCIAL_MOMENT"
+
+
+# ---------------------------------------------------------------- focus
+#
+# Pure functions of readings already taken, so every clause can be driven
+# without a store, a loop or a clock.
+
+
+def decay(f: float, elapsed_s: float, *, half_life_s: float = rows.FOCUS_HALF_LIFE_S) -> float:
+    """`F` after `elapsed_s` of silence. A half-life, not a linear ramp.
+
+    Design 3.1's 20 s half-life, which is what makes the numbers in the table
+    mean what the design says they mean: a conversation that stops leaves
+    `follow` in about 15 s (0.6 of 1.0) and reaches `explore` by about 40 s
+    (0.25), "close to the scene's `ended` field at 25 s".
+    """
+    if elapsed_s <= 0.0:
+        return max(0.0, min(1.0, float(f)))
+    return max(0.0, min(1.0, float(f) * math.pow(0.5, elapsed_s / float(half_life_s))))
+
+
+def band(f: float) -> str:
+    """Which of design 3.1's three rows `f` is in. The ONE place the edges live."""
+    if f >= rows.FOCUS_FOLLOW_F:
+        return rows.FOCUS_BAND_HIGH
+    if f >= rows.FOCUS_TRAILING_F:
+        return rows.FOCUS_BAND_TRAILING
+    return rows.FOCUS_BAND_SILENT
+
+
+def raise_to(f: float, reason: str) -> float:
+    """`F` after an interaction. Addressed or a reply SETS 1; an answered bid ADDS.
+
+    The asymmetry is the design's and it matters: being spoken to is not a
+    quantity that accumulates, while answering a bid is a nudge toward
+    engagement that several of in a row should be able to reach.
+
+    A LOOK IS NOT HERE AT ALL. "A look from him in silence is answered with a
+    `glance`, which does not raise `F`; only an exchange does" (3.1) -- so there
+    is no reason string for it, which is what makes the mutant that lets a glance
+    raise `F` a change to this function's vocabulary rather than to a number.
+    """
+    if reason in (rows.FOCUS_RAISED_ADDRESSED, rows.FOCUS_RAISED_REPLY):
+        return 1.0
+    if reason == rows.FOCUS_RAISED_ANSWERED_BID:
+        return max(0.0, min(1.0, float(f) + rows.FOCUS_ANSWERED_BID))
+    raise ValueError(f"not a reason F rises for: {reason!r}")
+
+
+def interruptible_reading(value: Any) -> str:
+    """The scene's `interruptible`, as one of three WORDS. Never arithmetic.
+
+    DEVIATION 4, and the whole point is the last arm. Task 132 writes a number
+    today and may be re-asked as `low`/`medium`/`high`; a float threshold would
+    compare a string under `<` in that case -- which in Python 3 raises, and in
+    the version of this code that used `>=` with a default would have quietly
+    put every word in one band. Mapping VALUES to a closed vocabulary, with
+    anything unrecognised reading `unknown`, is the form that survives either.
+    """
+    if isinstance(value, bool):          # bools are ints; a bool is not a reading
+        return rows.INTERRUPTIBLE_UNKNOWN
+    if isinstance(value, (int, float)):
+        if value >= rows.INTERRUPTIBLE_FREE_AT:
+            return rows.INTERRUPTIBLE_FREE
+        if value <= rows.INTERRUPTIBLE_OCCUPIED_AT:
+            return rows.INTERRUPTIBLE_OCCUPIED
+        return rows.INTERRUPTIBLE_UNKNOWN
+    if isinstance(value, str):
+        return rows.INTERRUPTIBLE_WORDS.get(value.strip().lower(),
+                                            rows.INTERRUPTIBLE_UNKNOWN)
+    return rows.INTERRUPTIBLE_UNKNOWN
+
+
+def openness_for(
+    *, resting: bool, withdrawn: bool, best_f: float, interruptible: Any,
+    present: bool,
+) -> str:
+    """Design 3.3's five states, in the order they outrank each other.
+
+    THE ORDER IS THE TABLE. `resting` first because the body is already resting
+    and a different openness would be a second opinion about the same body;
+    `withdrawn` next because it is a cooldown this module owns and a person's
+    focus must not cancel it; then engagement by `F`; then the activity reading,
+    which can only make the robot LESS available, never more.
+    """
+    if resting:
+        return rows.OPENNESS_RESTING
+    if withdrawn:
+        return rows.OPENNESS_WITHDRAWN
+    if present and best_f >= rows.FOCUS_FOLLOW_F:
+        return rows.OPENNESS_ENGAGED
+    #: `absorbed` is the activity reading's only effect on openness, and it is
+    #: one-way: a person deep in something makes the robot less available, and
+    #: nothing about `interruptible` can make it MORE available than `available`.
+    if interruptible_reading(interruptible) == rows.INTERRUPTIBLE_OCCUPIED:
+        return rows.OPENNESS_ABSORBED
+    return rows.OPENNESS_AVAILABLE
+
+
+def render(
+    *, openness: str, who: str | None, best_f: float, robot_speaking: bool,
+    rest_factor: float,
+) -> Policy | None:
+    """The gaze policy an openness renders as (design 3.3's middle column).
+
+    `None` means PUSH NOTHING, which is not the same as a policy: at `resting`
+    the relay is left alone entirely (deviation 2), because a policy pushed at
+    rest is the robot moving while Ryan has asked for it to be still.
+
+    The explore bands come from `gaze_policy`'s own constants and are not
+    restated here (deviation 1), so Ryan's halving reaches this table with no
+    edit. `rest_factor` scales the glance-aside CADENCE on the way down, which
+    is the "scales and then silences" half of deviation 2.
+    """
+    if openness == rows.OPENNESS_RESTING or rest_factor <= 0.0:
+        return None
+    if openness == rows.OPENNESS_WITHDRAWN:
+        return Away(who=who)
+    if openness == rows.OPENNESS_ENGAGED and who is not None:
+        return Follow(who=who)
+    if band(best_f) == rows.FOCUS_BAND_TRAILING and who is not None:
+        #: "`follow`, with a look aside every 6-12 s" -- still Follow: the
+        #: looks aside are the relay's glances, not a different policy.
+        return Follow(who=who)
+    return Explore(period_s=EXPLORE_PERIOD_S, checkin_s=CHECKIN_S,
+                   checkin_dwell_s=CHECKIN_DWELL_S)
+
+
+def glance_aside_period_s(
+    *, f: float, robot_speaking: bool, rest_factor: float = 1.0,
+) -> tuple[float, float] | None:
+    """The band a look aside is drawn from, or None when there are none.
+
+    Design 3.1's two bands plus its one modifier: "somewhat more often while the
+    robot speaks (a speaker looks away to think; a listener looks at the
+    speaker)". `rest_factor` stretches the period as the robot sinks, so the
+    cadence scales to nothing rather than stopping at a cliff.
+    """
+    where = band(f)
+    if where == rows.FOCUS_BAND_HIGH:
+        low, high = rows.GLANCE_ASIDE_HIGH_S
+    elif where == rows.FOCUS_BAND_TRAILING:
+        low, high = rows.GLANCE_ASIDE_TRAILING_S
+    else:
+        return None                       # Explore has check-ins, not asides
+    if robot_speaking:
+        low *= rows.GLANCE_ASIDE_SPEAKING_MUL
+        high *= rows.GLANCE_ASIDE_SPEAKING_MUL
+    if rest_factor <= 0.0:
+        return None
+    return (low / rest_factor, high / rest_factor)
+
+
+# ---------------------------------------------------------------- the rows
+
+
+def focus_entry(*, who: str, f: float, raised_by: str | None,
+                since_s: float | None) -> dict[str, Any]:
+    """One person under the moment row's `focus`."""
+    return {"who": who, "f": round(float(f), 4), "raised_by": raised_by,
+            "since_s": None if since_s is None else round(float(since_s), 3),
+            "band": band(f)}
+
+
+def moment_row(
+    *, ts: str, openness: str, openness_since_s: float | None,
+    focus: list[dict[str, Any]], policy: str | None, withdrawn: dict[str, Any],
+    episodes: dict[str, Any], cooldowns: dict[str, Any], boredom_s: float | None,
+    held: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """`state.social.moment`'s payload. Written on change, loaded at boot.
+
+    NO WORDS AND NO NAMES BEYOND THE ROSTER KEYS the scene already publishes,
+    which is the same rule `social.scene` keeps: `who` is `id:<name>` because
+    `room_now` already has it there, and nothing else about a person appears.
+    """
+    return {
+        "event": rows.MOMENT_STATE,
+        "ts": ts,
+        "openness": openness,
+        "openness_since_s": (None if openness_since_s is None
+                             else round(float(openness_since_s), 3)),
+        "focus": focus,
+        "policy": policy,
+        "withdrawn": withdrawn,
+        "episodes": episodes,
+        "cooldowns": cooldowns,
+        "boredom_s": None if boredom_s is None else round(float(boredom_s), 3),
+        "held": held,
+    }
+
+
+def openness_row(*, ts: str, openness: str, previous: str | None, why: str,
+                 policy: str | None, interruptible: Any) -> dict[str, Any]:
+    """`social.openness`, on CHANGE. `interruptible` as the reading, not raw."""
+    return {"event": rows.OPENNESS_ROW, "ts": ts, "openness": openness,
+            "from": previous, "why": why, "policy": policy,
+            "interruptible": interruptible_reading(interruptible)}
+
+
+def focus_row(*, ts: str, who: str, f: float, from_band: str | None,
+              raised_by: str | None) -> dict[str, Any]:
+    """`social.focus`, only when a band EDGE is crossed."""
+    return {"event": rows.FOCUS_ROW, "ts": ts, "who": who,
+            "f": round(float(f), 4), "from_band": from_band, "band": band(f),
+            "raised_by": raised_by}
+
+
+def _epoch(ts: Any) -> float:
+    """An ISO stamp as epoch seconds, or 0.0 when it cannot be read.
+
+    0.0 makes the gap enormous, so an unreadable stamp decays every level to
+    nothing and drops every cooldown -- the fail-closed direction: the robot
+    forgets rather than inventing an engagement or extending a withdrawal it
+    cannot date.
+    """
+    if not isinstance(ts, str) or not ts:
+        return 0.0
+    try:
+        return _dt.datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0
+
+
+def _iso(epoch: float) -> str:
+    return (_dt.datetime.fromtimestamp(epoch, _dt.UTC)
+            .isoformat(timespec="milliseconds").replace("+00:00", "Z"))
+
+
+__all__ = [
+    "HOOK_NAME",
+    "HOOK_TABLES",
+    "MOMENT_ENV",
+    "Moment",
+    "MomentTask",
+    "WRITER",
+    "band",
+    "decay",
+    "focus_entry",
+    "focus_row",
+    "glance_aside_period_s",
+    "interruptible_reading",
+    "moment_row",
+    "openness_for",
+    "openness_row",
+    "raise_to",
+    "register",
+    "render",
+]
+
+
+# ------------------------------------------------------------- the holder
+
+
+class Moment:
+    """C1's variables, their persistence, and the policy they render.
+
+    ONE OBJECT AND ONE ROW. The five things C1 holds are read together on every
+    decision, so a reader that had to join five rows could see a focus from one
+    tick beside an openness from another.
+
+    THE REST FACTOR COMES FROM THE IN-PROCESS SCALAR, never the `body.rest` row
+    (deviation 2): one reader, and the row is a record rather than a source. The
+    factor is `1 - depth`, so an idle policy SCALES as the robot sinks and is
+    SILENT at depth 1 -- `render` returns None there and nothing is pushed.
+
+    NOTHING IS WRITTEN UNTIL `tick`. Raising focus is a note; the row, the
+    openness edge and the policy all move on the tick, so a burst of notes
+    inside one turn costs one write and one policy change.
+    """
+
+    def __init__(
+        self, store: Any, *, relay: Any = None, rest: Any = None,
+        clock: Callable[[], float] = time.monotonic,
+        wall: Callable[[], float] = time.time,
+    ) -> None:
+        self._store = store
+        self._relay = relay
+        self._rest = rest
+        self._clock = clock
+        self._wall = wall
+        #: who -> (f at the last raise, the reason, the monotonic instant)
+        self._focus: dict[str, tuple[float, str, float]] = {}
+        self._bands: dict[str, str] = {}
+        self.openness = rows.OPENNESS_AVAILABLE
+        self._openness_at = clock()
+        self._policy_kind: str | None = None
+        #: who -> the monotonic instant the withdrawal expires
+        self._withdrawn: dict[str, float] = {}
+        self._episodes: dict[str, Any] = {}
+        self._cooldowns: dict[str, float] = {}
+        self._boredom_at: float | None = None
+        self._held: list[dict[str, Any]] = []
+        self._last_row: dict[str, Any] | None = None
+        self.writes = 0
+        self.openness_rows = 0
+        self.focus_rows = 0
+        self.policy_sets = 0
+        self.loaded = self._load()
+
+    # ---- the readings ------------------------------------------------
+
+    def rest_factor(self) -> float:
+        """`1 - depth` from the in-process scalar, or 1.0 when there is none.
+
+        A missing scalar reads AWAKE rather than asleep: the robot's default is
+        to be available, and a reader that treated an absent instrument as
+        sleep would silence a robot nobody had put to bed.
+        """
+        if self._rest is None:
+            return 1.0
+        try:
+            depth = float(getattr(self._rest, "depth", 0.0) or 0.0)
+        except Exception:  # noqa: BLE001 - a reading never costs a tick
+            log.warning("moment: rest depth read failed", exc_info=True)
+            return 1.0
+        return max(0.0, min(1.0, 1.0 - depth))
+
+    def focus_of(self, who: str, now: float | None = None) -> float:
+        """`F(p)` as of `now`, decayed. The stored value is the last RAISE."""
+        entry = self._focus.get(who)
+        if entry is None:
+            return 0.0
+        f, _reason, at = entry
+        return decay(f, (self._clock() if now is None else now) - at)
+
+    def best_focus(self, present: list[str], now: float | None = None) -> tuple[str | None, float]:
+        """The present person with the highest `F`, and that `F`."""
+        best: tuple[str | None, float] = (None, 0.0)
+        for who in present:
+            f = self.focus_of(who, now)
+            if f > best[1]:
+                best = (who, f)
+        return best
+
+    # ---- the notes ---------------------------------------------------
+
+    def note(self, who: str, reason: str) -> float:
+        """An interaction with `who`. Returns the new `F`. Writes nothing.
+
+        A LOOK IS NOT A REASON (design 3.1), so a caller that wants to answer a
+        look calls C2's glance and not this -- `raise_to` raises `ValueError` on
+        anything outside the three reasons, which is what makes "a glance raises
+        F" a mutant this module's vocabulary refuses rather than a number to get
+        wrong.
+        """
+        now = self._clock()
+        f = raise_to(self.focus_of(who, now), reason)
+        self._focus[who] = (f, reason, now)
+        return f
+
+    def withdraw(self, who: str, *, for_s: float) -> None:
+        """Hold `who` at arm's length until the cooldown ends (design 3.3)."""
+        self._withdrawn[who] = self._clock() + max(0.0, float(for_s))
+
+    def withdrawn_from(self, who: str) -> bool:
+        until = self._withdrawn.get(who)
+        if until is None:
+            return False
+        if self._clock() >= until:
+            self._withdrawn.pop(who, None)
+            return False
+        return True
+
+    # ---- the tick ----------------------------------------------------
+
+    def tick(self, *, present: list[str], interruptible: Any = rows.UNKNOWN,
+             robot_speaking: bool = False) -> dict[str, Any] | None:
+        """Decay, decide, render, and write ON CHANGE. Returns the row or None.
+
+        The order is the design's: the rest factor first (it can silence
+        everything), then the openness table, then the policy, then the rows --
+        so a policy is never pushed for an openness the row does not carry.
+        """
+        now = self._clock()
+        factor = self.rest_factor()
+        who, best = self.best_focus(present, now)
+        resting = factor <= 0.0
+        withdrawn_who = next((p for p in present if self.withdrawn_from(p)), None)
+        openness = openness_for(
+            resting=resting, withdrawn=withdrawn_who is not None,
+            best_f=best, interruptible=interruptible, present=bool(present))
+        policy = render(openness=openness, who=withdrawn_who or who,
+                        best_f=best, robot_speaking=robot_speaking,
+                        rest_factor=factor)
+        previous_openness = self.openness
+        if openness != previous_openness:
+            self.openness = openness
+            self._openness_at = now
+            self._append(openness_row(
+                ts=_iso(self._wall()), openness=openness,
+                previous=previous_openness,
+                why=("rest" if resting else
+                     "withdrawn" if withdrawn_who else
+                     "focus" if openness == rows.OPENNESS_ENGAGED else
+                     "activity" if openness == rows.OPENNESS_ABSORBED else "focus"),
+                policy=None if policy is None else policy.kind,
+                interruptible=interruptible))
+            self.openness_rows += 1
+        #: A BAND EDGE, not a tick: `social.focus` exists to say when a person
+        #: moved between the design's three rows, and a row per tick would make
+        #: the ledger a sampler of a continuous variable.
+        for person in present:
+            now_band = band(self.focus_of(person, now))
+            was = self._bands.get(person)
+            if was != now_band:
+                self._bands[person] = now_band
+                if was is not None:
+                    entry = self._focus.get(person)
+                    self._append(focus_row(
+                        ts=_iso(self._wall()), who=person,
+                        f=self.focus_of(person, now), from_band=was,
+                        raised_by=None if entry is None else entry[1]))
+                    self.focus_rows += 1
+        if policy is not None and self._relay is not None:
+            try:
+                if self._relay.set_policy(policy, now=now):
+                    self.policy_sets += 1
+                    self._policy_kind = policy.kind
+            except Exception:  # noqa: BLE001 - the head never costs a tick
+                log.warning("moment: set_policy failed", exc_info=True)
+        row = self._row(now)
+        if self._last_row is not None and _same_moment(self._last_row, row):
+            return None
+        self._last_row = row
+        try:
+            self._store.set("state", rows.MOMENT_STATE, {"json": row}, writer=WRITER)
+            self.writes += 1
+        except Exception:  # noqa: BLE001
+            log.warning("moment: state write failed", exc_info=True)
+            return None
+        return row
+
+    # ---- the row and its persistence ---------------------------------
+
+    def _row(self, now: float) -> dict[str, Any]:
+        focus = [
+            focus_entry(who=who, f=self.focus_of(who, now), raised_by=reason,
+                        since_s=now - at)
+            for who, (_f, reason, at) in sorted(self._focus.items())
+        ]
+        return moment_row(
+            ts=_iso(self._wall()), openness=self.openness,
+            openness_since_s=now - self._openness_at, focus=focus,
+            policy=self._policy_kind,
+            withdrawn={who: round(until - now, 3)
+                       for who, until in sorted(self._withdrawn.items())},
+            episodes=dict(sorted(self._episodes.items())),
+            cooldowns={who: round(until - now, 3)
+                       for who, until in sorted(self._cooldowns.items())},
+            boredom_s=None if self._boredom_at is None else now - self._boredom_at,
+            held=list(self._held))
+
+    def _append(self, row: dict[str, Any]) -> None:
+        try:
+            self._store.append("ledger", {"source": rows.SOURCE, "json": row},
+                               writer=WRITER)
+        except Exception:  # noqa: BLE001 - a row never costs a decision
+            log.warning("moment: ledger append failed", exc_info=True)
+
+    def _load(self) -> bool:
+        """Take up the moment the previous process left. Never raises.
+
+        A RESTART MID-WITHDRAWAL MUST STAY WITHDRAWN, which is the plan's own
+        test and the reason this exists: the withdrawal is a cooldown measured in
+        wall seconds and a fresh process would otherwise greet someone it had
+        just turned away from. The remaining seconds come back, not the absolute
+        instant -- a monotonic deadline from a dead process means nothing here,
+        exactly as the scene's attentive episode found (131 B1.1).
+        """
+        try:
+            stored = self._store.get("state", rows.MOMENT_STATE)
+        except Exception:  # noqa: BLE001
+            log.warning("moment: reload read failed", exc_info=True)
+            return False
+        payload = (stored or {}).get("json")
+        if not isinstance(payload, dict) or set(payload) != rows.MOMENT_KEYS:
+            return False
+        now = self._clock()
+        #: THE GAP BETWEEN THE ROW AND NOW comes from the row's own WALL stamp,
+        #: because `_clock` is monotonic and a monotonic reading from a dead
+        #: process means nothing here (131 B1.1's lesson, in C1's fields). Every
+        #: quantity below is as-of that stamp, so every one is aged by this.
+        stale = max(0.0, self._wall() - _epoch(payload.get("ts")))
+        openness = payload.get("openness")
+        if openness in rows.OPENNESS_STATES:
+            self.openness = openness
+        for entry in payload.get("focus") or []:
+            if not isinstance(entry, dict):
+                continue
+            who = str(entry.get("who") or "")
+            f = entry.get("f")
+            if not who or not isinstance(f, (int, float)):
+                continue
+            #: `f` ON THE ROW IS ALREADY DECAYED -- it is the level as of `ts`, not
+            #: the value the raise set. My first version read it as the raise
+            #: value and decayed it again from `since_s`, which halved it twice:
+            #: 0.5 came back as 0.25 after one half-life. So the level is aged by
+            #: the WALL gap only, and anchored at now.
+            self._focus[who] = (decay(float(f), stale),
+                                str(entry.get("raised_by") or ""), now)
+            self._bands[who] = band(self.focus_of(who, now))
+        for who, left in (payload.get("withdrawn") or {}).items():
+            #: A cooldown's REMAINING seconds, less the time the box was away: a
+            #: restart must not extend a withdrawal, which is what anchoring the
+            #: remainder at `now` without the gap would do.
+            if isinstance(left, (int, float)) and float(left) - stale > 0:
+                self._withdrawn[str(who)] = now + float(left) - stale
+        for who, left in (payload.get("cooldowns") or {}).items():
+            if isinstance(left, (int, float)) and float(left) - stale > 0:
+                self._cooldowns[str(who)] = now + float(left) - stale
+        episodes = payload.get("episodes")
+        if isinstance(episodes, dict):
+            self._episodes = dict(episodes)
+        held = payload.get("held")
+        if isinstance(held, list):
+            self._held = list(held)
+        self._policy_kind = payload.get("policy")
+        self._last_row = payload
+        return True
+
+    def describe(self) -> dict[str, Any]:
+        return {"openness": self.openness, "writes": self.writes,
+                "openness_rows": self.openness_rows,
+                "focus_rows": self.focus_rows, "policy_sets": self.policy_sets,
+                "policy": self._policy_kind, "loaded": self.loaded,
+                "focus": {who: round(self.focus_of(who), 4) for who in self._focus},
+                "withdrawn": sorted(self._withdrawn),
+                "rest_factor": round(self.rest_factor(), 4)}
+
+
+def _same_moment(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """Two moment rows equal apart from the clocks that always move.
+
+    `ts`, `openness_since_s`, `boredom_s` and each person's `since_s` advance
+    every tick by construction, and `f` DECAYS CONTINUOUSLY -- so the comparison
+    is on the BAND and not on `f`. My first version rounded `f` to two decimals
+    and wrote a row every second: a 20 s half-life moves the second decimal in
+    under a second at the top of the range, which made a `state` row into the
+    sampler it exists not to be.
+    """
+    def shape(row: dict[str, Any]) -> Any:
+        #: The BAND is the discrete thing a consumer acts on; `f` and `since_s`
+        #: ride the row as the level AS OF its `ts`, and a reader that wants the
+        #: level now re-derives it from those three. The edge crossings have their
+        #: own ledger row, which is where a continuous variable's history belongs.
+        focus = [
+            {"who": p.get("who"), "band": p.get("band"),
+             "raised_by": p.get("raised_by")}
+            for p in row.get("focus") or []
+        ]
+        return (row.get("openness"), row.get("policy"), focus,
+                sorted(row.get("withdrawn") or {}),
+                sorted(row.get("cooldowns") or {}),
+                row.get("episodes"), row.get("held"))
+    return shape(a) == shape(b)
+
+
+# ------------------------------------------------------- the drive loop
+
+
+#: The hook's name in the store's registry, and the tables it watches. The
+#: moment is driven by the SCENE's writes, not by `room_now` directly: B1 already
+#: coalesces perception's every-tick writes into a scene that changes far less
+#: often, and a second drainer on the same table would do that work twice and
+#: could see a different roster than the scene published.
+HOOK_NAME = "social.moment"
+HOOK_TABLES: tuple[str, ...] = ("state",)
+
+
+class MomentTask:
+    """Ticks the `Moment` when the scene changes, and answers its openings.
+
+    THE SHAPE IS B1's FEED AND FOR ITS REASONS (`social/scene.py`): the hook
+    compares one key, schedules, and returns -- `_fire_view_hooks` runs inside
+    `Store.set` before it returns, so work there delays every other brain task;
+    the queue is unbounded, because a bounded one would turn a slow consumer into
+    a dropped notification inside a write whose exceptions are swallowed; and the
+    enqueue goes through `call_soon_threadsafe` because `tools/memory.py:407`
+    writes `state` from a worker thread.
+
+    IT READS THE SCENE AND NOTHING ELSE. Present people, the activity reading and
+    whether the robot is speaking all come off the scene row B1 publishes, so the
+    moment and the scene cannot disagree about the room -- and the openings it
+    answers are the rows B1 wrote, which is deviation 3: the hold is upstream.
+    """
+
+    def __init__(
+        self, store: Any, moment: Moment, *, answerer: Any = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._store = store
+        self._moment = moment
+        self._answerer = answerer
+        self._clock = clock
+        self._loop: Any = None
+        self.queue: Any = None
+        self.notified = 0
+        self.skipped = 0
+        self.ticks = 0
+        self.answered = 0
+        self._seen_opening_id = 0
+        self._detached = False
+
+    def bind_loop(self, loop: Any) -> None:
+        import asyncio
+        self._loop = loop
+        if self.queue is None:
+            self.queue = asyncio.Queue()
+
+    def hook(self, table: str, key: str | None) -> None:
+        """The view hook. Compare, schedule, return. Never raises."""
+        if self._detached:
+            return
+        if key != rows.SCENE_STATE:
+            self.skipped += 1
+            return
+        self.notified += 1
+        loop, queue = self._loop, self.queue
+        if loop is None or queue is None:
+            return
+        try:
+            loop.call_soon_threadsafe(queue.put_nowait, (table, key))
+        except RuntimeError:
+            log.debug("moment: loop closed, notification dropped")
+
+    def detach(self) -> None:
+        """Make the registration inert: `Store` has no unregister (131 B1.1)."""
+        self._detached = True
+
+    def tick(self) -> dict[str, Any] | None:
+        """One scene reading, one moment tick, and any openings answered."""
+        scene = self._scene()
+        present = [p.get("who") for p in (scene.get("people") or [])
+                   if isinstance(p, dict) and p.get("who")]
+        conversation = scene.get("conversation") or {}
+        row = self._moment.tick(
+            present=[w for w in present if isinstance(w, str)],
+            interruptible=scene.get(rows.SCENE_INTERRUPTIBLE, rows.UNKNOWN),
+            robot_speaking=bool(conversation.get("speaking")))
+        self.ticks += 1
+        if self._answerer is not None:
+            self._answer_new_openings(speaking=bool(conversation.get("speaking")))
+        return row
+
+    async def run(self) -> None:
+        """Drain, coalesce, tick. B1's loop, for B1's reasons."""
+        import asyncio
+        while True:
+            await self.queue.get()
+            while True:
+                try:
+                    self.queue.get_nowait()
+                except asyncio.QueueEmpty:
+                    break
+            try:
+                self.tick()
+            except Exception:  # noqa: BLE001 - the task outlives one bad tick
+                log.warning("moment: tick failed", exc_info=True)
+
+    def _scene(self) -> dict[str, Any]:
+        try:
+            stored = self._store.get("state", rows.SCENE_STATE)
+        except Exception:  # noqa: BLE001
+            log.warning("moment: scene read failed", exc_info=True)
+            return {}
+        payload = (stored or {}).get("json")
+        return payload if isinstance(payload, dict) else {}
+
+    def _answer_new_openings(self, *, speaking: bool) -> None:
+        """Every `social.opening` row since the last tick, answered once.
+
+        BY ROW ID AND NOT BY TIME, so a row written while this was mid-tick is
+        answered on the next one rather than missed or answered twice -- the
+        `last seen id` form, because a timestamp cutoff on rows this module did
+        not write is a race with the writer's clock.
+        """
+        try:
+            found = self._store.query(
+                "ledger", where={"source": rows.SOURCE}, order="id desc", limit=20)
+        except Exception:  # noqa: BLE001
+            log.warning("moment: opening read failed", exc_info=True)
+            return
+        fresh = []
+        for stored in found:
+            row_id = stored.get("id")
+            payload = stored.get("json") or {}
+            if not isinstance(row_id, int) or row_id <= self._seen_opening_id:
+                continue
+            if payload.get("event") == rows.OPENING:
+                fresh.append((row_id, payload))
+        if found:
+            highest = max((s.get("id") or 0) for s in found)
+            self._seen_opening_id = max(self._seen_opening_id, int(highest))
+        for _row_id, opening in sorted(fresh):
+            if self._answerer.answer(opening, speaking=speaking) is not None:
+                self.answered += 1
+
+    def describe(self) -> dict[str, Any]:
+        return {"notified": self.notified, "skipped": self.skipped,
+                "ticks": self.ticks, "answered": self.answered,
+                "detached": self._detached,
+                "queued": (0 if self.queue is None else self.queue.qsize()),
+                "moment": self._moment.describe()}
+
+
+def register(store: Any, task: MomentTask) -> None:
+    """Attach `task.hook` to `state` writes. One place, so the test asserts
+    what production does."""
+    store.register_view_hook(HOOK_NAME, task.hook, tables=HOOK_TABLES)

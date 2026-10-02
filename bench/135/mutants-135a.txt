@@ -1,0 +1,29 @@
+caught  a glance raises F (the plan's named mutant)
+caught  an answered bid SETS instead of adding
+caught  the decay is linear, not a half-life
+caught  the band edges are swapped
+caught  social.focus is written per tick, not per edge
+caught  a withdrawal is outranked by focus
+caught  an occupied activity can still read available
+caught  interruptible is thresholded instead of mapped
+caught  a bool is read as a number
+caught  rest pushes a policy instead of nothing
+caught  the rest cadence does not scale
+caught  an absent rest scalar reads ASLEEP
+caught  the reload decays the level twice
+caught  a restart extends the withdrawal
+caught  the moment row is written every tick
+caught  an act is taken while speaking
+caught  the cooldown is ignored
+caught  an unknown opening kind is answered
+caught  a glance is sent even while already following
+caught  rung 1 fires on an unknown episode length
+caught  delivered is the decision, not the queued count
+caught  an undelivered act is scored anyway
+caught  an absent reading is scored NEGATIVE
+caught  the outcome is scored before its window closes
+caught  the verdict vocabulary is open
+caught  the hook fires on every state key
+caught  the same opening is answered twice
+
+27 mutants, 0 hole(s), 0 broken

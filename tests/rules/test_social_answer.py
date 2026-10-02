@@ -1,0 +1,267 @@
+"""TASK 135 PART A, plan C2: answering a person's bid at rung 0 or 1.
+
+**THE OPENINGS ARE BUILT BY CALLING B1's WRITER** (`scene.opening_row`), not
+hand-written, so the kinds, the keys and the habituation are the ones the scene
+really publishes. C2 fires on those rows and never on `person.attentive_flip`
+(deviation 3): the flip is ~100 an hour with a p25 dwell of 6.6 s (results 130
+s1), and the hold that makes an opening worth answering lives upstream in 131.
+"""
+
+from __future__ import annotations
+
+import pytest
+from brain.social import bid as bid_mod
+from brain.social import moment as moment_mod
+from brain.social import rows
+from brain.social import scene as scene_mod
+from brain.store import Store
+
+BASE_WALL = 1_760_000_000.0
+
+
+class _Rest:
+    def __init__(self, depth: float = 0.0) -> None:
+        self.depth = depth
+
+
+class _Relay:
+    def __init__(self) -> None:
+        self.policies: list = []
+
+    def set_policy(self, policy, *, now=None) -> bool:
+        self.policies.append(policy)
+        return True
+
+
+class _Hub:
+    """`broadcast_robot` -> (queued, dropped). `clients=0` is a robot nobody is
+    listening to, which is the case `delivered` exists to tell apart."""
+
+    def __init__(self, clients: int = 1) -> None:
+        self.clients = clients
+        self.frames: list = []
+
+    def broadcast_robot(self, session_id, frame):
+        self.frames.append(frame)
+        return (self.clients, 0)
+
+    def robot_clients(self, session_id):
+        return ["c"] * self.clients
+
+
+@pytest.fixture()
+def store(tmp_path):
+    return Store.open(tmp_path / "hexapod.db")
+
+
+def build(store, *, clock, clients: int = 1, rest=None):
+    hub = _Hub(clients)
+    relay = _Relay()
+    m = moment_mod.Moment(store, relay=relay, rest=rest, clock=clock,
+                          wall=lambda: BASE_WALL + clock() - 1000.0)
+    answerer = bid_mod.Answerer(store, m, hub=hub, relay=relay,
+                                session_id="reachy", clock=clock,
+                                wall=lambda: BASE_WALL + clock() - 1000.0)
+    return m, answerer, hub, relay
+
+
+def opening(kind: str, *, who: str | None = "id:Ryan", ts: str | None = None):
+    """A real `social.opening`, from B1's own builder."""
+    return scene_mod.opening_row(
+        kind=kind, strength=1.0, detector="test", window_s=5.0, who=who,
+        ts=ts or "2026-10-02T14:00:00.000Z")
+
+
+# --------------------------------------------------------- the two bids
+
+
+def test_a_held_look_is_answered_with_a_GLANCE_at_rung_0(store):
+    now = [1000.0]
+    m, answerer, hub, relay = build(store, clock=lambda: now[0])
+    m.tick(present=["id:Ryan"])
+    row = answerer.answer(opening(rows.OPENING_ATTENTIVE))
+    assert row is not None
+    assert row["rung"] == rows.RUNG_GLANCE and row["kind"] == rows.ACT_GLANCE
+    assert row["delivered"] is True
+    assert set(row) == rows.ACT_KEYS
+    assert any(p.__class__.__name__ == "Glance" for p in relay.policies)
+
+
+def test_an_episode_of_two_seconds_earns_RUNG_1_and_the_curious_frame(store):
+    """Design 3.4: "antennas at rung 1 if the episode lasts >= 2 s"."""
+    now = [1000.0]
+    m, answerer, hub, relay = build(store, clock=lambda: now[0])
+    m.tick(present=["id:Ryan"])
+    row = answerer.answer(opening(rows.OPENING_ATTENTIVE), episode_s=2.0)
+    assert row["rung"] == rows.RUNG_EMOTION and row["kind"] == rows.ACT_EMOTION
+    assert hub.frames[-1]["type"] == "emotion"
+    assert hub.frames[-1]["tag"] == bid_mod.RUNG1_TAG
+    assert hub.frames[-1]["intensity"] == pytest.approx(bid_mod.RUNG1_INTENSITY)
+
+
+def test_an_episode_length_of_NONE_is_not_a_short_one(store):
+    """`None` is "the opening row did not say", so it declines rung 1 rather than
+    guessing short -- the null-is-not-zero rule in C2's field."""
+    now = [1000.0]
+    m, answerer, _hub, _relay = build(store, clock=lambda: now[0])
+    m.tick(present=["id:Ryan"])
+    row = answerer.answer(opening(rows.OPENING_ATTENTIVE), episode_s=None)
+    assert row["rung"] == rows.RUNG_GLANCE
+
+
+def test_a_glance_is_SKIPPED_when_the_head_is_already_following(store):
+    """"if the policy is not already `follow`, a `glance`" -- a glance at someone
+    the head is already on is a no-op nobody can see, and an act row for it would
+    put undeliverable acts in the census."""
+    now = [1000.0]
+    m, answerer, _hub, _relay = build(store, clock=lambda: now[0])
+    m.note("id:Ryan", rows.FOCUS_RAISED_ADDRESSED)
+    m.tick(present=["id:Ryan"])
+    assert m.describe()["policy"] == "follow"
+    assert answerer.answer(opening(rows.OPENING_ATTENTIVE)) is None
+    assert answerer.declined == 1
+
+
+def test_the_rooms_talk_is_answered_once_and_the_HABITUATION_IS_UPSTREAM(store):
+    """Three ambient rows in five minutes -> ONE glance, and the reason is that
+    B1's `AmbientGateWindow` already suppressed the other two before they became
+    openings. C2 answering every opening it is given is correct BECAUSE the
+    scene decides how often the room's talk is worth a look -- one place, not two.
+    """
+    window = scene_mod.AmbientGateWindow()
+    admitted = [window.admit(t) for t in (0.0, 60.0, 120.0)]
+    assert admitted == [True, False, False], "B1's habituation moved"
+
+    now = [1000.0]
+    m, answerer, _hub, relay = build(store, clock=lambda: now[0])
+    m.tick(present=["id:Ryan"])
+    answered = 0
+    for admit in admitted:
+        if admit:                                   # only an admitted gate is a row
+            answered += answerer.answer(opening(rows.OPENING_AMBIENT_GATE)) is not None
+    assert answered == 1
+
+
+# ------------------------------------------------- the refusals, each its own
+
+
+def test_no_act_while_the_robot_is_SPEAKING(store):
+    now = [1000.0]
+    m, answerer, hub, _relay = build(store, clock=lambda: now[0])
+    m.tick(present=["id:Ryan"])
+    assert answerer.answer(opening(rows.OPENING_ATTENTIVE), speaking=True) is None
+    assert hub.frames == []
+    assert answerer.acts == 0
+
+
+def test_no_act_while_RESTING_and_it_is_read_from_the_scalar(store):
+    """The same in-process scalar C1 reads, never the `body.rest` row."""
+    now = [1000.0]
+    rest = _Rest(1.0)
+    m, answerer, hub, _relay = build(store, clock=lambda: now[0], rest=rest)
+    m.tick(present=["id:Ryan"])
+    assert answerer.answer(opening(rows.OPENING_ATTENTIVE)) is None
+    rest.depth = 0.0
+    assert answerer.answer(opening(rows.OPENING_ATTENTIVE)) is not None
+
+
+def test_a_second_look_inside_the_cooldown_is_not_answered_again(store):
+    now = [1000.0]
+    m, answerer, _hub, _relay = build(store, clock=lambda: now[0])
+    m.tick(present=["id:Ryan"])
+    assert answerer.answer(opening(rows.OPENING_ATTENTIVE)) is not None
+    assert answerer.answer(opening(rows.OPENING_ATTENTIVE)) is None, "no refractory"
+    now[0] += rows.ACT_COOLDOWN_S + 1.0
+    assert answerer.answer(opening(rows.OPENING_ATTENTIVE)) is not None
+
+
+@pytest.mark.parametrize("kind", ["departure", "social.opening", "", "activity_change"])
+def test_a_kind_C2_does_not_answer_is_IGNORED_rather_than_answered(store, kind):
+    """The vocabulary is closed, so a later task's new opening kind is declined
+    rather than answered as if it were a look. `activity_change` is 131 B1.1's
+    fifth kind and is deliberately NOT a bid: it is the room changing, not a
+    person asking for anything."""
+    now = [1000.0]
+    m, answerer, _hub, _relay = build(store, clock=lambda: now[0])
+    m.tick(present=["id:Ryan"])
+    assert answerer.answer({"event": rows.OPENING, "kind": kind,
+                            "who": "id:Ryan"}) is None
+
+
+# ------------------------------------------- delivery, and outcomes on LEVEL
+
+
+def test_an_act_with_NO_ROBOT_CLIENT_is_undelivered_and_gets_no_outcome(store):
+    """The plan's own test. A robot with no client takes every decision and
+    reaches nobody; an outcome scored on that would be scoring the brain's own
+    intention. The act row is still written -- the decision happened, and the row
+    says it reached nothing."""
+    now = [1000.0]
+    m, answerer, _hub, _relay = build(store, clock=lambda: now[0], clients=0)
+    m.tick(present=["id:Ryan"])
+    row = answerer.answer(opening(rows.OPENING_ATTENTIVE), episode_s=3.0)
+    assert row is not None and row["delivered"] is False and row["clients"] == 0
+    now[0] += rows.OUTCOME_WINDOW_S + 1.0
+    assert answerer.score(attentive={"id:Ryan": True}) == []
+    assert answerer.outcomes == 0
+
+
+def test_an_outcome_on_a_HELD_gaze_reads_positive_on_the_LEVEL(store):
+    """On the LEVEL and not the edge: a held gaze reads positive for as long as it
+    is held. The mutant the plan names scores the edge, which misses the
+    behaviour entirely -- so the reading is taken at the window's close from the
+    roster's CURRENT attentiveness, not from anything remembered at the act."""
+    now = [1000.0]
+    m, answerer, _hub, _relay = build(store, clock=lambda: now[0])
+    m.tick(present=["id:Ryan"])
+    answerer.answer(opening(rows.OPENING_ATTENTIVE), episode_s=3.0)
+    assert answerer.score(attentive={"id:Ryan": True}) == [], "scored before the window"
+    now[0] += rows.OUTCOME_WINDOW_S + 0.1
+    written = answerer.score(attentive={"id:Ryan": True})
+    assert len(written) == 1
+    row = written[0]
+    assert row["verdict"] == rows.OUTCOME_POSITIVE
+    assert row["posterior"] == rows.POSTERIOR_ANSWERED
+    assert set(row) == rows.OUTCOME_KEYS
+
+
+def test_a_person_who_LOOKED_AWAY_reads_negative_and_an_ABSENT_one_neutral(store):
+    """An absent reading is not evidence the act failed: scoring it negative would
+    teach the posterior that answering drives people away."""
+    assert bid_mod.verdict_for(attentive_after=False) == rows.OUTCOME_NEGATIVE
+    assert bid_mod.verdict_for(attentive_after=None) == rows.OUTCOME_NEUTRAL
+
+    now = [1000.0]
+    m, answerer, _hub, _relay = build(store, clock=lambda: now[0])
+    m.tick(present=["id:Ryan"])
+    answerer.answer(opening(rows.OPENING_ATTENTIVE), episode_s=3.0)
+    now[0] += rows.OUTCOME_WINDOW_S + 0.1
+    assert answerer.score(attentive={})[0]["verdict"] == rows.OUTCOME_NEUTRAL
+
+
+def test_the_outcome_goes_to_the_ANSWERED_posterior_and_never_a_pooled_one(store):
+    """Design 3.4 and HRI 8: the same glance answering a look and starting an
+    interaction are different evidence about different questions, and one
+    posterior over both would learn neither."""
+    assert rows.POSTERIOR_ANSWERED == "answered"
+    with pytest.raises(ValueError):
+        bid_mod.outcome_row(ts="t", act="a", kind=rows.ACT_GLANCE, rung=0,
+                            who=None, verdict="good", level=None, window_s=4.0)
+
+
+def test_every_act_and_outcome_row_lands_under_the_social_source(store):
+    now = [1000.0]
+    m, answerer, _hub, _relay = build(store, clock=lambda: now[0])
+    m.tick(present=["id:Ryan"])
+    answerer.answer(opening(rows.OPENING_ATTENTIVE), episode_s=3.0)
+    now[0] += rows.OUTCOME_WINDOW_S + 0.1
+    answerer.score(attentive={"id:Ryan": True})
+    found = store.query("ledger", where={"source": rows.SOURCE},
+                        order="id asc", limit=20)
+    events = [r["json"]["event"] for r in found]
+    assert rows.ACT in events and rows.OUTCOME in events
+    #: NO WORDS ON EITHER ROW, and no name beyond the roster key `room_now`
+    #: already publishes.
+    for stored in found:
+        assert set(stored["json"]) in (rows.ACT_KEYS, rows.OUTCOME_KEYS,
+                                       rows.OPENNESS_ROW_KEYS, rows.FOCUS_ROW_KEYS)

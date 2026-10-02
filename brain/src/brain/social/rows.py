@@ -149,8 +149,171 @@ OPENING_KEYS = frozenset({
     "event", "ts", "kind", "strength", "detector", "window_s", "who",
 })
 
+# =====================================================================
+# TASK 135 PART A: C1's openness and focus, C2's answering
+# =====================================================================
+#
+# C1 holds three things and persists them in one row: the OPENNESS (what the
+# robot's body is saying), the FOCUS per present person (how engaged it is with
+# each), and the bookkeeping C2 and D need (episodes, cooldowns, the boredom
+# clock). C2 turns a person's bid into an ACT at rung 0 or 1 and scores it.
+#
+# NOTHING HERE SPEAKS. The acts are a glance and an antenna emotion; speech is
+# D3's and is not in this task.
+
+#: The five openness states, CLOSED (design 3.3). `resting` is one of them
+#: rather than a separate flag, because the body is already continuous in rest
+#: depth and a second boolean would be a second truth about the same thing.
+OPENNESS_AVAILABLE = "available"
+OPENNESS_ENGAGED = "engaged"
+OPENNESS_ABSORBED = "absorbed"
+OPENNESS_WITHDRAWN = "withdrawn"
+OPENNESS_RESTING = "resting"
+OPENNESS_STATES: tuple[str, ...] = (
+    OPENNESS_AVAILABLE, OPENNESS_ENGAGED, OPENNESS_ABSORBED,
+    OPENNESS_WITHDRAWN, OPENNESS_RESTING,
+)
+
+#: `state.social.moment`: everything C1 holds, written ON CHANGE and loaded at
+#: boot. One row and not five, because the five are read together on every
+#: decision and a reader that had to join them could see a focus from one tick
+#: beside an openness from another.
+MOMENT_STATE = "social.moment"
+MOMENT_KEYS = frozenset({
+    "event", "ts", "openness", "openness_since_s", "focus", "policy",
+    "withdrawn", "episodes", "cooldowns", "boredom_s", "held",
+})
+#: One person's entry under `focus`. `f` is the level and `since_s` how long
+#: since the interaction that raised it, BOTH AS OF THE ROW'S OWN `ts` -- the row
+#: is written on a discrete change and `f` decays continuously between writes, so
+#: a reader that wants the level NOW re-derives it from `f`, `since_s` and `ts`
+#: rather than trusting the number. `band` is the discrete thing to act on.
+MOMENT_FOCUS_KEYS = frozenset({"who", "f", "raised_by", "since_s", "band"})
+
+#: `social.openness` on change, and `social.focus` only when a person's `F`
+#: CROSSES a band edge -- never per tick. A row per tick would make the ledger
+#: a sampler of a continuous variable, which is what `state` rows are for.
+OPENNESS_ROW = "social.openness"
+OPENNESS_ROW_KEYS = frozenset({"event", "ts", "openness", "from", "why",
+                               "policy", "interruptible"})
+FOCUS_ROW = "social.focus"
+FOCUS_ROW_KEYS = frozenset({"event", "ts", "who", "f", "from_band", "band",
+                            "raised_by"})
+
+#: THE BANDS, from design 3.1's focus table. Named so the table and the tests
+#: read the same constant, and so a change moves both.
+FOCUS_FOLLOW_F = 0.6          # >= this: an active conversation
+FOCUS_TRAILING_F = 0.25       # >= this: trailing off; under it: silence
+FOCUS_BAND_HIGH = "high"
+FOCUS_BAND_TRAILING = "trailing"
+FOCUS_BAND_SILENT = "silent"
+FOCUS_BANDS: tuple[str, ...] = (FOCUS_BAND_HIGH, FOCUS_BAND_TRAILING,
+                                FOCUS_BAND_SILENT)
+
+#: Interaction raises `F`; silence decays it with a 20 s half-life counted from
+#: the LATER of the last `turn_end` and the end of the robot's own speech
+#: (RYAN-DECISIONS 26.6, design 3.1). A look in silence does NOT raise it -- only
+#: an exchange does -- which is the difference between answering a look and
+#: being engaged by one.
+FOCUS_HALF_LIFE_S = 20.0
+FOCUS_ADDRESSED = 1.0         # an addressed utterance, or a reply of the robot's
+FOCUS_ANSWERED_BID = 0.3      # an answered bid adds this
+FOCUS_RAISED_ADDRESSED = "addressed"
+FOCUS_RAISED_REPLY = "reply"
+FOCUS_RAISED_ANSWERED_BID = "answered_bid"
+FOCUS_RAISED_REASONS: tuple[str, ...] = (
+    FOCUS_RAISED_ADDRESSED, FOCUS_RAISED_REPLY, FOCUS_RAISED_ANSWERED_BID,
+)
+
+#: The glances-aside bands of design 3.1's table, per focus band. A DWELL and a
+#: PERIOD each, as the design writes them.
+GLANCE_ASIDE_DWELL_S = (0.6, 1.5)
+GLANCE_ASIDE_HIGH_S = (15.0, 40.0)        # F >= 0.6, while he speaks
+GLANCE_ASIDE_TRAILING_S = (6.0, 12.0)     # 0.25 <= F < 0.6
+#: "somewhat more often while the robot speaks (a speaker looks away to think;
+#: a listener looks at the speaker)" -- a multiplier on the period, not a second
+#: band, so there is one band table and one modifier.
+GLANCE_ASIDE_SPEAKING_MUL = 0.5
+
+#: C1 reads the scene's `interruptible` as a PASS-THROUGH (131 B1.1, ruled into
+#: brief 135 as deviation 4). The openness table maps VALUES to openness, with
+#: an explicit anything-else arm: task 132 may re-ask the question as a
+#: three-level word, and a threshold at 0.5 would then compare a string with a
+#: float -- or, worse, succeed silently under `<` and land in a band.
+INTERRUPTIBLE_FREE = "free"
+INTERRUPTIBLE_OCCUPIED = "occupied"
+INTERRUPTIBLE_UNKNOWN = "unknown"
+#: The numeric form 132 writes today, as RANGES and not a threshold: a reader of
+#: this table can see that 0.5 is deliberately in neither arm.
+INTERRUPTIBLE_FREE_AT = 0.7
+INTERRUPTIBLE_OCCUPIED_AT = 0.3
+#: The words a three-level patch would write, mapped once here so C1's table
+#: never grows a second opinion about them.
+INTERRUPTIBLE_WORDS = {
+    "high": INTERRUPTIBLE_FREE, "free": INTERRUPTIBLE_FREE,
+    "medium": INTERRUPTIBLE_UNKNOWN, "mid": INTERRUPTIBLE_UNKNOWN,
+    "low": INTERRUPTIBLE_OCCUPIED, "occupied": INTERRUPTIBLE_OCCUPIED,
+}
+
+# ---- C2: the acts and their outcomes --------------------------------------
+
+#: `social.act`: one row per act the robot TRIED, delivered or not. Rungs 0 and
+#: 1 only in this task (design 3.4); a rung is a NUMBER so D3's rungs 2 and 3
+#: extend the vocabulary without renaming these.
+ACT = "social.act"
+RUNG_GLANCE = 0
+RUNG_EMOTION = 1
+ACT_RUNGS: tuple[int, ...] = (RUNG_GLANCE, RUNG_EMOTION)
+ACT_GLANCE = "glance"
+ACT_EMOTION = "emotion"
+ACT_KINDS: tuple[str, ...] = (ACT_GLANCE, ACT_EMOTION)
+#: `delivered` comes from the QUEUED COUNT of `broadcast_robot`, never from the
+#: fact that the act was decided: a robot with no client takes every decision
+#: and reaches nobody, and an outcome scored on such an act would be scoring the
+#: brain's own intention (plan C2).
+ACT_KEYS = frozenset({
+    "event", "ts", "kind", "rung", "who", "why", "opening", "delivered",
+    "clients", "openness", "f",
+})
+
+#: `social.outcome`: scored ONLY on delivered acts, and on the LEVEL rather than
+#: the edge -- a held gaze reads positive for as long as it is held, where an
+#: edge would score the instant and miss the behaviour (plan C2's mutant).
+OUTCOME = "social.outcome"
+OUTCOME_POSITIVE = "positive"
+OUTCOME_NEUTRAL = "neutral"
+OUTCOME_NEGATIVE = "negative"
+OUTCOME_VERDICTS: tuple[str, ...] = (OUTCOME_POSITIVE, OUTCOME_NEUTRAL,
+                                     OUTCOME_NEGATIVE)
+#: The posterior these rows belong to. ANSWERED and never pooled with
+#: initiations (design 3.4, HRI 8): the same act answering a bid and starting one
+#: are different evidence about different questions.
+POSTERIOR_ANSWERED = "answered"
+OUTCOME_KEYS = frozenset({
+    "event", "ts", "act", "kind", "rung", "who", "verdict", "posterior",
+    "window_s", "level",
+})
+#: How long after a delivered act its outcome is read, on the LEVEL.
+OUTCOME_WINDOW_S = 4.0
+
+#: An attentive episode must last this long before rung 1 is added to rung 0
+#: (design 3.4: "antennas at rung 1 if the episode lasts >= 2 s").
+EPISODE_RUNG1_S = 2.0
+
+#: Per-person cooldown after an act, so a person who keeps glancing is not
+#: answered on every glance. Not a daily cap (D2's ruling); a refractory.
+ACT_COOLDOWN_S = 30.0
+
+
 __all__ = [
+    "ACT",
     "ACTIVITY_CADENCE_S",
+    "ACT_COOLDOWN_S",
+    "ACT_EMOTION",
+    "ACT_GLANCE",
+    "ACT_KEYS",
+    "ACT_KINDS",
+    "ACT_RUNGS",
     "AMBIENT_QUIET_S",
     "AMBIENT_SUPPRESS_N",
     "ATTENTIVE_AWAY_S",
@@ -161,20 +324,67 @@ __all__ = [
     "CONVERSATION_TO_ROBOT",
     "CONVERSATION_TO_ROOM",
     "ENDED_QUIET_S",
+    "EPISODE_RUNG1_S",
+    "FOCUS_ADDRESSED",
+    "FOCUS_ANSWERED_BID",
+    "FOCUS_BANDS",
+    "FOCUS_BAND_HIGH",
+    "FOCUS_BAND_SILENT",
+    "FOCUS_BAND_TRAILING",
+    "FOCUS_FOLLOW_F",
+    "FOCUS_HALF_LIFE_S",
+    "FOCUS_RAISED_ADDRESSED",
+    "FOCUS_RAISED_ANSWERED_BID",
+    "FOCUS_RAISED_REASONS",
+    "FOCUS_RAISED_REPLY",
+    "FOCUS_ROW",
+    "FOCUS_ROW_KEYS",
+    "FOCUS_TRAILING_F",
     "GAZE_POLICY",
     "GAZE_POLICY_KEYS",
+    "GLANCE_ASIDE_DWELL_S",
+    "GLANCE_ASIDE_HIGH_S",
+    "GLANCE_ASIDE_SPEAKING_MUL",
+    "GLANCE_ASIDE_TRAILING_S",
     "IDENTITY_ANON",
     "IDENTITY_CLASSES",
     "IDENTITY_NAMED",
     "IDENTITY_STRANGER",
+    "INTERRUPTIBLE_FREE",
+    "INTERRUPTIBLE_FREE_AT",
+    "INTERRUPTIBLE_OCCUPIED",
+    "INTERRUPTIBLE_OCCUPIED_AT",
+    "INTERRUPTIBLE_UNKNOWN",
+    "INTERRUPTIBLE_WORDS",
+    "MOMENT_FOCUS_KEYS",
+    "MOMENT_KEYS",
+    "MOMENT_STATE",
     "OPENING",
+    "OPENING_ACTIVITY_CHANGE",
     "OPENING_AMBIENT_GATE",
     "OPENING_ARRIVAL",
-    "OPENING_ACTIVITY_CHANGE",
     "OPENING_ATTENTIVE",
     "OPENING_KEYS",
     "OPENING_KINDS",
     "OPENING_PAUSE_AFTER_SPEECH",
+    "OPENNESS_ABSORBED",
+    "OPENNESS_AVAILABLE",
+    "OPENNESS_ENGAGED",
+    "OPENNESS_RESTING",
+    "OPENNESS_ROW",
+    "OPENNESS_ROW_KEYS",
+    "OPENNESS_STATES",
+    "OPENNESS_WITHDRAWN",
+    "OUTCOME",
+    "OUTCOME_KEYS",
+    "OUTCOME_NEGATIVE",
+    "OUTCOME_NEUTRAL",
+    "OUTCOME_POSITIVE",
+    "OUTCOME_VERDICTS",
+    "OUTCOME_WINDOW_S",
+    "POSTERIOR_ANSWERED",
+    "RUNG_EMOTION",
+    "RUNG_GLANCE",
     "SCENE_ACTIVITY",
     "SCENE_CONVERSATION_KEYS",
     "SCENE_INTERRUPTIBLE",

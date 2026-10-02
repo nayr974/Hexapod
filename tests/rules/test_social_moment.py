@@ -1,0 +1,397 @@
+"""TASK 135 PART A: C1's openness and focus, C2's answering (rungs 0 and 1).
+
+**THE FOCUS TESTS ARE SEQUENCES, NOT PREDICATES.** Design 3.1's numbers are
+claims about what happens over time -- "a conversation that stops leaves follow
+in about 15 s and reaches the room policy by about 40 s" -- so they are driven
+as a clock advancing over a held state, not asserted on one call. A test per
+predicate cannot see a fault in their composition (CLAUDE.md, task 46).
+
+Fixtures are built by calling the writers: the scene's own row builders for the
+scene the moment reads, `social.opening` rows through B1's `opening_row`, and the
+rest factor driven through a real scalar-shaped object rather than a patched
+return.
+"""
+
+from __future__ import annotations
+
+import pytest
+from brain.body.gaze_policy import Away, Explore, Follow
+from brain.social import bid as bid_mod
+from brain.social import moment as moment_mod
+from brain.social import rows
+from brain.social import scene as scene_mod
+from brain.store import Store
+
+BASE_WALL = 1_760_000_000.0
+
+
+def iso(wall: float) -> str:
+    import datetime as dt
+    return (dt.datetime.fromtimestamp(wall, dt.UTC)
+            .isoformat(timespec="milliseconds").replace("+00:00", "Z"))
+
+
+class _Rest:
+    """`RestScalar`'s shape: one `depth` the moment reads. Driven, not patched."""
+
+    def __init__(self, depth: float = 0.0) -> None:
+        self.depth = depth
+
+
+class _Relay:
+    """`GazeRelay`'s seam: `set_policy(policy, now=)` -> bool (gaze_relay.py:636)."""
+
+    def __init__(self) -> None:
+        self.policies: list = []
+
+    def set_policy(self, policy, *, now=None) -> bool:
+        if self.policies and self.policies[-1] == policy:
+            return False
+        self.policies.append(policy)
+        return True
+
+
+class _Hub:
+    """`Hub.broadcast_robot` -> (queued, dropped), the pair C2's `delivered` reads."""
+
+    def __init__(self, clients: int = 1) -> None:
+        self.clients = clients
+        self.frames: list = []
+
+    def broadcast_robot(self, session_id, frame):
+        self.frames.append(frame)
+        return (self.clients, 0)
+
+    def robot_clients(self, session_id):
+        return ["c"] * self.clients
+
+
+@pytest.fixture()
+def store(tmp_path):
+    return Store.open(tmp_path / "hexapod.db")
+
+
+def make(store, *, clock, rest=None, relay=None, wall=None):
+    """`wall` MOVES WITH `clock` by default, as the two do on the box.
+
+    The reload reads the row's own wall stamp to age every quantity on it, so a
+    fixture that froze `wall` while advancing `clock` would ask the restarted
+    process for a measurement it cannot make -- and would read a 600 s withdrawal
+    as untouched after an hour. 131 B1.1's fixture learned the same thing.
+    """
+    return moment_mod.Moment(store, relay=relay, rest=rest, clock=clock,
+                             wall=wall or (lambda: BASE_WALL + clock() - 1000.0))
+
+
+# ------------------------------------------------------- the focus sequence
+
+
+def test_a_conversation_leaves_FOLLOW_in_about_15s_and_EXPLORE_by_about_40s(store):
+    """Design 3.1's own two numbers, as a sequence over one held state.
+
+    The 20 s half-life is chosen so these two fall out: 0.6 (the follow edge) is
+    crossed at about 15 s and 0.25 (the explore edge) at exactly 40 s. If the
+    half-life ever changes, this test says what it costs in behaviour rather than
+    in arithmetic -- which is the difference between asserting a constant and
+    asserting a design.
+    """
+    now = [1000.0]
+    relay = _Relay()
+    m = make(store, clock=lambda: now[0], relay=relay)
+    m.note("id:Ryan", rows.FOCUS_RAISED_ADDRESSED)
+    m.tick(present=["id:Ryan"])
+    assert m.openness == rows.OPENNESS_ENGAGED
+    assert isinstance(relay.policies[-1], Follow)
+
+    now[0] += 14.0                                   # still a conversation
+    m.tick(present=["id:Ryan"])
+    assert moment_mod.band(m.focus_of("id:Ryan")) == rows.FOCUS_BAND_HIGH
+    assert m.openness == rows.OPENNESS_ENGAGED
+
+    now[0] += 2.0                                    # 16 s: follow is gone
+    m.tick(present=["id:Ryan"])
+    assert moment_mod.band(m.focus_of("id:Ryan")) == rows.FOCUS_BAND_TRAILING
+    assert m.openness == rows.OPENNESS_AVAILABLE
+
+    now[0] += 25.0                                   # 41 s: the room policy
+    m.tick(present=["id:Ryan"])
+    assert moment_mod.band(m.focus_of("id:Ryan")) == rows.FOCUS_BAND_SILENT
+    assert isinstance(relay.policies[-1], Explore)
+
+
+def test_a_LOOK_in_silence_is_answered_with_a_glance_and_does_NOT_raise_F(store):
+    """Design 3.1: "A look from him in silence is answered with a `glance`, which
+    does not raise `F`; only an exchange does."
+
+    THE MUTANT THE PLAN NAMES is "a glance raises F", and this is why `raise_to`
+    takes a REASON from a closed set rather than a number: there is no reason
+    string for a look, so the mutant has to invent one and `raise_to` refuses it.
+    """
+    now = [1000.0]
+    m = make(store, clock=lambda: now[0])
+    assert m.focus_of("id:Ryan") == 0.0
+    with pytest.raises(ValueError):
+        moment_mod.raise_to(0.0, "look")
+    with pytest.raises(ValueError):
+        moment_mod.raise_to(0.0, "glance")
+    #: And the three that DO raise it are exactly the design's three.
+    assert set(rows.FOCUS_RAISED_REASONS) == {"addressed", "reply", "answered_bid"}
+
+
+def test_an_answered_bid_ADDS_where_being_addressed_SETS(store):
+    """The asymmetry is the design's: being spoken to is not a quantity that
+    accumulates, while answered bids are nudges several of which should reach
+    engagement."""
+    assert moment_mod.raise_to(0.0, rows.FOCUS_RAISED_ADDRESSED) == 1.0
+    assert moment_mod.raise_to(0.9, rows.FOCUS_RAISED_ADDRESSED) == 1.0
+    assert moment_mod.raise_to(0.0, rows.FOCUS_RAISED_ANSWERED_BID) == pytest.approx(0.3)
+    assert moment_mod.raise_to(0.5, rows.FOCUS_RAISED_ANSWERED_BID) == pytest.approx(0.8)
+    assert moment_mod.raise_to(0.9, rows.FOCUS_RAISED_ANSWERED_BID) == 1.0
+
+
+def test_social_focus_is_written_on_a_BAND_EDGE_and_never_per_tick(store):
+    now = [1000.0]
+    m = make(store, clock=lambda: now[0])
+    m.note("id:Ryan", rows.FOCUS_RAISED_ADDRESSED)
+    for _ in range(5):
+        now[0] += 1.0
+        m.tick(present=["id:Ryan"])
+    assert m.focus_rows == 0, "a row per tick makes the ledger a sampler"
+    now[0] += 20.0
+    m.tick(present=["id:Ryan"])
+    assert m.focus_rows == 1
+    found = store.query("ledger", where={"source": rows.SOURCE},
+                        order="id desc", limit=5)
+    row = next(r["json"] for r in found if r["json"]["event"] == rows.FOCUS_ROW)
+    assert set(row) == rows.FOCUS_ROW_KEYS
+    assert row["from_band"] == rows.FOCUS_BAND_HIGH
+    assert row["band"] == rows.FOCUS_BAND_TRAILING
+
+
+# ------------------------------------------------------- the openness table
+
+
+@pytest.mark.parametrize(("kwargs", "expected"), [
+    ({"resting": True, "withdrawn": True, "best_f": 1.0,
+      "interruptible": 0.1, "present": True}, rows.OPENNESS_RESTING),
+    ({"resting": False, "withdrawn": True, "best_f": 1.0,
+      "interruptible": 0.9, "present": True}, rows.OPENNESS_WITHDRAWN),
+    ({"resting": False, "withdrawn": False, "best_f": 0.7,
+      "interruptible": 0.9, "present": True}, rows.OPENNESS_ENGAGED),
+    ({"resting": False, "withdrawn": False, "best_f": 0.1,
+      "interruptible": 0.1, "present": True}, rows.OPENNESS_ABSORBED),
+    ({"resting": False, "withdrawn": False, "best_f": 0.1,
+      "interruptible": 0.9, "present": True}, rows.OPENNESS_AVAILABLE),
+    ({"resting": False, "withdrawn": False, "best_f": 0.0,
+      "interruptible": rows.UNKNOWN, "present": False}, rows.OPENNESS_AVAILABLE),
+])
+def test_the_openness_table_is_driven_in_its_own_PRECEDENCE_ORDER(kwargs, expected):
+    """The order IS the table: rest outranks a withdrawal, a withdrawal outranks
+    focus, and the activity reading can only make the robot LESS available. Each
+    row above is driven with the higher-precedence conditions also true, so a
+    reordering is caught rather than merely a wrong arm."""
+    assert moment_mod.openness_for(**kwargs) == expected
+
+
+def test_a_HIGH_focus_cannot_make_an_ABSORBED_person_available():
+    """One-way, as the design's table has it: `interruptible` lowers openness and
+    never raises it. The engaged arm wins on focus, so the discriminating case is
+    a LOW focus with an occupied reading."""
+    assert moment_mod.openness_for(resting=False, withdrawn=False, best_f=0.3,
+                                   interruptible=0.0, present=True) \
+        == rows.OPENNESS_ABSORBED
+
+
+@pytest.mark.parametrize(("value", "expected"), [
+    (0.9, rows.INTERRUPTIBLE_FREE), (1.0, rows.INTERRUPTIBLE_FREE),
+    (0.1, rows.INTERRUPTIBLE_OCCUPIED), (0.0, rows.INTERRUPTIBLE_OCCUPIED),
+    (0.5, rows.INTERRUPTIBLE_UNKNOWN),
+    ("high", rows.INTERRUPTIBLE_FREE), ("LOW", rows.INTERRUPTIBLE_OCCUPIED),
+    ("medium", rows.INTERRUPTIBLE_UNKNOWN),
+    ("unknown", rows.INTERRUPTIBLE_UNKNOWN), (None, rows.INTERRUPTIBLE_UNKNOWN),
+    (True, rows.INTERRUPTIBLE_UNKNOWN), ([], rows.INTERRUPTIBLE_UNKNOWN),
+])
+def test_interruptible_is_a_PASS_THROUGH_mapped_to_a_closed_vocabulary(value, expected):
+    """DEVIATION 4 (brief 135, ruled from my own reading). Task 132 writes a
+    number today and may be re-asked as a three-level WORD; a threshold at 0.5
+    would compare a string with a float -- raising, or silently banding every word
+    together. A value-to-word mapping with an explicit anything-else arm survives
+    either, and `True` is not a reading even though a bool is an int."""
+    assert moment_mod.interruptible_reading(value) == expected
+
+
+# --------------------------------------------------- rest scales, then silences
+
+
+def test_rest_SCALES_the_glance_cadence_and_then_SILENCES_the_policy(store):
+    """DEVIATION 2 (s2.3, RYAN-DECISIONS 33), and both halves matter. On the way
+    down the cadence stretches; at depth 1 nothing is pushed AT ALL -- not an
+    Explore with a long period, which would still be a moving head."""
+    now = [1000.0]
+    rest = _Rest(0.0)
+    relay = _Relay()
+    m = make(store, clock=lambda: now[0], rest=rest, relay=relay)
+    m.note("id:Ryan", rows.FOCUS_RAISED_ADDRESSED)
+    m.tick(present=["id:Ryan"])
+    assert isinstance(relay.policies[-1], Follow)
+
+    awake = moment_mod.glance_aside_period_s(f=1.0, robot_speaking=False)
+    sinking = moment_mod.glance_aside_period_s(f=1.0, robot_speaking=False,
+                                               rest_factor=0.5)
+    assert sinking[0] > awake[0] and sinking[1] > awake[1], "the cadence did not stretch"
+
+    rest.depth = 1.0
+    pushed = len(relay.policies)
+    row = m.tick(present=["id:Ryan"])
+    assert row["openness"] == rows.OPENNESS_RESTING
+    assert len(relay.policies) == pushed, "a policy was pushed at rest"
+    assert moment_mod.render(openness=rows.OPENNESS_RESTING, who="id:Ryan",
+                             best_f=1.0, robot_speaking=False, rest_factor=0.0) is None
+
+
+def test_the_rest_factor_comes_from_the_SCALAR_and_an_absent_one_reads_AWAKE(store):
+    """Never the `body.rest` row: one reader, and the row is a record. An absent
+    scalar reads awake, because the robot's default is to be available and an
+    absent instrument must not silence a robot nobody put to bed."""
+    now = [1000.0]
+    assert make(store, clock=lambda: now[0]).rest_factor() == 1.0
+    assert make(store, clock=lambda: now[0], rest=_Rest(0.25)).rest_factor() == 0.75
+
+
+def test_a_withdrawal_renders_AWAY_and_survives_a_RESTART_with_its_expiry(store):
+    """The plan's own test. A fresh process must not greet someone it has just
+    turned away from, so the REMAINING seconds come back -- a monotonic deadline
+    from a dead process means nothing (131 B1.1's lesson in C1's field)."""
+    now = [1000.0]
+    relay = _Relay()
+    m = make(store, clock=lambda: now[0], relay=relay)
+    m.withdraw("id:Ryan", for_s=600.0)
+    row = m.tick(present=["id:Ryan"])
+    assert row["openness"] == rows.OPENNESS_WITHDRAWN
+    assert isinstance(relay.policies[-1], Away)
+    assert row["withdrawn"]["id:Ryan"] == pytest.approx(600.0, abs=1.0)
+
+    now[0] += 60.0                                   # the restart, a minute later
+    second = make(store, clock=lambda: now[0], relay=_Relay())
+    assert second.loaded is True
+    assert second.withdrawn_from("id:Ryan") is True, "the withdrawal was forgotten"
+    #: THE RESTARTED TICK WRITES NOTHING, and that is the right answer rather
+    #: than a missing one: the openness and the withdrawal are exactly what the
+    #: stored row already says, so there is no change to record. The state is
+    #: asserted on the OBJECT and on the row at rest, not on the tick's return.
+    assert second.tick(present=["id:Ryan"]) is None
+    assert second.openness == rows.OPENNESS_WITHDRAWN
+    assert isinstance(_Relay().policies, list)       # the double's own shape
+    left = store.get("state", rows.MOMENT_STATE)["json"]["withdrawn"]["id:Ryan"]
+    assert left == pytest.approx(600.0, abs=1.0), "the stored row is the pre-restart one"
+    #: And the remaining time really did shrink by the minute the box was away:
+    #: read off the reloaded object, which is where the corrected deadline lives.
+    assert second._withdrawn["id:Ryan"] - now[0] == pytest.approx(540.0, abs=2.0), \
+        "the expiry restarted instead of continuing"
+
+
+def test_a_restart_continues_the_DECAY_rather_than_restarting_it(store):
+    now = [1000.0]
+    m = make(store, clock=lambda: now[0])
+    m.note("id:Ryan", rows.FOCUS_RAISED_ADDRESSED)
+    m.tick(present=["id:Ryan"])
+    now[0] += 20.0                                   # one half-life
+    m.tick(present=["id:Ryan"])                      # the row says f = 0.5
+
+    #: THE GAP BETWEEN THE WRITE AND THE RESTART IS THE WHOLE TEST. My first
+    #: version restarted at the same instant as the last write, so the reload's
+    #: wall gap was zero and a reload that forgot to age the level at all passed
+    #: -- the audit scored it a HOLE. A box that was away for a half-life is what
+    #: discriminates: the level must come back at 0.25, not 0.5.
+    now[0] += 20.0                                   # away for one half-life
+    second = make(store, clock=lambda: now[0])
+    assert second.loaded is True
+    assert second.focus_of("id:Ryan") == pytest.approx(0.25, abs=0.02), \
+        "the level came back un-aged, or was decayed twice"
+    now[0] += 20.0
+    assert second.focus_of("id:Ryan") == pytest.approx(0.125, abs=0.02)
+
+
+def test_the_moment_row_is_written_on_change_and_its_clocks_do_not_count(store):
+    """`ts`, `openness_since_s` and each person's `since_s` move every tick by
+    construction, so comparing them would write a row per tick -- the thing
+    `state` rows exist not to be."""
+    now = [1000.0]
+    m = make(store, clock=lambda: now[0])
+    m.note("id:Ryan", rows.FOCUS_RAISED_ADDRESSED)
+    assert m.tick(present=["id:Ryan"]) is not None
+    now[0] += 1.0
+    assert m.tick(present=["id:Ryan"]) is None, "an unchanged moment wrote again"
+    assert m.writes == 1
+    row = store.get("state", rows.MOMENT_STATE)["json"]
+    assert set(row) == rows.MOMENT_KEYS
+    assert set(row["focus"][0]) == rows.MOMENT_FOCUS_KEYS
+
+
+# ------------------------------------------------------- the drive loop
+
+
+def _scene_row(store, *, who="id:Ryan", attentive=True, interruptible=0.9,
+               speaking=False, ts=None):
+    """`state.social.scene` as B1's own builders write it."""
+    person = scene_mod.scene_person(
+        who=who, identity=rows.IDENTITY_NAMED, since_s=40.0, bearing_deg=-5.0,
+        attentive=attentive, attentive_since_s=6.0, absence_before_s=None)
+    conversation = scene_mod.conversation_block(
+        runs_in_flight=0, speaking=speaking, onset_busy=False,
+        since_last_turn_end_s=None, muted=False)
+    row = scene_mod.scene_row(people=[person], conversation=conversation,
+                              ts=ts or iso(BASE_WALL),
+                              activity="desk", interruptible=interruptible)
+    store.set("state", rows.SCENE_STATE, {"json": row}, writer="brain.social.scene")
+    return row
+
+
+def test_the_task_is_registered_on_state_and_a_LEDGER_append_does_not_fire_it(store):
+    now = [1000.0]
+    m = make(store, clock=lambda: now[0])
+    task = moment_mod.MomentTask(store, m, clock=lambda: now[0])
+    moment_mod.register(store, task)
+    store.append("ledger", {"source": rows.SOURCE, "json": {"event": "x"}},
+                 writer="t")
+    assert task.notified == 0 and task.skipped == 0, "a ledger append fired it"
+    store.set("state", "something.else", {"json": {}}, writer="t")
+    assert task.skipped == 1 and task.notified == 0
+    _scene_row(store)
+    assert task.notified == 1
+
+
+def test_the_task_reads_the_SCENE_and_ticks_the_moment(store):
+    now = [1000.0]
+    m = make(store, clock=lambda: now[0])
+    task = moment_mod.MomentTask(store, m, clock=lambda: now[0])
+    _scene_row(store, interruptible=0.1)             # occupied
+    row = task.tick()
+    assert task.ticks == 1
+    assert row is not None and row["openness"] == rows.OPENNESS_ABSORBED, \
+        "the activity reading did not reach the openness"
+
+
+def test_the_task_answers_each_OPENING_exactly_once(store):
+    now = [1000.0]
+    m = make(store, clock=lambda: now[0])
+    answerer = bid_mod.Answerer(store, m, hub=_Hub(1), relay=_Relay(),
+                                session_id="reachy", clock=lambda: now[0],
+                                wall=lambda: BASE_WALL)
+    task = moment_mod.MomentTask(store, m, answerer=answerer, clock=lambda: now[0])
+    _scene_row(store)
+    task.tick()                                      # no openings yet
+    assert task.answered == 0
+    store.append("ledger", {"source": rows.SOURCE, "json": scene_mod.opening_row(
+        kind=rows.OPENING_ATTENTIVE, strength=1.0, detector="d", window_s=5.0,
+        who="id:Ryan", ts=iso(BASE_WALL))}, writer="brain.social.scene")
+    _scene_row(store)
+    task.tick()
+    assert task.answered == 1
+    #: THE SAME ROW IS NOT ANSWERED TWICE: the id watermark, not a time cutoff,
+    #: because a timestamp cutoff on rows this module did not write is a race
+    #: with the writer's clock.
+    now[0] += rows.ACT_COOLDOWN_S + 1.0
+    _scene_row(store)
+    task.tick()
+    assert task.answered == 1
