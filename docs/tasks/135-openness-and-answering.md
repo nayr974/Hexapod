@@ -91,6 +91,20 @@ completed (the old field 0, the new one the full length); a run with no
 `speaker_report` reads `null`, never 0; the key in both row_keys modules.
 Lands with gx10-1's next brain restart, whichever that is; nothing to arm.
 
+**Part B rulings 2026-10-02 20:05Z:** (1) `played_ms_pi` is ADDITIVE and `speaking_audio_ms`
+stays: it measures a different quantity (PCM handed to the speaking socket),
+every earlier row means that by it and bench/83's in-flight lead derives from
+it; the brief's "replaced" is withdrawn (the instrument-arriving fault). What
+changed is which field answers the question, said in the comment. (2) The
+summarising row is `turn_marks` (per reply, unconditional, already carrying
+`pcm_seconds`, so sent-at-24kHz and played-at-16kHz sit on one row), never
+`tts_trace` (knob-gated, clause-gated). (3) Absence is `null` with the
+seen-to-fail beside it (`_float_or(..., 0.0)` against `_number_or_none`
+asserted to disagree; a measured zero reads 0.0; the console cell tests
+`== null`). Also found: `brain/body/v2.py` dropped `samples_out` and
+`played_s` entirely, so the plumbing is part of Part B. My "results 135 s5"
+citation in the brief was wrong (the note lives in results 118 8.5(b)).
+
 ## Not in scope
 
 Rungs 2 and 3 (D3), the agenda (E), speech of any kind, the Pi.

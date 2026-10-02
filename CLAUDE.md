@@ -1537,6 +1537,17 @@ other worker's box; a brief names the box it is for.
   long-running agent's edit to any shared file is diffed against `git
   show HEAD:` for DELETIONS before it is committed: an addition announces
   itself in review and a silent removal does not.
+- TWO STRANDS ONE SESSION STARTS ON ONE BOX ARE SERIALISED BY THAT SESSION,
+  never by a "stop if the box is busy" line in the second's brief: on
+  2026-10-02 gx10-1 launched a Part B agent at 19:3xZ and a four-gate receipt
+  at 19:44Z on the same box; the agent's short `tests/rules/` pytest runs
+  (seconds each, no GPU) read the census as zero between its own runs and
+  overlapped the receipt's replay child at ~19:50Z, so the receipt was VOID
+  (stopped through its UNIT, the cgroup taking the whole tree; the void log
+  kept as the record of the attempt). The agent self-reported with checkable
+  stamps ("a shared precondition was mine to interpret. It wasn't"), recorded
+  as a crossing; a precondition read between one's own runs cannot see the
+  future, and the launcher holds the sequence.
 - While an agent runs, the orchestrator commits nothing inside that
   agent's declared scope, and a results file is in scope whenever the
   agent is writing one. `git status --porcelain` before `git add` is
