@@ -138,6 +138,27 @@ after it, so a change in the robot's behaviour has one cause.
    a bounded watcher captures them at the first resting=true row, reporting a
    night with no resting explicitly. Acceptance untested until the night ends
    (the week-earlier rows exist among 4,672 body.rest rows).**
+   **The engine's reservation (entry 36, ruling (c)), the path read 2026-10-02 16:38Z:**
+   my pointer at `deploy/model-performance-d9d10/` was wrong; its README calls
+   its 0.753/96g values historical fixtures. The live recreate is
+   `deploy/qwen38-mia-recreate.sh` (1,474 lines), and the utilisation is NOT
+   a free flag there: upstream `start.sh:458-487` DERIVES it from this box's
+   MemTotal and `HOST_RESERVE_GIB` (GMU = floor((MemTotal - reserve) /
+   MemTotal, 3 d.p.); 30 GiB gives 0.753), `--memory` is derived from GMU
+   (`int(GMU x 121.63 + HOST_SLACK_GIB 5)` = 96g), and the script's invariant
+   at `:828-831` is ENFORCED (`fail` on any other pair), written after
+   attempt 2 at reserve 26 was killed. So the lever is `HOST_RESERVE_GIB`,
+   raised from 30 so that start.sh writes about 0.700 (reserve 36 gives
+   0.704 / 90g; 37 gives 0.695 / 89g; gx10-1 computes and names the pair),
+   and `GMU_SERVED` / `MEM_SERVED` in the recreate script move to the new
+   pair in the same commit as a NAMED deviation with the NVRM finding as its
+   reason, the header's invariant comments re-dated, and the diff
+   expectations at `:1128-1130` updated. `tests/test_quiet_gate.py:146`
+   carries 0.753 in `LIVE_ENGINE_ARGV`, a parser table ("never a call to the
+   live docker"), so it exercises the port read and does not assert the live
+   value; it is updated to the new argv so the fixture matches what runs,
+   which makes the change code-bearing and the four gates apply.
+   `check_live.py`'s role after the boot is read from its source first.
 5. Then results 118 **8.5** (`samples_out`) and **8.11** (the deferred tap
    tone, body 0.8.7), in that order, as already queued.
 
