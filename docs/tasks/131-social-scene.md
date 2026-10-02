@@ -132,6 +132,12 @@ one gist cadence, about 60 s, which design 3.2 states is fine for a state. If
 the with-person frames make `interruptible` a three-level word (brief 132),
 the scene carries the word, not a number. Behind the same knob; nothing new
 is live until the knob is armed.
+**Started 2026-10-02 09:07Z (gx10-2's reading, accepted):** B1.1 does not wait on the
+frames. The scene PASSES THROUGH whatever the confirmed fold carries (a number
+today, a three-level word if brief 132 re-asks it) or `unknown`; the row-keys
+test asserts the fold's vocabulary, not a Python type; the activity-change
+opening and the two `unknown` fallbacks are independent of the frames. The
+frames gate only 132's second prompt patch and the key's name.
 
 ## Not in scope
 

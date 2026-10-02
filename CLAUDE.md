@@ -528,6 +528,21 @@ other worker's box; a brief names the box it is for.
   41, 2026-09-18 00:47Z: the n-gram mmap loader is upstream's file in a clone we
   have never committed to).
 
+- A RULING FROM THE PLANNING SESSION IS NOT A REASON TO STOP READING THE
+  ROUTE: on 2026-10-02 the planning session ruled an unauthenticated HTTP
+  listener on the point-to-point link to move forty camera frames (images of
+  Ryan's home) between the boxes after ssh failed at auth, citing task 58's
+  weight transfer unread as a precedent; gx10-1 had the objection before it
+  acted (the thing being routed around was AUTHENTICATION, on the one payload
+  with an absolute rule) and set it aside because the route was ruled, and
+  its own permission settings refused the bind; gx10-2 accepted the route and
+  built the fetch side without raising the same objection. Both refused to
+  retry, rebind, mirror the listener on the other box, or edit settings on a
+  peer's request, which is the laundering rule working. A worker that sees a
+  route cross a standing rule puts the objection to the planning session
+  BEFORE acting, whatever the ruling said; the reading side owes the check
+  the writing side owes its brief. Access between the boxes is Ryan's to
+  grant, by key or by his laptop as the hop, never by a listener.
 - A brief's constraints bind every agent that brief's agent launches in
   turn, and the brief SAYS so, or they do not exist one level down: on
   2026-09-25 a read-only documentation agent whose brief carried the
