@@ -312,8 +312,17 @@ still cutting your sentence short when the first answer committed. The two
 ways to reduce it: (a) wait longer after you stop before answering, which
 means more silence after every sentence and fewer cut-offs; (b) leave it as
 is, fast with the occasional restart. This is the same trade task 47 parked.
-**Recommendation:** none yet; say which you would rather live with, or a
-number of seconds of patience you would accept. Nothing changes until then.
+**WITHDRAWN 2026-10-02 02:5xZ.** You asked whether it should have cancelled when you
+kept talking; the timestamps answer: you were never interrupted. The robot's
+first sound came 0.47 s AFTER you had already stopped, so there was nothing
+for the barge-in to cut, and the cancel then came 0.3 s after that first
+sound; about a third of a second reached the room. The real fault is upstream:
+the transcriber's second pass split your one sentence between two speakers (a
+"speaker 2" in a room where the camera saw one person) and committed half of
+it, so the robot began answering half a sentence; the other half arrived three
+seconds later and was merged. Nothing to pick here. The fix is the speaker
+split, and it is measurable: how often a one-person room yields a split
+utterance. That becomes a task; your word is not needed for it.
 
 ## Answered
 
