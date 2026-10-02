@@ -550,3 +550,121 @@ silent and one that is broken, and it currently reads 0 for the first reason.
 **A clean sweep in a window that could not have failed is the shape of evidence
 this project has been wrong about before.** It is recorded here as a null, not a
 pass.
+
+## 6.2 The cure, observed with the condition present (2026-10-02)
+
+Section 6.1 recorded a null. The robot answered it.
+
+Across the 0.8.5 process and then 0.8.6, with Ryan tapping:
+
+| read at | `frames_sent` | `spikes_accel` | `spikes_pose` | `pose_only_ignored` |
+|---|---|---|---|---|
+| 22:54 (first taps) | 18 | 9 | **0** | 3 |
+| 02:08 (before the 0.8.6 window) | 26 | 13 | **0** | 6 |
+| 02:26 (0.8.6, 17 min up) | 30 | 15 | **0** | 11 |
+
+**`spikes_pose` is 0 at every read and `pose_only_ignored` keeps climbing** -- so the
+pose channel is still firing and the guard is still refusing it, which is the
+measurement 6.1 said was missing. On 2026-09-28 the same counters read
+**1,095 pose against 16 accel**, and 33 of those reached the brain as phantom
+`double_tap`s. Since `REQUIRE_ACCEL` went live: **twenty pose-only events
+refused, zero phantoms delivered.**
+
+## 7. body 0.8.6: the mute cue, deployed and verified 2026-10-02
+
+Ryan, verbatim: **"the double tap action should make a sound"**.
+
+### 7.1 The deploy
+
+Window **02:09:02.168Z -> 02:09:20.383Z, 18.2 s**, only the Pi's `body` app
+down; brain, perception, Tier A, STT and TTS all stayed up. Route as every body
+version has taken (NOT `make robot-build-wheel`, NOT `make robot-deploy`, both
+of which drive RRRobot's wheel and deploy script):
+
+| step | result |
+|---|---|
+| `uv build body --wheel -o body/env/wheels` | `body-0.8.6-py3-none-any.whl`, 467,422 B, sha256 `7aa0dc85bd3af94f` |
+| sha re-read on the Pi | matches |
+| `pip install --force-reinstall --no-deps` | 0.8.5 uninstalled, 0.8.6 installed; `pip show body` -> 0.8.6 |
+| env | **unchanged** -- `BODY_TOUCH=1` was already set, and the cue needs no env |
+| daemon two-call | `stop-current-app` 200, polled to `null`, `start-app/body` 200, polled to `running` |
+| after | banks **9 -> 11** (`mute_on`, `mute_off`), `link.connected`, health audio/motion ok, camera 200 |
+
+Way back: the 0.8.5 wheel, sha `13dfe983e2c9adeb`, already proven on this robot.
+
+### 7.2 Verified live: three taps, three cues, one to one
+
+    02:25:53.428Z   double_tap  fired=1  muted -> 0   (unmuted)
+    02:25:56.242Z   double_tap  fired=1  muted -> 1   (muted)
+    02:25:58.982Z   double_tap  fired=1  muted -> 0   (unmuted)
+
+`state.mute` = `false`, writer **`brain.body`**, `updated_at` **02:25:58.982Z**
+-- the third gesture row to the millisecond.
+`sfx.mute_cue` = `{"played": 3, "suppressed_beeps": 0, "suppressed_speaking": 0}`.
+
+**Three state changes, three cues, one to one: no double-chirp, no missed
+chirp**, in both directions, from the same gesture. Entry 20's "the same action
+to mute and unmute" and "the double tap action should make a sound" are both
+satisfied by one mechanism.
+
+### 7.3 The clause that mattered, visible on the robot
+
+The body booted at 02:09:20Z. The brain's converge pushes mute state on every
+connect (`brain/body/server.py:199`, absolute state), so the body received
+`muted=true` seconds after boot -- and **`mute_cue.played` sat at 0 for sixteen
+minutes**, moving only on the three real changes.
+
+**The first mute frame of a process is an observation, never a sound.** That is
+the design's load-bearing clause and this is it holding in the field, not in a
+test. It is also the reconnect case: a re-push is **byte-identical** to the
+frame that caused the change (`frames.mute` writes no `ts` and the server stamps
+none), so only a comparison against a cue-owned `bool | None` can tell them
+apart. All three naive shapes were seen failing in the real handler first; the
+`ts` comparison failed worst -- it chirped at boot, stayed **silent on the
+actual tap**, and went blind to the real change while being quiet across ten
+flaps by accident.
+
+### 7.4 A ruling corrected by a test, and the peak that moved
+
+The ruling was `ACK_PEAK` parity, 0.18. `tests/rules/test_body_sfx.py:518` does
+not look the ack bank up by name: it measures **every** rendered bank and
+asserts that **exactly one** is ascending AND 0.18 peak AND under `ACK_MAX_S`.
+An ascending unmute cue at 0.18 is all three, so it joins the `ack` -- which is
+sent on **every admitted turn**.
+
+Amending that test would have deleted the only check against two sounds a
+listener cannot separate. **So the peak moved instead: `MUTE_CUE_PEAK = 0.16`**,
+quieter than the ack rather than louder, outside its band in the same direction
+and by the same margin `greeting` already is. Tones 392/784 Hz, descending for
+mute and ascending for unmute, one variant each -- a cue that reports a state
+must sound the same every time or the sound carries no information.
+
+### 7.5 NOT ESTABLISHED
+
+- **How it sounds.** `played: 3` says the clip reached the speaker. It does not
+  say the rising and falling tones are distinguishable from each other, or from
+  the `ack`. 392/784 Hz at 0.16 is a first guess, marked in the code as for
+  Ryan's ear and not inherited as correct -- literally true here, because the old
+  app made no sound on a mute. **If it is confusable with the acknowledgement,
+  that is a 0.8.7 and not something to live with.**
+- **`suppressed_speaking` has never fired.** 0 across every read; he tapped into
+  silence all three times. So the cost of the speaking guard -- a tap during a
+  reply makes no sound -- is still unmeasured, and that counter is the thing to
+  read back in a few days rather than decide now.
+- **Whether the cue should leave a ledger row** rather than only a `/status`
+  counter. The *cause* is attributable (`body.gesture`, and the mute row), the
+  *sound* is not.
+
+### 7.6 A two-of-three version bump, caught by the third place
+
+`body/__init__.py` and `body/pyproject.toml` were bumped to 0.8.6 and
+`tests/test_import_smoke.py`'s `VERSIONS` was not. It went red on
+`assert '0.8.6' == '0.8.5'` and cost a 16-minute receipt. That pin's own comment
+predicts exactly this: *"it went red because the bump was made here and not
+there; that is the whole point of pinning it."*
+
+The pin was updated and its history line extended. It was **not** taught to read
+`pyproject.toml`, which would have deleted the guard. **Three places hold this
+version, and the third is the one that notices** -- the same family as
+`mint_withheld` and the swallow row: an instrument has to sit somewhere the
+change does not naturally reach.
