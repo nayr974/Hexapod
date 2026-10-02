@@ -819,7 +819,16 @@ other worker's box; a brief names the box it is for.
   a worktree test run can exercise live code and pass for the wrong reason
   (found 2026-09-28 by the swallow-row agent, gx10-1). A worktree run sets
   PYTHONPATH to the worktree's src dirs and asserts `<package>.__file__`
-  resolves inside the worktree before its first verdict is believed.
+  resolves inside the worktree before its first verdict is believed. There
+  are FOUR `.pth` files and so four src dirs (`brain`, `perception`, `mind`,
+  `body`): a brief on 2026-10-02 named three and `mind` imports would have
+  resolved to the live tree; the agent added the fourth and declared it.
+  And an "unchanged" assertion on a directory a run must not write into is a
+  LISTING comparison, not a sha of the files that were already there: the
+  replay's defect ADDED `faces-replay.json`, which a sha pair on
+  `manifest.jsonl` and `meta.json` reads as equal; and the derived output's
+  existence under the test's own dir is asserted too, or both "unchanged"
+  checks pass vacuously on a run that wrote nothing (the R2/R4 shape).
   And `make test-clock` DEFEATS that guard from a worktree: Makefile:166's
   bare `PYTHONPATH=tools` REPLACES the caller's PYTHONPATH, so every clock
   gate ever taken in a worktree ran the worktree's tests against the LIVE
@@ -2391,7 +2400,21 @@ other worker's box; a brief names the box it is for.
   2026-10-02; the 09-28 and 10-01 SIGSEGVs the same family) is a condition of
   a box whose engine holds 89 GiB of a 121 GiB pool, recorded as the box's
   and not the tree's, with MemAvailable and device-free sampled at 1 Hz
-  across the replay before any memory cause is asserted. And the live
+  across the replay before any memory cause is asserted. THE RE-RUN RULE
+  (ruled 2026-10-02 10:0xZ, gx10-1's proposal tightened): a replay-gate
+  failure may be re-run ALONE, once per receipt, only if ALL of: the failing
+  assertion is task 113's stderr guard (not a rule, not the returncode); the
+  child exited 0; the added stderr line names CUDA, nvjpeg, nvimgcodec or a
+  primary context; the byte count, both sha16s and the added line are in the
+  receipt with MemAvailable and pressure_some_avg10 at the child's start; the
+  re-run is recorded as a re-run and a second failure is a red gate. Anything
+  else is a red gate and nothing publishes. Every such event is appended to
+  `docs/results/130-phase-a-arming.md`'s flake tally with its receipt, so the
+  rate is measured (1 in 2 in-tree, 0 in 22 isolated as of 10:00Z) and not
+  remembered; at two events in any four receipts the replay arm gains a
+  box-state precondition (a MemAvailable floor read at the child's start)
+  rather than more tolerance. A receipt can be green and carry a recorded
+  box-condition event; that is the honest shape. And the live
   perception log is a FILE (`perception.service:243-244`,
   `StandardOutput=append:%h/.local/state/hexapod/log/perception.log`, 212 MB
   and 289,017 lines on 2026-10-02), not journald: `journalctl --user -u
