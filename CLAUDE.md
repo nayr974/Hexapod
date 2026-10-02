@@ -1747,6 +1747,12 @@ other worker's box; a brief names the box it is for.
   planning session had ruled a wheel build, a deploy and a worktree on it.
   List the keys before asserting a value; read the writer before asserting
   an absence.
+  And a key PRESENT with a null (or dict) value is not an absent key: on
+  2026-10-02 `/health`'s `body.mood_push` was reported "ABSENT from the key
+  list" by a loop that printed scalars only, while app.py:4847 documents the
+  null as the knob's honest OFF state (task 130 s2, gx10-1, self-corrected);
+  a key loop prints every key with `type()` beside it, the whitelist fault
+  in another costume.
   The inverse, 2026-09-26: a reader that accepts only a LIST recorded
   "carries no list" about rows carrying every item it asked for, because
   `mind.opinions` and `conjectures` are dicts keyed by id (task 112 route

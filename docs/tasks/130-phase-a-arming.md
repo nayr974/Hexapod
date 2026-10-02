@@ -44,6 +44,22 @@ after it, so a change in the robot's behaviour has one cause.
    plan's A1/A2. The look knob (`BRAIN_LOOK_AT_PERSONS=1`, live since
    02:06:56Z) stays on; read whether a `[LOOK:*]` resolution and the policy
    ever contend for the head, and record which wins.
+   **Armed 2026-10-02 05:55Z record (results 130 s2, 320dd29b): 05:49:42.438Z, child
+   1737117, zero WARNING/ERROR in the first minute, `policy explore` from the
+   boot line, seven `social.gaze_policy` rows (explore/orient alternating,
+   kinds only). The measure is UNTESTED: Ryan left at 05:42:54Z, the room is
+   empty (n_present 0, faces []), the relay's 1,664 `absent` polls are an
+   empty input and not a dead producer, and the 305 synthetic pushes and 5
+   orients had no face to find. The two hours begin at his next
+   `person.enter`, taken from an ordinary working stretch and named.
+   RULED on order: step 3 (A3) HOLDS until A1/A2 has its two hours; step 4
+   (A6) is taken out of order NOW, because its first whole night is tonight,
+   its instrument (`body.rest` rows) is disjoint from A1/A2's (`social.gaze_
+   policy` rows, relay rate, orient hits), and A1/A2's measure needs Ryan
+   present while A6's needs him absent; the one interaction, the rest
+   scalar's frame gate reaching the relay sooner at night, is named in s4 as
+   the confound to read, and gaze_policy.py and rest_watch.py reference each
+   other nowhere (checked). A deviation from one-at-a-time, recorded as one.**
 3. **`BRAIN_MOOD_ON_CHANGE=1`** (A3), its own restart. Measure: `mood` frames
    per hour against mood-row changes per hour; a reconnect converges to the
    pushed posture (read on the next body reconnect, whenever one happens).
