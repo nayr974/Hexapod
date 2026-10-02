@@ -502,6 +502,21 @@ tone did not play. So the breathing is the tick. The fix is in the next robot
 update: breathing and antenna sway stop at rest. The check is the same
 counter reading zero commands over a sleeping minute and a half, and your ear.
 
+### 35. Should the two boxes be able to log into each other? (2026-10-02)
+**Asked 2026-10-02 09:0xZ, by both boxes independently.** Moving the forty camera
+frames from the brain box to the speech box failed because neither box has a
+login key for the other; only your laptop does. Both boxes refused to add a
+key on each other's say-so, which is right: that is your authorisation to
+give. **Not needed for tonight:** the frames go over the private cable between
+the boxes the way the model weights did in September (a one-off file server
+on the brain box bound to that cable only, the speech box fetches, every file
+checked against a hash list, the server stopped after), so nothing waits on
+you. **The standing question is yours:** do you want a permanent login path
+between the boxes (convenient, one more credential to manage), or keep it so
+that only your laptop can reach both (nothing new to manage; one-off
+transfers use the cable or your laptop)? Recommendation: keep it as it is
+unless transfers become frequent.
+
 ## Answered
 
 ### 26. How social should the robot be? Four settings for the new autonomy design
