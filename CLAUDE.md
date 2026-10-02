@@ -421,7 +421,16 @@ other worker's box; a brief names the box it is for.
   tells a killed watcher from a quiet night: the mirror writes `MIRROR FINAL`
   on the source's terminal line and `LOST MEASUREMENT` when the unit is gone
   with no terminal line, because the two are identical in the morning
-  otherwise and only one is a result.
+  otherwise and only one is a result. And A LIVE WRITER'S FILE DOES NOT LIVE
+  IN THE WORKTREE: the mirror first wrote into `bench/130/`, its tail was
+  git-added while the writer held it (254 stale bytes pushed), `git rm
+  --cached` then left it untracked locally and tracked on origin, and the
+  next rebase refused ("could not detach HEAD": git will not clobber an
+  untracked file to check one out); the planning session's narrower rule,
+  commit it once at the end, would still have left the collision, because it
+  is a rule about the index and the collision was in the checkout (task 130
+  s4.3, gx10-1, 2026-10-02). A long-running writer targets `~/bench-archive/
+  <task>/` and `bench/NN/` receives one deliberate copy when it ends.
   And a `--collect` unit's verdict is read from ITS LOG (anchored `^FAILED `
   and `^ERROR ` lines and the summary), never from `systemctl show` after
   the fact: once the unit is garbage-collected the query returns DEFAULTS
