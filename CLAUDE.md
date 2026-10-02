@@ -672,6 +672,13 @@ other worker's box; a brief names the box it is for.
   extra; GPU runtimes live in their own venv. After any dependency
   edit on gx10-1, verify the live venv still imports `brain.app` with
   CPU providers only (task 31 B.1, 2026-09-12).
+- A `uv run` IN THE LIVE TREE IS A SMALL PUBLISH OF ITS OWN: with cwd in the
+  live tree, `uv run` syncs the workspace, and on 2026-10-02 it rebuilt and
+  reinstalled `body` into the live venv during a gate call because body
+  0.8.7's `pyproject.toml` had arrived from origin (correct, and the four
+  `.pth` sha256s unchanged, so nothing was repointed), which is noticed here
+  rather than during an outage: a `uv run` in the live tree after a pull is
+  part of the publish and its `.pth` shas are read before and after.
 - THE PULL IS THE PUBLISH, one step before the restart: both units run `uv
   run` from the working tree under `Restart=on-failure`, so a crash at 3 a.m.
   republishes whatever is on disk with nobody's hand on it, and the moment
