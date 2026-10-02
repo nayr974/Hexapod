@@ -189,3 +189,111 @@ the head. **Not readable yet:** it needs a `[LOOK:*]` resolution and a policy
 state concurrent in one window, and there has been neither a resolution nor a
 face since the restart. The eleven resolutions on the record are all from the
 previous boot, before A1/A2 existed. It goes with the two-hour measure.
+
+## 4. `BRAIN_REST_CIRCADIAN=1` (A6): armed 05:56:39Z, OUT OF ORDER, with the reason
+
+**Taken before step 3, which is a deviation from the brief's one-knob-at-a-time
+order and is recorded as one.** The grounds, ruled by the planning session: A6's
+first whole night is tonight (22:56 PDT in the curve's own zone, and he left at
+05:42:54Z), so waiting costs a night; A6's instrument (`body.rest` rows,
+time-to-resting by hour) is disjoint from A1/A2's (`social.gaze_policy` rows,
+relay rate, orient hits, check-ins); A1/A2's measure needs him **present** and
+A6's needs him **absent**. **Step 3 (A3, mood on change) still holds** until
+A1/A2 has its two hours.
+
+**Checked here rather than taken on report:** `gaze_policy.py` references
+rest/circadian **0 times**.
+
+### The step line
+
+Gate and restart chained, **chained exit 0**, taken **05:56:39.565Z**.
+
+    his last turn   2026-10-02T05:24:44.549Z
+    elapsed         1,915 s as at 2026-10-02T05:56:39Z   printed, not waited on
+    local (curve)   2026-10-01 22:56 PDT, America/Vancouver
+    commit          320dd29b, ancestor of origin/main -> YES
+    brain/ tests/   0 dirty
+    MainPID         1737109 -> 1783393    child 1737117 -> 1783400
+    unit            active/running, NRestarts=0, ActiveEnter 05:56:42Z
+    first minute    199 lines, WARNING 0, ERROR 0, Traceback 0
+
+**Knobs from the CHILD's environ:** `BRAIN_REST_CIRCADIAN=1`,
+`BRAIN_GAZE_POLICY=1`, `BRAIN_LOOK_AT_PERSONS=1`, `BRAIN_RECAP_TAIL_LINES=0`;
+**`BRAIN_MOOD_ON_CHANGE` ABSENT** (step 3 holds) and
+**`BRAIN_REST_CIRCADIAN_TZ` ABSENT** deliberately -- the default *is* the zone.
+
+### THIS KNOB IS READ BY AN ALLOWLIST, AND THE OTHER TWO ARE DENYLISTS
+
+`gates.py:442-443`:
+
+    rest_circadian=(get("BRAIN_REST_CIRCADIAN") or "").strip().lower()
+                   in ("1", "true", "yes", "on")
+
+**So a typo here is OFF.** `BRAIN_GAZE_POLICY` and `BRAIN_LOOK_AT_PERSONS` go
+through `app._flag`, which is a **denylist** where only `0/false/off/no/empty`
+are off and **a typo is ON**. **Three knobs on this box, two polarities, opposite
+failure modes.** Recorded in the env file beside the line, because the next person
+to set one of these from memory has a 50% chance of being wrong about what a
+misspelling does.
+
+Zone: `REST_CIRCADIAN_TZ = "America/Vancouver"` (`gates.py:223`), whose last DST
+transition is 2026-03-08 under tzdata 2026c -- BC permanent DST, so it never falls
+back again and the curve's hour needs no fold handling.
+
+### The knob's first row, and its effect proved by the quantities it moved
+
+**`body.rest`, the last row with the knob OFF against the first with it ON:**
+
+| | OFF, 05:54:46.324Z | ON, 05:56:43.221Z |
+|---|---|---|
+| `tau_mult` | **2.0** (flat) | **1.9726** |
+| `tau_s` | 1800.0 | **1825.0** |
+| `wake_ceiling` | **1.0** | **0.8703** |
+| `depth` | **0.0** | **0.03** |
+| `w` | 0.368 | 0.345 |
+| `mode` | enforce | enforce |
+
+**Three quantities left their flat defaults within two seconds of the restart**:
+`tau_mult` off its hard 2.0, `wake_ceiling` down from 1.0, and `depth` up from
+0.0. At 22:56 local that is a curve pulling the ceiling down and adding depth,
+which is what a circadian curve at night is for. **The knob is proved by what it
+changed, not by its label** -- and `mode: enforce`, so it is acting rather than
+shadowing.
+
+### The confound to read tonight, and one claim of it I could NOT verify
+
+The ruling names a confound: the rest scalar's frame gate reaches the relay sooner
+at night under the curve, so **fewer relay frames and fewer orients overnight
+would be A6's doing, not A1/A2's**. The instruction is to read the relay counters
+at the moment `resting` begins so the two stay separable.
+
+**Counters captured at 05:56:39Z, immediately BEFORE this restart, as the
+baseline:**
+
+    gaze_relay.counters  polls 10,983   absent 10,983   frames_new 0
+                         delivered 2,006   pushed/synthetic 2,008   no_client 2
+    gaze_relay.policy    policy orient, since_s 2.214, ttl_s 3.0,
+                         changes 63, checkins 0, synthetic 2,008
+    orient.counts        orients 32, samples 382, near 41, refractory 64,
+                         busy 15, unpaired 230, face_on_slot 0
+
+**What I could not verify: the path.** `gaze_relay.py` contains **no reference to
+rest, tau_mult or a rest scalar** -- its two "rest" hits are the English word. So
+if the curve reduces relay frames it does not do so inside the relay, and the
+effect would have to arrive via the body's own rest state rather than the brain's
+relay. **I am recording the confound as real to watch and its mechanism as
+unestablished**, rather than repeating a path I could not find. The empirical read
+is the same either way.
+
+`resting` is **False** at the first row, so the resting-onset read is pending
+tonight.
+
+### Acceptance: UNTESTED, with the condition
+
+The plan's A6 measure is over a whole night from `body.rest` rows -- W, depth,
+`tau_mult`, `wake_ceiling`, and time from the last turn to `resting` by hour
+against the same hours a week earlier, hours read in `America/Vancouver`. **The
+night began at 22:56 PDT and is in progress.** It is recorded as untested with
+exactly that condition: the measure can be taken after the night completes, and
+the week-earlier comparison needs 2026-09-24/25's rows, which exist (4,672
+`body.rest` rows all-time).
