@@ -91,3 +91,101 @@ the roster's `attentive` with its own hysteresis and leave this row as telemetry
 deploy window** (02:09:02 -> 02:09:20), when I had the Pi's app stopped and
 perception's camera ingest was refused. Benign, caused by me, and recorded so the
 next reader of this boot's swallow census does not chase it.
+
+## 2. `BRAIN_GAZE_POLICY=1` (A1 + A2): armed 05:49:42Z, measure PENDING his presence
+
+### The step line
+
+**Gate and restart in ONE chained call**, as the brief requires
+(`quiet_gate.py --window-seconds 900 && systemctl --user restart brain`): all four
+clauses OPEN, chained exit **0**, taken **2026-10-02T05:49:42.438Z**.
+
+    his last turn   2026-10-02T05:24:44.549Z
+    elapsed         1,498 s as at 2026-10-02T05:49:42Z   PRINTED, not waited on (his word)
+    commit          8b9134fd, `merge-base --is-ancestor HEAD origin/main` -> YES
+    brain/ tests/   0 dirty paths
+    MainPID         1374513 -> 1737109    child holding the store 1374518 -> 1737117
+    unit            active/running, NRestarts=0, ActiveEnter 05:49:45Z
+    first minute    203 lines, WARNING 0, ERROR 0, Traceback 0
+
+**Knobs from the CHILD's environ, one name each, matched:**
+`BRAIN_GAZE_POLICY=1`, `BRAIN_LOOK_AT_PERSONS=1`, `BRAIN_RECAP_TAIL_LINES=0`,
+and **`BRAIN_MOOD_ON_CHANGE` and `BRAIN_REST_CIRCADIAN` both ABSENT** -- steps 3
+and 4 have their own restarts.
+
+**The knob proved from the running process, not from the file:**
+
+    2026-10-02 05:49:46,145  brain.app: gaze relay: policy explore (BRAIN_GAZE_POLICY=1)
+
+### The knob's first row
+
+`social.gaze_policy` -- **all-time count 7, so these are the first ever written:**
+
+    05:49:51.148Z  {"from": "explore", "policy": "orient", "ttl_s": 3.0}
+    05:49:54.156Z  {"from": "orient",  "policy": "explore"}
+    05:50:06.596Z  {"from": "explore", "policy": "orient", "ttl_s": 3.0}
+    05:50:09.630Z  {"from": "orient",  "policy": "explore"}
+
+Kinds and keys only, no bearing, as the plan's A1 "Rows" line requires.
+
+### `/health`, key list first
+
+`body` key list: `brain_id, emotion, gaze_relay, gesture, instance_id, look_at,
+mood_push, orient, rest_watch, sfx, source, telemetry`.
+
+    body.gaze_relay.policy  {"policy": "explore", "since_s": 5.32, "checkin": false,
+                             "counts": {"changes": 10, "checkins": 0, "synthetic": 305,
+                                        "passed": 0, "dropped": 0}}
+    body.orient.counts      {"orients": 5, "samples": 58, "near": 3, "refractory": 3,
+                             "busy": 2, "unpaired": 45, "face_on_slot": 0,
+                             "low_confidence": 0}
+    body.mood_push          PRESENT, value **null**
+
+**`mood_push` is null, NOT absent, and the difference is the point.** My first
+read of this called it "absent from the key list" and that was wrong -- the key is
+in the list with a null value, which `app.py:4847` documents as the honest OFF
+state. **A key present and null is not an absent key**, and reporting one as the
+other is how a knob gets called unwired.
+
+### THE MEASURE IS NOT TAKEN, and the condition that will take it
+
+**He left the room at 05:42:54.698Z (`person.leave`), seven minutes before the
+restart.** At 05:51:50Z: `room_now.n_present` **0**, roster **0 rows**,
+`faces.json` carries `faces: []`.
+
+**So the numbers above were produced in an EMPTY ROOM and are not the measure.**
+Specifically:
+
+- `gaze_relay.counters` reads **`polls` 1,664, `absent` 1,664, `frames_new` 0,
+  `seen` false, `last_refusal` 'absent'** -- the gaze document
+  `/run/user/1000/hexapod/gaze.json` **does not exist**. That is **not a fault**:
+  `PERCEPTION_GAZE_PATH` is set in perception's child environ, its siblings
+  `faces.json` and `frame.jpg` are both fresh (05:51), and the writer has nothing
+  to write because there are no faces. The sink is armed and the input is empty.
+- **305 `synthetic` pushes and 5 orients happened with no face tracked at all.**
+  For `Explore` that is plausibly correct -- exploring an empty room is what it is
+  for -- but it means `face_on_slot: 0` and "the share of orients followed by a
+  face within 5 s" are **0 of 5 for want of a face**, not for want of the policy
+  working.
+
+**The brief's A1/A2 measure needs him present and silent at his desk for two
+hours**, and none of it can be read from an empty room: share of present time in
+`Follow` against `Explore`, a check-in glance per 90 s (`checkins` is **0** after
+five minutes with nobody there), the relay's 5.5 Hz +/- 0.5 (the relay is pushing
+synthetic frames, not relayed ones), and zero orients while a face is tracked.
+
+**Recorded as UNTESTED with its condition, per the brief's acceptance line: the
+measure begins at his next `person.enter` and needs two hours of presence.** I
+will take it from an ordinary working stretch rather than ask him to sit for it,
+and say which stretch it was.
+
+**And the definition carried forward unchanged, as ruled:** "at his desk" is
+presence on `id:Ryan` and nothing desk-specific, until B2's activity enum exists.
+
+### Contention between `[LOOK:*]` and the policy -- unread, and why
+
+The brief asks which wins when a `[LOOK:*]` resolution and the policy both want
+the head. **Not readable yet:** it needs a `[LOOK:*]` resolution and a policy
+state concurrent in one window, and there has been neither a resolution nor a
+face since the restart. The eleven resolutions on the record are all from the
+previous boot, before A1/A2 existed. It goes with the two-hour measure.
