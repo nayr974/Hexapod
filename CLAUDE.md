@@ -625,7 +625,15 @@ other worker's box; a brief names the box it is for.
   the terminal's scope or the unit doing the work is a survivor, and a
   receipt whose tree another process is running against is VOID, not red.
   And the replay arm's precondition, before any other, is a census of ZERO
-  other pytest processes on the box at the child's start, printed.
+  other pytest processes on the box at the child's start, printed. The
+  census matches `argv[0]` and `argv[1]`, never the whole command line (a
+  whole-line grep for `pytest` matched the shell writing the census, the
+  pgrep-matches-itself fault; and the inner `python .venv/bin/pytest`, whose
+  argv[0] is `python`, is exactly the survivor that outlives a killed `uv run`
+  wrapper, so the first census was blind to the shape it exists to catch);
+  the live perception unit is excluded by SHAPE (it never carries
+  `--replay`), never by a pid that drifts (`~/bench-archive/130/box-census.sh`,
+  gx10-1, 2026-10-02).
 - A pid comes FROM THE THING BEING STOPPED (the port it was started on,
   its pidfile, its unit, or the `$!` of a process this session launched and
   the child that process reports), never from a POSITION in a listing of
