@@ -39,6 +39,28 @@ margin, and the `finish_reason='length'` count at that ceiling is the number
 reported. The robot's engine on gx10-1 is not used for this. Tier B's API key
 is forwarded by the unit, never read, echoed or placed in a command line.
 
+## Built (2026-10-02 08:34Z record; gx10-2, on test-clock, unpushed)
+
+`parse_structured`, the closed enum, `ActivityConfirm` (two consecutive gists),
+the parse at the production call site, the two fold keys as siblings of
+`text`, the enum and the number on the `gist_call` row, the GIST_* census in
+BOTH row_keys modules, `GIST_MAX_TOKENS` 60 -> 81, 48 tests, results 132,
+bench/132/ with the held prompt patch. Measured on Tier B, 40 interleaved
+pairs, 40 of 40 rows clean by the engine's `_count` deltas, the two /metrics
+scrapes differing by exactly 80: paired completion p50 +10, p95 +11, max +21,
+prompt +64; parse 40 of 40 in the enum; the ceiling takes the max (60 + 21),
+no invented margin; the sentence's paired length delta 0 at the median (a
+first n = 1 read of a 105 -> 18 collapse was the old arm's own outlier). The
+dry run had omitted `enable_thinking: False` (CLAUDE.md). OPEN until the
+with-person frames (task 133's): (1) `interruptible` answered 0.0 or 1.0 on
+40 of 40 empty-room frames, a bit wearing a scale; if the with-person frames
+read the same, the question is re-asked as a closed three-level word (low,
+medium, high) and the key renamed to say so, never thresholded at 0.5 as if
+continuous; (2) the enum discriminates nothing yet (every answer `idle` on an
+empty room). One run on gx10-1's 40 frames answers both briefs. Mutation 15/0/0
+after a first read of one hole that was two fixture faults (an equivalent
+mutant named alive; a fixture that could not discriminate replaced).
+
 ## Landing (gx10-1)
 
 A perception change: not landed until gx10-1 has run the golden replays; the

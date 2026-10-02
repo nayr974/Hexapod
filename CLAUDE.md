@@ -2019,6 +2019,17 @@ other worker's box; a brief names the box it is for.
   with a shorter select list read `SCAN` where the application gets
   `SEARCH ... USING INDEX`); the plan is read from the application's own
   SQL through the same driver with bound parameters.
+- `brain/row_keys.py` and `perception/row_keys.py` are DELIBERATE duplicates
+  held equal by `test_row_keys.py::test_the_two_keys_modules_agree`, so a key
+  added to one alone is 8 anchored FAILED in a file the change never
+  touched, visible only to the whole tree (task 132, gx10-2, 2026-10-02: the
+  two-spellings fault arriving as a MISSING spelling; lint and the change's
+  own tests green throughout). A new row key lands in both modules in one
+  commit. And a bench against a THINKING engine sends production's body key
+  for key (`chat_template_kwargs.enable_thinking: False`): the same task's
+  n = 1 dry run omitted it, both arms burned 200 tokens into an empty content
+  field and the new arm scored unparseable, a request the robot never makes
+  measured as if it were the robot's.
 - A publish is preceded by the whole tree's tests, never only the
   changed module's. On 2026-09-18 23:29Z an instrument added
   `system_sha` as a required field on `LedgerRow` and updated one of
