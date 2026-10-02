@@ -69,6 +69,18 @@ after it, so a change in the robot's behaviour has one cause.
    `resting` by hour, against the same hours of the week before. The zone is
    the scheduler's (`America/Vancouver`, no fall-back after 2026-03-08 in
    tzdata 2026c); hours are read in it.
+   **A6 armed 2026-10-02 06:00Z record (results 130 s4, 21a5dbc9): 05:56:39.565Z, 22:56
+   PDT, child 1783400, zero WARNING/ERROR; proved by what it moved within two
+   seconds: tau_mult 2.0 -> 1.9726, wake_ceiling 1.0 -> 0.8703, depth 0.0 ->
+   0.03, mode enforce. The planning session's "frame gate reaching the relay"
+   confound was NAMED WITHOUT READING THE PATH: gaze_relay.py has no reference
+   to rest or tau_mult, so if the curve reduces relay frames overnight it is
+   through the body's own rest state, mechanism unestablished; the relay
+   counters at 05:56:39Z (polls 10,983 all absent, synthetic 2,008, changes
+   63, checkins 0, orients 32, face_on_slot 0) are the separable baseline, and
+   a bounded watcher captures them at the first resting=true row, reporting a
+   night with no resting explicitly. Acceptance untested until the night ends
+   (the week-earlier rows exist among 4,672 body.rest rows).**
 5. Then results 118 **8.5** (`samples_out`) and **8.11** (the deferred tap
    tone, body 0.8.7), in that order, as already queued.
 

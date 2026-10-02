@@ -791,7 +791,13 @@ other worker's box; a brief names the box it is for.
   `PYTHONPATH=tools:$$PYTHONPATH`, a named task with the 600 s gate clause.
   And `_flag` is a DENYLIST: only 0, false, off, no and empty read off, so a
   typo in a brain.env value turns a knob ON, and `=` (empty) is off rather
-  than the default (test_body_look_at.py:755-769).
+  than the default (test_body_look_at.py:755-769). Not every knob reads that
+  way: `BRAIN_REST_CIRCADIAN` is an ALLOWLIST (`gates.py:442-443`, on only
+  for 1/true/yes/on), so a typo there is OFF; three knobs on one box with two
+  polarities and opposite failure modes, the denylist failing OPEN (task 130
+  s4, gx10-1, written beside the lines in the env file). A knob's polarity is
+  read from its parser before its value is set from memory, and a new knob
+  uses the allowlist form.
   The worktree rule is scoped to the box whose LIVE UNIT imports the
   package: on gx10-2 no unit imports brain/ or perception/ (hexapod-1hz runs
   a stdlib script from deploy/), so an edit there in the live tree publishes
