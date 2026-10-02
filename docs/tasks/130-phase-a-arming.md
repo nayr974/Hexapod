@@ -95,6 +95,20 @@ after it, so a change in the robot's behaviour has one cause.
    with its reason (depth can reach 1.0 before `resting` flips, and the
    period divides by it); Orient's test asserts both full speed awake and
    silence at resting.**
+   **The floor ruling REFUTED 2026-10-02 07:38Z from gates.py:747, :175-176, :894-897:
+   depth = (0.35 - W) / 0.20 reaches 1.0 at exactly W = rest_at = 0.15, where
+   `resting` flips, so the factor reaches zero where the motion stops anyway
+   and there is no cliff to smooth; the only other number the hysteresis
+   offers (exit factor 0.30 at depth 0.70) would pin the factor flat across
+   the last 20.2 awake minutes before sleep, the stretch Ryan watches. No
+   floor; rest_factor = 1 - depth, the derivation in the module. Shipped
+   stop: goal at origin, slew 0, finite schedule asserted finite, no rng draw
+   (a first cut's `math.inf` period was a latent freeze after wake). Pitch
+   scaled with yaw; buckets swept at yaw / factor; Follow and Glance not
+   scaled (not idle motion). The agent refused the relayed ruling on
+   arithmetic; recorded as the wanted behaviour. OPEN at the landing: the
+   snapshot's new `rest` block and `counts.asleep` against any console
+   snapshot-key whitelist (swept before the step line).**
    RULED on order: step 3 (A3) HOLDS until A1/A2 has its two hours; step 4
    (A6) is taken out of order NOW, because its first whole night is tonight,
    its instrument (`body.rest` rows) is disjoint from A1/A2's (`social.gaze_

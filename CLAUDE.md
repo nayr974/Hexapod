@@ -1268,6 +1268,15 @@ other worker's box; a brief names the box it is for.
   caller and not of the queue (task 131, gx10-2, 2026-10-02; the test file
   carries all three results so nobody re-derives them). A discriminating
   test needs BOTH the foreign thread and the idle loop.
+  And an expectation computed BY THE CODE UNDER TEST is not an expectation: a
+  must-fail routed its expected value through the function it mutated, so
+  the mutant poisoned the expectation with the behaviour and the test passed
+  for the wrong reason; the expectation is spelled out (`1.0 - depth`) and
+  the identity check comes after the behavioural assertions (task 130 s2.3,
+  gx10-1's agent, 2026-10-02). The same landing: a period set to `math.inf`
+  at a zero factor is a latent freeze (`at >= inf` is never true after the
+  wake restores the factor), so a "stop" is a finite schedule with slew 0 and
+  the schedule asserted finite, never an infinity.
   And a guard that must be SEEN raises past the handler it guards: on
   2026-09-25 a no-outbound-sockets test fixture would have raised `OSError`
   inside a probe whose own `except Exception: return None` exists so a
