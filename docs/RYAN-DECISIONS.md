@@ -297,6 +297,23 @@ was never shown (its own test read no effect) and this is its cost.
 **Action:** the recap is switched off and the brain restarted. If the robot
 starts losing the thread of its own last line again, the recap comes back
 with the label fixed instead.
+**CORRECTED 2026-10-02 02:4xZ:** that recap repeat is real but it is NOT what you
+heard. The pair matching your words is 02:29:09Z to 02:29:12Z: the robot began
+answering you aloud (0.64 s of speech), you kept talking, your extra words were
+merged into the same turn, the first answer was cut off and a fresh answer to
+the longer sentence was spoken. That is the merge doing its job, and the cost
+is the trade in entry 30. The recap still goes off, for the other repeat.
+
+### 30. Answer fast and sometimes get cut off, or wait longer and get silence?
+**Asked 2026-10-02 02:4xZ.** Tonight the robot started speaking 3.15 s after it
+decided you had finished, you had not, and 3.16 s later it stopped mid-word
+and answered the longer sentence instead. The transcriber's second pass was
+still cutting your sentence short when the first answer committed. The two
+ways to reduce it: (a) wait longer after you stop before answering, which
+means more silence after every sentence and fewer cut-offs; (b) leave it as
+is, fast with the occasional restart. This is the same trade task 47 parked.
+**Recommendation:** none yet; say which you would rather live with, or a
+number of seconds of patience you would accept. Nothing changes until then.
 
 ## Answered
 
