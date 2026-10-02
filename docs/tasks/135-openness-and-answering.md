@@ -29,7 +29,10 @@ taken and recorded in brief 130 and RYAN-DECISIONS 32 to 34:
    reach the policy.
 4. **`interruptible` is a pass-through** (131 B1.1): C1 reads whatever the
    scene carries (a number today, a word if 132 re-asks it) and the openness
-   table is written against the vocabulary, not a threshold at 0.5.
+   table is written against the vocabulary, not a threshold at 0.5: a mapping
+   from VALUES to openness with an explicit "anything else -> unknown" arm,
+   never arithmetic on a float, so a word arriving later cannot compare as a
+   string and land in whichever band `<` puts it (gx10-2's reading, ruled).
 
 Knobs: `BRAIN_SOCIAL_MOMENT` (C1) and `BRAIN_SOCIAL_ANSWER` (C2), allowlist
 form, default off; every helper that builds the brain's config sets them from
@@ -48,7 +51,17 @@ baseline and unique anchors; the moment row's clock fields derived from
 `now`; `make test-clock` green; both row_keys modules in one commit; a
 restart mid-withdrawal reloads withdrawn and its expiry).
 
-## Part B: the brain side of "what reached the room" (results 118 8.5)
+## Part B: the brain side of "what reached the room" (results 118 8.5) -- RE-ASSIGNED to gx10-1 (2026-10-02 11:40Z)
+
+My brief gave Part B to gx10-2 in the same minute gx10-1 had told it the brain
+side was its own; both held rather than race (correct). RULED: Part B is
+gx10-1's, because it owns the deploy that makes `played_s` real and the live
+store in which the field's first rows are read; gx10-2 would be building a
+consumer for a producer it cannot run. Both commits touch both row_keys
+modules with different names; whoever lands second rebases onto the other's
+key and re-runs the mirror test. gx10-2 builds Part A alone. The text below
+is now gx10-1's specification, taken after the 0.8.7 deploy's step line.
+
 
 Body 0.8.7 (task 134, on origin at 80216f2b) puts `samples_out` and
 `played_s` on `speaker_report`. The brain side: `run_aborted.speaking_audio_ms`
