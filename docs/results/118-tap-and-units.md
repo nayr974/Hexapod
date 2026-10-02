@@ -832,9 +832,26 @@ That part of the named task is retired.
 session `reachy` itself: **1,129 NULL against 1,322 `spoken`, 447 `cancelled`,
 186 `cut`, 40 `silent`** -- so **36% of his assistant turns all-time have no
 speech outcome**, and **1,126 of those NULLs sit on a user turn with
-`source='voice'`**. That is not the inner voice and it is not explained. It is
-the same hole as 8.5, at a thousand times the scale, and it is the number 8.5
-must explain rather than my 2-of-10.
+`source='voice'`**. That is not the inner voice -- **and it is not a fault
+either. The slow query finished and dissolved it.**
+
+**1,123 of the 1,129 have no `turn_admitted` row at all**, and by date:
+`speech_outcome` was first written on **2026-09-07T14:48:04.603Z**, so
+**1,000 of the 1,129 NULLs predate the instrument.** 2026-09-06 is 349 turns
+with **zero** outcomes set. Those rows are not missing an outcome; the column
+was not being written yet.
+
+**After the instrument existed: 129 NULLs of 2,123 turns = 6.1%. And that tail
+has already stopped.** By day: 09-15 67, 09-16 29, 09-17 8, 09-18 4, 09-19 11,
+09-20 2, 09-23 2, 09-28 1, and then **zero on 09-29, 09-30, 10-01 and 10-02** --
+103 consecutive turns with an outcome on every one. **The last NULL on his
+session is 2026-09-28T04:17:36.583Z.**
+
+So **the NULL-outcome question is CLOSED by the data and not by anything we
+built**, and whatever ended it did so between 09-28 and 09-29. **It is not the
+number 8.5 must explain and it must not go to the top of tomorrow's list.** 8.5
+stands on its own evidence: `samples_out` unlogged, `speaking_audio_ms` reading 0
+against audible speech, and the one `cut` in eleven.
 
 **There is also a FIFTH outcome value I had not seen: `cancelled`, 447 on his
 session.** Tonight's reading of "spoken / silent / cut / NULL" as the whole
