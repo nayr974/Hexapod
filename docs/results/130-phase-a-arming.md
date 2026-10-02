@@ -288,6 +288,46 @@ is the same either way.
 `resting` is **False** at the first row, so the resting-onset read is pending
 tonight.
 
+### 4.1 The resting-onset watcher, and two flaws in it before it ran a night
+
+The instruction is to read the relay counters **at the moment resting begins**,
+because the `body.rest` row is durable in the ledger and **`/health` is live-only**
+-- the pairing exists nowhere else and cannot be recovered after the fact. Two
+flaws were found and fixed before the night ran on it, neither by me alone.
+
+**Flaw 1, mine, and the one that would have cost the measurement silently: the
+first watcher's ceiling was 3,500 s -- fifty-eight minutes -- on an eight-hour
+night.** It would have expired about 06:55Z, and had resting begun at 01:00 PDT
+its "no resting all night" report would have been **true of its window and false
+about the night**. An instrument reporting its own boundary as the world's
+behaviour. The ceiling is now **14:30Z = 07:30 PDT**, derived from the clock
+rather than from a duration, and when it fires it says in terms that **the absence
+IS the reading, not a missing measurement.**
+
+**Flaw 2, caught by the planning session: `setsid nohup` is NOT detached from the
+reaper.** CLAUDE.md's entry of 2026-09-21 03:55Z records that the reaper is
+**cgroup-scoped**, that `setsid nohup` changes the session and process group while
+staying in the terminal's cgroup, and that the fifth kill that night took exactly
+such a job. **Checked here rather than taken on report:**
+
+    my shell  0::/user.slice/.../app-org.gnome.Terminal.slice/vte-spawn-8eff9115-....scope
+    pid 1790810 (setsid nohup)   -- IDENTICAL cgroup
+
+So "detached, the reaper has no claim on it" was **wrong**, and the parent pid of
+2131 I cited as evidence said nothing about the cgroup at all.
+
+**The swap, as a step line with both pids:**
+
+    stopped   pid 1790810 and its child 1790839, by PID (never pkill -f)
+    relaunched systemd-run --user --unit=a6-resting-onset --collect
+    new pid   1792502, invocation f9e65ba4eea944e49673d8fbc59c68db
+    cgroup    0::/user.slice/.../app.slice/a6-resting-onset.service   -- DIFFERENT
+    unit      active/running; re-ARMED 06:02:54Z, same armed-since 05:56:42Z
+
+**The measure now depends on neither this session nor the harness's memory
+judgement**, which was the whole point. The pairing path stays on the scratchpad
+as small text and the log is read from anchored lines.
+
 ### Acceptance: UNTESTED, with the condition
 
 The plan's A6 measure is over a whole night from `body.rest` rows -- W, depth,
