@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-02 02:28Z: Ryan: "the tap sound works" (entry 20 closed) and "The robot just repeated itself" with a reply pasted (shape: a nickname joke; words kept out). gx10-1 reading the last ten assistant turns by hash and length for (a) a double reply, (b) a repeat of an earlier turn via the recap tail, or (c) a presence turn restating a voice turn; entry 29 opened
+
 ## 2026-10-02 02:27Z: 0.8.6 VERIFIED LIVE: Ryan's three taps at 02:25:53Z, :56Z, :58Z toggled unmute/mute/unmute, state.mute to the millisecond, mute_cue.played 3 for 3 changes, played 0 through the sixteen minutes from boot (the first-frame observation rule on the robot), frames_sent 30, spikes_accel 15, spikes_pose 0, pose_only_ignored 11, no phantom; suppressed_speaking 0 (not yet fired). Not established: how the tones sound to Ryan (asked; a 0.8.7 if confusable with ack), and the [LOOK:ryan] observable (no look resolved yet). Entry 20 done bar the ear
 
 ## 2026-10-02 02:11Z: BODY 0.8.6 ON THE ROBOT (window 02:09:02Z to 02:09:20Z, 18.2 s, only the body app down; wheel sha 7aa0dc85…, re-read on the Pi; pip show 0.8.6; way back the proven 0.8.5 wheel): banks 9 -> 11 with mute_off and mute_on, sfx.mute_cue counters present at 0 (played 0 after the converge's mute push is the first-frame-is-an-observation rule showing), beeps on, require_accel on, camera 200. Before the swap, 0.8.5's tap counters: frames_sent 26, spikes_accel 13, spikes_pose 0, pose_only_ignored 6 (from 18/9/0/3), no phantom reached the brain. Ryan is muted by his own tap at 00:52:13Z, so his first tap unmutes with the rising tone; gx10-1 asking him to tap

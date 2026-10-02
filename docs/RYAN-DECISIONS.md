@@ -280,6 +280,14 @@ confirmation". Applied: restarts no longer wait the ten minutes after your
 last turn; they go when the gate's direct checks pass. You may lose a reply
 to a restart now and then; that is the trade you chose.
 
+### 29. "The robot just repeated itself" (2026-10-02 02:3xZ)
+**Reported by you** with the reply pasted (a nickname joke; the words stay out
+of this file). gx10-1 is reading the last ten replies by shape to tell which of
+three it was: the same reply twice, this reply re-saying an earlier reply
+(the two-line recap of its last answer that the prompt carries since the 25th
+is the suspect), or a self-started turn restating a spoken one. The lever
+follows the cause; nothing to decide yet.
+
 ## Answered
 
 ### 26. How social should the robot be? Four settings for the new autonomy design
@@ -453,10 +461,8 @@ counters read 13 confirmed taps sent and 6 pose-only events refused since
 unmute, each written to the millisecond, three cues for three changes, none
 missed or doubled, and the robot's own first mute frame at boot made no sound
 as designed. Eleven pose-only events refused since the restart, no phantom.
-**Entry 20 is done**, two things excepted: how the tones SOUND to you (if the
-rising one is confusable with the acknowledgement chirp, say so and the pitch
-or level changes), and the tap-during-speech counter, which has not fired
-yet and is read back in a few days.
+**Ryan, 2026-10-02 02:3xZ:** "the tap sound works." **Entry 20 is done.** The
+tap-during-speech counter has not fired yet and is read back in a few days.
 **Asked 2026-09-28 12:4xZ.** The tap works (entry 17) but the pose sensor reads the
 robot's own head motion, settling every twenty seconds, as a knock: 1,095 of
 1,111 spikes came from pose, 16 from the accelerometer. Three ways to fix it,
