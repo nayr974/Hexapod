@@ -1,0 +1,1843 @@
+{
+ "summary": {
+  "n_per_arm": 40,
+  "hours": 80,
+  "ticks_per_hour": 60,
+  "band1_rung_0_2_per_hour": {
+   "mean": 15.62,
+   "interval95": [
+    15.24,
+    16.01
+   ],
+   "band": [
+    10,
+    99
+   ],
+   "in_band": true
+  },
+  "band2_pyramid": {
+   "totals": {
+    "0": 406,
+    "1": 420,
+    "2": 424,
+    "3": 432
+   },
+   "pairs": {
+    "0>=1": {
+     "wins": 22,
+     "ties": 25,
+     "n": 55,
+     "p": 0.9476052587866983
+    },
+    "1>=2": {
+     "wins": 22,
+     "ties": 32,
+     "n": 48,
+     "p": 0.7645604931891441
+    },
+    "2>=3": {
+     "wins": 21,
+     "ties": 32,
+     "n": 48,
+     "p": 0.8438365962633654
+    }
+   },
+   "non_increasing": false
+  },
+  "band3_idle_vs_focused": {
+   "wins": 30,
+   "ties": 10,
+   "n": 30,
+   "p": 9.313225746154785e-10,
+   "idle_mean": 11.28,
+   "focused_mean": 10.12,
+   "direction_holds": true
+  },
+  "band4_one_draw_per_episode": {
+   "episodes": 480,
+   "draws_per_episode_distinct": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "violations": 478,
+   "exactly_one": false
+  },
+  "band5_refractory_hits": {
+   "refractory_hits": 0,
+   "band": 0,
+   "in_band": true
+  },
+  "band6_epsilon": {
+   "epsilon_bids": 31,
+   "per_person_day": 9.3,
+   "band": "greater than 0 and under 1",
+   "in_band": false
+  }
+ },
+ "idle": [
+  {
+   "focused": false,
+   "seed": 10000,
+   "by_rung": {
+    "0": 6,
+    "1": 6,
+    "2": 6,
+    "3": 6
+   },
+   "rung_0_2": 18,
+   "initiations_2_3": 12,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    4,
+    4,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10001,
+   "by_rung": {
+    "0": 6,
+    "1": 4,
+    "2": 6,
+    "3": 6
+   },
+   "rung_0_2": 16,
+   "initiations_2_3": 12,
+   "epsilon": 2,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10002,
+   "by_rung": {
+    "0": 6,
+    "1": 5,
+    "2": 6,
+    "3": 5
+   },
+   "rung_0_2": 17,
+   "initiations_2_3": 11,
+   "epsilon": 1,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10003,
+   "by_rung": {
+    "0": 5,
+    "1": 6,
+    "2": 5,
+    "3": 6
+   },
+   "rung_0_2": 16,
+   "initiations_2_3": 11,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10004,
+   "by_rung": {
+    "0": 6,
+    "1": 4,
+    "2": 5,
+    "3": 6
+   },
+   "rung_0_2": 15,
+   "initiations_2_3": 11,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    3,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10005,
+   "by_rung": {
+    "0": 6,
+    "1": 6,
+    "2": 6,
+    "3": 4
+   },
+   "rung_0_2": 18,
+   "initiations_2_3": 10,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10006,
+   "by_rung": {
+    "0": 6,
+    "1": 6,
+    "2": 6,
+    "3": 6
+   },
+   "rung_0_2": 18,
+   "initiations_2_3": 12,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    4,
+    4,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10007,
+   "by_rung": {
+    "0": 6,
+    "1": 6,
+    "2": 5,
+    "3": 5
+   },
+   "rung_0_2": 17,
+   "initiations_2_3": 10,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10008,
+   "by_rung": {
+    "0": 6,
+    "1": 6,
+    "2": 5,
+    "3": 6
+   },
+   "rung_0_2": 17,
+   "initiations_2_3": 11,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    4,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10009,
+   "by_rung": {
+    "0": 5,
+    "1": 5,
+    "2": 5,
+    "3": 6
+   },
+   "rung_0_2": 15,
+   "initiations_2_3": 11,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    3,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10010,
+   "by_rung": {
+    "0": 4,
+    "1": 5,
+    "2": 6,
+    "3": 5
+   },
+   "rung_0_2": 15,
+   "initiations_2_3": 11,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    3,
+    3,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10011,
+   "by_rung": {
+    "0": 5,
+    "1": 5,
+    "2": 5,
+    "3": 6
+   },
+   "rung_0_2": 15,
+   "initiations_2_3": 11,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    2,
+    3,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10012,
+   "by_rung": {
+    "0": 5,
+    "1": 5,
+    "2": 6,
+    "3": 6
+   },
+   "rung_0_2": 16,
+   "initiations_2_3": 12,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10013,
+   "by_rung": {
+    "0": 6,
+    "1": 5,
+    "2": 6,
+    "3": 6
+   },
+   "rung_0_2": 17,
+   "initiations_2_3": 12,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    4,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10014,
+   "by_rung": {
+    "0": 5,
+    "1": 6,
+    "2": 6,
+    "3": 6
+   },
+   "rung_0_2": 17,
+   "initiations_2_3": 12,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    4,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10015,
+   "by_rung": {
+    "0": 5,
+    "1": 6,
+    "2": 6,
+    "3": 6
+   },
+   "rung_0_2": 17,
+   "initiations_2_3": 12,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    4,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10016,
+   "by_rung": {
+    "0": 5,
+    "1": 4,
+    "2": 6,
+    "3": 6
+   },
+   "rung_0_2": 15,
+   "initiations_2_3": 12,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    3,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10017,
+   "by_rung": {
+    "0": 5,
+    "1": 6,
+    "2": 5,
+    "3": 6
+   },
+   "rung_0_2": 16,
+   "initiations_2_3": 11,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10018,
+   "by_rung": {
+    "0": 4,
+    "1": 5,
+    "2": 5,
+    "3": 6
+   },
+   "rung_0_2": 14,
+   "initiations_2_3": 11,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    3,
+    3,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10019,
+   "by_rung": {
+    "0": 4,
+    "1": 5,
+    "2": 6,
+    "3": 6
+   },
+   "rung_0_2": 15,
+   "initiations_2_3": 12,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    3,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10020,
+   "by_rung": {
+    "0": 5,
+    "1": 6,
+    "2": 5,
+    "3": 5
+   },
+   "rung_0_2": 16,
+   "initiations_2_3": 10,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    2,
+    3,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10021,
+   "by_rung": {
+    "0": 5,
+    "1": 6,
+    "2": 4,
+    "3": 6
+   },
+   "rung_0_2": 15,
+   "initiations_2_3": 10,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    2,
+    3,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10022,
+   "by_rung": {
+    "0": 4,
+    "1": 5,
+    "2": 5,
+    "3": 5
+   },
+   "rung_0_2": 14,
+   "initiations_2_3": 10,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    2,
+    3,
+    3,
+    3,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10023,
+   "by_rung": {
+    "0": 5,
+    "1": 6,
+    "2": 6,
+    "3": 4
+   },
+   "rung_0_2": 17,
+   "initiations_2_3": 10,
+   "epsilon": 1,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    3,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10024,
+   "by_rung": {
+    "0": 5,
+    "1": 5,
+    "2": 6,
+    "3": 6
+   },
+   "rung_0_2": 16,
+   "initiations_2_3": 12,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10025,
+   "by_rung": {
+    "0": 4,
+    "1": 6,
+    "2": 5,
+    "3": 5
+   },
+   "rung_0_2": 15,
+   "initiations_2_3": 10,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    3,
+    3,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10026,
+   "by_rung": {
+    "0": 6,
+    "1": 5,
+    "2": 6,
+    "3": 6
+   },
+   "rung_0_2": 17,
+   "initiations_2_3": 12,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    4,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10027,
+   "by_rung": {
+    "0": 6,
+    "1": 6,
+    "2": 6,
+    "3": 6
+   },
+   "rung_0_2": 18,
+   "initiations_2_3": 12,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    4,
+    4,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10028,
+   "by_rung": {
+    "0": 6,
+    "1": 5,
+    "2": 6,
+    "3": 5
+   },
+   "rung_0_2": 17,
+   "initiations_2_3": 11,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10029,
+   "by_rung": {
+    "0": 4,
+    "1": 6,
+    "2": 6,
+    "3": 6
+   },
+   "rung_0_2": 16,
+   "initiations_2_3": 12,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10030,
+   "by_rung": {
+    "0": 6,
+    "1": 6,
+    "2": 6,
+    "3": 5
+   },
+   "rung_0_2": 18,
+   "initiations_2_3": 11,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    4,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10031,
+   "by_rung": {
+    "0": 6,
+    "1": 6,
+    "2": 6,
+    "3": 6
+   },
+   "rung_0_2": 18,
+   "initiations_2_3": 12,
+   "epsilon": 1,
+   "refractory_hits": 0,
+   "episode_draws": [
+    4,
+    4,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10032,
+   "by_rung": {
+    "0": 6,
+    "1": 6,
+    "2": 6,
+    "3": 6
+   },
+   "rung_0_2": 18,
+   "initiations_2_3": 12,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    4,
+    4,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10033,
+   "by_rung": {
+    "0": 5,
+    "1": 6,
+    "2": 5,
+    "3": 6
+   },
+   "rung_0_2": 16,
+   "initiations_2_3": 11,
+   "epsilon": 1,
+   "refractory_hits": 0,
+   "episode_draws": [
+    2,
+    4,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10034,
+   "by_rung": {
+    "0": 6,
+    "1": 6,
+    "2": 4,
+    "3": 5
+   },
+   "rung_0_2": 16,
+   "initiations_2_3": 9,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    3,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10035,
+   "by_rung": {
+    "0": 6,
+    "1": 6,
+    "2": 6,
+    "3": 6
+   },
+   "rung_0_2": 18,
+   "initiations_2_3": 12,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    4,
+    4,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10036,
+   "by_rung": {
+    "0": 6,
+    "1": 5,
+    "2": 6,
+    "3": 6
+   },
+   "rung_0_2": 17,
+   "initiations_2_3": 12,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    4,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10037,
+   "by_rung": {
+    "0": 6,
+    "1": 6,
+    "2": 6,
+    "3": 6
+   },
+   "rung_0_2": 18,
+   "initiations_2_3": 12,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    4,
+    4,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10038,
+   "by_rung": {
+    "0": 5,
+    "1": 6,
+    "2": 6,
+    "3": 6
+   },
+   "rung_0_2": 17,
+   "initiations_2_3": 12,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    4,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": false,
+   "seed": 10039,
+   "by_rung": {
+    "0": 6,
+    "1": 6,
+    "2": 6,
+    "3": 6
+   },
+   "rung_0_2": 18,
+   "initiations_2_3": 12,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    4,
+    4,
+    4,
+    4,
+    4,
+    4
+   ]
+  }
+ ],
+ "focused": [
+  {
+   "focused": true,
+   "seed": 10000,
+   "by_rung": {
+    "0": 5,
+    "1": 6,
+    "2": 5,
+    "3": 5
+   },
+   "rung_0_2": 16,
+   "initiations_2_3": 10,
+   "epsilon": 1,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    3,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10001,
+   "by_rung": {
+    "0": 6,
+    "1": 3,
+    "2": 5,
+    "3": 6
+   },
+   "rung_0_2": 14,
+   "initiations_2_3": 11,
+   "epsilon": 3,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    3,
+    3,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10002,
+   "by_rung": {
+    "0": 5,
+    "1": 6,
+    "2": 6,
+    "3": 4
+   },
+   "rung_0_2": 17,
+   "initiations_2_3": 10,
+   "epsilon": 2,
+   "refractory_hits": 0,
+   "episode_draws": [
+    2,
+    3,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10003,
+   "by_rung": {
+    "0": 4,
+    "1": 5,
+    "2": 5,
+    "3": 6
+   },
+   "rung_0_2": 14,
+   "initiations_2_3": 11,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    3,
+    3,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10004,
+   "by_rung": {
+    "0": 5,
+    "1": 2,
+    "2": 5,
+    "3": 6
+   },
+   "rung_0_2": 12,
+   "initiations_2_3": 11,
+   "epsilon": 1,
+   "refractory_hits": 0,
+   "episode_draws": [
+    2,
+    3,
+    3,
+    3,
+    3,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10005,
+   "by_rung": {
+    "0": 6,
+    "1": 6,
+    "2": 5,
+    "3": 4
+   },
+   "rung_0_2": 17,
+   "initiations_2_3": 9,
+   "epsilon": 1,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    3,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10006,
+   "by_rung": {
+    "0": 6,
+    "1": 4,
+    "2": 5,
+    "3": 4
+   },
+   "rung_0_2": 15,
+   "initiations_2_3": 9,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    1,
+    2,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10007,
+   "by_rung": {
+    "0": 6,
+    "1": 5,
+    "2": 3,
+    "3": 4
+   },
+   "rung_0_2": 14,
+   "initiations_2_3": 7,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    2,
+    3,
+    3,
+    3,
+    3,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10008,
+   "by_rung": {
+    "0": 6,
+    "1": 6,
+    "2": 5,
+    "3": 5
+   },
+   "rung_0_2": 17,
+   "initiations_2_3": 10,
+   "epsilon": 1,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10009,
+   "by_rung": {
+    "0": 4,
+    "1": 3,
+    "2": 5,
+    "3": 6
+   },
+   "rung_0_2": 12,
+   "initiations_2_3": 11,
+   "epsilon": 1,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    3
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10010,
+   "by_rung": {
+    "0": 4,
+    "1": 5,
+    "2": 6,
+    "3": 4
+   },
+   "rung_0_2": 15,
+   "initiations_2_3": 10,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10011,
+   "by_rung": {
+    "0": 5,
+    "1": 5,
+    "2": 5,
+    "3": 5
+   },
+   "rung_0_2": 15,
+   "initiations_2_3": 10,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    2,
+    2,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10012,
+   "by_rung": {
+    "0": 5,
+    "1": 4,
+    "2": 5,
+    "3": 6
+   },
+   "rung_0_2": 14,
+   "initiations_2_3": 11,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    3,
+    3,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10013,
+   "by_rung": {
+    "0": 6,
+    "1": 5,
+    "2": 6,
+    "3": 6
+   },
+   "rung_0_2": 17,
+   "initiations_2_3": 12,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    4,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10014,
+   "by_rung": {
+    "0": 4,
+    "1": 6,
+    "2": 6,
+    "3": 6
+   },
+   "rung_0_2": 16,
+   "initiations_2_3": 12,
+   "epsilon": 1,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10015,
+   "by_rung": {
+    "0": 4,
+    "1": 4,
+    "2": 4,
+    "3": 6
+   },
+   "rung_0_2": 12,
+   "initiations_2_3": 10,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    1,
+    3,
+    3,
+    3,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10016,
+   "by_rung": {
+    "0": 3,
+    "1": 2,
+    "2": 6,
+    "3": 5
+   },
+   "rung_0_2": 11,
+   "initiations_2_3": 11,
+   "epsilon": 1,
+   "refractory_hits": 0,
+   "episode_draws": [
+    2,
+    2,
+    2,
+    3,
+    3,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10017,
+   "by_rung": {
+    "0": 5,
+    "1": 4,
+    "2": 5,
+    "3": 6
+   },
+   "rung_0_2": 14,
+   "initiations_2_3": 11,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    2,
+    3,
+    3,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10018,
+   "by_rung": {
+    "0": 4,
+    "1": 5,
+    "2": 3,
+    "3": 5
+   },
+   "rung_0_2": 12,
+   "initiations_2_3": 8,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    2,
+    2,
+    3,
+    3,
+    3,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10019,
+   "by_rung": {
+    "0": 4,
+    "1": 5,
+    "2": 6,
+    "3": 5
+   },
+   "rung_0_2": 15,
+   "initiations_2_3": 11,
+   "epsilon": 1,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    3,
+    3,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10020,
+   "by_rung": {
+    "0": 5,
+    "1": 6,
+    "2": 3,
+    "3": 5
+   },
+   "rung_0_2": 14,
+   "initiations_2_3": 8,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    2,
+    3,
+    3,
+    3,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10021,
+   "by_rung": {
+    "0": 5,
+    "1": 4,
+    "2": 3,
+    "3": 6
+   },
+   "rung_0_2": 12,
+   "initiations_2_3": 9,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    2,
+    3,
+    3,
+    3,
+    3,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10022,
+   "by_rung": {
+    "0": 4,
+    "1": 5,
+    "2": 5,
+    "3": 5
+   },
+   "rung_0_2": 14,
+   "initiations_2_3": 10,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    2,
+    3,
+    3,
+    3,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10023,
+   "by_rung": {
+    "0": 5,
+    "1": 6,
+    "2": 6,
+    "3": 4
+   },
+   "rung_0_2": 17,
+   "initiations_2_3": 10,
+   "epsilon": 2,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    3,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10024,
+   "by_rung": {
+    "0": 4,
+    "1": 5,
+    "2": 5,
+    "3": 6
+   },
+   "rung_0_2": 14,
+   "initiations_2_3": 11,
+   "epsilon": 1,
+   "refractory_hits": 0,
+   "episode_draws": [
+    2,
+    3,
+    3,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10025,
+   "by_rung": {
+    "0": 4,
+    "1": 6,
+    "2": 3,
+    "3": 4
+   },
+   "rung_0_2": 13,
+   "initiations_2_3": 7,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    2,
+    3,
+    3,
+    3,
+    3,
+    3
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10026,
+   "by_rung": {
+    "0": 6,
+    "1": 5,
+    "2": 6,
+    "3": 5
+   },
+   "rung_0_2": 17,
+   "initiations_2_3": 11,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10027,
+   "by_rung": {
+    "0": 4,
+    "1": 6,
+    "2": 6,
+    "3": 5
+   },
+   "rung_0_2": 16,
+   "initiations_2_3": 11,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    3,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10028,
+   "by_rung": {
+    "0": 3,
+    "1": 5,
+    "2": 6,
+    "3": 4
+   },
+   "rung_0_2": 14,
+   "initiations_2_3": 10,
+   "epsilon": 1,
+   "refractory_hits": 0,
+   "episode_draws": [
+    2,
+    2,
+    3,
+    3,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10029,
+   "by_rung": {
+    "0": 4,
+    "1": 6,
+    "2": 5,
+    "3": 6
+   },
+   "rung_0_2": 15,
+   "initiations_2_3": 11,
+   "epsilon": 1,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    3,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10030,
+   "by_rung": {
+    "0": 6,
+    "1": 4,
+    "2": 6,
+    "3": 4
+   },
+   "rung_0_2": 16,
+   "initiations_2_3": 10,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    2,
+    3,
+    3,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10031,
+   "by_rung": {
+    "0": 1,
+    "1": 6,
+    "2": 6,
+    "3": 5
+   },
+   "rung_0_2": 13,
+   "initiations_2_3": 11,
+   "epsilon": 1,
+   "refractory_hits": 0,
+   "episode_draws": [
+    2,
+    3,
+    3,
+    3,
+    3,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10032,
+   "by_rung": {
+    "0": 6,
+    "1": 6,
+    "2": 6,
+    "3": 5
+   },
+   "rung_0_2": 18,
+   "initiations_2_3": 11,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    4,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10033,
+   "by_rung": {
+    "0": 5,
+    "1": 6,
+    "2": 3,
+    "3": 6
+   },
+   "rung_0_2": 14,
+   "initiations_2_3": 9,
+   "epsilon": 1,
+   "refractory_hits": 0,
+   "episode_draws": [
+    2,
+    3,
+    3,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10034,
+   "by_rung": {
+    "0": 5,
+    "1": 5,
+    "2": 4,
+    "3": 5
+   },
+   "rung_0_2": 14,
+   "initiations_2_3": 9,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    2,
+    3,
+    3,
+    3,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10035,
+   "by_rung": {
+    "0": 6,
+    "1": 6,
+    "2": 5,
+    "3": 5
+   },
+   "rung_0_2": 17,
+   "initiations_2_3": 10,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    2,
+    4,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10036,
+   "by_rung": {
+    "0": 6,
+    "1": 5,
+    "2": 5,
+    "3": 4
+   },
+   "rung_0_2": 16,
+   "initiations_2_3": 9,
+   "epsilon": 2,
+   "refractory_hits": 0,
+   "episode_draws": [
+    2,
+    3,
+    3,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10037,
+   "by_rung": {
+    "0": 5,
+    "1": 6,
+    "2": 6,
+    "3": 5
+   },
+   "rung_0_2": 17,
+   "initiations_2_3": 11,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10038,
+   "by_rung": {
+    "0": 5,
+    "1": 5,
+    "2": 6,
+    "3": 6
+   },
+   "rung_0_2": 16,
+   "initiations_2_3": 12,
+   "epsilon": 3,
+   "refractory_hits": 0,
+   "episode_draws": [
+    2,
+    4,
+    4,
+    4,
+    4,
+    4
+   ]
+  },
+  {
+   "focused": true,
+   "seed": 10039,
+   "by_rung": {
+    "0": 6,
+    "1": 5,
+    "2": 4,
+    "3": 6
+   },
+   "rung_0_2": 15,
+   "initiations_2_3": 10,
+   "epsilon": 0,
+   "refractory_hits": 0,
+   "episode_draws": [
+    3,
+    3,
+    3,
+    4,
+    4,
+    4
+   ]
+  }
+ ]
+}

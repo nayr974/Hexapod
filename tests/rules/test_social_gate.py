@@ -230,6 +230,87 @@ def test_a_REFRACTORY_survives_a_restart_because_it_is_a_query(store):
     assert d["why"] == "refractory", "a fresh process forgot the refractory"
 
 
+# ------------------------------------------------------ the rung's cost
+
+
+def test_THE_RUNG_COST_IS_A_LADDER_and_a_FLOOR_not_a_discount(store):
+    """**The simulated hour found the gate had no rung cost at all** and the rung
+    distribution came out INVERTED -- 406 / 420 / 424 / 432 acts at rungs 0 to 3
+    over 80 simulated hours, against requirement 5's pyramid, with the sign tests
+    at p 0.76 to 0.95. Nothing was wrong with the pyramid prediction; the gate was
+    simply offering every rung at the same price, so the only thing separating them
+    was which rung the bench happened to draw.
+
+    The costs are design 3.6's table (`costs 0/1/3/5/8/14` in section 7's starting
+    values, the table's own 0/1/3/5/12/20 at rungs 0-5 for the two that differ) and
+    they are a FLOOR ON `act_p`, never a subtraction from the value: subtracting
+    would let a large gain BUY a rung the drive never earned, which is exactly the
+    mistake the damper invariant forbids one level up.
+    """
+    now = [1000.0]
+    _m, g = build(store, clock=lambda: now[0], seed=None)
+    #: One value, every rung: the ladder is the only thing that can separate them.
+    acted = {}
+    for i, rung in enumerate((rows.RUNG_GLANCE, rows.RUNG_EMOTION,
+                              rows.RUNG_COMPOSED, rows.RUNG_VALENCE)):
+        d = g.decide(candidate(value=3.0, rung=rung), episode=f"e{i}",
+                     present=["id:Ryan"])
+        acted[rung] = d["act"]
+    #: 3.0 of value at gain 0.25 is act_p 3.75: it clears rungs 0 (0.0) and 1 (1.0)
+    #: and 2 (3.0), and cannot afford rung 3 (5.0).
+    assert acted == {rows.RUNG_GLANCE: True, rows.RUNG_EMOTION: True,
+                     rows.RUNG_COMPOSED: True, rows.RUNG_VALENCE: False}
+    #: MONOTONE: whatever a rung costs, no rung costs less than one below it.
+    costs = [moment_mod.RUNG_COST[r] for r in (0, 1, 2, 3, 4, 5)]
+    assert costs == sorted(costs)
+    #: An UNPRICED rung costs infinity, which refuses -- fail-closed, as a rung
+    #: nobody has priced is not one to act on.
+    assert g._cost(99) == float("inf")
+
+
+def test_the_AVAILABILITY_PENALTY_multiplies_the_COST_not_the_VALUE(store):
+    """**Design 3.6 puts the penalty on the INTRUDE side** (`intrude = cost(r) x
+    availability_penalty(p) x (1 - welcome)`), and the bench's first version put it
+    on the candidate's value instead. Both make a focused person bid less, so band
+    3's DIRECTION could not tell them apart -- and they are different claims.
+
+    On the cost side the penalty scales what a rung must be WORTH, so a **rung 0
+    glance stays free however busy the person is** (its cost is 0 and 0 x 3 is 0).
+    On the value side it would have charged a glance drive it never spends. A
+    glance at a person who is concentrating is the cheapest thing this robot does
+    and the one the design most wants it to keep doing.
+    """
+    now = [1000.0]
+    _m, g = build(store, clock=lambda: now[0], seed=None)
+    #: The free rung is free at the focused penalty.
+    glance = g.decide(candidate(value=0.5, rung=rows.RUNG_GLANCE), episode="e1",
+                      present=["id:Ryan"], availability_penalty=3.0)
+    assert glance["act"] is True and glance["floor"] == 0.0
+
+    #: A rung whose cost the drive clears when idle is refused when focused:
+    #: 2.0 of value at gain 0.25 is act_p 2.5, against a floor of 1.0 x 1.0 idle
+    #: and 1.0 x 3.0 focused.
+    idle = g.decide(candidate(value=2.0, rung=rows.RUNG_EMOTION), episode="e2",
+                    present=["id:Ryan"], availability_penalty=1.0)
+    focused = g.decide(candidate(value=2.0, rung=rows.RUNG_EMOTION), episode="e3",
+                       present=["id:Ryan"], availability_penalty=3.0)
+    assert idle["act"] is True and idle["floor"] == 1.0
+    assert focused["act"] is False and focused["why"] == "cost"
+    assert focused["floor"] == 3.0 and focused["penalty"] == 3.0
+
+    #: And the penalty does NOT touch the value, the drive or the gain: a penalty
+    #: that moved those would be a damper, and the dampers are named ones.
+    assert focused["value"] == idle["value"]
+    assert focused["drive"] == idle["drive"]
+    assert focused["act_p"] == idle["act_p"]
+
+    #: The default is 1.0, so a caller that knows nothing about availability pays
+    #: the table's price rather than a penalty nobody measured.
+    plain = g.decide(candidate(value=2.0, rung=rows.RUNG_EMOTION), episode="e4",
+                     present=["id:Ryan"])
+    assert plain["penalty"] == 1.0 and plain["floor"] == 1.0
+
+
 # --------------------------------------------------------- exploration
 
 
@@ -249,20 +330,64 @@ def test_EPSILON_fires_where_the_POSTERIOR_refused_and_only_there(store):
 
     _m, g = build(store, clock=lambda: now[0], seed=None)
     g._rng = _AlwaysExplore()
-    #: A zero-value candidate is refused by the posterior arm (`act_p` 0).
+    #: A zero-value candidate is refused by the POSTERIOR arm (`act_p` 0), and a
+    #: small-value one at an expensive rung by the COST arm. Epsilon overrides both
+    #: -- they are the two forms of "the robot judged it not worth doing", which is
+    #: the judgement exploration exists to re-test.
     d = g.decide(candidate(value=0.0), episode="e", present=["id:Ryan"])
     assert d["act"] is True and d["why"] == "epsilon" and d["epsilon"] is True
 
-    #: But not over the rest clamp.
-    _m2, resting = build(store, clock=lambda: now[0], seed=None)
-    resting._rng = _AlwaysExplore()
-    r = resting.decide(candidate(value=0.0), episode="e",
-                       present=["id:Ryan"])
-    assert r["act"] is True        # no rest here; the clamp case is below
+    _m_cost, cost_gate = build(store, clock=lambda: now[0], seed=None)
+    #: 1.0 of value at rung 3 (cost 5) has drive and cannot afford the rung.
+    plain = cost_gate.decide(candidate(value=1.0, rung=rows.RUNG_VALENCE),
+                             episode="e", present=["id:Ryan"])
+    assert plain["act"] is False and plain["why"] == "cost"
+    cost_gate._rng = _AlwaysExplore()
+    explored = cost_gate.decide(candidate(value=1.0, rung=rows.RUNG_VALENCE),
+                                episode="e2", present=["id:Ryan"])
+    assert explored["act"] is True and explored["why"] == "epsilon"
+
+    #: But NOT over the rest clamp, which is a rule rather than a judgement.
     _m3, asleep = build(store, clock=lambda: now[0], rest=_Rest(1.0), seed=None)
     asleep._rng = _AlwaysExplore()
     a = asleep.decide(candidate(value=0.0), episode="e", present=["id:Ryan"])
     assert a["act"] is False and a["why"] == "resting", "epsilon overrode the clamp"
+
+
+def test_EPSILON_IS_A_BUDGET_of_one_per_person_per_DAY(store):
+    """**The simulated hour caught this and a unit test could not.** The first
+    version drew `random() < 0.05` on every posterior refusal, which is a
+    probability per CALL and not a rate: over 80 simulated hours it produced 9.3
+    epsilon bids per person-day against a pre-registered band of "above 0 and under
+    1". A rate is not a probability per call divided by a cadence nobody wrote down.
+
+    So it is a budget: at most one exploration DECISION per person per rolling day,
+    spent whether or not the coin comes up -- otherwise a person whose coin keeps
+    coming up tails is re-drawn on every refusal for the rest of the day, which is
+    the per-decision rate again wearing a budget's name.
+    """
+    now = [1000.0]
+
+    class _AlwaysExplore:
+        def random(self) -> float:
+            return 0.0
+
+    _m, g = build(store, clock=lambda: now[0], seed=None)
+    g._rng = _AlwaysExplore()
+    first = g.decide(candidate(value=0.0), episode="e1", present=["id:Ryan"])
+    assert first["epsilon"] is True
+    #: Every later refusal that day gets no draw at all.
+    for i in range(50):
+        later = g.decide(candidate(value=0.0), episode=f"e{i + 2}",
+                         present=["id:Ryan"])
+        assert later["epsilon"] is False, i
+    #: Tomorrow it is available again.
+    now[0] += 86400.0
+    assert g.decide(candidate(value=0.0), episode="tomorrow",
+                    present=["id:Ryan"])["epsilon"] is True
+    #: And the budget is PER PERSON, not global.
+    assert g.decide(candidate(value=0.0, who="id:Sam"), episode="tomorrow",
+                    present=["id:Sam"])["epsilon"] is True
 
 
 def test_without_an_rng_epsilon_is_DETERMINISTICALLY_off(store):

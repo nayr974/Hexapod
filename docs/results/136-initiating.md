@@ -335,6 +335,152 @@ because I repeated the fault: a per-directory lint is not the gate's population,
 and the only habit that works is running the gate's own command before starting a
 45-minute chain. Nothing was published from either stopped run.
 
+## 6. THE SIMULATED-HOUR BENCH: the result against the six bands
+
+`bench/136/simulate_hour.py`, run `2026-10-02T22:44:04Z` on this box's CPU with no
+engine, no robot and nothing live: `.venv/bin/python bench/136/simulate_hour.py
+bench/136/simulate_hour.json` (Python 3.12.14, tree at `fec11f23` plus the two gate
+fixes below), 4.47 s wall. Raw: `bench/136/simulate_hour.json`, and the first run,
+kept because it is the run that found the faults, at
+`bench/136/simulate_hour-RUN1-before-the-fixes.json`.
+
+**THREE ARMS, AND ONLY THE FIRST IS THE PRE-REGISTERED ONE.** The hour arm (40
+hours per condition, interleaved, paired seeds) is what bands 1 to 5 are read from.
+The DAY arm (30 days per condition, 60 person-days) is band 6's, for the reason in
+the next section. The third is post hoc and is labelled so wherever it appears.
+
+### 6a. What the first run found: two faults in the gate, one in the bench
+
+| # | where | what the bench saw | what was wrong |
+| --- | --- | --- | --- |
+| 1 | the gate | rungs 0-3 at **406 / 420 / 424 / 432** acts -- the pyramid INVERTED, sign tests p 0.76 to 0.95 with 25-32 ties | **the gate had no rung cost at all.** Every rung was offered at the same price, so the only thing separating them was which rung the bench happened to draw |
+| 2 | the gate | **9.3 epsilon bids per person-day** against a band of "above 0 and under 1" | epsilon was a probability PER DECISION (`random() < 0.05` on every refusal), not a rate per person-day. A rate is not a probability per call divided by a cadence nobody wrote down |
+| 3 | the bench | **478 of 480 episodes** with a draw count other than 1 | the BENCH was counting draws per EPISODE and design 3.6's rule is "ONE draw per (person, rung) per episode" (line 363); the arm offers a random rung per tick, so up to four draws in one episode are legitimate. The band is unchanged -- the counter was measuring something the design never claimed |
+
+**Section 3a's own row abbreviated the rule the same way** ("`welcome` draws per
+episode (exactly 1)") and is LEFT AS WRITTEN, because a pre-registration edited
+after the run is not one. The design's line is the authority and the band's
+substance -- a point band, one violation falsifies, n irrelevant -- is untouched by
+reading the key correctly; what changed is the triple the count is keyed by.
+
+**Fault 1's fix is a FLOOR, not a discount.** `RUNG_COST = {0: 0.0, 1: 1.0, 2: 3.0,
+3: 5.0, 4: 12.0, 5: 20.0}` from design 3.6's table, applied as a floor on `act_p`.
+Subtracting a cost from the candidate's value instead would let a large gain BUY a
+rung the drive never earned, which is precisely what the damper invariant forbids
+one level up. Section 7's starting values list `costs 0/1/3/5/8/14` where the table
+has `.../12/20` at rungs 4 and 5; **the discrepancy is named in the code's comment
+rather than silently resolved**, and it does not touch this task, whose rungs are
+0 to 3 and identical in both.
+
+**Adding the cost made the `posterior` refusal unreachable, and that was worth
+noticing rather than papering over.** Every cost is >= 0, so `act_p <= cost` fires
+before `act_p <= 0` ever can. Collapsing them would have lost the difference a
+census needs, between "wanted nothing" and "wanted something, but not enough for
+THIS rung", so `posterior` is tested FIRST and means no drive at all, and `cost`
+means there was drive and the rung was too expensive. **Epsilon then had to widen
+to both**: they are the two forms of "the robot judged it not worth doing", which
+is the judgement exploration exists to re-test, while `resting`, `speaking`,
+`refractory`, `drawn_this_episode` and `rung_not_built` are RULES and an
+exploration that overrode one would be exploring the robot's own constraints
+instead of the person's welcome.
+
+**Fault 2's fix is a budget, spent whether or not it fires.** At most one
+exploration DECISION per person per rolling day, keyed by the day the wall clock is
+in. Spending it on the draw and not on the success matters: otherwise a person
+whose coin keeps coming up tails is re-drawn on every refusal for the rest of the
+day, which is the per-decision rate again wearing a budget's name.
+
+**And one placement correction the bench's own comment had wrong.** The first
+version discounted the candidate's VALUE by the availability penalty and its
+comment claimed that was "where the design puts it". Design 3.6 puts it on the
+intrude side: `intrude = cost(r) x availability_penalty(p) x (1 - welcome)`. Both
+placements make a focused person bid less, so band 3 -- which asks only about the
+DIRECTION -- could not have told them apart, and only reading the formula could.
+They are different claims: on the cost side the penalty scales what a rung must be
+WORTH, so **a rung 0 glance stays free however busy the person is** (0 x 3 = 0),
+and on the value side it would have charged a glance drive it never spends. A
+glance at someone concentrating is the cheapest thing this robot does and the one
+the design most wants it to keep doing. `decide` now takes
+`availability_penalty` (default 1.0, so a caller that has not measured availability
+pays the table's price rather than a penalty nobody took) and the test asserts the
+penalty moves the FLOOR and leaves value, drive, gain and `act_p` untouched.
+
+### 6b. The six bands
+
+| # | band | result | verdict |
+| --- | --- | --- | --- |
+| 1 | 10 to 99 rung 0-2 acts per present hour, the 95 % interval of the mean inside the band | mean **14.06**, interval **[13.50, 14.63]** | **IN BAND** |
+| 2 | counts non-increasing with rung, each adjacent pair a one-sided sign test at p < 0.05 | totals **440 / 428 / 257 / 179**, non-increasing. `1>=2` p = **2.8e-10**, `2>=3` p = **4.8e-8**, `0>=1` p = **0.168** (23 wins, 41 ties) | **TWO PAIRS IN BAND, `0>=1` NOT ESTABLISHED** -- reported as the pair, which is what the band's own test asks for |
+| 3 | fewer initiations (rungs 2-3) in a focused hour than an idle one; direction is the prediction | idle **9.62**, focused **1.27**, **40 wins of 40**, 0 ties, p = **9.1e-13** | **IN BAND** |
+| 4 | exactly 1 draw per (person, rung, episode); a point band, one violation falsifies | **0** of **1810** offered triples drew more than once; 1304 drew once, 506 never (refused) | **IN BAND** |
+| 5 | 0 refractory hits | **0** | **IN BAND** |
+| 6 | epsilon bids > 0 and under 1 per person-day | **4** bids over **60 person-days** = **0.0667** | **IN BAND** |
+
+**Band 2's one pair, and why it does not separate.** The saturation is measured,
+not asserted: acts as a share of the episodes offered are **0.917 / 0.892 / 0.535 /
+0.373** at rungs 0 to 3. Rungs 0 and 1 are both pressed against the one-draw
+ceiling, so at this arm's offer rate the CAP and not the rung's price is what
+limits them, and the ladder has almost nothing left to separate them with -- which
+also explains the 41 ties. The primary arm offers a candidate every tick with an
+episode every ten minutes, so each (person, rung, episode) is offered about 2.5
+times and a cheap rung draws on one of them nearly always.
+
+**A SECONDARY ARM, WRITTEN AFTER SEEING THAT AND LABELLED POST HOC.** One episode
+per tick removes the cap entirely (`draws_per_key_max` 1, with each triple offered
+once), so the cost ladder is the only thing deciding: totals **1216 / 940 / 508 /
+302**, and all three pairs separate -- `0>=1` p = **1.1e-5**, `1>=2` p = **1.5e-11**,
+`2>=3` p = **1.1e-14**. **This replaces no reading.** It is evidence for the
+MECHANISM behind the primary arm's one unseparated pair, and a bench that promoted
+it to the band's answer would be choosing its instrument after seeing the result,
+which is the thing pre-registration exists to prevent.
+
+**The power line, as pre-registered.** n = 40 hours per arm, 80 interleaved; the
+binding band is #3, which landed at 40 of 40 pairs -- far past the 70 % of pairs
+the n was sized for, so it is not near the underpowered zone (50 to 70 % of pairs)
+that would have been reported as untested. Band 6's arm carries its own line: at
+the design's 0.05 per person-day, 60 person-days see at least one bid with
+probability 1 - 0.95^60 = **0.954**, so a zero would have refuted rather than being
+the expected outcome of too small an n; at the 20 person-days a first draft would
+have used, a zero had probability 0.36 and would have refuted nothing.
+
+**Band 6 needed its own arm because the hour arm cannot measure a per-day rate at
+all.** Each simulated hour builds a fresh gate, so 80 hours hand out 80 daily
+budgets across 3.3 simulated days: the instrument, not the rule. The day arm's wall
+clock starts on an exact multiple of 86,400 so one simulated day is ONE day number
+and no run straddles a boundary and gets two budgets. The hour arm's own epsilon
+count (2) is carried in the output under a name that says it is not the instrument.
+
+### 6c. What the bench says about the starting values, for planning and for Ryan
+
+**At the design's starting values a person in FOCUS is very nearly unreachable
+above rung 1, and curiosity cannot reach rung 3 at all.** The availability penalty
+is 3 in focus, so the floors become 0 / 3 / 9 / 15, and curiosity's value tops out
+at 8 (section 7), which at the lone-presence gain of 0.25 is `act_p` 10. Rung 3
+focused needs more than 15: **no curiosity, at any salience, reaches it.** Rung 2
+focused needs value above 7.2, the top tenth of curiosity's range. That is the
+shape of idle 9.62 against focused 1.27, and most of the fall is rungs 2-3 going
+away rather than thinning.
+
+This is reported rather than tuned. It may be exactly right -- "do not interrupt
+someone who is concentrating" is requirement 3's spirit and HRI 5's -- and the
+ladder is not closed to everything: an obligation's value of 30 gives `act_p` 37.5
+and reaches rung 3 focused, while an agenda item at the top of its range (12, so
+`act_p` 15.0) lands exactly ON the floor and is refused, which is a boundary
+somebody should decide on purpose. **No starting value was moved to make a band
+pass**, and the two gate changes were faults (a missing cost table, a rate that was
+a per-call probability), not tuning.
+
+### 6d. What this bench does NOT say
+
+As pre-registered: nothing about requirement 8 (posteriors diverging) or 10 (the
+negative rate falling), both of which need weeks of real evidence, and nothing
+about whether any of it reads WELL, which is Ryan's judgement on the robot. Added
+by the run itself: **it says nothing about the pyramid at a REAL candidate rate**,
+because the arm's offer rate is a guess (one candidate per tick) and it turned out
+to be the thing that decided band 2's first pair. What the real rate is comes from
+curiosity's and rhythm's own `candidates()` against real scene rows, which is a
+measurement on gx10-1 after the knob goes on and not a simulation.
+
 ## 4. What is NOT here, and in what order it comes
 
 1. **D2's move**: the formula, the dampers and the hard gates out of

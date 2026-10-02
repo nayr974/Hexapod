@@ -318,6 +318,7 @@ def _iso(epoch: float) -> str:
 __all__ = [
     "EPSILON_PER_PERSON_DAY",
     "Gate",
+    "RUNG_COST",
     "HOOK_NAME",
     "HOOK_TABLES",
     "MOMENT_ENV",
@@ -849,6 +850,23 @@ PRIOR_BETA = 4.0
 #: written off for ever (design 7, "epsilon-bids never zero").
 EPSILON_PER_PERSON_DAY = 0.05
 
+#: **THE COST LADDER, design 3.6's rung table, column 5.** A rung's cost is what
+#: the drive must EXCEED to reach it, and it is the whole reason a rung
+#: distribution is a PYRAMID rather than flat: every rung is equally easy without
+#: it, which is exactly what the simulated hour measured before this existed
+#: (rung 0 406, rung 1 420, rung 2 424, rung 3 432 -- inverted, over 80 hours).
+#:
+#: The numbers are the design's own, not scaled: 0 for a glance, 1 for antennas,
+#: 3 for a vocal bid, 5 for a display -- and 12 and 20 for the two SPEECH rungs,
+#: carried here although nothing can reach them, so that the ladder a reader sees
+#: is the ladder the design wrote rather than the part this task implements.
+#: Section 7's text gives 8 and 14 for those two; the rung table gives 12 and 20,
+#: and the table is the later and more specific statement (the "warm" line records
+#: 12/20 moving TO 8/14, so 8/14 is the warmed value) -- a discrepancy named here
+#: rather than silently resolved, because nothing in this task can reach either.
+RUNG_COST = {rows.RUNG_GLANCE: 0.0, rows.RUNG_EMOTION: 1.0,
+             rows.RUNG_COMPOSED: 3.0, rows.RUNG_VALENCE: 5.0, 4: 12.0, 5: 20.0}
+
 #: The refractories, by rung, read by QUERY over `social.act` rather than from a
 #: counter this process holds: a restart must not forget them, and a query cannot
 #: drift from the rows a census reads (design 7's starting values).
@@ -893,6 +911,8 @@ class Gate:
         #: "once per episode" is a fact about the episode and a time window would
         #: redraw whenever the window rolled.
         self._drawn: dict[tuple[str, int, str], bool] = {}
+        #: who -> the day number its one exploration was spent in.
+        self._epsilon_spent: dict[str, int] = {}
         self.draws = 0
         self.refused: dict[str, int] = {}
 
@@ -900,7 +920,8 @@ class Gate:
 
     def decide(self, candidate: Any, *, episode: str, present: list[str],
                muted: bool = False, unmuted_at: float | None = None,
-               speaking: bool = False) -> dict[str, Any]:
+               speaking: bool = False,
+               availability_penalty: float = 1.0) -> dict[str, Any]:
         """One candidate in; a decision dict out. Writes nothing.
 
         Returned rather than acted on, so a test can read the WHOLE decision --
@@ -926,20 +947,34 @@ class Gate:
         act_p = gate_math.act_probability(drive=drive, gains_total=gain,
                                           act_mult=1.0)
 
+        #: THE AVAILABILITY PENALTY MULTIPLIES THE COST, which is where design
+        #: 3.6's formula puts it (`intrude = cost(r) x availability_penalty(p) x
+        #: (1 - welcome)`) -- not a discount on the candidate's VALUE, which is
+        #: where the bench's first version put it. Both make a focused person
+        #: bid less and they are not the same claim: on the cost side the penalty
+        #: scales what the rung must be WORTH, so a rung 0 glance stays free
+        #: however busy the person is, and on the value side it would make a
+        #: glance at a busy person cost drive it never spent.
+        floor = self._cost(rung) * max(0.0, float(availability_penalty))
         refusal = self._refuse(who=who, rung=rung, episode=episode, now=now,
-                               depth=depth, speaking=speaking, act_p=act_p)
+                               depth=depth, speaking=speaking, act_p=act_p,
+                               floor=floor)
         decision = {
             "who": who, "rung": rung, "value": round(value, 4),
             "dampers": round(damper_total, 4), "damper_why": damper_why,
             "drive": round(drive, 4), "gain": round(gain, 4),
             "act_p": round(act_p, 4), "depth": round(depth, 4),
+            "floor": round(floor, 4), "penalty": round(float(availability_penalty), 4),
             "episode": episode, "act": refusal is None, "why": refusal or "act",
             "epsilon": False,
         }
-        if refusal == "posterior" and self._epsilon(who):
-            #: EPSILON FIRES WHERE THE POSTERIOR REFUSED, and only there: an
-            #: exploration that overrode a REFRACTORY or the rest clamp would be
-            #: exploring the robot's own rules rather than the person's welcome.
+        #: EPSILON OVERRIDES THE ECONOMIC REFUSALS AND ONLY THOSE. `posterior` and
+        #: `cost` are both "the robot judged it not worth doing", which is exactly
+        #: the judgement exploration exists to re-test; `resting`, `speaking`,
+        #: `refractory`, `drawn_this_episode` and `rung_not_built` are RULES, and
+        #: an exploration that overrode one would be exploring the robot's own
+        #: constraints rather than the person's welcome.
+        if refusal in ("posterior", "cost") and self._epsilon(who):
             decision.update(act=True, why="epsilon", epsilon=True)
         if decision["act"]:
             self._drawn[(str(who), rung, episode)] = True
@@ -985,7 +1020,8 @@ class Gate:
         return 0.0 if who is None or who not in present else 0.25
 
     def _refuse(self, *, who: Any, rung: int, episode: str, now: float,
-                depth: float, speaking: bool, act_p: float) -> str | None:
+                depth: float, speaking: bool, act_p: float,
+                floor: float) -> str | None:
         """The first refusal, in the order they outrank each other, or None."""
         if depth > 0.0:
             return "resting"
@@ -1000,9 +1036,26 @@ class Gate:
             return "drawn_this_episode"
         if isinstance(who, str) and self._refractory_left(who, rung, now) > 0.0:
             return "refractory"
+        #: THE TWO ECONOMIC REFUSALS, IN THIS ORDER, and the order is the whole
+        #: distinction a census needs. Adding the cost made `posterior` unreachable
+        #: at first -- every cost is >= 0, so `act_p <= cost` fired before
+        #: `act_p <= 0` could -- and collapsing them would have lost the difference
+        #: between "wanted nothing" and "wanted something, but not enough for THIS
+        #: rung". So `posterior` is tested first and means no drive at all; `cost`
+        #: means there was drive and the rung was too expensive for it.
         if act_p <= 0.0:
             return "posterior"
+        if act_p <= floor:
+            #: A FLOOR ON `act_p`, not a subtraction from the value: subtracting
+            #: would let a large gain buy a rung the drive never earned, which is
+            #: the damper invariant's own mistake one level up.
+            return "cost"
         return None
+
+    def _cost(self, rung: int) -> float:
+        """The design's cost for `rung` (3.6's table). Unknown rungs cost infinity,
+        which refuses: a rung nobody has priced is not one to act on."""
+        return RUNG_COST.get(rung, float("inf"))
 
     def _refractory_left(self, who: str, rung: int, now: float) -> float:
         """Seconds left on this (person, rung) refractory, BY QUERY over
@@ -1038,7 +1091,20 @@ class Gate:
         return 0.0
 
     def _epsilon(self, who: Any) -> bool:
-        """Does exploration fire for `who` now? 0.05 per person per day.
+        """Does exploration fire for `who` now? **0.05 per person per DAY.**
+
+        THE RATE IS PER PERSON-DAY AND THE FIRST VERSION MADE IT PER DECISION, which
+        the simulated hour caught: drawing `random() < 0.05` on every posterior
+        refusal produced **9.3 epsilon bids per person-day** over 80 simulated
+        hours, against a pre-registered band of "above 0 and under 1". A rate is
+        not a probability per call -- the same quantity divided by a cadence nobody
+        wrote down -- and this is the shape of it that a bench could see and a unit
+        test could not.
+        
+        So it is a BUDGET: at most one exploration per person per rolling day, and
+        the 0.05 decides whether that day's one is spent at all. The budget is held
+        per person and keyed by the day the wall clock is in, so a restart inside a
+        day does not hand out a second one.
 
         `rng` is injected so a test can drive both arms; with none, the draw is
         deterministic FALSE rather than random, because a bench that drew randomly
@@ -1046,6 +1112,14 @@ class Gate:
         """
         if not isinstance(who, str) or self._rng is None:
             return False
+        day = int(self._wall() // 86400)
+        if self._epsilon_spent.get(who) == day:
+            return False
+        #: SPENT WHETHER OR NOT IT FIRES: the budget is one DECISION per person-day,
+        #: not one success -- otherwise a person whose coin keeps coming up tails is
+        #: re-drawn on every refusal for the rest of the day, which is the
+        #: per-decision rate again wearing a budget's name.
+        self._epsilon_spent[who] = day
         return bool(self._rng.random() < EPSILON_PER_PERSON_DAY)
 
     def describe(self) -> dict[str, Any]:
