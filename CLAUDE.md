@@ -2067,7 +2067,12 @@ other worker's box; a brief names the box it is for.
   600 s have passed since his last turn (the gate re-read immediately
   before it), while he is awake and talking; when he is away the direct
   read alone decides (gx10-1, 2026-09-25 01:54Z, held ten minutes after
-  his 01:43:33Z turn). The 600 s is a CLAUSE OF THE GATE, not a rule the
+  his 01:43:33Z turn). Ryan on 2026-10-02 01:5xZ, while being told the
+  restart clock had reset on his turn: "go ahead with any resets without
+  waiting for my confirmation"; the 600 s quiet is a courtesy he has
+  declined, so when he is present and talking it is PRINTED and not waited
+  on, and the direct gate (no run in flight, no engine ERROR, the engines
+  answering) is what decides. The 600 s is a CLAUSE OF THE GATE, not a rule the
   worker remembers: on 2026-10-01 23:06:50Z a perception restart was taken
   577.8 s after his last turn with the four-clause gate OPEN, because
   clause 1 asks about runs in flight and nothing asked about his quiet

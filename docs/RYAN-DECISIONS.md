@@ -272,6 +272,11 @@ deliberate: at the chirp's exact loudness the rising unmute tone would have
 been indistinguishable from the acknowledgement the robot plays on every turn,
 and a test exists that catches that. Nothing waits on this.
 
+**Ryan, 2026-10-02 01:5xZ:** "go ahead with any resets without waiting for my
+confirmation". Applied: restarts no longer wait the ten minutes after your
+last turn; they go when the gate's direct checks pass. You may lose a reply
+to a restart now and then; that is the trade you chose.
+
 ## Answered
 
 ### 26. How social should the robot be? Four settings for the new autonomy design
