@@ -582,6 +582,16 @@ flag changes and every other engine setting is carried. **Taken at the next
 moment no reply is in flight, not held for your word** (your standing order),
 so the robot's voice will be gone for about ten minutes at some point soon;
 the way back is the same restart at the old value.
+**Two more facts, 2026-10-02 17:3xZ, decided here and told to you rather than asked:**
+the container's separate host-memory cap stays at 96 GB (lowering it too
+would only add crash risk and buys nothing; the point is GPU headroom), and
+the change goes through the repository's engine tool, which builds a stopped
+copy and checks it against the running engine down to each mount before any
+swap, with the old engine kept intact as the way back. Also found and
+closed: an older launch script's boot watch would have copied the engine's
+full log, conversations included, into the repository; it was never run
+against a serving engine (checked by counting, not reading), and it is now
+fenced off.
 
 ## Answered
 

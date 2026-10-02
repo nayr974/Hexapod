@@ -2080,7 +2080,20 @@ other worker's box; a brief names the box it is for.
   `~/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/` and the retained
   containers are never deleted, moved or re-staged: the nine patched `.py`
   files cannot be rebuilt without `docker exec` into the image, which is
-  refused.
+  refused. And `qwen38-mia-recreate.sh:1367-1368`'s boot watch dumps the
+  ENTIRE unfiltered container log (`docker logs`, with `--enable-log-requests`
+  on) into a tracked file under `bench/58/gx10-1/` every poll: the twelve
+  tracked dumps are first-boot logs and carry zero request lines (counted,
+  never read), but run against an engine that has served for days it would
+  write Ryan's conversations into the repo in one command. An engine's log
+  reaches a file in the repo only through the narrow grep, and
+  `bench/58/gx10-1/B-first-boot-*.log` is gitignored for future dumps (ruled
+  2026-10-02; gx10-1's measurement). The container's `--memory` cap (host
+  RAM, 96g) is independent of `--gpu-memory-utilization` (vLLM's share of
+  the unified pool): lowering the utilisation to free device headroom does
+  not tighten the cap, and the mia script's derived `MEM_SERVED` arithmetic
+  at `:573` diverges from the live container from that date, said in its
+  comment.
 - A commit message is read against `git show --stat` before the push,
   because a message is a claim about work and a commit can carry a
   message about work that did not happen: on 2026-09-17 an edit
