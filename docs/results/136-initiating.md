@@ -114,6 +114,65 @@ row-keys lint and shadow-lint), and the gates re-ran from the start. **A
 per-directory lint is not the gate's population**; the gate's is the tree, and the
 only reliable habit is to run the gate's own command before starting it.
 
+## 3a. THE PRE-REGISTERED BANDS for the simulated-hour bench
+
+**Written 2026-10-02 before D2's gate exists and before the bench is built**, from
+design section 7's table and its starting values. Planning's ruling on why this
+order and not the other: *a band is a prediction about BEHAVIOUR the design
+specifies, not about code, so writing it before the gate is built is the
+meaningful pre-registration; after D2 it would be a prediction about something I
+had just read.*
+
+### What the bench will be
+
+An hour of simulated scene rows at the shared prior Beta(4, 4), on this box's
+CPU, with no engine and no robot. **Interleaved idle/focused, never two blocks**
+(task 94 arm A: this box's kernels are not batch-invariant against background
+traffic, and two blocks measured apart disagreed about the same thing). The unit
+of observation is a SIMULATED HOUR; the quantity is bids per hour by rung, split
+by whether the hour is idle or focused.
+
+### The bands, each with the test that puts a result in it
+
+| # | the design's words | the band | the test |
+| --- | --- | --- | --- |
+| 1 | req. 1: "rung 0-2 acts per present hour ... tens per hour" | **10 to 99** rung 0-2 acts per present hour | the Poisson 95 % interval of the mean over n hours must lie inside [10, 99]; an interval straddling either edge is NOT in the band |
+| 2 | req. 5: "rung distribution ... a pyramid" | counts **non-increasing** with rung: n(0) >= n(1) >= n(2) >= n(3) | each adjacent pair tested as a one-sided binomial sign test over the n hours at p < 0.05; a pair that fails is reported as the pair, not as "no pyramid" |
+| 3 | starting values: "availability penalty 1 idle, 3 in focus" | **fewer** initiations (rungs 2-3) in a focused hour than an idle one | a one-sided paired test over the interleaved pairs; the DIRECTION is the prediction, and the size is reported without a band because the design gives none |
+| 4 | D2's measure: "`welcome` draws per episode (exactly 1)" | **exactly 1.000** | any episode with 0 or 2+ draws is a failure, not a tail: this is a counting invariant, so the band is a point and one violation falsifies it |
+| 5 | D2's measure: "refractory hits (should be ~0)" | **0** over the simulated hour | a point band for the same reason; refractories are 60 s at rung 2 and the bench's own cadence is slower, so a hit means the refractory is not being read |
+| 6 | starting values: "epsilon = 0.05 per person per day" | epsilon-bids **> 0 and under 1 per person per day** | the 95 % interval of the per-person-day rate must exclude 0 (it must still explore) and lie under 1 |
+
+### The n, and the power line beside it
+
+**n = 40 simulated hours per arm, 80 in total**, interleaved. The binding band is
+#3, the idle/focused direction, because it is the only one asking about a
+DIFFERENCE rather than a level:
+
+* At the design's penalties (1 idle against 3 in focus) the rung 2-3 rate should
+  differ by roughly a factor of two. A one-sided paired sign test over 40 pairs
+  detects a direction that holds in 70 % of pairs with power about 0.95 at
+  p < 0.05; at 60 % of pairs the power falls to about 0.6, which is the honest
+  limit of n = 40 and is stated here rather than discovered afterwards.
+* Band #1 is a level and needs far less: at a true mean of 30 per hour, 40 hours
+  put the 95 % interval inside +/- 2, well within [10, 99]. **A band that wide
+  cannot fail for want of n**, which is worth saying: if it fails, the rate is
+  wrong by an order of magnitude and not by sampling.
+* Bands #4 and #5 are counting invariants. n is irrelevant to them: one violation
+  in one hour falsifies them, and 40 hours is 40 chances to find it rather than a
+  sample.
+* **If band #3 lands between 50 % and 70 % of pairs the result is UNDERPOWERED
+  and will be reported as untested, not as refuted** (task 73 Part C's rule: a
+  negative from an arm that could not have confirmed is written as untested).
+
+### What will NOT be concluded from this bench
+
+It is a simulation at the prior with no learning, so it says nothing about
+requirement 8 (posteriors diverging) or 10 (the negative rate falling): both need
+weeks of real evidence. It also says nothing about whether any of this reads
+WELL — that is Ryan's judgement on the robot, and the bench cannot have an
+opinion about it.
+
 ## 4. What is NOT here, and in what order it comes
 
 1. **D2's move**: the formula, the dampers and the hard gates out of
