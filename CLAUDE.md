@@ -1039,6 +1039,16 @@ other worker's box; a brief names the box it is for.
   snapshot with the suite still green (the same day, the C.3 harness
   reverted the entity pages); after any such harness the file is diffed
   against what is expected to be there, never trusted to a green run.
+  And a mutation harness's anchor is UNIQUE in the file or it mutates the
+  wrong site: `if my_factor <= 0.0: return` appears four times in
+  voices.py, `replace(..., 1)` patched a voice no test in that run watched,
+  and the audit scored a hole that was another function's silence (task 134,
+  gx10-2, 2026-10-02); the anchor's count is asserted 1 before the mutant is
+  written. And the body's version lives in FOUR places: pyproject, the module
+  header, `tests/test_import_smoke.py`'s VERSIONS map (a file the change does
+  not touch; 1 anchored FAILED when missed) and `uv.lock`, which regenerates
+  itself on the first `uv run` and arrives dirty in the next tree if left out
+  of the commit.
   And a mutant that keeps the file's LENGTH and lands in the same second as
   the previous restore runs the PREVIOUS compile, because CPython validates
   a `.pyc` on source mtime in whole seconds and source size; `<=` to `>=`
