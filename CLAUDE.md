@@ -1000,6 +1000,25 @@ other worker's box; a brief names the box it is for.
   And the `state` table's row
   KEYS carry Ryan's content (curiosity and fact slugs): a census counts
   them by prefix and never lists them.
+- A reader's key WHITELIST drops the field that answers the question before
+  anyone can notice it is missing from the row: on 2026-10-02 the Pi's
+  `body.speaker` row was read through a whitelist of fifteen names,
+  `samples_out` (the one field that measures PLAYBACK, counted at
+  body/shell/audio.py:1037 and never written to the row) was not on it, and
+  the question "did the robot finish saying it" was answered from a DISCARD
+  counter (`cleared_samples`) subtracted from the synthesis length and
+  published as 0.32 s "reached the room" (results 118 8.1a, gx10-1,
+  retracted; the fourth filter-or-tail that cut needed evidence in one
+  night). A discard counter is not a playback counter, a high-water mark
+  (`buffered_max`) is not a total, and a redaction helper DUMPS unknown keys
+  by name and type rather than dropping them silently, so a field nobody
+  asked for still announces itself; a row with no column for a quantity
+  does not refute a witness who was in the room. And the console's chat
+  panel renders a reply from the LIVE STREAM (`assistant_delta`,
+  `run_state`), not from `turns`, so a reply can appear in full on the
+  screen with no row behind it and be relabelled by a later abort; "removed
+  from the log" is checked against what the surface renders from, not
+  against row ids.
 - A check is seen to fail before it is trusted. A checker that reads a
   key the writer does not use passes for ever: task 34's `pcm_sec`
   against `pcm_seconds`, and task 35's replay rules R2 and R4 reading

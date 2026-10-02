@@ -362,6 +362,19 @@ relabels it, so a thing you heard disappears from the screen. gx10-1 is now
 reading how much audio actually reached the speaker for that turn (the
 playback stamps on the robot's side, not the brain's cancel time) before
 anything is changed. Nothing further needed from you on this one.
+**Settled 2026-10-02 03:1xZ (results 118, 8.1a):** you were right on both counts,
+and the record could not have told us. Nothing was deleted: the chat panel
+shows a reply as it streams in, before any row exists for it, so the reply
+you watched appear was the live stream, and the merge could only relabel it
+afterwards, which is the superseded-merge you see now. And the "0.3 seconds
+reached the room" figure is withdrawn: it was speech synthesised minus speech
+discarded, and nothing in the record measures what the speaker actually
+played. The robot's own audio code already counts the samples it has played
+out; that count never made it into the record. The fix is to carry it on
+every speech row, so the next time this happens the record says what you
+heard without you having to remember. Whether the robot answered an
+already-answered question is therefore neither confirmed nor refuted by the
+record; your account stands as the only measurement, and it says yes.
 
 ## Answered
 
