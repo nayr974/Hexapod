@@ -46,6 +46,26 @@ helper reads the live value, off). Lands with 135 in one gated brain
 restart on gx10-1, after 130's measures and the scene's arming; untested on
 the robot until then, and the results say so.
 
+## Rulings taken while building (2026-10-02 14:44Z)
+
+- D1 and D3 are one commit; D2 is its OWN commit and receipt (about 400
+  lines move across a package boundary and two live-loop jobs are
+  unregistered under the knob; a refactor mixed with features defeats a
+  bisect). D1 reuses `mind/route.py`'s pressure (`decay_pressure`,
+  `add_pressure`; the live loop's caller) and asserts the identity rather
+  than re-implementing it; the brief's wording that read as a second
+  pressure is corrected by this.
+- **The bands are written NOW, from the design's text, before D2 exists:**
+  design section 7 and the HRI review's pre-registered reading are a
+  prediction about BEHAVIOUR, not about code, so writing them before the
+  gate is built is the meaningful pre-registration and writing them after
+  is not. They go into results 136 as their own commit (bids per hour by
+  rung, idle and focused, with the test or interval per band and the power
+  line beside the n), then D2 lands, then the bench runs against them.
+- A curiosity candidate carries a TARGET only when exactly one person is
+  present (with two, picking the first roster key is the invented join);
+  what an untargeted curiosity is worth at the gate is D2's question.
+
 ## Tests (the plan's list, under the repo's rules)
 
 The damper invariant seen to fail on a gain-first mutant; one draw per
