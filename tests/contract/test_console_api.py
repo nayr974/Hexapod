@@ -275,6 +275,19 @@ def app(seeded: Store, hub: Hub, systemctl: StubSystemctl, tmp_path: Path):
         heartbeat_s=0.2,
     )
     assert api is not None
+    # THE THUMBNAIL PATH IS PINNED INSIDE tmp_path, AND NEVER WRITTEN.
+    #
+    # Without this the route falls to `default_frame_path()` and reads the real
+    # `$XDG_RUNTIME_DIR/hexapod/frame.jpg`, so every assertion about the 503 is
+    # an assertion about THE BOX and not about the code. On 2026-10-02 that came
+    # true: enabling `PERCEPTION_FRAME_SNAPSHOT=1` on gx10-1 made the file exist
+    # and be rewritten at 1 Hz, and `test_the_two_perception_routes_task_33_built
+    # _no_longer_answer_503` began failing `200 == 503` on a clean tree -- then
+    # failing differently under the clock gate, on `KeyError: 'enable'`, because
+    # the file read as stale and the route returned its other detail shape.
+    # A contract test must not depend on which producers a box happens to run.
+    # Same idiom as `test_console_perception_views.py:275`.
+    api.frame_path = tmp_path / "no-thumbnail-here.jpg"
     api.monitor = HealthMonitor(
         brain=brain, store=seeded, bus=api.bus, runner=systemctl, prober=_stub_probe
     )
