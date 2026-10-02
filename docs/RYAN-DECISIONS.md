@@ -328,9 +328,16 @@ finished speaking (turn 1) and then it correctly made a full reply to my turn
 (turn 2). On my following reply (turn 3) it replied (turn 4) to both turn 1
 and turn 3. Now I see it has removed turn 2 from the log but the robot fully
 spoke it." So a reply you had heard in full was erased from the record and
-re-answered together with your next sentence: the merge window treating your
-next utterance as part of the first. gx10-1 is reading the merge rule for a
-reply already heard, and the speaker's own record of how much played.
+re-answered together with your next sentence.
+**Reconciled 2026-10-02 03:0xZ:** your four turns are 02:26:41Z (you), 02:26:46Z (the
+full reply, 13.6 s, played to the end), 02:27:03Z (you), 02:27:12Z (the reply
+containing all three sentences of the first plus four more). The content
+repeat was the recap feed, now off; the merge was a different, smaller event
+at 02:29Z and not what you saw. The first reply is still in the robot's turns
+table, so "removed from the log" is about the screen you were reading: which
+one was it (the chat panel beside the console pages, or another)? The robot's
+assembled conversation history did drop from 20 turns to 4 at 02:27:37Z, which
+may be what you saw if that view reads the assembled history.
 
 ## Answered
 
