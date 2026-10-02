@@ -612,6 +612,20 @@ other worker's box; a brief names the box it is for.
   engine death left Tier B inactive (task 53, 18:58Z). The rule to
   kill by PID is about identifying the process, not about bypassing
   its supervisor.
+- A KILL IS VERIFIED BY ITS EFFECT, NOT ITS INSTRUMENT: on 2026-10-02 a
+  receipt was "killed" three generations deep (script, make, one grandchild)
+  and `ps -p <receipt pid>` printed "gone" while pytest, in the fourth
+  generation, ran the whole first suite to completion UNDER the second
+  receipt; the second receipt's replay arm then fired seconds after two
+  suites had torn down GPU state instead of one and both children SIGSEGVed
+  (`Failed to retain CUDA primary context`), a crash the operator had
+  manufactured and nearly filed as the box's fourth failure in ten hours
+  (gx10-1, 10:13Z, self-found from the log's two summaries inside one
+  390 s window). The check after any kill is the CGROUP: anything still in
+  the terminal's scope or the unit doing the work is a survivor, and a
+  receipt whose tree another process is running against is VOID, not red.
+  And the replay arm's precondition, before any other, is a census of ZERO
+  other pytest processes on the box at the child's start, printed.
 - A pid comes FROM THE THING BEING STOPPED (the port it was started on,
   its pidfile, its unit, or the `$!` of a process this session launched and
   the child that process reports), never from a POSITION in a listing of
