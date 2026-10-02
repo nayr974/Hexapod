@@ -1,0 +1,732 @@
+"""TASK 131, plan B1: the social scene, and the feed that wakes it.
+
+The brain's answer to "what is happening in the room" as a STATE rather than a
+reading taken per turn: who is here and how long, whether anyone is attending,
+whether the conversation is over, and the moments at which the robot *could*
+speak. **Nothing here makes it speak or move** (brief, Not in scope); the
+openings are written as rows so the detector can be measured before anything
+acts on it.
+
+Behind `BRAIN_SOCIAL_SCENE`, default off in code, the dataclass default being
+the way back.
+
+THE FEED, AND FOUR THINGS THE DESIGN GOT WRONG ABOUT IT (verified against the
+code 2026-10-02; brief 131 and plan B1 carry the dated correction):
+
+  1. `register_view_hook(name, hook, *, tables=None)` takes the hook's NAME
+     first, not a table. `tables=None` means EVERY write, so a hook registered
+     as `register_view_hook("room_now", …)` would fire on every ledger append
+     in the process. The filter is `tables=("state",)`.
+  2. There is no `room_now` table: it is `state` with key `room_now`
+     (`row_keys.ROOM_STATE_KEY`), so the key is compared in the hook.
+  3. The hook is called `hook(table, key)` (`store.py:410-417`) and NEVER
+     receives the row, so it cannot "put the row on the queue". It enqueues a
+     notification; the scene task reads `state.room_now` when it drains. That
+     is the better shape anyway -- reading in the hook would be computing in
+     the hook.
+  4. **THE HOOK CAN FIRE OFF THE EVENT LOOP.** Perception's socket writes
+     dispatch into the same `Store` from inside the asyncio client handler
+     (`server.py:363`), which is on the loop -- but `tools/memory.py:407`
+     writes `state` through `asyncio.to_thread`, so a hook filtered to `state`
+     fires in a WORKER THREAD the first time the robot remembers a fact while
+     the scene runs. `asyncio.Queue.put_nowait` is not threadsafe, so the loop
+     is captured at build and the enqueue goes through
+     `loop.call_soon_threadsafe`, which is correct from either thread.
+
+AND THE HOOK RUNS SYNCHRONOUSLY INSIDE THE WRITE PATH. `_fire_view_hooks` is
+called from `Store.set` before it returns, so for perception's writes it runs on
+the loop between the commit and the socket reply. Work there delays every other
+brain task AND perception's next write. So the hook does three things -- compare
+the key, schedule, return -- and the queue is UNBOUNDED so the enqueue cannot
+raise into a write path whose exceptions are logged and swallowed (a full queue
+would otherwise turn a slow consumer into a silent dropped notification).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import datetime as _dt
+import logging
+import time
+from collections.abc import Callable
+from typing import Any
+
+from ..row_keys import ROOM_STATE_KEY
+from . import rows
+
+log = logging.getLogger("brain.social.scene")
+
+#: The table the hook watches. One constant, used by the registration and by
+#: the test that asserts the registration.
+HOOK_TABLES: tuple[str, ...] = ("state",)
+
+#: The hook's name in the store's registry.
+HOOK_NAME = "social.scene"
+
+#: The `writer` on every row this module appends or sets.
+WRITER = "brain.social.scene"
+
+#: The knob, named beside the code that obeys it, as `LOOK_AT_PERSONS_ENV` is
+#: (`brain/body/look.py:153`) and read in `app.py`'s `Config.from_env`.
+#:
+#: READ WITH AN ALLOWLIST (`app._on`): only 1, true, yes and on turn it on, so a
+#: typo leaves the scene off. Every older `BRAIN_*` flag is a denylist and a typo
+#: turns THOSE on; the polarity is read from the parser, never from memory
+#: (CLAUDE.md, 2026-10-02, after one box carried both forms).
+#:
+#: OFF IN CODE, and the dataclass default is the way back rather than a
+#: preference: with it unset the brain registers no hook, drains nothing and
+#: writes no `social` row, which is exactly today's behaviour. The scene's own
+#: tests set it on explicitly; every other helper that builds a config takes the
+#: LIVE value, which is off -- a default that selects a pipeline is a fixture,
+#: not a default (task 84 B).
+SOCIAL_SCENE_ENV = "BRAIN_SOCIAL_SCENE"
+
+
+class SceneFeed:
+    """`state.room_now` changes, delivered to the scene task without computing.
+
+    The queue carries `(table, key)` notifications, not rows: see this module's
+    header, point 3. Coalescing is the DRAINER's job, not the hook's -- the hook
+    must not decide anything.
+    """
+
+    def __init__(self, *, loop: asyncio.AbstractEventLoop | None = None) -> None:
+        #: Unbounded on purpose (header). A bounded queue would make a slow
+        #: consumer into a dropped notification inside a write whose exception
+        #: is swallowed, which is the quietest possible failure.
+        self.queue: asyncio.Queue[tuple[str, str | None]] = asyncio.Queue()
+        self._loop = loop
+        #: Counted so the hook's own behaviour is measurable: `notified` is
+        #: every fire that matched, `skipped` every fire that did not. A census
+        #: of the two says whether the table filter is doing its job.
+        self.notified = 0
+        self.skipped = 0
+        #: `Store` has NO unregister, so the registration outlives the task it
+        #: feeds and the teardown has to make it inert from this side.
+        self._detached = False
+        self.after_detach = 0
+
+    def bind_loop(self, loop: asyncio.AbstractEventLoop) -> None:
+        """Capture the loop the drainer runs on. Called from `_lifespan`."""
+        self._loop = loop
+
+    def detach(self) -> None:
+        """Stop enqueueing, for the teardown. Idempotent.
+
+        `Store` exposes `register_view_hook` and no inverse, so the hook stays
+        registered for the life of the store: after `_teardown` cancels the
+        drainer, every `state` write would keep growing an unbounded queue that
+        nothing reads. The flag is the only way to make the registration inert,
+        and the fires after it are COUNTED rather than dropped silently, so a
+        teardown that detaches too early is visible in `describe()`.
+        """
+        self._detached = True
+
+    def hook(self, table: str, key: str | None) -> None:
+        """The view hook. Three steps and no decisions. **Never raises.**
+
+        It is called inside `Store.set` on the loop for perception's writes and
+        in a worker thread for the memory tool's, so the enqueue is scheduled
+        rather than performed (header, point 4).
+        """
+        if self._detached:
+            self.after_detach += 1
+            return
+        if key != ROOM_STATE_KEY:
+            self.skipped += 1
+            return
+        self.notified += 1
+        loop = self._loop
+        if loop is None:                       # not attached yet; nothing drains
+            return
+        try:
+            loop.call_soon_threadsafe(self.queue.put_nowait, (table, key))
+        except RuntimeError:
+            # The loop is closed (teardown raced a write). The scene is gone;
+            # a lost notification costs nothing and a raise here would reach a
+            # handler that swallows it anyway.
+            log.debug("scene feed: loop closed, notification dropped")
+
+    def describe(self) -> dict[str, Any]:
+        return {"queued": self.queue.qsize(), "notified": self.notified,
+                "skipped": self.skipped, "detached": self._detached,
+                "after_detach": self.after_detach}
+
+
+def register(store: Any, feed: SceneFeed) -> None:
+    """Attach `feed.hook` to `state` writes. One place, so the test that asserts
+    the registration asserts what production does."""
+    store.register_view_hook(HOOK_NAME, feed.hook, tables=HOOK_TABLES)
+
+
+__all__ = ["HOOK_NAME", "HOOK_TABLES", "SceneFeed", "register"]  # extended below
+
+
+# ---------------------------------------------------------------- the clauses
+#
+# Each detector is a PURE function of readings already taken, so every clause
+# can be driven true and false without a store, a loop or a clock. The scene
+# task's job is to take the readings; deciding is here.
+
+
+def conversation_ended(
+    *, runs_in_flight: int, speaking: bool, onset_busy: bool,
+    since_last_turn_end_s: float | None,
+) -> bool:
+    """**A CONJUNCTION OF FOUR, and the brief names each.** No non-terminal run
+    on `reachy`, not speaking, onset not busy, and `ENDED_QUIET_S` since the
+    last turn ended.
+
+    `since_last_turn_end_s is None` means **no turn has ended that we know of**,
+    which is not the same as a long quiet: a fresh process with no `turns` row
+    has no evidence the conversation ended, so it answers False. The absence of
+    a reading is not a reading -- the `pcm_seconds` rule in a new place.
+
+    `runs_in_flight` is the count of runs whose LATEST state is non-terminal
+    (`console/api.py:_runs_in_flight`), never a row count: every finished run
+    leaves PENDING and STREAMING rows behind for ever.
+    """
+    if runs_in_flight > 0 or speaking or onset_busy:
+        return False
+    if since_last_turn_end_s is None:
+        return False
+    return since_last_turn_end_s >= rows.ENDED_QUIET_S
+
+
+def attentive_opening(
+    *, away_before_s: float | None, held_s: float,
+) -> bool:
+    """The "looked at the robot" opening, with the hold task 130 s1 earned.
+
+    `away_before_s` is how long the person was NOT attentive before this
+    episode; `held_s` is how long they have been attentive since it began. Both
+    thresholds must be met, and `held_s` is measured at the moment of asking --
+    so a caller asking too early gets False and may ask again, rather than the
+    detector promising to tell it later.
+
+    The raw flip fires ~100 times a present hour at p25 dwell 6.6 s (results 130
+    s1), so WITHOUT the 5 s hold this fires on jitter about as often as on a
+    look. `away_before_s is None` means the person has only just appeared and
+    there is no "before" -- an arrival, which is a DIFFERENT opening kind, so
+    this one declines rather than claiming it.
+    """
+    if away_before_s is None:
+        return False
+    return (away_before_s >= rows.ATTENTIVE_AWAY_S
+            and held_s >= rows.ATTENTIVE_HELD_S)
+
+
+class AmbientGateWindow:
+    """The ambient-gate opening's suppression, which needs memory of the last.
+
+    The first ambient gate row after `AMBIENT_QUIET_S` of quiet is an opening;
+    the next `AMBIENT_SUPPRESS_N` inside that window are not. Kept as an object
+    rather than a pure function because this is the one clause with state, and
+    the state is one stamp and one count -- held here so the scene task does not
+    carry it and a test can drive it without a scene.
+    """
+
+    def __init__(self) -> None:
+        self._last_opening_at: float | None = None
+        self._suppressed_since: int = 0
+
+    def admit(self, now: float) -> bool:
+        """True when this gate row is an opening. `now` is monotonic seconds."""
+        last = self._last_opening_at
+        if last is not None and (now - last) < rows.AMBIENT_QUIET_S:
+            if self._suppressed_since < rows.AMBIENT_SUPPRESS_N:
+                self._suppressed_since += 1
+            return False
+        self._last_opening_at = now
+        self._suppressed_since = 0
+        return True
+
+    def describe(self) -> dict[str, Any]:
+        return {"last_opening_at": self._last_opening_at,
+                "suppressed_since": self._suppressed_since}
+
+
+# ------------------------------------------------------------- the rows
+#
+# Pure builders, so `tests/rules/test_row_keys.py`'s round trip asserts the key
+# sets against the real writer rather than against a hand-written dict.
+
+
+def scene_person(
+    *, who: str, identity: str, since_s: float | None,
+    bearing_deg: float | None, attentive: bool,
+    attentive_since_s: float | None, absence_before_s: float | None,
+) -> dict[str, Any]:
+    """One person in the scene. `identity` is the CLASS, never the name.
+
+    `who` is the roster key as `room_now` already carries it, so for a named
+    person it is `id:<name>` -- the one place a name appears, and it is not new
+    information: the roster has it and the console renders it. The design's rule
+    is that `social` rows carry no WORDS, which a roster key is not.
+    """
+    if identity not in rows.IDENTITY_CLASSES:
+        raise ValueError(f"identity {identity!r} not in {rows.IDENTITY_CLASSES}")
+    return {
+        "who": who,
+        "identity": identity,
+        "since": None if since_s is None else round(since_s, 3),
+        "bearing_deg": None if bearing_deg is None else round(bearing_deg, 1),
+        "attentive": bool(attentive),
+        "attentive_since": (None if attentive_since_s is None
+                            else round(attentive_since_s, 3)),
+        #: `None` means "we have no before", not "zero seconds away". A person
+        #: whose absence is unknown reads `null`, never 0 -- the brief's own
+        #: rule for `away_s` on the wake row, applied here.
+        "absence_before_s": (None if absence_before_s is None
+                             else round(absence_before_s, 3)),
+    }
+
+
+def scene_row(
+    *, people: list[dict[str, Any]], conversation: dict[str, Any],
+    ts: str,
+) -> dict[str, Any]:
+    """The `state.social.scene` payload.
+
+    `activity` and `interruptible` are PRESENT AND UNKNOWN rather than absent
+    until task 132 fills them. A field that appears later is a parser surprise,
+    and a reader cannot tell "not computed yet" from "not carried" -- the
+    `kind`-field rule from task 35 Part H, which the perception route learned
+    the same way.
+    """
+    return {
+        "event": rows.SCENE_STATE,
+        "ts": ts,
+        "people": people,
+        "conversation": conversation,
+        "activity": "unknown",
+        "interruptible": "unknown",
+    }
+
+
+def conversation_block(
+    *, runs_in_flight: int, speaking: bool, onset_busy: bool,
+    since_last_turn_end_s: float | None, muted: bool | None,
+) -> dict[str, Any]:
+    """The conversation half, with the READINGS beside the verdict.
+
+    `ended` is the conjunction; the four readings it is built from stay on the
+    row so a reader can see WHY it is what it is without re-deriving it from
+    four sources, one of which is a different process. That is the
+    "a row that reports a mode is not evidence the mode took effect" rule used
+    forwards: the row carries the quantities, not only the label.
+
+    `muted` is `muted_from_row`'s answer and may be `None` -- the mute row's
+    json is a bare scalar and an unreadable row is not "unmuted" (task 112 B.5).
+    """
+    ended = conversation_ended(
+        runs_in_flight=runs_in_flight, speaking=speaking, onset_busy=onset_busy,
+        since_last_turn_end_s=since_last_turn_end_s)
+    if speaking:
+        state = rows.CONVERSATION_SPEAKING
+    elif runs_in_flight > 0 or onset_busy:
+        state = rows.CONVERSATION_TO_ROBOT
+    else:
+        state = rows.CONVERSATION_IDLE
+    return {
+        "state": state,
+        "ended": ended,
+        "runs_in_flight": runs_in_flight,
+        "speaking": bool(speaking),
+        "onset_busy": bool(onset_busy),
+        "since_last_turn_end_s": (None if since_last_turn_end_s is None
+                                  else round(since_last_turn_end_s, 3)),
+        "muted": muted,
+    }
+
+
+def opening_row(
+    *, kind: str, strength: float, detector: str, window_s: float,
+    who: str | None, ts: str,
+) -> dict[str, Any]:
+    """A `social.opening` ledger row: a moment the robot COULD have spoken.
+
+    B1 writes these and nothing reads them -- the row is the measurement that
+    decides whether the detector is worth acting on, and acting is C1's. **No
+    words and no bearing**: `OPENING_KEYS` is asserted by the row-keys test,
+    which is what stops a text field arriving later.
+    """
+    if kind not in rows.OPENING_KINDS:
+        raise ValueError(f"kind {kind!r} not in {rows.OPENING_KINDS}")
+    return {
+        "event": rows.OPENING,
+        "ts": ts,
+        "kind": kind,
+        #: 0..1, and it is the detector's own confidence, not a priority: C1
+        #: decides what to do with it and B1 must not pre-empt that.
+        "strength": round(max(0.0, min(1.0, float(strength))), 3),
+        "detector": detector,
+        "window_s": round(float(window_s), 3),
+        "who": who,
+    }
+
+
+__all__ = [
+    "SOCIAL_SCENE_ENV",
+    "AmbientGateWindow",
+    "conversation_block",
+    "opening_row",
+    "scene_person",
+    "scene_row",
+    "HOOK_NAME",
+    "HOOK_TABLES",
+    "SceneFeed",
+    "attentive_opening",
+    "conversation_ended",
+    "register",
+]
+
+
+# ------------------------------------------------------------- the scene task
+
+
+class SceneTask:
+    """Drains the feed, computes the scene, writes it ON CHANGE.
+
+    **Coalescing is here and not in the hook.** Perception writes `room_now`
+    every tick; the scene changes far less often, so the drainer takes
+    everything queued, keeps the last, and computes once. That is why the hook
+    must not decide anything: it cannot know how many notifications are behind it.
+
+    The readings are taken from the one implementation of each, never a second
+    spelling:
+      * runs in flight: `console/api._runs_in_flight`, the LATEST state per
+        `run_id` -- `runs` holds one row per transition, so a row count reads
+        every finished run as live (task 71). It is private to that module and
+        imported anyway, because re-deriving the SQL here would be the second
+        spelling the repo keeps paying for.
+      * speaking: `speaking_state.writer().describe()["busy"]`.
+      * onset: `speech_onset.writer().snapshot()["busy_effective"]` -- the
+        EFFECTIVE flag, not `busy`, which is what the file says rather than what
+        is true after the deadline (`speech_onset.py:398`).
+      * the mute: `muted_from_row`, never `.get("muted")` -- the row's json is a
+        bare scalar and `.get` read a muted mic as open for eight hours (112 B.5).
+    """
+
+    #: The window `_runs_in_flight` looks back over. Wide enough that a long
+    #: turn is still in it, narrow enough that yesterday's rows are not.
+    RUNS_WINDOW_S = 900
+
+    def __init__(
+        self, store: Any, feed: SceneFeed, *,
+        clock: Callable[[], float] = time.monotonic,
+        wall: Callable[[], float] = time.time,
+    ) -> None:
+        self._store = store
+        self._feed = feed
+        self._clock = clock
+        self._wall = wall
+        self._last_row: dict[str, Any] | None = None
+        self._ambient = AmbientGateWindow()
+        #: Per-person attentive history, for the hold task 130 s1 earned: when
+        #: the current attentive episode began, and when the person was last NOT
+        #: attentive. Keyed by roster key.
+        self._attentive_since: dict[str, float] = {}
+        self._not_attentive_since: dict[str, float] = {}
+        self._openings_written = 0
+        self._scene_writes = 0
+        self._coalesced = 0
+        #: A RESTART IS A PUBLISH, and this task is restarted by one. Without
+        #: the reload a fresh process reads a person who has been attentive for
+        #: minutes as a new episode and writes an opening the room did not
+        #: cause -- one per restart, and the unit is `Restart=on-failure`.
+        self.loaded = self._load()
+
+    def _load(self) -> bool:
+        """Take up the scene the previous process left. Never raises.
+
+        Two things come back: `_last_row`, so an unchanged scene is not
+        rewritten by the restart alone, and each person's attentive episode,
+        so a look in progress stays in progress.
+
+        The ARMING stamp (`_not_attentive_since`) deliberately does NOT come
+        back, so an episode that was already running cannot fire its opening
+        again in the new process. The cost is a real opening lost when the
+        restart lands inside the 5 s hold; a lost opening is silence, and a
+        duplicate is the robot opening its mouth twice for one look.
+
+        A row it cannot read leaves the task exactly as a cold start, because
+        the reload is a convenience and never a dependency: the scene must
+        still be computable after a shape change.
+        """
+        try:
+            row = self._store.get("state", rows.SCENE_STATE)
+        except Exception:  # noqa: BLE001 - a cold start is always available
+            log.warning("scene: reload read failed", exc_info=True)
+            return False
+        payload = (row or {}).get("json")
+        #: The whole key set, not a subset: a row from an older shape is
+        #: refused rather than half-read, the `.get("muted")` lesson (112 B.5).
+        if not isinstance(payload, dict) or set(payload) != rows.SCENE_KEYS:
+            return False
+        now = self._clock()
+        #: THE GAP BETWEEN THE ROW AND NOW comes from the row's own wall stamp,
+        #: because `_clock` is monotonic and a monotonic reading from a dead
+        #: process means nothing here. Without it the episode's age is frozen at
+        #: whatever it was when the row was last written, so a task that reloaded
+        #: after a two-minute outage would report a look as two minutes younger
+        #: than it is -- and "they just looked up" against "they have been
+        #: watching a while" is the distinction the field exists for.
+        stale = _age_s(payload.get("ts"), self._wall()) or 0.0
+        for person in payload.get("people") or []:
+            if not isinstance(person, dict):
+                continue
+            who = str(person.get("who") or "")
+            held = person.get("attentive_since")
+            if who and isinstance(held, (int, float)):
+                self._attentive_since[who] = now - (float(held) + stale)
+        self._last_row = payload
+        return True
+
+    # ---- the readings ---------------------------------------------------
+
+    def _runs_in_flight(self) -> int:
+        from ..console.api import _runs_in_flight
+        try:
+            return len(_runs_in_flight(self._store, self.RUNS_WINDOW_S))
+        except Exception:  # noqa: BLE001 - a reading never costs the task
+            log.warning("scene: runs-in-flight read failed", exc_info=True)
+            return 0
+
+    def _muted(self) -> bool | None:
+        from ..body.mute import MUTE_STATE_KEY, MUTE_STATE_TABLE, muted_from_row
+        try:
+            return muted_from_row(self._store.get(MUTE_STATE_TABLE, MUTE_STATE_KEY))
+        except Exception:  # noqa: BLE001
+            log.warning("scene: mute read failed", exc_info=True)
+            return None
+
+    # ---- the scene ------------------------------------------------------
+
+    def compute(self) -> dict[str, Any] | None:
+        """The scene as it is now, or None when there is no `room_now` to read.
+
+        None is "we have never seen the room", which is NOT an empty room: an
+        empty room renders a scene with no people, and the two are different
+        facts (the brief's empty-store rule).
+        """
+        from .. import speaking_state
+        from ..row_keys import (
+            ROOM_ROSTER,
+            ROOM_STATE_KEY,
+            ROSTER_ATTENTIVE,
+            ROSTER_BEARING_DEG,
+            ROSTER_IDENTITY,
+            ROSTER_KEY,
+            ROSTER_PID,
+            ROSTER_PRESENT_S,
+        )
+
+        row = self._store.get("state", ROOM_STATE_KEY)
+        payload = (row or {}).get("json")
+        if not isinstance(payload, dict):
+            return None
+
+        now = self._clock()
+        people: list[dict[str, Any]] = []
+        for entry in payload.get(ROOM_ROSTER) or []:
+            if not isinstance(entry, dict):
+                continue
+            who = str(entry.get(ROSTER_KEY) or "")
+            attentive = bool(entry.get(ROSTER_ATTENTIVE))
+            if attentive:
+                self._attentive_since.setdefault(who, now)
+            else:
+                self._not_attentive_since[who] = now
+                self._attentive_since.pop(who, None)
+            if entry.get(ROSTER_IDENTITY):
+                identity = rows.IDENTITY_NAMED
+            elif entry.get(ROSTER_PID):
+                identity = rows.IDENTITY_ANON
+            else:
+                identity = rows.IDENTITY_STRANGER
+            since = entry.get(ROSTER_PRESENT_S)
+            began = self._attentive_since.get(who)
+            people.append(scene_person(
+                who=who, identity=identity,
+                since_s=float(since) if isinstance(since, (int, float)) else None,
+                bearing_deg=(entry.get(ROSTER_BEARING_DEG)
+                             if isinstance(entry.get(ROSTER_BEARING_DEG), (int, float))
+                             else None),
+                attentive=attentive,
+                attentive_since_s=None if began is None else now - began,
+                #: `None` rather than 0: an absence we have not seen is unknown.
+                absence_before_s=None,
+            ))
+
+        onset = self._onset_busy()
+        conversation = conversation_block(
+            runs_in_flight=self._runs_in_flight(),
+            speaking=bool(speaking_state.writer().describe().get("busy")),
+            onset_busy=onset,
+            since_last_turn_end_s=self._since_last_turn_end(),
+            muted=self._muted(),
+        )
+        return scene_row(people=people, conversation=conversation,
+                         ts=_iso(self._wall()))
+
+    def _onset_busy(self) -> bool:
+        from .. import speech_onset
+        snap = speech_onset.writer().snapshot()
+        #: `busy_effective`, not `busy`: the latter is what the FILE says and
+        #: stays true past its deadline (`speech_onset.py:398`).
+        return bool(snap.get("busy_effective"))
+
+    def _since_last_turn_end(self) -> float | None:
+        """Seconds since the last turn ended, or None when none is known.
+
+        The mic path emits no end-of-turn event the brain can subscribe to, so
+        the end of a turn is the `turns` row with `role="user"` (brief 131).
+        `None` is "no turn has ended that we know of" and must not read as a long
+        quiet -- see `conversation_ended`.
+        """
+        try:
+            found = self._store.query("turns", where={"role": "user"},
+                                      order="id desc", limit=1)
+        except Exception:  # noqa: BLE001
+            log.warning("scene: last-turn read failed", exc_info=True)
+            return None
+        if not found:
+            return None
+        ts = (found[0] or {}).get("ts")
+        age = _age_s(ts, self._wall())
+        return age
+
+    # ---- the openings ---------------------------------------------------
+
+    def _emit(self, row: dict[str, Any]) -> None:
+        """Append one `social.opening`. Never raises into the task."""
+        try:
+            self._store.append("ledger", {"source": rows.SOURCE, "json": row},
+                               writer=WRITER)
+            self._openings_written += 1
+        except Exception:  # noqa: BLE001 - an opening never costs the scene
+            log.warning("scene: opening row failed", exc_info=True)
+
+    def openings_for(self, scene: dict[str, Any]) -> list[dict[str, Any]]:
+        """The openings this scene implies, as rows, without writing them.
+
+        Separate from `_emit` so a test can read the decision without a store,
+        and so the ONE place that decides is not also the place that writes.
+        """
+        out: list[dict[str, Any]] = []
+        now = self._clock()
+        ts = scene["ts"]
+        for person in scene["people"]:
+            who = person["who"]
+            held = person["attentive_since"]
+            if held is None:
+                continue
+            away = self._not_attentive_since.get(who)
+            away_before = None if away is None else now - away
+            #: The hold task 130 s1 earned: ~100 raw flips an hour at p25 dwell
+            #: 6.6 s, so the pair of thresholds is what makes this rare.
+            if attentive_opening(away_before_s=away_before, held_s=held):
+                out.append(opening_row(
+                    kind=rows.OPENING_ATTENTIVE,
+                    strength=min(1.0, held / rows.ATTENTIVE_HELD_S / 2.0),
+                    detector="attentive_hold", window_s=rows.ATTENTIVE_HELD_S,
+                    who=who, ts=ts))
+                #: Armed once per episode: the stamp moves forward so the next
+                #: tick does not re-fire the same look. Without this a held look
+                #: writes an opening every tick for as long as it is held.
+                self._not_attentive_since.pop(who, None)
+        return out
+
+    # ---- the loop -------------------------------------------------------
+
+    async def run(self) -> None:
+        """Drain, coalesce, compute, write on change. Cancelled at teardown."""
+        while True:
+            await self._feed.queue.get()
+            #: COALESCE: perception writes every tick and the scene moves far
+            #: less often, so take everything already queued and compute once.
+            while True:
+                try:
+                    self._feed.queue.get_nowait()
+                except asyncio.QueueEmpty:
+                    break
+                self._coalesced += 1
+            try:
+                self.tick()
+            except Exception:  # noqa: BLE001 - the task outlives one bad tick
+                log.warning("scene: tick failed", exc_info=True)
+
+    def tick(self) -> dict[str, Any] | None:
+        """One computation. Returns the row when it CHANGED, else None.
+
+        The comparison ignores `ts`, because every `room_now` write moves it and
+        a scene that wrote on every tick would be a row per tick -- which is the
+        thing `state` rows exist not to be.
+        """
+        row = self.compute()
+        if row is None:
+            return None
+        if self._last_row is not None and _same_scene(self._last_row, row):
+            return None
+        self._last_row = row
+        try:
+            self._store.set("state", rows.SCENE_STATE, {"json": row}, writer=WRITER)
+            self._scene_writes += 1
+        except Exception:  # noqa: BLE001
+            log.warning("scene: state write failed", exc_info=True)
+            return None
+        for opening in self.openings_for(row):
+            self._emit(opening)
+        return row
+
+    def describe(self) -> dict[str, Any]:
+        return {"scene_writes": self._scene_writes,
+                "openings": self._openings_written,
+                "coalesced": self._coalesced,
+                "ambient": self._ambient.describe(),
+                "feed": self._feed.describe()}
+
+
+def _iso(epoch: float) -> str:
+    return (_dt.datetime.fromtimestamp(epoch, _dt.UTC)
+            .isoformat(timespec="milliseconds").replace("+00:00", "Z"))
+
+
+def _age_s(ts: Any, now: float) -> float | None:
+    """Seconds between an ISO stamp and `now`, or None when it cannot be read.
+
+    Written to the precision the column carries and WITHOUT appending a `Z` to
+    a cutoff: CLAUDE.md's three comparison traps are about the other direction,
+    but the same lesson applies -- an unparseable stamp is None, never 0.
+    """
+    if not isinstance(ts, str) or not ts:
+        return None
+    try:
+        when = _dt.datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return max(0.0, now - when.timestamp())
+
+def _same_scene(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """Two scenes equal apart from their stamp.
+
+    `attentive_since` and `since` move every tick by construction, so they are
+    rounded to whole seconds for this comparison only -- otherwise the scene
+    "changes" 8 times a second and the row becomes a log. The ROW keeps its
+    precision; only the change test is coarse.
+    """
+    def shape(row: dict[str, Any]) -> Any:
+        people = [
+            {**p,
+             "since": None if p["since"] is None else int(p["since"]),
+             "attentive_since": (None if p["attentive_since"] is None
+                                 else int(p["attentive_since"]))}
+            for p in row["people"]
+        ]
+        conv = {**row["conversation"]}
+        secs = conv.get("since_last_turn_end_s")
+        conv["since_last_turn_end_s"] = None if secs is None else int(secs)
+        return (people, conv, row["activity"], row["interruptible"])
+    return shape(a) == shape(b)

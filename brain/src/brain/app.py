@@ -815,6 +815,28 @@ def _flag(value: str | None, default: bool) -> bool:
     return value.strip().lower() not in ("0", "false", "off", "no", "")
 
 
+#: The words `_on` accepts. `gates.py:442-443` reads `BRAIN_REST_CIRCADIAN`
+#: this way and is the precedent CLAUDE.md names.
+_ON_WORDS = ("1", "true", "yes", "on")
+
+
+def _on(value: str | None) -> bool:
+    """An ALLOWLIST flag: anything but these four words is OFF.
+
+    `_flag` above is a DENYLIST, so a typo in `brain.env` turns its knob ON
+    (`BRAIN_SOCIAL_SCNE=1` leaves the knob off because the NAME is unread, but
+    `BRAIN_SOCIAL_SCENE=flase` reads ON). CLAUDE.md, 2026-10-02, after one box
+    carried three knobs with two polarities: "a knob's polarity is read from
+    its parser before its value is set from memory, and a new knob uses the
+    allowlist form". The two cannot be merged -- every existing knob's live
+    behaviour is the denylist's, and changing that would turn knobs on and off
+    on both boxes -- so the new form sits beside the old one and new knobs use
+    it. There is no `default` parameter: unset is off, which is what "a new
+    feature is off until someone asks for it" means.
+    """
+    return (value or "").strip().lower() in _ON_WORDS
+
+
 def _history_layout(value: str | None) -> str:
     """`BRAIN_HISTORY_LAYOUT`, or the compiled-in default. Task 14 Part E.2.
 
@@ -980,6 +1002,19 @@ class Config:
     #: `tests/rules/test_body_look_at.py` section 8 is the pin for the keyword
     #: itself, not only for its value.
     look_at_persons: bool = False
+    #: TASK 131, plan B1. `BRAIN_SOCIAL_SCENE=1` builds the social scene: a
+    #: `state.room_now` view hook that only enqueues, a task that computes the
+    #: scene on change, and `social.opening` rows at the moments the robot COULD
+    #: speak. **Nothing here speaks or moves** -- the openings are written to be
+    #: measured, and acting on them is C1's.
+    #:
+    #: OFF IN CODE. With it unset no hook is registered, so the write path is
+    #: byte-for-byte today's. The env name lives at
+    #: `brain.social.scene.SOCIAL_SCENE_ENV`, beside the code that obeys it.
+    #:
+    #: Read with `_on`, the ALLOWLIST form, so a typo in `brain.env` leaves it
+    #: off; every older `BRAIN_*` flag is a denylist and fails the other way.
+    social_scene: bool = False
     #: The document both sides name. Read here with perception's own env name,
     #: exactly as `PERCEPTION_FACES_PATH` is read by the console route, so
     #: there is one path and not two. `None` takes
@@ -1247,6 +1282,9 @@ class Config:
             gaze_policy=_flag(get("BRAIN_GAZE_POLICY"), False),
             mood_on_change=_flag(get("BRAIN_MOOD_ON_CHANGE"), False),
             look_at_persons=_flag(get("BRAIN_LOOK_AT_PERSONS"), False),
+            # `_on`, not `_flag`: a new knob uses the ALLOWLIST form, so a
+            # typo in brain.env leaves the scene off (CLAUDE.md, 2026-10-02).
+            social_scene=_on(get("BRAIN_SOCIAL_SCENE")),
             gaze_path=get("PERCEPTION_GAZE_PATH") or None,
             max_tokens=int(get("BRAIN_MAX_TOKENS", "512")),
             thinking=_flag(get("BRAIN_THINKING"), DEFAULT_THINKING),
@@ -1513,6 +1551,18 @@ class Brain:
         #: advances `W` when no turn is arriving -- `self.gates.rest.tick` had
         #: one call site, inside `GateStack._decide` (`turn/gates.py:1201`).
         self.rest_watch: Any = None
+        #: TASK 131 B1: the social scene and the feed that drives it. Both
+        #: `None` unless `BRAIN_SOCIAL_SCENE=1`. The task is the drainer; the
+        #: feed is what the store calls.
+        #:
+        #: NEITHER IS IN `health()`, deliberately: B1's measures are queries
+        #: over `state.social.scene` and the `social.opening` rows (brief,
+        #: Landing), so nothing needs a readiness surface yet. The counters
+        #: live in `SceneTask.describe()` and are logged once at attach; a
+        #: `/health` block is C1's to add when something reads it.
+        self.social_scene: Any = None
+        self.social_scene_feed: Any = None
+        self._social_scene_task: Any = None
         #: TASK 46 ITEM 3: the periodic prefix warm's loop. `None` before
         #: `start()`, and `health()` must answer either way.
         self.periodic_warm: Any = None
@@ -2180,6 +2230,17 @@ class Brain:
             self.gates.rest, self.hub, session_id=cfg.session_id,
             store=self.store, ledger=rest_ledger,
         )
+        if cfg.social_scene:
+            # TASK 131 B1. Built here and attached in `_lifespan`, the pattern
+            # A1 to A3 use: the constructor reads the store (it reloads the
+            # scene the previous process left) and touches no loop, so nothing
+            # here needs one, and the hook is registered where the loop that
+            # drains it exists. Off by default in the dataclass, which is the
+            # way back.
+            from .social.scene import SceneFeed, SceneTask
+            self.social_scene_feed = SceneFeed()
+            self.social_scene = SceneTask(self.store, self.social_scene_feed)
+            log.info("social scene: built (reloaded=%s)", self.social_scene.loaded)
         log.info(
             "body identity on hello: brain_id=%s instance_id=%s (%s)",
             self.identity.brain_id, self.identity.instance_id, self.identity.source,
@@ -2427,6 +2488,17 @@ class Brain:
         # await is a sleep, so the teardown's cancel is a loop turn.
         if self.rest_watch is not None:
             self.rest_watch.start()
+        # TASK 131 B1, here for the reason the three above are, and for one of
+        # its own: the hook hands its notifications to THIS loop with
+        # `call_soon_threadsafe`, so the loop must be the one that drains them.
+        # Registering in `start()` would arm a hook whose queue nothing reads.
+        if self.social_scene is not None:
+            from .social.scene import register as register_scene
+            self.social_scene_feed.bind_loop(asyncio.get_running_loop())
+            register_scene(self.store, self.social_scene_feed)
+            self._social_scene_task = asyncio.create_task(
+                self.social_scene.run(), name="social-scene")
+            log.info("social scene: attached (%s)", self.social_scene.describe())
         # TASK 46 ITEM 3, here for the reason the two above are: nothing it
         # does belongs on the startup path, and its guards refuse to fire
         # until the startup warm has landed (`PeriodicWarm.hold`, `ready`).
@@ -5169,6 +5241,17 @@ class Brain:
             # before `stop()` so it cannot push into a hub whose clients are
             # being closed underneath it.
             await self.rest_watch.stop()
+        self._shutdown_step = "social_scene"
+        if self._social_scene_task is not None:
+            # The feed is detached FIRST, because `Store` has no unregister and
+            # the hook would otherwise keep filling an unbounded queue that no
+            # longer has a drainer. Then the cancel, which is a loop turn: the
+            # task's only await is the queue.
+            self.social_scene_feed.detach()
+            if not self._social_scene_task.done():
+                self._social_scene_task.cancel()
+                with contextlib.suppress(asyncio.CancelledError, Exception):
+                    await self._social_scene_task
         self._shutdown_step = "stop"
         await self.stop()
 

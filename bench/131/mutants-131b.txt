@@ -1,0 +1,14 @@
+caught  the reload accepts any dict
+caught  the reload ignores how stale the row is
+caught  the reload drops the attentive episodes
+caught  the reload drops the last row
+caught  a held look is never disarmed
+caught  the scene is written whether or not it changed
+caught  the comparison is exact, so drift is a change
+caught  the drainer does not coalesce
+caught  detach does not detach
+caught  the attentive hold is shorter than the dwell it refuses
+caught  an unseen room renders an empty scene
+caught  the ended clause drops its quiet threshold
+
+12 mutants, 0 hole(s), 0 broken
