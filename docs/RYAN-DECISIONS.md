@@ -11,6 +11,14 @@ each section.
 
 ## Open
 
+**Autonomy started 2026-10-02 05:3xZ on your word** ("autonomy is the next
+effort, start that next"): the brain box arms phase A one setting per restart
+with its measure (task 130: watching the room with glances at you, mood pushed
+to the body, night as tiredness); the speech box builds the scene (task 131)
+and the room-describer's activity line (task 132), which the brain box then
+lands. The played-out count and the deferred tap tone follow the arming. Entry
+15 is answered by this.
+
 **Resumed 2026-10-01 20:4xZ on your word** ("Let's try to sort out any outstanding
 issues with previous work before focusing on the rest of the autonomy work"):
 the boxes are landing and verifying tasks 114 to 127; the autonomy knobs stay
@@ -121,6 +129,11 @@ pulled tree and runs after the restart, which is waiting on a test fix.
 scope by your word; the console (Phase 7) is built. Task 113 is the first
 perception slice beyond that. What you want next is a planning question for
 your return.
+**Ryan, 2026-10-02 05:3xZ:** "autonomy is the next effort, start that next".
+**Done:** tasks 130, 131 and 132 written and sent (above). One thing to
+watch for: with the first setting on, the robot will stop staring at you and
+instead watch the room, glancing at you every minute or two; tell us how that
+reads from your desk, in your words, once you have sat with it for an hour.
 
 ### 16. Smaller, when you get to them
 - Danger ops (reset, redeploy, wipe) in the console's Settings: built only if

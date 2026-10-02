@@ -1,0 +1,84 @@
+# Task 130: arm phase A on the robot, one knob per restart, each with its measure
+
+**Box:** gx10-1. **Written:** 2026-10-02T05:39Z by the planning session on
+Ryan's word ("autonomy is the next effort, start that next", 2026-10-02
+05:3xZ). **Results:** `docs/results/130-phase-a-arming.md`; raw under
+`bench/130/`.
+
+## Goal
+
+Phase A's code (results 129; plan `docs/architecture/social-autonomy-plan.md`
+Phase A) is on the robot with every knob off: the brain child started
+02:35:53Z on the f36ed1e0 lineage with migration 0018 applied; perception
+started 23:06:50Z with A4 (`person.attentive_flip`) live and no knob. What
+remains of results 129 section 8 is step 5, the arming, plus A4's measure.
+Each knob goes live in its OWN announced restart with the plan's measure read
+after it, so a change in the robot's behaviour has one cause.
+
+## Order
+
+1. **A4's measure first, no restart:** `person.attentive_flip` rows since the
+   perception child's own `tick_started` (bounded below by it, above by now;
+   never "the newest"); flips per present hour on Ryan at his desk, with the
+   query. If zero rows exist, read the WRITER (`people.py`'s emitter beside
+   `person.reappear`) before calling it absent; the census (`SELECT DISTINCT
+   json_extract(json,'$.event')` over `source='perception'` since that tick)
+   is the first move.
+2. **`BRAIN_GAZE_POLICY=1`** (A1 + A2 together, as the plan lands them). Env
+   line in the gitignored brain env; gated restart. Measure over the following
+   two hours of Ryan present: share of present time in `Follow` against
+   `Explore` from `social.gaze_policy` rows; at least one check-in glance per
+   90 s while he is at his desk and silent; relay frame rate 5.5 Hz +/- 0.5
+   (results 111's instrument); orient acts per hour and the share followed by a
+   face within 5 s; zero orients while a face is tracked. Acceptance per the
+   plan's A1/A2. The look knob (`BRAIN_LOOK_AT_PERSONS=1`, live since
+   02:06:56Z) stays on; read whether a `[LOOK:*]` resolution and the policy
+   ever contend for the head, and record which wins.
+3. **`BRAIN_MOOD_ON_CHANGE=1`** (A3), its own restart. Measure: `mood` frames
+   per hour against mood-row changes per hour; a reconnect converges to the
+   pushed posture (read on the next body reconnect, whenever one happens).
+4. **`BRAIN_REST_CIRCADIAN=1`** (A6), its own restart, taken so the first
+   night under it is a whole night. Measure over that night from `body.rest`
+   rows: W, depth, `tau_mult`, `wake_ceiling`; time from the last turn to
+   `resting` by hour, against the same hours of the week before. The zone is
+   the scheduler's (`America/Vancouver`, no fall-back after 2026-03-08 in
+   tzdata 2026c); hours are read in it.
+5. Then results 118 **8.5** (`samples_out`) and **8.11** (the deferred tap
+   tone, body 0.8.7), in that order, as already queued.
+
+## Every restart's step line
+
+The quiet gate in the same chained call (`python3 tools/quiet_gate.py
+--window-seconds 900 && systemctl --user restart brain`), the 600 s since his
+last turn PRINTED with its instant and not waited on (his word, 2026-10-02);
+the commit (`merge-base --is-ancestor`); the child pid that holds the store;
+the knobs read from the CHILD's environ, one name each, value matched never
+printed; WARNING and ERROR counts in the first minute (counts, never lines);
+the boot's first rows against the previous boot's, bounded by this boot's
+`brain_started`; and the knob's first row (`social.gaze_policy`; a `mood`
+frame; `body.rest` with `tau_mult`). `/health`'s `body.gaze_relay.policy`,
+`body.orient` and `body.mood_push` read after each restart, the key list
+first. A knob's effect is proved by the quantity it changes, never by its
+label.
+
+## Rules carried
+
+No edits to `brain/` in the live tree (a worktree if any code change is
+needed; none is expected). `git status` clean under `brain/` and `tests/` at
+every restart. Every count with its query and its time. Rows carry kinds,
+times and lengths, never words; no `SELECT json` on a text-bearing source;
+`brain.log` greps return counts. Ryan talks to the robot only when asked:
+step 2's measure needs him present and silent at his desk for two hours; say
+through the planning session when that window is wanted, or take it from an
+ordinary working stretch and say which. His eye on how the head's motion
+under `Explore` reads is a question for him, recorded in RYAN-DECISIONS by
+the planning session, not by you. A step line goes to the record (results
+130, pushed) first and to this channel second.
+
+## Acceptance
+
+Four results sections (A4 measure; A1/A2; A3; A6) each with the step line,
+the knob's first row, the measure with its query, and the plan's acceptance
+line answered yes or no with the number. Any package whose measure cannot be
+taken yet (no night, no reconnect) is recorded as untested with the
+condition that will test it.
