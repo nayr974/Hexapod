@@ -638,6 +638,11 @@ today's builds. Entry 37 answered.
 make the edit". No rule was added: with your word in the session the edit was
 accepted as it stood, so nothing standing remains. The edit is made and proven
 (41 settings in, 41 out, one changed).
+**Swap taken 2026-10-02 20:54:57Z,** 44 minutes after your last turn, with every
+pre-check passed and the full test run green for the first time today (both
+replay tests passed on a clean box). The old engine is kept on disk under a
+new name as the way back. The robot's voice is down about ten minutes while
+the new engine loads.
 
 ## Answered
 
