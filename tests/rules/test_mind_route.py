@@ -17,7 +17,7 @@ import pytest
 from brain.store import Store
 from mind.route import Bid, Context
 
-from mind import route
+from mind import gate, route
 
 TZ = ZoneInfo("America/Vancouver")
 
@@ -49,30 +49,22 @@ def test_constants():
     """[rules 126, 127, 128, 130, 131, 132, 133, 134, 136, 137, 138, 139] the numbers."""
     assert (route.PRESSURE_HALFLIFE_S, route.PRESSURE_FLOOR) == (300, 0.05)
     assert (route.PRESSURE_CAP, route.BIND_BONUS) == (20, 12)
-    assert (route.ESCALATE_PRESSURE, route.ACT_BID) == (14, 16)
-    assert (route.W_RECENCY, route.ACT_RECOVER_S) == (40, 600)
-    assert route.W_QUIET == 22
-    assert (route.W_TOLD_SILENT, route.TOLD_SILENT_HL_S, route.TOLD_SILENT_FLOOR) == (26, 600, 0.1)
-    assert (route.W_CONVERSING, route.CONVERSING_WINDOW_S) == (20, 10)
-    assert (route.W_RESTING, route.REST_FRESH_S) == (22, 90)
-    assert route.FEEL_REFRACT_S == 45
-    assert (route.DEEP_NIGHT_START, route.DEEP_NIGHT_END) == (2, 6)
-    assert (route.NEED_GATE_FLOOR, route.G_NEED) == (0.30, 0.45)
-    assert route.G_MOOD == 0.50
-    assert (route.K_TASTE, route.TASTE_CONF_SOLO) == (0.40, 0.8)
+    assert (gate.ESCALATE_PRESSURE, gate.ACT_BID) == (14, 16)
+    assert (gate.W_RECENCY, gate.ACT_RECOVER_S) == (40, 600)
+    assert gate.W_QUIET == 22
+    assert (gate.W_TOLD_SILENT, gate.TOLD_SILENT_HL_S, gate.TOLD_SILENT_FLOOR) == (26, 600, 0.1)
+    assert (gate.W_CONVERSING, gate.CONVERSING_WINDOW_S) == (20, 10)
+    assert (gate.W_RESTING, gate.REST_FRESH_S) == (22, 90)
+    assert gate.FEEL_REFRACT_S == 45
+    assert (gate.DEEP_NIGHT_START, gate.DEEP_NIGHT_END) == (2, 6)
+    assert (gate.NEED_GATE_FLOOR, gate.G_NEED) == (0.30, 0.45)
+    assert gate.G_MOOD == 0.50
+    assert (gate.K_TASTE, gate.TASTE_CONF_SOLO) == (0.40, 0.8)
 
 
 def test_act_bid_clears_theta_on_its_own():
     """[rule 128] "> theta, so a bare bid fires": 16 > 14."""
-    assert route.ACT_BID > route.ESCALATE_PRESSURE
-
-
-def test_recency_damper_fully_suppresses_a_just_fired_act():
-    """[rule 130] ">= ACT_BID+PRESSURE_CAP, so a just-fired act is fully suppressed"."""
-    assert route.W_RECENCY >= route.ACT_BID + route.PRESSURE_CAP
-
-
-# -------------------------------------------------------------- pressure
+    assert gate.ACT_BID > gate.ESCALATE_PRESSURE
 
 
 def test_pressure_decays_and_drops():
@@ -113,27 +105,6 @@ def test_add_pressure_caps_damps_and_bonuses():
 
 @pytest.mark.parametrize(
     ("dt", "expected"),
-    [(0, 40.0), (300, 20.0), (600, 0.0), (1200, 0.0)],
-)
-def test_recency_damper_ramps_off(dt, expected):
-    """[rule 130] the refractory decays linearly over ten minutes."""
-    damp = route.dampers(
-        NOON, last_act_at=NOON - dt, quiet=False, addressed=False, addressed_strong=False,
-        told_silent_at=None, last_turn_at=None, lane=None, resting_depth=0.0)
-    assert damp.recency == pytest.approx(expected)
-
-
-def test_quiet_damper_lifts_on_a_plain_address():
-    """[rule 131] "strong: only a near-maxed sustained pull overcomes it;
-    addressed lifts it"."""
-    kwargs = dict(last_act_at=None, told_silent_at=None, last_turn_at=None, lane=None,
-                  resting_depth=0.0, addressed_strong=False)
-    assert route.dampers(NIGHT, quiet=True, addressed=False, **kwargs).quiet == 22
-    assert route.dampers(NIGHT, quiet=True, addressed=True, **kwargs).quiet == 0
-
-
-@pytest.mark.parametrize(
-    ("dt", "expected"),
     [(0, 26.0), (600, 13.0), (1200, 6.5), (4800, 0.1015625), (5400, 0.0)],
 )
 def test_told_silent_fades(dt, expected):
@@ -143,7 +114,7 @@ def test_told_silent_fades(dt, expected):
     0.10, and at nine it crosses under 0.1 and is zeroed outright, so a
     told-silent never leaves a hundredth of a point behind for ever.
     """
-    damp = route.dampers(
+    damp = gate.dampers(
         NOON, last_act_at=None, quiet=False, addressed=False, addressed_strong=False,
         told_silent_at=NOON - dt, last_turn_at=None, lane=None, resting_depth=0.0)
     assert damp.told_silent == pytest.approx(expected)
@@ -151,186 +122,26 @@ def test_told_silent_fades(dt, expected):
 
 def test_told_silent_is_lifted_only_by_a_strong_address():
     """[rule 132] "zero when addressed_strong"."""
-    damp = route.dampers(
+    damp = gate.dampers(
         NOON, last_act_at=None, quiet=False, addressed=True, addressed_strong=True,
         told_silent_at=NOON, last_turn_at=None, lane=None, resting_depth=0.0)
     assert damp.told_silent == 0
 
 
-def test_conversing_damper_is_lane_bound_and_never_lifted():
-    """[rule 133] "a lift fired the IV once per turn (the 'butting in' Ryan saw)"."""
-    kwargs = dict(last_act_at=None, quiet=False, told_silent_at=None, resting_depth=0.0)
-    assert route.dampers(NOON, addressed=True, addressed_strong=True, last_turn_at=NOON - 5,
-                         lane="connection", **kwargs).conversing == 20
-    assert route.dampers(NOON, addressed=False, addressed_strong=False, last_turn_at=NOON - 5,
-                         lane="stimulation", **kwargs).conversing == 0
-    assert route.dampers(NOON, addressed=False, addressed_strong=False, last_turn_at=NOON - 11,
-                         lane="connection", **kwargs).conversing == 0
-
-
-def test_resting_damper_scales_with_depth():
-    """[rule 134] "matches quiet (22) at full depth, deliberately ... never a veto"."""
-    for depth, expected in ((0.0, 0.0), (0.5, 11.0), (1.0, 22.0)):
-        damp = route.dampers(
-            NOON, last_act_at=None, quiet=False, addressed=False, addressed_strong=False,
-            told_silent_at=None, last_turn_at=None, lane=None, resting_depth=depth)
-        assert damp.resting == pytest.approx(expected)
-
-
-def test_resting_depth_reader():
-    """[rule 134] `state.rest` when enabled and fresher than 90 s, else zero."""
-    fresh = {"enabled": True, "depth": 0.7,
-             "ts": _iso(NOON - 10)}
-    assert route.resting_depth(fresh, NOON) == pytest.approx(0.7)
-    assert route.resting_depth({**fresh, "ts": _iso(NOON - 200)}, NOON) == 0.0
-    assert route.resting_depth({**fresh, "enabled": False}, NOON) == 0.0
-    assert route.resting_depth(None, NOON) == 0.0
-
-
-@pytest.mark.parametrize(
-    ("kwargs", "why"),
-    [
-        (dict(last_act_at=NOON, quiet=False, addressed=False, addressed_strong=False,
-              told_silent_at=None, last_turn_at=None, lane=None, resting_depth=0.0), "refractory"),
-        (dict(last_act_at=None, quiet=True, addressed=False, addressed_strong=False,
-              told_silent_at=None, last_turn_at=None, lane=None, resting_depth=0.0),
-         "quiet_hours"),
-        (dict(last_act_at=None, quiet=False, addressed=False, addressed_strong=False,
-              told_silent_at=NOON, last_turn_at=None, lane=None, resting_depth=0.0),
-         "told_silent"),
-        (dict(last_act_at=None, quiet=False, addressed=False, addressed_strong=False,
-              told_silent_at=None, last_turn_at=NOON, lane="connection", resting_depth=0.0),
-         "in_conversation"),
-        (dict(last_act_at=None, quiet=False, addressed=False, addressed_strong=False,
-              told_silent_at=None, last_turn_at=None, lane=None, resting_depth=1.0), "resting"),
-        (dict(last_act_at=None, quiet=False, addressed=False, addressed_strong=False,
-              told_silent_at=None, last_turn_at=None, lane=None, resting_depth=0.0), None),
-    ],
-)
-def test_dampers_why(kwargs, why):
-    """[rule 135] the largest damper gets the blame, and none is None."""
-    assert route.dampers(NOON, **kwargs).why == why
-
-
-def test_five_dampers_not_four():
-    """[discrepancy 4] the design doc lists four; `resting` arrived 2026-07-07."""
-    assert set(route.Dampers().as_dict()) == {
-        "recency", "quiet", "told_silent", "conversing", "resting", "total", "why",
-    }
-
-
-# ----------------------------------------------------------------- gains
-
-
-@pytest.mark.parametrize(
-    ("drive", "lane"),
-    [("social", "connection"), ("care", "connection"), ("restless", "stimulation"),
-     ("play", "stimulation"), ("curiosity", "stimulation"), ("calm", None)],
-)
-def test_lane_of_drive(drive, lane):
-    """[rule 137] `LANE_OF_DRIVE`, and `growth` has no drive that reaches it."""
-    assert route.LANE_OF_DRIVE[drive] == lane
-    assert "growth" not in route.LANE_OF_DRIVE.values()
-
-
-@pytest.mark.parametrize(
-    ("level", "expected"),
-    [(0.0, 0.0), (0.30, 0.0), (0.80, 0.45 * 0.5), (1.0, 0.45 * 0.7)],
-)
-def test_need_gain_above_the_floor(level, expected):
-    """[rule 137] only the part of the level above 0.30 is a drive."""
-    gain, lane = route.need_gain("social", {"connection": level}, now=NOON)
-    assert gain == pytest.approx(expected)
-    assert lane == "connection"
-
-
-@pytest.mark.parametrize(
-    ("dt", "factor"),
-    [(0, 0.0), (300, 0.5), (600, 1.0), (5000, 1.0)],
-)
-def test_need_gain_ramps_after_an_act(dt, factor):
-    """[rule 137] the lane's gain recovers over `ACT_RECOVER_S` after it acted."""
-    gain, _ = route.need_gain(
-        "social", {"connection": 1.0}, now=NOON, need_acted_at={"connection": NOON - dt})
-    assert gain == pytest.approx(0.45 * 0.7 * factor)
-
-
-def test_mood_gain_is_readiness():
-    """[rule 138] `g_mood = mult * 0.50 * readiness`, and it can be negative."""
-    assert route.mood_gain(1.0) == pytest.approx(0.5)
-    assert route.mood_gain(-1.0) == pytest.approx(-0.5)
-    assert route.mood_gain(0.5, pressure_mult_mood=2.0) == pytest.approx(0.5)
-
-
-@pytest.mark.parametrize(
-    ("offered", "cls", "corroborated", "conf", "expected"),
-    [
-        (True, "situation", True, 0.5, 0.4 * 0.8 * 0.5),
-        (True, "situation", False, 0.5, 0.0),        # D2: uncorroborated and under 0.8
-        (True, "situation", False, 0.8, 0.4 * 0.8 * 0.8),
-        (False, "situation", True, 0.9, 0.0),        # not offered this tick
-        (True, "theme", True, 0.9, 0.0),             # only `situation` drives the gate
-    ],
-)
-def test_taste_gain(offered, cls, corroborated, conf, expected):
-    """[rule 139] "D2: uncorroborated recognition never drives the gate"."""
-    out = route.taste_gain(stored_charge=0.8, recognition_conf=conf, offered_this_tick=offered,
-                           concept_class=cls, corroborated=corroborated)
-    assert out == pytest.approx(expected)
-
-
 def test_quiet_clamp_re_attributes_the_trio():
     """[rule 140] "the displayed/A-B trio always sums to affect_mult"."""
-    gains = route.Gains(need=0.4, mood=0.2, taste=0.2, lane="connection")
-    clamped = route.clamp_gains(gains, quiet=True, addressed_strong=False)
+    gains = gate.Gains(need=0.4, mood=0.2, taste=0.2, lane="connection")
+    clamped = gate.clamp_gains(gains, quiet=True, addressed_strong=False)
     assert clamped.total == 0.0
     assert (clamped.need, clamped.mood, clamped.taste) == (0.0, 0.0, 0.0)
 
-    negative = route.Gains(need=0.2, mood=-0.6, taste=0.0)
-    still = route.clamp_gains(negative, quiet=True, addressed_strong=False)
+    negative = gate.Gains(need=0.2, mood=-0.6, taste=0.0)
+    still = gate.clamp_gains(negative, quiet=True, addressed_strong=False)
     assert still.total == pytest.approx(-0.4)
     assert still.need + still.mood + still.taste == pytest.approx(still.total)
 
-    lifted = route.clamp_gains(gains, quiet=True, addressed_strong=True)
+    lifted = gate.clamp_gains(gains, quiet=True, addressed_strong=True)
     assert lifted.total == pytest.approx(0.8)
-
-
-def test_two_address_flags_gate_the_same_night():
-    """[discrepancy 4] the damper lifts on `addressed`, the clamp on `addressed_strong`.
-
-    Carried as found: a plain address lifts the quiet *damper* (rule 131) while
-    the quiet *gain clamp* (rule 140) needs a strong one.
-    """
-    kwargs = dict(last_act_at=None, told_silent_at=None, last_turn_at=None, lane=None,
-                  resting_depth=0.0, addressed_strong=False)
-    assert route.dampers(NIGHT, quiet=True, addressed=True, **kwargs).quiet == 0
-    gains = route.Gains(need=0.5)
-    assert route.clamp_gains(gains, quiet=True, addressed_strong=False).total == 0.0
-
-
-# ----------------------------------------------------------------- gates
-
-
-def test_hard_gates():
-    """[rule 136] deep night, a live call, a private moment, and the feel refractory.
-
-    "the daily act cap was REMOVED per Ryan (2026-06-13: 'I don't want a cap on
-    acting')" -- there is no fifth gate.
-    """
-    assert route.gates(NIGHT, addressed_strong=False).deep_night is True
-    assert route.gates(NIGHT, addressed_strong=True).deep_night is False
-    assert route.gates(NOON, addressed_strong=False).deep_night is False
-    assert route.gates(NOON, addressed_strong=False, live_call=True).blocked == "live_call"
-    assert route.gates(NOON, addressed_strong=False, private_moment=True).blocked == (
-        "private_moment"
-    )
-    assert route.gates(NOON, addressed_strong=True, private_moment=True).blocked is None
-    assert route.gates(NOON, addressed_strong=False, last_feel_at=NOON - 44).feel_refractory
-    assert not route.gates(NOON, addressed_strong=False, last_feel_at=NOON - 46).feel_refractory
-    assert "acts_today" not in route.Gates().__dict__
-
-
-# --------------------------------------------------------------- resolve
 
 
 def test_no_drive_no_act():
@@ -347,7 +158,7 @@ def test_a_bare_act_bid_fires():
     out = route.resolve(dict(COLD), Bid(drive="social", salience=0.0, suggest="act"), ctx())
     assert out["ready"] is True
     assert out["tier"] == "act"
-    assert out["act_pressure"] == pytest.approx(route.ACT_BID)
+    assert out["act_pressure"] == pytest.approx(gate.ACT_BID)
 
 
 def test_a_just_fired_act_is_suppressed():
@@ -454,7 +265,7 @@ def test_cold_start_cannot_wake_on_the_first_tick():
     """[rule 144] "a torn/missing state file can't ... let the first present tick wake"."""
     state = route.cold_start(NOON)
     out = route.resolve(state, Bid(drive="social", salience=5.0, suggest="act"), ctx())
-    assert out["dampers"]["recency"] == route.W_RECENCY
+    assert out["dampers"]["recency"] == gate.W_RECENCY
     assert out["tier"] == "note"
     assert route.cold_start()["last_act_at"] == float("-inf")
 

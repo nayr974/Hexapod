@@ -68,6 +68,7 @@ from mind.common import (
     write_state,
 )
 
+from mind import gate as gate_engine
 from mind import mood as mood_engine
 from mind import route as route_engine
 from mind import taste as taste_engine
@@ -197,7 +198,11 @@ def taste_signal(store: Any, appraisal: Appraisal, kinds: tuple[str, ...]) -> fl
     conf = as_float(appraisal.instantiates_conf)
     if not concept or concept not in kinds:
         return 0.0
-    if conf < route_engine.TASTE_CONF_SOLO:
+    #: TASK 136 D2: the gate's own constant, from `mind/gate.py` since the
+    #: arithmetic moved there. Found by a FAILING TEST rather than by my grep: I
+    #: searched for `route.<name>` and this module aliases it as `route_engine`,
+    #: which is the "a name is searched in every spelling it takes" rule.
+    if conf < gate_engine.TASTE_CONF_SOLO:
         return 0.0
     state = read_state(store, taste_engine.STATE)
     if not state:
@@ -242,7 +247,7 @@ def context_for(
         need_acted_at=dict(need.get("acted_at") or {}),
         lane=need.get("lane"),
         last_turn_at=residents.last_turn_at(store, session_id, now),
-        resting_depth=route_engine.resting_depth(
+        resting_depth=gate_engine.resting_depth(
             rest if isinstance(rest, dict) else None, now
         ),
         taste_signal=taste_signal(store, appraisal, kinds),

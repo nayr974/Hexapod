@@ -173,6 +173,60 @@ weeks of real evidence. It also says nothing about whether any of this reads
 WELL — that is Ryan's judgement on the robot, and the bench cannot have an
 opinion about it.
 
+## 3b. D2 part 1: the move out of `route.py`
+
+**WHAT MOVED** to `mind/src/mind/gate.py`: the five dampers (`Dampers`,
+`dampers`), `resting_depth`, the gains (`Gains`, `need_gain`, `mood_gain`,
+`taste_gain`, `clamp_gains`), the hard gates (`Gates`, `gates`), the lane map and
+every constant they read — and the formula itself, lifted out of `resolve` into
+two named functions (`drive_net`, `act_probability`) so the arithmetic has a name
+and the brain's gate and the mind's router cannot drift in how they compute it.
+
+**WHAT STAYED** in `route.py`: `match_intent`, `fire_intent`, `record_bind`,
+`TOLD_SILENT_RE`, `DURABLE_STATE`, the intent store, `add_durable`, `tick`,
+`load`, `cold_start`, `feel_effect`, `apply_decision`, `Bid`, `Context`, the
+pressure (`decay_pressure`, `add_pressure` — D1 imports them too) and `resolve`
+itself, which now calls into `gate.py`. Those are the mind loop's bookkeeping and
+its entry point; the new module is the arithmetic a gate does.
+
+**WHY NOT `moment.py`, which is what the brief first said.** Checked rather than
+assumed: `mind/` imports nothing from `brain/`, and `brain/` imports `mind`. Math
+in the brain would leave `route.py` — which still runs the router whenever the
+knob is off, i.e. every box today — either importing the brain (a cycle and a
+layering inversion) or keeping its own COPY of the formula. Planning amended the
+brief; the moment's gate imports from `mind/gate.py`, so there is exactly one.
+
+**THE DISCRIMINATOR THAT THIS WAS A MOVE AND NOT A REWRITE: not one assertion
+changed.** The fifteen tests for that arithmetic were cut whole into
+`tests/rules/test_mind_gate.py`; the only edit inside them was `route.dampers` ->
+`gate.dampers`, a module reference. 55 such references were re-pointed across the
+suite and every one of the 46 tests in `test_mind_route.py` passed before a single
+test was relocated, which is the strongest form of the check — the move was
+proven green *before* the tests were moved, so the relocation could not be hiding
+a behaviour change.
+
+**AND A CALLER MY OWN GREP MISSED, found by a failing test.** I searched for
+`route.<name>` and `brain/mind_loop/route_effects.py` aliases the module as
+`route_engine`, so `route_engine.resting_depth` and
+`route_engine.TASTE_CONF_SOLO` were invisible to the search and visible to
+`test_mind_loop.py` immediately. That is CLAUDE.md's "a name is searched in every
+spelling it takes" in the shape it takes for a MODULE rather than a key, and the
+lesson is that the grep for a move must be over the aliases too — or simply that
+the whole suite is the search.
+
+### D2 part 1's gates, and the number that proves it was a move
+
+All four on a still tree (`gatesd2a`, 16:41:51Z to 17:27:06Z): lint 0
+(shadow-lint **519** files, +2 for `gate.py` and `test_mind_gate.py`), test 0,
+test-orders 0 (seeds 2084229757 / 1691242714 / 1853778301), test-clock 0
+(+30/+180/+400, the 5 known artefacts and nothing else).
+
+**`make test` read 7273 passed — byte-identical to the count before the move —
+and `test-orders` collected 7298 in 254 files against 7298 in 253.** That pair is
+the proof a reviewer should want: the same tests, one more file, nothing added and
+nothing lost. A move that changed a count would be a move that changed behaviour
+or coverage, and this one changed neither.
+
 ## 4. What is NOT here, and in what order it comes
 
 1. **D2's move**: the formula, the dampers and the hard gates out of
