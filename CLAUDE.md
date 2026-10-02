@@ -1436,6 +1436,12 @@ other worker's box; a brief names the box it is for.
   was missed and the two terms were produced by nothing in the system
   (task 46 Part Q, 01:49Z). A split is checked against the quantity it
   claims to split before it is called a mechanism.
+  And a module ALIAS is a spelling: `brain/mind_loop/route_effects.py` imports
+  `mind.route` as `route_engine`, so a search for `route.<name>` found
+  neither `route_engine.resting_depth` nor `route_engine.TASTE_CONF_SOLO`
+  when the gate math moved to `mind/gate.py` (task 136 D2, gx10-2,
+  2026-10-02; found by a failing test, not the grep); a move of a module's
+  names searches every import alias of the module too.
   And a grep for one spelling of a name is not a search for the name: on
   2026-09-24 an agent reported "no test asserts the string" after
   grepping `robot-deploy`, and the test asserted `robot_deploy.py`, one
