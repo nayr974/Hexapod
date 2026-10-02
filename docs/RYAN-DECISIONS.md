@@ -469,6 +469,17 @@ the body side (breathing and antenna sway stopped at rest, any sleep sound
 removed) is a small robot update bundled with the deferred tap tone. The brain
 box first identifies which of the three made the tick, from the record, so the
 fix is checked against the sound you heard rather than assumed.
+**Identified 2026-10-02 08:0xZ (a lead, not yet proven by your ear):** there is no
+sleep sound at all, and the breathing and sway were producing no motion in the
+stretch you were listening to (the head still for 72 minutes). What is
+happening is that the robot re-sends its held head position to the motors ten
+times a second, continuously, asleep or awake, and a motor re-latching an
+unchanged command can click. That rate has been in the code since 09-18, so it
+is not new tonight; whether you are hearing it now because the room is quieter
+or because something else changed with tonight's robot update (0.8.6) is
+still being checked. The fix is in the robot update: send a position only when
+it changes, with a slow keep-alive only if the motors need one. You judge the
+result by ear; say whether the tick is gone.
 
 ## Answered
 
