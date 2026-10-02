@@ -49,6 +49,30 @@ caps.
   instrument). **Acceptance:** zero history lines rendering a social row as
   his; every undelivered remark carries a reason; the collision TTFT reported.
 
+## Rulings 2026-10-02 23:46Z (gx10-2's questions, before a line was written)
+
+- **The spool migration is CARRY-OVER ONLY (reading a):** the agenda is new
+  storage; migration 0019 copies any unexpired spooled proposal into it with
+  its origin recorded as the spool, and the proposal spool stays untouched as
+  the inner voice's and rituals' live path (loop.py:406, 627, 660, 690, 879;
+  rituals.py:427's double-greet guard; docs/contracts/store.md:932-938 freezes
+  the three keys). The plan's "rows migrate" is withdrawn as written: a
+  replacement would change the knob-OFF path at the landing restart, which
+  "nothing speaks until armed" forbids in the sense that matters, and a
+  dual-read is two sources of truth. The contract gains one paragraph naming
+  the agenda beside the spool, never an amendment of the three-key rule.
+- **The agenda is `state` rows, not a table** (every mind faculty persists as
+  one `state` row; a table would put the item list in front of the console
+  and recall by default, against design 3.9), so the migration is
+  state-to-state.
+- The speech-hold pre-check is `not hold.held()` with the inversion named
+  (`SpeechHold.held()` is True when SHUT; `_hold.admission` is
+  `voice_admission.busy`).
+- engine.py:4551 admits a third `source` value ("social") rather than
+  passing one through; history.py's user arm and deliver.py:541's hardcoded
+  `"Ryan" if role == "user"` are the two sites that today would render the
+  robot's directive as his, both fixed and both tested through the writer.
+
 ## Rules carried
 
 Fixtures by calling the writers; sequences not predicates; each new check
