@@ -353,6 +353,21 @@ terminal line. **And it distinguishes the two silences, which is the point of it
 and **neither verdict is ever read from `systemctl show` after collection** -- the
 log is the record, read by anchored lines.
 
+**AND A RULE I BROKE IN THE ACT OF WRITING THIS SECTION.** I `git add`ed
+`bench/130/a6-resting-onset.log` and pushed it **while the mirror unit was
+rewriting it every 60 seconds** -- against my own standing constraint, *never
+git-add a file a running writer holds*. The snapshot that reached origin caught
+`ARMED` and one `WAIT` line and was stale within a minute, and leaving it tracked
+would have made the tree dirty under `bench/` at every restart check and invited a
+mid-run state into some later commit.
+
+**Untracked with `git rm --cached`, which leaves the file on disk for the writer.**
+The rule, restated so the next person does not have to rediscover it: **this file
+is committed exactly once, after the source carries `MIRROR FINAL` or
+`LOST MEASUREMENT`, with s4's reading written beside it.** Until then it is a live
+artefact and tracking it is a category error -- the repo is for what the run
+concluded, not for a tail of it taken at an arbitrary second.
+
 **What is lost if everything fails:** the `body.rest` row with `resting=true` is
 durable in the ledger and recoverable at any time. **Only the relay/policy/orient
 counters AT THAT INSTANT are unrecoverable**, because `/health` is live-only. That
