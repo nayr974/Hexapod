@@ -2287,7 +2287,14 @@ other worker's box; a brief names the box it is for.
   to a rule any such gate asserts is not landed by the box that cannot run
   it (gx10-2's wording; the reconciliation 6,736/0 against 6,738/2, two
   tzinfo tests plus two replays, is what proved the receipt blind rather
-  than wrong). And
+  than wrong). Sharper, 2026-10-02 (task 132 against 130's red clock gate):
+  a gate's green is scoped to what it can COLLECT, so two boxes with
+  different skip sets are not running the same gate, and their receipts are
+  not comparable instruments: gx10-2's `test-clock 0` was silent about the
+  replay test that was gx10-1's calendar finding, because that test skips on
+  gx10-2, the very arm its receipt named as the reason perception lands on
+  gx10-1. A receipt quoted across boxes carries its skip set, and a finding
+  on one box is not refuted by a green on the other. And
   a failing replay's `stderr[-3000:]` tail is not its cause: the tail was
   nvjpeg2k/nvtiff codec noise present on healthy runs, and the exit code (1,
   against the overlay guard's 2) was the discriminator; a truncated tail
