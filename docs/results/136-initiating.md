@@ -450,6 +450,69 @@ clock starts on an exact multiple of 86,400 so one simulated day is ONE day numb
 and no run straddles a boundary and gets two budgets. The hour arm's own epsilon
 count (2) is carried in the output under a name that says it is not the instrument.
 
+### 6b-i. The bench's gates, on the UNION, and the receipt that was voided first
+
+| Gate | Exit | What it read |
+| --- | --- | --- |
+| `make lint` | 0 | `ruff` clean; shadow-lint **520 files** |
+| `make test` | 0 | **7297 passed**, 23 skipped, 2 deselected, 1 xfailed, 387.44 s; 0 anchored `FAILED `/`ERROR `; the replay gate alone **3 skipped, 0 passed** |
+| `make test-orders` | 0 | seeds 127297865 / 478934420 / 1293749199, each **7322 collected in 255 files**, 390.0 / 389.4 / 387.5 s |
+| `make test-clock` | 0 | +30, +180, +400 days, each **"OK: the 5 known artefacts and nothing else"** |
+
+One transient `--user` unit (`gates136union`, 22:49:57Z to 23:35:25Z) on a still
+tree at `b87c506a`, cgroup confirmed outside the terminal scope, 0 dirty lines
+before and after, and **zero pytest processes on the box at the start** by an
+`argv[0]`/`argv[1]` census. Pushed as `f7fad6a2` after the final rebase, confirmed
+by `merge-base --is-ancestor HEAD origin/main` rather than by the push's exit code.
+
+**THE FIRST RECEIPT WAS VOIDED, NOT RED.** `gates136e` started on `ab63d3f3` and
+had cleared `lint` when ten code files of gx10-1's landed on origin; a receipt on a
+tree that is not the tree being pushed certifies nothing, so it was stopped through
+its unit, its log kept as `gates136e-VOID-stopped-for-the-union`, and one receipt
+taken on the union instead of two. The incoming code was the Makefile,
+`brain/body/gaze_policy.py`, `perception/tick.py`, four files under
+`deploy/model-performance-d9d10/`, and three test files; it was read as its own
+call before the rebase rather than chained with it.
+
+**Three numbers a reviewer should not misread.**
+
+* **`anchored-FAILED` reads 3 on the test-clock log and that is its EXPECTED
+  state**, not a failure: the Makefile echoes the artefact line once per offset.
+  The verdict for that gate is `tools/pytest_clock_shift.py --check`'s own line,
+  and the anchored count is the right instrument for the other three logs and the
+  wrong one here.
+* **shadow-lint stays at 520 although this commit adds a tracked `.py`**, because
+  `bench` is in ruff's `extend-exclude` and shadow-lint's population is `git
+  ls-files` minus those excludes. `bench/136/simulate_hour.py` is therefore never
+  in the gate's population; it was linted by path separately (ruff clean,
+  shadow-lint clean) rather than left unlinted because the gate cannot see it.
+* **The replay gate SKIPPED on this box, both cases**, for want of the recordings,
+  which live in gx10-1's `~/bench-archive/31/` outside the repo under the 5 MB
+  rule. This commit touches no perception code, so nothing here is landed by the
+  box that cannot run that gate -- but the skip is named, because 23 skipped
+  against 22 is not a difference anybody reads.
+
+**The count reconciliation.** 7322 collected in 255 files against D2 part 2's
+**7317 in 255**: +5 = my 3 new gate tests (the cost ladder, the availability
+penalty, the epsilon budget) and gx10-1's 2 in `test_social_gaze_policy.py` and
+`test_quiet_gate.py`. And the +1 asymmetry that looked like a missing test until it
+was chased: `make test` reports 7321 outcomes (7297 + 23 + 1 xfailed) where
+test-orders collects 7320 selected, and `-m replay` reports **3** skipped where
+`-m "not replay"` deselects **2**. Both are one **module-level** skip
+(`tests/rules/test_perception_sev.py:81`, the detector's cv2 overlay), which is
+reported in BOTH runs and is in NEITHER collection. The total is 7322 collected and
+7323 reported outcomes across the two invocations, and nothing is lost.
+
+**The final rebase used the docs-only exception** and the check was run rather than
+assumed: the four commits that arrived during the receipt touched `CLAUDE.md`,
+`docs/HANDOFF-PLANNING-SESSION.md` and `docs/RYAN-DECISIONS.md` and **no code path
+at all**, so `make lint` on the union (green) is the requirement and the three
+test gates stand. The read-dependency grep is the half worth recording: 150 lines
+under `tests/` and `tools/` name those files and **every one is a citation in prose
+or an assertion message**; zero are a read (`open`, `read_text`, a `Path`
+expression). A grep for the filename alone would have refused a route the rule
+allows, which is why gx10-1 amended the check to look for a read.
+
 ### 6c. What the bench says about the starting values, for planning and for Ryan
 
 **At the design's starting values a person in FOCUS is very nearly unreachable
