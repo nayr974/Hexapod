@@ -155,11 +155,28 @@ def openness_for(
         return rows.OPENNESS_WITHDRAWN
     if present and best_f >= rows.FOCUS_FOLLOW_F:
         return rows.OPENNESS_ENGAGED
-    #: `absorbed` is the activity reading's only effect on openness, and it is
-    #: one-way: a person deep in something makes the robot less available, and
-    #: nothing about `interruptible` can make it MORE available than `available`.
-    if interruptible_reading(interruptible) == rows.INTERRUPTIBLE_OCCUPIED:
-        return rows.OPENNESS_ABSORBED
+    #: THE `absorbed` ARM IS GONE, AND `interruptible` IS TELEMETRY (ruled
+    #: 2026-10-02 after the frames run, results 132 addendum A2). It used to read:
+    #: an `occupied` reading makes the robot `absorbed`. The measurement that
+    #: removed it is a determinism check on BYTE-IDENTICAL input -- 19 duplicated
+    #: frames, run by accident and kept on purpose -- where `interruptible`
+    #: agreed with itself **3 times out of 19**, including 1.0 against 0.0 on the
+    #: same image. `activity` agreed 14 of 19 and `people_in_frame` 17 of 19, so
+    #: the variance is this field's and not the engine's in general.
+    #:
+    #: A number whose variance is as wide as its range cannot drive a STATE: the
+    #: openness would have flipped between ticks on a room that had not changed,
+    #: and a consumer thresholding it would be thresholding noise. So the field
+    #: stays on the scene row and on the openness row as a READING, and nothing
+    #: acts on it. **The arm returns when a confirm across readings is shown to
+    #: stabilise the number on a duplicate-input arm** -- the same evidence
+    #: `activity` already has from perception's two-gist rule, which is why the
+    #: enum remains the table's input and this does not.
+    #:
+    #: `OPENNESS_ABSORBED` itself stays in the vocabulary (design 3.3's five
+    #: states): what is withdrawn is its INPUT, not the state, and a later
+    #: faculty with a stable reading can reach it without a vocabulary change.
+    del interruptible                     # read for the row, not for the state
     return rows.OPENNESS_AVAILABLE
 
 

@@ -4,7 +4,7 @@ caught  the decay is linear, not a half-life
 caught  the band edges are swapped
 caught  social.focus is written per tick, not per edge
 caught  a withdrawal is outranked by focus
-caught  an occupied activity can still read available
+caught  interruptible drives the openness again
 caught  interruptible is thresholded instead of mapped
 caught  a bool is read as a number
 caught  rest pushes a policy instead of nothing

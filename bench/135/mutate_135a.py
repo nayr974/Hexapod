@@ -67,10 +67,16 @@ M = [
   '    if withdrawn:\n        return rows.OPENNESS_WITHDRAWN',
   '    if withdrawn and best_f < rows.FOCUS_FOLLOW_F:\n        return rows.OPENNESS_WITHDRAWN',
   TM, "test_the_openness_table_is_driven_in_its_own_PRECEDENCE_ORDER"),
- ("an occupied activity can still read available", "moment",
-  '    if interruptible_reading(interruptible) == rows.INTERRUPTIBLE_OCCUPIED:',
-  '    if False:',
-  TM, "test_a_HIGH_focus_cannot_make_an_ABSORBED_person_available"),
+ # REPLACED 2026-10-02: the `absorbed` arm was REMOVED (interruptible is
+ # telemetry; it agreed with itself 3 times in 19 on identical frames). The
+ # mutant now attacks the removal itself -- putting the arm back must be caught,
+ # because an unstable number driving a state is the fault that was fixed.
+ ("interruptible drives the openness again", "moment",
+  '    del interruptible                     # read for the row, not for the state\n'
+  '    return rows.OPENNESS_AVAILABLE',
+  '    if interruptible_reading(interruptible) == rows.INTERRUPTIBLE_OCCUPIED:\n'
+  '        return rows.OPENNESS_ABSORBED\n    return rows.OPENNESS_AVAILABLE',
+  TM, "test_interruptible_DOES_NOT_MOVE_THE_OPENNESS_at_any_value"),
  ("interruptible is thresholded instead of mapped", "moment",
   '        return rows.INTERRUPTIBLE_WORDS.get(value.strip().lower(),\n'
   '                                            rows.INTERRUPTIBLE_UNKNOWN)',
@@ -132,13 +138,21 @@ M = [
   '    if episode_s is not None and episode_s >= rows.EPISODE_RUNG1_S:',
   '    if episode_s is None or episode_s >= rows.EPISODE_RUNG1_S:',
   TA, "test_an_episode_length_of_NONE_is_not_a_short_one"),
+ # ANCHORED ON THE ANSWER PATH'S OWN NEIGHBOUR: task 136 D3 added `initiate`,
+ # which repeats these two lines verbatim, and the harness's uniqueness check
+ # REFUSED the old anchors rather than patching whichever came first -- 134's
+ # lesson doing its job on the very next task.
  ("delivered is the decision, not the queued count", "bid",
+  '            rung=rung, who=who, why=kind, opening=opening.get("event"),\n'
   '            delivered=queued > 0, clients=queued,',
+  '            rung=rung, who=who, why=kind, opening=opening.get("event"),\n'
   '            delivered=True, clients=queued,',
   TA, "test_an_act_with_NO_ROBOT_CLIENT_is_undelivered_and_gets_no_outcome"),
  ("an undelivered act is scored anyway", "bid",
-  '        if queued > 0:\n            self.delivered += 1',
-  '        if True:\n            self.delivered += 1',
+  '        if queued > 0:\n            self.delivered += 1\n'
+  '            #: ONLY A DELIVERED ACT GETS AN OUTCOME',
+  '        if True:\n            self.delivered += 1\n'
+  '            #: ONLY A DELIVERED ACT GETS AN OUTCOME',
   TA, "test_an_act_with_NO_ROBOT_CLIENT_is_undelivered_and_gets_no_outcome"),
  ("an absent reading is scored NEGATIVE", "bid",
   '    if attentive_after is None:\n        return rows.OUTCOME_NEUTRAL',

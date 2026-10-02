@@ -178,8 +178,13 @@ def test_social_focus_is_written_on_a_BAND_EDGE_and_never_per_tick(store):
       "interruptible": 0.9, "present": True}, rows.OPENNESS_WITHDRAWN),
     ({"resting": False, "withdrawn": False, "best_f": 0.7,
       "interruptible": 0.9, "present": True}, rows.OPENNESS_ENGAGED),
+    #: AN `occupied` READING NO LONGER MOVES THE OPENNESS (ruled 2026-10-02,
+    #: results 132 addendum A2): `interruptible` agreed with itself 3 times in 19
+    #: on byte-identical frames, so it cannot drive a state. The expected value
+    #: here CHANGED from `absorbed` to `available`, which is the whole of the
+    #: ruling expressed as a test.
     ({"resting": False, "withdrawn": False, "best_f": 0.1,
-      "interruptible": 0.1, "present": True}, rows.OPENNESS_ABSORBED),
+      "interruptible": 0.1, "present": True}, rows.OPENNESS_AVAILABLE),
     ({"resting": False, "withdrawn": False, "best_f": 0.1,
       "interruptible": 0.9, "present": True}, rows.OPENNESS_AVAILABLE),
     ({"resting": False, "withdrawn": False, "best_f": 0.0,
@@ -193,13 +198,28 @@ def test_the_openness_table_is_driven_in_its_own_PRECEDENCE_ORDER(kwargs, expect
     assert moment_mod.openness_for(**kwargs) == expected
 
 
-def test_a_HIGH_focus_cannot_make_an_ABSORBED_person_available():
-    """One-way, as the design's table has it: `interruptible` lowers openness and
-    never raises it. The engaged arm wins on focus, so the discriminating case is
-    a LOW focus with an occupied reading."""
-    assert moment_mod.openness_for(resting=False, withdrawn=False, best_f=0.3,
-                                   interruptible=0.0, present=True) \
-        == rows.OPENNESS_ABSORBED
+def test_interruptible_DOES_NOT_MOVE_THE_OPENNESS_at_any_value():
+    """**The ruling of 2026-10-02, as a test rather than a comment.**
+
+    This test used to assert the opposite -- that an `occupied` reading makes the
+    robot `absorbed` -- and the measurement that reversed it is a determinism
+    check on byte-identical input: over 19 duplicated frames `interruptible`
+    agreed with itself **3 times**, including 1.0 against 0.0 on the same image,
+    where `activity` agreed 14 of 19 and `people_in_frame` 17 of 19 (results 132
+    addendum A2). A number whose variance is as wide as its range cannot drive a
+    state: the openness would flip between ticks on an unchanged room.
+
+    So the field is TELEMETRY -- it stays on the scene row and on the openness
+    row as a reading -- and the openness is the same whatever it says. The
+    `absorbed` STATE stays in the vocabulary; what was withdrawn is its input.
+    """
+    for value in (0.0, 0.1, 0.5, 0.9, 1.0, "low", "high", rows.UNKNOWN, None):
+        assert moment_mod.openness_for(
+            resting=False, withdrawn=False, best_f=0.3,
+            interruptible=value, present=True) == rows.OPENNESS_AVAILABLE, value
+    #: AND THE READING IS STILL COMPUTED, because the row carries it: a field
+    #: nothing acts on is not a field nobody records.
+    assert moment_mod.interruptible_reading(0.1) == rows.INTERRUPTIBLE_OCCUPIED
 
 
 @pytest.mark.parametrize(("value", "expected"), [
@@ -365,11 +385,23 @@ def test_the_task_reads_the_SCENE_and_ticks_the_moment(store):
     now = [1000.0]
     m = make(store, clock=lambda: now[0])
     task = moment_mod.MomentTask(store, m, clock=lambda: now[0])
-    _scene_row(store, interruptible=0.1)             # occupied
+    _scene_row(store, interruptible=0.1)             # an `occupied` reading
     row = task.tick()
     assert task.ticks == 1
-    assert row is not None and row["openness"] == rows.OPENNESS_ABSORBED, \
-        "the activity reading did not reach the openness"
+    #: The task reads the scene and the moment ticks; the `occupied` reading
+    #: reaches the ROW and not the state (the 2026-10-02 ruling), so what this
+    #: asserts is that the tick happened and the openness is unmoved by it.
+    assert row is not None and row["openness"] == rows.OPENNESS_AVAILABLE
+    assert set(row) == rows.MOMENT_KEYS
+    #: WHERE THE READING IS RECORDED: the `social.openness` row carries it, which
+    #: is written on a CHANGE -- here the openness moved from its boot value, so
+    #: there is one, and it holds the reading nothing acts on.
+    found = store.query("ledger", where={"source": rows.SOURCE},
+                        order="id desc", limit=5)
+    openness_rows = [r["json"] for r in found
+                     if r["json"]["event"] == rows.OPENNESS_ROW]
+    if openness_rows:
+        assert openness_rows[0]["interruptible"] == rows.INTERRUPTIBLE_OCCUPIED
 
 
 def test_the_task_answers_each_OPENING_exactly_once(store):

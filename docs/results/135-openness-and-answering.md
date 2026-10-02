@@ -140,6 +140,45 @@ rather than pinning a literal.
 The three golden replays skip here, as always, and nothing in Part A touches
 `perception/`.
 
+## 5b. `interruptible` left the openness table (2026-10-02, after the frames run)
+
+**What changed:** `openness_for`'s `absorbed` arm — "an `occupied` reading makes
+the robot absorbed" — is **removed**. The field is telemetry: it stays on the
+scene row, it stays on the `social.openness` row as a reading, and nothing acts
+on it. `OPENNESS_ABSORBED` stays in the vocabulary; what was withdrawn is its
+INPUT, so a later faculty with a stable reading reaches it without a vocabulary
+change.
+
+**The measurement that removed it** (results 132 addendum A2): gx10-1's 40 frames
+turned out to contain 19 byte-identical duplicate pairs, which made an unplanned
+determinism check on identical input. On it, `interruptible` agreed with itself
+**3 times out of 19**, including **1.0 against 0.0 on the same image**, where
+`activity` agreed 14 of 19 and `people_in_frame` 17 of 19. The variance is this
+field's, not the engine's in general.
+
+**Why that forbids it driving a STATE rather than merely weakening it:** the
+openness is a state a consumer acts on and a row written on change. At 3-of-19
+reproducibility the robot's openness would flip between ticks on a room that had
+not changed, and every flip would write a `social.openness` row — so the field
+would have manufactured both the behaviour and the evidence for it. A consumer
+thresholding it is thresholding noise.
+
+**What brings it back:** a confirm across readings shown to stabilise the number
+on a duplicate-input arm — the same evidence `activity` already has from
+perception's two-gist rule, which is exactly why the enum remains the table's
+input and this does not. Planning ruled this (option 2 of the two I put up);
+I did not take it on my own reading.
+
+The pass-through C1 was built around is unaffected and was the right shape
+anyway: because the scene carries whatever the fold carries, this ruling touched
+one function and three tests, and nothing about the row.
+
+**The audit's uniqueness check earned itself again on the same commit.** Task
+136's D3 added `initiate`, which repeats two of `answer`'s lines verbatim, and the
+harness's pre-check REFUSED two now-ambiguous anchors rather than patching
+whichever came first — 134's lesson catching a real ambiguity on the very next
+task. Re-anchored on each path's own neighbouring line: 27 mutants, 0 holes.
+
 ## 6. The ownership collision, recorded because it was nearly a merge
 
 Brief 135 Part B assigned me the brain side of 118 8.5; gx10-1 had told me twice
