@@ -118,6 +118,21 @@ hour by kind (query); hook latency p50/p95 (the store's write timing, results
 Acceptance per plan B1; no `social` row carries a text field (the row-keys
 test asserts the key sets).
 
+## B1.1: the scene reads the gist's fold (ruled 2026-10-02 08:50Z; gx10-2, after the 133 harness)
+
+Task 132's fold keys (`activity`, `interruptible`, siblings of `text` on the
+gist row; the two-gist confirm in perception) are now in the tree and the
+brain carries the constants without reading them. The scene fills its two
+`unknown` slots from the confirmed fold, by the shared constants, the row
+fixture built by calling perception's fold writer, the empty store and a row
+without the keys both rendering `unknown`, and the activity-change opening
+(design 3.2's "a finished activity", a confirmed change of the enum, window
+about 60 s) added with its sequence test. The scene's value lags the room by
+one gist cadence, about 60 s, which design 3.2 states is fine for a state. If
+the with-person frames make `interruptible` a three-level word (brief 132),
+the scene carries the word, not a number. Behind the same knob; nothing new
+is live until the knob is armed.
+
 ## Not in scope
 
 B2's enum, C1's openness, anything spoken or any head motion. Nothing here
