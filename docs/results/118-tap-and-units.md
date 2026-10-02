@@ -674,6 +674,32 @@ change does not naturally reach.
 Ten named tasks, in the order I would take them. Each carries its evidence, so
 none of them has to be re-derived from a coordination channel.
 
+**ORDER, REVISED 2026-10-02 after 8.1a: 8.5 IS FIRST, ahead of the diariser
+split.** Every abort finding of the night rests on the same missing number, and
+until it exists Ryan's testimony is the only measurement of what the robot said
+out loud. The rest of the order stands.
+
+**8.5 has two halves and two publishes:**
+
+- **(a) the body side** -- `samples_out` on the `body.speaker` ledger row, and
+  the playback figure derived from it. A **body wheel on the Pi**, by the route
+  every body version has taken (`uv build body --wheel`, scp,
+  `pip install --force-reinstall --no-deps`, the daemon's two calls, `pip show`,
+  app status and the camera's 200). Not held for Ryan's word.
+- **(b) the brain side** -- `run_aborted.speaking_audio_ms` reading the Pi's
+  count instead of the brain's own stamp, plus a reader in the console.
+
+**How it is tested, which is the part that matters here.** The test calls the
+**WRITER** -- `audio.py`'s snapshot -- and is **seen to fail with the field
+absent**, because a test written after the field exists cannot show that the row
+was ever missing it. **The untidy fixture is the one to build: an abort AFTER
+playback completed, where the old reader says 0 and the new one says the full
+length.** That is the case 8.1a could not distinguish and the only one that
+proves the fix.
+
+**The first live read is one deliberate barge during a BENCH session, never his.**
+The live session is never a bench.
+
 ### 8.1 WAITS ON RYAN: which turn did he see vanish?
 
 He reported, verbatim: *"Now I see it has removed turn 2 from the log but the
