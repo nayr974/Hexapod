@@ -2391,7 +2391,22 @@ other worker's box; a brief names the box it is for.
   2026-10-02; the 09-28 and 10-01 SIGSEGVs the same family) is a condition of
   a box whose engine holds 89 GiB of a 121 GiB pool, recorded as the box's
   and not the tree's, with MemAvailable and device-free sampled at 1 Hz
-  across the replay before any memory cause is asserted.
+  across the replay before any memory cause is asserted. And the live
+  perception log is a FILE (`perception.service:243-244`,
+  `StandardOutput=append:%h/.local/state/hexapod/log/perception.log`, 212 MB
+  and 289,017 lines on 2026-10-02), not journald: `journalctl --user -u
+  perception` returns 45 lifecycle lines and a zero for every runtime pattern,
+  a zero from a source that does not carry the data. Read from the file: 126
+  `[ERROR]` lines in three weeks, all 126 the nvtiff and nvjpeg2k extension
+  load failures at boot (formats the camera path never uses; the healthy
+  826-byte stderr baseline), 0 runtime decode failures, so the replay child's
+  CUDA condition has never once appeared on the live camera path. A by-day
+  grep for a date is ANCHORED (`^`), or a line carrying several dates counts
+  several times (2,500 against 976 true matches), and the decoder's own
+  stderr lines carry no date prefix and cannot be dated that way (256 of
+  976), a gap stated rather than smoothed; and a "clean" is not written while
+  any error line is unaccounted for (63 of 126 were, until the nvtiff half
+  was named).
   verdict line is the instrument for that log. And a `-q --tb=no` log
   names only FAILURES, so a test's name absent from it is the absence of a
   failure, never of a run: on 2026-10-01 a grep of the three clock logs for
