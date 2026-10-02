@@ -135,6 +135,9 @@ your return.
   already see is the face-tracking relay, on the whole time, which outranks
   this. What "on" buys is that asking the robot to look at you works; the
   check is that request succeeding on the record.
+  **ON since 2026-10-02 02:06:56Z** (brain restarted with the setting; the brain
+  logged "persons ON" itself). The check still owed: ask the robot to look at
+  you, and the record shows the request resolving to a bearing.
 - The embed half of the request-id check completes itself the first time you
   talk to the robot.
 - The robot's face gallery holds one enrolled person (you). The new
