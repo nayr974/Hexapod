@@ -2117,6 +2117,19 @@ other worker's box; a brief names the box it is for.
   not tighten the cap, and the mia script's derived `MEM_SERVED` arithmetic
   at `:573` diverges from the live container from that date, said in its
   comment.
+- A `file:line` FROM AN AGENT'S REPORT IS READ BEFORE IT BECOMES AN
+  INSTRUCTION: on 2026-10-02 a brief told an agent to "fix
+  check_live.py:375's `--max-num-seqs == 8`", and :375 is the mutation half
+  of a NEGATIVE fixture ("wrong seq baseline") that injects 8 and requires
+  the plan to refuse it; following the instruction would have broken the
+  qualification script and no gate would have noticed, because
+  `check_live.py` is collected by nothing (`testpaths = ["tests"]`, not a
+  `test_*.py`, no Makefile target); the agent read the line and refused
+  (gx10-1, its own account). A second-hand reading does not become a
+  directive. And the d9d10 tooling's pins (`SHA256SUMS`, `final-hashes.json`)
+  had NO generator and NO verifier anywhere in the repo, so three of five
+  were stale from 2026-09-24's lint commits and nothing said so; a pin with
+  no verifier pins nothing, and a test that checks them is a named task.
 - A commit message is read against `git show --stat` before the push,
   because a message is a claim about work and a commit can carry a
   message about work that did not happen: on 2026-09-17 an edit
