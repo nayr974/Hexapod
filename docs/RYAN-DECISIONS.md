@@ -461,6 +461,12 @@ the room-watching runs at full strength until that last moment, which is the
 "eyes closed, still looking" you saw. The built rule scales the looking down
 in step with the dimming and stops it where the eyes go dark. It is written
 and tested and waits on the brain box's publish behind the engine change.
+**Sequencing, 2026-10-02 21:5xZ:** tonight's restart carries the halving (less idle
+motion while awake) but NOT yet the sleep rule: the two edit the same block of
+code and merging them by hand under time pressure is how an arithmetic mistake
+gets in, so the sleep rule goes in the next restart after a careful merge. So
+after tonight the robot moves less while awake and still moves while falling
+asleep; that is expected, not the fix failing.
 
 ### 34. A ticking sound while the robot sleeps (your word, 2026-10-02)
 **Ryan, 2026-10-02 07:5xZ:** "has the sleeping noise changed? I'm noticing an odd
