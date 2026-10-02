@@ -420,6 +420,18 @@ setting, landed after the gaze measurement has its two hours. The cost it adds
 when someone really is there) is measured and reported to you, not assumed
 small. Nothing needed from you.
 
+### 32. The idle head is too active: halve it (your word, 2026-10-02)
+**Ryan, 2026-10-02 06:5xZ, an hour after the gaze change went on:** "I would say
+the robot is a little too active in looking around right now while idle. I
+would half the frequency of movement and speed of movement for these idle
+motions"
+**Done:** the brain box halves both for the idle room-watching: the pause
+between looks doubles (it was 4 to 10 seconds, becomes 8 to 20) and the head
+turns at half the speed, in a small landing with its own restart. The glance
+back at you while you work is left as it is for now and its rate is reported
+so you can say whether that wants halving too. This also answers the question
+I was going to ask you about how the new behaviour reads (entry 26, item 6).
+
 ## Answered
 
 ### 26. How social should the robot be? Four settings for the new autonomy design

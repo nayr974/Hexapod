@@ -52,6 +52,17 @@ after it, so a change in the robot's behaviour has one cause.
    empty input and not a dead producer, and the 305 synthetic pushes and 5
    orients had no face to find. The two hours begin at his next
    `person.enter`, taken from an ordinary working stretch and named.
+   **Ryan's eye, 2026-10-02 06:52Z, verbatim: "I would say the robot is a little too
+   active in looking around right now while idle. I would half the frequency
+   of movement and speed of movement for these idle motions". RULED: halve
+   both for Explore now, before the two-hour measure, since a measure of a
+   behaviour he has already rejected is not wanted: `EXPLORE_PERIOD_S` (4.0,
+   10.0) -> (8.0, 20.0) and `SLEW_DEG_PER_S` 35.0 -> 17.5 for synthetic
+   (explore) targets only, face-follow slew unchanged, `CHECKIN_S` unchanged
+   with its measured rate reported to him; in a worktree with the sequence
+   tests re-anchored, its own gated restart; the A1/A2 measure then runs
+   under the halved constants with the check-in acceptance rebased to the
+   new period (gaze_policy.py:89, :109).**
    RULED on order: step 3 (A3) HOLDS until A1/A2 has its two hours; step 4
    (A6) is taken out of order NOW, because its first whole night is tonight,
    its instrument (`body.rest` rows) is disjoint from A1/A2's (`social.gaze_
