@@ -160,12 +160,37 @@ lint:  ## ruff, then the shadowing lint (task 112 C.7)
 # output at all, which is indistinguishable from a sweep that never ran. Silence
 # is not success -- the rule this repo already has for a monitor's filter, in a
 # make target.
+#
+# `-m "not replay"`, AND NO SECOND `-m replay` RUN. This was the only target in
+# the tree that collected the replay gate (pyproject.toml:73: "run ALONE"),
+# where `test` and `test-orders` both split it out into an invocation of its
+# own. THE CLOCK SWEEP HAS NOTHING TO SAY ABOUT THE REPLAY: the replay child's
+# clock is the recording's file times by design (`perception/tick.py`'s
+# "THE CLOCK IS THE FILE TIMES AND NOTHING ELSE" -- `ReplayClock` is handed to
+# ingest, tick, the stages and wall, and every rule in `replay.py::assert_rules`
+# works off `row["t"]`), so the in-process shift plugin cannot reach it and
+# SHOULD NOT: shifting it would break what the replay asserts. What the sweep
+# did instead was load the real detector three more times and import the box's
+# own weather as a calendar finding -- on 2026-10-02 it went red on a GPU
+# decoder transient (`nvjpeg error #5 (allocator failure)`, one added stderr
+# line, child exited 0) caught by task 113's stderr guard, a true finding about
+# this box and nothing to do with the clock. `test` and `test-orders` already
+# run the gate alone; tripling its model loads inside a 20-minute sweep is what
+# this removes.
+#
+# `PYTHONPATH=tools:$$PYTHONPATH`, APPENDED, NEVER ASSIGNED. The bare
+# `PYTHONPATH=tools` replaced the caller's PYTHONPATH, and the venv's four
+# `.pth` files point at the LIVE tree, so from a worktree this target ran the
+# worktree's tests against /home/ryan/Repos/Hexapod's packages: every worktree
+# clock-gate result taken before 2026-10-02 is void, and a new name in a
+# worktree's diff died at collection with zero tests run, which makes the five
+# artefact failures look as if they had stopped failing.
 test-clock:  ## the whole suite at +30, +180 and +400 days (task 112 C.10)
 	@rc=0; for d in 30 180 400; do \
 	    echo "=== +$$d days ==="; \
-	    PYTEST_CLOCK_SHIFT_DAYS=$$d PYTHONPATH=tools \
+	    PYTEST_CLOCK_SHIFT_DAYS=$$d PYTHONPATH=tools:$$PYTHONPATH \
 	        $(UV) run pytest -p pytest_clock_shift -p no:warnings \
-	        --tb=no -q tests/ > /tmp/test-clock.$$d.log 2>&1; \
+	        --tb=no -q -m "not replay" tests/ > /tmp/test-clock.$$d.log 2>&1; \
 	    tail -1 /tmp/test-clock.$$d.log; \
 	    $(UV) run python tools/pytest_clock_shift.py --check \
 	        /tmp/test-clock.$$d.log || rc=1; \

@@ -1498,6 +1498,12 @@ def main(argv: list[str] | None = None) -> int:
                          f"(default: {replay_mod.EXPECT_NAME} beside the sequence)")
     ap.add_argument("--report", metavar="FILE",
                     help="with --replay: write the timeline and the assertions here")
+    ap.add_argument("--derived-dir", metavar="DIR",
+                    help="with --replay: where the replay's own derived output "
+                         "goes (its faces document, and its frame thumbnail when "
+                         f"{SNAPSHOT_ENV} is on). NEVER inside the recording: a "
+                         "recording is read-only input. Default: a per-sequence "
+                         "directory under the system temp dir")
     ap.add_argument("--no-verify", action="store_true",
                     help="with --replay: skip re-hashing the frames")
     args = ap.parse_args(argv)
@@ -1652,6 +1658,7 @@ def _replay(args: Any, config: Config, sink: LedgerSink, where: str) -> int:
     networks take and gives the same answer every time.
     """
     import pathlib
+    import tempfile
 
     from .replay import (
         RecordingWakeSink,
@@ -1678,15 +1685,30 @@ def _replay(args: Any, config: Config, sink: LedgerSink, where: str) -> int:
     fetcher = ReplayFetcher(seq, clock)
     ingest = HeadIngest(config, fetcher=fetcher, clock=clock.mono)
     wake_sink = RecordingWakeSink(LedgerWakeSink(sink))
-    # Beside the sequence, never the live path and never under bench/: a replay
-    # rebuilds `faces.json` from frames that are minutes or days old, and the
-    # document the robot polls must never be handed one of them (rules 12: the
-    # Pi turns it into a 2 s ROI hint for its own tracker).
-    faces_path = str(seq.dir / "faces-replay.json")
-    # The same argument for task 33 C.3's thumbnail: a console showing a frame
-    # from a recording made minutes ago, labelled "the camera's last frame", is
-    # the same lie in a different window. It goes beside the replay's faces.
-    frame_path = str(seq.dir / "frame-replay.jpg")
+    # NEVER THE LIVE PATH: a replay rebuilds `faces.json` from frames that are
+    # minutes or days old, and the document the robot polls must never be handed
+    # one of them (rules 12: the Pi turns it into a 2 s ROI hint for its own
+    # tracker). The same argument for task 33 C.3's thumbnail: a console showing
+    # a frame from a recording made minutes ago, labelled "the camera's last
+    # frame", is the same lie in a different window.
+    #
+    # AND NEVER INSIDE THE RECORDING EITHER, which is where both of these used
+    # to go (`seq.dir / "faces-replay.json"`, mode 0600, recreated on every run
+    # beside the recording's own manifest.jsonl and meta.json). A recording is
+    # READ-ONLY INPUT: a gate whose input its own run mutates is not re-runnable,
+    # and each run reads what the last one left. Nothing in `perception/src`
+    # reads either file -- they are write-only derived output -- so the only
+    # effect of the old path was to dirty the input. The caller names the
+    # directory (`--derived-dir`, as `--report` already works: the replay gate
+    # passes its `tmp_path`); the default is a per-sequence directory under the
+    # system temp dir, deterministic and outside the recording.
+    if args.derived_dir:
+        derived = pathlib.Path(args.derived_dir).expanduser()
+    else:
+        derived = pathlib.Path(tempfile.gettempdir()) / f"perception-replay-{seq.dir.name}"
+    derived.mkdir(parents=True, exist_ok=True)
+    faces_path = str(derived / "faces-replay.json")
+    frame_path = str(derived / "frame-replay.jpg")
 
     # `persist` is left ON and does nothing: `--replay` forces the log sink
     # (see the header), `LedgerStore` refuses a sink with no `query`, and the

@@ -170,11 +170,37 @@ def test_the_recorded_sequence_replays_clean(tmp_path, name, frames):
         pytest.skip("no uv on PATH to build the overlay with")
 
     report = tmp_path / f"{name}.json"
+    derived = tmp_path / f"{name}-derived"
+
+    # THE RECORDING IS READ-ONLY INPUT, asserted by its bytes rather than
+    # trusted to the flag. Until `--derived-dir` existed the replay wrote
+    # `faces-replay.json` at mode 0600 into the sequence directory on every run,
+    # beside these two files -- a gate that mutates its own input is not
+    # re-runnable, and each run reads what the last one left. Both sequences
+    # carry NO `faces-replay.json` today (they were moved aside and left
+    # absent), so a run that recreates one inside the recording is a visible
+    # regression and `after` below catches it by name as well as by hash.
+    watched = [seq / "manifest.jsonl", seq / "meta.json"]
+    before = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in watched}
+    listing_before = sorted(p.name for p in seq.iterdir())
+
     cmd = (["uv", "run", "--no-sync", *_overlay(), "perception-tick",
-            "--replay", str(seq), "--assert-rules", "--report", str(report)])
+            "--replay", str(seq), "--assert-rules", "--report", str(report),
+            "--derived-dir", str(derived)])
     run = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_S,
                          cwd=str(UNIT.parents[1]),
                          env={**os.environ, "PERCEPTION_MINT_CROPS": "0"})
+
+    # Before any verdict about the replay: the input it was handed is still the
+    # input it was handed. Asserted even on a failing run, because a run that
+    # exits non-zero can still have written.
+    after = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in watched}
+    assert after == before, (
+        f"the replay changed the recording at {seq}: "
+        f"{ {k: (before[k], after[k]) for k in before if before[k] != after[k]} }")
+    assert sorted(p.name for p in seq.iterdir()) == listing_before, (
+        f"the replay added or removed a file inside the recording at {seq}: "
+        f"{listing_before} -> {sorted(p.name for p in seq.iterdir())}")
 
     # The replay's own guard (task 35, `tick.py::_replay`) returns 2 and writes
     # no report when the detector ran on no fresh frame. Surface its words: it
@@ -199,6 +225,14 @@ def test_the_recorded_sequence_replays_clean(tmp_path, name, frames):
     # would notice.
     assert not verdict, verdict
     assert report.is_file(), f"no report written to {report}"
+
+    # AND THE WRITE HAPPENED, somewhere this test owns. Without this the two
+    # assertions above would pass vacuously on a run whose faces feed never
+    # wrote at all, which is the same shape as R2/R4 reading a key the room
+    # does not publish and printing a pass over an empty list.
+    assert (derived / "faces-replay.json").is_file(), (
+        f"the replay's faces document is not under {derived}; "
+        f"{sorted(p.name for p in derived.iterdir()) if derived.is_dir() else 'no such directory'}")
 
     data = json.loads(report.read_text(encoding="utf-8"))
     assert data["ticks"] > 0, data
