@@ -282,11 +282,13 @@ to a restart now and then; that is the trade you chose.
 
 ### 29. "The robot just repeated itself" (2026-10-02 02:3xZ)
 **Reported by you** with the reply pasted (a nickname joke; the words stay out
-of this file). gx10-1 is reading the last ten replies by shape to tell which of
-three it was: the same reply twice, this reply re-saying an earlier reply
-(the two-line recap of its last answer that the prompt carries since the 25th
-is the suspect), or a self-started turn restating a spoken one. The lever
-follows the cause; nothing to decide yet.
+of this file), then clarified: "responded to the same thing it already had
+just responded to, but not word for word", so two replies to one thing you
+said. gx10-1 is reading whether your one utterance became two turns (the
+second-pass transcriber, in its first real day with you, re-submitting its
+corrected text as a new turn is the suspect), or one turn ran twice, or a
+self-started turn answered the same context seconds later. The lever follows
+the cause; nothing to decide yet.
 
 ## Answered
 

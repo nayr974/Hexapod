@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-02 02:30Z: Ryan clarifies entry 29: two replies to ONE thing he said, not word for word; gx10-1 reading the user side (two turn_admitted rows for one utterance, the second pass re-submitting as a new turn as the suspect; or one turn two runs; or a presence turn after a voice turn)
+
 ## 2026-10-02 02:28Z: Ryan: "the tap sound works" (entry 20 closed) and "The robot just repeated itself" with a reply pasted (shape: a nickname joke; words kept out). gx10-1 reading the last ten assistant turns by hash and length for (a) a double reply, (b) a repeat of an earlier turn via the recap tail, or (c) a presence turn restating a voice turn; entry 29 opened
 
 ## 2026-10-02 02:27Z: 0.8.6 VERIFIED LIVE: Ryan's three taps at 02:25:53Z, :56Z, :58Z toggled unmute/mute/unmute, state.mute to the millisecond, mute_cue.played 3 for 3 changes, played 0 through the sixteen minutes from boot (the first-frame observation rule on the robot), frames_sent 30, spikes_accel 15, spikes_pose 0, pose_only_ignored 11, no phantom; suppressed_speaking 0 (not yet fired). Not established: how the tones sound to Ryan (asked; a 0.8.7 if confusable with ack), and the [LOOK:ryan] observable (no look resolved yet). Entry 20 done bar the ear
