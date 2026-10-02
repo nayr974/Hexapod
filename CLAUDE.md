@@ -2540,7 +2540,11 @@ other worker's box; a brief names the box it is for.
   assertion is task 113's stderr guard (not a rule, not the returncode); the
   child exited 0; the added stderr line names CUDA, nvjpeg, nvimgcodec or a
   primary context; the byte count, both sha16s and the added line are in the
-  receipt with MemAvailable and pressure_some_avg10 at the child's start; the
+  receipt with MemAvailable and pressure_some_avg10 at the child's start, OR
+  the kernel's NVRM lines bounded to the child's window (ruled 2026-10-02
+  20:1xZ: the NVRM line is the per-event detector and the stronger evidence,
+  since host memory was shown not to discriminate; a sampler that was not
+  running at the child's start is recorded as the gap it is); the
   re-run is recorded as a re-run and a second failure is a red gate. Anything
   else is a red gate and nothing publishes. Every such event is appended to
   `docs/results/130-phase-a-arming.md`'s flake tally with its receipt, so the
