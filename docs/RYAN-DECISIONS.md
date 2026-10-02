@@ -443,8 +443,12 @@ standing authorisation. **Verified by your own taps:** three double taps at
 written by the body to the millisecond; you unmuted yourself by tapping.
 And the phantom is cured with the condition present: 9 spikes tonight, all 9
 accelerometer-confirmed, 0 pose-only sent, 3 refused (against 1,095 pose to
-16 accel on the 28th). Entry 20's first half is done. The cue (0.8.6) is the
-remaining half.
+16 accel on the 28th). Entry 20's first half is done. **The cue is on the robot
+too (body 0.8.6, 2026-10-02 02:09Z, an 18-second app restart):** your next
+double tap plays a rising tone and unmutes (you muted yourself by tap at
+00:52Z), a second plays a falling tone and mutes. Before the swap the tap
+counters read 13 confirmed taps sent and 6 pose-only events refused since
+22:52Z, none of them a phantom.
 **Asked 2026-09-28 12:4xZ.** The tap works (entry 17) but the pose sensor reads the
 robot's own head motion, settling every twenty seconds, as a knock: 1,095 of
 1,111 spikes came from pose, 16 from the accelerometer. Three ways to fix it,
