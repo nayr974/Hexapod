@@ -480,6 +480,19 @@ or because something else changed with tonight's robot update (0.8.6) is
 still being checked. The fix is in the robot update: send a position only when
 it changes, with a slow keep-alive only if the motors need one. You judge the
 result by ear; say whether the tick is gone.
+**RETRACTED 2026-10-02 08:2xZ:** the ten-a-second figure was the robot reporting its
+position to the brain, not commands to the motors; nothing there can click.
+And "still for 72 minutes" was read off the two channels that are quiet by
+design at rest. The better candidate is the one your words already covered:
+the slow breathing motion is deliberately kept on while the robot sleeps, and
+at full depth it moves the head up and down in millimetre steps, each step a
+fresh motor command on an otherwise still robot. That is the shape of a tick.
+Also not ruled out yet: the tap-detector added tonight reads the motor
+controller a hundred times a second (never writes), and whether that costs
+anything on the motor link cannot be read from the brain box. Two counter
+readings taken 90 seconds apart while the robot sleeps settle which it is, and
+are being read now. The fix stays what you asked for: at rest, breathing and
+sway stop, so nothing moves and nothing plays.
 
 ## Answered
 
