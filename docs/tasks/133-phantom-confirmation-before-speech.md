@@ -1,0 +1,94 @@
+# Task 133: a self-started turn confirms the person before it speaks
+
+**Box:** gx10-1. **Written:** 2026-10-02T06:49Z by the planning session on
+Ryan's report. **Results:** `docs/results/133-phantom-confirmation.md`; raw
+under `bench/133/`.
+
+## Ryan's words (2026-10-02 06:4xZ, verbatim)
+
+"the robot occassionally sees phantoms and asks for names. Typically it takes
+a camera read, then determines nobody is actually in frame but asks for a
+name anyways or for the phantom to move closer. Instead of the active speech
+turns handling this, maybe the inner voice should run this same style of
+confirmation before actioning a speaking turn"
+
+## What this is
+
+A presence wake (`BRAIN_MIND_PRESENCE_WAKES`, `brain/src/brain/mind_loop/
+loop.py:140-183`, on in the live env since results 35) starts a SPEAKING turn
+on a person perception reports. When that person is a phantom (results 113:
+his own face under lighting, a wall picture, background detail; the B.3 to
+B.6 guards reduced but did not end them), the turn's model takes a camera
+read, finds nobody, and speaks anyway: it asks a name or asks the phantom to
+come closer. The confirmation is happening, in the wrong place: inside a turn
+that has already committed to speaking. Ryan's design: the confirmation runs
+in the inner voice (the non-speaking path) BEFORE a speaking turn is actioned,
+and a wake whose confirmation finds nobody produces no speech.
+
+## Part A: measure first, read-only, no restart
+
+1. The census before any count: the self-started turns' event and field
+   names in `turns`, `runs` and the ledger (the mind loop's wake rows, the
+   turn's tool calls, the camera-read tool's result shape), each name checked
+   against the writer's source before it is counted.
+2. The population: self-started turns (presence wakes) in session `reachy`
+   since the B.3 to B.6 landing (2026-09-28), by `session_id` and the wake's
+   own marker, never pooled with his turns or the bench sessions. Of those:
+   how many made a camera read; how many of those reads found no person (the
+   tool result, by its key, never its text); how many of THOSE still spoke
+   (speech_outcome spoken or cut, spoken_ms > 0); and the shape of what was
+   spoken as a count of name-asks and come-closer asks by a key or a
+   classifier over the robot's own words, never a printed transcript.
+3. The same figures for the week before the landing, so the guards' effect
+   and the residue are both numbers.
+4. For five of the residue, the per-turn sequence as kinds and times only
+   (wake, read, result, speech), so the mechanism is read: whether the model
+   speaks despite a "nobody" result, or the result arrives after the first
+   clause is already committed (the first-clause release, task 74), or the
+   read is never made. These are three different fixes and Part B does not
+   start until the record says which.
+
+## Part B: the design, built in a worktree, landed in its own restart
+
+The rule to implement, scoped by Part A's mechanism: a presence wake runs the
+confirmation in the inner voice first (a non-speaking turn or a tool-only
+step that takes the camera read and the roster as of that instant), and only
+a confirmation that finds a person actions a speaking turn; a wake whose
+confirmation finds nobody writes a ledger row (kind, the roster count, the
+read's verdict, times; no words) and ends. The speaking turn, when it runs,
+is handed the confirmation's result so it does not re-read the camera. The
+existing speech-path guard (whatever asks the name) is left in place as the
+second line, not removed.
+
+- Knob: `BRAIN_PRESENCE_CONFIRM` (allowlist form, default off in code; the
+  dataclass default is the way back); every test helper sets it from the
+  live value.
+- Tests: the sequence (wake, confirm finds nobody, no run created, the row
+  written); (wake, confirm finds a person, one speaking run, the result
+  carried into it); the untidy case (the person leaves between the confirm
+  and the turn); fixtures built by calling the writers (perception's roster
+  writer, the camera-read tool's result builder, the mind loop's wake); a
+  must-fail per guard with the mutation harness; the bare `VoiceConfig()` and
+  mind-loop config helpers checked for which branch they exercise.
+- Landing: gated brain restart after task 130's A1/A2 measure has its two
+  hours (a restart inside that window would cut the measure), or together
+  with step 3's restart if that comes first, named as such. Step line as task
+  130's; the knob from the child's environ; the first confirmation row.
+- Measure after a day: wakes, confirmations, nobody-found, speaking turns
+  that followed, name-asks spoken, against Part A's baseline; the cost, in
+  seconds from wake to first speech when a person IS there, before and after
+  (the confirmation adds a read; the number is reported, not assumed small).
+
+## Rules carried
+
+Worktree for any `brain/` or `mind/` edit on this box, `PYTHONPATH` on the
+worktree's src and `__file__` asserted; the four gates on a still tree with
+the receipt retaken on the union; `git status` clean under `brain/`, `mind/`
+and `tests/` at the restart. Rows and results carry kinds, times, counts and
+lengths, never words; the robot's own replies are classified by a key or a
+pattern and counted, never printed; `brain.log` greps return counts. The
+camera-read tool's result is read by its documented key list first. The
+autonomy design (`docs/architecture/social-autonomy-design.md` 3.4, 3.6)
+expects this confirmation to live in the moment's gate later; this task puts
+it on the wake path now and names in results where the later design absorbs
+it.

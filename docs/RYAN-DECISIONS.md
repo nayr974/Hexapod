@@ -405,6 +405,21 @@ every one of the hundred-odd since has one. The one real hole is the one you
 found tonight (a reply recorded as cut short that you heard in full), and
 that fix stays first in line on its own evidence.
 
+### 31. Phantoms: confirm the person before speaking (your design, 2026-10-02)
+**Ryan, 2026-10-02 06:4xZ:** "the robot occassionally sees phantoms and asks for
+names. Typically it takes a camera read, then determines nobody is actually in
+frame but asks for a name anyways or for the phantom to move closer. Instead of
+the active speech turns handling this, maybe the inner voice should run this
+same style of confirmation before actioning a speaking turn"
+**Done:** task 133 to the brain box: first a count of how often this happens
+since Sunday's face fixes and by which mechanism (the robot speaking despite a
+"nobody" result, or committing to its first words before the result arrives,
+or never reading the camera), then the change you describe, behind its own
+setting, landed after the gaze measurement has its two hours. The cost it adds
+(a camera read before every self-started greeting, so a slightly later hello
+when someone really is there) is measured and reported to you, not assumed
+small. Nothing needed from you.
+
 ## Answered
 
 ### 26. How social should the robot be? Four settings for the new autonomy design
