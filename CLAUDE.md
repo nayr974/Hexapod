@@ -1049,6 +1049,16 @@ other worker's box; a brief names the box it is for.
   not touch; 1 anchored FAILED when missed) and `uv.lock`, which regenerates
   itself on the first `uv run` and arrives dirty in the next tree if left out
   of the commit.
+  The redundancy-or-depth discriminator held three times (132's `^` with
+  re.match kept and named; B1.1's `.get` default with a None coalesce
+  removed; 135's `answerable` kind check beside `rung_for`'s removed): a
+  harness checks anchor uniqueness before it runs. And a per-person LEVEL
+  persisted as a number is a trap in three directions on restart: the row's
+  value is already decayed as of its own stamp (re-decaying it halved 0.5 to
+  0.25), a remaining-seconds field anchored without the wall gap EXTENDS a
+  withdrawal, and a change comparison on a rounded continuous value writes a
+  row a second; age by the row's wall stamp, subtract the gap from every
+  remainder, compare on the discrete band (task 135, gx10-2, 2026-10-02).
   And a mutant that keeps the file's LENGTH and lands in the same second as
   the previous restore runs the PREVIOUS compile, because CPython validates
   a `.pyc` on source mtime in whole seconds and source size; `<=` to `>=`
