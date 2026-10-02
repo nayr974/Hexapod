@@ -958,6 +958,28 @@ class Config:
     #: the window closes), built by the same method as the connect push. OFF in
     #: code: a body then hears the mood only when it connects, as before.
     mood_on_change: bool = False
+    #: **RYAN, 2026-10-01: "Looking at people can go on."**
+    #: (`docs/RYAN-DECISIONS.md` entry 16.) `BRAIN_LOOK_AT_PERSONS=1` lets a
+    #: `[LOOK:<name>]` in a reply resolve a PERSON's bearing and turn the head
+    #: to them; the name is `brain.body.look.LOOK_AT_PERSONS_ENV`, named beside
+    #: the code that obeys it and read here, which is how
+    #: `PERCEPTION_SEV_MOTIONFIRE_GRACE_S` is done.
+    #:
+    #: OFF IN CODE, and the default is the fail-safe rather than a preference:
+    #: results 36 G.5 item 2 found that the Pi's `_handle_look` falls THROUGH
+    #: to its own wide-attention selector on `found: false`, so an answer from
+    #: the brain replaces a closed loop with an open one
+    #: (`look_yaw_with_hold(yaw_deg, 0.5, 2.5)`: 3 s, no lock, no re-acquire).
+    #: Ryan overrode that, not refuted it. A brain whose env file is missing or
+    #: predates this line looks at no one, and the way back from the ruling is
+    #: removing one env line and restarting.
+    #:
+    #: It is passed to `look.look_at_tap` at construction in `start()`. That
+    #: line carried NO `persons=` at all until today, so the tap silently took
+    #: the module default and no amount of config could have moved it;
+    #: `tests/rules/test_body_look_at.py` section 8 is the pin for the keyword
+    #: itself, not only for its value.
+    look_at_persons: bool = False
     #: The document both sides name. Read here with perception's own env name,
     #: exactly as `PERCEPTION_FACES_PATH` is read by the console route, so
     #: there is one path and not two. `None` takes
@@ -1224,6 +1246,7 @@ class Config:
             gaze_relay=_flag(get("BRAIN_GAZE_RELAY"), True),
             gaze_policy=_flag(get("BRAIN_GAZE_POLICY"), False),
             mood_on_change=_flag(get("BRAIN_MOOD_ON_CHANGE"), False),
+            look_at_persons=_flag(get("BRAIN_LOOK_AT_PERSONS"), False),
             gaze_path=get("PERCEPTION_GAZE_PATH") or None,
             max_tokens=int(get("BRAIN_MAX_TOKENS", "512")),
             thinking=_flag(get("BRAIN_THINKING"), DEFAULT_THINKING),
@@ -1927,9 +1950,19 @@ class Brain:
         # the same reason the console tap is: the engine binds the callable it
         # is given at construction. It strips nothing -- the tag stays in the
         # delta text for the deployed app's own parser (`brain/body/look.py`).
+        #
+        # `persons=` IS PASSED EXPLICITLY, and that is today's fix: this line
+        # took no `persons=` at all, so the tap fell to `look.LOOK_AT_PERSONS`
+        # and Ryan's ruling of 2026-10-01 could not have reached the robot
+        # however the env was written. The default in code stays False; the
+        # config is what moves it (`Config.look_at_persons`).
         self.look_at = body_look.look_at_tap(
-            self.store, console_frame_tap(self.events, self.hub.broadcast)
+            self.store, console_frame_tap(self.events, self.hub.broadcast),
+            persons=cfg.look_at_persons,
         )
+        log.info("look_at: tap installed; persons %s (%s)",
+                 "ON" if cfg.look_at_persons else "off",
+                 body_look.LOOK_AT_PERSONS_ENV)
         # TASK 39 PART F.2: the two sounds that are not speech, given their
         # caller. `v2.build_sfx` has existed since Part A.3 with NO caller in
         # `brain/src/brain`, and the body's `sfx.played` has read 0 for the

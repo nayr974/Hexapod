@@ -46,7 +46,7 @@ WHAT IT DOES NOT CHANGE, AND THIS IS THE CONSTRAINT
   reply ("a reimplementation of the body must still ignore unknown types",
   v1 section 4). The shell acts on it; the old app does not notice it.
 
-THE PERSON BRANCH STAYS OFF, AND IT IS OFF TWICE
+THE PERSON BRANCH IS OFF IN CODE, AND WAS OFF TWICE
 
   `object_bearing`'s person branch (task 35 Part H) is off by its own flag
   `PERCEPTION_OBJECT_BEARING_PERSONS`, and this route passes `persons=False`
@@ -61,6 +61,16 @@ THE PERSON BRANCH STAYS OFF, AND IT IS OFF TWICE
   "made against the real motion code"; the flag flips only if that answer
   makes it safe. `LOOK_AT_PERSONS` here is the second half of the same switch
   so that flipping one does not silently flip the route.
+
+  **RYAN, 2026-10-01: "Looking at people can go on."**
+  (`docs/RYAN-DECISIONS.md` entry 16.) The measurement above is not retracted
+  -- the fall-through is still what an answer replaces -- it is OVERRULED, by
+  the person whose robot it is, and it goes on at a restart. The default in code
+  stays `False` so that the fail-safe is the old behaviour; the ruling is
+  carried by `LOOK_AT_PERSONS_ENV` in the brain's env file, read by
+  `brain/app.py` and passed in here. Part D.4's "decided against the real
+  motion code" is now a thing to WATCH rather than a gate to pass: if the open
+  loop misbehaves on a person, the way back is removing one env line.
 
 THE CONFIDENCE FLOOR IS THE PI'S OWN
 
@@ -103,9 +113,44 @@ LOOK_HOLD_MS = 2500
 #: module already uses, so a second spelling of the number cannot drift from it.
 #: `max_age_s=None` below means "the route's constant".
 
-#: Task 35 Part H's person branch, off here as well as behind its own flag.
-#: See the module docstring; flipping this is task 38 Part D.4's decision.
+#: Task 35 Part H's person branch. **THE CODE DEFAULT STAYS FALSE** and it is
+#: the fail-safe: a brain whose env file is missing, truncated or not yet
+#: written looks at no one, which is the state results 36 G.5 item 2 argued for
+#: (see the module docstring). Ryan's ruling of 2026-10-01 turns it on at the
+#: box, not here -- the knob below is how, and this line is what the knob
+#: overrides.
 LOOK_AT_PERSONS = False
+
+#: THE SETTING, named here with the code that obeys it and read by the CALLER
+#: -- exactly as `sev.MOTIONFIRE_GRACE_ENV` is named in the module it governs
+#: and read by `tick.build_stages`. This module does NOT touch `os.environ`:
+#: `brain/app.py` reads it into `Config.look_at_persons` with the same `_flag`
+#: every other brain env flag goes through, and passes it to `look_at_tap` at
+#: construction. One name, one reader, and a config line rather than a code
+#: edit (results 42 Part D's finding).
+#:
+#: THIS IS NOT `PERCEPTION_OBJECT_BEARING_PERSONS`, AND BOTH LIVE IN
+#: `brain.env`. That one is `perception_views.OBJECT_BEARING_PERSONS`, read at
+#: MODULE IMPORT by the brain's own process -- its comment
+#: (`brain/console/perception_views.py:1325-1358`) says in terms that despite
+#: the prefix it belongs in `~/.config/hexapod/brain.env` and NOT in
+#: `perception.env`, "and the wrong-file mistake is the silent one". So this is
+#: two gates in one file, not two files.
+#:
+#: THEY GATE DIFFERENT THINGS AND DO NOT HAVE TO AGREE. `object_bearing` does
+#: `people_enabled = OBJECT_BEARING_PERSONS if persons is None else
+#: bool(persons)` (same file, `:1721`), and `look_at_for` ALWAYS passes
+#: `persons=` explicitly -- never `None` -- so this knob alone decides what the
+#: robot's `[LOOK:<name>]` resolves. The other one only sets the default for
+#: the console route's own callers.
+#:
+#: AND THE TWO VOCABULARIES DIFFER. `app._flag` here is a denylist: anything
+#: that is not `0`, `false`, `off`, `no` or empty is ON. `OBJECT_BEARING_PERSONS`
+#: is an allowlist: only `1`, `true`, `yes`, `on`. `=maybe` turns this one ON
+#: and that one OFF. Not reconciled here, because changing either vocabulary
+#: changes every flag that shares it; recorded so the next reader of one line
+#: does not infer the other.
+LOOK_AT_PERSONS_ENV = "BRAIN_LOOK_AT_PERSONS"
 
 #: How many live runs' reply text the tap holds at once, and how much of each.
 #: A bound, not a tuning: a run whose terminal never arrives must not grow a
@@ -373,6 +418,7 @@ def look_at_tap(
 
 __all__ = [
     "LOOK_AT_PERSONS",
+    "LOOK_AT_PERSONS_ENV",
     "LOOK_HOLD_MS",
     "LOOK_LABEL",
     "LOOK_MIN_BEARING_CONF",

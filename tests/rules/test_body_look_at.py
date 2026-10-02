@@ -31,6 +31,7 @@ import pytest
 from brain.body import v2
 from brain.body.look import (
     LOOK_AT_PERSONS,
+    LOOK_AT_PERSONS_ENV,
     LOOK_HOLD_MS,
     LOOK_MIN_BEARING_CONF,
     LookAtTap,
@@ -185,15 +186,35 @@ def test_the_pis_own_confidence_floor_is_applied(store):
     assert look_at_for(store, "lamp", min_conf=0.0) is not None
 
 
-def test_the_person_branch_is_off_and_is_seen_to_be_the_thing_that_is_off(store):
-    """Task 35 Part H stays off, and the test shows the switch, not the silence.
+def test_the_person_branch_is_off_in_code_and_is_seen_to_be_the_thing_that_is_off(
+    store,
+):
+    """The code default is False, and the test shows the switch, not the silence.
+
+    THE REASON IT WAS OFF, WHICH IS NOT RETRACTED. Results 36 G.5 item 2:
+    `core_tools._handle_look` FALLS THROUGH to the Pi's own wide-attention
+    selector on `found: false`, and that client is live -- 142,262
+    `faces.json` pulls, 141,343 found, in one day on 2026-09-13. An answer
+    from the brain STOPS that fall-through and replaces a closed loop with an
+    open one (`look_yaw_with_hold(yaw_deg, 0.5, 2.5)`: 3 s, no lock, no
+    re-acquire). Task 38 Part D.4 held the flag until that was "decided
+    against the real motion code".
+
+    **RYAN, 2026-10-01: "Looking at people can go on."**
+    (`docs/RYAN-DECISIONS.md` entry 16.) That decision is OVERRIDDEN, by the
+    person whose robot it is, and it is overridden rather than refuted: the
+    open loop is still what a person look costs, and the way back is removing
+    one env line. So what is pinned here changed shape. It is no longer "the
+    branch is off"; it is **"the branch is off IN CODE"** -- the fail-safe a
+    brain with no env file falls to -- and the knob is what turns it on. The
+    knob has its own section below, driven rather than asserted on a constant,
+    because the fault this file did not catch was that `brain/app.py` built
+    the tap with no `persons=` at all.
 
     An assertion that `[LOOK:Ryan]` resolves to nothing proves nothing on its
-    own -- a broken resolver would pass it. So the same call is made with the
-    branch ON, where it answers `kind: person`, and OFF, where it answers
-    nothing. The reason it is off is results 36 G.5 item 2: the Pi falls
-    through to its own selector on `found: false` and that client is live, so
-    an answer would replace a closed loop with an open one.
+    own -- a broken resolver would pass it -- so the same call is made with
+    the branch ON, where it answers `kind: person`, and OFF, where it answers
+    nothing.
     """
     assert LOOK_AT_PERSONS is False
     assert look_at_for(store, "Ryan", persons=False) is None
@@ -694,3 +715,121 @@ def test_the_route_stops_answering_past_the_hour_which_is_a_REMOVAL(store):
     assert answer["found"] is False, (
         "an object 75 minutes old is past the stated hour and must no longer "
         "be answered, to the Pi as well as to the brain")
+
+
+# =====================================================================
+# 8. 2026-10-01: the knob Ryan's ruling is carried by
+# =====================================================================
+
+
+def _cfg(**env):
+    """A `Config` built the way the running brain builds its own.
+
+    `Config.from_env` with an explicit dict reads NOTHING from `os.environ`
+    (`env = dict(env if env is not None else os.environ)`), so these cases are
+    hermetic on a box whose own `brain.env` may have the knob either way.
+    """
+    from brain.app import Config
+
+    return Config.from_env(dict(env))
+
+
+def test_the_knob_is_off_in_code_and_the_env_name_has_one_spelling():
+    """The default is the fail-safe, and the name is not written twice.
+
+    A brain with no env file, a truncated one, or one written before this
+    knob existed looks at no one. That is `LOOK_AT_PERSONS` and it is also
+    `Config.look_at_persons`, and the two must agree or the "default" depends
+    on which door you came in by.
+    """
+    assert LOOK_AT_PERSONS_ENV == "BRAIN_LOOK_AT_PERSONS"
+    assert _cfg().look_at_persons is LOOK_AT_PERSONS is False
+    # and the module's own name is the one the config reads, not a copy of it
+    import inspect
+
+    from brain.app import Config
+
+    assert LOOK_AT_PERSONS_ENV in inspect.getsource(Config.from_env)
+
+
+def test_what_the_knob_accepts_is_the_brains_own_flag_reader():
+    """`app._flag`: absent -> the default; "", "0", "false", "off", "no" ->
+    off; anything else -> on, case and surrounding space ignored.
+
+    The EMPTY STRING is off and not the default, which is the one reading a
+    caller is likely to get wrong: `BRAIN_LOOK_AT_PERSONS=` in the env file is
+    OFF, the same as `=0`. Every other brain flag has that semantic and this
+    one is not allowed to invent a second.
+    """
+    for raw in ("1", "true", "TRUE", "on", " yes ", "Y"):
+        assert _cfg(BRAIN_LOOK_AT_PERSONS=raw).look_at_persons is True, raw
+    for raw in ("0", "false", "OFF", "no", "", "   "):
+        assert _cfg(BRAIN_LOOK_AT_PERSONS=raw).look_at_persons is False, raw
+    assert _cfg().look_at_persons is False, "absent is the code default"
+
+
+def test_the_brain_passes_the_knob_to_the_tap_at_construction():
+    """**THE BUG THIS SECTION EXISTS FOR.** `Brain.start` built the tap with no
+    `persons=` keyword at all, so the knob could have been added to `Config`,
+    read from the env, and printed on the boot line -- and the tap would still
+    have taken `look.LOOK_AT_PERSONS` and looked at no one. A test that patched the
+    constant would have passed throughout.
+
+    Asserted over the source, for `test_the_call_site_does_no_geometry_of_its_own`'s
+    reason and named as weaker: `Brain.start()` cannot be driven here -- it
+    opens the store, builds the gateway and spends `/tokenize` POSTs on the
+    live engine (`tests/test_prefix_warm.py:841` says the same of the same
+    method). What CAN be checked is the structure of the one call, and the
+    test below drives the behaviour that call hands over.
+    """
+    import ast
+    import inspect
+    import textwrap
+
+    from brain.app import Brain
+
+    tree = ast.parse(textwrap.dedent(inspect.getsource(Brain.start)))
+    calls = [n for n in ast.walk(tree)
+             if isinstance(n, ast.Call)
+             and ast.unparse(n.func).endswith("look_at_tap")]
+    assert len(calls) == 1, f"{len(calls)} look_at_tap call sites in Brain.start"
+    kwargs = {k.arg: ast.unparse(k.value) for k in calls[0].keywords if k.arg}
+    assert "persons" in kwargs, (
+        "Brain.start builds the look tap with no `persons=`, so the tap takes "
+        "look.LOOK_AT_PERSONS whatever the env says and Ryan's ruling of "
+        "2026-10-01 cannot reach the robot")
+    assert kwargs["persons"] == "cfg.look_at_persons", kwargs["persons"]
+
+
+def test_the_knob_on_resolves_a_person_and_off_does_not(store):
+    """The effect, driven end to end: an env dict in, a `look_at` frame out.
+
+    The tap is built here exactly as `Brain.start` builds it -- the keyword
+    above, from a `Config` the env dict produced -- and a real `[LOOK:Ryan]`
+    delta is pushed through it against the real resolver and the real store.
+    The test above is what holds this construction and `Brain.start`'s
+    together; neither half is sufficient alone.
+    """
+    from brain.body.look import look_at_tap
+
+    sent = {}
+    for raw, expected in (("1", True), ("0", False), (None, False)):
+        env = {} if raw is None else {LOOK_AT_PERSONS_ENV: raw}
+        cfg = _cfg(**env)
+        down = _Downstream()
+        tap = look_at_tap(store, down, persons=cfg.look_at_persons)
+        tap("reachy", _delta("rk", 0, "Hello. [LOOK:Ryan] Good to see you."))
+        looks = down.of("look_at")
+        assert tap.asks == 1, raw
+        assert bool(looks) is expected, (raw, looks)
+        sent[raw] = looks
+
+    on = sent["1"][0]
+    assert on["kind"] == "person" and on["label"] == "Ryan"
+    _valid(on)
+    # the person's own bearing, not a second derivation of it
+    assert on["yaw_deg"] == pv.object_bearing(store, "Ryan", persons=True)["yaw_deg"]
+    # and OFF is the brain declining to ask, not the resolver failing: the same
+    # ref answers the instant the knob is on
+    assert sent["0"] == [] and sent[None] == []
+
