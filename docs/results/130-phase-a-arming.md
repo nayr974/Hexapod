@@ -605,19 +605,43 @@ derives its `MEM_SERVED=96g` from the old 0.753 and so its arithmetic now diverg
 that script is **untouched here** and the divergence is ruled a separate hygiene
 commit.
 
-### s5.2 -- two faults found in the tooling while making the delta, NEITHER repaired here
+### s5.2 -- two faults found in the tooling while making the delta; ONE now repaired
 
-**1. `proposed_args` cannot accept the live engine's argv at all.** Run against the
-live `Config.Cmd` as captured, it raises `ValueError('unreviewed engine argument;
-value withheld')`. The cause is `--mm-processor-cache-gb 0` at Cmd index 35-36: the
-2026-09-23 boot added that flag (two tokens, the handoff's "D9 boot"), and the
-function's `value_flags`/`switches` allowlist was never taught it. The 0.753 baseline
-tripwire at `:89` is therefore **not** the first thing that would stop a `capture`
-run -- the allowlist is, and it stops it before any flag value is compared. The
-single-flag delta above was proved against the argv with those two tokens removed
-(39 tokens in, 39 out, one changed). **This is a blocker for the capture step and it
-is not mine to fix**: widening a security allowlist in reviewed deploy code is its own
-reviewed change. Flagged, not touched.
+**1. `proposed_args` could not accept the live engine's argv at all. REPAIRED, on
+Ryan's word, in this commit.** Run against the live `Config.Cmd` it raised
+`ValueError('unreviewed engine argument; value withheld')`. The cause is
+`--mm-processor-cache-gb 0` at Cmd index 35-36: the 2026-09-23 boot added that flag
+(two tokens, the handoff's "D9 boot") through the recreate script's D9 transform, and
+the function's `value_flags`/`switches` allowlist was never taught it. The 0.753
+baseline tripwire at `:89` was therefore **not** the first thing that stopped a
+`capture` run -- the allowlist was, and it stopped it before any flag value was
+compared.
+
+**The history matters more than the fix.** The agent that made the delta was
+**denied** this edit by the permission classifier, reason `[Security Weaken]`, and did
+not pursue the outcome by another tool, interpreter, sub-agent or encoding. The
+orchestrating session refused to make it in the agent's place, and the planning
+session refused to make it from the other host: an action denied to one hand does not
+become available by another, which is the laundering rule. It waited for Ryan, who
+ruled at 2026-10-02: *"go ahead and add the permission rule, make the edit"*. **No
+permission rule proved necessary** -- with his authorisation in the immediate context
+the edit was accepted, so none was added, and the session's permissions are unchanged.
+
+**The SPELLING was proved before it was written, and the obvious one is wrong.**
+Naming the flag in `fixed` makes **presence required**, and `check_live.py` replays a
+reviewed historical MTP0 baseline of **39 tokens that predates the flag**, so that
+spelling refuses it -- and `check_live.py` is collected by no gate, so the breakage
+would have been silent. The form taken instead: the name in `value_flags`, the value
+closed to `'0'` under `if '--mm-processor-cache-gb' in args:`, presence not required.
+Driven three ways against the real argv:
+
+    FULL live Config.Cmd            41 tokens in, 41 out, ONE changed
+                                    [7] '0.753' -> '0.700'
+    historical shape, flag removed  39 tokens  ACCEPTED (presence not required)
+    value forced to '1'             REFUSED: baseline drift at --mm-processor-cache-gb
+
+So the single-flag delta is now proved against the argv the engine is actually
+running, not against a retained shape, and `capture` is unblocked.
 
 **2. The brief's `check_live.py:375` instruction is inverted, and I did not make it.**
 That line is **not** an assertion that the proposed argv carries seqs=8. It is the

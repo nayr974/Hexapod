@@ -93,9 +93,23 @@ def proposed_args(args):
          'required logging flags absent')
     need(not any('speculative' in a for a in args), 'baseline must have MTP off')
     # Do not accidentally persist API credentials or unrelated unreviewed flags.
+    # `--mm-processor-cache-gb` is the LIVE engine's own reviewed argument: the
+    # 2026-09-23 boot added it through the recreate script's D9 transform
+    # (deploy/qwen38-mia-recreate.sh) and the results that reviewed that boot
+    # carry it. This allowlist exists to refuse UNREVIEWED arguments, so
+    # refusing the engine's own is the allowlist failing its purpose rather
+    # than serving it: before this line `proposed_args` raised on the live
+    # argv at the walk, before any flag VALUE was compared, so no capture of
+    # the running container could succeed at all (task 130, entry 37).
+    # Its value is closed to '0' below. PRESENCE IS NOT REQUIRED and must not
+    # be, which is why the name is here and not in `fixed` above: check_live.py
+    # replays a reviewed historical MTP0 baseline of 39 tokens that PREDATES
+    # this flag, and requiring presence would refuse it. check_live.py is
+    # collected by no gate, so that breakage would have been silent.
     value_flags = set(fixed) | {'--compilation-config', '--tensor-parallel-size',
         '--load-format', '--safetensors-load-strategy', '--reasoning-parser',
-        '--tool-call-parser', '--distributed-executor-backend'}
+        '--tool-call-parser', '--distributed-executor-backend',
+        '--mm-processor-cache-gb'}
     switches = {'--enable-log-requests', '--enable-prompt-tokens-details',
                 '--enable-chunked-prefill', '--enable-auto-tool-choice'}
     i = 1
@@ -113,6 +127,11 @@ def proposed_args(args):
     comp = json.loads(args[ci])
     need(comp == {'mode': 0, 'cudagraph_mode': 'FULL_DECODE_ONLY',
                   'cudagraph_capture_sizes': [1, 2, 3, 4]}, 'baseline capture config drift')
+    # Closed to '0' when present, and only when present: see the note on
+    # `value_flags` above for why presence is not required.
+    if '--mm-processor-cache-gb' in args:
+        need(args[flag(args, '--mm-processor-cache-gb')] == '0',
+             'baseline drift at --mm-processor-cache-gb')
     # THE REVIEWED SINGLE-FLAG DELTA, and it is the only mutation in this function.
     # Replay subprocesses segfault acquiring a CUDA primary context; the kernel logs
     # NVRM NV_ERR_NO_MEMORY from kgrctxAllocMainCtxBuffer, correlated 7 events for 7,
