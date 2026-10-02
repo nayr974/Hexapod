@@ -780,6 +780,34 @@ gap before.
 overlapping pair in a ten-turn window, so fifteen clean comparisons do not
 separate "fixed" from "did not recur". Same shape as 6.1's ninety seconds.
 
+**ANSWERED at ten turns, 2026-10-02 03:13 — and now it can be called good.**
+Ten assistant turns since the knob, 02:51:10 to 03:13:40:
+
+    45 pair comparisons        0 cross-turn sentence overlap
+    self-repetition            0 replies
+    BEFORE, matched window     1 pair -- 7969 & 7971, 3 of 3/7 shared, 25.6 s gap
+
+**With the boundary stated, because zero-in-45 is also consistent with a quiet
+hour.** What makes it more than that is the SHAPE of the before case: 7971
+contained **all three** of 7969's sentences while answering a question that
+shared **zero words** with 7969's. That is a whole reply re-said, not a
+near-miss that regression to the mean explains away, and nothing of that shape
+appears in forty-five comparisons. **Good enough to close; not good enough to
+stop looking at.**
+
+**The outcome distribution across those ten is the number to carry into 8.5:**
+`spoken` 8, **`cut` 1, NULL 1**. Two of ten replies did not complete normally on
+an evening when nothing was wrong with the engines and he was simply talking --
+a **20% rate**, not an edge case. The `cut` one (7986) spoke 12,190 ms and
+stopped; the NULL one (7992) has 401 chars and no outcome sixteen minutes later.
+Neither says what reached the room.
+
+**And a trap found by making this read twice: a turn read MID-RUN reports an
+outcome it does not have yet.** I earlier counted 7988 as NULL; it is `spoken`,
+19,270 ms, and the outcome landed after my first read. **So the NULL population
+needs a settle before it is counted**, or an in-flight reply is indicted for a
+fault that is only a race with the reader.
+
 ### 8.7 One shared redaction helper, by key name
 
 **Three text crossings in one night, all mine, all the same cause: I rebuilt the
