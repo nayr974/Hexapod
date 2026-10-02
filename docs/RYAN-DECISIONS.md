@@ -543,6 +543,9 @@ never go into it. The commands for your laptop (route 2) were given in chat;
 the speech box verifies every file's hash on arrival and deletes them when
 the run ends, and the copy on your laptop is removed after. Entry 36 is
 confirmed by your word ("The engine change is fine").
+**Done 2026-10-02 17:5xZ:** you copied the forty frames; every frame's hash checked
+on the speech box (the one mismatch was the hash list hashing its own empty
+self, not a frame). The speech box runs its pass now. Entry 35 closed.
 
 ### 36. Publish the halving past a test the box cannot reliably run? (2026-10-02)
 **Asked 2026-10-02 11:3xZ.** The idle-head halving, the sleep rule, the
