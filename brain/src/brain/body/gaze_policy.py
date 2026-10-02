@@ -18,9 +18,11 @@ THIS module, frame by frame, what to do:
     (today's relay);
   * `Glance(who, dwell_s, then)`: the face for `dwell_s`, then `then` (or the
     policy before it);
-  * `Explore(...)`: its own targets around the room at a slew limit, with a
-    check-in: the face passed through for `checkin_dwell_s` every
-    `checkin_s` while a face is present;
+  * `Explore(...)`: its own targets around the room at a slew limit (a new
+    goal every `EXPLORE_PERIOD_S`, moving at `SLEW_DEG_PER_S`; both are half
+    what first went live -- see `SLEW_DEG_PER_S`), with a check-in: the face
+    passed through for `checkin_dwell_s` every `checkin_s` while a face is
+    present;
   * `Away(who)`: explore targets that avoid `who`'s last bearing; `who`'s
     frames dropped;
   * `Orient(yaw, ttl_s, then)`: one target at a bearing for `ttl_s`, then
@@ -83,10 +85,24 @@ YAW_MAX_DEG = 60.0
 #: The pitch band an explore target is drawn from: a little down to a little
 #: up, so the room is scanned at the height things and people are.
 PITCH_RANGE_DEG = (-6.0, 10.0)
-#: `idle.py`'s `REFRESH_SLEW_DEG_PER_S`: how fast a synthetic target moves.
-#: The relay steps it toward the goal at this rate rather than jumping, so
-#: the body's springs see a moving target and not a 60-degree step.
-SLEW_DEG_PER_S = 35.0
+#: How fast an EXPLORE (or `Away`) target moves: HALF `idle.py`'s
+#: `REFRESH_SLEW_DEG_PER_S` (35 deg/s), which is where this started. The relay
+#: steps the target toward the goal at this rate rather than jumping, so the
+#: body's springs see a moving target and not a 60-degree step.
+#:
+#: WHY HALF. Ryan watched an hour of live `Explore` (`BRAIN_GAZE_POLICY=1`
+#: from 05:49:42Z) and rejected the rendering on 2026-10-02: "I would say the
+#: robot is a little too active in looking around right now while idle. I
+#: would half the frequency of movement and speed of movement for these idle
+#: motions". This is the SPEED half; `EXPLORE_PERIOD_S` is the frequency half.
+SLEW_DEG_PER_S = 17.5
+#: `Orient` keeps the body's original 35 deg/s, and this is the one place the
+#: two differ. An orient is a REFLEX toward a sound, not an idle motion: it is
+#: not what Ryan was watching, and halving it would break it arithmetically.
+#: `orient.py`'s `ORIENT_TTL_S` is 3.0 s and its reach is +-`YAW_MAX_DEG`
+#: (60 deg), so 60 deg takes 1.71 s at 35 deg/s and 3.43 s at 17.5 -- the head
+#: would be handed back before it ever arrived at the bearing it turned for.
+ORIENT_SLEW_DEG_PER_S = 35.0
 #: The longest step the slew takes in one call; a stalled loop must not turn
 #: into one large jump (`idle.py`'s `REFRESH_SLEW_DT_MAX_S`).
 SLEW_DT_MAX_S = 0.2
@@ -104,9 +120,12 @@ AWAY_CLEAR_DEG = 35.0
 #: +-120 deg, of which the reachable ones are used.
 N_BUCKETS = 12
 BUCKET_RANGE_DEG = 120.0
-#: The design's "available" rendering (3.3): a new explore goal every 4-10 s,
-#: a check-in every 30-90 s held 1.5 s.
-EXPLORE_PERIOD_S = (4.0, 10.0)
+#: The "available" rendering: a new explore goal every 8-20 s, a check-in
+#: every 30-90 s held 1.5 s. The design's 3.3 says 4-10 s for the goal and
+#: that is what went live; Ryan rejected it as too active (see
+#: `SLEW_DEG_PER_S`) and this is the FREQUENCY half of his halving. The
+#: check-in cadence he did not complain about and it is unchanged.
+EXPLORE_PERIOD_S = (8.0, 20.0)
 CHECKIN_S = (30.0, 90.0)
 CHECKIN_DWELL_S = 1.5
 
@@ -225,9 +244,17 @@ def synthetic_target(yaw_deg: float, pitch_deg: float, *, at: float) -> Frame:
         frame_ts=ts, ttl_ms=SYNTH_TTL_MS, ts=ts)
 
 
-def slew(current: float, goal: float, dt_s: float) -> float:
-    """Move at most `SLEW_DEG_PER_S` toward `goal`; `dt_s` clamped."""
-    step = SLEW_DEG_PER_S * min(max(0.0, dt_s), SLEW_DT_MAX_S)
+def slew(current: float, goal: float, dt_s: float, *,
+         rate: float = SLEW_DEG_PER_S) -> float:
+    """Move at most `rate` deg/s toward `goal`; `dt_s` clamped.
+
+    The default is the explore rate. The ONLY caller that passes anything else
+    is the `Orient` branch of `_step_and_push`, which passes
+    `ORIENT_SLEW_DEG_PER_S`. The face-follow path does not come through here
+    at all: `on_frame` returns perception's frame untouched, so neither rate
+    has any bearing on how fast the robot tracks a face.
+    """
+    step = float(rate) * min(max(0.0, dt_s), SLEW_DT_MAX_S)
     delta = goal - current
     if abs(delta) <= step:
         return goal
@@ -465,8 +492,10 @@ class GazePolicyDriver:
     def _step_and_push(self, at: float) -> Frame | None:
         dt = 0.0 if self._last_step_at is None else at - self._last_step_at
         self._last_step_at = at
-        self.yaw = slew(self.yaw, self.goal_yaw, dt)
-        self.pitch = slew(self.pitch, self.goal_pitch, dt)
+        rate = (ORIENT_SLEW_DEG_PER_S if isinstance(self.policy, Orient)
+                else SLEW_DEG_PER_S)
+        self.yaw = slew(self.yaw, self.goal_yaw, dt, rate=rate)
+        self.pitch = slew(self.pitch, self.goal_pitch, dt, rate=rate)
         self.buckets.sweep(self.yaw, at)
         if at < self._next_push_at:
             return None
@@ -499,6 +528,7 @@ __all__ = [
     "CHECKIN_S",
     "EXPLORE_PERIOD_S",
     "FOLLOW_ANY",
+    "ORIENT_SLEW_DEG_PER_S",
     "POLICY_ENV",
     "SLEW_DEG_PER_S",
     "SYNTH_PERIOD_S",

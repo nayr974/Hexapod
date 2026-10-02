@@ -21,11 +21,14 @@ import pytest
 from brain.app import Config
 from brain.body.gaze_policy import (
     AWAY_CLEAR_DEG,
+    EXPLORE_PERIOD_S,
     FOLLOW_ANY,
+    ORIENT_SLEW_DEG_PER_S,
     POLICY_ENV,
     SLEW_DEG_PER_S,
     SLEW_DT_MAX_S,
     SYNTH_TTL_MS,
+    YAW_MAX_DEG,
     Away,
     Explore,
     Follow,
@@ -224,6 +227,78 @@ def test_orient_turns_to_a_bearing_then_returns_and_a_face_ends_it_early(tmp_pat
     rig.acquire()
     run(rig, 0.5)
     assert isinstance(driver.policy, Explore)
+
+
+# ---- the cadence Ryan asked for ----------------------------------------------
+
+
+def test_the_idle_rendering_is_half_the_frequency_and_half_the_speed(tmp_path) -> None:
+    """Ryan, 2026-10-02, after an hour of live `Explore`: "I would say the robot
+    is a little too active in looking around right now while idle. I would half
+    the frequency of movement and speed of movement for these idle motions".
+
+    The constants AND the two behaviours that follow from them, so a revert to
+    `(4.0, 10.0)` / `35.0` cannot pass: at the old period some gap between
+    goals would be shorter than 8 s (they were drawn from 4-10 s), and the
+    observed yaw rate would be 35 deg/s and not 17.5.
+    """
+    assert EXPLORE_PERIOD_S == (8.0, 20.0)
+    assert SLEW_DEG_PER_S == 17.5
+    assert ORIENT_SLEW_DEG_PER_S == 35.0, "the orient reflex is not an idle motion"
+
+    rig = Rig(tmp_path)
+    # no face and a check-in far out of the window: nothing but explore here
+    driver = with_policy(rig, Explore(checkin_s=(5000.0, 6000.0)))
+    dt = 0.125
+    goals: list[tuple[float, float]] = []
+    samples: list[tuple[float, float]] = []
+    for _ in range(int(round(300.0 / dt))):
+        rig.tick([], dt=dt)
+        rig.poll()
+        for frame in rig.deliver():
+            if is_synthetic(frame):
+                samples.append((rig.wall[0], frame["target"]["yaw_deg"]))
+        if not goals or goals[-1][1] != driver.goal_yaw:
+            goals.append((rig.wall[0], driver.goal_yaw))
+
+    # THE FREQUENCY HALF. A goal is drawn `uniform(*EXPLORE_PERIOD_S)` after
+    # the last one and acted on at the next poll, so every gap lies in
+    # [8.0, 20.0 + dt]. Under (4.0, 10.0) gaps reached down to 4 s.
+    gaps = [b[0] - a[0] for a, b in zip(goals, goals[1:], strict=False)]
+    assert len(gaps) >= 12, (len(gaps), "300 s produced too few goals to measure")
+    assert min(gaps) >= 8.0 - 1e-6, (min(gaps), sorted(gaps)[:4])
+    assert max(gaps) <= 20.0 + dt, (max(gaps), sorted(gaps)[-4:])
+
+    # THE SPEED HALF, measured off the wire and not off the constant: the
+    # fastest the pushed target ever moved. 17.5 deg/s, not 35.
+    rates = [abs(y1 - y0) / (t1 - t0)
+             for (t0, y0), (t1, y1) in zip(samples, samples[1:], strict=False)
+             if t1 > t0]
+    assert rates, "no synthetic target was pushed; the test measures nothing"
+    assert max(rates) > 8.0, (max(rates), "the head barely moved; not a real run")
+    assert max(rates) <= 17.5 + 0.5, (max(rates), "the idle slew is not halved")
+
+
+def test_the_orient_reflex_still_arrives_at_its_bearing_inside_its_ttl() -> None:
+    """Why `ORIENT_SLEW_DEG_PER_S` is its own constant and stayed at 35.
+
+    The orient reflex turns to at most `YAW_MAX_DEG` and is handed back after
+    `ORIENT_TTL_S`. 60 deg takes 1.71 s at 35 deg/s and 3.43 s at the halved
+    idle rate, so halving it globally would mean the head never reaching the
+    bearing it turned toward before the policy it interrupted resumed.
+    """
+    from brain.body.orient import ORIENT_TTL_S
+
+    driver = GazePolicyDriver(Explore(), rng=random.Random(SEED), at=0.0)
+    driver.set(Orient(yaw_deg=YAW_MAX_DEG, ttl_s=ORIENT_TTL_S), 0.0)
+    at, last = 0.0, None
+    while at < ORIENT_TTL_S - 0.125:
+        at += 0.125
+        frame = driver.tick(at)
+        if frame is not None:
+            last = frame["target"]["yaw_deg"]
+    assert isinstance(driver.policy, Orient), "the orient ended before it arrived"
+    assert last == pytest.approx(YAW_MAX_DEG, abs=0.5), last
 
 
 # ---- the row -----------------------------------------------------------------
