@@ -159,6 +159,28 @@ after it, so a change in the robot's behaviour has one cause.
    value; it is updated to the new argv so the fixture matches what runs,
    which makes the change code-bearing and the four gates apply.
    `check_live.py`'s role after the boot is read from its source first.
+   **Corrected and RULED 2026-10-02 16:43Z (gx10-1's provenance read):** `serve.sh` is a
+   different launcher whose first act is `docker rm -f`; never run. The live
+   path is `live_plan.py` (capture, create-stopped, check-stopped, cutover by
+   rename); `0.753` at `:89` is a drift tripwire and stays; the change is the
+   reviewed delta. The engine step is therefore: (1) in a worktree at
+   origin/main, the four-line change to `proposed_args` (delete `:116-118`'s
+   D9/D10 mutations, a different experiment; add `--gpu-memory-utilization
+   0.700`; fix `check_live.py:375`'s `--max-num-seqs == "8"`), the pins
+   re-frozen (`final-hashes.json`, `SHA256SUMS`) against the 394-line tooling
+   with the drift recorded (the pins were stale since Sep 25), the quiet-gate
+   argv table updated, the four gates, pushed alone; (2) `capture` ->
+   `create-stopped` -> `check-stopped`, read-only to the running engine, the
+   verdict and the exact delta reported to the record BEFORE any cutover; (3)
+   the cutover as its own announced step at the direct gate, the boot two-step
+   with `RestartPolicy: no` until `/v1/models` 200, the old container renamed
+   and never removed, the way back the rename reversed. HOST_RESERVE_GIB
+   defaults to 26 and HOST_SLACK_GIB to 10 in start.sh (the live launch
+   overrode both); `GPU_MEMORY_UTILIZATION` is a caller pin start.sh accepts
+   (warning only when ABOVE the cap), so the pin is the lever here, not the
+   reserve. Provenance of the live container rests on its own inspect
+   (`.last_launch.sh` is a sibling invocation); the D9/D10 cutover never
+   happened and its plan.json is stale.
 5. Then results 118 **8.5** (`samples_out`) and **8.11** (the deferred tap
    tone, body 0.8.7), in that order, as already queued.
 

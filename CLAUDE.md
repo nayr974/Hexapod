@@ -2060,6 +2060,27 @@ other worker's box; a brief names the box it is for.
   d9d10/`, its results file), never a hand-reconstructed command, because a
   missing bind starts an engine that serves and answers while running
   unpatched code and nothing after the fact shows it.
+- `~/Repos/qwen3.8-Flash-DGX/scripts/serve.sh` IS NOT THE LIVE ENGINE'S
+  LAUNCHER and its line 136 is `docker rm -f "$NAME"` before anything
+  starts: run against `qwen38-flash` it destroys the nine-day container and
+  cannot recreate it at any setting (one `-v`, bridge networking, no
+  patched-module binds, a different flag set). On 2026-10-02 a brief named
+  it as the documented launcher and the container survived only because the
+  worker read provenance before acting (gx10-1). The live engine's path is
+  `deploy/model-performance-d9d10/live_plan.py`: `capture` from the running
+  container, `create-stopped`, `check-stopped` (whole-object equality of
+  image, config, host and sorted mounts against the baseline plus the
+  reviewed delta; exactly nine read-only patched-module binds from one
+  stage, twelve mounts; env carried by NAME; file receipts over the nine
+  modules re-checked before cutover), then cutover by `stop -t 30` and
+  RENAME (old -> `qwen38-flash-rollback-<id>`), never `docker rm`.
+  `check_live.py` is offline fixtures with a FakeDocker and proves nothing
+  about a boot. `0.753` in `live_plan.py:89` is a baseline-drift tripwire,
+  not a parameter; the reviewed delta is where a change goes. And
+  `~/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/` and the retained
+  containers are never deleted, moved or re-staged: the nine patched `.py`
+  files cannot be rebuilt without `docker exec` into the image, which is
+  refused.
 - A commit message is read against `git show --stat` before the push,
   because a message is a claim about work and a commit can carry a
   message about work that did not happen: on 2026-09-17 an edit
