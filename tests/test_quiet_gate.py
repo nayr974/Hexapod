@@ -134,16 +134,22 @@ GATE = _load_gate()
 
 # --------------------------------------------------------------- argv samples
 #
-# CAPTURED, not typed: `docker inspect --format
-# '{"path": {{json .Path}}, "args": {{json .Args}}}' qwen38-flash` on gx10-1,
-# 2026-09-26T12:51:59Z, the engine that has served since 2026-09-23T01:53:06Z.
-# The test is a table over these, never a call to the live docker, so it passes
-# on a box with no engine.
+# SHAPE captured, UTILISATION pending. The token sequence below was captured, not
+# typed: `docker inspect --format '{"path": {{json .Path}}, "args": {{json .Args}}}'
+# qwen38-flash` on gx10-1, 2026-09-26T12:51:59Z. But `--gpu-memory-utilization` here
+# reads 0.700, which NO engine has served yet: it is the value the PENDING cutover
+# installs. The live engine served 0.753 from 2026-09-23T01:53:06Z and is serving it
+# still, until that cutover happens; the 0.753 -> 0.700 delta is reviewed in
+# deploy/model-performance-d9d10/live_plan.py's proposed_args.
+# This matters only as provenance: the table is a parser fixture, exercised for the
+# --host/--port it carries and for the JSON blob sitting in it as one token. No test
+# below asserts the utilisation value, and the test is a table over these samples,
+# never a call to the live docker, so it passes on a box with no engine.
 
 LIVE_ENGINE_ARGV: list[str] = [
     "vllm", "serve", "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
     "--enable-prompt-tokens-details", "--served-model-name", "qwen3.8-flash-next",
-    "--tensor-parallel-size", "1", "--gpu-memory-utilization", "0.753",
+    "--tensor-parallel-size", "1", "--gpu-memory-utilization", "0.700",
     "--max-num-seqs", "4", "--max-num-batched-tokens", "2048",
     "--max-model-len", "262144", "--kv-cache-dtype", "fp8",
     "--mamba-ssm-cache-dtype", "bfloat16", "--load-format", "safetensors",
@@ -163,6 +169,9 @@ LIVE_ENGINE_ARGV: list[str] = [
 #: is reproduced here rather than copied a second time; the length is asserted
 #: because a derivation that silently stopped matching the capture would be a
 #: sample of nothing.
+#: Because it is DERIVED from the list above, it inherits the pending 0.700 too --
+#: the retained container itself ran 0.753. Nothing here reads that token, so the
+#: derivation stays honest about shape, which is all it is a sample of.
 RETAINED_ENGINE_ARGV: list[str] = [
     t for t in LIVE_ENGINE_ARGV if t not in ("--mm-processor-cache-gb", "0")
 ]

@@ -113,10 +113,21 @@ def proposed_args(args):
     comp = json.loads(args[ci])
     need(comp == {'mode': 0, 'cudagraph_mode': 'FULL_DECODE_ONLY',
                   'cudagraph_capture_sizes': [1, 2, 3, 4]}, 'baseline capture config drift')
-    args[flag(args, '--max-num-seqs')] = '8'
-    args[flag(args, '--max-num-batched-tokens')] = '8192'
-    comp['cudagraph_capture_sizes'] = list(range(1, 9))
-    args[ci] = json.dumps(comp, separators=(',', ':'))
+    # THE REVIEWED SINGLE-FLAG DELTA, and it is the only mutation in this function.
+    # Replay subprocesses segfault acquiring a CUDA primary context; the kernel logs
+    # NVRM NV_ERR_NO_MEMORY from kgrctxAllocMainCtxBuffer, correlated 7 events for 7,
+    # i.e. a second CUDA context on this box is refused. 0.753 -> 0.700 moves only the
+    # KV cache, 14.06 -> 7.61 GiB (592,182 tokens) -- still 37x the live prefix need
+    # and 2.26x one max-length request.
+    #
+    # `--memory` DELIBERATELY STAYS AT 96g (asserted above as a HostConfig invariant).
+    # --memory is the container's host-RAM cgroup cap; --gpu-memory-utilization is
+    # vLLM's share of the unified device pool. The purpose here is freeing DEVICE
+    # headroom for a second CUDA context, so tightening the host cgroup cap in the
+    # same step would be an unrequested second change whose only effect is added OOM
+    # risk. deploy/qwen38-mia-recreate.sh:573 derives 96g from the old 0.753 and so
+    # its arithmetic now diverges; that is recorded, not repaired here.
+    args[flag(args, '--gpu-memory-utilization')] = '0.700'
     return args
 
 

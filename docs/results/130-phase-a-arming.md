@@ -554,6 +554,90 @@ does not become available by being relayed to a box that happens not to check.**
     ~/bench-archive/130/memsample-b1b2-nohup-window.log   the first 114, pre-detachment
     ~/bench-archive/130/box-census.sh        the guard, argv[0]/argv[1] matched
 
+### s5.1 -- the engine step's drift, and the reviewed single-flag delta
+
+Written while making the delta, in a worktree at `origin/main` (`99c1af6d`). The
+live tree stayed at `2115bf5e` with 0 dirty paths throughout.
+
+**The pins were pinning nothing.** `deploy/model-performance-d9d10/SHA256SUMS` and
+`final-hashes.json` pin five files; **three FAILED** `sha256sum -c` before any edit
+of mine -- `live_plan.py`, `boot_actor.py`, `check_live.py` (`OPERATIONAL.md` and
+`README.md` still matched). Cause: two lint commits of 2026-09-24, `5c5865e7` and
+`47079894`, rewrote those three files after the freeze and did not re-pin them;
+their mtime is Sep 25. Nothing in the repo verifies these manifests -- no Makefile
+target, no test, no `sha256sum -c` anywhere -- so the staleness was silent for a
+week. `final-hashes.json`'s `"pending": []` key is read by no code either; it is a
+human transfer-readiness convention. **There is no generator**: the manifests are
+hand-committed, and the only reproducible recipe is the implicit one the file's own
+format encodes, `sha256sum live_plan.py boot_actor.py check_live.py OPERATIONAL.md
+README.md`, in exactly that order. Re-frozen here against the post-edit files.
+
+**The attestation was stale with them.** `docs/results/model-performance-d9d10-gx10-1.md:17`
+says "Read all 340 lines of transferred `live_plan.py`". The file is **394 lines** at
+`origin/main` before this change and 405 after it. The 340-line reading describes a
+file that no longer exists; it is not a reading of what is on disk.
+
+**The D9/D10 cutover never happened.** `model-performance-d9d10-gx10-1.md:194` records
+the candidate `qwen38-flash-d9d10-654c40bdb5f6` as status **created, Running=false**,
+with ":84 There was no start event in that sequence." That source container is today
+`qwen38-flash-retained-654c40bdb5f6`, **Exited (0)**, created 2026-09-21T19:14:24Z
+(`docker ps -a`, read-only). The serving engine is `qwen38-flash`, up 9 days from
+2026-09-23T01:43:07Z. So the seqs-8 / batch-8192 / captures-1..8 profile in
+`proposed_args` was **never a served configuration** -- it was an unlaunched
+experiment, and it has been deleted rather than carried into this delta.
+
+**The reviewed delta.** One flag: `--gpu-memory-utilization` 0.753 -> 0.700. Reason:
+replay subprocesses segfault acquiring a CUDA primary context, with the kernel logging
+`NVRM NV_ERR_NO_MEMORY` from `kgrctxAllocMainCtxBuffer`, correlated 7 events for 7 --
+a second CUDA context on this box is refused, and the engine's own log says it holds
+~16 GiB of device headroom it does not use. By the engine's accounting 0.700 moves only
+the KV cache, 14.06 -> 7.61 GiB (592,182 tokens), still 37x the live prefix need and
+2.26x one max-length request. **Verified single-flag**, not assumed: `proposed_args`
+run against the live container's own `Config.Cmd` (read with `docker inspect`) returns
+the same token count with **exactly one token changed**, `0.753 -> 0.700` at
+`--gpu-memory-utilization`.
+
+`--memory` deliberately stays at `96g`, which `live_plan.py:157` asserts as a
+HostConfig invariant. `--memory` caps the container's host-RAM cgroup;
+`--gpu-memory-utilization` is vLLM's share of the unified device pool, and the point
+of this change is freeing *device* headroom. `deploy/qwen38-mia-recreate.sh:573`
+derives its `MEM_SERVED=96g` from the old 0.753 and so its arithmetic now diverges;
+that script is **untouched here** and the divergence is ruled a separate hygiene
+commit.
+
+### s5.2 -- two faults found in the tooling while making the delta, NEITHER repaired here
+
+**1. `proposed_args` cannot accept the live engine's argv at all.** Run against the
+live `Config.Cmd` as captured, it raises `ValueError('unreviewed engine argument;
+value withheld')`. The cause is `--mm-processor-cache-gb 0` at Cmd index 35-36: the
+2026-09-23 boot added that flag (two tokens, the handoff's "D9 boot"), and the
+function's `value_flags`/`switches` allowlist was never taught it. The 0.753 baseline
+tripwire at `:89` is therefore **not** the first thing that would stop a `capture`
+run -- the allowlist is, and it stops it before any flag value is compared. The
+single-flag delta above was proved against the argv with those two tokens removed
+(39 tokens in, 39 out, one changed). **This is a blocker for the capture step and it
+is not mine to fix**: widening a security allowlist in reviewed deploy code is its own
+reviewed change. Flagged, not touched.
+
+**2. The brief's `check_live.py:375` instruction is inverted, and I did not make it.**
+That line is **not** an assertion that the proposed argv carries seqs=8. It is the
+mutation half of a negative fixture named `"wrong seq baseline"`, which *injects* `"8"`
+into the **source baseline** Cmd and requires `make_plan` to refuse it -- the loop ends
+`else: raise AssertionError(name + ' accepted')`. The baseline pin `'--max-num-seqs':
+'4'` in `proposed_args`'s `fixed` dict is untouched by this delta, so the fixture
+passes exactly as before. Changing `"8"` to `"4"` would make the mutation a no-op,
+`make_plan` would accept, and the fixture would **fail**. Driven both ways to be sure:
+
+    inject '8' -> REFUSED: baseline drift at --max-num-seqs   (fixture passes)
+    inject '4' -> ACCEPTED                                    (fixture would FAIL)
+
+`check_live.py` is **not** collected by any gate (`pyproject.toml:51` sets
+`testpaths = ["tests"]`; it is not named `test_*.py` and no Makefile target runs it),
+so this edit would have broken a standalone qualification script *and passed all four
+gates silently*. `check_live.py` is left unmodified; its pin is re-frozen to its
+current content.
+
+
 ## s6 -- body 0.8.7 deployed to the Pi, and item 1 UNMEASURED
 
 Task 134's code is gx10-2's; the deploy is this box's. **Built from a worktree at
