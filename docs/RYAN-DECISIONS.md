@@ -323,6 +323,14 @@ it, so the robot began answering half a sentence; the other half arrived three
 seconds later and was merged. Nothing to pick here. The fix is the speaker
 split, and it is measurable: how often a one-person room yields a split
 utterance. That becomes a task; your word is not needed for it.
+**Ryan, 2026-10-02 02:5xZ:** "This is not how I observed it. From my perspective, I
+finished speaking (turn 1) and then it correctly made a full reply to my turn
+(turn 2). On my following reply (turn 3) it replied (turn 4) to both turn 1
+and turn 3. Now I see it has removed turn 2 from the log but the robot fully
+spoke it." So a reply you had heard in full was erased from the record and
+re-answered together with your next sentence: the merge window treating your
+next utterance as part of the first. gx10-1 is reading the merge rule for a
+reply already heard, and the speaker's own record of how much played.
 
 ## Answered
 
