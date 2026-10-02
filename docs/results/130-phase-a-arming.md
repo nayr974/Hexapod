@@ -182,6 +182,37 @@ and say which stretch it was.
 **And the definition carried forward unchanged, as ruled:** "at his desk" is
 presence on `id:Ryan` and nothing desk-specific, until B2's activity enum exists.
 
+### 2.1 His eye on it after an hour, and what the motion is NOT
+
+**Ryan, verbatim, 2026-10-02 06:5xZ:** *"I would say the robot is a little too
+active in looking around right now while idle. I would half the frequency of
+movement and speed of movement for these idle motions"*.
+
+That is this section's "how it reads to a person" reading, and it is a rejection
+of a tuning rather than a bug report. Ruled: `EXPLORE_PERIOD_S (4.0, 10.0) ->
+(8.0, 20.0)` and `SLEW_DEG_PER_S 35.0 -> 17.5` for synthetic targets only,
+`CHECKIN_S` unchanged, in a worktree with the Explore sequence tests re-anchored
+and its own gated restart. **The two-hour measure runs under the NEW constants** --
+a measure of a behaviour he has rejected is not wanted.
+
+**And the body's own idle motion is ruled out of scope ON EVIDENCE, not by
+assumption.** `body/src/body/motion/idle.py:130` has its own
+`REFRESH_SLEW_DEG_PER_S` path with `IDLE_REFRESH_ENABLED = False`, marked "needs
+live validation". Read from the **running** body's `/status`:
+
+    motion key list     ['emotion', 'gaze', 'glances', 'look_at', 'sfx']
+    motion.idle         ABSENT from the key list -- the module is not constructed
+    motion.refresh      ABSENT
+    config keys naming idle/refresh   NONE
+    motion.glances      {"enabled": false, "active": false, "fired": 0, ...}
+
+**An absent status block is stronger than a knob reading false:** the refresh
+module is not instantiated at all, and the other body-side candidate, `glances`,
+is `enabled: false` with `fired: 0`. **So the motion he watched is entirely the
+brain's gaze policy**, which makes halving the brain's constants both the right
+scope and a sufficient one -- and if he says it is still too active after the
+restart, that is not the Pi's doing either.
+
 ### Contention between `[LOOK:*]` and the policy -- unread, and why
 
 The brief asks which wins when a `[LOOK:*]` resolution and the policy both want
