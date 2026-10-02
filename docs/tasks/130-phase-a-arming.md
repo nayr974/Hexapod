@@ -81,6 +81,20 @@ after it, so a change in the robot's behaviour has one cause.
    hand. Task 131's code (on origin at b4d48582, knob off) rides this restart
    with BRAIN_SOCIAL_SCENE left off; it is armed later in its own restart. The
    A1/A2 two hours start after THIS restart, not the halving's.**
+   **Corrected 2026-10-02 07:18Z (gx10-1's read; my ruling was unachievable): 131's
+   code is already on origin, the halving's push needs the rebase that brings
+   it, and both units run from the tree, so the HALVING's restart runs 131's
+   code with the knob off; there is no push of the halving that does not
+   publish 131 on this box (the pull is the publish). Effect nil (knob off in
+   code, absent from brain.env, allowlist-parsed), but the record says which
+   restart ran it. The isolated receipt on eb1112a8 finishes (disjoint files,
+   so a later red has an owner), then the UNION receipt including the three
+   golden replays that only this box can run, then push, then the gated
+   restart carrying the halving and 131-with-knob-off; then s2.3's own
+   receipt and restart; then the two hours. s2.3's (1 - depth) has a FLOOR
+   with its reason (depth can reach 1.0 before `resting` flips, and the
+   period divides by it); Orient's test asserts both full speed awake and
+   silence at resting.**
    RULED on order: step 3 (A3) HOLDS until A1/A2 has its two hours; step 4
    (A6) is taken out of order NOW, because its first whole night is tonight,
    its instrument (`body.rest` rows) is disjoint from A1/A2's (`social.gaze_
