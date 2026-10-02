@@ -19,6 +19,8 @@ from fastapi.testclient import TestClient
 
 from tests.deploy.tts_server import KEY, clip, load_server, load_voice_store, seed_store
 
+REPO = Path(__file__).resolve().parents[2]
+
 
 @pytest.fixture
 def served(tmp_path, monkeypatch):
@@ -53,7 +55,16 @@ def test_a_clone_lands_in_the_store_the_engine_reads(served) -> None:
     out = r.json()
     assert out["voice"] == "sam" and out["bytes"] == len(audio)
     assert out["ref_text_chars"] == len("words of the clip") and out["replaced"] is False
-    assert out["speakable_now"] is False and out["restart"]["unit"] == "tts-qwen3-vc.service"
+    # TASK 119 WINDOW 2 MEASURED THE OPPOSITE, so this assertion inverted.
+    # `speakable_now: False` and the `restart` advice were a guess about
+    # upstream that results 119 settled: a voice registered after startup spoke
+    # IMMEDIATELY, verified against a determinism control (the same text in the
+    # default voice twice, byte-identical, so the new voice's different bytes
+    # meant it was really used and not a silent fallback). Upstream's
+    # `openai_server` re-reads its voice table, so no restart is needed and the
+    # reply must not ask for one.
+    assert out["speakable_now"] is True
+    assert "restart" not in out, out
     entry = json.loads((root / "voices.json").read_text())["sam"]
     stem = entry["ref_audio"].rsplit("/", 1)[-1][:-4]
     assert entry["ref_audio"] == f"/voices/{stem}.wav"
@@ -186,3 +197,67 @@ def test_the_slug_is_the_brains(served) -> None:
     for typed in ("Sam Jones", "  ryan's voice 2 ", "A" * 64):
         assert store.ID_RE.match(voice_id(typed)), typed
     assert store.MAX_AUDIO_BYTES == MAX_UPLOAD_BYTES
+
+
+# ------------------------------------------- task 119 follow-ups, one window
+
+
+def test_the_docstring_says_synthesis_DOES_NOT_VALIDATE_THE_VOICE_ID() -> None:
+    """**THE FINDING OF THE NIGHT, asserted over the source because behaviour
+    cannot see it from here.**
+
+    `/v1/audio/speech` is upstream's route and it does not validate: an unknown
+    voice id, and an EMPTY one, render **byte-identically to the default voice**
+    with a 200 (results 119, measured on the box: ref_voice, `no_such_voice_xyz`
+    and `""` all 103,724 B, sha12 `97da70623d66`). So a failed clone sounds
+    exactly like a working robot, and `/voices` plus `GET /v1/models` are the
+    only contract for which ids exist.
+
+    This is a weaker guarantee than a driven one and is named as weaker: the
+    middleware that could 404 it would have to read request bodies on the 20 ms
+    synthesis path, whose failure mode is every request hanging, so the
+    validation lands on the brain's side instead (planning's ruling). What this
+    test holds is that the file SAYS so, because the next reader of
+    `run_server.py` will otherwise assume a 200 means the voice was used.
+    """
+    src = (REPO / "deploy" / "tts-qwen3-vc" / "run_server.py").read_text("utf-8")
+    head = src[:src.index("import ")] if "import " in src else src
+    low = head.lower()
+    assert "does not validate" in low, "the docstring must say synthesis does not validate"
+    assert "default voice" in low, "and that an unknown or empty id renders the default"
+
+
+def test_the_unit_runs_the_container_as_the_owner_not_as_root() -> None:
+    """Task 119 window 2 left the store's writes **root-owned, mode 0600**, so
+    the operator who owns the directory could not READ the file the server had
+    just written — no sha check, no inspection, no backup, and this box's worker
+    has no root. The directory is ryan's, so unlink worked and read did not.
+
+    Asserted on the unit file because that is where the fix lives; the running
+    container's ownership is read in the window's step line.
+    """
+    unit = (REPO / "deploy" / "gx10-2" / "tts-qwen3-vc.service").read_text("utf-8")
+    directives = [ln for ln in unit.splitlines() if not ln.lstrip().startswith("#")]
+    body = "\n".join(directives)
+    assert "--user" in body, "the docker run must set --user so writes are the owner's"
+
+
+def test_orphans_reports_a_stray_EMBEDDING_and_not_only_a_stray_clip(served) -> None:
+    """**EARNED IN WINDOW 2.** `orphans` globbed `*.wav` only, so a leftover
+    `speakers/<stem>.pt` that no entry names was invisible to the route — and
+    when the probe's own cleanup needed to find one, it had to list the
+    directory rather than ask. An instrument that recognises only the litter it
+    can name is the `tbody tr` fault in another dress.
+
+    Both kinds are reported, each labelled, because a stray clip and a stray
+    embedding want different repairs: a clip with no entry is a replaced voice's
+    old audio, an embedding with no entry is a precompute whose voice is gone.
+    """
+    client, root, _mod = served
+    (root / "ghost-deadbeef.wav").write_bytes(clip(0.2, 1))
+    (root / "speakers").mkdir(exist_ok=True)
+    (root / "speakers" / "ghost-deadbeef.pt").write_bytes(b"not a real tensor")
+
+    out = client.get("/voices", headers=auth()).json()
+    assert "ghost-deadbeef.wav" in out["orphans"], out
+    assert "ghost-deadbeef.pt" in out.get("orphan_embeddings", []), out

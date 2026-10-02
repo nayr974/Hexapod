@@ -1036,9 +1036,15 @@ def test_voice_clone_is_forwarded_to_the_speech_box_and_nothing_is_written_here(
     assert body["voice"] == "ryan_evening" and body["enabled"] is False
     assert body["enable_with"] == "PUT /api/knobs/tts.voice"
     assert body["forwarded_to"] == "http://192.168.200.2:8013/voices"
-    assert body["speakable_now"] is False
-    assert body["restart_required"]["unit"] == "tts-qwen3-vc.service"
-    assert "gx10-2" in body["restart_required"]["box"]
+    # TASK 119 FOLLOW-UP: the speech box measured the opposite and the forward
+    # now carries it. A voice registered after startup is speakable AT ONCE --
+    # upstream re-reads its voice table (results 119, verified against a
+    # determinism control) -- so `speakable_now` is true and there is NO restart
+    # to require. `console/voice.py`'s branch is `if not speakable_now`, so it
+    # simply does not fire; the console never had to be changed for this, which
+    # is why `body.get("restart") or {}` was the right shape there.
+    assert body["speakable_now"] is True
+    assert "restart_required" not in body, body
     # It went where the brain speaks, with the brain's key.
     assert [c["url"] for c in post.calls] == ["http://192.168.200.2:8013/voices"]
     assert post.calls[0]["headers"] == {"Authorization": "Bearer test-key-not-a-secret"}

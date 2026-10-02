@@ -8,6 +8,28 @@ Endpoints added:
   GET /v1/audio/models  - Lists available voices (OpenWebUI fallback)
   GET /speakers         - Lists speaker IDs (SillyTavern)
   OPTIONS /{path}       - Pre-flight CORS handler
+  POST /voices          - Register a cloned voice (task 119)
+  GET /voices           - The store as it is on disk, with `clip` and `orphans`
+
+SYNTHESIS DOES NOT VALIDATE THE VOICE ID. `/v1/audio/speech` is upstream's route
+and this wrapper does not touch it: an unknown voice id, and an EMPTY one, render
+BYTE-IDENTICALLY TO THE DEFAULT VOICE with a 200. Measured on the box (results
+119): `ref_voice`, `no_such_voice_xyz` and `""` all returned 103,724 bytes,
+sha256 prefix 97da70623d66, for the same text. So a failed clone sounds exactly
+like a working robot, and **a clone is verified only by comparing bytes against a
+known render**, never by a 200 and a plausible length.
+
+`GET /voices` and `GET /v1/models` are therefore the contract for which ids
+exist, and the caller resolves against them. The validation is NOT done here: a
+middleware able to 404 it would have to read request bodies on the synthesis
+path task 19 measured at 20 ms, and the failure mode of getting that wrong is
+every request hanging -- on the robot's voice. It lands on the brain's TTS
+client, the only consumer, which refuses an unresolvable id with a ledger row so
+a failed clone is a counted row rather than a normal-sounding reply.
+
+A SEPARATE, LESSER CASE, noted and not fixed: a voice whose entry has been
+REMOVED while upstream still holds it cached renders a 44-byte 200 -- a WAV
+header and no audio. That is upstream's cache, not this file's.
 
 Startup:
   CUDA graphs are warmed up on server start so the first real request

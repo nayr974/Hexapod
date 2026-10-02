@@ -41,7 +41,8 @@ words. A caller logs `bytes` and `ref_text_chars`, which the result carries.
 
 SPEAKABLE NOW? No. `run_server.py` reads `voices.json` at import and upstream's
 `openai_server.voices` is loaded by `main()`, so a new voice is spoken only
-after the unit restarts, and the result says so (`speakable_now: False`, the
+at once -- upstream re-reads its voice table (results 119) -- and the result
+says so (`speakable_now: True`; the
 unit, the reason). Whether upstream could take a voice in process is task 119
 Part A's question, unanswered from this repo.
 """
@@ -67,11 +68,12 @@ PROTECTED = frozenset({"ref_voice"})
 #: The unit's own mount points, written into `voices.json` for the server.
 CONTAINER_VOICES = "/voices"
 CONTAINER_CONFIG = "/config"
-UNIT = "tts-qwen3-vc.service"
-RESTART_REASON = (
-    "run_server.py reads voices.json at import and upstream loads its voice "
-    "table at startup, so a new voice is spoken after the unit restarts"
-)
+#: `UNIT` and `RESTART_REASON` were here until task 119 window 2. They are gone
+#: rather than left unused, because `RESTART_REASON`'s text was a CLAIM that the
+#: box then disproved -- "a new voice is spoken after the unit restarts" -- and a
+#: dead constant whose words are wrong is worse than no constant: the next reader
+#: believes it. Upstream re-reads its voice table; no restart is needed. Nothing
+#: imported either name (grepped before removal).
 
 
 class VoiceError(Exception):
@@ -171,8 +173,17 @@ def register(root: Path, voice_id: Any, ref_text: Any, audio: bytes, *,
         "bytes": len(audio),
         "ref_text_chars": len(text),
         "replaced": replaced,
-        "speakable_now": False,
-        "restart": {"unit": UNIT, "reason": RESTART_REASON},
+        # TASK 119 WINDOW 2 MEASURED THIS AND IT WAS THE OTHER WAY.
+        # This said False, with a `restart` block telling the caller the voice
+        # would be spoken "after the unit restarts". That was a guess about
+        # upstream, carried in the unit's header as UNVERIFIED pending brief 119
+        # Part A. Results 119 settled it on the box: a voice registered after
+        # startup spoke IMMEDIATELY, with no restart -- verified against a
+        # determinism control (the same text in the default voice twice,
+        # byte-identical, so the new voice's different bytes meant it was really
+        # used and not a silent fallback). Upstream's `openai_server` re-reads
+        # its voice table, so the reply must not ask for a restart nobody needs.
+        "speakable_now": True,
     }
 
 
@@ -180,14 +191,17 @@ def listing(root: Path) -> dict[str, Any]:
     """`GET /voices`: the store as it is on disk now, not as it was at import.
 
     `orphans` are clips no entry names: the old clip of a replaced voice, kept
-    so the running server's view never changed under it."""
+    so the running server's view never changed under it. `orphan_embeddings` is
+    the same question for `speakers/*.pt`, which this did not ask until window 2
+    needed it and had to list the directory instead."""
     voices = read_voices(root)
-    rows, named = [], set()
+    rows, named, named_emb = [], set(), set()
     for ident in sorted(voices):
         cfg = voices[ident] if isinstance(voices[ident], dict) else {}
         clip = str(cfg.get("ref_audio") or "").rsplit("/", 1)[-1]
         emb = str(cfg.get("speaker_embeddings") or "").rsplit("/", 1)[-1]
         named.add(clip)
+        named_emb.add(emb)
         rows.append({
             "voice": ident,
             "clip": bool(clip) and (root / clip).exists(),
@@ -196,4 +210,14 @@ def listing(root: Path) -> dict[str, Any]:
             "language": cfg.get("language"),
         })
     orphans = sorted(p.name for p in root.glob("*.wav") if p.name not in named)
-    return {"voices": rows, "orphans": orphans}
+    # TASK 119 FOLLOW-UP, earned in window 2: a stray EMBEDDING was invisible
+    # here, because this globbed `*.wav` only. The probe's own cleanup had to
+    # list `speakers/` by hand to find one, which is the fault of an instrument
+    # that recognises only the litter it can name. Reported SEPARATELY rather
+    # than merged into `orphans`, because the two want different repairs: a clip
+    # with no entry is a replaced voice's old audio, kept on purpose so the
+    # running server's view never changed under it; an embedding with no entry is
+    # a precompute whose voice is gone.
+    orphan_emb = sorted(p.name for p in (root / "speakers").glob("*.pt")
+                        if p.name not in named_emb)
+    return {"voices": rows, "orphans": orphans, "orphan_embeddings": orphan_emb}

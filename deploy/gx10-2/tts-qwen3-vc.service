@@ -190,6 +190,19 @@
 # ================================================================
 
 # ---------------------------------------------------------------- task 119 B
+#
+# TASK 119 FOLLOW-UP, 2026-10-01: `--user 1000:1000` so the store's writes belong
+# to the owner. Window 2 left `voices.json` `-rw------- root root`, so the
+# operator who owns the directory could not READ the file the server had just
+# written -- no sha check, no inspection, no backup, and this box's worker has no
+# root. The directory is ryan's, so unlink worked and read did not, which is how
+# the probe's own cleanup was possible and its verification was not.
+#   THE WAY BACK: drop this one line. Nothing else depends on it; a root-written
+#   store still serves, it is only unreadable to its owner.
+#   WATCH FOR: the image's own files are root-owned, so a container that needs to
+#   write anywhere outside /config (HOME is already /tmp) would fail. Checked in
+#   the window's step line by /health plus a synthesis, not by the start alone.
+#
 # THE STORE LEFT THE CHECKOUT, 2026-10-01 (brief 119 Part B, results 119).
 #
 # WHY. `deploy/tts-qwen3-vc` was mounted rw at /config, so on this box `git pull`
@@ -468,6 +481,7 @@ ExecStart=/usr/bin/sg docker -c "/usr/bin/docker run --rm --name qwen3-tts-vc \
     -e TTS_API_KEY=${TTS_API_KEY} \
     -e HF_HUB_OFFLINE=1 \
     -e TRANSFORMERS_OFFLINE=1 \
+    --user 1000:1000 \
     -e TTS_VOICE_ROOT=/config \
     -v /home/ryan/.cache/huggingface:/hf:ro \
     -v /home/ryan/.local/state/hexapod/tts-voices:/voices:ro \

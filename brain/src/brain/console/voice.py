@@ -20,8 +20,11 @@ Nothing is written on this box, and there is no fallback that would: a
 fallback writing where nothing reads is the fault this replaced.
 
 WHAT RESTART. gx10-2's server reads its voice table at startup, so a new voice
-is spoken after `tts-qwen3-vc.service` restarts on gx10-2 (`speakable_now:
-false` in the answer). The console cannot restart it: that unit is not on this
+is spoken AT ONCE: upstream re-reads its voice table, measured on the box in
+task 119 window 2 against a determinism control, so the route answers
+`speakable_now: true` and asks for no restart. (This said the opposite until
+2026-10-01, and `restart_required` below is kept for a route that ever answers
+false again.) The console could not restart it anyway: that unit is not on this
 box, and the unit routes refuse it (task 118). Whether the engine could take a
 voice without a restart is task 119 Part A's question.
 
