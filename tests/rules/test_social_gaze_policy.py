@@ -279,26 +279,84 @@ def test_the_idle_rendering_is_half_the_frequency_and_half_the_speed(tmp_path) -
     assert max(rates) <= 17.5 + 0.5, (max(rates), "the idle slew is not halved")
 
 
-def test_the_orient_reflex_still_arrives_at_its_bearing_inside_its_ttl() -> None:
-    """Why `ORIENT_SLEW_DEG_PER_S` is its own constant and stayed at 35.
+def test_the_orient_reflex_runs_at_full_speed_awake_and_is_silent_asleep() -> None:
+    """BOTH facts about the orient reflex's speed, in one place on purpose.
 
-    The orient reflex turns to at most `YAW_MAX_DEG` and is handed back after
-    `ORIENT_TTL_S`. 60 deg takes 1.71 s at 35 deg/s and 3.43 s at the halved
-    idle rate, so halving it globally would mean the head never reaching the
-    bearing it turned toward before the policy it interrupted resumed.
+    The reflex has been changed twice within one hour on 2026-10-02 and the two
+    changes pull in opposite directions, so a reader who met only one of them
+    would infer the wrong interaction:
+
+      1. AWAKE IT RUNS AT FULL SPEED, `ORIENT_SLEW_DEG_PER_S` (35 deg/s), which
+         is why it was split out of Ryan's halving of the idle slew. It turns to
+         at most `YAW_MAX_DEG` and is handed back after `ORIENT_TTL_S`: 60 deg
+         takes 1.71 s at 35 deg/s and 3.43 s at the halved 17.5, so halving it
+         globally would mean the head never reaching the bearing it turned
+         toward before the policy it interrupted resumed. It is NOT scaled by
+         `1 - depth` either, for the same arithmetic -- a drowsy orient that
+         crawls is an orient that never arrives.
+      2. ASLEEP IT IS SILENT. Ryan's second rule ("once the eyes are blank it
+         should stop completely"): a sleeping robot does not turn to a sound. So
+         sleep does not SLOW the reflex, it switches it OFF, and `resting` is
+         the boolean that does it.
+
+    The rest state here comes from a real `RestScalar` driven through its own
+    inputs; nothing assigns `depth` or `resting`. The gradient and the rest of
+    the stop live in `tests/rules/test_social_gaze_rest.py`.
     """
-    from brain.body.orient import ORIENT_TTL_S
+    import time as _time
 
-    driver = GazePolicyDriver(Explore(), rng=random.Random(SEED), at=0.0)
+    from brain.body.orient import ORIENT_TTL_S
+    from brain.turn import ManualClock
+    from brain.turn.gates import MODE_ENFORCE, GateConfig, RestScalar
+
+    def noon() -> _time.struct_time:
+        """Outside quiet hours, so `tau_s()` is not halved under us."""
+        return _time.struct_time((2026, 10, 2, 12, 0, 0, 4, 275, 0))
+
+    clock = ManualClock()
+    scalar = RestScalar(GateConfig(rest_mode=MODE_ENFORCE, rest_tau_min=1.0),
+                        clock, localtime=noon)
+    scalar.wake("boot")
+
+    def orient_run() -> float | None:
+        driver = GazePolicyDriver(Explore(), rng=random.Random(SEED), at=0.0,
+                                  rest=lambda: (scalar.depth, scalar.resting))
+        driver.set(Orient(yaw_deg=YAW_MAX_DEG, ttl_s=ORIENT_TTL_S), 0.0)
+        at, last = 0.0, None
+        while at < ORIENT_TTL_S - 0.125:
+            at += 0.125
+            frame = driver.tick(at)
+            if frame is not None:
+                last = frame["target"]["yaw_deg"]
+        assert isinstance(driver.policy, Orient), "the orient ended before it arrived"
+        return last
+
+    # 1. AWAKE: it arrives, which it can only do at the unhalved rate.
+    assert scalar.depth == 0.0 and not scalar.resting
+    assert orient_run() == pytest.approx(YAW_MAX_DEG, abs=0.5)
+
+    # ... and still at full speed while merely DROWSY: the reflex is not scaled.
+    while scalar.depth < 0.6:
+        clock.advance(0.5)
+        scalar.tick()
+    assert 0.6 <= scalar.depth < 1.0 and not scalar.resting, scalar.depth
+    assert orient_run() == pytest.approx(YAW_MAX_DEG, abs=0.5), (
+        scalar.depth, "a drowsy orient was slowed and never arrived")
+
+    # 2. ASLEEP: silent. Not slower -- nothing at all, and the head stays put.
+    while not scalar.resting:
+        clock.advance(0.5)
+        scalar.tick()
+    driver = GazePolicyDriver(Explore(), rng=random.Random(SEED), at=0.0,
+                              rest=lambda: (scalar.depth, scalar.resting))
     driver.set(Orient(yaw_deg=YAW_MAX_DEG, ttl_s=ORIENT_TTL_S), 0.0)
-    at, last = 0.0, None
-    while at < ORIENT_TTL_S - 0.125:
-        at += 0.125
-        frame = driver.tick(at)
-        if frame is not None:
-            last = frame["target"]["yaw_deg"]
-    assert isinstance(driver.policy, Orient), "the orient ended before it arrived"
-    assert last == pytest.approx(YAW_MAX_DEG, abs=0.5), last
+    before = (driver.yaw, driver.pitch)
+    pushed = [f for f in (driver.tick(n * 0.125) for n in range(1, 24))
+              if f is not None]
+    assert pushed == [], (len(pushed), "a sleeping robot turned toward a sound")
+    assert (driver.yaw, driver.pitch) == before, "the head moved while asleep"
+    assert driver.counts.synthetic == 0
+    assert driver.counts.asleep > 0
 
 
 # ---- the row -----------------------------------------------------------------

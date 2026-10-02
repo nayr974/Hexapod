@@ -66,12 +66,50 @@ from __future__ import annotations
 import datetime as _dt
 import math
 import random
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
 from . import v2
 
 Frame = dict[str, Any]
+
+#: HOW THE DRIVER READS THE REST STATE: a zero-argument callable returning
+#: `(depth, resting)` -- the two numbers `turn/gates.py`'s `RestScalar` already
+#: holds in this process (`depth` at `:742`, `resting` at `:715`, maintained
+#: with hysteresis at `:892-898`). `None` means "nothing is watching the rest
+#: state", which reads as wide awake: `(0.0, False)`.
+#:
+#: WHY A CALLABLE AND NOT THE SCALAR. Four reasons, in the order they bind:
+#:
+#:   1. THE SOURCE MUST STAY ONE OBJECT. `app.py` binds this to the SAME
+#:      `self.gates.rest` that `GateStack._decide` ticks and wakes and that
+#:      `RestWatcher` broadcasts -- not a second scalar and NOT the `body.rest`
+#:      ledger row, which is the RECORD of that object and can lag it. A
+#:      late-bound callable reads the live attribute at the moment of the tick;
+#:      a reference captured at construction time could not be re-pointed, and
+#:      `app.start` builds the gate stack (`app.py:1864`) and the gaze relay
+#:      (`app.py:2140`) 280 lines apart, so the binding must not depend on that
+#:      order surviving.
+#:   2. IT IS STRUCTURALLY READ-ONLY. The scalar's own object carries `wake`,
+#:      `stir`, `surface` and `request_doze`. The wake path is the scalar's
+#:      business and not the gaze policy's: handing the driver the object would
+#:      make "the head may not wake the robot" a convention instead of a type.
+#:   3. IT KEEPS THE GATE STACK OUT OF THIS MODULE. `from ..turn.gates import
+#:      RestScalar` here is LATENTLY CYCLIC -- `body/gaze_policy` ->
+#:      `turn/gates` -> (`gates.py:99`) `from ..body import frames` ->
+#:      `body/__init__` -> `body/gaze_relay` -> `body/gaze_policy`. Probed on
+#:      2026-10-02 it does not in fact raise, but only because
+#:      `turn/__init__` imports `.engine` before `.gates` and `.engine` already
+#:      loads `brain.body` to completion, so `gates.py:99` is a cache hit and
+#:      the chain never re-enters this module. That is an accident of one
+#:      import order, not a guarantee. It also costs: importing `turn.gates`
+#:      pulls 103 `brain.*` modules, asyncio and the gateway into what is
+#:      otherwise a module of geometry.
+#:   4. THE TEST DRIVES THE REAL SCALAR THROUGH IT. A lambda over a real
+#:      `RestScalar` means the test exercises the shipped dynamics (decay,
+#:      hysteresis, `wake`) with no type coupling here and nothing stubbed.
+RestRead = Callable[[], tuple[float, bool]]
 
 #: The knob. OFF in code: the relay then runs `Follow(None)`, which passes
 #: every face frame exactly as before this module existed. `1` makes the boot
@@ -128,6 +166,70 @@ BUCKET_RANGE_DEG = 120.0
 EXPLORE_PERIOD_S = (8.0, 20.0)
 CHECKIN_S = (30.0, 90.0)
 CHECKIN_DWELL_S = 1.5
+
+
+# ---- the idle head and the rest scalar ------------------------------------
+#
+# RYAN'S SECOND RULE ON THE IDLE HEAD, verbatim, 2026-10-02 07:1xZ: "more
+# feedback on the looking around, if the robot is falling asleep it should
+# essentially stop moving. The closer to falling asleep, the less the movement.
+# Once the eyes are blank it should stop completely."
+#
+# Two clauses, and they are two different mechanisms:
+#
+#   * THE GRADIENT. `Explore` (and `Away`, which is explore with an exclusion)
+#     is scaled by `rest_factor(depth) == 1 - depth`: the period is DIVIDED by
+#     it (sleepier means longer between goals) and the yaw amplitude and the
+#     slew rate are MULTIPLIED by it (sleepier means smaller and slower).
+#   * THE STOP. At `resting` true -- the one boolean that also turns the eyes
+#     off -- `Explore` and `Away` push NOTHING and `Orient` is off. Not less:
+#     none. A sleeping robot does not turn to a sound.
+#
+# WHY THERE IS NO FLOOR UNDER `1 - depth`, WHICH IS ALSO WHY THE GRADIENT MEETS
+# THE STOP WITHOUT A CLIFF. The period divides by the factor, so a factor of
+# zero is a division by zero and has to be answered. The answer is NOT a small
+# epsilon chosen for arithmetic safety, and it is not read off the hysteresis
+# either; it falls out of the scalar's own curve once that curve is actually
+# read (`gates.py:742` and `:892-898`):
+#
+#     depth   = clamp((drowsy_at - W) / (drowsy_at - rest_at), 0, 1)
+#     resting = W < rest_at                     (entering)
+#             = W < rest_at + HYST_BAND         (while resting -- the exit)
+#
+# `depth` reaches 1.0 at exactly `W == rest_at`, and `resting` turns true at
+# exactly `W < rest_at`. THE TWO COINCIDE: the factor hits zero at the same W
+# where the motion stops anyway. So the gradient already runs continuously down
+# to zero motion and hands over to the stop at the same point -- there is no
+# cliff to remove, and a floor would CREATE one. Flooring at the hysteresis
+# EXIT factor (`HYST_BAND / (drowsy_at - rest_at)` = 0.30 with the shipped
+# 0.06/0.35/0.15) would pin the factor at 0.30 for all depth >= 0.70, and the
+# robot is awake and exploring across that whole band for 20.2 minutes at the
+# shipped tau (3600 s: W 0.21 -> 0.15) -- the last twenty minutes before it
+# falls asleep, which is precisely the stretch he is watching.
+#
+# So `rest_factor` is exactly `1 - depth`, and the division is never performed
+# at zero: `_explore_step` answers factor 0 by its own limit -- the goal is the
+# origin, the slew rate is 0, and the interval between DISTINCT goals is
+# therefore infinite, which is what "divided by `1 - depth`" says as
+# `depth -> 1`. The head holds its last target and moves no further; `resting`
+# then stops the push entirely. No constant was invented, nothing can divide by
+# zero, and the goal SCHEDULE stays finite so a wake re-arms it (see the
+# comment at that branch for why `math.inf` there would freeze the head).
+#
+# (Reachability, for whoever reads this next: `depth == 1.0` with `resting`
+# still false is the single point `W == rest_at` EXACTLY. On the live robot W
+# arrives there by exponential decay, so it is a measure-zero float
+# coincidence -- the guard is for correctness, not for a state the robot sits
+# in. `tests/rules/test_social_gaze_rest.py` reaches it on purpose.)
+
+
+def rest_factor(depth: float) -> float:
+    """`1 - depth`, clamped into [0, 1]. The scale on every idle motion.
+
+    Zero is a legal answer and means "do not move and do not pick a new goal";
+    see the block above for why there is no floor under it.
+    """
+    return 1.0 - max(0.0, min(1.0, float(depth)))
 
 
 # ---- the policies ---------------------------------------------------------
@@ -319,6 +421,9 @@ class DriverCounts:
     synthetic: int = 0
     checkins: int = 0
     changes: int = 0
+    #: Ticks held silent because the scalar said `resting`. The one observable
+    #: on `/health` that says the stop half of the rule is in force live.
+    asleep: int = 0
 
 
 class GazePolicyDriver:
@@ -334,8 +439,13 @@ class GazePolicyDriver:
     """
 
     def __init__(self, policy: Policy = FOLLOW_ANY, *, rng: random.Random | None = None,
-                 on_change: Any = None, at: float = 0.0) -> None:
+                 on_change: Any = None, at: float = 0.0,
+                 rest: RestRead | None = None) -> None:
         self.rng = rng or random.Random()
+        #: `(depth, resting)` from the brain's one in-process `RestScalar`, or
+        #: None for "awake". See `RestRead`. READ ONLY, never ticked or woken
+        #: from here: the wake path is the scalar's own business.
+        self.rest_read = rest
         #: called with `(policy, previous, at)` on every change; the relay's
         #: owner writes the `social.gaze_policy` row from it. Never raises
         #: into the relay (see `set`).
@@ -405,6 +515,26 @@ class GazePolicyDriver:
             self._last_step_at = at
             self._next_push_at = at
 
+    # ---- the rest state ----------------------------------------------
+
+    def _rest(self) -> tuple[float, bool]:
+        """`(depth, resting)` now: the scalar's, clamped, or awake.
+
+        Never raises into the relay, for the reason `set` does not: a rest read
+        that throws must not stop the head. A throw reads as awake, which is
+        the pre-rule behaviour, and lands in `last_error` where `/health` sees
+        it -- the head keeps moving and the fault is visible, rather than the
+        robot going still for a reason nobody can see.
+        """
+        if self.rest_read is None:
+            return 0.0, False
+        try:
+            depth, resting = self.rest_read()
+            return max(0.0, min(1.0, float(depth))), bool(resting)
+        except Exception as exc:  # noqa: BLE001 - a rest read never stops the head
+            self.last_error = f"rest: {type(exc).__name__}: {exc}"
+            return 0.0, False
+
     def _resolve_then(self, then: Any) -> Policy:
         return then if then is not None else self.previous
 
@@ -433,7 +563,13 @@ class GazePolicyDriver:
         elif isinstance(policy, Glance):
             passes = policy.who is None or who == policy.who
         elif isinstance(policy, Explore):
-            passes = self._checkin_until is not None and at < self._checkin_until
+            # A check-in passes a real face frame, which moves the head. Asleep
+            # that is a push, and the rule says NONE -- so it is gated here as
+            # well as in `tick`, which clears `_checkin_until`: `on_frame` is
+            # driven by perception's arrival rate and not by the tick, so it
+            # must not depend on a tick having run first.
+            passes = (self._checkin_until is not None and at < self._checkin_until
+                      and not self._rest()[1])
         elif isinstance(policy, Orient):
             if is_face_target(frame):
                 # A face where the sound was: the orient found what it turned
@@ -450,9 +586,19 @@ class GazePolicyDriver:
     # ---- the per-poll tick -------------------------------------------
 
     def tick(self, at: float) -> Frame | None:
-        """A synthetic target when one is due, else None."""
+        """A synthetic target when one is due, else None.
+
+        Scaled by the rest state: see the "idle head and the rest scalar" block
+        above. `Follow` and `Glance` are NOT scaled and not silenced -- they are
+        a face being tracked and a deliberate social act from L3, not idle
+        motion, and neither was what Ryan was watching.
+        """
         self._expire(at)
         policy = self.policy
+        depth, resting = self._rest()
+        if resting and isinstance(policy, (Explore, Away, Orient)):
+            return self._asleep(at)
+        factor = rest_factor(depth)
         if isinstance(policy, Explore):
             if self._checkin_until is not None:
                 if at < self._checkin_until:
@@ -469,34 +615,90 @@ class GazePolicyDriver:
                     self._checkin_until = at + float(policy.checkin_dwell_s)
                     self.counts.checkins += 1
                     return None
-            return self._explore_step(at, policy.period_s, exclude=None)
+            return self._explore_step(at, policy.period_s, exclude=None,
+                                      factor=factor)
         if isinstance(policy, Away):
             exclude = self.last_face_yaw if self.last_face_who == policy.who \
                 or policy.who is None else None
-            return self._explore_step(at, policy.period_s, exclude=exclude)
+            return self._explore_step(at, policy.period_s, exclude=exclude,
+                                      factor=factor)
         if isinstance(policy, Orient):
+            # UNSCALED, at `ORIENT_SLEW_DEG_PER_S`, and the only motion here
+            # that is not. An orient is a reflex toward a sound on a 3.0 s TTL
+            # and 60 deg of reach: scaling its rate by `1 - depth` would hand
+            # the head back before it ever arrived at the bearing it turned
+            # for, which is the same arithmetic that kept it out of the halving
+            # (see `ORIENT_SLEW_DEG_PER_S`). Sleep does not slow the reflex; it
+            # switches it OFF, above.
             return self._step_and_push(at)
+        return None
+
+    def _asleep(self, at: float) -> None:
+        """The stop half: push nothing, move nothing. Always None.
+
+        The clocks are levelled with `at` so the first tick after a wake has a
+        small `dt` and draws a fresh goal, instead of resuming against a base
+        that is hours old. `_checkin_until` is dropped because a check-in armed
+        in the last awake second would otherwise keep passing faces through
+        `on_frame` while the eyes are off.
+        """
+        self.counts.asleep += 1
+        self._checkin_until = None
+        self._last_step_at = at
+        self._next_push_at = at
+        self._next_goal_at = at
         return None
 
     def _present(self, at: float) -> bool:
         return self.last_face_at is not None and at - self.last_face_at <= PRESENT_S
 
     def _explore_step(self, at: float, period: tuple[float, float], *,
-                      exclude: float | None) -> Frame | None:
+                      exclude: float | None, factor: float = 1.0) -> Frame | None:
         if at >= self._next_goal_at:
-            self.goal_yaw = self.buckets.coldest(at, exclude=exclude)
-            self.goal_pitch = self.rng.uniform(*PITCH_RANGE_DEG)
-            self._next_goal_at = at + self.rng.uniform(*period)
-        return self._step_and_push(at)
+            if factor <= 0.0:
+                # THE ONE PLACE `1 - depth == 0` IS ANSWERED, and it is answered
+                # without a constant. At factor 0 the goal is the origin
+                # whatever bucket is coldest and the slew rate is 0, so the head
+                # holds still -- the INTERVAL BETWEEN DISTINCT GOALS is infinite,
+                # which is what "period divided by `1 - depth`" means in the
+                # limit, and nothing is divided.
+                #
+                # Three things this shape gets right that `_next_goal_at =
+                # math.inf` did not. (a) The SCHEDULE STAYS FINITE: parked at
+                # infinity, a wake that did not pass through `resting` -- and
+                # `W == rest_at` exactly can be left by a `wake` without ever
+                # crossing into resting -- would leave `at >= inf` false for
+                # ever and the head frozen on its last goal for the rest of the
+                # process. (b) NO `rng` DRAW IS BURNED, so the goal sequence a
+                # seeded test (or the robot) sees does not depend on how many
+                # ticks were spent at depth 1. (c) It is idempotent: re-entering
+                # every tick costs two assignments and changes nothing.
+                self.goal_yaw = 0.0
+                self.goal_pitch = 0.0
+                self._next_goal_at = at
+            else:
+                # The bucket rotation is chosen at FULL reach and the amplitude
+                # is scaled after, so the head still works its way around the
+                # room in the same order when sleepy -- just over a narrower
+                # arc. Each `rng` draw happens before its scaling, so the
+                # sequence a seeded test sees is the sequence at any depth.
+                self.goal_yaw = self.buckets.coldest(at, exclude=exclude) * factor
+                self.goal_pitch = self.rng.uniform(*PITCH_RANGE_DEG) * factor
+                self._next_goal_at = at + self.rng.uniform(*period) / factor
+        return self._step_and_push(at, factor=factor)
 
-    def _step_and_push(self, at: float) -> Frame | None:
+    def _step_and_push(self, at: float, *, factor: float = 1.0) -> Frame | None:
         dt = 0.0 if self._last_step_at is None else at - self._last_step_at
         self._last_step_at = at
         rate = (ORIENT_SLEW_DEG_PER_S if isinstance(self.policy, Orient)
-                else SLEW_DEG_PER_S)
+                else SLEW_DEG_PER_S * factor)
         self.yaw = slew(self.yaw, self.goal_yaw, dt, rate=rate)
         self.pitch = slew(self.pitch, self.goal_pitch, dt, rate=rate)
-        self.buckets.sweep(self.yaw, at)
+        # Swept at the bearing this yaw STANDS FOR at full reach, not at the
+        # compressed one: otherwise a sleepy head never reaches the outer
+        # buckets, `coldest` returns the same one for ever, and the robot stops
+        # rotating its attention as well as narrowing it.
+        self.buckets.sweep(self.yaw / factor if factor > 0.0 else self.yaw, at)
         if at < self._next_push_at:
             return None
         self._next_push_at = at + SYNTH_PERIOD_S
@@ -514,8 +716,13 @@ class GazePolicyDriver:
     # ---- what a reader sees ------------------------------------------
 
     def snapshot(self, *, at: float) -> dict[str, Any]:
+        depth, resting = self._rest()
         return {
             **describe(self.policy),
+            #: What the idle motion is being scaled BY, so the rule can be read
+            #: off `/health` live rather than inferred from the head.
+            "rest": {"depth": round(depth, 3), "resting": resting,
+                     "factor": round(rest_factor(depth), 3)},
             "since_s": round(max(0.0, at - self.since), 3),
             "checkin": self._checkin_until is not None and at < self._checkin_until,
             "counts": dict(self.counts.__dict__),
@@ -542,9 +749,11 @@ __all__ = [
     "GazePolicyDriver",
     "Orient",
     "Policy",
+    "RestRead",
     "boot_policy",
     "describe",
     "frame_who",
+    "rest_factor",
     "slew",
     "synthetic_target",
 ]

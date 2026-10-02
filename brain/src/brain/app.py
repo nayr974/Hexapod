@@ -2203,10 +2203,27 @@ class Brain:
             # Social autonomy A1: the policy the relay consults. `Follow(None)`
             # unless `BRAIN_GAZE_POLICY=1`; every change writes one
             # `social.gaze_policy` row (kinds and keys, never a bearing).
+            # `rest=`: Ryan's second rule on the idle head (2026-10-02,
+            # "if the robot is falling asleep it should essentially stop
+            # moving ... once the eyes are blank it should stop completely").
+            # The policy scales its idle motion by `1 - depth` and goes silent
+            # at `resting`; see `body/gaze_policy.py`'s "idle head and the rest
+            # scalar" block.
+            #
+            # A LAMBDA OVER `self.gates.rest`, which is THE scalar -- the same
+            # object `GateStack._decide` ticks and wakes and `RestWatcher`
+            # broadcasts (built at `:1864`, 280 lines above this). Not a copy,
+            # and NOT the `body.rest` ledger row: that row is the RECORD of
+            # this object and a reader of it would be a second copy that can
+            # disagree with the process. Late-bound on purpose, so the binding
+            # does not depend on the gate stack still being constructed above
+            # this line. Read-only: the driver never ticks or wakes the scalar.
             self.gaze_relay = GazeRelay(
                 self.hub, session_id=cfg.session_id, path=cfg.gaze_path,
-                policy=GazePolicyDriver(boot_policy(cfg.gaze_policy),
-                                        on_change=self._gaze_policy_row))
+                policy=GazePolicyDriver(
+                    boot_policy(cfg.gaze_policy),
+                    on_change=self._gaze_policy_row,
+                    rest=lambda: (self.gates.rest.depth, self.gates.rest.resting)))
             log.info("gaze relay: policy %s (BRAIN_GAZE_POLICY=%s)",
                      self.gaze_relay.policy.policy.kind,
                      "1" if cfg.gaze_policy else "0")
