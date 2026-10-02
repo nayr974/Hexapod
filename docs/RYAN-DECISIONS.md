@@ -453,6 +453,14 @@ drowsier the looks get rarer, smaller and slower in proportion, and once it is
 resting (eyes blank) the idle head stops entirely, the sound-turn included.
 Waking on its name or on speech is unchanged. A second small landing on the
 brain box right after the halving; the two are measured together.
+**Ryan, 2026-10-02 18:0xZ:** "the robot was still looking around with its eyes
+closed. Once fully asleep it does stop moving"
+**Answer:** expected today, and it is what the sleep rule fixes. Right now the
+eyes dim as the robot gets drowsy and go dark when it is fully asleep, but
+the room-watching runs at full strength until that last moment, which is the
+"eyes closed, still looking" you saw. The built rule scales the looking down
+in step with the dimming and stops it where the eyes go dark. It is written
+and tested and waits on the brain box's publish behind the engine change.
 
 ### 34. A ticking sound while the robot sleeps (your word, 2026-10-02)
 **Ryan, 2026-10-02 07:5xZ:** "has the sleeping noise changed? I'm noticing an odd

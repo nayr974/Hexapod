@@ -1935,6 +1935,18 @@ other worker's box; a brief names the box it is for.
   earlier; re-run over the true window every absence held and three
   counts rose. The window's start is read from the record that made
   it true, never assumed (task 40, 2026-09-17 17:29Z).
+  And A PRESENCE INTERVAL IS BOUNDED AT BOTH ENDS BY EVENTS THAT WERE READ: a
+  `person.leave` with no `person.enter` read after it is an unbounded
+  interval, not an empty room. On 2026-10-02 the 133 frames' "empty-room"
+  half was labelled from the 05:42:54Z leave alone while he had re-entered
+  at 06:43:40Z (a timestamp the same session had recorded two hours
+  earlier), so 19 of its 20 frames were byte-identical to the with-person
+  half's and he SPOKE inside the "empty" window (gx10-1, self-found by
+  sha256 across the halves). The cheap corroborant is his voice: a turn
+  inside the window refutes an empty-room label outright. And
+  `room_now.n_present` read 0 while he was present and talking, the roster
+  under-reporting in the direction opposite to the phantom, a finding for
+  133 A.2 and not a guess about its cause.
   Two more, 2026-09-26 (task 113, gx10-1): `$.detail` is not a path on
   perception's ledger rows, because `room.py:1211-1213` FLATTENS the `Event`
   dataclass, so `json_extract(json,'$.detail.was_key')` is NULL for ever and
