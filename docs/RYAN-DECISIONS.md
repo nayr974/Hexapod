@@ -611,6 +611,25 @@ full log, conversations included, into the repository; it was never run
 against a serving engine (checked by counting, not reading), and it is now
 fenced off.
 
+### 37. One line only you can write: the engine tool's reviewed-settings list (2026-10-02)
+**Asked 2026-10-02 19:4xZ.** The engine change is otherwise ready and tested. The
+engine-management tool refuses to read the running engine because one setting
+added on 09-23 (`--mm-processor-cache-gb 0`, a reviewed setting) was never
+added to the tool's list of reviewed settings. Adding it widens a security
+allowlist, and the brain box's permission system refused that edit to its
+agent ("Security Weaken"); the brain box rightly did not make it by hand, and
+I am not making it from here either, since that would be routing around its
+refusal. **Two ways, both yours:** (a) in the brain box's session, allow the
+edit (a permission rule for editing `deploy/model-performance-d9d10/
+live_plan.py`), or (b) make the edit yourself. The edit: in
+`proposed_args()` (`live_plan.py:96-111`), add `--mm-processor-cache-gb` to
+`value_flags` with its value closed to `'0'`, guarded by `if
+'--mm-processor-cache-gb' in args:` so presence is NOT required (the
+historical 39-token baseline the qualification script replays predates the
+flag and must still pass); its own commit, with the pin files re-frozen and
+results 130 s5.2's "flagged, not touched" corrected. Until then the engine
+stays as it is, and so do the halving and the sleep rule behind it.
+
 ## Answered
 
 ### 26. How social should the robot be? Four settings for the new autonomy design
