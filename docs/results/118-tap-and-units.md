@@ -810,3 +810,94 @@ name.** The object path was never broken -- it was barely used; both object
 resolutions are tonight's, by coincidence of use. So for eighteen days every time
 the robot decided it wanted to look at Ryan it was refused, and it never stopped
 asking.
+
+## 8.1a CORRECTION, 2026-10-02: he is not refuted, and the record cannot answer him
+
+Ryan answered the narrow question and it overturns 8.1's framing. **His words:**
+*"the head did move correctly for looking at me or looking at an object. The
+reply that 'vanished' looks like at 2:29. The console now reads
+'superseded-merge', but it was a full distinct turn that appeared in the chat log
+originally"*, and earlier, *"the robot fully spoke it"*.
+
+**Both halves of his account reconcile with the instruments. Neither is refuted.**
+
+### What it was that appeared, and what relabelled it
+
+No turn row was ever written and removed:
+
+    SELECT id FROM turns WHERE id BETWEEN 7970 AND 7980   -> 7970..7980, CONTIGUOUS
+    SELECT MAX(id), COUNT(*) FROM turns                   -> 7992 / 7992, no gaps
+    grep -rn "DELETE FROM turns" brain/                    -> 0 hits
+
+and the panel cannot hide one by state: `_query` (`brain/console/api.py`) passes
+`where` straight to `store.query` with **no run-state filter**.
+
+**But the console does not render the chat from the `turns` table alone.** It
+subscribes to `assistant_delta` and `run_state` on the event stream
+(`console/index.html:609`), keeps the entry on screen with only the live mark
+cleared (`:1344`), and badges it from `d.state || d.run_state` (`:1398`,
+`:3855`). Run `rbd9b3aefa4cb` streamed **108 chars over 18 deltas**
+(`run_aborted.chars`, `.deltas`). **So the full reply appeared because the
+console streams it live, and when the run went ABORTED the badge became its
+reason — which is exactly what he reads now: "superseded-merge".** Nothing was
+deleted; a live entry was relabelled, and there was never a row behind it.
+
+### How much he HEARD is not established, and my 0.32 s was an inference
+
+Three instruments agree on the **synthesis**: `tts_trace` 1 clause / 75 chars /
+30,720 B / **0.640 s**, chunk delivery complete at t0+574.8 ms = 02:29:12.019;
+`turn_marks` `pcm_seconds 0.64`; and the Pi's `body.speaker` at 02:29:12.330
+`end_reason='cancelled'`, `cleared_samples=5120` (**0.320 s discarded** at
+`device_rate` 16000), `buffered_max=10240`, `underruns=0`.
+
+**None of them measures playback.** My "0.32 s reached the room" was
+`0.640 - 0.320`, which assumes everything not cleared was played and treats
+`buffered_max` — a high-water mark — as if it bounded a total. **A discard
+counter is not a playback counter.**
+
+**And the Pi already has the right number. The ledger row simply does not carry
+it.** `body/src/body/shell/audio.py:1037` `self.samples_out = 0`, incremented at
+`:1283` and `:1343`, exposed in the snapshot at `:1434` and `:1450`, with the
+formula written out at `:1629` (`played = max(0, pushed_samples -
+speaker.buffered_samples)`). Dumping **every** key on that `body.speaker` row:
+fifteen fields, `samples_out` **absent**. Same for the completed run.
+
+So: **the record says what was thrown away and never what was played, and the
+one person who knows is the one who was in the room.** On his testimony against
+an instrument that does not measure the quantity, his testimony wins.
+
+### What this makes of the two faults
+
+1. **"The merge superseded a reply already spoken"** -- **not established and not
+   refuted.** It turns entirely on `samples_out`, which is unlogged. If playback
+   had completed or nearly so, the merge re-answered a question already answered
+   out loud, and that is the double answer he heard.
+2. **"Something spoken disappears from the screen"** -- **established, with a
+   different mechanism than proposed.** It is not a filter dropping a row; it is
+   the console showing a streamed reply with no row behind it, so an abort can
+   only relabel it. A reply that was spoken and then badged `superseded-merge` is
+   indistinguishable, on that surface, from one that never spoke.
+
+### The fix, and it is one field
+
+**Add `samples_out` to the `body.speaker` ledger row** (and to `run_aborted`
+beside `speaking_audio_ms`, which reads 0 here and is simply wrong). Then
+`played = samples_out / device_rate` is a measurement rather than a subtraction,
+every abort says what reached the room, and this question is answerable the next
+time instead of needing him to remember.
+
+**This supersedes 8.5 as the sharpest case of it, and supersedes 8.1's reading.**
+8.1's three refutations still stand as facts -- no reseed drop, no run-state
+filter, no window cap -- but they were answers to the wrong question. **The
+question was never "which row was removed". It was "what did the robot say", and
+the record has no column for it.**
+
+### And one of mine, the fourth of its family
+
+I read that row through a key whitelist of my own and **`samples_out` was not on
+it** -- so the field that answers the question was dropped by my filter before I
+could see it was missing from the row. Twice tonight a `tail -N` cut the evidence
+I then needed; twice a key filter did. **The shape is the same: an instrument
+that cannot tell me it is incomplete.** The redaction helper in 8.7 should dump
+unknown keys by NAME with their types, never silently drop them, so a field I did
+not think to ask for still announces itself.
