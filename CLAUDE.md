@@ -2079,7 +2079,14 @@ other worker's box; a brief names the box it is for.
   a day from `date.today()` against rows stamped in UTC fails on the
   clock seven hours a day (`tests/contract/test_console_api.py:332`,
   17:00 PDT to midnight), and a gate that fails on the clock trains the
-  push past it, so the day is derived from the row the test seeds; a
+  push past it, so the day is derived from the row the test seeds (and a
+  contract test whose verdict depends on the BOX's runtime state is the same
+  fault: test_console_api's 503 case held only while no thumbnail file existed
+  on the test box, and enabling the snapshot stage for Ryan's console on
+  2026-10-01 turned it red on the clean published tree; the fixture points
+  api.frame_path at an unwritten tmp_path file, as its sibling file already
+  did; and before a PRODUCER is enabled on a box, the tests are grepped for
+  the path it will start writing); a
   `# noqa` on a line INSIDE a triple-quoted payload string is payload, so
   a lint edit in a file that writes files is checked by the bytes it
   writes (the module's string constants before and after), never by its
