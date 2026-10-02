@@ -449,6 +449,14 @@ double tap plays a rising tone and unmutes (you muted yourself by tap at
 00:52Z), a second plays a falling tone and mutes. Before the swap the tap
 counters read 13 confirmed taps sent and 6 pose-only events refused since
 22:52Z, none of them a phantom.
+**VERIFIED by your three taps at 02:25:53Z, :56Z and :58Z:** unmute, mute,
+unmute, each written to the millisecond, three cues for three changes, none
+missed or doubled, and the robot's own first mute frame at boot made no sound
+as designed. Eleven pose-only events refused since the restart, no phantom.
+**Entry 20 is done**, two things excepted: how the tones SOUND to you (if the
+rising one is confusable with the acknowledgement chirp, say so and the pitch
+or level changes), and the tap-during-speech counter, which has not fired
+yet and is read back in a few days.
 **Asked 2026-09-28 12:4xZ.** The tap works (entry 17) but the pose sensor reads the
 robot's own head motion, settling every twenty seconds, as a knock: 1,095 of
 1,111 spikes came from pose, 16 from the accelerometer. Three ways to fix it,
