@@ -2046,6 +2046,20 @@ other worker's box; a brief names the box it is for.
   commit and origin carries be4166a5; the identity is read from the result
   (`git rev-parse HEAD` after the push, checked with `merge-base
   --is-ancestor`), never from the attempt before it.
+- A DOCS COMMIT ON TOP OF HELD CODE COMMITS IS A CODE PUSH: on 2026-10-02
+  gx10-1 committed results 130 s5/s6 onto a tree holding two unpushed code
+  commits under an open publish hold, wrote "on the record" off `git log -1`
+  (the attempt, not the result; a commit is not a record), and a plain push
+  would have published the halving through a docs commit; the route is to
+  cherry-pick the docs commit alone onto origin/main in a worktree and push
+  THAT (2f1fef3b), the live tree unmoved. And the live engine container is
+  not a plain `docker run` with one flag: it carries twelve binds, nine of
+  them patched files bound over vLLM's site-packages out of a content-hashed
+  cache dir, and 32 env values; a recreate goes through its documented
+  launcher and the repo's record of the last swap (`deploy/model-performance-
+  d9d10/`, its results file), never a hand-reconstructed command, because a
+  missing bind starts an engine that serves and answers while running
+  unpatched code and nothing after the fact shows it.
 - A commit message is read against `git show --stat` before the push,
   because a message is a claim about work and a commit can carry a
   message about work that did not happen: on 2026-09-17 an edit
