@@ -139,7 +139,9 @@ your return.
   logged "persons ON" itself). **Verified 02:51Z:** your three "look at me"
   requests resolved to live bearings (24.8, 28.3 and 31.2 degrees, moving with
   you) and the robot accepted all nine look frames. Before the setting, 0 of
-  488 such requests ever resolved; after it, 10 of 10. Entry 16 is closed.
+  488 such requests ever resolved; after it, 10 of 10. The sharper figure: over
+  eighteen days the robot asked to look at you by name 452 times and was
+  refused every time, and kept asking. Entry 16 is closed.
   Not yet separable: whether the head moved because of these frames or because
   the face-tracking relay already had it on you; that needs a short test with
   the relay off, another day.
