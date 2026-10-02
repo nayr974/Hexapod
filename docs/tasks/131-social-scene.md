@@ -27,6 +27,27 @@ retaken on the union after any rebase.
   an `asyncio.Queue`; the scene task drains it. Lifespan pattern as A1 to A3
   (`app.py`: build in `start()`, attach in `_lifespan`, stop in `_teardown`
   under a `_shutdown_step` label).
+  **Corrected 2026-10-02 05:46Z (gx10-2's read, checked here against the source):** the
+  line above is wrong in four ways and is superseded. (1) `"room_now"` in
+  `register_view_hook(name, hook, *, tables=None)` is the hook's NAME; `tables`
+  is the filter and `None` means every write (`store.py:388-404`), so the
+  line as written fires on every ledger append. (2) There is no `room_now`
+  table: it is `state` with key `room_now`, so `tables=("state",)` and the
+  hook compares the key. (3) The hook receives `(table, key)`, never the row
+  (`_fire_view_hooks`, `store.py:410-417`); it enqueues a NOTIFICATION and the
+  scene task reads `state.room_now` when it drains, which keeps the read out
+  of the hook. (4) The hook can fire OFF the event loop: perception's socket
+  writes dispatch on the loop (`server.py:363`), but `brain/tools/memory.py:407`
+  writes `state` through `asyncio.to_thread`, so a bare `put_nowait` is a
+  latent bug that no test short of the memory tool running concurrently would
+  show; the hook captures the loop at build time and enqueues with
+  `loop.call_soon_threadsafe(queue.put_nowait, ...)`, the queue unbounded so
+  the enqueue cannot raise into a write path whose exceptions are swallowed.
+  And because `_fire_view_hooks` runs synchronously inside the write path on
+  the loop, work in the hook delays every brain task and the store server's
+  replies to perception: the slow-consumer test is driven against the ENQUEUE.
+  A test asserts the hook is registered with `tables=("state",)` and that a
+  ledger append does not fire it.
 - **Inputs, as the code has them** (the plan's handoff items 1 to 8; each
   citation re-read before use): roster keys from `perception/row_keys.py`;
   the end of a turn is the `turns` row with `role="user"` or the `turn_marks`

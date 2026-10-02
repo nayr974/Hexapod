@@ -255,6 +255,12 @@ worktree; and never merge into a tree a gate is running on.
   from it).
 - **Feed:** `Store.register_view_hook("room_now", enqueue)` where `enqueue`
   puts the row on an `asyncio.Queue` and returns; the scene task drains it.
+  *Corrected 2026-10-02 (task 131): the first argument is the hook's NAME and
+  `tables=None` means every write; the filter is `tables=("state",)` with the
+  hook comparing `key == "room_now"`; the hook receives `(table, key)`, not
+  the row, so it enqueues a notification; and it can fire off the loop
+  (`tools/memory.py` writes `state` via `to_thread`), so the enqueue is
+  `loop.call_soon_threadsafe`. Brief 131 carries the citations.*
   The gateway's speech events and the gate rows are read by subscription
   where one exists and by an ordered query otherwise.
 - **State:** `social.scene` (people with `attentive`, episode start, absence;
