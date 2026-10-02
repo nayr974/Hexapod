@@ -629,6 +629,11 @@ historical 39-token baseline the qualification script replays predates the
 flag and must still pass); its own commit, with the pin files re-frozen and
 results 130 s5.2's "flagged, not touched" corrected. Until then the engine
 stays as it is, and so do the halving and the sleep rule behind it.
+**Ryan, 2026-10-02 20:0xZ:** "I granted permission" (route (a), in the brain box's
+session). The brain box makes the edit and takes the engine step: the
+stopped-copy check, then the swap (about ten minutes of robot silence), then
+the test receipt, then the restart that lands the halving, the sleep rule and
+today's builds. Entry 37 answered.
 
 ## Answered
 
