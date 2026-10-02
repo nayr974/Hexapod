@@ -24,6 +24,16 @@ after it, so a change in the robot's behaviour has one cause.
    `person.reappear`) before calling it absent; the census (`SELECT DISTINCT
    json_extract(json,'$.event')` over `source='perception'` since that tick)
    is the first move.
+   **Done 2026-10-02 05:48Z (results 130 s1, 8b9134fd): 230 flips on id:Ryan in 6.59 h,
+   116 false / 114 true, 99.7 to 115.3 per present hour on two presence
+   bases, dwell median 13.9 s (p25 6.6, max 405.6): head-pose jitter as much
+   as attention; nothing in brain/, mind/ or body/ reads the event. RULED:
+   the flip row stays TELEMETRY as written (no hold in perception; a hold
+   there would hide the instrument); its first consumer, task 131's "look at
+   the robot" opening, applies its own hysteresis (the design's >= 10 s not
+   attentive before, plus attentive held >= 5 s, chosen from this
+   distribution's p25). The gaze policy reads none of it (gaze_policy.py has
+   no attentive reference), so step 2 proceeds now.**
 2. **`BRAIN_GAZE_POLICY=1`** (A1 + A2 together, as the plan lands them). Env
    line in the gitignored brain env; gated restart. Measure over the following
    two hours of Ryan present: share of present time in `Follow` against

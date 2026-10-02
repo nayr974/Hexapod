@@ -74,7 +74,13 @@ retaken on the union after any rebase.
   tail 12 s, then 25 s", and each clause driven true and false.
 - **Openings** (`social.opening` ledger rows: kind, strength, detector,
   window; no words; no bearing beyond `room_now`'s): the attentive episode
-  start after >= 10 s not attentive (from `person.attentive_flip`), an
+  start after >= 10 s not attentive (from `person.attentive_flip`) AND the
+  attentive state then held for >= 5 s before the opening row is written
+  (ruled 2026-10-02 on results 130 s1: the flip's dwell is median 13.9 s, p25
+  6.6 s, about 100 flips per present hour on a seated person, so the raw flip
+  is head-pose jitter as much as attention; the hold lives in the CONSUMER,
+  the row stays telemetry; both constants in `rows.py` beside the kinds, and
+  the openings-per-hour measure is read against the raw flip rate), an
   arrival or return (the `wake` row plus absence), a pause after speech, an
   ambient gate row (the first after >= 5 min quiet; the next two within 5 min
   suppressed). The activity change waits for task 132; departure and "the
