@@ -749,6 +749,18 @@ other worker's box; a brief names the box it is for.
   (found 2026-09-28 by the swallow-row agent, gx10-1). A worktree run sets
   PYTHONPATH to the worktree's src dirs and asserts `<package>.__file__`
   resolves inside the worktree before its first verdict is believed.
+  And `make test-clock` DEFEATS that guard from a worktree: Makefile:166's
+  bare `PYTHONPATH=tools` REPLACES the caller's PYTHONPATH, so every clock
+  gate ever taken in a worktree ran the worktree's tests against the LIVE
+  tree's packages (verified 2026-10-02: `PYTHONPATH=tools uv run python -c
+  'import brain; print(brain.__file__)'` from a worktree prints the live
+  tree); a new name in the worktree's diff dies at collection with zero
+  tests run, which makes the five artefacts look as if they stopped failing.
+  Every worktree test-clock result before the fix is void; the fix is
+  `PYTHONPATH=tools:$$PYTHONPATH`, a named task with the 600 s gate clause.
+  And `_flag` is a DENYLIST: only 0, false, off, no and empty read off, so a
+  typo in a brain.env value turns a knob ON, and `=` (empty) is off rather
+  than the default (test_body_look_at.py:755-769).
   The worktree rule is scoped to the box whose LIVE UNIT imports the
   package: on gx10-2 no unit imports brain/ or perception/ (hexapod-1hz runs
   a stdlib script from deploy/), so an edit there in the live tree publishes
