@@ -270,6 +270,9 @@ one-check change on the self-start path and a brain restart.
 **Also, as corrections to what you were told tonight:** the robot did NOT
 hear you 37 times since Tuesday; those were its own turns. Your last spoken
 turn is 2026-09-29T18:47:22Z. To talk to it now, unmute from the console.
+**Ryan, 2026-10-02 05:2xZ:** "muting should not silence speech." **Ruled (a):** mute
+means stop listening only; the robot's self-started speech is unchanged. No
+build; the recommendation is declined and the entry is closed.
 
 ### 28. The tap sound while the robot is speaking
 **Asked 2026-10-01 23:1xZ, with the sound being built (body 0.8.6).** The robot has one
@@ -284,6 +287,12 @@ it, 392 and 784 Hz) are a first guess for your ear. The quieter level is
 deliberate: at the chirp's exact loudness the rising unmute tone would have
 been indistinguishable from the acknowledgement the robot plays on every turn,
 and a test exists that catches that. Nothing waits on this.
+**Ryan, 2026-10-02 05:2xZ:** "A double tap while speaking should play the tone
+after." **Ruled:** the cue is deferred, not dropped: a tap during a reply
+toggles the mute at once and the matching tone plays when the reply's audio
+ends. A body release (0.8.7) on the brain box's queue, after the played-out
+count (results 118 8.5), which touches the same audio code; the tones
+themselves stay as they are.
 
 **Ryan, 2026-10-02 01:5xZ:** "go ahead with any resets without waiting for my
 confirmation". Applied: restarts no longer wait the ten minutes after your
