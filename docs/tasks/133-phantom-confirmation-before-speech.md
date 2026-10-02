@@ -88,6 +88,17 @@ CURRENT camera prompt first (parse of `description` only, the baseline), so
 when the two-line prompt lands only the question is new; the roster label is
 the NOMINAL label and every disagreement between `people_in_frame` and the
 roster is listed by frame time, since the disagreements are the phantoms.
+**Corrected 2026-10-02 07:09Z (gx10-1's read):** the keyframe store is
+`/run/user/1000/hexapod-perception/sev-keyframes`, a 30-minute rolling window
+pruned by mtime (`KEYFRAME_KEEP_S`, sev.py:2096-2102), 43 files at the read,
+all from an empty room (Ryan left 05:42:54Z); its rows carry no presence key
+(34 keys, none for person or roster), so the nominal label is `person.enter`/
+`person.leave` intervals on id:Ryan evaluated at each frame's mtime, the A4
+present-hours method, stated in results 133. The 20 empty-room frames are
+copied out now to `~/bench-archive/133/frames/` before the prune takes them;
+the 20 with-person frames are collected during his next presence, the same
+window as A1/A2's two hours. gx10-2 stands the harness up now and receives the
+halves as they exist.
 
 ## Part B: the design, built in a worktree, landed in its own restart
 
