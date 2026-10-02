@@ -66,6 +66,22 @@ the robot until then, and the results say so.
   present (with two, picking the first roster key is the invented join);
   what an untargeted curiosity is worth at the gate is D2's question.
 
+- **D2's destination corrected (2026-10-02 16:35Z, gx10-2's read, ruled):** `mind/`
+  imports nothing from `brain/` and `brain/` imports `mind`, so the formula,
+  dampers and gates cannot live in `brain/social/moment.py` and still serve
+  `mind/route.py`, which must keep working for every box with the knob off.
+  The pure math moves out of `route.py` into `mind/src/mind/gate.py` with its
+  tests, and BOTH consumers import it: `route.py` for the knob-off path,
+  behaviour unchanged, and `moment.py` for the knob-on gate; one spelling of
+  the drive formula, the five dampers, the gains and the hard gates. The
+  bookkeeping (`tick`, `load`, `cold_start`, the intent store, `add_durable`,
+  `match_intent`, `fire_intent`, `record_bind`, `TOLD_SILENT_RE`,
+  `DURABLE_STATE`) stays in `route.py`. The discriminator that the move is a
+  move and not a rewrite: the moved tests pass UNCHANGED against the new
+  module; a single edited assertion is declared. The results list what moved
+  and what stayed. The literal alternative (delete `route.resolve` and the
+  knob-off path) is rejected as a one-way knob.
+
 ## Tests (the plan's list, under the repo's rules)
 
 The damper invariant seen to fail on a gain-first mutant; one draw per
