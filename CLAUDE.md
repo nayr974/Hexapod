@@ -1883,7 +1883,15 @@ other worker's box; a brief names the box it is for.
   per-boot reseed read with no upper bound borrowed the next boot's row.
   A per-boot question is answered from rows bounded on BOTH sides by that
   boot's own markers (tick_started or brain_started below, the next boot's
-  above), never from "the newest" or "the first after".
+  above), never from "the newest" or "the first after". And a RATE read
+  after a deploy begins after the settle, never at the restart: on
+  2026-10-02 body 0.8.7's "after" window opened 30 s after the Pi's app
+  restarted, `sends_attempted` had reset to 1,001 at boot, and the 2.775/s
+  it read was a robot coming up, not a robot asleep; against a 0.200/s
+  before, it would have read as a regression or, misread, as the fix
+  (gx10-1, declared invalid rather than filed). A counter that reset is the
+  tell; the window's state (here resting at depth 1.0 for minutes, no
+  restart inside it) is asserted at both ends before the delta is believed.
   And a step line goes to the RECORD first and to the actor second: told to
   tell the other box directly that a restart was done, gx10-1 sent the
   readings there and never to the planning session, and the publish stood

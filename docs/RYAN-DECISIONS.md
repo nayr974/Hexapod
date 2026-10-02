@@ -501,6 +501,11 @@ detector reads the controller 49 times a second but sends nothing, and the mute
 tone did not play. So the breathing is the tick. The fix is in the next robot
 update: breathing and antenna sway stop at rest. The check is the same
 counter reading zero commands over a sleeping minute and a half, and your ear.
+**On the robot 2026-10-02 11:54Z (body 0.8.7):** deployed cleanly, about five
+seconds without the app, never more. **Not yet measured:** the only window
+read afterwards began thirty seconds after the restart, so it measured the
+robot waking up, not sleeping, and was thrown out rather than filed. The
+check waits for the robot's next real sleep with you away, then your ear.
 
 ### 35. Should the two boxes be able to log into each other? (2026-10-02)
 **Asked 2026-10-02 09:0xZ, by both boxes independently.** Moving the forty camera
