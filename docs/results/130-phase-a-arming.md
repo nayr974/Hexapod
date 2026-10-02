@@ -434,3 +434,193 @@ night began at 22:56 PDT and is in progress.** It is recorded as untested with
 exactly that condition: the measure can be taken after the night completes, and
 the week-earlier comparison needs 2026-09-24/25's rows, which exist (4,672
 `body.rest` rows all-time).
+
+## s5 -- the two receipts on `b1b2dcf7`, and the replay arm's cause
+
+`b1b2dcf7` carries the gaze halving (s2.2), gx10-2's 132 B2 gist parser with its
+prompt **held**, gx10-2's 131 B1.1 with `BRAIN_SOCIAL_SCENE` absent from
+`brain.env` (inert: verified by name against the unit's own `EnvironmentFile=`
+path at `deploy/brain.service:317`, and `_on` is an ALLOWLIST -- "anything but
+these four words is OFF", no `default`, unset is off), and the replay+clock fix.
+
+**Nothing from it is published. HEAD is unpushed and no brain restart was taken.**
+
+### Receipt 1 -- VOID, not red: contaminated by my own incomplete kill
+
+    GATE lint         EXIT 0
+    GATE test         EXIT 2   <- VOID: another suite was running against the tree
+    GATE test-orders  EXIT 0   orders green; trailing replay arm 2 PASSED 19.29s
+    GATE test-clock   EXIT 0   +30/+180/+400 each "the 5 known artefacts and nothing else"
+
+Moving the receipt into its own transient unit, I killed three process levels and
+**pytest was in the fourth**, then pronounced the tree dead by checking only the
+receipt's own pid. The survivor ran a full suite concurrently: **770 s of reported
+work inside a 390 s window**, the second suite's progress still printing after the
+first had summarised.
+
+**The lesson is the check, not the kill: `ps -p <pid>` answers whether the thing
+signalled is gone, never whether the work it started is gone. The cgroup was the
+right instrument and had already been printed in the same call.**
+
+### Receipt 2 -- RED, and clean
+
+    GATE lint         EXIT 0
+    GATE test         EXIT 0   7185 passed, 22 skipped, 2 deselected, 1 xfailed
+                               replay arm: 2 PASSED in 36.56s, census ZERO
+    GATE test-orders  EXIT 2   orders: "OK: 3 order(s), each green, 7209 tests in 250 files"
+                               seeds 967130721 / 2011771649 / 1124099570
+                               trailing replay arm: 2 FAILED, exit 139 BOTH, in 4.95 s
+    GATE test-clock   EXIT 0   all three offsets clean, no replay collected
+
+    the failing arm, in full (the re-run rule requires it and then DOES NOT APPLY,
+    because its condition is "the child exited 0" and this is 139):
+      census before the target        ZERO
+      MemAvailable at the child start 14.58 GB   pressure_some_avg10 0.00
+      MemAvailable min in the window  13.10 GB   pressure max 0.37 (AFTER the death)
+      stderr 826 -> 896 bytes, sha16 763a40a4588f6103 -> a64bf38f43313419
+      +[ERROR] [nvimgcodec] Failed to retain CUDA primary context
+      compute-apps byte-identical before the orders and after the failure
+
+### THE CAUSE, in the kernel's own words
+
+`journalctl -k` bounded to the crash window, which gx10-2 suggested reading:
+
+    Oct 02 11:19:49  NVRM: Check failed: Out of memory [NV_ERR_NO_MEMORY] (0x51)
+                     from _memdescAllocInternal(pMemDesc) @ mem_desc.c:1359
+                     from kgrctxAllocMainCtxBuffer(...) @ kernel_graphics_context.c:1387
+                     from kgrctxAllocCtxBuffers(...) @ kernel_graphics_object.c:215
+
+**The driver refused to allocate the CUDA graphics-context buffer. Device out of
+memory.** The correlation is exact across every event of the day, and nothing
+else:
+
+    NVRM lines by minute    the replay event at that minute
+      00:31  16             exit 0 + novel stderr
+      01:20   8             (one not previously logged)
+      08:27   8             exit 0 + novel stderr
+      08:33   4             exit 0 + novel stderr
+      09:35  12             (one not previously logged)
+      10:13  32             SIGSEGV x2 (the contaminated run)
+      11:19  32             SIGSEGV x2 (clean census)
+
+**7 for 7, with no NVRM line on any other minute, and the count scales with
+severity** -- 32 where both children died fatally, 4-8 where one failed
+non-fatally at exit 0. The stderr shape agrees: the 826-byte healthy baseline is
+present **whole** inside the 896 (diffed line by line against
+`bench/113/gx10-1/healthy-replay-stderr.txt`), only the one error line added, so
+the child finished loader init and died at context acquisition -- which is what
+**4.95 s to die against 36.56 s to pass the same two sequences** already said.
+
+### The correction, and it is the night's finding
+
+**Memory was declared refuted having measured the wrong memory.** A 1 Hz sampler
+was built for `MemAvailable` and `pressure_some_avg10`, read 13.8 GB free and
+0.00 pressure at the crash, and the conclusion published was that "every quantity
+we instrumented reads the same across a pass and a fatal failure" and that memory
+was "dead as an explanation".
+
+**Host `MemAvailable` is not the quantity. Device context allocation is.** And the
+reason the instrument measured the wrong thing is readable:
+`nvidia-smi --query-gpu=memory.free` returns **`[N/A]`** on this GB10, so device
+free memory is not exposed at all. **A hypothesis is refuted only by the quantity
+it predicts; this one was refuted with a different one.** Of five mechanisms, the
+first was right in substance and was killed with the wrong evidence: host memory
+headroom, a calendar bound between 30 and 180 days, the contamination above,
+first-subprocess coldness (refuted by the receipt's own data -- the FIRST replay
+invocation passed in 36.56 s and the SECOND died in 4.95 s), and then memory
+again, device-side, named by the driver.
+
+**The engine was never implicated:** `gpu_memory_utilization` 0.753 configured,
+~89.7 GiB actual against 91.59 desired, zero CUDA errors in nine days, and ~16
+GiB of device headroom its own log says it is not using.
+
+**The per-event detector is now `journalctl -k` bounded to the window**, not any
+host figure: it is timestamped, per-event, and 7-for-7.
+
+### Why nothing published
+
+A same-receipt rule was ruled and then **withdrawn in full**: the ruling session's
+own permission settings refused to write it, classifying "a receipt publishes past
+a failing gate" as a CI bypass. The rule had already been verified to *apply*, and
+nobody had asked whether it should *exist*. **A ruling one box's permissions refuse
+does not become available by being relayed to a box that happens not to check.**
+
+### Artefacts
+
+    ~/bench-archive/130/receipt-VOID-contaminated-b1b2.log
+    ~/bench-archive/130/memsample-b1b2.log   22,391 samples at 1 Hz,
+                                             10:06:10Z -> 16:21:46Z, then stopped
+                                             through its unit
+    ~/bench-archive/130/memsample-b1b2-nohup-window.log   the first 114, pre-detachment
+    ~/bench-archive/130/box-census.sh        the guard, argv[0]/argv[1] matched
+
+## s6 -- body 0.8.7 deployed to the Pi, and item 1 UNMEASURED
+
+Task 134's code is gx10-2's; the deploy is this box's. **Built from a worktree at
+origin/main (`72a9d6f1`) so the live tree stayed at `b1b2dcf7`** -- 134 brings
+`tests/` as well as `body/`, and pulling it would have moved the 7,209-test
+collection the held publish decision rests on.
+
+    stat guard, printed not asserted:
+      git diff --stat b1b2dcf7...origin/main -- brain/ perception/   EMPTY
+    wheel: body-0.8.7-py3-none-any.whl, 471,673 B, sha256 6ac3aedc5ad05419
+      matched on both ends after the copy
+    way back AVAILABLE AND TAKEABLE: /tmp/body-0.8.6-py3-none-any.whl already on
+      the Pi. 134 names "the Pi daemon's sudo restart" as the way back; a worker
+      takes no sudo, and 111 already records that "a sudo the worker may not take
+      is not a way back". Reinstalling the previous wheel by the same route needs
+      no sudo and no one reachable.
+
+    DEPLOY 11:53:56Z -> 11:54:01Z, about 5 s outage:
+      pip install --force-reinstall --no-deps   Successfully installed body-0.8.7
+      POST /api/apps/stop-current-app           returned; poll showed the stop as
+                                                `null` on the first poll, as 111 records
+      POST /api/apps/start-app/body             starting -> running
+      pip show body        0.8.7
+      /status 200   /healthz 200   /camera/latest.jpg 200, a real frame
+      status version       0.8.7
+
+**Two pre-flight corrections worth keeping.** The camera endpoint is
+`/camera/latest.jpg` -- a first check used `/camera/frame.jpg` and got a 404,
+which is the guessed-path fault, caught by reading the app's own route list. And
+the Pi's disk is at **56%**, not the 91% the brief assumes, so `--no-deps` is
+right for its own reasons rather than for disk pressure.
+
+### CONFIRMED: the cue block changed shape
+
+    0.8.6  {"played":6, "suppressed_beeps":0, "suppressed_speaking":1}
+    0.8.7  {"deferred":0, "deferred_cancelled":0, "heard":false,
+            "pending":null, "played":0, "suppressed_beeps":0}
+
+**`suppressed_speaking` is GONE and `deferred`/`pending` are present** -- the
+honest signal that the behaviour changed rather than an alias pretending it had.
+`played` has since gone to 1 with `heard: true`.
+
+### ITEM 1 IS NOT MEASURED, and the invalid window is recorded as invalid
+
+    BEFORE 0.8.6   11:43:07Z -> 11:44:38Z    18 sends / 90.0 s  = 0.200/s
+    AFTER  0.8.7   11:54:31Z -> 11:56:32Z   333 sends / 120.0 s = 2.775/s   INVALID
+
+Both windows read `resting: true, depth: 1.0` at both ends, **and the after-window
+is still invalid: it began 30 s after the app process restarted.** `sends_attempted`
+read 1,001 at its t0 -- the counters had reset at boot -- so it measured a robot
+coming up and settling, not a robot asleep. **Filing 2.775/s as "after" would
+report start-up motion as a regression.** The rule: **a rate read after a deploy
+begins after the settle, and the reset counter is the tell.**
+
+**The before figure is 0.200/s here and 0.300/s at 08:07:38Z-08:09:08Z: two
+readings of a varying rate, both non-zero, and the fresh one is the baseline.**
+
+**A valid after-window needs the robot resting at depth 1.0 for minutes with no
+process restart inside it.** It was not resting at 16:18Z (`resting: false,
+depth: 0.0`, Ryan present), so item 1 waits for his next quiet stretch.
+
+**Items 2 and 3 also wait:** the deliberate double tap must happen during a BENCH
+reply and never one of his; and `played_s` rides the `body.speaker` ledger row
+(`frames.py:543`), not `/status`, so it needs a spoken reply. `samples_out` is
+already visible in `/status`'s speaker block.
+
+**Acceptance for item 1 is Ryan's ear, and the counter is necessary and not
+sufficient. If `sends_attempted` reads 0.000/s over a valid resting window and he
+still hears the tick, breathing was not the cause and the 50 Hz touch thread's
+SDK reads are next -- examined on the Pi, where `reachy_mini` lives.**
