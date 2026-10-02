@@ -431,6 +431,18 @@ turns at half the speed, in a small landing with its own restart. The glance
 back at you while you work is left as it is for now and its rate is reported
 so you can say whether that wants halving too. This also answers the question
 I was going to ask you about how the new behaviour reads (entry 26, item 6).
+**One number before you watch it (2026-10-02 07:1xZ):** halving the speed cancels
+halving the frequency in one respect. Simulated: before, the head was moving
+about 41 percent of each minute; after, about 40 percent, only slower and to
+half as many places. So it will look calmer and slower but not stiller. If
+what you want is a head that is still more of the time, the lever is a pause
+at each place it looks (which does not exist yet) or halving only the pause
+between looks (20 percent moving). Your words were implemented literally;
+say which you meant after you have watched it for a while.
+Also found and fixed in the same landing: the sound-turn reflex shares the
+speed setting, and at half speed it would have given up before it finished
+turning toward a sound; it keeps full speed. "Look away from someone" is
+slower too, by design.
 
 ## Answered
 
