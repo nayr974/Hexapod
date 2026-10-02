@@ -2166,6 +2166,21 @@ other worker's box; a brief names the box it is for.
   had NO generator and NO verifier anywhere in the repo, so three of five
   were stale from 2026-09-24's lint commits and nothing said so; a pin with
   no verifier pins nothing, and a test that checks them is a named task.
+- A HAND-FOLDED UPSTREAM CHANGE IS INVISIBLE TO `git log`: s2.3 (e9728a2f,
+  parent 9247a736, before the halving) carried the halving's constants
+  folded in by hand, so its message could assert "assumes the halved 8-20 s
+  base" on a parent where the base was 4-10, and its "conflict" with the
+  halving was the same change arriving twice at one anchor (task 130 s2.3,
+  2026-10-03). It composed only because the halving landed as anticipated; a
+  change that depends on another is built ON TOP of it (rebased onto its
+  commit), never re-typed into a commit that predates it. And `export A=..
+  PYTHONPATH=x PYTHONPATH="$PYTHONPATH:y"` in ONE command expands the OLD
+  PYTHONPATH, so the worktree's src was dropped and `brain` resolved from the
+  live tree, caught only because an ImportError happened to print the path:
+  the `__file__` assertion is the guard, run before the first verdict, and a
+  PYTHONPATH is built in its own statement. And an agent names the TREE
+  (`git write-tree` / the commit's tree id) in a receipt when its message
+  amends would churn the hash after the gates ran.
 - A commit message is read against `git show --stat` before the push,
   because a message is a claim about work and a commit can carry a
   message about work that did not happen: on 2026-09-17 an edit
