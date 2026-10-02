@@ -709,6 +709,33 @@ ROOM_ROSTER_FRAME = "roster_frame"
 ROOM_EVENTS = "events"
 ROOM_LIGHTING = "lighting"
 ROOM_GIST = "gist"
+
+# ---- `room_now.gist` -- `gist.GistStage.fold` ------------------------
+#
+# The fold's OWN keys, which had no census until task 132 added two to it. They
+# were five literals in `gist.py` and one prose list in
+# `brain/context/blocks.py:401` ("{text, ts, age_s, tier, etag}"), which is the
+# shape a reader checks a comment against and not a constant -- and the comment
+# was about to be wrong.
+
+#: The SENTENCE, and nothing but it: task 132's two structured lines are parsed
+#: off before this is set (`gist.parse_structured`), because
+#: `brain/context/blocks._gist_line` renders this key straight to the model.
+GIST_TEXT = "text"
+GIST_TS = "ts"
+GIST_AGE_S = "age_s"
+GIST_TIER = "tier"
+GIST_ETAG = "etag"
+#: TASK 132 B2. The CONFIRMED activity (two consecutive gists agreeing), always
+#: one of `gist.ACTIVITIES`, and the last good gist's interruptibility in
+#: [0, 1] or `None`. Siblings of `text` and never inside it.
+GIST_ACTIVITY = "activity"
+GIST_INTERRUPTIBLE = "interruptible"
+
+GIST_FOLD_KEYS: frozenset[str] = frozenset({
+    GIST_TEXT, GIST_TS, GIST_AGE_S, GIST_TIER, GIST_ETAG,
+    GIST_ACTIVITY, GIST_INTERRUPTIBLE,
+})
 #: TASK 42 PART B, AND IT IS THE GIST'S SIBLING, NOT ITS RIVAL. The scene
 #: gist is what the room LOOKS like once a minute; this is what is HAPPENING in
 #: it, folded from `sev.SevStage.fold()` the same way and withheld the same way

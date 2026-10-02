@@ -292,7 +292,9 @@ def aborted_result(state: dict[str, Any], *, look_ms: int) -> dict[str, Any]:
 #:      description."
 #:
 #: So this prompt got longer and the gist's got shorter (`gist.GIST_SYSTEM`,
-#: one sentence, `GIST_MAX_TOKENS` 60). The two constants must not be
+#: one sentence, `GIST_MAX_TOKENS` 60, and 81 since task 132 raised it by the
+#: measured cost of the two structured lines -- still an order below this
+#: tool's 600). The two constants must not be
 #: re-unified by a later tidy-up; `tests/rules/test_perception_part_d.py`
 #: holds them apart, and that test is the regression guard for this whole
 #: task because the coupling is what created the problem.

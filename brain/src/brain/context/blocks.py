@@ -398,7 +398,11 @@ def _gist_line(room: Mapping[str, Any], *, now: float,
     """`docs/rules/perception.md` section 9's Scene line, or ``""``.
 
     `state.room_now.gist` is what `perception/room.py:_gist_fold` puts on the
-    row -- ``{text, ts, age_s, tier, etag}`` -- from the describe call that has
+    row -- ``{text, ts, age_s, tier, etag}``, and since task 132 also
+    ``activity`` (a closed enum, confirmed over two gists) and
+    ``interruptible`` (0-1 or None), which this line does not render: the two
+    are siblings of ``text`` precisely so the SENTENCE is all that reaches the
+    model here -- from the describe call that has
     run every 60 s since task 31 Part D. Until now nothing in the brain read it:
     `render_room` is the only function that turns `state.room_now` into text for
     the model, and the key appeared in exactly one other place in the whole

@@ -127,6 +127,7 @@ import base64
 import json
 import logging
 import os
+import re
 import socket as socketlib
 import threading
 import time
@@ -147,6 +148,8 @@ from .ingest_head import (
     utcnow,
 )
 from .row_keys import (
+    GIST_ACTIVITY,
+    GIST_INTERRUPTIBLE,
     SPEAKING_BUSY,
     SPEAKING_DEADLINE_WALL,
     SPEAKING_PID,
@@ -209,7 +212,181 @@ DEADLINE_S = 25.0
 #: NO ENV OVERRIDE EXISTS. Unlike the camera tool's `BRAIN_CAMERA_MAX_TOKENS`,
 #: nothing reads an environment variable for this: the live value is this
 #: value, read once at import and put on the wire by `TierBClient.complete`.
-GIST_MAX_TOKENS = 60
+#: RAISED FROM 60 TO 81 BY TASK 132'S MEASUREMENT, not by a guess. The two
+#: structured lines cost, paired on the identical frame and interleaved with
+#: their control over 40 pairs on Tier B (`bench/132/two-lines-*.json`, 40 of 40
+#: rows clean by the engine's own `_count` deltas): p50 +10 tokens, p95 +11,
+#: MAX +21. The ceiling takes the MAX and not the median, because a ceiling's
+#: whole job is the tail -- the median never needed it.
+#:
+#: WHAT THE MEASUREMENT COULD NOT SEE: its frames were an empty room (the one
+#: real frame this box has, `bench/12/partC/00-camera-probe.jpg`), where the
+#: sentence is "The room is empty." at 6 tokens. An occupied frame's sentence is
+#: longer (the brain's own p50 is 111 chars), so the BASE is bigger live even
+#: though the INCREMENT is the two fixed lines. The live base is a query on
+#: gx10-1's store (`gist_call.completion_tokens`), and `finish_reason='length'`
+#: per day is the instrument that says whether this number is still too low --
+#: which is task 88's rule for this constant and the reason it is on the row.
+GIST_MAX_TOKENS = 81
+
+# ------------------------------- TASK 132 PART B2: the structured gist
+#
+# The gist answers a second and a third question in two extra LINES, and this
+# module's job is to take them off the sentence before anything renders it. The
+# prompt that asks for them is held as a patch under `bench/132/` until the
+# landing; this parser is written to be correct against TODAY'S answers too (a
+# sentence with no lines parses to `unknown`/`None`), so it lands first and the
+# prompt lands second -- the prompt rule, from the parser's side.
+
+#: THE ENUM IS CLOSED. A value outside it is `unknown`, never passed through:
+#: the point of an enum is that a reader can switch on it, and a free-text
+#: activity would be the prose this row exists not to carry.
+ACTIVITY_IDLE = "idle"
+ACTIVITY_DESK = "desk"
+ACTIVITY_EATING = "eating"
+ACTIVITY_TALKING = "talking"
+ACTIVITY_MOVING = "moving"
+ACTIVITY_RESTING = "resting"
+#: Both "the model did not say" and "the model said something not in the list".
+#: They are deliberately ONE value: a consumer's decision is the same for both
+#: (do not act on the activity), and the two are told apart on the `gist_call`
+#: row by whether `activity_raw` is null or a word.
+ACTIVITY_UNKNOWN = "unknown"
+ACTIVITIES: tuple[str, ...] = (
+    ACTIVITY_IDLE, ACTIVITY_DESK, ACTIVITY_EATING, ACTIVITY_TALKING,
+    ACTIVITY_MOVING, ACTIVITY_RESTING, ACTIVITY_UNKNOWN,
+)
+
+#: The two keys, as the fold publishes them and as the prompt asks for them.
+#: IMPORTED, not spelled here: they are `room_now.gist`'s keys, so they live in
+#: `row_keys.py` with the rest of that surface's census and this module is one
+#: reader of them (the `pcm_sec`/`pcm_seconds` fault is two spellings, and a
+#: local re-definition beside an imported one is exactly that).
+ACTIVITY_KEY = GIST_ACTIVITY
+INTERRUPTIBLE_KEY = GIST_INTERRUPTIBLE
+
+#: How many CONSECUTIVE gists must agree before a change of activity is
+#: published. Two, from the brief: one gist is a 640 px JPEG and a 60-token
+#: answer, and the Scene line is read by the model that decides whether to
+#: speak, so a single misread would move the robot's behaviour for 60 s.
+ACTIVITY_CONFIRM_N = 2
+
+#: `activity: desk` / `interruptible: 0.7`, anywhere in the answer and in
+#: either order. Anchored at a line start so a sentence that happens to contain
+#: the word (". . . talking: a man at a desk") is not eaten.
+_STRUCTURED_LINE = re.compile(
+    r"^\s*[-*]?\s*(activity|interruptible)\s*[:=]\s*(.*)$", re.IGNORECASE)
+
+#: The leading number of a value like `0.7`, `0.`, `1`, or `0.7 (he is eating)`.
+_LEADING_NUMBER = re.compile(r"^([01](?:\.\d*)?|\.\d+)")
+
+
+def parse_structured(raw: str) -> tuple[str, str, float | None, str | None]:
+    """Split a gist answer into (sentence, activity, interruptible, activity_raw).
+
+    `activity_raw` is what the model actually said when that word was not in the
+    enum, and `None` when it said nothing or said something valid: it is the
+    field that tells "the prompt is not landed yet" from "the model is inventing
+    activities", which the enum alone cannot (both read `unknown`).
+
+    THE SENTENCE IS WHAT IS LEFT, and that is the whole reason this runs before
+    anything renders: `brain/context/blocks._gist_line` puts `gist["text"]` in
+    front of the model, so a line left in `text` would be read to the model as
+    part of the description of the room.
+
+    A CUT-OFF ANSWER IS THE EXPECTED CASE, not an error: `GIST_MAX_TOKENS` ends
+    the reply mid-token, so the last line can be `activity: ta`, `activity:` or
+    a bare `interrup`. Each parses to `unknown`/`None` and is STRIPPED, because
+    a fragment of a key name is not a description of the room either.
+    """
+    if not raw:
+        return "", ACTIVITY_UNKNOWN, None, None
+    activity = ACTIVITY_UNKNOWN
+    activity_raw: str | None = None
+    interruptible: float | None = None
+    kept: list[str] = []
+    lines = raw.splitlines()
+    for i, line in enumerate(lines):
+        match = _STRUCTURED_LINE.match(line)
+        if match is None:
+            # A TRAILING FRAGMENT OF A KEY NAME, on the last line only, where
+            # the ceiling cuts. `interrup` is not a sentence; `in` is, so the
+            # fragment must be long enough to be unambiguous.
+            bare = line.strip().strip("-*").strip().lower()
+            if (i == len(lines) - 1 and len(bare) >= 4
+                    and (ACTIVITY_KEY.startswith(bare)
+                         or INTERRUPTIBLE_KEY.startswith(bare))):
+                continue
+            kept.append(line)
+            continue
+        key, value = match.group(1).lower(), match.group(2).strip()
+        if key == ACTIVITY_KEY:
+            word = value.strip().strip(".,;").lower()
+            if word in ACTIVITIES:
+                activity = word
+            elif word:
+                #: Kept as a READING, never as the activity: a word outside the
+                #: enum is exactly what a closed vocabulary refuses.
+                activity_raw = word[:32]
+        else:
+            number = _LEADING_NUMBER.match(value)
+            if number is not None:
+                found = float(number.group(1))
+                #: NOT CLAMPED. A number outside [0, 1] is a model that did not
+                #: answer the question asked, and clamping it to 1.0 would
+                #: invent a confident reading out of a broken one.
+                if 0.0 <= found <= 1.0:
+                    interruptible = found
+    sentence = " ".join(part.strip() for part in kept if part.strip()).strip()
+    return sentence, activity, interruptible, activity_raw
+
+
+class ActivityConfirm:
+    """The two-gist confirm: a CHANGE is published only when two agree.
+
+    One gist is one 640 px JPEG and one 60-token answer, and the Scene line it
+    feeds is read by the model deciding whether to speak, so a single misread
+    would steer the robot for the 60 s until the next gist. Requiring the new
+    value twice in a row costs one cadence of lag on a real change and refuses
+    every single-frame flicker.
+
+    `unknown` IS CONFIRMED THE SAME WAY, deliberately: one unparseable answer
+    must not wipe a known activity, so the fold keeps the last confirmed value
+    until two consecutive gists fail to name one. The first publish therefore
+    lags one gist, because `unknown` -> anything is itself a change.
+    """
+
+    def __init__(self, *, need: int = ACTIVITY_CONFIRM_N) -> None:
+        self.need = int(need)
+        self.value = ACTIVITY_UNKNOWN
+        self.pending: str | None = None
+        self.pending_n = 0
+        self.changes = 0
+        self.refused = 0
+
+    def offer(self, activity: str) -> str:
+        """One gist's reading. Returns the value the fold should publish."""
+        word = activity if activity in ACTIVITIES else ACTIVITY_UNKNOWN
+        if word == self.value:
+            self.pending, self.pending_n = None, 0
+            return self.value
+        if word == self.pending:
+            self.pending_n += 1
+        else:
+            self.pending, self.pending_n = word, 1
+        if self.pending_n >= self.need:
+            self.value = word
+            self.pending, self.pending_n = None, 0
+            self.changes += 1
+        else:
+            self.refused += 1
+        return self.value
+
+    def describe(self) -> dict[str, Any]:
+        return {"activity": self.value, "pending": self.pending,
+                "pending_n": self.pending_n, "need": self.need,
+                "changes": self.changes, "refused": self.refused}
+
 
 #: The two `finish_reason` values this call can come back with, one constant
 #: each so a query, a log line and a test spell them the same way. `length` is
@@ -641,6 +818,15 @@ class GistResult:
     #: (aborted, failed, or a client that predates the field).
     finish_reason: str | None = None
     error: str | None = None
+    #: TASK 132 B2: the two structured answers, parsed off `text` at the call
+    #: site so no reader ever sees them in the sentence. `activity` is always
+    #: one of `ACTIVITIES`; `interruptible` is None when the model did not give
+    #: a number in [0, 1]; `activity_raw` carries the word it used when that
+    #: word was outside the enum, which is what tells "the prompt is not landed"
+    #: from "the model is inventing activities".
+    activity: str = ACTIVITY_UNKNOWN
+    interruptible: float | None = None
+    activity_raw: str | None = None
     #: TASK 75 PART B.1. `aborted` is a DESIGNED end, never a failure, and it
     #: is a field rather than an error string so no reader has to parse one.
     aborted: bool = False
@@ -654,6 +840,8 @@ class GistResult:
             "ts": self.ts, "ok": self.ok, "tier": self.tier, "etag": self.etag,
             "started_at": self.started_at,
             "text": self.text, "error": self.error,
+            ACTIVITY_KEY: self.activity, "activity_raw": self.activity_raw,
+            INTERRUPTIBLE_KEY: self.interruptible,
             "encode_ms": round(self.encode_ms, 3),
             "call_ms": round(self.call_ms, 3),
             "jpeg_bytes": self.jpeg_bytes,
@@ -957,6 +1145,10 @@ class GistStage:
         self.last: GistResult | None = None          # the last completed call
         self.last_good: GistResult | None = None     # the last SUCCESSFUL one
         self.last_good_at: float | None = None       # monotonic
+        #: TASK 132 B2: the two-gist confirm, over every SUCCESSFUL gist in
+        #: order. It is the stage's and not the result's, because "two
+        #: consecutive gists agree" is a fact about the sequence.
+        self.activity = ActivityConfirm()
         self.last_handoff_at: float | None = None
         self.last_skip: dict[str, Any] | None = None  # the last `gist_skipped` row
         # TASK 36 PART B. The store is BOTH legs: `query` for the yield and
@@ -1251,6 +1443,19 @@ class GistStage:
             "finish_reason": result.finish_reason,
             # The LENGTH of the description, never the description.
             "chars": len(result.text),
+            # TASK 132 B2: the ENUM and the NUMBER, which are operational and
+            # bounded, beside the length of the prose that is not here. The
+            # enum is seven words long and cannot carry a description of
+            # anybody; `activity_raw` is capped at 32 characters and only ever
+            # holds a word the model used where the enum was asked for, which
+            # is the only way "the model is inventing activities" can be seen
+            # from the store. `activity` here is THIS CALL'S reading; the
+            # confirmed one is on the fold and in `describe()`, and the two are
+            # different questions.
+            ACTIVITY_KEY: result.activity,
+            "activity_raw": result.activity_raw,
+            INTERRUPTIBLE_KEY: result.interruptible,
+            "activity_confirmed": self.activity.value,
             "error": result.error,
             "every_s": self.every_s,
             # TASK 75 PART B.1. `reason` is on the row so a reader grepping
@@ -1445,14 +1650,30 @@ class GistStage:
                 self._flight = {"started_at": result.started_at,
                                 "t1": t1, "aborted": False}
             self._watch_wake.set()
-            text, usage, finish_reason = self.client.complete(describe_messages(jpeg))
+            raw, usage, finish_reason = self.client.complete(describe_messages(jpeg))
             result.call_ms = (time.perf_counter() - t1) * 1000.0
+            # TASK 132 B2, AND IT HAPPENS HERE FOR ONE REASON: `result.text` is
+            # what the fold publishes and what the brain puts in front of the
+            # model, so the two structured lines come off the sentence before
+            # anything else in this process can read it. Parsing in the fold
+            # would leave the lines on `self.last`, the log row and `describe()`.
+            text, activity, interruptible, activity_raw = parse_structured(raw)
             result.text = text
+            result.activity = activity
+            result.interruptible = interruptible
+            result.activity_raw = activity_raw
             result.prompt_tokens = usage.get("prompt_tokens")
             result.completion_tokens = usage.get("completion_tokens")
             result.finish_reason = finish_reason
+            # `ok` IS ABOUT THE SENTENCE, as it has always been: an answer that
+            # is only the two lines describes no room, so the fold must withhold
+            # it. The reading is not lost -- it rides the `gist_call` row, which
+            # is where "the model answered the enum but not the question" has to
+            # be visible or nobody will ever know it happened.
             result.ok = bool(text)
-            if not text:
+            if not text and raw:
+                result.error = "tier b answered the structured lines and no sentence"
+            elif not text:
                 result.error = "tier b returned an empty description"
             elif finish_reason == FINISH_LENGTH:
                 # NOT A FAILURE, AND NOT SILENT. The description is real and is
@@ -1491,6 +1712,10 @@ class GistStage:
             self.counters.ok += 1
             self.last_good = result
             self.last_good_at = self._clock()
+            # Only a SUCCESSFUL gist votes: a failed or aborted call is not a
+            # reading of the room, and letting one vote `unknown` would make an
+            # engine outage look like a change of activity.
+            self.activity.offer(result.activity)
         elif result.aborted:
             self.counters.aborted += 1
         else:
@@ -1521,7 +1746,14 @@ class GistStage:
             return None
         return {"text": self.last_good.text, "ts": self.last_good.ts,
                 "age_s": round(age, 3), "tier": self.last_good.tier,
-                "etag": self.last_good.etag}
+                "etag": self.last_good.etag,
+                # TASK 132 B2, siblings of `text` and never inside it. The
+                # activity is the CONFIRMED one (two consecutive gists), so it
+                # can differ from `last_good`'s own reading; the number is
+                # `last_good`'s, because an interruptibility that needed
+                # confirming would be stale by the time it published.
+                ACTIVITY_KEY: self.activity.value,
+                INTERRUPTIBLE_KEY: self.last_good.interruptible}
 
     # ---- the record --------------------------------------------------
 
@@ -1535,11 +1767,16 @@ class GistStage:
                                   '"The gist engine runs every 60s when the room is '
                                   'active"; withheld past SCENE_GIST_MAX_AGE_S 180 s'),
             "call": ("the gist's own one-sentence describe call (GIST_SYSTEM, "
-                     "640 px, q85, max_tokens 60 -- task 88 Part A; it was the "
+                     f"640 px, q85, max_tokens {GIST_MAX_TOKENS} -- task 88 "
+                     "Part A, raised by task 132's measurement; it was the "
                      "camera tool's DESCRIBE_SYSTEM at 220 until 2026-09-24), fed "
                      "the tick's decoded frame; priority 1 (ambient), not the "
                      "tool's 0"),
             "client": self.client.describe(),
+            # TASK 132 B2: the confirm's own state, so "why is the Scene line
+            # still saying desk" is answered from `describe()` rather than from
+            # two gist rows and an inference.
+            "activity": self.activity.describe(),
             # TASK 75 PART B.1: the abort's own surface. "The reason is on
             # `describe()`, never inferred" -- the same rule the yield's
             # `_yield_off_why` keeps two lines below.

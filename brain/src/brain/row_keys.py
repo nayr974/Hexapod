@@ -889,6 +889,38 @@ ROOM_ROSTER_FRAME = "roster_frame"
 ROOM_EVENTS = "events"
 ROOM_LIGHTING = "lighting"
 ROOM_GIST = "gist"
+
+# ---- `room_now.gist` -- perception's `gist.GistStage.fold` -----------
+#
+# MIRRORED FROM `perception/row_keys.py`, like every other name here: the brain
+# must not import perception, so the declaration is written twice and
+# `tests/rules/test_row_keys.py::test_the_two_keys_modules_agree` is what keeps
+# the two halves one declaration. Task 132 added the last two and learned the
+# rule the hard way -- eight reds on a gate, from adding them to one side.
+#
+# The brain READS these (`context/blocks._gist_line` renders `text`); nothing
+# here writes them.
+
+#: The SENTENCE and nothing but it: perception parses task 132's two structured
+#: lines off before publishing, because this is the key that reaches the model.
+GIST_TEXT = "text"
+GIST_TS = "ts"
+GIST_AGE_S = "age_s"
+GIST_TIER = "tier"
+GIST_ETAG = "etag"
+#: TASK 132 B2. The CONFIRMED activity (two consecutive gists agreeing), one of
+#: perception's closed `gist.ACTIVITIES`, and the last good gist's
+#: interruptibility in [0, 1] or `None`. Siblings of `text`, never inside it.
+#: NOTHING IN THE BRAIN READS THEM YET: B1's scene carries `activity` and
+#: `interruptible` slots at `unknown`, and wiring them to this fold is its own
+#: step, not this task's.
+GIST_ACTIVITY = "activity"
+GIST_INTERRUPTIBLE = "interruptible"
+
+GIST_FOLD_KEYS: frozenset[str] = frozenset({
+    GIST_TEXT, GIST_TS, GIST_AGE_S, GIST_TIER, GIST_ETAG,
+    GIST_ACTIVITY, GIST_INTERRUPTIBLE,
+})
 #: TASK 42 PART B, AND IT IS THE GIST'S SIBLING, NOT ITS RIVAL. The scene
 #: gist is what the room LOOKS like once a minute; this is what is HAPPENING in
 #: it, folded from `sev.SevStage.fold()` the same way and withheld the same way

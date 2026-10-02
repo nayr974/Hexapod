@@ -1,0 +1,17 @@
+caught  the structured lines are not stripped from the sentence
+caught  the enum is not closed
+caught  an out-of-range number is clamped, not refused
+caught  one gist is enough to change the activity
+caught  the confirm is a bypass of the vocabulary
+caught  a failed call votes in the confirm
+caught  the fold publishes the unconfirmed reading
+caught  a cut fragment is stripped anywhere, not only at the end
+caught  a two-letter word is read as a cut key
+caught  the pattern loses its `^` (EQUIVALENT under `re.match`; the test that sees it is the source one)
+caught  the anchor AND the match are gone, so a sentence is eaten
+caught  the call switches to `search` (the `^` still guards it)
+caught  the recorded word is unbounded
+caught  an answer with no sentence is folded
+caught  the ledger row carries the sentence
+
+15 mutants, 0 hole(s), 0 broken

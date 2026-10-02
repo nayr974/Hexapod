@@ -846,7 +846,12 @@ def test_the_gist_prompt_and_the_camera_tools_prompt_have_diverged():
 
     # And they diverged in the two directions Ryan asked for, not just apart:
     # the gist got shorter, the tool got longer.
-    assert gist_mod.GIST_MAX_TOKENS == 60
+    # 81 since task 132 (B2), raised from 60 by the MEASURED cost of the two
+    # structured lines: p50 +10 tokens, p95 +11, max +21 over 40 interleaved
+    # pairs on Tier B. The assertion that matters here is not the number but
+    # that the gist's ceiling stays well BELOW the camera tool's, which is the
+    # divergence Ryan asked for and this test guards.
+    assert gist_mod.GIST_MAX_TOKENS == 81
     assert DEFAULT_CAMERA_MAX_TOKENS == 600
     assert gist_mod.GIST_MAX_TOKENS < DEFAULT_CAMERA_MAX_TOKENS
     assert len(gist_mod.GIST_SYSTEM) < len(camera_tool.DESCRIBE_SYSTEM)
@@ -867,7 +872,8 @@ def test_a_gist_that_hits_the_ceiling_is_visible_on_the_row_and_in_the_log(caplo
     """`finish_reason` rides the `gist_call` row, so a truncated gist is a
     query rather than a guess.
 
-    `GIST_MAX_TOKENS` is 60 against a twenty-word ask. Whether that ever bites
+    `GIST_MAX_TOKENS` is 81 (60 until task 132 raised it by the measured cost of
+    the two structured lines) against a twenty-word ask. Whether that ever bites
     is not assumed either way -- it is read back off the row. A gist cut off by
     the ceiling and a gist the model finished are the same shape on the wire
     (prose, no guaranteed terminator), so without the engine's own word for it
