@@ -454,6 +454,22 @@ resting (eyes blank) the idle head stops entirely, the sound-turn included.
 Waking on its name or on speech is unchanged. A second small landing on the
 brain box right after the halving; the two are measured together.
 
+### 34. A ticking sound while the robot sleeps (your word, 2026-10-02)
+**Ryan, 2026-10-02 07:5xZ:** "has the sleeping noise changed? I'm noticing an odd
+ticking sound. I'd rather the robot be totally silent while sleeping and if
+there is any sleeping effect it should be removed"
+**What exists today:** while resting the robot keeps a slow breathing motion
+and a fading antenna sway (body-side, deliberately not switched off at rest),
+and until tonight's sleep rule lands the brain also keeps sending small idle
+head targets while it rests. Any of those can tick a servo. No sleep sound
+effect is known; the brain box is checking the record for one.
+**Done:** ruled as you say: while resting, nothing moves and nothing plays.
+The brain side (no idle head targets while resting) is tonight's sleep rule;
+the body side (breathing and antenna sway stopped at rest, any sleep sound
+removed) is a small robot update bundled with the deferred tap tone. The brain
+box first identifies which of the three made the tick, from the record, so the
+fix is checked against the sound you heard rather than assumed.
+
 ## Answered
 
 ### 26. How social should the robot be? Four settings for the new autonomy design
