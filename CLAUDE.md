@@ -1881,6 +1881,11 @@ other worker's box; a brief names the box it is for.
   below is the ONLY check that could have caught it, because nothing about
   the content was wrong, only its quantity: a docs push chains stat against
   message, then a markers-and-line-count read of the file AT ORIGIN after.
+  A hash printed BEFORE a `pull --rebase` names a commit the rebase then
+  replaces: the same night a step line reported 46f16cda as the restoring
+  commit and origin carries be4166a5; the identity is read from the result
+  (`git rev-parse HEAD` after the push, checked with `merge-base
+  --is-ancestor`), never from the attempt before it.
 - A commit message is read against `git show --stat` before the push,
   because a message is a claim about work and a commit can carry a
   message about work that did not happen: on 2026-09-17 an edit
