@@ -1,0 +1,67 @@
+# Task 135: C1 openness and focus, C2 answering (code and tests on gx10-2; landed by gx10-1), plus the brain side of "what reached the room"
+
+**Box:** gx10-2 builds; gx10-1 lands. **Written:** 2026-10-02T11:4xZ by the
+planning session. **Results:** `docs/results/135-openness-and-answering.md`;
+raw under `bench/135/`. **Packages:** plan C1 and C2
+(`docs/architecture/social-autonomy-plan.md`), design 3.1, 3.3, 3.4.
+
+## Part A: C1 and C2 as the plan writes them, with four deviations fixed by tonight
+
+Build to the plan's C1 and C2 text (files, rows, rules, tests, knobs), each
+citation re-read before use, with these deviations, which are rulings already
+taken and recorded in brief 130 and RYAN-DECISIONS 32 to 34:
+
+1. **The Explore bands are Ryan's.** `EXPLORE_PERIOD_S` is (8.0, 20.0) and
+   the explore slew 17.5 deg/s (`ORIENT_SLEW_DEG_PER_S` 35 for the reflex) as
+   of 2026-10-02; C1's "check-ins every 30-90 s rising to 60-120 s" is taken
+   as written for the check-in, but the explore cadence underneath is the
+   halved one, not the plan's, and the focus table's `Explore` row names the
+   live constants rather than restating numbers.
+2. **Rest scales and then silences every idle policy** (s2.3, RYAN-DECISIONS
+   33): `rest_factor = 1 - depth` on the in-process `RestScalar`, nothing
+   pushed at `resting`, `Orient` off at resting. C1's glances-aside and
+   check-ins inherit the same factor; C2's "no act while `speaking` or
+   `resting`" is the same gate, read from the same scalar, never from the
+   `body.rest` row.
+3. **The attentive opening carries its hold** (131: >= 10 s not attentive,
+   then attentive held >= 5 s); C2's "attentive episode start -> Glance" fires
+   on the OPENING row, never on the raw flip, so the ~100 flips an hour never
+   reach the policy.
+4. **`interruptible` is a pass-through** (131 B1.1): C1 reads whatever the
+   scene carries (a number today, a word if 132 re-asks it) and the openness
+   table is written against the vocabulary, not a threshold at 0.5.
+
+Knobs: `BRAIN_SOCIAL_MOMENT` (C1) and `BRAIN_SOCIAL_ANSWER` (C2), allowlist
+form, default off; every helper that builds the brain's config sets them from
+the live value (off). C1 lands with C2 in one gated brain restart on gx10-1,
+after task 130's remaining measures and the scene's arming; until then both
+are recorded as untested in the results. Nothing here speaks: C2's acts are
+rungs 0 and 1 only (a glance, `emotion curious 0.2`), every frame through
+`broadcast_robot`, `delivered` from the queued count, outcomes scored on
+LEVEL for delivered acts only.
+
+Tests as the plan lists them, under the repo's rules (fixtures by calling
+the writers: the gateway's `turn_end` and speaking writers, the scene's
+opening writer, the rest scalar driven through its own inputs; sequences not
+predicates; a must-fail per guard with the mutation harness on a green
+baseline and unique anchors; the moment row's clock fields derived from
+`now`; `make test-clock` green; both row_keys modules in one commit; a
+restart mid-withdrawal reloads withdrawn and its expiry).
+
+## Part B: the brain side of "what reached the room" (results 118 8.5)
+
+Body 0.8.7 (task 134, on origin at 80216f2b) puts `samples_out` and
+`played_s` on `speaker_report`. The brain side: `run_aborted.speaking_audio_ms`
+(reads 0 today against audible speech) is replaced by the Pi's `played_s` for
+the run, written by the same path that writes the abort row, with the field
+renamed to say its source (`played_ms_pi`); the `turn_marks` or `tts_trace`
+row that summarises a run's speech carries it too; and the console's turn
+panel shows it beside `speech_outcome`. Fixture built by calling the body's
+frame builder for `speaker_report`; the untidy case is an abort AFTER playback
+completed (the old field 0, the new one the full length); a run with no
+`speaker_report` reads `null`, never 0; the key in both row_keys modules.
+Lands with gx10-1's next brain restart, whichever that is; nothing to arm.
+
+## Not in scope
+
+Rungs 2 and 3 (D3), the agenda (E), speech of any kind, the Pi.
