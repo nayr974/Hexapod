@@ -145,6 +145,9 @@ your return.
   Not yet separable: whether the head moved because of these frames or because
   the face-tracking relay already had it on you; that needs a short test with
   the relay off, another day.
+  **Ryan, 2026-10-02 03:0xZ:** "the head did move correctly for looking at me or
+  looking at an object." Your observation recorded beside the record's; the
+  relay-off test still owed for the cause, not for whether it works.
 - The embed half of the request-id check completes itself the first time you
   talk to the robot.
 - The robot's face gallery holds one enrolled person (you). The new
@@ -345,6 +348,20 @@ table, so "removed from the log" is about the screen you were reading: which
 one was it (the chat panel beside the console pages, or another)? The robot's
 assembled conversation history did drop from 20 turns to 4 at 02:27:37Z, which
 may be what you saw if that view reads the assembled history.
+**Ryan, 2026-10-02 03:0xZ:** "The reply that 'vanished' looks like at 2:29. The
+console now reads 'superseded-merge', but it was a full distinct turn that
+appeared in the chat log originally" (and, from the earlier message, "the
+robot fully spoke it").
+**What that means, 2026-10-02 03:0xZ:** the robot spoke a whole reply at 02:29 that
+its own record now calls a cut-off start (0.64 s of speech, then merged into
+your next sentence). The record and the room disagree, and you were in the
+room. Two faults follow: the merge took a reply that had already been spoken
+and re-answered its question together with your next one, which is the
+double answer you heard; and the chat log removes a reply once the merge
+relabels it, so a thing you heard disappears from the screen. gx10-1 is now
+reading how much audio actually reached the speaker for that turn (the
+playback stamps on the robot's side, not the brain's cancel time) before
+anything is changed. Nothing further needed from you on this one.
 
 ## Answered
 
