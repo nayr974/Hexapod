@@ -668,3 +668,145 @@ The pin was updated and its history line extended. It was **not** taught to read
 version, and the third is the one that notices** -- the same family as
 `mint_withheld` and the swallow row: an instrument has to sit somewhere the
 change does not naturally reach.
+
+## 8. The open list, 2026-10-02 ~03:00Z
+
+Ten named tasks, in the order I would take them. Each carries its evidence, so
+none of them has to be re-derived from a coordination channel.
+
+### 8.1 WAITS ON RYAN: which turn did he see vanish?
+
+He reported, verbatim: *"Now I see it has removed turn 2 from the log but the
+robot fully spoke it."* **Three mechanisms were checked and all three are
+refuted:**
+
+- the reseed dropped nothing (`dropped: 0`, `promises_cut: 0`, every row today);
+- the console's `/api/turns` route (`brain/console/api.py:1133`) reads the
+  **`turns` table** with `order id desc` and a limit, so the history region's
+  rebuild cannot remove a row from it;
+- the window cap did not reach it -- only **7** turns exist with `id > 7969`,
+  well inside the panel's limit of 20 or 60.
+
+Turn 7969 is in the table and should be on his panel. **The one genuinely
+missing thing in that stretch is a REPLY, not a turn:** turn 7974 is a user turn
+whose run (`rbd9b3aefa4cb`) aborted and never persisted an assistant turn, so
+the panel shows him speaking twice with one answer. The open question is narrow:
+**his line or the robot's reply, and the 02:26 one or the 02:29 one.** It is not
+answerable from the rows.
+
+### 8.2 The diariser has never split correctly: 6 of 6 false
+
+Census over 135 `turn_marks` rows with a speaker block since 2026-09-25:
+**6 splits, 6 of 6 with `n_present == 1`**, always exactly
+`['speaker_1','speaker_2']`, `speaker_2` taking the majority five times
+(0.571, 0.833, 0.714, 0.8, 0.571) and once `majority: None` at 0.0.
+
+Cheapest mitigation, needing no diariser change: **when `n_present == 1`, refuse
+the split and collapse to the single speaker.** The turn already carries
+`n_present` at the moment the decision is made.
+
+**And the fix must make them APPEAR, not merely stop them.** The console's
+diariser-review panel (`console/index.html:4243`) filters to
+`role === "user" && x.speaker && x.speaker_epoch && x.turn_seq != null`, so a
+split turn -- which has no `speaker` -- is invisible on the one surface built to
+review diarisation.
+
+### 8.3 `second_pass_truncated` on 21.5% of his turns
+
+**29 of 135**, including **18 on 2026-09-28 alone with zero splits** -- the day
+whose transcripts we have been reading as complete. Five times more common than
+the split and with no complaint attached, which is why it went unnoticed.
+
+`second_pass_chars`, `second_pass_ms` and `second_pass_truncated` are fields
+**we** write, so **read our own writer before anything is said to gx10-2**: what
+does the flag bound -- a character cap, a time budget, a buffer? If the cap is
+ours the fix is ours.
+
+### 8.4 The history region collapses 20 turns to 4 at `iv_proposal` turns
+
+    02:27:29.754   turns=20  blocks 5 -> 6
+    02:27:37.610   turns= 4  blocks 0 -> 1      <- rebuild
+    02:27:50.717   turns= 6  blocks 1 -> 2
+
+Turn 7972 is an `iv_proposal` stamped 02:27:37.066Z, 544 ms earlier. Recurs
+today at 00:46:53 (26->8) and 01:10:26 (22->8). `dropped` is 0 throughout, so
+nothing is discarded by the reseal -- the region simply restarts. **This changes
+what the MODEL sees, which is a different harm from the console's view** and is
+not the cause of 8.1.
+
+### 8.5 `run_aborted` does not record what reached the room
+
+It carries `speaking_audio_ms: 0` while **0.32 s was audible** -- 0.64 s
+synthesised, `cleared_samples: 5120` at 16 kHz discarded. I had to read the
+Pi's speaker counters to find out. **Fold in two more outcome values:**
+`speech_outcome = 'cut'` (turn 7986, 12,190 ms spoken then stopped) and the NULL
+outcome (turns 7935, 7988). Four `spoken`, one `cut`, one NULL in his last six
+replies -- a third not completing normally, and the surface his complaint lives on.
+
+### 8.6 Re-read the recap knob at thirty to forty turns
+
+`BRAIN_RECAP_TAIL_LINES=0` since 02:35:53Z. After-read so far: **six replies,
+fifteen pair comparisons, zero cross-turn sentence overlap, zero
+self-repetition** -- against turns 7969 and 7971 sharing **3 of 3/7** at a 25.6 s
+gap before.
+
+**It is a weak zero and must not be called good yet.** The base rate was one
+overlapping pair in a ten-turn window, so fifteen clean comparisons do not
+separate "fixed" from "did not recur". Same shape as 6.1's ninety seconds.
+
+### 8.7 One shared redaction helper, by key name
+
+**Three text crossings in one night, all mine, all the same cause: I rebuilt the
+filter for each query instead of having one.** `tts_trace.$.clauses` printed
+whole (it is an array of clause text, not a count); `run_aborted.heard_text`
+avoided only because I happened to list it; and `turn_cut.partial` -- his speech
+-- through a `len(v) <= 34` gate.
+
+**A length test is not a text test.** The rule: filter by **key name against the
+documented text-bearing list**, with length as a secondary bound only. One helper
+used by every read, so the next query cannot forget what the last one knew.
+
+### 8.8 `make test-clock` replaces PYTHONPATH from a worktree, and the 600 s clause
+
+`Makefile:166` sets `PYTEST_CLOCK_SHIFT_DAYS=$d PYTHONPATH=tools` -- a **bare
+assignment**, which replaces the worktree `PYTHONPATH` rather than prepending.
+Proof, run inside a worktree:
+
+    PYTHONPATH=tools uv run python -c "import brain; print(brain.__file__)"
+    -> /home/ryan/Repos/Hexapod/brain/src/brain/__init__.py
+
+**So every worktree clock-gate result before the fix is void**, and a worktree
+change adding a new name surfaces as a collection `ImportError` rather than a
+clock finding -- which also makes the five registered artefacts appear to have
+"stopped failing", tripping the stale-allowlist alarm for the wrong reason. Fix
+is one character class: `PYTHONPATH=tools:$$PYTHONPATH`. In the live tree the
+recipe is correct, so receipts taken there are unaffected.
+
+Beside it, from my own 577.8 s violation: **the 600 s quiet belongs IN the gate**,
+printing the elapsed **and the instant it was measured at**, exiting SHUT under
+600 while he is present, driven once SHUT and once OPEN like every other clause.
+A rule that lives in a worker's head is subject to the worker remembering it.
+
+### 8.9 `/health` cannot say which way the look knob went
+
+`LookAtTap.snapshot()` carries no `persons`, so the only thing in the running
+process that reports it is a boot log line (`look_at: tap installed; persons ON
+(BRAIN_LOOK_AT_PERSONS)`). Short of entry 17's "confirms from the running app,
+not the file" standard. One key in one dict; the boot line is the pattern to
+copy.
+
+### 8.10 The model asks to look at `speaker_1` and at raw pids
+
+Among the 488 refusals: **18 asks for `speaker_1`** and **8 for `450ed9`**, plus
+single asks for `8b4914`, `f9de09`, `d5dda4`, `c514c6`, `5d0daa`. These fail for
+a different reason than the flag -- an unknown ref, not a disabled branch -- so
+**they will keep failing now the knob is on.** Tied to 8.2: `speaker_1` as a look
+target is the same invented label the false splits produce.
+
+### The number worth keeping from all of it
+
+**503 asks over eighteen days, 488 refused, and 452 of the refusals were his
+name.** The object path was never broken -- it was barely used; both object
+resolutions are tonight's, by coincidence of use. So for eighteen days every time
+the robot decided it wanted to look at Ryan it was refused, and it never stopped
+asking.
