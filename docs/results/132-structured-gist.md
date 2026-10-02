@@ -153,6 +153,18 @@ to 08:46:27Z), after the red run of section 5a was stopped and the tree fixed.
 | `make test-orders` | 08:07:57Z | 0 | seeds 1892680950 / 2028300953 / 1380567476, each **7187 collected in 249 files**, each green |
 | `make test-clock` | 08:27:13Z | 0 | +30, +180, +400 days, each **"the 5 known artefacts and nothing else"** |
 
+**AND THIS GATE'S GREEN IS PARTIAL IN THE SAME DIRECTION AS THE SKIP, which
+needs saying rather than implying.** gx10-1's union receipt on 2026-10-02 came
+back `test-clock EXIT 2` on a CALENDAR FINDING at +180 and +400 days in
+`tests/replay/test_perception_gate.py::test_the_recorded_sequence_replays_clean
+[34-c3-enter-dwell-leave-682]` -- a case that cannot run here, because the
+recordings are in its `~/bench-archive/31`. So "+30/+180/+400, each the 5 known
+artefacts and nothing else" means *nothing else that runs on this box*, and the
+one arm it is silent about is the arm this task cites as the reason gx10-1 lands
+perception changes. The receipt is sound; it is not evidence about the replays,
+and it was easy to read the green as covering them. (gx10-1's finding, relayed
+here because the sentence belongs beside my receipt and not only in its own.)
+
 **The counts reconcile, including the contract.** 131's receipt read 7106
 passed; this task adds 48 tests of its own AND 8 more that nobody wrote -- the
 mirror test is parametrised over every name in `perception/row_keys.py`, so the
