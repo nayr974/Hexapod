@@ -101,7 +101,13 @@ other worker's box; a brief names the box it is for.
   brain's own store. Inside that store, a ledger row's `json` can carry
   his words: `event='turn_cut'` (task 47, 318 rows) has a `partial` key
   whose value is his transcript. A reader of the ledger selects the
-  keys it needs by name and never `SELECT json` on a source that may
+  keys it needs by name (the filter is by KEY NAME against the documented
+  text-bearing list, with length only a secondary bound: on 2026-10-02 a
+  `len(v) <= 34` scalar filter let three characters of a `turn_cut.partial`,
+  Ryan's speech, through, hours after `tts_trace.$.clauses` had been printed
+  whole; a length test is not a text test, short fields are where it fails
+  silently, and one shared redaction helper used by every read is a named
+  task, gx10-1) and never `SELECT json` on a source that may
   carry text; a query that prints whole rows into a transcript or a
   results file is the same leak as an echoed env file (task 82 Part A,
   2026-09-24). And a brief's assertion that a field is ours

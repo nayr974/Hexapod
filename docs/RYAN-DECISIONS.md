@@ -136,8 +136,13 @@ your return.
   this. What "on" buys is that asking the robot to look at you works; the
   check is that request succeeding on the record.
   **ON since 2026-10-02 02:06:56Z** (brain restarted with the setting; the brain
-  logged "persons ON" itself). The check still owed: ask the robot to look at
-  you, and the record shows the request resolving to a bearing.
+  logged "persons ON" itself). **Verified 02:51Z:** your three "look at me"
+  requests resolved to live bearings (24.8, 28.3 and 31.2 degrees, moving with
+  you) and the robot accepted all nine look frames. Before the setting, 0 of
+  488 such requests ever resolved; after it, 10 of 10. Entry 16 is closed.
+  Not yet separable: whether the head moved because of these frames or because
+  the face-tracking relay already had it on you; that needs a short test with
+  the relay off, another day.
 - The embed half of the request-id check completes itself the first time you
   talk to the robot.
 - The robot's face gallery holds one enrolled person (you). The new
