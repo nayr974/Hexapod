@@ -37,8 +37,20 @@ exceptions: the image reference becomes its same immutable image ID;
 `Config.Env` is **not copied**. It records only allowlisted overrides and
 lets Docker inherit unchanged image defaults. Any unknown override,
 removed default, credential key or custom logging option refuses without
-printing values. The only engine changes are max seqs4→8, batch2048→8192,
-and captures1..4→1..8. Initial restart policy is `no` for qualification.
+printing values. **DATED CORRECTION, 2026-10-02: the only engine change is now
+`--gpu-memory-utilization 0.753→0.700`, and the D9/D10 profile this paragraph
+described is GONE.** It read "max seqs4→8, batch2048→8192, and captures1..4→1..8"
+until that date, and those three mutations were deleted from
+`live_plan.py::proposed_args` because they are a different experiment that was
+never served: the D9/D10 cutover never happened (its candidate is recorded
+"created, Running=false, no start event" and its source is today
+`qwen38-flash-retained-654c40bdb5f6`, Exited (0)), so the live engine has always
+been at `--max-num-seqs 4`. The reviewed delta is the utilisation, for the NVRM
+`NV_ERR_NO_MEMORY` finding in results 130 s5: the driver refuses a second CUDA
+context's graphics buffers beside an engine reserving 0.753, correlated across
+every replay failure of that day. `--memory` deliberately stays at 96 GiB; it is
+the container's host-RAM cgroup cap and independent of vLLM's share of the
+unified device pool. Initial restart policy is `no` for qualification.
 Every bind remains byte-for-byte the original path/options, including all
 existing read-only generated modules. No mounts are moved or rewritten.
 

@@ -732,3 +732,57 @@ already visible in `/status`'s speaker block.
 sufficient. If `sends_attempted` reads 0.000/s over a valid resting window and he
 still hears the tick, breathing was not the cause and the 50 Hz touch thread's
 SDK reads are next -- examined on the Pi, where `reachy_mini` lives.**
+
+### s5.3 -- the delta PROVED against the live engine, read-only, before any boot
+
+Run 2026-10-02T20:51:52Z from the worktree's own committed tooling, `327dd940`,
+`live_plan.py` sha256 `c31dab5d68dbe5a9` -- the committed file is the one that
+runs, pushed or not. Four gates green on that commit first (lint 0, test 0 with
+the replay arm 2 passed, test-orders 0 with three orders and its replay arm 2
+passed, test-clock 0 at +30/+180/+400 "the 5 known artefacts and nothing else"),
+census ZERO before both replay arms, the four `.pth` sha256s identical at the
+receipt's start and end.
+
+**The image ID was verified two independent ways before capture**, as
+`OPERATIONAL.md` requires: the live container's `.Image` and the stage marker
+`.t58-stage`'s `image_id` both read
+`sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a`.
+
+    capture         exit 0   source ID ee687353b1c15b6d...  "no stage writes"
+    create-stopped  exit 0   candidate 5d9efa00382daecb...  "no engine started"
+    check-stopped   exit 0   "Stopped candidate and unchanged mounted files verified."
+
+**THE EXACT DELTA, read out of the captured plan and diffed against the live
+`Config.Cmd` token by token:**
+
+    live argv tokens 41   plan Cmd tokens 41   TOKENS CHANGED: 1
+      [7]  '0.753' -> '0.700'
+
+**And every safeguard the recreate depends on, read from the plan rather than
+assumed:**
+
+    binds           12, of which 10 read-only and 9 are the patched .py modules
+    stage           /home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8
+    RestartPolicy   {'Name': 'no'}   -- qualification, NOT unless-stopped
+    Memory          103079215104 = 96 GiB exactly; MemorySwap the same
+    NetworkMode     host             IpcMode host
+    Env             10 overrides, names only, no credential key
+    file receipts   17 entries
+    candidate_name  qwen38-flash-d9d10-ee687353b1c1
+
+`Memory` unchanged at 96 GiB is the recorded decision, not an oversight: the cap
+is the container's host-RAM cgroup and the utilisation is vLLM's share of the
+unified device pool, so tightening the cap while freeing device headroom would be
+a second unrequested change whose only effect is OOM risk.
+
+**The three containers at this point:**
+
+    qwen38-flash-d9d10-ee687353b1c1   Created              5d9efa00382d  (the candidate)
+    qwen38-flash                      Up 9 days            ee687353b1c1  (serving, /health 200)
+    qwen38-flash-retained-654c40bdb5f6  Exited (0) 9 days  654c40bdb5f6  (the PREVIOUS
+                                      engine, kept by the same rename convention
+                                      this cutover will use -- the mechanism has
+                                      been exercised once in anger)
+
+**Nothing has booted. The old container will be RENAMED and never removed.**
+Records under `/home/ryan/bench-archive/model-performance-d9d10/20261002T205152Z` at 0700.
