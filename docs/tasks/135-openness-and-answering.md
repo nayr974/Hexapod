@@ -51,6 +51,22 @@ baseline and unique anchors; the moment row's clock fields derived from
 `now`; `make test-clock` green; both row_keys modules in one commit; a
 restart mid-withdrawal reloads withdrawn and its expiry).
 
+## Ruled 2026-10-02 18:03Z: `interruptible` is telemetry; the `absorbed` arm comes out
+
+The frames run (results 132, 711a25bf) found `interruptible` is a scale
+(eleven distinct values over 40 with-person frames, p50 0.7) and not a
+measurement: on nineteen byte-identical pairs it agreed with itself 3 of 19,
+including 1.0 against 0.0. C1's pass-through stands (the scene carries what
+the fold carries), but the openness table does not consume it: the `absorbed`
+arm fed by `occupied` comes out of `openness_for` in one small commit
+(gx10-2), the field stays on the scene row as telemetry, and the arm returns
+only when a confirm across readings is shown to stabilise the number on the
+duplicate-input arm. The enum (14 of 19) stays the openness table's input;
+its discrimination is not established until a true empty-room control exists
+(gx10-1's, from his next absence bounded by read events). 132's second prompt
+patch is not needed for the binary reason; the brief's open question closes
+this way instead.
+
 ## Part B: the brain side of "what reached the room" (results 118 8.5) -- RE-ASSIGNED to gx10-1 (2026-10-02 11:40Z)
 
 My brief gave Part B to gx10-2 in the same minute gx10-1 had told it the brain

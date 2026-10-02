@@ -1387,6 +1387,17 @@ other worker's box; a brief names the box it is for.
   behaviour; Ryan ruled on the understated number and the worker
   stopped rather than land it (task 90 D.3, gx10-2). The suite is a
   second population; a gate's cost is the union.
+- A NUMBER A MODEL PRODUCES IS CHECKED FOR REPRODUCIBILITY ON IDENTICAL INPUT
+  before any threshold consumes it: on 2026-10-02 nineteen byte-identical
+  frame pairs (an accident of void labels) showed the gist's `interruptible`
+  agreeing with itself 3 of 19 times (1.0 against 0.0 on the same bytes),
+  `activity` 14 of 19 and `people_in_frame` 17 of 19 (both misses parse
+  failures, never a different count); a variance as large as the range means
+  a single reading carries no information, and a closed vocabulary survives
+  the model's variance where a continuous number does not (task 132's frames
+  run, gx10-2). A duplicate-input arm is run on purpose for any new
+  model-produced field, and a number that fails it is telemetry, consumed by
+  nothing, until a confirm across readings is shown to stabilise it.
 - A set of rows is grouped by its identity column before it is read
   as a series; a number that changes because the next row belongs to
   a different thing is not a number that changed. On 2026-09-18 a
