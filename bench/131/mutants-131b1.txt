@@ -1,0 +1,12 @@
+caught  a stale fold is read anyway
+caught  the age comes from the fold's age_s, not its ts
+caught  the None coalesce is removed, so absent and null both publish None
+caught  unknown is treated as an activity
+caught  the same activity is a change
+caught  the activity is never remembered
+caught  a restart forgets the activity
+caught  the opening attributes the room's activity to a person
+caught  the new kind is not in the closed tuple
+caught  the scene publishes unknown whatever the fold says
+
+10 mutants, 0 hole(s), 0 broken

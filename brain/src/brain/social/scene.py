@@ -217,6 +217,33 @@ def attentive_opening(
             and held_s >= rows.ATTENTIVE_HELD_S)
 
 
+def activity_change_opening(*, before: Any, after: Any) -> bool:
+    """Design 3.2's "a finished activity": the CONFIRMED enum moved.
+
+    TASK 131 B1.1, and the three refusals are the whole detector:
+
+    * **`unknown` on either side is not a change.** The scene reads `unknown`
+      when the knob is off, the fold is absent, the fold is stale, or the row
+      predates task 132 -- so treating it as a value would make every restart,
+      every camera fault and every gist outage an "opening", which is the
+      instrument-arriving fault wearing a detector's clothes.
+    * **The first reading of a session is not a change**, which is the same
+      refusal: `before` is `unknown` until a fold has been read once.
+    * **A change TO the same word is not a change**, which only matters because
+      perception's confirm can re-publish the value it already held.
+
+    NO HOLD IS ADDED HERE. `gist.ActivityConfirm` has already required two
+    consecutive gists to agree, so the change this sees is 60 to 120 s old by
+    construction; design 3.2 states that lag is fine for a state, and a second
+    hold on this side would delay an opening past the activity that caused it.
+    """
+    if before == rows.UNKNOWN or after == rows.UNKNOWN:
+        return False
+    if before is None or after is None:
+        return False
+    return before != after
+
+
 class AmbientGateWindow:
     """The ambient-gate opening's suppression, which needs memory of the last.
 
@@ -285,23 +312,30 @@ def scene_person(
 
 def scene_row(
     *, people: list[dict[str, Any]], conversation: dict[str, Any],
-    ts: str,
+    ts: str, activity: Any = rows.UNKNOWN, interruptible: Any = rows.UNKNOWN,
 ) -> dict[str, Any]:
     """The `state.social.scene` payload.
 
-    `activity` and `interruptible` are PRESENT AND UNKNOWN rather than absent
-    until task 132 fills them. A field that appears later is a parser surprise,
-    and a reader cannot tell "not computed yet" from "not carried" -- the
-    `kind`-field rule from task 35 Part H, which the perception route learned
-    the same way.
+    `activity` and `interruptible` were PRESENT AND UNKNOWN from B1 until task
+    132 put them on the gist's fold; B1.1 fills them from it. They stayed present
+    in the meantime because a field that appears later is a parser surprise and a
+    reader cannot tell "not computed yet" from "not carried" -- the `kind`-field
+    rule from task 35 Part H.
+
+    BOTH DEFAULT TO `unknown` AND BOTH ARE PASSED THROUGH UNTYPED. The scene is
+    not the place that decides what either value MEANS: perception owns the
+    enum's vocabulary and the confirm, and if brief 132's open question turns
+    `interruptible` from a number into a three-level word, this row carries the
+    word and nothing here changes. A reader that needs the vocabulary reads
+    perception's constants, which both boxes now share.
     """
     return {
         "event": rows.SCENE_STATE,
         "ts": ts,
         "people": people,
         "conversation": conversation,
-        "activity": "unknown",
-        "interruptible": "unknown",
+        rows.SCENE_ACTIVITY: activity,
+        rows.SCENE_INTERRUPTIBLE: interruptible,
     }
 
 
@@ -432,6 +466,10 @@ class SceneTask:
         self._openings_written = 0
         self._scene_writes = 0
         self._coalesced = 0
+        #: TASK 131 B1.1: the activity the last published scene carried, so a
+        #: CHANGE can be seen. `unknown` until a fold has been read once, which
+        #: is what makes the first reading not an opening.
+        self._activity = rows.UNKNOWN
         #: A RESTART IS A PUBLISH, and this task is restarted by one. Without
         #: the reload a fresh process reads a person who has been attentive for
         #: minutes as a new episode and writes an opening the room did not
@@ -481,6 +519,12 @@ class SceneTask:
             held = person.get("attentive_since")
             if who and isinstance(held, (int, float)):
                 self._attentive_since[who] = now - (float(held) + stale)
+        #: B1.1: and the activity, or the first scene after a restart would read
+        #: as a change from `unknown` and write an opening the room did not
+        #: cause -- the same fault the attentive episode's reload fixed, in the
+        #: field task 132 added.
+        before = payload.get(rows.SCENE_ACTIVITY, rows.UNKNOWN)
+        self._activity = rows.UNKNOWN if before is None else before
         self._last_row = payload
         return True
 
@@ -568,8 +612,58 @@ class SceneTask:
             since_last_turn_end_s=self._since_last_turn_end(),
             muted=self._muted(),
         )
+        now_wall = self._wall()
+        activity, interruptible = self._gist_reading(payload, now_wall)
         return scene_row(people=people, conversation=conversation,
-                         ts=_iso(self._wall()))
+                         ts=_iso(now_wall), activity=activity,
+                         interruptible=interruptible)
+
+    def _gist_reading(self, room: dict[str, Any], now_wall: float) -> tuple[Any, Any]:
+        """`(activity, interruptible)` from `room_now.gist`, or `unknown` twice.
+
+        TASK 131 B1.1. The fold's `activity` is perception's CONFIRMED enum (two
+        consecutive gists agreeing, `gist.ActivityConfirm`), so nothing is held
+        again here -- the hold the attentive opening needed exists because the
+        raw flip had none, and this reading already has one.
+
+        WITHHELD, as `unknown`, in four states a reader must not be able to
+        confuse with a reading: no fold at all (perception withheld it, or the
+        stage is not attached), a fold with no such key (a row written before
+        task 132 -- every row in the store today), a fold whose `ts` cannot be
+        read, and a fold older than `GIST_MAX_AGE_S`.
+
+        THE AGE IS RE-DERIVED FROM THE FOLD'S OWN `ts` against this clock, not
+        taken from its `age_s`, for `blocks.GIST_MAX_AGE_S`'s stated reason: the
+        fold's `age_s` is perception's age at PUBLISH, and the row it sits on can
+        be minutes older by the time this reads it. Same bound and same
+        fail-closed direction as the Scene line, so the two cannot disagree about
+        whether the gist is current.
+        """
+        from ..context.blocks import GIST_MAX_AGE_S, as_epoch
+        from ..row_keys import GIST_ACTIVITY, GIST_INTERRUPTIBLE, ROOM_GIST
+        fold = room.get(ROOM_GIST)
+        if not isinstance(fold, dict):
+            return rows.UNKNOWN, rows.UNKNOWN
+        seen = as_epoch(fold.get("ts"))
+        if seen is None or (now_wall - seen) > GIST_MAX_AGE_S:
+            return rows.UNKNOWN, rows.UNKNOWN
+        #: ONE GUARD, NOT TWO, and the audit is why. This read was
+        #: `.get(key, UNKNOWN)` AND a `None` coalesce, which cover the same
+        #: ground: `.get(key)` already returns `None` for an absent key, so the
+        #: coalesce alone turns BOTH "no such key" (every row in the store
+        #: before task 132) and an explicit null into `unknown`. With both in
+        #: place neither could be shown to matter -- B1.1's mutation audit scored
+        #: the default's removal as a HOLE, because the coalesce was quietly
+        #: doing its work. Redundant guards do not make a property safer; they
+        #: make it unmeasurable, so one guard stands and the audit can see it.
+        #:
+        #: `unknown` and never `None`, because two spellings for one state is the
+        #: `.get("muted")` fault (112 B.5) in the shape it takes when a field is
+        #: merely absent rather than a different type.
+        activity = fold.get(GIST_ACTIVITY)
+        interruptible = fold.get(GIST_INTERRUPTIBLE)
+        return (rows.UNKNOWN if activity is None else activity,
+                rows.UNKNOWN if interruptible is None else interruptible)
 
     def _onset_busy(self) -> bool:
         from .. import speech_onset
@@ -637,6 +731,31 @@ class SceneTask:
                 #: tick does not re-fire the same look. Without this a held look
                 #: writes an opening every tick for as long as it is held.
                 self._not_attentive_since.pop(who, None)
+
+        # ---- B1.1: the activity change ----------------------------------
+        # LAST, and after the attentive loop, so one tick can carry both: a
+        # person looking up AND their activity finishing are two openings, not a
+        # choice between them. The comparison is against the activity the last
+        # PUBLISHED scene carried, which is what a restart takes up.
+        after = scene[rows.SCENE_ACTIVITY]
+        if activity_change_opening(before=self._activity, after=after):
+            out.append(opening_row(
+                kind=rows.OPENING_ACTIVITY_CHANGE,
+                #: A confirmed change is the detector's only evidence and it has
+                #: no magnitude, so the strength is flat rather than invented:
+                #: perception already refused the unconfirmed ones.
+                strength=1.0,
+                detector="activity_confirmed_change",
+                window_s=rows.ACTIVITY_CADENCE_S,
+                #: NOBODY, because the enum is a property of the ROOM as the gist
+                #: sees it, not of a person: the fold carries one activity for the
+                #: frame and attributing it to a roster key would invent a join
+                #: perception never made.
+                who=None, ts=ts))
+        #: Moved whether or not it fired, so `unknown` -> a word is remembered
+        #: too: otherwise the first real reading after a stale patch would fire
+        #: again on the next tick.
+        self._activity = after
         return out
 
     # ---- the loop -------------------------------------------------------

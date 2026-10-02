@@ -218,6 +218,44 @@ def one_call(body: dict, key: str) -> dict:
     }
 
 
+def engine_log_since(stamp: str, *, container_hint: str = "tier-b") -> dict:
+    """New ERROR-ish lines in the ENGINE'S OWN LOG since `stamp`. Never raises.
+
+    **EARNED FROM gx10-1's 2026-10-02 finding and it is the whole reason this
+    exists.** Its replay child lost CUDA resources three times in nine hours
+    (`Failed to retain CUDA primary context`, `nvjpeg allocator failure`) and
+    **exited 0 with a complete-looking 585 KB report**: a DEGRADED call looks
+    exactly like a finished one from the caller's side. The `_count` delta gate
+    below catches a call that never reached the engine; it cannot catch one the
+    engine answered badly.
+
+    So before this run concludes "the model would not answer the closed
+    question", it asks the engine what it was doing. `docker logs` only -- never
+    `docker exec` on a live container (CLAUDE.md) -- and the result is a COUNT
+    plus at most two short matched lines, because the engine's log is not a
+    record this bench owns.
+    """
+    import subprocess
+    try:
+        names = subprocess.run(["docker", "ps", "--format", "{{.Names}}"],
+                               capture_output=True, text=True, timeout=20)
+        container = next((n for n in names.stdout.split()
+                          if container_hint in n.lower()), "")
+        if not container:
+            return {"container": None, "why": "no running container matched"}
+        logs = subprocess.run(["docker", "logs", "--since", stamp, container],
+                              capture_output=True, text=True, timeout=30)
+        text = (logs.stdout or "") + (logs.stderr or "")
+        hits = [ln.strip()[:160] for ln in text.splitlines()
+                if any(w in ln.lower() for w in
+                       ("error", "allocator", "cuda", "out of memory", "nvjpeg",
+                        "traceback", "abort"))]
+        return {"container": container, "lines_since": len(text.splitlines()),
+                "suspicious": len(hits), "sample": hits[:2]}
+    except Exception as exc:  # noqa: BLE001 - an instrument never costs the run
+        return {"container": None, "why": f"{type(exc).__name__}: {exc}"}
+
+
 def label_of(name: str) -> str:
     """WITH A PERSON or EMPTY, from gx10-1's naming, CHECKED against its manifest
     by `check_labels` before any arm runs."""
@@ -327,6 +365,8 @@ def main() -> int:
         for arm, body, jpeg in (("G", gist_body(gist_b64), gist_jpeg),
                                 ("C", camera_body(cam_b64), cam_jpeg)):
             counts_before = metrics(key)
+            #: Docker wants a stamp it can parse; its own clock is this box's.
+            call_started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
             row = one_call(body, key)
             counts_after = metrics(key)
             raw = row.pop("_raw", "")
@@ -353,6 +393,16 @@ def main() -> int:
             })
             row["clean"] = bool(row["count_deltas"]) and all(
                 abs(v - 1.0) < 1e-6 for v in row["count_deltas"].values())
+            # A SUSPICIOUS ROW ASKS THE ENGINE BEFORE THIS RUN BLAMES THE MODEL:
+            # an empty answer, a parse that found nothing, or tokens spent with
+            # no content are all shapes a DEGRADED call takes, and on gx10-1 that
+            # failure exits 0 with a complete-looking result (its 2026-10-02
+            # finding). Asked only when needed, so 80 healthy calls cost nothing.
+            suspicious = (row.get("error") or not row.get("raw_chars")
+                          or (arm == "G" and not row.get("lines_found"))
+                          or (arm == "C" and not row.get("count_parsed")))
+            if suspicious:
+                row["engine_log"] = engine_log_since(call_started)
             rows.append(row)
             if arm == "G":
                 print(f"  {path.name[:28]:28s} G {row['label']:6s} "
@@ -451,6 +501,15 @@ def main() -> int:
                              "C": sum(1 for r in c if r["clean"]),
                              "G_total": len(g), "C_total": len(c)}
     summary["errors"] = sum(1 for r in rows if r.get("error"))
+    #: THE DEGRADED-CALL CHECK's own result, so a reader of the summary can tell
+    #: "the model would not answer" from "the engine was in trouble".
+    asked = [r for r in rows if r.get("engine_log")]
+    summary["engine_checked"] = {
+        "rows_asked": len(asked),
+        "rows_with_suspicious_engine_lines": sum(
+            1 for r in asked if (r["engine_log"].get("suspicious") or 0) > 0),
+        "unreadable": sum(1 for r in asked if r["engine_log"].get("container") is None),
+    }
 
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     out = pathlib.Path(args.out) / f"frames-{stamp}.json"

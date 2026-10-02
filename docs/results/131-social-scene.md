@@ -225,6 +225,109 @@ pushed the allowlist rule while it ran (section 5a). Each time the tree changed,
 so the receipt was retaken from the start: a receipt taken over an edit is a
 claim about no tree at all.
 
+## 6a. B1.1: the scene reads the gist's fold (2026-10-02, after task 132)
+
+Ruled by planning at 08:50Z once task 132 put `activity` and `interruptible` on
+the gist's fold and the brain carried the constants without reading them. The two
+slots that B1 published as `unknown` are now filled from the CONFIRMED fold.
+
+**The scene passes the value through and does not type it.** `scene_row` takes
+both as `Any`, defaulting to `unknown`. Brief 132's open question may turn
+`interruptible` from a float into a three-level word, and if it does, this row
+carries the word and nothing here changes -- the scene is not the place that
+decides what either value means. That is also why **the frames do not gate
+B1.1**: what they gate is 132's second prompt patch and the key's name, both of
+which are perception's. The row-keys test asserts the enum's VOCABULARY
+(perception's `ACTIVITIES` plus `unknown`), never a Python type, so a change this
+row is designed to absorb cannot turn it red.
+
+**`unknown` covers four silences and one null, deliberately as one word:** no
+fold at all (perception withheld it, or the stage is not attached), a fold with
+no such key (every row in the store today, since the prompt is held), a fold
+whose `ts` cannot be read, a fold older than `GIST_MAX_AGE_S`, and an explicit
+null. A consumer's decision is the same for all five -- do not act on the
+activity -- and the five are told apart on `state.room_now` beside the scene, not
+restated here.
+
+**The age is re-derived from the fold's own `ts` against this clock**, at
+`blocks.GIST_MAX_AGE_S` (180 s), which is the same bound and the same
+fail-closed direction the Scene line uses. Not from the fold's `age_s`, which is
+perception's age at PUBLISH: the row it sits on can be minutes older by the time
+this reads it. The two readers must not be able to disagree about whether the
+gist is current -- one rendering a sentence to the model while the other
+publishes an activity from the same row is the worst available split.
+
+**The activity-change opening** (`social.opening`, kind `activity_change`, the
+fifth and last of the closed vocabulary) is design 3.2's "a finished activity".
+It fires on a confirmed change of the enum and refuses three things: `unknown` on
+either side, the first reading of a session, and a change to the same word. **No
+hold is added here** -- `gist.ActivityConfirm` already required two consecutive
+gists to agree, so the change is 60 to 120 s old by construction and design 3.2
+states that lag is fine for a state; a second hold would delay the opening past
+the activity that caused it. The row carries `window_s =
+ACTIVITY_CADENCE_S` (60 s) so a reader knows how stale the evidence behind it can
+be, and `who` is **null**: the enum is a property of the room as the gist sees
+it, and attributing it to a roster key would invent a join perception never made.
+
+**The restart takes the activity up too**, for the attentive episode's reason in
+the field task 132 added: a fresh process reading `unknown` -> `desk` would write
+an opening the room did not cause, once per restart under `Restart=on-failure`.
+
+21 tests in `tests/rules/test_social_scene_activity.py`, **every fold fixture
+built by driving perception's own `GistStage._do` and `fold()`** with a scripted
+Tier B reply, so the keys, the two-gist confirm and the withheld states are the
+ones production produces. A hand-written fold would have shared this reader's
+spelling across a package boundary, which is task 112's eleven invented keys with
+one more module between them.
+
+### Two faults of mine the work found
+
+**A fixture whose two stamps were a year apart.** The staleness test went green
+against a stale fold on its first run: the fixture's wall clock was an epoch
+float and the frame's `ts` was a 2026 literal, so `now - seen` was NEGATIVE and
+every fold read fresh at any offset. It did not fail on the calendar -- it
+stopped measuring. Every stamp in the file now derives from one `BASE_WALL`.
+
+**Two guards for one property, which made the property unmeasurable.** The fold
+read was `.get(key, UNKNOWN)` AND a `None` coalesce. `.get(key)` already returns
+`None` for an absent key, so the coalesce alone covers both "no such key" and an
+explicit null -- and with both in place the audit scored the default's removal as
+a **HOLE**, because the other guard was quietly doing its work. The redundant
+guard is removed rather than documented: redundant guards do not make a property
+safer, they make it unmeasurable. (The same shape appeared in task 132's `^`
+plus `re.match` pair, where the two are genuinely defence in depth and the audit
+names the equivalence instead. The difference is whether removing one changes
+anything a test can see.)
+
+### B1.1's gates
+
+All four on a still tree as one transient `--user` unit (`gatesb11`, 09:12:24Z to
+09:57:29Z):
+
+| Gate | Exit | What it read |
+| --- | --- | --- |
+| `make lint` | 0 | `ruff` clean; shadow-lint **511 files** from `git ls-files` |
+| `make test` | 0 | **7183 passed**, 23 skipped, 2 deselected, 1 xfailed; 0 anchored `FAILED `/`ERROR `; replay gate alone 3 skipped |
+| `make test-orders` | 0 | seeds 1345380092 / 966963708 / 1475800966, each **7208 collected in 250 files** |
+| `make test-clock` | 0 | +30, +180, +400 days, each **"the 5 known artefacts and nothing else"** |
+
+7183 = 7162 + 21, this section's own tests; 7208 collected in 250 files against
+132's 7187 in 249, which is the same 21 plus one file. The clock log's anchored
+`FAILED ` count is 3, one line tailed per offset, which is its expected state --
+and that gate is still blind to the golden replays here, as section 6 says.
+
+**The 133 harness scripts were staged before the lint gate** although they belong
+to a different task, because `shadow_lint` reads `git ls-files` and an untracked
+file is never linted. They turned out to be outside its population anyway
+(`bench/` is excluded; the count moved 510 -> 511 for the one file under
+`tests/`), but `ruff check .` walks the directory and did cover them.
+
+### B1.1's mutation audit
+
+`bench/131/mutate_131b1.py`, output `bench/131/mutants-131b1.txt`: **10 mutants,
+0 holes, 0 broken**, every baseline green, after the first run's 11 mutants read
+1 hole that was the redundancy above.
+
 ## 7. Untested rules, named as untested
 
 * **Nothing has run this against a live `room_now`.** Every input here is
@@ -236,6 +339,16 @@ claim about no tree at all.
   the clause tests; what no test here does is read a `"kind": "gate"` row that
   `brain/turn/gates.py` actually wrote, because the gate population lives on
   the box with the robot.
+* **NOTHING HAS READ A REAL GIST FOLD WITH THE TWO KEYS ON IT.** The prompt that
+  makes perception write them is held under `bench/132/`, so every fold in the
+  live store is the key-less shape and the scene publishes `unknown` on both
+  boxes today. B1.1's path from a filled fold to a published activity has been
+  driven only by perception's writer in a test; the first real one will be on
+  gx10-1 after it applies the prompt and arms the knob.
+* **The activity-change opening has never fired outside a test**, and when it
+  does its rate is bounded by the gist's own cadence (one change per 60 s at the
+  very most), which is the number to read against the openings-per-hour measure
+  rather than the attentive opening's.
 * **The arrival and pause-after-speech openings are not in this push.** The
   brief lists four kinds; `OPENING_KINDS` carries all four as the closed
   vocabulary and only `attentive` has a detector. The other three are named in

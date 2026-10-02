@@ -28,12 +28,21 @@ GAZE_POLICY_KEYS = frozenset({"event", "policy", "from", "who", "dwell_s", "ttl_
 #: and not when perception last wrote.
 SCENE_STATE = "social.scene"
 
+#: The two fields task 132's gist fold fills (B1.1). Named constants and not
+#: literals because three places key on them now -- this set, the row builder,
+#: and the reader that takes the previous scene's activity up at a restart -- and
+#: they are deliberately the SAME WORDS as perception's `GIST_ACTIVITY` /
+#: `GIST_INTERRUPTIBLE`, since the scene carries the fold's value unchanged.
+SCENE_ACTIVITY = "activity"
+SCENE_INTERRUPTIBLE = "interruptible"
+
 #: The scene row's keys. Everything, because each is one of the questions the
-#: row exists to answer, and `activity`/`interruptible` are present-and-unknown
-#: until task 132 rather than absent -- a field that appears later is a parser
-#: surprise, and a reader cannot tell "not computed" from "not carried".
+#: row exists to answer. `activity`/`interruptible` were present-and-unknown from
+#: B1 until task 132 put them on the gist's fold and B1.1 filled them from it --
+#: present rather than absent all along, because a field that appears later is a
+#: parser surprise and a reader cannot tell "not computed" from "not carried".
 SCENE_KEYS = frozenset({
-    "event", "ts", "people", "conversation", "activity", "interruptible",
+    "event", "ts", "people", "conversation", SCENE_ACTIVITY, SCENE_INTERRUPTIBLE,
 })
 
 #: One person in the scene. `identity` is the CLASS (named / anon / stranger),
@@ -79,9 +88,15 @@ OPENING_ATTENTIVE = "attentive_episode"
 OPENING_ARRIVAL = "arrival"
 OPENING_PAUSE_AFTER_SPEECH = "pause_after_speech"
 OPENING_AMBIENT_GATE = "ambient_gate"
+#: TASK 131 B1.1, added once task 132 put the enum on the gist's fold: design
+#: 3.2's "a finished activity". It fires on a CONFIRMED change of the enum --
+#: perception has already required two consecutive gists to agree, so this
+#: consumer adds no second hold and says so, where the attentive opening had to
+#: add one because the raw flip had none.
+OPENING_ACTIVITY_CHANGE = "activity_change"
 OPENING_KINDS: tuple[str, ...] = (
     OPENING_ATTENTIVE, OPENING_ARRIVAL, OPENING_PAUSE_AFTER_SPEECH,
-    OPENING_AMBIENT_GATE,
+    OPENING_AMBIENT_GATE, OPENING_ACTIVITY_CHANGE,
 )
 
 # ---- the windows the detectors measure over. NOT env knobs (brief 131's
@@ -110,6 +125,22 @@ ENDED_QUIET_S = 25.0
 AMBIENT_QUIET_S = 300.0
 AMBIENT_SUPPRESS_N = 2
 
+#: TASK 131 B1.1: the activity-change opening's window, which is a CADENCE and
+#: not a hold. The gist runs every 60 s and the confirm needs two of them to
+#: agree, so a change the scene sees is already at least one cadence old and at
+#: most two -- design 3.2 states that lag is fine for a STATE. The number is on
+#: the row as `window_s` so a reader of the opening knows how stale the evidence
+#: behind it can be, and it is perception's cadence restated here rather than a
+#: threshold this side enforces: there is nothing for this consumer to hold.
+ACTIVITY_CADENCE_S = 60.0
+
+#: What the scene publishes when it has no reading. ONE word for three different
+#: silences -- the knob is off, the fold is absent or too old, the row carries no
+#: such key -- because a consumer's decision is the same for all three (do not
+#: act on the activity) and the three are told apart by the FOLD, which is on
+#: `state.room_now` beside the scene and not something this row should restate.
+UNKNOWN = "unknown"
+
 #: An opening row's keys. `detector` names the clause that fired so a census can
 #: group by it; `window_s` is the window the clause measured over. NO WORDS and
 #: no bearing beyond `room_now`'s, per design 3.9 -- the row-keys test asserts
@@ -119,6 +150,7 @@ OPENING_KEYS = frozenset({
 })
 
 __all__ = [
+    "ACTIVITY_CADENCE_S",
     "AMBIENT_QUIET_S",
     "AMBIENT_SUPPRESS_N",
     "ATTENTIVE_AWAY_S",
@@ -138,13 +170,17 @@ __all__ = [
     "OPENING",
     "OPENING_AMBIENT_GATE",
     "OPENING_ARRIVAL",
+    "OPENING_ACTIVITY_CHANGE",
     "OPENING_ATTENTIVE",
     "OPENING_KEYS",
     "OPENING_KINDS",
     "OPENING_PAUSE_AFTER_SPEECH",
+    "SCENE_ACTIVITY",
     "SCENE_CONVERSATION_KEYS",
+    "SCENE_INTERRUPTIBLE",
     "SCENE_KEYS",
     "SCENE_PERSON_KEYS",
     "SCENE_STATE",
     "SOURCE",
+    "UNKNOWN",
 ]
