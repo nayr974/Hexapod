@@ -2453,7 +2453,19 @@ other worker's box; a brief names the box it is for.
   gate would have reported safety. The cause is a GPU-context question, not
   host memory, and is not known. A receipt can be green and carry a recorded
   box-condition event; that is the honest shape. A SIGSEGV is never
-  re-run: the rule's second condition exists for it. And the live
+  re-run: the rule's second condition exists for it.
+  FOUND 2026-10-02 11:5xZ, in the kernel's own words: every replay failure
+  of the day (seven events, 00:31 to 11:19, no exceptions, line count
+  tracking severity) sits on NVRM `Out of memory [NV_ERR_NO_MEMORY]` from
+  `kgrctxAllocMainCtxBuffer`, the driver refusing a second CUDA context's
+  graphics buffers beside an engine reserving `gpu_memory_utilization 0.753`.
+  `nvidia-smi --query-gpu=memory.free` reads `[N/A]` on the GB10, so device
+  headroom is not exposed and the 1 Hz host sampler measured the quantity
+  that could be seen, not the one that mattered: a hypothesis is refuted only
+  by the quantity it PREDICTS, and "memory is refuted" off host MemAvailable
+  was two steps too far (gx10-1, its own correction; the instrument is
+  `journalctl -k` bounded to the child's window, read for NVRM lines, which
+  is now the replay arm's per-event detector). And the live
   perception log is a FILE (`perception.service:243-244`,
   `StandardOutput=append:%h/.local/state/hexapod/log/perception.log`, 212 MB
   and 289,017 lines on 2026-10-02), not journald: `journalctl --user -u

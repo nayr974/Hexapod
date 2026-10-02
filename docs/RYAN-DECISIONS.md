@@ -553,6 +553,20 @@ as the box's and explicitly temporary, the diagnosis scheduled first; or
 (a)**, because the test passed on this exact code in the same run and the
 changes do not reach the code it tests; the cost of (b) is the robot keeping
 the head behaviour you asked us to calm. Nothing moves until you say.
+**Cause found 2026-10-02 11:5xZ, in the kernel's own log:** at the minute of every
+one of today's replay failures, and at no other minute, the GPU driver logged
+"out of memory" refusing to give the test subprocess its own GPU context,
+because the robot's engine reserves 75 percent of the shared pool and the
+test needs a slice beside it. So the test is not flaky; the box is configured
+so that a second GPU user beside the engine sometimes cannot start. The engine
+itself uses about 2 GB less than it reserves and leaves about 16 GB of its
+share unused. **RULED (c), not held for you under your standing order on
+outages:** the brain box lowers the engine's reservation by the amount the
+test needs plus margin, chosen from the engine's own log numbers so the
+robot's conversation memory keeps its headroom, restarts the engine (about
+ten minutes of robot silence, announced), re-runs the full test receipt, and
+publishes normally if green. No gate is bypassed. If you would rather not
+touch the engine, say so and (a) or (b) stand instead.
 
 ## Answered
 
