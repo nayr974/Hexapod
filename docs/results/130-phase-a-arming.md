@@ -325,8 +325,39 @@ So "detached, the reaper has no claim on it" was **wrong**, and the parent pid o
     unit      active/running; re-ARMED 06:02:54Z, same armed-since 05:56:42Z
 
 **The measure now depends on neither this session nor the harness's memory
-judgement**, which was the whole point. The pairing path stays on the scratchpad
-as small text and the log is read from anchored lines.
+judgement**, which was the whole point.
+
+### 4.2 WHERE THE MORNING READ STARTS -- the literal paths
+
+**Read this file first:**
+
+    bench/130/a6-resting-onset.log          <- durable, in the repo, start here
+    /tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/a6-resting-onset.log
+                                            <- the live source the watcher appends to
+
+**The scratchpad path is SESSION-SPECIFIC**, so a morning read from a different
+session has a different scratchpad and would not find it by its own path -- which
+is why the literal string is written out here. `/tmp` on this box is **ext4, not
+tmpfs** (checked: `findmnt --target /tmp` -> ext4 on `/dev/nvme0n1p2`), so it
+survives a reboot; the risk is not the filesystem but nobody knowing the name.
+
+A second transient unit, **`a6-mirror`** (also `--collect`), copies the source
+into `bench/130/` every 60 s and takes a final copy when the source carries a
+terminal line. **And it distinguishes the two silences, which is the point of it:**
+
+- source carries `DONE` / `CEILING FIRED` -> `MIRROR FINAL`, the reading is complete;
+- the watcher unit is gone with **no** terminal line -> `MIRROR NOTE ... THIS IS A
+  LOST MEASUREMENT, not a quiet night`, and exit 1.
+
+**Both units are `--collect`**, so neither leaves a dead unit in the user manager
+and **neither verdict is ever read from `systemctl show` after collection** -- the
+log is the record, read by anchored lines.
+
+**What is lost if everything fails:** the `body.rest` row with `resting=true` is
+durable in the ledger and recoverable at any time. **Only the relay/policy/orient
+counters AT THAT INSTANT are unrecoverable**, because `/health` is live-only. That
+is precisely the pairing these two units exist to secure, and the mirror's
+distinction above is what stops its absence being read as a quiet night.
 
 ### Acceptance: UNTESTED, with the condition
 
