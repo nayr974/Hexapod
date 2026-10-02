@@ -117,6 +117,15 @@ went live together) or standing since 09-28's landing, and the answer decides
 whether Part B proceeds on this tree or a perception regression is chased
 first (results 113's rules; the golden replays as the instrument). Counts
 with queries; keys by prefix, never listed beyond the prefix.
+**Corrected 2026-10-02 07:20Z:** the demotion RECOVERED on its own (07:19:17Z the roster read
+`id:Ryan`, identity Ryan, persistence 1.0); it is an identity that FLAPS, not
+one that is lost, and a snapshot had been stated as a condition. Item (c) is
+therefore counted as TRANSITIONS IN BOTH DIRECTIONS with the dwell in each
+state (the A4 flip measure's shape), the two directions reported separately so
+an asymmetry is visible; a census of down-edges alone would describe a
+flapping signal as a decaying one. The enter loop is persistent (4 more
+`id:Ryan` enters in the next ten minutes); the flap is intermittent; A.2's
+seven days say whether they are one thing seen from two sides.
 
 ## Part B: the design, built in a worktree, landed in its own restart
 
