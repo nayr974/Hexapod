@@ -126,6 +126,19 @@ an asymmetry is visible; a census of down-edges alone would describe a
 flapping signal as a decaying one. The enter loop is persistent (4 more
 `id:Ryan` enters in the next ten minutes); the flap is intermittent; A.2's
 seven days say whether they are one thing seen from two sides.
+**Corrected 2026-10-02 07:22Z (gx10-1's read; my source list was wrong):** there are no
+`room_now` snapshots; `state` is one row per key, overwritten, and the roster
+has no history anywhere. Item (c)'s only source is the ledger's `person.*`
+rows (`key_migrated`, `identity_resolved`, `enter`, `leave`, `reappear`), and
+whether a DOWN-edge (identity to null) is recorded at all is established from
+the WRITERS before counting; if it is not, (c) is reported as "not recorded",
+never "did not happen", and a SAMPLER is built as a bench instrument: a
+transient `--user` unit reading `state.room_now`'s key and identity once a
+minute over the store socket into `~/bench-archive/133/room_now_samples.jsonl`
+(keys and labels, no text; outside the repo; a ceiling of 24 h; its log the
+record), no code change and no restart, so the flap and the join become
+measurable from tomorrow. The join is signed: the nearest FOLLOWING
+`person.enter` on `id:Ryan` per down-edge.
 
 ## Part B: the design, built in a worktree, landed in its own restart
 
