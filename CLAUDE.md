@@ -2423,6 +2423,16 @@ other worker's box; a brief names the box it is for.
   loader's `expired: 0` is a convincing zero when the expiry happens in the
   QUERY (`last_seen >= cutoff`) and the counter sees only what arrives:
   persons_store dropped six banks that morning and reported none.
+  And the QUIET form of the literal-stamp trap: a fixture whose two stamps
+  sit a year apart (an epoch-float wall clock against a 2026 literal frame
+  stamp) makes every age negative, so a staleness test reads fresh at every
+  offset and STOPS MEASURING rather than failing on the calendar (task 131
+  B1.1, gx10-2, 2026-10-02). And two guards for one property: when removing
+  one changes nothing a test can see, the pair is redundancy and the extra
+  guard is removed (B1.1's `.get(key, UNKNOWN)` beside a None coalesce); when
+  each catches a case the other does not, the pair is defence in depth and
+  the audit names the equivalent mutant alive (task 132's `^` beside
+  re.match). The discriminator is whether a test can see the difference.
   And a FUTURE-dated fixture does not merely postpone a calendar failure,
   it MASKS a clock-domain crossing: two gaze rigs ticked the body's consumer
   on the real clock while their frames carried injected stamps, and passed
