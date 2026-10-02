@@ -1222,6 +1222,21 @@ other worker's box; a brief names the box it is for.
   solo runs see one failure 11 percent of the time and 750 are needed
   for 95; three green whole-tree runs were the expected outcome with all
   three defects present.
+  And a thread-safety test driven through `asyncio.to_thread` proves the
+  path RUNS and nothing about the enqueue: the mutant `call_soon_threadsafe
+  -> put_nowait` survived a test that polled `qsize()` (the deque append is
+  atomic under the GIL, so the item is there either way) and a test that
+  awaited the consumer through `to_thread` (the loop holds the executor
+  future, wakes when the thread ENDS and finds the waiter resolved); the bug
+  is a MISSED WAKEUP (`_wakeup_next` calling `set_result` from the wrong
+  thread while the loop sits in `select`), not a lost item, so the
+  discriminator is a plain `threading.Thread` writer with the loop otherwise
+  idle (real code wakes the consumer in 201 ms; the mutant never in 3 s). The
+  brain's only off-loop store writer today is `tools/memory.py:407`'s
+  `to_thread`, which masks the fault by the same mechanism, a property of the
+  caller and not of the queue (task 131, gx10-2, 2026-10-02; the test file
+  carries all three results so nobody re-derives them). A discriminating
+  test needs BOTH the foreign thread and the idle loop.
   And a guard that must be SEEN raises past the handler it guards: on
   2026-09-25 a no-outbound-sockets test fixture would have raised `OSError`
   inside a probe whose own `except Exception: return None` exists so a
