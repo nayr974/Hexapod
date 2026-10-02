@@ -375,6 +375,13 @@ every speech row, so the next time this happens the record says what you
 heard without you having to remember. Whether the robot answered an
 already-answered question is therefore neither confirmed nor refuted by the
 record; your account stands as the only measurement, and it says yes.
+**Correction 2026-10-02 03:4xZ:** the "about a third of replies have no recorded
+ending" figure is withdrawn. A thousand of those rows are from before the
+robot began recording endings at all (2026-09-07), and since then the gap is
+six percent, falling to zero: the last reply with no ending was on 09-28, and
+every one of the hundred-odd since has one. The one real hole is the one you
+found tonight (a reply recorded as cut short that you heard in full), and
+that fix stays first in line on its own evidence.
 
 ## Answered
 

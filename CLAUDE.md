@@ -656,6 +656,22 @@ other worker's box; a brief names the box it is for.
   residual after joining edges: 73 of 387 against the raw 75), in the
   section the after-read will be compared in, written BEFORE the change
   lands (results 113 section 16a, 2d64fb43).
+  And the mirror, read backwards: an all-time rate over a column is a claim
+  about the SCHEMA'S history as much as the robot's. On 2026-10-02 "36% of
+  his replies have no speech outcome" (1,129 NULL of 3,124) was put at the
+  head of the open list, and 1,000 of the NULLs predate `speech_outcome`'s
+  first write (2026-09-07T14:48:04.603Z; 349 on 09-06 alone); after the
+  instrument existed the rate is 129 of 2,123, and the tail stopped on
+  2026-09-28T04:17:36Z with 103 consecutive turns carrying one since
+  (results 118 8.6a, 2519c333, gx10-1's own retraction forty minutes after
+  it withdrew the 2-of-10 the same way). Before any all-time rate is quoted,
+  the column's FIRST non-NULL is read and the population cut there; a rate
+  computed across the instrument's own start date measures when we began
+  looking. And the inner voice's session (`reachy-iv`) carries no outcome by
+  design (117 of 117 NULL): a NULL census is run per session_id, and a NULL
+  is counted only after a settle longer than `MAX(spoken_ms)` on that session
+  (72.8 s observed at turn 8000), because a turn read mid-run has no outcome
+  yet.
   Running the unit from a built artefact rather than the tree is its own
   brief item. The unit file is part of the publish: a restart step line
   names `make units-install` (or its no-op) before the stop, and the
