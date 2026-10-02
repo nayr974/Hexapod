@@ -331,9 +331,21 @@ judgement**, which was the whole point.
 
 **Read this file first:**
 
-    bench/130/a6-resting-onset.log          <- durable, in the repo, start here
+    ~/bench-archive/130/a6-resting-onset.log   <- durable, OUTSIDE the repo, start here
     /tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/a6-resting-onset.log
-                                            <- the live source the watcher appends to
+                                               <- the live source the watcher appends to
+
+**The durable copy is deliberately NOT in the repo, and that cost two mistakes to
+learn.** The mirror first wrote to `bench/130/`, which produced, in order: a
+tracked file a live writer was rewriting every 60 s (my own standing constraint,
+broken); then, after `git rm --cached` left it untracked locally while it was
+still tracked upstream, **`git rebase` refused outright** --
+*"Please move or remove them before you switch branches... could not detach
+HEAD"* -- because checking out origin's version would clobber an untracked local
+file. **A live process writing into a git worktree blocks every checkout of
+anything that touches its path.** The writer now targets `~/bench-archive/130/`,
+outside the repo, where no checkout can collide with it; `bench/130/` will receive
+one deliberate copy at the end, committed once with s4's reading.
 
 **The scratchpad path is SESSION-SPECIFIC**, so a morning read from a different
 session has a different scratchpad and would not find it by its own path -- which
@@ -361,12 +373,20 @@ git-add a file a running writer holds*. The snapshot that reached origin caught
 would have made the tree dirty under `bench/` at every restart check and invited a
 mid-run state into some later commit.
 
-**Untracked with `git rm --cached`, which leaves the file on disk for the writer.**
-The rule, restated so the next person does not have to rediscover it: **this file
-is committed exactly once, after the source carries `MIRROR FINAL` or
-`LOST MEASUREMENT`, with s4's reading written beside it.** Until then it is a live
-artefact and tracking it is a category error -- the repo is for what the run
-concluded, not for a tail of it taken at an arbitrary second.
+**Untracked with `git rm --cached`, which left the file on disk for the writer --
+and that half-state immediately broke the next rebase.** Untracked locally,
+tracked upstream, and git will not clobber an untracked file to check one out:
+`rebase` aborted with *"could not detach HEAD"*. **So `git rm --cached` was the
+wrong fix; the right one was to stop writing into the worktree at all.** The
+mirror now targets `~/bench-archive/130/`, the stale repo copy was deleted
+(nothing lost -- the watcher's own log is authoritative and untouched), and the
+rebase then went through clean.
+
+The rule, restated so the next person does not have to rediscover it in this
+order: **a live writer's file does not live in the worktree.** The repo receives
+**one** deliberate copy after the source carries `MIRROR FINAL` or
+`LOST MEASUREMENT`, committed with s4's reading beside it. The repo is for what
+the run concluded, not for a tail of it taken at an arbitrary second.
 
 **What is lost if everything fails:** the `body.rest` row with `resting=true` is
 durable in the ledger and recoverable at any time. **Only the relay/policy/orient
