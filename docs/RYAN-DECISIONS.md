@@ -536,6 +536,13 @@ folder lets the speech box verify every file; (3) allow the brain box's
 session to bind a listener on the cable. **Recommendation: (2).** Nothing
 else is blocked on it: the halving, the sleep rule and the scene wiring all
 proceed; only the camera-count and room-describer checks on real frames wait.
+**Ryan, 2026-10-02 17:4xZ:** "can we do the copy via the repo? or give me ssh
+commands to run locally here. The engine change is fine"
+**Answer:** not via the repository: the frames are pictures of your home and
+never go into it. The commands for your laptop (route 2) were given in chat;
+the speech box verifies every file's hash on arrival and deletes them when
+the run ends, and the copy on your laptop is removed after. Entry 36 is
+confirmed by your word ("The engine change is fine").
 
 ### 36. Publish the halving past a test the box cannot reliably run? (2026-10-02)
 **Asked 2026-10-02 11:3xZ.** The idle-head halving, the sleep rule, the
