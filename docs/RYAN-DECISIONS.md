@@ -493,6 +493,14 @@ anything on the motor link cannot be read from the brain box. Two counter
 readings taken 90 seconds apart while the robot sleeps settle which it is, and
 are being read now. The fix stays what you asked for: at rest, breathing and
 sway stop, so nothing moves and nothing plays.
+**Measured 2026-10-02 08:1xZ:** while the robot slept (08:07:38Z to 08:09:08Z, asleep
+at both ends) the motors received 27 commands in 90 seconds, one every 3.3
+seconds, on a robot doing nothing else. That is the breathing motion stepping
+the head a millimetre at a time, about 3 mm up and down per breath. The tap
+detector reads the controller 49 times a second but sends nothing, and the mute
+tone did not play. So the breathing is the tick. The fix is in the next robot
+update: breathing and antenna sway stop at rest. The check is the same
+counter reading zero commands over a sleeping minute and a half, and your ear.
 
 ## Answered
 
