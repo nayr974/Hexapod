@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-02 02:31Z: ENTRY 29 CAUSE: the recap tail. r5ed97b6287fe (02:27:12Z) contained all three sentence hashes of r97544e685ff7 (02:26:46Z) plus four, both voice turns, 25.6 s apart; (a) and (c) refuted. Mechanism: assembly.py:1171 inserts the robot's last reply under RECAP_HEAD "The last thing said, immediately before this:" right before the user slot, with no provenance; code default 0, live BRAIN_RECAP_TAIL_LINES=2 (task 110 B.2, landed as the remedy though its bench read NOT SHOWN by 0.0047, never read on his turns behind the mute). In direct tension with AGENTS.md:48's "make a point once". RULED lever 1: the knob off, gated brain restart now; lever 2 (provenance) only if the salience fault returns. After-read: cross-turn sentence overlap on his next ten turns, expected zero
+
 ## 2026-10-02 02:30Z: Ryan clarifies entry 29: two replies to ONE thing he said, not word for word; gx10-1 reading the user side (two turn_admitted rows for one utterance, the second pass re-submitting as a new turn as the suspect; or one turn two runs; or a presence turn after a voice turn)
 
 ## 2026-10-02 02:28Z: Ryan: "the tap sound works" (entry 20 closed) and "The robot just repeated itself" with a reply pasted (shape: a nickname joke; words kept out). gx10-1 reading the last ten assistant turns by hash and length for (a) a double reply, (b) a repeat of an earlier turn via the recap tail, or (c) a presence turn restating a voice turn; entry 29 opened

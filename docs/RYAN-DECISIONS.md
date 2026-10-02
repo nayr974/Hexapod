@@ -287,8 +287,16 @@ just responded to, but not word for word", so two replies to one thing you
 said. gx10-1 is reading whether your one utterance became two turns (the
 second-pass transcriber, in its first real day with you, re-submitting its
 corrected text as a new turn is the suspect), or one turn ran twice, or a
-self-started turn answered the same context seconds later. The lever follows
-the cause; nothing to decide yet.
+self-started turn answered the same context seconds later.
+**Cause found 2026-10-02 02:4xZ:** the second reply (02:27:12Z) contained all three
+sentences of the first (02:26:46Z) and added four. The prompt carries a
+two-line recap of the robot's own last reply, added on 2026-09-25 to help it
+keep its thread, under a neutral label that does not say the words are its
+own, right before your message; the model carries on from them. Its benefit
+was never shown (its own test read no effect) and this is its cost.
+**Action:** the recap is switched off and the brain restarted. If the robot
+starts losing the thread of its own last line again, the recap comes back
+with the label fixed instead.
 
 ## Answered
 
