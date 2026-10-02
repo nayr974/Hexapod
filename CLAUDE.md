@@ -2140,6 +2140,11 @@ other worker's box; a brief names the box it is for.
   nvjpeg2k/nvtiff codec noise present on healthy runs, and the exit code (1,
   against the overlay guard's 2) was the discriminator; a truncated tail
   that ends on a plausible error is read past to the rule that failed.
+  And a RECEIPT KEEPS THE WHOLE LOG; the summary is for the message, never
+  the record: on 2026-10-02 a receipt script's `make $g 2>&1 | tail -8` kept
+  the summary of a replay failure and lost its assertion, so one red in four
+  runs of a frozen tree had no cause anybody could read, hours after a
+  `tail -3` had cut six failures to three (gx10-1, twice in one night).
   And the mirror of the `date.today()` trap: a fixture that HARD-CODES a
   stamp which a TTL, a window or an age is read against arms on the calendar.
   On 2026-09-27 at 06:30:00.000Z, between orders 2 and 3 of a green
