@@ -572,6 +572,16 @@ robot's conversation memory keeps its headroom, restarts the engine (about
 ten minutes of robot silence, announced), re-runs the full test receipt, and
 publishes normally if green. No gate is bypassed. If you would rather not
 touch the engine, say so and (a) or (b) stand instead.
+**The number, 2026-10-02 16:3xZ:** the engine's share goes from 75.3 to 70.0
+percent. That frees 6.5 GB, about twenty times what the test needs, and
+changes only the engine's conversation-memory pool: from about 1.09 million
+tokens to 592,000, still 37 times your conversation's size and enough for one
+full-length request at double concurrency. What it gives up is four
+simultaneous maximum-length requests, which the robot has never issued. One
+flag changes and every other engine setting is carried. **Taken at the next
+moment no reply is in flight, not held for your word** (your standing order),
+so the robot's voice will be gone for about ten minutes at some point soon;
+the way back is the same restart at the old value.
 
 ## Answered
 
