@@ -672,6 +672,15 @@ other worker's box; a brief names the box it is for.
   is counted only after a settle longer than `MAX(spoken_ms)` on that session
   (72.8 s observed at turn 8000), because a turn read mid-run has no outcome
   yet.
+  And a counter whose MEANING changes under the same name is the instrument
+  arriving in disguise: `sfx.mute_cue.suppressed_speaking` counts suppressed
+  cues under body 0.8.6 and will count DEFERRED ones under 0.8.7 (results 118
+  8.11), so a 0 read after 0.8.7 does not mean no tap landed during a reply;
+  a counter that changes meaning is renamed, or its results section carries
+  the version at which the meaning turned. And a results section that frames
+  a question as OPEN is stale the moment Ryan rules (118 5.3 carried "is
+  being put to him" after entry 27 closed); a ruling's landing sweeps the
+  results for the question it answers, as an argv change sweeps for the flag.
   Running the unit from a built artefact rather than the tree is its own
   brief item. The unit file is part of the publish: a restart step line
   names `make units-install` (or its no-op) before the stop, and the
