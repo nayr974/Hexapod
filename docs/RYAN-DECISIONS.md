@@ -659,6 +659,22 @@ GPU out-of-memory lines in the driver's log at the replay test's minutes and
 zero across the whole period since the swap, against 166 such lines in
 thirteen episodes earlier today. The change did what it was for.
 
+### 38. When you are focused on something, how far may the robot's own curiosity go? (2026-10-02)
+**Asked 2026-10-02 22:5xZ, not held for.** The simulated bench of the robot's
+"start something on its own" gate came out inside every range we set for it
+beforehand, and found two real faults first (no price on the rungs, so the
+rarest gestures were the commonest; and exploration re-rolled on every
+refusal instead of once a day). With those fixed, one consequence of the
+starting numbers is worth your eye: when you are focused (working, talking to
+someone), the robot's own curiosity can never reach the "small sound" rung
+and only barely reaches the "curious look"; a glance stays free. Something
+it owes you (an obligation) still gets through; an ordinary agenda item at its
+strongest lands exactly on the line and is refused. **Recommendation:** leave
+it so for the first week (the cautious setting you chose in entry 26) and
+re-read it on real candidates once the gate is on; say if you would rather a
+focused you still get the occasional sound. Nothing is live; the switch is
+off.
+
 ## Answered
 
 ### 26. How social should the robot be? Four settings for the new autonomy design
