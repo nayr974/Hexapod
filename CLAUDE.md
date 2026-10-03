@@ -1667,6 +1667,14 @@ other worker's box; a brief names the box it is for.
   `boundary_0400` observed firing at 11:00:03Z three days earlier), so the
   observed stamp is recorded beside every constant, and a constant is looked
   up in the record before it is reasoned from.
+- A CEILING IS CALLED PASSED ONLY BESIDE A `date -u` READ IN THE SAME CALL: on
+  2026-10-03 the planning session asked gx10-2 why its receipt was past its
+  02:53Z ceiling at 02:22Z on every clock, having read no clock since 02:02Z
+  and reasoned from the number of messages exchanged since; gx10-2 answered
+  with its own `date -u` and the fault is the one this file already records
+  against this pair from the other side (the 1,598 s read as impossible).
+  Before any "late", "overdue" or "past" leaves a session, the clock is in
+  the same call as the sentence.
 - A query result is read in the same call as the sentence that quotes
   it, the clock rule's twin: a stale reading does not announce itself,
   it keeps being repeated with the confidence of the call that made
