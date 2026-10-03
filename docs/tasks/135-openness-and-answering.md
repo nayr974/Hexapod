@@ -105,7 +105,13 @@ asserted to disagree; a measured zero reads 0.0; the console cell tests
 `played_s` entirely, so the plumbing is part of Part B. The "results 135 s5"
 citation was gx10-1's transcription of gx10-2's "results 134 section 5",
 relayed unopened (its own correction); the note lives in results 134 and 118
-8.5(b).
+8.5(b). **The "third row_keys claimant" framing was FALSE** (2026-10-03): no
+commit touched either row_keys module between Part B's base and origin, 132
+B2 had landed before Part B branched, and 135 A's constants live in
+social/rows.py; Part B was the first claimant since 132 B2, found by the
+agent running the one `git log` nobody had. The mirror test ran anyway (291
+passed) and the verdict is stated. A predicted conflict that cannot happen
+is a check nobody will believe next time.
 
 ## Not in scope
 
