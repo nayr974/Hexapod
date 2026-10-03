@@ -56,6 +56,7 @@ from collections.abc import Mapping, Sequence
 from datetime import date as _date
 from typing import Any
 
+from . import agenda
 from . import drives as drives_engine
 from . import mood as mood_engine
 from . import taste as taste_engine
@@ -882,6 +883,58 @@ def comprehend_messages(sections: Mapping[str, Any], target_date: _date,
 def load_row(store: StoreLike) -> dict[str, Any]:
     row = read_state(store, STATE)
     return dict(row) if isinstance(row, Mapping) else {}
+
+
+def agenda_items(store: StoreLike, *, now: float,
+                 tz: str = DEFAULT_TZ) -> list[agenda.Item]:
+    """TASK 137 E1: last night's digest `intentions`, as agenda items.
+
+    **WHY THAT FIELD AND NOT ANOTHER: it is the only one of the eight nothing
+    reads.** `digest.py:115-119` declares `intentions` -- "bearing on what is being
+    worked toward" -- as `consumed_by ("goals",)`, and THERE IS NO GOALS MODULE in
+    this stack: `faculties.py:85` reserves the slot (`"goals": 46`) and no faculty
+    is ever registered under it, so the only reference to the field outside this
+    package is a test asserting its `consumed_by` tuple. Checked by following the
+    reads rather than by grepping one file, which is how a writer-with-no-reader
+    hides (CLAUDE.md's rule, read from the other side: this is a WRITER that has
+    had no reader since the field was declared). The agenda is its first consumer.
+
+    Every other digest field already has a route to the gate: `questions` and
+    `events` become curiosity rows in `curiosity.integrate` (and so rung-2
+    candidates), `people` feeds people/episodic/rituals, the rest mood and
+    interests. Offering those here would be one want arriving twice, so this
+    offers only the orphan -- and if a goals faculty is ever built, this function
+    is where the overlap would have to be settled.
+
+    THE DAY IS THE DIGEST ROW'S OWN. `load_row` carries the date the digest
+    describes; this never asks the clock what day it is, because a digest for
+    another date is not today's agenda (s4.4's own re-run guard turns on exactly
+    that comparison).
+    """
+    row = load_row(store)
+    digest = Digest.from_payload(row)
+    if not digest.date or digest.date != local_date(now, tz):
+        #: Last night's digest is TODAY's to raise, and nothing older is: the
+        #: shelf life would expire it within the day anyway, and reading a stale
+        #: digest as current is how a faculty raises last week's intentions.
+        return []
+    out: list[agenda.Item] = []
+    for line in digest.intentions:
+        subject = slug(line)[:agenda.SUBJECT_CHARS]
+        if not subject:
+            continue
+        out.append(agenda.Item(
+            #: A SLUG OF THE LINE, which is the digest's own words about the
+            #: robot's own direction -- not Ryan's -- and truncated to the id
+            #: bound so the item is joinable back to the digest without carrying
+            #: the sentence. The sentence stays in the digest row.
+            subject=subject,
+            origin="becoming",
+            target=None,
+            best_moment=agenda.MOMENT_ATTENTIVE,
+            why="becoming",
+        ))
+    return out
 
 
 def save_digest(store: StoreLike, digest: Digest, *, integrated: Mapping[str, Any] | None = None,

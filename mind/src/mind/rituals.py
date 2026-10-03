@@ -42,6 +42,7 @@ from collections.abc import Mapping, Sequence
 from datetime import date as _date
 from typing import Any
 
+from . import agenda
 from .becoming import (
     FACULTY_TIMEOUT_S,
     call_json,
@@ -515,6 +516,66 @@ def selectable(state: Mapping[str, Any], *, person: str, now: float, today: str,
             out.append(row)
     out.sort(key=lambda r: (-as_int(r.get("priority")), -as_float(r.get("warmth")),
                             as_float(r.get("last_honored"))))
+    return out
+
+
+def agenda_items(store: StoreLike, *, now: float,
+                 tz: str = DEFAULT_TZ) -> list[agenda.Item]:
+    """TASK 137 E1: this faculty's confirmed rituals, as agenda items.
+
+    **IT OFFERS; IT DOES NOT CLAIM.** `selectable` and `claim` stay the authority
+    on whether a beat fires: `claim` is a transaction (heartbeat, reconcile,
+    accrue, lifecycle, select, under one write) and it CONSUMES, so calling it to
+    answer "what could be raised" would fire the ritual to find out. What this
+    returns is the agenda's question -- what is worth raising, and at which kind of
+    moment -- and the fire-time gating is still rituals' own at the raise.
+
+    **ONLY `confirmed`**, which is `selectable`'s own first line: "Candidates never
+    fire" (s5). A candidate ritual on the agenda would be the robot acting on a
+    pattern it has not yet decided is real.
+
+    The value is the ORIGIN's (design section 7 prices an agenda item "4-12 by
+    origin"), not the ritual's `priority`: priority and warmth are this faculty's
+    own tie-break inside `selectable`, and letting them set the gate's value too
+    would count one preference twice.
+    """
+    state = load(store)
+    out: list[agenda.Item] = []
+    for row in state.get("rituals") or ():
+        if row.get("status") != "confirmed":
+            continue
+        trigger = row.get("trigger") or {}
+        kind = str(trigger.get("kind") or "")
+        if kind not in ("first_presence_in_window", "return_after_absence"):
+            #: A kind this faculty does not fire on is not an item. A new kind
+            #: arrives as a visible gap here rather than as an item at the wrong
+            #: moment.
+            continue
+        person = str(trigger.get("person") or "any")
+        out.append(agenda.Item(
+            subject=str(row.get("id") or ""),
+            origin="ritual",
+            #: **THE TARGET IS `None`, AND THE PERSON RIDES IN `meta` INSTEAD.**
+            #: This faculty's person vocabulary is `slug(name)` -- `claim` does
+            #: `person = slug(name)` over the names it is given, and the seeds say
+            #: `"person": "ryan"` -- while the social layer's `present` carries
+            #: ROSTER KEYS (`id:Ryan`, `anon:<hex>`). There is no resolver between
+            #: the two anywhere in this repo, and writing `id:` + the slug here
+            #: would be exactly the invented join this repo has paid for. So the
+            #: agenda does not claim to know the key: the item is offered for the
+            #: arrival opening, and `claim` -- which knows this vocabulary and
+            #: receives the real `present` list -- still applies the person rule at
+            #: the raise. Named in results 137 as a mismatch for somebody to
+            #: resolve properly, not papered over here.
+            target=None,
+            #: Both kinds are about somebody arriving, so both ask for the
+            #: ARRIVAL opening. `return_after_absence` is the same moment with a
+            #: longer gap behind it, which is `selectable`'s reading too.
+            best_moment=agenda.MOMENT_ARRIVAL,
+            why="ritual",
+            meta={"ritual_id": str(row.get("id") or ""), "person_slug": person,
+                  "trigger_kind": kind},
+        ))
     return out
 
 

@@ -35,8 +35,9 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-from . import residents
+from . import agenda, residents
 from .common import (
+    DEFAULT_TZ,
     StoreLike,
     append_ledger,
     iso,
@@ -231,6 +232,45 @@ def _record(store: StoreLike, now: float, spec: Spec, row: Mapping[str, Any]) ->
         {"event": "reflective_pass", "family": spec.name, **out},
         writer=spec.writer,
     )
+    return out
+
+
+def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ,
+                 spec: Spec = LOOM) -> list[agenda.Item]:
+    """TASK 137 E1: this faculty's LIVE ARMS, as agenda items. Reverie's too.
+
+    `residents.live_arms` is the faculty's own answer to "what is still open" --
+    status, the arm's own expiry and the prefix all applied there -- so this adds
+    no rule of its own beyond which MOMENT a realization suits.
+
+    **THE MOMENT IS `attentive_episode`.** A loom realization is one connection
+    between things that have happened here, and saying it to a person who is not
+    attending is talking at the room. An arrival or an ambient gate is the wrong
+    moment for it even though it is an opening.
+
+    **THE SAME ARM ALREADY REACHES THE GATE AT RUNG 2** through
+    `curiosity.candidates()`, which offers every OPEN curiosity row -- and
+    `arm_curiosity` writes one of those (`residents.py:362`). This is not a
+    duplicate: rung 2 is a glance with no words, and this is the rung-4 want to
+    actually raise it. They cannot both act in one episode at one rung (136 D2's
+    one draw per (person, rung, episode)), and the item's `meta` carries the
+    curiosity key so a reader can join the two routes instead of guessing. Whether
+    the pair reads as "showed interest, then raised it" or as one want counted
+    twice is a question for the arming, and it is named in results 137 as such.
+    """
+    out: list[agenda.Item] = []
+    for key, row in residents.live_arms(store, spec.prefix, now):
+        out.append(agenda.Item(
+            #: The curiosity KEY, which is already a slug, and never the
+            #: realization text -- that sentence is the robot's own and lives in
+            #: the curiosity row.
+            subject=key,
+            origin=spec.name,
+            target=row.get("person") if isinstance(row.get("person"), str) else None,
+            best_moment=agenda.MOMENT_ATTENTIVE,
+            why=spec.name,
+            meta={"curiosity_key": key, "arm_id": row.get("arm_id")},
+        ))
     return out
 
 

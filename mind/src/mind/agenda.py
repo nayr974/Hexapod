@@ -1,0 +1,579 @@
+"""TASK 137, plan E1: the agenda -- what the robot means to raise, and when.
+
+WHAT AN ITEM IS. One thing the robot intends to bring up, with everything needed
+to decide WHEN: its subject, who it is about, which faculty wants it, the kind of
+moment that suits it, how long it stays worth raising, and an optional must-by.
+Design 3.5's list, and nothing beyond it.
+
+**AN ITEM IS NOT A CANDIDATE.** A candidate (`candidates.py`, D1) is a want the
+gate is deciding about RIGHT NOW and its shelf life is bounded by the held queue's
+900 s; an item persists for DAYS and is a reason to make a candidate when its
+moment arrives. The same type for both would have to obey the shorter bound, and
+`Candidate.__post_init__` refuses a shelf life past the queue's TTL for a good
+reason -- so `to_candidate` is the crossing, and it is the only one.
+
+**NO WORDS.** `subject` is the producing faculty's own ID, which is a slug; an
+intention's `do` and its `quote` (Ryan's words, `intentions.py:195`) stay in that
+faculty's row where they already are. Raising an item is E2's job and the words
+are the model's at that moment. An item that carried a sentence would put Ryan's
+phrasing into a second place and into this module's ledger rows, and design 3.9's
+line is that the social rows carry kinds, times and counts.
+
+**STATE ROWS, NOT A TABLE** (ruled 2026-10-02 with the planning session, on
+gx10-2's reading): every mind faculty persists as one `state` row of JSON
+(`intentions.py:79`, `rituals.py:73`), D1's candidates have no table at all, and a
+new table would put the item list in front of the console and recall by default,
+which is the opposite of what design 3.9 asks for.
+
+**THE SPOOL IS NOT TOUCHED.** Plan E1 said "the proposal spool's rows migrate";
+that was withdrawn as written, because the spool is the inner voice's live
+propose/pick/deliver path (`loop.py:406,627,660,690,879`) and rituals' double-greet
+guard (`rituals.py:427`), and `docs/contracts/store.md:932-938` freezes its three
+keys as a RULE. Migration 0019 COPIES any unexpired spooled proposal in as an item
+with `origin="spool"` so nothing in flight is lost, and the spool goes on working.
+Moving those rows would have changed the knob-off path at the landing restart,
+which is not what a knob is for.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from .candidates import QUEUE_TTL_S, Candidate
+from .common import (
+    DEFAULT_TZ,
+    append_ledger,
+    as_float,
+    as_int,
+    local_date,
+    read_state,
+    slug,
+    write_state,
+)
+
+WRITER = "mind.agenda"
+STATE = "mind.agenda"
+#: THE `social` SOURCE, not a new one. Migration 0018's own header admits it for
+#: "the rows of the social-autonomy layer (`social-autonomy-design.md` 3.2 to
+#: 3.9)", and the agenda is 3.5 -- inside that range. A twenty-seventh source
+#: would be a full `ledger` rebuild (0018's cost note) to say the same thing.
+LEDGER_SOURCE = "social"
+STATE_VERSION = 1
+
+#: THE MOMENTS AN ITEM CAN ASK FOR. **A DELIBERATE DUPLICATE** of
+#: `brain/social/rows.py`'s `OPENING_KINDS`, held equal by
+#: `test_agenda.py::test_the_moments_match_the_scenes_opening_kinds` -- the same
+#: arrangement as `brain/row_keys.py` and `perception/row_keys.py`, and for the
+#: same reason: `mind/` imports nothing from `brain/`, so one of the two has to
+#: carry a copy, and an untested copy is how two spellings of one set drift.
+MOMENT_ATTENTIVE = "attentive_episode"
+MOMENT_ARRIVAL = "arrival"
+MOMENT_PAUSE_AFTER_SPEECH = "pause_after_speech"
+MOMENT_AMBIENT_GATE = "ambient_gate"
+MOMENT_ACTIVITY_CHANGE = "activity_change"
+OPENING_MOMENTS: tuple[str, ...] = (
+    MOMENT_ATTENTIVE, MOMENT_ARRIVAL, MOMENT_PAUSE_AFTER_SPEECH,
+    MOMENT_AMBIENT_GATE, MOMENT_ACTIVITY_CHANGE,
+)
+#: An item that suits any opening says so rather than listing five. It is not a
+#: sixth opening and the equality test above excludes it by name.
+MOMENT_ANY = "any"
+MOMENTS: tuple[str, ...] = (*OPENING_MOMENTS, MOMENT_ANY)
+
+#: HOW LONG AN ITEM STAYS WORTH RAISING, by the faculty that wrote it, DERIVED
+#: from each faculty's own horizon rather than chosen here -- a second set of
+#: numbers is a second thing to keep in step:
+#:
+#: * `intention`: `intentions.MAX_AGE_DAYS` is 14, the age at which that faculty
+#:   sweeps an open intention away, so an item about one cannot outlive it.
+#: * `ritual`: one day. A ritual's own cooldown is `daily` or `per_return`
+#:   (`rituals.py:202-203`), so an item that survived the day would be raised
+#:   against a cooldown that had already reset -- the habituation rule's own
+#:   window is the item's.
+#: * `becoming`, `loom`, `reverie`: one day. All three are NIGHTLY faculties
+#:   (`loom.nightly`, `reverie.nightly`); what last night produced is today's to
+#:   raise, and tomorrow night produces its own.
+#: * `spool`: migration 0019's carry-over only, at the reflective row's own
+#:   1800 s TTL (`deliver.ROWS`), because that is the TTL the proposal was
+#:   written under and the migration must not extend it.
+DAY_S = 86400.0
+SHELF_LIFE_S: dict[str, float] = {
+    "intention": 14 * DAY_S,
+    "ritual": DAY_S,
+    "becoming": DAY_S,
+    "loom": DAY_S,
+    "reverie": DAY_S,
+    "spool": 1800.0,
+}
+DEFAULT_SHELF_LIFE_S = DAY_S
+ORIGINS: tuple[str, ...] = (*SHELF_LIFE_S,)
+
+#: WHAT AN ITEM IS WORTH, from design section 7's starting values verbatim: "an
+#: agenda item 4-12 by origin, an obligation 30". The spread inside [4, 12] is the
+#: only part chosen here, and it is ordered by WHOSE want it is: a resident's
+#: intention is the robot keeping its word (12), a ritual is earned and warm (9), a
+#: carried-over proposal is something it already meant to say (7), and the three
+#: nightly faculties are its own reflections, which are the ones it can most afford
+#: to drop (6, 5, 4). Nothing is below 4 or above 12, so no origin can quietly
+#: outrank an obligation.
+VALUE_BY_ORIGIN: dict[str, float] = {
+    "intention": 12.0,
+    "ritual": 9.0,
+    "spool": 7.0,
+    "becoming": 6.0,
+    "loom": 5.0,
+    "reverie": 4.0,
+}
+DEFAULT_VALUE = 4.0
+#: Design section 7: "an obligation 30" -- "value enough to clear any availability
+#: short of a hard gate" (3.5). It is set HERE rather than asked of the producer,
+#: so a faculty cannot price its own promise.
+OBLIGATION_VALUE = 30.0
+
+#: Raising an item is SPEECH, so the lowest rung that serves one is 4 -- which
+#: this task does not build (E3 does). The item says so honestly and the gate
+#: refuses it with `rung_not_built` until then, which is a refusal a census can
+#: read rather than a silence (136 D2's rule).
+RUNG_RAISE = 4
+#: An obligation's rung, design 3.5: "an obligation (a must-by) that enters at its
+#: own rung (a reminder is rung 4)".
+RUNG_OBLIGATION = 4
+
+#: The whole agenda, capped. An agenda nobody can finish is a list that makes the
+#: robot's intentions less credible rather than more, and the sweep plus the
+#: per-faculty shelf lives do most of the work; this is the backstop.
+CAP = 24
+#: A slug's bound, the same 48 `intentions.ID_CHARS` uses, so an id built from one
+#: faculty's id survives the trip without being re-truncated differently here.
+SUBJECT_CHARS = 48
+
+
+@dataclass(frozen=True)
+class Item:
+    """One thing to raise. Immutable; the agenda rewrites rows rather than edits.
+
+    `value` is in the gate's cost units (design section 7's scale) and is the
+    faculty's own claim about worth, not normalised here -- the same rule D1's
+    candidates follow, and for the same reason: normalising in the producer hides
+    which faculty is loud.
+    """
+
+    subject: str
+    origin: str
+    target: str | None = None
+    best_moment: str = MOMENT_ANY
+    #: None means "my origin's value", which is the usual case: a faculty states
+    #: WHAT it wants and the scale belongs to the design, not to the producer.
+    value_asked: float | None = None
+    shelf_life_s: float | None = None
+    #: An epoch second by which this must have been raised, or None. Design 3.5:
+    #: an obligation "enters at its own rung ... with value enough to clear any
+    #: availability short of a hard gate".
+    must_by: float | None = None
+    why: str = ""
+    meta: Mapping[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if self.best_moment not in MOMENTS:
+            raise ValueError(f"best_moment {self.best_moment!r} is not one of {MOMENTS}")
+        if not self.subject:
+            raise ValueError("an item with no subject cannot be raised or de-duplicated")
+        if ":" in self.origin:
+            #: `ident()` is `origin:subject` and `once_per_day_per_person` reads
+            #: that prefix, so a colon in an origin would make one faculty's mark
+            #: look like another's. `slug` strips colons from the subject, which is
+            #: why only this half needs the check.
+            raise ValueError(f"an origin may not contain a colon: {self.origin!r}")
+
+    @property
+    def obligation(self) -> bool:
+        return self.must_by is not None
+
+    @property
+    def value(self) -> float:
+        """What this item is worth at the gate, in design section 7's cost units.
+
+        An OBLIGATION is 30 whatever its origin asked for, because a must-by is a
+        promise and the design prices promises, not faculties.
+        """
+        if self.obligation:
+            return OBLIGATION_VALUE
+        if self.value_asked is not None:
+            return float(self.value_asked)
+        return VALUE_BY_ORIGIN.get(self.origin, DEFAULT_VALUE)
+
+    @property
+    def shelf(self) -> float:
+        """This item's shelf life: its own if it asked, else its faculty's."""
+        if self.shelf_life_s is not None:
+            return float(self.shelf_life_s)
+        return SHELF_LIFE_S.get(self.origin, DEFAULT_SHELF_LIFE_S)
+
+    def ident(self) -> str:
+        """`origin:target:subject`. All three, and the test that found out why.
+
+        Not a hash and not a counter: the id is what the same-day decline rule and
+        the keyed upsert both read, so it has to be derivable from the item itself
+        rather than minted, or the same want would arrive twice a day as two ids.
+
+        **THE TARGET IS IN IT BECAUSE `origin:subject` ALONE LOSES ITEMS.** The
+        first version left it out, and the per-person test caught it immediately:
+        one greeting wanted for Ryan and the same greeting wanted for Sam produced
+        one id, so the second upsert OVERWROTE the first and one of the two people
+        silently stopped being greeted. A want is about a person as much as about a
+        subject. `-` stands for an untargeted item, which is a real and different
+        want from the same subject aimed at somebody.
+
+        Nothing ever PARSES this back apart -- `once_per_day_per_person` matches the
+        `origin:` prefix and then reads the row's own `target` field -- which is why
+        a target containing a colon (`id:Ryan` does) costs nothing here.
+        """
+        target = self.target if isinstance(self.target, str) and self.target else "-"
+        return f"{self.origin}:{target}:{slug(self.subject)[:SUBJECT_CHARS]}"
+
+    def as_row(self, *, now: float) -> dict[str, Any]:
+        """The stored row. Slugs, numbers and stamps; never words."""
+        return {
+            "id": self.ident(),
+            "subject": slug(self.subject)[:SUBJECT_CHARS],
+            "origin": self.origin,
+            "target": self.target,
+            "best_moment": self.best_moment,
+            "value": round(float(self.value), 4),
+            "shelf_life_s": round(self.shelf, 1),
+            "must_by": None if self.must_by is None else round(float(self.must_by), 3),
+            "why": self.why,
+            #: THE ROW'S OWN STAMP, which every age in this module is measured
+            #: from. 135's three restart faults were all a level aged against
+            #: something other than the row that carried it.
+            "created_ts": round(float(now), 3),
+        }
+
+
+def from_row(row: Mapping[str, Any]) -> Item | None:
+    """An `Item` back from a stored row, or None if the row cannot make one.
+
+    Returning None rather than raising: a row written by an older build is a thing
+    to skip, not a reason for the agenda to stop answering.
+    """
+    try:
+        return Item(
+            subject=str(row.get("subject") or ""),
+            origin=str(row.get("origin") or ""),
+            target=row.get("target"),
+            best_moment=str(row.get("best_moment") or MOMENT_ANY),
+            value_asked=as_float(row.get("value"), 0.0) or None,
+            shelf_life_s=as_float(row.get("shelf_life_s")) or None,
+            must_by=None if row.get("must_by") is None else as_float(row.get("must_by")),
+            why=str(row.get("why") or ""),
+        )
+    except (TypeError, ValueError):
+        return None
+
+
+# ------------------------------------------------------------------- the state
+
+
+def empty_state() -> dict[str, Any]:
+    return {"version": STATE_VERSION, "items": [], "raised": {}}
+
+
+def load(store: Any) -> dict[str, Any]:
+    row = read_state(store, STATE)
+    if isinstance(row, Mapping) and row.get("items") is not None:
+        state = dict(row)
+        state.setdefault("raised", {})
+        state["version"] = STATE_VERSION
+        return state
+    return empty_state()
+
+
+def save(store: Any, state: Mapping[str, Any]) -> bool:
+    return write_state(store, STATE, state, writer=WRITER)
+
+
+def add(state: dict[str, Any], item: Item, *, now: float) -> dict[str, Any]:
+    """Put an item on the agenda. A KEYED UPSERT by `ident()`.
+
+    Upsert and not append, so a faculty that offers the same want on every tick
+    does not fill the agenda with one subject -- the spool's own rule
+    (`ivp:339-348`, "the freshest proposal of a row owns its one slot") applied to
+    a list. The REPLACEMENT keeps the original `created_ts`: re-offering a want
+    must not extend its shelf life, which is how an item that should have expired
+    lives for ever.
+    """
+    row = item.as_row(now=now)
+    rows = [dict(r) for r in (state.get("items") or ())]
+    for index, existing in enumerate(rows):
+        if existing.get("id") == row["id"]:
+            row["created_ts"] = as_float(existing.get("created_ts"), row["created_ts"])
+            rows[index] = row
+            break
+    else:
+        rows.append(row)
+    #: The OLDEST goes when the cap is reached, the held queue's rule and for its
+    #: reason: dropping by value would starve a quiet item for ever.
+    rows.sort(key=lambda r: as_float(r.get("created_ts")))
+    state["items"] = rows[-CAP:]
+    return state
+
+
+def sweep(state: dict[str, Any], *, now: float) -> list[str]:
+    """Drop every expired item; return the ids dropped, for the ledger row.
+
+    An item is expired when `now - created_ts >= shelf`, measured from the ROW'S
+    OWN STAMP -- never from the process's start and never from a literal, which is
+    what makes this testable under `make test-clock` instead of becoming a finding
+    in nine months.
+
+    A MISSED MUST-BY EXPIRES TOO. An obligation whose deadline has passed is not
+    raised late: "I meant to tell you something yesterday" is a worse thing to
+    hear than silence, and the faculty that cared still holds its own row.
+    """
+    kept: list[dict[str, Any]] = []
+    dropped: list[str] = []
+    for row in state.get("items") or ():
+        item = from_row(row)
+        created = as_float(row.get("created_ts"))
+        if item is None or not created:
+            dropped.append(str(row.get("id") or "?"))
+            continue
+        if now - created >= item.shelf:
+            dropped.append(str(row.get("id")))
+            continue
+        if item.must_by is not None and now >= item.must_by:
+            dropped.append(str(row.get("id")))
+            continue
+        kept.append(dict(row))
+    state["items"] = kept
+    #: The decline marks of items that are gone go with them, or the map grows for
+    #: the life of the process and a re-minted id inherits yesterday's refusal.
+    live_ids = {str(r.get("id")) for r in kept}
+    raised = {k: v for k, v in (state.get("raised") or {}).items() if k in live_ids}
+    state["raised"] = raised
+    return dropped
+
+
+# --------------------------------------------------- the two habituation rules
+
+
+def raised_day(state: Mapping[str, Any], ident: str) -> str:
+    """The local date this item was last raised, or `""`. Never a timestamp.
+
+    A DATE AND NOT AN EPOCH, deliberately: the rule is "not again the same day",
+    which is a question about the calendar in `America/Vancouver` and not about a
+    24-hour window. Storing the date means the comparison cannot drift with the
+    zone's own offset changes -- and British Columbia stopped falling back in
+    2026-03-08 (task 112 C.10's tzdata finding), so a 24-hour window and a day
+    agree today and would not have before.
+    """
+    value = (state.get("raised") or {}).get(ident)
+    return str(value) if isinstance(value, str) else ""
+
+
+def declined_today(state: Mapping[str, Any], ident: str, *, now: float,
+                   tz: str = DEFAULT_TZ) -> bool:
+    """Design 3.5's rule, ported from `ivp:56`: "an item raised and not taken up is
+    not raised again the same day"."""
+    return raised_day(state, ident) == local_date(now, tz)
+
+
+def mark_raised(state: dict[str, Any], ident: str, *, now: float,
+                tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """Record that this item was raised, with the DAY taken from `now`'s stamp.
+
+    The day comes from the instant of the raise, not from `date.today()`: a test
+    that asked the clock would fail for seven hours a day on this box (task 105
+    B.7's trap, `tests/contract/test_console_api.py:332`), and a reader comparing
+    two days must be comparing two values derived the same way.
+    """
+    raised = dict(state.get("raised") or {})
+    raised[ident] = local_date(now, tz)
+    state["raised"] = raised
+    return state
+
+
+def once_per_day_per_person(state: Mapping[str, Any], *, origin: str, target: str | None,
+                            now: float, tz: str = DEFAULT_TZ) -> bool:
+    """True when this faculty has ALREADY had its one raise for this person today.
+
+    Design 3.5's habituation: "a first-sight ritual once per day per person (the
+    ritual daily cooldown)". It is per (origin, target) rather than per item,
+    because two different first-sight rituals for one person on one day is the
+    double-greet the rule exists to stop -- the same thing `rituals.spool_blocked`
+    guards at the other end.
+    """
+    today = local_date(now, tz)
+    prefix = f"{origin}:"
+    for ident, day in (state.get("raised") or {}).items():
+        if not str(ident).startswith(prefix) or day != today:
+            continue
+        if target is None:
+            return True
+        for row in state.get("items") or ():
+            if str(row.get("id")) == ident and row.get("target") == target:
+                return True
+    return False
+
+
+# -------------------------------------------------------------- the best moment
+
+
+def moment_matches(item: Item, moment: str | None) -> bool:
+    """Does this opening suit this item?
+
+    `MOMENT_ANY` takes any opening and an item never matches NO opening: raising
+    something needs a moment, and "whenever" is still an opening's worth of
+    permission. An unknown moment string matches only an `any` item, which is the
+    fail-closed direction -- a moment nobody has registered is not an invitation.
+    """
+    if not moment:
+        return False
+    if item.best_moment == MOMENT_ANY:
+        return True
+    return item.best_moment == moment
+
+
+def due(state: Mapping[str, Any], *, now: float, moment: str | None,
+        present: Sequence[str] = (), tz: str = DEFAULT_TZ) -> list[dict[str, Any]]:
+    """The items this opening could raise, the most valuable first.
+
+    Four refusals, and each is a rule from design 3.5 rather than a filter chosen
+    here: expired (the shelf life), the wrong moment (best-moment matching), its
+    person is not here (an item about somebody is not raised to the room), and
+    raised already today (the same-day decline). An OBLIGATION skips the
+    same-day rule -- a promise re-offered is not nagging, it is the promise --
+    but not the others.
+    """
+    out: list[tuple[float, dict[str, Any]]] = []
+    for row in state.get("items") or ():
+        item = from_row(row)
+        created = as_float(row.get("created_ts"))
+        if item is None or not created or now - created >= item.shelf:
+            continue
+        if not moment_matches(item, moment):
+            continue
+        if item.target is not None and item.target not in tuple(present):
+            continue
+        ident = str(row.get("id") or item.ident())
+        if not item.obligation and declined_today(state, ident, now=now, tz=tz):
+            continue
+        out.append((float(item.value), dict(row)))
+    #: Value descending, and an OBLIGATION ahead of everything at equal value:
+    #: design 3.5 gives it "value enough to clear any availability short of a hard
+    #: gate", and ordering is where that is honoured when two items tie.
+    out.sort(key=lambda pair: (pair[0], 1.0 if pair[1].get("must_by") else 0.0),
+             reverse=True)
+    return [row for _value, row in out]
+
+
+def to_candidate(row: Mapping[str, Any], *, now: float) -> Candidate | None:
+    """An agenda row as a candidate for the moment's gate. The one crossing.
+
+    The shelf life is CLAMPED to what remains of the item's own, and then to the
+    queue's TTL, because `Candidate` refuses anything longer (`candidates.py`'s
+    `__post_init__`: a candidate that outlives the queue is unreachable). The item
+    keeps its own longer life in the store -- the clamp is about this attempt, not
+    about the intention.
+    """
+    item = from_row(row)
+    created = as_float(row.get("created_ts"))
+    if item is None or not created:
+        return None
+    remaining = created + item.shelf - now
+    if remaining <= 0.0:
+        return None
+    return Candidate(
+        source="agenda",
+        target=item.target,
+        value=float(item.value),
+        lowest_rung=RUNG_OBLIGATION if item.obligation else RUNG_RAISE,
+        shelf_life_s=min(remaining, QUEUE_TTL_S),
+        obligation=item.obligation,
+        why=item.why or item.origin,
+        meta={"agenda_id": str(row.get("id") or item.ident())},
+    )
+
+
+# ------------------------------------------------------------------ the writers
+
+
+def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
+            tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """Ask every faculty for its items, sweep, and save. Returns a count row.
+
+    The faculties are PASSED IN rather than imported, so this module does not
+    import five others to call one function on each -- and so a test drives the
+    collection with a stub that cannot be mistaken for a faculty's real answer.
+    `brain`'s mind loop is what hands it the real five.
+    """
+    state = load(store)
+    dropped = sweep(state, now=now)
+    added = 0
+    failed = 0
+    for writer in writers:
+        items_for = getattr(writer, "agenda_items", None)
+        if items_for is None:
+            continue
+        try:
+            offered = items_for(store, now=now, tz=tz) or ()
+        except Exception:  # noqa: BLE001 - one faculty never stops the agenda
+            failed += 1
+            continue
+        for item in offered:
+            if isinstance(item, Item):
+                add(state, item, now=now)
+                added += 1
+    save(store, state)
+    row = {"event": "agenda_collect", "added": added, "dropped": len(dropped),
+           "items": len(state.get("items") or ()), "writers_failed": failed}
+    append_ledger(store, LEDGER_SOURCE, row, writer=WRITER)
+    return row
+
+
+def count(state: Mapping[str, Any]) -> int:
+    return as_int(len(state.get("items") or ()))
+
+
+__all__ = [
+    "CAP",
+    "DEFAULT_SHELF_LIFE_S",
+    "DEFAULT_VALUE",
+    "LEDGER_SOURCE",
+    "MOMENTS",
+    "MOMENT_ACTIVITY_CHANGE",
+    "MOMENT_AMBIENT_GATE",
+    "MOMENT_ANY",
+    "MOMENT_ARRIVAL",
+    "MOMENT_ATTENTIVE",
+    "MOMENT_PAUSE_AFTER_SPEECH",
+    "OBLIGATION_VALUE",
+    "OPENING_MOMENTS",
+    "ORIGINS",
+    "RUNG_OBLIGATION",
+    "RUNG_RAISE",
+    "SHELF_LIFE_S",
+    "STATE",
+    "STATE_VERSION",
+    "SUBJECT_CHARS",
+    "VALUE_BY_ORIGIN",
+    "WRITER",
+    "Item",
+    "add",
+    "collect",
+    "count",
+    "declined_today",
+    "due",
+    "empty_state",
+    "from_row",
+    "load",
+    "mark_raised",
+    "moment_matches",
+    "once_per_day_per_person",
+    "raised_day",
+    "save",
+    "sweep",
+    "to_candidate",
+]

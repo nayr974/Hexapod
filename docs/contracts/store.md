@@ -951,6 +951,45 @@ absence of a proposal (a `state` row is never deleted).
 | `expires_at` | number | yes | epoch seconds. A proposal at or past this is cleared when the spool is read; nothing sweeps it on a timer. |
 | `declines` | integer | yes | silent declines so far. A reflective proposal dies at 2 (`RESPOOL_MAX_DECLINES`); a moment or ritual is consumed on any committed terminal. |
 
+**`mind.agenda`** — what the robot means to raise, and when (task 137 E1,
+`mind/agenda.py`; design 3.5's "subject, target, origin, best moment, shelf life,
+optional must-by"). One row holding a list, not a table and not a row per item:
+every mind faculty persists as one `state` row, and a table would put the item
+list in front of the console and recall by default, which design 3.9 asks it not
+to be. It is **not frozen** here — it is the mind's own, like the rows at the end
+of this section — and it is described because migration 0019 writes it.
+
+**It does not replace the spool above, and 0019 does not touch those three keys.**
+Plan E1's "the proposal spool's rows migrate" was withdrawn as written: the spool
+is the inner voice's live propose/pick/deliver path
+(`mind_loop/loop.py:406,627,660,690,879`) and `rituals.spool_blocked`'s
+double-greet guard reads `mind.proposal.ritual`, so moving those rows would change
+the knob-off path at the restart that lands task 137. 0019 **copies** each
+unexpired proposal in as an item with `origin` `spool`, back-dating `created_ts` to
+`expires_at - 1800` so the item expires at the instant the proposal would have —
+the carry-over must not extend a TTL. The three-key rule above stands unamended.
+
+| key | type | required | meaning |
+|---|---|---|---|
+| `version` | integer | yes | 1. |
+| `items` | array | yes | at most 24, oldest dropped. Each item is the row below. |
+| `raised` | object | yes | item id → the local date (`America/Vancouver`) it was last raised. A DATE, not a stamp: the rule is "not again the same day", which is a question about the calendar and not a 24-hour window. |
+
+Each item:
+
+| key | type | required | meaning |
+|---|---|---|---|
+| `id` | string | yes | `origin:target:subject`, with `-` for an untargeted item. The target is in it because a want is about a person as much as about a subject: without it, one greeting wanted for two people collapsed to one id and one of them silently stopped being greeted. Nothing parses it back apart. |
+| `subject` | string | yes | the producing faculty's own id, slugged, at most 48 characters. **Never a sentence**: an intention's `do` and its `quote` (Ryan's words) stay in that faculty's row, and a loom realization stays in its curiosity row. |
+| `origin` | string | yes | `intention` \| `ritual` \| `becoming` \| `loom` \| `reverie` \| `spool`. Sets the shelf life and the value when the item does not ask. |
+| `target` | string or null | yes | a roster key (`id:Ryan`), or null for an item about nobody in particular. A ritual's items carry null even when the ritual names a person: that faculty's vocabulary is `slug(name)` and the social layer's is the roster key, with no resolver between them, so the agenda does not invent the join. |
+| `best_moment` | string | yes | one of the scene's five opening kinds, or `any`. A deliberate duplicate of `brain/social/rows.py`'s `OPENING_KINDS`, held equal by a test, because `mind/` imports nothing from `brain/`. |
+| `value` | number | yes | design section 7's cost units: 4 to 12 by origin, and 30 for an obligation whatever its origin asked. |
+| `shelf_life_s` | number | yes | derived from the producing faculty's own horizon — 14 days for an intention (`intentions.MAX_AGE_DAYS`), one day for a ritual and for the three nightly faculties, 1,800 s for a carried proposal. |
+| `must_by` | number or null | yes | epoch seconds by which it must have been raised, or null. A missed must-by **expires** rather than being raised late. |
+| `why` | string | yes | a slug, never a sentence; it rides the act row's `why`. |
+| `created_ts` | number | yes | epoch seconds. Every age in the agenda is measured from this, never from the process's start and never from a literal — and re-offering an item keeps the original, so a faculty cannot extend an item's life by wanting it again. |
+
 **`mind.need_lane`** — the drives' lane election, read by the Self block's
 `Needs:` line, by the brief's `WANTING:` line and by the route's need gain.
 Replaces `inner_voice.json`'s `need_lane` / `need_bands` / `need_routed`.

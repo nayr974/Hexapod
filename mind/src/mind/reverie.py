@@ -25,8 +25,9 @@ from collections.abc import Callable, Mapping
 from datetime import date
 from typing import Any
 
-from .common import StoreLike
+from .common import DEFAULT_TZ, StoreLike
 from .loom import Pass, Spec, apply, prepare
+from .loom import agenda_items as _agenda_items
 from .loom import tick as _tick
 
 WRITER = "mind.reverie"
@@ -79,6 +80,16 @@ def tick(
     ask: Callable[[Pass], Mapping[str, Any] | None] | None = None,
 ) -> dict[str, Any]:
     return _tick(store, now, ask=ask, spec=REVERIE)
+
+
+def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> list[Any]:
+    """TASK 137 E1: loom's implementation with reverie's own Spec and arm prefix.
+
+    The same delegation `tick` above uses, and for the same reason: the mechanism
+    is one and the Spec is the difference. Reverie's arms are `reverie-*`, capped
+    at 3 rather than 4, which `live_arms` reads off the prefix.
+    """
+    return _agenda_items(store, now=now, tz=tz, spec=REVERIE)
 
 
 def nightly(store: StoreLike, digest_ctx: Any, day: date) -> dict[str, Any]:

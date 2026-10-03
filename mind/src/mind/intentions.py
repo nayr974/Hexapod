@@ -51,6 +51,7 @@ from collections.abc import Mapping, Sequence
 from datetime import date as _date
 from typing import Any
 
+from . import agenda
 from . import route as route_engine
 from .becoming import (
     FACULTY_TIMEOUT_S,
@@ -225,6 +226,46 @@ def cap(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     other.sort(key=lambda r: as_float(r.get("created_ts")))
     budget = max(0, KEEP_NON_OPEN - len(open_rows))
     return open_rows + other[-budget:] if budget else open_rows
+
+
+def agenda_items(store: StoreLike, *, now: float,
+                 tz: str = DEFAULT_TZ) -> list[agenda.Item]:
+    """TASK 137 E1: the OPEN intentions, as agenda items.
+
+    **THE SUBJECT IS THE ID, NEVER `do` AND NEVER `quote`.** `do` is a sentence and
+    `quote` is RYAN'S OWN WORDS (`:195`, up to 200 chars of them). The id is
+    already `slug(do)[:48]` (`intention_id`), so the item is joinable back to this
+    row without a second copy of his phrasing existing anywhere -- and the agenda's
+    ledger rows carry the id, which is why this matters beyond tidiness.
+
+    **A RELATIONAL INTENTION ASKS FOR ATTENTION; A TASK ONE TAKES ANY OPENING.**
+    `stakes` is this faculty's own distinction ("task" or "relational", `:57-60`),
+    and something owed to a person belongs in a moment where that person is
+    actually attending rather than at an ambient gate.
+
+    No `must_by` is set, because this faculty has no deadline field: `MAX_AGE_DAYS`
+    is a sweep horizon, not a promise to the person, and reading it as one would
+    turn every open intention into an obligation worth 30. When a faculty gains a
+    real must-by, it passes it here and the item becomes an obligation by that one
+    field.
+    """
+    state = load(store)
+    out: list[agenda.Item] = []
+    for row in state.get("intentions") or ():
+        if row.get("status") != "open":
+            continue
+        ident = str(row.get("id") or "")
+        if not ident:
+            continue
+        relational = row.get("stakes") == "relational"
+        out.append(agenda.Item(
+            subject=ident,
+            origin="intention",
+            target=None,
+            best_moment=agenda.MOMENT_ATTENTIVE if relational else agenda.MOMENT_ANY,
+            why="intention",
+        ))
+    return out
 
 
 def fired(store: StoreLike, ident: str, *, now: float, note: str = "") -> dict[str, Any] | None:

@@ -68,6 +68,11 @@ def _v17_database(tmp_path: Path) -> Path:
     return db
 
 
+#: The migrations this build carries, read from the directory rather than listed,
+#: so a new one cannot make this file wrong by existing.
+MIGRATION_FILES = sorted(path.name for path in MIGRATIONS_DIR.glob("*.sql"))
+
+
 def _indexes(db: Path) -> set[str]:
     conn = sqlite3.connect(str(db))
     try:
@@ -83,7 +88,14 @@ def test_0018_widens_a_version_17_ledger_and_keeps_its_rows_and_both_indexes(
     db = _v17_database(tmp_path)
     assert {"ledger_source_ts", "ledger_source_event_id"} <= _indexes(db)
     with Store.open(db) as store:
-        assert store.schema_version == 18
+        #: AT LEAST 18, AND WHATEVER THIS BUILD'S NEWEST IS -- derived, not typed.
+        #: A literal 18 here is the "version in four places" fault: opening a v17
+        #: database runs EVERY later migration, so task 137's 0019 turned this red
+        #: (`assert 19 == 18`) in a file 0019 does not touch. What 0018 is
+        #: responsible for is the rows, the sources and the two indexes below; the
+        #: version number is the migrator's business.
+        newest = max(int(name[:4]) for name in MIGRATION_FILES)
+        assert store.schema_version == newest >= 18
         rows = store.query("ledger", order="id")
         assert [r["id"] for r in rows] == [1, 2, 3]
         assert [(r["source"], r["json"]) for r in rows] == list(V17_ROWS)
