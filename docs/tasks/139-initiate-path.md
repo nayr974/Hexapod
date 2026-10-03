@@ -50,6 +50,25 @@ One method on `MomentTask` (`social/moment.py:691`), run from its existing
    gain at depth > 0 (D2); a tick while `speaking` initiates nothing (D3's
    rung-3 refusal generalised); both asserted by sequence.
 
+## Rulings 2026-10-03 07:48Z (gx10-2's questions, before a line was written)
+
+- **Rhythm's candidates come from `mind.rhythm_now`'s ripened `deviations`
+  (reading b):** `rhythm.candidates(expected, observed, now, scene)` needs two
+  inputs the live `mind_rhythm` job (60 s, `rhythm.tick`) already computes,
+  compares, ripens and writes; the task reads that row and asks rhythm for
+  nothing it has not already decided. No second comparator, rhythm's own
+  confidence gate respected, no change to rhythm. Point 1's "by the signature
+  it has" is amended to this for rhythm.
+- **The cooldown is the EXISTING `Moment._cooldowns`, not a census:** one
+  counter already shared (set by `Answerer`, `bid.py:287, 324`; read at `:433`;
+  reloaded from the row on restart with the gap subtracted, `moment.py:631`),
+  so point 5's "never two counters" is already met and a census would change
+  the answer path, which this brief rules out. The initiate path reads the same
+  `Moment`'s cooldown. Point 5's census wording is withdrawn.
+- Noted, no action: `rhythm.tick`'s docstring names `update_now`, a function
+  that does not exist (the comparator IS wired, `tick_rhythm` to `rhythm.tick`);
+  a comment naming a missing thing makes a live path look dead.
+
 ## Tests, under the repo's rules
 
 Fixtures by calling the writers (131's opening writer, the drives' tick,
