@@ -99,6 +99,38 @@ caps.
   4 through the agenda) is watched at the arming, joined by the curiosity key
   in the item's meta, not resolved now.
 
+## Landed 2026-10-03 02:54:25Z (gx10-2), and E1.1 opened
+
+On origin, each verified by `merge-base --is-ancestor` after the push:
+7be55055 (E1: agenda.py, five writers, migration 0019, the contract
+paragraph, the dry-run script), 83c7e0f8 (E2: submit.py, both render sites,
+`BRAIN_SOCIAL_SPEECH`, migration 0020), bc3b8ca6 (`mind_agenda` behind the
+knob; the clock-domain fix), 6fd22ee4 (docs: three receipts into bench/137,
+results 137 section 8). Receipt gates137c on tree 58744cce: lint 0; test 0
+(7,420 passed, 23 skipped, 2 deselected, 1 xfailed); orders 0 x3; clock 0 at
+every offset; three replay skips named (two recordings on gx10-1, the cv2
+overlay); no perception code touched. Twelve docs-only commits landed during
+the chain and were taken by the docs-only route (lint on the union, zero read
+dependencies), accepted: that is the case the exception exists for. Owed by
+gx10-1: 0020's cost on a `VACUUM INTO` copy, then the restart carrying 135
+Part B and 137, then the section 6 measures at arming.
+
+**E1.1 (gx10-2, next):** the slug-to-roster-key resolver, as ruled on
+2026-10-03 00:31Z: a lookup through the persons store's own name-to-key
+mapping (`people.py`'s identity resolution, read from the writer and the
+fixture built by calling it), never `"id:" + slug`; a ritual's item carries
+`target` when exactly one roster key resolves and `None` with the reason in
+`meta` otherwise (two keys for one name is the invented join); the pinned
+test that an arrival item is offered regardless of who arrived FLIPS and is
+replaced by the discriminating fixture (the untidy one: a name with two
+roster keys, a name with none, an `anon:` key with no name). Knob-off
+behaviour unchanged. Results into results 137 section 9. Then the Tier B
+bench of E3's caps (its own brief, after E1.1). Also owed by gx10-2, docs
+only: a dated note beside `docs/results/model-performance-readiness-gx10-2.md`
+:585-587, whose quoted `PASS 30 recorded checks ...` is the harness's old
+output FORM (gx10-1 now emits `PASS-WITH-1-NOT-RUN 42 recorded checks, 1 NOT
+RUN`, 7da5aaf3); the count is still true of gx10-2's byte-unchanged file.
+
 ## Rules carried
 
 Fixtures by calling the writers; sequences not predicates; each new check
