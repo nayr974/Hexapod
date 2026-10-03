@@ -223,3 +223,22 @@ One thing checked and found NOT to be a fault, recorded so nobody re-raises it:
 `OUT = .../gx10-2` at `check_live.py:65` looks like a hard-coded cross-box write, and the
 comment two lines above says it is gx10-2's INPUT record — the MTP0 baseline argv the
 harness replays. `REPORT_DIR` at `:74` is the hostname-derived one. The design is sound.
+
+### 6a. The receipt 139 stands on
+
+`gates139c`, 10:38:52Z to 11:25:00Z, still tree, tree
+`7065269c678895bb53d6129902ca0d04ccd7927b`, **all four exits 0**: lint 0; test 0 with
+**7607 passed**, 24 skipped, 2 deselected, 1 xfailed; test-orders 0 across three seeds
+each 7607; test-clock 0 with the 5 known artefacts at +30/+180/+400. 0 dirty lines either
+side, cgroup outside the terminal scope, zero pytest at the start. Raw:
+`bench/139/gates139c-receipt.txt`.
+
+**Three chains for this task**, which is worth recording as a cost rather than a
+complaint: `gates139` green and voided by 8 code paths arriving mid-run; `gates139b` RED
+on the per-box record above; `gates139c` green and pushed. About 2 h 20 m of box time.
+The replay gate reads 3 skipped, 0 passed on this box as it has all phase, and 139 touches
+no perception code.
+
+Pushed 11:25Z, each verified by `merge-base --is-ancestor` after the push: **`8f99b67f`**
+(the wiring and the path), **`835ba217`** (gx10-2's regenerated records), **`d1d5577c`**
+(this file's § 6).
