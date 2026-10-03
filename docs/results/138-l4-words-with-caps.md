@@ -379,3 +379,12 @@ for a remark (it is `broadcast_robot`'s queued count for a FRAME, and a remark i
 turn on Ryan's session), and `delivered` comes from the **run's own outcome** rather
 than from the submission — an act row reading `delivered: true` because a turn was
 submitted would be the queued-count-versus-spoken fault in a new place.
+
+### 4d. E3.1's receipt
+
+`gatese31`, 07:43:02Z to 08:29:07Z, still tree at `ad20daf3`, tree
+`e18fbe234cf5b568288442092ee4d97096f03950`, **all four exits 0**: lint 0; test 0 with
+**7536 passed**, 23 skipped, 2 deselected, 1 xfailed; test-orders 0 across three
+seeds each 7536; test-clock 0 with the 5 known artefacts at +30/+180/+400. 0 dirty
+lines either side. Raw: `bench/138/gatese31-E3.1-receipt.txt`. The replay gate's 3
+skipped, 0 passed on this box is unchanged and named in § 4.
