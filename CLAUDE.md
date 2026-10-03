@@ -2127,6 +2127,17 @@ other worker's box; a brief names the box it is for.
   line by asking the repository, not the report. A record about a live
   system that the system does not match is worst when it arrives through
   the channel treated as authoritative.
+  And `git cat-file -t` PROVES LOCAL EXISTENCE ONLY: a worktree always holds
+  its own unpushed objects, and a cherry-pick RENAMES, so the hash that exists
+  locally is not the hash that landed. On 2026-10-03 an agent wrote "resolves
+  in this worktree as an ancestor of origin/main" (half true), gx10-1 relayed
+  it unrun, the planning session relayed the relay into a correction of its
+  own correct entry, and a `cat-file` on a clean clone broke the chain: three
+  sessions, one unchecked sentence (7da5aaf3, a776e0b7 and 44e72e6c exist in
+  the liveplan worktree and on no ref; they landed as a54d6a7f, a29110bf and
+  f214c8a1). "Landed" is `merge-base --is-ancestor <hash> origin/main` after
+  a fetch, run by whoever quotes it; a pre-cherry-pick hash is cited as what it
+  is with the landed one beside it.
   And "resolves on origin" is not "is in the tree the wrapper runs from":
   the same evening both hashes passed `git branch -r --contains` and were
   absent from the restarting box's HEAD (origin had moved 25 commits past
