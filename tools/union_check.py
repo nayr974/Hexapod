@@ -12,7 +12,16 @@ it can turn a gate red -- so that check is what decides which route a push may t
       exit 0  every incoming path is docs-only AND nothing reads them: the narrow route
       exit 3  a code path arrived: the four gates, no exception
       exit 4  docs-only, but a test or tool READS one of them: the four gates
-      exit 2  usage
+      exit 2  usage, or a POPULATION too small to trust (see `--min-tracked`)
+
+**IT PRINTS ITS DENOMINATOR AND REFUSES AN EMPTY ONE.** A scan of nothing reports "READ
+DEPENDENCIES (0)" and exits 0, which is a clean verdict from an empty population -- the
+shape that read a missing log file as "0 ERROR, 0 WARNING" three times, and the shape
+gx10-1 hit the same evening when a `sed` substitution whose target string did not exist
+was verified by counting the string it was meant to remove: zero because it was never
+there, read as zero because it had been removed. An absence check cannot tell those apart,
+so this one states how many files it looked at and exits 2 below `--min-tracked`
+(default 50) rather than returning a verdict it cannot support.
 
 **WHY THIS IS AST-BASED, measured against the three shapes it replaces** (2026-10-03, on the
 same incoming set of `CLAUDE.md` + `docs/HANDOFF-PLANNING-SESSION.md`):
@@ -153,11 +162,28 @@ def scan(paths: list[str], files: list[str], *, repo: Path | None = None
     return sorted(set(reads)), sorted(set(mentions))
 
 
+#: Below this many tracked files under `tests/` and `tools/`, the scan is not trusted. 558
+#: non-bench `.py` exist today and about 300 are under those two trees, so 50 is a floor
+#: against a COLLAPSE (a wrong cwd, a broken `ls-files`, a checkout with no tests) and not a
+#: figure anybody has to maintain.
+MIN_TRACKED = 50
+
+
 def main(argv: list[str]) -> int:
-    if len(argv) != 3:
-        print("usage: union_check.py <base> <head>")
+    args = list(argv[1:])
+    min_tracked = MIN_TRACKED
+    if "--min-tracked" in args:
+        i = args.index("--min-tracked")
+        try:
+            min_tracked = int(args[i + 1])
+        except (IndexError, ValueError):
+            print("usage: union_check.py <base> <head> [--min-tracked N]")
+            return 2
+        del args[i:i + 2]
+    if len(args) != 2:
+        print("usage: union_check.py <base> <head> [--min-tracked N]")
         return 2
-    base, head = argv[1], argv[2]
+    base, head = args
     paths = incoming_paths(base, head)
     print(f"incoming paths ({len(paths)}):")
     for path in paths:
@@ -168,7 +194,15 @@ def main(argv: list[str]) -> int:
         for path in code:
             print("   ", path)
         return 3
-    reads, mentions = scan(paths, tracked_gate_files())
+    gate_files = tracked_gate_files()
+    #: THE DENOMINATOR, PRINTED BEFORE THE VERDICT, because a reader cannot tell a zero
+    #: from a blind zero without it.
+    print(f"scanned {len(gate_files)} tracked files under tests/ and tools/")
+    if len(gate_files) < min_tracked:
+        print(f"POPULATION TOO SMALL ({len(gate_files)} < {min_tracked}): refusing a "
+              "verdict rather than reporting a clean scan of almost nothing")
+        return 2
+    reads, mentions = scan(paths, gate_files)
     print(f"READ DEPENDENCIES ({len(reads)}) -- a path inside a read call's own expression:")
     for rel, line, path in reads:
         print(f"    {rel}:{line}  reads  {path}")

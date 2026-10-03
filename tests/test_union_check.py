@@ -189,9 +189,17 @@ def repo(tmp_path):
     return tmp_path
 
 
-def _run(repo_path, base, head):
+def _run(repo_path, base, head, *, min_tracked: int = 1):
+    """`--min-tracked 1`, because the throwaway repository holds two gate files.
+
+    The flag exists so the DEFAULT can refuse a population that collapsed; a test that
+    could only pass by lowering the floor silently would be the hole, so the floor is
+    lowered explicitly here and `test_a_COLLAPSED_POPULATION_refuses_a_verdict` drives the
+    default against the same repository.
+    """
     out = subprocess.run([sys.executable, str(REPO / "tools" / "union_check.py"),
-                          base, head], cwd=repo_path, capture_output=True, text=True)
+                          base, head, "--min-tracked", str(min_tracked)],
+                         cwd=repo_path, capture_output=True, text=True)
     return out.returncode, out.stdout
 
 
@@ -247,3 +255,40 @@ def test_a_NON_PYTHON_mention_is_reported_SEPARATELY_not_as_a_read(repo):
     rc, out = _run(repo, "HEAD~1", "HEAD")
     assert rc == 0, "a mention is not a read dependency"
     assert "non-Python mentions (1)" in out and "thing.sh" in out
+
+
+def test_a_COLLAPSED_POPULATION_refuses_a_verdict(repo):
+    """**gx10-1's `sed`-that-matched-nothing, in this tool's own terms** (2026-10-03).
+
+    Their verification counted the string a substitution was meant to remove and printed
+    `stale refs: 0` -- zero because the string had never been there, read as zero because it
+    had been removed. An absence check cannot tell those apart, and this tool's verdict is
+    an absence check: "READ DEPENDENCIES (0)" over an empty population reads exactly like a
+    clean scan.
+
+    So the default floor refuses. The throwaway repository holds two files under `tests/` and
+    `tools/`, far under `MIN_TRACKED`, and the tool exits 2 with the count printed rather
+    than 0 with a verdict it cannot support.
+    """
+    (repo / "docs" / "page.md").write_text("changed\n")
+    _git(["commit", "-qam", "docs"], repo)
+    out = subprocess.run([sys.executable, str(REPO / "tools" / "union_check.py"),
+                          "HEAD~1", "HEAD"], cwd=repo, capture_output=True, text=True)
+    assert out.returncode == 2, out.stdout
+    assert "POPULATION TOO SMALL" in out.stdout
+    #: The count is the fixture's own: one file under `tests/`, `tools/` empty. Asserted
+    #: as a NUMBER read back from the output rather than a literal, so the test says "the
+    #: denominator printed is the one that was scanned" instead of pinning the fixture.
+    scanned = int(re.search(r"scanned (\d+) tracked files", out.stdout).group(1))
+    assert scanned == len(subprocess.run(["git", "ls-files", "tests", "tools"], cwd=repo,
+                                         capture_output=True, text=True,
+                                         check=True).stdout.split())
+
+
+def test_THE_REAL_REPOSITORYS_population_is_printed_and_plausible():
+    """And the denominator is a real number on the real tree, not only in the refusal path."""
+    out = subprocess.run([sys.executable, str(REPO / "tools" / "union_check.py"),
+                          "HEAD", "HEAD"], cwd=REPO, capture_output=True, text=True)
+    assert out.returncode == 0, out.stdout
+    scanned = int(re.search(r"scanned (\d+) tracked files", out.stdout).group(1))
+    assert scanned > uc.MIN_TRACKED, f"only {scanned} gate files; the population is wrong"
