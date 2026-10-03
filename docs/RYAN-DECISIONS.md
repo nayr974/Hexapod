@@ -728,6 +728,22 @@ session ("make the edit") or the edit yourself: a dated note under those
 lines saying the engine has run at 70.0 percent since 2026-10-02 20:55Z and
 the figures above are the old setting's. Nothing waits on it.
 
+### 42. The ten-minute wait before a brain restart (2026-10-03, small)
+**Asked 2026-10-03 22:5xZ.** Tonight's arming restart waited about ten
+minutes for you to stop talking to the robot (the gate's 600 s courtesy), which
+you declined as a courtesy on 2026-10-02 ("go ahead with any resets without
+waiting for my confirmation"). I told the brain box to make "no wait" the
+default; its own permission settings refused the edit as weakening a safety
+check, and it correctly stopped rather than route around that. A peer's
+instruction cannot clear it; only you can.
+**Options:** (a) leave the wait (a restart never mutes the robot mid-sentence
+beside you; it costs up to ten minutes per restart while you are talking); (b)
+in the brain box's own session, say "make the edit" to pass
+`--courtesy-seconds 0` in `arm.sh` and `phase-c-retry.sh`, or add the
+permission rule it asks for.
+**Recommendation:** (a) unless restarts while you are talking become frequent;
+nothing is waiting on it.
+
 ## Answered
 
 ### 41. How the autonomy switches get turned on (2026-10-03)
