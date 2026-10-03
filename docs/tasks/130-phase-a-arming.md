@@ -181,6 +181,17 @@ after it, so a change in the robot's behaviour has one cause.
    reserve. Provenance of the live container rests on its own inspect
    (`.last_launch.sh` is a sibling invocation); the D9/D10 cutover never
    happened and its plan.json is stale.
+   **Read (3), named 2026-10-03 00:06Z:** the device-side quantity readable BEFORE a
+   replay child starts is `nvidia-smi --query-compute-apps=used_memory`
+   summed (84,039 MiB at 00:1xZ; the worker at 82,535 MiB against 73,181 at
+   boot, grown 9.1 GiB under traffic, so it moves); `/proc/driver/nvidia`
+   exposes no device figure, pynvml is not importable and is not installed
+   into the live venv for an instrument, and `vllm:kv_cache_usage_perc`
+   measures occupancy inside a fixed reservation and is probably orthogonal.
+   Recorded at each replay child's start beside its outcome and its NVRM
+   count across the next arms; a floor is written on it only once it is shown
+   to move with the outcome. The engine fix is PARTIAL (one 4-line event at
+   00:01Z after six clean arms).
 5. Then results 118 **8.5** (`samples_out`) and **8.11** (the deferred tap
    tone, body 0.8.7), in that order, as already queued.
 
