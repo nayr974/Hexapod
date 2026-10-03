@@ -263,25 +263,36 @@ def test_the_KIND_comes_from_ONE_MAP_and_rung_5_is_not_rung_4(store):
     assert out["act"]["kind"] == "open" and out["act"]["rung"] == 5
 
 
-def test_NOTHING_IN_PRODUCTION_CALLS_THE_GATE_and_this_test_says_so():
-    """**The narrowing, asserted rather than written only in prose.**
+def test_THE_GATE_AND_PERFORM_ARE_CALLED_BY_EXACTLY_ONE_SITE_EACH():
+    """**THE TRIPWIRE FIRED, AND THIS IS WHAT IT WAS FOR.**
 
-    `perform` exists; nothing produces a decision for it. If a future commit wires the
-    initiate path, this test fails and whoever wired it updates results 138 § 4a --
-    which is the point: the claim "the words path is unreachable" should stop being
-    true loudly rather than quietly.
+    Written at E3.1 to assert that NOTHING called the gate or `perform`, so that the
+    claim "the words path is unreachable" would stop being true loudly rather than
+    quietly. Task 139 wired the initiate path and this test failed on its first run
+    with `['moment.py', 'moment.py']` -- which is the whole value of having written it:
+    the narrowing in results 138 § 4a could not be left stale, because a green suite
+    was impossible until somebody updated it.
+
+    It now asserts the opposite and keeps the same job: ONE caller each, both in
+    `moment.py`. A second caller of either would mean two deciders or two performers,
+    which is the thing every knob in this layer exists to prevent one of -- and it
+    would fail here.
     """
     import pathlib
     import re
 
     root = pathlib.Path(__file__).resolve().parents[2]
-    callers = []
-    for path in (root / "brain" / "src").rglob("*.py"):
+    gate_callers: list[str] = []
+    perform_callers: list[str] = []
+    for path in sorted((root / "brain" / "src").rglob("*.py")):
         text = path.read_text()
-        if re.search(r"\.decide\(", text) and "social" in str(path):
-            callers.append(path.name)
-        if re.search(r"perform_mod\.perform\(|perform\.perform\(", text):
-            callers.append(path.name)
-    assert callers == [], (
-        "something now calls the gate or `perform`; narrow results 138 s4a's first "
-        f"untested rule or strike it, and update this test: {callers}")
+        if "social" in str(path):
+            gate_callers += [path.name] * len(
+                re.findall(r"self\._gate\.decide\(|gate\.decide\(", text))
+        perform_callers += [path.name] * len(
+            re.findall(r"perform_mod\.perform\(", text))
+    assert gate_callers == ["moment.py"], (
+        f"the gate must have exactly one caller, `MomentTask._decide`: {gate_callers}")
+    assert perform_callers == ["moment.py"], (
+        f"`perform` must have exactly one caller, `MomentTask._perform`: "
+        f"{perform_callers}")

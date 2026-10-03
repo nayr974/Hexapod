@@ -392,7 +392,16 @@ def test_the_task_reads_the_SCENE_and_ticks_the_moment(store):
     #: reaches the ROW and not the state (the 2026-10-02 ruling), so what this
     #: asserts is that the tick happened and the openness is unmoved by it.
     assert row is not None and row["openness"] == rows.OPENNESS_AVAILABLE
-    assert set(row) == rows.MOMENT_KEYS
+    #: TASK 139: `tick` returns the moment row PLUS `decisions`, the initiate path's
+    #: output, because `tick` is synchronous and performing is async -- `run()` awaits
+    #: each decision. Asserted as the EXACT set rather than a subset, so a stray key is
+    #: still caught; and the STORED row stays pure, which is what matters, because
+    #: `_load` refuses a row whose key set is not exactly `MOMENT_KEYS` and a polluted
+    #: row would make the next boot's reload fail silently.
+    assert set(row) == rows.MOMENT_KEYS | {"decisions"}
+    assert row["decisions"] == [], "no gate wired here: nothing decided"
+    stored = (store.get("state", rows.MOMENT_STATE) or {}).get("json")
+    assert set(stored) == rows.MOMENT_KEYS, "the stored row must stay pure"
     #: WHERE THE READING IS RECORDED: the `social.openness` row carries it, which
     #: is written on a CHANGE -- here the openness moved from its boot value, so
     #: there is one, and it holds the reading nothing acts on.

@@ -1,0 +1,492 @@
+"""TASK 139: the initiate path, driven through `MomentTask.tick`.
+
+**EVERY SEQUENCE IS ON THE TASK'S OWN `tick`, not on `Gate.decide`.** That is the
+point of the task: the gate was already tested in isolation at 136 and still had no
+caller, so a test that drives the gate proves nothing about whether the robot
+initiates. These drive the thing the robot actually runs.
+
+Fixtures by calling the writers: the scene through `scene.scene_row` and its own
+builders (B1's), the openings through `scene.opening_row`, the agenda through
+`agenda.add`, curiosity through `curiosity.add`, and rhythm through the
+`mind.rhythm_now` row its own `tick` writes.
+"""
+
+from __future__ import annotations
+
+import asyncio
+
+import pytest
+from brain.social import moment as moment_mod
+from brain.social import rows
+from brain.social import scene as scene_mod
+from brain.store import Store
+from mind.common import iso, write_state
+
+BASE_WALL = 1_791_000_000.0
+
+
+@pytest.fixture()
+def store(tmp_path):
+    return Store.open(tmp_path / "hexapod.db")
+
+
+class _Rest:
+    def __init__(self, depth: float = 0.0) -> None:
+        self.depth = depth
+
+
+class _Answerer:
+    def __init__(self, answers: bool = False):
+        self.answers = answers
+        self.answered: list = []
+        self.initiated: list = []
+
+    def answer(self, opening, *, speaking=False):
+        self.answered.append(opening)
+        return {"rung": 0} if self.answers else None
+
+    def initiate(self, *, rung, who, why, valence=0.0, beeps=True, speaking=False):
+        self.initiated.append({"rung": rung, "who": who, "why": why})
+        return {"event": rows.ACT, "rung": rung, "who": who}
+
+
+def build(store, *, now, answerer=None, rest=0.0):
+    """The task as the APP builds it: a moment, a gate passed in, an answerer."""
+    def clock() -> float:
+        return now[0]
+
+    def wall() -> float:
+        return BASE_WALL + now[0] - 1000.0
+
+    moment = moment_mod.Moment(store, rest=_Rest(rest), clock=clock, wall=wall)
+    gate = moment_mod.Gate(store, moment, clock=clock, wall=wall, rng=None)
+    task = moment_mod.MomentTask(store, moment, answerer=answerer, gate=gate,
+                                clock=clock)
+    return moment, gate, task
+
+
+def scene_row(store, *, who="id:Ryan", attentive=True, speaking=False, wall=BASE_WALL):
+    person = scene_mod.scene_person(
+        who=who, identity=rows.IDENTITY_NAMED, since_s=40.0, bearing_deg=-5.0,
+        attentive=attentive, attentive_since_s=6.0, absence_before_s=None)
+    conversation = scene_mod.conversation_block(
+        runs_in_flight=0, speaking=speaking, onset_busy=False,
+        since_last_turn_end_s=None, muted=False)
+    row = scene_mod.scene_row(people=[person], conversation=conversation,
+                              ts=iso(wall), activity="desk", interruptible=0.9)
+    store.set("state", rows.SCENE_STATE, {"json": row}, writer="brain.social.scene")
+    return row
+
+
+def an_opening(store, *, who="id:Ryan", kind=None, wall=BASE_WALL):
+    """A `social.opening` row through 131's own writer."""
+    row = scene_mod.opening_row(kind=kind or rows.OPENING_ATTENTIVE, strength=0.8,
+                                detector="attentive_hold",
+                                window_s=rows.ATTENTIVE_HELD_S, who=who,
+                                ts=iso(wall))
+    store.append("ledger", {"source": rows.SOURCE, "json": row},
+                 writer="brain.social.scene")
+    return row
+
+
+def an_agenda_intention(store, *, subject="water the plants", wall=BASE_WALL):
+    """An agenda item the economics ADMIT, through the agenda's own writer.
+
+    **WHY NOT A CURIOSITY.** At the values in the tree a curiosity cannot act at all:
+    its value is `effective_salience` (0.5 at arm, decaying) against rung 2's cost floor
+    of 3.0, so `act_p` is at most 1.25 and the gate refuses it on `cost` every time.
+    Rhythm is the same at rung 3. The only candidates that clear a floor are agenda
+    items of origin `spool`, `ritual` or `intention` and obligations -- all at rung 4.
+    That is the finding results 139 records (a value-scale mismatch: design section 7
+    says curiosity is 0-8 and the code passes 0-1), and task 139.1 fixes it; until then
+    a sequence that wanted a PERFORMED act had to use what passes.
+    """
+    from mind import agenda
+
+    state = agenda.load(store)
+    agenda.add(state, agenda.Item(subject=subject, origin="intention",
+                                  target="id:Ryan"), now=wall)
+    agenda.save(store, state)
+
+
+def a_curiosity(store, *, question="why does the kettle click", wall=BASE_WALL):
+    """An open curiosity through the faculty's own writer."""
+    from mind import residents
+
+    return residents.arm_curiosity(store, now=wall, faculty="loom", arm_id="loom-1",
+                                   question=question, watch_terms=["kettle"],
+                                   refractory_s=10800.0)
+
+
+# ------------------------------------------------------------- the sequences
+
+
+def test_NO_OPENING_IS_NO_DRAW_and_an_opening_is_ONE(store):
+    """**The sequence the whole task turns on.** The gate is asked at an OPENING and
+    never on a bare tick: the bid rate has to be the posterior's and not the tick's
+    (HRI 2). Then the same episode again is no second draw, and a new episode is."""
+    now = [1000.0]
+    answerer = _Answerer()
+    _m, gate, task = build(store, now=now, answerer=answerer)
+    an_agenda_intention(store)
+    scene_row(store)
+
+    #: 1. A candidate present, no opening: NO DRAW AT ALL.
+    out = task.tick()
+    assert out is None or out["decisions"] == []
+    assert gate.draws == 0 and task.decided == 0
+    assert task.drained.get("agenda", 0) >= 1, "the candidate was there to draw on"
+
+    #: 2. An opening: one draw.
+    an_opening(store)
+    out = task.tick()
+    assert len(out["decisions"]) >= 1
+    first = task.decided
+    assert first >= 1
+
+    #: 3. The SAME episode again -- no new opening row, so nothing new to draw on.
+    out = task.tick()
+    assert out is None or out["decisions"] == []
+
+    #: 4. A NEW opening is a new episode, and the draw happens again.
+    now[0] += 600.0
+    an_opening(store, wall=BASE_WALL + 600.0)
+    out = task.tick()
+    assert len(out["decisions"]) >= 1
+    assert task.decided > first
+
+
+def test_the_SAME_PERSON_AND_RUNG_IS_NOT_DRAWN_TWICE_in_one_episode(store):
+    """`Gate._drawn` is keyed `(who, rung, episode)` and the episode id is the
+    opening's LEDGER ROW ID -- sound because the scene arms an attentive opening once
+    per episode (`scene.py:730-733`). Driven by ticking twice with the same opening row
+    present: the second tick sees no NEW opening and so does not re-draw."""
+    now = [1000.0]
+    _m, gate, task = build(store, now=now, answerer=_Answerer())
+    an_agenda_intention(store)
+    scene_row(store)
+    an_opening(store)
+    task.tick()
+    drew = gate.draws
+    assert drew >= 1, "nothing was drawn, so the re-draw assertion would be vacuous"
+    task.tick()
+    assert gate.draws == drew, "the same opening was drawn on twice"
+
+
+def test_an_OPENING_ANSWERED_THIS_TICK_initiates_nothing_for_that_person(store):
+    """Design 4: the robot is reciprocal from day one and its initiations are not
+    trained by its answers. An initiation on top of the answer would be the robot
+    talking over the exchange it just joined."""
+    now = [1000.0]
+    answerer = _Answerer(answers=True)
+    _m, gate, task = build(store, now=now, answerer=answerer)
+    an_agenda_intention(store)
+    scene_row(store)
+    an_opening(store)
+
+    out = task.tick()
+    assert answerer.answered, "the answer path must run first"
+    assert task.answered == 1
+    assert out["decisions"] == [], "it initiated on top of its own answer"
+    assert gate.draws == 0
+
+
+def test_SPEAKING_and_RESTING_initiate_NOTHING(store):
+    """Both are checked here as well as in the gate and at the act's door: this is the
+    cheapest of the three and it stops the candidate drain, which is three store
+    reads."""
+    now = [1000.0]
+    _m, _g, task = build(store, now=now, answerer=_Answerer())
+    an_agenda_intention(store)
+    scene_row(store, speaking=True)
+    an_opening(store)
+    out = task.tick()
+    assert out["decisions"] == [] and task.drained == {}
+
+    #: Resting: the same, with the scene quiet again.
+    now2 = [1000.0]
+    _m2, _g2, resting = build(store, now=now2, answerer=_Answerer(), rest=1.0)
+    scene_row(store)
+    an_opening(store, wall=BASE_WALL + 10.0)
+    out = resting.tick()
+    assert out["decisions"] == [] and resting.drained == {}
+
+
+def test_the_HELD_QUEUE_is_flushed_FIRST_and_RE_GATED(store):
+    """D1: a candidate refused on AVAILABILITY only is held, and at the next opening
+    the held ones are flushed first, oldest first, with every gate re-checked. The
+    re-check is the half that matters -- a candidate worth doing then may not pass now
+    -- and it needs the entry turned back into a candidate, which is what
+    `candidates.from_row` is for."""
+    from mind.candidates import Candidate
+
+    now = [1000.0]
+    moment, gate, task = build(store, now=now, answerer=_Answerer())
+
+    #: A cost refusal WITH the availability penalty above 1 is the held case. Driven
+    #: through the gate directly to set it up, then through the task to flush it.
+    busy = Candidate(source="curiosity", target="id:Ryan", value=2.0, lowest_rung=1,
+                     why="q")
+    decision = gate.decide(busy, episode="e0", present=["id:Ryan"],
+                           availability_penalty=3.0)
+    assert decision["act"] is False and decision["why"] == "cost"
+    assert moment.hold_candidate(busy) is True
+
+    scene_row(store)
+    an_opening(store)
+    task.tick()
+    #: The held one was offered again: the flush took it, and `from_row` rebuilt it.
+    #: The DECISION is not asserted here -- a rung-1 candidate at value 2.0 cannot clear
+    #: rung 1's floor at penalty 1 either, which is results 139's finding again. What
+    #: this test is for is the flush: taken, re-gated, and the queue left empty.
+    #: Read off the queue itself: `Moment.describe()` does not carry it (the moment ROW
+    #: does, and it is written on a change), and what this asserts is that the flush
+    #: TOOK the queue rather than reading it -- the `_audio_run_id` rule.
+    assert moment._held == [], "the flush must TAKE the queue"
+
+
+def test_a_COST_REFUSAL_AT_PENALTY_1_IS_DROPPED_not_held(store):
+    """D1 holds a candidate that loses only to AVAILABILITY. A `cost` refusal at
+    penalty 1 is not that: it is the candidate simply not being worth its rung, which no
+    later opening changes, so holding it would fill a five-deep queue with wants that
+    can never pass and starve the ones that could.
+
+    The mutation audit found this untested -- `if why == "cost"` without the penalty
+    test survived, which is the whole queue filling with the impossible.
+    """
+    from mind.candidates import Candidate
+
+    now = [1000.0]
+    moment, gate, task = build(store, now=now, answerer=_Answerer())
+    poor = Candidate(source="curiosity", target="id:Ryan", value=0.5, lowest_rung=2,
+                     why="q")
+    decision = gate.decide(poor, episode="e0", present=["id:Ryan"])
+    assert decision["act"] is False and decision["why"] == "cost"
+    assert float(decision["penalty"]) == 1.0, "the person was not busy"
+
+    #: Through the task, so the hold/drop decision is the one the junction makes.
+    task._decide(poor, episode="e1", present=["id:Ryan"], opening=None, speaking=False)
+    assert moment._held == [], "a cost refusal at penalty 1 was held"
+    assert task.dropped.get("cost") == 1, "the drop was not counted by reason"
+
+    #: And the busy case IS held, so this test is about the penalty and not about cost.
+    busy = Candidate(source="curiosity", target="id:Ryan", value=2.0, lowest_rung=1,
+                     why="q")
+    with_penalty = gate.decide(busy, episode="e2", present=["id:Ryan"],
+                               availability_penalty=3.0)
+    assert with_penalty["why"] == "cost" and float(with_penalty["penalty"]) == 3.0
+
+
+def test_RHYTHMS_PROSE_NEVER_REACHES_A_CANDIDATE(store):
+    """A ripened deviation carries `{kind, text, first_seen}` and `text` is prose for the
+    inner voice. The candidate takes the `kind`, which is a slug, because its `why` rides
+    the act row and a `social` row carries no words.
+
+    The audit found this untested: `candidate_for(entry.get("text"))` survived, because
+    `describe()` does not render a candidate's `why`. Asserted on the CANDIDATE now.
+    """
+    now = [1000.0]
+    _m, _g, task = build(store, now=now, answerer=_Answerer())
+    write_state(store, "mind.rhythm_now",
+                {"ts": BASE_WALL, "deviations": [
+                    {"kind": "music_absent", "text": "quiet, where there's usually music",
+                     "first_seen": BASE_WALL - 900.0}]},
+                writer="mind.rhythm")
+    got = task._rhythm_candidates({}, now[0])
+    assert len(got) == 1
+    assert got[0].why == "music_absent"
+    assert "quiet" not in got[0].why and "usually" not in got[0].why
+    assert "quiet" not in str(got[0].as_row())
+
+
+def test_an_OBLIGATION_is_drawn_WITHOUT_an_opening(store):
+    """D1: an obligation bypasses the queue, and 139 reads that as bypassing the WAIT
+    too -- holding a promise until the room happens to offer an opening is how it
+    quietly becomes a lie."""
+    from mind import agenda
+
+    now = [1000.0]
+    _m, gate, task = build(store, now=now, answerer=_Answerer())
+    state = agenda.empty_state()
+    agenda.add(state, agenda.Item(subject="promised", origin="intention",
+                                  target="id:Ryan", must_by=BASE_WALL + 86400.0),
+               now=BASE_WALL)
+    agenda.save(store, state)
+    scene_row(store)
+
+    #: NO opening row at all.
+    out = task.tick()
+    assert task.drained.get("agenda", 0) == 1
+    assert len(out["decisions"]) == 1, "an obligation waited for an opening"
+    assert out["decisions"][0]["rung"] == 4, "an obligation enters at its own rung"
+
+
+def test_EVERY_SOURCE_IS_COUNTED_BY_ORIGIN_in_describe(store):
+    """`/health` is where "the robot is not initiating" becomes answerable: `drained`
+    empty means no faculty offered anything, `decided` with `dropped` full means the
+    gate is refusing, `held` means it is waiting. Three silences that look identical
+    from outside."""
+    from mind import agenda
+
+    now = [1000.0]
+    _m, _g, task = build(store, now=now, answerer=_Answerer())
+    a_curiosity(store)
+    state = agenda.empty_state()
+    agenda.add(state, agenda.Item(subject="a thing", origin="loom"), now=BASE_WALL)
+    agenda.save(store, state)
+    write_state(store, "mind.rhythm_now",
+                {"ts": BASE_WALL, "deviations": [
+                    {"kind": "music_absent", "text": "prose for the inner voice",
+                     "first_seen": BASE_WALL - 900.0}]},
+                writer="mind.rhythm")
+    scene_row(store)
+    an_opening(store)
+    task.tick()
+
+    seen = task.describe()
+    assert set(seen["drained"]) == {"agenda", "curiosity", "rhythm"}
+    assert seen["drained"]["rhythm"] == 1
+    assert seen["decided"] >= 1
+    assert "gate" in seen and seen["gate"]["draws"] >= 0
+    #: RHYTHM'S PROSE NEVER REACHES A CANDIDATE: the ripened entry carries `text` for
+    #: the inner voice and the candidate takes the `kind`, which is a slug.
+    assert "prose" not in str(seen)
+
+
+def test_ONE_SOURCE_RAISING_costs_its_own_candidates_and_not_the_TICK(store):
+    """A half-written faculty must not stop the robot initiating on the others."""
+    now = [1000.0]
+    _m, _g, task = build(store, now=now, answerer=_Answerer())
+    a_curiosity(store)
+    scene_row(store)
+    an_opening(store)
+
+    def boom(scene, when):
+        raise RuntimeError("this faculty is having a bad night")
+
+    task._agenda_candidates = boom
+    out = task.tick()
+    assert "agenda" not in task.drained
+    assert task.drained.get("curiosity", 0) >= 1
+    assert out is not None
+
+
+def test_WITHOUT_A_GATE_the_task_is_the_PRE_139_TASK(store):
+    """The knob-off shape, which is every box until gx10-1 arms the moment: no gate
+    passed, so `tick` answers openings and decides nothing. The answer path's own
+    behaviour is untouched."""
+    now = [1000.0]
+    answerer = _Answerer(answers=True)
+    moment = moment_mod.Moment(store, rest=_Rest(0.0), clock=lambda: now[0],
+                               wall=lambda: BASE_WALL)
+    task = moment_mod.MomentTask(store, moment, answerer=answerer, clock=lambda: now[0])
+    a_curiosity(store)
+    scene_row(store)
+    an_opening(store)
+    out = task.tick()
+    assert out["decisions"] == []
+    assert task.answered == 1, "the answer path still runs"
+    assert task.drained == {} and task.decided == 0
+
+
+def test_RUN_performs_what_TICK_decided(store):
+    """`tick` is synchronous and decides; `perform` is async, so `run()` awaits each
+    decision (ruled 2026-10-03). Driven by calling the performer directly with what a
+    tick produced, which is the seam `run()` uses."""
+    now = [1000.0]
+    answerer = _Answerer()
+    _m, _g, task = build(store, now=now, answerer=answerer)
+    an_agenda_intention(store)
+    scene_row(store)
+    an_opening(store)
+    out = task.tick()
+    assert out["decisions"], "nothing to perform makes this vacuous"
+
+    async def drive():
+        return [await task._perform(d) for d in out["decisions"]]
+
+    done = asyncio.run(drive())
+    assert task.performed == len(out["decisions"])
+    #: **THE DECISION IS RUNG 4 AND THE SPEECH KNOB IS OFF, so `perform` records
+    #: `speech_off` and nothing is said.** That is the state of every box: the only
+    #: candidates the economics admit are rung 4 (results 139's finding), so with the
+    #: speech knob off the initiate path's live effect today is a ROW saying the robot
+    #: chose to speak and could not. Which is worth having -- it is what the first week
+    #: of an arming reads -- and it is not "glances and antenna emotions", as brief 139
+    #: said before this was found.
+    assert [d["reason"] for d in done] == ["speech_off"] * len(done)
+    assert answerer.initiated == [], "nothing at rungs 0-3 could pass its cost"
+    assert task._speech_enabled() is False
+
+
+# ------------------------------------------------ the wiring, in `app.py`
+#
+# **ASSERTED ON THE SOURCE, and that is the WEAKER check, named as such** -- 131's own
+# ruling for the same file: `Brain.start()` opens the store, builds the gateway and
+# spends `/tokenize` POSTs on the live engine, and `_lifespan` starts the scheduler and
+# the warm on top of it, so no test in this tree drives either
+# (`tests/rules/test_social_scene_wiring.py:7-14`, `tests/test_prefix_warm.py:841`).
+#
+# What these hold is the one property a reader cannot see from either file alone: the
+# moment is built behind its knob with the gate passed in, and the hook is registered
+# where the loop that drains it runs. **The gap task 139 closed was exactly this and
+# nothing else** -- `MomentTask` was correct and `app.py` never built one -- so a test
+# that constructed the task itself would have passed throughout the months the robot
+# could not initiate. These are the tests that would have failed.
+
+
+def test_the_MOMENT_IS_BUILT_IN_START_BEHIND_ITS_KNOB_and_attached_in_the_lifespan():
+    import inspect
+
+    from brain.app import Brain
+
+    start = inspect.getsource(Brain.start)
+    lifespan = inspect.getsource(Brain._lifespan)
+
+    guard = start.index("if cfg.social_moment:")
+    for built in ("Moment(", "Gate(", "MomentTask("):
+        assert built in start, f"{built} is not built in start()"
+        assert guard < start.index(built), f"{built} is not behind the knob"
+    #: The ANSWERER behind its own knob, inside the moment's block: answering without a
+    #: moment is a knob with nothing behind it, and a moment without answering is a
+    #: real configuration (it holds openness and focus, and it initiates).
+    assert start.index("if cfg.social_answer:") > guard
+    assert start.index("Answerer(") > start.index("if cfg.social_answer:")
+
+    #: ONE GATE PER PROCESS, passed to the task rather than built by it: `_drawn` and
+    #: the epsilon budget are per-instance state.
+    assert "gate=self.social_gate" in start, "the task builds its own gate"
+
+    #: REGISTERED IN THE LIFESPAN AND NOWHERE ELSE: the hook hands its notifications to
+    #: that loop, so registering in `start()` would arm a hook whose queue nothing
+    #: reads -- the scene's own reason, and the same mistake would be invisible.
+    assert "register_moment(" in lifespan
+    assert "register_moment(" not in start
+    assert "bind_loop(" in lifespan
+    assert "social_moment_task.run()" in lifespan
+
+    #: The speech bindings are LATE, in the lifespan, because the engine and the yield
+    #: valve exist only once the scheduler is built.
+    assert "bind_speech(" in lifespan and "bind_speech(" not in start
+    #: And the knob rides as a CALLABLE, read at the moment of use.
+    assert "speech=lambda" in lifespan
+
+
+def test_NOTHING_SOCIAL_IS_BUILT_WITH_THE_KNOBS_OFF():
+    """The constructor assigns None to all four, which is every box today and the way
+    back. Driven on the object, not the source: `Brain.__init__` only assigns."""
+    brain = _brain()
+    assert brain.config.social_moment is False
+    for attr in ("social_moment", "social_answerer", "social_gate",
+                 "social_moment_task"):
+        assert getattr(brain, attr) is None, attr
+
+
+def _brain(**knobs):
+    import pathlib
+
+    from brain.app import Brain, Config
+
+    root = pathlib.Path(__file__).resolve().parents[2]
+    return Brain(Config(prompts_root=str(root / "prompts"),
+                        tier_a_url="http://127.0.0.1:1", **knobs))

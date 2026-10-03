@@ -1,0 +1,15 @@
+caught  it initiates on top of its OWN ANSWER
+caught  the answer path no longer runs first
+caught  speaking initiates anyway
+caught  the held queue is READ rather than TAKEN, so one flush repeats for ever
+caught  a cost refusal at penalty 1 is HELD, filling the queue with the impossible
+caught  an obligation waits for an opening like everything else
+caught  one source raising kills the whole drain
+caught  rhythm is COMPARED AGAIN instead of read from its ripened row
+caught  rhythm's PROSE reaches the candidate
+caught  the moment is built with its knob OFF
+caught  the task builds its OWN gate, so the process has two
+caught  the hook is registered in START, arming a queue nothing drains
+caught  the answerer is built without its own knob
+
+13 mutants, 0 hole(s)

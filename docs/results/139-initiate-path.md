@@ -1,0 +1,191 @@
+# Results 139: the initiate path, D2/D3/E3's missing consumer
+
+**Box:** gx10-2 builds; gx10-1 lands. **Brief:**
+`docs/tasks/139-initiate-path.md`. **Written:** 2026-10-03, this box's `date -u`.
+**Raw:** `bench/139/`.
+
+**NOTHING SPEAKS AND, UNTIL THIS TASK, NOTHING INITIATED EITHER.** `BRAIN_SOCIAL_MOMENT`
+and `BRAIN_SOCIAL_SPEECH` are off in code and absent from gx10-1's `brain.env`.
+
+## 1. Why this task existed: the knobs were declared and nothing was built
+
+Found on 2026-10-03 while reading for E3.1's site: **`app.py` declared `social_moment`
+and `social_answer`, read both from the env, and constructed nothing.** No `Moment`, no
+`Answerer`, no social `Gate`, no `MomentTask` anywhere in `brain/src` — the only
+`MomentTask(` in the repo was in a test file. So C1's openness and focus, C2's
+answering, D2's gate, D3's acts, E1's agenda and E3's words were unreachable on every
+box however the knobs were set, and **arming `BRAIN_SOCIAL_MOMENT=1` would have changed
+nothing at all.**
+
+I had told the planning session the opposite an hour earlier — that the answer path was
+"wired and live behind the knob" — **inferred from the knob's existence rather than from
+a constructor**, which is the fault this repo keeps catching in readers. The retraction
+is the first thing in this file because two briefs had been written on it.
+
+## 2. What is built
+
+### 2a. The wiring (`app.py`)
+
+`Moment`, the social `Gate` and `MomentTask` behind `BRAIN_SOCIAL_MOMENT`; `Answerer`
+behind `BRAIN_SOCIAL_ANSWER`. Built in `start()` with the store — so the moment reloads
+the openness, focus and cooldowns the previous process left — and attached in
+`_lifespan` with `bind_loop`, `register` and `create_task`: the scene's own pattern, for
+the scene's own reason, because the hook hands its notifications to that loop and
+registering in `start()` would arm a queue nothing drains.
+
+**ONE GATE PER PROCESS.** The gate is constructed by the app and PASSED to the task, not
+built by it: `Gate._drawn` and the epsilon budget are per-instance state, so a second
+gate would hand out a second draw per episode and a second exploration per person-day.
+A test asserts the task holds the app's own gate object.
+
+**The answerer behind its own knob**, inside the moment's block: answering without a
+moment is a knob with nothing behind it (`from_env` already refuses that pair), while a
+moment without answering is a real configuration — it holds openness and focus, and it
+initiates.
+
+**The build and attach halves are asserted on the SOURCE, and that is the weaker check,
+named as such** — 131's own ruling for this file: `Brain.start()` opens the store,
+builds the gateway and spends `/tokenize` POSTs on the live engine, so no test in this
+tree drives it. What the source tests hold is the one property neither file shows alone,
+and they are the tests that **would have failed** for the months the robot could not
+initiate: a test that built the task itself would have passed throughout.
+
+### 2b. The initiate path (`MomentTask._initiate`)
+
+Run from the existing `tick` after the answer path. Seven fixed points, each with its
+reason in the code:
+
+* **The three sources, each by the signature it has**, none re-implemented: the agenda
+  through its own `to_candidate`, curiosity through `candidates(store, now, scene)`, and
+  rhythm through a new `candidates_from_row` over the **ripened** deviations
+  `rhythm.tick` already writes — not by comparing again, which would be a second
+  comparator and would bypass rhythm's own confidence gate (ruled 2026-10-03). One
+  source raising costs its own candidates and not the tick.
+* **The gate is asked only at an OPENING, or for an obligation.** Never on a bare tick:
+  the bid rate has to be the posterior's and not the tick's (HRI 2).
+* **The episode id is the opening's LEDGER ROW ID**, which is sound because the scene
+  arms an attentive opening once per episode — *"the stamp moves forward so the next tick
+  does not re-fire the same look"* (`scene.py:730-733`). So one opening row is one
+  episode and `Gate._drawn`'s `(who, rung, episode)` key does its job.
+* **The held queue is flushed FIRST, oldest first, every gate re-checked**, through a new
+  `candidates.from_row`: without it the flush would re-implement the gate's reads against
+  a dict or skip the re-check, and the re-check is the half of D1's rule that matters.
+* **Held only when AVAILABILITY was the whole of the refusal** — a `cost` refusal with
+  the availability penalty above 1. A `cost` refusal at penalty 1 is the candidate simply
+  not being worth its rung, which no later opening changes; holding it would fill a
+  five-deep queue with wants that can never pass. The audit found this untested and it
+  now has its own test.
+* **Answering comes first** (design 4): if an opening was answered this tick, no
+  initiation is tried for that person — an initiation on top of the answer would be the
+  robot talking over the exchange it just joined. The openings come from the answer
+  path's OWN read, because that read advances the cursor and a second reader after it
+  would find nothing and silently never initiate.
+* **`tick` is synchronous and returns its decisions; `run()` awaits `perform` for each**
+  (ruled 2026-10-03). The returned dict is a COPY of the moment row plus `decisions`:
+  `_load` refuses a row whose key set is not exactly `MOMENT_KEYS`, so a polluted row
+  would make the next boot's reload fail silently. A test asserts both halves.
+
+**Every source counted by origin in `describe()`**, which is where "the robot is not
+initiating" becomes answerable: `drained` empty means no faculty offered anything,
+`decided` with `dropped` full means the gate is refusing, `held` means it is waiting.
+Three silences that look identical from outside.
+
+### 2c. The production caller of each entry point, read from the tree
+
+The brief asks for this by name rather than from the brief, so:
+
+| entry point | its production caller |
+| --- | --- |
+| `Gate.decide` | `social/moment.py:882`, `MomentTask._decide` — **one** |
+| `social/perform.perform` | `social/moment.py:992`, `MomentTask._perform` — **one** |
+| `l4.words` | `social/perform.py:120`, `perform._words` — **one** |
+| `bid.Answerer.initiate` | `social/perform.py:87` (rungs 0-3) and `social/l4.py:473` (the `INSTEAD` reroute) — **two, both deliberate** |
+
+`test_social_perform.py` asserts the first two are exactly one each, so a second decider
+or a second performer fails a test rather than being discovered.
+
+## 3. THE FINDING THE JUNCTION EXPOSED: no rung 0-3 candidate can clear its cost
+
+**This was invisible until the junction existed**, because every earlier task tested its
+own piece with values it chose. At a present lone person (gain 0.25, `act_p = 1.25 x
+value`):
+
+| source | value | rung | floor | act_p | |
+| --- | --- | --- | --- | --- | --- |
+| curiosity | <= 1.0 (`effective_salience`) | 2 | 3.0 | <= 1.25 | **never** |
+| rhythm | 1.0 (flat) | 3 | 5.0 | 1.25 | **never** |
+| agenda reverie / loom / becoming | 4 / 5 / 6 | 4 | 8.0 | 5.00 / 6.25 / 7.50 | **never** |
+| agenda spool / ritual / intention | 7 / 9 / 12 | 4 | 8.0 | 8.75 / 11.25 / 15.00 | acts |
+| obligation | 30 | 4 | 8.0 | 37.50 | acts |
+
+**The cause is a value-scale mismatch, the same family as the 8/14 cost error.** Design
+section 7 says *"`value` in cost units: ... curiosity 0-8 ..."*; `curiosity.candidates`
+passes `effective_salience`, which starts at `ARM_SALIENCE = 0.5` and decays — **eight
+times too small**. Results 136 recorded it as "valued at `effective_salience`" without
+noticing the units. Rhythm's flat 1.0 is unanchored: section 7 gives rhythm no scale.
+
+**Brief 139's point 6 was false** and is corrected: it said that with the speech knob off
+"the initiate path's live effect is rungs 0-3, glances and antenna emotions, exactly
+D3's". At these values there is no rung 0-3 effect at all, and the live effect with the
+speech knob off is a ROW saying the robot chose to speak and could not. **Task 139.1
+fixes the scales** (curiosity x 8 with the multiplier a named constant beside section 7's
+line; rhythm given a scale derived from the ripened deviation's strength); the costs
+stand, being Ryan's ruling.
+
+### 3a. The simulated hour, re-run through `MomentTask.tick`
+
+`bench/139/simulate_hour_tick.py`, 20 hours per arm, 40 in total, against **136's
+pre-registered bands, not re-fitted** — the brief's rule: a band that moves is a finding
+about the junction. 136's own harness is kept as the control and is not edited.
+
+| 136's band | through the junction |
+| --- | --- |
+| 1: rung 0-2 acts per present hour inside [10, 99] | **0.0 — FAILS** |
+| 2: counts non-increasing with rung | **rungs 0, 1, 2, 3 and 5 are ZERO; rung 4 is 240** |
+| 3: fewer initiations (rungs 2-3) focused than idle | **0 against 0 — the question does not arise** |
+
+The arithmetic underneath, which is what makes the result readable rather than alarming:
+**12,000 candidates drained** (agenda 9,600, curiosity 2,400, rhythm 2,400), **1,440 gate
+decisions** (240 openings x 6 candidates), **240 acts** — exactly one per opening — and
+**1,200 refusals: 720 `drawn_this_episode` and 480 `cost`.**
+
+Per opening: the agenda's highest-value item acts (intention, 12), the other three agenda
+items are refused `drawn_this_episode` because **they all ask for rung 4 and the one-draw
+rule is per (person, rung, episode)**, and curiosity and rhythm are refused on `cost`.
+So the agenda is effectively "one item per opening, the most valuable one", which is
+sensible; and the two faculties that could act at a wordless rung never do.
+
+136's bench drew its rung uniformly and its value uniformly from 0 to 8 — the design's
+scale — which is exactly why it measured a healthy pyramid and this one measures a
+spike at rung 4. **The two benches disagree because one of them used the design's
+numbers and the other used the code's.**
+
+## 4. The audit
+
+`bench/139/mutate_139.py`: **13 mutants, 0 holes**, anchors asserted 1 and the baseline
+green before each. **Two mutants are named EQUIVALENT and left out** rather than closed
+with a test that could not see them: the `if not openings and not obligations` early
+return (the loop below it iterates an empty `occasions` in the same case, so removing it
+changes nothing observable) and mutating the moment row in place instead of copying
+(`write_state` has already serialised it, so the mutation cannot reach the stored row).
+
+**The audit found four real gaps on its first run, and they were test gaps rather than
+code faults**: a cost refusal at penalty 1 being held, rhythm's prose reaching a
+candidate, the knob-off construction, and the hook's registration site. Three of the
+seven first-run holes were my own mispairings — a mutant aimed at a test that could not
+see it — which is worth recording because a mispaired mutant reads exactly like a hole.
+
+## 5. Untested rules, named as untested
+
+* **Nothing has run with `BRAIN_SOCIAL_MOMENT` on.** The wiring is asserted on the
+  source, which cannot see a start-up, so the first real evidence is gx10-1's first
+  knob-on boot. **The results of that boot should name the constructing line and the
+  first `social.moment` row**, which is what the brief asks and what this file cannot
+  provide.
+* **`run()`'s performing loop is driven only through `_perform`**, not through the queue:
+  a test that drove `run()` would have to cancel it, and the seam `run()` uses is
+  `_perform`, which is driven.
+* **No act has reached the body.** The performer is tested with a stand-in answerer; what
+  reaches `broadcast_robot` is D3's own tested path and is not re-driven here.
+* **The initiate path has never produced a rung 0-3 act**, for the reason in section 3 —
+  which is 139.1's to fix, not a gap in this task's tests.

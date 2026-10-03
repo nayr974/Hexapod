@@ -405,14 +405,43 @@ def candidates(expected: Mapping[str, Any] | None, observed: Observed, now: floa
     **NO WORDS.** `Deviation.text` is prose for the inner voice and must not reach
     a `social` row; the candidate carries the deviation's `kind`, which is a slug.
     """
+    return [candidate_for(deviation.kind) for deviation in compare(expected, observed)]
+
+
+def candidate_for(kind: Any) -> Any:
+    """ONE builder for a rhythm candidate, whatever found the deviation.
+
+    TASK 139: the initiate path reads the RIPENED deviations off `mind.rhythm_now`
+    rather than comparing again (ruled 2026-10-03), so two callers now make rhythm's
+    candidates -- `candidates` above from `compare`'s own answers, and
+    `candidates_from_row` below from the row this module already writes. They share
+    this, because a second place that decided what a rhythm candidate is worth is how
+    the two drift.
+    """
     from .candidates import Candidate
 
-    out: list[Any] = []
-    for deviation in compare(expected, observed):
-        out.append(Candidate(
-            source="rhythm", target=None, value=1.0, lowest_rung=3,
-            why=str(deviation.kind)))
-    return out
+    return Candidate(source="rhythm", target=None, value=1.0, lowest_rung=3,
+                     why=str(kind))
+
+
+def candidates_from_row(row: Mapping[str, Any] | None) -> list[Any]:
+    """The RIPENED deviations on a `mind.rhythm_now` row, as candidates.
+
+    TASK 139, and the reason it reads the row rather than calling `compare` again:
+    `tick` already compares once a minute and then RIPENS the result (rule 157,
+    `first_seen` by kind, 600 s), which is rhythm's own confidence gate. Comparing
+    again in another module would be a second comparator AND would bypass the
+    ripening -- acting on a deviation this faculty has not yet decided is real.
+
+    **`text` IS NOT READ.** A ripened entry carries `{kind, text, first_seen}` and
+    `text` is prose for the inner voice; the candidate takes the `kind`, which is a
+    slug, exactly as `candidates` does.
+    """
+    entries = (row or {}).get("deviations")
+    if not isinstance(entries, (list, tuple)):
+        return []
+    return [candidate_for(entry.get("kind")) for entry in entries
+            if isinstance(entry, Mapping) and entry.get("kind")]
 
 
 def compare(

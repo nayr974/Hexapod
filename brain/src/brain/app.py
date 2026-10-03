@@ -1596,6 +1596,16 @@ class Brain:
         self.social_scene: Any = None
         self.social_scene_feed: Any = None
         self._social_scene_task: Any = None
+        #: TASK 139: the moment, its answerer, its gate and the task that ticks it.
+        #: All None until `BRAIN_SOCIAL_MOMENT` is on -- and until task 139 they were
+        #: None on EVERY box, which is the gap 139 exists to close: the knobs were
+        #: declared and read here and nothing constructed what they named, so arming
+        #: the knob changed nothing at all.
+        self.social_moment: Any = None
+        self.social_answerer: Any = None
+        self.social_gate: Any = None
+        self.social_moment_task: Any = None
+        self._social_moment_task_handle: Any = None
         #: TASK 46 ITEM 3: the periodic prefix warm's loop. `None` before
         #: `start()`, and `health()` must answer either way.
         self.periodic_warm: Any = None
@@ -2291,6 +2301,41 @@ class Brain:
             self.social_scene_feed = SceneFeed()
             self.social_scene = SceneTask(self.store, self.social_scene_feed)
             log.info("social scene: built (reloaded=%s)", self.social_scene.loaded)
+        if cfg.social_moment:
+            # TASK 139: THE WIRING, which until now did not exist. `Moment`,
+            # `Answerer`, the social `Gate` and `MomentTask` had no constructor
+            # anywhere in `brain/src` -- gx10-2 found it reading for 139's site --
+            # so C1's openness, C2's answering, D2's gate, D3's acts and E3's words
+            # were unreachable on every box however the knobs were set. The knobs
+            # were read into `Config` (`:1318-1319`) and consulted by nothing.
+            #
+            # Built HERE and attached in `_lifespan`, the scene's own pattern and for
+            # its reason: the constructors read the store (the moment reloads the
+            # openness, the focus and the cooldowns the previous process left) and
+            # touch no loop, and the hook is registered where the loop that drains it
+            # runs.
+            #
+            # THE ANSWERER IS BEHIND ITS OWN KNOB. `BRAIN_SOCIAL_ANSWER` without
+            # `BRAIN_SOCIAL_MOMENT` is a knob with nothing behind it and `from_env`
+            # refuses that pair already; the other way round is meaningful -- a moment
+            # that holds openness and focus and initiates, without answering -- so the
+            # answerer is built only when its own knob is on, and `MomentTask` takes
+            # `answerer=None` happily (its `tick` skips the answer path).
+            from .social.bid import Answerer
+            from .social.moment import Gate, Moment, MomentTask
+
+            self.social_moment = Moment(
+                self.store, relay=self.gaze_relay, rest=self.rest_watch)
+            if cfg.social_answer:
+                self.social_answerer = Answerer(
+                    self.store, self.social_moment, hub=self.hub,
+                    relay=self.gaze_relay, session_id=cfg.session_id)
+            self.social_gate = Gate(self.store, self.social_moment)
+            self.social_moment_task = MomentTask(
+                self.store, self.social_moment, answerer=self.social_answerer,
+                gate=self.social_gate)
+            log.info("social moment: built (answerer=%s, gate=yes)",
+                     self.social_answerer is not None)
         log.info(
             "body identity on hello: brain_id=%s instance_id=%s (%s)",
             self.identity.brain_id, self.identity.instance_id, self.identity.source,
@@ -2549,6 +2594,28 @@ class Brain:
             self._social_scene_task = asyncio.create_task(
                 self.social_scene.run(), name="social-scene")
             log.info("social scene: attached (%s)", self.social_scene.describe())
+        # TASK 139, here for the reason the scene above is: `MomentTask`'s hook hands
+        # its notifications to THIS loop, so the loop must be the one that drains
+        # them, and registering in `start()` would arm a hook whose queue nothing
+        # reads. The task is what makes every social decision reachable; before 139
+        # nothing created it and the whole layer below the scene was dead code on
+        # every box.
+        if self.social_moment_task is not None:
+            from .social.moment import register as register_moment
+            self.social_moment_task.bind_loop(asyncio.get_running_loop())
+            register_moment(self.store, self.social_moment_task)
+            #: TASK 139: what performing a rung 4 or 5 needs, bound HERE because the
+            #: engine and the yield valve exist only once the scheduler is built, and
+            #: the knob is passed as a CALLABLE so it is read at the moment of use
+            #: rather than captured now.
+            self.social_moment_task.bind_speech(
+                engine=self.engine, hold=getattr(
+                    getattr(self, "scheduler", None), "speech_hold", None),
+                tts_ok=None, speech=lambda: bool(self.config.social_speech))
+            self._social_moment_task_handle = asyncio.create_task(
+                self.social_moment_task.run(), name="social-moment")
+            log.info("social moment: attached (%s)",
+                     self.social_moment_task.describe())
         # TASK 46 ITEM 3, here for the reason the two above are: nothing it
         # does belongs on the startup path, and its guards refuse to fire
         # until the startup warm has landed (`PeriodicWarm.hold`, `ready`).

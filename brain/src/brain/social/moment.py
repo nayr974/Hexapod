@@ -707,11 +707,33 @@ class MomentTask:
 
     def __init__(
         self, store: Any, moment: Moment, *, answerer: Any = None,
+        gate: Any = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._store = store
         self._moment = moment
         self._answerer = answerer
+        #: TASK 139: D2's gate, passed in rather than built here so one process has
+        #: ONE gate -- its `_drawn` and its epsilon budget are per-instance state, and
+        #: a second gate would hand out a second draw per episode and a second
+        #: exploration per person per day.
+        self._gate = gate
+        #: What the performer needs, injected rather than imported: the engine for a
+        #: words call, the yield valve, a TTS probe, and the speech knob as a CALLABLE
+        #: so it is read at the moment of use. All None on a process that wired none of
+        #: them, which is every box until the app passes them -- and `perform` then
+        #: refuses rather than guessing.
+        self._engine: Any = None
+        self._hold: Any = None
+        self._tts_ok: Any = None
+        self._speech: Any = None
+        self.performed = 0
+        #: Per-origin counts, so a census can say which faculty the robot acted on
+        #: rather than only that it acted.
+        self.drained: dict[str, int] = {}
+        self.decided = 0
+        self.held = 0
+        self.dropped: dict[str, int] = {}
         self._clock = clock
         self._loop: Any = None
         self.queue: Any = None
@@ -721,6 +743,20 @@ class MomentTask:
         self.answered = 0
         self._seen_opening_id = 0
         self._detached = False
+
+    def bind_speech(self, *, engine: Any = None, hold: Any = None,
+                    tts_ok: Any = None, speech: Any = None) -> None:
+        """Give the task what performing a rung 4 or 5 needs. TASK 139.
+
+        One call rather than four constructor arguments, because the app has the engine
+        and the yield valve only AFTER the scheduler is built, and a constructor that
+        demanded them would force the task to be built late -- when it must be built
+        early, with the store, to reload the moment the previous process left.
+        """
+        self._engine = engine
+        self._hold = hold
+        self._tts_ok = tts_ok
+        self._speech = speech
 
     def bind_loop(self, loop: Any) -> None:
         import asyncio
@@ -759,9 +795,164 @@ class MomentTask:
             interruptible=scene.get(rows.SCENE_INTERRUPTIBLE, rows.UNKNOWN),
             robot_speaking=bool(conversation.get("speaking")))
         self.ticks += 1
+        speaking = bool(conversation.get("speaking"))
+        openings: list[tuple[int, dict[str, Any]]] = []
+        answered: set[str] = set()
         if self._answerer is not None:
-            self._answer_new_openings(speaking=bool(conversation.get("speaking")))
-        return row
+            openings, answered = self._answer_new_openings(speaking=speaking)
+        #: TASK 139: **ANSWERING FIRST, THEN INITIATING** (design 4: the robot is
+        #: reciprocal from day one and its initiations are not trained by its
+        #: answers). The openings come from the answer path's own read because that
+        #: read advances the cursor; initiating never re-reads them.
+        decisions = self._initiate(
+            scene=scene, present=[w for w in present if isinstance(w, str)],
+            speaking=speaking, answered=answered, openings=openings)
+        #: **THE DECISIONS ARE RETURNED, NOT PERFORMED** (ruled 2026-10-03). `perform`
+        #: is async and this is not: `run()` awaits each one. A copy of the row, so
+        #: the extra key cannot reach the row that was stored -- readers assert the
+        #: moment row's key set exactly, and `_load` refuses a row that carries more.
+        if row is None:
+            return {"decisions": decisions} if decisions else None
+        return dict(row) | {"decisions": decisions}
+
+    def _initiate(self, *, scene: dict[str, Any], present: list[str], speaking: bool,
+                  answered: set[str],
+                  openings: list[tuple[int, dict[str, Any]]]) -> list[dict[str, Any]]:
+        """TASK 139: candidates in, gate decisions out. Performs nothing.
+
+        **THE GATE IS ASKED ONLY AT AN OPENING, OR FOR AN OBLIGATION.** Never on a bare
+        tick: the bid rate has to be the posterior's and not the tick's (HRI 2), and the
+        episode the one-draw rule keys on is the opening's. An obligation bypasses the
+        wait because D1 says it bypasses the queue -- holding a promise until the room
+        happens to offer an opening is how it quietly becomes a lie.
+
+        **THE EPISODE ID IS THE OPENING'S LEDGER ROW ID**, which is sound because the
+        scene arms an attentive opening ONCE PER EPISODE: "the stamp moves forward so
+        the next tick does not re-fire the same look. Without this a held look writes an
+        opening every tick for as long as it is held" (`scene.py:730-733`). So one
+        opening row is one episode, and `Gate._drawn`'s `(who, rung, episode)` key does
+        what the design asks of it.
+        """
+        if self._gate is None:
+            return []
+        #: Resting and speaking initiate nothing, checked here as well as in the gate
+        #: and the act: the gate clamps the gain at any depth and `initiate` refuses
+        #: again at the act's own door, and this is the cheapest of the three -- it
+        #: stops the candidate drain, which is three store reads.
+        if speaking or self._moment.rest_factor() <= 0.0:
+            return []
+        fresh = self._drain(scene)
+        obligations = [c for c in fresh if getattr(c, "obligation", False)]
+        if not openings and not obligations:
+            return []
+
+        decisions: list[dict[str, Any]] = []
+        #: **THE HELD QUEUE IS FLUSHED FIRST, oldest first, every gate re-checked**
+        #: (D1). Taken rather than read, so one opening cannot act on the same held
+        #: candidate twice, and re-gated through `candidates.from_row` because a
+        #: candidate that was worth doing then may not pass now.
+        from mind.candidates import from_row
+
+        queued = [c for c in (from_row(e) for e in self._moment.flush_held()) if c]
+        occasions: list[tuple[str, dict[str, Any] | None]] = [
+            (f"op{row_id}", opening) for row_id, opening in openings]
+        if obligations and not occasions:
+            #: An obligation with no opening gets its own occasion, keyed by the
+            #: moment's clock so it is still ONE draw rather than one per tick.
+            occasions = [(f"ob{int(self._clock())}", None)]
+
+        for episode, opening in occasions:
+            who = (opening or {}).get("who")
+            if isinstance(who, str) and who in answered:
+                #: Answered this tick: that person's turn was theirs, and an
+                #: initiation on top of the answer would be the robot talking over
+                #: the exchange it just joined.
+                continue
+            for candidate in queued + fresh:
+                decision = self._decide(candidate, episode=episode, present=present,
+                                        opening=opening, speaking=speaking)
+                if decision is not None:
+                    decisions.append(decision)
+        return decisions
+
+    def _decide(self, candidate: Any, *, episode: str, present: list[str],
+                opening: dict[str, Any] | None, speaking: bool) -> dict[str, Any] | None:
+        """One candidate through the gate; held, dropped or returned to be performed."""
+        try:
+            decision = self._gate.decide(candidate, episode=episode, present=present,
+                                         speaking=speaking)
+        except Exception:  # noqa: BLE001 - one bad candidate is not a dead tick
+            log.warning("moment: the gate raised on a candidate", exc_info=True)
+            return None
+        self.decided += 1
+        if decision.get("act"):
+            return dict(decision) | {
+                "opening": (opening or {}).get("kind"),
+                "source": getattr(candidate, "source", ""),
+                "agenda_id": (getattr(candidate, "meta", None) or {}).get("agenda_id", ""),
+            }
+        why = str(decision.get("why") or "")
+        #: **HELD ONLY WHEN AVAILABILITY WAS THE WHOLE OF THE REFUSAL** (D1: "a
+        #: candidate that loses only to availability is held"). That is a `cost`
+        #: refusal with the availability penalty ABOVE 1 -- the person was busy, so the
+        #: rung's price was multiplied. A `cost` refusal at penalty 1 is the candidate
+        #: simply not being worth its rung, which no later opening changes, and holding
+        #: it would fill the queue with wants that can never pass.
+        if why == "cost" and float(decision.get("penalty") or 1.0) > 1.0:
+            if self._moment.hold_candidate(candidate):
+                self.held += 1
+                return None
+        self.dropped[why] = self.dropped.get(why, 0) + 1
+        return None
+
+    def _drain(self, scene: dict[str, Any]) -> list[Any]:
+        """The three candidate sources, each by the signature it has.
+
+        **NONE OF THEM IS RE-IMPLEMENTED HERE.** The agenda's items come through its own
+        `to_candidate`, curiosity's through `candidates(store, now, scene)`, and
+        rhythm's through `candidates_from_row` over the RIPENED deviations `rhythm.tick`
+        already wrote -- not by comparing again, which would be a second comparator and
+        would bypass rhythm's own ripening (ruled 2026-10-03).
+
+        One source raising costs its own candidates and not the tick.
+        """
+        out: list[Any] = []
+        now = self._clock()
+        for origin, source in (("agenda", self._agenda_candidates),
+                               ("curiosity", self._curiosity_candidates),
+                               ("rhythm", self._rhythm_candidates)):
+            try:
+                got = source(scene, now) or []
+            except Exception:  # noqa: BLE001
+                log.warning("moment: the %s candidates could not be read", origin,
+                            exc_info=True)
+                continue
+            self.drained[origin] = self.drained.get(origin, 0) + len(got)
+            out.extend(got)
+        return out
+
+    def _agenda_candidates(self, scene: dict[str, Any], now: float) -> list[Any]:
+        from mind import agenda
+
+        state = agenda.load(self._store)
+        wall = self._moment._wall()
+        present = [p.get("who") for p in (scene.get("people") or [])
+                   if isinstance(p, dict) and isinstance(p.get("who"), str)]
+        due = agenda.due(state, now=wall, moment=_opening_kind(scene),
+                         present=[w for w in present if isinstance(w, str)])
+        return [c for c in (agenda.to_candidate(row, now=wall) for row in due) if c]
+
+    def _curiosity_candidates(self, scene: dict[str, Any], now: float) -> list[Any]:
+        from mind import curiosity
+
+        return list(curiosity.candidates(self._store, self._moment._wall(), scene))
+
+    def _rhythm_candidates(self, scene: dict[str, Any], now: float) -> list[Any]:
+        from mind.common import read_state
+
+        from mind import rhythm
+
+        return list(rhythm.candidates_from_row(read_state(self._store, "mind.rhythm_now")))
 
     async def run(self) -> None:
         """Drain, coalesce, tick. B1's loop, for B1's reasons."""
@@ -774,9 +965,53 @@ class MomentTask:
                 except asyncio.QueueEmpty:
                     break
             try:
-                self.tick()
+                decided = self.tick()
             except Exception:  # noqa: BLE001 - the task outlives one bad tick
                 log.warning("moment: tick failed", exc_info=True)
+                continue
+            #: TASK 139: `tick` is synchronous and decides; performing is async, so it
+            #: happens here. One `await` per decision, in the order the gate made them.
+            for decision in (decided or {}).get("decisions") or ():
+                try:
+                    await self._perform(decision)
+                except Exception:  # noqa: BLE001 - one failed act is not a dead task
+                    log.warning("moment: performing a decision failed", exc_info=True)
+
+    async def _perform(self, decision: dict[str, Any]) -> dict[str, Any]:
+        """One decision through E3.1's `perform`, which is the ONE performer.
+
+        The knobs it needs are read HERE from the live config rather than captured at
+        construction, because a knob read in one place and acted on in another is how
+        `BRAIN_PREFIX_BLOCK` came to be pinned for an engine that had changed. The
+        speech knob is the only one that gates rungs 4 and 5; with it off `perform`
+        records `speech_off` and this path's live effect is rungs 0 to 3.
+        """
+        from . import perform as perform_mod
+
+        self.performed += 1
+        return await perform_mod.perform(
+            decision, store=self._store, engine=self._engine,
+            answerer=self._answerer, speech_enabled=self._speech_enabled(),
+            rest_factor=self._moment.rest_factor(), hold=self._hold,
+            tts_ok=self._tts_ok, opening=decision.get("opening"),
+            now=self._moment._wall())
+
+    def _speech_enabled(self) -> bool:
+        """`BRAIN_SOCIAL_SPEECH`, read LIVE through the callable the app gives it.
+
+        A CALLABLE and not a captured bool: the app reads its config once at start-up,
+        but a knob consulted at the moment of use cannot be stale, and this path's one
+        irreversible act -- speaking to Ryan -- is the last place to act on a value
+        somebody set an hour ago. With nothing injected it is False, so a process that
+        did not wire the knob cannot speak.
+        """
+        if self._speech is None:
+            return False
+        try:
+            return bool(self._speech())
+        except Exception:  # noqa: BLE001 - an unreadable knob is an off knob
+            log.warning("moment: the speech knob could not be read", exc_info=True)
+            return False
 
     def _scene(self) -> dict[str, Any]:
         try:
@@ -787,8 +1022,15 @@ class MomentTask:
         payload = (stored or {}).get("json")
         return payload if isinstance(payload, dict) else {}
 
-    def _answer_new_openings(self, *, speaking: bool) -> None:
+    def _answer_new_openings(self, *, speaking: bool
+                            ) -> tuple[list[tuple[int, dict[str, Any]]], set[str]]:
         """Every `social.opening` row since the last tick, answered once.
+
+        **RETURNS WHAT IT SAW** (task 139): the openings with their row ids, and the
+        people whose opening was ANSWERED. The initiate path needs both and must not
+        re-read the rows -- this method advances `_seen_opening_id`, so a second
+        reader after it would find nothing and silently never initiate. One reader,
+        one cursor, and the answer path keeps its place as the first.
 
         BY ROW ID AND NOT BY TIME, so a row written while this was mid-tick is
         answered on the next one rather than missed or answered twice -- the
@@ -800,7 +1042,7 @@ class MomentTask:
                 "ledger", where={"source": rows.SOURCE}, order="id desc", limit=20)
         except Exception:  # noqa: BLE001
             log.warning("moment: opening read failed", exc_info=True)
-            return
+            return [], set()
         fresh = []
         for stored in found:
             row_id = stored.get("id")
@@ -812,16 +1054,51 @@ class MomentTask:
         if found:
             highest = max((s.get("id") or 0) for s in found)
             self._seen_opening_id = max(self._seen_opening_id, int(highest))
-        for _row_id, opening in sorted(fresh):
+        seen: list[tuple[int, dict[str, Any]]] = []
+        answered: set[str] = set()
+        for row_id, opening in sorted(fresh):
+            seen.append((row_id, opening))
             if self._answerer.answer(opening, speaking=speaking) is not None:
                 self.answered += 1
+                who = opening.get("who")
+                if isinstance(who, str):
+                    answered.add(who)
+        return seen, answered
 
     def describe(self) -> dict[str, Any]:
         return {"notified": self.notified, "skipped": self.skipped,
                 "ticks": self.ticks, "answered": self.answered,
                 "detached": self._detached,
                 "queued": (0 if self.queue is None else self.queue.qsize()),
+                #: TASK 139: EVERY CANDIDATE SOURCE COUNTED BY ORIGIN, plus what the
+                #: gate did with them. `/health` is where "the robot is not initiating"
+                #: becomes answerable: `drained` empty means no faculty offered
+                #: anything, `decided` above zero with `dropped` full means the gate is
+                #: refusing, and `held` means it is waiting for a better moment. Three
+                #: different silences that look identical from outside.
+                "drained": dict(sorted(self.drained.items())),
+                "decided": self.decided, "held": self.held,
+                "performed": self.performed,
+                "dropped": dict(sorted(self.dropped.items(),
+                                       key=lambda kv: -kv[1])),
+                "gate": None if self._gate is None else self._gate.describe(),
                 "moment": self._moment.describe()}
+
+
+def _opening_kind(scene: dict[str, Any]) -> str:
+    """The moment an agenda item is matched against, from the scene.
+
+    The agenda matches on the OPENING's kind and the scene does not carry one, so this
+    is the scene's own conversation state read as a moment: an attentive episode when
+    somebody is attending, `MOMENT_ANY`'s partner otherwise. It is deliberately NOT the
+    opening row's kind -- `agenda.due` is asked once per tick for all occasions, and
+    passing one occasion's kind would filter the others' items out.
+    """
+    from mind.agenda import MOMENT_ANY, MOMENT_ATTENTIVE
+
+    people = scene.get("people") or []
+    attending = any(isinstance(p, dict) and p.get("attentive") for p in people)
+    return MOMENT_ATTENTIVE if attending else MOMENT_ANY
 
 
 def register(store: Any, task: MomentTask) -> None:

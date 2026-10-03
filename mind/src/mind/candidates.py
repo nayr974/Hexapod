@@ -113,6 +113,33 @@ def hold(queue: list[dict[str, Any]], candidate: Candidate, *,
     return kept[-QUEUE_CAP:]
 
 
+def from_row(entry: Mapping[str, Any]) -> Candidate | None:
+    """A held entry back to a `Candidate`, or None if the row cannot make one.
+
+    TASK 139. The held queue stores `as_row()`'s dict, and D1's rule is that a flushed
+    candidate has EVERY GATE RE-CHECKED -- which means the gate has to be handed a
+    candidate again, not a row. Without this the flush would either re-implement the
+    gate's reads against a dict (two spellings of one shape) or skip the re-check,
+    which is the half of the rule that matters: a candidate that was worth doing then
+    may not pass now.
+
+    None rather than an exception: a row written by an older build is a thing to drop,
+    not a reason for an opening to fail.
+    """
+    try:
+        shelf = entry.get("shelf_life_s")
+        return Candidate(
+            source=str(entry.get("source") or ""),
+            target=entry.get("target") if isinstance(entry.get("target"), str) else None,
+            value=float(entry.get("value") or 0.0),
+            lowest_rung=int(entry.get("lowest_rung") or 0),
+            shelf_life_s=float(shelf) if isinstance(shelf, (int, float)) else SHELF_LIFE_S,
+            obligation=bool(entry.get("obligation")),
+            why=str(entry.get("why") or ""))
+    except (TypeError, ValueError):
+        return None
+
+
 def due(queue: list[dict[str, Any]], *, now: float) -> list[dict[str, Any]]:
     """The queue's live entries, oldest first -- the flush order (plan D1)."""
     return [e for e in queue if not _entry_expired(e, now=now)]
@@ -141,5 +168,6 @@ __all__ = [
     "add_pressure",
     "decay_pressure",
     "due",
+    "from_row",
     "hold",
 ]
