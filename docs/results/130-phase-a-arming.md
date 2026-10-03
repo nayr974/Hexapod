@@ -842,3 +842,79 @@ quoted from a document is read in that document first. Five citations of mine
 went wrong in one night; four were transcription, and this one was invention
 presented as quotation, which is worse because it cannot be caught by re-reading
 the source -- only by someone grepping for a number that was never there.
+
+### s5.5 -- two dated notes: the engine's boot gap, and the records that carry the deleted profile
+
+**Written 2026-10-03. Neither note changes a verdict in this file**, and neither is a
+finding about the engine delta. Both exist so that a figure is recorded where it is
+true and cannot be reconnected to something it does not govern.
+
+#### The engine's start-to-serving gap, measured twice
+
+`State.StartedAt` from `docker inspect qwen38-flash`, against the container's own
+`Application startup complete` line read out of a bounded `docker logs --timestamps
+--since StartedAt --until StartedAt+1h` slice (the boot slice only; no bulk log read,
+and only the leading timestamp taken out of the matching line):
+
+| engine start | routes up | gap |
+| --- | --- | --- |
+| `2026-09-23T01:43:07.271874021Z` | `2026-09-23T01:53:06.025521514Z` | **598.754 s** |
+| `2026-10-02T20:54:59.952887951Z` | `2026-10-02T21:04:51.204037161Z` | **591.251 s** |
+
+The second pair is the engine serving now; the first is the pre-cutover engine. Both
+are reproducible by the method above, which is why the method is written out rather
+than the figures alone.
+
+**THESE ARE NOT THE BASIS OF THE QUIET GATE'S 600 s COURTESY**, and this paragraph is
+here to stop the next reader connecting them. They were briefly used that way, on the
+premise that the gap is the span across which Ryan's words go unanswered during a
+restart. **The premise is false: a brain restart does not restart the engine.**
+Measured 2026-10-03 -- the engine's `State.StartedAt` is still
+`2026-10-02T20:54:59.952887951Z` while `systemctl --user show brain
+-p ActiveEnterTimestamp` reads `2026-10-03 00:42:20 UTC`, **13,640 s later**, with the
+engine's `StartedAt` unchanged by that restart. The engine outlives a brain restart, so
+its boot is no part of what that courtesy covers. The 600 s is a stated courtesy with
+its own provenance (`docs/HANDOFF-PLANNING-SESSION.md:6603`, 2026-09-18, "ruled a
+courtesy, not a rule: his word or a ten-minute lull"), recorded in
+`tools/quiet_gate.py`'s clause 5 together with this refutation.
+
+What the two readings *are* good for is the thing this file already uses them for in
+spirit: they are why a gate must not bound on the engine's **process start**. The gap
+between `StartedAt` and serving is ten minutes wide, and a warm that hit a loading
+engine inside it once held a gate shut indefinitely.
+
+#### The seqs-8 / batch-8192 profile survives in records, and the records stay as they are
+
+`:580-587` above records that the D9/D10 cutover never happened and that the
+seqs-8 / batch-8192 / captures-1..8 profile in `proposed_args` "was **never a served
+configuration** -- it was an unlaunched experiment, and it has been deleted rather than
+carried into this delta." The code path that produced it was removed on 2026-10-02.
+
+Two tracked records still carry that profile, and both are listed here rather than one,
+because the shorter version of this note is wrong:
+
+| record | `--max-num-seqs` | `--max-num-batched-tokens` |
+| --- | --- | --- |
+| `bench/model-performance-d9d10/gx10-2/immutable-live-fixture-plan.json` | 8 | 8192 |
+| `bench/model-performance-d9d10/gx10-1/qualification-20260922T0630Z/plan.json` | 8 | 8192 |
+
+**What the gx10-2 one is, read rather than inferred.** It is not a reading of gx10-2's
+engine and it is not that box's configuration. Its own `note` field says
+`"NONDEPLOYABLE FIXTURE: fabricated Docker IDs/host/config; never use on owner"`, its
+`owner_host` is the placeholder string `"fixture-owner"`, and its `candidate_name` is
+`qwen38-flash-d9d10-bbbbbbbbbbbb`. It is a deliberately fabricated test fixture that
+happens to be filed under `gx10-2/`. So it is **stale** -- it carries a profile that was
+deleted -- but calling it *foreign* would overstate it: there is nothing of gx10-2's in
+it. And the second row is under `gx10-1/`, this box, so staleness here is not a
+property of which box a record sits under.
+
+**THE RECORDS ARE DELIBERATELY UNTOUCHED.** A record edited to satisfy a present
+assertion stops being a record. Both files describe what was planned and fabricated at
+the time they were written, and both remain accurate as *records of that*; what changed
+is the world, not the files. The note is the repair, not an edit to the data -- the same
+treatment `:816`'s struck figure got, where the arms and their files became the record.
+
+The operational half of this -- what a reader of the d9d10 tooling must not do with
+these numbers -- is being recorded in `deploy/model-performance-d9d10/OPERATIONAL.md`
+by the agent working there. This subsection is the results-side half and states only
+what the records contain and why they stand; it does not restate the operational rule.

@@ -1554,25 +1554,59 @@ def test_the_role_copied_into_the_gate_is_the_writers_own():
     assert GATE.RYAN_ROLE == "user"
 
 
-def test_the_600_is_derived_from_the_gap_it_must_outlast():
-    """A ceiling is derived from the quantity it must outlast, never chosen for
-    being round. The quantity is the engine's start-to-serving gap -- the span
-    across a restart in which his words cannot be answered at all -- and the
-    tool carries both measurements as DATA so the derivation is checkable and a
-    re-measurement replaces a number instead of editing a comment."""
-    gaps = [
-        (dt.datetime.fromisoformat(GATE.normalise_store_ts(serve).replace("Z", "+00:00"))
-         - dt.datetime.fromisoformat(GATE.normalise_store_ts(start).replace("Z", "+00:00"))
-         ).total_seconds()
-        for start, serve in GATE.COURTESY_DERIVATION
-    ]
-    assert len(gaps) == 2
-    assert gaps == pytest.approx([598.753, 591.251], abs=0.002), gaps
-    assert GATE.COURTESY_SECONDS > max(gaps), \
-        "the courtesy window must OUTLAST the span it covers"
-    # And it is the smallest ten-second ceiling that does, which is the whole
-    # claim: a larger round number would not be derived from anything.
-    assert GATE.COURTESY_SECONDS - 10 < max(gaps)
+def test_the_600_is_a_copy_of_a_stated_courtesy_and_not_a_derivation():
+    """600 s is a STATED courtesy with recorded provenance, and this test holds
+    the copy against its sources the way the state names and the `ts` shape are
+    held against the writer's.
+
+    IT IS NOT A DERIVED BOUND, and the test says so with an assertion rather
+    than a comment: a derivation was attempted (the engine's start-to-serving
+    gap) and REFUTED -- a brain restart does not restart the engine, so that gap
+    is not the span the courtesy covers. The table of engine measurements that
+    backed it is gone from the tool, and `COURTESY_DERIVATION` must not come
+    back: the absence is asserted, because a comment claiming a basis the rule
+    does not have is the fault this project names most often, and a deleted
+    table is re-added by the next reader who wants a number to look derived."""
+    assert GATE.COURTESY_SECONDS == 600
+    assert GATE.COURTESY_SECONDS == 10 * 60, "the ten-minute lull, in seconds"
+    assert not hasattr(GATE, "COURTESY_DERIVATION"), \
+        "the refuted engine-boot derivation is back in the tool"
+
+    flat = re.sub(r"\s+", " ", (REPO_ROOT / "CLAUDE.md").read_text())
+    # The rule, and the BASIS it actually has: a judgement about what a brain
+    # restart costs him, not a measured span.
+    assert "600 s have passed since his last turn" in flat
+    assert "a brain restart mutes the robot for minutes and re-warms the prefix" in flat
+    # The ten minutes was CHOSEN, not read off anything.
+    assert "held ten minutes after his 01:43:33Z turn" in flat
+    # Ryan's only words on it are a declining of it, which is why 0 exists.
+    assert "go ahead with any resets without waiting for my confirmation" in flat
+    # And the failure the clause exists to prevent.
+    assert "577.8 s after his last turn with the four-clause gate OPEN" in flat
+
+    origin = re.sub(
+        r"\s+", " ", (REPO_ROOT / "docs" / "HANDOFF-PLANNING-SESSION.md").read_text())
+    assert "courtesy, not a rule: his word or a ten-minute lull" in origin, \
+        "the 2026-09-18 ruling the figure comes from"
+
+
+def test_the_tool_records_that_the_engine_derivation_was_refuted():
+    """The refutation is kept IN THE TOOL, not only in a commit message: the
+    next reader to think "600 looks arbitrary, let me derive it" has to walk
+    past the measurement that was tried and the reason it is the wrong
+    quantity. A retraction that lives only in history is a retraction nobody
+    reads."""
+    # NORMALISED, because the docstring wraps at 79 columns and a phrase
+    # assertion against the raw text is an assertion about where the line
+    # breaks fell (this test's own first red, 2026-10-03).
+    source = re.sub(r"\s+", " ", TOOL_PATH.read_text())
+    assert "A BRAIN RESTART DOES NOT RESTART THE ENGINE" in source
+    assert "IT IS A STATED COURTESY WITH RECORDED PROVENANCE" in source
+    assert "AND IT IS NOT A DERIVED BOUND" in source
+    assert "docs/HANDOFF-PLANNING-SESSION.md:6603" in source
+    # The two engine readings live where they are true, and the tool says where.
+    assert "docs/results/130-phase-a-arming.md" in source
+    assert "13,640 s later" in source
 
 
 def test_clause_5_is_shut_while_he_has_been_quiet_for_less_than_the_window(

@@ -173,26 +173,45 @@ CLAUSE 5 -- 600 s of Ryan's own quiet since his last turn.
     last turn with the four-clause gate reading OPEN -- because clause 1 asks
     about runs in flight and nothing at all asked about his quiet.
 
-    WHERE THE 600 COMES FROM. It is not a round number chosen for being round,
-    and it is NOT a figure of Ryan's: his only recorded words on it are a
-    DECLINING of it ("go ahead with any resets without waiting for my
-    confirmation", 2026-10-02 01:5xZ, CLAUDE.md), which is what
-    `--courtesy-seconds 0` below exists to express. It is DERIVED from the
-    quantity it must outlast -- the span across a restart in which his words
-    cannot be answered at all, which is the engine's own start-to-serving gap.
-    Measured twice on this box, both times as `docker inspect`'s
-    `State.StartedAt` against the container's own `Application startup
-    complete` line:
-      * 2026-09-23  01:43:07.271874021Z -> 01:53:06.025521514Z  =  598.754 s
-      * 2026-10-02  20:54:59.952887951Z -> 21:04:51.204037161Z  =  591.251 s
-    600 s is the smallest ten-second ceiling that outlasts both. THE MARGIN IS
-    1.246 s on the worse of the two, and that is stated rather than rounded
-    away: this bound sits AT the measured quantity and not comfortably above
-    it, so a slower load makes it too short. That is precisely why it is
-    `--courtesy-seconds`, a knob with a derived default, rather than a literal
-    -- the figure is meant to be RE-MEASURED, not remembered. The same two
-    readings are clause 2's evidence for refusing to bound on the process
-    start: this gap is why `StartedAt` is ~599 s too early.
+    WHERE THE 600 COMES FROM: IT IS A STATED COURTESY WITH RECORDED PROVENANCE,
+    AND IT IS NOT A DERIVED BOUND. This is the one thing about this clause not
+    to "improve". The figure is a COPY of a decision, reproduced here with its
+    source the way every other name in this file is:
+      * `docs/HANDOFF-PLANNING-SESSION.md:6603` (2026-09-18) is the ORIGIN:
+        "ruled a courtesy, not a rule: his word or a ten-minute lull, else the
+        gate within an hour under his standing word that build downtime is
+        expected." THE TEN-MINUTE LULL IS WHERE 600 COMES FROM.
+      * CLAUDE.md's 600 s paragraph gives the BASIS, and it is a judgement
+        about cost and not a measurement: "a brain restart mutes the robot for
+        minutes and re-warms the prefix" -- the BRAIN's own boot and prefix
+        re-warm, set against a bench unit's five rows and 120 s settle.
+      * and the ten minutes was CHOSEN, not read: "(gx10-1, 2026-09-25 01:54Z,
+        held ten minutes after his 01:43:33Z turn)".
+      * Ryan's only recorded words on it are a DECLINING of it ("go ahead with
+        any resets without waiting for my confirmation", 2026-10-02 01:5xZ),
+        so "when he is present and talking it is PRINTED and not waited on" --
+        which is what `--courtesy-seconds 0` below exists to express.
+    SO THERE IS NO DERIVATION HERE, AND THERE IS NOT MEANT TO BE ONE. A
+    courtesy is a judgement about what is owed to a person. It is not a ceiling
+    over a measured quantity, and a number expressing a judgement does not
+    become more correct by being re-derived from something measurable.
+
+    THE DERIVATION THAT WAS TRIED AND IS WRONG, written down so that nobody
+    tries it again. The first version of this clause derived 600 s from the
+    engine's start-to-serving gap -- 598.754 s (2026-09-23) and 591.251 s
+    (2026-10-02) -- on the premise that this was the span across which his
+    words go unanswered. THE PREMISE IS FALSE: A BRAIN RESTART DOES NOT RESTART
+    THE ENGINE. Measured 2026-10-03: the engine container's `State.StartedAt`
+    is 2026-10-02T20:54:59.952887951Z and `brain.service` entered active at
+    2026-10-03 00:42:20Z, 13,640 s later, with the engine's `StartedAt`
+    UNCHANGED by it (`docker inspect qwen38-flash`, `systemctl --user show
+    brain -p ActiveEnterTimestamp`). The engine outlives a brain restart, so
+    its boot is not part of what this courtesy covers -- and a margin on a
+    bound derived from the wrong quantity is not a margin to widen. The two
+    readings are real data about the ENGINE and they now live in
+    `docs/results/130-phase-a-arming.md` s5.5, which says there too that they
+    are NOT the basis of this clause. Clause 2's own refusal to bound on the
+    process start cites its own measurement and does not depend on this one.
 
     WHAT IS MEASURED, AND THE CLOCK TRAPS IT STEPS AROUND.
       * `SELECT max(ts) FROM turns WHERE role = 'user'`.
@@ -347,21 +366,15 @@ TURN_ROLES = ("user", "assistant", "system")
 #: Clause 5 asks about HIS turns. Derived from the tuple above, never retyped.
 RYAN_ROLE = TURN_ROLES[0]
 
-#: CLAUSE 5's DEFAULT, DERIVED -- see the clause's section in the docstring.
-#: The quantity it must outlast is the engine's start-to-serving gap, the span
-#: across a restart in which his words cannot be answered at all. Measured on
-#: this box as `State.StartedAt` against `Application startup complete`:
-#:     2026-09-23  01:43:07.271874021Z -> 01:53:06.025521514Z  =  598.754 s
-#:     2026-10-02  20:54:59.952887951Z -> 21:04:51.204037161Z  =  591.251 s
-#: 600 is the smallest ten-second ceiling above both; the margin on the worse
-#: reading is 1.246 s, which is why this is a default and not a literal.
+#: CLAUSE 5's DEFAULT. A STATED COURTESY, NOT A DERIVED BOUND -- 600 s is the
+#: ten-minute lull ruled at `docs/HANDOFF-PLANNING-SESSION.md:6603`
+#: (2026-09-18) and restated in CLAUDE.md's 600 s paragraph. It is a judgement
+#: about what a brain restart costs Ryan, not a ceiling over a measured span,
+#: and it is NOT to be re-derived: the clause's docstring records the one
+#: derivation that was attempted (the engine's start-to-serving gap) and why it
+#: is the wrong quantity -- a brain restart does not restart the engine.
+#: There is deliberately NO table of measurements behind this number.
 COURTESY_SECONDS = 600
-#: The two readings above, kept as data so the derivation is testable and so a
-#: re-measurement replaces a number rather than editing a comment.
-COURTESY_DERIVATION = (
-    ("2026-09-23T01:43:07.271874021Z", "2026-09-23T01:53:06.025521514Z"),
-    ("2026-10-02T20:54:59.952887951Z", "2026-10-02T21:04:51.204037161Z"),
-)
 
 OPEN, SHUT, FAILED = "OPEN", "SHUT", "FAILED"
 
@@ -1095,9 +1108,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     # subtracted.
     p.add_argument("--courtesy-seconds", type=int, default=COURTESY_SECONDS,
                    help="clause 5's window: the quiet owed to Ryan since his "
-                        f"last turn. Default {COURTESY_SECONDS}, DERIVED from "
-                        "the engine's measured start-to-serving gap. 0 waives "
-                        "it and prints OPERATOR OVERRIDE.")
+                        f"last turn. Default {COURTESY_SECONDS}, a STATED "
+                        "courtesy (the ten-minute lull ruled 2026-09-18), not "
+                        "a derived bound. 0 waives it and prints OPERATOR "
+                        "OVERRIDE.")
     p.add_argument("--db", default=DEFAULT_DB)
     # NO DEFAULT, deliberately (clause 3): given, it is an OPERATOR OVERRIDE;
     # omitted, the port comes from the engine's own argv, and an argv that
