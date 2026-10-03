@@ -26,6 +26,14 @@ FOUR DEVIATIONS FROM THE PLAN'S C1 TEXT, each a ruling already taken:
      the `body.rest` row: one reader, and the row is a record rather than a
      source. At `resting` the openness IS `resting`, `Orient` is off and this
      module pushes nothing.
+     **CORRECTED 2026-10-03 (133 A.2, results 130 s5.7): the ~100 is the RE-ADMISSION
+     LOOP'S figure, not attention's.** Three samples, gx10-1's: a1a2 101 enters / 211
+     flips in 2 h (2.09 per enter), a quiet present hour 6 / 15 (2.50), a second present
+     hour 62 / 117 (1.89). Per HOUR spans 15 to 117 and tracks the enter rate (6 to 62
+     an hour); per ENTER spans only 1.89 to 2.50, so per-enter is the quantity that
+     survives and an hourly rate is not a design constant. **The reasoning below holds
+     whatever the rate is**: the rule is to read the opening ROW and never the raw flip,
+     which is true at 117 an hour and at 15.
   3. THE ATTENTIVE OPENING CARRIES ITS HOLD (131). C2 fires on the
      `social.opening` ROW, never on `person.attentive_flip`, so the ~100 raw
      flips an hour (results 130 s1) never reach a policy.
@@ -1352,6 +1360,9 @@ class Gate:
         self._drawn: dict[tuple[str, int, str], bool] = {}
         #: who -> the day number its one exploration was spent in.
         self._epsilon_spent: dict[str, int] = {}
+        #: `(monotonic instant, damper)` for 139.3's told_silent read: one state read per
+        #: tick however many candidates the drain produced.
+        self._told_silent_cache: tuple[float, float] | None = None
         self.draws = 0
         self.refused: dict[str, int] = {}
 
@@ -1471,7 +1482,65 @@ class Gate:
         if speaking:
             total += gate_math.W_CONVERSING
             why = why or "speaking"
+        #: **TASK 139.3: TOLD_SILENT REACHES THE INITIATE PATH AT LAST.** Until this, the
+        #: 26-unit damper and `TOLD_SILENT_RE` lived in the mind loop and the gate the robot
+        #: would initiate through had never read them -- so a person who said "not now"
+        #: damped nothing here, and pressure did not need to outlast told_silent because
+        #: told_silent was not there (results 139 s7d's finding). GLOBAL, from route's one
+        #: stamp: `capture_told_silent` writes a single `told_silent_at` with no person in
+        #: it, and design section 7 prices "told_silent 26 decaying at 600 s" with no person
+        #: either. "Not now" in a room is about the room.
+        told = self._told_silent_damper(now)
+        if told > 0.0:
+            total += told
+            #: TOLD_SILENT TAKES THE BLAME WHEN IT IS PRESENT, before mute and speaking,
+            #: because it is the largest damper the gate applies (26 against 20 and 10) and
+            #: `damper_why` exists so a census can read WHY the robot stayed quiet. A
+            #: refusal blamed on `post_unmute` while a told_silent dominated the arithmetic
+            #: would send a reader to the wrong rule.
+            why = "told_silent"
         return total, why
+
+    def _told_silent_damper(self, now: float) -> float:
+        """Route's `told_silent_at`, decayed, in the gate's units. 0.0 when absent.
+
+        **THE STAMP IS IN WALL SECONDS AND THIS AGES IT AGAINST `self._wall()`.**
+        `capture_told_silent` is called with the mind loop's `now`, and `loop.py:292` is
+        `clock or time.time`, so the stamp is epoch seconds. `self._clock` here is
+        MONOTONIC. Ageing it against the monotonic clock would read a fresh boot's few
+        hundred seconds against an epoch stamp, make the age hugely negative, clamp to 0 and
+        return the FULL 26 for ever -- or, the other way on a long-running process, make it
+        decades and underflow the scale to nothing, so **the damper would silently not
+        exist**. Green offline either way: the clock-domain crossing CLAUDE.md records at
+        0019's `strftime('%s','now')` and at 138's cap, in the one damper whose absence
+        nobody would notice until Ryan said "not now" and the robot carried on bidding.
+
+        ONE READ PER TICK, memoised on the monotonic instant: a tick decides every candidate
+        the drain produced -- 207 on gx10-1's store -- and `route.load` is a state read each
+        time. The memo is keyed on `now` rather than timed out, so it cannot serve a stale
+        answer into a later tick.
+        """
+        cached = self._told_silent_cache
+        if cached is not None and cached[0] == now:
+            return cached[1]
+        value = 0.0
+        try:
+            from mind import route as route_engine
+            state = route_engine.load(self._store, self._wall())
+            stamp = state.get("told_silent_at")
+            if isinstance(stamp, (int, float)) and float(stamp) > 0.0:
+                age = max(0.0, self._wall() - float(stamp))
+                scaled = gate_math.W_TOLD_SILENT * gate_math.half_life_scale(
+                    gate_math.TOLD_SILENT_HL_S, age)
+                #: Route's own floor: under it the damper is GONE rather than a small
+                #: number, so "quiet because he said so" and "quiet for no reason" are not
+                #: the same state for a census.
+                value = scaled if scaled >= gate_math.TOLD_SILENT_FLOOR else 0.0
+        except Exception:  # noqa: BLE001 - a reading never costs a decision
+            log.warning("gate: told_silent could not be read", exc_info=True)
+            value = 0.0
+        self._told_silent_cache = (now, value)
+        return value
 
     def _gain(self, who: Any, present: list[str]) -> float:
         """The gain, which is applied AFTER the drive's own max.

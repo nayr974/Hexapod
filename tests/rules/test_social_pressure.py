@@ -556,8 +556,13 @@ def test_EVERY_DAMPER_the_gate_applies_is_ABOVE_the_steady_state(store, capsys):
     depth is 6.6 at depth 0.3) with three hard gates behind it.
     """
     ss = cand.PRESSURE_STEADY_STATE
+    #: **TOLD_SILENT JOINED THE SET IN 139.3** and it is the largest of the three, so the
+    #: table gains a row rather than being re-derived: 26 > 20 > 10, all above the steady
+    #: state. Its own file drives the sequence and the 952 s crossing; what matters here is
+    #: that the SET is pinned, so a fourth damper cannot arrive without this going red.
     applied = {"post_unmute/muted": moment_mod.POST_UNMUTE_DAMPER,
-               "conversing": gate_math.W_CONVERSING}
+               "conversing": gate_math.W_CONVERSING,
+               "told_silent": gate_math.W_TOLD_SILENT}
     lines = [f"steady state {ss:.3f} (asymptote, never reached)"]
     for name, mag in sorted(applied.items()):
         lines.append(f"  APPLIED  {name:<20} {mag:6.2f}  "
@@ -577,6 +582,9 @@ def test_EVERY_DAMPER_the_gate_applies_is_ABOVE_the_steady_state(store, capsys):
                       speaking=False) == (moment_mod.POST_UNMUTE_DAMPER, "muted")
     assert g._dampers(now=1000.0, muted=False, unmuted_at=None,
                       speaking=True) == (gate_math.W_CONVERSING, "speaking")
+    #: TOLD_SILENT IS ABSENT ON THIS FRESH STORE, which is why the three readings above are
+    #: the dampers alone: `test_social_told_silent.py` drives it present.
+    assert g._told_silent_damper(1000.0) == 0.0
     assert m is not None
 
 
