@@ -2367,7 +2367,15 @@ other worker's box; a brief names the box it is for.
   record "valued at effective_salience" without the units). Before a gate is
   called working, every candidate source's value range is printed beside the
   floor it must clear, in the table's units, and a source with no scale in the
-  design is a finding, not a default.
+  design is a finding, not a default. And the third such piece the same day:
+  `moment.py:1234`, the ONLY production call of `drive_net`, passes
+  `pressure=0.0` as a literal, so D1's whole pressure mechanism (the 300 s
+  half-life, the 0.05 floor, the 20.0 cap, `add_pressure`) reaches no decision
+  on any box, and three of six agenda origins (becoming 6, loom 5, reverie 4
+  against rung 4's cost 8) can NEVER act rather than slowly; pinned by a test
+  asserting the unreachable set EQUAL so a fix and a fourth source both go red
+  (139.1, gx10-2). A literal passed where a designed quantity belongs is the
+  dependency-arrow fault in one argument.
 - NAMING A DISCREPANCY IS NOT RESOLVING IT, AND IS THE WRONG MOVE WHEN RYAN
   ALREADY HAS: `RUNG_COST` carried rungs 4 and 5 at 12 and 20 (design 3.6's
   table) with a comment that named the disagreement with design section 7

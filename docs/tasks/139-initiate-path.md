@@ -148,6 +148,31 @@ IF the arming shows rhythm never or always acting, never invented inside a
 scale fix. Curiosity `effective_salience x 8` as ruled; the table as a test;
 the costs untouched.
 
+## 139.1's table found a third scale fault; 139.2 ruled (2026-10-03 11:40Z)
+
+With curiosity x 8 and rhythm 6.0 landed (711938ac, gates1391 from 11:38:40Z),
+the table (results 139 s7b) shows becoming 6 / loom 5 / reverie 4 against rung
+4's cost 8 can NEVER act, and spool 7 clears only with a lone person present
+(8.75 against 8.0). Design section 7 prices an agenda item 4 to 12 and section
+3.5 says "pressure integrates: wants below threshold accumulate rather than
+vanish"; the cause of NEVER rather than SLOW is `moment.py:1234` passing
+`pressure=0.0` as a literal, D1's pressure never reaching the gate. RULED:
+neither the values nor the costs move (raising the three would make the robot
+speak more about everything; a non-speech way to raise an item is undesigned).
+**139.2 (gx10-2, after 139.1 lands):** wire D1's pressure into the gate, the
+per-candidate pressure from the candidates' own ledger (`add_pressure`,
+`decay_pressure`, the 300 s half-life, 0.05 floor, 20.0 cap, all existing)
+replacing the literal at `:1234`; the unreachable-set pin flips to the empty
+set and a new table (results 139 s7d) gives each origin its TIME TO CLEAR at a
+lone present person and at none, pre-registered before the run; a clock-
+shifted sequence test shows a loom item refused on cost at t0 and admitted
+once pressure has accumulated, and an obligation unaffected. The spool's
+lone-person threshold is the gain working as designed and is named, not
+changed. Bearing on the arming, carried into its brief: with speech on,
+intention, ritual, spool, obligation, curiosity and rhythm can act today and
+becoming, loom and reverie cannot until 139.2; a silence from those three is
+the pricing, not the gate.
+
 ## Tests, under the repo's rules
 
 Fixtures by calling the writers (131's opening writer, the drives' tick,
