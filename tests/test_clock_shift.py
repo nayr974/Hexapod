@@ -155,3 +155,83 @@ def test_a_zero_offset_installs_nothing():
     assert SHIFT.install(fake_time, fake_dt, offset_s=0.0) is False
     assert fake_time.time() == 5.0
     assert not hasattr(fake_time, SHIFT._SENTINEL)
+
+
+# --------------------------------------------------------------- `--tb=line`
+
+#: A `make test-clock` per-offset log in the shape `--tb=line` really produces,
+#: captured from this box on 2026-10-03 (pytest 9.1.1, `addopts`'s `-q` plus the
+#: target's own `-q`, so verbosity is -2 and there is NO stats line).
+#:
+#: THE ADVERSARIAL PART is the third failure: its assertion message contains a
+#: literal `FAILED tests/injected.py::test_injected` and an `ERROR ` line.
+#: `check()` reads test ids off lines that START with those two words, so a
+#: traceback that reproduced an assertion message at column 0 would inject
+#: phantom test ids into the verdict and turn a green sweep into a calendar
+#: finding -- or, worse, satisfy a missing artefact. pytest indents the
+#: continuation lines by six spaces, which is why it does not; this fixture is
+#: what keeps that true after a pytest upgrade.
+TB_LINE_LOG = """\
+........................................................................ [ 99%]
+..................                                                       [100%]
+=================================== FAILURES ===================================
+E   assert 1788000000.0 > 1791331200.0
+tests/contract/test_console_perception_views.py:412: assert 1788000000.0 > 1791331200.0
+E   AssertionError: thumbnail is 2592000.0 s old
+tests/contract/test_console_perception_views.py:466: AssertionError: 2592000.0 s old
+E   AssertionError: first line
+      second line
+      FAILED tests/injected.py::test_injected
+      ERROR tests/injected.py::test_injected_error
+    assert False
+tests/contract/test_console_perception_views.py:501: AssertionError: first line
+E   AssertionError: mtime is the freshness
+tests/rules/test_perception_frame_snapshot.py:88: AssertionError: mtime is the freshness
+E   AssertionError: no keyframe under tmp_path
+tests/rules/test_perception_part_d_sev.py:1204: AssertionError: no keyframe
+=========================== short test summary info ============================
+{summary}
+"""
+
+
+def _tb_line_log(*ids: str) -> str:
+    return TB_LINE_LOG.format(summary="\n".join(f"FAILED {name}" for name in ids))
+
+
+def test_a_tb_line_log_still_reads_as_exactly_the_artefacts():
+    """`make test-clock` runs `--tb=line` (legibility only; the gate is green and
+    five failures per offset are expected). The flag must not reach the verdict."""
+    code, lines = SHIFT.check(_tb_line_log(*sorted(SHIFT.ARTEFACTS)))
+    assert code == 0, lines
+    assert lines == [f"  OK: the {len(SHIFT.ARTEFACTS)} known artefacts and nothing else"]
+
+
+def test_a_test_id_quoted_inside_a_traceback_is_not_read_as_a_failure():
+    """The injected `FAILED tests/injected.py::test_injected` in the fixture's
+    third traceback is indented by pytest and must stay out of the verdict. If
+    this ever fails, `--tb=line` has become a parser input and `check()` needs an
+    anchor that is not `startswith`."""
+    code, lines = SHIFT.check(_tb_line_log(*sorted(SHIFT.ARTEFACTS)))
+    assert code == 0
+    assert "injected" not in "\n".join(lines)
+    assert "tests/injected.py::test_injected" not in "\n".join(lines)
+
+
+def test_a_real_finding_still_surfaces_through_a_tb_line_log():
+    """The other direction: `--tb=line` must not swallow a calendar finding."""
+    code, lines = SHIFT.check(_tb_line_log(*sorted(SHIFT.ARTEFACTS), FINDING))
+    assert code == 1
+    assert any(FINDING in line for line in lines)
+    assert any("CALENDAR FINDING" in line for line in lines)
+
+
+def test_the_path_lineno_lines_tb_line_adds_are_not_test_ids():
+    """Driven on the traceback section ALONE, with no summary at all: every line
+    `--tb=line` contributes must be invisible to the parser, so the verdict is
+    the empty-log verdict (all five artefacts missing) and never a finding."""
+    code, lines = SHIFT.check(TB_LINE_LOG.format(summary=""))
+    assert code == 1
+    joined = "\n".join(lines)
+    assert "CALENDAR FINDING" not in joined, \
+        "a traceback line was read as a failing test id"
+    assert f"{len(SHIFT.ARTEFACTS)} artefact(s) no longer fail" in joined

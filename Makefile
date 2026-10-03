@@ -185,13 +185,48 @@ lint:  ## ruff, then the shadowing lint (task 112 C.7)
 # clock-gate result taken before 2026-10-02 is void, and a new name in a
 # worktree's diff died at collection with zero tests run, which makes the five
 # artefact failures look as if they had stopped failing.
+#
+# `--tb=line` IS FOR LEGIBILITY AND IS NOT A RESPONSE TO A FAILURE OF THIS GATE.
+# It is the standing rule, already recorded: CLAUDE.md (the clock-sweep
+# paragraph) -- "the clock sweep's `--tb=no -q` discards the assertion message
+# of a genuine clock-sensitive red (a `== 1` on a keyframe count that could be
+# 0 or 2, unknowable from the log; task 135 Part B's receipt, 2026-10-03), so
+# the sweep runs with `--tb=line`". That is the case for it: a red whose CAUSE
+# is unrecoverable from the log costs a whole 20-minute sweep to re-read.
+# This gate meanwhile is green and its EXPECTED STATE IS FIVE FAILURES PER
+# OFFSET, so the same flag also serves the re-derivation that `--check`'s stale
+# half exists to force: `line` gives one `path:lineno: message` per failure,
+# which is what re-deriving the ARTEFACTS list needs and all of it.
+#
+# IT DOES NOT REACH THE VERDICT, verified rather than assumed (2026-10-03).
+# `tools/pytest_clock_shift.py`'s `check()` collects test ids from lines that
+# `startswith(("FAILED ", "ERROR "))` AT COLUMN 0. Measured: at this repo's
+# verbosity (`addopts` already carries `-q`, so the `-q` below is the SECOND
+# one) `--tb=line` adds a `FAILURES` header, `E   `-prefixed repr lines, and
+# `path:lineno:` lines -- none at column 0 with those two words. An assertion
+# message containing a literal `FAILED tests/x.py::test_y` was driven through
+# it: pytest indents the continuation by six spaces, so it cannot be read as a
+# test id. `tests/test_clock_shift.py` keeps that case.
+#
+# THE `tail -1` ECHO IS GONE, and this is the change to argue about. At
+# verbosity -2 pytest prints no stats line, so the log's last line was the LAST
+# OF THE FIVE EXPECTED `FAILED` LINES -- one arbitrary expected failure, with no
+# verdict and no count, echoed into the receipt as if it were news. That is the
+# shape of the `tail -3` that cut six failures to three on this box on
+# 2026-10-01. The verdict is the next line either way: `--check`'s own
+# `OK: the 5 known artefacts and nothing else`. It is NOT replaced by a
+# `grep -c '^FAILED '`, because an anchored FAILED count is the wrong instrument
+# here -- it reads 5 both when the five artefacts fail and when five OTHER tests
+# do. What replaces it names the log, so the reader knows where the newly
+# legible lines are.
 test-clock:  ## the whole suite at +30, +180 and +400 days (task 112 C.10)
 	@rc=0; for d in 30 180 400; do \
 	    echo "=== +$$d days ==="; \
 	    PYTEST_CLOCK_SHIFT_DAYS=$$d PYTHONPATH=tools:$$PYTHONPATH \
 	        $(UV) run pytest -p pytest_clock_shift -p no:warnings \
-	        --tb=no -q -m "not replay" tests/ > /tmp/test-clock.$$d.log 2>&1; \
-	    tail -1 /tmp/test-clock.$$d.log; \
+	        --tb=line -q -m "not replay" tests/ > /tmp/test-clock.$$d.log 2>&1; \
+	    echo "  per-offset log: /tmp/test-clock.$$d.log (--tb=line: one"; \
+	    echo "  path:lineno: line per failure). The verdict is the next line."; \
 	    $(UV) run python tools/pytest_clock_shift.py --check \
 	        /tmp/test-clock.$$d.log || rc=1; \
 	done; \
