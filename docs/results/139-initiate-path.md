@@ -308,6 +308,65 @@ social stack, and it is exactly the mechanism that would let a quiet faculty eve
 clear its floor. `test_the_gate_passes_NO_pressure_so_value_alone_has_to_clear_the_floor`
 pins the literal so the table is re-derived the day it becomes a quantity.
 
+### 7d. 139.2 PRE-REGISTERED, before the code and before the bench exist
+
+Ruled 2026-10-03: the gate's `pressure=0.0` literal (`moment.py:1234`) is replaced by the
+candidates' own pressure, accrued per unit TIME through route's existing `add_pressure` /
+`decay_pressure` (300 s half-life, 0.05 floor, 20.0 cap); values and costs do not move; the
+loader tolerates a pre-139.2 row. **Everything below is written before the implementation
+and before any bench, so the numbers cannot be chosen to match what a run produced.**
+
+**THE ONE FREE CHOICE IS THE RATE, and it is `PRESSURE_RATE_PER_S = 0.02`** (1.2 cost units
+a minute of being refused on cost). With route's 300 s half-life the time constant is
+`tau = 300 / ln 2 = 432.8 s` and the steady state is `rate x tau = 8.66`, so:
+
+- **a want that keeps being refused for about five minutes gets expressed even at the
+  bottom of design section 7's agenda band** (`p(300 s) = 4.33`, which is exactly reverie's
+  shortfall of 4.0 at gain 0). That is the sentence the number was chosen for.
+- **the 20.0 cap never binds**, so pressure is a clock and not a ratchet, and every origin
+  clears rather than three of six waiting on a cap they reach at different times.
+- **8.66 sits below the three largest dampers** (told_silent 26, rest 22 x depth, recency
+  40), so accumulated pressure can never outlast a person who said be quiet. `drive =
+  max(0, value + pressure - dampers)` lets pressure offset a damper by design; this is why
+  the rate matters more than the cap.
+
+**Predicted time to clear rung 4's floor of 8.0 from zero pressure,** `t = -tau x ln(1 -
+need / 8.66)`, with `need = 8.0 / (1 + gain) - value`:
+
+| origin | value | need @ gain 0 | **t @ gain 0** | need @ 0.25 | **t @ 0.25** |
+|---|---|---|---|---|---|
+| becoming | 6.0 | 2.000 | **113.7 s** | 0.400 | **20.5 s** |
+| loom | 5.0 | 3.000 | **184.2 s** | 1.400 | **76.4 s** |
+| reverie | 4.0 | 4.000 | **268.4 s** | 2.400 | **140.5 s** |
+| spool | 7.0 | 1.000 | **53.1 s** | 0 | **0 s** (clears today) |
+| ritual 9.0, intention 12.0, obligation 30.0 | | 0 | **0 s** | 0 | **0 s** |
+
+**THE READING RULE, so the table can fail.** Time is measured as WALL SECONDS ACROSS TICKS
+THAT OFFERED THE CANDIDATE AND REFUSED IT ON `cost`, not elapsed time in a quiet room: the
+task is event-driven off `register`'s store hook, so a candidate nobody offers accrues
+nothing, and a per-tick increment would have made every number here a function of how busy
+the room is. The bench drives a clock-shifted sequence of ticks and records the first tick
+at which `act_p > floor`.
+
+1. **PASS** when each measured first-admitting tick is within **one tick interval or 10 %,
+   whichever is larger**, of the predicted time, for all six origins, and the two zeros are
+   admitted on the FIRST tick.
+2. **FAIL, implementation** if any origin's measured time differs by more than that, or if
+   an origin never clears: the integration does not match the curve it was derived from.
+3. **FAIL, design** if clearing requires the 20.0 cap to bind (it must not be reached) or if
+   a told_silent damper of 26 is ever outlasted by pressure alone.
+4. Degeneracy clause, from 138's lesson: a PASS in which fewer than three origins actually
+   needed pressure (that is, the gate admits nearly everything on the first tick) is
+   reported as **passing by degeneracy** and recommended against, because the table would
+   then be measuring the gain rather than the integration.
+
+**What will also be asserted, not timed:** an obligation (30.0) is admitted on the first
+tick at every gain, unchanged by pressure; a pre-139.2 moment row reloads intact with
+`pressure` absent reading 0 and openness, held and episodes all preserved; the pressure dict
+is bounded (the 0.05 floor drops a forgotten want, and the key count has its own cap); and
+`VALUE_ALONE_UNREACHABLE` in `tests/rules/test_social_value_scales.py` becomes the EMPTY
+set, which is the one-line statement that section 7c's finding is closed.
+
 ### 7e. The receipt, and three of them for one unchanged tree
 
 **`gates1391c`** is the one 139.1 stands on: 13:13:15Z to 13:59:42Z, HEAD `6c009d44`, tree
