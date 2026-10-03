@@ -76,6 +76,22 @@ never a second spelling.
   per-setter flag; the history the words render beside is HIS and never
   printed; the interpretation's note is ours; `brain.log` is read for counts.
 
+## Rulings 2026-10-03 04:5xZ (gx10-2's questions)
+
+- **The words job is ONE Tier A call (reading a):** E2's submitter puts the
+  remark turn on the session and the run's reply IS the words; `STAY_SILENT`
+  is parsed from that reply with `deliver.parse_output`'s own token and a
+  silent run speaks nothing (the brain already persists `""`); a lower-rung
+  answer is read from the same reply and routed to `bid.py`. The brief's
+  "nothing submitted" is withdrawn: a second deliberation call would cost a
+  Tier A call the brief never priced, while Ryan may be mid-sentence. The row
+  records `stay_silent` from the run's own terminal.
+- **Row keys:** the `social.l4` keys live in `brain/social/rows.py` beside
+  `SUBMIT`; the two mirrored row_keys modules are untouched (nothing in
+  perception reads them, 137's `SUBMIT` went the same way), so the mirror
+  test is a control here, not a gate. The carried rule binds only when a key
+  is added to a mirrored module.
+
 ## Part B: the Tier B bench of the interpretation job (gx10-2, its own box)
 
 - **Question:** what one interpretation call costs on Tier B (call_ms p50,
