@@ -1478,6 +1478,13 @@ other worker's box; a brief names the box it is for.
   when the gate math moved to `mind/gate.py` (task 136 D2, gx10-2,
   2026-10-02; found by a failing test, not the grep); a move of a module's
   names searches every import alias of the module too.
+  And a grep for a file's READERS matches the words inside test names and
+  prose comments: on 2026-10-03 `live_plan` hit a test's name
+  (`test_the_mint_takes_the_newest_eight_unminted_live_plans`) and a comment
+  in test_quiet_gate.py, the census grep had hit `test_console_curiosity_census`
+  hours earlier, three in one night on gx10-1; a reader is a line that
+  imports, opens or executes the path, and every hit is read in context before
+  it is called one.
   And a grep for one spelling of a name is not a search for the name: on
   2026-09-24 an agent reported "no test asserts the string" after
   grepping `robot-deploy`, and the test asserted `robot_deploy.py`, one
