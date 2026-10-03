@@ -1556,8 +1556,27 @@ def test_the_role_copied_into_the_gate_is_the_writers_own():
 
 def test_the_600_is_a_copy_of_a_stated_courtesy_and_not_a_derivation():
     """600 s is a STATED courtesy with recorded provenance, and this test holds
-    the copy against its sources the way the state names and the `ts` shape are
-    held against the writer's.
+    the copy against THE TOOL'S OWN TEXT, which carries that provenance in
+    full -- not against the prose documents the provenance cites.
+
+    WHY NOT THE PROSE. Until 2026-10-03 this test read `CLAUDE.md` and
+    `docs/HANDOFF-PLANNING-SESSION.md` and asserted phrases out of them, which
+    made both documents GATED CODE PATHS under the read-dependency rule: the
+    handoff is appended to many times a day, and on 2026-10-03 three PROSE
+    commits voided another box's forty-six-minute receipt through this read.
+    A test of a copy holds the copy against something a reviewer of the copy is
+    already reading, and the clause-5 docstring in `tools/quiet_gate.py` is
+    that thing: it states the origin, the basis, and that the figure was
+    CHOSEN. Delete that paragraph, or re-describe 600 as derived, and this test
+    goes red (seen to fail, 2026-10-03: a copy of the tool with the provenance
+    stripped failed assertions (1)-(5) below).
+
+    DELIBERATELY UNHELD, and named here rather than smuggled back in as a
+    read: that `CLAUDE.md`'s own 600 s paragraph still carries the rule and its
+    basis, and that `docs/HANDOFF-PLANNING-SESSION.md:6603` still reads as the
+    tool quotes it. Nothing in this file reads either document, so nothing here
+    can tell. The tool's CITATION of them is asserted; their CONTENT is not.
+    An unheld property stated is better than a gate coupled to prose.
 
     IT IS NOT A DERIVED BOUND, and the test says so with an assertion rather
     than a comment: a derivation was attempted (the engine's start-to-serving
@@ -1572,22 +1591,37 @@ def test_the_600_is_a_copy_of_a_stated_courtesy_and_not_a_derivation():
     assert not hasattr(GATE, "COURTESY_DERIVATION"), \
         "the refuted engine-boot derivation is back in the tool"
 
-    flat = re.sub(r"\s+", " ", (REPO_ROOT / "CLAUDE.md").read_text())
-    # The rule, and the BASIS it actually has: a judgement about what a brain
-    # restart costs him, not a measured span.
-    assert "600 s have passed since his last turn" in flat
-    assert "a brain restart mutes the robot for minutes and re-warms the prefix" in flat
-    # The ten minutes was CHOSEN, not read off anything.
-    assert "held ten minutes after his 01:43:33Z turn" in flat
-    # Ryan's only words on it are a declining of it, which is why 0 exists.
-    assert "go ahead with any resets without waiting for my confirmation" in flat
-    # And the failure the clause exists to prevent.
-    assert "577.8 s after his last turn with the four-clause gate OPEN" in flat
+    # NORMALISED, for the reason the next test gives: the tool's docstring
+    # wraps at 79 columns, so a phrase assertion against the raw text is an
+    # assertion about where the line breaks fell.
+    flat = re.sub(r"\s+", " ", TOOL_PATH.read_text())
 
-    origin = re.sub(
-        r"\s+", " ", (REPO_ROOT / "docs" / "HANDOFF-PLANNING-SESSION.md").read_text())
-    assert "courtesy, not a rule: his word or a ten-minute lull" in origin, \
-        "the 2026-09-18 ruling the figure comes from"
+    # (1) THE TOOL STATES ITS OWN PROVENANCE, with the origin's address.
+    assert "WHERE THE 600 COMES FROM" in flat
+    assert "docs/HANDOFF-PLANNING-SESSION.md:6603" in flat
+    assert "courtesy, not a rule: his word or a ten-minute lull" in flat, \
+        "the 2026-09-18 ruling the figure is a copy of"
+    assert "THE TEN-MINUTE LULL IS WHERE 600 COMES FROM" in flat
+
+    # (2) AND STATES THAT 600 IS NOT DERIVED -- in both places a reader
+    # arrives from: the clause docstring and the constant's own comment.
+    assert "AND IT IS NOT A DERIVED BOUND" in flat
+    assert "A STATED COURTESY, NOT A DERIVED BOUND" in flat
+    assert "SO THERE IS NO DERIVATION HERE, AND THERE IS NOT MEANT TO BE ONE" in flat
+    assert "There is deliberately NO table of measurements behind this number" in flat
+
+    # (3) THE BASIS IT ACTUALLY HAS: a judgement about what a brain restart
+    # costs him, not a measured span -- and the ten minutes was CHOSEN.
+    assert "a brain restart mutes the robot for minutes and re-warms the prefix" in flat
+    assert "the ten minutes was CHOSEN, not read" in flat
+    assert "held ten minutes after his 01:43:33Z turn" in flat
+
+    # (4) Ryan's only recorded words on it are a declining of it, which is why
+    # `--courtesy-seconds 0` exists.
+    assert "go ahead with any resets without waiting for my confirmation" in flat
+
+    # (5) And the failure the clause exists to prevent.
+    assert "577.8 s after his last turn with the four-clause gate reading OPEN" in flat
 
 
 def test_the_tool_records_that_the_engine_derivation_was_refuted():
