@@ -728,6 +728,8 @@ session ("make the edit") or the edit yourself: a dated note under those
 lines saying the engine has run at 70.0 percent since 2026-10-02 20:55Z and
 the figures above are the old setting's. Nothing waits on it.
 
+## Answered
+
 ### 40. Two one-minute checks of the new robot body software, in your presence (2026-10-03)
 **Asked 2026-10-03 12:1xZ.** The body update of 2026-10-02 made two changes that
 only a spoken reply can prove, and the robot speaks only in your own
@@ -743,8 +745,7 @@ tested without you:
 **Recommendation:** do the tap once when convenient; nothing else is needed.
 **What is ready:** everything on the box side; the reads are armed on your first
 turn of the day.
-
-## Answered
+**Ryan, 2026-10-03 18:41Z:** "the beep interrupted the robot speech when I double tapped it" and "and it muted, this is acceptable". So the tap toggled the mute and the tone played DURING the reply, not after it; he accepts that behaviour. No change to the tone's timing is ordered; gx10-1 reads the rows to record why the 0.8.7 deferral did not take (a rule that did not fire is recorded, not assumed working) and item 2 is closed on his word.
 
 ### 26. How social should the robot be? Four settings for the new autonomy design
 **Asked 2026-09-30 in the cloud session.** The design is
