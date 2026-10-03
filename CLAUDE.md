@@ -2357,7 +2357,19 @@ other worker's box; a brief names the box it is for.
   for a caller before building a one-line hand-off the brief had called "one
   site". The consumer of every decision a phase produces is a NAMED item in a
   brief, and a landing's results name who calls each new entry point in
-  production, or the entry point is recorded unreachable.
+  production, or the entry point is recorded unreachable. ONE LEVEL UP, the
+  same day: `MomentTask` IS NEVER CONSTRUCTED. `app.py` declares
+  `social_moment` and `social_answer` and reads them from the env, and nothing
+  consults either; the only social object the app builds is `SceneTask`. So
+  C1, C2, D2, D3, E1's collect, E3 and E3.1 are unreachable on every box, armed
+  or not, and `BRAIN_SOCIAL_MOMENT=1` in a restart would have changed nothing
+  while the measures 135 to 138 defer to "the arming" read as the knob's
+  effect. gx10-2 had reported the answer path "wired and live behind the
+  knob" and retracted it: inferred from the knob's existence, not from a
+  constructor. A KNOB DECLARED AND READ IS NOT A KNOB CONSULTED: a knob's
+  liveness is established by the constructor or registration it gates, found
+  in app.py, and an arming step line names that construction in the new
+  child's log or first rows before the knob is called on.
 - A `file:line` NOT READ IN THIS HOUR IS A GUESS, NOT A CITATION: seven
   citations in one brief on 2026-10-03 did not reproduce (a stale origin
   hash, a value in the wrong file, four line numbers off by one to three, a

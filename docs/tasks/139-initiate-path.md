@@ -69,6 +69,28 @@ One method on `MomentTask` (`social/moment.py:691`), run from its existing
   that does not exist (the comparator IS wired, `tick_rhythm` to `rhythm.tick`);
   a comment naming a missing thing makes a live path look dead.
 
+## RE-SCOPED 2026-10-03 08:34Z: the wiring comes first (gx10-2's retraction)
+
+`MomentTask` is never constructed: `app.py` declares `social_moment` and
+`social_answer` and reads them from the env, and nothing consults either; the
+only social object built is `SceneTask` (behind `BRAIN_SOCIAL_SCENE`). So the
+answer path is NOT live and the brief's premise ("the knob the task already
+runs under") was false. RULED (a): 139 is the WIRING and then the initiate
+method, one task, in that order: `app.py` constructs `Moment`, `Answerer`,
+the social `Gate` and `MomentTask` behind `BRAIN_SOCIAL_MOMENT` (the answerer
+behind `BRAIN_SOCIAL_ANSWER`), binds the task's feed to the scene's loop as
+131 built it, and attaches its `run()`; knob off, NOTHING is constructed and
+the app's start-up is byte-for-byte today's (a test on the constructed object
+set); knob on, the task is attached and ticking (a test through the app's own
+wiring function, never a hand-built task). The sync/async seam is ruled now:
+`tick` stays synchronous and RETURNS the decisions it made; `run()` awaits
+`perform` for each, so the answer path's existing tests stand and the
+performer's `await` lives in the loop that already owns the task. The results
+name the constructing line and the first `social.moment` row a knob-on boot
+writes, and gx10-1's arming step line reads that row before calling the knob
+armed. Landing on gx10-1 is an app.py change: worktree, four gates, gated
+restart.
+
 ## Tests, under the repo's rules
 
 Fixtures by calling the writers (131's opening writer, the drives' tick,
