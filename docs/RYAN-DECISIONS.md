@@ -662,6 +662,13 @@ crashes is being tested now, not claimed. Entry 36 closed.
 GPU out-of-memory lines in the driver's log at the replay test's minutes and
 zero across the whole period since the swap, against 166 such lines in
 thirteen episodes earlier today. The change did what it was for.
+**Corrected 2026-10-03 00:1xZ:** partial, not complete. After six clean runs, the
+seventh (00:01Z) hit the condition again, mildly: four driver lines and one
+test failing without a crash. So the change cut the rate about forty-fold
+and did not end it. Your robot is unaffected either way: this has only ever
+hit test subprocesses, never the live camera. The next step is measuring
+what still runs short, not another guess. "Did what it was for" was said
+one run too early, by the brain box and by me.
 
 ### 38. When you are focused on something, how far may the robot's own curiosity go? (2026-10-02)
 **Asked 2026-10-02 22:5xZ, not held for.** The simulated bench of the robot's
