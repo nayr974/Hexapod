@@ -79,14 +79,34 @@ def flag(args, name):
 
 
 def proposed_args(args):
+    # The copy is NOT dead code now that nothing below mutates: `make_plan` assigns
+    # this result into a payload that is then handed to Docker, and returning the
+    # caller's own list would alias the live source container's `Config.Cmd`.
     args = args.copy()
     need(args[0] == MODEL, 'model mismatch')
+    # `--gpu-memory-utilization` reads 0.700 because that is what the REVIEWED engine
+    # serves: the cutover of 2026-10-02 (stop 20:54:57Z, `/v1/models` 200 at 21:05:11Z)
+    # replaced the 0.753 container with a 0.700 one, by rename and never by rm. 0.753 is
+    # HISTORY, kept here only as this sentence.
+    #   This baseline is a DRIFT TRIPWIRE and never a parameter, and a tripwire has a
+    # direction. While it still carried 0.753 it correctly refused a `capture` of the
+    # engine this very tool had produced -- the tooling could not read its own cutover.
+    # The repair for that is to move the baseline in the SAME push as the argv, which is
+    # the tooling half of the argv-sweep rule, and never to loosen the check.
+    #   What the results DO record, and what they do NOT: s5.1 of
+    # docs/results/130-phase-a-arming.md is the delta and its cause (replay subprocesses
+    # segfault acquiring a second CUDA primary context; the kernel logs NVRM
+    # NV_ERR_NO_MEMORY from kgrctxAllocMainCtxBuffer, correlated 7 events for 7), s5.3 is
+    # that delta proved token by token against the live container, read-only, before any
+    # boot, and s5.4 carries the NVRM counts with the queries that produced them. NEITHER
+    # section records this move of the TOOLING baseline -- it postdates them, and this
+    # comment is its record.
     fixed = {'--max-model-len': '262144', '--kv-cache-dtype': 'fp8',
              '--mamba-ssm-cache-dtype': 'bfloat16', '--max-num-seqs': '4',
              '--max-num-batched-tokens': '2048', '--scheduling-policy': 'priority',
              '--host': '127.0.0.1', '--port': '18300',
              '--served-model-name': 'qwen3.8-flash-next',
-             '--gpu-memory-utilization': '0.753'}
+             '--gpu-memory-utilization': '0.700'}
     for name, value in fixed.items():
         need(args[flag(args, name)] == value, 'baseline drift at ' + name)
     need('--enable-log-requests' in args and '--enable-prompt-tokens-details' in args,
@@ -106,6 +126,15 @@ def proposed_args(args):
     # replays a reviewed historical MTP0 baseline of 39 tokens that PREDATES
     # this flag, and requiring presence would refuse it. check_live.py is
     # collected by no gate, so that breakage would have been silent.
+    #   That reasoning still holds for PRESENCE, and it no longer makes the replay
+    # pass: since `fixed` moved to 0.700 the same 39-token fixture is refused on
+    # 'baseline drift at --gpu-memory-utilization', because the argv it replays was
+    # captured from the 0.753 engine. That is this tripwire doing its job on a
+    # historical container, not a regression in the flag spelling. check_live.py and
+    # the bench record it reads are both left alone: a frozen historical argv replayed
+    # through a moving reviewed baseline will be refused at every cutover, which is a
+    # defect in that harness's design and a separate task, not something to repair by
+    # editing a record.
     value_flags = set(fixed) | {'--compilation-config', '--tensor-parallel-size',
         '--load-format', '--safetensors-load-strategy', '--reasoning-parser',
         '--tool-call-parser', '--distributed-executor-backend',
@@ -132,21 +161,33 @@ def proposed_args(args):
     if '--mm-processor-cache-gb' in args:
         need(args[flag(args, '--mm-processor-cache-gb')] == '0',
              'baseline drift at --mm-processor-cache-gb')
-    # THE REVIEWED SINGLE-FLAG DELTA, and it is the only mutation in this function.
-    # Replay subprocesses segfault acquiring a CUDA primary context; the kernel logs
-    # NVRM NV_ERR_NO_MEMORY from kgrctxAllocMainCtxBuffer, correlated 7 events for 7,
-    # i.e. a second CUDA context on this box is refused. 0.753 -> 0.700 moves only the
-    # KV cache, 14.06 -> 7.61 GiB (592,182 tokens) -- still 37x the live prefix need
-    # and 2.26x one max-length request.
+    # THIS FUNCTION PROPOSES NOTHING. It returns its argument unchanged, and that is
+    # the honest statement of what a `capture` taken today plans to change about the
+    # engine: nothing. The single mutation it used to carry here,
+    # `args[flag(args, '--gpu-memory-utilization')] = '0.700'`, became a NO-OP the
+    # moment `fixed` above moved to 0.700, and a no-op delta left in place is a lie
+    # about what the plan changes, so it is gone rather than kept as decoration.
+    #   What remains is a pure VALIDATOR, and that is the whole of its contract: the
+    # walk above raises ValueError('unreviewed engine argument; value withheld') for
+    # any argument not reviewed, `fixed` and the `--compilation-config` and
+    # `--mm-processor-cache-gb` checks refuse any drift from the reviewed baseline, and
+    # `compare_candidate` below still compares this function's whole-object result
+    # against the candidate -- an identity check now instead of a one-token diff, and
+    # no weaker for it, because the equality it enforces is unchanged.
+    #   A FUTURE DELTA GOES BACK HERE, below the walk, and `fixed` moves in the SAME
+    # push. Proposing a delta from a baseline that still carries the superseded value
+    # is the exact fault recorded above.
     #
-    # `--memory` DELIBERATELY STAYS AT 96g (asserted above as a HostConfig invariant).
-    # --memory is the container's host-RAM cgroup cap; --gpu-memory-utilization is
-    # vLLM's share of the unified device pool. The purpose here is freeing DEVICE
-    # headroom for a second CUDA context, so tightening the host cgroup cap in the
-    # same step would be an unrequested second change whose only effect is added OOM
-    # risk. deploy/qwen38-mia-recreate.sh:573 derives 96g from the old 0.753 and so
-    # its arithmetic now diverges; that is recorded, not repaired here.
-    args[flag(args, '--gpu-memory-utilization')] = '0.700'
+    # `--memory` is not part of any of this and never was. It stays at 96g, asserted in
+    # `make_plan` below as a HostConfig invariant: --memory caps the container's
+    # host-RAM cgroup, while --gpu-memory-utilization is vLLM's share of the unified
+    # device pool, so tightening the cgroup cap while freeing device headroom would be
+    # an unrequested second change whose only effect is added OOM risk.
+    # deploy/qwen38-mia-recreate.sh carries the served pair as GMU_SERVED (0.700, the
+    # enforced gate and not the source of the argv) and MEM_SERVED (96g, kept as
+    # PROVENANCE ONLY and explicitly no longer derived from GMU). GREP THOSE SYMBOLS,
+    # never a line number: that file's lines moved three times in the two days around
+    # this change. At d05ff05a they were :651 and :655.
     return args
 
 
