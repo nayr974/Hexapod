@@ -730,6 +730,18 @@ the figures above are the old setting's. Nothing waits on it.
 
 ## Answered
 
+### 41. How the autonomy switches get turned on (2026-10-03)
+**Ryan, 2026-10-03 19:20Z:** "we're not doing a day of measurement for each arming, also
+excessive" (after "we don't need a record of the mute tone in the ledger
+that seems excessive"). **Ruling taken from it:** once the "not now" wiring
+(139.3) lands, the glance, gesture and speech switches are turned on TOGETHER
+in one brain restart; the measures (openings, bids by rung, remarks per day,
+bids after a "not now", the collision cost on his turns) are read as they
+come and reported, never used as gates between armings; his word on the
+robot's behaviour is the acceptance. The one thing still staged is speech
+itself only in the sense that nothing speaks until that restart.
+
+
 ### 40. Two one-minute checks of the new robot body software, in your presence (2026-10-03)
 **Asked 2026-10-03 12:1xZ.** The body update of 2026-10-02 made two changes that
 only a spoken reply can prove, and the robot speaks only in your own
