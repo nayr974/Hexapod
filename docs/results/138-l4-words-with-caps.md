@@ -191,3 +191,105 @@ why 17 is a floor for CONSUMING the field and not a claim that it is 0.85 reliab
 * **40 distinct scenes and 20 duplicate pairs, interleaved and nonadjacent**, with
   every scene built by calling 131's own writer (`SceneTask.compute` over a seeded
   `room_now`) rather than hand-written.
+
+## 3. Part B's result: the rule passes at exactly 17 of 20, and it passes by DEGENERACY
+
+Run `2026-10-03T06:36:54Z` to `06:38:07Z`, 60 ambient calls to the already-running
+Tier B on `192.168.200.2:8004`. Nothing was started, stopped or reloaded; the speech
+units were named first and are in the raw output. Raw:
+`bench/138/interpret.json`, log `bench/138/interpret-run.log`, script
+`bench/138/bench_interpret.py`.
+
+### 3a. The table
+
+| | |
+| --- | --- |
+| calls | **60** (40 distinct scenes, 20 repeats placed nonadjacently) |
+| kept | **59** |
+| dropped as contaminated | **1** — position 41, where all three `_count` counters moved by **2** |
+| errors / parse failures | **0 / 0** |
+| `call_ms` | p50 **859**, p90 **1131**, max **1346** |
+| completion tokens | p50 **44**, max **74** |
+| duplicate pairs agreeing | **17 of 20** |
+
+**`call_ms` is reported, not passed or failed**, as rule 3 pre-registered. Against
+results 102's classifier on this same engine (p50 370, p90 525, max 710) an
+interpretation call is **about 2.3× the p50 and 2.1× the p90** — consistent with its
+longer prompt and a 44-token structured answer, and the figure is the measurement.
+
+**The keep rule earned itself on the first run.** One row in sixty had all three
+counters move by 2, meaning another consumer shared its window — this box's Tier B
+also serves TTS — and it was dropped rather than averaged in (task 53 F2's lesson,
+where one row in twelve was contaminated and announced itself three ways).
+
+### 3b. The verdict as pre-registered, and why I am not acting on it
+
+**The rule says CONSUMED: 17 ≥ 17.** I am not moving the threshold — that is the
+whole point of having written it first. But the result does not mean what the rule
+was built to mean, and the split that shows it is this:
+
+| the 20 pairs | count |
+| --- | --- |
+| agreed, **both sides `unclear`** | **14** |
+| agreed on an informative kind | **3** (`looking_for_something` ×2, `settled_in`) |
+| disagreed | **3** — and all three are an informative first answer collapsing to `unclear` on the repeat (`looking_for_something`→`unclear`, `resting`→`unclear`, `resting`→`unclear`) |
+
+**Conditioned on the first answer being informative, the field reproduces itself 3
+times in 6.** The 17 of 20 is carried by a constant: `unclear` is **45 of the 59
+kept calls, 76 %**. That is the same shape as task 132's `interruptible` (3 of 19 on
+byte-identical input) and it is the fault CLAUDE.md names from the other side — *a
+reading that is constant across arms in which the measured thing demonstrably
+changed is a broken reader, not agreement.*
+
+**So the pre-registered rule was insufficient, and that is a finding about the
+rule.** It measured self-agreement without conditioning on informativeness, and a
+field that answers one value three times in four passes it on arithmetic. Written
+after the fact and labelled as such: a reproducibility rule for a CLOSED vocabulary
+needs a second clause — **agreement conditioned on the first answer not being the
+"cannot tell" value**, at its own threshold — or a degenerate field clears it.
+Recommended for whoever writes the next one; the rule as it stood is in § 2b
+unedited.
+
+**My recommendation on the field itself: do NOT consume it.** `kind` ships as
+TELEMETRY — written to its `social.l4` row, read by nothing — which is what § 2b's
+rule 2 would have said at 16 of 20 and what the conditioned split says at 17.
+
+### 3c. But the degeneracy may be the PROMPT being honest, not the model failing
+
+The system prompt ends *"If the numbers do not distinguish the kinds, answer
+'unclear' — that is a real answer and the right one more often than it looks."* A
+model answering `unclear` 76 % of the time on these scenes may be doing exactly as
+told, and the reading that follows is about the DESIGN rather than the model:
+
+**the scene row may not carry enough to distinguish design 3.8's seven kinds.** What
+reaches the prompt is a count of people, how many are attentive, the gist's activity
+enum, the conversation state, the scene's age and the opening — and nothing in that
+set separates "settled in" from "resting", or "about to leave" from
+"focused on something", except the activity enum, whose own discrimination task 132
+recorded as **"not established"** pending gx10-1's empty-room control.
+
+Two things follow, and neither is this task's to settle:
+* the interpretation job's vocabulary is **wider than its evidence**. Either the
+  input grows (the frame is phase F's, deliberately not here) or the vocabulary
+  narrows to what counts and an activity enum can actually separate.
+* **this bench cannot tell the two explanations apart**, because its scenes are
+  synthetic: at most two people, an activity set from a fixed rotation (declared in
+  the script), and no real gist fold behind it. The arming is where real scenes
+  decide it, and the measure is the `unclear` share per hour against this 76 %.
+
+### 3d. What the run touched
+
+Ambient HTTP only. `tts-qwen3-vc.service` **Requires** `tier-b-qwen36-a3b.service`
+and the watchdog is **BoundBy** it, so stopping Tier B would have taken the robot's
+voice; nothing was stopped. The ears (`stt-nemo-speech` on `:18801`,
+`stt-second-pass` on `:18804`) were untouched and active throughout, and the box's
+own 1 Hz record (`hexapod-1hz.service`, `~/.local/state/hexapod/1hz/`) covered the
+whole window — referenced rather than duplicated, because two samplers of one
+quantity is two things to reconcile. `/metrics` was captured whole before and after
+and is in the raw JSON.
+
+The body was built by **production's own code** — `l4.interpret_request` and the
+gateway's `_body` — so it cannot drift from what the robot would send;
+`chat_template_kwargs.enable_thinking` is `False`, which is `JsonRequest.thinking`'s
+default. The API key was read from `~/.config/hexapod/speech-box.env` by a
+non-executing parser, never sourced, never printed, never on a command line.

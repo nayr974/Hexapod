@@ -1,0 +1,103 @@
+START 2026-10-03T06:37:14Z
+the speech units, before the first call:
+  tier-b-qwen36-a3b.service: ActiveState=active; BoundBy=tier-b-qwen36-a3b-watchdog.service; RequiredBy=tts-qwen3-vc.service; Requires=basic.target app.slice
+  tier-b-qwen36-a3b-watchdog.service: ActiveState=active; Requires=basic.target app.slice
+  tts-qwen3-vc.service: ActiveState=active; Requires=tier-b-qwen36-a3b.service app.slice basic.target
+  stt-nemo-speech.service: ActiveState=active; Requires=basic.target app.slice
+  stt-second-pass.service: ActiveState=active; Requires=basic.target app.slice
+the 1 Hz record (this box's own, already running): /home/ryan/.local/state/hexapod/1hz
+40 distinct scenes, built by calling SceneTask.compute()
+60 calls planned (20 of them repeats, nonadjacent)
+    0 scene  0     790 ms  kind=unclear  clean=True
+    1 scene  1     955 ms  kind=unclear  clean=True
+    2 scene  2     812 ms  kind=looking_for_something  clean=True
+    3 scene  3     880 ms  kind=unclear  clean=True
+    4 scene  4     859 ms  kind=unclear  clean=True
+    5 scene  5     972 ms  kind=unclear  clean=True
+    6 scene  6     761 ms  kind=unclear  clean=True
+    7 scene  7     592 ms  kind=resting  clean=True
+    8 scene  8     896 ms  kind=looking_for_something  clean=True
+    9 scene  9     752 ms  kind=unclear  clean=True
+   10 scene 10    1210 ms  kind=unclear  clean=True
+   11 scene 11     826 ms  kind=unclear  clean=True
+   12 scene 12     693 ms  kind=unclear  clean=True
+   13 scene 13     617 ms  kind=looking_for_something  clean=True
+   14 scene 14     626 ms  kind=settled_in  clean=True
+   15 scene 15     810 ms  kind=unclear  clean=True
+   16 scene 16     601 ms  kind=resting  clean=True
+   17 scene 17     791 ms  kind=unclear  clean=True
+   18 scene 18    1066 ms  kind=unclear  clean=True
+   19 scene 19     912 ms  kind=unclear  clean=True
+   20 scene 20    1021 ms  kind=unclear  clean=True
+   21 scene  0 (repeat of 0)     789 ms  kind=unclear  clean=True
+   22 scene 21     952 ms  kind=unclear  clean=True
+   23 scene 22     527 ms  kind=resting  clean=True
+   24 scene  2 (repeat of 2)     534 ms  kind=looking_for_something  clean=True
+   25 scene 23     878 ms  kind=unclear  clean=True
+   26 scene 24    1302 ms  kind=unclear  clean=True
+   27 scene  4 (repeat of 4)     919 ms  kind=unclear  clean=True
+   28 scene 25     808 ms  kind=focused_on_something  clean=True
+   29 scene 26     985 ms  kind=looking_for_something  clean=True
+   30 scene  6 (repeat of 6)     963 ms  kind=unclear  clean=True
+   31 scene 27     769 ms  kind=unclear  clean=True
+   32 scene 28    1083 ms  kind=unclear  clean=True
+   33 scene  8 (repeat of 8)    1090 ms  kind=unclear  clean=True
+   34 scene 29     815 ms  kind=unclear  clean=True
+   35 scene 30    1007 ms  kind=unclear  clean=True
+   36 scene 10 (repeat of 10)    1015 ms  kind=unclear  clean=True
+   37 scene 31     664 ms  kind=focused_on_something  clean=True
+   38 scene 32     630 ms  kind=unclear  clean=True
+   39 scene 12 (repeat of 12)     946 ms  kind=unclear  clean=True
+   40 scene 33     743 ms  kind=unclear  clean=True
+   41 scene 34    1111 ms  kind=unclear  clean=False
+   42 scene 14 (repeat of 14)     627 ms  kind=settled_in  clean=True
+   43 scene 35     774 ms  kind=unclear  clean=True
+   44 scene 36     940 ms  kind=unclear  clean=True
+   45 scene 16 (repeat of 16)     863 ms  kind=unclear  clean=True
+   46 scene 37     642 ms  kind=resting  clean=True
+   47 scene 38     768 ms  kind=unclear  clean=True
+   48 scene 18 (repeat of 18)    1131 ms  kind=unclear  clean=True
+   49 scene 39     714 ms  kind=unclear  clean=True
+   50 scene 20 (repeat of 20)    1339 ms  kind=unclear  clean=True
+   51 scene 22 (repeat of 22)     570 ms  kind=unclear  clean=True
+   52 scene 24 (repeat of 24)     880 ms  kind=unclear  clean=True
+   53 scene 26 (repeat of 26)     769 ms  kind=looking_for_something  clean=True
+   54 scene 28 (repeat of 28)    1253 ms  kind=unclear  clean=True
+   55 scene 30 (repeat of 30)     770 ms  kind=unclear  clean=True
+   56 scene 32 (repeat of 32)    1346 ms  kind=unclear  clean=True
+   57 scene 34 (repeat of 34)     980 ms  kind=unclear  clean=True
+   58 scene 36 (repeat of 36)    1086 ms  kind=unclear  clean=True
+   59 scene 38 (repeat of 38)     918 ms  kind=unclear  clean=True
+
+{
+ "calls": 60,
+ "kept": 59,
+ "dropped_contaminated": 1,
+ "errors": 0,
+ "parse_failures": 0,
+ "call_ms": {
+  "p50": 859,
+  "p90": 1131,
+  "max": 1346
+ },
+ "completion_tokens": {
+  "p50": 44,
+  "max": 74
+ },
+ "kinds": {
+  "unclear": 45,
+  "looking_for_something": 6,
+  "resting": 4,
+  "settled_in": 2,
+  "focused_on_something": 2
+ },
+ "duplicate_pairs": 20,
+ "duplicate_agreed": 17,
+ "rule_17_of_20": {
+  "threshold": 17,
+  "observed": 17,
+  "verdict": "CONSUMED"
+ }
+}
+wrote bench/138/interpret.json
+END 2026-10-03T06:38:07Z
