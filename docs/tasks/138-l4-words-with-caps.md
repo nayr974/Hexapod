@@ -134,7 +134,7 @@ never a second spelling.
   otherwise the kind is telemetry (the 135 ruling's shape) and E3 ships with
   the interpretation job writing rows nothing reads, said in the results.
 
-## Ruled 2026-10-03 07:0xZ on Part B's result: the kind is TELEMETRY
+## Ruled 2026-10-03 06:5xZ on Part B's result: the kind is TELEMETRY
 
 The bench (fbebf677; 59 of 60 kept, call_ms p50 859 / p90 1131 / max 1346,
 0 parse failures) passed the pre-registered 17 of 20 by degeneracy: 14 of 17
@@ -175,7 +175,7 @@ rung 1); the same muted (reaches the words job). The telemetry marker on the
 interpretation kind (135's shape) rides this commit. Results 138 s4a's first
 untested rule is then struck, with the sequence test named.
 
-**E3.1 CORRECTED 2026-10-03 07:5xZ (gx10-2's read): the site does not exist.**
+**E3.1 CORRECTED 2026-10-03 07:2xZ (gx10-2's read): the site does not exist.**
 `Gate.decide` has no production caller; `bid.compose` is called only inside
 `bid.py` and `bid.initiate` only from `l4.py`'s INSTEAD route; the one live
 path is C2's answer (`MomentTask._answer_openings` to `Answerer.answer`). The

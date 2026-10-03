@@ -1,6 +1,6 @@
 # Task 139: the initiate path, D2/D3/E3's missing consumer (code and tests on gx10-2; landed by gx10-1)
 
-**Box:** gx10-2 builds; gx10-1 lands. **Written:** 2026-10-03T08:0xZ by the
+**Box:** gx10-2 builds; gx10-1 lands. **Written:** 2026-10-03T07:3xZ by the
 planning session. **Results:** `docs/results/139-initiate-path.md`; raw under
 `bench/139/`. **Why it exists:** on 2026-10-03 gx10-2 found, reading for E3.1's
 site, that `Gate.decide` (`social/moment.py:937`) has no production caller,
