@@ -2868,7 +2868,12 @@ other worker's box; a brief names the box it is for.
   2026-10-03). Checked against the unshifted run before the label was
   believed; fixed by building the fixture in the clock domain its subject
   reads (`_sqlite_now(conn)`), never by an ARTEFACTS entry, which would hide
-  the next real regression inside an expected failure.
+  the next real regression inside an expected failure. Its twin in a CAP,
+  138 Part A: rows aged against `ledger.ts` (the store's clock) under a window
+  from the clock the job was given agree in production and differ by the
+  whole offset under any injected clock, so the cap was UNTESTABLE rather than
+  wrong; a windowed row carries its writer's own stamp and is aged against
+  that.
   And the QUIET form of the literal-stamp trap: a fixture whose two stamps
   sit a year apart (an epoch-float wall clock against a 2026 literal frame
   stamp) makes every age negative, so a staleness test reads fresh at every

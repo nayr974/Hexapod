@@ -92,6 +92,23 @@ never a second spelling.
   test is a control here, not a gate. The carried rule binds only when a key
   is added to a mirrored module.
 
+- **D2's gate learns rungs 4 and 5 in THIS task (reading i, 2026-10-03
+  05:0xZ):** `moment.Gate._refuse`'s `rung_not_built` set widens from 0-3 to
+  0-5, the words job the only performer of 4 and 5, so the agenda's rung-4
+  candidates reach it; shipping a job nothing can choose would be the third
+  reader-less landing of the phase. WITH ONE CARRY-OVER STRUCK: the plan's
+  "mute blocks rungs 4-5" does NOT come in with the widening. RYAN-DECISIONS
+  27 ("muting should not silence speech") and 137's ruling make mute a
+  stop-listening state with D2's 1800 s post-unmute damper and nothing more;
+  a test drives a muted robot with a rung-4 candidate through the gate to the
+  words job. Everything else about 4 and 5 at the gate is the existing
+  machinery at costs 8 and 14.
+- Noted from Part A: the cap ages rows against the job's OWN `ts` (epoch
+  seconds it writes), never `ledger.ts`, which the store stamps from a clock
+  the job was not given; the three invented scene keys were caught by reading
+  the writer's module; the interpretation prompt carries counts and enums
+  built by `l4.py`, never the scene row copied through.
+
 ## Part B: the Tier B bench of the interpretation job (gx10-2, its own box)
 
 - **Question:** what one interpretation call costs on Tier B (call_ms p50,
