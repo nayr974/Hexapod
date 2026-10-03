@@ -90,6 +90,59 @@ touches it. It is behaviour of the author-test harness, pinned because that
 harness's report is read, and covered by `tests/deploy/test_d9d10_records.py`
 inside `make test`.
 
+### LANDING RECIPE: a harness change is not landed until EVERY box has regenerated
+
+**A change to `check_live.py` that moves what it would write is only half
+landed when it is committed.** The records live under
+`bench/model-performance-d9d10/<hostname>/`, and the harness reads and writes
+only under its own hostname (commit `7da5aaf3`) -- so **neither box can
+regenerate the other's record.** Landing is therefore per box, and the sequence
+is:
+
+1. Commit the harness change on one box, with that box's own two records
+   regenerated under `check_live.py --regenerate` in the same change.
+2. **On each other box**, from a checkout that holds the change, run
+   `python3 deploy/model-performance-d9d10/check_live.py --regenerate` and
+   commit the two files it rewrites. Nobody else can do this step for that box.
+   The flag is the only writer, and it prints the keys it moved before it
+   writes them.
+3. Only then is the change landed everywhere.
+
+This was learned the expensive way on 2026-10-03. The new
+`tests/deploy/test_d9d10_records.py` was **green on gx10-1, whose record was
+current, and red on gx10-2, whose record was the older 36-case one** -- two
+failures, 39 differing keys, and a red union receipt for the box that had
+changed nothing. Step 2 had no name and so did not happen.
+
+**THE TEST'S SKIP IS WHAT MAKES A LAGGING BOX VISIBLE RATHER THAN BLOCKED.** A
+record whose case roster is a different size from the one the running harness
+produces is **skipped, not failed**, and the skip **names both counts and the
+command** -- "its `immutable-live-checks.json` has 36 cases, the harness
+running here produces 43 ... `check_live.py --regenerate`". A box at step 1 of
+3 reads as a box at step 1 of 3. It is not red, because it has broken nothing;
+it is not silent either, because a bare skip is indistinguishable from a check
+that never ran. A record **at the same roster size** that still disagrees is
+**red**, which is what the comparison exists for.
+
+### The superseded file is named IN the record, from 2026-10-03
+
+A regenerated record's `regenerated` block carries `note`, `by`, `run`, `at`,
+`box`, the `replaced` list of differing keys -- and, from this date,
+**`superseded_sha256`: the sha256 of the whole file it overwrote, bytes as they
+were on disk.** The key list says *what* moved; the digest says *which file*
+moved, so a reader holding the record and a candidate predecessor can
+`sha256sum` the candidate and match without consulting git. It is `null` only
+for a brand-new record. The digest is taken by `record_gate.compare()` from the
+very bytes it read for the comparison and carried to the writer, so it is the
+bytes that were replaced and not whatever a later re-read would have found.
+
+**Records regenerated BEFORE this change do not carry the key, and name their
+predecessor only in the commit message that replaced them.** gx10-2's two
+records, regenerated at `835ba217`, superseded a 36-case blob identified only
+as commit `3a9ad747` in that message. They are not retrofitted here: a record
+edited to satisfy a later assertion stops being a record, and they are that
+box's to regenerate under step 2 above whenever it next does so.
+
 ## Historical staging proposal — superseded, evidence retained
 
 This is an unapplied patch, not a replacement launcher. The shared gx10-2

@@ -29,6 +29,17 @@ engine argv, container and image ids, binds, case names -- which is what makes
 a disagreement actionable. Lengths, types and names are reported for the
 withheld nodes, which is enough to see that one moved.
 
+WHAT THE PROVENANCE BLOCK NAMES, AND WHY IT NAMES A DIGEST. A regenerated
+record carries the keys that moved AND the sha256 of the bytes it replaced.
+The key list alone made the record depend on its commit message: gx10-2's
+regeneration on 2026-10-03 superseded a 36-case blob whose only identifier was
+the commit (`3a9ad747`) named in the message, so a reader holding the file and
+no git history could not say what it had replaced. A record that needs an
+external document to be read is not self-contained. The digest is of the whole
+previous file, bytes on disk, taken by `compare()` from the very bytes it read
+for the comparison and carried to the writer -- not re-read afterwards, which
+is the window in which a second process could have moved them.
+
 WHY THE PROVENANCE BLOCK IS EXCLUDED FROM THE COMPARISON. It holds a timestamp
 and a run id, so including it would make every default run after a
 regeneration disagree with the record it just wrote -- a check that goes red
@@ -44,6 +55,7 @@ the calendar.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -221,7 +233,8 @@ def serialise(payload: Any) -> str:
 
 
 def provenance(
-    *, run: str, at: str, box: str, moved: list[str], was_absent: bool
+    *, run: str, at: str, box: str, moved: list[str], was_absent: bool,
+    superseded: str | None,
 ) -> dict[str, Any]:
     """The block a regenerated record carries so it is still a record.
 
@@ -230,13 +243,23 @@ def provenance(
     stamp, and the tests pin it instead of racing the calendar. `moved` is the
     PATHS that changed, never their values -- it is derived from
     `Difference.where`, which is already withheld where the path is secret.
+
+    `superseded` is the sha256 of the bytes being replaced, and it goes in
+    ALONGSIDE the key list, not instead of it: the keys say what moved, the
+    digest says which file moved. It is None only for a brand-new record, and
+    it is a REQUIRED keyword for that reason -- a default would let a caller
+    that never computed it write `null` and read as a new file.
     """
     return {
         "note": "REGENERATED RECORD. Written by an explicit "
                 "`check_live.py --regenerate`, which is the only path in this "
                 "package that writes these files. The default run is read-only "
                 "and compares; see record_gate.py. A record that says how it "
-                "was made is still a record.",
+                "was made is still a record. `superseded_sha256` is the sha256 "
+                "of the whole file this one replaced, bytes as they were on "
+                "disk, so a reader holding a candidate predecessor can "
+                "`sha256sum` it and match without consulting git; it is null "
+                "only when there was no previous file.",
         "by": "deploy/model-performance-d9d10/check_live.py --regenerate",
         "run": run,
         "at": at,
@@ -244,6 +267,7 @@ def provenance(
         "replaced": "NEW FILE, no previous record on this box" if was_absent
                     else (f"{len(moved)} differing key(s): " + ", ".join(moved)
                           if moved else "nothing: it agreed with the record it replaced"),
+        "superseded_sha256": superseded,
     }
 
 
@@ -256,12 +280,21 @@ def strip_provenance(document: Any) -> tuple[Any, dict[str, Any] | None]:
 
 
 class Outcome(NamedTuple):
-    """One record's verdict. `state` is AGREES, DISAGREES, ABSENT or UNREADABLE."""
+    """One record's verdict. `state` is AGREES, DISAGREES, ABSENT or UNREADABLE.
+
+    `sha256` is the digest of THE BYTES THIS COMPARISON READ -- the whole file,
+    provenance block included -- or None when there was no file. It is a field
+    rather than something the writer re-derives so that the digest recorded as
+    superseded is of the bytes that were actually compared and replaced, with
+    no second read between the two. It has no default: a caller that forgets it
+    is a TypeError, not a record with a silent null.
+    """
 
     name: str
     state: str
     diffs: list[Difference]
     stamp: dict[str, Any] | None
+    sha256: str | None
 
     @property
     def ok(self) -> bool:
@@ -291,6 +324,11 @@ def compare(path: Path, computed: Any) -> Outcome:
     creates it. So is a file that parses but is not in this package's own
     serialisation, which is the only way a hand-edit to the bytes shows up at
     all once the object compares equal.
+
+    THE SHA256 OF THE BYTES IS TAKEN HERE, from the single `read_bytes()` that
+    feeds the comparison, and returned on the `Outcome`. A regeneration records
+    it as the superseded digest, so what the record names as its predecessor is
+    the bytes that were compared rather than whatever a later re-read found.
     """
     if not path.is_file():
         return Outcome(
@@ -298,8 +336,10 @@ def compare(path: Path, computed: Any) -> Outcome:
             "ABSENT",
             [Difference((), "ABSENT", f"no record at {path}; `--regenerate` writes one")],
             None,
+            None,
         )
     raw = path.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
     try:
         document = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as error:
@@ -308,6 +348,7 @@ def compare(path: Path, computed: Any) -> Outcome:
             "UNREADABLE",
             [Difference((), "UNREADABLE", f"{type(error).__name__} parsing {path}")],
             None,
+            digest,
         )
     substance, stamp = strip_provenance(document)
     diffs = differences(substance, computed)
@@ -321,7 +362,9 @@ def compare(path: Path, computed: Any) -> Outcome:
                 "been reflowed or hand-edited",
             )
         )
-    return Outcome(path.name, "AGREES" if not diffs else "DISAGREES", diffs, stamp)
+    return Outcome(
+        path.name, "AGREES" if not diffs else "DISAGREES", diffs, stamp, digest
+    )
 
 
 def write_record(path: Path, computed: Any, stamp: dict[str, Any]) -> None:
@@ -349,6 +392,11 @@ def gate(
     differences are printed before the write and recorded inside the file, and
     `--regenerate` is a zero exit whatever it found: the operator asked for the
     write, and the differences are the answer, not the failure.
+
+    AND IT SAYS WHICH FILE IT MOVED. The superseded digest handed to
+    `provenance()` is `compare()`'s -- the bytes the comparison read, before
+    `write_record()` overwrites them -- so the two are the same bytes by
+    construction and not by timing.
     """
     outcomes = [compare(path, computed) for path, computed in records]
     lines = [
@@ -369,6 +417,7 @@ def gate(
                     box=box,
                     moved=[d.where for d in outcome.diffs],
                     was_absent=outcome.state == "ABSENT",
+                    superseded=outcome.sha256,
                 ),
             )
             lines.append(f"  {outcome.name}: REGENERATED by run {run}")

@@ -320,9 +320,14 @@ So, from 2026-10-03:
   parsed object compares equal.
 * **`--regenerate` is the only path that writes.** It prints what it is about
   to change before changing it, and stamps each file with a top-level
-  `regenerated` block naming the run id, the UTC time and the key paths it
-  replaced -- so a regenerated record still says on its face how it was made.
-  That one block is excluded from the comparison (it carries a clock reading,
+  `regenerated` block naming the run id, the UTC time, the key paths it
+  replaced and -- from 2026-10-03 -- **`superseded_sha256`, the sha256 of the
+  whole file it overwrote**, bytes as they were on disk, so a regenerated
+  record still says on its face how it was made AND which file it replaced.
+  The key list says what moved, the digest says which file moved; the digest is
+  `null` only for a brand-new record, and records regenerated before that date
+  do not carry the key and name their predecessor only in the commit message
+  that replaced them. That one block is excluded from the comparison (it carries a clock reading,
   and comparing it would make every run after a regeneration disagree for the
   one reason that is not a finding). Commit a regeneration or revert it; do
   not leave one lying in the tree.
