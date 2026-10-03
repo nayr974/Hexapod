@@ -445,3 +445,92 @@ the only way for any caller or test to agree with it is to read the same clock i
 reads. That is why `bench/137/dry_run_0019.py` takes its own `now` from
 `time.time()` and compares RELATIVE remaining life — it runs unshifted, against a
 real database, where the two clocks agree.
+
+## 9. E1.1: the slug-to-roster-key resolver
+
+The gap section 2a reported and PINNED is closed. `mind/people.py` gains the lookup,
+`rituals.agenda_items` uses it, and **the pinned test is flipped**: an arrival item
+is now offered only when the person it is about is present.
+
+### 9a. Why `"id:" + slug` was never the mapping
+
+Two vocabularies, and the reason they cannot be bridged by string arithmetic:
+
+* this package's is `slug(name)` — `rituals.claim` does `person = slug(name)` over
+  the names it is handed, and its seeds say `"person": "ryan"`;
+* the social layer's is the ROSTER KEY, and perception's own writer defines it as
+  `id:<name>` else `anon:<pid>` else `tr:<track_id>`
+  (`perception/people.py:378`, `entity_key`; the `entities` schema comment states
+  the same independently).
+
+**The key carries the label AS WRITTEN and the slug is lowercased with its
+punctuation stripped**, so `"id:" + slug("Ryan")` is `id:ryan` against a row keyed
+`id:Ryan` — wrong on the HAPPY path, before the ambiguous cases are even reached.
+The mapping is the `entities` table and nothing else, which is where `enrolled`
+already reads the same identity signal, so the lookup lives beside it.
+
+### 9b. `roster_key_for` — three outcomes, two of them refusals with distinct names
+
+`people.roster_keys_for(store, name)` returns EVERY key whose person row carries
+that name, because the honest answer is sometimes two; `roster_key_for` narrows it
+to `(key, why)`:
+
+| outcome | `why` | meaning |
+| --- | --- | --- |
+| one key | `""` | the ordinary case |
+| none | `no_roster_key` | nobody enrolled under that name — **not** the same as a ritual about nobody |
+| two or more | `ambiguous_roster_key` | a rekey in flight, or a household sharing a name. **Picking one is the invented join**; "the robot does not know which of you is meant" is the honest act |
+
+Three forms are refused as a name match, each for a reason in the code: a row with
+**no label** has no name, and matching it through `slug(key)` — which would give
+`"anon ff44aa"` — is matching a KEY against a NAME, the invented join in miniature
+inside the function written to refuse it; a **`tr:` key** is a track, excluded here
+rather than relied upon to be absent, because a guard on one path is where the other
+path's bypass goes to die (the 90 `tr:` rows that reached the table through
+`_departed_rows`); and a **tombstoned** name is refused, because `forgotten` is this
+package's "do not build a relationship with this person" and a ritual aimed at them
+would be exactly that.
+
+### 9c. What the ritual's item carries now
+
+`target` when exactly one key resolves. Otherwise `None` **with the reason in
+`meta["target_unresolved"]`** — because an item that silently lost its person is
+indistinguishable from one that never had one, which is the state the pinned test
+existed to stop anybody reading as working.
+
+**`person: "any"` is not a lookup and carries NO reason.** A ritual for whoever
+turns up is not a ritual about somebody called "any": it is unaimed, not unresolved,
+and a census has to count those apart. The two seeds now behave differently from one
+roster — `morning-greeting` (`"person": "ryan"`) resolves to `id:Ryan`, and
+`welcome-back` (`"person": "any"`) stays unaimed and reports no failure.
+
+### 9d. The fixtures, and a helper that had been writing a key perception never writes
+
+Every roster key in these tests is built by **calling `entity_key` on a real
+`Track`**, not typed — a hand-written stub of a writer's type is how one added field
+broke seven test files at once (task 112 C.13), and here a stub would hide the exact
+vocabulary under test. The untidy fixtures the brief asked for are all driven: a
+name with two keys, a name with none, an `anon:` row with no label, plus a `tr:`
+key, a tombstoned name, an empty name and an unreadable roster.
+
+**And `test_mind_people.py`'s own `enrol()` helper was writing `person:<name>`, a
+form perception has never written.** It survived because every reader in that file
+goes through `slug(label or key)` and sees `"ryan"` either way: **an invented key
+form is invisible until something RETURNS the key**, and `roster_key_for` is the
+first thing that does. The helper is rebuilt on the writer in the same commit, and
+all 46 tests in that file pass unchanged either way — which is the evidence that the
+old form was inert for its existing readers rather than an argument that it was fine.
+
+### 9e. Knob-off behaviour unchanged, checked rather than asserted
+
+`agenda_items` is reached only through `agenda.collect` (its `getattr` at
+`agenda.py:517`), and `collect`'s only caller is `tick_agenda`, which is registered
+only when `BRAIN_SOCIAL_SPEECH` is on. So **the resolver runs on no knob-off path**
+and adds no `entities` query to any box today. Established by grepping every caller
+of both functions, not by reasoning about intent.
+
+**Still untested on the robot:** nothing has run with the knob on, so the
+first-sight ritual's targeting is exercised by these tests only. What the arming
+adds is the one thing a test cannot: whether the roster actually holds `id:Ryan`
+when the morning greeting wants it, and how often `no_roster_key` is the answer in
+the first week. Both are countable from the item rows the collect writes.

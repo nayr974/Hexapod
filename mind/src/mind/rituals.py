@@ -42,7 +42,7 @@ from collections.abc import Mapping, Sequence
 from datetime import date as _date
 from typing import Any
 
-from . import agenda
+from . import agenda, people
 from .becoming import (
     FACULTY_TIMEOUT_S,
     call_json,
@@ -552,29 +552,39 @@ def agenda_items(store: StoreLike, *, now: float,
             #: moment.
             continue
         person = str(trigger.get("person") or "any")
+        #: TASK 137 E1.1: THE TARGET IS RESOLVED THROUGH THE ROSTER, not built.
+        #: This faculty's vocabulary is `slug(name)` and the social layer's is the
+        #: roster key, so the two meet at `people.roster_key_for`, which reads the
+        #: `entities` table perception's own writer fills. `"id:" + person` would be
+        #: the invented join: the key carries the label as WRITTEN (`id:Ryan`), and
+        #: a name can have two keys or none.
+        #:
+        #: `person == "any"` is NOT a lookup. A ritual for whoever turns up is not a
+        #: ritual about somebody called "any", so it carries no target and no
+        #: reason -- an unresolved name and an unaimed ritual are different facts and
+        #: a census must be able to tell them apart.
+        if person == "any":
+            target, why_no_target = None, ""
+        else:
+            target, why_no_target = people.roster_key_for(store, person, state=state)
+        meta = {"ritual_id": str(row.get("id") or ""), "person_slug": person,
+                "trigger_kind": kind}
+        if why_no_target:
+            #: THE REASON RIDES IN `meta`, because an item that silently lost its
+            #: person is indistinguishable from one that never had one -- which is
+            #: the state this task's own pinned test existed to stop anybody reading
+            #: as working.
+            meta["target_unresolved"] = why_no_target
         out.append(agenda.Item(
             subject=str(row.get("id") or ""),
             origin="ritual",
-            #: **THE TARGET IS `None`, AND THE PERSON RIDES IN `meta` INSTEAD.**
-            #: This faculty's person vocabulary is `slug(name)` -- `claim` does
-            #: `person = slug(name)` over the names it is given, and the seeds say
-            #: `"person": "ryan"` -- while the social layer's `present` carries
-            #: ROSTER KEYS (`id:Ryan`, `anon:<hex>`). There is no resolver between
-            #: the two anywhere in this repo, and writing `id:` + the slug here
-            #: would be exactly the invented join this repo has paid for. So the
-            #: agenda does not claim to know the key: the item is offered for the
-            #: arrival opening, and `claim` -- which knows this vocabulary and
-            #: receives the real `present` list -- still applies the person rule at
-            #: the raise. Named in results 137 as a mismatch for somebody to
-            #: resolve properly, not papered over here.
-            target=None,
+            target=target,
             #: Both kinds are about somebody arriving, so both ask for the
             #: ARRIVAL opening. `return_after_absence` is the same moment with a
             #: longer gap behind it, which is `selectable`'s reading too.
             best_moment=agenda.MOMENT_ARRIVAL,
             why="ritual",
-            meta={"ritual_id": str(row.get("id") or ""), "person_slug": person,
-                  "trigger_kind": kind},
+            meta=meta,
         ))
     return out
 

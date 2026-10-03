@@ -73,9 +73,38 @@ def ctx(gateway=None, data=None, day: date = DAY) -> Context:
                    gateway=gateway)
 
 
+def roster_key(*, label=None, pid=None, track_id="t1") -> str:
+    """A roster key from perception's own writer, for the state described.
+
+    Built through a real `Track` rather than a stand-in: a hand-written stub of a
+    writer's type is how one added field broke seven test files at once (task 112
+    C.13), and here the stub would be hiding the very vocabulary under test.
+    """
+    from perception.people import STATUS_KNOWN, entity_key
+    from perception.track import Track
+
+    track = Track(track_id=track_id, bbox=(0.0, 0.0, 1.0, 1.0),
+                  first_seen=0.0, last_seen=1.0)
+    if label is not None:
+        track.status, track.label = STATUS_KNOWN, label
+    if pid is not None:
+        track.pid = pid
+    return entity_key(track)
+
+
 def enrol(store, name: str, *, seen: float | None = None) -> None:
-    """A `person` entity, which is the port's `identity_last_seen` key."""
-    store.set("entities", f"person:{name}",
+    """A `person` entity, which is the port's `identity_last_seen` key.
+
+    **THE KEY COMES FROM PERCEPTION'S OWN WRITER** (task 137 E1.1). This helper used
+    to write `person:<name>`, a form perception NEVER writes -- its three are
+    `id:<name>`, `anon:<pid>` and `tr:<track_id>` (`perception/people.py:378`,
+    `entity_key`; the `entities` schema comment says the same). It did not matter to
+    the readers in this file, which all go through `slug(label or key)` and so see
+    "ryan" either way, and that is exactly why it survived: an invented key form is
+    invisible until something RETURNS the key. `people.roster_key_for` does, so the
+    helper is rebuilt on the writer rather than left as a trap for its first reader.
+    """
+    store.set("entities", roster_key(label=name),
               {"kind": "person", "label": name,
                "last_seen": iso(seen if seen is not None else at(13))}, writer="t")
 
@@ -539,3 +568,125 @@ def test_forget_purges_the_archive_only_when_asked(store):
     assert people.load_archive(store)["archive"]["sam"] == [{"text": "x"}]
     people.forget(store, "sam", purge=True)
     assert "sam" not in people.load_archive(store)["archive"]
+
+
+# ============================================== TASK 137 E1.1: the resolver
+#
+# THE TWO PERSON VOCABULARIES MEET HERE, and nowhere else: this package's is
+# `slug(name)` and the social layer's is the roster key. Every key in these tests
+# is built by calling PERCEPTION'S OWN `entity_key`, the function that writes them
+# (`perception/people.py:378`), rather than typed -- because the whole fault this
+# task exists to avoid is a key somebody built by hand.
+#
+# NOTE ON THE `enrol` HELPER ABOVE: it writes the key `person:<name>`, which is a
+# form perception NEVER writes (its three are `id:`, `anon:` and `tr:`). That did
+# not matter to `enrolled`, which only ever reads `slug(label or key)` -- but it
+# matters to a function that RETURNS the key, so these tests do not reuse it.
+
+
+def person_row(store, key: str, *, label: str | None) -> None:
+    """One `entities` person row, through the store API perception itself calls."""
+    payload = {"kind": "person", "last_seen": iso(at(13))}
+    if label is not None:
+        payload["label"] = label
+    store.set("entities", key, payload, writer="perception")
+
+
+def test_the_ROSTER_KEY_FORMS_are_PERCEPTIONS_OWN_and_not_typed_here():
+    """The control for every test below: if `entity_key` changed, these would too.
+
+    `id:<name>` else `anon:<pid>` else `tr:<track_id>`, which the `entities` schema
+    comment states independently ("the key is `id:<name>` once the person is named
+    and `anon:<pid>` only while they are a stranger").
+    """
+    assert roster_key(label="Ryan") == "id:Ryan"
+    assert roster_key(pid="ff44aa") == "anon:ff44aa"
+    assert roster_key(track_id="t9") == "tr:t9"
+
+
+def test_EXACTLY_ONE_KEY_resolves_and_the_reason_is_EMPTY(store):
+    """The ordinary case. The key carries the label AS WRITTEN, which is why
+    `"id:" + slug(name)` would have been wrong even here: it would have produced
+    `id:ryan` against a row keyed `id:Ryan`."""
+    person_row(store, roster_key(label="Ryan"), label="Ryan")
+    key, why = people.roster_key_for(store, "ryan")
+    assert key == "id:Ryan" and why == ""
+    #: And the slug is matched case- and punctuation-insensitively, because that is
+    #: what `slug` does for every other reader of this table.
+    assert people.roster_key_for(store, "RYAN")[0] == "id:Ryan"
+    assert people.roster_key_for(store, "Ryan ")[0] == "id:Ryan"
+
+
+def test_A_NAME_WITH_TWO_KEYS_resolves_to_NOTHING_with_a_reason(store):
+    """**The untidy fixture, and the one the whole task turns on.** `entities.key`
+    is UNIQUE, so `id:Ryan` and `id:ryan` are two rows with one slugged name --
+    which is what a rekey in flight leaves behind, and what a household sharing a
+    name looks like. Picking one would be the invented join with a tidier signature;
+    "the robot does not know which of you is meant" is the honest answer."""
+    person_row(store, "id:Ryan", label="Ryan")
+    person_row(store, "id:ryan", label="ryan")
+    assert people.roster_keys_for(store, "ryan") == ["id:Ryan", "id:ryan"]
+    key, why = people.roster_key_for(store, "ryan")
+    assert key is None and why == "ambiguous_roster_key"
+
+
+def test_A_NAME_WITH_NO_KEY_resolves_to_NOTHING_with_a_DIFFERENT_reason(store):
+    """Two refusals, two names, because a census must tell them apart: a ritual
+    about somebody the roster has never seen is not a ritual about nobody."""
+    person_row(store, roster_key(label="Sam"), label="Sam")
+    key, why = people.roster_key_for(store, "ryan")
+    assert key is None and why == "no_roster_key"
+
+
+def test_an_ANON_KEY_WITH_NO_NAME_is_not_matched_by_a_NAME_lookup(store):
+    """The third untidy fixture. A nameless row has no name, and matching it through
+    `slug(key)` -- which is what `enrolled` does for its own purposes, giving
+    `"anon ff44aa"` -- would be matching a KEY against a NAME: the invented join in
+    miniature, inside the function written to refuse it."""
+    person_row(store, roster_key(pid="ff44aa"), label=None)
+    assert people.roster_keys_for(store, "anon ff44aa") == []
+    assert people.roster_keys_for(store, "anon:ff44aa") == []
+    assert people.roster_key_for(store, "ff44aa") == (None, "no_roster_key")
+    #: And once somebody names that stranger, the NAME resolves -- to the key the
+    #: row actually has, which is still the `anon:` one until perception rekeys it.
+    person_row(store, "anon:ff44aa", label="Sam")
+    assert people.roster_key_for(store, "sam") == ("anon:ff44aa", "")
+
+
+def test_a_TRACK_KEY_is_never_a_person_even_if_something_labelled_it(store):
+    """`tr:` is a track, and `room.py` refuses to persist one as an entity ("a
+    tombstone the minute it is written"). Excluded here rather than relied upon to
+    be absent -- a guard on one path is where the other path's bypass goes to die
+    (the 90 `tr:` rows that reached the table through `_departed_rows`)."""
+    person_row(store, roster_key(track_id="t7"), label="Ryan")
+    assert people.roster_keys_for(store, "ryan") == []
+
+
+def test_a_TOMBSTONED_name_resolves_to_NOTHING(store):
+    """`forgotten` is this package's "do not build a relationship with this person",
+    and a ritual aimed at them would be exactly that. The state is passed in, as
+    `enrolled` takes it, rather than re-read here."""
+    person_row(store, "id:Ryan", label="Ryan")
+    state = {"forgotten": ["Ryan"]}
+    assert people.roster_key_for(store, "ryan", state=state) == (None, "no_roster_key")
+    #: And without the tombstone list it still resolves, so the test above is about
+    #: the tombstone and not about the row.
+    assert people.roster_key_for(store, "ryan")[0] == "id:Ryan"
+
+
+def test_an_EMPTY_NAME_asks_nothing_of_the_roster(store):
+    person_row(store, "id:Ryan", label="Ryan")
+    for empty in ("", None, "   ", "!!!"):
+        assert people.roster_keys_for(store, empty) == [], empty
+
+
+def test_an_UNREADABLE_roster_resolves_to_NOTHING_rather_than_raising(store):
+    """A reading never costs a decision; the caller gets `no_roster_key`, which is
+    the untargeted act, not a crash in a nightly faculty."""
+
+    class _Broken:
+        def query(self, *a, **k):
+            raise RuntimeError("the entities table is gone")
+
+    assert people.roster_keys_for(_Broken(), "ryan") == []
+    assert people.roster_key_for(_Broken(), "ryan") == (None, "no_roster_key")

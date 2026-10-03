@@ -305,6 +305,96 @@ def seen_on(store: StoreLike, target_date: _date, *, tz: str = DEFAULT_TZ) -> se
     return names
 
 
+#: TASK 137 E1.1: THE TWO PERSON VOCABULARIES, AND THE ONE PLACE THEY MEET.
+#:
+#: This package's vocabulary is `slug(name)` -- `rituals.claim` does `person =
+#: slug(name)` over the names it is handed and its seeds say `"person": "ryan"`.
+#: The social layer's (`brain/social/`, 136's gate, every `social` row) is the
+#: ROSTER KEY, which perception's own writer defines as `id:<name>` else
+#: `anon:<pid>` else `tr:<track_id>` (`perception/people.py:378`, `entity_key`,
+#: and the `entities` schema comment says the same: "the key is `id:<name>` once
+#: the person is named and `anon:<pid>` only while they are a stranger").
+#:
+#: **THE MAPPING IS THE `entities` TABLE AND NOTHING ELSE.** `"id:" + slug` is
+#: NOT the mapping and never was: the key carries the label as WRITTEN
+#: (`id:Ryan`), the slug is lowercased with its punctuation stripped, and a name
+#: can have two keys or none. Building the key by hand would be the invented join
+#: this repo has paid for twice -- eleven invented keys, and a suffix join that
+#: read 0 of 521 rows. `enrolled` above already reads this table for the same
+#: identity signal, which is why the lookup lives here beside it.
+#:
+#: Three forms are refused as a NAME match, each for a reason:
+#:   * a row with no `label` has no name, so a name lookup must not reach it --
+#:     matching it through `slug(key)` would be matching a key against a name,
+#:     the invented join in miniature;
+#:   * a `tr:` key is a track and not a person (`room.py` refuses to persist one
+#:     as an entity, "a tombstone the minute it is written"), so it is excluded
+#:     here too rather than relied upon to be absent;
+#:   * a TOMBSTONED name is refused, because `forgotten` is the one list this
+#:     package treats as "do not build a relationship with this person" and a
+#:     ritual targeting them would be exactly that.
+TRACK_KEY_PREFIX = "tr:"
+
+
+def roster_keys_for(store: StoreLike, name: Any, *,
+                    state: Mapping[str, Any] | None = None) -> list[str]:
+    """Every roster key whose person row carries `name`. Sorted, so it is stable.
+
+    Returns a LIST because the honest answer is sometimes two: `entities.key` is
+    unique, so `id:Ryan` and `id:ryan` are two rows with one slugged name, which is
+    what a rekey leaves behind. A function that returned the first would be the
+    "picking the first roster key is the invented join" fault with a tidier
+    signature.
+    """
+    wanted = slug(name)
+    if not wanted:
+        return []
+    found: set[str] = set()
+    try:
+        rows = store.query("entities", where={"kind": "person"}, limit=500)
+    except Exception:  # noqa: BLE001 - a reading never costs a decision
+        log.warning("people: the entities roster could not be read", exc_info=True)
+        return []
+    for row in rows:
+        key = str(row.get("key") or "")
+        label = str(row.get("label") or "")
+        if not key or key.startswith(TRACK_KEY_PREFIX):
+            continue
+        if not label:
+            #: A nameless row (an `anon:` stranger) has no name to match. Its key's
+            #: own slug is NOT a name.
+            continue
+        if slug(label) == wanted:
+            found.add(key)
+    tombstones = {slug(n) for n in ((state or {}).get("forgotten") or ())}
+    if wanted in tombstones:
+        return []
+    return sorted(found)
+
+
+def roster_key_for(store: StoreLike, name: Any, *,
+                   state: Mapping[str, Any] | None = None) -> tuple[str | None, str]:
+    """`(key, why)`: the ONE roster key for `name`, or None and the reason.
+
+    TASK 137 E1.1. `why` is a SLUG and is empty when the key resolved, so a caller
+    can put it on a row and a census can count the three outcomes:
+
+      * `""` -- exactly one key, which is the ordinary case;
+      * `"no_roster_key"` -- nobody present or enrolled under that name. A ritual
+        about a person the roster has never seen is not a ritual about nobody; it
+        is a ritual whose person cannot be addressed yet;
+      * `"ambiguous_roster_key"` -- two or more. **Picking one would be the
+        invented join**, and the two cases it covers are a rekey in flight and a
+        name the household genuinely shares. Both are "the robot does not know
+        which of these two people you mean", and the honest act is the untargeted
+        one.
+    """
+    keys = roster_keys_for(store, name, state=state)
+    if len(keys) == 1:
+        return keys[0], ""
+    return None, "no_roster_key" if not keys else "ambiguous_roster_key"
+
+
 def enrolled(store: StoreLike, state: Mapping[str, Any]) -> set[str]:
     """s7's enrollment gate: the identity keys, minus the tombstones."""
     known: set[str] = set()

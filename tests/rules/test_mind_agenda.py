@@ -466,36 +466,142 @@ def test_RITUALS_offers_its_CONFIRMED_rituals_at_the_ARRIVAL_moment(store):
         assert one.origin == "ritual" and one.value == 9.0
 
 
-def test_a_RITUALS_person_is_a_SLUGGED_NAME_and_is_NOT_joined_to_a_ROSTER_KEY(store):
-    """**TWO PERSON VOCABULARIES, AND NO RESOLVER BETWEEN THEM.** This faculty's is
-    `slug(name)`: `claim` does `person = slug(name)` over the names it is handed,
-    and the seeds say `"person": "ryan"`. The social layer's `present` carries
-    ROSTER KEYS -- `id:Ryan`, `anon:<hex>` -- which is what 136's gate and every
-    `social` row use.
+def roster_key(*, label=None, pid=None, track_id="t1") -> str:
+    """A roster key from PERCEPTION'S OWN writer (`entity_key`), never typed."""
+    from perception.people import STATUS_KNOWN, entity_key
+    from perception.track import Track
 
-    Writing `"id:" + "ryan"` here would be the invented join this repo has paid for
-    (eleven invented keys, and the `tr:` suffix join that read 0 of 521). So the
-    target is None, the slug rides in `meta`, and `claim` -- which knows this
-    vocabulary and gets the real present list -- keeps the person rule at the raise.
+    track = Track(track_id=track_id, bbox=(0.0, 0.0, 1.0, 1.0),
+                  first_seen=0.0, last_seen=1.0)
+    if label is not None:
+        track.status, track.label = STATUS_KNOWN, label
+    if pid is not None:
+        track.pid = pid
+    return entity_key(track)
 
-    THIS TEST PINS THE CURRENT BEHAVIOUR SO NOBODY READS IT AS WORKING: an
-    arrival item from a ritual is offered to the opening regardless of WHO arrived,
-    and the mismatch is named in results 137 for somebody to resolve properly.
-    """
+
+def person_row(store, key: str, *, label: str | None) -> None:
+    store.set("entities", key,
+              {"kind": "person", "label": label} if label is not None
+              else {"kind": "person"}, writer="perception")
+
+
+def confirmed_ritual(store, *, person: str, ident: str = "morning"):
     state = rituals.empty_state(date="2026-10-02")
     state["rituals"] = [rituals.new_ritual(
-        id="morning", title="Morning", status="confirmed",
-        trigger={"kind": "first_presence_in_window", "person": "ryan"})]
+        id=ident, title="Morning", status="confirmed",
+        trigger={"kind": "first_presence_in_window", "person": person})]
     rituals.save(store, state)
+    return state
+
+
+def test_a_RITUALS_TARGET_is_RESOLVED_THROUGH_THE_ROSTER_when_one_key_exists(store):
+    """**TASK 137 E1.1, AND THIS TEST IS THE FLIP OF THE ONE THAT PINNED THE GAP.**
+
+    Until E1.1 this file asserted the consequence of having no resolver: a ritual's
+    item carried `target=None` and was offered at an arrival REGARDLESS of who
+    arrived. That assertion existed so nobody would read the gap as working, and it
+    is now wrong on purpose -- the item carries the roster key, and the key comes
+    from `people.roster_key_for` reading the `entities` table perception's own
+    writer fills.
+
+    `"id:" + slug(person)` would still be wrong here and that is the point: the
+    trigger says `"ryan"` and the key is `id:Ryan`, so the join has to go through
+    the row.
+    """
+    person_row(store, roster_key(label="Ryan"), label="Ryan")
+    confirmed_ritual(store, person="ryan")
+
+    one = rituals.agenda_items(store, now=BASE, tz=TZ)[0]
+    assert one.target == "id:Ryan"
+    assert one.meta["person_slug"] == "ryan"
+    assert "target_unresolved" not in one.meta
+
+    #: AND THE CONSEQUENCE THE OLD TEST PINNED IS GONE: the item is now offered at
+    #: an arrival only when the person it is about is present.
+    state = agenda.empty_state()
+    agenda.add(state, one, now=BASE)
+    kwargs = dict(now=BASE, moment=agenda.MOMENT_ARRIVAL, tz=TZ)
+    assert [r["subject"] for r in agenda.due(state, present=["id:Ryan"], **kwargs)] == [
+        "morning"]
+    assert agenda.due(state, present=["id:Sam"], **kwargs) == []
+    assert agenda.due(state, present=[], **kwargs) == []
+
+
+def test_TWO_KEYS_FOR_ONE_NAME_leaves_the_item_UNTARGETED_with_the_REASON(store):
+    """The untidy fixture at the agenda's end. Two rows, one slugged name -- a rekey
+    in flight, or a household sharing a name. The item is offered to the arrival
+    opening untargeted, which is the old behaviour, but it now says WHY in `meta`:
+    an item that silently lost its person is indistinguishable from one that never
+    had one, and that is exactly what the pinned test was guarding against."""
+    person_row(store, "id:Ryan", label="Ryan")
+    person_row(store, "id:ryan", label="ryan")
+    confirmed_ritual(store, person="ryan")
+
     one = rituals.agenda_items(store, now=BASE, tz=TZ)[0]
     assert one.target is None
-    assert one.meta["person_slug"] == "ryan"
-    #: And so it is due at an arrival whoever is present -- stated, not implied.
-    agenda_state = agenda.empty_state()
-    agenda.add(agenda_state, one, now=BASE)
-    due = agenda.due(agenda_state, now=BASE, moment=agenda.MOMENT_ARRIVAL,
-                     present=["id:Sam"], tz=TZ)
-    assert [r["subject"] for r in due] == ["morning"]
+    assert one.meta["target_unresolved"] == "ambiguous_roster_key"
+
+
+def test_A_NAME_THE_ROSTER_HAS_NEVER_SEEN_says_so_differently(store):
+    """Two refusals, two reasons: a ritual about somebody unseen is not a ritual
+    about nobody, and a census has to be able to count them apart."""
+    confirmed_ritual(store, person="ryan")
+    one = rituals.agenda_items(store, now=BASE, tz=TZ)[0]
+    assert one.target is None
+    assert one.meta["target_unresolved"] == "no_roster_key"
+
+
+def test_PERSON_ANY_is_NOT_A_LOOKUP_and_carries_NO_reason(store):
+    """A ritual for whoever turns up is not a ritual about somebody called "any".
+    It has no target and NO `target_unresolved`, because nothing failed to resolve
+    -- the distinction between "unaimed" and "unresolved" is the one this field
+    exists to keep."""
+    person_row(store, roster_key(label="Ryan"), label="Ryan")
+    confirmed_ritual(store, person="any", ident="back again")
+
+    one = rituals.agenda_items(store, now=BASE, tz=TZ)[0]
+    assert one.target is None
+    assert "target_unresolved" not in one.meta
+    #: And it is still offered at an arrival whoever is present, which for an
+    #: unaimed ritual is correct rather than a gap.
+    state = agenda.empty_state()
+    agenda.add(state, one, now=BASE)
+    assert [r["subject"] for r in agenda.due(
+        state, now=BASE, moment=agenda.MOMENT_ARRIVAL, present=["id:Sam"], tz=TZ)] == [
+        "back again"]
+
+
+def test_an_ANON_STRANGER_is_not_matched_by_a_rituals_NAME(store):
+    """The nameless row's key slug (`"anon ff44aa"`) is not a name, so a ritual
+    about "ryan" does not find it -- and neither would a ritual about "anon ff44aa",
+    which is the lookup refusing to match a key against a name."""
+    person_row(store, roster_key(pid="ff44aa"), label=None)
+    confirmed_ritual(store, person="ryan")
+    one = rituals.agenda_items(store, now=BASE, tz=TZ)[0]
+    assert one.target is None and one.meta["target_unresolved"] == "no_roster_key"
+
+
+def test_the_SEEDED_morning_greeting_resolves_once_RYAN_is_on_the_roster(store):
+    """The case the whole gap was about, end to end: `rituals.SEEDS`' morning
+    greeting says `"person": "ryan"` and is born `confirmed`, so a fresh robot with
+    Ryan on its roster now puts a TARGETED item on the agenda -- which is what
+    `collect` will produce on the first fire with the knob on."""
+    person_row(store, roster_key(label="Ryan"), label="Ryan")
+    items = {i.subject: i for i in rituals.agenda_items(store, now=BASE, tz=TZ)}
+    #: THE RITUAL'S OWN ID, unslugged: `Item.subject` carries what the faculty
+    #: wrote and only `as_row` slugs it (`morning-greeting` -> `morning greeting`),
+    #: which is a distinction worth having in one test rather than discovering in
+    #: a reader.
+    assert sorted(items) == ["morning-greeting", "welcome-back"]
+    morning = items["morning-greeting"]
+    assert morning.target == "id:Ryan"
+    assert "target_unresolved" not in morning.meta
+    assert morning.as_row(now=BASE)["subject"] == "morning greeting"
+    #: `welcome-back` is `person: "any"`, so it stays unaimed and says nothing about
+    #: a failure -- both seeds behaving differently, from one roster.
+    assert items["welcome-back"].target is None
+    assert "target_unresolved" not in items["welcome-back"].meta
 
 
 def test_RITUALS_items_carry_the_ID_and_never_the_TITLE_or_the_PROMPT(store):
