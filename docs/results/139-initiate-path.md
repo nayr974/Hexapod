@@ -476,6 +476,49 @@ CLAUDE.md records against gx10-1's 19:3xZ event, and the cause was a `grep -c` p
 from the FIRST command of a chain that I read as the second's verdict. Stopped by task id
 after a census found both; census 0 before the audit and before the receipt.
 
+### 7g. 139.2's receipt, and the first NVRM control reading
+
+**`gates1392`**, 15:02:54Z to 15:49:19Z, HEAD `d93accf5`, tree
+`b592f8c45db29091243a0a0022664f3b357bafb4`, **four exits 0** — lint 0; test 0 with **7659
+passed**, 24 skipped, 2 deselected, 1 xfailed; test-orders 0 across three orders each 7659;
+test-clock 0 with the 5 known artefacts at +30/+180/+400. 0 dirty lines either side, census 0
+at the start, the unit's cgroup outside the terminal scope. Raw:
+`bench/139/gates1392-receipt.txt`. Pushed at 15:49:48Z as **`ea4650dc`**, verified by
+`merge-base --is-ancestor` after the push.
+
+7659 against 7630 is 139.2's 25 new tests plus gx10-1's 4 from `cdfae6f9`. **One receipt, not
+three:** `cdfae6f9` removed `test_quiet_gate.py`'s two prose reads, so CLAUDE.md and the
+handoff stopped being code paths, and this union's read-dependency check returned ZERO for
+the first time today — the first push of the day that needed no reasoning about its union.
+
+**THE NVRM CONTROL, adopted from gx10-1's template and now in this box's receipt**:
+`nvrm-before 0`, `nvrm-window-start 2026-10-03T15:02:54Z`, `nvrm-in-window 0` over the whole
+47 minutes, `gpu 0 %, 11.13 W` at the end. This box serves no engine, so a zero here is the
+expected reading and the instrument's value is comparative: gx10-1's 12-line
+`NV_ERR_NO_MEMORY` burst at 14:30:38Z sits beside a zero taken on the same model of box with
+the same kernel and no engine. A burst count argued from two incidents is an argument;
+bounded per receipt on both boxes it is a rate, and this is the first row of it.
+
+**The offer-side cost question is CLOSED on gx10-1's real-store figures, and I did not spend
+box time re-measuring it.** I had flagged `_initiate`'s uncapped `queued + fresh` with a
+ledger query per targeted candidate as urgent at 207 open curiosities. Measured on that box's
+990 MB / 1,038,046-row ledger: **0.048 ms per refractory read, 10.4 ms for 207 candidates at
+one opening**, cheap because `ledger.id` is `INTEGER PRIMARY KEY`, so `order by id desc limit
+40` is a 40-row walk of the rowid and the table's size does not enter. The denominator is per
+OPENING, not per tick — five openings in the scene's first real hour — so ~52 ms of query
+time an hour, three orders of magnitude from mattering. Their bound, stated: the figure
+touches `length(json)` rather than materialising the text, because `ledger.json` is
+text-bearing. A synthetic 207 on this box would have been a worse instrument than real rows,
+so the planned measurement was dropped rather than run for completeness.
+
+**139.2b is ruled and is the next commit** (before 139.3): the pressure dict bounded by the
+same eight half-lives as the stamps, so every want in a rotation of any size climbs;
+`PRESSURE_KEYS_CAP` gone; the only count left a **1,024 safety ceiling that logs a WARNING
+row carrying the dict's size and oldest age and never trims silently** — silence being the
+whole fault of the 32-cap. At the realistic rotation the row is 207 keys ≈ 9 KB and at the
+ceiling ≈ 46 KB, and the 0.05 floor already drops a decayed value at ~2,220 s, so the 2,400 s
+bound agrees with the floor rather than fighting it.
+
 ### 7e. The receipt, and three of them for one unchanged tree
 
 **`gates1391c`** is the one 139.1 stands on: 13:13:15Z to 13:59:42Z, HEAD `6c009d44`, tree
