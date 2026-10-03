@@ -2231,6 +2231,28 @@ other worker's box; a brief names the box it is for.
   under the current; the path is a parameter with both boxes' spellings named;
   OPERATIONAL.md carries the dated correction; the pins re-freeze LAST and the
   verifier test gates them; a third commit in the same union receipt.
+  LANDED 2026-10-03 (7da5aaf3, gx10-1): the plan CARRIES its baseline
+  (`gmu_baseline`, read back by `compare_candidate`, so `boot_actor.py`, which
+  loads a plan from disk and cannot know what was reviewed when, needed no
+  change), a plan written before the key existed is REFUSED ("predates the
+  dated baseline table; recapture"), never defaulted, and the table
+  `GMU_BASELINES = {'2026-10-02': '0.700', '2026-09-22': '0.753'}` refuses
+  anything outside it. check_live exited 0 on gx10-1 for the first time:
+  `PASS-WITH-1-NOT-RUN`, because this box's recipe checkout holds the five
+  generators and NONE of the nine pristine originals or `ple_offload/`, so
+  the identical-SHA256 generation claim OPERATIONAL.md rests on cannot be
+  reproduced here however invoked; recorded "not run" with the nine paths,
+  never manufactured (a comparison against inputs invented on this box
+  compares something else); replicating the checkout is a named task. AND A
+  TOOL WRITES UNDER ITS OWN HOSTNAME, never a sibling's directory: the
+  harness wrote its report into `bench/.../gx10-2/`, nulling generator
+  hashes this box cannot reproduce, caught and reverted by `git checkout --`
+  in the same minute (diff against 8feeb924 zero lines), the third one-box
+  assumption in that file in one night (the path, the originals, the write
+  target); reports go to `bench/.../<hostname>/` and a sibling's directory
+  is read, never written. A committed fixture is published content: the live
+  argv fixture was checked for Env, Config, HostConfig and Mounts as absent
+  KEYS, not by a substring regex, whose two hits were flag names.
   `check_live.py` is offline fixtures with a FakeDocker and proves nothing
   about a boot. `0.753` in `live_plan.py:89` is a baseline-drift tripwire,
   not a parameter; the reviewed delta is where a change goes. And
