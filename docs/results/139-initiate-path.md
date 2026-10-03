@@ -360,6 +360,41 @@ at which `act_p > floor`.
    reported as **passing by degeneracy** and recommended against, because the table would
    then be measuring the gain rather than the integration.
 
+**EVERY DAMPER BESIDE THE STEADY STATE** (asked for before the bench, and the enumeration
+found something). `Gate._dampers` (`moment.py:1281-1304`) applies **two** of design section
+7's six. The other four are computed in `mind/gate.py:136-176` for the MIND LOOP and are not
+read by the social path at all: `grep -rn 'TOLD_SILENT|W_QUIET|W_RECENCY|W_RESTING'
+brain/src/brain/social/` returns **nothing**.
+
+| section 7's damper | magnitude in code | applied by the social gate? | can pressure (8.66) outlast it? | what else stops the act |
+|---|---|---|---|---|
+| post-unmute / muted, 1800 s | `POST_UNMUTE_DAMPER = 10.0` (`moment.py:1173`) | **yes** | **no**, 10.0 > 8.66 at steady state and the steady state is an asymptote | and rungs 4-5 need `BRAIN_SOCIAL_SPEECH` |
+| conversing 20 | `gate_math.W_CONVERSING = 20.0` | **yes**, while speaking | **no**, 20.0 > 8.66 | doubly covered: `_refuse` returns `speaking` BEFORE the cost test, and `_initiate` returns `[]` while speaking |
+| rest 22 x depth | `W_RESTING = 22.0` | **no** | **yes** below depth 0.394 (6.6 at depth 0.3) | COVERED BY HARD GATES: `_refuse` returns `resting` at ANY depth > 0, `_initiate` returns `[]` at `rest_factor() <= 0`, and D2's gain clamp zeroes the gain at depth > 0 |
+| told_silent 26, 600 s half-life | `W_TOLD_SILENT = 26.0`, `TOLD_SILENT_HL_S = 600.0`, floor 0.1 | **no** | moot while absent; if applied, 26 decays under 8.66 after about **952 s** | **NOTHING in the social path.** A FINDING, below |
+| quiet hours 8 on rungs >= 2 | `W_QUIET = 22.0` (the mind loop's) | **no** | n/a | by ruling, not by damper: RYAN-DECISIONS 26.2, "night is energy, not a gate" (design 3.4) -- night reaches this gate through the rest scalar, which is the row above |
+| recency 40, 600 s | `W_RECENCY = 40.0`, `ACT_RECOVER_S = 600.0` | **no** | n/a | covered by different mechanisms the social gate does have: `REFRACTORY_S` 60 s per (person, rung) BY QUERY, and one `welcome` draw per (person, rung, episode) |
+
+**THE FINDING: a person who has said "not now" does not damp the initiate path at all.**
+`TOLD_SILENT_RE` and its 26-unit damper live in the mind loop, and the social gate the robot
+would initiate through has never read them. Pressure does not need to outlast told_silent
+because told_silent is not there -- which is worse than a damper pressure could erode, and it
+is a fact about the path as built TODAY, before 139.2 changes anything. It is not in 139.2's
+scope (the ruling was pressure, values and costs untouched) and it is not mine to decide:
+recorded here, and the arming brief needs it, because "the robot kept bidding after I told it
+to be quiet" is the shape of complaint it predicts. Named beside it, a smaller one: section
+7's quiet-hours figure is 8 and the mind loop's constant is 22 -- not a contradiction in one
+consumer, because the social gate applies neither, but the next reader to wire quiet hours
+into this path has two numbers to choose between and should be sent to RYAN-DECISIONS first.
+
+**So clause 3 of the reading rule reads:** pressure alone never outlasts the dampers the
+social gate APPLIES (post-unmute 10, conversing 20; both above the 8.66 steady state, which
+is an asymptote never reached), and every section 7 damper it can outlast is either covered
+by a named hard gate (rest, three ways) or is not applied at all and is recorded above as a
+finding. **It is a TEST, not a paragraph** (section 7b's lesson): the test asserts the set of
+dampers `_dampers` can return, each one's magnitude against the steady state, and the hard
+gates that cover rest -- so wiring a new damper in without re-deriving this table goes red.
+
 **What will also be asserted, not timed:** an obligation (30.0) is admitted on the first
 tick at every gain, unchanged by pressure; a pre-139.2 moment row reloads intact with
 `pressure` absent reading 0 and openness, held and episodes all preserved; the pressure dict
