@@ -2689,6 +2689,16 @@ other worker's box; a brief names the box it is for.
   976), a gap stated rather than smoothed; and a "clean" is not written while
   any error line is unaccounted for (63 of 126 were, until the nvtiff half
   was named).
+  And the clock sweep's `--tb=no -q` discards the assertion message of a
+  genuine clock-sensitive red (a `== 1` on a keyframe count that could be 0 or
+  2, unknowable from the log; task 135 Part B's receipt, 2026-10-03), so the
+  sweep runs with `--tb=line`; and a clock red is classified against clean
+  origin/main at the same offset before it is attributed to the change under
+  receipt, because the first worktree clock gate that was not void by
+  construction will surface latent reds that are nobody's change. And an
+  arm that already PASSED may be re-run as a PRECAUTION (an overlap that
+  cannot be excluded), recorded as such and distinct from the failure-rule
+  re-run, which is spent once per receipt and reserved for a red arm.
   verdict line is the instrument for that log. And a `-q --tb=no` log
   names only FAILURES, so a test's name absent from it is the absence of a
   failure, never of a run: on 2026-10-01 a grep of the three clock logs for
