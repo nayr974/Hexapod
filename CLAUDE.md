@@ -2216,6 +2216,21 @@ other worker's box; a brief names the box it is for.
   carries its own 0.753 as historical, the pins re-frozen, its own commit
   with the four gates. A deploy that changes an engine's argv moves the
   tooling's baseline in the same push (the argv-sweep rule's tooling half).
+  CORRECTED 2026-10-03: `check_live.py` carries no 0.753 (grep 0); the value
+  lives in six tracked bench records (`mtp0-baseline.txt` three times, the
+  harness's fixture argv at `:140`), which are RECORDS and are never edited to
+  satisfy a present assertion. And `check_live.py` HAD NEVER RUN ON gx10-1:
+  `:25` hardcodes `/home/ryan/repos/...` (lowercase, gx10-2's spelling) and
+  dies at `:50` with FileNotFoundError before a fixture is built, exit 1 before
+  and after the baseline move, so OPERATIONAL.md:218-225's evidence base was
+  another box's. RULED: a frozen argv is replayed under the baseline it was
+  FROZEN UNDER, never under the moving reviewed one: `make_plan` takes the
+  baseline as a parameter (the current reviewed one the default, the
+  2026-09-22 qualification's 0.753 in a dated historical table), the
+  historical fixture replays under its own and a recorded 41-token live shape
+  under the current; the path is a parameter with both boxes' spellings named;
+  OPERATIONAL.md carries the dated correction; the pins re-freeze LAST and the
+  verifier test gates them; a third commit in the same union receipt.
   `check_live.py` is offline fixtures with a FakeDocker and proves nothing
   about a boot. `0.753` in `live_plan.py:89` is a baseline-drift tripwire,
   not a parameter; the reviewed delta is where a change goes. And
@@ -2244,6 +2259,14 @@ other worker's box; a brief names the box it is for.
   reviewed engine change on its next run (the argv-sweep rule: the committed
   file is the one that runs). Until that commit lands,
   `deploy/qwen38-mia-recreate.sh` is not run.
+- A `file:line` NOT READ IN THIS HOUR IS A GUESS, NOT A CITATION: seven
+  citations in one brief on 2026-10-03 did not reproduce (a stale origin
+  hash, a value in the wrong file, four line numbers off by one to three, a
+  section number), every one re-emitted from memory rather than re-read,
+  two of them the planning session's and relayed unchecked (gx10-1, its own
+  census of its brief). A citation in a brief is read in the hour it is
+  written, or it carries "verify this"; and a ruling is checked against the
+  file it names before it is relayed, like the claim it is.
 - A `file:line` FROM AN AGENT'S REPORT IS READ BEFORE IT BECOMES AN
   INSTRUCTION: on 2026-10-02 a brief told an agent to "fix
   check_live.py:375's `--max-num-seqs == 8`", and :375 is the mutation half
