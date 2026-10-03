@@ -1521,6 +1521,17 @@ other worker's box; a brief names the box it is for.
   caught by the dry run's printed plan, neither by a test. The archive
   copy precedes the write; an invariant that refuses the plan is part
   of the repair, not of the review.
+  And a column's CHECK constraint is read before a writer admits a new value:
+  `turns.source` is constrained to NULL, 'voice', 'web' or 'overheard' (three
+  values, not the two the plan named), so E2's `source="social"` needed
+  migration 0020, found by an IntegrityError in a test rather than by reading
+  the schema first (task 137, gx10-2, 2026-10-03). And a REBUILD migration
+  copies the LIVE column set, never the original migration's: `turns` gained
+  four columns (speech_outcome, spoken_ms, chunks, source_proposal_run) and
+  two indexes after 0002, and a rebuild on 0002's eleven columns would have
+  destroyed every speech outcome and proposal attribution with nothing
+  failing at the time; the test drives the rebuild on a database holding such
+  a row and asserts the VALUES back, not the shape.
   And a migration's dry run removes the BOOKKEEPING ROW as well as the
   schema it rolls back: on 2026-09-26 a pre-migration table was rebuilt at
   19 columns with `state.schema_version` set back, but `applied_version`

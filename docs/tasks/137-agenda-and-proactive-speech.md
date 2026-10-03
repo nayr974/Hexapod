@@ -73,6 +73,32 @@ caps.
   `"Ryan" if role == "user"` are the two sites that today would render the
   robot's directive as his, both fixed and both tested through the writer.
 
+## Rulings 2026-10-03 00:31Z (gx10-2's report at the gates)
+
+- **Migration 0020 is part of E2** (the `turns.source` CHECK constraint admits
+  'social'; a full `turns` rebuild on 0002's method copying the LIVE column
+  set). gx10-1 measures its cost on a `VACUUM INTO` copy of the live store
+  before the landing unless the table is empty by then; the landing restart's
+  outage carries it.
+- **The person-vocabulary mismatch is a named gap, not papered over:** a
+  ritual's person is `slug(name)` ("ryan") and the social layer's `present`
+  carries roster keys (`id:Ryan`, `anon:<hex>`); no resolver exists. Ruled: a
+  ritual's items carry `target=None` with the slug in `meta`, the consequence
+  PINNED by a test (an arrival item is offered regardless of who arrived), and
+  the resolver is its own small task (E1.1): a lookup through the persons
+  store's own name-to-key mapping (`people.py`'s identity resolution, read
+  from the writer), never `"id:" + slug`. Until E1.1 lands the first-sight
+  ritual's targeting is untested on the robot and the arming's measure says so.
+- **`agenda.collect` gets its job in this task,** registered under
+  `BRAIN_SOCIAL_SPEECH` with the knob-off arm tested as the no-op (the D2
+  pattern); dead storage with no reader is the reader-with-no-writer fault from
+  the other side (becoming's `intentions` field, declared `consumed_by
+  ("goals",)` with no module ever registered under it, is the precedent gx10-2
+  found: the agenda is its first consumer).
+- The double route (a loom/reverie arm at rung 2 through curiosity and at rung
+  4 through the agenda) is watched at the arming, joined by the curiosity key
+  in the item's meta, not resolved now.
+
 ## Rules carried
 
 Fixtures by calling the writers; sequences not predicates; each new check
