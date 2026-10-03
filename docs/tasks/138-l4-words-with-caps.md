@@ -175,6 +175,18 @@ rung 1); the same muted (reaches the words job). The telemetry marker on the
 interpretation kind (135's shape) rides this commit. Results 138 s4a's first
 untested rule is then struck, with the sequence test named.
 
+**E3.1 CORRECTED 2026-10-03 07:5xZ (gx10-2's read): the site does not exist.**
+`Gate.decide` has no production caller; `bid.compose` is called only inside
+`bid.py` and `bid.initiate` only from `l4.py`'s INSTEAD route; the one live
+path is C2's answer (`MomentTask._answer_openings` to `Answerer.answer`). The
+initiate path was never built. RULED (c): E3.1 is the HAND-OFF FUNCTION only,
+`social/perform` (a `Gate.decide` dict routed: rungs 0-3 to `bid.initiate`, 4
+and 5 to `l4.words`, `speech_off` with the knob off, the `social.act` row with
+the words job's id and `delivered` from the run's terminal), the four sequence
+tests driving it directly, the telemetry marker riding it; results 138 s4a's
+rule is NARROWED (the hand-off exists and is tested; nothing yet produces a
+decision), never struck. The initiate path itself is brief 139.
+
 ## Measure at the arming (gx10-1, later, not this task)
 
 L4 calls per hour per job against its cap; `stay_silent` share; lower-rung

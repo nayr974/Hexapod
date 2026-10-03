@@ -2346,6 +2346,18 @@ other worker's box; a brief names the box it is for.
   offers 0-3) is exactly where a wrong number waits through a green receipt,
   so a table carried "although nothing can reach them" is pinned by a test
   against the ruling's figures the day it is written.
+- A PLAN'S DEPENDENCY ARROW IS NOT A WIRING: phases D and E shipped the gate
+  (`Gate.decide`), the acts (`bid.initiate`) and the words (`l4.words`) each
+  green behind its knob, and on 2026-10-03 gx10-2 found `Gate.decide` has NO
+  production caller (tests and the simulated hour only), `bid.initiate` is
+  called only from `l4.py`'s INSTEAD route, and the only live path is C2's
+  ANSWER (`MomentTask._answer_openings`): the robot as built can only respond,
+  and the initiate path (candidates drained, held, put to the gate at an
+  opening, the decision performed) was never anybody's item. Found by reading
+  for a caller before building a one-line hand-off the brief had called "one
+  site". The consumer of every decision a phase produces is a NAMED item in a
+  brief, and a landing's results name who calls each new entry point in
+  production, or the entry point is recorded unreachable.
 - A `file:line` NOT READ IN THIS HOUR IS A GUESS, NOT A CITATION: seven
   citations in one brief on 2026-10-03 did not reproduce (a stale origin
   hash, a value in the wrong file, four line numbers off by one to three, a
