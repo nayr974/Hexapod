@@ -347,13 +347,15 @@
 # -> --memory 96g.  gx10-1's MemTotal (127,535,208 kB = 121.63 GiB) is
 # gx10-2's (121.63), so start.sh will write 0.753 / 96g here too; the
 # transform REFUSES anything else rather than serve a different budget.
-# *** DATED 2026-10-03: AND THAT REFUSAL IS NOW THE PROBLEM.  The LIVE engine
-# has been at --gpu-memory-utilization 0.700 since the 2026-10-02 cutover
-# (docs/results/130-phase-a-arming.md s5.1/s5.3); start.sh still derives
-# 0.753 from MemTotal, so a re-run of this script would recreate the engine
-# at 0.753 and undo that reviewed change.  --memory 96g is unaffected: it is
-# the host-RAM cgroup cap, independent of vLLM's device share.  Read the
-# dated block above GMU_SERVED before running this script at all. ***
+# *** DATED 2026-10-03: THAT REFUSAL IS NOW LOAD-BEARING, AND IT WILL FIRE.
+# The LIVE engine has been at --gpu-memory-utilization 0.700 since the
+# 2026-10-02 cutover (docs/results/130-phase-a-arming.md s5.1/s5.3/s5.4), and
+# GMU_SERVED now carries 0.700 to match it.  start.sh still derives 0.753 from
+# MemTotal, so a real run REFUSES at :913-914 instead of recreating the engine
+# at 0.753 and undoing the reviewed change.  That is deliberate and
+# fail-closed, NOT a breakage -- the derivation-side change is deferred.
+# --memory 96g is unaffected: it is the host-RAM cgroup cap, independent of
+# vLLM's device share.  Read the dated block above GMU_SERVED first. ***
 # *** bench/58/gx10-2/B-launch-command.sh SAYS 0.786 / 100g. *** It was
 # committed at b08531bf "before the boot proves anything", at
 # HOST_RESERVE_GIB=26 -- attempts 1 and 2 -- and was never refreshed when
@@ -577,57 +579,83 @@ BIND_ADDR=127.0.0.1                                       # D1
 HOST_PORT=18300                                           # D1
 SERVED=qwen3.8-flash-next                                 # D2
 # ---------------------------------------------------------------------
-# DATED 2026-10-03.  THE LIVE ENGINE IS AT --gpu-memory-utilization 0.700,
-# NOT THE 0.753 BELOW.  Cutover 2026-10-02 20:54:57Z -> 21:05:11Z; the
-# reviewed single-flag delta is recorded in docs/results/130-phase-a-arming.md
-# s5.1 (:589-606) and PROVED against the live container read-only in s5.3
-# (:736-775: "live argv tokens 41  plan Cmd tokens 41  TOKENS CHANGED: 1",
-# "[7] '0.753' -> '0.700'").  Reason, per s5.1:589-591: replay subprocesses
-# segfaulted acquiring a CUDA primary context while the kernel logged NVRM
-# NV_ERR_NO_MEMORY from kgrctxAllocMainCtxBuffer -- "correlated 7 events for
-# 7" -- i.e. a second CUDA context on this box is refused beside an engine
-# reserving 0.753, which the engine's own log shows holding ~16 GiB of device
-# headroom it does not use.
+# DATED 2026-10-03.  GMU_SERVED IS 0.700, THE LIVE ENGINE'S REVIEWED VALUE.
+# Moved from 0.753 this date by ruling, so that this file cannot be the thing
+# that undoes the reviewed change.  Cutover 2026-10-02 20:54:57Z -> 21:05:11Z;
+# the single-flag delta is recorded in docs/results/130-phase-a-arming.md s5.1
+# (:589-606) and was PROVED against the live container read-only, before any
+# boot, in s5.3 (:736-775: "live argv tokens 41  plan Cmd tokens 41  TOKENS
+# CHANGED: 1", "[7] '0.753' -> '0.700'").  Cause, per s5.1:589-591: replay
+# subprocesses segfaulted acquiring a CUDA primary context while the kernel
+# logged NVRM NV_ERR_NO_MEMORY from kgrctxAllocMainCtxBuffer -- "correlated 7
+# events for 7" -- i.e. a second CUDA context on this box is refused beside an
+# engine reserving 0.753, which the engine's own log shows holding ~16 GiB of
+# device headroom it does not use.  The kernel counts are in s5.4 (:806-810),
+# each with its journalctl query: 166 NVRM lines over 13 DISTINCT MINUTES in
+# the 21 h before the cutover, 4 lines in 1 minute in the 3 h after, 0 since.
+# (s5.4 records an arm-by-arm table and NO ratio, because no ratio re-derives
+# -- it strikes "7 of 8 arms" at :816.  Do not quote a ratio.)
 #
-# MEM_SERVED STAYS 96g, DELIBERATELY, AND IS NO LONGER DERIVED FROM GMU.
+# MEM_SERVED STAYS 96g, DELIBERATELY, AND IS NOT DERIVED FROM GMU.
 # --memory caps the CONTAINER'S HOST-RAM CGROUP; --gpu-memory-utilization is
 # vLLM's share of the UNIFIED DEVICE POOL.  They are independent, so freeing
 # device headroom does not tighten the cap (results 130 s5.1:600-602, s5.3
 # :773-775, which also records live Memory = 103079215104 = 96 GiB exactly,
 # asserted as a HostConfig invariant by live_plan.py:157).  The
-# "int(0.753 x 121.63 + HOST_SLACK_GIB 5)" on MEM_SERVED below is kept ONLY
-# as the PROVENANCE of where the number 96g came from.  IT IS NO LONGER THE
-# DERIVATION.  Do not recompute 96g from GMU_SERVED.
+# "int(0.753 x 121.63 + HOST_SLACK_GIB 5)" on MEM_SERVED below is kept ONLY as
+# the PROVENANCE of where the number 96g came from.  IT IS NOT THE DERIVATION:
+# 96g was computed from the OLD 0.753 and is kept unchanged; it is NOT
+# recomputed from 0.700.  Do not recompute it from GMU_SERVED at all.
 #
-# THE PAIR IS ENFORCED, so the two cannot be changed independently: :884-886
-# checks --gpu-memory-utilization against GMU_SERVED and :887-888 checks
+# THE PAIR IS ENFORCED, so the two cannot be changed independently: :912-914
+# checks --gpu-memory-utilization against GMU_SERVED and :915-916 checks
 # --memory against MEM_SERVED, both via `fail`, which in a real run (MODE
-# real => PF_REPORT=0, :824-825) is `exit 3` at :827.
+# real => PF_REPORT=0, :852-853) is `exit 3` at :855.
 #
-# FINDING, 2026-10-03, AND THE REASON GMU_SERVED IS *NOT* MOVED HERE:
+# READ THIS BEFORE YOU RUN THE SCRIPT AND FIND IT REFUSING:
 # GMU_SERVED IS A GATE, NOT A SOURCE.  This script never writes
 # --gpu-memory-utilization.  transform() has no case branch for it, so the
-# value start.sh wrote is copied through verbatim at :729 (docker-side) and
-# :749 (engine-side), and GMU_SERVED's ONLY use anywhere in this file is the
-# comparison at :884-886.  start.sh derives the flag from this box's MemTotal
-# and HOST_RESERVE_GIB (start.sh:458-487, described in the header at :343-362
-# and predicted again at :1208), which on gx10-1 yields 0.753.
+# value start.sh wrote is copied through verbatim at :757 (docker-side) and
+# :777 (engine-side), and GMU_SERVED's ONLY use anywhere in this file is the
+# comparison at :912-914.  start.sh derives the flag from this box's MemTotal
+# and HOST_RESERVE_GIB (start.sh:458-487, described in the header at :343-364
+# and predicted again at :1236), which on gx10-1 yields 0.753.  Therefore:
+#   (a) SETTING THIS TO 0.700 DOES NOT MAKE THIS SCRIPT SERVE 0.700.  A real
+#       run now REFUSES: :913-914 `fail`s on start.sh's derived 0.753 and
+#       exits 3 before any container is created.
+#   (b) THAT REFUSAL IS THE INTENT -- FAIL-CLOSED.  Left at 0.753, this file
+#       would have silently recreated the engine at 0.753 on its next run and
+#       undone the reviewed change, because the committed file is the one that
+#       runs.  A loud refusal is strictly better than a silent regression.
+#   (c) THE DERIVATION-SIDE CHANGE IS DEFERRED until the mia path is next
+#       needed.  Serving 0.700 from here means changing HOST_RESERVE_GIB or
+#       start.sh itself, and start.sh lives in the READ-ONLY clone
+#       ~/Repos/qwen3.8-Flash-DGX.  That is an engine decision and is not
+#       made in this file.
 #
-# Consequences, both true at once:
-#   (a) RE-RUNNING THIS SCRIPT WOULD RECREATE THE ENGINE AT 0.753 AND UNDO
-#       THE REVIEWED 0.700 CHANGE.  The regression path is real -- but it
-#       runs start.sh -> argv, NOT GMU_SERVED -> argv.
-#   (b) Therefore setting GMU_SERVED=0.700 would NOT serve 0.700; it would
-#       make :885-886 `fail` on start.sh's 0.753 and abort the run.  It
-#       converts a silent regression into a loud refusal and nothing more.
-# Serving 0.700 needs a change on the start.sh/derivation side, which is an
-# engine decision and is NOT made here.  Escalated, not fixed.
+# AND THIS SCRIPT NO LONGER RECREATES THE LIVE ENGINE.
+# deploy/model-performance-d9d10/live_plan.py is the REVIEWED path and where a
+# delta goes; it is what performed the 0.700 cutover.  Its :89 `fixed` baseline
+# carried the PRE-cutover 0.753, checked at :90-91 by
+# need(args[flag(args, name)] == value, 'baseline drift at ' + name), so it
+# refused to capture the live 0.700 engine -- "baseline drift at
+# --gpu-memory-utilization".  The ruling of 2026-10-03 moves that baseline to
+# 0.700 in turn, in its own commit with its own gates, immediately after this
+# one.  Nothing here edits live_plan.py.
+#   Recorded because it is the LESSON, not the bug: A TRIPWIRE HAS A
+# DIRECTION.  :89 was a drift tripwire and never a parameter, and it correctly
+# refused an engine that no longer matched the baseline it had been given.  The
+# repair is to move the tooling's baseline in the SAME push as the argv -- the
+# tooling half of the argv-sweep rule -- and never to silence the tripwire.
 # ---------------------------------------------------------------------
-GMU_SERVED=0.753          # gx10-2 attempt 3, gpu_worker.py:919 (C-engine-lines-attempt3.txt).
-                          # NOT the live value since 2026-10-02: live is 0.700.  See above.
+GMU_SERVED=0.700          # the reviewed value, live since 2026-10-02.  This is the
+                          # ENFORCED GATE, not the source of the argv -- see above.
+                          # Provenance of the old 0.753: gx10-2 attempt 3,
+                          # gpu_worker.py:919 (C-engine-lines-attempt3.txt).
 MEM_SERVED=96g            # PROVENANCE ONLY, not a derivation (2026-10-03):
-                          # int(0.753 x 121.63 + HOST_SLACK_GIB 5).  96g is the
-                          # host-RAM cgroup cap and is independent of GMU.
+                          # int(0.753 x 121.63 + HOST_SLACK_GIB 5), from the OLD
+                          # 0.753.  Kept unchanged, NOT recomputed from 0.700; 96g
+                          # is the host-RAM cgroup cap, independent of GMU.
 
 D4_LOG_REQUESTS="${D4_LOG_REQUESTS:-1}"
 D5_PRIORITY="${D5_PRIORITY:-1}"
@@ -882,10 +910,10 @@ invariants() {
     case "$v" in *'"method":"mtp"'*'"num_speculative_tokens":3'*) ok "--speculative-config $v (MTP 3 as shipped)" ;; *) fail "--speculative-config '$v' (MTP 3 served)" ;; esac
   fi
   v="$(flag_val --gpu-memory-utilization engine || true)"
-  [ "$v" = "$GMU_SERVED" ] && ok "--gpu-memory-utilization $v (= gx10-2 attempt 3)" \
-    || fail "--gpu-memory-utilization '$v', not the $GMU_SERVED that SERVED (HOST_RESERVE_GIB 30).  0.786 is attempts 1-2 at 26."
+  [ "$v" = "$GMU_SERVED" ] && ok "--gpu-memory-utilization $v (= the reviewed 0.700; results 130 s5.1/s5.3)" \
+    || fail "--gpu-memory-utilization '$v' is not the reviewed $GMU_SERVED.  start.sh derives 0.753 on this box from MemTotal + HOST_RESERVE_GIB 30, so THIS REFUSAL IS EXPECTED and is the point -- read the dated block above GMU_SERVED.  0.786 is attempts 1-2 at 26."
   v="$(flag_val --memory docker || true)"
-  [ "$v" = "$MEM_SERVED" ] && ok "--memory $v (= gx10-2 attempt 3)" || fail "--memory '$v', not the $MEM_SERVED that served"
+  [ "$v" = "$MEM_SERVED" ] && ok "--memory $v (host-RAM cgroup cap, independent of GMU)" || fail "--memory '$v', not the $MEM_SERVED that served"
   has_pair -e HF_HUB_OFFLINE=1                               && ok "-e HF_HUB_OFFLINE=1" || fail "HF_HUB_OFFLINE=1 missing"
   has_pair -e HF_HOME=/root/.cache/huggingface               && ok "-e HF_HOME=/root/.cache/huggingface" || fail "HF_HOME missing"
   has_pair -v "$HF_CACHE:/root/.cache/huggingface"           && ok "-v $HF_CACHE:/root/.cache/huggingface" || fail "HF cache mount missing"
@@ -1182,9 +1210,9 @@ if [ "$WRITTEN_FILE" != "$GX2_CMD" ]; then
   # the same diff against what gx10-2 committed, for the record
   _W=("${WRITTEN[@]}"); parse_written "$GX2_CMD"
   if [ "$MTP_TOKENS" = 0 ]; then
-    print_diff "gx10-2's B-launch-command.sh (expected extra lines: staging paths, 0.786/100g -> 0.753/96g, D8's -e, and D7: --speculative-config gone, capture [4,8,12,16] -> [1,2,3,4])"
+    print_diff "gx10-2's B-launch-command.sh (expected extra lines: staging paths, 0.786/100g -> 0.700/96g, D8's -e, and D7: --speculative-config gone, capture [4,8,12,16] -> [1,2,3,4])"
   else
-    print_diff "gx10-2's B-launch-command.sh (expected extra lines: staging paths, 0.786/100g -> 0.753/96g, and D8's -e, see header)"
+    print_diff "gx10-2's B-launch-command.sh (expected extra lines: staging paths, 0.786/100g -> 0.700/96g, and D8's -e, see header)"
   fi
   WRITTEN=("${_W[@]}")
 fi
@@ -1425,8 +1453,8 @@ LOGFILE="$BENCH_DIR/B-first-boot-$TS.log"
 
 # ---------------------------------------------------------------------
 # 2026-10-03 -- WHY $LOGFILE IS AN ALLOWLISTED EXTRACT AND NOT A FILTER.
-# D4_LOG_REQUESTS defaults to 1 (:632) and that becomes --enable-log-requests
-# (:738), so `docker logs "$NAME"` CAN CARRY REQUEST BODIES -- Ryan's words.
+# D4_LOG_REQUESTS defaults to 1 (:660) and that becomes --enable-log-requests
+# (:766), so `docker logs "$NAME"` CAN CARRY REQUEST BODIES -- Ryan's words.
 # $LOGFILE is under $REPO_DIR and we commit it.  So the FULL log now lands
 # OUTSIDE the repo at $FULLLOG, and $LOGFILE gets an ALLOWLIST extract.
 # An allowlist, not a denylist: a denylist of "request-ish" lines fails OPEN on
@@ -1435,7 +1463,7 @@ LOGFILE="$BENCH_DIR/B-first-boot-$TS.log"
 # until the redaction helper exists, no hand-rolled filter reads a
 # text-bearing source.)
 #   GROUP A is mid-line engine phrases: every pattern THE READS need -- the
-#   grep -E at :1510 and the block-size sed at :1512 -- plus $START_LINE and
+#   grep -E at :1538 and the block-size sed at :1540 -- plus $START_LINE and
 #   the 'KV cache is needed' refusal the watch polls for.
 #   GROUP B is failure shapes ANCHORED to the start of a line (after the
 #   engine's "(Component pid=N) " prefix).  The anchor is the whole point: a
