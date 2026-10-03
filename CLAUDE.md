@@ -2324,6 +2324,19 @@ other worker's box; a brief names the box it is for.
   nothing and a grep pointed at the wrong thing both print nothing; only one
   reports the right denominator, so the denominator is printed and compared
   before the verdict is read.
+- NAMING A DISCREPANCY IS NOT RESOLVING IT, AND IS THE WRONG MOVE WHEN RYAN
+  ALREADY HAS: `RUNG_COST` carried rungs 4 and 5 at 12 and 20 (design 3.6's
+  table) with a comment that named the disagreement with design section 7
+  and even wrote the right answer down ("12/20 moving TO 8/14") before
+  shipping the other one; RYAN-DECISIONS 26's action ("Warm: ... rungs 4-5
+  cost 8 and 14", 2026-09-30) had resolved it three days before the comment
+  was written (task 136, found by gx10-2 on 2026-10-03 when the planning
+  session's own "cautious" was corrected to his "Warm"). Two design
+  statements that disagree are checked against RYAN-DECISIONS before either is
+  called open; and a constant NO TEST CAN REACH (rungs 4-5 under a bench that
+  offers 0-3) is exactly where a wrong number waits through a green receipt,
+  so a table carried "although nothing can reach them" is pinned by a test
+  against the ruling's figures the day it is written.
 - A `file:line` NOT READ IN THIS HOUR IS A GUESS, NOT A CITATION: seven
   citations in one brief on 2026-10-03 did not reproduce (a stale origin
   hash, a value in the wrong file, four line numbers off by one to three, a
