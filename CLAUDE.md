@@ -2667,6 +2667,19 @@ other worker's box; a brief names the box it is for.
   ten-turn arm and task 28's Part E both lived only in chat for a day).
 - Briefs are self-contained: paths, versions, expected values with their
   source, and what "done" means.
+- A ZERO IS READ AGAINST ITS BASE RATE BEFORE IT IS CALLED EVIDENCE: on
+  2026-10-03 four 48-minute receipt windows with zero NVRM lines were published
+  as "the 0.700 change is partial with a bursty residual rather than a rate",
+  and the box's own base rate, read afterwards, was 7 bursts in 19.83 h
+  (0.353/h; 810 lines all-time, 806 NV_ERR_NO_MEMORY, 24 that day), so
+  P(one window empty) = 0.754 and P(all four empty) = 0.323: four zeros had a
+  one-in-three chance whatever the receipts did, UNTESTED by the power rule;
+  and "the single 12-line burst at 14:30:38Z" was the one burst looked at, of
+  seven. The other box's `nvrm-before` was 0 by construction (`--since` bounded
+  at now). The per-receipt NVRM row stays as the REPLAY ARM'S DETECTOR (the
+  re-run rule) and is not evidence about the engine; the engine question is
+  events per hour against the all-day base, per box, never pooled across
+  boxes in different regimes (gx10-2: 73 all-time, none since 2026-09-25).
 - An arm's n is set before the run by the effect it must be able to see
   against its control, never by a round number, and a negative from an
   arm that could not have confirmed is written as untested, not
