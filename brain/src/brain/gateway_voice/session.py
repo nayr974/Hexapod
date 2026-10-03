@@ -84,7 +84,6 @@ from ..turn import why  # noqa: F401
 from ..turn.clock import Clock
 from ..turn.committed import COMMITS
 from ..turn.heard import HEARD, Speaking
-from ..turn.played import PLAYED
 from . import protocol, second_pass
 from .anchors import ANCHORS
 from .config import VoiceConfig
@@ -4285,16 +4284,23 @@ class VoiceSession:
                     # `pcm_bytes` above is what this socket SENT at 24 kHz;
                     # this is what arrived from the microphone at 16 kHz.
                     mic=self.ingest.snapshot(),
-                    # TASK 135 PART B: what the Pi's DEVICE played for this
-                    # reply, beside `pcm_seconds`, which is what this socket
-                    # SENT. Read for THIS reply's run and never for the
-                    # session: `PLAYED.peek` answers for the run id or answers
-                    # `None`, so a reply whose report has not arrived cannot
-                    # be handed the previous reply's figure -- the silent,
-                    # cumulative failure `speech_end_registry` was written
-                    # about. `run_id` is None on a turn that had no run, and
-                    # `peek` answers `None` for that too.
-                    played_ms_pi=PLAYED.peek(run_id),
+                    # TASK 135 PART B's `played_ms_pi` WAS READ HERE AND IS
+                    # GONE (2026-10-03). The read was correct and the instant
+                    # was not: the Pi's `speaker_report` lands 1.5-2.0 s AFTER
+                    # this row is written, because the body reports once the
+                    # device has drained and this row is written when the
+                    # gateway stops sending. Measured on the live store:
+                    # `r97fd202e8351` row 11:10:07.288Z against frame
+                    # 11:10:08.821Z, `r844afa20cea4` row 11:13:58.256Z against
+                    # frame 11:14:00.211Z; `played_ms_pi` was non-null on 0 of
+                    # 12 `turn_marks` rows since the 04:42:22Z restart. So
+                    # `PLAYED.peek(run_id)` here answered `None` on EVERY
+                    # reply, not on an exceptional one, and the field was a
+                    # column that could never be filled. What reached the room
+                    # is read off the `body.speaker` row instead -- written
+                    # after the drain, keyed by `run_id`, 12 of 12 complete
+                    # over the same window -- and the console joins the two by
+                    # `run_id` (`console/mind_views.py:_played_by_run`).
                 )
                 written = self.ledger(row)
                 # `marks.store_marks_sink` hands back `ledger.id`; a test's

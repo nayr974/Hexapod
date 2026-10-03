@@ -92,6 +92,8 @@ from ..row_keys import (
     BODY_POSE_EVENT,
     BODY_POSE_STATE_KEY,
     BODY_SPEAKER_EVENT,
+    BODY_SPEAKER_PLAYED_S,
+    BODY_SPEAKER_SAMPLES_OUT,
     BODY_TOUCH_EVENT,
     EVENT,
     POSE_MOVING,
@@ -355,8 +357,16 @@ class BodyTelemetry:
             # `brain/body/v2.py:_number_or_none` keeps `None` rather than
             # coercing to 0: a row that said 0 here would say the reply was
             # inaudible.
-            "samples_out": data.get("samples_out"),
-            "played_s": data.get("played_s"),
+            #: THROUGH THE CONSTANTS SINCE 2026-10-03, because the row now
+            #: has a reader in another module: the console's speech page
+            #: takes `played_s` off this row and joins it to a turn by
+            #: `run_id` (`console/mind_views.py:_played_by_run`), this being
+            #: the only row where the figure is reliably present -- it is
+            #: written after the device drained, where `turn_marks` is written
+            #: 1.5-2.0 s before the report arrives. A reader and a writer
+            #: across a module boundary share the key as one constant.
+            BODY_SPEAKER_SAMPLES_OUT: data.get("samples_out"),
+            BODY_SPEAKER_PLAYED_S: data.get("played_s"),
         })
 
     def sensors(self, data: dict[str, Any], *, session_id: str = "") -> None:

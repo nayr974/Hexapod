@@ -17,16 +17,29 @@ body 0.8.7 puts on every speech row including an aborted one
 (`body/src/body/frames.py:513-514`, `:543`). This module is where that number
 waits between the socket that receives it and the rows that carry it.
 
-WHY A REGISTRY AND NOT AN ARGUMENT. The three objects involved are three
+WHY A REGISTRY AND NOT AN ARGUMENT. The two objects involved are two
 different sockets on the deployed topology: `speaker_report` arrives on the
-BODY socket (`brain/body/server.py` -> `body/telemetry.py:speaker_report`),
-the abort row is written by the run engine, and the `turn_marks` row by the
-voice session. None of them holds either of the others, and this is the shape
-the tree already uses four times for exactly this problem --
-`turn/heard.HEARD`, `turn/committed.COMMITS`,
+BODY socket (`brain/body/server.py` -> `body/telemetry.py:speaker_report`) and
+the `run_aborted` row is written by the run engine. Neither holds the other,
+and this is the shape the tree already uses four times for exactly this
+problem -- `turn/heard.HEARD`, `turn/committed.COMMITS`,
 `gateway_voice/speech_end_registry.SPEECH_ENDS` and
 `mind_loop/speech_outcome.RECORDER`: one process-wide registry, one slot per
 key, written by whoever saw the fact.
+
+THE `turn_marks` READER IS GONE (2026-10-03), AND WITH IT THE ONLY READER ON
+THE NORMAL PATH. `gateway_voice/session.py` read this registry when it wrote
+the per-reply `turn_marks` row, and that row is written **1.5 to 2.0 s before**
+the `speaker_report` the registry waits for: the body reports once the device
+has drained, the gateway writes when it stops sending. `peek` there answered
+`None` on every reply, not on an exceptional one -- non-null on 0 of 12
+`turn_marks` rows since the 04:42:22Z restart, `r97fd202e8351`'s row at
+11:10:07.288Z against its frame at 11:10:08.821Z. So the only rows that read
+this registry are the two `run_aborted` sites in `turn/engine.py`, and the
+console reads what reached the room off the `body.speaker` row instead
+(`console/mind_views.py:_played_by_run`), joined by `run_id`. **The abort
+ordering is argued and unmeasured:** 0 `run_aborted` rows carry the field
+all-time, because no run has aborted since it landed.
 
 KEYED BY `run_id`, WHICH IS WHY IT CANNOT LIE BY A NEAR MISS. A per-session
 slot would hand a reply the previous reply's playback figure whenever the
@@ -70,9 +83,12 @@ from typing import Any
 
 log = logging.getLogger(__name__)
 
-#: How many runs' figures are kept. A turn writes at most two rows that read
-#: this (`turn_marks` and, on an abort, `run_aborted`) and both are written
-#: within seconds of the report, so the depth is slack and not a window. 512
+#: How many runs' figures are kept. A turn writes at most one row that reads
+#: this (`run_aborted`, on an abort) and it is written within seconds of the
+#: report when it is written at all, so the depth is slack and not a window.
+#: It is deliberately NOT cut to match that single reader: the console joins
+#: the `body.speaker` row for the normal path and a future reader on a row
+#: written after the drain is the obvious place this field goes next. 512
 #: is three days of Ryan's heaviest measured hour (187 turns in 26 minutes,
 #: results 30 Part B.3) at the rate a single conversation sustains, and it is
 #: an object count rather than a time bound so nothing here reads a clock.
@@ -146,11 +162,14 @@ class PlayedRegistry:
     def peek(self, run_id: Any) -> float | None:
         """This run's figure in milliseconds, or `None`.
 
-        NOT `take`: a run writes more than one row that carries the field (the
-        `turn_marks` row on every reply, `run_aborted` on an aborted one) and
-        each of them reports the same playback. Clearing on the first would
-        make the second read `None` and say "not measured" about a run that
-        was measured -- `speech_end_registry.peek`'s rule, for its reason.
+        NOT `take`, although only `run_aborted` reads it since 2026-10-03.
+        Two sites write that row -- `_record_aborted` for an aborted run and
+        `_drop_queued` for a turn that aged out of the slot -- and a reader
+        that consumed the slot would make any second reading of the same run
+        say "not measured" about a run that was measured. A read that mutates
+        is also the wrong shape for a figure the body may report before OR
+        after the row that wants it: `speech_end_registry.peek`'s rule, for
+        its reason.
         """
         if not run_id:
             return None

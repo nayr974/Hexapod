@@ -413,6 +413,22 @@ def build_aborted_row(
     where `cleared_samples` reads 0 exactly as it does for an abort at the
     first word (`body/src/body/frames.py:513-517` says so at the emitter) and
     `played_ms_pi` reads the full length.
+
+    **THIS ROW IS THE ONLY CARRIER, AND THE PATH IS UNMEASURED (2026-10-03).**
+    Task 135 Part B put the field on `turn_marks` as well. That half was
+    removed: `turn_marks` is written when the gateway stops sending and the
+    `speaker_report` lands 1.5 to 2.0 s later, so the key was non-null on 0 of
+    12 rows since the 04:42:22Z restart and structurally could not be
+    otherwise. The ordering HERE is genuinely different -- the untidy case has
+    its report already in hand -- but that is an argument from the writers and
+    **not a measurement: 0 `run_aborted` rows carry the key, all-time**,
+    because no run has aborted since it landed. The first abort is the
+    measurement. Until one happens, a reader of this field must treat its
+    absence over a window as "no abort was recorded with it", not as evidence
+    about playback, and nothing here claims the path works.
+    `tests/rules/test_played_ms_pi.py::
+    test_the_abort_row_is_the_only_carrier_and_the_path_is_unmeasured` is where
+    that stands written as a check rather than a comment.
     """
     row: dict[str, Any] = {
         "event": ABORTED_EVENT,

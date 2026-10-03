@@ -71,7 +71,6 @@ from ..row_keys import (
     MARKS_STREAMING_CHARS,
     MARKS_STT_SOURCE,
     MARKS_TEXTS_DIFFER,
-    PLAYED_MS_PI,
     TURN_MARKS_EVENT,
 )
 
@@ -329,7 +328,6 @@ def build_turn_marks_row(
     heard: Mapping[str, Any] | None = None,
     speech_end_key: float | str | None = None,
     stt_source: Mapping[str, Any] | None = None,
-    played_ms_pi: float | None = None,
 ) -> dict[str, Any]:
     """The `json` payload of one `turn_marks` row. Pure, so the test is cheap.
 
@@ -337,15 +335,19 @@ def build_turn_marks_row(
     are what turns a monotonic mark into the wall-clock `anchor_ts` that joins
     this row to the robot's journal.
 
-    `played_ms_pi` (task 135 Part B) is the Pi's own `played_s` for this
-    reply's run, in milliseconds, and it belongs on THIS row because this is
-    the row that already carries `pcm_seconds` -- what the gateway SENT.
-    Sent against played, side by side, is the pair results 118 8.5 could not
-    make: the figure it published as "reached the room" was `cleared_samples`,
-    a DISCARD counter, subtracted from the synthesis length. **`None` is not
-    zero**: a reply whose `speaker_report` never arrived has not been
-    measured, and the caller passes `turn/played.PLAYED.peek(run_id)`, which
-    answers for the run or answers `None`.
+    `played_ms_pi` IS NOT ON THIS ROW, AND THE REASON IS AN ORDERING
+    (2026-10-03). Task 135 Part B put it here, beside `pcm_seconds`, because
+    sent-against-played on one row is the pair results 118 8.5 could not make.
+    It never once carried a figure: this row is written when the gateway stops
+    sending, and the Pi's `speaker_report` -- the only measurement of what the
+    device was given -- lands **1.5 to 2.0 s later**, after the device has
+    drained. `PLAYED.peek(run_id)` at this instant therefore answered `None`
+    on every reply rather than on an exceptional one (non-null on 0 of 12 rows
+    since the 04:42:22Z restart; `r97fd202e8351` row 11:10:07.288Z against
+    frame 11:10:08.821Z). The field is kept only on `run_aborted`, where the
+    ordering genuinely differs, and the pair is made by JOINING this row's
+    `pcm_seconds` to the `body.speaker` row's `played_s` on `run_id` -- which
+    is what `console/mind_views.py:_played_by_run` does.
     """
     present = {name: float(marks[name]) for name in MARK_NAMES if name in marks}
     # TASK 95 (2026-09-25): `first_heard` IS NEVER AN ANCHOR, INCLUDING THE
@@ -399,14 +401,6 @@ def build_turn_marks_row(
         "pcm_bytes": int(pcm_bytes),
         "pcm_seconds": round(pcm_bytes / (2.0 * sample_rate), 3) if sample_rate else None,
         "sample_rate": int(sample_rate),
-        # TASK 135 PART B: THE OTHER END OF `pcm_seconds`. That number is what
-        # the gateway handed the socket at 24 kHz -- "what the Pi could have
-        # played" -- and this one is what the Pi's DEVICE was given, measured
-        # on the Pi against its own rate. Present on every row and `None`
-        # whenever the body reported no playback for this run, for the reason
-        # `MARKS_MIC` is: a key that appears and disappears makes every reader
-        # write a branch, and a 0 here would say the reply was inaudible.
-        PLAYED_MS_PI: None if played_ms_pi is None else round(float(played_ms_pi), 1),
         # TASK 39 PART E: THE OTHER DIRECTION, ON THE SAME ROW. The three keys
         # above are the SPEAKER -- "the PCM seconds sent to the Pi ... which is
         # what the Pi could have played" (ruling 4) -- at the TTS engine's

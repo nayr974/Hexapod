@@ -4957,8 +4957,18 @@ class RunEngine:
             # run, keyed on the run id and never on the session, so an abort
             # whose `speaker_report` has not landed reads `None` instead of
             # the previous reply's figure. The untidy case this exists for --
-            # an abort after the audio finished -- has its report already in
-            # hand here, which is the case `speaking_audio_ms` read as 0.
+            # an abort after the audio finished -- should have its report
+            # already in hand here, which is the case `speaking_audio_ms` read
+            # as 0, and that ordering is why the field survived here when the
+            # `turn_marks` half was removed on 2026-10-03 (it was non-null on
+            # 0 of 12 rows, the report landing 1.5-2.0 s after the row).
+            #
+            # **UNMEASURED.** "Should" is the honest word: 0 `run_aborted`
+            # rows carry this key, all-time, because no run has aborted since
+            # it landed. The ordering is argued from the writers and has not
+            # been seen once. The first abort after a drained reply is the
+            # measurement; what reached the room on the NORMAL path is read
+            # off `body.speaker` instead (`console/mind_views.py`).
             played_ms_pi=PLAYED.peek(run.run_id),
         )
         why.write_row(self.store, row, writer=self.writer)

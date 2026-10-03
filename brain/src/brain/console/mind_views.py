@@ -31,12 +31,15 @@ from typing import Any
 
 from ..mind_loop.presence import WAKE_EVENT
 from ..row_keys import (
+    BODY_SPEAKER_EVENT,
+    BODY_SPEAKER_PLAYED_S,
     PLAYED_MS_PI,
     SPEECH_CHUNKS,
     SPEECH_OUTCOME,
     SPEECH_SPOKEN_MS,
 )
 from ..turn import why as _why
+from ..turn.played import played_ms as _played_ms
 
 log = logging.getLogger("brain.console.mind")
 
@@ -69,15 +72,38 @@ _OUTCOMES = ("spoken", "cut", "cancelled", "silent")
 #: (`brain/turn/why.py`).
 NULL_RUN_SOURCE = _why.LEDGER_SOURCE
 NULL_RUN_EVENT = _why.NULL_RUN_EVENT
-#: TASK 135 PART B. The two events of that same source that carry
-#: `played_ms_pi`: the per-reply summary and the abort. Imported, never
-#: re-spelled, for `NULL_RUN_EVENT`'s reason.
-PLAYED_EVENTS = (_why.TURN_MARKS_EVENT, _why.ABORTED_EVENT)
+#: TASK 135 PART B, RE-SEAMED 2026-10-03. Which events of `source='gateway'`
+#: carry a playback figure this page can use.
+#:
+#: **`body.speaker` IS THE SOURCE NOW, NOT `turn_marks`.** The field was on
+#: the per-reply `turn_marks` row and that row is written when the gateway
+#: stops sending -- 1.5 to 2.0 s BEFORE the Pi's `speaker_report` lands, since
+#: the body reports once the device has drained. It was non-null on 0 of 12
+#: rows since the 04:42:22Z restart, and this page's column was blank for
+#: every reply. `body.speaker` is written FROM that report, after the drain,
+#: and carries `run_id`: 12 of 12 complete over the same window.
+#:
+#: `run_aborted` stays in the pair because it is the one row that still
+#: carries `played_ms_pi` and the one case `body.speaker` can miss -- the
+#: store write that raises while the registry holds the figure. It has never
+#: carried the key live (0 rows, all-time), so in practice every figure on
+#: this page comes from the first event.
+#:
+#: Both names imported and never re-spelled, for `NULL_RUN_EVENT`'s reason.
+PLAYED_EVENTS = (BODY_SPEAKER_EVENT, _why.ABORTED_EVENT)
 #: How many of that day's `source='gateway'` rows the speech page reads. The
-#: source also carries `turn_marks`, `decode_pacing`, `tool_loop`, `recall`
-#: and `run_aborted`, and the day is narrowed in SQL (`ts LIKE '<day>%'`, the
+#: source also carries `turn_marks`, `decode_pacing`, `tool_loop`, `recall`,
+#: `run_aborted` and every `body.*` telemetry row (the body's sink wears the
+#: same source), and the day is narrowed in SQL (`ts LIKE '<day>%'`, the
 #: store's ISO-8601 stamp) rather than in Python, so this is a guard against a
 #: page becoming a log viewer and not a window.
+#:
+#: **IT IS A GUARD AND NOT A WINDOW, AND THIS CAP IS SHARED (2026-10-03).**
+#: `body.pose` alone wrote 518 rows in one present hour, so a busy day can
+#: reach 8,000 before the day is spent and the oldest rows of it would fall
+#: off the read -- the same risk the cap always carried, now shared by the
+#: playback join as well as the null-run entries. If a day's column ever goes
+#: blank for its earliest replies, this number is the first thing to read.
 NULL_RUN_LIMIT = 8000
 
 
@@ -385,13 +411,20 @@ def speech(store: Any, *, date: str | None = None) -> dict[str, Any]:
     stored: the `turn_null_run` row carries its characters and words, which is
     what the drop left behind.
 
-    TASK 135 PART B adds `played_ms_pi` BESIDE `speech_outcome`, which is the
-    one reader this task builds. The column answers the question the outcome
-    cannot: `cut` says the audio stopped and says nothing about how much of it
-    the room heard, and `spoken_ms` is the gateway's own count. This is the
-    Pi's. A **blank** cell is "the body reported no playback for that run",
-    which is not the same as a zero and is rendered differently for that
-    reason -- results 118 8.5 is the whole argument.
+    TASK 135 PART B adds a PLAYED column BESIDE `speech_outcome`, which is the
+    one reader of the Pi's playback figure in the tree. The column answers the
+    question the outcome cannot: `cut` says the audio stopped and says nothing
+    about how much of it the room heard, and `spoken_ms` is the gateway's own
+    count. This is the Pi's. A **blank** cell is "the body reported no playback
+    for that run", which is not the same as a zero and is rendered differently
+    for that reason -- results 118 8.5 is the whole argument.
+
+    THE FIGURE COMES OFF `body.speaker`, JOINED BY `run_id` (2026-10-03). Part
+    B read it off the turn's own `turn_marks` row, which is written 1.5 to
+    2.0 s before the `speaker_report` the figure is made of, so the column was
+    blank on every reply (non-null on 0 of 12 rows). `_played_by_run` carries
+    the measurement and the re-seam; the page entry keeps the key it always
+    had, so the browser's cell is unchanged.
     """
     day = date or _dt.datetime.now(_dt.UTC).date().isoformat()
     missing: list[str] = []
@@ -433,9 +466,11 @@ def speech(store: Any, *, date: str | None = None) -> dict[str, Any]:
             "chunks": row.get(SPEECH_CHUNKS),
             # TASK 135 PART B. `None` when no row of this day carries a
             # playback figure for this turn's run -- an older body, a run that
-            # never spoke, or a report that had not landed when the row was
-            # written. Present and null on every entry, so the page never
-            # branches on a row's vintage.
+            # never spoke, or no `speaker_report` at all. Present and null on
+            # every entry, so the page never branches on a row's vintage. The
+            # join is by `run_id` against `body.speaker` and has been since
+            # 2026-10-03; the KEY on the entry is unchanged, which is why the
+            # browser's cell needed no edit.
             PLAYED_MS_PI: played.get(str(row.get("run_id") or "")),
             "mark": _mark(row),
             # A turn with a `turns` row is a turn that ran; the two fields are
@@ -485,14 +520,17 @@ def _gateway_rows(store: Any, day: str) -> list[dict[str, Any]]:
     """One day's `source='gateway'` ledger rows, newest first.
 
     TASK 135 PART B split this out of `_null_run_entries`: two consumers now
-    read the same rows (the null-run entries and `played_ms_pi`) and a page
-    that ran the query twice would be reading 8,000 rows to serve 4,000 of the
-    day each time, which is the cap becoming a window.
+    read the same rows (the null-run entries and the playback figure) and a
+    page that ran the query twice would be reading 8,000 rows to serve 4,000
+    of the day each time, which is the cap becoming a window.
 
     Read under `source='gateway'`, which also carries `turn_marks`,
-    `decode_pacing` and the rest, so the event is filtered by the CALLER
-    rather than in the query -- `Store.query` matches columns and the
-    discriminator lives inside `json` (`docs/contracts/store.md`).
+    `decode_pacing`, `run_aborted` and the `body.*` telemetry rows -- the
+    body's sink wears the same source (`brain/body/telemetry.py:LEDGER_SOURCE`),
+    which is why `_played_by_run` could move to `body.speaker` without a
+    second query. The event is filtered by the CALLER rather than in the query
+    -- `Store.query` matches columns and the discriminator lives inside `json`
+    (`docs/contracts/store.md`).
     """
     return _rows(store, "ledger",
                  where={"source": NULL_RUN_SOURCE, "ts": {"like": f"{day}%"}},
@@ -502,13 +540,39 @@ def _gateway_rows(store: Any, day: str) -> list[dict[str, Any]]:
 def _played_by_run(rows: list[dict[str, Any]]) -> dict[str, float]:
     """run id -> the Pi's playback figure in ms, from the day's gateway rows.
 
-    TASK 135 PART B. The field is written on two events (`turn_marks` for
-    every reply, `run_aborted` for an aborted one) and a run can have both; the
-    LARGER wins, because the two rows are written at different instants and the
-    later report is the one with more of the playback in it. `max` and not
-    "the newest row" for the same reason the registry keeps the larger: a row
-    written before the body's report landed carries `None` and must not
-    overwrite a figure that exists.
+    TASK 135 PART B BUILT THIS OFF `turn_marks` AND IT WAS ALWAYS BLANK. That
+    row is written when the gateway stops sending; the `speaker_report` the
+    figure comes from lands **1.5 to 2.0 s later**, once the Pi's device has
+    drained (`r97fd202e8351`: row 11:10:07.288Z, frame 11:10:08.821Z). So
+    `played_ms_pi` was non-null on 0 of 12 `turn_marks` rows since the
+    04:42:22Z restart, and this page's column was a dash for every reply.
+    It now reads **`body.speaker`**, which is written FROM that report, after
+    the drain, and carries `run_id`: 12 rows, 12 with `played_s`, 12 with
+    `run_id` over the same window. Joining by `run_id` is the whole change --
+    the map was already keyed that way and `speech` already held the day's
+    `source='gateway'` rows, which is where `body.speaker` lives too
+    (`brain/body/telemetry.py:LEDGER_SOURCE`).
+
+    TWO AXES, ONE CONVERSION. `body.speaker` carries SECONDS (`played_s`, the
+    body's own spelling) and `run_aborted` carries MILLISECONDS
+    (`played_ms_pi`). Both go through `turn/played.py:played_ms`, which is the
+    one place the x1000 lives, so this page cannot round differently from the
+    abort row -- and `played_ms` is also the guard: a bool, a string, a NaN, an
+    infinity or a negative reads as an absence rather than as a duration.
+
+    WHY `run_aborted` IS STILL READ. It is the only row that still carries
+    `played_ms_pi`, and it is the one case `body.speaker` can miss: the
+    registry is written before the row (`telemetry.py`, deliberately), so a
+    store write that raised would lose the row and not the figure. It has
+    never carried the key live -- **0 rows, all-time** -- so every figure this
+    page shows today comes from `body.speaker`; the arm is a backstop and is
+    not evidence that the abort ordering works.
+
+    A run can have both rows; the LARGER wins, because they are written at
+    different instants and the later report is the one with more of the
+    playback in it. `max` and not "the newest row" for the same reason the
+    registry keeps the larger: a row written before the body's report landed
+    carries `None` and must not overwrite a figure that exists.
 
     **A `None` ON THE ROW IS NOT RECORDED.** The dict holds only runs that
     were measured, so `played.get(run_id)` answers `None` for "no report"
@@ -518,21 +582,39 @@ def _played_by_run(rows: list[dict[str, Any]]) -> dict[str, float]:
     built to tell apart from silence.
 
     **SELECTED BY KEY NAME.** `run_aborted` carries `heard_text`, Ryan's own
-    speech; this reads two numeric keys off the payload by name and never the
-    row. CLAUDE.md's rule, and `run_aborted` is named in it.
+    speech; this reads the event, the run id and one numeric key off the
+    payload by name and never the row. CLAUDE.md's rule, and `run_aborted` is
+    named in it.
     """
+    #: Which key holds the figure on each event, and the factor that puts it
+    #: on `played_ms`'s own axis (SECONDS). Keyed by event, so a third carrier
+    #: cannot be added by editing one branch and forgetting the other.
+    sources = {BODY_SPEAKER_EVENT: (BODY_SPEAKER_PLAYED_S, 1.0),
+               _why.ABORTED_EVENT: (PLAYED_MS_PI, 0.001)}
     out: dict[str, float] = {}
     for row in rows:
         payload = row.get("json")
-        if not isinstance(payload, Mapping) or payload.get("event") not in PLAYED_EVENTS:
+        if not isinstance(payload, Mapping):
             continue
+        event = payload.get("event")
+        if event not in PLAYED_EVENTS:
+            continue
+        key_name, to_seconds = sources[event]
+        raw = payload.get(key_name)
+        #: THE TYPE CHECK IS HERE AND NOT ONLY IN `played_ms`, because the
+        #: scale has to be applied BEFORE the validator and arithmetic on
+        #: `True` would turn a bool into 1 ms of audio -- a bool is an `int`
+        #: in Python and is not a duration. `played_ms` then rejects a NaN, an
+        #: infinity and a negative, which survive the multiplication.
+        if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+            continue
+        value = _played_ms(raw * to_seconds)
         run_id = payload.get("run_id")
-        value = payload.get(PLAYED_MS_PI)
-        if not run_id or isinstance(value, bool) or not isinstance(value, (int, float)):
+        if not run_id or value is None:
             continue
         key = str(run_id)
         known = out.get(key)
-        out[key] = float(value) if known is None else max(known, float(value))
+        out[key] = value if known is None else max(known, value)
     return out
 
 

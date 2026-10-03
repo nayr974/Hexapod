@@ -689,8 +689,15 @@ SPEAKING_KEYS: frozenset[str] = frozenset({
 
 #: HOW LONG THE PI'S SPEAKER ACTUALLY PLAYED, in milliseconds, from the body's
 #: own `played_s` on `speaker_report` (body 0.8.7, task 134 item 3,
-#: `body/src/body/frames.py:543`). It is on the brain's `turn_marks` and
-#: `run_aborted` rows.
+#: `body/src/body/frames.py:543`). It is on the brain's `run_aborted` row.
+#:
+#: IT WAS ON `turn_marks` TOO UNTIL 2026-10-03. That row is written when the
+#: gateway stops sending and the `speaker_report` lands 1.5 to 2.0 s later,
+#: once the device has drained, so the key was non-null on 0 of 12 rows since
+#: the 04:42:22Z restart and structurally could not be otherwise. The
+#: `run_aborted` half is kept because its ordering genuinely differs, and is
+#: UNMEASURED: 0 such rows carry the key, all-time. `brain/row_keys.py`'s copy
+#: of this comment carries the stamps.
 #:
 #: WHY IT IS DECLARED IN THIS MODULE, WHICH HAS NO READER FOR IT TODAY.
 #: `brain/row_keys.py` and this file are deliberate duplicates held equal by
@@ -1325,9 +1332,10 @@ SEV_RESULT_EVENT = "event"
 #: NULL`. With the knob at its 0.0 default no such row is ever written.
 SEV_RESULT_FILTERED_ABSENT = "filtered_absent"
 
-#: The two conditions behind `FILTER_NON_EVENT`, named once so a reader and a
-#: writer spell them alike -- `pcm_sec` against `pcm_seconds` (task 34) is
-#: what the rule is made of.
+#: The two conditions behind `FILTER_NON_EVENT`, named twice (`sev.py:1505-1506`
+#: and here), held equal by
+#: `test_the_two_non_event_reasons_are_one_spelling_and_not_two`; the row-keys
+#: lint compares against these constants and cannot see one move.
 SEV_NON_EVENT_NO_LINE = "no_event_line"
 SEV_NON_EVENT_SAID_NONE = "model_none"
 SEV_NON_EVENT_REASONS: tuple[str, ...] = (SEV_NON_EVENT_NO_LINE,

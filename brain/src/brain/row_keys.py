@@ -155,6 +155,8 @@ __all__ = [
     "BODY_SFX_EVENT",
     "BODY_SFX_SUPPRESSED_EVENT",
     "BODY_SPEAKER_EVENT",
+    "BODY_SPEAKER_PLAYED_S",
+    "BODY_SPEAKER_SAMPLES_OUT",
     "SFX_SUPPRESSED",
     "SFX_SUPPRESSED_CLOBBERED",
     "SFX_SUPPRESSED_SPEAKING",
@@ -1528,12 +1530,37 @@ MARKS_SECOND_PASS_STATUS = "second_pass_status"
 
 #: HOW LONG THE PI'S SPEAKER ACTUALLY PLAYED, in milliseconds, from the body's
 #: own `played_s` on `speaker_report` (body 0.8.7, task 134 item 3,
-#: `body/src/body/frames.py:543`). On TWO rows deliberately -- `turn_marks`,
-#: the per-reply summary beside `pcm_seconds`, and `run_aborted`, where the
-#: question was asked and answered wrongly -- and on both under ONE spelling,
-#: which is this module's whole argument.
+#: `body/src/body/frames.py:543`).
 #:
-#: **WHY IT IS NAMED FOR ITS SOURCE.** `pcm_seconds` on the same row is what
+#: **ON ONE ROW: `run_aborted`.** Task 135 Part B put it on two -- the
+#: `turn_marks` per-reply summary as well -- and the `turn_marks` half was
+#: REMOVED on 2026-10-03 because it could never be filled. `turn_marks` is
+#: written when the gateway stops sending; the Pi's `speaker_report` lands
+#: **1.5 to 2.0 s later**, once the device has drained. Measured on the live
+#: store: non-null on 0 of 12 `turn_marks` rows since the 04:42:22Z restart,
+#: with `r97fd202e8351`'s row at 11:10:07.288Z against its frame at
+#: 11:10:08.821Z and `r844afa20cea4`'s at 11:13:58.256Z against 11:14:00.211Z.
+#: `PLAYED.peek(run_id)` at that instant answered `None` on EVERY reply, so
+#: the nullity the writer's comment explained as protection against handing
+#: over the previous reply's figure described every reply and not an exception.
+#:
+#: **THE `run_aborted` HALF IS KEPT AND IS UNMEASURED.** `_record_aborted`
+#: runs inside `_finalize`, and the untidy case the field exists for -- an
+#: abort AFTER the audio finished -- has its `speaker_report` already in hand
+#: there, which is a genuinely different ordering from `turn_marks`'s. It is
+#: UNVERIFIED: **0 `run_aborted` rows carry the key, all-time** (read
+#: 2026-10-03), because no run has aborted since it landed. The ordering is
+#: argued from the writers and has not been seen; the first abort is the
+#: measurement, and until then nothing here claims the path works.
+#:
+#: **WHERE A READER GOES INSTEAD.** `body.speaker` is written by
+#: `brain/body/telemetry.py` from the same frame, AFTER the drain, keyed by
+#: `run_id`, and carries the figure as `played_s` in seconds
+#: (`BODY_SPEAKER_PLAYED_S`): 12 rows, 12 with `played_s`, 12 with `run_id`
+#: over the window above. The console joins it to a turn by `run_id`
+#: (`brain/console/mind_views.py:_played_by_run`).
+#:
+#: **WHY IT IS NAMED FOR ITS SOURCE.** `pcm_seconds` on `turn_marks` is what
 #: the GATEWAY sent at 24 kHz ("what the Pi could have played", ruling 4) and
 #: `speaking_audio_ms` on `run_aborted` is the same quantity at the abort's
 #: instant. Both are true and neither is audible. This one is the DEVICE's,
@@ -1550,11 +1577,14 @@ MARKS_SECOND_PASS_STATUS = "second_pass_status"
 #: point of the field and `brain/turn/played.py` names the four cases that
 #: legitimately read `None` (an older body, a run that never spoke, a run
 #: whose report has not landed yet, and the 0.8.2 rollback). It is PRESENT
-#: and null rather than absent, so no reader has to branch on the row's
-#: vintage -- `MARKS_MIC`'s rule.
+#: and null rather than absent on the row that carries it, so no reader has to
+#: branch on the row's vintage -- `MARKS_MIC`'s rule.
 #:
 #: NOT `MARKS_PLAYED_MS_PI`: one quantity, one name, on whichever row carries
-#: it. `N_PRESENT` is the precedent.
+#: it. `N_PRESENT` is the precedent. `run_aborted` is not a declared surface
+#: in this module, so the name is no longer a member of `LINTED`; it is
+#: nevertheless spelled through this constant at both of its `peek` sites
+#: (`brain/turn/engine.py`) and at its reader.
 PLAYED_MS_PI = "played_ms_pi"
 
 TURN_MARKS_WRITES: frozenset[str] = frozenset({
@@ -1567,9 +1597,10 @@ TURN_MARKS_WRITES: frozenset[str] = frozenset({
     MARKS_STT_SOURCE, MARKS_SECOND_PASS_MS, MARKS_STREAMING_CHARS,
     MARKS_SECOND_PASS_CHARS, MARKS_TEXTS_DIFFER,
     MARKS_SECOND_PASS_TRUNCATED, MARKS_SECOND_PASS_STATUS,
-    #: TASK 135 PART B. Always on the row, `None` when the body reported no
-    #: playback for the run.
-    PLAYED_MS_PI,
+    #: TASK 135 PART B's `played_ms_pi` WAS DECLARED HERE AND IS GONE
+    #: (2026-10-03). The row is written 1.5-2.0 s before the Pi's
+    #: `speaker_report` lands, so the key was non-null on 0 of 12 rows and
+    #: structurally could not be otherwise. See the constant's own comment.
 })
 
 #: `brain/turn/why.py:find_turn_marks_id` joins a dropped turn to its row on
@@ -1586,11 +1617,10 @@ TURN_MARKS_READS: frozenset[str] = frozenset({
     MARKS_SPEECH_END_TO_FIRST_HEARD, MARKS_FIRST_HEARD_ANCHOR,
     #: Task 108 Part C reads the distribution and the differ rate.
     MARKS_STT_SOURCE, MARKS_SECOND_PASS_MS, MARKS_TEXTS_DIFFER,
-    #: TASK 135 PART B: the console's turn panel shows it beside
-    #: `speech_outcome` (`brain/console/mind_views.py:speech`), which is the
-    #: only reader this task builds -- results 135 records that the field has
-    #: no other consumer yet, so nobody reads its presence for one.
-    PLAYED_MS_PI,
+    #: and `played_ms_pi` is not read off this row either (2026-10-03). The
+    #: console's turn panel still shows the figure beside `speech_outcome`;
+    #: it takes it from the `body.speaker` row, joined on `run_id`
+    #: (`brain/console/mind_views.py:_played_by_run`).
 })
 
 
@@ -1866,6 +1896,31 @@ SFX_SUPPRESSED_CLOBBERED = "clobbered"
 #: reply (2026-09-23). It wears `gateway` and the `body.` prefix for the
 #: reason written above `BODY_POSE_EVENT`.
 BODY_SPEAKER_EVENT = "body.speaker"
+
+#: THE PLAYBACK FIGURE ON THAT ROW, in SECONDS, under the body's own spelling
+#: (`body/src/body/frames.py:543` derives it as `samples_out / device_rate`;
+#: `brain/body/telemetry.py` carries it onto the row unaltered).
+#:
+#: IT IS A CONSTANT BECAUSE IT NOW HAS A READER IN ANOTHER MODULE. Until
+#: 2026-10-03 nothing outside `brain/body/telemetry.py` named it, and the row
+#: is written as a dict literal, which the lint does not flag. The console's
+#: speech page now reads it (`console/mind_views.py:_played_by_run`) because
+#: this row -- written after the device drained -- is the only place the
+#: figure is reliably present: 12 rows, 12 with `played_s`, 12 with `run_id`
+#: since the 04:42:22Z restart, against 0 of 12 on `turn_marks`. A reader and
+#: a writer across a module boundary share the key as one constant, never as
+#: two strings; `pcm_sec` against `pcm_seconds` (task 34) is the rule's own
+#: case.
+#:
+#: SECONDS HERE, MILLISECONDS ON `PLAYED_MS_PI`. The conversion lives in
+#: `brain/turn/played.py:played_ms` and nowhere else, so the two cannot round
+#: differently, and the names say which axis each is on.
+BODY_SPEAKER_PLAYED_S = "played_s"
+#: The sample count the figure above is derived FROM, beside it on the row for
+#: the reason results 118 8.5 exists: the published figure was built from
+#: `cleared_samples`, a discard counter, and the count that measures playback
+#: was not on the row at all. Declared, not read by anything today.
+BODY_SPEAKER_SAMPLES_OUT = "samples_out"
 
 BODY_EVENTS: frozenset[str] = frozenset({
     BODY_POSE_EVENT, BODY_TOUCH_EVENT, BODY_IMU_EVENT, BODY_GESTURE_EVENT,

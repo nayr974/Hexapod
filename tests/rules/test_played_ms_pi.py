@@ -8,6 +8,25 @@ synthesis length. A discard counter is not a playback counter and
 `buffered_max` is a high-water mark, not a total, so no quantity on the row
 could answer the question and the only witness was Ryan, who had heard it.
 
+THE SEAM MOVED ON 2026-10-03, AND THAT IS WHAT SECTION 4 IS NOW ABOUT. Part B
+put the field on two rows, `turn_marks` for every reply and `run_aborted` for
+an aborted one. The `turn_marks` half COULD NEVER BE FILLED: that row is
+written when the gateway stops sending and the Pi's `speaker_report` -- the
+only measurement of what the device was given -- lands **1.5 to 2.0 s later**,
+once the device has drained. Measured on the live store: `played_ms_pi`
+non-null on **0 of 12** `turn_marks` rows since the 04:42:22Z restart, with
+`r97fd202e8351`'s row at 11:10:07.288Z against its frame at 11:10:08.821Z and
+`r844afa20cea4`'s at 11:13:58.256Z against 11:14:00.211Z. `PLAYED.peek` there
+answered `None` on EVERY reply, so the writer's comment explaining the nullity
+as protection against handing over the previous reply's figure described every
+reply rather than an exception.
+
+So: the field is gone from `turn_marks`, kept on `run_aborted` where the
+ordering genuinely differs AND IS UNMEASURED (0 such rows carry it, all-time),
+and the console reads what reached the room off **`body.speaker`** -- written
+from the same frame, after the drain, keyed by `run_id`, 12 rows with 12
+`played_s` and 12 `run_id` over that window.
+
 THE TWO THINGS THAT MUST NOT COLLAPSE INTO ONE, and every test below is one
 of them:
 
@@ -33,6 +52,7 @@ side has never seen until today.
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import pathlib
 
@@ -136,17 +156,17 @@ def feed(frames, *, store=None, session_id="bench-135b"):
     return sink
 
 
-def marks_row(run_id, *, played_ms_pi, pcm_bytes=48_000, sample_rate=24_000):
+def marks_row(run_id, *, pcm_bytes=48_000, sample_rate=24_000):
     """One `turn_marks` row FROM ITS OWN WRITER.
 
-    `pcm_bytes` at 24 kHz is 1.0 s SENT; the played figure is the device's and
-    is passed in, because the point of the row is that the two can disagree.
+    `pcm_bytes` at 24 kHz is 1.0 s SENT. The DEVICE's figure is not on this
+    row and cannot be passed to its writer any more (2026-10-03); it is joined
+    from the `body.speaker` row by `run_id`, which is what the page does.
     """
     return build_turn_marks_row(
         marks={}, session_id="s0", socket_id="k1", run_id=run_id,
         pcm_bytes=pcm_bytes, sample_rate=sample_rate,
-        now_monotonic=1.0, now_wall=1_789_000_000.0,
-        played_ms_pi=played_ms_pi)
+        now_monotonic=1.0, now_wall=1_789_000_000.0)
 
 
 @pytest.fixture(autouse=True)
@@ -222,16 +242,17 @@ def test_a_run_with_no_speaker_report_reads_null_and_not_zero():
     `0` would say nothing reached the room, which is a measurement. Nothing
     was measured. The two are different facts and this is the test that holds
     them apart.
+
+    ON `run_aborted` ALONE SINCE 2026-10-03. The `turn_marks` half of this
+    assertion was removed with the field; the ordering that made it always
+    `None` is driven by
+    `test_the_turn_marks_row_can_no_longer_carry_the_figure`.
     """
     aborted = why.build_aborted_row(
         run_id=RUN_UNREPORTED, session_id="s1", reason="user",
         streamed=True, played_ms_pi=PLAYED.peek(RUN_UNREPORTED))
-    marks = build_turn_marks_row(
-        marks={}, session_id="s1", socket_id="k1", run_id=RUN_UNREPORTED,
-        now_monotonic=100.0, now_wall=1_789_000_000.0,
-        played_ms_pi=PLAYED.peek(RUN_UNREPORTED))
 
-    for row, name in ((aborted, "run_aborted"), (marks, "turn_marks")):
+    for row, name in ((aborted, "run_aborted"),):
         assert PLAYED_MS_PI in row, (
             f"{name} must carry the key on every row, so no reader has to "
             "branch on the row's vintage")
@@ -444,22 +465,27 @@ def test_a_report_with_no_run_id_is_joinable_to_nothing_and_is_dropped():
     assert PLAYED.peek(RUN_FULL) is None
 
 
-def test_peek_does_not_take_because_a_run_writes_two_rows():
-    """A reply writes `turn_marks`; an aborted reply writes `run_aborted` too.
-    Both report the same playback, so clearing on the first read would make
-    the second say "not measured" about a run that was measured --
-    `speech_end_registry.peek`'s rule, for its reason."""
+def test_peek_does_not_take_so_a_second_reading_is_the_same_reading():
+    """A read that consumed the slot would make any second reading of a run
+    say "not measured" about a run that was measured --
+    `speech_end_registry.peek`'s rule, for its reason.
+
+    THE TWO ROWS ARE NOW ONE (2026-10-03), and the rule outlives the reason it
+    was written for: two sites write `run_aborted` (`_record_aborted` for an
+    aborted run, `_drop_queued` for a turn that aged out of the slot), and a
+    figure the body may report before OR after the row that wants it is the
+    wrong thing to clear on a read.
+    """
     feed([speaker_report(run_id=RUN_TWICE, samples_out=FULL_SAMPLES)])
     assert PLAYED.peek(RUN_TWICE) == pytest.approx(640.0)
     assert PLAYED.peek(RUN_TWICE) == pytest.approx(640.0)
-    marks = build_turn_marks_row(
-        marks={}, session_id="s1", socket_id="k1", run_id=RUN_TWICE,
-        now_monotonic=1.0, now_wall=1_789_000_000.0,
-        played_ms_pi=PLAYED.peek(RUN_TWICE))
-    aborted = why.build_aborted_row(
+    first = why.build_aborted_row(
         run_id=RUN_TWICE, session_id="s1", reason="user", streamed=True,
         played_ms_pi=PLAYED.peek(RUN_TWICE))
-    assert marks[PLAYED_MS_PI] == aborted[PLAYED_MS_PI] == pytest.approx(640.0)
+    second = why.build_aborted_row(
+        run_id=RUN_TWICE, session_id="s1", reason="aged_out", streamed=False,
+        played_ms_pi=PLAYED.peek(RUN_TWICE))
+    assert first[PLAYED_MS_PI] == second[PLAYED_MS_PI] == pytest.approx(640.0)
 
 
 def test_the_registry_is_bounded_and_evicts_the_oldest():
@@ -493,21 +519,108 @@ def test_the_later_report_wins_when_a_run_somehow_sends_two():
 # =====================================================================
 
 
-def test_the_turn_marks_row_carries_it_beside_pcm_seconds():
-    """The row that summarises a reply's speech already carries `pcm_seconds`
-    -- what the GATEWAY sent at 24 kHz, "what the Pi could have played". The
-    pair, side by side, is the comparison 118 8.5 could not make."""
+def test_the_turn_marks_row_can_no_longer_carry_the_figure():
+    """**SEEN TO FAIL: THE REMOVAL ITSELF.** Three ways the field is gone, so
+    that putting it back is red rather than silently empty again.
+
+    THE CAUSE, MEASURED. `turn_marks` is written when the gateway stops
+    sending; the `speaker_report` the figure is made of lands 1.5 to 2.0 s
+    later, once the Pi's device has drained (`r97fd202e8351`: row
+    11:10:07.288Z, frame 11:10:08.821Z; `r844afa20cea4`: 11:13:58.256Z against
+    11:14:00.211Z). `PLAYED.peek(run_id)` at row-write time answered `None` on
+    0 of 12 rows' worth of replies -- that is, on all of them -- so the column
+    was a dash for every reply the robot has spoken since 04:42:22Z.
+
+    A WRITER THAT STILL ACCEPTED THE ARGUMENT would be a field that silently
+    reads `None` for ever, which is the shape of the fault and not a fix, so
+    the keyword is gone from the signature and not defaulted.
+    """
     feed([speaker_report(run_id=RUN_FULL, samples_out=FULL_SAMPLES)])
     row = build_turn_marks_row(
         marks={}, session_id="s1", socket_id="k1", run_id=RUN_FULL,
         pcm_bytes=48_000, sample_rate=24_000,
-        now_monotonic=100.0, now_wall=1_789_000_000.0,
-        played_ms_pi=PLAYED.peek(RUN_FULL))
+        now_monotonic=100.0, now_wall=1_789_000_000.0)
+    assert PLAYED_MS_PI not in row, (
+        "the key is not on the row, not merely null on it: a null column is "
+        "what the last eight months of these rows already have")
+    assert PLAYED_MS_PI not in bk.TURN_MARKS_WRITES
+    assert PLAYED_MS_PI not in bk.TURN_MARKS_READS
+    assert "played_ms_pi" not in inspect.signature(
+        build_turn_marks_row).parameters, (
+        "and the writer cannot be handed one, so a caller that tries is a "
+        "TypeError at the call site rather than a column of nulls")
+    with pytest.raises(TypeError):
+        build_turn_marks_row(
+            marks={}, session_id="s1", socket_id="k1", run_id=RUN_FULL,
+            now_monotonic=100.0, now_wall=1_789_000_000.0,
+            played_ms_pi=640.0)
+    # AND NOTHING ELSE LEFT THE ROW. `pcm_seconds` -- the gateway's own count,
+    # "what the Pi could have played" -- is still here, which is what makes
+    # the join below a comparison rather than a replacement.
     assert row["pcm_seconds"] == pytest.approx(1.0), "1.0 s SENT at 24 kHz"
-    assert row[PLAYED_MS_PI] == pytest.approx(640.0), "0.64 s PLAYED at 16 kHz"
-    assert row["sample_rate"] == 24_000, (
-        "and the rates differ, which is why the played figure is named for "
-        "the device that produced it rather than derived here")
+    assert row["sample_rate"] == 24_000
+
+
+def test_the_sent_against_played_pair_is_now_a_join_on_run_id(tmp_path):
+    """THE COMPARISON 118 8.5 COULD NOT MAKE, KEPT -- across two rows.
+
+    `pcm_seconds` on `turn_marks` is what the gateway SENT at 24 kHz;
+    `played_s` on `body.speaker` is what the DEVICE was given at its own rate.
+    They sat side by side on one row and one of them was always null. Joined
+    on `run_id` they are both real, and the rates still differ, which is why
+    the device's figure is named for its source rather than derived here.
+    """
+    with Store.open(tmp_path / "hexapod.db") as store:
+        feed([speaker_report(run_id=RUN_FULL, samples_out=FULL_SAMPLES)],
+             store=store)
+        speaker = next(
+            r["json"] for r in store.query("ledger", order="id asc")
+            if isinstance(r.get("json"), dict)
+            and r["json"].get(EVENT) == BODY_SPEAKER_EVENT)
+    marks = marks_row(RUN_FULL)
+    assert marks["run_id"] == speaker["run_id"] == RUN_FULL, (
+        "the join column, on both rows, under one spelling")
+    assert marks["pcm_seconds"] == pytest.approx(1.0)
+    assert speaker[bk.BODY_SPEAKER_PLAYED_S] == pytest.approx(0.640)
+    assert played_ms(speaker[bk.BODY_SPEAKER_PLAYED_S]) == pytest.approx(640.0)
+    assert marks["sample_rate"] != speaker["device_rate"], (
+        "24 kHz sent against 16 kHz played: the two numbers are on different "
+        "axes and neither is derived from the other")
+
+
+def test_the_abort_row_is_the_only_carrier_and_the_path_is_unmeasured():
+    """**THE KEPT HALF, AND IT HAS NEVER BEEN SEEN.**
+
+    `run_aborted` keeps `played_ms_pi` because `_record_aborted` runs inside
+    `_finalize` and the untidy case the field exists for -- an abort AFTER the
+    audio finished -- should have its `speaker_report` already in hand there.
+    That is an argument from the writers.
+
+    IT IS NOT A MEASUREMENT: **0 `run_aborted` rows carry the key, all-time**
+    (read on the live store, 2026-10-03), because no run has aborted since it
+    landed. This test is where that stands written as a check instead of a
+    comment, and it asserts the two structural facts that are checkable here:
+    the abort row is the ONLY row shape that takes the figure, and the writer
+    still accepts it. A reader of the field must treat its absence over a
+    window as "no abort was recorded with it" and never as evidence about
+    playback. The first abort after a drained reply is the measurement.
+    """
+    assert "played_ms_pi" in inspect.signature(
+        why.build_aborted_row).parameters
+    assert "played_ms_pi" not in inspect.signature(
+        build_turn_marks_row).parameters
+    aborted = why.build_aborted_row(run_id=RUN_FULL, session_id="s1",
+                                    reason="user", streamed=True,
+                                    played_ms_pi=640.0)
+    assert aborted[PLAYED_MS_PI] == pytest.approx(640.0)
+    assert PLAYED_MS_PI not in marks_row(RUN_FULL)
+    # The two `peek` sites both feed THIS row and not the marks row, which is
+    # the fact the removal turned on: `engine.py:_record_aborted` and
+    # `engine.py:_drop_queued` build `run_aborted`, and `session.py` -- the
+    # one site that built `turn_marks` -- no longer reads the registry at all.
+    import brain.gateway_voice.session as _session
+    assert not hasattr(_session, "PLAYED"), (
+        "the voice session's import of the registry went with its only read")
 
 
 def test_the_key_is_declared_identically_in_both_row_keys_modules():
@@ -521,16 +634,52 @@ def test_the_key_is_declared_identically_in_both_row_keys_modules():
     assert "PLAYED_MS_PI" in pk.__all__
 
 
-def test_the_declared_turn_marks_surface_holds_the_key_in_both_directions():
-    """`WRITES` is held to EQUALITY against the real row, so the key is both
-    declared and written, and `READS <= WRITES` keeps the console's read from
-    naming something no writer writes."""
-    assert bk.PLAYED_MS_PI in bk.TURN_MARKS_WRITES
-    assert bk.PLAYED_MS_PI in bk.TURN_MARKS_READS
+def test_the_declared_turn_marks_surface_no_longer_holds_the_key():
+    """`WRITES` is held to EQUALITY against the real row, so a declaration the
+    writer does not write is red -- which is why the declaration had to move
+    with the field rather than be left behind as documentation.
+
+    AND THE KEY FALLS OUT OF `LINTED` WITH IT, which is a real loss stated
+    out loud: `run_aborted` is not a declared surface in `brain/row_keys.py`,
+    so `LINTED` -- built from the surfaces -- no longer holds this name and a
+    bare `"played_ms_pi"` in a registered file would not be flagged. The name
+    is nevertheless spelled through the constant at both `peek` sites and at
+    the reader, and this test is the record of what is no longer enforced
+    mechanically.
+    """
+    assert bk.PLAYED_MS_PI not in bk.TURN_MARKS_WRITES
+    assert bk.PLAYED_MS_PI not in bk.TURN_MARKS_READS
     assert bk.TURN_MARKS_READS <= bk.TURN_MARKS_WRITES
-    assert bk.PLAYED_MS_PI in bk.LINTED, (
-        "a declared key is a linted key, so a bare string spelling of it in a "
-        "registered file is a failure rather than a second spelling")
+    assert bk.PLAYED_MS_PI not in bk.LINTED
+    assert "run_aborted" not in bk.SURFACES, (
+        "if `run_aborted` ever becomes a declared surface the key goes into "
+        "its sets and this assertion is the prompt")
+    # The CONSTANT is still declared, in both modules, because the field still
+    # exists on `run_aborted`. A key removed from one row is not a key deleted.
+    assert bk.PLAYED_MS_PI == pk.PLAYED_MS_PI == "played_ms_pi"
+
+
+def test_the_body_speaker_rows_playback_key_is_a_constant_on_both_sides():
+    """THE NEW CROSS-MODULE READ, THROUGH ONE CONSTANT. `brain/body/
+    telemetry.py` writes `played_s` onto the `body.speaker` row and
+    `console/mind_views.py` now reads it; until 2026-10-03 nothing outside the
+    writer named it, and the row is a dict literal, which the lint does not
+    flag. `pcm_sec` against `pcm_seconds` (task 34) is what the rule is made
+    of, so the name is a constant before the second reader exists -- not
+    after.
+
+    NOT mirrored into `perception/row_keys.py`: `BODY_SPEAKER_EVENT` is not
+    there either (perception has no reader of any `body.speaker` field), and
+    `tests/rules/test_row_keys.py::test_the_two_keys_modules_agree` mirrors
+    perception's names INTO the brain, not the other way, so a brain-only
+    name is not a seam.
+    """
+    assert bk.BODY_SPEAKER_PLAYED_S == "played_s"
+    assert bk.BODY_SPEAKER_SAMPLES_OUT == "samples_out"
+    assert "BODY_SPEAKER_PLAYED_S" in bk.__all__
+    assert not hasattr(pk, "BODY_SPEAKER_PLAYED_S")
+    assert not hasattr(pk, "BODY_SPEAKER_EVENT"), (
+        "the precedent: the event name itself is brain-only")
 
 
 # =====================================================================
@@ -556,6 +705,15 @@ def day(tmp_path):
     third is the discriminating row -- a reader that coerced the absence to a
     zero would render it identically to a reply nothing reached the room from,
     which is the whole fault.
+
+    **THE PLAYBACK ROWS ARE `body.speaker` NOW, AND THEY ARE NOT HAND-WRITTEN**
+    (2026-10-03). Each comes from the body's own frame builder, through the
+    real dispatcher, the real parser and the real sink into this store -- the
+    same chain the deployed box runs -- so the page is read against the row
+    the Pi really causes and not against a dict this file invented. The reply
+    with no report simply has no such row, which is the live shape: the frame
+    never arrived. Its `turn_marks` row IS seeded, because a turn with a marks
+    row and no playback row is exactly the case that must render blank.
     """
     with Store.open(tmp_path / "hexapod.db") as store:
         for run_id, text, outcome in (
@@ -567,18 +725,20 @@ def day(tmp_path):
                 "session_id": "s0", "role": "assistant", "run_id": run_id,
                 "text": text, "speech_outcome": outcome, "spoken_ms": 1000,
                 "chunks": 3}, writer=WRITER)
-        store.append("ledger", {
-            "source": why.LEDGER_SOURCE,
-            "json": marks_row(RUN_FULL, played_ms_pi=640.0)}, writer=WRITER)
-        store.append("ledger", {
-            "source": why.LEDGER_SOURCE,
-            "json": why.build_aborted_row(
-                run_id=RUN_CUT, session_id="s0", reason="user", streamed=True,
-                played_ms_pi=320.0)}, writer=WRITER)
-        store.append("ledger", {
-            "source": why.LEDGER_SOURCE,
-            "json": marks_row(RUN_UNREPORTED, played_ms_pi=None)},
-            writer=WRITER)
+        # The two replies the body reported, through the real chain. 0.640 s
+        # drained and 0.320 s cancelled half way -- results 118 8.5's own two
+        # numbers, on a 16 kHz device.
+        feed([speaker_report(run_id=RUN_FULL, samples_out=FULL_SAMPLES,
+                             end_reason="drained"),
+              speaker_report(run_id=RUN_CUT, samples_out=HALF_SAMPLES,
+                             end_reason="cancelled",
+                             cleared_samples=HALF_SAMPLES, clears=1)],
+             store=store, session_id="s0")
+        # The per-reply summaries beside them. They carry `pcm_seconds` -- what
+        # the gateway SENT -- and no playback figure at all any more.
+        for run_id in (RUN_FULL, RUN_CUT, RUN_UNREPORTED):
+            store.append("ledger", {"source": why.LEDGER_SOURCE,
+                                    "json": marks_row(run_id)}, writer=WRITER)
         seeded = next(iter(store.query("turns", order="id asc", limit=1)))
         yield store, str(seeded["ts"])[:10]
 
@@ -589,9 +749,19 @@ def by_text(page: dict) -> dict[str, dict]:
 
 
 def test_the_consoles_turn_panel_shows_it_beside_speech_outcome(day):
-    """The one reader this task builds. The panel's `outcome` column says the
-    audio stopped and says nothing about how much of it the room heard, and
-    `spoken_ms` beside it is the gateway's own count. This is the Pi's."""
+    """THE READING THAT MUST NOT REGRESS TO BLANK. The panel's `outcome`
+    column says the audio stopped and says nothing about how much of it the
+    room heard, and `spoken_ms` beside it is the gateway's own count. This is
+    the Pi's.
+
+    **AND IT COMES OFF `body.speaker` NOW.** Not one `turn_marks` row in this
+    day's fixture carries a playback figure -- the field is not on that row at
+    all -- so a page that still read it there would show a dash for both
+    replies. The figures below are the ones the body reported, joined to the
+    turn by `run_id`, and they are the live shape: 12 of 12 `body.speaker`
+    rows carry `played_s` and `run_id` where 0 of 12 `turn_marks` rows carried
+    `played_ms_pi`.
+    """
     store, when = day
     page = mind_views.speech(store, date=when)
     entries = by_text(page)
@@ -599,8 +769,18 @@ def test_the_consoles_turn_panel_shows_it_beside_speech_outcome(day):
     assert entries["played in full"][PLAYED_MS_PI] == pytest.approx(640.0)
     assert entries["cut off"]["speech_outcome"] == "cut"
     assert entries["cut off"][PLAYED_MS_PI] == pytest.approx(320.0), (
-        "the abort row is the other writer of the field and the panel reads "
-        "both, or the one event that most needs the figure has no column")
+        "a cut reply is the one that most needs the figure, and the body "
+        "reports it on the cancel path as well as the drain path")
+    # SEEN TO FAIL AGAINST THE OLD SOURCE, ON THIS VERY FIXTURE: the day's
+    # `turn_marks` rows are present, joined by the same `run_id`, and hold no
+    # playback key whatsoever. A reader of them answers `None` for every reply.
+    gateway = mind_views._gateway_rows(store, when)
+    marks = [r["json"] for r in gateway
+             if isinstance(r.get("json"), dict)
+             and r["json"].get(EVENT) == why.TURN_MARKS_EVENT]
+    assert len(marks) == 3, "the summarising rows are on the page's read"
+    assert all(PLAYED_MS_PI not in m for m in marks), (
+        "and none of them could have supplied the two figures above")
     # THE ABSENCE, ON THE PAGE. The rule reaches the surface Ryan looks at, or
     # it is a property of the store alone.
     assert entries["no report"][PLAYED_MS_PI] is None
@@ -689,31 +869,65 @@ def test_played_by_run_keeps_a_null_out_and_a_zero_in():
     """One absence, not two: a row that says `None` leaves no entry, so
     `.get(run_id)` answers `None` whether the row said so or no row exists.
     A measured zero IS kept, because that is the reading the field was built
-    to tell apart from an absence."""
+    to tell apart from an absence.
+
+    Both carriers, because the two are on different axes: `body.speaker` says
+    `played_s: 0.0` and `run_aborted` says `played_ms_pi: 0.0`, and a scale
+    applied to an absence must stay an absence.
+    """
     rows = [
         {"json": why.build_aborted_row(run_id="a", session_id="s", reason="r",
                                        streamed=True, played_ms_pi=None)},
         {"json": why.build_aborted_row(run_id="b", session_id="s", reason="r",
                                        streamed=True, played_ms_pi=0.0)},
+        {"json": {EVENT: BODY_SPEAKER_EVENT, "run_id": "d",
+                  bk.BODY_SPEAKER_PLAYED_S: None}},
+        {"json": {EVENT: BODY_SPEAKER_EVENT, "run_id": "e",
+                  bk.BODY_SPEAKER_PLAYED_S: 0.0}},
     ]
     found = mind_views._played_by_run(rows)
-    assert "a" not in found
+    assert "a" not in found and "d" not in found
     assert found["b"] == 0.0
+    assert found["e"] == 0.0
     assert found.get("a") is None and found.get("c") is None
+
+
+@pytest.mark.parametrize("value", [None, "0.64", [0.64], {"s": 1}, True, False,
+                                   float("nan"), float("inf"), -0.001])
+def test_played_by_run_refuses_an_unreadable_figure_on_either_carrier(value):
+    """THE SCALE IS APPLIED BEFORE THE VALIDATOR, so the type check has to be
+    in the reader as well as in `played_ms`.
+
+    `True` is the one that matters: a bool is an `int` in Python, so a
+    `played_ms_pi: True` divided by 1000 and scaled back would be **1 ms of
+    audio** on the page. `False` would be a measured zero nobody measured.
+    """
+    rows = [
+        {"json": {EVENT: BODY_SPEAKER_EVENT, "run_id": "a",
+                  bk.BODY_SPEAKER_PLAYED_S: value}},
+        {"json": {EVENT: why.ABORTED_EVENT, "run_id": "b",
+                  PLAYED_MS_PI: value}},
+    ]
+    assert mind_views._played_by_run(rows) == {}
 
 
 def test_played_by_run_keeps_the_larger_of_two_rows_for_one_run():
     """A reply that aborted has both rows. They are written at different
     instants and the earlier one can carry less of the playback -- or `None`,
-    which must not overwrite a figure that exists."""
+    which must not overwrite a figure that exists.
+
+    AND THE TWO ARE ON DIFFERENT AXES, which is the arithmetic this asserts:
+    `played_ms_pi: 320.0` is milliseconds and `played_s: 0.640` is seconds, so
+    a reader that compared them unscaled would keep 320.0 as the larger and
+    report half the playback.
+    """
     rows = [
         {"json": why.build_aborted_row(run_id="r", session_id="s", reason="x",
                                        streamed=True, played_ms_pi=None)},
         {"json": why.build_aborted_row(run_id="r", session_id="s", reason="x",
                                        streamed=True, played_ms_pi=320.0)},
-        {"json": build_turn_marks_row(
-            marks={}, session_id="s", socket_id="k", run_id="r",
-            now_monotonic=1.0, now_wall=1.0, played_ms_pi=640.0)},
+        {"json": {EVENT: BODY_SPEAKER_EVENT, "run_id": "r",
+                  bk.BODY_SPEAKER_PLAYED_S: 0.640}},
     ]
     assert mind_views._played_by_run(rows) == {"r": 640.0}
     assert mind_views._played_by_run(list(reversed(rows))) == {"r": 640.0}, (
