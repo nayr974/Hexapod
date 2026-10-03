@@ -979,3 +979,243 @@ said so. **The enter loop itself stays 133 A.2's.**
 **120** and `gist_call` **120** over 120 minutes -- one a minute each, exactly --
 plus `body.pose` 1,686, `body.doa` 4,811, `sev_call` 1,058, `wake_delivered`
 234, `person.key_migrated` 44.
+
+### s5.7 -- "about 100 flips per present hour" is a rate of the LOOP, not of him; the per-ENTER figure is the stable one
+
+**Written 2026-10-03 to supersede a figure this file published and six comment
+sites copied.** The arming recorded `person.attentive_flip` at *"about 100 per
+present hour"* and that figure became a design constant quoted in six places in
+the tree. **A per-hour rate of an event a detector loop produces is a rate of the
+loop.** Three windows now measure it, and they disagree per hour while agreeing
+per `person.enter`. Nothing below is a new measurement -- all three windows were
+read when they ran, and this section is the arithmetic across them.
+
+All three are bounded on `ledger.ts`, which uses `T` and `Z`. **`state.ts` is
+deliberately not used in any of them, because it is not an as-of (133 Part C).**
+
+| window | span | `person.enter` | `person.attentive_flip` | flips/enter | flips/hour | `sev_call` |
+| --- | --- | --- | --- | --- | --- | --- |
+| a1a2 | `[2026-10-03T01:21:03.256Z, 03:21:03.256Z)` 2 h | 101 | 211 | **2.09** | 105.5 | 1,058 |
+| scene hour 1 | `[2026-10-03T11:09:52.257Z, 12:09:52.257Z)` 1 h | 6 | 15 | **2.50** | 15 | 64 |
+| scene hour 2 | `[2026-10-03T18:31:26.614Z, 19:31:26.614Z)` 1 h | 62 | 117 | **1.89** | 117 | 550 |
+
+Provenance, read rather than remembered: **hour 2** is
+`~/bench-archive/131/scene-hour-2.log`, produced by
+`~/bench-archive/131/scene-hour-2.sh` under `scene-hour-2.service` -- armed
+`2026-10-03T15:17:15.455Z`, **triggered 18:31:26.614Z on his first
+`person.enter` after arming**, read 19:31:43Z, `Result=success` with
+`ExecMainStatus=0`. **Hour 1** is `~/bench-archive/131/scene-hour-presence.log`,
+script and its sha256 at `~/bench-archive/131/scene-hour-presence.sh`. **a1a2**
+is `~/bench-archive/130/a1a2.sh` with its raw read at `a1a2-window.log`, and
+s5.6:951 is where its gaze figures are recorded. Both units now read
+`LoadState=not-found` -- that is `systemd-run --collect` having garbage-collected
+them after exit, not a failure; both still report `Result=success`.
+
+**THE ARITHMETIC IS THE FINDING.** Across the three windows the ENTER RATE spans
+**6 to 62 per hour, a 10.3x range** (62/6, from the two scene logs' `person.enter`
+lines). Over that same span:
+
+* **flips per hour spans 15 to 117 -- a 7.8x range (117/15). It tracks the enter
+  rate.** 10.3x in the producer, 7.8x in the per-hour figure.
+* **flips per enter spans 1.89 to 2.50 -- a 1.32x range** ((15/6)/(117/62)), and
+  a1a2's 2.09 falls inside it.
+
+So the quantity that moves by an order of magnitude between windows is the one
+the comments call a property of Ryan, and the quantity that holds is the one
+normalised by the event the detector actually fires on. The ~105.5/h of s5.6 and
+the 117/h of hour 2 are not a confirmation of each other and of the arming's
+~100: **all three are windows in which the enter loop happened to fire at a
+similar rate**, and hour 1 at 15/h is the same robot, the same code, the same
+person, with the loop quiet.
+
+**EACH FIGURE IS A SINGLE SAMPLE OF ITS WINDOW AND MUST BE READ AS ONE.** There
+are three single samples here, not a distribution: no variance, no confidence
+interval, and 1.32x is a spread between three points rather than a measured
+tolerance. The claim established is that the per-hour figure is NOT stable across
+these three and the per-enter figure IS more stable across these three -- not
+that 2.09 is a constant.
+
+**One corroborating observation, from the same three rows.** `sev_call` per enter
+is 10.5, 10.7 and 8.9 across a1a2, hour 1 and hour 2 (1058/101, 64/6, 550/62),
+while `sev_call` per hour spans 64 to 550. A second event normalises the same
+way, which is what one expects if `person.enter` is the clock these loops are
+actually keeping.
+
+**WHY THE DENOMINATORS ARE HONEST, STATED PLAINLY BECAUSE IT LOOKS LIKE THEY ARE
+NOT.** In the a1a2 window he "left" **nine times** and **101 `person.enter`
+fired**, while **six `turns` rows corroborate that he was in the room
+throughout**; s5.6:970 already records this. Scene hour 2 is the same instrument
+running hotter: **62 enters against 7 leaves in one hour -- about one enter a
+minute** (`scene-hour-2.log`, `person.enter 62  person.leave 7`). So "per present
+hour" has a denominator of **wall clock during which he was present**, and it is
+sound for that reason and **not** because the presence detector said so. The
+re-admission loop itself is unexplained and **remains 133 A.2's open fault**;
+this section does not close it and does not need it closed, because the
+normalisation argument above uses `person.enter` as the loop's own tick rather
+than as a count of arrivals.
+
+#### The six comment sites, read today: ALL SIX land in gx10-2's 139.3, and this box edits none of them
+
+The figure was quoted in **six** places in the tree, every one re-read here on
+2026-10-03 before being listed. **All six are corrected in gx10-2's task 139.3**,
+pushed while this section was being written, and that work is not restated here:
+gx10-2 rewrote those comments to carry all three windows' numbers and to
+attribute these readings, so **the comments and this section are one correction,
+and this section is the RECORD they cite** -- the enter rate, the per-hour
+tracking and the per-enter spread above are the source for the prose now in the
+code, not a second account of it.
+
+**THIS BOX EDITS NONE OF THE SIX**, including the test file, which the planning
+session ruled gx10-2's as the sixth site. So there is no pending `~100`
+correction on this box's side at all, and a reader looking for one here should
+look in 139.3 instead. What this box's arming union carries is a separate and
+smaller thing, recorded only so the two are not confused: **two comment rewords
+in `brain/src/brain/app.py`** -- the `Config.social_answer` attribute's `#:`
+block and the `if cfg.social_answer:` construction block inside `if
+cfg.social_moment:` -- which concern a start-up refusal that does not exist and
+have nothing to do with the flip rate. **They are not described here and their
+line numbers are deliberately not cited**: the file was being edited while this
+section was written (the second site moved from `:2319` to `:2338` during it), so
+a coordinate quoted here would be stale before it was read.
+
+| site | what it said before 139.3 | owner | load-bearing? |
+| --- | --- | --- | --- |
+| `brain/src/brain/social/rows.py:107` | "`person.attentive_flip` fires about 100 times per PRESENT HOUR, dwell median 13.9 s, p25 6.6 s" | gx10-2, **done in 139.3** | **ATTACHED TO THE THRESHOLDS** -- the `#:` rationale block immediately above `ATTENTIVE_AWAY_S = 10.0` (`:112`) and `ATTENTIVE_HELD_S = 5.0` (`:115`); `:114` adds "a 6.6 s p25 jitter spike is an 'opening' a hundred times an hour" |
+| `brain/src/brain/social/bid.py:19` | "`person.attentive_flip` fires about 100 times per present hour with a p25 dwell of 6.6 s (results 130 s1)" | gx10-2, **done in 139.3** | descriptive; module docstring, arguing the structural rule "IT FIRES ON THE OPENING ROW, NEVER ON THE RAW FLIP" (`:18`), which does not depend on the magnitude. `:24` adds "Reading the flip here would reintroduce the hundred." |
+| `brain/src/brain/social/moment.py:30` | "C2 fires on the `social.opening` ROW, never on `person.attentive_flip`, so the ~100 raw flips an hour (results 130 s1) never reach a policy" | gx10-2, **done in 139.3** | descriptive; module docstring, rule 3 |
+| `brain/src/brain/social/scene.py:208` | "The raw flip fires ~100 times a present hour at p25 dwell 6.6 s (results 130 s1), so WITHOUT the 5 s hold this fires on jitter about as often as on a look" | gx10-2, **done in 139.3** | descriptive, **and it cited THIS FILE as its source** -- the docstring of `attentive_opening`, whose body (`:216-217`) compares against the two `rows` constants and never against 100 |
+| `brain/src/brain/social/scene.py:722` | "The hold task 130 s1 earned: ~100 raw flips an hour at p25 dwell 6.6 s, so the pair of thresholds is what makes this rare" | gx10-2, **done in 139.3** | descriptive; a `#:` comment inside `openings_for`, two lines above the `attentive_opening(...)` call at `:724` -- **the second site in that file**, so a correction that edited only `:208` would have left it |
+| `tests/rules/test_social_scene_clauses.py:81` | "The raw `person.attentive_flip` fires ~100 times per present hour on a seated Ryan, dwell median 13.9 s and p25 6.6 s" | gx10-2, **done in 139.3** -- ruled the sixth site by the planning session, not this box's | descriptive; a test docstring. The test's assertions drive `attentive_opening` on `(12.0, 3.0)`, `(12.0, 6.0)`, `(8.0, 6.0)` and on the two constants -- **no assertion in the file compares anything to 100** |
+
+**THE MORE USEFUL FINDING IS THE POPULATION, NOT THE NUMBER.** Two sessions drew
+this set an hour apart, from different greps, and got **different sets**: the
+list handed to this section had five sites and **missed `scene.py:722`**, which a
+grep for `100\|hundred` across the five named files found; gx10-2's list had five
+and **missed the test file**. Neither list was wrong and both were incomplete, and
+the cause in both cases is the same -- **a population drawn by one grep of one
+spelling of a phrase.** "about 100 times per PRESENT HOUR", "~100 raw flips an
+hour" and "~100 times per present hour" are three spellings of one constant, and
+any single pattern over them under-counts. **Five versus six is not a
+disagreement about the tree; it is two incomplete censuses of it**, and the union
+was only established because the two lists were compared.
+
+**THE DISTINCTION THAT MATTERS FOR RISK, SINCE IT IS NOT THE ONE THE COUNT
+SUGGESTS.** No threshold in the tree is COMPUTED from the 100/hour figure. The
+thresholds are the literals `10.0` and `5.0`, and all six sites are prose. The
+highest-risk site is `rows.py:107` not because arithmetic reads it but because it
+is the evidence block a future reader revising those two constants would read as
+the justification -- a wrong number there argues for a wrong threshold next time.
+
+**AND ONE LIVE ASSERTION DOES REST ON A RESULTS-130 NUMBER -- A DIFFERENT ONE,
+WHICH THIS SECTION DOES NOT TOUCH.**
+`tests/rules/test_social_scene_clauses.py:109` is `assert
+rows.ATTENTIVE_HELD_S < 6.6`, with `:110` asserting
+`attentive_opening(away_before_s=12.0, held_s=6.6) is True`. **That 6.6 is the
+p25 DWELL, not the per-hour rate**, and nothing measured in the three windows
+above bears on it. The refutation here is of the RATE's normalisation only; the
+dwell figures (median 13.9 s, p25 6.6 s) are not re-measured, not refuted and not
+superseded, and the assertion at `:109` stays as it is.
+
+#### The second census finding: `social.scene` read 0 in both scene windows, and that is NOT a missing writer
+
+`social.scene` is **0 rows in both scene windows** while, in those same windows,
+`social.gaze_policy` wrote **80** and **130** and `social.opening` wrote **5**
+and **44** (`scene-hour-presence.log` and `scene-hour-2.log`, each printing
+`social.gaze_policy|N` and `social.opening|N` beside `social.scene   0`).
+
+**Per our own rule a "no writer" claim comes from the writer's source and never
+from a row census, so the source is what was read -- and the zero has a cause
+that is not absence.** `social.scene` IS WRITTEN, but **not to the ledger**:
+
+* `brain/src/brain/social/rows.py:29` defines `SCENE_STATE = "social.scene"`, and
+  its `#:` block at `:26-28` names it **"`state.social.scene`: the scene as the
+  brain last computed it. Written on CHANGE, not on every `room_now`"**.
+* `brain/src/brain/social/scene.py:794` is the write:
+  `self._store.set("state", rows.SCENE_STATE, {"json": row}, writer=WRITER)`,
+  inside a method that returns early at `:790` when `_same_scene(self._last_row,
+  row)` -- the change-only behaviour the comment promises -- and increments
+  `self._scene_writes` at `:795`.
+* By contrast the sibling rows go to the ledger through `store.append("ledger",
+  ...)`: `brain/src/brain/social/moment.py:686`, `bid.py:440`,
+  `l4.py:520`, `perform.py:136`, `submit.py:281`, all under `source =
+  rows.SOURCE` (`rows.py:12`, `SOURCE = "social"`).
+* Readers confirm the table: `scene.py:497` and `moment.py:1164` both do
+  `self._store.get("state", rows.SCENE_STATE)`, and
+  `brain/src/brain/mind_loop/loop.py:1033` reads it the same way.
+* **And it is not the only row of this shape, which is the generalisation.**
+  `rows.py:190` defines `MOMENT_STATE = "social.moment"` and
+  `brain/src/brain/social/moment.py:653` writes it the same way --
+  `self._store.set("state", rows.MOMENT_STATE, {"json": row}, writer=WRITER)` --
+  read back at `moment.py:702`. **Two of the `social` module's rows are STATE
+  rows, not ledger rows**, so "is it in the ledger at all" is a question to ask
+  of a `social.*` name before censusing it, not after.
+
+**SO THE ZERO WAS A CORRECT READING OF THE WRONG TABLE, NOT AN ABSENT WRITER.**
+It is a census fault and not a writer fault. A ledger census for `social.scene`
+is **0 by construction and reads 0 for ever** -- the row lives in the `state`
+table under a single key that is OVERWRITTEN on each change, so even a correct
+census of the right table could never exceed **1** and would carry no history.
+The zero established nothing about whether the scene computed, and the two scene hours
+therefore do **not** show a silent scene: `social.opening` at 5 and 44 is
+downstream of `openings_for(row)` (`scene.py:799`), which is called with the row
+that was just written, so a nonzero opening count is positive evidence the scene
+wrote at least that often.
+
+Where I looked, so a reader can check the negative: `grep -rn "SCENE_STATE"
+--include=*.py` over the tree (4 production sites, listed above, plus `rows.py`'s
+definition and `__all__` at `:576`), and `grep -rn "ledger"
+--include=*.py brain/src/brain/social/`, which has no `append("ledger", ...)`
+carrying `SCENE_STATE`.
+
+**Openings track the enter rate too, and the same normalisation question is
+open on them.** 5 openings at 6 enters in hour 1, 44 at 62 enters in hour 2 --
+**8.8x in openings per hour against 10.3x in enters**, and 0.83 vs 0.71 per
+enter. That is an observation and it is recorded as one: **two samples cannot
+refute an openings-per-hour figure**, the a1a2 window did not measure openings at
+all, and no openings-per-hour constant is being struck here. It is written down
+so that if an openings-per-hour number is ever quoted as a design constant,
+this is the reading that should have stopped it.
+
+#### Liveness controls, so no figure above can be a dead writer
+
+| control | a1a2 (2 h) | hour 1 (1 h) | hour 2 (1 h) |
+| --- | --- | --- | --- |
+| `tick_summary` | **120** | **60** | **60** |
+| `gist_call` | **120** | **60** | **59** |
+| `body.pose` | 1,686 | 518 | 3,980 |
+
+`tick_summary` is one a minute in all three -- 120 over 120 minutes, 60 over 60,
+60 over 60 -- and `gist_call` matches it everywhere but hour 2's 59. Hour 2's
+brain log over the window reads **3,104 lines with 0 ERROR and 1 WARNING**
+(`scene-hour-2.log`, anchored-stamp bound, counted and never read as lines; the
+file is `~/.local/state/hexapod/log/brain.log`). A window with a per-minute
+heartbeat at full rate and no errors is not a window in which a writer was dead,
+so hour 1's low counts are hour 1 being quiet rather than hour 1 being broken --
+which is the whole point of the section.
+
+#### What this does NOT establish
+
+* **It does not give a value for flips per enter.** Three single samples spanning
+  1.89 to 2.50 are three readings, not a constant and not a tolerance. No code
+  should be written against 2.09.
+* **It does not refute the dwell figures.** Median 13.9 s and p25 6.6 s are a
+  different measurement, were not re-taken here, and the one live assertion that
+  rests on 6.6 (`test_social_scene_clauses.py:109`) stands untouched.
+* **It does not explain the enter loop**, and it does not claim the loop is
+  harmless. 62 enters against 7 leaves in an hour is 133 A.2's open fault; what
+  is argued here is only that normalising by `person.enter` is more honest than
+  normalising by wall clock, which is true whether the loop is ever fixed or not.
+* **It does not change any code, and it does not report gx10-2's change as
+  verified.** All six sites are corrected in 139.3 by gx10-2's hand; this file
+  records which sites they are and what they said before that push, **not** that
+  the push landed, and **not** that its four-gate receipt was read on this box.
+  A reader wanting the change confirmed wants 139.3's receipt, not this
+  section.
+* **It does not establish that the scene computed on any particular tick.**
+  `social.scene` has no ledger history by design, so this section can say the
+  writer exists and writes on change, and can say the opening counts are
+  downstream evidence it ran; it cannot produce a per-window count of scene
+  changes, and the 0 in both logs should be read as *the wrong table was
+  censused*, not as a measurement.
+* **Hour 1 and hour 2 are one day's two hours of one person.** Nothing here is a
+  claim about anyone else or about a differently-lit room.
