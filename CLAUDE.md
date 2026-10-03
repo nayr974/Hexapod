@@ -1190,6 +1190,16 @@ other worker's box; a brief names the box it is for.
   screen with no row behind it and be relabelled by a later abort; "removed
   from the log" is checked against what the surface renders from, not
   against row ids.
+- A FIX'S TEST REPRODUCES THE DEFECT ON THE PRE-FIX CODE, not only kills a
+  mutant of the fix: on 2026-10-03 gx10-1 validated the played_ms_pi seam by
+  REVERSE-APPLYING the source and watching the fixture produce the live defect
+  (18 failed, `assert None == 640.0`, the exact blank the console showed),
+  where a mutant-against-tests audit shows a regression would be caught and
+  never that the fault was ever reproduced; gx10-2 adopted it for 139.3 (the
+  pre-139.3 gate must bid after "not now" on the same fixture). And a mutation
+  audit's last hole is often the fixture: 139.2b's "drop the oldest" and
+  "drop the smallest" removed the same keys while age and value ran together,
+  the where-a-wrong-rule-and-a-right-one-agree family in a fixture's clothing.
 - A check is seen to fail before it is trusted. A checker that reads a
   key the writer does not use passes for ever: task 34's `pcm_sec`
   against `pcm_seconds`, and task 35's replay rules R2 and R4 reading
