@@ -1293,7 +1293,7 @@ def test_the_tripwire_is_seen_to_fail_against_the_old_factory(
 
 
 # =====================================================================
-# the ledger surface, and the results file that records all of this
+# the ledger surface
 # =====================================================================
 
 
@@ -1304,13 +1304,50 @@ def test_every_sev_row_kind_is_named_on_the_stages_own_surface(tmp_path):
         assert name in events
 
 
-def test_the_results_file_records_part_d():
-    """CLAUDE.md: a result that exists only in a commit or a test file does
-    not exist. The file is the record."""
-    repo = pathlib.Path(__file__).resolve().parents[2]
-    text = (repo / "docs" / "results"
-            / "106-sev-describe-cost-and-visibility.md").read_text()
-    assert "# Task 106 Part D (WRITE half)" in text
-    for token in (SEV_CALL, NON_EVENT_NO_LINE, NON_EVENT_SAID_NONE,
-                  "PAUSE_MAX_S", "Must-fail receipts"):
-        assert token in text, token
+# DROPPED ON 2026-10-03, AND THE ONE PROPERTY THAT IS NOW UNHELD, NAMED.
+# `test_the_results_file_records_part_d` read
+# `docs/results/106-sev-describe-cost-and-visibility.md` and asserted that a
+# heading and five tokens appeared somewhere in its prose. What it held was
+# that a DOCUMENT MENTIONS SOME STRINGS -- not that any code behaves. The rule
+# it cited (CLAUDE.md, "the results file is the record") is a rule about where
+# this session writes its results down; asserting it in pytest put a prose
+# page on a gated code path, so a dated correction to that page -- which
+# results pages take routinely -- turns the gate red on a commit whose code
+# never changed. Two reads of exactly this shape cost the other box three full
+# receipts on 2026-10-03, about 1 h 35 m of box time, all on unchanged code.
+#
+# NOTHING ABOUT THE CODE IS LOST WITH IT. Every constant in that loop --
+# SEV_CALL, NON_EVENT_NO_LINE, NON_EVENT_SAID_NONE, PAUSE_MAX_S -- is a
+# module-level import at the top of this file, so a rename or a deletion fails
+# COLLECTION of the whole file, which is stricter than a substring surviving
+# in prose. Each is also driven, not merely spelled: SEV_CALL off the store's
+# own rows and on `describe()`'s surface in the test just above;
+# NON_EVENT_NO_LINE and NON_EVENT_SAID_NONE as `filter_event`'s return value,
+# as the `non_event_<reason>` counter key and as the row's
+# `non_event_reason`; PAUSE_MAX_S as the no-deadline cap in the pause tests.
+#
+# UNHELD, AND STATED RATHER THAN FAKED, (1): that the results file exists,
+# carries the heading `# Task 106 Part D (WRITE half)`, and records this
+# part's must-fail receipts. No test here holds that any more, and none
+# should -- it is a process obligation on the session, carried by the brief
+# and the handoff. A substitute document would be the same fault under
+# another name.
+#
+# UNHELD, (2), AND IT WAS ALREADY A HOLE BEFORE THIS TEST WENT: the WIRE
+# VALUES "no_event_line" and "model_none" exist as THREE independent copies --
+# `perception/sev.py` (here), `perception/row_keys.py`'s
+# SEV_NON_EVENT_NO_LINE / SEV_NON_EVENT_SAID_NONE, and `brain/row_keys.py`'s
+# mirror of those. `tests/rules/test_row_keys.py`'s MIRRORED holds the last
+# two equal. NOTHING holds `perception/sev.py`'s pair equal to either, so the
+# comment at `perception/row_keys.py:1328` ("named once so a reader and a
+# writer spell them alike") is not true of these two: they are named twice.
+# DRIVEN, 2026-10-03, not asserted: with `NON_EVENT_SAID_NONE` changed to
+# "none_said" in `perception/sev.py` alone, this whole file still passed
+# 41/41, `tools/row_keys_lint.py` reported 21 files clean, and
+# `tests/rules/test_row_keys.py` was green -- every one of them compares
+# against the constant, which is right, and so none of them can see the
+# constant move. The deleted prose read would have caught that change, but
+# only as a side effect of a page not having been rewritten with it, which is
+# not a guard. The guard this wants is one line HERE, holding sev.py's pair
+# equal to `perception.row_keys`'s; it is deliberately not added in the same
+# commit as a removal, and is reported to the session instead.
