@@ -1717,6 +1717,18 @@ other worker's box; a brief names the box it is for.
   against this pair from the other side (the 1,598 s read as impossible).
   Before any "late", "overdue" or "past" leaves a session, the clock is in
   the same call as the sentence.
+- `date -d "$STAMP +1 minute"` PARSES `+1` AS A TIMEZONE: on 2026-10-03 the
+  arming read's first-minute window came out an hour EARLIER than its own start
+  (`[18:51:48, 17:52:48)`), empty, and printed "first-minute lines 0, ERROR 0,
+  WARNING 0" over a window that held 178 lines, which reads exactly like a
+  clean boot (gx10-1's dry run, caught before the arming). Window arithmetic is
+  done in epoch seconds, and a zero count prints the UNBOUNDED count beside it
+  so an empty window announces itself. And a dry run that WRITES is not a dry
+  run: `make units-install` sat before the guard and re-installed six unit
+  files under a line reading DRY RUN (no behavioural effect, assessed after);
+  the guard's proof is the target's mtime unchanged across the run. And an
+  incoming check's base is `merge-base HEAD origin/main`, never HEAD: the same
+  session read its own unpushed app.py as "CODE ARRIVED" for the third time.
 - A query result is read in the same call as the sentence that quotes
   it, the clock rule's twin: a stale reading does not announce itself,
   it keeps being repeated with the confidence of the call that made
