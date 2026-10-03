@@ -173,6 +173,35 @@ intention, ritual, spool, obligation, curiosity and rhythm can act today and
 becoming, loom and reverie cannot until 139.2; a silence from those three is
 the pricing, not the gate.
 
+## 139.3 opened 2026-10-03 14:38Z: the social gate applies two of section 7's six dampers
+
+Found by gx10-2 enumerating the dampers for s7d's clause 3 (40725c17): `Gate.
+_dampers` (`moment.py:1281-1304`) applies only `POST_UNMUTE_DAMPER` 10 and
+`W_CONVERSING` 20; told_silent (26, 600 s half-life, `TOLD_SILENT_RE`), recency
+40, resting 22 x depth and quiet hours live in `mind/gate.py:136-176` for the
+MIND LOOP and the social path never reads them. So a person who said "not now"
+does not damp the initiate path at all, today, before 139.2 touches anything;
+"the robot kept bidding after I told it to be quiet" is the complaint this
+predicts. Rest is covered three ways without its damper (`_refuse` returns
+`resting` at any depth > 0, `_initiate` returns `[]` at rest_factor <= 0, D2's
+gain clamp); recency is covered differently (the 60 s per-person-per-rung
+refractory by query and one welcome draw per episode); quiet hours are night-
+as-energy by RYAN-DECISIONS 26.2 (and section 7 says 8 where the mind loop's
+constant is 22, a two-number trap for whoever wires it). **139.3 (gx10-2,
+after 139.2 lands):** the social gate applies told_silent with person scope
+through `capture_told_silent`'s heard window, the mind loop's own 26 and 600 s
+half-life, one spelling (`mind/gate.py`'s), both consumers importing it; the
+damper-set test from 139.2 flips to include it with its magnitude against 8.66
+(decays under the steady state after about 952 s, so clause 3 is re-derived:
+a told_silent person is damped for the window the design meant and pressure
+alone never outlasts it inside that window); a sequence test: told silent,
+then an opening and a candidate that would otherwise clear, refused on the
+damper for the half-life's span; strangers' told_silent held for the visit
+only (design 3.10). Recency and quiet hours are NOT wired (covered, and
+ruled, respectively), said in the results. Carried into the arming brief: the
+told_silent measure (bids after a told_silent within 952 s, expected 0) does
+not exist until 139.3.
+
 ## Tests, under the repo's rules
 
 Fixtures by calling the writers (131's opening writer, the drives' tick,
