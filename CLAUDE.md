@@ -2756,7 +2756,18 @@ other worker's box; a brief names the box it is for.
   to a rule any such gate asserts is not landed by the box that cannot run
   it (gx10-2's wording; the reconciliation 6,736/0 against 6,738/2, two
   tzinfo tests plus two replays, is what proved the receipt blind rather
-  than wrong). Sharper, 2026-10-02 (task 132 against 130's red clock gate):
+  than wrong). A third shape, 2026-10-03: a test that compares a harness's
+  output against a COMMITTED PER-BOX RECORD (`tests/deploy/test_d9d10_records.py`
+  against `bench/model-performance-d9d10/<hostname>/`) is green on the box
+  whose record is current and red on every other (gx10-2's 36-case record
+  against the harness's 43; 2 failed on the union, voiding 139's second
+  receipt), and the author cannot see it from the box that wrote it. Such a
+  test names its population (a box with a current committed record) and skips
+  by name elsewhere, or the landing recipe regenerates every box's record; the
+  regeneration taken here was the tooling's own flag under a ruling with the
+  run id and the superseded hash (3a9ad747) in the commit, a different act
+  from the side-effect overwrite refused the same night.
+  Sharper, 2026-10-02 (task 132 against 130's red clock gate):
   a gate's green is scoped to what it can COLLECT, so two boxes with
   different skip sets are not running the same gate, and their receipts are
   not comparable instruments: gx10-2's `test-clock 0` was silent about the
