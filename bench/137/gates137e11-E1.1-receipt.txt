@@ -1,0 +1,26 @@
+RECEIPT start 2026-10-03T03:51:34Z
+HEAD 68d9003f3d3d7695929776955286cbd757c3f87c
+TREE 621582be4625f9f04a8dcb7ca60ff8d47ba808e0
+dirty-lines-before 0
+cgroup 0::/user.slice/user-1000.slice/user@1000.service/app.slice/gates137e11.service
+GATE lint exit 0  2026-10-03T03:51:34Z -> 2026-10-03T03:51:37Z
+  anchored-FAILED 0  anchored-ERROR 0
+GATE test exit 0  2026-10-03T03:51:37Z -> 2026-10-03T03:58:10Z
+  anchored-FAILED 0  anchored-ERROR 0
+  7493 passed, 23 skipped, 2 deselected, 1 xfailed, 185 warnings in 390.63s (0:06:30)
+GATE test-orders exit 0  2026-10-03T03:58:10Z -> 2026-10-03T04:17:55Z
+  anchored-FAILED 0  anchored-ERROR 0
+  7493 passed, 23 skipped, 2 deselected, 1 xfailed, 185 warnings in 393.93s (0:06:33)
+  7493 passed, 23 skipped, 2 deselected, 1 xfailed, 185 warnings in 391.63s (0:06:31)
+  7493 passed, 23 skipped, 2 deselected, 1 xfailed, 185 warnings in 392.86s (0:06:32)
+GATE test-clock exit 0  2026-10-03T04:17:55Z -> 2026-10-03T04:37:40Z
+  anchored-FAILED 0  anchored-ERROR 0
+  CLOCK === +30 days ===
+  CLOCK   OK: the 5 known artefacts and nothing else
+  CLOCK === +180 days ===
+  CLOCK   OK: the 5 known artefacts and nothing else
+  CLOCK === +400 days ===
+  CLOCK   OK: the 5 known artefacts and nothing else
+  CLOCK test-clock: no literal in tests/ is inside a window the clock is
+dirty-lines-after 0
+RECEIPT end 2026-10-03T04:37:40Z sum-of-exits 0

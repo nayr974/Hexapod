@@ -521,6 +521,16 @@ first thing that does. The helper is rebuilt on the writer in the same commit, a
 all 46 tests in that file pass unchanged either way — which is the evidence that the
 old form was inert for its existing readers rather than an argument that it was fine.
 
+### 9d-i. E1.1's receipt
+
+`gates137e11`, 03:51:34Z to 04:37:40Z, still tree at `68d9003f`, tree
+`621582be4625f9f04a8dcb7ca60ff8d47ba808e0`, all four exit 0: **7493 passed**, 23
+skipped, 2 deselected, 1 xfailed; test-orders three seeds each 7493; test-clock the
+5 known artefacts at +30/+180/+400. Raw: `bench/137/gates137e11-E1.1-receipt.txt`.
+The replay gate's 3 skipped, 0 passed on this box is unchanged and named in
+section 8. Pushed 04:38Z: `08c2d66a` (E1.1) and `68d9003f` (the rung-cost
+correction), both verified by `merge-base --is-ancestor` after the push.
+
 ### 9e. Knob-off behaviour unchanged, checked rather than asserted
 
 `agenda_items` is reached only through `agenda.collect` (its `getattr` at
