@@ -205,6 +205,14 @@ def attentive_opening(
     so a caller asking too early gets False and may ask again, rather than the
     detector promising to tell it later.
 
+    **CORRECTED 2026-10-03 (133 A.2, results 130 s5.7): the ~100 is the RE-ADMISSION
+    LOOP'S figure, not attention's.** Three samples, gx10-1's: a1a2 101 enters / 211
+    flips in 2 h (2.09 per enter), a quiet present hour 6 / 15 (2.50), a second present
+    hour 62 / 117 (1.89). Per HOUR spans 15 to 117 and tracks the enter rate (6 to 62 an
+    hour); per ENTER spans only 1.89 to 2.50, so per-enter is the quantity that survives
+    and an hourly rate is not a design constant. **The reasoning below holds whatever
+    the rate is**: the rule is to read the opening ROW and never the raw flip, which is
+    true at 117 an hour and at 15.
     The raw flip fires ~100 times a present hour at p25 dwell 6.6 s (results 130
     s1), so WITHOUT the 5 s hold this fires on jitter about as often as on a
     look. `away_before_s is None` means the person has only just appeared and
@@ -719,6 +727,15 @@ class SceneTask:
                 continue
             away = self._not_attentive_since.get(who)
             away_before = None if away is None else now - away
+            #: **CORRECTED 2026-10-03 (133 A.2, results 130 s5.7): the ~100 is the
+            #: RE-ADMISSION LOOP'S figure, not attention's.** Three samples, gx10-1's:
+            #: a1a2 101 enters / 211 flips in 2 h (2.09 per enter), a quiet present hour
+            #: 6 / 15 (2.50), a second present hour 62 / 117 (1.89). Per HOUR spans 15
+            #: to 117 and tracks the enter rate (6 to 62 an hour); per ENTER spans only
+            #: 1.89 to 2.50, so per-enter is the quantity that survives and an hourly
+            #: rate is not a design constant. **The reasoning below holds whatever the
+            #: rate is**: the rule is to read the opening ROW and never the raw flip,
+            #: which is true at 117 an hour and at 15.
             #: The hold task 130 s1 earned: ~100 raw flips an hour at p25 dwell
             #: 6.6 s, so the pair of thresholds is what makes this rare.
             if attentive_opening(away_before_s=away_before, held_s=held):

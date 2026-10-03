@@ -81,6 +81,15 @@ def test_the_three_sequences_the_ruling_names(away, held, expected, why):
     ~100 times per present hour on a seated Ryan, dwell median 13.9 s and p25
     6.6 s, so without the hold this detector fires on head-pose jitter about as
     often as on a look. The row stays telemetry; the hold is the consumer's.
+
+    **CORRECTED 2026-10-03 (133 A.2, results 130 s5.7): the ~100 is the RE-ADMISSION
+    LOOP'S figure, not attention's.** Three samples, gx10-1's: a1a2 101 enters / 211
+    flips in 2 h (2.09 per enter), a quiet present hour 6 / 15 (2.50), a second present
+    hour 62 / 117 (1.89). Per HOUR spans 15 to 117 and tracks the enter rate (6 to 62 an
+    hour); per ENTER spans only 1.89 to 2.50, so per-enter is the quantity that survives
+    and an hourly rate is not a design constant. **The reasoning below holds whatever
+    the rate is**: the rule is to read the opening ROW and never the raw flip, which is
+    true at 117 an hour and at 15.
     """
     assert attentive_opening(away_before_s=away, held_s=held) is expected, why
 
