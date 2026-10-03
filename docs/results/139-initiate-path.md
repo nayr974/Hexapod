@@ -189,3 +189,37 @@ see it — which is worth recording because a mispaired mutant reads exactly lik
   reaches `broadcast_robot` is D3's own tested path and is not re-driven here.
 * **The initiate path has never produced a rung 0-3 act**, for the reason in section 3 —
   which is 139.1's to fix, not a gap in this task's tests.
+
+## 6. The union receipt went red on another box's record, which only this box could see
+
+139's own receipt was green (`gates139`, tree `3147d9ce`, four exits 0, 7,550 passed) and
+was voided by 8 code paths landing from gx10-1 — the `check_live.py` records ruling
+(`d3b1c79b`, `cee41cad`). The union receipt then went **RED**: two of gx10-1's new
+`tests/deploy/test_d9d10_records.py` failed, and **nothing of 139's was involved.**
+
+**The new read-only `check_live.py` compares its rebuilt records against the ones
+committed under `bench/model-performance-d9d10/<hostname>/` — the box it runs on.** On
+gx10-2 those were the old ones: **36 cases where the new harness produces 43**, with no
+`/box`, no `/recipe` and no `/gmu_baselines_replayed`, 39 differing keys in all. On
+gx10-1 that directory is current, so **gx10-1's receipt was green and could not have
+been anything else.**
+
+**This is the cross-box blindness family, third instance in this phase**, and the sharpest
+yet because it is a GATE rather than a skip: the replay recordings make `test` skip on
+this box, the shadow-lint population differed by two untracked files on that one, and
+here the same command passes on one box and fails on the other because each compares
+against its own committed evidence. A green receipt is a statement about the box that
+took it. Planning is passing this to gx10-1 as the tooling's owner.
+
+**The resolution, ruled before it was taken:** `check_live.py --regenerate` on this box,
+the tooling's own documented write path, run id `gx10-2-20261003T103811Z-pid309102`,
+committed as its own commit naming the superseded record (`3a9ad747`, still readable
+there). All 178 of `tests/deploy/` then pass. It is deliberately NOT the same act as the
+side effect refused earlier the same day, when the identical files were rewritten merely
+by reading a figure out of the harness — the difference is a ruling, a flag, and a commit
+that says what it superseded.
+
+One thing checked and found NOT to be a fault, recorded so nobody re-raises it:
+`OUT = .../gx10-2` at `check_live.py:65` looks like a hard-coded cross-box write, and the
+comment two lines above says it is gx10-2's INPUT record — the MTP0 baseline argv the
+harness replays. `REPORT_DIR` at `:74` is the hostname-derived one. The design is sound.
