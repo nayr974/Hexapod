@@ -7,6 +7,7 @@ import io
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -20,9 +21,44 @@ import boot_actor as ba  # noqa: E402 -- resolves only via the sys.path.insert a
 import live_plan as lp  # noqa: E402 -- same
 
 ROOT = HERE.parents[1]
+# `OUT` is gx10-2's INPUT record -- the MTP0 baseline argv this harness replays. It
+# is read, never written, and never edited to suit an assertion.
 OUT = ROOT / 'bench/model-performance-d9d10/gx10-2'
+# THE REPORT GOES UNDER THE BOX THAT PRODUCED IT. It used to be written back into
+# `OUT`, which is the same one-box assumption the recipe path carried: the first
+# gx10-1 run would have overwritten gx10-2's committed record, replacing generator
+# hashes this box cannot reproduce with nulls and silently restating one box's run
+# as the other's. The committed gx10-2 report also still describes the DELETED
+# D9/D10 profile (max-num-seqs 8, batched-tokens 8192), so it is stale as well as
+# foreign -- and a stale record is corrected by a dated note where it is cited, not
+# by a different box overwriting it on its way past.
+REPORT_DIR = ROOT / 'bench/model-performance-d9d10' / socket.gethostname()
 WORK = Path('/dev/shm/model-performance-d9d10')
-RECIPE = Path('/home/ryan/repos/Qwen3.8-Flash-Next-Single-DGX-Spark')
+# THE GENERATOR RECIPE LIVES UNDER A DIFFERENT SPELLING ON EACH BOX, so it is a
+# parameter with both named here and tried in order, not one box's constant.
+# gx10-2 has `/home/ryan/repos/...`; gx10-1 has `/home/ryan/Repos/...`. This file
+# carried only the gx10-2 spelling from 2026-09-22 to 2026-10-03, so on gx10-1 it
+# died at module import with a bare FileNotFoundError from `src.stat()` inside the
+# generator loop -- before a single fixture was built, and with no hint that a PATH
+# was the problem. It is collected by no gate, so nothing reported it for eleven
+# days and the harness had never once completed on gx10-1. A missing input must say
+# which inputs it looked for: hence the explicit list in the failure below.
+# D9D10_RECIPE in the environment overrides both, for a third box or a clone.
+RECIPE_PATHS = tuple(
+    Path(x) for x in (
+        [os.environ['D9D10_RECIPE']] if os.environ.get('D9D10_RECIPE') else [
+            '/home/ryan/Repos/Qwen3.8-Flash-Next-Single-DGX-Spark',   # gx10-1
+            '/home/ryan/repos/Qwen3.8-Flash-Next-Single-DGX-Spark',   # gx10-2
+        ]
+    )
+)
+RECIPE = next((x for x in RECIPE_PATHS if (x / 'files').is_dir()), None)
+if RECIPE is None:
+    raise SystemExit(
+        'generator recipe not found. Tried, in order:\n  '
+        + '\n  '.join(str(x) for x in RECIPE_PATHS)
+        + '\nSet D9D10_RECIPE to the checkout holding files/patch_ple_layer.py.'
+    )
 records = []
 
 
@@ -41,28 +77,68 @@ originals = ['ple_layer_patched.py.orig', 'modelopt_patched.py.orig',
 generated = ['ple_layer_patched.py', 'modelopt_patched.py', 'qsa_ops_patched.py',
              'qsa_nvidia_patched.py', 'mtp_patched.py', 'ple_offload/ple_offload_layer.py',
              'ple_offload/connector.py', 'ple_offload/worker.py', 'ple_offload/protocol.py']
+# THIS SECTION'S INPUTS EXIST ON ONE BOX ONLY, and that is a fact about the two
+# checkouts, not about this harness. Fixing the path spelling on 2026-10-03 got
+# gx10-1 as far as here and no further: gx10-1's checkout holds the five generator
+# SCRIPTS but none of the nine pristine ORIGINALS and no `ple_offload/` subtree at
+# all, so the generation evidence cannot be reproduced here however it is invoked.
+#   It is therefore SKIPPED AND RECORDED AS NOT RUN, naming the inputs that were
+# missing, and no `passed(...)` is recorded for it. It is NOT reported as a pass,
+# and `generator_hashes_*` go to null with the reason rather than to {} or to a
+# single box's numbers wearing the authority of a comparison -- an absent
+# measurement that reads like a clean one is worse than a loud failure. The rest of
+# the file is pure fixture work and does run on both boxes; it is the part this
+# harness exists for, and it was unreachable from gx10-1 until today.
+#   The originals are not copied here to make it pass: they are gx10-2's recorded
+# inputs, and manufacturing them on this box would make the comparison a comparison
+# of something else. Replicating that checkout is a separate, named task.
+missing = sorted(
+    str(Path('files') / rel)
+    for rel in scripts + originals
+    if not (RECIPE / 'files' / rel).is_file()
+)
 hashes = []
-for seqs, batch in [(4, 2048), (8, 8192)]:
-    root = WORK / ('generator-' + str(seqs)) / 'files'
-    root.mkdir(parents=True, exist_ok=True)
-    for rel in scripts + originals:
-        src, dst = RECIPE / 'files' / rel, root / rel
-        assert 0 < src.stat().st_size < 1_000_000
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(src, dst)
-    for script in scripts:
-        # No inherited credentials or shell execution; generators only edit
-        # Python source text. They do not import/run vLLM or compile a model.
-        env = {'PATH': os.environ['PATH'], 'PYTHONDONTWRITEBYTECODE': '1',
-               'MAX_NUM_SEQS': str(seqs), 'MAX_NUM_BATCHED_TOKENS': str(batch),
-               'MTP_NUM_SPECULATIVE_TOKENS': '0'}
-        subprocess.run([sys.executable, str(root / script)], env=env,
-                       check=True, capture_output=True, text=True, timeout=20)
-    hashes.append({rel: hashlib.sha256((root / rel).read_bytes()).hexdigest() for rel in generated})
-assert hashes[0] == hashes[1]
-passed('nine generated modules byte-identical across 4/2048 and 8/8192 at MTP0')
+if missing:
+    generator_note = (
+        'NOT RUN on this box: ' + str(len(missing)) + ' of '
+        + str(len(scripts + originals)) + ' generator inputs absent under '
+        + str(RECIPE) + ': ' + ', '.join(missing)
+    )
+    print('SKIPPED, not passed -- ' + generator_note, flush=True)
+    records.append({'case': 'nine generated modules byte-identical across 4/2048 and '
+                            '8/8192 at MTP0', 'result': 'not run', 'reason': generator_note})
+else:
+    generator_note = None
+    for seqs, batch in [(4, 2048), (8, 8192)]:
+        root = WORK / ('generator-' + str(seqs)) / 'files'
+        root.mkdir(parents=True, exist_ok=True)
+        for rel in scripts + originals:
+            src, dst = RECIPE / 'files' / rel, root / rel
+            assert 0 < src.stat().st_size < 1_000_000
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dst)
+        for script in scripts:
+            # No inherited credentials or shell execution; generators only edit
+            # Python source text. They do not import/run vLLM or compile a model.
+            env = {'PATH': os.environ['PATH'], 'PYTHONDONTWRITEBYTECODE': '1',
+                   'MAX_NUM_SEQS': str(seqs), 'MAX_NUM_BATCHED_TOKENS': str(batch),
+                   'MTP_NUM_SPECULATIVE_TOKENS': '0'}
+            subprocess.run([sys.executable, str(root / script)], env=env,
+                           check=True, capture_output=True, text=True, timeout=20)
+        hashes.append(
+            {rel: hashlib.sha256((root / rel).read_bytes()).hexdigest() for rel in generated}
+        )
+    assert hashes[0] == hashes[1]
+    passed('nine generated modules byte-identical across 4/2048 and 8/8192 at MTP0')
 
 # Fixture derives from the historical offline MTP0 baseline argv, NOT live Docker.
+# IT IS REPLAYED UNDER THE BASELINE IT WAS FROZEN UNDER, `lp.GMU_BASELINES` keyed by
+# the date of the review, never under today's reviewed value. This argv was captured
+# for the 2026-09-22 qualification and carries that review's 0.753; reading it against
+# the 2026-10-02 cutover's 0.700 would refuse the record for having been captured
+# before the change, which is not drift. The bench record is never edited to suit an
+# assertion -- a record edited to satisfy a present assertion stops being a record.
+HISTORICAL = lp.GMU_BASELINES['2026-09-22']
 text = (OUT / 'mtp0-baseline.txt').read_text()
 argv = json.loads(text.split('ARGV_JSON=', 1)[1])
 image_index = argv.index('vllm/vllm-openai:qwen38-flash-next')
@@ -198,12 +274,75 @@ class FakeHost:
         self.t += seconds
 
 
-plan = lp.make_plan(source, image, image_id, 'fixture-owner')
+plan = lp.make_plan(source, image, image_id, 'fixture-owner', HISTORICAL)
 plan['files'] = {'fixture': 'receipts'}
 assert all(not v.startswith(('PATH=', 'IMAGE_DEFAULT=')) for v in plan['payload']['Env'])
 assert plan['payload']['HostConfig']['Binds'] == source['HostConfig']['Binds']
 assert 'not-replayed' not in json.dumps(plan)
 passed('image environment inherited, only allowlisted overrides serialized; binds exact')
+assert plan['gmu_baseline'] == HISTORICAL
+passed('the plan records the dated baseline it was captured under')
+
+# ---------------------------------------------- the dated baselines, both ways
+#
+# Two FROZEN argv records, each replayed under ITS OWN reviewed baseline, and the
+# table of outcomes asserted here rather than driven by hand at a terminal. Until
+# 2026-10-03 this was a one-line constant, so only one of the two could ever pass
+# and moving it silently broke the other; the pair below is what makes a future
+# cutover fail loudly in this harness instead.
+#
+#   historical 39 tokens, '2026-09-22' 0.753  ->  accepted, PROPOSES NOTHING
+#   live 41 tokens,       '2026-10-02' 0.700  ->  accepted, PROPOSES NOTHING
+#   historical 39 tokens under 0.700          ->  REFUSED, baseline drift
+#   live 41 tokens under 0.753                ->  REFUSED, baseline drift
+#
+# The live record is argv ONLY, read with read-only `docker inspect` on gx10-1 and
+# committed beside the qualification's. Config.Env is not in it, not even by name:
+# live_plan refuses to copy or serialize it and that refusal is correct.
+LIVE_RECORD = json.loads(
+    (ROOT / 'bench/model-performance-d9d10/gx10-1/live-argv-20261003T0213Z.json').read_text()
+)
+assert set(LIVE_RECORD) & {'Env', 'env', 'environment'} == set()
+assert LIVE_RECORD['gmu_baseline'] == lp.GMU_REVIEWED == lp.GMU_BASELINES['2026-10-02']
+replays = [
+    ('historical qualification argv', cmd, HISTORICAL, 39),
+    ('recorded live engine argv', LIVE_RECORD['argv'], lp.GMU_REVIEWED, 41),
+]
+for label, frozen, baseline, tokens in replays:
+    assert len(frozen) == tokens, (label, len(frozen))
+    assert frozen[frozen.index('--gpu-memory-utilization') + 1] == baseline
+    out = lp.proposed_args(frozen, baseline)
+    # Identity, not merely equality: the function proposes nothing, and the one
+    # thing it may not do is hand back the caller's own list (see live_plan).
+    assert out == frozen and out is not frozen, label
+    passed('replay under its own dated baseline proposes nothing: ' + label)
+for label, frozen, baseline, _ in replays:
+    for other_date, other in lp.GMU_BASELINES.items():
+        if other == baseline:
+            continue
+        try:
+            lp.proposed_args(frozen, other)
+        except ValueError as error:
+            assert str(error) == 'baseline drift at --gpu-memory-utilization', str(error)
+        else:
+            raise AssertionError(label + ' accepted under ' + other_date)
+    passed('drift refused in the other direction: ' + label)
+for bogus in ('0.9', '0.753000', '', 0.7, None, '0.700 '):
+    try:
+        lp.proposed_args(cmd, bogus)
+    except ValueError as error:
+        assert 'unreviewed --gpu-memory-utilization baseline' in str(error), str(error)
+    else:
+        raise AssertionError('unreviewed baseline accepted: ' + repr(bogus))
+passed('the baseline is a dated tripwire, not a knob: an unreviewed value is refused')
+stale = {k: v for k, v in plan.items() if k != 'gmu_baseline'}
+try:
+    lp.compare_candidate(source, source, stale)
+except ValueError as error:
+    assert 'plan predates the dated baseline table' in str(error), str(error)
+else:
+    raise AssertionError('plan without a recorded baseline accepted')
+passed('a plan written before the dated table is refused, not silently defaulted')
 
 with patch.object(lp, 'file_receipts', return_value=plan['files']):
     docker = FakeDocker()
@@ -390,7 +529,7 @@ for name, mutate in (
     changed = copy.deepcopy(source)
     mutate(changed)
     try:
-        lp.make_plan(changed, image, image_id, 'fixture-owner')
+        lp.make_plan(changed, image, image_id, 'fixture-owner', HISTORICAL)
     except ValueError as error:
         assert 'do-not-serialize' not in str(error)
     else:
@@ -433,12 +572,18 @@ for ep in ['0.0.0.0:123', '[::]:123', '192.168.200.1:123', '127.0.0.1.evil:123']
 passed('boot listener positive/negative controls')
 
 report = {'fixture_only': True, 'cases': records,
-          'generator_hashes_4_2048': hashes[0], 'generator_hashes_8_8192': hashes[1],
+          'box': socket.gethostname(), 'recipe': str(RECIPE),
+          'gmu_baselines_replayed': {'historical': HISTORICAL, 'current': lp.GMU_REVIEWED},
+          'generator_hashes_4_2048': hashes[0] if hashes else None,
+          'generator_hashes_8_8192': hashes[1] if hashes else None,
+          'generator_evidence_not_run': generator_note,
           'real_docker_calls': 0, 'real_service_calls': 0,
           'unverified': ['real Docker API config roundtrip', 'actual owner live baseline',
-                         'real boot/memory/latency/quality/restart/watchdog behavior']}
-(OUT / 'immutable-live-checks.json').write_text(json.dumps(report, indent=2)+'\n')
-(OUT / "immutable-live-fixture-plan.json").write_text(
+                         'real boot/memory/latency/quality/restart/watchdog behavior']
+          + ([generator_note] if generator_note else [])}
+REPORT_DIR.mkdir(parents=True, exist_ok=True)
+(REPORT_DIR / 'immutable-live-checks.json').write_text(json.dumps(report, indent=2)+'\n')
+(REPORT_DIR / "immutable-live-fixture-plan.json").write_text(
     json.dumps(
         {
             **plan,
@@ -449,4 +594,10 @@ report = {'fixture_only': True, 'cases': records,
     )
     + "\n"
 )
-print(f'PASS {len(records)} recorded checks; fixtures only; real Docker/service calls = 0')
+not_run = [r for r in records if r['result'] != 'pass']
+print(
+    ('PASS' if not not_run else 'PASS-WITH-' + str(len(not_run)) + '-NOT-RUN')
+    + ' ' + str(len(records) - len(not_run)) + ' recorded checks'
+    + (', ' + str(len(not_run)) + ' NOT RUN (see report)' if not_run else '')
+    + '; fixtures only; real Docker/service calls = 0; report under ' + str(REPORT_DIR)
+)

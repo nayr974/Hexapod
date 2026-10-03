@@ -22,6 +22,34 @@ MIA = 'e74e7af934c19799eca5a2c0dc9f97bc6decd784'
 REV = '7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd'
 MEMWATCH_SHA = '7c090fbc35575a4b49d79f17e91bbac6d058d7d7d46c1a57a0b7eda959a1fde7'
 PKG = '/usr/local/lib/python3.12/dist-packages/vllm/'
+# THE REVIEWED `--gpu-memory-utilization` BASELINES, DATED, newest first.
+# A FROZEN ARGV IS REPLAYED UNDER THE BASELINE IT WAS FROZEN UNDER, never under
+# the moving reviewed one. A single baseline constant made that impossible: when
+# the reviewed value moved 0.753 -> 0.700 at the 2026-10-02 cutover, every frozen
+# argv in the repo -- the 2026-09-22 qualification's 39 tokens among them -- began
+# to be refused for 'baseline drift', not because the record was wrong but because
+# it was being read against a baseline it predates. Replaying a record under
+# today's baseline asks the record to have been captured in the future.
+#   So the baseline is a PARAMETER with the current reviewed value as its default.
+# `make_plan` records the one it used in the plan it returns, and
+# `compare_candidate` reads it back from there, which is why a plan can be
+# compared months later without anyone remembering what was reviewed when.
+# Operational `capture`/`create-stopped`/`check-stopped` pass nothing and get
+# GMU_REVIEWED; only a replay of a dated record names an older entry.
+#   ADDING AN ENTRY IS THE REVIEW RECORD: date it, and never edit or delete an
+# existing one, because a frozen argv somewhere is still replayed under it.
+GMU_BASELINES = {
+    # The cutover: stop 20:54:57Z, `/v1/models` 200 at 21:05:11Z, old container
+    # kept by rename (qwen38-flash-rollback-ee687353b1c1), never removed.
+    # docs/results/130-phase-a-arming.md s5.1 is the delta and its NVRM cause,
+    # s5.3 the delta proved token by token read-only before the boot.
+    '2026-10-02': '0.700',
+    # The D9/D10 qualification, captured 2026-09-22T06:31:58Z: 39 tokens, before
+    # `--mm-processor-cache-gb` existed. Its plan and receipts are frozen under
+    # bench/model-performance-d9d10/gx10-1/qualification-20260922T0630Z/.
+    '2026-09-22': '0.753',
+}
+GMU_REVIEWED = GMU_BASELINES['2026-10-02']
 ROOT = Path('/home/ryan/.cache/qwen38-mia-runtime')
 ENV_ALLOW = {
     "HF_HUB_OFFLINE": "1",
@@ -78,35 +106,30 @@ def flag(args, name):
     return index + 1
 
 
-def proposed_args(args):
+def proposed_args(args, gmu=GMU_REVIEWED):
     # The copy is NOT dead code now that nothing below mutates: `make_plan` assigns
     # this result into a payload that is then handed to Docker, and returning the
     # caller's own list would alias the live source container's `Config.Cmd`.
     args = args.copy()
     need(args[0] == MODEL, 'model mismatch')
-    # `--gpu-memory-utilization` reads 0.700 because that is what the REVIEWED engine
-    # serves: the cutover of 2026-10-02 (stop 20:54:57Z, `/v1/models` 200 at 21:05:11Z)
-    # replaced the 0.753 container with a 0.700 one, by rename and never by rm. 0.753 is
-    # HISTORY, kept here only as this sentence.
-    #   This baseline is a DRIFT TRIPWIRE and never a parameter, and a tripwire has a
-    # direction. While it still carried 0.753 it correctly refused a `capture` of the
-    # engine this very tool had produced -- the tooling could not read its own cutover.
-    # The repair for that is to move the baseline in the SAME push as the argv, which is
-    # the tooling half of the argv-sweep rule, and never to loosen the check.
-    #   What the results DO record, and what they do NOT: s5.1 of
-    # docs/results/130-phase-a-arming.md is the delta and its cause (replay subprocesses
-    # segfault acquiring a second CUDA primary context; the kernel logs NVRM
-    # NV_ERR_NO_MEMORY from kgrctxAllocMainCtxBuffer, correlated 7 events for 7), s5.3 is
-    # that delta proved token by token against the live container, read-only, before any
-    # boot, and s5.4 carries the NVRM counts with the queries that produced them. NEITHER
-    # section records this move of the TOOLING baseline -- it postdates them, and this
-    # comment is its record.
+    # `gmu` DEFAULTS TO THE CURRENT REVIEWED VALUE and is still a DRIFT TRIPWIRE, not
+    # a knob: it must name a reviewed, dated entry, so a caller cannot invent a
+    # utilisation by passing one. A tripwire has a direction -- while this value was
+    # hard-coded at 0.753 it correctly refused a `capture` of the engine this very tool
+    # had produced, and the repair for that is to move the reviewed value in the SAME
+    # push as the argv (the tooling half of the argv-sweep rule), never to loosen the
+    # check. What a dated TABLE adds is the other direction: a frozen record replayed
+    # under its own baseline is not drift. See GMU_BASELINES.
+    #   NEITHER s5.1 nor s5.3 of docs/results/130-phase-a-arming.md records this move of
+    # the TOOLING baseline, nor the table: both postdate those sections, and the comments
+    # here are their record.
+    need(gmu in GMU_BASELINES.values(), 'unreviewed --gpu-memory-utilization baseline')
     fixed = {'--max-model-len': '262144', '--kv-cache-dtype': 'fp8',
              '--mamba-ssm-cache-dtype': 'bfloat16', '--max-num-seqs': '4',
              '--max-num-batched-tokens': '2048', '--scheduling-policy': 'priority',
              '--host': '127.0.0.1', '--port': '18300',
              '--served-model-name': 'qwen3.8-flash-next',
-             '--gpu-memory-utilization': '0.700'}
+             '--gpu-memory-utilization': gmu}
     for name, value in fixed.items():
         need(args[flag(args, name)] == value, 'baseline drift at ' + name)
     need('--enable-log-requests' in args and '--enable-prompt-tokens-details' in args,
@@ -126,15 +149,11 @@ def proposed_args(args):
     # replays a reviewed historical MTP0 baseline of 39 tokens that PREDATES
     # this flag, and requiring presence would refuse it. check_live.py is
     # collected by no gate, so that breakage would have been silent.
-    #   That reasoning still holds for PRESENCE, and it no longer makes the replay
-    # pass: since `fixed` moved to 0.700 the same 39-token fixture is refused on
-    # 'baseline drift at --gpu-memory-utilization', because the argv it replays was
-    # captured from the 0.753 engine. That is this tripwire doing its job on a
-    # historical container, not a regression in the flag spelling. check_live.py and
-    # the bench record it reads are both left alone: a frozen historical argv replayed
-    # through a moving reviewed baseline will be refused at every cutover, which is a
-    # defect in that harness's design and a separate task, not something to repair by
-    # editing a record.
+    #   That reasoning still holds for PRESENCE. The companion problem -- the same
+    # 39-token record being refused on 'baseline drift at --gpu-memory-utilization'
+    # once the reviewed value moved past it -- is fixed by GMU_BASELINES above and not
+    # by touching the record: check_live.py replays it under '2026-09-22', the baseline
+    # it was frozen under, and a 41-token live shape under '2026-10-02'.
     value_flags = set(fixed) | {'--compilation-config', '--tensor-parallel-size',
         '--load-format', '--safetensors-load-strategy', '--reasoning-parser',
         '--tool-call-parser', '--distributed-executor-backend',
@@ -191,7 +210,7 @@ def proposed_args(args):
     return args
 
 
-def make_plan(source, image, expected_image, host):
+def make_plan(source, image, expected_image, host, gmu=GMU_REVIEWED):
     need(source['Name'] == '/qwen38-flash' and source['State']['Running'],
          'capture requires the running named baseline')
     need(source['Image'] == image['Id'] == expected_image, 'image identity mismatch')
@@ -248,10 +267,14 @@ def make_plan(source, image, expected_image, host):
     payload = copy.deepcopy(config)
     payload['Image'] = expected_image
     payload['Env'] = overrides  # Docker inherits unchanged defaults from the pinned image.
-    payload['Cmd'] = proposed_args(config['Cmd'])
+    payload['Cmd'] = proposed_args(config['Cmd'], gmu)
     payload['HostConfig'] = copy.deepcopy(hc)
     payload['HostConfig']['RestartPolicy'] = {'Name': 'no', 'MaximumRetryCount': 0}
+    # `gmu_baseline` is what makes this plan replayable later: `compare_candidate`
+    # reads it back instead of assuming today's reviewed value, so a plan captured
+    # before a cutover still compares against the engine it was captured from.
     return {'schema': 1, 'owner_host': host, 'source_id': source['Id'],
+            'gmu_baseline': gmu,
             'source_behavior_sha256': digest(behavior(source)),
             'image_id': expected_image, 'image_config_sha256': digest(image['Config']),
             'stage': str(stage), 'memwatch': str(stage / 'files/memwatch.sh'),
@@ -261,9 +284,16 @@ def make_plan(source, image, expected_image, host):
 
 
 def compare_candidate(source, candidate, plan):
+    # The baseline comes from the PLAN, never from today's reviewed value: this is
+    # the half of the fix that `boot_actor.py` gets for free, since it calls this
+    # with a plan it loaded from disk and cannot know what was reviewed when.
+    # Fail-closed on a plan written before the key existed, rather than defaulting:
+    # such a plan was captured at 0.753 and silently comparing it at 0.700 is the
+    # exact confusion this key exists to prevent.
+    need('gmu_baseline' in plan, 'plan predates the dated baseline table; recapture')
     expected = copy.deepcopy(behavior(source))
     expected['config']['Image'] = plan['image_id']
-    expected['config']['Cmd'] = proposed_args(source['Config']['Cmd'])
+    expected['config']['Cmd'] = proposed_args(source['Config']['Cmd'], plan['gmu_baseline'])
     expected['host']['RestartPolicy'] = {'Name': 'no', 'MaximumRetryCount': 0}
     actual = copy.deepcopy(behavior(candidate))
     # Moby v28.3.3 daemon/daemon_unix.go:351-354 defaults nil to false.

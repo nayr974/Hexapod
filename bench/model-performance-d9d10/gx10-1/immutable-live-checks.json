@@ -1,0 +1,195 @@
+{
+  "fixture_only": true,
+  "cases": [
+    {
+      "case": "nine generated modules byte-identical across 4/2048 and 8/8192 at MTP0",
+      "result": "not run",
+      "reason": "NOT RUN on this box: 9 of 14 generator inputs absent under /home/ryan/Repos/Qwen3.8-Flash-Next-Single-DGX-Spark: files/modelopt_patched.py.orig, files/mtp_patched.py.orig, files/ple_layer_patched.py.orig, files/ple_offload/orig/connector.py, files/ple_offload/orig/ple_offload_layer.py, files/ple_offload/orig/protocol.py, files/ple_offload/orig/worker.py, files/qsa_nvidia_patched.py.orig, files/qsa_ops_patched.py.orig"
+    },
+    {
+      "case": "image environment inherited, only allowlisted overrides serialized; binds exact",
+      "result": "pass"
+    },
+    {
+      "case": "the plan records the dated baseline it was captured under",
+      "result": "pass"
+    },
+    {
+      "case": "replay under its own dated baseline proposes nothing: historical qualification argv",
+      "result": "pass"
+    },
+    {
+      "case": "replay under its own dated baseline proposes nothing: recorded live engine argv",
+      "result": "pass"
+    },
+    {
+      "case": "drift refused in the other direction: historical qualification argv",
+      "result": "pass"
+    },
+    {
+      "case": "drift refused in the other direction: recorded live engine argv",
+      "result": "pass"
+    },
+    {
+      "case": "the baseline is a dated tripwire, not a knob: an unreviewed value is refused",
+      "result": "pass"
+    },
+    {
+      "case": "a plan written before the dated table is refused, not silently defaulted",
+      "result": "pass"
+    },
+    {
+      "case": "create stopped candidate, all Config/HostConfig/Mounts match; baseline untouched",
+      "result": "pass"
+    },
+    {
+      "case": "actual null-to-false OomKillDisable round-trip; raw capture and source recheck intact",
+      "result": "pass"
+    },
+    {
+      "case": "source null-to-false drift still fails raw captured fingerprint recheck",
+      "result": "pass"
+    },
+    {
+      "case": "only null/false OomKillDisable equivalence; comparison does not mutate inputs",
+      "result": "pass"
+    },
+    {
+      "case": "true, non-Boolean and missing OomKillDisable rejected on both sides",
+      "result": "pass"
+    },
+    {
+      "case": "oom-true refuses and deletes only stopped candidate",
+      "result": "pass"
+    },
+    {
+      "case": "other-null refuses and deletes only stopped candidate",
+      "result": "pass"
+    },
+    {
+      "case": "unknown HostConfig field loss refuses and deletes only stopped candidate",
+      "result": "pass"
+    },
+    {
+      "case": "boot actor success + policy readback",
+      "result": "pass"
+    },
+    {
+      "case": "boot actor launch-watch",
+      "result": "pass"
+    },
+    {
+      "case": "boot actor lost-watch",
+      "result": "pass"
+    },
+    {
+      "case": "boot actor listener",
+      "result": "pass"
+    },
+    {
+      "case": "boot actor timeout",
+      "result": "pass"
+    },
+    {
+      "case": "boot actor policy-readback",
+      "result": "pass"
+    },
+    {
+      "case": "boot actor start-response-lost",
+      "result": "pass"
+    },
+    {
+      "case": "rollback actor success + original policy readback",
+      "result": "pass"
+    },
+    {
+      "case": "rollback actor launch-watch",
+      "result": "pass"
+    },
+    {
+      "case": "rollback retry after failed watcher launch restores original policy",
+      "result": "pass"
+    },
+    {
+      "case": "rollback actor lost-watch",
+      "result": "pass"
+    },
+    {
+      "case": "rollback actor listener",
+      "result": "pass"
+    },
+    {
+      "case": "rollback actor timeout",
+      "result": "pass"
+    },
+    {
+      "case": "rollback actor policy-readback",
+      "result": "pass"
+    },
+    {
+      "case": "rollback actor start-response-lost",
+      "result": "pass"
+    },
+    {
+      "case": "rollback retry refuses unrelated config drift",
+      "result": "pass"
+    },
+    {
+      "case": "refusal: unexpected env",
+      "result": "pass"
+    },
+    {
+      "case": "refusal: credential env",
+      "result": "pass"
+    },
+    {
+      "case": "refusal: wrong seq baseline",
+      "result": "pass"
+    },
+    {
+      "case": "refusal: writeable module",
+      "result": "pass"
+    },
+    {
+      "case": "refusal: loopback env missing",
+      "result": "pass"
+    },
+    {
+      "case": "refusal: logging options",
+      "result": "pass"
+    },
+    {
+      "case": "memwatch command sentinel: SERVICE, original floors/debounce/grace, no real service",
+      "result": "pass"
+    },
+    {
+      "case": "memwatch archive path is log.parent/archive, never the runtime stage",
+      "result": "pass"
+    },
+    {
+      "case": "candidate and rollback require exact own service cgroup plus invocation ID",
+      "result": "pass"
+    },
+    {
+      "case": "boot listener positive/negative controls",
+      "result": "pass"
+    }
+  ],
+  "box": "gx10-1",
+  "recipe": "/home/ryan/Repos/Qwen3.8-Flash-Next-Single-DGX-Spark",
+  "gmu_baselines_replayed": {
+    "historical": "0.753",
+    "current": "0.700"
+  },
+  "generator_hashes_4_2048": null,
+  "generator_hashes_8_8192": null,
+  "generator_evidence_not_run": "NOT RUN on this box: 9 of 14 generator inputs absent under /home/ryan/Repos/Qwen3.8-Flash-Next-Single-DGX-Spark: files/modelopt_patched.py.orig, files/mtp_patched.py.orig, files/ple_layer_patched.py.orig, files/ple_offload/orig/connector.py, files/ple_offload/orig/ple_offload_layer.py, files/ple_offload/orig/protocol.py, files/ple_offload/orig/worker.py, files/qsa_nvidia_patched.py.orig, files/qsa_ops_patched.py.orig",
+  "real_docker_calls": 0,
+  "real_service_calls": 0,
+  "unverified": [
+    "real Docker API config roundtrip",
+    "actual owner live baseline",
+    "real boot/memory/latency/quality/restart/watchdog behavior",
+    "NOT RUN on this box: 9 of 14 generator inputs absent under /home/ryan/Repos/Qwen3.8-Flash-Next-Single-DGX-Spark: files/modelopt_patched.py.orig, files/mtp_patched.py.orig, files/ple_layer_patched.py.orig, files/ple_offload/orig/connector.py, files/ple_offload/orig/ple_offload_layer.py, files/ple_offload/orig/protocol.py, files/ple_offload/orig/worker.py, files/qsa_nvidia_patched.py.orig, files/qsa_ops_patched.py.orig"
+  ]
+}

@@ -224,6 +224,46 @@ controls for both candidate and rollback, rollback retry/drift refusal,
 exact service-cgroup requirements and the archive path. It never opens the
 Docker socket or calls a real service.
 
+**DATED CORRECTION, 2026-10-03: the command above had never once completed on
+gx10-1 until today, and this paragraph did not say so.** It described the harness
+as if it ran anywhere, because it was written on gx10-2 and run there. Two
+one-box assumptions were baked into it, both now parameters:
+
+* `check_live.py`'s generator-recipe path was the single string
+  `/home/ryan/repos/Qwen3.8-Flash-Next-Single-DGX-Spark`, which is gx10-2's
+  spelling. On gx10-1 the checkout is `/home/ryan/Repos/...`, so the script died
+  at module import on a bare `FileNotFoundError` from `src.stat()`, before one
+  fixture was built and with nothing naming a path as the cause. It is collected
+  by no gate, so from 2026-09-22 to 2026-10-03 nothing reported it. Both
+  spellings are now named in the file and tried in order, `D9D10_RECIPE`
+  overrides, and a miss prints every path it tried.
+* the report was written back into `bench/model-performance-d9d10/gx10-2/`, so
+  the first gx10-1 run would have overwritten gx10-2's committed record. The
+  report now goes to `bench/model-performance-d9d10/<hostname>/`; gx10-2's
+  directory is read for the MTP0 baseline argv and never written.
+
+**On gx10-1 the generation evidence cannot be reproduced at all**, and that is a
+fact about the checkouts rather than the harness: this box holds the five
+generator scripts but none of the nine pristine originals and no `ple_offload/`
+subtree. That one case is now **SKIPPED and recorded `"result": "not run"`** with
+the missing inputs named, `generator_hashes_*` are `null` with the reason, and the
+final line reads `PASS-WITH-1-NOT-RUN` rather than `PASS`. It is not counted as a
+pass. The originals are deliberately not manufactured here, because a comparison
+against inputs invented on this box is a comparison of something else; replicating
+that checkout is a separate task.
+
+**First gx10-1 completion, 2026-10-03: exit 0, 42 recorded checks, 1 not run.**
+The other claims in this paragraph were verified in the file before that run: no
+Docker socket, no real service. The fake `CommandHost` overrides `command()`, so
+`start_watch`'s `systemd-run` and its `active()` readback both hit a sentinel.
+
+**The harness also now replays each frozen argv under the baseline it was FROZEN
+UNDER** (`live_plan.py`'s dated `GMU_BASELINES`), not under the moving reviewed
+value: the 2026-09-22 qualification's 39 tokens at `0.753`, a recorded 2026-10-03
+live shape of 41 tokens at `0.700`, each accepted and proposing nothing, and drift
+refused in both directions. Before 2026-10-03 the baseline was one constant, so
+only one of the two could pass and moving it broke the other silently.
+
 Real Docker API acceptance and daemon normalization are intentionally
 resolved by the stopped-candidate comparison above. Real startup, memory,
 graph capacity, block size, correctness and performance are not established.
