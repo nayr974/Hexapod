@@ -2173,6 +2173,13 @@ other worker's box; a brief names the box it is for.
   not tighten the cap, and the mia script's derived `MEM_SERVED` arithmetic
   at `:573` diverges from the live container from that date, said in its
   comment.
+  RULED 2026-10-03: the script's served pair (`GMU_SERVED`, `MEM_SERVED`, the
+  enforced invariant at `:828-831`, the diff expectations at `:1128-1130`)
+  MOVES to the live engine's 0.700 / 96g with a dated comment citing the NVRM
+  finding, because a recreate script left at 0.753 would silently undo a
+  reviewed engine change on its next run (the argv-sweep rule: the committed
+  file is the one that runs). Until that commit lands,
+  `deploy/qwen38-mia-recreate.sh` is not run.
 - A `file:line` FROM AN AGENT'S REPORT IS READ BEFORE IT BECOMES AN
   INSTRUCTION: on 2026-10-02 a brief told an agent to "fix
   check_live.py:375's `--max-num-seqs == 8`", and :375 is the mutation half
