@@ -786,3 +786,59 @@ a second unrequested change whose only effect is OOM risk.
 
 **Nothing has booted. The old container will be RENAMED and never removed.**
 Records under `/home/ryan/bench-archive/model-performance-d9d10/20261002T205152Z` at 0700.
+
+### s5.4 -- the NVRM counts, with their queries, and one figure STRUCK
+
+**Written 2026-10-03 to repair a fault of mine, not to add a finding.** Through the
+night I reported, to the planning session and to an agent's brief, that *"results
+130 s5 records 166 NVRM lines / 13 episodes / 21 hours before the change and 4
+lines / 1 episode / 3 hours after, with 7 of 8 arms clean."* **This file recorded
+none of that.** What s5.1:589-591 records is `correlated 7 events for 7`, which is
+a different and also-true figure. The numbers were real measurements I had taken
+and never written down; I then cited them to a document and used them to correct
+someone else's figure, which was the document's. A measurement that lives only in
+a chat is not a result. These are the queries, so that it is one.
+
+Box is `Etc/UTC` (`timedatectl`), so the bounds below mean what they read.
+
+| what | query | answer |
+| --- | --- | --- |
+| lines, 21 h before the cutover START | `journalctl -k --since '2026-10-01 23:54:57' --until '2026-10-02 20:54:57' \| grep -c NVRM` | **166** |
+| distinct MINUTES in that span | same, `-o short-iso`, `grep NVRM \| cut -c1-16 \| sort -u \| wc -l` | **13** |
+| lines, 3 h after the engine came UP | `journalctl -k --since '2026-10-02 21:05:11' --until '2026-10-03 00:05:11' \| grep -c NVRM` | **4** |
+| distinct minutes in that span | as above | **1** |
+| lines since | `journalctl -k --since '2026-10-03 00:05:11' \| grep -c NVRM` | **0** |
+
+The two bounds are the cutover's own: it began **20:54:57Z** and `/v1/models`
+answered at **21:05:11Z** (s5.1). **13 is distinct MINUTES, not "episodes"** -- a
+minute is a proxy for an episode and the earlier phrasing did not say which.
+
+**"7 of 8 arms clean" is STRUCK.** It does not reconstruct from the archived logs,
+and two different counts are now in play, so this file records the arms and their
+files instead of a ratio:
+
+| receipt | arms | verdict |
+| --- | --- | --- |
+| `~/bench-archive/130/receipt-GREEN-gmu2.log` (20:03->20:50Z) | 2 | clean, but **PRE-cutover** |
+| `~/bench-archive/130/receipt-GREEN-postcutover.log` (21:08->21:55Z) | 2 | clean |
+| `~/bench-archive/130/receipt-GREEN-union.log` (21:59->22:47Z) | 2 | clean |
+| the ~00:01:08Z arm | 1 | **the 4 NVRM lines above** |
+| the 00:41Z re-run, `~/bench-archive/130/rerun-sum.log` | 2 | clean; the sampler's 84039->**84793**->84039->84793 is two children |
+| `~/bench-archive/135b/receipt.log` (00:49->01:22Z) | 2 | clean, 0 NVRM in its window |
+
+Counted that way it is **8 of 9 post-cutover arms clean**, not 7 of 8. Either
+ratio would have been a number nobody could re-derive, which is why the table is
+the record and the ratio is not.
+
+**What this does and does not change.** The engine change's standing is unaltered:
+s5.1's `7 events for 7` correlation is what argued it, s5.3 proved the delta
+read-only before any boot, and the before/after counts above are consistent with
+both. The partial-not-complete verdict stands -- 4 lines in the first 3 hours is
+not zero. What changed is only that the counts are now reproducible from this
+file rather than asserted from memory.
+
+**The rule.** A count is reported with the query that produced it, and a figure
+quoted from a document is read in that document first. Five citations of mine
+went wrong in one night; four were transcription, and this one was invention
+presented as quotation, which is worse because it cannot be caught by re-reading
+the source -- only by someone grepping for a number that was never there.
