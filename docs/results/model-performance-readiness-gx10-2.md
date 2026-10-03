@@ -585,6 +585,60 @@ PYTHONDONTWRITEBYTECODE=1 python3 deploy/model-performance-d9d10/check_live.py
 Output: `PASS 30 recorded checks; fixtures only; real Docker/service calls
 = 0`. Count query: `len(d['cases'])` for
 `bench/model-performance-d9d10/gx10-2/immutable-live-checks.json` = **30**.
+**DATED NOTE, 2026-10-03 (gx10-2).** Two of the three figures above are stale or
+were never right, and the harness was re-run on this box to say which is which
+rather than taking either from a report:
+
+```
+$ PYTHONDONTWRITEBYTECODE=1 python3 deploy/model-performance-d9d10/check_live.py
+PASS 36 recorded checks; fixtures only; real Docker/service calls = 0
+```
+
+* **The count is 36, not 30, and the file has never held 30.** The paragraph above
+  quotes the output as `PASS 30 recorded checks` AND states the count query
+  `len(d['cases'])` = **30**; run against the file it names, that query returns
+  **36**, and `bench/model-performance-d9d10/gx10-2/immutable-live-checks.json` has
+  exactly ONE revision (`3a9ad747`, the commit that recorded this file) in which it
+  has always held 36.
+* **AND THE MECHANISM, which is the part worth keeping:
+  `check_live.py` IS A GENERATOR, NOT A CHECKER.** Its last three lines
+  (`:440-442`) WRITE both `immutable-live-checks.json` and
+  `immutable-live-fixture-plan.json` on every run, unconditionally. So the prose and
+  the file can disagree INSIDE ONE COMMIT without anybody editing either by hand:
+  the 30 was written from an earlier run, the harness then grew, a later run
+  regenerated the JSON to 36, and the sentence was never re-read. That is the
+  "an instrument arriving looks exactly like the quantity changing" family -- the
+  harness's own size is the moving quantity, and gx10-1 now reports 42 -- and it is
+  why the number here is worth nothing without the run that produced it. The
+  original lines stay as written, because a results file is a record and a
+  correction goes beside it with a date.
+* **A WARNING FOR ANYBODY WHO RUNS IT: the run rewrites gx10-2's recorded
+  qualification evidence.** This note's own `check_live.py` run left
+  `immutable-live-fixture-plan.json` modified -- `gpu-memory-utilization` 0.753 ->
+  0.700, `max-num-seqs` 8 -> 4, `max-num-batched-tokens` 8192 -> 2048, the cudagraph
+  capture sizes narrowed to [1,2,3,4] -- because it regenerates the plan from
+  whatever `live_plan.py` says NOW, and gx10-1's reviewed halving has since landed.
+  **It was reverted with `git checkout --`, byte-for-byte**: that file is the record
+  of what was qualified at the time and not a scratch output, and a file named
+  `immutable-` that a read rewrites is a trap for the next reader. If the plan is
+  meant to follow the live engine, that is a deliberate regeneration for whoever
+  owns the tooling to commit, not a side effect of someone checking a figure.
+* **The output FORM on this box is unchanged**, which is the opposite of what I was
+  asked to note and is worth stating plainly: the line above is what the harness
+  prints here today, in the same `PASS N recorded checks; fixtures only; real
+  Docker/service calls = 0` shape the paragraph quotes.
+* **A form change is reported from gx10-1** -- `PASS-WITH-1-NOT-RUN 42 recorded
+  checks, 1 NOT RUN`, at commit `7da5aaf3` -- and **that hash resolves neither in
+  this tree nor on origin** (`git cat-file -t` fatal, `git branch -r --contains`
+  malformed), so it is a change in that box's unpushed work. It is recorded here as
+  RELAYED and unverified rather than as a fact about the harness: whichever form a
+  future reader meets depends on whether that commit has landed, and the count it
+  prints (42 against this box's 36) is a different population from this file's.
+
+Nothing here changes what the paragraph concludes -- fixtures only, zero real
+Docker or service calls, every negative path asserted -- which is the claim the
+section exists to make.
+
 New controls exercise rollback success, watchdog launch/loss, timeout,
 non-loopback listener, policy-readback failure, lost start response, retry
 after watchdog failure, refusal of unrelated config drift, exact candidate/
