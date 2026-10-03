@@ -71,7 +71,15 @@ import shutil
 
 import perception.sev as sev_module
 import pytest
-from perception.row_keys import SEV_CALL, SEV_DROPPED, SEV_EVENT, SEV_PAUSED, SEV_RESUMED
+from perception.row_keys import (
+    SEV_CALL,
+    SEV_DROPPED,
+    SEV_EVENT,
+    SEV_NON_EVENT_NO_LINE,
+    SEV_NON_EVENT_SAID_NONE,
+    SEV_PAUSED,
+    SEV_RESUMED,
+)
 from perception.sev import (
     CALL_MS_MAX,
     DROP_ABORTED,
@@ -1304,6 +1312,42 @@ def test_every_sev_row_kind_is_named_on_the_stages_own_surface(tmp_path):
         assert name in events
 
 
+def test_the_two_non_event_reasons_are_one_spelling_and_not_two():
+    """THE WIRE VALUE, ACROSS THE SEAM `perception/row_keys.py:1328` SAYS IS
+    NOT THERE -- and the comment above those two names is why this exists.
+
+    `"no_event_line"` and `"model_none"` are written into the `sev_call` row's
+    `non_event_reason` and into the `non_event_<reason>` counter keys, and they
+    live as THREE independent string literals: `perception/sev.py` (the
+    writer), `perception/row_keys.py` (the declared surface) and
+    `brain/row_keys.py` (the gateway's mirror). `tests/rules/test_row_keys.py`
+    holds the LAST TWO equal automatically, through `MIRRORED`. Nothing held
+    the writer's pair to either, so `perception/row_keys.py:1328` -- "named
+    once so a reader and a writer spell them alike -- `pcm_sec` against
+    `pcm_seconds` (task 34) is what the rule is made of" -- was false of the
+    very pair it sits above. This closes that one link; `MIRRORED` closes the
+    other, and the brain half is deliberately NOT folded in here.
+
+    THE COMMENT STILL OVERSTATES, AND IS LEFT ALONE ON PURPOSE. "Named once"
+    is not what this makes true: the names still exist twice, in two modules,
+    and are now only HELD EQUAL. Re-wording it is planning's call, not a test
+    file's.
+
+    SEEN TO FAIL, with the mutant that found the hole: change the wire value
+    at `perception/sev.py:1506` alone, `"model_none"` -> `"none_said"`. Before
+    this assertion existed that left the whole file 41/41 green,
+    `tools/row_keys_lint.py` reporting 21 registered files clean and
+    `tests/rules/test_row_keys.py` green -- the lint is blind to it BY DESIGN,
+    because it compares against the constants, which is the right thing for it
+    to do and the reason it cannot see one move. This line is the only thing
+    in the tree that goes red on that edit.
+    """
+    assert (NON_EVENT_NO_LINE, NON_EVENT_SAID_NONE) == (
+        SEV_NON_EVENT_NO_LINE, SEV_NON_EVENT_SAID_NONE), (
+        "perception/sev.py and perception/row_keys.py disagree on a wire "
+        "value that goes into sev_call.non_event_reason")
+
+
 # DROPPED ON 2026-10-03, AND THE ONE PROPERTY THAT IS NOW UNHELD, NAMED.
 # `test_the_results_file_records_part_d` read
 # `docs/results/106-sev-describe-cost-and-visibility.md` and asserted that a
@@ -1333,21 +1377,14 @@ def test_every_sev_row_kind_is_named_on_the_stages_own_surface(tmp_path):
 # and the handoff. A substitute document would be the same fault under
 # another name.
 #
-# UNHELD, (2), AND IT WAS ALREADY A HOLE BEFORE THIS TEST WENT: the WIRE
-# VALUES "no_event_line" and "model_none" exist as THREE independent copies --
-# `perception/sev.py` (here), `perception/row_keys.py`'s
-# SEV_NON_EVENT_NO_LINE / SEV_NON_EVENT_SAID_NONE, and `brain/row_keys.py`'s
-# mirror of those. `tests/rules/test_row_keys.py`'s MIRRORED holds the last
-# two equal. NOTHING holds `perception/sev.py`'s pair equal to either, so the
-# comment at `perception/row_keys.py:1328` ("named once so a reader and a
-# writer spell them alike") is not true of these two: they are named twice.
-# DRIVEN, 2026-10-03, not asserted: with `NON_EVENT_SAID_NONE` changed to
-# "none_said" in `perception/sev.py` alone, this whole file still passed
-# 41/41, `tools/row_keys_lint.py` reported 21 files clean, and
-# `tests/rules/test_row_keys.py` was green -- every one of them compares
-# against the constant, which is right, and so none of them can see the
-# constant move. The deleted prose read would have caught that change, but
-# only as a side effect of a page not having been rewritten with it, which is
-# not a guard. The guard this wants is one line HERE, holding sev.py's pair
-# equal to `perception.row_keys`'s; it is deliberately not added in the same
-# commit as a removal, and is reported to the session instead.
+# (2) WAS UNHELD AND IS NOW HELD, and it is here because the DROP is what
+# found it. Taking the prose read away meant asking what it had been catching
+# by accident, and the answer was the WIRE VALUES: "no_event_line" and
+# "model_none" exist as THREE independent copies -- `perception/sev.py`,
+# `perception/row_keys.py`, and `brain/row_keys.py`'s mirror -- with
+# `tests/rules/test_row_keys.py`'s MIRRORED holding only the last two equal.
+# The deleted read would have gone red on a change to the writer's copy, but
+# only as a side effect of a page not having been rewritten alongside it,
+# which is not a guard. The guard is
+# `test_the_two_non_event_reasons_are_one_spelling_and_not_two` above, driven
+# with that same mutant; its docstring carries the evidence.
