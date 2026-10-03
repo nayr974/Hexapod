@@ -1931,6 +1931,15 @@ other worker's box; a brief names the box it is for.
   new child's tick_started, and read two arriving counters as still absent,
   one message from reporting a publish had not taken; and the same hour a
   per-boot reseed read with no upper bound borrowed the next boot's row.
+  And a REST-RATE WINDOW does not start until the counter has been flat across
+  at least two reads, and a window asserting that a counter STOPPED is
+  published beside a counter that is still moving: three figures for body
+  0.8.7's sleeping tick (2.775/s, 2.667/s, 0.167/s) were all a boot's settling
+  tail read too soon after a restart, the last of them published to Ryan as
+  "lower, not zero"; the settled answer was two independent 300 s windows at
+  0.0000/s, the counter flat 604 s across six reads, beside pose_out at
+  9 Hz and the touch thread at 48.7 Hz so the zero cannot read as a dead
+  writer (task 134 item 1, gx10-1, 2026-10-03).
   A per-boot question is answered from rows bounded on BOTH sides by that
   boot's own markers (tick_started or brain_started below, the next boot's
   above), never from "the newest" or "the first after". And a RATE read
