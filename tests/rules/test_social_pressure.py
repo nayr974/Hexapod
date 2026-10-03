@@ -344,44 +344,109 @@ def test_a_FORGOTTEN_want_falls_off_at_the_floor(store):
     assert m.pressure_of("agenda:-:w", now=now[0]) == 0.0
 
 
-def test_the_pressure_dict_is_BOUNDED_by_its_key_cap(store):
-    """Curiosity can have dozens of open rows; an unbounded dict would ride the moment
-    row into the store. The SMALLEST go, because they have been asking the least."""
+def test_a_300_WANT_ROTATION_ALL_CLIMB_and_none_is_starved(store):
+    """**139.2b's ruling, and the test 139.2's bound would have failed.**
+
+    A count bound drops somebody on every press, and in a rotation larger than the bound
+    the somebody is always whoever is about to be offered next: 139.2's stamp cap made
+    NOTHING accrue for ANY want, and its 32-key value cap left about 85 % of gx10-1's 207
+    open curiosities structurally unreachable -- trimmed to nothing each pass, re-adding
+    ~0.2, tied at the bottom for ever, with rows identical to a want that was merely slow.
+
+    So this drives 300 wants, nearly fifty times the old bound, and asserts that EVERY one
+    of them reaches `first_admitting_tick`'s clearing time for its value -- the same
+    discrete scheme s7f's table is checked against. The rotation's pass is the tick: each
+    want is offered once per pass, so the gap per want is the pass's length.
+    """
+    wants = 300
+    value = 6.0                          # becoming's, clearing at gain 0 by s7f's table
     now = [1000.0]
     m, _g = build(store, clock=lambda: now[0], seed=None)
-    keys = [f"curiosity:-:q{i}" for i in range(cand.PRESSURE_KEYS_CAP + 8)]
-    #: **EVERY PRESS AT A DISTINCT INSTANT.** The first version of this test pressed each
-    #: key several times at ONE instant, so every gap was 0, nothing ever accrued, and
-    #: `len(self._pressure) <= CAP` passed against an EMPTY dict -- a cap test that could
-    #: not see the cap removed. The audit found it as a hole; it is the vacuous-pass
-    #: family (CLAUDE.md's "all >= 3.0 s" over an empty list).
-    for round_no in range(4):
+    keys = [f"curiosity:-:q{i}" for i in range(wants)]
+    per_pass = TICK_S
+    #: s7f's discrete scheme, in passes: the same arithmetic the table is read with.
+    need_ticks = int(first_admitting_tick(value, 0.0) / TICK_S)
+
+    for _pass in range(need_ticks + 1):
         for key in keys:
-            now[0] += 5.0
             m.press(key, now=now[0])
-        if round_no == 0:
-            assert not m._pressure, "the first offering of each want accrues nothing"
-    assert len(m._pressure) > cand.PRESSURE_KEYS_CAP // 2, \
-        "nothing accrued, so this test is not watching the cap"
-    assert len(m._pressure) <= cand.PRESSURE_KEYS_CAP
-    #: **AND MORE WANTS THAN THE CAP DOES NOT STARVE THEM ALL.** The first version of
-    #: this bound evicted the oldest-SEEN stamp at the same cap, which in a round-robin
-    #: is always the want about to be offered next: 40 wants in rotation accrued NOTHING,
-    #: for every want rather than for the excess. The stamps are bounded by AGE now
-    #: (`PRESSURE_STAMP_TTL_S`, eight half-lives), so the excess loses its VALUE to the
-    #: trim and keeps its interval. This is the assertion that fails if that is undone.
-    assert max(m._pressure.values()) > cand.PRESSURE_RATE_PER_S * TICK_S, \
-        "every want in the rotation was starved by the bound"
-    assert all(seen >= now[0] - cand.PRESSURE_STAMP_TTL_S
-               for seen in m._pressure_at.values())
-    #: THE STAMPS ARE BOUNDED BY AGE, NOT BY COUNT, and they are NOT the same set as the
-    #: values: a want seen once has a stamp and no pressure (the first offering has no
-    #: interval to integrate). Dropping a stamp with its sub-floor value is the bug
-    #: `_decayed` records, and capping their NUMBER is the bug the round-robin assertion
-    #: below records -- so what is asserted here is the TTL, which bounds memory without
-    #: being able to starve the want that is about to be offered.
-    assert set(m._pressure) <= set(m._pressure_at), \
-        "a want holds pressure with no stamp, so its next gap is unmeasurable"
+        now[0] += per_pass
+    #: EVERY want, not the loudest: the assertion that a count bound cannot pass.
+    cleared = [k for k in keys
+               if (value + m.pressure_of(k, now=now[0])) > moment_mod.RUNG_COST[4]]
+    assert len(cleared) == wants, (
+        f"{wants - len(cleared)} of {wants} wants were starved by the bound; "
+        "139.2's 32-key cap would have starved about 268 of them")
+    assert len(m._pressure) == wants, "the dict is not holding the whole rotation"
+
+
+def test_a_want_UNOFFERED_FOR_THE_TTL_is_forgotten(store):
+    """The age bound's other half: memory is bounded by the wants of the last 40 minutes.
+
+    Eight half-lives, so a value carried from then would be 1/256 of the 20.0 cap -- an
+    order of magnitude under the 0.05 floor -- and cannot contribute to any decision.
+    """
+    now = [1000.0]
+    m, _g = build(store, clock=lambda: now[0], seed=None)
+    for _ in range(6):
+        now[0] += 30.0
+        m.press("agenda:-:kept", now=now[0])
+    assert m.pressure_of("agenda:-:kept", now=now[0]) > 0.0
+
+    #: Past the TTL, and the pruning happens on the NEXT press of anything.
+    now[0] += cand.PRESSURE_STAMP_TTL_S + 1.0
+    m.press("agenda:-:other", now=now[0])
+    assert "agenda:-:kept" not in m._pressure, "a want unoffered for the TTL was kept"
+    assert "agenda:-:kept" not in m._pressure_at
+
+
+def test_THE_CEILING_IS_SEEN_TO_LOG_and_drops_the_OLDEST(store, caplog):
+    """A safety net that acts silently is the 32-cap's fault in a larger size.
+
+    So reaching `PRESSURE_KEYS_CEILING` writes a `social.pressure_ceiling` row carrying the
+    dict's size, its oldest age and what was dropped -- counts and ages, never the keys,
+    which would turn a warning into a census of what the robot wants -- and a WARNING line
+    for a reader of `brain.log`. The drop is of the OLDEST, not the smallest: dropping the
+    smallest is what starved the rotation above.
+    """
+    import logging
+
+    now = [1000.0]
+    m, _g = build(store, clock=lambda: now[0], seed=None)
+    #: Every stamp fresh, so the age prune cannot reach them and the ceiling is what fires.
+    #: **AGE AND VALUE RUN OPPOSITE WAYS ON PURPOSE**: the OLDEST keys carry the LARGEST
+    #: pressure. The first version of this fixture made them run together, so "drop the
+    #: oldest" and "drop the smallest" removed the same keys and the audit found the
+    #: smallest-first mutant alive -- a fixture sitting exactly where a wrong rule and a
+    #: right one agree, which is where the tidiest input usually sits (CLAUDE.md, 112
+    #: group 5).
+    total = cand.PRESSURE_KEYS_CEILING + 5
+    for i in range(total):
+        m._pressure[f"curiosity:-:q{i}"] = float(total - i)      # q0 the largest
+        m._pressure_at[f"curiosity:-:q{i}"] = now[0] + i         # q0 the oldest
+
+    now[0] += cand.PRESSURE_KEYS_CEILING + 10
+    with caplog.at_level(logging.WARNING):
+        m.press("curiosity:-:fresh", now=now[0])
+    assert len(m._pressure) <= cand.PRESSURE_KEYS_CEILING
+
+    rows_written = [r for r in store.query("ledger", where={"source": rows.SOURCE},
+                                           order="id desc", limit=20)
+                    if (r.get("json") or {}).get("event") == rows.PRESSURE_CEILING]
+    assert rows_written, "the ceiling fired and wrote no row"
+    row = rows_written[0]["json"]
+    assert set(row) == rows.PRESSURE_CEILING_KEYS
+    assert row["dropped"] >= 1 and row["size"] > cand.PRESSURE_KEYS_CEILING
+    assert row["oldest_age_s"] > 0.0
+    assert any("pressure ceiling" in r.message for r in caplog.records), \
+        "no WARNING line for a reader of brain.log"
+    #: THE OLDEST WENT, and it was the LARGEST, which is what makes this discriminating:
+    #: a smallest-first rule would have kept q0 and dropped the newest keys instead.
+    assert "curiosity:-:q0" not in m._pressure, "the oldest want survived the ceiling"
+    newest = f"curiosity:-:q{cand.PRESSURE_KEYS_CEILING + 4}"
+    assert newest in m._pressure, "the ceiling dropped the newest instead of the oldest"
+    assert m._pressure.get(newest) == pytest.approx(1.0), \
+        "the surviving newest key is also the smallest, so value played no part"
 
 
 # ------------------------------------------------- the restart

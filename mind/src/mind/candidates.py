@@ -90,29 +90,29 @@ PRESSURE_STEADY_STATE = PRESSURE_RATE_PER_S * PRESSURE_HALFLIFE_S / math.log(2.0
 #: minute, which is the rung refractory and so about one offering's worth.
 PRESSURE_GAP_CAP_S = 60.0
 
-#: How many wants may carry pressure at once. The 0.05 floor already drops a want
-#: nobody has offered for ~37 minutes, but curiosity can have dozens of open rows,
-#: and an unbounded dict would ride the moment row into the store. The smallest go
-#: first: a want with the least pressure has been asking the least.
-PRESSURE_KEYS_CAP = 32
-
-#: **HOW LONG A WANT'S LAST-SEEN STAMP IS KEPT, and why it is a TTL and NOT a count.**
-#: The stamps are what an accrual measures its interval against, and they are kept
-#: separately from the values because a want seen once has a stamp and no pressure.
+#: **A WANT'S PRESSURE IS FORGOTTEN BY AGE, NEVER BY A COUNT** (task 139.2b, ruled
+#: 2026-10-03). 139.2 capped this dict at 32 keys and dropped the SMALLEST, and on
+#: gx10-1's store -- **207 open curiosities** -- that left about 85 % of the robot's wants
+#: structurally unreachable: each added ~0.2 an offering, was trimmed back to nothing,
+#: re-added, and tied at the bottom for ever, while the 32 slots went to whoever was
+#: already highest. An unreachable want and a slow one write identical rows, so after an
+#: arming nobody would have seen it. The policy was defensible and nobody chose it; it fell
+#: out of a memory bound.
 #:
-#: Capping their NUMBER starves exactly the case the cap was for: the gate offers
-#: `queued + fresh` on every tick, and `fresh` is one candidate per open curiosity, so
-#: with more distinct wants in rotation than the cap, the eviction (oldest-seen) always
-#: removes the stamp of the want about to be offered next -- gap 0, nothing accrues, for
-#: every want rather than for the excess. Found by the mutation audit as a hole in a cap
-#: test that was itself vacuous: 40 wants in round-robin accrued NOTHING and the test
-#: asserting `len <= cap` passed against an empty dict.
+#: So the bound is the SAME AGE the stamps use: a want unoffered for eight half-lives is
+#: forgotten and every want in a rotation of any size climbs. The 0.05 floor already drops
+#: a decayed value at about 2,220 s, so the two agree rather than fight -- the age bound is
+#: what makes the rule explicit and checkable.
 #:
-#: 2400 s is eight half-lives: a value carried from then would be 1/256 of the 20.0 cap,
-#: an order of magnitude under the 0.05 floor, so a stamp older than this cannot
-#: contribute to any decision and the only thing it bounds is memory. Memory is then
-#: bounded by the wants seen in the last forty minutes, which reality bounds.
 PRESSURE_STAMP_TTL_S = 8.0 * PRESSURE_HALFLIFE_S
+
+#: **A SAFETY CEILING FAR ABOVE ANY ROTATION, AND NEVER SILENT.** 1,024 against a realistic
+#: pool of a few hundred: it exists so a defect that mints keys without bound cannot ride
+#: the moment row into the store, not to shape behaviour. Reaching it is REPORTED -- a
+#: WARNING and a ledger row carrying the dict's size and its oldest age -- because the
+#: 32-cap's whole fault was being silent. Sizes: a 207-want rotation makes the row's
+#: `pressure` about 9 KB, this ceiling about 46 KB.
+PRESSURE_KEYS_CEILING = 1024
 
 
 def pressure_key(candidate: Any) -> str:
@@ -143,17 +143,42 @@ def press(pressure: dict[str, float], key: str, *, gap_s: float) -> dict[str, fl
     """
     add_pressure(pressure, key, PRESSURE_RATE_PER_S * max(0.0, min(float(gap_s),
                                                                   PRESSURE_GAP_CAP_S)))
-    return trim_pressure(pressure)
-
-
-def trim_pressure(pressure: dict[str, float]) -> dict[str, float]:
-    """At most `PRESSURE_KEYS_CAP` keys, the SMALLEST dropped."""
-    if len(pressure) <= PRESSURE_KEYS_CAP:
-        return pressure
-    keep = sorted(pressure.items(), key=lambda kv: -float(kv[1]))[:PRESSURE_KEYS_CAP]
-    pressure.clear()
-    pressure.update(keep)
     return pressure
+
+
+def prune_pressure(pressure: dict[str, float], stamps: Mapping[str, float], *,
+                   now: float) -> dict[str, Any]:
+    """Forget what is too OLD to matter, and REPORT the ceiling rather than hide it.
+
+    Returns a reading -- `{stale, size, oldest_age_s, over_ceiling, dropped_oldest}` -- and
+    writes no log and no row itself, so a test can drive it without a store and the caller
+    decides what a ceiling is worth saying.
+
+    THE ORDER MATTERS. Stale keys go first and the ceiling is tested on what is LEFT, so a
+    rotation that has merely grown is pruned by age and never reaches the ceiling; the
+    ceiling then only fires on keys that are all FRESH, which is the only shape that means
+    something is minting them.
+    """
+    stale_before = float(now) - PRESSURE_STAMP_TTL_S
+    stale = [k for k in list(pressure) if float(stamps.get(k, now)) < stale_before]
+    for key in stale:
+        pressure.pop(key, None)
+    ages = [float(now) - float(stamps.get(k, now)) for k in pressure]
+    reading: dict[str, Any] = {
+        "stale": len(stale), "size": len(pressure),
+        "oldest_age_s": round(max(ages), 1) if ages else 0.0,
+        "over_ceiling": len(pressure) > PRESSURE_KEYS_CEILING,
+        "dropped_oldest": 0,
+    }
+    if reading["over_ceiling"]:
+        #: THE OLDEST GO, not the smallest: dropping the smallest is what starved the
+        #: 207-want rotation, and at a ceiling the honest thing to forget is what has been
+        #: waiting longest rather than what has accrued least.
+        by_age = sorted(pressure, key=lambda k: float(stamps.get(k, now)))
+        for key in by_age[:len(pressure) - PRESSURE_KEYS_CEILING]:
+            pressure.pop(key, None)
+            reading["dropped_oldest"] += 1
+    return reading
 
 
 @dataclass(frozen=True)
@@ -263,7 +288,7 @@ __all__ = [
     "PRESSURE_FLOOR",
     "PRESSURE_GAP_CAP_S",
     "PRESSURE_HALFLIFE_S",
-    "PRESSURE_KEYS_CAP",
+    "PRESSURE_KEYS_CEILING",
     "PRESSURE_RATE_PER_S",
     "PRESSURE_STAMP_TTL_S",
     "PRESSURE_STEADY_STATE",
@@ -280,5 +305,5 @@ __all__ = [
     "hold",
     "press",
     "pressure_key",
-    "trim_pressure",
+    "prune_pressure",
 ]

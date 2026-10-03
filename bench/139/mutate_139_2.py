@@ -35,6 +35,10 @@ OLDROW = "test_a_PRE_139_2_ROW_RELOADS_INTACT_and_an_unknown_key_is_refused"
 #: cannot see it reads exactly like a hole, so each is named beside the one that can.
 FLOOR_STAMP = "test_a_want_whose_pressure_the_FLOOR_DROPPED_keeps_its_stamp"
 TWO_PEOPLE = "test_TWO_PEOPLES_wants_do_not_share_one_pressure"
+#: 139.2b's three.
+ROTATION = "test_a_300_WANT_ROTATION_ALL_CLIMB_and_none_is_starved"
+STALE = "test_a_want_UNOFFERED_FOR_THE_TTL_is_forgotten"
+CEILING = "test_THE_CEILING_IS_SEEN_TO_LOG_and_drops_the_OLDEST"
 
 
 def write(f: pathlib.Path, text: str) -> None:
@@ -55,10 +59,10 @@ def run(tf, test):
 #: TWO MUTANTS ARE NAMED EQUIVALENT AND LEFT OUT rather than closed with a fixture no
 #: writer produces:
 #:
-#: 1. `trim_pressure`'s `-float(kv[1])` -> `-kv[1]`. The values are already floats by the
-#:    time they are stored (route's `add_pressure` writes a float), so no input reaches
-#:    the difference; the cast is defence against a hand-written row and the mutant
-#:    cannot be caught without inventing one.
+#: 1. `prune_pressure`'s `float(stamps.get(k, now))` -> `stamps.get(k, now)`. The stamps are
+#:    floats by the time they are stored (`press` writes `at`), so no input reaches the
+#:    difference; the cast is defence against a hand-written row and the mutant cannot be
+#:    caught without inventing one.
 #: 2. `_pressure_now`'s `sorted(self._pressure)` -> `self._pressure`. Dict order is
 #:    insertion order and the row's own builder sorts the pressure dict again, so the
 #:    stored row is identical either way. Kept because the row's shape should not depend
@@ -121,8 +125,8 @@ M = [
   "        stored_pressure = None",
   TP, REST),
  ("the loader stops aging the pressure by the wall gap (135's fault again)", "moment",
-  "            self._pressure = trim_pressure(dict(decay_pressure(raw, now, now - stale)))",
-  "            self._pressure = trim_pressure(dict(raw))",
+  "            self._pressure = dict(decay_pressure(raw, now, now - stale))",
+  "            self._pressure = dict(raw)",
   TP, REST),
  ("an older row is refused again, so the first boot after this lands drops the moment",
   "moment",
@@ -160,11 +164,26 @@ M = [
   "            for k, _at in sorted(self._pressure_at.items(), key=lambda kv: -kv[1])[32:]:\n"
   "                if k not in keep:\n"
   "                    self._pressure_at.pop(k, None)",
-  TP, "test_the_pressure_dict_is_BOUNDED_by_its_key_cap"),
- ("the keys cap goes, so the moment row grows without bound", "candidates",
-  "    if len(pressure) <= PRESSURE_KEYS_CAP:\n        return pressure",
-  "    if True:\n        return pressure",
-  TP, "test_the_pressure_dict_is_BOUNDED_by_its_key_cap"),
+  TP, ROTATION),
+ ("139.2b: THE AGE BOUND BECOMES A COUNT CAP AGAIN, the regression this task exists to "
+  "prevent -- 85 % of a 207-want rotation starved", "candidates",
+  "    stale_before = float(now) - PRESSURE_STAMP_TTL_S\n"
+  "    stale = [k for k in list(pressure) if float(stamps.get(k, now)) < stale_before]",
+  "    stale_before = float(now) - PRESSURE_STAMP_TTL_S\n"
+  "    stale = sorted(pressure, key=lambda k: float(pressure[k]))[:max(0, len(pressure) - 32)]",
+  TP, ROTATION),
+ ("139.2b: the ceiling trims SILENTLY, with no row and no warning", "moment",
+  '        if reading.get("over_ceiling"):',
+  "        if False:",
+  TP, CEILING),
+ ("the ceiling drops the SMALLEST instead of the oldest", "candidates",
+  "        by_age = sorted(pressure, key=lambda k: float(stamps.get(k, now)))",
+  "        by_age = sorted(pressure, key=lambda k: float(pressure[k]))",
+  TP, CEILING),
+ ("a want unoffered for the TTL is kept for ever", "candidates",
+  "    for key in stale:\n        pressure.pop(key, None)",
+  "    for key in stale:\n        pass",
+  TP, STALE),
  ("`pressure` leaves MOMENT_KEYS, so the row this build writes is refused", "rows",
   '    "withdrawn", "episodes", "cooldowns", "boredom_s", "held", "pressure",',
   '    "withdrawn", "episodes", "cooldowns", "boredom_s", "held",',

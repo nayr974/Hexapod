@@ -506,7 +506,7 @@ class Moment:
         from mind.candidates import (
             PRESSURE_FLOOR,
             PRESSURE_STAMP_TTL_S,
-            trim_pressure,
+            prune_pressure,
         )
         from mind.candidates import (
             press as press_pressure,
@@ -526,18 +526,28 @@ class Moment:
             self._pressure[key] = value
         else:
             self._pressure.pop(key, None)
-        trim_pressure(self._pressure)
-        #: **THE STAMPS ARE BOUNDED BY AGE, NOT BY COUNT**, and the difference is the
-        #: whole mechanism: capping their number evicts the oldest-SEEN want, which in a
-        #: round-robin of more wants than the cap is always the one about to be offered
-        #: next, so NOTHING accrues for ANY want rather than for the excess (measured:
-        #: 40 wants in rotation, 0 accrued). A stamp older than eight half-lives cannot
-        #: contribute to a decision, so dropping those bounds memory without starving
-        #: anybody; `PRESSURE_STAMP_TTL_S` carries the arithmetic.
+        #: **BOTH DICTS ARE BOUNDED BY AGE, NOT BY COUNT** (139.2b's ruling, and 139.2's
+        #: own fault twice over). A count bound evicts the oldest-SEEN want, which in a
+        #: round-robin larger than the bound is always the one about to be offered next:
+        #: 139.2's stamp cap made NOTHING accrue for ANY want (measured at 40 wants), and
+        #: its value cap left ~85 % of gx10-1's 207 wants structurally unreachable. Age
+        #: starves nobody, and the ceiling below is a safety net that SAYS when it fires.
+        reading = prune_pressure(self._pressure, self._pressure_at, now=at)
         stale_before = at - PRESSURE_STAMP_TTL_S
         for k, seen in list(self._pressure_at.items()):
             if seen < stale_before and k not in self._pressure:
                 self._pressure_at.pop(k, None)
+        if reading.get("over_ceiling"):
+            #: NEVER SILENT. A log line for a reader of `brain.log` and a ledger row for a
+            #: census, carrying counts and the oldest age -- never the keys, which would
+            #: make a warning into a census of what the robot wants.
+            log.warning("moment: the pressure ceiling fired (size %s, oldest %ss)",
+                        reading.get("size"), reading.get("oldest_age_s"))
+            self._append({"event": rows.PRESSURE_CEILING, "ts": _iso(self._wall()),
+                          "size": int(reading.get("size") or 0),
+                          "oldest_age_s": float(reading.get("oldest_age_s") or 0.0),
+                          "dropped": int(reading.get("dropped_oldest") or 0),
+                          "stale": int(reading.get("stale") or 0)})
         return value
 
     def _pressure_now(self, now: float) -> dict[str, float]:
@@ -750,13 +760,19 @@ class Moment:
         #: own stamps would halve them twice.
         stored_pressure = payload.get("pressure")
         if isinstance(stored_pressure, dict):
-            from mind.candidates import decay_pressure, trim_pressure
+            from mind.candidates import decay_pressure, prune_pressure
             raw = {str(k): float(v) for k, v in stored_pressure.items()
                    if isinstance(v, (int, float))}
             #: ROUTE'S OWN DECAY, with `last_tick_at` set a wall gap behind `now`, so
             #: the half-life and the 0.05 floor are the ones the live loop uses rather
             #: than a second spelling here.
-            self._pressure = trim_pressure(dict(decay_pressure(raw, now, now - stale)))
+            self._pressure = dict(decay_pressure(raw, now, now - stale))
+            self._pressure_at = dict.fromkeys(self._pressure, now)
+            #: THE CEILING APPLIES TO A LOADED ROW TOO, and every stamp here is `now`, so
+            #: nothing can be stale: a row carrying more keys than the ceiling is a row an
+            #: older build with a different bound wrote, and it is pruned with a row of its
+            #: own rather than taken up whole.
+            prune_pressure(self._pressure, self._pressure_at, now=now)
             self._pressure_at = dict.fromkeys(self._pressure, now)
         self._policy_kind = payload.get("policy")
         self._last_row = payload
