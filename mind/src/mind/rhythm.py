@@ -408,6 +408,30 @@ def candidates(expected: Mapping[str, Any] | None, observed: Observed, now: floa
     return [candidate_for(deviation.kind) for deviation in compare(expected, observed)]
 
 
+#: **RHYTHM'S VALUE IN THE GATE'S UNITS** (design section 7; ruled 2026-10-03). TASK
+#: 139.1: this was a flat 1.0 against rung 3's cost floor of 5.0, so a rhythm deviation
+#: could never act -- the same scale fault as curiosity's, found by task 139's junction.
+#:
+#: 6.0, and the three things that number is chosen against:
+#:   * it clears rung 3's floor of 5.0 at gain 0 (`act_p` 6.0) and at a lone present
+#:     person's 0.25 (`act_p` 7.5), so a ripened deviation can be expressed;
+#:   * it sits UNDER rung 4's floor of 8.0 at that gain, so a rhythm deviation alone can
+#:     never buy speech -- which is right, because "the room is quieter than this hour
+#:     usually is" is a feeling about the day and not news;
+#:   * it is FLAT, because rhythm has no magnitude: `compare` throws away the
+#:     quantities it decided on and `Deviation` carries only `(kind, text)`. **The
+#:     confidence gate is the 600 s RIPENING** (rule 157), so a deviation that reaches a
+#:     candidate has already persisted; a second gate on a magnitude nobody has
+#:     specified would be inventing one.
+#:
+#: If the arming shows rhythm NEVER or ALWAYS acting, the thing to build is a per-kind
+#: strength from what `compare` already reads -- the distance of `presence_p` below
+#: `PRESENCE_UNEXPECTED_BELOW`, of `presence_p` above `ABSENCE_UNEXPECTED_ABOVE`, of
+#: `music_p` above `MUSIC_ABSENT_AT` -- scaled into the same 0-8. It is named in the
+#: design as that conditional, and deliberately not built here.
+RHYTHM_VALUE = 6.0
+
+
 def candidate_for(kind: Any) -> Any:
     """ONE builder for a rhythm candidate, whatever found the deviation.
 
@@ -420,7 +444,7 @@ def candidate_for(kind: Any) -> Any:
     """
     from .candidates import Candidate
 
-    return Candidate(source="rhythm", target=None, value=1.0, lowest_rung=3,
+    return Candidate(source="rhythm", target=None, value=RHYTHM_VALUE, lowest_rung=3,
                      why=str(kind))
 
 

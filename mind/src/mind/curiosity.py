@@ -149,6 +149,25 @@ def open_rows(store: StoreLike) -> list[tuple[str, dict[str, Any]]]:
 #: floor's value, so a candidate and a pressure entry disappear together.
 PRESSURE_FLOOR_VALUE = 0.05
 
+#: **SALIENCE IS 0 TO 1; THE GATE'S VALUE IS 0 TO 8** (design section 7: "`value` in
+#: cost units: ... curiosity 0-8 ..."). TASK 139.1: this multiplier is the conversion,
+#: and until it existed `candidates` below passed the raw salience -- a value eight
+#: times too small, which made a curiosity candidate UNABLE TO ACT AT ALL.
+#:
+#: The arithmetic that found it, from results 139 section 3: rung 2 costs 3.0 and the
+#: gate's `act_p` is `(1 + gain) x value`, so at a lone present person's gain of 0.25 a
+#: raw salience of at most 1.0 gave `act_p` at most 1.25 against a floor of 3.0. Every
+#: curiosity was refused on `cost`, every time, on every box -- and it was invisible
+#: until task 139 built the junction, because each earlier task tested its own piece
+#: with values it chose. The same family as the 8/14 rung-cost error.
+#:
+#: What it means at 8: a freshly armed question (`ARM_SALIENCE` 0.5) is worth 4.0, so
+#: `act_p` 5.0 clears rung 2's 3.0 and it can ask; one decayed below salience 0.3 is
+#: worth under 2.4 and cannot. That threshold is the point of the scale -- a fresh
+#: question earns a vocal bid and a stale one does not -- and it is a STARTING VALUE
+#: like every other number in section 7, to be moved on evidence.
+VALUE_PER_SALIENCE = 8.0
+
 
 def candidates(store: StoreLike, now: float,
                scene: Mapping[str, Any] | None = None) -> list[Any]:
@@ -156,7 +175,9 @@ def candidates(store: StoreLike, now: float,
 
     ONE PER OPEN CURIOSITY, valued at its DECAYED salience -- `effective_salience`
     and not the stored number, because the render and the budgets already read
-    through it and a third reading of the same quantity is how two of them drift.
+    through it and a third reading of the same quantity is how two of them drift --
+    **converted into the gate's units by `VALUE_PER_SALIENCE`** (task 139.1; before it
+    this passed the raw salience and no curiosity could ever clear rung 2's cost).
 
     THE TARGET IS A PERSON ONLY WHEN THERE IS EXACTLY ONE. A question has no
     target of its own: it is about the world, and it becomes about a person only
@@ -178,9 +199,14 @@ def candidates(store: StoreLike, now: float,
     target = people[0] if len(people) == 1 and isinstance(people[0], str) else None
     out: list[Any] = []
     for key, row in open_rows(store):
-        value = effective_salience(row, now)
-        if value < PRESSURE_FLOOR_VALUE:
+        salience = effective_salience(row, now)
+        if salience < PRESSURE_FLOOR_VALUE:
             continue
+        #: THE CONVERSION INTO THE GATE'S UNITS (task 139.1). The floor above is tested
+        #: on the SALIENCE, not the converted value, because `PRESSURE_FLOOR_VALUE` is
+        #: the pressure ledger's own floor in salience units -- converting first would
+        #: silently move it by eight.
+        value = salience * VALUE_PER_SALIENCE
         out.append(Candidate(
             source="curiosity", target=target, value=value,
             #: A question wants rung 2 at least: a glance alone cannot ask

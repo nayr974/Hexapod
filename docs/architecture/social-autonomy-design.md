@@ -635,7 +635,7 @@ zero by silencing the robot.
 **Starting values,** guesses to be moved, WARM by RYAN-DECISIONS 26.1: costs
 0/1/3/5/8/14; `value` in cost
 units: connection level 0-10, curiosity 0-8, an agenda item 4-12 by origin,
-an obligation 30; pressure half-life 300 s; dampers in the same units: quiet
+an obligation 30; rhythm 6.0 flat; pressure half-life 300 s; dampers in the same units: quiet
 hours 8 on rungs ≥ 2, told_silent 26 decaying at 600 s, rest 22 × depth,
 recency 40 decaying at 600 s, conversing 20 on connection, post-unmute 10 for
 1800 s; `affect_gain` in [−0.5, +0.5]; the shared prior Beta(4, 4) on
@@ -645,6 +645,43 @@ boredom clock 40 min to an activity change; refractories rung 2 60 s, rung 4
 600 s; **no daily cap**; focus: interaction to 1, an answered bid +0.3,
 half-life 20 s, thresholds 0.6 and 0.25; the circadian tau multiplier 1x-4x and
 the wake ceiling 1.0-0.6.
+
+**The two conversions into those units** (task 139.1, 2026-10-03). The values
+above are the gate's units; a faculty's own scale is not, and the first wired
+initiate path (139) showed that neither source converted, so NO candidate at
+rungs 0-3 could ever clear its cost and a MOMENT arming would have measured a
+path that decides nothing. Both are starting values like the rest of this
+section, and both now live beside their reason in the code as well as here:
+
+- **Curiosity: `value = effective_salience x 8`** (`curiosity.VALUE_PER_SALIENCE`).
+  Salience is 0 to 1 and this line prices curiosity 0 to 8, so the raw number was
+  eight times too small: at a lone present person's `affect_gain` 0.25 a maximal
+  salience reached `act_p` 1.25 against rung 2's floor of 3.0. At 8 a freshly
+  armed question (`ARM_SALIENCE` 0.5, value 4.0, `act_p` 5.0) clears rung 2 and
+  one decayed below salience 0.3 does not, which is the threshold the scale is
+  for: a fresh question earns a bid and a stale one does not.
+- **Rhythm: a flat 6.0** (`rhythm.RHYTHM_VALUE`), ruled 2026-10-03. It clears
+  rung 3's floor of 5.0 at gain 0 and at a lone person's 0.25 (`act_p` 7.5), and
+  sits under rung 4's 8.0 at that gain, so a ripened deviation can be expressed
+  and can never buy SPEECH -- "the room is quieter than this hour usually is" is
+  a feeling about the day, not news. It is flat because rhythm has no magnitude:
+  `compare` discards the quantities it decided on and a `Deviation` carries only
+  `(kind, text)`. The confidence gate is the 600 s ripening (rule 157), so a
+  deviation that reaches a candidate has already persisted.
+
+**IF the arming shows rhythm never acting or always acting,** the thing to build
+is a per-kind strength from what `compare` already reads -- the distance of
+`presence_p` below `PRESENCE_UNEXPECTED_BELOW`, of `presence_p` above
+`ABSENCE_UNEXPECTED_ABOVE`, of `music_p` above `MUSIC_ABSENT_AT` -- scaled into
+the same 0-8 band, so a mild deviation sits under rung 3 and a stark one over
+it. It is deliberately NOT built now: a second gate on a magnitude nobody has
+specified would be inventing the quantity it gates on, and the flat value is the
+measurement that says whether it is needed.
+
+**Every source's value range is printed beside the floor it must clear** by
+`tests/rules/test_social_value_scales.py`, which fails if any source cannot
+reach its own lowest rung. That table is the check this section's units were
+missing for four phases.
 
 ## 8. Ryan's rulings (RYAN-DECISIONS 26, answered 2026-09-30)
 

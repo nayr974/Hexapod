@@ -242,3 +242,70 @@ no perception code.
 Pushed 11:25Z, each verified by `merge-base --is-ancestor` after the push: **`8f99b67f`**
 (the wiring and the path), **`835ba217`** (gx10-2's regenerated records), **`d1d5577c`**
 (this file's § 6).
+
+## 7. Task 139.1: the two scales, and the table that is now a test
+
+Ruled by the planning session after 139's finding (section 3): curiosity x 8, rhythm a
+flat `RHYTHM_VALUE = 6.0`, both numbers and their reasons beside design section 7's line
+and in the code, the arithmetic table as a test, **costs untouched**.
+
+### 7a. What changed
+
+| file | change |
+|---|---|
+| `mind/curiosity.py` | `VALUE_PER_SALIENCE = 8.0`; `candidates` multiplies by it, the `PRESSURE_FLOOR_VALUE` test staying on the raw SALIENCE so the pressure ledger's own floor does not move by eight |
+| `mind/rhythm.py` | `RHYTHM_VALUE = 6.0`, flat, with the three facts it was chosen against and the conditional per-kind strength named |
+| `docs/architecture/social-autonomy-design.md` § 7 | "rhythm 6.0 flat" in the starting values, then both conversions with their reasons, and the per-kind magnitude named as what to build IF the arming shows rhythm never or always acting |
+| `tests/rules/test_social_value_scales.py` | the table, 5 tests |
+
+### 7b. The table, printed by the test (`-s`), at penalty 1.0 and no dampers
+
+```
+source               rung         value  act_p @0 act_p @.25   floor  acts?
+curiosity               2   0.40-8.00        8.00      10.00    3.00    yes   armed at 4.00
+rhythm                  3   6.00-6.00        6.00       7.50    5.00    yes
+agenda:becoming         4   6.00-6.00        6.00       7.50    8.00  NEVER
+agenda:intention        4  12.00-12.00      12.00      15.00    8.00    yes
+agenda:loom             4   5.00-5.00        5.00       6.25    8.00  NEVER
+agenda:reverie          4   4.00-4.00        4.00       5.00    8.00  NEVER
+agenda:ritual           4   9.00-9.00        9.00      11.25    8.00    yes
+agenda:spool            4   7.00-7.00        7.00       8.75    8.00    yes
+agenda:obligation       4  30.00-30.00      30.00      37.50    8.00    yes
+```
+
+Curiosity and rhythm now act, which is what 139.1 was for: an armed question (salience
+0.5, value 4.0) reaches `act_p` 5.00 against rung 2's 3.00 and one decayed below salience
+0.3 does not, and a ripened deviation reaches 6.00 against rung 3's 5.00 while staying
+under rung 4's 8.00 at a lone present person's gain, so rhythm alone can never buy speech.
+
+### 7c. A NEW FINDING, from the table the ruling asked for: three agenda origins can never act
+
+**`agenda:becoming` (6.0), `agenda:loom` (5.0) and `agenda:reverie` (4.0) ask for
+`RUNG_RAISE` 4, which costs 8.0, and cannot clear it at any gain the gate applies** (best
+7.50, 6.25, 5.00 at a lone present person's 0.25). Three of six origins are refused on
+`cost` every time, for ever — the same shape as curiosity's bug, one layer up, found by
+the same instrument within minutes of its existing. `agenda:spool` (7.0) clears only WITH
+a lone present person (8.75) and never at gain 0, which is a threshold nobody chose.
+
+It is **pinned, not fixed**: `VALUE_ALONE_UNREACHABLE` in the test asserts the set EQUAL,
+so a fourth unreachable source goes red and so does a fix. The ruling said costs are
+untouched and said nothing about these values, and there are three different fixes, each
+somebody else's call:
+
+1. raise the three origins' values (design section 7 prices an agenda item 4-12 and rung 4
+   costs 8, so the lower half of the stated band is unspendable as priced — the band and
+   the cost disagree);
+2. give a cheap item a lower `lowest_rung`, which means a non-speech way to raise an agenda
+   item, and there is none designed;
+3. wire D1's pressure, below.
+
+**And the reason it is "never" rather than "slow": the gate passes `pressure=0.0`.**
+`moment.py:1234` is the only production call of `drive_net` and passes the literal, so D1's
+pressure (route's 300 s half-life, the 0.05 floor, the 20.0 cap, `candidates.add_pressure`)
+reaches no decision on any box. Value alone meets cost on every tick. That is the third
+complete-but-unreachable piece this phase has turned up, after the words job and the whole
+social stack, and it is exactly the mechanism that would let a quiet faculty eventually
+clear its floor. `test_the_gate_passes_NO_pressure_so_value_alone_has_to_clear_the_floor`
+pins the literal so the table is re-derived the day it becomes a quantity.
+
+
