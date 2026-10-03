@@ -402,6 +402,80 @@ is bounded (the 0.05 floor drops a forgotten want, and the key count has its own
 `VALUE_ALONE_UNREACHABLE` in `tests/rules/test_social_value_scales.py` becomes the EMPTY
 set, which is the one-line statement that section 7c's finding is closed.
 
+### 7f. 139.2 built: the pressure wired, and what the pre-registration got wrong
+
+The literal at `moment.py:1234` is gone. Per-want pressure (`source:target:why`, the
+agenda's `ident()` grammar) lives on the `Moment`, rides its row, and is accrued through
+route's own `add_pressure` / `decay_pressure` — the 300 s half-life, the 0.05 floor and the
+20.0 cap are route's, not restated. **Section 7c's finding is closed**: every origin now
+clears by asking, and `VALUE_ALONE_UNREACHABLE` in `test_social_value_scales.py` is the
+empty set, asserted equal so a new source priced under its own rung goes red.
+
+| file | change |
+|---|---|
+| `mind/candidates.py` | `PRESSURE_RATE_PER_S = 0.02`, `PRESSURE_STEADY_STATE` (8.656), `PRESSURE_GAP_CAP_S = 60`, `PRESSURE_KEYS_CAP = 32`, `PRESSURE_STAMP_TTL_S` (8 half-lives), `pressure_key`, `press`, `trim_pressure` |
+| `brain/social/rows.py` | `MOMENT_KEYS` gains `pressure`; new `MOMENT_OPTIONAL_KEYS` |
+| `brain/social/moment.py` | the row carries the pressure DECAYED to its own `ts`; the loader ages it by the wall gap and tolerates a pre-139.2 row; `_decayed` / `pressure_of` / `press`; the gate passes the quantity and accrues on `cost` alone; `_same_moment` compares whole cost units |
+| `tests/rules/test_social_pressure.py` | 25 tests, including the table driven through the real gate |
+| `bench/139/mutate_139_2.py` | **17 mutants, 0 holes**, two named equivalent |
+
+**CLAUSE 1 OF s7d'S READING RULE FAILS AS WRITTEN, and the band was not moved.** s7d
+predicted the CONTINUOUS integral; the gate runs a DISCRETE one, so every measured time is
+late. Five of the seven timed cells are outside the pre-registered "one tick or 10 %":
+
+```
+origin     gain  s7d cont  discrete  measured    late  clause 1 as written
+becoming   0.00     113.7     130.0     130.0   +16.3  OUTSIDE
+becoming   0.25      20.5      40.0      40.0   +19.5  OUTSIDE
+loom       0.00     184.2     200.0     200.0   +15.8  within
+loom       0.25      76.4      90.0      90.0   +13.6  OUTSIDE
+reverie    0.00     268.4     290.0     290.0   +21.6  within
+reverie    0.25     140.5     160.0     160.0   +19.5  OUTSIDE
+spool      0.00      53.1      70.0      70.0   +16.9  OUTSIDE
+spool 0.25, ritual, intention, an obligation: admitted on the FIRST offering, as predicted.
+```
+
+Two structural reasons, both of them right and neither in s7d's arithmetic: **the first
+offering has no interval to integrate** (it plants the stamp), and **a refusal's accrual is
+first seen one offering later and decayed once** (the gate reads before it decides and
+writes after). What replaces the band is stricter, not looser: the test asserts an EXACT
+match against the discrete scheme `seen(n+1) = (seen(n) + rate x tick) x 0.5 ** (tick /
+halflife)`, written out from the published constants rather than imported from the subject,
+and separately asserts the lateness is one to three ticks so a genuinely different curve
+still fails. Clauses 2 to 4 pass; the degeneracy clause has its own test (three origins must
+need pressure, and they do).
+
+**THE BOUND I GOT WRONG, found by the audit.** The last-seen stamps were capped by COUNT at
+the same 32 as the values, and the eviction drops the oldest-SEEN want — which in a
+round-robin of more wants than the cap is always the one about to be offered next.
+**Measured: 40 wants in rotation accrued NOTHING**, for every want rather than for the
+excess, and the gate offers `queued + fresh` with `fresh` one candidate per open curiosity,
+so dozens is realistic on Ryan's store. The stamps are bounded by AGE now
+(`PRESSURE_STAMP_TTL_S`, eight half-lives: a value carried from then would be 1/256 of the
+cap, far under the floor), so the excess loses its VALUE to the trim and keeps its interval:
+the same 40 wants reach 1.20 / 1.96 / 2.43 over three rounds with 32 values held.
+
+It was hidden by a **vacuous cap test** — it pressed each key several times at ONE instant,
+so every gap was 0, nothing accrued, and `len(_pressure) <= CAP` passed against an empty
+dict: a cap test that could not see the cap removed, the "all >= 3.0 s over an empty list"
+family. The mutant for the count-cap is now in the harness by name.
+
+**Two more faults of mine, recorded because the shape keeps recurring.** `pressure_of`
+dropped a sub-floor key as a side effect of READING it, and the gate reads before it decides
+and writes after, so the read kept deleting the stamp the accrual measures its gap against:
+nothing accrued through 900 s of simulated asking. A reader with a side effect — the day's
+family, destroying what it reported on rather than merely reporting nothing. And the
+assertion that pins how many cells miss the pre-registered band read FIVE where I had
+written four from a hand count of the same run: a number in an assertion beats a number in
+prose.
+
+**Also recorded: I ran two pytest suites on this box at once**, 14:51 to 14:56 — a
+rules-plus-console run I believed had finished and a duplicate `tests/rules/` run started on
+top of it. Neither was a receipt, so nothing was voided, but it is the serialisation fault
+CLAUDE.md records against gx10-1's 19:3xZ event, and the cause was a `grep -c` printing `0`
+from the FIRST command of a chain that I read as the second's verdict. Stopped by task id
+after a census found both; census 0 before the audit and before the receipt.
+
 ### 7e. The receipt, and three of them for one unchanged tree
 
 **`gates1391c`** is the one 139.1 stands on: 13:13:15Z to 13:59:42Z, HEAD `6c009d44`, tree

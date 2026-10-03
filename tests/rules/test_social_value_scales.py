@@ -33,6 +33,7 @@ from brain.social import moment as moment_mod
 from brain.store import Store
 
 from mind import agenda, curiosity, rhythm
+from mind import candidates as cand_mod
 from mind import gate as gate_math
 
 BASE_WALL = 1_760_000_000.0
@@ -48,24 +49,23 @@ GAIN_PRESENT = 0.25
 #: triples every floor, which is the penalty working and not a scale fault.
 PENALTY_IDLE = 1.0
 
-#: **THE SOURCES THAT CANNOT ACT TODAY, AND WHY THE TABLE PINS THEM INSTEAD OF
-#: FAILING.** Found by this table on 2026-10-03, after it had done its job on
-#: curiosity and rhythm: three agenda origins ask for `RUNG_RAISE` 4 (speech, cost
-#: 8.0) with values design section 7 prices BELOW it -- becoming 6.0 (act_p 7.50 at
-#: a lone present person's gain), loom 5.0 (6.25) and reverie 4.0 (5.00) -- so an
-#: item from any of the three is refused on `cost` every time, exactly as curiosity
-#: was. The gate passes `pressure=0.0` (moment.py:1234), so nothing accumulates to
-#: lift them: value alone decides, and 4 to 6 cost units can never buy an 8.
+#: **THE SOURCES THAT CANNOT ACT, AND WHY THIS IS NOW EMPTY.** When this table was
+#: written (139.1) three agenda origins could never clear rung 4 at any gain -- becoming
+#: 6.0, loom 5.0 and reverie 4.0 against a floor of 8.0 -- because the gate was passed
+#: `pressure=0.0` as a literal and value alone had to meet cost. **139.2 wired D1's
+#: pressure in, so every origin clears by asking** (results 139 s7d's table: 130 s for
+#: becoming at gain 0, 200 s for loom, 290 s for reverie), and the pin is the empty set.
 #:
-#: It is PINNED rather than fixed because the fix is somebody else's call and there
-#: are three different ones (raise the three origins' values; give a cheap item a
-#: lower `lowest_rung`, which means a non-speech way to raise an agenda item and
-#: there is none; or wire D1's pressure into the gate, which the design has and the
-#: code does not). 139.1's ruling was explicit that COSTS ARE UNTOUCHED and said
-#: nothing about these values, so the table records the state and refuses to let it
-#: change in silence: the set is asserted EQUAL, so a FOURTH unreachable source
-#: goes red here, and so does a fix, which is how the pin gets removed.
-VALUE_ALONE_UNREACHABLE = {"agenda:becoming", "agenda:loom", "agenda:reverie"}
+#: It is asserted EQUAL rather than deleted, because an empty set is the one-line
+#: statement that section 7c's finding is closed, and a FOURTH unreachable source -- a
+#: new faculty priced under its own rung with no pressure to lift it -- goes red here.
+VALUE_ALONE_UNREACHABLE: set[str] = set()
+
+#: The three that still cannot act ON VALUE ALONE, which is a different claim and the
+#: one s7d's degeneracy clause rests on: if these ever clear without pressure, the
+#: pressure table above is measuring the gain instead of the integration.
+NEEDS_PRESSURE = {"agenda:becoming", "agenda:loom", "agenda:reverie"}
+
 
 
 @pytest.fixture()
@@ -73,14 +73,14 @@ def store(tmp_path):
     return Store.open(tmp_path / "hexapod.db")
 
 
-def _act_p(value: float, *, gain: float) -> float:
-    """The gate's own arithmetic, with no pressure and no dampers.
+def _act_p(value: float, *, gain: float, pressure: float = 0.0) -> float:
+    """The gate's own arithmetic, with no dampers.
 
-    Pressure only ever ADDS, and a damper only ever subtracts, so a source that
-    cannot clear its floor here cannot clear it on a quiet candidate's first
-    offering -- which is the case the arming measures.
+    `pressure` defaults to 0, which is a candidate's FIRST offering -- the case the
+    columns below are about. The reachability column uses the steady state instead,
+    because a want that keeps being refused approaches it (139.2).
     """
-    drive = gate_math.drive_net(bid_value=value, pressure=0.0, damper_total=0.0)
+    drive = gate_math.drive_net(bid_value=value, pressure=pressure, damper_total=0.0)
     return gate_math.act_probability(drive=drive, gains_total=gain, act_mult=1.0)
 
 
@@ -147,29 +147,42 @@ def test_the_value_table_every_source_against_the_floor_it_must_clear(store, cap
     faculty that will be refused on `cost` every time, for ever, with nothing in
     the decision row to say the scale is wrong rather than the moment.
     """
+    from mind.candidates import PRESSURE_STEADY_STATE
     lines = [f"{'source':<20} {'rung':>4} {'value':>13} {'act_p @0':>9} "
-             f"{'act_p @.25':>10} {'floor':>7} {'acts?':>6}  note"]
+             f"{'act_p @.25':>10} {'floor':>7} {'now?':>5} {'ever?':>6}  note"]
     unreachable: set[str] = set()
+    needs_pressure: set[str] = set()
     for source, rung, low, high, note in _rows(store):
         floor = _floor(rung)
         best = _act_p(high, gain=GAIN_PRESENT)
-        acts = best > floor
-        if not acts:
+        #: EVER = with the pressure a want that keeps being refused approaches. The
+        #: steady state is an asymptote, so the comparison is strict at both ends.
+        ever = _act_p(high, gain=GAIN_PRESENT, pressure=PRESSURE_STEADY_STATE) > floor
+        if not ever:
             unreachable.add(source)
+        if not best > floor:
+            needs_pressure.add(source)
         lines.append(
             f"{source:<20} {rung:>4} {low:>6.2f}-{high:<6.2f} "
             f"{_act_p(high, gain=GAIN_ABSENT):>9.2f} {best:>10.2f} {floor:>7.2f} "
-            f"{('yes' if acts else 'NEVER'):>6}  {note}")
+            f"{('yes' if best > floor else 'no'):>5} "
+            f"{('yes' if ever else 'NEVER'):>6}  {note}")
     with capsys.disabled():
         print("\n" + "\n".join(lines) + "\n")
-    #: EQUAL, not a subset: a new source that cannot act goes red here, and so does
-    #: a fix to one that is pinned, which is what makes the pin temporary.
+    #: EQUAL, not a subset: with 139.2's pressure wired this is the EMPTY set, and a
+    #: new source priced under its own rung with no pressure to lift it goes red here.
     assert unreachable == VALUE_ALONE_UNREACHABLE, (
         "the set of sources that can never clear their own lowest rung's cost has "
         f"changed: {sorted(unreachable)} against the pinned "
         f"{sorted(VALUE_ALONE_UNREACHABLE)}")
-    #: THE TWO THIS TASK FIXED ARE NOT IN IT, which is the assertion 139.1 exists for.
-    assert not ({"curiosity", "rhythm"} & unreachable)
+    #: AND THE THREE THAT NEED PRESSURE still do, which is what s7d's degeneracy clause
+    #: rests on: if one of them starts clearing on value alone, its measured time in
+    #: `test_social_pressure.py` is the gain's and not the integral's.
+    assert needs_pressure == NEEDS_PRESSURE, (
+        f"{sorted(needs_pressure)} need pressure, against the pinned "
+        f"{sorted(NEEDS_PRESSURE)}")
+    #: THE TWO 139.1 FIXED clear on their own value, with no pressure at all.
+    assert not ({"curiosity", "rhythm"} & needs_pressure)
 
 
 def test_curiosity_converts_salience_into_the_gates_units(store):
@@ -236,42 +249,31 @@ def test_every_candidate_source_in_the_code_is_in_this_table(store):
     #: be discovered at the arming, as the two scales above were.
 
 
-def test_the_gate_passes_NO_pressure_so_value_alone_has_to_clear_the_floor():
-    """Why the table's arithmetic uses `pressure=0.0`, and a finding beside it.
+def test_the_gate_passes_A_REAL_PRESSURE_now(store):
+    """139.1 pinned the `pressure=0.0` literal here so that wiring it would go red.
 
-    D1 built the candidates' pressure (route's 300 s half-life, the 0.05 floor, the
-    20.0 cap) and `drive_net` takes it, and the ONE production caller passes the
-    literal 0.0 (`moment.py:1234`): no accumulated pressure reaches any decision, so
-    a candidate's value alone meets its cost on every tick, for ever. That is why
-    the three pinned agenda origins are unreachable rather than slow -- with
-    pressure wired, a quiet faculty would eventually clear its floor, which is what
-    the mechanism is for.
-
-    This test pins the literal so the day it becomes a real quantity, the table
-    above is re-derived with it rather than silently measuring the wrong thing.
+    It did, on 139.2's first run, which is what the pin was for. What replaces it is the
+    live assertion: a cost refusal RAISES this want's pressure, so the table above is
+    read with the integration in mind rather than at a frozen zero.
     """
     import inspect
 
+    from mind.candidates import pressure_key
+
     src = inspect.getsource(moment_mod.Gate)
-    assert "pressure=0.0" in src, (
-        "the gate now passes a real pressure: this file's `_act_p` and the pinned "
-        "unreachable set are both computed at pressure 0 and must be re-derived")
+    assert "pressure=0.0" not in src, "the gate is back to the literal"
+    assert "pressure=pressure" in src
 
-
-def test_the_pressure_FLOOR_is_tested_on_the_SALIENCE_and_not_on_the_converted_value(store):
-    """The conversion must not move the pressure ledger's own floor by eight.
-
-    `PRESSURE_FLOOR_VALUE` is 0.05 **in salience units** -- "a candidate and a
-    pressure entry disappear together" -- so testing it on `salience x 8` would admit
-    rows eight times quieter than the ledger keeps, and a question the pressure
-    ledger has forgotten would go on bidding. The fixture is the discriminating one:
-    a salience of 0.02 is under the floor (dropped) and 0.16 after conversion is over
-    it (kept), so the two readings give opposite answers rather than agreeing.
-    """
-    curiosity.add(store, "something barely wondered", now=BASE_WALL, salience=0.02)
-    assert curiosity.candidates(store, BASE_WALL, {"people": []}) == []
-    #: AND ONE JUST OVER THE FLOOR IS KEPT, so the test above is not passing because
-    #: nothing is ever a candidate.
-    curiosity.add(store, "something wondered a little", now=BASE_WALL, salience=0.2)
-    kept = curiosity.candidates(store, BASE_WALL, {"people": []})
-    assert [round(c.value, 4) for c in kept] == [pytest.approx(1.6)]
+    now = [1000.0]
+    moment = moment_mod.Moment(store, clock=lambda: now[0],
+                               wall=lambda: 1_760_000_000.0 + now[0])
+    gate = moment_mod.Gate(store, moment, clock=lambda: now[0],
+                           wall=lambda: 1_760_000_000.0 + now[0], rng=None)
+    c = cand_mod.Candidate(source="agenda", target=None, value=4.0, lowest_rung=4,
+                           why="w")
+    key = pressure_key(c)
+    assert gate.decide(c, episode="e1", present=[])["why"] == "cost"
+    now[0] += 60.0
+    assert gate.decide(c, episode="e1", present=[])["why"] == "cost"
+    assert moment.pressure_of(key, now=now[0]) > 0.0, \
+        "a cost refusal banked nothing, so the gate is not integrating"

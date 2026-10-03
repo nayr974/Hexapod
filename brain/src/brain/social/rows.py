@@ -181,8 +181,17 @@ OPENNESS_STATES: tuple[str, ...] = (
 MOMENT_STATE = "social.moment"
 MOMENT_KEYS = frozenset({
     "event", "ts", "openness", "openness_since_s", "focus", "policy",
-    "withdrawn", "episodes", "cooldowns", "boredom_s", "held",
+    "withdrawn", "episodes", "cooldowns", "boredom_s", "held", "pressure",
 })
+#: **KEYS A ROW WRITTEN BY AN OLDER BUILD MAY LACK** (task 139.2, which added
+#: `pressure`). `Moment._load` refused anything but an EXACT key set, so adding a key
+#: would have made the first boot after the landing DISCARD the row the previous
+#: process wrote -- openness, the held queue and the episodes with it, on a live
+#: store, for one new field. An absent optional key reads as its empty value.
+#:
+#: EXTRA keys are still refused: a row from a FUTURE build is a row this process does
+#: not understand, and taking up the parts it recognises would be guessing.
+MOMENT_OPTIONAL_KEYS = frozenset({"pressure"})
 #: One person's entry under `focus`. `f` is the level and `since_s` how long
 #: since the interaction that raised it, BOTH AS OF THE ROW'S OWN `ts` -- the row
 #: is written on a discrete change and `f` decays continuously between writes, so
@@ -520,6 +529,7 @@ __all__ = [
     "INTERRUPTIBLE_WORDS",
     "MOMENT_FOCUS_KEYS",
     "MOMENT_KEYS",
+    "MOMENT_OPTIONAL_KEYS",
     "MOMENT_STATE",
     "OPENING",
     "OPENING_ACTIVITY_CHANGE",

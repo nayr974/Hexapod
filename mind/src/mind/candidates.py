@@ -21,6 +21,7 @@ already uses route's.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -51,6 +52,108 @@ SHELF_LIFE_S = 900.0
 #: worth doing then, and the gate it passed may not pass now.
 QUEUE_CAP = 5
 QUEUE_TTL_S = 900.0
+
+# ----------------------------------------------------------- the pressure, 139.2
+#
+# TASK 139.2. D1 built the pressure above and the gate was passed the LITERAL 0.0
+# (`moment.py:1234`), so design 3.4's "pressure integrates: wants below threshold
+# accumulate rather than vanish" reached no decision on any box, and three of six
+# agenda origins could never clear rung 4 at any gain (results 139 s7c). These
+# three names are what the gate needs to integrate it; the decay, the floor and
+# the cap are route's, imported above and not restated.
+
+#: **THE RATE, PRE-REGISTERED IN RESULTS 139 s7d BEFORE THIS CODE EXISTED.** Cost
+#: units per second of BEING REFUSED ON COST -- not per tick, because
+#: `MomentTask.run` is event-driven off `register`'s store hook and a per-tick
+#: increment would make every time-to-clear a function of how busy the room is.
+#:
+#: 0.02 (1.2 a minute) was chosen for one sentence: with route's 300 s half-life
+#: the time constant is `300 / ln 2 = 432.8 s`, so `p(300 s) = 4.33`, which is
+#: exactly reverie's shortfall at gain 0 -- **a want refused for about five minutes
+#: is expressed even at the bottom of design section 7's agenda band.** Two
+#: consequences made it this number rather than a larger one: the 20.0 cap is never
+#: reached, so pressure is a clock and not a ratchet; and the steady state below
+#: sits under every damper the social gate applies, so pressure can never buy an
+#: act a damper has refused.
+PRESSURE_RATE_PER_S = 0.02
+
+#: `rate x tau`, the value pressure approaches and NEVER REACHES. It is a load-
+#: bearing number rather than a derived curiosity: results 139 s7d's clause 3 and
+#: its test compare every damper's magnitude against it, so a damper under it is one
+#: pressure could outlast and needs a named hard gate behind it.
+PRESSURE_STEADY_STATE = PRESSURE_RATE_PER_S * PRESSURE_HALFLIFE_S / math.log(2.0)
+
+#: **THE MOST ONE REFUSAL CAN ADD**, as seconds of accrual. A want that was offered,
+#: went away for an hour and came back would otherwise add 72 units in one step (an
+#: hour x the rate) and clear everything at once: the DECAY handles the absence, and
+#: this makes sure the ADD cannot be credited for time nobody was asking. One
+#: minute, which is the rung refractory and so about one offering's worth.
+PRESSURE_GAP_CAP_S = 60.0
+
+#: How many wants may carry pressure at once. The 0.05 floor already drops a want
+#: nobody has offered for ~37 minutes, but curiosity can have dozens of open rows,
+#: and an unbounded dict would ride the moment row into the store. The smallest go
+#: first: a want with the least pressure has been asking the least.
+PRESSURE_KEYS_CAP = 32
+
+#: **HOW LONG A WANT'S LAST-SEEN STAMP IS KEPT, and why it is a TTL and NOT a count.**
+#: The stamps are what an accrual measures its interval against, and they are kept
+#: separately from the values because a want seen once has a stamp and no pressure.
+#:
+#: Capping their NUMBER starves exactly the case the cap was for: the gate offers
+#: `queued + fresh` on every tick, and `fresh` is one candidate per open curiosity, so
+#: with more distinct wants in rotation than the cap, the eviction (oldest-seen) always
+#: removes the stamp of the want about to be offered next -- gap 0, nothing accrues, for
+#: every want rather than for the excess. Found by the mutation audit as a hole in a cap
+#: test that was itself vacuous: 40 wants in round-robin accrued NOTHING and the test
+#: asserting `len <= cap` passed against an empty dict.
+#:
+#: 2400 s is eight half-lives: a value carried from then would be 1/256 of the 20.0 cap,
+#: an order of magnitude under the 0.05 floor, so a stamp older than this cannot
+#: contribute to any decision and the only thing it bounds is memory. Memory is then
+#: bounded by the wants seen in the last forty minutes, which reality bounds.
+PRESSURE_STAMP_TTL_S = 8.0 * PRESSURE_HALFLIFE_S
+
+
+def pressure_key(candidate: Any) -> str:
+    """`source:target-or-dash:why`, the identity pressure accumulates against.
+
+    THE AGENDA'S OWN GRAMMAR (`agenda.Item.ident`), for its reason: `origin:subject`
+    alone lost one of two people's greetings, so a want is identified by who it is
+    about as well as by what it is. `-` stands for an untargeted want, which is a
+    different want from the same subject aimed at somebody.
+
+    `why` is already a SLUG on every producer (curiosity's store key, rhythm's kind,
+    the agenda's why-or-origin), so no words reach this key and none reach the row it
+    is written into.
+    """
+    source = str(getattr(candidate, "source", "") or "")
+    target = getattr(candidate, "target", None)
+    why = str(getattr(candidate, "why", "") or "")
+    return f"{source}:{target if isinstance(target, str) and target else '-'}:{why}"
+
+
+def press(pressure: dict[str, float], key: str, *, gap_s: float) -> dict[str, float]:
+    """Integrate one refusal: `+= rate x min(gap, cap)`, through route's own add.
+
+    The ADD is route's `add_pressure` (which carries the 20.0 cap) rather than a
+    `+=` here, because two spellings of an accumulation is how the live loop and
+    this module come to disagree about the same quantity -- the reason this module
+    imports the decay rather than restating the half-life.
+    """
+    add_pressure(pressure, key, PRESSURE_RATE_PER_S * max(0.0, min(float(gap_s),
+                                                                  PRESSURE_GAP_CAP_S)))
+    return trim_pressure(pressure)
+
+
+def trim_pressure(pressure: dict[str, float]) -> dict[str, float]:
+    """At most `PRESSURE_KEYS_CAP` keys, the SMALLEST dropped."""
+    if len(pressure) <= PRESSURE_KEYS_CAP:
+        return pressure
+    keep = sorted(pressure.items(), key=lambda kv: -float(kv[1]))[:PRESSURE_KEYS_CAP]
+    pressure.clear()
+    pressure.update(keep)
+    return pressure
 
 
 @dataclass(frozen=True)
@@ -158,7 +261,12 @@ def _entry_expired(entry: Mapping[str, Any], *, now: float) -> bool:
 __all__ = [
     "PRESSURE_CAP",
     "PRESSURE_FLOOR",
+    "PRESSURE_GAP_CAP_S",
     "PRESSURE_HALFLIFE_S",
+    "PRESSURE_KEYS_CAP",
+    "PRESSURE_RATE_PER_S",
+    "PRESSURE_STAMP_TTL_S",
+    "PRESSURE_STEADY_STATE",
     "QUEUE_CAP",
     "QUEUE_TTL_S",
     "RUNG_MAX_BUILT",
@@ -170,4 +278,7 @@ __all__ = [
     "due",
     "from_row",
     "hold",
+    "press",
+    "pressure_key",
+    "trim_pressure",
 ]

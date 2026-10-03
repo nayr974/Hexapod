@@ -254,7 +254,7 @@ def moment_row(
     *, ts: str, openness: str, openness_since_s: float | None,
     focus: list[dict[str, Any]], policy: str | None, withdrawn: dict[str, Any],
     episodes: dict[str, Any], cooldowns: dict[str, Any], boredom_s: float | None,
-    held: list[dict[str, Any]],
+    held: list[dict[str, Any]], pressure: dict[str, float] | None = None,
 ) -> dict[str, Any]:
     """`state.social.moment`'s payload. Written on change, loaded at boot.
 
@@ -275,6 +275,11 @@ def moment_row(
         "cooldowns": cooldowns,
         "boredom_s": None if boredom_s is None else round(float(boredom_s), 3),
         "held": held,
+        #: TASK 139.2. The pressure as of this row's own `ts`, like `focus`'s `f`:
+        #: it decays continuously, so a reader ages it by the row's stamp rather
+        #: than trusting the number, and the keys are slugs (`source:target:why`).
+        "pressure": {k: round(float(v), 4)
+                     for k, v in sorted((pressure or {}).items())},
     }
 
 
@@ -382,6 +387,12 @@ class Moment:
         self._cooldowns: dict[str, float] = {}
         self._boredom_at: float | None = None
         self._held: list[dict[str, Any]] = []
+        #: TASK 139.2: `source:target:why` -> cost units, and per key the monotonic
+        #: instant it was last decayed. PER KEY rather than one tick stamp, because
+        #: the gate refuses several candidates in one tick and a single stamp would
+        #: give the whole gap to whichever was refused first and nothing to the rest.
+        self._pressure: dict[str, float] = {}
+        self._pressure_at: dict[str, float] = {}
         self._last_row: dict[str, Any] | None = None
         self.writes = 0
         self.openness_rows = 0
@@ -453,6 +464,91 @@ class Moment:
             return False
         self._held = hold(self._held, candidate, now=self._clock())
         return True
+
+    # ---- the pressure (139.2) ----------------------------------------
+
+    def _decayed(self, key: str, at: float) -> float:
+        """This want's pressure at `at`, through route's own decay. PURE.
+
+        **IT MUTATES NOTHING, and the first version did.** It dropped a key whose
+        decayed value fell under route's 0.05 floor -- and the gate READS the pressure
+        before it decides and WRITES it only on a cost refusal, so the read kept
+        deleting the stamp the accrual measures its gap against, the gap was 0 every
+        tick, and nothing ever accrued. The symptom was a want refused on cost for 900
+        s with its pressure pinned at 0.0; the cause was a reader with a side effect.
+        A read answers, a `press` decides what to keep.
+        """
+        from mind.candidates import decay_pressure
+        value = self._pressure.get(key)
+        if value is None:
+            return 0.0
+        return float(decay_pressure({key: value}, at, self._pressure_at.get(key))
+                     .get(key, 0.0))
+
+    def pressure_of(self, key: str, *, now: float | None = None) -> float:
+        """This want's pressure NOW, decayed. A pure read: it accrues nothing."""
+        return self._decayed(key, self._clock() if now is None else float(now))
+
+    def press(self, key: str, *, now: float | None = None) -> float:
+        """Integrate ONE refusal of this want, and return its pressure after it.
+
+        Called by the gate on a `cost` refusal and on no other: design 3.4's rule is
+        that wants BELOW THRESHOLD accumulate, so a want refused because the robot is
+        resting or speaking is blocked rather than unaffordable and accrues nothing. A
+        want that was admitted never reaches here at all.
+
+        THE FIRST OFFERING ACCRUES NOTHING and plants the stamp instead, because an
+        integral needs an interval: the second offering is the first one with a gap to
+        integrate over. That is why the stamps are kept separately from the values --
+        a want seen once has a stamp and no pressure, and discarding the stamp with the
+        sub-floor value is exactly the fault `_decayed` records above.
+        """
+        from mind.candidates import (
+            PRESSURE_FLOOR,
+            PRESSURE_STAMP_TTL_S,
+            trim_pressure,
+        )
+        from mind.candidates import (
+            press as press_pressure,
+        )
+        at = self._clock() if now is None else float(now)
+        last = self._pressure_at.get(key)
+        current = self._decayed(key, at)
+        #: The gap is since this want was last SEEN, capped inside `candidates.press`:
+        #: a want that went away for an hour has decayed in the meantime, and crediting
+        #: the whole absence to the ADD would clear everything at once.
+        gap = 0.0 if last is None else max(0.0, at - last)
+        bag: dict[str, float] = {key: current} if current > 0.0 else {}
+        press_pressure(bag, key, gap_s=gap)
+        value = float(bag.get(key, 0.0))
+        self._pressure_at[key] = at
+        if value >= PRESSURE_FLOOR:
+            self._pressure[key] = value
+        else:
+            self._pressure.pop(key, None)
+        trim_pressure(self._pressure)
+        #: **THE STAMPS ARE BOUNDED BY AGE, NOT BY COUNT**, and the difference is the
+        #: whole mechanism: capping their number evicts the oldest-SEEN want, which in a
+        #: round-robin of more wants than the cap is always the one about to be offered
+        #: next, so NOTHING accrues for ANY want rather than for the excess (measured:
+        #: 40 wants in rotation, 0 accrued). A stamp older than eight half-lives cannot
+        #: contribute to a decision, so dropping those bounds memory without starving
+        #: anybody; `PRESSURE_STAMP_TTL_S` carries the arithmetic.
+        stale_before = at - PRESSURE_STAMP_TTL_S
+        for k, seen in list(self._pressure_at.items()):
+            if seen < stale_before and k not in self._pressure:
+                self._pressure_at.pop(k, None)
+        return value
+
+    def _pressure_now(self, now: float) -> dict[str, float]:
+        """Every want's pressure decayed to `now`, for the row. Drops what the floor
+        drops, so the row carries what a fresh process would take up."""
+        out = {}
+        for key in sorted(self._pressure):
+            value = self._decayed(key, now)
+            if value > 0.0:
+                out[key] = value
+        return out
 
     def flush_held(self) -> list[dict[str, Any]]:
         """The live held entries, oldest first, and the queue EMPTIED.
@@ -569,7 +665,11 @@ class Moment:
             cooldowns={who: round(until - now, 3)
                        for who, until in sorted(self._cooldowns.items())},
             boredom_s=None if self._boredom_at is None else now - self._boredom_at,
-            held=list(self._held))
+            held=list(self._held),
+            #: DECAYED TO `now` FIRST, so the row's numbers are as of its own `ts`
+            #: and a reader that ages them by the stamp is right (135's three
+            #: restart faults were all a level aged against another row's clock).
+            pressure=self._pressure_now(now))
 
     def _append(self, row: dict[str, Any]) -> None:
         try:
@@ -594,7 +694,17 @@ class Moment:
             log.warning("moment: reload read failed", exc_info=True)
             return False
         payload = (stored or {}).get("json")
-        if not isinstance(payload, dict) or set(payload) != rows.MOMENT_KEYS:
+        if not isinstance(payload, dict):
+            return False
+        #: TASK 139.2: AN OLDER ROW IS TAKEN UP, A NEWER ONE IS NOT. Before this the
+        #: test was `set(payload) != MOMENT_KEYS`, so adding `pressure` would have
+        #: made the first boot after the landing throw away the row the previous
+        #: process wrote -- openness, the held queue and the episodes with it -- for
+        #: one new field. A row MISSING only optional keys loads and they read empty;
+        #: a row with keys this build does not know is still refused, because taking
+        #: up the parts it recognises would be guessing at the rest.
+        missing = rows.MOMENT_KEYS - set(payload)
+        if set(payload) - rows.MOMENT_KEYS or missing - rows.MOMENT_OPTIONAL_KEYS:
             return False
         now = self._clock()
         #: THE GAP BETWEEN THE ROW AND NOW comes from the row's own WALL stamp,
@@ -635,6 +745,19 @@ class Moment:
         held = payload.get("held")
         if isinstance(held, list):
             self._held = list(held)
+        #: AGED BY THE WALL GAP, like `f` above and for the same reason: the row's
+        #: numbers are as of its `ts`, and a process that re-decayed them from their
+        #: own stamps would halve them twice.
+        stored_pressure = payload.get("pressure")
+        if isinstance(stored_pressure, dict):
+            from mind.candidates import decay_pressure, trim_pressure
+            raw = {str(k): float(v) for k, v in stored_pressure.items()
+                   if isinstance(v, (int, float))}
+            #: ROUTE'S OWN DECAY, with `last_tick_at` set a wall gap behind `now`, so
+            #: the half-life and the 0.05 floor are the ones the live loop uses rather
+            #: than a second spelling here.
+            self._pressure = trim_pressure(dict(decay_pressure(raw, now, now - stale)))
+            self._pressure_at = dict.fromkeys(self._pressure, now)
         self._policy_kind = payload.get("policy")
         self._last_row = payload
         return True
@@ -660,6 +783,12 @@ def _same_moment(a: dict[str, Any], b: dict[str, Any]) -> bool:
     sampler it exists not to be.
     """
     def shape(row: dict[str, Any]) -> Any:
+        #: TASK 139.2: PRESSURE IS COMPARED AT WHOLE COST UNITS, the `band(f)` rule in
+        #: another costume. It decays and accrues continuously, so comparing the raw
+        #: number would write a `state` row every tick and make it the sampler it
+        #: exists not to be; comparing nothing would mean a want's pressure is only
+        #: ever persisted when something else happens to change. At 0.02 a second a
+        #: unit is ~50 s of asking, which is the granularity a restart needs.
         #: The BAND is the discrete thing a consumer acts on; `f` and `since_s`
         #: ride the row as the level AS OF its `ts`, and a reader that wants the
         #: level now re-derives it from those three. The edge crossings have their
@@ -672,7 +801,8 @@ def _same_moment(a: dict[str, Any], b: dict[str, Any]) -> bool:
         return (row.get("openness"), row.get("policy"), focus,
                 sorted(row.get("withdrawn") or {}),
                 sorted(row.get("cooldowns") or {}),
-                row.get("episodes"), row.get("held"))
+                row.get("episodes"), row.get("held"),
+                {k: round(float(v)) for k, v in (row.get("pressure") or {}).items()})
     return shape(a) == shape(b)
 
 
@@ -1231,7 +1361,16 @@ class Gate:
 
         damper_total, damper_why = self._dampers(
             now=now, muted=muted, unmuted_at=unmuted_at, speaking=speaking)
-        drive = gate_math.drive_net(bid_value=value, pressure=0.0,
+        #: **TASK 139.2: THIS WAS THE LITERAL `0.0`.** D1 built the pressure, design
+        #: 3.4 says "wants below threshold accumulate rather than vanish", and the one
+        #: production call passed zero, so the whole mechanism reached no decision on
+        #: any box and three of six agenda origins could never clear rung 4 at any
+        #: gain (results 139 s7c). The pressure is per WANT (`source:target:why`) and
+        #: lives on the moment, so it survives a restart with its own half-life.
+        from mind.candidates import pressure_key
+        key = pressure_key(candidate)
+        pressure = self._moment.pressure_of(key, now=now)
+        drive = gate_math.drive_net(bid_value=value, pressure=pressure,
                                     damper_total=damper_total)
         #: THE CLAMP IS ON THE GAIN AND THE max IS ALREADY INSIDE `drive_net`, so
         #: a dominating damper zeroes the drive at every gain -- the invariant a
@@ -1256,6 +1395,10 @@ class Gate:
             "who": who, "rung": rung, "value": round(value, 4),
             "dampers": round(damper_total, 4), "damper_why": damper_why,
             "drive": round(drive, 4), "gain": round(gain, 4),
+            #: ON THE DECISION so a census can tell a want that cleared on its own
+            #: value from one that cleared because it had been asking for ten minutes
+            #: -- the two are the same `act` row otherwise.
+            "pressure": round(pressure, 4),
             "act_p": round(act_p, 4), "depth": round(depth, 4),
             "floor": round(floor, 4), "penalty": round(float(availability_penalty), 4),
             "episode": episode, "act": refusal is None, "why": refusal or "act",
@@ -1274,6 +1417,17 @@ class Gate:
             self.draws += 1
         else:
             self.refused[decision["why"]] = self.refused.get(decision["why"], 0) + 1
+        #: **THE ACCRUAL, ON `cost` AND ON NOTHING ELSE** (139.2). `cost` is the one
+        #: refusal that means "wanted, and not enough for this rung", which is design
+        #: 3.4's "below threshold"; `resting`, `speaking`, `refractory`,
+        #: `drawn_this_episode` and `rung_not_built` are RULES, and a want that
+        #: accumulated through them would be integrating the robot's constraints
+        #: rather than its own wanting. `posterior` is excluded too: no drive at all
+        #: is not a want held back, it is no want. Read `decision["why"]` rather than
+        #: `refusal`, so an epsilon exploration that overrode the refusal does not
+        #: also bank pressure for it.
+        if decision["why"] == "cost":
+            self._moment.press(key, now=now)
         return decision
 
     # ---- the pieces ---------------------------------------------------
