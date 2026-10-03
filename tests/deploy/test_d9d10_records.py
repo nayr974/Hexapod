@@ -1,0 +1,552 @@
+"""`check_live.py`'s two `immutable-live-*.json` files, as RECORDS.
+
+WHY THIS FILE EXISTS. The harness used to write both files on every run,
+unconditionally (`check_live.py:585` and `:586` before 2026-10-03), while
+`OPERATIONAL.md` cited one of them as the evidence for its generation claim.
+Evidence that rewrites itself when it is read is output. The default run is now
+read-only and COMPARES; `--regenerate` is the only writer. These tests are what
+stops that drifting back, and they are the reason the comparison can be trusted
+at all: `record_gate.differences()` has to name the keys that moved WITHOUT
+printing an environment value, and an untested redactor is the fault family
+this repo keeps paying for (a `len(v) <= 34` filter that let three characters
+of Ryan's speech through, 2026-10-02).
+
+WHAT IT DOES NOT DO. It does not assert `git status`. A test that demanded a
+clean tree would be red for every developer with uncommitted work -- a gate
+that fails for the one reason that is not a finding teaches the reader to
+ignore it. The property actually wanted is that a default run does not touch
+the records, and `test_the_default_run_leaves_both_records_byte_identical`
+asserts exactly that, by sha256 before and after, which holds in a dirty tree.
+
+NOTHING HERE TOUCHES THE BOX, and nothing here writes inside the repository:
+every writing test writes under `tmp_path`. The one test that runs the harness
+runs it in its DEFAULT mode, which writes nothing, and asserts the two records'
+digests across it.
+"""
+
+from __future__ import annotations
+
+import ast
+import hashlib
+import json
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+PKG = REPO / "deploy" / "model-performance-d9d10"
+HARNESS = PKG / "check_live.py"
+
+#: Where the harness reads and writes this box's records. Same expression as
+#: `check_live.py`'s `REPORT_DIR`, and deliberately the same shape: a box reads
+#: and writes only under its own hostname, never a sibling's (commit 7da5aaf3).
+REPORT_DIR = REPO / "bench" / "model-performance-d9d10" / socket.gethostname()
+RECORDS = ("immutable-live-checks.json", "immutable-live-fixture-plan.json")
+
+sys.path.insert(0, str(PKG))
+import record_gate as rg  # noqa: E402 -- resolves only via the sys.path.insert above
+
+
+def sha256_of(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+# ------------------------------------------------------------------- the walk
+
+
+def test_an_identical_document_has_no_differences():
+    doc = {"a": 1, "b": [1, 2, {"c": "d"}], "e": None, "f": True}
+    assert rg.differences(doc, json.loads(json.dumps(doc))) == []
+
+
+def test_a_changed_scalar_is_named_with_its_path_and_both_sides():
+    diffs = rg.differences({"gmu": {"current": "0.700"}}, {"gmu": {"current": "0.650"}})
+    assert len(diffs) == 1
+    assert diffs[0].where == "/gmu/current"
+    assert diffs[0].kind == "VALUE"
+    assert "'0.700'" in str(diffs[0]) and "'0.650'" in str(diffs[0])
+
+
+def test_a_list_is_walked_element_by_element_so_one_token_prints_as_one_key():
+    """A 39-token `Cmd` with one token changed is one line, not two dumps."""
+    record = {"Cmd": ["serve", "--gpu-memory-utilization", "0.700", "--max-num-seqs", "4"]}
+    computed = {"Cmd": ["serve", "--gpu-memory-utilization", "0.700", "--max-num-seqs", "8"]}
+    diffs = rg.differences(record, computed)
+    assert [d.where for d in diffs] == ["/Cmd[4]"]
+    assert "'4'" in str(diffs[0]) and "'8'" in str(diffs[0])
+
+
+def test_a_length_mismatch_is_reported_once_for_the_list():
+    diffs = rg.differences({"cases": [1, 2, 3]}, {"cases": [1, 2, 3, 4]})
+    assert [(d.where, d.kind) for d in diffs] == [("/cases", "LENGTH")]
+    assert "record has 3" in diffs[0].detail and "would write 4" in diffs[0].detail
+
+
+def test_a_length_mismatch_does_not_hide_a_change_in_the_common_prefix():
+    diffs = rg.differences({"cases": [1, 9]}, {"cases": [1, 2, 3]})
+    assert [(d.where, d.kind) for d in diffs] == [("/cases", "LENGTH"), ("/cases[1]", "VALUE")]
+
+
+def test_a_key_on_one_side_only_is_named_in_the_direction_it_is_missing():
+    diffs = rg.differences({"gone": 1, "same": 2}, {"same": 2, "new": 3})
+    by_where = {d.where: d.kind for d in diffs}
+    assert by_where == {"/gone": "NOT PRODUCED", "/new": "ABSENT FROM RECORD"}
+
+
+def test_the_absences_come_before_the_shared_keys():
+    """The ORDER this module's docstring claims. A renamed field prints as one
+    absence and one addition; reading those first explains the rest."""
+    diffs = rg.differences({"a": 1, "dropped": 2}, {"a": 9})
+    assert [d.where for d in diffs] == ["/dropped", "/a"]
+
+
+def test_a_type_change_is_a_type_finding_not_a_value_one():
+    diffs = rg.differences({"n": 4}, {"n": "4"})
+    assert [(d.where, d.kind) for d in diffs] == [("/n", "TYPE")]
+
+
+def test_an_int_and_a_float_are_compared_by_value_because_json_loses_the_distinction():
+    assert rg.differences({"n": 4}, {"n": 4.0}) == []
+    assert [d.kind for d in rg.differences({"n": 4}, {"n": 4.5})] == ["VALUE"]
+
+
+def test_a_bool_against_a_number_is_a_type_finding():
+    """`True == 1` in Python, and a record that said `true` where the run says
+    `1` has changed. The numeric widening above must not swallow this."""
+    assert [d.kind for d in rg.differences({"x": True}, {"x": 1})] == ["TYPE"]
+
+
+def test_a_long_value_is_truncated_and_says_how_long_it_was():
+    diffs = rg.differences({"reason": "a" * 500}, {"reason": "b" * 500})
+    assert len(str(diffs[0])) < 2 * rg.VALUE_WIDTH + 200
+    assert "chars)" in str(diffs[0])
+
+
+# ------------------------------------------------------- what is never printed
+
+
+SENTINEL = "zzz-this-value-must-never-be-printed-zzz"
+
+
+@pytest.mark.parametrize(
+    "record, computed",
+    [
+        ({"Env": [f"API_KEY={SENTINEL}"]}, {"Env": []}),
+        ({"Env": []}, {"Env": [f"API_KEY={SENTINEL}"]}),
+        (
+            {"payload": {"Env": [f"HF_HOME={SENTINEL}"]}},
+            {"payload": {"Env": ["HF_HOME=/other"]}},
+        ),
+        (
+            {"deep": {"environment": {"k": SENTINEL}}},
+            {"deep": {"environment": {"k": "other"}}},
+        ),
+        ({"payload": {"Env": [f"A={SENTINEL}"]}}, {"payload": {}}),
+        ({"payload": {}}, {"payload": {"Env": [f"A={SENTINEL}"]}}),
+    ],
+)
+def test_no_environment_value_reaches_the_report_at_any_depth(record, computed):
+    """The one assertion this module exists for. Every shape that could put an
+    environment value into the output -- added, removed, changed, nested, and
+    the whole key appearing or vanishing -- is driven, and the rendered
+    difference is searched for the value."""
+    diffs = rg.differences(record, computed)
+    assert diffs, "the fixtures must actually differ or this proves nothing"
+    rendered = "\n".join(str(d) for d in diffs)
+    assert SENTINEL not in rendered
+    assert f"={SENTINEL}" not in rendered
+
+
+def test_an_environment_difference_still_names_its_variables_and_counts():
+    diffs = rg.differences(
+        {"payload": {"Env": [f"HF_HOME={SENTINEL}", f"VLLM_HOST_IP={SENTINEL}"]}},
+        {"payload": {"Env": [f"HF_HOME={SENTINEL}"]}},
+    )
+    assert [(d.where, d.kind) for d in diffs] == [("/payload/Env", "DIFFERS")]
+    detail = diffs[0].detail
+    assert "VLLM_HOST_IP" in detail and "HF_HOME" in detail
+    assert "2 entries" in detail and "1 entries" in detail
+    assert SENTINEL not in detail
+
+
+def test_the_walk_does_not_descend_into_an_environment_block():
+    """Not merely redacted at the leaf: the walk STOPS at the node, so there is
+    no code path on which an entry is reached as `/payload/Env[3]` and rendered
+    as an ordinary string."""
+    diffs = rg.differences(
+        {"payload": {"Env": ["A=1", "B=2", "C=3", f"D={SENTINEL}"]}},
+        {"payload": {"Env": ["A=1", "B=2", "C=3", "D=4"]}},
+    )
+    assert [d.where for d in diffs] == ["/payload/Env"]
+
+
+@pytest.mark.parametrize("name", ["Env", "env", "ENV", "environment", "Environment"])
+def test_secret_path_matches_every_spelling_of_the_environment_keys(name):
+    assert rg.secret_path(("payload", name))
+    assert rg.secret_path(("payload", name, 3))
+
+
+@pytest.mark.parametrize("name", ["Envoy", "envelope", "Cmd", "Binds"])
+def test_secret_path_does_not_match_a_key_that_merely_starts_the_same(name):
+    """`Binds` and `Cmd` are exactly the keys a disagreement must print, and a
+    prefix match on `env` would silence `envelope`-shaped names for nothing."""
+    assert not rg.secret_path(("payload", name))
+
+
+def test_an_argv_value_is_printed_because_that_is_what_makes_a_finding_usable():
+    diffs = rg.differences(
+        {"payload": {"Cmd": ["--max-num-seqs", "8"]}},
+        {"payload": {"Cmd": ["--max-num-seqs", "4"]}},
+    )
+    assert "'8'" in str(diffs[0]) and "'4'" in str(diffs[0])
+
+
+# ----------------------------------------------------------- the provenance
+
+
+STAMP = {
+    "note": "REGENERATED RECORD.",
+    "by": "deploy/model-performance-d9d10/check_live.py --regenerate",
+    "run": "testbox-20260101T000000Z-pid1",
+    "at": "2026-01-01T00:00:00Z",
+    "box": "testbox",
+    "replaced": "nothing",
+}
+
+
+def test_strip_provenance_removes_exactly_the_one_key():
+    doc = {"a": 1, rg.PROVENANCE_KEY: STAMP}
+    body, stamp = rg.strip_provenance(doc)
+    assert body == {"a": 1}
+    assert stamp == STAMP
+
+
+def test_strip_provenance_on_a_document_without_one_returns_it_unchanged():
+    assert rg.strip_provenance({"a": 1}) == ({"a": 1}, None)
+
+
+def test_a_regenerated_record_still_agrees_on_the_next_default_run(tmp_path):
+    """THE REASON THE PROVENANCE IS EXCLUDED. It carries a timestamp and a run
+    id, so comparing it would make every run after a regeneration disagree for
+    the one reason that is not a finding."""
+    path = tmp_path / "immutable-live-checks.json"
+    payload = {"cases": [{"case": "x", "result": "pass"}], "box": "testbox"}
+    rg.write_record(path, payload, STAMP)
+    outcome = rg.compare(path, payload)
+    assert outcome.state == "AGREES"
+    assert outcome.ok
+    assert outcome.stamp == STAMP
+    assert any("REGENERATED" in line for line in outcome.lines())
+
+
+def test_the_provenance_block_is_written_last():
+    """So a regeneration that changed nothing else is a diff of the final
+    lines and nothing more."""
+    text = rg.serialise({"a": 1, "b": 2, rg.PROVENANCE_KEY: STAMP})
+    assert list(json.loads(text)) == ["a", "b", rg.PROVENANCE_KEY]
+    assert text.index(rg.PROVENANCE_KEY) > text.index('"b"')
+
+
+def test_provenance_records_the_run_and_the_time_it_was_handed():
+    stamp = rg.provenance(run="r1", at="2026-01-01T00:00:00Z", box="b",
+                          moved=[], was_absent=False)
+    assert stamp["run"] == "r1"
+    assert stamp["at"] == "2026-01-01T00:00:00Z"
+    assert stamp["box"] == "b"
+    assert "--regenerate" in stamp["by"]
+    assert "REGENERATED RECORD" in stamp["note"]
+
+
+def test_provenance_says_which_keys_it_replaced_and_nothing_of_their_values():
+    stamp = rg.provenance(run="r1", at="t", box="b",
+                          moved=["/payload/Env", "/payload/Cmd[4]"], was_absent=False)
+    assert "/payload/Env" in stamp["replaced"]
+    assert "2 differing key" in stamp["replaced"]
+
+
+def test_provenance_distinguishes_a_brand_new_record_from_a_replacement():
+    fresh = rg.provenance(run="r", at="t", box="b", moved=[], was_absent=True)
+    assert "NEW FILE" in fresh["replaced"]
+    agreed = rg.provenance(run="r", at="t", box="b", moved=[], was_absent=False)
+    assert "nothing" in agreed["replaced"]
+
+
+# --------------------------------------------------------------- the compare
+
+
+def test_an_absent_record_is_a_finding_and_is_not_created(tmp_path):
+    path = tmp_path / "nothing-here.json"
+    outcome = rg.compare(path, {"a": 1})
+    assert outcome.state == "ABSENT"
+    assert not outcome.ok
+    assert not path.exists(), "compare() created the record it was asked to read"
+    assert "--regenerate" in str(outcome.diffs[0])
+
+
+def test_an_unparseable_record_is_a_finding_rather_than_an_exception(tmp_path):
+    path = tmp_path / "broken.json"
+    path.write_text("{not json")
+    outcome = rg.compare(path, {"a": 1})
+    assert outcome.state == "UNREADABLE"
+    assert not outcome.ok
+
+
+def test_bytes_that_parse_equal_but_are_reflowed_are_a_format_finding(tmp_path):
+    """The only way a hand-edit to the bytes shows up once the object compares
+    equal. A record is bytes, not just an object."""
+    path = tmp_path / "r.json"
+    payload = {"a": 1, "b": [1, 2]}
+    path.write_text(json.dumps(payload, indent=4) + "\n")
+    outcome = rg.compare(path, payload)
+    assert outcome.state == "DISAGREES"
+    assert [d.kind for d in outcome.diffs] == ["FORMAT"]
+
+
+def test_a_missing_trailing_newline_is_a_format_finding(tmp_path):
+    path = tmp_path / "r.json"
+    payload = {"a": 1}
+    path.write_text(json.dumps(payload, indent=2))
+    assert [d.kind for d in rg.compare(path, payload).diffs] == ["FORMAT"]
+
+
+def test_a_record_written_by_write_record_agrees_byte_for_byte(tmp_path):
+    path = tmp_path / "sub" / "dir" / "r.json"
+    payload = {"a": 1, "b": {"c": [1, 2, 3]}}
+    rg.write_record(path, payload, STAMP)
+    assert path.read_bytes().endswith(b"\n")
+    assert rg.compare(path, payload).state == "AGREES"
+
+
+# ------------------------------------------------------------------ the gate
+
+
+def test_the_default_gate_writes_nothing_at_all(tmp_path):
+    """Not even the directory: a default run that created an empty tree would
+    still be a run that wrote."""
+    missing = tmp_path / "never-created" / "r.json"
+    code, lines, clause = rg.gate(
+        [(missing, {"a": 1})], regenerate=False, run="r", at="t", box="b"
+    )
+    assert code == 1
+    assert not missing.parent.exists()
+    assert "absent" in clause
+    assert any("read-only" in line for line in lines)
+
+
+def test_the_default_gate_exits_zero_and_says_so_when_both_records_agree(tmp_path):
+    payloads = []
+    for name in RECORDS:
+        path = tmp_path / name
+        payload = {"name": name}
+        rg.write_record(path, payload, STAMP)
+        payloads.append((path, payload))
+    code, lines, clause = rg.gate(payloads, regenerate=False, run="r", at="t", box="b")
+    assert code == 0
+    assert clause == "records AGREE (2 of 2)"
+    digests = [sha256_of(p) for p, _ in payloads]
+    rg.gate(payloads, regenerate=False, run="r2", at="t2", box="b")
+    assert [sha256_of(p) for p, _ in payloads] == digests
+
+
+def test_the_default_gate_exits_non_zero_and_names_the_keys_on_a_disagreement(tmp_path):
+    path = tmp_path / "r.json"
+    rg.write_record(path, {"gmu": "0.700", "seqs": 4}, STAMP)
+    code, lines, clause = rg.gate(
+        [(path, {"gmu": "0.650", "seqs": 4})],
+        regenerate=False, run="r", at="t", box="b",
+    )
+    assert code == 1
+    assert "disagree" in clause
+    assert any("/gmu" in line and "'0.650'" in line for line in lines)
+
+
+def test_the_clause_counts_each_outcome_when_they_are_mixed(tmp_path):
+    good = tmp_path / "good.json"
+    rg.write_record(good, {"a": 1}, STAMP)
+    code, _, clause = rg.gate(
+        [(good, {"a": 1}), (tmp_path / "gone.json", {"a": 1})],
+        regenerate=False, run="r", at="t", box="b",
+    )
+    assert code == 1
+    assert "1 absent" in clause and "of 2" in clause
+
+
+def test_regenerate_is_the_only_path_that_writes(tmp_path):
+    path = tmp_path / "fresh" / "r.json"
+    payload = {"a": 1}
+    code, lines, clause = rg.gate(
+        [(path, payload)], regenerate=True, run="run-1", at="t", box="b"
+    )
+    assert code == 0
+    assert path.is_file()
+    assert "REGENERATED" in clause and "run-1" in clause
+    assert any("REGENERATED by run run-1" in line for line in lines)
+    written = json.loads(path.read_text())
+    assert written[rg.PROVENANCE_KEY]["run"] == "run-1"
+    assert "NEW FILE" in written[rg.PROVENANCE_KEY]["replaced"]
+
+
+def test_regenerate_says_in_the_file_which_keys_it_moved():
+    """A regenerated record states on its face what it replaced, so a
+    regeneration cannot silently restate a record."""
+    stamp = rg.provenance(run="r", at="t", box="b", moved=["/gmu"], was_absent=False)
+    assert "/gmu" in stamp["replaced"]
+
+
+def test_regenerate_never_writes_an_environment_value_into_the_stamp(tmp_path):
+    """The stamp carries the PATHS that moved, which are already withheld
+    where the path is secret. A value must not arrive through this door."""
+    path = tmp_path / "r.json"
+    rg.write_record(path, {"payload": {"Env": [f"A={SENTINEL}"]}}, STAMP)
+    rg.gate(
+        [(path, {"payload": {"Env": ["A=other"]}})],
+        regenerate=True, run="r", at="t", box="b",
+    )
+    written = json.loads(path.read_text())
+    assert written[rg.PROVENANCE_KEY]["replaced"].count("/payload/Env") == 1
+    assert SENTINEL not in json.dumps(written[rg.PROVENANCE_KEY])
+
+
+# ------------------------------------------------ the harness's own structure
+
+
+def test_the_harness_itself_contains_no_writer():
+    """Every repository write in this package goes through
+    `record_gate.write_record`, which `--regenerate` is the only caller of. If
+    a `write_text` ever comes back into the harness, this is what says so.
+
+    READ WITH `ast`, NOT A GREP, and the difference is not pedantry: the
+    harness's own docstring and comments QUOTE `write_text(...)` while
+    explaining why it is gone, so a substring instrument reads the explanation
+    as the defect. The first draft of this test did exactly that.
+    """
+    tree = ast.parse(HARNESS.read_text(), filename=str(HARNESS))
+    called = sorted({
+        node.func.attr
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr in {"write_text", "write_bytes", "write"}
+    })
+    assert called == [], called
+
+
+def test_that_writer_check_is_seen_to_fail():
+    """The must-fail receipt for the check above: a check that cannot fail is
+    worse than none, and an `ast` walk pointed at the wrong node type would
+    pass over a file full of writes."""
+    tree = ast.parse("from pathlib import Path\nPath('x').write_text('y')\n")
+    called = [
+        node.func.attr
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr in {"write_text", "write_bytes", "write"}
+    ]
+    assert called == ["write_text"]
+
+
+def test_the_harness_declares_the_regenerate_flag():
+    assert '"--regenerate"' in HARNESS.read_text() or "'--regenerate'" in HARNESS.read_text()
+
+
+def test_the_records_are_read_from_this_worktree():
+    """The worktree receipt every `tools/`-adjacent test here carries: a run in
+    a worktree must have measured THAT worktree's files."""
+    assert PKG.parents[1] == REPO
+    assert (REPO / "Makefile").is_file()
+    assert Path(rg.__file__).resolve().parent == PKG
+
+
+# -------------------------------------------------------------- the real run
+
+
+def _run_harness(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(HARNESS), *args],
+        capture_output=True, text=True, timeout=120, cwd=str(REPO),
+        env={"PATH": "/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE": "1"},
+    )
+
+
+@pytest.fixture
+def harness_runnable():
+    """Skip, naming what is missing, on a box this harness cannot run on.
+
+    The recipe check reuses the harness's OWN diagnostic rather than
+    duplicating its path list here, so the two cannot drift. A box with no
+    committed record under its hostname is skipped rather than failed: the
+    records are per-box by design (commit 7da5aaf3) and a third box has none
+    until it regenerates one.
+    """
+    if not REPORT_DIR.is_dir():
+        pytest.skip(f"no committed record directory for this box at {REPORT_DIR}")
+    for name in RECORDS:
+        if not (REPORT_DIR / name).is_file():
+            pytest.skip(f"{REPORT_DIR / name} is not committed on this box")
+    probe = _run_harness("--help")
+    if probe.returncode != 0 and "generator recipe not found" in probe.stderr:
+        pytest.skip("the generator recipe checkout is absent: " + probe.stderr.strip())
+    assert probe.returncode == 0, probe.stderr
+    return True
+
+
+def test_the_help_text_names_the_flag_and_says_the_default_is_read_only(harness_runnable):
+    out = _run_harness("--help").stdout
+    assert "--regenerate" in out
+    assert "READ-ONLY" in out or "read-only" in out.lower()
+
+
+def test_an_unknown_flag_is_refused_rather_than_ignored(harness_runnable):
+    done = _run_harness("--regenrate")
+    assert done.returncode == 2, done.stdout + done.stderr
+
+
+def test_the_default_run_leaves_both_records_byte_identical(harness_runnable):
+    """THE RULING, as a measurement. The property is the digests, not
+    `git status`: this holds in a tree somebody is working in."""
+    before = {name: sha256_of(REPORT_DIR / name) for name in RECORDS}
+    done = _run_harness()
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert {name: sha256_of(REPORT_DIR / name) for name in RECORDS} == before
+
+
+def test_the_default_runs_verdict_line_keeps_its_counts_and_adds_the_records(
+    harness_runnable,
+):
+    """The existing verdict line still reads as it did -- `PASS` or
+    `PASS-WITH-N-NOT-RUN`, the recorded-check count, the fixtures-only clause
+    and the report directory -- with the records' verdict appended to the SAME
+    line, so a `grep PASS` cannot read green off a run whose records moved."""
+    done = _run_harness()
+    assert done.returncode == 0, done.stdout + done.stderr
+    verdict = done.stdout.strip().splitlines()[-1]
+    assert verdict.startswith(("PASS ", "PASS-WITH-"))
+    assert "recorded checks" in verdict
+    assert "fixtures only; real Docker/service calls = 0" in verdict
+    assert "report under " + str(REPORT_DIR) in verdict
+    assert "records AGREE (2 of 2)" in verdict
+
+
+def test_the_not_run_case_stays_recorded_as_not_run(harness_runnable):
+    """On gx10-1 the generation evidence cannot be reproduced: the checkout
+    holds the five generator scripts and none of the nine pristine originals.
+    It is recorded `not run` with its missing paths named, never manufactured
+    into a pass. Asserted only where that is the box's actual state, so a box
+    with the complete checkout is not told its clean run is wrong."""
+    record = json.loads((REPORT_DIR / "immutable-live-checks.json").read_text())
+    not_run = [c for c in record["cases"] if c["result"] != "pass"]
+    if not not_run:
+        pytest.skip("this box reproduces the generation evidence; nothing is not-run")
+    assert record["generator_hashes_4_2048"] is None
+    assert record["generator_hashes_8_8192"] is None
+    assert "NOT RUN on this box" in record["generator_evidence_not_run"]
+    for case in not_run:
+        assert case["result"] == "not run"
+        assert "generator inputs absent" in case["reason"]
+    verdict = _run_harness().stdout.strip().splitlines()[-1]
+    assert verdict.startswith(f"PASS-WITH-{len(not_run)}-NOT-RUN ")
+    assert f"{len(not_run)} NOT RUN (see report)" in verdict

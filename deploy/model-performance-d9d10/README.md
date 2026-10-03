@@ -35,6 +35,47 @@ result; 36 offline checks pass. This versioned source reference is not a
 claim that the owner runs that Docker version; operational qualification
 still belongs to the owner.
 
+## DATED NOTE, 2026-10-03: the harness no longer writes its own evidence
+
+`check_live.py`'s default run is **read-only**. It rebuilds the two
+`immutable-live-*.json` files and **compares** them to the records committed
+under `bench/model-performance-d9d10/<hostname>/`, exiting non-zero and naming
+the differing keys on a disagreement or an absent record; `--regenerate` is the
+only path that writes, and it stamps each file with the run and the UTC time
+that made it. Before this it ended with two unconditional `write_text(...)`
+calls, so every run rewrote both files -- and one run on gx10-2 restated its
+committed fixture plan in the post-cutover engine's values before it was
+reverted byte-for-byte. [OPERATIONAL.md](OPERATIONAL.md)'s dated ruling of the
+same date has the whole reasoning and the output forms.
+
+Two things in this README are re-dated by it, and both are left as written
+above because they were true when written:
+
+* "`check_live.py` ... retains gx10-2's local recipe/fixture paths" (above) was
+  corrected on 2026-10-03: both boxes' spellings are named in the file and
+  tried in order, `D9D10_RECIPE` overrides, and a miss prints every path it
+  tried. Before that the harness had never once run on gx10-1.
+* "36 offline checks pass" (above) is gx10-2's count in its own revision. On
+  gx10-1 the harness records **42** passes and **1 not run** -- this box's
+  recipe checkout holds the five generator scripts and none of the nine
+  pristine originals, so the generation evidence cannot be reproduced here and
+  is recorded as not run with its missing paths named, never manufactured. A
+  count quoted without the run that produced it is worth nothing, which is the
+  whole reason the files became records.
+
+**A SIXTH FILE NOW SITS IN THIS DIRECTORY AND IS NOT PINNED.** The comparison,
+the redaction and the stamp live in `record_gate.py`, which `check_live.py`
+imports, and the pinned set is still the five files named above. So
+`check_live.py`'s pin no longer covers all of the behaviour it runs. That is a
+deliberate limit of this change and not an oversight -- which files are pinned
+is a decision for the package's owner, and `tests/deploy/test_d9d10_pins.py`
+writes the set down for exactly that reason -- but it is a gap, and either
+pinning the sixth file or folding it back into `check_live.py` is a named
+follow-up. `record_gate.py` is not an operational dependency: `live_plan.py`
+and `boot_actor.py` do not import it, and nothing transferred for owner
+qualification needs it. It is covered by `tests/deploy/test_d9d10_records.py`
+inside `make test`.
+
 ## Historical staging proposal — superseded, evidence retained
 
 This is an unapplied patch, not a replacement launcher. The shared gx10-2

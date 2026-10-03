@@ -1,7 +1,19 @@
 #!/usr/bin/env python3
-"""Offline fixtures/fake Docker only. No Docker socket, GPU, service or model use."""
+"""Offline fixtures/fake Docker only. No Docker socket, GPU, service or model use.
+
+THE DEFAULT RUN WRITES NOTHING. It rebuilds the two `immutable-live-*.json`
+records it would once have overwritten and COMPARES them to what is committed
+under `bench/model-performance-d9d10/<hostname>/`, exiting non-zero and naming
+the differing keys on a disagreement or an absent record. `--regenerate` is the
+only path that writes, and it stamps each file with the run that made it. See
+`record_gate.py` for why: until 2026-10-03 this file ended with two
+unconditional `write_text(...)` calls, which made a harness `OPERATIONAL.md`
+cites as evidence into a generator of its own evidence.
+"""
+import argparse
 import contextlib
 import copy
+import datetime
 import hashlib
 import io
 import json
@@ -19,6 +31,33 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import boot_actor as ba  # noqa: E402 -- resolves only via the sys.path.insert above
 import live_plan as lp  # noqa: E402 -- same
+import record_gate as rg  # noqa: E402 -- same
+
+# ------------------------------------------------------------------- the flag
+# PARSED BEFORE ANYTHING ELSE IN THIS FILE RUNS, so `--help` answers on a box
+# where the generator recipe is absent -- the module raises SystemExit forty
+# lines below when it is, and a help text you cannot reach on the box that
+# needs it is not a help text.
+_parser = argparse.ArgumentParser(
+    prog='check_live.py',
+    description='Offline fixture harness for the d9/d10 deploy tooling. The '
+                'default run is READ-ONLY: it rebuilds the two '
+                'immutable-live-*.json records and compares them to the ones '
+                'committed under bench/model-performance-d9d10/<hostname>/, '
+                'exiting non-zero on a disagreement or an absent record.',
+    epilog='A record that rewrites itself on every run is output, not '
+           'evidence. See record_gate.py.',
+)
+_parser.add_argument(
+    '--regenerate', action='store_true',
+    help='WRITE the two records instead of comparing them. This is the only '
+         'path in the package that writes. It prints what it is about to '
+         'change before changing it, and stamps each file with the run id and '
+         'the UTC time that regenerated it, so a regenerated record still '
+         'says on its face how it was made. Commit the result or revert it; do '
+         'not leave it lying in the tree.',
+)
+ARGS = _parser.parse_args()
 
 ROOT = HERE.parents[1]
 # `OUT` is gx10-2's INPUT record -- the MTP0 baseline argv this harness replays. It
@@ -581,23 +620,64 @@ report = {'fixture_only': True, 'cases': records,
           'unverified': ['real Docker API config roundtrip', 'actual owner live baseline',
                          'real boot/memory/latency/quality/restart/watchdog behavior']
           + ([generator_note] if generator_note else [])}
-REPORT_DIR.mkdir(parents=True, exist_ok=True)
-(REPORT_DIR / 'immutable-live-checks.json').write_text(json.dumps(report, indent=2)+'\n')
-(REPORT_DIR / "immutable-live-fixture-plan.json").write_text(
-    json.dumps(
-        {
-            **plan,
-            "fixture_only": True,
-            "note": "NONDEPLOYABLE FIXTURE: fabricated Docker IDs/host/config; never use on owner",
-        },
-        indent=2,
-    )
-    + "\n"
+fixture_plan = {
+    **plan,
+    "fixture_only": True,
+    "note": "NONDEPLOYABLE FIXTURE: fabricated Docker IDs/host/config; never use on owner",
+}
+
+# ----------------------------------------------- the two records, not two writes
+#
+# WHAT USED TO BE HERE WERE TWO UNCONDITIONAL `write_text(...)` CALLS, and they
+# are the reason this block exists. `OPERATIONAL.md` cites
+# `immutable-live-checks.json` as the evidence for the nine-output generation
+# claim, and the harness rewrote it -- and the fixture plan beside it -- on
+# EVERY run, so the thing cited as evidence was the running of the citation.
+# The damage was not theoretical: one run on gx10-2 restated its committed
+# fixture plan in the post-cutover engine's values (0.753 -> 0.700, seqs 8 -> 4,
+# batched 8192 -> 2048) as a side effect of a check about something else, and
+# it was reverted byte-for-byte. The prose and the files had already diverged
+# inside single commits as the case count grew: 30, 36, 42.
+#
+# SO THE DEFAULT RUN COMPARES AND WRITES NOTHING -- not even the directory,
+# which is why the `mkdir` moved into the writer. A disagreement is a non-zero
+# exit naming the keys; an absent record is a non-zero exit saying so rather
+# than a file quietly appearing. `--regenerate` is the only writer.
+#
+# THE CLOCK IS READ ONCE, HERE, and handed down as a parameter: both records
+# carry the same stamp, and nothing inside `record_gate.py` reads a clock, so
+# its tests pin a time instead of racing the calendar.
+_now = datetime.datetime.now(datetime.UTC)
+RUN_AT = _now.strftime('%Y-%m-%dT%H:%M:%SZ')
+RUN_ID = (socket.gethostname() + '-' + _now.strftime('%Y%m%dT%H%M%SZ')
+          + '-pid' + str(os.getpid()))
+record_exit, record_lines, record_clause = rg.gate(
+    [
+        (REPORT_DIR / 'immutable-live-checks.json', report),
+        (REPORT_DIR / 'immutable-live-fixture-plan.json', fixture_plan),
+    ],
+    regenerate=ARGS.regenerate,
+    run=RUN_ID,
+    at=RUN_AT,
+    box=socket.gethostname(),
 )
+for line in record_lines:
+    print(line)
+
 not_run = [r for r in records if r['result'] != 'pass']
+# THE FIXTURE VERDICT AND THE RECORD VERDICT ARE ONE LINE, deliberately. Two
+# lines would let a `grep PASS` read green off the fixture half of a run whose
+# records disagreed, which is the shape of the `tail -3` that cut six failures
+# to three on this box on 2026-10-01. The counts keep their exact wording so
+# every existing reader of this line still finds what it looked for.
+verdict = 'PASS' if not not_run else 'PASS-WITH-' + str(len(not_run)) + '-NOT-RUN'
+if record_exit:
+    verdict = 'RECORD-MISMATCH'
 print(
-    ('PASS' if not not_run else 'PASS-WITH-' + str(len(not_run)) + '-NOT-RUN')
+    verdict
     + ' ' + str(len(records) - len(not_run)) + ' recorded checks'
     + (', ' + str(len(not_run)) + ' NOT RUN (see report)' if not_run else '')
     + '; fixtures only; real Docker/service calls = 0; report under ' + str(REPORT_DIR)
+    + '; ' + record_clause
 )
+raise SystemExit(record_exit)

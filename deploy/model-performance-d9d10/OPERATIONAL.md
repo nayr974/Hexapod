@@ -290,6 +290,74 @@ live shape of 41 tokens at `0.700`, each accepted and proposing nothing, and dri
 refused in both directions. Before 2026-10-03 the baseline was one constant, so
 only one of the two could pass and moving it broke the other silently.
 
+**DATED RULING, 2026-10-03: THE TWO `immutable-live-*.json` FILES ARE RECORDS,
+AND THE DEFAULT RUN OF `check_live.py` NO LONGER WRITES THEM.** Until this
+ruling the harness ended with two unconditional `write_text(...)` calls, so
+**every** run rewrote both
+`bench/model-performance-d9d10/<hostname>/immutable-live-checks.json` and
+`immutable-live-fixture-plan.json`. That made a harness this document cites as
+evidence (the generation claim above rests on the first of those files) into a
+generator of its own evidence: the prose and the file could disagree inside a
+single commit with nobody editing either, which is how three different check
+counts came to be quoted for one package (30, 36, 42). It was not theoretical.
+One run on gx10-2 restated its committed fixture plan in the post-cutover
+engine's values -- `--gpu-memory-utilization` 0.753 to 0.700, `--max-num-seqs`
+8 to 4, `--max-num-batched-tokens` 8192 to 2048 -- as a side effect of checking
+an unrelated figure, and it was reverted byte-for-byte with `git checkout --`.
+A record edited to satisfy a present assertion stops being a record, and a
+harness has no authority to move qualification evidence on its way past.
+
+So, from 2026-10-03:
+
+* **the default run is READ-ONLY and COMPARES.** It builds exactly what it
+  would have written, reads the committed record, and reports agreement or
+  disagreement. A disagreement **exits non-zero** naming the differing keys by
+  path (`/payload/Cmd[4]`, `/gmu_baselines_replayed/current`). An **absent**
+  record is also non-zero and says so; the default run does not create it, nor
+  even its directory. Bytes that parse equal but are not this package's own
+  serialisation (`json.dumps(indent=2)` plus a trailing newline) are a `FORMAT`
+  finding, which is the only way a hand-edit to the file shows up once the
+  parsed object compares equal.
+* **`--regenerate` is the only path that writes.** It prints what it is about
+  to change before changing it, and stamps each file with a top-level
+  `regenerated` block naming the run id, the UTC time and the key paths it
+  replaced -- so a regenerated record still says on its face how it was made.
+  That one block is excluded from the comparison (it carries a clock reading,
+  and comparing it would make every run after a regeneration disagree for the
+  one reason that is not a finding). Commit a regeneration or revert it; do
+  not leave one lying in the tree.
+* **values are printed, environment values never are.** A difference under an
+  `Env` or `environment` key at any depth is reported by variable NAME and
+  count only; the walk stops at such a node rather than descending into it, so
+  there is no path on which an entry is reached as `/payload/Env[3]` and
+  rendered as a string. Engine argv, container and image ids, binds and case
+  names are printed in full, because that is what makes a disagreement
+  actionable.
+* **`<hostname>/` routing is unchanged.** A box still reads and writes only
+  under its own hostname, never a sibling's.
+* **the verdict line keeps its wording** and gains one clause on the SAME
+  line: `PASS-WITH-1-NOT-RUN 42 recorded checks, 1 NOT RUN (see report);
+  fixtures only; real Docker/service calls = 0; report under <dir>; records
+  AGREE (2 of 2)`. A run whose records moved reads `RECORD-MISMATCH` in place
+  of `PASS`, in that same line, so a `grep PASS` cannot read green off the
+  fixture half of a red run.
+
+The comparison, the redaction and the stamp live in `record_gate.py` beside
+this package, and `tests/deploy/test_d9d10_records.py` drives them -- including
+every shape that could put an environment value into the report, and the
+default run of the harness itself with both records' sha256 asserted across
+it. That test file and `tests/deploy/test_d9d10_pins.py` both run inside `make
+test`, so this directory is no longer collected by nothing.
+
+**This re-dates one sentence above.** The note on gx10-2's stale fixture plan
+says that file's "only appearance anywhere is as a `write_text(...)` target in
+`check_live.py` (the second of the two report writes)". That was true when it
+was written; as of this ruling there are no write calls in `check_live.py` at
+all, and the file is named there as one of two records handed to
+`record_gate.gate(...)`. Everything else that note says still holds: gx10-2's
+committed plan keeps its 2026-09 content, and a default run on that box now
+**reports** the 0.753/8/8192 disagreement instead of silently overwriting it.
+
 Real Docker API acceptance and daemon normalization are intentionally
 resolved by the stopped-candidate comparison above. Real startup, memory,
 graph capacity, block size, correctness and performance are not established.
