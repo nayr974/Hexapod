@@ -2197,6 +2197,18 @@ other worker's box; a brief names the box it is for.
   stage, twelve mounts; env carried by NAME; file receipts over the nine
   modules re-checked before cutover), then cutover by `stop -t 30` and
   RENAME (old -> `qwen38-flash-rollback-<id>`), never `docker rm`.
+  A TRIPWIRE HAS A DIRECTION: after the 2026-10-02 cutover the mia recreate
+  script's stale 0.753 would silently RECREATE the old engine (fails open)
+  and `live_plan.py:89`'s stale 0.753 baseline REFUSES TO CAPTURE the live
+  0.700 engine (fails closed), one constant in two tools; caught by the
+  hygiene agent checking the comment "live_plan.py is the current path"
+  before committing it. RULED 2026-10-03: the tooling's baseline follows the
+  reviewed engine: `:89` moves to 0.700 (the tripwire then guards the NEW
+  baseline; the old value is history in the comment with the date), the
+  now-empty delta block comes out, check_live's historical 39-token fixture
+  carries its own 0.753 as historical, the pins re-frozen, its own commit
+  with the four gates. A deploy that changes an engine's argv moves the
+  tooling's baseline in the same push (the argv-sweep rule's tooling half).
   `check_live.py` is offline fixtures with a FakeDocker and proves nothing
   about a boot. `0.753` in `live_plan.py:89` is a baseline-drift tripwire,
   not a parameter; the reviewed delta is where a change goes. And
