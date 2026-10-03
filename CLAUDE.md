@@ -2670,10 +2670,17 @@ other worker's box; a brief names the box it is for.
 - A ZERO IS READ AGAINST ITS BASE RATE BEFORE IT IS CALLED EVIDENCE: on
   2026-10-03 four 48-minute receipt windows with zero NVRM lines were published
   as "the 0.700 change is partial with a bursty residual rather than a rate",
-  and the box's own base rate, read afterwards, was 7 bursts in 19.83 h
-  (0.353/h; 810 lines all-time, 806 NV_ERR_NO_MEMORY, 24 that day), so
-  P(one window empty) = 0.754 and P(all four empty) = 0.323: four zeros had a
-  one-in-three chance whatever the receipts did, UNTESTED by the power rule;
+  and the box's own base rate, read afterwards, was 99 distinct burst-minutes
+  in this BOOT's 568.4 h (0.174/h; `journalctl -k` is boot-scoped, this boot
+  since 2026-09-10, so "810 lines all-time" is 810 lines in this boot) and 7
+  that day (0.353/h, twice the boot-wide rate), so P(one 48-minute window
+  empty) = 0.870 typical, 0.754 that day, and P(all four empty) = 0.573
+  typical, 0.323 that day: four zeros were more likely than not whatever the
+  receipts did, UNTESTED by the power rule (21.5 windows for 95 percent); and
+  the by-day shape (Sep 21: 36, the night of seven engine boots; Oct 02: 14,
+  the cutover and the replay SIGSEGVs; most days 1 to 3) says bursts cluster on
+  GPU work, not elapsed time, so the denominator is GPU episodes (compute-apps
+  MiB and utilisation beside each burst), not hours;
   and "the single 12-line burst at 14:30:38Z" was the one burst looked at, of
   seven. The other box's `nvrm-before` was 0 by construction (`--since` bounded
   at now). The per-receipt NVRM row stays as the REPLAY ARM'S DETECTOR (the
