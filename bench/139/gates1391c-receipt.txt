@@ -1,0 +1,55 @@
+RECEIPT start 2026-10-03T13:13:15Z
+HEAD 6c009d441fc07a851d63e9d0a975ba9eac3b8fd8
+TREE 380845f18e8e4cdea3b97bd80c262dd6a98281b9
+dirty-lines-before 0
+cgroup 0::/user.slice/user-1000.slice/user@1000.service/app.slice/gates1391c.service
+GATE lint exit 0  2026-10-03T13:13:15Z -> 2026-10-03T13:13:18Z
+  anchored-FAILED 0  anchored-ERROR 0
+GATE test exit 0  2026-10-03T13:13:18Z -> 2026-10-03T13:19:54Z
+  anchored-FAILED 0  anchored-ERROR 0
+  7630 passed, 24 skipped, 2 deselected, 1 xfailed, 185 warnings in 393.72s (0:06:33)
+GATE test-orders exit 0  2026-10-03T13:19:54Z -> 2026-10-03T13:39:45Z
+  anchored-FAILED 0  anchored-ERROR 0
+  7630 passed, 24 skipped, 2 deselected, 1 xfailed, 185 warnings in 393.23s (0:06:33)
+  7630 passed, 24 skipped, 2 deselected, 1 xfailed, 185 warnings in 394.62s (0:06:34)
+  7630 passed, 24 skipped, 2 deselected, 1 xfailed, 185 warnings in 396.04s (0:06:36)
+GATE test-clock exit 0  2026-10-03T13:39:45Z -> 2026-10-03T13:59:42Z
+  anchored-FAILED 0  anchored-ERROR 0
+  CLOCK === +30 days ===
+  CLOCK   OK: the 5 known artefacts and nothing else
+  CLOCK === +180 days ===
+  CLOCK   OK: the 5 known artefacts and nothing else
+  CLOCK === +400 days ===
+  CLOCK   OK: the 5 known artefacts and nothing else
+  CLOCK test-clock: no literal in tests/ is inside a window the clock is
+dirty-lines-after 0
+RECEIPT end 2026-10-03T13:59:42Z sum-of-exits 0
+
+NARROWING, ruled by the planning session 2026-10-03 and verified here before it was used
+----------------------------------------------------------------------------------------
+After this receipt, origin gained b7f9e428, whose ONE path is
+docs/HANDOFF-PLANNING-SESSION.md. That is a READ DEPENDENCY, not a free docs path:
+tests/test_quiet_gate.py:1587-1588 reads the handoff and :1575 reads CLAUDE.md, asserting
+phrases in both. Those two lines are the ONLY reads of either file in any tracked file
+under tests/ or tools/ (verified by a whitespace-normalised scan, below), so the only code
+path into those two files is that one test's read of prose.
+
+So the union requirement for THIS union only -- the receipted tree 380845f1 plus commits
+that touch nothing but files tests/test_quiet_gate.py reads -- is `make lint` plus that one
+test, and the four exits above stand. Any other incoming code path voids as before.
+
+  union HEAD b7c30c1c03d0955c071220efac7b73450ea901ce
+  union TREE 55733b57c17cd43c2e9e5b9e99b54a6c4989f4ca
+  diff against the receipted tree: 1 path, docs/HANDOFF-PLANNING-SESSION.md
+  make lint                   exit 0  anchored-FAILED 0      14:00:24Z -> 14:00:2xZ
+  tests/test_quiet_gate.py    exit 0  anchored-FAILED 0  anchored-ERROR 0  79 passed
+  dirty lines 0 either side; read in the same call as the sentence.
+
+AND THE CHECK THAT FOUND IT WAS MINE AND WAS BLIND: my first union check matched a path and
+an open(/Path(/read_text( on ONE line, and the handoff read wraps across two, so it gave a
+clean verdict on the CLAUDE.md read it could see and never saw the handoff read at all --
+the wrapped-call fault CLAUDE.md records for a production reader, in the gate that guards
+the push. The replacement normalises whitespace before matching and accepts segmented
+spellings (REPO_ROOT / "docs" / "HANDOFF-PLANNING-SESSION.md"); driven against this very
+range it exits 4 where the old one exited 0. It belongs in tools/ with a test of its own: a
+named task, not smuggled into this push.

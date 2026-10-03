@@ -308,4 +308,45 @@ social stack, and it is exactly the mechanism that would let a quiet faculty eve
 clear its floor. `test_the_gate_passes_NO_pressure_so_value_alone_has_to_clear_the_floor`
 pins the literal so the table is re-derived the day it becomes a quantity.
 
+### 7e. The receipt, and three of them for one unchanged tree
 
+**`gates1391c`** is the one 139.1 stands on: 13:13:15Z to 13:59:42Z, HEAD `6c009d44`, tree
+`380845f18e8e4cdea3b97bd80c262dd6a98281b9`, **all four exits 0** — lint 0; test 0 with
+**7630 passed**, 24 skipped, 2 deselected, 1 xfailed; test-orders 0 across three orders each
+7630; test-clock 0 with the 5 known artefacts at +30/+180/+400. 0 dirty lines either side,
+the unit's cgroup outside the terminal scope, a pytest census of 0 printed at the start.
+Raw, with the narrowing appended: `bench/139/gates1391c-receipt.txt`.
+
+**Three full receipts for a tree whose code never changed.** `gates1391` (tree `82f39418`,
+7613 passed, four exits 0) and `gates1391b` (tree `87f247a4`, 7613, four exits 0) were both
+green and both overtaken before the push; `git diff --name-only` between the three receipted
+trees over `brain/ mind/ perception/ body/ tests/ tools/ Makefile pyproject.toml` is 0 paths
+for the first two, and the third differs only by gx10-1's own `tests/deploy/` commit (hence
+7630 against 7613, its 17 new cases). About 1 h 35 m of box time. Recorded as a cost, not a
+complaint, and NOT as an argument for a coordination window — CLAUDE.md already rejected
+that as the weakest kind of rule. What came of it instead is the standing practice below.
+
+**The narrowing (ruled, verified before use).** After `gates1391c`, origin gained
+`b7f9e428`, one path, `docs/HANDOFF-PLANNING-SESSION.md`. That is a read dependency rather
+than a free docs path: `tests/test_quiet_gate.py:1587-1588` reads the handoff and `:1575`
+reads CLAUDE.md, asserting phrases in both, and those two lines are the only reads of either
+file anywhere under `tests/` or `tools/`. So for a union that touches nothing but files that
+one test reads, the four exits stand and the requirement is `make lint` plus that test:
+both green at 14:00:24Z on union tree `55733b57`, named on the receipt with the reason. Any
+other incoming code path voids as before.
+
+**AND THE CHECK THAT WAS SUPPOSED TO CATCH IT WAS BLIND.** My union check matched a path and
+an `open(`/`Path(`/`read_text(` on ONE line; the handoff read wraps across two, so it
+returned a clean verdict on the CLAUDE.md read it could see and never saw the handoff read
+at all — the wrapped-call fault CLAUDE.md records for a production reader, this time in the
+gate that guards the push, and it would have let a prose push past the docs-only route
+unchecked. The replacement normalises the file's whitespace before matching and accepts
+segmented spellings (`REPO_ROOT / "docs" / "HANDOFF-PLANNING-SESSION.md"`); against the real
+range it exits 4 where the old one exited 0. **It belongs in `tools/` with a test of its
+own, like the box census: a named task, deliberately not smuggled into this push.**
+
+**Standing from 2026-10-03** (planning's ruling, started with this receipt): a box beginning
+a four-gate receipt messages the other box directly with the tree and the due time, and the
+other holds CODE pushes until "receipt done" or the due time plus 15 minutes; the planning
+session holds all its pushes during an announced receipt until the two prose reads in
+`test_quiet_gate.py` are removed.
