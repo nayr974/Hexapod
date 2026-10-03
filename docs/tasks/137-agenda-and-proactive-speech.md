@@ -42,8 +42,10 @@ caps.
 - Knob `BRAIN_SOCIAL_SPEECH` (allowlist form, default off; helpers read the
   live value, off). Nothing speaks until gx10-1 arms it in its own announced
   restart, after 135/136's knobs have their measures and the scene is armed;
-  Ryan's cautious setting (26.1) governs the first week's rate, read on his
-  turns. A `/metrics` snapshot is stored before that landing.
+  Ryan's setting (26.1) governs the first week's rate, read on his turns.
+  CORRECTED 2026-10-03: his word was "Warm" (RYAN-DECISIONS 26, 2026-09-30),
+  not "cautious", which was the recommendation; the prior is Beta(4, 4) and
+  rungs 4-5 cost 8 and 14; brief 138 carries it right. A `/metrics` snapshot is stored before that landing.
 - **Measure (at arming, gx10-1):** remarks per day; replies per remark; TTFT
   of Ryan's turns that collide with a remark (results 106's collision
   instrument). **Acceptance:** zero history lines rendering a social row as

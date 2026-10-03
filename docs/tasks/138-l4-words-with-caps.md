@@ -1,0 +1,115 @@
+# Task 138: E3, L4 words with caps, and the Tier B bench of the interpretation job (code and tests on gx10-2; landed by gx10-1)
+
+**Box:** gx10-2 builds; gx10-1 lands. **Written:** 2026-10-03T03:2xZ by the
+planning session. **Results:** `docs/results/138-l4-words-with-caps.md`; raw
+under `bench/138/`. **Package:** plan E3 (`docs/architecture/social-autonomy-plan.md`
+section "E3. L4 words with caps"), design 3.8 and 3.9. Depends on E2 (137, on
+origin at 83c7e0f8) and E1.1 (gx10-2, 32bf8ac7, pushing after gx10-1's union).
+
+## The plan's citation is stale; read these instead
+
+The plan names `mind_loop/propose.py`. No such file exists. The proposer lives
+in `brain/src/brain/mind_loop/deliver.py` (`proposer_turn` at about :636,
+`parse_output` :276, `pick` :470, `deliver_turn` :673, the spool at :398-448)
+and `loop.py` (`run_propose` about :596, the deliver job after it; `mind_propose`
+and `mind_deliver` are the two ARMED jobs with no schedule). Every number here
+is a locator read on 2026-10-03 and re-read before use (CLAUDE.md: a `file:line`
+not read in this hour is a guess). `STAY_SILENT` is already the proposer
+prompt's own decline token (`deliver.py:158, 175, 196, 203`); E3 reuses it,
+never a second spelling.
+
+## Build to design 3.8's three jobs, with these fixed points
+
+- **`brain/src/brain/social/l4.py`:** three jobs, each with an HOURLY CAP that
+  is DERIVED BY QUERY over the rows the job writes (design 3.5's rule: a
+  refractory is derived by query over `social.act`, never a counter; a counter
+  in memory survives no restart and a restart mid-hour must reload the hour
+  from rows). The cap check is a SHUT/OPEN pair through the entry point, like
+  E2's pre-checks, returning all checks with the first refusal named.
+  1. **words** for a chosen rung 4 or 5: cap = the rung-4 refractory's rate
+     (600 s, so 6 an hour); the call is Tier A through E2's submitter
+     (`social/submit.py`: `submit`, `remark_turn`, `pre_checks`), because the
+     remark is a turn of the robot's own conversation and needs its prefix;
+     the model may answer `STAY_SILENT` (honoured: nothing submitted, a row
+     with `reason=stay_silent`) or a LOWER RUNG (honoured: routed to
+     `social/bid.py`'s rung vocabulary, `rung_for` the only vocabulary, a
+     glance or `emotion curious` instead of words, the row saying so).
+  2. **scene interpretation** on a confirmed activity change or a new object
+     (cap 6 an hour): the call goes to Tier B (gx10-2's engine on
+     192.168.200.2:8004, results 102; the ambient "LAN Qwen path",
+     `loop.py:138-144`), at `AMBIENT_PRIORITY`, abortable, with NO frame in
+     this task (the frame is F2's, under the gist row's never-stored rule);
+     its input is the scene row and the opening row, never a transcript, and
+     its output is a closed interpretation (a kind from a fixed list plus a
+     one-line note that is OURS), written to a row that carries kind and
+     lengths, never his words.
+  3. **stream of thought** when idle and alone: unchanged (loom and reverie as
+     today); E3 TOUCHES NOTHING there and the results say so.
+- **Knobs, allowlist form, default off:** words under `BRAIN_SOCIAL_SPEECH`
+  (E2's knob; words without the submitter are nothing, and the submitter
+  without words speaks a fixed marker, so one knob governs both); the
+  interpretation job under its own `BRAIN_SOCIAL_INTERPRET`, because it costs
+  Tier B calls without speaking and is armed on its own measure. Every helper
+  reads the live value (off); the knob-OFF arm is a TEST asserting the job
+  list is unchanged (the D2 pattern, 21 jobs today).
+- **Ryan's settings govern, as he ruled them, not as recommended** (RYAN-
+  DECISIONS 26, his words 2026-09-30: "1. Warm ... 5. No cap"): the shared
+  prior Beta(4, 4), rungs 4 and 5 cost 8 and 14 at D2's gate, NO daily cap;
+  the hourly caps here are backstops on MODEL CALLS, never a daily budget on
+  acting, and a cap hit is written as a row with its reason so the first week
+  can read how often the backstop decided. Brief 137 said "cautious"; that was
+  the recommendation, not his ruling, corrected in 137 on 2026-10-03.
+- **Tests:** caps as SEQUENCES (six calls inside an hour admitted, the seventh
+  refused with its row; the hour boundary crossed and the seventh admitted;
+  a restart between the fifth and sixth reloads five from rows, not zero;
+  rows seeded by calling the writer, stamps derived from `now`, never a
+  literal a window reads); `STAY_SILENT` honoured (nothing reaches the
+  submitter, the row says why); a lower-rung answer routes to `bid.py` (the
+  act row carries the lower rung and the words job's id); the interpretation
+  job never receives a transcript (a fixture carrying `turn_cut.partial`-shaped
+  text in the store is NOT in the prompt; asserted by the prompt's key list);
+  every new row key in BOTH row_keys modules in one commit; the mutation audit
+  on a green baseline with anchor counts asserted 1; the whole-tree gates on
+  a still tree, the receipt retaken on the union, the skipped replays named.
+- **Privacy:** the words are the robot's own and may be recorded as lengths
+  and kinds; the directive is ours and may be recorded verbatim behind the
+  per-setter flag; the history the words render beside is HIS and never
+  printed; the interpretation's note is ours; `brain.log` is read for counts.
+
+## Part B: the Tier B bench of the interpretation job (gx10-2, its own box)
+
+- **Question:** what one interpretation call costs on Tier B (call_ms p50,
+  p90, max; completion tokens; parse failures), and whether the closed
+  vocabulary survives the model's variance.
+- **Shape:** the exact production request (the same body key for key,
+  `chat_template_kwargs.enable_thinking: False`, CLAUDE.md's n = 1 lesson),
+  on bench scene rows built by calling the scene writer (131's), interleaved
+  with a DUPLICATE-INPUT control (the same bytes twice, nonadjacent), because
+  a model-produced field is checked for reproducibility before any threshold
+  consumes it (132's `interruptible`, 3 of 19). n: 40 distinct scenes and 20
+  duplicate pairs, with the power line beside it (a kind that agrees with
+  itself under 17 of 20 is read as unstable, the binomial bound stated).
+- **Instruments:** gx10-2's own 1 Hz record across the run; `/metrics`
+  scraped before and after on :8004; the per-request `_count` deltas kept
+  only when each is exactly 1; the box's STT and TTS units untouched and
+  named before the run (`systemctl --user show -p RequiredBy,BoundBy,ConsistsOf`).
+  Expectation, cited not assumed: results 102's classifier on this engine read
+  call_ms p50 370, p90 525, max 710; an interpretation call is longer and the
+  figure is the measurement, not a pass mark.
+- **Reading rule, written before the run:** the vocabulary is CONSUMED by
+  anything only if the duplicate arm agrees with itself on at least 17 of 20;
+  otherwise the kind is telemetry (the 135 ruling's shape) and E3 ships with
+  the interpretation job writing rows nothing reads, said in the results.
+
+## Measure at the arming (gx10-1, later, not this task)
+
+L4 calls per hour per job against its cap; `stay_silent` share; lower-rung
+reroutes; TTFT of Ryan's turns that collide with a words call (results 106's
+collision instrument); a `/metrics` snapshot before the landing. Nothing
+speaks until gx10-1 arms `BRAIN_SOCIAL_SPEECH` in its own announced restart,
+after 135/136's knobs have their measures and the scene is armed.
+
+## Not in scope
+
+F (activities, music, the Glance frame), G, the Pi, any change to loom or
+reverie, any daily cap.
