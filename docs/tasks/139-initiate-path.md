@@ -1,0 +1,91 @@
+# Task 139: the initiate path, D2/D3/E3's missing consumer (code and tests on gx10-2; landed by gx10-1)
+
+**Box:** gx10-2 builds; gx10-1 lands. **Written:** 2026-10-03T08:0xZ by the
+planning session. **Results:** `docs/results/139-initiate-path.md`; raw under
+`bench/139/`. **Why it exists:** on 2026-10-03 gx10-2 found, reading for E3.1's
+site, that `Gate.decide` (`social/moment.py:937`) has no production caller,
+`bid.initiate` is called only from `l4.py`'s INSTEAD route, and the only live
+social path is C2's ANSWER (`MomentTask._answer_new_openings`, `:790`, to
+`Answerer.answer`). D1 shipped candidates and the held queue, D2 the gate, D3
+the acts, E1 the agenda, E3 the words, and nothing joins them: the robot as
+built can only respond. This task is the junction. Every locator here was read
+on 2026-10-03 and is re-read before use.
+
+## What to build: `MomentTask` initiates
+
+One method on `MomentTask` (`social/moment.py:691`), run from its existing
+`tick` (`:751`) after `_answer_new_openings`, behind `BRAIN_SOCIAL_MOMENT`
+(the knob the task already runs under), with these fixed points:
+
+1. **Drain the candidates** at every tick: `agenda.collect` (`mind/agenda.py:
+   503`, its items through `to_candidate` `:472`), `curiosity.candidates`
+   (`mind/curiosity.py:153`) and `rhythm.candidates` (`mind/rhythm.py:391`),
+   each called by the signature it has, never re-implemented; the three
+   sources tagged on the candidate so a census can count by origin.
+2. **One draw per episode, at an OPENING.** The gate is asked only when the
+   scene carries an opening (131's `social.opening` rows, the same reader the
+   answer path uses) or a candidate is an obligation (D1: obligations bypass
+   the queue, `candidates.py:57` `Candidate`); never on a bare tick, never
+   twice for the same (person, rung, episode). The episode id is the
+   opening's, so `Gate.decide`'s one-draw bookkeeping (`_drawn`) does its job.
+3. **The held queue is `Moment`'s** (`hold_candidate` `:443`, `flush_held`
+   `:457`, cap 5, TTL 900 s): a candidate refused on AVAILABILITY only is
+   held; at the next opening the held ones are flushed FIRST, oldest first,
+   every gate re-checked (D1's rule); refused on anything else, it is dropped
+   with its reason in the row.
+4. **Perform the decision** through E3.1's `social/perform` (gx10-2, today):
+   rungs 0-3 to `bid.initiate`, 4 and 5 to `l4.words`, the act row from the
+   performer. This task adds no second performer.
+5. **Order against the answer path:** answering comes first (design 4: "the
+   robot is reciprocal from day one and its initiations are not trained by its
+   answers"); in one tick, if an opening was ANSWERED, no initiation is tried
+   in that tick for that person; the per-person cooldown after an act
+   (`rows.py`, after `EPISODE_RUNG1_S`) applies to both paths from one row
+   census (`social.act` by `who`), never two counters.
+6. **Nothing here speaks:** rungs 4 and 5 reach `perform` only when
+   `BRAIN_SOCIAL_SPEECH` is on, which it is not; with it off the decision is
+   recorded refused `speech_off` (E3.1's row) and the initiate path's live
+   effect is rungs 0-3, glances and antenna emotions, exactly D3's.
+7. **Resting and speaking:** `Moment.rest_factor` (`:394`) already clamps the
+   gain at depth > 0 (D2); a tick while `speaking` initiates nothing (D3's
+   rung-3 refusal generalised); both asserted by sequence.
+
+## Tests, under the repo's rules
+
+Fixtures by calling the writers (131's opening writer, the drives' tick,
+`agenda.add`); the SEQUENCE "scene quiet, candidate present, no opening: no
+draw; opening: one draw; same episode again: no second draw; new episode: a
+draw" on the task's own `tick`, not on `Gate.decide` alone; the held queue
+"refused on availability, held; opening 10 min later: flushed first and
+re-gated; a second candidate refused on cost: dropped with reason"; the
+obligation bypass; "opening answered this tick: no initiation for that
+person"; speaking and resting initiate nothing; knob off: `tick` is the
+pre-139 tick (the 21/22/22/23 job table unchanged, and the answer path's
+existing tests untouched and green); every candidate source counted by origin
+in the row; the mutation audit on a green baseline with anchors asserted 1; the
+four gates on a still tree, the receipt retaken on the union, the skipped
+replays named. And the thing this task exists for, asserted in prose in the
+results: for each of `Gate.decide`, `bid.initiate`, `l4.words` and
+`social/perform`, the production caller named by file and function, read from
+the tree, not from this brief.
+
+## The simulated hour, re-run
+
+`bench/136/simulate_hour.py` drives `Gate.decide` directly and so never
+exercised this path. Re-run it THROUGH `MomentTask.tick` (a second harness
+under `bench/139/`, the first kept as the control) against results 136's
+pre-registered bands; a band that moves is a finding about the junction, not a
+reason to re-fit the bands.
+
+## Measure at the arming (gx10-1, later)
+
+With `BRAIN_SOCIAL_MOMENT` armed: initiations per hour by rung and by origin,
+held-queue depth and flushes, refusals by reason, and the answered-to-initiated
+ratio; read against results 136's bands over the first day. Rungs 4-5 stay
+unreachable until `BRAIN_SOCIAL_SPEECH` is armed on its own measure (138).
+
+## Not in scope
+
+G1 (receptivity; it needs this path to measure the initiated half, which is
+why 139 precedes it), F, the Pi, any change to the gate's formula or to the
+answer path's behaviour.
