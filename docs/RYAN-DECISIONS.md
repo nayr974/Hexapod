@@ -529,6 +529,13 @@ seconds without the app, never more. **Not yet measured:** the only window
 read afterwards began thirty seconds after the restart, so it measured the
 robot waking up, not sleeping, and was thrown out rather than filed. The
 check waits for the robot's next real sleep with you away, then your ear.
+**Measured 2026-10-03 00:4xZ, robot fully asleep:** lower, not zero. The motors now
+get a command about once every six seconds while it sleeps, against one every
+three to five before; the breathing was a cause, not the whole cause, and the
+commands are now sporadic rather than a steady trickle. Breathing and the
+idle glances are confirmed off, so the remainder is something else, being
+identified by which part of the robot issues each command. Your ear still
+decides whether what remains is audible; please listen when it next sleeps.
 
 ### 35. Should the two boxes be able to log into each other? (2026-10-02)
 **Asked 2026-10-02 09:0xZ, by both boxes independently.** Moving the forty camera
