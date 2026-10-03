@@ -107,6 +107,24 @@ are per instance); the held flush re-gates through a new `candidates.from_row`;
 the E3.1 tripwire test fired on the wiring as designed and now asserts exactly
 one caller each for the gate and for `perform`, both in `moment.py`.
 
+## Point 6 CORRECTED 2026-10-03 08:47Z, and 139.1 opened
+
+Point 6's "the initiate path's live effect is rungs 0-3" is FALSE at the
+current values: no rung 0-3 candidate can clear its cost (curiosity passes
+`effective_salience`, 0 to 1 against section 7's 0 to 8; rhythm's flat 1.0
+against a rung-3 floor of 5.0); only agenda items at rung 4 pass, and rung 4 is
+speech. RULED: 139 lands as the junction it is, its sequences asserted with
+candidates the economics admit (an agenda intention, an obligation) and this
+finding in results 139 as what the junction exposed. **139.1 (gx10-2, after
+139):** (a) curiosity's value becomes `effective_salience x 8`, section 7's
+own scale (a fresh question at 4.0 clears rung 2 at 5.0 against 3.0, a decayed
+one does not), the multiplier a named constant beside the design's line; (c)
+rhythm gets a scale in section 7 derived from the ripened deviation's
+strength into the same 0 to 8 units, written into the design in the same
+commit with the arithmetic table above re-run as a test (every source's value
+range printed beside its floor); the costs (b) stand, Ryan's at 4-5 and the
+table's at 0-3. Not a daily cap, not a cost change.
+
 ## Tests, under the repo's rules
 
 Fixtures by calling the writers (131's opening writer, the drives' tick,

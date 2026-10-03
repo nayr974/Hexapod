@@ -2343,6 +2343,20 @@ other worker's box; a brief names the box it is for.
   on the denominator). And the brain has NO `/metrics`: the two occurrences in
   brain/src build the ENGINE's URL, so "a /metrics snapshot before an arming"
   is the engine's scrape plus the brain's `/health`.
+- A VALUE IS CHECKED AGAINST THE COST TABLE IT IS SPENT IN: on 2026-10-03
+  the first wired initiate path (139) showed that NO rung 0-3 candidate can
+  ever clear its cost. `curiosity.candidates` passes `effective_salience`
+  (0 to 1, decaying from 0.5) where design section 7 prices curiosity 0 to 8,
+  eight times too small, and rhythm's flat 1.0 has no scale in the design at
+  all; at a lone present person (gain 0.25) a curiosity reaches 1.25 against a
+  rung-2 floor of 3.0 and rhythm 1.25 against 5.0, so only agenda items at
+  rung 4 (speech) can act, and with speech off a fully wired path decides
+  nothing performable. Invisible until the junction existed, because every
+  earlier task tested its own piece with values it chose (136 D1's results
+  record "valued at effective_salience" without the units). Before a gate is
+  called working, every candidate source's value range is printed beside the
+  floor it must clear, in the table's units, and a source with no scale in the
+  design is a finding, not a default.
 - NAMING A DISCREPANCY IS NOT RESOLVING IT, AND IS THE WRONG MOVE WHEN RYAN
   ALREADY HAS: `RUNG_COST` carried rungs 4 and 5 at 12 and 20 (design 3.6's
   table) with a comment that named the disagreement with design section 7
