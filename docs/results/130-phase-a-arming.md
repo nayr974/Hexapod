@@ -1219,3 +1219,532 @@ which is the whole point of the section.
   censused*, not as a measurement.
 * **Hour 1 and hour 2 are one day's two hours of one person.** Nothing here is a
   claim about anyone else or about a differently-lit room.
+
+### s5.8 -- RYAN-DECISIONS 41's arming: four knobs together, a gate that made it wait 13 minutes, and a rung-5 refutation that is not about affordability
+
+**Written 2026-10-03 after the arming, as the record of the decisions and their
+reasons.** `BRAIN_SOCIAL_MOMENT`, `BRAIN_SOCIAL_ANSWER`, `BRAIN_SOCIAL_SPEECH`
+and `BRAIN_SOCIAL_INTERPRET` were armed **together**, not one per day, on Ryan's
+word: *"we're not doing a day of measurement for each arming, also excessive"*
+(RYAN-DECISIONS 41). `BRAIN_SOCIAL_SCENE` was already on from 08:36Z, so the
+armed brain reads **five** knobs at 1. Every artefact cited below is under
+`~/bench-archive/arming-20261003/`.
+
+#### The receipt that certified it
+
+`receipt.sh` ran under `arming-receipt.service` and its raw output is
+`receipt.log`. **`RECEIPT start 2026-10-03T20:27:38Z`, `ARMING RECEIPT END
+rc=0` at `2026-10-03T21:15:54Z`** -- 48 minutes, inside the 60-minute due line
+the peer hold quotes.
+
+| gate | verdict | evidence in `receipt.log` |
+| --- | --- | --- |
+| `make lint` | **EXIT=0** | `### make lint EXIT=0`, census 0 before it |
+| `make test` | **EXIT=0** | `7705 passed, 22 skipped, 2 deselected, 1 xfailed` in 404.81 s |
+| `make test-orders` | **EXIT=0** | three seeds, all exit 0, **7729 collected** each |
+| `make test-clock` | **EXIT=0** | three per-offset verdict lines |
+
+**The census read 0 before all four gates** (`### census lines before lint: 0`,
+`before test: 0`, `before test-orders: 0`, `before test-clock: 0`,
+`tools/box_census.sh`), so no concurrent pytest was contaminating any of them.
+
+**The three orders.** Seeds 408676936, 172068300, 406519869; **pytest exit 0 and
+7729 collected in 271 files on all three**; identical populations
+(`7705 passed, 22 skipped, 2 deselected, 1 xfailed, 188 warnings` three times).
+Two wall-clock figures exist per order and they are not the same measurement:
+the **wrapper's** elapsed is **403.2 / 398.9 / 411.9 s** (the `[order N]` lines)
+and **pytest's own in-run** figure is **401.84 / 397.85 / 411.04 s** (the summary
+lines). The wrapper's is the one to quote, because it includes collection; the
+two must not be mixed, and an earlier draft of this section mixed them.
+
+**The clock gate's instrument is the VERDICT LINE, not an anchored `^FAILED`
+count.** All three offsets (+30, +180, +400) printed `OK: the 5 known artefacts
+and nothing else`, recorded verbatim at `### the three per-offset VERDICT lines,
+which are the instrument:`.
+
+**Nothing was published by the receipt and nothing moved under it.** The four
+`.pth` files have identical sha256 before and after (`THE FOUR .pth FILES`
+blocks at 20:27:38Z and 21:15:54Z), the four imports resolve `UNDER LIVE` after,
+`check_live.py EXIT=0` (recorded, not a gate -- `PASS-WITH-1-NOT-RUN` is this
+box's expected shape, 9 of 14 generator inputs absent), the d9d10 pins all `OK`,
+and **tree `707314727052e432a527c46e678fa98009b42192` is identical on the START
+and the LIVE TREE AT FINISH lines.** The tree id is the invariant and the HEAD
+hash is not: the receipt saw its two commits as `9e6978bc` and `a8de73c6` and
+they are on origin as **`b5fe371a`** (app.py reword) and **`7f33ea95`** (results
+130 s5.7) after a rebase, which churned the hashes and not one byte of the tree.
+
+#### The restart waited for him, and the gate is what made it wait
+
+`arm.sh` reached Phase C at **22:28:05Z** and **the gate SHUT**: clauses 1-4
+open, **clause 5 shut at 395.9 s of Ryan's quiet against the 600 s courtesy**
+(`arm.log`, `CLAUSE 5  SHUT`, `his quiet is 395.9 s`). The chain exited 1 and
+**nothing restarted** -- `### chained exit=1   (non-zero => the gate SHUT and
+NOTHING restarted)`.
+
+`phase-c-retry.sh` then re-asked once a minute under `arming-phase-c.service`.
+**It refused thirteen times and opened on the fourteenth** (`phase-c-retry.log`):
+
+| attempt | at | his quiet | clause 5 |
+| --- | --- | --- | --- |
+| 1 | 22:29:08Z | 459.0 s | SHUT |
+| 2 | 22:30:08Z | 519.2 s | SHUT |
+| 3 | 22:31:08Z | 579.3 s | SHUT |
+| **4** | 22:32:09Z | **37.3 s** | SHUT -- **the clock RESET; he spoke again at 22:31:43.557Z** |
+| 5-10 | 22:33:09Z - 22:38:10Z | 97.5, 157.6, 217.8, 278.0, 338.3, 398.5 s | SHUT |
+| 11 | 22:39:10Z | 458.8 s | SHUT |
+| 12 | 22:40:10Z | 519.0 s | SHUT |
+| 13 | 22:41:10Z | 579.2 s | SHUT |
+| **14** | 22:42:11Z | **639.4 s, past the 600 s window** | **OPEN** |
+
+**The reset at attempt 4 is the part worth keeping.** Three refusals had the
+quiet at 579.3 s -- twenty seconds from opening -- and then he spoke and the
+courtesy started over, costing ten more minutes. A loop that had counted
+attempts instead of re-asking the gate would have restarted into the middle of
+that turn. **`RESTART TAKEN at 2026-10-03T22:42:13.846Z on attempt 14`**,
+`RETRY FINAL restarted`.
+
+**The courtesy is a courtesy Ryan has declined when he is present. It is also a
+CLAUSE OF THE GATE, and the gate decided.** That is the whole reason the restart
+is defensible without asking him again: the 600 s was not a judgement this
+session made about his evening, it was clause 5 of an instrument that prints its
+own arithmetic, and the instrument held for thirteen minutes against a session
+that wanted to proceed.
+
+The new child is new, and read-only evidence says so (`read.log`, Phase D):
+**wrapper 3141245 and child 3141251, against 2693152 / 2693157 before**;
+`ActiveState active`, **`NRestarts 0`** (non-zero would mean it crashed and came
+back rather than being restarted), `ActiveEnter Sat 2026-10-03 22:42:13 UTC`,
+and **3 store fds on the child** (the brain holds 3, the wrapper 0).
+
+#### The step line
+
+**All five knobs read 1 from the child's own `environ`, against a denominator of
+105 entries** (`read.log`: `knobs reading 1: 5  (MUST be 5: the four armed plus
+SCENE from 08:36Z)`). The denominator is printed so that five-of-five cannot be
+five-of-five-because-the-parse-found-five.
+
+**Four construction lines of four expected**, from the new child's log under an
+anchored stamp bound, with the log's 7,522,642 total lines and the boot's 161
+printed first so a zero could not have been a missing file:
+
+```
+social scene: built (reloaded=True)
+social moment: built (answerer=True, gate=yes)
+social scene: attached ({'scene_writes': 0, 'openings': 0, ...})
+social moment: attached ({... 'gate': {'draws': 0, 'refused': {}, 'episodes_drawn': 0,
+                          'prior': [4.0, 4.0], 'epsilon': 0.05},
+                          'moment': {'openness': 'available', ..., 'rest_factor': 1.0,
+                          'loaded': False}})
+```
+
+`matches: 4   (expect 4: scene built+attached, moment built+attached)`. The
+moment's `describe()` is the useful half: **the gate has drawn nothing
+(`draws 0`, `refused {}`, `episodes_drawn 0`) and sits on the shared prior
+`[4.0, 4.0]` at `epsilon 0.05`**, and the moment is **`openness 'available'`,
+`rest_factor 1.0`, `loaded False`** -- an unexercised layer, which is what an
+arming should look like in its first second.
+
+**ONE LOG LINE WITNESSES THREE OBJECTS, AND THIS MUST BE SAID PLAINLY BECAUSE A
+BRIEF OF MINE SAID THERE WOULD BE ONE LINE PER OBJECT.** There is not. Re-read
+in the published tree: `brain/src/brain/app.py:2351` constructs `Moment`,
+`:2357` constructs `Gate`, `:2358-2360` constructs `MomentTask`, and **`:2361`
+is the single `log.info("social moment: built (answerer=%s, gate=yes)", ...)`
+that follows all three.** Its presence witnesses Moment, Gate and MomentTask by
+position, and **its `answerer=%s` argument is `self.social_answerer is not None`
+(`:2362`)**, the object built at `:2354` under `if cfg.social_answer:` (`:2353`)
+-- so **`answerer=True` is the Answerer's only witness.** Note also that
+**`gate=yes` is a LITERAL inside the format string**, not a read of anything:
+the Gate is witnessed by the line existing after `:2357`, never by that text.
+
+The attach lines are the better witnesses because a built-but-unattached task
+does nothing: `app.py:2620` logs the scene's attach under the guard at `:2614`,
+and `app.py:2641-2642` logs the moment's under the guard at `:2627`.
+**`read.log`'s own commentary cites `app.py:2337`, `:2603` and `:2617` for these
+three, and all three are wrong against the very tree it was read in** --
+`:2337` is a comment about the answerer knob, `:2603` is `self.gaze_relay.start()`,
+and `:2617` is `register_scene(...)` rather than the log call at `:2620`. The
+log's figures stand; its coordinates do not, and the coordinates above were
+re-read from the tree on 2026-10-03.
+
+**The `jobs` table is the ONLY witness SPEECH and INTERPRET have.** Both
+register quietly -- `brain/src/brain/mind_loop/loop.py:1112-1114` appends the
+agenda job under `if self.config.social_speech:` and `:1115-1122` appends the
+interpret job under `if self.config.social_interpret:` **with `quiet=True` and a
+comment saying why there is no ledger row** -- so there is no log line to grep
+for either. The table reads **2 rows where it was 0**:
+`mind_agenda|every 600s|skip` and `social_interpret|every 300s|skip`
+(`read.log`, `rows: 2   (MUST be 2; was 0 before)`).
+
+**The boot is clean and the window that says so is a real window.** First minute
+**161 lines, 0 ERROR, 0 WARNING** over `[2026-10-03 22:42:13, 2026-10-03
+22:43:13)`. The reseed clause is **state (a), ran and wrote**:
+`brain_started|2026-10-03T22:42:14.790Z` to
+`history_reseed|2026-10-03T22:42:15.141Z` is **0.351 s**, against 0.325, 0.350
+and 0.738 s on healthy boots before this read, with **0 `context.swallow` and 0
+`history.reseed_row` rows** at either site. `df` on the store's filesystem
+**35G available (96% used)**, `dirty 0`, and the engine answered `/v1/models`
+**200** with a 667-line scrape paired against
+`engine-metrics-before-arming.txt`.
+
+**The two rows the arming must eventually produce read 0 at 22:42:35.518Z**:
+`social.act : 0  first=none yet` and `social.l4 : 0  first=none yet`, while
+`social.gaze_policy` stood at 5,620 and `social.opening` at 124. `social.scene`
+stays 0 in the ledger **by design** -- `brain/src/brain/social/scene.py:794`
+sets it in the `state` table, change-only, a single overwritten key with no
+history (s5.7 is where that was established).
+
+#### THE PRE-REGISTERED PREDICTION, and the correction it took before it could be registered
+
+This is written **before** any `social.act` row exists, so it is a prediction
+and not a reading, and it is recorded here so that the first act either confirms
+or refutes something that was committed to in advance.
+
+**The formula.** `drive = max(0, value + pressure - dampers)`, named once so the
+brain's gate and the mind's router cannot drift:
+`mind/src/mind/gate.py:326`, `drive_net(*, bid_value, pressure, damper_total)`.
+**The `max` is at that level and not after the gain**, which is the damper
+invariant.
+
+**Pressure is live for the first time on this box.**
+`brain/src/brain/social/moment.py:1399` reads
+`pressure = self._moment.pressure_of(key, now=now)`, and the comment block
+immediately above it at `:1391` records what it replaced: **"TASK 139.2: THIS
+WAS THE LITERAL `0.0`"** -- D1 built the pressure, design 3.4 says wants below
+threshold accumulate rather than vanish, and the one production call passed
+zero, so the mechanism reached no decision on any box.
+
+**The constants, each re-read from the tree.**
+
+| constant | value | file:line |
+| --- | --- | --- |
+| `PRESSURE_RATE_PER_S` | `0.02` | `mind/src/mind/candidates.py:78` |
+| `PRESSURE_HALFLIFE_S` | `300.0` | `mind/src/mind/route.py:60` (imported, not defined in `candidates`) |
+| `PRESSURE_STEADY_STATE` | **8.656** | `candidates.py:84`, `= RATE * HALFLIFE / ln 2` |
+| `PRESSURE_STAMP_TTL_S` | **2,400 s** = 8 x halflife | `candidates.py:107` -- the age bound |
+| `PRESSURE_KEYS_CEILING` | `1024` | `candidates.py:115` |
+| `RUNG_COST` | glance 0, emotion 1, composed 3, valence 5, **rung 4 = 8**, **rung 5 = 14** | `brain/src/brain/social/moment.py:1314-1315` |
+
+**MY FIRST TABLE OF THIS PREDICTION WAS VOID, AND THE REASON MATTERS MORE THAN
+THE TABLE.** It used the **pre-139.1 value scale** -- curiosity 1.25, rhythm 1.0
+-- and the commit that replaced that scale (`b7c30c1c`) **was in the very tree
+this receipt was gating**. The numbers were not stale against some other box's
+checkout; they were stale against the tree on this disk, under a receipt I was
+running. **gx10-2 caught it.**
+
+**The correct post-fix values, read from the tree.** A freshly armed curiosity
+is worth **4.0**: `ARM_SALIENCE = 0.5` (`mind/src/mind/residents.py:306`) times
+`VALUE_PER_SALIENCE = 8.0` (`mind/src/mind/curiosity.py:169`), and
+**`curiosity.py:164` says so in words** -- *"a freshly armed question
+(`ARM_SALIENCE` 0.5) is worth 4.0, so `act_p` 5.0 clears rung 2's 3.0 and it can
+ask"*. Its maximum at salience 1.0 is **8.0**. Rhythm is **6.0**
+(`RHYTHM_VALUE`, `mind/src/mind/rhythm.py:432`).
+
+**So the prediction as it stands at the arming:**
+
+* **Rung 2 should fire on the FIRST OFFERING of any armed curiosity.** 4.0
+  against `RUNG_COST[2] = 3.0`, **with no pressure needed at all.** If the first
+  armed curiosity is offered and rung 2 does not fire, **that is the finding**,
+  and it is a finding about the junction rather than about the scale.
+* **Rung 4 (speech) needs pressure for the remainder.** `P(t) = 8.656 *
+  (1 - e^(-t ln2 / 300))`, so clearing cost 8.0 takes **~268 s of waiting at
+  curiosity's 4.0** (pressure 4.0) and **~113 s at rhythm's 6.0** (pressure 2.0).
+* **Rung 5 cannot happen at all** -- for the reason in the next subsection,
+  which is not the one the arithmetic suggests.
+
+**My earlier figure of "rung 2 within ~98 s" was the stale scale showing
+through**, and it is recorded here as struck rather than quietly replaced: at
+curiosity 1.25 a rung-2 bid needed 1.75 of pressure and therefore ~98 s, and at
+4.0 it needs none. The two answers differ in kind -- "after a minute and a half"
+versus "immediately" -- so a prediction carried forward on the old scale would
+have made an instant fire look like a defect.
+
+#### WHY RUNG 5 CANNOT HAPPEN, and it is NOT affordability
+
+**Three producers set `lowest_rung`, and the highest any of them asks for is 4:**
+
+* **curiosity 2** -- `mind/src/mind/curiosity.py:215`, `lowest_rung=min(2, RUNG_MAX_BUILT)`
+* **rhythm 3** -- `mind/src/mind/rhythm.py:447`, `lowest_rung=3`
+* **agenda 4** -- `mind/src/mind/agenda.py:492`,
+  `lowest_rung=RUNG_OBLIGATION if item.obligation else RUNG_RAISE`, **and
+  `RUNG_RAISE = 4` (`agenda.py:139`) AND `RUNG_OBLIGATION = 4` (`:142`)**
+
+**That last pair is the point.** An obligation is priced at 30 by design 3.5
+specifically to clear any availability -- and it still **asks for rung 4**. The
+30 buys certainty *at rung 4*; it never buys a higher rung. There is one further
+assignment, `candidates.py:263`'s `lowest_rung=int(entry.get("lowest_rung") or 0)`,
+and it is a **rehydration from the held queue**, so it can only return what one
+of the three producers put there.
+
+**Nothing in the tree sets 5.** The search:
+`grep -rn "lowest_rung=\s*[45]\b\|lowest_rung = [45]\b" --include=*.py .`
+excluding `.venv`, over a tracked population of **1,328 `.py` files** (`git
+ls-files '*.py' | wc -l`), of which 264 are in the four `src` trees and `tools`.
+Four hits, **none of them 5 and none of them production**: `bench/139/mutate_139_1.py:91`
+(a deliberate mutant), `tests/rules/test_social_pressure.py:75`,
+`tests/rules/test_social_told_silent.py:95`,
+`tests/rules/test_social_value_scales.py:272`, all at 4. (An earlier brief of
+mine gave this population as "183 files"; **that figure does not reproduce from
+any count on this box** and the two above are what the search actually covered.)
+
+**And the gate cannot elect a rung the producer did not ask for.**
+**`brain/src/brain/social/moment.py:1383` is the only assignment to `rung` in
+the decision path** -- `rung = int(getattr(candidate, "lowest_rung", 0))`,
+confirmed by `grep -n "rung = " brain/src/brain/social/moment.py`, one hit --
+and it takes `lowest_rung` **as-is, with no escalation anywhere.**
+
+**So the affordability arithmetic is correct and answers a question nobody
+asks.** Rung 5 costs 14. At gain 0 a candidate would need **5.344** of its own
+value (14 - 8.656 of steady-state pressure); at gain 0.25 it would need
+**2.544** (14/1.25 - 8.656). Both are reachable -- curiosity maxes at 8.0. **The
+figures are right and the comparison is never made**, so "rung 5 is
+unaffordable" would have been a true-looking sentence about the wrong mechanism.
+**Rung 5 is unreachable because nothing requests it and nothing promotes to it.**
+
+#### THE TRAP: `lowest_rung` is a floor in three places and an equality in one
+
+This fooled three sessions simultaneously and it is the most useful paragraph in
+the section.
+
+* **Design 3.4** says *"the lowest rung that serves it"* -- a floor.
+* **`mind/src/mind/candidates.py:5`**, the **module** docstring, says *"the
+  LOWEST rung that would carry it"* -- a floor.
+* **The field name itself**, `lowest_rung`, says floor.
+* **The field has no comment at all** -- `candidates.py:200` is bare
+  `lowest_rung: int` among six annotated siblings.
+* **`brain/src/brain/social/moment.py:1383` implements equality**, one package
+  and roughly 1,200 lines away from the docstring that promises a floor.
+
+**There was no single wrong line to find.** Every one of those four is
+internally consistent; the defect is a **word used consistently by three things
+and implemented by one**, and no amount of reading the producer side would have
+surfaced it. It took reading the consumer's one assignment.
+
+#### Two stale items, named as a PENDING COMMIT -- not done tonight
+
+**1. `candidates.py:37-40` describes a phase that has passed.** The comment
+block above `RUNG_MIN`/`RUNG_MAX_BUILT` reads *"Rungs 4 and 5 are SPEECH and are
+phase E: a candidate may name them, and the gate refuses them while they do not
+exist, which is a refusal with a reason rather than a silence."* **They exist
+now**: `BUILT_RUNGS` is 0-5 (`brain/src/brain/social/rows.py:414-415`, six
+entries), `brain/src/brain/social/perform.py:70` tests `rung not in
+rows.BUILT_RUNGS` and therefore passes 4 and 5, and `:74` routes
+`rung in (rows.RUNG_WORDS, rows.RUNG_OPEN)` to `_words`.
+
+**2. `RUNG_MAX_BUILT = 3` is dead, false and exported, and it is RULED DELETED
+rather than tracked.** Its entire census (`grep -rn "RUNG_MAX_BUILT"
+--include=*.py .`, excluding `.venv`) is four lines: the definition
+(`candidates.py:42`), one `__all__` entry (`:297`), one import
+(`curiosity.py:193`) and one use -- **`curiosity.py:215`'s `min(2,
+RUNG_MAX_BUILT)`, where `min(2, 3) = 2`, so it cannot matter at any value >= 2.**
+**Nothing in `brain/` references it** (`grep -rn "RUNG_MAX_BUILT" brain/ | wc -l`
+is 0), which is exactly why 138 E3's widening had no reason to find it: the
+widening looked where the consumers are.
+
+**The reason it is deleted and not tracked** is the cost of the alternative. A
+tracked pin would add a **third cross-package pair to keep honest** beside the
+two `row_keys` modules (`brain/src/brain/row_keys.py` and
+`perception/src/perception/row_keys.py`, policed by `tools/row_keys_lint.py`) --
+and it would do so for a constant **no importer is able to act on**, since its
+one use is inside a `min` that discards it. A pin that cannot change any
+behaviour is a maintenance obligation with no failure mode to catch.
+
+**3. Design measure 5 must not be read against tonight's rung distribution.**
+`docs/architecture/social-autonomy-design.md:624` reads *"5 | escalates | rung
+distribution; share of rung 4+ preceded by an answered episode or carrying an
+obligation | a pyramid"*. **A pyramid is a distribution this gate cannot
+generate.** Each faculty asks for exactly one rung -- curiosity 2, rhythm 3,
+agenda 4 -- so the distribution of rungs is **the FACULTY MIX wearing
+escalation's name**, and a pyramid shape would mean only that curiosity fires
+more often than agenda. **Tonight's rung distribution is therefore not evidence
+for or against measure 5**, and the measure needs rewriting before it can be
+read at all.
+
+All three are **one later commit, gx10-2's**, carrying 139.4 and **two
+assertions**: that the requested set equals `{2, 3, 4}`, and that `rung` is
+assigned exactly once in the decision path.
+
+**AND I WITHDREW A PROPOSED THIRD ASSERTION, which is recorded because
+publishing it would have been worse than omitting it.** I had proposed pinning
+that `Candidate.__post_init__` has **no upper bound** on `lowest_rung`
+(`candidates.py:208-210` checks `RUNG_MIN <= self.lowest_rung` and nothing
+above). **That asymmetry is deliberate, reasoned and already tested.**
+`tests/rules/test_social_gate.py:202-204` drives rungs **6 and 9** to the gate
+and asserts `d["act"] is False and d["why"] == "rung_not_built"`; `:209-210`
+drives `rung=-1` to a construction-time `ValueError` under
+`pytest.raises(ValueError, match="lowest_rung below")`; and `:212-215` asserts
+**every** rung in `rows.BUILT_RUNGS` gets past that refusal. The comment at
+`:205-208` states the design in so many words: *"Two guards, and a test CAN see
+the difference -- one raises, the other returns a named refusal -- so this is
+defence in depth rather than the redundancy the discriminator removes."*
+**Pinning the missing upper bound would have published a decision as a defect.**
+
+#### Three deviations, each with its reason
+
+**1. The knobs sat on disk between `arm.sh` and the restart, with the running
+child predating them.** `arm.log` says so at the Phase C refusal: *"The knobs
+are ON DISK but the running child predates them"*. Under `Restart=on-failure`,
+**an unattended crash republishes the disk** -- so a crash in that interval
+would have armed the robot's **VOICE** with **no step line and nobody reading
+the first rows**. That is the one outcome *"downtime is never a concern"* does
+not cover, because the risk is not downtime but an unwitnessed arming.
+
+Closed rather than slept on. `phase-c-retry.sh` ran detached under
+`arming-phase-c.service` **in its own cgroup**
+(`0::/user.slice/user-1000.slice/user@1000.service/app.slice/arming-phase-c.service`,
+printed by the script), re-asking the gate once a minute as **a single
+`quiet_gate && systemctl restart` chain -- ONE restart call site** -- under a
+**2 h ceiling** (`ceiling 1791073748 (00:29:08Z)`). **The gate decided; the loop
+decided only when to ask.** The chained form is the whole safety property: a
+gate that printed a verdict into a chain gated on some other command's exit is
+how 2026-09-25 08:07:28Z restarted three seconds after `GATE SHUT`, which
+`arm.sh:195` prints as the Phase C banner's own reason.
+
+**2. The first push was rejected: origin had moved under the receipt.** The
+receipt is a statement about a tree, so a tree that is no longer what gets
+published is a receipt about nothing. The incoming work was **docs-only**
+(`union_check` exit 0, 0 read dependencies, 300 files scanned), but the argument
+that let the receipt stand is stronger than the path-prefix one and was
+**re-verified for this section** rather than carried from the brief:
+
+```
+$ for d in brain perception body mind tests tools; do
+      git rev-parse 707314727052e432a527c46e678fa98009b42192:$d
+      git rev-parse af41d8f1a3b8595d4e7d815e0be4ecf341219ae3:$d ; done
+brain       960d0d1084b1d52b8e3506d29d64bf2023d3d0db   IDENTICAL
+perception  f9a726945468b8d86dc4fcb6eb0be38228604e59   IDENTICAL
+body        b41ee80c79184f14d1af3d81bb5c29b407b6e957   IDENTICAL
+mind        a67a40dc3c9f0bc4fa91ce4773047a0cc9c9d151   IDENTICAL
+tests       274708102e45d8bff79f8d772c412b498e5278d4   IDENTICAL
+tools       f7c982bcdc0ee947f3e497ba5348e6e3af530447   IDENTICAL
+```
+
+**All six code subtrees are byte-identical between the receipted tree and the
+published one**, which is a tree-hash identity rather than an argument about
+which paths a diff touched. **The published tree is
+`af41d8f1a3b8595d4e7d815e0be4ecf341219ae3`** and it differs from the receipted
+`70731472` under exactly three top-level paths: **`docs/`, `bench/` and
+`CLAUDE.md`** (`git diff --name-only 70731472 af41d8f1 | sed 's|/.*||' | sort -u`
+-- note `CLAUDE.md`, which an earlier account of this deviation omitted).
+`make lint` was re-run on the union per the docs-only exception.
+
+**3. The `app.py` comment edit was made in the live tree rather than a
+worktree.** A comment cannot break an import, and `b5fe371a` changed only prose
+describing a start-up refusal that does not exist. **The rule is still the rule**
+and this is recorded as a deviation at the planning session's note, not excused
+by the edit being harmless -- the next edit made in the live tree on the same
+reasoning will be a line of code.
+
+#### SIX INSTRUMENT FAULTS OF MINE, ONE FAMILY, every one of which would have reported SUCCESS
+
+These were caught by **running the scripts in dry-run mode rather than reading
+them**, which is the only reason any of them is in this section instead of in
+the record as a result.
+
+**1. `date -u -d "$BOOT_WALL +1 minute"` returns an hour EARLIER.** For a boot
+at **18:51:48** it returned **17:52:48**, because **`+1` parses as the timezone
+offset UTC+1, not as an increment**. The window `[18:51:48, 17:52:48)` is empty,
+so the step line printed **"first-minute lines 0, ERROR 0, WARNING 0"** over a
+window that really held **178 lines** (`read-dryrun.log:35`, and `read.sh:61-68`
+carries the fault as its own comment). **A boot's cleanliness asserted from a
+window that excluded every line of it -- in the exact shape of a healthy
+restart.** Fixed with epoch arithmetic, which cannot be misparsed:
+`BOOT_EPOCH=$(date -u -d "$BOOT_WALL UTC" +%s)` and
+`FIRST_MIN=$(date -u -d "@$((BOOT_EPOCH + 60))" ...)` (`read.sh:69-70`). **And
+the count now prints its own denominator beside any zero** -- `read.sh:76-81`,
+*"A ZERO HERE IS NOT BELIEVED WITHOUT ITS DENOMINATOR"*, printing the unbounded
+line count and saying **in words** that if that is non-zero while this is 0 then
+the upper bound is broken and the ERROR/WARNING figures mean nothing.
+
+**2. `make units-install` sat BEFORE the dry-run guard**, so a run that printed
+"DRY RUN" **performed a write**: six unit files re-installed and two
+re-symlinked. **Assessed before being fixed**, because the fix is not the
+question a write under a dry run raises: `brain.service` as installed was
+**byte-identical to the repo's**, nothing was enabled or started, and the brain's
+**`NRestarts 0`** with its start time untouched. **Proven fixed by identical
+mtimes across a second dry run, not by a string count** -- `dryrun2.log:54-57`
+shows the write reduced to `DRY RUN: would run ...` with a read-only comparison
+verdict (`IDENTICAL -- units-install would be a content no-op`). **Two of my
+string assertions failed while doing this**, once because the only remaining
+`8081` in the file was in the comment documenting the old `8081`.
+
+**3. `union_check HEAD origin/main` reported "CODE ARRIVED:
+brain/src/brain/app.py"** -- **my own unpushed commit rendered as incoming by
+the wrong diff direction.** That is the **third repeat** of a fault CLAUDE.md
+already records. Fixed so the wrong span is **not computable**: the receipt
+derives its base from `git merge-base HEAD origin/main`
+(`receipt.sh:88`, `RECEIPTED_BASE=${RECEIPTED_BASE:-$(git merge-base HEAD origin/main)}`,
+printed as `base (merge-base HEAD origin/main): 57636e3a...`). A fix that makes
+the wrong answer unavailable is worth more than a fix that makes the right
+answer available.
+
+**4. The brain's `/health` port was a hardcoded guess of 8081 that read
+nothing.** Now read from **the child's own listening sockets**: `arm.sh:80`'s
+`ss -ltnp | grep "pid=$OLD_CHILD,"` found **18792 and 18800**, and both answered
+**200** -- **18,826 bytes and 18,827 bytes** respectively
+(`arm.log`, captured to `brain-health-before-arming-18792.json` and
+`brain-health-before-arming-18800.json`, whose on-disk sizes match). `arm.sh:75`
+now says it in the script: *"THE HEALTH PORT IS READ FROM THE CHILD'S OWN
+LISTENING SOCKETS, never guessed."*
+
+**And two smaller ones of the same shape.** A `grep -c` whose `|| echo
+MISSINGFILE` **fired on exit 1 for a zero count** and printed `MISSINGFILE` over
+a file that exists -- `grep -c` exits 1 on no match, so the fallback meant
+"nothing matched" and was read as "no file". And **`${PIPESTATUS[0]}` reported
+"arm.sh exit: 0" when `arm.sh` had exited 1**, because an intervening `echo`
+reset `PIPESTATUS`.
+
+**THE FAMILY: six instruments, and every single one of them would have reported
+SUCCESS.** An empty window reads as a clean boot. A write under a dry-run line
+reads as a dry run. A reversed diff reads as a clean incoming check. A port that
+answers nothing reads as not-measured rather than as wrong. A `grep -c` of zero
+reads as a missing file. A stale `PIPESTATUS` reads as exit 0. **Not one of the
+six had a failure mode that was loud**, which is why reading the scripts would
+not have found them and running them did.
+
+#### What this does NOT establish
+
+* **The initiate path is ARMED AND UNEXERCISED.** `social.act` had **never been
+  written** at the step line (`read.log`, `social.act : 0  first=none yet`), and
+  it still had not when the watcher started (`first-rows.log`, *"all-time before
+  this watch: social.act 0  social.l4 0"*). **Everything about what the robot
+  will do with these four knobs is inference from code, not observation.**
+* **`social.l4` has since been written once, and that is INTERPRET and not the
+  initiate path.** `first-rows.log` records **`FIRST social.l4 at
+  2026-10-03T22:48:16Z (elapsed 310s)`**, row stamp `22:47:15.579Z`,
+  `kind=unclear`. That is the 300 s interpret job firing, which is the knob's
+  own witness working; **it is not an act, not a rung and not a decision by the
+  gate.** `social.act` remains 0.
+* **The prediction is a prediction.** Rung 2's "fires on the first offering"
+  claim is **untested**; so is the ~268 s / ~113 s pressure arithmetic. They are
+  recorded above so the first act can refute them.
+* **The `pressure` dict has never been non-empty on this box.** The mechanism
+  went live at this restart and nothing has accumulated against it.
+* **No `social.pressure_ceiling` row is expected** (`rows.py:194`) at 207 open
+  curiosities against a `PRESSURE_KEYS_CEILING` of 1,024, and
+  `candidates.py:110-114` says the ceiling exists so that a defect which mints
+  keys without bound cannot ride the moment row into the store, "not to shape
+  behaviour". **One appearing would therefore mean something is minting keys**,
+  and should be read as a defect report rather than as capacity.
+* **The rung distribution, when it comes, is the faculty mix and not
+  escalation** -- see design measure 5 above. It must not be read as a pyramid
+  or as a failure to be one.
+* **The 8 h watcher distinguishes a quiet night from a dead watcher.**
+  `~/bench-archive/arming-20261003/first-rows-watch.sh` under
+  `arming-first-rows.service`, ceiling `28800 s` derived from `AGENDA_S=600` and
+  the rung-4 cost rather than chosen as a round number
+  (`first-rows-watch.sh:27-33`), writes **`WATCH FINAL both`** when both rows are
+  seen (`:86`) or **`WATCH FINAL ceiling`** at expiry (`:96`). **A file with
+  neither line and no running unit is a dead watcher**, and that is what the
+  terminal line is for.
+
+**AND ONE OPEN CROSS-BOX RECONCILIATION, NAMED AND NOT EXPLAINED.** My three
+order runs each read **7,705 passed / 22 skipped** out of **7,729 collected**
+(`receipt.log`, three identical summary lines). **gx10-2's gate 2 read 7,704
+passed / 24 skipped.** **`+1` passed and `-2` skipped is not a clean swap**: a
+test moving between passed and skipped would shift the two counts by equal and
+opposite amounts, and these do not, so **the collected populations differ by one
+test as well as by two skips**. It could not be resolved during the receipt --
+**a collection run would have made the census non-zero and voided the gates**,
+which is the one thing the receipt cannot tolerate. **gx10-2's skip list is
+asked for**; until it arrives this is a discrepancy on the record and not a
+diagnosis.
