@@ -2274,6 +2274,18 @@ other worker's box; a brief names the box it is for.
   is read, never written. A committed fixture is published content: the live
   argv fixture was checked for Env, Config, HostConfig and Mounts as absent
   KEYS, not by a substring regex, whose two hits were flag names.
+  AND `check_live.py` IS A GENERATOR, NOT A CHECKER: its last lines WRITE
+  `immutable-live-checks.json` and `immutable-live-fixture-plan.json` on
+  every run, unconditionally, so a results sentence and the file it describes
+  can disagree inside one commit with nobody editing either (readiness results
+  :585-587 quote 30 checks; the file has held 36 in its only revision; gx10-1
+  now emits 42), and a run on origin's version from a clean tree left the
+  fixture plan MODIFIED to the live engine's values (0.700, seqs 4, batched
+  2048), reverted byte-for-byte by gx10-2 because that file is the record of
+  what was qualified and not a scratch output (2026-10-03 03:05Z). The harness
+  is run in a tree whose `git status` is read after it, a file named
+  `immutable-` that a read rewrites is renamed or its write made deliberate,
+  and the harness's count is worth nothing without the run that produced it.
   `check_live.py` is offline fixtures with a FakeDocker and proves nothing
   about a boot. `0.753` in `live_plan.py:89` is a baseline-drift tripwire,
   not a parameter; the reviewed delta is where a change goes. And
