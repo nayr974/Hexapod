@@ -857,15 +857,31 @@ EPSILON_PER_PERSON_DAY = 0.05
 #: (rung 0 406, rung 1 420, rung 2 424, rung 3 432 -- inverted, over 80 hours).
 #:
 #: The numbers are the design's own, not scaled: 0 for a glance, 1 for antennas,
-#: 3 for a vocal bid, 5 for a display -- and 12 and 20 for the two SPEECH rungs,
-#: carried here although nothing can reach them, so that the ladder a reader sees
-#: is the ladder the design wrote rather than the part this task implements.
-#: Section 7's text gives 8 and 14 for those two; the rung table gives 12 and 20,
-#: and the table is the later and more specific statement (the "warm" line records
-#: 12/20 moving TO 8/14, so 8/14 is the warmed value) -- a discrepancy named here
-#: rather than silently resolved, because nothing in this task can reach either.
+#: 3 for a vocal bid, 5 for a display, and **8 and 14 for the two SPEECH rungs**,
+#: carried here although nothing in task 136 can reach them, so the ladder a reader
+#: sees is the whole ladder rather than the part one task implements.
+#:
+#: **CORRECTED 2026-10-03: THE SPEECH RUNGS ARE 8 AND 14 BY RYAN'S OWN RULING, AND
+#: THIS CONSTANT HAD 12 AND 20.** Design 3.6's rung table still says 12 and 20;
+#: section 7's starting values say 8 and 14; and RYAN-DECISIONS 26.1 settles it --
+#: his word on 2026-09-30 was "1. Warm.", recorded as design revision 4's action:
+#: "Warm: the shared prior on `welcome` is Beta(4, 4) and rungs 4-5 cost 8 and 14;
+#: it learns downward from 'not now'." So the ruling is the LATER statement and the
+#: rung table is the stale half, not the reverse.
+#:
+#: The first version of this comment reasoned the other way and even wrote down the
+#: answer it then failed to use ("8/14 is the warmed value"), which is the shape
+#: worth naming: a discrepancy "named rather than silently resolved" is the right
+#: move only when nobody has resolved it, and here somebody had -- three days
+#: before this was written, in the file this repo keeps for exactly that. **A
+#: discrepancy between two design statements is checked against RYAN-DECISIONS
+#: before it is called open.**
+#:
+#: It is not academic: rungs 4 and 5 are SPEECH and task 138 builds them, so a
+#: ladder priced 50 % high would have made the robot speak less than the man asked
+#: for, under a word that was specifically "Warm".
 RUNG_COST = {rows.RUNG_GLANCE: 0.0, rows.RUNG_EMOTION: 1.0,
-             rows.RUNG_COMPOSED: 3.0, rows.RUNG_VALENCE: 5.0, 4: 12.0, 5: 20.0}
+             rows.RUNG_COMPOSED: 3.0, rows.RUNG_VALENCE: 5.0, 4: 8.0, 5: 14.0}
 
 #: The refractories, by rung, read by QUERY over `social.act` rather than from a
 #: counter this process holds: a restart must not forget them, and a query cannot

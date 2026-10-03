@@ -263,6 +263,14 @@ def test_THE_RUNG_COST_IS_A_LADDER_and_a_FLOOR_not_a_discount(store):
     #: MONOTONE: whatever a rung costs, no rung costs less than one below it.
     costs = [moment_mod.RUNG_COST[r] for r in (0, 1, 2, 3, 4, 5)]
     assert costs == sorted(costs)
+    #: **THE SPEECH RUNGS ARE RYAN'S RULING, NOT THE DESIGN TABLE'S** (corrected
+    #: 2026-10-03). RYAN-DECISIONS 26.1: his word was "1. Warm.", actioned as
+    #: "rungs 4-5 cost 8 and 14; it learns downward from 'not now'". Design 3.6's
+    #: table still says 12 and 20 and is the stale half; this constant had taken
+    #: it. Pinned here because task 138 builds those two rungs, and a ladder priced
+    #: 50 % high would make the robot speak less than he asked for under a word
+    #: that was specifically "Warm".
+    assert costs == [0.0, 1.0, 3.0, 5.0, 8.0, 14.0]
     #: An UNPRICED rung costs infinity, which refuses -- fail-closed, as a rung
     #: nobody has priced is not one to act on.
     assert g._cost(99) == float("inf")

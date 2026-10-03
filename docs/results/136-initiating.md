@@ -372,6 +372,29 @@ has `.../12/20` at rungs 4 and 5; **the discrepancy is named in the code's comme
 rather than silently resolved**, and it does not touch this task, whose rungs are
 0 to 3 and identical in both.
 
+**DATED CORRECTION, 2026-10-03 (gx10-2): THE SPEECH RUNGS ARE 8 AND 14, AND RYAN
+HAD ALREADY RULED THEM WHEN THE SENTENCE ABOVE CALLED IT OPEN.** RYAN-DECISIONS
+26.1: his word on 2026-09-30 was **"1. Warm."**, recorded as design revision 4's
+action — *"Warm: the shared prior on `welcome` is Beta(4, 4) and rungs 4-5 cost 8
+and 14; it learns downward from 'not now'."* So the ruling is the LATER statement
+and design 3.6's rung table (12 and 20) is the stale half, not the reverse.
+`RUNG_COST` now reads `0/1/3/5/8/14`, a test pins it to the ruling, and the code's
+comment carries the correction.
+
+Three things worth keeping. **Naming a discrepancy is not resolving it, and is the
+wrong move when somebody already has** — the file this repo keeps for exactly that
+purpose had the answer three days before this was written. The original code comment
+**wrote the right answer down and then used the other one** ("the 'warm' line
+records 12/20 moving TO 8/14, so 8/14 is the warmed value"), which is how a careful
+note can still ship the wrong constant. And it was not academic: rungs 4 and 5 are
+SPEECH, task 138 builds them, and a ladder priced 50 % high would have made the
+robot speak less than the man asked for under a word that was specifically "Warm".
+
+**No measurement in this file moves.** The simulated hour offers rungs 0 to 3 only,
+whose costs are unchanged, so every band in section 6b stands exactly as recorded —
+which is also why the error survived a receipt: nothing this task could run was able
+to see it.
+
 **Adding the cost made the `posterior` refusal unreachable, and that was worth
 noticing rather than papering over.** Every cost is >= 0, so `act_p <= cost` fires
 before `act_p <= 0` ever can. Collapsing them would have lost the difference a
