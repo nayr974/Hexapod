@@ -471,6 +471,11 @@ code and merging them by hand under time pressure is how an arithmetic mistake
 gets in, so the sleep rule goes in the next restart after a careful merge. So
 after tonight the robot moves less while awake and still moves while falling
 asleep; that is expected, not the fix failing.
+**Live 2026-10-03 00:42:18Z:** the sleep rule is on the robot (clean restart, zero
+warnings or errors in its first minute, an hour and fifty minutes after your
+last turn). The robot was already deeply drowsy at the restart and the
+room-watching had gone quiet with it, which is the rule working. Watch for
+"eyes closed, still looking" when you can; it should be gone.
 
 ### 34. A ticking sound while the robot sleeps (your word, 2026-10-02)
 **Ryan, 2026-10-02 07:5xZ:** "has the sleeping noise changed? I'm noticing an odd

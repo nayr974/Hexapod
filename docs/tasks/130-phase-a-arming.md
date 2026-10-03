@@ -203,6 +203,13 @@ after it, so a change in the robot's behaviour has one cause.
    platform", in which case the trigger's remedy is named as a tolerance and
    not disguised. Tally: 7 of 8 arms since the cutover passed; the one failure
    is bracketed by passes on the identical tree.
+   1 Hz sampler across the re-run read the compute-apps sum rising from
+   84,039 to 84,793 MiB while the child held its context (a 754 MiB cost at
+   the child's own time scale); the two identical post-hoc readings were both
+   taken AFTER the child released it. The wrong moment, not the wrong
+   quantity. Read (3)'s number: the pre-spawn sum must leave about 754 MiB of
+   device headroom, and whether the failures sit where the margin is thin is
+   measurable.
 5. Then results 118 **8.5** (`samples_out`) and **8.11** (the deferred tap
    tone, body 0.8.7), in that order, as already queued.
 
