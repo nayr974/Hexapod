@@ -1024,9 +1024,28 @@ class Config:
     #:
     #: ANSWER NEEDS MOMENT: the answerer reads the openness, the cooldowns and
     #: the rest factor off the moment, so `BRAIN_SOCIAL_ANSWER=1` alone is a
-    #: knob with nothing behind it. `from_env` does not silently fix that -- it
-    #: is a logged refusal at start-up, because a knob that quietly means
-    #: nothing is worse than one that complains.
+    #: knob with nothing behind it.
+    #:
+    #: CORRECTED 2026-10-03 (gx10-1, at the four-knob arming). This comment used
+    #: to say `from_env` does not silently fix that -- that it "is a logged
+    #: refusal at start-up, because a knob that quietly means nothing is worse
+    #: than one that complains". **THERE IS NO SUCH REFUSAL.** `from_env` reads
+    #: the knob at `:1319` and validates nothing; the construction block's
+    #: `if cfg.social_answer:` is NESTED inside `if cfg.social_moment:`, so with
+    #: ANSWER on and MOMENT off the whole block is skipped, `social_answerer`,
+    #: `social_gate` and `social_moment_task` keep the `None` they are given in
+    #: `__init__`, the attach is guarded on `social_moment_task is not None` and
+    #: does nothing, and NOTHING IS LOGGED. The knob is silently inert, which is
+    #: exactly the state the old comment claimed was refused.
+    #:
+    #: The argument the old wording made is still the better one, and refusing
+    #: the pair is a NAMED TASK rather than a change made beside an arming
+    #: restart: a start-up-path behaviour change is not something to land on the
+    #: night four knobs are armed. Until it exists, read this attribute as
+    #: "meaningful only with `social_moment`", enforced by nothing.
+    #: `tests/rules/test_social_initiate.py:453-454` does not enforce it either:
+    #: it asserts the ORDER of `if cfg.social_answer:` against app.py's own
+    #: source text, which a missing refusal passes.
     social_moment: bool = False
     social_answer: bool = False
     #: TASK 137 PART E2. `BRAIN_SOCIAL_SPEECH=1` lets the proactive submitter put a
@@ -2316,8 +2335,13 @@ class Brain:
             # runs.
             #
             # THE ANSWERER IS BEHIND ITS OWN KNOB. `BRAIN_SOCIAL_ANSWER` without
-            # `BRAIN_SOCIAL_MOMENT` is a knob with nothing behind it and `from_env`
-            # refuses that pair already; the other way round is meaningful -- a moment
+            # `BRAIN_SOCIAL_MOMENT` is a knob with nothing behind it. CORRECTED
+            # 2026-10-03: this line used to add "and `from_env` refuses that pair
+            # already", in the past tense, and no such refusal has ever existed --
+            # see the Config attribute's own comment. ANSWER alone is silently
+            # inert, because this block is what would build it and the `if
+            # cfg.social_moment:` above gates the block. The other way round is
+            # meaningful -- a moment
             # that holds openness and focus and initiates, without answering -- so the
             # answerer is built only when its own knob is on, and `MomentTask` takes
             # `answerer=None` happily (its `tick` skips the answer path).
