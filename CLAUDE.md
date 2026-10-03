@@ -2332,7 +2332,17 @@ other worker's box; a brief names the box it is for.
   OK") and six wrong about how much they had looked at. A grep that matches
   nothing and a grep pointed at the wrong thing both print nothing; only one
   reports the right denominator, so the denominator is printed and compared
-  before the verdict is read.
+  before the verdict is read. Its plainest case, the eighth of that night:
+  `grep -c` over a FILE THAT DOES NOT EXIST returns 0, and "0 ERROR, 0
+  WARNING since the restart" was reported three times from
+  `~/.local/share/hexapod/brain.log` while the brain logs to
+  `~/.local/state/hexapod/log/brain.log` (7.47 M lines; the real read: 13,557
+  lines, 0 ERROR, 1 WARNING). A log count prints the file's line total first,
+  and a bound on a timestamped log anchors the stamp (`^2026-NN-NN NN:NN:NN,`)
+  or continuation lines match everything (4,965,547 "lines in 90 s", rejected
+  on the denominator). And the brain has NO `/metrics`: the two occurrences in
+  brain/src build the ENGINE's URL, so "a /metrics snapshot before an arming"
+  is the engine's scrape plus the brain's `/health`.
 - NAMING A DISCREPANCY IS NOT RESOLVING IT, AND IS THE WRONG MOVE WHEN RYAN
   ALREADY HAS: `RUNG_COST` carried rungs 4 and 5 at 12 and 20 (design 3.6's
   table) with a comment that named the disagreement with design section 7
