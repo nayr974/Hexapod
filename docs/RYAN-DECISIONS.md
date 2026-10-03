@@ -536,6 +536,24 @@ commands are now sporadic rather than a steady trickle. Breathing and the
 idle glances are confirmed off, so the remainder is something else, being
 identified by which part of the robot issues each command. Your ear still
 decides whether what remains is audible; please listen when it next sleeps.
+**CORRECTED 2026-10-03 01:0xZ -- it is zero, and the paragraph above was wrong.**
+While the robot sleeps the motors now receive **no commands at all**. Two
+separate five-minute stretches with it fully asleep, and the counter does not
+move once in either: it reads the same number across six readings spanning ten
+minutes. Before the update it was a command every three to five seconds.
+The "once every six seconds" above was measured in the minutes just after a
+restart and was the robot settling, not sleeping -- the same mistake as the
+earlier thrown-out window, made twice more before the quiet stretch was long
+enough to read. There is no remainder and nothing left to identify: breathing,
+the idle glances and the head-follow are all confirmed at zero. The robot is
+still fully awake and working while asleep -- it is computing positions nine
+times a second and simply not sending them, which is the change doing exactly
+what you asked.
+**Still yours to judge:** whether the sleeping robot is silent to your ear. And
+your other observation stands separately -- "the robot was still looking around
+with its eyes closed. Once fully asleep it does stop moving" -- the looking-around
+on the way down is what tonight's gaze change addresses, and that has not been
+checked by your ear either.
 
 ### 35. Should the two boxes be able to log into each other? (2026-10-02)
 **Asked 2026-10-02 09:0xZ, by both boxes independently.** Moving the forty camera
