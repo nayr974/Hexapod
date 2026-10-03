@@ -519,6 +519,72 @@ whole fault of the 32-cap. At the realistic rotation the row is 207 keys ≈ 9 K
 ceiling ≈ 46 KB, and the 0.05 floor already drops a decayed value at ~2,220 s, so the 2,400 s
 bound agrees with the floor rather than fighting it.
 
+### 7h. 139.2b: the bound by age, the loud ceiling, and a duplicate constant beside it
+
+**Ruled after gx10-1 measured its own store: 207 open curiosities against 139.2's 32-key
+cap.** That cap dropped the SMALLEST on every press, so about 85 % of that robot's wants
+were structurally unreachable — each adding ~0.2 an offering, trimmed to nothing, re-adding,
+tied at the bottom for ever, while the 32 slots went to whoever was already highest. An
+unreachable want and a slow one write identical rows. Defensible as a policy and nobody
+chose it: it fell out of a memory bound.
+
+| change | |
+|---|---|
+| `PRESSURE_KEYS_CAP` | **gone.** Both dicts are bounded by the same eight half-lives (2,400 s) the stamps already used, so a rotation of any size climbs and a want unoffered that long is forgotten. The 0.05 floor drops a decayed value at ~2,220 s, so the two agree rather than fight |
+| `prune_pressure` | replaces `trim_pressure` and returns a READING instead of logging — pure, so a test drives it with no store and the caller decides what is worth saying |
+| `PRESSURE_KEYS_CEILING = 1024` | a safety net far above any rotation that is **never silent**: a WARNING plus a `social.pressure_ceiling` row carrying size, oldest age, dropped and stale. Counts and ages, **never the keys** — a warning that listed them would be a census of what the robot wants, which is his |
+
+**Two orderings nobody specified, decided here and written into the code:** stale keys are
+pruned BEFORE the ceiling is tested, so a rotation that merely grew never reaches it and the
+ceiling only ever fires with every key fresh (the one shape that means something is minting
+them); and at the ceiling the OLDEST go, not the smallest, because dropping the smallest is
+exactly what starved the 207.
+
+**The ruled tests, and the one that would have failed 139.2:** a **300-want rotation in which
+EVERY want reaches s7f's discrete clearing time** — 139.2's cap would have starved about 268
+of them — a want forgotten past the TTL, and the ceiling seen to log and to drop the oldest.
+**20 mutants, 0 holes.** The ceiling test's first fixture made age and value run TOGETHER, so
+"drop the oldest" and "drop the smallest" removed the same keys and the audit found the
+smallest-first mutant alive: a fixture sitting exactly where a wrong rule and a right one
+agree, which is where the tidiest input usually sits. They now run opposite ways.
+
+**`ACT_KEYS` WAS DEFINED TWICE** in `brain/social/rows.py`, 60 lines apart with identical
+contents, found while editing that file for this task. Nothing was broken and the two could
+not diverge visibly — but the last assignment wins in Python, so the copy carrying 138 E3.1's
+explanatory comment was the dead branch and an edit to the documented declaration would have
+vanished with nothing failing. Worse than a pair that disagrees at runtime, which at least
+shows somewhere; the same family as gx10-1's three copies of `"no_event_line"` and
+`"model_none"`, where `MIRRORED` held the last two equal under a comment claiming "named
+once" that was false of the pair it sat above.
+
+`tests/rules/test_row_shapes.py` parses every tracked `.py` outside `bench/` — **558 files of
+1,323** — and refuses a module-level constant assigned twice. Its population is `git
+ls-files`, never a disk walk, because a gate's population is a property of the repository or
+it differs between the boxes; `__all__` is excluded BY NAME with `scene.py`'s "extended
+below" idiom as the stated reason; only `tree.body` is walked, so a fallback definition inside
+a module-level `if` or `try/except ImportError` is deliberately not seen (said rather than
+silently relied on, and gx10-1's three-hit scan is recorded as a FLOOR for the same reason);
+the checker is driven against a planted duplicate; the denominator is asserted, because a
+checker whose population collapses reports clean for ever; and `bench/`'s two duplicates are
+NAMED with a test that re-checks they are still that shape, so an exclusion nobody looks at
+again cannot become a silence.
+
+**The receipt.** `gates1392b`, 16:51:18Z to 17:37:54Z, HEAD `ffdc0e67`, tree
+`45a261eeabd44c70bb9863f8ebd08430da108a93`, **four exits 0** — lint 0; test 0 with **7664
+passed**, 24 skipped, 2 deselected, 1 xfailed; test-orders 0 across three orders each 7664;
+test-clock 0 with the 5 known artefacts. Census 0, 0 dirty lines either side, **`nvrm-before
+0` / `nvrm-in-window 0`** across the window, `gpu 0 %, 11.21 W`. Raw:
+`bench/139/gates1392b-receipt.txt`. Pushed 17:38:19Z as **`2816e53f`** (139.2b) and
+**`a5165178`** (the duplicate guard), each verified by `merge-base --is-ancestor` after.
+
+**The NVRM control's first pair, both zero:** this box 15:02:54→15:49:42Z with no engine and
+gx10-1's 16:01:57→16:49:53Z with 84,119 MiB across four apps, against the 12-line
+`NV_ERR_NO_MEMORY` burst at 14:30:38Z. Their reading, shared: the 0.700 change is **partial
+with a bursty residual rather than a rate** — and that is now falsifiable, where this morning
+two incidents could only be argued about. The row is taken on every receipt from here whether
+or not anything is expected of it, because a control that runs only when somebody suspects
+something is not a control.
+
 ### 7e. The receipt, and three of them for one unchanged tree
 
 **`gates1391c`** is the one 139.1 stands on: 13:13:15Z to 13:59:42Z, HEAD `6c009d44`, tree
