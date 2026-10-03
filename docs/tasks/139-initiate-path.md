@@ -125,6 +125,29 @@ commit with the arithmetic table above re-run as a test (every source's value
 range printed beside its floor); the costs (b) stand, Ryan's at 4-5 and the
 table's at 0-3. Not a daily cap, not a cost change.
 
+## Landed 2026-10-03 11:28Z, and 139.1's rhythm ruling
+
+On origin, verified here: 8f99b67f (the wiring and the path), 835ba217
+(gx10-2's regenerated d9d10 records, naming the run id and 3a9ad747), d1d5577c
+and 02306284 (results 139). Receipt gates139c on tree 7065269c: four exits 0,
+7,607 passed, 24 skipped. Three chains for this task (green voided by eight
+incoming code paths; red on gx10-1's per-box record; green pushed), about
+2 h 20 m of box time, in results 139 s6a.
+
+**139.1, rhythm (ruled, reading ii):** `Deviation` is `{kind, text}` and a
+ripened entry `{kind, text, first_seen}`; there is no strength, and `compare`
+discards the quantities it decided on. Rhythm's candidate value is a FLAT
+`RHYTHM_VALUE = 6.0` in section 7's units: it clears rung 3's floor of 5.0 at
+gain 0 and at a lone person's 0.25 (act_p 7.5), and sits under rung 4's 8.0 so
+a rhythm deviation alone can never buy speech; the 600 s ripening is rhythm's
+own confidence gate, so a ripened deviation is already real enough to express.
+The number and the reason go beside section 7's line in the design and in the
+code; a per-kind magnitude (how far `presence_p` sits below
+`PRESENCE_UNEXPECTED_BELOW`, etc.) is named in the design as the thing to build
+IF the arming shows rhythm never or always acting, never invented inside a
+scale fix. Curiosity `effective_salience x 8` as ruled; the table as a test;
+the costs untouched.
+
 ## Tests, under the repo's rules
 
 Fixtures by calling the writers (131's opening writer, the drives' tick,
