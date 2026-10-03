@@ -10,6 +10,34 @@
       "result": "pass"
     },
     {
+      "case": "the plan records the dated baseline it was captured under",
+      "result": "pass"
+    },
+    {
+      "case": "replay under its own dated baseline proposes nothing: historical qualification argv",
+      "result": "pass"
+    },
+    {
+      "case": "replay under its own dated baseline proposes nothing: recorded live engine argv",
+      "result": "pass"
+    },
+    {
+      "case": "drift refused in the other direction: historical qualification argv",
+      "result": "pass"
+    },
+    {
+      "case": "drift refused in the other direction: recorded live engine argv",
+      "result": "pass"
+    },
+    {
+      "case": "the baseline is a dated tripwire, not a knob: an unreviewed value is refused",
+      "result": "pass"
+    },
+    {
+      "case": "a plan written before the dated table is refused, not silently defaulted",
+      "result": "pass"
+    },
+    {
       "case": "create stopped candidate, all Config/HostConfig/Mounts match; baseline untouched",
       "result": "pass"
     },
@@ -146,6 +174,12 @@
       "result": "pass"
     }
   ],
+  "box": "gx10-2",
+  "recipe": "/home/ryan/repos/Qwen3.8-Flash-Next-Single-DGX-Spark",
+  "gmu_baselines_replayed": {
+    "historical": "0.753",
+    "current": "0.700"
+  },
   "generator_hashes_4_2048": {
     "ple_layer_patched.py": "f43070c8d43180abb8bdc4e22691ce6c7bc940e7a13b69b0b031e1995e6d9a6f",
     "modelopt_patched.py": "2ad524d557971518564cc3de8e4630b0a822199ad7c45a442ca9a5874c82c8fb",
@@ -168,11 +202,20 @@
     "ple_offload/worker.py": "b9919f4c42ede71ba0582f8fe40cd905d848547c9135bca7fdbb72c0cbf43cf0",
     "ple_offload/protocol.py": "cf64579ca3cf1daa9ff617a1a8c4690e0db2d1d7412a74e3b8b32629492a05da"
   },
+  "generator_evidence_not_run": null,
   "real_docker_calls": 0,
   "real_service_calls": 0,
   "unverified": [
     "real Docker API config roundtrip",
     "actual owner live baseline",
     "real boot/memory/latency/quality/restart/watchdog behavior"
-  ]
+  ],
+  "regenerated": {
+    "note": "REGENERATED RECORD. Written by an explicit `check_live.py --regenerate`, which is the only path in this package that writes these files. The default run is read-only and compares; see record_gate.py. A record that says how it was made is still a record.",
+    "by": "deploy/model-performance-d9d10/check_live.py --regenerate",
+    "run": "gx10-2-20261003T103811Z-pid309102",
+    "at": "2026-10-03T10:38:11Z",
+    "box": "gx10-2",
+    "replaced": "39 differing key(s): /box, /recipe, /gmu_baselines_replayed, /generator_evidence_not_run, /cases, /cases[2]/case, /cases[3]/case, /cases[4]/case, /cases[5]/case, /cases[6]/case, /cases[7]/case, /cases[8]/case, /cases[9]/case, /cases[10]/case, /cases[11]/case, /cases[12]/case, /cases[13]/case, /cases[14]/case, /cases[15]/case, /cases[16]/case, /cases[17]/case, /cases[18]/case, /cases[19]/case, /cases[20]/case, /cases[21]/case, /cases[22]/case, /cases[23]/case, /cases[24]/case, /cases[25]/case, /cases[26]/case, /cases[27]/case, /cases[28]/case, /cases[29]/case, /cases[30]/case, /cases[31]/case, /cases[32]/case, /cases[33]/case, /cases[34]/case, /cases[35]/case"
+  }
 }
