@@ -79,6 +79,22 @@ PRIORITY = {
     "ritual": 20,
     "iv_proposal_deliver": 15,
 }
+#: TASK 137 E2: the social submitter's trigger, named HERE beside its admission
+#: priority rather than in `brain/social/`, so there is one spelling of it and
+#: `turn/engine.py` -- which reads it to put `source='social'` on the user row --
+#: does not have to import the social package. It is the `proactive` slot the
+#: priority table above has reserved since task 11 and that nothing has ever
+#: submitted: a grep for `trigger="proactive"` across `brain/` finds only
+#: `note_held("proactive")`, a hold COUNTER's label, so no existing producer's rows
+#: are relabelled by this.
+SOCIAL_TRIGGER = "proactive"
+#: What such a turn's `turns.source` reads. **A DELIBERATE DUPLICATE** of
+#: `brain/social/rows.py`'s `SOURCE`, held equal by a test, because `social/`
+#: imports `turn.states` for the trigger and `turn/` importing `social/` back would
+#: be a cycle. One of the two has to carry the word; the test is what keeps them
+#: from drifting, the same arrangement the two `row_keys` modules have.
+SOCIAL_SOURCE = "social"
+
 #: `engine.py:265`, "Unknown trigger default", verbatim.
 DEFAULT_PRIORITY = 20
 

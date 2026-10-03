@@ -1,0 +1,314 @@
+# Results 137: E1 the agenda and its writers, E2 the proactive submitter and the history label
+
+**Box:** gx10-2 builds; gx10-1 lands. **Brief:**
+`docs/tasks/137-agenda-and-proactive-speech.md`. **Plans:** E1, E2; designs 3.5,
+3.8, 3.9. **Written:** 2026-10-03, this box's `date -u`. **Raw:** `bench/137/`.
+
+**NOTHING SPEAKS.** `BRAIN_SOCIAL_SPEECH` is off in code, absent from gx10-1's
+`brain.env`, and nothing calls the submitter outside its tests: what the robot
+would SAY is E3's (L4 words with caps), which is a later brief. E1 and E2 are two
+commits with two receipts' worth of reasons and one receipt, because E2 cannot be
+bisected away from E1 — it is E1's items it submits.
+
+## 1. Two rulings taken before a line was written
+
+Both were put to the planning session with the facts and ruled as recommended
+(2026-10-02, 23:4xZ), and both changed the task:
+
+**(a) "The proposal spool's rows migrate" is withdrawn as written.** The spool is
+not dormant storage. It is the inner voice's whole propose/pick/deliver path
+(`mind_loop/loop.py:406,627,660,690,879` — `read_spool`, `spool`, `pick`,
+`respool_or_consume`), it is `rituals.spool_blocked`'s double-greet guard
+(`rituals.py:427`, reading `mind.proposal.ritual`), and
+`docs/contracts/store.md:932-938` freezes its three keys as a RULE: "There are at
+most three, and that is the rule rather than an implementation detail". Moving
+those rows would have changed the knob-off path at the restart that lands this
+task, which is not what a knob is for. **0019 copies and deletes nothing.**
+
+**(b) The agenda is `state` rows, not a table.** Every mind faculty persists as one
+`state` row of JSON (`intentions.py:79`, `rituals.py:73`) and D1's candidates have
+no table at all; a table would put the item list in front of the console and recall
+by default, which is the opposite of design 3.9's line. The plan's word "schema" in
+`mind/agenda.py` is the item's shape, not a table's.
+
+## 2. E1: the agenda
+
+`mind/src/mind/agenda.py`. Design 3.5's item — subject, target, origin, best
+moment, shelf life, optional must-by — with the per-faculty TTLs, best-moment
+matching and the two habituation rules. 38 tests.
+
+**AN ITEM IS NOT A CANDIDATE, and the type system says so.** A `Candidate` (D1) is
+a want the gate is deciding about now and `__post_init__` refuses a shelf life past
+the held queue's 900 s; an item persists for DAYS. `to_candidate` is the one
+crossing and it clamps to what remains of the item's own life and then to the
+queue's TTL — the clamp is about this attempt, not about the intention, and the
+item keeps its longer life in the store.
+
+**No words.** `subject` is the producing faculty's own id, slugged, at most 48
+characters. An intention's `do` is a sentence and its `quote` is up to 200
+characters of RYAN'S OWN WORDS (`intentions.py:195`); a loom realization is the
+robot's own sentence. Both stay in the faculty's row, and the agenda's rows go
+under the `social` ledger source, whose rule is kinds, times and counts.
+
+**The value scale is design section 7's** — "an agenda item 4-12 by origin, an
+obligation 30". The bounds and the obligation are the design's and are asserted as
+bounds; the spread inside [4, 12] is ours and is ordered by whose want it is: a
+resident's intention 12, a ritual 9, a carried proposal 7, becoming 6, loom 5,
+reverie 4. An obligation is 30 whatever its origin asked, because the design prices
+promises rather than faculties.
+
+**The shelf lives are derived, not chosen**: 14 days for an intention
+(`intentions.MAX_AGE_DAYS`, the age at which that faculty sweeps it away), one day
+for a ritual (its own cooldown is `daily` or `per_return`, so an item outliving the
+day would be raised against a cooldown that had reset), one day for the three
+nightly faculties, 1,800 s for a carried proposal (the reflective row's own TTL).
+
+**The two habituations.** "An item raised and not taken up is not raised again the
+same day" (`ivp:56`) is stored as a **date in `America/Vancouver`**, not a 24-hour
+window: the two differ, and the test asserts both directions — 11 hours later is
+still the same day and refused, 13 hours later is the next day and allowed. And
+"once per day per person" is per `(origin, target)` rather than per item, because
+two different first-sight rituals for one person on one day is the double-greet the
+rule exists to stop.
+
+### 2a. Two faults the tests found, both real
+
+| # | what | how it showed |
+| --- | --- | --- |
+| 1 | the item id was `origin:subject`, so one greeting wanted for Ryan and the same greeting wanted for Sam **collapsed to one id** — the second upsert overwrote the first and one of the two people silently stopped being greeted | the per-person test failed on its first run with `ritual:greet` holding Sam's target and Ryan's mark |
+| 2 | a ritual's person is `slug(name)` while the social layer's `present` list carries roster keys | the seeded `morning-greeting` trigger says `"person": "ryan"`, and `due()` compares against `["id:Ryan"]` |
+
+**Fault 1's fix** puts the target in the id (`origin:target:subject`, `-` for an
+untargeted want, which is a real and different want). Nothing parses it back apart,
+so a target containing a colon costs nothing.
+
+**FAULT 2 IS NOT FIXED, IT IS REFUSED AND PINNED.** `rituals.claim` does `person =
+slug(name)` over the names it is handed; the social layer uses roster keys
+(`id:Ryan`, `anon:<hex>`), which is what 136's gate and every `social` row use.
+**There is no resolver between the two anywhere in this repo.** Writing `"id:" +
+slug` here would be the invented join this repo has paid for — eleven invented keys,
+and the `tr:` suffix join that read 0 of 521. So a ritual's items carry
+`target=None` with the slug in `meta`, `claim` keeps the person rule at the raise,
+and a test PINS the consequence so nobody reads it as working: **an arrival item
+from a ritual is offered to the opening regardless of who arrived.** This is a
+named question for the planning session, not a thing this task decided.
+
+### 2b. The five writers, and what becoming's turned up
+
+Each `agenda_items(store, *, now, tz)`, wrapping what the faculty already decides,
+with its fixtures built by calling that faculty's own writer.
+
+* **rituals** — confirmed rituals only, which is `selectable`'s own first line
+  ("Candidates never fire"), at the ARRIVAL moment. **It offers; it does not
+  claim**: `claim` is a transaction that CONSUMES, so calling it to answer "what
+  could be raised" would fire the ritual to find out.
+* **intentions** — the open ones. A `relational` intention asks for attention, a
+  `task` one takes any opening (that faculty's own `stakes` distinction). **No
+  intention is an obligation**: `MAX_AGE_DAYS` is a sweep horizon, not a promise to
+  the person, and reading it as one would price every open intention at 30.
+* **becoming** — last night's digest `intentions`, **the one field of the eight
+  that nothing reads.** `digest.py:115-119` declares it `consumed_by ("goals",)`,
+  `faculties.py:85` reserves the slot (`"goals": 46`), and no faculty is ever
+  registered under it: the only reference outside the package is a test asserting
+  that tuple. The field has been written nightly since it was declared with no
+  reader — a WRITER with no reader, which is the familiar fault seen from the other
+  side, and found by following the reads rather than grepping one file. The agenda
+  is its first consumer. Every other digest field already has a route to the gate
+  (`questions` and `events` become curiosity rows in `curiosity.integrate`, and so
+  rung-2 candidates), so offering those here would be one want arriving twice.
+* **loom and reverie** — their live arms, by prefix, through
+  `residents.live_arms`, which is the faculty's own answer to "what is still open".
+  One shared implementation with reverie's own `Spec`, exactly as `tick` already
+  delegates.
+
+**A BEHAVIOUR TO WATCH AT ARMING, named rather than resolved:** the same armed
+curiosity reaches the gate **twice** — at rung 2 through `curiosity.candidates()`,
+which offers every open curiosity row, and at rung 4 through the agenda. By the
+design that is "show interest" and "actually raise it", two different acts at two
+rungs that cannot both fire in one episode at one rung (136 D2's one draw per
+(person, rung, episode)). Whether it READS that way, or as one want counted twice,
+is a question for the arming. The item's `meta` carries the curiosity key so a
+reader can join the two routes instead of guessing.
+
+### 2c. Migration 0019, and its dry run
+
+`0019_agenda_from_spool.sql` copies each unexpired spooled proposal in as an item
+with `origin` `spool`, **back-dating `created_ts` to `expires_at - 1800`** so the
+item expires at the instant the proposal would have. Writing `now` instead would
+hand a proposal with 40 s left a fresh half hour — a migration extending a TTL it
+was only supposed to carry, which is task 135's restart fault in another costume.
+
+The cutoff is numeric (`json_extract` returns a REAL, compared against `CAST
+(strftime('%s','now') AS REAL)`): an epoch against a TEXT column returns EVERY row
+and an ISO string against an epoch returns none. `ON CONFLICT DO NOTHING`, because
+a row that exists is newer than the migration.
+
+`bench/137/dry_run_0019.py`, **run by its author against a built store before being
+published**: it removes BOTH bookkeeping markers — `schema_migrations`' row and
+`state.schema_version` — because a dry run that leaves the first is a dry run of
+nothing (task 111 D.1: the runner correctly does nothing and the check reports
+success over the un-migrated table). Its verdict on a store holding three
+proposals, one with 59.9 s left, one with 899.9 s and one already expired:
+
+```
+VERDICT: PASSED -- 2 carried, 2 item(s) written, spool untouched=True
+  spool:-:p1a0fef4ca2d why=share-thought expires in 59.9s (the proposal had 59.9s) -> carried
+  spool:-:p1a0ff0f570d why=ritual-beat   expires in 899.9s (the proposal had 899.9s) -> carried
+```
+
+It reports the spool's rows by id, shape and remaining seconds and the
+**length** of each proposal's text, never the text.
+
+## 3. E2: the proactive submitter, and the two labels
+
+`brain/src/brain/social/submit.py`. 27 tests.
+
+**THE FOUR PRE-CHECKS, each driven as a SHUT/OPEN pair through the entry point**
+(not by calling the predicate — a check tested in isolation says nothing about the
+composition it sits in):
+
+| check | SHUT when | why |
+| --- | --- | --- |
+| `resting` | `rest_factor < 1.0`, i.e. any depth | the gain clamps at any depth (26.2, 33, D2's clamp); there is no shallow doze in which the robot initiates |
+| `speaking` | `hold.held()` | **`held()` IS TRUE WHEN SHUT.** The name reads like a permission and is a refusal — `if hold.held(): speak` would have made the robot talk over itself exactly when a voice turn was in flight |
+| `run_in_flight` | a run on `reachy` whose LATEST state is non-terminal | `runs` holds one row per TRANSITION, so a count of non-terminal rows would mute the robot permanently after its first turn |
+| `tts_down` | the injected probe is false, raises, or is absent | a remark the robot cannot say is worse than silence: the run burns a Tier A call, writes a turn Ryan never hears, and leaves a reply hanging |
+
+Three details with reasons: the TTS probe is called **last and only when every
+other door is open**, because it is a request on the voice box (asserted by counting
+the calls while another door is shut); an unreadable hold and an unreadable `runs`
+read both **fail closed**, because the cost of being wrong is the robot talking over
+Ryan; and **no probe at all is not a pass**, which is the mirror of the same rule.
+
+**`state.mute` IS NOT A PRE-CHECK — a deviation from the plan's list, ruled.** Plan
+E2 says "before submitting: `state.mute` false". RYAN-DECISIONS 27 says "muting
+should not silence speech": mute means stop LISTENING only, and D2 already carries
+mute as the 1800 s post-unmute DAMPER on the gate's drive, which is the
+quieter-not-silent reading. A second check here would be the veto he ruled against.
+The test MUTES the store, watches the remark go, and asserts no mute name appears
+among the refusals, so a future edit that adds one fails there.
+
+**The call is ambient and therefore abortable with nothing to register.** The
+gateway's ambient registry keys on `tier == "a"` and `priority >= AMBIENT_PRIORITY`
+— "a consumer written next week is abortable without registering anywhere"
+(`gateway.py:666`) — so `wire_priority=AMBIENT_PRIORITY` IS the registration, and a
+voice turn cancels the remark before its first token. Its ADMISSION priority is the
+trigger's 20: below a person at 100 and below the inner voice's own proposal at 40.
+
+**Every attempt leaves one `social.submit` row**, delivered or not, with the door
+that was shut and the directive's LENGTH. The acceptance criterion is that every
+undelivered remark carries a reason, and "it did not speak" is not a measurement
+while "`tts_down` 14 times today" is. `delivered` is about ADMISSION, not about
+speech: whether the robot spoke is the run's terminal, which E3 awaits.
+
+### 3a. The two render sites, and why they are the point
+
+A `turns` row with `role='user'` and `source='social'` is the robot's own impulse
+standing where a person's turn goes. `role` cannot change without breaking the
+user/assistant pairing every history reader is built on, so `source` is the only
+column that can say the row is not a person's — and **both readers label a
+`role='user'` row as Ryan by default**:
+
+* `context/history.py`'s `_entry` fell through to the speaker or `USER_LABEL`;
+* `mind_loop/deliver.py`'s `grounding_block` had `who = "Ryan" if role == "user"`
+  **hardcoded**, and had no test of its own before this task.
+
+Without the branches, the model is handed the robot's own stage direction as
+something Ryan said — and answers it; and the inner voice reasons about his evening
+from a sentence he never spoke. Both now render it under the ROBOT's label with a
+short fixed marker in place of the directive (the directive is ~200 characters and
+would otherwise sit in the history of every remark for the rest of the session, at
+`HISTORY_TURN_CHARS` each). Both tests seed the row **through the engine's own
+writer**, and each has a control asserting ordinary turns are unchanged.
+
+The source is decided in ONE place, `engine._turn_source`, and it comes from the
+TRIGGER rather than from `via`: `via` names the channel a person arrived on, and on
+a remark nobody arrived. `trigger="proactive"` was free — the priority table has
+reserved the slot since task 11 and a grep finds only `note_held("proactive")`, a
+hold counter's label — so no existing producer's rows are relabelled.
+
+### 3b. MIGRATION 0020, WHICH THE BRIEF DID NOT NAME
+
+**`turns.source` is CHECK-constrained and the column refused the value.** The brief
+named the engine line that writes `source='social'`; the constraint is what made
+that a two-part change, and it was found by a test getting `sqlite3.IntegrityError:
+CHECK constraint failed: source IS NULL OR source IN ('voice', 'web', 'overheard')`
+rather than by reading the schema first. The live tuple was three values, not the
+two the plan names: `overheard` has been there since 0001.
+
+`0020_turns_source_social.sql` widens it to four on 0002's method for this same
+table (SQLite cannot widen a CHECK in place), with `schema.sql` updated to match and
+the file idempotent on a fresh database, as 0002 established.
+
+**WHAT A COPY OF 0002 WOULD HAVE SILENTLY DESTROYED, and this is the step that
+matters most.** Since 0002 the table has gained FOUR columns and TWO indexes:
+`speech_outcome`, `spoken_ms`, `chunks` (0009), `source_proposal_run` (0010),
+`turns_speech` and `turns_proposal`. A rebuild that copied 0002's eleven columns
+would have destroyed every speech outcome and every proposal attribution in the
+store and left two indexes missing, with nothing failing at the time. The test
+drives it on a database that HAS such a row and asserts the values back, not only
+the shape.
+
+**Its cost on the live store** is a full copy of `turns` — the table holding every
+turn's text — plus an FTS5 rebuild, in one transaction with the brain stopped. It is
+to be measured on a COPY taken with `VACUUM INTO` before the landing restart
+(0008's and 0018's practice; never sqlite3's `.backup`, which restarts whenever the
+source is written). At go-live it costs nothing: RYAN-DECISIONS 23 and 25 wipe
+"Conversation + Mind + Faces + Names", and the conversation is this table.
+
+### 3c. The knob
+
+`BRAIN_SOCIAL_SPEECH`, `_on` (allowlist: only 1/true/yes/on, so a typo leaves it
+off), off by default and absent from gx10-1's `brain.env`. It is **separate from the
+three social knobs above it on purpose**: it is the first in the family that can
+make the robot SPEAK, and arming the scene, the moment or the answerer must never
+arm speech as a side effect. Unlike `social_answer` it is not refused at start-up
+when `social_moment` is off, because the submitter takes its readings as ARGUMENTS
+rather than reading the moment itself — the knob alone is not a knob with nothing
+behind it, it is a door nothing is yet knocking on.
+
+## 4. A version literal that went red in a file this task does not touch
+
+`tests/contract/test_store_social_source.py:86` asserted `store.schema_version ==
+18`. Opening a v17 database runs EVERY later migration, so 0019 turned it red
+(`assert 19 == 18`) — the "version in four places" family. It now derives the
+newest from the migrations directory. **And then I made the same mistake myself**
+an hour later: my own 0019 test pinned `== 19` and 0020 reddened it, in the file
+whose comment had just explained why not to. Both now derive, and the second one
+says so.
+
+## 5. Untested rules, named as untested
+
+* **Nothing calls `agenda.collect`.** The agenda fills only when a caller asks the
+  five faculties, and no scheduler job registers one in this task — E1's scope is
+  the table and its writers. Until a caller exists the agenda is empty on every
+  box, migration 0019's carry-over apart.
+* **No agenda item has ever reached the gate.** `to_candidate` produces a rung-4
+  candidate, and rung 4 is not built: 136 D2 refuses it with `rung_not_built`,
+  which is the designed behaviour and is what a census will show until E3.
+* **No faculty produces an obligation.** `must_by` is exercised only by tests;
+  none of the five writers has a deadline field, and reading a sweep horizon as one
+  would price every open intention at 30.
+* **The submitter has never submitted anything to a real engine.** Every test uses
+  a stand-in carrying `submit`'s whole contract; what the robot would SAY is E3's.
+* **The ritual person mismatch** (section 2a, fault 2) is pinned, not fixed.
+* **Nothing has run with `BRAIN_SOCIAL_SPEECH` on**, so these are this box's tests
+  only.
+
+## 6. Owed at the arming, on gx10-1
+
+The brief's measures are gx10-1's at the arming and are not in this file:
+
+* a **`/metrics` snapshot stored before the landing restart** — a cumulative
+  counter has no window without a boundary snapshot, and without it no per-request
+  figure is reportable afterwards (task 88's lesson);
+* the **directive's prefix cost**, read from `prompt_tokens_cached` before and
+  after;
+* **remarks per day**, **replies per remark**, and the **TTFT of Ryan's turns that
+  collide with a remark** (results 106's collision instrument);
+* **0020's cost measured on a `VACUUM INTO` copy** before the restart that applies
+  it, unless the wipe has already emptied `turns`.
+
+Acceptance, restated so the arming can check it: zero history lines rendering a
+social row as his; every undelivered remark carrying a reason; the collision TTFT
+reported.

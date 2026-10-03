@@ -133,7 +133,7 @@ from .pacing import (
 )
 from .played import PLAYED
 from .sampling import TurnSampling
-from .states import Admission, RunState
+from .states import SOCIAL_SOURCE, SOCIAL_TRIGGER, Admission, RunState
 from .turn_route import (
     MERGE_MAX_CHARS,
     MERGE_WINDOW_S,
@@ -317,6 +317,25 @@ PACING_POLL_S = 0.25
 WRITER = "brain.turn"
 
 Broadcast = Callable[[str, dict[str, Any]], None]
+
+
+
+def _turn_source(turn: Any) -> str | None:
+    """The `turns.source` for one turn: `voice`, `web`, `social`, or nothing.
+
+    TASK 137 E2. One function, so the readers that care -- `context/history.py`'s
+    renderer, `mind_loop/deliver.py`'s grounding block and the console -- are
+    reading a value with one definition.
+
+    A SOCIAL ROW IS THE ROBOT'S OWN IMPULSE standing where a person's turn goes,
+    and `source` is the only column that can say so: `role` cannot change without
+    breaking the user/assistant pairing every history reader is built on, and `via`
+    names the channel a person arrived on, which on a remark is nobody.
+    """
+    if getattr(turn, "trigger", None) == SOCIAL_TRIGGER:
+        return SOCIAL_SOURCE
+    via = getattr(turn, "via", None)
+    return via if via in ("voice", "web") else None
 
 
 class _AudioWaiter:
@@ -4555,7 +4574,16 @@ class RunEngine:
                 "text": run.turn.text,
                 "speaker": run.turn.speaker,
                 "speaker_epoch": run.turn.speaker_epoch,
-                "source": run.turn.via if run.turn.via in ("voice", "web") else None,
+                #: TASK 137 E2. A THIRD VALUE, and it comes from the TRIGGER rather
+                #: than from `via`: `via` names the channel a PERSON arrived on, and
+                #: on a proactive remark nobody arrived -- the robot chose to speak.
+                #: The row still has `role='user'` because it stands where a
+                #: person's turn would, which is exactly why `source` has to say it
+                #: is not one: `context/history.py` and
+                #: `mind_loop/deliver.py`'s grounding block both label a `role='user'`
+                #: row as RYAN by default, and without this they would put the
+                #: robot's own directive in his mouth.
+                "source": _turn_source(run.turn),
                 "run_id": run.run_id,
             },
             writer=self.writer,

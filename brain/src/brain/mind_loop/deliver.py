@@ -61,6 +61,8 @@ from typing import Any
 
 from mind.common import as_float, as_int, iso, read_state, truncate, write_state
 
+from ..turn.states import SOCIAL_SOURCE
+
 log = logging.getLogger("brain.mind_loop.deliver")
 
 WRITER = "brain.mind_loop"
@@ -109,6 +111,11 @@ STATE_PREFIX = "mind.proposal."
 WAKE_TIMEOUT_S = 180.0
 DELIVER_TIMEOUT_S = 120.0
 TERMINAL_POLL_S = 0.2
+
+#: TASK 137 E2: the social source and the marker that stands for its directive.
+#: `SOCIAL_SOURCE` is imported from `turn.states` rather than spelled again, since
+#: this module may import from `turn` (the reverse would be the cycle).
+SOCIAL_GROUNDING_MARKER = "(chose to say something unprompted)"
 
 PROPOSER_SESSION = "reachy-iv"
 PROPOSER_TRIGGER = "iv_proposal"
@@ -539,7 +546,16 @@ def grounding_block(store: Any, now: float, session_id: str = "reachy") -> str:
         role = row.get("role")
         if role not in ("user", "assistant") or not text:
             continue
-        who = "Ryan" if role == "user" else "you (out loud)"
+        #: TASK 137 E2. **`who` WAS HARDCODED "Ryan" FOR EVERY `role='user'` ROW**,
+        #: and the proactive submitter writes one of those for the robot's own
+        #: impulse -- so without this the inner voice would be shown the robot's own
+        #: directive as something Ryan had said, and would reason about his evening
+        #: from a sentence he never spoke. The second of the two render sites, and
+        #: the one with no test of its own before this task.
+        if role == "user" and row.get("source") == SOCIAL_SOURCE:
+            who, text = "you (spoke first, unprompted)", SOCIAL_GROUNDING_MARKER
+        else:
+            who = "Ryan" if role == "user" else "you (out loud)"
         lines.append(f"- {who}: {text[:GROUNDING_CHARS]}")
     for call in recent_tool_calls(store, session_id, now - GROUNDING_WINDOW_S, GROUNDING_CALLS):
         name, args = str(call.get("name") or ""), str(call.get("args") or "")[:80]

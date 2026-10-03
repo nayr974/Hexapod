@@ -255,6 +255,19 @@ INTERRUPTIBLE_WORDS = {
     "low": INTERRUPTIBLE_OCCUPIED, "occupied": INTERRUPTIBLE_OCCUPIED,
 }
 
+# ---- E2: the proactive submitter -------------------------------------------
+
+#: `social.submit`: one row per ATTEMPT to say something first, delivered or not.
+#: Task 137 E2's acceptance criterion is that every undelivered remark carries a
+#: reason, so the row exists on the refusals too -- a remark that did not happen
+#: leaves a row saying which door was shut, because "it did not speak" is not a
+#: measurement and "`tts_down` 14 times today" is.
+SUBMIT = "social.submit"
+SUBMIT_ROW_KEYS = frozenset({
+    "event", "delivered", "reason", "admission", "run_id", "agenda_id", "why",
+    "directive_chars", "shut",
+})
+
 # ---- C2: the acts and their outcomes --------------------------------------
 
 #: `social.act`: one row per act the robot TRIED, delivered or not. Rungs 0 and
@@ -346,6 +359,8 @@ __all__ = [
     "ACT_GLANCE",
     "ACT_KEYS",
     "ACT_KINDS",
+    "SUBMIT",
+    "SUBMIT_ROW_KEYS",
     "ACT_RUNGS",
     "AMBIENT_QUIET_S",
     "AMBIENT_SUPPRESS_N",

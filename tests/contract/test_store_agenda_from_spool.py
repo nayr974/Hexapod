@@ -37,6 +37,22 @@ SPOOL_KEYS = ("mind.proposal.moment", "mind.proposal.reflective", "mind.proposal
 SPOOL_SHELF_S = 1800.0
 
 
+def _rewind_to(db: Path, version: int) -> sqlite3.Connection:
+    """Open `db` and take it back to `version` -- BOTH MARKERS.
+
+    One helper for both migrations under test, parameterised by the floor, so the
+    bookkeeping lesson below is written once.
+    """
+    conn = sqlite3.connect(str(db))
+    conn.execute("DELETE FROM schema_migrations WHERE version > ?", (version,))
+    conn.execute("UPDATE state SET json = ? WHERE key = 'schema_version'",
+                 (str(version),))
+    conn.commit()
+    assert applied_version(conn) == version, (
+        "the rewind did not take; the test would be of nothing")
+    return conn
+
+
 def _rewind(db: Path) -> sqlite3.Connection:
     """Open `db` and take it back to 18 -- BOTH MARKERS.
 
@@ -46,12 +62,9 @@ def _rewind(db: Path) -> sqlite3.Connection:
     check reports success over the un-migrated database. The assertion below is the
     one that catches that, and it is why this helper asserts rather than returns.
     """
-    conn = sqlite3.connect(str(db))
-    conn.execute("DELETE FROM schema_migrations WHERE version = 19")
-    conn.execute("UPDATE state SET json = '18' WHERE key = 'schema_version'")
+    conn = _rewind_to(db, 18)
     conn.execute("DELETE FROM state WHERE key = ?", (AGENDA_KEY,))
     conn.commit()
-    assert applied_version(conn) == 18, "the rewind did not take; the test would be of nothing"
     return conn
 
 
@@ -71,9 +84,12 @@ def _spool_rows(conn: sqlite3.Connection) -> dict[str, dict]:
 
 def test_0019_is_the_newest_migration_and_is_discovered(tmp_path: Path) -> None:
     names = sorted(path.name for path in MIGRATIONS_DIR.glob("*.sql"))
-    assert names[-1] == "0019_agenda_from_spool.sql"
+    assert "0019_agenda_from_spool.sql" in names
+    assert "0020_turns_source_social.sql" in names
     with Store.open(tmp_path / "hexapod.db") as store:
-        assert store.schema_version == 19
+        #: DERIVED, not typed: a literal here is the fault 0019 exposed in
+        #: test_store_social_source.py within an hour of being written.
+        assert store.schema_version == max(int(name[:4]) for name in names)
 
 
 def test_0019_CARRIES_an_unexpired_proposal_and_keeps_its_REMAINING_LIFE(
@@ -168,7 +184,8 @@ def test_0019_on_a_store_with_NO_SPOOL_AT_ALL_writes_nothing(tmp_path: Path) -> 
     conn = _rewind(db)
     apply_migrations(conn, now="2026-10-02T23:00:00Z")
     assert _agenda(conn) is None
-    assert applied_version(conn) == 19
+    assert applied_version(conn) == max(
+        int(path.name[:4]) for path in MIGRATIONS_DIR.glob("*.sql"))
     conn.close()
 
 
@@ -245,9 +262,122 @@ def test_0019_is_IDEMPOTENT_across_a_second_open(tmp_path: Path) -> None:
     conn.close()
     assert first is not None and len(first["items"]) == 1
     with Store.open(db) as store:
-        assert store.schema_version == 19
+        #: DERIVED. The literal 19 that stood here went red the moment 0020 was
+        #: written, in this file, an hour after I had corrected the same literal in
+        #: somebody else's -- which is the whole argument for deriving it.
+        assert store.schema_version == max(
+            int(path.name[:4]) for path in MIGRATIONS_DIR.glob("*.sql"))
     conn = sqlite3.connect(str(db))
     assert _agenda(conn) == first
     assert conn.execute(
         "SELECT COUNT(*) FROM schema_migrations WHERE version = 19").fetchone()[0] == 1
+    conn.close()
+
+
+# --------------------------------- migration 0020: turns.source gains `social`
+
+
+def _turns_columns(db: Path) -> list[str]:
+    conn = sqlite3.connect(str(db))
+    try:
+        return [row[1] for row in conn.execute("PRAGMA table_info(turns)")]
+    finally:
+        conn.close()
+
+
+def _turns_indexes(db: Path) -> set[str]:
+    conn = sqlite3.connect(str(db))
+    try:
+        return {row[0] for row in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'turns'"
+            " AND name NOT LIKE 'sqlite_%'")}
+    finally:
+        conn.close()
+
+
+def test_0020_lets_a_SOCIAL_row_be_written_at_all(tmp_path: Path) -> None:
+    """**The CHECK constraint is what made task 137 E2 a two-part change.** The
+    brief named the engine line that writes `source='social'` and not the column
+    that refused it; a test got `sqlite3.IntegrityError: CHECK constraint failed`
+    rather than the schema being read first. The live tuple was three values and
+    not the two the plan names -- `overheard` has been there since 0001."""
+    db = tmp_path / "hexapod.db"
+    with Store.open(db) as store:
+        row_id = store.append("turns", {
+            "session_id": "reachy", "turn_seq": 1, "role": "user",
+            "text": "(the directive)", "source": "social", "run_id": "r1",
+        }, writer="brain.turn.engine")
+        assert store.query("turns", where={"id": row_id})[0]["source"] == "social"
+        #: And a value nobody declared is still refused, so the widening did not
+        #: turn the column into a free-text field.
+        import pytest as _pytest
+        with _pytest.raises(Exception, match="CHECK"):
+            store.append("turns", {"session_id": "reachy", "role": "user",
+                                   "text": "x", "source": "telepathy"}, writer="w")
+
+
+def test_0020_KEEPS_THE_FOUR_COLUMNS_AND_TWO_INDEXES_A_COPY_OF_0002_WOULD_DROP(
+    tmp_path: Path,
+) -> None:
+    """**The step that matters most in this migration.** It rebuilds `turns` on
+    0002's method, and since 0002 the table gained `speech_outcome`, `spoken_ms`,
+    `chunks` (0009) and `source_proposal_run` (0010) plus the `turns_speech` and
+    `turns_proposal` indexes. A rebuild that copied 0002's eleven columns would have
+    destroyed every speech outcome and every proposal attribution in the store and
+    left two indexes missing, with nothing failing at the time.
+
+    Driven on a database that HAS such rows, so the assertion is about the data and
+    not only about the shape.
+    """
+    db = tmp_path / "hexapod.db"
+    with Store.open(db) as store:
+        kept = store.append("turns", {
+            "session_id": "reachy", "turn_seq": 1, "role": "assistant",
+            "text": "I did say that", "run_id": "r1",
+            "speech_outcome": "spoken", "spoken_ms": 2400, "chunks": 7,
+            "source_proposal_run": "p-run-1",
+        }, writer="w")
+    conn = _rewind_to(db, 19)
+    apply_migrations(conn, now="2026-10-02T23:00:00Z")
+    conn.close()
+
+    assert {"speech_outcome", "spoken_ms", "chunks", "source_proposal_run"} <= set(
+        _turns_columns(db))
+    assert {"turns_session_seq", "turns_run", "turns_ts", "turns_speech",
+            "turns_proposal"} <= _turns_indexes(db)
+    with Store.open(db) as store:
+        row = store.query("turns", where={"id": kept})[0]
+        assert row["speech_outcome"] == "spoken" and row["spoken_ms"] == 2400
+        assert row["chunks"] == 7 and row["source_proposal_run"] == "p-run-1"
+
+
+def test_0020_keeps_the_rows_and_REBUILDS_THE_FTS_INDEX_over_the_new_table(
+    tmp_path: Path,
+) -> None:
+    """`turns_fts` is FTS5 EXTERNAL CONTENT over `turns`, so dropping the table
+    would leave the index pointing at one that no longer exists, and `ALTER TABLE
+    ... RENAME` does not rewrite another virtual table's `content=` argument
+    (0002's header). The index must still find a word written BEFORE the rebuild."""
+    db = tmp_path / "hexapod.db"
+    with Store.open(db) as store:
+        store.append("turns", {"session_id": "reachy", "turn_seq": 1, "role": "user",
+                               "text": "the hummingbird came back", "source": "voice"},
+                     writer="w")
+    conn = _rewind_to(db, 19)
+    apply_migrations(conn, now="2026-10-02T23:00:00Z")
+    found = conn.execute(
+        "SELECT t.text FROM turns_fts f JOIN turns t ON t.id = f.rowid "
+        "WHERE turns_fts MATCH ?", ("hummingbird",)).fetchall()
+    assert [r[0] for r in found] == ["the hummingbird came back"]
+    #: And a row written AFTER the rebuild is indexed by the new triggers.
+    conn.close()
+    with Store.open(db) as store:
+        store.append("turns", {"session_id": "reachy", "turn_seq": 2, "role": "user",
+                               "text": "a kestrel this time", "source": "social"},
+                     writer="w")
+    conn = sqlite3.connect(str(db))
+    after = conn.execute(
+        "SELECT COUNT(*) FROM turns_fts WHERE turns_fts MATCH ?", ("kestrel",)
+    ).fetchone()[0]
+    assert after == 1
     conn.close()

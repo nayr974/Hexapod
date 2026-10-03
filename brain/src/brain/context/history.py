@@ -207,6 +207,26 @@ SILENT_MARKER = "[stayed silent]"
 #: `compaction.py:_who`: "user" when the row names no speaker.
 USER_LABEL = "user"
 
+#: TASK 137 E2. A `turns` row with `role='user'` and `source='social'` is the
+#: ROBOT'S OWN IMPULSE, not a person's turn: the proactive submitter writes one
+#: where a person's turn would go, because the user/assistant pairing is what every
+#: reader of this file is built on and `role` cannot change without breaking it.
+#:
+#: **THIS IS THE ONE PLACE A WRONG LABEL PUTS THE ROBOT'S WORDS IN RYAN'S MOUTH.**
+#: Without the branch below, `label` falls through to the speaker or `USER_LABEL`
+#: and the model reads the robot's own stage direction as something Ryan said --
+#: and then answers it as if he had. It is the `_who` family of fault the repo has
+#: paid for twice (a row's meaning read off the wrong column), with the worst
+#: possible blast radius, which is why its test seeds the row through the engine's
+#: own writer rather than by hand.
+SOCIAL_SOURCE = "social"
+#: THE MARKER IS SHORT ON PURPOSE. The submitter's directive is about 200
+#: characters and would sit in the history of every remark for the rest of the
+#: session at `HISTORY_TURN_CHARS` each; what a later turn needs to know is only
+#: THAT the robot spoke unprompted. The inner voice's `DELIVER_TEXT` is the same
+#: shape of fixed marker for the same reason.
+SOCIAL_MARKER = "[spoke first, unprompted]"
+
 #: `compaction.py:_who` returns the robot's own name for an assistant row.
 #: A knob (`BRAIN_HISTORY_ROBOT_LABEL`) because this brain's persona files are
 #: placeholders and the name is not in them yet.
@@ -1288,6 +1308,13 @@ class SessionHistory:
             # `compaction.py:43-52`: the marker, never the draft. This brain
             # persists `""` for a SILENT run, so empty *is* the silence.
             body = text or SILENT_MARKER
+            label = self.robot_label
+        elif row.get("source") == SOCIAL_SOURCE:
+            #: TASK 137 E2: the robot's own impulse, under the ROBOT's label and
+            #: with a short marker in place of the directive (see `SOCIAL_MARKER`).
+            #: Checked BEFORE the empty-text return below, so a social row can
+            #: never fall through to the user arm by being empty.
+            body = SOCIAL_MARKER
             label = self.robot_label
         else:
             if not text:

@@ -48,7 +48,12 @@ CREATE TABLE IF NOT EXISTS turns (
     text          TEXT,
     speaker       TEXT,
     speaker_epoch TEXT,          -- a string on the wire; migration 0002
-    source        TEXT CHECK (source IS NULL OR source IN ('voice', 'web', 'overheard')),
+    -- Migration 0020 (task 137 E2): `social` is the robot's OWN impulse, written
+    -- with `role='user'` because it stands where a person's turn goes. Both
+    -- render sites label a `role='user'` row as Ryan by default, so this column
+    -- is what keeps the robot's own words out of his mouth.
+    source        TEXT CHECK (source IS NULL OR source IN
+                      ('voice', 'web', 'overheard', 'social')),
     run_id        TEXT,
     -- Migration 0009: what happened to this turn's audio, from what the voice
     -- gateway itself knows at `audio.end` / `audio.cancelled`. NULL on every

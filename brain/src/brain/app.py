@@ -1029,6 +1029,22 @@ class Config:
     #: nothing is worse than one that complains.
     social_moment: bool = False
     social_answer: bool = False
+    #: TASK 137 PART E2. `BRAIN_SOCIAL_SPEECH=1` lets the proactive submitter put a
+    #: turn on Ryan's own session -- **the first knob in this family that can make
+    #: the robot SPEAK**, which is why it is separate from the three above rather
+    #: than folded into one of them: arming the scene, the moment or the answerer
+    #: must never arm speech as a side effect.
+    #:
+    #: `_on`, the ALLOWLIST form, and off by default, which is every box today.
+    #: Nothing is wired behind it in this task either: E3 chooses the words and the
+    #: caps. With it on and E3 unbuilt, the submitter is reachable only from a test.
+    #:
+    #: SPEECH NEEDS MOMENT in the same sense `social_answer` does -- the rest
+    #: factor and the gate live there -- but it is NOT refused at start-up the way
+    #: `social_answer` is, because the submitter takes its readings as ARGUMENTS
+    #: rather than reading the moment itself, so the knob on its own is not a knob
+    #: with nothing behind it; it is a door nothing is yet knocking on.
+    social_speech: bool = False
     #: The document both sides name. Read here with perception's own env name,
     #: exactly as `PERCEPTION_FACES_PATH` is read by the console route, so
     #: there is one path and not two. `None` takes
@@ -1301,6 +1317,7 @@ class Config:
             social_scene=_on(get("BRAIN_SOCIAL_SCENE")),
             social_moment=_on(get("BRAIN_SOCIAL_MOMENT")),
             social_answer=_on(get("BRAIN_SOCIAL_ANSWER")),
+            social_speech=_on(get("BRAIN_SOCIAL_SPEECH")),
             gaze_path=get("PERCEPTION_GAZE_PATH") or None,
             max_tokens=int(get("BRAIN_MAX_TOKENS", "512")),
             thinking=_flag(get("BRAIN_THINKING"), DEFAULT_THINKING),
