@@ -93,3 +93,15 @@ bench/26/gx10-2/attempt2/boot-samples.tsv
 bench/26/gx10-2/attempt2/watchdog2.log
 bench/26/gx10-2/partD/samples.tsv
 bench/27/gx10-2/samples.tsv
+
+# 2026-10-03, task-58 boot watch hygiene. qwen38-mia-recreate.sh's watch now
+# writes the FULL unfiltered `docker logs` to ~/bench-archive/58/gx10-1/ (OUTSIDE
+# the repo) and only an ALLOWLISTED extract to the path below. This line guards
+# FUTURE dumps only: --enable-log-requests is on by default (D4_LOG_REQUESTS=1),
+# so a run against an engine that has served would otherwise put Ryan's words in
+# the repo in one command. It does NOT untrack the four first-boot logs already
+# committed (20260921T174720Z, 20260921T182455Z, 20260921T191422Z,
+# 20260923T014306Z) -- those are DELIBERATELY KEPT: they are the boot record,
+# they predate the allowlist, and they carry no request bodies (classified
+# structurally, never read). Ruled 2026-10-02; see CLAUDE.md:2153-2160.
+bench/58/gx10-1/B-first-boot-*.log

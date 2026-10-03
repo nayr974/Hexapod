@@ -347,6 +347,13 @@
 # -> --memory 96g.  gx10-1's MemTotal (127,535,208 kB = 121.63 GiB) is
 # gx10-2's (121.63), so start.sh will write 0.753 / 96g here too; the
 # transform REFUSES anything else rather than serve a different budget.
+# *** DATED 2026-10-03: AND THAT REFUSAL IS NOW THE PROBLEM.  The LIVE engine
+# has been at --gpu-memory-utilization 0.700 since the 2026-10-02 cutover
+# (docs/results/130-phase-a-arming.md s5.1/s5.3); start.sh still derives
+# 0.753 from MemTotal, so a re-run of this script would recreate the engine
+# at 0.753 and undo that reviewed change.  --memory 96g is unaffected: it is
+# the host-RAM cgroup cap, independent of vLLM's device share.  Read the
+# dated block above GMU_SERVED before running this script at all. ***
 # *** bench/58/gx10-2/B-launch-command.sh SAYS 0.786 / 100g. *** It was
 # committed at b08531bf "before the boot proves anything", at
 # HOST_RESERVE_GIB=26 -- attempts 1 and 2 -- and was never refreshed when
@@ -569,8 +576,58 @@ PLE_MANIFEST="$GX2_DIR/T58-ple-table-MANIFEST.sha256"
 BIND_ADDR=127.0.0.1                                       # D1
 HOST_PORT=18300                                           # D1
 SERVED=qwen3.8-flash-next                                 # D2
-GMU_SERVED=0.753          # gx10-2 attempt 3, gpu_worker.py:919 (C-engine-lines-attempt3.txt)
-MEM_SERVED=96g            # int(0.753 x 121.63 + HOST_SLACK_GIB 5)
+# ---------------------------------------------------------------------
+# DATED 2026-10-03.  THE LIVE ENGINE IS AT --gpu-memory-utilization 0.700,
+# NOT THE 0.753 BELOW.  Cutover 2026-10-02 20:54:57Z -> 21:05:11Z; the
+# reviewed single-flag delta is recorded in docs/results/130-phase-a-arming.md
+# s5.1 (:589-606) and PROVED against the live container read-only in s5.3
+# (:736-775: "live argv tokens 41  plan Cmd tokens 41  TOKENS CHANGED: 1",
+# "[7] '0.753' -> '0.700'").  Reason, per s5.1:589-591: replay subprocesses
+# segfaulted acquiring a CUDA primary context while the kernel logged NVRM
+# NV_ERR_NO_MEMORY from kgrctxAllocMainCtxBuffer -- "correlated 7 events for
+# 7" -- i.e. a second CUDA context on this box is refused beside an engine
+# reserving 0.753, which the engine's own log shows holding ~16 GiB of device
+# headroom it does not use.
+#
+# MEM_SERVED STAYS 96g, DELIBERATELY, AND IS NO LONGER DERIVED FROM GMU.
+# --memory caps the CONTAINER'S HOST-RAM CGROUP; --gpu-memory-utilization is
+# vLLM's share of the UNIFIED DEVICE POOL.  They are independent, so freeing
+# device headroom does not tighten the cap (results 130 s5.1:600-602, s5.3
+# :773-775, which also records live Memory = 103079215104 = 96 GiB exactly,
+# asserted as a HostConfig invariant by live_plan.py:157).  The
+# "int(0.753 x 121.63 + HOST_SLACK_GIB 5)" on MEM_SERVED below is kept ONLY
+# as the PROVENANCE of where the number 96g came from.  IT IS NO LONGER THE
+# DERIVATION.  Do not recompute 96g from GMU_SERVED.
+#
+# THE PAIR IS ENFORCED, so the two cannot be changed independently: :884-886
+# checks --gpu-memory-utilization against GMU_SERVED and :887-888 checks
+# --memory against MEM_SERVED, both via `fail`, which in a real run (MODE
+# real => PF_REPORT=0, :824-825) is `exit 3` at :827.
+#
+# FINDING, 2026-10-03, AND THE REASON GMU_SERVED IS *NOT* MOVED HERE:
+# GMU_SERVED IS A GATE, NOT A SOURCE.  This script never writes
+# --gpu-memory-utilization.  transform() has no case branch for it, so the
+# value start.sh wrote is copied through verbatim at :729 (docker-side) and
+# :749 (engine-side), and GMU_SERVED's ONLY use anywhere in this file is the
+# comparison at :884-886.  start.sh derives the flag from this box's MemTotal
+# and HOST_RESERVE_GIB (start.sh:458-487, described in the header at :343-362
+# and predicted again at :1208), which on gx10-1 yields 0.753.
+#
+# Consequences, both true at once:
+#   (a) RE-RUNNING THIS SCRIPT WOULD RECREATE THE ENGINE AT 0.753 AND UNDO
+#       THE REVIEWED 0.700 CHANGE.  The regression path is real -- but it
+#       runs start.sh -> argv, NOT GMU_SERVED -> argv.
+#   (b) Therefore setting GMU_SERVED=0.700 would NOT serve 0.700; it would
+#       make :885-886 `fail` on start.sh's 0.753 and abort the run.  It
+#       converts a silent regression into a loud refusal and nothing more.
+# Serving 0.700 needs a change on the start.sh/derivation side, which is an
+# engine decision and is NOT made here.  Escalated, not fixed.
+# ---------------------------------------------------------------------
+GMU_SERVED=0.753          # gx10-2 attempt 3, gpu_worker.py:919 (C-engine-lines-attempt3.txt).
+                          # NOT the live value since 2026-10-02: live is 0.700.  See above.
+MEM_SERVED=96g            # PROVENANCE ONLY, not a derivation (2026-10-03):
+                          # int(0.753 x 121.63 + HOST_SLACK_GIB 5).  96g is the
+                          # host-RAM cgroup cap and is independent of GMU.
 
 D4_LOG_REQUESTS="${D4_LOG_REQUESTS:-1}"
 D5_PRIORITY="${D5_PRIORITY:-1}"
@@ -1365,9 +1422,52 @@ fi
 # THE WATCH -- a READER.  It writes nothing to the container.
 # =====================================================================
 LOGFILE="$BENCH_DIR/B-first-boot-$TS.log"
-refresh_log() { docker logs "$NAME" > "$LOGFILE" 2>&1 || true; }
-log_has()     { [ -s "$LOGFILE" ] && grep -q -- "$1" "$LOGFILE"; }
-echo ">> watching the first boot: ceiling ${BOOT_CEILING_S}s, every ${POLL_S}s; log saved every poll to $LOGFILE"
+
+# ---------------------------------------------------------------------
+# 2026-10-03 -- WHY $LOGFILE IS AN ALLOWLISTED EXTRACT AND NOT A FILTER.
+# D4_LOG_REQUESTS defaults to 1 (:632) and that becomes --enable-log-requests
+# (:738), so `docker logs "$NAME"` CAN CARRY REQUEST BODIES -- Ryan's words.
+# $LOGFILE is under $REPO_DIR and we commit it.  So the FULL log now lands
+# OUTSIDE the repo at $FULLLOG, and $LOGFILE gets an ALLOWLIST extract.
+# An allowlist, not a denylist: a denylist of "request-ish" lines fails OPEN on
+# any line shape we did not anticipate, while a prompt cannot match an
+# allowlist of engine-structural phrases, which fails CLOSED.  (Standing rule:
+# until the redaction helper exists, no hand-rolled filter reads a
+# text-bearing source.)
+#   GROUP A is mid-line engine phrases: every pattern THE READS need -- the
+#   grep -E at :1510 and the block-size sed at :1512 -- plus $START_LINE and
+#   the 'KV cache is needed' refusal the watch polls for.
+#   GROUP B is failure shapes ANCHORED to the start of a line (after the
+#   engine's "(Component pid=N) " prefix).  The anchor is the whole point: a
+#   request body is always MID-line, after "... Received request ...:", so
+#   anchoring is what stops a bare ERROR/CUDA/assert from matching a prompt
+#   that merely contains that word.  Consequence, deliberate: INDENTED
+#   traceback FRAMES are not in the extract -- the "Traceback" header and the
+#   final "SomeError: ..." line are.  The frames are in $FULLLOG, whose path
+#   every operator message below prints.
+#   RESIDUAL, stated so nobody re-derives it: group B is the only part that
+#   could carry request-derived text, if an engine error line or exception
+#   message embeds the input that provoked it, or if a multi-line prompt put an
+#   error word at a line start.  refresh_log only ever runs BEFORE
+#   "$START_LINE" (the loop breaks there and nothing re-runs it), i.e. before
+#   this container can have served anything, which bounds that residual to a
+#   re-run against an already-serving container.
+# ---------------------------------------------------------------------
+FULLLOG="$HOME/bench-archive/58/gx10-1/B-first-boot-$TS.log"
+case "$FULLLOG/" in "$REPO_DIR"/*) die "FULLLOG '$FULLLOG' is INSIDE the repo; the unfiltered engine log must never be" ;; esac
+mkdir -p "$(dirname "$FULLLOG")"
+LOG_ALLOW_A='Application startup complete|KV cache is needed|Setting attention block size|Padding mamba page|Available KV cache memory|GPU KV cache size|Maximum concurrency|Desired GPU memory utilization|PLE offload matched|mmap table attached|PLE weight loading complete|marlin_utils_fp4|scheduling_policy|Supported tasks'
+LOG_ALLOW_B='^(\([A-Za-z_]+ pid=[0-9]+\) )?\[?(ERROR|CRITICAL|FATAL|Killed|OOM|NVRM|CUDA|assert|Traceback \(most recent call last\)|[A-Za-z_.]*(Error|Exception)[:( ])'
+refresh_log() {
+  docker logs "$NAME" > "$FULLLOG" 2>&1 || true
+  grep -E -- "$LOG_ALLOW_A|$LOG_ALLOW_B" "$FULLLOG" > "$LOGFILE" || true
+}
+# The UP and KV predicates read the FULL log on purpose: the boot watch must not
+# be able to wedge because the allowlist missed a line.  grep -q prints nothing.
+log_has()     { [ -s "$FULLLOG" ] && grep -q -- "$1" "$FULLLOG"; }
+echo ">> watching the first boot: ceiling ${BOOT_CEILING_S}s, every ${POLL_S}s"
+echo "   full unfiltered log (NOT in the repo, read this one to diagnose): $FULLLOG"
+echo "   allowlisted extract (in the repo, committed, every poll):         $LOGFILE"
 t0=$SECONDS
 while :; do
   elapsed=$(( SECONDS - t0 ))
@@ -1375,7 +1475,9 @@ while :; do
       --format '{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}} {{.RestartCount}}' 2>/dev/null || echo 'missing - - -')"
   refresh_log
   if [ "$st" != running ]; then
-    echo "!! $NAME is $st: exit=$code oom=$oom restarts=$rcount after ${elapsed}s.  Log: $LOGFILE"
+    echo "!! $NAME is $st: exit=$code oom=$oom restarts=$rcount after ${elapsed}s."
+    echo "   FULL log (diagnose here): $FULLLOG"
+    echo "   last 40 allowlisted lines ($LOGFILE):"
     tail -n 40 "$LOGFILE" | sed 's/^/   /'
     echo "   MiaAI's watchdog (did IT stop the container?):"
     tail -n 15 "$MW_LOG" 2>/dev/null | sed 's/^/   | /' || true
@@ -1385,16 +1487,18 @@ while :; do
   fi
   if log_has "$START_LINE"; then echo ">> UP after ${elapsed}s: \"$START_LINE\""; break; fi
   if log_has 'KV cache is needed'; then
-    echo "!! the KV-cache ValueError is in the log at ${elapsed}s"; tail -n 30 "$LOGFILE" | sed 's/^/   /'
+    echo "!! the KV-cache ValueError is in the log at ${elapsed}s.  FULL log: $FULLLOG"
+    tail -n 30 "$LOGFILE" | sed 's/^/   /'
     print_way_back; exit 13
   fi
   if [ "$elapsed" -ge "$BOOT_CEILING_S" ]; then
     echo "!! CEILING ${BOOT_CEILING_S}s with no \"$START_LINE\" (status $st, restarts $rcount).  REPORTED, not waited on."
+    echo "   FULL log (diagnose here): $FULLLOG"
     tail -n 30 "$LOGFILE" | sed 's/^/   /'
     echo "   The container is still running and NOT removed; the policy job waits to ${POLICY_CEILING_S}s."
     print_way_back; exit 14
   fi
-  echo "   ${elapsed}s  $st  restarts=$rcount  $(tail -n 1 "$LOGFILE" | cut -c1-150)"
+  echo "   ${elapsed}s  $st  restarts=$rcount  $(wc -c < "$FULLLOG" | tr -d ' ')B  $(tail -n 1 "$LOGFILE" | cut -c1-150)"
   sleep "$POLL_S"
 done
 
