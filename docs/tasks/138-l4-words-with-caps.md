@@ -149,6 +149,32 @@ Added to the arming list below: the `unclear` share per hour on real scenes,
 and agreement conditioned on an informative first answer. The next closed-
 vocabulary rule carries both clauses before its run (CLAUDE.md).
 
+## Landed 2026-10-03 07:25:54Z (gx10-2), and E3.1 opened
+
+On origin, verified by merge-base after the push: e24f9877 (Part A: l4.py,
+the caps, the gate at 0-5), e925dd64 (Part A's record, Part B's
+pre-registration), 2ee1ecb1 (the bench and the degeneracy finding), 62b32834
+(the receipt, the arming list). Receipt gates138 on tree a87bbead: lint 0,
+test 0 (7,525 passed, 23 skipped), orders 0 x3, clock 0 x3. The hashes quoted
+inside those commits' messages (9879e1e5, 321256f3, fbebf677) were rewritten
+by the final rebase and resolve nowhere; the tree id is what was tested.
+
+**E3.1 (gx10-2, next): the hand-off.** Nothing calls `l4.words`: the gate
+chooses 4 and 5 and `bid.compose` returns no parts for them, so the words
+path is complete and unreachable (results 138 s4a, the first untested rule).
+The caller is ONE site, the moment's act path where D2's decision is handed
+to `bid.compose` today: when the chosen rung is 4 or 5 and `BRAIN_SOCIAL_SPEECH`
+is on, call `l4.words` (which runs E2's submitter) instead, and write the
+`social.act` row with the words job's id and `delivered` from the run's
+terminal; knob off, the decision is recorded as refused with `reason=
+speech_off` and nothing else changes (the knob-off arm a TEST, the 21/22/22/23
+job table unchanged). Test the SEQUENCE: opening, gate picks 4, words, the
+submitter's fake engine answers, the act row; the same with `STAY_SILENT`
+(row, nothing spoken); the same with `INSTEAD: 1` (routed to bid.compose at
+rung 1); the same muted (reaches the words job). The telemetry marker on the
+interpretation kind (135's shape) rides this commit. Results 138 s4a's first
+untested rule is then struck, with the sequence test named.
+
 ## Measure at the arming (gx10-1, later, not this task)
 
 L4 calls per hour per job against its cap; `stay_silent` share; lower-rung
