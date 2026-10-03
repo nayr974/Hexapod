@@ -2184,6 +2184,15 @@ other worker's box; a brief names the box it is for.
   only as a CHECK in the push gate: the gate computes the outgoing paths and
   refuses the docs-only route if any path lies outside those prefixes, and
   the check is driven against a planted `brain/` path before it is trusted.
+  FROM 2026-10-03 THE CHECK IS `tools/union_check.py` (gx10-2, 42248b680 and
+  9fc8a263c, tested by `tests/test_union_check.py`): AST-based, a docs path is
+  a read dependency only where its string is an argument of a read call or
+  part of the `/` expression feeding one, non-Python files listed as MENTIONS
+  under their own heading, the files-scanned count printed before the verdict
+  and exit 2 under `--min-tracked`; its authority is its four-shape test (the
+  one-line grep, the filename grep and the normalised window each shown wrong
+  on the same inputs), not its design. Both boxes and the planning session use
+  it for the docs-only route; the hand greps below are history.
   The "names any of those paths" grep is for a docs path inside an `open(`,
   `Path(` or `read_text(` CALL, a dependency, never a citation in prose: 71
   tracked tests and tools cite CLAUDE.md in docstrings, so the check as first
