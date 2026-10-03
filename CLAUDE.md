@@ -1456,6 +1456,16 @@ other worker's box; a brief names the box it is for.
   by degeneracy; the kind is telemetry by ruling. A closed vocabulary's rule
   carries two clauses, raw agreement and agreement given an informative first
   answer, each with its threshold, written before the run (gx10-2, 2026-10-03).
+- A PER-HOUR RATE OF AN EVENT A DETECTOR LOOP PRODUCES IS A RATE OF THE LOOP:
+  the "~100 attentive flips per present hour" written into rows.py:107,
+  bid.py:19 and moment.py:30 as a design constant was measured in a two-hour
+  window carrying 101 `person.enter` rows (the re-admission loop, 133 A.2); a
+  quiet present hour with 6 enters gave 15 flips, and per ENTER the two
+  windows agree (2.09 against 2.50) across a 17x difference in enter rate
+  (gx10-1, 2026-10-03, by `git log -S` showing no change to the writer). A
+  rate is normalised by the event that produces it before it is compared or
+  built on, and every number built on the loop's figure falls when the loop
+  is fixed; the second scene hour is read per enter.
 - A set of rows is grouped by its identity column before it is read
   as a series; a number that changes because the next row belongs to
   a different thing is not a number that changed. On 2026-09-18 a
