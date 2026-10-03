@@ -628,6 +628,12 @@ other worker's box; a brief names the box it is for.
   applied it with his authority; it was the planning session's ruling, which
   carries its own weight and no more. His word arrives in RYAN-DECISIONS
   quoted, or in a worker's own session, never through an author field. And
+  the receipt's instruments are TRACKED: the box census lived at
+  `~/bench-archive/130/box-census.sh` and inlined in `receipt.sh`, unversioned
+  and duplicated, which is how it carried a blind matcher and a missing gate;
+  it becomes `tools/box_census.sh` with a test over every invocation form,
+  and `receipt.sh` calls the tracked file (ruled 2026-10-03, the small tools
+  landing with the 600 s clause). And
   the receipt census matches `pytest` at argv[0] or argv[1] and so cannot see
   `python -m pytest` (argv[2]); it gains that form, and a census runs before
   EVERY gate including test-clock (a ten-test file run executed undetected
