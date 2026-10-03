@@ -140,6 +140,44 @@ record), no code change and no restart, so the flap and the join become
 measurable from tomorrow. The join is signed: the nearest FOLLOWING
 `person.enter` on `id:Ryan` per down-edge.
 
+## Part C's reading (2026-10-03 01:35Z; results 133 Part C, gx10-1's agent)
+
+The void pair was not mislabelled: `write_keyframe` has one call site
+(`sev.py:3606`, inside `if scored["emitted"]`), and an empty room emits
+nothing (622 `sev_call` over the empty window, all `emitted` NULL), so the
+07:09Z harvest could only have been the 06:43Z presence; the 19-of-20 identity
+was ACROSS the halves (the same files copied twice), never within one. The
+camera never froze (101,340 frames, `camera_frozen_s` max 0.139). The true
+empty half is 15 frames (01-15, strictly before his 01:21:03.256Z return;
+16-20 are VOID as empty and kept as `arrival_16..20`, a present sample); the
+missing five take ten minutes of his next absence. Frames differ decisively
+across halves (75 pairs, 0 identical, MAD ~12 empty against ~56 present, a
+distributional separation, not a per-frame threshold).
+
+**THE FAULT IS A FALSE ZERO, NOT A FALSE ONE.** Over 2 h 06 m empty the
+detector claimed a person zero times on every instrument with a liveness
+control (n_present 0 on 11 of 11 with `updated_at` advancing, 158 real model
+calls answering none). On his return it tracked him in 9.2 s and dropped him
+twice in four minutes (roster 0 at 01:22:12Z and 01:24:40Z while `turns`
+corroborates him speaking): 2 of 9 samples false-zero. RULED for Part B: the
+fail-closed confirmation is on the CAMERA read (`people_in_frame`), not the
+roster; its own miss rate on the with-person frames was 2 of 40 answers (one
+byte-identical pair, consistently wrong on one frame), so the cost is a
+missed greeting about one time in twenty; fail-closed stands with that cost
+recorded and READ on the robot, and if the miss rate on real wakes exceeds
+one in ten the confirmation takes a second read before refusing. The roster's
+false zero is the presence WAKE's problem (no wake, no greeting) and joins A.2
+with the enter loop (7 enters and no leave in his first minutes back).
+
+**The object churn is the robot's own head**, not phantoms: 0 of 1,168
+`object.enter` carry the label person; 12.81 enters a minute while the head
+moved against 0.22 at rest (a prediction stated before it was tested), the
+lighting alternative weaker (59 percent nowhere near a lighting-change row).
+A perception finding for the open list (object tracking under ego-motion).
+Corrections to this brief's citations: `KEYFRAME_KEEP_S` is at `sev.py:409`
+and the prune at `:2128-2134`, not `:2096-2102`, and retention is event-bound,
+not wall-clock (CLAUDE.md).
+
 ## Part B: the design, built in a worktree, landed in its own restart
 
 The rule to implement, scoped by Part A's mechanism: a presence wake runs the

@@ -1898,6 +1898,21 @@ other worker's box; a brief names the box it is for.
   rows as the absence of presence; a transition is not a state, the
   `runs` rule). A zero from a JSON accessor is checked with
   `json_type(json,'$.field')` in the same query.
+  And `state.ts` IS NOT A ROW'S AS-OF: `room_now`'s `ts` read 2026-09-06, 27
+  days stale, while `updated_at` tracked to the second, and 151 of 289 state
+  rows (counted by prefix) are more than a day behind on `ts`; a window
+  bounded on `state.ts` selects nothing and reads as absence (task 133 Part
+  C, gx10-1, 2026-10-03). And a decline that writes no row is an outcome no
+  reader can find: `sev.py:2661-2667` writes `filtered_absent` for the
+  motion decline under a comment saying exactly that, and `:2673-2684` takes
+  the same decision for the low-fire trigger and returns without one, so
+  `sev_call` stopped dead at 00:45:02Z and 36 minutes of SEV decisions left
+  no row; a named perception fix. And `KEYFRAME_KEEP_S`'s prune runs only
+  inside `write_keyframe`, so the keyframe store's retention is "30 minutes
+  before the last EMIT" and freezes when emits stop (44 files, the newest
+  2 h 26 m old, all past the bound); an empty room emits nothing and so
+  produces no keyframes at all, which is why the "empty-room" half of
+  2026-10-02 could never have existed.
   And the FIRST move on any unfamiliar surface is its key list, before any
   field's value is asserted: `sorted(d)` for a JSON surface, the census for
   a store field, `json_type` for a path. On 2026-09-28 one session read four
