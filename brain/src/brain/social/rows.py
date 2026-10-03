@@ -178,6 +178,15 @@ OPENNESS_STATES: tuple[str, ...] = (
 #: boot. One row and not five, because the five are read together on every
 #: decision and a reader that had to join them could see a focus from one tick
 #: beside an openness from another.
+#: `social.pressure_ceiling`: written when the pressure dict's SAFETY ceiling fires
+#: (task 139.2b). Counts and ages, never a want's key: the keys are slugs but there are a
+#: thousand of them and a row that listed them would be a census wearing a warning's name.
+#: It exists because 139.2's silent 32-cap starved 85 % of gx10-1's wants and nothing said
+#: so; a bound that acts without a row is the same fault in a larger size.
+PRESSURE_CEILING = "social.pressure_ceiling"
+PRESSURE_CEILING_KEYS = frozenset({"event", "ts", "size", "oldest_age_s", "dropped",
+                                   "stale"})
+
 MOMENT_STATE = "social.moment"
 MOMENT_KEYS = frozenset({
     "event", "ts", "openness", "openness_since_s", "focus", "policy",
@@ -347,9 +356,23 @@ ACT = "social.act"
 #: remark that `bid` did not compose, so two writers produce this shape and a declared
 #: set is what stops them drifting -- `test_social_answer.py` holds `act_row`'s own
 #: output equal to it.
+#: `delivered` comes from the QUEUED COUNT of `broadcast_robot`, never from the fact that
+#: the act was decided: a robot with no client takes every decision and reaches nobody, and
+#: an outcome scored on such an act would be scoring the brain's own intention (plan C2).
+#:
+#: **DEFINED ONCE, and it was defined TWICE until 139.2b.** The second copy sat 60 lines
+#: below with the same contents, so nothing was broken and the two could not diverge
+#: visibly -- but the LAST assignment wins in Python, so the documented declaration here
+#: was the dead branch and an edit to it would have vanished silently. Worse than a pair
+#: that disagrees at runtime, which at least shows. `test_row_shapes.py` now parses this
+#: module and every other and refuses a module-level constant assigned twice.
 ACT_KEYS = frozenset({
     "event", "ts", "kind", "rung", "who", "why", "opening", "delivered", "clients",
-    "openness", "f", "parts", "render",
+    "openness", "f",
+    #: D3: what the act was COMPOSED of (frame types, never their contents) and whether
+    #: any part of it is a stand-in. Present on every act row from task 136 on, `[]` and
+    #: None at rungs 0 and 1, because a field that appears later is a parser surprise.
+    "parts", "render",
 })
 RUNG_GLANCE = 0
 RUNG_EMOTION = 1
@@ -404,20 +427,6 @@ SFX_FACE_LOCK = "face_lock"
 #: the body already owns (`SurprisedImpulseVoice`), and an INITIATION that looks
 #: like a startle would read as the robot being alarmed by its own idea.
 RUNG3_FORBIDDEN_TAG = "surprised"
-#: `delivered` comes from the QUEUED COUNT of `broadcast_robot`, never from the
-#: fact that the act was decided: a robot with no client takes every decision
-#: and reaches nobody, and an outcome scored on such an act would be scoring the
-#: brain's own intention (plan C2).
-ACT_KEYS = frozenset({
-    "event", "ts", "kind", "rung", "who", "why", "opening", "delivered",
-    "clients", "openness", "f",
-    #: D3: what the act was COMPOSED of (frame types, never their contents) and
-    #: whether any part of it is a stand-in. Present on every act row from task
-    #: 136 on, `[]` and None at rungs 0 and 1, because a field that appears later
-    #: is a parser surprise.
-    "parts", "render",
-})
-
 #: `social.outcome`: scored ONLY on delivered acts, and on the LEVEL rather than
 #: the edge -- a held gaze reads positive for as long as it is held, where an
 #: edge would score the instant and miss the behaviour (plan C2's mutant).
@@ -530,6 +539,8 @@ __all__ = [
     "MOMENT_FOCUS_KEYS",
     "MOMENT_KEYS",
     "MOMENT_OPTIONAL_KEYS",
+    "PRESSURE_CEILING",
+    "PRESSURE_CEILING_KEYS",
     "MOMENT_STATE",
     "OPENING",
     "OPENING_ACTIVITY_CHANGE",
