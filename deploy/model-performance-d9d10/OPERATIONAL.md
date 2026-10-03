@@ -349,6 +349,14 @@ default run of the harness itself with both records' sha256 asserted across
 it. That test file and `tests/deploy/test_d9d10_pins.py` both run inside `make
 test`, so this directory is no longer collected by nothing.
 
+**`record_gate.py` IS PINNED, and the pinned set is SIX from 2026-10-03** (see
+this package's README for the list and the reasoning). `check_live.py` imports
+it, so a pin covering only `check_live.py` would cover the shell and not the
+substance -- and the substance is the redactor, the one component here whose
+failure prints Ryan's words. It remains outside the operational path:
+`live_plan.py` and `boot_actor.py` do not import it, so nothing on the owner's
+boot or rollback route reaches it.
+
 **This re-dates one sentence above.** The note on gx10-2's stale fixture plan
 says that file's "only appearance anywhere is as a `write_text(...)` target in
 `check_live.py` (the second of the two report writes)". That was true when it

@@ -63,17 +63,31 @@ above because they were true when written:
   count quoted without the run that produced it is worth nothing, which is the
   whole reason the files became records.
 
-**A SIXTH FILE NOW SITS IN THIS DIRECTORY AND IS NOT PINNED.** The comparison,
+**A SIXTH FILE NOW SITS IN THIS DIRECTORY, AND IT IS PINNED.** The comparison,
 the redaction and the stamp live in `record_gate.py`, which `check_live.py`
-imports, and the pinned set is still the five files named above. So
-`check_live.py`'s pin no longer covers all of the behaviour it runs. That is a
-deliberate limit of this change and not an oversight -- which files are pinned
-is a decision for the package's owner, and `tests/deploy/test_d9d10_pins.py`
-writes the set down for exactly that reason -- but it is a gap, and either
-pinning the sixth file or folding it back into `check_live.py` is a named
-follow-up. `record_gate.py` is not an operational dependency: `live_plan.py`
-and `boot_actor.py` do not import it, and nothing transferred for owner
-qualification needs it. It is covered by `tests/deploy/test_d9d10_records.py`
+imports. **The pinned set is therefore SIX, not the five named above, from
+2026-10-03**, and the transfer list above grows by that file: `live_plan.py`,
+`boot_actor.py`, `check_live.py`, `record_gate.py`, `OPERATIONAL.md` and this
+README.
+
+The reason is the one that decided it: **a pin that covers the importer and not
+the imported covers the shell and not the substance**, and the substance here is
+the **redactor** -- the one component in this package whose failure prints
+Ryan's words into a report. A package verifiable except for its redactor is not
+verified where it matters, which is the whole purpose the pins serve for a
+transferred package. Pinning was ruled by this tooling's owner; the agent that
+added the file recorded the gap and declined to move the pinned set itself,
+because which files are pinned is a decision and not a detail, and
+`tests/deploy/test_d9d10_pins.py` writes that set down for exactly that reason.
+Its `PINNED` constant carries the sixth entry, and its seen-to-fail assertion
+(`len(PINNED) == 6`) is what notices a file leaving the set entirely -- invisible
+to every other check in that file, because both manifests would still agree with
+each other and with disk.
+
+`record_gate.py` is still **not an operational dependency**: `live_plan.py` and
+`boot_actor.py` do not import it, so nothing on the owner's boot or rollback path
+touches it. It is behaviour of the author-test harness, pinned because that
+harness's report is read, and covered by `tests/deploy/test_d9d10_records.py`
 inside `make test`.
 
 ## Historical staging proposal — superseded, evidence retained

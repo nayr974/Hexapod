@@ -27,7 +27,9 @@ with each other and with disk, and the pin would simply have stopped covering a
 file. Which files are pinned is a decision, not a detail, and it is the five
 below. Neither README.md nor OPERATIONAL.md states the set, so there is no
 in-tree source to derive it from; if one is added, this constant should be read
-from it instead.
+from it instead. (README.md's 2026-10-03 note NAMES the sixth file and says it
+is pinned, but it does not state the set as a list a test could parse, so the
+constant stays the written-down thing.)
 
 NOTHING HERE TOUCHES THE BOX. It reads five repo files and two manifests.
 """
@@ -47,7 +49,19 @@ FINAL = PINS / "final-hashes.json"
 
 #: The pinned set, in the manifests' own order. See the docstring for why this
 #: one list is written down while every digest is derived.
-PINNED = ("live_plan.py", "boot_actor.py", "check_live.py",
+#:
+#: SIX SINCE 2026-10-03, and the sixth is the reason this list is written down.
+#: `record_gate.py` is what `check_live.py` imports to compare its two
+#: `immutable-live-*.json` records -- and to WITHHOLD environment values while
+#: naming the keys that moved. A pin that covered the importer and not the
+#: imported would cover the shell and not the substance, and the substance here
+#: is the REDACTOR: the one component in this package whose failure prints
+#: Ryan's words. A transferred package verifiable except for its redactor is not
+#: verified where it matters. Ruled by the tooling's owner, who owns that
+#: decision; the agent that added the file declared the gap and did not take it.
+#: It sits after `check_live.py` because that is what imports it: code first,
+#: then the two documents.
+PINNED = ("live_plan.py", "boot_actor.py", "check_live.py", "record_gate.py",
           "OPERATIONAL.md", "README.md")
 
 #: `sha256sum`'s own output format: digest, TWO spaces, name. A single space is
@@ -158,7 +172,7 @@ def test_a_file_dropped_from_the_pin_would_be_caught():
     file leaving the pinned set entirely -- which is invisible to every check
     above, because the manifests would still agree with each other and with
     disk."""
-    assert len(PINNED) == 5
+    assert len(PINNED) == 6
     assert set(read_final()["frozen"]) == set(PINNED)
     assert {name for name, _ in read_sums()} == set(PINNED)
 
