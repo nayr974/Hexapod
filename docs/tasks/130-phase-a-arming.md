@@ -191,7 +191,18 @@ after it, so a change in the robot's behaviour has one cause.
    Recorded at each replay child's start beside its outcome and its NVRM
    count across the next arms; a floor is written on it only once it is shown
    to move with the outcome. The engine fix is PARTIAL (one 4-line event at
-   00:01Z after six clean arms).
+   00:01Z after six clean arms). **Early negative (2026-10-03 00:29Z):** the sum read
+   84,039 MiB just after the FAILING arm and 84,039 MiB just after the
+   PASSING arm twenty minutes later on the same tree; both readings were
+   taken after the arms, not at the children's start, so this does not kill
+   the candidate, but it is the first evidence and unfavourable. The sum moves
+   on the hour scale with load (73,181 -> 82,535 MiB as the KV cache filled)
+   and may not move on the seconds scale of a context acquisition; read (3)
+   keeps it but does not lead with it, takes the reading AT the child's start,
+   and its honest possible outcome is "no pre-spawn predictor exists on this
+   platform", in which case the trigger's remedy is named as a tolerance and
+   not disguised. Tally: 7 of 8 arms since the cutover passed; the one failure
+   is bracketed by passes on the identical tree.
 5. Then results 118 **8.5** (`samples_out`) and **8.11** (the deferred tap
    tone, body 0.8.7), in that order, as already queued.
 
