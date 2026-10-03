@@ -918,3 +918,32 @@ The operational half of this -- what a reader of the d9d10 tooling must not do w
 these numbers -- is being recorded in `deploy/model-performance-d9d10/OPERATIONAL.md`
 by the agent working there. This subsection is the results-side half and states only
 what the records contain and why they stand; it does not restate the operational rule.
+
+**AND BOTH RECORDS CARRY CONTAINER ENVIRONMENT, audited 2026-10-03 and clean.**
+A committed file holding a container's `Env` is worth answering before someone
+wonders, so: `.payload.Env`, **10 entries in each**, audited **by name, with no value
+printed** — the names are `VLLM_PLE_CPU_OFFLOAD`, `VLLM_PLE_PACKED_TABLE_DIR`,
+`VLLM_PLE_OFFLOAD_STEP_TIMEOUT`, `VLLM_MTP_DRAFT_VOCAB`, `HF_HOME`,
+`VLLM_USE_V2_MODEL_RUNNER`, `VLLM_HOST_IP`, `GLOO_SOCKET_IFNAME`, `HF_HUB_OFFLINE`
+and `TRANSFORMERS_OFFLINE`. All vLLM/HF configuration. **No name matches a credential
+pattern** (`TOKEN|SECRET|KEY|PASSWORD|CRED|AUTH|BEARER|SESSION|COOKIE|SALT|PRIVATE`)
+and **no value has an opaque high-entropy shape**; the values are four flags, one
+numeric, three absolute paths (longest 73 chars, `VLLM_PLE_PACKED_TABLE_DIR`) and two
+short identifiers. The two that could have been host-identifying are not: **matched,
+not printed**, `VLLM_HOST_IP` is loopback and `GLOO_SOCKET_IFNAME` is the loopback
+interface, and no value carries a `192.168.`/`10.`/`172.` prefix. **No exposure.**
+
+**And the ordering question has a better answer than the one it looks like it has.**
+It would be natural to say these records predate `live_plan.py`'s refusal to copy
+`Config.Env` (`live_plan.py:6`: "Unknown env changes are refused, never printed. Full
+`Config.Env` is neither serialized nor replayed") and to rest the audit on that. The
+chronology does half-support it — the plan's `captured_utc` is `2026-09-22T06:31:58Z`
+and `payload['Env'] = overrides` (`live_plan.py:209`) was committed in `33ad5b31` at
+`2026-09-22T06:59:24Z`, **27 m 26 s later**. But the chronology is not the evidence and
+does not need to be: **the records contain no image-level environment at all.** Neither
+carries `PATH`, `HOSTNAME`, `LD_LIBRARY_PATH`, `LANG`, `HOME`, `CUDA_VERSION` or any
+`NVIDIA_*` — every one of which a serialized `Config.Env` for a vLLM CUDA image would
+certainly hold. So the ten entries are the DECLARED OVERRIDE SET, which is exactly what
+that refusal permits to be written, and whatever code ran at 06:31:58Z was already
+writing only overrides. The question "did this leak something" is answered by what the
+file contains, not by which side of a commit it fell on.
