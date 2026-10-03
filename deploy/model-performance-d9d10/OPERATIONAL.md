@@ -242,6 +242,32 @@ one-box assumptions were baked into it, both now parameters:
   report now goes to `bench/model-performance-d9d10/<hostname>/`; gx10-2's
   directory is read for the MTP0 baseline argv and never written.
 
+**gx10-2's committed fixture plan is STALE as well as foreign, and is DELIBERATELY
+LEFT THAT WAY.** `bench/model-performance-d9d10/gx10-2/immutable-live-fixture-plan.json`
+carries `--max-num-seqs 8` and `--max-num-batched-tokens 8192`. That is output of
+the D9/D10 code path **deleted** from `live_plan.py::proposed_args` on 2026-10-02 --
+a profile that **never served**, for the reason the dated correction at the top of
+this file gives: its candidate is recorded "created, Running=false, no start event"
+and the live engine has always been at `--max-num-seqs 4`. Re-running the harness
+rewrites those two tokens to `4` and `2048`, which is precisely why it no longer
+writes into that directory: **a record edited to satisfy a present assertion stops
+being a record.** The file keeps its 2026-09 content, and this note is its
+correction. Read it as a record of what that code path once emitted, never as a
+description of what the tooling proposes today.
+
+This note is placed here, in the document a reader of the harness opens, rather
+than beside a citation of that file -- **it is cited nowhere in the tree.** Its only
+appearance anywhere is as a `write_text(...)` target in `check_live.py` (the second
+of the two report writes, after the one for the case list). **Mind the filenames,
+because this is where citations into this package go wrong:**
+`immutable-live-fixture-plan.json` (the fabricated plan; stale; cited nowhere) is a
+**different file** from `immutable-live-checks.json` (the case list, which this
+document cites above for the nine-output generation evidence, and which the
+`PASS-WITH-1-NOT-RUN` above qualifies), and both differ again from the plain
+`checks.json` sitting beside them. The same directory also holds
+`mtp0-baseline.txt`, `mtp0-d9d10.txt`, `delta.txt` and `default.txt`. Cite by full
+path, and read the path before citing it.
+
 **On gx10-1 the generation evidence cannot be reproduced at all**, and that is a
 fact about the checkouts rather than the harness: this box holds the five
 generator scripts but none of the nine pristine originals and no `ple_offload/`
