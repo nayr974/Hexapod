@@ -77,6 +77,22 @@ other worker's box; a brief names the box it is for.
 
 ## Rules for the GX10 session
 
+- REPORT ONCE, AT DONE (Ryan, 2026-10-03 21:3xZ: "why are there so many back
+  and forth reports between you and the boxes? shouldn't the boxes handle the
+  assignments and simply report back when done?"). A worker decides every
+  engineering choice inside its brief as the owner (which clock, which
+  fixture, where a constant lives, how a test is shaped) and records the
+  choice and its reason in the results file, not in a message. It messages
+  the planning session mid-task only for: a cross-box ordering (a receipt
+  start or done, a hold), a choice that is Ryan's to make, a stop (a red, a
+  crossing, a blocked step). Interim progress, self-corrections of its own
+  instruments and findings that change nothing outside the brief go in the
+  results file and are read there. The planning session does not acknowledge
+  messages and records outcomes and rulings in the handoff, not exchanges;
+  the night of 2026-10-02/03 ran about 150 messages for a dozen rulings, and
+  the earlier "message on every finished part" and record-first rules are
+  read under this one.
+
 - Nothing from the current RRRobot launch scripts is inherited without a
   re-test on this box. That includes `VLLM_USE_DEEP_GEMM=0`, the MTP config
   patch, ONNX Runtime pinned to CPU, the Fish KV pin, and sequential engine
