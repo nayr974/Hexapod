@@ -2370,6 +2370,17 @@ other worker's box; a brief names the box it is for.
   reviewed engine change on its next run (the argv-sweep rule: the committed
   file is the one that runs). Until that commit lands,
   `deploy/qwen38-mia-recreate.sh` is not run.
+- AN ABSENCE CHECK CANNOT TELL "REMOVED" FROM "NEVER THERE": on 2026-10-03 a
+  receipt derived from a template by `sed` substitutions silently changed
+  nothing (the template had been saved from a different receipt and neither
+  string was present), run 1 gated a worktree landed two hours earlier and run
+  2 the right tree under the wrong title, and the author's own check printed
+  `stale sevdoc refs: 0` and read it as clean because the string had never
+  been in the file; caught by reading the receipt's own first lines, where
+  `worktree HEAD` did not match the commit just rebased (gx10-1, the
+  playedseam receipt). A derived script is checked by LISTING what it will
+  emit and act on (`grep -oE "[A-Z]+ RECEIPT[: ]"`, every `hexapod-*` path)
+  against what was intended, never by asserting a string is absent.
 - A CHECKER'S VERDICT IS WORTH NOTHING UNTIL ITS COUNT AGREES WITH WHAT YOU
   ALREADY KNOW IS THERE: on 2026-10-03 a heredoc compiler reported "heredocs
   found: 1, compiles OK" over files holding two (a non-greedy regex matched
