@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The four-clause quiet gate for gx10-1, standalone and reusable.
+"""The five-clause quiet gate for gx10-1, standalone and reusable.
 
-WHAT IT DOES AND DOES NOT DO. It reads four clauses in ONE call and prints
+WHAT IT DOES AND DOES NOT DO. It reads five clauses in ONE call and prints
 them, then exits 0 on OPEN and NON-ZERO on SHUT. It restarts nothing, stops
 nothing, and writes nothing: the store is opened read-only
 (`sqlite3.connect("file:...?mode=ro", uri=True)`) and the only other I/O is
@@ -23,7 +23,7 @@ that imports the writer, builds the fixture rows by CALLING it, and proves the
 spellings still agree. THE TESTS IMPORT THE WRITER; THE TOOL DOES NOT. Nothing
 under `brain/` may become an import of this file.
 
-=============================== THE FOUR CLAUSES ===============================
+=============================== THE FIVE CLAUSES ===============================
 
 CLAUSE 1 -- no non-terminal run in the window.
     `runs` holds ONE ROW PER STATE TRANSITION (`brain/src/brain/store/schema.sql:24`,
@@ -163,6 +163,93 @@ CLAUSE 4 -- STT and TTS ANSWERING, one request each, in the same call.
     Read-only GETs at gx10-2's endpoints are the whole of this gate's contact
     with that box; nothing else touches it.
 
+CLAUSE 5 -- 600 s of Ryan's own quiet since his last turn.
+    A gated restart waits on a longer quiet than a bench unit does, because the
+    cost it imposes on him is larger: a bench unit dropped for his turn costs
+    five rows and re-runs after a 120 s settle, while a brain restart mutes the
+    robot for minutes and re-warms the prefix (CLAUDE.md, the 600 s paragraph).
+    Until this clause existed the number was a thing a WORKER REMEMBERED, and
+    on 2026-10-01 23:06:50Z a perception restart was taken 577.8 s after his
+    last turn with the four-clause gate reading OPEN -- because clause 1 asks
+    about runs in flight and nothing at all asked about his quiet.
+
+    WHERE THE 600 COMES FROM. It is not a round number chosen for being round,
+    and it is NOT a figure of Ryan's: his only recorded words on it are a
+    DECLINING of it ("go ahead with any resets without waiting for my
+    confirmation", 2026-10-02 01:5xZ, CLAUDE.md), which is what
+    `--courtesy-seconds 0` below exists to express. It is DERIVED from the
+    quantity it must outlast -- the span across a restart in which his words
+    cannot be answered at all, which is the engine's own start-to-serving gap.
+    Measured twice on this box, both times as `docker inspect`'s
+    `State.StartedAt` against the container's own `Application startup
+    complete` line:
+      * 2026-09-23  01:43:07.271874021Z -> 01:53:06.025521514Z  =  598.754 s
+      * 2026-10-02  20:54:59.952887951Z -> 21:04:51.204037161Z  =  591.251 s
+    600 s is the smallest ten-second ceiling that outlasts both. THE MARGIN IS
+    1.246 s on the worse of the two, and that is stated rather than rounded
+    away: this bound sits AT the measured quantity and not comfortably above
+    it, so a slower load makes it too short. That is precisely why it is
+    `--courtesy-seconds`, a knob with a derived default, rather than a literal
+    -- the figure is meant to be RE-MEASURED, not remembered. The same two
+    readings are clause 2's evidence for refusing to bound on the process
+    start: this gap is why `StartedAt` is ~599 s too early.
+
+    WHAT IS MEASURED, AND THE CLOCK TRAPS IT STEPS AROUND.
+      * `SELECT max(ts) FROM turns WHERE role = 'user'`.
+        `brain/src/brain/store/schema.sql:47` carries the column's own CHECK,
+        `role IN ('user', 'assistant', 'system')`, so `'user'` is the writer's
+        spelling and not a guess. NO TURN TEXT IS READ OR PRINTED: the query
+        names `ts` and `role` and nothing else, because `turns.text` is where
+        Ryan's words live.
+      * NOT `state.ts`. Per results 133 Part C `state.ts` is NOT an as-of --
+        `room_now` carries a `ts` 27 days stale while `updated_at` tracks to
+        the second, and 151 of 289 `state` rows are more than a day behind --
+        so no window here is bounded on it.
+      * NOT `brain.log`. It stamps `2026-10-02 22:54:14,328`: a SPACE and a
+        comma, where this column carries a `T` and a `Z`. A bound written with
+        the wrong one silently selects the wrong set and once produced a false
+        "158 ERROR" scare.
+      * `max()` ON A TEXT COLUMN IS LEXICOGRAPHIC, which is only chronological
+        while every row has ONE shape. A space-form stamp sorts BELOW a
+        `T`-form one (0x20 < 0x54), so a single malformed row would make
+        `max(ts)` name an EARLIER turn, the elapsed read LARGER than the truth,
+        and this clause open when it should be shut -- the UNSAFE direction.
+        So the shape of every `role='user'` stamp is COUNTED in the same call
+        (`CLAUSE5_SHAPE_SQL`) and one row that is not 24 characters with `T` at
+        index 11 and a trailing `Z` makes the clause FAILED. Live reading
+        2026-10-03 02:5xZ: 4,162 user turns, 0 malformed, whole scan 11 ms.
+      * NO `ts >=` BOUND IS BUILT HERE, so traps 1-3 cannot apply: the clause
+        reads ONE stamp out and does the arithmetic in Python, against the SAME
+        instant the window bound was built from. The elapsed is printed WITH
+        that instant, because "a duration quoted without its instant is
+        unreadable by anyone else and unverifiable later" (CLAUDE.md: a correct
+        1,598 s read as impossible to a session that had assumed the hour had
+        not rolled; it survived midnight because it was computed in one query
+        with `now()`).
+
+    THE CASES. Each is a different answer, and not one of them is a silent pass:
+      * NO `role='user'` ROW AT ALL -> OPEN. The instrument answered: there is
+        no last turn, so no courtesy is owed. This is NOT "a clause that could
+        not be evaluated", which is the FAILED case -- compare clause 2, where
+        an unreadable serve line is FAILED because the INSTRUMENT failed. The
+        distinction is the one between "I could not find it" and "it is not
+        there" (CLAUDE.md, task 99 G.1).
+      * A STAMP AHEAD OF THIS BOX'S CLOCK -> FAILED. Both the stamp and `now`
+        come from this box, so a negative elapsed is a real disagreement and
+        not a rounding, and it is refused rather than clamped to zero.
+      * `--courtesy-seconds 0` -> OPEN, reading `COURTESY WAIVED (OPERATOR
+        OVERRIDE)`, the same way clause 3 marks an explicit `--tier-a-url`, so
+        that nobody reads a waiver as a measurement. This is how Ryan's own
+        declining of the wait is expressed: at the call site, visible in the
+        receipt, and never by this file quietly forgetting the number.
+    PRINTED AND NOT ACTED ON: the `source` of the latest user turn
+    (`schema.sql:50`, one of 'voice', 'web', 'overheard'). An 'overheard' turn
+    was not addressed to the robot, but whether that should widen or narrow the
+    clause is a design choice and this gate does not make one -- the same
+    treatment `DeadlineExceeded` gets in clause 2. `speaker` is not filtered
+    either: EVERY `role='user'` turn counts, which is the direction that shuts
+    more often.
+
 ============================= THE TIMESTAMP TRAPS ==============================
 
 All four have bitten this project, and the gate carries an instrument for each
@@ -200,7 +287,7 @@ because equal is the instrument, not the answer.
 
 ================================ EXIT STATUS ==================================
 
-  0  GATE OPEN   -- all four clauses OPEN.
+  0  GATE OPEN   -- all five clauses OPEN.
   1  GATE SHUT   -- at least one clause SHUT or FAILED (including a clause
                     that could not be evaluated).
   2  usage, or the gate could not build a bound it trusts.
@@ -254,6 +341,27 @@ DEFAULT_TTS = "http://192.168.200.2:8013"
 DEFAULT_CONTAINER = "qwen38-flash"
 #: The uvicorn/vLLM line that means the routes are being served.
 SERVE_PATTERN = "Application startup complete"
+
+#: `brain/src/brain/store/schema.sql:47`, the `turns.role` CHECK, verbatim.
+TURN_ROLES = ("user", "assistant", "system")
+#: Clause 5 asks about HIS turns. Derived from the tuple above, never retyped.
+RYAN_ROLE = TURN_ROLES[0]
+
+#: CLAUSE 5's DEFAULT, DERIVED -- see the clause's section in the docstring.
+#: The quantity it must outlast is the engine's start-to-serving gap, the span
+#: across a restart in which his words cannot be answered at all. Measured on
+#: this box as `State.StartedAt` against `Application startup complete`:
+#:     2026-09-23  01:43:07.271874021Z -> 01:53:06.025521514Z  =  598.754 s
+#:     2026-10-02  20:54:59.952887951Z -> 21:04:51.204037161Z  =  591.251 s
+#: 600 is the smallest ten-second ceiling above both; the margin on the worse
+#: reading is 1.246 s, which is why this is a default and not a literal.
+COURTESY_SECONDS = 600
+#: The two readings above, kept as data so the derivation is testable and so a
+#: re-measurement replaces a number rather than editing a comment.
+COURTESY_DERIVATION = (
+    ("2026-09-23T01:43:07.271874021Z", "2026-09-23T01:53:06.025521514Z"),
+    ("2026-10-02T20:54:59.952887951Z", "2026-10-02T21:04:51.204037161Z"),
+)
 
 OPEN, SHUT, FAILED = "OPEN", "SHUT", "FAILED"
 
@@ -447,6 +555,118 @@ def clause2(db: sqlite3.Connection, serve: str | None, source: str,
         "sql": CLAUSE2_SQL,
         "sql_params": {"serve": serve},
     }
+
+
+# --------------------------------------------------------------- clause 5
+
+#: ts AND role AND NOTHING ELSE. `turns.text` carries Ryan's words and is never
+#: selected, here or anywhere in this file.
+CLAUSE5_SQL = (
+    "SELECT count(*), max(ts) FROM turns WHERE role = :role"
+)
+
+#: THE SHAPE CONTROL, in the same call. `max()` on a TEXT column is
+#: lexicographic, so it is only chronological while every row has one shape; a
+#: space-form stamp sorts BELOW a `T`-form one and would make `max(ts)` name an
+#: EARLIER turn, the elapsed read LARGER than the truth, and this clause OPEN
+#: when it should be SHUT. `substr(ts, 11, 1)` is 1-based: position 11 is the
+#: `T` in `2026-10-03T01:23:33.020Z`.
+CLAUSE5_SHAPE_SQL = (
+    "SELECT count(*) FROM turns WHERE role = :role AND ("
+    "length(ts) != 24 OR substr(ts, 11, 1) != 'T' OR substr(ts, 24, 1) != 'Z')"
+)
+
+#: A DIAGNOSTIC, never a verdict: which channel his latest turn came in on.
+#: `schema.sql:50` -- 'voice', 'web' or 'overheard'. An enum, not text.
+CLAUSE5_SOURCE_SQL = (
+    "SELECT source FROM turns WHERE role = :role ORDER BY ts DESC, id DESC LIMIT 1"
+)
+
+
+def clause5(db: sqlite3.Connection, at: dt.datetime,
+            courtesy_seconds: int) -> dict[str, Any]:
+    """His 600 s of quiet, measured against the instant the gate was read.
+
+    `at` is the SAME instant clause 1's window bound was built from, so the
+    elapsed and the bound cannot disagree, and it is printed beside the
+    duration: a duration without its instant is unverifiable later.
+    """
+    name = f"{courtesy_seconds} s of Ryan's own quiet since his last turn"
+    params = {"role": RYAN_ROLE}
+    turns, latest = db.execute(CLAUSE5_SQL, params).fetchone()
+    malformed = db.execute(CLAUSE5_SHAPE_SQL, params).fetchone()[0] or 0
+    out: dict[str, Any] = {
+        "name": name,
+        "role": RYAN_ROLE,
+        "courtesy_seconds": courtesy_seconds,
+        "at": _iso_ms(at),
+        "user_turns_all_time": turns,
+        "last_user_turn_ts": latest,
+        "malformed_stamps": malformed,
+        "latest_turn_source": None,
+        "elapsed_seconds": None,
+        "sql": CLAUSE5_SQL,
+        "sql_params": params,
+        "shape_sql": CLAUSE5_SHAPE_SQL,
+    }
+
+    if malformed:
+        out["verdict"] = FAILED
+        out["reading"] = (
+            f"{malformed} of {turns} role='{RYAN_ROLE}' stamps are not the "
+            "store's 24-character T...Z shape, so max(ts) may name an EARLIER "
+            "turn than the latest and this clause would read open when it "
+            "should read shut. No verdict is taken from a column of two shapes."
+        )
+        return out
+
+    if not turns or latest is None:
+        out["verdict"] = OPEN
+        out["reading"] = (
+            f"no role='{RYAN_ROLE}' turn has ever been written, so there is no "
+            "last turn and no courtesy is owed. The instrument ANSWERED; this "
+            "is not a clause that could not be evaluated."
+        )
+        return out
+
+    out["latest_turn_source"] = db.execute(CLAUSE5_SOURCE_SQL, params).fetchone()[0]
+    try:
+        normalised = normalise_store_ts(latest)
+    except ValueError as exc:
+        out["verdict"] = FAILED
+        out["reading"] = f"the latest turn's stamp is unreadable: {exc}"
+        return out
+    out["last_user_turn_ts_normalised"] = normalised
+    elapsed = (at - dt.datetime.fromisoformat(normalised.replace("Z", "+00:00"))
+               ).total_seconds()
+    out["elapsed_seconds"] = elapsed
+
+    if elapsed < 0:
+        out["verdict"] = FAILED
+        out["reading"] = (
+            f"his last turn is stamped {-elapsed:.3f} s AHEAD of this box's "
+            "clock. Both stamps come from this box, so that is a real "
+            "disagreement and not a rounding; it is refused, not clamped."
+        )
+        return out
+
+    if courtesy_seconds == 0:
+        out["verdict"] = OPEN
+        out["reading"] = (
+            f"COURTESY WAIVED (OPERATOR OVERRIDE): --courtesy-seconds 0. "
+            f"His quiet is {elapsed:.1f} s, PRINTED and not waited on."
+        )
+        return out
+
+    short = elapsed < courtesy_seconds
+    out["verdict"] = SHUT if short else OPEN
+    out["reading"] = (
+        f"his quiet is {elapsed:.1f} s, "
+        f"{'UNDER' if short else 'past'} the {courtesy_seconds} s window"
+        + (". A brain restart mutes the robot for longer than he has been "
+           "quiet." if short else "")
+    )
+    return out
 
 
 # ------------------------------------------------------- the engine serve line
@@ -754,17 +974,21 @@ def read_gate(args: argparse.Namespace) -> dict[str, Any]:
             selftests.append(bound_self_test(db, serve, "clause 2 serve bound"))
         c1 = clause1(db, bound)
         c2 = clause2(db, serve, source, note)
+        # `at`, not a second `now()`: the elapsed and the window bound are read
+        # from ONE instant, and that instant is printed with the duration.
+        c5 = clause5(db, at, args.courtesy_seconds)
     finally:
         db.close()
     c3 = clause3(resolve_tier_a(args), args.http_timeout)
     c4 = clause4(args.stt_url, args.tts_url, args.http_timeout)
-    clauses = [c1, c2, c3, c4]
+    clauses = [c1, c2, c3, c4, c5]
     bounds_ok = all(t["passed"] for t in selftests)
     verdict = OPEN if bounds_ok and all(c["verdict"] == OPEN for c in clauses) else SHUT
     return {
         "at": _iso_ms(at),
         "host_window_bound": bound,
         "window_seconds": args.window_seconds,
+        "courtesy_seconds": args.courtesy_seconds,
         "db": args.db,
         "db_mode": "ro",
         "bound_self_tests": selftests,
@@ -780,6 +1004,7 @@ def render(result: dict[str, Any]) -> str:
         f"quiet gate   at {result['at']}  (this box's own clock, UTC)",
         f"  store      {result['db']}  (opened mode=ro)",
         f"  window     {result['window_seconds']} s  ->  ts >= '{result['host_window_bound']}'",
+        f"  courtesy   {result['courtesy_seconds']} s  (clause 5; 0 = waived)",
     ]
     for t in result["bound_self_tests"]:
         lines.append(
@@ -788,7 +1013,7 @@ def render(result: dict[str, Any]) -> str:
             f"column typeof={t['column_typeof']} len={t['column_length']} "
             f"bound len={t['bound_length']}; max(ts)={t['column_max_ts']})"
         )
-    c1, c2, c3, c4 = result["clauses"]
+    c1, c2, c3, c4, c5 = result["clauses"]
     lines += [
         "",
         f"CLAUSE 1  {c1['verdict']:6}  {c1['name']}",
@@ -833,6 +1058,21 @@ def render(result: dict[str, Any]) -> str:
         f"            {c4['tts']['url']} -> {c4['tts']['status']}"
         + ("" if c4["tts"]["answered"] else f" {c4['tts'].get('failure')} NOT ANSWERING"),
         "",
+        f"CLAUSE 5  {c5['verdict']:6}  {c5['name']}",
+        f"            {c5['reading']}",
+        # The duration AND the instant it was measured at, always together.
+        f"            elapsed {c5['elapsed_seconds']} s  "
+        f"(last role='{c5['role']}' turn {c5['last_user_turn_ts']}, "
+        f"read at {c5['at']})",
+        f"            role='{c5['role']}' turns all-time "
+        f"{c5['user_turns_all_time']}, malformed stamps "
+        f"{c5['malformed_stamps']}"
+        + ("   <-- max(ts) IS NOT CHRONOLOGICAL" if c5["malformed_stamps"] else ""),
+        f"            diagnostic (NOT a clause): his latest turn's source is "
+        f"{c5['latest_turn_source']!r}",
+        f"            SQL: {c5['sql']}",
+        f"            params: {c5['sql_params']}",
+        "",
         f"GATE {result['verdict']}   (exit {result['exit']})",
     ]
     return "\n".join(lines)
@@ -841,12 +1081,23 @@ def render(result: dict[str, Any]) -> str:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(
         prog="quiet_gate.py",
-        description="The four-clause quiet gate for gx10-1. Exits non-zero on SHUT.",
+        description="The five-clause quiet gate for gx10-1. Exits non-zero on SHUT.",
     )
     # TRAP 4: REQUIRED, no default, and no empty value.
     p.add_argument("--window-seconds", type=int, required=True,
                    help="clause 1's window, in seconds. REQUIRED; no default, "
                         "because ts >= '' admits every row ever written.")
+    # CLAUSE 5. A DERIVED default, not a round number: see the clause's section
+    # in the docstring for the two start-to-serving measurements it outlasts.
+    # 0 WAIVES it explicitly and says so in the reading, which is how Ryan's own
+    # declining of the wait is expressed at the call site rather than by this
+    # file forgetting the number. No negative value: a courtesy cannot be
+    # subtracted.
+    p.add_argument("--courtesy-seconds", type=int, default=COURTESY_SECONDS,
+                   help="clause 5's window: the quiet owed to Ryan since his "
+                        f"last turn. Default {COURTESY_SECONDS}, DERIVED from "
+                        "the engine's measured start-to-serving gap. 0 waives "
+                        "it and prints OPERATOR OVERRIDE.")
     p.add_argument("--db", default=DEFAULT_DB)
     # NO DEFAULT, deliberately (clause 3): given, it is an OPERATOR OVERRIDE;
     # omitted, the port comes from the engine's own argv, and an argv that
@@ -871,6 +1122,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     args = p.parse_args(argv)
     if args.window_seconds <= 0:
         p.error("--window-seconds must be a positive integer")
+    if args.courtesy_seconds < 0:
+        p.error("--courtesy-seconds must be zero (waived) or a positive integer")
     if args.serve_since is not None:
         try:
             normalise_store_ts(args.serve_since)

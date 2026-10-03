@@ -82,6 +82,7 @@ import datetime as dt
 import http.server
 import importlib.util
 import json
+import re
 import socket
 import sqlite3
 import sys
@@ -134,17 +135,25 @@ GATE = _load_gate()
 
 # --------------------------------------------------------------- argv samples
 #
-# SHAPE captured, UTILISATION pending. The token sequence below was captured, not
-# typed: `docker inspect --format '{"path": {{json .Path}}, "args": {{json .Args}}}'
-# qwen38-flash` on gx10-1, 2026-09-26T12:51:59Z. But `--gpu-memory-utilization` here
-# reads 0.700, which NO engine has served yet: it is the value the PENDING cutover
-# installs. The live engine served 0.753 from 2026-09-23T01:53:06Z and is serving it
-# still, until that cutover happens; the 0.753 -> 0.700 delta is reviewed in
-# deploy/model-performance-d9d10/live_plan.py's proposed_args.
-# This matters only as provenance: the table is a parser fixture, exercised for the
-# --host/--port it carries and for the JSON blob sitting in it as one token. No test
-# below asserts the utilisation value, and the test is a table over these samples,
-# never a call to the live docker, so it passes on a box with no engine.
+# CAPTURED, AND THE CUTOVER HAS HAPPENED. The token sequence below was captured,
+# not typed: `docker inspect --format '{"path": {{json .Path}}, "args": {{json
+# .Args}}}' qwen38-flash` on gx10-1, 2026-09-26T12:51:59Z.
+# `--gpu-memory-utilization 0.700` WAS pending when this table was written -- the
+# live engine served 0.753 from 2026-09-23T01:53:06Z -- and this comment said so
+# in the future tense until 2026-10-03. THE CUTOVER RAN ON 2026-10-02: the engine
+# started at 20:54:59.952887951Z and its routes came up at 21:04:51.204037161Z,
+# and the live container's argv now carries 0.700 (`docker inspect qwen38-flash`,
+# re-read 2026-10-03; 43 argv tokens, `--gpu-memory-utilization` = 0.700). So the
+# table's value is the SERVING value and no longer a proposal, and the
+# 0.753 -> 0.700 delta reviewed in deploy/model-performance-d9d10/live_plan.py is
+# landed. A comment in the future tense about a thing that has happened is a
+# citation that has decayed, which is why this one is now in the indicative.
+# IT CHANGES NOTHING BELOW, and that is the point of recording it here rather
+# than touching the table: this is a PARSER FIXTURE over captured argv samples
+# and NEVER a call to the live docker, exercised for the --host/--port it carries
+# and for the JSON blob sitting in it as one token. No test below asserts the
+# utilisation value, so the file still passes on a box with no engine, and
+# nothing here should be rewritten to ask the box what it is serving.
 
 LIVE_ENGINE_ARGV: list[str] = [
     "vllm", "serve", "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
@@ -169,9 +178,11 @@ LIVE_ENGINE_ARGV: list[str] = [
 #: is reproduced here rather than copied a second time; the length is asserted
 #: because a derivation that silently stopped matching the capture would be a
 #: sample of nothing.
-#: Because it is DERIVED from the list above, it inherits the pending 0.700 too --
-#: the retained container itself ran 0.753. Nothing here reads that token, so the
-#: derivation stays honest about shape, which is all it is a sample of.
+#: Because it is DERIVED from the list above it carries 0.700 too, which is an
+#: ANACHRONISM for this sample and stated as one: the retained container itself
+#: ran 0.753, and it exited before the 2026-10-02 cutover that made 0.700 the
+#: serving value. Nothing here reads that token, so the derivation stays honest
+#: about shape, which is all it is a sample of.
 RETAINED_ENGINE_ARGV: list[str] = [
     t for t in LIVE_ENGINE_ARGV if t not in ("--mm-processor-cache-gb", "0")
 ]
@@ -480,6 +491,20 @@ def run_gate(capsys, argv: list[str]) -> tuple[int, dict | None]:
     return code, payload
 
 
+def run_gate_text(capsys, argv: list[str]) -> tuple[int, str]:
+    """`main(argv)` -> (exit code, everything it PRINTED). The same entry point
+    as `run_gate`; this one keeps the RENDERED block, which `run_gate` discards
+    once it has pulled the JSON out of it. Two helpers rather than one, because
+    `capsys.readouterr()` drains the buffer and a test that called both would
+    read the second as empty -- which is how this file's own clause-5 render
+    test first failed (2026-10-03)."""
+    try:
+        code = int(GATE.main(argv))
+    except SystemExit as exc:
+        code = 2 if exc.code is None else int(exc.code)
+    return code, capsys.readouterr().out
+
+
 def clause(payload: dict | None, number: int) -> dict:
     assert payload is not None, "the gate printed no JSON reading"
     return payload["clauses"][number - 1]
@@ -707,7 +732,7 @@ def test_a_space_separated_serve_bound_is_normalised_to_the_stores_T_shape(
     code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
                                       "--serve-since", "2020-01-01 00:00:00", *all_open])
     assert code == 1, "every ERROR row is after a bound in 2020, so clause 2 is SHUT"
-    assert verdicts(payload) == ["OPEN", "SHUT", "OPEN", "OPEN"]
+    assert verdicts(payload) == ["OPEN", "SHUT", "OPEN", "OPEN", "OPEN"]
     c2 = clause(payload, 2)
     assert c2["serve_line"] == "2020-01-01T00:00:00.000Z"
     assert len(c2["serve_line"]) == 24
@@ -737,7 +762,7 @@ def test_a_second_precision_Z_bound_keeps_its_own_boundary_second(capsys, tmp_pa
     code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
                                       "--serve-since", coarse, *all_open])
     assert code == 1
-    assert verdicts(payload) == ["OPEN", "SHUT", "OPEN", "OPEN"], \
+    assert verdicts(payload) == ["OPEN", "SHUT", "OPEN", "OPEN", "OPEN"], \
         "the SHUT must come from clause 2 alone"
     c2 = clause(payload, 2)
     assert c2["serve_line"] == bounds["serve_before"][:19] + ".000Z"
@@ -791,7 +816,7 @@ def test_clause_1_is_open_when_a_runs_latest_state_is_terminal(capsys, tmp_path,
     code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
                                       "--serve-since", EARLY, *all_open])
     assert code == 0
-    assert verdicts(payload) == ["OPEN"] * 4
+    assert verdicts(payload) == ["OPEN"] * 5
     assert clause(payload, 1)["in_flight"] == 0
     # W1, the shape that shipped: it counts the two non-terminal rows this
     # finished run left behind and would hold the gate shut.
@@ -804,7 +829,7 @@ def test_clause_1_is_shut_when_a_runs_latest_state_is_non_terminal(capsys, tmp_p
     code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
                                       "--serve-since", EARLY, *all_open])
     assert code == 1
-    assert verdicts(payload) == ["SHUT", "OPEN", "OPEN", "OPEN"], \
+    assert verdicts(payload) == ["SHUT", "OPEN", "OPEN", "OPEN", "OPEN"], \
         "the SHUT must come from clause 1 alone"
     c1 = clause(payload, 1)
     assert c1["in_flight"] == 1
@@ -871,7 +896,7 @@ def test_clause_2_is_shut_for_engine_side_errors_since_the_serve_line(
     code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
                                       "--serve-since", bounds["serve_before"], *all_open])
     assert code == 1
-    assert verdicts(payload) == ["OPEN", "SHUT", "OPEN", "OPEN"], \
+    assert verdicts(payload) == ["OPEN", "SHUT", "OPEN", "OPEN", "OPEN"], \
         "the SHUT must come from clause 2 alone"
     c2 = clause(payload, 2)
     assert c2["engine_side_since_serve"] == 3
@@ -1181,7 +1206,7 @@ def test_clause_4_is_shut_when_either_speech_endpoint_does_not_answer(
             "--window-seconds", "900", "--db", str(db), "--serve-since", EARLY,
             "--tier-a-url", tier_a, "--stt-url", stt, "--tts-url", tts])
     assert code == 1
-    assert verdicts(payload) == ["OPEN", "OPEN", "OPEN", "SHUT"], \
+    assert verdicts(payload) == ["OPEN", "OPEN", "OPEN", "SHUT", "OPEN"], \
         "the SHUT must come from clause 4 alone"
     c4 = clause(payload, 4)
     assert c4[dead_side]["answered"] is False
@@ -1398,7 +1423,7 @@ def test_every_docker_call_a_whole_gate_read_makes_is_a_permitted_read(
         "--window-seconds", "900", "--db", str(db),
         "--stt-url", tier_a_ok, "--tts-url", tier_a_ok])
     assert code == 0
-    assert verdicts(payload) == ["OPEN"] * 4
+    assert verdicts(payload) == ["OPEN"] * 5
     assert [call[0] for call in calls] == ["inspect", "logs", "logs", "inspect"], calls
     assert all(GATE.DEFAULT_CONTAINER in call for call in calls), calls
 
@@ -1447,3 +1472,357 @@ def test_the_tool_under_test_is_the_one_beside_this_file():
     wrong environment")."""
     assert Path(GATE.__file__).resolve() == TOOL_PATH.resolve()
     assert Path(GATE.__file__).resolve().parents[1] == Path(__file__).resolve().parents[1]
+
+
+# ================================================= clause 5, Ryan's 600 s quiet
+#
+# THE FAULT THIS CLAUSE EXISTS FOR. On 2026-10-01 23:06:50Z a perception restart
+# was taken 577.8 s after Ryan's last turn with the FOUR-clause gate reading
+# OPEN, because clause 1 asks about runs in flight and nothing asked about his
+# quiet. The 600 s was a number a worker remembered and computed by hand for the
+# message; it is now a clause, which is the difference CLAUDE.md names.
+#
+# EVERY FIXTURE ROW HERE IS WRITTEN BY THE WRITER (`Store.append("turns", ...)`,
+# the same call `brain` makes), so the column set and the `ts` format are the
+# writer's. ONE THING IS HAND-WRITTEN AND NAMED HERE, the third such exception
+# in this file: `turn_ts`, because `brain.store.store.utcnow()` takes no instant
+# and a clause about an ELAPSED cannot be driven without choosing one.
+# `test_the_hand_written_turn_stamp_is_the_writers_own` holds the two together.
+
+
+def turn_ts(when: dt.datetime) -> str:
+    """`brain/src/brain/store/store.py:125-127`'s expression, at a chosen instant."""
+    return (when.astimezone(dt.UTC)
+            .isoformat(timespec="milliseconds").replace("+00:00", "Z"))
+
+
+def _store_with_a_user_turn(path: Path, ago_seconds: float | None,
+                            *, role: str = "user", source: str | None = "voice",
+                            at: dt.datetime | None = None) -> str:
+    """One turn through the writer, then its `ts` moved to `ago_seconds` ago.
+
+    `ago_seconds=None` leaves the writer's own stamp, which is "just now".
+    """
+    _store_open_on_a_finished_run(path)          # clauses 1 and 2 stay OPEN
+    with _open_store(path) as store:
+        store.append("turns",
+                     {"session_id": "fixture-quiet-gate", "role": role,
+                      "turn_seq": 1, "source": source},
+                     writer="test-quiet-gate")
+    if ago_seconds is None:
+        con = sqlite3.connect(path)
+        try:
+            stamp = str(con.execute("SELECT max(ts) FROM turns").fetchone()[0])
+        finally:
+            con.close()
+        return stamp
+    now = at or dt.datetime.now(dt.UTC)
+    stamp = turn_ts(now - dt.timedelta(seconds=ago_seconds))
+    con = sqlite3.connect(path)
+    try:
+        con.execute("UPDATE turns SET ts = ? WHERE role = ?", (stamp, role))
+        con.commit()
+    finally:
+        con.close()
+    return stamp
+
+
+def test_the_hand_written_turn_stamp_is_the_writers_own():
+    """The only hand-written stamp in this file, held against the writer's.
+
+    Not compared instant-to-instant (that flakes on a second boundary): the
+    shape is asserted on both sides, and 24 characters with `T` at index 10, a
+    three-digit fraction and a trailing `Z` is the whole of the contract the
+    clause's `max(ts)` depends on."""
+    from brain.store.store import utcnow as writer_utcnow
+    shape = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$")
+    assert shape.match(writer_utcnow()), writer_utcnow()
+    assert turn_ts(dt.datetime(2026, 1, 2, 3, 4, 5, 678000, tzinfo=dt.UTC)) \
+        == "2026-01-02T03:04:05.678Z"
+    assert shape.match(turn_ts(dt.datetime.now(dt.UTC)))
+    assert len(writer_utcnow()) == len(turn_ts(dt.datetime.now(dt.UTC))) == 24
+
+
+def test_the_role_copied_into_the_gate_is_the_writers_own():
+    """`'user'` is a COPY, like every other name in the tool, so it is compared
+    against the column's own CHECK rather than trusted. The tool must not import
+    the schema; this file does."""
+    schema = (REPO_ROOT / "brain" / "src" / "brain" / "store" / "schema.sql").read_text()
+    assert "role          TEXT NOT NULL CHECK (role IN ('user', 'assistant', 'system'))" \
+        in schema
+    assert GATE.TURN_ROLES == ("user", "assistant", "system")
+    assert GATE.RYAN_ROLE == "user"
+
+
+def test_the_600_is_derived_from_the_gap_it_must_outlast():
+    """A ceiling is derived from the quantity it must outlast, never chosen for
+    being round. The quantity is the engine's start-to-serving gap -- the span
+    across a restart in which his words cannot be answered at all -- and the
+    tool carries both measurements as DATA so the derivation is checkable and a
+    re-measurement replaces a number instead of editing a comment."""
+    gaps = [
+        (dt.datetime.fromisoformat(GATE.normalise_store_ts(serve).replace("Z", "+00:00"))
+         - dt.datetime.fromisoformat(GATE.normalise_store_ts(start).replace("Z", "+00:00"))
+         ).total_seconds()
+        for start, serve in GATE.COURTESY_DERIVATION
+    ]
+    assert len(gaps) == 2
+    assert gaps == pytest.approx([598.753, 591.251], abs=0.002), gaps
+    assert GATE.COURTESY_SECONDS > max(gaps), \
+        "the courtesy window must OUTLAST the span it covers"
+    # And it is the smallest ten-second ceiling that does, which is the whole
+    # claim: a larger round number would not be derived from anything.
+    assert GATE.COURTESY_SECONDS - 10 < max(gaps)
+
+
+def test_clause_5_is_shut_while_he_has_been_quiet_for_less_than_the_window(
+        capsys, tmp_path, all_open):
+    """The 2026-10-01 fault, as a test: 577.8 s of quiet, every other clause
+    OPEN, and the gate must still be SHUT."""
+    db = tmp_path / "runs.db"
+    stamp = _store_with_a_user_turn(db, 577.8)
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--serve-since", EARLY, *all_open])
+    assert code == 1, "a four-clause gate read this OPEN and the restart was taken"
+    assert verdicts(payload) == ["OPEN", "OPEN", "OPEN", "OPEN", "SHUT"]
+    c5 = clause(payload, 5)
+    assert 577.0 < c5["elapsed_seconds"] < 580.0, c5["elapsed_seconds"]
+    assert c5["last_user_turn_ts"] == stamp
+    assert "UNDER" in c5["reading"]
+
+
+def test_clause_5_is_open_once_the_window_has_passed(capsys, tmp_path, all_open):
+    db = tmp_path / "runs.db"
+    _store_with_a_user_turn(db, 601.0)
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--serve-since", EARLY, *all_open])
+    assert code == 0
+    assert verdicts(payload) == ["OPEN"] * 5
+    assert "past the 600 s window" in clause(payload, 5)["reading"]
+
+
+def test_the_boundary_second_is_the_window_being_MET_and_not_exceeded(
+        capsys, tmp_path, all_open):
+    """`elapsed < courtesy` is SHUT, so exactly 600 s is OPEN. Driven from both
+    sides of the same bound with a one-second step, because an off-by-one here
+    is the difference between the clause the rule describes and a clause that
+    waits for ever on a 600 s rule."""
+    seen = {}
+    for ago in (599.0, 600.5):
+        db = tmp_path / f"runs-{ago}.db"
+        _store_with_a_user_turn(db, ago)
+        code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                          "--serve-since", EARLY, *all_open])
+        seen[ago] = (code, clause(payload, 5)["verdict"])
+    assert seen == {599.0: (1, "SHUT"), 600.5: (0, "OPEN")}, seen
+
+
+def test_a_store_with_no_user_turn_is_open_and_says_the_instrument_answered(
+        capsys, tmp_path, all_open):
+    """"I could not find it" and "it is not there" are different answers (task
+    99 G.1). An empty `turns` table is the second: there is no last turn, so no
+    courtesy is owed, and that is a MEASUREMENT and not a clause that passed by
+    failing to evaluate."""
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--serve-since", EARLY, *all_open])
+    assert code == 0
+    c5 = clause(payload, 5)
+    assert c5["verdict"] == "OPEN"
+    assert c5["user_turns_all_time"] == 0
+    assert c5["elapsed_seconds"] is None
+    assert "instrument ANSWERED" in c5["reading"]
+
+
+def test_an_assistant_turn_is_not_his_turn(capsys, tmp_path, all_open):
+    """The robot talking is not Ryan talking. A clause that counted any turn
+    would hold the gate shut on the robot's own voice -- and the robot speaks
+    LAST, so it would never open."""
+    db = tmp_path / "runs.db"
+    _store_with_a_user_turn(db, 1.0, role="assistant")
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--serve-since", EARLY, *all_open])
+    assert code == 0
+    c5 = clause(payload, 5)
+    assert c5["verdict"] == "OPEN"
+    assert c5["user_turns_all_time"] == 0, "an assistant row was counted as his"
+
+
+def test_a_malformed_stamp_makes_the_clause_failed_rather_than_open(
+        capsys, tmp_path, all_open):
+    """THE UNSAFE DIRECTION, driven. `max()` on a TEXT column is lexicographic:
+    a space-form stamp (`2026-10-03 01:23:33.020Z`, `brain.log`'s shape) sorts
+    BELOW a `T`-form one, so a recent turn written that way is NOT the max, the
+    elapsed reads LARGER than the truth, and the clause would read OPEN while he
+    was mid-sentence. The wrong gate's reading is ASSERTED, not described."""
+    db = tmp_path / "runs.db"
+    recent = _store_with_a_user_turn(db, 5.0)
+    # BOTH STAMPS MUST SHARE A DATE, and that is the trap's real condition. The
+    # first version of this test put the old turn 9,000 s back, which crossed
+    # midnight: `2026-10-03 02:08` beat `2026-10-02T23:38` on the DATE, so the
+    # space-form stamp was the max after all and the premise was false. ' ' only
+    # loses to 'T' once everything to the left of them is equal, so the older
+    # turn is placed at the start of the recent turn's own day.
+    same_day = recent[:10]
+    old = f"{same_day}T00:00:00.001Z"
+    con = sqlite3.connect(db)
+    try:
+        # the OLD turn keeps the store's shape; the RECENT one gets brain.log's
+        con.execute("UPDATE turns SET ts = ? WHERE role = 'user'", (recent.replace("T", " "),))
+        con.execute(
+            "INSERT INTO turns (ts, writer, session_id, role) VALUES (?, ?, ?, 'user')",
+            (old, "test-quiet-gate", "fixture-quiet-gate"))
+        con.commit()
+        # W4, the wrong gate: trust max(ts). It names the OLD turn, so a gate
+        # without the shape control reads most of a day of quiet and opens.
+        wrong = str(con.execute("SELECT max(ts) FROM turns WHERE role='user'").fetchone()[0])
+    finally:
+        con.close()
+    assert wrong == old, "the premise: the space-form stamp is not the max"
+    assert wrong[:10] == recent[:10], "the premise: one date, so T vs ' ' decides"
+
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--serve-since", EARLY, *all_open])
+    assert code == 1
+    c5 = clause(payload, 5)
+    assert c5["verdict"] == "FAILED", "a column of two shapes produced a verdict"
+    assert c5["malformed_stamps"] == 1
+    assert "EARLIER" in c5["reading"]
+
+
+def test_a_turn_stamped_ahead_of_this_boxs_clock_is_refused_not_clamped(
+        capsys, tmp_path, all_open):
+    """Both stamps come from this box, so a negative elapsed is a real
+    disagreement. Clamping it to zero would read SHUT for ever; calling it OPEN
+    would be the clock deciding. It is FAILED, with the figure."""
+    db = tmp_path / "runs.db"
+    _store_with_a_user_turn(db, -300.0)
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--serve-since", EARLY, *all_open])
+    assert code == 1
+    c5 = clause(payload, 5)
+    assert c5["verdict"] == "FAILED"
+    assert c5["elapsed_seconds"] < 0
+    assert "AHEAD of this box's clock" in c5["reading"]
+
+
+def test_zero_waives_the_courtesy_and_says_so_in_the_reading(
+        capsys, tmp_path, all_open):
+    """Ryan declined the wait ("go ahead with any resets without waiting for my
+    confirmation", 2026-10-02 01:5xZ). The declining is expressed AT THE CALL
+    SITE and marked OPERATOR OVERRIDE in the reading, the same way clause 3
+    marks an explicit `--tier-a-url`, so a waiver is never read as a
+    measurement -- and the elapsed is still PRINTED, which is what CLAUDE.md
+    asks for."""
+    db = tmp_path / "runs.db"
+    _store_with_a_user_turn(db, 12.0)
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--courtesy-seconds", "0",
+                                      "--serve-since", EARLY, *all_open])
+    assert code == 0
+    c5 = clause(payload, 5)
+    assert c5["verdict"] == "OPEN"
+    assert "COURTESY WAIVED (OPERATOR OVERRIDE)" in c5["reading"]
+    assert 11.0 < c5["elapsed_seconds"] < 15.0, "the figure is printed, not dropped"
+
+
+def test_a_negative_courtesy_is_a_usage_error(capsys, tmp_path, all_open):
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--courtesy-seconds", "-1",
+                                      "--serve-since", EARLY, *all_open])
+    assert code == 2
+    assert payload is None, "a usage error produces no verdict at all"
+
+
+def test_clause_5_uses_the_same_instant_as_the_window_bound(
+        capsys, tmp_path, all_open):
+    """ONE `now()` per gate read. Two would let the window bound and the elapsed
+    disagree, and a duration computed from a second clock reading is the fault
+    that made a correct 1,598 s read as impossible (CLAUDE.md, 2026-10-02
+    00:04Z). The instant is also printed beside the duration."""
+    db = tmp_path / "runs.db"
+    _store_with_a_user_turn(db, 1200.0)
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--serve-since", EARLY, *all_open])
+    assert code == 0
+    c5 = clause(payload, 5)
+    assert c5["at"] == payload["at"]
+    bound = dt.datetime.fromisoformat(payload["host_window_bound"].replace("Z", "+00:00"))
+    at = dt.datetime.fromisoformat(payload["at"].replace("Z", "+00:00"))
+    assert (at - bound).total_seconds() == payload["window_seconds"]
+
+
+def test_the_rendered_reading_prints_the_duration_with_its_instant(
+        capsys, tmp_path, all_open):
+    """"A duration quoted without its instant is unreadable by anyone else and
+    unverifiable later." So the printed block carries both, and the step line
+    that quotes the gate can copy them together."""
+    db = tmp_path / "runs.db"
+    stamp = _store_with_a_user_turn(db, 1500.0)
+    code, out = run_gate_text(capsys, ["--window-seconds", "900", "--db", str(db),
+                                       "--serve-since", EARLY, *all_open])
+    assert code == 0
+    assert "CLAUSE 5" in out
+    assert stamp in out, "the turn's own stamp"
+    assert "read at " in out
+    assert "elapsed " in out
+
+
+def test_no_turn_text_is_selected_anywhere_in_the_gate():
+    """`turns.text` carries Ryan's words. The gate names `ts` and `role` and
+    nothing else, and that is asserted over the SOURCE rather than trusted: a
+    clause that grew a `SELECT *` would leak a transcript into every receipt and
+    every `docs/results` page that pasted one."""
+    source = TOOL_PATH.read_text()
+    # Over the SQL LITERALS, via the AST, and not over the file as text: a bare
+    # `", text" not in source` matched `capture_output=True, text=True` in
+    # `_docker` and failed this test on its first run (2026-10-03). A guard that
+    # fires on an unrelated keyword argument is a guard that gets deleted.
+    tree = ast.parse(source)
+    # `startswith("SELECT")` excludes the module DOCSTRING, which quotes clause
+    # 5's query in prose and is one `ast.Constant` holding the whole file's
+    # commentary -- bullet `*`s and all. The docstring failed this test's own
+    # `*` check on its second run (2026-10-03); the rule it taught is that a
+    # source guard names the node kind it means.
+    statements = [node.value for node in ast.walk(tree)
+                  if isinstance(node, ast.Constant) and isinstance(node.value, str)
+                  and "FROM turns" in node.value
+                  and node.value.strip().upper().startswith("SELECT")]
+    assert statements, "clause 5's SQL was not found as a literal"
+    assert len(statements) == 3, \
+        f"clause 5 has three queries (count, shape, source); found {len(statements)}"
+    for sql in statements:
+        assert "SELECT *" not in sql.upper(), sql
+        # `count(*)` is an aggregate and not a column list; the thing refused is
+        # a `*` that STANDS FOR COLUMNS. Asserting a bare `*` caught `count(*)`
+        # on this test's third run (2026-10-03) -- three self-inflicted reds in
+        # one guard, all the same shape: a source check that matched text it did
+        # not mean.
+        selected = sql.split("FROM turns")[0].replace("count(*)", "")
+        assert "*" not in selected, sql
+        # Stronger than a denylist: every identifier the statement names, against
+        # an allowlist. A clause that grew a `text` or a `speaker` column fails
+        # here even if it spelled it in a way no denylist anticipated.
+        names = set(re.findall(r"[A-Za-z_][A-Za-z_0-9]*", sql.lower()))
+        assert names <= {
+            "select", "count", "max", "from", "turns", "where", "role", "and",
+            "or", "length", "ts", "substr", "t", "z", "order", "by", "desc",
+            "limit", "source", "id",
+        }, sorted(names)
+        assert "text" not in names and "speaker" not in names, sql
+    # And no `SELECT *` anywhere in the tool, on any table.
+    assert "SELECT *" not in source and "select *" not in source
+
+
+def test_the_clause_count_in_the_docstring_matches_the_clauses_read():
+    """The docstring is the file's contract and it has been wrong before. Five
+    clause sections, five readings, and the exit-status block agreeing."""
+    source = TOOL_PATH.read_text()
+    assert "THE FIVE CLAUSES" in source
+    assert "all five clauses OPEN" in source
+    for n in (1, 2, 3, 4, 5):
+        assert f"\nCLAUSE {n} --" in source, n
+    assert "\nCLAUSE 6 --" not in source
