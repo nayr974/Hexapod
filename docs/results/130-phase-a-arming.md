@@ -947,3 +947,35 @@ certainly hold. So the ten entries are the DECLARED OVERRIDE SET, which is exact
 that refusal permits to be written, and whatever code ran at 06:31:58Z was already
 writing only overrides. The question "did this leak something" is answered by what the
 file contains, not by which side of a commit it fell on.
+
+### s5.6 -- A1/A2's two hours, read from his 01:21:03Z return
+
+**Window `[2026-10-03T01:21:03.256Z, 03:21:03.256Z)`**, read at 03:21:23Z by
+`a1a2-window.service` (script and its sha256 at `~/bench-archive/130/a1a2.sh`,
+raw at `a1a2-window.log`). Bounded on `ledger.ts`, which uses `T` and `Z`;
+`state.ts` is deliberately not used, because it is not an as-of (133 Part C).
+
+**A4: the flip rate is UNCHANGED.** `person.attentive_flip` **211 over 2 h =
+105.5 per present hour**, against the ~100 the arming recorded. Nothing in
+tonight's landings moved it, and nothing was expected to.
+
+**A1/A2: the gaze oscillates, and that is the finding.** 470
+`social.gaze_policy` rows, **235 `orient` and 235 `explore`**, with transitions
+**`explore -> orient` 235** and **`orient -> explore` 235** -- a perfect
+alternation, one round trip every **~30.6 s** for two hours. `ttl_s` is `3.0` on
+exactly 235 rows and absent on the other 235, i.e. the orient rows carry the TTL
+and the explore rows do not. Rate **3.917/min, 5.875 per 90 s**.
+
+**The contamination check earned its place: he "left" NINE times inside the
+window, and 101 `person.enter` fired.** Those are not nine departures. 133 Part
+C measured the roster reading **0 while he was corroborated speaking, on 2 of 9
+samples**, and these 101/9 are the same instrument's churn. Six `turns` rows
+across the window corroborate that he was in the room throughout. So A4's "per
+present hour" denominator is two hours of wall clock during which he was
+present, and it is sound for that reason and not because the presence detector
+said so. **The enter loop itself stays 133 A.2's.**
+
+**Liveness controls, so none of the above is a dead writer:** `tick_summary`
+**120** and `gist_call` **120** over 120 minutes -- one a minute each, exactly --
+plus `body.pose` 1,686, `body.doa` 4,811, `sev_call` 1,058, `wake_delivered`
+234, `person.key_migrated` 44.
