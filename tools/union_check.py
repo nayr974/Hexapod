@@ -37,6 +37,13 @@ it, and it gave a clean verdict on the CLAUDE.md read it could see. The second a
 SAFE but bury the one real read among citations: 71 hits were once printed above a push that
 ran in the same command chain. A gate's output has to be small enough to read.
 
+**ITS AUTHORITY IS THE FOUR-SHAPE TEST, NOT ITS DESIGN** (the planning session's wording,
+2026-10-03). This is the SECOND implementation of this check written that day and the first
+was blind, so what makes the tool trustworthy is the comparison above being driven in
+`tests/test_union_check.py` -- each older shape implemented there and asserted to get the
+wrong answer on the same inputs. Anyone who changes the hit-matching keeps that passing, or
+the tool is a plausible instrument again rather than a measured one.
+
 So for a `.py` file this parses the module and reports a path only where the string is an
 argument of a read (`open`, `read_text`, `read_bytes`, `glob`, `iterdir`, `Path`) or part of
 the `/` expression feeding one. A docstring or comment mentioning the path is not a node in
