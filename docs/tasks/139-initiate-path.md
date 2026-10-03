@@ -232,6 +232,29 @@ published constants, five of seven cells late by one to three ticks against
 the continuous integral, results 139 s7f) is accepted as recorded; the
 band was not moved.
 
+## 139.3 ruled GLOBAL (2026-10-03 18:36Z): told_silent has no person in the writer
+
+`capture_told_silent` (`route_effects.py:428-437`) writes ONE global stamp,
+`told_silent_at`, from heard rows whose speaker is the raw diarizer tag
+(`turns.speaker`, `binder.py:14-40`), not a person; a person-scoped damper
+would need a tag-to-pid-to-roster-key join that nobody has built (two of its
+three writers per-turn only; the pid/roster-key suffix trap in CLAUDE.md).
+RULED: the social gate applies told_silent GLOBALLY, route's one stamp, the
+mind loop's 26 and 600 s half-life in one spelling, which is design section
+7's clause as written (no person in it) and what saying "not now" in a room
+means. The brief's "person scope through capture_told_silent's heard window"
+and "strangers for the visit only" are withdrawn. Person scope is the named
+conditional: built only if the arming shows the global damper suppressing
+bids to someone who never said it (needs two people present), as its own task
+with the three-hop join and a census on gx10-1's store; a presence-scoped
+version is an inference and is labelled one; never inferred from a diarizer
+tag inside a damper. Clause 3 becomes "pressure never outlasts a told_silent
+inside its first ~950 s (26 decays under the 8.66 steady state at about
+952 s), after which the damper has decayed by design", asserted as the
+crossing, not the slogan. The sequence test fails on the pre-139.3 gate (a
+"not now", an opening, a clearing candidate, today's gate bids anyway). The
+AST tool's docstring sentence rides 139.3 as its own commit.
+
 ## Tests, under the repo's rules
 
 Fixtures by calling the writers (131's opening writer, the drives' tick,
