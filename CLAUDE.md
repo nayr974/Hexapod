@@ -621,6 +621,20 @@ other worker's box; a brief names the box it is for.
   then by content where the patch-id disagrees, since a changed diff is not
   lost work: three worktrees' commits read unpushed and every one was on main
   as a superset or byte-identical.
+- THE PLANNING SESSION'S COMMITS CARRY RYAN'S GIT IDENTITY (author "Ryan
+  Rondeau", his Windows box's git config) AND THE `Claude-Session:
+  …session_01GtbFi1…` TRAILER; the author field is never his word. On
+  2026-10-03 gx10-1 read 3af5b27a's author as Ryan ruling in person and
+  applied it with his authority; it was the planning session's ruling, which
+  carries its own weight and no more. His word arrives in RYAN-DECISIONS
+  quoted, or in a worker's own session, never through an author field. And
+  the receipt census matches `pytest` at argv[0] or argv[1] and so cannot see
+  `python -m pytest` (argv[2]); it gains that form, and a census runs before
+  EVERY gate including test-clock (a ten-test file run executed undetected
+  inside Part B's receipt window, in another tree, non-GPU; a receipt is void
+  only when another process runs against ITS tree or inside a replay arm's
+  window, so this one stands with the event recorded if the timestamps show
+  no replay overlap, and is re-run alone if they do).
 - A KILL IS VERIFIED BY ITS EFFECT, NOT ITS INSTRUMENT: on 2026-10-02 a
   receipt was "killed" three generations deep (script, make, one grandchild)
   and `ps -p <receipt pid>` printed "gone" while pytest, in the fourth

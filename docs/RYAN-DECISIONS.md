@@ -716,6 +716,18 @@ re-read it on real candidates once the gate is on; say if you would rather a
 focused you still get the occasional sound. Nothing is live; the switch is
 off.
 
+### 39. One stale line in an old results file (2026-10-03, small)
+**Asked 2026-10-03 02:3xZ.** `docs/results/68-engine-memory-growth.md` lines
+54-58 still say, in the present tense, that the live engine runs at the old
+75.3 percent setting, and its memory figures are all readings at that
+setting. The rule asks for a dated correction beside such lines when the
+engine changes. The brain box's agent was refused that edit by its permission
+system, the brain box will not make it by hand after the refusal, and I do
+not edit workers' results files. Three words from you in the brain box's
+session ("make the edit") or the edit yourself: a dated note under those
+lines saying the engine has run at 70.0 percent since 2026-10-02 20:55Z and
+the figures above are the old setting's. Nothing waits on it.
+
 ## Answered
 
 ### 26. How social should the robot be? Four settings for the new autonomy design
