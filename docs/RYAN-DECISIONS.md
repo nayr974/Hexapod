@@ -728,6 +728,22 @@ session ("make the edit") or the edit yourself: a dated note under those
 lines saying the engine has run at 70.0 percent since 2026-10-02 20:55Z and
 the figures above are the old setting's. Nothing waits on it.
 
+### 40. Two one-minute checks of the new robot body software, in your presence (2026-10-03)
+**Asked 2026-10-03 12:1xZ.** The body update of 2026-10-02 made two changes that
+only a spoken reply can prove, and the robot speaks only in your own
+conversation (benchmark sessions are silent by design), so neither can be
+tested without you:
+1. **The tap tone after a reply.** Once this morning, while the robot is
+   answering you, double-tap its head. The mute should toggle at once and the
+   tone should play AFTER the reply finishes, not during and not never. Tell
+   the robot box session, or me, what you heard.
+2. **"What reached the room."** Nothing to do: your first replies of the day
+   give the brain box its reading of how much of each reply the speaker
+   actually played. It is read passively from your turns.
+**Recommendation:** do the tap once when convenient; nothing else is needed.
+**What is ready:** everything on the box side; the reads are armed on your first
+turn of the day.
+
 ## Answered
 
 ### 26. How social should the robot be? Four settings for the new autonomy design
