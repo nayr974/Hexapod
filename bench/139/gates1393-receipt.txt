@@ -1,0 +1,30 @@
+RECEIPT start 2026-10-03T19:38:43Z
+HEAD 9f180d7612a307fe7d6ad1692e1ca2970d93ae95
+TREE bdfca494f5ddde3b2f1d2f6fe06801485d8443c1
+dirty-lines-before 0
+nvrm-before 0
+nvrm-window-start 2026-10-03T19:38:43Z
+cgroup 0::/user.slice/user-1000.slice/user@1000.service/app.slice/gates1393.service
+GATE lint exit 0  2026-10-03T19:38:43Z -> 2026-10-03T19:38:46Z
+  anchored-FAILED 0  anchored-ERROR 0
+GATE test exit 0  2026-10-03T19:38:46Z -> 2026-10-03T19:45:27Z
+  anchored-FAILED 0  anchored-ERROR 0
+  7704 passed, 24 skipped, 2 deselected, 1 xfailed, 187 warnings in 398.35s (0:06:38)
+GATE test-orders exit 0  2026-10-03T19:45:27Z -> 2026-10-03T20:05:30Z
+  anchored-FAILED 0  anchored-ERROR 0
+  7704 passed, 24 skipped, 2 deselected, 1 xfailed, 187 warnings in 397.66s (0:06:37)
+  7704 passed, 24 skipped, 2 deselected, 1 xfailed, 187 warnings in 402.11s (0:06:42)
+  7704 passed, 24 skipped, 2 deselected, 1 xfailed, 187 warnings in 397.00s (0:06:36)
+GATE test-clock exit 0  2026-10-03T20:05:30Z -> 2026-10-03T20:25:27Z
+  anchored-FAILED 0  anchored-ERROR 0
+  CLOCK === +30 days ===
+  CLOCK   OK: the 5 known artefacts and nothing else
+  CLOCK === +180 days ===
+  CLOCK   OK: the 5 known artefacts and nothing else
+  CLOCK === +400 days ===
+  CLOCK   OK: the 5 known artefacts and nothing else
+  CLOCK test-clock: no literal in tests/ is inside a window the clock is
+dirty-lines-after 0
+nvrm-in-window 0  (window 2026-10-03T19:38:43Z -> now)
+gpu 0 %, 11.41 W
+RECEIPT end 2026-10-03T20:25:27Z sum-of-exits 0

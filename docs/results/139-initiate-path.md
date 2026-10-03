@@ -638,6 +638,75 @@ the gate — but the check had answered about a union that was not the one I was
 is the printed-listing fault in a new costume: the verdict was true of the range I asked
 about and not of the range the push would create.
 
+### 7j. 139.3: told_silent on the initiate path, and the instrument thread it closed
+
+**`gates1393`**, 19:38:43Z to 20:25:27Z, HEAD `9f180d76`, tree
+`bdfca494f5ddde3b2f1d2f6fe06801485d8443c1`, **four exits 0** — lint 0; test 0 with **7704
+passed**, 24 skipped, 2 deselected, 1 xfailed; test-orders 0 across three orders each 7704;
+test-clock 0 with the 5 known artefacts. Census 0, 0 dirty lines either side, `gpu 0 %,
+11.41 W`. Raw: `bench/139/gates1393-receipt.txt`. On origin at 20:26:07Z as **`b92f7618`**
+(139.3), **`6564c668`** (the six comment sites) and **`371c5a34`** (`union_check`'s
+docstring sentence), each verified by `merge-base --is-ancestor` after the push. 7704 is
+7696 + 139.3's 8 new tests; the six corrections add none.
+
+**What landed.** `Gate._dampers` reads route's one `told_silent_at` and applies the mind
+loop's own 26 with its own 600 s half-life and 0.1 floor — one spelling, imported, never
+restated. GLOBAL by ruling, because the data cannot carry a person: a heard row's speaker is
+a diarizer tag, `turns.speaker` keeps the raw tag by contract, `speaker_bindings` is
+per-turn evidence rather than a standing map. Per-person is the named conditional, built
+only if the arming shows the damper suppressing bids to somebody who never said it, with its
+own census of the three-hop join.
+
+| the piece | and why it is that way |
+|---|---|
+| aged against `self._wall()` | the stamp is epoch seconds (`loop.py:292` is `clock or time.time`) and `_clock` is monotonic; a monotonic read makes a fresh boot see the stamp as decades old, underflow the half-life and **silently have no damper** |
+| one state read per tick, memoised on the monotonic instant | 207 candidates on gx10-1's store would otherwise be 207 `route.load` reads |
+| `damper_why = "told_silent"` whenever present | it is the largest the gate applies (26 against 20 and 10) and a refusal blamed on `post_unmute` would send a reader to the wrong rule |
+| accrual still on `cost` alone | a want must not bank drive during a silence to spend the moment the damper decays, which would make "not now" into "in ten minutes, louder" |
+
+**Clause 3 is the crossing, measured**: 26 falls under pressure's 8.66 steady state after
+`600 x log2(26/8.656) = 952 s`, asserted as the equality at the crossing rather than as a
+verdict about it. Inside that window no accumulated pressure buys an act; after it the
+damper has decayed by design rather than been defeated.
+
+**9 mutants, 0 holes, two named equivalent** (`bench/139/mutate_139_3.py`), the clock mutant
+first in the list because it is green in every frozen-clock test and absent in the field.
+
+**THREE FAULTS OF MINE IN ONE TASK, all in instruments rather than in the code.**
+
+1. **My own test fixture had the clock bug first.** It used a literal wall base, and
+   `capture_told_silent` passed anyway because a `turns` row's `ts` is SQLite's, so `now -
+   ts` came out NEGATIVE and a negative age is inside any window. It worked by the sign of a
+   mistake; a base a year in the future would have failed. The base now comes from the
+   store's own clock.
+2. **My edit script could not see a line break.** The pattern rewriting the six comment
+   blocks required `at 15.` on one line and the wrapped text had `and at` / `15.`, so it
+   matched one file of five and **silently did nothing in four, after rewriting the first**.
+   Caught by asserting a per-file match count rather than trusting the exit — in the script
+   fixing comments about blind matchers.
+3. **`nvrm-before` was 0 by construction in every receipt I published today**, including
+   `gates1393`'s own line: the window was `[now, now]`, so the field could never be
+   non-zero. **The `nvrm-before 0` in `bench/139/gates1393-receipt.txt` is therefore not a
+   reading and must not be read as one.** Found while checking gx10-1's `date -u -d "...
+   +1 minute"` trap (which parses `+1` as a timezone and inverts the window) against my own
+   scripts. It is now `nvrm-prior-hour` by epoch arithmetic, with `nvrm-this-boot`, the
+   kernel-line total and the boot's start printed as the denominator.
+
+**AND THE NVRM CONTROL IS WITHDRAWN AS EVIDENCE ABOUT THE ENGINE** (gx10-1's retraction,
+re-derived here before agreeing). At 7 bursts in 19.83 h = 0.353/h, P(no burst in a
+48-minute window) = 0.754 and **P(four windows empty) = 0.323**; at the boot-wide 0.174/h it
+is 0.573, and **21.5 windows** are needed for a 95 % chance of one burst. Four zeros were
+more likely than not whatever the receipts were doing: **UNTESTED**, by the power rule, not
+refuted. Then both of us mis-labelled a **boot-scoped** `journalctl -k` count as "all-time"
+within four minutes of each other — their 810 omits 346 lines in three prior boots, my 73
+omits 170 in boot −1. What the data does say, across four boots and two boxes, is that the
+bursts **cluster on days of heavy GPU work** (their 36 on the night of seven engine boots,
+158 and 182 in the two-day bring-up boots; my 68 of 73 on the single 27B stand-in day, none
+in the eight idle days since): **the covariate is the load, not the clock**, and a rate has
+no referent here. Ruled: the per-receipt row stays the replay arm's detector, which the
+re-run rule needs; the engine question becomes events per hour against the all-day base
+rate, per box, never pooled.
+
 ### 7e. The receipt, and three of them for one unchanged tree
 
 **`gates1391c`** is the one 139.1 stands on: 13:13:15Z to 13:59:42Z, HEAD `6c009d44`, tree
