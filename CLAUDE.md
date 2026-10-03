@@ -2704,16 +2704,19 @@ other worker's box; a brief names the box it is for.
   976), a gap stated rather than smoothed; and a "clean" is not written while
   any error line is unaccounted for (63 of 126 were, until the nvtiff half
   was named).
-  And the clock sweep's `--tb=no -q` discards the assertion message of a
-  genuine clock-sensitive red (a `== 1` on a keyframe count that could be 0 or
-  2, unknowable from the log; task 135 Part B's receipt, 2026-10-03), so the
-  sweep runs with `--tb=line`; and a clock red is classified against clean
-  origin/main at the same offset before it is attributed to the change under
-  receipt, because the first worktree clock gate that was not void by
-  construction will surface latent reds that are nobody's change. And an
-  arm that already PASSED may be re-run as a PRECAUTION (an overlap that
-  cannot be excluded), recorded as such and distinct from the failure-rule
-  re-run, which is spent once per receipt and reserved for a red arm.
+  And the "clock red" of 2026-10-03 (task 135 Part B's receipt) was NEVER RED:
+  the Makefile echoes `tail -1` of each per-offset log, which is the last of
+  the five expected artefact FAILED lines, and three of those were counted as
+  reds while each offset's own verdict read "the 5 known artefacts and
+  nothing else" (gx10-1, retracted with a planned classification run and a
+  named task). The anchored `^FAILED ` count is the instrument for `test` and
+  `test-orders` and the WRONG one for `test-clock`, whose `--check` verdict
+  line is the instrument; this is the third time that rule has been written
+  and the second it was broken. `--tb=line` on the sweep stays worth having
+  for the artefacts' legibility, not as a response to a red. And an arm that
+  already PASSED may be re-run as a PRECAUTION (an overlap that cannot be
+  excluded), recorded as such and distinct from the failure-rule re-run,
+  which is spent once per receipt and reserved for a red arm.
   verdict line is the instrument for that log. And a `-q --tb=no` log
   names only FAILURES, so a test's name absent from it is the absence of a
   failure, never of a run: on 2026-10-01 a grep of the three clock logs for
