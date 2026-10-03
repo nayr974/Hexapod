@@ -2176,7 +2176,23 @@ other worker's box; a brief names the box it is for.
   coordination window (each box holding pushes while the other's receipt
   runs) was considered and rejected: both boxes pushed past their own checks
   within four hours of each other that day, and a rule that depends on two
-  sessions remembering to wait is the weakest kind. And the docs-only route
+  sessions remembering to wait is the weakest kind. REVISED 2026-10-03 after
+  five receipts on one task (about 1 h 35 m) and three voids in one day, none
+  a defect of the tree under test: the hold is STANDING and MESSAGE-BASED, so
+  it depends on a message and not on memory. A box starting a four-gate
+  receipt messages the OTHER box directly "receipt running on tree X, due T";
+  the other holds CODE pushes until "receipt done" or T plus 15 minutes,
+  whichever first; the planning session is not in that loop. AND TWO PROSE
+  FILES WERE CODE PATHS: `tests/test_quiet_gate.py:1575` read CLAUDE.md and
+  `:1588` read the handoff with `read_text()` and asserted prose strings, so
+  every rule written and every handoff entry voided a running receipt by the
+  read-dependency rule (gx10-2's first 139.1 receipt died on three prose
+  commits); the assertions move onto the tool's own docstring and constants
+  (gx10-1, after 139.1), and until then the planning session holds ALL its
+  pushes during an announced receipt. A one-off narrowing was ruled for the
+  union of a receipted tree with commits touching only files that test reads:
+  `make lint` plus that test file alone on the union, named on the receipt
+  with its reason; any other incoming code path voids as before. And the docs-only route
   is decided by the COMMIT's paths, never by what the step called it: on
   2026-10-01 a "results 119 record" commit carried the live TTS unit file
   (`deploy/gx10-2/tts-qwen3-vc.service`, installed by symlink, running),
