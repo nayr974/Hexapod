@@ -2161,9 +2161,10 @@ other worker's box; a brief names the box it is for.
   files cannot be rebuilt without `docker exec` into the image, which is
   refused. And `qwen38-mia-recreate.sh:1367-1368`'s boot watch dumps the
   ENTIRE unfiltered container log (`docker logs`, with `--enable-log-requests`
-  on) into a tracked file under `bench/58/gx10-1/` every poll: the twelve
-  tracked dumps are first-boot logs and carry zero request lines (counted,
-  never read), but run against an engine that has served for days it would
+  on) into a tracked file under `bench/58/gx10-1/` every poll: the four
+  tracked first-boot dumps carry five `request_logger` lines, none a request
+  body (four a 255-char startup banner, one a params dump), classified
+  structurally and never read (corrected 2026-10-03 from "twelve ... zero"), but run against an engine that has served for days it would
   write Ryan's conversations into the repo in one command. An engine's log
   reaches a file in the repo only through the narrow grep, and
   `bench/58/gx10-1/B-first-boot-*.log` is gitignored for future dumps (ruled
@@ -2639,7 +2640,7 @@ other worker's box; a brief names the box it is for.
   box-condition event; that is the honest shape. A SIGSEGV is never
   re-run: the rule's second condition exists for it.
   FOUND 2026-10-02 11:5xZ, in the kernel's own words: every replay failure
-  of the day (seven events, 00:31 to 11:19, no exceptions, line count
+  of the day (seven events by 11:19, thirteen by 19:50; 00:31 onward, no exceptions, line count
   tracking severity) sits on NVRM `Out of memory [NV_ERR_NO_MEMORY]` from
   `kgrctxAllocMainCtxBuffer`, the driver refusing a second CUDA context's
   graphics buffers beside an engine reserving `gpu_memory_utilization 0.753`.
