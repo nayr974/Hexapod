@@ -293,3 +293,51 @@ gateway's `_body` — so it cannot drift from what the robot would send;
 `chat_template_kwargs.enable_thinking` is `False`, which is `JsonRequest.thinking`'s
 default. The API key was read from `~/.config/hexapod/speech-box.env` by a
 non-executing parser, never sourced, never printed, never on a command line.
+
+## 4. The gates, and what is owed at the arming
+
+`gates138`, one transient `--user` unit on a still tree at `fbebf677` (rewritten by
+the final rebase to `2ee1ecb1`; the TREE is what was tested:
+`a87bbead374fe44d5eed8ac570c8842fe131ca5b`), 06:39:48Z to 07:25:54Z, **all four
+exits 0**: lint 0; test 0 with **7525 passed**, 23 skipped, 2 deselected, 1 xfailed;
+test-orders 0 across three seeds each 7525; test-clock 0 with the 5 known artefacts
+at +30, +180 and +400. 0 dirty lines either side, cgroup outside the terminal scope,
+zero pytest on the box at the start. Raw: `bench/138/gates138-receipt.txt`.
+
+The replay gate reads **3 skipped, 0 passed** on this box, as it has all phase: the
+two recordings live only in gx10-1's `~/bench-archive/31/` under the 5 MB rule, plus
+the SEV detector's cv2 overlay. This task touches no perception code.
+
+On origin, verified by `merge-base --is-ancestor` after the push: **`e24f9877`**
+(Part A), **`e925dd64`** (this file's Part A and the pre-registration), **`2ee1ecb1`**
+(Part B). The three pre-rebase hashes named in the commit messages were rewritten by
+the final rebase, which is why the tree id is the thing the receipt pins.
+
+### 4a. Untested rules, named as untested
+
+* **Nothing arms the words job.** The gate now CHOOSES rungs 4 and 5, but what calls
+  `l4.words` with the decision is not wired in this task: the agenda produces rung-4
+  candidates, the gate admits them, and the hand-off from a decision to the words job
+  is a one-line caller somebody has to write. Named rather than left to be noticed.
+* **The interpretation `kind` is consumed by nothing**, by construction and not by
+  promise: the only caller of `l4.interpret` is `tick_interpret`, which hands its row
+  to the scheduler, and a grep over `brain/` and `mind/` finds no reader of the field.
+  A code-level marker of the kind 135 left on `interruptible` rides the next commit.
+* **Nothing has run with either knob on**, so Part A is this box's tests only.
+* **No remark has ever reached a real engine.** Part B measured the interpretation
+  call; the words call is Tier A through E2's submitter and has never been made.
+
+### 4b. Owed at the arming (gx10-1)
+
+The brief's list, plus one this bench earned:
+
+* L4 calls per hour per job against its cap, and the **`capped` share** — how often
+  the backstop rather than the gate decided;
+* the **`stay_silent` share** and the **lower-rung reroute** count;
+* TTFT of Ryan's turns that collide with a words call (results 106's instrument);
+* a `/metrics` snapshot before the landing;
+* **NEW, from § 3c: the `unclear` share per hour on REAL scenes, against this
+  bench's 76 %.** It is the only measurement that can separate "the model cannot
+  reproduce its own kinds" from "the scene row does not carry enough to distinguish
+  them", and the second is a finding about design 3.8's vocabulary rather than about
+  the model.
