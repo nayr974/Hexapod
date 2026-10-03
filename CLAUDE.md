@@ -2434,6 +2434,18 @@ other worker's box; a brief names the box it is for.
   on the denominator). And the brain has NO `/metrics`: the two occurrences in
   brain/src build the ENGINE's URL, so "a /metrics snapshot before an arming"
   is the engine's scrape plus the brain's `/health`.
+- A FIELD NAMED AS A FLOOR AND USED AS THE EXACT VALUE MISLEADS EVERY READER
+  AT ONCE: `Candidate.lowest_rung` reads as "the gate may perform higher when
+  drive allows", and `moment.py:1383` is the only assignment to the decision's
+  rung, `rung = int(candidate.lowest_rung)`, with no escalation anywhere; so
+  rung 5 (priced 14, in BUILT_RUNGS, routed in perform.py) is UNREQUESTED by
+  every producer (curiosity 2, rhythm 3, agenda 4 for raise and obligation
+  alike) and three sessions spent an hour on 2026-10-03 computing whether it
+  was AFFORDABLE, two of them with pre-139.1 value scales (gx10-1's reading).
+  Before any arithmetic about a decision, read the one line that assigns the
+  decided quantity; and the pin is the set of rungs producers REQUEST asserted
+  equal to {2, 3, 4} beside BUILT_RUNGS containing 5, never an affordability
+  table nothing consults.
 - A VALUE IS CHECKED AGAINST THE COST TABLE IT IS SPENT IN: on 2026-10-03
   the first wired initiate path (139) showed that NO rung 0-3 candidate can
   ever clear its cost. `curiosity.candidates` passes `effective_salience`
