@@ -887,6 +887,19 @@ other worker's box; a brief names the box it is for.
   `manifest.jsonl` and `meta.json` reads as equal; and the derived output's
   existence under the test's own dir is asserted too, or both "unchanged"
   checks pass vacuously on a run that wrote nothing (the R2/R4 shape).
+  And the `__file__` guard NAMES ITS WORKTREE FROM THE RECEIPT'S ARGUMENT,
+  never a literal: the 135b receipt hardcoded `hexapod-135b` at both of its
+  heredoc sites, so a copy of that script in any other worktree asserts the
+  OLD tree and PASSES, a guard that cannot fail succeeding loudly while
+  measuring nothing (gx10-1's agent, 2026-10-03, before the union receipt
+  copied it a third time; the union takes the path from `sys.argv[1]`). And a
+  receipt can wave off its own DIAGNOSTIC but never an ASSERTION INSIDE A
+  GATE: a comment reading "expect one FAILED until the re-freeze" was true
+  while `sha256sum -c` was the only watcher and wrong the moment a test
+  enforced the same invariant inside `make test`; the receipt now exits 96
+  before gate 1 on a stale pin, naming the test that would red gate 2. A
+  re-freeze is a STEP in the sequence (rebase, re-freeze, `sha256sum -c`,
+  lint, receipt), not an implication of the check.
   And `make test-clock` DEFEATS that guard from a worktree: Makefile:166's
   bare `PYTHONPATH=tools` REPLACES the caller's PYTHONPATH, so every clock
   gate ever taken in a worktree ran the worktree's tests against the LIVE
