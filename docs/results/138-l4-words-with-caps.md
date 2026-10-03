@@ -1,0 +1,193 @@
+# Results 138: E3, L4 words with caps, and the Tier B bench of the interpretation job
+
+**Box:** gx10-2 builds; gx10-1 lands. **Brief:**
+`docs/tasks/138-l4-words-with-caps.md`. **Plan:** E3; designs 3.8 and 3.9.
+**Written:** 2026-10-03, this box's `date -u`. **Raw:** `bench/138/`.
+
+**NOTHING SPEAKS.** `BRAIN_SOCIAL_SPEECH` and `BRAIN_SOCIAL_INTERPRET` are both off
+in code and absent from gx10-1's `brain.env`. Part A is on this box's tests only;
+Part B is a measurement of one Tier B call and arms nothing.
+
+## 1. Part A: the two jobs that are built, and the third that is not
+
+`brain/src/brain/social/l4.py`. Design 3.8's three jobs: **words** and **scene
+interpretation** are here; the **stream of thought** is loom and reverie as they
+are today and this task touches neither — the name exists in `rows.L4_JOBS` so a
+census can say the third is somebody else's rather than missing.
+
+### 1a. The caps are derived by query, and the words cap is arithmetic
+
+Design 3.5 sets the rule for the refractory ("by query over `social.act`") and a
+rate is the same problem: a counter in the process is forgotten at a restart, and a
+restart mid-hour would hand the job a fresh six. So `used_this_hour` counts the
+job's own `social.l4` rows over the window, through migration 0016's index on
+`(source, json_extract(json,'$.event'), id DESC)`.
+
+**`L4_CAPS[words]` is computed, not typed:** `int(L4_WINDOW_S //
+RUNG4_REFRACTORY_S)`. "The rung-4 refractory's rate" is a rate, and 6 written beside
+a 600 is two numbers to keep in step.
+
+Three decisions inside the cap, each with a reason a reader can check:
+
+* **only ADMITTED rows count.** A refusal is not a model call, and counting it would
+  make a capped hour cap itself harder the more often it was asked — the record
+  changing the behaviour it records.
+* **an unreadable ledger returns the CAP**, not zero: an unreadable hour is not an
+  empty one, and the cost of failing closed is one deliberation while the cost of
+  failing open is an uncapped robot for as long as the ledger stays unreadable.
+* **a row that cannot be dated is not counted**, which is the fail-OPEN direction
+  here and deliberately so: such a row can only come from an older build's writer,
+  and the alternative is an undatable row capping the robot for an hour it cannot
+  prove.
+
+### 1b. Words is ONE Tier A call
+
+Ruled 2026-10-03 after I put both readings to planning. The remark turn **is** the
+deliberation: E2's submitter puts it on Ryan's own session, so it carries his
+prefix — which is why words is Tier A and the interpretation is not — and the run's
+reply is the words. The brief's earlier "nothing submitted" reading would have cost
+a second Tier A call per remark, one of them possibly while he is mid-sentence,
+and it was withdrawn.
+
+So **`stay_silent` means the robot chose not to speak, not that nothing was
+submitted**: the run happened and the row says which. That is the honest account of
+a one-call design.
+
+**The seam is one parameter.** L4's deliberation frame rides the SYSTEM position of
+E2's turn (`submit(..., system_context=WORDS_FRAME)`) and E2's fixed marker stays
+the user-position text. The submitter reads nothing in the reply, so one module
+decides what the outs ARE.
+
+**`STAY_SILENT` is `deliver.SENTINELS[0]` reused**, never respelled, and it is
+checked BEFORE `INSTEAD`: a reply carrying both is declining, which is the quieter
+reading of an ambiguous answer and the direction this layer errs in. An EMPTY reply
+is also a decline, because this brain persists `""` for a SILENT run.
+
+**`INSTEAD: <n>` is anchored and the rung is a NUMBER**, the vocabulary the gate,
+the act row and `bid.compose` already use; naming the rungs in words would be the
+second vocabulary this repo keeps paying for. A 4 or 5 in an `INSTEAD` reads as
+WORDS, since "something smaller" naming a speech rung is not smaller and acting on
+it would be the model choosing its own ladder.
+
+### 1c. The interpretation job
+
+Tier B, ambient priority, **no frame** (design 3.8 allows one and phase F has it),
+and a CLOSED `kind` with a one-line note that is ours. Its input is the scene row
+and the opening row; its output is a kind and a LENGTH.
+
+**The prompt carries counts and enums this module BUILDS, not the scene row copied
+through.** A text-bearing field added to either row tomorrow cannot arrive in a
+prompt, because nothing is passed along: `scene_brief` reads a fixed set of keys and
+derives the counts. A whitelist is the wrong instrument for a reader — it drops the
+field that answers the question (results 118 8.1a) — and the right one for a writer
+that must never carry words.
+
+**`interruptible` is excluded on purpose.** Task 132 measured it agreeing with
+itself 3 times in 19 on byte-identical frames and 135 demoted it to telemetry.
+Feeding one model's unreproducible output to another as fact is how a number nobody
+can reproduce acquires authority.
+
+**An unknown kind is `unparseable`, not `unclear`.** "The model said something we do
+not have" and "the model could not tell" are different facts, and mapping the first
+to the second would hide an engine that ignored the enum. **An abort is named apart
+from a failure**, because an abort is the priority system working and a census that
+read the robot's good manners as an error rate would measure the wrong thing.
+
+### 1d. The gate widens to 0-5, and mute does not come back as a veto
+
+Ruled 2026-10-03: `rows.BUILT_RUNGS` is `(0, 1, 2, 3, 4, 5)` and is the one place
+that set lives. Until now the gate refused 4 and 5 with `rung_not_built` — a
+refusal a census can read rather than a silence — and the refusal stays for anything
+outside the set, which is now any rung nobody has designed.
+
+**The plan's "mute blocks rungs 4-5" is struck and does NOT return with the
+widening.** RYAN-DECISIONS 27 makes mute a stop-LISTENING state, and 137 kept it as
+the 1800 s post-unmute DAMPER. A test drives a muted robot with a rung-4 candidate
+through the gate to the words job, and a second asserts that a candidate which
+cannot afford 8 is refused on COST rather than on mute — which is the assertion that
+tells a damper from a veto.
+
+**`bid` cannot perform a speech rung**: `compose(4)` and `compose(5)` return no
+parts, so `initiate` declines them structurally rather than by a check somebody
+could edit away. Pinned, because the gate now chooses those rungs and two performers
+of one rung would write two act rows for one remark.
+
+The costs are **8 and 14**, Ryan's ruling, corrected in results 136 on the same day
+this task would have been priced by the stale table.
+
+### 1e. Two faults my own tests found
+
+| # | what | how |
+| --- | --- | --- |
+| 1 | three INVENTED scene keys — `SCENE_N_PRESENT`, `SCENE_N_ATTENTIVE`, `SCENE_AGE_S` — none of which exists | grepped the writer's module instead of trusting what I had typed; the real row is `{people (a list), conversation (a dict), activity, interruptible}` and the counts are derived from the list |
+| 2 | **a clock-domain crossing in the cap** | the rows were aged against `ledger.ts`, which the STORE stamps, while the window came from the clock the job was given |
+
+Fault 2 is the same shape as migration 0019's and was found the same way — by a test
+that injected a clock. **In production both are wall clocks and agree to the
+millisecond, so it was not wrong in the field; it was UNTESTABLE, which is worse.**
+The row now carries the job's own `ts` in epoch seconds and the cap ages against
+that: 135's rule in a new place, and the writer stamps from the clock its reader
+uses.
+
+### 1f. Part A's audit
+
+`bench/138/mutate_138.py`: **22 mutants, 0 holes**, anchor counts asserted 1 before
+any patch and the baseline run green before each mutant. Output in
+`bench/138/mutants-138.txt`. The mutants worth naming are the ones that would be
+silent in production: the cap counting refusals, the cap ageing against the wrong
+clock, mute becoming a veto on the speech rungs, the speech rungs priced at the
+stale table's 12 and 20, and arming speech starting the interpretation job too.
+
+## 2. Part B: THE PRE-REGISTERED READING RULE, written before the bench runs
+
+**This section is committed BEFORE the bench exists**, which is what makes it a
+prediction rather than a description — 136's lesson, in the planning session's
+words: *a bench that chose its own bands afterwards would be describing its output
+rather than testing a prediction.*
+
+### 2a. The question
+
+What one interpretation call costs on this box's Tier B (`call_ms` p50, p90, max;
+completion tokens; parse failures), and **whether the closed vocabulary survives the
+model's variance**.
+
+### 2b. The reading rule
+
+| # | reading | the test |
+| --- | --- | --- |
+| 1 | the `kind` is CONSUMED by anything only if the duplicate arm agrees with itself on **at least 17 of 20 pairs** | the same scene bytes twice, nonadjacent; agreement is the two kinds being equal |
+| 2 | below 17 of 20 the `kind` is **telemetry**: written to its row, read by nothing, and E3 ships saying so | the 135 ruling's shape, and 132's precedent where `interruptible` agreed 3 times in 19 |
+| 3 | `call_ms` is **reported, not passed or failed** | results 102's classifier on this engine read p50 370, p90 525, max 710; an interpretation call is longer and the figure is the measurement |
+| 4 | a parse failure rate above 1 in 40 is a **finding about the schema**, not noise | the closed enum is the thing under test |
+
+**The power line.** 20 pairs is the n, and at a true self-agreement of 0.95 the
+binomial chance of seeing 17 or more is 0.98, while at 0.75 it is 0.23 — so the rule
+separates a stable vocabulary from an unstable one and will not pass a coin-flip
+field. At 17 of 20 the 95 % interval on the true rate is about 0.62 to 0.97, which is
+why 17 is a floor for CONSUMING the field and not a claim that it is 0.85 reliable.
+
+### 2c. What the bench will and will not do
+
+* **Ambient-priority HTTP calls to the ALREADY-RUNNING Tier B on
+  `192.168.200.2:8004`, and nothing else.** Nothing is started, stopped, reloaded or
+  recreated. Ruled with the planning session before the run.
+* **The speech units are named first, and one of them is why.**
+  `tts-qwen3-vc.service` **Requires** `tier-b-qwen36-a3b.service` and
+  `tier-b-qwen36-a3b-watchdog.service` is **BoundBy** it — so stopping Tier B would
+  take the robot's voice down with it. `stt-nemo-speech.service` (`:18801`) and
+  `stt-second-pass.service` (`:18804`) are the ears and are untouched.
+* **The body is production's, built by production's own code**: the bench calls
+  `l4.interpret_request` and the gateway's own `_body`, so it cannot drift from what
+  the robot would send. `chat_template_kwargs.enable_thinking` is `False`, which is
+  `JsonRequest.thinking`'s default — CLAUDE.md's n = 1 lesson, where a dry run that
+  omitted it burned 200 tokens into an empty content field.
+* **The key is read by a non-executing parser** from `~/.config/hexapod/
+  speech-box.env` (`VLLM_API_KEY`), never sourced, never printed, never on a command
+  line. The 2026-09-20 rotation is why.
+* **Instruments:** `/metrics` on `:8004` before and after; the per-request `_count`
+  deltas (queue, prefill, inference) kept only when **each is exactly 1**, so a row
+  that shared its window with another request is dropped as contaminated rather than
+  averaged; and this box's own 1 Hz record across the run.
+* **40 distinct scenes and 20 duplicate pairs, interleaved and nonadjacent**, with
+  every scene built by calling 131's own writer (`SceneTask.compute` over a seeded
+  `room_now`) rather than hand-written.
