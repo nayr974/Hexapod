@@ -113,6 +113,25 @@ agent running the one `git log` nobody had. The mirror test ran anyway (291
 passed) and the verdict is stated. A predicted conflict that cannot happen
 is a check nobody will believe next time.
 
+**Part B ruling (2) REVERSED 2026-10-03 16:56Z, from the writers (gx10-1):** since the
+04:42:22Z restart `body.speaker` has 12 rows, 12 with `played_s`, 12 with
+`run_id`, written AFTER the drain; `turn_marks` has 12 rows with `played_ms_pi`
+non-null on 0, because the speaker frame lands 1.5 to 2.0 s after the row is
+written (r97fd202e8351: row 11:10:07.288Z, frame 11:10:08.821Z;
+r844afa20cea4: row 11:13:58.256Z, frame 11:14:00.211Z). `session.py:4297`'s
+guard ("a reply whose report has not arrived cannot be handed the previous
+reply's figure") is right and its premise is every reply, not an edge case.
+The owner's decision, accepted: `played_ms_pi` comes OFF `turn_marks` (a
+summarising row is never updated after the fact, and a third home is not
+invented); its one reader, `console/mind_views.py:439`, joins `body.speaker`
+by `run_id`, the lookup it already does. The `run_aborted` site stays
+(`engine.py:4962`: an abort after the audio finished has its report in hand,
+a different ordering), UNVERIFIED: 0 `run_aborted` rows carry the key
+all-time, said in the code and the results. Stated as a reversal of a landed
+part of this task, not a fix: the design was sound and the ordering shows
+only on a live reply. The `perception/row_keys.py:1328` comment re-word rides
+the same commit, declared as a second unrelated edit.
+
 ## Not in scope
 
 Rungs 2 and 3 (D3), the agenda (E), speech of any kind, the Pi.
