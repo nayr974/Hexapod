@@ -396,3 +396,18 @@ def test_the_answering_rungs_carry_parts_and_no_render(store):
     m.tick(present=["id:Ryan"])
     row = answerer.answer(opening(rows.OPENING_ATTENTIVE))
     assert row["parts"] == ["glance"] and row["render"] is None
+
+
+def test_the_ACT_ROWS_KEY_SET_is_DECLARED_and_the_writer_matches_it():
+    """TASK 138 E3.1. Every other row in `rows.py` has a declared key set and the act
+    row did not -- found when a test named `ACT_ROW_KEYS` and it was not there.
+
+    It matters more now than it did: `social/perform.py` writes an act row for a
+    REMARK that `bid` did not compose, so two writers produce this shape. The declared
+    set is what stops them drifting, and this holds it equal to the WRITER's own output
+    rather than to a list typed twice.
+    """
+    row = bid_mod.act_row(ts="2026-10-03T07:00:00.000Z", kind=rows.ACT_GLANCE, rung=0,
+                          who="id:Ryan", why="x", opening="op1", delivered=True,
+                          clients=1, openness="available", f=0.5)
+    assert set(row) == rows.ACT_KEYS

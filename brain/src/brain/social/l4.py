@@ -245,6 +245,21 @@ def _age_s(ts: Any, now: float | None) -> float | None:
 def parse_interpretation(payload: Any) -> tuple[str | None, str]:
     """`(kind, note)` from the model's reply, or `(None, "")` if it is unusable.
 
+    **THE `kind` IS TELEMETRY. NOTHING CONSUMES IT, AND NOTHING SHOULD WITHOUT A NEW
+    MEASUREMENT** (ruled 2026-10-03 with the planning session; results 138 § 3b).
+    Part B's bench put 20 duplicate scene pairs through this engine: the field agreed
+    with itself on 17 of 20, which CLEARED the rule pre-registered for it -- and **14
+    of those 17 agreements were both sides `unclear`**. Conditioned on the first
+    answer being informative it reproduced 3 times in 6, and `unclear` was 45 of 59
+    kept calls. That is task 132's `interruptible` shape (3 of 19) and the same
+    ruling applies: written to its row, read by nothing.
+
+    So this returns the kind for the ROW's sake. If a future reader wants to act on
+    it, the thing to re-run is the duplicate arm with the second clause the rule was
+    missing -- agreement conditioned on the answer not being the cannot-tell value --
+    and the open question beside it is whether the scene row carries enough to
+    separate design 3.8's seven kinds at all (§ 3c).
+
     The kind is checked against the CLOSED vocabulary rather than trusted: a schema
     is a request, not a guarantee, and an enum the engine ignored would otherwise
     reach a row and then a reader. An unknown kind is `None` -- unparseable -- and
@@ -505,8 +520,14 @@ def _record(store: Any, job: str, gate: Mapping[str, Any], *, admitted: bool,
         store.append("ledger", {"source": rows.SOURCE, "json": payload}, writer=WRITER)
     except Exception:  # noqa: BLE001 - a row never costs the call
         log.warning("l4: the row failed", exc_info=True)
+    #: `run_id` IS RETURNED, not only written: E3.1's `perform` writes the
+    #: `social.act` row for a remark and needs the run id as the join to this row.
+    #: It was missing from this dict and the first sequence test caught it -- a
+    #: caller that had to reach into `row` to find it would be reading a record
+    #: rather than being told.
     return {"job": job, "admitted": bool(admitted), "reason": reason or "",
-            "kind": kind, "rung": rung, "call_ms": call_ms, "row": payload}
+            "kind": kind, "rung": rung, "call_ms": call_ms, "run_id": run_id,
+            "row": payload}
 
 
 __all__ = [

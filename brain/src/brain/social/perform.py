@@ -1,0 +1,179 @@
+"""TASK 138 E3.1: the hand-off — a gate decision performed, at whichever rung it chose.
+
+**WHAT THIS IS, AND WHAT IT IS NOT.** It is the one place a `Gate.decide` dict becomes
+an act: rungs 0 to 3 through `bid.initiate`, rungs 4 and 5 through `l4.words`. It is
+NOT the initiate path. **Nothing calls the gate yet** — `Gate.decide` has no production
+caller, so no decision reaches this function outside a test, and that remains true
+after this module exists. The missing piece is what drains the candidates, holds them
+in D1's queue and asks the gate at an opening; it is task 139 and it is not guessed at
+here.
+
+That distinction is the whole reason this module is small. The gap found on 2026-10-03
+was not a missing line at a junction, it was the junction: D2 shipped the gate, D3
+shipped `initiate`, E3 shipped the words job, and nothing joined them. This joins the
+last two so that when 139 produces a decision there is exactly one place to send it —
+and results 138 § 4a's rule is NARROWED rather than struck, because what produces a
+decision is still unwired.
+
+**WHY THE WORDS ROW IS WRITTEN HERE AND THE OTHERS ARE NOT.** `bid.initiate` writes
+its own `social.act` row, because it composed the act and knows its parts. `l4.words`
+writes a `social.l4` row about the DELIBERATION — the cap, the reason, the run — and
+nothing about the act, because the words are a turn on Ryan's session rather than a
+frame it sent. So the act row for a remark is written here, from what the words job
+reports back: the kind from `rows.KIND_FOR_RUNG` (never invented), `delivered` from
+the run's own outcome, and the words job's run id as the join between the two rows.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import logging
+import time
+from collections.abc import Mapping
+from typing import Any
+
+from . import rows
+
+log = logging.getLogger("brain.social.perform")
+
+WRITER = "brain.social.perform"
+
+#: Every reason `perform` can return without acting. The gate's own refusals are
+#: passed through under their own names (`resting`, `cost`, `drawn_this_episode`, …),
+#: so a census joins one vocabulary rather than two.
+REFUSALS: tuple[str, ...] = ("not_chosen", "speech_off", "no_answerer", "no_rung")
+
+
+async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None,
+                  answerer: Any = None, speech_enabled: bool = False,
+                  rest_factor: float = 1.0, hold: Any = None,
+                  tts_ok: Any = None, session_id: str = "reachy",
+                  opening: str | None = None, valence: float = 0.0,
+                  beeps: bool = True, speaking: bool = False,
+                  now: float | None = None,
+                  wall: float | None = None) -> dict[str, Any]:
+    """Perform one gate decision. Returns what happened; never raises.
+
+    **A decision the gate REFUSED is not performed and not re-judged here.** Its
+    reason is returned as the gate wrote it: this function has no opinion about the
+    economics and a second opinion would be a second decider, which is what the knob
+    exists to prevent one of.
+    """
+    at = time.time() if now is None else float(now)
+    if not decision.get("act"):
+        #: `not_chosen` is this module's own name for "the gate said no", and the
+        #: gate's own reason rides beside it rather than being replaced.
+        return {"performed": False, "reason": "not_chosen",
+                "gate_reason": str(decision.get("why") or ""), "rung": decision.get("rung")}
+
+    rung = decision.get("rung")
+    if not isinstance(rung, int) or rung not in rows.BUILT_RUNGS:
+        return {"performed": False, "reason": "no_rung", "rung": rung}
+    who = decision.get("who") if isinstance(decision.get("who"), str) else None
+
+    if rung in (rows.RUNG_WORDS, rows.RUNG_OPEN):
+        return await _words(decision, rung=rung, who=who, store=store, engine=engine,
+                            answerer=answerer, speech_enabled=speech_enabled,
+                            rest_factor=rest_factor, hold=hold, tts_ok=tts_ok,
+                            session_id=session_id, opening=opening, valence=valence,
+                            at=at, wall=wall)
+
+    #: RUNGS 0 TO 3 ARE `bid`'s, unchanged. It composed them, it writes their row, and
+    #: it re-applies the rest clamp and the speaking refusal at the act's own door --
+    #: which is deliberate, because a decision and its act can be separated by time.
+    if answerer is None:
+        return {"performed": False, "reason": "no_answerer", "rung": rung}
+    try:
+        row = answerer.initiate(rung=rung, who=who,
+                               why=str(decision.get("why") or "gate"),
+                               valence=valence, beeps=beeps, speaking=speaking)
+    except Exception:  # noqa: BLE001 - a failed act is a reason, not a crash
+        log.warning("perform: the act at rung %s raised", rung, exc_info=True)
+        return {"performed": False, "reason": "act_failed", "rung": rung}
+    return {"performed": row is not None, "reason": "" if row else "declined",
+            "rung": rung, "act": row}
+
+
+async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
+                 store: Any, engine: Any, answerer: Any, speech_enabled: bool,
+                 rest_factor: float, hold: Any, tts_ok: Any, session_id: str,
+                 opening: str | None, valence: float,
+                 at: float, wall: float | None) -> dict[str, Any]:
+    """Rungs 4 and 5: the words job, then the act row from what it reports.
+
+    **THE KNOB IS CHECKED HERE AND THE REFUSAL IS RECORDED**, because a decision the
+    robot made and did not perform is a fact worth counting: `speech_off` says the
+    gate chose to speak on a box that cannot, which is exactly what the first week of
+    an arming wants to know. Nothing else changes with the knob off -- no turn, no
+    call, no act row.
+    """
+    if not speech_enabled:
+        return {"performed": False, "reason": "speech_off", "rung": rung,
+                "gate_reason": str(decision.get("why") or "")}
+
+    from . import l4
+
+    #: **THE ANSWERER IS FORWARDED**, and the first version passed None, which the
+    #: brief's own third sequence caught: with no answerer a lower-rung reply reads as
+    #: `instead_declined` and the smaller act never happens. "Answer with a lower
+    #: rung, honoured" means PERFORMED, and `bid` is what performs it.
+    said = await l4.words(engine, store, enabled=True, rest_factor=rest_factor,
+                          hold=hold, tts_ok=tts_ok, answerer=answerer,
+                          valence=valence,
+                          session_id=session_id, who=who,
+                          agenda_id=str(decision.get("agenda_id") or ""),
+                          why=str(decision.get("why") or "gate"), now=at)
+    #: `delivered` IS THE RUN'S OWN OUTCOME, not the submission's: `l4.words` reports
+    #: `reason=""` only when the reply was words, and `stay_silent`, `instead`,
+    #: `capped` or one of E2's five refusals otherwise. An act row that read
+    #: `delivered: true` because a turn was submitted would be the
+    #: queued-count-versus-spoken fault in a new place.
+    spoke = said.get("admitted") is True and said.get("reason") == ""
+    row = rows_act(rung=rung, who=who, why=str(decision.get("why") or "gate"),
+                   opening=opening, delivered=spoke, decision=decision,
+                   run_id=said.get("run_id"), at=at if wall is None else wall)
+    try:
+        store.append("ledger", {"source": rows.SOURCE, "json": row}, writer=WRITER)
+    except Exception:  # noqa: BLE001 - a row never costs the act
+        log.warning("perform: the act row failed", exc_info=True)
+    return {"performed": spoke, "reason": said.get("reason") or "", "rung": rung,
+            "act": row, "words": said}
+
+
+def rows_act(*, rung: int, who: str | None, why: str, opening: str | None,
+             delivered: bool, decision: Mapping[str, Any], run_id: Any,
+             at: float) -> dict[str, Any]:
+    """The `social.act` row for a spoken act, through `bid.act_row`.
+
+    Built by the WRITER of every other act row rather than assembled here, so a
+    remark's row has the same shape and the same key set as a glance's -- two
+    spellings of one row is how a census ends up joining on a field one side does not
+    write. `parts` is the words job's id, which is the join to its `social.l4` row;
+    the row carries no sentence, because the words are the robot's own conversation
+    and the `social` source's rule is kinds, times and counts.
+    """
+    from .bid import act_row
+
+    return act_row(
+        ts=_iso(at),
+        kind=rows.KIND_FOR_RUNG[rung],
+        rung=rung, who=who, why=why, opening=opening,
+        delivered=delivered,
+        #: CLIENTS IS 0 AND MEANS NOTHING HERE. For rungs 0 to 3 it is
+        #: `broadcast_robot`'s queued count -- how many body clients took the frame.
+        #: A remark is not a frame: it is a turn on Ryan's session, and its delivery
+        #: is the run's terminal. 0 rather than a borrowed number, with the reason
+        #: said here so nobody reads it as "nobody heard".
+        clients=0,
+        openness=str(decision.get("openness") or ""),
+        f=decision.get("value") if isinstance(decision.get("value"), (int, float)) else None,
+        parts=[str(run_id)] if run_id else [],
+        render=None)
+
+
+def _iso(epoch: float) -> str:
+    return (_dt.datetime.fromtimestamp(epoch, _dt.UTC)
+            .isoformat(timespec="milliseconds").replace("+00:00", "Z"))
+
+
+__all__ = ["REFUSALS", "WRITER", "perform", "rows_act"]

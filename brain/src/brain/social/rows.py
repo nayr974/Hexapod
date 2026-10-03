@@ -332,6 +332,16 @@ L4_ROW_KEYS = frozenset({
 #: 1 only in this task (design 3.4); a rung is a NUMBER so D3's rungs 2 and 3
 #: extend the vocabulary without renaming these.
 ACT = "social.act"
+#: The act row's keys, DECLARED (task 138 E3.1). Every other row in this module has a
+#: key set and this one did not, which a test discovered by naming a constant that was
+#: not there. It matters more now than it did: `perform` writes an act row for a
+#: remark that `bid` did not compose, so two writers produce this shape and a declared
+#: set is what stops them drifting -- `test_social_answer.py` holds `act_row`'s own
+#: output equal to it.
+ACT_KEYS = frozenset({
+    "event", "ts", "kind", "rung", "who", "why", "opening", "delivered", "clients",
+    "openness", "f", "parts", "render",
+})
 RUNG_GLANCE = 0
 RUNG_EMOTION = 1
 ACT_RUNGS: tuple[int, ...] = (RUNG_GLANCE, RUNG_EMOTION)
@@ -348,7 +358,13 @@ ACT_COMPOSED = "composed"
 #: away.
 RUNG_WORDS = 4
 RUNG_OPEN = 5
-ACT_KINDS: tuple[str, ...] = (ACT_GLANCE, ACT_EMOTION, ACT_COMPOSED)
+#: TASK 138 E3.1: the two SPEECH kinds, so a census can tell a remark from a question
+#: without reading the rung. Design 3.6 names them: rung 4 is a "remark" (one short
+#: sentence, no question) and rung 5 "open" (a question or a topic).
+ACT_WORDS = "remark"
+ACT_OPEN = "open"
+ACT_KINDS: tuple[str, ...] = (ACT_GLANCE, ACT_EMOTION, ACT_COMPOSED,
+                              ACT_WORDS, ACT_OPEN)
 RUNG_COMPOSED = 2
 RUNG_VALENCE = 3
 
@@ -357,6 +373,14 @@ RUNG_VALENCE = 3
 #: tuple is the one place that set lives.
 BUILT_RUNGS: tuple[int, ...] = (RUNG_GLANCE, RUNG_EMOTION, RUNG_COMPOSED,
                                 RUNG_VALENCE, RUNG_WORDS, RUNG_OPEN)
+
+#: The kind for a rung, which is the ONE place the mapping lives: `perform` writes a
+#: row for an act it did not compose, so it must not invent the name.
+KIND_FOR_RUNG: dict[int, str] = {
+    RUNG_GLANCE: ACT_GLANCE, RUNG_EMOTION: ACT_EMOTION,
+    RUNG_COMPOSED: ACT_COMPOSED, RUNG_VALENCE: ACT_EMOTION,
+    RUNG_WORDS: ACT_WORDS, RUNG_OPEN: ACT_OPEN,
+}
 #: `rung 2 = Glance + emotion curious 0.4 + sfx face_lock`, and rung 3 is an
 #: emotion <= 0.4 BY VALENCE. The intensities are the plan's.
 RUNG2_INTENSITY = 0.4
@@ -428,6 +452,10 @@ __all__ = [
     "ACT_COOLDOWN_S",
     "ACT_EMOTION",
     "ACT_GLANCE",
+    "ACT_KEYS",
+    "ACT_OPEN",
+    "ACT_WORDS",
+    "KIND_FOR_RUNG",
     "ACT_KEYS",
     "ACT_KINDS",
     "INTERPRET_KINDS",

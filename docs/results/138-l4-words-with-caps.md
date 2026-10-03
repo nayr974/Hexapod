@@ -315,14 +315,23 @@ the final rebase, which is why the tree id is the thing the receipt pins.
 
 ### 4a. Untested rules, named as untested
 
-* **Nothing arms the words job.** The gate now CHOOSES rungs 4 and 5, but what calls
-  `l4.words` with the decision is not wired in this task: the agenda produces rung-4
-  candidates, the gate admits them, and the hand-off from a decision to the words job
-  is a one-line caller somebody has to write. Named rather than left to be noticed.
+* ~~Nothing arms the words job.~~ **NARROWED 2026-10-03 by E3.1, not struck.**
+  `social/perform.py` is the hand-off: a `Gate.decide` dict in, rungs 0-3 to
+  `bid.initiate`, 4 and 5 to `l4.words`, `speech_off` with the knob off, and the
+  `social.act` row for a remark written from what the words job reports. All four of
+  the brief's sequences are driven on it directly with REAL gate decisions.
+  **What is still unwired is one level up: nothing calls `Gate.decide` in
+  production.** That was the actual gap -- not a missing line at a junction but the
+  junction itself: D2 shipped the gate, D3 `initiate`, E3 the words job, and nothing
+  joined them. It is task 139 (the initiate path on `MomentTask`), and
+  `test_social_perform.py::test_NOTHING_IN_PRODUCTION_CALLS_THE_GATE_and_this_test_says_so`
+  asserts the claim so that it stops being true LOUDLY rather than quietly.
 * **The interpretation `kind` is consumed by nothing**, by construction and not by
   promise: the only caller of `l4.interpret` is `tick_interpret`, which hands its row
   to the scheduler, and a grep over `brain/` and `mind/` finds no reader of the field.
-  A code-level marker of the kind 135 left on `interruptible` rides the next commit.
+  The marker is now on `parse_interpretation` itself (135's shape on `interruptible`),
+  carrying the 17-of-20-by-degeneracy figures so the next reader meets them before
+  wiring anything.
 * **Nothing has run with either knob on**, so Part A is this box's tests only.
 * **No remark has ever reached a real engine.** Part B measured the interpretation
   call; the words call is Tier A through E2's submitter and has never been made.
@@ -341,3 +350,32 @@ The brief's list, plus one this bench earned:
   reproduce its own kinds" from "the scene row does not carry enough to distinguish
   them", and the second is a finding about design 3.8's vocabulary rather than about
   the model.
+
+### 4c. E3.1: the hand-off, and three things its own tests found
+
+`social/perform.py`, and the four sequences the brief named — words spoken,
+`STAY_SILENT`, `INSTEAD: 1` rerouted, and muted reaching the words job — each driven
+with a **real `Gate.decide` dict** rather than a hand-written one, because a dict this
+file invented could carry a key the gate does not write, at the seam where that would
+do the most damage.
+
+Three faults the sequences caught, all in code written minutes earlier:
+
+1. **`l4.words` never returned the run id.** `perform` writes the remark's act row and
+   needs that id as the join to the `social.l4` row; it was only inside the nested
+   `row`. A caller reaching into a record to find what it should have been told.
+2. **`perform` passed `answerer=None` to the words job**, so a lower-rung reply read
+   as `instead_declined` and the smaller act never happened. "Answer with a lower
+   rung, honoured" means PERFORMED, and the third sequence is what said so.
+3. **The act row had no declared key set.** Every other row in `rows.py` has one;
+   this was found by a test naming `ACT_ROW_KEYS`, which did not exist. `rows.ACT_KEYS`
+   is now declared and `test_social_answer.py` holds `act_row`'s own output equal to
+   it — which matters more than tidiness, because `perform` is a SECOND writer of that
+   shape and two writers of one row is how a census ends up joining on a field one
+   side does not write.
+
+Two decisions in the row worth a reader's eye: `clients` is **0 and means nothing**
+for a remark (it is `broadcast_robot`'s queued count for a FRAME, and a remark is a
+turn on Ryan's session), and `delivered` comes from the **run's own outcome** rather
+than from the submission — an act row reading `delivered: true` because a turn was
+submitted would be the queued-count-versus-spoken fault in a new place.
