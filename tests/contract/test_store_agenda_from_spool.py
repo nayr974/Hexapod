@@ -11,17 +11,27 @@ FIXTURES BY CALLING THE WRITER: the spool rows are written by `deliver.spool`, t
 function the inner voice really uses, so a row shape this file invented could not
 pass -- and the TTLs under test are that module's own (`deliver.ROWS`).
 
-EVERY STAMP IS RELATIVE TO `time.time()` at the moment the test runs, because the
-migration's cutoff is `strftime('%s','now')` in SQL and cannot be injected. That
-makes these tests clock-dependent by construction, which is why they assert
-RELATIVE remaining life (within tolerance) and never an absolute instant.
+**EVERY STAMP COMES FROM SQLITE'S CLOCK, NOT PYTHON'S, AND THAT IS THE WHOLE
+POINT OF `_sqlite_now`.** The migration's cutoff is `strftime('%s','now')` inside a
+`.sql` file: it has no parameters, so neither a test nor a caller can inject it, and
+the clock it reads is the REAL one whatever `time.time()` has been made to say.
+
+The first version of this file stamped the spool rows with `time.time()` and
+`make test-clock` caught it at all three offsets: under a +30-day shift the
+"expired" proposal was stamped a month in Python's future, SQLite compared it
+against the real now, and the migration CARRIED a row the test exists to watch it
+skip. That is the clock-domain crossing CLAUDE.md names -- an instrument placed
+inside the boundary it is meant to observe across, the same shape as the two gaze
+rigs that ticked the body on the real clock while their frames carried injected
+stamps -- and the fix is not to except the test but to build the fixture in the
+clock domain its SUBJECT reads. With that done these tests are shift-independent,
+which is what a clock gate should be able to say about them.
 """
 
 from __future__ import annotations
 
 import json
 import sqlite3
-import time
 from pathlib import Path
 
 from brain.mind_loop import deliver
@@ -35,6 +45,17 @@ SPOOL_KEYS = ("mind.proposal.moment", "mind.proposal.reflective", "mind.proposal
 #: row's own TTL. Written here as the number the migration's arithmetic uses, so a
 #: change on either side shows up as a disagreement rather than as a silent drift.
 SPOOL_SHELF_S = 1800.0
+
+
+def _sqlite_now(conn: sqlite3.Connection) -> float:
+    """The clock the MIGRATION reads, which is not the clock the tests run on.
+
+    `0019`'s cutoff is `CAST(strftime('%s','now') AS REAL)` and a `.sql` file takes
+    no parameters, so this is the only way for a fixture to agree with it. Read
+    through the store's own connection rather than a second one, so there is no
+    chance of two connections disagreeing about the second.
+    """
+    return float(conn.execute("SELECT CAST(strftime('%s', 'now') AS REAL)").fetchone()[0])
 
 
 def _rewind_to(db: Path, version: int) -> sqlite3.Connection:
@@ -103,9 +124,9 @@ def test_0019_CARRIES_an_unexpired_proposal_and_keeps_its_REMAINING_LIFE(
     deadline. Writing `now` instead would re-anchor a remainder at the migration,
     which is task 135's restart fault wearing a migration's clothes.
     """
-    now = time.time()
     db = tmp_path / "hexapod.db"
     with Store.open(db) as store:
+        now = _sqlite_now(store._conn)
         deliver.spool(store, now=now - 1740.0, shape="share-thought",
                       proposal_text="a sentence about his evening",
                       observation="he mentioned the window", run_id="r1")
@@ -129,10 +150,9 @@ def test_0019_carries_the_ID_and_the_SHAPE_and_NEVER_THE_WORDS(tmp_path: Path) -
     `id` (a `p<hex>` slug) and its `shape` (a slug), and the agenda's rows are read
     under the `social` source, whose rule is kinds, times and counts (design 3.9).
     """
-    now = time.time()
     db = tmp_path / "hexapod.db"
     with Store.open(db) as store:
-        record = deliver.spool(store, now=now, shape="ask",
+        record = deliver.spool(store, now=_sqlite_now(store._conn), shape="ask",
                               proposal_text="ask him whether the window is fixed",
                               observation="he said the window sticks", run_id="r1")
     conn = _rewind(db)
@@ -160,9 +180,9 @@ def test_0019_SKIPS_an_expired_proposal_and_an_empty_slot(tmp_path: Path) -> Non
     that it is no longer worth saying, and a migration that revived it would be
     overruling that. An empty object is the absence of a proposal (the contract's
     own words), so it is not an item either."""
-    now = time.time()
     db = tmp_path / "hexapod.db"
     with Store.open(db) as store:
+        now = _sqlite_now(store._conn)
         #: A moment proposal with a 45 s TTL, spooled a minute ago: expired.
         deliver.spool(store, now=now - 60.0, shape="comment",
                       proposal_text="look at that", observation="o", run_id="r1")
@@ -198,9 +218,9 @@ def test_0019_LEAVES_THE_SPOOL_EXACTLY_AS_IT_WAS(tmp_path: Path) -> None:
     restart, so this asserts byte equality of all three before and after -- and
     that the guard still reads the row it is built to read.
     """
-    now = time.time()
     db = tmp_path / "hexapod.db"
     with Store.open(db) as store:
+        now = _sqlite_now(store._conn)
         deliver.spool(store, now=now, shape="ritual-beat", proposal_text="good morning",
                       observation="he just came in", run_id="r1")
         deliver.spool(store, now=now, shape="share-thought", proposal_text="a thought",
@@ -227,9 +247,9 @@ def test_0019_DOES_NOT_CLOBBER_an_agenda_a_running_brain_already_wrote(
     overwriting it would lose items the brain had collected. Driven by leaving a
     real agenda row in place across the rewind, which is the one case the `DELETE`
     in `_rewind` exists to create rather than hide."""
-    now = time.time()
     db = tmp_path / "hexapod.db"
     with Store.open(db) as store:
+        now = _sqlite_now(store._conn)
         deliver.spool(store, now=now, shape="share-thought", proposal_text="a thought",
                       observation="o", run_id="r1")
     conn = _rewind(db)
@@ -251,11 +271,10 @@ def test_0019_DOES_NOT_CLOBBER_an_agenda_a_running_brain_already_wrote(
 def test_0019_is_IDEMPOTENT_across_a_second_open(tmp_path: Path) -> None:
     """A migration that ran is not re-run, so a carried item cannot be duplicated
     by a restart -- and the agenda the brain has since edited survives one."""
-    now = time.time()
     db = tmp_path / "hexapod.db"
     with Store.open(db) as store:
-        deliver.spool(store, now=now, shape="share-thought", proposal_text="a thought",
-                      observation="o", run_id="r1")
+        deliver.spool(store, now=_sqlite_now(store._conn), shape="share-thought",
+                      proposal_text="a thought", observation="o", run_id="r1")
     conn = _rewind(db)
     apply_migrations(conn, now="2026-10-02T23:00:00Z")
     first = _agenda(conn)

@@ -279,10 +279,11 @@ says so.
 
 ## 5. Untested rules, named as untested
 
-* **Nothing calls `agenda.collect`.** The agenda fills only when a caller asks the
-  five faculties, and no scheduler job registers one in this task — E1's scope is
-  the table and its writers. Until a caller exists the agenda is empty on every
-  box, migration 0019's carry-over apart.
+* ~~Nothing calls `agenda.collect`.~~ **Resolved in this task** by the ruling of
+  2026-10-03: `mind_agenda` is registered behind `BRAIN_SOCIAL_SPEECH`, every
+  600 s, and section 7 below has it. The reason given for not shipping dead
+  storage is the one this task found: becoming's `intentions` field, written
+  nightly for weeks with no reader.
 * **No agenda item has ever reached the gate.** `to_candidate` produces a rung-4
   candidate, and rung 4 is not built: 136 D2 refuses it with `rung_not_built`,
   which is the designed behaviour and is what a census will show until E3.
@@ -312,3 +313,77 @@ The brief's measures are gx10-1's at the arming and are not in this file:
 Acceptance, restated so the arming can check it: zero history lines rendering a
 social row as his; every undelivered remark carrying a reason; the collision TTFT
 reported.
+
+## 7. The agenda's job, and the clock gate that went red first
+
+**`mind_agenda`, every 600 s, registered only when `BRAIN_SOCIAL_SPEECH` is on**
+(ruled 2026-10-03). `MindLoop.knob_jobs()` is the mirror of 136's
+`superseded_jobs()` — that one withholds jobs when a knob is on, this one adds one
+— and both read a DECLARED `MindConfig` field rather than a `getattr` default,
+which would read False for ever if the field were renamed.
+
+**Why behind the SPEECH knob and not its own.** An agenda item's only consumer is a
+rung-4 raise, which is speech. Collecting items on a box that cannot speak would
+fill a list nobody reads, which is exactly the fault section 2b reports finding in
+becoming's `intentions` field. One knob: with it off the agenda is empty rather
+than stale.
+
+**600 s, derived.** The shortest shelf life on the agenda is a carried proposal's
+1,800 s, so every item is seen at least twice before it can expire, and nothing
+here is urgent — an item is a thing to raise when a moment comes. The job is five
+`state` reads and one write, with no model call in it.
+
+Four tests: the knob-OFF arm registering the same 21 jobs it has registered since
+136 with `mind_agenda` nowhere; the ON arm at 22, asserted as the DIFFERENCE
+between the arms and checked on the scheduler rather than on the returned list; the
+two knobs proven INDEPENDENT (arming speech must not withhold the router, arming
+the moment must not start collecting an agenda nothing can raise); and the handler
+DRIVEN, because a registered job whose handler nobody calls is the
+reader-with-no-writer fault from the other side. The handler is idempotent across
+fires, so a job every 600 s does not grow the agenda.
+
+**One existing assertion had to say what it meant.**
+`test_the_job_table_is_the_rules_cadences` asserted `set(loop.handlers()) ==
+set(JOB_SPECS)` under the comment "every one of them has a handler" — true while
+every job was unconditional. Widening it to a subset would have stopped it noticing
+a spec with no handler, so it now asserts the subset AND names the extras as
+exactly the knob-gated jobs: the check stays exact.
+
+### 7a. THE CLOCK GATE WENT RED, AND THE SIXTH FAILURE WAS MINE
+
+The first receipt on `9cbed08b` read lint 0, test 0 (**7373 passed**), test-orders
+0 (three seeds, each 7373) and **test-clock exit 2 — one finding at every one of
++30, +180 and +400.** Six anchored `FAILED` lines where the expected state is five:
+the five known artefacts (three console thumbnail reads, the frame snapshot's
+mtime, the SEV keyframe) plus
+
+```
+FAILED tests/contract/test_store_agenda_from_spool.py::test_0019_SKIPS_an_expired_proposal_and_an_empty_slot
+```
+
+**It is a clock-DOMAIN crossing in my own fixture, and the gate's "CALENDAR
+FINDING" label was not the diagnosis.** The gate's wording is what it says about
+any red it did not expect; the attribution is checked against the unshifted run,
+and `make test` on the same tree was green, so the failure really was
+clock-sensitive. The mechanism: the test stamped its spool rows with `time.time()`,
+which `pytest_clock_shift` moves, while migration 0019's cutoff is
+`CAST(strftime('%s','now') AS REAL)` **inside a `.sql` file, which takes no
+parameters and reads the REAL clock**. Under +30 days the "expired" proposal was
+stamped a month into Python's future, SQLite compared it against the real now, and
+the migration CARRIED the row the test exists to watch it skip.
+
+That is the shape CLAUDE.md names — an instrument placed inside the boundary it is
+meant to observe across, the same fault as the two gaze rigs that ticked the body
+on the real clock while their frames carried injected stamps. **The fix is not an
+`ARTEFACTS` entry.** An artefact entry would have hidden it, and the gate's own rule
+is that a stale artefact list is how a real regression hides inside an expected
+failure. The fixtures now read `_sqlite_now(store._conn)` — the clock the SUBJECT
+reads — so all eleven tests in that file are shift-INDEPENDENT, verified at +30,
++180, +400 and unshifted.
+
+Worth stating as a property of the migration rather than of the test: **0019's
+cutoff cannot be injected by anybody.** A `.sql` migration has no parameters, so
+the only way for any caller or test to agree with it is to read the same clock it
+reads. That is why `bench/137/dry_run_0019.py` takes its own `now` from
+`time.time()` and compares RELATIVE remaining life — it runs unshifted, against a
+real database, where the two clocks agree.

@@ -796,7 +796,17 @@ def test_the_job_table_is_the_rules_cadences():
     assert by_name["mind_presence"].every_s == 10
     # Every one of them has a handler.
     loop = MindLoop(store=None, gateway=None, config=MindConfig(enabled=True))
-    assert set(loop.handlers()) == set(by_name)
+    assert set(by_name) <= set(loop.handlers())
+    #: TASK 137 E1: the handler table also carries the KNOB-GATED jobs, which are
+    #: not in `JOB_SPECS` because they are not registered unconditionally. The
+    #: equality this line used to assert was the right check while every job was
+    #: unconditional; widened to a subset it would stop noticing a spec with no
+    #: handler, so the extras are named instead and the set is still exact.
+    speech = MindLoop(store=None, gateway=None,
+                      config=MindConfig(enabled=True, social_speech=True))
+    assert set(loop.handlers()) - set(by_name) == {
+        spec.name for spec in speech.knob_jobs()}
+    assert set(loop.handlers()) - set(by_name) == {"mind_agenda"}
     # The appraiser's wall cap must exceed its own deadline.
     assert by_name["mind_appraise"].wall_cap_s > ap.TIMEOUT_S
 
@@ -982,6 +992,105 @@ async def test_the_knob_ON_withholds_route_and_appraise_and_NOTHING_ELSE(store):
     assert off_names - on_names == {ROUTE_JOB, APPRAISE_JOB}
     assert on_names - off_names == set()
     assert {PRESENCE_JOB, RESIDENTS_JOB} <= on_names, "the gate's own inputs went"
+
+
+# ================================================================ TASK 137 E1
+#
+# The agenda's collect is an ADDITIVE job behind `BRAIN_SOCIAL_SPEECH` -- the
+# mirror of the two jobs 136 withholds. Both arms are driven for the same reason
+# and the OFF arm is still the one that matters tonight.
+
+
+async def test_the_SPEECH_KNOB_OFF_registers_NO_agenda_job(store):
+    """The no-op arm, driven, and the count that catches an accidental arrival.
+
+    This is every box today. `knob_jobs()` is empty, the registration count is the
+    same 21 the knob-off arm has had since 136, and `mind_agenda` is nowhere.
+    """
+    from brain.mind_loop.loop import AGENDA_JOB, JOB_SPECS
+
+    loop = make_loop(store, StubGateway())
+    assert loop.config.social_speech is False, "the default must be off"
+    assert loop.knob_jobs() == ()
+
+    scheduler = _FakeScheduler()
+    registered = loop.attach(scheduler)
+    assert AGENDA_JOB not in registered
+    assert {spec.name for spec, _handler in scheduler.added}.isdisjoint({AGENDA_JOB})
+    assert len(registered) == 21, "the knob-off arm changed the registration count"
+    assert registered[:len(JOB_SPECS)] == [spec.name for spec in JOB_SPECS]
+
+
+async def test_the_SPEECH_KNOB_ON_adds_the_agenda_job_and_NOTHING_ELSE(store):
+    """The assertion is on the DIFFERENCE between the two arms, not on a list, so a
+    knob that took something else with it is caught."""
+    from brain.mind_loop.loop import AGENDA_JOB, AGENDA_S
+
+    off = make_loop(store, StubGateway())
+    off_names = set(off.attach(_FakeScheduler()))
+
+    on = make_loop(store, StubGateway())
+    on.config.social_speech = True
+    assert [spec.name for spec in on.knob_jobs()] == [AGENDA_JOB]
+    scheduler = _FakeScheduler()
+    on_names = set(on.attach(scheduler))
+
+    assert on_names - off_names == {AGENDA_JOB}
+    assert off_names - on_names == set()
+    assert len(on_names) == 22
+    #: And it reached the SCHEDULER, not merely the returned list: a job that is
+    #: registered-but-unscheduled is a different state (`mind_deliver` lives in it),
+    #: and the inverse mistake would be a job nothing ever fires.
+    spec = next(spec for spec, _h in scheduler.added if spec.name == AGENDA_JOB)
+    assert spec.every_s == AGENDA_S == 600
+    assert spec.misfire == "skip"
+
+
+async def test_the_TWO_KNOBS_are_INDEPENDENT_of_each_other(store):
+    """`BRAIN_SOCIAL_MOMENT` withholds two jobs and `BRAIN_SOCIAL_SPEECH` adds one,
+    and neither reads the other's field. Arming speech must not withhold the
+    router, and arming the moment must not start collecting an agenda nothing can
+    raise -- a knob with a side effect on another knob's jobs is the fault this
+    pair of tests exists to prevent."""
+    from brain.mind_loop.loop import AGENDA_JOB, APPRAISE_JOB, ROUTE_JOB
+
+    speech = make_loop(store, StubGateway())
+    speech.config.social_speech = True
+    names = set(speech.attach(_FakeScheduler()))
+    assert AGENDA_JOB in names
+    assert {ROUTE_JOB, APPRAISE_JOB} <= names, "the speech knob withheld the router"
+
+    moment = make_loop(store, StubGateway())
+    moment.config.social_moment = True
+    names = set(moment.attach(_FakeScheduler()))
+    assert AGENDA_JOB not in names, "the moment knob started the agenda's collect"
+
+
+async def test_the_AGENDA_HANDLER_collects_through_the_five_FACULTIES(store):
+    """The handler, driven -- a registered job whose handler nobody called is the
+    reader-with-no-writer fault from the other side.
+
+    The agenda is EMPTY before and holds the seeded rituals after, which is the
+    cheapest honest assertion: `rituals.load` returns `empty_state()` for a store
+    with no ritual row, and that seeds the two rituals `rituals.SEEDS` calls "both
+    born `confirmed`" -- so a fresh robot's first collect finds exactly those two.
+    """
+    from mind import agenda
+
+    loop = make_loop(store, StubGateway())
+    loop.config.social_speech = True
+    assert agenda.count(agenda.load(store)) == 0
+
+    row = await loop.tick_agenda()
+    assert row["event"] == "agenda_collect"
+    assert row["writers_failed"] == 0
+    assert row["added"] == 2 and row["items"] == 2
+    kept = agenda.load(store)["items"]
+    assert {item["origin"] for item in kept} == {"ritual"}
+    #: And it is IDEMPOTENT: a second collect upserts rather than appending, so a
+    #: job firing every 600 s does not grow the agenda without bound.
+    again = await loop.tick_agenda()
+    assert again["items"] == 2 and agenda.count(agenda.load(store)) == 2
 
 
 async def test_a_withheld_job_is_not_merely_unscheduled(store):

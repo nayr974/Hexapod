@@ -88,6 +88,18 @@ DELIVER_JOB = "mind_deliver"
 #: Task 31 Part B.6: perception's wakes, read off the `ledger` and submitted as
 #: `trigger="presence"` turns. `brain/mind_loop/presence.py`.
 PRESENCE_JOB = "mind_presence"
+#: TASK 137 E1. The agenda's collect: ask the five faculties for their items,
+#: sweep what expired, save. **Behind `BRAIN_SOCIAL_SPEECH`**, ruled 2026-10-03:
+#: storage with no reader is exactly the fault this task FOUND in becoming's
+#: `intentions` field -- written nightly for weeks with nothing consuming it -- so
+#: the agenda does not ship as dead storage.
+AGENDA_JOB = "mind_agenda"
+#: TEN MINUTES. The shortest shelf life on the agenda is a carried proposal's
+#: 1,800 s (`mind/agenda.py`'s `SHELF_LIFE_S`), so every item is seen at least
+#: twice before it can expire, and nothing here is urgent: an item is a thing the
+#: robot means to raise when a moment comes, not a thing to raise now. It costs
+#: five `state` reads and one write, with no model call anywhere in it.
+AGENDA_S = 600
 
 #: `IV:83`: `TICK_INTERVAL_S`, 10 s, "the tick floor was a model-speed bound".
 TICK_S = 10
@@ -140,6 +152,11 @@ class MindConfig:
     #: Off by default, which is every box today: with it off `attach` registers
     #: exactly the jobs it registered before task 136.
     social_moment: bool = False
+    #: TASK 137 E2's knob, read here as well as in the brain's own `Config` and in
+    #: the same ALLOWLIST form, so the two cannot disagree about what the operator
+    #: set. Off by default, which is every box today: with it off `attach`
+    #: registers exactly the jobs it registered before task 137.
+    social_speech: bool = False
     #: `BRAIN_MIND_YIELD`, task 14 Part D. `REWRITE-PLAN.md` 6.1's yield rule:
     #: the ambient jobs are held while the robot speaks. **On by default**,
     #: because 6.1 states the rule unconditionally and task 06 measured the
@@ -177,6 +194,7 @@ class MindConfig:
             #: `flag` above IS the allowlist form (1/true/yes/on), which is what
             #: `app._on` does -- so this knob reads the same either side.
             social_moment=flag("BRAIN_SOCIAL_MOMENT", False),
+            social_speech=flag("BRAIN_SOCIAL_SPEECH", False),
             session_id=get("BRAIN_SESSION_ID", "reachy") or "reachy",
             proposer_session=get("BRAIN_MIND_PROPOSER_SESSION", deliver.PROPOSER_SESSION)
             or deliver.PROPOSER_SESSION,
@@ -987,6 +1005,31 @@ class MindLoop:
             return frozenset({ROUTE_JOB, APPRAISE_JOB})
         return frozenset()
 
+    async def tick_agenda(self) -> dict[str, Any]:
+        """TASK 137 E1: the agenda's collect, as a job.
+
+        Asks the five faculties for their items, sweeps what expired, saves, and
+        writes one `social` ledger row with the counts. No model call and no engine:
+        it is five `state` reads and a write.
+
+        **The five are passed IN, not imported by `mind/agenda.py`** -- that module
+        importing five faculties to call one function on each would make the
+        agenda the thing that knows about every faculty, when the point is the
+        reverse. They are imported INSIDE this call for the reason the reflective
+        block below gives: a tree without one of them still attaches.
+
+        One faculty raising does not stop the collect (`agenda.collect` counts the
+        failures into its row), so a half-written faculty costs one origin's items
+        and not the agenda.
+        """
+        from mind import agenda, becoming, intentions, loom, reverie, rituals
+
+        now = self.now()
+        return await asyncio.to_thread(
+            agenda.collect, self.store, now=now,
+            writers=(rituals, intentions, becoming, loom, reverie),
+        )
+
     def handlers(self) -> dict[str, Any]:
         return {
             MOOD_JOB: self.tick_mood,
@@ -1000,7 +1043,35 @@ class MindLoop:
             PROPOSE_JOB: self.run_propose,
             DELIVER_JOB: self.run_deliver,
             PRESENCE_JOB: self.tick_presence,
+            AGENDA_JOB: self.tick_agenda,
         }
+
+    def knob_jobs(self) -> tuple[Any, ...]:
+        """The jobs that exist ONLY behind a knob, or an empty tuple. TASK 137 E1.
+
+        The mirror of `superseded_jobs` above: that one REMOVES jobs when a knob is
+        on, this one ADDS one. Both are read off a DECLARED `MindConfig` field
+        rather than through `getattr`, because a `getattr(config, "social_speech",
+        False)` would read False for ever if the field were renamed -- the
+        reader-with-no-writer fault wearing a knob's clothes.
+
+        EMPTY WHEN THE KNOB IS OFF, which is every box today, so `attach` registers
+        exactly what it registered before task 137 -- and that arm is TESTED rather
+        than assumed (task 84 B's precedent: twenty test files exercised a pipeline
+        the robot was not running because a default picked the branch).
+
+        **WHY THE AGENDA'S COLLECT IS BEHIND THE SPEECH KNOB AND NOT ITS OWN.** An
+        agenda item's only consumer is a rung-4 raise, which is speech; collecting
+        items on a box that cannot speak would fill a list nobody reads, which is
+        the fault this task found in becoming's `intentions` field. One knob, and
+        when it is off the agenda is empty rather than stale.
+        """
+        if not self.config.social_speech:
+            return ()
+        return (
+            JobSpec(name=AGENDA_JOB, every_s=AGENDA_S, handler=AGENDA_JOB,
+                    misfire="skip", wall_cap_s=60),
+        )
 
     def attach(self, scheduler: Any) -> list[str]:
         """Register the ten jobs. The integration probes' own shape (Part D).
@@ -1044,6 +1115,17 @@ class MindLoop:
                 scheduler.add_job(spec, handlers[spec.name])
             except Exception:  # noqa: BLE001 - one bad job is not a dead brain
                 log.warning("mind: job %s could not be registered", spec.name, exc_info=True)
+                continue
+            registered.append(spec.name)
+        #: TASK 137 E1: the knob-gated jobs, after the unconditional ones so the
+        #: assertion `registered[:len(JOB_SPECS)]` in the loop's own tests keeps
+        #: meaning what it meant.
+        for spec in self.knob_jobs():
+            try:
+                scheduler.add_job(spec, handlers[spec.name])
+            except Exception:  # noqa: BLE001 - one bad job is not a dead brain
+                log.warning("mind: job %s could not be registered", spec.name,
+                            exc_info=True)
                 continue
             registered.append(spec.name)
         # Task 18 Part C, the one additive call site this part has here: the
