@@ -134,6 +134,21 @@ never a second spelling.
   otherwise the kind is telemetry (the 135 ruling's shape) and E3 ships with
   the interpretation job writing rows nothing reads, said in the results.
 
+## Ruled 2026-10-03 07:0xZ on Part B's result: the kind is TELEMETRY
+
+The bench (fbebf677; 59 of 60 kept, call_ms p50 859 / p90 1131 / max 1346,
+0 parse failures) passed the pre-registered 17 of 20 by degeneracy: 14 of 17
+agreements both `unclear`, 3 of 6 informative firsts reproduced, every
+disagreement a collapse to `unclear`. The rule stands as written and its
+verdict is recorded; the CONSUMPTION decision is this ruling: the
+interpretation kind is telemetry, consumed by nothing, and E3 ships saying so.
+The degeneracy may be the prompt being honest (nothing in the count-and-enum
+input separates `resting` from `settled in`), so design 3.8's vocabulary may be
+wider than its evidence; which it is, the bench's synthetic scenes cannot say.
+Added to the arming list below: the `unclear` share per hour on real scenes,
+and agreement conditioned on an informative first answer. The next closed-
+vocabulary rule carries both clauses before its run (CLAUDE.md).
+
 ## Measure at the arming (gx10-1, later, not this task)
 
 L4 calls per hour per job against its cap; `stay_silent` share; lower-rung

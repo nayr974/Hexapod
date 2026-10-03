@@ -1446,7 +1446,16 @@ other worker's box; a brief names the box it is for.
   the model's variance where a continuous number does not (task 132's frames
   run, gx10-2). A duplicate-input arm is run on purpose for any new
   model-produced field, and a number that fails it is telemetry, consumed by
-  nothing, until a confirm across readings is shown to stabilise it.
+  nothing, until a confirm across readings is shown to stabilise it. And the
+  reproducibility rule CONDITIONS ON THE FIRST ANSWER BEING INFORMATIVE: 138's
+  interpretation kind passed its pre-registered 17-of-20 self-agreement with
+  14 of the 17 both sides `unclear` (76 percent of calls), 3 of 6 informative
+  firsts reproduced, every disagreement an informative answer collapsing to
+  `unclear` on the repeat: a cannot-tell value clears an agreement rule by
+  arithmetic. The rule stood unedited and the verdict was recorded as passed
+  by degeneracy; the kind is telemetry by ruling. A closed vocabulary's rule
+  carries two clauses, raw agreement and agreement given an informative first
+  answer, each with its threshold, written before the run (gx10-2, 2026-10-03).
 - A set of rows is grouped by its identity column before it is read
   as a series; a number that changes because the next row belongs to
   a different thing is not a number that changed. On 2026-09-18 a
