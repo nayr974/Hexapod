@@ -2120,6 +2120,18 @@ other worker's box; a brief names the box it is for.
   keeps its grammar; the faculty is the PREFIX (`loom-`, `reverie-`,
   `preoccupation-`), and a query grouping mind rows by writer attributes
   three faculties to one module (task 112 C.6).
+  A DAMPER AGED ACROSS TWO CLOCK DOMAINS IS SILENTLY INERT: told_silent's stamp
+  is wall seconds (`capture_told_silent` takes the mind loop's `now`,
+  `loop.py:292` `clock or time.time`) and the social gate's `_clock` is
+  monotonic, so aged against the wrong one a fresh boot reads the stamp as
+  decades old, the half-life underflows and the damper does not exist, green
+  offline and absent in the field (139.3, gx10-2, 2026-10-03). The fixture
+  that catches it is the one no other reading produces: a stamp 600 s old in
+  wall time while the monotonic clock reads 1,600, so the damper must be
+  exactly 13.0 (a monotonic read gives 26.0 or about 0). And the same test's
+  first fixture passed by the SIGN of a mistake (a literal wall base against a
+  store-stamped `ts` made `now - ts` negative, inside any window); a fixture's
+  base comes from the clock its subject reads.
   Three ledger traps found 2026-09-23 (task 72 addendum), separated
   because they share a symptom: (1) 28,041 rows (5.2 %), ALL from
   writer `model_gateway`, hold `json` as a JSON-encoded STRING, so
