@@ -2302,6 +2302,16 @@ other worker's box; a brief names the box it is for.
   reviewed engine change on its next run (the argv-sweep rule: the committed
   file is the one that runs). Until that commit lands,
   `deploy/qwen38-mia-recreate.sh` is not run.
+- A CHECKER'S VERDICT IS WORTH NOTHING UNTIL ITS COUNT AGREES WITH WHAT YOU
+  ALREADY KNOW IS THERE: on 2026-10-03 a heredoc compiler reported "heredocs
+  found: 1, compiles OK" over files holding two (a non-greedy regex matched
+  one block per file), and was believed until the count was read against the
+  known two guards; gx10-1's seventh blind instrument of the night, every one
+  of the seven passing its own verdict ("no output", "exit 0", "compiles
+  OK") and six wrong about how much they had looked at. A grep that matches
+  nothing and a grep pointed at the wrong thing both print nothing; only one
+  reports the right denominator, so the denominator is printed and compared
+  before the verdict is read.
 - A `file:line` NOT READ IN THIS HOUR IS A GUESS, NOT A CITATION: seven
   citations in one brief on 2026-10-03 did not reproduce (a stale origin
   hash, a value in the wrong file, four line numbers off by one to three, a
