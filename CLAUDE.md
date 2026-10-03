@@ -612,6 +612,15 @@ other worker's box; a brief names the box it is for.
   engine death left Tier B inactive (task 53, 18:58Z). The rule to
   kill by PID is about identifying the process, not about bypassing
   its supervisor.
+- A LIVE PROCESS IN A WORKTREE IS FOUND BY CGROUP, never by a unit's
+  `WorkingDirectory`: on 2026-10-03 a filter on WorkingDirectory returned
+  nothing while receipt-135b.service ran six pids in a worktree, because the
+  unit sets no WorkingDirectory; blind, not empty (gx10-1's worktree sweep,
+  the fourth empty-result-as-blind-instrument of the night). And a worktree's
+  "unpushed" commit is checked by PATCH-ID (which survives a rebase) and
+  then by content where the patch-id disagrees, since a changed diff is not
+  lost work: three worktrees' commits read unpushed and every one was on main
+  as a superset or byte-identical.
 - A KILL IS VERIFIED BY ITS EFFECT, NOT ITS INSTRUMENT: on 2026-10-02 a
   receipt was "killed" three generations deep (script, make, one grandchild)
   and `ps -p <receipt pid>` printed "gone" while pytest, in the fourth
