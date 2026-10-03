@@ -2758,6 +2758,16 @@ other worker's box; a brief names the box it is for.
   loader's `expired: 0` is a convincing zero when the expiry happens in the
   QUERY (`last_seen >= cutoff`) and the counter sees only what arrives:
   persons_store dropped six banks that morning and reported none.
+  And a `.sql` MIGRATION THAT READS `now` IS IN SQLITE'S CLOCK DOMAIN, which
+  the clock shift cannot move: 0019's cutoff is `CAST(strftime('%s','now')
+  AS REAL)` inside the file (no parameters), its test stamped the spool rows
+  with Python's `time.time()`, and at +30 days the "expired" row sat a month
+  in the real clock's future and was CARRIED, a sixth anchored FAILED in a
+  test-clock whose expected state is five (task 137's first receipt, gx10-2,
+  2026-10-03). Checked against the unshifted run before the label was
+  believed; fixed by building the fixture in the clock domain its subject
+  reads (`_sqlite_now(conn)`), never by an ARTEFACTS entry, which would hide
+  the next real regression inside an expected failure.
   And the QUIET form of the literal-stamp trap: a fixture whose two stamps
   sit a year apart (an epoch-float wall clock against a 2026 literal frame
   stamp) makes every age negative, so a staleness test reads fresh at every
