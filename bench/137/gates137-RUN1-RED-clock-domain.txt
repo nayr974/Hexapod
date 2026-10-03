@@ -1,0 +1,27 @@
+RECEIPT start 2026-10-03T00:29:30Z
+HEAD 9cbed08b90eda2ab7b8a9e6c5a2a81e42c643fd0
+TREE 4faef7f74537eb5d7440796f66bd62de6bffe44b
+dirty-lines-before 0
+cgroup 0::/user.slice/user-1000.slice/user@1000.service/app.slice/gates137.service
+GATE lint exit 0  2026-10-03T00:29:30Z -> 2026-10-03T00:29:33Z
+  anchored-FAILED 0  anchored-ERROR 0
+GATE test exit 0  2026-10-03T00:29:33Z -> 2026-10-03T00:36:08Z
+  anchored-FAILED 0  anchored-ERROR 0
+  7373 passed, 23 skipped, 2 deselected, 1 xfailed, 185 warnings in 392.52s (0:06:32)
+GATE test-orders exit 0  2026-10-03T00:36:08Z -> 2026-10-03T00:55:47Z
+  anchored-FAILED 0  anchored-ERROR 0
+  7373 passed, 23 skipped, 2 deselected, 1 xfailed, 185 warnings in 390.66s (0:06:30)
+  7373 passed, 23 skipped, 2 deselected, 1 xfailed, 185 warnings in 394.26s (0:06:34)
+  7373 passed, 23 skipped, 2 deselected, 1 xfailed, 185 warnings in 387.90s (0:06:27)
+GATE test-clock exit 2  2026-10-03T00:55:47Z -> 2026-10-03T01:15:19Z
+  anchored-FAILED 3  anchored-ERROR 0
+  CLOCK === +30 days ===
+  CLOCK   1 CALENDAR FINDING(S): a literal the clock has walked past
+  CLOCK === +180 days ===
+  CLOCK   1 CALENDAR FINDING(S): a literal the clock has walked past
+  CLOCK === +400 days ===
+  CLOCK   1 CALENDAR FINDING(S): a literal the clock has walked past
+  CLOCK test-clock: read the lines above -- a CALENDAR FINDING is a literal
+  CLOCK   stamp a TTL, a window or an age is read against; a STALE artefact
+dirty-lines-after 0
+RECEIPT end 2026-10-03T01:15:19Z sum-of-exits 2

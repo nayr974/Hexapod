@@ -349,6 +349,64 @@ every job was unconditional. Widening it to a subset would have stopped it notic
 a spec with no handler, so it now asserts the subset AND names the extras as
 exactly the knob-gated jobs: the check stays exact.
 
+## 8. The gates: three receipts, one pushed
+
+**Raw: `bench/137/gates137*.txt`, all three, including the red one and the voided
+one** -- a receipt that was taken and discarded is part of what happened, and these
+two are the evidence behind sections 7a and 8a.
+
+| run | tree | verdict |
+| --- | --- | --- |
+| `gates137` | `4faef7f7` | **RED** on test-clock (exit 2): six anchored FAILED where five are expected, the sixth mine. Section 7a. |
+| `gates137b` | `2904766d` | **GREEN on all four**, and VOID for the push: 14 code paths landed from gx10-1 while it ran. Section 8a. |
+| `gates137c` | `2ea553ca` | **the pushed receipt**, below. |
+
+The pushed one, one transient `--user` unit on a still tree at `bc3b8ca6`, tree
+`2ea553cab90379a3761d0ecd34ce4e289af84282`, 0 dirty lines before and after, cgroup outside the terminal scope, and a
+box census of zero pytest processes at the start:
+
+```
+GATE lint exit 0  2026-10-03T02:07:48Z -> 2026-10-03T02:07:50Z
+GATE test exit 0  2026-10-03T02:07:50Z -> 2026-10-03T02:14:25Z
+GATE test-orders exit 0  2026-10-03T02:14:25Z -> 2026-10-03T02:34:02Z
+GATE test-clock exit 0  2026-10-03T02:34:02Z -> 2026-10-03T02:53:44Z
+```
+
+Counts: 7420 passed, 23 skipped, 2 deselected, 1 xfailed, 185 warnings in 391.62s (0:06:31). **7420 passed against
+run 2's 7387 is +33**, which is gx10-1's twelve-file commit `91215387` bringing its
+own tests; my own contribution to the count is identical across all three receipts,
+which is the reconciliation that says the rebase changed nothing of mine.
+
+**The skip set, named, because a receipt quoted across boxes carries it:** the
+replay gate reads **3 skipped, 0 passed** on this box -- the two recordings
+`34-c3-enter-dwell-leave` and `34-c3-one-person`, which live only in gx10-1's
+`~/bench-archive/31/` under the 5 MB rule, and the SEV detector's cv2 overlay test.
+**This task touches no perception code**, so nothing here is landed by the box that
+cannot run that gate.
+
+**`anchored-FAILED 3` on the test-clock log is that log's EXPECTED state**, not its
+verdict: the Makefile echoes the artefact line once per offset, and the verdict is
+`tools/pytest_clock_shift.py --check`'s own line, which read "OK: the 5 known
+artefacts and nothing else" at each of +30, +180 and +400.
+
+### 8a. The live-lock, measured rather than remembered
+
+Origin moved during every receipt tonight. Run 1 died red on my own fault; **runs 2
+and 3 were each overtaken by code arriving from gx10-1 while they ran** -- 4 paths
+under run 2, 14 under run 3 -- and each time the rebase voided a green chain, since
+the union's receipt must precede the push and a rebase that changed a code path
+restarts it. Three receipts is about 2 h 15 m of box time, which is the same figure
+CLAUDE.md already records for this exact situation.
+
+It was broken by asking the planning session for the ONE-OFF it is the right session
+to order: both boxes hold their pushes until 137 is on origin, which is the shape
+of the outage/restart ordering rule ("an explicit after-<box>'s-message in BOTH
+briefs, never two separate after-your-own-step instructions"). A standing hold was
+not proposed and should not be: the repo's own reason is that a rule depending on
+two sessions remembering to wait is the weakest kind. What is worth keeping is the
+measurement -- a worker whose receipt is overtaken twice should ask for the hold
+rather than start a fourth chain.
+
 ### 7a. THE CLOCK GATE WENT RED, AND THE SIXTH FAILURE WAS MINE
 
 The first receipt on `9cbed08b` read lint 0, test 0 (**7373 passed**), test-orders
