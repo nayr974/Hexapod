@@ -585,6 +585,59 @@ two incidents could only be argued about. The row is taken on every receipt from
 or not anything is expected of it, because a control that runs only when somebody suspects
 something is not a control.
 
+### 7i. The read-dependency check becomes a tracked tool
+
+`tools/union_check.py` and `tests/test_union_check.py`, on origin as **`42248b68`** and
+**`9fc8a263`** (verified by `merge-base --is-ancestor` after the push). Receipt
+**`gatesast`**, 18:31:19Z to 19:18:07Z, tree `59b3a664628cc737beb8b26b9814f5f912afcef2`,
+**four exits 0** — lint 0; test 0 with **7696 passed**, 24 skipped; test-orders 0 across
+three orders each 7696; test-clock 0 with the 5 known artefacts. `nvrm-before 0`,
+`nvrm-in-window 0`, `gpu 0 %, 11.53 W`. Raw: `bench/139/gatesast-receipt.txt`.
+
+**Why it is a tool and not a habit.** The docs-only exception turns on whether any tracked
+file under `tests/` or `tools/` READS an incoming docs path, and the check I had run by hand
+all day was blind: it matched a path and a read call on the SAME line, and
+`tests/test_quiet_gate.py:1587-1588` splits `(REPO_ROOT / "docs" /
+"HANDOFF-PLANNING-SESSION.md").read_text()` across two. It gave a clean verdict on the
+CLAUDE.md read one line above and never saw the handoff read at all, which would have passed
+a prose push through the narrow route. gx10-1 found the line; the check could not have.
+
+Measured on that same incoming set:
+
+| shape | hits | what it got wrong |
+|---|---|---|
+| path and call on ONE line | 1 | **missed the wrapped read**; failed OPEN with a clean verdict |
+| the filename alone | 69 files for CLAUDE.md | all but one a citation; 71 once printed above a push that ran in the same chain |
+| whitespace-normalised window | 5 | 4 of them citations in docstrings |
+| **AST, read calls only** | **2** | the two real reads |
+
+**THE DENOMINATOR, from gx10-1's own misread the same evening.** Their receipt template's
+`sed` had a target string that was never present; their verification counted the string the
+substitution was meant to REMOVE, printed `stale refs: 0`, and read it as clean — zero
+because it had never been there, not because it had been removed. My tool had the identical
+hole: `READ DEPENDENCIES (0)` over an empty population is a confident zero, so a wrong cwd or
+a broken `ls-files` would have let a prose push through. It now prints **how many tracked
+files it scanned, before the verdict** (299 today) and exits 2 below `--min-tracked` rather
+than answering at all.
+
+**Its authority is the four-shape test, not its design** — planning's sentence, and the right
+one: this is the SECOND implementation of this check written today and the first was blind,
+so the comparison above is what makes the tool trustworthy. Anyone who changes the
+hit-matching has to keep it passing.
+
+**Two faults its own tests found before it ever gated a push:** `docs/../brain/x.py`
+classified docs-only by prefix (a traversal is refused outright — `git diff --name-only`
+normalises, so nothing here reaches it, but a classifier whose correctness depends on its
+input never being adversarial has a hole in it), and a plain `Path("x").read_text()` reported
+twice because both nested calls match.
+
+**And one slip of mine, recorded because the shape is the day's:** the push chain ran
+`union_check` (exit 0, correctly) and then `git push` in the same `&&` chain **without a
+rebase between them**, and git rejected it as non-fast-forward. No harm — the rejection IS
+the gate — but the check had answered about a union that was not the one I was pushing, which
+is the printed-listing fault in a new costume: the verdict was true of the range I asked
+about and not of the range the push would create.
+
 ### 7e. The receipt, and three of them for one unchanged tree
 
 **`gates1391c`** is the one 139.1 stands on: 13:13:15Z to 13:59:42Z, HEAD `6c009d44`, tree
