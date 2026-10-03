@@ -202,6 +202,36 @@ ruled, respectively), said in the results. Carried into the arming brief: the
 told_silent measure (bids after a told_silent within 952 s, expected 0) does
 not exist until 139.3.
 
+## 139.2b ruled 2026-10-03 15:08Z: the pressure dict is bounded by AGE, never by a count of climbers
+
+139.2 as committed (tree b592f8c4, under receipt) keeps the 32 highest
+pressures and drops the rest on every press; gx10-1's store holds 207 open
+curiosities (888 `note_curiosity` rows all-time, growing), so about 85 percent
+of that robot's wants would be structurally unreachable, tying at the bottom
+for ever, and an unreachable want's rows are identical to a slow one's. Who
+climbs is decided by `_drain`'s order and curiosity's value sort: a policy
+chosen by a memory bound. RULED: a bigger constant is not the fix (207 is
+today's figure). **139.2b (gx10-2, its own small commit after 139.2 lands,
+before 139.3):** the pressure dict is bounded by AGE, the same eight
+half-lives (2,400 s) the last-seen stamps already use, so a want not offered
+for that long is forgotten and every want in rotation climbs; the only count
+bound left is a SAFETY ceiling far above any realistic rotation (1,024), and
+reaching it is a logged WARNING row (the dict's size and the oldest age), never
+a silent trim. Tests: a rotation of 300 wants each offered once per opening
+all reach their predicted clearing time (the s7f discrete scheme) with no
+starvation; a want unoffered for eight half-lives is gone; the safety ceiling
+logs and is seen to log. The pool's size (207 open curiosities) is a separate
+question for the curiosity faculty, recorded, not this task's. The 139.2 bound
+that was wrong (stamps capped by count, evicting the oldest-seen want, which
+in a round-robin larger than the cap is the one about to be offered, so
+NOTHING accrued, found by the mutation audit under a cap test with no gap)
+is recorded as the family's example: a bound on a set the policy walks is
+driven with a rotation LARGER than the bound before it is trusted. Clause 1's
+replacement (an exact match against the discrete scheme written from the
+published constants, five of seven cells late by one to three ticks against
+the continuous integral, results 139 s7f) is accepted as recorded; the
+band was not moved.
+
 ## Tests, under the repo's rules
 
 Fixtures by calling the writers (131's opening writer, the drives' tick,
