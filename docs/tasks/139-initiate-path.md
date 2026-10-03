@@ -91,6 +91,22 @@ writes, and gx10-1's arming step line reads that row before calling the knob
 armed. Landing on gx10-1 is an app.py change: worktree, four gates, gated
 restart.
 
+## Accepted 2026-10-03 08:42Z, gx10-2's four decisions inside the wording
+
+1. "Held on availability only" is a `cost` refusal with `availability_penalty
+   > 1.0`; a cost refusal at penalty 1 is a want not worth its rung, which no
+   opening changes, and holding it would fill the queue for ever.
+2. `tick` returns the row PLUS `decisions`; the STORED row stays exactly
+   `MOMENT_KEYS` (`_load` refuses any other key set), both halves tested.
+3. The speech knob is injected as a CALLABLE read at the moment of use;
+   unreadable or unwired reads False.
+4. `agenda.due` is asked once per tick with the moment derived from the SCENE
+   (attentive if anyone attends, else `any`), never from one occasion's kind.
+Also: the gate is passed in, one per process (`_drawn` and the epsilon budget
+are per instance); the held flush re-gates through a new `candidates.from_row`;
+the E3.1 tripwire test fired on the wiring as designed and now asserts exactly
+one caller each for the gate and for `perform`, both in `moment.py`.
+
 ## Tests, under the repo's rules
 
 Fixtures by calling the writers (131's opening writer, the drives' tick,
