@@ -1,0 +1,24 @@
+caught  the cap counts REFUSALS too, so a capped hour caps itself harder
+caught  the cap ignores the window, so the hour never rolls
+caught  the cap ages against the LEDGER column, not the job's own stamp
+caught  an unreadable ledger reads as an EMPTY hour
+caught  the cap is shared between the two jobs
+caught  the cap is off by one and admits a seventh
+caught  the words cap is typed rather than derived from the refractory
+caught  STAY_SILENT no longer outranks a lower rung
+caught  an empty reply is not read as silence
+caught  INSTEAD matches anywhere in a line, not at its start
+caught  a speech rung in an INSTEAD is acted on as if it were smaller
+caught  the prompt copies the scene row through, transcript and all
+caught  an unknown kind is mapped to `unclear` instead of refused
+caught  the note's text reaches the row
+caught  an empty scene is interpreted anyway
+caught  the interpretation goes to Tier A, the engine Ryan's turns ride
+caught  an abort is reported as a failure
+caught  MUTE BECOMES A VETO on the speech rungs, which 27 forbids
+caught  the gate accepts any rung at all
+caught  the speech rungs are priced at the stale table's 12 and 20
+caught  the interpret job registers with its knob off
+caught  arming speech starts the interpretation job too
+
+22 mutants, 0 hole(s)

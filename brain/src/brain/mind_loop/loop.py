@@ -94,6 +94,14 @@ PRESENCE_JOB = "mind_presence"
 #: `intentions` field -- written nightly for weeks with nothing consuming it -- so
 #: the agenda does not ship as dead storage.
 AGENDA_JOB = "mind_agenda"
+#: TASK 138 E3. The scene interpretation, behind `BRAIN_SOCIAL_INTERPRET`. 300 s,
+#: which is UNDER its own hourly cap of 6 on purpose: the cap is a backstop measured
+#: by query over the rows, and a cadence at exactly the cap would make the schedule
+#: the limit instead -- a job that fires twelve times and is refused six is a job
+#: whose row census says how often the backstop decided, which is the measure the
+#: arming wants. Nothing is wasted: a refused call is a `state` read and a row.
+INTERPRET_JOB = "social_interpret"
+INTERPRET_S = 300
 #: TEN MINUTES. The shortest shelf life on the agenda is a carried proposal's
 #: 1,800 s (`mind/agenda.py`'s `SHELF_LIFE_S`), so every item is seen at least
 #: twice before it can expire, and nothing here is urgent: an item is a thing the
@@ -157,6 +165,11 @@ class MindConfig:
     #: set. Off by default, which is every box today: with it off `attach`
     #: registers exactly the jobs it registered before task 137.
     social_speech: bool = False
+    #: TASK 138 E3's own knob. SEPARATE from `social_speech` because the
+    #: interpretation job costs Tier B calls WITHOUT speaking and is armed on its own
+    #: measure: arming the robot's voice must not start a second model consumer, and
+    #: arming a reader of the room must not let it talk.
+    social_interpret: bool = False
     #: `BRAIN_MIND_YIELD`, task 14 Part D. `REWRITE-PLAN.md` 6.1's yield rule:
     #: the ambient jobs are held while the robot speaks. **On by default**,
     #: because 6.1 states the rule unconditionally and task 06 measured the
@@ -195,6 +208,7 @@ class MindConfig:
             #: `app._on` does -- so this knob reads the same either side.
             social_moment=flag("BRAIN_SOCIAL_MOMENT", False),
             social_speech=flag("BRAIN_SOCIAL_SPEECH", False),
+            social_interpret=flag("BRAIN_SOCIAL_INTERPRET", False),
             session_id=get("BRAIN_SESSION_ID", "reachy") or "reachy",
             proposer_session=get("BRAIN_MIND_PROPOSER_SESSION", deliver.PROPOSER_SESSION)
             or deliver.PROPOSER_SESSION,
@@ -1005,6 +1019,33 @@ class MindLoop:
             return frozenset({ROUTE_JOB, APPRAISE_JOB})
         return frozenset()
 
+    async def tick_interpret(self) -> dict[str, Any]:
+        """TASK 138 E3: one scene interpretation on Tier B, or the reason there was none.
+
+        The scene and the opening come from the rows 131 writes -- this job reads
+        them and never computes a scene of its own, because two spellings of one
+        scene is how the two halves drift. An empty read is a REFUSAL with a reason
+        (`nothing_to_read`), not an empty result.
+        """
+        from ..social import l4
+        from ..social import rows as social_rows
+
+        scene = await asyncio.to_thread(self._social_row, social_rows.SCENE_STATE)
+        return await l4.interpret(self.gateway, self.store,
+                                  enabled=self.config.social_interpret,
+                                  scene=scene, opening=None, now=self.now())
+
+    def _social_row(self, key: str) -> dict[str, Any] | None:
+        """One `state` row's payload, or None. Read off the store, never cached: a
+        cached scene is a scene that can be stale without saying so."""
+        try:
+            row = self.store.get("state", key)
+        except Exception:  # noqa: BLE001 - a reading never costs the tick
+            log.warning("mind: %s could not be read", key, exc_info=True)
+            return None
+        payload = (row or {}).get("json")
+        return payload if isinstance(payload, dict) else None
+
     async def tick_agenda(self) -> dict[str, Any]:
         """TASK 137 E1: the agenda's collect, as a job.
 
@@ -1044,6 +1085,7 @@ class MindLoop:
             DELIVER_JOB: self.run_deliver,
             PRESENCE_JOB: self.tick_presence,
             AGENDA_JOB: self.tick_agenda,
+            INTERPRET_JOB: self.tick_interpret,
         }
 
     def knob_jobs(self) -> tuple[Any, ...]:
@@ -1066,12 +1108,19 @@ class MindLoop:
         the fault this task found in becoming's `intentions` field. One knob, and
         when it is off the agenda is empty rather than stale.
         """
-        if not self.config.social_speech:
-            return ()
-        return (
-            JobSpec(name=AGENDA_JOB, every_s=AGENDA_S, handler=AGENDA_JOB,
-                    misfire="skip", wall_cap_s=60),
-        )
+        out: list[Any] = []
+        if self.config.social_speech:
+            out.append(JobSpec(name=AGENDA_JOB, every_s=AGENDA_S, handler=AGENDA_JOB,
+                               misfire="skip", wall_cap_s=60))
+        if self.config.social_interpret:
+            #: TASK 138: quiet, like every job that ticks often (contract rule 2):
+            #: the `jobs` row says what it is and when it last ran, and its own
+            #: `social.l4` rows carry the history, so a second one in `ledger` would
+            #: be two records of one fire.
+            out.append(JobSpec(name=INTERPRET_JOB, every_s=INTERPRET_S,
+                               handler=INTERPRET_JOB, misfire="skip",
+                               wall_cap_s=INTERPRET_S, quiet=True))
+        return tuple(out)
 
     def attach(self, scheduler: Any) -> list[str]:
         """Register the ten jobs. The integration probes' own shape (Part D).

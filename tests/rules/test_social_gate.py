@@ -188,13 +188,69 @@ def test_the_POST_UNMUTE_damper_outlives_the_mute(store):
 
 
 def test_a_rung_THAT_IS_NOT_BUILT_is_refused_with_a_reason(store):
-    """Rungs 4 and 5 are speech and phase E. A candidate asking for one is refused
-    with a REASON rather than silently dropped, so a census can see that phase E
-    was wanted rather than that nothing happened."""
+    """A candidate asking for a rung nobody has designed is refused with a REASON
+    rather than silently dropped, so a census can see that something was wanted
+    rather than that nothing happened.
+
+    **TASK 138 WIDENED THE SET TO 0-5** (ruled 2026-10-03): rungs 4 and 5 are built
+    and `social/l4.py`'s words job performs them, so this test now drives a rung
+    OUTSIDE the design rather than a rung awaiting a phase. The set lives in one
+    place (`rows.BUILT_RUNGS`) and this asserts against it rather than restating it.
+    """
     now = [1000.0]
     _m, g = build(store, clock=lambda: now[0])
-    d = g.decide(candidate(rung=4), episode="e", present=["id:Ryan"])
-    assert d["act"] is False and d["why"] == "rung_not_built"
+    for rung in (6, 9):
+        d = g.decide(candidate(rung=rung), episode=f"e{rung}", present=["id:Ryan"])
+        assert d["act"] is False and d["why"] == "rung_not_built", rung
+    #: A NEGATIVE rung never reaches the gate at all: `Candidate.__post_init__`
+    #: refuses it at construction (D1's own guard). Two guards, and a test CAN see
+    #: the difference -- one raises, the other returns a named refusal -- so this is
+    #: defence in depth rather than the redundancy the discriminator removes.
+    with pytest.raises(ValueError, match="lowest_rung below"):
+        candidate(rung=-1)
+    #: And every built rung gets PAST this refusal -- whatever the economics then say.
+    for rung in rows.BUILT_RUNGS:
+        d = g.decide(candidate(value=40.0, rung=rung), episode=f"b{rung}",
+                     present=["id:Ryan"])
+        assert d["why"] != "rung_not_built", rung
+
+
+def test_the_SPEECH_RUNGS_are_reachable_and_MUTE_IS_NOT_A_VETO_on_them(store):
+    """**The carry-over struck when the gate widened** (ruled 2026-10-03): the plan's
+    "mute blocks rungs 4-5" does NOT come back with the widening. RYAN-DECISIONS 27
+    makes mute a stop-LISTENING state and 137 kept it as the 1800 s post-unmute
+    DAMPER, nothing more -- so a muted robot may remark, and this drives exactly that:
+    a rung-4 candidate through the gate with `muted=True`.
+
+    The damper is still real, which is why the value here clears it: mute makes the
+    robot quieter, not silent, and the difference between a damper and a veto is
+    whether enough drive can still get through.
+    """
+    now = [1000.0]
+    _m, g = build(store, clock=lambda: now[0])
+    muted = g.decide(candidate(value=40.0, rung=rows.RUNG_WORDS), episode="e",
+                     present=["id:Ryan"], muted=True)
+    assert muted["act"] is True, muted
+    assert muted["rung"] == 4 and muted["damper_why"] == "muted"
+    #: Rung 5 too, and the cost ladder is the only thing between them: 8 against 14.
+    assert g.decide(candidate(value=40.0, rung=rows.RUNG_OPEN), episode="e5",
+                    present=["id:Ryan"], muted=True)["act"] is True
+    #: A rung-4 candidate that cannot afford 8 is refused on COST, not on mute --
+    #: which is the assertion that tells a damper from a veto.
+    poor = g.decide(candidate(value=4.0, rung=rows.RUNG_WORDS), episode="e6",
+                    present=["id:Ryan"])
+    assert poor["act"] is False and poor["why"] == "cost"
+
+
+def test_BID_CANNOT_PERFORM_A_SPEECH_RUNG_so_the_words_job_is_the_only_one(store):
+    """`compose` returns NO PARTS for 4 and 5, so `initiate` declines them
+    structurally rather than by a check somebody could edit away. Pinned because the
+    gate now CHOOSES those rungs: if `bid` ever grew parts for them there would be
+    two performers of one rung and two act rows for one remark."""
+    from brain.social import bid as bid_mod
+
+    for rung in (rows.RUNG_WORDS, rows.RUNG_OPEN):
+        assert bid_mod.compose(rung) == ([], None), rung
 
 
 def test_the_REFRACTORY_is_read_by_QUERY_over_the_act_rows(store):

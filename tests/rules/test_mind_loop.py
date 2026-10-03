@@ -802,11 +802,15 @@ def test_the_job_table_is_the_rules_cadences():
     #: equality this line used to assert was the right check while every job was
     #: unconditional; widened to a subset it would stop noticing a spec with no
     #: handler, so the extras are named instead and the set is still exact.
-    speech = MindLoop(store=None, gateway=None,
-                      config=MindConfig(enabled=True, social_speech=True))
+    #: EVERY knob on, so the set is the whole of the knob-gated jobs rather than one
+    #: knob's share: with only `social_speech` set this read `{mind_agenda}` and
+    #: task 138's `social_interpret` broke it, which is the assertion doing its job.
+    armed = MindLoop(store=None, gateway=None,
+                     config=MindConfig(enabled=True, social_speech=True,
+                                       social_interpret=True))
     assert set(loop.handlers()) - set(by_name) == {
-        spec.name for spec in speech.knob_jobs()}
-    assert set(loop.handlers()) - set(by_name) == {"mind_agenda"}
+        spec.name for spec in armed.knob_jobs()}
+    assert set(loop.handlers()) - set(by_name) == {"mind_agenda", "social_interpret"}
     # The appraiser's wall cap must exceed its own deadline.
     assert by_name["mind_appraise"].wall_cap_s > ap.TIMEOUT_S
 
@@ -1064,6 +1068,83 @@ async def test_the_TWO_KNOBS_are_INDEPENDENT_of_each_other(store):
     moment.config.social_moment = True
     names = set(moment.attach(_FakeScheduler()))
     assert AGENDA_JOB not in names, "the moment knob started the agenda's collect"
+
+
+async def test_the_INTERPRET_KNOB_OFF_registers_NO_interpret_job(store):
+    """TASK 138's knob-off arm, driven. 21 jobs, as every box has today."""
+    from brain.mind_loop.loop import INTERPRET_JOB, JOB_SPECS
+
+    loop = make_loop(store, StubGateway())
+    assert loop.config.social_interpret is False, "the default must be off"
+    registered = loop.attach(_FakeScheduler())
+    assert INTERPRET_JOB not in registered
+    assert len(registered) == 21
+    assert registered[:len(JOB_SPECS)] == [spec.name for spec in JOB_SPECS]
+
+
+async def test_the_INTERPRET_KNOB_ON_adds_ONE_job_at_a_cadence_UNDER_its_cap(store):
+    """The cadence is 300 s against an hourly cap of 6, which is DELIBERATE: the cap
+    is the backstop measured by query, and a cadence at exactly the cap would make
+    the schedule the limit instead. Twelve fires and six refusals is a row census
+    that says how often the backstop decided -- the measure the arming wants."""
+    from brain.mind_loop.loop import INTERPRET_JOB, INTERPRET_S
+    from brain.social import rows as social_rows
+
+    off = set(make_loop(store, StubGateway()).attach(_FakeScheduler()))
+    on = make_loop(store, StubGateway())
+    on.config.social_interpret = True
+    scheduler = _FakeScheduler()
+    names = set(on.attach(scheduler))
+    assert names - off == {INTERPRET_JOB}
+    assert off - names == set()
+    spec = next(s for s, _h in scheduler.added if s.name == INTERPRET_JOB)
+    assert spec.every_s == INTERPRET_S == 300
+    assert spec.quiet is True
+    fires_an_hour = 3600 // INTERPRET_S
+    assert fires_an_hour > social_rows.L4_CAPS[social_rows.L4_INTERPRET]
+
+
+async def test_the_SPEECH_AND_INTERPRET_KNOBS_are_INDEPENDENT(store):
+    """Arming the robot's voice must not start a second model consumer, and arming a
+    reader of the room must not let it talk."""
+    from brain.mind_loop.loop import AGENDA_JOB, INTERPRET_JOB
+
+    speech = make_loop(store, StubGateway())
+    speech.config.social_speech = True
+    names = set(speech.attach(_FakeScheduler()))
+    assert AGENDA_JOB in names and INTERPRET_JOB not in names
+
+    interpret = make_loop(store, StubGateway())
+    interpret.config.social_interpret = True
+    names = set(interpret.attach(_FakeScheduler()))
+    assert INTERPRET_JOB in names and AGENDA_JOB not in names
+
+    both = make_loop(store, StubGateway())
+    both.config.social_speech = True
+    both.config.social_interpret = True
+    assert len(set(both.attach(_FakeScheduler()))) == 23
+
+
+async def test_the_INTERPRET_HANDLER_reads_the_SCENE_ROW_and_refuses_an_empty_store(store):
+    """The handler, driven. With no scene row it refuses with `nothing_to_read`
+    rather than interpreting nothing -- 131's rule that never having seen the room is
+    not an empty room."""
+    from brain.social import rows as social_rows
+
+    loop = make_loop(store, StubGateway())
+    loop.config.social_interpret = True
+    out = await loop.tick_interpret()
+    assert out["admitted"] is False and out["reason"] == "nothing_to_read"
+
+    #: With a scene row it gets as far as the call, which the stub gateway answers
+    #: however it answers -- what matters here is that the job READ the row.
+    store.set("state", social_rows.SCENE_STATE, {"json": {
+        "event": social_rows.SCENE_STATE, "ts": "2026-10-03T04:00:00.000Z",
+        "people": [{"who": "id:Ryan", "attentive": True}],
+        "conversation": {"state": "quiet"}, social_rows.SCENE_ACTIVITY: "reading",
+    }}, writer="brain.social.scene")
+    out = await loop.tick_interpret()
+    assert out["reason"] != "nothing_to_read"
 
 
 async def test_the_AGENDA_HANDLER_collects_through_the_five_FACULTIES(store):

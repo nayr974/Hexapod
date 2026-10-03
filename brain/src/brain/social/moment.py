@@ -1043,10 +1043,18 @@ class Gate:
             return "resting"
         if speaking:
             return "speaking"
-        if rung not in rows.ACT_RUNGS + (rows.RUNG_COMPOSED, rows.RUNG_VALENCE):
-            #: Rungs 4 and 5 are speech and are not built; a candidate asking for
-            #: one is refused with a REASON rather than silently dropped, so a
-            #: census can see that phase E was wanted.
+        if rung not in rows.BUILT_RUNGS:
+            #: **WIDENED TO 0-5 BY TASK 138 E3** (ruled 2026-10-03), which built the
+            #: two speech rungs. Until then this refused 4 and 5 with a REASON rather
+            #: than silently, so a census could see that phase E was wanted; the
+            #: refusal stays for anything outside the set, which is now any rung
+            #: nobody has designed.
+            #:
+            #: **MUTE DOES NOT COME BACK AS A VETO WITH THE WIDENING.** The plan's
+            #: "mute blocks rungs 4-5" is struck: RYAN-DECISIONS 27 makes mute a
+            #: stop-LISTENING state and 137's ruling kept it as the 1800 s
+            #: post-unmute damper above, nothing more. A muted robot may remark, and
+            #: a test drives exactly that through this gate to the words job.
             return "rung_not_built"
         if isinstance(who, str) and self._drawn.get((who, rung, episode)):
             return "drawn_this_episode"

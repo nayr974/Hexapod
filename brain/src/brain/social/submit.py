@@ -211,6 +211,7 @@ def remark_turn(*, session_id: str = "reachy", agenda_id: str = "",
 async def submit(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                  hold: Any = None, tts_ok: Callable[[], bool] | None = None,
                  session_id: str = "reachy", agenda_id: str = "", why: str = "",
+                 system_context: str | None = None,
                  now: float | None = None) -> dict[str, Any]:
     """Say something first, or say why not. Never raises.
 
@@ -229,7 +230,13 @@ async def submit(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                                "checks": gate["checks"], "run_id": None,
                                "admission": None, "agenda_id": agenda_id, "why": why})
 
-    turn = remark_turn(session_id=session_id, agenda_id=agenda_id)
+    #: TASK 138 E3: L4 supplies the DELIBERATION FRAME here. E2's `DIRECTIVE` is the
+    #: fixed marker standing where a person's turn goes; this is the system-position
+    #: frame that offers the model its two outs (`STAY_SILENT`, a lower rung). The
+    #: submitter stays ignorant of them -- it carries the frame and reads nothing in
+    #: the reply, so one module decides what the outs ARE.
+    turn = remark_turn(session_id=session_id, agenda_id=agenda_id,
+                       system_context=system_context)
     try:
         run_id, admission = await engine.submit(turn)
     except Exception:  # noqa: BLE001 - a failed submit is a refusal, not a crash

@@ -268,6 +268,64 @@ SUBMIT_ROW_KEYS = frozenset({
     "directive_chars", "shut",
 })
 
+# ---- E3: L4's three jobs ---------------------------------------------------
+
+#: `social.l4`: one row per ATTEMPT by any of design 3.8's three deliberation
+#: jobs, admitted or refused. The row is also the CAP'S OWN RECORD: the hourly cap
+#: is derived by counting these rows over the hour, never from a counter this
+#: process holds, so a restart mid-hour reloads the hour instead of starting it
+#: again (design 3.5's rule for the refractory, applied to a rate).
+L4 = "social.l4"
+L4_WORDS = "words"
+L4_INTERPRET = "interpret"
+L4_THOUGHT = "thought"
+#: THOUGHT IS NAMED AND NOT BUILT. Loom and reverie are the stream of thought and
+#: task 138 touches neither; the name exists so a census can say the third job is
+#: somebody else's rather than missing.
+L4_JOBS: tuple[str, ...] = (L4_WORDS, L4_INTERPRET, L4_THOUGHT)
+
+#: THE HOURLY CAPS, design 3.8's own numbers. Words: "the rung-4 refractory's
+#: rate", which is 600 s between remarks, so six an hour. Interpretation: 6/h,
+#: stated outright. Both are backstops on MODEL CALLS and are NOT a daily budget on
+#: acting -- RYAN-DECISIONS 26.5 and his 2026-06-13 "I don't want a cap on acting"
+#: rule that out, and a cap hit is written as a row with its reason so the first
+#: week can read how often the backstop, rather than the gate, decided.
+L4_WINDOW_S = 3600.0
+#: The rung-4 refractory the words cap is DERIVED from, arithmetically and not by
+#: coincidence: "the rung-4 refractory's rate" is a rate, so it is the window over
+#: the refractory. Typing 6 beside a 600 would be two numbers to keep in step, and
+#: the first edit to one would leave the other saying the old thing.
+RUNG4_REFRACTORY_S = 600.0
+L4_CAPS: dict[str, int] = {
+    L4_WORDS: int(L4_WINDOW_S // RUNG4_REFRACTORY_S),
+    L4_INTERPRET: 6,
+}
+
+#: What an interpretation may conclude: a CLOSED vocabulary, because a
+#: model-produced field consumed by anything has to be checked for reproducibility
+#: first (task 132's `interruptible`, which agreed with itself 3 times in 19 on
+#: byte-identical input), and a closed set survives the model's variance where a
+#: free string cannot. Part B's reading rule decides whether even this is consumed
+#: or stays telemetry.
+INTERPRET_KINDS: tuple[str, ...] = (
+    "settled_in", "about_to_leave", "focused_on_something", "looking_for_something",
+    "resting", "with_someone_else", "unclear",
+)
+#: The honest default. A model that cannot tell says so rather than picking.
+INTERPRET_UNCLEAR = "unclear"
+#: The note is OURS -- one line about the scene, in the robot's own words, never a
+#: quote of his -- and the row carries its LENGTH, not the line.
+INTERPRET_NOTE_CHARS = 160
+
+L4_ROW_KEYS = frozenset({
+    #: `ts` is the JOB'S own stamp in epoch seconds, which the hourly cap ages
+    #: against -- not `ledger.ts`, which the store writes when the row lands. In
+    #: production the two agree; under any injected clock they do not, which is how
+    #: a cap read off the column turned out to be untestable (task 138).
+    "event", "ts", "job", "admitted", "reason", "cap", "used", "kind", "rung",
+    "note_chars", "call_ms", "tier", "run_id", "opening", "who",
+})
+
 # ---- C2: the acts and their outcomes --------------------------------------
 
 #: `social.act`: one row per act the robot TRIED, delivered or not. Rungs 0 and
@@ -283,9 +341,22 @@ ACT_EMOTION = "emotion"
 #: a tick -- and rung 3 an emotion chosen by valence. Both are still wordless;
 #: speech is rungs 4 and 5, which are phase E and not built.
 ACT_COMPOSED = "composed"
+#: TASK 138 E3: the two SPEECH rungs, built at last. 4 is one short sentence and 5 is
+#: a question or a topic (design 3.6's table), and the only thing that performs
+#: either is `social/l4.py`'s words job -- `bid.compose` returns no parts for them, so
+#: `initiate` declines them structurally rather than by a check that could be edited
+#: away.
+RUNG_WORDS = 4
+RUNG_OPEN = 5
 ACT_KINDS: tuple[str, ...] = (ACT_GLANCE, ACT_EMOTION, ACT_COMPOSED)
 RUNG_COMPOSED = 2
 RUNG_VALENCE = 3
+
+#: EVERY rung the robot can now reach. The gate refuses anything outside it with
+#: `rung_not_built`, which is a refusal a census can read rather than a silence; this
+#: tuple is the one place that set lives.
+BUILT_RUNGS: tuple[int, ...] = (RUNG_GLANCE, RUNG_EMOTION, RUNG_COMPOSED,
+                                RUNG_VALENCE, RUNG_WORDS, RUNG_OPEN)
 #: `rung 2 = Glance + emotion curious 0.4 + sfx face_lock`, and rung 3 is an
 #: emotion <= 0.4 BY VALENCE. The intensities are the plan's.
 RUNG2_INTENSITY = 0.4
@@ -359,6 +430,21 @@ __all__ = [
     "ACT_GLANCE",
     "ACT_KEYS",
     "ACT_KINDS",
+    "INTERPRET_KINDS",
+    "INTERPRET_NOTE_CHARS",
+    "INTERPRET_UNCLEAR",
+    "L4",
+    "L4_CAPS",
+    "L4_INTERPRET",
+    "L4_JOBS",
+    "L4_ROW_KEYS",
+    "L4_THOUGHT",
+    "L4_WINDOW_S",
+    "L4_WORDS",
+    "RUNG4_REFRACTORY_S",
+    "BUILT_RUNGS",
+    "RUNG_OPEN",
+    "RUNG_WORDS",
     "SUBMIT",
     "SUBMIT_ROW_KEYS",
     "ACT_RUNGS",

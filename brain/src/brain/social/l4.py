@@ -1,0 +1,534 @@
+"""TASK 138, plan E3: L4's deliberation jobs, their hourly caps, and what they write.
+
+WHAT L4 IS. Design 3.8: three jobs, each an hourly-capped model call at ambient
+wire priority, abortable. This module holds the two that are built --
+**words** for a chosen rung 4 or 5, and **scene interpretation** -- and NOT the
+third: the stream of thought is loom and reverie as they are today, and task 138
+touches neither. The job name exists in `rows.L4_JOBS` so a census can say the
+third is somebody else's rather than missing.
+
+**THE CAP IS DERIVED BY QUERY, NEVER FROM A COUNTER.** Design 3.5 sets the rule for
+the refractory ("by query over `social.act`") and a rate is the same problem: a
+counter in this process is forgotten at a restart, and a restart mid-hour would hand
+the job a fresh six. So the cap counts the rows the job itself wrote over the window,
+through migration 0016's own index on `(source, json_extract(json,'$.event'), id
+DESC)` -- which exists for exactly this read.
+
+**A CAP IS A BACKSTOP ON MODEL CALLS AND NOT A BUDGET ON ACTING.** RYAN-DECISIONS
+26.5 and his 2026-06-13 "I don't want a cap on acting" rule a daily cap out, and
+nothing here limits the gate: rungs 0 to 3 are wordless and never reach this module.
+What a cap stops is the robot *deliberating* more than six times an hour, and a cap
+hit is written as a row with its reason so the first week can read how often the
+backstop rather than the gate decided.
+
+**NOTHING HERE SPEAKS WITHOUT A KNOB.** Words run under `BRAIN_SOCIAL_SPEECH`, E2's
+own knob, because words without the submitter are nothing and the submitter without
+words speaks a fixed marker -- one knob governs both. The interpretation job has its
+own `BRAIN_SOCIAL_INTERPRET`, because it costs Tier B calls without speaking and is
+armed on its own measure.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from collections.abc import Mapping
+from typing import Any
+
+from . import rows
+
+log = logging.getLogger("brain.social.l4")
+
+WRITER = "brain.social.l4"
+
+#: The knobs, ALLOWLIST form (`app._on`), both off.
+SPEECH_ENV = "BRAIN_SOCIAL_SPEECH"
+INTERPRET_ENV = "BRAIN_SOCIAL_INTERPRET"
+
+#: Tier B, which on this stack is the "LAN Qwen path" the mind's faculties use
+#: (`mind-faculties.md` section 2, and `MindConfig.intent_tier`). The interpretation
+#: call goes there and never to Tier A: Tier A is the engine Ryan's own turns ride.
+INTERPRET_TIER = "b"
+#: The ambient wire priority, which IS the abort registration: the gateway's ambient
+#: registry keys on `tier == "a"` and `priority >= AMBIENT_PRIORITY`, so a consumer
+#: is abortable without registering anywhere (`gateway.py:666`). A Tier B call is
+#: outside that registry by tier, so for THIS job the priority is about the engine's
+#: own queue rather than about aborting -- stated so nobody reads abortability into
+#: it that the registry does not provide.
+INTERPRET_PRIORITY = 1
+INTERPRET_TIMEOUT_S = 20.0
+INTERPRET_MAX_TOKENS = 120
+
+#: The interpretation's schema. A CLOSED `kind` and a one-line note that is OURS.
+INTERPRET_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["kind", "note"],
+    "properties": {
+        "kind": {"type": "string", "enum": list(rows.INTERPRET_KINDS)},
+        "note": {"type": "string"},
+    },
+}
+
+INTERPRET_SYSTEM = (
+    "You are the part of a robot's mind that reads a room. You are given a few "
+    "numbers about what its camera sees -- how many people, whether anyone is "
+    "attending to it, what activity its own classifier guessed, how long the scene "
+    "has been this way. Say which ONE of the listed kinds best describes what is "
+    "going on, and one short line about it in your own words. You are never given "
+    "anything anybody said, so do not guess at speech. If the numbers do not "
+    "distinguish the kinds, answer 'unclear' -- that is a real answer and the "
+    "right one more often than it looks."
+)
+
+#: Every refusal these jobs can return, in the order they are checked.
+REFUSALS: tuple[str, ...] = ("knob_off", "no_engine", "capped", "nothing_to_read",
+                             "call_failed", "unparseable", "aborted")
+
+
+# ------------------------------------------------------------------ the cap
+
+
+def used_this_hour(store: Any, job: str, *, now: float | None = None,
+                   window_s: float = rows.L4_WINDOW_S) -> int:
+    """How many calls this job has made inside the window, BY QUERY over its rows.
+
+    Counts `social.l4` rows with `admitted` true for this job. **Admitted only**: a
+    refusal is not a model call, so a capped hour would otherwise cap itself harder
+    the more often it was asked -- the row exists to record the refusal, and
+    counting it would make the record change the behaviour it records.
+
+    The read goes through migration 0016's expression index on `(source,
+    json_extract(json,'$.event'), id DESC)`, which is why the event is in the WHERE
+    rather than filtered in Python: a scan of every `social` row would grow with the
+    day. The AGE is each row's own `ts` column, and the cutoff is built as an ISO
+    string to the precision the column carries, with no trailing `Z` -- an epoch
+    compared against ISO text matches everything, and a `Z` drops the boundary
+    second.
+    """
+    at = time.time() if now is None else float(now)
+    cutoff = at - float(window_s)
+    try:
+        #: **THE AGE IS THE PAYLOAD'S OWN `ts`, NOT THE `ledger.ts` COLUMN**, and the
+        #: difference is a clock-domain crossing my own test caught. The column is
+        #: stamped by the STORE when the row lands; the window is computed from the
+        #: clock the JOB was given. In production both are wall clocks and agree to
+        #: the millisecond, so the fault is invisible there -- and under any injected
+        #: clock the two disagree by the whole offset, which is why a cap read off
+        #: the column could not be tested at all. 135's rule, in a new place: age by
+        #: the stamp of the row that carries it, and let the writer stamp it from the
+        #: clock its reader uses.
+        found = store._conn.execute(
+            "SELECT json FROM ledger WHERE source = ? "
+            "AND json_extract(json, '$.event') = ? ORDER BY id DESC LIMIT 500",
+            (rows.SOURCE, rows.L4)).fetchall()
+    except Exception:  # noqa: BLE001 - a reading never costs a decision
+        log.warning("l4: the cap could not be read", exc_info=True)
+        #: FAIL CLOSED: an unreadable hour is not an empty one. Returning the cap
+        #: refuses the call, which costs one deliberation; returning 0 would let an
+        #: unreadable ledger uncap the robot for as long as it stayed unreadable.
+        return int(rows.L4_CAPS.get(job, 0))
+    import json as _json
+
+    count = 0
+    for (payload,) in found:
+        try:
+            body = _json.loads(payload) if isinstance(payload, str) else payload
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(body, Mapping):
+            continue
+        if body.get("job") != job or body.get("admitted") is not True:
+            continue
+        stamp = body.get("ts")
+        if not isinstance(stamp, (int, float)):
+            #: A row that cannot be dated is not counted. It is the fail-OPEN
+            #: direction here and deliberately so: the alternative is an undatable
+            #: row capping the robot for an hour it cannot prove, and such a row can
+            #: only come from an older build's writer.
+            continue
+        if float(stamp) >= cutoff:
+            count += 1
+    return count
+
+
+def cap_for(job: str) -> int:
+    return int(rows.L4_CAPS.get(job, 0))
+
+
+def pre_checks(store: Any, job: str, *, enabled: bool, engine: Any,
+               now: float | None = None) -> dict[str, Any]:
+    """The cap and its companions, as a dict with the FIRST refusal named.
+
+    Same shape as E2's `submit.pre_checks` deliberately: all of them returned rather
+    than short-circuited, so a census can say which door was shut, and "it did not
+    deliberate" is not a measurement while "`capped` 14 times today" is.
+    """
+    used = used_this_hour(store, job, now=now)
+    cap = cap_for(job)
+    checks: dict[str, bool] = {
+        "knob_off": bool(enabled),
+        "no_engine": engine is not None,
+        "capped": used < cap,
+    }
+    first = next((name for name, open_ in checks.items() if not open_), None)
+    return {"open": first is None, "refusal": first, "checks": checks,
+            "used": used, "cap": cap}
+
+
+# ------------------------------------------------------- the interpretation job
+
+
+def scene_brief(scene: Mapping[str, Any] | None,
+                opening: Mapping[str, Any] | None = None,
+                *, now: float | None = None) -> tuple[str, dict[str, Any]]:
+    """The numbers the interpretation call is given, and nothing else.
+
+    Returns `(text, keys)` -- the prompt's body and the KEY LIST it was built from,
+    so a test can assert what was sent BY NAME rather than by pattern-matching prose.
+
+    **NO TRANSCRIPT, EVER, AND BY CONSTRUCTION RATHER THAN BY OMISSION.** This
+    builds its own dict of counts and enums out of the scene row; nothing is copied
+    through, so a text-bearing field added to the scene or the opening tomorrow
+    cannot arrive here. A whitelist is the wrong instrument for a READER (it drops
+    the field that answers the question, results 118 8.1a) and the right one for a
+    writer that must never carry words -- which is this.
+
+    **THE KEYS ARE THE SCENE ROW'S OWN** (`rows.SCENE_KEYS`: `people` is a LIST,
+    `conversation` a dict, plus `activity` and `interruptible`). The first version
+    of this function read `SCENE_N_PRESENT`, `SCENE_N_ATTENTIVE` and `SCENE_AGE_S`
+    -- three constants that do not exist -- which is the invented-key fault this
+    repo has paid for eleven times, caught here by grepping the writer's module
+    instead of trusting the names I had typed. The counts are DERIVED from the list,
+    because that is where the scene keeps them.
+    """
+    body = scene if isinstance(scene, Mapping) else {}
+    window = opening if isinstance(opening, Mapping) else {}
+    people = body.get("people")
+    people = list(people) if isinstance(people, (list, tuple)) else []
+    conversation = body.get("conversation")
+    conversation = conversation if isinstance(conversation, Mapping) else {}
+    keys: dict[str, Any] = {
+        "people": len(people),
+        "attentive": sum(1 for one in people
+                         if isinstance(one, Mapping) and one.get("attentive")),
+        "activity": body.get(rows.SCENE_ACTIVITY),
+        "conversation": conversation.get("state"),
+        "conversation_ended": conversation.get("ended"),
+        "scene_age_s": _age_s(body.get("ts"), now),
+        "opening": window.get("kind"),
+        "episode_s": window.get("episode_s"),
+    }
+    #: `interruptible` is DELIBERATELY ABSENT: task 132 measured it agreeing with
+    #: itself 3 times in 19 on byte-identical frames, and 135 demoted it to
+    #: telemetry. Feeding one model's unstable output to another as fact is how a
+    #: number nobody can reproduce acquires authority.
+    lines = [f"{name}: {value}" for name, value in keys.items() if value is not None]
+    return ("\n".join(lines) or "nothing is known about the room"), keys
+
+
+def _age_s(ts: Any, now: float | None) -> float | None:
+    """Seconds since the scene row's OWN stamp, or None when it cannot be dated.
+
+    None rather than 0.0: an undated row is not a fresh one, and 135's three restart
+    faults were each a level aged against something other than the row carrying it.
+    """
+    from ..context.blocks import as_epoch
+
+    seen = as_epoch(ts)
+    if seen is None:
+        return None
+    at = time.time() if now is None else float(now)
+    return round(max(0.0, at - seen), 1)
+
+
+def parse_interpretation(payload: Any) -> tuple[str | None, str]:
+    """`(kind, note)` from the model's reply, or `(None, "")` if it is unusable.
+
+    The kind is checked against the CLOSED vocabulary rather than trusted: a schema
+    is a request, not a guarantee, and an enum the engine ignored would otherwise
+    reach a row and then a reader. An unknown kind is `None` -- unparseable -- and
+    not silently mapped to `unclear`, because "the model said something we do not
+    have" and "the model could not tell" are different facts.
+    """
+    if not isinstance(payload, Mapping):
+        return None, ""
+    kind = str(payload.get("kind") or "")
+    if kind not in rows.INTERPRET_KINDS:
+        return None, ""
+    note = str(payload.get("note") or "")[:rows.INTERPRET_NOTE_CHARS]
+    return kind, note
+
+
+def interpret_request(brief: str) -> Any:
+    """The `JsonRequest` for one interpretation. Tier B, ambient, closed schema."""
+    from ..gateway import JsonRequest
+
+    return JsonRequest(
+        tier=INTERPRET_TIER,
+        priority=INTERPRET_PRIORITY,
+        deadline_s=INTERPRET_TIMEOUT_S,
+        messages=[
+            {"role": "system", "content": INTERPRET_SYSTEM},
+            {"role": "user", "content": brief},
+        ],
+        schema=INTERPRET_SCHEMA,
+        schema_name="interpretation",
+        max_tokens=INTERPRET_MAX_TOKENS,
+        tags={"consumer": "social.interpret"},
+    )
+
+
+async def interpret(engine: Any, store: Any, *, enabled: bool,
+                    scene: Mapping[str, Any] | None = None,
+                    opening: Mapping[str, Any] | None = None,
+                    now: float | None = None) -> dict[str, Any]:
+    """One scene interpretation, or the reason there was none. Never raises.
+
+    NO FRAME in this task: design 3.8 allows one ("RRRobot's Glance") and puts it in
+    phase F, and a frame is the gist's own never-stored rule to honour. The input is
+    the scene row and the opening row; the output is a closed kind and a note that
+    is ours, recorded as a kind and a LENGTH.
+    """
+    at = time.time() if now is None else float(now)
+    gate = pre_checks(store, rows.L4_INTERPRET, enabled=enabled, engine=engine, now=at)
+    if not gate["open"]:
+        return _record(store, rows.L4_INTERPRET, gate, ts=at, admitted=False,
+                       reason=gate["refusal"], opening=(opening or {}).get("id"))
+    if not isinstance(scene, Mapping) or not scene:
+        #: An interpretation of nothing is not an interpretation. This is a refusal
+        #: and not an empty result, so the row says `nothing_to_read` -- the
+        #: distinction the empty-store rule asks for (131's scene: never seeing the
+        #: room is not an empty room).
+        return _record(store, rows.L4_INTERPRET, gate, ts=at, admitted=False,
+                       reason="nothing_to_read", opening=(opening or {}).get("id"))
+
+    brief, _keys = scene_brief(scene, opening)
+    started = time.monotonic()
+    try:
+        reply = await engine.complete_json(interpret_request(brief))
+    except Exception as exc:  # noqa: BLE001 - a failed call is a reason, not a crash
+        from ..gateway import AmbientAborted
+
+        aborted = isinstance(exc, AmbientAborted)
+        #: An ABORT is the priority system working, not a failure: a person spoke
+        #: and the turn path took the slot back. It is named separately so a census
+        #: does not read the robot's good manners as an error rate.
+        log.info("l4: the interpretation call ended early (%s)", type(exc).__name__)
+        return _record(store, rows.L4_INTERPRET, gate, ts=at, admitted=True,
+                       reason="aborted" if aborted else "call_failed",
+                       call_ms=int((time.monotonic() - started) * 1000),
+                       opening=(opening or {}).get("id"))
+
+    call_ms = int((time.monotonic() - started) * 1000)
+    kind, note = parse_interpretation(reply)
+    if kind is None:
+        return _record(store, rows.L4_INTERPRET, gate, ts=at, admitted=True,
+                       reason="unparseable", call_ms=call_ms,
+                       opening=(opening or {}).get("id"))
+    return _record(store, rows.L4_INTERPRET, gate, ts=at, admitted=True, reason="",
+                   kind=kind, note_chars=len(note), call_ms=call_ms,
+                   opening=(opening or {}).get("id"))
+
+
+# --------------------------------------------------------------- the words job
+
+#: THE DELIBERATION FRAME, which rides in the SYSTEM position of E2's remark turn.
+#: E2's `DIRECTIVE` is the fixed marker standing where a person's turn goes; this is
+#: what offers the model its two outs. Both are OURS, and `STAY_SILENT` is the
+#: proposer prompt's own token (`deliver.py:158,175,196,203`, `deliver.SENTINELS`)
+#: reused rather than respelled -- a second spelling of a decline is two things to
+#: keep in step and the reason that constant is shared.
+WORDS_FRAME = (
+    "You are about to speak first, unprompted. Two answers other than words are "
+    "open to you and both are real choices, not failures:\n"
+    "  * reply exactly STAY_SILENT if saying anything now would be worse than "
+    "saying nothing;\n"
+    "  * reply exactly INSTEAD: <n> with n 0, 1, 2 or 3 if something smaller than "
+    "a sentence fits better -- 0 a glance, 1 a glance with your antennas up, 2 a "
+    "short sound, 3 a look that shows what you feel.\n"
+    "Otherwise say the one thing you have been meaning to say, in a sentence or "
+    "two, and nothing else."
+)
+
+#: `INSTEAD: <n>`, anchored, with the rung as a NUMBER because that is the
+#: vocabulary the gate, the act row and `bid.compose` all already use -- naming the
+#: rungs again in words here would be the second vocabulary this repo keeps paying
+#: for. Bounded to one line so a sentence that happens to contain the word cannot
+#: match.
+INSTEAD_RE = __import__("re").compile(r"(?im)^[ \t]*INSTEAD[ \t]*:[ \t]*([0-5])\b")
+
+WORDS_TIMEOUT_S = 120.0
+
+
+def parse_words(text: Any) -> tuple[str, int | None]:
+    """`(outcome, rung)` from the run's reply: `words`, `stay_silent` or `instead`.
+
+    **`STAY_SILENT` IS READ WITH `deliver.SENTINELS`' OWN TOKEN**, and it is checked
+    before `INSTEAD` because a reply carrying both is declining -- the quieter
+    reading of an ambiguous answer, which is the direction this whole layer errs in.
+
+    A rung the robot cannot perform reads as `words` with no rung rather than as an
+    `instead`: 4 and 5 are speech, so "say something smaller" naming rung 4 is not
+    smaller, and acting on it would be the model choosing its own ladder.
+    """
+    body = str(text or "")
+    if not body.strip():
+        #: An EMPTY reply is a SILENT run, which this brain persists as `""`
+        #: (`history.py`'s `SILENT_MARKER` comment). Silence is the decline.
+        return "stay_silent", None
+    from ..mind_loop.deliver import SENTINELS
+
+    if SENTINELS[0] in body:
+        return "stay_silent", None
+    found = INSTEAD_RE.search(body)
+    if found is None:
+        return "words", None
+    rung = int(found.group(1))
+    if rung not in rows.ACT_RUNGS + (rows.RUNG_COMPOSED, rows.RUNG_VALENCE):
+        return "words", None
+    return "instead", rung
+
+
+async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
+                hold: Any = None, tts_ok: Any = None, answerer: Any = None,
+                session_id: str = "reachy", who: str | None = None,
+                agenda_id: str = "", why: str = "", valence: float = 0.0,
+                now: float | None = None) -> dict[str, Any]:
+    """One remark, or the reason there was none. ONE Tier A call. Never raises.
+
+    **ONE CALL, ruled 2026-10-03.** The remark turn IS the deliberation: E2's
+    submitter puts it on Ryan's own session (so it carries his prefix, which is why
+    it is Tier A and not Tier B) and the RUN'S REPLY is the words. `STAY_SILENT` and
+    `INSTEAD: <n>` are read out of that reply. The brief's earlier "nothing
+    submitted" reading would have cost a second Tier A call per remark, one of them
+    while Ryan may be mid-sentence, and it was withdrawn.
+
+    So **`stay_silent` here means the robot chose not to speak, not that nothing
+    was submitted**: the run happened, its terminal is SILENT or its text is the
+    token, and the row says which. That is the honest account of a one-call design
+    and the row is what a census reads.
+    """
+    at = time.time() if now is None else float(now)
+    gate = pre_checks(store, rows.L4_WORDS, enabled=enabled, engine=engine, now=at)
+    if not gate["open"]:
+        return _record(store, rows.L4_WORDS, gate, ts=at, admitted=False,
+                       reason=gate["refusal"], who=who)
+
+    from . import submit as submit_mod
+
+    sent = await submit_mod.submit(
+        engine, store, enabled=enabled, rest_factor=rest_factor, hold=hold,
+        tts_ok=tts_ok, session_id=session_id, agenda_id=agenda_id, why=why,
+        system_context=WORDS_FRAME, now=at)
+    if not sent.get("delivered"):
+        #: E2's own refusal, carried through with ITS reason rather than renamed:
+        #: `resting`, `speaking`, `run_in_flight`, `tts_down`, `busy`. A census that
+        #: had to join two vocabularies to count one refusal is a census nobody runs.
+        return _record(store, rows.L4_WORDS, gate, ts=at, admitted=False,
+                       reason=str(sent.get("reason") or "busy"), who=who,
+                       run_id=sent.get("run_id"))
+
+    run_id = str(sent.get("run_id") or "")
+    started = time.monotonic()
+    try:
+        from ..mind_loop.deliver import await_terminal
+
+        outcome = await await_terminal(store, run_id, timeout_s=WORDS_TIMEOUT_S)
+        text = getattr(outcome, "text", "") or ""
+    except Exception:  # noqa: BLE001 - a lost terminal is a reason, not a crash
+        log.warning("l4: the remark's terminal was not read", exc_info=True)
+        return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
+                       reason="call_failed", run_id=run_id, who=who,
+                       call_ms=int((time.monotonic() - started) * 1000))
+
+    call_ms = int((time.monotonic() - started) * 1000)
+    outcome_kind, rung = parse_words(text)
+    if outcome_kind == "stay_silent":
+        return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
+                       reason="stay_silent", run_id=run_id, who=who, call_ms=call_ms)
+    if outcome_kind == "instead" and rung is not None:
+        #: ROUTED TO `bid.py`, whose `initiate` is the one thing that performs a
+        #: rung: it applies the rest clamp and the speaking refusal again at the
+        #: act's own door and writes the `social.act` row. This module does not
+        #: compose frames -- that would be the second place that knows what a rung
+        #: IS, and `compose` is the first.
+        acted = None
+        if answerer is not None:
+            acted = answerer.initiate(rung=rung, who=who, why=why or "l4_instead",
+                                      valence=valence)
+        return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
+                       reason="instead" if acted else "instead_declined",
+                       rung=rung, run_id=run_id, who=who, call_ms=call_ms)
+    #: WORDS. The row carries the LENGTH and never the sentence: the words are the
+    #: robot's own and may be recorded as lengths and kinds, and the history they
+    #: render beside is HIS.
+    return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True, reason="",
+                   kind="words", note_chars=len(text.strip()), run_id=run_id,
+                   who=who, call_ms=call_ms)
+
+
+# ------------------------------------------------------------------- the row
+
+
+def _record(store: Any, job: str, gate: Mapping[str, Any], *, admitted: bool,
+            reason: str | None, ts: float, kind: str | None = None,
+            rung: int | None = None, note_chars: int | None = None,
+            call_ms: int | None = None, run_id: str | None = None,
+            opening: Any = None, who: str | None = None) -> dict[str, Any]:
+    """One `social.l4` row per attempt. **This row IS the cap's record**, which is
+    why `admitted` is written on every one of them and why the cap counts only the
+    admitted: the row has to be able to say "refused" without making the next
+    refusal more likely."""
+    payload = {
+        "event": rows.L4,
+        #: THE JOB'S OWN STAMP, which the cap ages against (see `used_this_hour`).
+        #: Epoch seconds rather than ISO, because the only reader is arithmetic and
+        #: a string comparison against a cutoff is the trap CLAUDE.md names in three
+        #: directions.
+        "ts": round(float(ts), 3),
+        "job": job,
+        "admitted": bool(admitted),
+        "reason": reason or "",
+        "cap": int(gate.get("cap", 0)),
+        "used": int(gate.get("used", 0)),
+        "kind": kind,
+        "rung": rung,
+        "note_chars": note_chars,
+        "call_ms": call_ms,
+        "tier": INTERPRET_TIER if job == rows.L4_INTERPRET else "a",
+        "run_id": run_id,
+        "opening": opening if isinstance(opening, str) else None,
+        "who": who,
+    }
+    try:
+        store.append("ledger", {"source": rows.SOURCE, "json": payload}, writer=WRITER)
+    except Exception:  # noqa: BLE001 - a row never costs the call
+        log.warning("l4: the row failed", exc_info=True)
+    return {"job": job, "admitted": bool(admitted), "reason": reason or "",
+            "kind": kind, "rung": rung, "call_ms": call_ms, "row": payload}
+
+
+__all__ = [
+    "INSTEAD_RE",
+    "INTERPRET_ENV",
+    "INTERPRET_MAX_TOKENS",
+    "INTERPRET_PRIORITY",
+    "INTERPRET_SCHEMA",
+    "INTERPRET_SYSTEM",
+    "INTERPRET_TIER",
+    "INTERPRET_TIMEOUT_S",
+    "REFUSALS",
+    "SPEECH_ENV",
+    "WORDS_FRAME",
+    "WORDS_TIMEOUT_S",
+    "WRITER",
+    "cap_for",
+    "interpret",
+    "interpret_request",
+    "parse_interpretation",
+    "parse_words",
+    "pre_checks",
+    "scene_brief",
+    "used_this_hour",
+]
