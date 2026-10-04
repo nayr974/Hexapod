@@ -230,6 +230,33 @@ excess measurement): his word that the name-asks have stopped is the
 acceptance. The results name the production caller of the confirmation and
 the first row it writes.
 
+## Part B RE-SCOPED from the read of the asks themselves (2026-10-04 21:47Z)
+
+gx10-1's read of the 2026-10-04 asks: the speaker was the NAMING (dwell) wake
+(`wake` rows `unknown:<pid>:dwell` at 21:40:32Z and 21:43:40Z; writer
+brain.turn, ambient priority; `turns.source` NULL, no social row), not the
+armed speech path. He was in frame and known: `arrival:Ryan` at 21:36:19Z; each
+time he left and re-entered view perception minted a fresh anon key, the dwell
+wake fired at `ANON_WAKE_DWELL_S = 20.0` (`persons.py:231`), and the key
+migrated to `id:Ryan` 48 s and 5.3 s AFTER the ask (14 `person.key_migrated`
+rows, all toward `id:Ryan`). So most "phantoms" are his own face asked about
+before it resolves (his 2026-09-26 word: most minted ids were his own face);
+a true second key also appeared (`n_present` 2 at 21:42:40Z), secondary.
+`people_in_frame` exists only in `social/moment.py`; the wake path
+(`mind_loop/presence.py`) has no confirmation at all. ONE RULE covers both
+cases, at the one place the dwell wake is actioned, fail-closed: the wake asks
+a name only when a FRESH frame's `people_in_frame` count EXCEEDS the number of
+already-identified people present or seen within a stated recency (so one
+person in frame with Ryan identified minutes ago is Ryan, and no ask), AND the
+anon key has no bank match or migration pending; no frame, a stale frame or a
+parse failure means no ask. `ANON_WAKE_DWELL_S` is not tuned by guess. The
+arrival greeting is untouched. Sequence tests built by calling the writers:
+Ryan identified, leaves view, a fresh anon dwells 20 s with one person in
+frame: no ask, and the later migration is unaffected; a real second person
+(two in frame, one identified): the ask fires; a phantom key with one person
+in frame: no ask; a stale frame: no ask. Each test red on the pre-fix wake.
+Knob on in the landing restart; his word is the acceptance.
+
 ## Rules carried
 
 Worktree for any `brain/` or `mind/` edit on this box, `PYTHONPATH` on the
