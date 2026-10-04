@@ -1748,3 +1748,87 @@ test as well as by two skips**. It could not be resolved during the receipt --
 which is the one thing the receipt cannot tolerate. **gx10-2's skip list is
 asked for**; until it arrives this is a discrepancy on the record and not a
 diagnosis.
+
+#### s5.8a -- ADDENDUM: the initiate path was reached and SKIPPED, and a non-act
+#### is invisible from outside
+
+**Written 2026-10-04, about the hours after the arming.** The arming's own
+section above ends with `social.act` and `social.l4` at 0. Both came within
+seven minutes, and reading them is what produced this addendum: **the four acts
+are the ANSWER path, and the initiate path has never reached the gate at all.**
+
+**The rows.** `social.l4` first at `2026-10-03T22:47:15.579Z` (`job=interpret`,
+`admitted=1`, `kind=unclear`, `cap=6`), a second at `22:52:15.832Z`, also
+`unclear`. `social.act` first at `22:48:57.555Z` and four in all -- `22:48:57`,
+`22:49:44`, `22:50:36`, `22:52:48` -- **every one `rung 0`, `kind=glance`,
+`why=attentive_episode`, `delivered=1`, `openness=available`**. All-time before
+the watch started was 0, so these are the first acts this robot has ever taken
+on its own. `social.pressure_ceiling` 0, as expected at 207 open curiosities.
+The watcher wrote `WATCH FINAL both` after 372 s and exited cleanly
+(`~/bench-archive/arming-20261003/first-rows.log`).
+
+**WHY NOTHING INITIATED, read from the code and confirmed against the rows.**
+`_initiate` is asked only at an opening or for an obligation, deliberately
+(`moment.py:977-981`: the bid rate has to be the posterior's and not the
+tick's). Since the restart there have been **4 `social.opening` rows, all
+`kind=attentive_episode`, all carrying a `who`, all with `episode_s` NULL**. For
+each, `bid.py:115-123`'s `rung_for` returns `RUNG_GLANCE` -- the `episode_s`
+NULL declines the rung-1 upgrade at `:119` but not the answer, and the policy
+was not already `follow` -- so **the answerer answered all four**. That places
+each person in `answered`, and `moment.py:1020-1024` then skips any occasion
+whose person was answered this tick: *"an initiation on top of the answer would
+be the robot talking over the exchange it just joined."*
+
+**So `Gate.decide` was never called.** The drain ran -- three store reads per
+tick, `_drain` at `moment.py:1062-1086` -- and every occasion was discarded at
+`:1024` before a candidate reached the gate. `self.decided` never incremented.
+
+**The consequence, which is the finding.** With ANSWER armed, an attentive
+opening whose policy is not already `follow` is always answered, so the initiate
+path receives an occasion ONLY from an opening the answerer DECLINES
+(`ambient_gate` with `policy == follow`, or attentive with `policy == follow`)
+or from an OBLIGATION. On this box, with the robot glancing at every attentive
+opening, **the initiate path is structurally starved: armed, reached, and
+skipped every time.** This is `:1021-1023` working exactly as written, not a
+defect. But it means 139's measures -- bids by rung, remarks per day, the rung
+distribution -- cannot be read while it holds, and **s5.8's pre-registered
+rung-2 prediction cannot be tested at an answered opening at all.** The
+prediction stands unretracted and UNTESTABLE as armed; it can be tested only at
+an occasion the answerer declines, or on an obligation.
+
+**AND THE OBSERVABILITY GAP THAT HID IT, which is the half worth fixing.** From
+outside the process, *"the gate refused"* and *"the gate was never asked"* are
+indistinguishable:
+
+* `drained`, `decided`, `held`, `performed` and the gate's `refused` dict exist
+  only in `MomentTask.describe()`, and `brain.log` carries **exactly two**
+  `social moment:` lines -- `built` and `attached` -- so there is no periodic
+  describe and the boot snapshot is all a reader can reach.
+* **`/health` carries no `social` block at all**: 35 top-level keys, and
+  `mind`'s 11 do not include the moment.
+* **A refused decision writes no ledger row.** `perform.py:66` returns
+  `{"performed": False, "reason": "not_chosen"}` and `rows_act` is called only
+  for a performed act (`:132`).
+
+This is the SEV `filtered_absent` family (`sev.py:2673-2684`, a decline that
+writes no row is an outcome no reader can find), now true of the whole initiate
+path rather than one branch.
+
+**RULED 2026-10-04 (the planning session, to gx10-2 as 139.5):** a
+`social.initiate` row per occasion carrying COUNTS ONLY, because the question it
+answers is *"was the gate asked"*; and **the answered-skip scoped to the
+answered PERSON**, so obligations, other-target candidates and untargeted ones
+(rhythm's carry `target=None`, `rhythm.py:447`) proceed. Not taken beside the
+arming.
+
+**The instrument fault that found it, and it nearly hid it instead.** Reading
+the moment's counters, a `tail -1` over `brain.log` matched the **attach-time**
+describe and returned `drained {}`, `decided 0`, `performed 0` -- which was one
+sentence from being filed as "nothing is flowing", while four acts sat in the
+ledger contradicting it. The denominator is what caught it: **two**
+`social moment:` lines in the whole file, so there was never a live snapshot to
+read. In the same call an echo printed `(empty result = the moment has not
+written its state row yet)` beneath a populated row -- the day's eighth
+false-label, one turn after the pattern was named. The structural repair, now
+standing practice on this box: **print the count first, and never write a label
+that asserts a condition the output can contradict.**
