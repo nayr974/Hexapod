@@ -110,10 +110,17 @@ def test_the_anchor_and_the_match_are_BOTH_guards():
 
     assert gist_mod._STRUCTURED_LINE.pattern.startswith("^"), \
         "the pattern lost its anchor; `re.match` is then the only guard left"
-    source = inspect.getsource(gist_mod.parse_structured)
+    #: TASK 133 PART B followed the parser's rename: `parse_structured` is now a
+    #: four-field VIEW of `parse_answer`, which is where the match lives. The
+    #: second assertion is new and keeps the view from growing a parse of its
+    #: own, which is the only way the guard above could be bypassed again.
+    source = inspect.getsource(gist_mod.parse_answer)
     assert "_STRUCTURED_LINE.match(" in source, \
         "the parser switched to `search`; the `^` is then the only guard left"
     assert "_STRUCTURED_LINE.search(" not in source
+    view = inspect.getsource(gist_mod.parse_structured)
+    assert "parse_answer(" in view, "the four-field view grew a parser of its own"
+    assert "_STRUCTURED_LINE" not in view
 
 
 # ---------------------------------------- the ceiling cuts, which is normal
@@ -243,7 +250,8 @@ def test_the_enum_is_closed_and_unknown_is_in_it():
 def test_the_fold_census_names_both_new_keys():
     assert ACTIVITY_KEY in GIST_FOLD_KEYS
     assert INTERRUPTIBLE_KEY in GIST_FOLD_KEYS
-    assert len(GIST_FOLD_KEYS) == 7
+    #: 8 since task 133 Part B added `people_in_frame` (7 after task 132's two).
+    assert len(GIST_FOLD_KEYS) == 8
 
 
 # ----------------------------------------- the fold, through the real stage

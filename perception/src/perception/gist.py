@@ -150,6 +150,7 @@ from .ingest_head import (
 from .row_keys import (
     GIST_ACTIVITY,
     GIST_INTERRUPTIBLE,
+    GIST_PEOPLE_IN_FRAME,
     SPEAKING_BUSY,
     SPEAKING_DEADLINE_WALL,
     SPEAKING_PID,
@@ -264,6 +265,8 @@ ACTIVITIES: tuple[str, ...] = (
 #: local re-definition beside an imported one is exactly that).
 ACTIVITY_KEY = GIST_ACTIVITY
 INTERRUPTIBLE_KEY = GIST_INTERRUPTIBLE
+#: TASK 133 PART B's third key, imported for the same reason as the other two.
+PEOPLE_IN_FRAME_KEY = GIST_PEOPLE_IN_FRAME
 
 #: How many CONSECUTIVE gists must agree before a change of activity is
 #: published. Two, from the brief: one gist is a 640 px JPEG and a 60-token
@@ -275,19 +278,66 @@ ACTIVITY_CONFIRM_N = 2
 #: either order. Anchored at a line start so a sentence that happens to contain
 #: the word (". . . talking: a man at a desk") is not eaten.
 _STRUCTURED_LINE = re.compile(
-    r"^\s*[-*]?\s*(activity|interruptible)\s*[:=]\s*(.*)$", re.IGNORECASE)
+    r"^\s*[-*]?\s*(activity|interruptible|people_in_frame)\s*[:=]\s*(.*)$",
+    re.IGNORECASE)
+
+#: TASK 133 PART B. The count's value: a WHOLE NUMBER and nothing else, at the
+#: start of the value, up to three digits. Deliberately not `_LEADING_NUMBER`
+#: (which accepts `0.`, `.7` and `1` because interruptibility is a fraction):
+#: "1.5 people" is not a count, and a parser that read it as 1 would be
+#: inventing a reading out of an answer that did not answer. Anything this does
+#: not match leaves the count `None`, which every reader must treat as NO
+#: READING -- not as zero, and not as one.
+_COUNT_VALUE = re.compile(r"^(\d{1,3})(?!\d|\.\d)")
 
 #: The leading number of a value like `0.7`, `0.`, `1`, or `0.7 (he is eating)`.
 _LEADING_NUMBER = re.compile(r"^([01](?:\.\d*)?|\.\d+)")
 
 
-def parse_structured(raw: str) -> tuple[str, str, float | None, str | None]:
-    """Split a gist answer into (sentence, activity, interruptible, activity_raw).
+@dataclass(frozen=True)
+class Answer:
+    """One gist answer, split into the sentence and the closed lines.
 
-    `activity_raw` is what the model actually said when that word was not in the
-    enum, and `None` when it said nothing or said something valid: it is the
-    field that tells "the prompt is not landed yet" from "the model is inventing
-    activities", which the enum alone cannot (both read `unknown`).
+    TASK 133 PART B: this type exists because the answer grew a third field and
+    `parse_structured`'s four-tuple is already the shape two benches recorded a
+    measurement through (`bench/132/bench_two_lines.py`,
+    `bench/133/gx10-2/bench_frames.py`). A bench is a record of what was run; it
+    is not edited after it has produced a result file, so the parser returns a
+    named shape and the four-tuple stays available as a view of it.
+
+    `people_in_frame` is `None` for BOTH "the model did not answer" and "the
+    answer was not a whole number" -- one value, because every consumer's
+    decision is the same for both (no reading, so no action), and the two are
+    told apart on the `gist_call` row by whether `chars` shows an answer at all.
+    It is NEVER coerced to 0: zero people is a reading, and a missing reading is
+    not one. Results 132 A4 measured this field parsing on 38 of 40 answers and
+    agreeing with itself on 17 of 19 byte-identical frames **on the camera
+    tool's body**, with both misses parse failures and never a different count;
+    on THIS body it is unmeasured, which is exactly why no reader may guess.
+    """
+
+    text: str
+    activity: str = ACTIVITY_UNKNOWN
+    interruptible: float | None = None
+    activity_raw: str | None = None
+    people_in_frame: int | None = None
+
+
+def parse_structured(raw: str) -> tuple[str, str, float | None, str | None]:
+    """`parse_answer`'s first four fields, for the readers that predate the
+    fifth. NO PARSING OF ITS OWN -- see `Answer`."""
+    found = parse_answer(raw)
+    return (found.text, found.activity, found.interruptible, found.activity_raw)
+
+
+def parse_answer(raw: str) -> Answer:
+    """Split a gist answer into the sentence and the closed lines.
+
+    `people_in_frame` is task 133 Part B's closed count. `activity_raw` is what
+    the model actually said when that word was not in the enum, and `None` when
+    it said nothing or said something valid: it is the field that tells "the
+    prompt is not landed yet" from "the model is inventing activities", which
+    the enum alone cannot (both read `unknown`).
 
     THE SENTENCE IS WHAT IS LEFT, and that is the whole reason this runs before
     anything renders: `brain/context/blocks._gist_line` puts `gist["text"]` in
@@ -300,10 +350,11 @@ def parse_structured(raw: str) -> tuple[str, str, float | None, str | None]:
     a fragment of a key name is not a description of the room either.
     """
     if not raw:
-        return "", ACTIVITY_UNKNOWN, None, None
+        return Answer(text="")
     activity = ACTIVITY_UNKNOWN
     activity_raw: str | None = None
     interruptible: float | None = None
+    people: int | None = None
     kept: list[str] = []
     lines = raw.splitlines()
     for i, line in enumerate(lines):
@@ -315,7 +366,8 @@ def parse_structured(raw: str) -> tuple[str, str, float | None, str | None]:
             bare = line.strip().strip("-*").strip().lower()
             if (i == len(lines) - 1 and len(bare) >= 4
                     and (ACTIVITY_KEY.startswith(bare)
-                         or INTERRUPTIBLE_KEY.startswith(bare))):
+                         or INTERRUPTIBLE_KEY.startswith(bare)
+                         or PEOPLE_IN_FRAME_KEY.startswith(bare))):
                 continue
             kept.append(line)
             continue
@@ -328,6 +380,15 @@ def parse_structured(raw: str) -> tuple[str, str, float | None, str | None]:
                 #: Kept as a READING, never as the activity: a word outside the
                 #: enum is exactly what a closed vocabulary refuses.
                 activity_raw = word[:32]
+        elif key == PEOPLE_IN_FRAME_KEY:
+            #: TASK 133 PART B. A WHOLE NUMBER OR NO READING. The line is
+            #: stripped from the sentence either way -- that is what this branch
+            #: being inside the one loop buys, and it is the half that matters
+            #: most: an unparseable `people_in_frame:` line left in `text` would
+            #: be read TO THE MODEL as part of the description of the room.
+            count = _COUNT_VALUE.match(value)
+            if count is not None:
+                people = int(count.group(1))
         else:
             number = _LEADING_NUMBER.match(value)
             if number is not None:
@@ -338,7 +399,8 @@ def parse_structured(raw: str) -> tuple[str, str, float | None, str | None]:
                 if 0.0 <= found <= 1.0:
                     interruptible = found
     sentence = " ".join(part.strip() for part in kept if part.strip()).strip()
-    return sentence, activity, interruptible, activity_raw
+    return Answer(text=sentence, activity=activity, interruptible=interruptible,
+                  activity_raw=activity_raw, people_in_frame=people)
 
 
 class ActivityConfirm:
@@ -537,13 +599,46 @@ ROWS_MAX = 64
 #: THE PERSON COUNT IS ASKED FOR EXPLICITLY. The Scene line renders directly
 #: beside the roster in the same Room block, so a sentence that says "two
 #: people" under a roster of one is a contradiction inside one prompt.
+#:
+#: TASK 133 PART B: AND IT IS ASKED AGAIN AS A CLOSED LINE, because the sentence
+#: is PROSE. The sentence has said "how many people" since the gist landed and
+#: that number is unreadable by anything but a model: `brain/mind_loop/presence`
+#: now refuses a name-ask unless a FRESH frame holds more people than the room
+#: model has identified, and a rule that gates speech cannot be fed by parsing
+#: English numerals out of `GIST_TEXT`. So the count is asked for a second time
+#: in the one shape a reader can switch on, and parsed off the sentence before
+#: anything renders it (`parse_answer`).
+#:
+#: WHY THIS LINE IS FIRST AND NOT LAST, which is the opposite of the rule
+#: `bench/132/gist-system-two-lines.patch` states for its own two lines ("the
+#: lines are at the END ... a ceiling that bites must cost the structured lines
+#: and never the sentence"). The sentence still comes first, so that rule is
+#: kept. Among the STRUCTURED lines this one is first because it is the only one
+#: that gates an action: `activity` and `interruptible` are telemetry today
+#: (results 132 A2 -- `interruptible` disagreed with itself on 16 of 19
+#: byte-identical frames and must not be consumed, and no consumer reads
+#: `activity` yet), while a cut `people_in_frame` line is a name-ask refused for
+#: a reason that is not about the room. WHOEVER APPLIES THE HELD 132 PATCH:
+#: append its two lines AFTER this one and leave this one where it is.
+#:
+#: THE CEILING IS NOT RAISED, AND THAT IS MEASURED AND NOT ASSUMED. Results 132
+#: section 3 set `GIST_MAX_TOKENS` at 81 as "60 + 21", the old ceiling plus the
+#: measured MAX paired delta of the two-line prompt; the absolute max completion
+#: over 40 frames was 27 tokens on the new prompt and 30 on the old. One further
+#: closed line of ~8 tokens leaves the longest answer that run saw near 35,
+#: under half of 81. `finish_reason='length'` on the `gist_call` row is the
+#: standing instrument that says if that is ever wrong (132 section 3), and a
+#: cut line parses to `None`, which is a NO-ASK -- the ceiling can cost a name
+#: that should have been asked for, never a name asked for wrongly.
 GIST_SYSTEM = (
     "You are the robot's eyes. In ONE plain sentence of at most twenty "
     "words, say how many people are in the frame and what they are doing, "
     "and add the setting or the light only if the sentence still has room. "
     "If there is nobody in the frame, say the room is empty. Report only "
     "what is visible. One sentence only: no preamble, no list, no second "
-    "sentence, no speculation, no commentary about the image or the camera."
+    "sentence, no speculation, no commentary about the image or the camera. "
+    "Then, on a line of its own and nothing else, answer:\n"
+    "people_in_frame: <integer>"
 )
 QUESTION = "What is in front of you right now?"
 
@@ -827,6 +922,10 @@ class GistResult:
     activity: str = ACTIVITY_UNKNOWN
     interruptible: float | None = None
     activity_raw: str | None = None
+    #: TASK 133 PART B: the closed count off the same parse, `None` when the
+    #: model did not answer it or answered it with something that is not a
+    #: whole number. `None` is NO READING and is never read as 0 or 1.
+    people_in_frame: int | None = None
     #: TASK 75 PART B.1. `aborted` is a DESIGNED end, never a failure, and it
     #: is a field rather than an error string so no reader has to parse one.
     aborted: bool = False
@@ -1455,6 +1554,16 @@ class GistStage:
             ACTIVITY_KEY: result.activity,
             "activity_raw": result.activity_raw,
             INTERRUPTIBLE_KEY: result.interruptible,
+            # TASK 133 PART B. A COUNT, AND IT IS THE PARSE-RATE INSTRUMENT.
+            # NOT a new row and NOT a new counter: one integer on the row this
+            # call already writes, because "the name-ask rule refused because
+            # the model never answered the count" is otherwise invisible -- the
+            # rule's own refusals are recorded by the wake consumer, and this is
+            # the only place the PRODUCER's side of them can be counted. On this
+            # body the field's parse rate is unmeasured (results 132 A4 measured
+            # it on the camera tool's body), so the query that measures it is
+            # `people_in_frame is null` over these rows.
+            PEOPLE_IN_FRAME_KEY: result.people_in_frame,
             "activity_confirmed": self.activity.value,
             "error": result.error,
             "every_s": self.every_s,
@@ -1657,11 +1766,13 @@ class GistStage:
             # model, so the two structured lines come off the sentence before
             # anything else in this process can read it. Parsing in the fold
             # would leave the lines on `self.last`, the log row and `describe()`.
-            text, activity, interruptible, activity_raw = parse_structured(raw)
+            answer = parse_answer(raw)
+            text = answer.text
             result.text = text
-            result.activity = activity
-            result.interruptible = interruptible
-            result.activity_raw = activity_raw
+            result.activity = answer.activity
+            result.interruptible = answer.interruptible
+            result.activity_raw = answer.activity_raw
+            result.people_in_frame = answer.people_in_frame
             result.prompt_tokens = usage.get("prompt_tokens")
             result.completion_tokens = usage.get("completion_tokens")
             result.finish_reason = finish_reason
@@ -1753,7 +1864,18 @@ class GistStage:
                 # `last_good`'s, because an interruptibility that needed
                 # confirming would be stale by the time it published.
                 ACTIVITY_KEY: self.activity.value,
-                INTERRUPTIBLE_KEY: self.last_good.interruptible}
+                INTERRUPTIBLE_KEY: self.last_good.interruptible,
+                # TASK 133 PART B: `last_good`'s OWN count, with NO confirm over
+                # two gists and deliberately so. `activity` is confirmed because
+                # a wrong activity steers the robot for the 60 s until the next
+                # gist; this number is read once, at the instant a name-ask is
+                # decided, against the room model of that same instant -- a
+                # confirm would make it a reading about two different frames,
+                # and the consumer's own rule (a count that does not EXCEED the
+                # identified people means no ask) is already the conservative
+                # direction. It is published beside `ts`, which is the wall
+                # clock AT THE FRAME, so the consumer can age it.
+                PEOPLE_IN_FRAME_KEY: self.last_good.people_in_frame}
 
     # ---- the record --------------------------------------------------
 

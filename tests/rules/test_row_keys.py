@@ -533,6 +533,18 @@ def test_the_two_keys_modules_agree(name):
     assert getattr(bk, name) == getattr(pk, name), name
 
 
+def test_the_roster_status_value_is_the_trackers_own_word():
+    """TASK 133 PART B. A roster `status` VALUE, not a key, mirrored because the
+    brain decides a name-ask on it (`presence.CONFIRM_ASKABLE_STATUS`). Three
+    spellings of one word, pinned equal here so they cannot drift: the tracker
+    writes it, both key modules declare it.
+    """
+    from perception import track
+
+    assert pk.ROSTER_STATUS_UNKNOWN_STABLE == track.STATUS_UNKNOWN_STABLE
+    assert bk.ROSTER_STATUS_UNKNOWN_STABLE == track.STATUS_UNKNOWN_STABLE
+
+
 def test_the_mirror_is_complete_in_the_other_direction_too():
     """Every perception surface is in the brain's registry with the same sets."""
     for key, spec in pk.SURFACES.items():

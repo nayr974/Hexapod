@@ -400,8 +400,10 @@ def _gist_line(room: Mapping[str, Any], *, now: float,
     `state.room_now.gist` is what `perception/room.py:_gist_fold` puts on the
     row -- ``{text, ts, age_s, tier, etag}``, and since task 132 also
     ``activity`` (a closed enum, confirmed over two gists) and
-    ``interruptible`` (0-1 or None), which this line does not render: the two
-    are siblings of ``text`` precisely so the SENTENCE is all that reaches the
+    ``interruptible`` (0-1 or None), and since task 133 Part B
+    ``people_in_frame`` (a whole number, or None for no reading), none of which
+    this line renders: the three are siblings of ``text`` precisely so the
+    SENTENCE is all that reaches the
     model here -- from the describe call that has
     run every 60 s since task 31 Part D. Until now nothing in the brain read it:
     `render_room` is the only function that turns `state.room_now` into text for

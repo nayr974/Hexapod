@@ -86,6 +86,23 @@ from typing import Any
 
 from mind.common import append_ledger, epoch, iso, read_state, write_state
 
+from ..row_keys import (
+    GIST_PEOPLE_IN_FRAME,
+    GIST_TS,
+    PERSON_ENTER,
+    PERSON_IDENTITY_RESOLVED,
+    PERSON_LEAVE,
+    ROOM_GIST,
+    ROOM_IDENTITY_STATES,
+    ROOM_ROSTER,
+    ROOM_STATE_KEY,
+    ROSTER_IDENTITY,
+    ROSTER_PID,
+    ROSTER_STATUS,
+    ROSTER_STATUS_UNKNOWN_STABLE,
+    SCENE_LIGHTING_CHANGE,
+)
+
 log = logging.getLogger("brain.mind_loop.presence")
 
 #: `ledger.source` for everything perception writes (`docs/contracts/store.md`).
@@ -98,10 +115,13 @@ WAKE_EVENT = "wake"
 #: `docs/rules/perception.md` section 7, and `perception/people.py`'s
 #: `ROOM_EVENT_TYPES`, in the same order.
 EVENT_TYPES = (
-    "person.enter",
-    "person.leave",
-    "person.identity_resolved",
-    "scene.lighting_change",
+    #: Through the constants since task 133 Part B registered this file with
+    #: `tools/row_keys_lint.py` -- an event name is the one key both sides
+    #: select on, and these four were four literals.
+    PERSON_ENTER,
+    PERSON_LEAVE,
+    PERSON_IDENTITY_RESOLVED,
+    SCENE_LIGHTING_CHANGE,
 )
 
 #: Which `ledger` rows may carry a wake to the model at all: **the wake rows**,
@@ -264,12 +284,32 @@ def vocabulary(kind: str, payload: Mapping[str, Any]) -> tuple[str, str] | None:
         if not name or name.lower() == "none" or not NAME_RE.fullmatch(name):
             return None
         return _arrival(name, _as_float(payload.get("away_s")))
-    parts = kind.split(":")
-    if len(parts) == 3 and parts[0] == "unknown" and parts[2] == "dwell":
-        if not PID_RE.fullmatch(parts[1]):
-            return None
-        return _unknown_dwell(parts[1], _as_float(payload.get("dwell_s")))
+    pid = dwell_kind_pid(kind)
+    if pid is not None:
+        return _unknown_dwell(pid, _as_float(payload.get("dwell_s")))
     return None
+
+
+def dwell_kind_pid(kind: str) -> str | None:
+    """The pid in the wake KIND `unknown:<pid>:dwell`, or None for any other.
+
+    TASK 133 PART B, AND IT IS ONE DECLARATION ON PURPOSE. `vocabulary` decides
+    whether a row becomes the sentence that asks somebody their name, and the
+    mind loop decides whether that sentence may be spoken; if the two recognised
+    the kind by their own spellings, a wake could be a name-ask to one and not
+    to the other, and the gate would be open on exactly the rows it could not
+    recognise. So the recognition is here, once, and both call it.
+
+    ITS SIBLING IS `dwell_pid` BELOW, AND THE DIFFERENCE IS THE INPUT, not the
+    answer: that one reads the pid off the wake's TEXT (`DWELL_RE`), because the
+    turn it serves does not carry a kind. This one reads the ROW's kind, which
+    is the trigger (see "THE WAKE ROW IS THE TRIGGER" in the module docstring)
+    and is what the consumer has in hand before any sentence exists.
+    """
+    parts = str(kind or "").split(":")
+    if len(parts) != 3 or parts[0] != "unknown" or parts[2] != "dwell":
+        return None
+    return parts[1] if PID_RE.fullmatch(parts[1]) else None
 
 
 def _as_float(value: Any) -> float | None:
@@ -277,6 +317,238 @@ def _as_float(value: Any) -> float | None:
         return None if value is None or isinstance(value, bool) else float(value)
     except (TypeError, ValueError):
         return None
+
+
+# ======================================================================
+# TASK 133 PART B: THE ONE FAIL-CLOSED RULE ON THE NAME-ASK
+# ======================================================================
+#
+# THE FAULT IT CLOSES, in Ryan's words on 2026-10-04 21:46Z: "The robot just
+# asked for my name, but I'm the only person in view", and "I'm fairly sure it
+# was a phantom second person. This has continued to occur since my last
+# report."
+#
+# WHAT ACTUALLY SPOKE, read off the store that evening: the `wake` rows
+# `unknown:450ed9:dwell` at 21:40:32.838Z and `unknown:496fdf:dwell` at
+# 21:43:40.061Z -- THIS consumer, writer `brain.turn`, admission priority 30,
+# `turns.source` NULL, no social row. He was in frame and he was KNOWN:
+# `arrival:Ryan` at 21:36:19.275Z, and then fourteen `person.key_migrated` rows
+# every one of them toward `id:Ryan`. The consolidation works; it is slower than
+# the wake. The migrations landed 48 s and 5.3 s AFTER the ask. So the phantom
+# is not a second person at all -- it is HIS OWN FACE, re-entering view, minted
+# a fresh anon key, dwelling 20 s (`perception.persons.ANON_WAKE_DWELL_S`) and
+# asked about before the key resolves.
+#
+# THE RULE, in one sentence: the dwell wake asks a name only when a FRESH
+# frame's `people_in_frame` count EXCEEDS the number of people the room model
+# has identified as present or seen within its own recency, AND the key the
+# wake is about is not still resolving. Everything else is a NO-ASK: no room
+# row, no fold, no frame time, a stale frame, no count, no identity census, no
+# roster entry for the key, a key with a name on it or a key mid-resolution.
+#
+# WHY THE COUNT COMES FROM THE GIST FOLD AND NOT FROM THE BRAIN'S CAMERA TOOL.
+# Both were read before this was built, and the deciding constraint is
+# FRESHNESS, which the brief states as "a status code is not freshness and the
+# age must be read, not assumed" (on 2026-10-03 a 22.5-hour-old frame was
+# served at HTTP 200 for a whole day).
+#
+#   * The fold carries `ts`, which `gist.GistResult` documents as "wall clock at
+#     the frame, not at the reply". The age is therefore a number this module
+#     can compute and check. `brain/social/scene.py:_gist_reading` already reads
+#     this fold exactly so -- age re-derived from `ts` against this clock, never
+#     from the fold's own `age_s`, which is perception's age at PUBLISH.
+#   * The camera tool has no such number and cannot get one. Results 133 A.4
+#     censused all 189 camera results: `ok`, `description`, `frame`, `tier`,
+#     `error`, `aborted_for_voice`, `look_ms`, `onset` -- no key matching
+#     `person|people|present|nobody|count|face|empty|roster`, and none carrying
+#     a time. Its transport is a plain GET of the Pi's `/camera/latest.jpg`,
+#     whose only freshness signal is an ETag carrying the encoder's capture
+#     SEQUENCE (`perception.ingest_head`, "Conditional GET") -- an equality
+#     against a previous read, not an age in seconds -- and this tool neither
+#     sends `If-None-Match` nor records the ETag.
+#   * And the cost falls in the wrong place. A camera read is 6.7-14.2 s on
+#     Tier A (`bench/12/partC/01-camera-live.txt`, and `BRAIN_CAMERA_TIER=a` is
+#     live), on the engine serving the conversation -- which is why task 93 B.1
+#     taught that tool to abort itself when Ryan starts to speak. This rule runs
+#     on an ambient scheduler job, once per dwell wake, and there were fourteen
+#     key migrations in one evening. Reading a state row costs microseconds.
+#
+# WHAT WAS CONSIDERED AND REJECTED as the count's source: the roster, `people`,
+# `unknowns` and `n_present`. All four are the TRACK model, and the track model
+# is where the phantom comes from -- results 133 A.4's ruling, "the confirmation
+# cannot read the roster alone, because the roster IS the phantom". The gist is
+# the independent modality that ruling names. Perception publishes no per-frame
+# DETECTION count (`roster_frame` is a TF name, not a number), so there is no
+# third seam to prefer.
+
+#: THE FRESHNESS BOUND, AND IT IS THIS MODULE'S OWN `MAX_AGE_S`. A wake older
+#: than 120 s is consumed and not spoken (`MAX_AGE_S` above, and the loop
+#: enforces it), so a frame older than the oldest wake this consumer would speak
+#: cannot be evidence about that wake: the two windows are deliberately one
+#: number. It is also strictly tighter than the fold's own withholding bound
+#: (`gist.GIST_MAX_AGE_S`, 180 s, which `docs/rules/perception.md` section 9
+#: calls `SCENE_GIST_MAX_AGE_S`; the brain's mirror is `blocks.GIST_MAX_AGE_S`), so
+#: perception withholding a stale fold and this rule refusing one cannot
+#: disagree about which direction is safe.
+#:
+#: WHAT IT IS NOT: a tuned number. The gist runs on a 60 s cadence when the room
+#: is active, so a published fold is ordinarily 0-60 s old and this bound
+#: refuses only a gist that has stopped -- which is the case it is for.
+CONFIRM_MAX_FRAME_AGE_S = MAX_AGE_S
+
+#: A frame stamped AHEAD of this clock by more than this is refused rather than
+#: read as "very fresh". Perception and the brain share gx10-1's clock, so a
+#: second of jitter is possible and a minute is two clocks disagreeing -- and an
+#: age computed from a clock that is not this one is not an age.
+CONFIRM_MAX_FRAME_SKEW_S = 1.0
+
+#: The one status that may be asked about, as an ALLOWLIST of exactly one word.
+#: `unknown_stable` is the tracker's settled stranger: the embedder has looked
+#: and cannot match this face to the bank (`perception.track`, rules 2's status
+#: machine). Every other status is a NO-ASK, and that is the whole second half
+#: of the rule -- `identifying` is the bank still being consulted, which is a
+#: migration pending; `known` and `uncertain` are a face that HAS or HAD a name,
+#: which is Ryan's own face on its way back to `id:Ryan`. An allowlist and never
+#: a denylist, so a status perception adds later cannot open this gate.
+CONFIRM_ASKABLE_STATUS = ROSTER_STATUS_UNKNOWN_STABLE
+
+
+@dataclass(frozen=True)
+class NameAsk:
+    """The verdict on one name-ask. COUNTS, KINDS AND TIMES -- NEVER WORDS.
+
+    `why` is built here from numbers and fixed phrases only: no name, no roster
+    key, no gist sentence and no part of the model's answer reaches it, because
+    it is written to the `wake_delivered` row's `why` and read out of the store.
+    """
+
+    allow: bool
+    why: str
+    people_in_frame: int | None = None
+    identified: int | None = None
+    frame_age_s: float | None = None
+
+
+def name_ask_allowed(room: Any, *, pid: str, now_wall: float) -> NameAsk:
+    """May the dwell wake about `pid` ask a name? Fail-closed on every unknown.
+
+    `room` is `state.room_now`'s payload (the dict, not the row). Every refusal
+    names itself, and NO branch here raises: a reader that can raise on a shape
+    it did not expect is a reader that fails open the first time perception
+    writes something new.
+    """
+    if not isinstance(room, Mapping):
+        return NameAsk(False, "no room row")
+    fold = room.get(ROOM_GIST)
+    if not isinstance(fold, Mapping):
+        #: Perception withheld the fold (no gist in 180 s, or the stage is not
+        #: attached), or the row predates the fold. Either way there is no frame
+        #: to count, which is the brief's "no frame means no ask".
+        return NameAsk(False, "no gist fold")
+    seen = epoch(fold.get(GIST_TS))
+    if seen is None:
+        return NameAsk(False, "gist fold has no readable ts")
+    age = now_wall - seen
+    if age > CONFIRM_MAX_FRAME_AGE_S:
+        return NameAsk(False, f"frame {age:.0f}s old", frame_age_s=round(age, 3))
+    if age < -CONFIRM_MAX_FRAME_SKEW_S:
+        return NameAsk(False, f"frame {-age:.0f}s ahead of the clock",
+                       frame_age_s=round(age, 3))
+    count = fold.get(GIST_PEOPLE_IN_FRAME)
+    if not isinstance(count, int) or isinstance(count, bool):
+        #: NO READING, and it is never read as 0 or 1. Absent on every row
+        #: written before this task; null whenever the model did not answer the
+        #: closed line or answered it with something that is not a whole number.
+        #: Results 132 A4 measured that field unparseable on 2 of 40 answers --
+        #: on the camera tool's body, the only body it has been measured on --
+        #: so it is unreliable PER READING and the rule must never guess.
+        return NameAsk(False, "no people_in_frame reading",
+                       frame_age_s=round(age, 3))
+    states = room.get(ROOM_IDENTITY_STATES)
+    if not isinstance(states, Mapping):
+        return NameAsk(False, "no identity census", count, frame_age_s=round(age, 3))
+    #: THE DENOMINATOR IS THE SIZE OF THE CENSUS, NOT A FILTER OVER ITS VALUES.
+    #: `people.identity_states` publishes `present` for a live known track and
+    #: `uncertain` for a name confirmed within `IDENTITY_LINGER_S` (600 s) with
+    #: an unresolved track in frame, and OMITS absent entirely (perception rules
+    #: 6, "Consumers must treat `uncertain` as not-absent"). So every entry is a
+    #: person this room model says is identified and about, which is exactly the
+    #: brief's "already-identified people present or seen within a stated
+    #: recency" -- and the recency is the producer's own 600 s, inherited rather
+    #: than re-declared here where it could drift.
+    #:
+    #: Counting entries rather than matching words is also the FAIL-CLOSED
+    #: reading: a state perception adds later would raise this number, which
+    #: raises the bar for asking. The values are never read, so no name and no
+    #: state word is needed here at all.
+    #:
+    #: WHAT IT COSTS, SAID PLAINLY. An identity seen within the linger but NOT
+    #: in the room raises the bar too, so a genuine stranger standing alone in
+    #: front of the camera within ten minutes of Ryan leaving is not asked their
+    #: name. That is the brief's rule as written ("present **or seen within a
+    #: stated recency**") and it is the direction that fails safe; it decays on
+    #: its own at `perception.track.IDENTITY_LINGER_S`, and the price of the
+    #: other direction is the 2026-10-04 asks.
+    identified = len(states)
+    entry = _roster_entry(room, pid)
+    if entry is None:
+        #: The wake is about a key the room model is not publishing. Nothing can
+        #: be known about it, so nothing is asked.
+        return NameAsk(False, "no roster entry for the key", count, identified,
+                       round(age, 3))
+    if entry.get(ROSTER_IDENTITY) is not None:
+        return NameAsk(False, "the key already has an identity", count, identified,
+                       round(age, 3))
+    status = entry.get(ROSTER_STATUS)
+    if status != CONFIRM_ASKABLE_STATUS:
+        #: `identifying` is the common one and it is a migration pending.
+        return NameAsk(False, "the key is still resolving", count, identified,
+                       round(age, 3))
+    if count <= identified:
+        #: THE WHOLE OF RYAN'S FAULT, IN ONE COMPARISON. One person in frame and
+        #: one person identified within the last ten minutes is that one person,
+        #: whatever the key says.
+        return NameAsk(False, f"{count} in frame, {identified} identified",
+                       count, identified, round(age, 3))
+    return NameAsk(True, f"{count} in frame, {identified} identified",
+                   count, identified, round(age, 3))
+
+
+def read_room(store: Any) -> Mapping[str, Any] | None:
+    """`state.room_now`'s payload, or None. Never raises.
+
+    NOT `mind.common.read_state`, which prefixes every name with `mind.` and so
+    cannot reach a row perception writes -- `mind_loop/residents.py` reads this
+    row the same way and for the same reason. None on anything unexpected, and
+    `name_ask_allowed` turns None into a refusal, so a store hiccup costs a
+    name-ask and never produces one.
+    """
+    try:
+        row = store.get("state", ROOM_STATE_KEY)
+    except Exception:  # noqa: BLE001 - a read must never kill a tick
+        log.warning("presence: state.%s could not be read", ROOM_STATE_KEY,
+                    exc_info=True)
+        return None
+    payload = (row or {}).get("json")
+    return payload if isinstance(payload, Mapping) else None
+
+
+def _roster_entry(room: Mapping[str, Any], pid: str) -> Mapping[str, Any] | None:
+    """The roster entry whose `pid` is this wake's pid, or None.
+
+    MATCHED ON `pid` AND NOT ON THE KEY, because the key is what moves: the wake
+    carries the pid out of `unknown:<pid>:dwell`, and the entry it belongs to is
+    keyed `anon:<pid>` until the migration rekeys it `id:<name>` (and both
+    carried `pid='450ed9'` on the 2026-10-04 rows). One pid, one person, through
+    the churn the key goes through.
+    """
+    roster = room.get(ROOM_ROSTER)
+    if not isinstance(roster, list) or not pid:
+        return None
+    for entry in roster:
+        if isinstance(entry, Mapping) and entry.get(ROSTER_PID) == pid:
+            return entry
+    return None
 
 
 # ======================================================================
@@ -364,7 +636,7 @@ def _event_of(kind: str) -> str:
     the arrival wake is the same entry with a name. A row that says its own
     `event_type` is believed over this.
     """
-    return "person.enter"
+    return PERSON_ENTER
 
 
 @dataclass

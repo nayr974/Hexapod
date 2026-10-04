@@ -189,6 +189,22 @@ class MindConfig:
     #: Rows minted while it was off age past `presence.MAX_AGE_S` and are
     #: consumed without being spoken, so arming never fires a backlog.
     presence_wakes: bool = False
+    #: `BRAIN_PRESENCE_CONFIRM`, TASK 133 PART B. **Off here, and the default is
+    #: the way back**: with it off this consumer actions a dwell wake exactly as
+    #: it did before task 133, which is the robot Ryan heard on 2026-10-04 and
+    #: also the only thing a rollback needs to be (one env line, not a revert).
+    #:
+    #: With it ON, a wake whose kind is `unknown:<pid>:dwell` -- the only wake
+    #: that can ask anybody their name -- is submitted only when
+    #: `presence.name_ask_allowed` says so, and that rule fails closed on every
+    #: unknown. `arrival:<name>` is untouched in both positions: greeting
+    #: somebody the robot has already identified needs no confirmation that
+    #: somebody is there, and the arrival path was never the fault.
+    #:
+    #: READ IN `from_env`'S OWN `flag` (the ALLOWLIST: 1/true/yes/on), never
+    #: through `app._flag`, which is a denylist -- a new knob read through a
+    #: denylist is on for every value an operator could typo.
+    presence_confirm: bool = False
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> MindConfig:
@@ -225,6 +241,7 @@ class MindConfig:
             taste_verdicts=flag("BRAIN_MIND_TASTE_VERDICTS", cls.taste_verdicts),
             yield_enabled=flag("BRAIN_MIND_YIELD", cls.yield_enabled),
             presence_wakes=flag("BRAIN_MIND_PRESENCE_WAKES", cls.presence_wakes),
+            presence_confirm=flag("BRAIN_PRESENCE_CONFIRM", cls.presence_confirm),
         )
 
 
@@ -857,6 +874,36 @@ class MindLoop:
                 )
                 last, consumed = wake.row_id, consumed + 1
                 continue
+            # TASK 133 PART B: THE ONE PLACE A NAME-ASK IS ACTIONED, and the
+            # last line before the turn is built. It is here and not in
+            # `vocabulary` because `vocabulary` writes the sentence -- it is
+            # `submit` that makes the robot say it, and the rule is about
+            # speaking. `arrival:*` never reaches this branch:
+            # `dwell_kind_pid` returns None for every kind but
+            # `unknown:<pid>:dwell`.
+            #
+            # THE ROW IS WRITTEN AND THE WAKE IS CONSUMED on a refusal. Not
+            # held: a wake the room cannot confirm now will not be confirmable
+            # later (the frame only gets older), so leaving it on the cursor
+            # would re-ask the same question every tick until `MAX_AGE_S`. The
+            # refusal's reason goes on the `wake_delivered` row, which is where
+            # "the rule refused and why" is read from -- counts and kinds, never
+            # words, and NO new counter: `/health` already shows `woke` against
+            # `seen`, and a rule refusing everything shows there as the gap.
+            if self.config.presence_confirm:
+                pid = presence.dwell_kind_pid(wake.kind)
+                if pid is not None:
+                    room = await asyncio.to_thread(presence.read_room, self.store)
+                    verdict = presence.name_ask_allowed(room, pid=pid, now_wall=now)
+                    if not verdict.allow:
+                        log.info("presence: name-ask refused (%s); wake %s consumed, "
+                                 "not spoken", verdict.why, wake.kind)
+                        await asyncio.to_thread(
+                            presence.record, self.store, wake, now=now, spoke=False,
+                            why=f"unconfirmed: {verdict.why}",
+                        )
+                        last, consumed = wake.row_id, consumed + 1
+                        continue
             if self.engine is None:
                 stopped_early = True
                 break
@@ -947,6 +994,10 @@ class MindLoop:
             # being delivered" are two visible facts and not one.
             "presence_wakes": {
                 "enabled": self.config.presence_wakes,
+                # TASK 133 PART B: whether the name-ask rule is armed, beside
+                # whether delivery is. Two knobs, two visible facts -- the
+                # `enabled`/`last_id` rule one line down, applied again.
+                "confirm": self.config.presence_confirm,
                 "last_id": (read_state(self.store, presence.CURSOR_STATE) or {}).get("last_id"),
                 "at": (read_state(self.store, presence.CURSOR_STATE) or {}).get("at"),
                 # Part F.5: `scanned` beside `seen`. A `scanned` that climbs

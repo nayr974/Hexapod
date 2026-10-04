@@ -135,6 +135,10 @@ REGISTRY: dict[str, Reg] = {
         BRAIN_KEYS, ("room_now",), "the mind loop's presence brief"),
     "brain/src/brain/mind_loop/residents.py": Reg(
         BRAIN_KEYS, ("room_now",), "the presence read behind the residents drain"),
+    "brain/src/brain/mind_loop/presence.py": Reg(
+        BRAIN_KEYS, ("room_now", "room_roster"),
+        "task 133 Part B's name-ask rule: the gist fold's count, the identity "
+        "census and the roster entry for the wake's pid"),
     "brain/src/brain/turn/why.py": Reg(
         BRAIN_KEYS, ("turn_marks",),
         "`find_turn_marks_id` joins a dropped turn to its `turn_marks` row on "

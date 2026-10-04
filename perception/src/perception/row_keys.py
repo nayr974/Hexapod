@@ -767,10 +767,18 @@ GIST_ETAG = "etag"
 #: [0, 1] or `None`. Siblings of `text` and never inside it.
 GIST_ACTIVITY = "activity"
 GIST_INTERRUPTIBLE = "interruptible"
+#: TASK 133 PART B. The closed person count from the SAME frame `ts` dates, a
+#: sibling of `text` and never inside it. `None` -- or absent, on every row
+#: written before this task -- is NO READING, and a reader must treat it as
+#: such: not as zero, not as one. It is what
+#: `brain/mind_loop/presence.name_ask_allowed` compares against the room
+#: model's identified people before the dwell wake may ask anybody their name,
+#: and the whole rule fails closed on it.
+GIST_PEOPLE_IN_FRAME = "people_in_frame"
 
 GIST_FOLD_KEYS: frozenset[str] = frozenset({
     GIST_TEXT, GIST_TS, GIST_AGE_S, GIST_TIER, GIST_ETAG,
-    GIST_ACTIVITY, GIST_INTERRUPTIBLE,
+    GIST_ACTIVITY, GIST_INTERRUPTIBLE, GIST_PEOPLE_IN_FRAME,
 })
 #: TASK 42 PART B, AND IT IS THE GIST'S SIBLING, NOT ITS RIVAL. The scene
 #: gist is what the room LOOKS like once a minute; this is what is HAPPENING in
@@ -817,6 +825,16 @@ ROSTER_KEY = "key"
 ROSTER_IDENTITY = "identity"
 ROSTER_PID = "pid"
 ROSTER_STATUS = "status"
+
+#: TASK 133 PART B: a roster `status` VALUE, mirrored here because the brain now
+#: decides something on it. `perception.track.STATUS_UNKNOWN_STABLE` is the
+#: writer; `tests/rules/test_row_keys.py` pins the three spellings equal, and
+#: `brain/mind_loop/presence.CONFIRM_ASKABLE_STATUS` is the one reader. It means
+#: the embedder has looked at this face and cannot match it to the bank -- a
+#: SETTLED stranger, as opposed to `identifying` (the bank is still being
+#: consulted, so a migration may be pending) or `known`/`uncertain` (a face that
+#: has or had a name). Read as an allowlist of one, never as a denylist.
+ROSTER_STATUS_UNKNOWN_STABLE = "unknown_stable"
 ROSTER_ATTENTIVE = "attentive"
 ROSTER_LAST_SEEN = "last_seen"
 ROSTER_LAST_SEEN_AGE_S = "last_seen_age_s"
