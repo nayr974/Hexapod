@@ -209,6 +209,27 @@ second line, not removed.
   seconds from wake to first speech when a person IS there, before and after
   (the confirmation adds a read; the number is reported, not assumed small).
 
+## PART B WAS NEVER BUILT; ordered now, first in gx10-1's queue (2026-10-04 21:46Z)
+
+Ryan, 2026-10-04: "The robot just asked for my name, but I'm the only person
+in view"; "I'm fairly sure it was a phantom second person. This has continued
+to occur since my last report." His design is two days old and `grep
+PRESENCE_CONFIRM` over brain/, mind/ and perception/ returns 0 lines: Part A
+and Part C measured, Part B (the fix) was specified and never assigned a
+start. The planning session's fault; five days of autonomy work went ahead of
+the one fault he had reported from his own ears. gx10-1 builds Part B NOW,
+ahead of brief 140, as specified above with these changes: the confirmation is
+the gist's closed `people_in_frame` question on a FRESH frame (Part C: 17 of
+19 self-agreement, both misses parse failures), fail-closed (no frame, a stale
+frame, a parse failure or a count under the number of people the wake claims
+means NO speaking turn); it gates every path that can ask a name or address
+an unknown person, the armed social words job included, at the one place a
+name-ask is actioned; the knob lands ON in the same restart (no separate
+arming), and the "measure after a day" is struck (Ryan, 2026-10-03, on
+excess measurement): his word that the name-asks have stopped is the
+acceptance. The results name the production caller of the confirmation and
+the first row it writes.
+
 ## Rules carried
 
 Worktree for any `brain/` or `mind/` edit on this box, `PYTHONPATH` on the
