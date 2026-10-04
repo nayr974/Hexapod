@@ -190,7 +190,7 @@ def candidates(store: StoreLike, now: float,
     **NO WORDS LEAVE HERE.** The candidate's `why` is the curiosity's KEY, a slug,
     because a `social.act` row carries no text and the question itself is Ryan's.
     """
-    from .candidates import RUNG_MAX_BUILT, Candidate
+    from .candidates import Candidate
 
     people = []
     if isinstance(scene, Mapping):
@@ -209,10 +209,12 @@ def candidates(store: StoreLike, now: float,
         value = salience * VALUE_PER_SALIENCE
         out.append(Candidate(
             source="curiosity", target=target, value=value,
-            #: A question wants rung 2 at least: a glance alone cannot ask
-            #: anything, and rungs 4 and 5 (speech) are phase E, so the ceiling
-            #: this task can honour is rung 3.
-            lowest_rung=min(2, RUNG_MAX_BUILT), why=str(key)))
+            #: **RUNG 2, EXACTLY, and the gate will perform exactly this** -- `lowest_rung`
+            #: is a floor in its name and the rung in its use, so a question is a rung-2 act
+            #: or nothing. It was `min(2, RUNG_MAX_BUILT)`, which was always 2 and whose
+            #: constant has been deleted; a question wants more than a glance (rung 0 cannot
+            #: ask anything) and speech is the agenda's to request, not curiosity's.
+            lowest_rung=2, why=str(key)))
     #: HIGHEST VALUE FIRST, so a gate that takes the head of the list takes the
     #: loudest question rather than whichever row the store returned first.
     return sorted(out, key=lambda c: -c.value)

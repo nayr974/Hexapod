@@ -2,7 +2,8 @@
 
 WHAT A CANDIDATE IS. One thing a faculty would like to do, with everything the
 moment's gate needs to decide whether to do it now: who it is about, what it is
-worth, the LOWEST rung that would carry it, how long it stays worth doing, and
+worth, the rung it asks for (named `lowest_rung`, and see that field: the gate performs
+exactly it), how long it stays worth doing, and
 whether it is an obligation. Nothing else -- in particular **no words**: a
 candidate is not a sentence, and at rungs 0 to 3 nothing is ever said.
 
@@ -34,12 +35,19 @@ from .route import (
     decay_pressure,
 )
 
-#: The lowest rung a candidate can ask for, and the highest this task builds.
-#: Rungs 4 and 5 are SPEECH and are phase E: a candidate may name them, and the
-#: gate refuses them while they do not exist, which is a refusal with a reason
-#: rather than a silence.
+#: The lowest rung a candidate can ask for. **`RUNG_MAX_BUILT` WAS HERE AND IS GONE**
+#: (ruled 2026-10-03): it read 3 while `rows.BUILT_RUNGS` had been `(0, 1, 2, 3, 4, 5)`
+#: since 138 E3 built the two speech rungs, and its comment described a `rung_not_built`
+#: refusal of 4 and 5 that the widening removed -- `perform.py:74` routes both to the words
+#: job now. It survived because nothing in `brain/` imports it: the widening had no reason
+#: to come here. Its ONLY use was `curiosity.py`'s `min(2, RUNG_MAX_BUILT)`, a no-op at any
+#: value >= 2, so it was dead as well as false, and it was in `__all__`, so a new producer
+#: could have imported it and been wrong by two rungs about what it may ask for.
+#:
+#: **THE BUILT SET LIVES IN ONE PLACE, `rows.BUILT_RUNGS`, AND `mind` DOES NOT KEEP A
+#: COPY.** If the mind ever needs it, it is handed it as a parameter from the brain -- the
+#: rule the two `row_keys` modules exist to warn about, which are held equal only by a test.
 RUNG_MIN = 0
-RUNG_MAX_BUILT = 3
 
 #: How long a candidate stays worth doing if nothing acts on it. The plan's own
 #: default for the held queue is 900 s; a candidate may ask for less (a greeting
@@ -197,6 +205,17 @@ class Candidate:
     source: str
     target: str | None
     value: float
+    #: **A FLOOR IN ITS NAME AND THE EXACT RUNG IN ITS USE, and this is the one place that
+    #: says so** (ruled 2026-10-03, after it misled three readers at once). Design 3.4 calls
+    #: it "the lowest rung that serves it", this module's own docstring calls it "the LOWEST
+    #: rung that would carry it", and the name says floor -- but `moment.py`'s gate assigns
+    #: `rung = int(candidate.lowest_rung)` and NOTHING raises it, so the rung performed is
+    #: exactly the rung asked for, at every drive. There is no escalation path.
+    #:
+    #: Two consequences a reader needs here rather than 1,200 lines away: a producer that
+    #: wants speech must ASK for rung 4 (the agenda does; nothing asks for 5), and design
+    #: section 7's measure 5 cannot read as escalation because the rung distribution is the
+    #: faculty mix. `tests/rules/test_social_rungs.py` pins both.
     lowest_rung: int
     shelf_life_s: float = SHELF_LIFE_S
     obligation: bool = False
@@ -294,7 +313,6 @@ __all__ = [
     "PRESSURE_STEADY_STATE",
     "QUEUE_CAP",
     "QUEUE_TTL_S",
-    "RUNG_MAX_BUILT",
     "RUNG_MIN",
     "SHELF_LIFE_S",
     "Candidate",
