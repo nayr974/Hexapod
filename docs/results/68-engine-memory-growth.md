@@ -57,6 +57,14 @@ boot 3 argv: `--max-num-seqs 4`, `--max-num-batched-tokens 2048`,
 `--scheduling-policy priority`, `--enable-log-requests`,
 `--enable-prompt-tokens-details`, `--distributed-executor-backend mp`.
 
+> **Dated correction, 2026-10-03 (planning session, on Ryan's word, RYAN-DECISIONS 39):**
+> the lines above describe the engine as it ran until 2026-10-02. Since
+> 2026-10-02T20:54:57Z the live engine runs at `--gpu-memory-utilization
+> 0.700` (the cutover recorded in results 130 s5.3 and s5.4, taken through
+> `deploy/model-performance-d9d10/live_plan.py`; the old container is kept as
+> `qwen38-flash-rollback-ee687353b1c1`). Every memory figure in this file is a
+> reading at the old 0.753 setting and is not re-measured here.
+
 ---
 
 ## Part A: the instrument
