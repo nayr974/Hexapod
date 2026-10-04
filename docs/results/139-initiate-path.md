@@ -707,6 +707,101 @@ no referent here. Ruled: the per-receipt row stays the replay arm's detector, wh
 re-run rule needs; the engine question becomes events per hour against the all-day base
 rate, per box, never pooled.
 
+### 7k. 139.4, the rung wording, 139.6 and 139.5
+
+Four items, in the order ruled, with the deviations each turned up.
+
+**139.4 — the rungs pinned (`tests/rules/test_social_rungs.py`, 7 tests).** The set of rungs
+any PRODUCER requests is asserted equal to `{2, 3, 4}` — curiosity 2, rhythm 3, the agenda 4,
+with `RUNG_RAISE == RUNG_OBLIGATION == 4`, so an obligation's 30 buys certainty at rung 4 and
+never a higher rung — beside `5 in rows.BUILT_RUNGS`. A second test walks `mind/`'s AST for
+every `Candidate(lowest_rung=…)` so a fourth producer cannot appear unseen, and a third
+asserts **`rung` is assigned exactly once** in `Gate.decide`, by AST (and no `AugAssign`), so
+an escalation path reds a test instead of changing behaviour. Affordability is PRINTED and
+not asserted, by ruling: a rung-5 candidate needs own-value ≥ **5.344** at gain 0 and **2.544**
+at a lone present person's 0.25 — correct arithmetic about a comparison the gate never makes.
+
+**The wording commit.** `RUNG_MAX_BUILT` is **deleted**: it read 3 against `BUILT_RUNGS`'
+max of 5, its comment described the `rung_not_built` refusal of rungs 4 and 5 that 138 E3
+removed, its only use was `min(2, RUNG_MAX_BUILT)` — a no-op at any value ≥ 2 — and it was in
+`__all__`, so a new producer could have imported it and been wrong by two rungs. It survived
+because nothing in `brain/` imports it, so the widening had no reason to come to the file.
+`curiosity.py` now reads `lowest_rung=2`, which is what it always computed. **The build set
+lives in one place and `mind` keeps no copy** (ruled: if the mind needs it, it is handed it as
+a parameter — the rule the two `row_keys` modules exist to warn about); a test asserts no
+module in `mind/` restates it. Design measure 5's "expected a pyramid" is reworded: **the gate
+cannot escalate, so the rung distribution is the faculty mix wearing escalation's name**, and
+what is readable is the share of rung 4 preceded by an answer or carrying an obligation.
+`lowest_rung`'s floor-versus-equality is settled **beside the field**, which had no comment at
+all: three descriptions said floor (design 3.4, the module docstring, the name) and
+`moment.py` implemented equality 1,200 lines away, which is why it misled three readers at
+once rather than one.
+
+**139.6 — a row for a non-act, and the skip rescoped.** `social.initiate` is written once per
+OCCASION carrying `occasion`, `opening`, `who`, `skipped_answered`, `drained` by origin,
+`decided`, `refused` by reason and `held` — counts and slugs only, no want's key or words.
+Until it existed, **"the gate refused" and "the gate was never asked" were the same reading
+from outside**: those counters live only in `describe()`, the log carries two `social moment:`
+lines with no periodic describe, `/health` has no social block, and a refusal writes nothing
+because `perform.py:66` returns `not_chosen` before any act row. gx10-1 nearly filed "nothing
+is flowing" from the arming's zeros when the truth was that every occasion was discarded
+before the gate was asked.
+
+And the skip is now the **person's**, not the occasion's: `continue` had discarded the whole
+occasion, taking with it an obligation, a want aimed at somebody else in the room and every
+untargeted candidate (rhythm's `target=None`) — none of which can talk over the exchange the
+robot just joined. On gx10-1's store, where the answerer answers every attentive opening whose
+policy is not already `follow`, that starved the initiate path completely: four openings, four
+answers, `Gate.decide` never called. Design section 4's sentence is scoped to match, and the
+ruled sequence test drives it — an answered opening with a lone person skips his want and
+admits an untargeted rhythm candidate, with the row asserting `skipped_answered == 1`.
+
+**139.5 — the focus term wired (RYAN-DECISIONS 38, "looser").** `Gate.decide` has taken
+`availability_penalty` since 136 and **no caller ever passed one**, so every floor was
+`cost(rung) x 1.0` and the focused state cost a want nothing — the `pressure=0.0` family
+again, a term the design priced and the code defaulted away. `MomentTask._penalty_for` now
+reads the moment's own focus BAND for the candidate's target and passes design section 7's own
+figures, named for the first time as `rows.AVAILABILITY_IDLE = 1.0` and
+`AVAILABILITY_FOCUSED = 3.0` (not new constants: section 7 has carried 1 and 3 since it was
+written). Focus is the PERSON'S, so an untargeted want is never in focus — there is nobody to
+interrupt.
+
+His ruling falls out of that figure rather than out of a constant chosen to produce it: a
+full-strength curiosity is 8.0 after 139.1, so `act_p` is 10.0 at a lone present person;
+rung 2's focused floor is 9.0 (**afforded**) and rung 3's is 15.0 (**refused**). The
+admissible band is `2.0 ≤ penalty < 3.333`, pinned, so a later change to the penalty that
+would invert his ruling reds a test.
+
+### 7k.1 The simulated hour re-run: the bands that moved are 139.2's, not 139.5's
+
+`bench/139/simulate_hour-after-139_5.json`, 136's bench unchanged against its pre-registered
+bands (`bench/136/simulate_hour.py`, 40 hours per arm, 30 days):
+
+| band | results 136 | now | reading |
+|---|---|---|---|
+| 1 rung 0-2 acts/hour in [10, 99] | mean 14.06, [13.50, 14.63] | mean **15.91**, [15.59, 16.23] | **moved, still IN BAND** |
+| 2 non-increasing with rung | 440 / 428 / 257 / 179; `0>=1` p 0.168 | **440 / 452 / 381 / 200**; `0>=1` p **0.996** | **moved: `0>=1` now INVERTS** (rung 1 above rung 0); `1>=2` and `2>=3` still p < 1e-5 |
+| 3 fewer initiations when focused | idle 9.62, focused 1.27, p 9.1e-13 | idle **10.4**, focused **4.12**, p 9.09e-13 | **moved, direction still IN BAND** (focused mean 3.2x) |
+| 4 exactly one draw per (person, rung, episode) | 0 of 1810 over one | 0 of 1810 over one | unchanged, IN BAND |
+| 5 refractory hits 0 | 0 | 0 | unchanged, IN BAND |
+| 6 epsilon > 0 and < 1 per person-day | 4 / 60 = 0.0667 | 4 / 60 = 0.0667 | unchanged, IN BAND |
+
+**THE MOVEMENT IS NOT THIS RULING'S EFFECT, and saying so is the point of the re-run.** The
+bench has always passed `availability_penalty=3.0` in its focused column from its own local
+constants, so **139.5 changes nothing the bench can see** — what 139.5 changed is production,
+which had been running at penalty 1.0 while the bench simulated 3.0. The three bands moved
+because of **139.2's pressure**, which the bench's gate now applies: a candidate refused on
+cost accrues and is offered again, so more acts per hour (band 1), rungs 1 to 3 lifted toward
+rung 0 until `0>=1` inverts (band 2), and the focused arm more than tripled because pressure
+eventually overcomes a tripled floor (band 3). Band 2's inversion is the one to watch: the
+design's pyramid was already "two pairs in band, `0>=1` not established" at 136, and pressure
+has now pushed that pair the wrong way — which is consistent with measure 5's rewording, since
+the distribution is the faculty mix and the bench's mix is its own.
+
+**And the bench's local `PENALTY_IDLE` / `PENALTY_FOCUS` are now a second spelling of
+`rows.AVAILABILITY_*`.** They agree (1.0 and 3.0) and the bench is a frozen record, so they
+are left alone and named here: a future bench reads the constants.
+
 ### 7e. The receipt, and three of them for one unchanged tree
 
 **`gates1391c`** is the one 139.1 stands on: 13:13:15Z to 13:59:42Z, HEAD `6c009d44`, tree

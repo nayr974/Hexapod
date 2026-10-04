@@ -519,6 +519,15 @@ Nightly, one more faculty:
   a glance is an act and a stare is not the default.
 - Answering comes first and is learned separately, so the robot is
   reciprocal from day one and its initiations are not trained by its answers.
+  **SCOPED 2026-10-03 (task 139.6), after the arming's first hour showed what the
+  unscoped form costs:** an opening answered this tick blocks an initiation **at that
+  person** and nothing else. An obligation, a want aimed at somebody else in the room and
+  an untargeted want (rhythm's deviations carry no target) all still reach the gate,
+  because none of them can talk over the exchange the robot has just joined. The first
+  implementation discarded the whole OCCASION, and on a box where the answerer answers
+  every attentive opening whose policy is not already `follow` that starved the initiate
+  path completely — four openings, four answers, the gate never asked once — which looked
+  from outside exactly like a gate that had refused.
 - Small acts are free and gated by openings; speech is earned by an answered
   bid or owed by a promise.
 - The damper invariant means a "not now" cannot be overridden by a good mood,
@@ -621,7 +630,7 @@ greetings, gaze pushed 22,576 times, 98 rest rows, 1 inner-voice delivery,
 | 2 answers bids | share of attentive episodes answered inside the window | high, from Phase C |
 | 3 own business | share of absent time in an activity; agenda items from activities | most |
 | 4 opening-timed | share of initiations inside an opening's window | high |
-| 5 escalates | rung distribution; share of rung 4+ preceded by an answered episode or carrying an obligation | a pyramid |
+| 5 escalates | **REWORDED 2026-10-03: the gate cannot escalate.** `moment.py` assigns `rung = candidate.lowest_rung` and nothing raises it, so the rung distribution is the FACULTY MIX (curiosity 2, rhythm 3, agenda 4) and a pyramid would be evidence about how often each faculty fires, not about escalation. What is readable: the share of rung 4 acts preceded by an answered episode or carrying an obligation, which is a claim about WHEN the agenda raises rather than about a ladder. An escalating gate is a design choice nobody has made; if it is wanted, a candidate states a floor and the gate chooses above it, and this row becomes measurable again | the mix of the three producers; rung 4 mostly after an answer or on an obligation |
 | 6 openness | `social.openness` changes per hour; withdrawals only after a negative | present |
 | 7 keeps a list | raised before expiry; must-bys met | high |
 | 8 per-person | posteriors diverge from the shared prior | within weeks |
@@ -640,7 +649,15 @@ hours 8 on rungs ≥ 2, told_silent 26 decaying at 600 s, rest 22 × depth,
 recency 40 decaying at 600 s, conversing 20 on connection, post-unmute 10 for
 1800 s; `affect_gain` in [−0.5, +0.5]; the shared prior Beta(4, 4) on
 `welcome` (mean 0.5, learning down from "not now"), discounted nightly by 0.9; ε = 0.05 per person per day;
-availability penalty 1 idle, 3 in focus; windows per detector in 3.2; the
+availability penalty 1 idle, 3 in focus (**WIRED 2026-10-03 by task 139.5 and not before:
+`Gate.decide` had taken the argument since 136 with no caller ever passing one, so every
+floor was `cost x 1.0` and the focused state cost a want nothing. RYAN-DECISIONS 38,
+"looser": at this figure a full-strength curiosity, 8.0 after 139.1, reaches `act_p` 10.0 at
+a lone present person and so affords rung 2's floor of 9.0 but not rung 3's 15.0 -- his
+ruling implemented by the number already written here rather than by a new constant. The
+admissible band is 2.0 <= penalty < 3.333, pinned in
+`tests/rules/test_social_rungs.py`. Focus is the PERSON'S: an untargeted want is never in
+focus, because there is nobody to interrupt**); windows per detector in 3.2; the
 boredom clock 40 min to an activity change; refractories rung 2 60 s, rung 4
 600 s; **no daily cap**; focus: interaction to 1, an answered bid +0.3,
 half-life 20 s, thresholds 0.6 and 0.25; the circadian tau multiplier 1x-4x and
