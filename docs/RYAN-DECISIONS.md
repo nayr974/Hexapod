@@ -716,17 +716,8 @@ re-read it on real candidates once the gate is on; say if you would rather a
 focused you still get the occasional sound. Nothing is live; the switch is
 off.
 
-### 39. One stale line in an old results file (2026-10-03, small)
-**Asked 2026-10-03 02:3xZ.** `docs/results/68-engine-memory-growth.md` lines
-54-58 still say, in the present tense, that the live engine runs at the old
-75.3 percent setting, and its memory figures are all readings at that
-setting. The rule asks for a dated correction beside such lines when the
-engine changes. The brain box's agent was refused that edit by its permission
-system, the brain box will not make it by hand after the refusal, and I do
-not edit workers' results files. Three words from you in the brain box's
-session ("make the edit") or the edit yourself: a dated note under those
-lines saying the engine has run at 70.0 percent since 2026-10-02 20:55Z and
-the figures above are the old setting's. Nothing waits on it.
+
+## Answered
 
 ### 42. The ten-minute wait before a brain restart (2026-10-03, small)
 **Asked 2026-10-03 22:5xZ.** Tonight's arming restart waited about ten
@@ -743,8 +734,20 @@ in the brain box's own session, say "make the edit" to pass
 permission rule it asks for.
 **Recommendation:** (a) unless restarts while you are talking become frequent;
 nothing is waiting on it.
+**Ryan, 2026-10-03 23:4xZ:** "No wait. I've said multiple times nothing needs to consider my interactions before a restart." His standing word; the gate's 600 s clause is waived (`--courtesy-seconds 0`, the WAIVED line printed). The brain box's permission system refused the script edit from a peer message, so the edit is taken when he says "make the edit" in the brain box's own session or adds the permission rule it asks for; until then the wait still happens and is a cost of the permission system, not of his word. CLAUDE.md's two sentences are reconciled to this.
 
-## Answered
+### 39. One stale line in an old results file (2026-10-03, small)
+**Asked 2026-10-03 02:3xZ.** `docs/results/68-engine-memory-growth.md` lines
+54-58 still say, in the present tense, that the live engine runs at the old
+75.3 percent setting, and its memory figures are all readings at that
+setting. The rule asks for a dated correction beside such lines when the
+engine changes. The brain box's agent was refused that edit by its permission
+system, the brain box will not make it by hand after the refusal, and I do
+not edit workers' results files. Three words from you in the brain box's
+session ("make the edit") or the edit yourself: a dated note under those
+lines saying the engine has run at 70.0 percent since 2026-10-02 20:55Z and
+the figures above are the old setting's. Nothing waits on it.
+**Ryan, 2026-10-03 23:4xZ:** "edit" The planning session makes the dated correction in results 68 itself on his word (a dated note appended, the old lines untouched).
 
 ### 41. How the autonomy switches get turned on (2026-10-03)
 **Ryan, 2026-10-03 19:20Z:** "we're not doing a day of measurement for each arming, also

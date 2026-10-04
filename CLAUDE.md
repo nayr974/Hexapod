@@ -2824,7 +2824,15 @@ other worker's box; a brief names the box it is for.
   waiting for my confirmation"; the 600 s quiet is a courtesy he has
   declined, so when he is present and talking it is PRINTED and not waited
   on, and the direct gate (no run in flight, no engine ERROR, the engines
-  answering) is what decides. The 600 s is a CLAUSE OF THE GATE, not a rule the
+  answering) is what decides. RYAN, 2026-10-03 23:4xZ, on the gate's 600 s
+  clause having held the arming restart fourteen times over thirteen minutes:
+  "No wait. I've said multiple times nothing needs to consider my
+  interactions before a restart." So clause 5 is WAIVED by standing word
+  (`--courtesy-seconds 0`, the WAIVED line and the elapsed-since-his-turn
+  printed, never waited on); the sentences below that make it a SHUT clause
+  are history. The script edit that applies it was refused by gx10-1's
+  permission system from a peer message and is taken when he says "make the
+  edit" in that session or adds the rule. The 600 s is a CLAUSE OF THE GATE, not a rule the
   worker remembers: on 2026-10-01 23:06:50Z a perception restart was taken
   577.8 s after his last turn with the four-clause gate OPEN, because
   clause 1 asks about runs in flight and nothing asked about his quiet
