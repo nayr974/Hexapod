@@ -700,6 +700,8 @@ hit test subprocesses, never the live camera. The next step is measuring
 what still runs short, not another guess. "Did what it was for" was said
 one run too early, by the brain box and by me.
 
+## Answered
+
 ### 38. When you are focused on something, how far may the robot's own curiosity go? (2026-10-02)
 **Asked 2026-10-02 22:5xZ, not held for.** The simulated bench of the robot's
 "start something on its own" gate came out inside every range we set for it
@@ -715,9 +717,7 @@ it so for the first week (the cautious setting you chose in entry 26) and
 re-read it on real candidates once the gate is on; say if you would rather a
 focused you still get the occasional sound. Nothing is live; the switch is
 off.
-
-
-## Answered
+**Ryan, 2026-10-03 23:5xZ:** "looser" (offered: leave it; looser, a focused you may still get the occasional small sound from something it is curious about; stricter). **Action:** task 139.5 (gx10-2): under the focused state a curiosity at full strength can afford the small-sound rung (rung 2) and not the one above it, made in the gate's focus term rather than by a new constant, written into design section 7 as his ruling, sequence-tested (focused person, armed curiosity: rung 2 admitted, rung 3 refused; unfocused unchanged), the first week's small sounds while he is focused read on his turns.
 
 ### 42. The ten-minute wait before a brain restart (2026-10-03, small)
 **Asked 2026-10-03 22:5xZ.** Tonight's arming restart waited about ten

@@ -255,6 +255,47 @@ crossing, not the slogan. The sequence test fails on the pre-139.3 gate (a
 "not now", an opening, a clearing candidate, today's gate bids anyway). The
 AST tool's docstring sentence rides 139.3 as its own commit.
 
+## 139.5 opened 2026-10-04 00:19Z: Ryan's "looser" on focused curiosity (RYAN-DECISIONS 38)
+
+Offered three settings for what the robot's own curiosity may do while he is
+focused: leave it (glances, barely a curious look, never a sound), looser (the
+occasional small sound), stricter (nothing). Ryan: "looser". **139.5 (gx10-2,
+after 139.4, the wording commit and 139.6):** under the focused state a
+curiosity at full strength (value 8.0) can afford rung 2 (cost 3) and NOT
+rung 3 (cost 5); made in the gate's focus term (the availability penalty or
+the focused gain, one spelling, read from `mind/gate.py` and `moment.py`),
+never a new constant or a cost change; design section 7 records his ruling
+with the date; sequence tests (a focused person present, an armed curiosity
+offered: rung 2 admitted, rung 3 refused on cost; unfocused unchanged); the
+simulated hour's focused column re-run against results 136's bands with any
+band that moves named as this ruling's effect; the first week's small sounds
+while he is focused read on his turns and put to him if they grow.
+
+## 139.6 opened, and the answered-skip scoped to the PERSON (2026-10-04 00:19Z)
+
+The arming's first hour (results 130 s5.8 addendum): the initiate path produced
+nothing because `_initiate` is asked only at an opening or for an obligation
+(`moment.py:977-981`), every opening since the restart was an attentive one the
+answerer answered at rung 0, and `moment.py:1020-1024` then skips the WHOLE
+occasion whose person was answered this tick. So the gate was never asked,
+which from outside is indistinguishable from the gate refusing: the counters
+live only in `describe()`, emitted twice (built, attached); `/health` has no
+`social` block; a refused or skipped decision writes no row (`perform.py:66`
+returns not_chosen, `rows_act` only on a performed act). The SEV
+`filtered_absent` family across the whole path. RULED, both gx10-2's, ahead
+of 139.5: (1) **139.6:** one `social.initiate` row per OCCASION carrying
+counts and slugs only (occasion kind, skipped_answered, drained_by_origin,
+decided, refused_by_reason, held), answering "was the gate asked", which the
+arming's measures cannot be read without; no words, no per-want detail. (2)
+The answered-skip is scoped to the answered PERSON, not the occasion: an
+initiation aimed at that person this tick is skipped (the design intent, not
+talking over the exchange just joined); an obligation, a candidate aimed at
+someone else present, and an untargeted candidate (rhythm's `target=None`)
+proceed to the gate; design section 4's sentence reworded. Sequence test: an
+answered opening with a lone person skips his curiosity and admits an
+untargeted rhythm candidate. The rung-2 prediction is testable only at an
+occasion the answerer declines or on an untargeted candidate (s5.8).
+
 ## Tests, under the repo's rules
 
 Fixtures by calling the writers (131's opening writer, the drives' tick,
