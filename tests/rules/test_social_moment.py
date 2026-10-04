@@ -206,8 +206,11 @@ def test_interruptible_DOES_NOT_MOVE_THE_OPENNESS_at_any_value():
     check on byte-identical input: over 19 duplicated frames `interruptible`
     agreed with itself **3 times**, including 1.0 against 0.0 on the same image,
     where `activity` agreed 14 of 19 and `people_in_frame` 17 of 19 (results 132
-    addendum A2). A number whose variance is as wide as its range cannot drive a
-    state: the openness would flip between ticks on an unchanged room.
+    addendum A2). **CORRECTED 2026-10-04 (gx10-1): the 17 of 19 is the CAMERA ARM'S --
+    `results/132:247` is the only line that says so -- and the GIST arm never measured a
+    count, so the gist's `people_in_frame` parse rate is UNMEASURED.** A number whose
+    variance is as wide as its range cannot drive a state: the openness would flip between
+    ticks on an unchanged room.
 
     So the field is TELEMETRY -- it stays on the scene row and on the openness
     row as a reading -- and the openness is the same whatever it says. The

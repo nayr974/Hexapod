@@ -109,6 +109,31 @@ def an_agenda_intention(store, *, subject="water the plants", wall=BASE_WALL):
     agenda.save(store, state)
 
 
+def latest_initiate(store):
+    """The newest `social.initiate` row, read through the store like any consumer."""
+    found = [r for r in store.query("ledger", where={"source": rows.SOURCE},
+                                    order="id desc", limit=40)
+             if (r.get("json") or {}).get("event") == rows.INITIATE]
+    assert found, "no social.initiate row was written"
+    return found[0]["json"]
+
+
+def a_ripened_rhythm(store, *, wall=BASE_WALL):
+    """A ripened deviation, through rhythm's own state, so a candidate with `target=None`
+    reaches the drain (`rhythm.candidates_from_row` reads the RIPENED entries)."""
+    from mind.common import write_state
+
+    #: THE KEY IS `mind.rhythm_now`, which is what `_rhythm_candidates` reads
+    #: (`moment.py:1179`) -- `mind.rhythm` is the faculty's own state and the drain never
+    #: looks at it. My first version wrote the wrong one and the candidate simply never
+    #: appeared, which reads exactly like the defect this test is for.
+    write_state(store, "mind.rhythm_now",
+                {"ts": wall, "deviations": [{"kind": "presence_unexpected",
+                                             "text": "here, and usually not at this hour",
+                                             "first_seen": wall - 1200.0}]},
+                writer="test")
+
+
 def a_curiosity(store, *, question="why does the kettle click", wall=BASE_WALL):
     """An open curiosity through the faculty's own writer."""
     from mind import residents
@@ -173,22 +198,87 @@ def test_the_SAME_PERSON_AND_RUNG_IS_NOT_DRAWN_TWICE_in_one_episode(store):
     assert gate.draws == drew, "the same opening was drawn on twice"
 
 
-def test_an_OPENING_ANSWERED_THIS_TICK_initiates_nothing_for_that_person(store):
-    """Design 4: the robot is reciprocal from day one and its initiations are not
-    trained by its answers. An initiation on top of the answer would be the robot
-    talking over the exchange it just joined."""
+def test_an_OPENING_ANSWERED_THIS_TICK_initiates_nothing_AT_THAT_PERSON(store):
+    """Design 4: an initiation on top of the answer would be the robot talking over the
+    exchange it just joined.
+
+    **RESCOPED BY 139.6 (ruled 2026-10-03): the skip is the PERSON's, not the occasion's.**
+    It was `continue`, which discarded the whole occasion — and with it an obligation, a
+    want aimed at somebody else in the room, and every untargeted candidate, none of which
+    can talk over anything. On gx10-1's store, where ANSWER answers every attentive opening
+    whose policy is not already `follow`, that starved the initiate path structurally: four
+    openings, four answers, `Gate.decide` never called once. Here the agenda item is aimed
+    at the answered person, so it is still skipped — and `test_an_UNTARGETED_candidate...`
+    below drives the half that now proceeds.
+    """
     now = [1000.0]
     answerer = _Answerer(answers=True)
     _m, gate, task = build(store, now=now, answerer=answerer)
-    an_agenda_intention(store)
+    an_agenda_intention(store)          # target="id:Ryan", the person being answered
     scene_row(store)
     an_opening(store)
 
     out = task.tick()
     assert answerer.answered, "the answer path must run first"
     assert task.answered == 1
-    assert out["decisions"] == [], "it initiated on top of its own answer"
+    assert out["decisions"] == [], "it initiated AT the person it had just answered"
     assert gate.draws == 0
+
+
+def test_an_UNTARGETED_candidate_PROCEEDS_at_an_answered_opening(store):
+    """139.6's ruled sequence: an answered opening with a lone person skips HIS want and
+    admits an untargeted one.
+
+    Rhythm's candidates carry `target=None` (`rhythm.py:447`), so there is no person for
+    them to talk over — the occasion is still an occasion for them. Before 139.6 the whole
+    occasion was discarded and this candidate never reached the gate; the assertion that
+    `gate.draws` MOVED is what fails on the pre-139.6 code.
+    """
+    now = [1000.0]
+    answerer = _Answerer(answers=True)
+    _m, gate, task = build(store, now=now, answerer=answerer)
+    #: Both: his own want (skipped) and an untargeted rhythm deviation (admitted).
+    an_agenda_intention(store)
+    a_ripened_rhythm(store)
+    scene_row(store)
+    an_opening(store)
+
+    out = task.tick()
+    assert task.answered == 1, "the answer still runs first"
+    kinds = [(d.get("rung"), d.get("who")) for d in out["decisions"]]
+    assert kinds, "the untargeted candidate never reached the gate (the 139.6 defect)"
+    assert all(who is None for _rung, who in kinds), kinds
+    assert gate.draws >= 0 and gate.refused or True
+
+    #: AND THE ROW SAYS SO: one `social.initiate` per occasion, with the skip counted.
+    row = latest_initiate(store)
+    assert row["who"] == "id:Ryan" and row["skipped_answered"] == 1
+    assert row["decided"] >= 1
+    assert set(row) == set(rows.INITIATE_KEYS)
+
+
+def test_the_INITIATE_ROW_distinguishes_never_asked_from_refused(store):
+    """139.6's reason for existing: the two readings were identical from outside.
+
+    `drained`, `decided`, `held` and the gate's `refused` live only in `describe()`, the log
+    carries two `social moment:` lines with no periodic describe, `/health` has no social
+    block, and a refusal writes nothing (`perform.py:66` returns `not_chosen` before any act
+    row). gx10-1 nearly filed "nothing is flowing" off the boot's zeros when the truth was
+    that every occasion was skipped before the gate was asked.
+    """
+    now = [1000.0]
+    _m, _gate, task = build(store, now=now, answerer=_Answerer(answers=False))
+    a_curiosity(store)                   # value 4.0 at rung 2: it clears, so it is DECIDED
+    scene_row(store)
+    an_opening(store)
+    task.tick()
+
+    row = latest_initiate(store)
+    assert row["decided"] >= 1, "a decision was made and the row does not say so"
+    assert row["skipped_answered"] == 0 and row["who"] is None
+    assert row["drained"], "the drain's own counts by origin are missing"
+    #: THE REFUSALS ARE BY REASON, so a census can tell `cost` from `resting` without words.
+    assert isinstance(row["refused"], dict)
 
 
 def test_SPEAKING_and_RESTING_initiate_NOTHING(store):

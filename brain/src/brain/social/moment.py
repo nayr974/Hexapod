@@ -174,8 +174,11 @@ def openness_for(
     #: removed it is a determinism check on BYTE-IDENTICAL input -- 19 duplicated
     #: frames, run by accident and kept on purpose -- where `interruptible`
     #: agreed with itself **3 times out of 19**, including 1.0 against 0.0 on the
-    #: same image. `activity` agreed 14 of 19 and `people_in_frame` 17 of 19, so
-    #: the variance is this field's and not the engine's in general.
+    #: same image. `activity` agreed 14 of 19 and `people_in_frame` 17 of 19 -- **and that
+    #: 17 of 19 is the CAMERA ARM'S, corrected 2026-10-04 (gx10-1): `results/132:247` is the
+    #: only line that qualifies it, and the GIST arm never measured a count at all, so the
+    #: gist's own `people_in_frame` parse rate is UNMEASURED.** The variance is this field's
+    #: and not the engine's in general.
     #:
     #: A number whose variance is as wide as its range cannot drive a STATE: the
     #: openness would have flipped between ticks on a room that had not changed,
@@ -288,6 +291,27 @@ def moment_row(
         #: than trusting the number, and the keys are slugs (`source:target:why`).
         "pressure": {k: round(float(v), 4)
                      for k, v in sorted((pressure or {}).items())},
+    }
+
+
+def initiate_row(*, ts: str, occasion: str, opening: str | None, who: str | None,
+                 skipped_answered: int, drained: dict[str, int], decided: int,
+                 refused: dict[str, int], held: int) -> dict[str, Any]:
+    """`social.initiate`: one row per occasion, so a non-act leaves a trace (task 139.6).
+
+    `who` is the person whose opening was answered this tick and whose own candidates were
+    therefore skipped -- NULL when nobody was. A roster key, which the scene already
+    publishes, and nothing else about a person. `drained` and `refused` are counts by origin
+    and by reason; no want's key, value or words appear, because this row answers "was the
+    gate asked" and not "what does the robot want".
+    """
+    return {
+        "event": rows.INITIATE, "ts": ts, "occasion": occasion, "opening": opening,
+        "who": who, "skipped_answered": int(skipped_answered),
+        "drained": {str(k): int(v) for k, v in sorted(drained.items())},
+        "decided": int(decided),
+        "refused": {str(k): int(v) for k, v in sorted(refused.items())},
+        "held": int(held),
     }
 
 
@@ -492,6 +516,17 @@ class Moment:
             return 0.0
         return float(decay_pressure({key: value}, at, self._pressure_at.get(key))
                      .get(key, 0.0))
+
+    def wall_now(self) -> float:
+        """The moment's OWN wall clock, for a row the task stamps (task 139.6).
+
+        The task has only a monotonic clock, and `social.initiate`'s `ts` is a wall stamp
+        like every other row's. Borrowing the moment's clock rather than giving the task a
+        second one keeps ONE wall clock behind every `social` row: two would be the
+        clock-domain crossing this file has paid for twice (0019's `strftime('%s','now')`,
+        138's cap against `ledger.ts`).
+        """
+        return self._wall()
 
     def pressure_of(self, key: str, *, now: float | None = None) -> float:
         """This want's pressure NOW, decayed. A pure read: it accrues nothing."""
@@ -1017,16 +1052,40 @@ class MomentTask:
 
         for episode, opening in occasions:
             who = (opening or {}).get("who")
-            if isinstance(who, str) and who in answered:
-                #: Answered this tick: that person's turn was theirs, and an
-                #: initiation on top of the answer would be the robot talking over
-                #: the exchange it just joined.
-                continue
+            #: **THE SKIP IS SCOPED TO THE ANSWERED PERSON, NOT THE WHOLE OCCASION**
+            #: (task 139.6, ruled 2026-10-03 after the arming's first hour). An initiation
+            #: AT the person whose opening was just answered would be the robot talking over
+            #: the exchange it joined -- that still goes. But `continue` discarded the
+            #: occasion, and with it an obligation, a want aimed at somebody else in the
+            #: room, and every untargeted candidate (rhythm's `target=None`), none of which
+            #: can talk over anything. On gx10-1's box, where ANSWER answers every attentive
+            #: opening whose policy is not already `follow`, that made the initiate path
+            #: structurally starved: 4 openings, 4 answers, `Gate.decide` never called.
+            answered_who = who if isinstance(who, str) and who in answered else None
+            skipped = 0
+            decided_here = 0
+            refused_here: dict[str, int] = {}
             for candidate in queued + fresh:
+                if answered_who is not None and getattr(candidate, "target",
+                                                        None) == answered_who:
+                    skipped += 1
+                    continue
                 decision = self._decide(candidate, episode=episode, present=present,
                                         opening=opening, speaking=speaking)
                 if decision is not None:
                     decisions.append(decision)
+                    decided_here += 1
+                    why = str(decision.get("why") or "")
+                    if not decision.get("act"):
+                        refused_here[why] = refused_here.get(why, 0) + 1
+            #: **THE ROW FOR A NON-ACT** (139.6): written for every occasion, whether or not
+            #: anything was performed, so "the gate refused" and "the gate was never asked"
+            #: are different readings at last. Counts and slugs; never a want's own detail.
+            self._append(initiate_row(
+                ts=_iso(self._moment.wall_now()), occasion=episode,
+                opening=(opening or {}).get("event"), who=answered_who,
+                skipped_answered=skipped, drained=dict(self.drained),
+                decided=decided_here, refused=refused_here, held=self.held))
         return decisions
 
     def _decide(self, candidate: Any, *, episode: str, present: list[str],
@@ -1034,7 +1093,8 @@ class MomentTask:
         """One candidate through the gate; held, dropped or returned to be performed."""
         try:
             decision = self._gate.decide(candidate, episode=episode, present=present,
-                                         speaking=speaking)
+                                         speaking=speaking,
+                                         availability_penalty=self._penalty_for(candidate))
         except Exception:  # noqa: BLE001 - one bad candidate is not a dead tick
             log.warning("moment: the gate raised on a candidate", exc_info=True)
             return None
@@ -1058,6 +1118,49 @@ class MomentTask:
                 return None
         self.dropped[why] = self.dropped.get(why, 0) + 1
         return None
+
+    def _penalty_for(self, candidate: Any) -> float:
+        """Design 3.6's `availability_penalty(p)`: 1 idle, 3 in focus (section 7).
+
+        **TASK 139.5 WIRED IT. `Gate.decide` has taken this argument since 136 and NOTHING
+        EVER PASSED ONE**, so the floor was `cost(rung) x 1.0` on every decision and the
+        focused state cost a want nothing -- a term the design priced and the code defaulted
+        away, the `pressure=0.0` family again.
+
+        FOCUS IS THE PERSON'S, so an untargeted want (rhythm's) is never "in focus": there is
+        nobody to interrupt. A targeted want reads the moment's own BAND for that person
+        (`FOCUS_BAND_HIGH` is design 3.1's active conversation at `f >= 0.6`), which is the
+        discrete thing a consumer acts on rather than the continuous `f` -- the rule the
+        focus row already keeps.
+
+        RYAN-DECISIONS 38, "looser" (2026-10-03): at this penalty a full-strength curiosity
+        (8.0, so `act_p` 10.0 at a lone present person) affords rung 2's floor of 9.0 and not
+        rung 3's 15.0. His ruling is implemented by the design's existing figure rather than
+        by a constant chosen to produce it.
+        """
+        who = getattr(candidate, "target", None)
+        if not isinstance(who, str) or not who:
+            return rows.AVAILABILITY_IDLE
+        try:
+            in_focus = band(self._moment.focus_of(who)) == rows.FOCUS_BAND_HIGH
+        except Exception:  # noqa: BLE001 - a reading never costs a decision
+            log.warning("moment: the focus band could not be read", exc_info=True)
+            return rows.AVAILABILITY_IDLE
+        return rows.AVAILABILITY_FOCUSED if in_focus else rows.AVAILABILITY_IDLE
+
+    def _append(self, row: dict[str, Any]) -> None:
+        """One `social` ledger row from the task's own side. Never costs a tick.
+
+        `Moment` has the same shape for the rows it owns; this is the task's, because
+        `social.initiate` is a fact about an OCCASION the task iterates and not about the
+        moment's own state. Same source, same writer, same swallow-and-log: a row never
+        costs a decision (task 139.6).
+        """
+        try:
+            self._store.append("ledger", {"source": rows.SOURCE, "json": row},
+                               writer=WRITER)
+        except Exception:  # noqa: BLE001 - a row never costs a decision
+            log.warning("moment: the initiate row could not be appended", exc_info=True)
 
     def _drain(self, scene: dict[str, Any]) -> list[Any]:
         """The three candidate sources, each by the signature it has.

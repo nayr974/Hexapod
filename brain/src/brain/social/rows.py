@@ -191,6 +191,26 @@ OPENNESS_STATES: tuple[str, ...] = (
 #: thousand of them and a row that listed them would be a census wearing a warning's name.
 #: It exists because 139.2's silent 32-cap starved 85 % of gx10-1's wants and nothing said
 #: so; a bound that acts without a row is the same fault in a larger size.
+#: `social.initiate`: **ONE ROW PER OCCASION, answering "was the gate asked"** (task 139.6,
+#: ruled after the arming's first hour). Until this row existed, a gate that REFUSED and a
+#: gate that was never ASKED were indistinguishable from outside: `drained`, `decided`,
+#: `held`, `performed` and the gate's own `refused` dict live only in `describe()`, the log
+#: carries exactly two `social moment:` lines (built and attached) with no periodic describe,
+#: `/health` has no social block, and a refused decision writes nothing because
+#: `perform.py:66` returns `not_chosen` before any act row. gx10-1 nearly filed "nothing is
+#: flowing" from the boot's zeros; the real answer was that every occasion was being skipped
+#: before a candidate reached the gate.
+#:
+#: COUNTS AND SLUGS ONLY, and no per-want detail: the occasion's kind, how many candidates
+#: each origin produced, how many reached a decision, what the refusals were by reason, and
+#: how many went to the held queue. A row per occasion rather than per candidate, because the
+#: question is about the path and not about any one want. This is the `filtered_absent`
+#: lesson (`sev.py:2661-2667` writes a row for its decline and `:2673-2684` does not, so
+#: 36 minutes of SEV decisions left no trace) applied to the whole initiate path.
+INITIATE = "social.initiate"
+INITIATE_KEYS = frozenset({"event", "ts", "occasion", "opening", "who",
+                           "skipped_answered", "drained", "decided", "refused", "held"})
+
 PRESSURE_CEILING = "social.pressure_ceiling"
 PRESSURE_CEILING_KEYS = frozenset({"event", "ts", "size", "oldest_age_s", "dropped",
                                    "stale"})
@@ -235,6 +255,24 @@ FOCUS_BAND_TRAILING = "trailing"
 FOCUS_BAND_SILENT = "silent"
 FOCUS_BANDS: tuple[str, ...] = (FOCUS_BAND_HIGH, FOCUS_BAND_TRAILING,
                                 FOCUS_BAND_SILENT)
+
+#: **THE AVAILABILITY PENALTY, design section 7's own two numbers given a spelling for the
+#: first time** (task 139.5, RYAN-DECISIONS 38 "looser", 2026-10-03). Not new tuning
+#: constants: section 7 has said "availability penalty 1 idle, 3 in focus" since the design
+#: was written, and `Gate.decide` has taken an `availability_penalty` argument since 136 --
+#: with **no caller ever passing one**, so the penalty was 1.0 in production and the focused
+#: state cost nothing. The same family as the `pressure=0.0` literal and the knob that was
+#: read but never consulted: a term declared, priced in the design, and unwired.
+#:
+#: WHY 3 IS THE NUMBER THAT IMPLEMENTS HIS RULING. The floor is `cost(rung) x penalty`, and
+#: a full-strength curiosity (value 8.0 after 139.1) at a lone present person's gain of 0.25
+#: reaches `act_p` 10.0. At penalty 3: rung 2's floor is 9.0, so **the glance-plus-ask is
+#: afforded** (10.0 > 9.0), and rung 3's is 15.0, so **the composed act is not** (10.0 <=
+#: 15.0) -- which is "looser" exactly as he ruled, and it falls out of section 7's figure
+#: rather than out of a constant chosen to produce it. The admissible band is 2.0 <= penalty
+#: < 3.333; 3 sits in it with room on both sides.
+AVAILABILITY_IDLE = 1.0
+AVAILABILITY_FOCUSED = 3.0
 
 #: Interaction raises `F`; silence decays it with a 20 s half-life counted from
 #: the LATER of the last `turn_end` and the end of the robot's own speech
@@ -519,6 +557,8 @@ __all__ = [
     "FOCUS_BAND_HIGH",
     "FOCUS_BAND_SILENT",
     "FOCUS_BAND_TRAILING",
+    "AVAILABILITY_FOCUSED",
+    "AVAILABILITY_IDLE",
     "FOCUS_FOLLOW_F",
     "FOCUS_HALF_LIFE_S",
     "FOCUS_RAISED_ADDRESSED",
@@ -547,6 +587,8 @@ __all__ = [
     "MOMENT_FOCUS_KEYS",
     "MOMENT_KEYS",
     "MOMENT_OPTIONAL_KEYS",
+    "INITIATE",
+    "INITIATE_KEYS",
     "PRESSURE_CEILING",
     "PRESSURE_CEILING_KEYS",
     "MOMENT_STATE",
