@@ -1467,7 +1467,10 @@ other worker's box; a brief names the box it is for.
   frame pairs (an accident of void labels) showed the gist's `interruptible`
   agreeing with itself 3 of 19 times (1.0 against 0.0 on the same bytes),
   `activity` 14 of 19 and `people_in_frame` 17 of 19 (both misses parse
-  failures, never a different count); a variance as large as the range means
+  failures, never a different count; CORRECTED 2026-10-04: the 17 of 19 is the
+  CAMERA TOOL's arm, results 132:247, and the gist's own `people_in_frame`
+  parse rate is UNMEASURED, a qualifier one line carried and four citations
+  dropped, gx10-1's read); a variance as large as the range means
   a single reading carries no information, and a closed vocabulary survives
   the model's variance where a continuous number does not (task 132's frames
   run, gx10-2). A duplicate-input arm is run on purpose for any new
