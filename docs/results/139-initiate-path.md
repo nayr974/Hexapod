@@ -802,6 +802,63 @@ the distribution is the faculty mix and the bench's mix is its own.
 `rows.AVAILABILITY_*`.** They agree (1.0 and 3.0) and the bench is a frozen record, so they
 are left alone and named here: a future bench reads the constants.
 
+### 7l. The receipt for 139.4, the wording pair, 139.6 and 139.5
+
+**`gates1394`**, 23:18:37Z to 2026-10-05T00:05:17Z, HEAD `09040c99`, tree
+`1cef2fb4bd7ec888f9f42d9cbf496551778edc1e`, **four exits 0** — lint 0; test 0 with **7785
+passed**, 24 skipped, 2 deselected, 1 xfailed; test-orders 0 across three orders each 7785;
+test-clock 0 with the 5 known artefacts at +30/+180/+400. Census 0, 0 dirty lines either
+side, cgroup outside the terminal scope. Raw: `bench/139/gates1394-receipt.txt`. On origin
+at 00:06:00Z as **`40b09eef`** (139.4), **`e56f9618`** (the `candidates.py` wording pair),
+**`d9e563f0`** (139.6 + 139.5) and **`38b276bc`** (design and results), each verified by
+`merge-base --is-ancestor` after the push.
+
+**12 mutants, 0 holes** (`bench/139/mutate_139_456.py`), two named equivalent. Both holes
+found on the first run were mine and both were fixtures that could not discriminate:
+
+* **no test drove the gate's CALL SITE**, so `availability_penalty=self._penalty_for(
+  candidate)` reverting to `=1.0` survived — every test exercised `_penalty_for` directly.
+  The new one drives a real decision and reads `penalty` and `floor` off it.
+* **every focus fixture sat at `f = 0` or `f = 1`**, where `band(f) == HIGH` and `f > 0`
+  agree. A TRAILING person (`0.25 <= f < 0.6`, reached by decaying through the moment's own
+  20 s half-life rather than by writing a number) is where the two part.
+
+**THREE INSTRUMENT FAULTS OF MINE IN THIS STRETCH, all caught by a count rather than a
+verdict:**
+
+1. **I measured a tree I was writing to.** `tests/rules/` was running when I edited
+   `moment.py`'s comment, and `test_the_GATE_ASSIGNS_rung_EXACTLY_ONCE` reads that file from
+   disk through `inspect.getsource` — so it sliced a method by line offsets that had just
+   shifted and went red. Re-run on a still tree: exit 0, 0 anchored failures. The rule is
+   CLAUDE.md's own ("a receipt taken from a tree an agent is writing to is a claim about no
+   tree at all"), with me as both writer and measurer.
+2. **`inspect.cleandoc` cannot dedent a method.** It dedents from the second line, so the
+   source came back with `def` at column 0 and its body indented, `ast.parse` raised
+   IndentationError, and the failure read like a finding about the gate. `textwrap.dedent`.
+3. **My own `nvrm-zero-check` could not discriminate.** It printed the window's kernel-line
+   count and said "0 here means the BOUND is broken" — but an idle box logs no kernel lines
+   in 47 minutes, so 0 is ambiguous between a broken bound and a quiet kernel, which is the
+   exact ambiguity the line exists to resolve. `gates1394` printed that 0. It now counts
+   with the same `--since` mechanism over a span that MUST have lines (since boot): 2,608
+   there against 0 in-window, so the bound works and the window really was quiet. **The
+   `nvrm-zero-check` line in `bench/139/gates1394-receipt.txt` is the old wording and is not
+   evidence of a broken bound.**
+
+**The skip list, for gx10-1's 7705/22 against 7704/24 reconciliation** — 26 skipped in a
+full `tests/` run here with `-rs`: 12 the cv2 overlay, 6 Tier A not answering, 5 live decode
+(`--live`), **2 the golden replays** (no recording in `~/bench-archive/31` on this box), **1
+`test_d9d10_records.py:936`** ("this box reproduces the generation evidence; nothing is
+not-run"). The `+1 passed / -2 skipped` is two mechanisms rather than one swap: they RUN the
+replays (+2 passed, −2 skipped there) and the d9d10 test takes the OPPOSITE branch on each
+box, skipping where the record lags and passing where it is current.
+
+**And a correction to how I have been reading my own receipts:** `make test` and
+`make test-orders` each run the replay cases in their own invocation on BOTH boxes, so my
+receipts have been running that gate all along and reporting `3 skipped, 0 passed`. I had
+been reading that as "the gate does not run here"; the honest statement is "the gate runs
+here and can collect nothing, because the recordings are on gx10-1". Same number, different
+fact.
+
 ### 7e. The receipt, and three of them for one unchanged tree
 
 **`gates1391c`** is the one 139.1 stands on: 13:13:15Z to 13:59:42Z, HEAD `6c009d44`, tree

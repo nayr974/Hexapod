@@ -1,0 +1,32 @@
+RECEIPT start 2026-10-04T23:18:37Z
+HEAD 09040c99cb4a52b577bfb864e6061a0281d5bb53
+TREE 1cef2fb4bd7ec888f9f42d9cbf496551778edc1e
+dirty-lines-before 0
+nvrm-prior-hour 0
+nvrm-window-start 2026-10-04T23:18:37Z
+nvrm-this-boot 73  kernel-lines 2606  boot-start 2026-09-24T10:33:58
+cgroup 0::/user.slice/user-1000.slice/user@1000.service/app.slice/gates1394.service
+GATE lint exit 0  2026-10-04T23:18:37Z -> 2026-10-04T23:18:40Z
+  anchored-FAILED 0  anchored-ERROR 0
+GATE test exit 0  2026-10-04T23:18:40Z -> 2026-10-04T23:25:19Z
+  anchored-FAILED 0  anchored-ERROR 0
+  7785 passed, 24 skipped, 2 deselected, 1 xfailed, 188 warnings in 396.80s (0:06:36)
+GATE test-orders exit 0  2026-10-04T23:25:19Z -> 2026-10-04T23:45:19Z
+  anchored-FAILED 0  anchored-ERROR 0
+  7785 passed, 24 skipped, 2 deselected, 1 xfailed, 187 warnings in 398.15s (0:06:38)
+  7785 passed, 24 skipped, 2 deselected, 1 xfailed, 187 warnings in 397.55s (0:06:37)
+  7785 passed, 24 skipped, 2 deselected, 1 xfailed, 187 warnings in 397.75s (0:06:37)
+GATE test-clock exit 0  2026-10-04T23:45:19Z -> 2026-10-05T00:05:17Z
+  anchored-FAILED 0  anchored-ERROR 0
+  CLOCK === +30 days ===
+  CLOCK   OK: the 5 known artefacts and nothing else
+  CLOCK === +180 days ===
+  CLOCK   OK: the 5 known artefacts and nothing else
+  CLOCK === +400 days ===
+  CLOCK   OK: the 5 known artefacts and nothing else
+  CLOCK test-clock: no literal in tests/ is inside a window the clock is
+dirty-lines-after 0
+nvrm-in-window 0  (window 2026-10-04T23:18:37Z -> now)
+  nvrm-zero-check: 0 kernel lines in the same window (0 here means the BOUND is broken, not that the box was quiet)
+gpu 0 %, 11.41 W
+RECEIPT end 2026-10-05T00:05:17Z sum-of-exits 0
