@@ -532,7 +532,7 @@ def test_the_scaling_touches_no_constant_and_no_wake_path() -> None:
     `request_doze` on the scalar -- the wake path is the name-gate's and the
     scalar's business, not the head's.
     """
-    assert SLEW_DEG_PER_S == 17.5 and EXPLORE_PERIOD_S == (8.0, 20.0)
+    assert SLEW_DEG_PER_S == 17.5 and EXPLORE_PERIOD_S == (16.0, 40.0)
 
     scalar, clock = awake_scalar()
     decay_until(scalar, clock, lambda s: s.depth >= 0.5)

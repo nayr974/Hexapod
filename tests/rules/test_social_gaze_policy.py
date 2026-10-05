@@ -242,7 +242,9 @@ def test_the_idle_rendering_is_half_the_frequency_and_half_the_speed(tmp_path) -
     goals would be shorter than 8 s (they were drawn from 4-10 s), and the
     observed yaw rate would be 35 deg/s and not 17.5.
     """
-    assert EXPLORE_PERIOD_S == (8.0, 20.0)
+    #: DOUBLED BY RYAN (RYAN-DECISIONS 43, task 142 Part 1): a calmer head, three to seven
+    #: new goals a minute being what he objected to.
+    assert EXPLORE_PERIOD_S == (16.0, 40.0)
     assert SLEW_DEG_PER_S == 17.5
     assert ORIENT_SLEW_DEG_PER_S == 35.0, "the orient reflex is not an idle motion"
 
@@ -252,7 +254,12 @@ def test_the_idle_rendering_is_half_the_frequency_and_half_the_speed(tmp_path) -
     dt = 0.125
     goals: list[tuple[float, float]] = []
     samples: list[tuple[float, float]] = []
-    for _ in range(int(round(300.0 / dt))):
+    #: **THE SPAN SCALES WITH THE PERIOD** (142 Part 1 doubled it to 16-40 s): 300 s gave
+    #: 12 or more gaps at 8-20 s and only 10 at 16-40, so a literal 300 would have made this
+    #: test's own sample size the thing that failed. Twelve gaps need at least
+    #: `12 x max(period)`, and the span is written as that rather than as a number.
+    span_s = 12.0 * EXPLORE_PERIOD_S[1] + 60.0
+    for _ in range(int(round(span_s / dt))):
         rig.tick([], dt=dt)
         rig.poll()
         for frame in rig.deliver():
@@ -263,11 +270,14 @@ def test_the_idle_rendering_is_half_the_frequency_and_half_the_speed(tmp_path) -
 
     # THE FREQUENCY HALF. A goal is drawn `uniform(*EXPLORE_PERIOD_S)` after
     # the last one and acted on at the next poll, so every gap lies in
-    # [8.0, 20.0 + dt]. Under (4.0, 10.0) gaps reached down to 4 s.
+    # [EXPLORE_PERIOD_S[0], EXPLORE_PERIOD_S[1] + dt] -- 16 to 40 s since 142 Part 1,
+    # 8 to 20 before it. Under (4.0, 10.0) gaps reached down to 4 s.
     gaps = [b[0] - a[0] for a, b in zip(goals, goals[1:], strict=False)]
-    assert len(gaps) >= 12, (len(gaps), "300 s produced too few goals to measure")
-    assert min(gaps) >= 8.0 - 1e-6, (min(gaps), sorted(gaps)[:4])
-    assert max(gaps) <= 20.0 + dt, (max(gaps), sorted(gaps)[-4:])
+    assert len(gaps) >= 12, (len(gaps), f"{span_s} s produced too few goals to measure")
+    #: THE BOUNDS ARE THE CONSTANT'S, so the doubling is asserted where the behaviour is
+    #: rather than only at the constant's definition.
+    assert min(gaps) >= EXPLORE_PERIOD_S[0] - 1e-6, (min(gaps), sorted(gaps)[:4])
+    assert max(gaps) <= EXPLORE_PERIOD_S[1] + dt, (max(gaps), sorted(gaps)[-4:])
 
     # THE SPEED HALF, measured off the wire and not off the constant: the
     # fastest the pushed target ever moved. 17.5 deg/s, not 35.

@@ -86,14 +86,17 @@ def make(store, *, clock, rest=None, relay=None, wall=None):
 # ------------------------------------------------------- the focus sequence
 
 
-def test_a_conversation_leaves_FOLLOW_in_about_15s_and_EXPLORE_by_about_40s(store):
+def test_a_conversation_leaves_FOLLOW_at_about_300s_and_EXPLORE_by_about_814s(store):
     """Design 3.1's own two numbers, as a sequence over one held state.
 
-    The 20 s half-life is chosen so these two fall out: 0.6 (the follow edge) is
-    crossed at about 15 s and 0.25 (the explore edge) at exactly 40 s. If the
-    half-life ever changes, this test says what it costs in behaviour rather than
-    in arithmetic -- which is the difference between asserting a constant and
-    asserting a design.
+    **RE-DERIVED 2026-10-05 FROM RYAN'S OWN ASK (RYAN-DECISIONS 43, task 142 Part 1).** The
+    half-life was 20 s and these two numbers were 15 s and 40 s; he asked for the head to
+    keep following for about five minutes after a turn, so `FOCUS_HALF_LIFE_S` is now
+    DERIVED as `300 / log2(1 / FOCUS_FOLLOW_F)` = 407.07 s, and the two timings that fall
+    out are 300 s (the follow edge, by construction) and 814 s (the explore edge).
+
+    This test still asserts the DESIGN and not the constant: if the half-life changes again,
+    what fails is a statement about what the head does, not an arithmetic identity.
     """
     now = [1000.0]
     relay = _Relay()
@@ -103,20 +106,29 @@ def test_a_conversation_leaves_FOLLOW_in_about_15s_and_EXPLORE_by_about_40s(stor
     assert m.openness == rows.OPENNESS_ENGAGED
     assert isinstance(relay.policies[-1], Follow)
 
-    now[0] += 14.0                                   # still a conversation
+    now[0] += 290.0                                  # 290 s: still a conversation
     m.tick(present=["id:Ryan"])
     assert moment_mod.band(m.focus_of("id:Ryan")) == rows.FOCUS_BAND_HIGH
     assert m.openness == rows.OPENNESS_ENGAGED
 
-    now[0] += 2.0                                    # 16 s: follow is gone
+    now[0] += 20.0                                   # 310 s: follow is gone
     m.tick(present=["id:Ryan"])
     assert moment_mod.band(m.focus_of("id:Ryan")) == rows.FOCUS_BAND_TRAILING
     assert m.openness == rows.OPENNESS_AVAILABLE
 
-    now[0] += 25.0                                   # 41 s: the room policy
+    now[0] += 510.0                                  # 820 s: the room policy
     m.tick(present=["id:Ryan"])
     assert moment_mod.band(m.focus_of("id:Ryan")) == rows.FOCUS_BAND_SILENT
     assert isinstance(relay.policies[-1], Explore)
+
+    #: **AND THE HALF-LIFE IS THE DERIVATION, not a literal**: the crossing Ryan asked for
+    #: is the number in the file, and a change to the band edge re-derives the decay rather
+    #: than silently moving the behaviour.
+    import math
+    assert rows.FOCUS_HALF_LIFE_S == pytest.approx(
+        rows.FOCUS_FOLLOW_CROSS_S / math.log2(1.0 / rows.FOCUS_FOLLOW_F))
+    assert rows.FOCUS_FOLLOW_CROSS_S == 300.0
+    assert rows.FOCUS_HALF_LIFE_S == pytest.approx(407.07, abs=0.01)
 
 
 def test_a_LOOK_in_silence_is_answered_with_a_glance_and_does_NOT_raise_F(store):
@@ -157,7 +169,10 @@ def test_social_focus_is_written_on_a_BAND_EDGE_and_never_per_tick(store):
         now[0] += 1.0
         m.tick(present=["id:Ryan"])
     assert m.focus_rows == 0, "a row per tick makes the ledger a sampler"
-    now[0] += 20.0
+    #: PAST THE FOLLOW CROSSING, which 142 Part 1 moved from 14.7 s to 300 s: the edge is
+    #: what writes the row, so the fixture advances past the edge rather than by a literal
+    #: tuned to the old half-life.
+    now[0] += rows.FOCUS_FOLLOW_CROSS_S + 10.0
     m.tick(present=["id:Ryan"])
     assert m.focus_rows == 1
     found = store.query("ledger", where={"source": rows.SOURCE},
@@ -318,7 +333,7 @@ def test_a_restart_continues_the_DECAY_rather_than_restarting_it(store):
     m = make(store, clock=lambda: now[0])
     m.note("id:Ryan", rows.FOCUS_RAISED_ADDRESSED)
     m.tick(present=["id:Ryan"])
-    now[0] += 20.0                                   # one half-life
+    now[0] += rows.FOCUS_HALF_LIFE_S                 # one half-life
     m.tick(present=["id:Ryan"])                      # the row says f = 0.5
 
     #: THE GAP BETWEEN THE WRITE AND THE RESTART IS THE WHOLE TEST. My first
@@ -326,12 +341,14 @@ def test_a_restart_continues_the_DECAY_rather_than_restarting_it(store):
     #: wall gap was zero and a reload that forgot to age the level at all passed
     #: -- the audit scored it a HOLE. A box that was away for a half-life is what
     #: discriminates: the level must come back at 0.25, not 0.5.
-    now[0] += 20.0                                   # away for one half-life
+    now[0] += rows.FOCUS_HALF_LIFE_S                 # away for one half-life
     second = make(store, clock=lambda: now[0])
     assert second.loaded is True
     assert second.focus_of("id:Ryan") == pytest.approx(0.25, abs=0.02), \
         "the level came back un-aged, or was decayed twice"
-    now[0] += 20.0
+    #: A THIRD HALF-LIFE, as the constant and not as 20.0 -- the literal was the old
+    #: half-life and would have asserted 0.125 after 5 % of one.
+    now[0] += rows.FOCUS_HALF_LIFE_S
     assert second.focus_of("id:Ryan") == pytest.approx(0.125, abs=0.02)
 
 

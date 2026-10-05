@@ -200,11 +200,17 @@ the robot's own speech. The policy follows `F`:
 |---|---|---|
 | `F ≥ 0.6` (an active conversation) | `follow(person)` | occasional only: one 0.6-1.5 s look aside every 15-40 s while he speaks, somewhat more often while the robot speaks (a speaker looks away to think; a listener looks at the speaker) |
 | `0.25 ≤ F < 0.6` (the conversation trailing off) | `follow`, with a look aside every 6-12 s that grows longer each time | |
-| `F < 0.25` (silence) | `explore`, with check-ins at a rate that falls with `F`: 30-90 s just after a conversation, 60-120 s once it has fully decayed | the head is in the room; it does not hold his gaze |
+| `F < 0.25` (silence) | `explore`, a new goal every **16-40 s** (doubled from 8-20 by RYAN-DECISIONS 43), with check-ins at a rate that falls with `F`: 30-90 s just after a conversation, 60-120 s once it has fully decayed | the head is in the room; it does not hold his gaze |
 
-With the 20 s half-life a conversation that stops leaves follow in about 15 s
-and reaches the room policy in about 40 s, close to the scene's `ended` field
-(25 s after the last `turn_end`, 3.2). A look from him in silence is answered
+**AMENDED 2026-10-05 BY RYAN (RYAN-DECISIONS 43, task 142 Part 1): the half-life is
+DERIVED so that a level raised to 1.0 is still in `follow` about 300 s later.** It was 20 s,
+at which `follow` ended at 14.7 s -- "the head stops following about fifteen seconds after a
+turn", which is what he objected to. `FOCUS_HALF_LIFE_S = 300 / log2(1 / FOCUS_FOLLOW_F)` =
+407.07 s, so a conversation that stops leaves `follow` at **300 s** (five minutes) and
+reaches the room policy at **814 s** (about 13.6 minutes). The old 40 s was "close to the
+scene's `ended` field (25 s after the last `turn_end`, 3.2)" and the new 814 s is nowhere
+near it -- deliberately: `ended` is about the conversation and `F` is about where the head
+looks, and his ask is that the head keep looking after the conversation has ended. A look from him in silence is answered
 with a `glance`, which does not raise `F`; only an exchange does. So the
 baseline is a room-watching robot that looks up at you, not a robot locked on
 your face. "Look back" becomes a visible act again: a turn from

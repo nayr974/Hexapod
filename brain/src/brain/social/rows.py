@@ -8,6 +8,8 @@ and carries kinds, rungs, times and target keys, never words
 
 from __future__ import annotations
 
+import math
+
 #: The ledger source (migration 0018). Kept out of recall's `LEDGER_SOURCES`.
 SOURCE = "social"
 
@@ -274,12 +276,35 @@ FOCUS_BANDS: tuple[str, ...] = (FOCUS_BAND_HIGH, FOCUS_BAND_TRAILING,
 AVAILABILITY_IDLE = 1.0
 AVAILABILITY_FOCUSED = 3.0
 
-#: Interaction raises `F`; silence decays it with a 20 s half-life counted from
-#: the LATER of the last `turn_end` and the end of the robot's own speech
-#: (RYAN-DECISIONS 26.6, design 3.1). A look in silence does NOT raise it -- only
-#: an exchange does -- which is the difference between answering a look and
-#: being engaged by one.
-FOCUS_HALF_LIFE_S = 20.0
+#: Interaction raises `F`; silence decays it from the LATER of the last `turn_end` and the
+#: end of the robot's own speech (RYAN-DECISIONS 26.6, design 3.1). A look in silence does
+#: NOT raise it -- only an exchange does -- which is the difference between answering a look
+#: and being engaged by one.
+#:
+#: **THE HALF-LIFE IS DERIVED FROM THE BEHAVIOUR RYAN ASKED FOR, not chosen** (task 142
+#: Part 1, RYAN-DECISIONS 43): a level raised to 1.0 by an exchange should still be in the
+#: `follow` band about **300 seconds** later, so the head keeps looking at the person for
+#: about five minutes after a turn rather than fifteen seconds. It was 20 s, at which
+#: `follow` ended at **14.7 s** -- "the head stops following about fifteen seconds after a
+#: turn", which is what he was objecting to.
+#:
+#: Solving `1.0 x 0.5 ** (300 / HL) = FOCUS_FOLLOW_F` gives `HL = 300 / log2(1 /
+#: FOCUS_FOLLOW_F)`, and it is written that way so the INTENT is the number in the file and
+#: the half-life follows: move the crossing or the band edge and the decay re-derives
+#: itself. The two timings that fall out, and that
+#: `tests/rules/test_social_moment.py` drives as a sequence:
+#:
+#:   * `follow` ends (F crosses 0.6) at **300 s**, by construction;
+#:   * the room policy returns (F crosses 0.25) at **814 s**, about 13.6 minutes.
+#:
+#: **AND THE FOCUS BAND NOW LONG OUTLIVES THE SCENE'S `ended`**, which is 25 s after the
+#: last `turn_end` (3.2). That was "close to" the old 40 s and is nowhere near the new 814
+#: s. The two are different questions -- `ended` is about the conversation, `F` is about
+#: where the head looks -- and his ask is precisely that the head keep looking after the
+#: conversation has ended. Named here rather than reconciled, because reconciling them
+#: would undo what he asked for.
+FOCUS_FOLLOW_CROSS_S = 300.0
+FOCUS_HALF_LIFE_S = FOCUS_FOLLOW_CROSS_S / math.log2(1.0 / FOCUS_FOLLOW_F)
 FOCUS_ADDRESSED = 1.0         # an addressed utterance, or a reply of the robot's
 FOCUS_ANSWERED_BID = 0.3      # an answered bid adds this
 FOCUS_RAISED_ADDRESSED = "addressed"
@@ -559,6 +584,7 @@ __all__ = [
     "FOCUS_BAND_TRAILING",
     "AVAILABILITY_FOCUSED",
     "AVAILABILITY_IDLE",
+    "FOCUS_FOLLOW_CROSS_S",
     "FOCUS_FOLLOW_F",
     "FOCUS_HALF_LIFE_S",
     "FOCUS_RAISED_ADDRESSED",

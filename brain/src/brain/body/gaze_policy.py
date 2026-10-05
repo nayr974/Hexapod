@@ -163,7 +163,11 @@ BUCKET_RANGE_DEG = 120.0
 #: that is what went live; Ryan rejected it as too active (see
 #: `SLEW_DEG_PER_S`) and this is the FREQUENCY half of his halving. The
 #: check-in cadence he did not complain about and it is unchanged.
-EXPLORE_PERIOD_S = (8.0, 20.0)
+#: **DOUBLED TO 16-40 s BY RYAN (task 142 Part 1, RYAN-DECISIONS 43)**, who asked for a
+#: calmer head: at 8-20 s the room-watching robot picked a new goal three to seven times a
+#: minute. The check-in cadence he has never complained about and is unchanged, so the
+#: ratio between "look somewhere new" and "look back at the person" doubles too.
+EXPLORE_PERIOD_S = (16.0, 40.0)
 CHECKIN_S = (30.0, 90.0)
 CHECKIN_DWELL_S = 1.5
 
