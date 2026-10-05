@@ -62,6 +62,22 @@ module docstrings (`note`, `decide`, `perform`, `words`, `interpret`,
 `initiate`) has a non-test caller, by AST as 139.4 does for the rung set: four
 no-caller faults in one subsystem is a gate, not four findings.
 
+## Part 4, gx10-2's, AHEAD of Parts 2 and 3 and of 141 commit 2 (2026-10-05 23:12Z): who-less acts burst
+
+Live after the 22:51:47Z restart (gx10-1): fourteen `composed` rung-2 acts in
+ONE SECOND at 23:00:22.248Z, all delivered, all `who` NULL; remark bursts of
+three, three and six. `Gate._refuse` applies `refractory` and
+`acted_this_episode` only `if isinstance(who, str)`, so untargeted candidates
+(rhythm's, and every rung-4 remark) have no spacing at the gate; `too_soon`
+spaces the WORDS (one of a burst delivers), the acts upstream still fire three
+to fourteen at a time in front of him, each a tone and an eye change. RULED:
+the refractory and the one-act-per-episode rule apply to untargeted
+candidates too, keyed by (kind or origin, episode) where the person key would
+have been, with the existing per-rung refractory; a sequence test drives a
+burst of fourteen untargeted rung-2 candidates in one tick and asserts one
+act, red on the pre-fix gate. No new constant beyond the key choice; the
+remark burst is the same fix at rung 4.
+
 ## Build, in three commits; Part 1 goes live on gx10-1's next brain restart
 
 1. **His two numbers, now.** `FOCUS_HALF_LIFE_S` becomes the value at which a
