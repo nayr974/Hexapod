@@ -1,5 +1,13 @@
 """TASK 46 ITEM 3. The periodic prefix warm: keep the stable prefix resident
-while a voice session is open, so Ryan's first word never pays for an eviction.
+whenever the brain is up and no voice turn is in flight, so neither Ryan's first
+word nor the robot's first greeting pays for an eviction.
+
+**THE MICROPHONE GUARD CAME OFF ON 2026-10-05 (task 143 item 4, ruled).** This
+read "while a voice session is open" until then, and `hold()` carries the
+measurement that ordered the change: the arrival greeting is the one turn that
+happens before any microphone socket exists, so the guard was exactly true at
+the moment the prefix was most needed, and that greeting paid a 12.4 s cold
+prefill. The interval is unchanged; only the guard is gone.
 
 THE EVIDENCE THAT ORDERED THIS. 2026-09-19T00:39:45Z: the first call after
 **70 minutes** of silence read **2,813 ms** at `prompt_tokens 16,300` against
@@ -218,7 +226,15 @@ def row_provider(counters: Callable[[], tuple[float, float] | None],
 #: counts them. One constant each: this dict is read by a person asking "why
 #: has it never fired", and a typo in a key there is a silent zero.
 HELD_OFF = "off"
-HELD_NO_VOICE = "no voice session"
+#: `HELD_NO_VOICE = "no voice session"` WAS HERE AND IS STRUCK (task 143 item 4,
+#: 2026-10-05). Nothing can return it now that the microphone guard is gone, and
+#: a reason string in this dict that no tick can produce is the reader-with-no-
+#: writer fault in the one place built to answer "why has it never fired": a
+#: person reading `/health.prefix_warm_periodic.held` would see a key that is
+#: structurally absent and no way to tell that from a guard that never bit.
+#: Checked before removing: the whole tree's only readers were this module and
+#: `tests/test_prefix_warm_periodic.py`. The way back, if the guard ever
+#: returns, is this line and the arm in `hold()`.
 HELD_RUN_IN_FLIGHT = "a run is in flight"
 HELD_INTERVAL = "within the interval"
 HELD_NOT_READY = "the brain is not warm yet"
@@ -280,8 +296,31 @@ class PeriodicWarm:
             # The startup warm has not landed. Nothing to keep resident yet,
             # and a second warm beside it is contention for the same prefix.
             return HELD_NOT_READY
-        if self.open_mics() <= 0:
-            return HELD_NO_VOICE
+        #: **THE MICROPHONE GUARD IS GONE (TASK 143 ITEM 4, ruled 2026-10-05).**
+        #: It read `if self.open_mics() <= 0: return HELD_NO_VOICE`, and it was
+        #: exactly true at the moment the robot most needed the prefix: the
+        #: ARRIVAL GREETING is the one turn that happens BEFORE any microphone
+        #: socket exists, because the robot notices him by camera and speaks
+        #: first. Measured 2026-10-05: no tier-A call at all between
+        #: 04:01:01.345Z and 06:16:44.557Z, and the greeting then paid
+        #: `prompt_tokens 22882, cached_tokens 0, ttft 12423.794` -- a full cold
+        #: prefill at ~1,840 tok/s -- while the three warms that followed it 2 to
+        #: 6 s later, at the SAME prompt size, read `cached 20800/22400/24000`
+        #: and ttft 1853/2370/348 ms. The gaps the guard made over four days of
+        #: consecutive `periodic=1` rows were 22.8 h, 11.0 h, 7.5 h, 3.4 h,
+        #: 2.6 h, 2.4 h, 1.9 h and 1.7 h.
+        #:
+        #: So the loop now runs whenever the brain is up and no voice turn is in
+        #: flight. **"NO VOICE TURN IN FLIGHT" IS THE TWO CHECKS BELOW AND NOT A
+        #: COMMENT**: `voice_admission.busy()` is the flag the voice gateway
+        #: raises on an arriving turn, and `runs_in_flight()` is the engine's own
+        #: active-or-queued registry, which FAILS CLOSED (an unreadable registry
+        #: counts as busy). Both predate this change and both are driven SHUT
+        #: and OPEN by their own tests in this module's test file.
+        #:
+        #: The interval is untouched, and so are the four structures in the
+        #: module docstring that stop a warm delaying a turn's first token --
+        #: none of them was the microphone.
         admission = getattr(self.brain, "voice_admission", None)
         if admission is not None and admission.busy():
             admission.warm_held += 1
@@ -296,6 +335,13 @@ class PeriodicWarm:
 
     def open_mics(self) -> int:
         """Open microphone sockets, from the registry the gateway writes.
+
+        **A READING, NOT A GUARD, SINCE TASK 143 ITEM 4.** `hold()` no longer
+        consults it; it is kept and put on `snapshot()` because a reader who
+        sees warms firing in an empty house will want to know whether anyone is
+        connected at all, and because the `bytes_` lesson below is a measured
+        one that would be lost with the method -- it is still driven through
+        this call by `tests/test_prefix_warm_periodic.py`.
 
         `IngestRegistry.open_mics` (`gateway_voice/ingest.py`) -- the
         in-process object `/health.voice.mic_ingest` is a `snapshot()` OF, and
@@ -410,12 +456,12 @@ class PeriodicWarm:
         if isinstance(row, dict) and row.get("ok"):
             log.info(
                 "periodic warm: %s ms, prompt %s / cached %s, uncached %s%s%s "
-                "(every %.0f s while a voice session is open)",
+                "(every %.0f s while no voice turn is in flight; %d open mic(s))",
                 row.get("ms"), row.get("prompt_tokens"), row.get("cached_tokens"),
                 row.get(WARM_UNCACHED),
                 "" if row.get(WARM_UNCACHED_CLEAN) is not False else " DIRTY",
                 "" if row.get(WARM_SEALED_TAIL) is not False else " FULL-TAIL",
-                self.period_s,
+                self.period_s, self.open_mics(),
             )
         return row
 
@@ -483,8 +529,9 @@ class PeriodicWarm:
             self._task = asyncio.get_running_loop().create_task(
                 self.run(), name="prefix-warm-periodic")
             log.info(
-                "periodic warm: every %.0f s while a voice session is open and "
-                "no run is in flight (tick %.0f s)", self.period_s, self.tick_s)
+                "periodic warm: every %.0f s while no voice turn is in flight "
+                "(tick %.0f s; the microphone guard came off in task 143 item 4)",
+                self.period_s, self.tick_s)
         return self._task
 
     async def stop(self) -> None:
@@ -512,6 +559,11 @@ class PeriodicWarm:
             #: the field that answers "it has never fired" without a log dive.
             "held": dict(self.held),
             "last_hold": self.last_hold,
+            #: TASK 143 ITEM 4: a READING now, not a guard. The loop warms with
+            #: this at 0 -- that is the whole of the change -- and a reader
+            #: seeing warms in an empty house can tell "nobody is connected"
+            #: from "a session is open and quiet" without a log dive.
+            "open_mics": self.open_mics(),
             "since_last_warm_s": (
                 None if last is None else round(self.clock() - float(last), 1)
             ),

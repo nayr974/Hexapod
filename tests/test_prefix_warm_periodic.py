@@ -37,7 +37,6 @@ import pytest
 from brain.app import Config
 from brain.context.warm_loop import (
     HELD_INTERVAL,
-    HELD_NO_VOICE,
     HELD_NOT_READY,
     HELD_OFF,
     HELD_RUN_IN_FLIGHT,
@@ -189,53 +188,68 @@ def due(loop: PeriodicWarm) -> bool:
 
 
 @pytest.mark.asyncio
-async def test_no_warm_without_an_open_voice_session():
-    """The negative and the positive, in one function.
+async def test_AN_EMPTY_HOUSE_WARMS_the_microphone_guard_is_gone():
+    """**TASK 143 ITEM 4, and this test is the old one inverted.**
 
-    The negative alone would pass against a loop that never warms; the mic is
-    opened at the end and the same assertion is made the other way.
+    It used to assert `hold() == HELD_NO_VOICE` with no socket open, with a
+    reply socket open, and after the microphone closed again. The ruling of
+    2026-10-05 struck that guard: the ARRIVAL GREETING is the one turn that
+    happens before any microphone socket exists -- the robot notices him by
+    camera and speaks first -- so the guard was exactly true at the moment the
+    prefix was most needed, and that greeting paid a 12.4 s cold prefill
+    (`prompt_tokens 22882, cached_tokens 0`) after 2 h 15 m with no tier-A call.
+
+    The three states the old guard held on are walked here and each one WARMS,
+    and the positive is still in the same function so the assertion cannot pass
+    against a loop that warms unconditionally for some other reason: the two
+    checks that DO remain are driven shut in their own tests below.
     """
     clock = FakeClock()
     brain = FakeBrain(clock)
     loop = loop_for(brain, clock)
     clock.advance(1_000)  # far past the interval, so only the mic is in question
 
-    # NEGATIVE: no socket at all.
+    # 1. NO SOCKET AT ALL -- the arrival-greeting state, and it warms now.
     assert loop.open_mics() == 0
-    assert loop.hold() == HELD_NO_VOICE
-    assert await loop.tick() is None
-    assert brain.calls == 0
-
-    # NEGATIVE: one of the Pi's per-reply sockets. **It was `INGEST.open(...)`
-    # with no bytes on it and nothing else**, and that is the assertion that
-    # let the defect through: it agreed with a guard that counted bytes, and a
-    # byteless socket is what EVERY microphone is for its first seconds --
-    # 70 minutes of them, on the session that ordered this module. What makes
-    # this one a reply socket is the `tts` it carries and the audio it never
-    # will, which is the only thing that ever separated the two.
-    silent = open_reply_socket()
-    assert loop.open_mics() == 0
-    assert loop.hold() == HELD_NO_VOICE
-    assert await loop.tick() is None
-    assert brain.calls == 0
-    INGEST.close(silent)
-
-    # POSITIVE: the microphone is open and carrying audio.
-    mic = open_mic()
-    assert loop.open_mics() == 1
     assert loop.hold() is None
     row = await loop.tick()
     assert brain.calls == 1
     assert row is not None and row[WARM_PERIODIC] is True
 
-    # AND BACK: the socket closes, and the loop stops again.
+    # 2. ONE OF THE PI'S PER-REPLY SOCKETS, which is still not a microphone --
+    # the `bytes_` lesson is unchanged and `open_mics` still reads 0 here --
+    # and the loop warms anyway, because nothing reads that number as a guard.
+    silent = open_reply_socket()
+    clock.advance(1_000)
+    assert loop.open_mics() == 0
+    assert loop.hold() is None
+    assert await loop.tick() is not None
+    assert brain.calls == 2
+    INGEST.close(silent)
+
+    # 3. THE MICROPHONE OPEN AND CARRYING AUDIO: unchanged behaviour.
+    mic = open_mic()
+    clock.advance(1_000)
+    assert loop.open_mics() == 1
+    assert loop.hold() is None
+    assert await loop.tick() is not None
+    assert brain.calls == 3
+
+    # 4. AND BACK: the socket closes and the loop KEEPS GOING, which is the
+    # whole of the change -- this is where it used to stop for the night.
     INGEST.close(mic)
     clock.advance(1_000)
     assert loop.open_mics() == 0
-    assert loop.hold() == HELD_NO_VOICE
-    assert await loop.tick() is None
-    assert brain.calls == 1
-    assert loop.held[HELD_NO_VOICE] == 3
+    assert loop.hold() is None
+    assert await loop.tick() is not None
+    assert brain.calls == 4
+
+    #: NO HOLD OF ANY KIND was recorded across the four, so the reason strings
+    #: cannot be hiding the old one under a new name.
+    assert loop.held == {}, loop.held
+    #: AND THE READING SURVIVES ON `/health`, because a reader who sees warms in
+    #: an empty house needs to know nobody is connected.
+    assert loop.snapshot()["open_mics"] == 0
 
 
 @pytest.mark.asyncio
@@ -375,18 +389,24 @@ async def test_a_per_reply_socket_with_no_bytes_is_still_not_a_voice_session():
         assert reply.ingest.snapshot()["bytes"] == 0
         assert reply.ingest.snapshot()["tts_requests"] == 1
         assert reply.ingest.snapshot()["mic"] is False
+        #: **THE READING STAYS 0 AND NO LONGER GATES ANYTHING** (task 143 item
+        #: 4). The `bytes_` distinction this test exists for is unchanged and is
+        #: still asserted; what changed is that `hold()` does not consult it, so
+        #: a reply socket neither warms nor holds -- the loop warms on its
+        #: interval regardless, which the next two lines drive.
         assert loop.open_mics() == 0
-        assert loop.hold() == HELD_NO_VOICE
-        assert await loop.tick() is None
-        assert brain.calls == 0
-
-        # POSITIVE, so the assertion above is not vacuous: the microphone is
-        # open beside it and the loop fires with both in the registry.
-        mic = open_mic(bytes_=0)
-        assert loop.open_mics() == 1
         assert loop.hold() is None
         assert await loop.tick() is not None
         assert brain.calls == 1
+
+        # POSITIVE for the READING, so the 0 above is not vacuous: a microphone
+        # beside the reply socket reads 1 on the same registry.
+        mic = open_mic(bytes_=0)
+        assert loop.open_mics() == 1
+        clock.advance(1_000)
+        assert loop.hold() is None
+        assert await loop.tick() is not None
+        assert brain.calls == 2
         INGEST.close(mic)
     finally:
         INGEST.close(reply.ingest)
@@ -426,13 +446,21 @@ async def test_the_seventy_minute_window_that_ordered_this_warms():
         INGEST.close(session.ingest)
 
     assert loop.ticks == QUIET_S_TOTAL / loop.tick_s == 840
-    assert HELD_NO_VOICE not in loop.held, (
-        f"the voice guard held during the window it exists to cover: {loop.held}")
+    #: **THE INTERVAL IS THE ONLY THING THAT EVER HELD**, asserted as the WHOLE
+    #: dict rather than as the absence of one key: the struck `HELD_NO_VOICE`
+    #: cannot come back under another spelling without reding this line, which
+    #: an `x not in held` could not say. 840 ticks, 35 of them due.
+    assert loop.held == {HELD_INTERVAL: 840 - 35}, loop.held
     assert loop.warms == QUIET_S_TOTAL / PREFIX_WARM_PERIOD_S == 35, (
         "70 minutes at one warm per 120 s")
     assert brain.calls == 35
 
-    # -- SEEN TO FAIL: the same 70 minutes under the shipped predicate ------
+    # -- THE SAME 70 MINUTES WITH THE WORST VERSION OF THE OLD PREDICATE
+    # INSTALLED (task 143 item 4). This half used to be the SEEN-TO-FAIL arm:
+    # the shipped byte-counting `open_mics` held all 840 ticks and warmed 0
+    # times. It is kept, inverted, as the proof that the guard is gone: the
+    # predicate is still wrong in exactly the old way, and it no longer costs
+    # a single warm, because `hold()` does not read it.
     INGEST.clear()
     clock = FakeClock()
     brain = FakeBrain(clock)
@@ -444,13 +472,13 @@ async def test_the_seventy_minute_window_that_ordered_this_warms():
         for _ in range(int(QUIET_S_TOTAL / was.tick_s)):
             clock.advance(was.tick_s)
             await was.tick()
+        assert was.open_mics() == 0, "the old predicate still reads zero here"
     finally:
         INGEST.close(session.ingest)
 
-    assert was.warms == 0
-    assert was.held[HELD_NO_VOICE] == 840, (
-        "the instrument that was ordered by this window would not have fired "
-        "once inside it")
+    assert was.warms == 35, (
+        "the struck predicate still gates the loop; the guard is not gone")
+    assert was.held == {HELD_INTERVAL: 840 - 35}, was.held
 
 
 # =====================================================================
