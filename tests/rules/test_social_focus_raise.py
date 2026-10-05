@@ -36,6 +36,8 @@ real process-wide `speaking_state` writer, and the `runs` rows in the shape
 
 from __future__ import annotations
 
+import math
+
 import pytest
 from brain.body.gaze_policy import Explore, Follow
 from brain.row_keys import PERSON_KEY_MIGRATED, ROOM_STATE_KEY
@@ -289,6 +291,27 @@ def test_THE_ROBOTS_OWN_REPLY_RAISES_IT_TOO_and_the_reason_says_which(store):
     assert isinstance(relay.policies[-1], Follow)
 
 
+def _seconds_to_fall_below(target_f: float) -> float:
+    """How long a level raised to 1.0 takes to decay below `target_f`.
+
+    **DERIVED, NEVER TYPED.** `1.0 * 0.5 ** (t / HL) = target` gives
+    `t = HL * log2(1 / target)`, so a test that wants "past the silent edge"
+    asks for it in the constants' own terms and survives the next change to
+    them. Task 142 Part 1 moved `FOCUS_HALF_LIFE_S` from 20.0 to 407.07 s (it
+    is now derived from Ryan's 300 s), and the two waits here were typed as
+    41.0 and 60.0 against the old value -- so they stopped reaching the band
+    they were written to reach and both tests went red in gx10-2's union, with
+    `assert 'high' == 'silent'`. The code was right; these numbers were
+    yesterday's. gx10-2's own brief said it: "every test that seeds a focus
+    decay or an explore period reads the constants."
+
+    The 1.05 margin the callers apply is a hair past the edge, not a round
+    number: the edge itself is the band boundary and a test that sits exactly
+    on it asserts a tie.
+    """
+    return rows.FOCUS_HALF_LIFE_S * math.log2(1.0 / target_f)
+
+
 def test_AN_IDLE_ROOM_RAISES_NOTHING_and_the_focus_still_decays(store):
     """The negative arm, and it is the one that says the raise is a TURN and not a
     presence: a person in the room with nobody talking is `explore`, which is the
@@ -312,7 +335,7 @@ def test_AN_IDLE_ROOM_RAISES_NOTHING_and_the_focus_still_decays(store):
     assert scene["conversation"]["state"] == rows.CONVERSATION_IDLE
 
     before = task.focus_raised
-    now[0] += 41.0                     # past the explore edge at the 20 s half-life
+    now[0] += _seconds_to_fall_below(rows.FOCUS_TRAILING_F) * 1.05
     _publish(scene_task, store)
     task.tick()
     assert task.focus_raised == before, "an idle room raised focus"
@@ -491,7 +514,8 @@ def test_A_MIGRATION_NEVER_LOWERS_THE_SURVIVORS_OWN_LEVEL(store):
 
     #: STALE ON THE RETIRED KEY, FRESH ON THE SURVIVOR: the survivor wins.
     moment.note("anon:450ed9", rows.FOCUS_RAISED_ADDRESSED)
-    now[0] += 60.0
+    #: THREE HALF-LIVES, which is what the typed 60.0 was against the old 20.0.
+    now[0] += 3.0 * rows.FOCUS_HALF_LIFE_S
     moment.note("id:Ryan", rows.FOCUS_RAISED_ADDRESSED)
     migration_row(store, key="id:Ryan", retired_from="anon:450ed9")
     task._apply_migrations()
@@ -500,11 +524,11 @@ def test_A_MIGRATION_NEVER_LOWERS_THE_SURVIVORS_OWN_LEVEL(store):
 
     #: THE OTHER WAY ROUND: fresh on the retired key, stale on the survivor. The
     #: retired key's level is the one that must travel.
-    now[0] += 60.0
+    now[0] += 3.0 * rows.FOCUS_HALF_LIFE_S
     moment.note("anon:ab", rows.FOCUS_RAISED_ADDRESSED)
-    now[0] += 60.0
+    now[0] += 3.0 * rows.FOCUS_HALF_LIFE_S
     #: THE DISCRIMINATING QUANTITY is the comparison, not a threshold: the
-    #: survivor's level is two minutes old and the retired key's is one, so a
+    #: survivor's level is six half-lives old and the retired key's is three, so a
     #: rule that keeps the survivor's and a rule that keeps the higher one give
     #: different answers here, which is the whole fixture.
     assert moment.focus_of("id:Ryan") < moment.focus_of("anon:ab")
