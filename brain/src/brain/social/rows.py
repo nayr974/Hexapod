@@ -223,7 +223,8 @@ OPENNESS_STATES: tuple[str, ...] = (
 #: 36 minutes of SEV decisions left no trace) applied to the whole initiate path.
 INITIATE = "social.initiate"
 INITIATE_KEYS = frozenset({"event", "ts", "occasion", "opening", "who",
-                           "skipped_answered", "drained", "decided", "refused", "held"})
+                           "skipped_answered", "drained", "drained_total", "decided",
+                           "refused", "held"})
 
 PRESSURE_CEILING = "social.pressure_ceiling"
 PRESSURE_CEILING_KEYS = frozenset({"event", "ts", "size", "oldest_age_s", "dropped",

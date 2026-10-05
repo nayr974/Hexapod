@@ -347,7 +347,8 @@ def moment_row(
 
 def initiate_row(*, ts: str, occasion: str, opening: str | None, who: str | None,
                  skipped_answered: int, drained: dict[str, int], decided: int,
-                 refused: dict[str, int], held: int) -> dict[str, Any]:
+                 refused: dict[str, int], held: int,
+                 drained_total: dict[str, int] | None = None) -> dict[str, Any]:
     """`social.initiate`: one row per occasion, so a non-act leaves a trace (task 139.6).
 
     `who` is the person whose opening was answered this tick and whose own candidates were
@@ -359,7 +360,12 @@ def initiate_row(*, ts: str, occasion: str, opening: str | None, who: str | None
     return {
         "event": rows.INITIATE, "ts": ts, "occasion": occasion, "opening": opening,
         "who": who, "skipped_answered": int(skipped_answered),
+        #: THIS TICK'S counts by origin (the drain runs once a tick and every occasion in
+        #: it shares the candidates), and the process's running total beside them
+        #: under its own name -- the two were one field and the field was the total.
         "drained": {str(k): int(v) for k, v in sorted(drained.items())},
+        "drained_total": {str(k): int(v)
+                          for k, v in sorted((drained_total or {}).items())},
         "decided": int(decided),
         "refused": {str(k): int(v) for k, v in sorted(refused.items())},
         "held": int(held),
@@ -1151,6 +1157,13 @@ class MomentTask:
         #: stops the candidate drain, which is three store reads.
         if speaking or self._moment.rest_factor() <= 0.0:
             return []
+        #: SNAPSHOT BEFORE THE DRAIN, because the drain is ONCE PER TICK and every
+        #: occasion in the tick shares its candidates -- so the row's `drained` is this
+        #: TICK's counts, which is the honest scope. My first fix snapshotted inside the
+        #: occasions loop, where the drain had already happened and every delta was 0: the
+        #: window was right and the reading was empty, which is the same family as the
+        #: cumulative total it replaced.
+        drained_before = dict(self.drained)
         fresh = self._drain(scene)
         obligations = [c for c in fresh if getattr(c, "obligation", False)]
         if not openings and not obligations:
@@ -1186,6 +1199,13 @@ class MomentTask:
             skipped = 0
             decided_here = 0
             refused_here: dict[str, int] = {}
+            #: **THIS TICK'S OWN COUNTS** (fixed 2026-10-05). `self.drained` is a
+            #: process-lifetime counter, and the first version of this row wrote it as
+            #: though it were this occasion's -- so the first arming read 17 -> 1054 ->
+            #: 1853 -> 2397 across 2.5 minutes and looked like a drain rate of a thousand a
+            #: minute, when it was the running total and the real per-occasion numbers were
+            #: five, four and two drains of a 207-row store. The cumulative-counter-in-a-
+            #: window fault, in the row I added to stop a different blindness.
             for candidate in queued + fresh:
                 if answered_who is not None and getattr(candidate, "target",
                                                         None) == answered_who:
@@ -1205,7 +1225,11 @@ class MomentTask:
             self._append(initiate_row(
                 ts=_iso(self._moment.wall_now()), occasion=episode,
                 opening=(opening or {}).get("event"), who=answered_who,
-                skipped_answered=skipped, drained=dict(self.drained),
+                skipped_answered=skipped,
+                drained={k: v - drained_before.get(k, 0)
+                         for k, v in self.drained.items()
+                         if v - drained_before.get(k, 0) > 0},
+                drained_total=dict(self.drained),
                 decided=decided_here, refused=refused_here, held=self.held))
         return decisions
 
@@ -1792,11 +1816,20 @@ class Gate:
         #: the first product already, so benefit is `act_p x welcome`; at a welcome of 0.5
         #: the inequality is `act_p > floor`, which is exactly what this gate compared
         #: before the term existed.
+        #: **THE SUBJECT A REFRACTORY AND A ONE-ACT-PER-EPISODE RULE ARE KEYED BY** (task
+        #: 142 Part 4, ruled 2026-10-05 after FOURTEEN composed rung-2 acts in ONE SECOND in
+        #: front of Ryan, each a tone and an eye change). Both rules were guarded by
+        #: `isinstance(who, str)`, and every untargeted act carries `who IS NULL` -- all 799
+        #: remarks and 595 rung-2 acts in the store's life -- so neither rule had ever
+        #: applied to any of them. A want about the ROOM still has a subject: the faculty
+        #: that raised it.
+        subject = (who if isinstance(who, str) and who
+                   else f"origin:{getattr(candidate, 'source', '') or '-'}")
         welcome = self._welcome_for(who, rung, episode)
         benefit = act_p * welcome
         intrude = floor * (1.0 - welcome)
-        refusal = self._refuse(who=who, rung=rung, episode=episode, now=now,
-                               depth=depth, speaking=speaking, act_p=act_p,
+        refusal = self._refuse(who=who, subject=subject, rung=rung, episode=episode,
+                               now=now, depth=depth, speaking=speaking, act_p=act_p,
                                floor=floor, benefit=benefit, intrude=intrude)
         decision = {
             "who": who, "rung": rung, "value": round(value, 4),
@@ -1824,7 +1857,7 @@ class Gate:
         if refusal in ("posterior", "cost") and self._epsilon(who):
             decision.update(act=True, why="epsilon", epsilon=True)
         if decision["act"]:
-            self._acted[(str(who), rung, episode)] = True
+            self._acted[(subject, rung, episode)] = True
             self.draws += 1
         else:
             self.refused[decision["why"]] = self.refused.get(decision["why"], 0) + 1
@@ -1994,7 +2027,7 @@ class Gate:
         """
         return 0.0 if who is None or who not in present else 0.25
 
-    def _refuse(self, *, who: Any, rung: int, episode: str, now: float,
+    def _refuse(self, *, who: Any, subject: str, rung: int, episode: str, now: float,
                 depth: float, speaking: bool, act_p: float,
                 floor: float, benefit: float, intrude: float) -> str | None:
         """The first refusal, in the order they outrank each other, or None."""
@@ -2015,9 +2048,13 @@ class Gate:
             #: post-unmute damper above, nothing more. A muted robot may remark, and
             #: a test drives exactly that through this gate to the words job.
             return "rung_not_built"
-        if isinstance(who, str) and self._acted.get((who, rung, episode)):
+        #: **BOTH RULES NOW APPLY TO AN UNTARGETED WANT TOO** (142 Part 4): keyed by the
+        #: SUBJECT, which is the person when there is one and the faculty's origin when
+        #: there is not. The guards used to be `isinstance(who, str)`, so fourteen
+        #: curiosities in one tick were fourteen acts.
+        if self._acted.get((subject, rung, episode)):
             return "acted_this_episode"
-        if isinstance(who, str) and self._refractory_left(who, rung, now) > 0.0:
+        if self._refractory_left(who, rung, now) > 0.0:
             return "refractory"
         #: THE TWO ECONOMIC REFUSALS, IN THIS ORDER, and the order is the whole
         #: distinction a census needs. Adding the cost made `posterior` unreachable
@@ -2052,9 +2089,16 @@ class Gate:
         which refuses: a rung nobody has priced is not one to act on."""
         return RUNG_COST.get(rung, float("inf"))
 
-    def _refractory_left(self, who: str, rung: int, now: float) -> float:
-        """Seconds left on this (person, rung) refractory, BY QUERY over
-        `social.act`.
+    def _refractory_left(self, who: Any, rung: int, now: float) -> float:
+        """Seconds left on this (person, rung) refractory, BY QUERY over `social.act`.
+
+        **`who` MAY BE None AND THAT IS THE POINT** (142 Part 4): an act row for an
+        untargeted want carries `who IS NULL`, so `None` matches those rows and the
+        per-rung refractory applies to the untargeted population as a whole. The rows
+        cannot say WHICH faculty raised a who-less act -- they carry `why`, not `source` --
+        so the refractory is per rung there, which is the existing window applied to a
+        population that had none. The once-per-episode rule is what separates the faculties,
+        keyed by origin in `_acted`.
 
         A counter in this process would be forgotten at a restart and could drift
         from the rows a census reads; the rows are the record, so the query is the

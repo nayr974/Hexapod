@@ -195,3 +195,80 @@ def test_the_DRAW_VARIES_with_a_real_rng_and_stays_inside_zero_and_one(store):
     assert len(set(got)) > 150, "the draw is not varying"
     mean = sum(got) / len(got)
     assert 0.40 < mean < 0.60, mean
+
+
+# ------------------------------------------- 142 Part 4: the untargeted burst
+
+@pytest.mark.parametrize("burst", [2, 13, 14, 40])
+def test_a_BURST_of_untargeted_candidates_in_one_tick_yields_ONE_act(store, burst):
+    """**RYAN SAW A BURST OF COMPOSED ACTS IN ONE SECOND** (142 Part 4, 23:00:22Z on the
+    first armed night), each one a tone and an eye change, and the cause was two rules that
+    could not apply.
+
+    **N IS A PARAMETER AND THE ASSERTION IS "ONE"** (ruled 2026-10-05 after the live count
+    was corrected from fourteen to thirteen -- gx10-1 miscounted its printed rows and the
+    occasion's own `social.initiate` row reads `decided 13`). Neither number is
+    load-bearing: what the rule says is that a tick produces one act per subject per rung
+    however many wants arrive, so the test drives several sizes and asserts the one.
+
+    `Gate._refuse` guarded both `acted_this_episode` and `refractory` with
+    `isinstance(who, str)`, and EVERY untargeted act carries `who IS NULL` -- all 799
+    remarks and 595 rung-2 acts in the store's life -- so neither rule had ever applied to
+    any of them. A want about the room still has a subject: the faculty that raised it.
+
+    This drives the burst: fourteen curiosities, no target, one tick, one episode. The
+    pre-fix gate acts fourteen times; the fixed gate acts once and refuses thirteen with
+    `acted_this_episode`.
+    """
+    now = [1000.0]
+    _m, g = build(store, now=now, rng=_Welcome(0.9))
+    whys = []
+    for i in range(burst):
+        #: Each is its own want -- a different `why` slug and a different question -- so
+        #: nothing but the subject rule can collapse them.
+        c = Candidate(source="curiosity", target=None, value=8.0,
+                      lowest_rung=rows.RUNG_COMPOSED, why=f"q{i}")
+        whys.append(g.decide(c, episode="e1", present=["id:Ryan"])["why"])
+
+    assert whys.count("act") == 1, f"{whys.count('act')} acts in one tick: {whys}"
+    assert whys.count("acted_this_episode") == burst - 1, whys
+    assert whys[0] == "act", "the first one should be the act"
+
+
+def test_the_REFRACTORY_now_applies_to_a_WHO_LESS_act(store):
+    """The second half: a new episode must still wait out the rung's refractory.
+
+    The `acted_this_episode` rule only separates one episode from the next; what spaces
+    them in TIME is the refractory, and an act row for an untargeted want carries
+    `who IS NULL`, so `None` has to match those rows. It did not -- the query was never
+    reached for them -- which is why bursts of three and six remarks arrived seconds apart.
+    """
+    now = [1000.0]
+    _m, g = build(store, now=now, rng=_Welcome(0.9))
+    c = Candidate(source="curiosity", target=None, value=8.0,
+                  lowest_rung=rows.RUNG_COMPOSED, why="q")
+    first = g.decide(c, episode="e1", present=["id:Ryan"])
+    assert first["act"] is True
+
+    #: THE ACT ROW IS WHAT THE REFRACTORY READS, so it is written by the writer.
+    from brain.social import bid as bid_mod
+    store.append("ledger", {"source": rows.SOURCE, "json": bid_mod.act_row(
+        ts=_iso_now(now[0]), kind=rows.ACT_COMPOSED, rung=rows.RUNG_COMPOSED, who=None,
+        why="q", opening=None, delivered=1, clients=1, openness=rows.OPENNESS_AVAILABLE,
+        f=None, parts=[], render=None)}, writer="test")
+
+    #: A NEW EPISODE, inside the rung's 60 s window: refused for time, not for the episode.
+    now[0] += 10.0
+    later = g.decide(c, episode="e2", present=["id:Ryan"])
+    assert later["act"] is False and later["why"] == "refractory", later
+
+    #: AND PAST THE WINDOW IT ACTS AGAIN -- the rule spaces, it does not silence.
+    now[0] += moment_mod.REFRACTORY_S[rows.RUNG_COMPOSED] + 5.0
+    assert g.decide(c, episode="e3", present=["id:Ryan"])["act"] is True
+
+
+def _iso_now(mono: float) -> str:
+    """The wall stamp the act row carries, in the clock the refractory ages it against."""
+    import datetime as dt
+    return (dt.datetime.fromtimestamp(BASE_WALL + mono - 1000.0, dt.UTC)
+            .isoformat(timespec="milliseconds").replace("+00:00", "Z"))
