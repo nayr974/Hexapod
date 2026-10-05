@@ -1,4 +1,29 @@
-TASK 132 B2: the two-line prompt, HELD HERE AND NOT APPLIED.
+TASK 132 B2: the two-line prompt. APPLIED 2026-10-05 BY gx10-1 -- this file is
+now the RECORD of what was held, not a thing to apply again.
+
+APPLIED AS: the two lines appended AFTER task 133 Part B's `people_in_frame`
+line, so the prompt's order is sentence, people_in_frame, activity,
+interruptible. `GIST_MAX_TOKENS` cuts from the END, so that order cuts
+`interruptible` first, then `activity`, then the count, and the SENTENCE last --
+which satisfies this file's own argument (the sentence must never be the thing
+cut) and 133 Part B's (the count gates an action, so it outlives the other two).
+The enum was verified to match `gist.ACTIVITIES` by resolving the constants,
+not by reading their names: ['idle','desk','eating','talking','moving',
+'resting','unknown'], exactly and in order.
+
+THE CEILING WAS NOT RAISED AGAIN, and that is measured. 81 = 60 + 21 came from
+an EMPTY-ROOM frame whose sentence is 6 tokens; the live base on this box's real
+frames is 4,388 `gist_call` rows since 2026-10-01 at p50 11, p90 24, p95 26,
+p99 32, with `finish_reason='length'` on 1 of 4,388. So p99 32 + the measured
++21 for two lines + ~8 for the count is 61, under 81. TWO CAVEATS STATED RATHER
+THAN SMOOTHED: that base is CENSORED at 60 (the running perception has the OLD
+60, since 81 landed in dba0e7ff 9.7 h after the process started), so the true
+upper tail is unknown and the one observed 60 is the ceiling and not a sentence;
+and the restart that applies this prompt also raises the live ceiling 60 -> 81
+as a side effect. `finish_reason='length'` per day stays the instrument.
+
+--- what was held, verbatim below this line ---
+
 
 The prompt rule (CLAUDE.md, task 104): repair, green, commit; apply, green,
 commit; a prompt is never in the live tree before the whole tree is green,

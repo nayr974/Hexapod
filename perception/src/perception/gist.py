@@ -637,8 +637,11 @@ GIST_SYSTEM = (
     "If there is nobody in the frame, say the room is empty. Report only "
     "what is visible. One sentence only: no preamble, no list, no second "
     "sentence, no speculation, no commentary about the image or the camera. "
-    "Then, on a line of its own and nothing else, answer:\n"
-    "people_in_frame: <integer>"
+    "Then, on three further lines and nothing else, answer:\n"
+    "people_in_frame: <integer>\n"
+    "activity: one of idle, desk, eating, talking, moving, resting, unknown\n"
+    "interruptible: a number from 0 to 1, how free the person looks to be "
+    "interrupted right now (1 is free, 0 is deeply occupied)"
 )
 QUESTION = "What is in front of you right now?"
 
