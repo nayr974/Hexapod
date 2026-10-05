@@ -958,6 +958,17 @@ other worker's box; a brief names the box it is for.
   a robot that seemed to say everything twice (2026-09-28, gx10-1). A
   landing whose cost is deferred to his turns names the read in the
   unmute's step line, the same line that reads the first run.
+- A PROMPT OR PATCH HELD FOR LATER IS RUN AGAINST THE SUITE IN THE TREE THAT
+  HOLDS IT, or its greenness is a guess: task 132's gist prompt sat as a file
+  under `bench/132/` from 2026-10-02 to 2026-10-05 and could never have passed
+  `assert len(GIST_SYSTEM) < len(DESCRIBE_SYSTEM)` (660 against 603 for its two
+  lines alone), found only when it was applied (gx10-1, the first receipt red
+  in all four runs, attributed before anything changed). And that assertion
+  was a PROXY MOVING OPPOSITE TO ITS SUBJECT: Ryan's ruling was about the
+  ANSWER's length, and a prompt asking for closed fields is longer as text
+  while making the reply shorter; it was replaced by an assertion on the
+  output bound in the prompt's own words, driven red by a mutant, the token
+  ceilings (81 against 600) still pinned.
 - A prompt landing is repair, green, commit; apply, green, commit; gated
   restart, with the prompt's patch held as a file under `bench/NN/`
   between, never applied to the live tree before the whole tree is
