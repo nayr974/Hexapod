@@ -700,6 +700,11 @@ hit test subprocesses, never the live camera. The next step is measuring
 what still runs short, not another guess. "Did what it was for" was said
 one run too early, by the brain box and by me.
 
+### 44. gx10-2 can no longer push to GitHub: its SSH key is being refused (2026-10-05 23:59Z)
+**What:** since some time after 21:07Z on 2026-10-05, `git fetch` and `git push` on gx10-2 fail with `Permission denied (publickey)`. The box checked itself: the key file is unchanged (Sep 6, mode 600), the agent holds it, and the fingerprint on disk matches the one loaded, so the key is intact there and GitHub is refusing it. gx10-1 and this machine still reach GitHub, so it is this one key, removed from the account or from the repo's deploy keys.
+**Cost:** the fix for the gesture bursts you saw (142 Part 4) is built, green and committed on gx10-2 only (`1033c1b2`); nothing from that box can land until the key works. gx10-2 keeps building its queue locally meanwhile. The workers will not route the push through gx10-1 or change ssh config, correctly.
+**What you need to do:** in GitHub settings, re-add gx10-2's public key (fingerprint `SHA256:ZcDTrvfhGRsbssh6xLkokF0CtpD2eXJ13IlbYdQ/97E`, label `gx10-2-hexapod`) to your account's SSH keys or the repo's deploy keys; or, if you removed it on purpose, say what transport that box should use instead.
+
 ## Answered
 
 ### 43. How long the robot stays on you after a conversation, and what makes it look around (2026-10-05)
