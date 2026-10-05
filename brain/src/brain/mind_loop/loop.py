@@ -110,7 +110,42 @@ INTERPRET_S = 300
 AGENDA_S = 600
 
 #: `IV:83`: `TICK_INTERVAL_S`, 10 s, "the tick floor was a model-speed bound".
+#: **SHARED BY `ROUTE_JOB`, `APPRAISE_JOB` AND `RESIDENTS_JOB`, AND BY NOTHING
+#: ELSE FROM TASK 143 ITEM 2.** `PRESENCE_JOB` used to read it too and now has
+#: `PRESENCE_S` below; this constant is deliberately NOT retuned, because the
+#: three jobs that keep it are each a model call or a store sweep whose cadence
+#: was chosen against a model-speed bound, and a greeting's delivery latency is
+#: not a reason to move theirs.
 TICK_S = 10
+
+#: TASK 143 ITEM 2: THE WAKE CONSUMER'S OWN PERIOD, and the reason it is not
+#: `TICK_S`.
+#:
+#: WHAT IT COST. The arrival greeting of 2026-10-05 06:16 was 16.5 s from the
+#: `body.sfx` ack tone to the robot's voice, and SIX of those seconds were this
+#: poll: `wake arrival:Ryan` landed at 06:16:25.268Z and `wake_delivered` +
+#: `turn_admitted` at 06:16:31.249/06:16:31.252Z, +5.98 s, with the `jobs` row
+#: reading `every 10s`. At a 10 s period the mean wait on a wake is 5 s and the
+#: worst is 10 s, and NONE of it is work: the tick does a `state` read and one
+#: `ledger` query past a cursor and finds nothing on every spin of a quiet room.
+#:
+#: WHY 1 s. The quantity this job owes is the delay between the robot SEEING
+#: someone and speaking to them, and a second is the bound at which that delay
+#: stops being the dominant term in the greeting (mean 0.5 s, worst 1.0 s). It
+#: is not shorter because `every_s` is an integer (`scheduler/jobs.py:63`) and 1
+#: is its floor, and because nothing downstream can use a finer grain: the wake
+#: itself is written by perception's own tick.
+#:
+#: WHAT IT COSTS, STATED. Two store reads per tick instead of per ten --
+#: `presence.cursor`, a `state` get, and `presence.read_undelivered`, a bounded
+#: `ledger` query past the cursor id -- so about 172,800 reads a day against
+#: 17,280, both off the event loop in `asyncio.to_thread` and both on a local
+#: sqlite file. They are taken under the mind loop's shared `self._lock`, which
+#: is why the period buys latency on the wake and not on anything else: the lock
+#: is held across the two reads only, and the submit that may follow is outside
+#: it. No model call, no network, no row on a tick that finds nothing (the job is
+#: `quiet=True`).
+PRESENCE_S = 1
 #: mind-affect preamble: `mood.py tick` every 15 min, `soma.py tick` every
 #: 10 min, `taste_verdicts.py run` every 15 min 06:00-23:00.
 MOOD_S = 900
@@ -769,8 +804,9 @@ class MindLoop:
         perception's tick, see the row minted and still undelivered, and arm
         delivery afterwards knowing exactly what the first armed tick will find.
 
-        **One speaking wake per tick.** The rest wait for the next spin ten
-        seconds later; two greetings submitted into the same instant would be a
+        **One speaking wake per tick.** The rest wait for the next spin
+        `PRESENCE_S` later (task 143 item 2: one second, not ten); two greetings
+        submitted into the same instant would be a
         `BUSY` drop for the second anyway, and the cursor stopping short is what
         keeps it a wake rather than a lost row.
 
@@ -1294,7 +1330,8 @@ JOB_SPECS: tuple[JobSpec, ...] = (
         # Task 31 Part B.6. A store read, at most one `submit`, and a cursor
         # write -- `submit` returns at admission and this job never awaits the
         # turn's terminal, so the cap is small on purpose.
-        name=PRESENCE_JOB, every_s=TICK_S, handler=PRESENCE_JOB, misfire="skip",
+        name=PRESENCE_JOB, every_s=PRESENCE_S, handler=PRESENCE_JOB,
+        misfire="skip",
         wall_cap_s=15, quiet=True,
     ),
 )
@@ -1363,6 +1400,7 @@ __all__ = [
     "JOB_SPECS",
     "MOOD_JOB",
     "PRESENCE_JOB",
+    "PRESENCE_S",
     "PROPOSE_JOB",
     "RESIDENTS_JOB",
     "RHYTHM_JOB",

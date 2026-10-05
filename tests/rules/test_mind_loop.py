@@ -789,11 +789,19 @@ def test_the_job_table_is_the_rules_cadences():
     assert by_name["mind_deliver"].scheduled is False
     # Quiet where the rules say the job ticks often (contract rule 2).
     quiet = {s.name for s in JOB_SPECS if s.quiet}
-    # `mind_presence` joined them in task 31 Part B.6: a 10 s job whose `jobs`
+    # `mind_presence` joined them in task 31 Part B.6: a frequent job whose `jobs`
     # row says everything its scheduler history would.
     assert quiet == {"mind_rhythm", "mind_route", "mind_appraise", "mind_residents",
                      "mind_propose", "mind_deliver", "mind_presence"}
-    assert by_name["mind_presence"].every_s == 10
+    #: **TASK 143 ITEM 2: ONE SECOND, AND NO LONGER `TICK_S`.** It read 10 here
+    #: with the other three, and 6.0 s of the 16.5 s arrival greeting of
+    #: 2026-10-05 06:16 was this poll (`wake` 06:16:25.268Z,
+    #: `wake_delivered` 06:16:31.249Z). The period is a DELIVERY LATENCY on
+    #: something Ryan is waiting for, which none of the other three are, so it is
+    #: the only one that moved; `tests/rules/test_presence_greeting_latency.py`
+    #: holds the pair (its own period, the other three on `TICK_S`) and the cost.
+    assert by_name["mind_presence"].every_s == 1
+    assert by_name["mind_presence"].every_s != by_name["mind_route"].every_s
     # Every one of them has a handler.
     loop = MindLoop(store=None, gateway=None, config=MindConfig(enabled=True))
     assert set(by_name) <= set(loop.handlers())

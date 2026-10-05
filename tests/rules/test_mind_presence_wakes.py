@@ -380,10 +380,16 @@ async def test_the_consumer_never_writes_the_mind_s_proposal_rows(store):
 
 
 async def test_the_job_is_registered_and_quiet():
-    from brain.mind_loop.loop import JOB_SPECS, PRESENCE_JOB
+    from brain.mind_loop.loop import JOB_SPECS, PRESENCE_JOB, PRESENCE_S, TICK_S
 
     spec = next(s for s in JOB_SPECS if s.name == PRESENCE_JOB)
-    assert spec.every_s == 10 and spec.quiet is True
+    #: **TASK 143 ITEM 2: ONE SECOND, AND ITS OWN CONSTANT.** This read 10 -- the
+    #: `TICK_S` the route, appraise and residents jobs share -- and 6.0 s of the
+    #: 16.5 s arrival greeting of 2026-10-05 06:16 was the wait on this poll
+    #: (`wake` 06:16:25.268Z, `wake_delivered` 06:16:31.249Z). The period is read
+    #: from the constant rather than retyped, so the two cannot drift.
+    assert spec.every_s == PRESENCE_S == 1 and spec.quiet is True
+    assert spec.every_s != TICK_S
     assert MindLoop(store=None, gateway=None).handlers()[PRESENCE_JOB].__name__ == "tick_presence"
 
 
