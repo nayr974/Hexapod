@@ -1,0 +1,597 @@
+"""TASK 142 PART 0: nothing raised focus at all, so Follow was never rendered.
+
+**THE FAULT, IN RYAN'S WORDS (2026-10-05):** "the robot is in active conversation
+with me and still looking around all over the place."
+
+**AND IN THE STORE.** `Moment.note` is the ONLY writer of the focus map and had
+no production caller anywhere in `brain/src` or `mind/src`. Live, with him
+identified and present:
+
+    state.room_now     -> n_present 1, identity_states {"Ryan": "present"}
+    state.social.moment-> openness 'available', policy 'explore', focus []
+
+so `best_focus(present)` returned `(None, 0.0)`, `openness_for`'s `present and
+best_f >= FOCUS_FOLLOW_F` was never true, and all 40 `social.gaze_policy` rows of
+a fifteen-minute stretch read `explore`, none `follow`.
+
+**THREE KEY SPACES DISAGREE, AND THAT IS WHY A NAIVE FIX WRITES A ROW AND CHANGES
+NOTHING:**
+
+    turns.speaker               speaker_1 / speaker_2   (diarizer tags)
+    room_now.identity_states    {"Ryan": "present"}     (bare NAME)
+    the social layer's present   id:Ryan, anon:450ed9   (PERSON KEYS)
+
+`best_focus` matches the third. So the discriminating fixtures in this file put a
+bare name and a diarizer tag beside the person key and assert the level lands on
+the key -- which is where a right implementation and three wrong ones part.
+
+Fixtures are built by calling the writers: `room_now` through the store as
+perception's room writer publishes it (the helpers below are
+`tests/rules/test_social_scene_task.py`'s, which carries that file's own note on
+why), the scene by the real `SceneTask.compute`, the robot's speaking by the
+real process-wide `speaking_state` writer, and the `runs` rows in the shape
+`RunEngine._append_run_row` writes (one row per state TRANSITION, which is what
+`console.api._runs_in_flight` reads the latest of).
+"""
+
+from __future__ import annotations
+
+import pytest
+from brain.body.gaze_policy import Explore, Follow
+from brain.row_keys import PERSON_KEY_MIGRATED, ROOM_STATE_KEY
+from brain.social import moment as moment_mod
+from brain.social import rows
+from brain.social import scene as scene_mod
+from brain.store import Store
+
+from brain import speaking_state, speech_onset
+
+PERCEPTION = "perception.room"
+SESSION = "reachy"
+
+
+@pytest.fixture()
+def store(tmp_path):
+    return Store.open(tmp_path / "hexapod.db")
+
+
+@pytest.fixture(autouse=True)
+def _singletons(tmp_path):
+    """Swap and restore BOTH process-wide readers the scene consults.
+
+    `tests/rules/test_social_scene_task.py`'s fixture, verbatim and for its
+    reason: a state left behind outlives this file and fails an unrelated test in
+    another order (task 110 B.5), and the two modules do not share a swap API.
+    """
+    speaking_before = speaking_state.WRITER
+    speaking_state.WRITER = speaking_state.SpeakingWriter()
+    onset_before = speech_onset.set_writer(
+        speech_onset.OnsetWriter(str(tmp_path / "speech-onset.json")))
+    yield
+    speaking_state.WRITER = speaking_before
+    speech_onset.set_writer(onset_before)
+
+
+# ------------------------------------------------------------------- fixtures
+
+
+def roster_entry(*, key="id:Ryan", identity="Ryan", pid=None, attentive=False,
+                 present_s=30.0, bearing_deg=-5.9):
+    return {"key": key, "identity": identity, "pid": pid, "status": "known",
+            "attentive": attentive, "last_seen": "2026-10-05T06:00:00.000Z",
+            "last_seen_age_s": 0.2, "present_s": present_s, "in_view": True,
+            "entered": True, "confidence": 0.7, "persistence": 1.0,
+            "bearing_rad": -0.103, "bearing_deg": bearing_deg,
+            "frame": "head_camera"}
+
+
+def write_room(store, *, roster=(), ts="2026-10-05T06:00:00.000Z"):
+    """`state.room_now` as perception's room writer publishes it.
+
+    **`identity_states` IS KEYED BY BARE NAME AND `roster` BY PERSON KEY, and
+    that disagreement is the fixture's whole job** -- it is what the live row
+    carries, and a reader that took the wrong one writes a level nothing matches.
+    """
+    named = [r["identity"] for r in roster if r.get("identity")]
+    store.set("state", ROOM_STATE_KEY, {"json": {
+        "ts": ts, "camera_ok": True, "camera": "ok",
+        "people": len(named),
+        "unknowns": sum(1 for r in roster if not r.get("identity")),
+        "n_present": len(roster), "names": named,
+        "identity_states": {name: "present" for name in named},
+        "roster": list(roster), "events": [], "gist": None,
+        "roster_frame": "head_camera", "writer": PERCEPTION,
+    }}, writer=PERCEPTION)
+
+
+def run_row(store, *, run_id="r1", state="STREAMING"):
+    """One `runs` row, in the shape `RunEngine._append_run_row` writes.
+
+    ONE ROW PER STATE TRANSITION, which is why `console.api._runs_in_flight` --
+    the reading the scene takes -- asks for the LATEST state per `run_id` and
+    never a count (task 71: every finished run leaves PENDING and STREAMING
+    behind for ever).
+    """
+    store.append("runs", {"run_id": run_id, "session_id": SESSION, "state": state},
+                 writer="brain.turn.engine")
+
+
+def arm_migrations(task, store):
+    """Land the drain's cursor past the present, as the first live tick does.
+
+    The drain ADOPTS THE PRESENT on its first read (`presence.newest_id`'s
+    reason), so a test that wants the next row applied has to get past that read.
+    Done by writing a row and adopting it rather than by assigning a literal id:
+    `ledger.id` starts at 1, and a hand-set cursor of 1 silently excludes the
+    first row -- which is the off-by-one this helper exists to not make.
+    """
+    migration_row(store, key="anon:nobody", retired_from="anon:gone")
+    assert task._apply_migrations() == 0
+    assert task._seen_migration_id > 0
+
+
+def migration_row(store, *, key, retired_from=None, was_key=None,
+                  at="2026-10-05T06:00:01.000Z"):
+    """A `person.key_migrated` row in perception's own shape.
+
+    The live keys, read from the store on 2026-10-05: `event, at, key, identity,
+    pid, was_key, retired_from`. BOTH superseded names appear because perception
+    writes both and they mean different things -- `was_key` is the event's own
+    field (`perception/people.py:823`, the key the track migrated FROM) and
+    `retired_from` is written by `perception/room.py:_ledger_event` when the
+    room's redirect table rewrote this row's `key`.
+    """
+    payload = {"event": PERSON_KEY_MIGRATED, "at": at, "key": key,
+               "identity": "Ryan", "pid": "450ed9"}
+    if retired_from is not None:
+        payload["retired_from"] = retired_from
+    if was_key is not None:
+        payload["was_key"] = was_key
+    store.append("ledger", {"source": rows.PERCEPTION_SOURCE, "json": payload},
+                 writer=PERCEPTION)
+
+
+class _Relay:
+    """`GazeRelay.set_policy(policy, now=)` -> bool (`gaze_relay.py:636`)."""
+
+    def __init__(self) -> None:
+        self.policies: list = []
+
+    def set_policy(self, policy, *, now=None) -> bool:
+        if self.policies and self.policies[-1] == policy:
+            return False
+        self.policies.append(policy)
+        return True
+
+
+def _wired(store, *, clock=None):
+    """The scene task and the moment task, wired as `app.py` wires them."""
+    now = clock or (lambda: 1000.0)
+    feed = scene_mod.SceneFeed()
+    scene_task = scene_mod.SceneTask(store, feed, clock=now)
+    relay = _Relay()
+    moment = moment_mod.Moment(store, relay=relay, clock=now)
+    task = moment_mod.MomentTask(store, moment, clock=now)
+    return scene_task, task, moment, relay
+
+
+def _publish(scene_task, store):
+    """Compute the scene and put it where `MomentTask` reads it."""
+    scene = scene_task.compute()
+    assert scene is not None
+    store.set("state", rows.SCENE_STATE, {"json": scene}, writer=scene_mod.WRITER)
+    return scene
+
+
+# ---------------------------------------- the one spelling of perception's source
+
+
+def test_THE_TWO_SPELLINGS_OF_PERCEPTIONS_LEDGER_SOURCE_AGREE():
+    """`social/rows.py`'s `PERCEPTION_SOURCE` is a DELIBERATE duplicate of
+    `mind_loop/presence.py`'s `SOURCE`, and this is the test that keeps them
+    equal -- the arrangement `turn/states.py`'s `SOCIAL_SOURCE` already has with
+    `social/rows.py`'s `SOURCE`, and for the same reason: importing the wake
+    consumer from `social/` to read one string would pull the whole module in
+    behind it. One of the two carries the word; this is what stops a drift.
+
+    A drift here is silent in the worst way: the drain's query would return zero
+    rows for ever and `focus_raised` would keep climbing while no level ever
+    followed a re-key -- a convincing zero from a `where` nobody can see is wrong.
+    """
+    from brain.mind_loop import presence as presence_mod
+
+    assert rows.PERCEPTION_SOURCE == presence_mod.SOURCE == "perception"
+    #: And it is a source the ledger's own CHECK admits, so a row written under it
+    #: is a row this query can find.
+    assert rows.PERCEPTION_SOURCE != rows.SOURCE
+
+
+# ------------------------------- THE TEST THAT WOULD HAVE CAUGHT THE CLASS
+
+
+def test_A_TURN_RAISES_FOCUS_ON_A_KEY_best_focus_MATCHES_AND_RENDERS_FOLLOW(store):
+    """**THE WHOLE CLASS, in one sequence through the production path.**
+
+    Red on the pre-fix tree, where `MomentTask.tick` raised nothing: the level is
+    `[]`, `best_focus` answers `(None, 0.0)`, and the policy is Explore.
+
+    The three assertions are deliberately separate, because a wrong fix passes
+    some of them: a level written under a bare name passes "a level exists" and
+    fails "`best_focus` matches it"; a level written on the right key but after
+    the tick passes both and renders Explore for one more tick.
+    """
+    write_room(store, roster=[roster_entry(attentive=True)])
+    scene_task, task, moment, relay = _wired(store)
+
+    #: BEFORE: the room is seen, nobody has spoken, and nothing is in focus.
+    _publish(scene_task, store)
+    task.tick()
+    assert moment.best_focus(["id:Ryan"]) == (None, 0.0)
+    assert isinstance(relay.policies[-1], Explore)
+    assert task.focus_raised == 0
+
+    #: HIS TURN. A run in flight on his session is what the scene reads as a turn
+    #: to the robot, and the row is written in the engine's own shape.
+    run_row(store, state="STREAMING")
+    scene = _publish(scene_task, store)
+    assert scene["conversation"]["state"] == rows.CONVERSATION_TO_ROBOT
+
+    task.tick()
+
+    #: 1. A LEVEL EXISTS, raised to 1.0 and attributed to his turn.
+    assert task.focus_raised == 1
+    assert moment.focus_of("id:Ryan") == 1.0
+    #: 2. ON A KEY `best_focus(present)` MATCHES -- the one the pre-fix tree could
+    #: not do, and the one a bare name or a diarizer tag would fail.
+    who, level = moment.best_focus(["id:Ryan"])
+    assert (who, level) == ("id:Ryan", 1.0)
+    assert level >= rows.FOCUS_FOLLOW_F
+    #: 3. AND THE RENDERED POLICY IS FOLLOW, in the SAME tick. This is what Ryan
+    #: sees: the head on him instead of sweeping the room.
+    assert moment.openness == rows.OPENNESS_ENGAGED
+    assert isinstance(relay.policies[-1], Follow)
+    assert relay.policies[-1].who == "id:Ryan"
+    #: And the row the moment published says so, so a census can read it.
+    stored = store.get("state", rows.MOMENT_STATE)["json"]
+    assert [entry["who"] for entry in stored["focus"]] == ["id:Ryan"]
+    assert stored["policy"] == "follow"
+
+
+def test_THE_ROBOTS_OWN_REPLY_RAISES_IT_TOO_and_the_reason_says_which(store):
+    """"a turn by EITHER party". The robot's reply starting is the second instant.
+
+    Driven through the REAL process-wide `speaking_state` writer, which is what
+    the scene reads (`speaking_state.writer().describe()["busy"]`) and what the
+    voice gateway notes on every reply.
+    """
+    write_room(store, roster=[roster_entry()])
+    scene_task, task, moment, relay = _wired(store)
+    _publish(scene_task, store)
+    task.tick()
+    assert moment.focus_of("id:Ryan") == 0.0
+
+    #: BOUND FIRST: `SpeakingWriter.note` returns early with no store, so an
+    #: unbound writer would leave the scene reading `idle` and this test green for
+    #: the wrong reason. `app.py` binds it where the voice gateway is mounted.
+    speaking_state.writer().bind(store)
+    speaking_state.writer().note(True, "tts_first_chunk", session_id=SESSION)
+    assert speaking_state.writer().describe()["busy"] is True
+    scene = _publish(scene_task, store)
+    assert scene["conversation"]["state"] == rows.CONVERSATION_SPEAKING
+
+    task.tick()
+    assert moment.focus_of("id:Ryan") == 1.0
+    #: THE REASON IS THE DESIGN'S CLOSED VOCABULARY, so a census can tell a level
+    #: raised by his voice from one raised by the robot's reply.
+    stored = store.get("state", rows.MOMENT_STATE)["json"]
+    assert stored["focus"][0]["raised_by"] == rows.FOCUS_RAISED_REPLY
+    assert rows.FOCUS_RAISED_REPLY in rows.FOCUS_RAISED_REASONS
+    assert isinstance(relay.policies[-1], Follow)
+
+
+def test_AN_IDLE_ROOM_RAISES_NOTHING_and_the_focus_still_decays(store):
+    """The negative arm, and it is the one that says the raise is a TURN and not a
+    presence: a person in the room with nobody talking is `explore`, which is the
+    behaviour Ryan asked for everywhere except in conversation.
+
+    Driven as a sequence over a moving clock, because the claim is about time:
+    raised while talking, decayed to Explore after it stops.
+    """
+    write_room(store, roster=[roster_entry()])
+    now = [1000.0]
+    scene_task, task, moment, relay = _wired(store, clock=lambda: now[0])
+
+    run_row(store, state="STREAMING")
+    _publish(scene_task, store)
+    task.tick()
+    assert isinstance(relay.policies[-1], Follow)
+
+    #: THE TURN ENDS: the run reaches its terminal, so the scene reads idle.
+    run_row(store, state="FINAL")
+    scene = _publish(scene_task, store)
+    assert scene["conversation"]["state"] == rows.CONVERSATION_IDLE
+
+    before = task.focus_raised
+    now[0] += 41.0                     # past the explore edge at the 20 s half-life
+    _publish(scene_task, store)
+    task.tick()
+    assert task.focus_raised == before, "an idle room raised focus"
+    assert moment_mod.band(moment.focus_of("id:Ryan")) == rows.FOCUS_BAND_SILENT
+    assert isinstance(relay.policies[-1], Explore)
+
+
+# --------------------------------------------- the key choice, arm by arm
+
+
+def test_THE_KEY_IS_A_PERSON_KEY_AND_NOT_A_NAME_OR_A_DIARIZER_TAG(store):
+    """The discriminating fixture for the three key spaces.
+
+    `room_now` carries `identity_states {"Ryan": "present"}` and the roster
+    carries `id:Ryan`; a turn carries `speaker_1`. All three name the same man and
+    only one of them is a key `best_focus` can match, so the level is asserted
+    PRESENT on the key and ABSENT on the other two -- the second half being what a
+    wrong implementation passes the first half with.
+    """
+    write_room(store, roster=[roster_entry()])
+    stored_room = store.get("state", ROOM_STATE_KEY)["json"]
+    assert stored_room["identity_states"] == {"Ryan": "present"}
+    assert [r["key"] for r in stored_room["roster"]] == ["id:Ryan"]
+
+    scene_task, task, moment, _relay = _wired(store)
+    run_row(store, state="PENDING")
+    _publish(scene_task, store)
+    task.tick()
+
+    assert moment.focus_of("id:Ryan") == 1.0
+    for not_a_key in ("Ryan", "speaker_1", "speaker_2", "anon:450ed9"):
+        assert moment.focus_of(not_a_key) == 0.0, not_a_key
+    #: And `best_focus` finds nothing when asked in the wrong space, which is what
+    #: the live row was: a level somewhere and `(None, 0.0)` at the door.
+    assert moment.best_focus(["Ryan"]) == (None, 0.0)
+    assert moment.best_focus(["id:Ryan"])[0] == "id:Ryan"
+
+
+def test_THE_THREE_ARMS_OF_THE_KEY_CHOICE():
+    """`focus_keys`, driven arm by arm. The rule is the brief's, verbatim."""
+    keys = moment_mod.focus_keys
+    #: ARM 2 FIRST, because it is the common case in this room and the one
+    #: production takes: exactly one person present, that key, no join invented.
+    assert keys(resolved=(), present=["id:Ryan"]) == ["id:Ryan"]
+    #: ARM 3: a conversation in a room. Every present key, because guessing which
+    #: of three people spoke is the invented join arm 2 exists to refuse.
+    assert keys(resolved=(), present=["id:Ryan", "anon:ab", "tr:7"]) == [
+        "id:Ryan", "anon:ab", "tr:7"]
+    #: ARM 1: the roster resolved the speaker to EXACTLY ONE present key.
+    assert keys(resolved=["anon:ab"], present=["id:Ryan", "anon:ab"]) == ["anon:ab"]
+    #: TWO is not a resolution, so arm 1 does not fire and arm 3 carries it.
+    assert keys(resolved=["id:Ryan", "anon:ab"],
+                present=["id:Ryan", "anon:ab"]) == ["id:Ryan", "anon:ab"]
+    #: A resolution to somebody NOT PRESENT is not a resolution either: the level
+    #: must land on a key `best_focus(present)` can match, which is the whole
+    #: point of this function.
+    assert keys(resolved=["anon:gone"], present=["id:Ryan"]) == ["id:Ryan"]
+    #: AN EMPTY ROOM RAISES NOTHING rather than raising on a remembered key.
+    assert keys(resolved=["id:Ryan"], present=[]) == []
+    assert keys(resolved=(), present=[]) == []
+    #: Duplicates and blanks in the roster cannot produce two notes for one person.
+    assert keys(resolved=(), present=["id:Ryan", "id:Ryan", ""]) == ["id:Ryan"]
+
+
+def test_PRODUCTION_PASSES_NO_RESOLVED_SPEAKER_and_the_tree_has_none_to_pass(store):
+    """Arm 1 is dormant TODAY, and that is a fact about the tree, not an omission.
+
+    `room_now`'s roster carries `key`, `identity` and `pid` and NO speaker field,
+    so the roster resolves no diarizer tag to a person key at all; the only
+    speaker-to-person resolution in the repo is `turn/binder.py`'s
+    FaceSpeakerBinder, which is per-turn state inside the engine and reaches the
+    social layer nowhere. The brief's rule says what to do when the roster gives
+    nothing, so arms 2 and 3 carry every turn.
+
+    Pinned so that whoever publishes such a resolution finds the arm waiting and
+    this test telling them which call site to change, rather than re-deriving it.
+    """
+    import inspect
+
+    from brain import row_keys
+
+    roster_fields = {name: getattr(row_keys, name) for name in dir(row_keys)
+                     if name.startswith("ROSTER_")}
+    assert "speaker" not in {str(v) for v in roster_fields.values()}
+    #: And the one production call site passes the empty resolution explicitly.
+    body = inspect.getsource(moment_mod.MomentTask._raise_focus)
+    assert "focus_keys(resolved=()" in body
+
+
+# -------------------------------------------- focus follows a key migration
+
+
+def test_A_LEVEL_UNDER_A_RETIRED_KEY_MOVES_TO_THE_SURVIVING_ONE(store):
+    """The brief's second half, and it is the same fault one step later.
+
+    Perception re-keys him many times an hour -- FOURTEEN `person.key_migrated`
+    rows in one evening, every one toward `id:Ryan` -- so a level raised on
+    `anon:450ed9` and left there is a level `best_focus(present)` can never match,
+    and Follow stops for the reason Part 0 exists.
+
+    Driven as a sequence: raised under the anon key while that is who he is, then
+    re-keyed, then `best_focus` asked in the NEW space.
+    """
+    write_room(store, roster=[roster_entry(key="anon:450ed9", identity=None,
+                                           pid="450ed9")])
+    scene_task, task, moment, relay = _wired(store)
+    run_row(store, state="STREAMING")
+    _publish(scene_task, store)
+    task.tick()
+    assert moment.focus_of("anon:450ed9") == 1.0
+    assert isinstance(relay.policies[-1], Follow)
+
+    #: PERCEPTION RESOLVES HIM. The roster re-keys and the migration row lands.
+    write_room(store, roster=[roster_entry(key="id:Ryan", identity="Ryan",
+                                           pid="450ed9")])
+    migration_row(store, key="id:Ryan", retired_from="anon:450ed9")
+    #: The cursor adopts the present on its first read, so the row is applied on
+    #: the tick after it lands -- which is the `_answer_new_openings` shape and is
+    #: why this is driven as two ticks and not one.
+    task._seen_migration_id = 0
+    _publish(scene_task, store)
+    task.tick()
+    migration_row(store, key="id:Ryan", retired_from="anon:450ed9")
+    _publish(scene_task, store)
+    task.tick()
+
+    assert task.migrated >= 1
+    assert moment.focus_of("anon:450ed9") == 0.0, "the level stayed on the dead key"
+    who, level = moment.best_focus(["id:Ryan"])
+    assert who == "id:Ryan" and level >= rows.FOCUS_FOLLOW_F
+    assert isinstance(relay.policies[-1], Follow)
+    assert relay.policies[-1].who == "id:Ryan"
+
+
+def test_THE_MIGRATION_MOVES_A_LEVEL_UNDER_EITHER_SUPERSEDED_NAME(store):
+    """`retired_from` AND `was_key`. Perception writes both and they differ.
+
+    The brief names `retired_from`; `was_key` is the event's own field and is the
+    `tr: -> anon:` rung's only trace (task 111). Either can be the key a level
+    sits under, so applying only one would strand the other's -- the
+    one-path-guarded fault, which this repo has paid for with a guard bypassed
+    eighty lines away in the same file.
+    """
+    write_room(store, roster=[roster_entry(key="id:Ryan")])
+    _scene_task, task, moment, _relay = _wired(store)
+    arm_migrations(task, store)
+
+    moment.note("tr:7", rows.FOCUS_RAISED_ADDRESSED)
+    migration_row(store, key="anon:450ed9", was_key="tr:7")
+    assert task._apply_migrations() == 1
+    assert moment.focus_of("tr:7") == 0.0
+    assert moment.focus_of("anon:450ed9") == 1.0
+
+    migration_row(store, key="id:Ryan", retired_from="anon:450ed9")
+    assert task._apply_migrations() == 1
+    assert moment.focus_of("id:Ryan") == 1.0
+    #: THE CHAIN COMPOSES, which is why the rows are applied id-ASCENDING: applied
+    #: backwards the level would have been left on `tr:7`.
+    assert moment.focus_of("anon:450ed9") == 0.0
+
+
+def test_A_MIGRATION_NEVER_LOWERS_THE_SURVIVORS_OWN_LEVEL(store):
+    """Both keys can hold a level, and the higher DECAYED one survives.
+
+    He was seen as a stranger and as himself inside one episode, so the retired
+    key can carry a minutes-old 1.0 while the survivor carries a fresh one.
+    Carrying the retired value unconditionally would walk a fresh level backwards;
+    carrying the survivor's would throw away the raise the migration exists to
+    rescue. Driven both ways round on a moving clock, which is the only fixture
+    that tells the two rules apart.
+    """
+    now = [1000.0]
+    moment = moment_mod.Moment(store, clock=lambda: now[0])
+    task = moment_mod.MomentTask(store, moment, clock=lambda: now[0])
+    arm_migrations(task, store)
+
+    #: STALE ON THE RETIRED KEY, FRESH ON THE SURVIVOR: the survivor wins.
+    moment.note("anon:450ed9", rows.FOCUS_RAISED_ADDRESSED)
+    now[0] += 60.0
+    moment.note("id:Ryan", rows.FOCUS_RAISED_ADDRESSED)
+    migration_row(store, key="id:Ryan", retired_from="anon:450ed9")
+    task._apply_migrations()
+    assert moment.focus_of("id:Ryan") == 1.0
+    assert moment.focus_of("anon:450ed9") == 0.0
+
+    #: THE OTHER WAY ROUND: fresh on the retired key, stale on the survivor. The
+    #: retired key's level is the one that must travel.
+    now[0] += 60.0
+    moment.note("anon:ab", rows.FOCUS_RAISED_ADDRESSED)
+    now[0] += 60.0
+    #: THE DISCRIMINATING QUANTITY is the comparison, not a threshold: the
+    #: survivor's level is two minutes old and the retired key's is one, so a
+    #: rule that keeps the survivor's and a rule that keeps the higher one give
+    #: different answers here, which is the whole fixture.
+    assert moment.focus_of("id:Ryan") < moment.focus_of("anon:ab")
+    assert moment_mod.band(moment.focus_of("id:Ryan")) == rows.FOCUS_BAND_SILENT
+    stale, travelling = moment.focus_of("id:Ryan"), moment.focus_of("anon:ab")
+    migration_row(store, key="id:Ryan", retired_from="anon:ab")
+    task._apply_migrations()
+    #: THE LEVEL THAT TRAVELS IS THE DECAYED ONE, because what moves is the
+    #: stored triple (value at the last raise, reason, instant) and not a number
+    #: re-stamped as if the raise had just happened: a migration is bookkeeping
+    #: about a key, never a reason for `F` to go up. 135's three restart faults
+    #: were each a level aged against the wrong clock, and this is the same claim.
+    assert moment.focus_of("id:Ryan") == travelling > stale
+    assert moment.focus_of("anon:ab") == 0.0
+
+
+def test_THE_MIGRATION_DRAIN_ADOPTS_THE_PRESENT_and_never_replays_history(store):
+    """A cursor of zero would replay every migration the store has ever held.
+
+    Fourteen in an evening and 426 `was_key` rows all-time on this box, so a
+    replay would move levels around for people who left hours ago -- which is
+    `presence.newest_id`'s own reason, in a second consumer.
+    """
+    #: AN INJECTED CLOCK, so a level is exactly 1.0: `Moment`'s default is
+    #: `time.monotonic` and the half-life decays it between two statements, which
+    #: would make every assertion here an approximation of the thing being tested.
+    moment = moment_mod.Moment(store, clock=lambda: 1000.0)
+    task = moment_mod.MomentTask(store, moment, clock=lambda: 1000.0)
+    moment.note("anon:old", rows.FOCUS_RAISED_ADDRESSED)
+    for _ in range(3):
+        migration_row(store, key="id:Ryan", retired_from="anon:old")
+
+    #: THE FIRST READ APPLIES NOTHING and lands the cursor on the newest row.
+    assert task._apply_migrations() == 0
+    assert task._seen_migration_id > 0
+    assert moment.focus_of("anon:old") == 1.0, "history was replayed"
+    #: A SECOND READ WITH NOTHING NEW is also a no-op, so the adopt is not a
+    #: one-tick window that re-opens.
+    assert task._apply_migrations() == 0
+
+    #: AND A ROW LANDING AFTER THE ADOPT IS APPLIED.
+    migration_row(store, key="id:Ryan", retired_from="anon:old")
+    assert task._apply_migrations() == 1
+    assert moment.focus_of("id:Ryan") == 1.0
+
+
+def test_A_MIGRATION_TO_ITSELF_OR_FROM_NOTHING_IS_A_NO_OP(store):
+    """The rows perception really writes include ones with no superseded name.
+
+    `retired_from` is written only when the redirect table rewrote the key, so a
+    row can carry neither it nor a differing `was_key`; and `key == was_key` is
+    possible on a row a redirect already normalised. Neither may drop the level.
+    """
+    moment = moment_mod.Moment(store, clock=lambda: 1000.0)
+    task = moment_mod.MomentTask(store, moment, clock=lambda: 1000.0)
+    arm_migrations(task, store)
+    moment.note("id:Ryan", rows.FOCUS_RAISED_ADDRESSED)
+
+    migration_row(store, key="id:Ryan")
+    migration_row(store, key="id:Ryan", was_key="id:Ryan")
+    assert task._apply_migrations() == 0
+    assert moment.focus_of("id:Ryan") == 1.0
+    assert moment.migrate("id:Ryan", "id:Ryan") == 1.0
+    assert moment.migrate("id:Ryan", "") == 1.0
+    #: A migration FROM a key holding nothing leaves the survivor alone.
+    assert moment.migrate("id:Ryan", "anon:never") == 1.0
+
+
+def test_AN_UNREADABLE_LEDGER_COSTS_THE_TICK_NOTHING(store):
+    """A reading never costs a tick: the drain returns 0 and the tick goes on.
+
+    The focus map is in memory and the levels are already there; a drain that
+    raised would take the gaze policy down with it.
+    """
+    moment = moment_mod.Moment(store)
+
+    class _Broken:
+        class _Conn:
+            def execute(self, *a, **k):
+                raise RuntimeError("the ledger is gone")
+
+        _conn = _Conn()
+
+        def get(self, *a, **k):
+            return None
+
+    task = moment_mod.MomentTask(_Broken(), moment)
+    assert task._apply_migrations() == 0
+    #: And the tick still runs: an empty scene, no people, no raise, no crash.
+    assert task.tick() is None or True

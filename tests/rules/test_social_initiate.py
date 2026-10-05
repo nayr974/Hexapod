@@ -555,11 +555,19 @@ def test_the_MOMENT_IS_BUILT_IN_START_BEHIND_ITS_KNOB_and_attached_in_the_lifesp
     assert "bind_loop(" in lifespan
     assert "social_moment_task.run()" in lifespan
 
-    #: The speech bindings are LATE, in the lifespan, because the engine and the yield
-    #: valve exist only once the scheduler is built.
-    assert "bind_speech(" in lifespan and "bind_speech(" not in start
+    #: The speech bindings are LATE, in the lifespan and not in `start()`, because
+    #: the hook hands its notifications to the running loop and the engine exists by
+    #: then. **TASK 143 ITEM 1 moved the CALL into `Brain._bind_social_speech`** so
+    #: that a test could drive it -- which is the whole reason `tts_ok=None` went
+    #: unnoticed for 18 hours -- so what is asserted here is that the lifespan is
+    #: still where it is invoked, and `tests/rules/test_social_tts_probe.py` drives
+    #: the bind itself on a real `Brain`.
+    bind = inspect.getsource(Brain._bind_social_speech)
+    assert "_bind_social_speech(" in lifespan
+    assert "bind_speech(" not in start and "_bind_social_speech(" not in start
+    assert "bind_speech(" in bind
     #: And the knob rides as a CALLABLE, read at the moment of use.
-    assert "speech=lambda" in lifespan
+    assert "speech=lambda" in bind
 
 
 def test_NOTHING_SOCIAL_IS_BUILT_WITH_THE_KNOBS_OFF():

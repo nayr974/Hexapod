@@ -49,7 +49,7 @@ import datetime as _dt
 import logging
 import math
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 #: TASK 136 D2: the gate's arithmetic, imported rather than re-implemented. The
@@ -124,6 +124,57 @@ def raise_to(f: float, reason: str) -> float:
     if reason == rows.FOCUS_RAISED_ANSWERED_BID:
         return max(0.0, min(1.0, float(f) + rows.FOCUS_ANSWERED_BID))
     raise ValueError(f"not a reason F rises for: {reason!r}")
+
+
+def focus_keys(*, resolved: Sequence[str], present: Sequence[str]) -> list[str]:
+    """Which PERSON KEYS a turn raises focus on. TASK 142 PART 0, ruled.
+
+    **THE THREE KEY SPACES DISAGREE, AND THIS FUNCTION IS WHERE THAT IS FACED.**
+
+      ``turns.speaker``            ``speaker_1`` / ``speaker_2`` -- the diarizer's
+                                   own tag, a label on a voice.
+      ``room_now.identity_states`` ``{"Ryan": "present"}`` -- keyed by BARE NAME.
+      the social layer's `present` ``id:Ryan``, ``anon:450ed9`` -- PERSON KEYS,
+                                   which is what `best_focus` matches and what
+                                   `Moment.note` must therefore be given.
+
+    A naive fix writes a level under a diarizer tag or a bare name, `best_focus`
+    matches nothing, and the row changes while the behaviour does not. So the
+    rule is the brief's, verbatim, in three arms:
+
+      1. **the speaker's key**, when the roster's own resolution gives EXACTLY
+         ONE present key for that speaker (`resolved`);
+      2. otherwise, when EXACTLY ONE person is present, that key -- the common
+         case in this room, and NO JOIN INVENTED;
+      3. otherwise EVERY present key -- a conversation in a room, where the
+         robot is in it with all of them and guessing which one spoke would be
+         the invented join arm 2 exists to refuse.
+
+    `resolved` IS THE ROSTER'S ANSWER, NOT A JOIN THIS FUNCTION MAKES. It is
+    "the present person keys the roster resolves for this turn's speaker", and
+    arm 1 takes it only when there is exactly one, because two is not a
+    resolution. **The caller passes `()` today**, and that is the honest state
+    rather than an omission: `room_now`'s roster carries `key`, `identity` and
+    `pid` and NO speaker field (`row_keys.ROSTER_*`), so the roster resolves no
+    diarizer tag to a key at all, and the only speaker-to-person resolution in
+    the tree is `turn/binder.py`'s FaceSpeakerBinder, which is per-turn state
+    inside the engine and reaches the social layer nowhere. Arm 1 is therefore
+    where that resolution lands the day perception or the binder publishes one,
+    and until then arms 2 and 3 carry every turn -- which is the brief's own
+    reading of its rule, since it says what to do when the roster gives nothing.
+
+    Keys are returned in `present`'s own order with duplicates dropped, so a
+    caller that notes them gets one note per person.
+    """
+    seen = [key for key in present if isinstance(key, str) and key]
+    unique = list(dict.fromkeys(seen))
+    one_resolved = [key for key in dict.fromkeys(
+        k for k in resolved if isinstance(k, str) and k) if key in unique]
+    if len(one_resolved) == 1:
+        return one_resolved
+    if len(unique) == 1:
+        return unique
+    return unique
 
 
 def interruptible_reading(value: Any) -> str:
@@ -358,6 +409,7 @@ __all__ = [
     "RUNG_COST",
     "HOOK_NAME",
     "HOOK_TABLES",
+    "MIGRATION_BATCH",
     "MOMENT_ENV",
     "Moment",
     "MomentTask",
@@ -365,6 +417,7 @@ __all__ = [
     "band",
     "decay",
     "focus_entry",
+    "focus_keys",
     "focus_row",
     "glance_aside_period_s",
     "interruptible_reading",
@@ -482,6 +535,49 @@ class Moment:
         f = raise_to(self.focus_of(who, now), reason)
         self._focus[who] = (f, reason, now)
         return f
+
+    def migrate(self, key: str, retired_from: str) -> float:
+        """Move the focus held under a RETIRED person key onto the surviving one.
+
+        TASK 142 PART 0's second half, and it is the SAME FAULT ONE STEP LATER:
+        a level raised on `anon:450ed9` and left there when perception re-keys
+        him to `id:Ryan` is a level `best_focus(present)` can never match, so
+        Follow is never rendered for exactly the reason Part 0 exists. Perception
+        re-keys him many times an hour -- FOURTEEN `person.key_migrated` rows in
+        one evening, every one of them toward `id:Ryan`
+        (`brain/mind_loop/presence.py`'s task 133 Part B note) -- so this is the
+        common case and not an edge.
+
+        **THE SURVIVOR'S OWN LEVEL IS NEVER LOWERED.** Both keys can hold a
+        level (he was seen as a stranger and as himself in one episode), so the
+        two are compared DECAYED TO NOW and the higher one survives, carried as
+        the whole stored triple so its raise instant and reason travel with it.
+        Taking the retired key's value unconditionally would walk a fresh 1.0
+        backwards onto a minutes-old one; taking the survivor's would throw away
+        the raise this function exists to rescue.
+
+        The band is carried too, or the next tick reads a band edge the person
+        never crossed and writes a `social.focus` row about a migration.
+
+        Returns the surviving key's `F` after the move. Writes no row: raising
+        and moving focus are notes, and the row moves on the tick (`Moment`'s
+        own rule, "NOTHING IS WRITTEN UNTIL `tick`").
+        """
+        if not isinstance(key, str) or not key or key == retired_from:
+            return self.focus_of(key) if isinstance(key, str) and key else 0.0
+        if not isinstance(retired_from, str) or not retired_from:
+            return self.focus_of(key)
+        leaving = self._focus.pop(retired_from, None)
+        self._bands.pop(retired_from, None)
+        if leaving is None:
+            return self.focus_of(key)
+        now = self._clock()
+        staying = self._focus.get(key)
+        if staying is None or decay(leaving[0], now - leaving[2]) > decay(
+                staying[0], now - staying[2]):
+            self._focus[key] = leaving
+            self._bands[key] = band(decay(leaving[0], now - leaving[2]))
+        return self.focus_of(key, now)
 
     def hold_candidate(self, candidate: Any) -> bool:
         """TASK 136 D1: put a candidate on the held queue. False if it bypassed it.
@@ -865,6 +961,13 @@ def _same_moment(a: dict[str, Any], b: dict[str, Any]) -> bool:
     return shape(a) == shape(b)
 
 
+#: TASK 142 PART 0: how many `person.key_migrated` rows one tick applies. It is
+#: a bound and not a budget: perception wrote FOURTEEN in one evening, so the
+#: batch has to clear a burst in one tick, and a cursor that falls behind would
+#: strand exactly the levels this drain exists to move.
+MIGRATION_BATCH = 64
+
+
 # ------------------------------------------------------- the drive loop
 
 
@@ -932,6 +1035,14 @@ class MomentTask:
         self.ticks = 0
         self.answered = 0
         self._seen_opening_id = 0
+        #: TASK 142 PART 0: the `person.key_migrated` cursor, by ROW ID and for
+        #: `_answer_new_openings`'s reason -- a timestamp cutoff on rows this
+        #: module did not write is a race with the writer's clock. 0 means "not
+        #: yet read"; the first read adopts the present rather than walking every
+        #: perception row ever written (`presence.newest_id`'s reason).
+        self._seen_migration_id = 0
+        self.migrated = 0
+        self.focus_raised = 0
         self._detached = False
 
     def bind_speech(self, *, engine: Any = None, hold: Any = None,
@@ -980,6 +1091,15 @@ class MomentTask:
         present = [p.get("who") for p in (scene.get("people") or [])
                    if isinstance(p, dict) and p.get("who")]
         conversation = scene.get("conversation") or {}
+        #: TASK 142 PART 0, AND THE ORDER IS THE WHOLE POINT. The migrations go
+        #: first, so a level already held moves onto the surviving key before
+        #: anything reads it; the raise goes second, so `best_focus` inside
+        #: `Moment.tick` below sees it and the policy this tick renders is
+        #: Follow. A raise after the tick would be a row that says `follow` one
+        #: tick later than the turn it is about, which is the fault by a second.
+        self._apply_migrations()
+        self._raise_focus(conversation,
+                          [w for w in present if isinstance(w, str)])
         row = self._moment.tick(
             present=[w for w in present if isinstance(w, str)],
             interruptible=scene.get(rows.SCENE_INTERRUPTIBLE, rows.UNKNOWN),
@@ -1323,9 +1443,147 @@ class MomentTask:
                     answered.add(who)
         return seen, answered
 
+    def _raise_focus(self, conversation: dict[str, Any], present: list[str]) -> int:
+        """A turn by EITHER PARTY raises focus to 1.0 on a person key. TASK 142 PART 0.
+
+        **THE FAULT THIS CLOSES.** `Moment.note` is the only writer of the focus
+        map and had NO PRODUCTION CALLER anywhere in `brain/src` or `mind/src`.
+        Live on 2026-10-05, with him identified and present
+        (`room_now.n_present=1`, `identity_states={"Ryan":"present"}`),
+        `state.social.moment` read `focus=[]`, so `best_focus(present)` returned
+        `(None, 0.0)`, `openness_for`'s `present and best_f >=
+        rows.FOCUS_FOLLOW_F` was never true, Follow was never rendered, and all
+        40 `social.gaze_policy` rows of a fifteen-minute stretch read `explore`
+        and none `follow`. In his words: "the robot is in active conversation
+        with me and still looking around all over the place."
+
+        **THE TRIGGER IS THE SCENE'S OWN CONVERSATION READING, and that is a
+        stated deviation from the brief's two named instants.** The brief says
+        "his voice turn admitted; the robot's reply starting"; both of those live
+        in `turn/`, which `social/` must not reach into -- `turn/states.py`'s
+        `SOCIAL_SOURCE` comment records that `turn/` importing `social/` would be
+        a cycle, and a hook from the engine into the social layer is a new
+        coupling this task has no mandate to add. The scene already carries both
+        instants, as the ONE reading the whole social layer shares
+        (`scene.conversation_block`):
+
+          `to_robot`  a run in flight on his session, or speech onset -- HIS
+                      TURN, from the moment he starts speaking rather than from
+                      the admission, which is earlier and therefore better.
+          `speaking`  the robot's audio going out -- ITS REPLY.
+          `idle`      neither, and nothing is raised.
+
+        So "a turn by either party" is read off the row that exists to say so,
+        and the moment and the scene cannot disagree about whether anyone is
+        talking (`MomentTask`'s own rule: "IT READS THE SCENE AND NOTHING ELSE").
+        The cost of reading a state rather than an edge is that the raise is
+        SAMPLED at the scene's cadence instead of fired once -- which is why it
+        raises on every tick the state holds, so a conversation keeps `F` pinned
+        at 1.0 for its whole length and the decay starts when the talking stops.
+        That is the design's own shape ("addressed or a reply SETS 1"), and
+        `Moment.tick` writes on change, so a held level costs no rows.
+
+        The REASON is the design's closed vocabulary, `rows.FOCUS_RAISED_*`, so a
+        census can tell a level raised by his voice from one raised by the
+        robot's reply.
+        """
+        state = conversation.get("state")
+        if state == rows.CONVERSATION_SPEAKING:
+            reason = rows.FOCUS_RAISED_REPLY
+        elif state == rows.CONVERSATION_TO_ROBOT:
+            reason = rows.FOCUS_RAISED_ADDRESSED
+        else:
+            return 0
+        #: `resolved=()`: the roster resolves no diarizer tag to a person key and
+        #: this module invents no join. `focus_keys`'s docstring has the whole
+        #: argument and the arm the resolution lands in when one exists.
+        keys = focus_keys(resolved=(), present=present)
+        for who in keys:
+            try:
+                self._moment.note(who, reason)
+            except Exception:  # noqa: BLE001 - a note never costs a tick
+                log.warning("moment: raising focus for %r failed", reason,
+                            exc_info=True)
+                continue
+            self.focus_raised += 1
+        return len(keys)
+
+    def _apply_migrations(self) -> int:
+        """Every `person.key_migrated` row since the last tick, applied once.
+
+        TASK 142 PART 0's second half. Perception re-keys him many times an hour
+        and a focus level left under a retired key is the Part 0 fault one step
+        later, so the level FOLLOWS the key: `Moment.migrate` moves it.
+
+        **BOTH SUPERSEDED NAMES ON THE ROW ARE HONOURED, because perception
+        writes two and they mean different things.** `retired_from` is written by
+        `perception/room.py:_ledger_event` when the room's own redirect table
+        rewrote this row's `key` (the brief names this one); `was_key` is the
+        event's own field, the key the track migrated FROM
+        (`perception/people.py:823`). Either can be the key a level sits under,
+        both are read off the live rows (`event,at,key,identity,pid,was_key,
+        retired_from`, 2026-10-05), and applying only one would leave the other's
+        levels stranded.
+
+        BY ROW ID, ASCENDING, so several migrations in one tick compose in the
+        order perception made them (`anon:A -> anon:B -> id:Ryan` must carry the
+        level the whole way, which it does not if they are applied backwards).
+
+        The read is the indexed one (`ledger_source_event_id` on `(source,
+        json_extract(json,'$.event'), id DESC)`, migration 0016) through the
+        connection, as `l4.used_this_hour` does, because `query`'s `where` cannot
+        reach inside the json and a scan of every perception row would grow with
+        the day.
+        """
+        from ..row_keys import PERSON_KEY_MIGRATED
+
+        try:
+            found = self._store._conn.execute(
+                "SELECT id, json FROM ledger WHERE source = ? "
+                "AND json_extract(json, '$.event') = ? AND id > ? "
+                "ORDER BY id ASC LIMIT ?",
+                (rows.PERCEPTION_SOURCE, PERSON_KEY_MIGRATED,
+                 self._seen_migration_id, MIGRATION_BATCH)).fetchall()
+        except Exception:  # noqa: BLE001 - a reading never costs a tick
+            log.warning("moment: the key migrations could not be read",
+                        exc_info=True)
+            return 0
+        if self._seen_migration_id == 0:
+            #: FIRST READ ADOPTS THE PRESENT (`presence.newest_id`'s reason): a
+            #: cursor of zero would replay every migration this store has ever
+            #: held and move levels around for people who left hours ago.
+            self._seen_migration_id = max(
+                (int(row_id) for row_id, _payload in found), default=0)
+            return 0
+        import json as _json
+
+        applied = 0
+        for row_id, payload in found:
+            self._seen_migration_id = max(self._seen_migration_id, int(row_id))
+            try:
+                body = _json.loads(payload) if isinstance(payload, str) else payload
+            except (TypeError, ValueError):
+                continue
+            if not isinstance(body, dict):
+                continue
+            key = body.get("key")
+            if not isinstance(key, str) or not key:
+                continue
+            for name in ("retired_from", "was_key"):
+                old = body.get(name)
+                if isinstance(old, str) and old and old != key:
+                    self._moment.migrate(key, old)
+                    applied += 1
+        self.migrated += applied
+        return applied
+
     def describe(self) -> dict[str, Any]:
         return {"notified": self.notified, "skipped": self.skipped,
                 "ticks": self.ticks, "answered": self.answered,
+                #: TASK 142 PART 0: `focus_raised` 0 with people present is the
+                #: fault this part fixed, back again; `migrated` is the levels
+                #: that followed a re-key.
+                "focus_raised": self.focus_raised, "migrated": self.migrated,
                 "detached": self._detached,
                 "queued": (0 if self.queue is None else self.queue.qsize()),
                 #: TASK 139: EVERY CANDIDATE SOURCE COUNTED BY ORIGIN, plus what the

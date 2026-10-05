@@ -13,6 +13,18 @@ import math
 #: The ledger source (migration 0018). Kept out of recall's `LEDGER_SOURCES`.
 SOURCE = "social"
 
+#: TASK 142 PART 0: PERCEPTION'S ledger source, which this module READS and
+#: never writes -- `moment.MomentTask` drains `person.key_migrated` rows so a
+#: focus level follows him across a re-key.
+#:
+#: **A DELIBERATE DUPLICATE** of `brain/mind_loop/presence.py`'s `SOURCE`, held
+#: equal by a test, and the same arrangement `turn/states.py`'s `SOCIAL_SOURCE`
+#: has with this module's `SOURCE` above and for the same reason: importing
+#: `mind_loop.presence` from `social/` to read one string would pull the whole
+#: wake consumer in behind it. One of the two has to carry the word; the test is
+#: what keeps them from drifting.
+PERCEPTION_SOURCE = "perception"
+
 #: A1: the gaze policy changed. Keys: `event`, `policy`, `from`, and `who`,
 #: `dwell_s`, `ttl_s` when the policy carries them (`gaze_policy.describe`).
 GAZE_POLICY = "social.gaze_policy"
@@ -649,6 +661,7 @@ __all__ = [
     "SCENE_INTERRUPTIBLE",
     "SCENE_KEYS",
     "SCENE_PERSON_KEYS",
+    "PERCEPTION_SOURCE",
     "SCENE_STATE",
     "SOURCE",
     "UNKNOWN",
