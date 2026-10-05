@@ -41,7 +41,26 @@ DESIGNED = {
 #: Pinned, and the set is the finding (planning's ruling, 2026-10-05): `note` has no
 #: production caller until gx10-1's 142 Part 0 lands, at which point this becomes `set()`
 #: and the test that asserted otherwise is what says so.
-CALLER_LESS = {("moment", "note")}
+#: EMPTIED 2026-10-05 BY TASK 142 PART 0, in the commit that earned it -- which
+#: is the shape gx10-2 landed this pin for. `Moment.note()` was the only writer
+#: of the focus map and had no production caller, so the live `social.moment`
+#: row read `focus=[]` with Ryan identified and present, `best_focus` returned
+#: nothing, `Follow` never rendered, and 40 `social.gaze_policy` rows in fifteen
+#: minutes read `explore`. He said it: "the robot is in active conversation with
+#: me and still looking around all over the place."
+#:
+#: The red this set produced at gx10-2's tree WAS the handshake: it asserted
+#: `[] == [("moment", "note")]` with `callers found: {... 'moment.note':
+#: ['moment'] ...}`, i.e. the pin naming the one thing that had just stopped
+#: being true. A pin is removed by the task that makes it false, never by the
+#: task that wrote it -- the same arrangement as 139.1's unreachable agenda
+#: origins and 139.4's unrequested rungs.
+#:
+#: ALL SIX designed entry points now have a non-test caller. If this set grows
+#: again, something was built and never wired, which is the fault this file
+#: exists for and which cost four separate findings in one subsystem
+#: (`Gate.decide`, `MomentTask`, `pressure=0.0`, `tts_ok=None`) before it did.
+CALLER_LESS: set[tuple[str, str]] = set()
 
 #: **THE CALLER MAY LIVE ANYWHERE IN THE PRODUCTION TREE, which my first version got
 #: wrong twice.** It searched only `brain/social/` and `mind/`, so `l4.interpret` read as
