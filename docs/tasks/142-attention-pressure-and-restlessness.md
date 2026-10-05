@@ -31,6 +31,37 @@ that is about 15 s of following and 40 s to silence. He asks for about five
 minutes. The explore cadence is a uniform draw, `EXPLORE_PERIOD_S = (8.0,
 20.0)` in `brain/body/gaze_policy.py`.
 
+## PART 0, gx10-1's, FIRST (2026-10-05 15:58Z): nothing raises focus at all
+
+Ryan, 2026-10-05: "the robot is in active conversation with me and still
+looking around all over the place". gx10-1's read: `Moment.note()`
+(`moment.py:472-483`) is the only writer of the focus map and has NO
+production caller; the live `social.moment` row reads `focus=[]` with him
+identified and present, so `best_focus` returns nothing, Follow is never
+rendered and the policy falls to explore (40 gaze_policy rows in fifteen
+minutes, none `follow`). And three key spaces disagree: `turns.speaker` is a
+diarizer tag, `room_now.identity_states` is keyed by bare name, the social
+layer's `present` carries person keys (`id:Ryan`, `anon:<hex>`). The half-life
+in Part 1 changes nothing until this exists. RULED, the shape: on a turn by
+EITHER party in his session (his voice turn admitted; the robot's reply
+starting), raise focus to 1.0 through `note()` on a PERSON KEY chosen so: the
+speaker's key when the roster's own resolution gives exactly one present key
+for that speaker; otherwise, when exactly one person is present, that key
+(the common case, and no join invented); otherwise every present key (a
+conversation in a room). And focus FOLLOWS a key migration: on
+`person.key_migrated` the level held under `retired_from` moves to `key`,
+because perception re-keys him many times an hour and a level left on a
+retired key is the same fault one step later. The test that would have caught
+the class: after a turn through the production turn path, the raised key is
+one `best_focus(present)` matches and the rendered policy is Follow; red on
+the pre-fix tree. gx10-1 builds Part 0 with its TTS-probe and greeting set
+(one receipt, one restart); gx10-2's Parts 1 to 3 rebase onto it, and Part 2's
+other inputs use the same key choice. ALSO for gx10-2, with 142: one test over
+`brain/social/` and `mind/` asserting every designed entry point named in the
+module docstrings (`note`, `decide`, `perform`, `words`, `interpret`,
+`initiate`) has a non-test caller, by AST as 139.4 does for the rung set: four
+no-caller faults in one subsystem is a gate, not four findings.
+
 ## Build, in three commits; Part 1 goes live on gx10-1's next brain restart
 
 1. **His two numbers, now.** `FOCUS_HALF_LIFE_S` becomes the value at which a
