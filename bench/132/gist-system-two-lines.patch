@@ -25,6 +25,8 @@ as a side effect. `finish_reason='length'` per day stays the instrument.
 --- what was held, verbatim below this line ---
 
 
+TASK 132 B2: the two-line prompt, HELD HERE AND NOT APPLIED.
+
 The prompt rule (CLAUDE.md, task 104): repair, green, commit; apply, green,
 commit; a prompt is never in the live tree before the whole tree is green,
 because the brain and perception units run `uv run` from the working tree under
