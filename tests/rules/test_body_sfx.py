@@ -56,6 +56,47 @@ RUN_1 = "r0f3a91c4b2d6"
 RUN_2 = "r7e12b4d80a35"
 
 
+def person_ack(tap, run_id, *, client_msg_id="m1", session="reachy",
+               text="what's the weather like") -> None:
+    """The TWO frames the engine emits for a turn A PERSON spoke, in order.
+
+    TASK 143 ITEM 5. The ack no longer carries the chirp on its own: the chirp
+    waits one frame for `user_message`, which is the only frame that says
+    whether a person produced this turn (`via`, `trigger` -- contract 4.2) and
+    which `turn/engine.py:2411` emits synchronously on this same broadcast
+    immediately after the ack. So a person's chirp still lands at the instant
+    it always did, and a turn the ROBOT initiated defers to its first word.
+
+    **BUILT BY CALLING THE WRITER** (`frames.user_message`), never a dict
+    shaped like the frame: the predicate reads two of its fields by name and a
+    fixture that invented their spelling would pass against a reader that
+    invented the same one.
+    """
+    from brain.body import frames
+
+    tap(session, {"type": "user_message_ack", "client_msg_id": client_msg_id,
+                  "run_id": run_id})
+    tap(session, frames.user_message(
+        run_id=run_id, text=text, speaker="speaker_1", label=None, seq=1,
+        via="voice", trigger="voice", client_msg_id=client_msg_id))
+
+
+def robot_ack(tap, run_id, *, client_msg_id="presence:1", session="reachy",
+              trigger="presence", text="Ryan just arrived") -> None:
+    """The two frames for a turn the ROBOT produced: the arrival greeting's.
+
+    `via=None` and a trigger below `voice` in the admission table, which is
+    what `presence.turn_for` and `submit.remark_turn` really build.
+    """
+    from brain.body import frames
+
+    tap(session, {"type": "user_message_ack", "client_msg_id": client_msg_id,
+                  "run_id": run_id})
+    tap(session, frames.user_message(
+        run_id=run_id, text=text, speaker=None, label=None, seq=1,
+        via=None, trigger=trigger, client_msg_id=client_msg_id))
+
+
 def validate(frame: dict) -> dict:
     """Every frame this file builds, against the frozen v2 schema."""
     jsonschema.validate(
@@ -324,7 +365,7 @@ async def test_a_long_hold_starts_the_filler() -> None:
     sink = Sink()
     tap = brain_sfx.sfx_tap(sink, delay_s=0.02)
     try:
-        tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1", "run_id": RUN_1})
+        person_ack(tap, RUN_1, client_msg_id="m1")
         assert sink.filler() == [], "the filler must not play before the wait"
         await asyncio.sleep(0.08)
 
@@ -350,7 +391,7 @@ async def test_a_fast_reply_makes_no_sound_at_all() -> None:
     sink = Sink()
     tap = brain_sfx.sfx_tap(sink, delay_s=0.2)
     try:
-        tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1", "run_id": RUN_1})
+        person_ack(tap, RUN_1, client_msg_id="m1")
         tap("reachy", {"type": "assistant_delta", "run_id": RUN_1, "seq": 0, "text": "Yes."})
         await asyncio.sleep(0.3)
         assert sink.filler() == [], "a fast reply still made a filler noise"
@@ -366,7 +407,7 @@ async def test_the_filler_is_stopped_by_the_first_word_of_the_reply() -> None:
     sink = Sink()
     tap = brain_sfx.sfx_tap(sink, delay_s=0.02)
     try:
-        tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1", "run_id": RUN_1})
+        person_ack(tap, RUN_1, client_msg_id="m1")
         await asyncio.sleep(0.08)
         assert len(sink.filler()) == 1
 
@@ -396,7 +437,7 @@ async def test_a_terminal_ends_the_wait_even_with_no_reply() -> None:
         sink = Sink()
         tap = brain_sfx.sfx_tap(sink, delay_s=0.02)
         try:
-            tap("reachy", {"type": "user_message_ack", "client_msg_id": "m", "run_id": RUN_1})
+            person_ack(tap, RUN_1, client_msg_id="m")
             await asyncio.sleep(0.08)
             assert len(sink.filler()) == 1, state
             tap("reachy", {"type": "run_state", "run_id": RUN_1, "state": state, "reason": ""})
@@ -438,11 +479,11 @@ async def test_back_to_back_turns_do_not_stack_two_fillers() -> None:
     sink = Sink()
     tap = brain_sfx.sfx_tap(sink, delay_s=0.02)
     try:
-        tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1", "run_id": RUN_1})
+        person_ack(tap, RUN_1, client_msg_id="m1")
         await asyncio.sleep(0.08)
         assert len(sink.filler()) == 1
 
-        tap("reachy", {"type": "user_message_ack", "client_msg_id": "m2", "run_id": RUN_2})
+        person_ack(tap, RUN_2, client_msg_id="m2")
         frames = sink.filler()
         assert frames[1]["stop"] is True, "r1's filler was left playing under r2"
         await asyncio.sleep(0.08)
@@ -480,7 +521,7 @@ def test_no_timer_means_silence_not_a_crash() -> None:
     """
     sink = Sink()
     tap = brain_sfx.sfx_tap(sink, delay_s=0.01)
-    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1", "run_id": RUN_1})
+    person_ack(tap, RUN_1, client_msg_id="m1")
     assert sink.filler() == []
     tap("reachy", {"type": "tool_call", "run_id": RUN_1, "name": "x", "args": "-"})
     assert len(sink.sfx(brain_sfx.TOOL_BANK)) == 1
@@ -592,19 +633,26 @@ def test_an_admitted_turn_is_acknowledged_at_the_ack() -> None:
     """
     sink = Sink()
     tap = brain_sfx.sfx_tap(sink)
-    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1", "run_id": RUN_1})
+    person_ack(tap, RUN_1, client_msg_id="m1")
 
     chirps = sink.sfx(brain_sfx.ACK_BANK)
     assert len(chirps) == 1
     assert chirps[0]["run_id"] == RUN_1
     assert chirps[0]["stop"] is False
     validate(chirps[0])
-    # The robot is served first, here as everywhere: the ack reached the
+    # The robot is served first, here as everywhere: both frames reached the
     # downstream before the chirp did.
-    assert sink.kinds() == ["user_message_ack", "sfx"]
-
+    assert sink.kinds() == ["user_message_ack", "user_message", "sfx"]
+    #: **AND IT IS STILL "AT THE ACK" IN EVERY SENSE THAT MATTERS** (task 143
+    #: item 5): the chirp is one frame later, on the `user_message` the engine
+    #: emits in the next statement of the same synchronous broadcast
+    #: (`turn/engine.py:2410-2415`), not one tick or one second later. Ryan's
+    #: acknowledgement chirp is unmoved; what moved is the ROBOT'S OWN turn,
+    #: which has no utterance to acknowledge.
     snap = tap.snapshot()
     assert (snap["utterances"], snap["ack_sent"]) == (1, 1)
+    assert (snap["ack_at_ack"], snap["ack_at_first_word"]) == (1, 0)
+    assert snap["ack_dropped_unspoken"] == 0
 
 
 def test_a_reply_that_speaks_is_not_chirped_over() -> None:
@@ -627,7 +675,7 @@ def test_a_reply_that_speaks_is_not_chirped_over() -> None:
     # The gateway reports the reply's first streamed token. This is the same
     # call `brain/app.py:_on_speech` already receives (task 14 Part D).
     tap.note_speech(True, "first token of " + RUN_1)
-    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m2", "run_id": RUN_2})
+    person_ack(tap, RUN_2, client_msg_id="m2")
 
     assert sink.sfx(brain_sfx.ACK_BANK) == [], "the chirp landed on top of speech"
     snap = tap.snapshot()
@@ -637,7 +685,7 @@ def test_a_reply_that_speaks_is_not_chirped_over() -> None:
 
     # The last audio chunk is out; the next turn is acknowledged again.
     tap.note_speech(False, "audio.end")
-    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m3", "run_id": RUN_1})
+    person_ack(tap, RUN_1, client_msg_id="m3")
     assert len(sink.sfx(brain_sfx.ACK_BANK)) == 1
 
 
@@ -657,12 +705,12 @@ def test_a_clobbered_utterance_is_not_chirped() -> None:
     for reason in ("barge_in", "superseded_merge"):
         sink = Sink()
         tap = brain_sfx.sfx_tap(sink)
-        tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1", "run_id": RUN_1})
+        person_ack(tap, RUN_1, client_msg_id="m1")
         assert len(sink.sfx(brain_sfx.ACK_BANK)) == 1, reason
 
         tap("reachy", {"type": "run_state", "run_id": RUN_1, "state": "aborted",
                        "reason": reason})
-        tap("reachy", {"type": "user_message_ack", "client_msg_id": "m2", "run_id": RUN_2})
+        person_ack(tap, RUN_2, client_msg_id="m2")
 
         chirps = sink.sfx(brain_sfx.ACK_BANK)
         assert len(chirps) == 1, f"{reason}: the clobbering utterance chirped"
@@ -685,13 +733,13 @@ def test_the_brains_own_abort_is_not_a_clobber() -> None:
         tap = brain_sfx.sfx_tap(sink)
         tap("reachy", {"type": "run_state", "run_id": RUN_1, "state": "aborted",
                        "reason": reason})
-        tap("reachy", {"type": "user_message_ack", "client_msg_id": "m", "run_id": RUN_2})
+        person_ack(tap, RUN_2, client_msg_id="m")
         assert len(sink.sfx(brain_sfx.ACK_BANK)) == 1, reason
     # A run that simply ended is not a clobber either.
     sink = Sink()
     tap = brain_sfx.sfx_tap(sink)
     tap("reachy", {"type": "run_state", "run_id": RUN_1, "state": "final", "reason": ""})
-    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m", "run_id": RUN_2})
+    person_ack(tap, RUN_2, client_msg_id="m")
     assert len(sink.sfx(brain_sfx.ACK_BANK)) == 1
 
 
@@ -709,12 +757,12 @@ def test_one_barge_silences_one_utterance_and_not_the_next() -> None:
     tap.note_speech(True, "first token")
     tap("reachy", {"type": "run_state", "run_id": RUN_1, "state": "aborted",
                    "reason": "barge_in"})
-    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m2", "run_id": RUN_2})
+    person_ack(tap, RUN_2, client_msg_id="m2")
     assert sink.sfx(brain_sfx.ACK_BANK) == []
     assert tap.snapshot()["ack_suppressed_speaking"] == 1
 
     tap.note_speech(False, "audio.end")
-    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m3", "run_id": RUN_1})
+    person_ack(tap, RUN_1, client_msg_id="m3")
     assert len(sink.sfx(brain_sfx.ACK_BANK)) == 1, "the barge silenced two turns"
     assert tap.snapshot()["ack_suppressed_clobbered"] == 0
 
@@ -738,7 +786,7 @@ def test_a_suppressed_ack_leaves_a_ledger_row() -> None:
     rows: list[dict] = []
     tap = brain_sfx.sfx_tap(sink, ledger=rows.append)
     tap.note_speech(True, "first token")
-    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1", "run_id": RUN_2})
+    person_ack(tap, RUN_2, client_msg_id="m1")
 
     assert sink.sfx(brain_sfx.ACK_BANK) == [], "the chirp landed on top of speech"
     assert [r[bk.EVENT] for r in rows] == [bk.BODY_SFX_SUPPRESSED_EVENT], (
@@ -760,7 +808,7 @@ def test_a_suppressed_ack_leaves_a_ledger_row() -> None:
     # -- the must-NOT state, on the same tap: the speech ends and the next ack
     # chirps. One `body.sfx` row, and no second suppression row.
     tap.note_speech(False, "audio.end")
-    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m2", "run_id": RUN_1})
+    person_ack(tap, RUN_1, client_msg_id="m2")
     assert len(sink.sfx(brain_sfx.ACK_BANK)) == 1
     assert [r[bk.EVENT] for r in rows] == [
         bk.BODY_SFX_SUPPRESSED_EVENT, bk.BODY_SFX_EVENT,
@@ -771,11 +819,11 @@ def test_a_suppressed_ack_leaves_a_ledger_row() -> None:
     sink = Sink()
     rows = []
     tap = brain_sfx.sfx_tap(sink, ledger=rows.append)
-    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1", "run_id": RUN_1})
+    person_ack(tap, RUN_1, client_msg_id="m1")
     assert [r[bk.EVENT] for r in rows] == [bk.BODY_SFX_EVENT]
     tap("reachy", {"type": "run_state", "run_id": RUN_1, "state": "aborted",
                    "reason": "barge_in"})
-    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m2", "run_id": RUN_2})
+    person_ack(tap, RUN_2, client_msg_id="m2")
 
     assert len(sink.sfx(brain_sfx.ACK_BANK)) == 1, "the clobbering utterance chirped"
     assert [r[bk.EVENT] for r in rows] == [
@@ -807,9 +855,10 @@ def test_a_ledger_that_raises_on_a_suppression_costs_a_counter_only() -> None:
 
     tap = brain_sfx.sfx_tap(sink, ledger=angry)
     tap.note_speech(True, "first token")
-    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1", "run_id": RUN_2})
+    person_ack(tap, RUN_2, client_msg_id="m1")
 
-    assert sink.kinds() == ["user_message_ack"], "the ack still went out"
+    assert sink.kinds() == ["user_message_ack", "user_message"], (
+        "the ack still went out")
     snap = tap.snapshot()
     assert (snap["row_errors"], snap["suppressed_rows"], snap["rows"]) == (1, 0, 0)
     # And the in-memory counter the row was added FOR is untouched by the
@@ -828,13 +877,13 @@ def test_the_health_counter_reads_chirps_against_utterances() -> None:
     sink = Sink()
     tap = brain_sfx.sfx_tap(sink)
 
-    tap("reachy", {"type": "user_message_ack", "client_msg_id": "a", "run_id": RUN_1})
+    person_ack(tap, RUN_1, client_msg_id="a")
     tap.note_speech(True, "first token")
-    tap("reachy", {"type": "user_message_ack", "client_msg_id": "b", "run_id": RUN_2})
+    person_ack(tap, RUN_2, client_msg_id="b")
     tap.note_speech(False, "audio.end")
     tap("reachy", {"type": "run_state", "run_id": RUN_2, "state": "aborted",
                    "reason": "barge_in"})
-    tap("reachy", {"type": "user_message_ack", "client_msg_id": "c", "run_id": RUN_1})
+    person_ack(tap, RUN_1, client_msg_id="c")
 
     snap = tap.snapshot()
     assert snap["utterances"] == 3
@@ -861,9 +910,262 @@ def test_a_brain_with_no_voice_gateway_still_acknowledges() -> None:
     sink = Sink()
     tap = brain_sfx.sfx_tap(sink)
     for i, run in enumerate((RUN_1, RUN_2, RUN_1)):
-        tap("reachy", {"type": "user_message_ack", "client_msg_id": f"m{i}", "run_id": run})
+        person_ack(tap, run, client_msg_id=f"m{i}")
     assert len(sink.sfx(brain_sfx.ACK_BANK)) == 3
     assert tap.snapshot()["speaking"] is False
+
+
+# ==========================================================================
+# 2b. WHERE THE CHIRP GOES (task 143 item 5, ruled 2026-10-05)
+#
+# THE MEASUREMENT THAT ORDERED IT. The arrival greeting of 2026-10-05: the tone
+# at `body.sfx` 06:16:31.277Z, on `turn_admitted`, and the robot's voice at
+# `body.speaker played_s=2.688` 06:16:47.788Z -- **16.5 s after its own
+# promise**. The ruling: the tone moves to immediately before the audio
+# ("because the gap is ~14 s and not the ~2 s that would have let it stay"),
+# and a tone must not fire if the words never come.
+#
+# THE RULE, in one sentence: a turn A PERSON spoke chirps at the ack as it
+# always did, and a turn the ROBOT produced chirps at its FIRST WORD -- or not
+# at all, if there never is one.
+#
+# The arrival greeting and the name-ask are NOT special-cased against each
+# other: both are `trigger="presence"` with `via=None`, so they take the same
+# arm, and so do a remark (`proactive`) and the inner voice's delivery.
+# ==========================================================================
+
+
+def test_A_TURN_THE_ROBOT_PRODUCED_CHIRPS_AT_ITS_FIRST_WORD_not_at_the_ack() -> None:
+    """**THE 16.5 SECONDS.** Driven as the sequence, because that is the fault.
+
+    A predicate taken after the delta would pass on the old code too; what is
+    asserted here is that NO tone exists at the ack and one exists at the first
+    word, in that order, for the same run.
+    """
+    sink = Sink()
+    tap = brain_sfx.sfx_tap(sink)
+
+    robot_ack(tap, RUN_1)
+    #: AT THE ACK: silence. This is where the tone used to be, 16.5 s early.
+    assert sink.sfx(brain_sfx.ACK_BANK) == [], "the tone fired on the decision"
+    snap = tap.snapshot()
+    assert (snap["utterances"], snap["ack_sent"]) == (1, 0)
+
+    #: THE FIRST WORD: the model has produced a token, so there IS something to
+    #: say, and the audio has not started. The `ack` bank renders at 180 ms and
+    #: the measured first-token-to-first-TTS-byte gap on that greeting was
+    #: 535.7 ms, so the clip is over before the reply's first PCM.
+    tap("reachy", {"type": "assistant_delta", "run_id": RUN_1, "seq": 0,
+                   "text": "Hello"})
+    chirps = sink.sfx(brain_sfx.ACK_BANK)
+    assert len(chirps) == 1 and chirps[0]["run_id"] == RUN_1
+    validate(chirps[0])
+
+    snap = tap.snapshot()
+    assert (snap["ack_sent"], snap["ack_at_ack"], snap["ack_at_first_word"]) == (
+        1, 0, 1)
+
+    #: AND ONLY ONCE: the rest of the reply's deltas are not each a tone.
+    for seq in range(1, 5):
+        tap("reachy", {"type": "assistant_delta", "run_id": RUN_1, "seq": seq,
+                       "text": " there"})
+    assert len(sink.sfx(brain_sfx.ACK_BANK)) == 1
+
+
+def test_A_REFUSED_REMARK_MAKES_NO_TONE_AT_ALL() -> None:
+    """**THE CASE THE RULING NAMES.** "A tone that promises speech and is then
+    refused is worse than no tone."
+
+    Three ways a promise goes unkept, each driven to its own terminal, and the
+    `ack` bank stays empty through all three:
+
+      SILENT   the robot decided not to speak after all -- `l4.words`'s
+               `stay_silent`, which is a real run with a real terminal.
+      ERROR    a cold engine, the 12.4 s prefill timing out, `TierUnavailable`.
+      ABORTED  a voice turn pre-empted the remark before its first token,
+               which is the ambient abort working as designed.
+
+    The refusals UPSTREAM of a run -- `tts_down`, `too_soon`, `capped`,
+    `resting`, `speaking` -- never reach `engine.submit` at all
+    (`social/submit.py`'s `pre_checks`), so there is no ack, no
+    `user_message` and no delta, and the tap is never called: those are
+    asserted by the empty-tap arm at the end rather than by a frame nobody
+    sends.
+    """
+    for state, reason in (("silent", ""), ("error", "TierUnavailable"),
+                          ("aborted", "aborted_for_voice")):
+        sink = Sink()
+        tap = brain_sfx.sfx_tap(sink)
+        robot_ack(tap, RUN_1, trigger="proactive", client_msg_id=None,
+                  text="(a remark)")
+        assert sink.sfx(brain_sfx.ACK_BANK) == [], state
+        tap("reachy", {"type": "run_state", "run_id": RUN_1, "state": state,
+                       "reason": reason})
+        assert sink.sfx(brain_sfx.ACK_BANK) == [], (
+            f"a run that reached {state} with no word still made a sound")
+        snap = tap.snapshot()
+        assert (snap["ack_sent"], snap["ack_dropped_unspoken"]) == (0, 1), state
+
+    #: AND THE POSITIVE IN THE SAME TEST, so none of the above is vacuous: the
+    #: same frames with a delta before the terminal DO chirp.
+    sink = Sink()
+    tap = brain_sfx.sfx_tap(sink)
+    robot_ack(tap, RUN_1, trigger="proactive")
+    tap("reachy", {"type": "assistant_delta", "run_id": RUN_1, "seq": 0,
+                   "text": "There's"})
+    tap("reachy", {"type": "run_state", "run_id": RUN_1, "state": "final"})
+    assert len(sink.sfx(brain_sfx.ACK_BANK)) == 1
+    assert tap.snapshot()["ack_dropped_unspoken"] == 0
+
+    #: A REFUSAL UPSTREAM OF THE RUN never reaches this tap, so the tap that
+    #: saw nothing sent nothing -- and the counter says the promise was never
+    #: made rather than made and dropped.
+    sink = Sink()
+    tap = brain_sfx.sfx_tap(sink)
+    snap = tap.snapshot()
+    assert (snap["utterances"], snap["ack_sent"],
+            snap["ack_dropped_unspoken"]) == (0, 0, 0)
+    assert sink.frames == []
+
+
+def test_THE_GREETING_AND_THE_NAME_ASK_TAKE_THE_SAME_ARM() -> None:
+    """One rule, not a special case per wake kind.
+
+    Both are `presence` turns built by the same `presence.turn_for`, so neither
+    the `kind` nor the text can put them on different arms -- which is what the
+    ruling asked for. The remark and the inner voice's delivery ride it too.
+    """
+    for trigger, text in (("presence", "Ryan just arrived"),
+                          ("presence", "[LOOK:450ed9] ask who this is"),
+                          ("proactive", "(a remark)"),
+                          ("iv_proposal_deliver", "(a daydream)")):
+        sink = Sink()
+        tap = brain_sfx.sfx_tap(sink)
+        robot_ack(tap, RUN_1, trigger=trigger, text=text)
+        assert sink.sfx(brain_sfx.ACK_BANK) == [], trigger
+        tap("reachy", {"type": "assistant_delta", "run_id": RUN_1, "seq": 0,
+                       "text": "Hi"})
+        assert len(sink.sfx(brain_sfx.ACK_BANK)) == 1, trigger
+        assert tap.snapshot()["ack_at_first_word"] == 1, trigger
+
+
+def test_THE_PERSON_SET_IS_DERIVED_FROM_THE_ADMISSION_TABLE() -> None:
+    """`voice` and `web`, and not a second list typed in `sfx.py`.
+
+    A seventh robot-initiated trigger added to `turn/states.py`'s `PRIORITY`
+    joins the robot's arm by arithmetic rather than by somebody remembering
+    this file. Driven against the real table, both ways round.
+    """
+    from brain.turn.states import PRIORITY
+
+    assert brain_sfx.person_triggers() == {"voice", "web"}
+    assert brain_sfx.person_triggers() == frozenset(
+        name for name, level in PRIORITY.items() if level == PRIORITY["voice"])
+    for robot in ("presence", "proactive", "ritual", "inner_voice",
+                  "iv_proposal", "iv_proposal_deliver"):
+        assert robot in PRIORITY, robot
+        assert robot not in brain_sfx.person_triggers(), robot
+
+
+def test_EVERY_PRODUCTION_ROBOT_TURN_BUILDER_READS_AS_THE_ROBOTS() -> None:
+    """**THE TEST THAT CATCHES THE NEXT ONE.** `Turn.via` and `Turn.trigger`
+    BOTH default to `"voice"` (`turn/turns.py:36-37`), so a new robot-initiated
+    builder that forgot one would read as a person's on that field alone -- and
+    the cost of being wrong in that direction is a tone 16 s early, which is
+    the fault this item fixed.
+
+    So the four production builders are DRIVEN, not described, and both fields
+    are asserted on each. Under `sfx._person_spoke`'s `and`, getting either
+    field right is enough; this is what keeps both right.
+    """
+    from brain.mind_loop import deliver, presence
+    from brain.social import submit
+    from brain.turn.states import PRIORITY, priority_of
+
+    wake = presence.parse(
+        {"event": "wake", "delivered": False, "kind": "arrival:Ryan",
+         "identity": "Ryan", "away_s": 3600}, row_id=1, ts=1_791_000_000.0)
+    assert wake is not None
+    builders = {
+        "presence": presence.turn_for(wake, session_id="reachy"),
+        "remark": submit.remark_turn(),
+        "proposer": deliver.proposer_turn(None, now=0.0, observation="x"),
+        "deliver": deliver.deliver_turn({"block": "b", "directive": "d"}),
+    }
+    for name, turn in builders.items():
+        assert turn.via is None, f"{name} carries a person's `via`"
+        assert turn.trigger not in brain_sfx.person_triggers(), name
+        assert priority_of(turn.trigger) < PRIORITY["voice"], name
+
+    #: AND THE PREDICATE AGREES WITH THE BUILDERS, through the real frame.
+    from brain.body import frames
+
+    for name, turn in builders.items():
+        frame = frames.user_message(
+            run_id=RUN_1, text=turn.text or "x", speaker=turn.speaker,
+            label=None, seq=1, via=turn.via, trigger=turn.trigger,
+            client_msg_id=turn.client_msg_id)
+        assert brain_sfx._person_spoke(frame) is False, name
+
+    #: THE POSITIVE, so the four above are not vacuous: a voice turn's own
+    #: frame reads as a person's.
+    assert brain_sfx._person_spoke(frames.user_message(
+        run_id=RUN_1, text="hello", speaker="speaker_1", label=None, seq=1,
+        via="voice", trigger="voice", client_msg_id="m1")) is True
+
+    #: AND THE `and` IS WHAT MAKES A FORGOTTEN FIELD SAFE: either one missing
+    #: reads as the robot's, which defers the tone rather than sending it early.
+    assert brain_sfx._person_spoke(frames.user_message(
+        run_id=RUN_1, text="x", speaker=None, label=None, seq=1,
+        via="voice", trigger="presence", client_msg_id=None)) is False
+    assert brain_sfx._person_spoke(frames.user_message(
+        run_id=RUN_1, text="x", speaker=None, label=None, seq=1,
+        via=None, trigger="voice", client_msg_id=None)) is False
+    #: An unreadable frame is the robot's too, never a person's.
+    assert brain_sfx._person_spoke({}) is False
+
+
+def test_A_SUPERSEDED_PROMISE_IS_DROPPED_and_does_not_chirp_for_the_next_run() -> None:
+    """Cancel-and-replace, as `_arm` is, and for its reason.
+
+    A second ack on the same session supersedes the first: a tone for a run
+    nobody is waiting on any more is the stale-filler fault in a one-shot
+    sound, and a latch left set would chirp on the NEXT run's first word while
+    naming the old one.
+    """
+    sink = Sink()
+    tap = brain_sfx.sfx_tap(sink)
+    robot_ack(tap, RUN_1, trigger="presence")
+    robot_ack(tap, RUN_2, trigger="presence")
+    assert sink.sfx(brain_sfx.ACK_BANK) == []
+    assert tap.snapshot()["ack_dropped_unspoken"] == 1
+
+    #: The FIRST run's delta is not the second's promise.
+    tap("reachy", {"type": "assistant_delta", "run_id": RUN_1, "seq": 0,
+                   "text": "stale"})
+    assert sink.sfx(brain_sfx.ACK_BANK) == [], "a superseded run chirped"
+
+    tap("reachy", {"type": "assistant_delta", "run_id": RUN_2, "seq": 0,
+                   "text": "Hello"})
+    chirps = sink.sfx(brain_sfx.ACK_BANK)
+    assert len(chirps) == 1 and chirps[0]["run_id"] == RUN_2
+
+
+def test_A_DROPPED_TURN_STILL_MAKES_NO_SOUND() -> None:
+    """`run_id: null` is a gate's refusal and was already silent. Unchanged.
+
+    Kept here beside the new rule because the two now share a property -- no
+    run, no tone -- by two different mechanisms, and a reader should see that
+    the old one was not replaced.
+    """
+    sink = Sink()
+    tap = brain_sfx.sfx_tap(sink)
+    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1",
+                   "run_id": None})
+    assert sink.sfx(brain_sfx.ACK_BANK) == []
+    snap = tap.snapshot()
+    assert (snap["utterances"], snap["ack_sent"],
+            snap["ack_dropped_unspoken"]) == (0, 0, 0)
 
 
 # ==========================================================================

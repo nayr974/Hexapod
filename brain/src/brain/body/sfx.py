@@ -17,11 +17,18 @@ WHAT THIS SENDS, AND WHY EXACTLY THESE THREE
   knows a reply is being waited for, and the brain that calls a tool -- and
   those three are the ones here:
 
-  1. **The acknowledgement chirp, on the ack.** Task 39 Part G, and see THE
-     ACK CHIRP below: it is the sound Ryan asked for on 2026-09-15 ("yes I
-     would like an acknowledgement chirp"), it fires at the same instant the
-     filler is armed, and it is suppressed by exactly the two conditions the
-     old app suppressed it by.
+  1. **The acknowledgement chirp.** Task 39 Part G, and see THE ACK CHIRP
+     below: it is the sound Ryan asked for on 2026-09-15 ("yes I would like an
+     acknowledgement chirp"), and it is suppressed by exactly the two
+     conditions the old app suppressed it by.
+
+     **WHERE IT FIRES DEPENDS ON WHO PRODUCED THE TURN (task 143 item 5,
+     ruled 2026-10-05).** For a turn A PERSON spoke it is at the ack, as it
+     always was, and means "I heard you". For a turn the ROBOT produced there
+     is no utterance to acknowledge, the tone is a PROMISE OF SPEECH, and it
+     fires at the reply's FIRST WORD instead -- or never, if there is no first
+     word. The measurement that ordered the move is in WHERE THE CHIRP GOES
+     below.
 
   2. **The filler on a long hold.** The old app armed a delayed task the moment
      the brain's ack came back with a real `run_id`
@@ -84,9 +91,11 @@ THE ACK CHIRP: WHERE THE DECISION IS MADE, AND WHY IT IS NOT LATER
   itself fires at the ACK (`:1759-1760`, `if play_chirp: self.bridge.
   play_filler()`), immediately, in the same breath as arming the filler.
 
-  So the decision point is **the `user_message_ack` frame carrying a real
-  `run_id`**, and that is the FIRST instant every fact the rule needs is
-  certain:
+  So the decision point for A PERSON'S TURN is **the `user_message_ack` frame
+  carrying a real `run_id`** -- in practice the `user_message` frame one
+  statement later, which is where the two fields that say a person produced it
+  arrive (see WHERE THE CHIRP GOES) -- and that is the FIRST instant every fact
+  the SUPPRESSION rule needs is certain:
 
     * *the turn was admitted* -- `run_id` is null exactly when a gate dropped
       it (contract 4.2), and a gate decision is final. Before the ack this is
@@ -111,8 +120,13 @@ THE ACK CHIRP: WHERE THE DECISION IS MADE, AND WHY IT IS NOT LATER
   **~4.6 s**. A chirp that waits for that certainty arrives four and a half
   seconds after the person stopped talking, which is a chirp arriving after
   they have moved on. **A late chirp is worse than none**, so there is no
-  bound here and no timer: the rule is evaluated once, at the ack, and the
-  answer is already known.
+  bound here and no timer: for a person's turn the rule is evaluated once, at
+  the ack, and the answer is already known.
+
+  **THAT ARGUMENT IS ABOUT HIS TURNS AND DOES NOT CARRY TO THE ROBOT'S OWN**,
+  which is what task 143 item 5 found: there is nobody waiting to be
+  acknowledged, so "late" costs nothing and the only thing the tone can mean
+  is "I am about to speak". See WHERE THE CHIRP GOES.
 
   The same measurement is why the chirp does not need to wait to avoid the
   reply: the `ack` bank renders at 180 ms (`body/shell/sfx.py:ACK_MAX_S` is
@@ -127,6 +141,45 @@ THE ACK CHIRP: WHERE THE DECISION IS MADE, AND WHY IT IS NOT LATER
   4.2, one `chat.send` -> one ack), and the MERGE resend the old app suppressed
   arrives here as the body's `superseded` / `superseded_merge` abort reason --
   the same terminal the barge does, caught by the same predicate.
+
+WHERE THE CHIRP GOES (task 143 item 5, ruled 2026-10-05)
+
+  THE MEASUREMENT. The arrival greeting of 2026-10-05: `body.sfx` at
+  06:16:31.277Z, on `turn_admitted`, and the robot's voice at `body.speaker
+  played_s=2.688` 06:16:47.788Z. **16.5 s between the promise and the speech**,
+  of which 12.4 s was a cold prefix prefill. The ruling: "the gap is ~14 s and
+  not the ~2 s that would have let it stay."
+
+  THE RULE. A turn a PERSON spoke chirps at the ack; a turn the ROBOT produced
+  chirps at its FIRST `assistant_delta`, and makes NO SOUND if there never is
+  one. `_person_spoke` is the predicate and its docstring carries the argument
+  for reading BOTH `via` and `trigger`.
+
+  WHY THE FIRST WORD AND NOT THE FIRST AUDIO. It is downstream of the decision
+  to speak -- a token exists, so there is something to say -- and upstream of
+  the audio with room to spare: the `ack` bank renders at 180 ms and the
+  measured first-token-to-first-TTS-byte gap on that same greeting was
+  535.7 ms, so the clip is over before the reply's first PCM. That is the same
+  headroom argument this docstring already makes for the ack, in the one other
+  place the ordering holds. The first AUDIO chunk is not available here at all
+  -- it is the Pi's, reported afterwards on `body.speaker` -- and waiting for
+  it would be the late-certainty trade rejected above.
+
+  WHY NO TONE AT ALL ON A REFUSAL. "A tone that promises speech and is then
+  refused is worse than no tone." Every refusal upstream of a run --
+  `tts_down`, `too_soon`, `capped`, `resting`, `speaking` -- never reaches
+  `engine.submit`, so no ack is ever emitted and this tap is never called. The
+  three that DO reach a run are SILENT (the robot chose not to speak after
+  all), ERROR (a cold engine) and an abort before the first token (a voice
+  turn pre-empting the remark): all three reach a terminal with no
+  `assistant_delta`, so the `run_state` arm drops the promise and counts it as
+  `ack_dropped_unspoken`.
+
+  NOT SPECIAL-CASED PER WAKE KIND. The arrival greeting and the name-ask are
+  both `trigger="presence"` from the same `presence.turn_for`, so they take
+  one arm by construction; so do a remark (`proactive`) and the inner voice's
+  delivery.
+
 
 THE ACK BANK IS `ack`, AND THAT IS PROVEN ON THE RENDERED BYTES
 
@@ -300,6 +353,16 @@ class SfxTap:
         #: no count, it is written only from the terminal frame this tap
         #: already reads, and it is consumed once.
         self._clobbered: OrderedDict[str, str] = OrderedDict()
+        #: **TASK 143 ITEM 5: THE RUN THAT HAS BEEN ACKED AND NOT YET CHIRPED.**
+        #: session_id -> run_id, bounded like `_clobbered` and consumed exactly
+        #: once. A turn a PERSON spoke clears it on the `user_message` frame
+        #: that arrives microseconds later and chirps there; a turn the ROBOT
+        #: initiated keeps it until the first `assistant_delta`, which is
+        #: immediately before the audio. A run that never produces a delta --
+        #: refused, SILENT, ERROR, aborted -- clears it at its terminal and
+        #: makes NO SOUND, which is the whole point: a tone that promises
+        #: speech and is then refused is worse than no tone.
+        self._promised: OrderedDict[str, str] = OrderedDict()
         #: `reply_was_audible` (`audio_coordinator.py:1508`), relayed rather
         #: than re-derived. `gateway_voice/driven.py:RunObserver._speech` owns
         #: this fact -- "the first streamed token" to "the last audio chunk is
@@ -324,6 +387,15 @@ class SfxTap:
         #: these at 0 would mean a third cause nobody has named yet.
         self.ack_suppressed_speaking = 0
         self.ack_suppressed_clobbered = 0
+        #: TASK 143 ITEM 5, the two halves of where the chirp went, so the
+        #: reading below can say which rule each utterance took.
+        self.ack_at_ack = 0
+        self.ack_at_first_word = 0
+        #: Runs acked that reached a terminal with no reply delta, and so made
+        #: NO SOUND. **The number that says the promise rule is working**: a
+        #: refused remark, a SILENT run, an engine error. Before task 143 item 5
+        #: every one of these had already chirped.
+        self.ack_dropped_unspoken = 0
         #: TASK 111 D.4: `body.sfx_suppressed` rows written for the two above.
         #: Counted SEPARATELY from `rows`, whose whole reading is "one per
         #: frame SENT" -- a suppression sends no frame, so folding these in
@@ -361,6 +433,13 @@ class SfxTap:
             "ack_sent": self.ack_sent,
             "ack_suppressed_speaking": self.ack_suppressed_speaking,
             "ack_suppressed_clobbered": self.ack_suppressed_clobbered,
+            #: TASK 143 ITEM 5. `ack_at_ack + ack_at_first_word` is `ack_sent`
+            #: less the two suppressions, and the split says which rule each
+            #: took; `ack_dropped_unspoken` is the promises that were never
+            #: made, which is the reading the move exists for.
+            "ack_at_ack": self.ack_at_ack,
+            "ack_at_first_word": self.ack_at_first_word,
+            "ack_dropped_unspoken": self.ack_dropped_unspoken,
             "speaking": self.speaking,
             #: The record's own health. `rows` below the frames sent, or
             #: `row_errors` off zero, means the ledger is not the instrument
@@ -397,6 +476,7 @@ class SfxTap:
             self._disarm(wait)
         self._waits.clear()
         self._clobbered.clear()
+        self._promised.clear()
 
     # -- the watch ----------------------------------------------------------
 
@@ -413,17 +493,42 @@ class SfxTap:
             # An empty room, a resting name-gate: nothing the person needs a
             # sound about, because nothing is being waited for.
             if run_id:
-                # **The decision point.** Both facts the old app's rule needs
-                # are certain HERE and nowhere earlier, and waiting for a
-                # third ("no audible reply is coming") costs up to ~4.6 s by
-                # results 39's own measurement -- see the module docstring.
+                # **TASK 143 ITEM 5: THE CHIRP IS NO LONGER SENT HERE.** The
+                # filler is still armed here -- that is about the WAIT and is
+                # unchanged -- and the chirp now waits for the next frame,
+                # which says whether a person spoke this turn.
                 #
-                # `_arm` first, so that a stale filler loop's `stop` goes out
-                # ahead of the chirp rather than behind it: the old app's
-                # `_cancel_inflight` called `_stop_thinking()` before the send
-                # for the same reason.
+                # WHY: for a turn Ryan spoke, the ack and the audio are
+                # seconds apart and the chirp means "I heard you". For a turn
+                # the ROBOT initiated there is no utterance to acknowledge and
+                # the tone is a PROMISE OF SPEECH -- and on 2026-10-05 06:16
+                # that promise was 16.5 s early (`body.sfx` 06:16:31.277Z,
+                # `body.speaker played_s=2.688` 06:16:47.788Z). Worse, a
+                # promise the run then refuses (`tts_down`, `too_soon`, a
+                # SILENT reply, an engine error) was a tone followed by
+                # nothing at all.
+                #
+                # `_arm` still first, for its own reason: a stale filler
+                # loop's `stop` must go out ahead of any chirp, as the old
+                # app's `_cancel_inflight` called `_stop_thinking()` before
+                # the send.
                 self.utterances += 1
                 self._arm(session_id, run_id)
+                self._promise(session_id, run_id)
+            return
+
+        if kind == "user_message":
+            # **THE CLASSIFICATION, AND THE ONLY FRAME THAT CARRIES IT.**
+            # `frames.user_message` has `via` and `trigger` (contract 4.2) and
+            # the engine emits it synchronously on this same broadcast
+            # immediately after the ack (`turn/engine.py:2411`), so a person's
+            # chirp lands at the instant it always did -- the next frame, not
+            # the next second. Ryan asked for the acknowledgement chirp
+            # (2026-09-15) and nothing about his turns changes.
+            if run_id and self._promised.get(session_id) == run_id and _person_spoke(
+                    frame):
+                self._promised.pop(session_id, None)
+                self.ack_at_ack += 1
                 self._chirp(session_id, run_id)
             return
 
@@ -455,7 +560,25 @@ class SfxTap:
             # The first word of the reply. The wait is over whether or not it
             # ever made a sound -- and in the median case it did not, which is
             # the design.
+            #
+            # **AND IT IS WHERE A ROBOT-INITIATED TURN CHIRPS (task 143 item
+            # 5).** Downstream of the decision to speak -- the model has
+            # produced a token, so there is something to say -- and upstream
+            # of the audio: the `ack` bank renders at 180 ms
+            # (`body/shell/sfx.py:ACK_MAX_S`) and the measured gap from the
+            # first token to the first TTS byte was 535.7 ms on the 06:16
+            # greeting, so the clip is over before the reply's first PCM. That
+            # is the same headroom argument the module docstring makes for the
+            # ack, in the one other place the ordering holds.
+            #
+            # `_end` FIRST, so the stale filler's `stop` goes out ahead of the
+            # chirp -- the ordering rule from the ack path, unchanged.
+            promised = self._promised.get(session_id) == run_id and bool(run_id)
             self._end(session_id, run_id)
+            if promised:
+                self._promised.pop(session_id, None)
+                self.ack_at_first_word += 1
+                self._chirp(session_id, run_id)
             return
 
         if kind == "run_state":
@@ -464,6 +587,18 @@ class SfxTap:
             # run is the worst version of this sound.
             if _person_cut_it_off(frame):
                 self._latch_clobbered(session_id, run_id)
+            # **TASK 143 ITEM 5: A PROMISE THE RUN DID NOT KEEP MAKES NO
+            # SOUND.** A run that reaches its terminal with no `assistant_delta`
+            # said nothing -- SILENT, ERROR, an abort before the first token,
+            # and every refusal upstream of a run never gets here at all -- so
+            # the latch is dropped and counted rather than chirped. This is the
+            # case the ruling names: a tone that promises speech and is then
+            # refused is worse than no tone.
+            if run_id and self._promised.get(session_id) == run_id:
+                self._promised.pop(session_id, None)
+                self.ack_dropped_unspoken += 1
+                log.debug("sfx: no chirp for run %s (it reached %s unspoken)",
+                          run_id, frame.get("state"))
             self._end(session_id, run_id)
 
     # -- the acknowledgement --------------------------------------------------
@@ -505,6 +640,23 @@ class SfxTap:
             return
         self.ack_sent += 1
         self._send(session_id, ACK_BANK, run_id=run_id)
+
+    def _promise(self, session_id: str, run_id: str) -> None:
+        """Latch this run as acked-and-not-yet-chirped. TASK 143 ITEM 5.
+
+        Cancel-and-replace, like `_arm`: a second ack on the same session
+        supersedes the first, and the superseded run's promise is DROPPED
+        rather than carried -- a chirp for a run nobody is waiting on any more
+        is the stale-filler fault in a one-shot sound.
+        """
+        previous = self._promised.pop(session_id, None)
+        if previous is not None and previous != run_id:
+            self.ack_dropped_unspoken += 1
+            log.debug("sfx: run %s was superseded before it chirped", previous)
+        self._promised[session_id] = run_id
+        self._promised.move_to_end(session_id)
+        while len(self._promised) > self.max_sessions:
+            self._promised.popitem(last=False)
 
     def _latch_clobbered(self, session_id: str, run_id: str) -> None:
         self._clobbered[session_id] = run_id
@@ -691,6 +843,69 @@ class SfxTap:
             self.suppressed_rows += 1
         else:
             self.rows += 1
+
+
+def person_triggers() -> frozenset[str]:
+    """The triggers a PERSON arrives on, DERIVED from the admission table.
+
+    TASK 143 ITEM 5. `turn/states.py`'s `PRIORITY` is the one table of these,
+    and `voice` and `web` are the two at the top of it; everything else --
+    `presence`, `proactive`, `ritual`, `inner_voice`, `iv_proposal`,
+    `iv_proposal_deliver` -- is the robot's own. So the set is "every trigger
+    whose admission priority equals `voice`'s", never a second list typed here:
+    a seventh robot-initiated trigger added to that table joins this answer by
+    arithmetic, and `tests/rules/test_presence_greeting_latency.py` already
+    pins that nothing but `voice` and `web` reaches 100.
+
+    The import is deferred for `_person_cut_it_off`'s reason: `brain.turn`
+    pulls in the run engine, which is this module's peer and not its
+    dependency.
+    """
+    from ..turn.states import PRIORITY
+
+    top = PRIORITY["voice"]
+    return frozenset(name for name, level in PRIORITY.items() if level == top)
+
+
+def _person_spoke(frame: Frame) -> bool:
+    """Did a PERSON produce this turn, or did the robot produce it itself?
+
+    TASK 143 ITEM 5, and the chirp's whole meaning turns on it: for a person's
+    turn the tone says "I heard you" and belongs at the ack (Ryan, 2026-09-15:
+    "yes I would like an acknowledgement chirp"); for the robot's own turn
+    there is nothing to acknowledge and the tone is a promise of speech, which
+    belongs immediately before the speech.
+
+    **BOTH FIELDS, AND THE `and` IS DELIBERATE.** `frames.user_message` carries
+    `via` and `trigger` (contract 4.2) and either one alone would do today:
+
+      * `via` is the documented one -- `social/submit.py` states its meaning
+        outright, "`via` names the channel a PERSON arrived on, and nobody
+        arrived" -- and all four robot-initiated builders set it to None
+        (`presence.turn_for`, `submit.remark_turn`, `deliver.proposer_turn`,
+        `deliver.deliver_turn`).
+      * `trigger` is the one the admission table owns, and every builder sets
+        it explicitly because it decides admission priority.
+
+    The reason for the conjunction is that **`Turn.via` and `Turn.trigger` both
+    DEFAULT to `"voice"`** (`turn/turns.py:36-37`), so a new robot-initiated
+    builder that forgot one would read as a person's on that field alone -- the
+    default-that-selects-a-pipeline fault, and the wrong direction here,
+    because it brings back a tone 16 s early. Under `and`, getting EITHER field
+    right gives the safe answer, and `tests/rules/test_body_sfx.py` drives all
+    four production builders and asserts both.
+
+    Never raises, and an unreadable frame reads as the ROBOT's -- which defers
+    the chirp to the first word rather than sending it early. That is the
+    fail-safe direction for this decision: late is a tone before speech, early
+    is a tone before silence.
+    """
+    try:
+        via = frame.get("via")
+        trigger = str(frame.get("trigger") or "")
+    except Exception:  # noqa: BLE001 - never break the broadcast
+        return False
+    return bool(via) and trigger in person_triggers()
 
 
 def _person_cut_it_off(frame: Frame) -> bool:
