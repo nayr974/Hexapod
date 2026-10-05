@@ -702,6 +702,11 @@ one run too early, by the brain box and by me.
 
 ## Answered
 
+### 43. How long the robot stays on you after a conversation, and what makes it look around (2026-10-05)
+**Ryan, 2026-10-05, unprompted, verbatim:** "Regarding the robot watching behavior it looks around too much too quickly after a conversation. Here are some approximate numbers on how I feel it should behave: For ~ 5 minutes after a turn by either party, the robot should primarily look at the conversation target. After 5 minutes or so, it looks away and minds it's own business. However, this should not be a timer or gate, there should be "attention pressure" that a conversation spikes, but other things also influence, such as noticing attention from a person (looking at the robot), hearing sound from a person, or it's own thoughts about a present person. I also think the looking around behavior is too active still. I would double the "time" between looks at different things. That said, I feel that it also shouldn't be a time based system, but rather motivated by boredrum or restlessness. Conversely, I could imagine that it might find a view or object interesting, and stare at it longer / influence the inner voice to have thoughts about it."
+**Action:** task 142 (`docs/tasks/142-attention-pressure-and-restlessness.md`). Found on reading: the per-person attention level already exists and fades with a 20-second half-life, so the head stops following about 15 seconds after a turn; that becomes about five minutes, the time between looks doubles to 16 to 40 s, then attention gains his other inputs and looking around is driven by restlessness with lingering on what interests it.
+
+
 ### 38. When you are focused on something, how far may the robot's own curiosity go? (2026-10-02)
 **Asked 2026-10-02 22:5xZ, not held for.** The simulated bench of the robot's
 "start something on its own" gate came out inside every range we set for it
