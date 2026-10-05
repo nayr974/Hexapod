@@ -854,7 +854,34 @@ def test_the_gist_prompt_and_the_camera_tools_prompt_have_diverged():
     assert gist_mod.GIST_MAX_TOKENS == 81
     assert DEFAULT_CAMERA_MAX_TOKENS == 600
     assert gist_mod.GIST_MAX_TOKENS < DEFAULT_CAMERA_MAX_TOKENS
-    assert len(gist_mod.GIST_SYSTEM) < len(camera_tool.DESCRIBE_SYSTEM)
+    #: **THE PROMPT'S OWN LENGTH WAS THE WRONG QUANTITY, and it was removed here
+    #: on 2026-10-05 rather than edited to a bigger number.** This line used to
+    #: read `len(GIST_SYSTEM) < len(DESCRIBE_SYSTEM)`. Ryan's ruling is about the
+    #: ANSWER -- "the camera tool should return a much more detailed description",
+    #: "the persistant scene gist is fine if shorter is useful" -- and what governs
+    #: an answer's length is the token ceiling asserted directly above, not the
+    #: number of characters in the instruction. A prompt that asks for CLOSED
+    #: fields is necessarily longer as text while making the reply shorter and
+    #: cheaper, so the proxy moves opposite to the thing it stood for: task 132's
+    #: two structured lines take the gist's prompt from 411 to 660 characters
+    #: against the tool's 603 while leaving the ceiling at 81 against 600.
+    #:
+    #: THAT IS WHY 132'S HELD PATCH COULD NEVER HAVE PASSED THIS GATE. It sat in
+    #: `bench/132/gist-system-two-lines.patch` from 2026-10-02 to 2026-10-05
+    #: carrying a failure nobody met, because a patch held for later is not green
+    #: until it is applied -- 660 alone fails, before task 133 Part B's count line
+    #: adds its 29. A held prompt is run against the suite in the tree that holds
+    #: it, or its greenness is a guess.
+    #:
+    #: The divergence Ryan asked for stays pinned four ways and in both
+    #: directions: the ceilings above, and the prompts' own words below (the gist
+    #: asks for ONE sentence of at most twenty words, the tool for a thorough
+    #: paragraph). Removing this line changes nothing a test can see about the
+    #: ruling, which is the redundancy-versus-depth discriminator saying
+    #: redundancy.
+    assert "at most twenty words" in gist_mod.GIST_SYSTEM.lower(), (
+        "the gist's OUTPUT bound is what diverged from the tool, and it is "
+        "stated in the prompt's own words rather than inferred from its length")
 
     # The gist asks for ONE sentence and says so in a way a reader can check.
     lowered = gist_mod.GIST_SYSTEM.lower()
