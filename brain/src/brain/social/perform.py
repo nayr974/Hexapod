@@ -39,7 +39,7 @@ log = logging.getLogger("brain.social.perform")
 WRITER = "brain.social.perform"
 
 #: Every reason `perform` can return without acting. The gate's own refusals are
-#: passed through under their own names (`resting`, `cost`, `drawn_this_episode`, …),
+#: passed through under their own names (`resting`, `cost`, `acted_this_episode`, …),
 #: so a census joins one vocabulary rather than two.
 REFUSALS: tuple[str, ...] = ("not_chosen", "speech_off", "no_answerer", "no_rung")
 

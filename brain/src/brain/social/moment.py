@@ -903,7 +903,8 @@ class MomentTask:
         self._moment = moment
         self._answerer = answerer
         #: TASK 139: D2's gate, passed in rather than built here so one process has
-        #: ONE gate -- its `_drawn` and its epsilon budget are per-instance state, and
+        #: ONE gate -- its `_acted`, its welcome draws and its epsilon budget are
+        #: per-instance state, and
         #: a second gate would hand out a second draw per episode and a second
         #: exploration per person per day.
         self._gate = gate
@@ -1019,7 +1020,7 @@ class MomentTask:
         scene arms an attentive opening ONCE PER EPISODE: "the stamp moves forward so
         the next tick does not re-fire the same look. Without this a held look writes an
         opening every tick for as long as it is held" (`scene.py:730-733`). So one
-        opening row is one episode, and `Gate._drawn`'s `(who, rung, episode)` key does
+        opening row is one episode, and `Gate._acted`'s `(who, rung, episode)` key does
         what the design asks of it.
         """
         if self._gate is None:
@@ -1460,7 +1461,17 @@ class Gate:
         #: Keyed by the episode's own identity rather than by a timestamp, because
         #: "once per episode" is a fact about the episode and a time window would
         #: redraw whenever the window rolled.
-        self._drawn: dict[tuple[str, int, str], bool] = {}
+        #: **RENAMED FROM `_drawn` BY 141 (commit 1), because it never held a draw.** It
+        #: records that an act was PERFORMED for `(who, rung, episode)`, which is what the
+        #: `acted_this_episode` refusal reads; design 3.6's "ONE draw per (person, rung) per
+        #: episode" is the welcome draw, and that now has its own cache below. One name, one
+        #: meaning: the old one described the design's draw and implemented the act.
+        self._acted: dict[tuple[str, int, str], bool] = {}
+        #: **THE WELCOME DRAW, cached per `(who, rung, episode)`** (141 commit 1, design
+        #: 3.6: "ONE draw per (person, rung) per episode"). A draw per candidate would let
+        #: a person's welcome be re-rolled until it said yes, which is the opposite of
+        #: learning; a draw per tick would do the same more slowly.
+        self._welcome: dict[tuple[str, int, str], float] = {}
         #: who -> the day number its one exploration was spent in.
         self._epsilon_spent: dict[str, int] = {}
         #: `(monotonic instant, damper)` for 139.3's told_silent read: one state read per
@@ -1518,9 +1529,17 @@ class Gate:
         #: however busy the person is, and on the value side it would make a
         #: glance at a busy person cost drive it never spent.
         floor = self._cost(rung) * max(0.0, float(availability_penalty))
+        #: **DESIGN 3.6's COMPARISON, AT LAST** (141 commit 1): `benefit = drive x (1 +
+        #: gain) x welcome` against `intrude = cost x penalty x (1 - welcome)`. `act_p` is
+        #: the first product already, so benefit is `act_p x welcome`; at a welcome of 0.5
+        #: the inequality is `act_p > floor`, which is exactly what this gate compared
+        #: before the term existed.
+        welcome = self._welcome_for(who, rung, episode)
+        benefit = act_p * welcome
+        intrude = floor * (1.0 - welcome)
         refusal = self._refuse(who=who, rung=rung, episode=episode, now=now,
                                depth=depth, speaking=speaking, act_p=act_p,
-                               floor=floor)
+                               floor=floor, benefit=benefit, intrude=intrude)
         decision = {
             "who": who, "rung": rung, "value": round(value, 4),
             "dampers": round(damper_total, 4), "damper_why": damper_why,
@@ -1531,26 +1550,30 @@ class Gate:
             "pressure": round(pressure, 4),
             "act_p": round(act_p, 4), "depth": round(depth, 4),
             "floor": round(floor, 4), "penalty": round(float(availability_penalty), 4),
+            #: 141: the draw and the two sides it decided, so a census can tell a refusal
+            #: that was the PERSON'S from one that was the rung's price.
+            "welcome": round(welcome, 4), "benefit": round(benefit, 4),
+            "intrude": round(intrude, 4),
             "episode": episode, "act": refusal is None, "why": refusal or "act",
             "epsilon": False,
         }
         #: EPSILON OVERRIDES THE ECONOMIC REFUSALS AND ONLY THOSE. `posterior` and
         #: `cost` are both "the robot judged it not worth doing", which is exactly
         #: the judgement exploration exists to re-test; `resting`, `speaking`,
-        #: `refractory`, `drawn_this_episode` and `rung_not_built` are RULES, and
+        #: `refractory`, `acted_this_episode` and `rung_not_built` are RULES, and
         #: an exploration that overrode one would be exploring the robot's own
         #: constraints rather than the person's welcome.
         if refusal in ("posterior", "cost") and self._epsilon(who):
             decision.update(act=True, why="epsilon", epsilon=True)
         if decision["act"]:
-            self._drawn[(str(who), rung, episode)] = True
+            self._acted[(str(who), rung, episode)] = True
             self.draws += 1
         else:
             self.refused[decision["why"]] = self.refused.get(decision["why"], 0) + 1
         #: **THE ACCRUAL, ON `cost` AND ON NOTHING ELSE** (139.2). `cost` is the one
         #: refusal that means "wanted, and not enough for this rung", which is design
         #: 3.4's "below threshold"; `resting`, `speaking`, `refractory`,
-        #: `drawn_this_episode` and `rung_not_built` are RULES, and a want that
+        #: `acted_this_episode` and `rung_not_built` are RULES, and a want that
         #: accumulated through them would be integrating the robot's constraints
         #: rather than its own wanting. `posterior` is excluded too: no drive at all
         #: is not a want held back, it is no want. Read `decision["why"]` rather than
@@ -1645,6 +1668,65 @@ class Gate:
         self._told_silent_cache = (now, value)
         return value
 
+    def _welcome_for(self, who: Any, rung: int, episode: str) -> float:
+        """design 3.6's `welcome`: `P(p receives rung r well)`, ONE draw per episode.
+
+        **TASK 141 COMMIT 1 BUILT THIS. `welcome` was in design 3.6's formula, named in
+        three comments here, given a prior (`PRIOR_ALPHA`/`PRIOR_BETA`, reported in
+        `describe()`) -- and NOTHING EVER DREW IT.** `grep betavariate` over `brain/` and
+        `mind/` was empty; the gate compared `act_p > cost x penalty`, which is 3.6's
+        comparison only at a welcome of exactly 0.5. So the term was the sixth piece of this
+        phase declared and unwired, after the words job, the social stack, `pressure=0.0`,
+        the availability penalty and told_silent.
+
+        **AT THE PRIOR'S MEAN THE DECISION IS UNCHANGED**, which is what makes this safe to
+        land on an armed robot: Beta(4, 4) has mean 0.5, and `benefit > intrude` with
+        `w = 0.5` reduces to `act_p > floor` exactly. What the draw adds is VARIANCE -- the
+        robot is sometimes bolder and sometimes shyer with the same drive -- and, once 141's
+        posteriors feed it, a per-person mean that moves with how its acts have landed.
+
+        ONE DRAW PER `(who, rung, episode)`, cached: a draw per candidate would let a
+        person's welcome be re-rolled until it said yes, which is the opposite of learning.
+        An untargeted want has no person, so it draws per `(rung, episode)` under the
+        shared prior -- rhythm's deviations are about the room.
+
+        WITH NO RNG THE MEAN IS USED rather than a draw, so every test that builds a gate
+        with `rng=None` sees today's arithmetic exactly, and a sequence that wants to see
+        the variance passes a seeded `random.Random`.
+        """
+        key = (str(who) if isinstance(who, str) else "-", int(rung), str(episode))
+        cached = self._welcome.get(key)
+        if cached is not None:
+            return cached
+        alpha, beta = self._welcome_params(who, rung)
+        if self._rng is None:
+            drawn = alpha / (alpha + beta)
+        else:
+            try:
+                drawn = float(self._rng.betavariate(alpha, beta))
+            except Exception:  # noqa: BLE001 - a draw never costs a decision
+                log.warning("gate: the welcome draw failed", exc_info=True)
+                drawn = alpha / (alpha + beta)
+        drawn = min(1.0, max(0.0, drawn))
+        self._welcome[key] = drawn
+        #: `self.draws` COUNTS ACTS and keeps doing so -- my first version incremented it
+        #: here too, which doubled it (a `NO_DAILY_CAP` test asserting 30 read 60) and would
+        #: have made "draws" mean two things in one counter. The welcome draws are counted
+        #: by `len(self._welcome)` in `describe()` under their own name.
+        return drawn
+
+    def _welcome_params(self, who: Any, rung: int) -> tuple[float, float]:
+        """The Beta the draw comes from: **the shared prior for everyone** in commit 1.
+
+        RYAN-DECISIONS 26.1's "warm": Beta(4, 4), mean 0.5, learning downward from "not
+        now". A STRANGER SITS ON IT at every rung (26.3), so there is no per-class prior and
+        no rung at which being unknown is itself a refusal. Task 141's commit 2 replaces
+        this body with the person's own ANSWERED/INITIATED posterior once it has 30 rows,
+        and the shared prior remains the answer for everybody else.
+        """
+        del who, rung
+        return PRIOR_ALPHA, PRIOR_BETA
+
     def _gain(self, who: Any, present: list[str]) -> float:
         """The gain, which is applied AFTER the drive's own max.
 
@@ -1656,7 +1738,7 @@ class Gate:
 
     def _refuse(self, *, who: Any, rung: int, episode: str, now: float,
                 depth: float, speaking: bool, act_p: float,
-                floor: float) -> str | None:
+                floor: float, benefit: float, intrude: float) -> str | None:
         """The first refusal, in the order they outrank each other, or None."""
         if depth > 0.0:
             return "resting"
@@ -1675,8 +1757,8 @@ class Gate:
             #: post-unmute damper above, nothing more. A muted robot may remark, and
             #: a test drives exactly that through this gate to the words job.
             return "rung_not_built"
-        if isinstance(who, str) and self._drawn.get((who, rung, episode)):
-            return "drawn_this_episode"
+        if isinstance(who, str) and self._acted.get((who, rung, episode)):
+            return "acted_this_episode"
         if isinstance(who, str) and self._refractory_left(who, rung, now) > 0.0:
             return "refractory"
         #: THE TWO ECONOMIC REFUSALS, IN THIS ORDER, and the order is the whole
@@ -1687,7 +1769,19 @@ class Gate:
         #: rung". So `posterior` is tested first and means no drive at all; `cost`
         #: means there was drive and the rung was too expensive for it.
         if act_p <= 0.0:
-            return "posterior"
+            #: **RENAMED FROM `posterior` BY 141, which is what it was never about.** No
+            #: drive at all means the dampers took it -- told_silent, the post-unmute
+            #: damper, conversing -- and calling that a posterior put the person's welcome
+            #: in a census row where a damper belonged. The welcome's own refusal is below.
+            return "no_drive"
+        if benefit <= intrude:
+            #: **THE TWO ECONOMIC REFUSALS, SPLIT BY WHAT ACTUALLY DECIDED** (141). At a
+            #: neutral welcome the comparison is `act_p > floor`, so: if it would have
+            #: passed there, the DRAW is what refused it and the reason is the person's
+            #: `posterior`; if it would have failed there too, the rung was too expensive
+            #: whatever the person thinks, and the reason is `cost`. A census that could
+            #: not tell those apart would read a shy robot and an expensive rung alike.
+            return "posterior" if act_p > floor else "cost"
         if act_p <= floor:
             #: A FLOOR ON `act_p`, not a subtraction from the value: subtracting
             #: would let a large gain buy a rung the drive never earned, which is
@@ -1767,6 +1861,7 @@ class Gate:
 
     def describe(self) -> dict[str, Any]:
         return {"draws": self.draws, "refused": dict(self.refused),
-                "episodes_drawn": len(self._drawn),
+                "episodes_acted": len(self._acted),
+                "welcome_draws": len(self._welcome),
                 "prior": [PRIOR_ALPHA, PRIOR_BETA],
                 "epsilon": EPSILON_PER_PERSON_DAY}

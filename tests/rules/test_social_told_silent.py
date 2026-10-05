@@ -115,12 +115,15 @@ def test_a_person_who_said_NOT_NOW_damps_EVERY_initiate_and_the_robot_recovers(s
     assert say(store, "not now", wall=base + now[0] - 1000.0) is True
 
     #: AND THE SAME CANDIDATE IS REFUSED. 12.0 against a damper of 26.0 leaves no drive at
-    #: all, so the refusal is `posterior` rather than `cost` -- which is the right reading:
-    #: there was no wanting left to be priced, the robot was told to be quiet.
+    #: all, so the refusal is **`no_drive`** -- the right reading: there was no wanting left
+    #: to be priced, the robot was told to be quiet. (It was spelled `posterior` until 141
+    #: commit 1, which is the rename's whole point: a damper is not a person's welcome, and
+    #: epsilon no longer overrides this arm, so an exploration cannot speak through a
+    #: "not now".)
     now[0] += 10.0
     decision = g.decide(intention(), episode="e1", present=["id:Ryan"])
     assert decision["act"] is False
-    assert decision["why"] == "posterior"
+    assert decision["why"] == "no_drive"
     assert decision["dampers"] == pytest.approx(
         gate_math.W_TOLD_SILENT * 0.5 ** (10.0 / gate_math.TOLD_SILENT_HL_S), rel=1e-3)
     assert decision["damper_why"] == "told_silent"

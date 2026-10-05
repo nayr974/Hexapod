@@ -121,7 +121,7 @@ def test_ONE_DRAW_per_person_rung_and_EPISODE(store):
     c = candidate()
     assert g.decide(c, episode="ep1", present=["id:Ryan"])["act"] is True
     second = g.decide(c, episode="ep1", present=["id:Ryan"])
-    assert second["act"] is False and second["why"] == "drawn_this_episode"
+    assert second["act"] is False and second["why"] == "acted_this_episode"
     #: A NEW EPISODE IS A NEW DRAW, and the key is the episode's identity rather
     #: than a time window -- a window would redraw whenever it rolled, which is
     #: the "one draw per episode" rule becoming "one draw per window".
@@ -392,14 +392,34 @@ def test_EPSILON_fires_where_the_POSTERIOR_refused_and_only_there(store):
         def random(self) -> float:
             return 0.0            # below epsilon: always fire
 
+    class _ShyAndExploring:
+        """A welcome draw near zero, and an epsilon that always fires."""
+
+        def random(self) -> float:
+            return 0.0            # below epsilon: always fire
+
+        def betavariate(self, _a: float, _b: float) -> float:
+            return 0.02           # the person's welcome says no
+
     _m, g = build(store, clock=lambda: now[0], seed=None)
-    g._rng = _AlwaysExplore()
-    #: A zero-value candidate is refused by the POSTERIOR arm (`act_p` 0), and a
-    #: small-value one at an expensive rung by the COST arm. Epsilon overrides both
-    #: -- they are the two forms of "the robot judged it not worth doing", which is
-    #: the judgement exploration exists to re-test.
-    d = g.decide(candidate(value=0.0), episode="e", present=["id:Ryan"])
-    assert d["act"] is True and d["why"] == "epsilon" and d["epsilon"] is True
+    g._rng = _ShyAndExploring()
+    #: **A `posterior` REFUSAL IS NOW A REAL ONE** (141 commit 1): a candidate whose drive
+    #: would clear the floor at a neutral welcome, refused because the DRAW came up shy.
+    #: That is the judgement exploration exists to re-test, and epsilon overrides it.
+    d = g.decide(candidate(value=20.0), episode="e", present=["id:Ryan"])
+    assert d["why"] == "epsilon" and d["epsilon"] is True and d["act"] is True
+
+    #: **AND EPSILON NO LONGER OVERRIDES A DAMPER-ZEROED DRIVE, which is a FIX.** Until
+    #: 141 the no-drive case was spelled `posterior` and sat in epsilon's override list, so
+    #: an exploration could fire where the dampers had taken the whole drive -- including a
+    #: told_silent, which is exploration speaking through "not now". It is `no_drive` now
+    #: and is excluded: `resting`, `speaking`, `refractory`, `acted_this_episode` and
+    #: `rung_not_built` are RULES, and so is a dominating damper.
+    _m_zero, zero_gate = build(store, clock=lambda: now[0], seed=None)
+    zero_gate._rng = _ShyAndExploring()
+    zeroed = zero_gate.decide(candidate(value=0.0), episode="e0", present=["id:Ryan"])
+    assert zeroed["act"] is False and zeroed["why"] == "no_drive"
+    assert zeroed["epsilon"] is False
 
     _m_cost, cost_gate = build(store, clock=lambda: now[0], seed=None)
     #: 1.0 of value at rung 3 (cost 5) has drive and cannot afford the rung.
@@ -438,20 +458,25 @@ def test_EPSILON_IS_A_BUDGET_of_one_per_person_per_DAY(store):
 
     _m, g = build(store, clock=lambda: now[0], seed=None)
     g._rng = _AlwaysExplore()
-    first = g.decide(candidate(value=0.0), episode="e1", present=["id:Ryan"])
+    #: A COST refusal, not a zero-drive one: since 141 a damper-zeroed drive is `no_drive`
+    #: and epsilon does not override it, so a budget test built on `value=0.0` would be
+    #: measuring the exclusion rather than the budget.
+    first = g.decide(candidate(value=1.0, rung=rows.RUNG_VALENCE), episode="e1",
+                     present=["id:Ryan"])
     assert first["epsilon"] is True
     #: Every later refusal that day gets no draw at all.
     for i in range(50):
-        later = g.decide(candidate(value=0.0), episode=f"e{i + 2}",
+        later = g.decide(candidate(value=1.0, rung=rows.RUNG_VALENCE),
+                         episode=f"e{i + 2}",
                          present=["id:Ryan"])
         assert later["epsilon"] is False, i
-    #: Tomorrow it is available again.
+    #: Tomorrow it is available again -- on a COST refusal, for the same reason as above.
     now[0] += 86400.0
-    assert g.decide(candidate(value=0.0), episode="tomorrow",
+    assert g.decide(candidate(value=1.0, rung=rows.RUNG_VALENCE), episode="tomorrow",
                     present=["id:Ryan"])["epsilon"] is True
     #: And the budget is PER PERSON, not global.
-    assert g.decide(candidate(value=0.0, who="id:Sam"), episode="tomorrow",
-                    present=["id:Sam"])["epsilon"] is True
+    assert g.decide(candidate(value=1.0, rung=rows.RUNG_VALENCE, who="id:Sam"),
+                    episode="tomorrow", present=["id:Sam"])["epsilon"] is True
 
 
 def test_without_an_rng_epsilon_is_DETERMINISTICALLY_off(store):
@@ -543,11 +568,11 @@ def test_the_SEQUENCE_the_plan_names_opening_rung0_positive_rung1_none_cooldown(
     assert first["act"] is True, first["why"]
     again = g.decide(candidate(rung=rows.RUNG_EMOTION), episode="ep",
                      present=["id:Ryan"])
-    assert again["act"] is False and again["why"] == "drawn_this_episode"
+    assert again["act"] is False and again["why"] == "acted_this_episode"
 
     #: and the cool-down is visible as refusals with their own names, which is
     #: what makes a rate that looks wrong diagnosable rather than mysterious
-    assert g.describe()["refused"]["drawn_this_episode"] >= 1
+    assert g.describe()["refused"]["acted_this_episode"] >= 1
     assert g.describe()["refused"]["refractory"] >= 1
 
 

@@ -256,13 +256,33 @@ def test_the_gate_passes_A_REAL_PRESSURE_now(store):
     live assertion: a cost refusal RAISES this want's pressure, so the table above is
     read with the integration in mind rather than at a frozen zero.
     """
+    #: **BY AST, NOT BY SUBSTRING, and the substring version failed on its own prose.**
+    #: 141's `_welcome_for` docstring lists the earlier unwired terms by name -- "the social
+    #: stack, `pressure=0.0`, the availability penalty and told_silent" -- and a grep for
+    #: `pressure=0.0` matched that CITATION and read the gate as reverted. The same
+    #: citation-versus-dependency distinction `tools/union_check.py` exists for, inside a
+    #: test I wrote; the fix is the same one, so this asks the parser for a keyword argument
+    #: whose value is the literal 0.0 rather than asking the text for a phrase.
+    import ast
     import inspect
+    import textwrap
 
     from mind.candidates import pressure_key
 
-    src = inspect.getsource(moment_mod.Gate)
-    assert "pressure=0.0" not in src, "the gate is back to the literal"
-    assert "pressure=pressure" in src
+    tree = ast.parse(textwrap.dedent(inspect.getsource(moment_mod.Gate)))
+    literal_zero = [
+        kw for node in ast.walk(tree) if isinstance(node, ast.Call)
+        for kw in node.keywords
+        if kw.arg == "pressure" and isinstance(kw.value, ast.Constant)
+        and kw.value.value == 0.0
+    ]
+    assert not literal_zero, "the gate passes pressure=0.0 as a literal again"
+    passes_the_quantity = [
+        kw for node in ast.walk(tree) if isinstance(node, ast.Call)
+        for kw in node.keywords
+        if kw.arg == "pressure" and isinstance(kw.value, ast.Name)
+    ]
+    assert passes_the_quantity, "the gate no longer passes a pressure variable at all"
 
     now = [1000.0]
     moment = moment_mod.Moment(store, clock=lambda: now[0],

@@ -269,8 +269,12 @@ def test_only_a_COST_refusal_accrues(store, why, kwargs, rest_depth):
     assert m.pressure_of(key, now=now[0]) == 0.0, f"{why} banked pressure"
 
 
-def test_a_POSTERIOR_refusal_accrues_nothing_either(store):
-    """`posterior` means no drive at all, which is not a want held back.
+def test_a_NO_DRIVE_refusal_accrues_nothing_either(store):
+    """`no_drive` means the dampers took everything, which is not a want held back.
+
+    **RENAMED BY 141 commit 1**: this refusal was spelled `posterior` and was never about a
+    posterior -- it is the dominating-damper case. `posterior` now means the person's
+    welcome draw refused an act the drive could have afforded.
 
     The discriminating case is a damper larger than the value, where `drive_net`'s own
     max zeroes the drive: the gate says `posterior`, not `cost`, and nothing banks.
@@ -282,7 +286,7 @@ def test_a_POSTERIOR_refusal_accrues_nothing_either(store):
     c = agenda_candidate(value=1.0, who="id:Ryan")
     for _ in range(3):
         d = g.decide(c, episode="e1", present=["id:Ryan"], muted=True)
-        assert d["why"] == "posterior", d["why"]
+        assert d["why"] == "no_drive", d["why"]
         now[0] += 60.0
     assert m.pressure_of(cand.pressure_key(c), now=now[0]) == 0.0
 
@@ -294,23 +298,33 @@ def test_an_EPSILON_exploration_does_not_also_bank_pressure(store):
     its next offering would come up with pressure it never waited for.
     """
     now = [1000.0]
-    #: SEED 31, found by driving seeds until one explores inside six offerings: epsilon
-    #: is 0.05 per person-day, so most seeds never fire and a test that assumed one
-    #: would pass for the wrong reason. The seed is named because it is a fixture.
-    m, g = build(store, clock=lambda: now[0], seed=31)
+    #: **SEED 6**, found by driving seeds until one explores inside six offerings: epsilon
+    #: is 0.05 per person-day, so most seeds never fire and a test that assumed one would
+    #: pass for the wrong reason. It was seed 31 until 141 commit 1 added the welcome draw,
+    #: which consumes the same rng and shifts every later call -- a seeded fixture is a
+    #: fixture of the whole call sequence, not of one consumer, so adding a draw anywhere
+    #: re-rolls it. The seed is named because it is a fixture.
+    m, g = build(store, clock=lambda: now[0], seed=6)
     c = agenda_candidate(value=4.0, who="id:Ryan")
     seen = []
     for i in range(6):
         seen.append(g.decide(c, episode=f"e{i}", present=["id:Ryan"])["why"])
         now[0] += TICK_S
-    assert seen[0] == "epsilon", f"seed 31 no longer explores first: {seen}"
+    #: **THE REFUSALS ARE NOW `cost` OR `posterior` DEPENDING ON THE DRAW** (141): a seeded
+    #: rng draws a welcome per episode, so the same candidate can be refused for the rung's
+    #: price at one episode and for the person's welcome at the next. What this test is
+    #: about is unchanged -- an explored tick banks no pressure -- so it asserts that
+    #: epsilon fired at all rather than pinning which arm each refusal took.
+    assert "epsilon" in seen, f"seed 31 no longer explores: {seen}"
     #: THE EXPLORED TICK BANKED NOTHING. Five `cost` refusals follow it, of which the
     #: first plants the stamp, so four intervals accrued: anything more means the
     #: epsilon tick banked too.
     banked = m.pressure_of(cand.pressure_key(c), now=now[0])
-    assert banked <= 4 * cand.PRESSURE_RATE_PER_S * TICK_S + 1e-9, banked
-    assert banked > 3 * cand.PRESSURE_RATE_PER_S * TICK_S * 0.9, (
-        "nothing accrued at all, so this test is not watching the accrual")
+    #: At most one interval per NON-epsilon tick, and strictly fewer than six intervals'
+    #: worth: the explored ticks banked nothing.
+    cost_ticks = sum(1 for why in seen if why == "cost")
+    assert banked <= cost_ticks * cand.PRESSURE_RATE_PER_S * TICK_S + 1e-9, (banked, seen)
+    assert banked > 0.0, "nothing accrued at all, so this is not watching the accrual"
 
 
 # ------------------------------------------------- the bounds

@@ -182,7 +182,7 @@ def test_NO_OPENING_IS_NO_DRAW_and_an_opening_is_ONE(store):
 
 
 def test_the_SAME_PERSON_AND_RUNG_IS_NOT_DRAWN_TWICE_in_one_episode(store):
-    """`Gate._drawn` is keyed `(who, rung, episode)` and the episode id is the
+    """`Gate._acted` is keyed `(who, rung, episode)` and the episode id is the
     opening's LEDGER ROW ID -- sound because the scene arms an attentive opening once
     per episode (`scene.py:730-733`). Driven by ticking twice with the same opening row
     present: the second tick sees no NEW opening and so does not re-draw."""
@@ -543,7 +543,7 @@ def test_the_MOMENT_IS_BUILT_IN_START_BEHIND_ITS_KNOB_and_attached_in_the_lifesp
     assert start.index("if cfg.social_answer:") > guard
     assert start.index("Answerer(") > start.index("if cfg.social_answer:")
 
-    #: ONE GATE PER PROCESS, passed to the task rather than built by it: `_drawn` and
+    #: ONE GATE PER PROCESS, passed to the task rather than built by it: `_acted` and
     #: the epsilon budget are per-instance state.
     assert "gate=self.social_gate" in start, "the task builds its own gate"
 
