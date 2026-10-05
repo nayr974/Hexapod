@@ -451,14 +451,26 @@ def test_the_SUBMITTERS_OWN_REFUSAL_is_carried_through_with_ITS_name(store):
 
 def test_the_WORDS_CAP_refuses_BEFORE_the_submitter_is_asked(store):
     """The cap is L4's and runs first: a capped hour must not consume a turn slot or
-    a TTS probe to find out it is capped."""
+    a TTS probe to find out it is capped.
+
+    **THE SIX CALLS ARE SPACED BY `RUNG4_REFRACTORY_S`, FROM TASK 143 ITEM 1**, and
+    they used to be 60 s apart. The spacing is not decoration: six remarks an hour
+    is the rate the cap expresses and 600 s is the interval it is derived FROM, so
+    an hour in which six were admitted is an hour of six spaced calls. At 60 s
+    apart the second is now refused `too_soon` and the cap is never reached --
+    which is the behaviour this file asserted, and the reason the robot could have
+    said seven things in twenty seconds.
+    """
     engine = _SubmitEngine(store, "words")
     now = 1_791_000_000.0
     for index in range(6):
-        run(l4.words(engine, store, **words_kwargs(store, now=now + index * 60.0,
-                                                   run_id=None) if False
-                     else words_kwargs(store, now=now + index * 60.0)))
+        run(l4.words(engine, store, **words_kwargs(
+            store, now=now + index * social_rows.RUNG4_REFRACTORY_S)))
     before = len(engine.turns)
-    out = run(l4.words(engine, store, **words_kwargs(store, now=now + 400.0)))
+    #: 100 s after the sixth: inside the hour (so `capped`) and inside the spacing
+    #: (so `too_soon`), and the ORDER is what this asserts -- `capped` is checked
+    #: first, because a capped hour must not pay for a spacing read.
+    out = run(l4.words(engine, store, **words_kwargs(
+        store, now=now + 5 * social_rows.RUNG4_REFRACTORY_S + 100.0)))
     assert out["reason"] == "capped"
     assert len(engine.turns) == before, "the capped call still submitted a turn"

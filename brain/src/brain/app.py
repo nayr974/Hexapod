@@ -1553,6 +1553,46 @@ def build_swallowed_exception_row(
     }
 
 
+class _LazySpeechHold:
+    """`SpeechHold`'s one method, resolved at the moment of use. TASK 143 ITEM 1.
+
+    `social/submit.py`'s `pre_checks` asks exactly one question of the hold --
+    `held()`, "is the robot speaking right now" -- and it is read on every remark
+    attempt. The brain's own `_speech_hold()` already answers "which valve is
+    the live one" (the scheduler's once the lifespan has built it, the mind's
+    before that, `_admission_hold` otherwise); binding that lookup rather than
+    its RESULT is what stops a hold captured before the scheduler existed from
+    being `None` for the process's whole life, which is what the social task was
+    given until this task (see `Brain._bind_social_speech`).
+
+    `held()` NEVER RAISES and FAILS CLOSED, the same direction `submit._held`
+    takes: an unreadable valve is not an open one, because the thing on the
+    other side of this door is the robot talking over Ryan.
+    """
+
+    __slots__ = ("_brain",)
+
+    def __init__(self, brain: Any) -> None:
+        self._brain = brain
+
+    def held(self) -> bool:
+        try:
+            hold = self._brain._speech_hold()
+        except Exception:  # noqa: BLE001 - see the docstring: fail closed
+            log.warning("social: the speech hold could not be resolved",
+                        exc_info=True)
+            return True
+        if hold is None:
+            #: NO VALVE AT ALL is the one case that reads OPEN, and it is a brain
+            #: with neither a scheduler nor a mind -- a test double, never a box.
+            return False
+        try:
+            return bool(hold.held())
+        except Exception:  # noqa: BLE001 - see the docstring: fail closed
+            log.warning("social: the speech hold could not be read", exc_info=True)
+            return True
+
+
 class Brain:
     """The process: everything built, wired and torn down in one place."""
 
@@ -2458,6 +2498,83 @@ class Brain:
                  path, tools_cfg.enrolment_stale_s)
         return FaceSpeakerBinder(path, stale_s=tools_cfg.enrolment_stale_s)
 
+    def _bind_social_speech(self, task: Any) -> None:
+        """Give the social task what performing a rung 4 or 5 needs. TASK 139/143.
+
+        **IT IS A METHOD SO THAT A TEST CAN DRIVE IT, and that is the whole of
+        task 143 item 1's test story.** This was four keyword arguments inside
+        `_lifespan`, which no test in this tree drives (`Brain.start()` opens the
+        store and spends `/tokenize` POSTs on the live engine; the lifespan starts
+        the scheduler and the warm on top of it -- see
+        `tests/rules/test_social_scene_wiring.py` and
+        `tests/rules/test_social_initiate.py`'s "ASSERTED ON THE SOURCE, and that
+        is the WEAKER check" block). So the one argument that mattered,
+        `tts_ok=None`, was asserted by nobody: every test supplied its own probe,
+        and the robot refused 799 consecutive rung-4 remarks `tts_down` over 18
+        hours with the voice box answering. The bind is now a seam with a test on
+        it, and `test_social_tts_probe.py` fails if any of the four goes back to
+        `None`.
+
+        STILL CALLED FROM THE LIFESPAN AND NOT FROM `start()`: the hook hands its
+        notifications to the running loop, and the engine exists by then.
+
+        THE TWO CALLABLES ARE READ AT THE MOMENT OF USE, never captured:
+
+          `tts_ok`  `_tts_answering`, one GET at `BRAIN_VOICE_TTS_URL` when the
+                    remark would otherwise go. Task 143 item 1.
+          `speech`  `BRAIN_SOCIAL_SPEECH`, because the robot's one irreversible
+                    act is the last place to act on an hour-old value.
+
+        AND SO IS THE SPEECH HOLD, FROM TASK 143 ITEM 1, which is a second defect
+        this statement carried: it read
+        `getattr(getattr(self, "scheduler", None), "speech_hold", None)`, and
+        `self.scheduler` is `None` until `build_brain_scheduler` runs about forty
+        lines BELOW this call (`__init__` sets it to None; the lifespan builds it
+        after this block), so the captured hold was `None` on every box and
+        `submit.pre_checks`'s `speaking` door -- `not (hold is not None and
+        hold.held())` -- read OPEN for ever. The comment above it claimed the
+        opposite ("bound HERE because ... the yield valve exist only once the
+        scheduler is built"), which is the comment-asserts-a-property-the-line-
+        does-not fault. Not an unguarded hazard, because the gate refuses a
+        candidate on the scene's own `conversation.speaking` and `pre_checks`
+        still asks `runs_in_flight` -- but a door the design wanted shut.
+        `_speech_hold()` already resolves the scheduler's hold lazily, with the
+        mind's and `_admission_hold` as its fallbacks, so the bind passes a thin
+        proxy over it rather than a captured object.
+        """
+        task.bind_speech(
+            engine=self.engine,
+            hold=_LazySpeechHold(self),
+            tts_ok=self._tts_answering,
+            speech=lambda: bool(self.config.social_speech),
+        )
+
+    def _tts_answering(self) -> bool:
+        """Is the voice box answering? TASK 143 ITEM 1, the social path's probe.
+
+        ONE REQUEST, AND ONLY WHEN THE REMARK WOULD OTHERWISE GO.
+        `social/submit.py`'s `pre_checks` calls this LAST and only when every
+        cheaper door is open, deliberately ("one request on the voice box, and
+        only when the remark would otherwise go"); nothing calls it per tick, and
+        the 600 s rung-4 refractory bounds it to six calls an hour at the very
+        most (`social/rows.py`'s `RUNG4_REFRACTORY_S`, from which `L4_CAPS`'s six
+        is derived).
+
+        THE DEFINITION IS NOT HERE. It is `gateway_voice.answering`, which is the
+        one definition of "answering" that `tools/quiet_gate.py`'s clause 4 also
+        uses, held equal by a test rather than by an import -- the gate's own
+        docstring forbids importing `brain/` in either direction, with a measured
+        reason. This method is the WIRING only: which URL, read live.
+
+        The URL is `BRAIN_VOICE_TTS_URL` on the voice config, the address this
+        brain's `Qwen3TtsEngine` is built with (`:2541`), so the probe cannot
+        check one box while the robot speaks to another. No new knob.
+        """
+        from .gateway_voice.answering import tts_answering
+
+        voice = getattr(self.config, "voice", None)
+        return tts_answering(getattr(voice, "tts_url", None))
+
     def _on_speech(self, active: bool, reason: str) -> None:
         """Task 14 Part D: the robot started or stopped speaking.
 
@@ -2628,14 +2745,11 @@ class Brain:
             from .social.moment import register as register_moment
             self.social_moment_task.bind_loop(asyncio.get_running_loop())
             register_moment(self.store, self.social_moment_task)
-            #: TASK 139: what performing a rung 4 or 5 needs, bound HERE because the
-            #: engine and the yield valve exist only once the scheduler is built, and
-            #: the knob is passed as a CALLABLE so it is read at the moment of use
-            #: rather than captured now.
-            self.social_moment_task.bind_speech(
-                engine=self.engine, hold=getattr(
-                    getattr(self, "scheduler", None), "speech_hold", None),
-                tts_ok=None, speech=lambda: bool(self.config.social_speech))
+            #: TASK 139: what performing a rung 4 or 5 needs. TASK 143 ITEM 1
+            #: moved the call itself into `_bind_social_speech` so a test can
+            #: DRIVE it; the reason it happens in the lifespan and not in
+            #: `start()` is in that method's docstring.
+            self._bind_social_speech(self.social_moment_task)
             self._social_moment_task_handle = asyncio.create_task(
                 self.social_moment_task.run(), name="social-moment")
             log.info("social moment: attached (%s)",

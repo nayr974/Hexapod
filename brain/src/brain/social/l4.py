@@ -82,7 +82,11 @@ INTERPRET_SYSTEM = (
 )
 
 #: Every refusal these jobs can return, in the order they are checked.
-REFUSALS: tuple[str, ...] = ("knob_off", "no_engine", "capped", "nothing_to_read",
+#: `too_soon` is TASK 143 ITEM 1's: the words job's own 600 s spacing, derived
+#: from `rows.RUNG4_REFRACTORY_S` (see `spacing_for`). It sits where it is
+#: checked, between `capped` and the read refusals.
+REFUSALS: tuple[str, ...] = ("knob_off", "no_engine", "capped", "too_soon",
+                             "nothing_to_read",
                              "call_failed", "unparseable", "aborted")
 
 
@@ -156,6 +160,77 @@ def cap_for(job: str) -> int:
     return int(rows.L4_CAPS.get(job, 0))
 
 
+def spacing_for(job: str) -> float:
+    """Seconds this job must leave between two ADMITTED calls, 0 for no spacing.
+
+    **DERIVED FROM THE SAME CONSTANT THE CAP IS**, never typed beside it:
+    `rows.L4_CAPS[L4_WORDS]` is `L4_WINDOW_S // RUNG4_REFRACTORY_S`, so the words
+    job's cap IS a rate and `RUNG4_REFRACTORY_S` is the interval that rate is made
+    of. Only the words job has one: the interpretation job's cap is stated outright
+    as 6/h in design 3.8 and is not an interval.
+    """
+    return rows.RUNG4_REFRACTORY_S if job == rows.L4_WORDS else 0.0
+
+
+def since_last_admitted(store: Any, job: str, *, now: float | None = None) -> float | None:
+    """Seconds since this job's last ADMITTED row, or None if it has none.
+
+    **WHY THIS EXISTS, AND IT IS A LIVE HAZARD AND NOT A TIDYING.** The 600 s
+    refractory the words cap is derived from is enforced NOWHERE on the remark
+    path. `moment.Gate._refuse` applies both `drawn_this_episode` and
+    `refractory` only `if isinstance(who, str)`, and every rung-4 words candidate
+    in production carries NO TARGET: all 799 `social.act` rows at rung 4 in the
+    live store have `who IS NULL` (`SELECT json_extract(json,'$.rung'),
+    json_extract(json,'$.who') IS NULL, count(*) FROM ledger WHERE
+    source='social' AND json_extract(json,'$.event')='social.act' GROUP BY 1,2`,
+    2026-10-05T16:0xZ). So neither per-person rule can fire, and the ONLY
+    backstop on the remark path is the hourly cap -- which is a rate over an
+    hour with no spacing inside it, and `used_this_hour` counts admitted rows
+    only. Live, the gate admitted up to SEVEN rung-4 candidates inside twenty
+    seconds and twenty inside one minute (2026-10-05T13:41, `social.l4` rows);
+    with the probe wired, that is what Ryan would have heard.
+
+    The spacing therefore lives HERE, in the module whose docstring already owns
+    the cap, and it is scoped to the words job: rungs 0 to 3 are untouched.
+
+    Returns NONE for "this job has never been admitted", which is not zero: a
+    caller must not read a never-spoken robot as one that just spoke.
+
+    The read is the cap's own: the same `source`/`event` index, the same
+    payload-`ts` clock domain (`used_this_hour`'s docstring has the reason), and
+    the newest row first so the answer is the first match rather than a scan.
+    """
+    at = time.time() if now is None else float(now)
+    try:
+        found = store._conn.execute(
+            "SELECT json FROM ledger WHERE source = ? "
+            "AND json_extract(json, '$.event') = ? ORDER BY id DESC LIMIT 500",
+            (rows.SOURCE, rows.L4)).fetchall()
+    except Exception:  # noqa: BLE001 - a reading never costs a decision
+        log.warning("l4: the spacing could not be read", exc_info=True)
+        #: FAIL CLOSED, as the cap's unreadable branch does: an unreadable ledger
+        #: reads as "it just spoke", which refuses this call, rather than as
+        #: "it has never spoken", which would uncap the robot for as long as the
+        #: store stayed unreadable.
+        return 0.0
+    import json as _json
+
+    for (payload,) in found:
+        try:
+            body = _json.loads(payload) if isinstance(payload, str) else payload
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(body, Mapping):
+            continue
+        if body.get("job") != job or body.get("admitted") is not True:
+            continue
+        stamp = body.get("ts")
+        if not isinstance(stamp, (int, float)):
+            continue
+        return at - float(stamp)
+    return None
+
+
 def pre_checks(store: Any, job: str, *, enabled: bool, engine: Any,
                now: float | None = None) -> dict[str, Any]:
     """The cap and its companions, as a dict with the FIRST refusal named.
@@ -166,14 +241,24 @@ def pre_checks(store: Any, job: str, *, enabled: bool, engine: Any,
     """
     used = used_this_hour(store, job, now=now)
     cap = cap_for(job)
+    #: TASK 143 ITEM 1: THE SPACING, after the cap and for the cap's own reason.
+    #: The hourly cap is a RATE and says nothing about the gap between two calls;
+    #: `since_last_admitted`'s docstring carries the measurement that made this
+    #: necessary (seven rung-4 attempts in twenty seconds, and the per-person
+    #: refractory structurally unable to fire on a candidate with no target).
+    #: `None` means never admitted, which is OPEN; a job with no spacing is OPEN.
+    spacing = spacing_for(job)
+    since = None if spacing <= 0.0 else since_last_admitted(store, job, now=now)
     checks: dict[str, bool] = {
         "knob_off": bool(enabled),
         "no_engine": engine is not None,
         "capped": used < cap,
+        #: True means OPEN, like every other check in this dict.
+        "too_soon": since is None or float(since) >= spacing,
     }
     first = next((name for name, open_ in checks.items() if not open_), None)
     return {"open": first is None, "refusal": first, "checks": checks,
-            "used": used, "cap": cap}
+            "used": used, "cap": cap, "spacing_s": spacing, "since_s": since}
 
 
 # ------------------------------------------------------- the interpretation job
@@ -551,5 +636,7 @@ __all__ = [
     "parse_words",
     "pre_checks",
     "scene_brief",
+    "since_last_admitted",
+    "spacing_for",
     "used_this_hour",
 ]

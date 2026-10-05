@@ -356,6 +356,17 @@ DEFAULT_DB = "/home/ryan/.local/share/hexapod/hexapod.db"
 # the port is read from the engine's own argv, and an unreadable argv FAILS the
 # clause instead of falling back to a remembered port.
 DEFAULT_STT = "ws://192.168.200.2:18801/v1/realtime"
+#: TASK 143 ITEM 1: THE BRAIN ASKS THE SAME QUESTION, AND THE DEFINITION IS
+#: SHARED WITH IT -- the SPELLING of `probe()`'s rule below, not an import.
+#: `brain/src/brain/gateway_voice/answering.py` holds it for the social path's
+#: TTS probe, and `tests/rules/test_social_tts_probe.py` drives BOTH over one
+#: table of outcomes (200, 401, 404, 500, a connect refusal, a timeout) and
+#: asserts the verdicts agree. The arrangement is this file's own standing one
+#: ("THE TESTS IMPORT THE WRITER; THE TOOL DOES NOT", and "Nothing under
+#: `brain/` may become an import of this file"); the brain module's docstring
+#: records why neither import direction was taken.
+#: The URL itself is NOT the shared part: the brain reads
+#: `BRAIN_VOICE_TTS_URL` for its own, so this default is the gate's.
 DEFAULT_TTS = "http://192.168.200.2:8013"
 DEFAULT_CONTAINER = "qwen38-flash"
 #: The uvicorn/vLLM line that means the routes are being served.
@@ -903,7 +914,14 @@ def resolve_tier_a(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def probe(url: str, timeout: float) -> dict[str, Any]:
-    """One GET. Answered (any status) vs did not answer, and which."""
+    """One GET. Answered (any status) vs did not answer, and which.
+
+    THIS FUNCTION IS THE DEFINITION OF "ANSWERING" FOR CLAUSE 4, and
+    `brain.gateway_voice.answering.answering` is its copy on the brain side
+    (task 143 item 1). The two are held equal by
+    `tests/rules/test_social_tts_probe.py`, which drives both; see `DEFAULT_TTS`
+    above for why this is a copy and not an import.
+    """
     target = re.sub(r"^ws://", "http://", re.sub(r"^wss://", "https://", url))
     try:
         with urllib.request.urlopen(                       # noqa: S310 - fixed schemes
