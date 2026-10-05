@@ -1,0 +1,810 @@
+# Results 142: attention that lingers on the person (PART 0 ONLY)
+
+**Box:** gx10-1. **Written:** 2026-10-05, after the restart, by gx10-1's
+session. **Brief:** `docs/tasks/142-attention-pressure-and-restlessness.md`
+(117 lines), which names this exact results path.
+
+**SCOPE, STATED FIRST SO NOBODY READS THIS AS THE TASK'S RECORD.** The brief
+splits 142 into four parts. **PART 0 is gx10-1's and is what this file
+records.** Part 1 (the two constants) is gx10-2's and had already landed on
+origin before this box's work; it is recorded here only in section 6, only as
+what it contributed to the live reading, because Part 0's proof is not legible
+without it. **Parts 2 and 3 are gx10-2's and are NOT landed** — no attention
+pressure beyond the turn raise, no restlessness-driven explore interval, no
+dwell extension on an interesting view. Nothing in this file is a result for
+Parts 1 to 3; their results are gx10-2's to write.
+
+## 0. The header: what is live, and on what
+
+| | |
+|---|---|
+| Box | gx10-1 (the brain, Tier A, the head link) |
+| HEAD | `6442f590`, tree `4f57e8fc78c9ac6906dcf4810cdad37860a70c7d` |
+| On origin as | `4233be90..6442f590` (seven commits, on top of gx10-2's `4233be90`) |
+| Gated brain restart | 2026-10-05T22:51:47Z (`ExecMainStartTimestamp`) |
+| `brain_started` row | 2026-10-05T22:51:48.223Z |
+| Dirty paths at the receipt | 0 |
+| Box census at every gate | 0 other pytest processes |
+
+The seven commits, in order:
+
+```
+8f3b9afc  the TTS probe the app never wired, and the spacing the refractory never gave
+52734981  the presence job gets its own period: a greeting waited 6 s for a poll
+e566a8f2  142 Part 0: a turn raises focus on a person key, and focus follows a migration
+7ef4eee8  the warm no longer holds for want of a microphone: the greeting was cold
+dff2ce23  the ack tone moves to the robot's first word, and never fires for a silence
+5174b1dd  142: the caller-less entry-point set is empty, in the commit that earned it
+6442f590  the focus tests' decay waits are derived, not typed against a dead half-life
+```
+
+Of those, **`e566a8f2` is Part 0**, **`5174b1dd` is the pin 142 asked gx10-2
+for, emptied by Part 0**, and **`6442f590` is Part 0's own test repair** (see
+section 5). The other four are the voiceset set and are recorded in
+`docs/results/143-voiceset.md`.
+
+The verification commands:
+
+```bash
+git rev-parse HEAD; git rev-parse HEAD^{tree}; git status --porcelain | wc -l
+git log --oneline 4233be90..6442f590
+systemctl --user show -p MainPID,NRestarts,ActiveState,ExecMainStartTimestamp brain
+```
+
+### The receipt that passed (receipt 3, the union)
+
+Verbatim from `~/bench-archive/voiceset-20261005/receipt3.log`:
+
+```
+END  : VOICESET RECEIPT END rc=0
+### census lines before lint: 0        ### make lint EXIT=0
+### census lines before test: 0        ### make test EXIT=0
+### census lines before test-orders: 0 ### make test-orders EXIT=0
+### census lines before test-clock: 0  ### make test-clock EXIT=0
+### pins exit=0   ### check_live.py EXIT=0
+^FAILED 0  ^ERROR 0
+clock verdict OK lines: 6
+7830 passed, 22 skipped, 2 deselected, 1 xfailed, 204 warnings in 406.84s   (x4 runs)
+2 passed, 1 skipped, 7852 deselected, 2 warnings in 23.56s                  (replay gate, x2)
+tree id start : 4f57e8fc78c9ac6906dcf4810cdad37860a70c7d
+tree id finish: 4f57e8fc78c9ac6906dcf4810cdad37860a70c7d
+.pth: ecf7a632328ca39b  74a52cf07e20ad19  30109e33ee9b1501  52d413a589a5e3b7
+```
+
+The tree id is printed at the start and the finish and is equal, which is the
+assertion that no agent wrote into the tree while the gates ran. The
+`clock verdict OK lines: 6` is the `--check` verdict line per offset, which is
+the instrument for a test-clock log; the anchored `^FAILED` count is the wrong
+one there and is not what was read (CLAUDE.md, three times over).
+
+### The gate at the restart
+
+All five clauses OPEN, chained `exit=0` so the verdict gated:
+
+```
+CLAUSE 1 OPEN  no non-terminal run in the window
+CLAUSE 2 OPEN  no engine-side ERROR run since the engine last began serving
+CLAUSE 3 OPEN  Tier A answers /v1/models 200 at the port read from its own argv
+CLAUSE 4 OPEN  STT and TTS answering
+CLAUSE 5 OPEN  600 s of Ryan's own quiet since his last turn — his quiet is 10211.7 s
+GATE OPEN (exit 0)
+```
+
+Clause 5's standing waiver (`--courtesy-seconds 0`, Ryan 2026-10-03: "No wait.
+I've said multiple times nothing needs to consider my interactions before a
+restart.") is **still unapplied** — the script edit was refused by this box's
+permission system as a "Security Weaken" when it arrived in a peer message,
+and it needs Ryan's word in this box's own session or a permission rule. It
+**cost nothing here**: his quiet was 10,211.7 s, so the clause would have
+opened on its own terms. The waiver is in section 9 as an open item, not as a
+blocker. The flag exists in the tool already (`tools/quiet_gate.py:259`,
+`:677-680`, the `COURTESY WAIVED (OPERATOR OVERRIDE)` branch); what is missing
+is the edit to the caller that passes it.
+
+## 1. Ryan's words
+
+The brief's own "Ryan's words" section, 2026-10-05, verbatim and whole, because
+Parts 1 to 3 are read against the same paragraph and a reader of this file
+should not have to hold half of it:
+
+> "Regarding the robot watching behavior it looks around too much too quickly
+> after a conversation. Here are some approximate numbers on how I feel it
+> should behave: For ~ 5 minutes after a turn by either party, the robot should
+> primarily look at the conversation target. After 5 minutes or so, it looks
+> away and minds it's own business. However, this should not be a timer or gate,
+> there should be "attention pressure" that a conversation spikes, but other
+> things also influence, such as noticing attention from a person (looking at
+> the robot), hearing sound from a person, or it's own thoughts about a present
+> person. I also think the looking around behavior is too active still. I would
+> double the "time" between looks at different things. That said, I feel that
+> it also shouldn't be a time based system, but rather motivated by boredrum or
+> restlessness. Conversely, I could imagine that it might find a view or object
+> interesting, and stare at it longer / influence the inner voice to have
+> thoughts about it."
+
+And the sentence Part 0 exists for, his, the same day, quoted in the brief's
+PART 0 section:
+
+> "the robot is in active conversation with me and still looking around all
+> over the place"
+
+**Part 0 answers only the second quotation.** The first sentence of the first
+quotation — five minutes of looking at the conversation target — is answered by
+Part 0 **and** Part 1 together and by neither alone; section 6 is explicit
+about which half did what. Everything else in the first quotation (pressure
+from a look, from sound, from the robot's own thoughts; restlessness instead of
+a uniform draw; lingering on an interesting view) is Parts 2 and 3 and is
+**not landed**.
+
+## 2. What Part 0 changed, as design
+
+The per-person focus level already existed before tonight: `Moment` holds a
+`who -> (f, reason, monotonic instant)` map (`moment.py:463`), `raise_to`
+raises it, it decays, `band_for` reads the three bands at `FOCUS_FOLLOW_F` and
+`FOCUS_TRAILING_F` (`rows.py:265-266`), and the head follows while the best
+present level is in the top band. What did not exist was **anything that
+raised it**. Part 0 is the caller, and the key arithmetic that makes the caller
+land on a key the renderer can match.
+
+**A turn by either party raises focus to 1.0, on a PERSON KEY.** The brief
+ruled the key choice three ways and Part 0 implements exactly those three, in
+that order, in `focus_keys()` (`moment.py:129`):
+
+1. the speaker's own key, when the roster's resolution gives **exactly one**
+   present key for that speaker;
+2. otherwise, when **exactly one person is present**, that key — the common
+   case, and no join invented between the three key spaces;
+3. otherwise **every present key** — a conversation in a room, where the robot
+   does not know which of several people spoke and raising all of them is
+   closer to the truth than raising none.
+
+The raise itself goes through `Moment.note()` (`moment.py:525`), unchanged, with
+`reason='addressed'` for an addressed utterance or the robot's own reply
+(`rows.py:320-327`: `FOCUS_ADDRESSED = 1.0`, and the reason vocabulary is
+`addressed`, `reply`, `answered_bid`). `note()`'s own docstring already refused
+a glance as a reason — "A LOOK IS NOT A REASON (design 3.1)" — and Part 0 did
+not widen it; a look raising focus is Part 2's, and `raise_to` still raises
+`ValueError` on anything outside the three reasons, which is what keeps "a
+glance raises F" a mutant the module's vocabulary refuses rather than a number
+to get wrong.
+
+**Focus follows a key migration.** Perception re-keys him many times an hour,
+and a level raised on `anon:<hex>` and left there when he becomes `id:Ryan` is
+the same fault one step later: a level `best_focus(present)` can never match.
+So on `person.key_migrated`, `Moment.migrate()` (`moment.py:539`) moves the
+level from the retired key to the survivor. Three decisions in it are worth
+recording because each is a trap this repo has paid for before:
+
+* **The survivor's own level is never lowered.** Both keys can hold a level —
+  he can be seen as a stranger and as himself inside one episode — so the two
+  are compared **decayed to now** and the higher one survives, carried as the
+  whole stored triple so its raise instant and reason travel with it. Taking
+  the retired key's value unconditionally would walk a fresh 1.0 backwards onto
+  a minutes-old one; taking the survivor's would throw away the raise the
+  function exists to rescue. (This is the persisted-level trap from task 135
+  read from a third direction: a level is a value *as of a stamp*, never a
+  scalar.)
+* **The band is carried too**, or the next tick reads a band edge the person
+  never crossed and writes a `social.focus` row about a migration. This is why
+  a successful migration leaves **no row of its own** — which matters for
+  section 8's untested list and is the opposite of what an absence-of-rows read
+  would suggest.
+* **Both superseded names on the row are honoured**, because perception writes
+  two and they mean different things: `retired_from` (written by
+  `perception/room.py`'s `_ledger_event` when the room's redirect table
+  rewrote this row's key — the name the brief gives) and `was_key` (the event's
+  own field, the key the track migrated from). Either can be the key a level
+  sits under, and applying only one would leave the other's levels stranded.
+  Applied **by row id ascending** (`_apply_migrations`, `moment.py:1511`), so
+  `anon:A -> anon:B -> id:Ryan` carries the level the whole way; backwards it
+  does not. `MIGRATION_BATCH = 64` (`moment.py:968`) bounds one tick's catch-up.
+
+The migrations are applied **before** the tick's other work
+(`moment.py:1094-1100`, whose comment says the order is the whole point): a
+raise onto a key that is about to be retired, applied in the other order, is
+the same stranded level by a shorter route.
+
+### The diff, as a shape
+
+```
+$ git show --numstat --format="" e566a8f2
+259  1  brain/src/brain/social/moment.py
+13   0  brain/src/brain/social/rows.py
+597  0  tests/rules/test_social_focus_raise.py
+12   4  tests/rules/test_social_initiate.py
+```
+
+**259 insertions and one deletion in `moment.py`, across nine hunks**, and the
+one deleted line is `from collections.abc import Callable`, replaced by the
+same import with `Sequence` added for `focus_keys`'s signature. So the change
+is **additive**: nothing in `openness_for`, `render`, the decay, or the row
+builders was touched, and the four names added (`focus_keys`,
+`Moment.migrate`, `MomentTask._raise_focus` at `moment.py:1446`,
+`MomentTask._apply_migrations` at `moment.py:1511`, plus `MIGRATION_BATCH`) are
+new surface, not altered surface. The `rows.py` 13 lines are the reason
+vocabulary and its export. The `test_social_initiate.py` 12/4 is the existing
+suite reading the new call where it used to assert the absence.
+
+(The brief I was given said "10 hunks". The commit has **nine** hunks in
+`moment.py`; corrected here.)
+
+## 3. The cause it fixed
+
+The brief states it and the brief is right; this section records it with the
+citation checked tonight rather than re-derived.
+
+`Moment.note()` **was the only writer of the focus map and had no production
+caller.** Pre-fix it sat at `moment.py:472-483` (confirmed by
+`git show 4233be90:brain/src/brain/social/moment.py | sed -n '470,485p'`; it is
+at `:525` on HEAD, having moved down by the insertions above). So the live
+`social.moment` row read `focus=[]` with him identified and present,
+`best_focus` returned nothing, the `f >= FOCUS_FOLLOW_F` test was never true,
+`Follow` was never rendered, and the policy fell to explore. The live evidence
+taken earlier the same day and already in the 142 brief: **40
+`social.gaze_policy` rows in fifteen minutes, none of them `follow`.**
+
+Under that, three key spaces disagree, which is why "call `note()` somewhere"
+was not the whole of Part 0:
+
+* `turns.speaker` is a **diarizer tag**;
+* `room_now.identity_states` is keyed by **bare name**;
+* the social layer's `present` carries **person keys** — `id:Ryan`,
+  `anon:<hex>`.
+
+`focus_keys()`'s three-way rule is the resolution: it uses the roster's own
+resolution when that is unambiguous and otherwise falls back on presence, and
+it **invents no join** between the three spaces. A join invented between two
+writers' key spellings is a fault this repo has already paid for in the other
+direction (the `$.pid` bare hex against `person_key`'s `anon:<hex>`, task 113).
+
+This is the fourth no-caller finding in this one subsystem, after
+`Gate.decide`, `MomentTask` never being constructed, and `pressure=0.0` passed
+as a literal. That is why 142 also asked for the entry-point pin; see
+section 5.
+
+## 4. THE LIVE PROOF: the head follows
+
+### 4a. The two `social.focus` rows
+
+```sql
+-- /home/ryan/.local/share/hexapod/hexapod.db   (share, NOT state)
+select json_extract(json,'$.ts') ts, json_extract(json,'$.f') f,
+       json_extract(json,'$.from_band') from_band, json_extract(json,'$.band') band,
+       json_extract(json,'$.raised_by') raised_by
+  from ledger
+ where json_extract(json,'$.event')='social.focus' and ts>='2026-10-05T22:51:48'
+ order by id;
+```
+
+Read at 2026-10-05T23:02Z and again at 23:04Z (unchanged):
+
+```
+2026-10-05T22:52:10.914Z  f=1.0  silent -> high      raised_by=addressed
+2026-10-05T22:57:10.940Z  f=0.6  high   -> trailing  raised_by=addressed
+```
+
+(The `who` column is a person key and is read but not transcribed; it is his.)
+
+**These two rows are the headline, and the arithmetic between them is the
+point.** They are **300.026 s apart**. At gx10-2's new half-life,
+2^(-300/407.07) = **0.599**, which is just **under** `FOCUS_FOLLOW_F = 0.6`,
+which is why the band reads `trailing` at a **displayed** 0.6. The displayed
+value is rounded for the row; the comparison is made on the unrounded one. **No
+reader should conclude that 0.6 >= 0.6 should have been `follow`** — it was
+never 0.6, it was 0.599something, and the row's own `from_band`/`band` pair
+records the crossing it made.
+
+gx10-2, the owner of the half-life, read the same pair and called it "the
+derivation meeting Ryan's 'about five minutes' to the second", adding that it
+only means anything because `note()` has a caller. That is the right division
+of credit and section 6 states it as arithmetic.
+
+### 4b. The `social.gaze_policy` transitions
+
+```sql
+select substr(ts,12,8) t, json_extract(json,'$.from') f,
+       json_extract(json,'$.policy') p, json_extract(json,'$.dwell_s') dwell,
+       case when json_extract(json,'$.who') is null then 'NULL' else 'person' end who
+  from ledger
+ where json_extract(json,'$.event')='social.gaze_policy' and ts>='2026-10-05T22:51:48'
+ order by id;
+```
+
+The orchestrator read **nine** transitions at ~22:5xZ, **four of them to
+`follow`**:
+
+```
+22:51:48  explore -> glance   dwell_s 1.05  who=person
+22:51:48  glance  -> explore                who=NULL
+22:52:10  explore -> follow                 who=person
+22:53:03  follow  -> glance   dwell_s 1.05  who=person
+22:53:03  glance  -> follow                 who=person
+22:54:05  follow  -> explore                who=NULL
+22:54:12  explore -> follow                 who=person
+22:54:12  follow  -> glance   dwell_s 1.05  who=person
+22:54:12  glance  -> follow                 who=person
+```
+
+I re-ran the same query at **23:04:29Z** and it returns **thirteen**, the four
+later ones being:
+
+```
+23:00:22  follow  -> glance   dwell_s 1.05  who=NULL
+23:00:22  glance  -> follow                 who=person
+23:02:16  follow  -> glance   dwell_s 1.05  who=person
+23:02:16  glance  -> follow                 who=person
+```
+
+So the head was still in a `follow`/`glance`-aside cycle at **23:02:16, eleven
+and a half minutes after the raise** and five minutes after the band crossed
+to `trailing`. **I did not read the band-to-policy renderer tonight**, so
+whether `trailing` still renders follow-with-glances (the `GLANCE_ASIDE_
+TRAILING_S = (6.0, 12.0)` band at `rows.py:332` suggests the trailing band has
+its own glance table and therefore its own non-explore policy) or whether
+something re-raised F without crossing a band edge is **unread**. It is
+recorded as a reading and **not as a cause**, and it is in section 8's list.
+
+**Before and after, side by side:**
+
+| | pre-fix (read 2026-10-05, in the 142 brief) | this boot (22:51:48Z onward) |
+|---|---|---|
+| `social.gaze_policy` rows | 40 in fifteen minutes | 13 by 23:04:29Z; **27 by 23:16:35Z** |
+| of those, `follow` | **0** | **6** by 23:04 (four by 22:54, two by 23:02); **12** by 23:16:35Z, the latest at 23:16:08Z |
+| `social.focus` rows | none; `focus=[]` on the moment row | 2, with a band crossing between them |
+| the head | explore, during an active conversation | follows, with glances aside |
+
+**It took both halves.** Part 0 gave the function a caller, so a focus level
+exists on a key the renderer can match at all. Part 1 made the following last
+about 300 s instead of about 15 s. With Part 0 alone the head would have
+followed for fifteen seconds and he would have made the same complaint; with
+Part 1 alone the map would still have been empty and the half-life would have
+been a constant nothing read. The brief said exactly this — "The half-life in
+Part 1 changes nothing until this exists" — and the live rows are the
+confirmation.
+
+### 4c. The denominator
+
+Event census for this boot, so no count above is read without one. Taken at
+23:04:29Z:
+
+```sql
+select json_extract(json,'$.event') ev, count(*) n from ledger
+ where ts>='2026-10-05T22:51:48' group by ev order by n desc limit 18;
+```
+
+```
+body.pose 130   object.enter 124   sev_call 123   object.leave 118
+body.doa 35     (NULL event) 31    social.act 22  sev_event 18
+social.gaze_policy 15   person.attentive_flip 14   tick_summary 13
+gist_call 12    social.initiate 7  social.opening 6  social.l4 6
+social.openness 4   retired_write_summary 4   body.rest 4
+```
+
+Two notes on that census, both of which bit earlier readings tonight:
+
+* The **31 rows with a NULL event** are not a mystery and are not an empty
+  key: they are the `model_gateway` **double-encoded** rows, where `json` is a
+  JSON-encoded *string* and `json_extract(json,'$.event')` is NULL on every one
+  of them. `json_type(json)` reads `text` for them against `object` for every
+  other writer (31 text, 888 object this boot). The documented trap; see
+  results 143 section 6 for what it cost tonight.
+* `social.gaze_policy` reads 15 in the census against the 13 rows the listing
+  returned, because the census ran a minute later and two more transitions
+  landed. The two reads are a minute apart and both are stamped; neither is
+  wrong.
+
+## 5. The test that would have caught the class — and did
+
+`tests/rules/test_social_focus_raise.py`, **13 tests**, new in `e566a8f2` (597
+lines). The shape the brief asked for is the shape it has: after a turn through
+the production turn path, the raised key is one `best_focus(present)` matches
+and the rendered policy is `Follow`, red on the pre-fix tree.
+
+### Receipt 1: five commits alone, GREEN, and its value was attribution
+
+Receipt 1 ran my five commits alone on `9c4ca00b`: **GREEN, 7,822 passed.** On
+its own that receipt bought nothing — the tree it certified is not the tree
+that restarts. What it bought was **attribution**: when receipt 2 went red, the
+red was known within two minutes to be in the union and not in my five
+commits, because my five commits had already passed alone. That is the whole
+argument for taking a solo receipt before a union receipt, and it is the second
+time this week the two-receipt shape has paid for itself.
+
+### Receipt 2: the union, RED, `^FAILED 8` = 2 distinct tests x 4 runs
+
+```
+4 FAILED tests/rules/test_social_focus_raise.py::test_A_MIGRATION_NEVER_LOWERS_THE_SURVIVORS_OWN_LEVEL
+4 FAILED tests/rules/test_social_focus_raise.py::test_AN_IDLE_ROOM_RAISES_NOTHING_and_the_focus_still_decays
+```
+
+**Both mine, both the same cause, and the cause is one this file is the right
+place to record.** gx10-2's Part 1 moved `FOCUS_HALF_LIFE_S` from 20.0 to
+407.07 s. My two tests had **typed** their decay waits against the dead 20 s
+value:
+
+```python
+now[0] += 41.0   # past the explore edge at the 20 s half-life
+now[0] += 60.0   # x3
+```
+
+At 20 s, 41 s is two half-lives and lands below `FOCUS_TRAILING_F`; at 407.07 s
+it is a tenth of one and lands nowhere near it. The test was asserting a
+*number* where it meant a *crossing*.
+
+**The fix was to derive them** (`6442f590`, 29 insertions, 5 deletions, in the
+test file only):
+
+```python
+def _seconds_to_fall_below(target_f: float) -> float:
+    return rows.FOCUS_HALF_LIFE_S * math.log2(1.0 / target_f)
+```
+
+with callers `now[0] += _seconds_to_fall_below(rows.FOCUS_TRAILING_F) * 1.05`
+(`:338`) and `now[0] += 3.0 * rows.FOCUS_HALF_LIFE_S` (`:518`, `:527`, `:529`).
+Three half-lives is 0.125 of the starting level, which is below `TRAILING_F`
+0.25 for any starting level at or below 1.0, so it is a derivation and not a
+bigger literal.
+
+**Nothing was dropped to make the suite green.** The tempting deletion was a
+band assertion whose own comment says the discriminating quantity is the
+*comparison* and not the level; it stayed, and it is the assertion that would
+catch the next change to a band edge. A fix that deletes the assertion that
+caught it is a fix that spends the test.
+
+This is the same family as the literal-stamp traps `make test-clock` exists
+for, one axis over: not a stamp the calendar walks past, but a **duration typed
+against a constant another box owns**. The structural lesson is in the test
+file itself, which is where the next author will be.
+
+### The entry-point pin, `5174b1dd` — and it is gx10-2's file
+
+142 also asked gx10-2, with 142, for one test over `brain/social/` and `mind/`
+asserting that every designed entry point named in the module docstrings
+(`note`, `decide`, `perform`, `words`, `interpret`, `initiate`) has a non-test
+caller, by AST, as 139.4 does for the rung set — "four no-caller faults in one
+subsystem is a gate, not four findings". **gx10-2 built it** as
+`tests/rules/test_social_entry_points.py` and landed it in `4233be90` with
+`CALLER_LESS = {("moment", "note")}`, pinning the one entry point that was
+still caller-less.
+
+Part 0 made that pin false. `5174b1dd` **empties it** —
+`CALLER_LESS: set[tuple[str, str]] = set()` (`:63`) — in the commit that earned
+it. **The red was the handshake**: on the union tree the pin asserted
+`[] == [("moment", "note")]` with `callers found: {... 'moment.note':
+['moment'] ...}` — the pin naming the one thing that had just stopped being
+true. A pin is removed by the task that makes it false, never by the task that
+wrote it, which is the same arrangement as 139.1's unreachable agenda origins
+and 139.4's unrequested rungs.
+
+**All six designed entry points now have a non-test caller.** If that set grows
+again, something was built and never wired.
+
+**The file is gx10-2's and remains gx10-2's.** gx10-1 changed one line in it
+and the twenty lines of comment that say why; the pin's design, its AST walker
+and its authority are not this box's work and are not claimed here.
+
+## 6. What Part 1 contributed to the live reading (gx10-2's, already landed)
+
+Recorded only because section 4's arithmetic is unreadable without it.
+
+gx10-2's Part 1 derives the half-life from the behaviour Ryan asked for rather
+than choosing it (`rows.py:295-319`, read tonight):
+
+```python
+FOCUS_FOLLOW_CROSS_S = 300.0
+FOCUS_HALF_LIFE_S = FOCUS_FOLLOW_CROSS_S / math.log2(1.0 / FOCUS_FOLLOW_F)
+```
+
+which is **407.07 s**, and the constant is written that way so the *intent* is
+the number in the file and the half-life follows. The file's own comment
+records the two timings that fall out: `follow` ends (F crosses 0.6) at **300
+s** by construction, and the room policy returns (F crosses 0.25) at **814 s**,
+about 13.6 minutes. It was 20 s, at which `follow` ended at **14.7 s** — "the
+head stops following about fifteen seconds after a turn", which is what he was
+objecting to.
+
+The division of credit, stated plainly:
+
+* **Part 0 (gx10-1, `e566a8f2`)** made a focus level exist at all, on a key the
+  renderer can match. Without it the half-life is a constant nothing reads.
+* **Part 1 (gx10-2, in `4233be90` and earlier)** made the level last about five
+  minutes instead of about fifteen seconds. Without it the head would have
+  followed for 14.7 s and he would have made the same complaint.
+
+`EXPLORE_PERIOD_S`'s doubling to (16.0, 40.0) is also Part 1's; it is not read
+in this file and no claim is made about it here.
+
+## 7. Three readings handed to gx10-2, each marked NOT A STOP and NOT MINE
+
+These are readings off this boot that belong to gx10-2's parts or gx10-2's
+code. They are recorded here because this is where the rows were read, and they
+are **not findings against Part 0**.
+
+### (a) `social.initiate`'s `drained` — gx10-2's row-reporting fault, now ruled
+
+The first four `social.initiate` rows this path has ever written (and the first
+four this boot) carry a `drained` map whose curiosity count climbs
+17 -> 1054 -> 1853 -> 2397 in two and a half minutes, and by 23:04:30 it reads
+11,798:
+
+```sql
+select substr(ts,12,8) t, json_extract(json,'$.drained') drained,
+       json_extract(json,'$.held') held, json_extract(json,'$.decided') decided,
+       json_extract(json,'$.refused') refused,
+       json_extract(json,'$.skipped_answered') skipped,
+       json_extract(json,'$.occasion') occasion
+  from ledger
+ where json_extract(json,'$.event')='social.initiate' and ts>='2026-10-05T22:51:48'
+ order by id;
+```
+
+```
+22:51:48  drained {"agenda":7,  "curiosity":17}    held 0 decided 4  refused {} skipped 17 op1202758
+22:53:03  drained {"agenda":35, "curiosity":1054}  held 0 decided 1  refused {} skipped 0  op1202907
+22:53:49  drained {"agenda":35, "curiosity":1853}  held 0 decided 0  refused {} skipped 0  op1202976
+22:54:12  drained {"agenda":35, "curiosity":2397}  held 0 decided 1  refused {} skipped 0  op1203016
+23:00:22  drained {"agenda":35, "curiosity":7820}  held 0 decided 13 refused {} skipped 0  op1203216
+23:02:16  drained {"agenda":112,"curiosity":9962}  held 0 decided 1  refused {} skipped 0  op1203379
+23:04:30  drained {"agenda":595,"curiosity":11798} held 0 decided 1  refused {} skipped 0  op1203467
+```
+
+(`rhythm` is 0 on every row and is omitted for width. All-time
+`social.initiate` count: 459.)
+
+**I first framed this as a rate, and that framing was wrong.** gx10-2 ruled it
+on its own code, and the ruling is the record:
+
+* `moment.py:1308` — `self.drained[origin] = self.drained.get(origin, 0) + len(got)` —
+  accumulates **on the task** and never resets (verified tonight; the field is
+  initialised once at `moment.py:1026`).
+* `moment.py:1208` — `drained=dict(self.drained)` — writes that
+  **process-lifetime cumulative** map into a row **whose every other field is
+  that occasion's** (`occasion`, `decided`, `refused`, `held`,
+  `skipped_answered`).
+
+So those numbers are a **cumulative counter reported as an occasion's**. Both
+line citations reproduce at the lines gx10-2 gave; neither has moved. The
+per-occasion numbers are the **differences** — 1,037, 799 and 544 across those
+three gaps — which at 207 open curiosities is roughly five, four and
+two-and-a-half drains per occasion, i.e. the tick rate. The arithmetic is
+self-consistent with gx10-2's account: 1054-17 = 1037, 1853-1054 = 799,
+2397-1853 = 544.
+
+**Family: cumulative-counter-in-a-window.** A cumulative counter has no window
+without a snapshot at the boundary, which is the rule CLAUDE.md already
+carries; this is that rule inside a single row, where the snapshot would have
+to be the previous row of the same series. It is **not** the
+rate-of-the-loop family (my wrong first guess, and the reason I name it: the
+two look identical from the row and differ entirely in what the fix is).
+**gx10-2 is fixing it tonight as its own commit** — the row to carry the
+occasion's own counts, with the lifetime total under a separate name if it is
+wanted. Not a stop, not mine, not a quantity.
+
+### (b) Four rung-4 `remark` rows in one second — by construction, and the cause is known
+
+```sql
+select substr(ts,12,8) t, json_extract(json,'$.kind') kind,
+       json_extract(json,'$.rung') rung, json_extract(json,'$.f') f,
+       json_extract(json,'$.delivered') delivered,
+       json_extract(json,'$.clients') clients, json_extract(json,'$.why') why
+  from ledger
+ where json_extract(json,'$.event')='social.act' and ts>='2026-10-05T22:51:48'
+ order by id;     -- read WITHOUT `render`, which is the words
+```
+
+```
+22:51:48  glance    rung 0  f 0.0     delivered 1  clients 1  why=attentive_episode
+22:52:10  remark    rung 4  f 5.0     delivered 1  clients 0  why=act
+22:52:10  remark    rung 4  f 5.0     delivered 0  clients 0  why=act
+22:52:10  remark    rung 4  f 5.0     delivered 0  clients 0  why=act
+22:52:10  remark    rung 4  f 5.0     delivered 0  clients 0  why=act
+22:53:03  composed  rung 2  f 0.9137  delivered 1  clients 1  why=act
+22:54:12  composed  rung 2  f 0.8131  delivered 1  clients 1  why=act
+...then 13 more rung-2 `composed` rows at 23:00:22, two more at 23:02:16 and 23:04:30
+```
+
+**`clients = 0` on a remark is by construction, not a finding.**
+`perform.py:167` passes it deliberately, and the comment above it says why:
+"CLIENTS IS 0 AND MEANS NOTHING HERE. For rungs 0 to 3 it is
+`broadcast_robot`'s queued count — how many body clients took the frame. A
+remark is not a frame: it is a turn on Ryan's session, and its delivery is the
+run's terminal. 0 rather than a borrowed number, with the reason said here so
+nobody reads it as 'nobody heard'." So `delivered=1, clients=0` reads exactly
+as designed, and `delivered=0` on the next three is the **outcome saying the
+speech did not happen**.
+
+**And the cause of the four-in-one-second shape is known and is not open.**
+`Gate._refuse` (`moment.py:1997`) applies `acted_this_episode` and `refractory`
+only under `if isinstance(who, str)` (`:2018` and `:2020` respectively —
+gx10-2's citation reproduces at those two lines), and **every rung-4 act
+carries `who IS NULL`**, so **no refractory has ever applied to a remark**. The
+refractory that existed never reached the acts it was meant to space. That is
+what makes `too_soon` in `l4.pre_checks` (results 143 item 1) the fix for rung
+4 specifically, and the live rows show it working: the four `social.act` rows
+correspond one-for-one to four `social.l4` rows in the same second, the first
+`admitted=1` and the next three refused `too_soon`, and a join on the run id
+confirms it — the `delivered=1` row carries `parts[0] = r29a6092c34d0`, which is
+the admitted words row's `run_id`, and the three `delivered=0` rows carry no
+run id at all. Results 143 section 2 has that table.
+
+**The rung-2-on-first-offering prediction came out right**: every `composed`
+act this boot is rung 2, and both of the first two carry a plausible `f`
+(0.9137, 0.8131). **Rungs 0 to 3 still have no refractory** (595 who-less
+rung-2 acts before tonight) and that is **gx10-2's own task**, with its own
+arming read; this box fixed rung 4's spacing only, because that is where the
+words job lives.
+
+**And re-read at 23:16:35Z the gap is visible on rung 2, live, in front of
+him.** The whole `social.act` sequence since the boot, grouped (`who` reduced
+to its shape; `render` never selected, it is the words):
+
+```sql
+select substr(ts,12,8) sec, json_extract(json,'$.rung') rung,
+       case when json_extract(json,'$.who') is null then 'NULL' else 'person' end who,
+       count(*) n, sum(json_extract(json,'$.delivered')) delivered
+  from ledger where json_extract(json,'$.event')='social.act'
+   and ts>='2026-10-05T22:51:48' group by sec, rung, who order by sec;
+```
+
+```
+22:51:48  rung 0  person  n 1   delivered 1      23:06:59  rung 4  NULL    n 3   delivered 1
+22:52:10  rung 4  NULL    n 4   delivered 1      23:08:19  rung 2  person  n 1   delivered 1
+22:53:03  rung 2  person  n 1   delivered 1      23:08:19  rung 4  NULL    n 3   delivered 0
+22:54:12  rung 2  person  n 1   delivered 1      23:09:06  rung 4  NULL    n 6   delivered 0
+23:00:22  rung 2  NULL    n 13  delivered 13     23:10:57  rung 2  person  n 1   delivered 1
+23:02:16  rung 2  person  n 1   delivered 1      23:10:57  rung 4  NULL    n 5   delivered 0
+23:04:30  rung 2  person  n 1   delivered 1      23:12:31  rung 2  person  n 1   delivered 1
+23:06:55  rung 0  person  n 1   delivered 1      23:12:31  rung 4  NULL    n 6   delivered 0
+                                                 23:16:08  rung 2  person  n 1   delivered 1
+                                                 23:16:08  rung 4  NULL    n 5   delivered 0
+```
+
+**The pattern is clean and it is the guard's shape, not a coincidence: every
+act carrying a person key is a LONE row at its stamp; every burst is
+who-less.** The sharpest instance is **23:00:22, thirteen rung-2 `composed`
+acts inside one second, all `who NULL`, all `delivered 1`** (thirteen, not
+fourteen: confirmed by the row listing, by the `GROUP BY` above, and by
+`social.initiate`'s own row for that occasion, which reads `decided 13`).
+
+Two readings from it, pointing opposite ways, and they are kept distinct:
+
+* **The SPEECH is spaced.** Results 143 section 1e has the full table: two
+  admitted words calls in twenty-five minutes, 854.9 s apart against a 600 s
+  spacing, and thirty `too_soon` refusals. In each of the first two rung-4
+  bursts the first row delivers and the rest read `delivered 0`; every later
+  burst delivers nothing. That is gx10-1's `too_soon` biting, with rows instead
+  of a test.
+* **The ACTS upstream are untouched**, on rung 4 and on rung 2 alike. Same
+  `isinstance(who, str)` guard, two rungs. **gx10-2's task (rungs 0 to 3, its
+  own arming read, as agreed)**, and not fixed by any of the seven commits —
+  `too_soon` is scoped to the words job by design.
+
+**One honest limit on the second reading: I have not established what a
+`composed` rung-2 act does to the head**, so nothing here says the thirteen
+moved the robot's gaze. What the rows support is that the gaze policy looks
+healthy in the same window — **27 `social.gaze_policy` rows this boot, 12 of
+them `follow`, the latest `follow` at 23:16:08Z**, with
+`state.room_now.n_present` 1 at 23:16:39Z. The burst sits **beside** a
+following head rather than visibly disturbing it, and whether it reaches the
+body at all is open for whoever takes rungs 0 to 3.
+
+### (c) The two drops to `explore` with `who=NULL` — closed by arithmetic
+
+Both drops to `explore` (22:51:48 and 22:54:05) carry `who=NULL` and re-raise
+to `follow` **7 s later**. That is the roster losing him briefly — 133 A.2's
+territory — and **not focus decaying**, and the arithmetic closes it:
+
+> At a 407.07 s half-life, falling from 1.0 to `FOCUS_TRAILING_F = 0.25` takes
+> **814 s** (two half-lives). A 7 s gap cannot be decay.
+
+`rows.py:295-319`'s own comment states the 814 s independently, so the number
+is the constant's, not mine. The corroborating row is `state.room_now`, which
+read `n_present 1` throughout
+(`select json_extract(json,'$.n_present'), updated_at from state where key='room_now'`
+— 1, updated_at 2026-10-05T23:04:51Z): he was present the whole time, so a
+`who=NULL` on the policy row is the social layer's view of the roster
+momentarily disagreeing with the room's. **This is a closed reading, not an
+open question**, and it is gx10-2's (133 A.2's) to act on if it wants to.
+
+## 8. UNTESTED RULES: what Part 0 has not been seen to do
+
+As CLAUDE.md requires, and stated as the list rather than implied by the
+proof above. **Part 0 is two halves and only one of them has been exercised in
+production tonight.**
+
+1. **`Moment.migrate()` on `person.key_migrated` is UNWITNESSED.** It is not
+   that it did not fire — it is that **nothing in the store can tell me either
+   way**, and the reason is a design decision recorded in section 2: a
+   successful migration carries the band across, **so it writes no row of its
+   own**. There is exactly **one** `person.key_migrated` row this boot
+   (`select count(*) ... where event='person.key_migrated' and ts>='2026-10-05T22:51:48'`
+   -> 1; 1,056 all-time), and `_apply_migrations` returns a count that
+   **nothing exposes** — no counter on `/health`, no row. Both
+   `social.focus` rows this boot read `raised_by=addressed`, and the all-time
+   distinct is `addressed` 3, `reply` 1, so no focus row anywhere names a
+   migration. **That absence is not evidence**: it is exactly what a working
+   migration produces. Reasoning from it would be the no-writer-from-a-census
+   fault. What is owed is either a counter the step line can read or a row the
+   migration writes, and until one exists the migration path is **tested
+   offline only** (`test_A_MIGRATION_NEVER_LOWERS_THE_SURVIVORS_OWN_LEVEL` and
+   its siblings) and **unexercised in the field**, which is the shape the
+   arrival wake and the tzinfo defect both had on the night they were found
+   wrong.
+2. **`focus_keys()`'s third arm — every present key — has not run.**
+   `state.room_now.n_present` read 1 for the whole window. The three-way key
+   choice has been exercised at arms 1 or 2 only; the room-with-several-people
+   arm is untested in production.
+3. **`raise_to`'s `reply` and `answered_bid` reasons are not exercised this
+   boot.** Both focus rows read `addressed`; `reply` has 1 row all-time and
+   `answered_bid` has none ever.
+4. **`MIGRATION_BATCH = 64`'s catch-up path has not run.** One migration row in
+   thirteen minutes is not a batch; the ordering guarantee
+   (`anon:A -> anon:B -> id:Ryan` by ascending row id) is offline-tested only.
+5. **Why `follow` still rendered at 23:02:16 with the band `trailing` since
+   22:57:10 is UNREAD.** I did not read the band-to-policy renderer tonight.
+   `rows.py:332`'s `GLANCE_ASIDE_TRAILING_S = (6.0, 12.0)` suggests the
+   trailing band has its own glance cadence and therefore its own non-explore
+   policy, which would make the reading correct and expected — but that is a
+   suggestion from a constant's name and **not a mechanism I read**, so it goes
+   here and not in section 4 as a cause.
+6. **The 300 s crossing has been seen ONCE.** One `high -> trailing` row is one
+   observation; the 814 s `trailing -> silent` crossing has **not** been seen
+   at all this boot, because he was still present and the window was thirteen
+   minutes. Whether the head actually "minds its own business" after about
+   five minutes — the second half of his first sentence — is **not yet
+   measured**, and it is the first thing to read on the next long quiet hour.
+
+## 9. Open, named, not acted on (142's share)
+
+* **Parts 2 and 3 are gx10-2's and are not landed.** No attention pressure from
+  a look, from sound on the person's bearing, or from the robot's own thoughts;
+  no restlessness-driven explore interval; no dwell extension on an interesting
+  view. Ryan's first quotation is therefore **partly** answered: the five
+  minutes of looking at the conversation target is live; the "not a timer,
+  pressure" shape and the restlessness are not.
+* **142 Part 2's speaker-to-person-key publication is gx10-2's**, and
+  `focus_keys()`'s arm 1 (the roster giving exactly one present key for a
+  speaker) gets stronger when it lands; today arm 2 carries the common case.
+* **The `--courtesy-seconds 0` waiver is still unapplied** on this box: the
+  edit was refused by this box's permission system as a "Security Weaken" when
+  it came from a peer message, and it needs Ryan's word in gx10-1's own session
+  or a permission rule. It cost nothing at this restart (his quiet was
+  10,211.7 s) and will cost the next one if he is talking.
+* **`social.initiate.drained` is gx10-2's to fix** (section 7a), and a
+  per-occasion count is what any future reading of the drain rate needs.
+* **Rungs 0 to 3 have no refractory** and that is gx10-2's own task
+  (section 7b).
+* **133 A.2** — the roster losing him for seconds at a time — is live and
+  visible in the gaze rows (section 7c).
+
+## 10. The boot's own first rows
+
+Recorded here in short because results 143 carries it in full (that file is the
+one the four voiceset commits belong to), and because a publish's step line
+reads the boot's own first rows.
+
+* brain wrapper pid **171169**, child **171177** (the child holds the store
+  open: 3 fds on `hexapod.db`). Old wrapper 1919776. Cgroup
+  `/user.slice/user-1000.slice/user@1000.service/app.slice/brain.service`,
+  distinct from this shell's `vte-spawn-….scope`. `NRestarts 0`,
+  `ActiveState active`.
+* `brain_started` 2026-10-05T22:51:48.223Z; `history_reseed`
+  2026-10-05T22:51:49.146Z — a **0.923 s** lag, inside the step line's "a
+  reseed within 5 s of `brain_started`" clause, which is state one of that
+  clause's four (it ran and wrote). A second `history_reseed` at 22:52:11.147Z
+  is mid-session and legitimate.
+* `brain.log` (`~/.local/state/hexapod/log/brain.log`, **7,624,880 lines**,
+  501 MB), bounded to [2026-10-05 22:51:47, 22:52:47) by **epoch arithmetic in
+  the log's own space-separated stamp format**, anchored `^2026-`:
+  **269 lines, 0 ERROR, 1 WARNING, 0 CRITICAL.** The unbounded control over
+  the same 40,000-line tail (39,981 anchored lines) reads ERROR 0, WARNING 1 —
+  so the window's counts are the file's tail's, and the window is not empty.
+  The one WARNING, field-cut rather than printed raw:
+  `22:51:48,264 WARNING brain.body.gaze_relay: gaze relay: stale (1199 ms old against a 400 ms horizon)`,
+  a boot-settling line 41 ms after `brain_started`.
+* The five knobs the new child runs with, read **one name at a time** from its
+  own environ: `BRAIN_SOCIAL_ANSWER=1 BRAIN_SOCIAL_INTERPRET=1
+  BRAIN_SOCIAL_MOMENT=1 BRAIN_SOCIAL_SCENE=1 BRAIN_SOCIAL_SPEECH=1`.
+  `BRAIN_PORT=18792`.
+* Brain health is on **127.0.0.1:18792**, not :8080 and not :8000. The store is
+  `/home/ryan/.local/share/hexapod/hexapod.db` — **share**, not state.
