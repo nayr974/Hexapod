@@ -765,11 +765,21 @@ production tonight.**
 * **142 Part 2's speaker-to-person-key publication is gx10-2's**, and
   `focus_keys()`'s arm 1 (the roster giving exactly one present key for a
   speaker) gets stronger when it lands; today arm 2 carries the common case.
-* **The `--courtesy-seconds 0` waiver is still unapplied** on this box: the
-  edit was refused by this box's permission system as a "Security Weaken" when
-  it came from a peer message, and it needs Ryan's word in gx10-1's own session
-  or a permission rule. It cost nothing at this restart (his quiet was
-  10,211.7 s) and will cost the next one if he is talking.
+* ~~**The `--courtesy-seconds 0` waiver is still unapplied** on this box~~ —
+  **CLOSED 2026-10-05 ~23:3xZ.** Ryan said "make the edit" in gx10-1's own
+  session, and clause 5's courtesy is now **WAIVED BY DEFAULT**
+  (`COURTESY_SECONDS = 0`, with the ruled 600 kept as
+  `COURTESY_SECONDS_RULED_2026_09_18 = 10 * 60` and available by flag). The
+  edit had been refused by this box's permission system as a "Security Weaken"
+  when it came through a peer message, and routing it another way would have
+  been permission laundering, so it waited for him. The waiver went into the
+  gate's DEFAULT rather than each caller's flag: CLAUDE.md's own rule is that
+  the 600 s is a clause of the gate and "not a rule the worker remembers", and
+  a waiver carried in a flag is exactly such a rule — the first restart that
+  forgot it would wait on a courtesy he has declined three times. The elapsed
+  is still measured and printed on every run; it is the WAIT that is waived,
+  not the MEASUREMENT. It cost nothing at this restart either way (his quiet
+  was 10,211.7 s, past both 600 and 0). Full record in results 143 §7a.
 * **`social.initiate.drained` is gx10-2's to fix** (section 7a), and a
   per-occasion count is what any future reading of the drain rate needs.
 * **Rungs 0 to 3 have no refractory** and that is gx10-2's own task

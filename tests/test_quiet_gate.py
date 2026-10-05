@@ -1474,7 +1474,20 @@ def test_the_tool_under_test_is_the_one_beside_this_file():
     assert Path(GATE.__file__).resolve().parents[1] == Path(__file__).resolve().parents[1]
 
 
-# ================================================= clause 5, Ryan's 600 s quiet
+# ===================== clause 5, Ryan's quiet -- WAIVED BY DEFAULT 2026-10-05
+#
+# THE DEFAULT IS 0 since 2026-10-05, on Ryan's word ("No wait. I've said
+# multiple times nothing needs to consider my interactions before a restart",
+# 2026-10-03 23:4xZ; "make the edit", 2026-10-05 ~23:3xZ). The clause is still
+# READ and PRINTED on every run and can still FAIL on its instrument checks;
+# only the WAIT is waived. So the tests below come in two kinds, and which kind
+# a test is must be read off its argv:
+#   * NO `--courtesy-seconds`  -> the DEFAULT, waived, OPEN with the elapsed
+#     printed. This is the behaviour Ryan asked for.
+#   * `--courtesy-seconds 600` -> the courtesy RULED 2026-09-18, asked for by
+#     value. This is the way back, and it still bites; three tests that used to
+#     inherit 600 from the default now pass it explicitly, with their intent
+#     unchanged.
 #
 # THE FAULT THIS CLAUSE EXISTS FOR. On 2026-10-01 23:06:50Z a perception restart
 # was taken 577.8 s after Ryan's last turn with the FOUR-clause gate reading
@@ -1586,8 +1599,15 @@ def test_the_600_is_a_copy_of_a_stated_courtesy_and_not_a_derivation():
     back: the absence is asserted, because a comment claiming a basis the rule
     does not have is the fault this project names most often, and a deleted
     table is re-added by the next reader who wants a number to look derived."""
-    assert GATE.COURTESY_SECONDS == 600
-    assert GATE.COURTESY_SECONDS == 10 * 60, "the ten-minute lull, in seconds"
+    # THE RULED FIGURE, pinned where it now lives. It stopped being the DEFAULT
+    # on 2026-10-05 (see `test_the_default_courtesy_is_zero_and_that_is_pinned`)
+    # and survives as a named historical constant, so its provenance is still
+    # ENFORCED and not merely commented: the two assertions below are the ones
+    # that stood on `COURTESY_SECONDS` until the default moved, moved onto the
+    # constant that still carries 600.
+    assert GATE.COURTESY_SECONDS_RULED_2026_09_18 == 600
+    assert GATE.COURTESY_SECONDS_RULED_2026_09_18 == 10 * 60, \
+        "the ten-minute lull, in seconds"
     assert not hasattr(GATE, "COURTESY_DERIVATION"), \
         "the refuted engine-boot derivation is back in the tool"
 
@@ -1617,7 +1637,8 @@ def test_the_600_is_a_copy_of_a_stated_courtesy_and_not_a_derivation():
     assert "held ten minutes after his 01:43:33Z turn" in flat
 
     # (4) Ryan's only recorded words on it are a declining of it, which is why
-    # `--courtesy-seconds 0` exists.
+    # the DEFAULT is 0 from 2026-10-05 (it was `--courtesy-seconds 0` at the
+    # call site until then; the quote he gave is unchanged and still cited).
     assert "go ahead with any resets without waiting for my confirmation" in flat
 
     # (5) And the failure the clause exists to prevent.
@@ -1646,10 +1667,19 @@ def test_the_tool_records_that_the_engine_derivation_was_refuted():
 def test_clause_5_is_shut_while_he_has_been_quiet_for_less_than_the_window(
         capsys, tmp_path, all_open):
     """The 2026-10-01 fault, as a test: 577.8 s of quiet, every other clause
-    OPEN, and the gate must still be SHUT."""
+    OPEN, and the gate must still be SHUT.
+
+    `--courtesy-seconds 600` IS NOW EXPLICIT HERE and the test's intent is
+    unchanged: it drives the clause AS RULED, which from 2026-10-05 is asked
+    for by value instead of inherited from the default. The same fixture under
+    the DEFAULT is the subject of
+    `test_the_default_courtesy_waives_and_the_gate_reads_open`, and the pair is
+    the whole of the change: the clause still bites when it is asked for, and
+    it is not asked for by default."""
     db = tmp_path / "runs.db"
     stamp = _store_with_a_user_turn(db, 577.8)
     code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--courtesy-seconds", "600",
                                       "--serve-since", EARLY, *all_open])
     assert code == 1, "a four-clause gate read this OPEN and the restart was taken"
     assert verdicts(payload) == ["OPEN", "OPEN", "OPEN", "OPEN", "SHUT"]
@@ -1660,9 +1690,12 @@ def test_clause_5_is_shut_while_he_has_been_quiet_for_less_than_the_window(
 
 
 def test_clause_5_is_open_once_the_window_has_passed(capsys, tmp_path, all_open):
+    """The courtesy asked for by value and MET. `--courtesy-seconds 600` is
+    explicit since 2026-10-05 for the reason the test above records."""
     db = tmp_path / "runs.db"
     _store_with_a_user_turn(db, 601.0)
     code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--courtesy-seconds", "600",
                                       "--serve-since", EARLY, *all_open])
     assert code == 0
     assert verdicts(payload) == ["OPEN"] * 5
@@ -1674,12 +1707,18 @@ def test_the_boundary_second_is_the_window_being_MET_and_not_exceeded(
     """`elapsed < courtesy` is SHUT, so exactly 600 s is OPEN. Driven from both
     sides of the same bound with a one-second step, because an off-by-one here
     is the difference between the clause the rule describes and a clause that
-    waits for ever on a 600 s rule."""
+    waits for ever on a 600 s rule.
+
+    The bound is passed by value since 2026-10-05: this is a test about the
+    COMPARISON, and it must keep driving a non-zero courtesy whatever the
+    default is -- a default of 0 takes the `courtesy_seconds == 0` branch and
+    never reaches the comparison this test is about."""
     seen = {}
     for ago in (599.0, 600.5):
         db = tmp_path / f"runs-{ago}.db"
         _store_with_a_user_turn(db, ago)
         code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                          "--courtesy-seconds", "600",
                                           "--serve-since", EARLY, *all_open])
         seen[ago] = (code, clause(payload, 5)["verdict"])
     assert seen == {599.0: (1, "SHUT"), 600.5: (0, "OPEN")}, seen
@@ -1778,11 +1817,18 @@ def test_a_turn_stamped_ahead_of_this_boxs_clock_is_refused_not_clamped(
 def test_zero_waives_the_courtesy_and_says_so_in_the_reading(
         capsys, tmp_path, all_open):
     """Ryan declined the wait ("go ahead with any resets without waiting for my
-    confirmation", 2026-10-02 01:5xZ). The declining is expressed AT THE CALL
-    SITE and marked OPERATOR OVERRIDE in the reading, the same way clause 3
-    marks an explicit `--tier-a-url`, so a waiver is never read as a
-    measurement -- and the elapsed is still PRINTED, which is what CLAUDE.md
-    asks for."""
+    confirmation", 2026-10-02 01:5xZ), and from 2026-10-05 0 is the DEFAULT. An
+    EXPLICIT zero still reads the same, which is this test: a caller that spells
+    the waiver out is not a different decision from one that inherits it, and
+    the reading is worded to be true of both.
+
+    THE WORDING CHANGED WITH THE DEFAULT. It said `COURTESY WAIVED (OPERATOR
+    OVERRIDE)`, borrowed from clause 3's explicit `--tier-a-url`. A DEFAULT IS
+    NOT AN OVERRIDE, so that phrase would have been false on every ordinary run
+    from 2026-10-05; `OPERATOR OVERRIDE` is asserted ABSENT here for that
+    reason. What the test still holds is the part that mattered: the waiver is
+    LABELLED, so nobody reads it as a measurement, and the elapsed is still
+    PRINTED, which is what CLAUDE.md asks for."""
     db = tmp_path / "runs.db"
     _store_with_a_user_turn(db, 12.0)
     code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
@@ -1791,8 +1837,123 @@ def test_zero_waives_the_courtesy_and_says_so_in_the_reading(
     assert code == 0
     c5 = clause(payload, 5)
     assert c5["verdict"] == "OPEN"
-    assert "COURTESY WAIVED (OPERATOR OVERRIDE)" in c5["reading"]
+    assert "COURTESY WAIVED" in c5["reading"]
+    assert "OPERATOR OVERRIDE" not in c5["reading"], \
+        "a default is not an override; the reading must be true of both paths"
     assert 11.0 < c5["elapsed_seconds"] < 15.0, "the figure is printed, not dropped"
+
+
+def test_the_default_courtesy_is_zero_and_that_is_pinned():
+    """THE NEW DEFAULT, pinned the way 600 was pinned while it was the default.
+
+    Ryan, 2026-10-03 23:4xZ, after this clause held one arming restart fourteen
+    times over thirteen minutes: "No wait. I've said multiple times nothing
+    needs to consider my interactions before a restart." He authorised the edit
+    in this box's own session on 2026-10-05 ~23:3xZ ("make the edit").
+
+    A bare default nobody asserts is how a number drifts back, and this one has
+    a specific way of drifting back: a reader who finds `COURTESY_SECONDS = 0`
+    beside `COURTESY_SECONDS_RULED_2026_09_18 = 600` and "tidies" the two into
+    one restores the fourteen-holds failure. Both ends are therefore pinned, and
+    the ASYMMETRY between them is pinned too: they must not be equal."""
+    assert GATE.COURTESY_SECONDS == 0, \
+        "clause 5's default is WAIVED (0) on Ryan's standing word"
+    assert GATE.COURTESY_SECONDS != GATE.COURTESY_SECONDS_RULED_2026_09_18, \
+        "the ruled courtesy has been made the default again"
+    # The flag's own default is the constant, not a second copy of the number.
+    args = GATE.parse_args(["--window-seconds", "900"])
+    assert args.courtesy_seconds == GATE.COURTESY_SECONDS == 0
+
+
+def test_the_default_courtesy_waives_and_the_gate_reads_open(
+        capsys, tmp_path, all_open):
+    """WHAT RYAN ASKED FOR, DRIVEN THROUGH THE ENTRY POINT. His last turn is
+    SECONDS old, no `--courtesy-seconds` is passed at all, and the gate reads
+    OPEN with his quiet printed.
+
+    The same fixture read SHUT until 2026-10-05
+    (`test_clause_5_is_shut_while_he_has_been_quiet_for_less_than_the_window`,
+    which now asks for the courtesy by value). It is driven through
+    `main(argv)` and not by calling `clause5()` directly, because the thing
+    under test is the DEFAULT -- and a default only exists in the argument
+    parser. A test that called `clause5(db, at, 0)` would pass with the default
+    still at 600 and prove nothing.
+
+    RED BEFORE: with `COURTESY_SECONDS` put back to 600 in the source, this
+    test fails on `assert code == 0` with `assert 1 == 0` (captured
+    2026-10-05)."""
+    db = tmp_path / "runs.db"
+    stamp = _store_with_a_user_turn(db, 3.0)
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--serve-since", EARLY, *all_open])
+    assert code == 0, "the default held the gate shut on his quiet"
+    assert verdicts(payload) == ["OPEN"] * 5
+    c5 = clause(payload, 5)
+    assert c5["courtesy_seconds"] == 0, "the default did not reach the clause"
+    # WAIVED IS NOT DELETED: the elapsed and its instant are still measured.
+    assert 2.0 < c5["elapsed_seconds"] < 10.0, c5["elapsed_seconds"]
+    assert c5["last_user_turn_ts"] == stamp
+    assert c5["at"] == payload["at"]
+    assert "COURTESY WAIVED" in c5["reading"]
+    assert "MEASURED and PRINTED and not waited on" in c5["reading"]
+
+
+def test_the_way_back_to_the_ruled_courtesy_still_bites(
+        capsys, tmp_path, all_open):
+    """THE WAIVER IS A WAIVER AND NOT A DELETION, driven on the SAME fixture as
+    the test above: three seconds of quiet, `--courtesy-seconds 600`, SHUT.
+
+    If the way back were not held by a test the courtesy would be effectively
+    deleted, which is not what was ruled -- Ryan declined the WAIT, and the
+    ruling of 2026-09-18 stays available by flag. The value is taken from the
+    tool's own historical constant rather than retyped, so the flag and the
+    constant cannot drift apart."""
+    db = tmp_path / "runs.db"
+    _store_with_a_user_turn(db, 3.0)
+    code, payload = run_gate(
+        capsys,
+        ["--window-seconds", "900", "--db", str(db),
+         "--courtesy-seconds", str(GATE.COURTESY_SECONDS_RULED_2026_09_18),
+         "--serve-since", EARLY, *all_open])
+    assert code == 1, "--courtesy-seconds 600 did not hold the gate"
+    assert verdicts(payload) == ["OPEN", "OPEN", "OPEN", "OPEN", "SHUT"]
+    c5 = clause(payload, 5)
+    assert c5["courtesy_seconds"] == 600
+    assert "UNDER" in c5["reading"]
+    assert "past the 600 s window" not in c5["reading"]
+
+
+def test_the_tool_says_the_waiver_is_a_default_and_not_a_deletion():
+    """A reader must be able to tell WAIVED from DELETED, and must find the
+    reason the waiver lives in the default rather than in each call site --
+    otherwise the next reader "tidies" it out into the callers, which is the
+    rule-the-worker-remembers failure the clause itself was written to end.
+
+    Held against THE TOOL'S OWN TEXT for the reason
+    `test_the_600_is_a_copy_of_a_stated_courtesy_and_not_a_derivation` gives:
+    nothing in this file reads `CLAUDE.md` or the handoff, and nothing here
+    should start."""
+    flat = re.sub(r"\s+", " ", TOOL_PATH.read_text())
+    # (1) WAIVED, and said to be the default rather than an override.
+    assert "WAIVED BY DEFAULT" in flat
+    assert "WAIVED, NOT DELETED" in flat
+    assert "a default is not an override" in flat
+    # (2) Ryan's own words and the date he gave them.
+    assert "nothing needs to consider my interactions before a restart" in flat
+    assert "2026-10-05" in flat
+    # (3) The measurement survives the waiver -- the distinction between a
+    # clause that is not WAITED on and a clause that was removed.
+    assert "MEASURED AND PRINTED on every run, and not waited on" in flat
+    assert "It is the WAIT that is waived, not the MEASUREMENT" in flat
+    # (4) WHY THE DEFAULT AND NOT THE CALL SITES, in the file, as prose a
+    # "tidying" reader has to walk past.
+    assert "WHY THE DEFAULT AND NOT EACH CALLER'S FLAG" in flat
+    assert "not a rule the worker remembers" in flat
+    assert "THE WAIVER INHERITS THAT LOGIC EXACTLY" in flat
+    # (5) And the way back, named with its value.
+    assert "THE WAY BACK, documented and tested: `--courtesy-seconds 600`" in flat
+    assert "--window-seconds 900 --courtesy-seconds 600" in flat, \
+        "the usage block must show how to ask for the courtesy"
 
 
 def test_a_negative_courtesy_is_a_usage_error(capsys, tmp_path, all_open):

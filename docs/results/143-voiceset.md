@@ -899,7 +899,8 @@ second instrument disagreeing** — never careful reading of the output.
 
 **From the voiceset set itself**
 
-* **`--courtesy-seconds 0` is still unapplied on this box.** The standing
+* ~~**`--courtesy-seconds 0` is still unapplied on this box.**~~ **CLOSED
+  2026-10-05 — see §7a below.** The standing
   waiver is Ryan's (2026-10-03: "No wait. I've said multiple times nothing
   needs to consider my interactions before a restart."), the flag exists in
   `tools/quiet_gate.py` (`:259`, `:677-680`), and the edit to the **caller**
@@ -961,3 +962,72 @@ standing fault is a drift**
   `openness_for` comment now carries the correction at the site.
 * **The speaker-to-person-key publication is 142 Part 2, gx10-2's**, and
   `focus_keys()`'s first arm gets stronger when it lands.
+
+### 7a. CLOSED 2026-10-05: clause 5 is WAIVED BY DEFAULT
+
+**His word, in this box's own session.** Ryan, 2026-10-05 ~23:3xZ, gx10-1's own
+session, on being shown the item above: **"make the edit"** — which is exactly
+the condition this item named ("his word in gx10-1's own session, or a
+permission rule"). The word it rests on is 2026-10-03 23:4xZ, given after this
+clause held one arming restart **fourteen times over thirteen minutes**: *"No
+wait. I've said multiple times nothing needs to consider my interactions before
+a restart."* With the earlier *"go ahead with any resets without waiting for my
+confirmation"* (2026-10-02 01:5xZ) and the standing *"as I have consistently
+insisted, do not hold anything for my word, downtime is never a concern"*, that
+is **three distinct recorded declinings** of this courtesy, none hedged.
+`docs/RYAN-DECISIONS.md` decision 42 records the choice.
+
+**The gate already had the mechanism; only the default moved.** Nothing was
+built. `--courtesy-seconds 0` already yielded OPEN with a labelled waiver line
+and the elapsed printed, and a negative value was already a usage error. The
+whole code change is **`COURTESY_SECONDS = 600` → `COURTESY_SECONDS = 0`**,
+plus the documentation and printed wording that had to follow it, plus a new
+historical constant `COURTESY_SECONDS_RULED_2026_09_18 = 10 * 60` so the ruled
+figure survives as a citable value and `--courtesy-seconds 600` is the
+documented way back.
+
+**Waived is not deleted.** The elapsed since his last turn is still computed and
+printed on every run with the instant it was read at, and the clause's
+instrument checks still FAIL the gate: a `ts` column of two shapes and a stamp
+ahead of this box's clock are refused whatever the courtesy is, because they are
+statements about the instrument and not about the courtesy. 0 means the gate does
+not **wait**; it does not mean the gate stops **looking**. The 2026-10-01 fault
+(a restart taken at 577.8 s of his quiet with nothing asking) stays fixed in the
+sense that mattered: the number is now always on the receipt.
+
+**Why the DEFAULT and not the call sites** — the part of this that is a judgement
+and is therefore recorded. CLAUDE.md's own rule about this clause is that *"The
+600 s is a CLAUSE OF THE GATE, not a rule the worker remembers"*; it became a
+clause precisely because nothing asked about his quiet when the figure lived in a
+worker's head. **The waiver inherits that logic exactly.** A waiver carried in
+each caller's flag is once again a rule the worker must remember, and the first
+restart that forgets the flag waits on a courtesy he has declined three times —
+which is the fourteen-holds-in-thirteen-minutes failure returning by the back
+door. So the waiver lives where the clause lives. This is also why the three
+historical task scripts in `~/bench-archive` (`arm.sh`, `phase-c-retry.sh`,
+`arm-confirm.sh`) were **not** touched: they invoke the gate without the flag and
+therefore inherit the new default, which is the point.
+
+**The restart of 22:51:47Z was NOT affected either way.** His quiet at that gate
+was **10,211.7 s**, far past both 600 and 0, so clause 5 read OPEN under the old
+default and reads OPEN under the new one. This closure changes nothing about that
+receipt and nothing about any reading in sections 1–6; it changes what the *next*
+restart does while he is talking.
+
+**Where it is, after the edit** (the citations in the item above have moved):
+the clause's docstring section opens at `tools/quiet_gate.py:166`, the waived
+case is described at `:293`, the two constants are at `:451`
+(`COURTESY_SECONDS_RULED_2026_09_18 = 10 * 60`) and `:469`
+(`COURTESY_SECONDS = 0`), the waiver branch is at `:766-782`, the usage line
+that asks for the courtesy back is at `:374`, the summary line at `:1140` and
+the flag at `:1238`. (Line numbers as of **this commit**, asserted against the
+file rather than counted by eye; the citations in the closed item above, `:259`
+and `:677-680`, were correct for `f62b1d2f` and are left as they were.) The
+printed wording dropped `OPERATOR
+OVERRIDE`: a default is not an override, and that phrase would have been false on
+every ordinary run from today. Held by four new tests in
+`tests/test_quiet_gate.py` — the default pinned at 0, the default path driven
+through the entry point to OPEN on a three-second-old turn, `--courtesy-seconds
+600` driven on the same fixture to SHUT (the way back still bites, so the
+courtesy is waived and not deleted), and the file's own prose for the waiver and
+its reasoning asserted against the tool's text.

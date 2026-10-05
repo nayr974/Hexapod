@@ -163,15 +163,48 @@ CLAUSE 4 -- STT and TTS ANSWERING, one request each, in the same call.
     Read-only GETs at gx10-2's endpoints are the whole of this gate's contact
     with that box; nothing else touches it.
 
-CLAUSE 5 -- 600 s of Ryan's own quiet since his last turn.
+CLAUSE 5 -- Ryan's own quiet since his last turn. WAIVED BY DEFAULT: the
+            elapsed is MEASURED AND PRINTED on every run, and not waited on.
+    The clause is still read, still printed and can still FAIL. What moved on
+    2026-10-05 is only its DEFAULT WINDOW, from 600 s to 0.
+
+    WAIVED, NOT DELETED -- AND WAIVED AT THE DEFAULT, NOT AT THE CALL SITES.
+    Ryan, 2026-10-05 ~23:3xZ, in this box's own session: "make the edit", on
+    his words of 2026-10-03 23:4xZ, after this clause held one arming restart
+    fourteen times over thirteen minutes: "No wait. I've said multiple times
+    nothing needs to consider my interactions before a restart." Earlier:
+    "go ahead with any resets without waiting for my confirmation" (2026-10-02
+    01:5xZ). And standing, given five times: "as I have consistently insisted,
+    do not hold anything for my word, downtime is never a concern". Three
+    distinct recorded declinings of this courtesy, none of them hedged.
+      WHY THE DEFAULT AND NOT EACH CALLER'S FLAG. This is the whole point of
+    the edit and it is written here because a future reader will otherwise
+    "tidy" the waiver out into the call sites. CLAUDE.md's rule about this
+    clause is that "The 600 s is a CLAUSE OF THE GATE, not a rule the worker
+    remembers" -- it became a clause precisely because on 2026-10-01 a restart
+    was taken on a remembered number that nothing checked (below). THE WAIVER
+    INHERITS THAT LOGIC EXACTLY. A waiver that lives in every caller's flag is
+    once again a rule the worker must remember, and the first restart that
+    forgets the flag waits on a courtesy he has now declined three times --
+    which is the fourteen-holds-in-thirteen-minutes failure returning by the
+    back door. So the waiver lives where the clause lives: in the default.
+      THE WAY BACK, documented and tested: `--courtesy-seconds 600`, the value
+    `COURTESY_SECONDS_RULED_2026_09_18` still carries. Asking for the courtesy
+    is one flag; nobody has to remember a flag to NOT wait.
+
     A gated restart waits on a longer quiet than a bench unit does, because the
     cost it imposes on him is larger: a bench unit dropped for his turn costs
     five rows and re-runs after a 120 s settle, while a brain restart mutes the
     robot for minutes and re-warms the prefix (CLAUDE.md, the 600 s paragraph).
+    THAT REASONING IS WHY 600 WAS THE RULED FIGURE, and it is kept below as
+    history; it is not the default any more, because the person the cost falls
+    on has declined it in writing three times (above).
     Until this clause existed the number was a thing a WORKER REMEMBERED, and
     on 2026-10-01 23:06:50Z a perception restart was taken 577.8 s after his
     last turn with the four-clause gate reading OPEN -- because clause 1 asks
-    about runs in flight and nothing at all asked about his quiet.
+    about runs in flight and nothing at all asked about his quiet. THAT FAULT
+    IS STILL FIXED: the clause is read and printed on every run. It is the WAIT
+    that is waived, not the MEASUREMENT.
 
     WHERE THE 600 COMES FROM: IT IS A STATED COURTESY WITH RECORDED PROVENANCE,
     AND IT IS NOT A DERIVED BOUND. This is the one thing about this clause not
@@ -190,7 +223,8 @@ CLAUSE 5 -- 600 s of Ryan's own quiet since his last turn.
       * Ryan's only recorded words on it are a DECLINING of it ("go ahead with
         any resets without waiting for my confirmation", 2026-10-02 01:5xZ),
         so "when he is present and talking it is PRINTED and not waited on" --
-        which is what `--courtesy-seconds 0` below exists to express.
+        which is what the DEFAULT of 0 now expresses, after he repeated the
+        declining on 2026-10-03 and authorised this edit on 2026-10-05.
     SO THERE IS NO DERIVATION HERE, AND THERE IS NOT MEANT TO BE ONE. A
     courtesy is a judgement about what is owed to a person. It is not a ceiling
     over a measured quantity, and a number expressing a judgement does not
@@ -256,11 +290,27 @@ CLAUSE 5 -- 600 s of Ryan's own quiet since his last turn.
       * A STAMP AHEAD OF THIS BOX'S CLOCK -> FAILED. Both the stamp and `now`
         come from this box, so a negative elapsed is a real disagreement and
         not a rounding, and it is refused rather than clamped to zero.
-      * `--courtesy-seconds 0` -> OPEN, reading `COURTESY WAIVED (OPERATOR
-        OVERRIDE)`, the same way clause 3 marks an explicit `--tier-a-url`, so
-        that nobody reads a waiver as a measurement. This is how Ryan's own
-        declining of the wait is expressed: at the call site, visible in the
-        receipt, and never by this file quietly forgetting the number.
+      * A COURTESY OF 0 -- WHICH IS THE DEFAULT -> OPEN, reading `COURTESY
+        WAIVED`, with the elapsed and the instant printed beside it, so that
+        nobody reads a waiver as a measurement and nobody reads it as the
+        clause having been deleted. The reading is worded to be TRUE OF BOTH
+        PATHS (the default, and an explicit `--courtesy-seconds 0`), because
+        under a default of 0 the two carry the same decision: the operator who
+        wants the courtesy asks for it with a value, not with a zero. It is NOT
+        marked `OPERATOR OVERRIDE` -- a default is not an override, and that
+        wording would have been false on every ordinary run from 2026-10-05.
+        Compare clause 3, where `--tier-a-url` IS an override because its
+        default is to read the engine.
+      * A COURTESY OF 600 (`--courtesy-seconds 600`, the way back) -> SHUT
+        while his quiet is under it, exactly as the clause read from
+        2026-10-03 to 2026-10-05. Driven in the tests, because an untested way
+        back makes the courtesy deleted rather than waived.
+      * A MALFORMED STAMP OR A STAMP AHEAD OF THE CLOCK STILL FAILS THE CLAUSE
+        EVEN WHEN THE COURTESY IS 0, because both checks run BEFORE the waiver:
+        they are statements about the INSTRUMENT, not about the courtesy, and a
+        store whose `ts` column has two shapes is not a store this gate takes
+        any verdict from. Noted here because it surprises: waiving the wait
+        does not waive the shape control.
     PRINTED AND NOT ACTED ON: the `source` of the latest user turn
     (`schema.sql:50`, one of 'voice', 'web', 'overheard'). An 'overheard' turn
     was not addressed to the robot, but whether that should widen or narrow the
@@ -314,6 +364,14 @@ because equal is the instrument, not the answer.
 HOW IT IS INVOKED. It is stdlib-only and needs no venv:
 
     python3 tools/quiet_gate.py --window-seconds 900 && systemctl --user restart brain
+
+THAT LINE IS COMPLETE AND IT WAIVES CLAUSE 5 BY DEFAULT: since 2026-10-05 the
+courtesy default is 0, so the line above measures and PRINTS his quiet and does
+not wait on it. No flag has to be added or remembered to get that behaviour,
+which is the point of moving the default rather than the call sites. To ASK FOR
+the ruled courtesy back, and be held SHUT while his quiet is under ten minutes:
+
+    python3 tools/quiet_gate.py --window-seconds 900 --courtesy-seconds 600
 
 `--window-seconds` is required (trap 4). Everything else has a default that
 names the live system EXCEPT Tier A's URL, which is read from the engine (see
@@ -377,15 +435,38 @@ TURN_ROLES = ("user", "assistant", "system")
 #: Clause 5 asks about HIS turns. Derived from the tuple above, never retyped.
 RYAN_ROLE = TURN_ROLES[0]
 
-#: CLAUSE 5's DEFAULT. A STATED COURTESY, NOT A DERIVED BOUND -- 600 s is the
-#: ten-minute lull ruled at `docs/HANDOFF-PLANNING-SESSION.md:6603`
-#: (2026-09-18) and restated in CLAUDE.md's 600 s paragraph. It is a judgement
-#: about what a brain restart costs Ryan, not a ceiling over a measured span,
-#: and it is NOT to be re-derived: the clause's docstring records the one
-#: derivation that was attempted (the engine's start-to-serving gap) and why it
-#: is the wrong quantity -- a brain restart does not restart the engine.
+#: CLAUSE 5's RULED COURTESY, KEPT AS HISTORY AND NO LONGER THE DEFAULT.
+#: A STATED COURTESY, NOT A DERIVED BOUND -- 600 s is the ten-minute lull ruled
+#: at `docs/HANDOFF-PLANNING-SESSION.md:6603` (2026-09-18) and restated in
+#: CLAUDE.md's 600 s paragraph. It is a judgement about what a brain restart
+#: costs Ryan, not a ceiling over a measured span, and it is NOT to be
+#: re-derived: the clause's docstring records the one derivation that was
+#: attempted (the engine's start-to-serving gap) and why it is the wrong
+#: quantity -- a brain restart does not restart the engine.
 #: There is deliberately NO table of measurements behind this number.
-COURTESY_SECONDS = 600
+#: THE NAME CARRIES THE RULING'S DATE on purpose, so that
+#: `--courtesy-seconds 600` has one citable source in this file and a reader of
+#: the flag can find the ruling without reading the whole docstring. This is
+#: the DOCUMENTED WAY BACK to the courtesy and it is held by a test.
+COURTESY_SECONDS_RULED_2026_09_18 = 10 * 60
+
+#: CLAUSE 5's DEFAULT: 0, WAIVED. Ryan, 2026-10-03 23:4xZ, after this clause
+#: held one arming restart fourteen times over thirteen minutes: "No wait. I've
+#: said multiple times nothing needs to consider my interactions before a
+#: restart." He authorised this edit in this box's own session on 2026-10-05
+#: ~23:3xZ ("make the edit"); the same word stands in
+#: `docs/RYAN-DECISIONS.md` decision 42 and in CLAUDE.md.
+#: WAIVED IS NOT DELETED. The elapsed since his last turn is still COMPUTED AND
+#: PRINTED on every single run, with the instant it was read at, and the
+#: clause's instrument checks (malformed stamps, a stamp ahead of this box's
+#: clock) still FAIL the gate. 0 means the gate does not WAIT; it does not mean
+#: the gate stops LOOKING.
+#: WHY HERE AND NOT IN EACH CALLER'S FLAG: "The 600 s is a CLAUSE OF THE GATE,
+#: not a rule the worker remembers" (CLAUDE.md). A waiver carried in every call
+#: site's argv is a rule the worker must remember, and the first caller that
+#: forgets it waits on a courtesy he has declined -- the same failure the
+#: clause was written to end. The waiver therefore lives where the clause does.
+COURTESY_SECONDS = 0
 
 OPEN, SHUT, FAILED = "OPEN", "SHUT", "FAILED"
 
@@ -609,13 +690,21 @@ CLAUSE5_SOURCE_SQL = (
 
 def clause5(db: sqlite3.Connection, at: dt.datetime,
             courtesy_seconds: int) -> dict[str, Any]:
-    """His 600 s of quiet, measured against the instant the gate was read.
+    """His quiet, measured against the instant the gate was read.
 
     `at` is the SAME instant clause 1's window bound was built from, so the
     elapsed and the bound cannot disagree, and it is printed beside the
     duration: a duration without its instant is unverifiable later.
+
+    `courtesy_seconds=0` (THE DEFAULT since 2026-10-05) measures and prints and
+    does not wait. The elapsed is computed on the same path either way, so a
+    waived run and a held run read the same number.
     """
-    name = f"{courtesy_seconds} s of Ryan's own quiet since his last turn"
+    # The name must not read "0 s of Ryan's own quiet", which states the
+    # MEASUREMENT as zero when it is the COURTESY that is zero.
+    name = ("Ryan's own quiet since his last turn -- COURTESY WAIVED (0 s)"
+            if courtesy_seconds == 0 else
+            f"{courtesy_seconds} s of Ryan's own quiet since his last turn")
     params = {"role": RYAN_ROLE}
     turns, latest = db.execute(CLAUSE5_SQL, params).fetchone()
     malformed = db.execute(CLAUSE5_SHAPE_SQL, params).fetchone()[0] or 0
@@ -675,11 +764,21 @@ def clause5(db: sqlite3.Connection, at: dt.datetime,
         return out
 
     if courtesy_seconds == 0:
-        out["verdict"] = OPEN
+        # WORDED TO BE TRUE OF BOTH PATHS. 0 is the DEFAULT since 2026-10-05,
+        # so "OPERATOR OVERRIDE" (the old wording, and clause 3's) would be
+        # false on every ordinary run: a default is not an override. The two
+        # paths are not distinguished because under a default of 0 they carry
+        # the same decision -- an operator who wants the courtesy passes a
+        # VALUE (`--courtesy-seconds 600`), never a zero.
         out["reading"] = (
-            f"COURTESY WAIVED (OPERATOR OVERRIDE): --courtesy-seconds 0. "
-            f"His quiet is {elapsed:.1f} s, PRINTED and not waited on."
+            f"COURTESY WAIVED: the courtesy is 0 s, which is this gate's "
+            f"DEFAULT (Ryan, 2026-10-03: \"nothing needs to consider my "
+            f"interactions before a restart\"). His quiet is {elapsed:.1f} s, "
+            f"MEASURED and PRINTED and not waited on. "
+            f"--courtesy-seconds {COURTESY_SECONDS_RULED_2026_09_18} asks for "
+            f"the ruled courtesy back."
         )
+        out["verdict"] = OPEN
         return out
 
     short = elapsed < courtesy_seconds
@@ -1035,7 +1134,17 @@ def render(result: dict[str, Any]) -> str:
         f"quiet gate   at {result['at']}  (this box's own clock, UTC)",
         f"  store      {result['db']}  (opened mode=ro)",
         f"  window     {result['window_seconds']} s  ->  ts >= '{result['host_window_bound']}'",
-        f"  courtesy   {result['courtesy_seconds']} s  (clause 5; 0 = waived)",
+        # HONEST AT 0 BY DEFAULT. "0 = waived" read as a legend for a knob
+        # somebody had turned; 0 is now the default, so the line says which
+        # state this run is in and how to get the other one.
+        f"  courtesy   {result['courtesy_seconds']} s  (clause 5: "
+        + ("WAIVED by default -- his quiet is measured and printed, not "
+           f"waited on; --courtesy-seconds {COURTESY_SECONDS_RULED_2026_09_18} "
+           "asks for the ruled courtesy"
+           if result["courtesy_seconds"] == 0 else
+           "the quiet owed to Ryan before a restart; 0 waives it and is the "
+           "default")
+        + ")",
     ]
     for t in result["bound_self_tests"]:
         lines.append(
@@ -1118,18 +1227,22 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--window-seconds", type=int, required=True,
                    help="clause 1's window, in seconds. REQUIRED; no default, "
                         "because ts >= '' admits every row ever written.")
-    # CLAUSE 5. A DERIVED default, not a round number: see the clause's section
-    # in the docstring for the two start-to-serving measurements it outlasts.
-    # 0 WAIVES it explicitly and says so in the reading, which is how Ryan's own
-    # declining of the wait is expressed at the call site rather than by this
-    # file forgetting the number. No negative value: a courtesy cannot be
-    # subtracted.
+    # CLAUSE 5. THE DEFAULT IS 0 -- WAIVED -- since 2026-10-05, on Ryan's word.
+    # NOT A DERIVED NUMBER in either state: the old comment here claimed the
+    # default was "A DERIVED default ... the two start-to-serving measurements
+    # it outlasts", which CONTRADICTED the clause's own docstring (that
+    # derivation was refuted: a brain restart does not restart the engine).
+    # Corrected 2026-10-05 rather than carried forward.
+    # 0 measures and prints and does not wait; the ruled courtesy is asked for
+    # by VALUE. No negative value: a courtesy cannot be subtracted.
     p.add_argument("--courtesy-seconds", type=int, default=COURTESY_SECONDS,
                    help="clause 5's window: the quiet owed to Ryan since his "
-                        f"last turn. Default {COURTESY_SECONDS}, a STATED "
-                        "courtesy (the ten-minute lull ruled 2026-09-18), not "
-                        "a derived bound. 0 waives it and prints OPERATOR "
-                        "OVERRIDE.")
+                        f"last turn. Default {COURTESY_SECONDS} -- WAIVED, on "
+                        "his standing word; his quiet is still measured and "
+                        "printed. Pass "
+                        f"{COURTESY_SECONDS_RULED_2026_09_18} for the STATED "
+                        "courtesy ruled 2026-09-18 (the ten-minute lull), "
+                        "which is not a derived bound either.")
     p.add_argument("--db", default=DEFAULT_DB)
     # NO DEFAULT, deliberately (clause 3): given, it is an OPERATOR OVERRIDE;
     # omitted, the port comes from the engine's own argv, and an argv that
