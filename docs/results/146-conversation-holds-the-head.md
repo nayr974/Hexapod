@@ -115,10 +115,74 @@ collides with tonight's 0.8.7 -> 0.8.8).
 
 ---
 
-## 1. The `/health` surface commit
+## 1. The `/health` surface commit — LANDED, and it lifts the wheel's hold
 
-*(Filled by the stand-down's last act; if this section is empty the commit did
-not finish and 0.3 applies.)*
+**On origin as `642d766b`** (pre-cherry-pick `845486b3`, identical patch-id
+`49f0a353`), five files, +791/−7: `brain/app.py`, `brain/body/server.py`,
+`brain/body/telemetry.py` and two test files. **Four gates GREEN** on the
+author's tree `4d2d48db`: lint 0, test 0 (**7,937 passed**, replay 2 passed),
+test-orders 0 (7,937 x3), test-clock 0 (three `OK: the 5 known artefacts and
+nothing else`), `sum-of-exits 0`, dirty 0 both ends, `.pth` unchanged. Landed
+under the docs-only narrowing: the span between its receipted parent `d935a797`
+and the push was **4 files, 0 non-docs**, its five files verified byte-identical
+to the receipted tree, `make lint` green on the union.
+
+**So `BRAIN_SOCIAL_MOMENT`/`GAZE_POLICY` aside, item 1 of 0.4 IS DONE: the wheel's
+hold is lifted and the next session's first job is the deploy, not this.**
+
+**The reader is `motion_detail` as a 13th key on `BrainApp.health()`'s body block
+(`app.py:5152`)**, fed by `BodyTelemetry.motion_detail()` off the status branch of
+`dispatch` — one `v2.parse` per 5 s, no store row (720 rows an hour saying nothing
+changed is the `moving`-edge argument again). Absent, not zeroed, at BOTH levels:
+`motion_detail` null when no status frame arrived, `head_speed` absent inside it
+when the body sends none. **`moving_ticks` is ENFORCED as the denominator** — an
+object without a readable one is refused whole and counted on
+`head_speed_refused` with `last_refusal` naming it, rather than published as a
+clamp rate nobody can compute. Counters selected BY NAME, `last_reason` bounded
+at 200 chars, and a reader-side twin test puts `last_face_yaw`, `doa_deg` and
+`who` on the frame and proves none reaches `/health`.
+
+**THE DEAD ARM IS SPLIT, with the version as the discriminator**, and the floor
+matters: `HEAD_SPEED_SINCE = "0.8.8"` is a **floor, not an equality** (0.8.9,
+0.9.0 and 1.0.0 all still owe the counters — an `==` would hand every future body
+the honest-absence arm and put the dead disjunction straight back), pinned
+against `body.__version__`, and an unparseable `app_version` reads `None` and
+**never `False`**, because "could not be read" is not "older than the budget".
+**The dead arm was demonstrated, not asserted:** the pre-split assertion, typed as
+it stood, PASSES against a 0.8.8 body sending no `head_speed` — exactly the state
+`budget.py:305` dropping `leased_ticks` would leave.
+
+### 1.1 Three corrections to brief 146 and to my own brief, from the files
+
+1. **THE CONSOLE DOES RENDER IT, and my "0 renderers" was the overstatement.**
+   True of named renderers (0 hits in 4,957 lines for `motion_detail`,
+   `head_speed`, and also for `rest_watch`, `gaze_relay`, `sfx`, `telemetry`) and
+   **false of the page**: `GET /api/health` embeds `BrainApp.health()` WHOLE under
+   `brain` (`brain/console/health.py:340`) and the Health page prints it in its
+   **Raw** card (`index.html:4771`). **So this commit put the counters in the
+   console with no console change — three readers with the deploy's step 6.** No
+   tile was added, deliberately: a tile means building a body-health panel from
+   scratch, not adding a row to one.
+2. **My `health.py:158/360` citations were BODY-side** (`body/motion/health.py`).
+   The brain's `/health` is `BrainApp.health()` at `app.py:5084`;
+   `brain/console/health.py` is a different endpoint that reshapes it.
+3. **The body block already HAD a staleness convention** — `gaze_relay`'s
+   `last_push_age_s` — so the brief's "if none exists, say so" branch did not
+   apply. It was followed, and split into TWO ages because one cannot separate
+   *no frame arrived* from *the body is talking and the budget is not in what it
+   says*: `last_status_age_s` (any frame) and `head_speed_age_s` (absent when no
+   counters are held), both clamped at zero against a wall clock stepping back.
+
+### 1.2 An instrument fault inherited, named and NOT fixed
+
+**`tools/four_gates.sh` copies `/tmp/test-clock.$d.log` with no mtime check**, so
+a receipt taken while another session's logs sit at that fixed shared path would
+archive theirs as its own. This commit's author verified its three by hand
+(each log's mtime crossed its own run start) and **found that before its first
+run the three logs were somebody else's, stamped 05:47/05:54/06:01Z**. The
+script is gx10-2's this session and the fault is left named rather than patched
+at a stand-down. **Anyone reading an archived clock log from a receipt before
+this is fixed checks its mtime against that receipt's start.**
 
 ---
 
