@@ -2626,6 +2626,20 @@ other worker's box; a brief names the box it is for.
   with a shorter select list read `SCAN` where the application gets
   `SEARCH ... USING INDEX`); the plan is read from the application's own
   SQL through the same driver with bound parameters.
+- THE SOCIAL LAYER'S `who` IS A ROSTER KEY (`id:Ryan`) AND `mind.people`'S
+  RECORDS ARE KEYED BY `slug(name)` (`ryan`); the only mapping between them is
+  the `entities` table, and `write_counts` refuses to mint, so a faculty that
+  keys a write off `who` directly gets `False` on every write with `written: 0`
+  as the only sign beside a happy `folded` (task 141 commit 2, gx10-2,
+  2026-10-06; caught before it shipped). The seam is `people.record_key_for`
+  through `receptivity.record_key`, used by reader and writer alike; the
+  discriminating fixture is a label that is NOT the key's suffix (`id:Ryan`
+  labelled "Ryan Rondeau"), where prefix-stripping and `slug(key)` both give
+  the wrong answer. And a fold over `social.*` rows reads only rows carrying
+  the PERSON'S verdict: an act row is the robot's activity and a
+  `social.initiate` row is the robot's own decision, so folding either is a
+  posterior confirming itself; the pin asserts `unknown_kind == 0` beside
+  `folded == 0`, because a fold that scanned everything reports `folded: 0` too.
 - `brain/row_keys.py` and `perception/row_keys.py` are DELIBERATE duplicates
   held equal by `test_row_keys.py::test_the_two_keys_modules_agree`, so a key
   added to one alone is 8 anchored FAILED in a file the change never
