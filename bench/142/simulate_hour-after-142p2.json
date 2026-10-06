@@ -1,0 +1,123 @@
+{
+ "n_per_arm": 40,
+ "hours": 80,
+ "ticks_per_hour": 60,
+ "days_per_arm": 30,
+ "person_days": 60,
+ "band1_rung_0_2_per_hour": {
+  "mean": 14.57,
+  "interval95": [
+   14.16,
+   14.99
+  ],
+  "band": [
+   10,
+   99
+  ],
+  "in_band": true
+ },
+ "band2_pyramid": {
+  "totals": {
+   "0": 440,
+   "1": 427,
+   "2": 299,
+   "3": 151
+  },
+  "pairs": {
+   "0>=1": {
+    "wins": 25,
+    "ties": 36,
+    "n": 44,
+    "p": 0.22569041619806285
+   },
+   "1>=2": {
+    "wins": 59,
+    "ties": 15,
+    "n": 65,
+    "p": 2.4823251635643084e-12
+   },
+   "2>=3": {
+    "wins": 66,
+    "ties": 10,
+    "n": 70,
+    "p": 8.251125816123063e-16
+   }
+  },
+  "non_increasing": true,
+  "secondary_unsaturated_POST_HOC": {
+   "note": "one episode per tick, so the one-draw cap cannot bind; written after the primary result and not a pre-registered test",
+   "totals": {
+    "0": 1216,
+    "1": 1018,
+    "2": 589,
+    "3": 263
+   },
+   "non_increasing": true,
+   "pairs": {
+    "0>=1": {
+     "wins": 51,
+     "ties": 4,
+     "n": 76,
+     "p": 0.0019181178758073123
+    },
+    "1>=2": {
+     "wins": 69,
+     "ties": 2,
+     "n": 78,
+     "p": 6.906391798945548e-13
+    },
+    "2>=3": {
+     "wins": 69,
+     "ties": 3,
+     "n": 77,
+     "p": 1.5686760563394386e-13
+    }
+   },
+   "draws_per_key_max": 1
+  },
+  "primary_saturation": {
+   "rung_0": 0.917,
+   "rung_1": 0.89,
+   "rung_2": 0.623,
+   "rung_3": 0.315
+  }
+ },
+ "band3_idle_vs_focused": {
+  "wins": 40,
+  "ties": 0,
+  "n": 40,
+  "p": 9.094947017729282e-13,
+  "idle_mean": 8.62,
+  "focused_mean": 2.62,
+  "direction_holds": true
+ },
+ "band4_one_draw_per_person_rung_episode": {
+  "offered_person_rung_episodes": 1810,
+  "draws_per_key_distinct": [
+   0,
+   1
+  ],
+  "over_one": 0,
+  "never_more_than_one": true,
+  "drew_at_least_once": 1317
+ },
+ "band5_refractory_hits": {
+  "refractory_hits": 0,
+  "band": 0,
+  "in_band": true
+ },
+ "band6_epsilon": {
+  "epsilon_bids": 7,
+  "person_days": 60,
+  "per_person_day": 0.1167,
+  "band": "greater than 0 and under 1",
+  "in_band": true,
+  "p_zero_if_rate_is_0.05": 0.0461,
+  "hour_arm_epsilon_NOT_the_instrument": 6
+ },
+ "refused_totals": {
+  "acted_this_episode": 39589,
+  "cost": 20253,
+  "posterior": 5992
+ }
+}

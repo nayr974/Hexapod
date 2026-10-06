@@ -131,23 +131,70 @@ def test_a_conversation_leaves_FOLLOW_at_about_300s_and_EXPLORE_by_about_814s(st
     assert rows.FOCUS_HALF_LIFE_S == pytest.approx(407.07, abs=0.01)
 
 
-def test_a_LOOK_in_silence_is_answered_with_a_glance_and_does_NOT_raise_F(store):
-    """Design 3.1: "A look from him in silence is answered with a `glance`, which
-    does not raise `F`; only an exchange does."
+def test_a_LOOK_RAISES_F_NOW_by_RYANS_WORD_and_the_vocabulary_is_still_CLOSED(store):
+    """**DESIGN 3.1 SAID A LOOK DOES NOT RAISE `F`, AND RYAN OVERRULED IT.**
 
-    THE MUTANT THE PLAN NAMES is "a glance raises F", and this is why `raise_to`
-    takes a REASON from a closed set rather than a number: there is no reason
-    string for a look, so the mutant has to invent one and `raise_to` refuses it.
+    3.1: "A look from him in silence is answered with a `glance`, which does not raise
+    `F`; only an exchange does", and this test pinned it. RYAN-DECISIONS 43 (2026-10-05,
+    unprompted, verbatim): "there should be 'attention pressure' that a conversation
+    spikes, but other things also influence, such as noticing attention from a person
+    (looking at the robot), hearing sound from a person, or it's own thoughts about a
+    present person." His ruling is three days newer than the sentence, and CLAUDE.md's
+    rule for two design statements that disagree is to check RYAN-DECISIONS before
+    calling either open. **The glance half of 3.1 still stands** and is asserted below:
+    a look is still ANSWERED with a glance.
+
+    THE VOCABULARY IS STILL THE PIN AND IS STILL CLOSED. `glance` is still not a
+    reason -- the design's distinction between the ACT that answers a look and the
+    INPUT that is the look survives the change -- and the reason set is asserted EQUAL,
+    so a sixth name and a deleted fifth both go red.
+
+    AND ONE LOOK IS NOT AN EXCHANGE, which is what keeps his "also influence" from
+    becoming "as much as". One look leaves the band SILENT; three reach follow; a turn
+    reaches it alone.
     """
     now = [1000.0]
     m = make(store, clock=lambda: now[0])
     assert m.focus_of("id:Ryan") == 0.0
-    with pytest.raises(ValueError):
-        moment_mod.raise_to(0.0, "look")
-    with pytest.raises(ValueError):
-        moment_mod.raise_to(0.0, "glance")
-    #: And the three that DO raise it are exactly the design's three.
-    assert set(rows.FOCUS_RAISED_REASONS) == {"addressed", "reply", "answered_bid"}
+
+    #: The act that answers a look is still not an input, and an invented name is
+    #: still refused.
+    for not_a_reason in ("glance", "attentive", "stare"):
+        with pytest.raises(ValueError):
+            moment_mod.raise_to(0.0, not_a_reason)
+    assert set(rows.FOCUS_RAISED_REASONS) == {
+        "addressed", "reply", "answered_bid", "look", "own_thought"}
+
+    #: ONE look: below the trailing edge, so the robot does not even begin to trail
+    #: toward a single glance from a passer-by.
+    f = moment_mod.raise_to(0.0, rows.FOCUS_RAISED_LOOK)
+    assert f == pytest.approx(rows.FOCUS_LOOK)
+    assert f < rows.FOCUS_TRAILING_F
+    assert moment_mod.band(f) == rows.FOCUS_BAND_SILENT
+
+    #: `FOCUS_LOOK_REACHES` looks: the follow band, by construction and not by luck.
+    #: The strict inequality is the machine-checkable form of "the derivation has
+    #: margin" -- `FOLLOW_F / 3` summed three times can land one float step BELOW the
+    #: edge, and at today's 0.6 it happens not to, which is luck a change to the band
+    #: edge would spend silently.
+    assert rows.FOCUS_LOOK * rows.FOCUS_LOOK_REACHES > rows.FOCUS_FOLLOW_F
+    f = 0.0
+    for i in range(1, rows.FOCUS_LOOK_REACHES + 1):
+        f = moment_mod.raise_to(f, rows.FOCUS_RAISED_LOOK)
+        expected = (rows.FOCUS_BAND_HIGH if i >= rows.FOCUS_LOOK_REACHES
+                    else rows.FOCUS_BAND_SILENT if i == 1
+                    else rows.FOCUS_BAND_TRAILING)
+        assert moment_mod.band(f) == expected, (i, f)
+
+    #: A THOUGHT IS HALF A LOOK and never reaches even the trailing band alone.
+    t = moment_mod.raise_to(0.0, rows.FOCUS_RAISED_OWN_THOUGHT)
+    assert t == pytest.approx(rows.FOCUS_OWN_THOUGHT)
+    assert t < rows.FOCUS_TRAILING_F
+    assert rows.FOCUS_OWN_THOUGHT < rows.FOCUS_LOOK
+
+    #: AND A TURN STILL DOMINATES ALL OF THEM: it SETS, where they ADD.
+    assert moment_mod.raise_to(0.0, rows.FOCUS_RAISED_ADDRESSED) == 1.0
+    assert moment_mod.raise_to(0.9, rows.FOCUS_RAISED_LOOK) == 1.0, "clamped at 1.0"
 
 
 def test_an_answered_bid_ADDS_where_being_addressed_SETS(store):

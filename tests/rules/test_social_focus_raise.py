@@ -225,12 +225,24 @@ def test_A_TURN_RAISES_FOCUS_ON_A_KEY_best_focus_MATCHES_AND_RENDERS_FOLLOW(stor
     write_room(store, roster=[roster_entry(attentive=True)])
     scene_task, task, moment, relay = _wired(store)
 
-    #: BEFORE: the room is seen, nobody has spoken, and nothing is in focus.
+    #: BEFORE: the room is seen and nobody has spoken. **THIS ASSERTION CHANGED WITH
+    #: TASK 142 PART 2 AND THE CHANGE IS THE POINT.** The fixture's person is
+    #: `attentive=True`, and a look now raises the level by `FOCUS_LOOK` (RYAN-DECISIONS
+    #: 43), so "nothing is in focus" is no longer true and reading it as a regression
+    #: would be the instrument-arriving fault: a new WRITER exists, so the pre-change
+    #: number is a different measurement wearing the same name.
+    #:
+    #: What this test is about -- a TURN raising the level to follow -- is unchanged,
+    #: and the property that keeps it honest is asserted instead: one look is
+    #: `FOCUS_LOOK`, which is BELOW the follow band, so the rendered policy is still
+    #: Explore and the turn below is still what crosses the edge.
     _publish(scene_task, store)
     task.tick()
-    assert moment.best_focus(["id:Ryan"]) == (None, 0.0)
+    who_before, level_before = moment.best_focus(["id:Ryan"])
+    assert (who_before, level_before) == ("id:Ryan", rows.FOCUS_LOOK)
+    assert level_before < rows.FOCUS_FOLLOW_F
     assert isinstance(relay.policies[-1], Explore)
-    assert task.focus_raised == 0
+    assert task.focus_raised == 1 and task.looks_raised == 1
 
     #: HIS TURN. A run in flight on his session is what the scene reads as a turn
     #: to the robot, and the row is written in the engine's own shape.
@@ -240,8 +252,11 @@ def test_A_TURN_RAISES_FOCUS_ON_A_KEY_best_focus_MATCHES_AND_RENDERS_FOLLOW(stor
 
     task.tick()
 
-    #: 1. A LEVEL EXISTS, raised to 1.0 and attributed to his turn.
-    assert task.focus_raised == 1
+    #: 1. A LEVEL EXISTS, raised to 1.0 and attributed to his turn. `focus_raised` is
+    #: 2 because the look above was the first; `FOCUS_RAISED_ADDRESSED` SETS 1.0, so the
+    #: turn overwrites the look rather than adding to it, which is the asymmetry design
+    #: 3.1 states and 142 Part 2 kept.
+    assert task.focus_raised == 2 and task.looks_raised == 1
     assert moment.focus_of("id:Ryan") == 1.0
     #: 2. ON A KEY `best_focus(present)` MATCHES -- the one the pre-fix tree could
     #: not do, and the one a bare name or a diarizer tag would fail.

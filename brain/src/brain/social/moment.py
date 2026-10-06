@@ -115,15 +115,27 @@ def raise_to(f: float, reason: str) -> float:
     quantity that accumulates, while answering a bid is a nudge toward
     engagement that several of in a row should be able to reach.
 
-    A LOOK IS NOT HERE AT ALL. "A look from him in silence is answered with a
-    `glance`, which does not raise `F`; only an exchange does" (3.1) -- so there
-    is no reason string for it, which is what makes the mutant that lets a glance
-    raise `F` a change to this function's vocabulary rather than to a number.
+    **A LOOK IS HERE NOW, AND IT WAS NOT, AND THAT IS RYAN'S CALL AND NOT A
+    LOOSENING** (task 142 Part 2). Design 3.1 said "A look from him in silence is
+    answered with a `glance`, which does not raise `F`; only an exchange does", and
+    this function's closed vocabulary was the pin on it. RYAN-DECISIONS 43
+    (2026-10-05, unprompted, verbatim) names three further inputs in his own words:
+    "noticing attention from a person (looking at the robot), hearing sound from a
+    person, or it's own thoughts about a present person". His ruling is three days
+    newer than the sentence it overturns, and CLAUDE.md's rule for two design
+    statements that disagree is to check RYAN-DECISIONS before calling either open.
+    The glance half of 3.1 stands: a look is still ANSWERED with a glance.
+
+    So the vocabulary is still closed and still the pin -- it is five names now and a
+    sixth still raises `ValueError`. The ADDS come from `rows.FOCUS_RAISE_ADDS` rather
+    than being listed here, because the set of adding reasons and their amounts spelled
+    in two places is the `row_keys` pair with nothing holding it equal.
     """
     if reason in (rows.FOCUS_RAISED_ADDRESSED, rows.FOCUS_RAISED_REPLY):
         return 1.0
-    if reason == rows.FOCUS_RAISED_ANSWERED_BID:
-        return max(0.0, min(1.0, float(f) + rows.FOCUS_ANSWERED_BID))
+    adds = rows.FOCUS_RAISE_ADDS.get(reason)
+    if adds is not None:
+        return max(0.0, min(1.0, float(f) + adds))
     raise ValueError(f"not a reason F rises for: {reason!r}")
 
 
@@ -1053,6 +1065,25 @@ class MomentTask:
         self._seen_migration_id = 0
         self.migrated = 0
         self.focus_raised = 0
+        #: TASK 142 PART 2: the two inputs RYAN-DECISIONS 43 named, each counted so a
+        #: census can say which one is doing the work -- and so `looks_raised` 0 with
+        #: people attentive reads as the edge detector being broken rather than as a
+        #: quiet room, which is the fault 142 Part 0 was.
+        self.looks_raised = 0
+        self.thoughts_raised = 0
+        #: **THE LOOK'S EDGE, keyed by person, holding the scene's own
+        #: `attentive_since`.** A look has to fire ONCE PER EPISODE and the scene
+        #: publishes a LEVEL (`attentive`) with a duration beside it, so raising on the
+        #: level would ramp: `FOCUS_LOOK` added on every tick a held look lasts would
+        #: reach 1.0 in three ticks and make a stare stronger than being spoken to. The
+        #: duration is monotone WITHIN an episode and resets at a new one, so a DROP in
+        #: it (or its first appearance) is the edge -- the same shape as the opening
+        #: cursor, without a second reader of the ledger.
+        self._attentive_seen: dict[str, float] = {}
+        #: The thought's once-per-(person, episode), keyed as the gate's `_acted` is and
+        #: for the same reason: a want sits in the held queue and is re-offered every
+        #: tick until it acts or expires, so one raise per offer would ramp too.
+        self._thought_raised: dict[tuple[str, str], bool] = {}
         self._detached = False
 
     def bind_speech(self, *, engine: Any = None, hold: Any = None,
@@ -1109,7 +1140,9 @@ class MomentTask:
         #: tick later than the turn it is about, which is the fault by a second.
         self._apply_migrations()
         self._raise_focus(conversation,
-                          [w for w in present if isinstance(w, str)])
+                          [w for w in present if isinstance(w, str)],
+                          people=[p for p in (scene.get("people") or [])
+                                  if isinstance(p, dict)])
         row = self._moment.tick(
             present=[w for w in present if isinstance(w, str)],
             interruptible=scene.get(rows.SCENE_INTERRUPTIBLE, rows.UNKNOWN),
@@ -1194,6 +1227,20 @@ class MomentTask:
         drained_before = dict(self.drained)
         fresh = self._drain(scene)
         obligations = [c for c in fresh if getattr(c, "obligation", False)]
+        #: TASK 142 PART 2, RYAN-DECISIONS 43's third input: "or it's own thoughts about
+        #: a present person". A drained candidate IS one of the robot's own thoughts --
+        #: an agenda item, a curiosity, a rhythm deviation -- and the ones that are about
+        #: somebody in the room are the ones he means. Raised here, where the candidates
+        #: are, rather than by a second drain in `tick`: the drain is once per tick by
+        #: design and a second one would be a second comparator.
+        #:
+        #: **THE COST IS ONE TICK OF LAG**, named rather than hidden: `Moment.tick` has
+        #: already rendered this tick's policy by the time the drain happens, so a
+        #: thought's raise reaches the policy on the NEXT tick. Acceptable on the
+        #: weakest of the three inputs and on the one that is about the robot rather
+        #: than the room; moving the drain above the tick would disturb the
+        #: migrations-then-raise-then-tick order Part 0 established for a reason.
+        self._raise_for_thoughts(queued_and_fresh=fresh, present=present)
         if not openings and not obligations:
             return []
 
@@ -1260,6 +1307,47 @@ class MomentTask:
                 drained_total=dict(self.drained),
                 decided=decided_here, refused=refused_here, held=self.held))
         return decisions
+
+    def _raise_for_thoughts(self, *, queued_and_fresh: list[Any],
+                            present: list[str]) -> int:
+        """One raise per (person, want) for the robot's own thoughts. TASK 142 PART 2.
+
+        **THE TARGET MUST BE A KEY THAT IS PRESENT, which is a MEMBERSHIP TEST and not
+        a join.** A candidate's `target` is a roster key where its producer resolved one
+        (`rituals.py:569` through `people.roster_key_for`; curiosity takes it straight
+        off the scene's `who`), and it is `None` for the untargeted (rhythm's). A
+        producer that stored a NAME rather than a key simply matches nothing here, so
+        the failure mode is a MISSED raise and never a raise on the wrong person --
+        which is the only acceptable direction, because inventing `"id:" + slug` is the
+        join this repo has paid for twice. A missed raise is that producer's bug to fix
+        in its own module, recorded in results 142 rather than papered over here.
+
+        ONCE PER (person, want), keyed by the want's own `why` slug, because a candidate
+        sits in the held queue and is re-offered on every tick until it acts or expires:
+        one raise per offer would ramp a single standing thought to 1.0 in ten ticks and
+        would make the robot's own agenda louder than being spoken to. The gate's
+        `_acted` is keyed the same way for the same reason.
+        """
+        raised = 0
+        for candidate in queued_and_fresh:
+            who = getattr(candidate, "target", None)
+            if not isinstance(who, str) or who not in present:
+                continue
+            key = (who, str(getattr(candidate, "why", "") or
+                            getattr(candidate, "source", "")))
+            if self._thought_raised.get(key):
+                continue
+            self._thought_raised[key] = True
+            try:
+                self._moment.note(who, rows.FOCUS_RAISED_OWN_THOUGHT)
+            except Exception:  # noqa: BLE001 - a note never costs a tick
+                log.warning("moment: raising focus for a thought failed",
+                            exc_info=True)
+                continue
+            self.thoughts_raised += 1
+            self.focus_raised += 1
+            raised += 1
+        return raised
 
     def _decide(self, candidate: Any, *, episode: str, present: list[str],
                 opening: dict[str, Any] | None, speaking: bool) -> dict[str, Any] | None:
@@ -1495,8 +1583,16 @@ class MomentTask:
                     answered.add(who)
         return seen, answered
 
-    def _raise_focus(self, conversation: dict[str, Any], present: list[str]) -> int:
+    def _raise_focus(self, conversation: dict[str, Any], present: list[str], *,
+                     people: list[dict[str, Any]] | None = None) -> int:
         """A turn by EITHER PARTY raises focus to 1.0 on a person key. TASK 142 PART 0.
+
+        **AND A LOOK FROM THE PERSON RAISES IT BY `FOCUS_LOOK`** (142 Part 2,
+        RYAN-DECISIONS 43's "noticing attention from a person (looking at the robot)").
+        Read from the scene's own `attentive` / `attentive_since` pair and from nothing
+        else, which is this task's own rule, and fired on the EPISODE EDGE rather than
+        the level -- see `_attentive_seen`. It is additive and never a gate, so a turn
+        still dominates it: three looks reach the follow band where one turn does.
 
         **THE FAULT THIS CLOSES.** `Moment.note` is the only writer of the focus
         map and had NO PRODUCTION CALLER anywhere in `brain/src` or `mind/src`.
@@ -1539,13 +1635,14 @@ class MomentTask:
         census can tell a level raised by his voice from one raised by the
         robot's reply.
         """
+        raised = self._raise_for_looks(people or [], present)
         state = conversation.get("state")
         if state == rows.CONVERSATION_SPEAKING:
             reason = rows.FOCUS_RAISED_REPLY
         elif state == rows.CONVERSATION_TO_ROBOT:
             reason = rows.FOCUS_RAISED_ADDRESSED
         else:
-            return 0
+            return raised
         #: `resolved=()`: the roster resolves no diarizer tag to a person key and
         #: this module invents no join. `focus_keys`'s docstring has the whole
         #: argument and the arm the resolution lands in when one exists.
@@ -1558,7 +1655,56 @@ class MomentTask:
                             exc_info=True)
                 continue
             self.focus_raised += 1
-        return len(keys)
+        return raised + len(keys)
+
+    def _raise_for_looks(self, people: list[dict[str, Any]],
+                         present: list[str]) -> int:
+        """One raise per ATTENTIVE EPISODE, per person. TASK 142 PART 2.
+
+        **THE EDGE IS A DROP IN `attentive_since`, OR ITS FIRST APPEARANCE.** The scene
+        publishes attention as a level with a duration beside it, and the duration grows
+        within an episode and resets when a new one begins (`scene.py`'s
+        `_attentive_since`), so a decrease is a new episode and an increase is the same
+        look still being held. Raising on the level instead would add `FOCUS_LOOK` every
+        tick and make a held stare stronger than being spoken to in three ticks, which
+        is the "a per-person LEVEL persisted is a trap" family (task 135) in a counter.
+
+        A PERSON WHO IS NOT PRESENT IS NOT LOOKED AT: the key must be in `present`, so a
+        stale scene row cannot raise the level of somebody who has gone. And
+        `attentive_since` of `None` means "the scene did not say", which is not zero
+        seconds and is not an edge -- it is skipped rather than guessed, the
+        null-is-not-zero rule the scene's own builder states for `absence_before_s`.
+        """
+        raised = 0
+        for person in people:
+            who = person.get("who")
+            if not isinstance(who, str) or who not in present:
+                continue
+            if not person.get("attentive"):
+                #: The episode is over, so the next one is a fresh edge. Forgetting the
+                #: stamp here is what makes look, away, look TWO raises rather than one.
+                self._attentive_seen.pop(who, None)
+                continue
+            since = person.get("attentive_since")
+            if since is None:
+                continue
+            try:
+                since = float(since)
+            except (TypeError, ValueError):
+                continue
+            seen = self._attentive_seen.get(who)
+            self._attentive_seen[who] = since
+            if seen is not None and since >= seen:
+                continue                      # the same look, still held
+            try:
+                self._moment.note(who, rows.FOCUS_RAISED_LOOK)
+            except Exception:  # noqa: BLE001 - a note never costs a tick
+                log.warning("moment: raising focus for a look failed", exc_info=True)
+                continue
+            self.looks_raised += 1
+            self.focus_raised += 1
+            raised += 1
+        return raised
 
     def _apply_migrations(self) -> int:
         """Every `person.key_migrated` row since the last tick, applied once.
@@ -1640,6 +1786,11 @@ class MomentTask:
                 #: fault this part fixed, back again; `migrated` is the levels
                 #: that followed a re-key.
                 "focus_raised": self.focus_raised, "migrated": self.migrated,
+                #: TASK 142 PART 2: which of RYAN-DECISIONS 43's inputs is doing the
+                #: work. `looks_raised` 0 with people attentive is the edge detector
+                #: broken, not a quiet room.
+                "looks_raised": self.looks_raised,
+                "thoughts_raised": self.thoughts_raised,
                 "detached": self._detached,
                 "queued": (0 if self.queue is None else self.queue.qsize()),
                 #: TASK 139: EVERY CANDIDATE SOURCE COUNTED BY ORIGIN, plus what the

@@ -1,4 +1,4 @@
-# Results 142: attention that lingers on the person (PART 0 ONLY)
+# Results 142: attention that lingers on the person (PARTS 0 AND 2)
 
 **Box:** gx10-1. **Written:** 2026-10-05, after the restart, by gx10-1's
 session. **Brief:** `docs/tasks/142-attention-pressure-and-restlessness.md`
@@ -9,10 +9,11 @@ splits 142 into four parts. **PART 0 is gx10-1's and is what this file
 records.** Part 1 (the two constants) is gx10-2's and had already landed on
 origin before this box's work; it is recorded here only in section 6, only as
 what it contributed to the live reading, because Part 0's proof is not legible
-without it. **Parts 2 and 3 are gx10-2's and are NOT landed** — no attention
-pressure beyond the turn raise, no restlessness-driven explore interval, no
-dwell extension on an interesting view. Nothing in this file is a result for
-Parts 1 to 3; their results are gx10-2's to write.
+without it. **Parts 2 and 3 are gx10-2's.** Part 2 is now recorded
+in section 11 below, written by gx10-2 and appended without touching a line of
+gx10-1's; Part 3 (the restlessness-driven explore interval and the dwell on an
+interesting view) is still not landed. Sections 0 to 10 are gx10-1's Part 0
+record and are not a result for Parts 1 to 3.
 
 ## 0. The header: what is live, and on what
 
@@ -818,3 +819,249 @@ reads the boot's own first rows.
   `BRAIN_PORT=18792`.
 * Brain health is on **127.0.0.1:18792**, not :8080 and not :8000. The store is
   `/home/ryan/.local/share/hexapod/hexapod.db` — **share**, not state.
+
+
+---
+
+# 11. PART 2 (gx10-2): the attention inputs Ryan named that the level lacked
+
+**Box:** gx10-2. **Written:** 2026-10-06 by the gx10-2 session, appended below
+gx10-1's Part 0 record with nothing of it changed but the title line and the scope
+paragraph that said Part 2 was not landed.
+
+## 11.0 What he will see differently, in plain words
+
+> **AND IT IS INERT ON THE ROBOT TODAY, for the same reason 141 is.**
+> `BRAIN_SOCIAL_MOMENT=0` since 2026-10-06T03:24:17.528Z, so `MomentTask` is not
+> constructed and nothing below runs. It goes live on the re-arm (brief 146,
+> gx10-1's), and the live read is owed at that step line.
+
+After the re-arm: **somebody who keeps looking at the robot gets its head, and one
+glance from a passer-by does not.** Three looks in one decay window reach the follow
+band; one leaves the robot's attention where it was. And **the robot's own thoughts
+about a person in the room nudge its attention toward them** — a tenth of the band
+each, so a standing curiosity about Ryan colours where the head rests without ever
+capturing it.
+
+What has NOT changed: being spoken to still dominates everything. A turn SETS the
+level to 1.0 where the new inputs ADD, so no amount of looking is as strong as one
+exchange, which is the asymmetry design 3.1 states and his "also influence" asks for.
+
+## 11.1 His words, and the design sentence they overturned
+
+RYAN-DECISIONS 43 (2026-10-05, unprompted, verbatim): *"there should be 'attention
+pressure' that a conversation spikes, but other things also influence, such as
+**noticing attention from a person (looking at the robot)**, **hearing sound from a
+person**, or **it's own thoughts about a present person**."*
+
+**Design 3.1 said the opposite about the first one:** "A look from him in silence is
+answered with a `glance`, which does not raise `F`; only an exchange does" — and
+`tests/rules/test_social_moment.py` pinned exactly that, by making `raise_to` take a
+reason from a closed set with no name for a look. His ruling is three days newer than
+the sentence it overturns, and CLAUDE.md's rule for two design statements that
+disagree is to check RYAN-DECISIONS before calling either open. So the pin was
+rewritten rather than deleted: it now records the supersession, keeps the half of 3.1
+that still holds (**a look is still ANSWERED with a glance**), and still asserts the
+vocabulary is CLOSED — `glance` is still not a reason, and the reason set is asserted
+EQUAL at five names so a sixth and a deleted fifth both go red.
+
+## 11.2 THE SOUND INPUT IS BLOCKED, and this is the part that needs a decision
+
+**He named three inputs and this lands two.** The third cannot be built, and the
+reason is the instrument rather than the work:
+
+`doa_deg` has **0 negatives in 101,387 rows, min 0.0, max 180.0** (task 146 item 5's
+census), while both the contract and the body's own writer declare it signed. **The
+array returns a half-plane MAGNITUDE and carries no left/right information at all.**
+"Sound from the person's bearing" is a comparison against that person's own bearing,
+and with an unsigned magnitude it matches a person at +30° to a sound at −30° — so it
+would raise the level of the person on the **wrong side**, undetectably, in exactly
+the multi-person case the input exists to serve. In the one-person case the comparison
+is degenerate: there is only one candidate, and his look and his turns already pin the
+level.
+
+So the input is **worth almost nothing in the case where it is buildable and
+unbuildable in the case where it is worth something.** 146 item 5 gates the
+measurement on physical access (a sound from a known direction, left and right, read
+against `doa_deg`) and says in terms "propose no patch in this brief"; I propose none
+either. Two further reasons not to build a weaker version:
+
+* reading `body.doa` from the moment would break `MomentTask`'s own rule, "IT READS
+  THE SCENE AND NOTHING ELSE", which exists so the moment and the scene cannot
+  disagree about the room. A sound reading belongs on the scene row, which is a wider
+  change than "the focus level gains inputs";
+* a raise on the wrong person is the one failure direction that is not self-correcting:
+  the head goes to somebody who did not speak, and nothing in the row says why.
+
+`tests/rules/test_social_focus_inputs.py::test_THE_SOUND_INPUT_IS_ABSENT_AND_THAT_IS_RECORDED_not_forgotten`
+asserts the reason set EQUAL and that `raise_to(0.0, "sound")` raises, so **the day a
+sound input lands, that test goes red and whoever lands it reads this section.**
+
+## 11.3 The two amounts, derived from the bands rather than chosen
+
+| | amount | derivation | the property it buys |
+|---|---|---|---|
+| a look | `FOCUS_LOOK` = `FOCUS_FOLLOW_F / 3` + ε ≈ 0.2 | three looks in one decay window reach the follow band | one look is **below `FOCUS_TRAILING_F` (0.25)**, so a passer-by's single glance does not even start the head trailing toward them; two do not reach follow either |
+| its own thought | `FOCUS_OWN_THOUGHT` = `FOCUS_LOOK / 2` ≈ 0.1 | half a look | a thought alone never reaches even the trailing band; six are needed for follow |
+
+**Why three looks and not one or five.** Fewer and a single glance captures the head,
+which is the opposite of what he asked for in RYAN-DECISIONS 46 ("track me and do
+nothing else whenever there is active conversation"); more and somebody looking
+repeatedly is ignored. The number is in the file as `FOCUS_LOOK_REACHES` and the
+amount is derived from it, so moving the band edge re-derives the amount.
+
+**Why the thought is the smallest, and it is not modesty.** It is the only input that
+can **feed back on itself**: a thought raises the level, a raised level affords an act
+(`AVAILABILITY_FOCUSED` prices the focused state and the gate's gain reads the band),
+and an act is a thing the robot can then have thoughts about. The other two are driven
+from outside the robot and cannot loop.
+
+**AND THE AMOUNT CARRIES A DELIBERATE EPSILON, which is a float finding and not
+fussiness.** The property is about repeated ADDITION — `raise_to` adds to a stored
+level — so the question is whether `FOLLOW_F / 3` summed three times reaches
+`FOLLOW_F`. In IEEE double it **can land one step below the edge**. At today's 0.6 it
+happens to land exactly on it (0.2 + 0.2 + 0.2 == 0.6), **which is luck and not
+design**: a change to `FOCUS_FOLLOW_F` would spend that luck in silence and the third
+look would stop working with nothing failing. Eight float steps (1.8e-15 against a
+band width of 0.35) make it true by construction, and the machine-checkable form of
+"there is margin" is `FOCUS_LOOK * FOCUS_LOOK_REACHES > FOCUS_FOLLOW_F` **strictly**,
+which the test asserts beside driving `raise_to` three times for real.
+
+## 11.4 Both inputs fire on an EDGE, because both would otherwise ramp
+
+This is the only real engineering in Part 2 and it is the same fault twice.
+
+**A look.** The scene publishes attention as a **level** (`attentive`) with a duration
+beside it (`attentive_since`), not as an event. Adding `FOCUS_LOOK` on every tick a
+held look lasts would cross the follow band in three ticks and reach 1.0 in five —
+**making a stare stronger than being spoken to**, which inverts the asymmetry the
+design is built on. The edge is a **drop** in `attentive_since`, or its first
+appearance: the duration grows within an episode and resets when a new one begins, so
+a decrease is a new episode and an increase is the same look still held. The stamp is
+**forgotten when the episode ends**, which is what makes look-away-look two raises
+rather than one. This is task 135's "a per-person LEVEL persisted is a trap" in a
+counter, and the discriminating fixture is a held look whose duration **grows** —
+a fixture with a constant duration passes under a wrong rule too, because an unchanged
+value is not an increase either.
+
+**A thought.** A candidate sits in the held queue and is **re-offered on every tick**
+until it acts or expires, so one raise per offer would ramp a single standing thought
+to 1.0 in ten ticks and make the robot's own agenda louder than being spoken to. Keyed
+once per `(person, want)` — the want by its own `why` slug — exactly as the gate's
+`_acted` is keyed and for the same reason. A *different* want about the same person is
+a second raise, because the robot thinking two things about somebody is two thoughts.
+
+## 11.5 The target is a MEMBERSHIP TEST and never a join
+
+A candidate's `target` is a roster key where its producer resolved one
+(`rituals.py:569` through `people.roster_key_for`; `curiosity.candidates` takes it
+straight off the scene's `who`) and `None` for the untargeted (rhythm's). The thought
+raise requires `target in present` — a membership test — so:
+
+* a producer that stored a **name** rather than a key matches nothing, and the failure
+  mode is a **missed raise**, never a raise on the wrong person;
+* that is the only acceptable direction, because inventing `"id:" + slug` is the join
+  this repo has paid for twice (eleven invented keys; a suffix join that read 0 of 521
+  rows), and it is the same trap 141 commit 2 found between the social layer's `who`
+  and `mind.people`'s record slug;
+* a missed raise is that producer's bug to fix in its own module, recorded here rather
+  than papered over at the consumer.
+
+The test drives all four shapes a target really takes — `None`, a bare name, a slug,
+and a key for somebody who has left — not one.
+
+## 11.6 The thought's one-tick lag, named rather than hidden
+
+The drain happens inside `_initiate`, which runs **after** `Moment.tick` has rendered
+this tick's policy, so a thought's raise reaches the policy on the **next** tick.
+Accepted, on the weakest of the inputs and the one that is about the robot rather than
+the room; moving the drain above the tick would disturb the
+migrations-then-raise-then-tick order Part 0 established for its own reason. **Driven
+through `tick()` as a measured property rather than left as a claim in a comment**: the
+test asserts the published row's `focus` is `[]` on the tick that raised, and carries
+the person with `raised_by: own_thought` on the next.
+
+## 11.7 The brief's sequence, with its middle line corrected against the design
+
+The brief asks for: a turn, then 4 min still following; **"6 min of nothing:
+explore"**; a look at minute 6 raises it back. **The middle line is wrong, and it is
+wrong against the constant the same brief's Part 1 derived.**
+
+At six minutes the level is `0.5 ** (360 / 407.07)` = **0.542**, which is the
+**trailing** band, and design 3.1 renders trailing as "`follow`, with a look aside
+every 6–12 s" — still Follow (`render`'s fourth arm). Explore arrives when `F` crosses
+`FOCUS_TRAILING_F` = 0.25, at **814 s, about 13.6 minutes**, which `rows.py`'s own
+half-life comment already states in those words.
+
+So the test drives **four** stages and asserts the design's: follow at 4 min, still
+Follow (trailing, with glances aside) at 6 min, the room after the 0.25 crossing, and
+then a look at minute six raising it back off a trailing level. Writing the brief's
+version would have produced a test that disagreed with the constant beside it and a
+results file recording his five minutes as thirteen. Every wait is derived from
+`FOCUS_FOLLOW_CROSS_S` and the half-life, never typed.
+
+## 11.8 Verification
+
+**13 tests in `tests/rules/test_social_focus_inputs.py`**, fixtures imported from
+`test_social_focus_raise.py` rather than copied a third time — one spelling of
+perception's room writer, the real `SceneTask.compute`, the real `Candidate` class for
+every want (task 112 C.13: every double builds from the real class). This file owns its
+own singleton swap for `speaking_state` and `speech_onset`, because importing the
+sibling's helpers does not import its autouse fixture and relying on it to would be
+task 110 B.5's fault with an import in front of it.
+
+**Ten reverse-apply arms, 10 of 10 reproduced, 0 still green**
+(`bench/142/reverse_142p2.py`): the look unwired; the look on the level instead of the
+edge; the episode stamp kept across an away; a raise for an absent person; an unstamped
+look treated as an edge; the thought once per offer; the thought's target matched by
+name; a look SETTING like a turn; `FOCUS_LOOK_REACHES` at 1; and the epsilon removed.
+
+**The first version of the first arm SURVIVED and deserved to.** It renamed
+`FOCUS_RAISED_LOOK`'s value from `"look"` to `"look_DISABLED"`, and every use of the
+constant is symbolic, so the mechanism went on working under a new spelling — an
+**equivalent mutant**, named here rather than closed with a fixture nobody would want
+(a test asserting the literal string would pin a spelling, not a behaviour). Replaced
+by the genuine pre-Part-2 state: the call not existing.
+
+**Two tests of other files changed, and the change is the point in both:**
+
+* `test_social_moment.py::test_a_LOOK_in_silence_..._does_NOT_raise_F` is the design
+  pin Ryan overruled; rewritten as above.
+* `test_social_focus_raise.py::test_A_TURN_RAISES_FOCUS_...` asserted `(None, 0.0)`
+  before the turn, and its fixture's person is `attentive=True`, so a look now raises
+  0.2 there. **Reading that as a regression would be the instrument-arriving fault**: a
+  new WRITER exists, so the pre-change number is a different measurement under the same
+  name. The before-state now asserts `FOCUS_LOOK` **and** that it is below the follow
+  band so the policy is still Explore — strictly more than it asserted before — and the
+  turn is still what crosses the edge.
+
+## 11.9 The simulated hour, again identical and again blind
+
+`bench/136/simulate_hour.py` re-run on Part 2's tree is **byte-identical** to the
+141-commit-2 summary (`bench/142/simulate_hour-after-142p2.json`), so **no band
+moved** — and, as in 141, **it could not have.** That harness calls `Gate.decide`
+directly with the availability penalty as a FIXTURE (idle against focused) and never
+builds a `MomentTask`, so the focus level's inputs are bypassed by construction. The
+identity is the right answer to "did Part 2 disturb the gate's arithmetic" and is not
+evidence about the inputs.
+
+**No third bench was built for form's sake.** The measurement Part 2 needs is "does the
+head stay on him", which is a sequence over the production path — and that is what
+section 11.8's sequence test is, shorter and with its waits derived. A bench arm would
+have been the same sequence with a bigger n and no new question.
+
+## 11.10 Untested rules, in the sense CLAUDE.md means
+
+* **Neither input has run on the robot.** The knob is off; a rule that cannot be
+  exercised yet is recorded as untested, not as implemented.
+* **The look's edge detector has never seen perception's real `attentive_since`
+  stream.** The tests set it directly on the `SceneTask`. The first live read should
+  check `looks_raised` against the number of attentive episodes in the window:
+  `looks_raised` 0 with people attentive means the edge detector is broken, not that
+  the room was quiet — which is precisely the reading Part 0 did not have when
+  `focus_raised` was structurally 0.
+* **The thought raise has never seen a real agenda item.** The test drives it with a
+  real `Candidate` and a real curiosity row, but the agenda's own origins (becoming,
+  loom, reverie) have not been checked for whether their `target` is a roster key or a
+  name. A name reads as a missed raise, silently, and `thoughts_raised` is the counter
+  that would show it.

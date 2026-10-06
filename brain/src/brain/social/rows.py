@@ -9,6 +9,7 @@ and carries kinds, rungs, times and target keys, never words
 from __future__ import annotations
 
 import math
+import sys
 
 from mind import receptivity as _receptivity
 
@@ -322,12 +323,78 @@ FOCUS_FOLLOW_CROSS_S = 300.0
 FOCUS_HALF_LIFE_S = FOCUS_FOLLOW_CROSS_S / math.log2(1.0 / FOCUS_FOLLOW_F)
 FOCUS_ADDRESSED = 1.0         # an addressed utterance, or a reply of the robot's
 FOCUS_ANSWERED_BID = 0.3      # an answered bid adds this
+
+#: **TASK 142 PART 2: THE TWO INPUTS RYAN NAMED THAT THE LEVEL LACKED, and the first
+#: one CONTRADICTS DESIGN 3.1 ON HIS OWN WORD.** 3.1 says "A look from him in silence
+#: is answered with a `glance`, which does not raise `F`; only an exchange does", and
+#: `tests/rules/test_social_moment.py` pinned exactly that. RYAN-DECISIONS 43
+#: (2026-10-05, unprompted, verbatim) supersedes it: "there should be 'attention
+#: pressure' that a conversation spikes, but other things also influence, such as
+#: noticing attention from a person (looking at the robot), hearing sound from a
+#: person, or it's own thoughts about a present person."
+#:
+#: Two design statements that disagree are checked against RYAN-DECISIONS before
+#: either is called open (CLAUDE.md), and his ruling is three days newer than the
+#: sentence it overturns. The glance half of 3.1 stands -- a look is still ANSWERED
+#: with a glance; what changes is that it also raises the level.
+#:
+#: **BOTH ADD AND NEITHER GATES.** A set would make a look as strong as being spoken
+#: to, which is the one reading his "also influence" rules out.
+#:
+#: WHY A LOOK IS `FOCUS_FOLLOW_F / 3`, derived rather than chosen: THREE looks in one
+#: decay window reach the follow band and one does not. Fewer and a passer-by's single
+#: glance captures the head, which is the opposite of "track me during conversation"
+#: (RYAN-DECISIONS 46); more and somebody looking repeatedly is ignored. It falls out
+#: at 0.2, and the consequence worth naming is that 0.2 < `FOCUS_TRAILING_F` (0.25), so
+#: ONE look from silence leaves the band SILENT -- the robot does not even begin to
+#: trail toward a single glance. `tests/rules/test_social_focus_inputs.py` asserts both
+#: properties off the constants, so moving a band edge re-derives them.
+#:
+#: **AND IT CARRIES A DELIBERATE EPSILON, because the property is about repeated
+#: ADDITION.** `raise_to` adds the amount to a stored level, so the question is whether
+#: `FOLLOW_F / 3` summed three times reaches `FOLLOW_F` -- and in binary it can land one
+#: step BELOW the edge. At today's 0.6 it happens to land exactly on it (0.2 + 0.2 + 0.2
+#: == 0.6 in IEEE double), **which is luck and not design**: a change to `FOCUS_FOLLOW_F`
+#: would spend that luck silently and the third look would stop working with nothing
+#: failing. A few float steps, behaviourally nil at 1.8e-15 against a band width of 0.35,
+#: make the derivation true by construction. The machine-checkable form of "there is
+#: margin" is `FOCUS_LOOK * FOCUS_LOOK_REACHES > FOCUS_FOLLOW_F` STRICTLY, which the test
+#: asserts beside driving `raise_to` three times for real.
+FOCUS_LOOK_REACHES = 3        # ... in this many looks, which is the amount's derivation
+FOCUS_LOOK = (FOCUS_FOLLOW_F / FOCUS_LOOK_REACHES
+              + 8.0 * sys.float_info.epsilon)
+
+#: WHY THE ROBOT'S OWN THOUGHT IS HALF A LOOK, and deliberately the smallest input:
+#: a thought is evidence about the ROBOT, not about the person engaging with it, so it
+#: should colour where the head rests and never capture it. At 0.1 a thought alone
+#: never reaches even the trailing band and it takes six to reach follow.
+#:
+#: **AND IT IS THE ONE INPUT THAT CAN FEED BACK ON ITSELF**, which is the real reason
+#: it is the smallest: a thought raises the level, a raised level affords an act
+#: (`AVAILABILITY_FOCUSED` prices the focused state, and the gate's gain reads the
+#: focus band), and an act is a thing the robot can then have thoughts about. The other
+#: inputs are driven from outside the robot and cannot loop. Bounded by `raise_to`'s
+#: clamp and by one raise per person per episode, never by this number alone.
+FOCUS_OWN_THOUGHT = FOCUS_LOOK / 2.0
+
 FOCUS_RAISED_ADDRESSED = "addressed"
 FOCUS_RAISED_REPLY = "reply"
 FOCUS_RAISED_ANSWERED_BID = "answered_bid"
+FOCUS_RAISED_LOOK = "look"
+FOCUS_RAISED_OWN_THOUGHT = "own_thought"
+#: Asserted EQUAL by a test, so a sixth reason and a deleted fifth both go red.
 FOCUS_RAISED_REASONS: tuple[str, ...] = (
     FOCUS_RAISED_ADDRESSED, FOCUS_RAISED_REPLY, FOCUS_RAISED_ANSWERED_BID,
+    FOCUS_RAISED_LOOK, FOCUS_RAISED_OWN_THOUGHT,
 )
+#: The reasons that ADD to the level rather than setting it. `raise_to` reads this
+#: rather than listing the names a second time: the set and the arithmetic in two
+#: places is the `row_keys` pair with nothing holding it equal.
+FOCUS_RAISE_ADDS: dict[str, float] = {
+    FOCUS_RAISED_ANSWERED_BID: FOCUS_ANSWERED_BID,
+    FOCUS_RAISED_LOOK: FOCUS_LOOK,
+    FOCUS_RAISED_OWN_THOUGHT: FOCUS_OWN_THOUGHT,
+}
 
 #: The glances-aside bands of design 3.1's table, per focus band. A DWELL and a
 #: PERIOD each, as the design writes them.
@@ -610,6 +677,12 @@ __all__ = [
     "FOCUS_ADDRESSED",
     "FOCUS_ANSWERED_BID",
     "FOCUS_BANDS",
+    "FOCUS_LOOK",
+    "FOCUS_LOOK_REACHES",
+    "FOCUS_OWN_THOUGHT",
+    "FOCUS_RAISED_LOOK",
+    "FOCUS_RAISED_OWN_THOUGHT",
+    "FOCUS_RAISE_ADDS",
     "FOCUS_BAND_HIGH",
     "FOCUS_BAND_SILENT",
     "FOCUS_BAND_TRAILING",
