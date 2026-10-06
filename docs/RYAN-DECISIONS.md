@@ -747,6 +747,7 @@ permission rule it asks for.
 **Recommendation:** (a) unless restarts while you are talking become frequent;
 nothing is waiting on it.
 **Ryan, 2026-10-03 23:4xZ:** "No wait. I've said multiple times nothing needs to consider my interactions before a restart." His standing word; the gate's 600 s clause is waived (`--courtesy-seconds 0`, the WAIVED line printed). The brain box's permission system refused the script edit from a peer message, so the edit is taken when he says "make the edit" in the brain box's own session or adds the permission rule it asks for; until then the wait still happens and is a cost of the permission system, not of his word. CLAUDE.md's two sentences are reconciled to this.
+**Ryan, 2026-10-05 ~23:3xZ, in the brain box's own session (as that box reports it):** "make the edit". **Outcome:** `COURTESY_SECONDS` 600 -> 0 in `tools/quiet_gate.py` (the waiver as the default, the ruled 600 kept reachable by flag and its way back tested; two new tests red on the pre-fix constant), commit e4c18688 under a four-gate receipt on gx10-1 due 01:21Z on 2026-10-06. Closed.
 
 ### 39. One stale line in an old results file (2026-10-03, small)
 **Asked 2026-10-03 02:3xZ.** `docs/results/68-engine-memory-growth.md` lines

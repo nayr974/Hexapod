@@ -924,7 +924,9 @@ other worker's box; a brief names the box it is for.
   tree); a new name in the worktree's diff dies at collection with zero
   tests run, which makes the five artefacts look as if they stopped failing.
   Every worktree test-clock result before the fix is void; the fix is
-  `PYTHONPATH=tools:$$PYTHONPATH`, a named task with the 600 s gate clause.
+  `PYTHONPATH=tools:$$PYTHONPATH`, LANDED 2026-10-02 (Makefile:225, its comment
+  at :181-187 recording that pre-2026-10-02 worktree clock results are void;
+  this note corrected 2026-10-06 from "a named task" on gx10-1's read).
   And `_flag` is a DENYLIST: only 0, false, off, no and empty read off, so a
   typo in a brain.env value turns a knob ON, and `=` (empty) is off rather
   than the default (test_body_look_at.py:755-769). Not every knob reads that
@@ -1005,7 +1007,8 @@ other worker's box; a brief names the box it is for.
   engine's live argv via `docker inspect` `.Path` and `.Args` (not
   `.Config.Cmd`, which lacks the `serve` token), and an unreadable argv
   FAILS clause 3 rather than falling back, so a wrong-port 000 cannot read
-  as a dead engine. Its 62 tests drive every clause OPEN and SHUT through
+  as a dead engine. Its tests (62 on 2026-09-26; 79 on 2026-10-05, 83 with the
+  clause-5 waiver) drive every clause OPEN and SHUT through
   the entry point against writer-built fixtures. The four copies inside
   bench harnesses (104, 109, 94, 73) are history, not gates.
 - A gate's verdict GATES: the command that restarts exits non-zero on
@@ -2846,7 +2849,9 @@ other worker's box; a brief names the box it is for.
   printed, never waited on); the sentences below that make it a SHUT clause
   are history. The script edit that applies it was refused by gx10-1's
   permission system from a peer message and is taken when he says "make the
-  edit" in that session or adds the rule. The 600 s is a CLAUSE OF THE GATE, not a rule the
+  edit" in that session or adds the rule; HE DID, 2026-10-05 ~23:3xZ in gx10-1's
+  session, and `COURTESY_SECONDS` is 0 by default from e4c18688 (the ruled 600
+  kept reachable by flag, its way back tested). The 600 s is a CLAUSE OF THE GATE, not a rule the
   worker remembers: on 2026-10-01 23:06:50Z a perception restart was taken
   577.8 s after his last turn with the four-clause gate OPEN, because
   clause 1 asks about runs in flight and nothing asked about his quiet
