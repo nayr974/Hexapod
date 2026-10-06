@@ -1,5 +1,65 @@
 # Results 142: attention that lingers on the person (PARTS 0 AND 2)
 
+> ## PAUSE STATE — gx10-2, 2026-10-06T07:3xZ (Ryan: "after the current tasks are complete let's shut down for now")
+>
+> **PART 3 IS NOT STARTED.** It was not within one receipt of done — no line of it is
+> written — so this box stopped at a clean committed point rather than beginning a
+> build it could not finish. Nothing of gx10-2's is uncommitted and nothing is unpushed.
+>
+> **LANDED ON ORIGIN (gx10-2), each verified by `merge-base --is-ancestor` after its push:**
+>
+> | hash | what | receipt |
+> |---|---|---|
+> | `22f041ea` | 141 commit 2a: the two receptivity posteriors, `people.record_key_for`, the nightly faculty at order 97 | `gates141c2`, four exits 0, 7,874 ×4 |
+> | `1d1552e8` | 141 commit 2b: the gate's INITIATED draw, the answerer's plainer rule, and the four unwired things | same |
+> | `64a31241`, `3efbe927`, `cf35b116` | results 141, `bench/141`, the query plan, the receipt and hashes | same |
+> | `c484c832` | 142 Part 2: a look and the robot's own thought raise attention | `gates142p2`, four exits 0, 7,887 ×4 |
+> | `36a904c2`, `86f37b5c`, `d935a797` | `tools/four_gates.sh` tracked and tested; §11.2's wording; the lost `DIR="$1"` | `gates4gates2`, four exits 0, 7,924 ×4 |
+>
+> **BUILT AND UNPUSHED: nothing.** **WORKTREES: none** beyond the main checkout.
+> **TRANSIENT UNITS: none** left (all `--collect`ed). **WATCHERS: none running**, verified
+> by a `/proc` walk excluding the searcher's own pid.
+>
+> **THE SPEECH PATH IS LEFT SERVING, read by LISTING the unit names rather than guessing
+> them:** `stt-nemo-speech`, `stt-second-pass`, `tier-b-qwen36-a3b` (+ its watchdog),
+> `tts-qwen3-vc` and `hexapod-1hz` are all `loaded active running`, untouched by this
+> session. `tier-b-vllm.service` reads `not-found`, which is the EXPECTED state of the
+> superseded 4B unit: it was installed by `link` and `disable` removes a linked unit, so
+> the way back is `link` then `enable --now`, not two commands. **My first read of this
+> asked for `nemo-speech` and `qwen3-35b-a3b`, both `not-found`** — the LoadState-first
+> rule caught it as "I could not find it" rather than "it is not running", which is the
+> difference that once started a 27B stand-in beside the live engines (task 99 G.1).
+>
+> **NOTHING OF 141 OR 142 IS LIVE.** `BRAIN_SOCIAL_MOMENT=0` on the robot since
+> 2026-10-06T03:24:17.528Z, so `MomentTask` is not constructed: the posteriors are fed
+> nothing, the welcome draw is never taken, and neither attention input fires. Both are
+> **rules that cannot be exercised yet** in CLAUDE.md's sense, and the first box to
+> re-arm (brief 146, gx10-1's) is the first to exercise them.
+>
+> **WHAT THE NEXT SESSION ON THIS BOX DOES FIRST:**
+>
+> 1. **Read `/health`'s `social_moment` block for `scored` and `plainer` after the
+>    re-arm.** `scored` 0 with `answered` above zero means the posteriors are still
+>    being fed nothing; `plainer` non-zero in the first hour means the 30-row threshold
+>    or the roster-key resolver is wrong, because nobody has thirty outcomes yet.
+> 2. **Read `looks_raised` against the number of attentive episodes in the window.**
+>    `looks_raised` 0 with people attentive is the edge detector broken, not a quiet
+>    room — which is exactly the reading Part 0 did not have when `focus_raised` was
+>    structurally 0.
+> 3. **142 Part 3**, to RYAN-DECISIONS 46 and the **814 s** idle (not 300): the explore
+>    interval from `mind/drives.py`'s `restless` with (16, 40) s at its mid level so
+>    Ryan's doubled cadence is the centre and no fixed period remains; a bounded dwell
+>    when the gist reports a change where the robot is looking or a curiosity is armed
+>    about something in view; **one** curiosity noted through `note_curiosity`, not one
+>    per tick; and F1's discharge brought forward for that one act.
+> 4. **Check whether the agenda's origins store a roster key or a NAME in
+>    `Candidate.target`.** `_raise_for_thoughts` is a membership test, so a name is a
+>    silently MISSED raise, and `thoughts_raised` is the counter that would show it.
+>    Not audited: becoming, loom and reverie are unchecked.
+>
+> **OPEN AND NOT MINE:** the sound input of RYAN-DECISIONS 43 is RETIRED pending brief
+> 146 item 5's known-bearing measurement, which needs physical access (§11.2).
+
 **Box:** gx10-1. **Written:** 2026-10-05, after the restart, by gx10-1's
 session. **Brief:** `docs/tasks/142-attention-pressure-and-restlessness.md`
 (117 lines), which names this exact results path.
