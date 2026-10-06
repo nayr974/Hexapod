@@ -897,6 +897,21 @@ either. Two further reasons not to build a weaker version:
 asserts the reason set EQUAL and that `raise_to(0.0, "sound")` raises, so **the day a
 sound input lands, that test goes red and whoever lands it reads this section.**
 
+**AND IT IS RETIRED RATHER THAN PENDING, WHICH IS A DIFFERENT WORD ON PURPOSE.**
+Pending implies somebody is waiting on work; if the array has no sign there is no work
+to wait for. **This is a thing Ryan asked for by name that cannot be built as asked,
+and he is owed that plainly rather than finding it on a list months later** — gx10-1
+has already told him so, and brief 146 holds the sentence. In gx10-1's words, which
+both boxes are using so that one wording reaches him rather than two:
+
+> "The sound input of RYAN-DECISIONS 43 cannot be built as asked: the array returns a
+> half-plane magnitude, so a raise would reach the person on the wrong side
+> undetectably in the multi-person case, and is redundant with one person. If item 5's
+> known-bearing measurement confirms no sign, this input is RETIRED, not pending, and
+> Ryan is told so in those words — see brief 146."
+
+The telling lives in 146, not here; this section is the reasoning behind it.
+
 ## 11.3 The two amounts, derived from the bands rather than chosen
 
 | | amount | derivation | the property it buys |
