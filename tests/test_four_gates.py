@@ -26,12 +26,14 @@ so the skip says so by name.
 
 from __future__ import annotations
 
+import os
 import pathlib
 import re
 import subprocess
 
 import pytest
 
+NL = chr(10)
 REPO = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "tools" / "four_gates.sh"
 
@@ -192,6 +194,60 @@ def test_THE_SELF_TEST_AGREES_WITH_THE_UNBOUNDED_COUNT(nvrm_total):
     #: The boot stamp it prints is the one `/proc/stat` carries, never `uptime -s` fed
     #: to `date -u -d`, which reads this box's LOCAL time as UTC.
     assert f"boot-epoch {boot_epoch()}" in got.stdout
+
+
+# ------------------------------------------------------------- the RECEIPT path
+
+
+def test_THE_RECEIPT_PATH_IS_DRIVEN_with_a_stubbed_make(tmp_path):
+    """**THE MODE THE SCRIPT EXISTS FOR, and the only one that was untested.**
+
+    `DIR="$1"` was LOST for one run when the header was rewritten to derive the repo
+    root: it had sat above the old hardcoded `cd`, the replacement took the whole
+    header, and `mkdir -p "$DIR"` then met an unset variable under `set -u` and exited
+    before writing a line. `--collect` had already garbage-collected the unit, so
+    `systemctl status` could not find it either and the only symptom was a missing
+    file -- the two instruments mutually exclusive, exactly as CLAUDE.md says.
+
+    I had driven `--nvrm-self-test`, both windows and every refusal, and not this: the
+    modes that were cheap to test were the only ones tested. A real receipt is ~48
+    minutes, so `make` is STUBBED on PATH -- which tests the script's own plumbing
+    (argument, directory, per-gate loop, verdict lines, the NVRM rows) and makes no
+    claim about the gates themselves.
+    """
+    stub = tmp_path / "bin"
+    stub.mkdir()
+    (stub / "make").write_text(NL.join([
+        "#!/usr/bin/env bash",
+        "echo '1 passed in 0.01s'",
+        "exit 0",
+    ]) + NL)
+    (stub / "make").chmod(0o755)
+    out = tmp_path / "receipt-out"
+    env = {**os.environ, "PATH": f"{stub}:{os.environ['PATH']}"}
+    got = subprocess.run(["bash", str(SCRIPT), str(out)], capture_output=True,
+                         text=True, cwd=REPO, env=env)
+    assert got.returncode == 0, got.stdout + got.stderr
+    receipt = out / "receipt.txt"
+    assert receipt.is_file(), f"no receipt written to {out}"
+    text = receipt.read_text()
+
+    #: THE FOUR GATES EACH APPEAR ONCE, by name, which is what the loop is for.
+    for gate in ("lint", "test", "test-orders", "test-clock"):
+        assert text.count(f"GATE {gate} exit ") == 1, (gate, text)
+    assert "RECEIPT start " in text and "RECEIPT end " in text
+    assert "sum-of-exits 0" in text
+    #: THE TREE ID, not only the commit: a message amend churns the hash after the
+    #: gates have run, and the tree is what was tested.
+    assert "TREE " in text and "HEAD " in text
+    #: AND THE NVRM ROWS, each with its own denominator and no duplicated label.
+    assert "since-mechanism-check:" in text
+    assert "nvrm-prior-hour nvrm=" in text, "the label is duplicated or missing"
+    assert "nvrm-prior-hour prior-hour" not in text
+    #: Each gate's own whole log is kept, because a summary is for the message and
+    #: never the record (CLAUDE.md: a tail -8 once lost a replay's assertion).
+    for gate in ("lint", "test", "test-orders", "test-clock"):
+        assert (out / f"{gate}.log").is_file(), gate
 
 
 # --------------------------------------------------- the refusals, and no side effects

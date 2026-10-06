@@ -91,6 +91,17 @@ case "${1:-}" in
   "" ) echo "usage: $0 <output-dir> | --nvrm-window <since> [label] | --nvrm-self-test"; exit 2 ;;
 esac
 
+#: THE OUTPUT DIRECTORY, read AFTER the mode switch so a mode flag is never taken for
+#: one. **This line was LOST for one run** when the header was rewritten to derive the
+#: repo root: `DIR="$1"` had sat above the old hardcoded `cd`, the replacement took the
+#: whole header, and `mkdir -p "$DIR"` then met an unset variable under `set -u` and
+#: exited before the first line was written. `--collect` had already garbage-collected
+#: the unit, so `systemctl status` could not even find it and the only symptom was a
+#: missing file -- the two instruments being mutually exclusive, exactly as CLAUDE.md
+#: says. `tests/test_four_gates.py` now drives the RECEIPT path with a stubbed `make`,
+#: because the modes that are cheap to test were the only ones being tested.
+DIR="$1"
+test -n "$DIR" || { echo "usage: $0 <output-dir>"; exit 2; }
 mkdir -p "$DIR"
 {
   echo "RECEIPT start $(date -u +%FT%TZ)"
@@ -122,7 +133,10 @@ mkdir -p "$DIR"
   #: zero below it means nothing.
   BTIME=$(awk '/^btime /{print $2}' /proc/stat)
   echo "since-mechanism-check: $(journalctl -k --since "@$BTIME" 2>/dev/null | wc -l) kernel lines since boot (@$BTIME = $(date -u -d "@$BTIME" +%FT%TZ)) by the SAME --since form the window below uses; 0 here voids every NVRM row in this receipt"
-  echo "nvrm-prior-hour $(nvrm_window "@$((WEPOCH - 3600))" prior-hour)"
+  #: The function prints its own label, so the caller passes one rather than
+  #: prefixing a second -- the first version read "nvrm-prior-hour prior-hour nvrm=0",
+  #: a label duplicated because two writers each thought they owned it.
+  echo "$(nvrm_window "@$((WEPOCH - 3600))" nvrm-prior-hour)"
   echo "nvrm-window-start $WSTART"
   #: THE DENOMINATOR, LABELLED FOR WHAT IT COUNTS. `journalctl -k` is BOOT-SCOPED here --
   #: `-k` and `-k -b` return identical counts -- so this is THIS BOOT, never all time, and
