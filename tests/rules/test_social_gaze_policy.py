@@ -38,6 +38,7 @@ from brain.body.gaze_policy import (
     boot_policy,
     describe,
     frame_who,
+    slew,
 )
 from brain.social import rows as social_rows
 from brain.store import Store
@@ -430,3 +431,225 @@ def test_the_relay_snapshot_names_the_policy(tmp_path, policy) -> None:
     with_policy(rig, policy)
     snap = rig.relay.snapshot()
     assert snap["policy"]["policy"] == policy.kind
+
+
+# ---- where the slew starts when the policy changes ---------------------------
+#
+# RYAN, 2026-10-06 01:1xZ: "the robot's head has started making large fast
+# movements randomly, something is wrong with it's motion in the last update
+# today". The cause was `_enter`'s two unconditional teleports of the slew's
+# INTERNAL yaw to `last_face_yaw` (`gaze_policy.py`, `_adopted_face_yaw`'s
+# docstring carries the mechanism and the measurement). These four tests are a
+# SEQUENCE each, not a predicate: the fault lives in the composition of
+# `set` -> `_enter` -> `slew`, and every one of the 23 fast moves in the live
+# data was a TRANSITION (`explore -> orient`), which no test of one policy in
+# isolation can reach.
+
+#: `synthetic_target` rounds the pushed yaw to 2 decimals; that is the whole
+#: tolerance these assertions need, and it is the rounding and not a fudge.
+ROUND_TOL_DEG = 0.01
+
+
+def orient_step_deg(dt: float) -> float:
+    """One `Orient` slew step over `dt`, FROM THE CONSTANTS.
+
+    Never a literal: this repo has been bitten repeatedly by a number tuned to
+    a constant that later moved (`SLEW_DEG_PER_S` and `EXPLORE_PERIOD_S` were
+    both halved on 2026-10-02 and the period doubled again on 10-05). If
+    `ORIENT_SLEW_DEG_PER_S` or `SLEW_DT_MAX_S` move, this moves with them.
+    """
+    return ORIENT_SLEW_DEG_PER_S * min(max(0.0, dt), SLEW_DT_MAX_S)
+
+
+def walk_the_head_off_the_face(rig, driver, face_yaw: float, *, dt: float = 0.125,
+                               limit: int = 3_000) -> float:
+    """Tick `Explore` until the head is FAR from `face_yaw`; returns its yaw.
+
+    "Far" is four `Orient` steps, so a reader that starts the slew at the face
+    and one that starts it at the head cannot agree to within the rounding --
+    the discriminating state, not the tidy one. The number of ticks is not a
+    constant on purpose (`Rig.acquire`'s reason): how long the explore slew
+    takes to leave the face's bucket is `EXPLORE_PERIOD_S` and `Buckets`'
+    business, and a pinned tick count would go red the day either moved.
+    """
+    want = 4.0 * orient_step_deg(dt)
+    for _ in range(limit):
+        run(rig, dt, with_face=False, dt=dt)
+        if abs(driver.yaw - face_yaw) >= want:
+            return driver.yaw
+    raise AssertionError(
+        f"the head stayed within {want} deg of the face bearing; the sequence "
+        "cannot tell the two readers apart and the test measures nothing")
+
+
+def first_synthetic_after(rig, *, dt: float = 0.125) -> float:
+    """The yaw of the FIRST synthetic target pushed after one `dt` tick.
+
+    `_enter` levels `_next_push_at` to the entry instant, so the very next
+    tick pushes: this is the first target the body sees under the new policy,
+    which is the frame Ryan was watching.
+    """
+    frames = run(rig, dt, with_face=False, dt=dt)
+    synth = [f for _, f in frames if is_synthetic(f)]
+    assert len(synth) == 1, (len(synth), "the tick did not push exactly one "
+                             "synthetic target; the test measures the wrong frame")
+    return synth[0]["target"]["yaw_deg"]
+
+
+def test_entering_orient_from_explore_slews_from_the_head_not_the_last_face(tmp_path) -> None:
+    """`follow` -> `explore` -> `orient`: the fault, as a sequence.
+
+    Under `Explore` the head is on a synthetic target of our own making, so
+    `last_face_yaw` is a bearing it is NOWHERE NEAR. Moving the slew's yaw
+    there on entry made the reflex's first pushed target the whole teleport
+    distance in one frame, and there is no rate limiter downstream of the
+    brain (`body/motion/channels.py:127-131`: head.yaw `rate_limit=8.0` rad/s,
+    458 deg/s, with `stiffness_base=36.0`), so the spring executed it at its
+    own natural speed, measured at ~86 deg/s -- 2.5x this module's own
+    `ORIENT_SLEW_DEG_PER_S`.
+
+    Two assertions, because the fix has to hold in both readings: the pushed
+    target is one step from where the head ACTUALLY was, and the implied
+    angular velocity of that first move is inside the declared slew rate. The
+    second is the live signature (all 23 of the over-35 deg/s moves were this
+    transition, at a mean lag of 0.05 s), so a regression is legible as the
+    thing Ryan reported and not only as an arithmetic mismatch.
+    """
+    dt = 0.125
+    rig = Rig(tmp_path)
+    rig.acquire()
+    driver = with_policy(rig, Follow(None))
+    run(rig, 2.0, dt=dt)
+    face_yaw = driver.last_face_yaw
+    assert face_yaw is not None, "no face bearing was learned; the rig is wrong"
+
+    rig.relay.set_policy(Explore(checkin_s=(1e6, 2e6)), now=rig.wall[0])
+    head_yaw = walk_the_head_off_the_face(rig, driver, face_yaw, dt=dt)
+
+    rig.relay.set_policy(Orient(yaw_deg=YAW_MAX_DEG, ttl_s=3.0), now=rig.wall[0])
+    pushed = first_synthetic_after(rig, dt=dt)
+
+    step = orient_step_deg(dt)
+    assert abs(pushed - head_yaw) <= step + ROUND_TOL_DEG, (
+        pushed, head_yaw, face_yaw, step,
+        "the orient's first target is not one slew step from where the head "
+        "was: the slew was teleported to the last face bearing")
+    assert pushed == pytest.approx(slew(head_yaw, YAW_MAX_DEG, dt,
+                                        rate=ORIENT_SLEW_DEG_PER_S),
+                                   abs=ROUND_TOL_DEG)
+    # the fault's own signature: the implied speed of the first move
+    assert abs(pushed - head_yaw) / dt <= ORIENT_SLEW_DEG_PER_S + ROUND_TOL_DEG / dt, (
+        abs(pushed - head_yaw) / dt, "the first move after explore -> orient is "
+        "faster than ORIENT_SLEW_DEG_PER_S")
+    # and it went TOWARD the bearing it turned for. Every one of the 23 live
+    # fast moves went away from the sound, onto a negative yaw `doa_deg` can
+    # never produce (0 negatives in 100,818 rows, min 0.0, max 180.0).
+    assert pushed > head_yaw, (pushed, head_yaw, "the reflex turned away from "
+                               "the bearing it was given")
+
+
+def test_entering_explore_from_orient_does_not_adopt_the_face_bearing_either(tmp_path) -> None:
+    """The sibling branch, `orient -> explore`, is the same fault.
+
+    It accounts for 2 of the 23 live fast moves (as `glance -> explore`) and
+    not for the x8, but the branch's own comment states the premise that makes
+    it wrong: "entering explore from a face is a turn away from the face". It
+    is fixed in the same commit, because leaving half of one fault in place is
+    how this family comes back.
+    """
+    dt = 0.125
+    rig = Rig(tmp_path)
+    rig.acquire()
+    driver = with_policy(rig, Follow(None))
+    run(rig, 2.0, dt=dt)
+    face_yaw = driver.last_face_yaw
+    assert face_yaw is not None
+
+    rig.relay.set_policy(Explore(checkin_s=(1e6, 2e6)), now=rig.wall[0])
+    walk_the_head_off_the_face(rig, driver, face_yaw, dt=dt)
+    rig.relay.set_policy(Orient(yaw_deg=YAW_MAX_DEG, ttl_s=60.0), now=rig.wall[0])
+    run(rig, 1.0, with_face=False, dt=dt)
+    head_yaw = driver.yaw
+    assert abs(head_yaw - face_yaw) >= 4.0 * orient_step_deg(dt), (
+        head_yaw, face_yaw, "the orient left the head beside the face bearing; "
+        "the sequence cannot tell the two readers apart")
+
+    rig.relay.set_policy(Explore(checkin_s=(1e6, 2e6)), now=rig.wall[0])
+    assert driver.yaw == pytest.approx(head_yaw), (
+        driver.yaw, head_yaw, face_yaw,
+        "entering explore from an orient adopted the last face bearing; the "
+        "head was on a synthetic target, not on the face")
+
+
+@pytest.mark.parametrize("arriving", [Orient(yaw_deg=YAW_MAX_DEG, ttl_s=3.0),
+                                      Explore(checkin_s=(1e6, 2e6))])
+def test_leaving_follow_still_starts_the_slew_at_the_face_bearing(tmp_path, arriving) -> None:
+    """THE PREMISE WHERE IT HOLDS, which the fix must not break.
+
+    Under `Follow` the head IS on the face: `on_frame` passes perception's
+    own target through untouched and this module's slew is not what moved it.
+    So `last_face_yaw` is where the head is, and starting the slew there is
+    the only thing that makes the next motion a turn and not a jump -- the
+    original comment's intent, kept. A fix that refused the adoption here
+    would be worse than the bug: every `follow -> explore` would start its
+    slew from a yaw minutes stale.
+    """
+    dt = 0.125
+    rig = Rig(tmp_path)
+    rig.acquire()
+    driver = with_policy(rig, Follow(None))
+    run(rig, 2.0, dt=dt)
+    face_yaw = driver.last_face_yaw
+    assert face_yaw is not None
+    # the slew's internal yaw is NOT the face bearing before the change: under
+    # `Follow` nothing in this module moved it, which is the whole point.
+    assert driver.yaw != pytest.approx(face_yaw)
+
+    rig.relay.set_policy(arriving, now=rig.wall[0])
+    assert driver.yaw == pytest.approx(face_yaw), (
+        driver.yaw, face_yaw, arriving,
+        "leaving a face-passing policy no longer starts the slew at the face")
+
+
+def test_a_glance_is_a_face_policy_so_leaving_it_adopts_the_bearing(tmp_path) -> None:
+    """`explore` -> `glance` -> `orient` adopts the face bearing. THE ORDERING.
+
+    This is the test that forbids the one-line shape, and it is here because
+    `self.previous` IS NOT THE OUTGOING POLICY. `set` captures the outgoing one
+    in a local (`gaze_policy.py:485`) and assigns `self.previous` only when
+    that local is neither a `Glance` nor an `Orient` (`:489-490`), because
+    `self.previous` is the RETURN target for a transient policy -- `_resolve_
+    then`'s answer. So leaving a glance, `self.previous` still holds whatever
+    ran before the glance (here `Explore`), and an `_enter` that read it would
+    refuse the adoption in exactly the case the premise holds: a `Glance` was
+    passing the face's own frames, so the head is ON the face. Hence `_enter`
+    takes the outgoing policy as a parameter.
+    """
+    dt = 0.125
+    rig = Rig(tmp_path)
+    rig.acquire()
+    driver = with_policy(rig, Follow(None))
+    run(rig, 2.0, dt=dt)
+    who, face_yaw = driver.last_face_who, driver.last_face_yaw
+    assert who is not None and face_yaw is not None
+
+    rig.relay.set_policy(Explore(checkin_s=(1e6, 2e6)), now=rig.wall[0])
+    head_yaw = walk_the_head_off_the_face(rig, driver, face_yaw, dt=dt)
+
+    # the glance puts the head back on the face through perception's frames;
+    # this module's own yaw stays where explore left it, which is why the
+    # adoption below is the right answer and not a coincidence.
+    rig.relay.set_policy(Glance(who, dwell_s=60.0), now=rig.wall[0])
+    run(rig, 1.0, dt=dt)
+    assert driver.yaw == pytest.approx(head_yaw)
+    face_yaw = driver.last_face_yaw
+
+    rig.relay.set_policy(Orient(yaw_deg=YAW_MAX_DEG, ttl_s=3.0), now=rig.wall[0])
+    # the ordering fact itself, recorded where a reader of the fix will look:
+    assert isinstance(driver.previous, Explore), (
+        driver.previous, "`self.previous` is the RETURN target, not the policy "
+        "just left; `_enter` must be told the outgoing one")
+    assert driver.yaw == pytest.approx(face_yaw), (
+        driver.yaw, face_yaw, head_yaw,
+        "leaving a glance did not adopt the face bearing: the fix read "
+        "`self.previous`, which holds the policy before the glance")

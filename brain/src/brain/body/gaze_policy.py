@@ -491,7 +491,13 @@ class GazePolicyDriver:
         self.policy = policy
         self.since = float(at)
         self.counts.changes += 1
-        self._enter(policy, float(at))
+        # `previous`, NOT `self.previous`: the two are different policies
+        # whenever the outgoing one is transient. `self.previous` is the
+        # RETURN target (the last non-transient policy, assigned above only
+        # when `previous` is neither a `Glance` nor an `Orient`), so leaving a
+        # glance it still holds whatever ran before the glance. `_enter` needs
+        # the policy actually being LEFT, which is this local.
+        self._enter(policy, float(at), leaving=previous)
         if self.on_change is not None:
             try:
                 self.on_change(policy, previous, float(at))
@@ -499,12 +505,64 @@ class GazePolicyDriver:
                 self.last_error = f"on_change: {type(exc).__name__}: {exc}"
         return True
 
-    def _enter(self, policy: Policy, at: float) -> None:
+    def _adopted_face_yaw(self, leaving: Policy | None) -> float | None:
+        """`last_face_yaw`, but ONLY when the head was actually on the face.
+
+        THE FAULT THIS CLOSES (Ryan, 2026-10-06 01:1xZ: "the robot's head has
+        started making large fast movements randomly"). Both branches of
+        `_enter` used to move the slew's internal yaw to `last_face_yaw`
+        unconditionally, and the `Explore`/`Away` branch's own comment states
+        the premise it rests on: "Start the synthetic target where the head
+        last was, so entering explore from a face is a turn away from the
+        face, not a jump." That is an assumption about where the head IS, and
+        it is true only of a policy that was PASSING FACE FRAMES -- `Follow`
+        or `Glance`. Leaving `Explore` or `Orient` the head is on a synthetic
+        target of our own and `last_face_yaw` is a bearing it is nowhere near,
+        so the assignment was a TELEPORT of the slew's idea of the head, and
+        the first target pushed afterwards was the whole teleport distance in
+        one frame -- not one slew step. Nothing downstream re-limits it:
+        `body/src/body/motion/channels.py:127-131` gives head.yaw
+        `rate_limit=8.0` rad/s (458 deg/s, no cap in practice) against
+        `stiffness_base=36.0`, so the spring executes the step at its own
+        natural speed (~86 deg/s measured), 2.5x past this module's own
+        declared `ORIENT_SLEW_DEG_PER_S`.
+
+        MEASURED (depth-matched windows, `body.rest` depth < 0.05 both sides):
+        moves over 40 deg AND over 40 deg/s went 0.9/h -> 7.4/h, x8, while the
+        move rate FELL 36% and the mean amplitude FELL 20%. All 23 of the
+        over-35 deg/s moves were the `explore -> orient` transition at a mean
+        lag of 0.05 s, and all 23 turned AWAY from the sound, landing near
+        -24 deg -- a face bearing, which `doa_deg` can never be (0 negatives
+        in 100,818 rows, min 0.0, max 180.0). A face frame at that bearing
+        then cancelled the orient inside ~0.8 s of its 3.0 s TTL.
+
+        PRE-EXISTING, exposed and not caused by task 142 Part 0: the teleport
+        is a no-op unless `last_face_yaw` is fresh AND far from the head, and
+        Part 0's focus caller is what finally kept a tracked face
+        continuously in the loop. Nothing in Part 0 is reverted -- `follow` is
+        the CALMEST policy in that data (109.5 moves/h, mean 33.2 deg, ZERO
+        over 35 deg/s).
+
+        `leaving` is None for the constructor, which has no outgoing policy
+        and no face bearing yet either.
+        """
+        if isinstance(leaving, (Follow, Glance)):
+            return self.last_face_yaw
+        return None
+
+    def _enter(self, policy: Policy, at: float, *,
+               leaving: Policy | None = None) -> None:
+        face_yaw = self._adopted_face_yaw(leaving)
         if isinstance(policy, (Explore, Away)):
             # Start the synthetic target where the head last was, so entering
             # explore from a face is a turn away from the face, not a jump.
-            if self.last_face_yaw is not None:
-                self.yaw = self.last_face_yaw
+            # CONDITIONAL since 2026-10-06: see `_adopted_face_yaw`. This
+            # branch is the same fault as the `Orient` one below and accounts
+            # for 2 of the 23 fast moves (`glance -> explore`); it is fixed in
+            # the same commit because leaving half of one fault in place is
+            # how the family comes back.
+            if face_yaw is not None:
+                self.yaw = face_yaw
                 self.pitch = self.last_face_pitch or 0.0
             self._last_step_at = at
             self._next_goal_at = at
@@ -513,7 +571,11 @@ class GazePolicyDriver:
             if isinstance(policy, Explore):
                 self._next_checkin_at = self._draw_checkin(at, policy)
         elif isinstance(policy, Orient):
-            self.yaw = self.last_face_yaw if self.last_face_yaw is not None else self.yaw
+            # The reflex starts its slew from where the head IS. Adopting the
+            # face bearing here is right only when the policy being left was
+            # holding the head on that face (see `_adopted_face_yaw`); from
+            # `Explore` it was the x8 in large fast moves Ryan reported.
+            self.yaw = face_yaw if face_yaw is not None else self.yaw
             self.goal_yaw = max(-YAW_MAX_DEG, min(YAW_MAX_DEG, float(policy.yaw_deg)))
             self.goal_pitch = float(policy.pitch_deg)
             self._last_step_at = at
