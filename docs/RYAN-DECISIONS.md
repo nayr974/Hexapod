@@ -707,6 +707,11 @@ one run too early, by the brain box and by me.
 
 ## Answered
 
+### 46. The head during conversation (2026-10-06, his standing direction restated)
+**Ryan, 2026-10-06 03:3xZ, unprompted, verbatim:** "regardless of any bug in the intended logic my original direction was that the robot should track me and do nothing else whenever there is active conversation, only after periods of idle should it start looking around"
+**Reading:** a PRECEDENCE, not a pressure term. While a conversation is active (his turn or the robot's reply in flight or recent), the head has one writer, the tracker on the person he is; explore, glance-aside, orient, and the head channels of the emotion animations do not reach the head at all. Looking around begins only after an idle period. The attention pressure of decision 43 governs how long the lingering lasts AFTER the conversation goes idle, not whether anything else may move the head during it. **Action:** written into the re-arm brief as a hard rule with a sequence test (a turn, then an explore goal, a glance, an orient and a curious animation all offered during the conversation: the head's commanded goal stays on him; after the idle period the same offers move it), landed before any social gaze or animation is re-armed.
+
+
 ### 44. gx10-2 can no longer push to GitHub: its SSH key is being refused (2026-10-05 23:59Z)
 **What:** since some time after 21:07Z on 2026-10-05, `git fetch` and `git push` on gx10-2 fail with `Permission denied (publickey)`. The box checked itself: the key file is unchanged (Sep 6, mode 600), the agent holds it, and the fingerprint on disk matches the one loaded, so the key is intact there and GitHub is refusing it. gx10-1 and this machine still reach GitHub, so it is this one key, removed from the account or from the repo's deploy keys.
 **Cost:** the fix for the gesture bursts you saw (142 Part 4) is built, green and committed on gx10-2 only (`1033c1b2`); nothing from that box can land until the key works. gx10-2 keeps building its queue locally meanwhile. The workers will not route the push through gx10-1 or change ssh config, correctly.
