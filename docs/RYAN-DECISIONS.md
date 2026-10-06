@@ -700,6 +700,11 @@ hit test subprocesses, never the live camera. The next step is measuring
 what still runs short, not another guess. "Did what it was for" was said
 one run too early, by the brain box and by me.
 
+### 45. What was making sound near the robot from 4:20 to 6:10 pm on 2026-10-05? (2026-10-06 02:11Z)
+**What:** while the head was thrashing, the robot's sound-direction sensor reported a direction about 40 times a minute, nearly flat, for seventy minutes (23:20 to 01:10Z; 391, 387, 416, 409, 430, 432, 409, 404 readings in eight ten-minute buckets). That is a continuous physical noise source in the room, not conversation. The brain box cannot identify it from the record and will not guess.
+**Why it matters:** the head-aiming layer is off until the detector storm is understood and a motion budget exists; if that sound recurs nightly the robot would repeat last night's behaviour the moment the layer is re-armed without both fixes. Knowing the source also tells us whether the sound sensor's reading is right or sees a fixed noise (a fan, a TV, music, an appliance).
+**Ask:** if you know what was running in the room then, one line.
+
 ## Answered
 
 ### 44. gx10-2 can no longer push to GitHub: its SSH key is being refused (2026-10-05 23:59Z)
