@@ -363,6 +363,73 @@ what the robot's head does and adds a field to a frozen contract. The wheel
 built from this commit must be distinguishable from 0.8.7 by `pip show body`
 on the Pi, which is the deploy's own check.
 
+## UNTESTED RULES: what this has NOT been seen to do
+
+**A rule that cannot be exercised yet is recorded as untested, not as
+implemented** (CLAUDE.md). gx10-2 asked for this section by name, and the
+precedent is the arrival wake: a docstring saying "never fires on this slice" is
+what made that fault an hour's find instead of a week's.
+
+1. **THE CAP IS ON ORIGIN AND INERT.** It is enforced in `body/`, which runs on
+   the Pi, and the Pi is still on **body 0.8.7**. Nothing in this commit has
+   bounded a single real head movement. **The first session to deploy the 0.8.8
+   wheel is the FIRST TO EXERCISE IT**, and everything below is a prediction
+   until that deploy's step line reads otherwise.
+2. **THE LEASE'S COUNTER HAS NO READER YET, which is why the wheel is held.**
+   `leased_ticks` is written (`budget.py:305`), carried (`health.py:360`,
+   `frames.py`), and parsed (`v2.py:1076`) — and read by NOBODY: the brain's
+   `/health` body block has 12 keys and `motion_detail` is not among them, there
+   are **0** consumers of `motion_detail` in `brain/src` outside the parser, and
+   **0** renderers in the console. Measured 2026-10-06 ~05:2xZ with those
+   denominators. **The exemption's whole justification is that the hole is
+   counted; until a reader exists it is just a hole**, which is why the deploy
+   waits for the `/health` surface rather than following this commit.
+3. **The three bounds and the `HEADROOM` choice are measured at the integrator in
+   a test rig, not on the robot.** `curious`'s 55.10 deg/s — the floor that chose
+   1.75 — is a rig figure; the first live reading of it comes from the deploy.
+4. **The contract's `..._intact_or_is_absent` arm cannot fail when the writer
+   stops** (gx10-2's catch). It was written while the field was optional and is
+   now the pin behind a load-bearing field, so its "absent" arm passes for ever
+   the day `budget.py:305` stops writing. **The split lands with the `/health`
+   surface, using the version as the discriminator: absent is honest for a Pi on
+   an older body; absent WHILE `pip show body` reports 0.8.8 is a fault.**
+5. **`DirectedTurnVoice` is now capped and that is a live behaviour change, not a
+   guard** — unexercised, because the DoA-driven turn behind it only fires with
+   `BRAIN_GAZE_POLICY=1`, which is 0 since 01:11:43Z.
+
+## THE CLOCK GATE, CORRECTED: the leg I led with was the weaker one
+
+Section "THE CLOCK GATE'S ONE FINDING IS NOT A CALENDAR FINDING" above argues
+from the sweep's structure — the clock only walks forward, so a literal passed at
++30 is still passed at +180. **That holds only for a PAST literal under a
+monotone predicate and it is NOT general**, and this repo records both shapes
+that break it (gx10-2's correction, 2026-10-06 ~05:3xZ):
+
+* **a FUTURE-dated fixture**: at +30 the clock reaches the stamp and something
+  goes stale (red); at +180 the stamp is far behind and a different branch is
+  taken that passes. CLAUDE.md records eight future wall bases due red on
+  2027-01-29, and a 2027 literal that made every frame read not-yet-stale.
+* **a ZONE-dependent offset**: +30, +180 and +400 land in different DST states,
+  and `America/Vancouver` has had no transition since 2026-03-08 (the tzdata
+  2026c finding) — a shape this project has already paid for once.
+
+**The leg that carries it is the traceback, not the pattern:** the failing
+assertion is `DID NOT RAISE AmbientAborted` in the ambient-abort race, a path
+this change does not touch, and "CALENDAR FINDING" is the sweep's own phrasing
+for any red it did not expect, with the attribution checked against the
+unshifted run. **Read the traceback, not the offset pattern.**
+
+**AND THE UNION RECEIPT ANSWERED IT: `make test-clock` EXIT=0, "OK: the 5 known
+artefacts and nothing else" at +30, +180 AND +400.** It did not reproduce.
+
+**THE POWER LINE, so this does not read as cleared: that is 8 clean
+observations.** At a true rate of 1 in 20, eight clean runs are the expected
+outcome about **66%** of the time; at 1 in 50, about **85%**. **Eight does not
+distinguish "fixed" from "fires every twentieth run."** The same arithmetic
+CLAUDE.md spells out for the 0.4% case (30 solo runs see one failure 11% of the
+time; 750 for 95%). It goes to task 97's intermittent list with the 8 and this
+arithmetic beside it, **not as an absence**.
+
 ## Not in scope, carried forward
 
 * **Item 1, the move-start cap.** Deferred by the brief's arithmetic, which
