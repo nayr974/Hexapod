@@ -757,10 +757,21 @@ and `tests/rules/test_social_focus_inputs.py::test_THE_AMOUNTS_ARE_DERIVED_FROM_
 carries that strict assertion and passes. The epsilon and the assertion are in
 the same commit, so the margin existed before anything asserted it.
 
-**CARRIED AS GX10-2'S READING, NOT VERIFIED HERE:** `c2592d83` is held for its own
-receipt and is not on origin, so this box cannot read the constant. **Whoever
-lands 146 re-derives it from the file once that commit is on origin** — the
-arithmetic above is quoted, not reproduced.
+**RE-DERIVED FROM THE FILE 2026-10-06 ~05:1xZ, once `c484c832` reached origin, and
+it reproduces exactly.** `brain/src/brain/social/rows.py:363-365` reads
+`FOCUS_LOOK_REACHES = 3` and `FOCUS_LOOK = (FOCUS_FOLLOW_F / FOCUS_LOOK_REACHES +
+8.0 * sys.float_info.epsilon)`. Run through the live venv against the module:
+```
+FOCUS_LOOK        = 0.20000000000000176
+L * N             = 0.6000000000000053   strictly > FOCUS_FOLLOW_F (0.6)?  True
+L summed 3x       = 0.6000000000000053   >= 0.6?                           True
+one look < FOCUS_TRAILING_F (0.25)?                                        True
+the naive value   = 0.19999999999999998  -> *3 = 0.6, strictly > 0.6?      False
+```
+So the strict assertion holds on the shipped constant, and the last line is why my
+retracted correction said otherwise: the arithmetic was right for the value I
+tested and the value was not the one in the file. **The marker is discharged --
+this is now reproduced here, not quoted.**
 
 **The coordination lesson is the part to keep, and it is general: A DESCRIBED
 CHANGE IS NOT A READABLE ONE.** gx10-2 sent a constant's *form* mid-receipt while
