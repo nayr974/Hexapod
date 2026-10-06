@@ -56,6 +56,7 @@ from typing import Any
 #: import is lazy-free (module level) because every tick needs it and `mind` is a
 #: hard dependency of the brain already.
 from mind import gate as gate_math
+from mind import receptivity
 
 from ..body.gaze_policy import (
     CHECKIN_DWELL_S,
@@ -1040,6 +1041,9 @@ class MomentTask:
         self.skipped = 0
         self.ticks = 0
         self.answered = 0
+        #: TASK 141 commit 2: outcome rows written, for the census that asks whether
+        #: the posteriors are being fed at all.
+        self.scored = 0
         self._seen_opening_id = 0
         #: TASK 142 PART 0: the `person.key_migrated` cursor, by ROW ID and for
         #: `_answer_new_openings`'s reason -- a timestamp cutoff on rows this
@@ -1123,6 +1127,30 @@ class MomentTask:
         decisions = self._initiate(
             scene=scene, present=[w for w in present if isinstance(w, str)],
             speaking=speaking, answered=answered, openings=openings)
+        #: TASK 141 commit 2: **THE OUTCOMES ARE SCORED HERE, AND BEFORE THIS NOTHING
+        #: CALLED `score` AT ALL.** `Bid.score` had no production caller anywhere in
+        #: `brain/` -- the acts went onto `_pending` and the window closed on a list
+        #: nobody read -- so `social.outcome` has never been written outside the tests
+        #: and BOTH posteriors were fed by nothing however long the robot ran. Found
+        #: while wiring the posterior that reads those rows, which is the only reason
+        #: it was found at all: the same unwired-entry-point shape as the words job,
+        #: the social stack and the availability penalty.
+        #:
+        #: AFTER the answers and the initiations, so an act performed this tick is
+        #: never scored in the same tick it was made -- its window has not closed and
+        #: `score` would read the level at the instant of the act, which is the EDGE
+        #: this design deliberately does not score (plan C2's mutant).
+        #:
+        #: The roster's reading is a LEVEL taken NOW from the scene, per person, and a
+        #: person the scene does not carry is absent from the dict rather than False:
+        #: `verdict_for` reads a missing person as NEUTRAL, which moves no posterior,
+        #: and reading "gone" as "did not like it" would teach the robot that
+        #: answering drives people away.
+        if self._answerer is not None:
+            self.scored += len(self._answerer.score(attentive={
+                str(p.get("who")): bool(p.get("attentive"))
+                for p in (scene.get("people") or [])
+                if isinstance(p, dict) and isinstance(p.get("who"), str)}))
         #: **THE DECISIONS ARE RETURNED, NOT PERFORMED** (ruled 2026-10-03). `perform`
         #: is async and this is not: `run()` awaits each one. A copy of the row, so
         #: the extra key cannot reach the row that was stored -- readers assert the
@@ -1604,6 +1632,10 @@ class MomentTask:
     def describe(self) -> dict[str, Any]:
         return {"notified": self.notified, "skipped": self.skipped,
                 "ticks": self.ticks, "answered": self.answered,
+                #: TASK 141 commit 2: `scored` 0 with `answered` above zero means the
+                #: posteriors are not being fed, which is what was true on every box
+                #: until this commit gave `Bid.score` a caller.
+                "scored": self.scored,
                 #: TASK 142 PART 0: `focus_raised` 0 with people present is the
                 #: fault this part fixed, back again; `migrated` is the levels
                 #: that followed a re-key.
@@ -2007,16 +2039,33 @@ class Gate:
         return drawn
 
     def _welcome_params(self, who: Any, rung: int) -> tuple[float, float]:
-        """The Beta the draw comes from: **the shared prior for everyone** in commit 1.
+        """The Beta the draw comes from: **this person's own INITIATED posterior**.
 
         RYAN-DECISIONS 26.1's "warm": Beta(4, 4), mean 0.5, learning downward from "not
         now". A STRANGER SITS ON IT at every rung (26.3), so there is no per-class prior and
-        no rung at which being unknown is itself a refusal. Task 141's commit 2 replaces
-        this body with the person's own ANSWERED/INITIATED posterior once it has 30 rows,
-        and the shared prior remains the answer for everybody else.
+        no rung at which being unknown is itself a refusal. TASK 141 COMMIT 2 replaces
+        commit 1's `del who, rung` with the person's own posterior once it has
+        `PER_PERSON_ROWS` outcomes, and the shared prior remains the answer for everybody
+        else -- which is most people, most of the time, and is why this is safe on an armed
+        robot: the arithmetic at the prior is unchanged.
+
+        **INITIATED AND NEVER ANSWERED, because this gate only ever decides initiations.**
+        Reading the answered posterior here is the one inference design 3.4 refuses: a
+        person who answers the robot warmly would teach it to interrupt him.
+
+        The RUNG is the context cell, which is the only context today. A cell needs
+        `PER_PERSON_ROWS` rows of its OWN before it is used, so a person with thirty
+        outcomes spread over three rungs reads their pooled posterior and not a cell of
+        ten; `receptivity.posterior` applies that hierarchy and this passes the cell.
         """
-        del who, rung
-        return PRIOR_ALPHA, PRIOR_BETA
+        try:
+            return receptivity.posterior(
+                self._store, who, receptivity.KIND_INITIATED,
+                context=f"rung{int(rung)}")
+        except Exception:  # noqa: BLE001 - an unreadable posterior is the shared prior
+            log.warning("gate: the initiated posterior could not be read",
+                        exc_info=True)
+            return PRIOR_ALPHA, PRIOR_BETA
 
     def _gain(self, who: Any, present: list[str]) -> float:
         """The gain, which is applied AFTER the drive's own max.

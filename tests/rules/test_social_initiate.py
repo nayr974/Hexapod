@@ -40,6 +40,7 @@ class _Answerer:
         self.answers = answers
         self.answered: list = []
         self.initiated: list = []
+        self.scored: list = []
 
     def answer(self, opening, *, speaking=False):
         self.answered.append(opening)
@@ -48,6 +49,18 @@ class _Answerer:
     def initiate(self, *, rung, who, why, valence=0.0, beeps=True, speaking=False):
         self.initiated.append({"rung": rung, "who": who, "why": why})
         return {"event": rows.ACT, "rung": rung, "who": who}
+
+    def score(self, *, attentive=None):
+        """TASK 141 commit 2 gave the tick a `score` call and this double lacked it.
+
+        A hand-written stub of a writer's type is the fixture rule's fault in a class
+        (task 112 C.13): one method added to `Answerer` raised `AttributeError` in
+        twelve tests of this file, and the repair REFUSED was a `getattr(answerer,
+        "score", None)` at the call site, which would have made every future method
+        read as absent on every double in the tree. The guard below is the fix instead.
+        """
+        self.scored.append(dict(attentive or {}))
+        return []
 
 
 def build(store, *, now, answerer=None, rest=0.0):
@@ -588,3 +601,46 @@ def _brain(**knobs):
     root = pathlib.Path(__file__).resolve().parents[2]
     return Brain(Config(prompts_root=str(root / "prompts"),
                         tier_a_url="http://127.0.0.1:1", **knobs))
+
+
+def test_the_ANSWERER_DOUBLE_carries_every_method_the_TASK_CALLS_ON_IT():
+    """**A DOUBLE OF A WRITER MIRRORS THE REAL SURFACE, OR THE TEST MEASURES NOTHING.**
+
+    Task 141 commit 2 added one call (`score`) to `MomentTask.tick` and twelve tests
+    in this file raised `AttributeError` -- the same shape as task 136 D2's scheduler
+    double missing one keyword of `add_job`, where nine registrations went into an
+    `except` and the job count came out wrong without a red. The repair REFUSED at
+    the call site was `getattr(answerer, "score", None)`, which would have made every
+    future method read as absent on every double in the tree.
+
+    **TWO MODULES, BECAUSE ONE OF THEM IS A PASS-THROUGH.** `moment.py` calls
+    `self._answerer.answer` and `.score`; `.initiate` is reached by handing the same
+    object to `perform.perform(answerer=...)`, which calls it under the parameter's
+    own name. A read of `moment.py` alone finds two of the three and would have let
+    the next `initiate`-shaped addition straight through -- the instrument narrower
+    than its question. So the three known names are asserted PRESENT in the read
+    before any verdict about the double: a wrong AST query and a module that calls
+    nothing print the same small set, and only one of them is an answer.
+    """
+    import ast
+    import pathlib
+
+    from brain.social import perform as perform_mod
+
+    wanted = {node.attr
+              for node in ast.walk(ast.parse(
+                  pathlib.Path(moment_mod.__file__).read_text()))
+              if isinstance(node, ast.Attribute)
+              and isinstance(node.value, ast.Attribute)
+              and node.value.attr == "_answerer"}
+    wanted |= {node.attr
+               for node in ast.walk(ast.parse(
+                   pathlib.Path(perform_mod.__file__).read_text()))
+               if isinstance(node, ast.Attribute)
+               and isinstance(node.value, ast.Name)
+               and node.value.id == "answerer"}
+    assert {"answer", "score", "initiate"} <= wanted, \
+        f"the AST read found only {sorted(wanted)} -- a blind instrument"
+    double = _Answerer()
+    missing = sorted(name for name in wanted if not hasattr(double, name))
+    assert missing == [], f"the double lacks {missing} of {sorted(wanted)}"

@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import math
 
+from mind import receptivity as _receptivity
+
 #: The ledger source (migration 0018). Kept out of recall's `LEDGER_SOURCES`.
 SOURCE = "social"
 
@@ -520,10 +522,25 @@ OUTCOME_NEUTRAL = "neutral"
 OUTCOME_NEGATIVE = "negative"
 OUTCOME_VERDICTS: tuple[str, ...] = (OUTCOME_POSITIVE, OUTCOME_NEUTRAL,
                                      OUTCOME_NEGATIVE)
-#: The posterior these rows belong to. ANSWERED and never pooled with
-#: initiations (design 3.4, HRI 8): the same act answering a bid and starting one
-#: are different evidence about different questions.
-POSTERIOR_ANSWERED = "answered"
+#: The posterior these rows belong to, IMPORTED FROM THE LAYER THAT LEARNS and
+#: never respelled here (TASK 141 commit 2). `mind.receptivity` owns the two
+#: names because it owns the counts they key; a kind spelled in two packages is
+#: the `row_keys` pair this repo keeps honest only by a test, and 141 deleted
+#: `RUNG_MAX_BUILT` for being exactly that shape.
+#:
+#: ANSWERED AND INITIATED ARE NEVER POOLED (design 3.4, HRI 8): the same act
+#: answering a bid and starting one are different evidence about different
+#: questions, and one posterior over both would learn neither.
+POSTERIOR_ANSWERED = _receptivity.KIND_ANSWERED
+POSTERIOR_INITIATED = _receptivity.KIND_INITIATED
+POSTERIORS: tuple[str, ...] = _receptivity.KINDS
+#: TASK 141 commit 2: below this ANSWERED mean the robot answers PLAINLY -- rung 1
+#: becomes rung 0 -- and it never answers less than rung 0, because design section 4
+#: makes reciprocity foundational: a person who looks is answered, however the
+#: posterior reads. 0.40 is a two-thirds majority of negatives over the threshold's
+#: own 30 rows (10 wins/20 losses reads 0.368, 12/18 reads 0.421 and does not fire),
+#: so it takes a settled pattern and not a bad evening.
+WELCOME_PLAIN_BELOW = 0.40
 OUTCOME_KEYS = frozenset({
     "event", "ts", "act", "kind", "rung", "who", "verdict", "posterior",
     "window_s", "level",
@@ -544,6 +561,7 @@ __all__ = [
     "ACT",
     "RUNG3_FORBIDDEN_TAG",
     "SFX_FACE_LOCK",
+    "WELCOME_PLAIN_BELOW",
     "RENDER_STANDIN_TICK",
     "RUNG3_MAX_INTENSITY",
     "RUNG2_INTENSITY",
@@ -654,7 +672,9 @@ __all__ = [
     "OUTCOME_POSITIVE",
     "OUTCOME_VERDICTS",
     "OUTCOME_WINDOW_S",
+    "POSTERIORS",
     "POSTERIOR_ANSWERED",
+    "POSTERIOR_INITIATED",
     "RUNG_EMOTION",
     "RUNG_GLANCE",
     "SCENE_ACTIVITY",

@@ -56,6 +56,8 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from mind import receptivity
+
 from ..body.v2 import build_emotion
 from . import rows
 
@@ -145,19 +147,29 @@ def act_row(*, ts: str, kind: str, rung: int, who: str | None, why: str,
 
 
 def outcome_row(*, ts: str, act: str, kind: str, rung: int, who: str | None,
-                verdict: str, level: Any, window_s: float) -> dict[str, Any]:
+                verdict: str, level: Any, window_s: float,
+                posterior: str) -> dict[str, Any]:
     """`social.outcome`: only for a DELIVERED act, and on the LEVEL.
 
     `posterior` is ANSWERED and never pooled with initiations (design 3.4,
     HRI 8): the same glance answering a look and starting an interaction are
     different evidence about different questions, and one posterior over both
     would learn neither.
+
+    **IT IS A PARAMETER FROM TASK 141 commit 2 AND IT IS REQUIRED.** Until then the
+    field was the literal ANSWERED on every row, so the INITIATED posterior could
+    not have had a row however long the robot ran -- the literal-where-a-quantity-
+    belongs fault that 139.1 found in `pressure=0.0`, in one key of one row. It has
+    no default, because a default would let a new caller mislabel an initiation as
+    an answer silently, and that row would teach the wrong posterior.
     """
     if verdict not in rows.OUTCOME_VERDICTS:
         raise ValueError(f"not a verdict: {verdict!r}")
+    if posterior not in rows.POSTERIORS:
+        raise ValueError(f"not a posterior: {posterior!r}")
     return {"event": rows.OUTCOME, "ts": ts, "act": act, "kind": kind,
             "rung": int(rung), "who": who, "verdict": verdict,
-            "posterior": rows.POSTERIOR_ANSWERED, "window_s": float(window_s),
+            "posterior": posterior, "window_s": float(window_s),
             "level": level}
 
 
@@ -250,8 +262,14 @@ class Answerer:
         self.delivered = 0
         self.declined = 0
         self.outcomes = 0
-        #: Acts awaiting their outcome window: (deadline, act row).
-        self._pending: list[tuple[float, dict[str, Any]]] = []
+        #: How many answers the ANSWERED posterior made plainer, for the census.
+        self.plainer = 0
+        #: Acts awaiting their outcome window: (deadline, act row, posterior).
+        #: THE POSTERIOR IS CARRIED FROM THE ACT AND NOT DERIVED AT SCORING TIME
+        #: (task 141 commit 2): by the time the window closes the act row looks the
+        #: same either way -- a rung 2 is a rung 2 -- and only the method that made
+        #: it knows whether it was answering or starting.
+        self._pending: list[tuple[float, dict[str, Any], str]] = []
 
     def answer(self, opening: dict[str, Any], *, speaking: bool = False,
                episode_s: float | None = None) -> dict[str, Any] | None:
@@ -270,11 +288,12 @@ class Answerer:
                           cooldown_left_s=left):
             self.declined += 1
             return None
-        rung = rung_for(kind=kind, episode_s=episode_s,
-                        policy_kind=getattr(self._moment, "_policy_kind", None))
+        policy_kind = getattr(self._moment, "_policy_kind", None)
+        rung = rung_for(kind=kind, episode_s=episode_s, policy_kind=policy_kind)
         if rung is None:
             self.declined += 1
             return None
+        rung = self._plainer(rung, who, policy_kind=policy_kind)
         queued, parts, render = self._send(rung, who)
         row = act_row(
             ts=_iso(self._wall()),
@@ -290,10 +309,44 @@ class Answerer:
             self.delivered += 1
             #: ONLY A DELIVERED ACT GETS AN OUTCOME, which is why the pending
             #: list is appended to here and not above the send.
-            self._pending.append((self._clock() + rows.OUTCOME_WINDOW_S, row))
+            self._pending.append((self._clock() + rows.OUTCOME_WINDOW_S, row,
+                                  rows.POSTERIOR_ANSWERED))
         if isinstance(who, str):
             self._moment._cooldowns[who] = self._clock() + rows.ACT_COOLDOWN_S
         return row
+
+    def _plainer(self, rung: int, who: Any, *, policy_kind: str | None) -> int:
+        """TASK 141 commit 2: a low ANSWERED posterior makes the answer PLAINER.
+
+        **IT NEVER REFUSES ONE** (design section 4: the robot is reciprocal from day
+        one). A person who looks is answered however the posterior reads; what the
+        posterior buys is the SIZE of the answer, rung 1 falling back to the bare
+        glance of rung 0. Learning to ignore somebody who has stopped responding
+        warmly would be learning the one thing the design rules out -- and a refusal
+        would also starve the posterior that produced it, since a person never
+        answered writes no outcome rows and the counts would freeze at the reading
+        that caused the silence.
+
+        THE DEMOTION IS SKIPPED WHERE RUNG 0 IS INVISIBLE. `rung_for` declines a
+        glance at somebody the head is already following, because the person cannot
+        see it; demoting into that case would turn a plainer answer into no answer,
+        which is the refusal this method exists not to make, so the rung 1 stands.
+
+        Below `PER_PERSON_ROWS` outcomes this reads the shared prior (0.5) and
+        changes nothing, which is why a stranger is answered fully.
+        """
+        if rung != rows.RUNG_EMOTION or policy_kind == "follow":
+            return rung
+        try:
+            welcome = receptivity.mean(self._store, who, rows.POSTERIOR_ANSWERED)
+        except Exception:  # noqa: BLE001 - an unreadable posterior answers fully
+            log.warning("bid: the answered posterior could not be read",
+                        exc_info=True)
+            return rung
+        if welcome >= rows.WELCOME_PLAIN_BELOW:
+            return rung
+        self.plainer += 1
+        return rows.RUNG_GLANCE
 
     def initiate(self, *, rung: int, who: str | None, why: str,
                  valence: float = 0.0, beeps: bool = True,
@@ -328,6 +381,14 @@ class Answerer:
         self.acts += 1
         if queued > 0:
             self.delivered += 1
+            #: TASK 141 commit 2: AN INITIATION IS SCORED TOO, into its own
+            #: posterior. Before this it was not scored at all -- `initiate` wrote
+            #: its act row and registered nothing -- so "does he mind being
+            #: approached", the one question the initiate path exists to learn the
+            #: answer to, had no evidence by construction. Delivered only, for
+            #: `answer`'s reason: an act that reached nobody cannot be received.
+            self._pending.append((self._clock() + rows.OUTCOME_WINDOW_S, row,
+                                  rows.POSTERIOR_INITIATED))
         if isinstance(who, str):
             self._moment._cooldowns[who] = self._clock() + rows.ACT_COOLDOWN_S
         return row
@@ -340,17 +401,17 @@ class Answerer:
         from it reads None, which is neutral.
         """
         now = self._clock()
-        due = [(deadline, row) for deadline, row in self._pending if now >= deadline]
-        self._pending = [(d, r) for d, r in self._pending if now < d]
+        due = [entry for entry in self._pending if now >= entry[0]]
+        self._pending = [entry for entry in self._pending if now < entry[0]]
         written: list[dict[str, Any]] = []
-        for _deadline, act in due:
+        for _deadline, act, posterior in due:
             who = act.get("who")
             level = None if attentive is None or not isinstance(who, str) \
                 else attentive.get(who)
             row = outcome_row(
                 ts=_iso(self._wall()), act=act.get("why") or "", kind=act["kind"],
                 rung=act["rung"], who=who, verdict=verdict_for(attentive_after=level),
-                level=level, window_s=rows.OUTCOME_WINDOW_S)
+                level=level, window_s=rows.OUTCOME_WINDOW_S, posterior=posterior)
             self._append(row)
             self.outcomes += 1
             written.append(row)
@@ -453,7 +514,7 @@ class Answerer:
     def describe(self) -> dict[str, Any]:
         return {"acts": self.acts, "delivered": self.delivered,
                 "declined": self.declined, "outcomes": self.outcomes,
-                "pending": len(self._pending)}
+                "pending": len(self._pending), "plainer": self.plainer}
 
 
 __all__ = [
