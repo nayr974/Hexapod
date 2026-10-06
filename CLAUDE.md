@@ -2564,6 +2564,19 @@ other worker's box; a brief names the box it is for.
   had NO generator and NO verifier anywhere in the repo, so three of five
   were stale from 2026-09-24's lint commits and nothing said so; a pin with
   no verifier pins nothing, and a test that checks them is a named task.
+- A DESCRIBED CHANGE IS NOT A READABLE ONE: on 2026-10-06 gx10-2 sent gx10-1
+  the FORM of a float-safe constant while the commit holding it was held for
+  its receipt; gx10-1 re-derived from the only value available, the one quoted
+  in the sentence as the fault, and reported the fix broken; retracted once
+  the commit landed. Neither trust nor re-derivation helps while the commit
+  is held: a constant's form sent mid-receipt travels with its VALUE and the
+  assertion's own result beside it, and a claim about a held commit is marked
+  unverifiable until the hash is on origin. And a threshold reached by
+  repeated ADDITION wants an epsilon argument where one reached by
+  multiplication does not: `FOCUS_FOLLOW_F / 3` summed three times can land a
+  float step under the edge and did land exactly on it at 0.6, which a change
+  to the band edge would spend in silence; the checkable form is
+  `FOCUS_LOOK * FOCUS_LOOK_REACHES > FOCUS_FOLLOW_F` strictly (142 Part 2).
 - A HAND-FOLDED UPSTREAM CHANGE IS INVISIBLE TO `git log`: s2.3 (e9728a2f,
   parent 9247a736, before the halving) carried the halving's constants
   folded in by hand, so its message could assert "assumes the halved 8-20 s

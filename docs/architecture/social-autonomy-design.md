@@ -211,7 +211,16 @@ reaches the room policy at **814 s** (about 13.6 minutes). The old 40 s was "clo
 scene's `ended` field (25 s after the last `turn_end`, 3.2)" and the new 814 s is nowhere
 near it -- deliberately: `ended` is about the conversation and `F` is about where the head
 looks, and his ask is that the head keep looking after the conversation has ended. A look from him in silence is answered
-with a `glance`, which does not raise `F`; only an exchange does. So the
+with a `glance`, which does not raise `F`; only an exchange does. (AMENDED
+2026-10-06 by RYAN-DECISIONS 43, his words of 2026-10-05: "noticing attention
+from a person (looking at the robot)" is an attention input. A look still gets
+the glance, and from task 142 Part 2 it ALSO raises `F` by about 0.2, so three
+looks reach the follow band and one alone leaves it silent; a turn still SETS
+1.0 where a look ADDS, so no amount of looking is as strong as one exchange.
+The robot's own thought about a present person adds about 0.1. Sound from a
+person's bearing is RETIRED as an input: the array's `doa_deg` is an unsigned
+half-plane magnitude, 0 negatives in 101,387 rows, so it cannot tell a person
+at +30 from a sound at -30; results 142 section 11.2.) So the
 baseline is a room-watching robot that looks up at you, not a robot locked on
 your face. "Look back" becomes a visible act again: a turn from
 elsewhere to the person. This is brain-side code in the relay, no Pi change.
