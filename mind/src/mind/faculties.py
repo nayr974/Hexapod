@@ -61,6 +61,8 @@ ENGINE_MODULES = (
     "belief",
     "briefing",
     "music",
+    # Task 141 commit 2: the receptivity posteriors, a deterministic fold.
+    "receptivity",
     # Task 20 Part B.1: rule 160's 04:45 fold and rule 159's mint.
     "rhythm",
     # Task 20 Part C: the two weekly jobs.
@@ -102,6 +104,9 @@ ORDER: dict[str, int] = {
     # Part D: the outside world, last -- reachability, then the summary.
     "briefing": 94,
     "music": 96,
+    # Task 141 commit 2: how the robot's acts have landed, per person and kind.
+    # Deterministic, reads the social rows, writes into people's own records.
+    "receptivity": 97,
     # Task 20 Part B.1: deterministic, depends on nothing the night writes.
     "rhythm_fold": 98,
     # Task 20 Part C: the weekly pair, Sunday. eras ten minutes ahead of

@@ -372,6 +372,38 @@ def roster_keys_for(store: StoreLike, name: Any, *,
     return sorted(found)
 
 
+def record_key_for(store: StoreLike, roster_key: Any) -> str | None:
+    """THE OTHER DIRECTION: one roster key (`id:Ryan`) -> this package's record key.
+
+    TASK 141 commit 2. `roster_keys_for` goes from a name to the social layer's keys;
+    the receptivity posteriors arrive the other way round, holding the roster key an
+    outcome row carries and needing the record it belongs to. **THE MAPPING IS STILL
+    THE `entities` TABLE AND NOTHING ELSE**: `key.split(":", 1)[1]` is not it, because
+    the key carries the label as WRITTEN and a slug is lowercased with its punctuation
+    stripped, and stripping the prefix by hand is the invented join this repo has paid
+    for twice (eleven invented keys; a suffix join that read 0 of 521 rows).
+
+    None for every key that is not one named person's: an `anon:` or `tr:` key, a key
+    with no row, a row with no label. A caller that keeps a history under such a key
+    would be keeping one person's record under another person's name tomorrow.
+    """
+    key = str(roster_key or "")
+    if not key or key.startswith((TRACK_KEY_PREFIX, "anon:")):
+        return None
+    try:
+        rows = store.query("entities", where={"key": key, "kind": "person"}, limit=1)
+    except Exception:  # noqa: BLE001 - a reading never costs a decision
+        log.warning("people: the entities row for %s could not be read", key,
+                    exc_info=True)
+        return None
+    if not rows:
+        return None
+    label = str(rows[0].get("label") or "")
+    #: A nameless row has no name, so it has no record: the key's own slug is NOT
+    #: a name (`roster_keys_for`'s first refusal, from the other side).
+    return slug(label) or None
+
+
 def roster_key_for(store: StoreLike, name: Any, *,
                    state: Mapping[str, Any] | None = None) -> tuple[str | None, str]:
     """`(key, why)`: the ONE roster key for `name`, or None and the reason.
@@ -940,6 +972,7 @@ __all__ = [
     "new_record",
     "nightly",
     "note",
+    "record_key_for",
     "register_faculties",
     "save",
     "seam_curiosity",

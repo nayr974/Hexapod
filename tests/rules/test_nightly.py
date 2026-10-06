@@ -575,6 +575,11 @@ RULE_TIMEOUTS: dict[str, tuple[float, str]] = {
     # deterministic arithmetic over one day of samples plus a threshold over the
     # occurrence ledger, with no model call, so it takes a short one.
     "rhythm_fold": (60.0, "no rule (rule 160 gives the fold no cap; it is model-free)"),
+    # Task 141 commit 2. No rule: design 3.10 names the posteriors and no deadline.
+    # Deterministic arithmetic over one cursor's worth of `social.outcome` rows plus
+    # a multiply per person, no model call, so it takes `rhythm_fold`'s short one --
+    # the two are the window's pair of model-free folds, at orders 97 and 98.
+    "receptivity": (60.0, "no rule (design 3.10 gives no cap; it is model-free)"),
     # Task 20 Part C, the two weekly jobs. s18 gives reflect "timeout 120"; s17
     # gives eras no number of its own and borrows becoming's 90 s. Each faculty
     # cap is the call's deadline plus a minute, so a model that answers at the
