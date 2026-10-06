@@ -1,0 +1,55 @@
+{
+ "post_hoc": true,
+ "reports_no_band": true,
+ "seeded_rows": 30,
+ "runs": {
+  "cold_30_negative": {
+   "arm": "cold_30_negative",
+   "n_hours_per_condition": 40,
+   "prior_rung_0_2_per_hour": 15.975,
+   "learned_rung_0_2_per_hour": 8.1,
+   "prior_initiations_2_3_per_hour": 8.0,
+   "learned_initiations_2_3_per_hour": 0.125,
+   "sign_test_learned_fewer_rung_0_2": {
+    "wins": 40,
+    "ties": 0,
+    "n": 40,
+    "p": 9.094947017729282e-13
+   },
+   "hours_identical": 0,
+   "ratio_learned_over_prior": 0.507
+  },
+  "warm_30_positive": {
+   "arm": "warm_30_positive",
+   "n_hours_per_condition": 40,
+   "prior_rung_0_2_per_hour": 15.975,
+   "learned_rung_0_2_per_hour": 16.8,
+   "prior_initiations_2_3_per_hour": 8.0,
+   "learned_initiations_2_3_per_hour": 9.8,
+   "sign_test_learned_fewer_rung_0_2": {
+    "wins": 0,
+    "ties": 19,
+    "n": 21,
+    "p": 1.0
+   },
+   "hours_identical": 19,
+   "ratio_learned_over_prior": 1.0516
+  },
+  "even_15_15": {
+   "arm": "even_15_15",
+   "n_hours_per_condition": 40,
+   "prior_rung_0_2_per_hour": 15.975,
+   "learned_rung_0_2_per_hour": 16.675,
+   "prior_initiations_2_3_per_hour": 8.0,
+   "learned_initiations_2_3_per_hour": 9.325,
+   "sign_test_learned_fewer_rung_0_2": {
+    "wins": 0,
+    "ties": 21,
+    "n": 19,
+    "p": 1.0
+   },
+   "hours_identical": 21,
+   "ratio_learned_over_prior": 1.0438
+  }
+ }
+}

@@ -49,6 +49,10 @@ HOURS_PER_ARM = 40
 #: One simulated hour at the gist's own cadence: a scene reading every 60 s.
 TICKS_PER_HOUR = 60
 TICK_S = 60.0
+#: THE ONE PERSON IN THE SIMULATED ROOM, as a constant because task 141's seeding
+#: hook has to name the same key this loop offers candidates for, and a key spelled
+#: in two places is the `row_keys` pair with nothing holding it equal.
+WHO = "id:Ryan"
 #: The design's availability penalty: 1 idle, 3 in focus (section 7's starting
 #: values). It MULTIPLIES THE COST, which is where design 3.6's formula puts it
 #: (`intrude = cost(r) x availability_penalty(p) x (1 - welcome)`). The first
@@ -89,11 +93,21 @@ class _Rest:
 
 
 def simulate(*, focused: bool, seed: int, ticks: int, wall0: float,
-             episode_s: float = EPISODE_S) -> dict:
-    """One simulated span. Returns the counts the bands are read from."""
+             episode_s: float = EPISODE_S, seed_store=None) -> dict:
+    """One simulated span. Returns the counts the bands are read from.
+
+    `seed_store(store, who)` is ADDITIVE and defaults to None, added by task 141
+    commit 2 so `bench/141/simulate_hour_learned.py` can run this same hour against
+    a person the robot has already learned about. With it None every band reads
+    exactly as it did before, which is asserted by the byte-identical summary in
+    `bench/141/simulate_hour-after-141-commit2.json`; this harness's own bands are
+    unchanged and no reading of them moves.
+    """
     rng = random.Random(seed)
     with tempfile.TemporaryDirectory() as d:
         store = Store.open(pathlib.Path(d) / "hexapod.db")
+        if seed_store is not None:
+            seed_store(store, WHO)
         now = [1000.0]
         wall = [wall0]
 
@@ -107,7 +121,7 @@ def simulate(*, focused: bool, seed: int, ticks: int, wall0: float,
         gate = moment_mod.Gate(store, m, clock=clock, wall=wall_clock,
                                rng=random.Random(seed + 1))
         penalty = PENALTY_FOCUS if focused else PENALTY_IDLE
-        who = "id:Ryan"
+        who = WHO
         by_rung: dict[int, int] = {r: 0 for r in (0, 1, 2, 3)}
         epsilon = 0
         refractory_hits = 0
@@ -156,9 +170,9 @@ def simulate(*, focused: bool, seed: int, ticks: int, wall0: float,
         }
 
 
-def one_hour(*, focused: bool, seed: int) -> dict:
+def one_hour(*, focused: bool, seed: int, seed_store=None) -> dict:
     return simulate(focused=focused, seed=seed, ticks=TICKS_PER_HOUR,
-                    wall0=HOUR_START_WALL)
+                    wall0=HOUR_START_WALL, seed_store=seed_store)
 
 
 def one_day(*, focused: bool, seed: int) -> dict:
