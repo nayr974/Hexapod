@@ -606,6 +606,69 @@ the instrument, and it is the same rule either way.
   `docs/RYAN-DECISIONS.md:703`. Whoever lands 146 writes 46 into that file;
   this brief does not.
 
+## From gx10-2, 2026-10-06 ~04:0xZ: three things that change this brief
+
+Its 141 commit 2 receipt closed green (four gates exit 0, 7,874 passed x4,
+`^FAILED 0 ^ERROR 0`, test-clock "the 5 known artefacts and nothing else" at all
+three offsets, tree `5e174873` identical both ends) and landed as `22f041ea`,
+`1d1552e8`, `64a31241`, `3efbe927`, `cf35b116`, **taken on the union with the
+teleport fix `fb5ea164`**. Three findings from it belong here.
+
+### 141 IS NOT A DEPENDENCY OF 146, and must not be read as one
+
+Results 141 section 8 says so in those words, and gx10-2 says it unprompted. The
+receptivity work reduces how OFTEN the `curious` tag is sent -- `bid.py:466-468`
+emits that same tag at **both rung 1 and rung 2**, so the plainer answer (rung 1
+-> rung 0, which carries no emotion frame at all) and the gate's x0.016 on
+rung 2-3 initiations both lower the rate. **It is not a fix for the sway, for
+three reasons each sufficient on its own:** it needs thirty recorded outcomes
+about one person; it does nothing at all for the first thirty; and it is
+PER-PERSON where the sway fired on every reply to anybody. **146's fixes remain
+item 3 (the hand-back seam) and item 4 (145's body cap). Do not add 141 to the
+dependency list; a rate reduction is not a bound.**
+
+### The re-arm step line owes 141's FIRST LIVE READ, and cannot precede it
+
+`BRAIN_SOCIAL_MOMENT=0` gates the only writer of the rows 141's posterior reads,
+so **no person can reach the thirty-outcome threshold until that knob flips** --
+and because `social_answer` is nested inside it (`app.py:2393` inside `:2363`),
+**both** of 141's consumers go live on the one flip: the gate's INITIATED draw
+and the answerer's plainer rule. So the re-arm restart's step line carries, beyond
+the knobs and the first rows:
+
+* **`MomentTask.describe()`'s `scored`, beside `answered`.** `scored` at 0 with
+  `answered` above zero means the posteriors are still being fed nothing -- the
+  `Bid.score` no-caller fault in a new costume, and exactly the shape that stood
+  for however long the robot has run (`social.outcome`: 0 rows all-time against
+  21,438 other `social.*` rows, `.score(` at 0 call sites).
+* **`Answerer.describe()`'s `plainer`, which must be 0 for a long time.** Nobody
+  has thirty outcomes yet, so **a non-zero `plainer` in the first hour means the
+  threshold or the resolver is wrong, not that the robot has learned something.**
+  A number moving early is not evidence of success; here it is the alarm.
+
+### THE KEY-SPACE TRAP, and it fails in the direction that looks like success
+
+**The third key-space disagreement in this subsystem**, after `turns.speaker`
+(a diarizer tag) and `room_now.identity_states` (a bare name) -- and the worst of
+the three, because its failure mode is silent. `mind.people`'s records are keyed
+by `slug(name)` (`ryan`) while the social layer's `who` is a ROSTER KEY
+(`id:Ryan`), and gx10-2's `write_counts` refuses to mint. So before it found this,
+**every write would have returned False and the only sign would have been
+`written: 0` sitting beside a happy `folded`.** No exception, no error, no red.
+
+**The mapping is the `entities` table and nothing else.** `people.record_key_for`
+is the new seam and `receptivity.record_key` is the one both the reader and the
+writer come through. **146's item 1 work on the conversation's `who` must come
+through that seam and must not derive a record key from the roster key's text.**
+
+**The fixture that tells a right resolver from a wrong one is a label that is NOT
+the key's suffix:** `id:Ryan` labelled "Ryan Rondeau" resolves to `ryan rondeau`,
+where `split(":")[1].lower()` gives `ryan` and `slug(key)` gives `id ryan`. A
+fixture whose label IS the suffix passes under all three and discriminates
+nothing -- the where-a-wrong-reader-and-a-right-one-agree fault, which this repo
+has paid for in three fixtures already. **Any test 146 writes against a person
+key uses the non-matching label.**
+
 ## Not in scope
 
 * **Wiring `glance_aside_period_s`.** Named, budgeted against, left unwired —
