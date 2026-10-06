@@ -1,0 +1,34 @@
+RECEIPT start 2026-10-06T03:05:45Z
+HEAD 5a8cf302115a7a28b197f844a957ff4da897de86
+TREE 5e174873c79601412242063e3c1f57c9789af6ce
+dirty-lines-before 0
+since-mechanism-check: 2675 kernel lines since boot (@1790271232 = 2026-09-24T17:33:52Z) by the SAME --since form the window below uses; 0 here voids every NVRM row in this receipt
+nvrm-prior-hour 0
+nvrm-window-start 2026-10-06T03:05:45Z
+nvrm-this-boot 73  kernel-lines 2675  boot-start 2026-09-24T10:33:58
+cgroup 0::/user.slice/user-1000.slice/user@1000.service/app.slice/gates141c2.service
+GATE lint exit 0  2026-10-06T03:05:45Z -> 2026-10-06T03:05:48Z
+  anchored-FAILED 0  anchored-ERROR 0
+GATE test exit 0  2026-10-06T03:05:48Z -> 2026-10-06T03:12:37Z
+  anchored-FAILED 0  anchored-ERROR 0
+  7874 passed, 24 skipped, 2 deselected, 1 xfailed, 203 warnings in 406.17s (0:06:46)
+GATE test-orders exit 0  2026-10-06T03:12:37Z -> 2026-10-06T03:33:04Z
+  anchored-FAILED 0  anchored-ERROR 0
+  7874 passed, 24 skipped, 2 deselected, 1 xfailed, 203 warnings in 405.84s (0:06:45)
+  7874 passed, 24 skipped, 2 deselected, 1 xfailed, 203 warnings in 409.52s (0:06:49)
+  7874 passed, 24 skipped, 2 deselected, 1 xfailed, 203 warnings in 405.24s (0:06:45)
+GATE test-clock exit 0  2026-10-06T03:33:04Z -> 2026-10-06T03:53:24Z
+  anchored-FAILED 0  anchored-ERROR 0
+  CLOCK === +30 days ===
+  CLOCK   OK: the 5 known artefacts and nothing else
+  CLOCK === +180 days ===
+  CLOCK   OK: the 5 known artefacts and nothing else
+  CLOCK === +400 days ===
+  CLOCK   OK: the 5 known artefacts and nothing else
+  CLOCK test-clock: no literal in tests/ is inside a window the clock is
+dirty-lines-after 0
+nvrm-in-window 0  (window 2026-10-06T03:05:45Z -> now)
+  in-window kernel lines 2  (the window's own denominator; an idle box legitimately logs none)
+  nvrm-zero-check: 2 kernel lines in-window; 2677 since boot by the SAME --since mechanism (non-zero there means the bound works and the window really was quiet)
+gpu 0 %, 12.92 W
+RECEIPT end 2026-10-06T03:53:25Z sum-of-exits 0

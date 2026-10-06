@@ -8,6 +8,22 @@
 
 ## 0. What changes in the room, in plain words
 
+> **NOTHING, YET — AND THAT IS NOT A HEDGE.** `BRAIN_SOCIAL_MOMENT=0` on the robot
+> since 2026-10-06T03:24:17.528Z (gx10-1, child 903742), so `MomentTask` is not
+> constructed, `tick` does not run, and the scorer this task wired into it does not
+> write a row. **No person will reach the thirty-outcome threshold until the knob is
+> re-armed**, because the knob gates the only writer of the rows the posterior reads.
+> This section describes what happens on the first day after the re-arm, and the
+> re-arm waits on gx10-1's items: the animation hand-back seam, the stale/phantom
+> Follow, 145's body-side speed cap, and RYAN-DECISIONS 46. Everything below the
+> line is therefore a prediction with its mechanism, and section 3a's numbers are a
+> simulation; the live read is owed at the re-arm and is named in that step line.
+>
+> Written here rather than left to a reader because a results file is a claim about a
+> live system and the system changed under this one between the receipt and the push
+> (the argv-sweep rule).
+
+
 Before this task the robot's social gate compared the drive behind a want against
 the cost of the act, and design 3.6's third term — `welcome`, "how well does this
 person receive this" — **was never computed at all**. Commit 1 made the robot draw
@@ -121,6 +137,15 @@ been mine.
 outside its own definition**. The acts went onto the pending list and the window
 closed on a list nobody read, so **`social.outcome` has never been written in
 production**, however long the robot has run. Both posteriors were fed by nothing.
+
+**gx10-1 checked it against the live store and the denominator is the better half of
+the claim:** `social.outcome` is **0 rows all-time** against **21,438** other
+`social.*` rows — gaze_policy 11,740, act 3,707, l4 2,706, submit 1,869, opening
+799, initiate 542, openness 40, focus 35 — with `.score(` at 0 call sites. I had the
+writer's source, which is what CLAUDE.md requires for a "no writer" claim; a census
+with a live denominator beside it is what tells that claim from a key nobody has
+written yet, and gx10-1 also grepped its four published documents for readings that
+rested on the structural zero and found none.
 
 Fixed in `MomentTask.tick`, after the answers and the initiations, so an act made
 this tick is never scored in the same tick: its window has not closed, and scoring
@@ -398,6 +423,75 @@ prompt asking for closed fields is longer as text while making the reply shorter
 
 ---
 
-## 8. The receipt and the hashes
+## 8. NOT A FIX FOR THE HEAD SWAY, although it touches the same frame
 
-Filled in at the end of the landing; see the receipt file under `bench/141/`.
+Named because the arithmetic invites the wrong conclusion. The `curious` emotion
+animation is `emotion_specs.py:257`'s `OscillatingPull(CH_HEAD_YAW, amplitude 0.85 =
+48.7 deg, 0.2 Hz, weight 0.8)`, and `bid.py:466-468` emits that same tag at **both**
+rung 1 (intensity `RUNG1_INTENSITY` 0.2) and rung 2 (`RUNG2_INTENSITY`). So two
+things this task landed do reduce how often that frame is sent:
+
+- the plainer answer drops rung 1 to rung 0 for a person whose ANSWERED posterior is
+  below 0.40, and rung 0 carries no emotion frame at all;
+- the gate's INITIATED posterior cuts rung-2 and rung-3 initiations by ×0.016 in the
+  simulated hour for a person with thirty negatives (§3a).
+
+**It is not a fix and must not be read as one**, for three reasons, each sufficient:
+it needs thirty recorded outcomes about one person before it does anything; it does
+nothing for the first thirty, which is when a new fault is loudest; and it is
+per-person, where the sway fired on every reply to anybody. The fixes are gx10-1's —
+the animation's hand-back seam (`manager.py:142` applies the emotion as a final
+offset on the commanded pose, so the slew believes the head is at `commanded` while
+`on_frame` refreshes `last_face_yaw` from frames taken under the offset) and the
+stale/phantom Follow — and 145's body-side speed cap is what refuses the result
+whatever the writer. A posterior that makes a bad frame rarer for one person is not a
+reason to leave the frame wrong.
+
+---
+
+## 9. The receipt and the hashes
+
+**Receipt `gates141c2`** (`bench/141/gates141c2-receipt.txt`), one transient `--user`
+unit in its own cgroup, pytest census 0 printed before the start:
+
+| | |
+|---|---|
+| start → end | 2026-10-06T03:05:45Z → 03:53:25Z |
+| HEAD / tree | `5a8cf302` / `5e174873c79601412242063e3c1f57c9789af6ce` |
+| the four gates | lint 0, test 0, test-orders 0, test-clock 0; **sum-of-exits 0** |
+| anchored `^FAILED` / `^ERROR` | 0 / 0 at every gate |
+| collected | **7,874 passed**, 24 skipped, 2 deselected, 1 xfailed — ×4 (test + three orders) |
+| test-clock | "OK: the 5 known artefacts and nothing else" at +30, +180 and +400 days |
+| dirty lines | 0 before, 0 after; tree id identical at both ends |
+| NVRM | `since-mechanism-check` 2,675 lines since boot by the same `--since` form; `nvrm-prior-hour` 0; in-window 0 with 2 kernel lines and 2,677 since boot — **a real reading, for the first time** (§5) |
+
+Taken on the **union** with gx10-1's teleport fix: rebased onto `fb5ea164` first, and
+`union_check` on the incoming span exited **3, CODE ARRIVED**
+(`brain/src/brain/body/gaze_policy.py`, `tests/rules/test_social_gaze_policy.py`), so
+the receipt certifies the union and not my own tree.
+
+**On origin**, each verified by `git merge-base --is-ancestor <hash> origin/main`
+*after* the push:
+
+| landed | pre-rebase | what |
+|---|---|---|
+| `22f041ea` | `2a0e7be1` | commit 2a: the posteriors and the nightly faculty |
+| `1d1552e8` | `6693fbb5` | commit 2b: the two consumers, and the four things that fed them nothing |
+| `64a31241` | `e826008f` | results 141 and `bench/141` |
+| `3efbe927` | `5a8cf302` | the query-plan line |
+
+The pre-rebase hashes are cited beside the landed ones because a rebase renames and
+a hash that resolves locally is not a hash that landed (CLAUDE.md, 2026-10-03).
+
+**The push went by the docs-only union route, not by a second receipt.** Between the
+receipt ending and the push, origin moved six commits — all of them the planning
+session's `CLAUDE.md`, `docs/HANDOFF-PLANNING-SESSION.md` and `docs/RYAN-DECISIONS.md`
+— so `union_check` on that span exited 0 with 0 read dependencies over 308 scanned
+tracked files, and the union requirement was `make lint` (green) plus the assertion
+that every **code subtree** was byte-identical to the receipted tree. All eleven
+compared equal by tree hash: `brain`, `mind`, `perception`, `body`, `tests`, `tools`,
+`deploy`, `prompts`, `Makefile`, `pyproject.toml`, `uv.lock`. That assertion is what
+the tree-id check becomes when the tree id itself legitimately moves, and it lives in
+the push script rather than in my judgement, because the exception exists only as a
+check. Driven against a wrong baseline first: it named `brain`, `mind` and `tests` as
+DIFFERS and exited 6.
