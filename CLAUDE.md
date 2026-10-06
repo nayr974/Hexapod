@@ -2564,6 +2564,23 @@ other worker's box; a brief names the box it is for.
   had NO generator and NO verifier anywhere in the repo, so three of five
   were stale from 2026-09-24's lint commits and nothing said so; a pin with
   no verifier pins nothing, and a test that checks them is a named task.
+- A DERIVATION STATES WHAT IT CAN AND CANNOT RESOLVE, or it is a claim wearing a
+  mechanism's clothes: on 2026-10-06 a `BASH_SOURCE` repo-root derivation was
+  added to a deploy script that lives in `~/bench-archive`, outside any
+  checkout, where that clause can never resolve and the cwd fallback does all
+  the work; the limit was written into the comment and the refusal named as
+  the actual guard (gx10-1). The same day the four-gate receipt script went
+  tracked as `tools/four_gates.sh` (gx10-2, 36a904c2) with two faults the
+  tracking caught: `journalctl` prints `-- No entries --` for an empty window,
+  so a bare `wc -l` reads 1 and the quiet-against-no-window self-check could
+  never fail (`-q -o cat`); and a header rewrite dropped `DIR="$1"`, the
+  script died under `set -u` before its first line, and the only symptom was
+  a missing file because `--collect` had already garbage-collected the unit.
+  A receipt script's 48-minute path is driven by a test with `make` STUBBED on
+  PATH (the argument, the directory, the loop, the verdict lines, the kept
+  logs, the ids, the NVRM rows), because the cheap modes were the only ones
+  ever driven; and a repo root is derived, never spelled, since the two boxes
+  spell `~/Repos` differently (check_live.py:25 again).
 - A DESCRIBED CHANGE IS NOT A READABLE ONE: on 2026-10-06 gx10-2 sent gx10-1
   the FORM of a float-safe constant while the commit holding it was held for
   its receipt; gx10-1 re-derived from the only value available, the one quoted
