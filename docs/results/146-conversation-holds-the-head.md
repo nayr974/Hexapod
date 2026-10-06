@@ -53,20 +53,21 @@ max 12.4 deg/s.
 
 ### 0.3 What is BUILT and NOT on origin
 
-**The `/health` surface for the budget's counters, in a worktree, mid-gates when
-the stand-down came.** Its hash and gate exits are in section 1 if it finished;
-if section 1 says it did not, **it is unpushed and the next session's first job is
-to receipt and land it.** Nothing else of this box's is unpushed.
+**NOTHING. Corrected at 08:5xZ: the `/health` surface LANDED as `642d766b`
+before the stand-down closed — see section 1.** Nothing of this box's is
+unpushed; `git status` is clean and `git rev-list --count origin/main..HEAD` is 0.
 
 ### 0.4 WHAT THE NEXT SESSION DOES FIRST, in order
 
-1. **Land the `/health` surface** (or re-take it): the budget's counters must be
-   readable by a human before the wheel goes to the Pi. **The lease is a hole in
-   the cap whose entire justification is that it is COUNTED, and the count is
-   written, carried, parsed and read by NOBODY** — brain `/health` body block 12
-   keys with `motion_detail` absent, **0** consumers in `brain/src` outside the
-   parser, **0** renderers in the console, measured with those denominators at
-   ~05:2xZ. Deploying first installs the blind spot the design exists to avoid.
+1. ~~Land the `/health` surface~~ — **DONE, `642d766b`, four gates green (see
+   section 1).** The reason it had to come first, for the record: the lease is a
+   hole in the cap whose entire justification is that it is COUNTED, and the
+   count was written, carried, parsed and **read by nobody** — the brain's
+   `/health` body block had 12 keys with `motion_detail` absent and **0**
+   consumers in `brain/src` outside the parser (the console turned out to render
+   it after all, via the Raw card — section 1.1). Deploying first would have
+   installed the blind spot the design exists to avoid. **So the next session
+   starts at step 2.**
 2. **Then the wheel**, by `~/bench-archive/body088-20261006/deploy.sh` — dry-run
    clean, app name `body` **read from the daemon** (`/api/apps/current-app-status`)
    rather than guessed, root derived with a refusal (exit 90 outside a checkout),
