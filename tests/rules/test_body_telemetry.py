@@ -34,8 +34,19 @@ import jsonschema
 import perception.row_keys as pk
 import pytest
 from brain.body import BODY_TELEMETRY_FRAMES, BodyTelemetry, dispatch, v2
-from brain.body.telemetry import IMU_KIND, LEDGER_SOURCE, WRITER, body_pose_row
+from brain.body.telemetry import (
+    HEAD_SPEED_KEYS,
+    HEAD_SPEED_SINCE,
+    IMU_KIND,
+    LEDGER_SOURCE,
+    REASON_MAX,
+    WRITER,
+    _version_tuple,
+    body_pose_row,
+)
 from brain.store import Store, StoreClient, StoreServer
+
+from body import frames as body_frames
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 V2_SCHEMA = json.loads(
@@ -607,3 +618,325 @@ def test_the_builder_and_the_frame_agree_on_every_field(tmp_path):
                         ts="2026-09-14T06:00:00.000Z", received_at=5.0, seq=3)
     assert set(row) == set(bk.BODY_POSE_WRITES)
     assert row[bk.POSE_MOVING] is False
+
+
+# =====================================================================
+# 5. TASK 145: the head-speed budget's counters, and a human who can read them
+#
+# THE FAULT THIS SECTION IS ABOUT. The body's head-speed cap
+# (`body/motion/integrator.py:200`, 61.25 deg/s) lets two one-shot gestures
+# through UNCAPPED under a counted `speed_cap_lease` -- `LookVoice("left")` at
+# 125.75 deg/s and `ConfusedShakeVoice` at 335.43 deg/s, both measured -- and
+# the entire justification for that hole is that `leased_ticks` is counted.
+# The chain was complete up to the point where it would matter:
+# `budget.py:305` -> `motion/health.py:360` -> `v2.py:1076` ->
+# `parsed.data["motion_detail"]["head_speed"]`, and there it STOPPED. Measured
+# on this box on 2026-10-06: the brain's `/health` body block carried 12 keys
+# and none was `motion_detail`; `grep` found 0 consumers of `motion_detail` in
+# `brain/src` outside the parser and 0 renderers in `console/index.html`.
+#
+# That is this project's most-repeated fault --
+# `request_success_total{finished_reason="abort"}` registered, exported and
+# never incremented; `lowfire_failopen` reading 0 in every bucket including
+# the outage's -- so the tests below are about the READER and not about the
+# counters, which the body already proves.
+# =====================================================================
+
+BUDGET = {
+    "cap_deg_per_s": 61.25,
+    "headroom": 1.75,
+    "moving_ticks": 20418,
+    "clamped_ticks": 311,
+    "clamped_moves": 23,
+    "leased_ticks": 147,
+    "peak_refused_deg_per_s": 106.7,
+    "last_reason": "head.yaw 106.7 deg/s over the 61.25 deg/s cap",
+}
+
+#: The four keys `motion_detail` requires of every body (contract 3.10), so
+#: the frames below carry a legal object with and without a budget in it.
+DETAIL_4 = {"faults": 0, "last_fault": None,
+            "sends_attempted": 9, "sends_acknowledged": 9}
+
+
+def status_frame(*, version=HEAD_SPEED_SINCE, budget=BUDGET, detail=None,
+                 uptime_s=412.6):
+    """A real `status` frame, from the BODY'S OWN builder.
+
+    `body.frames.status` and not a dict typed here, for the reason the file
+    header gives about `hello`: a reader and a writer spelling one thing twice
+    is how a test passes against a frame no body could send. The builder also
+    refuses a `motion_detail` with no send counts, so the fixture cannot drift
+    off the contract.
+    """
+    if detail is None:
+        detail = dict(DETAIL_4)
+        if budget is not None:
+            detail["head_speed"] = budget
+    return _valid(body_frames.status(
+        app_version=version, uptime_s=uptime_s, motion="ok",
+        motion_detail=detail, ts="2026-10-06T06:00:00.000Z"))
+
+
+def _sink(*, clock=None):
+    """No store is needed: `note_status` writes no row. See the `status` entry
+    in `brain/body/telemetry.py`'s map -- the frame arrives every 5 s and a row
+    per frame would be 720 an hour saying nothing changed."""
+    return BodyTelemetry(None, clock=clock or (lambda: 1_000.0))
+
+
+def test_the_budget_reaches_health_through_the_real_dispatcher(tmp_path):
+    """SEEN TO FAIL by reverse-applying `brain/app.py`'s `motion_detail` line.
+
+    The claim is the whole task: a `status` frame carrying the budget arrives
+    on the brain's own dispatcher and the counters come out of
+    `Brain.health()`, which is the surface a human curls. Asserted against
+    `health()` and not against the sink, because the sink was never the
+    missing half -- the missing half was the render.
+    """
+    from brain.app import Brain, Config
+
+    from tests.conftest import OFFLINE_TIER_A
+
+    brain = Brain(Config(prompts_root=str(REPO / "prompts"),
+                         tier_a_url=OFFLINE_TIER_A))
+    brain.body_telemetry = _sink()
+    asyncio.run(dispatch(None, "reachy", status_frame(),
+                         telemetry=brain.body_telemetry))
+
+    detail = brain.health()["body"]["motion_detail"]
+    hs = detail["head_speed"]
+    # The hole's own counter, which is the one the lease is justified by.
+    assert hs["leased_ticks"] == 147
+    # THE DENOMINATOR, beside every other number. 311 clamped ticks is a
+    # fault with no scale and a rounding error against 20,418.
+    assert hs["moving_ticks"] == 20418
+    assert hs["clamped_ticks"] == 311 and hs["clamped_moves"] == 23
+    assert hs["cap_deg_per_s"] == 61.25 and hs["headroom"] == 1.75
+    assert hs["peak_refused_deg_per_s"] == 106.7
+    assert hs["last_reason"].startswith("head.yaw ")
+    # It is the body's own object, field for field, so `/health` can be
+    # diffed against the frame the robot put on the wire.
+    assert hs == BUDGET
+    assert detail["head_speed_missing"] is False
+
+
+def test_moving_ticks_travels_with_every_other_counter(tmp_path):
+    """`clamped_ticks` without `moving_ticks` is a count with no scale.
+
+    So the reader does not publish one: an object with no readable
+    denominator is REFUSED whole and counted, rather than rendered as a
+    clamp rate nobody can compute. Driven with the denominator removed,
+    which is the only way a producer could take it away.
+    """
+    sink = _sink()
+    headless = {k: v for k, v in BUDGET.items() if k != "moving_ticks"}
+    asyncio.run(dispatch(None, "reachy", status_frame(budget=headless),
+                         telemetry=sink))
+    detail = sink.motion_detail()
+    assert "head_speed" not in detail
+    assert detail["head_speed_refused"] == 1
+    assert "moving_ticks" in detail["last_refusal"]
+    # And it is a FAULT, not a quiet absence: this body reports 0.8.8.
+    assert detail["head_speed_missing"] is True
+    # The invariant, stated over whatever the reader does publish.
+    asyncio.run(dispatch(None, "reachy", status_frame(), telemetry=sink))
+    published = sink.motion_detail()["head_speed"]
+    assert "moving_ticks" in published
+    assert set(published) - {"moving_ticks"}  # there ARE other counters
+    assert set(published) <= set(HEAD_SPEED_KEYS)
+
+
+def test_no_budget_is_absent_from_health_and_never_a_zero():
+    """`camera_detail`'s rule, on the brain's side of the wire.
+
+    A `head_speed` of all zeros would be indistinguishable from a budget
+    that has never had to bind -- and the second is the HEALTHY robot, with
+    `moving_ticks` in the tens of thousands and `clamped_moves` at 0. So the
+    key is absent, and the zeros that ARE published are the ones a real
+    budget reported.
+    """
+    sink = _sink()
+    assert sink.motion_detail() is None          # no frame has arrived at all
+    asyncio.run(dispatch(None, "reachy", status_frame(budget=None),
+                         telemetry=sink))
+    detail = sink.motion_detail()
+    assert detail is not None
+    assert "head_speed" not in detail
+    assert "head_speed_age_s" not in detail
+    assert detail["head_speed_frames"] == 0
+
+    # A budget that has never bound: zeros, and they mean what they say
+    # because `moving_ticks` is beside them.
+    quiet = {**BUDGET, "clamped_ticks": 0, "clamped_moves": 0,
+             "leased_ticks": 0, "peak_refused_deg_per_s": 0.0,
+             "last_reason": None}
+    asyncio.run(dispatch(None, "reachy", status_frame(budget=quiet),
+                         telemetry=sink))
+    live = sink.motion_detail()["head_speed"]
+    assert live["clamped_moves"] == 0 and live["moving_ticks"] == 20418
+    assert live["last_reason"] is None
+
+
+def test_absent_is_a_fault_above_the_shipping_version_and_not_below_it():
+    """THE DISCRIMINATOR IS THE VERSION, and it is on the frame already.
+
+    `status.app_version` (`body/frames.py:616`, from `shell/app.py:894`'s
+    `self.version`) is the only thing on the wire that separates the two
+    meanings of an absent budget. Below `HEAD_SPEED_SINCE` absence is honest
+    -- an older Pi has no budget to report. At or above it, absence means the
+    body shipped the budget and stopped reporting it, which is a fault and
+    must be visible as one.
+    """
+    old = _sink()
+    asyncio.run(dispatch(None, "reachy", status_frame(version="0.8.2", budget=None),
+                         telemetry=old))
+    assert old.motion_detail()["head_speed_expected"] is False
+    assert old.motion_detail()["head_speed_missing"] is False
+
+    new = _sink()
+    asyncio.run(dispatch(None, "reachy", status_frame(budget=None), telemetry=new))
+    assert new.motion_detail()["head_speed_expected"] is True
+    assert new.motion_detail()["head_speed_missing"] is True
+
+    # A version that will not parse is UNKNOWN, never "old": contract 3.10's
+    # own rule one field up is that a checker that has not run must not
+    # report health.
+    odd = _sink()
+    asyncio.run(dispatch(None, "reachy", status_frame(version="dev", budget=None),
+                         telemetry=odd))
+    assert odd.motion_detail()["head_speed_expected"] is None
+    assert odd.motion_detail()["head_speed_missing"] is None
+
+
+def test_the_version_constant_is_pinned_against_the_real_package():
+    """`HEAD_SPEED_SINCE` is a string in the brain and must not drift.
+
+    The brain cannot import the body at runtime -- they are two packages on
+    two machines -- so the constant is checked HERE, against
+    `body.__version__`, which is the value `status.app_version` carries.
+    """
+    import body
+
+    assert HEAD_SPEED_SINCE == "0.8.8"
+    assert _version_tuple(body.__version__) >= _version_tuple(HEAD_SPEED_SINCE)
+
+
+def test_a_rolled_back_pi_does_not_leave_a_live_looking_budget_behind():
+    """Every status frame REPLACES the reading, including an empty one.
+
+    A reading that outlived the frames that produced it would show a healthy
+    budget for a body that no longer has one, which is the stale-zero fault
+    in its other direction. `gaze_relay.snapshot()`'s `last_push_age_s`
+    exists for the same reason one field over.
+    """
+    sink = _sink()
+    asyncio.run(dispatch(None, "reachy", status_frame(), telemetry=sink))
+    assert sink.motion_detail()["head_speed"]["leased_ticks"] == 147
+    asyncio.run(dispatch(None, "reachy", status_frame(version="0.8.7", budget=None),
+                         telemetry=sink))
+    detail = sink.motion_detail()
+    assert "head_speed" not in detail
+    assert detail["app_version"] == "0.8.7"
+    assert detail["head_speed_frames"] == 1       # it DID arrive once
+    assert detail["head_speed_expected"] is False
+
+
+def test_the_two_ages_separate_a_quiet_cap_from_a_silent_body():
+    """"The cap never bound" and "no frame arrived" are the distinction.
+
+    The body sends `status` every 5 s (`body/frames.py:STATUS_PERIOD_S`), so
+    a `last_status_age_s` of 300 is a body that stopped talking and says
+    nothing at all about the cap. One age could not separate that from a
+    body that is talking and reporting no budget, which is why there are two.
+    """
+    now = [1_000.0]
+    sink = _sink(clock=lambda: now[0])
+    asyncio.run(dispatch(None, "reachy", status_frame(), telemetry=sink))
+    fresh = sink.motion_detail()
+    assert fresh["last_status_age_s"] == 0.0 and fresh["head_speed_age_s"] == 0.0
+
+    now[0] = 1_300.0
+    stale = sink.motion_detail()
+    assert stale["last_status_age_s"] == 300.0
+    assert stale["head_speed_age_s"] == 300.0
+    # The counters are STILL THE SAME NUMBERS. Without the age beside them
+    # that is indistinguishable from a cap that has not bound since.
+    assert stale["head_speed"] == BUDGET
+
+    # A wall clock that steps backwards reads as 0.0, never as the future.
+    now[0] = 1.0
+    assert sink.motion_detail()["last_status_age_s"] == 0.0
+
+
+def test_a_malformed_motion_detail_takes_the_budget_with_it():
+    """The brain must not keep half of a message it rejected.
+
+    `v2._motion_detail` returns `None` for an object missing a required key,
+    and `tests/contract/test_body_protocol_v2.py` asserts that drops
+    `head_speed` too. This is the same claim one layer up: the reader is fed
+    `v2.parse`'s output and not the raw frame, so a rejected object cannot
+    reach `/health`.
+    """
+    sink = _sink()
+    frame = status_frame()
+    frame["motion_detail"] = {k: v for k, v in frame["motion_detail"].items()
+                              if k != "sends_acknowledged"}
+    asyncio.run(dispatch(None, "reachy", frame, telemetry=sink))
+    detail = sink.motion_detail()
+    assert detail["statuses"] == 1            # the frame WAS seen
+    assert "head_speed" not in detail         # and its budget was not kept
+    assert detail["head_speed_refused"] == 0  # refused upstream, not here
+
+
+def test_no_bearing_can_reach_health_by_arriving_on_the_wire():
+    """PRIVACY, and the second gate behind the schema's property list.
+
+    `tests/contract/test_body_protocol_v2.py:560` asserts the SCHEMA carries
+    no bearing. This asserts the READER does not render one even when a
+    producer puts it on the frame: `head_speed_counters` selects by name, so
+    a key that is a place cannot reach `/health` by being sent. A person's
+    bearing is their position, and `gaze_policy.describe()`'s docstring has
+    the reason -- "a second copy in the ledger is a second place to wipe".
+    """
+    sink = _sink()
+    frame = status_frame()
+    frame["motion_detail"]["head_speed"] = {
+        **BUDGET, "last_face_yaw": -31.5, "doa_deg": 112.0, "who": "ryan",
+    }
+    asyncio.run(dispatch(None, "reachy", frame, telemetry=sink))
+    published = sink.motion_detail()["head_speed"]
+    assert set(published) <= set(HEAD_SPEED_KEYS)
+    assert not ({"last_face_yaw", "doa_deg", "who"} & set(published))
+
+    # And the reason string is bounded, because it is free text from the body
+    # on a surface a human reads.
+    frame["motion_detail"]["head_speed"] = {**BUDGET, "last_reason": "x" * 5_000}
+    asyncio.run(dispatch(None, "reachy", frame, telemetry=sink))
+    assert len(sink.motion_detail()["head_speed"]["last_reason"]) == REASON_MAX
+
+
+def test_the_whole_chain_over_the_real_socket(tmp_path):
+    """END TO END through `/robot`, the way `pose` is proved one section up.
+
+    "The dispatcher holds it" and "the socket reaches the dispatcher" are two
+    claims, and the second one is what makes this a reader on the running
+    brain rather than a function with a test.
+    """
+    from brain.body import ConvergeState, Hub, build_app
+    from fastapi.testclient import TestClient
+
+    store = Store.open(tmp_path / "hexapod.db")
+    sink = _sink()
+    app = build_app(
+        engine=object(), hub=Hub(),
+        converge=ConvergeState(store, clock=lambda: 1_000.0),
+        debug_frames=True, health=lambda: {"status": "ok"}, telemetry=sink,
+    )
+    with TestClient(app) as client, client.websocket_connect("/robot") as ws:
+        while ws.receive_json()["type"] != "beeps":
+            pass
+        ws.send_json(status_frame())
+        ws.send_json({"type": "chat.telepathy"})
+    assert sink.motion_detail()["head_speed"]["leased_ticks"] == 147
+    assert sink.errors == 0

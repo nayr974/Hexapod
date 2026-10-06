@@ -5,6 +5,10 @@ Task 38 Part B.2. `status` was already accepted before this part -- an unknown
 "the brain accepts it" meant in results 37 C.3 -- and it stays exactly as it
 was. These three do something.
 
+TASK 145 adds a FOURTH, and it writes no row: `status` is now also held here
+for `/health`. See `note_status` and `motion_detail` at the bottom of the
+class, and the `status` entry in the map below.
+
 WHERE EACH FRAME GOES, AND WHO READS IT
 
   `pose`        -> `state.body_pose`, replaced on every frame, AND one
@@ -43,6 +47,25 @@ WHERE EACH FRAME GOES, AND WHO READS IT
                    not a poll").
 
   `imu_event`   -> one `ledger` row per frame, same reason (3.7).
+
+  `status`      -> NO ROW AT ALL, and that is deliberate. It is held in
+                   memory and rendered on `/health.body.motion_detail`
+                   (`brain/app.py`'s body block), because the one thing on it
+                   that had no reader is the head-speed budget's counters --
+                   `motion_detail.head_speed`, contract 3.10 CHANGE-LOG
+                   2026-10-06. The body sends `status` every 5 s
+                   (`body/frames.py:STATUS_PERIOD_S`); a ledger row per frame
+                   would be 720 rows an hour saying nothing changed, which is
+                   the same argument the `moving` edge rule below makes.
+
+                   THIS ONE HAS A READER, which is why it exists: the body's
+                   head-speed cap (`body/motion/integrator.py:200`) lets two
+                   one-shot gestures through uncapped under a counted
+                   `speed_cap_lease`, and the whole justification for that
+                   hole is that `leased_ticks` is counted. Before this the
+                   count reached `v2.parse` and stopped -- the shape of
+                   `request_success_total{finished_reason="abort"}`,
+                   registered and exported and never incremented.
 
   `speaker_report` -> one `ledger` row per REPLY (3.11, added 2026-09-24,
                    body 0.8.3). The body sends exactly one, at the instant the
@@ -118,6 +141,104 @@ WRITER = "brain.body"
 #: The `imu_event` frame's `event` field, under the one name it can have on a
 #: ledger row whose own discriminator is already `event`.
 IMU_KIND = "kind"
+
+
+#: TASK 145'S READER. The body version in which `status.motion_detail.head_speed`
+#: began to exist (`body/pyproject.toml`, `body/src/body/__init__.py:51`,
+#: `tests/test_import_smoke.py:40`). It is the DISCRIMINATOR between the two
+#: meanings of an absent budget, and the only reason the absent case can be
+#: judged at all: below this version the key is honestly absent (the Pi is
+#: running an older body and has no budget to report), at or above it an
+#: absent key is a FAULT -- the body shipped the budget and stopped reporting
+#: it, which is exactly the state `budget.py:305` dropping `leased_ticks`
+#: would leave behind.
+HEAD_SPEED_SINCE = "0.8.8"
+
+#: The budget's counters, SELECTED BY NAME off the wire and in the body's own
+#: spelling (`body/src/body/motion/budget.py:detail`). Selected and not copied
+#: wholesale for the privacy rule the budget's own docstring states -- a
+#: person's bearing is their position, so a future producer key that is a
+#: place cannot reach this surface by arriving on it. Magnitudes and reasons
+#: only. `tests/contract/test_body_protocol_v2.py` asserts the schema's own
+#: property list carries no bearing; this tuple is the second gate.
+HEAD_SPEED_KEYS = (
+    "cap_deg_per_s",
+    "headroom",
+    "moving_ticks",
+    "clamped_ticks",
+    "clamped_moves",
+    "leased_ticks",
+    "peak_refused_deg_per_s",
+    "last_reason",
+)
+
+#: `last_reason` is a free string built by the body and this is a surface a
+#: human reads. Bounded so a producer fault cannot make `/health` unreadable;
+#: the real reason is about 45 characters
+#: ("head.yaw 106.7 deg/s over the 61.25 deg/s cap").
+REASON_MAX = 200
+
+
+def _version_tuple(value: Any) -> tuple[int, ...] | None:
+    """`"0.8.8"` -> `(0, 8, 8)`. `None` for anything that will not parse.
+
+    `None` is NOT `False`: "this body's version could not be read" and "this
+    body is older than the budget" are different statements, and collapsing
+    them would let an unparseable `app_version` read as a body that is
+    honestly budget-less. Contract 3.10's own rule one field up --
+    `unknown` is the default, never `ok`.
+    """
+    if not isinstance(value, str) or not value:
+        return None
+    head = value.split("+", 1)[0].split("-", 1)[0]
+    parts = head.split(".")
+    if not all(part.isdigit() for part in parts):
+        return None
+    return tuple(int(part) for part in parts)
+
+
+def _age(at: float, then: float | None) -> float | None:
+    """`gaze_relay.snapshot()`'s `last_push_age_s`, same spelling.
+
+    `None` for never. Clamped at zero because `BodyTelemetry.clock` is
+    `time.time` and a wall clock can step backwards -- a negative age would
+    read as a frame from the future.
+    """
+    return None if then is None else round(max(0.0, at - then), 3)
+
+
+def head_speed_counters(value: Any) -> dict[str, Any] | None:
+    """The budget object as `/health` will carry it, or `None`.
+
+    `None` -- the key ABSENT from `/health`, never present with zeros -- for
+    an object with no `moving_ticks`. **That key is the denominator**: a
+    `clamped_ticks` of 311 is a fault with no `moving_ticks` beside it and a
+    rounding error with 20,418. `docs/rules/body-motion.md` 19.6 item 2 is
+    the same family one field over -- `_sends_in_window` incremented BEFORE
+    the send reads healthy while every send fails, because there is no
+    second number to check it against -- and a clamp count with no
+    denominator is that shape again. So an object that cannot be read as a
+    rate is not published as one.
+
+    Every other key is optional and passed through in the body's spelling,
+    so `/health.body.motion_detail.head_speed` can be diffed field for field
+    against the frame the robot put on the wire.
+    """
+    if not isinstance(value, dict):
+        return None
+    ticks = value.get("moving_ticks")
+    if not isinstance(ticks, int) or isinstance(ticks, bool) or ticks < 0:
+        return None
+    out: dict[str, Any] = {}
+    for key in HEAD_SPEED_KEYS:
+        if key not in value:
+            continue
+        got = value[key]
+        if key == "last_reason":
+            out[key] = None if got is None else str(got)[:REASON_MAX]
+        else:
+            out[key] = got
+    return out
 
 
 def body_pose_row(
@@ -199,6 +320,33 @@ class BodyTelemetry:
         self.doas = 0
         self._head_yaw: float | None = None
         self.errors = 0
+        #: TASK 145. The `status` frame's head-speed budget, held for
+        #: `/health` and for nothing else -- no row is written and no
+        #: decision is taken on it. Held HERE, on the one object that
+        #: outlives every reconnect, for the same reason `_moving` is: the
+        #: body reconnects with a 250 ms to 5 s backoff and a reading that
+        #: reset with the socket would read as a budget that had just
+        #: started.
+        self.statuses = 0
+        #: The `app_version` of the LAST status frame, which is the only
+        #: discriminator the wire gives for the absent case. `None` until a
+        #: status frame arrives; `""` is what `v2.parse` makes of a frame
+        #: that carried no version at all.
+        self.status_app_version: str | None = None
+        self.status_at: float | None = None
+        #: The counters themselves, REPLACED BY EVERY STATUS FRAME including
+        #: one that carries no budget. A reading that outlived the frames
+        #: that produced it would survive a Pi rolled back to 0.8.7 and show
+        #: a live-looking budget for a body that has none -- `gaze_relay`'s
+        #: `last_push_age_s` exists for the same reason one field over.
+        self._head_speed: dict[str, Any] | None = None
+        self.head_speed_at: float | None = None
+        #: Status frames that carried a readable budget, and those that
+        #: carried one this reader REFUSED (no `moving_ticks`). The second
+        #: climbing off zero is a producer fault and not a quiet absence.
+        self.head_speed_frames = 0
+        self.head_speed_refused = 0
+        self.last_head_speed_refusal: str | None = None
 
     # -- the three frames ---------------------------------------------------
 
@@ -417,6 +565,123 @@ class BodyTelemetry:
             "errors": self.errors,
         }
 
+    # -- the status frame, for `/health` and nothing else --------------------
+
+    def note_status(
+        self,
+        data: dict[str, Any],
+        *,
+        session_id: str = "",
+        now: float | None = None,
+    ) -> None:
+        """Contract 3.10's `status`, kept for `/health`. Writes no row.
+
+        `data` is `v2.parse`'s OUTPUT and not the raw frame, deliberately:
+        `_motion_detail` returns `None` for an object missing a required key,
+        and `tests/contract/test_body_protocol_v2.py` asserts that a
+        malformed `motion_detail` takes `head_speed` with it. Reading the raw
+        frame here would keep one half of a message the brain had decided not
+        to trust.
+
+        Nothing here can raise on a hostile frame and nothing here decides
+        anything: `motion` is still the health flag, and a budget that is
+        refusing is a budget that is working.
+        """
+        at = self.clock() if now is None else float(now)
+        self.statuses += 1
+        version = data.get("app_version")
+        self.status_app_version = version if isinstance(version, str) else None
+        self.status_at = at
+        detail = data.get("motion_detail")
+        raw = detail.get("head_speed") if isinstance(detail, dict) else None
+        reading = head_speed_counters(raw)
+        if reading is None:
+            self._head_speed = None
+            self.head_speed_at = None
+            if raw is not None:
+                self.head_speed_refused += 1
+                self.last_head_speed_refusal = (
+                    "head_speed carried no readable moving_ticks: "
+                    f"{sorted(raw)[:12] if isinstance(raw, dict) else type(raw).__name__}"
+                )
+            return
+        self._head_speed = reading
+        self.head_speed_at = at
+        self.head_speed_frames += 1
+
+    def motion_detail(self, *, now: float | None = None) -> dict[str, Any] | None:
+        """`/health.body.motion_detail`. THE READER of the head-speed budget.
+
+        `None` means NO STATUS FRAME HAS ARRIVED in this process -- the brain
+        has never heard a body say how it is -- which reads differently from
+        a body that is talking and reporting no budget. That is
+        `camera_detail`'s rule (`brain/body/v2.py:_camera_detail`) applied one
+        level up: "I have never been told" and "I was told there is none" are
+        different statements.
+
+        THE THREE READINGS THIS SURFACE EXISTS TO TELL APART, which is the
+        whole of task 145's hole:
+
+          `head_speed` present, `clamped_moves` 0, `moving_ticks` large
+              the cap is live and has never had to bind. `moving_ticks` is
+              the denominator and is why this is not the same reading as the
+              next one.
+
+          `head_speed` ABSENT, `head_speed_expected` false
+              an older Pi. Honest; nothing to fix.
+
+          `head_speed` ABSENT, `head_speed_expected` TRUE
+              `head_speed_missing`, and it is a FAULT: this body shipped the
+              budget and is not reporting it. Before this field existed the
+              two absences were one silence, and
+              `request_success_total{finished_reason="abort"}` is what that
+              costs -- a counter registered, exported and never incremented,
+              read as a clean zero for as long as nobody looked.
+
+        STALENESS. `last_status_age_s` is the age of the last status frame of
+        any kind and `head_speed_age_s` the age of the held counters, both in
+        `gaze_relay.snapshot()`'s spelling (`last_push_age_s`: seconds,
+        `None` for never, clamped at zero because the clock is `time.time`
+        and can step backwards). TWO ages and not one on purpose: the body
+        sends `status` every 5 s (`body/frames.py:STATUS_PERIOD_S`), so a
+        `last_status_age_s` of 300 says NO FRAME ARRIVED and says nothing
+        about the cap, while a small `last_status_age_s` with `head_speed`
+        absent says the body is talking and the budget is not in what it
+        says. One age could not separate those, and separating them is the
+        distinction this whole surface was built for.
+        """
+        if self.statuses == 0:
+            return None
+        at = self.clock() if now is None else float(now)
+        expected = self._head_speed_expected()
+        out: dict[str, Any] = {
+            "app_version": self.status_app_version,
+            "head_speed_since": HEAD_SPEED_SINCE,
+            "statuses": self.statuses,
+            "last_status_age_s": _age(at, self.status_at),
+            #: `None`, not `False`, when `app_version` would not parse: see
+            #: `_version_tuple`.
+            "head_speed_expected": expected,
+            "head_speed_missing": (None if expected is None
+                                   else bool(expected and self._head_speed is None)),
+            "head_speed_frames": self.head_speed_frames,
+            "head_speed_refused": self.head_speed_refused,
+            "last_refusal": self.last_head_speed_refusal,
+        }
+        if self._head_speed is not None:
+            out["head_speed_age_s"] = _age(at, self.head_speed_at)
+            #: ABSENT, never present with zeros. A `head_speed` of all zeros
+            #: on a body with no budget is indistinguishable from a budget
+            #: that never bound, and the second is the healthy robot.
+            out["head_speed"] = dict(self._head_speed)
+        return out
+
+    def _head_speed_expected(self) -> bool | None:
+        got = _version_tuple(self.status_app_version)
+        if got is None:
+            return None
+        return got >= _version_tuple(HEAD_SPEED_SINCE)
+
     # -- the store, wrapped -------------------------------------------------
 
     def _set(self, table: str, key: str, payload: dict[str, Any]) -> None:
@@ -439,9 +704,13 @@ class BodyTelemetry:
 
 
 __all__ = [
+    "HEAD_SPEED_KEYS",
+    "HEAD_SPEED_SINCE",
     "IMU_KIND",
     "LEDGER_SOURCE",
+    "REASON_MAX",
     "WRITER",
     "BodyTelemetry",
     "body_pose_row",
+    "head_speed_counters",
 ]

@@ -5190,6 +5190,50 @@ class Brain:
                 # fully awake), and it reads differently from `running: false`.
                 "rest_watch": (self.rest_watch.snapshot()
                                if self.rest_watch else None),
+                # TASK 145: THE HEAD-SPEED BUDGET'S READER. The cap is
+                # enforced on the body (`body/motion/integrator.py:200`,
+                # 61.25 deg/s = max(SLEW, ORIENT_SLEW) * HEADROOM 1.75) and
+                # it has a deliberate hole: two one-shot gestures are faster
+                # than any cap that leaves normal motion alone --
+                # `LookVoice("left")` at 125.75 deg/s and
+                # `ConfusedShakeVoice` at 335.43 deg/s, both measured -- so
+                # they hold a counted `speed_cap_lease` and run uncapped.
+                # THE ENTIRE JUSTIFICATION FOR THAT HOLE IS THAT IT IS
+                # COUNTED, and until this line the count reached
+                # `v2.parse` and stopped: `budget.py:305` wrote
+                # `leased_ticks`, `motion/health.py:360` put it under
+                # `head_speed`, `v2.py:1076` accepted it, and no human
+                # surface in this repo rendered it. That is the shape of
+                # `request_success_total{finished_reason="abort"}`,
+                # registered and exported and never incremented, and of
+                # `lowfire_failopen` reading 0 in every bucket including the
+                # outage's.
+                #
+                # `None` means no `status` frame has arrived at all, which
+                # reads differently from a body that is talking and
+                # reporting no budget; inside it, `head_speed` is ABSENT
+                # rather than zeroed for `camera_detail`'s reason, with
+                # `head_speed_expected` and `head_speed_missing` as the
+                # version discriminator that makes the absent case
+                # judgeable. `moving_ticks` is the denominator and travels
+                # with every other counter. See
+                # `BodyTelemetry.motion_detail`'s docstring for the three
+                # readings and the two ages.
+                #
+                # AND IT IS RENDERED WITHOUT A CONSOLE CHANGE, which is why
+                # 145 item 1 needs no tile: `GET /api/health` embeds this
+                # whole dict under `brain` (`console/health.py:340`) and the
+                # console's Health page prints the whole object in its "Raw"
+                # card (`console/index.html:4771`). No NAMED renderer carries
+                # any key of this body block -- 0 hits for `gaze_relay`,
+                # `rest_watch`, `sfx`, `telemetry` or `motion_detail` in
+                # 4,957 lines -- so a tile would mean a new body-health
+                # panel, not a row in an existing one. With the deploy's own
+                # step 6 (`bench-archive/body088-20261006/deploy.sh`, which
+                # names `moving_ticks` as the denominator and `leased_ticks`
+                # as the hole) that is three readers, none of them a grep.
+                "motion_detail": (self.body_telemetry.motion_detail()
+                                  if self.body_telemetry else None),
             },
             # Task 11 Part D: what the stable prefix carries beyond the
             # bootstrap files, and when it was last rebuilt.

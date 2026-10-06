@@ -650,6 +650,26 @@ async def dispatch(
         if gesture is not None:
             gesture.note_uptime(session_id, frame.get("uptime_s"),
                                 now=time.monotonic())
+        # TASK 145. The second read, and the reason this commit exists: the
+        # head-speed budget's counters are on this frame
+        # (`motion_detail.head_speed`, contract 3.10 CHANGE-LOG 2026-10-06)
+        # and until now they reached `v2.parse` and stopped there. Two of the
+        # body's one-shot gestures run UNCAPPED under a counted
+        # `speed_cap_lease` -- `LookVoice("left")` at 125.75 deg/s,
+        # `ConfusedShakeVoice` at 335.43 deg/s, both measured -- and the whole
+        # justification for that hole is that `leased_ticks` is counted. A
+        # count nobody can read is this project's most-repeated fault:
+        # `request_success_total{finished_reason="abort"}` was registered,
+        # exported and never incremented.
+        #
+        # `v2.parse` and not `frame`: the parse is what drops a malformed
+        # `motion_detail` whole, and the brain must not keep half of a
+        # message it rejected. One parse per 5 s
+        # (`body/frames.py:STATUS_PERIOD_S`).
+        if telemetry is not None:
+            parsed = v2.parse(frame)
+            if parsed is not None:
+                telemetry.note_status(parsed.data, session_id=session_id)
     elif kind in BODY_TELEMETRY_FRAMES:
         # Contract 3.5, 3.6, 3.7.
         parsed = v2.parse(frame)

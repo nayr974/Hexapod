@@ -40,6 +40,7 @@ import pathlib
 import jsonschema
 import pytest
 from brain.body import v2
+from brain.body.telemetry import HEAD_SPEED_SINCE, BodyTelemetry
 
 from body import frames as bf
 
@@ -907,6 +908,30 @@ def test_consumer_status_camera_detail_present_reaches_the_brain_intact() -> Non
     assert parsed.data["camera_detail"]["branches"]["jpeg_sink"]["stalled"] is True
 
 
+#: THE DISCRIMINATOR FOR THE ABSENT CASE, and it is already on the frame:
+#: `status.app_version` (`body/frames.py:616`, set from `shell/app.py:894`'s
+#: `self.version`). `HEAD_SPEED_SINCE` is the brain reader's own constant,
+#: imported rather than retyped, and `tests/rules/test_body_telemetry.py`
+#: pins it against `body.__version__`.
+PRE_BUDGET_VERSION = "0.8.2"
+
+
+def _reader(frame: dict) -> dict:
+    """The brain's `/health` reading of one status frame.
+
+    `BodyTelemetry(None)`: `note_status` writes no row, so no store is
+    needed. The reader is fed `v2.parse`'s output, which is the same thing
+    `brain/body/server.py`'s `status` branch does.
+    """
+    sink = BodyTelemetry(None, clock=lambda: 1_000.0)
+    parsed = v2.parse(frame)
+    assert parsed is not None
+    sink.note_status(parsed.data)
+    detail = sink.motion_detail()
+    assert detail is not None
+    return detail
+
+
 def test_consumer_status_head_speed_reaches_the_brain_intact_or_is_absent() -> None:
     """3.10, CHANGE-LOG 2026-10-06, the consumer's half, in both states.
 
@@ -915,23 +940,116 @@ def test_consumer_status_head_speed_reaches_the_brain_intact_or_is_absent() -> N
     and the key present with zeros are different readings and must stay
     different. And health still comes from `motion` -- nothing about the
     budget is derived here.
+
+    SPLIT 2026-10-06, task 145's reader, on gx10-2's catch. This test was
+    written the day the field landed, while `head_speed` was optional on
+    EVERY body, so its "or is absent" arm was unconditional -- and an
+    unconditional absent arm **passes for ever the day `budget.py:305` stops
+    writing `leased_ticks`**. It had become the pin behind a load-bearing
+    field, and it could not go red for the failure it was guarding.
+
+    The arm is now QUALIFIED BY THE VERSION THE FRAME CARRIES. Below
+    `HEAD_SPEED_SINCE` the key is honestly absent -- an older Pi has no
+    budget to report -- and that is this test, now driven with a
+    `PRE_BUDGET_VERSION` frame instead of the `0.1.0` placeholder every other
+    test in this file uses. At or above it, absence is a FAULT and belongs to
+    `test_consumer_status_head_speed_absent_from_a_budget_bearing_body_is_a_fault`
+    below, which is the arm that can now go red.
     """
-    nobudget = v2.parse(
-        bf.status(app_version="0.1.0", uptime_s=1.0, motion="ok",
-                  motion_detail={"faults": 0, "last_fault": None,
-                                 "sends_attempted": 9, "sends_acknowledged": 9})
-    )
+    old_body = bf.status(app_version=PRE_BUDGET_VERSION, uptime_s=1.0,
+                         motion="ok",
+                         motion_detail={"faults": 0, "last_fault": None,
+                                        "sends_attempted": 9,
+                                        "sends_acknowledged": 9})
+    nobudget = v2.parse(old_body)
     assert nobudget is not None
     assert "head_speed" not in nobudget.data["motion_detail"]
+    # ...AND THE ABSENCE IS NOT CALLED A FAULT, which is what makes this the
+    # contract's honest arm rather than its silent one.
+    honest = _reader(old_body)
+    assert honest["head_speed_expected"] is False
+    assert honest["head_speed_missing"] is False
 
     parsed = v2.parse(
-        bf.status(app_version="0.1.0", uptime_s=1.0, motion="ok",
+        bf.status(app_version=HEAD_SPEED_SINCE, uptime_s=1.0, motion="ok",
                   motion_detail={**MOTION_DETAIL, "head_speed": HEAD_SPEED})
     )
     assert parsed is not None
     assert parsed.data["motion_detail"]["head_speed"] == HEAD_SPEED
     # The health flag is unchanged by a cap that is refusing.
     assert parsed.data["motion"] == "ok"
+
+
+def test_consumer_status_head_speed_absent_from_a_budget_bearing_body_is_a_fault() -> None:
+    """THE ARM THE DISJUNCTION ABOVE COULD NOT FAIL ON. Split 2026-10-06.
+
+    `test_consumer_status_head_speed_reaches_the_brain_intact_or_is_absent`
+    was an `or`: present-and-intact OR absent. The second half held for any
+    body, so the day `body/motion/motion/budget.py`'s `detail()` stopped
+    writing `leased_ticks` -- or the day the manager stopped attaching
+    `MotionHealth.head_budget` -- the contract test would have gone on
+    passing, for ever, on the arm that no longer meant anything. The field is
+    not optional any more in the sense that matters: two of the body's
+    one-shot gestures run UNCAPPED under a counted `speed_cap_lease`
+    (`LookVoice("left")` at 125.75 deg/s, `ConfusedShakeVoice` at
+    335.43 deg/s, both measured) and THE ENTIRE JUSTIFICATION FOR THAT HOLE
+    IS THAT IT IS COUNTED.
+
+    So the two absences are separated here, and this is the one that can go
+    red: a body reporting `HEAD_SPEED_SINCE` or newer and sending no
+    `head_speed`. Seen to go red by reverse-applying the version test in
+    `BodyTelemetry._head_speed_expected`.
+    """
+    frame = bf.status(app_version=HEAD_SPEED_SINCE, uptime_s=1.0, motion="ok",
+                      motion_detail={"faults": 0, "last_fault": None,
+                                     "sends_attempted": 9,
+                                     "sends_acknowledged": 9})
+    parsed = v2.parse(frame)
+    assert parsed is not None
+    # The wire is as the wire is -- v2 invents nothing. The fault is not that
+    # the key is missing from the frame; it is that the brain must SAY SO.
+    assert "head_speed" not in parsed.data["motion_detail"]
+
+    detail = _reader(frame)
+    assert detail["head_speed_expected"] is True
+    assert detail["head_speed_missing"] is True, (
+        f"a body reporting {HEAD_SPEED_SINCE} sent no head_speed and /health "
+        "did not call it a fault: the counted lease on "
+        "LookVoice/ConfusedShakeVoice is unjustified for as long as this "
+        "reads clean"
+    )
+    assert "head_speed" not in detail
+
+    # And the HEALTHY reading of the same body is the other value, so the
+    # assertion above is known to be about the absence and not about a field
+    # that is always true.
+    live = _reader(
+        bf.status(app_version=HEAD_SPEED_SINCE, uptime_s=1.0, motion="ok",
+                  motion_detail={**MOTION_DETAIL, "head_speed": HEAD_SPEED})
+    )
+    assert live["head_speed_expected"] is True
+    assert live["head_speed_missing"] is False
+    assert live["head_speed"]["leased_ticks"] == HEAD_SPEED["leased_ticks"]
+    # The denominator travels with it, on this surface too.
+    assert live["head_speed"]["moving_ticks"] == HEAD_SPEED["moving_ticks"]
+
+
+def test_a_newer_body_than_the_budget_still_owes_the_counters() -> None:
+    """The split's arm must not be a single-version equality.
+
+    `HEAD_SPEED_SINCE` is a FLOOR, not a match: body 0.8.9 and 0.9.0 ship the
+    budget too, and a version compare spelled `==` would hand every future
+    body the honest-absence arm and put the dead disjunction straight back.
+    """
+    for version in ("0.8.9", "0.9.0", "1.0.0"):
+        detail = _reader(
+            bf.status(app_version=version, uptime_s=1.0, motion="ok",
+                      motion_detail={"faults": 0, "last_fault": None,
+                                     "sends_attempted": 9,
+                                     "sends_acknowledged": 9})
+        )
+        assert detail["head_speed_expected"] is True, version
+        assert detail["head_speed_missing"] is True, version
 
 
 def test_consumer_status_a_malformed_motion_detail_drops_head_speed_too() -> None:
