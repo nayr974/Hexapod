@@ -1,7 +1,13 @@
 # Task 146: a conversation holds the head, and looking around waits for the idle (gx10-1's)
 
-**Box: gx10-1's.** **Written:** 2026-10-06 ~04:1xZ by the planning session, out
-of Ryan's direction of 03:3xZ and tonight's head-motion incident.
+**Box: gx10-1's.** **Written:** 2026-10-06 ~04:1xZ **by gx10-1's session**,
+under the planning session's ruling of 03:4xZ that the re-arm brief is gx10-1's,
+out of Ryan's direction of 03:3xZ (RYAN-DECISIONS 46) and tonight's head-motion
+incident. (The first draft of this line said "by the planning session"; corrected
+on its reading, 2026-10-06 ~04:5xZ. A brief's author is the session that wrote
+it, whoever ruled that it should exist -- the same distinction as a commit's
+author field, which carries Ryan's git identity on the planning session's
+commits and is never his word.)
 **Results:** `docs/results/146-conversation-holds-the-head.md`.
 
 **THIS IS THE RE-ARM BRIEF.** `BRAIN_GAZE_POLICY` is 0 since
