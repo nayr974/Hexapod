@@ -395,7 +395,12 @@ other worker's box; a brief names the box it is for.
   polled for NINE DAYS, since 2026-09-18 04:23Z, on a log last written a
   minute after it started and never carrying the string; the download had
   finished by other means and nobody read the watcher. Every waiter carries
-  a ceiling, and a stand-down walks `/proc` for the repo's cwd rather than
+  a ceiling AND exits on every terminal state of the thing it watches,
+  including that thing's death (2026-10-06: a brief required a ceiling on a
+  receipt and said nothing about the watcher armed to read it; gx10-2's
+  agent left `until grep -q 'RECEIPT all gates'; do sleep 20; done` on a
+  receipt gx10-1 had killed, polling a static file for ever, swept by PID
+  from a /proc walk), and a stand-down walks `/proc` for the repo's cwd rather than
   trusting the unit list (gx10-1).
   Its fourth payment names the work most easily left in a watcher: a
   container's restart policy. On 2026-09-21 03:40Z the harness killed
@@ -2728,7 +2733,12 @@ other worker's box; a brief names the box it is for.
   MiB and utilisation beside each burst), not hours;
   and "the single 12-line burst at 14:30:38Z" was the one burst looked at, of
   seven. The other box's `nvrm-before` was 0 by construction (`--since` bounded
-  at now). The per-receipt NVRM row stays as the REPLAY ARM'S DETECTOR (the
+  at now); CORRECTED 2026-10-06 (gx10-2's own finding, verified by gx10-1):
+  literal quotes in its `journalctl --since` made the call fail on a stderr
+  sent to /dev/null and `grep -c` counted zero lines of nothing, so EVERY
+  per-receipt NVRM row in gx10-2's earlier receipts reads ABSENT, not zero;
+  the 0.174/h boot-wide rate and the P = 0.573 argument were gx10-1's own
+  `journalctl -k` reads and stand. The per-receipt NVRM row stays as the REPLAY ARM'S DETECTOR (the
   re-run rule) and is not evidence about the engine; the engine question is
   events per hour against the all-day base, per box, never pooled across
   boxes in different regimes (gx10-2: 73 all-time, none since 2026-09-25).
