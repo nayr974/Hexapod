@@ -669,6 +669,82 @@ nothing -- the where-a-wrong-reader-and-a-right-one-agree fault, which this repo
 has paid for in three fixtures already. **Any test 146 writes against a person
 key uses the non-matching label.**
 
+## From gx10-2's 142 Part 2, 2026-10-06 ~04:2xZ: a DEFECT in this brief's acceptance
+
+### THE IDLE PERIOD IS 814 s, NOT 300 — this brief had the same slip 142 did
+
+146's acceptance said "after the idle period" and derived that period from
+`FOCUS_FOLLOW_F` crossed from 1.0, i.e. `FOCUS_FOLLOW_CROSS_S = 300.0`. That
+derivation is right and the number is right, **but it is the wrong threshold for
+the thing the sequence test asserts.** Re-derived here from the constants:
+
+```
+FOCUS_HALF_LIFE_S                    = 407.07 s   (derived, rows.py)
+F crosses FOCUS_FOLLOW_F   0.60  at   300.0 s  =  5.00 min
+F at 360 s (142's "6 min")           = 0.5417   -> the TRAILING band
+F crosses FOCUS_TRAILING_F 0.25  at   814.1 s  = 13.57 min
+```
+**`render`'s trailing arm returns Follow, not Explore** ("follow, with a look
+aside every 6-12 s", design 3.1). So at six minutes of silence the head is still
+on him by design, and **explore arrives only when F crosses 0.25, at 814 s.**
+Brief 142's Part 2 sequence said "6 min of nothing: explore" and was wrong by the
+same slip; gx10-2 found both and its own Part 2 test drives four stages for it.
+
+**THE ACCEPTANCE IS AMENDED. State which you mean, because they differ by eight
+and a half minutes:**
+* **"Lets go of the ENGAGED openness" = 300 s.** The level leaves the high band;
+  the head is still following.
+* **"Looking around resumes" = 814 s.** The level crosses into silent and
+  `render` stops returning Follow at all.
+Ryan's words are *"only after periods of idle should it start looking around"* —
+**that is the second, so the sequence test waits 814 s**, derived as
+`FOCUS_HALF_LIFE_S * log2(1 / FOCUS_TRAILING_F)`, never typed. A test that waits
+300 s and expects explore **will find Follow and fail for the right reason** --
+or, worse, be "fixed" by loosening the assertion until it passes.
+
+### The sound input is RETIRED, not pending, and that is Ryan's to be told
+
+gx10-2 did not build RYAN-DECISIONS 43's third input ("hearing sound from a
+person") and the reason is this box's own census: `doa_deg` has **0 negatives in
+101,387 rows, min 0.0, max 180.0**, so the array returns a half-plane
+**MAGNITUDE**. Unsigned, "sound from the person's bearing" matches a person at
++30 deg to a sound at -30 deg and **raises the level of the person on the WRONG
+side, undetectably** -- in precisely the multi-person case the input exists to
+serve. In the one-person case it is degenerate: his look and his turns already pin
+the level. **So it is worth almost nothing where it is buildable and unbuildable
+where it is worth something**, and a raise on the wrong person is the one failure
+direction that is not self-correcting -- the head goes to somebody who did not
+speak and nothing in the row says why.
+
+`FOCUS_RAISED_REASONS` is asserted EQUAL at five names, so **the day item 5's
+measurement lands and somebody adds a `sound` reason, that test goes red and
+sends them to results 142 section 11.2.** That is the right pin.
+
+**And if item 5's left/right measurement comes back "the array genuinely has no
+sign", the honest shape is that this input is RETIRED, not pending** -- a thing
+Ryan asked for that cannot be built as asked, which he is owed plainly rather
+than left on a list forever. Say it to him in those words.
+
+### A float note for item 4's cap, with a correction to the form proposed
+
+gx10-2 flagged that `FOCUS_LOOK = FOCUS_FOLLOW_F / 3` summed three times can land
+one float step below the edge, and that at 0.6 it happens to land exactly on it --
+luck, which a change to the band edge would spend in silence. True, and the
+checkable form it proposed does **not** hold today. Verified here:
+```
+FOCUS_LOOK            = 0.6 / 3 = 0.19999999999999998
+summed three times              = 0.6   (== 0.6 True, >= 0.6 True)
+multiplied by three             = 0.6   (strictly > 0.6 FALSE)
+```
+So `FOCUS_LOOK * FOCUS_LOOK_REACHES > FOCUS_FOLLOW_F` **strictly** is False on
+today's constants and would go red the moment it was written. The honest form is
+`>=` with the zero margin stated as zero, or `FOCUS_LOOK` redefined so a margin
+exists. **For item 4 the rule it points at still stands and is the part to
+carry: a threshold reached by repeated ADDITION needs an epsilon argument; one
+reached by MULTIPLICATION does not.** `max(SLEW_DEG_PER_S, ORIENT_SLEW_DEG_PER_S)
+* HEADROOM` is a multiply and is safe; **a budget accumulated per frame would
+not be**, and 145 item 1's start-rate counter is exactly such an accumulation.
+
 ## Not in scope
 
 * **Wiring `glance_aside_period_s`.** Named, budgeted against, left unwired —
