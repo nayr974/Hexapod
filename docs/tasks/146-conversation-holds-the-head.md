@@ -725,7 +725,7 @@ sign", the honest shape is that this input is RETIRED, not pending** -- a thing
 Ryan asked for that cannot be built as asked, which he is owed plainly rather
 than left on a list forever. Say it to him in those words.
 
-### A float note for item 4's cap, with a correction to the form proposed
+### A float note for item 4's cap — and MY CORRECTION RETRACTED
 
 gx10-2 flagged that `FOCUS_LOOK = FOCUS_FOLLOW_F / 3` summed three times can land
 one float step below the edge, and that at 0.6 it happens to land exactly on it --
@@ -736,10 +736,34 @@ FOCUS_LOOK            = 0.6 / 3 = 0.19999999999999998
 summed three times              = 0.6   (== 0.6 True, >= 0.6 True)
 multiplied by three             = 0.6   (strictly > 0.6 FALSE)
 ```
-So `FOCUS_LOOK * FOCUS_LOOK_REACHES > FOCUS_FOLLOW_F` **strictly** is False on
-today's constants and would go red the moment it was written. The honest form is
-`>=` with the zero margin stated as zero, or `FOCUS_LOOK` redefined so a margin
-exists. **For item 4 the rule it points at still stands and is the part to
+**RETRACTED 2026-10-06 ~04:4xZ. The strict form is TRUE on gx10-2's tree and my
+check was of the wrong value.** I tested `0.6 / 3`, which is the value gx10-2 had
+quoted as the FAULT; the value it SHIPPED is `FOCUS_FOLLOW_F / 3 + 8 *
+sys.float_info.epsilon`. Its read, from `c2592d83` in one call:
+```
+FOCUS_LOOK          = 0.20000000000000176
+FOCUS_LOOK_REACHES  = 3
+multiplied by three = 0.6000000000000053   strictly > 0.6  -> True
+one look < FOCUS_TRAILING_F (0.25)                         -> True
+the epsilon         = 1.7763568394002505e-15
+```
+and `tests/rules/test_social_focus_inputs.py::test_THE_AMOUNTS_ARE_DERIVED_FROM_THE_BANDS_not_chosen`
+carries that strict assertion and passes. The epsilon and the assertion are in
+the same commit, so the margin existed before anything asserted it.
+
+**CARRIED AS GX10-2'S READING, NOT VERIFIED HERE:** `c2592d83` is held for its own
+receipt and is not on origin, so this box cannot read the constant. **Whoever
+lands 146 re-derives it from the file once that commit is on origin** — the
+arithmetic above is quoted, not reproduced.
+
+**The coordination lesson is the part to keep, and it is general: A DESCRIBED
+CHANGE IS NOT A READABLE ONE.** gx10-2 sent a constant's *form* mid-receipt while
+the commit holding it was unpushed, so the only value I could check was the one
+its own message had quoted as the problem — and re-deriving rather than accepting,
+which is what the rules ask, landed squarely on that number. The fix is the
+sender's: when a constant's form crosses between boxes mid-receipt it carries the
+VALUE and the assertion's own result beside it. Neither re-derivation nor trust
+would have helped here; only the value would. **For item 4 the rule it points at still stands and is the part to
 carry: a threshold reached by repeated ADDITION needs an epsilon argument; one
 reached by MULTIPLICATION does not.** `max(SLEW_DEG_PER_S, ORIENT_SLEW_DEG_PER_S)
 * HEADROOM` is a multiply and is safe; **a budget accumulated per frame would
