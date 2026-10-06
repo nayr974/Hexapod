@@ -599,6 +599,13 @@ def status(
     carry two keys more: `sends_attempted` and `sends_acknowledged`. Those
     two are the field's whole purpose -- a healthy send rate over a robot
     that does not move is what the code this body lifted cannot report.
+
+    `motion_detail.head_speed` is the head-speed budget's refusals, optional
+    inside that object since 2026-10-06 (task 145, CHANGE-LOG). Nothing is
+    added here for it: `motion_detail` is passed through as the producer
+    built it, and the four REQUIRED keys are unchanged -- a budget is not
+    required of a body, and `head_speed` is absent rather than zeroed when
+    there is none, for `camera_detail`'s reason.
     """
     for name, value in (("camera", camera), ("audio", audio), ("motion", motion)):
         if value not in FAULT_STATES:

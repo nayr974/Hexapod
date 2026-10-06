@@ -2,6 +2,31 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.8 (task 145, 2026-10-06) -- THE HEAD'S ANGULAR SPEED IS BOUNDED AT THE BODY.
+
+  Ryan, 2026-10-06 01:3xZ: "why would the head movement and speed not be
+  throttled?" It was. The throttle lived entirely in the ASKER -- the brain's
+  `gaze_policy.slew()` is the system's only angular-velocity bound and it
+  computes from the slew's own internal idea of where the head is, which a
+  policy entry had been teleporting to the last face bearing. So the slew was
+  not bypassed, it was lied to about its origin, and the teleport went on the
+  wire undamped: 91.2 deg/s measured against a declared 35.0 (results 144).
+  Nothing downstream caught it, because the body's `rate_limit` of 8.0 rad/s
+  (458 deg/s) is never reached by a spring that peaks at `A*omega/e` on a head
+  whose soft clamp is +-91.67 deg.
+
+  `motion/budget.py` is the backstop: a cap of
+  `max(SLEW_DEG_PER_S, ORIENT_SLEW_DEG_PER_S) * HEADROOM` (61.25 deg/s at
+  HEADROOM 1.75), applied in `integrator.step` -- the one place in this
+  package that assigns a channel's velocity, which is what makes "regardless
+  of writer" a true statement. It is a DISTINCT bound beside `rate_limit`,
+  which is untouched, and it does NOT replace the brain-side slew. Its
+  refusals are counters on `status.motion_detail.head_speed` (contract 3.10,
+  CHANGE-LOG 2026-10-06), magnitudes and reasons only -- a person's bearing
+  is their position. Two finite one-shot gestures hold a counted lease,
+  because both are faster than any legal headroom and capping them would
+  delete them rather than slow them.
+
 0.8.7 (task 134, 2026-10-02) -- THREE OF RYAN'S RULINGS, each measured first:
 
   * SILENT AND STILL AT REST. `BreathingVoice` moved from `REST_EXEMPT` to
@@ -23,4 +48,4 @@ REWRITE-PLAN.md section 4.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.7"
+__version__ = "0.8.8"

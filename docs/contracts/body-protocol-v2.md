@@ -217,6 +217,36 @@ schema, its conformance test in both directions, and this line.
   measurement, plus the edges**; the number to change if the camera path ever
   gets faster is `PERCEPTION_PULL_HZ`, and it changes with a measurement.
 
+* **2026-10-06 — `status.motion_detail.head_speed` added (optional, section
+  3.10).** Task 145, out of the 2026-10-06 head-motion incident (results
+  144). The robot's head made large fast movements at random; Ryan asked
+  **"why would the head movement and speed not be throttled?"** and the
+  answer was that **every limiter in the head path lived in the asker**. The
+  brain's `gaze_policy.slew()` is the system's only angular-velocity bound,
+  it computes from the slew's own internal idea of where the head is, and a
+  policy entry teleported that idea to the last face bearing — so the slew
+  was not bypassed, it was lied to about its origin, and the teleport itself
+  went on the wire undamped: **91.2 deg/s measured against a declared 35.0**.
+  Nothing downstream caught it, because the body's only velocity bound is the
+  per-channel `rate_limit` (8.0 rad/s = 458 deg/s on head.yaw) and on a step
+  target the speed is the SPRING's: a critically damped step peaks at
+  `A·ω/e` with ω ≈ 7.4 rad/s, so 458 deg/s is first reached at ~167° of
+  amplitude while the body's own soft clamp is ±91.67° and the largest move
+  ever measured was 92°. The body now carries a **head-speed budget**, a
+  distinct bound beside `rate_limit` applied at the one place in the body
+  package that assigns a channel's velocity — which is what makes
+  "regardless of writer" true rather than hoped for. `head_speed` is what
+  that budget refused: the cap in force, the headroom it was derived with,
+  the counts, and the last refusal's words. **Absent entirely** on a body
+  with no budget, for `camera_detail`'s reason. **Magnitudes and reasons
+  only, and that is a privacy rule:** a person's bearing is their position,
+  `gaze_policy.describe()` already refuses one in its own row because "a
+  second copy in the ledger is a second place to wipe", and no commanded
+  goal, channel position, target or origin appears in this object. `motion`
+  keeps its meaning exactly and a bound cap is **not** a fault — a budget
+  that is refusing is a budget that is working, and `fault` would make it
+  indistinguishable from a dead tick.
+
 * **2026-09-14 — `status.motion_detail` added (optional, section 3.10).**
   Task 38 Part D.1. The body gained the motion system — the integrator, the
   force bus, the channels, the voices and the emotion specs, lifted from the
@@ -712,6 +742,65 @@ Four rules, each of which is a test:
    raises. `acknowledged` means the SDK call returned — it is not a claim
    that a servo moved, and it is spelled `acknowledged` for that reason.
 4. **A reader never derives health from it.** `motion` says the state.
+
+**`motion_detail.head_speed`, optional, added 2026-10-06 (see CHANGE-LOG).**
+
+```json
+{"type": "status", "…": "…", "motion": "ok",
+ "motion_detail": {"faults": 0, "last_fault": null,
+                   "sends_attempted": 1841, "sends_acknowledged": 1841,
+                   "head_speed": {"cap_deg_per_s": 61.25, "headroom": 1.75,
+                                  "moving_ticks": 20418, "clamped_ticks": 311,
+                                  "clamped_moves": 23, "leased_ticks": 147,
+                                  "peak_refused_deg_per_s": 106.7,
+                                  "last_reason": "head.yaw 106.7 deg/s over the 61.25 deg/s cap"}}}
+```
+
+The frame above is the 2026-10-06 incident as this field would have reported
+it: twenty-three refused episodes, the robot's head never once above 61.25
+deg/s, and `peak_refused` at **106.7** rather than the 144.4 the unbounded
+trajectory reaches — because the cap acts on every tick, so the velocity
+never accumulates to its unbounded peak. The same event is 144.4 deg/s
+(instantaneous, unbounded), 106.7 (the single-tick offer against a holding
+cap) and 91.2 (the ledger's amplitude over `held_s`) in three honest
+instruments.
+
+Five rules, each of which is a test:
+
+1. **The cap is DERIVED and the product is never typed.** It is
+   `max(SLEW_DEG_PER_S, ORIENT_SLEW_DEG_PER_S) * HEADROOM` in code, with the
+   brain's two declared slews (17.5 and 35.0 deg/s) spelled again on the body
+   side under the `MOTION_DETAIL_REQUIRED` discipline — the body does not
+   import the brain, and a conformance test asserts the two spellings equal.
+   Both slews moved inside four days (2026-10-02 and 2026-10-05); a cap typed
+   as its own product would not have followed them.
+2. **The headroom's interval has three measured bounds and all three are
+   pinned.** `H ≥ 1.0`, or the cap refuses the orients the design intends
+   (60° in 1.71 s inside a 3.0 s `ORIENT_TTL_S`); `H ≥ 1.574`, the fastest
+   continuous-target path measured at the body (the `curious` emotion spec's
+   yaw pull, 55.10 deg/s); `H < 2.606`, at or above which the cap passes the
+   incident as the ledger measured it (91.2 / 35.0) and does nothing. A
+   single-value pin goes green on a number nobody can re-derive.
+3. **`peak_refused_deg_per_s` is an INSTANTANEOUS velocity, it is not the
+   unbounded peak, and results 144's deg/s figures are AVERAGES.** The ledger's number is a move's amplitude
+   over its `held_s` from the `body.pose` completion row; this one is the
+   post-integration velocity on a single tick, about 1.58× larger on a
+   critically damped step. The same event reads 144.4 here and 91.2 there.
+   Pinning the ledger-derived ceiling (2.606) AND the instantaneous one
+   (4.125) is deliberate: the ledger's is tighter and therefore binding, and
+   a reader who re-derives the bound either way must not get two intervals
+   and no warning.
+4. **`leased_ticks` is not a hole hidden; it is a hole counted.** Two of the
+   body's own one-shot gestures are faster than any legal headroom — the 40°
+   glance at 125.75 deg/s and the `confused` head-shake at 335.43 deg/s, both
+   measured at the real integrator — and capping them would delete them
+   rather than slow them. They hold a lease for exactly the ticks they are
+   alive, and the lifted ticks are counted so a reader can tell "the cap
+   never bound" from "the cap was not in force". The residual that leaves is
+   a cap on move STARTS, which is brief 145 item 1 and is deferred with its
+   own arithmetic.
+5. **Magnitudes and reasons only.** No commanded goal, no channel position,
+   no target, no origin. A person's bearing is their position.
 
 ---
 

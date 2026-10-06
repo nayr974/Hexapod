@@ -74,6 +74,7 @@ import time
 from queue import Empty, Queue
 from typing import Any
 
+from .budget import HeadSpeedBudget
 from .bus import ForceBus
 from .channels import (
     CH_ANT_LEFT,
@@ -221,6 +222,16 @@ class MovementManager:
         # meaningful GC pressure from the hot path. integrator.step
         # calls bus.reset() internally when one is passed.
         self._bus = ForceBus(N_CHANNELS)
+        # TASK 145. The head's angular-speed budget: the one velocity bound
+        # no writer can reach, applied inside `step` at the only place in
+        # this package that assigns `Channel.v`. Constructed here and never
+        # optional on a real manager -- a cap that the robot can be built
+        # without is a cap that will be. There is deliberately NO env knob:
+        # the cap is derived from the two declared slews in code
+        # (`budget.py`), and a knob would be a second place for the value to
+        # live and a second thing to read before believing a measurement.
+        self._head_budget = HeadSpeedBudget()
+        self.health.attach_head_budget(self._head_budget)
         # Snapshot of channel positions at the last `set_target` call,
         # used by `_channels_quiet_since_last_send` to short-circuit
         # the `create_head_pose` matrix build (≈10–20 µs) when nothing
@@ -1158,7 +1169,8 @@ class MovementManager:
         # stop / crash, so a dead subprocess reads as 0.0 here.
         amp = self._sample_amplitude()
         self._wobble_voice.update_amplitude(amp, current_time)
-        step(self.channels, self.voices, current_time, dt, bus=self._bus)
+        step(self.channels, self.voices, current_time, dt, bus=self._bus,
+             budget=self._head_budget)
         self._prune_dead_voices(current_time)
         # Motion self-noise report (commit gate): while the body is moving
         # fast enough to be audible — a recent commanded gesture, or any

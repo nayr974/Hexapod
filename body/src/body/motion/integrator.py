@@ -11,7 +11,19 @@ A `step` is two passes over the voice list:
 
 After voice contributions, the integrator computes per-channel
 acceleration using adaptive critical damping, applies impulses, clamps
-velocity, integrates position, and reflects against soft limits.
+velocity, applies the head-speed budget, integrates position, and reflects
+against soft limits.
+
+THE BUDGET IS THE ONE BOUND NO WRITER CAN REACH (task 145, 2026-10-06).
+`budget` is a `HeadSpeedBudget` and this function is the ONLY place in
+`body/src/` that assigns `Channel.p` or `Channel.v`, which is what makes
+"regardless of writer" a true statement rather than a hope. It is a
+DISTINCT bound beside `rate_limit`, not a retune of it: `rate_limit` is the
+SDK daemon's clamp mirrored so the daemon's own clamp is not visible as a
+ratchet, and at 8.0 rad/s on head.yaw it never binds (`budget.py` carries
+the arithmetic). Default `None` leaves this function exactly as it was, so
+every test that drives the springs directly is unchanged; the manager
+always constructs one, so the robot is always budgeted.
 
 See §4.3 of docs/motor-control-rewrite.md for the full derivation,
 especially the adaptive damping rationale (fixed damping goes
@@ -23,6 +35,7 @@ from __future__ import annotations
 import math
 from typing import Optional, Protocol, runtime_checkable
 
+from .budget import HeadSpeedBudget
 from .bus import ForceBus
 from .channels import Channel
 
@@ -60,6 +73,7 @@ def step(
     t: float,
     dt: float,
     bus: Optional[ForceBus] = None,
+    budget: Optional[HeadSpeedBudget] = None,
 ) -> None:
     """Advance the spring-mass-damper system by `dt` seconds.
 
@@ -71,6 +85,10 @@ def step(
     across ticks to avoid per-tick list allocation. When None, a fresh
     one is constructed — convenient for tests but ~5–10 µs slower per
     tick.
+
+    `budget` is the head-speed budget (task 145). When None there is no
+    angular-speed cap and the only velocity bound is each channel's own
+    `rate_limit`, which is this body's behaviour up to 2026-10-06.
     """
     # Stability guard. Explicit Euler can blow up if dt is unexpectedly
     # large (dropped frame, paused thread). Clamping here is safer than
@@ -100,11 +118,22 @@ def step(
         suppress_fn(t, suppression)
 
     # ---- Pass 2: contributions ---------------------------------------
+    # A voice's `speed_cap_lease` names the channel indices on which the
+    # head-speed budget does not apply while that voice is ALIVE. Collected
+    # here rather than asked for later so the lease covers exactly the ticks
+    # the gesture runs for, and so a leased voice that dies mid-gesture takes
+    # its lease with it on the same tick. Only finite, self-terminating
+    # gestures with a fixed amplitude hold one -- `budget.py` says which, and
+    # why `DirectedTurnVoice` does not.
+    leases: set[int] = set()
     for v in voices:
         if not v.is_alive(t):
             continue
         my_factor = suppression.get(v.name, 1.0)
         v.contribute(t, dt, bus, my_factor)
+        lease = getattr(v, "speed_cap_lease", ())
+        if lease:
+            leases.update(lease)
 
     # ---- Defensive guardrails ----------------------------------------
     # A buggy voice contributing weight=1e9 or mass_mul=0 would otherwise
@@ -161,6 +190,14 @@ def step(
             ch.v = ch.rate_limit
         elif ch.v < -ch.rate_limit:
             ch.v = -ch.rate_limit
+
+        # The head-speed budget, AFTER the rate limit and BEFORE the position
+        # integration -- so the bounded value is the one that moves the head,
+        # not a number reported beside one that did. `rate_limit` above is
+        # untouched: these are two bounds with two meanings, and the counter
+        # distinguishes them because only this one can be refused.
+        if budget is not None:
+            ch.v = budget.apply(i, ch.v, leased=i in leases)
 
         ch.p += ch.v * dt
 

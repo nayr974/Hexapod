@@ -496,6 +496,96 @@ def test_producer_status_motion_detail_refuses_an_object_with_no_send_counts() -
             bf.status(app_version="0.1.0", uptime_s=1.0, motion_detail=bad)
 
 
+HEAD_SPEED = {
+    "cap_deg_per_s": 61.25,
+    "headroom": 1.75,
+    "moving_ticks": 20418,
+    "clamped_ticks": 311,
+    "clamped_moves": 23,
+    "leased_ticks": 147,
+    "peak_refused_deg_per_s": 106.7,
+    "last_reason": "head.yaw 106.7 deg/s over the 61.25 deg/s cap",
+}
+
+
+def test_producer_status_head_speed_is_absent_not_zeroed_with_no_budget() -> None:
+    """3.10, CHANGE-LOG 2026-10-06: the absent case, which is the one a body
+    with no motion system ships.
+
+    `head_speed` is optional INSIDE an optional object, so its absent case
+    has two spellings and both are asserted: no `motion_detail` at all, and a
+    `motion_detail` that carries the four required keys and no budget. A zero
+    refusal count from a body with no budget would read as "looked, found
+    nothing wrong", which is `camera_detail`'s rule one field down.
+    """
+    bare = check(bf.status(app_version="0.1.0", uptime_s=1.0, ts=TS), direction="in")
+    assert "motion_detail" not in bare
+    nobudget = check(
+        bf.status(app_version="0.1.0", uptime_s=1.0, motion="ok", ts=TS,
+                  motion_detail={"faults": 0, "last_fault": None,
+                                 "sends_attempted": 9, "sends_acknowledged": 9}),
+        direction="in",
+    )
+    assert "head_speed" not in nobudget["motion_detail"]
+
+
+def test_producer_status_head_speed_carries_the_refusals_and_motion_stays_ok() -> None:
+    """3.10, CHANGE-LOG 2026-10-06: the frame the 2026-10-06 incident would
+    have produced, and the rule that a bound cap is NOT a fault.
+
+    Ryan asked "why would the head movement and speed not be throttled?" and
+    the answer was that every limiter lived in the asker. This object is what
+    the body-side bound says when it refuses: twenty-three episodes, a peak
+    of 106.7 deg/s refused (the single-tick offer against a holding cap; the
+    unbounded trajectory peaks at 144.4), and `motion` still `ok` -- a budget
+    that is refusing is a budget that is working, and `fault` would make it
+    indistinguishable from a dead tick.
+    """
+    detail = {**MOTION_DETAIL, "head_speed": HEAD_SPEED}
+    frame = check(
+        bf.status(app_version="0.1.0", uptime_s=412.6, motion="ok", ts=TS,
+                  motion_detail=detail),
+        direction="in",
+    )
+    assert frame["motion"] == "ok"
+    hs = frame["motion_detail"]["head_speed"]
+    assert hs["clamped_moves"] == 23
+    assert hs["peak_refused_deg_per_s"] == 106.7
+    assert hs["last_reason"].startswith("head.yaw ")
+    # The denominator is on the wire beside the count. A `clamped_ticks` with
+    # no `moving_ticks` is a count with no scale.
+    assert hs["clamped_ticks"] <= hs["moving_ticks"]
+
+
+def test_the_head_speed_counters_carry_no_bearing() -> None:
+    """3.10, CHANGE-LOG 2026-10-06, and this is a PRIVACY test.
+
+    `gaze_policy.describe()` refuses a person's bearing in its own row
+    because "a second copy in the ledger is a second place to wipe", and a
+    person's bearing is their position. So this object's keys are magnitudes
+    and reasons, and the test is written against the SCHEMA's property list
+    rather than against the fixture -- a fixture cannot fail when a future
+    key is added, and the whole risk here is a future key.
+    """
+    allowed = set(DEFS["motion_detail"]["properties"]["head_speed"]["properties"])
+    forbidden = {
+        "yaw", "yaw_deg", "target", "target_yaw", "goal", "goal_yaw", "origin",
+        "commanded_yaw", "last_face_yaw", "bearing", "position", "p", "doa_deg",
+        "pose", "head_yaw", "who", "person",
+    }
+    assert not (allowed & forbidden), f"a bearing reached the budget object: {allowed & forbidden}"
+    # And the words themselves must not carry one: the reason the body writes
+    # is a speed against a cap, with a channel NAME and no number that is a
+    # place. Asserted on the real writer, not on the fixture.
+    from body.motion.budget import HeadSpeedBudget
+    from body.motion.channels import CH_HEAD_YAW
+    budget = HeadSpeedBudget()
+    budget.apply(CH_HEAD_YAW, 9.0)
+    assert budget.last_reason is not None
+    assert "deg/s" in budget.last_reason and "cap" in budget.last_reason
+    assert set(HEAD_SPEED) <= allowed
+
+
 def test_the_motion_detail_required_keys_are_one_list_in_three_places() -> None:
     """A reader and a writer share the key as one constant, never two strings."""
     assert bf.MOTION_DETAIL_REQUIRED == v2.MOTION_DETAIL_REQUIRED
@@ -815,6 +905,51 @@ def test_consumer_status_camera_detail_present_reaches_the_brain_intact() -> Non
     assert parsed.data["camera_detail"]["faults"] == 2
     assert parsed.data["camera_detail"]["last_fault"].startswith("jpeg_sink: ")
     assert parsed.data["camera_detail"]["branches"]["jpeg_sink"]["stalled"] is True
+
+
+def test_consumer_status_head_speed_reaches_the_brain_intact_or_is_absent() -> None:
+    """3.10, CHANGE-LOG 2026-10-06, the consumer's half, in both states.
+
+    The effect asserted is that the brain can tell "this body has no head
+    budget" from "this body's budget has refused nothing": the key missing
+    and the key present with zeros are different readings and must stay
+    different. And health still comes from `motion` -- nothing about the
+    budget is derived here.
+    """
+    nobudget = v2.parse(
+        bf.status(app_version="0.1.0", uptime_s=1.0, motion="ok",
+                  motion_detail={"faults": 0, "last_fault": None,
+                                 "sends_attempted": 9, "sends_acknowledged": 9})
+    )
+    assert nobudget is not None
+    assert "head_speed" not in nobudget.data["motion_detail"]
+
+    parsed = v2.parse(
+        bf.status(app_version="0.1.0", uptime_s=1.0, motion="ok",
+                  motion_detail={**MOTION_DETAIL, "head_speed": HEAD_SPEED})
+    )
+    assert parsed is not None
+    assert parsed.data["motion_detail"]["head_speed"] == HEAD_SPEED
+    # The health flag is unchanged by a cap that is refusing.
+    assert parsed.data["motion"] == "ok"
+
+
+def test_consumer_status_a_malformed_motion_detail_drops_head_speed_too() -> None:
+    """3.10: malformed reads as None, never as zero -- including the budget.
+
+    `_motion_detail` returns None for an object missing a required key, and
+    that must take `head_speed` with it. A brain that kept a budget object
+    out of a frame it had otherwise rejected would be reading one half of a
+    message it had decided not to trust.
+    """
+    raw = bf.status(app_version="0.1.0", uptime_s=1.0, motion="ok",
+                    motion_detail={**MOTION_DETAIL, "head_speed": HEAD_SPEED})
+    # Seen to pass first, so the assertion below is known to be about the
+    # removed key and not about the fixture.
+    assert v2.parse(raw).data["motion_detail"]["head_speed"] == HEAD_SPEED
+    raw["motion_detail"] = {k: v for k, v in raw["motion_detail"].items()
+                            if k != "sends_acknowledged"}
+    assert v2.parse(raw).data["motion_detail"] is None
 
 
 def test_consumer_status_motion_detail_absent_reads_as_none_not_as_zero() -> None:

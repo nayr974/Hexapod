@@ -1065,6 +1065,15 @@ def _motion_detail(value: Any) -> dict[str, Any] | None:
     for key in (
         "poses_committed", "ticks", "tick_hz", "send_hz",
         "slow_sends", "max_send_ms", "stalled", "rt", "dead",
+        # CHANGE-LOG 2026-10-06, task 145: the head's angular-speed budget.
+        # Optional, and ABSENT rather than zeroed on a body with no budget
+        # -- a zero refusal count would read as "looked, found nothing
+        # wrong". Magnitudes and reasons only: no commanded goal and no
+        # bearing, for the reason `gaze_policy.describe()`'s docstring
+        # gives ("a second copy in the ledger is a second place to wipe").
+        # Passed through unvalidated like its six neighbours above: `motion`
+        # is the health flag and a reader derives nothing from this object.
+        "head_speed",
     ):
         if key in value:
             out[key] = value[key]

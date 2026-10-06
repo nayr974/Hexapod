@@ -153,6 +153,14 @@ class MotionHealth:
         #: log." `None` until `start()` has tried.
         self.rt: str | None = None
 
+        #: TASK 145's head-speed budget, attached by the manager that owns
+        #: it. `None` on a `MotionHealth` with no manager, and then the
+        #: `head_speed` key is ABSENT from `detail()` rather than present
+        #: with zeros -- `camera_detail`'s rule, which this file already
+        #: keeps for `rt` and `dead`: a zero refusal count from a body with
+        #: no budget would read as "looked, found nothing wrong".
+        self.head_budget = None
+
         #: A motion system that cannot come back on its own. Nothing sets this
         #: today -- the tick thread has no known unrecoverable state -- and it
         #: is here because `camera_detail.dead` is the precedent and an absent
@@ -307,6 +315,16 @@ class MotionHealth:
                 return "unknown" if waited < self.grace_s else "fault"
             return "ok"
 
+    def attach_head_budget(self, budget) -> None:
+        """Give this surface the manager's head-speed budget (task 145).
+
+        A reference, not a copy: the budget's counters rise on the tick
+        thread and `detail()` is called on the HTTP thread, so a copy taken
+        at attach time would report the state at construction for ever --
+        the shape of instrument fault my own notes name six times over.
+        """
+        self.head_budget = budget
+
     def detail(self) -> dict[str, object]:
         """The `status.motion_detail` object, contract 3.10.
 
@@ -333,6 +351,13 @@ class MotionHealth:
                 "max_send_ms": round(self.max_send_ms, 1),
                 "stalled": {"tick": self.tick_stalled, "send": self.send_stalled},
             }
+            budget = self.head_budget
+            if budget is not None:
+                # Magnitudes and reasons only. The budget's own docstring
+                # carries the privacy rule this obeys: a person's bearing is
+                # their position, and no commanded goal, channel position,
+                # target or origin goes on this surface.
+                out["head_speed"] = budget.detail()
             if self.rt is not None:
                 out["rt"] = self.rt
             if self.dead is not None:

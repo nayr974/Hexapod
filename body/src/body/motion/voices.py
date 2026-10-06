@@ -300,6 +300,18 @@ class ConfusedShakeVoice:
 
     name = "ConfusedShakeVoice"
 
+    #: TASK 145. head.yaw is exempt from the head-speed budget while this
+    #: voice is alive. MEASURED 2026-10-06 at the real integrator, 47 Hz:
+    #: this gesture peaks at **335.43 deg/s**, 5.5x above the top of the
+    #: entire interval the budget's headroom may legally sit in. Capping it
+    #: would not slow the shake, it would delete it -- a 1.8 Hz +-20 deg
+    #: shake needs ~230 deg/s to exist at all. The lease is a checkable
+    #: property and not a trusted writer: this is a finite, self-terminating
+    #: gesture (TOTAL_S = 1.11 s, phased off `t_start`, no half-life, no
+    #: tail) whose amplitude the wire cannot name. `budget.py` carries the
+    #: residual this leaves -- a start-rate cap, which is brief 145 item 1.
+    speed_cap_lease = (CH_HEAD_YAW,)
+
     # --- Yaw "no" shake ------------------------------------------------
     # Exactly N_CYCLES full cycles: TOTAL_S works out to 1.11 s and the
     # yaw lands back at sin(2π·2.0) = 0, i.e. dead center. 1.8 Hz sits
@@ -836,6 +848,15 @@ class LookVoice:
     """
 
     name = "LookVoice"
+
+    #: TASK 145. head.yaw is exempt from the head-speed budget while this
+    #: voice is alive. MEASURED 2026-10-06 at the real integrator, 47 Hz:
+    #: `LookVoice("left")` peaks at **125.75 deg/s**, 2.1x above the top of
+    #: the interval the budget's headroom may legally sit in, so no headroom
+    #: leaves this glance as it is. Finite (TOTAL_S = 1.4 s) and its
+    #: amplitude is a fixed 40 deg from `_LOOK_DELTAS`: `[LOOK:left]` picks
+    #: one of five directions and cannot pick a bearing.
+    speed_cap_lease = (CH_HEAD_YAW,)
 
     RAMP_UP_S = 0.1
     HOLD_S = 0.8           # v2: longer hold so the user sees the look land
@@ -1510,6 +1531,19 @@ class DirectedTurnVoice:
     """
 
     name = "DirectedTurnVoice"
+
+    #: TASK 145, AND THE ABSENCE IS THE DECISION. This voice holds NO
+    #: `speed_cap_lease` although it is the fastest thing in the system --
+    #: measured 2026-10-06 at the real integrator, 173.42 deg/s for a 60 deg
+    #: turn over a 0.5 s ramp and 265.90 deg/s for 92 deg. Three reasons, and
+    #: they are the opposite of LookVoice's: its amplitude IS a bearing the
+    #: WIRE names (`look_at` with `kind != "person"` -> `look_yaw_with_hold`);
+    #: the DoA input behind that path has an open sign question (brief 145
+    #: item 5c -- `doa_deg` has 0 negatives in 101,387 rows) and rose 35-fold
+    #: in the fifteen minutes before 2026-10-06's disarm; and it is therefore
+    #: exactly the storming writer the budget exists for. So it is CAPPED,
+    #: and that is a real behaviour change on a path that has never turned a
+    #: real head from this package (`motion/consumer.py:62`).
 
     PEAK_WEIGHT = 4.0
     BODY_FRACTION = 0.2     # body rotates 20% of the head yaw
