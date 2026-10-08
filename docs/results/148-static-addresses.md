@@ -1,4 +1,9 @@
-# Results 148: static addresses — gx10-1's part, PREPARED NOT RUN
+# Results 148: static addresses — gx10-1's part, RUN AND VERIFIED (the Pi still pending)
+
+> **PAIRED FILE:** gx10-2's half is `docs/results/148-lan-static-address.md`, written
+> independently under a different name. Two files, one task. **This name is the
+> canonical one** — `docs/tasks/148-static-addresses.md:5` names it — and gx10-2's
+> own CLAUDE.md rule (landed at `cdd1bfab`) makes the brief's name canonical.
 
 **Box:** gx10-1. **Written:** 2026-10-08 ~03:1xZ by gx10-1's session.
 **Brief:** task 148. **Ryan, 2026-10-08, verbatim:** *"static seems like the way
@@ -168,3 +173,87 @@ is ready the moment it says it has run the command.
 147 Part B's tracked-tree sweep (the dead address still in `quiet_gate`'s
 defaults, `speech-arm.sh`, four source files and six tests) — that is 147's
 record and comes after this, by the brief's own order.
+
+---
+
+## 7. STEP 2 RUN BY RYAN, VERIFIED 2026-10-08 05:0xZ — OPEN
+
+Ryan ran §3's two commands in a terminal on the box (a worker cannot: no sudo, and
+the `!` prefix cannot carry it either). Verification below, run without sudo.
+
+### 7.1 The address is static, and the check reads the IPv4 line only
+
+```
+ip -o addr show wlP9s9 | grep 'inet 10\.0\.0\.44/24' | grep -c dynamic   -> 0   PASS
+ip -o addr show wlP9s9 | grep -c dynamic                                 -> 2   PASS (was 3)
+ip -o addr show wlP9s9 | grep -c 'inet 10\.0\.0\.44/24'                  -> 1   PASS
+```
+
+The IPv4 line now carries `noprefixroute` and `valid_lft forever`. The bare count
+fell 3 -> 2 exactly as §3.1 predicted: the two IPv6 SLAAC addresses keep `dynamic`
+and are meant to. **Read after the change, a bare "must be 0" would have reported a
+failure on a perfectly good change** — which is why that note is in §3.1.
+
+NetworkManager stores: `manual` / `10.0.0.44/24` / gw `10.0.0.1` / dns `10.0.0.1`.
+Default route: `default via 10.0.0.1 dev wlP9s9 proto static metric 600` — `proto
+static`, not `dhcp`. Resolver: current DNS 10.0.0.1 (two ISP IPv6 resolvers remain
+listed behind it, from RA — not a fault, and not in scope here).
+
+### 7.2 Nothing downstream moved
+
+| check | before | after | verdict |
+|---|---|---|---|
+| head link `enP7s7` 192.168.88.1/24 | present | present | untouched |
+| `ping 10.0.0.45` min/avg/max/mdev ms | 1.592/2.114/2.824/0.421, 0% loss | 1.520/2.440/3.177/0.521, 0% loss | within mdev; no regression |
+| STT `http://10.0.0.45:18801/health` | — | **200** | up |
+| TTS `http://10.0.0.45:8013/health` | — | **200** | up |
+| Tier B `http://10.0.0.45:8004/health` | — | **200** | up |
+| brain `brain.service` / `/health` | active / 200 | active / 200 | no restart needed |
+| camera, two fetches 2 s apart | — | 200 173,681 B then 200 173,647 B, **different sha256** | pipeline live |
+
+The brain binds `10.0.0.44:18792` (and 127.0.0.1 + 192.168.88.1) on pid 95972 — the
+address it was already bound to, so pinning it required no restart. brain.log since
+the 03:00:09Z restart: 12,631 stamped lines, **0 ERROR, 0 CRITICAL, 1 WARNING**;
+0 lines naming the dead `192.168.200.` address and 0 ConnectError/Timeout/refused.
+
+### 7.3 FOUR INSTRUMENT FAULTS OF MINE IN THE VERIFYING RUN ITSELF
+
+All four were caught in the same run and none reached a verdict, but each would
+have produced a false report, and three are repeats of named families.
+
+1. **The camera "frozen".** I fetched `http://10.0.0.43:8765/frame` and got the same
+   sha256 twice -> "SAME, investigate". The hash was `e3b0c442…`, **the sha256 of the
+   empty string**, and every path on that host:port returned `000 0 bytes`. The camera
+   is **not bound on the LAN address at all** — it is served on the head link,
+   `http://192.168.88.2:8765/camera/latest.jpg`, which `perception/src/perception/
+   ingest_head.py:154` and `PERCEPTION_CAMERA_URL` both state. On the right URL it
+   returns two different frames. *A hash comparison with no byte count cannot tell
+   "frozen" from "I asked the wrong host" — and the empty-input hash is the signature.*
+2. **"brain unit: inactive" beside a 200 on its own port.** The unit is
+   `brain.service`; `hexapod-brain.service` does not exist, and `is-active` on a
+   nonexistent unit prints `inactive`. *A name I supplied, reported as a state of the
+   system.* Resolved by asking who holds the socket: `ss -ltnp` -> pid 95972.
+3. **"1,869,875 log lines in the last 10 minutes."** `awk '$0>=c'` compares the whole
+   line as a string, so it matched most of a 533 MB file. The **fourth** appearance of
+   this family (`datetime('now','-15 minutes')` vs ISO-`T` was the first three).
+4. **Then the corrected bound returned zero for every hour** — which I nearly read as
+   "nothing logged". The stamps are `2026-10-08 05:06:15,495`: **a space, not `T`**, and
+   a comma for millis. Only 2.37M of 7.95M lines start with a stamp at all
+   (continuations). *Read the format off the file before bounding on it.*
+
+### 7.4 Two things this run found that are not part of 148
+
+- **brain.log has never rotated**: 533 MB, first stamp `2026-09-06 04:53`, 32 days;
+  perception.log 251 MB. `$HOME` is at **96% used, 37 G free**. Not urgent, not in
+  scope, and logrotate for these two is worth its own item.
+- **§3.2's second risk is still open.** 10.0.0.44 came out of the router's DHCP pool.
+  `nmcli` pinning it on the host does not stop the router leasing it to another
+  device; the conflict would present as intermittent loss on the speech path. A
+  **reservation on the router** (or a pool exclusion) is the safer form of the same
+  decision and is Ryan's to make. Recorded, not actioned.
+
+### 7.5 Still pending
+
+Step 3, the Pi (§4) — unchanged, and its values must still be **read** from the Pi
+before anything is written. Its check is the camera on `192.168.88.2:8765/camera/
+latest.jpg`, two fetches, different sha256 — now also confirmed as the correct URL.
