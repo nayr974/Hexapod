@@ -2564,6 +2564,22 @@ other worker's box; a brief names the box it is for.
   had NO generator and NO verifier anywhere in the repo, so three of five
   were stale from 2026-09-24's lint commits and nothing said so; a pin with
   no verifier pins nothing, and a test that checks them is a named task.
+- A FAIL-OPEN PATH WRITES A ROW OR INCREMENTS A COUNTER A CENSUS CAN READ, never
+  only a line below ERROR: five instances across four subsystems by 2026-10-08
+  (`second_pass.transcribe` at `log.info`, a per-turn loss since the 03:00Z
+  restart; perception's gist making zero calls for two hours against a dead
+  Tier B with no error line; the 1 Hz sampler's dead `TIERB` reading as "no
+  metrics"; `sev.py`'s low-fire decline returning without a row; the engine's
+  `request_success_total{abort}` registered and never incremented). The common
+  shape is a degradation whose only symptom is an ABSENCE, which a log-level
+  count cannot see; so a restart step line that reads "0 ERROR in the first
+  minute" has not checked that the thing WORKS, and reads the first unit of
+  real work instead (the first voice turn's `stt_source` mark, the first gist
+  call's row) beside the counts (gx10-1 and gx10-2, task 147). And a local
+  interface reading (`valid_lft forever`, no `dynamic`) is what `ipv4.method
+  manual` produces by itself and corroborates NOTHING about a router
+  reservation; two boxes agreeing on it adds zero, the claim's support is
+  Ryan's word (results 148 section 2.2, c84e3eaf).
 - A SERVICE ADDRESS IN A CODE DEFAULT IS A SILENT FALLBACK TO A DEAD HOST: after
   the fabric was removed (2026-10-08) `brain/gateway_voice/config.py:146,220`
   still defaulted `second_pass_url` to `192.168.200.2:18804`, the key was absent

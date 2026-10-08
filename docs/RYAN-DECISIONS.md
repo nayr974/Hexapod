@@ -705,6 +705,10 @@ one run too early, by the brain box and by me.
 **Why it matters:** the head-aiming layer is off until the detector storm is understood and a motion budget exists; if that sound recurs nightly the robot would repeat last night's behaviour the moment the layer is re-armed without both fixes. Knowing the source also tells us whether the sound sensor's reading is right or sees a fixed noise (a fan, a TV, music, an appliance).
 **Ask:** if you know what was running in the room then, one line.
 
+### 48. Reserve 10.0.0.43 for the robot too (2026-10-08 06:09Z)
+**What:** the reservations you made cover .44 (gx10-1) and .45 (gx10-2). The robot's Pi is .43 and is not reserved. gx10-1 has stopped before making the Pi's address static (task 148 step 3) because pinning .43 on the Pi while the router can still lease .43 to another device recreates the exact exposure the reservations closed, on the one host whose loss takes the camera and the head with it. A conflict shows as intermittent loss, never as anything a box can read.
+**Ask:** reserve .43 for the Pi's MAC at the router (the router's client list shows it), or say you accept the pool risk on it; either answer unblocks the step.
+
 ## Answered
 
 ### 47. Disable the fabric adapters in software, and pin gx10-2's LAN address? (2026-10-08 02:42Z)
