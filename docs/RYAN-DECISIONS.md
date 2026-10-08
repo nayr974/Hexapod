@@ -708,6 +708,7 @@ one run too early, by the brain box and by me.
 ### 47. Disable the fabric adapters in software, and pin gx10-2's LAN address? (2026-10-08 02:42Z)
 **What:** you removed the fabric cable (2026-10-08) to save about 60 W idle across the two boxes; task 147 moves the inter-box traffic to the LAN. Two things remain yours: (a) whether the ConnectX adapters should be disabled in software (driver unbind or a persistent `ip link set down`), since a cabled-off adapter may still draw its idle power and the workers do not change driver or power settings without your word; (b) if gx10-2's LAN address is DHCP, pinning it at the router (or giving the boxes fixed addresses), since the brain's env will carry it and a lease change would silence the robot again.
 **Recommendation:** (a) yes, once 147 is live and the robot has taken a turn over the LAN, measured with the box's power reading before and after; (b) pin both boxes.
+**Update 2026-10-08 03:09Z:** gx10-2's LAN address is `10.0.0.45`, a DHCP LEASE with about 23 h left when read; the brain's three service URLs now carry it, so a lease change at the router silences the robot again with nothing saying why. (b) is now the urgent half: a reservation for gx10-2 (and gx10-1) at the router.
 
 ## Answered
 
