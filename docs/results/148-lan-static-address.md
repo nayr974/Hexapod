@@ -1,20 +1,34 @@
 # Results 148: the LAN address made static (gx10-2's half)
 
+> **PAIRED FILE:** gx10-1's half is `docs/results/148-static-addresses.md`, written
+> independently under a different name. Two files, one task; a reader of either
+> should know the other exists.
+
 **Box:** gx10-2. **Written:** 2026-10-08 by the gx10-2 session.
 **Brief:** task 148. **Ryan, 2026-10-08, verbatim:** "static seems like the way to go".
 
-> ## IT IS NOT DONE, AND THE REASON IS SUDO, NOT A JUDGEMENT
+> ## DONE 2026-10-08 ~04:49Z — BY THE `nmcli` ROUTE, RUN BY RYAN IN THIS SESSION
 >
-> **Every step of this task needs root and this worker has none** ("no sudo by a
-> worker"; `/etc/netplan/*` is `0600 root:root` and unreadable here, `netplan
-> generate` and `netplan try` are root-only). So: the exact file is staged at
-> `deploy/gx10-2/96-hexapod-lan-static.yaml.proposed`, the exact commands are in
-> section 4, and **Ryan runs them in this session**. Not routed through gx10-1 —
-> that would be permission laundering.
+> The planning session ruled the `nmcli` route for both boxes (§2.1's
+> recommendation); the netplan file stays staged at
+> `deploy/gx10-2/96-hexapod-lan-static.yaml.proposed` as **the record of the
+> alternative and was never applied.** Verified state at 04:49:47Z:
 >
-> **The speech path is UP AND SERVING in the meantime** on the DHCP-held 10.0.0.45
-> (task 147 Part A), so nothing is broken while this waits. What waits is only the
-> protection against a lease change.
+> | check | reading |
+> |---|---|
+> | address | `10.0.0.45/24`, **no `dynamic` flag**, `valid_lft forever` |
+> | route | `default via 10.0.0.1 proto static metric 100` — **no `proto dhcp`** |
+> | connection | `ipv4.method:manual`, addresses/gateway/dns/route-metric as set, `ipv6.method:auto` untouched |
+> | DNS | all **three** resolvers still present: `10.0.0.1`, `2001:568:ff09:10c::68`, `2001:568:ff09:10b::124` |
+> | IPv6 | global SLAAC + privacy address present, `default via fe80::… proto ra metric 100` intact |
+> | speech | STT `:18801` 404, second pass `:18804` 404, TTS `/health` **200**, Tier B `/v1/models` **401**; 4 sockets on 10.0.0.45, **0** on 192.168.200.x |
+> | reachability | gateway yes, internet yes |
+> | units | all six `active` |
+>
+> **THE DISCRIMINATOR IS THE ABSENT `dynamic` FLAG, not the address.** The address
+> reads `10.0.0.45` before and after, so a check that read only the address would
+> have passed on the DHCP lease as well — it could not fail. The flag and
+> `proto static` on the route are what say the lease no longer owns it.
 
 ---
 
@@ -100,17 +114,39 @@ objection.
 
 ## 4. THE EXACT COMMANDS — Ryan runs these in gx10-2's session
 
-### Route B (recommended: changes only the v4 method)
+### Route B — RULED, AND THE COMMAND AS RUN
+
+**CORRECTED. The first command I wrote was WRONG and NetworkManager refused it:**
+
+```
+Error: Failed to modify connection 'Wired connection 2':
+       ipv4.dns: 2. DNS server address is invalid
+```
+
+**`ipv4.dns` accepts IPv4 only**, and I had put the two `2001:568:…` resolvers in
+it. They are IPv6 and belong to `ipv6.dns` — which **must not be set here**, because
+they arrive via RA and keep arriving while `ipv6.method` stays `auto`. So dropping
+them is both the correction and the narrower change, and the verification above
+confirms all three resolvers survived. `nmcli modify` validates before writing, so
+the rejected attempt changed nothing.
+
+The command as actually run:
 
 ```bash
 sudo nmcli connection modify "Wired connection 2" \
   ipv4.method manual \
   ipv4.addresses 10.0.0.45/24 \
   ipv4.gateway 10.0.0.1 \
-  ipv4.dns "10.0.0.1 2001:568:ff09:10c::68 2001:568:ff09:10b::124" \
+  ipv4.dns 10.0.0.1 \
   ipv4.route-metric 100
 sudo nmcli connection up "Wired connection 2"
 ```
+
+**AND IT NEEDS A REAL TTY.** Offering it through this session's `!` shell prefix
+failed with `sudo: a terminal is required to read the password`; nothing was
+changed. It was run in a terminal window on the box. **`sudo -S` was deliberately
+not offered** — it reads the password from stdin, which puts it in shell history
+and in this transcript.
 
 Way back: `sudo nmcli connection modify "Wired connection 2" ipv4.method auto ipv4.addresses "" ipv4.gateway "" ipv4.dns "" ipv4.route-metric -1 && sudo nmcli connection up "Wired connection 2"`
 
@@ -151,7 +187,19 @@ before the change as well as after — a check that cannot fail.
 * **Nothing is landed by this file.** When Ryan has run one route, the verification
   block above is the arming read, and gx10-1 probes STT/TTS/Tier B during the
   `netplan try` window and confirms on its own message (the brief's order).
-* **If Route B is taken, say so in this file**, because the netplan directory will then
-  NOT describe the box's addressing and the next reader of `/etc/netplan` would
-  conclude the LAN is still DHCP.
-* **The pool question (§2.2) stays open until somebody reads the router.**
+* **ROUTE B WAS TAKEN, AND THIS IS THE SENTENCE THAT SAYS SO**: `/etc/netplan/` does
+  **not** describe this box's LAN addressing, and a reader of that directory alone
+  would conclude the LAN is still DHCP. It is not. The addressing lives in
+  NetworkManager's connection `Wired connection 2`
+  (uuid `8f25cda5-793c-3498-9b88-7f8a4948c7e2`), readable without root by
+  `nmcli -t -f ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns connection show
+  "Wired connection 2"`.
+* **The pool question (§2.2) stays open until somebody reads the router.** The
+  planning session has asked Ryan for a reservation on `30:c5:99:3f:02:ff`. Until
+  that exists, a static `.45` inside the pool can still collide with a future lease
+  to another device, and the symptom would be indistinguishable from the outage this
+  task was opened for.
+* **The way back is unchanged** and does not need the netplan file:
+  `sudo nmcli connection modify "Wired connection 2" ipv4.method auto ipv4.addresses
+  "" ipv4.gateway "" ipv4.dns "" ipv4.route-metric -1 && sudo nmcli connection up
+  "Wired connection 2"`.
