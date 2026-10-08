@@ -2564,6 +2564,18 @@ other worker's box; a brief names the box it is for.
   had NO generator and NO verifier anywhere in the repo, so three of five
   were stale from 2026-09-24's lint commits and nothing said so; a pin with
   no verifier pins nothing, and a test that checks them is a named task.
+- A ROOT COMMAND RYAN RUNS "IN THE WORKER'S SESSION" MEANS A TERMINAL ON THE
+  BOX: on gx10-2 the `!`-prefix shell cannot carry `sudo` ("a terminal is
+  required to read the password"), and `sudo -S` is never offered because it
+  reads the password from stdin into shell history and the transcript (task
+  148, 2026-10-08). And a static-address change is verified by the ABSENT
+  `dynamic` flag and the route's `proto static`, never by the address, which
+  reads the same before and after; `ipv4.dns` takes IPv4 only, and IPv6
+  resolvers that arrive by RA are left to `ipv6.method auto`, not copied into
+  `ipv6.dns`. A results file's name is the one the BRIEF gives; a box that owns
+  one half of a task appends its section to that file rather than opening a
+  second name (148 split into two files; both kept, each pointing at the
+  other, the brief's name canonical from here).
 - A DERIVATION STATES WHAT IT CAN AND CANNOT RESOLVE, or it is a claim wearing a
   mechanism's clothes: on 2026-10-06 a `BASH_SOURCE` repo-root derivation was
   added to a deploy script that lives in `~/bench-archive`, outside any
