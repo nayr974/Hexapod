@@ -381,3 +381,78 @@ the patches were checked against the worktree that already contained them.
    `/proc` walk in the tree that guards a loop rather than a step.
 3. `deploy/models.md` row 4 (§8).
 4. A rule for §1.1's pattern, in `CLAUDE.md`'s voice rather than a results file.
+
+---
+
+## 10. THE OWED MEASUREMENT: HE UNMUTED AND SPOKE, AND THE SECOND PASS RAN
+
+§9 item 1 owed "the first microphone turn's `stt_source` mark — the only thing that
+converts §6's 'live by configuration' into 'verified'". **It happened at 06:36Z**,
+before I had a chance to ask: Ryan unmuted, spoke three times (3.36 s, 3.92 s and
+4.81 s of PCM), and `state.mute` was written back to 1 at **06:36:33**. The brain
+carrying the fix had restarted at 06:17:00.775Z, so these turns are the first to
+exercise it.
+
+### 10.1 `stt_source = second_pass`, and the timings are well inside the deadline
+
+| | turn 1 | turn 2 |
+|---|---|---|
+| `stt_source` | **`second_pass`** | **`second_pass`** |
+| `second_pass_ms` | **32.2** | **152.8** |
+| deadline (results 103 stage 1(a) cold max) | 180 | 180 |
+
+**That is the whole fix verified.** Before it, `second_pass_url` dialled
+`192.168.200.2:18804` — a /30 that no longer exists — and `transcribe` failed open
+in every branch at `log.info`, so the loss was per-turn and uncounted
+(`grep -c 'second pass failed'` over 7.9 M lines: **0 all-time**, which is what a
+fail-open below ERROR looks like). The mark now names the second pass as the source
+of the transcript rather than reading `error`.
+
+### 10.2 The true eos → first-heard leg, assembled per the doc's own arithmetic
+
+`docs/rules/turn-latency-invariants.md:1065-1074` is emphatic that
+`chain.eos_to_first_heard_ms` is **attach-anchored under an eos label** and
+understates the real leg by ~1.4 s, and gives the assembly across the
+`speech_end_key` join as `(reply anchor_ts + eos_to_first_heard_ms) − (mic anchor_ts)`.
+Done explicitly, over rows whose `anchor`/`first_heard_anchor`/`reason`/`run_id`
+fields were all read first:
+
+| | attach-anchored (the misnamed key) | **TRUE leg** | fabric baseline 2026-09-25 |
+|---|---|---|---|
+| turn 1 | 1,414.7 ms | **2,749.7 ms** | 2,813 ms |
+| turn 2 | 1,763.5 ms | **3,257.5 ms** | 2,858 ms |
+
+**THE DOC IS DATED ON ONE POINT, in our favour.** It says *"Nothing computes the true
+leg today."* The reply row now carries **`speech_end_to_first_heard_ms`** —
+**2749.717** and **3257.461** — equal to my hand-assembled figures to 0.1 ms. So the
+leg *is* computed and published; the invariant's "nothing computes it" sentence needs
+re-dating, and the misnamed `chain.eos_to_first_heard_ms` still sits beside it as the
+trap it always was.
+
+### 10.3 WHAT THIS DOES **NOT** SETTLE — n=2, and the spread swamps the deltas
+
+Brief 147 Part B's rule was that **a rise of more than ~50 ms on the wire is a
+finding, not an expectation**. Against the fabric pair:
+
+- turn 1 is **63–108 ms FASTER**
+- turn 2 is **399–444 ms SLOWER**
+
+One in each direction, and the **spread between my own two turns is 508 ms** — larger
+than either delta against the baseline. So **no wire conclusion can be drawn or
+refuted on these two samples**, and claiming either would be arguing a margin on the
+wrong quantity.
+
+What the per-leg chain *does* say is that the difference between my two turns is **not
+transport**:
+
+| leg | turn 1 | turn 2 | Δ |
+|---|---|---|---|
+| `eos_to_first_clause_ms` | 676.6 | 1,011.5 | **+334.9** |
+| `eos_to_first_audio_ms` | 1,355.5 | 1,640.7 | +285.2 |
+| `second_pass_ms` | 32.2 | 152.8 | +120.6 |
+| `audio_ms` | 2,750.7 | 3,487.2 | +736.5 |
+
+The +335 ms is the **engine's first clause** and the +121 ms the second pass; the
+longer utterance (4.81 s vs 3.92 s) explains the longer audio. A LAN-vs-fabric
+verdict needs a run of turns at one utterance length, not two turns of different
+lengths.
