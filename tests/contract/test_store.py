@@ -96,13 +96,84 @@ def _pids_holding(path: Path) -> set[int]:
         if not entry.name.isdigit():
             continue
         try:
-            for fd in (entry / "fd").iterdir():
-                if os.readlink(fd) == target:
+            # `Path.iterdir` is a generator, so the `os.listdir` of this pid's
+            # fd directory happens on the first step of the loop, not at the
+            # call. That listing is the only thing this guard is for: it fails
+            # when the pid is another user's (PermissionError) or has already
+            # exited (FileNotFoundError, ProcessLookupError), and either way
+            # there is nothing to prove about that pid.
+            fds = (entry / "fd").iterdir()
+            while True:
+                try:
+                    fd = next(fds)
+                except StopIteration:
+                    break
+                try:
+                    link = os.readlink(fd)
+                except (
+                    PermissionError,
+                    FileNotFoundError,
+                    ProcessLookupError,
+                    OSError,
+                ):
+                    # One descriptor closed between the listing and the
+                    # readlink. That costs us that fd and nothing more: a
+                    # transient error inside a pid's own fd walk must never
+                    # abandon the pid, or a live holder reads as absent.
+                    continue
+                if link == target:
                     pids.add(int(entry.name))
                     break
         except (PermissionError, FileNotFoundError, ProcessLookupError, OSError):
             continue
     return pids
+
+
+@pytest.mark.parametrize("injected", [OSError, FileNotFoundError])
+def test_pids_holding_survives_a_transient_error_inside_one_pids_own_fd_walk(
+    store: Store,
+    monkeypatch: pytest.MonkeyPatch,
+    injected: type[OSError],
+) -> None:
+    """One bad descriptor costs one descriptor, never the whole pid.
+
+    The flake this guards, measured at roughly one full-suite run in four:
+    `_pids_holding` wrapped the entire inner fd loop in a single
+    `except (... OSError): continue`, so a descriptor that closed between the
+    directory listing and its `readlink` -- routine while the rest of the suite
+    is churning fds -- abandoned that pid, and
+    `test_conformance_socket_form_a_second_process_performs_all_four_calls`
+    read `assert set() == {<pid>}` on a database this process demonstrably
+    still held open.
+
+    The injection is the real failure shape: exactly one `readlink` raises,
+    only for a descriptor under this process's own `/proc/<pid>/fd`, and the
+    walk must still find this pid. Extra read-only handles on the same file
+    mean the one skipped descriptor can never be the only link to the target,
+    so a pass here is the fix and not the draw of the listing order.
+    """
+    target = store.path.resolve()
+    assert os.getpid() in _pids_holding(target), "control: this pid holds it"
+
+    own_fd_dir = f"/proc/{os.getpid()}/fd/"
+    real_readlink = os.readlink
+    fired: list[str] = []
+
+    def readlink_failing_once_under_own_fd(path, *args, **kwargs):  # type: ignore[no-untyped-def]
+        if not fired and str(path).startswith(own_fd_dir):
+            fired.append(str(path))
+            raise injected(f"injected transient error on {path}")
+        return real_readlink(path, *args, **kwargs)
+
+    with open(target, "rb"), open(target, "rb"), open(target, "rb"):
+        monkeypatch.setattr(os, "readlink", readlink_failing_once_under_own_fd)
+        holders = _pids_holding(target)
+
+    assert fired, f"the injection never fired: nothing walked {own_fd_dir}"
+    assert os.getpid() in holders, (
+        f"one {injected.__name__} on {fired[0]} dropped the whole pid: "
+        f"{holders or 'set()'}"
+    )
 
 
 # --------------------------------------------------------------------- Scope
