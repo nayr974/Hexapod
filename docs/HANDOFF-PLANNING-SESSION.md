@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-08 06:38Z: RYAN (verbatim): ".43 is now reserved as well"; RYAN-DECISIONS 48 answered; all three addresses reserved; 148 step 3 (the Pi) unblocked for gx10-1 after its receipt, push and gated restart
+
 ## 2026-10-08 06:09Z: gx10-2 raises Ryan's item (gx10-1 gated 148 step 3 on it): the Pi's 10.0.0.43 is NOT reserved; pinning it host-side while the pool may lease .43 recreates the closed exposure on the host that carries the camera and head; RYAN-DECISIONS 48 asks him. gx10-2's own correction at c84e3eaf: a local `valid_lft forever` / no `dynamic` reading is what `ipv4.method manual` produces and corroborates nothing about a reservation; the claim rests on Ryan's word alone. CLAUDE.md: a fail-open path writes a row or a counter, never only a sub-ERROR line (five instances, four subsystems), so a restart step line reads the first unit of real work, not only the error count. gx10-1's receipt announced (tree c63485d9, started 05:20:08Z, due ~06:12Z, gx10-2 takes the box on done or at 06:20Z); gates 1-3 green including the one red at 04:16Z; the clock gate's /tmp logs read by mtime against the run's own start
 
 ## 2026-10-08 05:26Z: RYAN (verbatim): "44 and 45 should be reserved now": the router reservations for 10.0.0.44 (gx10-1) and 10.0.0.45 (gx10-2) are made; the pool collision risk on both boxes is closed (RYAN-DECISIONS 47 updated); the robot's follows 148 step 3
