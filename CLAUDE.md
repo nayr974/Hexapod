@@ -2564,6 +2564,21 @@ other worker's box; a brief names the box it is for.
   had NO generator and NO verifier anywhere in the repo, so three of five
   were stale from 2026-09-24's lint commits and nothing said so; a pin with
   no verifier pins nothing, and a test that checks them is a named task.
+- A SERVICE ADDRESS IN A CODE DEFAULT IS A SILENT FALLBACK TO A DEAD HOST: after
+  the fabric was removed (2026-10-08) `brain/gateway_voice/config.py:146,220`
+  still defaulted `second_pass_url` to `192.168.200.2:18804`, the key was absent
+  from brain.env and the child's environ, the feature classified ON, and every
+  second pass dialled the dead fabric and failed OPEN at `log.info`, 0 ERROR
+  lines (gx10-1, 147 Part B.2); perception's gist against the dead Tier B had
+  the same shape. An address sweep greps the ADDRESS, never the variable name,
+  across code defaults, scripts whose units carry no EnvironmentFile, Makefile
+  targets and tests (speech-arm.sh's LAN default was a DHCP lease that had
+  moved, asserted as fact by two tests); a service URL is read from the env
+  with no code default, or its absence fails loudly. And a hash comparison
+  carries its BYTE COUNT: two camera fetches on the wrong host hashed equal at
+  `e3b0c442...`, the sha256 of EMPTY input, which reads as "frozen" until the
+  size is beside it. And a `dynamic` count after a static change is read per
+  address family: IPv6 SLAAC addresses keep the flag by design (3 -> 2, not 0).
 - A ROOT COMMAND RYAN RUNS "IN THE WORKER'S SESSION" MEANS A TERMINAL ON THE
   BOX: on gx10-2 the `!`-prefix shell cannot carry `sudo` ("a terminal is
   required to read the password"), and `sudo -S` is never offered because it
