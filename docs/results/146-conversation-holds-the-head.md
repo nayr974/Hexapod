@@ -1041,3 +1041,66 @@ At attach, every one of them is **0**, and `hold_offers` is **0**.
   first clause), but five test files carry a `_Relay` stub and two build a real
   `MomentTask` on one — so a future test meaning to exercise the hold *through a
   stub* would pass vacuously. The fix is to make that arm count or raise.
+
+### 4.6 THE FIRST REAL READING — and §4.4's "every counter is 0" was WRONG
+
+§4.4 said every counter was 0 and called it the inert state. **That was the
+attach-time snapshot, not the state**, and the rows say otherwise. Corrected here
+rather than edited, because the mistake is the instructive part: `describe()` is
+read **once**, at attach, before anything has happened, so it reports zeros by
+construction and cannot distinguish a quiet room from a busy one.
+
+gx10-2's finding, verified from the source: `app.py:2755-2756` passes
+`MomentTask.describe()` into **one `log.info` at attach** and **nothing** publishes
+it to `/health`. So `hold_ticks`/`hold_releases`/`hold_episodes` are not the only
+unreadable ones — `scored`, `plainer`, `looks_raised`, `thoughts_raised`,
+`focus_raised`, `drained` and `decided` are all in that same one-shot line. The
+arming instructions in results 141 §0 and 142 §11.10 therefore ask the next session
+to read quantities with no surface. **A `/health` surface for `describe()` is a code
+change, and gx10-2 has taken it as its own item ahead of 142 Part 3.**
+
+**The readable form is the rows, and this is what they say.**
+
+| event | all-time | since the 08:04 re-arm | newest |
+|---|---|---|---|
+| `social.outcome` | 10 | **10** | 08:06:13 |
+| `social.act` | 3,724 | **10** | 08:06:08 |
+| `social.initiate` | 558 | **8** | 08:06:08 |
+| `social.focus` | 39 | 0 | 2026-10-06 |
+
+`social.focus` at 0 is correct and not a gap: `rows.py:256-258` writes it **only on a
+band edge**, deliberately — "a row per tick would make the ledger a sampler of a
+continuous variable" — so a look raising 0.2 from 0.0 writes nothing. Band-crossing
+raises only, which makes `looks_raised`/`thoughts_raised` **not recoverable** from
+rows, only partially inferable.
+
+**What actually happened at the re-arm: a backlog drained in a burst, then it
+settled.** Five seconds after the restart the moment decided 7 queued `curiosity`
+occasions and delivered **10 acts in 9 s** — 2 `glance` at rung 0 and 8 `composed`
+at rung 2, each `delivered: 1`, `clients: 1`, `openness: available`. One more at
+08:06:08. **Nothing since: 08:04 nine acts, 08:06 one act, and five minutes quiet to
+08:11.** All ten were scored — `verdict: neutral`, `posterior: 0.0`, `window_s: 4.0`
+— which answers gx10-2's starvation discriminator from rows: the posteriors **are**
+being fed, they simply have no evidence yet.
+
+**Nothing reached the room.** `turns` since the re-arm **0**, `tts_trace` **0**,
+`state.mute` still **1**. The burst was internal and delivered to one connected
+client.
+
+**And the hold is still unexercised, which is the honest state of this item:**
+`hold_offers` **0**, `hold_kept` 0, `hold_glanced` 0,
+`hold = {in_force: false, episodes: 0, glances: 0, budget: 1, left_s: null}`. There
+has been no conversation since the flip, so nothing has offered the relay a policy
+to hold. **Item 1 is live and unproven**, and it stays that way until a reply
+happens.
+
+**One number I will not claim.** `drained_total.curiosity` reads **11** at 08:04:19
+and **286** at 08:06:08 — a jump of 275 with exactly **one** act row between them.
+275 occasions were therefore *not* acted on; the counter is cumulative over internal
+queue handling that writes no row per item. Stated as an unexplained counter
+movement rather than converted into an event count, because a counter that moves 275
+with one row is the phantom-census shape and the rows are the only witness I have.
+
+**The head did not move for any of it:** `clamped_moves` still 2 and
+`peak_refused_deg_per_s` still 78.5 across the burst, so the 78.5 remains attributed
+to the pre-existing writer of §3.6b and not to this re-arm.
