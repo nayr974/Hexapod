@@ -25,6 +25,36 @@ the LAN; Part B's job was the tracked tree.
 gated tree after a rebase onto two separate origin movements. The receipt describes
 what was pushed; that is checked, not assumed.
 
+### 0.1 THIS RECEIPT'S `nvrm-in-window 0` IS NOT EVIDENCE — the control was blind
+
+Added 2026-10-08 06:2xZ, after gx10-2 found it. The receipt prints its NVRM window
+and, two lines later, the zero-check that exists to distinguish *"the window was
+quiet"* from *"there was no window at all"*. Those two lines were reading **the same
+window by two different `journalctl` forms**, and disagreeing:
+
+```
+  in-window nvrm=0 kernel-lines=0            <- the fixed reader
+  nvrm-zero-check: 1 kernel lines in-window  <- the same window, the bare form
+```
+
+`nvrm_window` and the receipt rows had been fixed two days ago; `nvrm-zero-check`
+kept the bare form. So **the single check that would have caught a dead bound could
+not itself fire**, and every `nvrm-in-window 0` reported from this instrument — the
+one in §0's receipt included — rested on a control that was blind. It does not become
+sound retroactively because the line works now: it reads **ABSENT**, not zero.
+
+Compounding it, the control here is **weak even when working**: this boot has **1**
+NVRM line against 1,422 kernel lines, so a window reading zero is barely informative.
+That is a further reason the per-receipt row is the replay arm's detector and never
+evidence about the engine.
+
+**I read that block twice tonight and quoted its zero.** What found it was not a
+sharper reading of the value but a **pin asserting ONE FORM** — that every executable
+`journalctl` line carries `-q -o cat` — which went red on its first run and named the
+site. That is the same method as §3's 267-file class audit: *enumerate the class and
+assert they agree*, rather than watch for a shape. Two subsystems, one method, and it
+is the census §1.1's rule was really asking for.
+
 ## 1. THE HEADLINE: A LIVE DEFECT THAT THE ENV SWEEP COULD NOT HAVE FOUND
 
 `brain/src/brain/gateway_voice/config.py` defaulted `second_pass_url` to
