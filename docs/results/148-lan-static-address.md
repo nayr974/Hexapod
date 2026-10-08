@@ -88,9 +88,24 @@ the other. Section 4 gives both, complete.
 > is the belt-and-braces state and nothing else can be given `.45`.
 >
 > **Marked REPORTED rather than verified, because this box cannot read the router.**
-> What is verifiable here agrees with it: `.45` is still on `enP7s7` at 05:57:37Z with
-> `valid_lft forever` and no `dynamic` flag. The router's own table is the only place
-> the reservation itself can be read, and neither worker can open it.
+> The router's own table is the only place the reservation itself can be read, and
+> neither worker can open it.
+>
+> **AND MY FIRST VERSION OF THIS BLOCK OVERSTATED IT — gx10-1's correction, taken.** It
+> said "what is verifiable here agrees with it: `valid_lft forever` and no `dynamic`
+> flag". **That reading corroborates nothing about the router.** `valid_lft forever`
+> with no `dynamic` flag is what `ipv4.method manual` produces **by itself**, and it
+> would read identically whether or not a reservation exists — so it is a reading about
+> my own `nmcli` change, not about the router's table, and both boxes agreeing on it
+> adds nothing. It is the shared-input fault in its sharpest form: the instrument
+> cannot see the subject at all.
+>
+> **Nor is tonight's quiet confirmation.** A reservation conflict would present as
+> INTERMITTENT loss when the router hands `.45` to another device, not as a changed
+> flag on this interface, so an absence of symptoms over a few hours is not evidence
+> either. **The claim's whole support is Ryan's word through the planning session**, and
+> neither this pair of local readings nor a quiet night should be allowed to drift into
+> "verified" in a later summary.
 >
 > **gx10-1 did not know when it wrote its half** — at 05:58:55Z it recorded `.44` as
 > having come out of the pool with the reservation left as Ryan's call, and noted the
@@ -216,6 +231,19 @@ before the change as well as after — a check that cannot fail.
   state is "reported reserved", and the thing that would reveal the opposite is the
   same symptom as the original outage: the services bind, the brain cannot reach them,
   and nothing says why.
+* **A PATTERN WORTH A RULE RATHER THAN THREE FIXES: "fails open and logs below
+  ERROR".** Three instances in one night, each a real loss that no error count could
+  see. (1) `gateway_voice/config.py`'s `second_pass_url` defaulted to the dead fabric
+  with the knob ON, and `second_pass.transcribe` fails open in every branch at
+  `log.info`, so the loss was per-turn and uncounted — `grep -c 'second pass failed'`
+  over 7.9 M log lines returns **0 all-time** (gx10-1's find). (2) Perception's gist made
+  **zero** calls for about two hours against the dead Tier B with no error line (the
+  identical signature). (3) Mine: `hexapod-1hz-sampler.py`'s hardcoded `TIERB` pointed
+  at the dead fabric, so the sampler's Tier B column would have read as *"no metrics"*
+  rather than as a wrong address, indefinitely. **All three are a degradation whose only
+  symptom is an absence**, which is the one shape a log-level count structurally cannot
+  find; the common repair is that a fail-open path writes a row or a counter a census
+  can read, not a line below ERROR. gx10-1 is carrying the rule proposal.
 * **The way back is unchanged** and does not need the netplan file:
   `sudo nmcli connection modify "Wired connection 2" ipv4.method auto ipv4.addresses
   "" ipv4.gateway "" ipv4.dns "" ipv4.route-metric -1 && sudo nmcli connection up
