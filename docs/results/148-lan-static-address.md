@@ -81,6 +81,22 @@ the other. Section 4 gives both, complete.
 
 ### 2.2 10.0.0.45 may be INSIDE the router's DHCP pool, and I cannot see the pool
 
+> **CLOSED 2026-10-08 ~05:5xZ, REPORTED NOT VERIFIED.** The planning session reports
+> that **Ryan has reserved `.44` and `.45` at the router**. That removes the collision
+> this section is about: a reservation binds the address to
+> `30:c5:99:3f:02:ff` at the one authority that hands out leases, so static-and-reserved
+> is the belt-and-braces state and nothing else can be given `.45`.
+>
+> **Marked REPORTED rather than verified, because this box cannot read the router.**
+> What is verifiable here agrees with it: `.45` is still on `enP7s7` at 05:57:37Z with
+> `valid_lft forever` and no `dynamic` flag. The router's own table is the only place
+> the reservation itself can be read, and neither worker can open it.
+>
+> **gx10-1 did not know when it wrote its half** — at 05:58:55Z it recorded `.44` as
+> having come out of the pool with the reservation left as Ryan's call, and noted the
+> same exposure was presumably live on `.45`. Told, so neither file carries a risk the
+> other records as closed.
+
 The lease came from `10.0.0.1`, which is the router; its pool range is not readable
 from this box. **A static address inside a DHCP pool can be handed to another device
 later**, and the collision would present exactly as this outage did — the services bind,
@@ -194,11 +210,12 @@ before the change as well as after — a check that cannot fail.
   (uuid `8f25cda5-793c-3498-9b88-7f8a4948c7e2`), readable without root by
   `nmcli -t -f ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns connection show
   "Wired connection 2"`.
-* **The pool question (§2.2) stays open until somebody reads the router.** The
-  planning session has asked Ryan for a reservation on `30:c5:99:3f:02:ff`. Until
-  that exists, a static `.45` inside the pool can still collide with a future lease
-  to another device, and the symptom would be indistinguishable from the outage this
-  task was opened for.
+* **The pool question (§2.2) is CLOSED by Ryan's reservation of `.44` and `.45`**,
+  reported by the planning session ~05:5xZ and **not verifiable from this box** — the
+  router's table is the only place it can be read. Until somebody reads it, the honest
+  state is "reported reserved", and the thing that would reveal the opposite is the
+  same symptom as the original outage: the services bind, the brain cannot reach them,
+  and nothing says why.
 * **The way back is unchanged** and does not need the netplan file:
   `sudo nmcli connection modify "Wired connection 2" ipv4.method auto ipv4.addresses
   "" ipv4.gateway "" ipv4.dns "" ipv4.route-metric -1 && sudo nmcli connection up
