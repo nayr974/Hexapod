@@ -132,7 +132,13 @@ mkdir -p "$DIR"
   #: If `since-boot-lines` is 0 the whole NVRM block is a blind instrument and every
   #: zero below it means nothing.
   BTIME=$(awk '/^btime /{print $2}' /proc/stat)
-  echo "since-mechanism-check: $(journalctl -k --since "@$BTIME" 2>/dev/null | wc -l) kernel lines since boot (@$BTIME = $(date -u -d "@$BTIME" +%FT%TZ)) by the SAME --since form the window below uses; 0 here voids every NVRM row in this receipt"
+  #: **IT COUNTS KERNEL LINES, NOT NVRM LINES, AND THE DISCRIMINATION IS ON KERNEL
+  #: LINES.** gx10-1's brief read this figure as an NVRM count; both are non-zero so the
+  #: gate was satisfied either way, but the two differ by three orders of magnitude here
+  #: (1,422 against 1) and the check is "did the --since mechanism return anything at
+  #: all", which only the kernel-line total can answer. The label already said so; this
+  #: says why it matters.
+  echo "since-mechanism-check: $(journalctl -k -q -o cat --since "@$BTIME" 2>/dev/null | wc -l) kernel lines (NOT NVRM lines) since boot (@$BTIME = $(date -u -d "@$BTIME" +%FT%TZ)) by the SAME --since form the window below uses; 0 here voids every NVRM row in this receipt"
   #: The function prints its own label, so the caller passes one rather than
   #: prefixing a second -- the first version read "nvrm-prior-hour prior-hour nvrm=0",
   #: a label duplicated because two writers each thought they owned it.
@@ -141,15 +147,35 @@ mkdir -p "$DIR"
   #: THE DENOMINATOR, LABELLED FOR WHAT IT COUNTS. `journalctl -k` is BOOT-SCOPED here --
   #: `-k` and `-k -b` return identical counts -- so this is THIS BOOT, never all time, and
   #: the boot's start is printed beside it. I called it "all-time" for one message after
-  #: gx10-1 caught the same mis-label in its own figure; the true counts here are 73 in
-  #: this boot (since 2026-09-24T17:33:58Z; 68 of them on 09-24 during the 27B stand-in
-  #: wedge, 5 on 09-25, none in the 8 days since), 170 in boot -1 and 1 in boot -2, which
-  #: `-k` alone does not show. 15 distinct burst-MINUTES this boot, which is the unit a
-  #: rate wants rather than the line count.
+  #: gx10-1 caught the same mis-label in its own figure.
+  #:
+  #: **THE FIGURES THIS COMMENT USED TO QUOTE WERE A DATED PREMISE AND BOTH BOXES
+  #: REBOOTED OUT FROM UNDER THEM** (2026-10-08T01:56Z, when Ryan moved the boxes onto the
+  #: LAN switch). It read "73 in this boot (since 2026-09-24T17:33:58Z; 68 on 09-24 during
+  #: the 27B stand-in wedge, 5 on 09-25, none in the 8 days since), 170 in boot -1 and 1
+  #: in boot -2 ... 15 distinct burst-MINUTES this boot". **Every one of those belongs to
+  #: a boot that has ended**, and a reader checking a fresh zero against "73" is checking
+  #: against a dead denominator -- the instrument computes live so nothing was broken, but
+  #: the prose was a claim about a world that no longer existed. gx10-1 caught it in its
+  #: own copy of the reasoning and the same staleness was here.
+  #:
+  #: RE-READ 2026-10-08T06:14:51Z on gx10-2, boot `@1791424561` = 2026-10-08T01:56:01Z:
+  #: **1 NVRM line this boot, 1 distinct burst-minute, 1,422 kernel lines**; gx10-1 reads
+  #: 1 in its own new boot. The 73/170/1 figures are the previous three boots and stay
+  #: here as history, dated. **A BOOT ENDS THIS NOTE**: the next reader re-reads the two
+  #: counts and re-dates this paragraph rather than reasoning from the numbers above, the
+  #: same discipline the n-gram page-cache note carries at each engine swap.
   #:
   #: It is here so a zero in the window is read against a detector that HAS fired on this
-  #: box: a zero from an instrument with no positive is not a control.
-  echo "nvrm-this-boot $(journalctl -k 2>/dev/null | grep -c NVRM)  kernel-lines $(journalctl -k 2>/dev/null | wc -l)  boot-start $(journalctl --list-boots 2>/dev/null | tail -1 | awk '{print $4"T"$5}')"
+  #: box: a zero from an instrument with no positive is not a control. **At 1 line in this
+  #: boot that control is now WEAK** -- a window reading zero is barely informative
+  #: against a base rate of one -- which is a reason to read the per-receipt row as the
+  #: replay arm's detector and never as evidence about the engine, exactly as the rules
+  #: already say.
+  #:
+  #: `-q -o cat` for the same reason as `nvrm_window`: without them an empty result counts
+  #: as one line. Kept identical to that function's form so the two cannot drift.
+  echo "nvrm-this-boot $(journalctl -k -q -o cat 2>/dev/null | grep -c NVRM)  kernel-lines $(journalctl -k -q -o cat 2>/dev/null | wc -l)  boot-start $(date -u -d "@$(boot_epoch)" +%FT%TZ)"
   echo "cgroup $(cat /proc/self/cgroup)"
   rcs=0
   for g in lint test test-orders test-clock; do
@@ -180,7 +206,20 @@ mkdir -p "$DIR"
     #: line exists to resolve (gates1394 printed exactly that 0). So it also counts with
     #: the SAME `--since` mechanism over a span that MUST have lines (since boot): if that
     #: reads 0, the mechanism is broken; if it reads non-zero, the in-window 0 is real.
-    echo "  nvrm-zero-check: $(journalctl -k --since "$WSTART" 2>/dev/null | wc -l) kernel lines in-window; $(journalctl -k --since "@$(date -u -d \"$(uptime -s)\" +%s 2>/dev/null || echo 0)" 2>/dev/null | wc -l) since boot by the SAME --since mechanism (non-zero there means the bound works and the window really was quiet)"
+    #: **THIS LINE WAS THE LAST ONE STILL ON THE BARE FORM, and it is the line the
+    #: whole block exists for** -- found 2026-10-08 by `tests/test_four_gates.py`'s new
+    #: one-form pin, two days after `-q -o cat` reached `nvrm_window` and the receipt's
+    #: rows. The receipt printed the proof on two adjacent lines of one run:
+    #: `in-window nvrm=0 kernel-lines=0` from the fixed reader beside
+    #: `nvrm-zero-check: 1 kernel lines in-window` from this one -- THE SAME WINDOW read
+    #: as 0 by one form and 1 by the other, so the check that distinguishes "quiet" from
+    #: "no window at all" could not have fired. The same fix a third time, in the place
+    #: that mattered most.
+    #:
+    #: And the since-boot bound now comes from `boot_epoch` rather than
+    #: `date -u -d "$(uptime -s)"`, which reads this box's LOCAL time as UTC and lands
+    #: seven hours before the boot.
+    echo "  nvrm-zero-check: $(journalctl -k -q -o cat --since "$WSTART" 2>/dev/null | wc -l) kernel lines in-window; $(journalctl -k -q -o cat --since "@$(boot_epoch)" 2>/dev/null | wc -l) since boot by the SAME --since mechanism (non-zero there means the bound works and the window really was quiet)"
   fi
   echo "gpu $(nvidia-smi --query-gpu=utilization.gpu,power.draw --format=csv,noheader 2>/dev/null | head -1)"
   echo "RECEIPT end $(date -u +%FT%TZ) sum-of-exits $rcs"

@@ -114,6 +114,35 @@ def test_IT_RUNS_FROM_ANY_CWD_which_is_what_the_derivation_buys(tmp_path):
     assert "OK: the bound is live" in got.stdout
 
 
+def test_EVERY_journalctl_CARRIES_q_o_cat_so_THE_TWO_FORMS_CANNOT_DRIFT():
+    """**ONE FORM OF THE READING, ASSERTED, because the fault was one form being fixed
+    and another left.** `journalctl` prints `-- No entries --` for an empty window, so a
+    bare `wc -l` reads 1 and the denominator can never be 0 -- the discrimination the
+    denominator exists to provide. `nvrm_window` was fixed with `-q -o cat`; the
+    receipt's own `nvrm-this-boot` row was NOT, and kept the bare form for two days
+    (found 2026-10-08 when gx10-1 read that row's kernel-line total).
+
+    The DENOMINATOR is asserted first: if no line invokes `journalctl` the regex is
+    wrong, not the file clean.
+    """
+    lines = SCRIPT.read_text().splitlines()
+    code = [ln for ln in lines if not ln.lstrip().startswith("#")]
+    calls = [ln for ln in code if "journalctl" in ln]
+    assert len(calls) >= 4, f"only {len(calls)} executable journalctl lines found"
+    bare = [ln.strip() for ln in calls if "-q -o cat" not in ln]
+    assert bare == [], bare
+
+
+def test_THE_BOOT_STAMP_IS_EPOCH_DERIVED_and_not_a_LOCAL_TIME_STRING():
+    """`journalctl --list-boots` prints LOCAL time, and feeding that to `date -u -d`
+    reads this box's local clock as UTC -- the `uptime -s` fault, which landed four pid
+    start times seven hours early earlier the same night. `/proc/stat`'s `btime` is
+    already epoch seconds, so no timezone can be misapplied to it."""
+    text = SCRIPT.read_text()
+    assert "--list-boots" not in text, "a local-time boot string is back"
+    assert "boot_epoch" in text and "btime" in text
+
+
 def test_THE_SCRIPTS_GRAMMAR_IS_CHECKED():
     """`bash -n` checks the grammar and not the argv, which is why every mode below is
     also DRIVEN -- a `docker run` script once passed `bash -n`, carried a header saying
