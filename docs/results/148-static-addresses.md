@@ -266,7 +266,82 @@ have produced a false report, and three are repeats of named families.
   appear as intermittent loss, not as a changed flag — so the absence of symptoms
   tonight is not confirmation either.
 
-### 7.5 Still pending
+### 7.5 STEP 3, THE PI — its values READ 2026-10-08 06:0xZ, and the risk is lower than §4 assumed
+
+Read off the Pi, not assumed. `reachy-mini`, up 3 weeks 3 days.
+
+| | LAN | head link |
+|---|---|---|
+| device | `wlan0` | `eth1` |
+| NM connection | **`Trogdor5G`** (uuid `1bbba243-0f20-4ee5-b19c-b37695e0cbc1`) | `Wired connection 2` (`45fec1a0-5aa4-3f4e-b534-ac19bcff27c2`) |
+| `ipv4.method` | **`auto`** | **`manual`** |
+| stored addresses / gw / dns | all **empty** — DHCP supplies them | `192.168.88.2/24`, no gw, no dns |
+| live address | `10.0.0.43/24` **`dynamic`**, lease 81,119 s (~22.5 h) | `192.168.88.2/24`, `valid_lft forever` |
+
+Default route `default via 10.0.0.1 dev wlan0 proto dhcp src 10.0.0.43 metric 600`.
+`/etc/resolv.conf`: `nameserver 10.0.0.1` first, then two ISP IPv6 resolvers.
+NetworkManager is the manager (`active`); `systemd-networkd` and `dhcpcd` are both
+`inactive`, so `nmcli` is the writer here as it is on gx10-1 — **the same correction
+as §2.2, confirmed on a third box.** The head link is already `manual` with no
+gateway, which is right for a point-to-point link and needs no change.
+
+So step 3's two commands, for Ryan, in a terminal **on the Pi** (`ssh pollen@10.0.0.43`
+then `sudo`; a worker has no sudo there either):
+
+```
+sudo nmcli con mod Trogdor5G ipv4.method manual ipv4.addresses 10.0.0.43/24 ipv4.gateway 10.0.0.1 ipv4.dns 10.0.0.1
+sudo nmcli con up Trogdor5G
+```
+
+`ipv4.dns` takes IPv4 only; the two IPv6 resolvers arrive by RA and are left to
+`ipv6.method auto`, not copied into `ipv6.dns` — gx10-2's rule, applied.
+
+#### THE RECOVERY PATH IS NOT "RYAN RE-SEATS IT". There is an out-of-band route.
+
+§4 said that if the Pi does not come back, Ryan re-seats it. **It has a second
+interface that this change does not touch:** `ssh pollen@192.168.88.2` over the head
+link works, independent of the LAN and of the router entirely. Confirmed by reaching
+`reachy-mini` on it at 06:0xZ and reading every value in this section through it.
+
+That path was **not in `known_hosts`**, and I did not accept the key blindly. I
+compared the keys `192.168.88.2` offers against the three already trusted for
+`10.0.0.43`: both offered keys (ED25519 `SHA256:AJbYmXN/…veyJM`, RSA
+`SHA256:vtbi1Oh4…tEPc`) are keys I already trust, and **nothing it offered was
+untrusted**, which is the test that matters — the same host by key identity, reached
+by its other interface. Entry added on that basis.
+
+**A WARNING ABOUT MY OWN FIRST COMPARISON.** It printed `fingerprints in common: 0`
+and `-> NO MATCH. Do NOT add it.` That verdict was **false and was my instrument**:
+I took field `$2` from two different output formats, so it compared the string
+`"ED25519"` against a `SHA256:` token. Had I stopped at that line I would have
+reported a host-key mismatch — a security finding — that does not exist. The
+corrected form extracts the `SHA256:` tokens from both sides the same way and also
+prints *offered-but-not-trusted*, which is the clause that would actually catch a
+different host; a count of matches alone cannot.
+
+#### The check is the camera, and its binding is now read rather than inferred
+
+`ss -ltn` on the Pi: `192.168.88.2:8765` and `127.0.0.1:8765` — the camera binds
+**those two addresses explicitly, not `0.0.0.0`**, while the daemon's `:8000` does
+bind `0.0.0.0`. That is why `http://10.0.0.43:8765/...` returns `000` from gx10-1 and
+always would; §7.3's "frozen camera" was this, not a stalled pipeline. The check
+therefore stays on `http://192.168.88.2:8765/camera/latest.jpg`, two fetches seconds
+apart, **different sha256** — a 200 is not enough, because a stalled pipeline serves
+a stale frame at 200 (the 26.2-hour freeze of 2026-10-06 did exactly that).
+
+Note the binding is to the head-link **address**: it is not affected by this change,
+but if `eth1`'s address were ever altered the camera would fail to bind at all.
+
+#### ONE THING RYAN MUST DECIDE FIRST
+
+The reservation §7.4 records covers **.44 and .45**. `10.0.0.43` is **not** named in
+it. Pinning the Pi to `.43` host-side while the router may still lease `.43` from the
+pool recreates on the Pi exactly the exposure §7.4 closed on the two boxes — and the
+Pi is the one host here whose loss takes the robot's camera and head with it.
+**Step 3 should not run until .43 is reserved too**, or until Ryan says he accepts
+the pool risk on it. Recorded, not actioned, and not run.
+
+### 7.6 Still pending
 
 Step 3, the Pi (§4) — unchanged, and its values must still be **read** from the Pi
 before anything is written. Its check is the camera on `192.168.88.2:8765/camera/
