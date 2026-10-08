@@ -459,6 +459,60 @@ about `clamped_moves` before `moving_ticks > 0` is a false reading, and the
 re-arm is what will produce the first real denominator — **which is the sense in
 which this slice is what makes 145 measurable.**
 
+### 3.6b CORRECTION TO 3.6a, 2026-10-08T07:52Z: `moving_ticks` IS NO LONGER 0, AND 145'S CAP HAS FIRED
+
+3.6a above is a reading taken at **06:30Z** and it is stale. **It is left standing
+as what was true then, with this beside it** — the instrument did not break, the
+quantity moved.
+
+Two reads of `body.motion_detail.head_speed`, twenty seconds apart, off the same
+brain child (432341, up since 06:17:00Z) and the same body (`app_version 0.8.8`,
+`head_speed_expected True`, `head_speed_refused 0`):
+
+```
+07:51:48Z   frames 1012   moving_ticks 213783  clamped_ticks 16  clamped_moves 2
+07:52:08Z   frames 1016   moving_ticks 214728  clamped_ticks 16  clamped_moves 2
+            cap_deg_per_s 61.25   headroom 1.75   leased_ticks 0
+            peak_refused_deg_per_s 78.5
+            last_reason "head.yaw 62.5 deg/s over the 61.25 deg/s cap"
+
+delta over 20.03 s: moving_ticks +945 = 47.2/s -- the integrator's own rate, so
+the head is moving essentially CONTINUOUSLY, not in bursts.
+```
+
+**THE DENOMINATOR EXISTS NOW, SO THE OTHER COUNTERS MEAN SOMETHING FOR THE FIRST
+TIME:**
+
+* **145's cap has bounded two real head movements** — `clamped_moves 2`,
+  `clamped_ticks 16`, with `last_reason` naming the quantity and both sides of
+  the comparison. Every figure in results 145 was a rig figure until this read.
+* **`leased_ticks` is 0**, so neither of the two leased gestures (`LookVoice`
+  125.75 deg/s, `ConfusedShakeVoice` 335.43 deg/s) was involved. **The hole in
+  the cap has not been used at all**, which is the one thing its "it is counted"
+  justification needed somebody to actually read.
+* **`peak_refused_deg_per_s` is 78.5**, well over the 61.25 cap and well under
+  the incident's 91.2 (ledger) / 144.37 (instantaneous). It is a **high-water
+  mark**, not a distribution, and 2 clamped moves against 214,728 moving ticks
+  is a rate of essentially nothing — **this is not a thrash.**
+
+**AND I CANNOT ATTRIBUTE THE 78.5 TO A WRITER FROM THIS SURFACE, so I do not.**
+What is armed right now is `BRAIN_LOOK_AT_PERSONS=1` (plain tracking,
+`look.py:153`) with `BRAIN_GAZE_POLICY=0` and `BRAIN_SOCIAL_MOMENT=0`, so the
+relay runs `Follow(None)` and there is no `OrientReflex` in the process at all
+(`app.py:2316`). `leased_ticks 0` rules out the two leased gestures. That leaves
+**two candidates and the row cannot separate them**: the plain face-tracking path,
+and the **emotion tap, which is behind no knob** (`app.py:2170`, constructed
+unconditionally — the brief's own most important correction). Naming one would be
+the "reasoning from the quantity beside the one wanted" fault.
+
+**What this does say plainly:** results 146 §0.1 recorded the post-disarm plain
+tracking at *"max 15.3 deg/s, 0 over the 17.5 deg/s explore slew"*. Something on
+that path has since reached **78.5 deg/s**, five times that figure and over the
+cap, with the social gaze still off — **so the writer that produced the 78.5 is
+one 146 does not touch, and 145's cap is what caught it.** Which writer it is, and
+over what window, is a measurement for the re-arm's step line (the arm that
+CONTAINS the trigger), not a guess for this section.
+
 ### 3.7 ITEM 3 IS NOT STARTABLE, and the reason is the brief's own ordering
 
 The emotion specs' head pulls are what actually moved the head on 2026-10-06, and
