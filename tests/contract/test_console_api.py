@@ -40,6 +40,17 @@ from fastapi.testclient import TestClient
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = REPO_ROOT / "docs" / "contracts" / "console-api.md"
 TOKEN = "console-token-for-the-tests"
+#: THE SPEECH BOX'S ADDRESS AS A FIXTURE, AND NOT A REAL ONE. Every use below
+#: injects its own `post` or posts into a stub app, so nothing here dials this
+#: and the value only has to be URL-shaped: what the assertions are about is
+#: that the clone goes to the address THE BRAIN'S OWN CONFIG names, not to this
+#: box. 192.0.2.0/24 is RFC 5737 TEST-NET-1, reserved for documentation and
+#: unroutable, so this cannot go stale with a box -- these seven sites carried
+#: the 200G fabric's `192.168.200.2:8013` until that cable came out on
+#: 2026-10-07/08 and the address became unreachable (task 147). The LIVE value
+#: lives in `~/.config/hexapod/brain.env` as `BRAIN_VOICE_TTS_URL`, which is
+#: where a test has no business knowing it.
+FAR_TTS = "http://192.0.2.1:8013"
 
 # --------------------------------------------------------------------------
 # The contract's route list, transcribed from `docs/contracts/console-api.md`.
@@ -1009,7 +1020,7 @@ def clone_rig(seeded: Store, hub: Hub, systemctl: StubSystemctl, tmp_path: Path,
     post = poster(far.openai_server.app)
     brain = StubBrain(seeded, hub)
     brain.config = SimpleNamespace(voice=SimpleNamespace(
-        tts_url="http://192.168.200.2:8013", tts_key=KEY))
+        tts_url=FAR_TTS, tts_key=KEY))
     application = FastAPI()
     api = mount_console(application, store=seeded, token=TOKEN, brain=brain,
                         session_id="reachy", hub=hub, systemctl=systemctl,
@@ -1035,7 +1046,7 @@ def test_voice_clone_is_forwarded_to_the_speech_box_and_nothing_is_written_here(
     body = response.json()
     assert body["voice"] == "ryan_evening" and body["enabled"] is False
     assert body["enable_with"] == "PUT /api/knobs/tts.voice"
-    assert body["forwarded_to"] == "http://192.168.200.2:8013/voices"
+    assert body["forwarded_to"] == f"{FAR_TTS}/voices"
     # TASK 119 FOLLOW-UP: the speech box measured the opposite and the forward
     # now carries it. A voice registered after startup is speakable AT ONCE --
     # upstream re-reads its voice table (results 119, verified against a
@@ -1046,7 +1057,7 @@ def test_voice_clone_is_forwarded_to_the_speech_box_and_nothing_is_written_here(
     assert body["speakable_now"] is True
     assert "restart_required" not in body, body
     # It went where the brain speaks, with the brain's key.
-    assert [c["url"] for c in post.calls] == ["http://192.168.200.2:8013/voices"]
+    assert [c["url"] for c in post.calls] == [f"{FAR_TTS}/voices"]
     assert post.calls[0]["headers"] == {"Authorization": "Bearer test-key-not-a-secret"}
     # The speech box's store holds it; this side wrote nothing.
     entry = json.loads((root / "voices.json").read_text())["ryan_evening"]
@@ -1083,9 +1094,9 @@ def test_voice_clone_says_where_when_the_speech_box_does_not_answer(client) -> N
         raise ConnectionError("refused")
 
     with pytest.raises(ConsoleError) as caught:
-        asyncio.run(voicemod.forward(base_url="http://192.168.200.2:8013", key="k",
+        asyncio.run(voicemod.forward(base_url=FAR_TTS, key="k",
                                      name="n", ref_text="t", audio=_wav(), post=down))
-    assert caught.value.status == 503 and "192.168.200.2:8013/voices" in str(caught.value)
+    assert caught.value.status == 503 and f"{FAR_TTS}/voices" in str(caught.value)
     # A brain with no TTS address answers 503 through the route and posts nowhere.
     r = client.post("/api/voice/clone", headers=auth(),
                     files={"audio": ("c.wav", _wav(), "audio/wav")},
@@ -2070,7 +2081,7 @@ def test_a_speech_box_refusing_the_brains_key_is_502_never_the_consoles_401() ->
             return far, {"error": "Unauthorized"}
 
         with pytest.raises(ConsoleError) as caught:
-            asyncio.run(voicemod.forward(base_url="http://192.168.200.2:8013", key="k",
+            asyncio.run(voicemod.forward(base_url=FAR_TTS, key="k",
                                          name="n", ref_text="t", audio=_wav(), post=refuses))
         assert caught.value.status == 502 and caught.value.detail["status"] == far
 
@@ -2085,7 +2096,7 @@ def test_health_names_where_a_voice_clone_goes() -> None:
     """Task 119 Part D. The console's upload form is shown only when this block
     is present: a brain before Part D wrote clones on this box, unread."""
     brain = SimpleNamespace(config=SimpleNamespace(voice=SimpleNamespace(
-        tts_url="http://192.168.200.2:8013/", tts_key="k")))
+        tts_url=f"{FAR_TTS}/", tts_key="k")))
     assert HealthMonitor(brain=brain)._voice_clone() == {
-        "forwards_to": "http://192.168.200.2:8013/voices", "keyed": True}
+        "forwards_to": f"{FAR_TTS}/voices", "keyed": True}
     assert HealthMonitor(brain=None)._voice_clone() == {"forwards_to": None, "keyed": False}

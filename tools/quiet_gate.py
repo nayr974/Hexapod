@@ -154,14 +154,41 @@ CLAUSE 4 -- STT and TTS ANSWERING, one request each, in the same call.
     never reach the brain, no `runs` row is ever created to be in flight or to
     fail, Tier A answers 200, and clauses 1-3 all read OPEN through the whole
     outage (CLAUDE.md, the gate's fourth clause). So:
-      * STT `ws://192.168.200.2:18801/v1/realtime` is a WEBSOCKET. The probe is
-        HTTP at the same authority and path, and 426/400/404/401 are ANSWERING.
-      * TTS `http://192.168.200.2:8013`.
+      * STT's URL is a WEBSOCKET (`ws://…/v1/realtime`). The probe is HTTP at
+        the same authority and path, and 426/400/404/401 are ANSWERING.
       * ANY HTTP status is healthy, 404 and 401 included (both read 401 on
         2026-09-26 11:57Z, which is a server answering). Only a connect
         failure, a timeout or a `000` is not answering.
-    Read-only GETs at gx10-2's endpoints are the whole of this gate's contact
-    with that box; nothing else touches it.
+    Read-only GETs at the speech box's endpoints are the whole of this gate's
+    contact with that box; nothing else touches it.
+
+    THE TWO ADDRESSES ARE READ, NOT REMEMBERED -- AND AN UNREADABLE ONE FAILS
+    THE CLAUSE. Changed 2026-10-08, task 147 Part B.2. Until that day this
+    file carried two literals, `ws://192.168.200.2:18801/v1/realtime` and
+    `http://192.168.200.2:8013`: gx10-2 on the 200G fabric's /30, which Ryan
+    unplugged on 2026-10-07/08 (`docs/tasks/147-lan-not-fabric.md`;
+    RYAN-DECISIONS 47 leaves the adapters themselves untouched). Both
+    addresses were then unreachable, and a gate that probes an unreachable
+    address reads `000` -- INDISTINGUISHABLE from the dead speech box of
+    2026-09-24 that this clause was written for. So:
+      * `BRAIN_VOICE_STT_URL` and `BRAIN_VOICE_TTS_URL`, the keys THE BRAIN
+        ITSELF dials on, are read from the environment first and from
+        `$BRAIN_ENV_FILE` (default `~/.config/hexapod/brain.env`) second --
+        the SAME RESOLUTION ORDER `deploy/wait-engine.sh:92-99,135-140`
+        implements, so the gate and the brain's own readiness barrier can
+        never disagree about which address they mean. `resolve_speech_url`
+        states the two deviations from that script, one of them this:
+      * THERE IS NO DEFAULT AND NO FALLBACK. An absent key, an empty value or
+        an unreadable file FAILS clause 4, with the KEY NAMED. This is clause
+        3's rule in clause 4's words -- "a wrong-port 000 cannot read as a
+        dead engine" -- and the fabric's removal is what paid for it here.
+      * `--stt-url` / `--tts-url` remain, each LABELLED an OPERATOR OVERRIDE,
+        and the 03:00:07Z restart of 2026-10-08 was taken with them.
+      * THE FILE IS FULL OF SECRETS AND ONLY THOSE TWO KEYS ARE READ FROM IT.
+        See `read_env_file_key`: the caller names the key, no line of the file
+        is ever returned, the `detail` string carries the path, the key name
+        and counts only, and a test drives a file holding decoy secrets
+        through the entry point and asserts none of them reaches stdout.
 
 CLAUSE 5 -- Ryan's own quiet since his last turn. WAIVED BY DEFAULT: the
             elapsed is MEASURED AND PRINTED on every run, and not waited on.
@@ -391,6 +418,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import re
 import sqlite3
 import subprocess
@@ -413,7 +441,25 @@ DEFAULT_DB = "/home/ryan/.local/share/hexapod/hexapod.db"
 # THERE IS DELIBERATELY NO DEFAULT TIER A URL. See clause 3 in the docstring:
 # the port is read from the engine's own argv, and an unreadable argv FAILS the
 # clause instead of falling back to a remembered port.
-DEFAULT_STT = "ws://192.168.200.2:18801/v1/realtime"
+#
+# AND THERE IS DELIBERATELY NO DEFAULT STT OR TTS URL EITHER, from 2026-10-08
+# (task 147 Part B.2). Until that day this file carried two literal addresses,
+# `ws://192.168.200.2:18801/v1/realtime` and `http://192.168.200.2:8013` -- the
+# 200G fabric's /30, which Ryan unplugged on 2026-10-07/08. Clause 4 now reads
+# the two keys below by NAME from the brain's own env, in the SAME ORDER
+# `deploy/wait-engine.sh:92-99,135-140` resolves them, and an address it cannot
+# read FAILS the clause (see clause 4 in the docstring above). The reason is
+# clause 3's, word for word: a wrong-port -- or wrong-host -- `000` reads
+# exactly like a dead service, and on this box that cost hours.
+#: CLAUSE 4'S TWO KEYS, BY NAME. These are the keys the BRAIN ITSELF dials on
+#: (`brain/src/brain/gateway_voice/config.py:191,226`), which is the whole
+#: point: the gate cannot probe one box and clear a restart of a brain that
+#: speaks to another.
+SPEECH_URL_KEYS = {"STT": "BRAIN_VOICE_STT_URL", "TTS": "BRAIN_VOICE_TTS_URL"}
+#: systemd's `EnvironmentFile=` for `deploy/brain.service`, and the same path
+#: `deploy/wait-engine.sh:87` and `deploy/speech-arm.sh` resolve. `$BRAIN_ENV_FILE`
+#: overrides it there and here.
+DEFAULT_BRAIN_ENV_FILE = "~/.config/hexapod/brain.env"
 #: TASK 143 ITEM 1: THE BRAIN ASKS THE SAME QUESTION, AND THE DEFINITION IS
 #: SHARED WITH IT -- the SPELLING of `probe()`'s rule below, not an import.
 #: `brain/src/brain/gateway_voice/answering.py` holds it for the social path's
@@ -423,9 +469,9 @@ DEFAULT_STT = "ws://192.168.200.2:18801/v1/realtime"
 #: ("THE TESTS IMPORT THE WRITER; THE TOOL DOES NOT", and "Nothing under
 #: `brain/` may become an import of this file"); the brain module's docstring
 #: records why neither import direction was taken.
-#: The URL itself is NOT the shared part: the brain reads
-#: `BRAIN_VOICE_TTS_URL` for its own, so this default is the gate's.
-DEFAULT_TTS = "http://192.168.200.2:8013"
+#: The URL is no longer the gate's own either: both sides now read
+#: `BRAIN_VOICE_TTS_URL`, the brain through its config and the gate through
+#: `resolve_speech_url` below, so there is nothing left to drift.
 DEFAULT_CONTAINER = "qwen38-flash"
 #: The uvicorn/vLLM line that means the routes are being served.
 SERVE_PATTERN = "Application startup complete"
@@ -986,6 +1032,117 @@ def read_engine_argv(container: str, timeout: float) -> tuple[list[str] | None, 
     return argv, source
 
 
+def default_brain_env_file() -> str:
+    """`$BRAIN_ENV_FILE`, else `~/.config/hexapod/brain.env`.
+
+    THE SAME TWO LINES `deploy/wait-engine.sh:87` AND `deploy/speech-arm.sh:80`
+    ALREADY ARE, so the gate, the readiness barrier and the arm script cannot
+    disagree about which FILE they mean before they even get to a key.
+    """
+    return os.environ.get("BRAIN_ENV_FILE") or os.path.expanduser(DEFAULT_BRAIN_ENV_FILE)
+
+
+def _unquote(value: str) -> str:
+    """One layer of matching quotes off, exactly `wait-engine.sh:98`'s two seds.
+
+    `EnvironmentFile=` shape: no shell, no interpolation, so this is NOT
+    `shlex` and must not become it -- a value is taken as written.
+    """
+    for q in ('"', "'"):
+        if len(value) >= 2 and value.startswith(q) and value.endswith(q):
+            return value[1:-1]
+    return value
+
+
+def read_env_file_key(path: str, key: str) -> tuple[str | None, str]:
+    """ONE key, BY NAME, out of a systemd `EnvironmentFile=`. `(value, detail)`.
+
+    THE FILE IS FULL OF SECRETS AND THIS FUNCTION IS WHY THAT IS SAFE.
+    `~/.config/hexapod/brain.env` is mode 600 and holds `BRAIN_TOKEN`,
+    `CONSOLE_TOKEN`, `BRAIN_VOICE_TTS_KEY`, `BRAIN_VOICE_STT_KEY` and
+    `BRAIN_TIER_B_KEY` (`deploy/brain.service`, THE ENVIRONMENT FILE). So:
+      * the caller names the key; nothing is returned for any other key, and
+        no line of the file is returned, ever;
+      * `detail` carries the PATH, the KEY NAME and COUNTS and never a value
+        -- the one value that leaves this function is the asked-for key's, and
+        the asked-for keys are two URLs (`SPEECH_URL_KEYS`);
+      * `tests/test_quiet_gate.py` drives a file holding decoy secrets through
+        the whole entry point and asserts that none of them reaches stdout.
+    It is NEVER `source`d: CLAUDE.md's env-file rule (2026-09-20, a `--api-key
+    <hex>` line that bash executed into a transcript and cost a rotation on
+    both boxes). A parser that does not execute is the whole requirement.
+
+    THE SHAPE, matching `wait-engine.sh:97` (`sed -n "s/^[[:space:]]*KEY=//p"
+    | tail -n 1`): `KEY=value`, optional leading whitespace, LAST ASSIGNMENT
+    WINS, no comment stripping (a `#` is not whitespace, so a commented-out
+    line cannot match the anchor). An EMPTY value reads as ABSENT, which is
+    what `wait-engine.sh:138`'s `[ -n "$service_url" ]` does with it -- and
+    where the barrier then falls back to loopback, this clause FAILS.
+    """
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            lines = fh.read().splitlines()
+    except OSError as exc:
+        return None, f"{path}: UNREADABLE ({type(exc).__name__})"
+    prefix = f"{key}="
+    value, hits = None, 0
+    for raw in lines:
+        stripped = raw.lstrip(" \t")
+        if stripped.startswith(prefix):
+            hits += 1
+            value = _unquote(stripped[len(prefix):])
+    if hits == 0:
+        return None, f"{path}: no {key}= line in {len(lines)} lines"
+    if not value:
+        return None, f"{path}: {key}= is EMPTY ({hits} assignment(s))"
+    return value, f"{path}: {key}, the last of {hits} assignment(s) in {len(lines)} lines"
+
+
+def resolve_speech_url(tag: str, override: str | None, env_file: str) -> dict[str, Any]:
+    """Where clause 4 will probe ONE of its two endpoints, and how that was decided.
+
+    THE ORDER IS `deploy/wait-engine.sh`'S, DELIBERATELY, SO THE GATE AND THE
+    BARRIER CAN NEVER DISAGREE ABOUT WHICH ADDRESS THEY MEAN:
+      1. the explicit flag, `--stt-url` / `--tts-url`, LABELLED an override
+         (the gate has no equivalent in the barrier; the barrier's operator
+         knob is the env, which is item 2);
+      2. the key in THIS PROCESS'S ENVIRONMENT, non-empty -- `wait-engine.sh:94-95`.
+         Under systemd this is the same thing as the file, because
+         `brain.service`'s `EnvironmentFile=` has already put the file's keys
+         there;
+      3. the key in `$BRAIN_ENV_FILE` (default `~/.config/hexapod/brain.env`)
+         -- `wait-engine.sh:96-98`.
+    TWO STATED DEVIATIONS FROM THAT SCRIPT, both deliberate:
+      * NO STEP 4. `wait-engine.sh:138` falls back to a loopback literal and
+        this does not: an unread address FAILS clause 4. The barrier may fall
+        back because its failure is LOUD (it waits 600 s and refuses to start);
+        the gate's would be SILENT, a `000` from a wrong address reading as a
+        dead speech box -- which is the fault this change exists to remove.
+      * THE SERVICE URL, NOT THE HEALTH KNOB. `wait-engine.sh:135` prefers
+        `BRAIN_VOICE_*_HEALTH_URL` and derives `/health` from the service URL
+        only when it is absent, because its question is "is the engine ready".
+        Clause 4's question is "can a turn BEGIN", which is about the address
+        THE BRAIN DIALS, so it reads the service key and probes it as it
+        stands. Nothing on either box sets a health knob today
+        (`wait-engine.sh:53-56` says so); if one is ever set to a different
+        authority than its service URL, the barrier and this clause will
+        legitimately probe different addresses and each will be right.
+    """
+    key = SPEECH_URL_KEYS[tag]
+    if override:
+        return {"tag": tag, "key": key, "url": override,
+                "source": f"--{tag.lower()}-url (OPERATOR OVERRIDE)",
+                "detail": "given on the command line; NOT read from the brain's env"}
+    from_env = os.environ.get(key) or ""
+    if from_env:
+        return {"tag": tag, "key": key, "url": from_env,
+                "source": f"${key} (this process's environment)",
+                "detail": "the environment wins over the file, as wait-engine.sh:94-95 does"}
+    value, detail = read_env_file_key(env_file, key)
+    return {"tag": tag, "key": key, "url": value,
+            "source": f"{key} in {env_file}", "detail": detail}
+
+
 def resolve_tier_a(args: argparse.Namespace) -> dict[str, Any]:
     """Where clause 3 will probe, and how that was decided.
 
@@ -1018,8 +1175,8 @@ def probe(url: str, timeout: float) -> dict[str, Any]:
     THIS FUNCTION IS THE DEFINITION OF "ANSWERING" FOR CLAUSE 4, and
     `brain.gateway_voice.answering.answering` is its copy on the brain side
     (task 143 item 1). The two are held equal by
-    `tests/rules/test_social_tts_probe.py`, which drives both; see `DEFAULT_TTS`
-    above for why this is a copy and not an import.
+    `tests/rules/test_social_tts_probe.py`, which drives both; see
+    `SPEECH_URL_KEYS` above for why this is a copy and not an import.
     """
     target = re.sub(r"^ws://", "http://", re.sub(r"^wss://", "https://", url))
     try:
@@ -1069,17 +1226,45 @@ def clause3(resolved: dict[str, Any], timeout: float) -> dict[str, Any]:
     }
 
 
-def clause4(stt_url: str, tts_url: str, timeout: float) -> dict[str, Any]:
-    stt, tts = probe(stt_url, timeout), probe(tts_url, timeout)
+def clause4(stt_resolved: dict[str, Any], tts_resolved: dict[str, Any],
+            timeout: float) -> dict[str, Any]:
+    """STT and TTS answering, AT THE ADDRESSES THE BRAIN'S OWN ENV NAMES.
+
+    AN ADDRESS THAT CANNOT BE READ FAILS THE CLAUSE. It does not fall back to
+    a remembered address and it does not probe one: clause 3's discipline,
+    applied to clause 4 on 2026-10-08 after the fabric came out and the two
+    literals this file used to carry became unreachable. The reading NAMES THE
+    KEY that could not be read, because "I could not find the address" and
+    "the speech box is dead" are different answers (CLAUDE.md, task 99 G.1).
+    """
+    name = "STT and TTS answering, at the addresses read from the brain's own env"
+    unread = [r for r in (stt_resolved, tts_resolved) if not r["url"]]
+    if unread:
+        return {
+            # NO ADDRESS APPEARS IN THIS MESSAGE, not even as an example: a
+            # remembered address beside a failed read is how the wrong one
+            # gets copied out of a log and into the next probe (clause 3's
+            # own comment, and the reason this clause now has no default).
+            "name": name, "verdict": FAILED,
+            "reading": "NO ADDRESS TO PROBE: " + "; ".join(
+                f"{r['tag']} could not read {r['key']} ({r['detail']})" for r in unread
+            ) + ". A clause that cannot be evaluated is not a clause that "
+                "passed, and no address is assumed.",
+            "stt": None, "tts": None,
+            "stt_resolved": stt_resolved, "tts_resolved": tts_resolved,
+        }
+    stt = probe(stt_resolved["url"], timeout)
+    tts = probe(tts_resolved["url"], timeout)
     both = stt["answered"] and tts["answered"]
     return {
-        "name": "STT and TTS answering",
+        "name": name,
         "verdict": OPEN if both else SHUT,
         "reading": " | ".join(
             f"{tag} {p['status']}" + ("" if p["answered"] else f" {p.get('failure')} NOT ANSWERING")
             for tag, p in (("STT", stt), ("TTS", tts))
         ),
         "stt": stt, "tts": tts,
+        "stt_resolved": stt_resolved, "tts_resolved": tts_resolved,
     }
 
 
@@ -1110,7 +1295,11 @@ def read_gate(args: argparse.Namespace) -> dict[str, Any]:
     finally:
         db.close()
     c3 = clause3(resolve_tier_a(args), args.http_timeout)
-    c4 = clause4(args.stt_url, args.tts_url, args.http_timeout)
+    c4 = clause4(
+        resolve_speech_url("STT", args.stt_url, args.brain_env_file),
+        resolve_speech_url("TTS", args.tts_url, args.brain_env_file),
+        args.http_timeout,
+    )
     clauses = [c1, c2, c3, c4, c5]
     bounds_ok = all(t["passed"] for t in selftests)
     verdict = OPEN if bounds_ok and all(c["verdict"] == OPEN for c in clauses) else SHUT
@@ -1193,10 +1382,20 @@ def render(result: dict[str, Any]) -> str:
         f" -> {c3['reading']}",
         "",
         f"CLAUSE 4  {c4['verdict']:6}  {c4['name']}",
-        f"            {c4['stt']['url']} -> {c4['stt']['status']}"
-        + ("" if c4["stt"]["answered"] else f" {c4['stt'].get('failure')} NOT ANSWERING"),
-        f"            {c4['tts']['url']} -> {c4['tts']['status']}"
-        + ("" if c4["tts"]["answered"] else f" {c4['tts'].get('failure')} NOT ANSWERING"),
+        # The SOURCE of each address, on its own line, before its status: a
+        # reader of the gate's output can tell an override from the env from
+        # the file without reading this file (clause 3's `OPERATOR OVERRIDE`
+        # line, for the same reason).
+        *[f"            {r['tag']} url: {r['url']}  [{r['source']}]\n"
+          f"            {' ' * len(r['tag'])}     {r['detail']}"
+          for r in (c4["stt_resolved"], c4["tts_resolved"])],
+        *([f"            {c4['reading']}"] if c4["verdict"] == FAILED else
+          [f"            {c4['stt']['probed']} -> {c4['stt']['status']}"
+           + ("" if c4["stt"]["answered"]
+              else f" {c4['stt'].get('failure')} NOT ANSWERING"),
+           f"            {c4['tts']['probed']} -> {c4['tts']['status']}"
+           + ("" if c4["tts"]["answered"]
+              else f" {c4['tts'].get('failure')} NOT ANSWERING")]),
         "",
         f"CLAUSE 5  {c5['verdict']:6}  {c5['name']}",
         f"            {c5['reading']}",
@@ -1252,8 +1451,27 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         "the gate reads --host and --port from the engine "
                         "container's own live argv, by NAME and never by "
                         "pattern (see the docstring).")
-    p.add_argument("--stt-url", default=DEFAULT_STT)
-    p.add_argument("--tts-url", default=DEFAULT_TTS)
+    # NO DEFAULT EITHER, from 2026-10-08 (task 147 Part B.2), and for clause
+    # 3's reason: given, each is an OPERATOR OVERRIDE; omitted, the address
+    # comes from the brain's own env (`BRAIN_VOICE_STT_URL` /
+    # `BRAIN_VOICE_TTS_URL`, the environment first and `--brain-env-file`
+    # second), and an address that cannot be read FAILS clause 4 rather than
+    # falling back to the fabric literals this file used to carry.
+    p.add_argument("--stt-url", default=None,
+                   help="OPERATOR OVERRIDE for clause 4's STT target. Omit it "
+                        "and the gate reads BRAIN_VOICE_STT_URL from the "
+                        "brain's own env, as deploy/wait-engine.sh does.")
+    p.add_argument("--tts-url", default=None,
+                   help="OPERATOR OVERRIDE for clause 4's TTS target. Omit it "
+                        "and the gate reads BRAIN_VOICE_TTS_URL from the "
+                        "brain's own env, as deploy/wait-engine.sh does.")
+    p.add_argument("--brain-env-file", default=default_brain_env_file(),
+                   help="the EnvironmentFile= clause 4's two keys are read "
+                        "from when they are not in the environment. Defaults "
+                        "to $BRAIN_ENV_FILE, else "
+                        f"{DEFAULT_BRAIN_ENV_FILE}. ONLY those two keys are "
+                        "read from it and no other key's value can reach this "
+                        "tool's output; the file holds secrets.")
     p.add_argument("--engine-container", default=DEFAULT_CONTAINER)
     p.add_argument("--serve-since", default=None,
                    help="OPERATOR OVERRIDE for clause 2's bound (ISO 8601). "

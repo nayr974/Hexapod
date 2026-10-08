@@ -157,7 +157,10 @@ def test_the_mind_probe_reads_nothing_by_default_and_so_claims_nothing():
     Tier A is the `qwen38-flash` container on `BRAIN_TIER_A_URL`
     (127.0.0.1:18300); Tier B, TTS and STT are on **gx10-2**
     (`BRAIN_TIER_B_URL`, `BRAIN_VOICE_TTS_URL`, `BRAIN_VOICE_STT_URL` all
-    192.168.200.2, units under `deploy/gx10-2/`). The local units are
+    name that box -- 192.168.200.2 over the 200G fabric when this was written,
+    10.0.0.45 on the LAN since the cable came out on 2026-10-07/08, task 147;
+    the keys are named rather than their values because the reason below does
+    not depend on the address -- units under `deploy/gx10-2/`). The local units are
     installed, disabled and dead, so the probe returned
     `bad, "unreachable: tier-a-vllm, tier-b-vllm, tts-qwen3-vc,
     stt-nemo-speech"` on every tick from 2026-09-07 to 2026-09-23 and the Self

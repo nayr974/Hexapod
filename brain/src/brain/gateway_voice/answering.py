@@ -51,9 +51,13 @@ on-demand reading of `/health`.
 
 THE URL IS CONFIGURATION, NOT A CONSTANT HERE. The brain already has one:
 `BRAIN_VOICE_TTS_URL`, on `config.voice.tts_url` (`gateway_voice/config.py`),
-which is `http://192.168.200.2:8013` live and `http://127.0.0.1:8013` by code
+which is `http://10.0.0.45:8013` live (read from the brain child's own environ,
+2026-10-08 03:4xZ; it was `http://192.168.200.2:8013` until Ryan unplugged the
+200G fabric on 2026-10-07/08, task 147) and `http://127.0.0.1:8013` by code
 default. No new knob (RYAN-DECISIONS 41): the probe reads the URL the brain
-already speaks to TTS on, so it cannot probe one box and speak to another.
+already speaks to TTS on, so it cannot probe one box and speak to another --
+which is the same reason `tools/quiet_gate.py`'s clause 4 stopped carrying a
+literal of its own on 2026-10-08 and now reads that key too.
 """
 
 from __future__ import annotations

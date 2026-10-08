@@ -10,19 +10,46 @@
 #   deploy/speech-arm.sh remote --dry-run   print every step, change nothing
 #   deploy/speech-arm.sh local              this box's engines, loopback
 #   deploy/speech-arm.sh remote             gx10-2's engines at the default host
-#   deploy/speech-arm.sh remote --host 192.168.200.2    a named address
-#   SPEECH_HOST=192.168.200.2 deploy/speech-arm.sh remote   the same, from the env
+#   deploy/speech-arm.sh remote --host 10.0.0.45        a named address
+#   SPEECH_HOST=10.0.0.45 deploy/speech-arm.sh remote   the same, from the env
 #   make speech-remote DRY=1                the same, through the Makefile
-#   make speech-remote SPEECH_HOST=192.168.200.2           ... and to the fabric
+#   make speech-remote SPEECH_HOST=10.0.0.45               ... and to a named one
 #
 # The remote host comes from --host, else $SPEECH_HOST, else $SPEECH_REMOTE_HOST
-# (the older name, still honoured), else 10.0.0.46. Which link gx10-2 is reached
-# over -- Wi-Fi/LAN 10.0.0.46 or the 200G fabric 192.168.200.2 -- is only ever
-# this one address: the brain's readiness barriers read the three keys written
-# below, so they follow the URLs and nothing else has to change.
+# (the older name, still honoured), else 10.0.0.45. There is now only ONE link
+# to gx10-2 and it is the LAN; the brain's readiness barriers read the three
+# keys written below, so they follow the URLs and nothing else has to change.
 #
 # Exit status: 0 the arm is up and the brain answers; 1 a step failed;
 # 2 bad usage or an unreadable env file.
+#
+# ============== THE FABRIC, AND WHY IT IS NOT HERE ANY MORE ======
+# HISTORY, 2026-10-07/08 (task 147): Ryan unplugged the 200G fabric cable --
+# "the boxes are back up and running, with the fabric cable removed. Both are
+# connected to a small ethernet switch, with the robot and internet also on the
+# switch" -- for about 60 W of ambient draw across the two boxes. The /30
+# point-to-point link was gx10-1 `192.168.200.1` and gx10-2 `192.168.200.2`, and
+# until that day this script offered it as a second arm:
+#
+#     deploy/speech-arm.sh remote --host 192.168.200.2     # the 200G fabric
+#     make speech-remote SPEECH_HOST=192.168.200.2         # the same
+#
+# Every `192.168.200.x` address is now unreachable: `ip -brief addr` on gx10-1
+# holds only enP7s7 192.168.88.1/24 (the Pi head link) and wlP9s9 10.0.0.44/24
+# (the LAN). The fabric ADAPTERS are deliberately left alone in software --
+# RYAN-DECISIONS 47, his call -- so this is a routing fact, not a device change,
+# and the way back is a cable and these two lines.
+#   THE LAN DEFAULT ALSO MOVED, and it is the half that would have bitten:
+# 10.0.0.46 was gx10-2's address when task 17 Part C.3 wrote
+# `bench/17/speech-box.env`, and on 2026-10-08 the speech engines answer at
+# 10.0.0.45 (STT ws://10.0.0.45:18801/v1/realtime, TTS http://10.0.0.45:8013,
+# Tier B http://10.0.0.45:8004; verified from gx10-1 at 03:46:09Z, /health 200,
+# 200 and 401 -- a 401 being up AND authenticated). So a bare `make
+# speech-remote` would have written a stale address into brain.env and the
+# barrier would have waited 600 s on nothing. Brief 147 called 10.0.0.46 "a LAN
+# mode" without re-reading it; it was a DHCP lease that moved. Task 148 pins
+# each device's address statically, which is what stops this recurring.
+# =================================================================
 #
 # ==================== WHAT IT EDITS ==============================
 # Exactly three keys, by anchor, appended if they are absent, in
@@ -33,10 +60,18 @@
 #     BRAIN_TIER_B_URL      http://HOST:8004
 #
 # with HOST 127.0.0.1 for `local`, and for `remote` the address resolved above
-# -- 10.0.0.46 by default (bench/17/speech-box.env, written by gx10-2's worker
-# in task 17 Part C.3), 192.168.200.2 for the 200G fabric. Each of the three is
-# printed as it is written, so the operator sees the host; no other line of the
-# file is ever printed.
+# -- 10.0.0.45 by default (the speech box's LAN address, read 2026-10-08; see
+# THE FABRIC above for the 10.0.0.46 and 192.168.200.2 this line used to
+# carry). Each of the three is printed as it is written, so the operator sees
+# the host; no other line of the file is ever printed.
+#
+# WHY THE DEFAULT IS STILL A LITERAL HERE AND NOT READ FROM brain.env, as
+# `tools/quiet_gate.py`'s clause 4 now reads it (task 147 Part B.2): this
+# script is the WRITER of those three keys. Reading the address out of the file
+# it exists to set would be circular -- it would only ever re-write the address
+# already there, and `local` could never switch back. The operator's levers are
+# `--host`, `$SPEECH_HOST` and `$SPEECH_REMOTE_HOST`, all three above the
+# default; the default is only what a bare `remote` means, and it is dated.
 # BRAIN_TIER_A_URL IS NEVER TOUCHED: Tier A stays on this box in both arms, and
 # task 19 changes no fraction and no model. No other line of that file is read,
 # written or printed -- it is mode 600 and holds BRAIN_TOKEN.
@@ -80,14 +115,17 @@ host_override=""
 ENV_FILE="${BRAIN_ENV_FILE:-$HOME/.config/hexapod/brain.env}"
 # SPEECH_HOST is the name the Makefile passes; SPEECH_REMOTE_HOST predates it
 # and still works. --host beats both.
-REMOTE_HOST="${SPEECH_HOST:-${SPEECH_REMOTE_HOST:-10.0.0.46}}"
+# 10.0.0.45 since 2026-10-08, task 147: the LAN is the only link and the
+# speech box's address is .45, not the .46 of task 17 Part C.3 (see THE FABRIC,
+# AND WHY IT IS NOT HERE ANY MORE in the header).
+REMOTE_HOST="${SPEECH_HOST:-${SPEECH_REMOTE_HOST:-10.0.0.45}}"
 LOCAL_HOST="127.0.0.1"
 # The barrier for an engine that has to load weights; the brain's own start is
 # under a second once the barriers clear (task 09 Part B).
 ENGINE_TRIES="${SPEECH_ARM_ENGINE_TRIES:-600}"
 BRAIN_TRIES="${SPEECH_ARM_BRAIN_TRIES:-120}"
 
-usage () { sed -n '2,26p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage () { sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
     case "$1" in

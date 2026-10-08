@@ -28,8 +28,18 @@ BETTER = "Did you find Waldo?"
 PCM = b"\x00\x01" * 16000          # 2 s of 16 kHz PCM16
 
 
+#: NOT A REAL ADDRESS, DELIBERATELY: every test here injects its own `post`,
+#: so nothing dials this and the value only has to be URL-shaped. 192.0.2.0/24
+#: is RFC 5737 TEST-NET-1, reserved for documentation and unroutable, so this
+#: fixture cannot go stale with a box again -- it carried the 200G fabric's
+#: `192.168.200.2:18804` until that cable came out on 2026-10-07/08 (task 147),
+#: which is also when the PRODUCTION default moved off it
+#: (`gateway_voice/config.py`, where the live value belongs).
+FAKE_URL = "http://192.0.2.1:18804/v1/audio/transcriptions"
+
+
 def run(**kw):
-    kw.setdefault("url", "http://192.168.200.2:18804/v1/audio/transcriptions")
+    kw.setdefault("url", FAKE_URL)
     return asyncio.run(transcribe(PCM, STREAM, **kw))
 
 

@@ -82,13 +82,16 @@ import datetime as dt
 import http.server
 import importlib.util
 import json
+import os
 import re
 import socket
 import sqlite3
+import subprocess
 import sys
 import threading
 import time
 import tokenize
+import urllib.parse
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -1212,6 +1215,393 @@ def test_clause_4_is_shut_when_either_speech_endpoint_does_not_answer(
     assert c4[dead_side]["answered"] is False
     assert c4["stt" if dead_side == "tts" else "tts"]["answered"] is True
     assert "NOT ANSWERING" in c4["reading"]
+
+
+# ==================== clause 4's two addresses, read and not remembered
+#
+# TASK 147 PART B.2, 2026-10-08. Until that day `tools/quiet_gate.py` carried
+# `DEFAULT_STT = "ws://192.168.200.2:18801/v1/realtime"` and `DEFAULT_TTS =
+# "http://192.168.200.2:8013"` -- the 200G fabric's /30, which Ryan unplugged
+# on 2026-10-07/08. Both became unreachable, and an unreachable address probes
+# `000`, which is INDISTINGUISHABLE from the dead speech box clause 4 exists to
+# catch. So the clause reads `BRAIN_VOICE_STT_URL` and `BRAIN_VOICE_TTS_URL`
+# from the brain's own env, in `deploy/wait-engine.sh`'s order, and FAILS when
+# it cannot -- clause 3's discipline, which these tests mirror case for case.
+
+#: A brain.env SHAPED LIKE THE REAL ONE, DECOYS AND ALL. The live file is mode
+#: 600 and holds `BRAIN_TOKEN`, `CONSOLE_TOKEN`, `BRAIN_VOICE_TTS_KEY`,
+#: `BRAIN_VOICE_STT_KEY` and `BRAIN_TIER_B_KEY`; the gate reads two URLs out of
+#: it and must leak nothing else, so every fixture below carries secrets whose
+#: values are unmistakable in a diff of stdout.
+DECOYS = {
+    "BRAIN_TOKEN": "decoy-brain-token-55f0a1",
+    "CONSOLE_TOKEN": "decoy-console-token-7c31b9",
+    "BRAIN_VOICE_TTS_KEY": "decoy-tts-key-9ab42e",
+    "BRAIN_VOICE_STT_KEY": "decoy-stt-key-10c7dd",
+    "BRAIN_TIER_B_KEY": "decoy-tier-b-key-2f88a0",
+    # A key whose NAME begins with one of the two the gate wants: a prefix
+    # match would take this line's value instead, and the anchor plus `=` is
+    # what stops it.
+    "BRAIN_VOICE_STT_URL_HEALTH": "http://decoy.invalid:1/health",
+}
+
+
+def _env_file(path: Path, stt: str | None = None, tts: str | None = None,
+              extra: str = "") -> Path:
+    """A `KEY=value` EnvironmentFile, the decoys first so an unanchored or
+    last-line-wins-by-accident reader is caught by the ones before."""
+    lines = [f"# {path.name}, written by the test", *(f"{k}={v}" for k, v in DECOYS.items())]
+    if stt is not None:
+        lines.append(f"BRAIN_VOICE_STT_URL={stt}")
+    if tts is not None:
+        lines.append(f"BRAIN_VOICE_TTS_URL={tts}")
+    if extra:
+        lines.append(extra)
+    lines.append("BRAIN_PORT=18792")
+    path.write_text("\n".join(lines) + "\n")
+    return path
+
+
+@pytest.fixture
+def no_speech_env(monkeypatch):
+    """Neither key in the environment, so the FILE decides.
+
+    The suite inherits the shell's environment and this box's own shell may
+    carry these keys; a test that read them would pass for the wrong reason
+    and, worse, would PROBE THE LIVE SPEECH BOX from a unit test.
+    """
+    # THE NAMES ARE SPELLED HERE, not taken from `GATE.SPEECH_URL_KEYS`: a
+    # fixture that reads the constant under test cannot run against the
+    # pre-change source, and the RED-BEFORE run is by reverse-applying the
+    # source, never by mutating a test. `SPEECH_URL_KEYS` is pinned by
+    # `test_the_gate_carries_no_speech_address_of_its_own` instead, which is
+    # where a disagreement between these two spellings would show.
+    for key in ("BRAIN_VOICE_STT_URL", "BRAIN_VOICE_TTS_URL"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.delenv("BRAIN_ENV_FILE", raising=False)
+
+
+def test_clause_4_reads_both_addresses_from_the_brains_own_env_file(
+        capsys, tmp_path, no_speech_env, tier_a_ok):
+    """THE READABLE CASE: both keys present, both endpoints answering, OPEN.
+
+    The addresses come out of the file and the reading SAYS SO, so nobody reads
+    a resolved address as a constant in the tool.
+    """
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    stt = "ws://" + tier_a_ok.removeprefix("http://") + "/v1/realtime"
+    env = _env_file(tmp_path / "brain.env", stt=stt, tts=tier_a_ok)
+    code, payload = run_gate(capsys, [
+        "--window-seconds", "900", "--db", str(db), "--serve-since", EARLY,
+        "--tier-a-url", tier_a_ok, "--brain-env-file", str(env)])
+    assert code == 0, verdicts(payload)
+    c4 = clause(payload, 4)
+    assert c4["verdict"] == "OPEN"
+    assert c4["stt_resolved"]["url"] == stt and c4["tts_resolved"]["url"] == tier_a_ok
+    for side, key in (("stt", "BRAIN_VOICE_STT_URL"), ("tts", "BRAIN_VOICE_TTS_URL")):
+        r = c4[f"{side}_resolved"]
+        assert r["key"] == key
+        assert str(env) in r["source"] and key in r["source"]
+        assert "OPERATOR OVERRIDE" not in r["source"], "a read is not an override"
+        assert c4[side]["answered"] is True
+
+
+@pytest.mark.parametrize("missing", ["BRAIN_VOICE_STT_URL", "BRAIN_VOICE_TTS_URL"])
+def test_clause_4_FAILS_and_names_the_key_it_could_not_read(
+        capsys, tmp_path, no_speech_env, tier_a_ok, missing):
+    """BOTH SIDES, because a clause that fails for the STT and falls back for
+    the TTS passes every test written for the STT.
+
+    AND IT FAILS RATHER THAN PROBING A REMEMBERED ADDRESS. This is the whole of
+    task 147 Part B.2: hours went on this box reading a wrong-port `000` as two
+    dead services (CLAUDE.md, task 112), so "I could not find the address" and
+    "the speech box is dead" must not be the same answer.
+    """
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    present = {"BRAIN_VOICE_STT_URL": "stt", "BRAIN_VOICE_TTS_URL": "tts"}
+    kwargs = {present[k]: tier_a_ok for k in present if k != missing}
+    env = _env_file(tmp_path / "brain.env", **kwargs)
+    code, payload = run_gate(capsys, [
+        "--window-seconds", "900", "--db", str(db), "--serve-since", EARLY,
+        "--tier-a-url", tier_a_ok, "--brain-env-file", str(env)])
+    assert code == 1
+    assert verdicts(payload) == ["OPEN", "OPEN", "OPEN", "FAILED", "OPEN"], \
+        "the gate must be SHUT, and by clause 4 alone"
+    c4 = clause(payload, 4)
+    assert missing in c4["reading"], c4["reading"]
+    assert f"no {missing}= line" in c4["reading"]
+    assert str(env) in c4["reading"]
+    # NOTHING WAS PROBED. Not the missing side and not the present one: a
+    # half-evaluated clause is not a clause.
+    assert c4["stt"] is None and c4["tts"] is None
+    # AND NO ADDRESS IS SUGGESTED, the same rule clause 3's message follows:
+    # a remembered address beside a failed read is how the wrong one gets
+    # copied out of a log and into the next probe.
+    assert "192.168.200" not in c4["reading"]
+    assert ":18801" not in c4["reading"] and ":8013" not in c4["reading"]
+
+
+def test_clause_4_FAILS_when_a_key_is_there_but_EMPTY(
+        capsys, tmp_path, no_speech_env, tier_a_ok):
+    """`BRAIN_VOICE_TTS_URL=` is not an address.
+
+    `deploy/wait-engine.sh:138` reads an empty value as absent and falls back to
+    loopback; this clause reads it as absent and FAILS. The two differ on
+    purpose and `resolve_speech_url`'s docstring says why: the barrier's
+    fallback is LOUD (600 s and a refusal to start) and this one's would be
+    silent. An empty value is also the shape CLAUDE.md's `_flag` denylist
+    warns about -- `=` is not "unset", it is a value somebody typed.
+    """
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    env = _env_file(tmp_path / "brain.env", stt=tier_a_ok, tts="")
+    code, payload = run_gate(capsys, [
+        "--window-seconds", "900", "--db", str(db), "--serve-since", EARLY,
+        "--tier-a-url", tier_a_ok, "--brain-env-file", str(env)])
+    assert code == 1
+    assert clause(payload, 4)["verdict"] == "FAILED"
+    reading = clause(payload, 4)["reading"]
+    assert "BRAIN_VOICE_TTS_URL= is EMPTY" in reading, reading
+
+
+def test_clause_4_FAILS_when_the_env_file_cannot_be_READ(
+        capsys, tmp_path, no_speech_env, tier_a_ok):
+    """No file, and the clause names the PATH it could not open.
+
+    A gate on a box whose env file has been moved or chmod-ed must say that,
+    not probe a remembered address and report the speech box dead.
+    """
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    missing = tmp_path / "not-there.env"
+    code, payload = run_gate(capsys, [
+        "--window-seconds", "900", "--db", str(db), "--serve-since", EARLY,
+        "--tier-a-url", tier_a_ok, "--brain-env-file", str(missing)])
+    assert code == 1
+    c4 = clause(payload, 4)
+    assert c4["verdict"] == "FAILED"
+    assert str(missing) in c4["reading"] and "UNREADABLE" in c4["reading"]
+    # BOTH keys are named, not just the first: the operator fixes one thing.
+    for key in ("BRAIN_VOICE_STT_URL", "BRAIN_VOICE_TTS_URL"):
+        assert key in c4["reading"], key
+    assert c4["stt"] is None and c4["tts"] is None
+
+
+def test_the_environment_beats_the_env_file_as_wait_engine_does(
+        capsys, tmp_path, no_speech_env, tier_a_ok, monkeypatch):
+    """Resolution step 2 beats step 3, `deploy/wait-engine.sh:94-98`.
+
+    Under systemd the two are the same thing -- `brain.service`'s
+    `EnvironmentFile=` has already put the file's keys in the environment -- so
+    this only shows which wins when they DISAGREE, which is what a hand run
+    with an exported override is.
+    """
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    dead = f"http://127.0.0.1:{dead_port()}"
+    env = _env_file(tmp_path / "brain.env", stt=dead, tts=dead)
+    monkeypatch.setenv("BRAIN_VOICE_STT_URL", tier_a_ok)
+    monkeypatch.setenv("BRAIN_VOICE_TTS_URL", tier_a_ok)
+    code, payload = run_gate(capsys, [
+        "--window-seconds", "900", "--db", str(db), "--serve-since", EARLY,
+        "--tier-a-url", tier_a_ok, "--brain-env-file", str(env)])
+    assert code == 0, verdicts(payload)
+    c4 = clause(payload, 4)
+    assert c4["stt_resolved"]["url"] == tier_a_ok != dead
+    assert "environment" in c4["stt_resolved"]["source"]
+
+
+def test_an_EMPTY_environment_value_falls_through_to_the_file(
+        capsys, tmp_path, no_speech_env, tier_a_ok, monkeypatch):
+    """`wait-engine.sh:95` tests `-n "$v"`, so an exported empty string is NOT
+    an answer there and is not one here either. Driven because the two readers
+    must agree on the edge, not only on the common case."""
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    env = _env_file(tmp_path / "brain.env", stt=tier_a_ok, tts=tier_a_ok)
+    monkeypatch.setenv("BRAIN_VOICE_STT_URL", "")
+    monkeypatch.setenv("BRAIN_VOICE_TTS_URL", "")
+    code, payload = run_gate(capsys, [
+        "--window-seconds", "900", "--db", str(db), "--serve-since", EARLY,
+        "--tier-a-url", tier_a_ok, "--brain-env-file", str(env)])
+    assert code == 0, verdicts(payload)
+    c4 = clause(payload, 4)
+    assert str(env) in c4["stt_resolved"]["source"]
+    assert c4["stt_resolved"]["url"] == tier_a_ok
+
+
+def test_the_explicit_flags_still_win_over_both_and_say_they_are_overrides(
+        capsys, tmp_path, no_speech_env, tier_a_ok, monkeypatch):
+    """`--stt-url` / `--tts-url` are kept and LABELLED.
+
+    The 2026-10-08 03:00:07Z brain restart was gated with them (task 147 Part
+    B), so they are not a legacy spelling; and clause 3's rule applies -- an
+    override is never read as a measurement, so the source line says so.
+    """
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    dead = f"http://127.0.0.1:{dead_port()}"
+    env = _env_file(tmp_path / "brain.env", stt=dead, tts=dead)
+    monkeypatch.setenv("BRAIN_VOICE_STT_URL", dead)
+    monkeypatch.setenv("BRAIN_VOICE_TTS_URL", dead)
+    code, payload = run_gate(capsys, [
+        "--window-seconds", "900", "--db", str(db), "--serve-since", EARLY,
+        "--tier-a-url", tier_a_ok, "--brain-env-file", str(env),
+        "--stt-url", tier_a_ok, "--tts-url", tier_a_ok])
+    assert code == 0, verdicts(payload)
+    c4 = clause(payload, 4)
+    for side in ("stt", "tts"):
+        assert c4[f"{side}_resolved"]["url"] == tier_a_ok
+        assert "OPERATOR OVERRIDE" in c4[f"{side}_resolved"]["source"]
+
+
+def test_the_LAST_assignment_in_the_env_file_wins(
+        capsys, tmp_path, no_speech_env, tier_a_ok):
+    """systemd's `EnvironmentFile=` semantics, and `wait-engine.sh:97`'s
+    `tail -n 1`. A file edited twice by `deploy/speech-arm.sh`'s append branch
+    is exactly this shape, and the reader that took the FIRST line would
+    resolve an address the brain is not using."""
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    dead = f"http://127.0.0.1:{dead_port()}"
+    env = _env_file(tmp_path / "brain.env", stt=dead, tts=dead,
+                    extra=f"BRAIN_VOICE_STT_URL={tier_a_ok}\n"
+                          f"BRAIN_VOICE_TTS_URL={tier_a_ok}")
+    code, payload = run_gate(capsys, [
+        "--window-seconds", "900", "--db", str(db), "--serve-since", EARLY,
+        "--tier-a-url", tier_a_ok, "--brain-env-file", str(env)])
+    assert code == 0, verdicts(payload)
+    c4 = clause(payload, 4)
+    assert c4["stt_resolved"]["url"] == tier_a_ok != dead
+    assert "the last of 2 assignment(s)" in c4["stt_resolved"]["detail"]
+
+
+@pytest.mark.parametrize("line", [
+    "# BRAIN_VOICE_TTS_URL=http://commented.invalid:8013",
+    "#BRAIN_VOICE_TTS_URL=http://commented.invalid:8013",
+])
+def test_a_commented_out_assignment_is_not_an_assignment(
+        capsys, tmp_path, no_speech_env, tier_a_ok, line):
+    """`wait-engine.sh:97`'s anchor is `^[[:space:]]*KEY=`, and `#` is not
+    whitespace, so a commented line cannot match. Driven BOTH spellings,
+    because "with a space" and "without" are two strings."""
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    env = _env_file(tmp_path / "brain.env", stt=tier_a_ok, tts=tier_a_ok, extra=line)
+    code, payload = run_gate(capsys, [
+        "--window-seconds", "900", "--db", str(db), "--serve-since", EARLY,
+        "--tier-a-url", tier_a_ok, "--brain-env-file", str(env)])
+    assert code == 0, verdicts(payload)
+    c4 = clause(payload, 4)
+    assert c4["tts_resolved"]["url"] == tier_a_ok
+    assert "commented.invalid" not in json.dumps(payload)
+
+
+def test_NO_OTHER_KEY_FROM_THE_ENV_FILE_CAN_REACH_THE_GATES_OUTPUT(
+        capsys, tmp_path, no_speech_env, tier_a_ok):
+    """THE GATE IS READING A FILE FULL OF SECRETS TO GET TWO URLS.
+
+    `~/.config/hexapod/brain.env` is mode 600 and holds `BRAIN_TOKEN`,
+    `CONSOLE_TOKEN`, `BRAIN_VOICE_TTS_KEY`, `BRAIN_VOICE_STT_KEY` and
+    `BRAIN_TIER_B_KEY`. CLAUDE.md's env-file rule was written after a worker
+    SOURCED such a file and bash executed an unquoted hex key into a transcript,
+    costing a rotation on both boxes (2026-09-20), and again after an agent read
+    a whole `/proc/<pid>/environ` and printed the voice key (2026-09-24). So the
+    parser takes two keys BY NAME and this test drives the whole entry point,
+    in BOTH its text and its JSON forms, over a file whose other values are
+    unmistakable -- the check is on the OUTPUT, not on the parser's intent.
+    """
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    env = _env_file(tmp_path / "brain.env", stt=tier_a_ok, tts=tier_a_ok)
+    args = ["--window-seconds", "900", "--db", str(db), "--serve-since", EARLY,
+            "--tier-a-url", tier_a_ok, "--brain-env-file", str(env)]
+
+    code, printed = run_gate_text(capsys, args)
+    assert code == 0, printed
+    for name, value in DECOYS.items():
+        assert value not in printed, f"{name}'s VALUE reached stdout"
+    # The decoy NAMES are not printed either, bar the two the gate asks for.
+    for name in DECOYS:
+        if name not in ("BRAIN_VOICE_STT_URL", "BRAIN_VOICE_TTS_URL"):
+            assert name not in printed, f"{name} was named in the output"
+
+    # AND THE SAME ON THE FAILING PATH, which is where a reader that dumps what
+    # it saw would do it: the file is read, nothing matches, and the detail
+    # string must still carry only the path, the key and counts.
+    bare = _env_file(tmp_path / "bare.env")
+    code, printed = run_gate_text(capsys, [
+        *args[:-1], str(bare)])
+    assert code == 1
+    assert "FAILED" in printed
+    for name, value in DECOYS.items():
+        assert value not in printed, f"{name}'s VALUE reached stdout on the failing path"
+
+
+def test_the_gate_carries_no_speech_address_of_its_own(capsys, tmp_path):
+    """THE REGRESSION GUARD FOR TASK 147 PART B.2, read off the source.
+
+    Two properties, and the first is the one a future reader will try to
+    "restore" for convenience:
+      * no module-level constant in `tools/quiet_gate.py` holds a URL at all.
+        The deleted `DEFAULT_STT` and `DEFAULT_TTS` were exactly that, and they
+        were the fabric's; `DEFAULT_DB` (a path) and `DEFAULT_CONTAINER` (a
+        docker name) are not addresses and are not URLs.
+      * the two keys are named, by name, and there are two of them.
+    A string inside a COMMENT or a DOCSTRING is deliberately not matched: the
+    old addresses are kept there as dated history, which is the point of the
+    commit, and a grep-based guard would forbid the record.
+    """
+    source = Path(GATE.__file__).read_text()
+    tree = ast.parse(source)
+    offenders = []
+    for node in tree.body:
+        if not isinstance(node, ast.Assign):
+            continue
+        for const in ast.walk(node.value):
+            if isinstance(const, ast.Constant) and isinstance(const.value, str) \
+                    and "://" in const.value:
+                offenders.append((
+                    [t.id for t in node.targets if isinstance(t, ast.Name)],
+                    const.value))
+    assert offenders == [], f"a module constant carries a URL again: {offenders}"
+    assert not hasattr(GATE, "DEFAULT_STT") and not hasattr(GATE, "DEFAULT_TTS")
+    assert GATE.SPEECH_URL_KEYS == {"STT": "BRAIN_VOICE_STT_URL",
+                                    "TTS": "BRAIN_VOICE_TTS_URL"}
+
+
+def test_the_gate_and_wait_engine_resolve_the_SAME_ADDRESS_from_one_file(tmp_path):
+    """THE DRIFT LOCK WITH THE BRAIN'S OWN READINESS BARRIER.
+
+    `deploy/wait-engine.sh` is what `deploy/brain.service`'s two `ExecStartPre`
+    barriers call, so IT decides whether the brain starts and the gate decides
+    whether it is restarted. If they resolved different addresses, a gate could
+    read the speech box healthy and the brain then wait 600 s on something else.
+    They are held equal here by running the script FOR REAL, offline, with
+    `--print-url` (which probes nothing), over the same file the gate is given,
+    and comparing the AUTHORITY: the script prints the derived `/health` URL
+    and the gate the service URL, which is the one documented difference
+    (`resolve_speech_url`'s docstring), so the path is expected to differ and
+    the host and port are not.
+    """
+    far = "10.11.12.13"      # not a box: only the authority is compared
+    env = _env_file(tmp_path / "brain.env",
+                    stt=f"ws://{far}:18801/v1/realtime", tts=f"http://{far}:8013")
+    script = Path(GATE.__file__).resolve().parents[1] / "deploy" / "wait-engine.sh"
+    assert script.is_file(), script
+    for tag, engine in (("STT", "stt"), ("TTS", "tts")):
+        got = subprocess.run([str(script), engine, "--print-url"],
+                             capture_output=True, text=True, timeout=30,
+                             env={**os.environ, "BRAIN_ENV_FILE": str(env),
+                                  "HOME": str(tmp_path)})
+        assert got.returncode == 0, got.stderr
+        barrier = urllib.parse.urlsplit(got.stdout.strip())
+        gate = urllib.parse.urlsplit(
+            GATE.resolve_speech_url(tag, None, str(env))["url"])
+        assert gate.netloc == barrier.netloc == f"{far}:{18801 if tag == 'STT' else 8013}"
+        assert barrier.path == "/health", barrier.path
 
 
 # ======================================= the argv reader, over captured samples

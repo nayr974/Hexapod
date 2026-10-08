@@ -5,8 +5,12 @@ THE MEASUREMENT THIS IS WRITTEN AGAINST. Results 33 A.3.6, nine runs on
 586.4 ms against the 579 ms pre-gist baseline) but **the stream crosses below
 real time when a gist call sits six seconds or more inside it** -- RTF p50
 0.9625 with an overlap >= 6 s against 1.2383 without, on the eight clean runs.
-The gist's Tier B (`192.168.200.2:8004`) and the TTS (`192.168.200.2:8013`) are
-the same box. And A.3.5: 869 calls in a day, zero failures, and **no ledger row
+The gist's Tier B and the TTS are the same box. (The addresses quoted here
+when this was written, `192.168.200.2:8004` and `192.168.200.2:8013`, were
+the 200G fabric's; it came out on 2026-10-07/08 and both answer at
+`10.0.0.45` today, task 147. The measurement is unchanged -- it rests on the
+two engines sharing one box, which they still do.)
+And A.3.5: 869 calls in a day, zero failures, and **no ledger row
 at all** -- the whole of that had to be parsed out of `perception.log`.
 
 WHAT IS PINNED HERE, AND THE ONE THING THAT MATTERS MOST. `runs` is
@@ -71,7 +75,13 @@ class _Client:
                 self.finish_reason)
 
     def describe(self):
-        return {"url": "http://192.168.200.2:8004", "model": "tier-b"}
+        # NOT A REAL ADDRESS, DELIBERATELY. Nothing in this file dials it --
+        # the stage is handed this fake tier -- so the string only has to be
+        # URL-shaped. 192.0.2.0/24 is RFC 5737 TEST-NET-1, reserved for
+        # documentation and unroutable, so a fixture can never again go stale
+        # with a box (it was the 200G fabric's 192.168.200.2:8004 until the
+        # cable came out on 2026-10-07/08, task 147).
+        return {"url": "http://192.0.2.1:8004", "model": "tier-b"}
 
 
 class _Store:

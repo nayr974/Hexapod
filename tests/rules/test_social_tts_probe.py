@@ -303,9 +303,11 @@ def test_THE_GATE_AND_THE_BRAIN_AGREE_ABOUT_WHAT_ANSWERING_MEANS(monkeypatch):
     """The drift lock between `quiet_gate.clause4` and `gateway_voice.answering`.
 
     **IT COMPARES VERDICTS OVER A TABLE OF OUTCOMES, NOT CONSTANTS.** A test that
-    asserted `DEFAULT_TTS == <the brain's default>` would be green while the two
-    disagreed about whether a 401 or a timeout is "up", which is the part that
-    decides. So both are driven over the six answers the real `urlopen` can give
+    asserted the gate's default URL equalled the brain's would be green while the
+    two disagreed about whether a 401 or a timeout is "up", which is the part that
+    decides. (And from 2026-10-08 there is no constant left to assert: both sides
+    read `BRAIN_VOICE_TTS_URL` and the gate FAILS clause 4 when it cannot, task
+    147 Part B.2.) So both are driven over the six answers the real `urlopen` can give
     and the verdicts are asserted equal, answer by answer.
 
     WHY A TEST AND NOT AN IMPORT: `tools/quiet_gate.py`'s docstring refuses both
@@ -326,13 +328,25 @@ def test_THE_GATE_AND_THE_BRAIN_AGREE_ABOUT_WHAT_ANSWERING_MEANS(monkeypatch):
     finally:
         sys.path.pop(0)
 
+    #: NEITHER SIDE HAS A DEFAULT ADDRESS ANY MORE, which is the point of task
+    #: 147 Part B.2: the gate's `DEFAULT_STT`/`DEFAULT_TTS` were the 200G
+    #: fabric's literals and are gone, and clause 4 now reads
+    #: `BRAIN_VOICE_STT_URL`/`BRAIN_VOICE_TTS_URL` or FAILS. So this test hands
+    #: both sides the same fake, RFC 5737 TEST-NET-1 (unroutable, reserved for
+    #: documentation), through `resolve_speech_url`'s OPERATOR OVERRIDE arm --
+    #: which also means no env file is read here. What is compared is the
+    #: VERDICTS, as it always was.
+    fake_tts = "http://192.0.2.1:8013"
+    fake_stt = "ws://192.0.2.1:18801/v1/realtime"
     for name, opener, is_answering in OUTCOMES:
         monkeypatch.setattr(urllib.request, "urlopen", opener)
-        brain_says = answering.tts_answering(quiet_gate.DEFAULT_TTS)
+        brain_says = answering.tts_answering(fake_tts)
         #: Clause 4's own verdict, through the gate's entry point for TTS: the STT
         #: url is given the same opener, so OPEN/SHUT is TTS's answer here.
-        clause = quiet_gate.clause4(quiet_gate.DEFAULT_STT, quiet_gate.DEFAULT_TTS,
-                                    0.1)
+        clause = quiet_gate.clause4(
+            quiet_gate.resolve_speech_url("STT", fake_stt, "/nonexistent.env"),
+            quiet_gate.resolve_speech_url("TTS", fake_tts, "/nonexistent.env"),
+            0.1)
         gate_says = clause["tts"]["answered"]
         assert brain_says is is_answering, name
         assert gate_says is is_answering, name
@@ -349,9 +363,9 @@ def test_THE_GATE_AND_THE_BRAIN_AGREE_ABOUT_WHAT_ANSWERING_MEANS(monkeypatch):
         raise urllib.error.URLError(ConnectionRefusedError())
 
     monkeypatch.setattr(urllib.request, "urlopen", _open)
-    answering.tts_answering("http://192.168.200.2:8013")
-    quiet_gate.probe("http://192.168.200.2:8013", 0.1)
-    assert asked == ["http://192.168.200.2:8013"] * 2
+    answering.tts_answering(fake_tts)
+    quiet_gate.probe(fake_tts, 0.1)
+    assert asked == [fake_tts] * 2
 
     #: And the websocket rewrite travels with the rule, so the shared function is
     #: usable for the STT half too and cannot drift from clause 4 there either.

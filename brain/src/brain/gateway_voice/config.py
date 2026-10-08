@@ -139,11 +139,26 @@ class VoiceConfig:
     #: line at a gated restart, not by shipping it on, so a restart that does
     #: not name it changes nothing about how the robot hears.
     second_pass: bool = False
-    #: The bound p2p address of `deploy/gx10-2/stt-second-pass.service`. NOT
+    #: The bound LAN address of `deploy/gx10-2/stt-second-pass.service`. NOT
     #: loopback: the brain is on gx10-1 and the engine is on gx10-2, and a
     #: loopback default here would silently never reach it (results 105 B.9,
-    #: where a loopback probe of a fabric-bound engine read as an outage).
-    second_pass_url: str = "http://192.168.200.2:18804/v1/audio/transcriptions"
+    #: where a loopback probe of a remote-bound engine read as an outage).
+    #:
+    #: **CHANGED 2026-10-08, TASK 147, AND THIS DEFAULT WAS LIVE.** It read
+    #: ``http://192.168.200.2:18804/...`` -- the 200G fabric's /30 -- until
+    #: Ryan unplugged that cable on 2026-10-07/08. THIS KEY IS NOT IN
+    #: ``~/.config/hexapod/brain.env`` on gx10-1 (checked 2026-10-08 03:4xZ by
+    #: key name, and absent from the live brain child's environ) while
+    #: ``BRAIN_VOICE_SECOND_PASS`` is ON there, so the brain restarted at
+    #: 03:00:07Z dialling THIS LITERAL: task 147 Part B.1 swept brain.env for
+    #: the dead address and could not have caught it, because the address was
+    #: here. 10.0.0.45:18804 answers 401 -- up AND authenticated -- read from
+    #: gx10-1 at 03:46:09Z. `second_pass.transcribe` fails OPEN in every
+    #: branch and logs at INFO, so the cost was a silent loss of the second
+    #: pass on every turn and 0 ERROR lines; no turn was taken between the
+    #: restart and this fix (0 ``voice: turn ended`` lines since 03:00Z).
+    #: It takes effect at the next brain restart, not at this commit.
+    second_pass_url: str = "http://10.0.0.45:18804/v1/audio/transcriptions"
     #: Above the measured cold maximum of 180 ms at Ryan's longest turn
     #: (results 103 stage 1(a)), so a miss is a fault and not merely a long
     #: utterance.
@@ -215,9 +230,12 @@ class VoiceConfig:
                 get("BRAIN_VOICE_COMMIT_TIMEOUT_S", turn_end.COMMIT_TIMEOUT_S)
             ),
             second_pass=_flag(get("BRAIN_VOICE_SECOND_PASS"), False),
+            #: The literal is the dataclass default's, kept in step with it by
+            #: `tests/rules/test_second_pass.py`; see the field above for why
+            #: it moved off the fabric on 2026-10-08.
             second_pass_url=get(
                 "BRAIN_VOICE_SECOND_PASS_URL",
-                "http://192.168.200.2:18804/v1/audio/transcriptions"),
+                "http://10.0.0.45:18804/v1/audio/transcriptions"),
             second_pass_deadline_ms=float(get(
                 "BRAIN_VOICE_SECOND_PASS_DEADLINE_MS",
                 second_pass_mod.DEADLINE_MS)),

@@ -89,9 +89,13 @@ Results 33 A.3.6 measured what this file costs the robot's mouth. Nine runs on
 real time** when a gist call sits six seconds or more inside it -- RTF p50
 **0.9625** with an overlap >= 6 s against **1.2383** without, on the eight clean
 runs. Below 1.0 the robot cannot keep its own mouth fed. The cause is not this
-file's cost on gx10-1: the gist's Tier B (`192.168.200.2:8004`) and the TTS
-engine (`192.168.200.2:8013`) are **the same box**, and for the 3.9 s p50 (8.2 s
-max) of a call the TTS is sharing gx10-2 with it.
+file's cost on gx10-1: the gist's Tier B and the TTS engine are **the same
+box**, and for the 3.9 s p50 (8.2 s max) of a call the TTS is sharing gx10-2
+with it. (The addresses this paragraph quoted when it was written,
+`192.168.200.2:8004` and `192.168.200.2:8013`, were the 200G fabric's and are
+unreachable since 2026-10-07/08; both services answer at `10.0.0.45` on the
+LAN today, task 147. THE MEASUREMENT IS UNCHANGED and is not restated: the
+claim it rests on is that the two engines share one box, which they still do.)
 
 So the cadence slot now **yields**: no call starts while a run is speaking or
 queued (`SpeechProbe`).

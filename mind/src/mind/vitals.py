@@ -63,11 +63,17 @@ MIND_TIMEOUT_S = 6.0
 #: * Tier A is the ``qwen38-flash`` container on ``127.0.0.1:18300``
 #:   (`BRAIN_TIER_A_URL`); the unit is still installed, `disabled`, and dead
 #:   (its log stops 2026-09-08).
-#: * Tier B, TTS and STT run on **gx10-2** -- `BRAIN_TIER_B_URL`
-#:   ``192.168.200.2:8004``, `BRAIN_VOICE_TTS_URL` ``192.168.200.2:8013``,
-#:   `BRAIN_VOICE_STT_URL` ``ws://192.168.200.2:18801``. `deploy/gx10-2/`
+#: * Tier B, TTS and STT run on **gx10-2** -- `BRAIN_TIER_B_URL`,
+#:   `BRAIN_VOICE_TTS_URL` and `BRAIN_VOICE_STT_URL` name it. `deploy/gx10-2/`
 #:   holds their units. The copies under `deploy/` are gx10-1's leftovers and
 #:   can never be active here.
+#:   (The three addresses this entry quoted when it was written were the 200G
+#:   fabric's, ``192.168.200.2`` at :8004, :8013 and :18801; Ryan unplugged
+#:   that cable on 2026-10-07/08 and all three now answer at ``10.0.0.45`` on
+#:   the LAN, task 147. The REASON the tuple is empty does not depend on the
+#:   address and is not restated: those four local units are dead whatever
+#:   address the live engines are at. The keys are named instead of their
+#:   values so this entry cannot go stale again.)
 #:
 #: So the probe read four local units that were dead by construction and the
 #: vital reported ``bad`` on every tick for sixteen days. Its line --

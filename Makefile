@@ -325,13 +325,19 @@ robot-build-wheel:  ## uv build the Pi wheel into body/env/wheels; robot untouch
 #   make speech-remote           gx10-2's engines at $(SPEECH_HOST); stops the local three
 #   make speech-local            back to loopback; starts the three in order
 #
-#   make speech-remote SPEECH_HOST=192.168.200.2   the 200G fabric: gx10-2's
-#                                address on the first pair NIC
-#   make speech-remote SPEECH_HOST=10.0.0.46       back to Wi-Fi/LAN (the default)
+#   make speech-remote SPEECH_HOST=10.0.0.45       a named address (the default)
 #
 # ARGS still reaches the script, and a `--host` in it wins over SPEECH_HOST
 # (the script takes the last one it is given).
-SPEECH_HOST ?= 10.0.0.46
+#
+# HISTORY, 2026-10-07/08 (task 147): this block used to offer a second arm,
+# `SPEECH_HOST=192.168.200.2`, "the 200G fabric: gx10-2's address on the first
+# pair NIC", with 10.0.0.46 as the Wi-Fi/LAN default. Ryan unplugged the fabric
+# cable, so every 192.168.200.x address is unreachable (the adapters themselves
+# are untouched: RYAN-DECISIONS 47), and the speech box's LAN address is
+# 10.0.0.45, not the 10.0.0.46 of task 17 Part C.3 -- read from gx10-1 at
+# 2026-10-08 03:46:09Z. deploy/speech-arm.sh's header carries the full note.
+SPEECH_HOST ?= 10.0.0.45
 
 speech-local:  ## point the brain at this box's speech engines and start them (DRY=1 first)
 	deploy/speech-arm.sh local $(if $(DRY),--dry-run,) $(ARGS)

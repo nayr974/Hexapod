@@ -55,6 +55,49 @@ MAKEFILE = REPO_ROOT / "Makefile"
 
 ENGINES = ("tier-a", "tier-b", "tts", "stt")
 
+#: A HOST THAT IS NOT A BOX. 192.0.2.0/24 is RFC 5737 TEST-NET-1, reserved for
+#: documentation and guaranteed unroutable, so the pass-through tests below can
+#: never be read as a claim about where anything runs and can never go stale
+#: with an address. They carried the 200G fabric's `192.168.200.2` until that
+#: cable came out on 2026-10-07/08 (task 147), and `10.0.0.46`, which was the
+#: speech box's address in task 17 Part C.3 and had moved to `10.0.0.45` by
+#: then -- two fixtures stale at once, which is why neither is a real address
+#: any more.
+FIXTURE_HOST = "192.0.2.42"
+
+
+def _speech_host_default() -> str:
+    """`SPEECH_HOST ?= …` out of the Makefile, by name.
+
+    READ, NEVER RETYPED. The live default belongs in one place; a copy here is
+    a second thing to go stale, which is exactly what happened to the three
+    addresses in this file.
+    """
+    for line in MAKEFILE.read_text().splitlines():
+        stripped = line.strip()
+        if stripped.startswith("SPEECH_HOST") and "?=" in stripped:
+            return stripped.split("?=", 1)[1].strip()
+    raise AssertionError("the Makefile no longer defines SPEECH_HOST ?= …")
+
+
+SPEECH_HOST_DEFAULT = _speech_host_default()
+
+
+def _script_remote_default() -> str:
+    """`REMOTE_HOST="${SPEECH_HOST:-${SPEECH_REMOTE_HOST:-…}}"` out of the
+    script, by name. The default a HAND run of `deploy/speech-arm.sh remote`
+    gets; `make` passes `--host $(SPEECH_HOST)` and so gets the Makefile's.
+    `test_the_makefile_and_the_script_name_the_same_default_host` asserts the
+    two are equal, which is why either may be read below."""
+    hosts = re.findall(
+        r'REMOTE_HOST="\$\{SPEECH_HOST:-\$\{SPEECH_REMOTE_HOST:-([^}]+)\}\}"',
+        SPEECH_ARM.read_text())
+    assert len(hosts) == 1, f"one REMOTE_HOST default, found {hosts}"
+    return hosts[0]
+
+
+SCRIPT_REMOTE_DEFAULT = _script_remote_default()
+
 # The absolute path the COMMITTED units spell out: gx10-1's checkout. Read from
 # the Makefile, because that is the string `units-install` rewrites; the two
 # have to agree, and one test below asserts they do.
@@ -320,20 +363,51 @@ def _remote_command(**overrides: str) -> str:
 
 
 def test_the_remote_arm_takes_its_address_from_speech_host():
-    """Moving speech onto the 200G fabric is one variable, not an edit.
+    """Moving speech to another address is one variable, not an edit.
 
-    `SPEECH_HOST=192.168.200.2` is gx10-2 on the first pair NIC;
-    `SPEECH_HOST=10.0.0.46` is the same box over Wi-Fi/LAN, and is the default
-    so that a bare `make speech-remote` keeps meaning what it meant.
+    THE DEFAULT IS THE SPEECH BOX'S LAN ADDRESS AND IS ASSERTED AGAINST THE
+    MAKEFILE'S OWN VALUE, not against a literal retyped here: the point of the
+    test is that `SPEECH_HOST` reaches the script and that `ARGS` beats it, and
+    a second copy of the address in this file is a second thing to go stale.
+    It had gone stale: this test asserted `--host 10.0.0.46` (gx10-2's address
+    in task 17 Part C.3) and offered `192.168.200.2` as "the 200G fabric", and
+    on 2026-10-08 the fabric cable is out and the speech box answers at
+    10.0.0.45 (task 147).
     """
-    assert "--host 10.0.0.46" in _remote_command()
-    assert "--host 192.168.200.2" in _remote_command(SPEECH_HOST="192.168.200.2")
+    default = SPEECH_HOST_DEFAULT
+    assert default and default != "", "the Makefile must name a default host"
+    assert f"--host {default}" in _remote_command()
+    assert f"--host {FIXTURE_HOST}" in _remote_command(SPEECH_HOST=FIXTURE_HOST)
+    #: AND THE DEFAULT IS NOT THE DEAD FABRIC. The /30 came out on
+    #: 2026-10-07/08; a default of `192.168.200.x` would write an unreachable
+    #: address into brain.env on a bare `make speech-remote` and the brain's
+    #: barrier would wait 600 s on nothing.
+    assert not default.startswith("192.168.200."), default
+
+
+def test_the_makefile_and_the_script_name_the_same_default_host():
+    """TWO FILES CARRY THE REMOTE DEFAULT AND THEY MUST AGREE.
+
+    `make speech-remote` passes `--host $(SPEECH_HOST)` explicitly, so the
+    Makefile's value is what a `make` user gets; a hand run of
+    `deploy/speech-arm.sh remote` with no flag gets the script's own
+    `REMOTE_HOST` default. Two spellings of one address is how one of them goes
+    stale -- which is how `10.0.0.46` survived in both after the box moved to
+    `10.0.0.45` (task 147, 2026-10-08). Neither is read from `brain.env`, and
+    deliberately: this script is the WRITER of those keys, so reading the
+    address out of the file it exists to set would be circular (its header says
+    so, and `tools/quiet_gate.py`'s clause 4, which is a READER, does read it).
+    """
+    assert SCRIPT_REMOTE_DEFAULT == SPEECH_HOST_DEFAULT, (
+        SCRIPT_REMOTE_DEFAULT, SPEECH_HOST_DEFAULT)
+    #: And neither is on the dead /30.
+    assert not SCRIPT_REMOTE_DEFAULT.startswith("192.168.200."), SCRIPT_REMOTE_DEFAULT
 
 
 def test_args_still_reaches_the_switch_and_wins_over_speech_host():
     """The script takes the last --host it is given, so ARGS is last on the line."""
-    cmd = _remote_command(SPEECH_HOST="192.168.200.2", ARGS="--host 10.0.0.99")
-    assert cmd.index("--host 192.168.200.2") < cmd.index("--host 10.0.0.99")
+    cmd = _remote_command(SPEECH_HOST=FIXTURE_HOST, ARGS="--host 192.0.2.99")
+    assert cmd.index(f"--host {FIXTURE_HOST}") < cmd.index("--host 192.0.2.99")
 
 
 # ----------------------------------------------------------- the URL resolver
@@ -472,9 +546,15 @@ def test_the_dry_run_names_the_three_keys_and_only_those(
     out = _dry("remote", env_file, tmp_path, fake_bin).stdout
     edits = [ln for ln in out.splitlines() if ln.startswith("would: sed -i")]
     assert len(edits) == 3
-    assert sum("BRAIN_VOICE_STT_URL=ws://10.0.0.46:18801/v1/realtime" in ln for ln in edits) == 1
-    assert sum("BRAIN_VOICE_TTS_URL=http://10.0.0.46:8013" in ln for ln in edits) == 1
-    assert sum("BRAIN_TIER_B_URL=http://10.0.0.46:8004" in ln for ln in edits) == 1
+    # THE SCRIPT'S OWN DEFAULT, READ, NOT RETYPED. This test asserted
+    # `10.0.0.46` until 2026-10-08 and that address had moved to `10.0.0.45`
+    # (task 147): a literal here is a second copy of a live value, and the
+    # property under test is that a bare `remote` writes the three keys at ONE
+    # host, whatever that host is.
+    host = SCRIPT_REMOTE_DEFAULT
+    assert sum(f"BRAIN_VOICE_STT_URL=ws://{host}:18801/v1/realtime" in ln for ln in edits) == 1
+    assert sum(f"BRAIN_VOICE_TTS_URL=http://{host}:8013" in ln for ln in edits) == 1
+    assert sum(f"BRAIN_TIER_B_URL=http://{host}:8004" in ln for ln in edits) == 1
     assert not any("BRAIN_TIER_A_URL" in ln for ln in edits), "Tier A stays on this box"
 
 
@@ -490,19 +570,19 @@ def test_speech_host_writes_the_three_urls_at_that_address(
         env_file=env_file,
         home=tmp_path,
         PATH=f"{fake_bin}:{os.environ.get('PATH', '/usr/bin:/bin')}",
-        SPEECH_HOST="192.168.200.2",
+        SPEECH_HOST=FIXTURE_HOST,
     )
     assert got.returncode == 0, got.stderr
     edits = [ln for ln in got.stdout.splitlines() if ln.startswith("would: sed -i")]
     assert len(edits) == 3
     assert (
-        sum("BRAIN_VOICE_STT_URL=ws://192.168.200.2:18801/v1/realtime" in ln for ln in edits) == 1
+        sum(f"BRAIN_VOICE_STT_URL=ws://{FIXTURE_HOST}:18801/v1/realtime" in ln for ln in edits) == 1
     )
-    assert sum("BRAIN_VOICE_TTS_URL=http://192.168.200.2:8013" in ln for ln in edits) == 1
-    assert sum("BRAIN_TIER_B_URL=http://192.168.200.2:8004" in ln for ln in edits) == 1
+    assert sum(f"BRAIN_VOICE_TTS_URL=http://{FIXTURE_HOST}:8013" in ln for ln in edits) == 1
+    assert sum(f"BRAIN_TIER_B_URL=http://{FIXTURE_HOST}:8004" in ln for ln in edits) == 1
     assert not any("BRAIN_TIER_A_URL" in ln for ln in edits), "Tier A stays on this box"
     # The operator can read the host off the output without opening the file.
-    assert "host=192.168.200.2" in got.stdout
+    assert f"host={FIXTURE_HOST}" in got.stdout
 
 
 def test_the_host_flag_beats_speech_host_which_beats_the_older_name(
@@ -524,9 +604,9 @@ def test_the_host_flag_beats_speech_host_which_beats_the_older_name(
         assert got.returncode == 0, got.stderr
         return re.search(r"host=(\S+)", got.stdout).group(1)
 
-    assert host_of(SPEECH_REMOTE_HOST="10.0.0.77") == "10.0.0.77"
-    assert host_of(SPEECH_HOST="192.168.200.2", SPEECH_REMOTE_HOST="10.0.0.77") == "192.168.200.2"
-    assert host_of("--host", "10.0.0.99", SPEECH_HOST="192.168.200.2") == "10.0.0.99"
+    assert host_of(SPEECH_REMOTE_HOST="192.0.2.77") == "192.0.2.77"
+    assert host_of(SPEECH_HOST=FIXTURE_HOST, SPEECH_REMOTE_HOST="192.0.2.77") == FIXTURE_HOST
+    assert host_of("--host", "192.0.2.99", SPEECH_HOST=FIXTURE_HOST) == "192.0.2.99"
 
 
 def test_the_remote_arm_stops_the_three_engines_in_reverse_chain_order(
