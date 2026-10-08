@@ -23,7 +23,44 @@ import urllib.request
 from datetime import UTC, datetime
 
 OUT = pathlib.Path.home() / ".local/state/hexapod/1hz"
-TIERB = "http://192.168.200.2:8004/metrics"
+
+
+def _bind_addr() -> str:
+    """`HEXAPOD_BIND_ADDR` from `box.env`, the one place the address is written.
+
+    **THIS WAS A HARDCODED `192.168.200.2` AND IT IS THE SECOND STALE COPY OF AN
+    ADDRESS ONE FILE EDIT WAS SUPPOSED TO MOVE** (task 147 Part A). The units all read
+    `box.env`; this sampler is launched by a unit with NO `EnvironmentFile`, so it
+    could not see the variable and carried its own copy of the value instead -- which
+    went dead with the fabric cable and would have read as "Tier B has no metrics"
+    rather than as a wrong address.
+
+    Read from the file beside this script rather than by adding an `EnvironmentFile`
+    to the unit, so there is ONE source of truth and no unit-file change (the
+    installed units on this box are symlinks into this directory, and a unit-file
+    change needs a `daemon-reload` that a value change does not).
+
+    PARSED, NEVER SOURCED: `box.env` sits beside files that hold secrets and the rule
+    is the same for all of them -- a non-executing parser, one key by name. Falls back
+    to loopback, which is always bindable, so a missing file degrades the sampler's
+    Tier B column rather than killing the tick.
+    """
+    env = pathlib.Path(__file__).resolve().parent / "box.env"
+    try:
+        for line in env.read_text().splitlines():
+            if line.startswith("HEXAPOD_BIND_ADDR="):
+                addr = line.split("=", 1)[1].strip()
+                if addr and addr != "0.0.0.0":
+                    return addr
+    except OSError:
+        pass
+    return "127.0.0.1"
+
+
+BIND_ADDR = _bind_addr()
+TIERB = f"http://{BIND_ADDR}:8004/metrics"
+#: TTS stays on LOOPBACK deliberately: this sampler runs ON the box that serves it, so
+#: loopback is the shortest path and is immune to whatever the LAN address becomes.
 TTS = "http://127.0.0.1:8013/health"
 PERIOD = 1.0
 

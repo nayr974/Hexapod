@@ -1,0 +1,46 @@
+# TASK 148, PROPOSED, NOT INSTALLED. This file is a RECORD of what would go to
+# /etc/netplan/96-hexapod-lan-static.yaml; gx10-2's worker has no sudo, so it is
+# staged here and Ryan installs it (results 148 carries the exact commands).
+#
+# Ryan, 2026-10-08: "static seems like the way to go".
+#
+# WHAT IT DOES: pins enP7s7 (the 1 GbE port on the small switch, the one the brain
+# and the Pi reach the speech services on) to the address it already holds, so the
+# DHCP lease can no longer move it: HEXAPOD_BIND_ADDR and every brain-side endpoint
+# stay correct across a renewal.
+#
+# **IT IS NUMBERED 96 SO IT SORTS AFTER THE TWO 90-NM-* FILES AND AFTER
+# 95-hexapod-pair.yaml**, which is the fabric stanza and is NOT touched by this.
+#
+# RENDERER IS NetworkManager BECAUSE THAT IS WHAT IS ACTUALLY IN CHARGE: both
+# NetworkManager and systemd-networkd read as active on this box, and enP7s7 is
+# owned by the NM connection "Wired connection 2" (UUID 8f25cda5-793c-3498-9b88-
+# 7f8a4948c7e2, ipv4.method:auto). A stanza rendered to networkd would put two
+# managers on one interface.
+#
+# **IPv6 IS IN USE AND MUST SURVIVE.** enP7s7 holds a global SLAAC address
+# (2001:569:be2a:2700::/64), a temporary privacy address, and the default v6 route
+# via RA at metric 100. So `accept-ra` stays TRUE and no dhcp6/ipv6 method is
+# forced: only the v4 address method changes.
+#
+# **THE METRIC IS PINNED AT 100 ON PURPOSE.** Wi-Fi (wlP9s9) holds the same subnet
+# at metric 600, so the wired path must keep the lower metric or the box would
+# prefer Wi-Fi, which measured 74 ms from here and is not a speech path.
+network:
+  version: 2
+  renderer: NetworkManager
+  ethernets:
+    enP7s7:
+      dhcp4: false
+      accept-ra: true
+      addresses:
+        - 10.0.0.45/24
+      routes:
+        - to: default
+          via: 10.0.0.1
+          metric: 100
+      nameservers:
+        addresses:
+          - 10.0.0.1
+          - 2001:568:ff09:10c::68
+          - 2001:568:ff09:10b::124
