@@ -950,3 +950,94 @@ accounted for, not smoothed**: `tests/rules/test_perception_sev.py:81` is a
 one `skipped` and `--collect-only` does not count at all. It shows in the replay
 arm the same way (2 passed + 1 skipped against 2 selected), it is invariant to
 this change, and it is why 7968 + 22 + 1 = 7991 sits one above 7990.
+
+---
+
+## 4. RE-ARMED: `BRAIN_SOCIAL_MOMENT=1`, gated restart 08:04:14.606Z
+
+Under Ryan's standing instruction not to hold work for his word. Items 1 and 2 are
+the brief's own stated minimum for this flip; item 3 is not startable (its
+instrument does not exist), item 4 is closed by 145, item 5 is open and needs him
+at the robot.
+
+### 4.1 The edit, and the polarity trap it sits beside
+
+`BRAIN_SOCIAL_MOMENT=0` → `=1`, line 382, **exactly 1 assignment of 413 lines**,
+asserted as `0` before the write and backed up first. The value's bytes were read
+(`30`, len 1) rather than its rendering, because **the two re-arm knobs have
+opposite parser polarities**:
+
+| knob | parser | a typo in the value |
+|---|---|---|
+| `BRAIN_SOCIAL_MOMENT` | `_on(...)`, `app.py:1337` — **allowlist** | leaves it **OFF** (safe) |
+| `BRAIN_GAZE_POLICY` | `_flag(..., False)`, `app.py:1331` — **denylist** | `00` reads **ON** (fails open) |
+
+The one that fails open is the one gated on item 5's *unmeasured* DoA sign. **I did
+not touch it**; it is still `0`, confirmed from the child's environ.
+
+### 4.2 The step line
+
+Gate OPEN on all five clauses first, exit 0. pid 582338 → 582987, `/health` 200 in
+~4 s. Log: 224 lines in 08:04 and 35 in 08:05, **0 ERROR / 0 WARNING / 0 CRITICAL**.
+
+**The positive reading — the process's own statement, with a clean control:**
+
+```
+social moment: built (answerer=True, gate=yes)
+  in the 08:04 restart (MOMENT=1): 1 occurrence
+  in the 08:00 restart (MOMENT=0): 0 occurrences
+```
+
+The 08:00 restart is the control, and it is a real one: the same brain, the same
+tree, the knob the only difference. `answerer=True` confirms the brief's "one flip
+for two writers" — `cfg.social_answer`'s block is nested inside `cfg.social_moment`
+(`app.py:2393` in `:2391`), so arming the moment armed the answerer with it.
+
+`moment` at attach: `openness 'engaged'`, `policy 'follow'`, `loaded True`,
+`rest_factor 1.0`, focus carrying three identities including `id:Ryan`.
+
+### 4.3 THE STEP LINE'S INSTRUMENT IS A LOG LINE, NOT `/health`
+
+Worth correcting before anyone looks in the wrong place: `MomentTask.describe()`'s
+counters — `hold_ticks`, `hold_releases`, `hold_episodes` — are **not published to
+`/health`**. `app.py:2755-2756` passes `describe()` into
+`log.info("social moment: attached (%s)")`, once, at attach. `/health` carries only
+the **relay** side under `body.gaze_relay`: the eight `hold_*` counters and the
+`hold` dict (`in_force`, `episodes`, `glances`, `budget`, `left_s`,
+`subject_untargeted`). So the denominator (`hold_offers`) is live-readable and the
+three task-side counters are a one-shot log line that will not update.
+
+At attach, every one of them is **0**, and `hold_offers` is **0**.
+
+### 4.4 WHAT THESE ZEROS DO AND DO NOT MEAN — read this before calling it working
+
+1. **Every counter is 0 because nothing has happened yet.** `MomentTask` is
+   **hook-driven** — it fires on a `social.scene` change, not on a timer. Until Ryan
+   next converses there is nothing to hold. `hold_ticks` at 0 **with `focus_raised`
+   also 0** is the inert state; `hold_ticks` 0 with `focus_raised` above zero would
+   be this item broken, and that is the comparison to make, not the bare zero.
+2. **`hold_refused_explore` and `hold_refused_orient` CANNOT fire at all right now.**
+   With `BRAIN_GAZE_POLICY=0` no orient writer is constructed in the process
+   (`app.py:2316`) and no explore policy renders. Those two zeros are **the knob being
+   off, not the hold working.** This flip exercises the **KEEP arm and the glance
+   budget, and nothing else.**
+3. So the first meaningful reading needs **a window containing replies**, and the
+   honest denominator for every `hold_refused_*` is `hold_offers`.
+
+### 4.5 Still owed, and whose
+
+- **`BRAIN_GAZE_POLICY=1`** — gated on item 5, which needs Ryan at the robot: the
+  DoA left/right sign. `GET /api/state/doa` answers 200 but returned **`null`, 4
+  bytes**, three times a second apart in a quiet room — *a null from a window in
+  which nobody made a sound*, which establishes only that the route answers. If the
+  array turns out to have no usable sign, the honest outcome is **RETIRED, not
+  pending**, and he is owed that plainly.
+- **Item 3** and the (A)/(B)/(C) choice — gated, and §3's finding changes the case
+  for it.
+- **One residual risk named by the builder and not fixed**, because changing a line
+  after the gates ran would void the receipt: `_hold_head` opens with
+  `if relay is None or not hasattr(relay, "hold_head")`, and the `hasattr` arm is a
+  **silent skip**. Production is covered (one `GazeRelay`; `relay=None` takes the
+  first clause), but five test files carry a `_Relay` stub and two build a real
+  `MomentTask` on one — so a future test meaning to exercise the hold *through a
+  stub* would pass vacuously. The fix is to make that arm count or raise.
