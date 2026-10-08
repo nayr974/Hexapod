@@ -332,14 +332,61 @@ a stale frame at 200 (the 26.2-hour freeze of 2026-10-06 did exactly that).
 Note the binding is to the head-link **address**: it is not affected by this change,
 but if `eth1`'s address were ever altered the camera would fail to bind at all.
 
-#### ONE THING RYAN MUST DECIDE FIRST
+#### THE GATE THIS STEP WAS HELD ON — ANSWERED, AND THE STEP IS UNBLOCKED
 
-The reservation §7.4 records covers **.44 and .45**. `10.0.0.43` is **not** named in
-it. Pinning the Pi to `.43` host-side while the router may still lease `.43` from the
-pool recreates on the Pi exactly the exposure §7.4 closed on the two boxes — and the
-Pi is the one host here whose loss takes the robot's camera and head with it.
-**Step 3 should not run until .43 is reserved too**, or until Ryan says he accepts
-the pool risk on it. Recorded, not actioned, and not run.
+The reservation §7.4 records covered **.44 and .45** only. `10.0.0.43` was not named,
+so pinning the Pi host-side while the router could still lease `.43` from the pool
+would have recreated on the Pi exactly the exposure §7.4 closed on the two boxes —
+on the one host whose loss takes the robot's camera and head with it. The hold was
+raised as **RYAN-DECISIONS 48**.
+
+**Ryan, 2026-10-08 06:1xZ, verbatim: ".43 is now reserved as well".** Relayed through
+the planning session. The gate is satisfied and the step is unblocked.
+
+**Marked REPORTED, NOT VERIFIED, on the same reasoning as §7.4** — a reservation is
+readable only in the router's own table, no worker can read it, and the claim's whole
+support is Ryan's word. Nothing on the Pi or either box can corroborate it: the
+address being held with `valid_lft forever` and no `dynamic` flag is what
+`ipv4.method manual` produces by itself, and a conflict would present as intermittent
+loss rather than as anything a box can read.
+
+#### WHAT STILL BLOCKS IT: SUDO ON THE PI, WHICH IS RYAN'S
+
+Step 3 needs `sudo nmcli` **on the Pi**. A worker has no sudo by any route — not
+`ssh pollen@10.0.0.43 sudo …`, not `sudo -S`, not via a script — and the `!`-prefix
+shell cannot carry it either, which gx10-2 established on its own box in §2.2 and
+which held again on gx10-1 for step 2. So the two commands are Ryan's to run in a
+terminal on the Pi:
+
+```
+sudo nmcli con mod Trogdor5G ipv4.method manual ipv4.addresses 10.0.0.43/24 ipv4.gateway 10.0.0.1 ipv4.dns 10.0.0.1
+sudo nmcli con up Trogdor5G
+```
+
+Values from §7.5's table, **read off the Pi** at 06:0xZ and not assumed:
+`Trogdor5G` is the LAN connection on `wlan0` (uuid `1bbba243-0f20-4ee5-b19c-b37695e0cbc1`),
+currently `ipv4.method auto` with addresses/gateway/DNS all stored empty. `ipv4.dns`
+takes IPv4 only; the two IPv6 resolvers arrive by RA and stay with `ipv6.method auto`.
+The head link `eth1` is already `manual` and is not touched.
+
+**The recovery path is real and does not depend on this change**: `ssh
+pollen@192.168.88.2` over the head link reaches the Pi independent of the LAN and the
+router entirely (§7.5), so a bad outcome does not require re-seating anything.
+
+**The verification I run afterwards, without sudo** — the IPv4 line only, and the
+camera with byte counts beside the hashes:
+
+```
+ip -o addr show wlan0 | grep 'inet 10\.0\.0\.43/24' | grep -c dynamic   # MUST be 0
+ip -o addr show wlan0 | grep -c dynamic                                  # IPv6 SLAAC keeps its flags
+ip route show default                                                    # expect proto static
+```
+then two fetches of `http://192.168.88.2:8765/camera/latest.jpg` seconds apart, each
+printing **code and byte count**, and the pair must return **different sha256** — a
+200 is presence, two differing frames is liveness, and a stalled pipeline serves a
+stale frame at 200 (that is how 26.2 hours of blindness looked on 2026-10-06). A hash
+with no byte count cannot tell a frozen camera from an empty body, which is §7.3's
+own fault.
 
 ### 7.6 Still pending
 
