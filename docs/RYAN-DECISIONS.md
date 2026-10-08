@@ -705,12 +705,14 @@ one run too early, by the brain box and by me.
 **Why it matters:** the head-aiming layer is off until the detector storm is understood and a motion budget exists; if that sound recurs nightly the robot would repeat last night's behaviour the moment the layer is re-armed without both fixes. Knowing the source also tells us whether the sound sensor's reading is right or sees a fixed noise (a fan, a TV, music, an appliance).
 **Ask:** if you know what was running in the room then, one line.
 
+## Answered
+
 ### 47. Disable the fabric adapters in software, and pin gx10-2's LAN address? (2026-10-08 02:42Z)
 **What:** you removed the fabric cable (2026-10-08) to save about 60 W idle across the two boxes; task 147 moves the inter-box traffic to the LAN. Two things remain yours: (a) whether the ConnectX adapters should be disabled in software (driver unbind or a persistent `ip link set down`), since a cabled-off adapter may still draw its idle power and the workers do not change driver or power settings without your word; (b) if gx10-2's LAN address is DHCP, pinning it at the router (or giving the boxes fixed addresses), since the brain's env will carry it and a lease change would silence the robot again.
 **Recommendation:** (a) yes, once 147 is live and the robot has taken a turn over the LAN, measured with the box's power reading before and after; (b) pin both boxes.
 **Update 2026-10-08 03:09Z:** gx10-2's LAN address is `10.0.0.45`, a DHCP LEASE with about 23 h left when read; the brain's three service URLs now carry it, so a lease change at the router silences the robot again with nothing saying why. (b) is now the urgent half: a reservation for gx10-2 (and gx10-1) at the router.
+**Ryan, 2026-10-08 03:2xZ, verbatim:** "can all of the boxes run on a static IP that can remain working if I plug or unplug the LAN?" ... "but will the devices be able to communicate with the LAN cable unplugged directly over the switch?" ... "static seems like the way to go". **Action:** task 148: each box and the robot keeps its current address as a static one (netplan on the GX10s, nmcli on the Pi), so nothing else moves; gx10-2 first, gx10-1, then the Pi. Still his at the router: exclude or reserve 10.0.0.45 and the other two so a later lease cannot collide. (a), disabling the fabric adapters in software, remains open.
 
-## Answered
 
 ### 46b. The boxes talk over the LAN (2026-10-08)
 **Ryan, 2026-10-08, verbatim:** "none of the models we host are split across the boxes, we could certainly get away with a standard 1GHZ LAN connection for most intercommunication?"; "the network adapters consume an ambient 30w on each box, we could save 60w combined power draw between the two boxes with them disabled leaving each box only drawing 10w at idle instead of 40w each"; "the boxes are back up and running, with the fabric cable removed. Both are connected to a small ethernet switch, with the robot and internet also on the switch". **Action:** task 147 (gx10-2 rebinds the speech and Tier B services to its LAN address and tells gx10-1; gx10-1 re-points the brain and restarts, the first voice turn's latencies read against the fabric's).
