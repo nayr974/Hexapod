@@ -705,7 +705,15 @@ one run too early, by the brain box and by me.
 **Why it matters:** the head-aiming layer is off until the detector storm is understood and a motion budget exists; if that sound recurs nightly the robot would repeat last night's behaviour the moment the layer is re-armed without both fixes. Knowing the source also tells us whether the sound sensor's reading is right or sees a fixed noise (a fan, a TV, music, an appliance).
 **Ask:** if you know what was running in the room then, one line.
 
+### 47. Disable the fabric adapters in software, and pin gx10-2's LAN address? (2026-10-08 02:42Z)
+**What:** you removed the fabric cable (2026-10-08) to save about 60 W idle across the two boxes; task 147 moves the inter-box traffic to the LAN. Two things remain yours: (a) whether the ConnectX adapters should be disabled in software (driver unbind or a persistent `ip link set down`), since a cabled-off adapter may still draw its idle power and the workers do not change driver or power settings without your word; (b) if gx10-2's LAN address is DHCP, pinning it at the router (or giving the boxes fixed addresses), since the brain's env will carry it and a lease change would silence the robot again.
+**Recommendation:** (a) yes, once 147 is live and the robot has taken a turn over the LAN, measured with the box's power reading before and after; (b) pin both boxes.
+
 ## Answered
+
+### 46b. The boxes talk over the LAN (2026-10-08)
+**Ryan, 2026-10-08, verbatim:** "none of the models we host are split across the boxes, we could certainly get away with a standard 1GHZ LAN connection for most intercommunication?"; "the network adapters consume an ambient 30w on each box, we could save 60w combined power draw between the two boxes with them disabled leaving each box only drawing 10w at idle instead of 40w each"; "the boxes are back up and running, with the fabric cable removed. Both are connected to a small ethernet switch, with the robot and internet also on the switch". **Action:** task 147 (gx10-2 rebinds the speech and Tier B services to its LAN address and tells gx10-1; gx10-1 re-points the brain and restarts, the first voice turn's latencies read against the fabric's).
+
 
 ### 46. The head during conversation (2026-10-06, his standing direction restated)
 **Ryan, 2026-10-06 03:3xZ, unprompted, verbatim:** "regardless of any bug in the intended logic my original direction was that the robot should track me and do nothing else whenever there is active conversation, only after periods of idle should it start looking around"
