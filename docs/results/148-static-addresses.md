@@ -246,11 +246,25 @@ have produced a false report, and three are repeats of named families.
 - **brain.log has never rotated**: 533 MB, first stamp `2026-09-06 04:53`, 32 days;
   perception.log 251 MB. `$HOME` is at **96% used, 37 G free**. Not urgent, not in
   scope, and logrotate for these two is worth its own item.
-- **§3.2's second risk is still open.** 10.0.0.44 came out of the router's DHCP pool.
-  `nmcli` pinning it on the host does not stop the router leasing it to another
-  device; the conflict would present as intermittent loss on the speech path. A
-  **reservation on the router** (or a pool exclusion) is the safer form of the same
-  decision and is Ryan's to make. Recorded, not actioned.
+- **§3.2's second risk: CLOSED, reported not verified.** 10.0.0.44 came out of the
+  router's DHCP pool, and `nmcli` pinning it on the host does not stop the router
+  leasing it to another device; the conflict would present as intermittent loss on
+  the speech path. **Ryan has reserved both .44 and .45 at the router** — relayed by
+  the planning session to gx10-2 at ~05:5xZ and passed to me after this section was
+  first written at 05:58:55Z, where it stood as "Ryan's to make". It is corrected
+  here rather than silently, because gx10-2's `docs/results/148-lan-static-address.md`
+  §2.2 carries a dated CLOSED block naming this file as having recorded it open, and
+  two results files disagreeing about whether a live risk is live is worse than either
+  being wrong alone.
+
+  **Marked REPORTED, NOT VERIFIED on both boxes.** A reservation can only be read in
+  the router's own table and no worker can read it; the claim's whole support is
+  Ryan's word through planning. What *is* verifiable from here agrees with it and
+  does not establish it: the address is held with `valid_lft forever` and no
+  `dynamic` flag (§7.1), which would read the same whether or not a reservation
+  exists, since that is what `ipv4.method manual` does by itself. A conflict would
+  appear as intermittent loss, not as a changed flag — so the absence of symptoms
+  tonight is not confirmation either.
 
 ### 7.5 Still pending
 
