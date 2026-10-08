@@ -712,6 +712,7 @@ one run too early, by the brain box and by me.
 **Recommendation:** (a) yes, once 147 is live and the robot has taken a turn over the LAN, measured with the box's power reading before and after; (b) pin both boxes.
 **Update 2026-10-08 03:09Z:** gx10-2's LAN address is `10.0.0.45`, a DHCP LEASE with about 23 h left when read; the brain's three service URLs now carry it, so a lease change at the router silences the robot again with nothing saying why. (b) is now the urgent half: a reservation for gx10-2 (and gx10-1) at the router.
 **Ryan, 2026-10-08 03:2xZ, verbatim:** "can all of the boxes run on a static IP that can remain working if I plug or unplug the LAN?" ... "but will the devices be able to communicate with the LAN cable unplugged directly over the switch?" ... "static seems like the way to go". **Action:** task 148: each box and the robot keeps its current address as a static one (netplan on the GX10s, nmcli on the Pi), so nothing else moves; gx10-2 first, gx10-1, then the Pi. Still his at the router: exclude or reserve 10.0.0.45 and the other two so a later lease cannot collide. (a), disabling the fabric adapters in software, remains open.
+**Ryan, 2026-10-08 05:1xZ, verbatim:** "44 and 45 should be reserved now": the router reservations for gx10-1 (10.0.0.44) and gx10-2 (10.0.0.45) are made, so the static addresses can no longer collide with a lease. The robot's reservation follows 148 step 3.
 
 
 ### 46b. The boxes talk over the LAN (2026-10-08)
