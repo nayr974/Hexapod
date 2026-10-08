@@ -271,6 +271,195 @@ _TS_RE = re.compile(TS_PATTERN)
 RELAYED_TYPE = "gaze"
 
 
+# =========================================================================
+# TASK 146 ITEMS 1 AND 2: THE CONVERSATION HOLD
+# =========================================================================
+#
+# RYAN, 2026-10-06 03:3xZ, verbatim: "regardless of any bug in the intended
+# logic my original direction was that the robot should track me and do nothing
+# else whenever there is active conversation, only after periods of idle should
+# it start looking around" -- and, immediately after, "I would soften that
+# language from being a hard rule but it's the expected behavior essentially".
+#
+# **SO IT IS NOT A HARD GATE.** It is task 142's attention pressure enforced on
+# the writers that ignore it, with one brief glance left as the exception
+# (`HOLD_GLANCE_BUDGET`).
+#
+# WHY THE BOUND IS HERE AND NOT IN THE THREE ASKERS, which is 145's shape
+# deliberately: 145's spine is "rate limits that live only in the asker are the
+# fault the gesture bursts and today's thrash share". `set_policy` is the single
+# entry for every brain-side policy writer -- the orient reflex
+# (`orient.py:112`), the answerer's glance (`bid.py:492`) and the moment
+# (`moment.py:798`) -- so a conversation check written into `orient.py` and
+# again into `bid.py` is two callers to get right and a third one next month.
+# One hold at `set_policy` is one.
+#
+# WHY `body/` HOLDS IT AND `social/` SETS IT: `body/` must not import
+# `social/` (`moment.py`'s `_raise_focus` docstring records the cycle, and
+# `social/` already imports `body/` the other way at `bid.py:488`). So the
+# social layer pushes the DECISION down -- who, and until when -- and nothing
+# of the focus bands, the scene or the conversation vocabulary appears here.
+#
+# WHAT IT CANNOT DO, said plainly: the emotion specs' head pulls are applied on
+# the Pi, below the brain, and do not pass through `set_policy` at all. That is
+# brief 146 item 3 and it is NOT in this slice; the policy row goes on reading
+# `follow id:Ryan` while an animation has the head somewhere else.
+
+#: THE CLOSED VOCABULARY, BY POLICY KIND, and the three sets are asserted EQUAL
+#: to `{p.kind}` over `gaze_policy.Policy` by the test file, so a SIXTH policy
+#: goes red here rather than silently defaulting to one behaviour or the other.
+#: That is `FOCUS_RAISED_REASONS`'s arrangement, for its reason.
+#:
+#: `follow` and `away` KEEP THE HOLD because they are the moment's own two
+#: renderings of the openness table (`moment.render`), and that table's order is
+#: the design's: `withdrawn` outranks `engaged` on purpose ("a person's focus
+#: must not cancel it"), so a hold that refused the moment's own `Away` would
+#: overrule design 3.3 from underneath.
+HOLD_KEEPS = frozenset({"follow", "away"})
+#: `glance` is the EXCEPTION Ryan softened the rule to allow -- one per episode.
+HOLD_BUDGETED = frozenset({"glance"})
+#: `explore` is the room-watching policy and `orient` is the sound reflex. Both
+#: take the head off the person by definition, and neither can see a
+#: conversation: `_explore_step` draws its next goal on its own cadence
+#: (`gaze_policy.py:753`) and `OrientReflex.feed` refuses a bearing near a
+#: tracked FACE but has no idea a reply is going out (`orient.py:98-102`).
+HOLD_REFUSES = frozenset({"explore", "orient"})
+
+#: **THE EXCEPTION BUDGET: at most one brief glance away per conversation
+#: episode** (brief 146 item 2). The amount is the owner's and the reason is in
+#: `docs/results/146-conversation-holds-the-head.md`: the census of the staring
+#: window measured five `follow -> glance -> follow` round trips at 1.05 s in
+#: fifteen minutes, so the live rendering was already about one per three
+#: minutes; the budget's job is to keep it there when the openings are denser,
+#: and one per episode is at or under that rate for any episode shorter than the
+#: 814 s the hold itself lasts. Raising it is this one integer.
+HOLD_GLANCE_BUDGET = 1
+
+#: The subject a glance with no person key spends the budget under. 142 Part 4's
+#: keying ("by SUBJECT, which is the person when there is one and the faculty's
+#: origin when there is not"), and the reason is 142 Part 4's reason: the guards
+#: used to be `isinstance(who, str)`, so fourteen untargeted curiosities in one
+#: tick were fourteen acts. An untargeted glance moves the head exactly as far
+#: as a targeted one, so it spends the same budget.
+HOLD_UNTARGETED = "untargeted"
+
+#: Every reason `ConversationHold.refuse` can return, mapped to the counter it
+#: increments. A LOOKUP AND NOT A SPELLING: `glance_budget` does not spell
+#: `hold_refused_glance`, and a `setattr` built from the reason's own text would
+#: have counted the total and lost the split in silence. The test asserts this
+#: map's keys EQUAL the set of reasons `refuse` returns across every policy kind
+#: and both hold states, so a sixth reason cannot arrive uncounted.
+HOLD_REFUSAL_COUNTERS: dict[str, str] = {
+    "explore": "hold_refused_explore",
+    "orient": "hold_refused_orient",
+    "glance_budget": "hold_refused_glance",
+    "unknown_kind": "hold_refused_unknown_kind",
+}
+
+
+@dataclass
+class ConversationHold:
+    """What the social layer pushed down, and what this episode has spent.
+
+    Set by `GazeRelay.hold_head(who=..., until=...)` once per `MomentTask` tick
+    and read by `GazeRelay.set_policy`. The relay NEVER computes `until` --
+    `social.moment.hold_window_s` derives it from the focus bands, so the idle
+    period is one derivation in one place and no number is typed twice.
+
+    **THE EXPIRY IS WHY THERE IS NO TTL TO GUESS.** `MomentTask` is hook-driven
+    (`moment.py:1109`, fired only when `social.scene` CHANGES), so there is no
+    tick period to size a TTL against, and a hold with no expiry at all is the
+    stuck state brief 146 names as the price of its option (A). The expiry is
+    the moment at which the held person's `F` would decay out of the trailing
+    band on its own -- the instant `render` stops returning `Follow` for them --
+    so a ticker that dies releases the head at exactly the right second instead
+    of holding it for ever or dropping it early.
+    """
+
+    #: The person the conversation is with, or None for "no hold". Never put on
+    #: `/health` or in a row: `describe()`'s own line is that a row carries a
+    #: policy's kind and target and no bearing, and this is held only to tell
+    #: one episode from the next.
+    who: str | None = None
+    #: The clock reading past which this hold is spent. `None` with a `who` set
+    #: cannot happen: `hold_head` requires both.
+    until: float | None = None
+    #: Episodes this relay has opened. A new one begins when the hold arms from
+    #: released, and when it arms on a DIFFERENT person -- a conversation with
+    #: somebody else is a different episode, so it gets its own glance.
+    episodes: int = 0
+    #: Glances spent in THIS episode, and the subject that spent the last one.
+    glances: int = 0
+    last_subject: str | None = None
+
+    def in_force(self, at: float) -> bool:
+        return (self.who is not None and self.until is not None
+                and at < self.until)
+
+    def arm(self, who: str, until: float, at: float) -> bool:
+        """Set or refresh. True when a NEW episode began."""
+        fresh = not self.in_force(at) or who != self.who
+        if fresh:
+            self.episodes += 1
+            self.glances = 0
+            self.last_subject = None
+        self.who = who
+        self.until = float(until)
+        return fresh
+
+    def release(self) -> None:
+        self.who = None
+        self.until = None
+
+    def refuse(self, policy: Policy, at: float) -> str | None:
+        """The reason this policy may not take the head, or None to proceed.
+
+        Pure: the budget is spent by `spend()` AFTER the policy has actually
+        changed, never here. A predicate that spends is a predicate that lies
+        the second time it is asked, and `GazePolicyDriver.set` can answer False
+        ("already in force") on a policy that moved nothing.
+        """
+        if not self.in_force(at):
+            return None
+        kind = str(getattr(policy, "kind", "") or "")
+        if kind in HOLD_KEEPS:
+            return None
+        if kind in HOLD_BUDGETED:
+            if self.glances >= HOLD_GLANCE_BUDGET:
+                return "glance_budget"
+            return None
+        if kind in HOLD_REFUSES:
+            return kind
+        #: A kind this vocabulary does not know. REFUSED, not passed: the hold
+        #: exists to stop writers nobody enumerated, and the test that asserts
+        #: the three sets cover `Policy` is what makes this arm unreachable
+        #: today rather than a silent default.
+        return "unknown_kind"
+
+    def spend(self, policy: Policy, at: float) -> None:
+        """Charge a glance that really took the head to this episode's budget."""
+        if not self.in_force(at):
+            return
+        if str(getattr(policy, "kind", "") or "") not in HOLD_BUDGETED:
+            return
+        self.glances += 1
+        who = getattr(policy, "who", None)
+        self.last_subject = who if isinstance(who, str) and who else HOLD_UNTARGETED
+
+    def snapshot(self, at: float) -> dict[str, Any]:
+        """`/health`'s `body.gaze_relay.hold`. **NO PERSON KEY** -- see `who`."""
+        return {
+            "in_force": self.in_force(at),
+            "episodes": self.episodes,
+            "glances": self.glances,
+            "budget": HOLD_GLANCE_BUDGET,
+            "left_s": (None if self.until is None
+                       else round(max(0.0, self.until - at), 3)),
+            "subject_untargeted": self.last_subject == HOLD_UNTARGETED,
+        }
+
+
+
 def default_gaze_path() -> pathlib.Path:
     """`$XDG_RUNTIME_DIR/hexapod/gaze.json`, else under the state directory.
 
@@ -490,6 +679,31 @@ class RelayCounters:
     #: the default `Follow(None)`.
     policy_dropped: int = 0
 
+    #: TASK 146 ITEMS 1 AND 2, THE CONVERSATION HOLD'S COUNTERS. Counters and
+    #: not rows, deliberately: brief 146 says "no new rows beyond the refusal
+    #: counters 145 item 3 already carries", and a row per refused offer would
+    #: be a sampler of how often the writers ask.
+    #:
+    #: **`hold_offers` IS THE DENOMINATOR AND IT IS HERE FOR THAT REASON.**
+    #: Brief 146's "every acceptance window must CONTAIN the trigger": a
+    #: refusal count with no trigger count is not a reading, and the trigger
+    #: for this hold is a policy OFFERED while it was in force. Zero refusals
+    #: against zero offers is an idle window and says nothing at all; zero
+    #: refusals against offers is the hold passing them.
+    hold_offers: int = 0
+    hold_refused: int = 0
+    #: Split by WHAT was refused, because which writer asked is the finding:
+    #: `hold_refused_explore` is the room policy, `hold_refused_orient` the
+    #: sound reflex, `hold_refused_glance` the exception budget spent.
+    hold_refused_explore: int = 0
+    hold_refused_orient: int = 0
+    hold_refused_glance: int = 0
+    hold_refused_unknown_kind: int = 0
+    #: Offers the hold PASSED, split the same way: the moment's own `follow` /
+    #: `away` renderings, and the one glance per episode the budget allows.
+    hold_kept: int = 0
+    hold_glanced: int = 0
+
     def as_dict(self) -> dict[str, int]:
         return asdict(self)
 
@@ -545,6 +759,16 @@ class GazeRelay:
         #: "grew stderr.log to 624 MB"; here the same feed would write eight
         #: lines a second for as long as the fault lasts.
         self._logged: set[str] = set()
+        #: TASK 146 ITEM 1: the conversation hold. Released at boot, so a brain
+        #: that never builds `MomentTask` (today: `BRAIN_SOCIAL_MOMENT=0`)
+        #: behaves exactly as it did before this existed -- `in_force` is False
+        #: and `refuse` returns None on every offer, which is the way back.
+        self.hold = ConversationHold()
+        #: The last refusal the HOLD made, as `<reason> (<kind>)`. Kept apart
+        #: from `last_refusal`, which is the document's, because the two
+        #: answer different questions and one overwriting the other would make
+        #: a stale-document window read as a held head.
+        self.last_hold_refusal: str | None = None
 
     # ---- the document ------------------------------------------------
 
@@ -637,13 +861,83 @@ class GazeRelay:
         """Put a gaze policy in force (L3's one lever on the head). Never raises.
 
         True when it changed. See `gaze_policy.py` for what each one pushes.
+
+        **TASK 146 ITEM 1: THE CONVERSATION HOLD IS CONSULTED HERE, AND THIS IS
+        THE ONLY PLACE IT IS.** Every brain-side policy writer comes through
+        this method, so one check here is one check; see the hold's own block
+        above for why it is not in the three askers.
+
+        A refused offer returns False, which is already what "nothing changed"
+        means to all three callers: `OrientReflex.feed` returns False without
+        arming its refractory, `Moment.tick` does not count a `policy_set`, and
+        `Answerer._glance` does not read the return at all. So the refusal
+        costs no caller a wrong belief, and the COUNT of it lives on the relay
+        where a census can read it off `/health` rather than in three places.
         """
         at = self._clock() if now is None else float(now)
+        if self.hold.in_force(at):
+            self.counters.hold_offers += 1
+            reason = self.hold.refuse(policy, at)
+            if reason is not None:
+                self.counters.hold_refused += 1
+                #: THE FIELD IS LOOKED UP, NEVER BUILT FROM THE REASON'S TEXT.
+                #: `glance_budget` would spell `hold_refused_glance_budget`,
+                #: which is not a field, and a `setattr` guarded by `hasattr`
+                #: would have counted the total and silently dropped the split
+                #: -- a counter that reads 0 because nobody could name it. The
+                #: map is asserted to cover every reason `refuse` can return.
+                field = HOLD_REFUSAL_COUNTERS[reason]
+                setattr(self.counters, field, getattr(self.counters, field) + 1)
+                self.last_hold_refusal = \
+                    f"{reason} ({getattr(policy, 'kind', '?')})"
+                return False
+            self.counters.hold_kept += 1
         try:
-            return self.policy.set(policy, at)
+            changed = self.policy.set(policy, at)
         except Exception as exc:  # noqa: BLE001
             self.last_error = f"set_policy: {type(exc).__name__}: {exc}"
             return False
+        #: SPENT ON THE CHANGE, never on the offer: `GazePolicyDriver.set`
+        #: answers False for a policy already in force, and charging the budget
+        #: for a glance that moved nothing would spend the episode's one
+        #: exception on a no-op.
+        if changed and self.hold.in_force(at):
+            before = self.hold.glances
+            self.hold.spend(policy, at)
+            if self.hold.glances > before:
+                self.counters.hold_glanced += 1
+        return changed
+
+    # ---- the conversation hold (task 146 item 1) ---------------------
+
+    def hold_head(self, *, who: str, until: float,
+                  now: float | None = None) -> bool:
+        """Hold the head on `who` until `until`. True when a NEW episode began.
+
+        Called once per `MomentTask` tick by `social.moment`, which owns both
+        halves of the reading: `conversation.state != idle` for WHETHER, and
+        `best_focus(present)` for WHOM. Nothing about either is computed here --
+        `body/` cannot import `social/` and must not learn its vocabulary.
+
+        `until` is `social.moment.hold_window_s` added to the caller's clock,
+        and the caller's clock is this relay's clock in production (both are
+        `time.monotonic` through `app.py`). A test that passes one and reads the
+        other is the clock-domain crossing this project keeps paying for, so the
+        rig drives both from one dial.
+        """
+        at = self._clock() if now is None else float(now)
+        return self.hold.arm(str(who), float(until), at)
+
+    def release_head(self, *, now: float | None = None) -> None:
+        """Let the head go. Idempotent; called every tick the hold is not armed.
+
+        Explicit rather than only by expiry, because the social layer can know
+        the hold is over before the clock does: a person who left the roster has
+        no `best_focus` to hold onto, and waiting out their decay would hold the
+        head on an empty chair.
+        """
+        del now                          # kept for symmetry with `hold_head`
+        self.hold.release()
 
     def _poll_document(self, at: float) -> int:
         """The document half of a poll: read, refuse or relay, advance."""
@@ -908,6 +1202,13 @@ class GazeRelay:
             "last_error": self.last_error,
             "counters": self.counters.as_dict(),
             "policy": self.policy.snapshot(at=at),
+            #: TASK 146 ITEM 1. `hold.snapshot` carries NO PERSON KEY -- the
+            #: hold's `who` is held only to tell one episode from the next, and
+            #: `/health` is embedded whole into `GET /api/health` and printed in
+            #: the console's Raw card (results 146 section 1.1), so a key put
+            #: here is a key on a page.
+            "hold": self.hold.snapshot(at),
+            "last_hold_refusal": self.last_hold_refusal,
         }
 
 
@@ -916,6 +1217,12 @@ __all__ = [
     "DOCUMENT_FIELDS",
     "ENABLED_ENV",
     "GAZE_FILENAME",
+    "HOLD_BUDGETED",
+    "HOLD_GLANCE_BUDGET",
+    "HOLD_KEEPS",
+    "HOLD_REFUSAL_COUNTERS",
+    "HOLD_REFUSES",
+    "HOLD_UNTARGETED",
     "MAX_FRAMES_PER_POLL",
     "MAX_HORIZON_MS",
     "PATH_ENV",
@@ -924,6 +1231,7 @@ __all__ = [
     "PRODUCER_MAX_PULL_HZ",
     "RELAYED_TYPE",
     "TS_PATTERN",
+    "ConversationHold",
     "DocumentError",
     "GazeRelay",
     "RelayCounters",

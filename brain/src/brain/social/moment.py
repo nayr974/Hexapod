@@ -108,6 +108,42 @@ def band(f: float) -> str:
     return rows.FOCUS_BAND_SILENT
 
 
+def hold_window_s(f: float, *, half_life_s: float = rows.FOCUS_HALF_LIFE_S) -> float:
+    """Seconds until `f` decays OUT OF THE TRAILING BAND. `decay`'s inverse.
+
+    **THIS IS THE IDLE PERIOD, AND IT IS DERIVED AND NEVER TYPED** (brief 146's
+    acceptance, as amended by gx10-2's 142 Part 2 reading). Ryan's words are
+    "only after periods of idle should it start looking around", and the instant
+    looking around RESUMES is the instant `render` stops returning `Follow`,
+    which is `F` crossing `FOCUS_TRAILING_F` and not `FOCUS_FOLLOW_F`:
+
+        F crosses FOCUS_FOLLOW_F   0.60  at  300.0 s  -- the ENGAGED openness
+                                                         is let go of, and
+                                                         `render`'s trailing arm
+                                                         STILL returns Follow
+        F crosses FOCUS_TRAILING_F 0.25  at  814.1 s  -- `render` stops
+                                                         returning Follow at all
+
+    The two differ by eight and a half minutes, and brief 142 Part 2 and brief
+    146's first draft both named the first where they meant the second. A test
+    that waits 300 s and expects explore finds Follow and fails for the right
+    reason -- or, worse, gets "fixed" by loosening its assertion.
+
+    From `f == 1.0` this is `FOCUS_HALF_LIFE_S * log2(1 / FOCUS_TRAILING_F)`,
+    which today is 814.14 s. **Nothing in this repo may type that number**:
+    `FOCUS_HALF_LIFE_S` went 20.0 -> 407.07 and `EXPLORE_PERIOD_S` went (8,20)
+    -> (16,40) within four days, two tests went red on exactly that, and 142's
+    own prose still quotes 20.0 in a section nobody re-derived.
+
+    A level already at or under the trailing edge returns 0.0 -- "the window has
+    closed" -- rather than a negative, so a caller can add it to a clock reading
+    without checking the sign.
+    """
+    if f <= rows.FOCUS_TRAILING_F:
+        return 0.0
+    return float(half_life_s) * math.log2(float(f) / rows.FOCUS_TRAILING_F)
+
+
 def raise_to(f: float, reason: str) -> float:
     """`F` after an interaction. Addressed or a reply SETS 1; an answered bid ADDS.
 
@@ -439,6 +475,7 @@ __all__ = [
     "focus_keys",
     "focus_row",
     "glance_aside_period_s",
+    "hold_window_s",
     "interruptible_reading",
     "moment_row",
     "openness_for",
@@ -1071,6 +1108,27 @@ class MomentTask:
         #: quiet room, which is the fault 142 Part 0 was.
         self.looks_raised = 0
         self.thoughts_raised = 0
+        #: TASK 146 ITEM 1: ticks the hold was ARMED on and ticks it was
+        #: RELEASED on, counted apart because the pair is the only thing that
+        #: distinguishes "no conversation happened" from "the hold never armed".
+        #: `hold_ticks` 0 with `focus_raised` above zero is this item broken;
+        #: `hold_ticks` above zero with the relay's `hold_offers` at 0 is an idle
+        #: window and says nothing about whether the hold refuses anything
+        #: (brief 146's "every acceptance window must CONTAIN the trigger").
+        #:
+        #: **NAMED `hold_*` AND NOT `held`, BECAUSE `self.held` IS ALREADY TAKEN**
+        #: by task 139's gate counter ("candidates it is holding for a better
+        #: moment"). The first version of this item called it `held`, which
+        #: silently rebound 139's attribute AND put two `"held"` keys in one
+        #: `describe()` dict literal where the second wins -- so `/health` would
+        #: have reported this hold under 139's name with 139's reading gone and
+        #: nothing failing. Caught by `make lint`'s F601, which is the only
+        #: instrument in the stack that could see it: both counters are ints,
+        #: both only climb, and a counter whose MEANING changes under the same
+        #: name is the instrument arriving in disguise.
+        self.hold_ticks = 0
+        self.hold_releases = 0
+        self.hold_episodes = 0
         #: **THE LOOK'S EDGE, keyed by person, holding the scene's own
         #: `attentive_since`.** A look has to fire ONCE PER EPISODE and the scene
         #: publishes a LEVEL (`attentive`) with a duration beside it, so raising on the
@@ -1143,6 +1201,15 @@ class MomentTask:
                           [w for w in present if isinstance(w, str)],
                           people=[p for p in (scene.get("people") or [])
                                   if isinstance(p, dict)])
+        #: TASK 146 ITEM 1, AND THE ORDER IS THE WHOLE POINT, exactly as it is
+        #: for the two lines above. The hold goes THIRD: after the migrations
+        #: (so the level is on the surviving key) and after the raise (so `F` is
+        #: already pinned at 1.0 and `best_focus` answers the person this turn is
+        #: about), and BEFORE `Moment.tick` -- whose own `set_policy(Follow(who))`
+        #: must find the hold already in force, because `follow` is what the
+        #: hold KEEPS and a hold armed one line later would refuse nothing this
+        #: tick and arrive a tick late for the turn it is about.
+        self._hold_head(conversation, [w for w in present if isinstance(w, str)])
         row = self._moment.tick(
             present=[w for w in present if isinstance(w, str)],
             interruptible=scene.get(rows.SCENE_INTERRUPTIBLE, rows.UNKNOWN),
@@ -1583,6 +1650,93 @@ class MomentTask:
                     answered.add(who)
         return seen, answered
 
+    def _hold_head(self, conversation: dict[str, Any], present: list[str]) -> bool:
+        """**A CONVERSATION HOLDS THE HEAD.** Task 146 item 1. True when held.
+
+        RYAN, 2026-10-06 03:3xZ (RYAN-DECISIONS 46), verbatim: *"regardless of
+        any bug in the intended logic my original direction was that the robot
+        should track me and do nothing else whenever there is active
+        conversation, only after periods of idle should it start looking
+        around"*, softened in the same breath to *"I would soften that language
+        from being a hard rule but it's the expected behavior essentially"*.
+
+        **ONE READING, COMPOSED FROM THE TWO HALVES THAT ALREADY EXIST, and no
+        new source of truth and no new knob** (RYAN-DECISIONS 41):
+
+          WHETHER  `conversation.state != CONVERSATION_IDLE` -- the scene's own
+                   `conversation_block`, the same reading `_raise_focus` fires
+                   on, so the hold and the level cannot disagree about whether
+                   anyone is talking;
+          WHOM     `best_focus(present)` -- the same call `Moment.tick` makes
+                   one line later to choose `Follow`'s target, so the hold
+                   holds exactly who the policy follows.
+
+        **THE THREE CLAUSES, and the middle one is the idle period:**
+
+          ARM      an active conversation and a person to hold onto. A hold is
+                   never armed without a conversation: a person merely PRESENT,
+                   or one who has looked twice, is not somebody the robot is
+                   talking with, and Ryan's sentence is about conversation.
+          SUSTAIN  the hold is already in force on this same person and their
+                   level has not fallen out of the trailing band. **This is
+                   what carries the hold through the idle period**, and it is
+                   why there is no second mechanism and no timer: the expiry is
+                   `hold_window_s`, so the head is let go of at the instant
+                   `render` stops returning `Follow` for them -- 814 s from a
+                   level of 1.0, derived (see `hold_window_s`).
+          RELEASE  anything else: nobody present to hold onto, or the level has
+                   decayed into `FOCUS_BAND_SILENT`. Explicit and idempotent,
+                   because the social layer can know the hold is over before the
+                   clock does -- a person who left the roster has no level to
+                   wait out, and holding the head on an empty chair for 814 s is
+                   not what he asked for.
+
+        **WHY THE EXPIRY IS PUSHED DOWN AND NOT A TTL.** This task is
+        hook-driven (`hook`, fired only when `social.scene` CHANGES), so there
+        is no tick period to size a TTL against. The relay holds an expiry it
+        did not compute and compares it to its clock; every band, edge and
+        vocabulary stays in `social/`, which is the direction the cycle allows
+        (`_raise_focus`'s docstring has the whole argument).
+
+        **WHAT THIS DOES NOT HOLD, said plainly because the census is what cost
+        the most on 2026-10-06:** the emotion specs' head pulls. They are
+        applied on the Pi, below the brain, through `motion/bus.pull` as
+        competing WEIGHTED pulls on the same channel (`happy`'s chin-up carries
+        weight 2.0 and the comment "to dominate gaze tracking"), and they do not
+        pass through `set_policy` at all. Every brain-side writer behaved
+        correctly through the fifteen minutes Ryan was complaining about and the
+        head still left his face. That is brief 146 item 3, it is gated on 145
+        section 5a's commanded-goal instrument, and it is NOT in this slice.
+        """
+        relay = getattr(self._moment, "_relay", None)
+        if relay is None or not hasattr(relay, "hold_head"):
+            return False
+        now = self._clock()
+        who, level = self._moment.best_focus(present, now)
+        active = str(conversation.get("state") or "") != rows.CONVERSATION_IDLE
+        armed = getattr(relay, "hold", None)
+        in_force = bool(armed is not None and armed.in_force(now)
+                        and armed.who == who)
+        if who is None or band(level) == rows.FOCUS_BAND_SILENT \
+                or not (active or in_force):
+            try:
+                relay.release_head(now=now)
+            except Exception:  # noqa: BLE001 - the head never costs a tick
+                log.warning("moment: releasing the head failed", exc_info=True)
+                return False
+            self.hold_releases += 1
+            return False
+        try:
+            fresh = relay.hold_head(who=who, until=now + hold_window_s(level),
+                                    now=now)
+        except Exception:  # noqa: BLE001 - the head never costs a tick
+            log.warning("moment: holding the head failed", exc_info=True)
+            return False
+        self.hold_ticks += 1
+        if fresh:
+            self.hold_episodes += 1
+        return True
+
     def _raise_focus(self, conversation: dict[str, Any], present: list[str], *,
                      people: list[dict[str, Any]] | None = None) -> int:
         """A turn by EITHER PARTY raises focus to 1.0 on a person key. TASK 142 PART 0.
@@ -1791,6 +1945,16 @@ class MomentTask:
                 #: broken, not a quiet room.
                 "looks_raised": self.looks_raised,
                 "thoughts_raised": self.thoughts_raised,
+                #: TASK 146 ITEM 1. The pair is the reading: `held` 0 with
+                #: `focus_raised` above zero is the hold never arming, and
+                #: `hold_episodes` is how many conversations it has held across.
+                #: **THE REFUSAL COUNTS ARE THE RELAY'S** (`/health`'s
+                #: `body.gaze_relay.counters.hold_*`), with `hold_offers` as
+                #: their denominator, because the relay is where the bound is
+                #: and a second copy here would be a second thing to keep equal.
+                "hold_ticks": self.hold_ticks,
+                "hold_releases": self.hold_releases,
+                "hold_episodes": self.hold_episodes,
                 "detached": self._detached,
                 "queued": (0 if self.queue is None else self.queue.qsize()),
                 #: TASK 139: EVERY CANDIDATE SOURCE COUNTED BY ORIGIN, plus what the
