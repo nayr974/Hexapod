@@ -449,3 +449,74 @@ arithmetic beside it, **not as an absence**.
   for a channel nobody has measured is a number waiting through a green
   receipt. Asserted as a fact (`test_an_unbudgeted_channel_is_not_capped`)
   rather than left implied.
+
+---
+
+## DEPLOYED 2026-10-08 06:26:55Z — body 0.8.8 is ON THE ROBOT and the budget is ARMED
+
+Run from gx10-1 by `~/bench-archive/body088-20261006/deploy.sh` with `DRY_RUN=0`.
+Ryan's standing authorisation covers it ("I authorize any and all deploys to the
+robot", "go ahead with any resets without waiting for my confirmation").
+
+### Preconditions, all read before anything was written
+
+| precondition | reading |
+|---|---|
+| wheel built from a **receipted** tree | `body/` subtree at `1a5073e1` is **byte-identical** to the gated tree `c63485d9`; 0 `body/` files changed since |
+| rollback artefact **exists** | `/tmp/body-0.8.7-py3-none-any.whl` on the Pi, 471,673 B — so §7's way back is real, not theoretical |
+| daemon reports the right app | `{"info":{"name":"body"},"state":"running"}` **before** the stop |
+| disk headroom | **56% used, 5.9 G free** — the script's "~91% full" premise is **dated**; `--no-deps` stays right for other reasons |
+
+### The deploy
+
+`uv build` → `body-0.8.8-py3-none-any.whl`; scp; `pip install --force-reinstall
+--no-deps` (uninstalled 0.8.7, installed 0.8.8); stop confirmed `null` **between**
+the two calls, per task 38 window 5; `start-app/body` → `starting` → `running`.
+
+### The budget is armed, read from the brain's own `motion_detail`
+
+| counter | before | after |
+|---|---|---|
+| `app_version` | `0.8.7` | **`0.8.8`** |
+| `head_speed_expected` | `False` | **`True`** |
+| `head_speed` block | **absent** | present |
+| `cap_deg_per_s` | — | **61.25** = `max(17.5, 35.0) × 1.75`, exactly as predicted |
+| `head_speed_frames` | 0 | 6 and climbing (`head_speed_age_s` 2.286) |
+| `head_speed_missing` | `False` | `False` |
+| camera | — | 3 fetches: 200 / 178,227 B, 200 / 176,364 B, 200 / 176,104 B, **all three sha256 different** |
+
+`head_speed_expected False` before the deploy was the instrument being honest: it
+declines to expect counters the running app predates. That is the shape every reader
+in this project should have.
+
+### WHAT IS NOT YET EVIDENCE — the denominator is zero
+
+`moving_ticks` is **0**, and the script's own note is the right rule: *"0 here makes
+the rest meaningless."* So `clamped_ticks 0`, `clamped_moves 0`, `leased_ticks 0`,
+`head_speed_refused 0`, `peak_refused_deg_per_s 0.0` and `last_refusal None` are
+**not** a clean bill — the head has not moved since the deploy, because
+`BRAIN_GAZE_POLICY` and `BRAIN_SOCIAL_MOMENT` are both still **0** (task 146's
+re-arm has not happened). The first real reading of this budget comes with the
+re-arm, not with this deploy.
+
+### TWO FAULTS IN THE DEPLOY SCRIPT'S OWN CHECKS, found by running it
+
+Both would have been reported as deploy failures by a reader who trusted the step.
+The script uses `set -uo pipefail` **without `-e`**, so neither aborted it.
+
+1. **`camera http=000`.** The camera was fetched **0–2 s after the app started**,
+   before its server had bound. Re-read at 06:27:28Z it is plainly live (three
+   differing frames above). *The check needs a wait-and-retry, not a single
+   immediate fetch; as written it reports a healthy camera as dead.*
+2. **`curl .../api/status` → `{"detail":"Not Found"}`.** **`/api/status` is not a
+   route on the daemon** (404, confirmed alongside `/status` 404 and
+   `/api/robot/status` 404; `/api/apps/current-app-status` is 200). So the step
+   that exists to read the lease counters **read nothing**, and its four-counter
+   block never ran. This is the same family as `/api/apps/list-apps` not being a
+   route: a route named from expectation rather than from the daemon.
+   **The counters live on the brain's `/health` → `body.motion_detail`**, which is
+   where the table above was read, and that is the canonical reader.
+
+Both are in a script under `~/bench-archive/`, untracked — so this record is the
+only place they are written down. Fixing them belongs with whoever next tracks that
+script.
