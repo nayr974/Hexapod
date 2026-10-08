@@ -520,3 +520,61 @@ The script uses `set -uo pipefail` **without `-e`**, so neither aborted it.
 Both are in a script under `~/bench-archive/`, untracked — so this record is the
 only place they are written down. Fixing them belongs with whoever next tracks that
 script.
+
+### THE READER FIXED, AND THE HOLE NOW ACTUALLY READ — 06:3xZ, before 146's flip
+
+gx10-2's objection, which is the right one and sharper than "a script bug": the
+argument that makes `speed_cap_lease` acceptable at all is **"the hole is
+counted"** — and a counter nobody reads does not make that true. As of the deploy
+the hole was counted and **still unread**, which is the exact state the `/health`
+ruling existed to end.
+
+Both checks in `~/bench-archive/body088-20261006/deploy.sh` step 6 are fixed, and
+**both now assert and exit** rather than printing past a failure. The script keeps
+`-uo pipefail` **without `-e`** deliberately, so that one failed gate does not
+abandon the rest — which means any check that should stop the run has to say so
+itself, or the step line is prose rather than a gate.
+
+1. **The lease read now goes to the canonical reader.** Was
+   `http://192.168.88.2:8000/api/status` — not a route. Now the brain's
+   `http://127.0.0.1:18792/health` → `body.motion_detail`. It prints the six
+   counters, **fails** when `head_speed` is absent while the robot reports the
+   version that introduces it (the contract's optional arm is for a Pi on an
+   *older* body, and that is not this), notes when `cap_deg_per_s` disagrees with
+   the `max(17.5, 35.0) × 1.75` prediction, and prints the zero-denominator
+   warning when `moving_ticks` is 0.
+2. **The camera check is a bounded retry** (ceiling 30 s) printing **code AND
+   bytes** per attempt, then liveness by **two differing sha256** 3 s apart — and
+   exits non-zero on either failure. Presence is a 200; liveness is two different
+   frames.
+
+**The first real reading, taken with the script's own extracted code against live
+`/health`:**
+
+```
+       app_version          0.8.8   (expected 0.8.8)
+       head_speed_expected  True
+       head_speed_frames    89
+       cap_deg_per_s          61.25
+       moving_ticks           0
+       clamped_ticks          0
+       clamped_moves          0
+       leased_ticks           0
+       peak_refused_deg_per_s 0.0
+  THE DENOMINATOR IS ZERO: moving_ticks is 0, so clamped_moves, leased_ticks and
+  the refusals below it are MEANINGLESS, not clean. The head has not moved yet.
+```
+
+`head_speed_frames` 6 → **89** over those minutes is the positive reading: the
+body is publishing the block on its own cadence. Camera at the same moment:
+200 / 245,233 B, two fetches 3 s apart with differing sha256.
+
+**One more fault of mine inside this fix.** To prove the reader was the script's
+own code I extracted it with `awk` — and got **0 lines**, whose sha256 was
+`e3b0c442…`, **the empty-input hash**, which I had quoted as that exact signature
+two sections earlier. Running an empty file exits 0, so my step line read
+*"reader exit: 0 — the counters were read"* **above an output that contained
+nothing at all.** Re-extracted with a line-marker parser: 31 lines,
+sha `9a9d9be3…`, and the reading above is that code's output. *An exit code from
+an empty instrument is the cheapest false pass there is, and printing the
+empty-input hash beside it is what caught it.*
