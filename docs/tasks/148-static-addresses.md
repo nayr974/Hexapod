@@ -43,6 +43,27 @@ The netplan apply is done with `netplan try` where it exists (it reverts
 after 120 s unless confirmed), the confirmation taken only after the box is
 reached from the OTHER box on the same address.
 
+## RULED 2026-10-08 03:37Z, on gx10-2's read: the nmcli route, not a netplan stanza
+
+gx10-2's wired link (`enP7s7`) has NO netplan stanza; it is served by an
+auto-created NetworkManager connection (`"Wired connection 2"`,
+`ipv4.method auto`), so a netplan file would be a full REPLACEMENT in which
+every omitted key (IPv6 SLAAC, the v6 default route, the privacy address) takes
+netplan's default, not NM's current value, which breaks this brief's own
+"only the address method changes". The route on BOTH boxes is therefore
+`nmcli con mod <name> ipv4.method manual ipv4.addresses <addr>/24 ipv4.gateway
+<gw> ipv4.dns <dns>` then re-activate, exactly the four keys, as the Pi step
+already says; the netplan file stays in the results as the record of the
+alternative, never applied. gx10-1 reads its own link the same way before
+choosing. Every command needs root, which both workers' permission systems
+refuse: the exact commands are in results 148 and Ryan runs them in each
+box's own session. And the router: a DHCP reservation for gx10-2's MAC
+(`30:c5:99:3f:02:ff`, results 148) and the other two makes the static
+addresses safe against the pool; the DHCP server is the router on the switch,
+so pulling the WAN uplink alone does not break DHCP, and static is
+belt-and-braces for the day the router itself leaves the switch, which is
+what Ryan ruled.
+
 ## Per device, in order
 
 ### gx10-2 (first; the speech services live here)
