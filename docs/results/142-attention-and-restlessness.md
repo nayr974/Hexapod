@@ -1204,3 +1204,376 @@ have been the same sequence with a bigger n and no new question.
   loom, reverie) have not been checked for whether their `target` is a roster key or a
   name. A name reads as a missed raise, silently, and `thoughts_raised` is the counter
   that would show it.
+
+# 12. PART 3 (gx10-2): looking around from restlessness, and lingering on what interests it
+
+**Box:** gx10-2. **Written:** 2026-10-09 by the gx10-2 session, appended below Part 2
+with nothing of it changed. **Commit:** the hash at the end of this section.
+**Receipt:** §12.9.
+
+## 12.0 What he will see differently, in plain words
+
+**The robot's looking-around gets a mood.** Before this, a robot with nobody to
+watch picked a new place to look every 16 to 40 seconds, always, whatever kind of
+day it was having. Now that span is the middle of a range and the restless drive
+chooses where in it:
+
+| the robot is | the head picks a new goal every |
+|---|---|
+| freshly engaged, settled | 40 – 100 s — it mostly rests where it is |
+| middling (the default) | **16 – 40 s — exactly his doubled cadence, unchanged** |
+| a long time unengaged, restless | 6.4 – 16 s — it casts about |
+
+**And a view can hold it.** When the room's activity changes, or a new object turns
+up in the direction the head is already pointed, the robot stays on that goal
+longer — and it notes one curiosity about the thing, so something it stared at is
+something it can think about later. One curiosity per change: not one per tick, and
+not one ever.
+
+Looking around also discharges a little restlessness, so the casting-about settles
+itself rather than running until a conversation interrupts it.
+
+**What has NOT changed:** his (16, 40) s is still the centre and a robot nobody has
+measured gets exactly it (§12.3); rest still stretches the cadence and then silences
+the whole thing at the cliff, which is s2.3 untouched; no new knob (RYAN-DECISIONS
+41) and no new rows beyond what the memory family already writes.
+
+## 12.1 The mapping, and why the base is not a number I chose
+
+The brief asks for three things at once: "(16, 40) s as the range at the drive's mid
+level so the doubled cadence is the centre", "restlessness low: no new goal for
+longer than 40 s", "restlessness high: sooner than 16 s", and "no fixed period
+anywhere".
+
+**One exponent satisfies all four, and its base is his own pair.**
+`EXPLORE_SPAN = EXPLORE_PERIOD_S[1] / EXPLORE_PERIOD_S[0]` = 40/16 = **2.5** — the
+only magnitude this file has ever been given about looking around, since he is the
+one who doubled (8, 20) to (16, 40) for a calmer head. Then
+`k = EXPLORE_SPAN ** (1 - 2r)`:
+
+| `restless` | k | band |
+|---|---|---|
+| 0.0 | 2.5 | (40.0, 100.0) s |
+| 0.25 | 1.58 | (25.3, 63.25) s |
+| **0.5** | **1.0** | **(16.0, 40.0) s** |
+| 0.75 | 0.63 | (10.12, 25.3) s |
+| 1.0 | 0.4 | (6.4, 16.0) s |
+
+**THE BANDS TILE, AND THAT IS WHY THE TWO BOUNDS ARE MET AT EQUALITY RATHER THAN BY
+A MARGIN.** At rest the shortest interval *is* 40 s — the mid band's top — and at
+full restlessness the longest *is* 16 s, its floor. The three bands touch and never
+overlap, so no restlessness produces a cadence that another restlessness could also
+have produced. A typed base of 2.0 or 3.0 would have left a gap or an overlap and
+there would be no reading to say which was meant. The test asserts the tiling
+explicitly, because otherwise a reader meets `>=` and `<=` at the extremes and
+reads a fencepost bug.
+
+## 12.2 The dwell is a bounded WINDOW, and my first version was wrong
+
+"The dwell on that goal extends (bounded)." My first implementation extended it for
+**one tick**, and the test caught it: the next tick re-rendered the policy with the
+shorter period, and a changed `period_s` is a different `Explore`, so `set_policy`
+would push it and **the relay could re-draw a goal — undoing the very dwell the view
+was meant to create.** A dwell that lasts one tick is not a dwell.
+
+So the window is held in the moment and the policy stays still for as long as the
+robot is meant to be looking. Its bound is derived, not chosen: the top of the
+*dwelled* band, which is the longest the relay could hold one goal under that
+cadence — so the window and the period it widens cannot disagree, and the dwell can
+never outlast the cadence it was drawn from. `dwell` is a bool applied once, so it
+cannot compound: the longest cadence any view can produce is the at-rest band's own
+top, and never more.
+
+## 12.3 A missing reading falls back to the MID level, which is the old constant
+
+With no `state.mind.drives` row — a cold store, `BRAIN_MIND_LOOP=0`, a nightly job
+that has not run — `_restless_level` returns **0.5**, and 0.5 returns exactly the
+`EXPLORE_PERIOD_S` this part replaced. **A missing reading therefore falls back to
+the behaviour Ryan already approved**, not to 0.0, which would read as "perfectly
+settled" and hand the calmest cadence in the range to a robot nobody has measured.
+`competence_level` records the same fix pointing the other way ("a MISSING growth
+ledger must not fake a mid need"); here the mid *is* the known-good.
+
+The level is also clamped to [0, 1]: a row outside the range is somebody else's bug
+and must not become a 2.56 s cadence here.
+
+## 12.4 The direction filter applies to objects and CANNOT apply to the activity
+
+The brief says "an activity or object change in the direction it is looking". Those
+two halves are not symmetric, and the asymmetry is the data's:
+
+- **An object carries a bearing.** `perception/room.py:_objects` puts `bearing_deg`
+  on every admitted object ("Bearings only — there is no position to put here"), so
+  an object change *can* be tested against where the head is pointed.
+  `VIEW_NEAR_DEG` is half an explore bucket (`BUCKET_RANGE_DEG / N_BUCKETS / 2` =
+  5°), derived from the policy's own grid rather than typed.
+- **The gist's activity carries no bearing at all.** `GIST_ACTIVITY` is one
+  confirmed reading for the whole room, a sibling of `text`
+  (`perception/row_keys.py`). So an activity change is room-wide or it is nothing.
+
+**Filtering the activity by a direction it does not carry would have been a reading
+invented at the consumer** — which is the fault this layer has been caught in twice
+today, once per box. Both behaviours are asserted so that nobody later "fixes" the
+asymmetry into existence.
+
+Also asserted: **no previous room is not a change.** The first tick after a boot has
+no before, and without that guard the robot stares at whatever happens to be in
+frame when it wakes and notes a curiosity about it — which reads exactly like a
+working detector.
+
+## 12.4a THE OBJECT FILTER WAS INERT TOO, AND THE FRAME WAS THE WORSE HALF
+
+The direction filter above is the second version. The first read a head yaw off
+`GazeRelay.snapshot()` and compared it against the object's bearing, and it was
+wrong twice over.
+
+**It was inert.** `snapshot()` publishes **no yaw key** — not `yaw_deg`,
+`head_yaw_deg` or `target_yaw_deg`. gx10-1 verified it at runtime rather than by
+grep: live `/health` `body.gaze_relay` carries **19 keys** and none containing
+"yaw" at the top level **or one level nested**, both levels checked deliberately,
+because reading at the wrong level is how the morning's `label` claim went wrong.
+So the reading was `None` on every real tick and the object half never fired.
+
+**Its tests passed because the double supplied the key the real object does not.**
+The `_Relay` stub in this part's tests had `yaw_deg`. That is the fault
+`test_the_ANSWERER_DOUBLE_carries_every_method_the_TASK_CALLS_ON_IT` caught me in
+this morning, committed again eight hours later in the same day's work — and this
+time no guard existed, because that test reads `moment.py` for calls on the
+*answerer*, not on the relay. The rebase onto 149 stood in for the guard that was
+not there.
+
+> **A DOUBLE IS A SECOND SPELLER.** A stub carrying a key the real object does not
+> publish makes a feature's tests pass while the feature is dead in production.
+> The repair is to mirror the real surface on the double — never
+> `getattr(obj, "maybe", None)` at the call site, which makes the test unable to
+> fail.
+
+**And had it worked it would have been worse, in a family I had named that
+morning.** `bearing_deg` is in `IDENTITY_TF` = `head_camera`
+(`perception/objects.py:69`), the camera's own optical frame, and the camera is on
+the head — so the bearing is **already** measured from where the robot is looking.
+The object row's own `yaw_deg` is `head.yaw_deg - bearing` in `BODY_FRAME`.
+Subtracting a head pose from a `head_camera` bearing is **two frames in one
+subtraction** — the same shape as judging a DOCUMENT's age against a FRAME's ttl,
+which I had flagged in `gaze_relay.py:822-824` hours earlier and which gx10-1 had
+pinned as brief 149 item 2's named trap in between.
+
+**Naming a family does not inoculate you against it; only an assertion at the site
+does.** That is the finding of this section, and it is about me rather than the
+code. The correct test needs no head pose at all —
+`abs(bearing_deg) <= VIEW_NEAR_DEG` — and that simplification only became visible
+once the two frames were written down beside each other.
+
+## 12.5 One curiosity per change, through the writer that already exists
+
+The brief says "through the existing `note_curiosity` path". `note_curiosity` itself
+is the brain **tool** (`brain/tools/memory.py:443`) — async, and gated on
+`_mine(ctx)` so only the robot's own session may call it — so it is not reachable
+from a hook-driven tick. The writer that produces the `event: note_curiosity` ledger
+row is **`mind.residents.arm_curiosity`**, and that is the path taken.
+
+Two dedupes, because they catch different things:
+
+1. **In-process**, on `why:subject`, so a view the robot is still staring at is not
+   re-noted every tick. `arm_curiosity` appends a ledger row on *every* call, so a
+   per-tick note would leave the question right and make the memory family a
+   sampler — `times` climbing by one a second for as long as the robot looks.
+2. **A stable `arm_id`** (`view.<why>.<subject>`), so a thing that comes back is the
+   same curiosity with `times` climbing rather than a new row. `loom.py:201` uses a
+   timestamped id and is right to: each realization is a new thought. A view is a
+   thing in the room that returns, so the id is the thing. This is also the only
+   dedupe that survives the process.
+
+## 12.6 The F1 discharge is per EPISODE, not per goal — a limit of what is published
+
+"Looking at something new discharges a little restlessness (the design's F1
+discharge, brought forward for this one act)."
+
+`mind.route.discharge` takes a fraction of one drive's pressure off and saves, with
+the decay run **first** — for the same reason `tick`'s no-bid branch decays: a
+discharge that subtracted from a stale number would credit this act with the decay
+time had already done, and the act would look stronger the longer the gap before it.
+`PARTIAL_DISCHARGE = 0.25` is expressed as a fraction of what a real act does
+(`apply_decision` sets the drive to 0.0), so "a little" cannot drift away from "all
+of it". The floor is 0.0: a negative pressure is not very-discharged, it is a
+quantity outside its own range.
+
+**It fires once per explore EPISODE, and that is a limit rather than a choice.** The
+relay owns the goal timer and its `snapshot()` publishes **no goal count**, so from
+the moment the only observable event is the policy *becoming* `explore` — the act of
+starting to look around. A per-goal discharge needs the relay to publish a goal
+counter, which is `gaze_relay.py` and gx10-1's file; it is **owed** (§12.8) rather
+than reached into.
+
+**And the discharge does not feed back into the cadence.** `explore_period_s` reads
+the drive's **level** (`restless_level`, a ramp over time since engagement); the
+discharge moves the route's **pressure**, a different quantity on a different row.
+Both are named by the brief and they do not form a loop. Said here because a reader
+comparing the two would otherwise look for one.
+
+## 12.7 Readable the same commit it is written
+
+The part before this one was four arming reads with no surface. So
+`/health.social.moment` carries this part from the start:
+
+| key | the reading |
+|---|---|
+| `views_held` | ticks spent holding a view. 0 with a person in a changing room is the detector broken, not a dull room — `looks_raised`'s lesson from Part 2 |
+| `curiosities_noted` | climbing with `views_held` is healthy; **flat** beside it is `arm_curiosity` failing inside the hook's `except`, the one failure mode here that writes no line at any level |
+| `discharges` | explore episodes entered |
+| `restless` | the level the cadence came from |
+| `period_s` | **the drive's ask** |
+| `dwelling`, `dwell_subject` | **what is in force**, and what is holding it |
+
+`period_s` and `dwelling` are both published because neither can be derived from the
+other, and they differ exactly while a view holds the head. **I learned that from my
+own test**, which asserted `period_s` as a precondition for dwelling and went red
+against the design written two lines below it. A reading that cannot be told from
+another reading is the family this file keeps recording; publishing both is the fix,
+not picking the one I happened to mean.
+
+## 12.7a The `room_now` miss: the fail-open class's sixth instance, earned
+
+**My first `_interesting_view` made the whole feature inert and nothing said so.**
+It read the room with `mind.common.read_state("room_now")`, whose `state_key`
+prepends the mind's own prefix — so it was reading `state.mind.room_now`, a row
+nothing writes. Every tick got `None`, `interesting_view` fell to its not-a-dict
+branch, and no view ever held the head. **No line at any level**: `read_state` fails
+open by design and logs at warning only on an *exception*, never on a miss.
+
+It is the sixth instance of the class results 147 §1.1 opened, and the cross-check
+that earns it is the one the retracted fifth candidate skipped: **the feature was
+dead and a counter proved it.** `views_held` stayed 0 through a driven activity
+change. A test asserting the return value could not have found it — `None` because
+the room is empty and `None` because the key is misspelled are the same value.
+
+**And it pairs with gx10-1's fault from this morning, which is the better finding
+than either half.** Theirs: `Follow("id:Ryan")` against a frame whose `frame_who`
+answered `"Ryan"` — two spellings of one PERSON, every frame dropped, suite green
+for days. Mine: `state.mind.room_now` against `state.room_now` — two spellings of
+one ROW, every tick `None`, suite green. Same fault, same repair: go through the
+reader that OWNS the key, so the name is spelled once. They routed it through the
+roster-key space `social/scene.py` publishes; this routes through
+`turn/gates.read_room`.
+
+> **A name that two components both spell is a name that will eventually be spelled
+> two ways. Route it through its owner; never re-derive it.**
+
+And both were caught the same way, which is the practical form of the day's rule:
+**by a test asserting a COUNT rather than a return value.** A count that should have
+moved and did not has no ambiguity in it. Asking "name the state of the subject that
+would make this number different" is the test; "a count that should move" is the
+cheapest instrument that passes it.
+
+## 12.8 Owed, and named so nobody waits on it
+
+1. **A per-goal F1 discharge**, and the right home for it is NOT the one I asked
+   for. I proposed a goal count on `GazeRelay.snapshot()`; gx10-1 declined it with a
+   better reason than my request had. **A goal count is a property of the POLICY's
+   internal timer, not of the relay**, so publishing it from the relay's snapshot
+   would be the relay reporting a number it does not own — which is precisely the
+   borrowed-number shape as `clients=0` on a remark, the sentinel that was read as a
+   measurement this afternoon and had a brief numbered on it. If it is published at
+   all it belongs beside the policy's own counts (`passed` / `dropped` /
+   `synthetic`), where the owner already publishes. Owed, **theirs**, and they will
+   bring it rather than me chasing it. §12.6's per-episode discharge is correct for
+   what is observable today and says so in the code.
+
+   Worth recording that the request was mine and the correction improved it: I had
+   framed "the relay publishes no goal count" as a gap in the relay, when it is
+   actually a question about which component owns the quantity. A missing number is
+   not automatically a gap in the thing you noticed it from.
+2. **The live reading.** `BRAIN_SOCIAL_MOMENT` has been 0 since
+   2026-10-09T16:13:15Z, so none of this has run on the robot. The simulated hour
+   against results 136's bands is owed at the re-arm, with the counters above as the
+   instrument — and this time the instrument exists.
+
+## 12.9 The receipt, and the three it took
+
+```
+RECEIPT start 2026-10-09T21:08:30Z
+HEAD 19879a6554a90a4c876bb71bc22cc62882a723e2
+TREE 4ecb1ac18bf26e6ee3ace0cc4371a51a3cf11fcd
+dirty-lines-before 0
+since-mechanism-check: 1502 kernel lines (NOT NVRM lines) since boot (@1791424561 = 2026-10-08T01:56:01Z) by the SAME --since form the window below uses; 0 here voids every NVRM row in this receipt
+nvrm-prior-hour nvrm=0 kernel-lines=2 since=@1791576510
+nvrm-window-start 2026-10-09T21:08:30Z
+nvrm-this-boot 1  kernel-lines 1502  boot-start 2026-10-08T01:56:01Z
+cgroup 0::/user.slice/user-1000.slice/user@1000.service/app.slice/gates142p3d.service
+GATE lint exit 0  2026-10-09T21:08:30Z -> 2026-10-09T21:08:33Z
+  anchored-FAILED 0  anchored-ERROR 0
+GATE test exit 0  2026-10-09T21:08:33Z -> 2026-10-09T21:15:30Z
+  anchored-FAILED 0  anchored-ERROR 0
+  8053 passed, 24 skipped, 2 deselected, 1 xfailed, 203 warnings in 414.81s (0:06:54)
+GATE test-orders exit 0  2026-10-09T21:15:30Z -> 2026-10-09T21:36:19Z
+  anchored-FAILED 0  anchored-ERROR 0
+  8053 passed, 24 skipped, 2 deselected, 1 xfailed, 203 warnings in 414.36s (0:06:54)
+  8053 passed, 24 skipped, 2 deselected, 1 xfailed, 203 warnings in 413.99s (0:06:53)
+  8053 passed, 24 skipped, 2 deselected, 1 xfailed, 203 warnings in 413.60s (0:06:53)
+GATE test-clock exit 0  2026-10-09T21:36:19Z -> 2026-10-09T21:56:57Z
+  anchored-FAILED 0  anchored-ERROR 0
+  CLOCK === +30 days ===
+  CLOCK   OK: the 5 known artefacts and nothing else
+  CLOCK === +180 days ===
+  CLOCK   OK: the 5 known artefacts and nothing else
+  CLOCK === +400 days ===
+  CLOCK   OK: the 5 known artefacts and nothing else
+  CLOCK test-clock: no literal in tests/ is inside a window the clock is
+dirty-lines-after 0
+nvrm-in-window 0  (window 2026-10-09T21:08:30Z -> now)
+  in-window nvrm=0 kernel-lines=2 since=2026-10-09T21:08:30Z  (the window's own denominator; an idle box legitimately logs none)
+  nvrm-zero-check: 2 kernel lines in-window; 1504 since boot by the SAME --since mechanism (non-zero there means the bound works and the window really was quiet)
+gpu 0 %, 10.92 W
+RECEIPT end 2026-10-09T21:56:57Z sum-of-exits 0
+```
+
+**Four gate lines, each exactly once, sum-of-exits 0, dirty 0 at both ends, and
+8,053 passed in all four runs.** The count reconciles rather than merely looking
+plausible: my previous receipt on this part read **8,034** (8,015 from the
+`/health` part plus my 19 new tests here), and gx10-1's 149 brought **19** of its
+own — 8,034 + 19 = **8,053**. The five `FAILED` lines in the clock logs are
+`pytest_clock_shift.py`'s declared `ARTEFACTS`, checked **two-sided**
+(`unexpected = failed - ARTEFACTS` and `missing = ARTEFACTS - failed`), so that
+verdict reds both on a new failure and on an artefact that stops failing.
+
+**IT TOOK FOUR LAUNCHES AND ONLY ONE OF THEM WAS RED.** The record, because the
+three discarded ones are the part of this task with the most in them:
+
+| receipt | tree | verdict | why it is not the one |
+|---|---|---|---|
+| `gates142p3` | `51ad5a0f` | **RED**, GATE lint exit 2 | `I001`, an unsorted import block, exit 2 in under a second |
+| `gates142p3b` | `88634ead` | **GREEN**, 8,034 ×4 | 149 landed CODE; `--prepare` returned incoming verdict 3 |
+| `gates142p3c` | `77a79982` | voided 2 min in | a test of mine that I had been shown was wrong |
+| `gates142p3d` | `4ecb1ac1` | **GREEN**, 8,053 ×4 | **this one** |
+
+**The red one was my pre-check being narrower than the gate it stood in for.**
+After the morning's red receipt I added a pre-check and ran `pytest -m "not
+replay"` — the TEST gate only. The receipt has four gates; the one I did not run
+is the one that failed, and it is the cheapest of the four. "Run the suite first"
+was the wrong lesson from the morning. The right one is **run every gate the
+receipt runs**, and `make lint` is two commands (`ruff check .` and
+`tools/shadow_lint.py`), not one. It cost 90 seconds instead of 50 minutes only
+because lint runs first and fails fast — an instrument narrower than its
+question, again, which is this task's whole subject.
+
+**The second was green and discarded anyway, and that is the rule working.**
+`push_gate --prepare` returns incoming verdict 3 — "CODE ARRIVED → receipt AFTER
+this rebase" — when a peer's code lands under a held push. A green receipt for a
+tree I would no longer push is not a receipt for the push. **And on its first
+real use that rule caught a dead half of this very part** (§12.4a): 149 changed
+`GazeRelay.snapshot()`, the rebase made me read its keys, and the object filter
+had been inert the whole time.
+
+**The third was green-in-progress and discarded for a reason worth keeping.** An
+earlier version of the frame pin scanned gx10-1's `GazeRelay.snapshot` source for
+the three yaw spellings. They asked for that half to be dropped, with better
+reasons than the assertion had: a source scan greens if the key is nested, built
+rather than literal, or the method renamed, and **reds if they write `"yaw_deg"`
+in a comment explaining why there is not one** — a commit they had already
+announced. Neither direction tracks the invariant. And the invariant is about
+what their snapshot *publishes*, so it belongs to the publisher: **a consumer
+asserting the producer's source text is a second speller of the producer's
+contract**, which is this section's own rule pointed at a test. They own the
+forward guard as a two-sided key-set pin, where the `head_camera` frame note can
+sit in the file whoever adds a yaw key is already editing. "It is already
+running" is not a reason to ship a test I no longer believe in.
