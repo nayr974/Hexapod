@@ -30,7 +30,14 @@ enables is driven offline first, in sequence, through the production constructor
    (body 0.8.9's bound, exercised through the real emotion spec) -> a glance aside and
    back -> 814 s of idle -> Explore at the restless drive's period (Part 3) -> a look
    from him raises focus (Part 2) -> Follow again. Assert the counts at each stage
-   from `/health.social` and the relay's snapshot, never from doubles' attributes.
+   from `/health.social` (enabled and the task's counters) and
+   `/health.social.moment` (views_held, curiosities_noted, discharges, restless,
+   period_s, dwelling, dwell_subject), BY THOSE KEY PATHS (the previous arming
+   instruction named a block, `social_moment`, that never existed), never from
+   doubles' attributes. The relay snapshot's shape is asserted through gx10-1's
+   two-sided key-set pin once it lands, or until then only that this brief's own
+   code reads no yaw key; its 19 keys are not re-listed on gx10-2's side (a
+   consumer re-deriving a producer's contract, dropped once already today).
    Red on the pre-fix tree for each of the three fixes it exercises (frame_who, the
    emotion bound, the heartbeat) by reverse-applying each alone.
 2. **The simulated hour** (`bench/136/simulate_hour.py`) re-run with Part 3's
@@ -45,7 +52,11 @@ enables is driven offline first, in sequence, through the production constructor
    key with its type (the whitelist rule), exits 0 only when `passed` is climbing
    with `dropped` 0 AND the peak is under the explore slew, and names which clause
    failed otherwise. Tests drive both exits with writer-built fixtures.
-4. The DoA sign (146 item 5) stays Ryan's physical step and gates ONLY
+4. `BRAIN_GAZE_POLICY=1` installs an Explore boot policy and waits for the social
+   layer to name a person; with the `frame_who` fix a named Follow now matches the
+   frames, which is exactly the claim item 1 exists to ESTABLISH, not assume (the
+   15:37:50Z flip to 1 worsened the head for 36 minutes before the fix). The DoA
+   sign (146 item 5) stays Ryan's physical step and gates ONLY
    `BRAIN_GAZE_POLICY`'s orient reflex; the brief states that the two knobs may be
    re-armed in Ryan's window with orient still off if the sign is unmeasured, and
    says how (the knob set that gives Follow-by-name and the hold without orient).
