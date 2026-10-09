@@ -600,3 +600,40 @@ the 0.35 score floor (§1.5, unmeasurable until item C lands); and the
 `object.leave` keys on 2026-10-09 have an `object.enter` row, so it is not a
 phantom-leave fault; the September excess is unexplained and costs nothing
 today).
+
+---
+
+## TRAP 8 IS REFUTED, AND THE REAL FAULT IS ONE LEVEL IN
+
+Added 2026-10-09 ~22:4xZ after section M's measurement, and it corrects **my own**
+claim in this brief. **The `yaw_frame` flag is not lying.**
+
+The row carries **two angle columns and two frame columns**, and the contract assigns
+each label to its own angle in so many words — `brain/row_keys.py:1000-1001`, read
+this hour: *"`frame` beside it stays `head_camera` for ever and describes
+`bearing_rad`."* So `entities.frame` reading `head_camera` on **78,969 of 78,969**
+rows is correct by construction, and `yaw_frame` describes `body_yaw_deg`, not
+`bearing_rad`. The one live consumer reads them exactly that way —
+`brain/src/brain/body/look.py:235-239` takes `body_yaw_deg` **iff**
+`yaw_frame == "body"`, else `yaw_deg`. My "wrong on 48,906 of 78,967 rows" counted a
+correct flag as a lie.
+
+**THE REAL FAULT: the matcher compares the CAMERA-frame angle while the frame-true
+angle already exists beside it.** `objects.py:407` is `delta = abs(entity.bearing -
+bearing)`, and `entity.bearing` is radians in `IDENTITY_TF` (`:254`); rehydration
+reads it back from the camera-frame `yaw` column (`:641`). Meanwhile `body_yaw_deg`
+— the head-compensated, frame-invariant angle — is computed at `:809` and written at
+`:821`.
+
+**One correction to the measurement's own phrasing, checked here:** it says
+`body_yaw_deg` is "never read back by perception". `perception/src/perception/room.py`
+references it **3 times**, so perception does read it — **it is the MATCHER that does
+not**, and that is the precise and sufficient statement. A claim of "never" that a
+grep refutes would have been the next citation nobody re-read.
+
+**So the fix is not a relabelling; it is making `_match` compare a frame-true angle**,
+and section M's numbers say what it buys: under face-tracking the camera-frame bearing
+exceeds the matcher's own 1.236° tolerance in a **median 2.54 s**, while the
+body-frame net displacement at 300 s is a median **4.78°** with **0 of 332 stores past
+the 49° out-of-frame bound**. The remembered *direction* survives five minutes; the
+remembered *match key* is gone in under three seconds.
