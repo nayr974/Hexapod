@@ -1150,7 +1150,7 @@ recoverable, with the band-crossing subset exact" rather than gone.
    condition the output beneath it contradicted — the family this file already
    records four times.
 
-#### AND A FINDING THAT IS NOT ABOUT THE HOLD: the robot talked to nobody
+#### RETRACTED: "the robot talked to nobody" — I MISREAD A DOCUMENTED SENTINEL
 
 `social.act` rows of kind `remark` over the window: **106 composed, and `clients` is
 0 on every single one.**
@@ -1168,3 +1168,64 @@ rows carrying `clients: 1` — so the field does move, and for remarks it did no
 no ERROR line anywhere: the fail-open-below-ERROR class again (results 147 §1.1),
 now in its sixth instance and the first on an output path rather than an input one.
 Recorded, not chased — it is not this task's and it wants its own brief.
+
+
+#### 4.7.1 THE §4.7 "TALKED TO NOBODY" FINDING IS WITHDRAWN IN FULL
+
+Added 2026-10-09 ~18:2xZ, before anything was built on it. **The remark path was
+working. There is no fault here, and the one I reported was my own misreading of a
+field whose own comment predicted exactly that misreading.**
+
+`brain/src/brain/social/perform.py:162-167`, verbatim, at the site that sets the
+value I read:
+
+```
+#: CLIENTS IS 0 AND MEANS NOTHING HERE. For rungs 0 to 3 it is
+#: `broadcast_robot`'s queued count -- how many body clients took the frame.
+#: A remark is not a frame: it is a turn on Ryan's session, and its delivery
+#: is the run's terminal. 0 rather than a borrowed number, with the reason
+#: said here so nobody reads it as "nobody heard".
+clients=0,
+```
+
+**"so nobody reads it as 'nobody heard'" — and I read it as "nobody heard".** The
+warning was one line above the value, at the only site that writes it.
+
+There are **two different `delivered` semantics under one field name**, and the
+remark path uses the one I did not check. `submit.py:216-224` states it in capitals:
+*"`delivered` IS ABOUT ADMISSION, NOT ABOUT SPEECH… A `delivered: true` row whose
+run went SILENT is the robot deciding not to speak after all, which is a different
+fact and gets a different row."* Against that, `bid.py:302`/`:376` set
+`delivered=queued > 0, clients=queued` — the broadcast reading, for rungs 0 to 3.
+So for a `composed` act `clients` is a real count, and for a `remark` it is a
+deliberate sentinel.
+
+**What the window actually contains:**
+
+| reading | value |
+|---|---|
+| `social.submit` rows (one per attempt to speak first) | **25, every one `delivered: 1`, no refusal reason** |
+| remark acts carrying a `run_id` in `parts` | **25**, of which **24** `delivered: 1` |
+| assistant turns | **52** — `spoken` **40**, `cancelled` 11, `silent` 1 |
+| `tts_trace` rows | **51** |
+
+So the robot spoke **40 times** in the window. And the 82 remark acts with
+`delivered: 0` carry **no run_id at all**, so they never reached `submit` — they were
+refused upstream, which is the initiation gate performing its only job. 82 refusals
+beside 24 admissions is a gate working, not an output path failing.
+
+**What was actually wrong, in order:**
+
+1. I read `clients` as a delivery count on a path where it is documented as
+   meaningless, past a comment written to stop that exact read.
+2. I did not read the **key list or the writer** before interpreting the field —
+   the rule this file already records breaking four times today.
+3. I called it "the sixth instance of the fail-open-below-ERROR class". It is not an
+   instance of anything: **there was no failure to be open about.** Attaching a real
+   pattern's name to a non-finding is worse than the misreading alone, because the
+   pattern's credibility carried it — planning numbered a brief on it within minutes.
+4. The honest cross-check was available and cheap and I ran it only after being
+   asked to write the brief: *did the robot speak in that window?* 40 spoken turns.
+
+**Planning has been told the premise is false and brief 150 should not be built on
+it.** The fail-open-below-ERROR population stands at **five**, not six.
