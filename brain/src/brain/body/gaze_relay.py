@@ -180,7 +180,7 @@ import pathlib
 import re
 import time
 from dataclasses import asdict, dataclass
-from typing import Any
+from typing import Any, ClassVar
 
 from . import v2
 from .gaze_policy import FOLLOW_ANY, GazePolicyDriver, Policy
@@ -1540,7 +1540,7 @@ class GazeRelay:
             pushed += 1
         # The cursor advances past everything in this document, refusals
         # included: a frame this relay refused must never be retried on the
-        # next poll, or one bad frame is a permanent, silent 16 Hz of refusals.
+        # next poll, or one bad frame is a permanent, silent 30 Hz of refusals.
         self.cursor = max(self.cursor, doc_seq)
         return pushed
 
@@ -1657,6 +1657,68 @@ class GazeRelay:
             pass
 
     # ---- what a reader sees ------------------------------------------
+
+    #: EVERY TOP-LEVEL KEY `snapshot()` PUBLISHES, DECLARED. It is here rather
+    #: than in the test because this is the file whoever adds a key is already
+    #: editing: the dict literal is twenty lines down, and the note below is
+    #: the thing that has to be read before a key goes into it.
+    #: `tests/rules/test_body_gaze_relay.py` pins the live key set against this
+    #: set TWO-SIDEDLY -- `actual - DECLARED` and `DECLARED - actual`, the shape
+    #: `tools/pytest_clock_shift.py:189-190` uses -- so a new key reds HERE,
+    #: where the reason can be written down, and a key that DISAPPEARS reds too.
+    #: Nothing inside `snapshot()` reads this set; if it ever did, the pin would
+    #: be an expectation computed by the code under test and would stop being an
+    #: instrument.
+    #:
+    #: **WHY A KEY-SET PIN AND NOT A GREP.** gx10-2's view detector read a yaw
+    #: key off this snapshot that does not exist under any spelling, so half of
+    #: it returned `None` on every real tick and was inert in production while
+    #: its tests passed -- its own `_Relay` double supplied the key, a test
+    #: double as a second speller. Scanning this file's TEXT for the spellings
+    #: would green on a rename and red on the word in a comment; only the live
+    #: key set tracks the invariant.
+    #:
+    #: **THE FRAME NOTE, FOR WHOEVER ADDS THE NEXT KEY. DO NOT PUBLISH A HEAD
+    #: POSE HERE WITHOUT RECONCILING THE FRAME.** An object's `bearing_deg` is
+    #: in `IDENTITY_TF` = `head_camera` (`perception/src/perception/room.py:182`;
+    #: stated for objects at `perception/src/perception/objects.py:69`) -- the
+    #: camera's own optical frame, which rides ON the head. A bearing is
+    #: therefore ALREADY measured from where the robot is looking, while an
+    #: object row's `yaw_deg` is `head.yaw_deg - bearing` in `BODY_FRAME`.
+    #: **Subtracting a head pose from a head_camera bearing is two frames in one
+    #: subtraction** and the result is neither. This pin reds on a new key, so
+    #: whoever adds a head pose to this snapshot lands here and has to say which
+    #: frame it is in and what a consumer may subtract it from -- rather than a
+    #: consumer finding it and taking the difference.
+    #:
+    #: LIMIT, STATED: the pin is EXACT at the TOP LEVEL (and over
+    #: `policy.counts`, which this relay nests). A head pose added deeper inside
+    #: `feed`, `reaching` or `hold` is NOT caught by the exact arm -- the
+    #: companion assertion that no key path anywhere in the tree is head-pose
+    #: shaped covers that, and it in turn greens on a rename. Neither arm is
+    #: complete; between them, a head pose has to be both nested AND renamed to
+    #: get in silently.
+    SNAPSHOT_KEYS: ClassVar[frozenset[str]] = frozenset({
+        "counters",
+        "cursor",
+        "feed",
+        "hold",
+        "horizon_ms",
+        "last_error",
+        "last_hold_refusal",
+        "last_push_age_s",
+        "last_refusal",
+        "max_per_poll",
+        "path",
+        "path_source",
+        "policy",
+        "poll_hz",
+        "reaching",
+        "running",
+        "schema",
+        "seen",
+        "session_id",
+    })
 
     def snapshot(self, *, now: float | None = None) -> dict[str, Any]:
         """`/health`'s `body.gaze_relay`. See the module header's three states.

@@ -484,6 +484,26 @@ class DriverCounts:
     #: Ticks held silent because the scalar said `resting`. The one observable
     #: on `/health` that says the stop half of the rule is in force live.
     asleep: int = 0
+    #: DISTINCT EXPLORE GOALS MINTED -- a bearing this driver newly chose to
+    #: look at, counted once each. It is here, beside `passed`/`dropped`/
+    #: `synthetic`, because THIS CLASS OWNS THE GOAL TIMER (`_next_goal_at`).
+    #: `GazeRelay.snapshot()` publishing a number it does not own is the
+    #: borrowed-number shape, and the relay already nests this whole dict under
+    #: its `policy` key, so nothing new has to be plumbed to publish it.
+    #:
+    #: WHAT IT IS FOR. `social/moment.py`'s F1 ("looking at something new
+    #: discharges a little restlessness") could only observe the policy
+    #: BECOMING `explore`, so it shipped one discharge per EPISODE and recorded
+    #: the per-GOAL version as owed (`_discharge_on_explore`'s docstring names
+    #: it). This is the observable that version needs: its consumer discharges
+    #: on the DELTA of this count, not on the edge into the policy.
+    #:
+    #: `explore_`, NOT a bare `goals`: `_explore_step` also serves `Away`, whose
+    #: goals are the same act under a different policy, and F1's consumer only
+    #: discharges while `kind == "explore"`. A count that moved under `Away`
+    #: would hand that consumer a delta of goals it must NOT discharge for, so
+    #: the restriction is in the name and enforced at the increment.
+    explore_goals: int = 0
 
 
 class GazePolicyDriver:
@@ -807,6 +827,32 @@ class GazePolicyDriver:
                 self.goal_yaw = self.buckets.coldest(at, exclude=exclude) * factor
                 self.goal_pitch = self.rng.uniform(*PITCH_RANGE_DEG) * factor
                 self._next_goal_at = at + self.rng.uniform(*period) / factor
+                #: ONE PER DISTINCT GOAL, AND IT HAS TO BE IN *THIS* BRANCH.
+                #: The enclosing `if` is not "a goal was minted" -- at factor 0
+                #: the arm above parks the goal at the origin and sets
+                #: `_next_goal_at = at`, so the condition is true again on the
+                #: NEXT tick and stays true for as long as the head is at depth
+                #: 1. An increment one level up would therefore count TICKS
+                #: SPENT ASLEEP, at the poll rate, and read as a storm of new
+                #: goals while the head was deliberately still -- the
+                #: instrument reporting the attempt instead of the result. The
+                #: parked arm chooses no bearing and burns no `rng` draw (see
+                #: its own note), so there is no goal there to count.
+                #:
+                #: Guarded on the policy's `kind` rather than
+                #: `isinstance(self.policy, Explore)` so this agrees with F1's
+                #: consumer BY CONSTRUCTION: `moment.py` discriminates on
+                #: `kind`, and `Away` is a separate frozen dataclass carrying
+                #: `kind = "away"` that reaches this same method.
+                #:
+                #: `.kind` DIRECTLY, never `getattr(self.policy, "kind", None)`:
+                #: every member of the `Policy` union declares `kind` as a
+                #: field, so the attribute is not a maybe, and a default here
+                #: would turn a future rename into this counter silently
+                #: freezing at 0 -- a guard that cannot fail -- instead of an
+                #: AttributeError that says so.
+                if self.policy.kind == "explore":
+                    self.counts.explore_goals += 1
         return self._step_and_push(at, factor=factor)
 
     def _step_and_push(self, at: float, *, factor: float = 1.0) -> Frame | None:

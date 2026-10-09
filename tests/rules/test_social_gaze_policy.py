@@ -163,6 +163,75 @@ def test_explore_goes_on_with_no_document_at_all(tmp_path) -> None:
     assert any(is_synthetic(f) for f in rig.drain())
 
 
+def test_explore_goals_are_counted_once_each_and_never_per_tick() -> None:
+    """`counts.explore_goals` is DISTINCT GOALS, beside the policy's own counts.
+
+    It is the observable `social/moment.py`'s F1 discharge was missing. F1
+    ("looking at something new discharges a little restlessness") could only
+    see the policy BECOMING `explore`, because the goal timer lives in this
+    class and nothing published a goal count, so it shipped one discharge per
+    EPISODE and named the per-GOAL version as owed. A consumer now discharges
+    on this count's DELTA.
+
+    The two traps this pins, both of which would make the number useless to
+    that consumer:
+
+      * IT MUST NOT COUNT TICKS. At rest depth 1 the factor is 0 and
+        `_explore_step` parks the goal at the origin and sets
+        `_next_goal_at = at`, so `at >= _next_goal_at` is true again on the
+        NEXT tick and on every tick after. An increment one level up -- in the
+        enclosing `if` rather than the minting branch -- would read as hundreds
+        of new goals while the head was deliberately still.
+      * IT MUST NOT COUNT `Away` GOALS. `_explore_step` serves `Away` too, and
+        F1's consumer only discharges while `kind == "explore"`; a count that
+        moved under `Away` would hand it a delta it must not act on.
+    """
+    #: THE CROSS-CHECK IS INDEPENDENT OF THE COUNTER: the goal PAIR this driver
+    #: is steering toward, sampled after every tick, and the number of times it
+    #: changed. That is "a new bearing was chosen" read off the driver's state,
+    #: not off the instrument under test.
+    def drive(driver, *, span_s: float, step_s: float = 0.1) -> int:
+        pairs, at = [], 0.0
+        while at < span_s:
+            at += step_s
+            driver.tick(at)
+            pairs.append((round(driver.goal_yaw, 6), round(driver.goal_pitch, 6)))
+        changes = sum(1 for a, b in zip(pairs, pairs[1:], strict=False) if a != b)
+        return changes + 1          # the first sample IS the first goal
+
+    awake = GazePolicyDriver(Explore(), rng=random.Random(7), at=0.0)
+    observed = drive(awake, span_s=300.0)
+    counted = awake.counts.explore_goals
+    assert counted == observed, (
+        f"the counter says {counted} goals, the goal bearing changed "
+        f"{observed} times")
+    #: AND THE COUNT IS IN THE BAND THE PERIOD IMPLIES, so a counter stuck at 1
+    #: -- or running at the tick rate -- fails here even if it agreed with
+    #: itself.
+    lo, hi = EXPLORE_PERIOD_S
+    assert 300.0 / hi - 1 <= counted <= 300.0 / lo + 1, (
+        f"{counted} goals in 300 s is outside the {EXPLORE_PERIOD_S} s band")
+
+    #: DEPTH 1: the head holds still, so NO new goal is minted however many
+    #: ticks pass. `resting` is False on purpose -- at True, `tick`
+    #: short-circuits to `_asleep` and never reaches `_explore_step`, which is
+    #: the branch under test.
+    still = GazePolicyDriver(Explore(), rng=random.Random(7), at=0.0,
+                             rest=lambda: (1.0, False))
+    drive(still, span_s=300.0)
+    assert still.counts.explore_goals == 0, (
+        f"{still.counts.explore_goals} goals at depth 1: the counter is "
+        f"counting ticks spent still, not goals")
+    assert still.counts.asleep == 0, "resting was False; this is the depth arm"
+
+    #: `Away` reaches the same method and must not move it.
+    away = GazePolicyDriver(Away(who="id:Ryan"), rng=random.Random(7), at=0.0)
+    assert drive(away, span_s=300.0) > 1, "away minted no goals; nothing tested"
+    assert away.counts.explore_goals == 0, (
+        f"{away.counts.explore_goals}: `Away` goals must not reach a count "
+        f"F1's consumer discharges on")
+
+
 # ---- glance ------------------------------------------------------------------
 
 

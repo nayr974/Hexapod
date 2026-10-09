@@ -615,6 +615,90 @@ def test_the_health_surface_tells_the_three_states_apart(tmp_path):
     assert flowing["schema"] is v2.schema_available()
 
 
+def test_the_snapshot_key_set_is_pinned_in_both_directions(tmp_path) -> None:
+    """`GazeRelay.snapshot()`'s top-level keys are EXACTLY
+    `GazeRelay.SNAPSHOT_KEYS`, checked both ways.
+
+    WHY THIS EXISTS. A consumer read a yaw key off this snapshot that does not
+    exist under any spelling: half of its view detector returned `None` on
+    every real tick and was inert in production, while its tests passed because
+    its own relay DOUBLE supplied the key -- the double as a second speller. A
+    source-text grep for the three yaw spellings cannot hold this invariant: it
+    greens on a rename, greens on a nested key, and reds on the word appearing
+    in a comment. The LIVE KEY SET can.
+
+    BOTH DIRECTIONS, the shape `tools/pytest_clock_shift.py:189-190` uses:
+    `actual - DECLARED` catches a key added without a word written down (and
+    sends its author to the frame note at the declaration), and
+    `DECLARED - actual` catches a key that DISAPPEARED -- which is the half a
+    grep for absence can never do, and is exactly the failure that was in
+    production: a consumer reading a key that is not there.
+
+    The declared set lives beside the dict literal in `gaze_relay.py`, not
+    here, so the author of the next key is already in that file. `snapshot()`
+    does not read it -- if it did, this would be an expectation computed by the
+    code under test rather than an instrument.
+    """
+    rig = Rig(tmp_path)
+    rig.acquire()
+    rig.tick([face(x=1200.0)])
+    rig.poll()
+
+    #: TWO STATES, because a key that appears only when something has happened
+    #: is a key a reader cannot rely on: a bare relay that has never seen a
+    #: document, and one that has relayed a face. Both must publish the same
+    #: NAMES. (The bare one is also the `/health` shape at boot.)
+    for label, snap in (("bare", GazeRelay(Hub()).snapshot()),
+                        ("relaying", rig.relay.snapshot())):
+        actual = set(snap)
+        unexpected = sorted(actual - GazeRelay.SNAPSHOT_KEYS)
+        missing = sorted(GazeRelay.SNAPSHOT_KEYS - actual)
+        assert not unexpected, (
+            f"{label}: {len(unexpected)} key(s) published but not declared: "
+            f"{unexpected}. Declare them in GazeRelay.SNAPSHOT_KEYS and read "
+            f"the frame note there first -- a head pose in this snapshot needs "
+            f"its frame reconciled, not subtracted from a head_camera bearing.")
+        assert not missing, (
+            f"{label}: {len(missing)} declared key(s) are GONE from the "
+            f"snapshot: {missing}. A consumer reading one of these gets None "
+            f"on every tick and its own double will hide it.")
+
+    #: AND THE NESTED COUNTS THIS RELAY PUBLISHES ON THE POLICY'S BEHALF, the
+    #: same way: F1's per-goal discharge reads `policy.counts.explore_goals` off
+    #: `/health`, so the name reaching that surface is the thing under test. The
+    #: count is the policy's own (`DriverCounts`) and the relay only nests it.
+    counts = set(rig.relay.snapshot()["policy"]["counts"])
+    declared_counts = {"passed", "dropped", "synthetic", "checkins",
+                       "changes", "asleep", "explore_goals"}
+    assert counts == declared_counts, (
+        f"policy.counts drifted: +{sorted(counts - declared_counts)} "
+        f"-{sorted(declared_counts - counts)}")
+
+    #: THE COMPANION ARM, over every key path in the tree rather than the top
+    #: level alone -- and it reds on a REAL PUBLISHED KEY, never on a comment,
+    #: which is what makes it an instrument and the grep not one. Its own limit
+    #: is stated at the declaration: it greens on a rename. Between the two
+    #: arms, a head pose has to be both nested AND renamed to get in silently.
+    def paths(node, prefix=""):
+        if not isinstance(node, dict):
+            return
+        for key, value in node.items():
+            here = f"{prefix}.{key}" if prefix else key
+            yield here
+            yield from paths(value, here)
+
+    tree = sorted(paths(rig.relay.snapshot()))
+    assert tree, "the walk found no keys at all, so it measures nothing"
+    posed = [p for p in tree
+             if any(w in p.lower()
+                    for w in ("yaw", "pitch", "head", "pose", "bearing"))]
+    assert not posed, (
+        f"a head-pose-shaped key reached the gaze snapshot: {posed}. Read the "
+        f"frame note at GazeRelay.SNAPSHOT_KEYS: an object bearing is already "
+        f"in head_camera, which rides on the head, so a head pose must not be "
+        f"subtracted from it.")
+
+
 def test_the_brains_health_carries_the_relay_in_both_states():
     """`/health.body.gaze_relay`: an object when there is a relay, `null` when
     `BRAIN_GAZE_RELAY` is off. The same distinction `telemetry` and `look_at`
@@ -862,7 +946,7 @@ def test_a_frame_that_is_not_gaze_never_reaches_the_robot(tmp_path):
 
 def test_a_refused_frame_is_not_retried_for_ever(tmp_path):
     """The cursor advances past refusals too. Otherwise one bad frame is a
-    permanent 16 Hz of refusals and a log line per poll."""
+    permanent 30 Hz of refusals and a log line per poll."""
     path = tmp_path / "gaze.json"
     now = 1_800_000_000.0
     bad = {"type": "gaze", "ts": "nope", "target": None}   # HAND-TYPED: illegal
@@ -915,7 +999,7 @@ def test_a_flapping_document_does_not_write_a_line_per_poll(tmp_path, caplog):
     assert relay.counters.gaps == 9, "each stale document IS a gap once it passes"
     # three lines for twenty polls: the first refusal, the first document, and
     # the first gap. THE GAP THROTTLE WAS FOUND BY THIS TEST -- unthrottled it
-    # wrote one WARNING per poll, which at 16 Hz is `presence.py`'s 624 MB.
+    # wrote one WARNING per poll, which at 30 Hz is `presence.py`'s 624 MB.
     assert said == ["gaze feed: stale -- the ",
                     "gaze relay: stale (5000 ",
                     f"gaze relay: relaying {path}"[:24],
