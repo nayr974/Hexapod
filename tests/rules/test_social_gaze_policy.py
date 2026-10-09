@@ -17,17 +17,20 @@ from __future__ import annotations
 
 import random
 
+import numpy as np
 import pytest
 from brain.app import Config
 from brain.body.gaze_policy import (
     AWAY_CLEAR_DEG,
     EXPLORE_PERIOD_S,
     FOLLOW_ANY,
+    ID_KEY_PREFIX,
     ORIENT_SLEW_DEG_PER_S,
     POLICY_ENV,
     SLEW_DEG_PER_S,
     SLEW_DT_MAX_S,
     SYNTH_TTL_MS,
+    TRACK_WHO_PREFIX,
     YAW_MAX_DEG,
     Away,
     Explore,
@@ -42,7 +45,12 @@ from brain.body.gaze_policy import (
 )
 from brain.social import rows as social_rows
 from brain.store import Store
+from perception.align import Pose
+from perception.detect_faces import Detection
+from perception.faces_stage import Face
+from perception.gallery import Match
 
+from perception import gaze as pgaze
 from tests.rules.test_body_gaze_relay import Rig, face
 
 SEED = 20260930
@@ -653,3 +661,206 @@ def test_a_glance_is_a_face_policy_so_leaving_it_adopts_the_bearing(tmp_path) ->
         driver.yaw, face_yaw, head_yaw,
         "leaving a glance did not adopt the face bearing: the fix read "
         "`self.previous`, which holds the policy before the glance")
+
+
+# ---- the roster key: the namespace the two halves match in -------------------
+#
+# TASK gazewho, 2026-10-09. Ryan: "the robot is not tracking my face or looking
+# at anything." Every `Follow` L3 can render carries a ROSTER KEY (`id:Ryan`)
+# and every frame perception emits carries the contract's bare `label`
+# (`Ryan`), so `on_frame`'s `passes = policy.who is None or who == policy.who`
+# was False for every frame and `policy: follow` with nothing moving is what
+# "working" looked like from the outside.
+#
+# WHY EVERY TEST ABOVE WAS GREEN THROUGH IT, which is the fault worth keeping:
+# they take `who = driver.last_face_who` and then follow THAT. The expectation
+# runs through the function under test, so the two halves could not disagree --
+# the "expectation computed by the code under test" fault, in a namespace.
+# Every test below spells the key as a LITERAL in the space `social/scene.py`
+# publishes it, and never asks the matcher what it thinks the frame is about.
+
+RYAN_EMB = np.asarray([1, 0, 0, 0, 0, 0, 0, 0], dtype=np.float32)
+
+#: `social/scene.py:scene_person`: "`who` is the roster key as `room_now`
+#: already carries it, so for a named person it is `id:<name>`". Read LIVE at
+#: 2026-10-09T16:17:27Z from `state.social.scene`: `who = 'id:Ryan'`.
+RYAN_KEY = "id:Ryan"
+#: What the wire carried in the same minute (16:16:15Z, all 16 frames of the
+#: live document): `label='Ryan'`, `track_id=6`.
+RYAN_LABEL = "Ryan"
+
+
+def named_face(x: float = 1200.0, *, label: str = RYAN_LABEL,
+               cos: float = 0.62) -> Face:
+    """One detected, identifiable, gallery-matched face, from the REAL `Match`.
+
+    The pattern and the reason are `tests/rules/test_perception_arrival_wake.py`'s
+    (task 112 C.13): built from the real class, a field added to `Match` is a
+    field this fixture has. `cos` is over rules 2's strict-entry bar so the
+    track reaches `known` on its own; nothing here sets `status` or `label` on
+    the track by hand.
+    """
+    det = Detection(
+        bbox=(x, 400.0, x + 200.0, 600.0), score=0.9,
+        landmarks=np.zeros((5, 2), dtype=np.float32),
+        pose=Pose(yaw_ratio=0.1, eye_roll_deg=0.0),
+        admitted=True, identifiable=True,
+    )
+    #: `key=label` is the nine-file established spelling of this helper (the
+    #: bank key is not load-bearing for the TRACK's label, which is what the
+    #: frame carries); inventing a tenth convention here would be a fixture
+    #: shape no writer produces.
+    return Face(detection=det, embedding=RYAN_EMB,
+                match=Match(label=label, key=label, score=cos,
+                            best=cos, n_compared=1, gap=None))
+
+
+def acquire_named(rig: Rig, *, label: str = RYAN_LABEL, x: float = 1200.0,
+                  limit: int = 120) -> None:
+    """Tick a NAMED face until the producer emits a target carrying its label.
+
+    The tick count is not a constant on purpose, for `Rig.acquire`'s reason:
+    how long a track takes to reach `known` is the room model's business. The
+    loop's exit condition is the LABEL ON THE FRAME and not `targets_built`,
+    because a target built before the track is named carries `label: null` and
+    would measure the unnamed case under a named test's name.
+    """
+    for _ in range(limit):
+        rig.tick([named_face(x=x, label=label)])
+        if rig.stage.targets_built and rig.stage.last_frame is not None \
+                and rig.stage.last_frame.get("label") == label:
+            return
+    raise AssertionError(
+        f"the producer never emitted a frame labelled {label!r} in {limit} "
+        "ticks; the rig is wrong and the tests below measure nothing")
+
+
+def run_named(rig: Rig, seconds: float, *, label: str = RYAN_LABEL,
+              x: float = 1200.0, dt: float = 0.125
+              ) -> list[tuple[float, dict]]:
+    """`run`, with the face perception has NAMED."""
+    out: list[tuple[float, dict]] = []
+    for _ in range(int(round(seconds / dt))):
+        rig.tick([named_face(x=x, label=label)], dt=dt)
+        rig.poll()
+        for frame in rig.deliver():
+            out.append((rig.wall[0], frame))
+    return out
+
+
+def test_the_id_prefix_is_one_constant() -> None:
+    """The brain's two copies of rules 5's top rung are held equal here.
+
+    `perception/people.py:387` is the writer and the brain may not import it
+    (`brain/row_keys.py`'s header: there is no package both may import), so the
+    prefix is duplicated the way `row_keys` is -- and a duplicate with no test
+    is how the two spellings of a key get written on two different days.
+    """
+    from brain.tools.enrolment import ID_KEY_PREFIX as ENROLMENT_PREFIX
+
+    assert ID_KEY_PREFIX == ENROLMENT_PREFIX == "id:"
+    assert TRACK_WHO_PREFIX == "track:"
+
+
+def test_frame_who_speaks_the_roster_key_for_a_frame_perception_really_built() -> None:
+    """The unit fact, on perception's OWN builder rather than a dict.
+
+    `perception/gaze.py:build_target` is the function that writes the live
+    document (`gaze.py:815-816` passes `track_id=self._wire_track_id(...)`,
+    `label=entity.identity`), so a frame from it is the shape the brain sees.
+    """
+    frame = pgaze.build_target(
+        yaw_deg=-12.4, pitch_deg=3.1, frame_ts="2026-10-09T16:16:15.040Z",
+        ttl_ms=400, image={"x": 0.62, "y": 0.41, "w": 0.08, "h": 0.11},
+        track_id=6, label=RYAN_LABEL, confidence=0.87,
+        ts="2026-10-09T16:16:15.058Z")
+    assert frame["label"] == RYAN_LABEL, "the builder no longer carries `label`"
+    assert frame_who(frame) == RYAN_KEY
+
+    # the unnamed case keeps the frame's own only other handle
+    anon = pgaze.build_target(
+        yaw_deg=0.0, pitch_deg=0.0, frame_ts="2026-10-09T16:16:15.040Z",
+        track_id=6, label=None, ts="2026-10-09T16:16:15.058Z")
+    assert frame_who(anon) == "track:6"
+    assert frame_who({}) is None
+
+
+def test_a_follow_on_the_roster_key_relays_the_face_it_names(tmp_path) -> None:
+    """THE DEFECT, END TO END, on the real chain with the real roster key.
+
+    Pre-fix this delivers nothing: `frame_who` answered `'Ryan'`, the policy
+    said `'id:Ryan'`, and every face frame was dropped.
+    """
+    rig = Rig(tmp_path)
+    acquire_named(rig)
+    driver = with_policy(rig, Follow(RYAN_KEY))
+    frames = run_named(rig, 6.0)
+
+    faces = [f for _, f in frames if is_face(f)]
+    assert faces, (
+        f"a Follow({RYAN_KEY!r}) delivered no face frame at all: "
+        f"passed={driver.counts.passed} dropped={driver.counts.dropped} "
+        f"delivered={rig.relay.counters.delivered}")
+    assert all(f["label"] == RYAN_LABEL for f in faces), (
+        "the rig delivered frames the producer had not named; the test would "
+        "pass for the unnamed reason")
+    assert driver.counts.dropped == 0, driver.counts
+    assert rig.relay.counters.policy_dropped == 0
+    # THE BODY'S OWN STATE, which is what "the head follows him" means: the
+    # frame was delivered, validated against the frozen v2 schema, and applied
+    # by `body/frames.py:_apply_gaze` to `state.target` with his name on it.
+    assert rig.state.target is not None, "nothing reached the body's state"
+    assert rig.state.target.label == RYAN_LABEL, rig.state.target
+
+
+def test_the_readable_instrument_is_passed_against_dropped_over_a_window(
+        tmp_path) -> None:
+    """THE COUNTER PAIR, both polarities, because the policy NAME says nothing.
+
+    `/health` read `policy: follow` while `passed` sat frozen at 22 and
+    `dropped` climbed by exactly the cursor's advance (live, 2026-10-09
+    16:04-16:05Z). So the pin is the PAIR over a window and in both
+    directions: the person the policy names must move `passed` and leave
+    `dropped` at zero, and a different person must do the reverse.
+    """
+    rig = Rig(tmp_path)
+    acquire_named(rig)
+    driver = with_policy(rig, Follow(RYAN_KEY))
+    run_named(rig, 4.0)
+    named = (driver.counts.passed, driver.counts.dropped)
+    assert named[0] > 0 and named[1] == 0, (
+        named, "a Follow on the roster key did not pass its own person's frames")
+
+    # the same rig, the same frames, a policy naming somebody else
+    before = (driver.counts.passed, driver.counts.dropped)
+    assert rig.relay.set_policy(Follow("id:Somebody-Else"), now=rig.wall[0]), (
+        "the relay refused the second policy, so the arm below would be "
+        "measuring the FIRST one still in force")
+    run_named(rig, 4.0)
+    after = (driver.counts.passed, driver.counts.dropped)
+    assert after[1] > before[1], (
+        before, after, "a Follow on another person dropped nothing: the "
+        "matcher has stopped discriminating and `Away`/`Glance` cannot refuse")
+    assert after[0] == before[0], (
+        before, after, "frames passed for a person the policy does not name")
+
+
+def test_an_unnamed_person_still_cannot_be_followed(tmp_path) -> None:
+    """THE HALF THAT IS NOT FIXED, pinned so a later fix goes red DELIBERATELY.
+
+    A person perception has not named is `anon:<pid>` or `tr:<hex>` in the
+    roster (rules 5). The frame carries neither: `perception/gaze.py`'s
+    `_wire_track_id` maps the tracker's 6-hex id to the contract's integer and
+    nothing turns it back, so `frame_who` answers `track:<int>` and a
+    `Follow('anon:…')` waits for ever. Recorded as a known limitation in
+    `docs/results/gazewho-the-roster-key-seam.md`, NOT cured by letting an
+    unmatched frame pass, which would take away the one thing a targeted
+    policy does: refuse the frames of the person it is not about.
+    """
+    rig = Rig(tmp_path)
+    rig.acquire()                      # the UNNAMED face `Rig.face` builds
+    driver = with_policy(rig, Follow("anon:deadbeef"))
+    frames = run(rig, 3.0)
+    assert not any(is_face(f) for _, f in frames)
+    assert driver.counts.dropped > 0, driver.counts
+    assert driver.counts.passed == 0, driver.counts

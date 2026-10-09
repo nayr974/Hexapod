@@ -54,11 +54,17 @@ cannot live here: it needs the DoA row (A2) and the scene's speech state
 
 ONE PERSON AT A TIME. Perception selects one face and keeps a sticky lock
 (`perception/gaze.py`, `select`/`emit_target`), so the relay sees at most one
-person's frames at once. `who` is matched against what that frame carries:
-the `label` when perception knows the person, else `track:<track_id>`
-(`frame_who`). A policy naming someone perception is not currently locked on
-cannot make perception look at them; it can only refuse the frames of the one
-it is locked on (`Away`) or wait (`Follow`, `Glance`).
+person's frames at once. A policy naming someone perception is not currently
+locked on cannot make perception look at them; it can only refuse the frames of
+the one it is locked on (`Away`) or wait (`Follow`, `Glance`).
+
+THE TWO SIDES MATCH IN ROSTER-KEY SPACE, and from 2026-10-09 this module is
+the side that converts. A policy's `who` is a roster key (`id:<name>`, rules 5)
+because L3 takes it off `social.scene`; a frame's identity is the contract's
+`label`, the bare name (`body-protocol-v2.md` 4.10.1: "`label` is the identity
+or null"). `frame_who` returns `id:<label>`, else `track:<track_id>`, and its
+docstring carries the whole reading, the live measurement that found it, and
+the half of it that is still unfixed.
 """
 
 from __future__ import annotations
@@ -319,14 +325,64 @@ def describe(policy: Policy) -> dict[str, Any]:
 # ---- frames ---------------------------------------------------------------
 
 
+#: rules 5's top rung, DUPLICATED HERE FOR THE REASON `brain/row_keys.py` is
+#: duplicated in `perception/`: there is no package both may import, and this
+#: module imports only `. import v2`. The three copies are
+#: `perception/people.py:387` (the WRITER of the key), this one, and
+#: `brain/tools/enrolment.py:209`; the last two are held equal by
+#: `tests/rules/test_social_gaze_policy.py::test_the_id_prefix_is_one_constant`,
+#: which is the bargain the two `row_keys` modules already make.
+ID_KEY_PREFIX = "id:"
+
+#: The frame's OTHER handle, for a person perception has not named. It is the
+#: WIRE track id (`perception/gaze.py:_wire_track_id` maps the tracker's 6-hex
+#: id to the contract's integer), so it is deliberately NOT rules 5's `tr:`
+#: rung: nothing can turn it back into the tracker's id, and a policy naming an
+#: unnamed person therefore still waits. See `frame_who`'s docstring.
+TRACK_WHO_PREFIX = "track:"
+
+
 def frame_who(frame: Frame) -> str | None:
-    """Who a perception frame is about: its label, else `track:<id>`, else None."""
+    """Who a perception frame is about, **IN ROSTER-KEY SPACE**: `id:<label>`,
+    else `track:<track_id>`, else None.
+
+    **THE `id:` IS WHY THIS FUNCTION EXISTS AND WHAT IT USED TO GET WRONG.**
+    This returned the bare `label` until 2026-10-09, and every `Follow` L3 can
+    render carries a ROSTER KEY: `moment.MomentTask.tick` takes `present` off
+    `social.scene`'s people, whose `who` is `id:<name>` by
+    `social/scene.py:scene_person`'s own docstring ("`who` is the roster key as
+    `room_now` already carries it"), and `render` passes it straight into
+    `Follow(who=who)`. So `on_frame`'s `passes = policy.who is None or who ==
+    policy.who` compared `'Ryan'` against `'id:Ryan'` and was False for EVERY
+    frame: measured live on 2026-10-09 with Ryan in the room, the wire carrying
+    `label='Ryan'`, `track_id=6` on all 16 frames of the document at 16:16:15Z
+    and `social.scene`'s `who` reading `'id:Ryan'` at 16:17:27Z. The symptom is
+    a head that never moves while `/health` says `policy: follow`.
+
+    **IT IS NOT THE INVENTED JOIN `moment.py:1388` FORBIDS.** That warning is
+    about `"id:" + slug`, where the slug is a DIFFERENT STRING from the label
+    (`slug('Ryan Rondeau')` is `ryan-rondeau`). The frame's `label` is
+    `entity.identity`, which is `track.label` (`perception/people.py:315`), and
+    `perception/people.py:386-387` builds the roster key from that same
+    attribute: `if track.status == STATUS_KNOWN and track.label: return
+    f"id:{track.label}"`. One expression, one source string -- so this is the
+    key by construction and not a join across two namespaces.
+
+    **THE FIX IS PARTIAL AND THE OTHER HALF IS NAMED, not papered over.** A
+    person perception has NOT named is `anon:<pid>` or `tr:<hex>` in the roster
+    (rules 5) and the frame carries neither: its only other handle is the wire
+    integer, so `Follow('anon:…')` still drops every frame. That is pinned by
+    `test_an_unnamed_person_still_cannot_be_followed` so a later fix goes red
+    deliberately; it is NOT cured by letting an unmatched frame pass, which
+    would take away the only thing a targeted policy does -- refuse the frames
+    of the person it is not about.
+    """
     label = frame.get("label")
     if isinstance(label, str) and label:
-        return label
+        return f"{ID_KEY_PREFIX}{label}"
     track = frame.get("track_id")
     if isinstance(track, int) and not isinstance(track, bool):
-        return f"track:{track}"
+        return f"{TRACK_WHO_PREFIX}{track}"
     return None
 
 
@@ -801,11 +857,13 @@ __all__ = [
     "CHECKIN_S",
     "EXPLORE_PERIOD_S",
     "FOLLOW_ANY",
+    "ID_KEY_PREFIX",
     "ORIENT_SLEW_DEG_PER_S",
     "POLICY_ENV",
     "SLEW_DEG_PER_S",
     "SYNTH_PERIOD_S",
     "SYNTH_TTL_MS",
+    "TRACK_WHO_PREFIX",
     "YAW_MAX_DEG",
     "Away",
     "Buckets",
