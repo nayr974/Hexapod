@@ -2564,6 +2564,19 @@ other worker's box; a brief names the box it is for.
   had NO generator and NO verifier anywhere in the repo, so three of five
   were stale from 2026-09-24's lint commits and nothing said so; a pin with
   no verifier pins nothing, and a test that checks them is a named task.
+- A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
+  A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
+  08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
+  THIRTY-ONE HOURS (the receipt void, four commits unpushed, origin's
+  four_gates.sh still carrying the broken NVRM check), the second time in one
+  session after a 53-minute first that had been diagnosed correctly and
+  repaired wrongly: a ceiling and terminal states make a watcher correct and
+  wake nobody. The read is SCHEDULED (a foreground wait with a ceiling, a cron
+  that reads the log, the planning session's hourly check-in as the backstop)
+  and "I will check it" is not one (task 55's rule, re-earned twice). The
+  planning session's own absence of a day is the same fault from the other
+  side: its check-in cron dies with its session and is re-created at every
+  resume before anything else.
 - A FAIL-OPEN PATH WRITES A ROW OR INCREMENTS A COUNTER A CENSUS CAN READ, never
   only a line below ERROR: five instances across four subsystems by 2026-10-08
   (`second_pass.transcribe` at `log.info`, a per-turn loss since the 03:00Z
