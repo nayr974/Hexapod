@@ -2564,6 +2564,26 @@ other worker's box; a brief names the box it is for.
   had NO generator and NO verifier anywhere in the repo, so three of five
   were stale from 2026-09-24's lint commits and nothing said so; a pin with
   no verifier pins nothing, and a test that checks them is a named task.
+- `BRAIN_GAZE_POLICY=1` DOES THE OPPOSITE OF ITS NAME: OFF runs `Follow(None)`,
+  which passes every face frame to the body (the pre-module behaviour, the one
+  that tracks a face); ON installs an Explore boot policy and waits for the
+  social layer to NAME a person (`gaze_policy.py:114-117`). And a NAMED Follow
+  drops every frame perception writes, because perception's `gaze.py` sets none
+  of `label`, `track:<id>` or `who`, so `frame_who()` returns None and
+  `gaze_policy.py:628`'s `passes = policy.who is None or who == policy.who` is
+  False for all of them: on 2026-10-09 with Ryan in the room and identified,
+  `passed` froze at 22 while `dropped` climbed to 8,429 and the relay's cursor
+  tracked the document's seq in lockstep (a healthy feed discarded whole),
+  which from outside read as `policy: follow`, i.e. working; the fault dates
+  from the first named Follow on 2026-10-05T22:52Z and no knob flip introduced
+  it. Mitigated 16:13:15Z with both knobs at 0 (`passed` climbing 8.5/s,
+  `dropped` 0, `delivered` equal to `passed`). gx10-1 flipped the knob to 1 at
+  15:37:50Z believing it enabled tracking and made it worse for 36 minutes. A
+  knob's effect is read from its parser AND the branch it selects before it is
+  flipped, and `passed` against `dropped` is the readable instrument for 'the
+  knob is on AND frames reach the body' (brief 149 item 3). And the
+  RuntimeDirectory deletion of gaze.json (cd84d01b) did NOT cause his report:
+  it happened at 15:37:50Z, after his message, and self-heals on the next face.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
