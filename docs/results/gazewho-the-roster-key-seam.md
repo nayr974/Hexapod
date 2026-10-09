@@ -151,3 +151,45 @@ changes nothing until both `BRAIN_SOCIAL_MOMENT=1` and `BRAIN_GAZE_POLICY=1` are
 in the environment the restarted child reads — which they are not today
 (measured above). With the knobs off this commit is inert, which is the honest
 state: it removes the trap, it does not turn the feature on.
+
+## ADDENDUM, 17:55Z: the landed CLAUDE.md correction repeats the false mechanism
+
+While this receipt ran (17:00:57Z to 17:51:44Z) three docs commits landed, one of
+them `ba95a0cf`, a CLAUDE.md entry correcting the earlier `gaze.json` diagnosis.
+Its DIAGNOSIS agrees with this file — a named `Follow` discards a healthy feed,
+`passed` frozen while `dropped` climbs, which from outside reads as
+`policy: follow` — and two of its claims reproduce against the files:
+
+* **`BRAIN_GAZE_POLICY=1` does the opposite of its name.** CONFIRMED:
+  `boot_policy` is `return Explore() if enabled else FOLLOW_ANY`
+  (`gaze_policy.py:304`), and the knob's own comment says so. OFF runs
+  `Follow(None)`, which passes every face frame; ON installs `Explore` and waits
+  for the social layer to name somebody. (Its citation `gaze_policy.py:114-117`
+  is off by six: those lines are the `RestRead` block, the knob's comment is at
+  `:120-122`.)
+* **Mitigated 16:13:15Z with both knobs at 0.** CONFIRMED independently: the
+  brain child (pid 1991036, started 16:13:15Z) reads `BRAIN_GAZE_POLICY=0` and
+  `BRAIN_SOCIAL_MOMENT=0`, and at 16:29:20/26/32Z `cursor`, `pushed`,
+  `delivered` and `passed` advanced in lockstep (+114 over 12 s) with `dropped`
+  and `policy_dropped` flat at 0.
+
+**But its MECHANISM is wrong, and it is the same wrong mechanism this task's
+brief carried:** *"perception's `gaze.py` sets none of `label`, `track:<id>` or
+`who`, so `frame_who()` returns None"*. `perception/gaze.py:815-816` passes
+`track_id=self._wire_track_id(entity.track_id)` and `label=entity.identity` into
+`build_target` on every target frame, and the LIVE document's 16 frames carried
+`label='Ryan'`, `track_id=6` at 16:16:15Z. `frame_who()` returned **`'Ryan'`**,
+not `None`.
+
+**The difference is not cosmetic, because the two mechanisms imply different
+fixes.** Under "perception writes no label" the repair is a PRODUCER change —
+make perception label its frames — which is this task brief's candidate (a) and
+is a **no-op**: perception already labels them, and every frame would still be
+dropped, because the drop is `'Ryan' != 'id:Ryan'`. A session acting on the
+landed entry would change perception, re-receipt, restart, and watch the head
+still refuse to move. The fix has to be the conversion, and it has to be
+brain-side.
+
+The entry's `dropped` figure (8,429) and its dating of the fault to the first
+named `Follow` at 2026-10-05T22:52Z are not re-derived here and are carried as
+that session's readings, not as this file's.
