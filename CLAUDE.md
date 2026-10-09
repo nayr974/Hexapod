@@ -2969,8 +2969,19 @@ other worker's box; a brief names the box it is for.
   a standing rate with no event behind it (the tracker forgets an object after
   22.8 s while the same object is next detected after a median 57.59 s, so a
   fresh key is minted on more than half of re-detections: 78,967 durable obj:
-  rows for 30 labels), fixed by one constant (`OBJECT_TTL_S` 60 -> 300,
-  upstream's own value already named at persistence.py:225).
+  rows for 30 labels). NOT fixed by `OBJECT_TTL_S` (the first version of this
+  entry said 60 -> 300, a fix named from a reading never cross-checked, the
+  very fault the entry warns of; corrected 2026-10-09 23:30Z on gx10-1's read): results
+  151 section M measured the stored camera-frame bearing stale past the
+  matcher's own 1.236 deg tolerance in a median 2.54 s under face-tracking,
+  9x-24x inside the TTL, with 60 s and 300 s giving the matcher the same answer
+  (75.0 against 84.0 percent past tolerance), so the TTL is a red herring and
+  `persistence.py:227-262`'s derivation against 300 stands; the lever is the
+  matcher's frame (`objects.py:407` compares the camera-frame angle while the
+  frame-true `body_yaw_deg` is computed at `:809` and written at `:821`), ruled
+  as 151 step 2. And the replay re-run rule's flake tally, which 'measures the
+  rate', did not exist until 2026-10-09 (01c650f1); no rate is published without
+  its denominator.
 - Review results by reading the files, then write the next brief. And a
   worker's FINDING becomes a numbered brief only after its cheapest cross-check
   is in the report: on 2026-10-09 gx10-1 read `clients: 0` on 106 remark rows as
