@@ -8,10 +8,26 @@
 
 ## 0. What changes in the room, in plain words
 
-> **NOTHING, YET — AND THAT IS NOT A HEDGE.** `BRAIN_SOCIAL_MOMENT=0` on the robot
-> since 2026-10-06T03:24:17.528Z (gx10-1, child 903742), so `MomentTask` is not
-> constructed, `tick` does not run, and the scorer this task wired into it does not
-> write a row. **No person will reach the thirty-outcome threshold until the knob is
+> **THE KNOB'S WINDOW, NOT A PRESENT TENSE — SWEPT 2026-10-09T19:07:24Z.** This paragraph
+> read "`BRAIN_SOCIAL_MOMENT=0` on the robot since 2026-10-06T03:24:17.528Z" and
+> that stopped being true twice. The knob went to **1 at 2026-10-08T08:04:14.606Z**
+> (brief 146's re-arm, gx10-1's box) and back to **0 at 2026-10-09T16:13:15Z**, as
+> half of the head-tracking mitigation — the other half being `BRAIN_GAZE_POLICY`,
+> whose `1` installs an Explore boot policy and waits to be told a name, the
+> opposite of what it sounds like. So everything this file describes was LIVE for
+> **32 h 9 min** and is inert again now. A window with two stamps cannot go stale
+> the way a present tense can, which is why it is written as one (the argv-sweep
+> rule: a results file is a claim about a live system).
+>
+> **INERT AGAIN AS OF 16:13:15Z, AND IT RAN FOR THIRTY-TWO HOURS BEFORE THAT.**
+> With the knob at 0 `MomentTask` is not constructed, `tick` does not run, and the
+> scorer this task wired into it does not write a row — which is the state now and
+> was the state when this file was written. What is new is that it is no longer the
+> state for the whole interval in between.
+> **The scorer ran: `scored` 164 over that window against `answered` 270** (gx10-1,
+> results 146 §4.7), which is this task's own discriminator answering that commit
+> 2 did not fail silently. No person reached the thirty-outcome threshold: the
+> `plainer` count is 0. **No person will reach the thirty-outcome threshold until the knob is
 > re-armed**, because the knob gates the only writer of the rows the posterior reads.
 > This section describes what happens on the first day after the re-arm, and the
 > re-arm waits on gx10-1's items: the animation hand-back seam, the stale/phantom

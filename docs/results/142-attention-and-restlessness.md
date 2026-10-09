@@ -30,15 +30,26 @@
 > rule caught it as "I could not find it" rather than "it is not running", which is the
 > difference that once started a 27B stand-in beside the live engines (task 99 G.1).
 >
-> **NOTHING OF 141 OR 142 IS LIVE.** `BRAIN_SOCIAL_MOMENT=0` on the robot since
-> 2026-10-06T03:24:17.528Z, so `MomentTask` is not constructed: the posteriors are fed
-> nothing, the welcome draw is never taken, and neither attention input fires. Both are
-> **rules that cannot be exercised yet** in CLAUDE.md's sense, and the first box to
-> re-arm (brief 146, gx10-1's) is the first to exercise them.
+> **THE KNOB'S WINDOW, NOT A PRESENT TENSE — SWEPT 2026-10-09T19:07:24Z.** This paragraph
+> read "`BRAIN_SOCIAL_MOMENT=0` on the robot since 2026-10-06T03:24:17.528Z" and
+> that stopped being true twice. The knob went to **1 at 2026-10-08T08:04:14.606Z**
+> (brief 146's re-arm, gx10-1's box) and back to **0 at 2026-10-09T16:13:15Z**, as
+> half of the head-tracking mitigation — the other half being `BRAIN_GAZE_POLICY`,
+> whose `1` installs an Explore boot policy and waits to be told a name, the
+> opposite of what it sounds like. So everything this file describes was LIVE for
+> **32 h 9 min** and is inert again now. A window with two stamps cannot go stale
+> the way a present tense can, which is why it is written as one (the argv-sweep
+> rule: a results file is a claim about a live system).
+>
+> **SO 141 AND 142 WERE LIVE FOR THAT WINDOW AND ARE NOT NOW.** With the knob at 0
+> `MomentTask` is not constructed: the posteriors are fed nothing, the welcome draw
+> is never taken, and neither attention input fires. They are no longer **rules that
+> cannot be exercised yet** in CLAUDE.md's sense — brief 146's re-arm exercised them,
+> on gx10-1's box, for 32 h 9 min, and the readings are below.
 >
 > **WHAT THE NEXT SESSION ON THIS BOX DOES FIRST:**
 >
-> 1. **Read `/health`'s `social_moment` block for `scored` and `plainer` after the
+> 1. **Read `/health`'s `social` block for `scored` and `plainer` after the
 >    re-arm.** `scored` 0 with `answered` above zero means the posteriors are still
 >    being fed nothing; `plainer` non-zero in the first hour means the 30-row threshold
 >    or the roster-key resolver is wrong, because nobody has thirty outcomes yet.
@@ -46,6 +57,54 @@
 >    `looks_raised` 0 with people attentive is the edge detector broken, not a quiet
 >    room — which is exactly the reading Part 0 did not have when `focus_raised` was
 >    structurally 0.
+>
+> **AND NONE OF THESE FOUR READS COULD BE PERFORMED, WHICH IS MINE.** They were
+> written against a `/health` block that did not exist. `/health` carried no social
+> key at all — twenty-nine top-level blocks and not one of them this layer — and the
+> block named here, `social_moment`, was never the name of anything; `plainer` was
+> not even in `MomentTask.describe()`, which carried the gate and the moment and not
+> the answerer that owns it. So the re-arm's whole window passed with the arming
+> instruction unperformable, while `describe()`'s own task 139 comment said
+> "`/health` is where 'the robot is not initiating' becomes answerable" the entire
+> time. A reader with no writer, inside an arming procedure — worse than a counter
+> with no reader, because a procedure that cannot fail gets marked done. Fixed at
+> `fd9c524b`: the block is `/health.social`, `plainer` is at
+> `social.answerer.plainer`, and seven tests name the key set so losing one is a
+> failing test rather than a gap found during an outage.
+>
+> **AND ALL FOUR READS WERE RECOVERED FROM ROWS, SO THE WINDOW IS NOT LOST.**
+> Measured by gx10-1 on the brain's store and published in results 146 §4.7
+> (`78078648`) — not by me, and not verifiable from gx10-2, which never touches the
+> live brain store.
+>
+> | read | value over the 32 h | from |
+> |---|---|---|
+> | `scored` | **164** | `social.outcome`, migration 0016's indexed `event` column |
+> | `answered` | **270** | `social.act` |
+> | `plainer` | **0** | no rung-0 `social.act` with `why = attentive` |
+> | `looks_raised` | **80** band-edge raises | `social.focus`, `raised_by = look` |
+> | `thoughts_raised` | **18** | `social.focus`, `raised_by = own_thought` |
+>
+> **`scored` 164 beside `answered` 270 is the pair this arming read existed to get,
+> and it answers cleanly: the posteriors WERE being fed, so 141 commit 2 did not
+> fail silently.** Verdicts: `composed` positive 101 / neutral 36 / negative 17;
+> `glance` neutral 6 / positive 3 / negative 1.
+>
+> **I FIRST RECORDED `looks_raised` AND `thoughts_raised` AS GONE, AND THAT WAS TOO
+> STRONG.** The mechanism is right — `social.focus` writes only on a band EDGE
+> (`rows.py:256-258`, deliberately) and one look raising 0.2 from 0.0 leaves the
+> band silent — but the claim it supports is "**partially recoverable, with the
+> band-crossing subset exact**": 116 focus rows exist (`look` 80, `own_thought` 18,
+> `reply` 9, `addressed` 9). What is unrecoverable is narrower than I said: the
+> count of ALL looks, the sub-band ones included. A mechanism supports exactly one
+> claim, and "therefore gone" is a different claim — and the costly kind, because it
+> closes a question a reader would otherwise keep open.
+>
+> **`scored` also came back BETTER from rows than the counter would have given it**,
+> since rows survive the restarts a process-local counter does not. So the surface
+> is owed for the LIVE reading inside an arming procedure, where nobody wants to
+> write SQL against a store on another box; the DURABLE reading was a row count all
+> along, and these instructions now say which of the two they mean.
 > 3. **142 Part 3**, to RYAN-DECISIONS 46 and the **814 s** idle (not 300): the explore
 >    interval from `mind/drives.py`'s `restless` with (16, 40) s at its mid level so
 >    Ryan's doubled cadence is the centre and no fixed period remains; a bounded dwell
@@ -891,10 +950,15 @@ paragraph that said Part 2 was not landed.
 
 ## 11.0 What he will see differently, in plain words
 
-> **AND IT IS INERT ON THE ROBOT TODAY, for the same reason 141 is.**
-> `BRAIN_SOCIAL_MOMENT=0` since 2026-10-06T03:24:17.528Z, so `MomentTask` is not
-> constructed and nothing below runs. It goes live on the re-arm (brief 146,
-> gx10-1's), and the live read is owed at that step line.
+> **IT WAS LIVE FROM 2026-10-08T08:04:14.606Z TO 2026-10-09T16:13:15Z AND IS INERT
+> AGAIN** — brief 146's re-arm, then the head-tracking mitigation taking the knob
+> back to 0. With it at 0 `MomentTask` is not constructed and nothing below runs.
+> The live read owed at that step line was **not taken** — §0's sweep says why: the
+> `/health` block it names did not exist until `fd9c524b`. It was recovered from
+> ROWS instead (gx10-1, results 146 §4.7): **`looks_raised` 80 band-edge raises and
+> `thoughts_raised` 18**, so BOTH attention inputs Ryan asked for fired on the
+> robot. I had recorded these two as unrecoverable; that was too strong. The band
+> edge makes the crossing subset exact, and what is lost is the count of ALL looks.
 
 After the re-arm: **somebody who keeps looking at the robot gets its head, and one
 glance from a passer-by does not.** Three looks in one decay window reach the follow
