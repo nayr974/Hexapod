@@ -2754,6 +2754,15 @@ other worker's box; a brief names the box it is for.
   `social.initiate` row is the robot's own decision, so folding either is a
   posterior confirming itself; the pin asserts `unknown_kind == 0` beside
   `folded == 0`, because a fold that scanned everything reports `folded: 0` too.
+- `/health` IS A DECLARED SURFACE: `brain/row_keys.py`'s `HEALTH_WRITES` is asserted
+  EQUAL to what `health()` returns, so a new block is declared there in the same
+  commit or the whole-tree gate reds (gx10-2, the `social` block, 2026-10-09). A
+  grep over `tests/` for a key-set pin reported none and was wrong for a precise
+  reason: A GREP OVER TESTS CANNOT FIND A CONTRACT THAT LIVES IN SOURCE; the
+  search goes where the contract LIVES, not where the check runs. The same
+  landing: a method added to a task's calls on its answerer is mirrored on the
+  answerer DOUBLE (test_the_ANSWERER_DOUBLE_carries_every_method_the_TASK_CALLS_ON_IT
+  caught it), never `getattr(answerer, name, None)` at the call site.
 - `brain/row_keys.py` and `perception/row_keys.py` are DELIBERATE duplicates
   held equal by `test_row_keys.py::test_the_two_keys_modules_agree`, so a key
   added to one alone is 8 anchored FAILED in a file the change never
