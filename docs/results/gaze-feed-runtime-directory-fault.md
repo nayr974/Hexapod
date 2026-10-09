@@ -15,7 +15,7 @@ everything in it.** Three documents live there. `faces.json` and `frame.jpg` com
 within one tick, because their writers are **periodic**. `gaze.json` does not, because
 its writer is **edge-driven**: `perception/src/perception/gaze.py`'s `GazeStage`
 writes only on a `send()`, `select()` returns `None` with no detected track, and
-`release()` (`:826`) returns immediately when `_locked is None` — its own docstring
+`release()` (`:825`) returns immediately when `_locked is None` — its own docstring
 says the release happens *"ONCE, on the edge"*, explicitly not as a heartbeat. So with
 no face present at the moment of the restart, **the gaze document is never written
 again until the next person walks into frame**, and the brain's `GazeRelay` runs a
@@ -76,7 +76,7 @@ a new place.
 - **(a) One env line, no code.** Point `PERCEPTION_GAZE_PATH` at a directory
   perception owns (e.g. `~/.local/state/hexapod/gaze.json`), exactly as D.7 did for
   the SEV pause file. Removes the deletion. **Does not** remove the ambiguity. Note
-  the brain's `GazeRelay` resolves its own path (`gaze_relay.py:464`,
+  the brain's `GazeRelay` resolves its own path (`gaze_relay.py:463`,
   `default_gaze_path()`), so both sides must be changed in one step and verified
   equal afterwards.
 - **(b) Make the writer continuous.** A no-target heartbeat rewriting the envelope

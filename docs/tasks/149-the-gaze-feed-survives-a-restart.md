@@ -46,13 +46,15 @@ accordingly.**
 
 ## The fault this brief fixes
 
-`deploy/brain.service:234` declares `RuntimeDirectory=hexapod` with
-`RuntimeDirectoryPreserve=no` (both confirmed on the running unit), so **the brain's
+`deploy/brain.service:234` declares `RuntimeDirectory=hexapod` and says nothing about
+`RuntimeDirectoryPreserve`, which takes systemd's default of `no` (confirmed on
+the running unit by `systemctl --user show`; **the string does not appear in the
+unit file at all** — corrected 2026-10-09, it was written as "declares"), so **the brain's
 stop deletes `/run/user/1000/hexapod` and everything in it.** `faces.json` and
 `frame.jpg` return within one tick because their writers are periodic.
 **`gaze.json` does not**, because `perception/src/perception/gaze.py`'s `GazeStage`
 writes only on a `send()`: `select()` returns `None` with no detected track, and
-`release()` (`:826`) returns immediately when `_locked is None` — its own docstring
+`release()` (`:825`) returns immediately when `_locked is None` — its own docstring
 says the release happens *"ONCE, on the edge"*, explicitly not a heartbeat.
 
 **So every brain restart silently kills face tracking until the next person walks
@@ -72,7 +74,7 @@ and the brain's own restart just deleted it. It logs only on the present→absen
 Out of the brain's `RuntimeDirectory`, exactly as `sev.default_pause_path` was moved
 in task 111 D.7. **Both sides must move in one step**: perception's
 `PERCEPTION_GAZE_PATH` and the brain's own resolution
-(`gaze_relay.py:464`, `default_gaze_path()`). A mismatch is the same outage wearing a
+(`gaze_relay.py:463`, `default_gaze_path()`). A mismatch is the same outage wearing a
 new cause, and it would be silent for the same reason — so **the test asserts the
 producer's resolved path and the consumer's resolved path are EQUAL**, not that each
 is correct in isolation.
