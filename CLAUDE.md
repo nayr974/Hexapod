@@ -2754,6 +2754,17 @@ other worker's box; a brief names the box it is for.
   `social.initiate` row is the robot's own decision, so folding either is a
   posterior confirming itself; the pin asserts `unknown_kind == 0` beside
   `folded == 0`, because a fold that scanned everything reports `folded: 0` too.
+- A CITATION TO OUR OWN RESULTS IS EXACTLY AS CHECKABLE AS ONE TO SOURCE, and
+  easier to skip because it sounds settled: brief 149 and its finding file said
+  `deploy/brain.service:234` "declares `RuntimeDirectoryPreserve=no`"; the string
+  is not in the file (systemd's default, which `systemctl --user show` reports),
+  and results 111:335 had already recorded the precise form ("no
+  `RuntimeDirectoryPreserve=` anywhere in `deploy/`"), overwritten by a looser
+  restatement (gx10-1, 2026-10-09, bb864d83; pinned by a test asserting the
+  directory line present AND the Preserve string absent). And a TEST DOUBLE IS A
+  SECOND SPELLER: `GazeRelay.snapshot()` publishes 19 keys and none containing
+  "yaw" at any level, verified at runtime, while a double supplied `yaw_deg` and
+  the code reading it was green and inert.
 - A BEARING IN THE CAMERA'S OWN FRAME IS ALREADY MEASURED FROM WHERE THE HEAD
   LOOKS: perception's object `bearing_deg` is in `head_camera` (`objects.py:69`),
   so "is the robot looking at it" is `abs(bearing_deg) <= VIEW_NEAR_DEG` with no
