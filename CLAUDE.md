@@ -2567,11 +2567,19 @@ other worker's box; a brief names the box it is for.
 - `BRAIN_GAZE_POLICY=1` DOES THE OPPOSITE OF ITS NAME: OFF runs `Follow(None)`,
   which passes every face frame to the body (the pre-module behaviour, the one
   that tracks a face); ON installs an Explore boot policy and waits for the
-  social layer to NAME a person (`gaze_policy.py:114-117`). And a NAMED Follow
-  drops every frame perception writes, because perception's `gaze.py` sets none
-  of `label`, `track:<id>` or `who`, so `frame_who()` returns None and
-  `gaze_policy.py:628`'s `passes = policy.who is None or who == policy.who` is
-  False for all of them: on 2026-10-09 with Ryan in the room and identified,
+  social layer to NAME a person (`gaze_policy.py:120-122`; the first version of
+  this entry cited :114-117, the RestRead block). And a NAMED Follow dropped
+  every frame, by a NAMESPACE MISMATCH and not a missing field (CORRECTED
+  2026-10-09 by gx10-1 after measuring the live wire, c40e6a82: the first
+  version said perception set no label, which was its own instrument reading
+  `frame['target']` while the identity sits one level up on the frame): the
+  contract (`docs/contracts/body-protocol-v2.md:1026`) puts `label` (the
+  identity or null) and `track_id` on every frame and perception's `gaze.py:815`
+  writes both, so `frame_who()` returned the bare label `'Ryan'` while `Follow`
+  carried the ROSTER key `id:Ryan`, and `gaze_policy.py:628`'s `passes =
+  policy.who is None or who == policy.who` compared `'Ryan'` to `'id:Ryan'`,
+  False for every frame (`:630`'s Glance twin the same); fixed brain-side in
+  `frame_who` (3cf370a4, roster-key space: `id:<label>` else `track:<id>`): on 2026-10-09 with Ryan in the room and identified,
   `passed` froze at 22 while `dropped` climbed to 8,429 and the relay's cursor
   tracked the document's seq in lockstep (a healthy feed discarded whole),
   which from outside read as `policy: follow`, i.e. working; the fault dates

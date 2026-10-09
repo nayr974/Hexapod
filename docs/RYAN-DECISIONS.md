@@ -705,6 +705,12 @@ one run too early, by the brain box and by me.
 **Why it matters:** the head-aiming layer is off until the detector storm is understood and a motion budget exists; if that sound recurs nightly the robot would repeat last night's behaviour the moment the layer is re-armed without both fixes. Knowing the source also tells us whether the sound sensor's reading is right or sees a fixed noise (a fan, a TV, music, an appliance).
 **Ask:** if you know what was running in the room then, one line.
 
+### 49. Re-arm the head's social layer, with you in the room (2026-10-09 18:04Z)
+**What:** since 16:13Z both knobs are off (plain face tracking, which you confirmed). Two fixes are now live underneath: body 0.8.9 makes face tracking the base pull (the `curious` animation took the head 55 degrees off your face before, 3.8 after) and the brain now matches your name to the frames (the fault that dropped every frame when the robot knew who you were). Re-arming adds the conversation hold and following you by name; but the aiming knob at 1 also installs a room-sweep boot policy, and that knob is what made the robot worse for 36 minutes yesterday, so gx10-1 will not flip it again on its own. **Ask:** a window when you are at the robot and talking, so the re-arm is read on your face in frame; say when.
+
+### 50. The robot nods while it talks: 21 degrees off your face at full voice (2026-10-09 18:04Z)
+**What:** `SpeechWobbleVoice` pulls head pitch at weight 4.0 against the tracker's 1.5 whenever the robot speaks, so at full amplitude its face is 21 degrees off yours exactly when you are looking at it. Its own note calls the pitch expressive and takes the trade deliberately; that is a character judgement. Routing it through the same gaze-first bound as the emotions is a three-line change. **Options:** keep the talking nod as is; bound it like the emotions (within about 3 degrees of your face); something between. **Recommendation:** bound it; a talking robot that keeps eye contact reads better than one that nods away.
+
 ## Answered
 
 ### 48. Reserve 10.0.0.43 for the robot too (2026-10-08 06:09Z)
