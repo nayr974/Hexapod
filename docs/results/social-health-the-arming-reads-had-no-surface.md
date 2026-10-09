@@ -198,8 +198,21 @@ exists to fix. **A half-run record against a moving tree is worse than no record
 **`/health` IS A DECLARED SURFACE AND I SEARCHED THE WRONG PLACE FOR IT.** Before
 writing the key I grepped the tests for a health key-set pin and reported finding
 none. The declaration is in `brain/row_keys.py` (`HEALTH_WRITES`), asserted **EQUAL**
-to what `Brain.health()` returns — equality and not containment, deliberately, so a
-writer that *starts* writing a key fails too. **A grep over tests cannot find a
+to the **TOP-LEVEL** keys of what `Brain.health()` returns — equality and not
+containment, deliberately, so a writer that *starts* writing a key fails too.
+
+> **THE SCOPE MATTERS AND MY FIRST PHRASING HERE INVITED THE WRONG READING.** I
+> wrote "asserted EQUAL to what `Brain.health()` returns", gx10-1 read it as
+> covering every key at any depth, and passed it on as a general rule before
+> checking. It reaches **top-level keys only**: a key nested inside an already
+> declared block — `body.gaze_relay.feed`, say — needs no declaration and guards
+> nothing by being declared. The equality is `test_row_keys.py:376`
+> (`row == set(surface.writes)`, parameterised over the `health` fixture); the
+> `keys <= set(HEALTH_WRITES)` at `:456` is a different assertion about a
+> different consumer, `speak_trace.health_keys()`, and is not this check at all.
+> Narrower, verified in the file, and the narrow version is the one to carry — the
+> broad one would have had another session declaring keys that guard nothing,
+> which is a pin that cannot fail. **A grep over tests cannot find a
 contract that lives in source**; I searched where the check RUNS instead of where the
 contract LIVES, and reported an absence from it. That is this file's own subject in
 another costume — the absence of evidence from an instrument pointed at the wrong
