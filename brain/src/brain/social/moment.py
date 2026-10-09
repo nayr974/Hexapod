@@ -48,6 +48,7 @@ from __future__ import annotations
 import datetime as _dt
 import logging
 import math
+import re
 import time
 from collections.abc import Callable, Sequence
 from typing import Any
@@ -59,9 +60,11 @@ from mind import gate as gate_math
 from mind import receptivity
 
 from ..body.gaze_policy import (
+    BUCKET_RANGE_DEG,
     CHECKIN_DWELL_S,
     CHECKIN_S,
     EXPLORE_PERIOD_S,
+    N_BUCKETS,
     Away,
     Explore,
     Follow,
@@ -298,7 +301,7 @@ def openness_for(
 
 def render(
     *, openness: str, who: str | None, best_f: float, robot_speaking: bool,
-    rest_factor: float,
+    rest_factor: float, restless: float = 0.5, dwell: bool = False,
 ) -> Policy | None:
     """The gaze policy an openness renders as (design 3.3's middle column).
 
@@ -321,8 +324,16 @@ def render(
         #: "`follow`, with a look aside every 6-12 s" -- still Follow: the
         #: looks aside are the relay's glances, not a different policy.
         return Follow(who=who)
-    return Explore(period_s=EXPLORE_PERIOD_S, checkin_s=CHECKIN_S,
-                   checkin_dwell_s=CHECKIN_DWELL_S)
+    #: TASK 142 ITEM 3: NO FIXED PERIOD ANYWHERE. This was `EXPLORE_PERIOD_S`
+    #: itself, a constant pair for every openness and every drive state; it is now
+    #: the band `explore_period_s` derives from the restless LEVEL, with the
+    #: dwell extension folded into the same call so there is ONE place a cadence
+    #: is decided. `restless` defaults to the mid level, which is exactly the old
+    #: constant -- so a caller that does not pass it gets today's behaviour and
+    #: the default is the thing it replaced rather than a new guess.
+    return Explore(period_s=explore_period_s(restless=restless,
+                                             rest_factor=rest_factor, dwell=dwell),
+                   checkin_s=CHECKIN_S, checkin_dwell_s=CHECKIN_DWELL_S)
 
 
 def glance_aside_period_s(
@@ -348,6 +359,151 @@ def glance_aside_period_s(
     if rest_factor <= 0.0:
         return None
     return (low / rest_factor, high / rest_factor)
+
+
+#: TASK 142 PART 3: THE SPAN IS RYAN'S OWN RANGE AND IS NEVER TYPED. The explore
+#: period's two ends are `EXPLORE_PERIOD_S` = (16, 40) after he doubled (8, 20)
+#: for a calmer head, so the ratio BETWEEN them -- 2.5 -- is the only magnitude
+#: this file has ever been given about looking around. Every number below is that
+#: ratio raised to a power, so there is no second constant to keep in step with
+#: his and nothing to re-tune if he moves the pair again (deviation 1's rule:
+#: the explore bands come from `gaze_policy`'s constants and are not restated).
+EXPLORE_SPAN = EXPLORE_PERIOD_S[1] / EXPLORE_PERIOD_S[0]
+
+
+def explore_period_s(
+    *, restless: float, rest_factor: float = 1.0, dwell: bool = False,
+) -> tuple[float, float]:
+    """The band between explore goals, from the restless drive's LEVEL.
+
+    Task 142 item 3: "set by the restless drive's level, high restlessness
+    meaning sooner, low meaning the head rests where it is, with (16, 40) s as
+    the range at the drive's mid level so the doubled cadence is the centre, and
+    no fixed period anywhere."
+
+    **THE MAPPING IS ONE EXPONENT AND THE RANGES TILE.** `k = SPAN ** (1 - 2r)`
+    is 1.0 at `r = 0.5`, `SPAN` at `r = 0` and `1 / SPAN` at `r = 1`, so:
+
+        r = 0.0   (40, 100) s   -- the low end lands exactly on the mid band's TOP
+        r = 0.5   (16,  40) s   -- his doubled cadence, the centre, untouched
+        r = 1.0   (6.4,  16) s  -- the high end lands exactly on the mid band's FLOOR
+
+    which is what the brief's two acceptance bounds ask for ("restlessness low: no
+    new goal for longer than 40 s; restlessness high: sooner than 16 s") and it
+    meets them AT EQUALITY rather than by a margin somebody chose. That is the
+    point of deriving the base from his own pair: the three bands touch and do not
+    overlap, so no restlessness produces a cadence that another restlessness could
+    also have produced. A typed 2.0 or 3.0 would have left a gap or an overlap and
+    there would be no reading to say which was meant.
+
+    `rest_factor` divides, the `glance_aside_period_s` convention exactly -- the
+    cadence stretches as the robot sinks. It does NOT silence here: `render`
+    already returns `None` at `rest_factor <= 0.0` and that is s2.3's cliff,
+    unchanged.
+
+    **WHAT THIS CANNOT DO, SAID RATHER THAN IMPLIED.** It is a function of the
+    LEVEL (`mind/drives.py`'s `restless_level`, a ramp over time since
+    engagement). The F1 discharge below moves the route's PRESSURE, a different
+    quantity on a different row, so a discharge does not feed back into this
+    cadence. Both are named by the brief and they are not the same number; a
+    reader comparing them would otherwise expect a loop that is not there.
+    """
+    r = max(0.0, min(1.0, float(restless)))
+    k = EXPLORE_SPAN ** (1.0 - 2.0 * r)
+    low, high = EXPLORE_PERIOD_S[0] * k, EXPLORE_PERIOD_S[1] * k
+    if dwell:
+        #: BOUNDED, AND THE BOUND IS ONE SPAN STEP. "The dwell on that goal
+        #: extends (bounded)" -- so an interesting view is worth exactly what one
+        #: step down the restlessness scale is worth, which is the only unit this
+        #: function has. It cannot compound: `dwell` is a bool, applied once, so
+        #: the longest any cadence reaches is the `r = 0` band's own top.
+        low, high = low * EXPLORE_SPAN, high * EXPLORE_SPAN
+    if rest_factor <= 0.0:
+        return (low, high)
+    return (low / rest_factor, high / rest_factor)
+
+
+#: The bearing half-width that counts as "the direction it is looking". The
+#: explore buckets are `BUCKET_RANGE_DEG` (120) over `N_BUCKETS` (12), so one
+#: bucket is 10 deg and half of it is the most an object can sit off-centre and
+#: still be in the bucket the head is pointed at. Derived from the policy's own
+#: grid rather than typed, for `EXPLORE_SPAN`'s reason.
+#:
+#: **AND IT IS COMPARED AGAINST ZERO, BECAUSE THE BEARING IS ALREADY
+#: HEAD-RELATIVE.** An object's `bearing_deg` is in `IDENTITY_TF`, which is
+#: `head_camera` -- the camera's own optical frame (`perception/objects.py:69`)
+#: -- and the camera is on the head. So "in the direction it is looking" is
+#: `abs(bearing_deg) <= VIEW_NEAR_DEG` and needs no head pose at all.
+#:
+#: MY FIRST VERSION READ A HEAD YAW OFF THE RELAY AND COMPARED THE TWO, which
+#: was wrong twice over. `GazeRelay.snapshot()` publishes NO yaw key, so the
+#: reading was always `None` and the object half was inert -- the `room_now`
+#: fault again, in the same commit, caught only because gx10-1's 149 changed
+#: that snapshot and made me look at it. And had it worked it would have been
+#: WORSE: subtracting a BODY_FRAME yaw (the object row's own `yaw_deg`, which is
+#: `head.yaw_deg - bearing`) from a `head_camera` bearing is two frames in one
+#: subtraction -- the same fault as judging a DOCUMENT's age against a FRAME's
+#: ttl, which I had flagged in the relay that morning. A test pins the absence
+#: of a yaw key on the snapshot so the comparison cannot come back.
+VIEW_NEAR_DEG = (BUCKET_RANGE_DEG / N_BUCKETS) / 2.0
+
+
+def interesting_view(
+    *, room: Any, previous: Any,
+) -> tuple[bool, str | None, str | None]:
+    """Does the room report a change worth staring at? -> (yes, why, subject).
+
+    Task 142 item 3: "when the gist reports an activity or object change in the
+    direction it is looking, or a curiosity is armed about something in view".
+
+    **THE DIRECTION FILTER APPLIES TO OBJECTS AND CANNOT APPLY TO THE ACTIVITY,
+    and that asymmetry is the data's rather than a shortcut.** An admitted object
+    carries `bearing_deg` in the `head_camera` frame (`perception/room.py:_objects`,
+    "Bearings only"), so it is already measured from where the head is pointed and
+    an object change can be tested for being in view. The gist's
+    `activity` is ONE confirmed reading for the whole room with no bearing
+    anywhere on it (`perception/row_keys.py`'s `GIST_ACTIVITY`, a sibling of
+    `text`), so an activity change is room-wide or it is nothing. Filtering it by
+    a direction it does not carry would have been a reading invented at the
+    consumer -- the thing this layer keeps being caught doing.
+
+    `previous` is the last room payload this moment saw, not a stored row: the
+    comparison is an EDGE and the caller owns the memory of it.
+    """
+    if not isinstance(room, dict) or not isinstance(previous, dict):
+        #: NO PREVIOUS ROOM IS NOT A CHANGE. A change needs a before, and the
+        #: first tick after a boot has none -- without this the robot stares at
+        #: whatever happens to be in frame when it wakes and notes a curiosity
+        #: about it, which reads exactly like a working detector.
+        return (False, None, None)
+    gist = room.get("gist") if isinstance(room.get("gist"), dict) else {}
+    was = previous
+    was_gist = was.get("gist") if isinstance(was.get("gist"), dict) else {}
+
+    activity = gist.get("activity")
+    if activity and was_gist.get("activity") and activity != was_gist.get("activity"):
+        return (True, "activity", str(activity))
+
+    def near(entry: Any) -> bool:
+        #: AGAINST ZERO: the bearing is in `head_camera` and the camera is on the
+        #: head, so off-centre by less than half a bucket IS "where it is
+        #: looking". No head pose enters this comparison, deliberately -- see
+        #: `VIEW_NEAR_DEG`. A missing or non-numeric bearing is NOT in view:
+        #: an object perception could not place must not hold the head.
+        if not isinstance(entry, dict):
+            return False
+        at = entry.get("bearing_deg")
+        if not isinstance(at, (int, float)):
+            return False
+        return abs(float(at)) <= VIEW_NEAR_DEG
+
+    objects = [o for o in (room.get("objects") or []) if isinstance(o, dict)]
+    before = {str(o.get("key")) for o in (was.get("objects") or [])
+              if isinstance(o, dict)}
+    for entry in objects:
+        if str(entry.get("key")) not in before and near(entry):
+            return (True, "object", str(entry.get("label") or entry.get("key")))
+    return (False, None, None)
 
 
 # ---------------------------------------------------------------- the rows
@@ -528,6 +684,32 @@ class Moment:
         self._cooldowns: dict[str, float] = {}
         self._boredom_at: float | None = None
         self._held: list[dict[str, Any]] = []
+        #: TASK 142 PART 3: THE LAST ROOM PAYLOAD THIS MOMENT SAW, for the
+        #: interesting-view EDGE. Held in the process and never written: it is the
+        #: previous value of somebody else's row, which is not a fact about the
+        #: robot and has no business in the store. `None` means the first tick,
+        #: where there is no edge by construction -- a change needs a before.
+        self._room_seen: dict[str, Any] | None = None
+        #: The subject of the curiosity already noted for the CURRENT interesting
+        #: view, so a thing it is still staring at is not re-noted every tick.
+        #: "one curiosity is noted, not one per tick" is the brief's own
+        #: acceptance line, and `note_curiosity` appends a ledger row per call --
+        #: so a per-tick note would make the memory family a sampler.
+        self._view_noted: str | None = None
+        #: THE DWELL IS A BOUNDED WINDOW, NOT A TICK. A one-tick dwell was my
+        #: first version and it was wrong in a way the tests caught: the next
+        #: tick re-rendered the policy with the SHORTER period, and a changed
+        #: `period_s` is a different `Explore`, so `set_policy` would push it and
+        #: the relay could re-draw a goal -- undoing the very dwell the view was
+        #: supposed to create. The window is held here so the policy stays still
+        #: for as long as the robot is meant to be looking.
+        self._dwell_until: float | None = None
+        self._dwell_why: str | None = None
+        self._dwell_subject: str | None = None
+        #: Counters for `/health`'s social block, where this part is readable.
+        self.views_held = 0
+        self.curiosities_noted = 0
+        self.discharges = 0
         #: TASK 139.2: `source:target:why` -> cost units, and per key the monotonic
         #: instant it was last decayed. PER KEY rather than one tick stamp, because
         #: the gate refuses several candidates in one tick and a single stamp would
@@ -783,6 +965,133 @@ class Moment:
             return False
         return True
 
+    # ---- task 142 part 3: restlessness, the view, and the discharge ----
+
+    def _restless_level(self) -> float:
+        """`state.mind.drives`'s `levels.restless`, or the mid level with no row.
+
+        **THE DEFAULT IS THE MID LEVEL BECAUSE THE MID LEVEL IS THE OLD
+        CONSTANT.** With no drives row -- a cold store, `BRAIN_MIND_LOOP=0`, a
+        nightly job that has not run -- `explore_period_s` at 0.5 returns exactly
+        the `EXPLORE_PERIOD_S` this part replaced. So a missing reading falls back
+        to the behaviour Ryan already approved rather than to 0.0, which would
+        read as "perfectly settled" and give the calmest cadence in the range to
+        a robot nobody has measured. `competence_level` records the same fix in
+        the other direction: "a MISSING growth ledger must not fake a mid need".
+        Here the mid IS the known-good, so it is the honest default and the
+        difference is worth the two lines of comment.
+        """
+        from mind.common import read_state
+        row = read_state(self._store, "mind.drives")
+        levels = (row or {}).get("levels") if isinstance(row, dict) else None
+        value = (levels or {}).get("restless") if isinstance(levels, dict) else None
+        if not isinstance(value, (int, float)):
+            return 0.5
+        return max(0.0, min(1.0, float(value)))
+
+    def _interesting_view(self) -> tuple[bool, str | None, str | None]:
+        """`interesting_view` against `state.room_now`, holding the edge.
+
+        **THROUGH `turn/gates.read_room`, WHICH IS THE BRAIN'S READER FOR THIS
+        ROW.** My first version used `mind.common.read_state("room_now")` and got
+        `None` on every tick: `state_key` prepends the mind's own prefix, so it
+        was reading `state.mind.room_now`, a row nothing writes. The reader
+        returned None, `interesting_view` fell to its not-a-dict branch, and the
+        whole feature was silently inert -- with no error anywhere, because
+        `read_state` fails open by design. A second spelling of a row's name is
+        the fault this project keeps finding (`id:Ryan` against `Ryan` this
+        morning); the repair is the same one: use the existing reader, so the key
+        is spelled once by the thing that owns it.
+        """
+        from ..turn.gates import read_room
+        room = read_room(self._store)
+        verdict = interesting_view(room=room, previous=self._room_seen)
+        if isinstance(room, dict):
+            self._room_seen = room
+        return verdict
+
+    def _note_view(self, *, why: str, subject: str | None) -> None:
+        """ONE curiosity for this view, through the existing `note_curiosity`.
+
+        Task 142 item 3: "a curiosity is noted for the inner voice through the
+        existing `note_curiosity` path, so a thing it stared at is a thing it can
+        think about". Deduplicated on the SUBJECT: `mind.residents.note_curiosity`
+        keys on `curiosity_key(question)` and appends a ledger row on every call,
+        so calling it per tick would leave the question right and the ledger a
+        sampler -- `times` climbing by one a second for as long as the robot
+        looks. The brief's acceptance line asks for exactly this ("one curiosity
+        noted, not one per tick").
+
+        No new row and no new knob (RYAN-DECISIONS 41): this is the memory
+        family's own writer, reached on the path the tools already use.
+        """
+        token = f"{why}:{subject or ''}"
+        if self._view_noted == token:
+            return
+        self._view_noted = token
+        try:
+            from mind import residents
+        except Exception:
+            return
+        what = subject or why
+        question = (f"What changed about {what}?" if why == "object"
+                    else f"What is going on with {what}?")
+        #: A STABLE `arm_id`, not a timestamped one. `loom.py:201` builds
+        #: `f"{prefix}{int(now*1000):x}"` because each realization is a new
+        #: thought; a VIEW is a thing in the room that comes back, so the id is
+        #: the thing -- one key per subject, `times` climbing on each return,
+        #: and a restart cannot duplicate it. That is also the only dedupe that
+        #: survives this process, which the in-memory `_view_noted` does not.
+        arm_id = f"view.{why}.{re.sub(r'[^a-z0-9]+', '-', what.lower()).strip('-')}"
+        try:
+            residents.arm_curiosity(
+                self._store, now=self._wall(), faculty=WRITER, arm_id=arm_id,
+                question=question, watch_terms=[what],
+                #: DERIVED FROM THE CADENCE IT SITS IN: the slowest the head ever
+                #: holds one goal is the `r = 0` band's top, so a view cannot
+                #: re-arm faster than the longest it could have been looked at.
+                #: One number, one source -- `EXPLORE_SPAN` again.
+                refractory_s=EXPLORE_PERIOD_S[1] * EXPLORE_SPAN,
+                about=what)
+        except Exception:
+            #: A curiosity that cannot be written must not cost the tick: this
+            #: runs inside `Store.set`'s hook chain, where an exception delays
+            #: every other brain task. COUNTED rather than logged below ERROR, so
+            #: `curiosities_noted` flat beside `views_held` climbing is the
+            #: readable form of this failing -- the rule this layer keeps earning.
+            return
+        self.curiosities_noted += 1
+
+    def _discharge_on_explore(self, policy: Policy | None) -> None:
+        """F1, on the EDGE into explore: looking around discharges a little.
+
+        Task 142 item 3: "looking at something new discharges a little
+        restlessness (the design's F1 discharge, brought forward for this one
+        act)".
+
+        **IT IS ONE DISCHARGE PER EXPLORE EPISODE, NOT PER GOAL, AND THAT IS A
+        LIMIT OF WHAT IS PUBLISHED RATHER THAN A CHOICE.** The relay owns the
+        goal timer and its `snapshot()` carries no goal count, so from here the
+        only observable event is the policy BECOMING `explore` -- the act of
+        starting to look around. A per-goal discharge needs the relay to publish
+        a goal counter, which is `gaze_relay.py` and gx10-1's; it is named in the
+        results as owed rather than reached into.
+
+        The discharge moves the route's PRESSURE, which is a different quantity
+        from the level `explore_period_s` reads, so it does not shorten the next
+        interval. Both are the brief's and they do not form a loop.
+        """
+        kind = None if policy is None else getattr(policy, "kind", None)
+        was, self._policy_was = getattr(self, "_policy_was", None), kind
+        if kind != "explore" or was == "explore":
+            return
+        try:
+            from mind.route import discharge
+            discharge(self._store, drive="restless", now=self._wall())
+        except Exception:
+            return
+        self.discharges += 1
+
     # ---- the tick ----------------------------------------------------
 
     def tick(self, *, present: list[str], interruptible: Any = rows.UNKNOWN,
@@ -801,9 +1110,36 @@ class Moment:
         openness = openness_for(
             resting=resting, withdrawn=withdrawn_who is not None,
             best_f=best, interruptible=interruptible, present=bool(present))
+        #: TASK 142 PART 3. The restless LEVEL and the view, read before the
+        #: render because the policy is what carries them. `drives.tick` writes
+        #: nothing (rule 97, its own docstring), so the level comes off
+        #: `state.mind.drives` where `residents.drives_tick` puts it -- this file
+        #: never touches `mind/drives.py`.
+        restless = self._restless_level()
+        edge, why, subject = self._interesting_view()
+        if edge and why is not None:
+            #: THE BOUND, DERIVED: the longest the relay could hold one goal
+            #: under the dwelled band. So the window and the period it widens
+            #: cannot disagree, and the dwell can never outlast the cadence it
+            #: was drawn from.
+            self._dwell_until = now + explore_period_s(
+                restless=restless, rest_factor=factor, dwell=True)[1]
+            self._dwell_why, self._dwell_subject = why, subject
+            self._note_view(why=why, subject=subject)
+        dwelling = self._dwell_until is not None and now < self._dwell_until
+        if not dwelling and self._dwell_until is not None:
+            #: The window closed: forget the subject so the NEXT change is
+            #: notable again. Without this the robot notes one curiosity ever,
+            #: which is the opposite failure to one per tick.
+            self._dwell_until = None
+            self._dwell_why = self._dwell_subject = None
+            self._view_noted = None
+        if dwelling:
+            self.views_held += 1
         policy = render(openness=openness, who=withdrawn_who or who,
                         best_f=best, robot_speaking=robot_speaking,
-                        rest_factor=factor)
+                        rest_factor=factor, restless=restless, dwell=dwelling)
+        self._discharge_on_explore(policy)
         previous_openness = self.openness
         if openness != previous_openness:
             self.openness = openness
@@ -980,7 +1316,42 @@ class Moment:
                 "policy": self._policy_kind, "loaded": self.loaded,
                 "focus": {who: round(self.focus_of(who), 4) for who in self._focus},
                 "withdrawn": sorted(self._withdrawn),
-                "rest_factor": round(self.rest_factor(), 4)}
+                "rest_factor": round(self.rest_factor(), 4),
+                #: TASK 142 PART 3, AND ON `/health` THE SAME COMMIT THAT WRITES
+                #: THEM. The part before this one was the arming reads with no
+                #: surface: `describe()` existed, nothing rendered it, and two
+                #: results files told the next session to read four numbers that
+                #: could not be read. These three are published through
+                #: `/health.social.moment` from the start, so "is the restless
+                #: cadence doing anything" is answerable without a store query.
+                #:
+                #: The PAIR is the reading, as always here. `views_held` climbing
+                #: with `curiosities_noted` flat is `arm_curiosity` failing inside
+                #: the hook's `except` -- the one failure mode of `_note_view`
+                #: that writes no line at any level. `views_held` 0 with a person
+                #: in a changing room is the detector broken rather than a dull
+                #: room, which is `looks_raised`'s lesson from Part 2. And
+                #: `restless` beside `period_s` is what says the cadence followed
+                #: the drive rather than sitting at the mid default: the default
+                #: IS the old constant, so those two agreeing at 0.5 and (16, 40)
+                #: is indistinguishable from a drives row that was never read.
+                "views_held": self.views_held,
+                "curiosities_noted": self.curiosities_noted,
+                "discharges": self.discharges,
+                "restless": round(self._restless_level(), 4),
+                #: `period_s` IS THE DRIVE'S ASK, NOT WHAT IS IN FORCE, and the
+                #: two differ exactly while a view holds the head. Both are
+                #: published because a reader cannot derive either from the other:
+                #: `dwelling` false with `views_held` climbing is a window that
+                #: closes faster than the ticks, and `period_s` alone would read
+                #: as the cadence when the pushed policy was a wider band. My own
+                #: test asserted the wrong one of these as a precondition, which
+                #: is the argument for publishing both rather than picking.
+                "period_s": [round(x, 2) for x in explore_period_s(
+                    restless=self._restless_level(),
+                    rest_factor=self.rest_factor())],
+                "dwelling": self._dwell_until is not None,
+                "dwell_subject": self._dwell_subject}
 
 
 def _same_moment(a: dict[str, Any], b: dict[str, Any]) -> bool:

@@ -555,6 +555,46 @@ def tick(
     return decision
 
 
+#: TASK 142 PART 3: how much of a drive's pressure ONE act discharges. "A
+#: little": a quarter, so four such acts are worth one full `apply_decision`
+#: discharge -- which is what the tier-`act` path already does by setting the
+#: drive to 0.0 (`:334`). Expressed against that behaviour rather than typed as a
+#: level, so the two cannot drift: this is a FRACTION of the full discharge and
+#: the full discharge is still the thing a real act does.
+PARTIAL_DISCHARGE = 0.25
+
+
+def discharge(
+    store: StoreLike, *, drive: str, now: float, fraction: float = PARTIAL_DISCHARGE,
+) -> float:
+    """Take a fraction of one drive's pressure off, and save. Returns what is left.
+
+    Rule 142's discharge, brought forward for an act that is not a route
+    decision: task 142 item 3's "looking at something new discharges a little
+    restlessness (the design's F1 discharge, brought forward for this one act)".
+
+    **THE DECAY RUNS FIRST, for the reason `tick`'s no-bid branch exists.** The
+    pressure ledger is only honest if every read of it is aged to `now`; a
+    discharge that subtracted from a stale number would credit this act with the
+    decay that time had already done, and the act would look stronger the longer
+    the gap before it. Same reason the no-bid tick decays rather than returning
+    early.
+
+    It writes `mind.route` with `WRITER`, the row's own writer, so there is one
+    writer for the row and the caller needs no permission to its shape. The
+    floor is 0.0 and never negative: a pressure below zero is not "very
+    discharged", it is a quantity that has left its own range.
+    """
+    state = load(store, now)
+    pressure = decay_pressure(dict(state.get("pressure") or {}), now, _last_tick(state))
+    before = as_float(pressure.get(drive), 0.0)
+    pressure[drive] = max(0.0, before * (1.0 - max(0.0, min(1.0, float(fraction)))))
+    state["pressure"] = pressure
+    state["last_tick_at"] = now
+    write_state(store, STATE, state, writer=WRITER)
+    return pressure[drive]
+
+
 def record_bind(store: StoreLike, *, now: float, intent: Mapping[str, Any], observed: str) -> None:
     """One `ledger` row per bind, `source = "intent"`.
 
