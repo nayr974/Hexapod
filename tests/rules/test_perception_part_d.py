@@ -1217,3 +1217,305 @@ def test_the_entity_row_and_the_room_fold_carry_the_same_compensated_angle():
     assert fold[0]["head_yaw_deg"] == pytest.approx(row["head_yaw_deg"])
     # and the camera-frame reading is the same one angle too
     assert fold[0]["bearing_rad"] == pytest.approx(row["yaw"], abs=1e-4)
+
+
+# ------------------------------------------- task 151: the frame-true matcher
+#
+# WHAT WAS MEASURED, AND WHAT THESE PIN AGAINST IT. Results 151 section M:
+# with the head following a face the STORED CAMERA-FRAME bearing exceeded
+# `_match`'s own 1.236 deg tolerance in a median 2.54 s, so the matcher minted
+# a new row for a shelf that had not moved -- 12.34 new keys per 1,000
+# detections with the head tracking against 1.63 with the head still, same
+# code and same room, 7.6x. The body-frame angle of the same stores moved a
+# median 4.78 deg over 300 s.
+#
+# EVERY TEST BELOW IS DRIVEN AND IS DISCRIMINATING IN THE DIRECTION THAT
+# MATTERS. A suite that only showed matches succeeding would pass against a
+# tolerance of 180 deg, so each head turn has its refusal beside it, and the
+# two no-pose arms are built so that reading a missing pose as 0.0 reddens
+# them rather than passing them.
+
+
+def _turned(head_deg: float, bearing_deg: float, width_deg: float = 2.0,
+            y: tuple[float, float] = (400.0, 600.0)):
+    """One detection and the head yaw it was taken at.
+
+    `width_deg` is 2.0 and not the helper's 4.0 default so that a box carried
+    a few degrees shares NO pixels with where it was: rules 1's IoU clause is
+    the scale-aware half and it would answer a question meant for the bearing
+    clause (`test_the_box_overlap_clause_still_carries_a_slow_pan` is where
+    that half belongs).
+    """
+    return _at_bearing("shelf", bearing_deg, width_deg, y=y), head_deg
+
+
+def test_a_static_object_survives_a_head_turn_that_carries_its_camera_bearing_20_deg():
+    """THE INVERSE OF THE MEASURED FAULT, driven through the real stage.
+
+    The head turns 20 deg LEFT between two detector frames. The shelf does not
+    move, so its camera bearing moves 20 deg with the head (+10 -> +30) and its
+    BODY-frame angle does not move at all (0 - 10 = -10; 20 - 30 = -10). 20 deg
+    is 16x the 1.236 deg tolerance and the two 2-deg boxes share no pixels, so
+    the IoU clause cannot rescue it: the camera-frame comparison forks the
+    shelf into a second row and the body-frame comparison does not.
+
+    This is the whole task in one assertion, and it is asserted on the STAGE
+    rather than the model so that the pose actually reaching `sight` is part of
+    what is tested -- a model-level test would pass against a stage that read
+    the pose and threw it away.
+    """
+    head = [0.0]
+    pose = _pose_moving(head)
+    store = _Store()
+    now = [0.0]
+    det_a, head_a = _turned(0.0, 10.0)
+    detector = _Detector([det_a])
+    stage, faces = _stage(store, lambda: now[0], detector, pose=pose)
+    head[0] = head_a
+    pose(_slot())
+    stage(_slot())
+    assert len(stage.model.entities) == 1
+    key = next(iter(stage.model.entities))
+    # and the pose travelled with the bearing, which is what the second frame
+    # will be compared against
+    assert stage.model.entities[key].head_yaw_deg == pytest.approx(0.0)
+
+    det_b, head_b = _turned(20.0, 30.0)
+    detector.answer = [det_b]
+    head[0] = head_b
+    now[0] = 1.0
+    faces.last.etag = "y"
+    pose(_slot())
+    stage(_slot())
+
+    assert list(stage.model.entities) == [key], (
+        "a 20 deg head turn forked a stationary shelf: the bearing clause is "
+        "comparing an angle that moves when the head moves")
+    entity = stage.model.entities[key]
+    assert entity.sightings == 2
+    assert entity.head_yaw_deg == pytest.approx(20.0)
+    # the bearing clause is what carried it, not the boxes
+    assert obj.iou(det_a.bbox, det_b.bbox) == 0.0
+    # and the camera-frame reading really did move past the tolerance, or this
+    # test would be passing on a turn too small to matter
+    assert abs(math.degrees(entity.bearing_rad) - 10.0) > OBJECT_MATCH_BEARING_DEG
+
+
+def test_the_same_head_turn_on_the_model_alone_and_the_camera_frame_delta_is_the_fault():
+    """The same geometry at the matcher's own surface, with the arithmetic of
+    both frames written out, so the figure that broke is visible."""
+    model = obj.ObjectModel()
+    det_a, head_a = _turned(0.0, 10.0)
+    det_b, head_b = _turned(20.0, 30.0)
+    model.sight([det_a], 0.0, (1920, 1080), head_yaw_deg=head_a)
+    model.sight([det_b], 1.0, (1920, 1080), head_yaw_deg=head_b)
+    assert len(model.entities) == 1
+
+    # the two frames, by hand: the camera-frame delta is 20 deg and past the
+    # tolerance; the body-frame delta is 0 and the same object.
+    b_a, _ = obj.bearing_and_width(det_a.bbox, 1920.0)
+    b_b, _ = obj.bearing_and_width(det_b.bbox, 1920.0)
+    assert abs(math.degrees(b_b) - math.degrees(b_a)) > OBJECT_MATCH_BEARING_DEG
+    assert (obj.body_frame_yaw_deg(head_a, b_a)
+            == pytest.approx(obj.body_frame_yaw_deg(head_b, b_b), abs=0.01))
+
+
+def test_a_second_object_20_deg_away_in_the_room_is_refused_at_one_camera_bearing():
+    """THE REFUSAL THE TOLERANCE MUST STILL MAKE, and the one that fails in
+    the direction that matters.
+
+    The head turns 20 deg and a DIFFERENT shelf is at the same camera bearing
+    the first one was at -- so the camera-frame delta is ZERO and the
+    body-frame delta is the full 20 deg. The old matcher merged these two into
+    one row (two real shelves, one key); the new one must not, and must not
+    merge them just because the frames now agree. The boxes are put in
+    different y bands so the IoU clause is not the thing answering, and the
+    two widths are equal so `_same_size` is not either: the bearing clause
+    decides alone, which is what is under test.
+    """
+    model = obj.ObjectModel()
+    low, _ = _turned(0.0, 10.0, y=(300.0, 400.0))
+    high, _ = _turned(0.0, 10.0, y=(800.0, 900.0))
+    assert obj.iou(low.bbox, high.bbox) == 0.0
+    model.sight([low], 0.0, (1920, 1080), head_yaw_deg=0.0)
+    model.sight([high], 1.0, (1920, 1080), head_yaw_deg=20.0)
+    assert len(model.entities) == 2, (
+        "two objects 20 deg apart in the ROOM were merged into one row because "
+        "they happened to share a camera bearing")
+
+
+def test_the_tolerance_boundary_still_refuses_in_the_body_frame_from_both_sides():
+    """`test_a_new_bearing_beyond_the_tolerance_is_a_new_row_and_inside_it_is_not`
+    re-run with the head turning, so the boundary is the BODY-frame one.
+
+    Both sides, because a tolerance only tested from the inside would pass at
+    180 deg. The head turn is the same on both and is far larger than the
+    tolerance, so neither side is the camera-frame answer in disguise.
+    """
+    inside = obj.ObjectModel()
+    inside.sight([_at_bearing("shelf", 10.0, 2.0)], 0.0, (1920, 1080),
+                 head_yaw_deg=0.0)
+    # head +20, and the object a tenth of the tolerance off where it should be
+    inside.sight([_at_bearing("shelf", 30.0 - OBJECT_MATCH_BEARING_DEG * 0.9, 2.0)],
+                 1.0, (1920, 1080), head_yaw_deg=20.0)
+    assert len(inside.entities) == 1, "inside the tolerance must not fork"
+
+    outside = obj.ObjectModel()
+    outside.sight([_at_bearing("shelf", 10.0, 2.0)], 0.0, (1920, 1080),
+                  head_yaw_deg=0.0)
+    outside.sight([_at_bearing("shelf", 30.0 - OBJECT_MATCH_BEARING_DEG - 1.0, 2.0)],
+                  1.0, (1920, 1080), head_yaw_deg=20.0)
+    assert len(outside.entities) == 2, "beyond the tolerance must fork"
+
+
+def test_with_no_pose_on_either_side_the_comparison_is_the_camera_frame_it_always_was():
+    """The arm every run before a body reports a pose takes, and it is not a
+    regression: with no pose the head turn IS indistinguishable from the object
+    moving, and the matcher says so by forking rather than by guessing.
+
+    `sight` is called the way the rest of this file calls it -- three
+    positional arguments, no pose -- so this also pins that the default is the
+    no-pose arm and not a zero.
+    """
+    model = obj.ObjectModel()
+    det_a, _ = _turned(0.0, 10.0)
+    det_b, _ = _turned(20.0, 30.0)
+    model.sight([det_a], 0.0, (1920, 1080))
+    model.sight([det_b], 1.0, (1920, 1080))
+    assert len(model.entities) == 2
+    assert all(e.head_yaw_deg is None for e in model.entities.values())
+
+
+@pytest.mark.parametrize("entity_pose,det_pose", [(20.0, None), (None, 20.0)])
+def test_a_missing_pose_on_one_side_falls_back_and_is_never_read_as_zero(
+        entity_pose, det_pose):
+    """`brain/row_keys.py:998-1000`'s discipline, inside the matcher: a
+    consumer "must be able to tell 'the head was at zero' from 'nobody told me
+    where the head was'".
+
+    One side has a pose of +20 and the other has none, at ONE camera bearing on
+    two boxes that do not overlap. The camera frame is the only frame both
+    angles are in, so the fallback must match them. **A missing pose read as
+    0.0 would make the body-frame delta 20 deg and refuse** -- which is why
+    this test is parametrised in both polarities and why the assertion is a
+    match rather than a refusal.
+    """
+    model = obj.ObjectModel()
+    low, _ = _turned(0.0, 10.0, y=(300.0, 400.0))
+    high, _ = _turned(0.0, 10.0, y=(800.0, 900.0))
+    assert obj.iou(low.bbox, high.bbox) == 0.0
+    model.sight([low], 0.0, (1920, 1080), head_yaw_deg=entity_pose)
+    model.sight([high], 1.0, (1920, 1080), head_yaw_deg=det_pose)
+    assert len(model.entities) == 1, (
+        "a missing pose was read as a head yaw of zero: the body-frame angle "
+        "does not exist on one of these sides and the camera frame is the only "
+        "one they share")
+    assert next(iter(model.entities.values())).head_yaw_deg == det_pose
+
+
+def test_the_helper_returns_none_for_a_missing_pose_rather_than_the_bearing():
+    """The one place the no-pose rule is written, asserted directly: `None` in
+    is `None` out, and a pose of 0.0 is a real pose."""
+    assert obj.body_frame_yaw_deg(None, math.radians(10.0)) is None
+    assert obj.body_frame_yaw_deg(0.0, math.radians(10.0)) == pytest.approx(-10.0)
+    assert obj.body_frame_yaw_deg(20.0, math.radians(10.0)) == pytest.approx(10.0)
+
+
+def test_the_matcher_and_the_row_are_one_spelling_of_the_body_frame_angle():
+    """`entity_rows` and `_match` are two consumers of one geometry. Two
+    spellings is how an axis ends up mirrored in one place only, so the row's
+    `body_yaw_deg` is asserted equal to the helper the matcher calls."""
+    _, row = _admitted_row(_pose(30.0))
+    assert row["body_yaw_deg"] == pytest.approx(
+        obj.body_frame_yaw_deg(row["head_yaw_deg"], row["yaw"]), abs=0.02)
+    assert row["yaw_frame"] == "body"
+
+
+def test_the_two_spellings_of_the_tolerance_are_one_measured_number():
+    """`_match` reads the DEGREE spelling because its delta is in degrees on
+    both arms. That is a unit, not a retune: the two constants are one number.
+    """
+    assert math.degrees(OBJECT_MATCH_BEARING_RAD) == pytest.approx(
+        OBJECT_MATCH_BEARING_DEG, abs=1e-4)
+
+
+def test_the_describe_row_names_the_frame_the_bearing_clause_compared_in():
+    """`tick_started` carries `describe()`, so a restart can be read afterwards
+    for whether the matcher was frame-true on it. Driven from the thing that
+    decides it -- whether there is a pose reader -- and not from a sentence."""
+    store = _Store()
+    with_pose, _ = _stage(store, lambda: 0.0, _Detector([]), pose=_pose(0.0))
+    without, _ = _stage(store, lambda: 0.0, _Detector([]))
+    assert with_pose.describe()["association"]["bearing_frame"] == "body"
+    assert without.describe()["association"]["bearing_frame"] == IDENTITY_TF
+    assert (with_pose.describe()["association"]["bearing_frame_fallback"]
+            == IDENTITY_TF)
+    assert (with_pose.describe()["association"]["bearing_tol_deg"]
+            == OBJECT_MATCH_BEARING_DEG)
+
+
+def _rehydrating_stage(rows, pose, detector_answer):
+    store = _StoreWithRows(rows)
+    now = [0.0]
+    frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    faces = _Faces(frame)
+    stage = obj.ObjectsStage(faces, detector=_Detector(detector_answer),
+                             store=store, clock=lambda: now[0],
+                             wall=lambda: 1_800_000_000.0, build=False, pose=pose)
+    pose(_slot())
+    stage(_slot())
+    return stage
+
+
+def test_a_rehydrated_object_is_compared_in_the_same_frame_as_a_live_one():
+    """**THE FIX HAS TO SURVIVE A RESTART.** `_rehydrate_once` reads the
+    bearing back from the camera-frame `yaw` column; without the row's own
+    `head_yaw_deg` beside it, a rehydrated shelf would be the only entity in
+    the model still compared in the camera frame -- and the restart that lands
+    this change would undo it for every row that came back.
+
+    The row says: camera bearing +10 taken at head yaw 0, `yaw_frame` `body`.
+    The head is now at +20 and the shelf is detected at camera bearing +30 --
+    the same 20 deg turn as the live test above, across a process boundary.
+    One row, no mint.
+
+    **The stored head yaw is 0.0 deliberately.** A gate written `if head_yaw:`
+    instead of `is not None` would drop a pose of exactly zero and this test is
+    where that reads.
+    """
+    wall = 1_800_000_000.0
+    seen = _dt.datetime.fromtimestamp(wall - 1.0, _dt.UTC).isoformat(
+        timespec="milliseconds").replace("+00:00", "Z")
+    stage = _rehydrating_stage(
+        [_row("obj:shelf:25", "shelf", 10.0, 1.0, seen,
+              head_yaw_deg=0.0, yaw_frame="body", body_yaw_deg=-10.0)],
+        _pose(20.0), [_at_bearing("shelf", 30.0, 2.0)])
+    assert stage.counters.rehydrated == 1
+    assert list(stage.model.entities) == ["obj:shelf:25"], (
+        "the rehydrated shelf was re-minted across a 20 deg head turn: the row "
+        "came back without the pose its bearing was taken at")
+    entity = stage.model.entities["obj:shelf:25"]
+    assert entity.sightings == 1
+    # and it is now carrying THIS tick's pose, not the row's
+    assert entity.head_yaw_deg == pytest.approx(20.0)
+
+
+def test_a_rehydrated_row_whose_frame_names_the_camera_is_read_as_having_no_pose():
+    """`yaw_frame` is what says which angle a row carries, and a consumer reads
+    THAT and never the presence of a number (`brain/row_keys.py:998-1001`,
+    `look.py:235-239`). The row below is deliberately inconsistent -- a
+    `head_yaw_deg` beside a `yaw_frame` that names the camera, which is what a
+    pre-0017 row with a column not cleared looks like -- and the rehydration
+    must believe the frame: no pose, camera-frame comparison, and the 20 deg
+    turn forks exactly as it did before this change.
+    """
+    wall = 1_800_000_000.0
+    seen = _dt.datetime.fromtimestamp(wall - 1.0, _dt.UTC).isoformat(
+        timespec="milliseconds").replace("+00:00", "Z")
+    stage = _rehydrating_stage(
+        [_row("obj:shelf:25", "shelf", 10.0, 1.0, seen,
+              head_yaw_deg=0.0, yaw_frame=IDENTITY_TF)],
+        _pose(20.0), [_at_bearing("shelf", 30.0, 2.0)])
+    assert stage.counters.rehydrated == 1
+    assert stage.model.entities["obj:shelf:25"].head_yaw_deg is None
+    assert set(stage.model.entities) == {"obj:shelf:25", "obj:shelf:26"}

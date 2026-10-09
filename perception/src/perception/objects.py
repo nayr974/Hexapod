@@ -32,7 +32,7 @@ TASK 36 PART C.1 CHANGED TWO OF THOSE SENTENCES AND NOTHING ELSE.
     tolerance with hard edges -- 480 px, a fifth of the field of view, merging
     two real objects a quarter of the frame apart and forking one object whose
     centre drifted over a boundary. It is replaced by a MEASURED bearing and
-    size tolerance, `OBJECT_MATCH_BEARING_RAD` 1.236 deg and
+    size tolerance, `OBJECT_MATCH_BEARING_DEG` 1.236 deg and
     `OBJECT_MATCH_SIZE_RATIO` 1.774, derived in `persistence.py` from the
     detector's own box jitter on both recorded sequences
     (`bench/36/gx10-1/object_jitter.py`, `derive_tolerance.py`,
@@ -43,13 +43,33 @@ TASK 36 PART C.1 CHANGED TWO OF THOSE SENTENCES AND NOTHING ELSE.
     1 in each process, so a restart re-minted the room and `obj:shelf:1` meant
     a different shelf every day.
 
-WHAT STILL CANNOT BE DONE HERE, AND IT IS THE SAME HARDWARE FACT. There is no
-head-pose frame, so a head pan is indistinguishable from an object moving:
-beyond the tolerance, "the same shelf, from a head that turned" and "another
-shelf" are one input. The rows that produces are bounded by the rehydration
-(the shelf is re-found when the head comes back) and are not served as
-directions (`ObjectModel.located`, and the route's own forget rule), but they
-are not prevented. `Viewpoints`' seam is still where that closes.
+TASK 151 CLOSED THAT SEAM FOR THE MATCHER, AND ONLY WHILE A POSE IS REPORTED.
+The paragraph that stood here said "there is no head-pose frame, so a head pan
+is indistinguishable from an object moving: beyond the tolerance, 'the same
+shelf, from a head that turned' and 'another shelf' are one input". A pose feed
+exists now (task 38 E.2's `body_pose.PoseReader`, 689,176 `body.pose` ledger
+rows on gx10-1), and that sentence was the live fault rather than a limitation:
+with the head following a face, a stored CAMERA-FRAME bearing exceeded the
+matcher's own 1.236 deg tolerance in a **median 2.54 s** and 90.2% of stores
+were stale before the 22.8 s forget horizon, so the room was re-minted at
+**12.34 new keys per 1,000 detections against 1.63 with the head still -- same
+code, same room, 7.6x** (results 151 section M). `ObjectModel._match` now
+compares the BODY-FRAME angle, each side formed with the pose that belongs to
+it; the derivation, the trap and the no-pose arm are in its docstring.
+
+WHAT STILL CANNOT BE DONE HERE. Two things, and neither is the pan any more:
+
+  * **With no pose reported the pan is still one input with an object moving**,
+    and the matcher says so by comparing in the camera frame rather than
+    pretending a pose of zero. That is most runs before a body reports, and the
+    rows it produces are bounded as they always were -- the shelf is re-found
+    when the head comes back (`_rehydrate_once`), and they are not served as
+    directions (`ObjectModel.located`, and the route's own forget rule).
+  * **The base cannot move.** Every angle here, camera or body, is measured
+    from the ROBOT; `body_yaw_deg` survives a head turn and not a step.
+    `OBJECT_TTL_S`' own comment is where that lands, and it is why 60 s stays
+    60 s: see `persistence.py`. `Viewpoints`' seam is still where
+    `object.leave` closes.
 
 `object.leave` CANNOT FIRE ON THIS SLICE, AND THAT IS INHERITED, NOT NEW.
 `persistence.object_should_leave` needs `head_positions_since_seen >= 2` and
@@ -103,6 +123,7 @@ from .persistence import (
     OBJECT_ADMIT_TH,
     OBJECT_BOOST_ONCE_PER_FRAME,
     OBJECT_FORGET_TH,
+    OBJECT_MATCH_BEARING_DEG,
     OBJECT_MATCH_BEARING_RAD,
     OBJECT_MATCH_GRID,
     OBJECT_MATCH_IOU,
@@ -232,6 +253,32 @@ def bearing_and_width(bbox: tuple[float, float, float, float],
     return bearing_rad((x1 + x2) / 2.0, frame_w), max(0.0, right - left)
 
 
+def body_frame_yaw_deg(head_yaw_deg: float | None,
+                       camera_bearing_rad: float) -> float | None:
+    """A camera-frame bearing THROUGH the head pose: degrees, positive LEFT,
+    `room.BODY_FRAME`. The quantity written as `body_yaw_deg`.
+
+    ONE SPELLING, WHICH IS THE POINT OF THE FUNCTION. `entity_rows` and
+    `_match` are two consumers of one geometry, and `entity_rows`' own comment
+    already says why that may not be typed twice: "two spellings of one
+    geometry is how an axis ended up mirrored in one place only". `bearing_rad`
+    is positive RIGHT and contract 3.5's `yaw_deg` is positive LEFT, so the
+    body-frame angle is `head_yaw - bearing` -- the same subtraction as
+    `room.py:1079-1080` and `gaze.head_frame_target`, which a test asserts
+    equal on one input.
+
+    **`None` IN IS `None` OUT, AND THAT IS NOT A CONVENIENCE.** With no pose
+    the compensated angle DOES NOT EXIST; it is not zero.
+    `brain/row_keys.py:998-1000`: a consumer "must be able to tell 'the head was
+    at zero' from 'nobody told me where the head was'". Substituting 0.0 here
+    would turn the second into the first and compare a body-frame angle against
+    a camera-frame one, which is the fault task 151 exists to remove.
+    """
+    if head_yaw_deg is None:
+        return None
+    return float(head_yaw_deg) - math.degrees(camera_bearing_rad)
+
+
 @dataclass
 class ObjectEntity:
     """One remembered object. rules 13, "Object entity (in memory)", minus the
@@ -266,6 +313,22 @@ class ObjectEntity:
     #: True when this row came back from `entities` rather than from a
     #: detection this process saw. Reported, never used as a rule.
     rehydrated: bool = False
+    #: TASK 151. The head yaw -- degrees, positive LEFT, `room.BODY_FRAME`,
+    #: contract 3.5's `yaw_deg` -- that applied WHEN `bearing` ABOVE WAS
+    #: TAKEN. Not the current pose, and not a pose from any other moment.
+    #:
+    #: IT IS SET IN EXACTLY THE PLACES `bearing` IS SET AND MUST STAY THAT
+    #: WAY. The pair is the body-frame angle (`body_frame_yaw_deg`); a head yaw
+    #: from one instant beside a bearing from another is the frame mismatch
+    #: this field exists to remove, one layer out. The three places are this
+    #: constructor, `see` (a new sighting: new bearing, new pose) and
+    #: `ObjectModel.adopt` (the rehydration, which reads the row's own
+    #: `head_yaw_deg` back).
+    #:
+    #: `None` means "nobody told me where the head was when this bearing was
+    #: taken" -- NOT "the head was at zero" (`brain/row_keys.py:998-1000`). The
+    #: matcher reads it as the first and falls back to the camera frame.
+    head_yaw_deg: float | None = None
 
     def __post_init__(self) -> None:
         if self.bearing is None:
@@ -279,13 +342,24 @@ class ObjectEntity:
     def bearing_rad(self) -> float:
         return float(self.bearing)
 
-    def see(self, det: ObjectDetection, now: float, frame_wh: tuple[int, int]) -> None:
-        """One sighting, bookkeeping only. The ramp is the caller's."""
+    def see(self, det: ObjectDetection, now: float, frame_wh: tuple[int, int],
+            *, head_yaw_deg: float | None) -> None:
+        """One sighting, bookkeeping only. The ramp is the caller's.
+
+        `head_yaw_deg` is keyword-only and has NO DEFAULT on purpose (task
+        151): it is the pose that belongs to the bearing set two lines below
+        it, and a caller that forgot to pass one must be a `TypeError` here
+        rather than an entity that silently drops back to the camera frame.
+        Passing `None` is the honest no-pose arm and is allowed; omitting it is
+        not a way to ask for that.
+        """
         self.last_seen = now
         self.sightings += 1
         self.bbox = det.bbox
         self.frame_w = float(frame_wh[0])
         self.bearing, self.width = bearing_and_width(det.bbox, self.frame_w)
+        #: With the bearing, never apart from it. See the field's comment.
+        self.head_yaw_deg = head_yaw_deg
         self.cell = grid_cell(det.bbox, frame_wh)
         self.score = max(self.score, det.score)
         self.head_positions_since_seen = 0
@@ -361,18 +435,27 @@ class ObjectModel:
         return key
 
     def adopt(self, key: str, label: str, bearing: float, persistence: float,
-              *, now: float, age_s: float = 0.0) -> ObjectEntity:
+              *, now: float, age_s: float = 0.0,
+              head_yaw_deg: float | None = None) -> ObjectEntity:
         """Put a remembered object back in the model. Task 36 C.1.
 
         No sighting, no ramp, no `object.enter`: this row was admitted once
         already and is being re-read, not re-seen. `age_s` is how long ago the
         row says it was last seen, so the model's own decay carries on from
         where the previous process left it rather than restarting at 1.0.
+
+        TASK 151: `head_yaw_deg` is the row's own `head_yaw_deg` column, the
+        pose the row's `body_yaw_deg` was formed with, so a rehydrated entity
+        is comparable in the SAME frame as a live one -- without it the
+        matcher's fix would last exactly until the next restart. `None` (a row
+        written with no pose, or a row from before migration 0017) is the
+        camera-frame arm, which is what that row honestly supports.
         """
         entity = ObjectEntity(
             key=key, label=label, first_seen=now - age_s, last_seen=now - age_s,
             persistence=max(0.0, min(1.0, persistence)), bearing=bearing,
             admitted=True, sightings=0, rehydrated=True,
+            head_yaw_deg=head_yaw_deg,
         )
         self.entities[key] = entity
         tail = key.rsplit(":", 1)[-1]
@@ -381,10 +464,67 @@ class ObjectModel:
         return entity
 
     def _match(self, det: ObjectDetection, frame_wh: tuple[int, int],
-               claimed: set[str]) -> ObjectEntity | None:
+               claimed: set[str],
+               head_yaw_deg: float | None = None) -> ObjectEntity | None:
         """Task 36 C.1. Same class AND (the same bearing and size, OR the same
-        box). The 4x4 grid cell is gone; `persistence.OBJECT_MATCH_BEARING_RAD`
+        box). The 4x4 grid cell is gone; `persistence.OBJECT_MATCH_BEARING_DEG`
         carries the whole derivation and the cost.
+
+        TASK 151: THE BEARING CLAUSE COMPARES THE BODY-FRAME ANGLE, AND THE
+        TWO SIDES ARE FORMED WITH THE POSE THAT BELONGS TO EACH.
+
+        What was measured (results 151 section M): with the head following a
+        face, a STORED CAMERA-FRAME bearing exceeds this clause's own 1.236 deg
+        tolerance in a median **2.54 s**, 90.2% of stores going stale inside
+        the 22.8 s forget horizon -- so the clause that is supposed to re-find
+        a static shelf instead minted a new row for it, at **12.34 new keys per
+        1,000 detections with the head tracking against 1.63 with the head
+        still, same code and same room, 7.6x**. The body-frame angle of the
+        same stores moves a median 4.78 deg over 300 s, 0 of 332 past the 49
+        deg out-of-frame bound. A head pan is not an object moving, and only
+        the body-frame angle knows the difference.
+
+        **THE TRAP, WHICH IS WHY `entity.head_yaw_deg` EXISTS.** `body_yaw_deg`
+        on the row at `entity_rows` is formed at WRITE time from the pose of
+        that moment. Comparing THAT against a fresh detection's camera-frame
+        bearing -- or against a body-frame angle formed with today's pose --
+        would pit an angle from one instant against an angle from another: the
+        same frame mismatch one layer out. So each side is formed here, at
+        match time, with its own pose:
+
+          * the DETECTION's body-frame angle, from the bearing read off this
+            frame's box and `head_yaw_deg`, the pose read on this tick by the
+            one reader that judges staleness (`ObjectsStage._head_pose`);
+          * the ENTITY's body-frame angle, from the bearing it recorded at its
+            last sighting and `entity.head_yaw_deg`, the pose that applied at
+            that sighting -- set beside the bearing and never apart from it.
+
+        Both are therefore "where this thing is, measured from the BODY", and
+        for a static object both are the SAME number however far the head
+        turned in between. That is the whole fix.
+
+        **NO POSE IS NOT A POSE OF ZERO.** When either side's pose is missing
+        the body-frame angle does not exist on that side
+        (`body_frame_yaw_deg` returns `None`), and the clause falls back to the
+        camera-frame comparison -- which is exactly today's behaviour and the
+        only frame the two angles then share. A missing pose read as 0.0 would
+        compare a body-frame angle against a camera-frame one;
+        `brain/row_keys.py:998-1000` is the same discipline on the row.
+
+        **THE TOLERANCE IS NOT RETUNED.** `OBJECT_MATCH_BEARING_DEG` 1.236 deg
+        and `OBJECT_MATCH_BEARING_RAD` 0.021572 rad are two spellings of ONE
+        measured number (`degrees(0.021572) = 1.23599`, and
+        `test_the_association_tolerance_is_the_one_that_was_measured` holds
+        both against `tolerance.json`); the degree spelling is read here only
+        so that the body-frame arm, the camera-frame arm and the greedy sort
+        key are all in one unit. What it bounds is unchanged in the case it was
+        derived from: with the head held, the two head yaws are equal and the
+        body-frame delta reduces ALGEBRAICALLY to the camera-frame delta, which
+        is the still-head detector jitter the 1.236 deg was measured against.
+        With the head moved it now also carries the head's motion inside
+        `body_pose.POSE_STALE_S` (0.3 s) on each side, in place of the head's
+        whole unbounded excursion between the two sightings -- strictly less of
+        the quantity it was never meant to carry, so there is nothing to retune.
 
         The two clauses are not alternatives for the sake of it. The bearing
         clause is what re-finds a static object frame after frame and across a
@@ -400,12 +540,24 @@ class ObjectModel:
         nearest row and the room forgets it can see two things.
         """
         bearing, width = bearing_and_width(det.bbox, float(frame_wh[0]))
+        bearing_deg = math.degrees(bearing)
+        #: This frame's detection, in the body frame, with THIS tick's pose.
+        det_body_deg = body_frame_yaw_deg(head_yaw_deg, bearing)
         candidates: list[tuple[float, ObjectEntity]] = []
         for entity in self.entities.values():
             if entity.label != det.label or entity.key in claimed:
                 continue
-            delta = abs(entity.bearing - bearing)
-            same_place = delta <= OBJECT_MATCH_BEARING_RAD and self._same_size(entity, width)
+            #: The entity, in the body frame, with the pose of the sighting its
+            #: bearing came from -- not this tick's.
+            entity_body_deg = body_frame_yaw_deg(entity.head_yaw_deg,
+                                                 entity.bearing_rad)
+            if det_body_deg is None or entity_body_deg is None:
+                # One side has no pose, so the camera frame is the only frame
+                # both angles are in. Today's comparison, unchanged.
+                delta = abs(math.degrees(entity.bearing_rad) - bearing_deg)
+            else:
+                delta = abs(entity_body_deg - det_body_deg)
+            same_place = delta <= OBJECT_MATCH_BEARING_DEG and self._same_size(entity, width)
             same_box = (entity.bbox is not None
                         and iou(entity.bbox, det.bbox) >= OBJECT_MATCH_IOU)
             if same_place or same_box:
@@ -414,7 +566,10 @@ class ObjectModel:
             return None
         # Nearest in bearing wins, which is rules 4's "the greedy sort takes
         # the highest-scoring matches first so close-but-similar pairs never
-        # displace correct matches", with bearing as the score.
+        # displace correct matches", with bearing as the score. `delta` is
+        # DEGREES on both arms above, so the sort is over one unit however the
+        # candidates divide between them; and on a held head the two arms are
+        # the same number, so the ordering does not change with the pose.
         candidates.sort(key=lambda pair: pair[0])
         return candidates[0][1]
 
@@ -428,12 +583,22 @@ class ObjectModel:
         return ratio <= OBJECT_MATCH_SIZE_RATIO
 
     def sight(self, detections: list[ObjectDetection], now: float,
-              frame_wh: tuple[int, int]) -> None:
-        """One detector frame. rules 1, "Per-frame boost once"."""
+              frame_wh: tuple[int, int],
+              head_yaw_deg: float | None = None) -> None:
+        """One detector frame. rules 1, "Per-frame boost once".
+
+        TASK 151: `head_yaw_deg` is the head pose THESE detections were taken
+        at -- degrees, positive LEFT, from `ObjectsStage._head_pose` on this
+        tick. It goes to `_match` as the detection side's pose and is recorded
+        on whatever entity the detection lands on, beside the bearing it was
+        taken with. `None` -- the default, which every caller with no pose
+        feed takes -- is the honest no-pose arm: the matcher compares in the
+        camera frame and the entity records no pose. It is not a zero.
+        """
         boosted: set[str] = set()
         claimed: set[str] = set()
         for det in detections:
-            entity = self._match(det, frame_wh, claimed)
+            entity = self._match(det, frame_wh, claimed, head_yaw_deg)
             boost = not (OBJECT_BOOST_ONCE_PER_FRAME and det.label in boosted)
             boosted.add(det.label)
             if entity is None:
@@ -447,10 +612,11 @@ class ObjectModel:
                     bbox=det.bbox, score=det.score,
                     cell=grid_cell(det.bbox, frame_wh),
                     frame_w=float(frame_wh[0]),
+                    head_yaw_deg=head_yaw_deg,
                 )
                 self.entities[entity.key] = entity
             else:
-                entity.see(det, now, frame_wh)
+                entity.see(det, now, frame_wh, head_yaw_deg=head_yaw_deg)
                 if boost:
                     entity.persistence = sight_object(entity.persistence)
             claimed.add(entity.key)
@@ -650,8 +816,20 @@ class ObjectsStage:
             persistence = decay(
                 float(confidence) if isinstance(confidence, (int, float)) else 0.0,
                 age, OBJECT_TTL_S)
-            entity = self.model.adopt(str(key), str(label), float(yaw), persistence,
-                                      now=now, age_s=age)
+            # TASK 151. The pose this row's body-frame angle was formed with,
+            # read back so the entity is comparable in the same frame as a live
+            # one. `yaw_frame` is what says WHICH angle the row carries
+            # (`brain/row_keys.py:998-1001`, and `look.py:235-239` reads it the
+            # same way): a row whose frame names the camera has no pose,
+            # whatever its `head_yaw_deg` column happens to hold -- and a row
+            # written before migration 0017 has neither.
+            head_yaw = row.get("head_yaw_deg")
+            if str(row.get("yaw_frame") or "") != BODY_FRAME:
+                head_yaw = None
+            entity = self.model.adopt(
+                str(key), str(label), float(yaw), persistence, now=now, age_s=age,
+                head_yaw_deg=(float(head_yaw)
+                              if isinstance(head_yaw, (int, float)) else None))
             self.counters.rehydrated += 1
             # Seeded, so the heartbeat does not rewrite the whole table on the
             # first tick of every restart: nothing here is news to the store.
@@ -730,7 +908,15 @@ class ObjectsStage:
         self.counters.runs += 1
         self.counters.detections += len(found)
         h, w = frame.shape[:2]
-        self.model.sight(found, now, (int(w), int(h)))
+        # TASK 151. The pose THESE detections were taken at, read through the
+        # one place the `POSE_STALE_S` judgement is made (`_head_pose`), so the
+        # matcher forms the detection's body-frame angle with the pose of this
+        # tick and the entity's with the pose of its own last sighting. The
+        # pose is read here and not inside the model because the model has no
+        # reader -- the same division as `entity_rows`.
+        head, _ = self._head_pose(self._wall())
+        self.model.sight(found, now, (int(w), int(h)),
+                         head_yaw_deg=None if head is None else head.yaw_deg)
         self._drain_events()
         if self.write_entities:
             self._write_entities()
@@ -805,8 +991,13 @@ class ObjectsStage:
             #: `room.py:830-832` and `gaze.head_frame_target`; the three are
             #: asserted equal on one input, because two spellings of one
             #: geometry is how an axis ends up mirrored in one place only.
-            body_yaw = (None if head is None
-                        else round(head.yaw_deg - math.degrees(entity.bearing_rad), 2))
+            #: TASK 151 moved the arithmetic into `body_frame_yaw_deg` and
+            #: changed NOTHING about it: same subtraction, same rounding, same
+            #: value. `_match` is now the second consumer of this geometry and
+            #: the comment above is the reason it may not be typed twice.
+            body_yaw = body_frame_yaw_deg(
+                None if head is None else head.yaw_deg, entity.bearing_rad)
+            body_yaw = None if body_yaw is None else round(body_yaw, 2)
             rows[entity.key] = {
                 "kind": ENTITY_KIND,
                 "label": entity.label,
@@ -919,10 +1110,23 @@ class ObjectsStage:
                          "writer": self.writer},
             "association": {
                 "rule": ("same class AND (|d bearing| <= "
-                         f"{OBJECT_MATCH_BEARING_RAD} rad AND size ratio <= "
+                         f"{OBJECT_MATCH_BEARING_DEG} deg AND size ratio <= "
                          f"{OBJECT_MATCH_SIZE_RATIO}) OR box IoU >= "
                          f"{OBJECT_MATCH_IOU}; one detection per entity per "
                          "frame"),
+                # TASK 151. WHICH FRAME THE BEARING CLAUSE COMPARED IN, on this
+                # boot, from the thing that decides it -- the presence of a
+                # pose reader -- and not from a sentence. `tick_started`
+                # carries `describe()`, so a restart can be read afterwards for
+                # whether the matcher was frame-true on it.
+                "bearing_frame": (BODY_FRAME if self.pose is not None
+                                  else IDENTITY_TF),
+                "bearing_frame_fallback": IDENTITY_TF,
+                "bearing_frame_rule": (
+                    "per candidate and per detection: the body frame when BOTH "
+                    "sides have the pose their bearing was taken at, else the "
+                    "camera frame; a missing pose is never read as zero"),
+                "bearing_tol_deg": OBJECT_MATCH_BEARING_DEG,
                 "bearing_tol_rad": OBJECT_MATCH_BEARING_RAD,
                 "size_ratio_tol": OBJECT_MATCH_SIZE_RATIO,
                 "iou": OBJECT_MATCH_IOU,
@@ -955,5 +1159,6 @@ class ObjectsStage:
 __all__ = [
     "ENTITY_KIND", "KEY_PREFIX", "OBJECT_FPS", "OBJECT_REHYDRATE_LIMIT",
     "PERSON_GATE_S", "ObjectCounters", "ObjectEntity", "ObjectModel",
-    "ObjectsStage", "bearing_and_width", "grid_cell", "iou",
+    "ObjectsStage", "bearing_and_width", "body_frame_yaw_deg", "grid_cell",
+    "iou",
 ]
