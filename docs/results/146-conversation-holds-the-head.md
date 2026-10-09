@@ -1104,3 +1104,67 @@ with one row is the phantom-census shape and the rows are the only witness I hav
 **The head did not move for any of it:** `clamped_moves` still 2 and
 `peak_refused_deg_per_s` still 78.5 across the burst, so the 78.5 remains attributed
 to the pre-existing writer of §3.6b and not to this re-arm.
+
+### 4.7 THE ARMING READS, RECOVERED FROM ROWS for the knob's whole live window
+
+The window is `2026-10-08T08:04:14.606Z → 2026-10-09T16:13:15Z`, **32 h 9 min** — from
+§4's re-arm to the mitigation that put the head back on Ryan's face. gx10-2 found
+that the four arming reads specified in results 141 §0 and 142 §11.10 **could not be
+performed for any of it**, because the `/health` surface they name does not exist:
+`MomentTask.describe()` goes into a single `log.info` at attach (`app.py:2755-2756`)
+and nothing publishes it. Recovered from rows instead.
+
+| read | status | value over the 32 h |
+|---|---|---|
+| `scored` | **fully recoverable** (`social.outcome`) | **164** |
+| `answered` | recoverable (`social.act`) | **270** |
+| `plainer` | partial (rung-0 `social.act`, `why=attentive`) | **0** |
+| `looks_raised` | **partially recoverable** — see correction below | **80** band-edge raises by `look` |
+| `thoughts_raised` | partial, same mechanism | **18** by `own_thought` |
+
+**The discriminator gx10-2 wanted answers cleanly: `scored` 164 beside `answered`
+270 means the posteriors WERE being fed. 141 commit 2 did not fail silently.**
+Verdicts: `composed` positive 101 / neutral 36 / negative 17, `glance` neutral 6 /
+positive 3 / negative 1.
+
+#### A correction to gx10-2's recovery assessment
+
+It recorded `looks_raised` and `thoughts_raised` as **not recoverable at all**, on
+the ground that `social.focus` writes only on a band edge (`rows.py:256-258`) and a
+single look raising 0.2 from 0.0 leaves the band silent. The mechanism is right and
+the conclusion is too strong: **116 `social.focus` rows exist in the window** —
+`raised_by` = `look` 80, `own_thought` 18, `reply` 9, `addressed` 9. So the
+**band-crossing** raises are counted and readable; what is unrecoverable is the count
+of *all* looks, including the sub-band ones that write nothing. "Partially
+recoverable, with the band-crossing subset exact" rather than gone.
+
+#### TWO FAULTS OF MINE IN THIS READ
+
+1. **`posterior` is a STRING, not a number.** Its distinct values over the window are
+   `answered` and `initiated`. My first pass ran `avg(json_extract(json,'$.posterior'))`
+   and printed **`avg_post 0.0` on all 164 rows**, which reads exactly like "the
+   posteriors never move" — a false finding manufactured by SQLite coercing text to
+   zero. The key list was one query away and I did not read it first. (`level` is a
+   bool, also not the number it looks like.)
+2. **I printed "no row exists" directly above a count of 116.** The label asserted a
+   condition the output beneath it contradicted — the family this file already
+   records four times.
+
+#### AND A FINDING THAT IS NOT ABOUT THE HOLD: the robot talked to nobody
+
+`social.act` rows of kind `remark` over the window: **106 composed, and `clients` is
+0 on every single one.**
+
+| rung | delivered | clients | n |
+|---|---|---|---|
+| 4 | 0 | 0 | **82** |
+| 4 | 1 | 0 | 24 |
+
+So 82 remarks were composed and not delivered, and the 24 that *were* marked
+delivered went to **zero clients**. For comparison the same window's `composed`
+rung-2 acts are 154 of 154 delivered, and at the 08:04 re-arm I measured `social.act`
+rows carrying `clients: 1` — so the field does move, and for remarks it did not.
+**Over 32 hours the remark path produced 106 utterances that reached nobody**, with
+no ERROR line anywhere: the fail-open-below-ERROR class again (results 147 §1.1),
+now in its sixth instance and the first on an output path rather than an input one.
+Recorded, not chased — it is not this task's and it wants its own brief.
