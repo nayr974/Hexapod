@@ -1,0 +1,268 @@
+"""The social layer reaches `/health`, and its four arming reads are readable.
+
+**THE COMMENT ASSERTED THE SURFACE AND THE SURFACE DID NOT EXIST.**
+`MomentTask.describe()`'s task 139 comment reads "`/health` is where 'the robot
+is not initiating' becomes answerable", and `/health` carried no social key at
+all -- twenty-nine top-level blocks, not one of them this layer -- so
+`describe()` reached exactly one `log.info` at attach and nothing else in the
+repo ever called it. That is task 145's `leased_ticks` again (written, carried,
+accepted, rendered nowhere), except a comment here answered "is this readable"
+with a yes, which is why it went unnoticed through two tasks that depended on it.
+
+**AND IT BROKE AN ARMING PROCEDURE.** Results 141 §0 and 142 §11.10 both open
+by reading `scored`, `plainer`, `looks_raised` and `thoughts_raised` once,
+before anything happens, all 0 by construction. None of the four could be read:
+`plainer` was not even in `describe()`, which carried the gate and the moment
+and not the answerer. `scored` 0 beside `answered` above zero is 141's stated
+discriminator for the posteriors going unfed, and a discriminator needs both of
+its numbers in one place.
+
+The named-set assertions are deliberate, the `test_health_ambient_dropped.py`
+idiom: dropping a counter from the block is then a failing test rather than a
+gap somebody finds during an outage.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import pathlib
+
+import pytest
+from brain.app import Brain, Config
+from brain.social import bid as bid_mod
+from brain.social import moment as moment_mod
+from brain.social import rows
+from brain.social import scene as scene_mod
+from brain.store import Store
+
+REPO = pathlib.Path(__file__).resolve().parents[1]
+
+#: An address nothing answers on: this test starts no engine and no brain.
+OFFLINE = "http://127.0.0.1:1/v1"
+BASE_WALL = 1_760_000_000.0
+
+#: The four reads results 141 §0 and 142 §11.10 take BEFORE anything happens.
+#: Named as a closed set with its own denominator, the "enumerate the class, then
+#: say zero" rule: a count of four that cannot say which four is not a census.
+ARMING_READS = ("scored", "plainer", "looks_raised", "thoughts_raised")
+
+
+def iso(wall: float) -> str:
+    return (dt.datetime.fromtimestamp(wall, dt.UTC)
+            .isoformat(timespec="milliseconds").replace("+00:00", "Z"))
+
+
+class _Rest:
+    """`RestScalar`'s shape: one `depth` the moment reads."""
+
+    def __init__(self, depth: float = 0.0) -> None:
+        self.depth = depth
+
+
+class _Relay:
+    """`GazeRelay`'s seam: `set_policy(policy, now=)` -> bool."""
+
+    def __init__(self) -> None:
+        self.policies: list = []
+
+    def set_policy(self, policy, *, now=None) -> bool:
+        if self.policies and self.policies[-1] == policy:
+            return False
+        self.policies.append(policy)
+        return True
+
+
+class _Hub:
+    """`Hub.broadcast_robot` -> (queued, dropped)."""
+
+    def __init__(self, clients: int = 1) -> None:
+        self.clients = clients
+        self.frames: list = []
+
+    def broadcast_robot(self, frame, **_kw):
+        self.frames.append(frame)
+        return (self.clients, 0)
+
+
+@pytest.fixture()
+def store(tmp_path):
+    return Store.open(tmp_path / "hexapod.db")
+
+
+def _brain() -> Brain:
+    return Brain(Config(prompts_root=str(REPO / "prompts"), tier_a_url=OFFLINE))
+
+
+def _moment(store, *, clock, relay=None, rest=None):
+    return moment_mod.Moment(
+        store, relay=relay or _Relay(), rest=rest or _Rest(), clock=clock,
+        wall=lambda: BASE_WALL + clock() - 1000.0)
+
+
+def _scene_row(store, *, who="id:Ryan", attentive=True, interruptible=0.9,
+               speaking=False, ts=None):
+    """`state.social.scene` as B1's own builders write it."""
+    person = scene_mod.scene_person(
+        who=who, identity=rows.IDENTITY_NAMED, since_s=40.0, bearing_deg=-5.0,
+        attentive=attentive, attentive_since_s=6.0, absence_before_s=None)
+    conversation = scene_mod.conversation_block(
+        runs_in_flight=0, speaking=speaking, onset_busy=False,
+        since_last_turn_end_s=None, muted=False)
+    row = scene_mod.scene_row(people=[person], conversation=conversation,
+                              ts=ts or iso(BASE_WALL),
+                              activity="desk", interruptible=interruptible)
+    store.set("state", rows.SCENE_STATE, {"json": row}, writer="brain.social.scene")
+    return row
+
+
+def _task(store, *, now, with_answerer=True):
+    m = _moment(store, clock=lambda: now[0])
+    answerer = None
+    if with_answerer:
+        answerer = bid_mod.Answerer(store, m, hub=_Hub(1), relay=_Relay(),
+                                    session_id="reachy", clock=lambda: now[0],
+                                    wall=lambda: BASE_WALL)
+    return moment_mod.MomentTask(store, m, answerer=answerer,
+                                 clock=lambda: now[0])
+
+
+# ------------------------------------------------------- the key exists at all
+
+def test_health_carries_a_social_key_and_names_the_disabled_case():
+    """**THE REGRESSION THIS FILE EXISTS FOR IS THE KEY'S ABSENCE.** A brain
+    built with `BRAIN_SOCIAL_MOMENT` unset has no task, and the block says which
+    silence that is -- `enabled: false` with a reason, the `mind` and `nightly`
+    shape -- rather than being missing, which is what a reader got before and is
+    indistinguishable from a brain too old to have the layer.
+    """
+    health = _brain().health()
+    assert "social" in health, "the block task 139's comment already promised"
+    assert health["social"] == {
+        "enabled": False, "reason": "BRAIN_SOCIAL_MOMENT=0 or unavailable"}
+
+
+def test_the_disabled_block_is_reached_before_start_and_never_raises():
+    """`health()` runs under both of `deploy/brain.service`'s `ExecStartPre`
+    barriers, which are a bare `curl -sf`, so this path is exercised on every
+    start before any social object exists."""
+    brain = _brain()
+    assert brain.social_moment_task is None, "precondition: nothing built"
+    assert brain.health()["social"]["enabled"] is False
+
+
+# ------------------------------------------------------- the four arming reads
+
+def test_the_block_carries_every_one_of_the_four_arming_reads(store):
+    """Named one at a time AND counted, so neither a rename nor a deletion is
+    silent. Before this part each of the four was 0 and unreadable, which is the
+    same reading as 0 and readable -- the fault an arming read cannot survive."""
+    now = [1000.0]
+    brain = _brain()
+    brain.social_moment_task = _task(store, now=now)
+
+    social = brain.health()["social"]
+    assert social["enabled"] is True
+
+    #: THE DENOMINATOR FIRST, so a partial fix fails with the count and not with
+    #: whichever KeyError happens to come first -- an instrument that cannot say
+    #: WHICH of the four it lost is the `nvrm-zero-check` fault again.
+    found = [n for n in ARMING_READS
+             if n in social or n in (social.get("answerer") or {})]
+    assert len(found) == 4, \
+        f"only {len(found)} of 4 arming reads readable: {sorted(found)}; " \
+        f"missing {sorted(set(ARMING_READS) - set(found))}"
+
+    for name in ("scored", "looks_raised", "thoughts_raised"):
+        assert social[name] == 0, f"{name} should be 0 on a fresh task"
+    #: `plainer` lives one level down, on the answerer, because the answerer owns
+    #: it; the arming read is still four numbers from one GET.
+    assert social["answerer"]["plainer"] == 0
+
+
+def test_the_enabled_block_names_its_whole_key_set(store):
+    """Removing a counter is a failing test, not a gap found during an outage."""
+    now = [1000.0]
+    brain = _brain()
+    brain.social_moment_task = _task(store, now=now)
+    assert set(brain.health()["social"]) == {
+        "enabled", "notified", "skipped", "ticks", "answered", "scored",
+        "focus_raised", "migrated", "looks_raised", "thoughts_raised",
+        "hold_ticks", "hold_releases", "hold_episodes", "detached", "queued",
+        "drained", "decided", "held", "performed", "dropped",
+        "answerer", "gate", "moment"}
+
+
+def test_the_answerer_is_None_without_one_and_that_differs_from_plainer_zero(store):
+    """`BRAIN_SOCIAL_ANSWER=0` builds no answerer. `None` and `{"plainer": 0}`
+    are different readings: nothing can answer, against nothing has been made
+    plainer yet. An absent key would have collapsed them."""
+    now = [1000.0]
+    brain = _brain()
+    brain.social_moment_task = _task(store, now=now, with_answerer=False)
+    social = brain.health()["social"]
+    assert social["answerer"] is None
+    assert "plainer" not in social, "plainer belongs to the answerer, not the task"
+
+
+# ------------------------------------------------------- the discriminator moves
+
+def test_scored_beside_answered_is_readable_once_an_answer_is_scored(store):
+    """**THE WHOLE POINT OF 141's DISCRIMINATOR, DRIVEN.** `scored` 0 with
+    `answered` above zero means the posteriors are not being fed. This drives a
+    real answer through the real writers, closes the outcome window on the clock,
+    and reads BOTH numbers off `/health` -- not off the objects. A test that read
+    the attributes would pass on a `describe()` that dropped them, and a test that
+    read only the block would pass on counters that never moved.
+    """
+    now = [1000.0]
+    brain = _brain()
+    task = _task(store, now=now)
+    brain.social_moment_task = task
+
+    _scene_row(store)
+    task.tick()
+    assert brain.health()["social"]["answered"] == 0, "precondition"
+
+    store.append("ledger", {"source": rows.SOURCE, "json": scene_mod.opening_row(
+        kind=rows.OPENING_ATTENTIVE, strength=1.0, detector="d", window_s=5.0,
+        who="id:Ryan", ts=iso(BASE_WALL))}, writer="brain.social.scene")
+    task.tick()
+
+    answered = brain.health()["social"]["answered"]
+    assert answered > 0, "the fixture did not produce an answer to score"
+    assert brain.health()["social"]["scored"] == 0, \
+        "an act is never scored in the tick that made it (plan C2's mutant)"
+
+    #: The window closes on the CLOCK, which is the level-not-edge rule: the
+    #: verdict is the roster's reading now, taken when the window is up.
+    now[0] += rows.OUTCOME_WINDOW_S + 1.0
+    _scene_row(store)
+    task.tick()
+
+    social = brain.health()["social"]
+    assert social["scored"] > 0, "the window closed and nothing was scored"
+    assert social["answered"] == answered
+    assert social["answerer"]["outcomes"] == social["scored"], \
+        "the task's count and the answerer's own disagree"
+
+
+def test_a_describe_that_raises_becomes_a_field_rather_than_a_start_failure():
+    """A guarded path that writes a READABLE field, not a swallowed exception.
+
+    The fail-open rule in its own house: a degradation whose only symptom is an
+    absence is the one thing a log-level count cannot find, so the failure gets a
+    field. And it must not propagate, because `health()` is what
+    `deploy/brain.service`'s barriers poll -- an exception here turns a warm-up
+    into a start failure.
+    """
+    class Exploding:
+        def describe(self):
+            raise RuntimeError("boom")
+
+    brain = _brain()
+    brain.social_moment_task = Exploding()
+    social = brain.health()["social"]
+    assert social["enabled"] is True, "the task exists; it is its reading that failed"
+    assert "boom" in social["error"]
+    assert not any(k in social for k in ARMING_READS), \
+        "a half-built block would read as zeros"

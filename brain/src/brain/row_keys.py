@@ -1206,6 +1206,13 @@ HEALTH_PREFIX_TOOLS = "prefix_tools"
 HEALTH_PREFIX_WARM = "prefix_warm"
 #: TASK 46 ITEM 3: the periodic warm's own loop counters.
 HEALTH_PREFIX_WARM_PERIODIC = "prefix_warm_periodic"
+#: THE SOCIAL LAYER'S CENSUS, `MomentTask.describe()` under one key. Declared
+#: here the same turn it was written, because `/health` is a SURFACE in this
+#: module and an undeclared key fails
+#: `test_the_writer_writes_exactly_what_is_declared[health]` -- which is exactly
+#: what it did on the first receipt of this change, and is the whole point of
+#: the surface being declared in a module rather than read off the row.
+HEALTH_SOCIAL = "social"
 
 #: Every key `Brain.health()` returns, asserted equal to the real thing by
 #: `tests/rules/test_row_keys.py`.
@@ -1226,6 +1233,10 @@ HEALTH_WRITES: frozenset[str] = frozenset({
     HEALTH_PREFIX_WARM_PERIODIC,
     "status", "store", "store_socket", "thinking", "tools", "version",
     "views_dir", "voice",
+    #: The social layer's counters. NOT in `HEALTH_READS`: tonight's reader is a
+    #: person arming task 141 or 142 with `curl .../health`, and declaring a read
+    #: nobody makes is the mistake this module exists to stop.
+    HEALTH_SOCIAL,
     # Task 57: operator-only verification/admission diagnostics, no consumer yet.
     "engine_verification", "voice_admission",
     # Task 39 Part F.1: the store socket's counters -- `refused`, `oversize`,

@@ -5081,6 +5081,53 @@ class Brain:
                 self.views.render_all()
         return self.rewarm
 
+    def social_health(self) -> dict[str, Any]:
+        """`/health`'s social block: `MomentTask.describe()`, finally with a reader.
+
+        **THE READER THIS LAYER NEVER HAD, AND ITS OWN COMMENT SAYS SO.**
+        `MomentTask.describe()`'s task 139 comment has read "`/health` is where
+        'the robot is not initiating' becomes answerable" since it was written,
+        and `/health` carried no social key at all -- twenty-nine top-level
+        blocks and not one of them this layer. So the reader that comment names
+        did not exist, and `describe()` reached exactly one `log.info` at attach
+        (the `social-moment` task's start, below). That is the shape task 145
+        found in `leased_ticks` -- written, carried, accepted and rendered
+        nowhere -- except here a comment asserted the surface, which is worse,
+        because it answers the question "is this readable" with a yes.
+
+        **IT IS AN ARMING SURFACE, WHICH IS THE WHOLE REASON IT IS OWED.**
+        Results 141 §0 and 142 §11.10 both open by reading `scored`, `plainer`,
+        `looks_raised` and `thoughts_raised` ONCE, before anything happens, all
+        0 by construction -- and until this block not one of the four could be
+        read at all. `scored` 0 beside `answered` above zero is this part's
+        stated discriminator for 141 failing silently, and it needs both numbers
+        in one place to be a discriminator at all.
+
+        `enabled: false` with a `reason` is `BRAIN_SOCIAL_MOMENT=0` -- the knob's
+        value since 2026-10-09T16:13:15Z, when it went back to 0 as half of the
+        head-tracking mitigation -- and it reads differently from `enabled: true`
+        with every counter at 0, which is the layer built and never firing. The
+        knob is an `_on()` allowlist (`app.py:1337`), so a typo leaves it off.
+
+        **EVERY NUMBER HERE IS PROCESS-LOCAL AND A RESTART ZEROES IT.** So
+        `scored` 0 is not by itself evidence the posteriors are unfed: it is that
+        only for an uptime that covers the answering. The durable count is the
+        `social.outcome` rows on migration 0016's indexed `event` column, which
+        survives the restart this block does not; an arming read taken here is a
+        claim about THIS process. `error` is a `describe()` that raised, kept as
+        a field rather than a log line for the reason the whole block exists --
+        `health()` runs under both of `deploy/brain.service`'s `ExecStartPre`
+        barriers, where an exception would turn a warm-up into a start failure.
+        """
+        task = self.social_moment_task
+        if task is None:
+            return {"enabled": False,
+                    "reason": "BRAIN_SOCIAL_MOMENT=0 or unavailable"}
+        try:
+            return {"enabled": True, **task.describe()}
+        except Exception as exc:
+            return {"enabled": True, "error": repr(exc)}
+
     def health(self) -> dict[str, Any]:
         """200 either way; `status` is `warming` until the warm turn is done.
 
@@ -5361,6 +5408,13 @@ class Brain:
                 if self.mind is not None
                 else {"enabled": False, "reason": "BRAIN_MIND_LOOP=0 or unavailable"}
             ),
+            # TASK 149 SIDE: the social layer, whose counters had no surface at
+            # all until this key -- see `social_health` for why its absence was
+            # worse than a gap. The hold counters are HERE and their refusals are
+            # on `body.gaze_relay.counters.hold_*` deliberately (task 146 item 1:
+            # the relay owns the bound, and a second copy would be a second thing
+            # to keep equal), so the pair is read across the two blocks.
+            "social": self.social_health(),
             # Task 18 Part A: the night. `window` and `target_date` are the
             # service day this window is for (the 04:00 boundary rule), and
             # every faculty's state, timing and outcome comes from the `jobs`

@@ -1968,6 +1968,17 @@ class MomentTask:
                 "performed": self.performed,
                 "dropped": dict(sorted(self.dropped.items(),
                                        key=lambda kv: -kv[1])),
+                #: TASK 149 SIDE: THE ANSWERER, because `plainer` lives at
+                #: `bid.py:517` and nothing in this repo reached it. This dict
+                #: carried the gate and the moment and NOT the thing that does the
+                #: answering, so `answered` was readable here while what the answer
+                #: was rounded DOWN to was not -- and results 141 §0's arming read
+                #: asks for `plainer` by name, which made it a reader with no
+                #: writer. `None` means no answerer was built
+                #: (`BRAIN_SOCIAL_ANSWER=0`, an `_on()` allowlist like MOMENT's), and
+                #: that reads differently from an answerer sitting at `plainer` 0.
+                "answerer": (None if self._answerer is None
+                             else self._answerer.describe()),
                 "gate": None if self._gate is None else self._gate.describe(),
                 "moment": self._moment.describe()}
 

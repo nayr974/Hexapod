@@ -62,6 +62,21 @@ class _Answerer:
         self.scored.append(dict(attentive or {}))
         return []
 
+    def describe(self) -> dict:
+        """And `describe` is the SECOND method this exact guard has caught.
+
+        The docstring above records `score` doing this in task 141 commit 2. The
+        `/health` surface commit then added `self._answerer.describe()` to
+        `MomentTask.describe()` and this double lacked it again -- two tests of
+        this file red, by `AttributeError`, on the first receipt. Same shape, same
+        file, same repair: mirror the real surface rather than soften the call
+        site. `plainer` is the key the surface exists to carry
+        (`bid.py:517`), so the double carries it too and a reader asserting on it
+        gets a number rather than a KeyError.
+        """
+        return {"acts": len(self.initiated), "delivered": 0, "declined": 0,
+                "outcomes": len(self.scored), "pending": 0, "plainer": 0}
+
 
 def build(store, *, now, answerer=None, rest=0.0):
     """The task as the APP builds it: a moment, a gate passed in, an answerer."""
