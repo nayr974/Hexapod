@@ -8,10 +8,24 @@ so this file claims no number.
 
 ## The fault, in one paragraph
 
-`deploy/brain.service:234` declares `RuntimeDirectory=hexapod` with
-`RuntimeDirectoryPreserve=no` (both confirmed on the running unit via
-`systemctl --user show`), so **the brain's stop deletes `/run/user/1000/hexapod` and
-everything in it.** Three documents live there. `faces.json` and `frame.jpg` come back
+`deploy/brain.service:234` declares `RuntimeDirectory=hexapod` — and **says nothing
+about `RuntimeDirectoryPreserve`, which the string does not appear in that file at
+all.** The value is systemd's **default** of `no`, which `systemctl --user show
+brain.service` reports on the running unit. Either way **the brain's stop deletes
+`/run/user/1000/hexapod` and everything in it**, and that is measured; but the
+directive is not written down anywhere, so a reader sent to line 234 to see it will
+not find it.
+
+> **CORRECTED 2026-10-09.** This file first said the unit "declares
+> `RuntimeDirectory=hexapod` with `RuntimeDirectoryPreserve=no` (both confirmed on
+> the running unit)", and that is wrong about the file. Caught by the agent that
+> built task 149. **Worse: the repo already had it right and I wrote over it** —
+> `docs/results/111-phase-5-carried-items.md:335` records "`deploy/brain.service:234-235`
+> is still `RuntimeDirectory=hexapod` with **no `RuntimeDirectoryPreserve=` anywhere
+> in `deploy/`**". A prior results file had the precise form and this finding
+> restated it loosely, which is the citation-not-read-this-hour fault against our own
+> records rather than against the source. 149 pins the honest version: a test asserts
+> `"\nRuntimeDirectory=hexapod\n" in unit` **and** `"RuntimeDirectoryPreserve" not in unit`. Three documents live there. `faces.json` and `frame.jpg` come back
 within one tick, because their writers are **periodic**. `gaze.json` does not, because
 its writer is **edge-driven**: `perception/src/perception/gaze.py`'s `GazeStage`
 writes only on a `send()`, `select()` returns `None` with no detected track, and
