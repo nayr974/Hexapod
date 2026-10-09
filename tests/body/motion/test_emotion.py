@@ -432,10 +432,26 @@ def test_happy_chin_up_target_proportional_to_intensity():
     # Cartoon-tuned v5: chin-up target = -0.55 rad (~31° UP). Sign
     # flipped after live test confirmed +pitch is chin-DOWN on this
     # hardware (LookVoice "up"/"down" constants were mislabeled).
-    # Magnitude unchanged; near the 0.6 soft limit, weight 2.0 to
-    # dominate gaze.
+    # Magnitude unchanged; near the 0.6 soft limit.
     assert target == pytest.approx(-0.55)
-    assert weight == pytest.approx(2.0)
+    # THE WEIGHT IS NO LONGER 2.0 ON THE BUS (task gazeweights, 2026-10-09).
+    # This assertion pinned the fault Ryan reported: `head.pitch` is a FACING
+    # channel, the spec's 2.0 out-weighed the tracker's 1.5 (0.75 once the
+    # tracker suppressed itself for the emotion), and the head left his face
+    # by 31.60 deg, measured. The spec's 2.0 is kept as the AUTHORING intent
+    # and `gazefirst` bounds what reaches the bus to `FACING_TOL_RAD` of
+    # facing error, which for this one pull is 2.0 * 0.03673 = 0.0735.
+    #
+    # The TARGET is unchanged on purpose: the bound moves authority, never
+    # shape. `tests/body/motion/test_gaze_first.py` carries the derivation,
+    # the enumeration over every spec, and the must-fail.
+    from body.motion.gazefirst import FACING_REACH_RAD, facing_scale
+
+    expected = 2.0 * facing_scale(
+        [(-0.55, 2.0, 0.55)], reach_rad=FACING_REACH_RAD[CH_HEAD_PITCH])
+    assert weight == pytest.approx(expected)
+    assert weight == pytest.approx(0.0735, abs=0.0005)
+    assert weight < 1.5, "an emotion must not out-weigh the tracker on pitch"
 
 
 # ---------------------------------------------------------------------

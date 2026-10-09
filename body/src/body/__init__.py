@@ -2,6 +2,48 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.9 (task gazeweights, 2026-10-09) -- GAZE IS THE BASE PULL; AN EMOTION IS
+AN OFFSET ON TOP OF IT.
+
+  Ryan, 2026-10-09 15:3xZ: "I'm still seeing strange jerky motion and the
+  robot is not tracking my face or looking at anything. In the original pi
+  app, there as a vector based motion system with weight. Movements were only
+  addative force to th motions and they all blended. Did we not port that
+  over?"
+
+  YES, IT WAS PORTED, AND IT IS `motion/bus.py`: `pull` / `impulse` /
+  `gravity` / `modulate`, weight-averaged per channel, integrated by one
+  spring-mass-damper per DOF. Nothing was missing. The WEIGHTS were wrong, and
+  they were wrong on purpose, in writing -- `emotion_specs.py` carried "weight
+  2.0 to dominate gaze tracking" and `AttentionVoice` carried
+  `EMOTION_SUPPRESSION = 0.5`, so the one voice whose job is to look at the
+  person was the one voice that stood down the moment any emotion arrived.
+
+  Measured at the real integrator at 47 Hz, head already on the face, worst
+  |head - face| over 6 s: ELEVEN of twelve rows over 3 deg, worst `curious` at
+  **55.04 deg**, `happy` 31.60, `focused` 30.95. `confused`, which carries no
+  motion rules at all, read 3.04 deg against gaze-alone's 1.56 -- the
+  suppression's cost with every other variable removed. AFTER: worst **3.78
+  deg**, and the excess over 3.00 is gaze's own rest-spring undershoot.
+
+  `motion/gazefirst.py` is the one arithmetic: a single scale factor per
+  facing channel, applied over EVERY facing pull one spec evaluation produced,
+  so two pulls on a channel and two concurrent emotions cannot sum past the
+  bound. The tolerance is not taste -- it is 0.05 (gaze's own `TARGET_GAIN`
+  stability margin) times the design's +-60 deg reach = 3.00 deg, the pointing
+  error the tracker already spends. Only head.yaw and head.pitch are bounded;
+  roll (which gaze discards), the three translations, body_yaw and every
+  mass/stiffness/damping modulation are untouched, which is why a sad robot
+  still tracks sluggishly and an excited one snappily. An emotion keeps
+  45-65 % of its designed facing pose when nothing is being tracked and is
+  bounded to 3 deg while a face is.
+
+  And the fastest continuous head.yaw path, re-derived over 26 always-alive
+  voices rather than one candidate, falls 55.10 -> 17.80 deg/s, so
+  `budget.py`'s floor two no longer binds and floor one does. HEADROOM stays
+  1.75 deliberately; retuning the one bound no writer can reach is its own
+  decision.
+
 0.8.8 (task 145, 2026-10-06) -- THE HEAD'S ANGULAR SPEED IS BOUNDED AT THE BODY.
 
   Ryan, 2026-10-06 01:3xZ: "why would the head movement and speed not be
@@ -48,4 +90,4 @@ REWRITE-PLAN.md section 4.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.8"
+__version__ = "0.8.9"

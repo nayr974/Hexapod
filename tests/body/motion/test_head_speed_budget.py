@@ -26,6 +26,8 @@ real integrator at 47 Hz over the real voices, 2026-10-06, worktree
     gaze ramp at 35 deg/s (the orient as designed) 33.95 deg/s
     gaze ramp at 17.5 deg/s (the idle slew)        17.05 deg/s
     EmotionVoice 'curious'                         55.10 deg/s
+                                                   (17.80 deg/s from
+                                                   2026-10-09, see below)
     LookVoice('left')                             125.75 deg/s
     ConfusedShakeVoice(alpha=1.0)                 335.43 deg/s
     DirectedTurnVoice(60 deg, 0.5 s ramp)         173.42 deg/s
@@ -68,8 +70,33 @@ INCIDENT_LEDGER_DEG_PER_S = 91.2
 #: 1.58x the average, and the quantity this cap actually binds on.
 INCIDENT_PEAK_DEG_PER_S = 144.37
 #: The fastest CONTINUOUS-target path measured at the body: the `curious`
-#: emotion spec's yaw pull. This is the bound that chose 1.75.
-FASTEST_CONTINUOUS_DEG_PER_S = 55.10
+#: emotion spec's yaw pull.
+#:
+#: 55.10 -> 17.80, TASK gazeweights, 2026-10-09, AND IT IS NO LONGER THE
+#: BOUND THAT CHOSE 1.75. `curious`'s yaw sway out-weighed the face tracker
+#: (spec weight 0.8 against the tracker's self-suppressed 0.75) and took the
+#: head up to 55.04 deg off a tracked face; `gazefirst` now bounds every
+#: emotion's facing pulls, and the same measurement re-run reads 17.80 deg/s
+#: -- a floor of 17.80/35.0 = 0.509, BELOW floor one. So floor one (the
+#: orient's own 1.0) is the binding floor from this date and 1.75 has far
+#: more margin than it needs.
+#:
+#: THE HEADROOM IS DELIBERATELY NOT RETUNED. Lowering the cap now would be a
+#: change to the one bound no writer can reach, decided on a measurement of a
+#: path that had just changed, in a task about weights. The interval is
+#: re-derived and recorded; moving 1.75 is its own decision with its own
+#: outage.
+#:
+#: Re-derived over a POPULATION rather than one candidate this time: every
+#: always-alive voice that touches head.yaw (11 specs through `EmotionVoice`,
+#: the same 11 through `MoodVoice`, `SpeechWobbleVoice` at amp 1.0,
+#: `BreathingVoice`), 26 candidates, 400 ticks each. The top three are
+#: `EmotionVoice('curious')` 17.80, `MoodVoice('curious')` 17.80 and
+#: `SpeechWobbleVoice(amp=1.0)` 17.46 deg/s; everything else is under 3.2.
+FASTEST_CONTINUOUS_DEG_PER_S = 17.80
+#: What the same measurement read before the facing bound landed, kept so the
+#: floor that DID choose 1.75 is still readable here.
+FASTEST_CONTINUOUS_PRE_20261009_DEG_PER_S = 55.10
 
 
 class _Cam:
@@ -191,21 +218,29 @@ def test_bound_one_the_headroom_is_at_least_one_so_an_orient_still_arrives() -> 
 
 
 def test_bound_two_the_headroom_clears_the_fastest_continuous_path() -> None:
-    """FLOOR 2, and this is the bound that CHOSE 1.75.
+    """FLOOR 2. IT CHOSE 1.75 AND IT NO LONGER BINDS -- see the constant.
 
     The fastest continuous-target path measured at the body is the `curious`
-    emotion spec's yaw pull: 55.10 deg/s, landing -43 deg. 55.10/35.0 =
-    1.574, so a headroom below that slows a shipped emotion. The measurement
-    is re-run here rather than quoted, because a quoted measurement is a
-    comment.
+    emotion spec's yaw pull. It read 55.10 deg/s (floor 1.574, the bound that
+    chose 1.75) until task gazeweights bounded every emotion's pulls on the
+    facing channels on 2026-10-09; the same measurement now reads 17.80 deg/s
+    and a floor of 0.509, under floor one. The measurement is re-run here
+    rather than quoted, because a quoted measurement is a comment -- which is
+    exactly why this test went red on the day the path changed instead of
+    sitting green on a stale 55.10.
     """
     state = EmotionState()
     state.bump("curious", MAX_INTENSITY, 0.0)
     peak, _ = _drive(lambda ch: [EmotionVoice(state)], 200)
     assert peak == pytest.approx(FASTEST_CONTINUOUS_DEG_PER_S, abs=1.0)
+    # The pre-change reading is pinned too, as a REFUSAL: if the facing bound
+    # is ever reverted this assertion is the one that says so.
+    assert peak < FASTEST_CONTINUOUS_PRE_20261009_DEG_PER_S / 2.0
 
     floor = peak / max(bud.SLEW_DEG_PER_S, bud.ORIENT_SLEW_DEG_PER_S)
-    assert floor == pytest.approx(1.574, abs=0.03)
+    assert floor == pytest.approx(0.509, abs=0.03)
+    # Floor one is now the binding floor, and 1.75 clears both.
+    assert floor < 1.0 <= bud.HEADROOM
     assert bud.HEADROOM >= floor, (
         f"headroom {bud.HEADROOM} is below the fastest continuous path "
         f"({peak:.2f} deg/s = {floor:.3f}x the declared slew)"

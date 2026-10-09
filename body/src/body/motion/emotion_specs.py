@@ -285,8 +285,19 @@ EMOTION_SPECS: dict[str, EmotionSpec] = {
         # Chin-up + perky antennas + bouncy z-bob. v5: pitch sign
         # corrected — NEGATIVE pitch is chin-up on this hardware
         # (verified via create_head_pose: +pitch rotates head-forward
-        # toward -Z, i.e. looking down). Target -0.55 near the soft
-        # limit with weight 2.0 to dominate gaze tracking.
+        # toward -Z, i.e. looking down). Target -0.55 near the soft limit,
+        # weight 2.0.
+        #
+        # THE WEIGHT NO LONGER DOMINATES GAZE TRACKING, AND IT USED TO SAY
+        # SO HERE (task gazeweights, 2026-10-09, out of Ryan's "the robot is
+        # not tracking my face"). Measured at the real integrator with the
+        # head already on the face, this pull took the head 31.60 deg off it.
+        # The 2.0 is kept as the AUTHORING intent -- what happy wants of the
+        # pitch channel when nothing else cares -- and `EmotionVoice` bounds
+        # the facing channels to `gazefirst.FACING_TOL_RAD` (3.00 deg) while
+        # a face is tracked. So: ~20 deg of chin-up alone, ~3 deg while
+        # looking at someone. The number here is an intent, not an outcome;
+        # `gazefirst`'s docstring carries the arithmetic.
         # lifetime_s=3.0 on the chin-up (mirrors sad's head-pitch fade):
         # the up-tilt holds then linearly fades over 3 s, releasing the
         # head back to face tracking instead of lingering looking up —
@@ -304,8 +315,15 @@ EMOTION_SPECS: dict[str, EmotionSpec] = {
         # other voices are pulling (gaze, speech wobble).
         oscillating_pulls=[
             # abs_sin tz: positive-only bounces — "boing boing" not
-            # "swing swing". Pushed to the 0.03 m soft limit; weight
-            # 1.0 dominates gaze's tz contribution.
+            # "swing swing". Pushed to the 0.03 m soft limit; weight 1.0,
+            # which does still out-weigh gaze's tz contribution AND IS LEFT
+            # THAT WAY (task gazeweights, 2026-10-09). head.tz is height,
+            # not bearing: the channel's whole +-0.03 m range is 1.72 deg of
+            # bearing at a conversational 1 m, under the 3.00 deg facing
+            # tolerance, so the boing cannot cost the face more than the
+            # tolerance even at full authority. Only head.yaw and head.pitch
+            # are bounded -- `gazefirst.FACING_CHANNELS` and its docstring
+            # say why for each of the other four.
             OscillatingPull(CH_HEAD_TZ, amplitude=0.050, freq_hz=1.5, weight=1.0,
                             shape="abs_sin"),
             # Antenna wag — symmetric (in-phase), so they wag together
