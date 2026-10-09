@@ -2754,6 +2754,14 @@ other worker's box; a brief names the box it is for.
   `social.initiate` row is the robot's own decision, so folding either is a
   posterior confirming itself; the pin asserts `unknown_kind == 0` beside
   `folded == 0`, because a fold that scanned everything reports `folded: 0` too.
+- NAMING A FAULT FAMILY DOES NOT INOCULATE AGAINST IT; ONLY AN ASSERTION AT THE
+  SITE DOES: gx10-2 flagged "a FRAME's ttl against a DOCUMENT's age" in the gaze
+  relay in the morning of 2026-10-09, gx10-1 pinned it as 149 item 2's named
+  trap, and gx10-2 committed the same shape (a BODY_FRAME head pose subtracted
+  from a head_camera bearing) in 142 Part 3 the same afternoon (its own words).
+  And a pre-check runs EVERY gate the receipt runs, not the one that was red last
+  time: a `pytest -m "not replay"` pre-check added after a red test gate let an
+  import-order lint red through, four launches for one landing.
 - A CITATION TO OUR OWN RESULTS IS EXACTLY AS CHECKABLE AS ONE TO SOURCE, and
   easier to skip because it sounds settled: brief 149 and its finding file said
   `deploy/brain.service:234` "declares `RuntimeDirectoryPreserve=no`"; the string
