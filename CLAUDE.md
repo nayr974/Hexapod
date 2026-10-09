@@ -2754,6 +2754,23 @@ other worker's box; a brief names the box it is for.
   `social.initiate` row is the robot's own decision, so folding either is a
   posterior confirming itself; the pin asserts `unknown_kind == 0` beside
   `folded == 0`, because a fold that scanned everything reports `folded: 0` too.
+- A BEARING IN THE CAMERA'S OWN FRAME IS ALREADY MEASURED FROM WHERE THE HEAD
+  LOOKS: perception's object `bearing_deg` is in `head_camera` (`objects.py:69`),
+  so "is the robot looking at it" is `abs(bearing_deg) <= VIEW_NEAR_DEG` with no
+  head pose in it, and subtracting a head yaw from it is two frames in one
+  subtraction (142 Part 3, gx10-2, 2026-10-09; the row's own `yaw_deg` is
+  `head.yaw_deg - bearing` in BODY_FRAME for the opposite purpose). Found only
+  because a rebase onto 149's change to `GazeRelay.snapshot()` made the keys get
+  read: the snapshot publishes NO yaw key, the test double had supplied one, and
+  the object half of the view detector had been inert on every real tick while
+  green (the double-not-mirroring-the-real-object fault, twice in one day);
+  pinned by asserting the snapshot's source carries none of the three yaw
+  spellings. The same part: `read_state("room_now")` prepends the mind's prefix
+  and read `state.mind.room_now`, a row nothing writes, None every tick with no
+  error (the fail-open class's sixth instance, earned with the cross-check);
+  the room is read through `turn/gates.read_room`. A test asserting a COUNT
+  catches both where a return-value test cannot: `None` because empty and `None`
+  because misspelled are the same value.
 - `/health` IS A DECLARED SURFACE: `brain/row_keys.py`'s `HEALTH_WRITES` is asserted
   EQUAL to the TOP-LEVEL keys of what `health()` returns (`test_row_keys.py:376`,
   equality not containment, so a writer that starts writing a top-level key fails
