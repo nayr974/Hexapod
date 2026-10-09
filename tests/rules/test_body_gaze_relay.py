@@ -35,6 +35,7 @@ import asyncio
 import json
 import logging
 import pathlib
+import shutil
 import time
 
 import jsonschema
@@ -44,20 +45,44 @@ from body.motion.gaze import TARGET_GAIN, GazeConsumer
 from body.motion.headframe import from_channels
 from brain.app import Brain, Config
 from brain.body import v2
+from brain.body.gaze_policy import Explore, Follow, GazePolicyDriver
 from brain.body.gaze_relay import (
+    CONDITION_DWELL_S,
     DEFAULT_TARGET_TTL_MS,
     DOCUMENT_FIELDS,
     ENABLED_ENV,
+    FEED_CONDITIONS,
+    FEED_FAULTED,
+    FEED_HARMLESS,
+    FEED_IDLE,
+    FEED_LEVELS,
+    FEED_RELAYING,
+    FEED_SILENCES,
+    FEED_STALE,
+    FEED_UNARMED,
+    FEED_VANISHED,
+    FEED_WHY,
+    GAZE_FILENAME,
     MAX_FRAMES_PER_POLL,
     MAX_HORIZON_MS,
     PATH_ENV,
     POLL_HZ,
     POLL_PERIOD_S,
     PRODUCER_MAX_PULL_HZ,
+    PRODUCER_RUNTIME_SUBDIR,
+    REACH_IDLE,
+    REACH_NO_CLIENT,
+    REACH_NO_FEED,
+    REACH_REACHING,
+    REACH_VERDICTS,
+    REACH_WHY,
+    REACH_WINDOW_S,
+    REACH_WITHHELD,
     RELAYED_TYPE,
     TS_PATTERN,
     GazeRelay,
     check_gaze_frame,
+    commanding,
     default_gaze_path,
     target_ttl_ms,
 )
@@ -157,6 +182,12 @@ class Rig:
     a rig that gave them three would be testing its own arithmetic.
     """
 
+    #: TASK 149: how many of this rig's 125 ms ticks one heartbeat period is,
+    #: COMPUTED, so a test can say "one period" and mean it rather than
+    #: hard-coding a tick count that the rig's `dt` could move underneath it.
+    TICK_DT_S = 0.125
+    HEARTBEAT_TICKS = int(-(-pgaze.HEARTBEAT_PERIOD_S // TICK_DT_S))
+
     def __init__(self, tmp_path, *, yaw_deg: float = 0.0, pitch_deg: float = 0.0,
                  keep: int = pgaze.DOCUMENT_FRAMES) -> None:
         self.mono = [1000.0]
@@ -200,7 +231,7 @@ class Rig:
     def head_at(self, *, yaw_deg: float, pitch_deg: float) -> None:
         self.head = [yaw_deg, pitch_deg]
 
-    def tick(self, faces=(), *, fresh: bool = True, dt: float = 0.125) -> None:
+    def tick(self, faces=(), *, fresh: bool = True, dt: float = TICK_DT_S) -> None:
         self.mono[0] += dt
         self.wall[0] += dt
         self.pose(slot(fresh=fresh))
@@ -289,6 +320,11 @@ def test_the_relays_constants_are_the_producers_own():
     assert DEFAULT_TARGET_TTL_MS == pgaze.TARGET_TTL_MS
     assert PATH_ENV == pgaze.PATH_ENV
     assert PRODUCER_MAX_PULL_HZ == MAX_PULL_HZ
+    #: TASK 149 ITEM 1: the fifth and sixth copies, for the same reason.
+    from perception.sev import PERCEPTION_RUNTIME_SUBDIR
+
+    assert PRODUCER_RUNTIME_SUBDIR == PERCEPTION_RUNTIME_SUBDIR
+    assert GAZE_FILENAME == pgaze.GAZE_FILENAME
 
 
 def test_the_poll_rate_is_at_or_above_the_emit_rate_by_construction():
@@ -329,15 +365,74 @@ def test_the_env_names_are_the_ones_the_brains_config_reads():
     assert Config.from_env({}).gaze_relay is True
 
 
-def test_the_default_path_is_the_one_perceptions_example_carries():
-    """The asymmetry with the producer, which has NO default, is deliberate:
-    a reader with no writer is cheap and counted, and this is what makes
-    arming the feed one line in perception's env and nothing here."""
-    assert default_gaze_path().name == "gaze.json"
+def test_the_producer_and_the_consumer_resolve_the_same_path():
+    """TASK 149 ITEM 1, AND THE ASSERTION IS **EQUALITY**, NOT PLAUSIBILITY.
+
+    The producer used to have no default at all -- "a writer with no reader is
+    the fault" -- which stopped being true when task 38 Part E landed this
+    relay. A default on one side only means the writer goes where the env says
+    and the reader goes where its code says, and **nothing in either process
+    compares the two**: the outage that follows is the deletion's outage in a
+    new costume, and it is silent for the same reason, because an absent
+    document is exactly what a relay with nobody in frame expects.
+
+    Two separately plausible halves pass two separate assertions. They cannot
+    pass this one. Both branches are driven, because the branch a test does not
+    take is the branch that drifts.
+    """
+    import os
+
+    saved = os.environ.get("XDG_RUNTIME_DIR")
+    try:
+        os.environ["XDG_RUNTIME_DIR"] = "/run/user/9999"
+        assert str(default_gaze_path()) == pgaze.default_gaze_path()
+        assert str(default_gaze_path()) == \
+            f"/run/user/9999/{PRODUCER_RUNTIME_SUBDIR}/{GAZE_FILENAME}"
+        del os.environ["XDG_RUNTIME_DIR"]
+        assert str(default_gaze_path()) == pgaze.default_gaze_path()
+        assert str(default_gaze_path()).endswith(
+            f"/.local/state/hexapod/{GAZE_FILENAME}")
+    finally:
+        if saved is None:
+            os.environ.pop("XDG_RUNTIME_DIR", None)
+        else:
+            os.environ["XDG_RUNTIME_DIR"] = saved
+
+    # and an env set on ONE side only no longer silently splits them: the env
+    # is the same key for both halves and both read it the same way.
+    assert pgaze.gaze_path_from_env({PATH_ENV: "/x/g.json"}) == "/x/g.json"
+    from brain.body.gaze_relay import gaze_path_from_env
+
+    assert str(gaze_path_from_env({PATH_ENV: "/x/g.json"})) == "/x/g.json"
+
+
+def test_the_default_path_is_out_of_the_brains_own_runtime_directory():
+    """THE FAULT. `RuntimeDirectory=hexapod` with `Preserve` defaulting to `no`.
+
+    `deploy/brain.service` declares the directory and says nothing about
+    preserving it, which is systemd's `no`, so this unit's every stop deleted
+    the gaze document. The unit is read here rather than described, because
+    "the unit declares it" is the premise the whole item rests on.
+    """
+    unit = (REPO / "deploy" / "brain.service").read_text("utf-8")
+    assert "\nRuntimeDirectory=hexapod\n" in unit
+    #: AND THE OTHER HALF IS NOT IN THE FILE AT ALL -- it is systemd's default,
+    #: confirmed on the running unit with `systemctl --user show`. Asserting
+    #: its ABSENCE is the honest form: a brief that said the unit "declares
+    #: RuntimeDirectoryPreserve=no" would be wrong about this file.
+    assert "RuntimeDirectoryPreserve" not in unit
+
+    path = str(default_gaze_path())
+    assert "/hexapod/" not in path, path
+    assert f"/{PRODUCER_RUNTIME_SUBDIR}/" in path or "/.local/state/" in path, path
+
+    # the examples carry the new rule: neither side sets it, and both say why.
     example = (REPO / "deploy" / "perception.env.example").read_text("utf-8")
-    assert "#PERCEPTION_GAZE_PATH=/run/user/1000/hexapod/gaze.json" in example
     brain_example = (REPO / "deploy" / "brain.env.example").read_text("utf-8")
-    assert "PERCEPTION_GAZE_PATH=/run/user/1000/hexapod/gaze.json" in brain_example
+    for text in (example, brain_example):
+        assert "PERCEPTION_GAZE_PATH=/run/user/1000/hexapod/gaze.json" not in text
+        assert "#PERCEPTION_GAZE_PATH=" in text
+        assert "hexapod-perception" in text
 
 
 # ==========================================================================
@@ -443,11 +538,23 @@ def test_a_hold_reaches_the_body_through_the_relay_and_suppresses_its_tracker(tm
 # ==========================================================================
 
 
-def test_an_absent_document_costs_nothing_and_is_counted_not_logged(tmp_path, caplog):
-    """TODAY. Perception ships with `PERCEPTION_GAZE_PATH` unset, so there is
-    no document at all, and the relay must be silent, cheap and COUNTED --
-    a relay pushing nothing has to be visible on `/health` or the whole part
-    is a writer with no reader in the other direction."""
+def test_an_absent_document_costs_nothing_and_writes_one_row_not_twenty(
+        tmp_path, caplog):
+    """ONE ROW PER TRANSITION, AND IT USED TO BE NONE AT ALL.
+
+    **THIS ASSERTION IS INVERTED BY TASK 149 ITEM 3 AND THAT IS THE POINT.**
+    It used to read `caplog.text == ""`, with the reason "an absent document is
+    silent; it is a counter" -- and that silence is the fault the finding
+    calls the worse half: `absent` was ambiguous across four conditions and the
+    branch logged only on a present->absent TRANSITION, so a feed that had
+    published nothing for twelve minutes produced no line at any level. A
+    log-level census cannot find a degradation whose only symptom is an
+    absence, which is the fail-open-below-ERROR class.
+
+    What the assertion protects is unchanged and is the real content: NOT ONE
+    LINE PER POLL. Twenty polls, one row, and the row names which of the
+    silences this is.
+    """
     relay = GazeRelay(Hub(), session_id=SESSION, path=tmp_path / "never-written.json")
     with caplog.at_level(logging.INFO, logger="brain.body.gaze_relay"):
         for _ in range(20):
@@ -456,13 +563,27 @@ def test_an_absent_document_costs_nothing_and_is_counted_not_logged(tmp_path, ca
     assert relay.counters.absent == 20
     assert relay.counters.pushed == 0
     assert relay.counters.documents == 0
-    assert caplog.text == "", "an absent document is silent; it is a counter"
+    rows = [r for r in caplog.records if r.getMessage().startswith("gaze feed:")]
+    assert len(rows) == 1, [r.getMessage() for r in caplog.records]
+    assert rows[0].levelno == logging.WARNING
+    assert FEED_UNARMED in rows[0].getMessage()
+    assert len(caplog.records) == 1, "nothing else may speak once per poll"
 
     snap = relay.snapshot()
     assert snap["seen"] is False
     assert snap["counters"]["absent"] == 20
     assert snap["last_push_age_s"] is None
     assert snap["last_error"] is None
+    # ...and the surface says which silence, in a word and in a sentence
+    assert snap["feed"]["condition"] == FEED_UNARMED
+    assert snap["feed"]["harmless"] is False
+    assert snap["feed"]["transitions"] == 1
+    assert snap["feed"]["entries"][FEED_UNARMED] == 1
+    assert snap["reaching"]["verdict"] == REACH_NO_FEED
+    assert snap["reaching"]["body"] is False
+    # the path's provenance is what separates the two causes of `unarmed`
+    assert snap["path_source"] == "given"
+    assert GazeRelay(Hub()).snapshot()["path_source"] == "default"
 
 
 def test_the_health_surface_tells_the_three_states_apart(tmp_path):
@@ -795,9 +916,18 @@ def test_a_flapping_document_does_not_write_a_line_per_poll(tmp_path, caplog):
     # three lines for twenty polls: the first refusal, the first document, and
     # the first gap. THE GAP THROTTLE WAS FOUND BY THIS TEST -- unthrottled it
     # wrote one WARNING per poll, which at 16 Hz is `presence.py`'s 624 MB.
-    assert said == ["gaze relay: stale (5000 ",
+    assert said == ["gaze feed: stale -- the ",
+                    "gaze relay: stale (5000 ",
                     f"gaze relay: relaying {path}"[:24],
                     "gaze relay: 1 frame(s) w"], said
+    # TASK 149 ITEM 3: THE CONDITION ROW IS BOUNDED BY THE SAME ARGUMENT. The
+    # clock is frozen in this loop, so the ten `relaying` candidates never
+    # outlive `CONDITION_DWELL_S` and not one of them is logged -- they are
+    # COUNTED, which is the readable form of the same fact and is what makes
+    # one row per transition affordable at a 30 Hz poll.
+    assert relay.feed.condition == FEED_STALE
+    assert relay.feed.transitions == 1
+    assert relay.feed.flaps == 9, "a candidate that does not outlive the dwell"
 
     # ...and the one transition that re-arms it is the document going away
     caplog.clear()
@@ -1006,3 +1136,450 @@ def test_the_relay_starts_no_thread_and_blocks_on_nothing():
     assert not {"threading", "concurrent.futures", "multiprocessing"} & imported
     awaits = {ast.unparse(n.value) for n in ast.walk(tree) if isinstance(n, ast.Await)}
     assert awaits == {"asyncio.sleep(self.poll_period_s)", "task"}, awaits
+
+
+# ==========================================================================
+# TASK 149 ITEM 3: which silence, and whether it reaches the body
+# ==========================================================================
+
+
+def _hub_with_robot():
+    hub = Hub()
+    return hub, hub.register(SESSION, "robot")
+
+
+def test_every_condition_the_feed_can_be_in_is_declared_and_reachable(tmp_path):
+    """THE TWO-SIDED PIN, in `tools/pytest_clock_shift.py:189-190`'s shape.
+
+    That script computes `unexpected = failed - ARTEFACTS` **and**
+    `missing = ARTEFACTS - failed`, so its verdict goes red on a new failure
+    AND on a known one that stops failing -- it asserts the set is EXACTLY
+    present rather than merely present, which is a denominator that can move in
+    either direction. The same shape here: a condition this relay can emit and
+    has not declared is red, and **a condition declared here that no path can
+    reach any more is also red**, because a vocabulary that can only be added
+    to accumulates dead words and a dead word on `/health` is read as a live
+    one.
+
+    Six conditions are walked with one relay, so `entries` is the evidence
+    rather than a list of asserted names, and the walk is in the only order it
+    can be: `unarmed` needs `seen` False and must come first.
+    """
+    path = tmp_path / "gaze.json"
+    now = [1_800_000_000.0]
+    relay = GazeRelay(Hub(), session_id=SESSION, path=path, clock=lambda: now[0])
+
+    def settle(write=None):
+        """Two polls a dwell apart, with the producer heartbeating between."""
+        if write is not None:
+            write()
+        relay.poll()
+        now[0] += CONDITION_DWELL_S + 0.001
+        if write is not None:
+            write()
+        relay.poll()
+        return relay.feed.condition
+
+    def fresh(seq, frames, age=0.0):
+        return lambda: document(path, ts=now[0] - age, seq=seq, frames=frames)
+
+    assert settle() == FEED_UNARMED                       # never read at all
+    assert settle(fresh(1, [{"seq": 1, "frame": target_frame()}])) == FEED_RELAYING
+    # a RELEASE is the producer saying nobody is there: fresh, commanding nothing
+    release = {"type": "gaze", "ts": "2026-09-14T11:00:00.000Z", "target": None}
+    assert settle(fresh(2, [{"seq": 2, "frame": release}])) == FEED_IDLE
+    assert settle(fresh(3, [{"seq": 3, "frame": target_frame()}],
+                        age=5.0)) == FEED_STALE
+    assert settle(lambda: path.write_text("{not json", encoding="utf-8")) \
+        == FEED_FAULTED
+    path.unlink()
+    assert settle() == FEED_VANISHED                       # it WAS read, and is gone
+
+    reached = {name for name, count in relay.feed.entries.items() if count}
+    unexpected = reached - set(FEED_CONDITIONS)
+    missing = set(FEED_CONDITIONS) - reached
+    assert unexpected == set(), f"emitted and not declared: {sorted(unexpected)}"
+    assert missing == set(), f"declared and unreachable: {sorted(missing)}"
+
+    # the declarations beside it are total too, and asserted EQUAL
+    assert set(FEED_WHY) == set(FEED_CONDITIONS)
+    assert set(FEED_LEVELS) == set(FEED_CONDITIONS)
+    assert set(relay.feed.entries) == set(FEED_CONDITIONS)
+    assert FEED_SILENCES < FEED_CONDITIONS            # a strict subset: the four
+    assert len(FEED_SILENCES) == 4
+    assert FEED_HARMLESS == {FEED_RELAYING, FEED_IDLE}
+    # "no face in frame" reads as the harmless case rather than as a refusal
+    assert FEED_IDLE in FEED_HARMLESS and FEED_IDLE in FEED_SILENCES
+
+
+def test_the_four_silences_are_the_findings_four_rows(tmp_path):
+    """The finding's table, as a mapping rather than as prose.
+
+    | no face in frame (harmless)             | idle     |
+    | perception is dead                      | stale    |
+    | the path is wrong / never written       | unarmed  |
+    | something deleted it under us           | vanished |
+    """
+    assert FEED_SILENCES == {FEED_IDLE, FEED_STALE, FEED_UNARMED, FEED_VANISHED}
+    # and only ONE of the four is harmless, which is the whole ambiguity gone
+    assert FEED_SILENCES & FEED_HARMLESS == {FEED_IDLE}
+    # the two that are not silences are the two that already spoke
+    assert FEED_CONDITIONS - FEED_SILENCES == {FEED_RELAYING, FEED_FAULTED}
+    assert FEED_LEVELS[FEED_IDLE] == logging.INFO
+    for name in (FEED_STALE, FEED_UNARMED, FEED_VANISHED, FEED_FAULTED):
+        assert FEED_LEVELS[name] == logging.WARNING, name
+
+
+def test_commanding_reads_the_document_and_not_the_relays_own_history():
+    """`relaying` vs `idle` is read off the newest frame, by shape.
+
+    A target or a hold commands; a release, a hold release and anything
+    unrecognised do not. It asks the DOCUMENT and not this relay's push
+    history, because a synthetic explore target the relay made itself must
+    never read as a face -- the rule `last_face_push_at` already carries.
+    """
+    assert commanding(target_frame()) is True
+    assert commanding({"type": "gaze", "ts": "t", "hold": {"yaw_deg": 0.0,
+                                                           "pitch_deg": 0.0}}) is True
+    assert commanding({"type": "gaze", "ts": "t", "target": None}) is False
+    assert commanding({"type": "gaze", "ts": "t", "hold": None}) is False
+    assert commanding(None) is False
+    assert commanding({}) is False
+
+
+def test_the_dwell_is_what_bounds_one_row_per_transition(tmp_path):
+    """A condition that does not outlive its own judging window is a flap.
+
+    `CONDITION_DWELL_S` is `MAX_HORIZON_MS`, the longest window any reading
+    here is judged against. Without it a document flapping fresh/stale would
+    write 30 rows a second, which is `presence.py`'s unthrottled camera fault
+    -- its own note is that it "grew stderr.log to 624 MB".
+    """
+    assert CONDITION_DWELL_S == MAX_HORIZON_MS / 1000.0
+    path = tmp_path / "gaze.json"
+    now = [1_800_000_000.0]
+    relay = GazeRelay(Hub(), session_id=SESSION, path=path, clock=lambda: now[0])
+    document(path, ts=now[0], seq=1, frames=[{"seq": 1, "frame": target_frame()}])
+    relay.poll()
+    assert relay.feed.condition == FEED_RELAYING        # the FIRST is immediate
+
+    # a candidate that does not last is counted and never reported
+    for _ in range(5):
+        path.unlink()
+        relay.poll()
+        now[0] += CONDITION_DWELL_S / 10.0
+        document(path, ts=now[0], seq=1,
+                 frames=[{"seq": 1, "frame": target_frame()}])
+        relay.poll()
+    assert relay.feed.condition == FEED_RELAYING
+    assert relay.feed.transitions == 1
+    assert relay.feed.flaps == 5
+
+    # one that does outlive it is reported, once
+    path.unlink()
+    relay.poll()
+    now[0] += CONDITION_DWELL_S + 0.001
+    for _ in range(10):
+        relay.poll()
+    assert relay.feed.condition == FEED_VANISHED
+    assert relay.feed.transitions == 2
+    assert relay.feed.entries[FEED_VANISHED] == 1
+
+
+def test_the_reach_window_holds_a_real_denominator():
+    """A zero in the window must be a zero and not an empty window.
+
+    Ten seconds is about 55 target frames at the producer's own measured
+    5.531 Hz, and that is the arithmetic rather than a sentence about it. "A
+    null result from a window in which the trigger never occurred is not
+    evidence" is the rule this number exists to satisfy.
+    """
+    assert REACH_WINDOW_S * pgaze.MEASURED_FRESH_HZ > 50.0
+    assert set(REACH_WHY) == set(REACH_VERDICTS)
+    assert len(REACH_VERDICTS) == 5
+
+
+def test_the_relay_can_say_the_knob_is_on_and_frames_are_reaching_the_body(tmp_path):
+    """TASK 149 ITEM 3's SECOND HALF, AND IT IS SECTION 0.1's READING.
+
+    `policy: follow` with `passed` frozen at 22 while `dropped` climbed to
+    8,429 is what "working" looked like from outside for days, because the
+    policy's NAME was published and the pair was not. The reading that catches
+    it is `relaying` with nothing reaching the body -- frames arriving, the
+    knob on, and the policy dropping every one of them -- and **nothing in this
+    system could say it**. Every one of the five verdicts is driven here, with
+    the same two-sided assertion as the conditions.
+    """
+    path = tmp_path / "gaze.json"
+    now = [1_800_000_000.0]
+    hub, client = _hub_with_robot()
+    relay = GazeRelay(hub, session_id=SESSION, path=path, clock=lambda: now[0])
+    seen: list[str] = []
+
+    def verdict():
+        snap = relay.snapshot()
+        seen.append(snap["reaching"]["verdict"])
+        return snap
+
+    # 1. no feed at all
+    relay.poll()
+    snap = verdict()
+    assert snap["reaching"]["verdict"] == REACH_NO_FEED
+    assert snap["reaching"]["body"] is False
+    assert snap["reaching"]["last_face_delivery_age_s"] is None
+
+    # 2. a face, a client, the default `Follow(None)`: it reaches the body.
+    #    A RUN of frames and not one, because the verdict is built on the
+    #    SETTLED condition and settling takes a dwell -- 16 frames 187 ms
+    #    apart is 5.3 Hz, which is the producer's own measured rate. One frame
+    #    then a 1.5 s jump would measure a feed that had stopped.
+    document(path, ts=now[0], seq=1, frames=[{"seq": 1, "frame": target_frame()}])
+    relay.poll()
+    assert relay.feed.observed == FEED_RELAYING, "the live reading, no dwell"
+    assert relay.feed.settling is True, "and the lag is named, not hidden"
+    for seq in range(2, 18):
+        now[0] += CONDITION_DWELL_S / 8.0
+        document(path, ts=now[0], seq=seq,
+                 frames=[{"seq": seq, "frame": target_frame()}])
+        relay.poll()
+        client.queue.clear()
+    assert relay.feed.settling is False
+    snap = verdict()
+    assert snap["reaching"]["verdict"] == REACH_REACHING
+    assert snap["reaching"]["body"] is True
+    assert snap["reaching"]["why"] == REACH_WHY[REACH_REACHING]
+    assert snap["reaching"]["pair"]["open"]["passed"] >= 1
+    assert snap["reaching"]["pair"]["open"]["delivered"] >= 1
+    assert snap["reaching"]["pair"]["open"]["offered"] >= 1
+
+    # 3. SECTION 0.1, REPRODUCED: a named Follow against frames carrying no
+    #    `label`, so `frame_who` answers `track:7` and the policy passes none.
+    relay.policy = GazePolicyDriver(Follow("id:Ryan"), at=now[0])
+    for i in range(2, 12):
+        now[0] += 0.2
+        document(path, ts=now[0], seq=i, frames=[{"seq": i, "frame": target_frame()}])
+        relay.poll()
+    snap = verdict()
+    assert snap["feed"]["condition"] == FEED_RELAYING, "the FEED is healthy"
+    # THE KEY IS `policy` AND NOT `kind`. `gaze_policy.describe` writes
+    # `{"policy": kind}` -- the dataclass has `.kind`, the ROW does not -- and
+    # naming a key the writer does not write is the fault this assertion was
+    # written wrong once and corrected against the writer.
+    assert snap["policy"]["policy"] == "follow", "and the knob is on"
+    assert snap["policy"]["who"] == "id:Ryan"
+    assert snap["reaching"]["verdict"] == REACH_WITHHELD
+    assert snap["reaching"]["body"] is False
+    dropped = snap["reaching"]["pair"]["open"]["policy_dropped"]
+    passed = snap["reaching"]["pair"]["open"]["passed"]
+    assert dropped >= 10 and passed <= 1, (passed, dropped)
+    assert snap["reaching"]["pair"]["open"]["offered"] == passed + dropped
+    assert snap["reaching"]["pair"]["open"]["for_s"] > 0.0
+
+    # 4. nobody in frame: harmless, and it says so
+    relay.policy = GazePolicyDriver(at=now[0])
+    release = {"type": "gaze", "ts": "2026-09-14T11:00:00.000Z", "target": None}
+    for _ in range(3):
+        now[0] += CONDITION_DWELL_S
+        document(path, ts=now[0], seq=12, frames=[{"seq": 12, "frame": release}])
+        relay.poll()
+    snap = verdict()
+    assert snap["feed"]["condition"] == FEED_IDLE
+    assert snap["feed"]["harmless"] is True
+    assert snap["reaching"]["verdict"] == REACH_IDLE
+
+    # 5. a target, and nothing connected to the robot socket
+    hub2 = Hub()
+    relay2 = GazeRelay(hub2, session_id=SESSION, path=path, clock=lambda: now[0])
+    document(path, ts=now[0], seq=13, frames=[{"seq": 13, "frame": target_frame()}])
+    relay2.poll()
+    snap2 = relay2.snapshot()
+    seen.append(snap2["reaching"]["verdict"])
+    assert snap2["reaching"]["verdict"] == REACH_NO_CLIENT
+    assert snap2["counters"]["no_client"] >= 1
+
+    unexpected = set(seen) - set(REACH_VERDICTS)
+    missing = set(REACH_VERDICTS) - set(seen)
+    assert unexpected == set(), f"emitted and not declared: {sorted(unexpected)}"
+    assert missing == set(), f"declared and unreachable: {sorted(missing)}"
+
+
+def test_a_closed_window_is_a_step_and_carries_its_own_length(tmp_path):
+    """The step line. `closed` is the last COMPLETE window, `None` until one is.
+
+    A reader must never have to guess the length they are dividing by, which
+    is why `for_s` travels inside the window and not beside it.
+    """
+    path = tmp_path / "gaze.json"
+    now = [1_800_000_000.0]
+    hub, client = _hub_with_robot()
+    relay = GazeRelay(hub, session_id=SESSION, path=path, clock=lambda: now[0])
+    relay.poll()
+    assert relay.snapshot()["reaching"]["pair"]["closed"] is None
+
+    for i in range(1, 6):
+        now[0] += REACH_WINDOW_S / 4.0
+        document(path, ts=now[0], seq=i, frames=[{"seq": i, "frame": target_frame()}])
+        relay.poll()
+        client.queue.clear()
+    closed = relay.snapshot()["reaching"]["pair"]["closed"]
+    assert closed is not None
+    assert closed["for_s"] >= REACH_WINDOW_S
+    assert closed["passed"] >= 1 and closed["delivered"] >= 1
+    assert closed["offered"] == closed["passed"] + closed["policy_dropped"]
+    # and the window rolls in the POLL, so reading /health twice cannot move it
+    assert relay.snapshot()["reaching"]["pair"]["closed"] == closed
+
+
+# ==========================================================================
+# TASK 149 ITEM 4: the restart-shaped deletion, end to end
+# ==========================================================================
+
+
+def test_a_restart_shaped_deletion_with_nobody_in_frame_keeps_the_feed(tmp_path):
+    """THE DEFECT, REPRODUCED AND THEN NOT REPRODUCED. ITEM 4.
+
+    What systemd does on a brain stop is remove `RuntimeDirectory=hexapod` and
+    everything in it, so the deletion here is a `rmtree` of the document's
+    DIRECTORY and not an `unlink` of the file -- the writer has to put the
+    directory back, which is a different code path from writing into one that
+    exists. And it is done with **nobody in frame**, because that is the whole
+    condition: `select()` returns `None`, `release()` returns at once with
+    nothing locked, and before item 2 there was no write at all until the next
+    person walked in.
+
+    THE PRE-FIX BEHAVIOUR, which the reverse-apply red shows verbatim: the
+    document never comes back, `counters.absent` climbs for ever, the relay
+    reports `vanished`, and the policy's synthetic `explore` sweep is the only
+    thing on the socket -- the head leaves the person it was following and
+    never returns to them.
+    """
+    rig = Rig(tmp_path / "hexapod")
+    rig.relay.set_policy(Explore())            # what the relay falls back to
+    rig.acquire()
+    rig.poll()
+    rig.deliver()
+    assert rig.relay.counters.pushed >= 1
+    assert rig.relay.seen is True
+    synthetic_before = rig.relay.policy.counts.synthetic
+
+    # the person leaves, and the producer releases ONCE, on the edge
+    for _ in range(6):
+        rig.tick([])
+        rig.poll()
+    assert rig.stage.releases_sent == 1
+    assert rig.path.exists()
+
+    # ---- THE RESTART ----------------------------------------------------
+    shutil.rmtree(rig.path.parent)
+    assert not rig.path.exists()
+    absent_at_deletion = rig.relay.counters.absent
+
+    # ONE HEARTBEAT PERIOD with an EMPTY ROOM is all the recovery may take,
+    # and the rig's tick is 125 ms against a 100 ms period, so one tick is a
+    # period here. The BOUND is the period and not the tick: the writer cannot
+    # know the file is gone without writing, so recovery costs at most one.
+    assert rig.HEARTBEAT_TICKS == 1
+    rig.tick([])
+    assert rig.path.exists(), (
+        "the document must be back within one heartbeat period of the "
+        "deletion; before task 149 item 2 nothing wrote it until the next "
+        "person walked into frame")
+    assert json.loads(rig.path.read_text("utf-8"))["frames"], \
+        "the ring survives a deletion: the writer holds it in memory"
+
+    # ...and the relay reads it again, with nobody in frame, and says so
+    for _ in range(4):
+        rig.wall[0] += CONDITION_DWELL_S / 2.0
+        rig.mono[0] += CONDITION_DWELL_S / 2.0
+        rig.tick([])
+        rig.poll()
+    snap = rig.relay.snapshot()
+    assert rig.relay.counters.absent <= absent_at_deletion + 1, (
+        "at most one poll may fall in the gap between the deletion and the "
+        "tick that puts the document back")
+    assert snap["feed"]["condition"] == FEED_IDLE
+    assert snap["feed"]["harmless"] is True
+    assert snap["feed"]["why"] == FEED_WHY[FEED_IDLE]
+    assert snap["reaching"]["verdict"] == REACH_IDLE
+    assert FEED_VANISHED not in {c for c, n in snap["feed"]["entries"].items() if n}
+
+    # the synthetic sweep is still running, and that is CORRECT with nobody
+    # there -- what must not be true is that it is all there will ever be.
+    assert rig.relay.policy.counts.synthetic > synthetic_before
+
+    # ---- and the person comes back ---------------------------------------
+    # THE POLICY GOES BACK TO `Follow(None)` FIRST, AND THAT IS NOT A
+    # CONVENIENCE: `Explore` drops every face frame by design
+    # (`gaze_policy.on_frame`, outside a check-in), so with the sweep still in
+    # force the honest verdict for a returning person is `withheld` -- the feed
+    # is healthy and the knob says look at the room. The verdict itself is
+    # driven in `test_the_relay_can_say_the_knob_is_on_and_frames_are_...`;
+    # what is asserted HERE is only that the sweep really was in force, so
+    # that the switch below is a step in the test and not a hidden premise.
+    assert rig.relay.snapshot()["policy"]["policy"] == "explore"
+    rig.relay.set_policy(Follow(None))
+    rig.acquire()
+    for _ in range(4):
+        rig.wall[0] += CONDITION_DWELL_S / 2.0
+        rig.mono[0] += CONDITION_DWELL_S / 2.0
+        rig.tick([face(x=1200.0)])
+        rig.poll()
+        # DRAINED, because `delivered` is the hub ACCEPTING the frame and a
+        # full client queue is a `dropped` -- "pushed is not delivered" is the
+        # distinction `reaching` is built on, and a rig that never drains
+        # would measure its own queue depth instead.
+        rig.drain()
+    back = rig.relay.snapshot()
+    assert back["feed"]["condition"] == FEED_RELAYING
+    assert back["reaching"]["verdict"] == REACH_REACHING
+    assert back["reaching"]["body"] is True
+
+
+def test_the_document_survives_a_deletion_with_no_face_for_a_full_horizon(tmp_path):
+    """The same event, judged on the quantity the relay judges: STALENESS.
+
+    Item 2's period is pinned against the tightest horizon the relay can
+    apply, so a document kept alive only by heartbeats must never read `stale`
+    -- not once, over a window many horizons long, with nobody in frame the
+    whole time. `counters.stale` is the instrument and ZERO is the claim.
+    """
+    rig = Rig(tmp_path / "hexapod")
+    rig.acquire()
+    rig.poll()
+    for _ in range(4):
+        rig.tick([])
+        rig.poll()
+    shutil.rmtree(rig.path.parent)
+
+    horizons = 0
+    polls = 0
+    # ten ticks per heartbeat period, so the poll rate is above the heartbeat
+    # rate exactly as it is in the deployed pair, and the window spans many
+    # horizons rather than one.
+    dt = pgaze.HEARTBEAT_PERIOD_S / 10.0
+    for i in range(500):
+        rig.tick([], dt=dt)
+        rig.poll()
+        polls += 1
+        horizons = (i * dt) / (DEFAULT_TARGET_TTL_MS / 1000.0)
+    assert horizons > 10, horizons
+    assert polls == 500
+    assert rig.relay.counters.stale == 0, (
+        "a heartbeating document must never read stale; "
+        f"horizon {rig.relay.horizon_ms} ms, period "
+        f"{pgaze.HEARTBEAT_PERIOD_MS} ms")
+    # THE RECOVERY BOUND IS ONE HEARTBEAT PERIOD, which at this 10 ms tick is
+    # ten polls, and it is asserted as a bound rather than as zero: the writer
+    # cannot know the file was deleted without writing, so the gap is real and
+    # its size is the thing worth pinning. 10 ms ticks are a tenth of the
+    # deployed tick, so this is the worst case rather than the live one.
+    gap = int(round(pgaze.HEARTBEAT_PERIOD_S / dt))
+    assert rig.relay.counters.absent <= gap, (rig.relay.counters.absent, gap)
+    # THE DENOMINATOR IS THE RELAY'S OWN POLL COUNT and not this loop's: the
+    # five polls before the window also read a document, and subtracting a
+    # loop variable from a lifetime counter is the arithmetic that makes a
+    # census miss five.
+    assert rig.relay.counters.documents == \
+        rig.relay.counters.polls - rig.relay.counters.absent
+    assert rig.stage.heartbeats >= 30
+    assert rig.relay.feed.condition == FEED_IDLE

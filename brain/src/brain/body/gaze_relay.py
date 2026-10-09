@@ -195,6 +195,13 @@ Frame = dict[str, Any]
 PATH_ENV = "PERCEPTION_GAZE_PATH"
 GAZE_FILENAME = "gaze.json"
 
+#: `perception.sev.PERCEPTION_RUNTIME_SUBDIR`, transcribed because the brain
+#: cannot import perception (two packages, two venvs) and held equal to it by
+#: `tests/rules/test_body_gaze_relay.py`, where both packages import. It is the
+#: fifth number this file copies and the test that pins the other four went red
+#: the minute one of them drifted, which is the only reason copying is allowed.
+PRODUCER_RUNTIME_SUBDIR = "hexapod-perception"
+
 #: `BRAIN_GAZE_RELAY=0` builds no relay at all, and `/health.body.gaze_relay`
 #: then reads `null` -- "this brain does not relay gaze" -- rather than a
 #: live-looking object whose counters never move, which is the distinction
@@ -263,6 +270,155 @@ MAX_HORIZON_MS = 1500
 #: against the frozen schema's own pattern by the test file rather than trusted.
 TS_PATTERN = r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$"
 _TS_RE = re.compile(TS_PATTERN)
+
+# =========================================================================
+# TASK 149 ITEM 3: WHICH SILENCE THIS RELAY IS IN
+# =========================================================================
+#
+# `absent` was ambiguous across four conditions that need four different
+# responses, and the finding's table is the specification for this block:
+#
+#   | what is true                             | what it reported |
+#   |------------------------------------------|------------------|
+#   | no face is in frame (correct, harmless)  | absent           |
+#   | perception is dead                       | absent           |
+#   | `PERCEPTION_GAZE_PATH` is wrong          | absent           |
+#   | the brain's own restart just deleted it  | absent           |
+#
+# And it was silent by construction: the `absent` branch logged only on the
+# present->absent TRANSITION, so a feed that had published nothing for twelve
+# minutes produced no line at any level. That is the fail-open-below-ERROR
+# class -- a degradation whose only symptom is an absence -- expressed in a
+# FILE rather than a log line, which is why a log-level census could not find
+# it and why these names exist.
+#
+# ITEMS 1 AND 2 CHANGE WHAT THE WORDS CAN MEAN, which is the point of doing
+# all three in one pass: with the document out of this unit's
+# `RuntimeDirectory` the fourth row cannot be caused by this brain any more,
+# and with the producer heartbeating, an absent document means the writer is
+# not running and a stale one means the writer stopped.
+
+#: The document is fresh and its newest frame commands a target or a hold.
+#: NOT a silence; it is here so the vocabulary is total and so the set below
+#: can be asserted exactly rather than nearly.
+FEED_RELAYING = "relaying"
+#: Fresh, and commanding nothing: **nobody is in frame.** The harmless one,
+#: and it must read as harmless -- the brief's words - rather than as a
+#: refusal. Before item 2 this condition had no distinct appearance at all.
+FEED_IDLE = "idle"
+#: The document is there and is not being rewritten. After item 2 the producer
+#: rewrites it every `HEARTBEAT_PERIOD_MS`, so this is the writer having
+#: stopped: perception dead, wedged, or its tick loop starved.
+FEED_STALE = "stale"
+#: Absent, and never once read since this brain started. Two causes share this
+#: name and `path_source` on `/health` is what separates them: perception has
+#: not written yet (it is down, or starting), or the two sides resolved
+#: different paths. The second is what item 1 makes structurally hard and the
+#: equality test makes loud.
+FEED_UNARMED = "unarmed"
+#: Absent, and it WAS being read. Something deleted it under a running brain.
+#: This is the row the `RuntimeDirectory` deletion would have written, and
+#: after item 1 this brain's own stop can no longer cause it.
+FEED_VANISHED = "vanished"
+#: Unreadable or malformed. Not a silence -- both already log at WARNING or
+#: ERROR -- and named so that every poll outcome has exactly one condition
+#: and `entries` below is a true denominator.
+FEED_FAULTED = "faulted"
+
+#: THE VOCABULARY, AS A SET, SO IT CAN BE ASSERTED EXACTLY IN BOTH
+#: DIRECTIONS. `tools/pytest_clock_shift.py:189-190`'s shape, which is the
+#: strongest pin in this repo: it computes `unexpected = seen - DECLARED` AND
+#: `missing = DECLARED - seen`, so a name this relay can emit and has not
+#: declared goes red, and **so does a name declared here that no path can
+#: reach any more.** A vocabulary that can only be added to is a vocabulary
+#: with dead words in it, and a dead word on `/health` is read as a live one.
+FEED_CONDITIONS: frozenset[str] = frozenset({
+    FEED_RELAYING, FEED_IDLE, FEED_STALE, FEED_UNARMED, FEED_VANISHED,
+    FEED_FAULTED,
+})
+
+#: The four the finding's table names: the conditions whose ONLY symptom is
+#: that nothing is happening. `FEED_FAULTED` is excluded because it is loud
+#: and `FEED_RELAYING` because it is not a silence.
+FEED_SILENCES: frozenset[str] = frozenset({
+    FEED_IDLE, FEED_STALE, FEED_UNARMED, FEED_VANISHED,
+})
+
+#: Which ones are FINE. `idle` is the harmless case and reads as such on
+#: `/health` under its own key, rather than a reader having to know that one
+#: of six words is the good one.
+FEED_HARMLESS: frozenset[str] = frozenset({FEED_RELAYING, FEED_IDLE})
+
+#: One sentence each, ON THE SURFACE and not only in this file, because the
+#: reader of `/health` is a person at 3 a.m. and `"condition": "unarmed"` on
+#: its own is a word to go and grep for.
+FEED_WHY: dict[str, str] = {
+    FEED_RELAYING: "a target or hold is being relayed to the body",
+    FEED_IDLE: "the feed is alive and nobody is in frame -- the harmless case",
+    FEED_STALE: "the document is not being rewritten: perception stopped",
+    FEED_UNARMED: "no document has ever been read here: perception has not "
+                  "written, or the two sides resolved different paths",
+    FEED_VANISHED: "the document was being read and has been deleted",
+    FEED_FAULTED: "the document is there and will not parse",
+}
+
+#: What a transition is logged AT. `idle` and `relaying` are INFO because they
+#: are the feed working; the other four are WARNING because each is a reason
+#: the head is not following anybody. Asserted to cover `FEED_CONDITIONS`
+#: exactly, so a new condition cannot arrive without a level.
+FEED_LEVELS: dict[str, int] = {
+    FEED_RELAYING: logging.INFO,
+    FEED_IDLE: logging.INFO,
+    FEED_STALE: logging.WARNING,
+    FEED_UNARMED: logging.WARNING,
+    FEED_VANISHED: logging.WARNING,
+    FEED_FAULTED: logging.WARNING,
+}
+
+#: HOW LONG A CONDITION MUST HOLD BEFORE IT IS REPORTED, and it is the reason
+#: one row per transition is affordable at a 30 Hz poll. `MAX_HORIZON_MS` is
+#: the longest window any reading here is judged against, so a condition that
+#: does not outlive its own judging window is not a condition, it is a flap.
+#: Without this, a document flapping fresh/stale would write 30 rows a second
+#: -- `presence.py`'s unthrottled camera fault, whose own note is that it
+#: "grew stderr.log to 624 MB". With it the worst case is one row per 1.5 s
+#: and the flaps themselves are COUNTED (`flaps`) rather than logged, which is
+#: the readable form of the same fact.
+#:
+#: The FIRST reading is reported immediately and not after a dwell: a brain
+#: whose `/health` says `null` for the first 1.5 s has an instrument that is
+#: blind exactly when somebody is looking at it after a restart.
+CONDITION_DWELL_S = MAX_HORIZON_MS / 1000.0
+
+#: THE COUNTER-PAIR WINDOW (item 3's second half). Ten seconds is about 55
+#: target frames at the producer's measured 5.531 Hz -- pinned to that
+#: measurement by `test_the_reach_window_holds_a_real_denominator`, which
+#: multiplies the two -- so a zero in a closed window is a zero and not an
+#: empty window. **This is the whole lesson of the finding's section 0.1:**
+#: `policy: follow` with `passed` frozen at 22 and `dropped` climbing to 8,429
+#: was what "working" looked like from outside for days, because the policy's
+#: name was published and the pair was not.
+REACH_WINDOW_S = 10.0
+
+#: What the pair ADDS UP TO, in words, so that the reading is on the surface
+#: and not in a reader's head. Five values, and the same two-sided assertion
+#: as the conditions: every one of them is reached by a test and none of them
+#: is unreachable.
+REACH_REACHING = "reaching"
+REACH_WITHHELD = "withheld"
+REACH_IDLE = "idle"
+REACH_NO_CLIENT = "no_client"
+REACH_NO_FEED = "no_feed"
+
+REACH_WHY: dict[str, str] = {
+    REACH_REACHING: "the knob is on AND frames are reaching the body",
+    REACH_WITHHELD: "frames are arriving and the POLICY is dropping them: "
+                    "the head will not follow anybody",
+    REACH_IDLE: "nobody is in frame, so there is nothing to reach the body",
+    REACH_NO_CLIENT: "frames are being pushed and no robot is connected",
+    REACH_NO_FEED: "there is no usable document -- see feed.condition",
+}
+REACH_VERDICTS: frozenset[str] = frozenset(REACH_WHY)
 
 #: The one frame type this relay will put on a robot socket. It is a whitelist
 #: of one, and it is a boundary and not a formality: anything that can write
@@ -461,30 +617,215 @@ class ConversationHold:
 
 
 def default_gaze_path() -> pathlib.Path:
-    """`$XDG_RUNTIME_DIR/hexapod/gaze.json`, else under the state directory.
+    """`$XDG_RUNTIME_DIR/hexapod-perception/gaze.json`, else the state dir.
 
-    The same two-branch default `perception.faces_feed.default_faces_path` and
-    `console.api.default_faces_path` both compute, duplicated in six lines for
-    the third time and for the same stated reason: the brain's venv is the one
-    `brain.service` runs from and `perception` is not in it.
+    **TASK 149 ITEM 1. IT USED TO BE `.../hexapod/gaze.json` AND THAT
+    DIRECTORY IS THIS UNIT'S OWN `RuntimeDirectory`.** `deploy/brain.service`
+    line 234 declares `RuntimeDirectory=hexapod` and says nothing about
+    `RuntimeDirectoryPreserve`, which takes systemd's default of `no` --
+    `systemctl --user show brain.service` confirms both on the running unit --
+    so **this brain's every stop deleted the gaze document.** `faces.json`
+    survives that because its writer is periodic and an absent one truthfully
+    means "perception has not published yet"; the gaze document met neither
+    condition, because its writer was edge-driven and wrote only on a `send()`.
+    With nobody in frame at the moment of a restart there was no document again
+    until the next person walked in, this relay ran a synthetic `explore` sweep
+    in the meantime, and nothing anywhere logged above DEBUG. Measured
+    2026-10-09: restart at 15:37:50Z, still absent twelve minutes later.
 
-    Unlike the producer, this side HAS a default, and the asymmetry is the
-    point. The producer refuses a default because a writer with no reader is
-    the fault; a reader with no writer is cheap, counted, and is what makes
-    `PERCEPTION_GAZE_PATH=/run/user/1000/hexapod/gaze.json` on the perception
-    side the ONLY step needed to arm the feed. The default here is that exact
-    path, which is the path `deploy/perception.env.example` carries commented
-    out, so the two sides meet with no second env edit to forget.
+    So the document is in PERCEPTION's directory now, and the two branches are
+    still the two every other Hexapod document computes
+    (`perception.faces_feed.default_faces_path`, `console.api`), duplicated for
+    the stated reason: `brain.service` runs the brain's venv and `perception`
+    is not in it.
+
+    **BOTH SIDES NOW HAVE THIS DEFAULT AND THAT IS THE OTHER HALF OF THE
+    ITEM.** The producer used to refuse a default -- "a writer with no reader
+    is the fault" -- which was true until task 38 Part E landed this relay.
+    With a default on one side only, the writer went where the env said and the
+    reader went where its code said, and nothing compared them: a mismatch is
+    the same outage as the deletion in a new costume, silent for the same
+    reason. `perception.gaze.default_gaze_path` computes this same path by the
+    same rule and `test_the_producer_and_the_consumer_resolve_the_same_path`
+    asserts the two RESOLVED paths are EQUAL, which is a thing two separately
+    plausible halves cannot pass.
     """
     runtime = os.environ.get("XDG_RUNTIME_DIR")
     if runtime:
-        return pathlib.Path(runtime) / "hexapod" / GAZE_FILENAME
+        return pathlib.Path(runtime) / PRODUCER_RUNTIME_SUBDIR / GAZE_FILENAME
     return pathlib.Path("~/.local/state/hexapod/" + GAZE_FILENAME).expanduser()
 
 
 def gaze_path_from_env(env: Any = None) -> pathlib.Path:
     e = os.environ if env is None else env
     return pathlib.Path(e.get(PATH_ENV) or default_gaze_path())
+
+
+def commanding(frame: Any) -> bool:
+    """True when this frame leaves the body with something to point at.
+
+    A TARGET or a HOLD commands; a release (`target: null`), a hold release
+    (`hold: null`) and anything unrecognised do not. It is read off the NEWEST
+    frame in a fresh document to tell `relaying` from `idle`, which is the
+    only place in this file that asks "is somebody in frame" of a document
+    rather than of a counter -- and it asks the DOCUMENT rather than inferring
+    it from this relay's own push history, because a synthetic explore target
+    this relay made itself must never read as a face.
+    """
+    if not isinstance(frame, dict):
+        return False
+    return isinstance(frame.get("target"), dict) or isinstance(frame.get("hold"), dict)
+
+
+class FeedCondition:
+    """Which silence the feed is in, settled, counted, and one row per change.
+
+    TASK 149 ITEM 3. `observe` is called once per poll with the condition this
+    poll saw; it returns True exactly when the REPORTED condition changed and a
+    row is owed. The dwell (`CONDITION_DWELL_S`) is what makes one row per
+    transition affordable at 30 Hz, and `flaps` is where a candidate that did
+    not outlive it goes -- a number, which is the readable form of the thing a
+    log line would otherwise say thirty times a second.
+
+    Nothing here is reset, and `entries` carries EVERY declared condition with
+    a zero, not only the ones that have happened: a key that appears when a
+    thing first happens cannot be read as a denominator, and the question a
+    reader has is "how many times has it been stale", to which a missing key
+    and a zero are different answers.
+    """
+
+    def __init__(self, *, dwell_s: float = CONDITION_DWELL_S) -> None:
+        self.dwell_s = float(dwell_s)
+        self.condition: str | None = None
+        self.detail: str = ""
+        self.since: float | None = None
+        self.transitions = 0
+        self.flaps = 0
+        self.entries: dict[str, int] = {name: 0 for name in sorted(FEED_CONDITIONS)}
+        self._candidate: str | None = None
+        self._candidate_since: float | None = None
+        #: THE LAST INSTANTANEOUS READING, published beside the settled one so
+        #: the dwell's lag is NAMED rather than hidden. `condition` is what has
+        #: held for `dwell_s` and is what rows and verdicts are built on;
+        #: `observed` is what the last poll actually saw. When they differ, the
+        #: feed is mid-change or flapping, and `flaps` says which.
+        self.observed: str | None = None
+
+    @property
+    def settling(self) -> bool:
+        """True exactly while the live reading and the settled one differ.
+
+        The dwell's lag, as a field rather than as something a reader has to
+        know about. `False` with `observed` None means nothing has been
+        observed at all, which is why it is written as a comparison and not as
+        `observed != condition` alone.
+        """
+        return self.observed is not None and self.observed != self.condition
+
+    def observe(self, condition: str, detail: str, at: float) -> bool:
+        """True when a row is owed. See the class docstring for the dwell."""
+        self.observed = condition
+        if condition == self.condition:
+            if self._candidate is not None:
+                # It tried to change and came back inside the dwell. THIS is
+                # the flap, and counting it here rather than logging it is the
+                # whole reason the row rate is bounded.
+                self.flaps += 1
+                self._candidate = None
+            self.detail = detail
+            return False
+        if self.condition is None:
+            return self._enter(condition, detail, at)
+        if self._candidate != condition:
+            if self._candidate is not None:
+                self.flaps += 1
+            self._candidate = condition
+            self._candidate_since = at
+            return False
+        if at - float(self._candidate_since or at) < self.dwell_s:
+            return False
+        return self._enter(condition, detail, at)
+
+    def _enter(self, condition: str, detail: str, at: float) -> bool:
+        self.condition = condition
+        self.detail = detail
+        self.since = at
+        self.transitions += 1
+        self.entries[condition] = self.entries.get(condition, 0) + 1
+        self._candidate = None
+        self._candidate_since = None
+        return True
+
+    def snapshot(self, at: float) -> dict[str, Any]:
+        return {
+            "condition": self.condition,
+            "observed": self.observed,
+            "settling": self.settling,
+            #: The sentence, on the surface. `null` until the first poll, which
+            #: is honest: a brain that has not polled yet is not in any
+            #: condition and must not claim one.
+            "why": FEED_WHY.get(self.condition or "", None),
+            "harmless": (None if self.condition is None
+                         else self.condition in FEED_HARMLESS),
+            "detail": self.detail or None,
+            "for_s": (None if self.since is None
+                      else round(max(0.0, at - self.since), 3)),
+            "transitions": self.transitions,
+            "flaps": self.flaps,
+            "dwell_s": round(self.dwell_s, 3),
+            "entries": dict(self.entries),
+        }
+
+
+class ReachWindow:
+    """`passed` against `dropped` over a bounded window, with its denominator.
+
+    TASK 149 ITEM 3's second half, and the finding's section 0.1 is the
+    specification: a policy NAME published without the pair is actively
+    misleading, because `policy: follow` with `passed` frozen at 22 and
+    `dropped` climbing to 8,429 is exactly what a working feed looked like
+    from outside. Lifetime counters cannot say it either -- 22 against 8,429
+    reads the same whether it happened in the last minute or last Tuesday.
+
+    So: the deltas since this window opened (`open`, carrying its own `for_s`,
+    so a reader never divides by a window length they had to guess) and the
+    last COMPLETE one (`closed`, `None` until the first closes). Successive
+    `closed` windows are the step line. `offered` travels with both and is the
+    DENOMINATOR -- `passed + policy_dropped`, the frames the policy was
+    actually asked about -- because a zero refusal count against zero offers
+    is an idle window and says nothing at all.
+    """
+
+    #: The counters this window is taken over. Named as data so the snapshot,
+    #: the delta and the test all walk one list.
+    FIELDS = ("passed", "policy_dropped", "delivered", "dropped", "no_client")
+
+    def __init__(self, *, window_s: float = REACH_WINDOW_S) -> None:
+        self.window_s = float(window_s)
+        self.started: float | None = None
+        self._base: dict[str, int] = {}
+        self.closed: dict[str, Any] | None = None
+
+    def tick(self, at: float, counts: dict[str, int]) -> None:
+        """Roll the window when it is full. Called from `poll`, never a reader."""
+        if self.started is None:
+            self.started, self._base = at, dict(counts)
+            return
+        if at - self.started >= self.window_s:
+            self.closed = self._delta(at, counts)
+            self.started, self._base = at, dict(counts)
+
+    def _delta(self, at: float, counts: dict[str, int]) -> dict[str, Any]:
+        out: dict[str, Any] = {
+            f: int(counts.get(f, 0)) - int(self._base.get(f, 0)) for f in self.FIELDS}
+        out["offered"] = out["passed"] + out["policy_dropped"]
+        out["for_s"] = round(max(0.0, at - float(self.started or at)), 3)
+        return out
+
+    def snapshot(self, at: float, counts: dict[str, int]) -> dict[str, Any]:
+        return {"window_s": self.window_s,
+                "open": self._delta(at, counts),
+                "closed": self.closed}
 
 
 class DocumentError(Exception):
@@ -730,6 +1071,13 @@ class GazeRelay:
         self.hub = hub
         self.session_id = session_id
         self.path = pathlib.Path(path) if path is not None else gaze_path_from_env()
+        #: WHERE THE PATH CAME FROM, on `/health`. It is what separates the two
+        #: causes that share the name `unarmed`: with `default` the producer has
+        #: simply not written yet, and with `given` somebody has overridden
+        #: `PERCEPTION_GAZE_PATH` on this side and the producer may be writing
+        #: somewhere else. In production `brain/app.py` passes `cfg.gaze_path`,
+        #: which is that env or `None`, so `given` IS the override.
+        self.path_source = "given" if path is not None else "default"
         self.poll_period_s = float(poll_period_s)
         self.max_frames_per_poll = int(max_frames_per_poll)
         self._clock = clock
@@ -746,6 +1094,17 @@ class GazeRelay:
         #: push older than the target TTL, and a synthetic explore target the
         #: relay made itself must not read as a face.
         self.last_face_push_at: float | None = None
+        #: TASK 149 ITEM 3: PUSHED is not DELIVERED, and the difference is the
+        #: whole of "are frames reaching the body". `_push` hands the hub a
+        #: frame and the hub answers how many client queues took it; a push
+        #: that nobody took is `no_client`, which 4.10.5 says is not a fault
+        #: and which must not read as a delivery either. These three are
+        #: instants and not flags, so every reading off them is a live sample
+        #: with an age beside it -- `last_error` sat at "2166 ms" across
+        #: samples minutes apart once, and a sticky field is not a sample.
+        self.last_delivered_at: float | None = None
+        self.last_face_delivered_at: float | None = None
+        self.last_no_client_at: float | None = None
         #: Social autonomy A1: what the relay does with each frame. With the
         #: default `Follow(None)` every frame passes exactly as before this
         #: existed and no synthetic frame is ever made, so a brain with
@@ -769,6 +1128,10 @@ class GazeRelay:
         #: answer different questions and one overwriting the other would make
         #: a stale-document window read as a held head.
         self.last_hold_refusal: str | None = None
+        #: TASK 149 ITEM 3. Which silence, settled and counted, and the pair
+        #: over a bounded window with its denominator.
+        self.feed = FeedCondition()
+        self.reach = ReachWindow()
 
     # ---- the document ------------------------------------------------
 
@@ -855,6 +1218,10 @@ class GazeRelay:
         if synthetic is not None and not self._refuse(synthetic):
             self._push(synthetic, at)
             pushed += 1
+        # TASK 149 ITEM 3: the window rolls in the POLL and is only read in
+        # `snapshot`. A window that rolled when a reader looked at it would be
+        # a window whose length depended on how often `/health` was curled.
+        self.reach.tick(at, self._reach_counts())
         return pushed
 
     def set_policy(self, policy: Policy, *, now: float | None = None) -> bool:
@@ -939,6 +1306,86 @@ class GazeRelay:
         del now                          # kept for symmetry with `hold_head`
         self.hold.release()
 
+    # ---- item 3: which silence, and whether it is reaching the body ----
+
+    def _reach_counts(self) -> dict[str, int]:
+        """The five counters the window is taken over, from their two owners.
+
+        `passed` and `policy_dropped` are the POLICY's decision; `delivered`,
+        `dropped` and `no_client` are the socket's. They are gathered here
+        rather than read in two places, because the reading that matters is the
+        pair -- "the knob is on AND frames are reaching the body" -- and a
+        reader who has to fetch the two halves from two surfaces is the reader
+        section 0.1 describes.
+        """
+        counts = getattr(self.policy, "counts", None)
+        return {
+            "passed": int(getattr(counts, "passed", 0) or 0),
+            "policy_dropped": self.counters.policy_dropped,
+            "delivered": self.counters.delivered,
+            "dropped": self.counters.dropped,
+            "no_client": self.counters.no_client,
+        }
+
+    def _note_condition(self, condition: str, detail: str, at: float) -> None:
+        """Settle the condition and write the row if it changed. Never raises.
+
+        ONE row per transition, at `FEED_LEVELS`'s level for the condition
+        entered, and NOT through `_log_once`: `_log_once` is keyed on a reason
+        and fires once per brain lifetime, which is exactly the behaviour that
+        made twelve minutes of silence produce no line. A transition is a rare
+        event by construction (`CONDITION_DWELL_S`) and each one is worth a
+        line every time it happens.
+        """
+        if not self.feed.observe(condition, detail, at):
+            return
+        counts = self._reach_counts()
+        log.log(FEED_LEVELS.get(condition, logging.WARNING),
+                "gaze feed: %s -- %s (%s). policy %s, passed %d / dropped %d, "
+                "delivered %d / queue-dropped %d / no-client %d, "
+                "%d transition(s), %d flap(s) not logged",
+                condition, FEED_WHY.get(condition, "?"), detail or self.path,
+                getattr(getattr(self.policy, "policy", None), "kind", "?"),
+                counts["passed"], counts["policy_dropped"], counts["delivered"],
+                counts["dropped"], counts["no_client"],
+                self.feed.transitions, self.feed.flaps)
+
+    def _reach_verdict(self, at: float) -> tuple[str, bool]:
+        """What the pair adds up to, and whether a face is reaching the body.
+
+        `reaching` is a LIVE sample and not a latch: a perception face target
+        DELIVERED to at least one robot client within `horizon_ms`, which is
+        the window the producer itself declared that measurement good for and
+        the window the body holds it over. Synthetic explore targets are
+        excluded by construction -- `_poll_document` is the only writer of
+        `last_face_delivered_at` and it writes it only for a frame that came
+        out of the document.
+
+        THE READING THIS EXISTS FOR is `relaying` with `reaching` False, which
+        is section 0.1 exactly: frames arriving, the knob on, and the policy
+        dropping every one of them. Nothing in this system could say it.
+
+        IT IS BUILT ON THE **SETTLED** CONDITION and so it lags a change by at
+        most `CONDITION_DWELL_S`. One source of truth rather than two is worth
+        1.5 s on a surface whose reader is a person, and the lag is not hidden:
+        `feed.observed` carries the instantaneous reading and `feed.settling`
+        is true exactly while the two differ.
+        """
+        age_ms = (None if self.last_face_delivered_at is None
+                  else (at - self.last_face_delivered_at) * 1000.0)
+        reaching = age_ms is not None and age_ms <= self.horizon_ms
+        condition = self.feed.condition
+        if condition is None or condition not in FEED_HARMLESS:
+            return REACH_NO_FEED, reaching
+        if condition == FEED_IDLE:
+            return REACH_IDLE, reaching
+        if reaching:
+            return REACH_REACHING, True
+        if self.last_no_client_at is not None and \
+                (at - self.last_no_client_at) * 1000.0 <= self.horizon_ms:
+            return REACH_NO_CLIENT, False
+        return REACH_WITHHELD, False
+
     def _poll_document(self, at: float) -> int:
         """The document half of a poll: read, refuse or relay, advance."""
         try:
@@ -946,6 +1393,17 @@ class GazeRelay:
         except DocumentError as exc:
             setattr(self.counters, exc.reason, getattr(self.counters, exc.reason) + 1)
             self.last_refusal = exc.reason
+            # TASK 149 ITEM 3. `seen` is what separates the two absences and it
+            # is sticky by design: a document this brain has read once and can
+            # no longer find was DELETED, which is a different fault from one
+            # that was never there.
+            if exc.reason == "absent":
+                condition = FEED_VANISHED if self.seen else FEED_UNARMED
+            elif exc.reason == "stale":
+                condition = FEED_STALE
+            else:
+                condition = FEED_FAULTED
+            self._note_condition(condition, exc.detail, at)
             if exc.reason != "absent":
                 self.last_error = str(exc)
                 self._log_once(f"document:{exc.reason}", logging.WARNING,
@@ -965,6 +1423,7 @@ class GazeRelay:
         except Exception as exc:  # noqa: BLE001 - a poll never takes the loop down
             self.counters.unreadable += 1
             self.last_error = f"{type(exc).__name__}: {exc}"
+            self._note_condition(FEED_FAULTED, f"{type(exc).__name__}: {exc}", at)
             self._log_once("document:exception", logging.ERROR,
                            "gaze relay: reading %s raised", self.path)
             return 0
@@ -981,6 +1440,15 @@ class GazeRelay:
 
         doc_seq = int(document["seq"])
         frames: list[dict[str, Any]] = list(document["frames"])
+        # TASK 149 ITEM 3, AND IT IS READ OFF THE DOCUMENT'S NEWEST FRAME. A
+        # fresh document whose newest frame commands nothing is "nobody is in
+        # frame" -- the harmless case, which before item 2 had no appearance of
+        # its own at all because there was no document to look at. No frames at
+        # all is the same answer: a producer that has started and seen nobody.
+        self._note_condition(
+            FEED_RELAYING if (frames and commanding(frames[-1].get("frame")))
+            else FEED_IDLE,
+            f"seq {doc_seq}, {len(frames)} frame(s) held", at)
         if not frames:
             self.counters.unchanged += 1
             return 0
@@ -1060,9 +1528,15 @@ class GazeRelay:
             if frame is None:
                 self.counters.policy_dropped += 1
                 continue
-            self._push(frame, at)
+            queued = self._push(frame, at)
             if isinstance(frame.get("target"), dict):
                 self.last_face_push_at = at
+                if queued:
+                    # THE ONLY WRITER of this instant, and it is inside the
+                    # document branch on purpose: a synthetic explore target
+                    # the relay made itself must never read as a face reaching
+                    # the body. Same rule `last_face_push_at` already states.
+                    self.last_face_delivered_at = at
             pushed += 1
         # The cursor advances past everything in this document, refusals
         # included: a frame this relay refused must never be retried on the
@@ -1070,19 +1544,26 @@ class GazeRelay:
         self.cursor = max(self.cursor, doc_seq)
         return pushed
 
-    def _push(self, frame: Frame, at: float) -> None:
+    def _push(self, frame: Frame, at: float) -> int:
+        """Hand one frame to the hub. Returns the number of client queues that
+        took it, which is the only thing that makes `delivered` a reading --
+        see `_reach_verdict`: pushed is not delivered."""
         queued, dropped = self.hub.broadcast_robot(self.session_id, frame)
         self.counters.pushed += 1
         self.counters.delivered += queued
         self.counters.dropped += dropped
         self.last_push_at = at
+        if queued:
+            self.last_delivered_at = at
         if queued == 0 and dropped == 0:
             self.counters.no_client += 1
+            self.last_no_client_at = at
         elif dropped:
             self._log_once("dropped", logging.WARNING,
                            "gaze relay: a robot queue is full; gaze frames "
                            "are being dropped (they are lossy by "
                            "declaration and no run is aborted for one)")
+        return queued
 
     def _join_at_newest(self, doc_seq: int, held: int, why: str) -> None:
         """Take the newest frame and count the backlog behind it as skipped.
@@ -1186,8 +1667,10 @@ class GazeRelay:
         dependency and is not installed here.
         """
         at = self._clock() if now is None else float(now)
+        verdict, reaching = self._reach_verdict(at)
         return {
             "path": str(self.path),
+            "path_source": self.path_source,
             "running": self._task is not None and not self._task.done(),
             "poll_hz": round(1.0 / self.poll_period_s, 3),
             "max_per_poll": self.max_frames_per_poll,
@@ -1201,6 +1684,27 @@ class GazeRelay:
             "last_refusal": self.last_refusal,
             "last_error": self.last_error,
             "counters": self.counters.as_dict(),
+            #: TASK 149 ITEM 3, THE FIRST HALF: which of the six conditions
+            #: this feed is in, in a word and in a sentence, with every
+            #: condition's entry count as the denominator.
+            "feed": self.feed.snapshot(at),
+            #: AND THE SECOND HALF: what the counter pair adds up to. `verdict`
+            #: is derived from the fields printed beside it and cannot
+            #: contradict them -- the numbers are the reading and this is the
+            #: label on it, never the other way round.
+            "reaching": {
+                "verdict": verdict,
+                "why": REACH_WHY[verdict],
+                "body": reaching,
+                "window_ms": self.horizon_ms,
+                "last_delivery_age_s": (
+                    None if self.last_delivered_at is None
+                    else round(max(0.0, at - self.last_delivered_at), 3)),
+                "last_face_delivery_age_s": (
+                    None if self.last_face_delivered_at is None
+                    else round(max(0.0, at - self.last_face_delivered_at), 3)),
+                "pair": self.reach.snapshot(at, self._reach_counts()),
+            },
             "policy": self.policy.snapshot(at=at),
             #: TASK 146 ITEM 1. `hold.snapshot` carries NO PERSON KEY -- the
             #: hold's `who` is held only to tell one episode from the next, and
@@ -1213,9 +1717,21 @@ class GazeRelay:
 
 
 __all__ = [
+    "CONDITION_DWELL_S",
     "DEFAULT_TARGET_TTL_MS",
     "DOCUMENT_FIELDS",
     "ENABLED_ENV",
+    "FEED_CONDITIONS",
+    "FEED_FAULTED",
+    "FEED_HARMLESS",
+    "FEED_IDLE",
+    "FEED_LEVELS",
+    "FEED_RELAYING",
+    "FEED_SILENCES",
+    "FEED_STALE",
+    "FEED_UNARMED",
+    "FEED_VANISHED",
+    "FEED_WHY",
     "GAZE_FILENAME",
     "HOLD_BUDGETED",
     "HOLD_GLANCE_BUDGET",
@@ -1229,13 +1745,25 @@ __all__ = [
     "POLL_HZ",
     "POLL_PERIOD_S",
     "PRODUCER_MAX_PULL_HZ",
+    "PRODUCER_RUNTIME_SUBDIR",
+    "REACH_IDLE",
+    "REACH_NO_CLIENT",
+    "REACH_NO_FEED",
+    "REACH_REACHING",
+    "REACH_VERDICTS",
+    "REACH_WHY",
+    "REACH_WINDOW_S",
+    "REACH_WITHHELD",
     "RELAYED_TYPE",
     "TS_PATTERN",
     "ConversationHold",
     "DocumentError",
+    "FeedCondition",
     "GazeRelay",
+    "ReachWindow",
     "RelayCounters",
     "check_gaze_frame",
+    "commanding",
     "default_gaze_path",
     "gaze_path_from_env",
     "target_ttl_ms",

@@ -560,6 +560,20 @@ class GazeJournal:
             self.errors += 1
         return bool(self.inner.send(frame))
 
+    def heartbeat(self) -> bool:
+        """Forwarded to the inner sink and DELIBERATELY NOT JOURNALLED.
+
+        TASK 149 ITEM 2. A heartbeat is a statement about the FILE, not a
+        frame: it carries no measurement and the body never sees it. A line
+        per heartbeat would add `HEARTBEAT_HZ` lines a second of nothing to an
+        already unbounded append, and -- worse -- E.3 pairs this journal's
+        lines against the store's rows to measure a round trip, so lines with
+        no frame in them would become a population of zero-latency pairs that
+        the pairing cannot tell from real ones.
+        """
+        beat = getattr(self.inner, "heartbeat", None)
+        return bool(beat()) if callable(beat) else False
+
     def describe(self) -> dict[str, Any]:
         inner = getattr(self.inner, "describe", None)
         return {

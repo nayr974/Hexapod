@@ -83,6 +83,19 @@
 # rewritten every tick and an absent one truthfully means "perception has not
 # published yet". `faces_feed.default_faces_path`'s docstring now carries the two
 # conditions a file must meet to live there.
+#
+# AND `gaze.json` MET NEITHER OF THEM AND WAS IN THERE ANYWAY UNTIL TASK 149
+# (2026-10-09). Its writer was EDGE-driven -- `GazeStage` wrote only on a
+# `send()`, and `release()` returns at once with nothing locked, "ONCE, on the
+# edge" by its own docstring -- so a brain stop with nobody in frame deleted the
+# document and nothing wrote it again until the next person walked into frame.
+# Face tracking was dead for the whole of that window with 0 ERROR and 0 WARNING
+# at either end; measured at a restart on 2026-10-09 15:37:50Z and still absent
+# twelve minutes later. Item 1 moved the default to
+# `$XDG_RUNTIME_DIR/hexapod-perception/gaze.json` -- the same subdirectory as the
+# keyframes, so STILL no `RuntimeDirectory=` line here -- and item 2 made the
+# writer heartbeat, so the file now satisfies both conditions rather than only
+# living somewhere safer. THIS UNIT STILL NEEDS NO CHANGE.
 # =================================================================
 #
 # ==================== uv, AND WHY --with ==========================

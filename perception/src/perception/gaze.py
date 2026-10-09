@@ -214,10 +214,38 @@ MEASURED_FRESH_HZ = 5.531
 #: code and not only a paragraph. Nothing schedules on it.
 CONTRACT_GAZE_HZ = (10.0, 15.0)
 
-#: `PERCEPTION_GAZE_PATH`. NO DEFAULT, deliberately -- see the module
-#: docstring: a writer with no reader is the fault, and the reader is the
-#: brain-side relay that does not exist yet.
+#: `PERCEPTION_GAZE_PATH`. **IT HAS A DEFAULT NOW, AND THE DEFAULT IS HALF OF
+#: THE FIX** (task 149 item 1). The sentence that stood here -- "NO DEFAULT,
+#: deliberately: a writer with no reader is the fault, and the reader is the
+#: brain-side relay that does not exist yet" -- was true until task 38 Part E
+#: landed that relay, and `BRAIN_GAZE_RELAY` has shipped defaulting ON since.
+#: The reader exists, it is live, and it resolves a path of its OWN
+#: (`brain/body/gaze_relay.py:default_gaze_path`). A default on one side only
+#: is the mismatch the finding warned about in as many words: the producer
+#: writes wherever the env says, the consumer reads wherever its code says, and
+#: **nothing in either process compares the two** -- so a mismatch is the same
+#: outage as the deletion, wearing a new cause, and silent for the same reason.
+#:
+#: So both sides compute the SAME default by the same two-branch rule, and
+#: `tests/rules/test_body_gaze_relay.py` asserts the two RESOLVED paths are
+#: EQUAL -- not that each is separately plausible, which is what two correct
+#: halves of a mismatch look like.
 PATH_ENV = "PERCEPTION_GAZE_PATH"
+
+#: **AND `PERCEPTION_GAZE_PATH=` (PRESENT, EMPTY) IS THE OFF SWITCH.** With a
+#: default, "unset" can no longer carry "do not publish", so the two cases are
+#: separated at the only place that can tell them apart: absent from the
+#: environment means the default path, present and blank means `NullGazeSink`
+#: -- frames built, counted, published nowhere. A bench or a replay that must
+#: not write the live document sets it blank; `tick.build_stages` does not even
+#: need that, because a run given a `faces_path` gets its gaze document beside
+#: it (see `gaze_sink_path`).
+PATH_OFF = ""
+
+#: The document's filename, spelled once here and transcribed by the brain
+#: (`gaze_relay.GAZE_FILENAME`), which cannot import this package. The test
+#: file asserts the two are equal, as it already does for four other numbers.
+GAZE_FILENAME = "gaze.json"
 
 #: `PERCEPTION_GAZE_JOURNAL`. E.3's capture 1, off unless it names a file.
 #: See `gaze_roundtrip.GazeJournal`: an unbounded append at the emit rate, for
@@ -244,6 +272,47 @@ DOCUMENT_FIELDS = ("ts", "seq", "frames")
 #: an arrival cannot read as a run that measured capture.
 FRAME_TS_HEADER = "header"
 FRAME_TS_ARRIVAL = "arrival"
+
+#: TASK 149 ITEM 2: THE HEARTBEAT'S PERIOD, DERIVED AND NOT TYPED.
+#:
+#: WHICH HORIZON IT IS PINNED AGAINST, DECIDED RATHER THAN DISCOVERED. The
+#: brain-side relay calls a document stale on
+#: `age_ms > min(target_ttl_ms(frames) or DEFAULT_TARGET_TTL_MS, MAX_HORIZON_MS)`
+#: (`gaze_relay.py:822`), and the two branches of that `or` are **different
+#: quantities wearing one name**: `age_ms` is the DOCUMENT's age, while
+#: `target_ttl_ms` (`gaze_relay.py:614-629`) returns the newest TARGET frame's
+#: own `ttl_ms` and deliberately skips HOLDs. So a heartbeat whose window holds
+#: no target frame is judged against the relay's 400 ms default, and one whose
+#: window still holds a target is judged against THAT FRAME's TTL. Two
+#: heartbeats, identical in every way that matters, judged against two
+#: different numbers.
+#:
+#: **THE DECISION: the period is pinned against the FLOOR of both branches, so
+#: which branch applies cannot change the reading.** Every `ttl_ms` this module
+#: can put on a target is `GazeStage.target_ttl_ms`, defaulting to
+#: `TARGET_TTL_MS` = 400; the relay's no-target default is that same 400
+#: retyped and held equal by a test; and `MAX_HORIZON_MS` = 1500 only CAPS a
+#: larger value and can never lower one. 400 ms is therefore the tightest
+#: horizon the relay can ever apply to anything this module writes, and this
+#: period divides it by `HEARTBEAT_DIVISOR`: **three consecutive heartbeats can
+#: be missed** -- an overrun tick, a failed write, a GC pause -- and the
+#: document still reads fresh. The margin is named so it can be argued with.
+#:
+#: NOT derived from the relay's `POLL_HZ` (30.0), and the brief offered both:
+#: the poll rate says how often the reading is TAKEN, the horizon says when the
+#: reading goes bad, and it is the second that decides how often this side must
+#: write. At 100 ms against a 33 ms poll the relay sees every heartbeat about
+#: three times over, which is slack in the right direction rather than the
+#: thing being chosen.
+#:
+#: AND IT COSTS NOTHING THE TICK CANNOT PAY: perception's tick ceiling is
+#: `ingest_head.MAX_PULL_HZ` = 15 Hz (66 ms), so a 100 ms period is one write
+#: every one or two ticks, of a document the stale-tick path was already
+#: holding in memory.
+HEARTBEAT_DIVISOR = 4
+HEARTBEAT_PERIOD_MS = TARGET_TTL_MS // HEARTBEAT_DIVISOR
+HEARTBEAT_PERIOD_S = HEARTBEAT_PERIOD_MS / 1000.0
+HEARTBEAT_HZ = 1000.0 / HEARTBEAT_PERIOD_MS
 
 
 def iso_ms(epoch_s: float) -> str:
@@ -476,13 +545,25 @@ class NullGazeSink:
     def __init__(self, why: str) -> None:
         self.why = why
         self.frames = 0
+        self.heartbeats = 0
 
     def send(self, frame: dict[str, Any]) -> bool:  # noqa: ARG002
         self.frames += 1
         return False
 
+    def heartbeat(self) -> bool:
+        """Counted, and it writes nothing, like everything else here.
+
+        It exists so the stage's heartbeat has one call shape whatever the
+        sink is: a `hasattr` at the call site would make "the sink cannot
+        heartbeat" and "the heartbeat did not write" the same reading.
+        """
+        self.heartbeats += 1
+        return False
+
     def describe(self) -> dict[str, Any]:
-        return {"sink": self.name, "why": self.why, "counters": {"held": self.frames}}
+        return {"sink": self.name, "why": self.why,
+                "counters": {"held": self.frames, "heartbeats": self.heartbeats}}
 
 
 class GazeDocument:
@@ -532,6 +613,10 @@ class GazeDocument:
         self._frames: list[dict[str, Any]] = []
         self._seq = 0
         self.writes = 0
+        #: The subset of `writes` that advanced no `seq`, so `writes -
+        #: heartbeats` is the number of PUBLISHED frames and neither number
+        #: has to be inferred from the other.
+        self.heartbeats = 0
         self.errors = 0
         self.last_error: str | None = None
 
@@ -541,6 +626,39 @@ class GazeDocument:
         if len(self._frames) > self.keep:
             del self._frames[: len(self._frames) - self.keep]
         return self._write()
+
+    def heartbeat(self) -> bool:
+        """Rewrite the document with an UNCHANGED `seq` and a moving `ts`.
+
+        **TASK 149 ITEM 2.** The envelope's `ts` is "when this file was
+        written" -- see the class docstring, where it is a NUMBER and local to
+        this box, as against the ISO `ts` inside each frame, which is a wire
+        field governed by the frozen schema. So a heartbeat moves the one
+        quantity it is honest about and invents nothing: **no frame is
+        appended, `seq` does not advance, and no `ts` inside any frame is
+        touched.** The module docstring's rejected option -- "emit on a 12 Hz
+        timer, repeating the last measurement" -- is a lie about a MEASUREMENT
+        and would corrupt E.3's round trip; this is a statement about a FILE.
+
+        The relay's cursor is on `seq` (spec line 2, in the class docstring
+        above), so a poll that reads a heartbeat finds nothing past the cursor,
+        counts `unchanged` and pushes nothing at the robot. That is the whole
+        contract: **the document stops being absent without becoming new.**
+
+        WHAT IT BUYS, which is the half the finding called the worse one:
+        `absent` at the relay stops meaning four things and starts meaning two
+        -- the writer is not running, or the two sides resolved different paths
+        -- and `stale` starts meaning "the writer stopped", which is a fault
+        with a name. Before this, a brain restart with nobody in frame left no
+        document at all until the next person walked in, because `GazeStage`
+        wrote only on a `send()` and `release()` returns at once with nothing
+        locked. Twelve minutes of that was measured on 2026-10-09 with 0 ERROR
+        and 0 WARNING at either end.
+        """
+        ok = self._write()
+        if ok:
+            self.heartbeats += 1
+        return ok
 
     def document(self) -> dict[str, Any]:
         return {"ts": round(self._clock(), 3), "seq": self._seq,
@@ -572,29 +690,103 @@ class GazeDocument:
             "path": self.path,
             "keep": self.keep,
             "last_error": self.last_error,
-            "counters": {"writes": self.writes, "errors": self.errors,
-                         "seq": self._seq},
+            "counters": {"writes": self.writes, "heartbeats": self.heartbeats,
+                         "frames": self.writes - self.heartbeats,
+                         "errors": self.errors, "seq": self._seq},
         }
+
+
+def default_gaze_path() -> str:
+    """`$XDG_RUNTIME_DIR/hexapod-perception/gaze.json`, else the state dir.
+
+    **TASK 149 ITEM 1, AND THE SUBDIRECTORY IS THE WHOLE OF IT:
+    `hexapod-perception`, NOT `hexapod`.** `$XDG_RUNTIME_DIR/hexapod` is the
+    BRAIN's `RuntimeDirectory` (`deploy/brain.service:234`, mode 0700), and
+    `RuntimeDirectoryPreserve` is not written in that unit at all -- it takes
+    systemd's default of `no`, which `systemctl --user show brain.service`
+    confirms on the running unit. So **every brain STOP deletes that directory
+    and everything in it.**
+
+    `faces.json` lives there and is safe, and `faces_feed.default_faces_path`'s
+    docstring states the two conditions it meets: its writer rewrites it every
+    tick, so the loss is bounded by one tick, AND an absent one truthfully
+    means "perception has not published yet". `gaze.json` met **neither**
+    before this change. Its writer was edge-driven -- `GazeStage` wrote only on
+    a `send()`, `select()` returns `None` with no detected track, and
+    `release()` returns at once when nothing is locked, "ONCE, on the edge" by
+    its own docstring -- so with nobody in frame at the moment of a restart the
+    document was never written again until the next person walked in. Measured
+    2026-10-09: a restart at 15:37:50Z, and twelve minutes later `faces.json`
+    and `frame.jpg` were current to the second while this file was absent, with
+    perception logging 0 ERROR and 0 WARNING.
+
+    `hexapod-perception` IS NOT A NEW CONVENTION. Task 111 D.7 moved
+    `sev.default_keyframe_dir` into exactly this subdirectory for exactly this
+    reason, and `deploy/perception.service`'s own note records why it needs no
+    unit line: "a plain subdirectory of $XDG_RUNTIME_DIR needs no
+    `RuntimeDirectory=` line -- the directory is the user's and the writer
+    creates it". The constant is imported from `sev` rather than retyped, late
+    so that this light module does not pull that heavy one at import time.
+
+    **TMPFS, AND NOT `~/.local/state/hexapod` WHERE THE PAUSE FILE WENT. The
+    asymmetry is deliberate and it is a measurement, not a taste.** A pause is
+    a window an operator asked for and must outlive a reboot; a gaze document
+    is a measurement that is worthless 400 ms after it is written, and item 2
+    now rewrites it at `HEARTBEAT_HZ` for as long as perception runs. On gx10-1
+    the state directory is the ENGINE's NVMe -- `sev.default_keyframe_dir`'s
+    docstring names that device by the page cache it holds and declines to put
+    even a JPEG trickle on it -- and a permanent 10 Hz rewrite there would be a
+    far larger stream than the one that argument already refused. The state
+    directory stays as the fallback for a shell with no `$XDG_RUNTIME_DIR` (a
+    test), where the process is short-lived and the stream is not.
+    """
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if runtime:
+        from .sev import PERCEPTION_RUNTIME_SUBDIR
+
+        return str(pathlib.Path(runtime) / PERCEPTION_RUNTIME_SUBDIR / GAZE_FILENAME)
+    return str(pathlib.Path("~/.local/state/hexapod/" + GAZE_FILENAME).expanduser())
+
+
+def gaze_path_from_env(env: Any = None) -> str:
+    """The env, then the default -- and `PATH_OFF` is NOT the env being unset.
+
+    `brain/body/gaze_relay.py:gaze_path_from_env`'s shape, with the one
+    distinction this side needs and that side does not: a reader with no
+    document is cheap and counted, so the brain can collapse "unset" and
+    "blank" into its default, while a WRITER needs a way to be told not to
+    publish. `os.environ.get` returns `None` for absent and `""` for blank, and
+    those are the two cases.
+    """
+    e = os.environ if env is None else env
+    raw = e.get(PATH_ENV)
+    if raw is None:
+        return default_gaze_path()
+    return raw.strip() or PATH_OFF
 
 
 def open_sink(path: str | None = None, *, env: Any = None,
               clock: Callable[[], float] = time.time) -> Any:
-    """The file sink if `PERCEPTION_GAZE_PATH` is set, the null sink if not.
+    """The file sink at the resolved path; the null sink only if told to.
 
-    **No default path.** `faces_feed.default_faces_path()` has one because its
-    reader shipped in the same task; this one's reader has not, and a document
-    written at the tick rate that nobody opens is the thing to avoid, not a
-    tidy default. `describe()` carries the reason in words either way, so a
-    reader of the tick summary can tell "not armed" from "arming failed".
+    **THE DEFAULT IS ON** (task 149 item 1). It was off, and the docstring here
+    said why: "`faces_feed.default_faces_path()` has one because its reader
+    shipped in the same task; this one's reader has not". That reader shipped
+    in task 38 Part E, `BRAIN_GAZE_RELAY` defaults on, and the relay computes
+    its own default -- so an unset env no longer meant "nothing is published",
+    it meant "the two sides are free to disagree". `describe()` still carries
+    the reason in words either way, so a reader of the tick summary can tell
+    "not armed" from "arming failed".
     """
     e = os.environ if env is None else env
-    p = path or e.get(PATH_ENV)
+    p = path if path is not None else gaze_path_from_env(e)
     if not p:
         sink: Any = NullGazeSink(
-            f"{PATH_ENV} is unset: gaze frames are built and counted and go "
-            "nowhere. The reader is the brain-side relay from this document "
-            "onto the /robot socket (task 38 Part E), which does not exist "
-            "yet; arming this before it does would be a writer with no reader"
+            f"{PATH_ENV} is set and empty: gaze frames are built and counted "
+            "and go nowhere. That is the OFF switch and not the default -- "
+            "with the env absent this stage writes "
+            f"{default_gaze_path()}, which is the path the brain-side relay "
+            "resolves by the same rule (task 149 item 1)"
         )
     else:
         sink = GazeDocument(p, clock=clock)
@@ -685,6 +877,7 @@ class GazeStage:
         frame_w: int = DECODED_W,
         frame_h: int = DECODED_H,
         target_ttl_ms: int = TARGET_TTL_MS,
+        heartbeat_period_s: float = HEARTBEAT_PERIOD_S,
     ) -> None:
         self.persons = persons
         #: `body_pose.PoseReader`. Required and keyword-only: a gaze stage
@@ -697,6 +890,9 @@ class GazeStage:
         self.frame_w = int(frame_w)
         self.frame_h = int(frame_h)
         self.target_ttl_ms = int(target_ttl_ms)
+        #: TASK 149 ITEM 2. See `HEARTBEAT_PERIOD_MS` for which of the relay's
+        #: two horizons this is pinned against and why that was a choice.
+        self.heartbeat_period_s = float(heartbeat_period_s)
 
         self._locked: str | None = None
         self._wire_ids: dict[str, int] = {}
@@ -716,20 +912,43 @@ class GazeStage:
         self.holds_sent = 0
         self.hold_releases_sent = 0
         self.lock_changes = 0
+        self.heartbeats = 0
+        #: Heartbeats whose write FAILED. Separate from `heartbeats` because a
+        #: heartbeat that was attempted and a heartbeat that landed are the
+        #: thing this whole item is about: an instrument downstream of the
+        #: event it judges cannot fail, and "I called the sink" is not "the
+        #: file exists".
+        self.heartbeats_failed = 0
+        #: When this process last caused the document to be written, on the
+        #: MONOTONIC clock -- a period, so never the wall one. `None` means
+        #: "never", which makes the first tick of a fresh process write at
+        #: once rather than one period late: after a restart the document is
+        #: back within a tick, not within a tick plus 100 ms.
+        self._last_write_at: float | None = None
 
     # -- the tick -----------------------------------------------------------
 
     def __call__(self, slot: Any) -> None:
-        """One tick. `tick.Stage`'s whole protocol."""
+        """One tick. `tick.Stage`'s whole protocol.
+
+        TASK 149 ITEM 2: the heartbeat is ONE call at the END of every path,
+        the stale tick included, and it is a no-op whenever the tick has just
+        written the document itself. One call site rather than three, because
+        the condition it covers is "nothing wrote the document recently" and a
+        copy of that test per branch is a copy that can be forgotten on the
+        branch that matters -- which is precisely the branch this item exists
+        for: `select()` returned `None` and `release()` had nothing to release.
+        """
         self.ticks += 1
-        if not getattr(slot, "fresh", False):
+        if getattr(slot, "fresh", False):
+            entity = self.select(self._clock())
+            if entity is None:
+                self.release()
+            else:
+                self.emit_target(entity, slot)
+        else:
             self.ticks_stale += 1
-            return
-        entity = self.select(self._clock())
-        if entity is None:
-            self.release()
-            return
-        self.emit_target(entity, slot)
+        self.heartbeat()
 
     # -- selection ----------------------------------------------------------
 
@@ -839,6 +1058,46 @@ class GazeStage:
         self._send(frame)
         return frame
 
+    def heartbeat(self, *, now: float | None = None) -> bool:
+        """Rewrite the document if nothing has written it for a period.
+
+        **TASK 149 ITEM 2, AND THIS IS THE WHOLE OF THE FIX.** It is not a
+        frame and it is not a repeat: `GazeDocument.heartbeat` moves the
+        envelope's `ts` and leaves `seq` and every frame alone, so the relay's
+        cursor sees nothing new and the robot is sent nothing. What changes is
+        only that **the file exists**, which is what `release()`'s "ONCE, on
+        the edge" rule could never promise and was never meant to.
+
+        The period is the stage's, not the sink's: the sink knows how to write
+        and the stage owns the clock and the contract numbers. `None` for
+        `_last_write_at` means never, so the first tick after a start writes.
+        A failed write still advances `_last_write_at`, so a sink that cannot
+        write is retried once a period and not once a tick.
+        """
+        at = self._clock() if now is None else float(now)
+        if self._last_write_at is not None and \
+                at - self._last_write_at < self.heartbeat_period_s:
+            return False
+        beat = getattr(self.sink, "heartbeat", None)
+        if not callable(beat):
+            # A sink with no heartbeat is not a fault and is not silently
+            # tolerated either: it is counted as a failed one, because the
+            # document it was meant to keep alive is not being kept alive.
+            self._last_write_at = at
+            self.heartbeats_failed += 1
+            return False
+        try:
+            ok = bool(beat())
+        except Exception:  # noqa: BLE001 -- a sink is not an app exit
+            ok = False
+            log.debug("gaze sink raised on a heartbeat", exc_info=True)
+        self._last_write_at = at
+        if ok:
+            self.heartbeats += 1
+        else:
+            self.heartbeats_failed += 1
+        return ok
+
     def hold(self, *, yaw_deg: float, pitch_deg: float,
              ttl_ms: int = HOLD_TTL_MS) -> dict[str, Any]:
         """Contract 4.10.3, for the recorder. Task 31 C.3's asterisk.
@@ -920,6 +1179,12 @@ class GazeStage:
 
     def _send(self, frame: dict[str, Any]) -> None:
         self.last_frame = frame
+        # TASK 149 ITEM 2: a send IS a write of the document, so it resets the
+        # heartbeat's clock. Recorded before the call and whatever the sink
+        # answers: the question the period asks is "did anything try to write
+        # recently", and retrying at the tick rate behind a sink that is
+        # failing is the behaviour the period exists to bound.
+        self._last_write_at = self._clock()
         try:
             ok = bool(self.sink.send(frame))
         except Exception:  # noqa: BLE001 -- a sink is not an app exit
@@ -935,6 +1200,11 @@ class GazeStage:
         sink = getattr(self.sink, "describe", None)
         return {
             "target_ttl_ms": self.target_ttl_ms,
+            #: TASK 149 ITEM 2, on the tick summary where `target_ttl_ms`
+            #: already is: the period, and the horizon it was derived from, so
+            #: the derivation can be read off a run rather than inferred.
+            "heartbeat_period_ms": round(self.heartbeat_period_s * 1000.0, 3),
+            "heartbeat_horizon_ms": TARGET_TTL_MS,
             "contract_hz": list(CONTRACT_GAZE_HZ),
             "measured_fresh_hz": MEASURED_FRESH_HZ,
             "rate_note": (
@@ -958,6 +1228,8 @@ class GazeStage:
                 "holds_sent": self.holds_sent,
                 "hold_releases_sent": self.hold_releases_sent,
                 "lock_changes": self.lock_changes,
+                "heartbeats": self.heartbeats,
+                "heartbeats_failed": self.heartbeats_failed,
             },
         }
 
@@ -991,11 +1263,19 @@ __all__ = [
     "DOCUMENT_FRAMES",
     "FRAME_TS_ARRIVAL",
     "FRAME_TS_HEADER",
+    "GAZE_FILENAME",
+    "HEARTBEAT_DIVISOR",
+    "HEARTBEAT_HZ",
+    "HEARTBEAT_PERIOD_MS",
+    "HEARTBEAT_PERIOD_S",
     "HOLD_TTL_MS",
     "MEASURED_FRESH_HZ",
     "JOURNAL_ENV",
     "PATH_ENV",
+    "PATH_OFF",
     "TARGET_TTL_MS",
+    "default_gaze_path",
+    "gaze_path_from_env",
     "GazeDocument",
     "GazeSink",
     "GazeStage",

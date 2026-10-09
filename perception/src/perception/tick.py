@@ -1096,6 +1096,35 @@ def consolidate_hook(ledger_store: Any, ledger: Any, faces: Any, *,
     return on_consolidate
 
 
+def gaze_sink_path(gaze_path: str | None, faces_path: str | None) -> str | None:
+    """Where the gaze document goes: explicit, else beside `faces_path`, else None.
+
+    **TASK 149 ITEM 1 CREATED THIS HAZARD AND THIS IS THE GUARD.** The gaze
+    sink now has a default path, which is what makes the producer and the
+    consumer agree with no env line to forget -- and it means a run that is NOT
+    the live robot would write the LIVE document unless something stopped it. A
+    replay feeding recorded pixels into the live gaze document would command
+    the robot's head from a room that is minutes old, which is the same fault
+    the `faces_path`/`frame_path` parameters beside it already exist to
+    prevent: "writing a recorded frame's faces into the live `faces.json`
+    would hand the robot a ROI hint for a room that is minutes old".
+
+    So the rule is derived rather than declared at each call site, because a
+    call site is a thing that can be forgotten and `bench/35`'s two already
+    were: **a run that gives a `faces_path` is not the live robot, and its gaze
+    document goes beside that file.** `None` back means "the deployed path":
+    the env, then `gaze.default_gaze_path()`.
+    """
+    if gaze_path is not None:
+        return gaze_path
+    if faces_path is None:
+        return None
+    # `os.path` and not `pathlib`: this module imports `pathlib` locally, in
+    # one function, and a module-level name that only exists there is a
+    # NameError the type checker does not see and `py_compile` does not either.
+    return os.path.join(os.path.dirname(faces_path) or ".", "gaze-replay.json")
+
+
 def build_stages(
     sink: LedgerSink | None = None,
     *,
@@ -1105,6 +1134,7 @@ def build_stages(
     wakes: Any = None,
     faces_path: str | None = None,
     frame_path: str | None = None,
+    gaze_path: str | None = None,
     persist: bool = True,
     crops: bool = True,
     swallowed: Any = None,
@@ -1363,12 +1393,16 @@ def build_stages(
     # is the rule `build_stages` already states: `faces_feed` is last because
     # `tracker.detected()` is only this tick's `misses == 0` set after
     # `assign_stage` has run, and this stage picks its target out of the room
-    # model that `room` has just published. The sink is `open_sink`'s, which is
-    # the NULL sink unless `PERCEPTION_GAZE_PATH` is set -- see `gaze.py`: the
-    # reader of that document is the brain-side relay onto the /robot socket
-    # and it does not exist yet.
-    gaze = GazeStage(persons, pose=pose, sink=open_sink(clock=wall),
-                     clock=clock, wall=wall)
+    # model that `room` has just published.
+    #
+    # TASK 149 ITEM 1: the sink is ARMED BY DEFAULT now -- the brain-side relay
+    # exists, is live and resolves the same default path -- so the sentence
+    # that stood here ("the NULL sink unless PERCEPTION_GAZE_PATH is set ...
+    # the reader does not exist yet") is retired. `gaze_sink_path` is what
+    # keeps a replay out of the live document.
+    gaze = GazeStage(persons, pose=pose, clock=clock, wall=wall,
+                     sink=open_sink(gaze_sink_path(gaze_path, faces_path),
+                                    clock=wall))
     # `faces_path=None` is the deployed behaviour (the env, then
     # $XDG_RUNTIME_DIR). A replay passes its own path instead, because writing a
     # recorded frame's faces into the live `faces.json` would hand the robot a

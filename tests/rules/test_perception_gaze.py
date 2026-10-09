@@ -678,13 +678,256 @@ def test_an_off_frame_bbox_still_produces_a_legal_image_hint():
 # ==========================================================================
 
 
-def test_the_sink_is_not_armed_without_the_env_and_says_why():
-    """A writer with no reader is the fault; the default is to write nothing."""
-    sink = pgaze.open_sink(env={})
-    assert isinstance(sink, pgaze.NullGazeSink)
-    assert sink.send({"type": "gaze"}) is False
-    why = sink.describe()["why"]
-    assert "relay" in why and "does not exist" in why
+def test_an_absent_env_arms_the_default_path_and_a_blank_one_is_off():
+    """TASK 149 ITEM 1. The sink's default FLIPPED, and the two cases split.
+
+    It used to be "a writer with no reader is the fault; the default is to
+    write nothing", which was true until task 38 Part E landed the relay. With
+    a default on the reader's side only, the writer went where the env said and
+    the reader went where its code said and nothing compared them -- so the
+    default is on, and the OFF switch moved to a blank value, because with a
+    default "unset" can no longer carry "do not publish".
+    """
+    armed = pgaze.open_sink(env={})
+    assert isinstance(armed, pgaze.GazeDocument)
+    assert armed.path == pgaze.default_gaze_path()
+
+    off = pgaze.open_sink(env={pgaze.PATH_ENV: ""})
+    assert isinstance(off, pgaze.NullGazeSink)
+    assert off.send({"type": "gaze"}) is False
+    assert off.heartbeat() is False
+    why = off.describe()["why"]
+    assert "OFF switch" in why and pgaze.default_gaze_path() in why
+
+    # and whitespace is a blank, because an env file line that looks empty is
+    # empty: `PERCEPTION_GAZE_PATH= ` must not resolve to a path named " ".
+    assert isinstance(pgaze.open_sink(env={pgaze.PATH_ENV: "   "}),
+                      pgaze.NullGazeSink)
+    # an explicit value still wins over both
+    assert pgaze.gaze_path_from_env({pgaze.PATH_ENV: "/x/y.json"}) == "/x/y.json"
+
+
+def test_the_default_path_is_out_of_the_brains_runtime_directory():
+    """TASK 149 ITEM 1, THE FAULT ITSELF. `hexapod-perception`, not `hexapod`.
+
+    `$XDG_RUNTIME_DIR/hexapod` is the BRAIN's `RuntimeDirectory`
+    (`deploy/brain.service:234`) and `RuntimeDirectoryPreserve` defaults to
+    `no`, so every brain stop deleted this document. The subdirectory is the
+    one task 111 D.7 already moved the SEV keyframes into, and it is IMPORTED
+    from `sev` rather than spelled again here -- a second spelling of a
+    directory name is how the first one gets left behind.
+    """
+    from perception.sev import PERCEPTION_RUNTIME_SUBDIR, default_keyframe_dir
+
+    path = pgaze.default_gaze_path()
+    assert path.endswith("/" + pgaze.GAZE_FILENAME)
+    assert PERCEPTION_RUNTIME_SUBDIR == "hexapod-perception"
+    assert f"/{PERCEPTION_RUNTIME_SUBDIR}/" in path, path
+    # THE NEGATIVE, SPELLED OUT, because this is the whole item: the brain's
+    # own runtime directory must not appear in it at any depth.
+    assert "/hexapod/" not in path, path
+    # and it is beside the keyframes, which is the precedent being followed
+    assert pathlib.Path(path).parent == pathlib.Path(default_keyframe_dir()).parent
+
+
+def test_the_heartbeat_period_is_derived_from_the_relays_tightest_horizon():
+    """TASK 149 ITEM 2's DECISION, as arithmetic rather than as a paragraph.
+
+    The relay's horizon is
+    `min(target_ttl_ms(frames) or DEFAULT_TARGET_TTL_MS, MAX_HORIZON_MS)`, and
+    those two branches are different quantities: `age_ms` is the DOCUMENT's age
+    while `target_ttl_ms` is the newest TARGET frame's own `ttl_ms`. The
+    decision taken was to pin the period against the FLOOR of both branches, so
+    which branch applies cannot change the reading -- and this asserts that the
+    floor is what it is claimed to be, in BOTH packages, so the day either
+    number moves this goes red instead of the feed going quiet.
+    """
+    from brain.body.gaze_relay import DEFAULT_TARGET_TTL_MS, MAX_HORIZON_MS
+
+    # the floor: both branches are the same 400 today, and the cap is above it
+    assert pgaze.TARGET_TTL_MS == DEFAULT_TARGET_TTL_MS == 400
+    assert MAX_HORIZON_MS > pgaze.TARGET_TTL_MS
+
+    # derived, not typed
+    assert pgaze.HEARTBEAT_PERIOD_MS == pgaze.TARGET_TTL_MS // pgaze.HEARTBEAT_DIVISOR
+    assert pgaze.HEARTBEAT_PERIOD_MS * pgaze.HEARTBEAT_DIVISOR == pgaze.TARGET_TTL_MS
+    assert pgaze.HEARTBEAT_PERIOD_S == pgaze.HEARTBEAT_PERIOD_MS / 1000.0
+    assert pgaze.HEARTBEAT_HZ == pytest.approx(10.0)
+
+    # THE MARGIN, as the property it buys: three consecutive missed heartbeats
+    # and the document still reads fresh against the tightest horizon.
+    missed = pgaze.HEARTBEAT_DIVISOR - 1
+    assert pgaze.HEARTBEAT_PERIOD_MS * (missed + 1) <= min(
+        pgaze.TARGET_TTL_MS, DEFAULT_TARGET_TTL_MS)
+
+    # and the tick can afford it: the pull ceiling is faster than the period
+    from perception.ingest_head import MAX_PULL_HZ
+
+    assert 1000.0 / MAX_PULL_HZ < pgaze.HEARTBEAT_PERIOD_MS
+
+
+def test_the_document_heartbeats_with_an_unchanged_seq_and_a_moving_ts(tmp_path):
+    """TASK 149 ITEM 2, at the sink. A rewrite, and NOT a new frame."""
+    path = tmp_path / "gaze.json"
+    wall = [1_800_000_000.0]
+    doc = pgaze.GazeDocument(str(path), clock=lambda: wall[0])
+    doc.send({"type": "gaze", "ts": "t0", "target": None})
+    before = json.loads(path.read_text("utf-8"))
+
+    wall[0] += 0.25
+    assert doc.heartbeat() is True
+    after = json.loads(path.read_text("utf-8"))
+
+    assert after["seq"] == before["seq"] == 1
+    assert after["frames"] == before["frames"]        # byte for byte, no repeat
+    assert after["ts"] > before["ts"]
+    assert after["ts"] == pytest.approx(wall[0], abs=1e-3)
+    # and the two counters do not pretend to be one quantity
+    assert (doc.writes, doc.heartbeats) == (2, 1)
+    assert doc.describe()["counters"]["frames"] == 1
+
+
+def test_a_heartbeat_on_a_never_written_document_is_a_legal_envelope(tmp_path):
+    """The case the whole item exists for: a process that has seen NOBODY.
+
+    `release()` returns `None` with nothing locked, so before this there was no
+    write at all and therefore no file. The envelope a heartbeat writes then
+    has `seq` 0 and no frames, and it must still be a document the relay's
+    `read_document` accepts -- otherwise the fix trades an absent document for
+    a malformed one, which is a worse reading because it is a fault with a name
+    that is not the fault.
+    """
+    path = tmp_path / "gaze.json"
+    doc = pgaze.GazeDocument(str(path), clock=lambda: 1_800_000_000.0)
+    assert doc.heartbeat() is True
+    payload = json.loads(path.read_text("utf-8"))
+    assert set(payload) == set(pgaze.DOCUMENT_FIELDS)
+    assert (payload["seq"], payload["frames"]) == (0, [])
+
+    from brain.body.gaze_relay import GazeRelay
+
+    relay = GazeRelay(_NoHub(), path=path, clock=lambda: 1_800_000_000.0)
+    assert relay.poll() == 0                       # nothing to push
+    assert relay.counters.documents == 1           # and it PARSED
+    assert relay.counters.absent == 0 and relay.counters.malformed == 0
+    assert relay.last_refusal is None
+
+
+class _NoHub:
+    """A hub that has no clients. The relay's whole use of it is one call."""
+
+    def broadcast_robot(self, session_id, frame):  # noqa: ARG002
+        return 0, 0
+
+
+def test_a_stale_tick_and_an_empty_room_both_heartbeat(tmp_path):
+    """TASK 149 ITEM 2, AT THE STAGE, ON THE TWO PATHS THAT WROTE NOTHING.
+
+    The stale tick is caveat 8's: `fresh` is False and nothing may be invented.
+    The empty-room tick is the fault's own path: `select()` returns `None` and
+    `release()` returns at once because nothing was locked. Neither wrote the
+    document before this, and the heartbeat is one call at the end of every
+    path so that neither can be the branch somebody forgot.
+    """
+    path = tmp_path / "gaze.json"
+    mono, wall = [1000.0], [1_800_000_000.0]
+    doc = pgaze.GazeDocument(str(path), clock=lambda: wall[0])
+    persons = PersonsStage(_StubFaces(), clock=lambda: mono[0])
+    stage = GazeStage(persons, pose=PoseReader(lambda *a: None, clock=lambda: wall[0]),
+                      sink=doc, clock=lambda: mono[0], wall=lambda: wall[0])
+
+    assert not path.exists()
+    # ONE stale tick, and the document exists
+    stage(FrameSlot(frame=None, fresh=False, age_s=1.0, camera="ok", camera_ok=True,
+                    dark_s=0.0, frozen_s=0.0, frame_age_ms=None,
+                    frame_arrived_at=wall[0]))
+    assert path.exists(), "a stale tick must still keep the document alive"
+    assert stage.heartbeats == 1 and stage.heartbeats_failed == 0
+
+    # ...and the period is respected: the next tick 1 ms later writes nothing
+    mono[0] += 0.001
+    stage(FrameSlot(frame=None, fresh=True, age_s=0.0, camera="ok", camera_ok=True,
+                    dark_s=0.0, frozen_s=0.0, frame_age_ms=7.4,
+                    frame_arrived_at=wall[0]))
+    assert stage.heartbeats == 1, "the heartbeat has a period, not a tick"
+
+    # ...and one period later, with the room still empty, it writes again
+    mono[0] += pgaze.HEARTBEAT_PERIOD_S
+    wall[0] += pgaze.HEARTBEAT_PERIOD_S
+    stage(FrameSlot(frame=None, fresh=True, age_s=0.0, camera="ok", camera_ok=True,
+                    dark_s=0.0, frozen_s=0.0, frame_age_ms=7.4,
+                    frame_arrived_at=wall[0]))
+    assert stage.heartbeats == 2
+    assert stage.releases_sent == 0, "nobody was locked; nothing to release"
+    assert json.loads(path.read_text("utf-8"))["seq"] == 0
+    assert stage.describe()["counters"]["heartbeats"] == 2
+    assert stage.describe()["heartbeat_period_ms"] == pgaze.HEARTBEAT_PERIOD_MS
+    assert stage.describe()["heartbeat_horizon_ms"] == pgaze.TARGET_TTL_MS
+
+
+def test_a_sink_that_cannot_write_counts_the_heartbeat_as_failed(tmp_path):
+    """The instrument must be able to fail. "I called the sink" is not "the
+    file exists", and a heartbeat counter that cannot read zero would be an
+    instrument downstream of the thing it judges."""
+    doc = pgaze.GazeDocument(str(tmp_path / "gaze.json"))
+    doc.path = "/proc/definitely-not-writable/gaze.json"
+    mono = [1000.0]
+    stage = GazeStage(_StubPersons(), pose=PoseReader(lambda *a: None),
+                      sink=doc, clock=lambda: mono[0])
+    assert stage.heartbeat() is False
+    assert (stage.heartbeats, stage.heartbeats_failed) == (0, 1)
+    assert doc.heartbeats == 0 and doc.errors == 1
+
+    # and a sink with no `heartbeat` at all is counted as a failure, not
+    # silently tolerated: the document it was to keep alive is not being kept.
+    mono[0] += 10.0
+    stage.sink = object()
+    assert stage.heartbeat() is False
+    assert (stage.heartbeats, stage.heartbeats_failed) == (0, 2)
+
+
+class _StubPersons:
+    people = None
+    tracker = None
+
+
+def test_the_journal_forwards_a_heartbeat_and_does_not_record_it(tmp_path):
+    """E.3's pairing: a journal line with no frame in it would become a
+    population of zero-latency pairs the measurement cannot exclude."""
+    from perception.gaze_roundtrip import GazeJournal
+
+    jpath = tmp_path / "gaze.jsonl"
+    doc = pgaze.GazeDocument(str(tmp_path / "gaze.json"),
+                             clock=lambda: 1_800_000_000.0)
+    sink = GazeJournal(doc, str(jpath), clock=lambda: 1_800_000_000.0)
+    assert sink.send({"type": "gaze", "ts": "t0", "target": None}) is True
+    assert sink.heartbeat() is True
+    assert doc.heartbeats == 1
+    assert len(jpath.read_text("utf-8").strip().splitlines()) == 1, \
+        "one line for the frame and none for the heartbeat"
+
+
+def test_a_run_with_a_faces_path_keeps_its_gaze_document_beside_it():
+    """THE HAZARD ITEM 1 CREATED, AND THE GUARD IS DERIVED NOT DECLARED.
+
+    An armed-by-default sink means a replay would write the LIVE gaze document
+    and command the robot's head from a room that is minutes old -- the same
+    fault `faces_path` and `frame_path` already exist to prevent, in their own
+    words: "writing a recorded frame's faces into the live `faces.json` would
+    hand the robot a ROI hint for a room that is minutes old". The rule is one
+    derivation and not a parameter at each call site, because `bench/35`'s two
+    call sites are exactly the thing that gets forgotten.
+    """
+    from perception.tick import gaze_sink_path
+
+    # the deployed path: nothing given, so the env and then the default
+    assert gaze_sink_path(None, None) is None
+    # a replay: beside the faces document it was given, never the live path
+    derived = gaze_sink_path(None, "/tmp/perception-replay-x/faces-replay.json")
+    assert derived == "/tmp/perception-replay-x/gaze-replay.json"
+    assert pgaze.default_gaze_path() not in derived
+    # and an explicit path still wins over both
+    assert gaze_sink_path("/x/g.json", "/tmp/r/faces-replay.json") == "/x/g.json"
 
 
 def test_the_document_keeps_the_edges_a_slow_relay_would_otherwise_lose(tmp_path):
