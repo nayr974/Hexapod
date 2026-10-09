@@ -2954,6 +2954,23 @@ other worker's box; a brief names the box it is for.
   extension taken after an interim look is a two-stage design and its
   nominal p is reported as nominal, with the boundary it clears and the
   one it does not.
+- A FIGURE IS RE-READ IN THE RESULTS FILE IT IS CITED FROM, IN THE HOUR IT IS
+  CITED, because our own RETRACTIONS are the citations most likely to sound
+  settled: on 2026-10-09 the planning session's ruling for brief 151 reinstated
+  five 'detection storm' figures (object.enter 897 in 15 min at 60/min, 18
+  phantom enters, 11 key_migrated in an empty room, 62 enters/h, camera_dark_s
+  0 in the dark) that results 144 section 7 had withdrawn on 2026-10-06 under
+  the heading 'a headline I withdraw', all five the output of one broken
+  SQLite bound (`datetime()` against the ISO-T column: 2,227 rows against 3 on
+  the live control, 742x); gx10-1 relayed them into its agent's brief as known
+  without re-checking its own retraction. The true figures: 897 in SEVENTY
+  minutes (all-time peak 15-min bucket 364), 9 enters, 3 migrations, 9.3 enters
+  per live hour, and the room held 16 turns. There was no storm; what is real is
+  a standing rate with no event behind it (the tracker forgets an object after
+  22.8 s while the same object is next detected after a median 57.59 s, so a
+  fresh key is minted on more than half of re-detections: 78,967 durable obj:
+  rows for 30 labels), fixed by one constant (`OBJECT_TTL_S` 60 -> 300,
+  upstream's own value already named at persistence.py:225).
 - Review results by reading the files, then write the next brief. And a
   worker's FINDING becomes a numbered brief only after its cheapest cross-check
   is in the report: on 2026-10-09 gx10-1 read `clients: 0` on 106 remark rows as
