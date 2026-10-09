@@ -1832,3 +1832,59 @@ written its state row yet)` beneath a populated row -- the day's eighth
 false-label, one turn after the pattern was named. The structural repair, now
 standing practice on this box: **print the count first, and never write a label
 that asserts a condition the output can contradict.**
+
+---
+
+## THE REPLAY-GATE FLAKE TALLY — created 2026-10-09, because the rule named a tally that did not exist
+
+`CLAUDE.md:3241-3250`'s re-run rule ends: *"Every such event is appended to
+`docs/results/130-phase-a-arming.md`'s flake tally with its receipt, so the rate is
+measured."* **There was no tally in this file.** Nothing held the occurrences, so the
+rate the clause exists to measure has never been measurable. The structure is created
+here and seeded; **today's row is from a receipt I hold, and the earlier rows are
+back-filled from `CLAUDE.md`'s own record and are marked as such**, because I do not
+hold their receipts and a tally that silently mixes the two would be the stronger
+claim wearing the weaker one's evidence.
+
+| when | event | child exit | stderr | NVRM in the child's window | receipt | source |
+|---|---|---|---|---|---|---|
+| **2026-10-09 22:52:05Z** | `nvjpeg error #5 (allocator failure)`, `cuda_decoder.cpp:786`, in `test-orders`' trailing replay invocation | **0** | 826 → **1175 B**, sha16 `763a40a4588f6103` → `ae29ee271855eac5`, **one** added line | **8 / 8 kernel lines**, all `NV_ERR_NO_MEMORY`, two bursts of four at 22:52:05Z — **8 of this boot's 9** | `~/bench-archive/task-owed-20261009/gates/receipt.txt` (9,441 B), `sum-of-exits 2`; re-run alone at 23:14:29Z on the same tree `194729ab`: **2 passed, 1 skipped** | **this receipt** |
+| 2026-10-02 (×3 in nine hours) | replay child failing to get CUDA resources | — | — | — | — | back-filled from `CLAUDE.md:3237-3239` |
+| 2026-10-01 | SIGSEGV, same family | — | — | — | — | back-filled from `CLAUDE.md:3238` |
+| 2026-09-28 | SIGSEGV, same family | — | — | — | — | back-filled from `CLAUDE.md:3238` |
+
+**The rate, with its denominator and its limits stated.** Six events across
+2026-09-28 → 2026-10-09 (12 days). I will not convert that to a per-receipt rate,
+because **I do not know the denominator**: nobody has counted the receipts taken on
+this box in that span, and five of the six rows carry no receipt reference at all.
+**That is the first thing this tally makes visible, and it is the reason the clause
+was written.** The next event's row should carry the receipt count since the previous
+one; from today that is countable, because `~/bench-archive/*/gates/receipt.txt` is
+now the population.
+
+**What today's row adds that the earlier ones could not.** The 2026-10-02
+investigation (§ above) concluded memory was *"dead as an explanation"* and then
+corrected itself: host `MemAvailable` is not the quantity, device context allocation
+is, and `nvidia-smi --query-gpu=memory.free` returns **`[N/A]`** on this GB10, so
+device-free is not exposed at all. Today's row supplies the quantity that *is*
+exposed: **eight `NV_ERR_NO_MEMORY` kernel lines inside the failing gate's own
+21-minute window, against nine for the entire boot**, with
+`nvidia-smi --query-compute-apps` reading **`VLLM::Worker` 82,683 MiB** at 22:57:40Z
+and again at 23:14Z. The per-event detector fired **positively** — the first NVRM row
+on this box today that is not a weak zero — and it is a driver-level allocation
+failure concurrent with a decoder-level one, which is as close to the quantity as
+this box's instruments reach.
+
+**And the thing a reader will doubt, recorded so it is not re-derived:**
+`test-orders`' own job **passed** — 3 orders, each green, each collecting the same
+8,080 tests in 288 files (seeds 540551835 / 1553833298 / 157116899). The gate's
+`exit 2` came from the replay invocation `Makefile:129-130` runs *after* the orders,
+which is the same check `make test` had already passed at 22:31:00Z **in the same
+receipt**. A test that passes in file order and fails shuffled looks like order
+dependence and **is not**: the assertion that fired reads no ordering and no clock,
+it reads the child's stderr, and the failing test imports nothing from the four
+packages while the commit touches no GPU, decoder or perception code.
+
+**`ARTEFACTS` was not touched**, per the rule: the case passes most runs, so enrolling
+it would red every healthy sweep and silence the one instrument that sees the decoder
+losing CUDA resources.
