@@ -2904,7 +2904,21 @@ other worker's box; a brief names the box it is for.
   extension taken after an interim look is a two-stage design and its
   nominal p is reported as nominal, with the boundary it clears and the
   one it does not.
-- Review results by reading the files, then write the next brief.
+- Review results by reading the files, then write the next brief. And a
+  worker's FINDING becomes a numbered brief only after its cheapest cross-check
+  is in the report: on 2026-10-09 gx10-1 read `clients: 0` on 106 remark rows as
+  "the robot talked to nobody", one line under a comment at the writer
+  (`perform.py:162-167`) saying `clients` is a sentinel for a remark "so nobody
+  reads it as 'nobody heard'", named it the sixth fail-open-below-ERROR
+  instance, and the planning session numbered brief 150 on it within minutes;
+  the robot had SPOKEN 40 times in that window (52 assistant turns, 51
+  tts_trace rows, 25 social.submit rows all delivered) and the 82 undelivered
+  remarks carried no run_id, refusals by the initiation gate doing its job.
+  Retracted at d1f52f47 before anything was built. A finding about an output
+  path is checked against the output (did it speak; did the head move) before
+  it is named, and a pattern's name is not attached to a reading that has not
+  earned it, because the name carries it. The planning session asks for that
+  cross-check before it writes the number.
 - Every question put to Ryan is appended to `docs/RYAN-DECISIONS.md` the
   moment it is asked (what, the measured cost, the recommendation, what is
   ready), in plain words, and moved to its "Answered" section with his words
