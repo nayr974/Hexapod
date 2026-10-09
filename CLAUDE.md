@@ -2755,8 +2755,13 @@ other worker's box; a brief names the box it is for.
   posterior confirming itself; the pin asserts `unknown_kind == 0` beside
   `folded == 0`, because a fold that scanned everything reports `folded: 0` too.
 - `/health` IS A DECLARED SURFACE: `brain/row_keys.py`'s `HEALTH_WRITES` is asserted
-  EQUAL to what `health()` returns, so a new block is declared there in the same
-  commit or the whole-tree gate reds (gx10-2, the `social` block, 2026-10-09). A
+  EQUAL to the TOP-LEVEL keys of what `health()` returns (`test_row_keys.py:376`,
+  equality not containment, so a writer that starts writing a top-level key fails
+  too; a key nested inside a declared block needs no declaration and guards
+  nothing by being declared; the `<=` at `:456` is a different consumer's check),
+  so a new top-level block is declared there in the same commit or the whole-tree
+  gate reds (gx10-2, the `social` block, 2026-10-09; scope corrected by gx10-2 at
+  fbb7f3d4 after its first phrasing was read as every key at any depth). A
   grep over `tests/` for a key-set pin reported none and was wrong for a precise
   reason: A GREP OVER TESTS CANNOT FIND A CONTRACT THAT LIVES IN SOURCE; the
   search goes where the contract LIVES, not where the check runs. The same
