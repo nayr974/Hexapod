@@ -2970,6 +2970,19 @@ other worker's box; a brief names the box it is for.
   extension taken after an interim look is a two-stage design and its
   nominal p is reported as nominal, with the boundary it clears and the
   one it does not.
+- A GATE ON A TURN'S FIELDS READS THE TURN AFTER THE MERGE, NOT WHAT THE PI SENT:
+  `_merge_locked` mutates the INCOMING turn, which keeps its own trigger, and
+  carries the active turn's system_context onto it, so a presence wake inside
+  MERGE_WINDOW_S 12.0 of Ryan's voice turn in flight is a trigger=presence turn
+  WITH a directive, and the greeting bound gated on exactly that pair cut his
+  answer at 128 chars; the safety argument 'the Pi never sends a system_context'
+  was true of the wire and false of the gate's input (the greeting bound,
+  2026-10-10, found by adversarial review; no test could see it because all six
+  engines in test_decode_pacing.py pin merge_window_s=0.0). A guard on a merged
+  turn is tested with the real merge window, and a bound on speech is 'the bound
+  plus at most one sentence', because an exact ceiling tested before release
+  dropped the first sentence whole and silenced the greeting it was built to
+  shorten (the common case at a 66-char headroom against 60-120-char sentences).
 - A NEW UNIT IS DRIVEN ONCE BEFORE ITS TIMER IS TRUSTED, and `systemctl --user
   show -p Result` reads `success` on a unit that has NEVER EXECUTED (a default,
   not a measurement): on 2026-10-10 the logrotate unit as written could not
