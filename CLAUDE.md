@@ -2970,6 +2970,22 @@ other worker's box; a brief names the box it is for.
   extension taken after an interim look is a two-stage design and its
   nominal p is reported as nominal, with the boundary it clears and the
   one it does not.
+- A NEW UNIT IS DRIVEN ONCE BEFORE ITS TIMER IS TRUSTED, and `systemctl --user
+  show -p Result` reads `success` on a unit that has NEVER EXECUTED (a default,
+  not a measurement): on 2026-10-10 the logrotate unit as written could not
+  start at all (`ProtectKernelTunables`/`ProtectKernelModules` imply a
+  capability-bounding-set drop a per-user manager cannot perform; status
+  218/CAPABILITIES before ExecStartPre), while the install, the three shas, the
+  scheduled timer and a hand-run `logrotate --force` all read green; the fields
+  that move are `ExecMainStartTimestamp`/`InactiveExitTimestamp`, and
+  `ActiveEnterTimestamp` stays empty on a finished `Type=oneshot` without
+  RemainAfterExit (gx10-1, 153 A). A hardening directive survives in a user
+  unit because it was driven to a successful start, not because it looked
+  prudent. And under `copytruncate` every generation inherits the live file's
+  mode, so a transcript-bearing log is `chmod 600` BEFORE its first rotation,
+  verified on the output files. And a verdict block that greps `^FAILED` across
+  every gate log without the clock gate's artefact allowlist reports the five
+  declared artefacts as reds (the test-clock rule, broken a fourth time).
 - A FIGURE CARRIES ITS DENOMINATOR OR IT ANSWERS A QUESTION NOBODY ASKED OF IT:
   on 2026-10-10 "the disk is at 97 percent" ordered a log rotation first, and
   the whole log directory was 820 MB of 835 G used, 0.096 percent (`~/.cache`
