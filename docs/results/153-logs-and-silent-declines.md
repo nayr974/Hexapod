@@ -418,6 +418,95 @@ the `delaycompress` generation is no longer uncompressed.
 
 ---
 
+### A.7 TAKEN LIVE — 2026-10-10 04:06–04:08Z, and the unit as written DID NOT RUN
+
+**A.6's steps are no longer Ryan's to run.** They were taken in this session
+under his standing word (*"I shouldn't need to be the one to do it"*). What
+follows is what the box did, not what was planned.
+
+**Step 0, taken rather than left optional.** `chmod 600` on both live files
+*before* the first rotation. The reason it was not left as a choice: under
+`copytruncate` every copy inherits the source's mode, so a `0664` live file
+mints fourteen world-readable compressed generations of Ryan's transcripts, and
+the only cheap moment to prevent that is before rotation 1. Verified on the
+output, not on the input — both `.1` files came out **`600`**.
+
+**Preconditions, read first:** `Linger=yes`; `logrotate 3.21.0`; 36,728,823,808 B
+free; brain fd 1 `flags:0402001` (`O_WRONLY|O_APPEND|O_LARGEFILE`) onto the live
+path, as A.1 recorded. All three installed copies' sha256 matched their repo
+sources.
+
+**The first rotation, hand-driven with `--force`:** **0.75 s** wall, 1,868 KiB max
+RSS — within a rounding error of A.3's lab figure of 0.42 s on tmpfs.
+
+| | before | after |
+|---|---|---|
+| `brain.log` inode | 14026949 | **14026949 — unchanged** |
+| `brain.log` size | 586,907,833 | **91 B**, then 4,028 B 21 s later |
+| `perception.log` inode | 14062474 | **14062474 — unchanged** |
+| `perception.log` size | 267,553,191 | **0 B**, then 1,418 B |
+| `brain.log.1` | — | 586,907,833 B, mode 600, **frozen** |
+| `perception.log.1` | — | 267,553,191 B, mode 600, **frozen** |
+| free | 36,728,762,368 | 36,728,754,176 — **unchanged, as predicted** |
+
+Both sides of the claim were driven: the inodes did not move, so the held fds
+are still valid; the live files **grew** after the truncate while the `.1` files
+stayed at exactly their rotation sizes, so no write went into a rotated file.
+And the head is not sparse — 4,028 B occupying 8 blocks = 4,096 B allocated —
+which is A.3's `O_APPEND` prediction confirmed on the real files.
+
+**THEN THE UNIT WAS DRIVEN, AND IT FAILED.** The rotation above was a `logrotate`
+run by hand. The *unit* had never executed, and when started it refused:
+
+```
+hexapod-logrotate.service: Failed to drop capabilities: Operation not permitted
+hexapod-logrotate.service: Control process exited, code=exited, status=218/CAPABILITIES
+```
+
+`ProtectKernelTunables` and `ProtectKernelModules` each imply a
+`CapabilityBoundingSet` drop, and a per-user manager is unprivileged, so it
+cannot manipulate the bounding set and rejects the unit **before**
+`ExecStartPre`. Four directives were removed (`ProtectKernelTunables`,
+`ProtectKernelModules`, `ProtectControlGroups`, `RestrictSUIDSGID`); `PrivateTmp`
+and `NoNewPrivileges` survive because they were *driven to a successful start*,
+not because they looked prudent. Re-driven after the fix: start returned 0,
+journal `Finished`, and **no generation was consumed** — `.2` does not exist and
+`brain.log.1` is byte-identical, because the state file already read `2026-10-10`
+and `daily` made it the no-op it had to be.
+
+**Had the unit not been driven, every instrument in this section would have read
+green and the rotation would never have happened.** The install succeeded, the
+timer was scheduled, the hand-driven rotation worked, and
+`systemctl --user show -p Result` said `success` — on a unit that had never run
+once. The timer would have failed at 03:33Z every night and the logs would have
+resumed unbounded growth behind a receipt that said otherwise. Two instrument
+notes worth carrying:
+
+* **`Result=success` is a default, not a measurement.** It reads `success` on a
+  unit with no execution history at all. The fields that actually move are
+  `ExecMainStartTimestamp` / `InactiveExitTimestamp` — both empty before, both
+  `04:07:44 UTC` after.
+* **`ActiveEnterTimestamp` is the wrong field for a `Type=oneshot`** without
+  `RemainAfterExit`: it stays empty even on a run that finished successfully. It
+  was the field this session asked with first, and it would have said "never ran"
+  about a run that did.
+
+**The no-op was the right way to test it.** Driving the unit on a day the state
+file already recorded cost nothing — no generation, no copy, no truncate — and
+still exercised the sandbox, `ExecStartPre`, the `--state` path and the config
+path. A test that cannot consume a generation is the one to run first.
+
+**State now:** timer `enabled`, next **Sun 2026-10-11 03:33:43 UTC** (03:30 + the
+configured jitter). State file records `2026-10-10-4:6:17` for both logs.
+Generations: `.1` for each, uncompressed, as `delaycompress` specifies.
+
+**The one prediction left to check, and the date it falls:** rotation 2 at
+03:33:43Z on 2026-10-11 should turn each `.1` into a `.2.gz`, leaving ~16 MiB
+live + ~16 MiB `.1` + 37.4 MiB of `.2.gz`, and free about **775 MiB**. If free
+space has not moved by ~04:00Z on 10-11, the timed run did not fire and this
+section's green is wrong.
+
+
 ## B. THE DECLINE THAT WRITES NO ROW
 
 ### B.1 Both sites, read

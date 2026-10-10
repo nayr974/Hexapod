@@ -41,12 +41,25 @@ ExecStart=/usr/sbin/logrotate --state %h/.local/state/hexapod/logrotate.status %
 # must not be silent: `oneshot` + no `Restart=` means one attempt, and the
 # failure lands in `systemctl --user status hexapod-logrotate.service`.
 
-# The least it can have and still copy a file and truncate it.
+# The least it can have and still copy a file and truncate it -- AND NO MORE
+# THAN A --user MANAGER CAN ACTUALLY APPLY. This block was written with four
+# more directives and the unit DID NOT RUN:
+#
+#   hexapod-logrotate.service: Failed to drop capabilities: Operation not permitted
+#   hexapod-logrotate.service: Control process exited, code=exited, status=218/CAPABILITIES
+#
+# measured 2026-10-10 04:06Z by starting the unit by hand. `ProtectKernelTunables`
+# and `ProtectKernelModules` each imply a `CapabilityBoundingSet` drop, and the
+# per-user manager runs unprivileged, so it cannot manipulate the bounding set
+# and refuses the whole unit before `ExecStartPre`. The rotation itself is
+# unaffected -- a `logrotate` run by hand works, which is exactly why this was
+# nearly missed: the install, the timer and `systemctl show -p Result` all
+# looked green while the unit could not start at all. The timer would have
+# failed every night at 03:33Z and the logs would have gone on growing.
+#
+# What survives here is what was DRIVEN to a successful no-op start, not what
+# looked prudent. See results 153 A.6.
 PrivateTmp=true
-ProtectKernelTunables=true
-ProtectKernelModules=true
-ProtectControlGroups=true
-RestrictSUIDSGID=true
 NoNewPrivileges=true
 # NOT ProtectHome: `$HOME` is the whole subject.
 # NOT ProtectSystem=strict: it needs /usr/sbin/logrotate and /usr/bin/gzip.
