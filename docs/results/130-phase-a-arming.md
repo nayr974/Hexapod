@@ -1848,16 +1848,19 @@ claim wearing the weaker one's evidence.
 
 | when | event | child exit | stderr | NVRM in the child's window | receipt | source |
 |---|---|---|---|---|---|---|
+| **2026-10-09 23:54:49Z** | `[nvimgcodec] Failed to retain CUDA primary context`, **SIGSEGV, BOTH children** — `34-c3-enter-dwell-leave-682` **and** `34-c3-one-person-370` — in `test-orders`' trailing replay invocation; **5.30 s to die for the pair against 20.88 s to pass the same two in this receipt's own `test` gate** | **139** (`assert 139 == 0`, `tests/replay/test_perception_gate.py:219`) | 826 → **896 B**, sha16 `763a40a4588f6103` → **`a64bf38f43313419`**, **one** added line. This is the **fatal** signature § above already maps: "the 826-byte healthy baseline is present **whole** inside the 896 … so the child finished loader init and **died at context acquisition**". Distinct from the 2026-10-09 22:52Z row's **1,175 B / `ae29ee27`**, which is the non-fatal nvjpeg allocator line | **32 / 32 kernel lines**, all `NV_ERR_NO_MEMORY` from `kgrctxAllocMainCtxBuffer` / `kgrctxAllocCtxBuffers`, one burst 23:54:49–50Z, bounded to the gate's window 23:34:17Z→23:54:53Z. **Matches the documented scaling exactly: "32 where both children died fatally, 4-8 where one failed non-fatally at exit 0".** Boot total **9 → 41** across tonight's two events; 41 − 9 = 32, every one in this window | `~/bench-archive/task151-fix-20261009/gates/receipt.txt`, HEAD `847831fd`, TREE `9ced0ffd`. **NO RE-RUN TAKEN, and this is the point of the row:** the re-run allowance is "only if ALL of", and **two conditions fail** — the failing assertion is the **returncode**, not task 113's stderr guard (condition 1 excludes "not the returncode"), and the child exited **139**, not 0 (condition 2). `CLAUDE.md`: "**A SIGSEGV is never re-run: the rule's second condition exists for it.**" The gate stands red and the commit is unpushed | **this receipt** |
 | **2026-10-09 22:52:05Z** | `nvjpeg error #5 (allocator failure)`, `cuda_decoder.cpp:786`, in `test-orders`' trailing replay invocation | **0** | 826 → **1175 B**, sha16 `763a40a4588f6103` → `ae29ee271855eac5`, **one** added line | **8 / 8 kernel lines**, all `NV_ERR_NO_MEMORY`, two bursts of four at 22:52:05Z — **8 of this boot's 9** | `~/bench-archive/task-owed-20261009/gates/receipt.txt` (9,441 B), `sum-of-exits 2`; re-run alone at 23:14:29Z on the same tree `194729ab`: **2 passed, 1 skipped** | **this receipt** |
 | **2026-10-09 23:34→23:54Z** | **THE FATAL ARM** — both children SIGSEGV, `[nvimgcodec] Failed to retain CUDA primary context`, in `test-orders`' trailing replay invocation | **139, both** | 826 → **896 B**, sha16 `763a40a4588f6103` → `a64bf38f43313419` | **32 / 32 kernel lines**, all `NV_ERR_NO_MEMORY` | `~/bench-archive/task151-fix-20261009/gates/receipt.txt`, `sum-of-exits 2`. **NO RE-RUN TAKEN** — `CLAUDE.md:3241-3250` conditions (1) and (2) both fail: the failing assertion is `assert run.returncode == 0`, not task 113's stderr guard, and the children did not exit 0. Resolved instead under planning's ruling of 2026-10-10 00:0xZ: the arm alone **with the engine stopped** → **exit 0, 2 passed**, Tier A outage 9 min 21 s | **this receipt** |
 | 2026-10-02 (×3 in nine hours) | replay child failing to get CUDA resources | — | — | — | — | back-filled from `CLAUDE.md:3237-3239` |
 | 2026-10-01 | SIGSEGV, same family | — | — | — | — | back-filled from `CLAUDE.md:3238` |
 | 2026-09-28 | SIGSEGV, same family | — | — | — | — | back-filled from `CLAUDE.md:3238` |
 
-**The rate, with its denominator and its limits stated.** Six events across
-2026-09-28 → 2026-10-09 (12 days). I will not convert that to a per-receipt rate,
-because **I do not know the denominator**: nobody has counted the receipts taken on
-this box in that span, and five of the six rows carry no receipt reference at all.
+**The rate, with its denominator and its limits stated.** **Seven** events across
+2026-09-28 → 2026-10-09 (12 days) — **six when this paragraph was written, and the
+seventh landed 62 minutes later**: the task 151 receipt's `test-orders` gate at
+23:54:49Z, the FATAL arm, in the row above. I will not convert that to a per-receipt
+rate, because **I do not know the denominator**: nobody has counted the receipts taken
+on this box in that span, and five of the seven rows carry no receipt reference at all.
 **That is the first thing this tally makes visible, and it is the reason the clause
 was written.** The next event's row should carry the receipt count since the previous
 one; from today that is countable, because `~/bench-archive/*/gates/receipt.txt` is
