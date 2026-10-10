@@ -5333,6 +5333,15 @@ class Brain:
                 # reason the rest of this block is -- a flipped knob must be
                 # readable from the running process, not inferred from a turn.
                 "release": pacing.hold_release,
+                # The arrival greeting's continuation bound, as its two terms
+                # rather than as a number: the bound itself is per turn
+                # (`max(floor, k * that turn's first clause)`) and lands on the
+                # `decode_pacing` ledger row, so what a process can report
+                # before any turn has run is the pair it will compute from.
+                # Here for the same reason as the four above -- a knob only a
+                # restart can move must be readable off the running process.
+                "greeting_bound_k": pacing.greeting_bound_k,
+                "greeting_bound_floor_chars": pacing.greeting_bound_floor_chars,
             },
             # Task 40, 2026-09-17, and here for that same reason: reasoning on
             # the interactive turn is a knob, it changes the templated prompt,

@@ -115,6 +115,23 @@ class Turn:
     #: turn (`engine._merge_locked`). 0 on every turn that is not a
     #: continuation; the run of eight would reach 7.
     merged_fragments: int = 0
+    #: **Has this turn's text been joined out of more than one submission?**
+    #: Set by BOTH joins the engine performs -- `_merge_locked` (the 12 s
+    #: continuation merge) and `_coalesce` (the depth-1 queue slot) -- and by
+    #: nothing else, so a reader does not have to know which one happened.
+    #:
+    #: `merged_fragments` above counts the first of those and lands on the
+    #: `turns` row; this one is engine-internal and covers both, because a
+    #: coalesce leaves `merged_fragments` at 0 while still joining somebody
+    #: else's words into the turn. Anything that treats a turn's text as
+    #: having ONE author must test this and not the counter --
+    #: `RunEngine._continuation_bound` is the first such reader.
+    #:
+    #: The coalesce half is LATENT today: `_queue_locked` refuses the queue
+    #: slot to anything under `USER_PRIORITY`, so only priority-100 turns can
+    #: be coalesced. It is set there regardless, because what keeps that half
+    #: shut is an admission policy and not a property of the join.
+    text_joined: bool = False
     #: TASK 73 PART A.2. **Is `system_context` OURS, or is it his?**
     #:
     #: The `turn_request` ledger row records enough to rebuild the request's
@@ -230,6 +247,30 @@ class Run:
     #: run). Ledger only, on the same `decode_pacing` row.
     continuation_sent_at: float | None = None
     continuation_first_delta_at: float | None = None
+    #: The arrival greeting's bound, `first_clause_hold` only: the SPOKEN
+    #: characters this whole utterance -- request 1's clause and the
+    #: continuation together -- was allowed, as
+    #: `PacingConfig.greeting_bound_chars` computed it from this run's own
+    #: `first_clause_spoken_chars`. `None` means **no bound was applied**,
+    #: which is every turn that is not an arrival greeting (the gate is a
+    #: `presence` trigger AND a non-empty per-turn `system_context`), and it
+    #: is the value a query reads to tell "not bounded" from "bounded at 0".
+    #:
+    #: Here because nothing on the `decode_pacing` row said what request 2
+    #: was ALLOWED. The row already carries `continuation_prompt_tokens`,
+    #: `continuation_sent_ms`, `continuation_first_delta_ms` and
+    #: `continuation_first_token_ms` -- when it was sent and how big its
+    #: prompt was, and nothing about its output or its ceiling. Ledger only,
+    #: same `decode_pacing` row.
+    continuation_bound_chars: int | None = None
+    #: **Did the bound actually fire?** `None` on an unbounded turn, `False` on
+    #: a bounded turn whose reply ended on its own before the bound, `True` on
+    #: one the engine cut. Separate from the value above because the value
+    #: alone cannot tell those last two apart: a bound of 144 that threw the
+    #: continuation away and a bound of 144 that was never reached wrote the
+    #: same row, so "did it work" was not answerable from the receipt.
+    #: Ledger only, same `decode_pacing` row.
+    continuation_bound_hit: bool | None = None
     #: Task 12 Part B, the tool loop. `tool_specs` is the turn's OpenAI
     #: function definitions, rendered ONCE from the registry at the start of
     #: the turn and `None` for a turn that offered no tools (a family that is

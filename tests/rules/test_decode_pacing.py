@@ -8,6 +8,13 @@ plus the text so far (cached by Tier A) when the unspoken text buffer falls
 under a threshold ... The turn's frames to the Pi are unchanged; the Pi sees
 the same deltas, later."
 
+**One exception, and section 9b is where it is tested.** The arrival greeting's
+bound (`docs/results/arrival-greeting-read-aloud-20261010.md`) CUTS a bounded
+turn's continuation, so on that one path the Pi does NOT see the same text: it
+sees less of it, and in sentence-sized deltas rather than wire-sized ones. The
+brief's sentence above still holds for every other turn, which is what the
+unbounded arms of 9b pin.
+
 Everything here runs offline and in microseconds: the gateway is a script
 that answers one burst per request, the store is a real SQLite file, the
 speaker is a `SpeechProgress` the test moves by hand, and time is
@@ -47,8 +54,12 @@ from brain.turn.pacing import (
     DEFAULT_FIRST_CLAUSE_AUDIO_MS_FIXED,
     DEFAULT_FIRST_CLAUSE_AUDIO_MS_P5_RESIDUAL,
     DEFAULT_FIRST_CLAUSE_AUDIO_MS_PER_CHAR,
+    DEFAULT_GREETING_BOUND_FLOOR_CHARS,
+    DEFAULT_GREETING_BOUND_K,
 )
 from brain.turn.rows import TURN_REQUEST_EVENT
+from brain.turn.turn_route import MERGE_WINDOW_S
+from brain.turn.turns import Run
 
 #: Not a module-level mark: this file has synchronous unit tests over
 #: `pacing.py` beside the engine's async ones, and `asyncio_mode = "strict"`
@@ -1282,6 +1293,532 @@ async def test_request_one_ends_at_the_first_clause_and_the_engine_is_aborted(st
     assert final["completion_tokens"] == 6, "request 2's, because request 1's never came"
 
 
+# -- 9b. the presence greeting's continuation bound -------------------------
+#
+# `docs/results/arrival-greeting-read-aloud-20261010.md`, "THE BOUND". The
+# complaint was "the arrival messages are being read aloud now": the greeting
+# was cut at its first clause and the CONTINUATION then ran to 345-471
+# characters / 26-35 seconds, against 36-74 characters / 2.1-4.5 s on every
+# known-good day. The directive itself was refuted as the text being spoken
+# (not present anywhere in either reply), as was the arrival message, a raised
+# `max_tokens` and a tool call. What is bounded here is the UTTERANCE, and the
+# guarantee is **the bound plus at most one sentence** -- see `_past_bound`.
+
+#: A ~400-character continuation, as its sentences, so the arithmetic of the
+#: overrun is visible rather than counted off a blob. Sentences and not filler
+#: because the cut has to have sentence ends to land on.
+LONG_REST_SENTENCES = (
+    "It is good to see you again today. ",
+    "The room is warm and the light is low. ",
+    "I have been waiting here for a while. ",
+    "Nothing much has happened since you left. ",
+    "The battery is holding up well enough. ",
+    "I checked the camera twice this hour. ",
+    "Everything looks about the same as before. ",
+    "I hope the rest of your day goes well. ",
+    "There is nothing else to report right now. ",
+    "That is all I have for you at the moment. ",
+)
+LONG_REST = "".join(LONG_REST_SENTENCES)
+#: The overrun the bound permits: one sentence, the longest this script has.
+LONGEST_SENTENCE = max(spoken_len(x) for x in LONG_REST_SENTENCES)
+
+#: THE REGRESSION SHAPE, and the reason `_past_bound` asks AFTER the release.
+#: One sentence longer than the headroom the bound leaves (144 - 54 = 90
+#: spoken characters; this is 100), with more sentences behind it. An
+#: implementation that refuses the sentence which would cross the bound emits
+#: NOTHING from the continuation here and the reply ends mid-word, at "and h",
+#: where request 1's abort fell.
+LONG_FIRST_SENTENCE = (
+    "I have been standing here in this very quiet room for a long while now, "
+    "waiting for you to get back. "
+)
+LONG_FIRST_REST = LONG_FIRST_SENTENCE + "Nothing much happened. The light is low. "
+
+#: The per-turn `system_context` the mind loop mints for an arrival. Its TEXT
+#: is irrelevant to the gate -- only that it is there -- which is the point:
+#: the directive licenses the bound by its PRESENCE, never by its length
+#: (`unknown:<pid>:dwell`'s source literal is 1043 characters and asks for a
+#: SHORTER line, so a bound sized on directive length inverts).
+ARRIVAL_DIRECTIVE = "Someone just arrived. Greet them in one short line."
+
+
+class TruncatedGateway:
+    """A Tier A whose stream ends with its last TEXT delta: no usage block.
+
+    `BurstGateway` always yields a scripted `UsageDelta` after its text, and
+    that block takes the engine's `elif pending` branch, so under it the
+    end-of-stream flush can never be entered -- a test that credits its pass
+    to that branch is crediting a branch it did not execute. vLLM also sends
+    usage last (`stream_options.include_usage`), so this is not a live shape
+    either; it is the backstop's only witness, which is why it is a separate
+    double rather than a flag on the one three test files share.
+    """
+
+    def __init__(self, bursts, *, chunk=6) -> None:
+        self.bursts = list(bursts)
+        self.chunk = chunk
+        self.requests: list[object] = []
+        self.opened = 0
+        self.sent: list[str] = ["" for _ in self.bursts]
+        self.completed: list[bool] = [False for _ in self.bursts]
+
+    def stream_turn(self, req):
+        index = len(self.requests)
+        self.requests.append(req)
+        return self._run(index)
+
+    async def _run(self, index):
+        self.opened += 1
+        if index >= len(self.bursts):
+            await asyncio.Event().wait()
+        text = self.bursts[index]
+        for start in range(0, len(text), self.chunk):
+            piece = text[start : start + self.chunk]
+            self.sent[index] += piece
+            yield TextDelta(text=piece)
+        self.completed[index] = True
+
+
+async def _greeting_run(store, clock, turn: Turn, *, rest: str = LONG_REST,
+                        gateway=None):
+    """One `first_clause_hold` turn, through the hold and the continuation."""
+    if gateway is None:
+        gateway = BurstGateway([(OPENING, 40), (rest, 200)], prompt=1000)
+    progress = SpeechProgress()
+    engine, sink = make_engine(
+        store, gateway, clock, progress=progress,
+        pacing=hold(burst_tokens=40, hold_max_s=4.0), max_tokens=40,
+    )
+    run_id, _ = await engine.submit(turn)
+    await settle(engine)
+    progress.note_first_audio_sent()
+    clock.advance(0.25)
+    await settle(engine)
+    return gateway, sink, run_id
+
+
+def _real_merge_engine(store, gateway, clock, progress):
+    """An engine with the REAL merge window, which `make_engine` does not give.
+
+    Every engine `make_engine` builds pins `merge_window_s=0.0`, and that is
+    why nothing in this file saw `_merge_locked` carry a directive onto a
+    presence turn: with a zero window the merge route is never taken at all.
+    `MERGE_WINDOW_S` is 12.0 and `brain/app.py` does not override it.
+    """
+    sink = Sink()
+    registry = SpeechProgressRegistry()
+    registry.attach("reachy", progress)
+    engine = RunEngine(
+        merge_window_s=MERGE_WINDOW_S,
+        store=store,
+        gateway=gateway,
+        broadcast=sink,
+        clock=clock,
+        speech_progress=registry.get,
+        pacing=hold(burst_tokens=40, hold_max_s=4.0),
+        max_tokens=40,
+    )
+    return engine, sink
+
+
+def _gate(engine, turn: Turn, spoken: int = 48):
+    """`_continuation_bound`'s verdict for one turn. `None` is "not bounded"."""
+    run = Run(run_id="rgate", session_id=turn.session_id, turn=turn,
+              generation=0, started_at=0.0)
+    run.first_clause_spoken_chars = spoken
+    return engine._continuation_bound(run)
+
+
+#: The bound this script earns, spelled out rather than imported, so that a
+#: change to `k`, to the FLOOR or to `spoken_len` has to be noticed here.
+#: `OPENING_CLAUSE` is 49 characters and the speaker is handed 48 of them (the
+#: trailing space is a cut point, not speech), so k=3 gives 144 -- above the
+#: 120 floor, which is therefore not what is being tested by this number.
+GREETING_FIRST_CLAUSE_SPOKEN = 48
+GREETING_BOUND = 144
+
+
+def test_the_bound_is_the_two_constants_and_nothing_else():
+    """`max(FLOOR, k * first_clause_spoken_chars)`, and k and FLOOR are NOT
+    sized on the two runs that produced the complaint (n = 2, 345-471
+    characters): they come from the known-good days' first-clause distribution
+    -- 36-74 spoken characters -- with headroom. The FLOOR is why a 5-character
+    clause cannot license a 15-character reply (results 29's run
+    `r9823dacd9764` handed the speaker 15 characters off 78 of model text).
+    """
+    cfg = hold()
+    assert (DEFAULT_GREETING_BOUND_K, DEFAULT_GREETING_BOUND_FLOOR_CHARS) == (3, 120)
+    assert spoken_len(OPENING_CLAUSE, head=True) == GREETING_FIRST_CLAUSE_SPOKEN
+    assert cfg.greeting_bound_chars(GREETING_FIRST_CLAUSE_SPOKEN) == GREETING_BOUND
+    # The floor, where k alone would truncate the greeting to nothing.
+    assert cfg.greeting_bound_chars(5) == 120
+    assert cfg.greeting_bound_chars(0) == 120
+    # And it is a multiplier, not a second chars<->time conversion: nothing
+    # here moves when the one conversion's three fit values do.
+    assert hold(
+        first_clause_audio_ms_per_char=1.0, first_clause_audio_ms_fixed=0.0
+    ).greeting_bound_chars(GREETING_FIRST_CLAUSE_SPOKEN) == GREETING_BOUND
+
+
+@asyncio_test
+async def test_a_greeting_is_cut_at_the_first_sentence_end_past_the_bound(store, clock):
+    """**The upper side of the pin: the bug.** A greeting whose continuation
+    wants to run to ~400 characters is cut at a sentence end once the utterance
+    -- request 1's clause plus the continuation -- has reached
+    `max(FLOOR, k * first_clause_spoken_chars)`.
+
+    **The guarantee is the bound PLUS AT MOST ONE SENTENCE, not `<= bound`.**
+    `_past_bound` is asked after the sentence is released, deliberately: asking
+    first caps the utterance exactly but discards the whole continuation
+    whenever its first sentence alone exceeds the headroom, which is the common
+    shape, not the exotic one (`test_a_sentence_longer_than_the_headroom_is_...`
+    below is that case). A slightly-long greeting beats a greeting that stops
+    mid-word.
+
+    Red before the fix by construction: `BurstGateway` emits its whole script
+    and then a scripted `UsageDelta`, so with no bound `sink.reply()` is the
+    full 400-odd characters. That is also why the mechanism is a stream cut and
+    not a `max_tokens` ceiling -- **no double in `tests/` generates according
+    to `max_tokens`**, so a ceiling-shaped fix would leave this green on
+    pre-fix code.
+    """
+    gateway, sink, run_id = await _greeting_run(
+        store, clock,
+        Turn(text="Ryan just arrived.", trigger="presence",
+             system_context=ARRIVAL_DIRECTIVE),
+    )
+
+    assert gateway.opened == 2, "the hold path: request 1, the hold, one continuation"
+    # The budget arithmetic is UNCHANGED by the bound: it is a stream cut, and
+    # request 2 still carries whatever is left of the reply cap.
+    assert gateway.requests[1].max_tokens == 40 - len(OPENING_ABORTED) // 3, (
+        "the bound is not a ceiling; the rest of the cap still goes out"
+    )
+
+    reply = sink.reply()
+    # The three sentences that fit plus the one that crossed, and nothing else.
+    assert reply == OPENING_ABORTED + "".join(LONG_REST_SENTENCES[:3])
+    assert spoken_len(reply, head=True) == 165
+    assert spoken_len(reply, head=True) > GREETING_BOUND, "the overrun is real"
+    assert spoken_len(reply, head=True) <= GREETING_BOUND + LONGEST_SENTENCE, (
+        "and it is at most one sentence, which is the whole of the trade"
+    )
+    assert spoken_len(reply, head=True) < spoken_len(OPENING_ABORTED + LONG_REST), (
+        "against the 451 the same script produces unbounded"
+    )
+    # The continuation CONTRIBUTED -- no half-greeting. This is the assertion
+    # the exact-ceiling version failed.
+    assert reply.startswith(OPENING_ABORTED + LONG_REST_SENTENCES[0])
+    # The cut is a STREAM cut: the producer never reached the end of its
+    # script, which is the only side the early close is visible from.
+    assert gateway.completed[1] is False, "the engine closed the continuation early"
+    assert gateway.closed == 2
+    # ... and it lands on a SENTENCE end, not wherever a ceiling would fall.
+    assert cut_at_sentence_end(reply)[1] == "", "the reply is whole sentences"
+
+    row = _pacing_rows(store)[-1]
+    assert row["run_id"] == run_id
+    assert row["first_clause_spoken_chars"] == GREETING_FIRST_CLAUSE_SPOKEN
+    assert row["continuation_bound_chars"] == GREETING_BOUND
+    assert row["continuation_bound_hit"] is True, "the receipt says the cut FIRED"
+    assert row["reply_spoken_chars"] == 165, "and what the utterance came to"
+    # The price of a cut, named rather than left to be read as a cache hit:
+    # the usage block is the last chunk of a stream, so a disconnected
+    # request 2 is never priced.
+    assert row["continuation_prompt_tokens"] == 0, "not measured, NOT a cache hit"
+
+
+@asyncio_test
+async def test_a_sentence_longer_than_the_headroom_is_released_whole(store, clock):
+    """**The no-half-greeting pin, and it is the common shape.** The bound
+    leaves 90 spoken characters of headroom after a 54-character opening, and
+    one sentence of a 32B model's prose routinely runs 60-120. So the FIRST
+    sentence of the continuation alone can exceed the headroom.
+
+    It is released whole and the cut happens after it. The alternative --
+    refuse the sentence that would cross -- emits nothing at all here, and the
+    reply then ends at "and h", where request 1's abort fell: a greeting that
+    stops mid-word, on most arrivals, in exchange for an exact ceiling.
+    """
+    assert spoken_len(LONG_FIRST_SENTENCE) == 100
+    assert spoken_len(LONG_FIRST_SENTENCE) > GREETING_BOUND - spoken_len(OPENING_ABORTED)
+
+    gateway, sink, _ = await _greeting_run(
+        store, clock,
+        Turn(text="Ryan just arrived.", trigger="presence",
+             system_context=ARRIVAL_DIRECTIVE),
+        rest=LONG_FIRST_REST,
+    )
+    reply = sink.reply()
+    assert reply == OPENING_ABORTED + LONG_FIRST_SENTENCE, (
+        "the whole first sentence, and the stream cut right after it"
+    )
+    assert reply != OPENING_ABORTED, "NOT a half-greeting"
+    assert not reply.endswith("and h"), "and not a mid-word end"
+    assert cut_at_sentence_end(reply)[1] == ""
+    assert gateway.completed[1] is False, "the rest of the script was cut"
+    row = _pacing_rows(store)[-1]
+    assert row["continuation_bound_hit"] is True
+    assert row["reply_spoken_chars"] == spoken_len(reply, head=True)
+
+
+@asyncio_test
+async def test_a_greeting_shorter_than_its_bound_is_emitted_whole(store, clock):
+    """A bound is not a cut. The reply the known-good days produced -- one
+    short line -- comes out byte for byte.
+
+    **Which branch releases it:** the usage block. `BurstGateway` yields a
+    `UsageDelta` after its text, and a non-text delta must not overtake text
+    held in the bound's buffer, so the held tail goes out there. The
+    end-of-stream flush is a different branch and
+    `test_the_held_tail_is_released_when_a_stream_ends_without_usage` is what
+    enters it.
+    """
+    rest = "Hello again"
+    gateway, sink, _ = await _greeting_run(
+        store, clock,
+        Turn(text="Ryan just arrived.", trigger="presence",
+             system_context=ARRIVAL_DIRECTIVE),
+        rest=rest,
+    )
+    assert sink.reply() == OPENING_ABORTED + rest
+    assert gateway.completed[1] is True, "nothing was cut: the script ran out first"
+    row = _pacing_rows(store)[-1]
+    assert row["continuation_bound_chars"] == GREETING_BOUND
+    assert row["continuation_bound_hit"] is False, (
+        "bounded, and the bound did not fire -- which the value alone cannot say"
+    )
+    assert row["reply_spoken_chars"] == spoken_len(OPENING_ABORTED + rest, head=True)
+
+
+@asyncio_test
+async def test_a_sentence_mark_at_the_very_end_is_still_released(store, clock):
+    """`cut_at_sentence_end` refuses a mark that is the last character of its
+    input -- "a burst that stopped on `max_tokens` may have stopped inside
+    '...' or '3.'". So a continuation ending in "." never completes a sentence
+    as far as the buffer is concerned, and the held tail has to be released by
+    something other than the sentence rule or the last words of the greeting
+    are silently dropped.
+    """
+    rest = "Good to see you."
+    assert cut_at_sentence_end(rest) == ("", rest), "no boundary: the mark is last"
+    gateway, sink, _ = await _greeting_run(
+        store, clock,
+        Turn(text="Ryan just arrived.", trigger="presence",
+             system_context=ARRIVAL_DIRECTIVE),
+        rest=rest,
+    )
+    assert sink.reply() == OPENING_ABORTED + rest, "nothing was swallowed"
+    assert gateway.completed[1] is True
+
+
+@asyncio_test
+async def test_the_held_tail_is_released_when_a_stream_ends_without_usage(store, clock):
+    """The end-of-stream flush, which `BurstGateway` cannot reach: it always
+    yields a `UsageDelta` after its text and that takes the non-text branch.
+    `TruncatedGateway` ends with its last text delta, which is the only way
+    into the post-loop flush, and a continuation with no sentence mark at all
+    is the only text that is still held when it is reached.
+    """
+    rest = "Good to see you"
+    assert cut_at_sentence_end(rest) == ("", rest), "nothing the sentence rule releases"
+    gateway = TruncatedGateway([OPENING, rest])
+    _, sink, _ = await _greeting_run(
+        store, clock,
+        Turn(text="Ryan just arrived.", trigger="presence",
+             system_context=ARRIVAL_DIRECTIVE),
+        gateway=gateway,
+    )
+    assert gateway.opened == 2
+    assert sink.reply() == OPENING_ABORTED + rest, "the flush released the tail"
+    row = _pacing_rows(store)[-1]
+    assert row["continuation_bound_hit"] is False
+    assert row["reply_spoken_chars"] == spoken_len(OPENING_ABORTED + rest, head=True)
+
+
+@pytest.mark.parametrize(
+    ("turn", "why"),
+    [
+        (
+            Turn(text="hello", client_msg_id="m1"),
+            "what Ryan says: the deployed Pi never sends a per-turn directive",
+        ),
+        (
+            Turn(text="Ryan just arrived.", trigger="presence"),
+            "a presence turn with no directive is not a greeting either",
+        ),
+        (
+            Turn(text="say something", system_context=ARRIVAL_DIRECTIVE),
+            "the inner voice and the social remark carry directives on voice",
+        ),
+    ],
+    ids=["voice-no-directive", "presence-no-directive", "directive-not-presence"],
+)
+@asyncio_test
+async def test_a_turn_outside_the_gate_runs_to_the_end_of_its_reply(
+    store, clock, turn, why
+):
+    """**The lower side of the pin: the cure being worse than the disease.**
+
+    The SAME 400-character script, on a turn the gate does not admit, runs to
+    the end. `completed[1]` is the producer's own witness of that -- it goes
+    `False` the moment the engine closes the stream early, which is how the
+    abort test reads request 1 -- so this arm fails if the bound ever fires
+    outside its gate.
+
+    Ryan's spoken turns take this identical path (`aborted:first_clause` ran
+    3x on 10-09, 13x on 10-08, 25x on 10-06, and those are his turns), so a
+    bound that truncated them would be a worse bug than the monologue it
+    fixes. `body/frames.py:194-195` omits `system_context` entirely when it is
+    `None`, so it is `None` on everything the Pi sends. Both the trigger and
+    the directive clause are tested because neither is redundant -- the
+    trigger clause is what keeps the inner voice (`mind_loop/deliver.py`) and
+    the social remark (`social/submit.py`), which DO carry directives on
+    session "reachy" and DO take this path, at an ordinary length.
+    """
+    gateway, sink, _ = await _greeting_run(store, clock, turn)
+
+    assert gateway.completed[1] is True, f"request 2 ran to the end of its script: {why}"
+    assert sink.reply() == OPENING_ABORTED + LONG_REST, "the whole reply, unbounded"
+    assert spoken_len(sink.reply(), head=True) > GREETING_BOUND + LONGEST_SENTENCE, (
+        "and it is a reply the bound WOULD have cut, so this is not a free pass"
+    )
+    assert gateway.requests[1].max_tokens == 40 - len(OPENING_ABORTED) // 3
+    row = _pacing_rows(store)[-1]
+    assert row["continuation_bound_chars"] is None
+    assert row["continuation_bound_hit"] is None, "no bound, so no result either"
+    assert row["reply_spoken_chars"] == spoken_len(sink.reply(), head=True)
+
+
+# -- 9b.2 the third clause: the gate is reachable from Ryan's own speech -----
+#
+# The safety argument "`system_context` is None on everything he says" is true
+# of what the Pi SENDS and false of what the gate READS, because the engine
+# joins turns after submission and both joins carry the directive while keeping
+# the presence trigger.
+
+
+def test_the_gate_refuses_a_turn_whose_text_has_two_authors(store, clock):
+    """`_continuation_bound` on the exact shapes the two joins produce.
+
+    Driven as a unit as well as end to end below, because the verdict is the
+    whole safety argument and it must be readable without a run.
+    """
+    engine, _ = make_engine(store, BurstGateway([]), clock,
+                            progress=SpeechProgress(), pacing=hold())
+    greeting = Turn(text="Ryan just arrived.", trigger="presence", via=None,
+                    system_context=ARRIVAL_DIRECTIVE)
+    assert _gate(engine, greeting) == GREETING_BOUND, "the shape the bound is FOR"
+
+    merged = Turn(text="what did you do today Ryan just arrived.",
+                  trigger="presence", via=None, system_context=ARRIVAL_DIRECTIVE,
+                  merged_fragments=1, text_joined=True)
+    assert _gate(engine, merged) is None, "a merge: Ryan's words under the wake's trigger"
+
+    coalesced = Turn(text="Ryan just arrived. / what did you do today",
+                     trigger="presence", via=None,
+                     system_context=ARRIVAL_DIRECTIVE, text_joined=True)
+    assert coalesced.merged_fragments == 0, (
+        "a coalesce leaves the counter at 0, which is why `text_joined` exists"
+    )
+    assert _gate(engine, coalesced) is None
+    # `via` would not have caught either one: the merge never re-stamps it and
+    # the coalesce keeps the queued turn's, and a wake's own `via` is None.
+    assert (merged.via, coalesced.via) == (None, None)
+
+
+@asyncio_test
+async def test_a_wake_that_merges_into_a_voice_turn_is_not_bounded(store, clock):
+    """**CRITICAL, and only visible with the REAL merge window.** A presence
+    wake arriving within `MERGE_WINDOW_S` of a live voice turn is priority 30
+    against 100, so it routes rather than preempts; `route_final` has no
+    trigger condition, so it MERGES; and `_merge_locked` mutates the INCOMING
+    turn -- which keeps its own `trigger` -- while carrying the active turn's
+    text in and combining directives. The result is `trigger="presence"` WITH
+    a directive whose text is Ryan's question, and the first two clauses of
+    the gate admit it.
+    """
+    gateway = BurstGateway(
+        [(OPENING, 40), (OPENING, 40), (LONG_REST, 200)], prompt=1000
+    )
+    progress = SpeechProgress()
+    engine, sink = _real_merge_engine(store, gateway, clock, progress)
+
+    await engine.submit(Turn(text="what did you do today", client_msg_id="m1"))
+    await settle(engine)
+    assert gateway.opened == 1, "run A is held at its first clause"
+
+    wake = Turn(text="Ryan just arrived.", trigger="presence", via=None,
+                system_context=ARRIVAL_DIRECTIVE, client_msg_id="presence:1")
+    await engine.submit(wake)
+    await settle(engine)
+
+    # The hazard, proved on the turn the engine actually built.
+    assert wake.merged_fragments == 1, "it merged, with the real 12 s window"
+    assert wake.text_joined is True
+    assert wake.trigger == "presence", "the incoming turn keeps its own trigger"
+    assert wake.system_context, "and it carries a directive"
+    assert "what did you do today" in wake.text, "whose text is Ryan's words"
+    assert _gate(engine, wake) is None, "the third clause is what refuses it"
+
+    progress.note_first_audio_sent()
+    clock.advance(0.25)
+    await settle(engine)
+
+    assert gateway.opened == 3, "the merged turn ran its own two requests"
+    assert gateway.completed[2] is True, "and its continuation was NOT cut"
+    row = _pacing_rows(store)[-1]
+    assert row["continuation_bound_chars"] is None
+    assert spoken_len(sink.reply(), head=True) > GREETING_BOUND + LONGEST_SENTENCE
+
+
+@asyncio_test
+async def test_a_wake_cannot_reach_the_queue_slot_so_the_coalesce_half_is_latent(
+    store, clock
+):
+    """The second join, and WHY it is not a live hole -- probed, not argued.
+
+    `_coalesce` returns the QUEUED turn, so a presence wake in the queue slot
+    would take a voice final's words while keeping its own trigger and
+    directive, and `merged_fragments` would stay 0 -- the counter alone cannot
+    see it, which is why `Turn.text_joined` exists. But a wake can never
+    occupy that slot: `_queue_locked` refuses it to anything under
+    `USER_PRIORITY` and presence is 30, so the wake comes back `BUSY` and the
+    queue slot only ever holds priority-100 turns.
+
+    This test pins that refusal. If the admission policy changes, this reds
+    and says what it costs -- a greeting bound reachable from Ryan's own
+    speech through the other join -- rather than the bound quietly firing on
+    an answer.
+    """
+    gateway = BurstGateway([(OPENING, 40), ("Done.", 6)], prompt=1000)
+    engine, _ = make_engine(
+        store, gateway, clock, progress=SpeechProgress(),
+        pacing=hold(burst_tokens=40, hold_max_s=4.0), max_tokens=40,
+    )
+    await engine.submit(Turn(text="first question", client_msg_id="m1"))
+    await settle(engine)
+
+    wake = Turn(text="Ryan just arrived.", trigger="presence", via=None,
+                system_context=ARRIVAL_DIRECTIVE, client_msg_id="presence:1")
+    run_id, admission = await engine.submit(wake)
+    await settle(engine)
+
+    assert (run_id, admission.value) == (None, "busy"), (
+        "a wake under USER_PRIORITY is refused the queue slot, never coalesced"
+    )
+    assert wake.text_joined is False and wake.merged_fragments == 0
+    assert wake.text == "Ryan just arrived.", "nobody else's words got in"
+    # The slot took the next VOICE final instead, which is the only thing that
+    # can be coalesced -- and a voice turn is outside the gate on clause one.
+    await engine.submit(Turn(text="second question", client_msg_id="m2"))
+    await settle(engine)
+    queued = engine._sessions["reachy"].queued
+    assert queued is not None and queued.trigger == "voice"
+    assert _gate(engine, queued) is None
+
+
 @asyncio_test
 async def test_the_abort_fires_on_the_first_boundary_after_the_eight_word_floor(store, clock):
     """The boundary is `ClauseCutter._first_boundary`, applied incrementally:
@@ -1812,6 +2349,8 @@ def test_every_mode_names_itself_in_one_start_up_line(caplog, env, expected):
                 "abort": True,
                 "request1_max_tokens": 40,
                 "release": "poll",
+                "greeting_bound_k": 3,
+                "greeting_bound_floor_chars": 120,
             },
         ),
         (
@@ -1822,6 +2361,8 @@ def test_every_mode_names_itself_in_one_start_up_line(caplog, env, expected):
                 "abort": True,
                 "request1_max_tokens": 40,
                 "release": "poll",
+                "greeting_bound_k": 3,
+                "greeting_bound_floor_chars": 120,
             },
         ),
         (
@@ -1837,6 +2378,8 @@ def test_every_mode_names_itself_in_one_start_up_line(caplog, env, expected):
                 "abort": False,
                 "request1_max_tokens": 12,
                 "release": "poll",
+                "greeting_bound_k": 3,
+                "greeting_bound_floor_chars": 120,
             },
         ),
         (
@@ -1850,6 +2393,24 @@ def test_every_mode_names_itself_in_one_start_up_line(caplog, env, expected):
                 "abort": True,
                 "request1_max_tokens": 40,
                 "release": "event",
+                "greeting_bound_k": 3,
+                "greeting_bound_floor_chars": 120,
+            },
+        ),
+        (
+            {
+                "BRAIN_DECODE_PACING": "first_clause_hold",
+                "BRAIN_PACING_GREETING_BOUND_K": "2",
+                "BRAIN_PACING_GREETING_BOUND_FLOOR_CHARS": "200",
+            },
+            {
+                "mode": "first_clause_hold",
+                "hold_max_s": 4.0,
+                "abort": True,
+                "request1_max_tokens": 40,
+                "release": "poll",
+                "greeting_bound_k": 2,
+                "greeting_bound_floor_chars": 200,
             },
         ),
     ],

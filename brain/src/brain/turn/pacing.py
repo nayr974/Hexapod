@@ -463,6 +463,33 @@ DEFAULT_HOLD_ABORT = True
 #: one-socket-per-reply contract changes; each of those moves either the idle
 #: window this fills or the stall it is meant to break.
 DEFAULT_HOLD_FLUSH_STALL_ONLY = False
+#: `first_clause_hold`: the multiplier in the arrival greeting's continuation
+#: bound, `max(FLOOR, k * first_clause_spoken_chars)`.
+#: `BRAIN_PACING_GREETING_BOUND_K`.
+#:
+#: **Where 3 comes from, and where it does NOT.**
+#: `docs/results/arrival-greeting-read-aloud-20261010.md`, "THE BOUND". It is
+#: sized on the KNOWN-GOOD days' first-clause distribution -- 36-74 spoken
+#: characters, 2.1-4.5 s of audio over 2026-10-05 .. 2026-10-09 -- with
+#: headroom, and explicitly **not** on the two runs that produced the complaint
+#: (n = 2, 345-471 characters / 26-35 s): sizing a bound on the evidence that
+#: made it is sizing on the evidence. At the live first clause of 54 spoken
+#: characters, k = 3 gives 162 characters, which `first_clause_min_chars`'s own
+#: fit prices at about 10.4 s -- a LOOSENING of every good day in that table
+#: and a 2-3x tightening of the two bad runs.
+DEFAULT_GREETING_BOUND_K = 3
+#: `first_clause_hold`: the floor under that same bound, in SPOKEN characters.
+#: `BRAIN_PACING_GREETING_BOUND_FLOOR_CHARS`.
+#:
+#: **Why a floor exists at all.** `k * first_clause_spoken_chars` is
+#: proportional to a quantity that can be tiny: results 29's run
+#: `r9823dacd9764` handed the speaker a 15-character clause off 78 characters
+#: of model text, and a 5-character clause would license a 15-character reply.
+#: The floor is what stops a short opening from bounding the whole greeting to
+#: nothing; 120 characters is above the longest good day's whole greeting (74
+#: spoken characters on 2026-10-06), so the floor cannot cut a greeting that
+#: any of those days would have produced.
+DEFAULT_GREETING_BOUND_FLOOR_CHARS = 120
 
 
 def _flag_int(value: str | None, default: int) -> int:
@@ -540,6 +567,45 @@ class PacingConfig:
     #: for the frame, the measurement it is decided by, and what invalidates
     #: it.
     hold_flush_stall_only: bool = DEFAULT_HOLD_FLUSH_STALL_ONLY
+    #: `first_clause_hold` only: the arrival greeting's continuation bound,
+    #: as its two terms. `greeting_bound_chars` below is the only place they
+    #: are combined. See `DEFAULT_GREETING_BOUND_K` and
+    #: `DEFAULT_GREETING_BOUND_FLOOR_CHARS` for where each number comes from.
+    greeting_bound_k: int = DEFAULT_GREETING_BOUND_K
+    greeting_bound_floor_chars: int = DEFAULT_GREETING_BOUND_FLOOR_CHARS
+
+    def greeting_bound_chars(self, first_clause_spoken_chars: int) -> int:
+        """The arrival greeting's reply bound, in SPOKEN characters.
+
+        `max(FLOOR, k * first_clause_spoken_chars)`, the magnitude decided in
+        `docs/results/arrival-greeting-read-aloud-20261010.md` ("THE BOUND").
+        The engine applies it to the WHOLE utterance -- request 1's clause plus
+        the continuation -- because what Ryan heard was the whole utterance.
+
+        **IT IS A BOUND PLUS AT MOST ONE SENTENCE, NOT A CEILING.** The engine
+        releases the sentence that crosses this number and then cuts the
+        stream, so the utterance can exceed it by the length of one sentence.
+        That is deliberate -- `turn/engine.py`'s `_past_bound` carries the
+        trade and why the exact-ceiling alternative produced half-greetings --
+        and anything quoting this number as a maximum is quoting it wrong.
+
+        **This is not a chars<->time conversion and must not become one.**
+        `first_clause_min_chars` is the one expression in the brain that turns
+        seconds into characters and its docstring says so; this one multiplies
+        characters by a dimensionless number and takes a maximum with a
+        character count. Nothing here reads `chars_per_s` or the three
+        `first_clause_audio_ms_*` fit values. If you want this bound in
+        seconds, price it THROUGH that fit; do not add a second rate here.
+
+        WHO is bounded is not decided here. The gate -- a `presence` trigger
+        AND a non-empty per-turn `system_context` -- lives at the one call
+        site (`turn/engine.py`, `_continuation_bound`), because a magnitude
+        that is safe only behind a gate must not be reachable without it.
+        """
+        return max(
+            max(0, self.greeting_bound_floor_chars),
+            max(0, self.greeting_bound_k) * max(0, first_clause_spoken_chars),
+        )
 
     @property
     def first_clause_min_chars(self) -> int:
@@ -730,6 +796,22 @@ class PacingConfig:
             ),
             hold_flush_stall_only=_flag_bool(
                 get("BRAIN_FIRST_CLAUSE_FLUSH_STALL_ONLY"), DEFAULT_HOLD_FLUSH_STALL_ONLY
+            ),
+            # The arrival greeting's bound. Clamped at 0 rather than at 1: a
+            # `k` of 0 leaves the FLOOR standing, and a floor of 0 leaves `k`
+            # standing, so either one can be taken out of the expression from
+            # the env file without the other becoming unbounded. Both at 0 is
+            # a bound of 0 characters, which `_continuation_bound` reads as
+            # "no bound" so that a mis-set env file cannot mute the robot.
+            greeting_bound_k=max(
+                0, _flag_int(get("BRAIN_PACING_GREETING_BOUND_K"), DEFAULT_GREETING_BOUND_K)
+            ),
+            greeting_bound_floor_chars=max(
+                0,
+                _flag_int(
+                    get("BRAIN_PACING_GREETING_BOUND_FLOOR_CHARS"),
+                    DEFAULT_GREETING_BOUND_FLOOR_CHARS,
+                ),
             ),
         )
 

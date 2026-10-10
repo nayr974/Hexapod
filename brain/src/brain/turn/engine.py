@@ -1024,6 +1024,10 @@ class RunEngine:
         turn.text = joined
         turn.supersedes_run_id = supersedes
         turn.merged_fragments = int(active.turn.merged_fragments) + 1
+        # The incoming turn now carries the ACTIVE turn's words as well as its
+        # own, and it keeps its own `trigger`, `via` and `client_msg_id` --
+        # so nothing else on it says that its text has two authors.
+        turn.text_joined = True
         turn.speaker = turn.speaker or active.turn.speaker               # (4)
         turn.speaker_epoch = turn.speaker_epoch or active.turn.speaker_epoch
         turn.committed_at = turn.committed_at or active.turn.committed_at
@@ -1222,6 +1226,7 @@ class RunEngine:
         if len(text) > self.coalesce_max_chars:
             text = text[-self.coalesce_max_chars :]
         queued.text = text
+        queued.text_joined = True      # two submissions' words, one turn
         queued.client_msg_id = incoming.client_msg_id
         queued.speaker = incoming.speaker or queued.speaker
         queued.speaker_epoch = incoming.speaker_epoch or queued.speaker_epoch
@@ -2632,6 +2637,16 @@ class RunEngine:
         id, to the delta sequence and to the store's `runs` rows. The Pi sees
         the same text, later.
 
+        **ONE EXCEPTION, ADDED 2026-10-10, and it is an exception to the TEXT
+        and not to the contract.** A `first_clause_hold` turn that the greeting
+        gate admits (`_continuation_bound`) has its continuation CUT at a
+        sentence end, so its reply is shorter than what the model wrote and the
+        sentence above is false for it: the Pi does not see the same text. Such
+        a turn also releases the continuation a sentence at a time rather than
+        a delta at a time. The ack/deltas/terminal contract is unchanged, and
+        every turn outside that gate -- which is everything a person says -- is
+        byte-identical to the pre-bound engine.
+
         A session with no `SpeechProgress` attached has no speaker to pace
         against, so `paced` degrades to the continuous path there (a text-only
         `/robot` turn, the conformance client, the prefix warm). That is the
@@ -2981,8 +2996,10 @@ class RunEngine:
             # was emitted, whole -- the clause AND anything the abort did not
             # beat out of the engine -- so the model resumes exactly where the
             # Pi's transcript stops.
+            run.continuation_bound_chars = self._continuation_bound(run)
             await self._one_request(
-                session, run, base, text, max(1, budget), continuation=True
+                session, run, base, text, max(1, budget), continuation=True,
+                bound_chars=run.continuation_bound_chars,
             )
             if run.error:
                 return RunState.ERROR, str(run.error)
@@ -3044,10 +3061,173 @@ class RunEngine:
             return
         run.head_end = progress.note_head_end()
 
+    def _continuation_bound(self, run: Run) -> int | None:
+        """This turn's continuation bound in SPOKEN characters, or `None`.
+
+        `docs/results/arrival-greeting-read-aloud-20261010.md`, "THE BOUND".
+        The complaint was "the arrival messages are being read aloud now": the
+        greeting was cut at its first clause and the CONTINUATION then ran to
+        345-471 characters / 26-35 seconds, against 36-74 characters /
+        2.1-4.5 s on every known-good day. The magnitude is
+        `pacing.greeting_bound_chars`; this is the gate, and the gate is the
+        whole safety argument.
+
+        **IT IS NOT ONLY THE ARRIVAL GREETING.** Every `presence` wake that
+        carries a directive is in scope, and `presence.py`'s `_unknown_dwell`
+        is the second one: it also returns a directive and its turn is also
+        `trigger="presence"`, so the dwell name-ask is bounded by this too.
+        That is intended -- it asks for "one brief question" -- but it must be
+        said, because sizing the constants on the arrival pair and then calling
+        the gate "the arrival greeting" hides a second population inside it.
+
+        **THREE CLAUSES, AND NONE IS REDUNDANT.**
+
+        * `trigger == PRESENCE_TRIGGER`. Required because the inner voice
+          (`mind_loop/deliver.py:673-682`) and the social remark
+          (`social/submit.py:195-208`) also carry a per-turn directive, also
+          default to session `"reachy"`, and also take the hold path -- and
+          both want an ordinary-length line, not a greeting-length one.
+        * `system_context` non-empty. `presence.py:733-741` passes
+          `wake.directive or None`, so a wake with no directive falls out here;
+          and the deployed Pi never sends one at all
+          (`body/shell/audio.py:2956-2961` calls `frames.chat_send` without it
+          and `body/frames.py:194-195` omits the key when it is `None`).
+        * **`not text_joined` and `merged_fragments == 0`. THE CLAUSE THAT
+          KEEPS RYAN'S OWN SPEECH OUT, AND THE FIRST TWO DO NOT DO IT.** The
+          argument "`system_context` is `None` on everything he says" is true
+          of what the Pi SENDS and false of what this gate READS, because the
+          gate reads the turn after the engine's two joins:
+
+          - `_merge_locked` (`engine.py:978`, the directive carry at
+            `:1030-1045`) mutates the INCOMING turn. A presence wake arriving
+            within `MERGE_WINDOW_S` (12.0 s, `turn_route.py:111`, and
+            `route_final` has no trigger condition) of a live voice turn is
+            `priority` 30 against 100 (`turn/states.py:67-80`), so it routes,
+            merges, and the result is `trigger="presence"` WITH a directive and
+            with Ryan's words joined into its text. `via` does not catch it --
+            the merge never re-stamps `via`, and the wake's own `via` is
+            `None`.
+          - `_coalesce` (`engine.py:1209`) returns the QUEUED turn, so a
+            presence wake in the queue slot with a voice final coalescing into
+            it would be the same shape again -- and `merged_fragments` stays 0
+            there, so the counter alone would not see it. **That half is
+            LATENT, not live, and it was probed rather than argued:**
+            `_queue_locked`'s first test refuses any turn under
+            `USER_PRIORITY` the slot (`engine.py:1144-1147`, `Admission.BUSY`),
+            presence is 30, so a wake can never occupy it and `_coalesce` can
+            only ever join two priority-100 turns today. `text_joined` covers
+            it anyway, because the clause that keeps it closed is an admission
+            policy and not a property of the join.
+
+          The merge is a turn whose text is a person's words. Bounding one
+          answers Ryan's question under a greeting's budget, and **a bound that
+          truncates ordinary conversation is a worse bug than the monologue it
+          fixes.** The clause is conservative in the safe direction: two
+          presence wakes that merge with each other also lose their bound,
+          which costs the fix nothing it had before.
+
+        A computed bound of 0 reads as no bound: both terms can be zeroed from
+        the env file (`PacingConfig.from_env`) and a mis-set knob must not be
+        able to mute the robot.
+
+        **THE HOLE, LEFT OPEN ON PURPOSE: a greeting that calls a tool is NOT
+        bounded.** Once `run.tool_iterations` is non-zero every later pass is
+        continuous (`_stream_once`), and `_request_for` issues
+        `max_tokens=self.max_tokens` -- the whole reply cap again. This bound
+        lives on the hold path's continuation and does not reach that pass.
+        It is left open rather than closed, and the reason is the magnitude and
+        not the effort: `k * first_clause_spoken_chars` is a multiple of what
+        THIS turn's opening clause was, and on a post-tool pass that quantity
+        is either already spent or never existed -- a request 1 that ends in
+        `tool_calls` emits no text, so the hold's continuation is never reached
+        and `first_clause_spoken_chars` is 0, leaving only the FLOOR to bound a
+        tool's ANSWER. Carrying this number onto a pass it was not measured
+        from is the same fault as sizing the bound on the directive's length,
+        which is the thing that was refused. Both live runs recorded
+        `tool_loop.calls: 0`, so it is not what happened; what makes it
+        measurable before anyone sizes it is that `continuation_bound_chars`
+        and `continuation_bound_hit` are now on the `decode_pacing` row and
+        `calls` is on the `tool_loop` row for the same `run_id`, so "a bounded
+        greeting that also called a tool" is one join and no longer a guess.
+        """
+        if not self.pacing.hold:
+            return None
+        if run.turn.trigger != PRESENCE_TRIGGER:
+            return None
+        if run.turn.text_joined or run.turn.merged_fragments:
+            return None
+        if not (run.turn.system_context or "").strip():
+            return None
+        bound = self.pacing.greeting_bound_chars(run.first_clause_spoken_chars)
+        return bound if bound > 0 else None
+
+    def _release_held_tail(
+        self, session: _Session, run: Run, tail: str, parts: list[str]
+    ) -> None:
+        """Release text the bound's buffer is holding. WHOLE, and always.
+
+        Appends to `parts` in place, because `parts` is both what has been
+        released and the running measure `_past_bound` is taken against.
+
+        **Nothing is dropped here, and that is the fix for a splice.** An
+        earlier version refused a tail the bound could not afford, which left
+        text that had come off the wire unreleased while the stream stayed
+        open -- so a later, shorter sentence could still be released and the
+        utterance was spliced in the middle, with the spliced version the one
+        persisted on the `turns` row. The bound is enforced in exactly one
+        place now (`_past_bound`, after the release), so a release never has
+        to decide affordability.
+        """
+        if not tail:
+            return
+        emitted = self._consume(session, run, TextDelta(text=tail), add_usage=True)
+        if emitted:
+            parts.append(emitted)
+
+    def _past_bound(self, prior: str, said: list[str], bound: int) -> bool:
+        """Has the utterance RELEASED SO FAR reached the bound?
+
+        The measure spans the whole utterance, not request 2, because what Ryan
+        heard was the utterance: request 1's clause (`prior`) and everything
+        request 2 has released (`said`).
+
+        Measured with `spoken_len(..., head=True)` -- tags stripped, the
+        anchored `SAY:` prefix stripped, the cut point's whitespace stripped --
+        because that is what the speaker is handed, and because it is the same
+        function that produced `run.first_clause_spoken_chars`, which the bound
+        is a multiple of. Measuring the bound and its own multiplicand in two
+        different units is how a 78-character clause bought 15 characters of
+        audio (results 29, run `r9823dacd9764`).
+
+        **WHY THIS IS ASKED AFTER THE SENTENCE IS RELEASED, AND WHAT IT COSTS.**
+        The caller releases a completed sentence and then asks this; the answer
+        ends the stream. So the guarantee is **`bound` plus at most one
+        sentence**, and NOT `<= bound`. That is a decision, taken by the owner
+        2026-10-10, against the alternative of asking first:
+
+        * Asking first -- refuse the sentence that would cross -- caps the
+          utterance at the bound exactly, but `cut_at_sentence_end` returns
+          EVERY completed sentence in the buffer, so when the continuation's
+          first sentence alone exceeds the headroom the continuation
+          contributes **nothing at all** and the reply ends wherever request
+          1's abort fell, which is mid-word. On a 54-character clause the
+          headroom is about 66 spoken characters and a 32B model's sentence
+          runs 60-120, so that is the COMMON shape, not the exotic one: the fix
+          would have produced half-greetings on most arrivals.
+        * Cutting a partial clause prefix instead was refused as well: it puts
+          a second cut rule in the engine competing with the voice gateway's
+          own `ClauseCutter` (`brain/src/brain/gateway_voice/tts.py:1698`).
+
+        A slightly-long greeting is a far better failure than a greeting that
+        stops mid-word, so the overrun is taken. It is bounded above by one
+        sentence and cannot compound: `>=` means the first crossing ends it.
+        """
+        return spoken_len(prior + "".join(said), head=True) >= bound
+
     async def _one_request(
         self, session: _Session, run: Run, base: list[dict[str, Any]],
         text_so_far: str, max_tokens: int, *, stop_at_first_clause: bool = False,
-        continuation: bool = False,
+        continuation: bool = False, bound_chars: int | None = None,
     ) -> tuple[str | None, int, bool]:
         """One request of the hold path: its text, its tokens, and whether the
         engine was cut off at the first clause.
@@ -3088,6 +3268,44 @@ class RunEngine:
         first delta that survives the echo guard: what is being measured is
         when Tier A started answering, and a delta the guard swallowed still
         came off the wire.
+
+        **`bound_chars` is the arrival greeting's bound** (results
+        `arrival-greeting-read-aloud-20261010.md`, "THE BOUND"), and it is the
+        same mechanism as the abort above rather than a second one: the stream
+        is CUT -- `break` out of the `async for`, then `aclose`, which
+        disconnects the HTTP response -- and not given a smaller `max_tokens`.
+        `max_tokens` is untouched by it, deliberately: a ceiling is in tokens
+        and the complaint is in seconds of speech, so a token ceiling would
+        need a fourth chars<->tokens ratio to be set or tested, and no test
+        double in `tests/` generates according to `max_tokens` at all, so a
+        ceiling-shaped bound would be green on pre-fix code.
+
+        **Why the cut needs a buffer, and what it costs.** The bound is a
+        promise about what the speaker is HANDED, so no delta may be released
+        that breaks it -- and a released delta cannot be recalled. So with
+        `bound_chars` set, this request releases text one SENTENCE at a time
+        instead of one delta at a time: `cut_at_sentence_end` (the same
+        boundary rule as the burst loop's, imported and not restated) holds the
+        incomplete tail, and the first completed sentence that would take the
+        utterance past the bound is dropped along with the rest of the stream.
+        The cut therefore lands exactly on a sentence end and the utterance is
+        never over the bound -- the two properties cannot both hold while every
+        delta is released as it arrives. The cost is that the continuation's
+        `assistant_delta` frames are sentence-sized on a bounded turn. That
+        buys no silence, and the reason is NOT the Pi -- there is no cutter in
+        `body/` at all: the clause cutter is the voice gateway's, in this
+        process (`brain/src/brain/gateway_voice/tts.py:1698`), and it already
+        holds text until a clause boundary before anything is synthesised. So
+        sentence-sized frames reach the same cutter that was going to buffer
+        them anyway. It is only ever on for a turn the gate let through; with
+        `bound_chars=None` -- every turn Ryan speaks -- not one byte of this
+        runs.
+
+        **What it is NOT invisible to.** A bounded turn's reply is SHORTER than
+        what the model wrote, so `_stream_once`'s "the Pi sees the same text,
+        later" does not hold here and is qualified there. The per-run frame
+        CONTRACT is untouched -- one ack, N deltas, one terminal -- and the
+        bound is the one thing in this module that changes the text itself.
         """
         request = self._burst_request(run, base, text_so_far, max_tokens)
         run.bursts += 1
@@ -3103,6 +3321,10 @@ class RunEngine:
         parts: list[str] = []
         text = ""
         aborted = False
+        bounded = False
+        # The bound's buffer: the tail that has no sentence mark yet. Always
+        # "" without `bound_chars`, which is what makes that path untouched.
+        pending = ""
         if continuation:
             # The request as it goes out. `stream_turn` is a generator, so the
             # HTTP request is made on the first `__anext__` below; this is the
@@ -3113,7 +3335,30 @@ class RunEngine:
                 if continuation and run.continuation_first_delta_at is None:
                     run.continuation_first_delta_at = self.clock.now()
                 self._arm_watchdog(session, run)
-                emitted = self._consume(session, run, delta, add_usage=True)
+                release = delta
+                if bound_chars is not None:
+                    if isinstance(delta, TextDelta):
+                        pending += delta.text
+                        sentences, pending = cut_at_sentence_end(pending)
+                        if not sentences:
+                            continue
+                        # The completed sentences, as ONE delta. `delta` itself
+                        # is left alone so the loop variable still says what
+                        # came off the wire and this says what is released.
+                        release = TextDelta(text=sentences)
+                    elif pending:
+                        # Anything that is NOT text -- a tool call, the usage
+                        # block -- must not overtake text that came off the
+                        # wire ahead of it. `_consume` emits a `tool_call`
+                        # frame and flushes the head-hold, so a buffer held
+                        # across it would reorder the turn's frames. Released
+                        # WHOLE and unconditionally: a tail that came off the
+                        # wire and is then dropped while a later, shorter
+                        # sentence is still released splices the utterance,
+                        # and the spliced text is what gets persisted.
+                        held, pending = pending, ""
+                        self._release_held_tail(session, run, held, parts)
+                emitted = self._consume(session, run, release, add_usage=True)
                 if emitted:
                     parts.append(emitted)
                     if stop_at_first_clause:
@@ -3121,7 +3366,32 @@ class RunEngine:
                         if cut_at_first_clause(text, self.pacing.first_clause_min_chars)[0]:
                             aborted = True
                             break
-            if aborted:
+                # THE BOUND, TESTED AFTER THE RELEASE AND NOT BEFORE IT, and
+                # the whole of the trade is in that ordering. See
+                # `_past_bound`.
+                if bound_chars is not None and self._past_bound(
+                    text_so_far, parts, bound_chars
+                ):
+                    bounded = True
+                    break
+            if pending and not bounded and bound_chars is not None:
+                # End of stream with a tail that never got its sentence mark --
+                # the model stopped mid-sentence, or on a mark that is the last
+                # character (`cut_at_sentence_end` will not take that as a
+                # boundary). It is the end of the reply either way, so it is
+                # released rather than held: a greeting SHORTER than its bound
+                # must come out byte for byte.
+                #
+                # Reachable only when the stream ends with NO non-text delta
+                # after its last text -- vLLM sends the usage block last
+                # (`stream_options.include_usage`), and that block takes the
+                # `elif pending` branch above, so in production and under
+                # `BurstGateway` this is the backstop and not the path.
+                # `tests/rules/test_decode_pacing.py`'s `TruncatedGateway` is
+                # the double that actually enters it.
+                self._release_held_tail(session, run, pending, parts)
+                pending = ""
+            if aborted or bounded:
                 # Out of the `async for`, so nothing is suspended inside the
                 # generator and `aclose` cannot raise the "already running"
                 # RuntimeError `abort` documents. It is still suppressed: a
@@ -3134,6 +3404,11 @@ class RunEngine:
         finally:
             self._disarm_echo(run)
             session.stream = None
+            if bound_chars is not None:
+                # The RESULT of the bound, not its value: a row that carries
+                # only `continuation_bound_chars` cannot tell a bound that
+                # fired from a greeting that never reached it.
+                run.continuation_bound_hit = bounded
         # A request boundary is a provider event, exactly as a burst boundary
         # is: the 120 s inactivity watchdog must not fire across the hold.
         self._arm_watchdog(session, run)
@@ -4788,6 +5063,9 @@ class RunEngine:
             "first_clause_tokens": 11,        # request 1's decoded tokens
             "abort_used": true,               # request 1 ended AT the clause
             "request1_max_tokens": 40,        # the ceiling it was issued with
+            "continuation_bound_chars": 144,  # ... and what request 2 was allowed
+            "continuation_bound_hit": true,   # ... and whether the cut fired
+            "reply_spoken_chars": 166,        # ... and what was actually said
             "hold_s": 2.41,                   # decode held for first audio
             "hold_release": "audio_sent",     # audio_sent | cap | no_session
             "hold_release_mode": "poll",      # poll | event: how it noticed
@@ -4825,6 +5103,19 @@ class RunEngine:
         this row means under `abort_used: true` and it is stated here rather
         than left to be discovered from a re-prefill that looks half the size
         it was.
+
+        **THREE ZEROS ON A CUT TURN MEAN "NOT MEASURED", NOT "ZERO", and the
+        bound makes a second way in.** The usage block is the LAST chunk of a
+        stream, so any request this engine disconnects never delivers one --
+        already true of an aborted request 1, and now true of a bounded
+        continuation as well. On a turn whose bound fired,
+        `continuation_prompt_tokens` reads 0 and `prompt_tokens`,
+        `cached_tokens` and `completion_tokens` lose request 2's share, so a
+        bounded turn is indistinguishable by those columns from a perfect
+        prefix-cache hit and must not be read as one. `continuation_bound_hit`
+        is the field that says which it was, and it is on this same row for
+        exactly that reason: there is no way to measure the tokens of a request
+        we hung up on, so the row says so instead of implying a number.
 
         and the SUMS also land on the `runs` row through its existing token
         columns, so `select ... from runs` still prices the turn and
@@ -4867,6 +5158,22 @@ class RunEngine:
                 "continuation_first_token_ms": _ms_from(
                     run.continuation_sent_at, run.continuation_first_delta_at
                 ),
+                # The arrival greeting's bound, and the one field on this row
+                # that says what request 2 was ALLOWED rather than when it was
+                # sent. `None` is "no bound on this turn", which is every turn
+                # that is not an arrival greeting; a number is the SPOKEN
+                # characters the whole utterance was allowed, so a live read of
+                # the next arrival can be asserted in both directions -- the
+                # bound was applied, and the reply came in under it -- off one
+                # row. Added deliberately: the row's key test is containment,
+                # so a field nobody adds on purpose is simply not there.
+                "continuation_bound_chars": run.continuation_bound_chars,
+                "continuation_bound_hit": run.continuation_bound_hit,
+                # The RESULT, in the bound's own unit, on every hold turn
+                # whether bounded or not -- so the row carries both the cap and
+                # what the utterance came to, and the known-good distribution
+                # the constants were sized on keeps being measured.
+                "reply_spoken_chars": spoken_len(run.text, head=True),
             }
         try:
             self.store.append(

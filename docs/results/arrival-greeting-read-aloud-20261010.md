@@ -200,6 +200,12 @@ directive's size, or the first clause's length, my call to make and record. I am
 > **Mechanism** a stream cut at a sentence end inside the continuation, not a
 > `max_tokens` ceiling.
 
+**AMENDED 2026-10-10, AT IMPLEMENTATION — do not quote the paragraph above without
+the addendum at the end of this section.** Two things in it were wrong as written: the
+gate needed a **third clause** (it was reachable from Ryan's own speech through the
+engine's merge), and the magnitude is a bound **plus at most one sentence**, not a
+ceiling.
+
 Three reasons, each of which killed one of the simpler forms:
 
 **1. The directive's SIZE moves opposite to its subject.** The arrival directive is 149
@@ -291,6 +297,81 @@ post-tool pass goes continuous and `_request_for` issues `max_tokens=self.max_to
 `_stream_first_clause_hold` does not cover that pass. Both live runs recorded `calls: 0`,
 so it is not what happened tonight; it is the next thing that will, and whoever
 implements this should say in the commit whether they closed it or left it.
+
+### ADDENDUM, 2026-10-10, written at implementation and ruled as owner
+
+Two defects in the decision above were driven by an adversarial review of the
+implementation and confirmed by reading the code. Both are corrected here; the three
+pillars — gate, magnitude, stream cut — stand.
+
+**1. THE GUARANTEE IS `bound + at most one sentence`, NOT `<= bound`.** The pin above
+says "asserting `spoken_len(sink.reply()) <= bound`". That is not what ships, and the
+exact ceiling it describes could not be built without a worse bug. `cut_at_sentence_end`
+returns **every** completed sentence in the buffer, so an implementation that refuses the
+sentence which would cross the bound emits **nothing at all** from the continuation
+whenever the first sentence alone exceeds the headroom — and the reply then ends wherever
+request 1's abort fell, which is mid-word. On a 54-character clause the headroom is ~66
+spoken characters and a 32B model's sentence runs 60–120, so that is the **common** shape.
+Built that way and run, a 100-character first sentence produced exactly
+`"…take care of all of that, and h"` and nothing else: a half-greeting, audible, on most
+arrivals.
+
+So the engine **releases the sentence that crosses the bound and then cuts the stream.**
+The utterance can exceed the bound by one sentence and can never be a half-greeting. The
+partial-clause-prefix alternative was refused as well: it puts a second cut rule in the
+engine competing with the voice gateway's own `ClauseCutter`
+(`brain/src/brain/gateway_voice/tts.py:1698` — the cutter is in THIS process, not on the
+Pi; there is no cutter in `body/` at all, which is a misattribution worth correcting
+wherever it appears). A slightly-long greeting is a far better failure than a greeting
+that stops mid-word. On the live numbers: bound 144, reply 165, against the 451 the same
+script produces unbounded.
+
+**2. THE GATE NEEDED A THIRD CLAUSE. It was reachable from Ryan's own speech.** The safety
+argument above — "the deployed Pi never sends a `system_context`, so it is `None` on
+everything Ryan says" — is true of what the Pi **sends** and false of what the gate
+**reads**, because the gate reads the turn after the engine's merge. `_merge_locked`
+(`engine.py:978`, the directive carry at `:1030-1045`) mutates the **incoming** turn,
+which keeps its own `trigger`, and combines directives. A presence wake arriving within
+`MERGE_WINDOW_S` (12.0 s, `turn_route.py:111`; `route_final` has no trigger condition) of
+a live voice turn is priority 30 against 100 (`turn/states.py:67-80`), so it routes and
+merges — and the result is `trigger="presence"` **with** a directive whose text is Ryan's
+question. Driven end to end: merged user row, `continuation_bound_chars: 144`, the reply
+cut. Nothing in `tests/rules/test_decode_pacing.py` saw it because all of its engines pin
+`merge_window_s=0.0`, which never takes the merge route at all.
+
+The third clause is **`run.turn.merged_fragments == 0` and `not run.turn.text_joined`**.
+`via` does not catch it: the merge never re-stamps `via` and a wake's own `via` is `None`.
+`text_joined` is a new engine-internal flag set by **both** joins, because `_coalesce`
+(`engine.py:1209`) returns the QUEUED turn and would produce the same shape while leaving
+`merged_fragments` at 0. That coalesce half is **latent, not live, and was probed rather
+than argued**: `_queue_locked` refuses the queue slot to anything under `USER_PRIORITY`
+(`engine.py:1144-1147`, `Admission.BUSY`), presence is 30, so a wake can never occupy it.
+A test pins that refusal, so a change to the admission policy reds and names the cost.
+
+**3. The instrument could not read its own result, and now can.**
+`continuation_bound_chars` alone writes the same row for a bound that fired and a bound
+that was never reached, so the receipt could not tell "it worked" from "it discarded the
+greeting". The row now carries `continuation_bound_hit` (`None` unbounded / `False` not
+reached / `True` cut) and `reply_spoken_chars` (the utterance's own length, on every hold
+turn, so the distribution the constants were sized on keeps being measured). **And the
+three token counts on a cut turn mean "not measured", not "zero":** the usage block is the
+last chunk of a stream, so a disconnected request 2 is never priced and
+`continuation_prompt_tokens` reads 0 — indistinguishable from a perfect prefix-cache hit.
+`continuation_bound_hit` is the field that says which it was.
+
+**4. It is not only the arrival greeting.** Every `presence` wake carrying a directive is
+in scope, and `_unknown_dwell` is the second one — also a directive, also
+`trigger="presence"`, so the dwell name-ask is bounded by this too. Intended (it asks for
+one brief question), but it has to be said: the constants were sized on the arrival pair,
+and calling the gate "the arrival greeting" hides a second population inside it.
+
+**5. One claim elsewhere in the tree is now false and is qualified where it lives.**
+`engine.py` `_stream_once` says "the frames are the same either way … the Pi sees the same
+text, later", and `tests/rules/test_decode_pacing.py`'s header quotes the same brief. A
+bounded turn's reply is **shorter** than what the model wrote, and its continuation is
+released a sentence at a time rather than a delta at a time. The per-run frame contract —
+one ack, N deltas, one terminal — is untouched, and every turn outside the gate is
+byte-identical to the pre-bound engine.
 
 **Still not established, and not to be filled by argument:** why 10-10's replies exceeded
 one clause when 10-09's did not. n=2. The two candidates (the 00:16–00:25Z engine restart
