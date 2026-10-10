@@ -711,6 +711,11 @@ one run too early, by the brain box and by me.
 ### 50. The robot nods while it talks: 21 degrees off your face at full voice (2026-10-09 18:04Z)
 **What:** `SpeechWobbleVoice` pulls head pitch at weight 4.0 against the tracker's 1.5 whenever the robot speaks, so at full amplitude its face is 21 degrees off yours exactly when you are looking at it. Its own note calls the pitch expressive and takes the trade deliberately; that is a character judgement. Routing it through the same gaze-first bound as the emotions is a three-line change. **Options:** keep the talking nod as is; bound it like the emotions (within about 3 degrees of your face); something between. **Recommendation:** bound it; a talking robot that keeps eye contact reads better than one that nods away.
 
+### 51. The replay tests can no longer run beside the engine on gx10-1 (2026-10-10 00:03Z)
+**What:** the one test arm that starts a GPU child (the two golden camera replays) has failed on two consecutive runs tonight with the driver refusing memory beside the engine (8 then 32 kernel lines, the documented two severities; the engine holds 82.7 GiB of the 121 GiB pool at 0.700). The other three gates pass. Ruled for now: the worker stops the engine for the few minutes the replay arm runs and starts it again (an announced outage of about ten minutes per receipt, under your standing word that downtime is not a concern).
+**The structural fix needs you:** run the replay arm on gx10-2, which has no large engine. The recordings are camera footage of your home (two sequences from 2026-09-13, about 195 s), kept only on gx10-1 by the 5 MB rule and never put on origin. Moving them to gx10-2 needs your grant (a key or your laptop as the hop; the boxes have no ssh trust and the rule forbids an unauthenticated listener for this payload). **Options:** (a) you copy the two sequence directories from gx10-1's `~/bench-archive/31/` to gx10-2's `~/bench-archive/31/` yourself; (b) you grant gx10-1 a one-off key to gx10-2 for the copy; (c) leave it, and every gx10-1 receipt costs a ten-minute engine outage.
+**Recommendation:** (a) or (b); then the replay gate runs on gx10-2 and gx10-1's receipts stop touching the engine.
+
 ## Answered
 
 ### 48. Reserve 10.0.0.43 for the robot too (2026-10-08 06:09Z)
