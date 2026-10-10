@@ -1849,6 +1849,7 @@ claim wearing the weaker one's evidence.
 | when | event | child exit | stderr | NVRM in the child's window | receipt | source |
 |---|---|---|---|---|---|---|
 | **2026-10-09 22:52:05Z** | `nvjpeg error #5 (allocator failure)`, `cuda_decoder.cpp:786`, in `test-orders`' trailing replay invocation | **0** | 826 → **1175 B**, sha16 `763a40a4588f6103` → `ae29ee271855eac5`, **one** added line | **8 / 8 kernel lines**, all `NV_ERR_NO_MEMORY`, two bursts of four at 22:52:05Z — **8 of this boot's 9** | `~/bench-archive/task-owed-20261009/gates/receipt.txt` (9,441 B), `sum-of-exits 2`; re-run alone at 23:14:29Z on the same tree `194729ab`: **2 passed, 1 skipped** | **this receipt** |
+| **2026-10-09 23:34→23:54Z** | **THE FATAL ARM** — both children SIGSEGV, `[nvimgcodec] Failed to retain CUDA primary context`, in `test-orders`' trailing replay invocation | **139, both** | 826 → **896 B**, sha16 `763a40a4588f6103` → `a64bf38f43313419` | **32 / 32 kernel lines**, all `NV_ERR_NO_MEMORY` | `~/bench-archive/task151-fix-20261009/gates/receipt.txt`, `sum-of-exits 2`. **NO RE-RUN TAKEN** — `CLAUDE.md:3241-3250` conditions (1) and (2) both fail: the failing assertion is `assert run.returncode == 0`, not task 113's stderr guard, and the children did not exit 0. Resolved instead under planning's ruling of 2026-10-10 00:0xZ: the arm alone **with the engine stopped** → **exit 0, 2 passed**, Tier A outage 9 min 21 s | **this receipt** |
 | 2026-10-02 (×3 in nine hours) | replay child failing to get CUDA resources | — | — | — | — | back-filled from `CLAUDE.md:3237-3239` |
 | 2026-10-01 | SIGSEGV, same family | — | — | — | — | back-filled from `CLAUDE.md:3238` |
 | 2026-09-28 | SIGSEGV, same family | — | — | — | — | back-filled from `CLAUDE.md:3238` |
@@ -1888,3 +1889,32 @@ packages while the commit touches no GPU, decoder or perception code.
 **`ARTEFACTS` was not touched**, per the rule: the case passes most runs, so enrolling
 it would red every healthy sweep and silence the one instrument that sees the decoder
 losing CUDA resources.
+
+### The causal contrast, 2026-10-10 — the first controlled measurement of this condition
+
+The fatal arm's resolution produced what three weeks of investigation could not: **the
+same tree, the same two replay cases, with and without the engine resident.**
+
+| window | engine | NVRM | kernel lines | the two replay cases |
+|---|---|---|---|---|
+| 23:34:17Z → 23:54:53Z | **up**, `VLLM::Worker` 82,683 MiB | **32** | 32 | both **exit 139**, SIGSEGV |
+| 00:16:31Z → 00:23:58Z | **stopped** | **0** | 0 | both **pass**, 20.27 s |
+
+Thirty-two `NV_ERR_NO_MEMORY` with the engine resident and **zero** with it stopped,
+`dirty-lines 0` at both ends of the receipt and the tree unchanged between the runs.
+That is the condition being **the box's and not the tree's**, demonstrated rather than
+argued — and it is what §505-512's severity ladder (8 non-fatal, 32 fatal) had been
+describing without a control.
+
+**What the procedure costs, measured:** `docker stop -t 30` → arm → `docker start`,
+with Tier A unavailable from **00:16:31.811Z** to the serve line at **00:25:52.948Z**
+— **9 min 21 s**, of which the arm itself is 20.3 s and the rest is the engine's cold
+load. The brain answered `/health` 200 throughout and no brain restart was taken
+inside the window. **So the per-receipt price of a green replay arm on this box is a
+nine-minute Tier A outage**, which is the number RYAN-DECISIONS 51 (moving the arm to
+the engine-free box) has to beat.
+
+**One thing that moved and is not the ruling's:** the engine came back at **88,427
+MiB** against 82,683 before the stop, and NVRM since boot went **41 → 49** across the
+restart. Those eight are the engine's own load allocating, outside the measured
+window, and they say the headroom is tighter after a restart than before one.
