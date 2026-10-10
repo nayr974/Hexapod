@@ -119,17 +119,63 @@ them.
 
 ### So (a) and (b) converge on one defect, and it is not the abort
 
-**Nothing tells the continuation that the utterance was a greeting.** It is issued as
-a fresh request with its own ceiling over an **18,120-token** continuation prompt, and
-a model given that much context and no utterance-level bound writes at length. The
-first clause was 54 characters; the finished utterance was 345–471.
+**CORRECTED 2026-10-10 ~03:25Z — the sentence this whole section was built on was
+false. What it said:** *"Nothing tells the continuation that the utterance was a
+greeting."*
+
+**It does.** `base` is rendered ONCE at `engine.py:2932` and `_burst_request` reuses it
+verbatim (`messages = list(base)`, `engine.py:3598`); the directive is merged into the
+**leading system message** (`assembly.py:1186`) from a slot declared `protected=True`
+(`assembly.py:1153`), so the fitter cannot trim it. The store says the same without
+reading one character of text — `directive_chars` / `directive_sha` are written per
+request (`rows.py:678-680`), and on BOTH runs BOTH request rows read:
+
+    run_id         idx  dir_chars  dir_sha8   max_tokens
+    r93355599b875   1      149     687f322a      512
+    r93355599b875   2      149     687f322a      492
+    r33101183152b   1      149     687f322a      512
+    r33101183152b   2      149     687f322a      492
+
+The 149-character arrival directive — the one that asks for **one short line** — is in
+request 2's prompt, in the protected system slot, both times. The continuation is not
+blind. **It was told, and it wrote 345–471 characters anyway.**
+
+**The true claim is mechanical, not informational: nothing BOUNDS the continuation by
+the directive.** The model is asked for one short line and handed a 492-token ceiling
+over an **18,120-token** prompt; the directive is advice and the ceiling is the only
+enforcement. That is the defect. The first clause was 54 characters; the finished
+utterance was 345–471.
+
+**What the error cost:** a prompt-side fix is NOT ruled out by the premise I published,
+because the premise was wrong. It is still not the fix I am taking — the reason is in
+THE BOUND below — but it was never refuted here, and this file implied it had been.
 
 **And this sharpens the correction to the ruling's premise.** The ruling supposed a
 continuation is *"bounded by the first request's REMAINING budget"*. The pacer's own
 row refutes it: `request1_max_tokens` is **512** on both the aborted and the
-unaborted turn, and request 2 was issued with **492** — a *fresh* ceiling, decremented
-by nothing that relates to how much had already been spoken. **53 characters had been
-spoken and 492 tokens remained available.** A bound on the *request* cannot fix this;
+unaborted turn, and request 2 was issued with **492**.
+
+**CORRECTED 2026-10-10 ~03:25Z, and this one was mine twice over.** I wrote that 492
+was "decremented by nothing that relates to how much had already been spoken". It is
+decremented by *exactly* that: `budget -= produced` (`engine.py:2966`) where `produced`
+for an aborted request 1 is `max(1, len(text) // 3)` (`engine.py:3147`) — a
+three-chars-a-token estimate of the clause just spoken. 512 − 20 = 492 reproduces it.
+The decrement is not unrelated to the speech; **it is charged against the whole REPLY
+cap, so one spoken clause leaves ~96% of the cap standing.** That is why the request
+budget is the wrong bound — not because it ignores what was said, but because what was
+said is 4% of what it allows.
+
+**And `request1_max_tokens: 512` is not this mode's ceiling.** `_request1_tokens`
+returns the WHOLE budget when `self.pacing.hold_abort and run.tool_specs`
+(`engine.py:3190-3191`); only otherwise does it return
+`min(pacing.request1_max_tokens, budget)`, which with the abort on is the pacer's
+`burst_tokens` = **40** (`pacing.py:668`, `pacing.py:268`). The store confirms the
+branch took the tools arm: **9 tools offered on all four request rows** of the two
+runs. So 512 is the tool narrowing, and a tools-free greeting will read 40 on that
+field — a future reader comparing rows must not call that a change. It does not touch
+the diagnosis: the abort ended request 1, not the ceiling.
+
+**53 characters had been spoken and 492 tokens remained available.** A bound on the *request* cannot fix this;
 the bound has to be on **the utterance** — the directive's own size, or a small
 multiple of the first clause — or the ruled test passes while Ryan still hears a
 monologue.
@@ -142,3 +188,114 @@ unchanged. The candidates are the engine restart at 00:16-00:25Z (which cleared 
 prefix cache and came back 6.5 GB larger) and the `system_sha` difference
 (`1976f026ee9c5c2f` → `dc599821a0d4cb20`) — **neither tested, and n = 2.** It does not
 block the fix: bounding the utterance makes the length safe whichever way that falls.
+
+## THE BOUND — the decision, made as owner, 2026-10-10 ~03:30Z
+
+Planning's ruling: bound the continuation by **what the utterance was for** — the
+directive's size, or the first clause's length, my call to make and record. I am taking
+**neither of those two as stated.** The bound is:
+
+> **Gate** on `run.turn.trigger == presence.TRIGGER` **and** a non-empty
+> `run.turn.system_context`. **Magnitude** `max(FLOOR, k × run.first_clause_spoken_chars)`.
+> **Mechanism** a stream cut at a sentence end inside the continuation, not a
+> `max_tokens` ceiling.
+
+Three reasons, each of which killed one of the simpler forms:
+
+**1. The directive's SIZE moves opposite to its subject.** The arrival directive is 149
+characters — the store's own `directive_chars` — and asks for one short line. The
+`unknown:<pid>:dwell` directive (`_unknown_dwell`, `presence.py:240`) asks for one brief
+question, and its longest source literal is **1043** characters: roughly **7×** the
+directive buying *shorter* speech. (The honest caveat: 1043 is the source literal and
+149 is the rendered length. The arrival pair bounds the gap between those two measures
+— its longest literal is 139 and it renders to 149 — so the offset is a name, not an
+order of magnitude. Measured with `ast` over the literals, lengths only, after a first
+crude extractor of mine returned 0 literals for `_arrival` and was therefore no
+instrument at all.) Sizing a reply cap on directive length would
+give the terser utterance the larger budget. This is the same fault family as the
+`len(GIST_SYSTEM) < len(DESCRIBE_SYSTEM)` proxy already recorded in CLAUDE.md: a
+measure that correlates with its subject in the cases you looked at and inverts in the
+cases you did not. What the directive licenses is its **presence**, not its length.
+
+**2. The first clause's length, applied unconditionally, truncates Ryan.** His spoken
+turns take this identical path — `aborted:first_clause` ran 3× on 10-09, 13× on 10-08,
+25× on 10-06, 7× on 10-05, and those are his turns, not greetings. A legitimate
+400-character answer opening with a 50-character clause would be cut to `k × 50`. **A
+bound that truncates ordinary conversation is a worse bug than the monologue it fixes.**
+The gate is what makes the magnitude safe, and it is safe *by construction rather than
+by tuning*: the deployed Pi never sends a `system_context` (`body/shell/audio.py` calls
+`frames.chat_send` without it and `body/frames.py` omits the key when `None`), so
+`run.turn.system_context is None` on everything Ryan says. The `trigger` clause is in
+the gate as well as the `system_context` test because the inner voice (`deliver.py`)
+and the social remark (`social/submit.py`) also carry directives on session `"reachy"`
+and also take the hold path — and both want an ordinary-length line.
+
+**3. A `max_tokens` bound cannot be tested, in this repository, today.** No test double
+in `tests/` generates according to `max_tokens` — `BurstGateway` and `ScriptedGateway`
+emit their whole script and then a scripted `UsageDelta`. So with a ceiling-shaped fix,
+"total spoken chars within the bound" is `len(sink.reply())`, which is the script: the
+same length before and after the fix, **green on pre-fix code**. The alternative is to
+teach the double to truncate at `max_tokens × chars-per-token`, which puts a fourth
+chars↔tokens ratio into a double shared across at least three test files — *a second
+speller of the engine's own arithmetic, living in the test tree.* The stream cut makes
+`len(sink.reply())` engine-bounded, so every existing double works unchanged and the
+greeting arm is red on pre-fix by construction. The test's shape decided the fix's
+shape, and that is the right way round.
+
+The mechanism also answers my own earlier objection to disarming the pacer — that it
+leaves the greeting cut off mid-clause. `cut_at_sentence_end` is already imported into
+`engine.py`, and the cut lands on a sentence boundary rather than wherever a token
+ceiling falls. And it keeps the bound in the units the complaint is in: Ryan hears
+*seconds*, and the only measured chars↔time arithmetic in the brain is
+`PacingConfig.first_clause_min_chars` (`audio_ms = 697.80 + 60.146 × spoken_chars`),
+whose docstring declares itself the one place that conversion happens. A chars-shaped
+bound needs no new constant; a token-shaped one needs a fourth.
+
+**`k` and `FLOOR` are not set from the two bad runs.** Sizing a bound on the n=2 that
+produced it is sizing on the evidence. They come from the known-good days' first-clause
+distribution (36–74 spoken chars, 2.1–4.5 s) with headroom, and `FLOOR` exists so a
+5-character clause cannot produce a 15-character cap — results 29's own precedent for
+exactly that failure. On the live numbers k=3 gives 54 → 162 chars ≈ 10.4 s by the
+regression above: a **loosening** of the good days and a 2–3× tightening of the 345–471
+we are fixing.
+
+**The instrument, and it does not exist yet — stated precisely, because my first
+version of this sentence was too wide.** `_record_pacing` (`engine.py:4763`) *does*
+record four `continuation_*` fields: `continuation_prompt_tokens`,
+`continuation_sent_ms`, `continuation_first_delta_ms`, `continuation_first_token_ms`.
+What it does not record is **anything about what request 2 was allowed or produced** —
+no ceiling, no length. The row tells you when the continuation was sent and how big its
+prompt was, and nothing about its output. So today nothing records what request 2 was
+allowed. The fix adds
+`continuation_bound_chars` to that dict deliberately — that is the field a live read of
+the next arrival is asserted against, in both directions. The row's existing key test is
+containment (`assert key in row`), not equality, so adding it reds nothing; it has to be
+added on purpose or it will not be there.
+
+**The two-sided pin the test must carry** — a one-sided floor would pass a bound that
+fires on everything:
+
+- *Upper side, the bug:* a greeting arm whose script is a 400-character reply, asserting
+  `spoken_len(sink.reply()) <= bound`. Red pre-fix: the double emits all 400.
+- *Lower side, the cure being worse:* the **same** long script on a `trigger="voice"`
+  turn with no `system_context`, asserting `gateway.completed[1] is True` and the full
+  script length. `completed[index]` is the producer's own witness that request 2 ran to
+  the end, and it goes `False` the moment the engine closes the stream early — the same
+  instrument the existing abort test already uses for request 1.
+- Keep the existing exact-number assertion on `gateway.requests[1].max_tokens` so the
+  budget arithmetic cannot drift silently under the new bound.
+
+**One hole, named rather than closed.** If a greeting's continuation calls a tool, the
+post-tool pass goes continuous and `_request_for` issues `max_tokens=self.max_tokens` —
+**the full cap again, not the remaining budget**. A bound living only in
+`_stream_first_clause_hold` does not cover that pass. Both live runs recorded `calls: 0`,
+so it is not what happened tonight; it is the next thing that will, and whoever
+implements this should say in the commit whether they closed it or left it.
+
+**Still not established, and not to be filled by argument:** why 10-10's replies exceeded
+one clause when 10-09's did not. n=2. The two candidates (the 00:16–00:25Z engine restart
+clearing the prefix cache, the `system_sha` change) are both outside the brain's turn
+path. The one precedent in the tree is `test_presence_greeting_latency.py`, which records
+a cold 22,882-token prefill as the cause of a *different* greeting anomaly on 2026-10-05.
+The bound above is correct whether or not that question is ever answered — which is why
+it is not waiting on it.
