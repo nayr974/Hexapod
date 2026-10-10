@@ -2970,6 +2970,15 @@ other worker's box; a brief names the box it is for.
   extension taken after an interim look is a two-stage design and its
   nominal p is reported as nominal, with the boundary it clears and the
   one it does not.
+- A FIGURE CARRIES ITS DENOMINATOR OR IT ANSWERS A QUESTION NOBODY ASKED OF IT:
+  on 2026-10-10 "the disk is at 97 percent" ordered a log rotation first, and
+  the whole log directory was 820 MB of 835 G used, 0.096 percent (`~/.cache`
+  220 G and 20.7 GB of dangling Docker images are the disk); the rotation stays
+  right for its own reasons (an unbounded file carrying transcripts that nobody
+  else can rotate) and the urgency was false (gx10-1's read, the fourth figure
+  that day to carry a conclusion it could not support: 897-in-15-minutes,
+  `clients: 0`, the mixed 5.47, the 97 percent). The re-read rule catches a
+  figure's source; this needs its denominator read beside it.
 - A FIGURE IS RE-READ IN THE RESULTS FILE IT IS CITED FROM, IN THE HOUR IT IS
   CITED, because our own RETRACTIONS are the citations most likely to sound
   settled: on 2026-10-09 the planning session's ruling for brief 151 reinstated

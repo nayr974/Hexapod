@@ -716,6 +716,10 @@ one run too early, by the brain box and by me.
 **The structural fix needs you:** run the replay arm on gx10-2, which has no large engine. The recordings are camera footage of your home (two sequences from 2026-09-13, about 195 s), kept only on gx10-1 by the 5 MB rule and never put on origin. Moving them to gx10-2 needs your grant (a key or your laptop as the hop; the boxes have no ssh trust and the rule forbids an unauthenticated listener for this payload). **Options:** (a) you copy the two sequence directories from gx10-1's `~/bench-archive/31/` to gx10-2's `~/bench-archive/31/` yourself; (b) you grant gx10-1 a one-off key to gx10-2 for the copy; (c) leave it, and every gx10-1 receipt costs a ten-minute engine outage.
 **Recommendation:** (a) or (b); then the replay gate runs on gx10-2 and gx10-1's receipts stop touching the engine.
 
+### 52. gx10-1's disk is at 97 percent and the logs are not why (2026-10-10 02:03Z)
+**What:** `$HOME` on gx10-1 is 835 G of 916 G used, 35 G free. The brain's log (558 MB) and the whole log directory (820 MB) are 0.1 percent of that; rotating them is right for other reasons (an unbounded file carrying transcripts) and does nothing for the disk. Where the space is, measured: `~/.cache` 220 G (of which `~/.cache/uv` 24 G), `~/corpora` 37 G, `~/venvs` 22 G, `~/Repos` 13 G, `~/build` 9.9 G, `~/.codex` 4.8 G, `~/bench-archive` 3.8 G; and Docker reports 20.7 GB of images reclaimable (95 percent of 21.72 GB) plus 703 MB in containers. The workers do not delete what they did not create, and your cache is your working state.
+**Ask:** say what may go. Cheapest with no risk to the robot: `docker image prune` of the dangling images (20.7 GB; the live engine's image and its retained rollback containers are not dangling and are never touched). Larger: what under `~/.cache` (220 G) is live for you; the worker would list the top entries by name and size for you to strike, deleting nothing until you do. **Recommendation:** the Docker prune now; the cache listing for your strike.
+
 ## Answered
 
 ### 48. Reserve 10.0.0.43 for the robot too (2026-10-08 06:09Z)
