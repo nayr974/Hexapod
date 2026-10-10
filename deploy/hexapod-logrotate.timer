@@ -1,0 +1,48 @@
+# THE DAILY ROTATION. Task 153 A.
+#
+# =========================== INSTALL (Ryan's, once) ==========================
+#   mkdir -p ~/.config/logrotate ~/.config/systemd/user
+#   install -m 0644 deploy/logrotate-hexapod.conf  ~/.config/logrotate/hexapod.conf
+#   install -m 0644 deploy/hexapod-logrotate.service ~/.config/systemd/user/
+#   install -m 0644 deploy/hexapod-logrotate.timer   ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now hexapod-logrotate.timer
+#   systemctl --user list-timers hexapod-logrotate.timer
+# `enable` needs the user manager to persist across logout, which it already
+# does on this box (`loginctl show-user ryan -p Linger`); check it rather than
+# assume it, because without lingering a --user timer stops at logout and a
+# rotation that only runs while somebody is logged in is not a rotation.
+# =============================================================================
+#
+# 03:30 UTC, AND THE TIMEZONE IS WRITTEN DOWN. `OnCalendar` without a zone is
+# the system's LOCAL time, and reading a local stamp as UTC is a fault this
+# project has paid for repeatedly (`tools/four_gates.sh`'s `boot_epoch`
+# comment: `date -u -d "$(uptime -s)"` lands seven hours off). The box runs
+# UTC today; `UTC` here means it keeps running at 03:30Z if that ever changes.
+#
+# WHY 03:30Z. It is clear of the brain's 04:00 prelude boundary (the prefix
+# re-pad and cache re-warm), clear of the 08:45Z nightly, and in the quietest
+# part of Ryan's day, so the copytruncate race window falls where the brain is
+# least likely to be mid-turn.
+
+[Unit]
+Description=Daily rotation of the hexapod brain and perception logs (task 153)
+Documentation=file:///home/ryan/Repos/Hexapod/deploy/logrotate-hexapod.conf
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 UTC
+
+# A missed day is rotated at the next start rather than skipped: the box is
+# rebooted for LAN work and a log that only rotates on a box that was up at
+# 03:30Z is a log that grows through every maintenance window.
+Persistent=true
+
+# Five minutes of jitter so this never lands on the same second as anything
+# else that woke at 03:30.
+RandomizedDelaySec=300
+AccuracySec=1min
+
+Unit=hexapod-logrotate.service
+
+[Install]
+WantedBy=timers.target

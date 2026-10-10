@@ -1,0 +1,60 @@
+# ONE logrotate RUN, AS RYAN, OVER THE BRAIN'S AND PERCEPTION'S LOGS. Task 153 A.
+#
+# WHY A USER UNIT AND NOT /etc/logrotate.d. The system `logrotate.timer` is
+# enabled on this box and runs as root, and a root rotation of a file in
+# `$HOME` would leave root-owned copies in a directory the two units write
+# into -- and `/etc` needs sudo, which this session does not have and does not
+# want for a log file. These are Ryan's files, in Ryan's `$HOME`, written by
+# Ryan's --user units, so the rotation is Ryan's too.
+#
+# WHY A SEPARATE STATE FILE. `/var/lib/logrotate/status` is root-owned;
+# logrotate run as Ryan cannot write it and would refuse. `--state` gives this
+# run its own, and it must NOT live in `log/` -- it would then be a file in
+# the directory being rotated. It sits one level up, beside `log/`.
+#
+# WHAT IT DOES NOT DO. No `postrotate`, no signal, no restart: see
+# `deploy/logrotate-hexapod.conf`'s header for why `copytruncate` needs none
+# of them, and why a rename would cost a brain restart.
+
+[Unit]
+Description=Rotate the hexapod brain and perception logs (task 153)
+Documentation=file:///home/ryan/Repos/Hexapod/deploy/logrotate-hexapod.conf
+Documentation=file:///home/ryan/Repos/Hexapod/docs/results/153-logs-and-silent-declines.md
+
+[Service]
+Type=oneshot
+
+# THE DIRECTORY MUST EXIST BEFORE --state IS OPENED, and it is the same
+# `mkdir -p` guard every unit in `deploy/` carries for the same reason
+# (brain.service:267, perception.service:225): a missing directory is a
+# first-run failure with a confusing message, not a condition worth having.
+ExecStartPre=/bin/mkdir -p %h/.local/state/hexapod
+
+# `--state` FIRST, so an unreadable config cannot be blamed on the state file.
+# No `--verbose`: the unit's own journal entry is the record, and logrotate's
+# verbose output names the files it read, which is the one thing here that
+# does not need saying twice.
+ExecStart=/usr/sbin/logrotate --state %h/.local/state/hexapod/logrotate.status %h/.config/logrotate/hexapod.conf
+
+# A rotation that fails is a rotation that failed. It must not retry in a loop
+# (a 557 MiB copy on a 96 %-full disk is not a thing to retry blind) and it
+# must not be silent: `oneshot` + no `Restart=` means one attempt, and the
+# failure lands in `systemctl --user status hexapod-logrotate.service`.
+
+# The least it can have and still copy a file and truncate it.
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+NoNewPrivileges=true
+# NOT ProtectHome: `$HOME` is the whole subject.
+# NOT ProtectSystem=strict: it needs /usr/sbin/logrotate and /usr/bin/gzip.
+
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+# Nothing. This unit is driven by its timer, and a WantedBy here would make it
+# run once at every login as well -- a second rotation on a day the timer has
+# already taken one, which `rotate 14` would then charge a generation for.

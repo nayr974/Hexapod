@@ -24,6 +24,7 @@ there too -- what an offline test pins ``Config.tier_a_url`` to, so a bare
 from __future__ import annotations
 
 import datetime
+import importlib.util
 import ipaddress
 import os
 import pathlib
@@ -135,6 +136,161 @@ def live_out_dir() -> pathlib.Path:
         return pathlib.Path(override).expanduser()
     stamp = datetime.datetime.now(datetime.UTC).strftime("%Y%m%dT%H%M%SZ")
     return LIVE_ROOT / stamp
+
+
+# ===================================================================
+# TASK 153 C: TIER A'S PORT, READ FROM THE ENGINE AND NEVER REMEMBERED
+# ===================================================================
+#
+# THE FAULT THIS CLOSES. `tests/rules/test_context.py` carried
+# `TIER_A_BASE = "http://127.0.0.1:8000"` -- task 08's address, and the engine
+# has served on `--port 18300` since task 28. Four `live` tests probed
+# `:8000/health`, got a connect refusal, and skipped saying *"Tier A is not
+# answering"*. That sentence is TRUE of `:8000` and says nothing whatever about
+# the engine, so four of the receipt's skips have been carried as CONDITIONAL
+# -- "waiting for a quieter box" -- while being UNREACHABLE. Measured
+# 2026-10-10 with Tier A up and holding ~82-88 GiB: `:8000` -> `000`,
+# `:18300` -> `200`.
+#
+# This is the wrong-port trap this project has paid for three times: `:18802`
+# for TTS, a near-miss reporting two live services dead on a `000`, and
+# `tools/quiet_gate.py`'s clause 3 exists for the 2026-09-26 instance of it.
+#
+# **AND THE FIX IS NOT 18300.** A second hard-coded port is the same fault with
+# a different number. The port comes from the thing that serves it, exactly as
+# quiet_gate clause 3 does it: `read_engine_argv` asks `docker inspect` for the
+# container's own `Path` + `Args` -- the live argv the process was exec'd with
+# -- and `tier_a_url_from_argv`, a pure function over that list, takes `--host`
+# and `--port` out of it. Those two functions are CALLED here, not copied: a
+# remembered port is the fault, and so is a remembered parser.
+#
+# AN UNREADABLE ARGV IS A SKIP AND NEVER A FALLBACK. "I could not find it" and
+# "it is not running" are different answers (`EngineArgvUnreadable`'s own
+# docstring, task 99 G.1), and both are reasons a `live` test skips -- but the
+# reason it prints now names the ARGV READ, so a reader can tell which.
+
+#: `tools/quiet_gate.py` is a TOOL, not a package module, so it is loaded by
+#: path. `tests/test_quiet_gate.py` has its own loader and keeps it: that file
+#: needs a FRESH module per test so it can stub `_docker`, where this one wants
+#: one module for the session. The thing that must not drift between them is
+#: the PORT LOGIC, and neither copies it -- both call the same two functions in
+#: the same file.
+_QUIET_GATE_PATH = REPO_ROOT / "tools" / "quiet_gate.py"
+_quiet_gate_module = None
+
+
+def load_quiet_gate():
+    """`tools/quiet_gate.py` as a module. Cached for the session."""
+    global _quiet_gate_module
+    if _quiet_gate_module is None:
+        spec = importlib.util.spec_from_file_location(
+            "quiet_gate_for_tests", _QUIET_GATE_PATH)
+        if spec is None or spec.loader is None:      # pragma: no cover
+            raise RuntimeError(f"cannot load {_QUIET_GATE_PATH}")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _quiet_gate_module = module
+    return _quiet_gate_module
+
+
+#: The container the engine runs in on gx10-1. A NAME, not a port: the name is
+#: the handle `docker inspect` takes and the port is what comes back out.
+#: `HEXAPOD_TIER_A_CONTAINER` overrides it for a box that names it otherwise.
+TIER_A_CONTAINER = os.environ.get("HEXAPOD_TIER_A_CONTAINER", "qwen38-flash")
+
+
+def tier_a_base_from_the_engine(timeout: float = 10.0) -> tuple[str | None, str]:
+    """`(base_url, how it was read)` -- Tier A's address, out of its own argv.
+
+    `(None, reason)` when the argv cannot be read or carries no usable port.
+    The reason carries the ARGV TOKEN COUNT beside the port, exactly as the
+    gate's clause 3 prints it, so a blind read announces itself: a reason that
+    says "43 tokens read" was a real read, and one that says `docker inspect
+    exit 1` was not.
+    """
+    gate = load_quiet_gate()
+    argv, source = gate.read_engine_argv(TIER_A_CONTAINER, timeout)
+    if argv is None:
+        return None, f"the engine's argv could not be read ({source})"
+    try:
+        url, detail = gate.tier_a_url_from_argv(argv)
+    except gate.EngineArgvUnreadable as exc:
+        return None, (f"the engine's argv was read ({source}, {len(argv)} "
+                      f"tokens) but carries no usable port: {exc}")
+    return url, f"{source}, {len(argv)} argv tokens; {detail}"
+
+
+@pytest.fixture(scope="session")
+def tier_a_base() -> str:
+    """Tier A's base URL, or a SKIP whose reason is about the engine.
+
+    THE SKIP IS CONDITIONAL AGAIN, and that is the whole point of the fixture.
+    Three outcomes, three different sentences:
+      * the argv could not be read      -> skip, naming the `docker inspect`;
+      * the argv was read and the port  -> skip, naming the port that was read
+        does not answer `/v1/models`       and the status it answered with;
+      * it answers 200                  -> the URL, and the test runs.
+    Only the third is "the engine is up", and before this fixture all three
+    read as the same sentence about `:8000`.
+
+    `/v1/models` and not `/health`: it is clause 3's own probe, and it is what
+    `_live_tier_a_up` in `test_context.py` already used for the one site that
+    was right.
+    """
+    import urllib.error
+    import urllib.request
+
+    base, how = tier_a_base_from_the_engine()
+    if base is None:
+        pytest.skip(how)
+    url = base.rstrip("/") + "/v1/models"
+    try:
+        with urllib.request.urlopen(url, timeout=5) as response:  # noqa: S310
+            status = response.status
+    except (urllib.error.URLError, OSError) as exc:
+        pytest.skip(f"Tier A does not answer {url} ({type(exc).__name__}); "
+                    f"the port was read from the engine, not assumed -- {how}")
+    if status != 200:
+        pytest.skip(f"Tier A answered {status} at {url}, not 200 -- {how}")
+    return base
+
+
+@pytest.fixture(scope="session")
+def tier_a_model(tier_a_base: str) -> str:
+    """The SERVED MODEL NAME, read off `/v1/models` on the engine's own port.
+
+    **THE SAME FAULT AS THE PORT, FOUND BY FIXING THE PORT.**
+    `test_context.py` also carried `TIER_A_MODEL = "tier-a"` -- task 08's
+    served-model name, from the same era as `:8000`. While the probe went to
+    `:8000` the tests skipped and the model name was never used, so the second
+    dead constant was invisible behind the first. With the port read from the
+    argv the tests RUN, and `POST /tokenize` with `{"model": "tier-a"}` answers
+    **404** `{"error": ...}` on this engine, which serves `qwen3.8-flash-next`
+    (measured 2026-10-10: `tier-a` -> 404, `qwen3.8-flash-next` -> 200 with
+    `count`, `tokens`, `max_model_len`).
+    `make test` runs `pytest -m "not replay"`, which COLLECTS `live` tests, so
+    leaving the model hard-coded would have turned four silent skips into four
+    gate failures.
+    
+    So the model comes from the engine too, for the same reason the port does:
+    `/v1/models` is the engine saying what it serves. One entry is the answer;
+    more than one is ambiguous and is a skip, never a guess at the first.
+    """
+    import json
+    import urllib.error
+    import urllib.request
+
+    url = tier_a_base.rstrip("/") + "/v1/models"
+    try:
+        with urllib.request.urlopen(url, timeout=5) as response:  # noqa: S310
+            payload = json.load(response)
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        pytest.skip(f"{url} did not answer a model list ({type(exc).__name__})")
+    ids = [str(m.get("id")) for m in payload.get("data") or () if m.get("id")]
+    if len(ids) != 1:
+        pytest.skip(f"{url} lists {len(ids)} models {ids}; which one a test "
+                    "means is then a choice and not a reading")
+    return ids[0]
 
 
 @pytest.fixture(autouse=True)

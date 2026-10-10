@@ -2681,6 +2681,71 @@ class SevStage:
                     "n_present": self._presence_n,
                     "source": self._presence_why,
                 }
+                # TASK 153 B: THE OTHER HALF OF 111 E.9's RULING, and the
+                # branch that was left behind by it.
+                #
+                # The motion decline above has written a `filtered_absent` row
+                # since 111 E.9; THIS decline -- the low-motion trigger's,
+                # presence-gated since task 47, four years of robot-time
+                # earlier -- incremented a counter, set `last_lowfire_skip` and
+                # returned. Both of those are LIVE surfaces and both are kept:
+                # `presence()["last_skip"]` and
+                # `describe()["health"][skipped_lowmotion_absent]` are read by
+                # `/health` and by tests, and this row is beside them, not
+                # instead of them.
+                #
+                # WHY A ROW AS WELL AS A COUNTER, in one line, because the
+                # argument is already made at `_call_row` and at :2655: a
+                # counter is a number since the process started and a
+                # `last_*` field is the MOST RECENT one only. Neither can
+                # answer "why did `sev_call` stop between 18:23 and 18:59" --
+                # the question `docs/results/130-phase-a-arming.md`:1813 names
+                # this exact site for -- because a monotonic counter has no
+                # timestamps in it and a single sticky dict has one. The rows
+                # do, and they are the same rows every other outcome class is
+                # on, so one query over `result_class` answers it for all of
+                # them.
+                #
+                # THE TRIGGER IS `TRIGGER_LOWMOTION`, AND THAT IS A DECISION.
+                # The motion decline writes `TRIGGER_MOTION`; the symmetric
+                # reading of "write what the motion decline writes" would be
+                # to copy that value, and it would make the row LIE. Three
+                # reasons, and the first is sufficient:
+                #
+                #   1. This branch is the `elif` to `gate.motion >=
+                #      self.motion_thresh`, so `gate.motion < motion_thresh`
+                #      is the CONDITION for being here. A row stamped
+                #      `trigger='motion'` would assert a motion fire while
+                #      carrying, in its own `gate_motion` field, the
+                #      measurement that there was no motion fire to make.
+                #   2. The fire this declined would have been a low-motion
+                #      fire: eight lines below, the allowed path of this same
+                #      branch sets `trigger = TRIGGER_LOWMOTION`. The decline
+                #      is the same fire, not taken.
+                #   3. The two declines come from DIFFERENT GATES behind
+                #      DIFFERENT KNOBS -- `motionfire_absent_grace_s` (0.0,
+                #      off by default) against `lowfire_needs_presence` (True)
+                #      with the interval `lowmotion_interval_s` -- and they
+                #      have different counters. `trigger` is the only field on
+                #      the row that separates them, so collapsing both onto
+                #      `motion` would make "which gate declined this, and
+                #      therefore which knob moved it" unrecoverable from the
+                #      ledger, which is the one thing the row is for.
+                #
+                # `gate` IS passed and everything else is `None`, exactly as
+                # the motion decline does it: `gate_motion` is the number the
+                # trigger compared and the reason the row exists, and a
+                # declined fire made no engine call, so `describe_n`, `reply`,
+                # `clip`, `score`, `call_ms`, `started`, `finish_reason` and
+                # `event_chars` are `None` -- not zero, which would read as a
+                # call that returned nothing (`_call_row`'s own docstring).
+                self._queue_row(self._call_row(
+                    event_id="sev_" + secrets.token_hex(6), describe_n=None,
+                    at=now, result_class=RESULT_FILTERED_ABSENT,
+                    non_event_reason=None, reply=None, usage={},
+                    finish_reason=None, call_ms=None, started=None,
+                    trigger=TRIGGER_LOWMOTION, fire_at=now, gate=gate,
+                    score=None, clip=None, emitted=None, event_chars=None))
                 return
             if why == LOWFIRE_FAILOPEN:
                 c.lowfire_failopen += 1

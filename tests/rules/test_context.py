@@ -75,13 +75,32 @@ from brain.context import (
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 PROMPTS = REPO / "prompts"
-TIER_A_BASE = "http://127.0.0.1:8000"
-TIER_A_MODEL = "tier-a"
+#: TASK 153 C: **`TIER_A_BASE` IS GONE AND NOTHING REPLACES IT AS A LITERAL.**
+#: It was `"http://127.0.0.1:8000"` -- task 08's address, and the engine has
+#: served on `--port 18300` since task 28. The four `live` tests below probed
+#: it, got a connect refusal, and skipped saying "Tier A is not answering",
+#: which was TRUE of `:8000` and said nothing about the engine. Four of the
+#: receipt's skips were carried as conditional while being unreachable.
+#:
+#: They now take the `tier_a_base` fixture (`tests/conftest.py`), which reads
+#: the port out of the ENGINE'S OWN ARGV through `tools/quiet_gate.py`'s
+#: `read_engine_argv` + `tier_a_url_from_argv` -- clause 3's mechanism, called
+#: and not copied. **A SECOND HARD-CODED PORT WOULD BE THE SAME FAULT WITH A
+#: DIFFERENT NUMBER**, which is why 18300 does not appear here either.
+#: TASK 153 C, THE SECOND DEAD CONSTANT, found by fixing the first.
+#: `TIER_A_MODEL = "tier-a"` was task 08's served-model name and is GONE for
+#: the same reason `TIER_A_BASE` is: this engine serves `qwen3.8-flash-next`
+#: and `POST /tokenize` with `{"model": "tier-a"}` answers **404** on it. While
+#: the probe went to `:8000` the tests skipped, so the model name was never
+#: sent and the second wrong constant was hidden behind the first. The four
+#: tests take the `tier_a_model` fixture, which reads `/v1/models` on the
+#: engine's own port.
 #: Task 46: where Tier A actually serves on gx10-1 since task 28
 #: (`~/.config/hexapod/brain.env`: `BRAIN_TIER_A_URL`, `BRAIN_TIER_A_MODEL`).
-#: The two constants above are task 08's and no longer name a live engine, so
-#: every test written against them skips; the counter tests below have to hit
-#: the real template to mean anything, so they read the env the brain reads.
+#: The counter tests below have to hit the real template to mean anything, so
+#: they read the env the brain reads. This pair is the ONE site that was
+#: already right -- it probes
+#: `/v1/models` at `BRAIN_TIER_A_URL` -- and task 153 C left it alone.
 LIVE_TIER_A_BASE = os.environ.get("BRAIN_TIER_A_URL", "http://127.0.0.1:18300")
 LIVE_TIER_A_MODEL = os.environ.get("BRAIN_TIER_A_MODEL", "qwen3.8-flash-next")
 
@@ -537,23 +556,22 @@ def test_turn_usage_from_a_stubbed_gateway_reports_the_uncached_count():
 
 
 # -- the live alignment ----------------------------------------------------
-def _tier_a_up() -> bool:
-    try:
-        with urllib.request.urlopen(TIER_A_BASE + "/health", timeout=3) as r:
-            return r.status == 200
-    except (urllib.error.URLError, OSError):
-        return False
+#
+# TASK 153 C: `_tier_a_up()` IS GONE. It probed `TIER_A_BASE + "/health"` and
+# so could only ever answer about `:8000`. The readiness check is now the
+# `tier_a_base` fixture in `tests/conftest.py`, which skips with three
+# distinguishable reasons -- the argv could not be read, the engine's own port
+# did not answer, or it answered non-200 -- where this returned one bool for
+# all of them and a fourth case (wrong port) besides.
 
 
 @pytest.mark.live
-def test_live_prefix_alignment_against_tier_a_tokenize(live_out_dir):
+def test_live_prefix_alignment_against_tier_a_tokenize(live_out_dir, tier_a_base, tier_a_model):
     """The real aligner, the real tokenizer, the real `prompts/`. Records the
     before/after counts to `context-align.txt` in this run's own directory
     under bench/08/live/ (task 08 Part D). One file per run; the historical
     bench/08/context-align.txt is frozen and is not touched."""
-    if not _tier_a_up():
-        pytest.skip(f"Tier A is not answering at {TIER_A_BASE}/health")
-    asm = ContextAssembler(PROMPTS, count_tokens=tier_a_counter(TIER_A_BASE, TIER_A_MODEL))
+    asm = ContextAssembler(PROMPTS, count_tokens=tier_a_counter(tier_a_base, tier_a_model))
     aligned = asm.align()
     assert aligned.tokens_after % BLOCK_TOKENS == 0
     assert 0 <= aligned.padding_tokens < BLOCK_TOKENS
@@ -569,7 +587,7 @@ def test_live_prefix_alignment_against_tier_a_tokenize(live_out_dir):
         "test_live_prefix_alignment_against_tier_a_tokenize",
         f"at {stamp} on gx10-1.",
         "",
-        f"tier A            {TIER_A_BASE}/tokenize, model {TIER_A_MODEL}",
+        f"tier A            {tier_a_base}/tokenize, model {tier_a_model}",
         "count form        messages, add_generation_prompt=false, add_special_tokens=false,",
         "                  chat_template_kwargs={enable_thinking: false}",
         "                  (bench/03/loadgen.py:align_prefix, same form)",
@@ -596,12 +614,12 @@ def test_live_prefix_alignment_against_tier_a_tokenize(live_out_dir):
     ]) + "\n")
 
 
-def _tokenize(messages, tools=None) -> dict:
+def _tokenize(base, model, messages, tools=None) -> dict:
     """Tier A's `/tokenize`, the messages form the aligner counts in, with the
     request's `tools` when it has any. `return_token_strs` off: the ids are
     what the prefix cache blocks over."""
     body = {
-        "model": TIER_A_MODEL,
+        "model": model,
         "messages": messages,
         "add_generation_prompt": False,
         "add_special_tokens": False,
@@ -610,14 +628,32 @@ def _tokenize(messages, tools=None) -> dict:
     if tools:
         body["tools"] = list(tools)
     request = urllib.request.Request(
-        TIER_A_BASE + "/tokenize", method="POST",
+        base.rstrip("/") + "/tokenize", method="POST",
         data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(request, timeout=120) as response:
-        return json.loads(response.read())
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response:  # noqa: S310
+            return json.loads(response.read())
+    except urllib.error.HTTPError as exc:
+        # THE ENGINE'S OWN WORDS, ATTACHED. A bare `HTTP Error 400: Bad
+        # Request` traceback says nothing about WHICH field the template
+        # refused, and a caller that wants to skip on a refusal needs the
+        # reason to put in the skip (task 153 C). The body is the engine's
+        # `{"error": {"message": ...}}`; it carries no turn text, only the
+        # validation message.
+        detail = ""
+        try:
+            payload = json.loads(exc.read() or b"{}")
+            err = payload.get("error")
+            detail = (err.get("message") if isinstance(err, dict) else str(err)) or ""
+        except (ValueError, OSError):      # pragma: no cover - a body we cannot read
+            detail = ""
+        exc.engine_message = detail.strip()        # type: ignore[attr-defined]
+        raise
 
 
 @pytest.mark.live
-def test_live_the_tools_field_is_templated_before_the_stable_prefix(live_out_dir):
+def test_live_the_tools_field_is_templated_before_the_stable_prefix(
+        live_out_dir, tier_a_base, tier_a_model):
     """Task 12 Part E finding 2: `tools` is not a suffix, it is a new head.
 
     This model's chat template opens the system message with the function
@@ -636,18 +672,17 @@ def test_live_the_tools_field_is_templated_before_the_stable_prefix(live_out_dir
     tools-bearing prompt. The test below aligns the way `Brain.start` now
     does, and is where decision 1's numbers come from.
     """
-    if not _tier_a_up():
-        pytest.skip(f"Tier A is not answering at {TIER_A_BASE}/health")
     tools = [
         {"type": "function",
          "function": {"name": "camera", "description": "Look through the robot's camera.",
                       "parameters": {"type": "object", "properties": {}}}},
     ]
-    asm = ContextAssembler(PROMPTS, count_tokens=tier_a_counter(TIER_A_BASE, TIER_A_MODEL))
+    asm = ContextAssembler(PROMPTS, count_tokens=tier_a_counter(tier_a_base, tier_a_model))
     aligned = asm.align()
     messages = list(asm.build("what time is it").messages)
 
-    bare, armed = _tokenize(messages), _tokenize(messages, tools)
+    bare = _tokenize(tier_a_base, tier_a_model, messages)
+    armed = _tokenize(tier_a_base, tier_a_model, messages, tools)
     n = min(len(bare["tokens"]), len(armed["tokens"]))
     first = next((i for i in range(n) if bare["tokens"][i] != armed["tokens"][i]), n)
     assert first < BLOCK_TOKENS, (
@@ -657,9 +692,37 @@ def test_live_the_tools_field_is_templated_before_the_stable_prefix(live_out_dir
         "this box's finding 2 no longer describes this model.")
     assert armed["count"] > bare["count"]
 
+    # TASK 153 C: THE SECOND HALF OF THIS TEST CANNOT BE MEASURED ON THIS
+    # ENGINE, and that is a fact about the engine, so it is a skip and not a
+    # rewrite. `/tokenize` over a SYSTEM-ONLY message list is what "align()
+    # pads the system content itself" has to be measured on -- `without` goes
+    # into an absolute `% BLOCK_TOKENS` assertion, not into a difference, so
+    # adding a user turn to make the request acceptable would change the
+    # quantity rather than preserve it. qwen3.8-flash-next's chat template
+    # REFUSES a system-only list: measured 2026-10-10,
+    # `POST /tokenize {"messages":[{"role":"system",...}]}` -> **400**
+    # `No user query found in messages.`, with and without the other three
+    # fields, so it is the message list and not a parameter.
+    #
+    # The assertions ABOVE this point are the ones that pass and they have
+    # just run against the live engine for the first time since task 28; the
+    # skip keeps the half that cannot be taken from condemning the half that
+    # can. It flips back to a run the day the template accepts the shape,
+    # which is what makes it conditional rather than a disabled test.
     system_only = [{"role": "system", "content": asm.prefix}]
-    with_tools = _tokenize(system_only, tools)["count"]
-    without = _tokenize(system_only)["count"]
+    try:
+        with_tools = _tokenize(tier_a_base, tier_a_model,
+                               system_only, tools)["count"]
+        without = _tokenize(tier_a_base, tier_a_model, system_only)["count"]
+    except urllib.error.HTTPError as exc:
+        pytest.skip(
+            f"{tier_a_base}/tokenize answered {exc.code} to a SYSTEM-ONLY "
+            f"message list: {getattr(exc, 'engine_message', '') or exc.reason!r}. "
+            "This model's chat template requires a user turn, and the "
+            "quantity this half measures (the padded system content counted "
+            "alone) cannot be taken with one added -- it goes into an "
+            "absolute block-boundary assertion, not a difference. The "
+            "tools-ordering half above DID run. Task 153 C.")
     assert without % BLOCK_TOKENS == 0, "align() pads the system content itself"
 
     live_out_dir.mkdir(parents=True, exist_ok=True)
@@ -670,7 +733,7 @@ def test_live_the_tools_field_is_templated_before_the_stable_prefix(live_out_dir
         "test_live_the_tools_field_is_templated_before_the_stable_prefix",
         f"at {stamp} on gx10-1.",
         "",
-        f"tier A                 {TIER_A_BASE}/tokenize, model {TIER_A_MODEL}",
+        f"tier A                 {tier_a_base}/tokenize, model {tier_a_model}",
         f"block                  {BLOCK_TOKENS} tokens",
         f"prefix, no tools       {aligned.tokens_after} "
         f"(= {aligned.tokens_after // BLOCK_TOKENS} x {BLOCK_TOKENS})",
@@ -690,7 +753,8 @@ def test_live_the_tools_field_is_templated_before_the_stable_prefix(live_out_dir
 
 
 @pytest.mark.live
-def test_live_aligning_with_the_tools_text_seals_the_prompt_the_turn_sends(live_out_dir):
+def test_live_aligning_with_the_tools_text_seals_the_prompt_the_turn_sends(
+        live_out_dir, tier_a_base, tier_a_model):
     """**Task 12, closing addition 1, against the deployed model.**
 
     The planning session's decision: *"Realign with the tools text in place:
@@ -713,8 +777,6 @@ def test_live_aligning_with_the_tools_text_seals_the_prompt_the_turn_sends(live_
     warm is `bench/12/realign/align_with_tools.py` and the restart is the
     orchestrator's.
     """
-    if not _tier_a_up():
-        pytest.skip(f"Tier A is not answering at {TIER_A_BASE}/health")
     from brain.tools import ToolRegistry, register_core_families
 
     registry = ToolRegistry()
@@ -723,8 +785,8 @@ def test_live_aligning_with_the_tools_text_seals_the_prompt_the_turn_sends(live_
     specs = registry.specs()
     assert specs, "the four core families render some tools"
 
-    armed = tier_a_counter(TIER_A_BASE, TIER_A_MODEL, tools=specs)
-    bare = tier_a_counter(TIER_A_BASE, TIER_A_MODEL)
+    armed = tier_a_counter(tier_a_base, tier_a_model, tools=specs)
+    bare = tier_a_counter(tier_a_base, tier_a_model)
     asm = ContextAssembler(PROMPTS, count_tokens=armed)
     aligned = asm.align(armed)
     head = asm.bootstrap_aligned
@@ -749,7 +811,7 @@ def test_live_aligning_with_the_tools_text_seals_the_prompt_the_turn_sends(live_
         "test_live_aligning_with_the_tools_text_seals_the_prompt_the_turn_sends",
         f"at {stamp} on gx10-1.",
         "",
-        f"tier A                 {TIER_A_BASE}/tokenize, model {TIER_A_MODEL}",
+        f"tier A                 {tier_a_base}/tokenize, model {tier_a_model}",
         f"block                  {BLOCK_TOKENS} tokens",
         f"registry               {len(families)} families {families}, "
         f"{len(specs)} tools",
@@ -1823,24 +1885,25 @@ def test_nothing_reads_the_rendered_views():
 
 
 # -- the live cached_tokens check (task 11 Part D.2) ------------------------
-def _tier_a_chat(messages: list[dict], *, max_tokens: int = 4) -> dict:
+def _tier_a_chat(base, model, messages: list[dict], *, max_tokens: int = 4) -> dict:
     """One non-streaming turn against Tier A; returns its `usage` block."""
     import json
 
     body = json.dumps({
-        "model": TIER_A_MODEL, "messages": messages, "max_tokens": max_tokens,
+        "model": model, "messages": messages, "max_tokens": max_tokens,
         "temperature": 0.0, "stream": False,
         "chat_template_kwargs": {"enable_thinking": False},
     }).encode()
     req = urllib.request.Request(
-        TIER_A_BASE + "/v1/chat/completions", data=body,
+        base.rstrip("/") + "/v1/chat/completions", data=body,
         headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=180) as response:
         return json.loads(response.read())["usage"]
 
 
 @pytest.mark.live
-def test_live_a_prelude_change_uncaches_one_block_on_tier_a(live_out_dir):
+def test_live_a_prelude_change_uncaches_one_block_on_tier_a(
+        request, live_out_dir, tier_a_base, tier_a_model):
     """The stub's claim, against the engine that actually holds the cache.
 
     Change the prelude, re-align, send one turn: the bootstrap blocks below the
@@ -1848,10 +1911,30 @@ def test_live_a_prelude_change_uncaches_one_block_on_tier_a(live_out_dir):
     not be. REWRITE-PLAN 6.1: "the prefix is re-padded to the 1,600-token
     boundary at each 04:00 boundary when the prelude changes; the cache
     re-warms once a day" -- this is the measurement of what that re-warm costs.
+
+    **TASK 153 C: THIS ONE IS OPT-IN, AND THAT IS A DECISION, NOT AN
+    OVERSIGHT.** The other three `live` tests in this file are `/tokenize`
+    reads and cost the engine nothing it notices. This one sends FOUR
+    `/v1/chat/completions` and its whole method is to CHANGE THE PRELUDE AND
+    EVICT A PREFIX-CACHE BLOCK on the engine the robot is talking through --
+    the cost it exists to measure is a cost it inflicts. While
+    `TIER_A_BASE` pointed at `:8000` that never happened, because the test
+    skipped; with the port read from the engine's argv it would run in **every
+    `make test`** (`Makefile:52` is `pytest -m "not replay"`, which collects
+    `live`), so every lint-and-test sweep by anyone would cost Ryan one cold
+    turn.
+    Nobody chose that, so it needs `--live` said out loud. The skip reason
+    below is TRUE and is about this test's cost, which is a different thing
+    from the false "Tier A is not answering at :8000" it used to print.
     """
-    if not _tier_a_up():
-        pytest.skip(f"Tier A is not answering at {TIER_A_BASE}/health")
-    counter = tier_a_counter(TIER_A_BASE, TIER_A_MODEL)
+    if not request.config.getoption("--live"):
+        pytest.skip(
+            "opt-in: this test EVICTS A PREFIX-CACHE BLOCK on the live engine "
+            f"at {tier_a_base} (four /v1/chat/completions, a deliberate "
+            "prelude change). The engine IS answering -- the port came from "
+            "its own argv -- so this is not an engine-down skip. Pass "
+            "--live to take the measurement. Task 153 C.")
+    counter = tier_a_counter(tier_a_base, tier_a_model)
     asm = ContextAssembler(PROMPTS, count_tokens=counter)
     tag = str(int(datetime.datetime.now().timestamp()))
     asm.set_prelude(_prelude_text("monday", 300, tag=tag))
@@ -1860,17 +1943,22 @@ def test_live_a_prelude_change_uncaches_one_block_on_tier_a(live_out_dir):
     bootstrap_boundary = asm.bootstrap_aligned.tokens_after
 
     now = datetime.datetime.now().timestamp()
-    _tier_a_chat(asm.build("first turn of the day", now=now).messages)      # cold
+    # cold
+    _tier_a_chat(tier_a_base, tier_a_model,
+                 asm.build("first turn of the day", now=now).messages)
     warm = TurnUsage.from_usage(
-        _tier_a_chat(asm.build("second turn of the day", now=now).messages))
+        _tier_a_chat(tier_a_base, tier_a_model,
+                     asm.build("second turn of the day", now=now).messages))
 
     # 04:00: a new prelude, re-padded to the boundary, one turn
     assert asm.set_prelude(_prelude_text("tuesday", 300, tag=tag)) is True
     day_two = asm.align()
     after = TurnUsage.from_usage(
-        _tier_a_chat(asm.build("first turn of the new day", now=now).messages))
+        _tier_a_chat(tier_a_base, tier_a_model,
+                     asm.build("first turn of the new day", now=now).messages))
     again = TurnUsage.from_usage(
-        _tier_a_chat(asm.build("second turn of the new day", now=now).messages))
+        _tier_a_chat(tier_a_base, tier_a_model,
+                     asm.build("second turn of the new day", now=now).messages))
 
     live_out_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
@@ -1880,7 +1968,7 @@ def test_live_a_prelude_change_uncaches_one_block_on_tier_a(live_out_dir):
         "test_live_a_prelude_change_uncaches_one_block_on_tier_a",
         f"at {stamp} on gx10-1.",
         "",
-        f"tier A                     {TIER_A_BASE}, model {TIER_A_MODEL}",
+        f"tier A                     {tier_a_base}, model {tier_a_model}",
         f"block                      {BLOCK_TOKENS} tokens",
         f"bootstrap boundary         {bootstrap_boundary}",
         f"prefix, prelude A          {day_one.tokens_after} "

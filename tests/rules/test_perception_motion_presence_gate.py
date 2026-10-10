@@ -72,12 +72,14 @@ from perception.sev import (
     LOWFIRE_FAILOPEN,
     LOWFIRE_GATE_OFF,
     LOWFIRE_PRESENT,
+    LOWMOTION_INTERVAL_S,
     MOTION_THRESH,
     MOTIONFIRE_ABSENT_GRACE_S,
     MOTIONFIRE_GRACE_ENV,
     POSTROLL_S,
     RESULT_CLASSES,
     RESULT_FILTERED_ABSENT,
+    TRIGGER_LOWMOTION,
     TRIGGER_MOTION,
     MotionScore,
     SevStage,
@@ -739,3 +741,240 @@ def test_the_per_fire_count_is_seen_to_fail_against_a_per_tick_one():
         f"{leaky.counters.skipped_motion_absent} against {per_fire}: without "
         "the refractory the decline counts ticks, and the per-fire assertion "
         "in state 3 could not fail")
+
+
+# =====================================================================
+# TASK 153 B: the LOW-FIRE decline's row -- the other half of E.9's ruling
+# =====================================================================
+#
+# IT IS IN THIS FILE AND NOT IN `test_perception_sev.py`, which owns the
+# low-fire gate's other arms, for one reason: "a decline carries a
+# `filtered_absent` row" is ONE rule about TWO branches, and the two rows must
+# agree on every field but `trigger`. Held apart in two files they drift, and
+# the drift is silent -- a row with the wrong `trigger` reads like a row. So
+# `_declines()` above, the `SEV_CALL_WRITES` equality and the two triggers are
+# asserted side by side, in the same helpers, against the same stage.
+#
+# THE 36 MINUTES. `docs/results/130-phase-a-arming.md`:1813 names `sev.py`'s
+# low-fire decline as the shape of a whole family -- "a decline that writes no
+# row is an outcome no reader can find" -- and the counter and
+# `last_lowfire_skip` that the branch DID set cannot answer the question,
+# because a monotonic counter carries no timestamps and a sticky dict carries
+# exactly one.
+
+#: The low-fire interval the gate measures absence against, and the interval it
+#: re-asks itself on. Both are `lowmotion_interval_s`; the gate is ON by
+#: default (task 47), which is why these arms need no knob.
+LOWFIRE_INTERVAL_S = LOWMOTION_INTERVAL_S
+
+
+def _lowfire_decline(clock, *, store=None, client=None):
+    """Drive ONE low-fire decline and return the stage.
+
+    THE SHAPE, and every step of it is a condition of the branch:
+      * `motion=0.0` from the gate, so `gate.motion >= motion_thresh` is False
+        and the tick falls through to the `elif self._lowfire_due(now)` --
+        this is the branch under test and the motion branch is not reached;
+      * `_Persons(n=0)` from the first tick, so `_last_present_at` is never
+        stamped and `_lowfire_allowed` measures absence from `_first_tick_at`;
+      * the FIRST tick fires anyway (`absent_s` 0 < the interval): that is
+        `_lowfire_allowed`'s documented "a restart into an empty room still
+        takes exactly one clip, which is also the only proof the engine is
+        reachable";
+      * **A SECOND TICK IS NEEDED PAST `postroll_s` TO DISARM IT**, and this
+        is the thing a two-tick version of this helper got wrong and read a
+        false zero for: `__call__` returns inside `if self._armed is not None`
+        and never reaches the trigger block at all, so the tick after a fire
+        assembles the clip and decides nothing. Without it the arm reads
+        `fires_lowmotion=1, skipped_lowmotion_absent=0` and the decline this
+        file is about is never driven;
+      * the tick at `+interval+1` is then due again (`_lowfire_due`: 26 s past
+        the fire, of 25), out of cooldown (26 s, of `POSTROLL_S + COOLDOWN_S`
+        8.5) and `absent_s` is past the interval, so it DECLINES. That is the
+        row.
+    """
+    persons = _Persons(n=0)
+    stage = _stage(clock, persons, store=store, client=client)
+    quiet, _loud = _grays()
+    fire_at = 1_000.0
+    with _gate(motion=0.0) as scored:
+        _tick(stage, clock, fire_at, quiet)                       # fires, arms
+        assert stage.counters.fires_lowmotion == 1, (
+            "the first clip did not fire, so the interval this arm measures "
+            "from does not exist")
+        assert stage._armed is not None
+        _tick(stage, clock, fire_at + POSTROLL_S + 0.5, quiet)    # disarms
+        assert stage._armed is None, (
+            "still armed, so the next tick returns before the trigger block "
+            "and no decision is taken")
+        _tick(stage, clock, fire_at + LOWFIRE_INTERVAL_S + 1.0, quiet)
+    assert scored, "the gate was never scored, so nothing here reached the branch"
+    return stage
+
+
+def test_the_lowfire_decline_writes_the_row_the_motion_decline_writes():
+    """TASK 153 B. The branch incremented a counter and returned for as long
+    as the gate has existed, so `sev_call` could stop for 36 minutes with
+    nothing on the ledger saying why.
+
+    It now writes the SAME row, through the SAME writer, with the low-fire
+    reason -- and the `SEV_CALL_WRITES` equality is what makes "the same row"
+    an assertion rather than a claim.
+    """
+    clock = [1_000.0]
+    store = _Store()
+    client = _Client()
+    stage = _lowfire_decline(clock, store=store, client=client)
+
+    # THE COUNTER AND THE STICKY FIELD ARE STILL THERE. They are live
+    # surfaces (`/health`, `presence()["last_skip"]`) and the row is BESIDE
+    # them, never instead of them.
+    assert stage.counters.skipped_lowmotion_absent == 1, (
+        f"{stage.counters.skipped_lowmotion_absent} declines; the arm did not "
+        "drive exactly one")
+    skip = stage.last_lowfire_skip
+    assert skip is not None and skip["why"] == LOWFIRE_ABSENT
+    assert skip["n_present"] == 0
+    assert skip["absent_s"] >= LOWFIRE_INTERVAL_S
+    assert stage.presence()["last_skip"] is skip
+
+    # AND NOW THE ROW.
+    rows = _declines(stage)
+    assert len(rows) == 1, f"{len(rows)} filtered_absent rows for one decline"
+    row = rows[0]
+
+    # The same key set as every other `sev_call` row, on EQUALITY. One writer,
+    # `None` where nothing happened -- `_call_row`'s own rule.
+    assert set(row) == SEV_CALL_WRITES
+    assert row["event"] == SEV_CALL
+    assert row["result_class"] == SEV_RESULT_FILTERED_ABSENT == RESULT_FILTERED_ABSENT
+
+    # THE TRIGGER DECISION, ASSERTED BOTH WAYS: through the constant, so a
+    # renamed constant moves the test with it, AND against the literal string,
+    # so a constant that is re-POINTED at "motion" is caught.
+    assert row["trigger"] == TRIGGER_LOWMOTION
+    assert row["trigger"] == "lowmotion"
+    assert row["trigger"] != TRIGGER_MOTION
+
+    # AND WHY IT IS NOT `motion`: the condition for being in this branch is
+    # that the gate's own number was BELOW the motion threshold, and the row
+    # carries that number. A row claiming a motion trigger would contradict
+    # its own `gate_motion` field.
+    assert row["gate_motion"] == 0.0
+    assert row["gate_motion"] < MOTION_THRESH
+
+    # NO ENGINE CALL WAS MADE, so every call-shaped field is `None` and not 0 --
+    # 0 would read as a call that returned nothing.
+    assert client.calls == [], "a declined low-fire reached the engine"
+    for field in ("describe_n", "call_ms", "started_at", "finish_reason",
+                  "event_chars", "raw_chars", "non_event_reason",
+                  "clip_frames", "clip_bytes", "emitted", "motion",
+                  "prompt_tokens", "completion_tokens"):
+        assert row[field] is None, f"{field} = {row[field]!r}, expected None"
+
+    # The row is findable by the one query a reader has: `result_class` over a
+    # window, which is what the 36 minutes needed.
+    assert row["result_class"] in RESULT_CLASSES
+    assert row["at"] == row["ts"]
+    assert row["fire_at"] == pytest.approx(1_000.0 + LOWFIRE_INTERVAL_S + 1.0)
+
+
+def test_the_two_declines_are_told_apart_by_trigger_and_only_by_trigger():
+    """The field that carries which GATE declined, and the receipt that it
+    does. The two gates sit behind different knobs
+    (`motionfire_absent_grace_s` 0.0-by-default against
+    `lowfire_needs_presence` True) and have different counters; `trigger` is
+    the only thing on the row that separates them, so a reader asking "which
+    knob would have changed this" has exactly one field to read.
+
+    Collapsing both onto `motion` -- the literal reading of "write the row the
+    motion decline writes" -- would have made that unrecoverable, and this is
+    the test that would not have failed for it. So it asserts both values from
+    one file.
+    """
+    # the LOW-FIRE decline
+    low = _lowfire_decline([1_000.0])
+    low_rows = _declines(low)
+
+    # the MOTION decline, the E.9 arm, driven exactly as state 3 drives it
+    clock = [1_000.0]
+    persons = _Persons(n=1)
+    motion = _stage(clock, persons, motionfire_absent_grace_s=GRACE_S)
+    with _gate(motion=99.0):
+        _run(motion, clock, start=1_000.0, ticks=6)
+        persons.n = 0
+        _run(motion, clock, start=1_000.0 + GRACE_S + 60.0, ticks=12)
+    motion_rows = _declines(motion)
+
+    assert low_rows and motion_rows, "one of the two arms declined nothing"
+    assert {r["trigger"] for r in low_rows} == {TRIGGER_LOWMOTION}
+    assert {r["trigger"] for r in motion_rows} == {TRIGGER_MOTION}
+    # Same class, same key set, different trigger: the point of the pair.
+    assert {r["result_class"] for r in low_rows + motion_rows} == \
+        {RESULT_FILTERED_ABSENT}
+    assert all(set(r) == SEV_CALL_WRITES for r in low_rows + motion_rows)
+    # And the counters moved on their own sides only.
+    assert low.counters.skipped_lowmotion_absent >= 1
+    assert low.counters.skipped_motion_absent == 0
+    assert motion.counters.skipped_motion_absent >= 1
+    assert motion.counters.skipped_lowmotion_absent == 0
+
+
+def test_the_lowfire_row_is_seen_to_fail_against_a_rowless_decline():
+    """SEEN TO FAIL, and this arm is the one that was RED before task 153 B:
+    with `_queue_row` suppressed the decline is exactly what the branch did
+    for its whole life -- a counter, a sticky dict, and `return` -- and the
+    row assertion above must be unable to pass on it.
+
+    The sibling receipt is `test_the_row_is_seen_to_fail_against_a_counter_
+    only_decline` for the motion branch. Both arms exist because "the decline
+    carries a row" is only an assertion if a decline without one fails it.
+    """
+    clock = [1_000.0]
+    persons = _Persons(n=0)
+    stage = _stage(clock, persons)
+    stage._queue_row = lambda row: None                  # noqa: ARG005
+    quiet, _loud = _grays()
+    with _gate(motion=0.0):
+        _tick(stage, clock, 1_000.0, quiet)                       # fires, arms
+        _tick(stage, clock, 1_000.0 + POSTROLL_S + 0.5, quiet)    # disarms
+        _tick(stage, clock, 1_000.0 + LOWFIRE_INTERVAL_S + 1.0, quiet)
+    assert stage.counters.skipped_lowmotion_absent >= 1, "nothing was declined"
+    assert stage.last_lowfire_skip is not None, "the sticky field is the old surface"
+    assert _declines(stage) == [], (
+        "the row-less decline left a row, so the row assertion above cannot "
+        "fail and is not a check")
+
+
+def test_the_lowfire_row_is_one_per_declined_fire_and_not_one_per_tick():
+    """The counter fault task 47 named, now asserted of the ROW as well. The
+    decline stamps `_last_lowfire_skip_at`, which `_lowfire_due` reads as its
+    base, so an empty room costs ONE row per `lowmotion_interval_s` and not
+    one per tick -- the difference between this and `skipped_cooldown`, which
+    results 42 Part D found at 17,605 and unusable.
+
+    Driven over four whole intervals of ticks at 1 Hz: 100 s of ticking is
+    four declines, never a hundred.
+    """
+    clock = [1_000.0]
+    persons = _Persons(n=0)
+    stage = _stage(clock, persons)
+    quiet, _loud = _grays()
+    ticks = int(LOWFIRE_INTERVAL_S * 4)
+    with _gate(motion=0.0):
+        for i in range(ticks + 2):
+            _tick(stage, clock, 1_000.0 + i, quiet)
+    rows = _declines(stage)
+    assert len(rows) == stage.counters.skipped_lowmotion_absent, (
+        f"{len(rows)} rows against {stage.counters.skipped_lowmotion_absent} "
+        "counted declines: the row and the counter must move together")
+    assert 3 <= len(rows) <= 5, (
+        f"{len(rows)} rows over {ticks + 2} ticks spanning "
+        f"{ticks + 1} s of a {LOWFIRE_INTERVAL_S} s interval -- a per-tick row "
+        "would be about a hundred")
+    # Each row's own stamp is one interval past the last, which is what makes
+    # the sequence answer "when did it stop and for how long".
+    stamps = [r["fire_at"] for r in rows]
+    assert stamps == sorted(stamps)
+    gaps = [stamps[i + 1] - stamps[i] for i in range(len(stamps) - 1)]
+    assert all(g >= LOWFIRE_INTERVAL_S for g in gaps), gaps
