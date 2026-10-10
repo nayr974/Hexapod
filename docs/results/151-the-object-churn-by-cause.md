@@ -303,3 +303,76 @@ from (114,034 leaves against 79,001 enters).
   control of 689,176. The two literals printed side by side:
   `2026-10-09 22:17:19` against `2026-10-09T22:17:19Z`. Every bound in every
   script here is the ISO-`T` form.
+
+---
+
+## THE LANDING RATE, READ — AND IT DOES NOT ESTABLISH THE FIX, IN EITHER DIRECTION
+
+Read 2026-10-10 01:58Z on the boot the fix landed on (`tick_started`
+**00:28:43.944Z**), from `tick_summary.stage_counters.objects`, which is cumulative
+per process and therefore bounded by that boot. The priors are section M's:
+**12.34** new keys per 1,000 detections with the head tracking, **1.63** with it
+still.
+
+| regime | window | enters | detections | per 1,000 | its prior |
+|---|---|---|---|---|---|
+| empty room | 00:28:43 → ~01:42 | **0** | 9,087 | **0.00** | floor **1.63** |
+| presence | ~01:42 → 01:58 | **72** | 4,082 | **17.64** | baseline **12.34** |
+| (mixed, for scale) | whole boot | 72 | 13,169 | 5.47 | — |
+
+The regimes separate cleanly and were not chosen to: **every one of the 72 enters
+falls after 01:42:28**, the first `person.enter` of the boot, and the 74 minutes
+before it produced **zero** against 9,087 detections. The presence window is real
+motion, not a label: **536 `body.pose` edges with 268 at `moving=1`**, and the gaze
+relay reads `passed 2399, dropped 0, synthetic 0` — the head was tracking a face
+throughout.
+
+### Why this is not evidence, and I am not going to quote either half of it
+
+**The two numbers move in OPPOSITE directions against their priors.** The empty-room
+regime is **below** its floor (0.00 against 1.63) and the presence regime is **above**
+its baseline (17.64 against 12.34). An effect does not do that. **A confound does**,
+and the confound is identifiable: the priors were measured on a different day, in a
+different scene, with a different set of objects in view. What churns is *which
+objects are visible*, and neither window controls for it.
+
+Two further reasons the presence figure in particular cannot carry a verdict:
+
+1. **n = 72 enters over 15 minutes**, against section M's baseline of n = 338 over
+   1 h 47 m. 
+2. **The activity is not the same kind.** This window holds **7 `person.enter` and 6
+   `person.leave` in fourteen minutes** — people arriving and leaving, so the scene
+   itself is changing and genuinely-new objects are entering view. A new object is a
+   correct mint. The fault the fix removes is a *re-mint of an object already known*,
+   and nothing in these counters separates the two.
+
+**If the fix were inert, the empty-room regime should read ≈1.63 and it reads 0.00** —
+which says the scene differs from the baseline's, not that the fix works. The same
+difference is free to be carrying the presence figure the other way.
+
+### What would actually measure it
+
+**The same scene, with and without the fix** — the only comparison the confound does
+not reach. Three routes, in order of what they cost:
+
+1. **A replay with objects in it.** Unavailable: both committed sequences are
+   2026-09-13, `replay.py:615-620` puts the object rules in the explicitly
+   unassertable list, and the artefacts read `object.leave` 0 on both. Noted in this
+   file's §5 already.
+2. **A/B on one physical scene**: hold the room constant, run a window on the fix,
+   revert the one comparison and run another. That is two gated perception restarts
+   and a scene nobody walks through, which is Ryan's room and therefore his to lend.
+3. **Separate re-mints from true first sightings in the counters.** `object.enter`
+   latches once per key (`objects.py:457-463`), so an enter *is* a fresh key — but
+   nothing records whether that key names a thing already in the room under another
+   key. **That is the instrument this measurement actually needs, and it does not
+   exist.** A `re_mint` counter incremented where a key is minted for a label the
+   model already holds would make every future version of this question answerable
+   in one read. Recommended, not built, and not in this task's ruling.
+
+**So: the fix is landed and proven frame-true** (`bearing_frame: 'body'`, derived from
+whether the stage holds a pose, `objects.py:1122`), **its reverse-apply red
+demonstrates it changes the behaviour it was built to change** — two real shelves 20°
+apart in the room were merged into one row before it and are refused after — **and its
+effect on the live churn rate is unmeasured.** Those are three different claims and
+only the first two are supported tonight.
