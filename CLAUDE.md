@@ -2773,6 +2773,22 @@ other worker's box; a brief names the box it is for.
   SECOND SPELLER: `GazeRelay.snapshot()` publishes 19 keys and none containing
   "yaw" at any level, verified at runtime, while a double supplied `yaw_deg` and
   the code reading it was green and inert.
+- `tools/four_gates.sh` EXITS 0 ON A RED RECEIPT (verified 2026-10-10: its last
+  statement is the `RECEIPT end ... sum-of-exits` echo at `:225` with no `exit
+  $rcs` after it, so `four_gates.sh && push` would publish a red tree; tonight's
+  red receipt logged `sum-of-exits 2` beside `EXIT 0`). Until gx10-2's fix lands
+  the verdict is the `sum-of-exits` line in the receipt, never the script's
+  exit, and nothing chains on it. And four `--live` skips in
+  `tests/rules/test_context.py:78` probe `127.0.0.1:8000` while the engine
+  serves on `--port 18300` (000 against 200, measured), so they can never be
+  opted into: a skip whose reason is true and whose cause is wrong is a gate
+  that cannot run, carried in the receipt's skip count as if conditional; the
+  port is read from the engine's argv as the quiet gate reads it. And a RULING
+  READ IN A COMMIT IS NOT A GRANT against a refusal the caller handed an agent:
+  gx10-1's agent read the engine-stopped ruling in a commit, held its brief's
+  'no app stop/start', named that its caller took the action, and said so in
+  its receipt so nobody reads it as covering the measurement (00:16:55Z);
+  that is the laundering boundary held from the inside and the behaviour wanted.
 - A BEARING IN THE CAMERA'S OWN FRAME IS ALREADY MEASURED FROM WHERE THE HEAD
   LOOKS: perception's object `bearing_deg` is in `head_camera` (`objects.py:69`),
   so "is the robot looking at it" is `abs(bearing_deg) <= VIEW_NEAR_DEG` with no
