@@ -2658,11 +2658,16 @@ other worker's box; a brief names the box it is for.
   absent `dynamic` flag and unreachable by construction, because no check asked
   whether anything on the other side of the cable answered: a static address is
   verified by an interface-bound ping of a SECOND host, which costs nothing. And
-  the topology is read before the subnet is designed: on 2026-10-12 gx10-2 was
-  the ONLY device on the switch (gx10-1's .44 is on Wi-Fi; the Pi's 192.168.88.x
-  head link is a point-to-point cable to gx10-1, routed to the router from
-  gx10-2), so an isolated switch subnet would have connected one machine to
-  itself (gx10-2's read, RYAN-DECISIONS 55).
+  the topology is read at LAYER 2 before the subnet is designed: on 2026-10-12
+  gx10-2 read itself as the only device on the switch (no IP reply from .44 or
+  the Pi out its wire) and gx10-1 refuted it by forced ARP on its head-link
+  port, where gx10-2's WIRED MAC and the Pi both answered REACHABLE: all three
+  are one L2 segment on the switch, and 192.168.88.0/24 (gx10-1's head link,
+  `Wired connection 3`, manual, no gateway, never-default yes) IS the isolated
+  switch subnet already in production; gx10-2 was unreachable only at L3 (its
+  10.0.0.45 route out a switch with no router; gx10-1's 10.0.0.0/24 route out
+  Wi-Fi). An IP ping that fails across a wire says nothing about the wire; ARP
+  does (RYAN-DECISIONS 55; gx10-2 joins 192.168.88.0/24).
 - THE SPEECH BOX'S ADDRESS LIVES IN FIVE ASSIGNMENTS ACROSS TWO FILES ON gx10-1,
   NOT THREE: `brain.env` BRAIN_TIER_B_URL (:8004), BRAIN_VOICE_STT_URL (:18801),
   BRAIN_VOICE_TTS_URL (:8013), BRAIN_VOICE_SECOND_PASS_URL (:18804) and
