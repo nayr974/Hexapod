@@ -2592,6 +2592,20 @@ other worker's box; a brief names the box it is for.
   knob is on AND frames reach the body' (brief 149 item 3). And the
   RuntimeDirectory deletion of gaze.json (cd84d01b) did NOT cause his report:
   it happened at 15:37:50Z, after his message, and self-heals on the next face.
+- AN OUTAGE WINDOW'S RESTART IS OWNED BY A UNIT THAT OUTLIVES THE SESSION, ARMED
+  BEFORE THE STOP: on 2026-10-10 06:54:18Z gx10-1 stopped the engine for a
+  receipt from a script that restarted it in every exit path, the session
+  died between the stop and the gates (the box later rebooted, 2026-10-12
+  20:12Z), `restart=unless-stopped` honours an explicit stop by design, and
+  TIER A WAS DOWN 62 HOURS until a new session found it `exited` at 21:25:57Z
+  on 2026-10-12. The guard lived inside the thing it guarded. The restart is a
+  transient `systemd-run --user` one-shot timer that starts the engine
+  unconditionally at the window's ceiling, armed before `docker stop` and
+  cancelled only on a clean finish, driven to a fire once before it is
+  trusted; the in-script start stays as the fast path. And the planning
+  session's hourly check-in is NOT a backstop for this: it fires only while
+  that session's terminal is open, and it was silent for the same 62 hours;
+  a robot-level outage needs a watcher on a box, not on Ryan's laptop.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
