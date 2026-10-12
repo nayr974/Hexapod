@@ -1,3 +1,5 @@
+[RE-OPENED 2026-10-12: the second multi-day stall (25.8 h, served at 200 with X-Frame-Age-Ms 93,048,378; the first 22.5 h on 2026-10-04). The premise is the FRAME AGE, not a 503 or a dark frame: the self-heal watches the Pi's X-Frame-Age-Ms (or the sha across two fetches) and takes the daemon's two-call app restart after a stated minutes-frozen bound, a row per heal, the bound printed; results 140. gx10-1's, after the prune and the ~/.cache listing.]
+
 # Task 140: a stalled camera heals itself and stops answering with a stale frame (gx10-1 builds and deploys; body 0.8.8)
 
 **Box:** gx10-1 (gx10-2's session is offline). **Written:** 2026-10-04 by the

@@ -2646,6 +2646,26 @@ other worker's box; a brief names the box it is for.
   manual` produces by itself and corroborates NOTHING about a router
   reservation; two boxes agreeing on it adds zero, the claim's support is
   Ryan's word (results 148 section 2.2, c84e3eaf).
+- A CAMERA THAT ANSWERS 200 CAN BE SERVING ONE FRAME FOR A DAY: on 2026-10-12 the
+  Pi's camera endpoint returned 200 with a well-lit frame (luma 110.78, stddev
+  62.02) whose `X-Frame-Ts` was 2026-10-11T21:04:13.754Z, `X-Frame-Age-Ms`
+  93,048,378 (25.8 h), four fetches over 12 s byte-identical, the app up 77.8 h;
+  capture had died inside the running app and Ryan read it as 'the camera appears
+  not working / dark'. The instrument is the FRAME AGE header and the sha across
+  two fetches, never the status; the fix was the daemon's two-call app restart
+  (stop 200, lock free; start 200, polled to running; camera confirmed by age
+  18 ms, three distinct frames). The second such stall (the first, 22.5 h, on
+  2026-10-04); brief 140's self-heal, never built, is re-opened on this premise.
+- A CAMERA THAT ANSWERS 200 CAN BE SERVING ONE FRAME FOR A DAY: on 2026-10-12 the
+  Pi's camera endpoint returned 200 with a well-lit frame (luma 110.78, stddev
+  62.02) whose `X-Frame-Ts` was 2026-10-11T21:04:13.754Z, `X-Frame-Age-Ms`
+  93,048,378 (25.8 h), four fetches over 12 s byte-identical, the app up 77.8 h;
+  capture had died inside the running app and Ryan read it as 'the camera appears
+  not working / dark'. The instrument is the FRAME AGE header and the sha across
+  two fetches, never the status; the fix was the daemon's two-call app restart
+  (stop 200, lock free; start 200, polled to running; camera confirmed by age
+  18 ms, three distinct frames). The second such stall (the first, 22.5 h, on
+  2026-10-04); brief 140's self-heal, never built, is re-opened on this premise.
 - TWO INTERFACES CLAIMING THE SAME /24 IS THE BUG, AND `never-default` DOES NOT
   TOUCH IT: on 2026-10-12 gx10-2's wired port (static 10.0.0.45, on a switch with
   no router) and its Wi-Fi (DHCP 10.0.0.46, the router's network) both carried
