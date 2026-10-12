@@ -705,6 +705,10 @@ one run too early, by the brain box and by me.
 **The structural fix needs you:** run the replay arm on gx10-2, which has no large engine. The recordings are camera footage of your home (two sequences from 2026-09-13, about 195 s), kept only on gx10-1 by the 5 MB rule and never put on origin. Moving them to gx10-2 needs your grant (a key or your laptop as the hop; the boxes have no ssh trust and the rule forbids an unauthenticated listener for this payload). **Options:** (a) you copy the two sequence directories from gx10-1's `~/bench-archive/31/` to gx10-2's `~/bench-archive/31/` yourself; (b) you grant gx10-1 a one-off key to gx10-2 for the copy; (c) leave it, and every gx10-1 receipt costs a ten-minute engine outage.
 **Recommendation:** (a) or (b); then the replay gate runs on gx10-2 and gx10-1's receipts stop touching the engine.
 
+### 53. gx10-2 lost its fixed address on reboot; one command from you restores it (2026-10-12 22:01Z)
+**What:** gx10-2 rebooted today and came up on its Wi-Fi with a DHCP address (10.0.0.46), because its static wired connection (`"Wired connection 2"`, 10.0.0.45, task 148) has `autoconnect=no`. Meanwhile another device on your network now holds 10.0.0.45 (MAC `60:75:6c:9f:dd:28`, neither box), so the robot's speech settings point at a stranger's machine; nothing has been sent to it. The speech services on gx10-2 cannot bind their address and are stuck starting, so the robot is deaf and mute and the social re-arm is held.
+**Do, on gx10-2 in a terminal:** `sudo nmcli con up "Wired connection 2"` and then `sudo nmcli con mod "Wired connection 2" connection.autoconnect yes` so it survives the next reboot. If .45 is still held by the other device the wired link will report a conflict; then the other device needs to give it up (or tell me and we re-point the robot). Also worth knowing: the router reservation did not keep .45 for gx10-2 while it was off the wire.
+
 ## Answered
 
 ### 45. What was making sound near the robot from 4:20 to 6:10 pm on 2026-10-05? (2026-10-06 02:11Z)
