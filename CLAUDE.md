@@ -2617,6 +2617,17 @@ other worker's box; a brief names the box it is for.
   room to answer, not by the route: the served model id is `qwen3.8-flash-next`
   (the container name 404s), and `max_tokens=8` on a thinking model returns
   content None with finish_reason length, which reads as broken and is not.
+- THE LIVE ENGINE'S MODEL IS `Cmd[0]`, A POSITIONAL ARGUMENT, NOT BEHIND `--model`:
+  on 2026-10-12 a stays list for decision 57's cache sweep built from a `--model`
+  search would have come back EMPTY and deleted the 99 G checkpoint the robot was
+  talking through; gx10-1 read the argv whole and kept Cmd[0] plus the embedder
+  app.py:3436 names (gx10-1, 742b0677; 372.8 GiB freed, df 96 to 54 percent,
+  the robot checked live after). A stays list is the union of what every running
+  unit's argv and environ actually name, read whole, never a flag search; and a
+  pre-delete count is asserted against the plan BEFORE the first rm because `*`
+  skips dotfiles: the plan said 3 under `hf-qwen28/hub`, the live count was 4
+  (`.locks`), harmless only because every rm named its path literally; a glob
+  delete takes a different set than the plan displayed and says nothing.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
