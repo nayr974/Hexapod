@@ -647,6 +647,11 @@ def build_sfx(
     }
 
 
+#: TASK 156 (b). THE KEY'S NAME IN ONE PLACE, because it is the WIRE and gx10-1's
+#: body is the consumer: a rename is this line and nothing else.
+EMOTION_FACING_KEY = "facing"
+
+
 def build_emotion(
     tag: str | None,
     intensity: float,
@@ -654,6 +659,7 @@ def build_emotion(
     run_id: str | None = None,
     ts: str | None = None,
     anchor_samples: int | None = None,
+    facing: bool = True,
 ) -> Frame:
     """Contract 4.12. What `[EMOTION:x]` in the delta text used to be.
 
@@ -676,6 +682,27 @@ def build_emotion(
         "intensity": round(float(intensity), 3),
         "run_id": run_id,
     }
+    #: TASK 156 (b): `facing: false` means THIS ANIMATION MAY NOT MOVE WHERE THE HEAD
+    #: POINTS -- the antennas, eyes, body and non-facing head channels still play.
+    #: Ryan, 2026-10-12 23:1xZ: "the emotion animations were never an issue before
+    #: the social gazes, when the robot was just tracking the face. The lurching was
+    #: introduced by other conflicting logic."
+    #:
+    #: ABSENT IS TODAY'S BEHAVIOUR and the omission is deliberate, exactly as
+    #: `anchor_samples` is omitted rather than sent null: contract 4.12 makes
+    #: `$defs/emotion` `additionalProperties: true` so "a new body receiving no
+    #: field behaves exactly as it does today, and an old body receiving one ignores
+    #: it. Neither half waits for the other." So this half alone changes NOTHING a
+    #: watcher can see -- the sway stops when the body honours the field, not when
+    #: this lands, and a step line saying "156 (b) landed" must not be read as the
+    #: head having stopped lurching.
+    #:
+    #: A BOOLEAN AND NOT A CHANNEL LIST, deliberately: a list would put the body's
+    #: channel vocabulary on the wire and make the brain a second speller of it,
+    #: which is the fault both boxes paid for twice on 2026-10-09. This says one
+    #: thing and leaves the body to decide which of its channels it means.
+    if not facing:
+        frame[EMOTION_FACING_KEY] = False
     if anchor_samples is not None:
         anchor = int(anchor_samples)
         if anchor < 0:

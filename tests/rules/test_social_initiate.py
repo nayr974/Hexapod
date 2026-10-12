@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 
 import pytest
+from brain.social import bid as bid_mod
 from brain.social import moment as moment_mod
 from brain.social import rows
 from brain.social import scene as scene_mod
@@ -41,12 +42,18 @@ class _Answerer:
         self.answered: list = []
         self.initiated: list = []
         self.scored: list = []
+        #: TASK 156 (b): the double RECORDS the new keyword rather than merely
+        #: tolerating it, so a test can assert what production passed.
+        self.conversations: list = []
 
-    def answer(self, opening, *, speaking=False):
+    def answer(self, opening, *, speaking=False, episode_s=None,
+               in_conversation=False):
         self.answered.append(opening)
+        self.conversations.append(bool(in_conversation))
         return {"rung": 0} if self.answers else None
 
-    def initiate(self, *, rung, who, why, valence=0.0, beeps=True, speaking=False):
+    def initiate(self, *, rung, who, why, valence=0.0, beeps=True, speaking=False,
+                 in_conversation=False):
         self.initiated.append({"rung": rung, "who": who, "why": why})
         return {"event": rows.ACT, "rung": rung, "who": who}
 
@@ -616,6 +623,56 @@ def _brain(**knobs):
     root = pathlib.Path(__file__).resolve().parents[2]
     return Brain(Config(prompts_root=str(root / "prompts"),
                         tier_a_url="http://127.0.0.1:1", **knobs))
+
+
+def test_the_ANSWERER_DOUBLE_MIRRORS_EVERY_KEYWORD_and_not_only_the_METHOD_NAMES():
+    """**THE SIBLING GUARD, AND IT EXISTS BECAUSE THE NAME CHECK WAS NOT ENOUGH.**
+
+    `test_the_ANSWERER_DOUBLE_carries_every_method_the_TASK_CALLS_ON_IT` compares
+    METHOD NAMES. It caught task 141's `score` and the `/health` commit's
+    `describe`, both new METHODS. It cannot catch a new KEYWORD on a method that
+    already exists -- and on 2026-10-12 task 156 (b) added `in_conversation` to
+    `Answerer.answer`, production passed it, and three tests in this file died on
+    `TypeError: _Answerer.answer() got an unexpected keyword argument`. Third
+    instance of this family in one day, and the first the existing guard was blind
+    to.
+
+    So: for every method the double shares with the real `Answerer`, every
+    keyword-only parameter the REAL one accepts must be accepted by the double.
+    The direction is deliberate -- a SUPERSET on the double is fine (it may take
+    extras for its own bookkeeping), a subset is the TypeError above, because
+    production may pass anything the real signature allows.
+
+    The repair is NOT a `**kwargs` on the double, which would swallow the next
+    keyword silently and make this test unable to fail -- the `getattr` at the
+    call site in another costume.
+    """
+    import inspect
+
+    real = bid_mod.Answerer
+    shared = [n for n in dir(_Answerer)
+              if not n.startswith("__") and callable(getattr(_Answerer, n, None))
+              and callable(getattr(real, n, None))]
+    assert shared, "the double shares no methods with Answerer -- wrong class?"
+
+    missing: list[str] = []
+    for name in shared:
+        want = {p.name for p in inspect.signature(getattr(real, name)).parameters.values()
+                if p.kind is inspect.Parameter.KEYWORD_ONLY}
+        got = {p.name for p in inspect.signature(getattr(_Answerer, name)).parameters.values()
+               if p.kind is inspect.Parameter.KEYWORD_ONLY}
+        #: A `**kwargs` on the double would make this pass vacuously, so it is
+        #: refused by name rather than accepted as coverage.
+        assert not any(
+            p.kind is inspect.Parameter.VAR_KEYWORD
+            for p in inspect.signature(getattr(_Answerer, name)).parameters.values()), (
+            f"_Answerer.{name} takes **kwargs, which swallows the next keyword "
+            "silently and makes this guard unable to fail")
+        for k in sorted(want - got):
+            missing.append(f"{name}(..., {k}=)")
+    assert not missing, (
+        "the double is a SECOND SPELLER of Answerer's signature and is missing: "
+        + ", ".join(missing))
 
 
 def test_the_ANSWERER_DOUBLE_carries_every_method_the_TASK_CALLS_ON_IT():

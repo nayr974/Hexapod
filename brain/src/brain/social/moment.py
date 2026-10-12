@@ -506,6 +506,46 @@ def interesting_view(
     return (False, None, None)
 
 
+#: THE POLICY KINDS THAT CARRY A `who`. `Follow`, `Glance` and `Away` are keyed;
+#: `Explore` and `Orient` are not (`gaze_policy.py:253-293`). Named as a set so the
+#: reader below can tell "this kind has no key" from "this kind should have had one".
+KEYED_POLICY_KINDS = frozenset({"follow", "glance", "away"})
+
+#: What `policy_who` reads when a keyed policy somehow has no readable `who`. It is
+#: a VISIBLY WRONG string and never `None`, which is the whole point.
+POLICY_WHO_UNREADABLE = "<unreadable>"
+
+
+def policy_who(policy: Any) -> str | None:
+    """The `who` a pushed policy carries, or None for a kind that has no key.
+
+    **A MISSING ATTRIBUTE MUST NOT RENDER AS THE PERMISSIVE VALUE.** `gaze_policy`'s
+    own frame test is `passes = policy.who is None or who == policy.who`, so `None`
+    means MATCH EVERYTHING. A bare `getattr(policy, "who", None)` therefore turns a
+    renamed or misspelled attribute into "follow anybody" rather than into an error,
+    and it would do it silently — the denylist-knob failure mode (a typo leaves it
+    ON) in an attribute lookup. gx10-1 flagged the shape at `gaze_policy.py:315`,
+    where the `getattr` spans a genuine union and is defensible; here it would not
+    be, because this function exists to REPORT the key and reporting `None` for a
+    keyed policy is the one wrong answer that reads as healthy.
+
+    So the union is explicit: a kind outside `KEYED_POLICY_KINDS` returns None
+    because it genuinely has no key, and a kind inside it with no readable `who`
+    returns `POLICY_WHO_UNREADABLE`, which no roster key can equal and which a
+    reader cannot mistake for "unkeyed".
+    """
+    kind = getattr(policy, "kind", None)
+    if kind not in KEYED_POLICY_KINDS:
+        return None
+    who = getattr(policy, "who", POLICY_WHO_UNREADABLE)
+    if who is None:
+        #: A keyed kind MAY legitimately carry no who: `Follow(None)` is the boot
+        #: policy, "every face passed". That is a real state and reads as None --
+        #: which is exactly why the UNREADABLE case above must not share it.
+        return None
+    return str(who)
+
+
 # ---------------------------------------------------------------- the rows
 
 
@@ -678,6 +718,10 @@ class Moment:
         self.openness = rows.OPENNESS_AVAILABLE
         self._openness_at = clock()
         self._policy_kind: str | None = None
+        #: The `who` of the last policy actually PUSHED (task 152). `None`
+        #: means unkeyed or nothing pushed yet; the two are told apart by
+        #: `_policy_kind` beside it, which is why both are published.
+        self._policy_who: str | None = None
         #: who -> the monotonic instant the withdrawal expires
         self._withdrawn: dict[str, float] = {}
         self._episodes: dict[str, Any] = {}
@@ -1174,6 +1218,17 @@ class Moment:
                 if self._relay.set_policy(policy, now=now):
                     self.policy_sets += 1
                     self._policy_kind = policy.kind
+                    #: TASK 152: THE KEY THE DECIDER CHOSE, kept rather than thrown
+                    #: away. This line used to keep only `.kind`, so `/health` read
+                    #: `policy: 'follow'` for BOTH `Follow(None)` -- passing every
+                    #: frame and testing nothing -- and the keyed
+                    #: `Follow('id:Ryan')` the frame_who fix exists to make work.
+                    #: Two states, one reading, and the relay could not supply the
+                    #: difference either: `Follow` carries both fields
+                    #: (`gaze_policy.py:252-253`), so the key was in hand at the
+                    #: push and discarded here. The decider publishes what it
+                    #: decided; the relay merely received it.
+                    self._policy_who = policy_who(policy)
             except Exception:  # noqa: BLE001 - the head never costs a tick
                 log.warning("moment: set_policy failed", exc_info=True)
         row = self._row(now)
@@ -1306,6 +1361,11 @@ class Moment:
             prune_pressure(self._pressure, self._pressure_at, now=now)
             self._pressure_at = dict.fromkeys(self._pressure, now)
         self._policy_kind = payload.get("policy")
+        #: NOT restored from the row: the moment row carries the policy KIND
+        #: and never the key (`moment_row`'s own "no names beyond the roster
+        #: keys" rule), and inventing one here would publish a key nothing
+        #: pushed. A reload reports no key until the next tick pushes one.
+        self._policy_who = None
         self._last_row = payload
         return True
 
@@ -1313,7 +1373,15 @@ class Moment:
         return {"openness": self.openness, "writes": self.writes,
                 "openness_rows": self.openness_rows,
                 "focus_rows": self.focus_rows, "policy_sets": self.policy_sets,
-                "policy": self._policy_kind, "loaded": self.loaded,
+                "policy": self._policy_kind,
+                #: TASK 152. `policy` is the KIND and cannot distinguish
+                #: `Follow(None)` from `Follow(id:Ryan)`; this is the key.
+                #: Together they are the reading 152 item 3's exit clause
+                #: needs: a NAMED follow with `passed` climbing and
+                #: `policy_dropped` 0. `policy_who` null under a keyed kind
+                #: is the boot policy passing everything, which is armed and
+                #: testing nothing.
+                "policy_who": self._policy_who, "loaded": self.loaded,
                 "focus": {who: round(self.focus_of(who), 4) for who in self._focus},
                 "withdrawn": sorted(self._withdrawn),
                 "rest_factor": round(self.rest_factor(), 4),
@@ -1587,10 +1655,21 @@ class MomentTask:
             robot_speaking=bool(conversation.get("speaking")))
         self.ticks += 1
         speaking = bool(conversation.get("speaking"))
+        #: TASK 156 (b): IS A CONVERSATION IN PROGRESS. Read from the scene's
+        #: own `state` (`scene.conversation_block`), never re-derived from
+        #: `speaking` and `runs_in_flight` here -- that would make this a second
+        #: speller of the writer's verdict, which is the fault both boxes paid
+        #: for on 2026-10-09. An UNREADABLE or absent state is NOT a
+        #: conversation, so a missing reading leaves the animation unbounded:
+        #: Ryan asked for the full ranges back, so the failure must fall on the
+        #: side of animating, never on the side of flattening.
+        in_conversation = (
+            str(conversation.get("state") or "") in rows.CONVERSATION_ACTIVE_STATES)
         openings: list[tuple[int, dict[str, Any]]] = []
         answered: set[str] = set()
         if self._answerer is not None:
-            openings, answered = self._answer_new_openings(speaking=speaking)
+            openings, answered = self._answer_new_openings(
+                speaking=speaking, in_conversation=in_conversation)
         #: TASK 139: **ANSWERING FIRST, THEN INITIATING** (design 4: the robot is
         #: reciprocal from day one and its initiations are not trained by its
         #: answers). The openings come from the answer path's own read because that
@@ -1978,7 +2057,7 @@ class MomentTask:
         payload = (stored or {}).get("json")
         return payload if isinstance(payload, dict) else {}
 
-    def _answer_new_openings(self, *, speaking: bool
+    def _answer_new_openings(self, *, speaking: bool, in_conversation: bool = False
                             ) -> tuple[list[tuple[int, dict[str, Any]]], set[str]]:
         """Every `social.opening` row since the last tick, answered once.
 
@@ -2014,7 +2093,9 @@ class MomentTask:
         answered: set[str] = set()
         for row_id, opening in sorted(fresh):
             seen.append((row_id, opening))
-            if self._answerer.answer(opening, speaking=speaking) is not None:
+            if self._answerer.answer(
+                    opening, speaking=speaking,
+                    in_conversation=in_conversation) is not None:
                 self.answered += 1
                 who = opening.get("who")
                 if isinstance(who, str):

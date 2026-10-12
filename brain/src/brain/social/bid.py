@@ -272,7 +272,8 @@ class Answerer:
         self._pending: list[tuple[float, dict[str, Any], str]] = []
 
     def answer(self, opening: dict[str, Any], *, speaking: bool = False,
-               episode_s: float | None = None) -> dict[str, Any] | None:
+               episode_s: float | None = None,
+               in_conversation: bool = False) -> dict[str, Any] | None:
         """One opening in, one `social.act` row out (or None). Writes the row.
 
         An act row is written even when the frame reached nobody, because the
@@ -294,7 +295,12 @@ class Answerer:
             self.declined += 1
             return None
         rung = self._plainer(rung, who, policy_kind=policy_kind)
-        queued, parts, render = self._send(rung, who)
+        #: TASK 156 (b): a conversation in progress forbids the facing channel.
+        #: DEFAULT False, so a caller that does not pass it gets the UNBOUNDED
+        #: animation -- today's behaviour -- rather than a silently flattened
+        #: one. The permissive default is the right way round here: a missing
+        #: reading must not quietly suppress an animation Ryan has asked to keep.
+        queued, parts, render = self._send(rung, who, facing=not in_conversation)
         row = act_row(
             ts=_iso(self._wall()),
             kind=rows.ACT_GLANCE if rung == rows.RUNG_GLANCE else rows.ACT_EMOTION,
@@ -349,6 +355,7 @@ class Answerer:
         return rows.RUNG_GLANCE
 
     def initiate(self, *, rung: int, who: str | None, why: str,
+                 in_conversation: bool = False,
                  valence: float = 0.0, beeps: bool = True,
                  speaking: bool = False) -> dict[str, Any] | None:
         """TASK 136 D3: an act the robot STARTS, at rungs 2 and 3. Writes the row.
@@ -365,7 +372,9 @@ class Answerer:
         if speaking or self._moment.rest_factor() <= 0.0:
             self.declined += 1
             return None
-        queued, parts, render = self._send(rung, who, valence=valence, beeps=beeps)
+        queued, parts, render = self._send(rung, who, valence=valence,
+                                           beeps=beeps,
+                                           facing=not in_conversation)
         if not parts:
             self.declined += 1
             return None
@@ -420,7 +429,8 @@ class Answerer:
     # ---- the seams ---------------------------------------------------
 
     def _send(self, rung: int, who: Any, *, valence: float = 0.0,
-              beeps: bool = True) -> tuple[int, list[str], str | None]:
+              beeps: bool = True, facing: bool = True,
+              ) -> tuple[int, list[str], str | None]:
         """The rung's frames, through `broadcast_robot`. Returns (queued, parts, render).
 
         Rung 0 is a policy on the relay rather than a frame of its own: the relay
@@ -443,7 +453,7 @@ class Answerer:
                 if part == rows.ACT_GLANCE:
                     got = self._glance(who)
                 elif part == "emotion":
-                    got = self._emotion(rung, valence)
+                    got = self._emotion(rung, valence, facing=facing)
                 else:
                     got = self._sfx()
                 if got > 0:
@@ -454,8 +464,18 @@ class Answerer:
             return (0, sent, render)
         return (queued, sent, render if "sfx" in sent else None)
 
-    def _emotion(self, rung: int, valence: float) -> int:
-        """The emotion frame for a rung. Tag and intensity are the plan's."""
+    def _emotion(self, rung: int, valence: float, *, facing: bool = True) -> int:
+        """The emotion frame for a rung. Tag and intensity are the plan's.
+
+        TASK 156 (b): `facing=False` forbids this animation from moving where the
+        head points, and APPLIES TO EVERY EMOTION-BEARING RUNG rather than only to
+        `RUNG_COMPOSED`. The brief says "a composed act's animation", and read as
+        the rung constant that would miss the rung the symptom actually comes
+        from: an ANSWER is rung 0 or 1 (`answerable`/`rung_for`), and rung 1 IS
+        the bare `curious` emotion (`RUNG1_TAG`) whose 49 deg sway at weight 2.0
+        is what Ryan saw during replies. Bounding only rung 2 would leave every
+        answer swaying and the fix would read as landed.
+        """
         if rung == rows.RUNG_VALENCE:
             tag = valence_tag(valence)
             if tag is None or tag == rows.RUNG3_FORBIDDEN_TAG:
@@ -469,7 +489,7 @@ class Answerer:
         if self._hub is None:
             return 0
         queued, _dropped = self._hub.broadcast_robot(
-            self._session_id, build_emotion(tag, intensity))
+            self._session_id, build_emotion(tag, intensity, facing=facing))
         return int(queued)
 
     def _sfx(self) -> int:

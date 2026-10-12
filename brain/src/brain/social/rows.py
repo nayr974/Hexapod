@@ -93,6 +93,21 @@ CONVERSATION_STATES: tuple[str, ...] = (
     CONVERSATION_IDLE, CONVERSATION_SPEAKING, CONVERSATION_TO_ROBOT,
     CONVERSATION_TO_ROOM,
 )
+#: TASK 156 (b): the states that count as A CONVERSATION IN PROGRESS, derived from
+#: the closed set rather than typed, so a fifth state is active-by-default and a
+#: reader cannot disagree with the vocabulary. The brief's wording is
+#: `conversation.state != idle` and this is that, spelled once.
+#:
+#: **`CONVERSATION_TO_ROOM` HAS NO WRITER.** `scene.conversation_block` can only
+#: ever produce three of these four -- `speaking`, `to_robot` or `idle` -- so any
+#: reader branching on `to_room` is dead today. It is kept in the vocabulary
+#: deliberately (a fourth state is a fourth constant here) and
+#: `test_the_conversation_states_REACHABLE_BY_THE_WRITER_are_exactly_three` pins the
+#: reachable set, so the day it gains a writer the pin reds and somebody decides
+#: whether a conversation in the ROOM should flatten the robot's facing channel --
+#: rather than it becoming active by this derivation with nobody choosing.
+CONVERSATION_ACTIVE_STATES: frozenset[str] = (
+    frozenset(CONVERSATION_STATES) - {CONVERSATION_IDLE})
 
 #: `social.opening` ledger rows: a moment at which the robot COULD speak. B1
 #: writes them and nothing reads them yet -- the row is the measurement that
@@ -667,6 +682,7 @@ __all__ = [
     "AMBIENT_SUPPRESS_N",
     "ATTENTIVE_AWAY_S",
     "ATTENTIVE_HELD_S",
+    "CONVERSATION_ACTIVE_STATES",
     "CONVERSATION_IDLE",
     "CONVERSATION_SPEAKING",
     "CONVERSATION_STATES",

@@ -503,3 +503,260 @@ def test_the_task_answers_each_OPENING_exactly_once(store):
     _scene_row(store)
     task.tick()
     assert task.answered == 1
+
+
+# ------------------------------------- task 152: the key the decider publishes
+
+
+def test_policy_who_NEVER_RENDERS_A_MISSING_ATTRIBUTE_AS_THE_PERMISSIVE_VALUE():
+    """**THE ONE WRONG ANSWER HERE READS AS HEALTHY, which is why this is explicit.**
+
+    `gaze_policy`'s frame test is `passes = policy.who is None or who ==
+    policy.who`, so `None` means MATCH EVERYTHING. A bare
+    `getattr(policy, "who", None)` would therefore turn a renamed or misspelled
+    attribute into "follow anybody" rather than into an error, silently -- the
+    denylist-knob failure mode (a typo leaves it ON) in an attribute lookup.
+
+    So the union is spelled out: an UNKEYED kind returns None because it has no
+    key, a keyed kind with `who=None` returns None because that is the real boot
+    policy, and a keyed kind whose `who` cannot be read returns a visibly wrong
+    string that no roster key can equal.
+    """
+    from brain.body.gaze_policy import Away, Explore, Follow, Glance, Orient
+
+    assert moment_mod.policy_who(Follow(who="id:Ryan")) == "id:Ryan"
+    assert moment_mod.policy_who(Glance(who="id:Ryan", dwell_s=1.5)) == "id:Ryan"
+    assert moment_mod.policy_who(Away(who="id:Ryan")) == "id:Ryan"
+    #: The boot policy: keyed KIND, no key. A real state, and it reads None.
+    assert moment_mod.policy_who(Follow(who=None)) is None
+    #: Genuinely unkeyed kinds.
+    assert moment_mod.policy_who(Explore()) is None
+    assert moment_mod.policy_who(Orient(yaw_deg=0.0)) is None
+
+    class Renamed:
+        """A keyed kind whose `who` attribute was renamed or misspelled."""
+        kind = "follow"
+
+    got = moment_mod.policy_who(Renamed())
+    assert got == moment_mod.POLICY_WHO_UNREADABLE, got
+    assert got is not None, (
+        "a keyed policy with no readable `who` rendered as None, which is the "
+        "value that means MATCH EVERYTHING")
+    #: And the sentinel cannot be mistaken for a roster key.
+    assert not got.startswith("id:")
+
+
+def test_the_MOMENT_PUBLISHES_THE_KEY_IT_PUSHED_not_only_the_kind(store):
+    """**`policy: 'follow'` CANNOT TELL `Follow(None)` FROM `Follow(id:Ryan)`.**
+
+    One passes every frame and tests nothing; the other is the keyed follow the
+    `frame_who` roster-key fix exists to make work, and the pair
+    (`passed` climbing, `policy_dropped` 0) only means anything under the second.
+    `Follow` carries both fields, so the key was in hand at the push and
+    `tick` kept only `.kind` -- the decider discarding what it decided. Driven
+    through a real tick with a real relay seam, both states, from `describe()`.
+    """
+    now = [1000.0]
+    relay = _Relay()
+    m = make(store, clock=lambda: now[0], relay=relay)
+
+    #: Nothing pushed yet: no kind and no key, told apart from an unkeyed push
+    #: by the kind beside it.
+    assert m.describe()["policy"] is None
+    assert m.describe()["policy_who"] is None
+
+    #: An empty room renders Explore -- a genuinely unkeyed policy.
+    _scene_row(store, who="id:Ryan", attentive=False)
+    m.tick(present=[])
+    assert relay.policies, "nothing was pushed"
+    assert m.describe()["policy"] == "explore"
+    assert m.describe()["policy_who"] is None, "explore has no key to publish"
+
+    #: An engaged person renders Follow(who) -- the keyed case. Focus is raised
+    #: through `note`, this file's own writer idiom, not by reaching inside.
+    _scene_row(store, who="id:Ryan", attentive=True)
+    now[0] += 1.0
+    m.note("id:Ryan", rows.FOCUS_RAISED_ADDRESSED)
+    m.tick(present=["id:Ryan"])
+    got = m.describe()
+    #: ASSERTED UNCONDITIONALLY, not behind `if policy == "follow"`. A conditional
+    #: here would pass vacuously on the day the render stops producing a keyed
+    #: policy at all, which is the one regression this test exists to catch --
+    #: a test that can skip its own subject is the `if` that cannot fail.
+    assert got["policy"] in moment_mod.KEYED_POLICY_KINDS, (
+        f"an engaged, attentive person rendered {got['policy']!r}, which carries "
+        "no key, so policy_who has nothing to publish")
+    assert got["policy_who"] == "id:Ryan", (
+        f"a keyed policy published policy_who={got['policy_who']!r}; null here is "
+        "indistinguishable from the boot policy passing every frame")
+    assert relay.policies[-1].who == "id:Ryan", "the relay got a different key"
+
+
+def test_a_RELOAD_publishes_no_key_rather_than_inventing_one(store):
+    """The moment ROW carries the policy kind and never the key, by its own
+    "no names beyond the roster keys" rule. So a reload restores the kind and
+    must report NO key until the next tick pushes one -- publishing a key nothing
+    pushed would be the invented-shape fault on the read side."""
+    now = [1000.0]
+    m = make(store, clock=lambda: now[0], relay=_Relay())
+    _scene_row(store, who="id:Ryan", attentive=True)
+    m.note("id:Ryan", rows.FOCUS_RAISED_ADDRESSED)
+    m.tick(present=["id:Ryan"])
+    assert m.describe()["policy_who"] == "id:Ryan", "precondition: a key was pushed"
+
+    second = make(store, clock=lambda: now[0], relay=_Relay())
+    assert second._load() is True, "the row this test depends on was not written"
+    assert second.describe()["policy"] is not None, "the KIND should restore"
+    got = second.describe()
+    assert got["policy_who"] is None, (
+        f"a reload published policy_who={got['policy_who']!r}, which no push produced")
+
+
+# ---------- task 156 (b): a conversation forbids the act's facing channel
+
+
+def test_the_conversation_states_REACHABLE_BY_THE_WRITER_are_exactly_three():
+    """**`CONVERSATION_TO_ROOM` IS IN THE CLOSED SET AND HAS NO WRITER.**
+
+    `scene.conversation_block` can only ever return `speaking`, `to_robot` or
+    `idle`, so a reader branching on `to_room` is dead today. The state stays in
+    the vocabulary deliberately, and `CONVERSATION_ACTIVE_STATES` is DERIVED as
+    "everything but idle", so the day `to_room` gains a writer it becomes active
+    with nobody having decided whether a conversation in the ROOM -- not with the
+    robot -- should flatten its facing channel. This pin reds then and makes it a
+    decision. Driven through the writer rather than asserted from the constants.
+    """
+    reachable = set()
+    for speaking in (True, False):
+        for runs in (0, 1):
+            for onset in (True, False):
+                reachable.add(scene_mod.conversation_block(
+                    runs_in_flight=runs, speaking=speaking, onset_busy=onset,
+                    since_last_turn_end_s=None, muted=False)["state"])
+    assert reachable == {rows.CONVERSATION_SPEAKING, rows.CONVERSATION_TO_ROBOT,
+                         rows.CONVERSATION_IDLE}, sorted(reachable)
+    assert rows.CONVERSATION_TO_ROOM not in reachable
+    #: And the active set is the vocabulary minus idle, not a typed triple.
+    assert rows.CONVERSATION_ACTIVE_STATES == (
+        frozenset(rows.CONVERSATION_STATES) - {rows.CONVERSATION_IDLE})
+
+
+def _emotion_frames(hub):
+    return [f for f in hub.frames if isinstance(f, dict) and f.get("type") == "emotion"]
+
+
+def test_AN_ACT_DURING_A_CONVERSATION_CARRIES_NO_FACING_CHANNEL(store):
+    """**RYAN'S BUG, AS A SEQUENCE, BOTH ARMS.** 2026-10-12 23:1xZ: "the emotion
+    animations were never an issue before the social gazes, when the robot was
+    just tracking the face. The lurching was introduced by other conflicting
+    logic." And 23:2xZ: "the animations have been working perfectly previously...
+    My comment was correlating the animations to the lurching to help trace the
+    bug, not suggesting that the emotion animations were the cause."
+
+    So the act's emission is the cause and the emotion specs are not. While a
+    conversation is in progress the act's animation may not move where the head
+    points; AT IDLE IT KEEPS EVERYTHING, which is the arm that stops this from
+    being a second blanket flattening under a new name.
+
+    This asserts the WIRE, which is all the brain can assert: `facing: false` on
+    the emotion frame. The PULL is a body-side quantity and its test is gx10-1's
+    156 (a). So this test passing is NOT "the head stopped lurching".
+    """
+    now = [1000.0]
+    hub = _Hub(1)
+    m = make(store, clock=lambda: now[0], relay=_Relay())
+    answerer = bid_mod.Answerer(store, m, hub=hub, relay=_Relay(),
+                                session_id="reachy", clock=lambda: now[0],
+                                wall=lambda: BASE_WALL)
+
+    #: ARM 1 -- a conversation in progress. `speaking=True` is what
+    #: `conversation_block` turns into state `speaking`.
+    opening = scene_mod.opening_row(
+        kind=rows.OPENING_ATTENTIVE, strength=1.0, detector="d", window_s=5.0,
+        who="id:Ryan", ts=iso(BASE_WALL))
+    #: `episode_s` >= EPISODE_RUNG1_S is what selects RUNG_EMOTION (`rung_for`):
+    #: an answer only ANIMATES once the attentive episode has lasted, so a fixture
+    #: without it produces a bare glance and emits no emotion frame to inspect.
+    assert answerer.answer(opening, episode_s=rows.EPISODE_RUNG1_S + 0.5,
+                           in_conversation=True) is not None, \
+        "the fixture produced no act to inspect"
+    during = _emotion_frames(hub)
+    assert during, "the act emitted no emotion frame at all"
+    assert during[-1]["facing"] is False, (
+        f"an act during a conversation emitted {during[-1]!r} -- with no "
+        "`facing: false` the body applies the full 49 deg curious sway while the "
+        "robot is answering him, which is the lurch")
+
+    #: ARM 2 -- the SAME act at idle keeps its facing channel, i.e. the field is
+    #: ABSENT (today's behaviour, contract 4.12's independent halves).
+    hub.frames.clear()
+    now[0] += rows.ACT_COOLDOWN_S + 1.0
+    second = scene_mod.opening_row(
+        kind=rows.OPENING_ATTENTIVE, strength=1.0, detector="d", window_s=5.0,
+        who="id:Ryan", ts=iso(BASE_WALL + 1))
+    assert answerer.answer(second, episode_s=rows.EPISODE_RUNG1_S + 0.5,
+                           in_conversation=False) is not None
+    idle = _emotion_frames(hub)
+    assert idle, "the idle act emitted no emotion frame"
+    assert "facing" not in idle[-1], (
+        f"the idle act carried {idle[-1].get('facing')!r}; at idle the animation "
+        "keeps every channel its spec names, and an absent field is how the "
+        "contract spells today's behaviour")
+
+
+def test_THE_DEFAULT_IS_UNBOUNDED_so_a_missing_reading_never_flattens(store):
+    """**THE PERMISSIVE DEFAULT IS THE RIGHT WAY ROUND HERE, deliberately.**
+
+    Ryan asked for the full ranges BACK. So a caller that does not pass the
+    conversation reading, or a scene row whose `state` is absent or unreadable,
+    must get the UNBOUNDED animation -- never a silently flattened one. The usual
+    instinct is to fail closed; here failing closed reintroduces the complaint.
+    """
+    now = [1000.0]
+    hub = _Hub(1)
+    m = make(store, clock=lambda: now[0], relay=_Relay())
+    answerer = bid_mod.Answerer(store, m, hub=hub, relay=_Relay(),
+                                session_id="reachy", clock=lambda: now[0],
+                                wall=lambda: BASE_WALL)
+    opening = scene_mod.opening_row(
+        kind=rows.OPENING_ATTENTIVE, strength=1.0, detector="d", window_s=5.0,
+        who="id:Ryan", ts=iso(BASE_WALL))
+    #: No `in_conversation` at all.
+    assert answerer.answer(opening, episode_s=rows.EPISODE_RUNG1_S + 0.5) is not None
+    frames = _emotion_frames(hub)
+    assert frames and "facing" not in frames[-1], (
+        "a caller that passed no conversation reading got a flattened animation")
+
+
+def test_THE_WIRE_CARRIES_A_GENUINE_JSON_false_because_the_BODY_TYPE_CHECKS_IT():
+    """**THE CROSS-BOX CONTRACT DEPENDS ON THE TYPE, so it is pinned here.**
+
+    gx10-1's body half (c76153af) parses `facing` as an ALLOWLIST that fails
+    toward the full ranges: absent, null or true keeps every animation channel,
+    and ONLY a JSON `false` disables the facing channels -- tested on the BOOL
+    TYPE, with a falsy non-bool keeping the animation and incrementing
+    `facing_bad`. So `facing=0` or `"false"` from this side would be silently
+    ignored and counted as malformed, and the sway would continue with both
+    halves "landed".
+
+    That failure is invisible from the brain: nothing here would change, the act
+    would still be emitted, and the only trace would be a counter on the Pi's
+    `:8765/status` under `motion.emotion`. So the assertion belongs at the
+    producer, on the serialised bytes, not on the Python object alone.
+    """
+    import json
+
+    from brain.body.v2 import EMOTION_FACING_KEY, build_emotion
+
+    off = build_emotion("curious", 0.6, facing=False)
+    assert off[EMOTION_FACING_KEY] is False, "not the singleton False"
+    assert type(off[EMOTION_FACING_KEY]) is bool, (  # noqa: E721
+        f"{type(off[EMOTION_FACING_KEY]).__name__}, not bool -- the body's parser "
+        "would keep the animation and increment facing_bad")
+    #: On the BYTES, because the wire is what the body reads.
+    assert f'"{EMOTION_FACING_KEY}": false' in json.dumps(off), json.dumps(off)
+
+    #: And kept means ABSENT, never `true`: both are honoured by that allowlist,
+    #: and absent is how contract 4.12 spells "today's behaviour".
+    on = build_emotion("curious", 0.6)
+    assert EMOTION_FACING_KEY not in json.loads(json.dumps(on))
