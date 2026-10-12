@@ -2646,6 +2646,22 @@ other worker's box; a brief names the box it is for.
   manual` produces by itself and corroborates NOTHING about a router
   reservation; two boxes agreeing on it adds zero, the claim's support is
   Ryan's word (results 148 section 2.2, c84e3eaf).
+- THE SPEECH BOX'S ADDRESS LIVES IN FIVE ASSIGNMENTS ACROSS TWO FILES ON gx10-1,
+  NOT THREE: `brain.env` BRAIN_TIER_B_URL (:8004), BRAIN_VOICE_STT_URL (:18801),
+  BRAIN_VOICE_TTS_URL (:8013), BRAIN_VOICE_SECOND_PASS_URL (:18804) and
+  `perception.env`'s BRAIN_TIER_B_URL, plus a comment asserting the old address;
+  the count came out as three twice in one night because the quiet gate's
+  clause 4 reads only STT and TTS and every summary inherited the pair, so a
+  two- or three-key repoint gives a GREEN clause 4 over a brain still dialling
+  a dead Tier B and second pass, a green gate over a half-fixed stack (gx10-1,
+  2026-10-12). A repoint enumerates the class per file with a two-sided
+  assertion and a closing check that no assignment names the old address, and
+  the perception.env key means a PERCEPTION restart too, taken after the brain's
+  step line is read. And an address is 'back' only when it ANSWERS from the
+  expected MAC: a link light on a port with no path to the segment put the
+  whole box behind a dead route (the wired route outranks Wi-Fi) and read as
+  both addresses dead; confirming an address is not confirming reachability,
+  and `ping -I <iface> <gateway>` is the one-command discriminator.
 - A SERVICE ADDRESS IN A CODE DEFAULT IS A SILENT FALLBACK TO A DEAD HOST: after
   the fabric was removed (2026-10-08) `brain/gateway_voice/config.py:146,220`
   still defaulted `second_pass_url` to `192.168.200.2:18804`, the key was absent
