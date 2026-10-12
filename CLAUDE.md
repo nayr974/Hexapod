@@ -2646,6 +2646,23 @@ other worker's box; a brief names the box it is for.
   manual` produces by itself and corroborates NOTHING about a router
   reservation; two boxes agreeing on it adds zero, the claim's support is
   Ryan's word (results 148 section 2.2, c84e3eaf).
+- TWO INTERFACES CLAIMING THE SAME /24 IS THE BUG, AND `never-default` DOES NOT
+  TOUCH IT: on 2026-10-12 gx10-2's wired port (static 10.0.0.45, on a switch with
+  no router) and its Wi-Fi (DHCP 10.0.0.46, the router's network) both carried
+  `10.0.0.0/24 dev ...` on-link routes, the wire won on metric (100 against 600),
+  and every packet for the LAN, even one sourced from .46, left by the dead port;
+  `never-default` governs only the default route and would have left the hijack
+  in place. A standalone switch gets a DISTINCT subnet (load-bearing);
+  never-default, no gateway and no DNS on the wire are hygiene on top. And task
+  148's static addresses were valid, unique, correctly applied, verified by the
+  absent `dynamic` flag and unreachable by construction, because no check asked
+  whether anything on the other side of the cable answered: a static address is
+  verified by an interface-bound ping of a SECOND host, which costs nothing. And
+  the topology is read before the subnet is designed: on 2026-10-12 gx10-2 was
+  the ONLY device on the switch (gx10-1's .44 is on Wi-Fi; the Pi's 192.168.88.x
+  head link is a point-to-point cable to gx10-1, routed to the router from
+  gx10-2), so an isolated switch subnet would have connected one machine to
+  itself (gx10-2's read, RYAN-DECISIONS 55).
 - THE SPEECH BOX'S ADDRESS LIVES IN FIVE ASSIGNMENTS ACROSS TWO FILES ON gx10-1,
   NOT THREE: `brain.env` BRAIN_TIER_B_URL (:8004), BRAIN_VOICE_STT_URL (:18801),
   BRAIN_VOICE_TTS_URL (:8013), BRAIN_VOICE_SECOND_PASS_URL (:18804) and
