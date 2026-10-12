@@ -2617,6 +2617,23 @@ other worker's box; a brief names the box it is for.
   room to answer, not by the route: the served model id is `qwen3.8-flash-next`
   (the container name 404s), and `max_tokens=8` on a thinking model returns
   content None with finish_reason length, which reads as broken and is not.
+- A VERSION IS COMPARED AS A TUPLE, NEVER AS TEXT, AND `0.8.10` IS THE ROW THAT
+  PROVES IT: `"0.8.10" >= "0.8.8"` is False while `(0, 8, 10) >= (0, 8, 8)` is
+  True, so on exactly this body version a text compare against
+  `HEAD_SPEED_SINCE = "0.8.8"` would decide the live robot predates the head-speed
+  budget and silently stop expecting its counters; `telemetry.py:683` goes
+  through `_version_tuple` (proven, and `0.8.10` is now the discriminating row in
+  its contract test; gx10-1, 2026-10-12, c76153af). And a LOCK IS SCOPED TO THE
+  DECISION, NOT THE TICK: wrapping the camera watcher's whole observation in the
+  console's `app_restart_lock` would have made Ryan's restart button answer 409 on
+  about 7 percent of presses for ever (two GETs a second apart every 30 s on a
+  healthy robot); observe and decide are two methods and a test asserts a healthy
+  observation never takes the lock (140, gx10-1). And a REVERT IS PROVEN BY
+  REPRODUCING THE BEFORE-TABLE ROW FOR ROW, not by diffing values: body 0.8.9
+  changed NO numeric value in emotion_specs.py (its diff there was comments), so
+  'every spec back to its range' named a thing that did not exist and a spec-value
+  test could neither catch the fault nor confirm the revert; the pins sit on the
+  bus weight and the measured facing error (55.04 deg worst, curious at 60/15).
 - THE LIVE ENGINE'S MODEL IS `Cmd[0]`, A POSITIONAL ARGUMENT, NOT BEHIND `--model`:
   on 2026-10-12 a stays list for decision 57's cache sweep built from a `--model`
   search would have come back EMPTY and deleted the 99 G checkpoint the robot was
