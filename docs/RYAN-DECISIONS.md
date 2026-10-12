@@ -720,6 +720,12 @@ sudo nmcli con mod "Wired connection 2" ipv4.method manual ipv4.addresses 192.16
 ```
 (gx10-2 will have confirmed the exact profile name and interface before you run it; if it says otherwise, its line wins.)
 
+### 58. Two new ledger rows for the camera self-heal, against your 'no excess instruments' line (2026-10-12)
+**What:** brief 140 (2026-10-04) carried your rule as 'no new ledger row, no new counter beyond what exists'. gx10-1's camera watcher (built tonight, uncommitted) writes two rows per heal attempt: one when it DECIDES to restart the app (frame age past 120 s, two fetches a second apart byte-identical, three observations in a row) and one for the OUTCOME (did the camera unfreeze). The path fires at most three times an hour by its own ceiling.
+**Why the second row matters:** the retired AppRestarter fired once and recorded only the request's failure (`status: None, error: TimeoutError`), never whether the camera came back; without an outcome row a heal that ran and did not fix the camera looks identical to one that worked, the fault family that cost the most this week.
+**Recommendation:** allow both rows for this path; they are the instrument, not an extra one. **Ready:** the watcher is built and tested (ten mutations, all caught); it commits on your word either way, with the rows or with the outcome written into the existing row only.
+**Also noted:** brief 140's other two items (the shell rebuilding its camera pipeline in-process, and the camera route answering 503 on a stale frame) are body-side, need a wheel deploy, and remain unbuilt; this watcher is the detector-plus-restart outside the Pi.
+
 ## Answered
 
 ### 57. What to free on gx10-1's disk, now that Docker's number was never real (2026-10-12)
