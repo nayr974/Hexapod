@@ -720,14 +720,16 @@ sudo nmcli con mod "Wired connection 2" ipv4.method manual ipv4.addresses 192.16
 ```
 (gx10-2 will have confirmed the exact profile name and interface before you run it; if it says otherwise, its line wins.)
 
+## Answered
+
 ### 57. What to free on gx10-1's disk, now that Docker's number was never real (2026-10-12)
 **What:** the dangling image you approved (decision 52) is gone and freed 64 KiB; Docker's "20.7 GB reclaimable" was one 20.63 GB layer stack counted once per tag, and the running engine sits on it, so it cannot be freed while the engine runs. Genuinely separable in Docker without touching the engine: about 1.02 GB, almost all one unused `ros:jazzy-ros-base` tag (895.5 MB unique). Not taken: tagged images are not covered by decision 52, and `docker image prune -a` would also take the engine's base because the two rollback containers are exited.
 **The disk that is actually full:** `~/.cache` is 220 G against 36 G free: huggingface 166 G, vllm 30 G, uv 24 G, nothing else above 1 G (results `docs/results/disk-20261012.md`, c6a1f6c3). Nothing was deleted.
 **Recommendation:** say which of the huggingface checkpoints under 166 G are no longer wanted (the worker lists them by name and size on your word) and whether the 895 MB ROS image goes; the logs (820 MB) and Docker (1 GB) are not where the disk went.
 **The list (gx10-1, 0e2afd45, results disk-20261012):** 17 entries. The 99 G `local-inference-lab/Qwen3.8-Flash-Next-NVFP4` is the model the robot talks through now (the engine's own `--model` argument) and stays; the 128 M embedder is the only other one read today. Last read in early September: `unsloth/Qwen3.8-27B-NVFP4` 22 G, `fishaudio/s2-pro` 11 G, `Fun-CosyVoice3-0.5B` 9.1 G (+634 M ONNX), `Qwen3.5-4B` 8.8 G, `Qwen3-TTS-12Hz-1.7B-Base` 4.3 G (+651 M tokenizer), `z-lab/Qwen3.8-27B-DFlash2` 3.6 G, `canary-1b-flash` 3.3 G, `nemotron-speech-streaming` 2.4 G, `faster-whisper-large-v3-turbo` 1.6 G, `Kokoro-82M` 339 M, `titanet_large` 97 M; two 12 K empty shells. The speech models' services run on gx10-2 from its own cache, so these copies are the bake-off's leftovers, but 'not read since September' is not 'safe' until you say so.
 **Ready:** gx10-1 deletes only what you name, with `df` before and after.
+**Ryan, 2026-10-12 23:5xZ, verbatim:** "we can delete everything that's not currently in use, re-downloading is cheap". **Ruled:** every checkpoint under `~/.cache/huggingface` that no running process reads goes (in use = the engine's `--model` argument and the brain's embedder, derived from the running units' configuration, never from atime alone); the same word covers the superseded Tier A copies under `/var/tmp/hf-qwen28` (the NVFP4 way-back and the EXL3) and the unused `ros:jazzy-ros-base` image by tag; `~/.cache/vllm` and `~/.cache/uv` are live caches and stay. gx10-1 executes with a printed plan, `df` before and after, nothing by pattern.
 
-## Answered
 
 ### 56. The emotion animations are too flat; the lurching was the social layer's conflict, not the animations (2026-10-12)
 **Ryan, 2026-10-12 23:1xZ, verbatim:** "it's too flat, but the emotion animations were never an issue before the social gazes, when the robot was just tracking the face. The lurching was introduced by other conflicting logic. It seems like we didn't actually address the real bug."
