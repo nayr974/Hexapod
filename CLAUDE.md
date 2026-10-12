@@ -2605,7 +2605,18 @@ other worker's box; a brief names the box it is for.
   trusted; the in-script start stays as the fast path. And the planning
   session's hourly check-in is NOT a backstop for this: it fires only while
   that session's terminal is open, and it was silent for the same 62 hours;
-  a robot-level outage needs a watcher on a box, not on Ryan's laptop.
+  a robot-level outage needs a watcher on a box, not on Ryan's laptop. The
+  guard's shape is in `tools/four_gates.sh`'s header (bb9eddb6): arm before
+  the stop, refuse the stop if it did not arm, cancel only on a confirmed-up
+  finish, leave it armed if the engine is not confirmed, drive it once. And a
+  TRANSIENT unit's `ExecMainStartTimestamp` stays EMPTY after a successful
+  run, so `systemctl show` cannot say it fired and the journal line is the
+  record, the OPPOSITE of a `Type=oneshot` unit file, whose timestamps move
+  while `Result=success` is the default that lies (153 A); each unit shape has
+  its own honest field. And an engine is confirmed up by a real completion with
+  room to answer, not by the route: the served model id is `qwen3.8-flash-next`
+  (the container name 404s), and `max_tokens=8` on a thinking model returns
+  content None with finish_reason length, which reads as broken and is not.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
