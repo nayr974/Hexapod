@@ -11,6 +11,45 @@
 # ^FAILED / ^ERROR lines -- EXCEPT test-clock, whose expected state is 5 artefacts and
 # whose verdict is its own --check line.
 #
+# ============================================================================
+# IF YOUR CALLER STOPS TIER A FOR THE RUN, THE RESTART NEEDS AN OWNER THAT
+# OUTLIVES THE CALLER. Read this before writing another window script.
+# ============================================================================
+# This file does not touch the engine; stopping it is the caller's business.
+# But `test-orders`' replay arm SIGSEGVs with the engine resident (both children
+# at 139, `[nvimgcodec] Failed to retain CUDA primary context`, 32
+# NV_ERR_NO_MEMORY kernel lines in its window), so a caller that wants that gate
+# green stops Tier A for the whole run -- and then owns an outage.
+#
+# **ON 2026-10-10 THAT OUTAGE LASTED 62 HOURS.** The window script owned all of
+# it in one shell: stop, gates, start, with the start in every exit path. That
+# guarantees the restart against a GATES failure and guarantees NOTHING against
+# the process itself being killed -- the session ended between the stop and the
+# gates, and nothing was left to start the engine. `restart=unless-stopped` does
+# not help: an explicit `docker stop` marks the container stopped and the policy
+# honours that on purpose. The guard was downstream of the thing most likely to
+# fail, which is the same fault this file's own verdict rules exist to avoid.
+#
+# THE SHAPE THAT WORKS, ruled by the planning session 2026-10-12:
+#   * a transient --user one-shot timer that starts the engine UNCONDITIONALLY
+#     at the window's ceiling (`systemd-run --user --on-active=<ceiling>min
+#     --unit=<name> /usr/bin/docker start <container>`);
+#   * ARMED BEFORE the `docker stop`, and the stop REFUSED if it did not arm;
+#   * cancelled only on a clean finish -- if the engine is not confirmed up, the
+#     timer is left armed on purpose;
+#   * DRIVEN TO A FIRE ONCE before it is trusted. A transient unit's
+#     `ExecMainStartTimestamp` stays EMPTY even after a successful run, so
+#     `systemctl show` cannot tell you it worked: THE JOURNAL LINE IS THE RECORD.
+#   * The hourly peer check-in is NOT a backstop. It fires only while that
+#     terminal is open, and it was silent for the same 62 hours.
+#
+# AND CONFIRM THE RESTART ON THE SERVE LINE BY TIMESTAMP, NOT BY COUNT.
+# `docker logs` spans every start the container has ever had, so
+# `grep -c 'Application startup complete'` reads non-zero on a stale line from
+# days ago: on 2026-10-12 it read 4 while the newest was 2026-10-10T04:03:10Z
+# and the engine was still loading. The line must be NEWER than
+# `.State.StartedAt`, and `/v1/models` 200 alone is not enough either.
+#
 # **WHY THIS FILE IS TRACKED** (ruled by the planning session 2026-10-06, after task
 # 141): it lived in a session scratchpad, unversioned, and carried a blind field through
 # three published receipts. Every `journalctl -k --since \"$W\"` in it passed LITERAL
