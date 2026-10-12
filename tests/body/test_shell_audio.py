@@ -3568,11 +3568,16 @@ class FakeManager:
     """`MovementManager`'s two emotion methods and nothing else."""
 
     def __init__(self) -> None:
-        self.bumps: list[tuple[str, float]] = []
+        self.bumps: list[tuple[str, float, bool]] = []
         self.clears = 0
 
-    def queue_emotion(self, tag: str, intensity: float) -> None:
-        self.bumps.append((tag, intensity))
+    def queue_emotion(
+        self, tag: str, intensity: float, *, facing: bool = True,
+    ) -> None:
+        # `facing` MIRRORS the real `MovementManager.queue_emotion` (body
+        # 0.8.10, brief 156(b)); a double missing a keyword the writer gained
+        # raises TypeError in tests the change never touched.
+        self.bumps.append((tag, intensity, facing))
 
     def queue_emotion_clear(self) -> None:
         self.clears += 1
@@ -3720,7 +3725,7 @@ def test_an_absent_or_null_anchor_is_applied_immediately() -> None:
 
     # And False means the caller applies now -- which is what the shell does.
     motion.handle(dict(base))
-    assert [tag for tag, _ in manager.bumps] == ["happy"]
+    assert [tag for tag, *_ in manager.bumps] == ["happy"]
 
 
 def test_a_run_that_has_ended_takes_no_anchor() -> None:

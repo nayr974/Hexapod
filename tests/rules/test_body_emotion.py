@@ -320,8 +320,12 @@ def test_an_unknown_value_is_seen_to_fail_at_the_body():
         def __init__(self) -> None:
             self.bumps: list[tuple] = []
 
-        def queue_emotion(self, name, delta):
-            self.bumps.append((name, delta))
+        def queue_emotion(self, name, delta, *, facing=True):
+            # Mirrors the real signature (body 0.8.10). This double is never
+            # called in this test -- the tag is refused upstream -- but a
+            # double that drifts from its writer is how the next change
+            # discovers its stubs one TypeError at a time.
+            self.bumps.append((name, delta, facing))
 
     manager = FakeManager()
     router = MotionFrames(manager=manager)

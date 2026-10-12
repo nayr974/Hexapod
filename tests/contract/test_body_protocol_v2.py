@@ -1040,8 +1040,18 @@ def test_a_newer_body_than_the_budget_still_owes_the_counters() -> None:
     `HEAD_SPEED_SINCE` is a FLOOR, not a match: body 0.8.9 and 0.9.0 ship the
     budget too, and a version compare spelled `==` would hand every future
     body the honest-absence arm and put the dead disjunction straight back.
+
+    `0.8.10` (task 156, 2026-10-12) is the DISCRIMINATING row and is why it is
+    in this list: it is the first version whose STRING order disagrees with
+    its numeric order against the floor -- `"0.8.10" >= "0.8.8"` is **False**
+    while `(0, 8, 10) >= (0, 8, 8)` is True. A reader that compared the
+    version as text would, on this exact version and no earlier one, decide
+    the live robot is older than the budget and stop expecting the head-speed
+    counters at all -- a surface going quiet on a version bump, with nothing
+    failing. `_version_tuple` parses to ints, which is what makes this pass;
+    the row exists so that stays true.
     """
-    for version in ("0.8.9", "0.9.0", "1.0.0"):
+    for version in ("0.8.9", "0.8.10", "0.9.0", "1.0.0"):
         detail = _reader(
             bf.status(app_version=version, uptime_s=1.0, motion="ok",
                       motion_detail={"faults": 0, "last_fault": None,

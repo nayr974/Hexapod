@@ -411,10 +411,22 @@ class MovementManager:
     # Public API — matches legacy MovementManager so callers don't change.
     # ------------------------------------------------------------------
 
-    def queue_emotion(self, emotion_name: str, delta: float = 0.8) -> None:
+    def queue_emotion(
+        self, emotion_name: str, delta: float = 0.8, *, facing: bool = True,
+    ) -> None:
         """Bump the emotional state. Additive with decay; multiple bumps
-        of the same emotion stack (capped at MAX_INTENSITY)."""
-        self._command_queue.put(("emotion_bump", (emotion_name, delta)))
+        of the same emotion stack (capped at MAX_INTENSITY).
+
+        `facing=False` withholds this activation's pulls on the facing
+        channels (`channels.FACING_CHANNELS`), which is body 0.8.10's half of
+        brief 156(b): a composed social act during an active conversation
+        animates without aiming the head. The default is True, so every
+        existing caller and every frame that does not say otherwise gets the
+        full spec -- ABSENT MEANS TODAY'S BEHAVIOUR.
+        """
+        self._command_queue.put(
+            ("emotion_bump", (emotion_name, delta, facing))
+        )
         # Mirror the bump onto the LED-eyes observer, if wired. Best-effort:
         # the observer enqueues its own work, so this stays off the hot path
         # and a failing observer can't disrupt motion. NOT fired by
@@ -798,7 +810,7 @@ class MovementManager:
 
     def _handle_command(self, cmd: str, payload: Any, t: float) -> None:
         if cmd == "emotion_bump":
-            name, delta = payload
+            name, delta, facing = payload
             # Exclusive policy: bumping a NEW emotion clears every other
             # active emotion so only `name` contributes. Repeated bumps
             # to the SAME emotion still stack via EmotionState.bump (so
@@ -811,7 +823,11 @@ class MovementManager:
                 if other != name:
                     self.emotion_state.intensities.pop(other, None)
                     self.emotion_state.bump_times.pop(other, None)
-            self.emotion_state.bump(name, delta, t=t)
+                    # The facing flag is pruned with the emotion it belongs
+                    # to, or a cleared name's flag would apply to its next
+                    # activation (body 0.8.10).
+                    self.emotion_state.no_facing.discard(other)
+            self.emotion_state.bump(name, delta, t=t, facing=facing)
             # Some emotions drive a one-shot transient voice alongside
             # the persistent state bump:
             #   surprised → SurprisedImpulseVoice (jolt; see §5.3)
@@ -840,6 +856,7 @@ class MovementManager:
             if clamped < PRUNE_THRESHOLD:
                 self.emotion_state.intensities.pop(name, None)
                 self.emotion_state.bump_times.pop(name, None)
+                self.emotion_state.no_facing.discard(name)
             else:
                 self.emotion_state.intensities[name] = clamped
                 # Refresh bump_times so the per-rule lifetime_s
@@ -854,6 +871,7 @@ class MovementManager:
         elif cmd == "emotion_clear":
             self.emotion_state.intensities.clear()
             self.emotion_state.bump_times.clear()
+            self.emotion_state.no_facing.clear()
             self.emotion_state.last_update = t
         elif cmd == "look":
             direction = payload

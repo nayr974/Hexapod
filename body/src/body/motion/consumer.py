@@ -140,6 +140,18 @@ class EmotionCounts:
     #: drops were described.
     unknown_tag: int = 0
     last_tag: str | None = None
+    #: Frames that said `facing: false` and so animated without aiming the
+    #: head (body 0.8.10, brief 156(b)). A counter and not a flag, because
+    #: "did the brain's half reach this body" is a question with a number for
+    #: an answer, and a boolean on the wire leaves no other trace.
+    facing_off: int = 0
+    #: Frames carrying a `facing` key whose value is neither `true` nor
+    #: `false`. Those frames keep the FULL animation (the parse is an
+    #: allowlist and a typo fails SAFE, never into a quieter robot), and the
+    #: count exists so a brain sending `0` or `"no"` is visible here rather
+    #: than silently getting what it did not ask for. `BRAIN_GAZE_POLICY`'s
+    #: denylist, where `00` reads ON, is why this is spelled the other way.
+    facing_bad: int = 0
 
 
 class MotionFrames:
@@ -288,11 +300,53 @@ class MotionFrames:
                 tag, len(EMOTION_TAGS),
             )
             return False
+        facing = self._read_facing(frame)
         self.manager.queue_emotion(
-            tag, raw_intensity(alpha=frame.get("intensity") or 0.0)
+            tag, raw_intensity(alpha=frame.get("intensity") or 0.0),
+            facing=facing,
         )
         self.emotion.applied += 1
         self.emotion.last_tag = tag
+        return True
+
+    def _read_facing(self, frame: dict) -> bool:
+        """4.12's optional `facing`, parsed as an ALLOWLIST (body 0.8.10).
+
+        BRIEF 156(b)'s wire half. The brain sends `facing: false` on the
+        emotion frame of a COMPOSED ACT during an active conversation, and
+        this body answers by withholding that activation's pulls on the
+        channels that decide where the head points -- which channels those
+        are is `channels.FACING_CHANNELS`, the body's own vocabulary, and is
+        deliberately NOT on the wire.
+
+        `False` is the only value that disables it. Absent, null, `0`, `"no"`,
+        `"false"`, `""` and anything else all return True, the full
+        animation, and ONLY `True`/absent/null are silent about it; every
+        other value is counted in `facing_bad`.
+
+        The polarity is the whole point. `_flag` in the brain is a DENYLIST
+        and `BRAIN_GAZE_POLICY=00` reads ON, which is this project's scar: a
+        typo there turns a knob on. Here a typo must fail SAFE, and safe is
+        the behaviour Ryan asked for -- the FULL ranges. A frame carrying
+        `facing: 0` therefore animates in full and announces itself in a
+        counter, rather than quietly flattening the animation he has just
+        had restored. Note that `isinstance(False, int)` is True in Python,
+        so the test is on the bool TYPE and not on truthiness.
+        """
+        if "facing" not in frame:
+            return True
+        value = frame["facing"]
+        if value is True or value is None:
+            return True
+        if value is False:
+            self.emotion.facing_off += 1
+            return False
+        self.emotion.facing_bad += 1
+        log.warning(
+            "emotion frame carried facing=%r (%s); only the JSON booleans "
+            "are honoured, so this act keeps its full animation",
+            value, type(value).__name__,
+        )
         return True
 
     def _on_sfx(self, frame: dict, *, beeps_enabled: bool) -> bool:
@@ -382,6 +436,8 @@ class MotionFrames:
                 "cleared": self.emotion.cleared,
                 "unknown_tag": self.emotion.unknown_tag,
                 "last_tag": self.emotion.last_tag,
+                "facing_off": self.emotion.facing_off,
+                "facing_bad": self.emotion.facing_bad,
             },
             "look_at": {
                 "as_target": self.looks_as_target,

@@ -77,34 +77,11 @@ THE HEADROOM: THREE MEASURED BOUNDS, ALL THREE PINNED BY TESTS
     takes 60/35 = 1.714 s at the declared slew and arrives; much slower and
     the head is handed back before it gets there.
 
-  * **H >= 1.574 chose 1.75 and NO LONGER BINDS (re-derived 2026-10-09).**
-    The fastest CONTINUOUS-target path measured at the body on 2026-10-06 was
-    the `curious` emotion spec's yaw pull: **55.10 deg/s**, landing -43.08
-    deg, measured as peak |head.yaw v| over 200 ticks of the real integrator
-    at 47 Hz. 55.10 / 35.0 = 1.574. A cap below that slowed a shipped
-    emotion.
-
-    THAT PATH WAS ALSO A FAULT, and task gazeweights removed it. `curious`'s
-    yaw sway carried spec weight 0.8 against a face tracker that suppressed
-    itself to 0.75 for any active emotion, so the sway took the head up to
-    **55.04 deg off a tracked face** -- Ryan, 2026-10-09: "the robot is not
-    tracking my face". `gazefirst.py` now bounds every emotion's pulls on
-    head.yaw and head.pitch, and the same measurement re-run reads **17.80
-    deg/s**, a floor of 17.80 / 35.0 = **0.509**.
-
-    So from 2026-10-09 the BINDING FLOOR IS FLOOR ONE (the orient's 1.0), and
-    the re-derivation was taken over a POPULATION rather than one candidate:
-    26 always-alive voices that touch head.yaw (11 specs through
-    `EmotionVoice`, the same 11 through `MoodVoice`, `SpeechWobbleVoice` at
-    amp 1.0, `BreathingVoice`), 400 ticks each. Top three: `curious` through
-    either voice at 17.80 and `SpeechWobbleVoice(amp=1.0)` at 17.46 deg/s;
-    everything else under 3.2.
-
-    **H = 1.75 IS DELIBERATELY NOT RETUNED.** Lowering the one bound no
-    writer can reach, on a measurement of a path that had just changed, in a
-    task about weights, would be the argv-inheritance fault in a constant.
-    The interval is now [1.0, 2.606) with nothing selecting inside it; moving
-    1.75 is its own decision, with its own measurement and its own outage.
+  * **H >= 1.574, and this is the bound that chose 1.75.** The fastest
+    CONTINUOUS-target path measured at the body on 2026-10-06 is the
+    `curious` emotion spec's yaw pull: **55.10 deg/s**, landing -43.08 deg,
+    measured as peak |head.yaw v| over 200 ticks of the real integrator at
+    47 Hz. 55.10 / 35.0 = 1.574. A cap below that slows a shipped emotion.
 
   * **H < 2.606.** At or above it the cap passes tonight's event as the
     LEDGER measured it (91.2 / 35.0 = 2.606) and the budget does nothing.
@@ -121,25 +98,9 @@ THE HEADROOM: THREE MEASURED BOUNDS, ALL THREE PINNED BY TESTS
   re-derives the bound from the ledger and a reader who re-derives it from
   the integrator must not get two different intervals and no warning.
 
-  1.75 sits inside all three: as of 2026-10-06 it cleared `curious` by 11%
-  (61.25 against 55.10 -- and NOTE that 11% is against the ACHIEVED channel
-  velocity, the quantity `apply` compares; against the sway's own TARGET rate
-  of 2*pi*0.2*0.85 rad/s = 61.200 deg/s the margin was 0.05 deg/s, 0.082%,
-  which is coincidence and not clearance, and is also not a number this cap
-  ever reads). As of 2026-10-09 it clears the re-derived `curious` by 3.44x.
-  It keeps the 35 deg/s orient ramp (measured 33.95 deg/s peak) at 1.80x
-  margin and refuses 2026-10-06's instantaneous peak by 2.36x.
-
-  AND THE CLAMP IS NOT THE SAWTOOTH. Measured 2026-10-09 at the real
-  integrator on a 60 deg gaze step: unbounded the step peaks at 137.49 deg/s
-  with 38.63 deg/s of velocity change in ONE tick; with this cap in force it
-  is a flat ramp at 61.3 deg/s with **zero acceleration reversals** and a max
-  of 3.05 deg/s per tick, `clamped_moves` 1. A velocity clamp on a critically
-  damped step is a constant-rate approach, which is smoother than the step it
-  replaced, so "jerky" is not this cap binding -- it is the TARGET stepping,
-  and what steps the target is a discontinuous command (a synthetic explore
-  waypoint, a re-acquired bearing) or an emotion firing and moving the
-  weighted target under it. `gazefirst.py` closes the second of those.
+  1.75 sits inside all three: it clears `curious` by 11%, keeps the 35 deg/s
+  orient ramp (measured 33.95 deg/s peak) at 1.80x margin, and refuses
+  tonight's instantaneous peak by 2.36x.
 
 WHAT IT DOES NOT COVER, SAID OUT LOUD
 

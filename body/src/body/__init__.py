@@ -2,47 +2,66 @@
 
 REWRITE-PLAN.md section 4.
 
-0.8.9 (task gazeweights, 2026-10-09) -- GAZE IS THE BASE PULL; AN EMOTION IS
-AN OFFSET ON TOP OF IT.
+0.8.10 (task 156, 2026-10-12) -- THE EMOTION ANIMATIONS GO BACK TO THEIR FULL
+RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
 
-  Ryan, 2026-10-09 15:3xZ: "I'm still seeing strange jerky motion and the
-  robot is not tracking my face or looking at anything. In the original pi
-  app, there as a vector based motion system with weight. Movements were only
-  addative force to th motions and they all blended. Did we not port that
-  over?"
+  Ryan, 2026-10-12 23:1xZ: "it's too flat, but the emotion animations were
+  never an issue before the social gazes, when the robot was just tracking
+  the face. The lurching was introduced by other conflicting logic. It seems
+  like we didn't actually address the real bug."
 
-  YES, IT WAS PORTED, AND IT IS `motion/bus.py`: `pull` / `impulse` /
-  `gravity` / `modulate`, weight-averaged per channel, integrated by one
-  spring-mass-damper per DOF. Nothing was missing. The WEIGHTS were wrong, and
-  they were wrong on purpose, in writing -- `emotion_specs.py` carried "weight
-  2.0 to dominate gaze tracking" and `AttentionVoice` carried
-  `EMOTION_SUPPRESSION = 0.5`, so the one voice whose job is to look at the
-  person was the one voice that stood down the moment any emotion arrived.
+  Ryan, 2026-10-12 23:2xZ: "Let's revert it back to the full ranges, the
+  lurching was a recently introduced issue but the animations have been
+  working prefectly previously. My comment was corrolating the animations to
+  the lurching to help trace the bug, not suggesting that the emotion
+  animations were the cause"
 
-  Measured at the real integrator at 47 Hz, head already on the face, worst
-  |head - face| over 6 s: ELEVEN of twelve rows over 3 deg, worst `curious` at
-  **55.04 deg**, `happy` 31.60, `focused` 30.95. `confused`, which carries no
-  motion rules at all, read 3.04 deg against gaze-alone's 1.56 -- the
-  suppression's cost with every other variable removed. AFTER: worst **3.78
-  deg**, and the excess over 3.00 is gaze's own rest-spring undershoot.
+  SO 0.8.9 IS FULLY REVERTED, AND HE IS RIGHT ABOUT THE HISTORY. 0.8.9 set
+  `AttentionVoice.EMOTION_SUPPRESSION` 0.5 -> 0.0 and bounded EVERY emotion's
+  pulls on head.yaw and head.pitch to 3.00 deg of facing error, on a
+  measurement of `curious` taking the head 55.04 deg off a tracked face. That
+  measurement was the SOCIAL layer's composed act firing `curious` on an
+  answer, not the reply animations, which had coexisted with face tracking
+  for weeks with nothing said. The bound cured one caller by flattening
+  eleven emotions, and what it broke is everything he had been happy with.
+  Restored: `EMOTION_SUPPRESSION` 0.5, `BASE_WEIGHT` 1.5 spelled here again,
+  the bound and `motion/gazefirst.py` gone entirely, every spec at the range
+  it has always had (0.8.9 changed no spec NUMBER -- `emotion_specs.py`'s
+  diff was comments; the flattening was all bound and suppression).
 
-  `motion/gazefirst.py` is the one arithmetic: a single scale factor per
-  facing channel, applied over EVERY facing pull one spec evaluation produced,
-  so two pulls on a channel and two concurrent emotions cannot sum past the
-  bound. The tolerance is not taste -- it is 0.05 (gaze's own `TARGET_GAIN`
-  stability margin) times the design's +-60 deg reach = 3.00 deg, the pointing
-  error the tracker already spends. Only head.yaw and head.pitch are bounded;
-  roll (which gaze discards), the three translations, body_yaw and every
-  mass/stiffness/damping modulation are untouched, which is why a sad robot
-  still tracks sluggishly and an excited one snappily. An emotion keeps
-  45-65 % of its designed facing pose when nothing is being tracked and is
-  bounded to 3 deg while a face is.
+  Measured after the revert, at the real integrator at 47 Hz, head seeded ON
+  the face, worst |head - face| over 6 s, 11 specs x 3 bearings: worst
+  **55.04 deg** (`curious` at a 60/15 deg bearing), `happy` 31.60, `focused`
+  30.95, `angry` 30.14, `thinking` 24.57, `confused` 3.04 -- 0.8.9's own
+  BEFORE table reproduced row for row, which is how a revert proves it
+  reverted. The realised peak |head.yaw v| for `curious` is back at 55.10
+  deg/s, so `budget.py`'s floor two binds again at 1.574 and HEADROOM 1.75
+  (cap 61.25 deg/s) still clears it by 11 percent. The cap is NOT touched.
 
-  And the fastest continuous head.yaw path, re-derived over 26 always-alive
-  voices rather than one candidate, falls 55.10 -> 17.80 deg/s, so
-  `budget.py`'s floor two no longer binds and floor one does. HEADROOM stays
-  1.75 deliberately; retuning the one bound no writer can reach is its own
-  decision.
+  AND THE REVERT ALONE WOULD HAVE BEEN A REGRESSION, which is why the second
+  half is in the same version. With `EMOTION_SUPPRESSION` back at 0.5 the
+  tracker halves itself to 0.75 whenever any emotion is active, AND the 48.70
+  deg `curious` yaw sway (amplitude 0.85 rad, weight 0.8) is back at full
+  authority: two mechanisms taking the head off the person in one tick,
+  strictly worse for the lurch than 0.8.9. 0.5 was right for years because no
+  49 deg FACING sway ever arrived during an answer; the social layer broke
+  that precondition, and the fix belongs where the precondition broke.
+
+  So brief 156(b)'s body half: the `emotion` frame's OPTIONAL `facing`
+  (4.12, `$defs/emotion` is `additionalProperties: true`), sent `false` by
+  the brain on a composed act during an active conversation. This body
+  answers by withholding that activation's PULLS on
+  `channels.FACING_CHANNELS` (head.pitch, head.yaw) while keeping the
+  antennas, the eyes, body_yaw, head.roll, the three translations and every
+  mass/stiffness/damping modulation -- the act still reads as the act, and
+  the head stays on the person. ABSENT, NULL OR `true` MEANS TODAY'S FULL
+  BEHAVIOUR, the `anchor_samples` pattern, so neither half waits for the
+  other: an old body ignores the field, and this body with no brain sending
+  it is exactly the bare revert. The parse is an ALLOWLIST -- only the JSON
+  `false` disables, `0` and `"no"` keep the full animation and are counted in
+  `emotion.facing_bad` -- because `BRAIN_GAZE_POLICY`'s denylist reads `00`
+  as ON, and here a typo must fail safe, which means failing toward the full
+  ranges Ryan asked for.
 
 0.8.8 (task 145, 2026-10-06) -- THE HEAD'S ANGULAR SPEED IS BOUNDED AT THE BODY.
 
@@ -90,4 +109,4 @@ AN OFFSET ON TOP OF IT.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.9"
+__version__ = "0.8.10"

@@ -57,15 +57,11 @@ from .channels import (
     CH_HEAD_TY,
     CH_HEAD_TZ,
     CH_HEAD_YAW,
+    FACING_CHANNELS,
     N_CHANNELS,
 )
 from .emotion import MAX_INTENSITY
 from .emotion_specs import EMOTION_SPECS
-from .gazefirst import (
-    FACING_CHANNELS,
-    GAZE_BASE_WEIGHT,
-    scale_facing_pulls,
-)
 
 if TYPE_CHECKING:
     from .bus import ForceBus
@@ -98,14 +94,6 @@ class EmotionVoice:
 
     def __init__(self, state: "EmotionState") -> None:
         self.state = state
-        # TASK gazeweights (2026-10-09). The facing channels' pulls are
-        # COLLECTED across every active emotion and emitted once, scaled by
-        # `gazefirst`, so neither two pulls on one channel nor two concurrent
-        # emotions can sum past the facing tolerance. Preallocated and
-        # cleared per tick for the same reason `ForceBus.reset` exists.
-        self._facing: dict[int, list[tuple[float, float, float]]] = {
-            ch: [] for ch in FACING_CHANNELS
-        }
 
     def is_alive(self, t: float) -> bool:
         return True
@@ -122,12 +110,7 @@ class EmotionVoice:
         if not intensities:
             return
 
-        facing = self._facing
-        for pulls in facing.values():
-            pulls.clear()
-
         bump_times = self.state.bump_times
-        alpha_max = 0.0
         for name, intensity in intensities.items():
             spec = EMOTION_SPECS.get(name)
             if spec is None:
@@ -140,13 +123,19 @@ class EmotionVoice:
             # state was populated directly (e.g. tests) so the envelope
             # treats the rule as just bumped (full strength).
             bump_t = bump_times.get(name, t)
-            if alpha > alpha_max:
-                alpha_max = alpha
-            _evaluate_spec(spec, t, alpha, bus, bump_t, facing=facing)
-        # The STRONGEST intensity, not the sum: it scales the facing
-        # tolerance, so the allowance is the one the loudest emotion has
-        # earned and two concurrent emotions share it rather than doubling it.
-        _emit_facing(bus, facing, alpha_max)
+            # BODY 0.8.10, BRIEF 156(b). A composed social act during an
+            # active conversation arrives with `facing: false` on the wire and
+            # gives up the two channels that decide where the head POINTS,
+            # keeping everything else -- so the act still reads as the act and
+            # the head stays on the person being talked to. The default is the
+            # empty set, i.e. every channel the spec names, which is this
+            # build's behaviour for every other caller.
+            _evaluate_spec(
+                spec, t, alpha, bus, bump_t,
+                skip_channels=(
+                    FACING_CHANNELS if name in self.state.no_facing else ()
+                ),
+            )
 
 
 def _lifetime_envelope(t: float, bump_t: float, lifetime_s: Optional[float]) -> float:
@@ -166,34 +155,24 @@ def _lifetime_envelope(t: float, bump_t: float, lifetime_s: Optional[float]) -> 
     return 1.0 - elapsed / lifetime_s
 
 
-def _emit_facing(
-    bus: "ForceBus", facing: dict[int, list[tuple[float, float, float]]],
-    alpha: float,
-) -> None:
-    """Put one spec evaluation's collected facing pulls on the bus, scaled.
-
-    GAZE IS THE BASE PULL AND AN EMOTION IS AN OFFSET ON TOP OF IT: the one
-    scale factor per channel comes from `gazefirst.scale_facing_pulls`, whose
-    docstring carries the derivation and what it does and does not guarantee.
-    Scaling the channel's pulls TOGETHER leaves the emotion's shape alone and
-    moves only its authority. `alpha` is the strongest intensity among the
-    specs that fed `facing`; it scales the TOLERANCE so the facing offset
-    stays proportional to intensity -- `scale_facing_pulls`' docstring says
-    why a bound that ignores alpha turns the designed fade into a cliff.
-    """
-    for ch, scale in scale_facing_pulls(facing, alpha).items():
-        pulls = facing[ch]
-        if not pulls:
-            continue
-        for target, weight, _bound in pulls:
-            bus.pull(ch, target=target, weight=weight * scale)
-
-
 def _evaluate_spec(
     spec, t: float, alpha: float, bus: "ForceBus", bump_t: float,
-    facing: dict[int, list[tuple[float, float, float]]] | None = None,
+    *, skip_channels: tuple[int, ...] = (),
 ) -> None:
     """Translate one `EmotionSpec` (at the given α) into bus calls.
+
+    `skip_channels` withholds this evaluation's PULLS on the named channels
+    (body 0.8.10, brief 156(b): the facing channels of a composed act during
+    an active conversation). It is deliberately narrow:
+
+      * PULLS only -- static, oscillating and gravity. The MODULATIONS
+        (mass / stiffness / damping) still land on every channel, so a sad
+        robot still tracks sluggishly and an excited one snappily. The
+        emotion reshapes the channel the tracking runs through; it just does
+        not aim it.
+      * Empty by default, so every caller that does not pass it gets this
+        build's full behaviour. ABSENT MEANS TODAY, at this layer as on the
+        wire.
 
     Walks rules in this order: global modulation, per-channel
     modulation, static pulls, oscillating pulls, gravity, then the
@@ -231,19 +210,17 @@ def _evaluate_spec(
     # Static pulls — constant target with α-scaled weight, optionally
     # further attenuated by a per-rule fast-decay envelope.
     for p in spec.static_pulls:
+        if p.channel in skip_channels:
+            continue
         env = _lifetime_envelope(t, bump_t, p.lifetime_s)
         if env <= 0.0:
             continue
-        w = p.weight * alpha * env
-        if facing is not None and p.channel in facing:
-            # Bound magnitude == the target: a static pull's offset IS its
-            # target.
-            facing[p.channel].append((p.target, w, abs(p.target)))
-        else:
-            bus.pull(p.channel, target=p.target, weight=w)
+        bus.pull(p.channel, target=p.target, weight=p.weight * alpha * env)
 
     # Oscillating pulls — sinusoidal target with α-scaled weight.
     for osc in spec.oscillating_pulls:
+        if osc.channel in skip_channels:
+            continue
         env = _lifetime_envelope(t, bump_t, osc.lifetime_s)
         if env <= 0.0:
             continue
@@ -256,21 +233,16 @@ def _evaluate_spec(
             sample = abs(math.sin(phase))
         else:  # "sin" (default)
             sample = math.sin(phase)
-        target = osc.amplitude * sample
-        w = osc.weight * alpha * env
-        if facing is not None and osc.channel in facing:
-            # Bound magnitude is the AMPLITUDE, not this tick's sample. Using
-            # the sample would make the scale factor swing with the sine and
-            # flatten the waveform's peaks relative to its zero crossings --
-            # the bound would hold and the SHAPE would not. The amplitude is
-            # also the conservative side (|amplitude| >= |sample|), so one
-            # constant factor bounds every tick of the cycle.
-            facing[osc.channel].append((target, w, abs(osc.amplitude)))
-        else:
-            bus.pull(osc.channel, target=target, weight=w)
+        bus.pull(
+            osc.channel,
+            target=osc.amplitude * sample,
+            weight=osc.weight * alpha * env,
+        )
 
     # Gravity — constant force bias, α-scaled.
     for g in spec.gravity_pulls:
+        if g.channel in skip_channels:
+            continue
         env = _lifetime_envelope(t, bump_t, g.lifetime_s)
         if env <= 0.0:
             continue
@@ -383,23 +355,9 @@ class ConfusedShakeVoice:
     TOTAL_S = N_CYCLES / YAW_FREQ_HZ          # 1.11 s
     # At ~1.8 Hz the spring-mass-damper channel only tracks a fraction of
     # the commanded target, so the target amplitude is deliberately large
-    # and the weight is high. Net visible swing is roughly ±20–25°; tune on
-    # hardware — the exact gain depends on whether gaze is also pulling yaw
-    # at the time.
-    #
-    # "DOMINATE GAZE" DELIBERATELY, AND THIS IS THE ONE PLACE IT IS STILL
-    # RIGHT (TASK gazeweights, 2026-10-09). Everywhere else in this package
-    # that phrase was the fault Ryan reported: a CONTINUOUS voice that
-    # out-weighs the tracker captures the head for as long as it lives. This
-    # voice is not continuous. It is a finite, self-terminating gesture
-    # (TOTAL_S = 1.11 s, phased off `t_start`, no half-life, no tail) whose
-    # amplitude the wire cannot name, which is the same checkable property
-    # that earns it the `speed_cap_lease` above -- an IMPULSE in Ryan's
-    # sense, spelled as a pull because it has to drive the channel back to
-    # centre as it closes. A head shake that cannot out-weigh the tracker is
-    # not a head shake. It is NOT routed through `gazefirst`'s facing bound
-    # for exactly that reason, and `test_the_shake_is_exempt_and_finite`
-    # fails if it ever stops being finite.
+    # and the weight high enough to dominate gaze. Net visible swing is
+    # roughly ±20–25°; tune on hardware — the exact gain depends on
+    # whether gaze is also pulling yaw at the time.
     YAW_AMPLITUDE = 1.1
     YAW_WEIGHT = 3.0
 
@@ -597,15 +555,6 @@ class MoodVoice:
         self._intensity = 0.0
         self._set_t = 0.0          # last refresh (staleness clock)
         self._change_t = 0.0       # last dominant-tag change (lifetime envelopes)
-        # TASK gazeweights: this voice evaluates the SAME specs, so it gets
-        # the same facing bound. Its own collector, not a shared one: a
-        # single accumulator across two voices would make the bus
-        # order-dependent, which `bus.py` guarantees it is not. The
-        # composition of the two is bounded by this voice's own reactive
-        # crossfade and is measured in `test_gaze_first.py`.
-        self._facing: dict[int, list[tuple[float, float, float]]] = {
-            ch: [] for ch in FACING_CHANNELS
-        }
 
     def set_mood(self, tag: Optional[str], intensity: float, t: float) -> None:
         """Update the held mood. Called on the tick thread via the
@@ -646,11 +595,7 @@ class MoodVoice:
         alpha = self._intensity * self.AMBIENT_SCALE * stale * cross * my_factor
         if alpha < 0.01:
             return
-        facing = self._facing
-        for pulls in facing.values():
-            pulls.clear()
-        _evaluate_spec(spec, t, alpha, bus, self._change_t, facing=facing)
-        _emit_facing(bus, facing, alpha)
+        _evaluate_spec(spec, t, alpha, bus, self._change_t)
 
 
 # ---------------------------------------------------------------------
@@ -1375,38 +1320,13 @@ class AttentionVoice:
     # Base weight at AttentionTarget.weight=1.0. The AttentionTarget
     # already attenuates by source (face=1.0, scan=0.6, etc.); this
     # constant lets the operator tune the overall gaze authority.
-    #
-    # SOURCED FROM `gazefirst`, not re-typed: that module derives every
-    # emotion's facing allowance FROM this number, and two spellings of a
-    # weight that must agree is the drift `budget.py` spells its two slews
-    # once to avoid.
-    BASE_WEIGHT = GAZE_BASE_WEIGHT
+    BASE_WEIGHT = 1.5
 
-    # Maximum gaze reduction when an emotion is at α=1.0.
-    #
-    # 0.5 -> 0.0, TASK gazeweights, 2026-10-09, out of Ryan's "the robot is
-    # not tracking my face". THIS CONSTANT WAS THE FAULT. The only voice
-    # whose job is to look at the person was the one voice that stood down
-    # the moment any emotion arrived, and the comment it carried ("we still
-    # want the robot to face the user during emotions") described the
-    # opposite of what the number did. Two measured costs, both at the real
-    # integrator with the head already on the face:
-    #
-    #   * `confused` carries NO motion rules at all and still pulled the
-    #     head 3.04 deg off a 60 deg face against gaze-alone's 1.56 deg,
-    #     because halving gaze's weight doubles the rest spring's own
-    #     undershoot. That is this constant's cost with every other
-    #     variable removed.
-    #   * At 0.75 the comment's claim was false besides: happy's and
-    #     focused's pitch pull is weight 2.0, 2.7x gaze's suppressed
-    #     weight, and `curious`'s yaw sway 0.8 against 0.75.
-    #
-    # The mechanism it existed for -- "stop averaging the emotion's held
-    # pose toward neutral" -- is now `gazefirst`'s job from the other side:
-    # the emotion's facing pulls are bounded, so there is no held pose left
-    # to protect. The constant and its code path stay, at 0.0, as the knob
-    # and the record; `test_gaze_does_not_stand_down_for_an_emotion` pins it.
-    EMOTION_SUPPRESSION = 0.0
+    # Maximum gaze reduction when an emotion is at α=1.0. Set lower
+    # than SpeechWobble's (0.6) because we still want the robot to
+    # face the user during emotions — gaze just needs to stop
+    # averaging the emotion's held pose toward neutral.
+    EMOTION_SUPPRESSION = 0.5
 
     # Suppress repeated identical error logs. We log the FIRST failure
     # immediately, then at most one log per `_LOG_INTERVAL_S` window.
@@ -1484,14 +1404,12 @@ class AttentionVoice:
             pitch -= comp * self._channels[CH_HEAD_PITCH].v
             yaw -= comp * self._channels[CH_HEAD_YAW].v
         # -------------------------------------------------------------
-        # Emotion suppression, now 0.0 -- see EMOTION_SUPPRESSION above for
-        # why. THE CLAIM THIS COMMENT USED TO MAKE WAS FALSE AND IS KEPT HERE
-        # AS THE RECORD: it said that at 0.75 (1.5 x 0.5) gaze "still beats
-        # any emotion's yaw weight, so the robot keeps facing the user", and
-        # `curious`'s yaw sway is weight 0.8 and `happy`'s and `focused`'s
-        # pitch pull is weight 2.0. The arithmetic was never checked against
-        # the specs, and three emotions out-weighed the suppressed gaze on a
-        # facing channel the whole time.
+        # Emotion suppression: when an emotion is active, scale gaze
+        # weight down so emotion held-poses (pitch, tz, body_yaw, etc.)
+        # aren't averaged toward gaze's neutral targets. yaw stays
+        # at the full-suppressed weight too — even at 0.75 (1.5 × 0.5),
+        # it still beats any emotion's yaw weight, so the robot keeps
+        # facing the user.
         emotion_factor = 1.0
         if self._emotion_state is not None:
             name, _ = self._emotion_state.dominant()

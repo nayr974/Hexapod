@@ -204,9 +204,19 @@ class EmotionState:
     # see `EmotionVoice._envelope`. Pruned in lockstep with
     # `intensities`.
     bump_times: dict[str, float] = field(default_factory=dict)
+    #: Names whose FACING channels are withheld for this activation (body
+    #: 0.8.10, brief 156(b)). Populated only when the `emotion` frame said
+    #: `facing: false` -- a composed social act during an active conversation.
+    #: An ABSENT name means today's behaviour, every channel the spec names,
+    #: which is what keeps this half independent of the brain's half.
+    #: Pruned in lockstep with `intensities`, like `bump_times`.
+    no_facing: set[str] = field(default_factory=set)
     last_update: float = 0.0
 
-    def bump(self, name: str, delta: float = 0.8, t: float = 0.0) -> None:
+    def bump(
+        self, name: str, delta: float = 0.8, t: float = 0.0, *,
+        facing: bool = True,
+    ) -> None:
         """Add `delta` to `name`'s intensity, capped at MAX_INTENSITY.
 
         Time `t` is the wall-clock at the moment of the bump. Decay
@@ -232,6 +242,15 @@ class EmotionState:
         # back). Bumps refresh the stamp so re-bumping a fading emotion
         # restarts its lifetime.
         self.bump_times[name] = t
+        # The flag is per ACTIVATION, so a re-bump re-states it rather than
+        # inheriting the previous one: the same tag can arrive as a composed
+        # act (facing withheld) and later as an idle animation (facing full),
+        # and a sticky flag would silently flatten the second one. `facing`
+        # defaults True so every existing caller keeps today's behaviour.
+        if facing:
+            self.no_facing.discard(name)
+        else:
+            self.no_facing.add(name)
         # In the no-intensities case decay() returned early without
         # updating last_update — ensure it's set so the next decay() has
         # a sane reference.
@@ -258,6 +277,7 @@ class EmotionState:
             if self.intensities[name] < PRUNE_THRESHOLD:
                 del self.intensities[name]
                 self.bump_times.pop(name, None)
+                self.no_facing.discard(name)
         self.last_update = t
 
     def snapshot(self) -> dict[str, float]:

@@ -36,8 +36,13 @@ class FakeManager:
     def __init__(self) -> None:
         self.calls: list[tuple] = []
 
-    def queue_emotion(self, name, delta=0.8):
-        self.calls.append(("queue_emotion", name, delta))
+    def queue_emotion(self, name, delta=0.8, *, facing=True):
+        # `facing` MIRRORS the real `MovementManager.queue_emotion` (body
+        # 0.8.10, brief 156(b)). A double that omits a keyword the writer
+        # gained raises TypeError in tests the change never touched, and
+        # patching the CALL SITE with a getattr would make every future
+        # keyword read as absent in every double at once.
+        self.calls.append(("queue_emotion", name, delta, facing))
 
     def queue_emotion_clear(self):
         self.calls.append(("queue_emotion_clear",))
@@ -105,7 +110,9 @@ def test_a_wire_intensity_of_one_reaches_the_voice_as_alpha_one() -> None:
         "type": "emotion", "ts": TS, "tag": "curious",
         "intensity": 1.0, "run_id": None,
     }) is True
-    assert manager.calls == [("queue_emotion", "curious", MAX_INTENSITY)]
+    assert manager.calls == [
+        ("queue_emotion", "curious", MAX_INTENSITY, True)
+    ]
 
     # The identity form: the wire number passed straight through.
     with pytest.raises(AssertionError):

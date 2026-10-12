@@ -1,0 +1,437 @@
+"""The emotion animations at their FULL ranges, pinned to exact numbers.
+
+BODY 0.8.10, TASK 156(a). Ryan, 2026-10-12 23:2xZ:
+
+    "Let's revert it back to the full ranges, the lurching was a recently
+    introduced issue but the animations have been working prefectly
+    previously. My comment was corrolating the animations to the lurching to
+    help trace the bug, not suggesting that the emotion animations were the
+    cause"
+
+WHY THE PINS ARE EXACT AND NOT INEQUALITIES
+
+  Body 0.8.9 (31a7a837, 2026-10-09) set `AttentionVoice.EMOTION_SUPPRESSION`
+  0.5 -> 0.0 and bounded every emotion's pulls on head.yaw and head.pitch to
+  3.00 deg of facing error, on a measurement of `curious` taking the head
+  55.04 deg off a tracked face. That 55.04 was the SOCIAL layer's composed
+  act firing `curious` on an answer; the reply animations had coexisted with
+  face tracking for weeks with no complaint. The bound cured one caller by
+  flattening eleven emotions.
+
+  An inequality ("more than the 3 deg bound") would be satisfied by any
+  re-flattening that left a little more room, which is exactly the
+  well-meaning change this file exists to refuse. So every number here is an
+  EQUALITY against the value in 0.8.9's parent commit (31a7a837~1), and the
+  measured rows are the identical rows 0.8.9's own commit message recorded as
+  its BEFORE table -- the one artefact that proves a revert reverted rather
+  than approximated.
+
+  Red on reverse-apply: against 0.8.9's `voices.py` every test in this file
+  fails, which is the defect Ryan reported reproduced.
+
+WHAT THIS FILE DOES NOT COVER
+
+  The `facing: false` half of brief 156(b) is
+  `tests/body/motion/test_act_facing_off.py`. This file is the revert, and
+  its last test is the guard that the two are not the same thing: the full
+  sway must survive the new field's existence.
+"""
+
+from __future__ import annotations
+
+import math
+import pathlib
+
+import pytest
+from body.motion.attention import AttentionTarget
+from body.motion.bus import ForceBus
+from body.motion.channels import (
+    CH_BODY_YAW,
+    CH_HEAD_PITCH,
+    CH_HEAD_ROLL,
+    CH_HEAD_YAW,
+    N_CHANNELS,
+    build_default_channels,
+)
+from body.motion.emotion import MAX_INTENSITY, EmotionState
+from body.motion.emotion_specs import EMOTION_SPECS
+from body.motion.integrator import TARGET_HZ, step
+from body.motion.voices import AttentionVoice, EmotionVoice
+
+DT = 1.0 / TARGET_HZ
+DEG = 180.0 / math.pi
+
+#: The restored constants, read out of 31a7a837~1 (`voices.py:1290,1296`
+#: there and here), not out of a summary.
+RESTORED_EMOTION_SUPPRESSION = 0.5
+RESTORED_GAZE_BASE_WEIGHT = 1.5
+
+#: `curious`'s yaw sway, `emotion_specs.py`'s `OscillatingPull(CH_HEAD_YAW,
+#: amplitude=0.85, freq_hz=0.2, weight=0.8)`. 0.85 rad is 48.70 deg, which is
+#: the "49 deg sway" the social layer fires on an answer and the whole visible
+#: character of the dog-head-tilt. 0.8.9 left these NUMBERS alone and took the
+#: authority away downstream, which is why a spec-value test could not have
+#: caught it and the bus is where the assertion belongs.
+CURIOUS_YAW_AMPLITUDE = 0.85
+CURIOUS_YAW_WEIGHT = 0.8
+#: `happy`'s chin-up, the second-largest facing pull and the one 0.8.9's own
+#: test was rewritten to expect at 0.0735.
+HAPPY_PITCH_TARGET = -0.55
+HAPPY_PITCH_WEIGHT = 2.0
+
+#: The bearings 0.8.9 measured over, and the window: longer than every
+#: `lifetime_s` in the specs (the longest is 3.0 s) so a faded pull is inside
+#: it, and the WORST tick is reported rather than the last -- `happy`'s
+#: chin-up has faded by 8.5 s, which is how a 31.60 deg error once hid behind
+#: a settled measurement.
+BEARINGS = ((0.0, 0.0), (40.0, 10.0), (60.0, 15.0))
+WINDOW_S = 6.0
+TICKS = int(WINDOW_S * TARGET_HZ)
+
+#: 0.8.9's own BEFORE table (commit 31a7a837's message and the docstring of
+#: the `gazefirst.py` it added), re-measured here rather than quoted. The
+#: worst facing error over 11 specs x 3 bearings, in degrees.
+BEFORE_TABLE_WORST_DEG = 55.04
+#: And the row it comes from, so the table's shape is pinned and not just its
+#: maximum: `curious` at the 60/15 deg bearing.
+CURIOUS_AT_60_15_YAW_DEG = 55.04
+HAPPY_AT_60_15_PITCH_DEG = 31.60
+FOCUSED_AT_60_15_PITCH_DEG = 30.95
+ANGRY_AT_60_15_YAW_DEG = 30.14
+THINKING_AT_60_15_YAW_DEG = 24.57
+#: `confused` carries NO motion rules at all, so this row is the SUPPRESSION's
+#: cost with every other variable removed: 3.04 deg against gaze-alone's 1.56.
+#: It is the single most diagnostic row in the table -- it cannot move for any
+#: reason except `EMOTION_SUPPRESSION` -- and under 0.8.9 it read 1.56.
+CONFUSED_AT_60_15_YAW_DEG = 3.04
+
+#: The fastest CONTINUOUS-target head.yaw path at the body, `curious`'s sway,
+#: measured as peak |head.yaw v| over 200 ticks of the real integrator. This
+#: is `budget.py`'s floor two and `test_head_speed_budget.py`'s
+#: `FASTEST_CONTINUOUS_DEG_PER_S`; 0.8.9 moved it to 17.80 and the revert puts
+#: it back.
+CURIOUS_PEAK_YAW_DEG_PER_S = 55.10
+
+
+class _Cam:
+    """A `camera_worker` duck type holding one face bearing at full weight."""
+
+    def __init__(self, yaw_rad: float, pitch_rad: float = 0.0) -> None:
+        self.yaw, self.pitch = yaw_rad, pitch_rad
+
+    def get_attention_target(self) -> AttentionTarget:
+        return AttentionTarget(
+            head_xyzrpy=(0.0, 0.0, 0.0, 0.0, self.pitch, self.yaw),
+            body_yaw=None, weight=1.0, source="face",
+        )
+
+
+def _track(emotion: str, face_yaw_deg: float, face_pitch_deg: float):
+    """Head ALREADY ON the face, the emotion then fires.
+
+    Returns the worst |head - face| on each facing channel, in degrees.
+    Seeding the head on the face isolates the emotion's contribution from
+    gaze's own step transient: a run that starts at zero measures the step
+    and the emotion added together and cannot say which paid.
+    """
+    cam = _Cam(math.radians(face_yaw_deg), math.radians(face_pitch_deg))
+    ch = build_default_channels()
+    ch[CH_HEAD_YAW].p = cam.yaw
+    ch[CH_HEAD_PITCH].p = cam.pitch
+    state = EmotionState()
+    state.bump(emotion, MAX_INTENSITY, 0.0)
+    voices: list = [
+        AttentionVoice(camera_worker=cam, emotion_state=state, channels=ch),
+        EmotionVoice(state),
+    ]
+    worst_y = worst_p = 0.0
+    t = 0.0
+    for _ in range(TICKS):
+        step(ch, voices, t, DT)
+        worst_y = max(worst_y, abs(ch[CH_HEAD_YAW].p - cam.yaw) * DEG)
+        worst_p = max(worst_p, abs(ch[CH_HEAD_PITCH].p - cam.pitch) * DEG)
+        t += DT
+    return worst_y, worst_p
+
+
+def _bus_for(emotion: str, t: float = 0.0, *, facing: bool = True):
+    """One tick of `EmotionVoice` at full intensity onto a fresh bus."""
+    state = EmotionState()
+    state.bump(emotion, MAX_INTENSITY, 0.0, facing=facing)
+    bus = ForceBus(N_CHANNELS)
+    EmotionVoice(state).contribute(t=t, dt=DT, bus=bus, my_factor=1.0)
+    return bus
+
+
+# ---------------------------------------------------------------------
+# The two constants
+# ---------------------------------------------------------------------
+
+
+def test_the_gaze_voice_stands_down_for_an_emotion_again() -> None:
+    """`EMOTION_SUPPRESSION` is 0.5, EXACTLY, as it was before 0.8.9.
+
+    0.8.9 set it to 0.0 and argued the constant was the fault. It is not a
+    bug to keep bounded: it was correct for years because no 49 deg FACING
+    sway ever arrived during an answer, and what broke that precondition is
+    the social layer's composed acts -- which brief 156(b) fixes at the
+    emission, not here. An inequality would pass at 0.1.
+    """
+    assert AttentionVoice.EMOTION_SUPPRESSION == RESTORED_EMOTION_SUPPRESSION
+
+
+def test_the_gaze_weight_is_spelled_here_again_at_its_own_value() -> None:
+    """`BASE_WEIGHT` is the literal 1.5 and sources nothing.
+
+    0.8.9 rewrote it as `BASE_WEIGHT = GAZE_BASE_WEIGHT`, imported from the
+    `gazefirst` module that computed every emotion's facing allowance FROM
+    it. With the bound gone there is nothing to keep in step, so the import
+    goes too -- and this is asserted STRUCTURALLY as well as by value,
+    because a value test alone passes on a re-introduced alias.
+    """
+    assert AttentionVoice.BASE_WEIGHT == RESTORED_GAZE_BASE_WEIGHT
+
+    src = pathlib.Path(
+        __import__("body.motion.voices", fromlist=["x"]).__file__
+    ).read_text()
+    assert "gazefirst" not in src, (
+        "voices.py still names gazefirst; the facing bound is 0.8.9's and "
+        "task 156 removed it entirely"
+    )
+
+
+def test_the_facing_bound_module_is_gone() -> None:
+    """`body.motion.gazefirst` does not exist.
+
+    The module was 0.8.9's whole arithmetic -- `FACING_TOL_RAD`,
+    `facing_scale`, `scale_facing_pulls` -- and nothing in it survives the
+    revert. Leaving it on disk unused would be an invitation to re-wire it,
+    so it is removed and this test is what says so. `channels.FACING_CHANNELS`
+    is where the body's facing vocabulary lives now, for brief 156(b)'s
+    field, and it is a tuple of channel indices with no bound attached.
+    """
+    with pytest.raises(ModuleNotFoundError):
+        __import__("body.motion.gazefirst")
+
+
+# ---------------------------------------------------------------------
+# What reaches the bus: the authority, pinned per pull
+# ---------------------------------------------------------------------
+
+
+def test_happys_chin_up_reaches_the_bus_at_its_full_weight() -> None:
+    """2.0, not 0.0735.
+
+    `head.pitch` at weight 2.0 against gaze's 1.5 is the chin-up dominating
+    the facing channel, which is what `happy` has always looked like and what
+    0.8.9's rewritten assertion in `test_emotion.py` replaced with
+    `pytest.approx(0.0735)`, a 27-fold reduction.
+    """
+    target, weight = _bus_for("happy").weighted_target(CH_HEAD_PITCH)
+    assert target == pytest.approx(HAPPY_PITCH_TARGET)
+    assert weight == pytest.approx(HAPPY_PITCH_WEIGHT)
+
+
+def test_curiouss_sway_reaches_the_bus_at_its_full_weight_and_amplitude(
+) -> None:
+    """Weight 0.8 every tick, and the target swings the whole 0.85 rad.
+
+    Both halves matter and they fail differently: 0.8.9 scaled the WEIGHT by
+    one constant factor per channel (so the shape survived and the authority
+    went), and a naive bound on the sample would have flattened the waveform's
+    peaks instead. Asserting the weight alone would miss the second, so the
+    amplitude is driven over a full 5 s cycle (0.2 Hz) and its peak pinned.
+    """
+    peak_target = 0.0
+    for i in range(int(5.0 * TARGET_HZ) + 1):
+        bus = _bus_for("curious", t=i * DT)
+        target, weight = bus.weighted_target(CH_HEAD_YAW)
+        assert weight == pytest.approx(CURIOUS_YAW_WEIGHT), f"tick {i}"
+        peak_target = max(peak_target, abs(target))
+    assert peak_target == pytest.approx(CURIOUS_YAW_AMPLITUDE, abs=1e-3)
+    assert peak_target * DEG == pytest.approx(48.70, abs=0.05)
+
+
+def test_every_facing_pull_in_every_spec_arrives_at_its_spec_weight() -> None:
+    """THE CLOSED CLASS, with its denominator printed.
+
+    Per-emotion assertions pass while a twelfth spec is quietly bounded, so
+    this enumerates every static and oscillating pull on head.pitch or
+    head.yaw across all of `EMOTION_SPECS` and asserts the bus weight equals
+    the spec weight. `facing_scale` applied one factor per channel, so EVERY
+    row here moved under 0.8.9: the count is the test's own control.
+    """
+    pairs = 0
+    weighted_pulls = 0
+    gravity_pulls = 0
+    for name, spec in sorted(EMOTION_SPECS.items()):
+        for ch in (CH_HEAD_PITCH, CH_HEAD_YAW):
+            statics = [p for p in spec.static_pulls if p.channel == ch]
+            oscs = [o for o in spec.oscillating_pulls if o.channel == ch]
+            gravs = [g for g in spec.gravity_pulls if g.channel == ch]
+            if not statics and not oscs and not gravs:
+                continue
+            pairs += 1
+            weighted_pulls += len(statics) + len(oscs)
+            gravity_pulls += len(gravs)
+            # Several pulls on one channel sum on the bus (`weight_sum`), and
+            # five of these pairs carry two -- `affectionate`, `angry` pitch
+            # and `sleepy` pair a held pose with an oscillation, `thinking`
+            # yaw likewise, `sad` pitch adds a gravity bias. The SUM is the
+            # right quantity precisely because 0.8.9 scaled a channel's pulls
+            # TOGETHER by one factor: a per-pull assertion would be satisfied
+            # by a bound that redistributed between them.
+            expected = (
+                sum(p.weight for p in statics) + sum(o.weight for o in oscs)
+            )
+            _, weight = _bus_for(name).weighted_target(ch)
+            assert weight == pytest.approx(expected), (
+                f"{name} on channel {ch}: bus weight {weight} against the "
+                f"spec's {expected}; a facing bound is back"
+            )
+    assert (pairs, weighted_pulls, gravity_pulls) == (13, 17, 1), (
+        f"enumerated {pairs} spec/channel pairs, {weighted_pulls} weighted "
+        f"pulls and {gravity_pulls} gravity pulls; today's facing population "
+        "is 13 / 17 / 1. Re-derive this count from the specs rather than "
+        "widening it -- the denominator is this test's own control"
+    )
+
+
+def test_the_non_facing_channels_were_never_the_question() -> None:
+    """head.roll, body_yaw and the translations at their spec weights too.
+
+    0.8.9 left these alone by design, so they are a CONTROL on this file: if
+    they were to move, the cause is not the facing bound and the diagnosis
+    this file encodes would be wrong.
+    """
+    bus = _bus_for("curious")
+    _, roll_w = bus.weighted_target(CH_HEAD_ROLL)
+    _, body_w = bus.weighted_target(CH_BODY_YAW)
+    assert roll_w == pytest.approx(0.4)
+    assert body_w == pytest.approx(0.3)
+
+
+# ---------------------------------------------------------------------
+# The measured behaviour: 0.8.9's own BEFORE table, row by row
+# ---------------------------------------------------------------------
+
+
+def test_the_before_table_is_reproduced_row_for_row() -> None:
+    """The six rows 0.8.9 recorded as the defect, restored to the degree.
+
+    These are 0.8.9's own numbers from commit 31a7a837 -- `curious` 55.04,
+    `happy` 31.60, `focused` 30.95, `angry` 30.14, `thinking` 24.57,
+    `confused` 3.04 -- re-measured at the real integrator rather than quoted.
+    Reproducing the table row for row is how a revert is distinguished from
+    an approximation; under 0.8.9 every one of these reads at or under 3.78.
+
+    `confused` is the discriminating row: it carries NO motion rules at all,
+    so its 3.04 deg against gaze-alone's 1.56 is `EMOTION_SUPPRESSION`'s cost
+    with every other variable removed, and nothing but that constant can move
+    it.
+    """
+    y, _ = _track("curious", 60.0, 15.0)
+    assert y == pytest.approx(CURIOUS_AT_60_15_YAW_DEG, abs=0.5)
+    _, p = _track("happy", 60.0, 15.0)
+    assert p == pytest.approx(HAPPY_AT_60_15_PITCH_DEG, abs=0.5)
+    _, p = _track("focused", 60.0, 15.0)
+    assert p == pytest.approx(FOCUSED_AT_60_15_PITCH_DEG, abs=0.5)
+    y, _ = _track("angry", 60.0, 15.0)
+    assert y == pytest.approx(ANGRY_AT_60_15_YAW_DEG, abs=0.5)
+    y, _ = _track("thinking", 60.0, 15.0)
+    assert y == pytest.approx(THINKING_AT_60_15_YAW_DEG, abs=0.5)
+    y, _ = _track("confused", 60.0, 15.0)
+    assert y == pytest.approx(CONFUSED_AT_60_15_YAW_DEG, abs=0.2), (
+        "confused carries no motion rules, so this row is "
+        "EMOTION_SUPPRESSION's cost alone; 1.56 means it is back at 0.0"
+    )
+
+
+def test_the_worst_row_over_the_whole_enumeration_is_the_before_table_s(
+) -> None:
+    """55.04 deg over 11 specs x 3 bearings, counted.
+
+    The maximum is asserted EQUAL and not merely "over 3 deg", and the 33 is
+    the denominator: a table that stopped enumerating would read a plausible
+    maximum off a smaller population.
+    """
+    rows = 0
+    worst = 0.0
+    for name in sorted(EMOTION_SPECS):
+        for fy, fp in BEARINGS:
+            y, p = _track(name, fy, fp)
+            worst = max(worst, y, p)
+            rows += 1
+    assert rows == len(EMOTION_SPECS) * len(BEARINGS) == 33, rows
+    assert worst == pytest.approx(BEFORE_TABLE_WORST_DEG, abs=0.5)
+
+
+def test_the_fastest_continuous_head_yaw_path_is_back_at_floor_two() -> None:
+    """55.10 deg/s, which is `budget.py`'s floor two and 1.574x the slew.
+
+    0.8.9 moved this to 17.80 deg/s and re-wrote `budget.py`'s docstring to
+    say floor two no longer binds. It binds again. The head-speed cap is NOT
+    touched by this revert: HEADROOM 1.75 gives 61.25 deg/s, which clears
+    55.10 by 11 percent, so nothing here asks the cap to change.
+    """
+    ch = build_default_channels()
+    state = EmotionState()
+    state.bump("curious", MAX_INTENSITY, 0.0)
+    voices = [EmotionVoice(state)]
+    peak = 0.0
+    t = 0.0
+    for _ in range(200):
+        step(ch, voices, t, DT)
+        peak = max(peak, abs(ch[CH_HEAD_YAW].v))
+        t += DT
+    assert peak * DEG == pytest.approx(CURIOUS_PEAK_YAW_DEG_PER_S, abs=1.0)
+
+    from body.motion import budget as bud
+
+    assert bud.HEADROOM == 1.75
+    assert bud.HEAD_YAW_CAP_DEG_PER_S > peak * DEG, (
+        "the restored emotion is faster than the head-speed cap; the cap "
+        "would then bind on a shipped animation and task 156's keep of it "
+        "needs re-deciding"
+    )
+
+
+# ---------------------------------------------------------------------
+# The guard on the revert itself
+# ---------------------------------------------------------------------
+
+
+def test_the_same_act_at_idle_keeps_its_full_restored_sway() -> None:
+    """THE FIELD'S EXISTENCE MUST NOT COST THE IDLE ANIMATION ANYTHING.
+
+    Brief 156(b) adds an optional `facing` flag that a composed act uses
+    during an active conversation. With the flag ABSENT -- the idle case, and
+    every other caller in this body -- the exact restored numbers must still
+    arrive: weight 0.8 and amplitude 0.85 rad on `curious`'s yaw, and 55.04
+    deg of facing error against a tracked face.
+
+    This is the assertion that proves the revert is a revert and not a
+    quieter version of 0.8.9 wearing a new mechanism's name. Asserted as
+    equalities, because "better than the 3 deg bound" is what a re-flattening
+    would also satisfy.
+    """
+    state = EmotionState()
+    state.bump("curious", MAX_INTENSITY, 0.0)
+    assert state.no_facing == set(), (
+        "a bump with no `facing` argument must not withhold anything"
+    )
+
+    bus = ForceBus(N_CHANNELS)
+    EmotionVoice(state).contribute(t=0.0, dt=DT, bus=bus, my_factor=1.0)
+    _, weight = bus.weighted_target(CH_HEAD_YAW)
+    assert weight == pytest.approx(CURIOUS_YAW_WEIGHT)
+
+    peak_target = 0.0
+    for i in range(int(5.0 * TARGET_HZ) + 1):
+        b = _bus_for("curious", t=i * DT)
+        target, _ = b.weighted_target(CH_HEAD_YAW)
+        peak_target = max(peak_target, abs(target))
+    assert peak_target == pytest.approx(CURIOUS_YAW_AMPLITUDE, abs=1e-3)
+
+    y, _ = _track("curious", 60.0, 15.0)
+    assert y == pytest.approx(CURIOUS_AT_60_15_YAW_DEG, abs=0.5)

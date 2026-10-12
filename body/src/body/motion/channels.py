@@ -36,6 +36,34 @@ CHANNEL_NAMES: list[str] = [
     "ant_left", "ant_right",
 ]
 
+#: THE FACING CHANNELS: the two that decide where the head POINTS, and so the
+#: two an animation must give up if it is not to pull the head off the person
+#: the robot is talking to (body 0.8.10, brief 156(b)). This is the BODY's
+#: channel vocabulary and it stays here, off the wire: the `emotion` frame
+#: carries a boolean (`facing`) and WHICH channels that boolean means is this
+#: module's business, so the brain never has to know the body's channel list
+#: and the body can re-draw this tuple without a protocol change.
+#:
+#: The other seven are deliberately NOT here, and each for its own reason:
+#:
+#:   * `head.roll` -- `AttentionVoice` discards the roll component on purpose
+#:     and never pulls this channel, so an emotion's head-cock is uncontested
+#:     and costs the face nothing. `thinking`'s side-tilt and `curious`'s cock
+#:     are expression, not bearing.
+#:   * `head.tx/ty/tz` -- translation, bounded by the channels' own soft
+#:     limits (+-0.04 / +-0.04 / +-0.03 m). At a conversational 1 m the whole
+#:     0.03 m `tz` range is 1.72 deg of bearing, so `happy`'s "boing" is not
+#:     a facing move at any authority.
+#:   * `body_yaw` -- the body turning is not the head leaving the face, and
+#:     `curious`'s matched body lean is half of what makes the tilt read.
+#:   * `ant_left/ant_right` -- antennas. No bearing at all.
+#:
+#: The MODULATIONS (mass / stiffness / damping) are not channels and are never
+#: dropped: a sad robot tracks sluggishly and an excited one snappily because
+#: the emotion reshapes the channel the tracking runs through. That is the
+#: blend, and it survives `facing: false` intact.
+FACING_CHANNELS: tuple[int, ...] = (CH_HEAD_PITCH, CH_HEAD_YAW)
+
 
 @dataclass
 class Channel:
