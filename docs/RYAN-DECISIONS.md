@@ -720,6 +720,12 @@ sudo nmcli con mod "Wired connection 2" ipv4.method manual ipv4.addresses 192.16
 ```
 (gx10-2 will have confirmed the exact profile name and interface before you run it; if it says otherwise, its line wins.)
 
+### 57. What to free on gx10-1's disk, now that Docker's number was never real (2026-10-12)
+**What:** the dangling image you approved (decision 52) is gone and freed 64 KiB; Docker's "20.7 GB reclaimable" was one 20.63 GB layer stack counted once per tag, and the running engine sits on it, so it cannot be freed while the engine runs. Genuinely separable in Docker without touching the engine: about 1.02 GB, almost all one unused `ros:jazzy-ros-base` tag (895.5 MB unique). Not taken: tagged images are not covered by decision 52, and `docker image prune -a` would also take the engine's base because the two rollback containers are exited.
+**The disk that is actually full:** `~/.cache` is 220 G against 36 G free: huggingface 166 G, vllm 30 G, uv 24 G, nothing else above 1 G (results `docs/results/disk-20261012.md`, c6a1f6c3). Nothing was deleted.
+**Recommendation:** say which of the huggingface checkpoints under 166 G are no longer wanted (the worker lists them by name and size on your word) and whether the 895 MB ROS image goes; the logs (820 MB) and Docker (1 GB) are not where the disk went.
+**Ready:** gx10-1 deletes only what you name, with `df` before and after.
+
 ## Answered
 
 ### 56. The emotion animations are too flat; the lurching was the social layer's conflict, not the animations (2026-10-12)
