@@ -224,3 +224,31 @@ mkdir -p "$DIR"
   echo "gpu $(nvidia-smi --query-gpu=utilization.gpu,power.draw --format=csv,noheader 2>/dev/null | head -1)"
   echo "RECEIPT end $(date -u +%FT%TZ) sum-of-exits $rcs"
 } > "$DIR/receipt.txt" 2>&1
+
+#: **THE SCRIPT EXITS NON-ZERO ON A RED RECEIPT, AND UNTIL 2026-10-12 IT DID NOT.**
+#: The block above is the last statement in the file, so the exit status was the
+#: status of its final `echo` -- 0, always, whatever the four gates did. So
+#: `four_gates.sh && push` would PUBLISH A RED TREE, and the red receipt of
+#: 2026-10-10 logged `sum-of-exits 2` beside a launcher reading `EXIT 0`
+#: (gx10-1's find; CLAUDE.md carries the interim rule that the verdict is the
+#: `sum-of-exits` line and nothing chains on the exit).
+#:
+#: It is this file's own subject pointed at itself. Every other instrument here
+#: was built so that no state of the box could leave it silently zero -- the
+#: `-q -o cat` on each `journalctl` so an empty window cannot count as one line,
+#: the since-boot denominator printed beside every NVRM row, the per-gate
+#: `anchored-FAILED` counts -- and the status the whole script reports was
+#: downstream of an `echo`. No state of the gates could have made it different,
+#: which is the one question this repo now asks of every reading.
+#:
+#: **IT IS 1 ON ANY FAILURE RATHER THAN THE SUM, BECAUSE A SUM CAN WRAP TO 0.**
+#: `exit` truncates to its low 8 bits (POSIX), so `exit 256` reports 0: four
+#: gates exiting 64 each would sum to exactly 256 and report success. `make`
+#: returns 2 here, so the arithmetic is not reachable today, and a status that
+#: CAN report success on a failure is exactly what is being fixed -- it would be
+#: the same bug with a narrower input range. The exact sum stays readable on the
+#: `sum-of-exits` line, which is the record; this is the one-bit answer a chainer
+#: needs, and the two cannot disagree because the line is printed from `$rcs` and
+#: this is computed from it.
+test "$rcs" -eq 0 || exit 1
+exit 0

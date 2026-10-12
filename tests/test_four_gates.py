@@ -279,6 +279,79 @@ def test_THE_RECEIPT_PATH_IS_DRIVEN_with_a_stubbed_make(tmp_path):
         assert (out / f"{gate}.log").is_file(), gate
 
 
+def _stub_make(tmp_path, *, red_gate=None):
+    """`make` on PATH, exiting 2 for one named gate and 0 for the rest.
+
+    The gate name is `$1`, so one stub drives the green receipt and every red
+    one, and the caller names which gate fails rather than the stub deciding.
+    """
+    stub = tmp_path / "bin"
+    stub.mkdir(exist_ok=True)
+    body = ["#!/usr/bin/env bash", "echo '1 passed in 0.01s'"]
+    if red_gate is not None:
+        body += [f'if [ "$1" = "{red_gate}" ]; then echo "FAILED x"; exit 2; fi']
+    body += ["exit 0"]
+    (stub / "make").write_text(NL.join(body) + NL)
+    (stub / "make").chmod(0o755)
+    return {**os.environ, "PATH": f"{stub}:{os.environ['PATH']}"}
+
+
+@pytest.mark.parametrize("red_gate", ["lint", "test", "test-orders", "test-clock"])
+def test_A_RED_GATE_EXITS_NON_ZERO_so_NOTHING_CAN_CHAIN_ON_A_RED_RECEIPT(
+        tmp_path, red_gate):
+    """**THE SCRIPT EXITED 0 ON A RED RECEIPT UNTIL 2026-10-12.**
+
+    The receipt block was the file's last statement, so the status was its final
+    `echo`'s: 0, always. `four_gates.sh && push` would have published a red tree,
+    and the red receipt of 2026-10-10 logged `sum-of-exits 2` beside a launcher
+    reading `EXIT 0` (gx10-1's find).
+
+    It is this file's own subject pointed at itself: every other instrument in the
+    script was built so no state of the box could leave it silently zero, and the
+    status the script itself reported was downstream of an `echo`. No state of the
+    gates could have made it different.
+
+    **PARAMETERISED OVER ALL FOUR GATES** rather than driven once, because the
+    status is computed from `$rcs` and `$rcs` is accumulated in a loop: a single
+    arm would pass on a script that only noticed the LAST gate, which is exactly
+    the shape a naive `rc=$?` after the loop would have. The receipt is asserted
+    to carry the real sum beside the one-bit exit, so the line and the status
+    cannot drift apart.
+    """
+    env = _stub_make(tmp_path, red_gate=red_gate)
+    out = tmp_path / f"red-{red_gate}"
+    got = subprocess.run(["bash", str(SCRIPT), str(out)], capture_output=True,
+                         text=True, cwd=REPO, env=env)
+    assert got.returncode != 0, (
+        f"a red {red_gate} gate exited 0 -- `four_gates.sh && push` would publish "
+        f"it:{NL}{got.stdout}{got.stderr}")
+    text = (out / "receipt.txt").read_text()
+    assert f"GATE {red_gate} exit 2" in text, text
+    #: THE RECORD KEEPS THE EXACT SUM; the exit is the one-bit answer. Both, so a
+    #: reader can tell WHICH gate failed and a chainer cannot proceed.
+    assert "sum-of-exits 2" in text, text
+    assert "sum-of-exits 0" not in text
+
+
+def test_THE_EXIT_IS_ONE_AND_NOT_THE_SUM_because_a_sum_CAN_WRAP_TO_ZERO():
+    """`exit` truncates to its low 8 bits, so `exit 256` reports SUCCESS.
+
+    Four gates exiting 64 each sum to exactly 256. `make` returns 2 here so the
+    arithmetic is not reachable today, but a status that CAN report success on a
+    failure is the bug being fixed, with a narrower input range -- so the script
+    exits 1 on any non-zero gate and never `exit $rcs`. Asserted on the source,
+    because the condition that would prove it at runtime is unreachable by
+    construction and a test that cannot fail is the thing this file is about.
+    """
+    text = SCRIPT.read_text()
+    executable = [ln for ln in text.splitlines()
+                  if ln.strip() and not ln.strip().startswith("#")]
+    assert any(ln.strip() == 'test "$rcs" -eq 0 || exit 1' for ln in executable), (
+        "the receipt path no longer exits on a non-zero gate")
+    assert not any("exit $rcs" in ln or "exit ${rcs}" in ln for ln in executable), (
+        "the status is the SUM, which wraps to 0 at 256")
+
+
 # --------------------------------------------------- the refusals, and no side effects
 
 
