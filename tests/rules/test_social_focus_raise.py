@@ -477,7 +477,18 @@ def test_A_LEVEL_UNDER_A_RETIRED_KEY_MOVES_TO_THE_SURVIVING_ONE(store):
     _publish(scene_task, store)
     task.tick()
 
-    assert task.migrated >= 1
+    #: WHAT THIS TICK ACTUALLY DOES, named since 2026-10-13: the roster re-keys
+    #: first, so the tick RAISES `id:Ryan` before the migration row is drained,
+    #: and by the time `migrate` runs the survivor already holds the fresher
+    #: level. The retired key is cleared and nothing follows, because nothing
+    #: needs to -- the `migrations_stale` outcome, not the `migrated` one. The
+    #: assertion here was `task.migrated >= 1` and passed on a counter that
+    #: incremented on the ATTEMPT; under a counter that means the verb it names
+    #: it reads 0, which is correct and is why the drain is asserted through
+    #: all three outcomes rather than through one number.
+    assert task.migration_rows >= 1, "the drain read the row"
+    assert task.migrations_stale >= 1
+    assert task.migrated == 0
     assert moment.focus_of("anon:450ed9") == 0.0, "the level stayed on the dead key"
     who, level = moment.best_focus(["id:Ryan"])
     assert who == "id:Ryan" and level >= rows.FOCUS_FOLLOW_F
@@ -510,6 +521,76 @@ def test_THE_MIGRATION_MOVES_A_LEVEL_UNDER_EITHER_SUPERSEDED_NAME(store):
     #: THE CHAIN COMPOSES, which is why the rows are applied id-ASCENDING: applied
     #: backwards the level would have been left on `tr:7`.
     assert moment.focus_of("anon:450ed9") == 0.0
+
+
+def test_THE_INVERTED_DEMOTION_ROW_MOVES_NOTHING_AND_THE_COUNTER_SAYS_SO(store):
+    """gx10-1's measurement of 2026-10-13 as a fixture: 0 of 7 moved.
+
+    `room.py:_ledger_event` canonicalises `key` through the redirect table and
+    stamps the event's own key as `retired_from`, so a DEMOTION of `id:Ryan`
+    down to `anon:450ed9` is written as the row below, which reads like a
+    promotion and is the opposite. Both calls the drain then makes are no-ops:
+    `migrate("id:Ryan", "anon:450ed9")` finds nothing under a key the level was
+    never on, and `was_key` equals `key` so the second is never attempted.
+
+    **THE ASSERTION THAT MATTERS IS THE COUNTER'S, NOT THE FOCUS MAP'S.** The
+    no-op was not the dangerous half; `migrated` incrementing THROUGH it was,
+    because a reader asking "is the migration follower working?" got a non-zero
+    from a mechanism that has never once worked on this shape, and no state of
+    the system would have made that number different. The repair to the row is
+    perception's (RYAN-DECISIONS 60, the root and not a workaround); the repair
+    to the instrument is this file's, and it is what this test pins.
+
+    Driven red on the pre-change code: `_apply_migrations` returned 1 and
+    `migrated` read 1 for a tick in which no level moved.
+    """
+    moment = moment_mod.Moment(store, clock=lambda: 1000.0)
+    task = moment_mod.MomentTask(store, moment, clock=lambda: 1000.0)
+    arm_migrations(task, store)
+    #: The level is under the name perception had for him when he was raised.
+    moment.note("id:Ryan", rows.FOCUS_RAISED_ADDRESSED)
+
+    migration_row(store, key="id:Ryan", retired_from="anon:450ed9",
+                  was_key="id:Ryan")
+
+    assert task._apply_migrations() == 0, "nothing moved, so nothing is returned"
+    assert task.migrated == 0, "the attempt is not the move"
+    #: AND THE DENOMINATOR IS THERE, so the zero above is a follower that read a
+    #: row and could not use it, never a follower nothing has reached yet. The
+    #: two are the same `migrated` 0 without this pair.
+    assert task.migration_rows == 1
+    assert task.migrations_empty == 1
+    #: Nothing was lost either: the level is still where `best_focus` will find
+    #: it under the key the roster currently carries.
+    assert moment.focus_of("id:Ryan") == 1.0
+
+    published = task.describe()
+    assert published["migrated"] == 0
+    assert published["migration_rows"] == 1
+    assert published["migrations_empty"] == 1
+
+
+def test_A_CLEAN_UP_MIGRATION_STILL_MOVES_AND_IS_STILL_COUNTED(store):
+    """The control for the test above, on the row the redirect did NOT rewrite.
+
+    466 of gx10-1's 1,311 migration rows are `tr: -> anon:` and they carry no
+    `retired_from`, so the drain is correct on them and must go on being so: a
+    counter change that made every row read as a no-op would be the same fault
+    with the sign flipped, and the two tests only discriminate together.
+    """
+    moment = moment_mod.Moment(store, clock=lambda: 1000.0)
+    task = moment_mod.MomentTask(store, moment, clock=lambda: 1000.0)
+    arm_migrations(task, store)
+    moment.note("tr:7", rows.FOCUS_RAISED_ADDRESSED)
+
+    migration_row(store, key="anon:450ed9", was_key="tr:7")
+
+    assert task._apply_migrations() == 1
+    assert task.migrated == 1
+    assert task.migration_rows == 1
+    assert task.migrations_empty == 0, "it had something to move and moved it"
+    assert moment.focus_of("anon:450ed9") == 1.0
+    assert moment.focus_of("tr:7") == 0.0
 
 
 def test_A_MIGRATION_NEVER_LOWERS_THE_SURVIVORS_OWN_LEVEL(store):

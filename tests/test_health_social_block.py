@@ -186,7 +186,9 @@ def test_the_enabled_block_names_its_whole_key_set(store):
     brain.social_moment_task = _task(store, now=now)
     assert set(brain.health()["social"]) == {
         "enabled", "notified", "skipped", "ticks", "answered", "scored",
-        "focus_raised", "migrated", "looks_raised", "thoughts_raised",
+        "focus_raised", "migrated", "migration_rows", "migrations_empty",
+        "migrations_stale",
+        "looks_raised", "thoughts_raised",
         "hold_ticks", "hold_releases", "hold_episodes", "detached", "queued",
         "drained", "decided", "held", "performed", "dropped",
         "answerer", "gate", "moment"}

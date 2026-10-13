@@ -737,6 +737,43 @@ class Moment:
         #: one dict is a trap, so the difference is stated rather than inferred.
         self._best_who: str | None = None
         self._best_f: float = 0.0
+        #: GX10-1, 2026-10-13: **`MomentTask.migrated` COUNTED THE ATTEMPT, NOT
+        #: THE MOVE**, and published the total under a comment reading "the
+        #: levels that followed a re-key". A successful move and a total no-op
+        #: produced the same increment, so a reader asking "is the migration
+        #: follower working?" got a reassuring non-zero from a mechanism that
+        #: had never once worked on the row shape it was answering about (0 of
+        #: 7 `was_key='id:Ryan'` down-migrations that evening moved anything).
+        #: There was no state of the system that would make that number
+        #: different, which is "name the state that would change this number"
+        #: failing -- the same family as `motion.sfx.accepted` 70 beside
+        #: `dropped_no_audio` 70, and as `turns.spoken_ms` 640 beside
+        #: `samples_out` 0. A count of the wrong verb.
+        #:
+        #: So `migrate` counts ITS OWN OUTCOMES, at the three lines that decide
+        #: them, and the follower reads the deltas rather than its own attempts.
+        #: The three are exhaustive for a call that gets past the two guards,
+        #: and they are kept apart because they send a reader to three
+        #: different places:
+        #:
+        #:   `migrations_moved`   a level landed on the survivor. The verb the
+        #:                        follower exists for.
+        #:   `migrations_empty`   the retired key held nothing. On a row whose
+        #:                        direction is inverted this is EVERY call, so
+        #:                        it is the discriminator for the fault above
+        #:                        and not a quiet success.
+        #:   `migrations_stale`   the retired key held a level and the
+        #:                        survivor's own was fresher, so it was
+        #:                        dropped. Healthy: `best_focus` already
+        #:                        matches, and nothing followed because
+        #:                        nothing needed to.
+        #:
+        #: They are counters on the OBJECT and not rows: raising and moving
+        #: focus are notes, and `Moment`'s own rule is that nothing is written
+        #: until `tick`.
+        self.migrations_moved = 0
+        self.migrations_empty = 0
+        self.migrations_stale = 0
         #: who -> the monotonic instant the withdrawal expires
         self._withdrawn: dict[str, float] = {}
         self._episodes: dict[str, Any] = {}
@@ -867,6 +904,7 @@ class Moment:
         leaving = self._focus.pop(retired_from, None)
         self._bands.pop(retired_from, None)
         if leaving is None:
+            self.migrations_empty += 1
             return self.focus_of(key)
         now = self._clock()
         staying = self._focus.get(key)
@@ -874,6 +912,9 @@ class Moment:
                 staying[0], now - staying[2]):
             self._focus[key] = leaving
             self._bands[key] = band(decay(leaving[0], now - leaving[2]))
+            self.migrations_moved += 1
+        else:
+            self.migrations_stale += 1
         return self.focus_of(key, now)
 
     def hold_candidate(self, candidate: Any) -> bool:
@@ -1577,7 +1618,26 @@ class MomentTask:
         #: yet read"; the first read adopts the present rather than walking every
         #: perception row ever written (`presence.newest_id`'s reason).
         self._seen_migration_id = 0
+        #: GX10-1, 2026-10-13: `migrated` IS THE MOVES, and `migration_rows` is
+        #: its denominator. See `Moment.__init__`'s note for why it had to stop
+        #: being the attempts. `migrations_empty` is carried beside them because
+        #: it is the DISCRIMINATOR: `migration_rows` above zero with `migrated`
+        #: zero is either a follower that is working on rows it has nothing to
+        #: move (healthy) or a follower reading the direction backwards (the
+        #: fault), and only the empty count tells a reader which, without
+        #: another session. `migrations_stale` is the third and is NOT a
+        #: fault: the retired key held a level and the survivor's own was
+        #: fresher, so nothing needed to follow. It is published rather than
+        #: left to subtraction because this repo's own headline test for the
+        #: feature turns out to exercise exactly that case -- the roster
+        #: re-keys, the tick raises the new key before the migration row is
+        #: drained, and the move the test is named for never happens because it
+        #: does not need to. A reader who had to derive that outcome would read
+        #: `migrated` 0 on a working follower and go looking.
         self.migrated = 0
+        self.migration_rows = 0
+        self.migrations_empty = 0
+        self.migrations_stale = 0
         self.focus_raised = 0
         #: TASK 142 PART 2: the two inputs RYAN-DECISIONS 43 named, each counted so a
         #: census can say which one is doing the work -- and so `looks_raised` 0 with
@@ -2376,6 +2436,50 @@ class MomentTask:
         connection, as `l4.used_this_hour` does, because `query`'s `where` cannot
         reach inside the json and a scan of every perception row would grow with
         the day.
+
+        **AND ON A ROW CARRYING `retired_from` THE DIRECTION IS NOT IN THE ROW,
+        SO THIS LOOP MOVES NOTHING** (gx10-1's measurement, 2026-10-13: 0 of 7
+        `was_key='id:Ryan'` down-migrations that evening moved a level). The
+        shape it cannot read:
+
+            {"event": "person.key_migrated", "key": "id:Ryan",
+             "retired_from": "anon:450ed9", "was_key": "id:Ryan"}
+
+        `people.py:821` emits the event with `key` = the key migrated TO and
+        `was_key` = the key migrated FROM, which is correct and is the case this
+        loop was written for. `room.py:1278-1283` then CANONICALISES the row
+        through the redirect table: where `_redirect(key) != key` it rewrites
+        `key` to the redirect's target and stamps the event's own key as
+        `retired_from`. A DEMOTION of `id:Ryan` down to `anon:450ed9` comes out
+        of that rewrite reading like a promotion of `anon:450ed9` up to
+        `id:Ryan`, and the two calls this loop then makes are both no-ops:
+        `migrate("id:Ryan", "anon:450ed9")` finds nothing under a key the level
+        was never on, and `migrate("id:Ryan", "id:Ryan")` takes the `key ==
+        retired_from` early return.
+
+        **WHAT IS NOT FIXED HERE, AND WHY.** Recovering the true direction wants
+        `COALESCE(retired_from, key)` against `was_key` COMPARED BY RUNG, which
+        is a rule about perception's key ladder living in perception, not a
+        guess made by its reader; and on gx10-1's closed count of all 1,311
+        migration rows 52.0 percent go DOWN (`tr: -> anon:` 466 UP, `anon: ->
+        tr:` 429, `id: -> anon:` 252, `anon: -> anon:` 164 lateral) against a
+        `people.py` docstring asserting an entity "only ever migrates up the
+        list", so the ladder itself is not what this loop was written against.
+        RYAN-DECISIONS 60 ("let's fix that bug instead of a workaround") puts
+        the repair at the root, which is gx10-1's: `entity_key`'s top rung
+        tests `track.status == STATUS_KNOWN and track.label` while `track.py`'s
+        identity-linger clause sets those to `STATUS_UNCERTAIN, None` the
+        instant the gallery vote lets go, so the key drops to `anon:<pid>` for a
+        person perception can still name. A direction heuristic here would be
+        the workaround he ruled against, and it would go on being wrong in a
+        file nobody would think to re-read once the root is fixed.
+
+        **WHAT IS TRUE OF THIS LOOP MEANWHILE:** it is correct, and does move
+        levels, on every row the redirect table did NOT rewrite -- a row with no
+        `retired_from`, which is the clean `tr: -> anon:` and `anon: -> id:`
+        case the tests drive. The counters are what changed: `migrated` counts
+        the MOVES, so the no-op above reads as `migration_rows` 7, `migrated` 0,
+        `migrations_empty` 7 instead of as a confident `migrated` 14.
         """
         from ..row_keys import PERSON_KEY_MIGRATED
 
@@ -2399,7 +2503,10 @@ class MomentTask:
             return 0
         import json as _json
 
-        applied = 0
+        moved_before = self._moment.migrations_moved
+        empty_before = self._moment.migrations_empty
+        stale_before = self._moment.migrations_stale
+        seen = 0
         for row_id, payload in found:
             self._seen_migration_id = max(self._seen_migration_id, int(row_id))
             try:
@@ -2411,13 +2518,17 @@ class MomentTask:
             key = body.get("key")
             if not isinstance(key, str) or not key:
                 continue
+            seen += 1
             for name in ("retired_from", "was_key"):
                 old = body.get(name)
                 if isinstance(old, str) and old and old != key:
                     self._moment.migrate(key, old)
-                    applied += 1
-        self.migrated += applied
-        return applied
+        moved = self._moment.migrations_moved - moved_before
+        self.migration_rows += seen
+        self.migrations_empty += self._moment.migrations_empty - empty_before
+        self.migrations_stale += self._moment.migrations_stale - stale_before
+        self.migrated += moved
+        return moved
 
     def describe(self) -> dict[str, Any]:
         return {"notified": self.notified, "skipped": self.skipped,
@@ -2428,8 +2539,13 @@ class MomentTask:
                 "scored": self.scored,
                 #: TASK 142 PART 0: `focus_raised` 0 with people present is the
                 #: fault this part fixed, back again; `migrated` is the levels
-                #: that followed a re-key.
+                #: that followed a re-key -- the MOVES, since 2026-10-13, and
+                #: read against `migration_rows` and `migrations_empty`, which
+                #: are here so that this one cannot read as working on its own.
                 "focus_raised": self.focus_raised, "migrated": self.migrated,
+                "migration_rows": self.migration_rows,
+                "migrations_empty": self.migrations_empty,
+                "migrations_stale": self.migrations_stale,
                 #: TASK 142 PART 2: which of RYAN-DECISIONS 43's inputs is doing the
                 #: work. `looks_raised` 0 with people attentive is the edge detector
                 #: broken, not a quiet room.
