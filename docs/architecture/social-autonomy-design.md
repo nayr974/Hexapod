@@ -117,7 +117,9 @@ The first drafts got RRRobot wrong in four rows; the loyalist review
 **Where the language model is used.** Perception's gist and SEV describes
 already call Tier A and feed L1. On the autonomy's own behalf only L4 calls a
 model, on events, under per-job hourly caps, at ambient wire priority and
-registered as abortable for Ryan's turns (3.8).
+registered as abortable for Ryan's turns (3.8). From 2026-10-13 a second
+model, the DECISION ENGINE (3.11), answers the layers' closed questions with a
+probability per option; it generates nothing and enters in shadow first.
 
 ### 3.0 The repertoire this is built on (read from the code, 2026-09-30, corrected by review 4)
 
@@ -527,6 +529,99 @@ Nightly, one more faculty:
   answered moments.
 - **Rhythm; agenda housekeeping;** becoming, reflect and eras unchanged in
   kind.
+
+### 3.11 The decision engine: a probability head for the closed questions (added 2026-10-13)
+
+**Asked by Ryan, 2026-10-13, verbatim:** "that decision engine result sounds
+genuinely useful" ... "yes let's add the decision engine to the overall
+architecture and identify where it's usage belongs. Besides what you pointed
+out, where else in the social autonomy design should it fit given the goal of
+complex autonomous social behavior?"
+
+**What it is.** `vllm-sr/d3-flash` (8.39B on Qwen3.5-9B; the GGUF served by
+`llama-server` on gx10-2, results 157). It takes a state as text and a fixed
+list of questions, each with a closed set of options, and returns a
+PROBABILITY per option in one non-causal pass. It generates nothing and has
+no parser. Measured on gx10-2 (results 157, gx10-2's figures): twenty
+identical requests gave twenty bit-identical vectors; about 109 ms at the
+robot's real question length; 12.5 GiB resident; 3.16 s to load. Text only
+until the published mmproj (0.6 GB) is benched; a vision arm is a later
+measurement, not a dependency.
+
+**Why it belongs in this design.** Every layer above L0 contains closed
+decisions, and today each of them is made in one of two ways that the record
+shows failing: a GENERATIVE model asked for JSON and parsed (the gist's
+`interruptible` agreed with itself 3 of 19 times on identical frames, results
+132; 138's interpretation kind passed its self-agreement rule only by both
+sides answering `unclear`), or a HEURISTIC that cannot see meaning (a regex for
+"be quiet", a 25 s timer for "the conversation ended", a gate row whose three
+gates default to `shadow` and admit everything, 3.0's inputs table). A
+deterministic, calibrated probability over a fixed vocabulary is the structure
+the rules in this file keep asking for: it survives the reproducibility rule
+by construction, it carries its own confidence, and it costs a tenth of a
+second instead of a 3 s generation. It is the robot's SNAP JUDGEMENT; L4 stays
+the robot's words.
+
+**Where it sits.** On the speech box, bound to the switch address like the
+other speech services (`192.168.88.3:8020`, keyed like Tier B: 401 without
+the key), called by the brain over the link with a hard budget (250 ms) and a
+FAIL-OPEN to today's path that WRITES A ROW (`social.decision` with
+`fallback: true`), by the rule that a fail-open path leaves a count. His words
+reach it live the way they already reach STT and Tier B; nothing of his is
+stored on gx10-2, and the decision row carries the question kind, the option
+vocabulary, the probabilities and the chosen option, never the state text.
+
+**The principle for where it fits and where it does not.** It fits a
+decision that is (a) closed, with 2 to 6 options, (b) made from text the
+brain already has (a transcript, the gist's sentence, the scene row), (c) made
+often enough or badly enough today that a tenth of a second buys something,
+and (d) whose wrong answer is recoverable. It does NOT fit a continuous
+quantity (focus, drive, pressure, cost: those stay arithmetic), an open
+vocabulary (what to say: L4), anything needing the image (until the vision
+arm is measured), or a decision whose error is an outage (the engine's own
+priority system stays code).
+
+**The decision points, by layer.** Each row names the question, its options,
+what decides it today, and what the engine's answer replaces. The first two
+are the ones Ryan was pointed at; the rest fall out of reading the layers for
+closed questions.
+
+| # | layer | question (state -> options) | today | what changes | first |
+|---|---|---|---|---|---|
+| D1 | L1 scene, 3.2 | **addressed:** was that utterance to the robot, to the room, to another person, or self-talk? state: the final transcript, who is present, the conversation state | the gate row admits everything (`shadow`); DoA retired as an input (142 section 11.2); RYAN-DECISIONS 45 open | the `talking to the robot` / `talking to the room` conversation states and the "speaks to the room" opening get a real discriminator; the overheard-speech behaviour (held until the stack exists) becomes buildable | yes |
+| D2 | L3/L6, 3.6 responses | **response class:** after an act or a reply, was the person's next utterance engaged, a brush-off, or unrelated? state: the act kind and the utterance | `TOLD_SILENT_RE` (a phrase list) for negative; `attentive` level for positive | the posterior (3.10) learns from meaning instead of a regex; "be quiet" said kindly and "sure, go on" said flatly stop being the same class | yes |
+| D3 | L4 pre-gate, 3.8 | **worth it now:** given the agenda item and the scene, raise it now, hold it, or drop it? | the LLM may answer `STAY_SILENT` after a full generation (its "two outs", l4.py:438-467) | a 109 ms pre-gate before a 3 s call; the hold reasons become a vocabulary the held queue can act on; the hourly L4 cap is spent on items the engine says are live | yes, shadow |
+| D4 | L1 scene, 3.2 | **conversation closed:** did that exchange end, is it continuing, or was it handed to someone else? state: the last two or three turns | a conjunction with a 25 s timer (`conversation_ended`, scene.py:173) | `ended` flips on a closing exchange ("ok, thanks") in a second instead of 25, and does NOT flip on a pause mid-thought; the handoff (3.6) and the focus decay read it | second |
+| D5 | L1 scene, 3.2 | **activity and interruptible:** from the gist's sentence, which enum and how interruptible? | the gist's generative pick, confirmed across two gists (3 of 19 self-agreement, results 132) | the enum is chosen by the probability head over the gist's TEXT, deterministic, the two-gist confirm kept; `interruptible` becomes a calibrated number consumed by the availability penalty | second |
+| D6 | L3 barge, 3.6 and the gateway | **interruption intent:** when he speaks while the robot speaks, is it a stop, a backchannel ("mm-hm"), speech to someone else, or a new turn? state: the partial transcript | VAD cuts on any speech; the 03:35Z collision (handoff) is this family | the robot keeps talking through a backchannel and yields at once to a stop; the barge-in negative (3.6) is attributed only to a real stop | third, on the partial stream |
+| D7 | L3 hard gate, 3.6 | **private moment:** two or more known present and not addressed: is this a private exchange or an open room? state: the last turns between them | a count (two or more known present) | rung 0 only when private; the room re-opens when the exchange is open | third |
+| D8 | L4 job 2, 3.8 | **scene interpretation kind** (138's vocabulary) | telemetry by ruling after the degeneracy pass | the closed kind comes from the head over the gist text; L4 writes words only when the kind is informative | third |
+| D9 | the turn path, 3.4 | **reply shape:** does this utterance want an answer, an acknowledgement, or nothing? | every admitted turn gets a full reply | a nod or a short sound answers an aside; the voice is spent on questions; this is where "like a real person" shows most for the least | after D1 |
+
+**Not on the list, and why:** rung choice (priced arithmetic, 3.6); the
+welcome draw (a learned posterior, 3.10); any gaze decision (the relay's
+policy is set by focus and openness, numbers); SEV's event vocabulary (a
+perception question, text from a frame; it waits on the vision arm and a
+labelled set, brief 157's scope rule).
+
+**How it enters: shadow first, every time.** A decision point is wired in
+three steps, each its own measure: (1) SHADOW: the engine is asked beside the
+live path, its answer and the live path's are written to one
+`social.decision` row with the outcome the store later records (did a run
+reach FINAL, did he keep talking, did the posterior score it), and nothing
+changes; (2) the agreement rate and the calibration (a 0.9 should be right
+nine times in ten) are read over a week of his turns from the rows, per
+question, before anything consumes an answer; (3) CONSUME behind a knob per
+question, the live path kept as the fallback the row counts. The labelled
+text fixture problem (results 157: one set of 40 in the repo) is answered by
+the shadow rows, not by inventing labels: the outcome column IS the label,
+and a question whose outcome cannot be read from the store is not consumed.
+
+**What it costs the design.** One more service on the speech box (12.5 GiB
+of a pool that serves four), one more link call on some turns (250 ms budget,
+in parallel with STT's final where it can be), one new row kind, one knob per
+question. Nothing moves out of L4 or L3; the engine answers questions the
+layers already ask.
 
 ## 4. Why this should produce person-like behaviour
 

@@ -506,6 +506,47 @@ worktree; and never merge into a tree a gate is running on.
   moved only on rows whose outcome is positive or negative.
 - **Measure:** posteriors per person per night; ε-bids per day (never 0).
 
+## Phase H: the decision engine (design 3.11; added 2026-10-13 on Ryan's word)
+
+- **H1. The service (gx10-2; brief 158).** `llama-server` from the pinned
+  build of results 157 as a `--user` unit `deploy/gx10-2/decision-d3-flash.
+  service`, Q8_0 (`ggml-org/vllm-d3-flash-GGUF`), bound to
+  `${HEXAPOD_BIND_ADDR}:8020`, keyed (401 without the key, the Tier B
+  comparison rule), `Restart=always`, an ExecStartPost readiness barrier that
+  drives one real question, a watchdog unit in the task 99/102 shape for its
+  first live load, `models.lock` and the manifest updated. Measure: 1 Hz
+  record across the load; the four speech endpoints unchanged (401/200/404/
+  404) after it serves.
+- **H2. The client and the row (brain; brief 158).** `brain/decision/
+  client.py`: one call shape (state text, questions with options), a 250 ms
+  budget, no code default for the address (read from the env or fail loudly,
+  the dead-host rule), fail-open to the caller's live path WITH a
+  `social.decision` row carrying `fallback: true` and the reason. The row:
+  question kind, options, probabilities, chosen, the live path's answer,
+  `consumed: false`, run or turn id; never the state text. `row_keys` in both
+  modules; the ledger source `social`.
+- **H3. Shadow D1, D2, D3 (brain; brief 158).** Addressed on every final
+  transcript beside the gate row; response class on every utterance inside a
+  response window beside the regex and the attentive read; worth-it-now
+  beside every L4 job 1 call. Nothing consumes. Measure: rows per day per
+  question; the fallback count (expected 0 after the first hour).
+- **H4. The reading (planning session, from the rows after a week of his
+  turns).** Per question: agreement with the live path; calibration against
+  the store's outcome column (D1: a FINAL run he continued; D2: the
+  posterior's own window; D3: whether the L4 call produced words or
+  `STAY_SILENT`); the disagreement cases by kind and count. A question is
+  released to H5 only on this reading, named in RYAN-DECISIONS if its
+  consumption changes behaviour he sees.
+- **H5. Consume per question behind a knob** (`BRAIN_DECIDE_<Q>=1`,
+  allowlist form), the live path the fallback the row counts; each in its own
+  announced restart with its measure. D1 feeds the scene's conversation
+  states and the "speaks to the room" opening; D2 feeds the outcome writer;
+  D3 gates L4 job 1.
+- **H6. D4, D5, D8 in shadow** once H5 has one question live; **D6** needs
+  the partial-transcript stream and is its own package; **D7, D9** after D1.
+- **Vision arm:** the mmproj bench is a separate brief after H5, not a
+  dependency of anything above.
+
 ## The Pi step (body; when a deploy is taken for any reason)
 
 - **Precondition:** the stand-down of 2026-09-28 lifted; Ryan reachable
@@ -534,6 +575,7 @@ A4 --> B1 ----'      |      |             |
 B2 (prompt) ---------'      |             |
 D1 -------------------------'   E1 -------'
 F1, F2 after E3;  G1, G2 after D2 (rows exist) and E2 (speech rows exist)
+H1 --> H2 --> H3 (shadow, brief 158) --> H4 (the reading) --> H5 per question; H6 after H5
 Pi step: independent, chained on the stand-down and task 118
 ```
 
