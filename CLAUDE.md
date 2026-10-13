@@ -2746,20 +2746,44 @@ other worker's box; a brief names the box it is for.
   callable accepted with a warning and a counter, never refused.
 - A ROSTER CAN HOLD THE RIGHT PERSON UNDER THE WRONG KEY, WHICH READS AS AN EMPTY
   ROSTER TO EVERY CONSUMER KEYED ON IDENTITY: decision 60's gaze dropouts were
-  not an absent roster entry but an ANONYMOUS re-mint (`anon:450ed9`) of an
-  identified person about every four minutes (17 of 22 `person.enter` since
-  03:00Z read `key=id:Ryan retired_from=anon:450ed9`), so `best_focus` iterated a
-  present key with no focus history and `render` fell to Explore with his face on
-  the wire (gx10-1, 2026-10-13, 12 of 12 real instances unanimous). Two readings
+  not an absent roster entry but a DEMOTED KEY: perception's `entity_key`
+  (people.py) spells the key from the track's STATUS WORD, and `track.py`'s
+  identity-linger clause sets `status, label = UNCERTAIN, None` the moment the
+  gallery vote lets go while `was_known_as` stays set and `carried_identity(now)`
+  returns the name BY CONSTRUCTION at that instant (two other decisions in the
+  module already ask it; `entity_key` is the one reader that does not), so the
+  entity is re-inserted under `anon:<pid>`, `sight` blanks `entity.identity`,
+  `best_focus` iterates a present key with no focus history and `render` falls
+  to Explore with his face on the wire; 12 of 12 real instances 0.1-2.7 s after
+  a `was_key='id:Ryan'` demotion, none elsewhere (gx10-1, 2026-10-13). The
+  docstring says a key 'only ever migrates up the list'; 681 of 1,311 migrations
+  go DOWN (anon->tr 429, id->anon 252). NOTHING WAS MINTED: the first words for
+  this ('re-minted as an anonymous stranger every ~4 minutes', relayed by the
+  planning session into a ruling) named components that behaved perfectly
+  (`person.minted` 1 in the window, a different pid; the pid stable on 79 of 79
+  rows; `merged_into` recorded), and the rate divided the fault by a count the
+  fault produced (18 of 23 enters were emitted under the retired key; the honest
+  figure is 0.30 demotions per `person.enter`). And THE LEDGER INVERTS THE
+  DIRECTION: `_ledger_event` canonicalises `key` and stamps `retired_from`, so a
+  demotion `id:Ryan -> anon:450ed9` is WRITTEN `key=id:Ryan retired_from=anon:
+  450ed9 was_key=id:Ryan`, which reads as a promotion; the raw direction is
+  `COALESCE(retired_from, key)` against `was_key` by rung, and a legibility fix
+  is a named task. The same root makes `room_now.people` read 0 with `n_present`
+  1 (`occupancy` buckets on the blanked identity, `names` empties), so the
+  brain's context block says 'nobody here' with a recognised man in frame during
+  every demotion; `n_present 0` is a DIFFERENT zero (a detection gap, `in_view`
+  is `age_s <= 4.0`). Two readings
   that would have been wrong without their witness: the two rosters' spellings
   matched by construction and the mismatch was between the roster's key and the
   FOCUS MAP's key, one join away; and 68 of 80 instrument firings were the ~10 s
   `offered` window's TAIL after he moved away, told from the 12 real ones only by
   an instant-scale witness (`last_face_delivery_age_s` <= 2.0 s), so a presence
   instrument carries an instantaneous age beside any windowed count or it
-  reports a fault six times its size. A consumer keyed on identity reads the
-  entity's migration chain or the key is resolved before the entity enters the
-  roster; which is the fix is read from the `person.key_migrated` population.
+  reports a fault six times its size. The fix is at the one reader that asks the
+  status word instead of `carried_identity(now)` (clock threaded from the caller,
+  never read inside), with the linger-EXPIRED rung driven too, where `anon:` is
+  the CORRECT answer; the brain-side follower and a redirected roster key are
+  workarounds and out of scope by Ryan's word.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
