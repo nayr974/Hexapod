@@ -739,6 +739,7 @@ sudo nmcli con mod "Wired connection 2" ipv4.method manual ipv4.addresses 192.16
 **Cost:** one line from you. Either (a) put the key into `~/.config/hexapod/brain.env` on gx10-1 as `BRAIN_DECISION_KEY=<the value gx10-2's decision unit serves :8020 with>`, by your hand or your laptop as the hop; or (b) tell gx10-2 in its own session to rotate the decision unit's key to a value derived from the Tier B key both boxes already hold (sha256 of `decision-d3-flash:` + that key), and gx10-1 computes the same on its side. Nothing is printed or sent either way.
 **Recommendation:** (a) is faster. Once the key is there gx10-1 sets the address and the two switches and restarts the brain without asking again; the robot's behaviour does not change until then (every call falls to today's path, counted).
 **Ready:** everything else. The service answers, the client refuses loudly at boot without the key (one log line, as designed), the knobs are the safe allowlist form (a typo leaves a question off).
+**Measured for you (gx10-1, 13:5xZ):** the service does require a key: an unkeyed request to `http://192.168.88.3:8020/v1/models` answers 401, and gx10-2's unit refuses to start at all on an empty key, so there is no silent-open failure in either direction. Nothing was written on gx10-1: `brain.env` is byte-for-byte its snapshot (24,169 bytes, 413 lines, mode 600) and no key exists there.
 
 ## Answered
 
