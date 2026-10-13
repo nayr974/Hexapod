@@ -21,7 +21,10 @@ enables is driven offline first, in sequence, through the production constructor
    and `BRAIN_GAZE_POLICY=1` set the way `app.py` reads them (the allowlist and the
    denylist parsers, `app.py:1331-1337`, read as they are): a `MomentTask` built by
    the app's own constructor path, a `GazeRelay` with a real snapshot shape (the
-   19 keys 149 pinned; no yaw), perception frames built by the WRITER
+   key list read from `GazeRelay.snapshot()`'s source in the hour the test is
+   written, asserted as a LIST and never as a count; no key containing "yaw" at
+   any level, which is what 149 established; AMENDED 2026-10-13 on gx10-2's read,
+   the count having rotted 19 -> 18 -> 20), perception frames built by the WRITER
    (`perception/gaze.py`'s frame, `label` and `track_id` on the frame), a roster with
    `id:Ryan` present and identified. Drive: boot (policy Explore, as the knob makes it)
    -> his first turn -> the policy becomes `Follow(id:Ryan)` AND `passed` climbs while
@@ -36,7 +39,7 @@ enables is driven offline first, in sequence, through the production constructor
    instruction named a block, `social_moment`, that never existed), never from
    doubles' attributes. The relay snapshot's shape is asserted through gx10-1's
    two-sided key-set pin once it lands, or until then only that this brief's own
-   code reads no yaw key; its 19 keys are not re-listed on gx10-2's side (a
+   code reads no yaw key; its key list is not re-typed on gx10-2's side (a
    consumer re-deriving a producer's contract, dropped once already today).
    Red on the pre-fix tree for each of the three fixes it exercises (frame_who, the
    emotion bound, the heartbeat) by reverse-applying each alone.
