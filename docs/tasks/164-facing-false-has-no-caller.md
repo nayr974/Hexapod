@@ -14,7 +14,10 @@ facing channels at full authority (CORRECTED 2026-10-13 21:1xZ on gx10-1's
 read: the 48.70 deg this brief first quoted is `emotion_specs.py:257`'s
 `amplitude=0.85` rad, a spec literal recovered through the chain, not a
 measurement of the head; the measured member of that family is the worst
-facing error, 55.04 deg, results 146). Task 156(b) (10c77a2d) added
+facing error, 55.04 deg, measured in `body/src/body/__init__.py:30-36`, the body
+0.8.10 header: 47 Hz integrator, head seeded on the face, worst |head - face|
+over 6 s, 11 specs x 3 bearings; results 146 holds the CONSTANT at :202,
+not this measurement). Task 156(b) (10c77a2d) added
 `facing=not in_conversation` on a composed act's emotion frame
 (`bid.py:298-303` for `answer`, `:377` for `initiate`) so the body withholds
 the two channels that aim the head while he is in conversation. It is never
@@ -67,7 +70,9 @@ change; nothing here waits on him.
    publish; the read NAMES ITS QUANTITY: the ACHIEVED FACING ERROR off the
    robot (the head's measured bearing from his face during replies with an
    initiated act, bounded window, the emotion known to have fired), against
-   the 55.04 deg worst of results 146, never the commanded amplitude (a spec
+   the 55.04 deg worst of `body/src/body/__init__.py:30-36` (its method on
+   the same lines; NOT results 146, whose :202 carries the 48.7 constant),
+   never the commanded amplitude (a spec
    literal; a live sample against it reads as agreement or regression by
    where in the cycle it lands), and never both in one column. The step
    line's first sentence is the discrimination the arm proved: weight 0.0
