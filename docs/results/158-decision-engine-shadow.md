@@ -1,0 +1,547 @@
+# Results 158: the decision engine as a service, and three questions behind thresholds
+
+**Box:** gx10-2. **Brief:** `docs/tasks/158-decision-engine-shadow.md`.
+**Written:** 2026-10-13 by gx10-2. Raw under `bench/158/gx10-2/`.
+
+> This file was owed from H1-H3 and did not exist until now: those measurements
+> lived only in commit `97bfbad8`'s message, which is not a record (CLAUDE.md's
+> handoff rule, and the reason it is written there: task 33 E.1 was done at
+> `e43a164` and read as owed until it reached a results file the next day). The
+> H1-H3 figures below are that commit's, re-read live where they could be.
+
+## 1. What is live, what is wired, and what is not
+
+| Piece | State on gx10-2 at 2026-10-13T10:25Z |
+|---|---|
+| H1 the unit | **LIVE.** `decision-d3-flash.service`, `LoadState=loaded ActiveState=active MainPID=562444` |
+| H2 the first load | **done**, under the task 99 watchdog (figures in §2) |
+| H3 the client, the questions, the row | **landed** (`97bfbad8`), `brain/src/brain/decision/` |
+| step 5, D3 worth | **built and wired at the act site**, knob OFF in code (§4) |
+| step 6, D2 response | **built and wired at the outcome writer**, knob OFF in code (§5) |
+| step 7, D1 addressed | **question built, NO CONSUMER**, by Ryan's word (§6) |
+| step 8, the knobs | six declared, four wired, two pinned unreachable (§7) |
+| step 9, the restart | **gx10-1's**, on its own step line |
+
+Nothing in §4 to §7 has decided anything on a live turn: every knob is off in
+code and gx10-1's `brain.env` is gx10-1's to set.
+
+## 2. H1 and H2: the service
+
+From `97bfbad8`, the load's own window: the four speech units served throughout,
+`404/404/200/401` before and after on their own paths, all four active;
+MemAvailable **56.89 → 46.08 GiB**, so **10.81 GiB** at `ctx 4096` — under
+results 157's 12.5 GiB at 8192, which was the figure the brief sized the window
+against. The task 99 watchdog ran with a 30 GiB floor and the floor was never
+approached.
+
+Re-read live in one call at 2026-10-13T10:25:37Z:
+
+```
+date -u                                   2026-10-13T10:25:37Z
+MemAvailable (/proc/meminfo)              46700180 kB = 44.53 GiB
+VmRSS of pid 562444 (/proc/.../status)    1943956 kB = 1.85 GiB
+curl -s -o /dev/null -w %{http_code} -X POST \
+  http://192.168.88.3:8020/v1/systemone \
+  -H 'Content-Type: application/json' -d '{"state":"x","questions":{}}'   401
+for p in 18801 8013 18804 8004: curl .../v1/models                       401 401 401 401
+```
+
+Two readings qualified rather than smoothed:
+
+- **`VmRSS` 1.85 GiB is a FLOOR, not the engine's cost.** llama.cpp mmaps the
+  GGUF, and mapped file pages are not counted in a process's resident set the
+  way anonymous memory is. The quantity that measured the load is the
+  MemAvailable delta above, taken across it; a reader comparing 1.85 against
+  10.81 is comparing two different measurements (the `mincore`-not-`meminfo`
+  rule, from the other direction).
+- **The four `401`s are not comparable to the commit's `404/404/200/401`.** Those
+  were each endpoint's own path; this is `/v1/models` on all four, which three of
+  them do not serve the same way. What this line establishes is that all four are
+  up and keyed, not a before/after pair.
+
+**401 without the key is confirmed by the call above.** The keyed `200` is
+certified by the unit's own `ExecStartPost` barrier, which posts a real `choice`
+and requires a probability vector for the named options — not by a `curl` here,
+because the key is in the gitignored env and is never sourced, echoed, or put on
+a command line.
+
+## 3. Two findings that are not 158's, found by building it
+
+### 3.1 A held candidate comes back without its `meta` — so the agenda join is lost on exactly the items that waited
+
+`Candidate.as_row()` (`mind/src/mind/candidates.py:238`) writes `source`,
+`target`, `value`, `lowest_rung`, `shelf_life_s`, `obligation` and `why`. It does
+not write `meta`, so `from_row` rebuilds a candidate with `meta={}`.
+
+Consequences, measured (`tests/rules/test_social_decide_worth.py`'s
+`test_A_CONSUMED_HOLD_PUTS_THE_CANDIDATE_BACK...` asserts `back.meta == {}`):
+
+- **Pre-existing, not D3's:** `perform` passes `agenda_id=""` to `l4.words` for
+  every held-then-performed agenda candidate, so the `social.l4` row carries no
+  join back to the agenda item — on precisely the wants that waited for an
+  opening. Nothing has ever reported this because nothing read the field.
+- **For D3:** a re-offered want's state reads `unknown` for `subject` and
+  `origin`, and a consumed `drop` on one cannot be honoured (counted in
+  `unhonoured`; the call runs, and it is never silently turned into a hold or a
+  drop).
+
+**Not repaired here, and the reason is a privacy call that is not mine.**
+`Moment.describe` persists `held=list(self._held)` into `state.social.moment`
+under the `social` source, whose rule is kinds, times and counts. The item's
+`subject` is a phrase and `agenda_id` is `origin:target:subject`, which contains
+his roster key. Carrying either would put both into a persisted row. Put to the
+planning session as a decision rather than taken.
+
+### 3.2 `perform.rows_act` reads an `openness` key that a gate decision does not have
+
+Measured on a real `Gate.decide` dict: 26 keys — `welcome`, `benefit`,
+`intrude`, `drive`, `gain`, `pressure`, `act_p`, `depth`, `floor`, `penalty`,
+`dampers`, … and **no `openness`**. So `rows_act`'s
+`openness=str(decision.get("openness") or "")` has been writing `""` onto every
+remark `social.act` row since E3.1 landed.
+
+**THE POPULATION, MEASURED BY gx10-1 on its own store (2026-10-13, its
+figures), which is what makes the claim checkable:**
+
+```
+social.act rows all-time: 4174, 'openness' key present on ALL 4174
+  kind=remark     openness ''        2274   <- the gate-decision path
+  kind=composed   openness set       1448
+  kind=glance     openness set        452
+EMPTY: first 2026-10-04T21:51:19.410Z, last 2026-10-13T07:54:32.839Z
+SET  : first 2026-10-03T22:48:57.555Z, last 2026-10-13T07:55:29.822Z
+```
+
+**2,274 of 2,274 `remark` rows, spanning nine days, and every `composed` and
+`glance` row set.** That is the better statement of this finding and it is
+gx10-1's, not mine: I wrote "since E3.1 landed", a date I had not verified, and
+the checkable claim is "every `remark` row ever written" — the empties are a
+CLOSED POPULATION defined by the writer, not a scatter.
+
+gx10-1's first read was over all 4,174 and came back `available 1660 / '' 2274 /
+engaged 240`, which reads as a field that mostly works and would have been sent
+as a refutation; splitting by `kind` is what showed the cause. A population
+defined by cause rather than cleaned by value, from the other direction.
+
+**gx10-1's own openness figures are unaffected and it checked rather than
+assumed:** every one it published came from `/health.social.moment.openness` via
+the gaze sampler (`available 2613 / engaged 560 / None 2`), which is
+`Moment.describe`'s value and not the act row's — a different writer and a
+different surface. `social.openness` transition rows are live and real. Nothing
+of its own needs retracting.
+
+D3's state therefore reads the openness from `Moment.openness`, the live
+attribute, and `tests/rules/test_social_decide_worth.py` asserts
+`"openness" not in decision` so that nobody "simplifies" the state builder into
+reading one — which would have given the engine the word `unknown` on every call
+with the state still looking well-formed. The `rows_act` blank is a one-line fix
+in a different commit's scope and is not taken here.
+
+### 3.3 `RESPONSE_TO_VERDICT` mapped onto a verdict the writer rejects
+
+Landed in `97bfbad8` as `{engaged: positive, brush_off: negative, unrelated:
+none}`, from the brief's own wording ("the writer's own class (`positive`,
+`negative`, `none`)"). The writer's vocabulary is
+`social_rows.OUTCOME_VERDICTS` = `positive, neutral, negative`, and
+`bid.outcome_row` **raises `ValueError`** on anything else.
+
+A consumed `unrelated` would therefore have raised inside `score`, whose caller
+catches and falls back to the live class — so the engine's answer would have been
+discarded **silently, with no fallback counter moving either**, on the one path
+where its answer mattered. Corrected to `neutral` and pinned by
+`test_EVERY_VALUE_OF_THE_MAPPING_IS_A_VERDICT_THE_WRITER_ACCEPTS`, which both
+checks the constant against `OUTCOME_VERDICTS` and round-trips each value through
+`outcome_row` itself. Found by reading the writer's vocabulary before spending
+it, not by a test.
+
+## 4. Step 5: D3, worth it now
+
+**Site:** `brain/src/brain/social/perform.py`'s `_words`, after the speech knob
+and before `l4.words` — the brief's "before every L4 job 1 call".
+**Module:** `brain/src/brain/social/decide.py`, `WorthDecider`.
+
+State, the five readings the brief names, every one printed even when unreadable
+(a state whose shape moves with what was readable is not one population):
+
+```
+What the robot could raise: <subject>
+Which part of the robot wants to raise it: <origin>
+How open the moment looks: <Moment.openness>
+The conversation right now: <scene.conversation.state>
+Seconds since the person last finished speaking: <since_last_turn_end_s | unknown>
+```
+
+`subject` and `origin` are ours. The `target` is deliberately absent: it is his
+roster key, and the state is about the want.
+
+### 4.1 The contract change `hold` needed
+
+Brief 158 step 5: a consumed `hold` "returns the candidate to the held queue with
+its reason". `Moment.hold_candidate` takes a **candidate**; `tick` built the
+decision dicts at `moment.py` and discarded the candidate objects; `perform`
+takes a `Mapping`. So `raise` and `drop` were implementable at the brief's named
+site and `hold` was not.
+
+The candidate now travels on the decision dict, set at `_decide` — the last place
+in the process where one exists. It is **row-safe by construction and not by care
+at the call sites**: `rows_act` selects the keys it writes by name, `initiate_row`
+takes explicit arguments, and `tick` returns `dict(row) | {"decisions": ...}`
+precisely so the decisions cannot reach the stored moment row. Asserted by
+serialising every `social` row the act writes — a `Candidate` is not JSON, so a
+leak raises in the test rather than landing in the store.
+
+The alternative, implementing two options of three, was rejected: a `hold` served
+as a `drop` retires a want the engine meant to defer, which is the one direction
+with no way back.
+
+### 4.2 The three options, and the four ways today's path runs
+
+| Engine says | ≥ floor | Effect | Row |
+|---|---|---|---|
+| `raise` | yes | the call runs | `consumed: true` |
+| `hold` | yes | candidate back on the held queue, no call | `consumed: true`, `live_answer: not_run` |
+| `drop` | yes | `agenda.mark_raised` for the day, no call | `consumed: true`, `live_answer: not_run` |
+| anything | no | the call runs | `consumed: false`, both answers on the row |
+| — | knob off | the call runs | **no row, no socket** |
+| — | no client | the call runs | `fallback_reason: not_configured` |
+| — | timeout / connect / http / malformed / too long | the call runs | `fallback_reason: <that>` |
+
+`drop` is the **agenda's own same-day decline**, under the same ident
+`agenda.due` checks with `declined_today` — `str(row["id"] or item.ident())`, the
+expression `to_candidate` already uses for `agenda_id`. A private "dropped" set
+would have been a second place the rule lives. Asserted through `agenda.due`
+returning `[]`, not through the `raised` dict, because `due` is what decides
+whether the item comes back.
+
+A consumed `raise` is recorded `consumed: true` although its effect is today's
+path: the engine did decide, and counting only the two suppressing answers would
+make H4's consumed share read as though the engine rarely clears the floor.
+
+### 4.3 A hold or a drop that cannot be carried out
+
+Comes back as `raise` with `consumed: false`, **never as the other option**, and
+the row still carries `chosen` so the attempt is counted (`unhonoured`). Three
+cases, each with a test:
+
+- an **obligation** — `hold_candidate` returns False by design (a promise held
+  behind four curiosities quietly becomes a lie). Asserted that nothing went onto
+  the queue AND that `declined_today` is still False, i.e. it was not dropped.
+- a decision carrying **no candidate** — the pre-change shape, and what any other
+  producer of a decision would hand over.
+- a decision with **no `agenda_id`** — only an agenda item has a same-day
+  decline; a curiosity or rhythm candidate has no row to mark.
+
+### 4.4 `live_answer`
+
+Filled after the call, from the words job's own terminal and not the
+submission's: `spoke` (admitted and `reason == ""`), `stay_silent`, `lower_rung`
+(`instead`), `aborted` (`capped`, E2's five refusals, admitted-false, anything
+else), `not_run` where D3 held or dropped. Written as a mapping with `aborted` as
+the default so a new refusal in `l4` lands in the right bucket without this
+module knowing its name.
+
+### 4.5 Two new refusal words
+
+`perform.REFUSALS` gains `worth_hold` and `worth_drop`, this module's own names
+and not the gate's: the gate did not refuse these acts, it chose them, and a
+second decider then said "not now" or "not today". Folding them into `cost` would
+lose exactly the difference H4 exists to read.
+
+## 5. Step 6: D2, the response class
+
+**Site:** `brain/src/brain/social/bid.py`'s `Answerer.score`, which is where the
+outcome's class is decided. **Module:** `decide.ResponseDecider`.
+**One field of the outcome row changes and nothing else does** — asserted with
+`set(row) == social_rows.OUTCOME_KEYS` and the level, window and posterior read
+off the same row.
+
+### 5.1 The live class, and what the design table says about it
+
+Design 3.11's table describes today's path as "`TOLD_SILENT_RE` (a phrase list)
+for negative; `attentive` level for positive". **Only the second half is wired.**
+`bid.verdict_for` reads the attentive level alone, and `TOLD_SILENT_RE` is applied
+by the MIND LOOP (`capture_told_silent`) to stamp one **global**
+`told_silent_at`, with no person and no act in it, which the gate consumes as a
+damper. The phrase list has never classified a response.
+
+So the sibling flag the brief asks for ("the regex hit is a sibling flag on the
+row either way") is evaluated here for the first time, on the same utterance, in
+the same row, deciding nothing. The design table's clause was a dependency arrow
+and not a wiring — the family this repo keeps paying for, recorded rather than
+quietly treated as one.
+
+**THIS IS A DESIGN CLAIM WITH NO IMPLEMENTATION BEHIND IT, which is worse than
+the note I first wrote.** Design 3.11 credits the phrase list with classifying
+negative responses; it has never classified one, and `bid.verdict_for` has
+carried the whole response class on the attentive level alone. A design
+statement that two components disagree about is checked against RYAN-DECISIONS
+before either is called open, so the correction belongs in the design table and
+not only here. **gx10-1 has taken it into its 139/141 reading** (its own
+framing, 2026-10-13), which is the right owner: the table is the planning
+session's record, not a worker's results file.
+
+### 5.2 The utterance, and the read that finds it
+
+`decide.first_utterance_in_window(store, session_id, after_ts, window_s)`.
+
+- **`session_id` comes from the `Answerer`**, which owns it. A second copy on the
+  decider would be a second source of truth for the one field that decides whose
+  turns are read — this repo's oldest fault (bench sessions pooled with his).
+  Tested: a `bench-158` turn inside the window is not his.
+- **`role='user'` only.** Tested: the robot's own reply in the window is not the
+  person's response.
+- **The window is applied in Python, not in SQL.** Three ways of writing an ISO
+  bound against this store's `ts` have each cost a wrong answer here —
+  `datetime('now')`'s space against the column's `T` (too few), an epoch integer
+  against text (everything), a trailing `Z` dropping the boundary second (one
+  short). A bounded read by `session_id` and `role` plus a parse cannot fail any
+  of those ways.
+- **The read returns the count it looked at beside the answer.** `""` from "he
+  said nothing in the window" and `""` from "this read is blind" are the same
+  value and mean opposite things. A zero denominator is `blind_reads` and
+  **writes no row** — there is no sample, and a fallback row would say the engine
+  was asked when it was not. A non-zero denominator with no utterance in the
+  window is `no_utterance`, also no row.
+- **The tie is broken by row id.** `turns.ts` is store-written at millisecond
+  precision and the read is newest-first (it must be, to bound a long session),
+  so a stamp comparison alone returns the LAST of a tie while calling it the
+  first.
+
+### 5.3 The mapping
+
+`engaged → positive`, `brush_off → negative`, `unrelated → neutral`, from
+`questions.RESPONSE_TO_VERDICT` — beside the option vocabulary, because
+`unrelated` scoring neutral rather than negative is a claim about what the words
+mean and not a detail of where they are consumed. See §3.3 for the `none` it used
+to say.
+
+All three options are tested against a **positive** live class, so two of the
+three arms write a verdict the live path would never have written — which is what
+makes them a test of consumption rather than of agreement.
+
+### 5.4 The row's third state
+
+`regex_hit` is `True`/`False` (the phrase list's verdict on the utterance) and
+`None` for every other kind and for a response row whose utterance could not be
+read. A `False` standing for both would make "the phrase list disagreed with the
+engine" and "there was nothing to disagree about" one number. Declared in
+`brain/row_keys.py` **and** `perception/row_keys.py` in the same commit, because
+the two modules are deliberate duplicates held equal by test.
+
+## 6. Step 7: D1, addressed — built, and no consumer
+
+**RYAN-DECISIONS 61, his words:** *"sounds good, we can start without 'is he
+talking to me' until we do some baseline measurements"*.
+
+Built: the question, its four options, and the asymmetry **as data** —
+`ADDRESSED_SUPPRESSING` omits `robot`, so a near-certain "talking to the robot"
+cannot change anything by construction, and `consume(allowed=...)` is the only
+way to spend it. Not built: the consumer on the turn path.
+
+Recorded as **unreachable**, not as implemented, and pinned:
+`test_D1s_KNOBS_ARE_DECLARED_AND_READ_BY_NOTHING` walks every `.py` under
+`brain/src` and asserts the two knob names have no reader outside their one
+declaration. It goes red the day a consumer lands, which is the day the comment
+beside those constants is wrong.
+
+The reason the question was put to him at all is results 157's one labelled arm:
+the model's median margin on its CORRECT answers was 0.9953, so it does not
+hedge, and a probability floor only protects a caller if being wrong and being
+uncertain coincide — which no measurement on this box has established (n = 1
+wrong answer, which happened to land at 0.538). The floor is not known to be a
+guard, so the question whose wrong answer he would FEEL is not armed on the
+strength of it.
+
+## 7. Step 8: the knobs
+
+| Knob | Default | Read by |
+|---|---|---|
+| `BRAIN_DECIDE_WORTH` | **off** (allowlist) | `WorthDecider.on()`, live at the moment of use |
+| `BRAIN_DECIDE_WORTH_MIN_P` | 0.8 | `WorthDecider.min_p()` |
+| `BRAIN_DECIDE_RESPONSE` | **off** (allowlist) | `ResponseDecider.on()`, live |
+| `BRAIN_DECIDE_RESPONSE_MIN_P` | 0.8 | `ResponseDecider.min_p()` |
+| `BRAIN_DECIDE_ADDRESSED` | **off** | **nothing** (§6) |
+| `BRAIN_DECIDE_ADDRESSED_MIN_P` | 0.9 | **nothing** (§6) |
+
+All six are in `decide.KNOBS`; the four with readers are in `decide.WIRED_KNOBS`,
+so "declared" and "live" are two readings rather than one list a reader has to
+check against the source.
+
+**Allowlist, not denylist**, tested knob by knob: `""`, `"0"`, `"false"`, `"no"`,
+`"off"` and the typo `"yse"` all read OFF, and `"ON "` and `"TRUE"` read ON — so
+"off by default" is not "never on". One floor parser (`decide.read_floor`) for
+all three questions; an unparseable or out-of-range floor is the **default** and
+never 0.0, so a typo cannot turn a guard off.
+
+**The knob-off arm is a TEST and not an assumed no-op**, for each question, each
+on its own store:
+
+- D3: a `hold` at 0.98 on the wire, the knob off — the words ran, the act row is
+  identical to `decider=None`'s field for field, `opener.bodies == []`,
+  `client.calls == 0`, zero rows, `asked == 0`.
+- D2: a `brush_off` at 1.00 on the wire, the knob off — the verdict is still the
+  attentive level's `positive`, the two outcome rows are equal field for field
+  except `ts`, zero rows on both stores.
+
+### 7.1 The bind, and why it has its own test file
+
+`MomentTask.bind_deciders(worth=, response=)`, called from
+`Brain._bind_social_deciders` in `_lifespan` beside `_bind_social_speech`.
+
+**This is task 143 item 1's story again.** Four keyword arguments bound inside
+`_lifespan`, which no test in this tree drives, left `tts_ok=None` asserted by
+nobody and the robot refused **799 consecutive rung-4 remarks `tts_down` over
+eighteen hours** with the voice box answering. Both deciders default to None, and
+None is exactly the robot's behaviour today, so a bind that silently did not
+happen is indistinguishable from the knobs being off.
+`tests/rules/test_social_decide_bind.py` drives the bind against a real
+`MomentTask`, and asserts on the source that the lifespan calls it, ordered
+between the speech bind and the task's loop.
+
+**One client, two consumers.** The client holds the connection, the budget and
+its own fallback counts; each consumer holds its own knob, floor and counters.
+One client each would open two connections to one service and make the fallback
+totals unreadable. Asserted:
+`task._decider._client is task._response_decider._client`.
+
+**No address is no client, and the consumers are still built.**
+`DecisionClient.from_env` returns None and logs why rather than raising, so a
+brain with these knobs off and no service configured boots unchanged. The
+consumers are built anyway because a knob ON with no client must be a ROW with
+`fallback_reason: not_configured`, not a silent pass-through: "D3 is armed" and
+"D3 is answering" are different readings, and only a consumer can write the row
+that tells them apart.
+
+## 8. Reproduced on the pre-change code
+
+Each consumed branch driven RED on pre-fix source, not merely mutant-killed
+(CLAUDE.md, 2026-10-03).
+
+| Arm | Method | Result |
+|---|---|---|
+| D3, all branches | `git checkout --` on `perform.py` + `moment.py`, new tests kept | **18 failed, 8 passed** — the 8 are the pure functions (`worth_state`, `live_answer_for`, the floor parser), which depend on no changed source |
+| D2, all branches | `git checkout --` on `bid.py` + `questions.py` | **17 failed, 5 passed**, including `test_EVERY_VALUE_OF_THE_MAPPING_IS_A_VERDICT_THE_WRITER_ACCEPTS`, which is §3.3's defect reproducing |
+
+Both trees restored and re-verified green before anything was committed.
+
+Four faults in my own fixtures, each caught by a measurement rather than by
+review, recorded because the shapes recur:
+
+1. **`turns.ts` is written by the store, not the caller**
+   (`ColumnError: turns.ts is written by the store`). So a fixture cannot stamp a
+   turn — and the act's `ts` comes from the answerer's `wall`. A monotonic-ish
+   fixture clock would have put the act's stamp decades from the turn's and
+   **every window would have read empty, green and meaningless**: the
+   two-clock-domain fault. The fixture's `wall` is real time, as production's is.
+2. **The utterance was written BEFORE the act.** The window is
+   `[act_ts, act_ts + OUTCOME_WINDOW_S]`, so the test passed only when the two
+   writes landed in the same millisecond — three arms of one parametrize
+   disagreeing was the symptom. A response precedes nothing.
+3. **A hand-written `_Moment` double** with the three methods `Answerer` happens
+   to read died on `rest_factor` — the stub-of-a-writer's-type fault. Replaced
+   with the real `Moment`.
+4. **`agenda.due(moment=None)` returns `[]`**, not "any moment". The fixture read
+   `[]` before the drop and would have asserted the drop's effect against a
+   population that was already empty.
+
+And one caught by this tree's own rule: `_Answerer.score()` in
+`test_social_initiate.py` lacked the new `decider` keyword and
+`test_the_ANSWERER_DOUBLE_MIRRORS_EVERY_KEYWORD` found it. The keyword is
+mirrored, never absorbed by a `**kw`.
+
+## 9. The whole-tree receipt
+
+**GREEN.** `tools/four_gates.sh`, run as a transient `--user` unit with an
+ABSOLUTE path and `WorkingDirectory` (the 2026-10-13 02:18Z lesson: a relative
+path died exit 127 in 0.0 s and `--collect` reaped the unit, so an empty output
+directory looked like "still starting"). Its first log line was read before it
+was called started.
+
+```
+unit     gates158b.service (systemd-run --user --collect
+         --property=WorkingDirectory=/home/ryan/repos/Hexapod)
+log      ~/bench-archive/158/receipt-1032Z/
+HEAD     b422c76cbfddeedd9150e05f126e849ac92b53cc
+TREE     b420675fb1adb17c1987ab6cdae5266b93292756   (the union)
+cgroup   .../app.slice/gates158b.service            (its own, not the shell's)
+```
+
+| Gate | exit | window | anchored FAILED / ERROR | counts |
+|---|---|---|---|---|
+| lint | 0 | 10:32:37 → 10:32:40Z | 0 / 0 | 575 files shadow-lint clean |
+| test | 0 | 10:32:40 → 10:39:37Z | 0 / 0 | 8255 passed, 24 skipped, 2 deselected, 2 xfailed |
+| test-orders | 0 | 10:39:37 → 11:00:31Z | 0 / 0 | 8255 / 8255 / 8255, three orders |
+| test-clock | 0 | 11:00:31 → 11:21:17Z | 0 / 0 | "OK: the 5 known artefacts and nothing else" at **each** of +30, +180, +400 |
+
+```
+dirty-lines-before 0      dirty-lines-after 0
+nvrm-in-window 0  (2 kernel lines in-window; 1497 since boot by the SAME --since
+                   mechanism, so the bound works and the window really was quiet)
+RECEIPT end 2026-10-13T11:21:18Z sum-of-exits 0
+```
+
+**The verdict is the `sum-of-exits` line, never the script's exit**, which is 0
+on a red tree (`four_gates.sh` has no `exit $rcs` after its final echo). And
+test-clock's instrument is its own `--check` verdict line per offset, NOT an
+anchored `^FAILED` count, whose expected state there is 5 per offset.
+
+The NVRM rows in this receipt are not void: the `since-mechanism-check` read
+**1495 kernel lines** by the same `--since` form the window uses, which is the
+guard against the fault that made every earlier gx10-2 NVRM row read ABSENT
+rather than zero (literal quotes in `journalctl --since`, stderr to /dev/null,
+`grep -c` counting zero lines of nothing).
+
+### 9.1 The collected count reconciles exactly
+
+8195 at the previous union tree (`8b89252f`, HEAD `00f388ac`) → **8255**, +60,
+attributed by counting the same files at the base commit in a `/dev/shm`
+worktree whose `__file__` guard was asserted for all four packages BEFORE any
+count was believed:
+
+| File | base | now | Δ | whose |
+|---|---|---|---|---|
+| `test_social_decide_worth.py` + `_response.py` + `_bind.py` | 0 | 57 | **+57** | this commit |
+| `test_row_keys.py` | 304 | 305 | **+1** | this commit (`DECISION_REGEX_HIT`) |
+| `test_mind_agenda.py` | 43 | 44 | **+1** | `ec3de4fd` |
+| `test_perception_entity_key_rung.py` | 15 | 16 | **+1** | gx10-1's, incoming |
+
+No residue. **The `+1` on `test_row_keys` is the reason this is measured and not
+computed:** one new row key parametrizes ONE additional test, not two, although
+the name is declared in both `row_keys` modules — and earlier in this session I
+reported a test delta of 30 that was 40, by counting what I had written instead
+of what collects.
+
+### 9.2 Skips, named because a green is scoped to what it can collect
+
+24 skipped. The two that matter to a reader of this receipt:
+
+- **the golden replays**, whose recordings live only in gx10-1's
+  `~/bench-archive/31` (the 5 MB rule), so a perception change is not landed by
+  this box;
+- **`test_perception_sev.py`'s 34 tests, which have never run on EITHER box**,
+  because `cv2` is absent from both. Stated again here because a whole-tree
+  green is blind to them and this receipt's 8255 does not include them.
+
+Two boxes with different skip sets are not running the same gate, so this
+receipt is not comparable to gx10-1's without both skip sets beside it.
+
+## 10. Owed, and what is untested
+
+- **H4, the daily reading** — the planning session's, per question, against the
+  store's outcome column; the per-question calibration rule is design 3.11's.
+  Nothing here can be read until gx10-1 sets a knob and Ryan speaks.
+- **The measurements the brief asks per question** (rows, consumed share,
+  fallbacks by reason, p50/p95 latency as the brain saw it, the `chosen` and
+  top-probability distributions, agreement with `live_answer`, the state-length
+  distribution against the `-b` bound) require live rows and are **not** in this
+  file. Every one of them is a query over `social.decision`, whose key set is
+  pinned in both `row_keys` modules.
+- **D1's consumer** (§6), by Ryan's word.
+- **D4 to D9 and the vision arm** — not started; design 3.11 names them.
+- **The held-candidate `meta` loss** (§3.1) — a decision for the planning
+  session, with the privacy tension stated.
+- **`rows_act`'s blank `openness`** (§3.2) — a one-line fix in its own commit.
+- **The candidate-carrying change is new on the live act path.** It is one key on
+  a dict and row-safe by construction, and it has never run on a box. The first
+  process to construct a `MomentTask` with `BRAIN_SOCIAL_MOMENT=1` is the first
+  to exercise it.
