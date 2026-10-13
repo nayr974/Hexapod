@@ -1,0 +1,146 @@
+"""The three questions, their floors, and the one helper that consumes an answer.
+
+Task 158 steps 5 to 8. Each question is defined ONCE here -- its kind, its
+instructions and its option vocabulary -- so the consumer, the row and the
+results file all read the same words. A consumer that spelled its own
+instructions would be a second place for the question to live, and the first
+time the two drifted the rows would be unreadable as one population.
+
+**THE ORDER IS BY THE COST OF A WRONG ANSWER, CHEAPEST FIRST**, and it is the
+order they are armed in:
+
+  1. `worth`      a wrong answer costs ONE REMARK the robot chose not to make.
+  2. `response`   a wrong answer costs ONE POSTERIOR UPDATE on an act's outcome.
+  3. `addressed`  a wrong answer means RYAN SPEAKS TO THE ROBOT AND IS IGNORED.
+
+`addressed` is built and its knob ships OFF. RYAN-DECISIONS 61, his words:
+"we can start without 'is he talking to me' until we do some baseline
+measurements". The reason the question was put to him at all is results 157's
+one labelled arm: the model's median margin on its CORRECT answers was 0.9953,
+so it does not hedge, and a probability floor only protects a caller if being
+wrong and being uncertain coincide. That coincidence is exactly what no
+measurement on this box has established -- n=1 wrong answer, which happened to
+land at 0.538. The floor is not known to be a guard, so the question whose
+wrong answer he would FEEL does not get armed on the strength of it.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+from .client import Decision, Question
+
+# ---------------------------------------------------------------- D3, worth
+
+#: `raise` lets the L4 call run -- it is the DO-NOTHING option, and it is named
+#: so that the engine saying "go ahead" is indistinguishable in effect from the
+#: engine not being asked. Both leave the robot on today's path.
+WORTH_RAISE = "raise"
+WORTH_HOLD = "hold"
+WORTH_DROP = "drop"
+
+WORTH = Question(
+    kind="worth",
+    instructions=(
+        "A robot has something of its own it could say to the person in the "
+        "room, and is deciding whether now is the moment. Say whether it "
+        "should raise it now, hold it for later, or drop it for today."
+    ),
+    options=(WORTH_RAISE, WORTH_HOLD, WORTH_DROP),
+)
+
+# ------------------------------------------------------------- D2, response
+
+RESPONSE_ENGAGED = "engaged"
+RESPONSE_BRUSH_OFF = "brush_off"
+RESPONSE_UNRELATED = "unrelated"
+
+RESPONSE = Question(
+    kind="response",
+    instructions=(
+        "A robot said something to a person and the person then spoke. Say "
+        "whether the person engaged with what the robot said, brushed it off, "
+        "or said something unrelated to it."
+    ),
+    options=(RESPONSE_ENGAGED, RESPONSE_BRUSH_OFF, RESPONSE_UNRELATED),
+)
+
+#: The outcome writer's own vocabulary, which a consumed answer maps ONTO. The
+#: mapping is here and not at the call site because it is part of the
+#: question's meaning: `unrelated` scoring `none` rather than `negative` is a
+#: claim that talking about something else is not a rebuff.
+RESPONSE_TO_VERDICT: Mapping[str, str] = {
+    RESPONSE_ENGAGED: "positive",
+    RESPONSE_BRUSH_OFF: "negative",
+    RESPONSE_UNRELATED: "none",
+}
+
+# ------------------------------------------------------------ D1, addressed
+
+ADDRESSED_ROBOT = "robot"
+ADDRESSED_ROOM = "room"
+ADDRESSED_OTHER_PERSON = "other_person"
+ADDRESSED_SELF = "self"
+
+ADDRESSED = Question(
+    kind="addressed",
+    instructions=(
+        "Someone in a room with a robot has just spoken. Say who they were "
+        "talking to: the robot, the room in general, another person, or "
+        "themselves."
+    ),
+    options=(ADDRESSED_ROBOT, ADDRESSED_ROOM, ADDRESSED_OTHER_PERSON,
+             ADDRESSED_SELF),
+)
+
+#: **THE ASYMMETRY, AS DATA AND NOT AS AN `if` AT THE CALL SITE.** `robot` at
+#: any probability changes nothing: it is the live path's own default, so
+#: agreeing with it can never suppress a reply. Only these three can, and only
+#: at or above the floor. Written as a set so the one-sided-ness is a fact a
+#: test can assert rather than a branch a reader has to trace.
+ADDRESSED_SUPPRESSING: frozenset[str] = frozenset({
+    ADDRESSED_ROOM, ADDRESSED_OTHER_PERSON, ADDRESSED_SELF,
+})
+
+ALL_QUESTIONS: tuple[Question, ...] = (WORTH, RESPONSE, ADDRESSED)
+
+#: The floors, as the brief sets them. They are DEFAULTS: each is read from the
+#: env at the call site so a floor can be raised without a deploy.
+DEFAULT_MIN_P: Mapping[str, float] = {
+    WORTH.kind: 0.8,
+    RESPONSE.kind: 0.8,
+    ADDRESSED.kind: 0.9,
+}
+
+
+def consume(decision: Decision | None, *, min_p: float,
+            allowed: frozenset[str] | None = None) -> str | None:
+    """The one place an answer becomes an ACTION, or does not.
+
+    Returns the chosen option when the engine's answer should decide, and None
+    when today's path should. None covers all four of: no client, no answer,
+    below the floor, and an answer outside `allowed`.
+
+    `allowed` is how D1's asymmetry is expressed -- `robot` is simply not in
+    the set, so it can never be consumed and the live path runs. Passing it
+    here rather than branching at the call site means the rule is testable in
+    one place and cannot be half-applied by a second consumer later.
+    """
+    if decision is None:
+        return None
+    if not decision.clears(min_p):
+        return None
+    if allowed is not None and decision.chosen not in allowed:
+        return None
+    return decision.chosen
+
+
+def knob_on(get: Any, name: str) -> bool:
+    """The ALLOWLIST form, as `app.py:_on` reads it: only an explicit yes.
+
+    A typo leaves the question OFF, which is the safe direction for every one
+    of the three -- CLAUDE.md, 2026-10-02, after a denylist knob read a
+    misspelling as enabled.
+    """
+    return str(get(name, "") or "").strip().lower() in {"1", "true", "yes", "on"}

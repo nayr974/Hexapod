@@ -1,0 +1,115 @@
+# The DECISION ENGINE: d3-flash Q8_0 under llama-server, gx10-2, :8020.
+#
+# TASK 158 (H1). It answers CLOSED questions with a probability per option in
+# one forward pass and generates no text. Results 157 is the bench this unit
+# is built from: 20 identical requests returned 20 BIT-IDENTICAL probability
+# vectors, 109 ms p50 at 274 input tokens, 12.5 GiB resident, 3.16 s to load.
+#
+# ====================== THE WAY BACK, BEFORE ANYTHING ELSE =================
+# This unit is NEW and nothing depends on it. Removing it is:
+#     systemctl --user disable --now decision-d3-flash.service
+#     rm -f ~/.config/systemd/user/decision-d3-flash.service
+#     systemctl --user daemon-reload
+# The brain's client has NO code default for the address, so with
+# BRAIN_DECISION_URL unset the brain never calls this and every decision falls
+# to the path it uses today. Stopping this unit degrades nothing; it only
+# removes an opinion. Install is:
+#     systemctl --user link /home/ryan/repos/Hexapod/deploy/gx10-2/decision-d3-flash.service
+#     systemctl --user daemon-reload
+#     systemctl --user enable --now decision-d3-flash.service
+#     systemctl --user status decision-d3-flash.service
+# ===========================================================================
+#
+# WHICH GGUF, AND WHY NOT THE OTHER ONE. `ggml-org/vllm-d3-flash-GGUF`'s
+# Q8_0, NOT `Livesport/d3-flash-GGUF`'s. Both were run on this box against the
+# same questions (results 157 section 3.2): ZERO of 40 scene choices flip
+# between them and the intent arm misses the same single utterance, so the
+# probabilities are equivalent. They differ in their declared decision type --
+# Livesport's file reports `pplx-decider`, ggml-org's reports `vllm-d3` -- and
+# llama.cpp routes the `confidence` field by that type. Livesport's therefore
+# gets a p_max form where the d3 reference uses normalized entropy, a median
+# 0.112 apart and always the HIGHER of the two. A consumer thresholding on
+# confidence would be reading an overstatement. This file's probabilities are
+# what the brain thresholds on, but the wrong-formula file is still the wrong
+# file to install.
+#
+# THE BUILD IS PINNED AND IS NOT THE SYSTEM'S. llama.cpp tag b11577, commit
+# cbe28bb3cb0758f0c566a9a3561766821aeb0748, built into ~/build/llama.cpp-d3/
+# with -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=121 (the GB10's own compute
+# capability) and -DLLAMA_CURL=OFF. b11577 is the first release tag carrying
+# BOTH PR 30383 (d3 support) and PR 30408 (`fix vllm d3 multi seq case`, a
+# correctness fix for this model's non-causal hybrid shape, merged nine hours
+# after 30383). A build with only 30383 is not the build that was measured.
+#
+# -b AND -ub COVER THE WHOLE CONTEXT ON PURPOSE. The attention is
+# bidirectional, so chunked prefill would cut the attention window at every
+# chunk boundary. The brain's client asserts its state stays inside the bound
+# (DECISION_MAX_STATE_CHARS) rather than trusting it.
+#
+# THE KEY IS NEVER WRITTEN HERE. `LLAMA_API_KEY` is llama-server's own
+# documented env form for `--api-key`, so this unit carries NO key flag and
+# the value lives only in the gitignored speech-box.env. That is the property
+# Tier B's bare `-e VLLM_API_KEY` has, reached by the non-container route.
+#
+# AND IT FAILS CLOSED ON A MISSING KEY, which is where this unit deliberately
+# DIFFERS from the Tier B unit's "present and absent both do the right thing".
+# llama-server with no key serves UNAUTHENTICATED. On 2026-09-25 00:07Z the
+# Tier B swap did exactly that -- :8004 answered 200 where the 4B answered 401
+# -- and it was caught by a probe rather than by the unit. For a service whose
+# answers suppress the robot's replies, an unauthenticated open port is not a
+# degraded start, it is the wrong service. ExecStartPre refuses instead.
+
+[Unit]
+Description=Decision engine: d3-flash Q8_0 on llama.cpp b11577, gx10-2 (Hexapod task 158)
+Documentation=file:///home/ryan/repos/Hexapod/docs/results/157-d3-flash-decision-bench.md
+Documentation=file:///home/ryan/repos/Hexapod/docs/tasks/158-decision-engine-shadow.md
+# Ordering only. These are --user units and nothing here Requires= them: the
+# decision engine must not be able to take the speech stack down with it, and
+# the speech stack must not wait on it to serve a word.
+After=tier-b-qwen36-a3b.service
+
+[Service]
+Type=simple
+WorkingDirectory=/home/ryan
+EnvironmentFile=/home/ryan/repos/Hexapod/deploy/gx10-2/box.env
+EnvironmentFile=-/home/ryan/.config/hexapod/speech-box.env
+
+ExecStartPre=/bin/mkdir -p %h/.local/state/hexapod/log
+# FAIL CLOSED ON AN ABSENT KEY. `-n` on the variable, nothing echoed.
+ExecStartPre=/bin/sh -c 'test -n "$LLAMA_API_KEY" || { echo "REFUSING: LLAMA_API_KEY is not set; llama-server would serve :8020 UNAUTHENTICATED" >&2; exit 78; }'
+ExecStartPre=/bin/sh -c 'test -n "$HEXAPOD_BIND_ADDR" || { echo "REFUSING: HEXAPOD_BIND_ADDR is not set; a server binds ONE address and never 0.0.0.0" >&2; exit 78; }'
+ExecStartPre=/usr/bin/test -r /home/ryan/models/d3-flash-ggml/vllm-d3-flash-Q8_0.gguf
+
+ExecStart=/home/ryan/build/llama.cpp-d3/build/bin/llama-server \
+    --model /home/ryan/models/d3-flash-ggml/vllm-d3-flash-Q8_0.gguf \
+    --alias decision-d3-flash \
+    --host ${HEXAPOD_BIND_ADDR} \
+    --port 8020 \
+    --ctx-size 4096 \
+    --batch-size 4096 \
+    --ubatch-size 4096 \
+    --parallel 1 \
+    --flash-attn on \
+    --n-gpu-layers 99 \
+    --no-webui \
+    --log-prefix \
+    --log-timestamps
+
+# THE BARRIER DRIVES A REAL QUESTION, NOT /health. `/health` answers 200 the
+# moment the listener is up; it says nothing about whether the decision head
+# loaded or whether this GGUF carries its vocabulary. The barrier posts one
+# `choice` question and requires a probability for a named option to come
+# back, so a start that cannot decide is a FAILED start and Restart=always
+# retries it rather than leaving a live port that answers nothing useful.
+# It reads the key from the environment and never puts it on a command line.
+ExecStartPost=/home/ryan/repos/Hexapod/deploy/gx10-2/decision-d3-flash-ready.sh
+
+Restart=always
+RestartSec=5
+TimeoutStartSec=180
+
+StandardOutput=append:%h/.local/state/hexapod/log/decision-d3-flash.log
+StandardError=append:%h/.local/state/hexapod/log/decision-d3-flash.log
+
+[Install]
+WantedBy=default.target

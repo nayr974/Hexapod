@@ -418,6 +418,16 @@ __all__ = [
     "TOOL_LOOP_READS",
     "SWALLOWED_SOURCE",
     "SWALLOWED_WRITER",
+    "DECISION_EVENT",
+    "DECISION_EVENT_KEY",
+    "DECISION_SOURCE",
+    "DECISION_CONSUMED",
+    "DECISION_KIND",
+    "DECISION_KIND_WORTH",
+    "DECISION_KIND_RESPONSE",
+    "DECISION_KIND_ADDRESSED",
+    "DECISION_KINDS",
+    "DECISION_WRITES",
     "SWALLOWED_EXCEPTION_EVENT",
     "SWALLOWED_SITE",
     "SWALLOWED_SITE_PREFIX_WARM",
@@ -2104,6 +2114,59 @@ SWALLOWED_WRITER = "brain.app"
 #: with `select count(*) from ledger where
 #: json_extract(json,'$.event')='swallowed_exception'`.
 SWALLOWED_EXCEPTION_EVENT = "swallowed_exception"
+
+# ---------------------------------------------------------------- task 158
+# THE DECISION ENGINE'S ROW. **MIRRORED IN THE OTHER `row_keys` MODULE** and
+# held equal by `tests/rules/test_row_keys.py`'s MIRRORED parametrize: the row
+# is written by the brain and read by whatever asks the store what the engine
+# decided, and a reader re-deriving the key from a literal is the
+# `pcm_sec`/`pcm_seconds` shape this file exists to stop.
+
+#: `json.event`. Read it back with
+#: `select count(*) from ledger where json_extract(json,'$.event')='social.decision'`.
+DECISION_EVENT = "social.decision"
+
+#: The key the event name is written UNDER. `social.l4` and `social.outcome`
+#: both use the bare string "event" at their call sites; this names it once so
+#: the decision row's writer and its reader cannot drift apart the way two
+#: string literals can.
+DECISION_EVENT_KEY = "event"
+
+#: The ledger `source` the row lands on -- the social layer's own, so one query
+#: over `source='social'` still finds every row this layer writes.
+DECISION_SOURCE = "social"
+
+#: `json.consumed`: did the ENGINE'S answer decide, or did today's path?
+#: The single field H4 reads. False on every call below its question's floor
+#: and on every fallback, which is what makes an unconsumed row a free
+#: labelled sample rather than a wasted call.
+DECISION_CONSUMED = "consumed"
+
+#: `json.kind`: which question. A CLOSED set, below.
+DECISION_KIND = "kind"
+
+#: The three questions, in the order the brief arms them -- by the cost of a
+#: wrong answer, cheapest first. `addressed` is built and stays OFF in
+#: gx10-1's env until a labelled session gives it an accuracy number
+#: (RYAN-DECISIONS 61): a wrong `worth` costs one unspoken remark, a wrong
+#: `response` costs one posterior update, and a wrong `addressed` means Ryan
+#: speaks to the robot and is ignored.
+DECISION_KIND_WORTH = "worth"
+DECISION_KIND_RESPONSE = "response"
+DECISION_KIND_ADDRESSED = "addressed"
+DECISION_KINDS: tuple[str, ...] = (
+    DECISION_KIND_WORTH, DECISION_KIND_RESPONSE, DECISION_KIND_ADDRESSED,
+)
+
+#: Every key a `social.decision` row carries. Asserted EQUAL to
+#: `brain.decision.rows.DECISION_ROW_KEYS` by test, so the declaration here
+#: and the builder there cannot drift.
+DECISION_WRITES: frozenset[str] = frozenset({
+    DECISION_EVENT_KEY, "ts", DECISION_KIND, "options", "probs", "chosen",
+    "live_answer", DECISION_CONSUMED, "min_p", "fallback", "fallback_reason",
+    "latency_ms", "state_chars", "turn_id", "run_id",
+})
+
 
 #: `json.site`: a stable slug naming the HANDLER, not the raising line. The
 #: raising line moves with every edit; the handler is the thing that decided
