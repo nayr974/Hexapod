@@ -1,0 +1,74 @@
+# tasks 152 + 164: the six reverse-applies, each alone
+# gx10-2, 2026-10-13T19:59:59Z, HEAD b1a2f229 + uncommitted 164 work
+
+
+=== frame_who: a named Follow compares 'Ryan' against 'id:Ryan' and drops every frame while /health reads policy: follow (8,429 dropped, passed frozen at 22, 2026-10-09)
+--- baseline: 2 test(s) on the unmodified tree
+    baseline green (tokenizers: 4 declared, 4 resolved, 0 skipped by name on this box)
+--- reverse-applied: exit 1, 1 anchored FAILED line(s)
+    FAILED tests/rules/test_rearm_sequence.py::test_A_NAMED_FOLLOW_PASSES_THE_FRAMES_IT_IS_NAMED_FOR
+    | E       AssertionError: a named Follow dropped the frames it was named for: passed 0 -> 0, dropped 5 -- this is the 2026-10-05 fault, and `frame_who` is the fix
+    | E       assert 0 > 0
+    | E        +  where 0 = DriverCounts(passed=0, dropped=5, synthetic=0, checkins=0, changes=1, asleep=0, explore_goals=0).passed
+frame_who: 1 of 2 went red; the others do not depend on this fix
+    restored: bytes match the snapshot and `git diff brain/src/brain/body/gaze_policy.py` is unchanged (clean)
+
+=== facing: the act's curious animation keeps the two facing channels and pulls the head 48.70 deg off his face during a reply
+--- baseline: 1 test(s) on the unmodified tree
+    baseline green (tokenizers: 4 declared, 4 resolved, 0 skipped by name on this box)
+--- reverse-applied: exit 1, 1 anchored FAILED line(s)
+    FAILED tests/rules/test_rearm_sequence.py::test_STAGE_2_WHEN_THE_FLAG_IS_PASSED_THE_REAL_BODY_GIVES_UP_THE_HEAD
+    | E       KeyError: 'facing'
+    restored: bytes match the snapshot and `git diff brain/src/brain/social/bid.py` is unchanged (clean)
+
+=== moment_stash: the tick computes the reading and stashes nothing, so every act animates in full -- the pre-164 robot exactly
+--- baseline: 1 test(s) on the unmodified tree
+    baseline green (tokenizers: 4 declared, 4 resolved, 0 skipped by name on this box)
+--- reverse-applied: exit 1, 1 anchored FAILED line(s)
+    FAILED tests/rules/test_social_facing_caller.py::test_THE_TICK_READS_IT_AND_PERFORM_SENDS_IT[1-True]
+    | E       AssertionError: the tick stashed False from a scene whose state is 'to_robot'
+    | E       assert False is (1 > 0)
+    | E        +  where False = <brain.social.moment.MomentTask object at 0xfa40c98e7440>._in_conversation
+    | E        +    where <brain.social.moment.MomentTask object at 0xfa40c98e7440> = <tests.rules.test_rearm_sequence.Rig object at 0xfa40feb966f0>.task
+    restored: bytes match the snapshot and `git diff brain/src/brain/social/moment.py` is unchanged (dirty, 3095 diff bytes)
+
+=== perform_site: the decision performer drops the reading at the door, so rungs 0 to 3 animate the facing channels during a reply
+--- baseline: 2 test(s) on the unmodified tree
+    baseline green (tokenizers: 4 declared, 4 resolved, 0 skipped by name on this box)
+--- reverse-applied: exit 1, 2 anchored FAILED line(s)
+    FAILED tests/rules/test_social_facing_caller.py::test_EVERY_PRODUCTION_INITIATE_CALLER_PASSES_IN_CONVERSATION
+    FAILED tests/rules/test_social_facing_caller.py::test_PERFORM_PASSES_IT_AT_THE_RUNG_0_TO_3_SITE_WITHOUT_A_TICK
+    | E       AssertionError: these production `.initiate(` callers pass no `in_conversation`, so an act they start animates the head during his reply: [('brain/src/brain/social/perform.py', 114, ['beeps', 'rung', 'speaking', 'valence', 'who', 'why'])]. All callers seen: [('brain/src/brain/social/l4.py', 564, ['in_conversation', 'rung', 'valence', 'who', 'why']), ('brain/src/brain/social/perform.py', 114, ['beeps', 'rung', 'speaking', 'valence', 'who', 'why'])]
+    | E       assert [('brain/src/...who', 'why'])] == []
+    | E         
+    | E         Left contains one more item: ('brain/src/brain/social/perform.py', 114, ['beeps', 'rung', 'speaking', 'valence', 'who', 'why'])
+    | E         Use -v to get more diff
+    restored: bytes match the snapshot and `git diff brain/src/brain/social/perform.py` is unchanged (dirty, 4693 diff bytes)
+
+=== l4_site: the INSTEAD route's lower-rung act drops it, so a reply that answers with a smaller act still moves the head
+--- baseline: 2 test(s) on the unmodified tree
+    baseline green (tokenizers: 4 declared, 4 resolved, 0 skipped by name on this box)
+--- reverse-applied: exit 1, 2 anchored FAILED line(s)
+    FAILED tests/rules/test_social_facing_caller.py::test_EVERY_PRODUCTION_INITIATE_CALLER_PASSES_IN_CONVERSATION
+    FAILED tests/rules/test_social_facing_caller.py::test_THE_INSTEAD_ROUTE_FORWARDS_IT_TOO
+    | E       AssertionError: these production `.initiate(` callers pass no `in_conversation`, so an act they start animates the head during his reply: [('brain/src/brain/social/l4.py', 564, ['rung', 'valence', 'who', 'why'])]. All callers seen: [('brain/src/brain/social/l4.py', 564, ['rung', 'valence', 'who', 'why']), ('brain/src/brain/social/perform.py', 114, ['beeps', 'in_conversation', 'rung', 'speaking', 'valence', 'who', 'why'])]
+    | E       assert [('brain/src/...who', 'why'])] == []
+    | E         
+    | E         Left contains one more item: ('brain/src/brain/social/l4.py', 564, ['rung', 'valence', 'who', 'why'])
+    | E         Use -v to get more diff
+    restored: bytes match the snapshot and `git diff brain/src/brain/social/l4.py` is unchanged (dirty, 1741 diff bytes)
+
+=== heartbeat: the document is never rewritten, so an idle room reads as `stale` or leaves no document at all -- twelve minutes of it on 2026-10-09 with 0 ERROR at either end
+--- baseline: 2 test(s) on the unmodified tree
+    baseline green (tokenizers: 4 declared, 4 resolved, 0 skipped by name on this box)
+--- reverse-applied: exit 1, 2 anchored FAILED line(s)
+    FAILED tests/rules/test_rearm_sequence.py::test_STAGE_8_THE_HEARTBEAT_KEEPS_THE_FEED_FRESH_WITHOUT_PUSHING_A_FRAME
+    FAILED tests/rules/test_rearm_sequence.py::test_STAGE_8_THREE_MISSED_HEARTBEATS_STILL_READ_FRESH
+    | E       AssertionError: the feed read 'stale' after 3.0 s of heartbeats: this is 149 item 2's whole claim, and without it an idle room reads as perception having stopped
+    | E       assert 'stale' == 'relaying'
+    | E         
+    | E         - relaying
+    | E         + stale
+    restored: bytes match the snapshot and `git diff perception/src/perception/gaze.py` is unchanged (clean)
+
+worst exit 0

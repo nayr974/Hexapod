@@ -1613,6 +1613,20 @@ class MomentTask:
         self.held = 0
         self.dropped: dict[str, int] = {}
         self._clock = clock
+        #: TASK 164: the last tick's "a conversation is in progress" reading, for
+        #: `_perform` -- which runs AFTER `tick` returns (`_run` awaits each
+        #: decision) and so cannot see the local. Stashed rather than put on the
+        #: decision dict for two reasons: the act happens at `_perform`, so the
+        #: honest question is whether a conversation is in progress AT THE ACT and
+        #: not what was true when the gate decided; and a new key on a gate
+        #: decision is a key on a declared row surface (`rows_act` already read
+        #: one that never existed and put `""` on 2,274 rows). The precedent is
+        #: `_best_who`/`_best_f` six hundred lines down, stashed for the same
+        #: reason: a reading taken only where it is used cannot show the path that
+        #: did not use it. FALSE until the first tick, which is the permissive
+        #: default 156(b) argues for -- a process that has never read the scene
+        #: animates in full.
+        self._in_conversation = False
         self._loop: Any = None
         self.queue: Any = None
         self.notified = 0
@@ -1789,6 +1803,14 @@ class MomentTask:
         #: side of animating, never on the side of flattening.
         in_conversation = (
             str(conversation.get("state") or "") in rows.CONVERSATION_ACTIVE_STATES)
+        #: TASK 164: STASHED FOR `_perform`, which is the only animating path on
+        #: this robot. Until 164 this reading reached `Answerer.answer` alone --
+        #: and `answer` gets no `episode_s`, so `rung_for` can never give it an
+        #: emotion-bearing rung and in a conversation the hold above has already
+        #: made the policy `follow`, where that arm declines outright. So the one
+        #: wired consumer could never animate and `facing: false` was never sent
+        #: by anything (results 152 section 1.2, measured through this tick).
+        self._in_conversation = in_conversation
         openings: list[tuple[int, dict[str, Any]]] = []
         answered: set[str] = set()
         if self._answerer is not None:
@@ -2231,6 +2253,11 @@ class MomentTask:
             #: of 2,274 on gx10-1's store). `bid.initiate` has always read the same
             #: attribute for rungs 0 to 3, which is why those rows were right.
             openness=self._moment.openness,
+            #: TASK 164. The read is the LAST TICK'S, taken microseconds ago by
+            #: `_run`'s own await, and it is the freshest reading that exists:
+            #: the scene row is only re-read on the next tick, so there is no
+            #: newer answer to prefer.
+            in_conversation=self._in_conversation,
             now=self._moment._wall())
 
     def _speech_enabled(self) -> bool:

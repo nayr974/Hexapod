@@ -354,8 +354,16 @@ class _Answerer:
     def __init__(self, acts=True):
         self.acts, self.calls = acts, []
 
-    def initiate(self, *, rung, who, why, valence=0.0, beeps=True, speaking=False):
-        self.calls.append({"rung": rung, "who": who, "why": why})
+    def initiate(self, *, rung, who, why, valence=0.0, beeps=True,
+                 speaking=False, in_conversation=False):
+        #: TASK 164 added `in_conversation` at this call site. A double that did
+        #: not mirror it would raise TypeError INSIDE the caller's own
+        #: `except Exception`, and the arm would read `act_failed` rather than
+        #: a crash -- the scheduler-double fault of task 136 D2, where nine
+        #: registrations went into an except and the count came out wrong. It is
+        #: RECORDED, not merely accepted, so the threading is assertable here.
+        self.calls.append({"rung": rung, "who": who, "why": why,
+                           "in_conversation": in_conversation})
         return {"rung": rung} if self.acts else None
 
 
@@ -427,7 +435,11 @@ def test_a_LOWER_RUNG_ROUTES_TO_BID_and_the_act_carries_that_rung(store):
     engine = _SubmitEngine(store, "INSTEAD: 2")
     out = run(l4.words(engine, store, **words_kwargs(store, answerer=answerer)))
     assert out["reason"] == "instead" and out["rung"] == 2
-    assert answerer.calls == [{"rung": 2, "who": "id:Ryan", "why": "agenda"}]
+    #: TASK 164: `in_conversation` is on the recorded call now, and this arm
+    #: passes none, so it reads the permissive default -- the full animation,
+    #: which is 156(b)'s own argument (`bid.py:299-302`) and not an oversight.
+    assert answerer.calls == [{"rung": 2, "who": "id:Ryan", "why": "agenda",
+                               "in_conversation": False}]
 
 
 def test_a_LOWER_RUNG_THE_ACT_DECLINES_is_recorded_as_declined(store):

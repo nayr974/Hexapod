@@ -66,8 +66,16 @@ class _Answerer:
     def __init__(self, acts=True):
         self.acts, self.calls = acts, []
 
-    def initiate(self, *, rung, who, why, valence=0.0, beeps=True, speaking=False):
-        self.calls.append({"rung": rung, "who": who, "why": why})
+    def initiate(self, *, rung, who, why, valence=0.0, beeps=True,
+                 speaking=False, in_conversation=False):
+        #: TASK 164 added `in_conversation` at this call site. A double that did
+        #: not mirror it would raise TypeError INSIDE the caller's own
+        #: `except Exception`, and the arm would read `act_failed` rather than
+        #: a crash -- the scheduler-double fault of task 136 D2, where nine
+        #: registrations went into an except and the count came out wrong. It is
+        #: RECORDED, not merely accepted, so the threading is assertable here.
+        self.calls.append({"rung": rung, "who": who, "why": why,
+                           "in_conversation": in_conversation})
         return {"event": social_rows.ACT, "rung": rung, "who": who} if self.acts else None
 
 

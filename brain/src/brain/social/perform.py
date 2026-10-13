@@ -60,6 +60,7 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
                   opening: str | None = None, valence: float = 0.0,
                   beeps: bool = True, speaking: bool = False,
                   decider: Any = None, openness: str = "",
+                  in_conversation: bool = False,
                   now: float | None = None,
                   wall: float | None = None) -> dict[str, Any]:
     """Perform one gate decision. Returns what happened; never raises.
@@ -68,6 +69,20 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
     reason is returned as the gate wrote it: this function has no opinion about the
     economics and a second opinion would be a second decider, which is what the knob
     exists to prevent one of.
+
+    **TASK 164: `in_conversation` IS WHY THIS FUNCTION IS THE PLACE TO THREAD IT.**
+    This is the ONE funnel for every initiated act: rungs 0 to 3 reach
+    `bid.initiate` from here directly, and rungs 4 and 5 reach it through
+    `_words` -> `l4.words`. Both of those were the two production `.initiate(`
+    callers that passed nothing, so one keyword here reaches both and there is no
+    third site to keep in step. It travels onward and is never re-derived: a
+    second reader of `conversation.state` would be the two-spellings fault, and
+    `MomentTask.tick` is the only site that computes it (`moment.py:1790`).
+
+    THE DEFAULT STAYS `False`, i.e. the full animation, for 156(b)'s own reason
+    (`bid.py:299-302`): a missing reading must not quietly suppress an animation
+    Ryan asked to keep. What 164 adds is a CALLER, not a different default -- the
+    fault was never the polarity.
     """
     at = time.time() if now is None else float(now)
     if not decision.get("act"):
@@ -87,6 +102,7 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
                             rest_factor=rest_factor, hold=hold, tts_ok=tts_ok,
                             session_id=session_id, opening=opening, valence=valence,
                             decider=decider, openness=openness,
+                            in_conversation=in_conversation,
                             at=at, wall=wall)
 
     #: RUNGS 0 TO 3 ARE `bid`'s, unchanged. It composed them, it writes their row, and
@@ -97,7 +113,8 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
     try:
         row = answerer.initiate(rung=rung, who=who,
                                why=str(decision.get("why") or "gate"),
-                               valence=valence, beeps=beeps, speaking=speaking)
+                               valence=valence, beeps=beeps, speaking=speaking,
+                               in_conversation=in_conversation)
     except Exception:  # noqa: BLE001 - a failed act is a reason, not a crash
         log.warning("perform: the act at rung %s raised", rung, exc_info=True)
         return {"performed": False, "reason": "act_failed", "rung": rung}
@@ -109,7 +126,8 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                  store: Any, engine: Any, answerer: Any, speech_enabled: bool,
                  rest_factor: float, hold: Any, tts_ok: Any, session_id: str,
                  opening: str | None, valence: float, decider: Any,
-                 openness: str, at: float, wall: float | None) -> dict[str, Any]:
+                 openness: str, at: float, wall: float | None,
+                 in_conversation: bool = False) -> dict[str, Any]:
     """Rungs 4 and 5: the words job, then the act row from what it reports.
 
     **THE KNOB IS CHECKED HERE AND THE REFUSAL IS RECORDED**, because a decision the
@@ -163,7 +181,8 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                           valence=valence,
                           session_id=session_id, who=who,
                           agenda_id=str(decision.get("agenda_id") or ""),
-                          why=str(decision.get("why") or "gate"), now=at)
+                          why=str(decision.get("why") or "gate"),
+                          in_conversation=in_conversation, now=at)
     #: `delivered` IS THE RUN'S OWN OUTCOME, not the submission's: `l4.words` reports
     #: `reason=""` only when the reply was words, and `stay_silent`, `instead`,
     #: `capped` or one of E2's five refusals otherwise. An act row that read

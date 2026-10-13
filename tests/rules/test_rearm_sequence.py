@@ -111,11 +111,26 @@ class Rig:
     """
 
     def __init__(self, store, tmp_path, *, gaze_policy_env: str,
-                 social_moment_env: str, clock: Clock | None = None) -> None:
+                 social_moment_env: str, social_answer_env: str | None = None,
+                 clock: Clock | None = None) -> None:
         self.clock = clock or Clock()
         self.store = store
         #: THROUGH THE APP'S PARSERS, from the env STRINGS a restart would carry.
         self.social_moment_on = _on(social_moment_env)
+        #: **A THIRD KNOB, BECAUSE `app.py` BUILDS THE ANSWERER UNDER ITS OWN.**
+        #: My first version of this rig built the `Answerer` under
+        #: `BRAIN_SOCIAL_MOMENT` alone and its docstring claimed the
+        #: construction was `app.py:2437-2446`'s "line for line", which it was
+        #: not: `app.py:2438-2441` builds it only `if cfg.social_answer`, and
+        #: `MomentTask` takes `answerer=None` happily ("the other way round is
+        #: meaningful -- a moment that holds openness and focus and initiates,
+        #: without answering"). Every assertion in results 152 is true of the
+        #: LIVE configuration -- gx10-1 read `BRAIN_SOCIAL_ANSWER=1` off the
+        #: brain's child at 19:3xZ -- so nothing there was wrong; the gap was
+        #: that the rig could not express the other case at all. Defaults to
+        #: the moment's own value so every existing call site is unchanged.
+        self.social_answer_on = _on(
+            social_moment_env if social_answer_env is None else social_answer_env)
         self.gaze_policy_on = _flag(gaze_policy_env, False)
         self.rows: list[tuple] = []
 
@@ -135,9 +150,12 @@ class Rig:
         self.feed = scene_mod.SceneFeed()
         self.scene_task = scene_mod.SceneTask(store, self.feed, clock=self.clock)
 
-        #: `app.py:2437-2446`, in order, and only when the knob is on -- which
+        #: `app.py:2436-2446`, in order, and only when the knob is on -- which
         #: is the point: with it off there is no task, and `/health.social`
         #: reads `enabled: false` with a reason rather than zeroed counters.
+        #: The ANSWERER sits under its own knob inside this block, exactly as
+        #: `app.py:2438-2441` has it; see `social_answer_on` above for the
+        #: correction that put it there.
         self.moment = None
         self.answerer = None
         self.gate = None
@@ -145,9 +163,10 @@ class Rig:
         if self.social_moment_on:
             self.moment = moment_mod.Moment(store, relay=self.relay,
                                             clock=self.clock)
-            self.answerer = Answerer(store, self.moment, hub=self.hub,
-                                     relay=self.relay, session_id=SESSION,
-                                     clock=self.clock)
+            if self.social_answer_on:
+                self.answerer = Answerer(store, self.moment, hub=self.hub,
+                                         relay=self.relay, session_id=SESSION,
+                                         clock=self.clock)
             self.gate = moment_mod.Gate(store, self.moment)
             self.task = moment_mod.MomentTask(store, self.moment,
                                               answerer=self.answerer,
@@ -745,37 +764,34 @@ def _initiate_call_keywords(path: str) -> list[tuple[int, list[str]]]:
     return found
 
 
-def test_STAGE_2_THE_TWO_SITES_THAT_CAN_ANIMATE_NEVER_PASS_IN_CONVERSATION():
-    """**AND THE OTHER ROUTE IS UNWIRED TOO, WHICH IS THE SHARPER HALF.**
+def test_STAGE_2_THE_TWO_SITES_THAT_CAN_ANIMATE_NOW_PASS_IN_CONVERSATION():
+    """**WIRED BY TASK 164, AND THIS PIN IS NOW THE POSITIVE.**
 
-    `_emotion` is reached from `_send` at rungs 1, 2 and 3, and the two
-    production callers that can ask for those rungs are `perform.py:98` and
-    `l4.py:558` -- both calling `initiate`, whose `in_conversation` DEFAULTS
-    False (`bid.py:357`), so both get `facing=not False`, i.e. the full 49 deg
-    `curious` sway, while the robot is answering him.
+    When 152 drove this stage, `_emotion` was reachable only from `initiate`,
+    and the two production callers that can ask for an emotion-bearing rung --
+    `perform.py` (the decision performer) and `l4.py` (the INSTEAD route) --
+    passed no `in_conversation` and took the permissive default, so
+    `facing: false` was never sent by anything. That was results 152 section
+    1.2, and the pin here asserted the ABSENCE so it would red the day somebody
+    wired it. Task 164 wired it, this test went red as designed, and it is
+    replaced by the assertion that both sites pass it. The walk over every
+    production caller lives in
+    `tests/rules/test_social_facing_caller.py`, which is 164's file; what stays
+    here is the 152 stage's own claim, now in its true form.
 
-    Neither default is wrong on its own: `bid.py:299-302` argues the permissive
-    default deliberately ("a missing reading must not quietly suppress an
-    animation Ryan has asked to keep"), and that is right. What is missing is a
-    CALLER. This is the shape CLAUDE.md names twice -- "a knob declared and
-    read is not a knob consulted", and `Gate.decide` having no production
-    caller -- found the same way, by reading for a caller instead of inferring
-    the wiring from the field's existence.
-
-    The positive control is in the same assertion: `moment.py`'s `answer` call
-    DOES carry `in_conversation`, so a pin reading "no site passes it" cannot
-    be a blind grep over the wrong attribute.
+    The control is unchanged and still earns its place: `moment.py`'s `answer`
+    call passes it too, so a matcher that found nothing cannot pass this.
     """
     for path in ("brain/src/brain/social/perform.py",
                  "brain/src/brain/social/l4.py"):
         calls = _initiate_call_keywords(path)
         assert calls, f"{path}: no `.initiate(` call found at all (moved?)"
         for lineno, keywords in calls:
-            assert "in_conversation" not in keywords, (
-                f"{path}:{lineno} now passes in_conversation={keywords} -- "
-                f"156(b)'s brain half has a caller. Drive the facing flag "
-                f"through THAT path and re-read results 152 section 3")
-    #: THE CONTROL: the one site that does pass it, read the same way.
+            assert "in_conversation" in keywords, (
+                f"{path}:{lineno} passes {keywords} -- 164's wiring is gone from "
+                f"this site and the robot animates its facing channels during "
+                f"his replies again (results 152 section 1.2 for the symptom)")
+    #: THE CONTROL: the site that already passed it before 164.
     answers = []
     tree = ast.parse((REPO / "brain/src/brain/social/moment.py").read_text())
     for node in ast.walk(tree):
@@ -1295,3 +1311,51 @@ def test_ITEM_4_THE_ORIENT_REFLEX_HAS_NO_KNOB_OF_ITS_OWN():
     assert "BRAIN_ORIENT" not in config, (
         "app.py now names a BRAIN_ORIENT knob -- the window can arm the gaze "
         "policy with orient off, and item 4's answer in results 152 is stale")
+
+
+def test_THE_ANSWERER_SITS_UNDER_ITS_OWN_KNOB_AS_APP_PY_HAS_IT(store, tmp_path):
+    """**THE RIG'S OWN FIDELITY, and it is a correction of this file.**
+
+    `app.py:2438-2441` builds the `Answerer` only `if cfg.social_answer`, inside
+    the `if cfg.social_moment:` block, and `MomentTask` takes `answerer=None`
+    happily -- its own comment says why that combination is meaningful: "a
+    moment that holds openness and focus and initiates, without answering".
+    This rig built it under the moment knob alone while claiming `app.py`'s
+    construction line for line, so it could not express the live robot's other
+    configuration at all. Found when gx10-1 read `BRAIN_SOCIAL_ANSWER=1` off the
+    brain's CHILD (the pid holding 3 fds on the store, not the `uv run`
+    wrapper) at 19:3xZ, which is the configuration every other test in this
+    file runs under -- so nothing asserted here was wrong, and the gap was the
+    case nobody could reach.
+
+    Driven both ways, because a default that selects a code path is a fixture
+    and not a default (task 84 B: twenty test files exercised a pipeline the
+    robot had stopped running).
+    """
+    #: ANSWER OFF: the task exists, the moment renders, nothing answers.
+    rig = Rig(store, tmp_path, gaze_policy_env="1", social_moment_env="1",
+              social_answer_env="")
+    assert rig.task is not None and rig.moment is not None
+    assert rig.answerer is None, "the answerer was built with its knob off"
+    assert rig.task._answerer is None
+    _scene(rig, runs_in_flight=1)
+    _opening(rig)
+    _tick(rig)
+    named = rig.social_health()["moment"]
+    assert named["policy"] == "follow" and named["policy_who"] == "id:Ryan", (
+        f"the moment stopped holding the head when the ANSWER knob went off: "
+        f"{named}. The two knobs are independent and this is the combination "
+        f"app.py calls meaningful")
+    assert rig.task.answered == 0, (
+        f"answered={rig.task.answered} with no answerer built at all")
+    assert _emotion_frames(rig) == [] and _act_rows(rig) == []
+
+    #: ANSWER ON: the live configuration, and the one every other test uses.
+    live = Rig(Store.open(tmp_path / "answer-on.db"), tmp_path,
+               gaze_policy_env="1", social_moment_env="1", social_answer_env="1")
+    assert live.answerer is not None and live.task._answerer is not None
+    #: AND THE DEFAULT IS THE MOMENT'S OWN VALUE, so every call site in this
+    #: file that names two knobs still builds what it did before the fix.
+    both = Rig(Store.open(tmp_path / "default.db"), tmp_path,
+               gaze_policy_env="1", social_moment_env="1")
+    assert both.social_answer_on is True and both.answerer is not None

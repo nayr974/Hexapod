@@ -494,6 +494,7 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                 hold: Any = None, tts_ok: Any = None, answerer: Any = None,
                 session_id: str = "reachy", who: str | None = None,
                 agenda_id: str = "", why: str = "", valence: float = 0.0,
+                in_conversation: bool = False,
                 now: float | None = None) -> dict[str, Any]:
     """One remark, or the reason there was none. ONE Tier A call. Never raises.
 
@@ -555,8 +556,14 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
         #: IS, and `compose` is the first.
         acted = None
         if answerer is not None:
+            #: TASK 164: the INSTEAD route's act is an act, so it carries the
+            #: same reading as `perform`'s own. Threaded from `perform` and
+            #: never re-derived here: `l4` has no scene row and a second
+            #: reader of `conversation.state` would be the two-spellings
+            #: fault this one keyword exists to avoid.
             acted = answerer.initiate(rung=rung, who=who, why=why or "l4_instead",
-                                      valence=valence)
+                                      valence=valence,
+                                      in_conversation=in_conversation)
         return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
                        reason="instead" if acted else "instead_declined",
                        rung=rung, run_id=run_id, who=who, call_ms=call_ms)

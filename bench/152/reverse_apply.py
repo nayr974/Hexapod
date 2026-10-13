@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
-"""TASK 152: reverse-apply each fix the sequence exercises, ALONE, and record
-the red.
+"""TASKS 152 AND 164: reverse-apply each fix, ALONE, and record the red.
+
+**ONE HARNESS, TWO TASKS, DELIBERATELY NOT COPIED.** 164's arms were added to
+this table rather than to a `bench/164/reverse_apply.py`, because an instrument
+duplicated per task is how `box_census.sh` came to carry a blind matcher and a
+missing gate in two places at once (CLAUDE.md, 2026-10-03). The arms say which
+task they belong to; the machinery is one copy with one set of guards.
 
 **WHY REVERSE-APPLY AND NOT A MUTANT.** CLAUDE.md, 2026-10-03: "A FIX'S TEST
 REPRODUCES THE DEFECT ON THE PRE-FIX CODE, not only kills a mutant of the fix"
@@ -19,10 +24,18 @@ THE HARNESS'S OWN RULES, every one of them paid for in this repo:
     validates bytecode on source mtime in WHOLE SECONDS plus size, so a
     same-length edit inside one second runs the previous compile -- a false
     hole, or stale bytecode that reds the next baseline (task 112 C.6).
-  * THE FILE IS RESTORED IN A `finally` AND THEN DIFFED AGAINST GIT. A harness
-    that restores from its own snapshot can un-write work landed since
-    (task 112 C.3), so the check is `git diff --quiet` on the path, not "we
-    wrote the bytes back".
+  * THE FILE IS RESTORED IN A `finally` AND THEN CHECKED TWO WAYS: its bytes
+    equal the snapshot, AND `git diff` on that path is byte-identical to what it
+    was before the arm. A harness that restores from its own snapshot can
+    un-write work landed since (task 112 C.3), so "we wrote the bytes back" is
+    not enough on its own.
+    **THE FIRST VERSION ASSERTED `git diff --quiet` AND WAS WRONG ABOUT ITS
+    REFERENCE**, which 164's arms found immediately: 152's three files were
+    committed, so clean-against-HEAD was the same thing as restored; 164's three
+    were uncommitted work, so `git diff` is non-empty before the arm and after
+    it, and all three arms reported "THE FILE DID NOT COME BACK CLEAN" on a tree
+    that was perfectly restored. A post-condition has to name the state it is
+    comparing to, not the state it expects the world to be in.
   * THE VERDICT IS READ FROM ANCHORED `^FAILED ` LINES, never a summary parsed
     from a guessed position (task 112 B.4).
 """
@@ -64,6 +77,52 @@ ARMS: dict[str, dict[str, object]] = {
         "symptom": ("the act's curious animation keeps the two facing channels "
                     "and pulls the head 48.70 deg off his face during a reply"),
     },
+    #: ---------------------------------------------------------- task 164
+    "moment_stash": {
+        "path": "brain/src/brain/social/moment.py",
+        "old": "        self._in_conversation = in_conversation",
+        "new": ("        self._in_conversation = False"
+                "  # REVERSE-APPLIED: pre-164, the tick tells nobody"),
+        "tests": [
+            "tests/rules/test_social_facing_caller.py::test_THE_TICK_READS_IT_AND_PERFORM_SENDS_IT",
+        ],
+        "symptom": ("the tick computes the reading and stashes nothing, so every "
+                    "act animates in full -- the pre-164 robot exactly"),
+    },
+    "perform_site": {
+        "path": "brain/src/brain/social/perform.py",
+        #: The rung 0-3 site. The anchor spans two lines because
+        #: `in_conversation=in_conversation` appears THREE times in this file
+        #: (the `_words` call, this call, and the `l4.words` call) and a
+        #: one-line anchor would patch whichever came first -- the
+        #: four-identical-anchors fault of task 134, which is why the harness
+        #: asserts the count is 1 before it writes.
+        "old": """                               valence=valence, beeps=beeps, speaking=speaking,
+                               in_conversation=in_conversation)""",
+        "new": """                               valence=valence, beeps=beeps, speaking=speaking)
+                               # REVERSE-APPLIED: pre-164 (perform.py:98)""",
+        "tests": [
+            "tests/rules/test_social_facing_caller.py::test_EVERY_PRODUCTION_INITIATE_CALLER_PASSES_IN_CONVERSATION",
+            "tests/rules/test_social_facing_caller.py::test_PERFORM_PASSES_IT_AT_THE_RUNG_0_TO_3_SITE_WITHOUT_A_TICK",
+        ],
+        "symptom": ("the decision performer drops the reading at the door, so "
+                    "rungs 0 to 3 animate the facing channels during a reply"),
+    },
+    "l4_site": {
+        "path": "brain/src/brain/social/l4.py",
+        "old": """            acted = answerer.initiate(rung=rung, who=who, why=why or "l4_instead",
+                                      valence=valence,
+                                      in_conversation=in_conversation)""",
+        "new": """            acted = answerer.initiate(rung=rung, who=who, why=why or "l4_instead",
+                                      valence=valence)""",
+        "tests": [
+            "tests/rules/test_social_facing_caller.py::test_EVERY_PRODUCTION_INITIATE_CALLER_PASSES_IN_CONVERSATION",
+            "tests/rules/test_social_facing_caller.py::test_THE_INSTEAD_ROUTE_FORWARDS_IT_TOO",
+        ],
+        "symptom": ("the INSTEAD route's lower-rung act drops it, so a reply "
+                    "that answers with a smaller act still moves the head"),
+    },
+    #: ---------------------------------------------------------- task 152
     "heartbeat": {
         "path": "perception/src/perception/gaze.py",
         #: `GazeDocument.heartbeat`'s one write. The anchor is unique in the
@@ -111,6 +170,9 @@ def arm(name: str) -> int:
     print(f"    baseline green ({base.stdout.strip().splitlines()[-1]})")
 
     source = path.read_text()
+    #: The REFERENCE for the post-condition: whatever `git diff` says now,
+    #: clean or dirty, is what it must say afterwards.
+    diff_before = run(["git", "diff", "--", str(spec["path"])]).stdout
     old, new = str(spec["old"]), str(spec["new"])
     count = source.count(old)
     if count != 1:
@@ -154,13 +216,21 @@ def arm(name: str) -> int:
         import os
         os.utime(path, (stamp, stamp))
 
-    clean = run(["git", "diff", "--quiet", "--", str(spec["path"])])
-    if clean.returncode != 0:
-        print(f"{name}: THE FILE DID NOT COME BACK CLEAN -- `git diff` is "
-              f"non-empty on {spec['path']}; restore it by hand before anything "
+    if path.read_text() != source:
+        print(f"{name}: THE FILE'S BYTES DID NOT COME BACK -- {spec['path']} "
+              f"differs from the snapshot; restore it by hand before anything "
               f"else runs")
         return 2
-    print(f"    restored, `git diff --quiet {spec['path']}` clean")
+    diff_after = run(["git", "diff", "--", str(spec["path"])]).stdout
+    if diff_after != diff_before:
+        print(f"{name}: `git diff` ON {spec['path']} CHANGED ACROSS THE ARM "
+              f"({len(diff_before)} -> {len(diff_after)} bytes); the bytes match "
+              f"the snapshot, so something else moved underneath -- read it "
+              f"before anything else runs")
+        return 2
+    state = "clean" if not diff_before else f"dirty, {len(diff_before)} diff bytes"
+    print(f"    restored: bytes match the snapshot and `git diff "
+          f"{spec['path']}` is unchanged ({state})")
     return 0
 
 
