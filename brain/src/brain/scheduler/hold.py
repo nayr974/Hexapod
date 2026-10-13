@@ -37,6 +37,21 @@ asked at a job's fire, so the expiry is a comparison rather than a timer. That
 matters: a hold that leaked -- a socket that died between `audio.start` and
 `audio.end`, a run whose terminal frame never reached the observer -- would
 stop the appraiser for the life of the process. `HOLD_MAX_S` bounds it.
+
+**The hold knows WHICH RUN it is held for** (`run_id`, 2026-10-13). It did not
+until a social turn killed itself with it: `social/submit.py` sends its remark
+at `AMBIENT_PRIORITY` on tier a *by design*, so that a voice turn of Ryan's can
+cancel it before its first token -- and with
+`BRAIN_DECODE_PACING=first_clause_hold` a remark longer than its first clause
+needs a SECOND request, which `ModelGateway._check_ambient_hold` then held
+against the hold the run's own first token had just taken. 16 of 16 social runs
+that sent a continuation died of `AmbientHeld`; 0 of 26 single-request runs
+did. The hold exists to protect the audio and the continuation IS that audio,
+so `gateway.py` exempts the holder's own burst -- which it can only ask if the
+hold says whose it is. `None` is "nobody", and `None` never matches a request:
+a taker that supplies no run id holds everything, including a request whose own
+`run_id` tag is missing. The exemption is the SPEECH HOLD's only; the ambient
+registry (`_register_ambient`) is untouched, so the remark stays abortable.
 """
 
 from __future__ import annotations
@@ -93,10 +108,27 @@ class SpeechHold:
         self.enabled = bool(enabled)
         self.since: float | None = None
         self.reason: str = ""
+        #: WHOSE SPEECH THIS HOLD IS FOR, or `None` for "nobody said".
+        #:
+        #: Set by `hold()` from the taker's own `run_id` and cleared by
+        #: `release()`, so it is never a stale id outliving the hold that
+        #: carried it. `None` is the only value a taker that does not supply one
+        #: leaves behind, and `is_held_for()` NEVER matches it -- not even
+        #: against another `None` -- so a second taker anywhere inherits
+        #: hold-everything rather than a blanket exemption.
+        self.run_id: str | None = None
         #: Fires of an ambient job this hold stopped, process-lifetime.
         self.held_count: int = 0
         #: Jobs held, by name, so `/health` says which consumer yielded.
         self.held_by: dict[str, int] = {}
+        #: 2026-10-13: calls let through because they are the HOLDER'S OWN
+        #: continuation -- the burst of the very run whose first token took
+        #: this hold (`ModelGateway._check_ambient_hold`). A fail-open path
+        #: writes a row or moves a counter a census can read; this is that
+        #: counter, and the day the exemption misfires it is not an absence.
+        #: `/health.mind.hold.self_exempt` and `.self_exempt_by`.
+        self.self_exempt: int = 0
+        self.self_exempt_by: dict[str, int] = {}
         #: Task 14 Part F.6, the yield rule's second half: calls that were
         #: already in flight when a voice turn was admitted and were
         #: **aborted** rather than waited for. A hold stops the next call;
@@ -137,12 +169,18 @@ class SpeechHold:
         if max_s is not None:
             self.max_s = float(max_s)
 
-    def hold(self, reason: str = "speaking") -> bool:
+    def hold(self, reason: str = "speaking", *, run_id: str | None = None) -> bool:
         """Take the hold. Idempotent: the first token of a reply wins.
 
         Re-holding does not restart `since`, so a reply whose audio arrives in
         several bursts is one hold with one duration, and the expiry is
         measured from the first streamed token as 6.1 says.
+
+        `run_id` is WHOSE speech this is, and the first taker owns it for the
+        same reason it owns `since`: a re-hold returns False above and changes
+        nothing, so a later run cannot steal the owner from the reply already
+        speaking. Omitted, the owner is `None` and nothing is ever exempt from
+        this hold (see `run_id` and `is_held_for`).
         """
         if not self.enabled:
             return False
@@ -150,6 +188,7 @@ class SpeechHold:
             return False
         self.since = self.now()
         self.reason = reason
+        self.run_id = str(run_id) if isinstance(run_id, str) and run_id else None
         self.holds += 1
         log.info("yield: ambient jobs held (%s)", reason)
         return True
@@ -161,6 +200,9 @@ class SpeechHold:
         duration = max(0.0, self.now() - self.since)
         self.since = None
         self.reason = ""
+        #: With the hold goes its owner. A stale id would outlive the hold it
+        #: was taken for and exempt a run that holds nothing.
+        self.run_id = None
         self.releases += 1
         self.last_release = why
         self.last_hold_s = round(duration, 3)
@@ -201,6 +243,34 @@ class SpeechHold:
             return False
         return True
 
+    def is_held_for(self, run_id: Any) -> bool:
+        """Is this hold the one `run_id`'s own first token took? FAILS CLOSED.
+
+        The only question `ModelGateway._check_ambient_hold` asks of the owner,
+        and the one place the `None` rule is written:
+
+        * a hold with NO owner matches NOTHING -- a taker that supplies no run
+          id inherits hold-everything, so a second taker added anywhere cannot
+          become an accidental blanket exemption;
+        * `None` does not match `None`. Two absences are not an identity, and
+          the day both halves go missing the request is held, which is the
+          direction that costs an appraisal rather than Ryan's reply;
+        * a non-string or empty id on either side is an absent id, never a
+          match. `in`/`is not None` would be the wrong test here: the owner is
+          an opaque id, and the only empty value it can take IS absence.
+
+        Asked of the hold rather than read off it so that the rule has one
+        reader and one writer; the gateway adds the *burst* half (an ambient
+        call a holding run happens to make under the same id is not its
+        continuation), and this adds the *owner* half.
+        """
+        owner = self.run_id
+        if not isinstance(owner, str) or not owner:
+            return False
+        if not isinstance(run_id, str) or not run_id:
+            return False
+        return run_id == owner
+
     def on_release(self, callback: Any) -> bool:
         """Run `callback(why)` once, the next time this hold releases.
 
@@ -237,6 +307,19 @@ class SpeechHold:
         self.held_count += 1
         self.held_by[name] = self.held_by.get(name, 0) + 1
 
+    def note_self_exempt(self, name: str) -> None:
+        """One call of `name` was let through as the HOLDER'S OWN continuation.
+
+        `note_held`'s mirror, and deliberately a separate counter rather than a
+        `held_by` entry with a different spelling: `held_by` means "work this
+        hold stopped" and a fire this hold *allowed* under the same name would
+        be an instrument whose meaning changed under its own name. Counted at
+        the gateway, after `held()` has already said yes, so it is exactly the
+        population that would have raised `AmbientHeld` before 2026-10-13.
+        """
+        self.self_exempt += 1
+        self.self_exempt_by[name] = self.self_exempt_by.get(name, 0) + 1
+
     def note_aborted(self, name: str) -> None:
         """One in-flight call of `name` was aborted for a voice turn.
 
@@ -269,6 +352,13 @@ class SpeechHold:
             "reason": self.reason,
             "held_count": self.held_count,
             "held_by": dict(self.held_by),
+            #: 2026-10-13: whose speech this is, and the continuations let
+            #: through because they were that run's own. A nested block of
+            #: `/health.mind.hold`, so no `HEALTH_WRITES` entry: that surface
+            #: is asserted equal to `Brain.health()`'s TOP-LEVEL keys.
+            "run_id": self.run_id,
+            "self_exempt": self.self_exempt,
+            "self_exempt_by": dict(self.self_exempt_by),
             "aborted": self.aborted,
             "aborted_by": dict(self.aborted_by),
             "holds": self.holds,

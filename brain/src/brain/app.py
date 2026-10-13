@@ -101,6 +101,7 @@ from .context.warm_loop import PREFIX_WARM_PERIOD_S, PeriodicWarm
 from .gateway_voice import VoiceConfig
 from .gateway_voice import protocol as voice_protocol
 from .gateway_voice.anchors import ANCHORS as VOICE_ANCHORS
+from .gateway_voice.driven import on_speech_unverified
 from .gateway_voice.ingest import INGEST
 from .gateway_voice.playback import PLAYBACK as VOICE_PLAYBACK
 from .gateway_voice.vadratio import VAD_TURNS
@@ -2575,8 +2576,16 @@ class Brain:
         voice = getattr(self.config, "voice", None)
         return tts_answering(getattr(voice, "tts_url", None))
 
-    def _on_speech(self, active: bool, reason: str) -> None:
+    def _on_speech(self, active: bool, reason: str, run_id: str | None = None) -> None:
         """Task 14 Part D: the robot started or stopped speaking.
+
+        `run_id` is 2026-10-13's and is WHOSE speech this is: it becomes the
+        hold's owner, so `ModelGateway._check_ambient_hold` can let that run's
+        own continuation through rather than killing the reply the hold exists
+        to protect (`scheduler/hold.py`'s module docstring has the fault). It
+        is defaulted rather than required because this is the only in-tree
+        implementor of the callback a *test* might double with two arguments;
+        `driven.py` always passes three.
 
         `REWRITE-PLAN.md` 6.1: "the scheduler holds the appraiser, gist and
         enrichment from the first streamed token until the last audio chunk is
@@ -2592,11 +2601,11 @@ class Brain:
         try:
             if self.scheduler is not None:
                 if active:
-                    self.scheduler.hold(reason)
+                    self.scheduler.hold(reason, run_id=run_id)
                 else:
                     self.scheduler.release(reason)
             elif self.mind is not None:
-                self.mind.hold(active, reason)
+                self.mind.hold(active, reason, run_id=run_id)
         except Exception:  # noqa: BLE001 - a yield valve never breaks a reply
             log.exception("yield: could not %s the hold", "set" if active else "clear")
         # TASK 39 PART G: the acknowledgement chirp's `reply_was_audible`.
@@ -5480,6 +5489,20 @@ class Brain:
                     if (self.config.voice and self.config.voice.enabled)
                     else None
                 ),
+                # 2026-10-13: `on_speech` callbacks ACCEPTED WITHOUT a verified
+                # signature (`gateway_voice/driven.py:_accept_on_speech`). The
+                # arity check refuses a callback that cannot take
+                # `(active, reason, run_id)` at the wire, because one that
+                # cannot raises into `_speech`'s `except Exception` and the 6.1
+                # speech hold is then never taken at all -- measured. An
+                # UNINSPECTABLE callable is accepted instead of refused, since
+                # refusing a working callback would be a new outage, and that
+                # fail-open path is counted here rather than left invisible.
+                # `{}` is the ordinary state and means every callback wired in
+                # this process had its signature read. A NESTED key, so no
+                # `HEALTH_WRITES` entry: that surface is asserted equal to this
+                # method's TOP-LEVEL keys.
+                "on_speech_unverified": on_speech_unverified(),
                 # TASK 44: is the emotion anchor carrying traffic? `taken` is
                 # tags the speaking socket will date against its own audio;
                 # `unclaimed` is tags that went out at once, which is correct

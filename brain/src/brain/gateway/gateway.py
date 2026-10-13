@@ -144,6 +144,77 @@ def _is_turn_path(req: Any) -> bool:
     return str(tags.get("kind") or "") in TURN_PATH_KINDS
 
 
+#: **The holder's own continuation** (2026-10-13). The tag `engine.py`'s
+#: `_burst_request` already stamps on every continuation of a run, and the
+#: second half of the exemption `_is_holder_continuation` asks for.
+#:
+#: The owner half alone -- `hold.run_id == tags["run_id"]` -- would exempt ANY
+#: ambient call a holding run happens to make under the same id: a `mind.intent`
+#: or a classify issued mid-run would slip the hold in silence, which is a new
+#: hole with no test pointing at it. This tag names the continuation
+#: specifically rather than the run generally, and it is tested for PRESENCE
+#: (`in`), never truthiness: `str(run.bursts + 1)` is never empty today, and a
+#: burst numbered `0` tomorrow must not read as absent.
+#:
+#: **THE RIDE SURFACE IS A CLOSED SET OF ONE.** `grep -rn '"burst"'` over
+#: `brain/ mind/ perception/ body/ tools/` returns exactly one stamper,
+#: `turn/engine.py:_burst_request`. To ride this exemption a caller must both
+#: stamp `burst` AND already know the id of the run currently holding the
+#: speech hold, and today only `_burst_request` can do either. The three other
+#: places that put a `run_id` TAG on a gateway request -- `engine.py`'s
+#: `_request_for` (a run's FIRST request) and `turn/enrolment_wake.py`'s two
+#: calls -- carry no `burst` tag and are therefore never exempt.
+#:
+#: A THIRD condition, `consumer == "turn"`, was offered and DELIBERATELY NOT
+#: TAKEN (gx10-1's call, 2026-10-13; NOT Ryan's -- he ruled only
+#: that the bug be fixed rather than worked around, and this narrowing is a
+#: worker's engineering choice, recorded here as one). It would narrow the surface further, and
+#: it would make the exemption lapse IN SILENCE the day a burst path tags a
+#: different consumer -- putting the 03:35 fault back with nothing pointing at
+#: it. A guard that stops guarding without saying so is worse than a slightly
+#: wider surface, and this one is already one stamper wide.
+BURST_TAG = "burst"
+RUN_ID_TAG = "run_id"
+
+
+def _is_holder_continuation(hold: Any, req: Any) -> bool:
+    """Is this request the speaking run's OWN continuation? FAILS CLOSED.
+
+    The whole of 2026-10-13's fix on this side. `social/submit.py` sends a
+    remark at `AMBIENT_PRIORITY` on tier a deliberately, so that a voice turn of
+    Ryan's can cancel it before its first token; with
+    `BRAIN_DECODE_PACING=first_clause_hold` a remark longer than its first
+    clause needs a second request, and the run's own first delta has by then
+    taken the speech hold. Before this, that continuation raised `AmbientHeld`
+    and killed the run that was already speaking -- 16 of 16 social runs that
+    sent one, against 0 of 26 that did not. The hold exists to protect the
+    audio; the continuation IS that audio.
+
+    TWO conditions, and neither is sufficient:
+
+    * `hold.is_held_for(tags["run_id"])` -- the hold is the one THIS run's own
+      first token took. The `None` rule lives in `SpeechHold.is_held_for`: no
+      owner matches nothing, and `None` does not match `None`.
+    * `BURST_TAG` is present -- this is a continuation and not merely some
+      ambient call the holding run also made.
+
+    Anything unreadable is NOT exempt. A hold double without `is_held_for`, a
+    valve that raises, absent tags: every one of those leaves the request held,
+    which is the direction that costs an appraisal rather than Ryan's reply.
+    """
+    tags = getattr(req, "tags", None) or {}
+    if not isinstance(tags, Mapping) or BURST_TAG not in tags:
+        return False
+    asks = getattr(hold, "is_held_for", None)
+    if not callable(asks):
+        return False
+    try:
+        return bool(asks(tags.get(RUN_ID_TAG)))
+    except Exception:  # noqa: BLE001 - an unreadable owner is not an exemption
+        log.warning("yield: the hold's owner could not be read", exc_info=True)
+        return False
+
+
 def _now_iso() -> str:
     return datetime.now(UTC).isoformat(timespec="milliseconds")
 
@@ -611,10 +682,24 @@ class ModelGateway:
 
         Three properties this shape has and a registry does not:
 
-        * **The turn path cannot be held.** A turn is `priority=0` by
-          construction (`RunEngine.priority`, `deep_think`, the camera tool,
-          recall and the prefix warm are all 0), so the branch is not taken
-          for anything a person is waiting on.
+        * **The turn path is exempt BY TAG, not by its priority.** Until
+          2026-10-05 this bullet read "a turn is `priority=0` by construction
+          (`RunEngine.priority`, `deep_think`, the camera tool, recall and the
+          prefix warm are all 0), so the branch is not taken for anything a
+          person is waiting on" -- and on 2026-10-05 `social/submit.py:206`
+          made that false for exactly one producer, which nothing tested. A
+          social remark sets `Turn.wire_priority = AMBIENT_PRIORITY` ON
+          PURPOSE: the ambient registry keys on `tier == "a"` and
+          `priority >= AMBIENT_PRIORITY`, so that priority IS what lets a voice
+          turn of Ryan's cancel the remark before its first token, and a
+          remark at 0 would be a remark the robot could not stop talking over
+          him. So: what is exempt is the turn's own PATH
+          (`HOLD_EXEMPT_TAG`/`TURN_PATH_KINDS`, `_is_turn_path`), one producer
+          legitimately sends turns at ambient priority and IS held, and the
+          holder's own continuation is exempt by OWNER + BURST
+          (`_is_holder_continuation`, 2026-10-13) because the hold protects
+          the audio and the continuation is that audio. Priority 0 remains
+          true of every other turn, and is no longer load-bearing here.
         * **Tier B is held too, since task 18's 2026-09-07 ruling** -- it was
           exempt as a tier until then. The audit
           (`docs/results/18-mind-slice-2.md`) measured `mind.intent` at
@@ -648,6 +733,13 @@ class ModelGateway:
                 self._swallowed(SWALLOWED_SITE_AMBIENT_HOLD, exc)
             return
         consumer = str((req.tags or {}).get("consumer") or "ambient")
+        # 2026-10-13: the holder's own continuation. Asked AFTER `held()` has
+        # said yes, so the counter below is exactly the population that used to
+        # raise `AmbientHeld` -- and does not move when nothing was held.
+        if _is_holder_continuation(hold, req):
+            with contextlib.suppress(Exception):
+                hold.note_self_exempt(f"gateway:{consumer}")
+            return
         reason = str(getattr(hold, "reason", "") or "the robot is speaking")
         with contextlib.suppress(Exception):
             hold.note_held(f"gateway:{consumer}")

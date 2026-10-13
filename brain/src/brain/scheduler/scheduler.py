@@ -174,9 +174,16 @@ class Scheduler:
         """
         self._ambient.update(n for n in names if n)
 
-    def hold(self, reason: str = "speaking") -> bool:
-        """Hold the ambient jobs. The voice gateway's first-token signal."""
-        return self.speech_hold.hold(reason)
+    def hold(self, reason: str = "speaking", *, run_id: str | None = None) -> bool:
+        """Hold the ambient jobs. The voice gateway's first-token signal.
+
+        `run_id` is whose speech it is, passed straight through: the hold needs
+        it to tell its own run's continuation from a new ambient call
+        (`hold.py`'s `is_held_for`). Keyword-only and defaulted, so nothing
+        that held without naming a run has to change -- and such a hold owns
+        nothing and exempts nothing.
+        """
+        return self.speech_hold.hold(reason, run_id=run_id)
 
     def release(self, why: str = "") -> float | None:
         """Resume them. The voice gateway's last-audio-chunk signal."""

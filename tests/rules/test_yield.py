@@ -269,8 +269,14 @@ def observer(hold: SpeechHold) -> RunObserver:
     pump makes (`driven.py:_run`).
     """
 
-    def on_speech(active: bool, reason: str) -> None:
-        hold.hold(reason) if active else hold.release(reason)
+    def on_speech(active: bool, reason: str, run_id: str | None = None) -> None:
+        #: THREE ARGUMENTS, the real contract since 2026-10-13 (`driven.py`'s
+        #: module docstring): the observer passes whose speech it is so the hold
+        #: knows which run it is held for. Mirrored from `brain/app.py
+        #: :_on_speech`, not invented here -- a double missing the third
+        #: argument raises `TypeError` into `_speech`'s swallow and the hold is
+        #: never taken at all, which is a passing test measuring nothing.
+        hold.hold(reason, run_id=run_id) if active else hold.release(reason)
 
     return RunObserver(hub=None, session_id="reachy", on_speech=on_speech)
 
@@ -382,13 +388,209 @@ async def test_closing_the_last_voice_socket_releases_the_hold():
 async def test_the_callback_never_breaks_a_reply():
     """A yield valve that raises must not take the speech path down with it."""
 
-    def boom(active: bool, reason: str) -> None:
+    def boom(active: bool, reason: str, run_id: str | None = None) -> None:
         raise RuntimeError("nope")
 
     obs = RunObserver(hub=None, session_id="reachy", on_speech=boom)
     await obs.on_frame(ack())
     await obs.on_frame(delta("Hello"))
     assert obs.speaking is True
+
+
+# ==========================================================================
+# 3b. THE `on_speech` ARITY, CHECKED AT THE WIRE (2026-10-13)
+# ==========================================================================
+#
+# `_speech` calls `on_speech(active, reason, run_id)` inside `except
+# Exception`, the handler that is there so a yield valve never breaks a reply.
+# A callback of the wrong arity raises `TypeError` into exactly that handler,
+# so the one error that says "the yield rule is not wired" is eaten by the code
+# written to keep the yield rule from costing a reply.
+#
+# MEASURED BEFORE THE CHECK EXISTED, with a real `RunObserver` and a real
+# `SpeechHold` and nothing mocked: a 2-arg callback was accepted at
+# construction without complaint, the first delta set `observer.speaking` True,
+# and the hold stayed at `holds == 0` / `held() is False`. The robot speaks and
+# every ambient consumer runs straight through it, with one ERROR log line as
+# the only trace. That is strictly worse than the fault this night's work fixed
+# -- it removes the rule rather than inverting it.
+#
+# So the arity is checked WHERE THE CALLBACK IS WIRED and a bad one is refused
+# there, at build time, where `Restart=on-failure` and the unit's step line
+# both show it. An UNINSPECTABLE callable is ACCEPTED with a warning and a
+# count instead: refusing a working callback would be a new outage in place of
+# a prevented one, and an accepted-but-unverified callback has to be countable.
+
+
+def two_arg_on_speech(active: bool, reason: str) -> None:
+    """The future implementor this guard exists for. Task 14 Part D's old
+    signature, which was correct until 2026-10-13 and is now an outage."""
+    raise AssertionError("never reached: the wire refuses this callback")
+
+
+async def test_a_two_argument_on_speech_is_refused_at_the_wire_not_at_a_reply():
+    """THE GUARD, at both binding sites, with the refusal named in the message.
+
+    `RunObservers` is the object `gateway_voice/server.py:add_voice` builds from
+    the callback `brain/app.py` hands it, at BUILD time -- so refusing here is
+    refusing at process start.
+    """
+    from brain.gateway_voice.driven import RunObservers
+
+    for build in (
+        lambda cb: RunObserver(hub=None, session_id="reachy", on_speech=cb),
+        lambda cb: RunObservers(hub=None, on_speech=cb),
+    ):
+        with pytest.raises(TypeError) as caught:
+            build(two_arg_on_speech)
+        said = str(caught.value)
+        assert "cannot take the 3 positional arguments" in said
+        assert "NEVER TAKEN" in said, "the message says what the cost would be"
+        # And the working signature is accepted by the same two call sites.
+        assert build(lambda a, r, i: None) is not None
+
+    # A non-callable is refused too, rather than failing at the first token.
+    with pytest.raises(TypeError, match="must be callable or None"):
+        RunObserver(hub=None, session_id="reachy", on_speech="not a callback")
+    # `None` is a supported wiring: no callback, no yield rule, no complaint.
+    assert RunObserver(hub=None, session_id="reachy", on_speech=None).on_speech is None
+
+
+async def test_the_refusal_fires_at_the_real_wire_mount_voice():
+    """AND THROUGH THE ACTUAL WIRE, not only the class it builds.
+
+    `brain/app.py:_mount_voice` calls `mount_voice(..., on_speech=self._on_speech)`
+    at BUILD time, before the ASGI lifespan. So this is what a 2-arg implementor
+    would do to the process: refuse to start, where `Restart=on-failure` and the
+    unit's step line both show it -- instead of serving replies with the 6.1
+    yield rule silently absent. Mounted the way `test_tts_trace.py` mounts it,
+    engines stubbed, nothing listening.
+    """
+    from brain.gateway_voice import StubSttEngine, StubTtsEngine, VoiceConfig, mount_voice
+    from fastapi import FastAPI
+
+    def wire(cb, app=None):
+        mount_voice(
+            app or FastAPI(),
+            config=VoiceConfig(),
+            stt_engine=StubSttEngine(),
+            tts_engine=StubTtsEngine(),
+            hub=SimpleNamespace(),  # a hub is what makes observers get built
+            vad_factory=lambda: None,
+            on_speech=cb,
+        )
+
+    with pytest.raises(TypeError) as caught:
+        wire(two_arg_on_speech)
+    assert "RunObservers: on_speech" in str(caught.value)
+    assert "cannot take the 3 positional arguments" in str(caught.value)
+
+    # The real one mounts without complaint, on a fresh app.
+    app = FastAPI()
+    wire(lambda active, reason, run_id: None, app)
+    assert app.state.voice_observers is not None
+
+
+async def test_a_star_args_callback_is_accepted():
+    """The check asks whether the callable can TAKE three positional arguments,
+    not whether it spells them -- `*args` and a four-parameter callback with a
+    default both can, and both are wired without complaint."""
+    assert RunObserver(hub=None, session_id="r",
+                       on_speech=lambda *a: None).on_speech is not None
+    assert RunObserver(hub=None, session_id="r",
+                       on_speech=lambda a, r, i, extra=0: None).on_speech is not None
+
+
+async def test_an_uninspectable_callback_is_accepted_with_a_warning_and_a_count(caplog):
+    """THE FAIL-OPEN THIS GUARD KEEPS, counted rather than invisible.
+
+    `inspect.signature` does not work on everything. Such a callable is accepted
+    -- refusing a working callback would be a new outage in place of a prevented
+    one -- and that decision moves a counter a census can read, following
+    `SpeechHold.note_self_exempt`'s idiom one module over.
+    """
+    import inspect
+    import logging
+
+    from brain.gateway_voice import driven
+
+    #: TWO uninspectable callables, deliberately: a real builtin, and a double
+    #: that produces the condition by the documented mechanism. `map` is
+    #: genuinely uninspectable on CPython 3.12.14 and IS callable with three
+    #: arguments -- but that is an implementation detail, so it is ASSERTED
+    #: rather than assumed, and the day a Python makes it inspectable this line
+    #: says so instead of the test quietly measuring nothing. The double pins
+    #: the same behaviour on every version.
+    class Opaque:
+        __qualname__ = "Opaque"
+
+        @property
+        def __signature__(self):
+            raise ValueError("no signature found")
+
+        def __call__(self, *a):
+            return None
+
+    with pytest.raises(ValueError):
+        inspect.signature(map)
+    with pytest.raises(ValueError):
+        inspect.signature(Opaque())
+
+    for cb, key in ((map, "map"), (Opaque(), "Opaque")):
+        driven.ON_SPEECH_UNVERIFIED.clear()
+        caplog.clear()
+        with caplog.at_level(logging.WARNING, logger="brain.gateway_voice.driven"):
+            obs = RunObserver(hub=None, session_id="reachy", on_speech=cb)
+        assert obs.on_speech is cb, "accepted, not refused"
+        assert driven.ON_SPEECH_UNVERIFIED == {key: 1}
+        assert driven.on_speech_unverified() == {key: 1}
+        said = [r.getMessage() for r in caplog.records]
+        assert any("accepted UNVERIFIED" in m for m in said), said
+        assert any("the 6.1 yield rule stops" in m for m in said), said
+
+    # A second wiring of the same callable counts twice, and a VERIFIED one
+    # does not move it at all.
+    driven.ON_SPEECH_UNVERIFIED.clear()
+    RunObserver(hub=None, session_id="reachy", on_speech=map)
+    RunObserver(hub=None, session_id="reachy", on_speech=map)
+    RunObserver(hub=None, session_id="reachy", on_speech=lambda a, r, i: None)
+    assert driven.ON_SPEECH_UNVERIFIED == {"map": 2}
+    driven.ON_SPEECH_UNVERIFIED.clear()
+
+
+async def test_the_counter_is_a_copy_and_the_ordinary_state_is_empty():
+    """`{}` means every callback wired in this process had its signature read --
+    which is the reading a census needs, and is not the same as "not measured".
+    The accessor copies, so a `/health` reader cannot edit the counter."""
+    from brain.gateway_voice import driven
+
+    driven.ON_SPEECH_UNVERIFIED.clear()
+    assert driven.on_speech_unverified() == {}
+    got = driven.on_speech_unverified()
+    got["forged"] = 99
+    assert driven.ON_SPEECH_UNVERIFIED == {}
+
+
+async def test_the_swallow_the_wire_check_replaces_is_still_a_swallow():
+    """WHY THE CHECK IS AT THE WIRE, kept as a measurement rather than an
+    argument. This bypasses the wire deliberately -- assigning the attribute
+    after construction, which nothing in the tree does -- to show what reaches
+    a reply when a 2-arg callback gets past it: the robot speaks
+    (`observer.speaking` True) and the valve never shuts (`holds == 0`).
+    """
+    hold = SpeechHold(clock=Clock())
+    obs = RunObserver(hub=None, session_id="reachy", on_speech=lambda a, r, i: None)
+
+    def two_arg(active, reason):
+        hold.hold(reason) if active else hold.release(reason)
+
+    obs.on_speech = two_arg  # NOT a wire site: the guard is not on this path
+    await obs.on_frame(ack())
+    await obs.on_frame(delta("Hello"))
+
+    assert obs.speaking is True, "the robot is speaking"
+    assert hold.held() is False, "and the yield valve is OPEN -- the fail-open"
+    assert hold.holds == 0, "the hold was never taken, not even once"
 
 
 # ==========================================================================
@@ -714,6 +916,279 @@ async def test_the_turn_path_is_never_held_by_the_gateway():
                 tags={"consumer": "turn"})):
             pass
     assert hold.held_by == {}
+    await gw.aclose()
+
+
+# ==========================================================================
+# 5b-ii. THE HOLDER'S OWN CONTINUATION (2026-10-13)
+# ==========================================================================
+#
+# Ryan, 2026-10-13T03:35:08Z: "the robot went to speak but said nothing." A
+# social turn turned the head, played 2.4 s of ambient sound, put 99 characters
+# on the console and delivered ZERO speech samples. The stamps, 1 ms apart:
+#
+#   03:35:07,118  look_at sent to the body
+#   03:35:07,119  SPEECH HOLD TAKEN      "first token of re13198179440"
+#   03:35:08,202  the run's own continuation request arrives -> HELD
+#   03:35:08,204  run ERROR  AmbientHeld: ... (first token of re13198179440)
+#
+# The hold's reason named the very run it then killed. A SOCIAL RUN WAS KILLED
+# BY ITS OWN SPEECH HOLD: 16 of 16 social-sourced runs that sent a second
+# `turn_request` died of `AmbientHeld`, 0 of 26 single-request runs did, first
+# occurrence 2026-10-06T01:19:58Z. Deterministic, not a race.
+#
+# The chain: `social/submit.py:206` sets `wire_priority=AMBIENT_PRIORITY` ON
+# PURPOSE (that priority is what the ambient registry keys on, so a voice turn
+# of Ryan's can cancel the remark before its first token); `engine
+# ._wire_priority` applies it to EVERY request of the run including the
+# continuation from `_burst_request`; `_burst_request`'s tags carry no
+# `hold_exempt`, so `_is_turn_path` is False; and the run's own first delta had
+# already taken the hold at `gateway_voice/driven.py`. With
+# `BRAIN_DECODE_PACING=first_clause_hold` any remark longer than its first
+# clause needs that second request.
+#
+# The hold exists to protect the audio and the continuation IS that audio. A
+# rule that kills the thing it was built to protect is not a conservative
+# failure, it is an inverted one.
+#
+# THE TAGS BELOW ARE `engine.py:_burst_request`'s, spelled out literally rather
+# than imported from the engine: an expectation computed by the code under test
+# is not an expectation.
+
+SOCIAL_RUN = "re13198179440"
+
+
+def burst_request(run_id: str = SOCIAL_RUN, burst: str = "2", **over):
+    """`engine._burst_request`'s request, for a social run. Tier a, priority 1.
+
+    `consumer`/`run_id`/`session`/`burst` and NO `hold_exempt` -- the four tags
+    `_burst_request` stamps, in its own spelling. `wire_priority` is
+    `submit.py:206`'s, which is not changing and must not.
+    """
+    from brain.gateway import AMBIENT_PRIORITY, TurnRequest
+
+    tags = {"consumer": "turn", "run_id": run_id, "session": "reachy", "burst": burst}
+    tags.update(over.pop("tags", {}))
+    for key in [k for k, v in tags.items() if v is None]:
+        del tags[key]
+    return TurnRequest(
+        tier="a", priority=AMBIENT_PRIORITY, deadline_s=1.0,
+        messages=[{"role": "user", "content": "x"},
+                  {"role": "assistant", "content": "the first clause,"}],
+        continue_final_message=True, max_tokens=120, tags=tags, **over)
+
+
+async def drain(gw, req) -> str:
+    """Send `req` and say which door it went through: `held`, `out` or `exempt`.
+
+    `offline_config` points both tiers at a closed port, so a request that is
+    NOT held fails on the socket with `TierUnavailable` -- which is this file's
+    existing proof that a call left the process (`test_the_floor_classifiers_
+    tier_b_call_is_never_held_at_the_gateway`). Three outcomes, named, so the
+    assertion reads as the behaviour rather than as an exception type.
+    """
+    from brain.gateway import AmbientHeld, TierUnavailable
+
+    try:
+        async for _ in gw.stream_turn(req):
+            pass
+    except AmbientHeld:
+        return "held"
+    except TierUnavailable:
+        return "out"
+    return "out"
+
+
+async def test_a_social_runs_own_continuation_is_not_held_by_its_own_speech_hold():
+    """THE LIVE FAULT OF 2026-10-13, in one test.
+
+    A social-shaped run at tier a and `AMBIENT_PRIORITY`, whose first delta took
+    the hold, then its OWN continuation arriving while that hold is held. Before
+    the fix this raised `AmbientHeld` and the first-clause audio already
+    produced was cancelled before one sample played.
+    """
+    clock = Clock()
+    hold = SpeechHold(clock=clock)
+    gw = gateway_with_hold(hold)
+    # The run's own first delta, exactly as `driven.py` reports it.
+    assert hold.hold(f"first token of {SOCIAL_RUN}", run_id=SOCIAL_RUN) is True
+    assert hold.held() is True
+    assert hold.run_id == SOCIAL_RUN, "the hold knows whose speech it is"
+
+    went = await drain(gw, burst_request())
+
+    assert went == "out", (
+        "the run's own continuation was held by its own speech hold: the hold "
+        "exists to protect this audio and the continuation IS that audio "
+        f"(hold.reason={hold.reason!r}, hold.run_id={hold.run_id!r})")
+    assert hold.self_exempt == 1
+    assert hold.self_exempt_by == {"gateway:turn": 1}
+    assert hold.held_count == 0 and hold.held_by == {}, (
+        "and it was not counted as work the hold stopped")
+    await gw.aclose()
+
+
+async def test_the_exemption_does_not_touch_the_ambient_registry():
+    """ABORTABILITY SURVIVES, which is what made the one-line alternative wrong.
+
+    Setting `submit.py:206`'s `wire_priority` to 0 would have fixed the hold and
+    made the remark unabortable, so the robot talks over him. The exemption
+    bypasses the SPEECH HOLD only: the continuation is still a tier-a
+    priority-1 request, which is the pair `_register_ambient` keys on, so a
+    voice turn of Ryan's still cancels the remark exactly as designed.
+    """
+    from brain.gateway import AMBIENT_PRIORITY
+
+    hold = SpeechHold(clock=Clock())
+    gw = gateway_with_hold(hold)
+    hold.hold(f"first token of {SOCIAL_RUN}", run_id=SOCIAL_RUN)
+    req = burst_request()
+    assert req.tier == "a" and req.priority == AMBIENT_PRIORITY
+
+    handle = gw._register_ambient("stream_turn", req)
+
+    assert handle is not None, "the exempted continuation is still abortable"
+    assert gw.ambient_in_flight(tier="a") != []
+    gw._release_ambient(handle)
+    await gw.aclose()
+
+
+async def test_a_non_burst_ambient_call_from_the_holding_run_is_still_held():
+    """TIGHTENING 1: the exemption names the BURST, not the run.
+
+    `hold.run_id == tags["run_id"]` alone would exempt any ambient call a
+    holding run happens to make under the same id -- a `mind.intent`, a
+    classify -- and that is a new hole with no test pointing at it. The `burst`
+    tag is what makes the exemption the continuation's rather than the run's.
+    """
+    hold = SpeechHold(clock=Clock())
+    gw = gateway_with_hold(hold)
+    hold.hold(f"first token of {SOCIAL_RUN}", run_id=SOCIAL_RUN)
+
+    # Same run, same session, no `burst` tag: an ambient call, not an utterance.
+    went = await drain(gw, burst_request(burst=None, tags={"consumer": "mind.intent"}))
+
+    assert went == "held", "a holding run's other ambient work is not its audio"
+    assert hold.held_by == {"gateway:mind.intent": 1} and hold.held_count == 1
+    assert hold.self_exempt == 0 and hold.self_exempt_by == {}, (
+        "and the exemption counter does not move when nothing was exempted")
+    await gw.aclose()
+
+
+async def test_a_hold_with_no_owner_exempts_nothing_at_all():
+    """TIGHTENING 2: FAIL CLOSED on an absent owner.
+
+    Every taker of the hold that does not name a run leaves the owner `None`,
+    and `None` must never match a request -- not even another `None`. A second
+    taker added anywhere inherits hold-everything, never a blanket exemption.
+    """
+    hold = SpeechHold(clock=Clock())
+    gw = gateway_with_hold(hold)
+    # `app.py:_on_speech` with `run_id=None`, or any taker that names no run.
+    assert hold.hold("speaking") is True
+    assert hold.run_id is None
+
+    went = await drain(gw, burst_request())
+
+    assert went == "held", "an unowned hold holds the continuation it cannot claim"
+    assert hold.held_by == {"gateway:turn": 1} and hold.self_exempt == 0
+
+    # `None` against `None`, driven explicitly: two absences are not an identity.
+    assert hold.is_held_for(None) is False
+    assert hold.is_held_for("") is False
+    assert hold.is_held_for(SOCIAL_RUN) is False
+    # And a request whose own `run_id` tag is missing, against an OWNED hold.
+    hold.release("audio.end")
+    hold.hold(f"first token of {SOCIAL_RUN}", run_id=SOCIAL_RUN)
+    assert hold.is_held_for(None) is False
+    assert await drain(gw, burst_request(run_id=None)) == "held"
+    await gw.aclose()
+
+
+async def test_a_different_runs_continuation_is_still_held():
+    """The exemption is one run's, not every run's. A second social run's burst
+    arriving under the first run's audio is ambient work and yields."""
+    hold = SpeechHold(clock=Clock())
+    gw = gateway_with_hold(hold)
+    hold.hold(f"first token of {SOCIAL_RUN}", run_id=SOCIAL_RUN)
+
+    went = await drain(gw, burst_request(run_id="re99999999999"))
+
+    assert went == "held"
+    assert hold.held_by == {"gateway:turn": 1} and hold.self_exempt == 0
+    await gw.aclose()
+
+
+async def test_the_owner_does_not_outlive_the_hold_that_carried_it():
+    """A stale owner would exempt a run that holds nothing. `release` clears it,
+    and the first taker owns it: a re-hold cannot steal the owner from the reply
+    already speaking (`hold()` is idempotent and returns False)."""
+    hold = SpeechHold(clock=Clock())
+    hold.hold(f"first token of {SOCIAL_RUN}", run_id=SOCIAL_RUN)
+    assert hold.hold("first token of rLATER", run_id="rLATER") is False
+    assert hold.run_id == SOCIAL_RUN, "the first token of a reply wins"
+    hold.release("audio.end")
+    assert hold.run_id is None
+    assert hold.is_held_for(SOCIAL_RUN) is False
+    # A second hold with no owner does not inherit the first one's.
+    hold.hold("speaking")
+    assert hold.run_id is None and hold.is_held_for(SOCIAL_RUN) is False
+
+
+async def test_the_counter_does_not_move_when_nothing_was_held():
+    """The counter counts EXEMPTIONS, not continuations: it is asked after
+    `held()` has already said yes, so a burst sent with the valve open -- the
+    ordinary case all day -- moves nothing."""
+    hold = SpeechHold(clock=Clock())
+    gw = gateway_with_hold(hold)
+    assert hold.held() is False
+
+    went = await drain(gw, burst_request())
+
+    assert went == "out"
+    assert hold.self_exempt == 0 and hold.self_exempt_by == {}
+    assert hold.held_count == 0
+    await gw.aclose()
+
+
+async def test_an_owner_that_cannot_be_read_holds_rather_than_exempts(caplog):
+    """A GUARD THAT MUST BE SEEN, driven through the handler it sits under.
+
+    `_is_holder_continuation` reads the owner through the hold, and `ambient_hold`
+    is duck-typed (`Any`). A valve whose `is_held_for` raises, and a hold object
+    that has no `is_held_for` at all, must both leave the request HELD -- the
+    direction that costs an appraisal rather than Ryan's reply -- and the raising
+    one says so in the log rather than in an absence.
+    """
+    import logging
+
+    class Raises(SpeechHold):
+        def is_held_for(self, run_id):
+            raise RuntimeError("the owner is unreadable")
+
+    hold = Raises(clock=Clock())
+    gw = gateway_with_hold(hold)
+    hold.hold(f"first token of {SOCIAL_RUN}", run_id=SOCIAL_RUN)
+    with caplog.at_level(logging.WARNING, logger="brain.gateway"):
+        assert await drain(gw, burst_request()) == "held"
+    assert any("the hold's owner could not be read" in r.message for r in caplog.records)
+    assert hold.self_exempt == 0 and hold.held_by == {"gateway:turn": 1}
+
+    # And a valve that predates the owner entirely: no `is_held_for`, no
+    # exemption. `/health`'s hold is the real class, but `ambient_hold` is Any.
+    class Old:
+        reason = "speaking"
+        held_by: dict = {}
+
+        def held(self):
+            return True
+
+        def note_held(self, name):
+            self.held_by[name] = self.held_by.get(name, 0) + 1
+
+    gw.ambient_hold = Old()
+    assert await drain(gw, burst_request()) == "held"
+    assert gw.ambient_hold.held_by == {"gateway:turn": 1}
     await gw.aclose()
 
 

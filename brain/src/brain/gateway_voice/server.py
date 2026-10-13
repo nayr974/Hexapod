@@ -103,10 +103,14 @@ def mount_voice(
     writes its own `ledger` rows through it), so the gateway needs no second
     wiring and `brain/app.py` is unchanged. Pass it explicitly in a test.
 
-    `on_speech` is task 14 Part D's: `(active: bool, reason: str)`, called on
-    the first streamed token of a reply and again when its last audio chunk is
-    out, so `REWRITE-PLAN.md` 6.1's scheduler hold can be set and cleared.
-    Left unset, nothing about this module changes.
+    `on_speech` is task 14 Part D's, with 2026-10-13's third argument:
+    `(active: bool, reason: str, run_id: str | None)`, called on the first
+    streamed token of a reply and again when its last audio chunk is out, so
+    `REWRITE-PLAN.md` 6.1's scheduler hold can be set and cleared -- and so the
+    hold knows WHICH RUN it is held for, which is what lets that run's own
+    continuation through instead of killing the reply (`driven.py`'s module
+    docstring, `scheduler/hold.py`'s). Left unset, nothing about this module
+    changes; passed with two parameters, the hold is never taken at all.
     """
     if any(getattr(route, "path", None) == config.path for route in app.routes):
         return

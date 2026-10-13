@@ -372,15 +372,19 @@ class MindLoop:
         """What `/health.mind.hold` reports. The scheduler's valve, or ours."""
         return self._hold.health()
 
-    def hold(self, held: bool, reason: str = "") -> None:
+    def hold(self, held: bool, reason: str = "", *, run_id: str | None = None) -> None:
         """Part D's valve, from the voice gateway's two signals.
 
         `held=True` on the first streamed token of a spoken reply,
         `held=False` when the last audio chunk has been sent. Both are
         idempotent, so a reply whose audio arrives in bursts is one hold.
+
+        `run_id` is whose speech it is (2026-10-13), passed through so this
+        valve -- the fallback one, before the lifespan has built the
+        scheduler's -- can answer the same owner question as the scheduler's.
         """
         if held:
-            self._hold.hold(reason or "speaking")
+            self._hold.hold(reason or "speaking", run_id=run_id)
         else:
             self._hold.release(reason)
 

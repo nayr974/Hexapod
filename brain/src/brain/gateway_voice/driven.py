@@ -53,14 +53,40 @@ last is `audio.end`, which the speaking socket reports through `note_audio`.
 The observer is the one object that spans them, because it outlives the
 per-reply socket in both directions. Nothing about the wire protocol changes:
 `on_speech` is a callback the app hands in (`brain/app.py`), it is called with
-`(active, reason)` and its exceptions are swallowed, and with no callback this
-module behaves exactly as it did.
+`(active, reason, run_id)` and its exceptions are swallowed, and with no
+callback this module behaves exactly as it did.
+
+`run_id` is 2026-10-13's third argument and is WHOSE speech this is, so that
+`SpeechHold` knows which run it is held for and `ModelGateway` can let that
+run's own continuation through instead of killing it (`scheduler/hold.py`'s
+module docstring has the fault). It is `None` on every release -- a hold being
+let go has no owner to name -- and on any take that cannot name a run. THREE
+POSITIONAL ARGUMENTS IS THE CONTRACT, AND IT IS CHECKED WHERE THE CALLBACK IS
+WIRED (`_accept_on_speech`), not where it is called. The implementors are
+enumerated and closed at three (`brain/app.py:_on_speech` and two doubles in
+`tests/rules/test_yield.py`), and a two-argument one would raise `TypeError`
+inside `_speech`'s `except Exception` -- the handler that exists so a yield
+valve never breaks a reply, swallowing the one error that says the yield valve
+is not there. MEASURED on 2026-10-13 before the check was added: a 2-arg
+callback wired into a real `RunObserver` left `observer.speaking` True, the
+hold at `holds == 0` and `held()` False, with a single ERROR log line as the
+only trace. The robot speaks and the appraiser runs straight through it.
+
+So the signature is checked at the wire and a callback that cannot take three
+positional arguments is REFUSED THERE, loudly, at process start where
+`Restart=on-failure` and the unit's step line both show it -- rather than
+degrading a live robot's yield rule into nothing. An UNINSPECTABLE callable (a
+C function, an odd partial) is ACCEPTED with a warning and a count, never
+refused: refusing a working callback would be a new outage, and an
+accepted-but-unverified one must be countable rather than invisible
+(`ON_SPEECH_UNVERIFIED`, `/health.voice.on_speech_unverified`).
 """
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
+import inspect
 import logging
 from collections.abc import Callable
 from typing import Any, Protocol
@@ -70,7 +96,87 @@ from . import floor
 
 log = logging.getLogger(__name__)
 
-__all__ = ["RunObserver", "RunObservers", "SpeechSink"]
+__all__ = [
+    "ON_SPEECH_ARITY",
+    "ON_SPEECH_UNVERIFIED",
+    "RunObserver",
+    "RunObservers",
+    "SpeechSink",
+    "on_speech_unverified",
+]
+
+#: How many positional arguments an `on_speech` callback must take:
+#: `(active, reason, run_id)`. Spelled once, so the check and the probe below
+#: cannot drift from the call at `RunObserver._speech`.
+ON_SPEECH_ARITY = 3
+
+#: Callbacks ACCEPTED WITHOUT a verified signature, by name, process-lifetime.
+#:
+#: `inspect.signature` does not work on everything -- a C function, some
+#: `functools.partial` shapes, an object whose `__call__` is a builtin -- and an
+#: uninspectable callable is accepted rather than refused, because refusing a
+#: working callback would be a new outage in place of a prevented one. That
+#: decision is a fail-open path, so it moves a counter a census can read
+#: (`note_self_exempt`'s idiom, one module over): `/health.voice
+#: .on_speech_unverified`. Empty is the ordinary state and means every callback
+#: wired in this process had its signature checked. The key is the callable's
+#: `__qualname__` or its type's name -- ours, never anything of Ryan's.
+ON_SPEECH_UNVERIFIED: dict[str, int] = {}
+
+
+def on_speech_unverified() -> dict[str, int]:
+    """The counter, for `/health.voice`. A copy, so a reader cannot edit it."""
+    return dict(ON_SPEECH_UNVERIFIED)
+
+
+def _accept_on_speech(callback: Any, *, where: str) -> Any:
+    """Accept an `on_speech` callback, or REFUSE IT HERE. Raises `TypeError`.
+
+    THE GUARD THAT MUST BE SEEN, moved past the handler it guards. `_speech`
+    calls `on_speech(active, reason, run_id)` inside `except Exception`, which
+    is there so a yield valve never breaks a reply -- and which therefore eats
+    the `TypeError` from a callback of the wrong arity, leaving a robot that
+    speaks with the yield rule silently gone (module docstring; measured
+    2026-10-13). A startup `TypeError` is loud, costs no reply, and is the one
+    place this can be noticed.
+
+    `None` is accepted: no callback is a supported wiring and means this module
+    behaves as it did before task 14 Part D.
+
+    THE `try` COVERS THE INSPECTION ONLY. `signature()` failing means "this
+    callable cannot be read", which is accepted with a warning and a count;
+    `bind()` failing means "this callable cannot be called the way we call it",
+    which is the refusal. Collapsing the two would turn every uninspectable
+    callable into a startup crash.
+    """
+    if callback is None:
+        return None
+    if not callable(callback):
+        raise TypeError(
+            f"{where}: on_speech must be callable or None, "
+            f"not {type(callback).__name__}")
+    name = getattr(callback, "__qualname__", None) or type(callback).__name__
+    try:
+        sig = inspect.signature(callback)
+    except (TypeError, ValueError):  # uninspectable: ACCEPT, warn, count
+        ON_SPEECH_UNVERIFIED[name] = ON_SPEECH_UNVERIFIED.get(name, 0) + 1
+        log.warning(
+            "voice: %s: on_speech %s has no readable signature, accepted "
+            "UNVERIFIED -- it must take %d positional arguments "
+            "(active, reason, run_id) or the 6.1 yield rule stops",
+            where, name, ON_SPEECH_ARITY)
+        return callback
+    try:
+        sig.bind(*([None] * ON_SPEECH_ARITY))
+    except TypeError as exc:
+        raise TypeError(
+            f"{where}: on_speech {name}{sig} cannot take the "
+            f"{ON_SPEECH_ARITY} positional arguments it is called with "
+            f"(active, reason, run_id) -- a callback of the wrong arity raises "
+            f"into RunObserver._speech's except Exception and the speech hold "
+            f"is NEVER TAKEN, so this is refused at the wire instead ({exc})"
+        ) from exc
+    return callback
 
 
 class SpeechSink(Protocol):
@@ -95,14 +201,21 @@ class RunObserver:
     """
 
     def __init__(
-        self, hub: Any, session_id: str, on_speech: Callable[[bool, str], None] | None = None
+        self, hub: Any, session_id: str,
+        on_speech: Callable[[bool, str, str | None], None] | None = None,
     ) -> None:
         self.hub = hub
         self.session_id = session_id
-        #: Task 14 Part D: `(active, reason)`, called on the first streamed
-        #: token of a reply and again when its last audio chunk is out. None
-        #: on every path that does not want the 6.1 yield rule.
-        self.on_speech = on_speech
+        #: Task 14 Part D: `(active, reason, run_id)`, called on the first
+        #: streamed token of a reply and again when its last audio chunk is
+        #: out. None on every path that does not want the 6.1 yield rule.
+        #: The third argument is 2026-10-13's and is the module docstring's.
+        #:
+        #: ONE OF THE TWO PLACES THE ATTRIBUTE IS BOUND, and so one of the two
+        #: places the arity is checked. `RunObservers.acquire` passes its own
+        #: through here, so the registry's callback is checked twice and a
+        #: direct `RunObserver(...)` is checked once.
+        self.on_speech = _accept_on_speech(on_speech, where="RunObserver")
         #: True between those two calls. Not "is a run streaming": a run whose
         #: audio is still draining is still speaking, and a run that produced
         #: no text never was.
@@ -247,15 +360,20 @@ class RunObserver:
 
     # ------------------------------------------------- the 6.1 yield signals
 
-    def _speech(self, active: bool, why: str) -> None:
-        """Tell the app the robot started or stopped speaking. Never raises."""
+    def _speech(self, active: bool, why: str, run_id: str | None = None) -> None:
+        """Tell the app the robot started or stopped speaking. Never raises.
+
+        `run_id` is whose speech it is, and is passed on only to be the hold's
+        owner (module docstring). `None` on every release: a hold being let go
+        names no run, and `SpeechHold.release` clears the owner anyway.
+        """
         if active == self.speaking:
             return
         self.speaking = active
         if self.on_speech is None:
             return
         try:
-            self.on_speech(active, why)
+            self.on_speech(active, why, run_id)
         except Exception:  # noqa: BLE001 - a yield valve never breaks a reply
             log.exception("voice: the speech-hold callback failed (%s)", why)
 
@@ -295,7 +413,16 @@ class RunObserver:
         if hold:
             self.audio_open = bool(open_)
             if open_:
-                self._speech(True, why or "audio.start")
+                #: The owner is the REPLY'S run, the same `run_id or
+                #: self.run_id` the recorder below writes on -- not the
+                #: session's current run, which has already moved on when
+                #: reply *n* is still draining after *n+1* was acked. The hold
+                #: itself stays the session's (see above); only the name of
+                #: whose audio it protects is per reply, and the continuation
+                #: the gateway exempts is that reply's. `hold()` is idempotent
+                #: and the first token ordinarily gets here first, so this is
+                #: the owner only for a socket that attached late.
+                self._speech(True, why or "audio.start", run_id or self.run_id)
             else:
                 self._speech(False, why or "audio.end")
         # Task 20 Part A, and the ONE call site that task takes in this file.
@@ -342,7 +469,7 @@ class RunObserver:
             # it -- the first non-empty delta of a run on a session a voice
             # socket is open on, which is the only session this observer
             # exists for.
-            self._speech(True, f"first token of {run_id}")
+            self._speech(True, f"first token of {run_id}", str(run_id))
             self.text += text
             if self._sinks:
                 self.consumed = len(self.text)
@@ -569,12 +696,18 @@ class RunObservers:
     """
 
     def __init__(
-        self, hub: Any, on_speech: Callable[[bool, str], None] | None = None
+        self, hub: Any,
+        on_speech: Callable[[bool, str, str | None], None] | None = None,
     ) -> None:
         self.hub = hub
         #: Task 14 Part D: handed to every observer this registry makes, so
         #: the 6.1 hold is wired once at `mount_voice` rather than per socket.
-        self.on_speech = on_speech
+        #:
+        #: THE OTHER BINDING SITE, and the one the app's wire goes through:
+        #: `server.py:add_voice` builds exactly this object with the callback
+        #: `brain/app.py` hands it, at BUILD TIME, so a bad arity is a startup
+        #: failure and not a quiet reply with the yield rule missing.
+        self.on_speech = _accept_on_speech(on_speech, where="RunObservers")
         self._by_session: dict[str, RunObserver] = {}
 
     def acquire(self, session_id: str) -> RunObserver | None:
