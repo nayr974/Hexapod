@@ -1,0 +1,27 @@
+{
+ "hours_per_arm": 40,
+ "arms": [
+  "settled (no drives row, _restless_level -> 0.5 default)",
+  "restless (drives row at 1.0, through mind.drives.levels)"
+ ],
+ "gate_counters_differing": {},
+ "gate_blind_to_part_3": true,
+ "cadence_default_s": [
+  16.0,
+  40.0
+ ],
+ "cadence_restless_s": [
+  6.4,
+  16.0
+ ],
+ "render_default_period_s": [
+  16.0,
+  40.0
+ ],
+ "render_restless_period_s": [
+  6.4,
+  16.0
+ ],
+ "cadence_ratio": 2.5,
+ "bands_136": "unmoved; this arm reports none"
+}

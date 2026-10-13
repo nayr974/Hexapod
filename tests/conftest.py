@@ -399,6 +399,15 @@ NET_ALLOWLIST: dict[str, str] = {
         "loopback -- the file exists precisely because a protocol nobody has "
         "run against a foreign peer is an untested rule (CLAUDE.md). Six tests, "
         "not only the end-to-end one.",
+    "tests/rules/test_rearm_read.py":
+        "TASK 152 item 3: `tools/rearm_read.py` against a FAKE /health -- one "
+        "`http.server` on an ephemeral loopback port serving a `/health` "
+        "document, driven over real HTTP because the script is stdlib "
+        "`urllib` by design (it may not import `brain`, or it would measure "
+        "its own tree rather than the running process) and a fake fetched "
+        "through a monkeypatched opener would not exercise the one thing that "
+        "can fail in gx10-1's window: the request itself. The live brain is "
+        "never addressed; the store is a tmp_path database built by `Store`.",
     "tests/rules/test_camera_heal.py":
         "TASK 140: the camera freeze self-heal against a FAKE ROBOT -- one "
         "`http.server` on an ephemeral loopback port serving the shell's "

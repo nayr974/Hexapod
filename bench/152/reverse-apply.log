@@ -1,0 +1,38 @@
+# task 152 item 1: the three reverse-applies, each alone
+# gx10-2, 2026-10-13T18:49:41Z, tree ede416e5 + uncommitted 152 work
+# python: Python 3.12.14
+
+
+=== frame_who: a named Follow compares 'Ryan' against 'id:Ryan' and drops every frame while /health reads policy: follow (8,429 dropped, passed frozen at 22, 2026-10-09)
+--- baseline: 2 test(s) on the unmodified tree
+    baseline green (tokenizers: 4 declared, 4 resolved, 0 skipped by name on this box)
+--- reverse-applied: exit 1, 1 anchored FAILED line(s)
+    FAILED tests/rules/test_rearm_sequence.py::test_A_NAMED_FOLLOW_PASSES_THE_FRAMES_IT_IS_NAMED_FOR
+    | E       AssertionError: a named Follow dropped the frames it was named for: passed 0 -> 0, dropped 5 -- this is the 2026-10-05 fault, and `frame_who` is the fix
+    | E       assert 0 > 0
+    | E        +  where 0 = DriverCounts(passed=0, dropped=5, synthetic=0, checkins=0, changes=1, asleep=0, explore_goals=0).passed
+frame_who: 1 of 2 went red; the others do not depend on this fix
+    restored, `git diff --quiet brain/src/brain/body/gaze_policy.py` clean
+
+=== facing: the act's curious animation keeps the two facing channels and pulls the head 48.70 deg off his face during a reply
+--- baseline: 1 test(s) on the unmodified tree
+    baseline green (tokenizers: 4 declared, 4 resolved, 0 skipped by name on this box)
+--- reverse-applied: exit 1, 1 anchored FAILED line(s)
+    FAILED tests/rules/test_rearm_sequence.py::test_STAGE_2_WHEN_THE_FLAG_IS_PASSED_THE_REAL_BODY_GIVES_UP_THE_HEAD
+    | E       KeyError: 'facing'
+    restored, `git diff --quiet brain/src/brain/social/bid.py` clean
+
+=== heartbeat: the document is never rewritten, so an idle room reads as `stale` or leaves no document at all -- twelve minutes of it on 2026-10-09 with 0 ERROR at either end
+--- baseline: 2 test(s) on the unmodified tree
+    baseline green (tokenizers: 4 declared, 4 resolved, 0 skipped by name on this box)
+--- reverse-applied: exit 1, 2 anchored FAILED line(s)
+    FAILED tests/rules/test_rearm_sequence.py::test_STAGE_8_THE_HEARTBEAT_KEEPS_THE_FEED_FRESH_WITHOUT_PUSHING_A_FRAME
+    FAILED tests/rules/test_rearm_sequence.py::test_STAGE_8_THREE_MISSED_HEARTBEATS_STILL_READ_FRESH
+    | E       AssertionError: the feed read 'stale' after 3.0 s of heartbeats: this is 149 item 2's whole claim, and without it an idle room reads as perception having stopped
+    | E       assert 'stale' == 'relaying'
+    | E         
+    | E         - relaying
+    | E         + stale
+    restored, `git diff --quiet perception/src/perception/gaze.py` clean
+
+worst exit 0
