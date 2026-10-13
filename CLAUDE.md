@@ -2851,6 +2851,14 @@ other worker's box; a brief names the box it is for.
   resolved at the flush site against the mind's own store, which already holds the
   subject). A privacy ruling about a field names the constructor it read, and a
   docstring asserting 'never words' is checked against the line that stores them.
+- A UNIT TEST WRITTEN BESIDE A FIX AGREES WITH THE FIX; THE END-TO-END ARM IS THE
+  ONE THAT CAN DISAGREE: the agenda_ref fix's first cut restored the agenda id
+  alone at the flush and left D3 reading `unknown` for the subject and origin its
+  state is about, the defect wearing a fix's clothes; `resolve_refs`' own
+  round-trip test passed throughout because it asserted what that version did,
+  and the arm through `_initiate` read `assert '' == 'the dripping kitchen tap'`
+  and refused it (gx10-2, 2026-10-13, 12f18e7e). A fix's test drives the consumer
+  that motivated the fix, not the helper the fix added.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
