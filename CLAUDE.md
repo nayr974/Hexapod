@@ -2659,9 +2659,22 @@ other worker's box; a brief names the box it is for.
   and `render` and is written to no row, no `/health` key and no `describe()`;
   the roster it is computed over is `state.social.scene.people` (scene.py:811),
   the literal argument at moment.py:1628-1630, and not anything on
-  `/health.social.moment`, which carries 19 keys and no roster. An instrument
-  for a decision reads the decision's own INPUT ROW, never a reconstruction,
-  and a local that decides is stashed and published or it cannot be measured.
+  `/health.social.moment`, which carries no roster (A KEY COUNT IS NOT WRITTEN
+  INTO A RULE: the first version of this entry said '19 keys', two typed live
+  reads said 18, and gx10-2's 038a45ba makes it 20; a count on a surface under
+  development rots on its next commit and teaches a reader to check a number
+  instead of listing the keys; corrected 2026-10-13 on gx10-1's read). An
+  instrument for a decision reads the decision's own INPUT ROW, never a
+  reconstruction, and a local that decides is stashed and published or it
+  cannot be measured. And A KEY ADDED CONDITIONALLY COLLAPSES TWO CAUSES INTO
+  ONE BLANK: `gaze_policy.py:307-322` adds `who` to the relay's policy snapshot
+  only when non-None, so under Explore or Follow(None) the KEY vanishes rather
+  than reading null, and a 6-key list taken during an unkeyed policy was
+  reported twice as 'the surface carries no who' (gx10-1, 2026-10-13, its own
+  correction; live 7 keys with `who = 'id:Ryan'`); a reader's `.get()` cannot
+  tell 'no target' from 'not published', so a sampler publishes the value AND
+  whether the key was present, and a surface's key list is read under every
+  state that changes it before an absence is called a property.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
@@ -2898,7 +2911,7 @@ other worker's box; a brief names the box it is for.
   `RuntimeDirectoryPreserve=` anywhere in `deploy/`"), overwritten by a looser
   restatement (gx10-1, 2026-10-09, bb864d83; pinned by a test asserting the
   directory line present AND the Preserve string absent). And a TEST DOUBLE IS A
-  SECOND SPELLER: `GazeRelay.snapshot()` publishes 19 keys and none containing
+  SECOND SPELLER: `GazeRelay.snapshot()` publishes no key containing
   "yaw" at any level, verified at runtime, while a double supplied `yaw_deg` and
   the code reading it was green and inert.
 - `tools/four_gates.sh` EXITS 0 ON A RED RECEIPT (verified 2026-10-10: its last
