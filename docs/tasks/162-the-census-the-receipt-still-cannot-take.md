@@ -729,6 +729,73 @@ entry of 2026-10-13 as a crossing, self-reported: *"caught by the 'Creating
 virtual environment' line"* — i.e. **the tell was reading uv's own output, not
 looking at the tree**, because the tree cannot show it.
 
+### AND IT FIRED AGAIN THE SAME DAY, BY THE SANCTIONED ROUTE, ON THE AUTHOR
+
+**This item as first drafted was about `make lint` typed by a person. That is
+the weaker half. `tools/push_gate.sh` RUNS IT, on both of the routes a worker
+is told to use:**
+
+```
+push_gate.sh:156   make lint >/dev/null 2>&1 || { say "UNION LINT RED"; exit 7; }
+push_gate.sh:173   make lint >/dev/null 2>&1 || { say "UNION LINT RED"; exit 7; }
+```
+
+`:156` is the `--push-docs-union` route and `:173` is `--push-docs`. Both are a
+bare `make lint` with no `UV_PROJECT_ENVIRONMENT` and no `UV_NO_SYNC`, so **every
+docs push taken from a worktree on this box builds a venv inside it.**
+
+**MEASURED, on this author, hours before this paragraph was written.**
+`/home/ryan/Repos/hexapod-census/.venv`, **249 MB**, birth
+`2026-10-13 18:28:42.880Z` — **8 seconds before** `push_gate.sh
+--push-docs-union` reported `ON ORIGIN 11191c2a … at 2026-10-13T18:28:50Z`, and
+~35 s after the three 161 commits it was publishing. Found not by the author but
+by an agent working in that worktree on another task, which read the size and
+the birth time and reported it rather than assuming it was its own. The live
+venv's four `.pth` files were intact and none named the worktree, so nothing was
+repointed; the 249 MB was inert.
+
+**The engine was UP.** It returned at 18:23:53Z, 4 min 49 s earlier, so this was
+a 249 MB bulk write onto the engine's NVMe **while it served Ryan** — the
+page-cache eviction this repo's rules put under an announced outage.
+
+**AND THE ONE INSTRUMENT THAT WOULD HAVE ANNOUNCED IT IS DISCARDED BY THE GATE
+ITSELF.** The 14:59Z crossing was caught by uv's `Creating virtual
+environment` line. Both push-gate call sites are `>/dev/null 2>&1`. So on the
+sanctioned route that line goes to `/dev/null`, the tree cannot show the
+directory because it is gitignored, and the gate prints `union lint 0` — a
+clean verdict over a 249 MB write it just performed. **A gate that suppresses
+the only output that could have reported its own side effect is the
+empty-instrument fault inside the push gate.**
+
+Removed by the author at 2026-10-13 19:2xZ with the facts read in the same call
+as the `rm`, per the sweep rule: no process held any path under it as cwd, no
+open file descriptor anywhere under it (printed as `open-fd holders: 0`, a line
+that prints whatever the result), and the four `.pth` sha256 prefixes read
+identical before and after. **`Cached` moved by −848 kB and `MemAvailable` by
++440 kB, so the eviction cost had already been paid and the removal recovered
+essentially nothing** — stated rather than smoothed, because a removal is not a
+repair of the write.
+
+### WHAT THIS CHANGES ABOUT THE PROPOSAL
+
+1. **The guard cannot live only in the `lint` target.** A refusal reached only
+   when a person types `make lint` is not reached by `push_gate.sh`, which is
+   how the hazard actually fired. Either the Makefile refuses (so both callers
+   inherit it) **or** `push_gate.sh` exports both variables itself — and the
+   acceptance test drives **the push gate's own route**, not just the target.
+2. **The lint step stops discarding uv's output.** `>/dev/null 2>&1` is the
+   suppression that made this silent. The step keeps its exit check and either
+   tees the output or greps it for `Creating virtual environment` and refuses on
+   a match, which is a second, independent witness to the same fault — and
+   unlike the first it does not depend on anyone remembering two exports.
+3. **An arm asserts no `.venv` exists under the worktree after a docs push.**
+   Cheap, and it is the observation nobody made for four hours.
+
+This is the third time in one day that the same 249 MB has been written on this
+box, and the first two were both reported as crossings by the hand that made
+them. The difference here is that the route was the one the rules tell a worker
+to use.
+
 The live venv was NOT repointed that time, and the reason is worth carrying
 because it inverts the usual intuition: **the hazard did not land BECAUSE the
 guard was absent.** With `UV_PROJECT_ENVIRONMENT` set and `UV_NO_SYNC` unset,
