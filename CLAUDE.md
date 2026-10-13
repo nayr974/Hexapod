@@ -2793,6 +2793,29 @@ other worker's box; a brief names the box it is for.
   never read inside), with the linger-EXPIRED rung driven too, where `anon:` is
   the CORRECT answer; the brain-side follower and a redirected roster key are
   workarounds and out of scope by Ryan's word.
+- `clamped_ticks`, `clamped_moves` AND `cap_deg_per_s` ARE HEAD.YAW ONLY (`budget.py:207`,
+  'only head.yaw has one'; `last_reason` names head.yaw), not motion health and
+  not downstream of the antennas; quoted as general motion counters three times on
+  2026-10-13 before the antenna read (gx10-1). And the Pi daemon PUBLISHES NO
+  SERVO REGISTERS: `/api/motors/status` is `{"mode":"enabled"}` entire, per-joint
+  load, temperature, error bits, torque state, deadband, gain and compliance have
+  no GET route among its 98, `/api/state/full`'s `head_joints` and `passive_joints`
+  are present-but-null keys, and the body publishes commanded positions for the
+  head and body_yaw only (the antenna goal is INFERRED from the breath driver's
+  antisymmetry; adding the two antenna channels to `get_commanded_pose()` is a
+  named cheap item). A servo question on this robot is answered from the ENCODER
+  (present positions quantised at exactly radians(360/4096) prove a measurement,
+  not a command echo) against a control joint under the same driver: on
+  2026-10-13 the right antenna sat on one encoder tick for 189.8 of 419.9 s
+  (longest 28.2 s, 0.352 deg total range over 210 breathing cycles) while the
+  left swept 9.756 deg at exactly ANT_FREQUENCY 0.4998 Hz, every send
+  acknowledged, nine channel-config fields identical, no emotion applied; a
+  deadband is excluded in BOTH polarities (the only software tolerance is a 1e-3
+  rad dedup ANDed across all channels; the right's error reached 9.67 deg twice a
+  cycle for 210 cycles and never released), parked at the sway extreme where
+  commanded velocity is zero, which with 'a tap restores it' is stiction or the
+  servo, mechanical, Ryan's by hand. And the body's `gains.read_at` is read once
+  at startup and never again, a stale stamp on an otherwise live surface.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
