@@ -739,13 +739,17 @@ def test_the_entity_key_prefers_a_name_then_a_pid_then_a_track_id():
     """rules 5, "Room-model keying", the 2026-07-11 phantom-flap fix for "the
     7-rows-for-1-human / 8-enter flood"."""
     mgr = TrackManager()
-    run(mgr, [face(emb=A)], 1000.0)
+    now = 1000.0
+    run(mgr, [face(emb=A)], now)
     track = mgr.live()[0]
-    assert entity_key(track) == f"tr:{track.track_id}"
+    # TASK 149: `entity_key` takes the caller's clock, because its top rung
+    # asks `carried_identity(now)`. This track was never `known`-then-lost, so
+    # it has no linger and every rung answers exactly as it did before.
+    assert entity_key(track, now) == f"tr:{track.track_id}"
     track.pid = "abc123"
-    assert entity_key(track) == "anon:abc123"
+    assert entity_key(track, now) == "anon:abc123"
     track.status, track.label = STATUS_KNOWN, "ryan"
-    assert entity_key(track) == "id:ryan"
+    assert entity_key(track, now) == "id:ryan"
 
 
 def test_one_human_stays_one_row_as_the_key_migrates():

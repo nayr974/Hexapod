@@ -18,9 +18,9 @@ drives both on the real stage:
   CAUSE A, `id: -> anon:` (252 all-time).  The gallery vote lets go,
      `track.py`'s identity-linger clause makes the track `uncertain` with
      `label = None` while `was_known_as` stays "Ryan", and `entity_key`'s top
-     rung reads the STATUS WORD. `track.carried_identity(now)` answers "Ryan"
-     at the same instant. **Not fixed here**, and the reason is measured
-     below, not argued: see `test_a_stranger_may_not_wear_his_key_*`.
+     rung read the STATUS WORD. `track.carried_identity(now)` answers "Ryan"
+     at the same instant. **FIXED 2026-10-13**: the top rung asks
+     `carried_identity(now)`, with `now` threaded from the caller.
 
   CAUSE B, `anon: -> tr:` (429 all-time).  `track.pid = token if minted else
      None` overwrote the pid unconditionally every tick under a comment two
@@ -28,22 +28,31 @@ drives both on the real stage:
      unminted provisional cluster id took away a pid the track already held.
      **Fixed**, and red first.
 
+THE TRADE CAUSE A'S FIX MAKES, AND WHO MADE IT. Keying on a carried name means
+a stranger absorbed onto his LIVE track inherits `id:Ryan`, because rules 4's
+Phase 1 associates on geometry alone and no threshold closes it (results 36
+Part F). That was measured and put to Ryan, who ruled on 2026-10-13
+(RYAN-DECISIONS 62): **"this is an edge case that seems unlikely to be a
+practical concern."** So it is an ACCEPTED RISK, documented by
+`test_a_stranger_on_his_live_track_inherits_his_key_which_ryan_accepted` --
+named for the ruling so a future tightening goes red on purpose and finds the
+decision. The RESURRECTION case is a different hazard, is NOT accepted, and is
+brief 159's `xfail`.
+
 WHAT IS PINNED HERE, AND EVERY RUNG IS DRIVEN, including the ones where the
 WEAKER key is the right answer -- a test in which a wrong reader and a right
 one agree proves nothing, so the untidy fixtures are the point:
 
-  * the linger LIVE and the track detected: `id:` is right, `anon:` is what
-    ships today (`xfail(strict=True)`, so the day Cause A is fixed this goes
-    XPASS and the marker must come off);
-  * the linger EXPIRED: `anon:` IS correct and a fix must not keep `id:`;
+  * the linger LIVE and the track detected: `id:` is right, and now published;
+  * the linger EXPIRED: `anon:` IS correct and the fix does not keep `id:`;
   * a track that was NEVER known: `anon:` correct;
   * a track with no pid either: `tr:` correct;
-  * a stranger absorbed onto his live track, and a stranger resurrecting his
-    dead one: `id:Ryan` must NOT be published, which is the gate any fix to
-    Cause A has to pass;
+  * a stranger on his live track: `id:Ryan`, the accepted risk, documented;
+  * a stranger resurrecting his dead track: `id:Ryan` must NOT be published
+    (`xfail`, brief 159 -- a known gap with an owner, never deleted);
   * Cause B's pid surviving an unminted token;
-  * the three direction counters, so a change that reintroduces a demotion
-    moves a number rather than going silent.
+  * the opportunity counter and the demotion counters as a PAIR: N > 0 with
+    M == 0 is the fix, and 0 / 0 would be untested rather than passing.
 
 EVERY FIXTURE IS BUILT BY CALLING THE WRITER. The `Track`s come out of
 `TrackManager` through `PersonsStage.assign_stage`/`update_stage` with the real
@@ -121,12 +130,12 @@ def _known_then_occluded(seconds_occluded: float = 20.0):
 # =====================================================================
 
 
-def test_the_track_can_still_name_him_at_the_instant_the_key_cannot():
-    """CAUSE A, as a contradiction inside one object at one instant.
+def test_the_key_names_him_whenever_the_track_can_name_him():
+    """CAUSE A, FIXED, at the function -- the two readers agree.
 
-    This is the whole diagnosis in four assertions, and it is deliberately
-    NOT xfail: it holds today and must hold after any fix, so it is the
-    anchor the rest of the file is read against.
+    Before the fix this was a contradiction inside one object at one instant:
+    `carried_identity` answered "Ryan" while `entity_key` published
+    `anon:<pid>`. It is the anchor the rest of the file is read against.
     """
     stage, _faces, _clock, pid = _known_then_occluded()
     track = stage.tracker.live()[0]
@@ -139,15 +148,18 @@ def test_the_track_can_still_name_him_at_the_instant_the_key_cannot():
     assert track.in_identity_linger(now) is True
     assert track.pid == pid, "H.2: a lingering track keeps its pid"
 
-    # and the two readers disagree about the same track at the same `now`
+    # and the two readers now AGREE about the same track at the same `now`.
+    # Before the fix they did not: `carried_identity` answered "Ryan" while
+    # `entity_key` published `anon:<pid>`, which is the `id: -> anon:` column,
+    # 252 rows all-time, and the twelve gaze samples Ryan felt.
     assert track.carried_identity(now) == "Ryan", (
         "`carried_identity` is the honest question and it answers it: the "
         "name this track is evidence of, whether the vote is naming it this "
         "tick or let go while the track went on being followed")
-    assert entity_key(track) == f"anon:{pid}", (
-        "`entity_key`'s top rung reads the STATUS WORD, so it publishes an "
-        "anonymous key for a man the same object can name -- this is the "
-        "`id: -> anon:` column, 252 rows all-time")
+    assert entity_key(track, now) == RYAN_KEY, (
+        "the top rung reads the NAME THE TRACK CAN CARRY, not the status "
+        f"word -- it must not publish anon:{pid} for a man the same object "
+        "can name at the same instant")
 
 
 # =====================================================================
@@ -155,30 +167,43 @@ def test_the_track_can_still_name_him_at_the_instant_the_key_cannot():
 # =====================================================================
 
 
-def test_a_lingering_identity_is_published_without_its_name_in_the_roster():
-    """The consequence at the surface the brain reads, not at the function.
+def test_what_the_rung_fixed_and_what_it_did_not():
+    """The surface the brain reads, with the fix's EDGE drawn on it.
 
-    `room.RoomStage` publishes these rows verbatim, and `in_view` is the set
-    the social layer's `best_focus` iterates. Every assertion below is a
-    measured live value from 2026-10-09, spelled out literally.
+    `room.RoomStage` publishes these rows verbatim and `in_view` is the set
+    the social layer's `best_focus` iterates, so the first assertion is the
+    one Ryan felt. The rest are here because the symptom is HALF shared and a
+    green key fix must not be read as curing the other half.
     """
     stage, _faces, _clock, pid = _known_then_occluded()
 
     snap = stage.people.snapshot(stage.now)
-    assert snap["in_view"] == [f"anon:{pid}"], (
-        "the key the social layer gets handed; it has no focus history under "
-        "this spelling, `focus_of` returns 0.0, and `render` falls into "
-        "Explore with his face on the wire")
+
+    # --- FIXED: the key the social layer is handed. Before the fix this was
+    # `['anon:<pid>']`, which has no focus history under that spelling, so
+    # `focus_of` returned 0.0 and `render` fell into Explore with his face on
+    # the wire -- twelve measured instances on 2026-10-09, nine reading
+    # `policy explore`.
+    assert snap["in_view"] == [RYAN_KEY], (
+        "the roster key the brain joins its focus history on")
+    assert _roster_row(stage)["key"] == RYAN_KEY
+
+    # --- NOT FIXED, and deliberately so: `occupancy` buckets on
+    # `entity.identity`, which `sight` copies from `track.label` and the
+    # demotion still blanks. `identity` stays None by task 36 Part H.1's own
+    # decision (see `PersonEntity.was_known_as`), and `identity_states` reads
+    # it to reach rules 6's `uncertain`, so changing it collapses the
+    # tri-state. That is a separate ruling, not a loose end of this one.
     assert snap["names"] == [], (
-        "`occupancy` buckets on `entity.identity`, which `sight` copies from "
-        "`track.label` -- blanked by the demotion")
+        "still empty: the KEY now names him, the `identity` FIELD does not")
     assert snap["unknowns"] == 1
     assert snap["n_present"] == 1, (
-        "so `room_now.people` is 0 while `n_present` is 1: the brain's own "
-        "context block says nobody is here with a recognised man in frame")
+        "so `room_now.people` still reads 0 while `n_present` reads 1 -- the "
+        "brain's context block still says nobody is here with a recognised "
+        "man in frame. Fixing the key did not fix this, by design")
     assert snap["identity_states"] == {"Ryan": "uncertain"}, (
-        "rules 6's tri-state still knows his name -- the roster key is the "
-        "only place it was lost")
+        "and rules 6's tri-state still reaches `uncertain`, which is what "
+        "setting `identity` would have taken away")
 
     row = _roster_row(stage)
     assert row["identity"] is None
@@ -186,28 +211,13 @@ def test_a_lingering_identity_is_published_without_its_name_in_the_roster():
     assert row["pid"] == pid
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "CAUSE A IS DIAGNOSED AND THE FIX IS HELD, 2026-10-13. Keying the top "
-        "rung on `track.carried_identity(now)` is the root fix and it hands "
-        "`id:Ryan` to a DIFFERENT PERSON in two cases measured on this box: "
-        "Phase 1 absorbs a stranger at cosine 0.0 onto his live track (bare "
-        "IoU clears `0.4*iou + 0.6*cos >= 0.3`), and Phase 2 resurrects a "
-        "track that died UNCERTAIN on overlap alone because its cosine guard "
-        "is written `if dead.status == STATUS_KNOWN`. Both are pinned below. "
-        "A stranger wearing his name is worse than a head that explores, so "
-        "the Phase 2 guard has to cover `uncertain` first. When that lands "
-        "and the rung is fixed, this goes XPASS, the marker comes off, and "
-        "the two stranger tests below are the gate it must still pass."),
-)
 def test_a_lingering_identity_keeps_its_id_key():
-    """THE ROOT, as the assertion a fix has to satisfy.
+    """THE ROOT, as the assertion the fix had to satisfy.
 
-    Pre-fix this fails with `assert 'anon:<pid>' == 'id:Ryan'`. It is written
-    against the ROSTER rather than against `entity_key` so it is independent
-    of that function's signature: a fix that threads a clock through it still
-    answers this test.
+    On pre-fix code this fails with `assert 'anon:<pid>' == 'id:Ryan'`. It is
+    written against the ROSTER rather than against `entity_key` so it is
+    independent of that function's signature -- which is what let it be the
+    red run both before and after `now` was threaded through.
     """
     stage, _faces, _clock, _pid = _known_then_occluded()
     row = _roster_row(stage)
@@ -217,6 +227,9 @@ def test_a_lingering_identity_keeps_its_id_key():
         "roster key must say so, or every consumer keyed on identity reads "
         "an empty room")
     assert stage.people.snapshot(stage.now)["in_view"] == [RYAN_KEY]
+    assert row["status"] == STATUS_UNCERTAIN, (
+        "and the status word is untouched -- the row still says what it is "
+        "uncertain ABOUT; only the KEY stopped reading that word")
 
 
 # =====================================================================
@@ -251,8 +264,10 @@ def test_an_expired_linger_is_correctly_anonymous():
     assert track.carried_identity(past) is None, (
         "600 s past the death there is no name to carry")
     assert track.pid == pid, "the pid outlives the name"
-    assert entity_key(track) == f"anon:{pid}", (
-        "the second rung is the honest answer once the linger is gone")
+    assert entity_key(track, past) == f"anon:{pid}", (
+        "the second rung is the honest answer once the linger is gone, "
+        "and `past` is the clock that makes it so -- the SAME instant the "
+        "two assertions above read, never a fresh one")
 
     # AND WHAT THE 600 s CAN ACTUALLY REACH, so nobody reads a bound into it
     # that the graveyard already took away.
@@ -283,7 +298,7 @@ def test_a_track_that_was_never_known_is_anonymous_and_that_is_the_top_rung_it_h
         "identity to linger about")
     assert track.carried_identity(stage.now) is None
     assert track.pid == pid
-    assert entity_key(track) == f"anon:{pid}"
+    assert entity_key(track, stage.now) == f"anon:{pid}"
     assert _roster_row(stage)["key"] == f"anon:{pid}"
 
 
@@ -303,7 +318,7 @@ def test_a_track_with_no_pid_is_the_track_id_rung():
     assert track.status == STATUS_IDENTIFYING
     assert track.pid is None
     assert track.was_known_as is None
-    assert entity_key(track) == f"tr:{track.track_id}"
+    assert entity_key(track, stage.now) == f"tr:{track.track_id}"
     assert _roster_row(stage)["key"] == f"tr:{track.track_id}"
 
 
@@ -312,26 +327,43 @@ def test_a_track_with_no_pid_is_the_track_id_rung():
 # =====================================================================
 
 
-def test_a_stranger_may_not_wear_his_key_when_absorbed_onto_his_live_track():
-    """PHASE 1, measured: association is geometric enough to swap people.
+def test_a_stranger_on_his_live_track_inherits_his_key_which_ryan_accepted():
+    """THE ACCEPTED RISK OF THE RUNG FIX, DOCUMENTED, NOT A GAP.
 
-    `track.py`'s Phase 1 scores `ASSIGN_ALPHA_IOU*iou +
-    ASSIGN_BETA_EMBEDDING*cos >= ASSIGN_COMBINED_THRESHOLD` (0.4, 0.6, 0.3),
-    so an overlap of 1.0 contributes 0.4 and clears the bar on geometry ALONE,
-    whatever the embedding says. A stranger detected at the bbox Ryan's live
-    track occupies therefore joins THAT track -- same `track_id` -- and
-    `carried_identity` answers "Ryan" with `misses == 0`.
+    **RYAN RULED ON THIS, 2026-10-13, RYAN-DECISIONS 62, on exactly the
+    measurement below: "this is an edge case that seems unlikely to be a
+    practical concern."** So the behaviour this test asserts is the behaviour
+    he chose, knowing it. It is written down here, in a test named for the
+    ruling, so that whoever tightens it later goes red ON PURPOSE and finds
+    the decision instead of a mystery.
 
-    So the roster must not be keyed `id:Ryan` here, and this test is the
-    reason the root fix is held rather than shipped. It passes today because
-    the status-word rung happens to refuse; it must go on passing under any
-    fix, which means a fix needs a discriminator this fixture cannot defeat.
+    WHAT HE WAS SHOWN. rules 4's Phase 1 scores `ASSIGN_ALPHA_IOU*iou +
+    ASSIGN_BETA_EMBEDDING*cos >= ASSIGN_COMBINED_THRESHOLD`
+    (`track.py:1010-1016`; 0.4, 0.6, 0.3), so an overlap of 1.0 contributes 0.4
+    and clears the bar against a `0.6 * 0.5 = 0.30` embedding term -- on
+    GEOMETRY ALONE, whatever the face says. A stranger detected at the bbox
+    Ryan's live track occupies joins THAT track, same `track_id`, keeps his
+    pid, and `carried_identity` answers "Ryan". The top rung then publishes
+    `id:Ryan` for somebody else, for as long as that track lives.
+
+    WHY IT WAS A TRADE AND NOT A BUG TO FIX. No threshold closes it: results 36
+    Part F measured his own bank's spread down to 0.4215 while fifteen of 68
+    phantom prototypes clear 0.40, so every bar is wrong in one direction or
+    the other. And `misses == 0` below rules out the obvious alternative, a
+    detection-continuity guard -- asserted here because it was measured before
+    it was proposed, not after. The hazard is also not new to this rung: the
+    same `carried_identity` already governed the pid the ledger keeps and the
+    `identity_last_seen` clock the re-greet rule reads.
+
+    NOT THE SAME HAZARD AS THE RESURRECTION CASE BELOW, which is a
+    DISCONTINUOUS track, is NOT accepted, and is brief 159.
     """
     stage, faces, clock = _rig()
     _run(stage, faces, clock, [face(emb=RYAN)], 10.0)
     his_track = stage.tracker.live()[0].track_id
 
-    # cosine 0.0: as unlike his enrolled vector as two unit vectors get
+    # cosine 0.0: as unlike his enrolled vector as two unit vectors get.
+    # Both vectors are synthetic axis vectors; no real embedding is here.
     assert float(cosine(RYAN, STRANGER)) == 0.0
 
     _run(stage, faces, clock, [face(emb=STRANGER)], 20.0)
@@ -339,36 +371,61 @@ def test_a_stranger_may_not_wear_his_key_when_absorbed_onto_his_live_track():
     assert len(live) == 1, live
     track = live[0]
     assert track.track_id == his_track, (
-        "the premise of this test, and it is a measurement: Phase 1 absorbed "
-        "a face at cosine 0.0 onto his track on overlap alone")
+        "the premise, and it is a measurement: Phase 1 absorbed a face at "
+        "cosine 0.0 onto his track on overlap alone")
     assert track.misses == 0, (
-        "and with no detection gap, so a continuity guard cannot tell this "
-        "from a hand in front of his own face")
-    assert track.carried_identity(stage.now) == "Ryan", (
-        "which is exactly why keying the top rung on `carried_identity` "
-        "would hand a stranger his name")
+        "and with NO detection gap, which is why a continuity guard cannot "
+        "tell this from a hand in front of his own face")
+    assert track.carried_identity(stage.now) == "Ryan"
 
-    assert _roster_row(stage)["key"] != RYAN_KEY, (
-        "A STRANGER MUST NOT WEAR HIS KEY. If this goes red, a fix to Cause A "
-        "has made the robot address someone else as Ryan and focus them as "
-        "him -- worse than the head that explores")
+    assert _roster_row(stage)["key"] == RYAN_KEY, (
+        "THE ACCEPTED BEHAVIOUR (Ryan, 2026-10-13, RYAN-DECISIONS 62: 'this "
+        "is an edge case that seems unlikely to be a practical concern'). If "
+        "you are here because this went RED, you have tightened the rung: "
+        "that is allowed, but read 62 and `entity_key`'s accepted-risk note "
+        "first, and keep the linger case green -- it is the fault this rung "
+        "was changed to fix")
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "BRIEF 159, OPEN AND OWNED -- NOT the risk Ryan accepted in "
+        "RYAN-DECISIONS 62. He accepted a stranger on his LIVE, continuously "
+        "detected track (the test above). This is a DISCONTINUOUS track: he "
+        "leaves, the track dies inside its linger, and a stranger resurrects "
+        "it within RESURRECT_WINDOW_S 30 s at RESURRECT_IOU 0.2 on overlap "
+        "ALONE, because rules 4's Phase 2 cosine refusal -- which exists in "
+        "these words, 'a DIFFERENT person standing where a known track died "
+        "must NOT inherit its identity history' -- is gated `if dead.status "
+        "== STATUS_KNOWN` at track.py:1125 and a track that dies in its "
+        "linger is `uncertain`. Wrong under either answer to 62, and "
+        "reachable in the house: chin on hand, he leaves, somebody sits down "
+        "within half a minute. This xfail is the known gap WITH AN OWNER: "
+        "brief 159 makes the guard read a CARRIED identity rather than a "
+        "voted one, and the day it lands this goes XPASS and the marker comes "
+        "off. Do not delete it -- a deleted test is a gap nobody can find."),
+)
 def test_a_stranger_may_not_wear_his_key_by_resurrecting_his_dead_track():
     """PHASE 2, and a GUARD THAT DOES NOT COVER THE STATE H.1 ADDED.
 
-    `track.py:1041-1047` refuses a resurrection to a face that does not clear
+    `track.py:1121-1128` refuses a resurrection to a face that does not clear
     `RESURRECT_MIN_COS` against the dead track -- the rule exists in those
     words: "a DIFFERENT person standing where a known track died must NOT
     inherit its identity history". It is written `if dead.status ==
-    STATUS_KNOWN`, and task 36 Part H.1 introduced a state that carries an
-    identity and is NOT `known`: `uncertain`. So a track that dies inside its
-    linger is resurrected on overlap alone.
+    STATUS_KNOWN` (`:1125`), and task 36 Part H.1 introduced a state that
+    carries an identity and is NOT `known`: `uncertain`. So a track that dies
+    inside its linger is resurrected on overlap alone.
 
-    Measured on 2026-10-13, both arms: the known-at-death control is refused
-    and the stranger gets a fresh `tr:` track; the uncertain-at-death arm
-    resurrects the SAME `track_id`, inherits `was_known_as`, inherits his pid,
-    and `carried_identity` answers "Ryan".
+    Measured on 2026-10-13, both arms: the known-at-death CONTROL is refused
+    and the stranger gets a fresh `tr:` track -- asserted below, so this test
+    cannot pass or fail for want of the guard existing at all; the
+    uncertain-at-death arm resurrects the SAME `track_id`, inherits
+    `was_known_as`, inherits his pid, and `carried_identity` answers "Ryan".
+
+    The control's assertions run BEFORE the xfailing one on purpose: if the
+    guard broke for `known` too, this would still be xfail and nobody would
+    know, so the control failing is a different and louder event.
     """
     assert RESURRECT_MIN_COS == 0.40
     assert float(cosine(RYAN, STRANGER)) < RESURRECT_MIN_COS
@@ -410,10 +467,11 @@ def test_a_stranger_may_not_wear_his_key_by_resurrecting_his_dead_track():
     assert arm[0].carried_identity(stage.now) == "Ryan"
 
     assert _roster_row(stage)["key"] != RYAN_KEY, (
-        "A STRANGER MUST NOT WEAR HIS KEY, by this route either. This arm is "
-        "reachable in the house -- chin on hand for a few seconds, he leaves, "
-        "somebody else sits down within 30 s -- so it is the one that decides "
-        "whether Cause A's root fix can ship")
+        "A STRANGER MUST NOT WEAR HIS KEY BY THIS ROUTE. Brief 159: this is "
+        "the DISCONTINUOUS case, not the continuous one Ryan accepted in "
+        "RYAN-DECISIONS 62, and Phase 2 already has the refusal that would "
+        "stop it -- it is simply gated on `STATUS_KNOWN` instead of on a "
+        "carried identity")
 
 
 # =====================================================================
@@ -456,7 +514,7 @@ def test_a_pid_survives_an_unminted_token_on_the_same_track():
         assert live[0].track_id == tid, (
             "the premise: ONE track throughout, so a cleared pid is a "
             "demotion and not a new person")
-        seen.append((live[0].pid, entity_key(live[0])))
+        seen.append((live[0].pid, entity_key(live[0], stage.now)))
         clock[0] += TICK
 
     assert seen == [(pid, f"anon:{pid}")] * 6, (
@@ -480,7 +538,7 @@ def test_an_unminted_track_is_still_refused_a_pid():
         "a provisional cluster id is not a pid and must not be published as "
         "`anon:` -- a phantom wearing an anonymous person's key")
     assert track.pid_minted is False
-    assert entity_key(track) == f"tr:{track.track_id}"
+    assert entity_key(track, stage.now) == f"tr:{track.track_id}"
 
 
 # =====================================================================
@@ -567,31 +625,27 @@ def test_the_opportunity_is_not_counted_where_there_is_no_identity_to_lose():
     past = track.dead_at + IDENTITY_LINGER_S + 1.0
     assert track.in_identity_linger(past) is False
     assert track.carried_identity(past) is None
-    assert entity_key(track) == f"anon:{track.pid}", (
+    assert entity_key(track, past) == f"anon:{track.pid}", (
         "and here the weaker key is the RIGHT answer")
     assert mgr.identity_let_go == 1, (
         "the expiry is not an occasion either -- the counter moved in exactly "
         "ONE of these two fixtures, which is the whole discrimination")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "THE LANDING CRITERION FOR CAUSE A, AS AN EXECUTABLE ASSERTION. Today "
-        "opportunity and outcome are the same event, so this reads 1 / 1. The "
-        "fix makes it 1 / 0 while the opportunity count keeps moving at its "
-        "old rate (252 demotions all-time, 7 since 2026-10-13T03:00:00, about "
-        "2 per live hour). It is xfail for the same reason "
-        "`test_a_lingering_identity_keeps_its_id_key` is: the rung fix is "
-        "held until Phase 2's resurrection guard covers `uncertain`. When it "
-        "lands this goes XPASS and the marker comes off."),
-)
 def test_an_opportunity_does_not_have_to_become_a_demotion():
-    """N opportunities, M demotions, M expected 0 -- the pair, read.
+    """THE LANDING CRITERION FOR CAUSE A, AS A LIVE ASSERTION.
 
-    And the third reading the pair exists to make visible: `0 / 0` is
-    UNTESTED, not fixed. Pinned here as an assertion on N so this test can
-    never pass by the subject never occurring.
+    Pre-fix, opportunity and outcome were the SAME EVENT -- every occasion the
+    vote let go produced a `person.key_migrated` row -- so this pair read
+    **1 / 1**. The fix makes it **1 / 0**: the vote still lets go exactly as
+    often and the key no longer falls. Measured before: 252 demotions
+    all-time, 7 since 2026-10-13T03:00:00, about 2 per live hour; after: the
+    same opportunity rate, demotions 0.
+
+    THE THIRD READING THIS PAIR EXISTS TO MAKE VISIBLE: `0 / 0` is UNTESTED,
+    not fixed. N is asserted FIRST and non-zero, so this test can never pass
+    by the subject never occurring -- which is the free zero this repo has
+    filed five times.
     """
     stage, _faces, _clock, _pid = _known_then_occluded()
     model = stage.people
@@ -601,7 +655,16 @@ def test_an_opportunity_does_not_have_to_become_a_demotion():
         "count says nothing at all")
     assert model.key_demoted_from_id == 0, (
         "the identity was never lost -- `carried_identity` still answers "
-        "'Ryan' -- so the roster key had no business falling off the top rung")
+        "'Ryan' -- so the roster key has no business falling off the top rung")
+    assert model.key_migrated_down == 0, (
+        "and no other demotion either: Cause B made `track.pid` sticky, so "
+        "the `anon: -> tr:` column has no producer left on a live track")
+
+    # AND THE COUNTER THAT MUST STILL MOVE: with both columns at 0 the only
+    # way to tell a working fix from a dead instrument is the UP arm.
+    assert model.key_migrated_up >= 1, (
+        "he arrived and was recognised in this fixture, so the ladder moved "
+        "UP -- if this were 0 too, the counters would be measuring nothing")
 
 
 def test_the_three_rungs_are_one_ordering():
@@ -625,44 +688,55 @@ def test_the_three_rungs_are_one_ordering():
         "than throwing")
 
 
-def test_a_demotion_is_counted_and_counted_as_a_demotion():
-    """The counter nothing had before 2026-10-13.
+def test_the_ladder_only_goes_up_now_and_the_counters_say_which_way():
+    """The counters nothing had before 2026-10-13, read on the fixed ladder.
 
-    `retired_write_summary` counts REDIRECTS, which rises while this fault is
-    active and reads like a healthy resolver, so these are named for the
-    direction. The three are closed: up + down + lateral is every rekey.
+    `retired_write_summary` counts REDIRECTS, which rises while the fault is
+    active and so reads like a healthy resolver; these are named for the
+    DIRECTION instead. The three are closed: up + down + lateral is every
+    rekey `_bind` performs, and `key_demoted_from_id` splits the down column
+    by its top rung because `id: -> anon:` and `anon: -> tr:` were two faults
+    with two fixes.
+
+    **THE DOWN COUNTERS ARE NOW ALARMS WITH NO LIVE PRODUCER**, which is the
+    fix stated as a number: with the top rung reading `carried_identity` a
+    live track that was ever known always answers `id:`, and with `track.pid`
+    sticky a minted pid is never cleared, so neither down column is reachable
+    on a live track. Their arithmetic rests on `key_rung`, which has its own
+    literal test above; their healthy value here is 0 and the UP arm is what
+    must keep moving, or these are measuring nothing.
     """
     stage, faces, clock = _rig()
     model = stage.people
     assert (model.key_migrated_up, model.key_migrated_down,
-            model.key_migrated_lateral) == (0, 0, 0)
+            model.key_migrated_lateral, model.key_demoted_from_id) == (0, 0, 0, 0)
 
     # he arrives and is recognised: tr: -> anon: -> id: is the UP direction
     _run(stage, faces, clock, [face(emb=RYAN)], 10.0)
     assert model.key_migrated_up >= 1, (
-        "the ladder going the way its docstring described")
+        "the ladder going the way its docstring now correctly describes")
     assert model.key_migrated_down == 0
     up_before = model.key_migrated_up
 
-    # the hand goes up: id: -> anon: is the DOWN direction, and it is the
-    # 252-row column Ryan felt
+    # the hand goes up: this used to be the DOWN direction and the 252-row
+    # column Ryan felt. It is now NO migration at all -- the key never moves.
     _run(stage, faces, clock, [face(emb=HAND)], 20.0)
-    assert model.key_migrated_down == 1, (
-        "one demotion, and now it is a number somebody can read rather than "
-        "a silence")
-    assert model.key_migrated_up == up_before
-
-    assert model.key_demoted_from_id == 1, (
-        "and the DOWN column is split by its top rung, because `id: -> anon:` "
-        "and `anon: -> tr:` are two faults with two fixes and one number "
-        "cannot be read for either")
+    assert model.key_migrated_down == 0, (
+        "the fix, as a number: the vote let go and the key did not fall")
+    assert model.key_demoted_from_id == 0
+    assert model.key_migrated_up == up_before, (
+        "and nothing moved UP either -- there was no rekey, which is the "
+        "point: one human, one row, one key, across the whole episode")
+    assert stage.tracker.identity_let_go == 1, (
+        "while the OPPORTUNITY counter did move, so this zero is a refusal "
+        "and not an absence")
 
     described = stage.describe()["counters"]
     assert described == {
         "key_migrated_up": model.key_migrated_up,
-        "key_migrated_down": 1,
+        "key_migrated_down": 0,
         "key_migrated_lateral": model.key_migrated_lateral,
-        "key_demoted_from_id": 1,
+        "key_demoted_from_id": 0,
     }, described
     assert isinstance(stage, PersonsStage)
     # THE PAIR, ON ONE ROW: `persons.key_demoted_from_id` is the outcome and

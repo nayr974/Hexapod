@@ -89,7 +89,11 @@ def roster_key(*, label=None, pid=None, track_id="t1") -> str:
         track.status, track.label = STATUS_KNOWN, label
     if pid is not None:
         track.pid = pid
-    return entity_key(track)
+    #: `entity_key` takes the caller's clock (task 149: the top rung asks
+    #: `carried_identity(now)`), and this track's own `last_seen` is the only
+    #: instant this fixture has. It was never `known`-then-lost, so there is no
+    #: linger to be in and the answer is the label or the pid either way.
+    return entity_key(track, track.last_seen)
 
 
 def enrol(store, name: str, *, seen: float | None = None) -> None:

@@ -375,9 +375,10 @@ class Occupancy:
         return len(self.names) + self.unknowns
 
 
-def entity_key(track: Track) -> str:
+def entity_key(track: Track, now: float) -> str:
     """rules 5, "Room-model keying" (`room_model.py:492-508`, `537-554`):
-    `id:<name>` else `anon:<pid>` else `tr:<track_id>`.
+    `id:<name>` else `anon:<pid>` else `tr:<track_id>`, where the name is the
+    one the track can still CARRY and not the one it is voting this tick.
 
     WHY THE LADDER EXISTS, UNCHANGED: a name is a stronger handle than a pid and
     a pid is stronger than a track id, so one human gets ONE row and a change of
@@ -400,6 +401,11 @@ def entity_key(track: Track) -> str:
                       -----
         682 of 1,314 go DOWN the ladder (51.9%).
 
+    That table is the PRE-FIX RECORD, not a live expectation: with the top rung
+    reading `carried_identity` and `track.pid` sticky, neither DOWN column has
+    a producer left on a live track, so `key_migrated_down` is an ALARM whose
+    healthy value is 0 and `key_migrated_up` is the arm that must keep moving.
+
     THE RECONSTRUCTION IS NOT OPTIONAL, because `_ledger_event` canonicalises
     `key` and stamps the old spelling into `retired_from`, so the row as
     written reads a demotion as a promotion. The same rows binned on the RAW
@@ -409,13 +415,17 @@ def entity_key(track: Track) -> str:
 
     The false sentence is how a reader concludes this function cannot be the
     bug, so it is replaced rather than softened. `PeopleModel.key_migrated_up`,
-    `key_migrated_down` and `key_migrated_lateral` count the three directions
-    live, because until 2026-10-13 NOTHING anywhere counted a demotion
-    (`retired_write_summary` counts REDIRECTS, which rises when the fault is
-    active and reads like a healthy resolver).
+    `key_migrated_down`, `key_migrated_lateral` and `key_demoted_from_id` count
+    the directions live, beside `track.TrackManager.identity_let_go`, which
+    counts the OPPORTUNITY the fix now declines to take -- because until
+    2026-10-13 NOTHING anywhere counted a demotion (`retired_write_summary`
+    counts REDIRECTS, which rises when the fault is active and so reads like a
+    healthy resolver). Read the pair as `identity_let_go`'s own note says:
+    N opportunities with 0 demotions is FIXED, N with M>0 is RED, and 0 with 0
+    is UNTESTED and not a pass.
 
-    **THE `id: -> anon:` COLUMN IS A LIVE FAULT AND THIS IS THE READER THAT
-    WRITES IT.** Ryan, 2026-10-09: the robot stopped tracking his face. Twelve
+    **THE `id: -> anon:` COLUMN WAS THE FAULT AND THIS WAS THE READER THAT
+    WROTE IT.** Ryan, 2026-10-09: the robot stopped tracking his face. Twelve
     gaze samples taken with a live face (`last_face_delivery_age_s` <= 2.0 s),
     nine of them reading `policy explore`, every one 0.1-2.7 s after an
     `id:Ryan` down-migration and none anywhere else; against
@@ -432,36 +442,89 @@ def entity_key(track: Track) -> str:
     status fell to `identifying` and this rung failed the same way; H.1 is what
     added the field (`was_known_as`) that makes a fix POSSIBLE.
 
-    **THE FIX IS NOT TAKEN HERE YET, AND THE REASON IS MEASURED, NOT ARGUED.**
-    Keying the top rung on `carried_identity(now)` hands the `id:` key to a
-    DIFFERENT PERSON in two drivable cases, both measured on 2026-10-13 against
-    a stranger embedding at cosine 0.0 from Ryan's:
+    **THE TOP RUNG NOW ASKS THE HONEST QUESTION.**
+    `track.carried_identity(now)` (`track.py:662`) is the name this track is
+    evidence of: voting the label this tick, or having voted it and gone on
+    being followed while the gallery let go (`in_identity_linger`, `:614`). The
+    status word was the wrong reader -- it is a statement about THIS window of
+    votes, and the key is a statement about WHO THIS ROW IS. The module already
+    preferred `carried_identity` in two other places (`PeopleModel.tick`'s
+    re-greet stamp, `PersonsStage.update_stage`'s `identity_pid`); this rung was
+    the one reader that did not ask.
 
-      * **Phase 1 absorption.** Association is `0.4*iou + 0.6*cos >= 0.3`
-        (`track.py:1010-1016`), so bare overlap carries a stranger onto a live
-        track whatever the embedding says. A stranger detected at Ryan's bbox
-        joins Ryan's track (same `track_id`), keeps Ryan's pid, and
-        `carried_identity` answers "Ryan" with `misses == 0`.
-      * **Phase 2 resurrection.** The guard that exists for exactly this ("a
-        DIFFERENT person standing where a known track died must NOT inherit its
-        identity history", `:1041-1047`) is written `if dead.status ==
-        STATUS_KNOWN`, and a track that died inside its linger is `uncertain`.
-        So a stranger arriving within `RESURRECT_WINDOW_S` 30 s at `RESURRECT_IOU`
-        0.2 resurrects the track on overlap ALONE, with no cosine check, and
-        inherits `was_known_as`, the pid and the carried name. Measured: the
-        known-at-death control is correctly refused and gets a fresh `tr:` track.
+    `now` IS THE CALLER'S CLOCK AND IS NOT OPTIONAL. `PeopleModel.tick` holds
+    the tick's one monotonic reading and passes it; this function must never
+    read a clock of its own. Two faults on this stack are that mistake: a damper
+    aged a wall stamp against a monotonic clock and read it as decades old, and
+    a component asked the thing it was measuring what time it was. The parameter
+    is required rather than defaulted so no caller can keep the old semantics by
+    omission.
 
-    And the bound is NOT `IDENTITY_LINGER_S`: `in_identity_linger` has no clock
+    ======================================================================
+    THE ACCEPTED RISK, AND WHAT IS STILL OPEN. THEY ARE DIFFERENT HAZARDS.
+    ======================================================================
+
+    **ACCEPTED, 2026-10-13, RYAN-DECISIONS 62, his words on exactly this
+    trade: "this is an edge case that seems unlikely to be a practical
+    concern."** A stranger absorbed onto his LIVE, continuously detected track
+    inherits the carried name, so this function returns `id:Ryan` for somebody
+    else. Measured that day with a synthetic vector at cosine 0.0 from the
+    enrolled one: rules 4's Phase 1 scores `ASSIGN_ALPHA_IOU * iou +
+    ASSIGN_BETA_EMBEDDING * cos >= ASSIGN_COMBINED_THRESHOLD`
+    (`track.py:1010-1016`; 0.4, 0.6, 0.3), so an overlap of 1.0 contributes 0.4
+    and clears the bar against a `0.6 * 0.5 = 0.30` embedding term -- **on
+    geometry alone, whatever the face says.** The stranger joins the same
+    `track_id`, keeps Ryan's pid, reads `misses == 0`, and
+    `carried_identity` answers "Ryan".
+
+    NO THRESHOLD CLOSES IT, which is why it was put to him as a trade rather
+    than fixed: results 36 Part F measured his own bank's internal spread down
+    to 0.4215 while fifteen of 68 phantom prototypes clear 0.40, so every bar
+    is wrong in one direction or the other. And `misses == 0` in that case
+    rules out a detection-continuity guard, which was the obvious alternative
+    and was measured before it was proposed. The hazard is also not new: the
+    same `carried_identity` already governs the pid the ledger keeps and the
+    `identity_last_seen` clock the re-greet rule reads, so a stranger on his
+    live track already inherited both before this rung changed.
+
+    `test_a_stranger_on_his_live_track_inherits_his_key_which_ryan_accepted`
+    DOCUMENTS this, by name, with the ruling. A future tightening goes red
+    there on purpose and finds the decision instead of a mystery.
+
+    **STILL OPEN -- brief 159, NOT accepted and NOT a gate on this fix.** A
+    stranger RESURRECTING his DEAD `uncertain` track. rules 4's Phase 2 has a
+    cosine refusal written for exactly this ("a DIFFERENT person standing where
+    a known track died must NOT inherit its identity history") and it is gated
+    `if dead.status == STATUS_KNOWN` (`track.py:1125`), while a track that dies
+    inside its linger is `uncertain` -- the state task 36 Part H.1 added to
+    CARRY an identity. So the refusal does not run and a stranger arriving
+    within `RESURRECT_WINDOW_S` 30 s at `RESURRECT_IOU` 0.2 inherits the track,
+    `was_known_as`, the pid and the carried name on overlap alone. Measured
+    both arms: the known-at-death control is correctly refused and gets a fresh
+    `tr:` track. That is wrong under either answer to 62 -- it is reachable in
+    the house (chin on hand, he leaves, somebody sits down within half a
+    minute) and it is a DISCONTINUOUS track, not the continuous one he
+    accepted. Pinned by an `xfail` naming brief 159.
+
+    AND THE BOUND IS NOT `IDENTITY_LINGER_S`: `in_identity_linger` has no clock
     at all while the track is ALIVE (`:656-660`), which is deliberate (twenty
     minutes of hand over the face must not expire), and this function is called
     only for live tracks detected this tick (`PeopleModel.tick`'s `misses != 0`
-    skip). So the exposure is the LIFE OF THE TRACK, unbounded, not 600 s.
-    Covering Phase 2's guard for `uncertain` is the prerequisite; no embedding
-    threshold can separate the two cases (results 36 Part F measured Ryan's own
-    bank spreading down to 0.4215 while fifteen of 68 phantoms clear 0.40).
+    skip). So the `id:` key is held for the LIFE OF THE TRACK, unbounded, not
+    600 s -- and a real departure is unaffected, because a coasting or dead
+    track never reaches this function and the row leaves on the ordinary
+    `person.leave` path.
+
+    WHAT THIS FIX DOES NOT FIX, said here because the symptom is half shared:
+    `occupancy` buckets on `PersonEntity.identity`, which `sight` copies from
+    `track.label` and the demotion still blanks, so `room_now.people` reads 0
+    with a recognised man in frame even now. That field stays `None` by task 36
+    Part H.1's deliberate decision (see `PersonEntity.was_known_as`) and
+    `identity_states` reads it to reach rules 6's `uncertain`, so it is a
+    separate decision and not a loose end of this one.
     """
-    if track.status == STATUS_KNOWN and track.label:
-        return f"id:{track.label}"
+    if (name := track.carried_identity(now)) is not None:
+        return f"id:{name}"
     if track.pid is not None:
         return f"anon:{track.pid}"
     return f"tr:{track.track_id}"
@@ -687,7 +750,12 @@ class PeopleModel:
         for track in tracks:
             if track.misses != 0:
                 continue
-            key = entity_key(track)
+            # `now` is THE TICK'S OWN READING, the same one `_bind` and
+            # `carried_identity` are handed a line below and the one
+            # `PersonsStage.assign_stage` took once for the whole tick -- so
+            # the key, the row and the identity-linger decision cannot come
+            # from three different instants. `entity_key` never reads a clock.
+            key = entity_key(track, now)
             entity = self._bind(key, track, now, emitted, prior_seen)
             if entity is None:
                 # Task 35 Part B.1: no row, no sighting, no presence. The
