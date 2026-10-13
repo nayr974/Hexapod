@@ -1,8 +1,18 @@
 """The model gateway: `docs/contracts/model-gateway.md`.
 
-    from brain.gateway import ModelGateway, TurnRequest
+    from brain.gateway import GatewayConfig, ModelGateway, TierConfig, TurnRequest
 
-    async with ModelGateway() as gw:
+    # Both tiers are spelled out: there is no code default for an address
+    # (task 147 B.2), so `ModelGateway()` with no config raises
+    # `GatewayUnconfigured` rather than dialling a dead port on loopback.
+    config = GatewayConfig(
+        a=TierConfig(base_url=os.environ["BRAIN_TIER_A_URL"],
+                     served_model_name="tier-a"),
+        b=TierConfig(base_url=os.environ["BRAIN_TIER_B_URL"],
+                     served_model_name="tier-b"),
+    )
+
+    async with ModelGateway(config) as gw:
         async for delta in gw.stream_turn(
             TurnRequest(tier="a", priority=0, deadline_s=None,
                         messages=[{"role": "user", "content": "hello"}],
@@ -55,6 +65,7 @@ from .types import (
     CompletionRequest,
     Delta,
     GatewayConfig,
+    GatewayUnconfigured,
     JsonRequest,
     ReasoningDelta,
     TextDelta,
@@ -91,6 +102,7 @@ __all__ = [
     "EngineError",
     "GatewayConfig",
     "GatewayError",
+    "GatewayUnconfigured",
     "ImageLimitExceeded",
     "HashEmbedder",
     "InMemoryLedger",

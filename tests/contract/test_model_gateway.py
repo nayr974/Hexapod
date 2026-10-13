@@ -40,6 +40,7 @@ from brain.gateway import (
     DeadlineExceeded,
     EngineError,
     GatewayConfig,
+    GatewayUnconfigured,
     ImageLimitExceeded,
     InMemoryLedger,
     JsonRequest,
@@ -945,7 +946,14 @@ async def test_health_is_false_when_the_tier_is_refused() -> None:
             served_model_name="tier-a",
             connect_timeout_s=0.5,
         ),
-        b=GatewayConfig.default().b,
+        #: Tier B spelled out, because there is no code default to borrow one
+        #: from any more (147 B.2, below). This test only ever needed an
+        #: address nothing answers on, and now it says so.
+        b=TierConfig(
+            base_url=f"http://127.0.0.1:{_free_port()}",
+            served_model_name="tier-b",
+            connect_timeout_s=0.5,
+        ),
     )
     async with ModelGateway(cfg) as gw:
         assert await gw.health("a") is False
@@ -956,14 +964,89 @@ def test_configuration_comes_from_the_five_contract_names() -> None:
         {
             "gateway.tier_a.base_url": "http://127.0.0.1:9000/v1",
             "gateway.tier_a.connect_timeout_s": "1.5",
+            #: BOTH base_urls are supplied now: the other four names per tier
+            #: still fall back to `TierConfig`'s own field defaults (which are
+            #: not addresses), and the address does not.
+            "gateway.tier_b.base_url": "http://127.0.0.1:9004",
             "gateway.tier_b.served_model_name": "tier-b",
         }
     )
     assert cfg.a.chat_url == "http://127.0.0.1:9000/v1/chat/completions"
     assert cfg.a.health_url == "http://127.0.0.1:9000/health"
     assert cfg.a.connect_timeout_s == 1.5
-    assert cfg.b.base_url == "http://127.0.0.1:8004"
-    assert GatewayConfig.default().a.base_url == "http://127.0.0.1:8000"
+    assert cfg.b.base_url == "http://127.0.0.1:9004"
+    assert cfg.a.served_model_name == "tier-a", \
+        "a served model name is not an address and keeps its default"
+
+
+def test_NEITHER_TIER_HAS_A_CODE_DEFAULT_FOR_ITS_ADDRESS() -> None:
+    """**TASK 147 B.2, ALREADY RULED: a service URL is read from the env with
+    NO code default, or its absence fails loudly.**
+
+    `GatewayConfig.default()` shipped `http://127.0.0.1:8000` and
+    `http://127.0.0.1:8004`, and `ModelGateway(config=None)` reached for it, so
+    a process that failed to configure a tier dialled a dead port on loopback
+    instead of saying so. Latent rather than live -- `app.py` builds both tiers
+    from `Config`, which carries the env names -- and latent is exactly how
+    `192.168.200.2` outlived the cable it named: every consumer carrying the
+    default went on calling a dead host while its own health check passed.
+
+    The three ways in are each refused BY NAME, because "something is not
+    configured" sends a reader nowhere.
+    """
+    from brain.gateway import types as types_mod
+
+    #: The constructor that invented addresses is gone outright, not merely
+    #: made to raise: a method named `default` that raises is a worse reader's
+    #: experience than one that does not exist.
+    assert not hasattr(GatewayConfig, "default"), \
+        "GatewayConfig.default() is back and it can only invent an address"
+
+    #: One tier at a time, so a half-fixed `from_mapping` cannot pass.
+    for missing in ("a", "b"):
+        values = {
+            f"gateway.tier_{t}.base_url": "http://127.0.0.1:9000"
+            for t in ("a", "b")
+            if t != missing
+        }
+        with pytest.raises(GatewayUnconfigured) as caught:
+            GatewayConfig.from_mapping(values)
+        assert f"gateway.tier_{missing}.base_url" in str(caught.value), \
+            f"the refusal does not name the missing name: {caught.value}"
+
+    #: And an empty value is the same as an absent one: a blank in an env file
+    #: is a mistake, not a request for loopback.
+    with pytest.raises(GatewayUnconfigured):
+        GatewayConfig.from_mapping(
+            {"gateway.tier_a.base_url": "  ", "gateway.tier_b.base_url": "x"})
+
+    #: The bare constructor no longer invents a config.
+    with pytest.raises(GatewayUnconfigured):
+        ModelGateway()
+
+    #: AND THE DENOMINATOR, over the module's CODE and not its prose: a grep of
+    #: the source matches the docstring explaining why there is no address,
+    #: which is the shape where a check passes on the comment describing the
+    #: thing it checks for (`test_decision_client.py`'s own form). Only
+    #: non-docstring string CONSTANTS count.
+    import ast
+
+    tree = ast.parse(Path(types_mod.__file__).read_text())
+    docstrings = {
+        id(ast.get_docstring(node, clean=False))
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef,
+                             ast.AsyncFunctionDef))
+    }
+    literals = [
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and id(node.value) not in docstrings
+    ]
+    bad = [t for t in literals if any(c.isdigit() for c in t) and t.count(".") >= 3]
+    assert not bad, f"the module carries a literal address: {bad}"
 
 
 # --------------------------------------------------------------------------

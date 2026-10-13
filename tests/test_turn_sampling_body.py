@@ -33,10 +33,16 @@ import json
 import pytest
 from brain.app import Config
 from brain.gateway.gateway import _body
-from brain.gateway.types import GatewayConfig, TurnRequest
+from brain.gateway.types import TierConfig, TurnRequest
 from brain.turn.engine import RunEngine
 from brain.turn.sampling import KNOBS, TurnSampling
 from brain.turn.turns import Run, Turn
+
+#: THE TEST OWNS ITS OWN ADDRESS, since `GatewayConfig.default()` was removed:
+#: there is no code default for a service URL (147 B.2). This does not move
+#: `GOLDEN` one byte -- `_body` reads `served_model_name` and never the address
+#: -- and `served_model_name` is therefore kept at production's "tier-a".
+TIER_A = TierConfig(base_url="http://127.0.0.1:9000", served_model_name="tier-a")
 
 #: Every field `_body` may write from the sampler, in the order it writes them.
 SAMPLING_KEYS = ("temperature", "top_p", "top_k", "min_p", "presence_penalty", "seed")
@@ -163,7 +169,7 @@ def _bodies(env: dict[str, str], *, thinking: bool) -> dict[str, dict]:
     run.tool_specs = None
     first = engine._request_for(run)
     burst = engine._burst_request(run, list(first.messages), "Yes, it is", 40)
-    tier = GatewayConfig.default().for_tier("a")
+    tier = TIER_A
     return {"first": _body(tier, first, stream=True),
             "burst": _body(tier, burst, stream=True)}
 
@@ -208,7 +214,7 @@ def test_an_engine_given_no_sampling_at_all_sends_todays_body() -> None:
             run.tool_specs = None
             first = engine._request_for(run)
             burst = engine._burst_request(run, list(first.messages), "Yes, it is", 40)
-            tier = GatewayConfig.default().for_tier("a")
+            tier = TIER_A
             out[f"thinking={thinking}"] = {
                 "first": _body(tier, first, stream=True),
                 "burst": _body(tier, burst, stream=True)}

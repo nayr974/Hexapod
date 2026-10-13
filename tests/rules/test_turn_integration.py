@@ -36,7 +36,13 @@ import time
 import pytest
 from brain.context import ContextAssembler, LiveBlockSource
 from brain.context.recall import embed_turn, recall_for_turn
-from brain.gateway import GatewayConfig, ModelGateway, TextDelta, store_ledger_sink
+from brain.gateway import (
+    GatewayConfig,
+    ModelGateway,
+    TextDelta,
+    TierConfig,
+    store_ledger_sink,
+)
 from brain.gateway.embed import HashEmbedder
 from brain.store import Store
 from brain.turn import Admission, RunEngine, RunState, Turn
@@ -74,8 +80,18 @@ class WiredGateway(ModelGateway):
     """
 
     def __init__(self, store, reply: str = "I will look at the breaker.") -> None:
+        #: BOTH TIERS SPELLED OUT. `GatewayConfig.default()` used to supply
+        #: loopback :8000 and :8004 and was removed, because a service URL has
+        #: no code default (147 B.2). Nothing here dials either address --
+        #: `stream_turn` and `complete_json` are overridden below and `embed`
+        #: runs locally -- so the addresses are this fixture's own.
         super().__init__(
-            GatewayConfig.default(),
+            GatewayConfig(
+                a=TierConfig(base_url="http://127.0.0.1:9000",
+                             served_model_name="tier-a"),
+                b=TierConfig(base_url="http://127.0.0.1:9004",
+                             served_model_name="tier-b"),
+            ),
             ledger=store_ledger_sink(store),
             embedder=HashEmbedder(),
         )

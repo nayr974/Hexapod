@@ -48,6 +48,7 @@ from .types import (
     CompletionRequest,
     Delta,
     GatewayConfig,
+    GatewayUnconfigured,
     JsonRequest,
     Message,
     ReasoningDelta,
@@ -582,7 +583,19 @@ class ModelGateway:
         ambient_hold: Any = None,
         swallowed: Callable[[str, BaseException], None] | None = None,
     ) -> None:
-        self.config = config or GatewayConfig.default()
+        #: **A CONFIG IS REQUIRED AND THERE IS NO DEFAULT TO FALL BACK ON.**
+        #: This read `config or GatewayConfig.default()` until 2026-10-13, so a
+        #: gateway built with nothing dialled loopback :8000 and :8004 and
+        #: failed per call rather than at construction (147 B.2). The parameter
+        #: keeps its `None` default so the signature's keyword-only arguments
+        #: stay usable positionally-free; the refusal is here, where somebody
+        #: is watching.
+        if config is None:
+            raise GatewayUnconfigured(
+                "ModelGateway needs a GatewayConfig: both tiers' base URLs are "
+                "read from the environment and this package invents neither "
+                "(147 B.2)")
+        self.config = config
         #: Task 123: the brain's swallowed-exception recorder
         #: (`Brain._record_swallow`), or None for a gateway built outside it.
         self._swallowed = swallowed

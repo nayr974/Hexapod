@@ -199,9 +199,12 @@ async def test_the_thinking_budget_reaches_the_wire_as_thinking_token_budget():
     """The field vLLM 0.28.0 on this box takes, verified live 2026-09-06 16:27Z
     (`bench/12/deep-think-6.1/00-reasoning-stream-probe.txt`)."""
     from brain.gateway.gateway import _body
-    from brain.gateway.types import GatewayConfig, TurnRequest
+    from brain.gateway.types import TierConfig, TurnRequest
 
-    cfg = GatewayConfig.default().for_tier("a")
+    #: Spelled out, not taken from a removed `GatewayConfig.default()`: there
+    #: is no code default for a service URL (147 B.2), and `_body` dials
+    #: nothing -- only `served_model_name` reaches the body it builds.
+    cfg = TierConfig(base_url="http://127.0.0.1:9000", served_model_name="tier-a")
     body = _body(
         cfg,
         TurnRequest(

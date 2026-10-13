@@ -476,11 +476,18 @@ def test_the_ambient_hold_blocks_a_window_faculty_tier_a_call(store):
     """`REWRITE-PLAN.md` 6.1 and task 14 Part D.10: the gateway keys the hold
     on tier and priority, so the window is held exactly like the appraiser --
     with no registry it could be left off."""
-    from brain.gateway import AmbientHeld, GatewayConfig, ModelGateway
+    from brain.gateway import AmbientHeld, GatewayConfig, ModelGateway, TierConfig
     from brain.scheduler import SpeechHold
 
     hold = SpeechHold()
-    gateway = ModelGateway(config=GatewayConfig.default(), ambient_hold=hold)
+    #: Spelled out: `GatewayConfig.default()` was removed, because a service
+    #: URL has no code default (147 B.2). `_gateway_call_through` replaces the
+    #: call below, so neither address is dialled.
+    config = GatewayConfig(
+        a=TierConfig(base_url="http://127.0.0.1:9000", served_model_name="tier-a"),
+        b=TierConfig(base_url="http://127.0.0.1:9004", served_model_name="tier-b"),
+    )
+    gateway = ModelGateway(config=config, ambient_hold=hold)
     call = _gateway_call_through(gateway)
 
     outcomes: list[str] = []

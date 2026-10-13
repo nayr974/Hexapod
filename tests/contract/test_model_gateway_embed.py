@@ -27,15 +27,27 @@ from brain.gateway import (
     MODEL_REVISION,
     BgeSmallEmbedder,
     DeadlineExceeded,
+    GatewayConfig,
     HashEmbedder,
     InMemoryLedger,
     ModelGateway,
+    TierConfig,
 )
 from brain.store import EMBEDDING_DIM
 
+#: EVERY TEST HERE EMBEDS LOCALLY AND DIALS NOTHING, but a gateway still needs
+#: a config: `ModelGateway()` with none raises `GatewayUnconfigured` rather
+#: than inventing loopback :8000 and :8004 (147 B.2, `GatewayConfig.default()`
+#: removed 2026-10-13). These two addresses are this file's own.
+OFFLINE = GatewayConfig(
+    a=TierConfig(base_url="http://127.0.0.1:9000", served_model_name="tier-a"),
+    b=TierConfig(base_url="http://127.0.0.1:9004", served_model_name="tier-b"),
+)
+
 
 def gateway(embedder=None) -> ModelGateway:
-    return ModelGateway(ledger=InMemoryLedger(), embedder=embedder or HashEmbedder())
+    return ModelGateway(OFFLINE, ledger=InMemoryLedger(),
+                        embedder=embedder or HashEmbedder())
 
 
 def unit(vector) -> float:

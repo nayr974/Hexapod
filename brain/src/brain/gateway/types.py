@@ -22,8 +22,31 @@ Message = Mapping[str, Any]
 #: `--limit-mm-per-prompt '{"image":4}'` on Tier A (task 01, ladder step 7).
 MAX_IMAGES = 4
 
-DEFAULT_TIER_A_BASE_URL = "http://127.0.0.1:8000"
-DEFAULT_TIER_B_BASE_URL = "http://127.0.0.1:8004"
+#: **THERE IS NO CODE DEFAULT FOR EITHER TIER'S ADDRESS**, which is why there
+#: is no `DEFAULT_TIER_A_BASE_URL` here any more. Until 2026-10-13 this module
+#: carried loopback :8000 and :8004 and `GatewayConfig.default()` handed them
+#: to anyone who asked, including `ModelGateway(config=None)`. The served model
+#: names below ARE defaulted, because a model name is not an address: nothing
+#: can be reached by it and a wrong one fails on the first call with the
+#: engine's own message.
+DEFAULT_SERVED_MODEL_NAMES: Mapping[str, str] = {"a": "tier-a", "b": "tier-b"}
+
+
+class GatewayUnconfigured(ValueError):
+    """A tier's base URL is absent, and this module has NO default for one.
+
+    Task 147 B.2, already ruled: a service URL is read from the environment
+    with no code default, or its absence fails loudly. A hardcoded
+    `192.168.200.2` outlived the cable it named and every consumer carrying it
+    went on calling a dead host while each one's own health check passed; an
+    address a box cannot know is one this module must not invent.
+
+    Both a `GatewayError` would be wrong (the contract's "Errors" section names
+    four and only four, and every one of them is something an ENGINE did) and
+    silence would be worse, so this is a plain `ValueError`: a caller that only
+    guards against bad arguments still catches it, and it is raised at
+    CONSTRUCTION, where somebody is watching, rather than on every call.
+    """
 
 
 # --------------------------------------------------------------------------
@@ -60,12 +83,13 @@ class GatewayConfig:
     a: TierConfig
     b: TierConfig
 
-    @classmethod
-    def default(cls) -> GatewayConfig:
-        return cls(
-            a=TierConfig(base_url=DEFAULT_TIER_A_BASE_URL, served_model_name="tier-a"),
-            b=TierConfig(base_url=DEFAULT_TIER_B_BASE_URL, served_model_name="tier-b"),
-        )
+    #: **THERE IS DELIBERATELY NO `default()`.** It existed, it invented
+    #: loopback :8000 and :8004, and it was REMOVED rather than made to raise:
+    #: a classmethod named `default` that refuses is a worse thing for a reader
+    #: to meet than one that is not there. Every caller spells both tiers out
+    #: -- `app.py` from `Config`'s env names, every test from its own fixture
+    #: address -- so the one thing that cannot happen is a process reaching a
+    #: dead port because nobody configured it (147 B.2).
 
     def for_tier(self, tier: str) -> TierConfig:
         if tier == "a":
@@ -81,25 +105,43 @@ class GatewayConfig:
         The same five names per tier the contract's "Configuration" section
         lists, so one reader serves both the `knobs` table and the env file
         (which the caller lowercases and dots itself).
+
+        **`gateway.tier_a.base_url` AND `gateway.tier_b.base_url` ARE
+        REQUIRED**, and their absence raises `GatewayUnconfigured` naming the
+        one that is missing. The other four names per tier keep `TierConfig`'s
+        own field defaults, because none of them is an address: an empty
+        `api_key` is the shipped unkeyed state, `/health` is the contract's own
+        health path, and 2 s is a timeout.
         """
-        base = cls.default()
         return cls(
-            a=_tier_from_mapping(values, "a", base.a),
-            b=_tier_from_mapping(values, "b", base.b),
+            a=_tier_from_mapping(values, "a"),
+            b=_tier_from_mapping(values, "b"),
         )
 
 
-def _tier_from_mapping(values: Mapping[str, Any], tier: str, base: TierConfig) -> TierConfig:
+def _tier_from_mapping(values: Mapping[str, Any], tier: str) -> TierConfig:
     def pick(name: str, fallback: Any) -> Any:
         got = values.get(f"gateway.tier_{tier}.{name}", fallback)
         return fallback if got is None else got
 
+    #: A BLANK IS AN ABSENCE. An env file line left empty is a mistake, not a
+    #: request for loopback, and `_flag`'s denylist taught this repository what
+    #: an empty value read as a default costs.
+    key = f"gateway.tier_{tier}.base_url"
+    base_url = str(values.get(key) or "").strip()
+    if not base_url:
+        raise GatewayUnconfigured(
+            f"{key} is not set and this module has NO default: an address a "
+            f"box cannot know is an address it must not invent (147 B.2)")
+
+    bare = TierConfig(base_url=base_url,
+                      served_model_name=DEFAULT_SERVED_MODEL_NAMES[tier])
     return TierConfig(
-        base_url=str(pick("base_url", base.base_url)),
-        served_model_name=str(pick("served_model_name", base.served_model_name)),
-        api_key=str(pick("api_key", base.api_key)),
-        health_path=str(pick("health_path", base.health_path)),
-        connect_timeout_s=float(pick("connect_timeout_s", base.connect_timeout_s)),
+        base_url=base_url,
+        served_model_name=str(pick("served_model_name", bare.served_model_name)),
+        api_key=str(pick("api_key", bare.api_key)),
+        health_path=str(pick("health_path", bare.health_path)),
+        connect_timeout_s=float(pick("connect_timeout_s", bare.connect_timeout_s)),
     )
 
 

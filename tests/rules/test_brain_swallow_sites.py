@@ -19,7 +19,7 @@ from typing import Any
 import brain.row_keys as bk
 import pytest
 from brain.context.history import HistorySource
-from brain.gateway import AmbientHeld
+from brain.gateway import AmbientHeld, GatewayConfig, TierConfig
 from brain.gateway.gateway import ModelGateway
 from brain.store import Store
 from brain.turn import ManualClock, Turn
@@ -146,7 +146,18 @@ def test_admission_ignores_a_raising_onset_read_and_says_so(monkeypatch):
 
 def test_a_raising_ambient_valve_lets_the_call_through_and_says_which_exception():
     rec = Recorder()
-    gateway = ModelGateway(swallowed=rec)
+    #: A config, because `ModelGateway()` with none now raises rather than
+    #: inventing a loopback address (147 B.2). The valve raises before any
+    #: request leaves, so neither tier is dialled.
+    gateway = ModelGateway(
+        GatewayConfig(
+            a=TierConfig(base_url="http://127.0.0.1:9000",
+                         served_model_name="tier-a"),
+            b=TierConfig(base_url="http://127.0.0.1:9004",
+                         served_model_name="tier-b"),
+        ),
+        swallowed=rec,
+    )
 
     class Valve:
         reason = "speaking"
