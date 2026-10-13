@@ -1,21 +1,21 @@
 # The four in-room reads, 2026-10-13 19:28:12Z → 19:37:32Z (gx10-1)
 
-**UNNUMBERED BY A BRIEF.** These four reads were carried on this box's queue as
-"needing Ryan present". They have no brief of their own, so this file is named
-`164` provisionally and the planning session should renumber it or fold it into
-the files named per arm below. Author: the gx10-1 worker session. Nothing here
-is Ryan's word.
+**165 IS A RESULTS-ONLY NUMBER WITH NO BRIEF.** These four reads were carried
+on this box's queue as "needing Ryan present". They have no brief of their own
+and no brief numbered 165 exists or is owed. Author: the gx10-1 worker session.
+Nothing here is Ryan's word.
 
-**TWO RESULTS FILES CARRY THE NUMBER 164, AND THIS ONE IS NOT THE BRIEF'S.**
-`docs/results/164-facing-false-has-no-caller.md` is gx10-2's, it is the name
-brief 164 gives, and by task 148's rule that name is CANONICAL for the work
-the brief names; this file borrowed the number for work that has no brief at
-all. A reader who arrives at either one needs to know the other exists, which
-is the whole of why both are kept: gx10-2's §6 holds the `facing: false`
-discrimination (and the corrected reading of `curious`'s commanded amplitude
-as a constant restated, not a measurement of the head), and this file holds
-the four in-room reads taken while Ryan was present. Neither supersedes the
-other and neither is a part of the other.
+**RENUMBERED 164 TO 165 ON 2026-10-13 BY THE PLANNING SESSION'S RULING, AND THE
+REASON IS WORTH KEEPING.** This file was first filed as `164` because the work
+had no brief and 164 looked free from this box. It was not: brief 164 is
+gx10-2's `facing: false` task, and `docs/results/164-facing-false-has-no-caller.md`
+is its results file. For a few hours two results files carried the number, which
+is how a grep for a figure in "results 164" ran against one file and answered
+confidently about the other — the collision was the only reason either read
+looked wrong. 164 stays with the brief, which is task 148's rule (the brief's
+name is canonical); this file took the next free results number instead of a
+qualifier. gx10-2's §6 holds the `facing: false` discrimination; this file holds
+the four in-room reads taken while Ryan was present. Neither contains the other.
 
 **Presence held throughout.** At the last read (19:37:32Z, `room_now.updated_at`
 19:37:32.466Z): `n_present` integer `1`, `people` integer `1`, `names` array

@@ -1109,7 +1109,7 @@ two stamps by 3 s is the shape of a timer started before the call it times, and
 the next reader will reconcile the two numbers rather than the two stamps. The
 fix is to print the difference of the stamps the script already holds and to
 drop the tilde, since a derived count wearing a stopwatch's precision is the
-prose-qualifier fault in one field. Found by the agent writing results 164's
+prose-qualifier fault in one field. Found by the agent writing results 165's
 receipt section, which declined to publish either number until they agreed.
 
 **AND THE RECEIPT PRINTS TWO KERNEL-LINE DENOMINATORS AT TWO DIFFERENT
