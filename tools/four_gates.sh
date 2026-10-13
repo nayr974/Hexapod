@@ -68,8 +68,23 @@ set -uo pipefail
 #: boxes do not spell this path the same way. Now that this file is tracked, both of
 #: them can run it, which is the whole point of tracking it. Asserted, not assumed: a
 #: root that is never checked is a root that is wrong somewhere.
+#: **AND THE ROOT IS CONFIRMED BY GIT, not by two filenames.** Until 2026-10-13 this
+#: asserted only that `pyproject.toml` and `Makefile` existed, so ANY directory holding
+#: those two names passed as a repo root. gx10-1 found the mirror of this in
+#: `tools/push_gate.sh`, which tested `-d "$REPO/.git"` and therefore exited 2 in a
+#: WORKTREE, where `.git` is a FILE -- the one kind of tree a union receipt is ever
+#: taken in. Same lesson from both ends: a root is a thing git can NAME, not a thing a
+#: filename resembles. `--show-toplevel` is COMPARED against the derived root, because
+#: inside a real repository every subdirectory answers `rev-parse` and only one of them
+#: is the root; the comparison refuses a stray `.git` and a subdirectory alike, and a
+#: worktree passes because git names its toplevel like any other.
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 REPO=$(cd -- "$HERE/.." && pwd -P)
+GIT_ROOT=$(cd -- "$REPO" && git rev-parse --show-toplevel 2>/dev/null) || GIT_ROOT=""
+test -n "$GIT_ROOT" || { echo "not a git repo: $REPO"; exit 2; }
+GIT_ROOT=$(cd -- "$GIT_ROOT" && pwd -P)
+test "$GIT_ROOT" = "$REPO" || {
+  echo "not a git repo root: $REPO (git names $GIT_ROOT)"; exit 2; }
 test -f "$REPO/pyproject.toml" || { echo "not a repo root: $REPO"; exit 2; }
 test -f "$REPO/Makefile" || { echo "no Makefile at: $REPO"; exit 2; }
 cd "$REPO" || exit 2

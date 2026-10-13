@@ -114,6 +114,54 @@ def test_IT_RUNS_FROM_ANY_CWD_which_is_what_the_derivation_buys(tmp_path):
     assert "OK: the bound is live" in got.stdout
 
 
+def _plant(root, script_text):
+    """Lay the script out at `<root>/tools/` beside the two names it checks for."""
+    (root / "tools").mkdir(parents=True, exist_ok=True)
+    (root / "pyproject.toml").write_text("[tool.ruff]\n")
+    (root / "Makefile").write_text("lint:\n\t@true\n")
+    planted = root / "tools" / "four_gates.sh"
+    planted.write_text(script_text)
+    return planted
+
+
+def test_A_DIRECTORY_THAT_MERELY_HOLDS_THE_TWO_NAMES_IS_NOT_A_REPO_ROOT(tmp_path):
+    """**THE ROOT CHECK ASKS GIT, because two filenames are not a repository.**
+
+    Found by gx10-1 on 2026-10-13 in its sibling `tools/push_gate.sh`, which tested
+    `-d "$REPO/.git"` and so exited 2 in a WORKTREE -- where `.git` is a FILE -- the
+    one kind of tree a union receipt is ever taken in. This file has the other half of
+    the same defect: it asserts only that `pyproject.toml` and `Makefile` exist, so any
+    directory holding those two names passes as a repo root. It runs correctly in a
+    worktree and wrongly everywhere else.
+
+    Both halves are the same lesson: a root is a thing git can name, not a thing a
+    filename resembles. Driven here from outside any repository at all.
+    """
+    planted = _plant(tmp_path / "notarepo", SCRIPT.read_text())
+    got = subprocess.run(["bash", str(planted), "--nvrm-self-test"],
+                         capture_output=True, text=True, cwd=tmp_path)
+    assert got.returncode == 2, (
+        "a directory with pyproject.toml and Makefile and no git was accepted as a "
+        f"repo root: rc={got.returncode}{NL}{got.stdout}{got.stderr}")
+    assert "not a git repo" in (got.stdout + got.stderr).lower()
+
+
+def test_A_SUBDIRECTORY_INSIDE_A_REPO_IS_NOT_THAT_REPOS_ROOT(tmp_path):
+    """The other way the check can be fooled, and the reason the test is `git
+    rev-parse --show-toplevel` COMPARED AGAINST `$REPO` rather than merely `rev-parse`
+    succeeding: inside a real repository every subdirectory answers the question, and
+    only one of them is the root.
+    """
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True,
+                   capture_output=True)
+    planted = _plant(tmp_path / "sub", SCRIPT.read_text())
+    got = subprocess.run(["bash", str(planted), "--nvrm-self-test"],
+                         capture_output=True, text=True, cwd=tmp_path)
+    assert got.returncode == 2, (
+        "a subdirectory of a repo was accepted as that repo's root: "
+        f"rc={got.returncode}{NL}{got.stdout}{got.stderr}")
+
+
 def test_EVERY_journalctl_CARRIES_q_o_cat_so_THE_TWO_FORMS_CANNOT_DRIFT():
     """**ONE FORM OF THE READING, ASSERTED, because the fault was one form being fixed
     and another left.** `journalctl` prints `-- No entries --` for an empty window, so a
