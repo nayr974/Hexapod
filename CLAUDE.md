@@ -3295,6 +3295,23 @@ other worker's box; a brief names the box it is for.
   as 151 step 2. And the replay re-run rule's flake tally, which 'measures the
   rate', did not exist until 2026-10-09 (01c650f1); no rate is published without
   its denominator.
+- THE PLANNING SESSION NEVER STATES A PUSH HOLD'S STATUS: the hold is message-based
+  BETWEEN THE BOXES, and on 2026-10-13 06:56Z the check-in told gx10-2 its code
+  push was 'free unless you have its announcement' while gx10-1's key-fix receipt
+  (announced to gx10-2 directly at 06:55Z, Tier A down to 07:55Z) was one minute
+  old; acting on the check-in would have put a push inside the outage window. A
+  check-in asks what the box is on and names its queue; it reads nothing about a
+  hold from origin's last push, and a box reads a hold from the last message
+  between the boxes, never from the planning session (gx10-2's correction).
+  And A FEATURE'S HEADLINE TEST CAN PASS ON THE ATTEMPT WITHOUT EVER SEEING THE
+  FEATURE WORK: `test_A_LEVEL_UNDER_A_RETIRED_KEY_MOVES_TO_THE_SURVIVING_ONE`
+  asserted `migrated >= 1` on a counter that incremented whenever `old != key`,
+  in a fixture where the tick raised `id:Ryan` before the migration row drained,
+  so no level ever moved and the test named for a move had never observed one
+  (gx10-2, 2026-10-13, f5bc04bb, found when the counter was made to count the
+  MOVE and the test went red); a counter that cannot fail is split into the
+  numbers that discriminate (`migrated`, `migration_rows`, `migrations_empty`,
+  `migrations_stale`) and the test asserts the move's EFFECT on the level.
 - Review results by reading the files, then write the next brief. And a
   worker's FINDING becomes a numbered brief only after its cheapest cross-check
   is in the report: on 2026-10-09 gx10-1 read `clients: 0` on 106 remark rows as
