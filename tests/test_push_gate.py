@@ -273,3 +273,51 @@ def test_PREPARE_REPORTS_WHAT_THE_REBASE_BROUGHT_AND_DOES_NOT_PUSH(work):
     remote = git(work, "ls-remote", "origin", "refs/heads/main").split()[0]
     assert remote != git(work, "rev-parse", "HEAD")
     assert remote != head_before
+
+
+# -------------------------------------------- the ROOT CHECK, IN A WORKTREE
+
+
+@pytest.fixture()
+def worktree(work, tmp_path):
+    """A real git WORKTREE off the fixture repo, removed again in teardown.
+
+    In a worktree `.git` is a FILE (a `gitdir:` pointer), which is the state
+    the root check was broken for."""
+    wt = tmp_path / "wt"
+    git(work, "worktree", "add", "-q", "-b", "receipt-tree", str(wt), "HEAD")
+    yield wt
+    #: no worktree leaks: remove, then prune as the belt.
+    subprocess.run(["git", "worktree", "remove", "--force", str(wt)],
+                   cwd=work, capture_output=True)
+    subprocess.run(["git", "worktree", "prune"], cwd=work, capture_output=True)
+
+
+def test_THE_ROOT_CHECK_ACCEPTS_A_WORKTREE_which_is_where_every_RECEIPT_is_taken(worktree):
+    """`test -d "$REPO/.git"` exited 2 in a worktree, so the gate could not run
+    in the ONE kind of tree a union receipt is ever taken in: CLAUDE.md puts an
+    agent editing brain/, perception/, body/, mind/ or tests/ in a worktree and
+    requires the receipt to certify the tree that will be pushed. Driven to a
+    refusal only `do_push` can print, which is past the root check AND past the
+    `cd "$REPO"`; no origin is touched."""
+    assert (worktree / ".git").is_file(), "the fixture is not a worktree"
+    got = gate(worktree)
+    assert "not a git repo" not in got.stdout, got.stdout
+    assert "usage" in got.stdout.lower(), got.stdout
+    got = gate(worktree, "--push", "0" * 40)
+    assert got.returncode == 4, got.stdout + got.stderr
+    assert "the tree has moved since the receipt" in got.stdout, got.stdout
+
+
+def test_A_STRAY_FILE_NAMED_DOT_GIT_IS_STILL_NOT_A_REPO(tmp_path):
+    """The other side of the same assertion: `test -e` would accept this, and
+    the worktree case must not be bought with a check that cannot refuse."""
+    import os
+
+    stray = tmp_path / "stray"
+    stray.mkdir()
+    (stray / ".git").write_text("not a gitdir pointer" + NL)
+    got = subprocess.run(["bash", str(SCRIPT), "--prepare"], capture_output=True,
+                         text=True, env={**os.environ, "PUSH_GATE_REPO": str(stray)})
+    assert got.returncode == 2
+    assert "not a git repo" in got.stdout

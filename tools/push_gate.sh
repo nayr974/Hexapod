@@ -44,7 +44,16 @@ set -uo pipefail
 #: it for a worktree or a test fixture.
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 REPO=${PUSH_GATE_REPO:-$(cd -- "$HERE/.." && pwd -P)}
-test -d "$REPO/.git" || { echo "not a git repo: $REPO"; exit 2; }
+#: ASKED OF GIT, never of `.git`: this was `test -d "$REPO/.git"`, and in a
+#: WORKTREE `.git` is a FILE (a `gitdir:` pointer), so the gate exited 2 in the
+#: one kind of tree every union receipt is taken in (CLAUDE.md puts an agent
+#: editing brain/, perception/, body/, mind/ or tests/ in one). `-e` would pass
+#: on a stray file of that name; the TOPLEVEL compared against $REPO keeps the
+#: other half of `-d`, that $REPO is the ROOT and not merely inside a repo.
+#: Asked with `git -C`, because the `cd "$REPO"` is still two lines below.
+REPO_TOP=$(git -C "$REPO" rev-parse --show-toplevel 2>/dev/null)
+test -n "$REPO_TOP" && test "$REPO_TOP" = "$(cd -- "$REPO" && pwd -P)" || {
+  echo "not a git repo: $REPO"; exit 2; }
 test -f "$REPO/tools/union_check.py" || { echo "no union_check.py under $REPO/tools"; exit 2; }
 cd "$REPO" || exit 2
 
