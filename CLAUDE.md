@@ -2645,6 +2645,23 @@ other worker's box; a brief names the box it is for.
   skips dotfiles: the plan said 3 under `hf-qwen28/hub`, the live count was 4
   (`.locks`), harmless only because every rm named its path literally; a glob
   delete takes a different set than the plan displayed and says nothing.
+- `systemd-run --user` DOES NOT INHERIT THE CALLER'S CWD: on 2026-10-13 02:18:48Z
+  gx10-2's gates157 receipt died 0.0 s in, exit 127, `tools/four_gates.sh: No
+  such file or directory`, from a relative path; `--collect` then reaped the
+  unit, so `is-active` read `inactive` and an empty output directory looked
+  like 'still starting'. An armed unit takes an ABSOLUTE path and
+  `--property=WorkingDirectory=`, and its FIRST LOG LINE is read before it is
+  called started (gx10-1's window the same hour did both and ran). And the
+  brain's store is `~/.local/share/hexapod/hexapod.db`, NOT `~/.local/state/`
+  (the log directory): a query against the wrong path finds no file and returns
+  a zero that reads as a clean answer. And THE QUANTITY EVERY GAZE DECISION
+  READS IS PUBLISHED NOWHERE: `best_f` (moment.py:1151) goes to `openness_for`
+  and `render` and is written to no row, no `/health` key and no `describe()`;
+  the roster it is computed over is `state.social.scene.people` (scene.py:811),
+  the literal argument at moment.py:1628-1630, and not anything on
+  `/health.social.moment`, which carries 19 keys and no roster. An instrument
+  for a decision reads the decision's own INPUT ROW, never a reconstruction,
+  and a local that decides is stashed and published or it cannot be measured.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
