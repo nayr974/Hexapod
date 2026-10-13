@@ -191,7 +191,13 @@ def test_the_enabled_block_names_its_whole_key_set(store):
         "looks_raised", "thoughts_raised",
         "hold_ticks", "hold_releases", "hold_episodes", "detached", "queued",
         "drained", "decided", "held", "performed", "dropped",
-        "answerer", "gate", "moment"}
+        "answerer", "gate", "moment",
+        #: TASK 158: the two deciders, each under its own name. Both classes'
+        #: `describe()` carried a docstring naming this block and NEITHER had
+        #: a caller, so the counters existed, were correct and were readable
+        #: nowhere -- `MomentTask.describe()`'s own task 139 fault, one level
+        #: down.
+        "worth", "response"}
 
 
 def test_the_answerer_is_None_without_one_and_that_differs_from_plainer_zero(store):
@@ -204,6 +210,86 @@ def test_the_answerer_is_None_without_one_and_that_differs_from_plainer_zero(sto
     social = brain.health()["social"]
     assert social["answerer"] is None
     assert "plainer" not in social, "plainer belongs to the answerer, not the task"
+
+
+# ------------------------------------------------- the two deciders' counters
+
+#: The counters each decider's own `describe()` publishes, named as closed sets
+#: with their own denominators: a block that lost one must fail saying WHICH,
+#: not with whichever KeyError comes first.
+WORTH_COUNTS = ("asked", "consumed", "held", "dropped", "unhonoured", "rows",
+                "fallbacks")
+RESPONSE_COUNTS = ("asked", "consumed", "no_utterance", "blind_reads", "rows",
+                   "fallbacks")
+
+
+def _bound(store, *, now):
+    """A task with the REAL deciders bound, built as `test_social_decide_*.py`
+    build them.
+
+    NOT DOUBLES. A stand-in with a `describe()` of its own would agree with
+    whatever this file invented for it, and the thing under test is precisely
+    whether `MomentTask.describe()` reaches the counters the real classes
+    publish -- the test-double-is-a-second-speller fault, in the exact place it
+    would hide. `client=None` is the shipped state on a box with no decision
+    engine configured; it changes no counter this test reads.
+    """
+    from brain.social import decide as decide_mod
+
+    task = _task(store, now=now)
+    knobs = {decide_mod.KNOB_WORTH: "1", decide_mod.KNOB_RESPONSE: "1"}
+
+    def get(name, default=""):
+        return knobs.get(name, default)
+
+    task.bind_deciders(
+        worth=decide_mod.WorthDecider(client=None, get=get, store=store,
+                                      moment=task._moment),
+        response=decide_mod.ResponseDecider(client=None, get=get, store=store))
+    return task
+
+
+def test_the_block_carries_both_deciders_under_their_own_names(store):
+    """**THE COUNTERS WERE READABLE NOWHERE AND THEIR DOCSTRINGS SAID
+    OTHERWISE.** `WorthDecider.describe()` promises "the counts, for
+    `/health`'s social block" and had no caller in the tree;
+    `ResponseDecider.describe()` had no caller either. This is the same shape
+    as this file's own reason for existing, one level down: a comment that
+    answers "is this readable" with a yes.
+
+    Each under its OWN name because the two questions have their own knob,
+    their own floor and their own counters, and one block for both would make
+    a fallback on D3 read as a fallback on D2.
+    """
+    now = [1000.0]
+    brain = _brain()
+    brain.social_moment_task = _bound(store, now=now)
+
+    social = brain.health()["social"]
+    for name, counts in (("worth", WORTH_COUNTS), ("response", RESPONSE_COUNTS)):
+        block = social.get(name)
+        assert isinstance(block, dict), \
+            f"the social block carries no {name!r} decider: {sorted(social)}"
+        #: THE DENOMINATOR FIRST, so a partial wiring fails with the count.
+        missing = sorted(set(counts) - set(block))
+        assert not missing, \
+            f"{name}: {len(counts) - len(missing)} of {len(counts)} counters " \
+            f"readable, missing {missing}"
+        assert block["asked"] == 0, f"{name}.asked should be 0 on a fresh decider"
+        assert block["fallbacks"] == {}, f"{name}.fallbacks should be empty"
+
+
+def test_a_decider_that_was_never_bound_reads_None_rather_than_vanishing(store):
+    """`None` and `{"asked": 0, ...}` are different readings: nothing was wired,
+    against nothing has been asked yet. A key added only when the decider
+    exists collapses them, which is `gaze_policy.py`'s conditional `who` --
+    a reader's `.get()` then cannot tell "off" from "not published"."""
+    now = [1000.0]
+    brain = _brain()
+    brain.social_moment_task = _task(store, now=now)
+    social = brain.health()["social"]
+    assert social["worth"] is None, "the key must be present and null"
+    assert social["response"] is None, "the key must be present and null"
 
 
 # ------------------------------------------------------- the discriminator moves

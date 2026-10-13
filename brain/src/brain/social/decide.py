@@ -180,7 +180,24 @@ class WorthDecider:
     THREE CALLS AND NOT ONE because `live_answer` is only knowable after the
     words call has run, and a row written before it would carry the engine's
     answer with no live answer to score it against, which is the one column H4
-    reads. `record` is therefore always the last thing, on every branch.
+    reads. `record` is the last of the three INSIDE THIS CLASS, on every branch.
+
+    **AT THE CALL SITE IT IS NOT, AND THE SENTENCE THAT USED TO STAND HERE
+    READ AS A GUARANTEE.** `perform.py:137` calls `ask` -- which moves `asked`
+    (`:239`) and `consumed` (`:281`) -- then `perform.py:161-166` awaits
+    `l4.words` UNWRAPPED, and the row is written only afterwards at
+    `perform.py:177-179`. A raise out of `l4.words` propagates past all of
+    that to `moment.py:2205-2208`, which logs it and drops it, so the counters
+    have moved and NO ROW EXISTS for the ask. Closing that is `perform.py`'s
+    error handling, not this docstring's; it is recorded here because a reader
+    of this class cannot otherwise see it.
+
+    **AND `asked` IS NOT A DENOMINATOR FOR `rows`**, in either direction. The
+    state-build failure path (`:232-238`) returns a `malformed` `Consulted`
+    BEFORE `asked += 1` at `:239`, so a row can exist with no ask counted; and
+    the hole above means an ask can be counted with no row. `rows` is counted
+    on itself for exactly that reason, and the pair is read as two numbers
+    rather than a ratio.
     """
 
     def __init__(self, *, client: Any, get: Any, store: Any, moment: Any) -> None:
@@ -427,7 +444,15 @@ class WorthDecider:
         self.fallbacks[reason] = self.fallbacks.get(reason, 0) + 1
 
     def describe(self) -> dict[str, Any]:
-        """The counts, for `/health`'s social block. Numbers only."""
+        """The counts, for `/health`'s social block. Numbers only.
+
+        REACHED BY `MomentTask.describe()` UNDER `"worth"`, which is what makes
+        the sentence above true. It was not until 2026-10-13: this method had
+        no caller in the tree while its docstring named `/health`, so the
+        counters were written, correct and readable nowhere -- a docstring that
+        answers "is this readable" with a yes, the fault `/health`'s social
+        block was itself built to fix.
+        """
         return {"asked": self.asked, "consumed": self.consumed,
                 "held": self.held, "dropped": self.dropped,
                 "unhonoured": self.unhonoured, "rows": self.rows,
@@ -681,6 +706,14 @@ class ResponseDecider:
         self.fallbacks[reason] = self.fallbacks.get(reason, 0) + 1
 
     def describe(self) -> dict[str, Any]:
+        """The counts, for `/health`'s social block. Numbers only.
+
+        REACHED BY `MomentTask.describe()` UNDER `"response"`, and under its
+        own key rather than merged with D3's: the two questions have their own
+        knob, their own floor and their own counters, and one block for both
+        would make a fallback on D2 read as a fallback on D3. Like D3's, this
+        had no caller at all until 2026-10-13.
+        """
         return {"asked": self.asked, "consumed": self.consumed,
                 "no_utterance": self.no_utterance,
                 "blind_reads": self.blind_reads, "rows": self.rows,

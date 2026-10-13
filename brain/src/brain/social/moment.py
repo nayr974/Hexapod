@@ -2717,6 +2717,26 @@ class MomentTask:
                 "answerer": (None if self._answerer is None
                              else self._answerer.describe()),
                 "gate": None if self._gate is None else self._gate.describe(),
+                #: TASK 158: THE TWO DECIDERS' OWN COUNTERS, under their own
+                #: names. `WorthDecider.describe()`'s docstring has promised
+                #: "the counts, for `/health`'s social block" since it was
+                #: written and HAD NO CALLER, and `ResponseDecider.describe()`
+                #: had none either -- this dict's own task 139 fault, one level
+                #: down: counters written, correct, and readable nowhere.
+                #:
+                #: Each under its OWN key because the two questions have their
+                #: own knob, their own floor and their own counters, and one
+                #: block for both would make a fallback on D3 read as a
+                #: fallback on D2. `None` is a decider that was never bound
+                #: (`bind_deciders` not called, or called with None on a box
+                #: with the knob off), which reads differently from a bound
+                #: decider sitting at `asked` 0 -- the `answerer` entry's
+                #: distinction above, for the same reason, and the key is
+                #: always present so a reader's `.get()` can tell "not wired"
+                #: from "not published".
+                "worth": None if self._decider is None else self._decider.describe(),
+                "response": (None if self._response_decider is None
+                             else self._response_decider.describe()),
                 "moment": self._moment.describe()}
 
 

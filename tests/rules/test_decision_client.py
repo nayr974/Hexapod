@@ -10,6 +10,8 @@ cannot avoid it.
 from __future__ import annotations
 
 import json
+import logging
+import re
 import urllib.error
 
 import pytest
@@ -119,6 +121,80 @@ def test_EVERY_FAILURE_SHAPE_IS_None_AND_A_COUNTED_REASON(raises, reason):
     c = _client(opener=_Opener(raises=raises))
     assert c.decide("S", Q) is None
     assert c.fallbacks == {reason: 1}
+
+
+#: A key and a state that could not be mistaken for anything else in a log
+#: line. Both are what the WARNING must not carry: the key is a secret and the
+#: state is his content.
+LOUD_KEY = "sk-decision-NEVER-LOG-THIS"
+LOUD_STATE = "the dripping kitchen tap he mentioned"
+LOUD_PEER = "engine.invalid:8020"
+
+
+def _loud_client(**kw):
+    return dc.DecisionClient(f"http://{LOUD_PEER}", LOUD_KEY,
+                             opener=kw.pop("opener", _Opener()), **kw)
+
+
+@pytest.mark.parametrize("raises,reason", [
+    (TimeoutError(), dc.REASON_TIMEOUT),
+    #: 401, because this is the shape that motivated the line: a WRONG KEY
+    #: lands in `http` and used to produce no journal output at all.
+    (urllib.error.HTTPError("u", 401, "x", {}, None), dc.REASON_HTTP),
+    (urllib.error.URLError("refused"), dc.REASON_CONNECT),
+])
+def test_EVERY_FAILURE_REASON_REACHES_THE_JOURNAL(raises, reason, caplog):
+    """**A COUNTER NOBODY SCRAPES IS NOT AN INSTRUMENT ON ITS OWN.** `timeout`,
+    `http` and `connect` only incremented `self.fallbacks`, so a brain started
+    with the wrong `BRAIN_DECISION_KEY` answered 401 on every call and wrote
+    ZERO lines anywhere a person reading the journal after a restart could see
+    -- the fail-open-below-ERROR family, where the only symptom is an absence.
+
+    The elapsed ms is on the line because it is what separates the two things
+    `connect` conflates: a refusal at ~0 ms from a host that is away and burns
+    the whole budget.
+    """
+    c = _loud_client(opener=_Opener(raises=raises))
+    with caplog.at_level(logging.WARNING, logger=dc.log.name):
+        assert c.decide(LOUD_STATE, Q) is None
+
+    warnings = [r for r in caplog.records
+                if r.name == dc.log.name and r.levelno >= logging.WARNING]
+    assert len(warnings) == 1, \
+        f"{reason}: expected exactly 1 WARNING, got {len(warnings)}: " \
+        f"{[r.getMessage() for r in warnings]}"
+    msg = warnings[0].getMessage()
+    assert reason in msg, f"the line does not name the reason: {msg!r}"
+    assert re.search(r"\d+ ms", msg), f"the line carries no elapsed ms: {msg!r}"
+    assert LOUD_PEER in msg, f"the line does not name host:port: {msg!r}"
+
+
+@pytest.mark.parametrize("raises", [
+    TimeoutError(),
+    urllib.error.HTTPError("u", 401, "x", {}, None),
+    urllib.error.URLError("refused"),
+    OSError("no route"),
+])
+def test_NO_FAILURE_LINE_CARRIES_THE_KEY_THE_STATE_OR_THE_PATH(raises, caplog):
+    """The privacy half, asserted over the WHOLE capture rather than one line,
+    so a second handler added later cannot leak what the first does not.
+
+    The state is his content and never leaves this module (the module
+    docstring's own rule); the key is a secret and not even its LENGTH is
+    logged, which is why the word `key` must not appear at all. The request
+    path is excluded too: host:port is the most an operator needs to tell a
+    wrong address from a wrong key.
+    """
+    c = _loud_client(opener=_Opener(raises=raises))
+    with caplog.at_level(logging.DEBUG, logger=dc.log.name):
+        assert c.decide(LOUD_STATE, Q) is None
+
+    text = "\n".join(r.getMessage() for r in caplog.records)
+    for forbidden in (LOUD_KEY, LOUD_STATE, "Bearer", "Authorization",
+                      "/v1/systemone"):
+        assert forbidden not in text, f"{forbidden!r} reached a log line: {text!r}"
+    assert "key" not in text.lower(), \
+        f"a key, or its length, is named on a log line: {text!r}"
 
 
 @pytest.mark.parametrize("payload", [
