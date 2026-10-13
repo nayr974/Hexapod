@@ -525,25 +525,31 @@ worktree; and never merge into a tree a gate is running on.
   question kind, options, probabilities, chosen, the live path's answer,
   `consumed: false`, run or turn id; never the state text. `row_keys` in both
   modules; the ledger source `social`.
-- **H3. Shadow D1, D2, D3 (brain; brief 158).** Addressed on every final
-  transcript beside the gate row; response class on every utterance inside a
-  response window beside the regex and the attentive read; worth-it-now
-  beside every L4 job 1 call. Nothing consumes. Measure: rows per day per
-  question; the fallback count (expected 0 after the first hour).
-- **H4. The reading (planning session, from the rows after a week of his
-  turns).** Per question: agreement with the live path; calibration against
+- **H3. D3, D2, D1 consumed behind per-question knobs and thresholds (brain;
+  brief 158; REVISED 2026-10-13 on Ryan's word, no shadow week).**
+  `BRAIN_DECIDE_WORTH`, `BRAIN_DECIDE_RESPONSE`, `BRAIN_DECIDE_ADDRESSED`
+  (allowlist form, off in code), each with `BRAIN_DECIDE_<Q>_MIN_P` (0.8, 0.8,
+  0.9). D3 gates L4 job 1 (`hold` and `drop` act; `raise` lets the call run);
+  D2 feeds the outcome writer (the regex kept as a sibling flag on the row);
+  D1 ASYMMETRIC: `robot` changes nothing, the other three suppress the answer
+  only above the threshold and the console marks the turn. Below threshold or
+  on any failure: today's path, the row counting it. Measure: rows per day per
+  question; consumed share; fallbacks by reason (expected 0 after the first
+  hour); the gate rows, outcome rows and L4 call counts against the previous
+  day's.
+- **H4. The labelled session and the daily reading (planning session).** One
+  twenty-minute scripted session with Ryan (talk to the robot; talk to someone
+  else present; mutter; interrupt with "stop" and with "mm-hm"), the order
+  named by him afterwards and matched to the rows by time, no words copied.
+  Then daily per question: agreement with the live path, consumed share,
   the store's outcome column (D1: a FINAL run he continued; D2: the
-  posterior's own window; D3: whether the L4 call produced words or
-  `STAY_SILENT`); the disagreement cases by kind and count. A question is
-  released to H5 only on this reading, named in RYAN-DECISIONS if its
-  consumption changes behaviour he sees.
-- **H5. Consume per question behind a knob** (`BRAIN_DECIDE_<Q>=1`,
-  allowlist form), the live path the fallback the row counts; each in its own
-  announced restart with its measure. D1 feeds the scene's conversation
-  states and the "speaks to the room" opening; D2 feeds the outcome writer;
-  D3 gates L4 job 1.
-- **H6. D4, D5, D8 in shadow** once H5 has one question live; **D6** needs
-  the partial-transcript stream and is its own package; **D7, D9** after D1.
+  posterior's own window; D3: words or `STAY_SILENT`) against the consumed
+  answers, the disagreements by kind and count; a threshold or a knob moves
+  the same day, recorded in the handoff.
+- **H5. The next questions** (D4, D5, D8, then D9 and D7) each enter the same
+  way: knob, threshold, the live path as the counted fallback, its own
+  announced restart; **D6** needs the partial-transcript stream and is its own
+  package.
 - **Vision arm:** the mmproj bench is a separate brief after H5, not a
   dependency of anything above.
 
@@ -575,7 +581,7 @@ A4 --> B1 ----'      |      |             |
 B2 (prompt) ---------'      |             |
 D1 -------------------------'   E1 -------'
 F1, F2 after E3;  G1, G2 after D2 (rows exist) and E2 (speech rows exist)
-H1 --> H2 --> H3 (shadow, brief 158) --> H4 (the reading) --> H5 per question; H6 after H5
+H1 --> H2 --> H3 (consumed with thresholds, brief 158) --> H4 (his session, the daily reading) --> H5 per question
 Pi step: independent, chained on the stand-down and task 118
 ```
 

@@ -1,4 +1,6 @@
-# Task 158: the decision engine as a service, and three questions in shadow (gx10-2)
+# Task 158: the decision engine as a service, and three questions consumed behind thresholds (gx10-2)
+
+(File name kept from the first draft; REVISED 2026-10-13 on Ryan's word, verbatim: "instead of a long data collection period, how could we impliment it?". The shadow week is gone; the guard is the threshold, the fallback and the console mark.)
 
 **Box:** gx10-2 (the service; the brain-side client and rows are brain code,
 which gx10-2 builds; gx10-1 restarts). **Written:** 2026-10-13 by the planning
@@ -18,10 +20,13 @@ a later brief per question).
 ## Goal
 
 Run d3-flash as a keyed service on the speech box, give the brain one client
-with a budget and a counted fail-open, and ask it three questions IN SHADOW
-beside the live path on Ryan's real turns, writing one row per decision with
-the live path's answer beside it. Nothing consumes an answer. The reading
-(H4) is the planning session's, from the rows, after a week of his turns.
+with a budget and a counted fail-open, and have it DECIDE three questions on
+Ryan's real turns from the first restart, each behind its own knob and
+confidence threshold, today's path deciding below the threshold or on any
+failure, one row per decision carrying both answers and which was consumed.
+The questions enter in order of what a wrong answer costs: D3 (worth it now),
+D2 (response class), D1 (addressed, asymmetric). The reading (H4) is the
+planning session's, daily, plus one twenty-minute labelled session with Ryan.
 
 ## Constraints (every one applies to every agent this brief launches, and the brief says so)
 
@@ -87,31 +92,49 @@ the live path's answer beside it. Nothing consumes an answer. The reading
    the modality rule). Tests: the request body byte-compared to a fixture; a
    stub server returning each failure shape drives the `None` path and the row.
 4. **The row.** `social.decision` on the `social` ledger source: `kind`,
-   `options`, `probs`, `chosen`, `live_answer`, `consumed: false`, `fallback`,
+   `options`, `probs`, `chosen`, `live_answer`, `consumed`, `min_p`, `fallback`,
    `fallback_reason`, `latency_ms`, `state_chars`, `turn_id` or `run_id`.
    `row_keys` in both modules. A reader helper that selects keys by name; a
    test that the row builder refuses a `state` or `text` key.
-5. **Shadow D1, addressed.** On every final transcript of a `voice` turn, in
-   parallel with the existing gate evaluation and never on its path: options
-   `robot`, `room`, `other_person`, `self`; state = the transcript plus who is
-   present (names or `stranger`), the conversation state from the scene row,
-   and whether the robot spoke in the last 10 s. `live_answer` is the gate
-   row's trace class (`floor:shadow:*` or `floor:classifier:ambient`).
-6. **Shadow D2, response class.** Inside every response window the outcome
-   writer already evaluates (design 3.6; `bid.py` / the outcome row), on the
-   person's first utterance in the window: options `engaged`, `brush_off`,
-   `unrelated`; state = the act kind and rung, and the utterance. `live_answer`
-   is the writer's class (`positive`, `negative`, `none`) with the regex hit
-   as a sibling flag.
-7. **Shadow D3, worth it now.** Before every L4 job 1 call (words for a rung
+5. **D3, worth it now (first).** Before every L4 job 1 call (words for a rung
    4 or 5): options `raise`, `hold`, `drop`; state = the agenda item's subject
    and origin (ours, not his), the openness, the conversation state, the time
-   since his last turn. `live_answer` is filled AFTER the L4 call returns:
-   `spoke`, `stay_silent`, `lower_rung`, `aborted`.
-8. **Knobs.** One master `BRAIN_DECISION_SHADOW` (allowlist form, default OFF
-   in code; ON in gx10-1's brain.env is gx10-1's step line) and nothing per
-   question yet. With the knob off, no call is made and no row written (a
-   test asserts zero rows and zero sockets on a seeded turn).
+   since his last turn. CONSUMED above `BRAIN_DECIDE_WORTH_MIN_P` (0.8): `hold`
+   returns the candidate to the held queue with its reason, `drop` retires it
+   for the day, `raise` lets the call run; below the threshold the call runs
+   as today. `live_answer` is filled AFTER the call where one ran: `spoke`,
+   `stay_silent`, `lower_rung`, `aborted`; `not_run` where D3 held or dropped.
+6. **D2, response class (second).** Inside every response window the outcome
+   writer already evaluates (design 3.6; `bid.py` / the outcome row), on the
+   person's first utterance in the window: options `engaged`, `brush_off`,
+   `unrelated`; state = the act kind and rung, and the utterance. CONSUMED
+   above `BRAIN_DECIDE_RESPONSE_MIN_P` (0.8): `engaged` scores positive,
+   `brush_off` negative, `unrelated` none; below it the writer's own class
+   (`positive`, `negative`, `none`) stands. The regex hit is a sibling flag on
+   the row either way; `live_answer` is the writer's class.
+7. **D1, addressed (last, ASYMMETRIC).** On every final transcript of a
+   `voice` turn, before the run is created: options `robot`, `room`,
+   `other_person`, `self`; state = the transcript plus who is present (names
+   or `stranger`), the conversation state from the scene row, and whether the
+   robot spoke in the last 10 s. `robot` at any probability changes nothing
+   from today. `room` / `other_person` / `self` at or above
+   `BRAIN_DECIDE_ADDRESSED_MIN_P` (0.9) suppresses the reply: the turn is
+   persisted as today with `source` unchanged, no run is created, the row
+   records it, and the console's chat panel marks the turn "not addressed
+   (room / other person / self, p)" so he sees why the robot stayed quiet.
+   Below the threshold the gate decides as today. `live_answer` is the gate
+   row's trace class. A turn carrying a `system_context` directive (a merged
+   presence wake, the greeting-bound finding) is never suppressed.
+8. **Knobs.** `BRAIN_DECIDE_WORTH`, `BRAIN_DECIDE_RESPONSE`,
+   `BRAIN_DECIDE_ADDRESSED` (allowlist form, default OFF in code; which are ON
+   in gx10-1's brain.env is gx10-1's step line, in the order above across
+   announced restarts if it chooses) and the three `_MIN_P` thresholds with
+   the defaults above. With a knob off, no call is made for that question and
+   no row written (a test asserts zero rows and zero sockets on a seeded
+   turn). The row's `consumed` is true only when the engine's answer decided.
+   The knob-off arm of each question is a TEST asserting the live path's
+   behaviour unchanged (the knob-OFF rule), and each consumed branch is
+   reproduced on the pre-change code where it differs.
 9. **Restart.** gx10-1 takes the brain restart on its step line (the pull is
    the publish; the four gates on the union first); the step line reads the
    first `social.decision` row of each kind as the publish's work, not the
@@ -121,10 +144,13 @@ the live path's answer beside it. Nothing consumes an answer. The reading
 
 - H1: the 1 Hz record across the load; resident size; the readiness barrier's
   first real answer; the four speech endpoints before and after.
-- Per question, over the first evening of his turns: rows, fallbacks by
-  reason, p50/p95 latency as the brain saw it, the distribution of `chosen`,
-  the agreement with `live_answer` (D1 and D2) with the query that produced
+- Per question, over the first evening of his turns: rows, consumed share,
+  fallbacks by reason, p50/p95 latency as the brain saw it, the distribution
+  of `chosen` and of the top probability (so the threshold can be read
+  against it), the agreement with `live_answer` with the query that produced
   each count, and the state length distribution against the `-b` bound.
+- The twenty-minute labelled session is the planning session's to arrange
+  with Ryan and read; the brief does not wait on it.
 - The whole-tree receipt and the test-time assertion (no added wall time).
 
 ## Acceptance
@@ -134,8 +160,12 @@ the live path's answer beside it. Nothing consumes an answer. The reading
 - Rows exist for all three kinds from his real turns, none carrying text (a
   reader over every row asserts the key set).
 - Fallback count after the first hour: 0, or each one explained by kind.
-- Nothing consumed: `consumed: false` on every row; the gate rows, outcome
-  rows and L4 calls unchanged against the previous day's counts.
+- Consumed share and fallback count per question with their queries; every
+  D1 suppression visible on the console with its option and probability; the
+  gate rows, outcome rows and L4 call counts read against the previous day's
+  with the difference attributed to consumed rows.
+- A turn carrying a directive is never suppressed (a test with the real merge
+  window, not 0.0).
 - The results file names what is untested (D4 to D9; the vision arm) and
   carries the H4 reading rule for the planning session: agreement and
   calibration per question against the store's outcome column, named per

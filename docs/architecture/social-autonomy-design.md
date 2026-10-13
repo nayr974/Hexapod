@@ -604,18 +604,38 @@ policy is set by focus and openness, numbers); SEV's event vocabulary (a
 perception question, text from a frame; it waits on the vision arm and a
 labelled set, brief 157's scope rule).
 
-**How it enters: shadow first, every time.** A decision point is wired in
-three steps, each its own measure: (1) SHADOW: the engine is asked beside the
-live path, its answer and the live path's are written to one
-`social.decision` row with the outcome the store later records (did a run
-reach FINAL, did he keep talking, did the posterior score it), and nothing
-changes; (2) the agreement rate and the calibration (a 0.9 should be right
-nine times in ten) are read over a week of his turns from the rows, per
-question, before anything consumes an answer; (3) CONSUME behind a knob per
-question, the live path kept as the fallback the row counts. The labelled
-text fixture problem (results 157: one set of 40 in the repo) is answered by
-the shadow rows, not by inventing labels: the outcome column IS the label,
-and a question whose outcome cannot be read from the store is not consumed.
+**How it enters: consumed from the first restart, with the fallback doing the
+safety work (RYAN, 2026-10-13: "instead of a long data collection period, how
+could we impliment it?").** The first draft of this section had a week of
+shadow before anything consumed an answer; Ryan declined the wait, and the
+guard moves from the data to the threshold:
+- **A confidence threshold per question.** An answer COUNTS only when the top
+  option's probability is at or above the question's threshold (0.8 to start;
+  0.9 where a wrong answer suppresses an answer he expects). Below it, today's
+  path decides. Every decision writes one `social.decision` row carrying the
+  engine's answer, the live path's answer, which one was consumed, and the
+  outcome the store later records (did a run reach FINAL, did he keep talking,
+  did the posterior score it); so the row set is the same as a shadow's, read
+  while the behaviour is already live.
+- **Questions enter in order of what a wrong answer costs.** D3 first (a wrong
+  `hold` is one remark fewer); D2 second (a wrong class moves a posterior by
+  one row); D1 last and ASYMMETRIC: `robot` changes nothing from today, and
+  `room` / `other_person` / `self` suppresses an answer only at or above 0.9,
+  with the console marking the turn as not addressed so he can see why the
+  robot stayed quiet. The robot cannot be made worse than today without the
+  reason on the screen.
+- **Labels come from him in twenty minutes, not from a week.** One scripted
+  session on his word: talk to the robot; talk to someone else in the room;
+  mutter at the screen; interrupt it once with "stop" and once with "mm-hm".
+  He names the order afterwards and the planning session matches it to the
+  rows by time: a few dozen labelled decisions for D1, D2 and D6 in an
+  evening, from him knowing what he did, no words copied anywhere.
+- **The reading is daily, not weekly:** agreement with the live path, the
+  share of decisions above the threshold, and the outcome column against the
+  consumed answers, per question, as a query the planning session runs; a
+  threshold or a knob moves on it the same day. The labelled text fixture
+  problem (results 157: one set of 40 in the repo) is answered by these rows
+  and his session, not by inventing labels.
 
 **What it costs the design.** One more service on the speech box (12.5 GiB
 of a pool that serves four), one more link call on some turns (250 ms budget,
