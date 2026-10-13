@@ -2160,7 +2160,16 @@ other worker's box; a brief names the box it is for.
   inside the window refutes an empty-room label outright. And
   `room_now.n_present` read 0 while he was present and talking, the roster
   under-reporting in the direction opposite to the phantom, a finding for
-  133 A.2 and not a guess about its cause.
+  133 A.2 and not a guess about its cause (MEASURED 2026-10-13 03:51-06:01Z,
+  gx10-1: REFUTED FOR VISUAL PRESENCE in 2,095 samples pairing `n_present` with
+  a face delivered inside 2.0 s, `n_present == 0` on 0 of them; one window, one
+  person; the original reading predates the instrument and was probably
+  CONVERSATIONAL presence, 'he was talking so he was present', which cannot
+  tell a person in the room from one a room over, the same substitution the 59
+  sampler's first version made; `n_present` is gated on `in_view`, `age_s <=
+  4.0` since the last DETECTION, so it legitimately reads 0 in a detection gap
+  while persistence holds the roster row up to 42 s, a different zero from the
+  keying fault's `people 0 / names []`).
   Two more, 2026-09-26 (task 113, gx10-1): `$.detail` is not a path on
   perception's ledger rows, because `room.py:1211-1213` FLATTENS the `Event`
   dataclass, so `json_extract(json,'$.detail.was_key')` is NULL for ever and
