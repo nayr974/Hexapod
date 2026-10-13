@@ -579,3 +579,80 @@ the census.
   the Part B agent against the receipt), both found by hand after the fact.
   The census is the instrument that would make it a rate; this change is the
   first receipt-side reading of it on this box.
+
+---
+
+## 8. The rebase onto 160, and the three faults it exposed
+
+161 was built on `f0e72622` and rebased onto `ede416e5` (160: `d4da41bb` code,
+`ede416e5` docs). `tools/four_gates.sh` **auto-merged with no conflict** and
+`tests/test_four_gates.py` conflicted append-against-append, both blocks kept.
+A clean text merge of that script was not a correct merge, and the three things
+below were all found by looking rather than by a test going red first.
+
+### 8a. THE FIFTH GATE HAD NO CENSUS, AND THE MERGE WAS CLEAN
+
+160 adds `test-overlay` as a fifth gate **inside** the gate loop but in its own
+`if [ "$g" = "test" ]` block, after `make "$g"` has already run. It is a gate by
+every test this file applies: it has a `GATE test-overlay exit N` line, its
+status enters `$rcs`, and it increments `gate_count`, which is what the verdict
+prints as `over 5 gates`.
+
+161's `census before "$g"` fires at the top of the iteration -- **before `make
+test`, which is seven minutes earlier.** So after the merge the fifth gate was
+the one gate with no census immediately before it: the exact hole 161 exists to
+close, reintroduced by a merge that git reported as clean and that `bash -n`
+accepted. Closed with `census before test-overlay || exit 97` and
+`census after test-overlay`.
+
+**And 161's own arms could not see it.** The three source-level clauses match
+the literal `"$g"` and assert it appears exactly once -- which a five-gate
+script with four censuses satisfies perfectly. So a fourth clause was added
+that counts, with **the script's own `gate_count` increments as the
+denominator** rather than a literal 5 or the `for g in` list, which does not
+name the fifth gate. Driven red by removing the new call:
+`1 pre-gate census call(s) for 2 gates ... census=[373] makes=[375, 478]`,
+restored byte-identical (`4997287ab55d5ae6` both sides).
+
+### 8b. 160's COLLECTION CENSUS HAS NEVER RUN ON THIS BOX, AND SAID NOTHING
+
+160's `test` gate calls the collection census as
+`"$REPO/.venv/bin/python" "$REPO/tools/module_level_skips.py" --receipt`.
+**`$REPO/.venv` exists in the main checkout and NOT IN A WORKTREE** -- and every
+receipt on gx10-1 is taken from a worktree, 140's included. So on this box that
+command could not run, and because it is `2>&1 | sed 's/^/  /'`, the pipe hands
+the exit status to `sed` and nothing reaches `$rcs`: **the symptom is a MISSING
+LINE in the receipt, not an error.** A reader would see a receipt with no
+collection census and no reason given, which is this repo's own
+empty-instrument-passes family in another box's code. It surfaced only because
+two of 160's arms went red on the rebase.
+
+Fixed by resolving the interpreter -- `MODULE_SKIP_PY`, then
+`$REPO/.venv/bin/python`, then `$UV_PROJECT_ENVIRONMENT/bin/python`, then
+`python3` -- and by **making the absence loud**: if none resolves, the receipt
+prints `module-skips UNREAD: no interpreter found ... THIS IS NOT A ZERO AND NOT
+A CLEAN TREE`. A fallback is safe here *only* because the tool prints its own
+`sys.executable` beside its numbers: `.venv/bin/python` reads 34 uncollected on
+this box and a bare `python3` reads 51, both correct and about different
+environments, and the printed interpreter is what stops the two being quoted as
+one. 160's arm now pins `MODULE_SKIP_PY` to its own `sys.executable`, so the
+count it asserts and the count the script produces are about one interpreter.
+
+This is gx10-2's code and the defect is a LAYOUT assumption, not a logic error:
+the author's box runs receipts from a checkout that has `.venv`.
+
+### 8c. UNIQUENESS STANDING IN FOR IDENTITY
+
+161's loop-shape arm asserted `len(dones) == 1` over the whole executable file
+to identify the gate loop's closing `done`. That is a claim about the file, not
+about the loop. Adding the interpreter resolution above -- a `for _cand in ...;
+do ... done` elsewhere in the same function -- made it red with
+`AssertionError: ([441, 489], 375)` **while the gate loop was untouched.**
+
+The pin was right to fire and wrong in what it named. The matching `done` of a
+`for` is the one at the **same indentation**, which is a structural fact about
+the block; "the only `done`" is a global count that any unrelated loop
+falsifies. Now matched by the `for g in` line's own leading whitespace. The
+general form: **when a pin identifies a thing by its uniqueness, the next
+addition anywhere in the file is a false positive, and a false positive in a
+shape pin trains the reader to weaken it.**

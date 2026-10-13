@@ -884,9 +884,12 @@ def test_THE_CENSUS_CALL_SITS_INSIDE_THE_GATE_LOOP():
     assert len(post) == len(gate_makes), (
         f"{len(post)} end-of-gate census call(s) for {len(gate_makes)} gates: "
         f"census={post} makes={gate_makes}")
-    for c, m in zip(pre, gate_makes):
+    #: `strict=True` is not ceremony: the lengths are asserted equal above, so a
+    #: silent truncation here would mean one of those assertions had stopped
+    #: holding -- the pairing and the count must fail together or neither.
+    for c, m in zip(pre, gate_makes, strict=True):
         assert c < m, (
             f"a pre-gate census at line {c} does not precede its gate at {m}")
-    for m, a in zip(gate_makes, post):
+    for m, a in zip(gate_makes, post, strict=True):
         assert m < a, (
             f"an end-of-gate census at line {a} does not follow its gate at {m}")
