@@ -402,12 +402,21 @@ class Answerer:
             self._moment._cooldowns[who] = self._clock() + rows.ACT_COOLDOWN_S
         return row
 
-    def score(self, *, attentive: dict[str, bool] | None = None) -> list[dict[str, Any]]:
+    def score(self, *, attentive: dict[str, bool] | None = None,
+              decider: Any = None) -> list[dict[str, Any]]:
         """Score every pending act whose window has closed. On the LEVEL.
 
         `attentive` is the roster's current reading per person -- a LEVEL, read
         now, not an edge remembered from the moment of the act. A person missing
         from it reads None, which is neutral.
+
+        **TASK 158 D2 IS CONSULTED HERE AND CHANGES ONE FIELD.** `decider` is
+        None on every process that did not wire it and on every box with
+        `BRAIN_DECIDE_RESPONSE` off, and then this method is bit-for-bit what it
+        was: `verdict_for`'s attentive-level class goes onto the row. With the
+        knob on, the engine's answer replaces that class ONLY above the floor,
+        and the live class travels to the row D2 writes either way, so the two
+        are a labelled pair rather than one number replacing another.
         """
         now = self._clock()
         due = [entry for entry in self._pending if now >= entry[0]]
@@ -417,9 +426,19 @@ class Answerer:
             who = act.get("who")
             level = None if attentive is None or not isinstance(who, str) \
                 else attentive.get(who)
+            verdict = verdict_for(attentive_after=level)
+            if decider is not None:
+                try:
+                    verdict = decider.verdict(
+                        act, live_verdict=verdict,
+                        window_s=rows.OUTCOME_WINDOW_S, at=self._wall(),
+                        session_id=self._session_id)
+                except Exception:  # noqa: BLE001 - an opinion never costs a row
+                    log.warning("bid: the response decider raised", exc_info=True)
+                    verdict = verdict_for(attentive_after=level)
             row = outcome_row(
                 ts=_iso(self._wall()), act=act.get("why") or "", kind=act["kind"],
-                rung=act["rung"], who=who, verdict=verdict_for(attentive_after=level),
+                rung=act["rung"], who=who, verdict=verdict,
                 level=level, window_s=rows.OUTCOME_WINDOW_S, posterior=posterior)
             self._append(row)
             self.outcomes += 1

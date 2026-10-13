@@ -1472,6 +1472,9 @@ DECISION_CONSUMED = "consumed"
 #: `json.kind`: which question. A CLOSED set, below.
 DECISION_KIND = "kind"
 
+#: TASK 158 D2: the sibling flag, on a `response` row only.
+DECISION_REGEX_HIT = "regex_hit"
+
 #: The three questions, in the order the brief arms them -- by the cost of a
 #: wrong answer, cheapest first. `addressed` is built and stays OFF in
 #: gx10-1's env until a labelled session gives it an accuracy number
@@ -1492,6 +1495,12 @@ DECISION_WRITES: frozenset[str] = frozenset({
     DECISION_EVENT_KEY, "ts", DECISION_KIND, "options", "probs", "chosen",
     "live_answer", DECISION_CONSUMED, "min_p", "fallback", "fallback_reason",
     "latency_ms", "state_chars", "turn_id", "run_id",
+    #: TASK 158 D2: the PHRASE LIST's verdict on the same utterance, beside the
+    #: engine's, "either way" (brief 158 step 6). `None` on every other kind and
+    #: on a response row whose utterance could not be read -- which is a third
+    #: state and not a miss, so a reader groups by it rather than reading False
+    #: as "the phrase list looked and found nothing".
+    DECISION_REGEX_HIT,
 })
 
 

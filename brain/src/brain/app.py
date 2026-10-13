@@ -2550,6 +2550,60 @@ class Brain:
             speech=lambda: bool(self.config.social_speech),
         )
 
+    def _bind_social_deciders(self, task: Any) -> None:
+        """TASK 158 D3 and D2: the decision engine's two consumers. A SEAM, tested.
+
+        **ONE CLIENT FOR BOTH QUESTIONS, TWO CONSUMERS.** The client holds the
+        connection and the budget and counts its own fallbacks; the consumers
+        hold a knob, a floor and the counters for their own question, and giving
+        them one client each would open two connections to one service and make
+        the fallback counts unreadable as a total.
+
+        **THE CLIENT IS None WHEN THE ADDRESS IS NOT CONFIGURED, AND THE
+        CONSUMERS ARE STILL BUILT.** `DecisionClient.from_env` returns None and
+        logs why (no `BRAIN_DECISION_URL`, no key), rather than raising, so a
+        brain with these knobs off and no service configured boots unchanged.
+        The consumers are built anyway because a knob ON with no client must be a
+        ROW with `fallback_reason: not_configured` and not a silent pass-through
+        -- "D3 is armed" and "D3 is answering" are different readings, and only
+        the consumer can write the row that tells them apart.
+
+        THE KNOBS ARE NOT READ HERE. Each consumer reads its own at the moment of
+        use, through the same `get` the rest of the config uses, for
+        `_speech_enabled`'s reason: this path's irreversible act is speaking to
+        Ryan, and a knob read at boot is the last thing that should decide it.
+        """
+        from .decision.client import DecisionClient
+        from .social.decide import ResponseDecider, WorthDecider
+
+        get = self._decision_env
+        client = DecisionClient.from_env(get)
+        task.bind_deciders(
+            worth=WorthDecider(client=client, get=get, store=self.store,
+                               moment=self.social_moment),
+            response=ResponseDecider(client=client, get=get, store=self.store),
+        )
+        log.info("social deciders: bound (client=%s, worth=%s, response=%s)",
+                 client is not None,
+                 task._decider.on() if task._decider else False,
+                 task._response_decider.on() if task._response_decider else False)
+
+    @staticmethod
+    def _decision_env(name: str, default: str = "") -> str:
+        """The env, read LIVE, for the decision knobs and the service's address.
+
+        `os.environ` and not a captured `Config`: `Config` is built once at boot
+        and the three `BRAIN_DECIDE_*` knobs plus their floors are meant to be
+        raiseable without a deploy (brief 158 step 8's "read from the env at the
+        call site"). The address and the key are read once, at `from_env`, which
+        is the one place a change there does need a restart -- stated rather than
+        implied, because a knob that is live and an address that is not is
+        exactly the pair a reader gets wrong.
+        """
+        import os
+
+        return os.environ.get(name, default)
+
     def _tts_answering(self) -> bool:
         """Is the voice box answering? TASK 143 ITEM 1, the social path's probe.
 
@@ -2759,6 +2813,10 @@ class Brain:
             #: DRIVE it; the reason it happens in the lifespan and not in
             #: `start()` is in that method's docstring.
             self._bind_social_speech(self.social_moment_task)
+            #: TASK 158: beside the speech bind and for the same reasons -- both
+            #: are seams with their own tests, and both are what makes an
+            #: otherwise-built consumer reachable at all.
+            self._bind_social_deciders(self.social_moment_task)
             self._social_moment_task_handle = asyncio.create_task(
                 self.social_moment_task.run(), name="social-moment")
             log.info("social moment: attached (%s)",

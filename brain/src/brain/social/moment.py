@@ -1594,6 +1594,17 @@ class MomentTask:
         self._hold: Any = None
         self._tts_ok: Any = None
         self._speech: Any = None
+        #: TASK 158 D3: the worth decider, injected the same way and None on every
+        #: process that did not wire it -- which is every box with
+        #: `BRAIN_DECIDE_WORTH` off, since `perform` then asks nobody and the act
+        #: path is bit-for-bit today's.
+        self._decider: Any = None
+        #: TASK 158 D2: the response decider, injected the same way and consulted
+        #: only inside `Answerer.score`. Separate object from D3's because the two
+        #: questions have their own knob, their own floor and their own counters,
+        #: and one object answering both would make a fallback on one read as a
+        #: fallback on the other.
+        self._response_decider: Any = None
         self.performed = 0
         #: Per-origin counts, so a census can say which faculty the robot acted on
         #: rather than only that it acted.
@@ -1695,6 +1706,21 @@ class MomentTask:
         self._tts_ok = tts_ok
         self._speech = speech
 
+    def bind_deciders(self, *, worth: Any = None, response: Any = None) -> None:
+        """TASK 158: the two decision-engine consumers. A SEAM WITH A TEST ON IT.
+
+        A method and not two constructor arguments for `bind_speech`'s reason and
+        for task 143 item 1's: four keyword arguments buried in `_lifespan` were
+        asserted by nobody, `tts_ok=None` went unnoticed, and the robot refused
+        799 consecutive remarks `tts_down` over eighteen hours with the voice box
+        answering. Both of these default to None and None is the robot's whole
+        behaviour today, so a bind that silently did not happen would look
+        exactly like the knobs being off -- which is the failure mode that story
+        is about. `tests/rules/test_social_decide_bind.py` drives it.
+        """
+        self._decider = worth
+        self._response_decider = response
+
     def bind_loop(self, loop: Any) -> None:
         import asyncio
         self._loop = loop
@@ -1794,11 +1820,15 @@ class MomentTask:
         #: `verdict_for` reads a missing person as NEUTRAL, which moves no posterior,
         #: and reading "gone" as "did not like it" would teach the robot that
         #: answering drives people away.
+        #: TASK 158 D2: the response decider rides into `score`, which is where the
+        #: outcome's class is decided. None with the knob off, and then `score` is
+        #: bit-for-bit today's.
         if self._answerer is not None:
-            self.scored += len(self._answerer.score(attentive={
-                str(p.get("who")): bool(p.get("attentive"))
-                for p in (scene.get("people") or [])
-                if isinstance(p, dict) and isinstance(p.get("who"), str)}))
+            self.scored += len(self._answerer.score(
+                decider=self._response_decider, attentive={
+                    str(p.get("who")): bool(p.get("attentive"))
+                    for p in (scene.get("people") or [])
+                    if isinstance(p, dict) and isinstance(p.get("who"), str)}))
         #: **THE DECISIONS ARE RETURNED, NOT PERFORMED** (ruled 2026-10-03). `perform`
         #: is async and this is not: `run()` awaits each one. A copy of the row, so
         #: the extra key cannot reach the row that was stored -- readers assert the
@@ -1988,6 +2018,26 @@ class MomentTask:
                 #: `unknown` rather than inventing one.
                 "subject": (getattr(candidate, "meta", None) or {}).get("subject", ""),
                 "origin": (getattr(candidate, "meta", None) or {}).get("origin", ""),
+                #: **THE CANDIDATE OBJECT ITSELF TRAVELS, and this is the one key on
+                #: a decision that is not data.** TASK 158 D3 needs it: a consumed
+                #: `hold` "returns the candidate to the held queue with its reason"
+                #: (brief 158 step 5), `Moment.hold_candidate` takes a CANDIDATE, and
+                #: this line is the last place in the process where one exists --
+                #: `tick` returns dicts and `perform` takes a `Mapping`, so without
+                #: this the act site could implement `raise` and `drop` and not
+                #: `hold`, and two options of three is worse than none (a `hold`
+                #: served as a `drop` retires a want the engine meant to defer, the
+                #: one direction with no way back).
+                #:
+                #: IT IS ROW-SAFE BY CONSTRUCTION, not by care at the call sites:
+                #: `perform.rows_act` selects the keys it writes BY NAME
+                #: (`openness`, `value`), `initiate_row` takes explicit arguments,
+                #: and `tick` returns `dict(row) | {"decisions": ...}` precisely so
+                #: the decisions cannot reach the moment row that is stored. No
+                #: reader serialises a decision whole; if one ever does, it will
+                #: fail on this key loudly rather than leak, because a `Candidate`
+                #: is not JSON.
+                "candidate": candidate,
             }
         why = str(decision.get("why") or "")
         #: **HELD ONLY WHEN AVAILABILITY WAS THE WHOLE OF THE REFUSAL** (D1: "a
@@ -2135,6 +2185,7 @@ class MomentTask:
             answerer=self._answerer, speech_enabled=self._speech_enabled(),
             rest_factor=self._moment.rest_factor(), hold=self._hold,
             tts_ok=self._tts_ok, opening=decision.get("opening"),
+            decider=self._decider,
             now=self._moment._wall())
 
     def _speech_enabled(self) -> bool:

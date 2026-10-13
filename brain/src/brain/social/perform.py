@@ -41,7 +41,16 @@ WRITER = "brain.social.perform"
 #: Every reason `perform` can return without acting. The gate's own refusals are
 #: passed through under their own names (`resting`, `cost`, `acted_this_episode`, …),
 #: so a census joins one vocabulary rather than two.
-REFUSALS: tuple[str, ...] = ("not_chosen", "speech_off", "no_answerer", "no_rung")
+#: TASK 158 D3: the two the DECISION ENGINE can add. They are this module's own
+#: names and not the gate's, deliberately: the gate never refused these acts --
+#: it chose them, and a second decider then said "not now" or "not today". A
+#: census that folded them into `cost` or `resting` would lose exactly the
+#: difference H4 exists to read.
+REFUSAL_WORTH_HOLD = "worth_hold"
+REFUSAL_WORTH_DROP = "worth_drop"
+
+REFUSALS: tuple[str, ...] = ("not_chosen", "speech_off", "no_answerer", "no_rung",
+                             REFUSAL_WORTH_HOLD, REFUSAL_WORTH_DROP)
 
 
 async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None,
@@ -50,6 +59,7 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
                   tts_ok: Any = None, session_id: str = "reachy",
                   opening: str | None = None, valence: float = 0.0,
                   beeps: bool = True, speaking: bool = False,
+                  decider: Any = None,
                   now: float | None = None,
                   wall: float | None = None) -> dict[str, Any]:
     """Perform one gate decision. Returns what happened; never raises.
@@ -76,7 +86,7 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
                             answerer=answerer, speech_enabled=speech_enabled,
                             rest_factor=rest_factor, hold=hold, tts_ok=tts_ok,
                             session_id=session_id, opening=opening, valence=valence,
-                            at=at, wall=wall)
+                            decider=decider, at=at, wall=wall)
 
     #: RUNGS 0 TO 3 ARE `bid`'s, unchanged. It composed them, it writes their row, and
     #: it re-applies the rest clamp and the speaking refusal at the act's own door --
@@ -97,7 +107,7 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
 async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                  store: Any, engine: Any, answerer: Any, speech_enabled: bool,
                  rest_factor: float, hold: Any, tts_ok: Any, session_id: str,
-                 opening: str | None, valence: float,
+                 opening: str | None, valence: float, decider: Any,
                  at: float, wall: float | None) -> dict[str, Any]:
     """Rungs 4 and 5: the words job, then the act row from what it reports.
 
@@ -111,7 +121,37 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         return {"performed": False, "reason": "speech_off", "rung": rung,
                 "gate_reason": str(decision.get("why") or "")}
 
+    from . import decide as decide_mod
     from . import l4
+
+    #: **TASK 158 D3, AT THE ONE SITE JOB 1 RUNS**, and after the speech knob, because
+    #: with speech off there is no call for the question to be about. `ask` returns
+    #: None when `BRAIN_DECIDE_WORTH` is off -- no call, no socket, no row -- and a
+    #: `Consulted` otherwise whose `action` is already `raise` for every way the
+    #: engine did not decide (no client, a failure, an answer under the floor), so
+    #: there is exactly one branch here and not four.
+    consulted = None
+    if decider is not None:
+        try:
+            consulted = decider.ask(decision)
+        except Exception:  # noqa: BLE001 - an opinion never costs an act
+            log.warning("perform: the worth decider raised", exc_info=True)
+            consulted = None
+    row_at = at if wall is None else wall
+    if consulted is not None:
+        #: `apply` carries out a consumed hold or drop and hands back what ACTUALLY
+        #: happened: one it could not carry out comes back as `raise` with
+        #: `consumed` false, so an unhonoured hold runs the call rather than
+        #: becoming the drop it was not.
+        consulted = decider.apply(consulted, decision, at=row_at)
+        if consulted.action in (decide_mod.WORTH_HOLD, decide_mod.WORTH_DROP):
+            decider.record(consulted, live_answer=decide_mod.LIVE_NOT_RUN, at=row_at)
+            return {"performed": False,
+                    "reason": (REFUSAL_WORTH_HOLD
+                               if consulted.action == decide_mod.WORTH_HOLD
+                               else REFUSAL_WORTH_DROP),
+                    "rung": rung, "gate_reason": str(decision.get("why") or ""),
+                    "worth": consulted.action}
 
     #: **THE ANSWERER IS FORWARDED**, and the first version passed None, which the
     #: brief's own third sequence caught: with no answerer a lower-rung reply reads as
@@ -129,9 +169,16 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     #: `delivered: true` because a turn was submitted would be the
     #: queued-count-versus-spoken fault in a new place.
     spoke = said.get("admitted") is True and said.get("reason") == ""
+    #: D3's row is written HERE and not before the call, because `live_answer` is
+    #: the one column H4 scores the engine against and it does not exist until the
+    #: words job has reported. A row written at `ask` time would have carried the
+    #: engine's answer with nothing to compare it to.
+    if consulted is not None:
+        decider.record(consulted, live_answer=decide_mod.live_answer_for(said),
+                       at=row_at, run_id=said.get("run_id"))
     row = rows_act(rung=rung, who=who, why=str(decision.get("why") or "gate"),
                    opening=opening, delivered=spoke, decision=decision,
-                   run_id=said.get("run_id"), at=at if wall is None else wall)
+                   run_id=said.get("run_id"), at=row_at)
     try:
         store.append("ledger", {"source": rows.SOURCE, "json": row}, writer=WRITER)
     except Exception:  # noqa: BLE001 - a row never costs the act

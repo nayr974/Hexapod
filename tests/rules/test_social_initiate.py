@@ -57,8 +57,14 @@ class _Answerer:
         self.initiated.append({"rung": rung, "who": who, "why": why})
         return {"event": rows.ACT, "rung": rung, "who": who}
 
-    def score(self, *, attentive=None):
+    def score(self, *, attentive=None, decider=None):
         """TASK 141 commit 2 gave the tick a `score` call and this double lacked it.
+
+        TASK 158 D2 added `decider` and the guard below caught the double the
+        same way, which is the third time this file's own rule has paid for
+        itself. The keyword is MIRRORED, never absorbed by a `**kw`: a double
+        that swallowed unknown keywords would pass while the real `score`
+        changed meaning underneath it.
 
         A hand-written stub of a writer's type is the fixture rule's fault in a class
         (task 112 C.13): one method added to `Answerer` raised `AttributeError` in

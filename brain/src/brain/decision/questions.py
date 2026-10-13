@@ -68,12 +68,24 @@ RESPONSE = Question(
 
 #: The outcome writer's own vocabulary, which a consumed answer maps ONTO. The
 #: mapping is here and not at the call site because it is part of the
-#: question's meaning: `unrelated` scoring `none` rather than `negative` is a
+#: question's meaning: `unrelated` scoring neutral rather than negative is a
 #: claim that talking about something else is not a rebuff.
+#:
+#: **THE THIRD VALUE IS `neutral`, NOT `none`, AND THE FIRST VERSION OF THIS
+#: TABLE SAID `none`.** Brief 158 step 6 writes the writer's classes as
+#: "(`positive`, `negative`, `none`)" and the writer's actual vocabulary is
+#: `social_rows.OUTCOME_VERDICTS` = positive, neutral, negative --
+#: `bid.outcome_row` RAISES `ValueError` on anything else. So a consumed
+#: `unrelated` would have raised at the one moment the engine's answer mattered,
+#: on a path whose caller catches and falls back, i.e. it would have degraded
+#: silently to the live class and the fallback counter would not have moved
+#: either. Found by reading the writer's vocabulary before spending it, not by a
+#: test; pinned below by one that asserts these values ARE the writer's, so the
+#: two can never drift again.
 RESPONSE_TO_VERDICT: Mapping[str, str] = {
     RESPONSE_ENGAGED: "positive",
     RESPONSE_BRUSH_OFF: "negative",
-    RESPONSE_UNRELATED: "none",
+    RESPONSE_UNRELATED: "neutral",
 }
 
 # ------------------------------------------------------------ D1, addressed

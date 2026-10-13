@@ -1,0 +1,181 @@
+"""TASK 158 step 8: the knobs, and the BIND that makes the two consumers reachable.
+
+**THIS FILE EXISTS BECAUSE OF THE 799 REMARKS.** Task 143 item 1: four keyword
+arguments bound inside `_lifespan`, which no test in this tree drives, left
+`tts_ok=None` asserted by nobody, and the robot refused 799 consecutive rung-4
+remarks `tts_down` over eighteen hours with the voice box answering. D3 and D2
+have the same shape -- both consumers default to None, and None is exactly the
+robot's behaviour today -- so a bind that silently did not happen is
+indistinguishable from the knobs being off. `Brain._bind_social_deciders` is
+driven here against a real `MomentTask`, and the knob-by-knob reader census is
+what tells "declared" from "wired".
+"""
+
+from __future__ import annotations
+
+import pathlib
+import time
+
+import pytest
+from brain.app import Brain
+from brain.social import decide as decide_mod
+from brain.social import moment as moment_mod
+from brain.store import Store
+
+SRC = pathlib.Path(__file__).resolve().parents[2]
+
+
+class _Rest:
+    def __init__(self, depth: float = 0.0) -> None:
+        self.depth = depth
+
+
+@pytest.fixture()
+def store(tmp_path):
+    return Store.open(tmp_path / "hexapod.db")
+
+
+def _task(store):
+    now = [1000.0]
+    moment = moment_mod.Moment(store, rest=_Rest(0.0), clock=lambda: now[0],
+                               wall=time.time)
+    return moment_mod.MomentTask(store, moment, clock=lambda: now[0]), moment
+
+
+class _Brain:
+    """Only what `_bind_social_deciders` reads off `self`. Driven, not asserted."""
+
+    def __init__(self, store, moment, env):
+        self.store = store
+        self.social_moment = moment
+        self._env = env
+
+    def _decision_env(self, name, default=""):
+        return self._env.get(name, default)
+
+
+def _bind(store, moment, task, env):
+    Brain._bind_social_deciders(_Brain(store, moment, env), task)
+
+
+# ------------------------------------------------------------------- the bind
+
+
+def test_A_FRESH_TASK_HAS_NO_DECIDERS_AND_THAT_IS_TODAYS_ROBOT(store):
+    task, _moment = _task(store)
+    assert task._decider is None
+    assert task._response_decider is None
+
+
+def test_THE_BIND_IS_WHAT_MAKES_EITHER_CONSUMER_REACHABLE(store):
+    """A `MomentTask` nobody binds asks nobody, whatever the knobs say."""
+    task, moment = _task(store)
+    _bind(store, moment, task, {decide_mod.KNOB_WORTH: "1",
+                                decide_mod.KNOB_RESPONSE: "1",
+                                "BRAIN_DECISION_URL": "http://x:8020",
+                                "BRAIN_DECISION_KEY": "k"})
+    assert isinstance(task._decider, decide_mod.WorthDecider)
+    assert isinstance(task._response_decider, decide_mod.ResponseDecider)
+    assert task._decider.on() is True
+    assert task._response_decider.on() is True
+
+
+def test_ONE_CLIENT_SERVES_BOTH_QUESTIONS(store):
+    """Two clients would be two connections to one service and two fallback counts."""
+    task, moment = _task(store)
+    _bind(store, moment, task, {"BRAIN_DECISION_URL": "http://x:8020",
+                                "BRAIN_DECISION_KEY": "k"})
+    assert task._decider._client is not None
+    assert task._decider._client is task._response_decider._client
+
+
+def test_NO_ADDRESS_IS_NO_CLIENT_AND_THE_CONSUMERS_ARE_STILL_BUILT(store):
+    """The row that tells "armed" from "answering" can only be written by a consumer.
+
+    `DecisionClient.from_env` returns None and logs why rather than raising, so a
+    brain with no service configured boots. If the consumers were skipped with
+    it, a knob left ON would pass silently and the fallback count would be zero
+    for the one reason that is not success.
+    """
+    task, moment = _task(store)
+    _bind(store, moment, task, {decide_mod.KNOB_WORTH: "1"})
+    assert task._decider is not None and task._response_decider is not None
+    assert task._decider._client is None
+    assert task._response_decider._client is None
+
+
+def test_THE_LIFESPAN_CALLS_THE_BIND_BESIDE_THE_SPEECH_BIND(store):
+    """ASSERTED ON THE SOURCE, and that is the WEAKER check, as this tree says.
+
+    `Brain.start()` opens the store and spends `/tokenize` POSTs on the live
+    engine, and the lifespan starts the scheduler on top of it, so no test here
+    drives `_lifespan`. The bind itself is driven above; what the source check
+    adds is that the lifespan calls it at all -- which is the half that was
+    missing when `tts_ok=None` went unnoticed for eighteen hours.
+    """
+    text = (SRC / "brain/src/brain/app.py").read_text()
+    assert "self._bind_social_deciders(self.social_moment_task)" in text
+    speech = text.index("self._bind_social_speech(self.social_moment_task)")
+    deciders = text.index("self._bind_social_deciders(self.social_moment_task)")
+    created = text.index('name="social-moment"')
+    assert speech < deciders < created, "bound before the task's loop starts"
+
+
+# ------------------------------------------------------------------ the knobs
+
+
+def test_EVERY_KNOB_THE_BRIEF_NAMES_IS_DECLARED_ONCE(store):
+    assert decide_mod.KNOBS == (
+        "BRAIN_DECIDE_WORTH", "BRAIN_DECIDE_WORTH_MIN_P",
+        "BRAIN_DECIDE_RESPONSE", "BRAIN_DECIDE_RESPONSE_MIN_P",
+        "BRAIN_DECIDE_ADDRESSED", "BRAIN_DECIDE_ADDRESSED_MIN_P")
+    assert len(set(decide_mod.KNOBS)) == len(decide_mod.KNOBS)
+    assert set(decide_mod.WIRED_KNOBS) < set(decide_mod.KNOBS)
+
+
+@pytest.mark.parametrize("knob", ["BRAIN_DECIDE_WORTH", "BRAIN_DECIDE_RESPONSE"])
+def test_A_KNOB_IS_OFF_BY_DEFAULT_AND_A_TYPO_LEAVES_IT_OFF(store, knob):
+    """The allowlist form. A denylist knob read a misspelling as enabled once."""
+    task, moment = _task(store)
+    consumers = {}
+    for value in ("", "0", "false", "no", "off", "yse", "ON ", "TRUE"):
+        _bind(store, moment, task, {knob: value})
+        consumer = (task._decider if knob == "BRAIN_DECIDE_WORTH"
+                    else task._response_decider)
+        consumers[value] = consumer.on()
+    assert consumers[""] is False, "off in code, with no env at all"
+    for off in ("0", "false", "no", "off", "yse"):
+        assert consumers[off] is False, off
+    #: And the yesses it DOES take, so "off by default" is not "never on".
+    for on in ("ON ", "TRUE"):
+        assert consumers[on] is True, on
+
+
+def test_D1s_KNOBS_ARE_DECLARED_AND_READ_BY_NOTHING(store):
+    """RYAN-DECISIONS 61: "we can start without 'is he talking to me'".
+
+    The pin for an UNREACHABLE rule. D1's question and its one-sided suppression
+    set are built; its consumer is not, by his word. This asserts the absence so
+    it is a recorded state rather than an oversight -- and it goes red the day a
+    consumer lands, which is the day the comment beside those constants is
+    wrong.
+    """
+    names = (decide_mod.KNOB_ADDRESSED, decide_mod.KNOB_ADDRESSED_MIN_P)
+    readers = []
+    for path in sorted((SRC / "brain/src").rglob("*.py")):
+        text = path.read_text()
+        for name in names:
+            #: The DECLARATION is this one line in `decide.py`; any other
+            #: occurrence in `brain/src` is a reader.
+            for line in text.splitlines():
+                if name in line and not line.lstrip().startswith("#"):
+                    if path.name == "decide.py" and line.startswith("KNOB_ADDRESSED"):
+                        continue
+                    readers.append(f"{path.name}: {line.strip()}")
+    assert readers == [], f"D1 has a consumer now; update the pin: {readers}"
+    #: And what IS built is still built, so "deferred" does not rot into "gone".
+    from brain.decision import questions as dq
+
+    assert dq.ADDRESSED.kind == "addressed"
+    assert dq.ADDRESSED_ROBOT not in dq.ADDRESSED_SUPPRESSING
+    assert dq.DEFAULT_MIN_P[dq.ADDRESSED.kind] == 0.9

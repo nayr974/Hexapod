@@ -40,7 +40,7 @@ FORBIDDEN_ROW_KEYS: frozenset[str] = frozenset({
 DECISION_ROW_KEYS: frozenset[str] = frozenset({
     rk.DECISION_EVENT_KEY, "ts", "kind", "options", "probs", "chosen",
     "live_answer", "consumed", "min_p", "fallback", "fallback_reason",
-    "latency_ms", "state_chars", "turn_id", "run_id",
+    "latency_ms", "state_chars", "turn_id", "run_id", rk.DECISION_REGEX_HIT,
 })
 
 
@@ -57,6 +57,7 @@ def decision_row(*, kind: str, options: tuple[str, ...] | list[str],
                  state_chars: int | None = None,
                  turn_id: str | None = None,
                  run_id: str | None = None,
+                 regex_hit: bool | None = None,
                  **forbidden: Any) -> dict[str, Any]:
     """Build one row. Raises on any text-bearing key, by name.
 
@@ -101,6 +102,12 @@ def decision_row(*, kind: str, options: tuple[str, ...] | list[str],
         "state_chars": (None if state_chars is None else int(state_chars)),
         "turn_id": turn_id,
         "run_id": run_id,
+        #: TASK 158 D2: THREE STATES AND NOT TWO. True and False are the phrase
+        #: list's verdict on the utterance; None is "not asked" -- every other
+        #: kind, and a response row whose utterance could not be read. A False
+        #: standing for both would make "the phrase list disagreed with the
+        #: engine" and "there was nothing to disagree about" one number.
+        rk.DECISION_REGEX_HIT: (None if regex_hit is None else bool(regex_hit)),
     }
 
 
