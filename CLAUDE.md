@@ -3098,12 +3098,27 @@ other worker's box; a brief names the box it is for.
   SECOND SPELLER: `GazeRelay.snapshot()` publishes no key containing
   "yaw" at any level, verified at runtime, while a double supplied `yaw_deg` and
   the code reading it was green and inert.
-- `tools/four_gates.sh` EXITS 0 ON A RED RECEIPT (verified 2026-10-10: its last
-  statement is the `RECEIPT end ... sum-of-exits` echo at `:225` with no `exit
-  $rcs` after it, so `four_gates.sh && push` would publish a red tree; tonight's
-  red receipt logged `sum-of-exits 2` beside `EXIT 0`). Until gx10-2's fix lands
-  the verdict is the `sum-of-exits` line in the receipt, never the script's
-  exit, and nothing chains on it. And four `--live` skips in
+- `tools/four_gates.sh` EXITED 0 ON A RED RECEIPT UNTIL 2026-10-12T21:46:38Z,
+  and the fix is on origin at `9f4c279e` (history, because the reason is the
+  lesson: the receipt block was the file's last statement, so the status was its
+  final `echo`'s -- 0, whatever the gates did -- and `four_gates.sh && push`
+  would have published a red tree; the red receipt of 2026-10-10 logged
+  `sum-of-exits 2` beside a launcher reading `EXIT 0`, gx10-1's find). It now
+  exits 1 on any non-zero gate and NEVER `exit $rcs`, because `exit` truncates
+  to its low 8 bits and four gates exiting 64 each sum to exactly 256, which
+  reports success; `make` returns 2 here so that arithmetic is unreachable
+  today, and a status that CAN report success on a failure is the same bug with
+  a narrower input range. Driven by four parametrized arms against a stubbed
+  `make`, one per gate (`tests/test_four_gates.py`), because a single arm passes
+  on a script that noticed only the LAST gate, which is what a naive `rc=$?`
+  after the loop would be. THE `sum-of-exits` LINE REMAINS THE RECORD: a reader
+  needs WHICH gate failed and a chainer needs a status, so both are asserted and
+  cannot drift, the line printed from `$rcs` and the status computed from it.
+  Reading the verdict from the line stays correct -- both 2026-10-13 receipts
+  were read that way -- it is no longer the only option, and this entry stood
+  18 hours past its own fix, which is the stale-claim rule's own shape in the
+  rules file (gx10-2, 2026-10-13, found while answering a check-in that quoted
+  the queue as empty). And four `--live` skips in
   `tests/rules/test_context.py:78` probe `127.0.0.1:8000` while the engine
   serves on `--port 18300` (000 against 200, measured), so they can never be
   opted into: a skip whose reason is true and whose cause is wrong is a gate
