@@ -726,6 +726,12 @@ sudo nmcli con mod "Wired connection 2" ipv4.method manual ipv4.addresses 192.16
 **Recommendation:** allow both rows for this path; they are the instrument, not an extra one. **Ready:** the watcher is built and tested (ten mutations, all caught); it commits on your word either way, with the rows or with the outcome written into the existing row only.
 **Also noted:** brief 140's other two items (the shell rebuilding its camera pipeline in-process, and the camera route answering 503 on a stale frame) are body-side, need a wheel deploy, and remain unbuilt; this watcher is the detector-plus-restart outside the Pi.
 
+### 59. With the social layer on, the head stops following you after about 14 minutes without a conversation, even while you sit in frame (2026-10-12)
+**What:** before the social layer was armed, face tracking was unconditional: every face frame moved the head, for ever. Armed, the social layer sets the gaze policy every tick from your CONVERSATIONAL focus, which decays with a half-life of about 7 minutes whenever you are not talking to it; below 0.25 the moment reads 'silence', falls through to Explore, and Explore drops every face frame (measured tonight during the engine outage: focus 0.473 to 0.229, policy explore, 100 of 100 face frames dropped, head not moving, while you were in frame). It goes back to following you within a tick of your first word. This is the design you asked for ('only after periods of idle should it start looking around', quoted in moment.py), and the 814 s idle period is derived from that. It is also a candidate cause of your 2026-10-09 complaint that the robot was not tracking your face, separate from the two faults already fixed.
+**The question:** is 'idle' the right word for you sitting in frame looking at it without talking? The focus that decays is conversational; your visible presence does not hold it.
+**Recommendation:** presence holds Follow: while an identified person is in frame the head keeps following them, and Explore (looking around) starts only when nobody has been in frame for the idle period, or when the person present has turned away. Looking around with you in the room would then be a deliberate glance that returns, not a policy that drops your face.
+**Ready:** gx10-2 owns the social layer's policy choice (moment.py's render); gx10-1 can measure the before and after on `passed` against `policy_dropped`. Nothing changed until you rule.
+
 ## Answered
 
 ### 57. What to free on gx10-1's disk, now that Docker's number was never real (2026-10-12)
