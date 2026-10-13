@@ -228,10 +228,19 @@ not touched: it stays the matcher's test.
 
 | arm | line | what it pins |
 |---|---|---|
-| `test_A_CLEAN_CENSUS_LETS_THE_RECEIPT_REACH_ITS_VERDICT` | `:506` | the census runs before AND after every gate, reads clean with all three denominators, receipt reaches `sum-of-exits 0`, exit 0 |
-| `test_A_NON_ZERO_CENSUS_IS_A_VOID_EXIT_97_AND_NO_GATE_RUNS_AFTER_IT` | `:539` | the VOID line with pid, cgroup and argv[0..2] and no more argv; exit **97**; exactly one `GATE ` line; no `RECEIPT end`; the end-of-gate census RECORDS without voiding |
-| `test_AN_UNRUNNABLE_CENSUS_VOIDS_rather_than_reading_ZERO` | `:593` | an empty instrument exits 0: a census that cannot RUN voids with its own line instead of reading clean |
-| `test_THE_CENSUS_CALL_SITS_INSIDE_THE_GATE_LOOP` | `:615` | by line number, the call falls between the `for g in` line and the gate's `make` line, with the loop's shape pinned |
+| `test_A_CLEAN_CENSUS_LETS_THE_RECEIPT_REACH_ITS_VERDICT` | `:674` | the census runs before AND after every gate, reads clean with all three denominators, receipt reaches `sum-of-exits 0`, exit 0 |
+| `test_A_NON_ZERO_CENSUS_IS_A_VOID_EXIT_97_AND_NO_GATE_RUNS_AFTER_IT` | `:707` | the VOID line with pid, cgroup and argv[0..2] and no more argv; exit **97**; exactly one `GATE ` line; no `RECEIPT end`; the end-of-gate census RECORDS without voiding |
+| `test_AN_UNRUNNABLE_CENSUS_VOIDS_rather_than_reading_ZERO` | `:761` | an empty instrument exits 0: a census that cannot RUN voids with its own line instead of reading clean |
+| `test_THE_CENSUS_CALL_SITS_INSIDE_THE_GATE_LOOP` | `:783` | by line number, the call falls between the `for g in` line and the gate's `make` line, with the loop's shape pinned |
+
+**The four line numbers above were corrected 2026-10-13 18:3xZ.** They were
+written before the rebase onto 160 and named `:506`, `:539`, `:593` and `:615`;
+at `11191c2a` the four arms are at `:674`, `:707`, `:761` and `:783`. The cause
+is the rebase that added 160's blocks above them, which is the same event §8
+records three other faults from -- a results file is a claim about a tree and
+the tree moved under it. The arms themselves were not touched. (A citation not
+read in the hour it is written is a guess; these were re-read against
+`11191c2a` before this note was added.)
 
 **The arms test the CALL, not the matcher.** The census is STUBBED at the path
 the script derives (`$REPO/tools/box_census.sh`), which is why the arms plant a
