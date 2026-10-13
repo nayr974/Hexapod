@@ -63,6 +63,11 @@ against the path somebody remembered.
    which they will if it groups by value rather than by a list). A reader
    that branches on `== "social"` to mean "the robot's own" is the fault
    this brief exists for, repeated; it becomes "not in the person set".
+   gx10-1's clause-5 pin (landing before this brief's code) asserts the
+   gate's classification against the live CHECK's declared domain, count
+   equal to the domain's size, so 163's two new values RED that test by
+   design and the bucket decision for `presence` and `proposer` in
+   `tools/quiet_gate.py` is part of this brief (they are the robot's; not his).
 5. **Driven with a planted row from each of the three paths**, through the
    production constructor of each (the presence turn, the proposer turn,
    the social submit), asserting the row's `source` by value AND that the
