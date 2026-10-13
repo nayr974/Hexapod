@@ -2816,6 +2816,19 @@ other worker's box; a brief names the box it is for.
   commanded velocity is zero, which with 'a tap restores it' is stiction or the
   servo, mechanical, Ryan's by hand. And the body's `gains.read_at` is read once
   at startup and never again, a stale stamp on an otherwise live surface.
+- A GATE'S OPENNESS IS NOT A PREDICTION OF THE NEXT HOUR, AND A WINDOW'S COST IS
+  COUNTED, NOT ASSUMED: on 2026-10-13 the 06:55Z receipt window (Tier A stopped
+  58 min) opened on 80 minutes of his quiet with all five clauses OPEN, Ryan came
+  back at 07:04Z and took EIGHT turns into the dead engine (07:04:20 to 07:48:34Z,
+  eight `runs` in ERROR, every one TierUnavailable, the last five minutes before
+  the engine returned), and the check-in had named ONE from his single report
+  (gx10-1, 08:5xZ, its own count). The gate certifies the instant and nothing
+  after it; no instrument predicts his return. So every window's close reads his
+  `role='user'` turns inside [stop, serve line] against the ERROR runs in the
+  same bound, with the query, and reports that count as the window's cost in
+  plain words to him; a zero is a zero and eight is eight. The window is still
+  taken (his standing word: downtime is never a concern, nothing waits on his
+  silence); what changes is that the cost is a measured line in the step line.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
