@@ -2859,6 +2859,22 @@ other worker's box; a brief names the box it is for.
   and the arm through `_initiate` read `assert '' == 'the dripping kitchen tap'`
   and refused it (gx10-2, 2026-10-13, 12f18e7e). A fix's test drives the consumer
   that motivated the fix, not the helper the fix added.
+- A TOOL RULED INTO A PROCEDURE IS WIRED BY A NAMED LINE IN THE PROCEDURE'S SCRIPT,
+  AND ITS TEST ASSERTS THE CALL: `tools/box_census.sh`, ruled 2026-10-03 to run
+  before EVERY gate, had NO CALLER on either box for ten days (`four_gates.sh:61`
+  cites it in a comment, `tests/test_box_census.py` drives the matcher through
+  `--stdin`, nothing runs it), so every receipt since rested on no census and a
+  receipt voided by an overlap was indistinguishable from a green one; a tested
+  instrument with no subject, the `Gate.decide`-has-no-caller shape inside the
+  thing we gate with (gx10-2 found, gx10-1 confirmed, 2026-10-13; brief 161). And
+  `sum-of-exits` over a VARYING gate count is a counter changing meaning under a
+  fixed name (160 adds a fifth gate on gx10-2): the verdict line carries the gate
+  count and each gate's exit by name, and the two boxes' sums are not a series
+  until both run the same gates. And `~/.local/share/hexapod/` holds the STORE and
+  `~/.local/state/hexapod/log/` the LOGS; `brain.log`'s stamp is TWO fields with a
+  comma fraction, so `$1 >= "<ISO>"` compares a bare date to a stamp and matches
+  nothing, and the blind reading prints the same `TierUnavailable 0` as the true
+  one: a window count prints its total-rows denominator and a non-zero control.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
