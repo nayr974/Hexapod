@@ -740,6 +740,7 @@ sudo nmcli con mod "Wired connection 2" ipv4.method manual ipv4.addresses 192.16
 **Recommendation:** (a) is faster. Once the key is there gx10-1 sets the address and the two switches and restarts the brain without asking again; the robot's behaviour does not change until then (every call falls to today's path, counted).
 **Ready:** everything else. The service answers, the client refuses loudly at boot without the key (one log line, as designed), the knobs are the safe allowlist form (a typo leaves a question off).
 **Measured for you (gx10-1, 13:5xZ):** the service does require a key: an unkeyed request to `http://192.168.88.3:8020/v1/models` answers 401, and gx10-2's unit refuses to start at all on an empty key, so there is no silent-open failure in either direction. Nothing was written on gx10-1: `brain.env` is byte-for-byte its snapshot (24,169 bytes, 413 lines, mode 600) and no key exists there.
+**Corrected 13:5xZ:** that sentence was true of the key only. Two minutes after it gx10-1 set the service's address and the two switches in `brain.env` and restarted the brain (13:27:16Z), with NO key: the two uses are now reached and each writes a row saying 'no client configured', so when you are home the record shows the wiring is reached at all, which a test suite cannot prove; the robot's behaviour is unchanged (every call falls to today's path). The key is still the one thing missing, and it is still yours.
 
 ## Answered
 
