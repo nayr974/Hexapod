@@ -66,7 +66,7 @@ publishing commit (its steps 2 and 3); this brief is the structural fix.
    the caller is async, or the fallback immediately if the caller must stay
    sync and the result arrives late, recorded as `fallback_reason:
    deferred`, a new vocabulary value added to the CHECK or enum where the
-   writer declares them); the docstring at `decide.py:182-184` ("record is
+   writer declares them); the docstring at `social/decide.py:182-184` ("record is
    always the last thing") is corrected against `perform.py:165-179`, where
    a raise out of `l4.words` loses the row after the counters moved (gx10-1
    may have done this in its publish; rebase and keep one version).
