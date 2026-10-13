@@ -731,6 +731,7 @@ sudo nmcli con mod "Wired connection 2" ipv4.method manual ipv4.addresses 192.16
 **Cost:** a read-only Pi shell for gx10-1 (its key in the Pi's authorized_keys, by your hand), or you run the read yourself from a terminal on the Pi with a command gx10-1 writes. Nothing changed on the Pi either way.
 **Recommendation:** grant the key; the same access reads the servo registers the next time any joint misbehaves, and the alternative (you as the terminal for every read) costs you more each time. A cheaper discriminator that needs no access: the next time an emotion fires (a large antenna move), does the right antenna follow it? gx10-1 watches for that too.
 **Ready:** gx10-1 has the register read written; it waits only on the access.
+**Ryan, 2026-10-13 07:2xZ, verbatim:** "We'll look into this later, I can't do that right now" (deferred, stays open; the free discriminator, the next emotion's large antenna move, runs meanwhile).
 
 ## Answered
 
