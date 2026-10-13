@@ -796,6 +796,66 @@ box, and the first two were both reported as crossings by the hand that made
 them. The difference here is that the route was the one the rules tell a worker
 to use.
 
+### gx10-2 DROVE THE CHECK AND ITS ANSWER REPLACES THE ARM ABOVE
+
+Asked to read its own four `.pth` shas rather than told what it would find,
+gx10-2 reported (2026-10-13, its reading, its wording where quoted):
+
+```
+9c46656d1ec4d330  _editable_impl_body.pth        2026-10-13T03:08:02Z
+57854fbf2b5a81c3  _editable_impl_brain.pth       2026-09-07T10:07:10Z
+1fd49e74d272c456  _editable_impl_mind.pth        2026-09-07T10:07:10Z
+c5ba5ae4f4718076  _editable_impl_perception.pth  2026-09-12T22:16:33Z
+```
+
+All four name the live checkout; nothing is repointed; and **it has no worktree
+for uv to build into, so the 249 MB write cannot happen there at all.** My
+predicted polarity was right about the mechanism and **wrong about the
+frequency**: with the project already in sync, `uv sync` has nothing to install
+and leaves the editable installs alone, so on a main checkout the missing guard
+is **invisible** until a member's version or metadata moves.
+
+**ONE FILE MOVED IN 36 DAYS, AND IT DATES ITSELF TO ITS CAUSE.**
+`_editable_impl_body.pth` has mtime `03:08:02Z`; `body/pyproject.toml`'s 0.8.10
+bump is `a5aef1ed`, committed `03:05:27Z` — **2 m 35 s earlier.** So the rewrite
+was the first `uv run` after a member's metadata changed, while `brain`, `mind`
+and `perception` sat untouched for 31 and 36 days through every docs push it has
+taken, today's four included.
+
+**AND THAT IS THE WORST POSSIBLE TIMING, which is gx10-2's point and the
+sharpest thing in this item: a version bump IS a publish, so the one push where
+a silently rewritten `.pth` would matter most is the one push that rewrites
+it.**
+
+**THE ARM CHANGES ACCORDINGLY — it is not about worktrees.** Assert **the four
+`.pth` sha256s are unchanged across the push**. That single instrument catches
+this box's 249 MB build *and* gx10-2's sync-on-metadata-change, fails on both
+boxes for the same reason, and needs no reasoning about which kind of checkout
+the caller is in. It replaces the worktree-shaped arm proposed above, which
+would have passed on gx10-2 every time. **Keep the "stop discarding uv's
+output" half as well** — gx10-2's own reason: on a main checkout the sync
+writes nothing to stdout worth seeing *until the one time it does*.
+
+**WHAT gx10-2 SAYS IT CANNOT ESTABLISH, recorded because it said so rather than
+implying it:** there was no prior recorded sha on that box, so "they have never
+moved" rests on **mtimes alone**. In this direction mtime is the *more*
+sensitive instrument — a rewrite with identical content still moves it — but a
+tool that preserved mtimes would defeat it, and **an absence check cannot tell
+"never rewritten" from "rewritten identically"**. The four shas and mtimes above
+are now that box's recorded baseline, which is the thing that was missing.
+
+### A SECOND FINDING OF gx10-2'S THAT BELONGS BESIDE THE COST RULE
+
+**gx10-2 cannot compute a window cost at all**, and says so rather than
+reporting a zero: `runs` and `turns` live in the brain's store on gx10-1 and
+nothing on gx10-2 touches it, and its 152 receipt is five CPU gates with no
+outage, no engine stopped and the speech units untouched. So results 152 records
+the absence of the instrument instead of a zero from it. That is the same rule
+as item 2's structurally-zero denominators, arriving from the other box: **a
+zero with no instrument behind it means ABSENT, not clean** — and a cost rule
+written as "every window reports its cost" needs the clause that a box without
+the store reports that it has no instrument.
+
 The live venv was NOT repointed that time, and the reason is worth carrying
 because it inverts the usual intuition: **the hazard did not land BECAUSE the
 guard was absent.** With `UV_PROJECT_ENVIRONMENT` set and `UV_NO_SYNC` unset,
