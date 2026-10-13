@@ -1980,6 +1980,14 @@ class MomentTask:
                 "opening": (opening or {}).get("kind"),
                 "source": getattr(candidate, "source", ""),
                 "agenda_id": (getattr(candidate, "meta", None) or {}).get("agenda_id", ""),
+                #: TASK 158 D3: the want's own words, for the decision engine's
+                #: state. EMPTY for a curiosity or rhythm candidate, which carry
+                #: no subject and no origin -- `source` above says which kind
+                #: this is, so a reader can tell "this producer has none" from
+                #: "the agenda item had none", and D3's state builder says
+                #: `unknown` rather than inventing one.
+                "subject": (getattr(candidate, "meta", None) or {}).get("subject", ""),
+                "origin": (getattr(candidate, "meta", None) or {}).get("origin", ""),
             }
         why = str(decision.get("why") or "")
         #: **HELD ONLY WHEN AVAILABILITY WAS THE WHOLE OF THE REFUSAL** (D1: "a

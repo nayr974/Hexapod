@@ -361,6 +361,36 @@ def test_TO_CANDIDATE_clamps_the_shelf_life_to_the_QUEUES_TTL():
     assert candidate.meta["agenda_id"] == "intention:-:x"
 
 
+def test_TO_CANDIDATE_carries_the_SUBJECT_AND_ORIGIN_AS_THEIR_OWN_KEYS():
+    """TASK 158 D3's state is "the agenda item's subject and origin", and neither
+    is reachable at the act site any other way.
+
+    **NOT BY PARSING `agenda_id`,** which is why they are separate keys. `ident()`
+    is `origin:target:subject` and its own docstring says "Nothing ever PARSES this
+    back apart": a target may contain a colon, and `id:Ryan` does, so this test
+    uses exactly that target to pin the case a split would mangle. The id below
+    has FOUR colon-separated pieces for three fields.
+
+    And `why` is not a second route to the origin: it is `item.why or item.origin`,
+    so it carries the origin only when the item stated no reason of its own --
+    right exactly when the item said least. This item states a `why`, so `why`
+    does NOT equal the origin here, which is the discriminating case.
+    """
+    state = agenda.empty_state()
+    agenda.add(state, item(subject="the kitchen tap", origin="curiosity",
+                           target="id:Ryan", why="he mentioned it twice"), now=BASE)
+    candidate = agenda.to_candidate(state["items"][0], now=BASE)
+    assert candidate is not None
+
+    assert candidate.meta["subject"] == "the kitchen tap"
+    assert candidate.meta["origin"] == "curiosity"
+    #: THE ID A SPLIT WOULD MANGLE, pinned so nobody re-derives the fields from it.
+    assert candidate.meta["agenda_id"] == "curiosity:id:Ryan:the kitchen tap"
+    assert candidate.meta["agenda_id"].split(":")[1] != candidate.meta["subject"]
+    #: AND `why` IS NOT THE ORIGIN on an item that gave a reason.
+    assert candidate.why == "he mentioned it twice" != candidate.meta["origin"]
+
+
 def test_TO_CANDIDATE_gives_an_item_near_its_end_only_what_is_LEFT():
     state = agenda.empty_state()
     agenda.add(state, item(subject="x", origin="loom"), now=BASE)

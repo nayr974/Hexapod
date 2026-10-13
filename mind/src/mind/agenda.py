@@ -493,7 +493,25 @@ def to_candidate(row: Mapping[str, Any], *, now: float) -> Candidate | None:
         shelf_life_s=min(remaining, QUEUE_TTL_S),
         obligation=item.obligation,
         why=item.why or item.origin,
-        meta={"agenda_id": str(row.get("id") or item.ident())},
+        #: TASK 158 D3: THE SUBJECT AND ORIGIN TRAVEL AS THEIR OWN KEYS, because
+        #: the decision engine's D3 state is "the agenda item's subject and origin
+        #: (ours, not his)" and neither is recoverable at the act site otherwise.
+        #:
+        #: NOT by parsing `agenda_id`. `ident()` is `origin:target:subject` and its
+        #: own docstring says "Nothing ever PARSES this back apart" -- a target may
+        #: contain a colon (`id:Ryan` does), so a split on `:` silently mangles
+        #: every targeted item. And `why` carries the origin only when the item
+        #: stated no reason of its own (`item.why or item.origin` above), so
+        #: reading origin off `why` is right exactly when the item said least.
+        #:
+        #: They are OURS, which is why they may go in a decision's state at all:
+        #: the subject is the faculty's own word for what it wants to raise and the
+        #: origin is which faculty wanted it. Neither is Ryan's speech. A `target`
+        #: IS his roster key and is deliberately NOT added here -- the state is
+        #: about the want, not about who it is aimed at, and `who` already travels
+        #: separately for the one consumer that needs it.
+        meta={"agenda_id": str(row.get("id") or item.ident()),
+              "subject": item.subject, "origin": item.origin},
     )
 
 
