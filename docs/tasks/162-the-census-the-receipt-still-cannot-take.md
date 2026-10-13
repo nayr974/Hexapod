@@ -1095,6 +1095,32 @@ is the point.
 
 ---
 
+**`window_receipt.sh:54`'S ENGINE-START FIGURE IS A POLL COUNT, NOT AN ELAPSED
+READ.** The line prints `TierA 200 after ~$((i*6))s`, so the number is the
+iteration on which the probe first saw a 200, multiplied by the sleep. The 164
+window printed `~564s` (94 x 6) where its own bracketing stamps give
+560.7 s — `docker start` logged at 20:38:20.511Z, the 200 at 20:47:41.204Z.
+It is quantised to 6 s and biased high by up to one interval by construction,
+because the iteration that observes the 200 has already paid its sleep. Nothing
+downstream consumes it (the load-bearing assertion is the serve line being
+NEWER than this start, which the script checks separately and printed), so this
+is legibility and not a wrong verdict. But a figure that disagrees with its own
+two stamps by 3 s is the shape of a timer started before the call it times, and
+the next reader will reconcile the two numbers rather than the two stamps. The
+fix is to print the difference of the stamps the script already holds and to
+drop the tilde, since a derived count wearing a stopwatch's precision is the
+prose-qualifier fault in one field. Found by the agent writing results 164's
+receipt section, which declined to publish either number until they agreed.
+
+**AND THE RECEIPT PRINTS TWO KERNEL-LINE DENOMINATORS AT TWO DIFFERENT
+VALUES.** `since-mechanism-check` reads 1482 at the receipt's head and
+`nvrm-zero-check` reads 1484 at its close, both by the same `--since` form
+over the same boot. The pair is honest — 54 minutes passed between them and
+the box logged two more lines — and the closing figure is the one to pair with
+the in-window count. It is noted only because the two lines look like one
+quantity read twice and are not, and a reader checking the window's denominator
+should take the one at the end.
+
 ## Sequencing: what lands without a brain restart, and what needs one
 
 **Nothing in 162 needs a brain restart.** Every file it touches —
@@ -1202,6 +1228,25 @@ which is the caller's and not this file's. That means:
   and no probe. This is the cross-box half of the rule that an instrument cannot
   establish the quiet of a machine it cannot observe — here applied not to a
   bench arm but to a judgement about a person.
+
+  **THE CONVERSE, IN gx10-2'S OWN WORDS, ADOPTED VERBATIM AS BETTER THAN THIS
+  FILE'S FIRST ATTEMPT:** *"the box taking the action often cannot see the cost,
+  and the box that can see it is not the one deciding."* The precondition above
+  says to go and look at the other box. That sentence says why the looking is
+  structurally necessary rather than merely thorough: the deciding box and the
+  measuring box are different boxes, so the cost is invisible **precisely to
+  whoever is choosing to incur it**. On 2026-10-13 gx10-1 justified a window by
+  ITS OWN engine's idleness while the load would have landed on gx10-2's STT and
+  TTS, and gx10-2 was mid-receipt. The instrument that could have read the cost
+  sat on the box with no say in the decision; the box with the say had no
+  instrument. gx10-2 raised it unprompted; gx10-1 did not catch it, which is the
+  asymmetry arriving as an event rather than as a principle.
+
+  So an idleness reading taken on the deciding box is not weak evidence about
+  the other boxes on the path, it is **no evidence about them at all**, and the
+  only repair is to ask the box that holds the path for its own reading before
+  the window opens. A window that depends on the measuring box volunteering it
+  has no precondition; it has luck.
 
 ## Acceptance
 

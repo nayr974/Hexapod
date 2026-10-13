@@ -6,6 +6,17 @@
 the files named per arm below. Author: the gx10-1 worker session. Nothing here
 is Ryan's word.
 
+**TWO RESULTS FILES CARRY THE NUMBER 164, AND THIS ONE IS NOT THE BRIEF'S.**
+`docs/results/164-facing-false-has-no-caller.md` is gx10-2's, it is the name
+brief 164 gives, and by task 148's rule that name is CANONICAL for the work
+the brief names; this file borrowed the number for work that has no brief at
+all. A reader who arrives at either one needs to know the other exists, which
+is the whole of why both are kept: gx10-2's §6 holds the `facing: false`
+discrimination (and the corrected reading of `curious`'s commanded amplitude
+as a constant restated, not a measurement of the head), and this file holds
+the four in-room reads taken while Ryan was present. Neither supersedes the
+other and neither is a part of the other.
+
 **Presence held throughout.** At the last read (19:37:32Z, `room_now.updated_at`
 19:37:32.466Z): `n_present` integer `1`, `people` integer `1`, `names` array
 len 1, `roster` len 1 with its one entry at rung `id:`, `status=known`,
@@ -237,7 +248,14 @@ fetched from the Pi.
   `TierUnavailable` at 17:25:46, 17:37:51, 17:48:21, 17:59:45, 18:11:53,
   18:22:35Z, which are this box's own receipt window and unrelated. States
   since: PENDING 17, STREAMING 11, FINAL 10, ERROR 6, ABORTED 1 over 45 rows
-  (all-time 13,118).
+  (all-time 13,118). **READ AT 19:3xZ AND SUPERSEDED BY SECTION 7 THE SAME
+  HOUR:** the clause-5 receipt window that carried this file added nine more
+  `TierUnavailable` rows (19:43:58 to 20:35:27Z), so the count since
+  `f79bf1c5` is **15, not 6**, and the state tally has moved with them. The
+  claim's substance survives unchanged — all nine new errors are
+  `TierUnavailable` and not one is `AmbientHeld`, so the bounded zero still
+  holds — but the figures above are a reading of 19:3xZ and are quoted with
+  that stamp or re-run. Section 7 carries the nine with their filter.
 * **NON-ZERO CONTROL, the pre-fix population, same query:** `runs.error LIKE
   '%ambient%'` = **38 all-time**, most recent **`r6c9cee5be8a9`
   2026-10-13T04:31:20.555Z**, `state=ERROR`, `gate=gates:not-voice`,
@@ -302,3 +320,120 @@ Re-verified because these three are what the record rests on, and because an
 agent handed a hypothesis tends to return it confirmed. Here it returned two of
 them **refuted**, which is the opposite failure mode and the reason the reads
 were delegated rather than reasoned about.
+
+## 7. THE RECEIPT THIS WINDOW CARRIED, AND WHAT IT COST HIM
+
+The reads above ran 19:28:12Z → 19:37:32Z and the window opened when their
+agent exited, at 19:43:52Z. It has now closed GREEN. The receipt and the
+window's cost are recorded here because this file is the only record that
+holds both ends of the same hour.
+
+### The receipt: GREEN
+
+Unit `hexapod-164-receipt`, TREE `307827937a256a466a04cf931711e60f92835fde`,
+HEAD `6addc757e2050f07c1d5f9258a5f1c883e1e6054`, `dirty-lines-before 0` and
+`dirty-lines-after 0`. The verdict line: **`RECEIPT end 2026-10-13T20:38:20Z
+sum-of-exits 0 over 5 gates: lint 0 test 0 test-overlay 0 test-orders 0
+test-clock 0`**.
+
+| bound | span | what it bounds |
+|---|---|---|
+| `RECEIPT start` 19:43:57Z → `RECEIPT end` 20:38:20Z | **54 min 23.5 s** | the GATES |
+| `TIER A OUTAGE START` 19:43:52.433Z → `OUTAGE END` 20:47:41.207Z | **63 min 48.8 s** | the ENGINE DARK, and this is the bound the cost below is counted on |
+
+The two bounds differ **4.6 s at the head** (the guard armed and the stop taken
+before `RECEIPT start`) and **9 min 20.7 s at the tail**, the engine's own
+start to a 200, **9 min 25.3 s in all**. The engine was asserted up by a serve
+line NEWER than this start, not by a count: `last serve line
+2026-10-13T20:47:39.291102022Z` against `this start
+2026-10-13T20:38:20.538210861Z`. The guard disarmed on the confirmed-up finish
+(`guard disarmed (clean finish)`).
+
+What moved, so the gates are not a green over nothing:
+
+* **Test counts moved with the new tests.** `8343 passed, 26 skipped, 2
+  deselected, 1 xfailed` in the test gate and in all three orders, against
+  8338 before clause 5's pin landed; `34 passed` in `test-overlay`, which is
+  the cv2 file that no `make test` has ever collected.
+* **Every clock SOURCE mtime moved**, so the three offsets really re-ran:
+  `30.log` 17:59:24 → 20:23:03, `180.log` 18:07:02 → 20:30:40, `400.log`
+  18:14:38 → 20:38:19. All three verdicts read "the 5 known artefacts and
+  nothing else".
+* **A census ran before and after every one of the five gates**, which is
+  161's hole closed: `foreign=0` at all ten call sites, `ps-lines` 477 → 476 →
+  476 → 474 → 476 → 475. `matched=0` and `own-cgroup=0` at every call site,
+  which is **162 item 2's structurally-zero denominator and not a quiet box** —
+  the figure that discriminates is `foreign`, and `ps-lines` is what shows the
+  instrument looked at anything at all.
+* **`nvrm-in-window 0` carries its denominator**: 2 kernel lines in-window
+  against **1,484 since boot by the SAME `--since` mechanism**, so the bound
+  works and the window really was quiet.
+* **162's own finding was applied before the window ran.** The window script's
+  log was redirected into the archive directory (`window.log`, 2,316 bytes)
+  instead of the boot-scoped journal, so **the outage's END is readable from
+  the artefact**, which is exactly what 161's window could not offer.
+
+### The cost, both halves, each naming its filter — and it is the inverse of the previous window
+
+**HALF A, `role='user' AND source IN ('voice','web')`, on the OUTAGE bound:
+SEVEN of Ryan's turns**, first 19:43:58.656Z, last 20:31:07.082Z. All 7
+`voice`, 0 `web`. Non-zero control, same filter across the whole day: **84**.
+
+**HALF B, `runs.state='ERROR'`, same bound: NINE ERROR runs**, every one
+`TierUnavailable: tier a is not answering`, every one in session `reachy`, the
+live session. Non-zero control, same filter across the whole day: **56**.
+
+**The pairing is what makes the two halves one reading.** Each of the 9 errors
+pairs with a `role='user'` row within 0.9 s, and **7 of the 9 are his voice
+turns, each answered by a `TierUnavailable` 0.08 to 0.15 s later**. **Zero of
+the 9 are the robot's own unprompted attempts.** The other two are the two the
+filter drops: one `source` NULL user row at 20:21:08.631Z and one
+`source='social'` user row at 20:35:26.594Z.
+
+**The previous window read the exact opposite.** 161 (17:19:45Z → 18:23:53Z)
+cost **0 of his turns and 6 ERROR runs, all 6 the robot's own social impulses
+dying against the engine it had just stopped** — the same table, the same
+session, the same error string, the opposite attribution. So **this window's
+cost was paid by him and not by the robot talking to itself**: he first spoke
+**6.2 s after the outage started** and went on for 47 more minutes.
+
+**Two things gx10-2 said about these figures, both of which belong beside
+them.** First, **this is the argument for the rule needing BOTH halves, stated
+better than this file had it**: read without the turns' `source`, 161's six
+errors and 164's nine look like the same window twice — same table, same
+session, same error string, both inside a planned outage. **Only the pairing
+against his turns separates "the robot talked to itself into a dead engine"
+from "he spoke seven times and got nothing."** A receipt that reports the
+ERROR count alone has not reported a cost; it has reported a number that both
+windows produce.
+
+Second, the qualifier on comparing the boxes at all: *"Your window cost him
+seven turns and mine cost nothing measurable, and the difference is not virtue
+— it is that my gates are CPU and yours is the engine."* A five-gate pytest run
+on the speech box takes about the same 54 minutes and imposes nothing on him;
+a 64-minute Tier A outage imposes everything. **So gx10-1's seven against
+gx10-2's zero is not a difference in rigour or in counting, and nobody should
+later read it as one.** The conclusion it supports is about **which box can
+take a window cheaply**, which is a property of what that box SERVES and not of
+how the window was run.
+
+### This window's own cost reading is an instance of the fault clause 5 was built to fix
+
+The old filter, bare `role='user'`, **would have counted 9 rows in this bound
+and called all 9 "Ryan's turns"**. The ruled filter counts 7. The two it drops
+are **the robot's own `social` row** and **the unlabelled NULL row that brief
+163 owns**. The fix changed this very measurement, **by 2 of 9, in the
+direction of not overstating his presence** — and it did so on the first window
+taken after it landed, which is the only kind of evidence a filter of this
+shape can produce about itself.
+
+### The cost is authorised, and counting it is the point
+
+By the standing ruling, the window opens when the reads' agent exits, by its
+ceiling or by presence ending, **whether or not he is still talking, and never
+on his silence**; and Ryan's standing word is that nothing should consider his
+interactions before a restart. Seven turns into a dark engine is therefore the
+expected shape of a window taken under that word, not a violation of it. What
+the rule requires is that the number is **measured on the outage bound, carried
+with its filter, and reported to him in plain words** — not that it is driven
+to zero, which would be the courtesy he has struck five times.
