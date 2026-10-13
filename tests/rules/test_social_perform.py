@@ -296,3 +296,55 @@ def test_THE_GATE_AND_PERFORM_ARE_CALLED_BY_EXACTLY_ONE_SITE_EACH():
     assert perform_callers == ["moment.py"], (
         f"`perform` must have exactly one caller, `MomentTask._perform`: "
         f"{perform_callers}")
+
+
+def test_THE_REMARK_ACT_ROW_CARRIES_THE_OPENNESS_BAND_AND_NOT_A_BLANK(store):
+    """results 158 §3.2: `rows_act` read an `openness` key a decision never has.
+
+    gx10-1's census of its own store measured the consequence exactly: 2,274 of
+    2,274 `kind=remark` rows empty, against every one of 1,448 `composed` and 452
+    `glance` rows set, 2026-10-04T21:51:19Z to 2026-10-13T07:54:32Z. The two
+    working kinds go through `bid.initiate`, which reads `self._moment.openness`;
+    this path had no moment to read.
+
+    **FIRST, the assertion that flips**: the band is on the row. A key-set check
+    would pass on a blank and tell nobody.
+    """
+    engine = _SubmitEngine(store, "I keep thinking about that window.")
+    decision = gate_decision(store, rung=social_rows.RUNG_WORDS)
+    assert "openness" not in decision, "the premise: a gate decision has no such key"
+
+    out = run(perform_mod.perform(decision, store=store, engine=engine,
+                                  speech_enabled=True, tts_ok=lambda: True,
+                                  session_id=SESSION, opening="op1",
+                                  openness=social_rows.OPENNESS_AVAILABLE,
+                                  now=BASE_WALL))
+    assert out["act"]["openness"] == social_rows.OPENNESS_AVAILABLE
+    assert out["act"]["openness"] != ""
+    assert set(out["act"]) == social_rows.ACT_KEYS
+
+
+def test_A_CALLER_THAT_PASSES_NO_OPENNESS_GETS_A_BLANK_AND_NOT_AN_INVENTED_BAND(store):
+    """The default is honest. Inventing `available` would be the worse failure."""
+    engine = _SubmitEngine(store, "mm.")
+    decision = gate_decision(store, rung=social_rows.RUNG_WORDS)
+    out = run(perform_mod.perform(decision, store=store, engine=engine,
+                                  speech_enabled=True, tts_ok=lambda: True,
+                                  now=BASE_WALL))
+    assert out["act"]["openness"] == ""
+
+
+def test_THE_MOMENT_TASK_IS_WHAT_PASSES_THE_OPENNESS(store):
+    """ASSERTED ON THE SOURCE: the band has to come from the one object that holds it.
+
+    The repair is only real if the live caller passes it, and `_perform` is that
+    caller. `bid.initiate` reads the same attribute for rungs 0 to 3, which is
+    why those rows were right all along.
+    """
+    import pathlib
+    src = (pathlib.Path(__file__).resolve().parents[2]
+           / "brain/src/brain/social/moment.py").read_text()
+    assert "openness=self._moment.openness," in src
+    bid = (pathlib.Path(__file__).resolve().parents[2]
+           / "brain/src/brain/social/bid.py").read_text()
+    assert bid.count("openness=self._moment.openness,") == 2

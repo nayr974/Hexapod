@@ -2225,6 +2225,12 @@ class MomentTask:
             rest_factor=self._moment.rest_factor(), hold=self._hold,
             tts_ok=self._tts_ok, opening=decision.get("opening"),
             decider=self._decider,
+            #: The act row's openness band. Read from the moment HERE because the
+            #: decision does not carry one -- `rows_act` read a key that has never
+            #: existed on a gate decision, so every remark row carried `""` (2,274
+            #: of 2,274 on gx10-1's store). `bid.initiate` has always read the same
+            #: attribute for rungs 0 to 3, which is why those rows were right.
+            openness=self._moment.openness,
             now=self._moment._wall())
 
     def _speech_enabled(self) -> bool:

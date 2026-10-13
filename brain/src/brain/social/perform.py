@@ -59,7 +59,7 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
                   tts_ok: Any = None, session_id: str = "reachy",
                   opening: str | None = None, valence: float = 0.0,
                   beeps: bool = True, speaking: bool = False,
-                  decider: Any = None,
+                  decider: Any = None, openness: str = "",
                   now: float | None = None,
                   wall: float | None = None) -> dict[str, Any]:
     """Perform one gate decision. Returns what happened; never raises.
@@ -86,7 +86,8 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
                             answerer=answerer, speech_enabled=speech_enabled,
                             rest_factor=rest_factor, hold=hold, tts_ok=tts_ok,
                             session_id=session_id, opening=opening, valence=valence,
-                            decider=decider, at=at, wall=wall)
+                            decider=decider, openness=openness,
+                            at=at, wall=wall)
 
     #: RUNGS 0 TO 3 ARE `bid`'s, unchanged. It composed them, it writes their row, and
     #: it re-applies the rest clamp and the speaking refusal at the act's own door --
@@ -108,7 +109,7 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                  store: Any, engine: Any, answerer: Any, speech_enabled: bool,
                  rest_factor: float, hold: Any, tts_ok: Any, session_id: str,
                  opening: str | None, valence: float, decider: Any,
-                 at: float, wall: float | None) -> dict[str, Any]:
+                 openness: str, at: float, wall: float | None) -> dict[str, Any]:
     """Rungs 4 and 5: the words job, then the act row from what it reports.
 
     **THE KNOB IS CHECKED HERE AND THE REFUSAL IS RECORDED**, because a decision the
@@ -178,7 +179,7 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                        at=row_at, run_id=said.get("run_id"))
     row = rows_act(rung=rung, who=who, why=str(decision.get("why") or "gate"),
                    opening=opening, delivered=spoke, decision=decision,
-                   run_id=said.get("run_id"), at=row_at)
+                   openness=openness, run_id=said.get("run_id"), at=row_at)
     try:
         store.append("ledger", {"source": rows.SOURCE, "json": row}, writer=WRITER)
     except Exception:  # noqa: BLE001 - a row never costs the act
@@ -189,7 +190,7 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
 
 def rows_act(*, rung: int, who: str | None, why: str, opening: str | None,
              delivered: bool, decision: Mapping[str, Any], run_id: Any,
-             at: float) -> dict[str, Any]:
+             at: float, openness: str = "") -> dict[str, Any]:
     """The `social.act` row for a spoken act, through `bid.act_row`.
 
     Built by the WRITER of every other act row rather than assembled here, so a
@@ -212,7 +213,20 @@ def rows_act(*, rung: int, who: str | None, why: str, opening: str | None,
         #: is the run's terminal. 0 rather than a borrowed number, with the reason
         #: said here so nobody reads it as "nobody heard".
         clients=0,
-        openness=str(decision.get("openness") or ""),
+        #: **THE OPENNESS IS THE CALLER'S, BECAUSE A GATE DECISION HAS NO SUCH
+        #: KEY.** Measured on a real `Gate.decide` dict: 26 keys -- `welcome`,
+        #: `benefit`, `intrude`, `drive`, `gain`, `pressure`, `act_p`, `depth`,
+        #: `floor`, `penalty`, `dampers` and the rest -- and no `openness`. So
+        #: `decision.get("openness")` was `""` on every call, and gx10-1's census
+        #: of its own store measured the consequence exactly: 2,274 of 2,274
+        #: `kind=remark` rows empty against every one of 1,448 `composed` and 452
+        #: `glance` rows set, 2026-10-04T21:51:19Z to 2026-10-13T07:54:32Z. The
+        #: two working kinds go through `bid.initiate`, which reads
+        #: `self._moment.openness` (bid.py:309 and :386); this path had no moment
+        #: to read, so the value is threaded from `MomentTask._perform`, which
+        #: does. A DEFAULT OF `""` keeps a caller that passes none honest rather
+        #: than inventing a band.
+        openness=openness,
         f=decision.get("value") if isinstance(decision.get("value"), (int, float)) else None,
         parts=[str(run_id)] if run_id else [],
         render=None)
