@@ -1165,7 +1165,23 @@ which is the caller's and not this file's. That means:
   deferred its receipt because Ryan had just started talking, reasoning that
   *his presence is the scarce resource while my engine is not* — and spent that
   presence on the in-room reads. The reasoning was about **this box's** engine
-  only. **His STT and TTS run on gx10-2**, which was mid-receipt: had those
+  only.
+
+  **FIRST, THE DEFERRAL'S OWN JUSTIFICATION WAS PARTLY WRONG, RULED BY THE
+  PLANNING SESSION THE SAME HOUR, and it is corrected here so this brief does
+  not teach it.** "Opening a 64-minute outage on a man who started talking 24
+  minutes ago plausibly costs him turns" is reasoning about his EXPERIENCE, and
+  that is the courtesy his standing word declines — *nothing needs to consider
+  my interactions before a restart*; the 06:55Z window was still taken under it
+  and its cost counted afterwards. **The deferral is valid only as a
+  MEASUREMENT CONFLICT:** three of the four in-room reads (the openness one-row
+  check, the held queue's first waiting want, the hold fix's two-request run)
+  need **Tier A UP** and so cannot be taken through the outage at all, and his
+  presence is their scarce input. The window therefore opens when the reads'
+  agent exits — by its ceiling or by presence ending — **whether or not he is
+  still talking, and never on his silence.** The distinction is not pedantic: a
+  worker that defers an outage to spare him will defer the next one too, and
+  that is the rule he has struck five times. **His STT and TTS run on gx10-2**, which was mid-receipt: had those
   gates been loading that box, his transcription would have been degrading
   inside the very window chosen to spend on him, and nothing on gx10-1 would
   have shown it. gx10-2 raised it without being asked and read the numbers in
