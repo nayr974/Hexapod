@@ -3278,10 +3278,14 @@ other worker's box; a brief names the box it is for.
   shape in the rules file (gx10-2, found while answering a check-in that quoted
   its queue as empty -- by reading the script instead of the rule). And four `--live` skips in
   `tests/rules/test_context.py:78` probe `127.0.0.1:8000` while the engine
-  serves on `--port 18300` (000 against 200, measured), so they can never be
+  serves on `--port 18300` (000 against 200, measured), so they could never be
   opted into: a skip whose reason is true and whose cause is wrong is a gate
   that cannot run, carried in the receipt's skip count as if conditional; the
-  port is read from the engine's argv as the quiet gate reads it. And a RULING
+  port is read from the engine's argv as the quiet gate reads it (FIXED: task
+  153 C removed `TIER_A_BASE`, and `test_context.py:77-86`'s four live tests take
+  a `tier_a_base` fixture reading the engine's argv; gx10-1's 161 landing moved
+  the fifth site, `test_model_gateway.py:1446`; this clause re-dated 2026-10-13
+  on gx10-1's flag, having outlived its repair by three days). And a RULING
   READ IN A COMMIT IS NOT A GRANT against a refusal the caller handed an agent:
   gx10-1's agent read the engine-stopped ruling in a commit, held its brief's
   'no app stop/start', named that its caller took the action, and said so in
