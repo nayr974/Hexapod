@@ -2011,9 +2011,13 @@ other worker's box; a brief names the box it is for.
   rows as the absence of presence; a transition is not a state, the
   `runs` rule). A zero from a JSON accessor is checked with
   `json_type(json,'$.field')` in the same query.
-  And `state.ts` IS NOT A ROW'S AS-OF: `room_now`'s `ts` read 2026-09-06, 27
-  days stale, while `updated_at` tracked to the second, and 151 of 289 state
-  rows (counted by prefix) are more than a day behind on `ts`; a window
+  And `state.ts` IS NOT A ROW'S AS-OF (CORRECTED 2026-10-13 by gx10-1's live
+  census: `room_now.ts` agrees with `updated_at` to the millisecond, room.py:26
+  stamps it at the tick; 335 of 341 state rows carry NO parseable `$.ts` at
+  all and 0 are a day behind, so the reason is ABSENCE on most rows, not
+  staleness; the 2026-10-03 reading of '27 days stale, 151 of 289 behind' did
+  not reproduce and an absence and a staleness send a reader to different
+  places; the conclusion stands: `updated_at` is the as-of). The original: a window
   bounded on `state.ts` selects nothing and reads as absence (task 133 Part
   C, gx10-1, 2026-10-03). And a decline that writes no row is an outcome no
   reader can find: `sev.py:2661-2667` writes `filtered_absent` for the
@@ -2675,6 +2679,38 @@ other worker's box; a brief names the box it is for.
   tell 'no target' from 'not published', so a sampler publishes the value AND
   whether the key was present, and a surface's key list is read under every
   state that changes it before an absence is called a property.
+- A HOLD THAT CANNOT NAME ITS OWNER KILLS ITS OWNER: the gateway's speech hold
+  (`gateway.py:637-658`) holds any tier-a/b request at `priority >=
+  AMBIENT_PRIORITY` while `SpeechHold.held()`, on the docstring premise (:616-620)
+  that 'a turn is priority=0 by construction'; a SOCIAL run is wire-priority 1 by
+  design (`submit.py:206`, the registration that lets Ryan's voice abort a
+  remark), its own first delta TAKES the hold (`driven.py:345`), `SpeechHold`
+  (`hold.py:75-100`) has no run-owner field, and under `first_clause_hold` its
+  continuation request is held by its own run's hold, `AmbientHeld`, run ERROR,
+  the produced first clause cancelled before a sample plays: 16 of 16 social
+  runs that sent a second request since 2026-10-06T01:19:58Z died this way, 0 of
+  26 single-request runs (gx10-1, 2026-10-13, Ryan's 03:35:08Z 'went to speak
+  but said nothing'). The fix is the hold carrying the run it is held for and
+  exempting the holder's own continuation, never the priority (0 would make a
+  remark unabortable). Three instrument lessons from the same hour: `turns.
+  spoken_ms` is PRODUCED audio (640 ms there, `tts_trace` 2 chunks 30,720 bytes)
+  and the room is read from `body.speaker` `samples_out` / `played_s` (0 / 0.0)
+  and the Pi's `clauses_played` (0), the 118 8.1a fault from the other side,
+  caught by its author in 20 minutes; the console's chat panel never clears
+  streamed text on ERROR (`index.html:1396-1409`), so words stay on screen with
+  no row behind them; and `social.initiate` is a DECISION-PASS row, not a turn
+  (18 initiates against 2 submits), so a count of it is not a count of speech.
+  And `room_now.roster` is NOT a presence list: one entry per tracked ENTITY in
+  view or not (`room.py:671-674`, `in_view` stamped separately, 42 s past the
+  last sighting), and every brain-side membership step is a pass-through
+  (`scene.py:584-614`, `moment.py:1629-1630`), so a roster dropout is at or
+  above perception's roster or in the scene row's age, never a brain filter;
+  and there is NO append-only record of roster membership (both rosters are
+  state rows; `person.leave` is 42 s gated), so a sub-2-second dropout is
+  invisible to any sampler and unreconstructible after; and `reaching.pair.
+  closed.offered` is a ~10 s CLOSED WINDOW, not an instant, so 'in frame' read
+  from it lags a departure by up to 10 s (the decision-59 set of 22 is
+  qualified by it; the 01:58:49Z row stands on its 8/s feed).
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
