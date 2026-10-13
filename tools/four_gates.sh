@@ -166,9 +166,18 @@ mkdir -p "$DIR"
   echo "TREE $(git rev-parse HEAD^{tree})"
   echo "dirty-lines-before $(git status --porcelain | wc -l)"
   #: THE NVRM COUNT BOUNDED TO THIS RECEIPT'S OWN WINDOW, at both ends (gx10-1's
-  #: template, adopted 2026-10-03). This box serves no engine, so its count is the
-  #: CONTROL for gx10-1's: a burst argued from two incidents is an argument, bounded per
-  #: receipt on both boxes it is a rate.
+  #: template, adopted 2026-10-03). A burst argued from two incidents is an argument;
+  #: bounded per receipt on both boxes it is a rate.
+  #:
+  #: **THIS LINE USED TO READ "this box serves no engine, so its count is the CONTROL
+  #: for gx10-1's", AND THAT HAS BEEN FALSE SINCE TASK 102.** gx10-2 serves four:
+  #: `tier-b-qwen36-a3b` (a 35B-A3B in a container), `tts-qwen3-vc` and two STT. So
+  #: this box is NOT an engine-free control and a reader comparing the two counts is
+  #: comparing two loaded boxes, not a box against a baseline. The count is still worth
+  #: bounding -- that is what the denominator beside it is for -- but the comparison the
+  #: old wording invited was never available. A comment that describes the box rather
+  #: than the code goes stale silently, which is why the correction names the task that
+  #: broke it instead of just deleting the sentence.
   WSTART=$(date -u +%FT%TZ)
   #: **`nvrm-before` WAS 0 BY CONSTRUCTION AND IS NOW A REAL READING.** It counted NVRM
   #: lines since $WSTART, which is the instant it was computed, so the window had zero
