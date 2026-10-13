@@ -2896,6 +2896,26 @@ other worker's box; a brief names the box it is for.
   their prose. And a census taken before and after a 22-minute gate is a sampler
   with a 22-minute blind interval, the 2026-10-03 event's own shape; a watcher is
   continuous (161 follow-up).
+- A RECEIPT'S GREEN OVER THE `live` TESTS IS VACUOUS BY CONSTRUCTION: nothing
+  deselects the `live` marker (`tests/conftest.py` has no
+  `pytest_collection_modifyitems`; `--live` only stops them skipping themselves
+  when the tier is down), the receipt STOPS Tier A before its gates by design
+  (`four_gates.sh:19`, the replay SIGSEGV), so the 11 live tests in three files
+  skip inside every receipt and have never run in one, counted among the
+  `skipped` with no reason in a `-q` log (gx10-1, 2026-10-13; 153 C's fault one
+  level up). RULED: the receipt's test gate prints skip reasons and its verdict
+  names the live set as OUT OF SCOPE by count; a landing that touches a live
+  test's subject runs the `live` set by hand with the engine UP in the publish
+  step line and records it (162). And `make lint` FROM A WORKTREE IS AN UNGUARDED
+  `uv run` (Makefile:8, :148-149): the documented command builds a ~249 MB venv
+  inside the worktree, gitignored and invisible to `git status`, the same bulk
+  write as the morning's crossing by the sanctioned route; the Makefile refuses
+  from a worktree with `UV_PROJECT_ENVIRONMENT` unset, naming the two exports
+  (162). And `test_model_gateway.py:966` PINS A PRODUCTION DEFAULT AT A DEAD
+  PORT (`GatewayConfig.default().a.base_url == http://127.0.0.1:8000`,
+  `types.py:25`, `app.py:212`): latent, the live child carries the env name; the
+  147 B.2 rule applies (a service URL is read from the env with no code default,
+  or its absence fails loudly), ruled engineering, gx10-1, the shape its own.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
