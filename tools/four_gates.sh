@@ -137,6 +137,114 @@ nvrm_self_test() {
   return 0
 }
 
+#: ======================================================================= THE CENSUS
+#: **CLAUDE.md's RULE OF 2026-10-03 -- A CENSUS OF ZERO OTHER PYTEST TREES BEFORE EVERY
+#: GATE -- WAS IMPLEMENTED BY NOTHING UNTIL THIS BLOCK** (brief 161; gx10-2 found it,
+#: gx10-1 confirmed). `tools/box_census.sh` was tracked and tested that same day and the
+#: CALL was never written: 33 references to it over 9,579 tracked files, of which exactly
+#: ONE executes it (`tests/test_box_census.py`, through `--stdin`) and the rest are prose,
+#: usage text and this file's own line 61 citing the rule it did not implement. A tested
+#: instrument with no subject -- the `Gate.decide`-has-no-production-caller shape inside
+#: the thing both boxes gate with.
+#:
+#: IT HAD CALLERS AND THE TRACKING LOST THEM. The per-task receipt scripts under
+#: `~/bench-archive/` each called it (`receipt-template.sh:32`, `union-20261003:32`,
+#: `checklive-20261003:39`, `confirm-20261004:29`, `budget-20261006:57` -- all
+#: `CENSUS=${CENSUS:-$WT/tools/box_census.sh}` plus a `CENSUS BEFORE make <gate>` step).
+#: When the receipt became THIS tracked file on 2026-10-06 the census step was not
+#: carried over, so every receipt since has rested on none, and a receipt voided by an
+#: overlap was indistinguishable from a green one.
+#:
+#: THE MATCHER IS THE CENSUS'S; THE OWN-TREE EXCLUSION IS THE CALLER'S. `box_census.sh`
+#: cannot know whose receipt is running: it matches every pytest tree on the box and
+#: exits 0 whatever it found, because the COUNT is its reading and an exit code there
+#: would be mistaken for a gate's verdict (its own header says so). This caller is the
+#: only thing that knows its own cgroup, so it is the one that subtracts its own gates'
+#: pytest from the reading -- the same division of labour as the engine restart, which
+#: this file leaves to its caller.
+#:
+#: **THE FILTER IS THE CGROUP AND NEVER A PID OR A PATTERN.** A kill and an overlap are
+#: both cgroup questions (CLAUDE.md, 2026-10-02: a receipt "killed" three generations
+#: deep had a fourth still running, and the check after any kill is the cgroup). Anything
+#: in this receipt's cgroup IS this receipt -- its own `make test` pytest, and the
+#: harness's outer pytest when `tests/test_four_gates.py` drives this path -- and
+#: anything outside it is another session's. An UNREADABLE cgroup counts as FOREIGN: a
+#: process that cannot be attributed is not ours, and a void costs a re-run where a false
+#: green costs every receipt's meaning. The live perception unit needs no exclusion here
+#: because the matcher already excludes it BY SHAPE: measured 2026-10-13 on this box, its
+#: MainPID argv is `uv run --with ... perception-tick` and its child's is
+#: `.../python .../perception-tick`, neither carrying `--replay`, and the census read 0
+#: with the unit live.
+#:
+#: **THE FILTER IS ONLY AS GOOD AS THIS RECEIPT HAVING ITS OWN CGROUP, which is why
+#: `window_receipt.sh`'s header already says to run itself under `systemd-run --user`.**
+#: Run bare from a terminal, this script's cgroup is the terminal's vte-spawn scope, and
+#: an AGENT's pytest in that same scope would read as own-cgroup and be missed -- which
+#: is exactly the 2026-10-02 crossing (an agent's short `tests/rules/` runs overlapping a
+#: receipt's replay child), and the reason that receipt had to be stopped through its
+#: UNIT, the cgroup taking the whole tree. The detachment rule and this filter are the
+#: same rule from two ends: a receipt that is not in a cgroup of its own cannot tell its
+#: own pytest from anybody else's, and `cgroup` is printed on the receipt's own face
+#: (the `cgroup $(cat /proc/self/cgroup)` row below the NVRM block) so a reader can
+#: see which it was.
+#:
+#: **AND IT PRINTS THREE DENOMINATORS, because a bare zero is the fault this whole file
+#: exists to avoid.** `matched` is what the tracked matcher found at all, `own-cgroup` how
+#: many of those were this receipt's, `ps-lines` that the process table was read at all.
+#: So `foreign=0 matched=0 ps-lines=0` is a BROKEN instrument, `foreign=0 matched=2
+#: own-cgroup=2` is this function running inside the harness's own pytest, and
+#: `foreign=0 matched=0 ps-lines=615` is a quiet box. No state of the box leaves this
+#: reading silently zero without saying which zero it is.
+#:
+#: EXIT CODES OF THIS SCRIPT: 0 green, 1 a red gate, 97 a census VOID (including a census
+#: that could not be RUN -- an unrunnable instrument voids the measurement exactly as an
+#: overlap does). 96 is the caller's stale-pin refusal and is never emitted here (it has
+#: no occurrence in this file; `~/bench-archive/receipt-template.sh:94` is where it
+#: lives). **A VOID IS NOT A RED**: it says the measurement is void, not that the code
+#: failed, which is why it is its own code and why `$rcs` is not involved.
+census() {
+  local when="$1" gate="$2" tool="$REPO/tools/box_census.sh"
+  local mine cg pid ppid etimes a0 a1 a2 rest pslines
+  local matched=0 own=0 foreign=0
+  local -a bad=()
+  if [ ! -x "$tool" ]; then
+    echo "VOID: the tracked census is not executable at $tool (census $when $gate)"
+    return 1
+  fi
+  mine=$(tr '\n' ' ' < /proc/self/cgroup)
+  pslines=$(ps -eo pid= 2>/dev/null | wc -l)
+  #: A PROCESS SUBSTITUTION, not a pipe: a `while` on the right of a pipe runs in a
+  #: subshell and every counter below would be discarded at the `done`.
+  while read -r pid ppid etimes a0 a1 a2 rest; do
+    [ -n "${pid:-}" ] || continue
+    matched=$((matched + 1))
+    cg=$(tr '\n' ' ' < "/proc/$pid/cgroup" 2>/dev/null)
+    if [ -n "$cg" ] && [ "$cg" = "$mine" ]; then own=$((own + 1)); continue; fi
+    foreign=$((foreign + 1))
+    #: argv[0..2] AND NO MORE. The census's lines carry the whole command line and a
+    #: receipt is a published record; three tokens name the shape without copying
+    #: anyone's paths or arguments into it (brief 161's bound).
+    bad+=("  CENSUS-PROC pid=$pid ppid=$ppid etimes=$etimes cgroup=${cg:-UNREADABLE} argv[0..2]=$a0 $a1 $a2")
+  done < <("$tool")
+  echo "census $when $gate: foreign=$foreign matched=$matched own-cgroup=$own ps-lines=$pslines"
+  [ "$foreign" -eq 0 ] && return 0
+  if [ "$when" = before ]; then
+    echo "VOID: census found $foreign other pytest trees before $gate"
+    printf '%s\n' "${bad[@]}"
+    echo "RECEIPT void $(date -u +%FT%TZ) exit 97 (census before $gate; no gate ran after it)"
+    return 1
+  fi
+  #: THE END-OF-GATE READING IS RECORDED AND DOES NOT VOID (brief 161 step 2). It makes
+  #: the census a WINDOW rather than a point sample: the gate just run was bracketed by
+  #: two readings. For every gate but the last, this instant and the next gate's own
+  #: pre-gate census are the same instant, and that one enforces. THE RESIDUE IS REAL AND
+  #: NOT CLOSED HERE: a tree that appears AND finishes inside a gate's run is seen by
+  #: neither bracket, and nothing in this file can see it.
+  printf '%s\n' "${bad[@]}"
+  echo "  (recorded, NOT a void: the pre-gate census of the next gate is the one that enforces)"
+  return 0
+}
+
 case "${1:-}" in
   --nvrm-window)
     shift; test -n "${1:-}" || { echo "usage: --nvrm-window <since> [label]"; exit 2; }
@@ -259,6 +367,10 @@ mkdir -p "$DIR"
   gate_exits=""
   gate_count=0
   for g in lint test test-orders test-clock; do
+    #: THE CENSUS BEFORE EVERY GATE (brief 161). Non-zero is a VOID and not a red, so
+    #: it exits 97 here and runs no further gate; the engine restart on a 97 is the
+    #: CALLER's, exactly as line 18 says of the stop.
+    census before "$g" || exit 97
     s=$(date -u +%FT%TZ)
     make "$g" >"$DIR/$g.log" 2>&1
     rc=$?
@@ -266,6 +378,7 @@ mkdir -p "$DIR"
     gate_exits="$gate_exits $g $rc"
     gate_count=$(( gate_count + 1 ))
     echo "GATE $g exit $rc  $s -> $(date -u +%FT%TZ)"
+    census after "$g"
     echo "  anchored-FAILED $(grep -c '^FAILED ' "$DIR/$g.log")  anchored-ERROR $(grep -c '^ERROR ' "$DIR/$g.log")"
     grep -E '^[0-9]+ (passed|failed)|passed,|=== .* (passed|failed)' "$DIR/$g.log" | tail -4 | sed 's/^/  /'
     if [ "$g" = "test-clock" ]; then
@@ -303,8 +416,38 @@ mkdir -p "$DIR"
     #: such file), the real `tests/` being the default: a check only ever shown a
     #: tree containing the thing it looks for has never had its zero read.
     if [ "$g" = "test" ]; then
-      "$REPO/.venv/bin/python" "$REPO/tools/module_level_skips.py" --receipt \
-        --root "${MODULE_SKIP_ROOT:-$REPO/tests}" 2>&1 | sed 's/^/  /'
+      #: **THE INTERPRETER IS RESOLVED, NOT ASSUMED, AND NOT FINDING ONE IS LOUD.**
+      #: This read `"$REPO/.venv/bin/python"` unconditionally. That path exists in
+      #: the MAIN CHECKOUT and NOT IN A WORKTREE -- and every receipt on gx10-1 is
+      #: taken from a worktree, so on this box the line produced NOTHING and its
+      #: absence was a MISSING LINE rather than an error (found on gx10-1's rebase
+      #: of 161 onto 160, 2026-10-13: two of 160's own arms red, the receipt
+      #: otherwise green). `2>&1 | sed` also hands the exit status to `sed`, so a
+      #: failure here can never reach `$rcs`; that is deliberate for a reading,
+      #: and it is exactly why the reading must announce its own absence.
+      #:
+      #: A fallback is SAFE here only because the tool prints its own
+      #: `sys.executable` beside its numbers: `.venv/bin/python` reads 34
+      #: uncollected on this box and a bare `python3` reads 51, both correctly and
+      #: about different environments, and the printed interpreter is what stops
+      #: the two being quoted as one. `MODULE_SKIP_PY` is the test's handle, the
+      #: same role `MODULE_SKIP_ROOT` plays for the tree, so an arm can pin the
+      #: interpreter instead of inheriting whichever the box happens to resolve.
+      MLS_PY=""
+      for _cand in "${MODULE_SKIP_PY:-}" "$REPO/.venv/bin/python" \
+                   "${UV_PROJECT_ENVIRONMENT:-/nonexistent}/bin/python" \
+                   "$(command -v python3 2>/dev/null)"; do
+        if [ -n "$_cand" ] && [ -x "$_cand" ]; then MLS_PY="$_cand"; break; fi
+      done
+      if [ -n "$MLS_PY" ]; then
+        "$MLS_PY" "$REPO/tools/module_level_skips.py" --receipt \
+          --root "${MODULE_SKIP_ROOT:-$REPO/tests}" 2>&1 | sed 's/^/  /'
+      else
+        echo "  module-skips UNREAD: no interpreter found (tried MODULE_SKIP_PY," \
+             "\$REPO/.venv/bin/python, \$UV_PROJECT_ENVIRONMENT/bin/python," \
+             "python3). THIS IS NOT A ZERO AND NOT A CLEAN TREE: the collection" \
+             "census did not run."
+      fi
       #: **THE FIFTH STEP: the overlay's own invocation, its own log, its exit in
       #: the sum.** Ruled by the planning session (160 A.2) conditional on A.1
       #: being green, and A.1 was: 34 passed in 26.67 s at `e48295b8`, cv2 5.0.0
@@ -322,6 +465,16 @@ mkdir -p "$DIR"
       #: leave for a reader to discover: the `GATE test-overlay exit N` line below
       #: is what makes the new term legible, and results 160 records the receipt
       #: at which the meaning turned.
+      #: **THE FIFTH GATE GETS ITS OWN CENSUS (brief 161, after 160's rebase).**
+      #: The loop's `census before "$g"` fired before `make test`, which is seven
+      #: minutes earlier -- so without this line the fifth gate would be the one
+      #: gate with no census immediately before it, which is exactly the hole 161
+      #: exists to close. It is a GATE by every test this file applies: it has a
+      #: `GATE ... exit` line, its status enters `$rcs`, and it increments
+      #: `gate_count`. A text merge of 160 and 161 is clean here and still leaves
+      #: this gap, which is why it is asserted in `test_four_gates.py` by a count
+      #: over the gates rather than by a pin on one call.
+      census before test-overlay || exit 97
       s5=$(date -u +%FT%TZ)
       make test-overlay >"$DIR/test-overlay.log" 2>&1
       rc5=$?
@@ -329,6 +482,7 @@ mkdir -p "$DIR"
       gate_exits="$gate_exits test-overlay $rc5"
       gate_count=$(( gate_count + 1 ))
       echo "GATE test-overlay exit $rc5  $s5 -> $(date -u +%FT%TZ)"
+      census after test-overlay
       echo "  anchored-FAILED $(grep -c '^FAILED ' "$DIR/test-overlay.log")  anchored-ERROR $(grep -c '^ERROR ' "$DIR/test-overlay.log")"
       grep -E '^[0-9]+ (passed|failed)|passed,|=== .* (passed|failed)' "$DIR/test-overlay.log" | tail -2 | sed 's/^/  /'
     fi
@@ -373,6 +527,16 @@ mkdir -p "$DIR"
 #: `four_gates.sh && push` would PUBLISH A RED TREE, and the red receipt of
 #: 2026-10-10 logged `sum-of-exits 2` beside a launcher reading `EXIT 0`
 #: (gx10-1's find).
+#:
+#: **A 97 IS A VOID AND A 1 IS A RED, AND A CHAINER ON `!= 0` CANNOT TELL THEM
+#: APART.** That is the same shape as the fault above with the sign reversed: the
+#: number carries a distinction the chainer discards. A RED means the tree is
+#: wrong; a VOID means THE MEASUREMENT IS WORTHLESS and says nothing about the
+#: tree -- another pytest was on the box, so no gate's result can be attributed.
+#: A void must therefore reach a push gate as neither a pass nor a failure, and
+#: the discriminator is the `VOID:` line in the receipt, exactly as
+#: `sum-of-exits N over K gates` is the discriminator for the sum. A reader who
+#: has only the exit code cannot reconstruct which it was.
 #:
 #: **THE EXIT IS NOT A SECOND WITNESS, and the `sum-of-exits` line stays the
 #: record.** CLAUDE.md carried "nothing chains on the exit" as an interim rule

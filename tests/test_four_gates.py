@@ -447,7 +447,13 @@ def test_THE_TEST_GATE_PRINTS_WHAT_IT_DID_NOT_COLLECT(tmp_path):
     sys.path.insert(0, str(REPO / "tools"))
     import module_level_skips as mls
 
-    env = _stub_make(tmp_path)
+    #: THE INTERPRETER IS PINNED TO THIS TEST'S OWN, because the count is a fact
+    #: about an interpreter: `.venv/bin/python` reads 34 uncollected here and a
+    #: bare `python3` reads 51. Inheriting whichever the script resolves would make
+    #: this arm agree or disagree depending on the box's layout -- and in a
+    #: WORKTREE `$REPO/.venv/bin/python` does not exist at all, which is how this
+    #: arm first went red on gx10-1.
+    env = {**_stub_make(tmp_path), "MODULE_SKIP_PY": sys.executable}
     out = tmp_path / "census"
     got = subprocess.run(["bash", str(SCRIPT), str(out)], capture_output=True,
                          text=True, cwd=REPO, env=env)
@@ -588,3 +594,299 @@ def test_THE_sum_of_exits_TOKEN_IS_UNCHANGED_SO_EXISTING_READERS_STILL_READ_IT()
     text = SCRIPT.read_text()
     assert 'sum-of-exits $rcs over $gate_count gates:$gate_exits' in text, (
         "the verdict line no longer carries the `sum-of-exits $rcs` token first")
+# ------------------------------------------------------ THE CENSUS CALL (brief 161)
+#
+# CLAUDE.md's rule of 2026-10-03 -- a process census of ZERO other pytest trees before
+# EVERY gate -- was implemented by NOTHING for ten days. `tools/box_census.sh` was
+# tracked and tested that same day and the CALL was never written: over 9,579 tracked
+# files there are 33 references to it and exactly ONE executes it
+# (`tests/test_box_census.py`, through `--stdin`), the rest being prose, usage text and
+# `tools/four_gates.sh:61`'s comment citing the rule it did not implement. A tested
+# instrument with no subject -- the `Gate.decide`-has-no-production-caller shape inside
+# the thing both boxes gate with.
+#
+# SO THESE ARMS TEST THE CALL AND NOT THE MATCHER. `tests/test_box_census.py` stays the
+# matcher's test and drives it through `--stdin`; what could not be seen from there is
+# whether anything ever RUNS it. The census is STUBBED at the path the script derives
+# (`$REPO/tools/box_census.sh`), which is why the arms plant a real git repo holding a
+# byte-identical copy of the real script rather than overriding a path by environment:
+# an env override would be a second way for a receipt to run with no census, which is
+# the defect being fixed.
+#
+# AND NO ARM SPAWNS A REAL PYTEST, for `tests/test_box_census.py`'s reason: a live
+# `python -m pytest` is exactly what every census on this box is looking for, so a test
+# that started one would void whatever receipt was running. The planted process is
+# pid 1, which is real, in a real and definitely different cgroup (`0::/init.scope`),
+# so the caller's foreign/own decision is taken on a live `/proc` read.
+
+CENSUS_CLEAN = NL.join(["#!/usr/bin/env bash", "exit 0"]) + NL
+
+#: Clean on the FIRST call and a planted foreign tree on every call after it. The call
+#: order is `before <gate1>`, `after <gate1>`, `before <gate2>`, ... so gate1 RUNS, its
+#: end-of-gate census RECORDS the tree without voiding (step 2's design: the window's
+#: second bracket is a record, the next gate's pre-gate census is what enforces), and
+#: the pre-gate census of gate2 voids. It counts CALLS rather than naming a gate so the
+#: arm does not care what gate2 is called -- 160 adds a fifth gate to this loop.
+CENSUS_DIRTY_AFTER_THE_FIRST_CALL = NL.join([
+    "#!/usr/bin/env bash",
+    'n=0',
+    'test -f "$CENSUS_CALLS" && n=$(cat "$CENSUS_CALLS")',
+    'echo $((n + 1)) > "$CENSUS_CALLS"',
+    'if [ "$n" -ge 1 ]; then',
+    #: Five argv tokens, so the caller's argv[0..2] bound is a thing this arm can see
+    #: the OTHER side of: a receipt is a published record and brief 161 bounds it at
+    #: three tokens.
+    '  echo " 1 0 999999 /usr/bin/pytest tests/x.py -q NOTPRINTED4 NOTPRINTED5"',
+    'fi',
+    "exit 0",
+]) + NL
+
+
+def _plant_census_repo(tmp_path, census_body):
+    """A real git repo holding the REAL script and a STUBBED census at the derived path.
+
+    `git init` and a commit, because the script's root check asks GIT for the toplevel
+    and compares it against the derived root -- two filenames are not a repository
+    (`test_A_DIRECTORY_THAT_MERELY_HOLDS_THE_TWO_NAMES_IS_NOT_A_REPO_ROOT`). The script
+    is copied BYTE-IDENTICAL from `SCRIPT.read_text()`, so these arms drive the real
+    logic and not a paraphrase of it.
+    """
+    root = tmp_path / "censusrepo"
+    (root / "tools").mkdir(parents=True, exist_ok=True)
+    (root / "pyproject.toml").write_text("[tool.ruff]\n")
+    (root / "Makefile").write_text("lint:\n\t@true\n")
+    planted = root / "tools" / "four_gates.sh"
+    planted.write_text(SCRIPT.read_text())
+    census = root / "tools" / "box_census.sh"
+    census.write_text(census_body)
+    census.chmod(0o755)
+    git = ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    subprocess.run(["git", "init", "-q", str(root)], check=True, capture_output=True)
+    #: By name, never `git add -A` (CLAUDE.md), even in a throwaway repo: the habit is
+    #: the rule.
+    subprocess.run([*git, "add", "pyproject.toml", "Makefile"], check=True,
+                   capture_output=True)
+    subprocess.run([*git, "commit", "-q", "-m", "planted"], check=True,
+                   capture_output=True)
+    return planted
+
+
+def test_A_CLEAN_CENSUS_LETS_THE_RECEIPT_REACH_ITS_VERDICT(tmp_path):
+    """Arm 1: the census runs before AND after every gate, reads clean, and the receipt
+    runs to `sum-of-exits`.
+
+    The per-gate line carries THREE DENOMINATORS, which is the whole reason this is not
+    a bare zero: `matched` (what the tracked matcher found at all), `own-cgroup` (how
+    many of those were this receipt's own gates) and `ps-lines` (that the process table
+    was read at all). `foreign=0 matched=0 ps-lines=0` would be a broken instrument and
+    reads differently from a quiet box -- the discrimination the NVRM block above exists
+    to provide, in the census.
+    """
+    planted = _plant_census_repo(tmp_path, CENSUS_CLEAN)
+    env = {**_stub_make(tmp_path), "CENSUS_CALLS": str(tmp_path / "calls-green")}
+    out = tmp_path / "green"
+    got = subprocess.run(["bash", str(planted), str(out)], capture_output=True,
+                         text=True, cwd=tmp_path, env=env)
+    assert got.returncode == 0, got.stdout + got.stderr
+    text = (out / "receipt.txt").read_text()
+    for gate in ("lint", "test", "test-orders", "test-clock"):
+        assert f"census before {gate}: foreign=0 matched=0 own-cgroup=0 ps-lines=" in text, (
+            gate, text)
+        assert f"census after {gate}: foreign=0 matched=0 own-cgroup=0 ps-lines=" in text, (
+            gate, text)
+        assert f"GATE {gate} exit 0" in text, (gate, text)
+    assert "sum-of-exits 0" in text
+    assert "RECEIPT end " in text
+    assert "VOID" not in text, text
+    #: And `ps-lines` is a real reading, not a constant: the process table is non-empty
+    #: on any box that is running this test.
+    rows = [ln for ln in text.splitlines() if ln.startswith("census before")]
+    assert all(int(ln.rsplit("ps-lines=", 1)[1]) > 0 for ln in rows), rows
+
+
+def test_A_NON_ZERO_CENSUS_IS_A_VOID_EXIT_97_AND_NO_GATE_RUNS_AFTER_IT(tmp_path):
+    """Arm 2: a foreign tree before a gate writes the VOID line, exits 97, and runs no
+    further gate.
+
+    **97 AND NOT 1, BECAUSE A VOID IS NOT A RED.** It says the measurement is void --
+    another session's pytest was on the box -- not that the tree under test failed, and
+    a caller that cannot tell them apart would either publish a void receipt or file a
+    void as a defect of the code. 0 green, 1 a red gate, 96 the caller's stale-pin
+    refusal, 97 a census VOID.
+
+    The arm also pins the END-of-gate census as a RECORD and not a gate: the planted
+    tree is visible to `census after lint` and lint's own exit stands. That is step 2's
+    design, and the residue it leaves (a tree that appears AND finishes inside one
+    gate's run) is seen by neither bracket and is recorded in results 161 rather than
+    papered over here.
+    """
+    counter = tmp_path / "census-calls"
+    planted = _plant_census_repo(tmp_path, CENSUS_DIRTY_AFTER_THE_FIRST_CALL)
+    env = {**_stub_make(tmp_path), "CENSUS_CALLS": str(counter)}
+    out = tmp_path / "void"
+    got = subprocess.run(["bash", str(planted), str(out)], capture_output=True,
+                         text=True, cwd=tmp_path, env=env)
+    assert got.returncode == 97, (
+        f"a census that found another pytest tree exited {got.returncode}, not 97; a "
+        f"VOID is not a red and not a green:{NL}{got.stdout}{got.stderr}")
+    text = (out / "receipt.txt").read_text()
+
+    #: The first gate ran and its own exit stands.
+    assert "GATE lint exit 0" in text, text
+    #: Its END-of-gate census SAW the tree and did not void on it.
+    assert "census after lint: foreign=1 matched=1 own-cgroup=0 ps-lines=" in text, text
+    assert "(recorded, NOT a void" in text, text
+    #: The next gate's PRE-gate census voided.
+    assert re.search(r"^VOID: census found 1 other pytest trees before \S+$", text,
+                     re.M), text
+    #: **AND NO GATE RAN AFTER IT.** Exactly one `GATE ` line in the whole receipt.
+    assert text.count("GATE ") == 1, text
+    assert "RECEIPT end " not in text, "the receipt reached its verdict after a VOID"
+    assert "sum-of-exits" not in text
+
+    #: PIDS, CGROUPS AND argv[0..2] -- and no more argv than that. TWO rows, because
+    #: the planted tree is reported twice by design: once by `census after lint` as a
+    #: record and once inside the VOID block of the next gate's pre-gate census. The
+    #: count is asserted rather than `>= 1`, so a row appearing or vanishing is seen.
+    procs = [ln for ln in text.splitlines() if "CENSUS-PROC" in ln]
+    assert len(procs) == 2, procs
+    assert "pid=1 " in procs[0] and "ppid=0 " in procs[0], procs[0]
+    assert "cgroup=0::/init.scope " in procs[0], (
+        "the cgroup is not read from /proc for the pid the census reported", procs[0])
+    assert "argv[0..2]=/usr/bin/pytest tests/x.py -q" in procs[0], procs[0]
+    assert "NOTPRINTED" not in text, (
+        "argv beyond [0..2] reached the receipt, which is a published record", procs[0])
+
+
+def test_AN_UNRUNNABLE_CENSUS_VOIDS_rather_than_reading_ZERO(tmp_path):
+    """An empty instrument exits 0 (CLAUDE.md). A census that cannot run and a census
+    that found nothing are the same `wc -l` to any caller that does not ask, so the
+    missing-tool case is a VOID with its own line and not a clean reading."""
+    planted = _plant_census_repo(tmp_path, CENSUS_CLEAN)
+    (planted.parent / "box_census.sh").chmod(0o444)
+    env = {**_stub_make(tmp_path), "CENSUS_CALLS": str(tmp_path / "calls-unrunnable")}
+    out = tmp_path / "unrunnable"
+    got = subprocess.run(["bash", str(planted), str(out)], capture_output=True,
+                         text=True, cwd=tmp_path, env=env)
+    assert got.returncode == 97, got.stdout + got.stderr
+    text = (out / "receipt.txt").read_text()
+    assert "VOID: the tracked census is not executable at " in text, text
+    assert text.count("GATE ") == 0, text
+
+
+def _executable_numbered(text):
+    """(1-based line number, line) for every non-comment, non-blank line."""
+    return [(n, ln) for n, ln in enumerate(text.splitlines(), 1)
+            if ln.strip() and not ln.lstrip().startswith("#")]
+
+
+def test_THE_CENSUS_CALL_SITS_INSIDE_THE_GATE_LOOP():
+    """**ASSERTED ON THE SOURCE, because the two arms above could both pass on a script
+    that ran the census ONCE before the loop.** A census before the first gate and
+    nothing after it is a point sample, which is what gx10-1's 15:16Z hand census was
+    and the reason brief 161 exists. There is no AST for bash, so the assertion is on
+    LINE NUMBERS: the call must fall between the `for g in` line and the gate's `make`
+    line.
+
+    **AND THE LOOP'S SHAPE IS PINNED, or this assertion could silently stop meaning
+    anything** -- an absence check cannot tell "moved out of the loop" from "the loop was
+    renamed" (CLAUDE.md, 2026-10-03: a `sed`-derived receipt whose substitutions matched
+    nothing printed `stale refs: 0` and read as clean). So the `for g in` line, the
+    `make "$g"` line and the closing `done` are each asserted to exist exactly once and
+    in that order, and the gate list is pinned at its first two names rather than all of
+    them, because 160 adds `test-overlay` to this loop and a pin on the full list would
+    red that landing for no reason.
+    """
+    rows = _executable_numbered(SCRIPT.read_text())
+
+    fors = [(n, ln) for n, ln in rows if re.match(r"\s*for g in ", ln)]
+    assert len(fors) == 1, fors
+    for_n, for_ln = fors[0]
+    assert re.match(r"\s*for g in lint test(\s+[a-z][a-z-]*)*; do\s*$", for_ln), for_ln
+
+    makes = [n for n, ln in rows if re.match(r'\s*make "\$g" ', ln)]
+    assert len(makes) == 1, makes
+    make_n = makes[0]
+
+    #: **THE GATE LOOP'S `done` IS IDENTIFIED BY INDENTATION, NOT BY BEING THE ONLY
+    #: ONE.** This clause used to assert `len(dones) == 1`, which is a claim about
+    #: the whole file and not about this loop; it went red the moment a SECOND
+    #: `for ... do ... done` was added elsewhere in the same function (the
+    #: interpreter resolution for 160's collection census, 2026-10-13) even though
+    #: the gate loop was untouched. The pin was right to fire and wrong in what it
+    #: named: uniqueness was standing in for identity. The matching `done` of a
+    #: `for` is the one at the SAME indentation, which is a structural fact about
+    #: the block rather than a count over the file.
+    indent = re.match(r"(\s*)for g in ", for_ln).group(1)
+    dones = [n for n, ln in rows
+             if ln.rstrip() == f"{indent}done" and n > make_n]
+    assert len(dones) == 1, (
+        "the gate loop's closing `done` is not identifiable at the `for g in` "
+        f"line's own indentation ({len(indent)} space(s)) after the gate's `make` "
+        f"at {make_n}: {dones}")
+    assert for_n < make_n, (for_n, make_n)
+
+    before = [n for n, ln in rows if re.search(r'census before "\$g"', ln)]
+    assert len(before) == 1, (
+        "the pre-gate census call is missing or duplicated -- the census is "
+        f"implemented by nothing again: {before}")
+    assert for_n < before[0] < make_n, (
+        "the pre-gate census does not sit between the `for g in` line and the gate's "
+        f"`make` line: for={for_n} census={before} make={make_n}")
+    #: It VOIDS on the spot rather than accumulating into `$rcs`, which is the red path.
+    assert re.search(r'census before "\$g"\s*\|\|\s*exit 97',
+                     [ln for n, ln in rows if n == before[0]][0]), rows[0]
+
+    after = [n for n, ln in rows if re.search(r'census after "\$g"', ln)]
+    assert len(after) == 1, after
+    assert make_n < after[0] < dones[0], (
+        f"the end-of-gate census is not inside the loop after the gate: "
+        f"make={make_n} census={after} done={dones[0]}")
+
+    #: AND THE CALL REACHES THE TRACKED CENSUS BY THE DERIVED ROOT, never a typed path.
+    tool = [ln for n, ln in rows if "box_census.sh" in ln]
+    assert len(tool) == 1, tool
+    assert '"$REPO/tools/box_census.sh"' in tool[0], tool[0]
+
+    #: **EVERY GATE, COUNTED AGAINST THE SCRIPT'S OWN DENOMINATOR -- and this clause
+    #: exists because the clauses above all passed on a script that had the hole.**
+    #:
+    #: 160 added `test-overlay` as a fifth gate INSIDE this loop but after `make "$g"`,
+    #: in its own `if` block. A text merge of 160 and 161 is CLEAN and still leaves the
+    #: fifth gate with no census immediately before it -- the loop's `census before
+    #: "$g"` had fired before `make test`, seven minutes earlier. The pins above could
+    #: not see it: they match the literal `"$g"` and assert it appears exactly once,
+    #: which a five-gate script with four censuses satisfies perfectly.
+    #:
+    #: So the denominator is not a literal 5 and not the `for g in` list, which does
+    #: not name the fifth gate. It is **the number of times the script increments its
+    #: own `gate_count`** -- the same quantity the receipt prints as `over K gates`. A
+    #: sixth gate added without a census makes this red by arithmetic, and a literal
+    #: here would have to be remembered instead.
+    counted = [n for n, ln in rows if re.search(r"gate_count=\$\(\( gate_count \+ 1 \)\)", ln)]
+    gate_makes = [n for n, ln in rows
+                  if re.match(r'\s*make ("\$g"|[a-z][a-z-]*) >"\$DIR/', ln)]
+    assert len(gate_makes) == len(counted), (
+        "a gate invocation does not increment `gate_count`, or vice versa, so the "
+        f"receipt's `over K gates` and the gates run disagree: makes={gate_makes} "
+        f"gate_count increments={counted}")
+    assert len(gate_makes) >= 2, (
+        f"only {len(gate_makes)} gate invocation(s) found -- this pin's own reader is "
+        "blind; it must see the loop's `make \"$g\"` AND 160's `make test-overlay`")
+
+    pre = [n for n, ln in rows
+           if re.match(r"\s*census before \S+ \|\| exit 97\s*$", ln)]
+    post = [n for n, ln in rows if re.match(r"\s*census after \S+\s*$", ln)]
+    assert len(pre) == len(gate_makes), (
+        f"{len(pre)} pre-gate census call(s) for {len(gate_makes)} gates: every gate "
+        "needs one immediately before it, and the fifth gate is the one a clean merge "
+        f"leaves out. census={pre} makes={gate_makes}")
+    assert len(post) == len(gate_makes), (
+        f"{len(post)} end-of-gate census call(s) for {len(gate_makes)} gates: "
+        f"census={post} makes={gate_makes}")
+    for c, m in zip(pre, gate_makes):
+        assert c < m, (
+            f"a pre-gate census at line {c} does not precede its gate at {m}")
+    for m, a in zip(gate_makes, post):
+        assert m < a, (
+            f"an end-of-gate census at line {a} does not follow its gate at {m}")
