@@ -2729,6 +2729,21 @@ other worker's box; a brief names the box it is for.
   failure). And a one-way rule is built as DATA, not a branch: `ADDRESSED_
   SUPPRESSING` omits `robot`, so a near-certain 'talking to the robot' cannot
   change anything by construction and the test asserts the SET.
+- `python -I` IMPLIES `-E` AND DROPS `PYTHONPATH`: a worktree probe run with `uv run
+  python -I` resolved `brain` from the LIVE tree and reported a TypeError from a
+  different cause (gx10-1, 2026-10-13, caught from the traceback's path); `-I` is
+  the harness's own guidance for untrusted downloaded files, which is why it got
+  applied where it silently defeated the worktree guard. A worktree probe asserts
+  `<package>.__file__` inside the script, whatever flags launched it. And
+  `SpeechHold.admission` is a FIFTH holder that never calls `hold()`: `held()`
+  reads True with `since is None` and no owner under `voice_admission.busy`, so an
+  owner exemption that did not fail CLOSED on a missing owner would have been a
+  blanket exemption by accident (the hold-owner fix, gx10-1, 2026-10-13); and a
+  callback whose arity grows lands a wrong-arity implementor's TypeError in the
+  probe handler's `except Exception`, so the hold is never taken at all
+  (reproduced on the real objects: speaking True, held False, one ERROR line);
+  the arity is checked at the wire at both constructors, an uninspectable
+  callable accepted with a warning and a counter, never refused.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
