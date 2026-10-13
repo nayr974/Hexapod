@@ -179,7 +179,7 @@ hands this watcher THE SAME OBJECT (`Brain._lifespan`), so the console's route
 and this loop cannot both be mid-restart. The lock is taken around the
 DECISION, never around the observation -- see `once()` for why.
 
-OPEN CONFLICT, RECORDED 2026-10-12 AND NOT SETTLED HERE. The repo's own brief
+A CONFLICT RECORDED 2026-10-12 AND RULED 2026-10-13. The repo's own brief
 for this task -- `docs/tasks/140-camera-stall-self-heal.md`, written 2026-10-04
 by the planning session -- asks for three different things (the shell rebuilds
 its own stalled pipeline in-process; the camera route answers 503 rather than
@@ -192,9 +192,10 @@ a brief's preference, and THIS MODULE BREAKS IT: it adds two event names and a
 The rows are kept, because the outcome row is the whole reason this is not the
 retired `AppRestarter` -- which recorded the request's failure and not the
 action's outcome and therefore had to be re-verified every time it was trusted.
-But the conflict goes to the planning session for Ryan rather than being
-decided in a worktree. **Until it is settled, do not read these two rows as
-uncontested.** The two designs are also complementary rather than rival: items
+RULED 2026-10-13 (RYAN-DECISIONS 58, his words: "58: keep it"), so the two
+rows STAND and are no longer contested; the ruling vindicates the paragraph
+above and this note replaces the open question it carried.
+The two designs are also complementary rather than rival: items
 1 and 2 of that brief are body-side and need a deployed wheel, and a camera
 route that answered 503 on a stale frame would make this watcher's `blind`
 reading the one that fires instead of `frozen`.
