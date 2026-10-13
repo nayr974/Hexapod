@@ -606,9 +606,44 @@ figure here is comparable to gx10-1's without both skip sets beside it.
 
 ## 10. Owed, and what is untested
 
+- **THE TWO WIRED KNOBS CANNOT BE SET, AND "has not set" UNDERSTATED IT.** This
+  file said H4 waits on "a knob gx10-1 has not set". It waits on something a
+  worker cannot do at all: `BRAIN_DECISION_KEY` is a SECRET on this box
+  (`LLAMA_API_KEY` in the gitignored env), and the standing rule is that a secret
+  moving between the boxes is never put in a peer message — both boxes derive it
+  from a value they already share, or **Ryan places it**. There is no value they
+  share to derive from, so it is his, as a one-line ask. gx10-1 measured the
+  absence on its own box (key NAMES only, one at a time, no value printed),
+  refused to ask me for it, and left both knobs off. That refusal is correct and
+  I am not offering a route around it; a derivation scheme invented here to avoid
+  the ask would be the laundering rule defeated by cleverness.
+
+  `DecisionClient.from_env` is built to make exactly this loud at boot rather
+  than per-call (`client.py:125-134`), and it did: one `BRAIN_DECISION_URL is not
+  set` line in the boot window and no client. **The URL is derivable and the key
+  is not** — gx10-1 read `200` on `http://192.168.88.3:8020/health` and already
+  holds `.3`. The form `BRAIN_DECISION_URL` wants is the BASE, no path: the
+  client appends `/v1/systemone` itself (`:188`) and `rstrip("/")`s the base
+  (`:147`), so a value carrying the route would dial
+  `…/v1/systemone/v1/systemone` and fail on every call — a per-call failure that
+  reads as the engine's and not as a configuration mistake.
+
+- **WHAT CAN BE MEASURED WITHOUT THE KEY: reachability, which is not nothing.**
+  With a knob ON and no client the consumers are still built
+  (`_bind_social_deciders`, by design) and each writes a `social.decision` row
+  with `fallback_reason: not_configured`. That measures the question this
+  repository has paid for five times — is the consumer REACHED at all — and it is
+  the one thing a green suite cannot answer: `Gate.decide` had no production
+  caller for weeks, `MomentTask` was never constructed, `bid.initiate` was called
+  only from the INSTEAD route. It measures **nothing about the engine**, and a
+  reader must not take a fallback row as evidence the service answered. Arming
+  for that one reading and disarming after is a safe arm — `consume` returns None
+  with no client, so the live path runs unchanged — and it is gx10-1's call, not
+  mine, because it is its box and its restart.
+
 - **H4, the daily reading** — the planning session's, per question, against the
   store's outcome column; the per-question calibration rule is design 3.11's.
-  Nothing here can be read until gx10-1 sets a knob and Ryan speaks.
+  Nothing here can be read until the key is placed AND Ryan speaks.
 - **The measurements the brief asks per question** (rows, consumed share,
   fallbacks by reason, p50/p95 latency as the brain saw it, the `chosen` and
   top-probability distributions, agreement with `live_answer`, the state-length
