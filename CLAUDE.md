@@ -2744,6 +2744,22 @@ other worker's box; a brief names the box it is for.
   (reproduced on the real objects: speaking True, held False, one ERROR line);
   the arity is checked at the wire at both constructors, an uninspectable
   callable accepted with a warning and a counter, never refused.
+- A ROSTER CAN HOLD THE RIGHT PERSON UNDER THE WRONG KEY, WHICH READS AS AN EMPTY
+  ROSTER TO EVERY CONSUMER KEYED ON IDENTITY: decision 60's gaze dropouts were
+  not an absent roster entry but an ANONYMOUS re-mint (`anon:450ed9`) of an
+  identified person about every four minutes (17 of 22 `person.enter` since
+  03:00Z read `key=id:Ryan retired_from=anon:450ed9`), so `best_focus` iterated a
+  present key with no focus history and `render` fell to Explore with his face on
+  the wire (gx10-1, 2026-10-13, 12 of 12 real instances unanimous). Two readings
+  that would have been wrong without their witness: the two rosters' spellings
+  matched by construction and the mismatch was between the roster's key and the
+  FOCUS MAP's key, one join away; and 68 of 80 instrument firings were the ~10 s
+  `offered` window's TAIL after he moved away, told from the 12 real ones only by
+  an instant-scale witness (`last_face_delivery_age_s` <= 2.0 s), so a presence
+  instrument carries an instantaneous age beside any windowed count or it
+  reports a fault six times its size. A consumer keyed on identity reads the
+  entity's migration chain or the key is resolved before the entity enters the
+  roster; which is the fix is read from the `person.key_migrated` population.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
