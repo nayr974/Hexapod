@@ -152,7 +152,10 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     consulted = None
     if decider is not None:
         try:
-            consulted = decider.ask(decision)
+            #: TASK 166: awaited, because `ask` is a coroutine now -- the
+            #: socket work is in the client's worker and this loop is not
+            #: inside it. `_words` was already async; the call was not.
+            consulted = await decider.ask(decision)
         except Exception:  # noqa: BLE001 - an opinion never costs an act
             log.warning("perform: the worth decider raised", exc_info=True)
             consulted = None

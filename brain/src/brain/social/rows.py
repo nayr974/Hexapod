@@ -630,6 +630,23 @@ OUTCOME_KEYS = frozenset({
 #: How long after a delivered act its outcome is read, on the LEVEL.
 OUTCOME_WINDOW_S = 4.0
 
+#: TASK 166: how many TICKS an act may wait for the response decider's answer
+#: before its posterior is scored on the live verdict anyway.
+#:
+#: **THREE, AND THE REASON IS THE TWO CADENCES EITHER SIDE OF IT.** The engine
+#: answers in p50 109 ms / p95 114 ms (results 157) and the social tick runs on
+#: the scene's own changes, about a second apart when anybody is present, so ONE
+#: tick is enough whenever the service is healthy and the second and third are
+#: for a service that is restarting or loading. Past that the service is down,
+#: and the live verdict is the honest answer rather than a posterior held open:
+#: `Answerer.verdict_gave_up` counts those and is the only place it shows.
+#:
+#: It is a count of ASKS and not a wall bound on purpose. The tick's own period
+#: is not a constant anywhere -- it is whatever the scene does -- so a seconds
+#: bound would be a number with no cadence behind it, and the quantity that
+#: matters is how many chances the answer had.
+DEFER_MAX_ASKS = 3
+
 #: An attentive episode must last this long before rung 1 is added to rung 0
 #: (design 3.4: "antennas at rung 1 if the episode lasts >= 2 s").
 EPISODE_RUNG1_S = 2.0

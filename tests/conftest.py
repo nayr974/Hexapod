@@ -399,6 +399,16 @@ NET_ALLOWLIST: dict[str, str] = {
         "loopback -- the file exists precisely because a protocol nobody has "
         "run against a foreign peer is an untested rule (CLAUDE.md). Six tests, "
         "not only the end-to-end one.",
+    "tests/rules/test_decision_off_the_loop.py":
+        "TASK 166: the decision client against REAL sockets with chosen "
+        "pathologies -- a peer that accepts and dribbles one header byte every "
+        "20 ms for ever (the case urllib's per-operation timeout cannot bound, "
+        "because every byte resets it), one that answers correctly, one that "
+        "accepts and says nothing. A monkeypatched opener would exercise every "
+        "branch and never the socket, which is the one thing that fails in the "
+        "field (task 50's 32x32 PNG standing in for a video payload). "
+        "Ephemeral ports on 127.0.0.1, never 0.0.0.0; the live decision engine "
+        "is never addressed.",
     "tests/rules/test_rearm_read.py":
         "TASK 152 item 3: `tools/rearm_read.py` against a FAKE /health -- one "
         "`http.server` on an ephemeral loopback port serving a `/health` "

@@ -111,10 +111,33 @@ def _env(**kw):
     return get
 
 
+class _Immediate(dc.DecisionClient):
+    """A client whose SYNC entry answers at once instead of deferring.
+
+    **TASK 166 MOVED THE CALL OFF THE EVENT LOOP**, so the real
+    `decide_nowait` submits to a worker and returns the fallback, and the
+    answer is collected on a later tick (`Answerer.score` holds the act;
+    `rows.DEFER_MAX_ASKS` bounds it). That cadence is the CLIENT's behaviour
+    and belongs to the client's own tests
+    (`tests/rules/test_decision_off_the_loop.py`, which drives a real socket
+    including the production-collects arm through `score`).
+
+    Every test in THIS file is about the DECIDER -- the floor, the row, the
+    phrase flag, what the state carries -- and routing each of them through a
+    tick would hide that logic behind a scheduling detail without asserting
+    anything new about it. So the sync entry here delegates to the blocking
+    primitive, which is exactly what it used to be, and the deferral is tested
+    where it lives.
+    """
+
+    def decide_nowait(self, state, question, *, key):  # noqa: ARG002
+        return self.decide(state, question)
+
+
 def _client(*, probs=None, raises=None):
     opener = _Opener(payload={"answers": {"response": {"probabilities": probs}}},
                      raises=raises)
-    return dc.DecisionClient("http://x:8020", "k", opener=opener), opener
+    return _Immediate("http://x:8020", "k", opener=opener), opener
 
 
 def _decider(store, *, client, on=True, min_p=""):

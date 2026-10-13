@@ -183,18 +183,23 @@ class WorthDecider:
     reads. `record` is the last of the three INSIDE THIS CLASS, on every branch.
 
     **AT THE CALL SITE IT IS NOT, AND THE SENTENCE THAT USED TO STAND HERE
-    READ AS A GUARANTEE.** `perform.py:137` calls `ask` -- which moves `asked`
-    (`:239`) and `consumed` (`:281`) -- then `perform.py:161-166` awaits
+    READ AS A GUARANTEE.** `perform.py:158` calls `ask` -- which moves `asked`
+    (`:263`) and `consumed` (`:305`) -- then `perform.py:182` awaits
     `l4.words` UNWRAPPED, and the row is written only afterwards at
-    `perform.py:177-179`. A raise out of `l4.words` propagates past all of
+    `perform.py:202`. (Those five numbers are gx10-1's finding with the line
+    numbers RE-READ on the merged tree: task 166 made `ask` a coroutine and
+    added comment to both files, so every line it cited had moved by the time
+    the two commits met. The finding is unchanged; a citation that survives a
+    rebase unread is the stale-citation fault with a renumber as its cause.)
+    A raise out of `l4.words` propagates past all of
     that to `moment.py:2205-2208`, which logs it and drops it, so the counters
     have moved and NO ROW EXISTS for the ask. Closing that is `perform.py`'s
     error handling, not this docstring's; it is recorded here because a reader
     of this class cannot otherwise see it.
 
     **AND `asked` IS NOT A DENOMINATOR FOR `rows`**, in either direction. The
-    state-build failure path (`:232-238`) returns a `malformed` `Consulted`
-    BEFORE `asked += 1` at `:239`, so a row can exist with no ask counted; and
+    state-build failure path (`:256-262`) returns a `malformed` `Consulted`
+    BEFORE `asked += 1` at `:263`, so a row can exist with no ask counted; and
     the hole above means an ask can be counted with no row. `rows` is counted
     on itself for exactly that reason, and the pair is read as two numbers
     rather than a ratio.
@@ -237,11 +242,18 @@ class WorthDecider:
 
     # ---- ask ---------------------------------------------------------
 
-    def ask(self, decision: Mapping[str, Any]) -> Consulted | None:
+    async def ask(self, decision: Mapping[str, Any]) -> Consulted | None:
         """Put D3 to the engine. None means the knob is off: no call, no row.
 
         NEVER RAISES. Every caller is on the act path and an exception here
         would turn an opinion into a silence Ryan would notice.
+
+        **ASYNC FROM TASK 166, BECAUSE ITS ONE CALLER IS A COROUTINE.**
+        `perform._words` is `async def`, so this seam can wait properly: the
+        socket work runs in the client's worker and the loop waits with a TOTAL
+        deadline instead of sitting inside a read. Before 166 this was a
+        synchronous `urllib` call made from the event loop, stalling the turn in
+        flight, the voice gateway and every HTTP route for the length of it.
         """
         if not self.on():
             return None
@@ -270,7 +282,7 @@ class WorthDecider:
         #: owner recorded, never re-derive it from what was attempted.
         before = dict(self._client.fallbacks)
         try:
-            answer = self._client.decide(state, WORTH)
+            answer = await self._client.decide_async(state, WORTH)
         except Exception:  # noqa: BLE001 - the client promises not to, in writing
             log.warning("decide: the client raised", exc_info=True)
             self._note(dclient.REASON_MALFORMED)
@@ -650,8 +662,23 @@ class ResponseDecider:
             return live_verdict
 
         before = dict(self._client.fallbacks)
+        #: **TASK 166: SUBMITTED, NOT WAITED FOR.** This method is reached from
+        #: `Answerer.score` <- `MomentTask.tick` <- the run loop with no `await`
+        #: anywhere on the way, so it can neither block the loop nor wait for
+        #: the worker. `decide_nowait` collects an answer already submitted for
+        #: THIS act and otherwise submits and returns at once, counted
+        #: `deferred`. The key is the act's own stamp so a late answer cannot be
+        #: handed to a different act's question -- which would score one
+        #: posterior on another act's verdict.
+        #:
+        #: WHAT IT COSTS: an act scored in the same tick as its submission is
+        #: scored on the live verdict, and the engine's opinion for that act is
+        #: lost unless something asks again with the same key. Keeping the act
+        #: pending one more tick would recover it; that is the POSTERIOR's
+        #: timing and not this task's (results 166 section 4).
+        act_key = f"{RESPONSE.kind}:{act.get('ts') or at}"
         try:
-            answer = self._client.decide(state, RESPONSE)
+            answer = self._client.decide_nowait(state, RESPONSE, key=act_key)
         except Exception:  # noqa: BLE001 - the client promises not to, in writing
             log.warning("decide: the client raised on a response", exc_info=True)
             answer = None

@@ -857,6 +857,43 @@ first-chunk cost at 4 against 19 % at 8 (results 72).
     exercised the knob on with the caller bypassed; their product, the
     live configuration, was never run.
 
+16. **A SYNCHRONOUS HTTP CLIENT CALLED FROM THE EVENT LOOP IS A LATENCY
+    FAULT ON EVERY TURN, AND ITS TIMEOUT IS NOT THE BOUND IT READS AS.**
+    Measured on gx10-2, 2026-10-13 (results 166, `bench/166/loop-stall.json`):
+    with the decision client's `urllib` call made from the brain's loop, a
+    10 ms ticker beside 200 calls delivered **5.4 %** of its ticks and the
+    worst gap was **1,309.59 ms**; off the loop with the same engine and the
+    same calls, **100 %** and **12.32 ms**. Per decision the stall was **p50
+    130.2 ms** — the engine's own p50 109 ms plus the socket work — and it was
+    paid by whatever else the loop was carrying: a turn in flight, the voice
+    gateway, every HTTP route. Nothing in this file's instruments can see it,
+    because the turn's own legs are all inside the engine and this time is
+    spent before and after them.
+
+    **AND THE TIMEOUT WAS PER SOCKET OPERATION, NOT TOTAL.** `urllib` hands
+    `open(req, timeout=T)` to the CONNECTION, so connect gets T and each read
+    gets its own T; a peer that accepts and then dribbles one byte at a time is
+    bounded by **nothing at all**, because every byte resets the timer. A
+    docstring at the call site had asserted "THE BUDGET IS TOTAL" for as long
+    as the client existed. The honest forms: a total deadline on the monotonic
+    clock enforced by the caller's own wait, and a test with a peer that
+    accepts and never finishes — which is the only way to tell a bound from a
+    timeout that merely usually fires.
+
+    Two readings that mislead here, both found in the instruments built to
+    catch this: a ticker that appends a timestamp when it RUNS measures no gap
+    at all across a stall it was never scheduled during (observed: 11.06 ms
+    reported across a 1.25 s stall), so the robust instrument is **delivery**,
+    observed ticks over expected, which a stall cannot hide from; and a worker
+    thread notes its own failure reason BETWEEN its caller's ticks, so a
+    consumer reading the counter delta across its own call sees nothing move
+    and cannot tell a silent failure from a success.
+
+    The consequence worth carrying into the next migration: **once the call is
+    off the loop, the budget's SIZE costs the loop nothing**, so it becomes a
+    service-quality knob instead of a latency-on-his-turns knob. Before, raising
+    it made the stall worse in direct proportion.
+
 ## Migration checklist for a new model or engine
 
 Written for the Qwen4.0-Next-Flash migration Ryan expects and for any

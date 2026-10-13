@@ -173,6 +173,23 @@ def outcome_row(*, ts: str, act: str, kind: str, rung: int, who: str | None,
             "level": level}
 
 
+def _deferred_count(decider: Any) -> int:
+    """The decider's own `deferred` fallback count, or 0 if it keeps none.
+
+    TASK 166. Read from the OWNER's counter rather than inferred from the
+    verdict, because a deferral and a real `live_verdict` answer return the
+    same string. A decider double that keeps no `fallbacks` reads 0 here and
+    so never defers, which is the right behaviour for a double that answers
+    at once.
+    """
+    from ..decision import client as dclient
+
+    counts = getattr(decider, "fallbacks", None)
+    if not isinstance(counts, dict):
+        return 0
+    return int(counts.get(dclient.REASON_DEFERRED, 0) or 0)
+
+
 def verdict_for(*, attentive_after: bool | None) -> str:
     """The LEVEL read after the window: still attending, or not.
 
@@ -270,6 +287,19 @@ class Answerer:
         #: same either way -- a rung 2 is a rung 2 -- and only the method that made
         #: it knows whether it was answering or starting.
         self._pending: list[tuple[float, dict[str, Any], str]] = []
+        #: TASK 166: acts held for one more tick because the response decider
+        #: DEFERRED (its call is off the loop now, so an answer that is not
+        #: ready yet arrives on a later tick). Keyed by the act's own stamp,
+        #: counting the asks spent, so the bound below is per act and not
+        #: global.
+        self._deferred_asks: dict[str, int] = {}
+        #: Acts scored on the live verdict because the bound was reached: the
+        #: service is slower than DEFER_MAX_ASKS ticks or down. Non-zero here
+        #: is a reading about the SERVICE, and it is the only place a posterior
+        #: that gave up is visible.
+        self.verdict_gave_up = 0
+        #: Acts whose engine verdict arrived on a later tick and was used.
+        self.verdict_deferred = 0
 
     def answer(self, opening: dict[str, Any], *, speaking: bool = False,
                episode_s: float | None = None,
@@ -422,12 +452,32 @@ class Answerer:
         due = [entry for entry in self._pending if now >= entry[0]]
         self._pending = [entry for entry in self._pending if now < entry[0]]
         written: list[dict[str, Any]] = []
-        for _deadline, act, posterior in due:
+        held: list[tuple[float, dict[str, Any], str]] = []
+        for deadline, act, posterior in due:
             who = act.get("who")
             level = None if attentive is None or not isinstance(who, str) \
                 else attentive.get(who)
             verdict = verdict_for(attentive_after=level)
             if decider is not None:
+                #: **TASK 166: THE DECIDER'S CALL IS OFF THE LOOP, SO ITS
+                #: ANSWER CAN ARRIVE ON A LATER TICK -- AND THIS ACT HAS TO
+                #: STILL BE HERE WHEN IT DOES.** Before 166 the two lines
+                #: above removed the act from `_pending` in the same breath as
+                #: selecting it, asked once, wrote the row and dropped it, so a
+                #: deferred answer had nothing to receive it and D2 would have
+                #: been consulted-but-never-consumed: every row
+                #: `fallback_reason: deferred` and the engine's verdict
+                #: discarded, which is a feature on in the knobs and off in
+                #: effect (ruled by the planning session 2026-10-13, option 1).
+                #:
+                #: WHETHER IT DEFERRED IS READ FROM THE DECIDER'S OWN COUNTER,
+                #: never re-derived from the verdict it returned -- which is
+                #: this module's established move (`decide.py:250`'s "count the
+                #: outcome the owner recorded"), and the only honest one here,
+                #: because a deferral and a genuine `live_verdict` answer are
+                #: the same return value.
+                key = str(act.get("ts") or deadline)
+                before_deferred = _deferred_count(decider)
                 try:
                     verdict = decider.verdict(
                         act, live_verdict=verdict,
@@ -436,6 +486,26 @@ class Answerer:
                 except Exception:  # noqa: BLE001 - an opinion never costs a row
                     log.warning("bid: the response decider raised", exc_info=True)
                     verdict = verdict_for(attentive_after=level)
+                else:
+                    if _deferred_count(decider) > before_deferred:
+                        asks = self._deferred_asks.get(key, 0) + 1
+                        if asks < rows.DEFER_MAX_ASKS:
+                            #: HELD, and no row is written this tick: the row
+                            #: is still written exactly once per act.
+                            self._deferred_asks[key] = asks
+                            held.append((deadline, act, posterior))
+                            continue
+                        #: THE BOUND. The service has had its chances; the
+                        #: live verdict is the honest answer and the giving up
+                        #: is counted rather than silent.
+                        self._deferred_asks.pop(key, None)
+                        self.verdict_gave_up += 1
+                        log.warning(
+                            "bid: the response decider deferred %d times for "
+                            "one act; scoring on the live verdict", asks)
+                    elif self._deferred_asks.pop(key, None):
+                        #: The answer arrived on a later tick and was used.
+                        self.verdict_deferred += 1
             row = outcome_row(
                 ts=_iso(self._wall()), act=act.get("why") or "", kind=act["kind"],
                 rung=act["rung"], who=who, verdict=verdict,
@@ -443,6 +513,10 @@ class Answerer:
             self._append(row)
             self.outcomes += 1
             written.append(row)
+        #: Back on the pending list, at their own deadlines, so the next tick
+        #: asks again. Appended rather than prepended: order within one tick is
+        #: the deadline's and not this loop's.
+        self._pending.extend(held)
         return written
 
     # ---- the seams ---------------------------------------------------
