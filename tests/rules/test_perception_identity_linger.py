@@ -591,8 +591,15 @@ def test_the_ledgers_counters_are_under_counters_where_the_tick_row_looks():
 def test_the_tracker_publishes_the_linger_gauge_at_the_ticks_own_clock():
     stage, faces, clock = _rig()
     _run(stage, faces, clock, [face(emb=RYAN)], 10.0)
+    #: TASK 149 added `identity_let_go` to this dict, which is why this
+    #: assertion is EQUALITY and not containment: a counter arriving in this
+    #: block is a change a reader of the tick row must be told about, so the
+    #: pin reds until somebody writes it down. It is a TOTAL beside two
+    #: GAUGES, and it reads 0 here because the vote has not let go yet --
+    #: which is the only moment the two shapes agree.
     assert stage.describe()["tracker"]["counters"] == {
-        "identity_lingering_live": 0, "identity_lingering_dead": 0}
+        "identity_lingering_live": 0, "identity_lingering_dead": 0,
+        "identity_let_go": 0}
 
     _run(stage, faces, clock, [face(emb=HAND)], 20.0)
     assert stage.describe()["tracker"]["counters"]["identity_lingering_live"] == 1

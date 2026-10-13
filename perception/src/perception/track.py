@@ -968,6 +968,88 @@ class TrackManager:
         self.motion = motion or NoCameraMotion()
         self.births = 0
         self.deaths = 0
+        #: TASK 149, 2026-10-13: THE OPPORTUNITY TO DEMOTE AN IDENTITY, counted
+        #: where the opportunity happens.
+        #:
+        #: ONE EPISODE PER INCREMENT: the tick on which `recompute` stamps
+        #: `identity_lost_at` for a track that `was_known_as` somebody -- the
+        #: vote letting go of a name the track can still carry
+        #: (`carried_identity` answers it on that same tick and for the rest of
+        #: the episode). `_update_status` clears the stamp the moment the vote
+        #: names the track again, so a face that is lost and found twice counts
+        #: twice, which is what makes this 1:1 with the `id: -> anon:` key
+        #: migration the episode can produce.
+        #:
+        #: **IT IS A TOTAL, NOT A GAUGE, AND THAT IS THE POINT.** Its two
+        #: neighbours in `describe()['counters']` -- `identity_lingering_live`
+        #: and `_dead` -- are gauges: they read 0 on any tick where nobody
+        #: happens to be lingering, so they cannot tell "the fault is fixed"
+        #: from "the subject never occurred", which is the free zero this
+        #: stack has filed five times. This one only ever rises, so it is the
+        #: DENOMINATOR a demotion count is read against.
+        #:
+        #: WHY IT HAS TO EXIST SEPARATELY FROM THE OUTCOME. Today every
+        #: opportunity produces a `person.key_migrated` row, so opportunity and
+        #: outcome are the SAME EVENT and the ledger has been witnessing the
+        #: opportunity all along under the outcome's name -- precisely because
+        #: the fault made them coincide. The moment `entity_key`'s top rung
+        #: keys on `carried_identity`, the vote goes on letting go exactly as
+        #: often, NO migration row is written, and the occasion would leave no
+        #: trace anywhere: `perception.log` carries zero lines for `linger`,
+        #: `uncertain`, `entity_key`, `key_migrated`, `redirect` or `pid`
+        #: (563 lines, read 2026-10-13), so that row was the only witness. A
+        #: silent success and a silently broken fix would read identically.
+        #:
+        #: WHERE THIS SITS, AND WHY NO FIX TO THE KEY CAN SILENCE IT. It
+        #: observes `identity_lost_at` going None -> set across `recompute`.
+        #: That stamp is written at `:889-891`, inside `elif self.was_known_as
+        #: is not None:` and ABOVE the `if self.in_identity_linger(now):` guard
+        #: at `:892-893` that does the demoting -- so the occasion is recorded
+        #: by a clause that only OBSERVES the state, never by the branch that
+        #: acts on it. This counter reads no status, no label, no pid and no
+        #: key, and `entity_key` lives in another module. Silencing it takes a
+        #: change to the occasion's own definition at `:889-891`, which is a
+        #: different edit from any fix to the keying.
+        #:
+        #: THE PRE-FIX FIGURES, so the prediction is a VALUE and not a
+        #: direction. Counted on gx10-1 at 2026-10-13T06:23:48Z over
+        #: `person.key_migrated`, `was_key LIKE 'id:%'` against the
+        #: reconstructed new rung: 252 all-time, 7 since 2026-10-13T03:00:00,
+        #: against 1,314 migrations of every direction. Spread over 99 UTC
+        #: hours that carry at least one, which is 2.55 per ACTIVE hour -- an
+        #: upper bound on the rate, because an hour with none is excluded from
+        #: that denominator; gx10-2's presence-weighted figure is 2.0-2.1 per
+        #: LIVE hour and is the one to predict against. So after the fix:
+        #: opportunities continue at about 2 an hour, demotions 0.
+        #:
+        #: HOW TO READ THE PAIR -- THREE OUTCOMES, NOT TWO, and the third is
+        #: the one that would otherwise be filed as success:
+        #:
+        #:     N>0 opportunities, 0 demotions   ->  FIXED
+        #:     N>0 opportunities, M>0 demotions ->  RED
+        #:     0   opportunities, 0 demotions   ->  UNTESTED, extend the
+        #:                                          window. NOT fixed.
+        #:
+        #: The third row is unavoidable rather than a gap: the two arms
+        #: coincide pre-fix, so no window tests one without the other, and at
+        #: the ~1.4-1.5 live hours the demotion arm needs to clear p = 0.05 the
+        #: opportunity arm sits at lambda ~ 3.0, i.e. P(zero opportunities) =
+        #: 0.050 on a perfectly working fix. One run in twenty lands in the
+        #: untestable state legitimately, so a reader who sees 0 / 0 beside the
+        #: words "demotions expected 0" must NOT call it fixed.
+        #:
+        #: And that row catches the worse reading too: if this count collapses
+        #: as well, the fix suppressed the OPPORTUNITY rather than the
+        #: demotion -- the linger clause's behaviour changed, or a later edit
+        #: moved this counter above the branch it watches. That is the failure
+        #: a counter inside the demotion path could not see, and it is why this
+        #: one is where it is.
+        #:
+        #: NOT TO BE CONFUSED WITH `retired_write_summary`, which counts writes
+        #: REDIRECTED off a retired row: that one rises when the keying fault is
+        #: ACTIVE and so reads like a healthy resolver. Both names here say the
+        #: direction they are about.
+        self.identity_let_go = 0
         #: The clock the last `assign` ran at. Task 36 Part I: `describe()`
         #: reports two linger GAUGES and a gauge needs an instant to be read
         #: at; this is the tick's own reading, taken where every other ageing
@@ -1142,7 +1224,16 @@ class TrackManager:
         """
         transitions: list[dict[str, Any]] = []
         for track in list(self.tracks.values()):
+            #: TASK 149: the EDGE, read off the writer's own field either side
+            #: of the call that writes it, in the same statement group as
+            #: `was_status`/`was_label` and for the same reason -- a transition
+            #: is only visible to whoever holds both values. `is None` and not
+            #: truthiness: `identity_lost_at` is a clock reading and 0.0 is a
+            #: legal one.
+            lost_before = track.identity_lost_at
             was_status, was_label = track.recompute(now)
+            if lost_before is None and track.identity_lost_at is not None:
+                self.identity_let_go += 1
             flipped = track._update_attention(now)
             if (track.status, track.label) != (was_status, was_label) or flipped:
                 transitions.append({
@@ -1294,16 +1385,23 @@ class TrackManager:
             "camera_motion": self.motion.describe(),  # type: ignore[attr-defined]
             # TASK 36 PART I's contract, in the one word it asks for: a dict
             # called `counters`, scalars only, so `tick.stage_counters` collects
-            # it without anybody editing `tick.py`. These two are GAUGES, not
-            # totals -- how many tracks are carrying a lost identity at this
+            # it without anybody editing `tick.py`. The first two are GAUGES,
+            # not totals -- how many tracks are carrying a lost identity at this
             # instant. On a healthy tick with Ryan recognised both read 0; the
             # live one goes to 1 the moment his hand covers his face and back to
             # 0 when the vote finds him again.
+            #
+            # TASK 149 ADDS A TOTAL BESIDE THEM, and the mixture is deliberate
+            # and labelled: a gauge answers "is anyone lingering now" and
+            # cannot answer "how often did this happen", which is the question
+            # a demotion count needs a denominator for. See
+            # `identity_let_go`'s own note.
             "counters": {
                 "identity_lingering_live": sum(
                     1 for t in self.tracks.values() if t.in_identity_linger(at)),
                 "identity_lingering_dead": sum(
                     1 for t in self.graveyard.values() if t.in_identity_linger(at)),
+                "identity_let_go": self.identity_let_go,
             },
         }
 

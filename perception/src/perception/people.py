@@ -379,15 +379,112 @@ def entity_key(track: Track) -> str:
     """rules 5, "Room-model keying" (`room_model.py:492-508`, `537-554`):
     `id:<name>` else `anon:<pid>` else `tr:<track_id>`.
 
-    The order is the whole of the phantom-flap fix. A name outlives a pid and a
-    pid outlives a track id, so an entity only ever migrates *up* the list as
-    evidence improves -- which is a rekey of one row, not the birth of another.
+    WHY THE LADDER EXISTS, UNCHANGED: a name is a stronger handle than a pid and
+    a pid is stronger than a track id, so one human gets ONE row and a change of
+    handle moves that row instead of opening a second one. That is the
+    2026-07-11 phantom-flap fix ("7 rows for 1 human / 8 enters").
+
+    **THE INVARIANT THIS DOCSTRING USED TO CLAIM IS FALSE, AND IT WAS FALSE FOR
+    MORE THAN HALF OF EVERY MIGRATION THIS STORE HAS HELD.** It said "an entity
+    only ever migrates *up* the list as evidence improves". Counted on gx10-1 at
+    2026-10-13T06:20:05Z over every `person.key_migrated` row (1,314; the writer
+    landed 2026-09-28T04:41:29.995Z with task 113, so "all-time" is 15 days and
+    not the project), binned by the PREFIX of
+    `COALESCE(json_extract(json,'$.retired_from'), json_extract(json,'$.key'))`
+    against `json_extract(json,'$.was_key')`:
+
+        tr: -> anon:    468   UP
+        anon: -> tr:    430   DOWN
+        id: -> anon:    252   DOWN
+        anon: -> anon:  164   lateral
+                      -----
+        682 of 1,314 go DOWN the ladder (51.9%).
+
+    THE RECONSTRUCTION IS NOT OPTIONAL, because `_ledger_event` canonicalises
+    `key` and stamps the old spelling into `retired_from`, so the row as
+    written reads a demotion as a promotion. The same rows binned on the RAW
+    `key` give `tr: -> id:` 336 and `id: -> id:` 252 -- 588 rows in which a
+    down-migration is recorded as reaching or keeping the top rung. That is a
+    record-legibility fault of its own and is NOT fixed here.
+
+    The false sentence is how a reader concludes this function cannot be the
+    bug, so it is replaced rather than softened. `PeopleModel.key_migrated_up`,
+    `key_migrated_down` and `key_migrated_lateral` count the three directions
+    live, because until 2026-10-13 NOTHING anywhere counted a demotion
+    (`retired_write_summary` counts REDIRECTS, which rises when the fault is
+    active and reads like a healthy resolver).
+
+    **THE `id: -> anon:` COLUMN IS A LIVE FAULT AND THIS IS THE READER THAT
+    WRITES IT.** Ryan, 2026-10-09: the robot stopped tracking his face. Twelve
+    gaze samples taken with a live face (`last_face_delivery_age_s` <= 2.0 s),
+    nine of them reading `policy explore`, every one 0.1-2.7 s after an
+    `id:Ryan` down-migration and none anywhere else; against
+    `person.enter`/`leave`/`reappear` the same twelve scatter -47 s to +690 s.
+    The mechanism is the first rung below: when the gallery vote lets go,
+    `track.py`'s identity-linger clause (`:886-893`) sets `status, label =
+    STATUS_UNCERTAIN, None` while `was_known_as` stays "Ryan", so this function
+    publishes `anon:<pid>` for a man it can still NAME --
+    `track.carried_identity(now)` (`track.py:662`) returns "Ryan" at the exact
+    instant this returns `anon:`, driven and confirmed through the real stage
+    (`tests/rules/test_perception_entity_key_rung.py`). Nothing is lost or
+    re-minted: the pid is stable and `entities['anon:<pid>'].merged_into` is
+    `'id:Ryan'`. Note the demotion predates task 36 Part H.1 -- before H.1 the
+    status fell to `identifying` and this rung failed the same way; H.1 is what
+    added the field (`was_known_as`) that makes a fix POSSIBLE.
+
+    **THE FIX IS NOT TAKEN HERE YET, AND THE REASON IS MEASURED, NOT ARGUED.**
+    Keying the top rung on `carried_identity(now)` hands the `id:` key to a
+    DIFFERENT PERSON in two drivable cases, both measured on 2026-10-13 against
+    a stranger embedding at cosine 0.0 from Ryan's:
+
+      * **Phase 1 absorption.** Association is `0.4*iou + 0.6*cos >= 0.3`
+        (`track.py:1010-1016`), so bare overlap carries a stranger onto a live
+        track whatever the embedding says. A stranger detected at Ryan's bbox
+        joins Ryan's track (same `track_id`), keeps Ryan's pid, and
+        `carried_identity` answers "Ryan" with `misses == 0`.
+      * **Phase 2 resurrection.** The guard that exists for exactly this ("a
+        DIFFERENT person standing where a known track died must NOT inherit its
+        identity history", `:1041-1047`) is written `if dead.status ==
+        STATUS_KNOWN`, and a track that died inside its linger is `uncertain`.
+        So a stranger arriving within `RESURRECT_WINDOW_S` 30 s at `RESURRECT_IOU`
+        0.2 resurrects the track on overlap ALONE, with no cosine check, and
+        inherits `was_known_as`, the pid and the carried name. Measured: the
+        known-at-death control is correctly refused and gets a fresh `tr:` track.
+
+    And the bound is NOT `IDENTITY_LINGER_S`: `in_identity_linger` has no clock
+    at all while the track is ALIVE (`:656-660`), which is deliberate (twenty
+    minutes of hand over the face must not expire), and this function is called
+    only for live tracks detected this tick (`PeopleModel.tick`'s `misses != 0`
+    skip). So the exposure is the LIFE OF THE TRACK, unbounded, not 600 s.
+    Covering Phase 2's guard for `uncertain` is the prerequisite; no embedding
+    threshold can separate the two cases (results 36 Part F measured Ryan's own
+    bank spreading down to 0.4215 while fifteen of 68 phantoms clear 0.40).
     """
     if track.status == STATUS_KNOWN and track.label:
         return f"id:{track.label}"
-    if track.pid:
+    if track.pid is not None:
         return f"anon:{track.pid}"
     return f"tr:{track.track_id}"
+
+
+#: rules 5's ladder AS A NUMBER, so a direction can be counted rather than
+#: described. Higher is a stronger handle: a name outlives a pid outlives a
+#: track id. Derived from the prefixes `entity_key` above writes and from
+#: nothing else, so a fourth rung cannot be added there and forgotten here.
+_RUNGS = {"id:": 2, "anon:": 1, "tr:": 0}
+
+
+def key_rung(key: str) -> int:
+    """Which rung of rules 5's ladder `key` sits on. Task 149, 2026-10-13.
+
+    A key with no rung prefix is -1 rather than an exception: this feeds a
+    COUNTER, and an instrument that raises on an unexpected input stops the
+    tick it was added to observe.
+    """
+    for prefix, rung in _RUNGS.items():
+        if key.startswith(prefix):
+            return rung
+    return -1
 
 
 def may_mint_for(status: str) -> bool:
@@ -470,6 +567,38 @@ class PeopleModel:
         #: DETECTIONS within five seconds. The number the results quote to
         #: say how much the aligned floor actually stopped.
         self.not_admitted = 0
+        #: TASK 149, 2026-10-13: THE THREE DIRECTIONS OF A REKEY, COUNTED.
+        #:
+        #: Nothing in this stack counted a demotion before today. The nearest
+        #: thing, `retired_write_summary`, counts writes REDIRECTED off a
+        #: retired row, which goes UP when the `id: -> anon:` fault is active
+        #: and so reads like a healthy resolver -- the "instrument arriving in
+        #: disguise" shape, with the wrong sign. These are named for the
+        #: DIRECTION and cannot be confused with that counter.
+        #:
+        #: Closed with a denominator on purpose: up + down + lateral is every
+        #: rekey `_bind` performs, so a reader can price a direction against
+        #: the whole rather than watch for a shape. `entity_key`'s docstring
+        #: carries the all-time split these count live.
+        self.key_migrated_up = 0
+        self.key_migrated_down = 0
+        self.key_migrated_lateral = 0
+        #: TASK 149: THE OUTCOME HALF OF THE PAIR, split out of
+        #: `key_migrated_down` because the DOWN column has two causes with two
+        #: different fixes and one number cannot be read for either.
+        #:
+        #: This is the `id: -> anon:` (or `id: -> tr:`) column alone -- the 252
+        #: rows Ryan felt as a head that looks away. It is the M in "N
+        #: opportunities, M demotions", read against
+        #: `track.TrackManager.identity_let_go`, which counts the N at the
+        #: occasion: the vote letting go while the track can still name him.
+        #: Expected to track N until `entity_key`'s top rung is fixed, and
+        #: expected 0 after; and because the N keeps rising either way, a zero
+        #: here can be told from a window in which nothing happened.
+        #:
+        #: `key_migrated_down` still counts BOTH columns, so down == from_id
+        #: plus the `anon: -> tr:` remainder and nothing has to be inferred.
+        self.key_demoted_from_id = 0
 
     # ---- the tick ------------------------------------------------------
 
@@ -775,6 +904,20 @@ class PeopleModel:
         if old_key is not None:
             moving = self.entities.pop(old_key)
             if existing is None:
+                #: TASK 149: counted HERE, where the row's key really changes,
+                #: and not in the merge branch below -- that branch keeps
+                #: `existing.key` and folds a second row into it, which is a
+                #: different event and would inflate a direction that is being
+                #: read as "this entity moved".
+                was_rung, new_rung = key_rung(old_key), key_rung(key)
+                if new_rung > was_rung:
+                    self.key_migrated_up += 1
+                elif new_rung < was_rung:
+                    self.key_migrated_down += 1
+                    if was_rung == _RUNGS["id:"]:
+                        self.key_demoted_from_id += 1
+                else:
+                    self.key_migrated_lateral += 1
                 moving.key = key
                 self.entities[key] = moving
                 if track.status == STATUS_KNOWN and track.label:
@@ -1392,14 +1535,52 @@ class PersonsStage:
                 #: found `tr:` rows with a null pid "that did in fact resolve",
                 #: and this is the other direction of the same confusion.
                 minted = token in self.ledger.persons
-                track.pid = token if minted else None
+                #: TASK 149 (2026-10-13): THE STICKY COMMENT BELOW WAS TRUE OF
+                #: `pid_minted` AND FALSE OF `pid`, AND THAT IS CAUSE B OF
+                #: RYAN'S 2026-10-09 REPORT.
+                #:
+                #: This line was `track.pid = token if minted else None`, which
+                #: overwrites unconditionally on every tick, so an UNMINTED
+                #: provisional cluster id took away a pid the track already
+                #: held and `entity_key` fell to the `tr:` rung. That is the
+                #: 429 all-time `anon: -> tr:` down-migrations, and the
+                #: `anon:450ed9 <-> tr:fc6421` flap measured eight times in
+                #: eight seconds on one live track. Driven on the real stage
+                #: (`test_perception_entity_key_rung.py`): a moving anonymous
+                #: track minted a pid, the next embedding drifted into a fresh
+                #: provisional cluster, and the SAME `track_id` went pid ->
+                #: None and key `anon:` -> `tr:` for seven consecutive ticks
+                #: until a second pid minted.
+                #:
+                #: TASK 113 B.3's REASON IS FULLY KEPT, because it was about a
+                #: track with NO pid: a photograph that clusters to eight
+                #: frames, is admitted on detections and is REFUSED its mint
+                #: must not publish `anon:<prov_id>`, a phantom wearing an
+                #: anonymous person's key with no ledger row behind it. The
+                #: default is `None` and only a mint writes it, so that case is
+                #: unchanged -- `test_a_few_frames_short_of_the_mint_are_still_
+                #: not_a_person` is the check and it is the third rung by
+                #: construction, exactly as before.
+                #:
+                #: AND NOTHING NEEDS THE CLEAR. The only other writer of
+                #: `track.pid` is `_merge_resolved_pids`, which RE-POINTS a
+                #: track to the canonical pid when an enrolment resolves one
+                #: (`:1589`, "the track is re-pointed too"); it never wants a
+                #: None. A pid is not in the "0 is a real value" class here
+                #: either way -- the ledger's token is 6 hex characters and
+                #: never empty -- so `is not None` in `entity_key` and this
+                #: assignment say the same thing about the same values, and say
+                #: it the way the rule asks.
+                if minted:
+                    track.pid = token
                 # `token` is the ledger's answer, and rules 5 makes the
                 # provisional id BECOME the pid, so the string alone cannot
                 # say whether the mint has happened. This object holds both
                 # the tracker and the ledger, so this is the only place that
                 # can say it. Sticky by design: once minted, always minted,
                 # even on a tick where the ledger hands this track a fresh
-                # provisional id after an embedding drift.
+                # provisional id after an embedding drift -- which is now true
+                # of `track.pid` above as well as of `pid_minted` below.
                 #
                 # TASK 35 PART C: THIS IS THE IDENTITY SIDE AND NOTHING ELSE.
                 # Part B.1 had `PeopleModel.admitted` read it as the presence
@@ -1716,6 +1897,21 @@ class PersonsStage:
             "ledger": self.ledger.describe(),
             "ticks": self.ticks,
             "stale_ticks": self.stale_ticks,
+            #: TASK 149: SCALARS UNDER A DICT NAMED `counters`, which is the
+            #: whole contract `tick.PerceptionTick.stage_counters` asks of a
+            #: stage -- so these reach `tick_summary.stage_counters['persons']`
+            #: once a minute with no change in `tick.py`. Put here rather than
+            #: under `tracker` because `test_perception_identity_linger.py`
+            #: asserts the TRACKER's counters as an exact dict, and a counter
+            #: added there would red a file this change has no business in.
+            "counters": {
+                "key_migrated_up": self.people.key_migrated_up,
+                "key_migrated_down": self.people.key_migrated_down,
+                "key_migrated_lateral": self.people.key_migrated_lateral,
+                #: Read against `persons.tracker.identity_let_go` on the same
+                #: row: that is the opportunity, this is the outcome.
+                "key_demoted_from_id": self.people.key_demoted_from_id,
+            },
             # Task 35 Part B.1: the admission floor, quoted from the one place
             # it is defined, with the count of sightings it turned away.
             "admission": {
@@ -1752,4 +1948,5 @@ __all__ = [
     "ROOM_EVENT_MAX", "ROOM_EVENT_TYPES", "ROOM_EVENT_WINDOW_S",
     "STATE_PRESENT", "STATE_UNCERTAIN", "Event", "Occupancy", "PeopleModel",
     "PersonEntity", "PersonsStage", "entity_key", "face_brightness",
+    "key_rung",
 ]
