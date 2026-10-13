@@ -93,7 +93,19 @@ restating itself. The two decimals came from the rad-to-deg conversion, not from
 an instrument, which is the prose-qualifier fault wearing a measurement's
 precision. The measured figure in this family is the achieved facing error,
 **55.04 deg worst** (11 specs x 3 bearings at the real integrator at 47 Hz,
-`body/__init__.py:33-36`), which is a reading off the robot.
+head seeded ON the face, worst over 6 s, `body/src/body/__init__.py:32-38`;
+`:22` carries the same number with every method term stripped and is the
+mention NOT to cite). **AND IT IS NOT COMPARABLE TO A LIVE PEAK EITHER**
+(gx10-1, 21:1xZ): 55.04 is a worst over a CONSTRUCTED population of 33
+spec-bearing pairs from a seeded start, and a live peak during replies is one
+sample from an uncontrolled one — the head starts where the last tick left it,
+the bearing is wherever his face is, one reply is one spec at one bearing.
+Same unit, same name, different quantity, both real measurements. The 6 s is a
+METHOD TERM too: it contains one full 5 s period from a KNOWN START, which a
+live window at an arbitrary phase cannot. What the robot can answer is the
+DISCRIMINATION (weight 0.0 while a reply is active, restored when not); the
+magnitude comparison is an offline re-run of that sweep, which is task 164's
+own arm.
 
 This is the family CLAUDE.md records three times — `Gate.decide` with no
 production caller, `box_census.sh` with no caller for ten days, *"a knob

@@ -739,6 +739,91 @@ figure here is comparable to gx10-1's without both skip sets beside it.
   `consumed: 0, fallback_reason: not_configured`, so it has never held or
   dropped anything on that box. The knobs are §10's, and they are Ryan's to
   place.
+
+## 11. The client's own faults, found while arming it (2026-10-13 21:xxZ)
+
+Ryan ruled the key (RYAN-DECISIONS 64) and gx10-1 read the brain-side client at
+the lines before writing it. **Four faults, all in this module, three of them
+docstrings asserting what the line below does not do**, plus two numbers of mine
+that need their quantity named. Verified at the source on gx10-2, not relayed.
+
+* **THE BUDGET IS NOT TOTAL, AND "WORST 250 ms" IS THE FALSE DOCSTRING COMING
+  BACK.** `client.py:14-15` says "THE BUDGET IS TOTAL, NOT PER-CONNECT. 250 ms
+  covers connect, send, the forward pass and the read", and `:193` is
+  `self._opener.open(req, timeout=self.budget_s)`. urllib hands `timeout=` to
+  the connection, so **connect gets 250 ms and each read gets its own**, and a
+  peer that accepts and then dribbles bytes is **unbounded by the budget**. The
+  honest sentence is "250 ms per socket operation; a half-open peer is
+  unbounded", and there is no worst-case number for that case — *unbounded* is
+  the measurement, and task 166's half-open-peer test is what will put a bound
+  there. Worth stating plainly because the arming ruling quotes "the per-call
+  loop cost stated in results 158: worst 250 ms": the flat 250 re-entered
+  through the ruling that corrects the docstring (gx10-1's catch).
+* **p50 109 ms / p95 114 ms ARE THE UNIT'S RESPONSE TIME, NOT THE LOOP STALL**
+  (results 157, 274 input tokens). They coincide only because the call is
+  synchronous on the brain's event loop; the moment 166 moves it off, the same
+  two numbers go on describing the unit and stop describing the stall, with the
+  same units and the same name. 166's after-read therefore compares a STALL to
+  a STALL (a 10 ms ticker's max tick gap, before and after), never to a service
+  latency. Same shape as the 48.70 deg constant and the 55.04 deg constructed
+  worst elsewhere today: three real numbers, correct units, none of them the
+  quantity its sentence was about.
+* **A WRONG KEY IS SILENT.** `client.py:195-206` `_note`s `timeout`, `http` and
+  `connect` with **no log line** — only the final `except Exception` logs a
+  WARNING — so a 401 is one counter increment and zero journal output, in the
+  same bucket as a 500 from the engine. And the counters are unreachable: the
+  deciders' `describe()` dicts have NO CALLER (`MomentTask.describe()`,
+  `moment.py:2691-2693`, omits them) though both docstrings say "the counts, for
+  `/health`'s social block", and nothing in `brain/`, `console/` or `tools/`
+  reads a `social.decision` row. That is the no-caller family inside the
+  observability of the thing being armed, and with the knobs on and nobody in
+  the room its symptom is zero rows, which reads as an absence. gx10-1 is
+  wiring both `describe()` dicts in and adding the WARNING in its publishing
+  commit, by its own right reason — it will not restart into a path it cannot
+  read. One fact that keeps that change cheap: `describe()`'s keys land NESTED
+  under `social`, and `row_keys.HEALTH_WRITES` is asserted equal to the
+  TOP-LEVEL keys only, so no `row_keys` edit is needed with it.
+* **`connect` POOLS TWO OPPOSITE CASES.** A connect-phase timeout arrives as
+  `URLError` wrapping `OSError`, which is not a `TimeoutError`, so `:195`'s
+  `except TimeoutError` misses it and it falls to `connect` at `:205`. So
+  `connect` means both "refused at ~0 ms" and "host away at 250 ms", and
+  `timeout` only ever means the read phase — which matters most in exactly the
+  case being created, because a cleanly stopped unit and an unreachable box
+  produce the same word. Mine to split, with the elapsed on the row so the two
+  are separable before the split lands.
+* **`:151`'s "One opener, reused, so the connection is not rebuilt per turn" is
+  half false**: the opener is reused, the connection is not, because urllib's
+  handler builds a fresh `HTTPConnection` per call and sends `Connection:
+  close`.
+* **AND `decide.py:182-184`'s "record is therefore always the last thing, on
+  every branch" IS TRUE INSIDE THE DECIDER AND FALSE AT THE CALL SITE**:
+  `perform.py:165-179` can lose the row entirely if `l4.words` raises, after
+  `asked` and `consumed` have already moved. Of the six paths that return with
+  no row, four are deliberate and documented; this one is the guard-written-on-
+  one-path fault with a comment asserting the property. Also: **`asked` is not
+  a denominator for rows**, because the state-build failure path writes a
+  `malformed` row before `asked += 1`.
+
+**WHAT THE ARMING COSTS, STATED RATHER THAN HIDDEN** (the ruling's own
+requirement): with the deciders bound, every decision call is a synchronous
+`urllib` call on the brain's event loop (`moment.py:2198` is `decided =
+self.tick()` inside `async def _run`, `bid.py:430-437` calls `verdict` under
+it), bounded per socket operation and not per call, on the loop that carries a
+turn in flight, the voice gateway and every HTTP route. D2 fires 4.0 s after
+each delivered act (`rows.py:631`) and D3 once per rung-4/5 act — **that is the
+call rate's shape and not a measured rate**, because no box has ever had the
+deciders bound. Task 166 is the structural fix.
+
+**AND AN ABSENT KEY MEANS NO CLIENT AT ALL, WHICH IS WHY THE WRITE AND THE
+RESTART MUST BE SECONDS APART.** `_url_and_key` (`client.py:124-135`) raises
+`DecisionUnavailable` on an absent key — "a keyless client would fail on every
+call instead of at boot" — and `from_env` returns None, logged at info. So a
+box with the knobs ON and no key has `client=None`, returns before any socket,
+and writes `not_configured`: no stall. But `from_env` runs in the BOOT path
+(`app.py:2625`), so the key on disk arms nothing until the next start of the
+process **by any cause** — and `Restart=on-failure` owns that. Hence gx10-1's
+sequencing: the key goes in immediately before the gated restart, never left
+sitting, or an unplanned crash does the arming with nobody watching.
 - **The candidate-carrying change is new on the live act path.** It is one key on
   a dict and row-safe by construction, and it has never run on a box. The first
   process to construct a `MomentTask` with `BRAIN_SOCIAL_MOMENT=1` is the first

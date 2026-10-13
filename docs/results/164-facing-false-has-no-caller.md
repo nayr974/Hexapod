@@ -215,18 +215,63 @@ measurement is now in the record for whoever takes it.
   `tests/rules/test_rearm_sequence.py::test_STAGE_2_THE_SAME_ACT_WITH_NOBODY_PASSING_THE_FLAG_AIMS_THE_HEAD`
   measures is that the chain is CONNECTED and that the discrimination works
   (weight 0.0 with the flag, full authority without), not what the head did.
-  **So whoever takes the after-read states which quantity it is**: the commanded
-  amplitude, read from the spec and not from the robot, or the ACHIEVED facing
-  error, read off the robot over a bounded window with the emotion known to have
-  fired. The measured member of that family is **55.04 deg worst** (11 specs x 3
-  bearings at the real integrator at 47 Hz, `body/__init__.py:33-36`). The two
-  must not share a column: comparing a live sample against a design constant
-  reads as perfect agreement or a large regression depending only on where in
-  the 5 s cycle it lands. gx10-2 does not need the box.
+  **CORRECTED AGAIN 2026-10-13 21:1xZ, TWICE, AND THE SECOND IS THE ONE THAT
+  CHANGES THE WORK.** First the citation: the measurement with its method is at
+  `body/src/body/__init__.py:32-38`, not `:33-36` and not the `:30-36` I gave
+  the planning session — `:32` is "Measured after the revert, at the real
+  integrator at 47 Hz, head seeded ON", `:33` "the face, worst |head - face|
+  over 6 s, 11 specs x 3 bearings: worst", `:34` the 55.04 with the five other
+  specs, through `:38`; `:30` is the tail of the 0.8.9 paragraph and `:36` cuts
+  mid-sentence. **`:22` is the mention NOT to cite**, because it carries the
+  number with every method term stripped ("taking the head 55.04 deg off a
+  tracked face"), which is how the figure travels wrongly. I gave the range
+  from memory of an earlier read, in the same hour I named that fault to two
+  sessions; gx10-1 caught it by reading the lines.
+
+  Second, and withdrawing what the paragraph above proposed: **a live
+  `|head - face|` CANNOT be compared to 55.04 at all** (gx10-1's point, and it
+  is right). 55.04 is a WORST OVER A CONSTRUCTED POPULATION — 33 spec-bearing
+  pairs, head SEEDED ON the face, 6 s from a known start, offline at 47 Hz —
+  and a live peak during replies is a SINGLE SAMPLE FROM AN UNCONTROLLED one:
+  the head starts where the last tick left it, the bearing is wherever his face
+  is, one reply is one spec at one bearing. Same unit, same name, different
+  quantity, and both are real measurements, which is what makes this the
+  subtlest turn of the fault rather than a new one. And **6 s is a METHOD TERM,
+  not a duration to copy**: the sweep uses it to contain one full 5 s period
+  FROM A KNOWN START, where a live 6 s window at an arbitrary phase contains a
+  period from an unknown phase — enough to catch the excursion, not enough to
+  make its worst comparable.
+
+  So the after-read splits into three things, which is how brief 164 step 4 now
+  reads and how gx10-1's step line will carry it:
+
+  1. **The discrimination is what the robot can answer**, and it is decisive:
+     weight 0.0 on both facing channels while a reply is active, restored when
+     it is not, read off the live bus with the emotion known to have fired
+     inside the window. A yes/no about the fix.
+  2. **A live magnitude is telemetry BESIDE it**, with its own population named
+     — how many replies, which spec each, the bearing at each instant, the
+     bound — and it appears in no column with 55.04.
+  3. **The magnitude comparison is an OFFLINE arm and it is gx10-2's**, inside
+     this task: re-run `:32-38`'s own sweep after the fix by its own method
+     (47 Hz integrator, head seeded on the face, worst over 6 s, 11 specs x 3
+     bearings) with a reply ACTIVE, row for row against the table there, with
+     the no-reply sweep reproducing the table as the control. **It rides as its
+     own commit after this one**, because this task's receipt had already
+     closed when it was ruled; the harness exists
+     (`tests/body/motion/test_emotion_full_range.py`'s `_track`, gx10-1's
+     156(a), whose before-table control is already green), so the arm is a
+     `facing` parameter threaded into its `state.bump` and one sweep.
+
+  gx10-2 does not need the box for any of the three.
 * **TWO RESULTS FILES WILL CARRY THE NUMBER 164.** This one is the name brief
   164 gives (`docs/results/164-facing-false-has-no-caller.md`); gx10-1 has
-  written `docs/results/164-the-in-room-reads.md` for the four in-room reads it
-  took instead of its receipt window, held in its unpushed nine. CLAUDE.md's
+  written `docs/results/165-the-in-room-reads.md` for the four in-room reads it
+  took instead of its receipt window (**renumbered to 165 by the planning
+  session's ruling at `896804ea`, a `git mv` so the history follows**; this
+  file's first version pointed at `164-the-in-room-reads.md`, which would have
+  landed as a dead citation — the rename half of the stale-citation fault,
+  caught by gx10-1 before the push). CLAUDE.md's
   rule from task 148 applies — both are kept, each points at the other, and the
   brief's name is canonical for the work the brief names — and it is worth
   saying that gx10-1's grep for a yaw figure "in results 164" ran against its
