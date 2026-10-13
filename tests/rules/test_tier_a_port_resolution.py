@@ -45,11 +45,36 @@ lives in `tests/test_quiet_gate.py`.
 from __future__ import annotations
 
 import importlib.util
+import inspect
 import pathlib
+import re
 
 import pytest
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
+
+#: `tests/rules/test_context.py`, the module these pins are about.
+TEST_CONTEXT = REPO / "tests" / "rules" / "test_context.py"
+
+#: Built from parts, like `bad_port` below, so this file's own source carries
+#: no copy of the string its citation pin searches for.
+STUB_URL = "http://stub:" + str(4 * 2000)
+
+
+def load_test_context():
+    """`test_context.py` as a module object, loaded BY PATH.
+
+    By path because `tests/` has no `__init__.py` (`--import-mode=importlib`),
+    the same reason `CONFTEST` above is loaded that way. One loader, used by
+    every arm that needs the module: two spellings of this would be two things
+    to keep in step.
+    """
+    spec = importlib.util.spec_from_file_location(
+        "test_context_under_scan", TEST_CONTEXT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 #: The resolver under test, loaded the way the suite loads it: through
 #: `tests/conftest.py`, which is where the one loader lives. Loaded by path
@@ -176,16 +201,21 @@ def test_no_module_global_in_test_context_holds_the_old_tier_a_port():
     tuple/list/dict global, must not be a Tier A URL on the old port.
 
     `http://stub:8000` is explicitly ALLOWED and that is deliberate:
-    `test_context.py:1960`, `:1992` and `:2054` pass it into `tier_a_counter`
-    as a FIXTURE string that is never dialled, and changing those would be the
-    fixture-versus-dialled-default confusion that cost a whole sweep on task
-    147. The pin is about LOOPBACK, which is the only thing a probe can reach.
+    `test_context.py:2059`, `test_context.py:2091` and `test_context.py:2153`
+    pass it into `tier_a_counter` as a FIXTURE string that is never dialled,
+    and changing those would be the fixture-versus-dialled-default confusion
+    that cost a whole sweep on task 147. The pin is about LOOPBACK, which is
+    the only thing a probe can reach.
+
+    THOSE THREE NUMBERS ARE MACHINE-CHECKED by the arm below, which parses
+    them back out of this docstring and asserts them EQUAL to the lines that
+    carry the string. They were wrong when written -- `:1960`, `:1992` and
+    `:2054`, eighty-eight lines off, against a pre-final draft -- and two of
+    the three were cited in the abbreviated `:NNNN` form, which is why a
+    reader could not even tell what file they were in. Each one is spelled
+    with its filename for that reason.
     """
-    spec = importlib.util.spec_from_file_location(
-        "test_context_under_scan", REPO / "tests" / "rules" / "test_context.py")
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module = load_test_context()
 
     # Built from parts, so this file's own source carries no literal to match.
     bad_port = ":" + str(4 * 2000)
@@ -218,6 +248,79 @@ def test_no_module_global_in_test_context_holds_the_old_tier_a_port():
     assert planted, ("the scan found nothing in a namespace that now holds "
                      "exactly the thing it looks for, so its empty result "
                      "above means nothing")
+
+
+def test_the_cited_stub_sites_are_the_lines_that_carry_the_stub_url():
+    """ARM 3b. THE CITATION IN ARM 3'S DOCSTRING IS CHECKED, NOT PROSE.
+
+    A `file:line` nobody verifies goes stale and says nothing when it does,
+    which is exactly what happened here: the first version of ARM 3's
+    docstring cited `:1960`, `:1992` and `:2054`, eighty-eight lines off,
+    written against a pre-final draft of `test_context.py`, and no gate in the
+    suite could tell -- the citation is the ONE part of ARM 3 that was prose.
+
+    So the numbers are parsed back OUT of that docstring and checked against
+    the lines that really carry the string, EQUAL and not merely contained:
+    equality is what notices a fourth site appearing as well as a cited one
+    moving. The reader's control is the sites it finds being non-zero and the
+    cited count being 3 -- a loader that read nothing, or a regex pointed at
+    the wrong text, would fail those rather than pass by emptiness.
+    """
+    doc = test_no_module_global_in_test_context_holds_the_old_tier_a_port.__doc__
+    assert doc, "ARM 3's docstring is where the citation lives"
+    cited = sorted({int(n) for n in re.findall(r"test_context\.py:(\d+)", doc)})
+    assert len(cited) == 3, (
+        f"ARM 3 cites {len(cited)} lines of test_context.py, {cited}; this pin "
+        "is written for the three fixture sites and its denominator is pinned "
+        "so a dropped citation cannot pass by subtraction")
+
+    lines = TEST_CONTEXT.read_text(encoding="utf-8").splitlines()
+    carry = sorted(i for i, line in enumerate(lines, 1) if STUB_URL in line)
+    assert carry, (
+        f"no line of {TEST_CONTEXT} carries {STUB_URL!r}, so this reader found "
+        "nothing and its verdict about the citation would be vacuous")
+    assert cited == carry, (
+        f"ARM 3's docstring cites {cited} as the lines passing {STUB_URL!r} "
+        f"into `tier_a_counter`; the lines that actually carry it are {carry}. "
+        "Correct the docstring -- a citation nothing verifies goes stale again.")
+
+
+def test_every_live_test_in_test_context_takes_the_engine_resolved_fixture():
+    """ARM 4, AND ITS HEALTHY VALUE IS A COUNT THAT HAD TO MOVE.
+
+    ARM 3 is ABSENCE-shaped: it scans for the old port and expects
+    `found == []`, and an empty namespace, a renamed module or a loader that
+    silently read nothing would each satisfy it (which is why it plants its
+    own control). This arm reads a COUNT instead, and the count has a history
+    anyone can check: **0** before task 153 C, **4** after it (four of the
+    five `live` tests converted; the fifth still carried its own
+    `LIVE_TIER_A_BASE` with a second hard-coded port in its default), and
+    **5** now.
+
+    THE DENOMINATOR IS ASSERTED ON PURPOSE. Without `len(live) == 5` the
+    resolved count passes BY SUBTRACTION: delete a `live` test that does not
+    take the fixture and the assertion goes green while the coverage went
+    down. A new `live` test in `test_context.py` therefore reds this arm, and
+    that is the intended cost -- one number to raise, in exchange for the
+    fixture being the only way Tier A's address can arrive.
+    """
+    module = load_test_context()
+
+    live = {name: fn for name, fn in vars(module).items()
+            if name.startswith("test_") and callable(fn)
+            and any(m.name == "live" for m in getattr(fn, "pytestmark", ()))}
+    assert len(live) == 5, (
+        f"test_context.py holds {len(live)} `live` tests, {sorted(live)}; the "
+        "denominator is pinned so the next assertion cannot be satisfied by "
+        "deleting a test instead of converting it")
+
+    resolved = {n for n, fn in live.items()
+                if "tier_a_base" in inspect.signature(fn).parameters}
+    assert len(resolved) == 5, (
+        "every `live` test in test_context.py takes Tier A's address from the "
+        "`tier_a_base` fixture, which reads it out of the engine's own argv; "
+        f"these {len(live) - len(resolved)} do not: "
+        f"{sorted(set(live) - resolved)}")
 
 
 def test_the_fixture_skips_rather_than_dialling_when_the_argv_is_unreadable(

@@ -1443,39 +1443,107 @@ async def test_a_turns_stream_never_enters_the_registry(stubs: Stubs) -> None:
 # the live smoke test
 # --------------------------------------------------------------------------
 
-LIVE_TIERS = {
-    "a": ("http://127.0.0.1:8000", "tier-a"),
-    "b": ("http://127.0.0.1:8004", "tier-b"),
-}
+#: TASK 153 C, CONTINUED: **TIER A'S HALF OF `LIVE_TIERS` IS GONE AND NOTHING
+#: REPLACES IT AS A LITERAL.** The pair was
+#: `"a": ("http://127.0.0.1:8000", "tier-a")` -- task 08's address beside task
+#: 08's served-model name, and the engine has served on `--port 18300` since
+#: task 28, serving `qwen3.8-flash-next`. Both halves were dead and each hid
+#: the other: without `--live` the test skipped while NAMING `:8000`, a reason
+#: TRUE of `:8000` and silent about the engine; with `--live` it attempted and
+#: failed at `assert await gw.health("a") is True` (measured 2026-10-13 on
+#: gx10-1 with the engine serving: `assert False is True`, nothing listening
+#: on `:8000`), and fixing only the port would then have 404ed on
+#: `{"model": "tier-a"}` the way `test_context.py`'s did.
+#:
+#: Tier A now comes from the `tier_a_base` / `tier_a_model` fixtures in
+#: `tests/conftest.py`, which read the port out of the ENGINE'S OWN ARGV via
+#: `tools/quiet_gate.py`'s `read_engine_argv` + `tier_a_url_from_argv`. That
+#: is the repo's ONE spelling for this; a second one here would be the same
+#: fault with a different number.
+
+#: **TIER B IS NOT RETIRED -- IT RUNS ON THE OTHER BOX** (gx10-2), recorded
+#: at `docs/results/118-tap-and-units.md:72`: "`tts`, `stt` and `tier-b` run
+#: on gx10-2 since the speech box moved". There is no Tier B container and no
+#: `:8004` listener on gx10-1 (measured 2026-10-13: `ss -ltn` has neither,
+#: and `:8004/health` answers `000`), so on THIS box `test_live_smoke` SKIPS
+#: BY TOPOLOGY and never by accident: the tier it needs is simply not local.
+#:
+#: **gx10-2's ADDRESS IS DELIBERATELY NOT WRITTEN HERE, and that is not
+#: squeamishness -- it has moved three times.** The results files carry it as
+#: `10.0.0.46:8004` (`17-gx10-2-baseline-and-speech-box.md:652`), then
+#: `192.168.200.2:8004` (`33-perception-enabled.md:688`), and the current LAN
+#: address is `148-lan-static-address.md`'s. A comment that restated today's
+#: number would be the remembered-port fault one directory over, in prose
+#: instead of code, and nothing in a test run would ever contradict it. The
+#: citation is to the fact that does not move: which BOX serves the tier. Two things this constant
+#: deliberately is not:
+#:
+#:   * it is not DELETED, which would turn a test that cannot run here into
+#:     one that looks as if it passes; and
+#:   * it is not repointed at gx10-2, because a cross-box address in a test
+#:     is a bench reaching another box's engine, which is coordinated through
+#:     the planning session and never by a test file.
+#:
+#: The address is the gateway's own default for Tier B, pinned independently
+#: at `test_model_gateway.py:965`.
+LIVE_TIER_B = ("http://127.0.0.1:8004", "tier-b")
 
 
-def _tiers_are_up() -> bool:
-    for base, _ in LIVE_TIERS.values():
-        try:
-            if httpx.get(f"{base}/health", timeout=2.0).status_code != 200:
-                return False
-        except httpx.HTTPError:
-            return False
-    return True
+def _tier_b_is_up() -> bool:
+    """Tier B's `/health`, and Tier B's ONLY.
+
+    Tier A's readiness is the `tier_a_base` fixture's job -- it probes
+    `/v1/models` on the port it read from the argv and skips with three
+    distinguishable reasons -- so nothing here dials Tier A. The old
+    `_tiers_are_up()` probed both and collapsed them into one answer, which
+    is how a dead `:8000` constant read as "the tiers are down".
+    """
+    try:
+        return httpx.get(f"{LIVE_TIER_B[0]}/health", timeout=2.0).status_code == 200
+    except httpx.HTTPError:
+        return False
 
 
 @pytest.mark.live
 @pytest.mark.asyncio
-async def test_live_smoke(request: pytest.FixtureRequest, live_out_dir: Path) -> None:
+async def test_live_smoke(request: pytest.FixtureRequest, live_out_dir: Path,
+                          tier_a_base: str, tier_a_model: str) -> None:
     """One 20-token completion on each tier, TTFT and `usage` recorded.
 
-    Runs when `--live` is given or when both tiers answer `/health`; skipped
-    otherwise. Numbers go to `gateway-live.txt` in this run's own directory
-    under `bench/08/live/` -- one file per run, written whole, never appended.
+    TIER A'S ADDRESS AND SERVED-MODEL NAME ARE READ FROM THE ENGINE, never
+    remembered: the `tier_a_base` / `tier_a_model` fixtures take the port out
+    of the engine's own argv and the model name off `/v1/models` on that port.
+
+    THE SKIP NAMES WHICH TIER IS DARK. On gx10-1 the dark one is always Tier
+    B, and that is the box's TOPOLOGY and not a fault -- Tier B serves on
+    gx10-2. So: runs when `--live` is given or when Tier B answers `/health`,
+    and Tier A's readiness is the fixture's, which skips with its own three
+    reasons. One consequence worth knowing: `tier_a_base` is SESSION-SCOPED
+    and skips when the engine is down, so a dead engine now skips this whole
+    smoke test even under `--live`. That is the trade -- the fixture is the
+    readiness check, and `--live` forces past Tier B's dark `/health` only.
+
+    Numbers go to `gateway-live.txt` in this run's own directory under
+    `bench/08/live/` -- one file per run, written whole, never appended.
     `bench/08/gateway-live.txt` is the frozen historical record and is not
     touched.
     """
-    if not request.config.getoption("--live") and not _tiers_are_up():
-        pytest.skip("tiers on :8000 and :8004 are not answering /health; pass --live to force")
+    if not request.config.getoption("--live") and not _tier_b_is_up():
+        pytest.skip(
+            f"TIER B IS DARK at {LIVE_TIER_B[0]}/health, and on gx10-1 it is "
+            "NOT LOCAL: Tier B serves on gx10-2 (whose address has moved "
+            "three times and is deliberately not spelled here), so this skip "
+            "is the box's topology and not an accident. Tier A is up and was "
+            f"resolved to {tier_a_base} (model {tier_a_model}) from the "
+            "engine's own argv, not from a remembered port. Pass --live to "
+            "force the attempt against Tier B anyway.")
 
+    #: Tier A's pair comes from the fixtures, Tier B's from the constant; the
+    #: report lines below read both out of here rather than two spellings.
+    addresses = {"a": (tier_a_base, tier_a_model), "b": LIVE_TIER_B}
     config = GatewayConfig(
-        a=TierConfig(base_url=LIVE_TIERS["a"][0], served_model_name=LIVE_TIERS["a"][1]),
-        b=TierConfig(base_url=LIVE_TIERS["b"][0], served_model_name=LIVE_TIERS["b"][1]),
+        a=TierConfig(base_url=tier_a_base, served_model_name=tier_a_model),
+        b=TierConfig(base_url=LIVE_TIER_B[0], served_model_name=LIVE_TIER_B[1]),
     )
     ledger = InMemoryLedger()
     lines = [
@@ -1518,7 +1586,7 @@ async def test_live_smoke(request: pytest.FixtureRequest, live_out_dir: Path) ->
             row = ledger.rows[-1]
             lines += [
                 "",
-                f"tier {tier} ({LIVE_TIERS[tier][1]} at {LIVE_TIERS[tier][0]})",
+                f"tier {tier} ({addresses[tier][1]} at {addresses[tier][0]})",
                 f"  ttft_s              {ttft:.3f}",
                 f"  total_s             {total:.3f}",
                 f"  ledger ttft_ms      {row['ttft_ms']}",

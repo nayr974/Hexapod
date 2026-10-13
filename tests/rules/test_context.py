@@ -20,7 +20,6 @@ import datetime
 import http.server
 import json
 import logging
-import os
 import pathlib
 import random
 import threading
@@ -92,17 +91,29 @@ PROMPTS = REPO / "prompts"
 #: the same reason `TIER_A_BASE` is: this engine serves `qwen3.8-flash-next`
 #: and `POST /tokenize` with `{"model": "tier-a"}` answers **404** on it. While
 #: the probe went to `:8000` the tests skipped, so the model name was never
-#: sent and the second wrong constant was hidden behind the first. The four
+#: sent and the second wrong constant was hidden behind the first. Those four
 #: tests take the `tier_a_model` fixture, which reads `/v1/models` on the
 #: engine's own port.
-#: Task 46: where Tier A actually serves on gx10-1 since task 28
-#: (`~/.config/hexapod/brain.env`: `BRAIN_TIER_A_URL`, `BRAIN_TIER_A_MODEL`).
-#: The counter tests below have to hit the real template to mean anything, so
-#: they read the env the brain reads. This pair is the ONE site that was
-#: already right -- it probes
-#: `/v1/models` at `BRAIN_TIER_A_URL` -- and task 153 C left it alone.
-LIVE_TIER_A_BASE = os.environ.get("BRAIN_TIER_A_URL", "http://127.0.0.1:18300")
-LIVE_TIER_A_MODEL = os.environ.get("BRAIN_TIER_A_MODEL", "qwen3.8-flash-next")
+#:
+#: TASK 46'S PAIR, NOW HISTORY, AND IT WAS THE SAME FAULT ONE MORE TIME. The
+#: fifth `live` test -- the counter against the deployed template -- carried
+#: its own
+#:
+#:     LIVE_TIER_A_BASE = os.environ.get("BRAIN_TIER_A_URL", <a port>)
+#:     LIVE_TIER_A_MODEL = os.environ.get("BRAIN_TIER_A_MODEL", <a name>)
+#:
+#: and task 153 C left it alone, calling it "the ONE site that was already
+#: right" because the env is what the brain itself reads. It was right only
+#: while `BRAIN_TIER_A_URL` HAPPENS TO BE SET: the fallback was A SECOND
+#: HARD-CODED PORT, which the capitals above forbid in so many words, and an
+#: unset env would have put that number back into the one test that reaches
+#: the real template. It also carried its own `_live_tier_a_up()` probe, one
+#: skip reason where the fixture gives three distinguishable ones.
+#:
+#: So all FIVE `live` tests now take `tier_a_base`/`tier_a_model`. Tier A's
+#: address arrives one way in this file, and that way is the engine's own
+#: argv; `tests/rules/test_tier_a_port_resolution.py` pins the count at five
+#: with the denominator asserted, so a sixth cannot arrive unconverted.
 
 
 # -- the stub tokenizer ----------------------------------------------------
@@ -2164,16 +2175,9 @@ def test_the_calibration_probe_carries_no_tools_so_the_tool_block_is_not_subtrac
     assert answers and all(b.get("tools") == specs for b in answers)
 
 
-def _live_tier_a_up() -> bool:
-    try:
-        with urllib.request.urlopen(LIVE_TIER_A_BASE + "/v1/models", timeout=3) as r:
-            return r.status == 200
-    except (urllib.error.URLError, OSError):
-        return False
-
-
 @pytest.mark.live
-def test_live_the_counter_reports_what_tokenize_reports_minus_the_wrapper_only():
+def test_live_the_counter_reports_what_tokenize_reports_minus_the_wrapper_only(
+        tier_a_base, tier_a_model):
     """The same claim against the deployed template, not a stub.
 
     Four `/tokenize` bodies, one known prompt, the live registry's specs:
@@ -2195,9 +2199,15 @@ def test_live_the_counter_reports_what_tokenize_reports_minus_the_wrapper_only()
     registry measured 2,096 the same day. The assertion is written against the
     difference this run measures, never against either literal -- the defect is
     that a tool block of ANY size was being subtracted.
+
+    THE READINESS CHECK IS THE `tier_a_base` FIXTURE AND NOT A PROBE OF ITS
+    OWN. This test used to open with `if not _live_tier_a_up(): skip(...)`,
+    which gave ONE sentence for three different states. The fixture gives a
+    different reason for each -- the argv could not be read; the port was read
+    and does not answer; it answered something other than 200 -- and the port
+    it names was read out of the engine's own argv rather than remembered from
+    an env default.
     """
-    if not _live_tier_a_up():
-        pytest.skip(f"Tier A is not answering at {LIVE_TIER_A_BASE}/v1/models")
     from brain.tools import ToolRegistry, register_core_families
 
     registry = ToolRegistry()
@@ -2206,24 +2216,24 @@ def test_live_the_counter_reports_what_tokenize_reports_minus_the_wrapper_only()
     assert specs, "the core families render some tools"
 
     text = "The quick brown fox jumps over the lazy dog."
-    got = tier_a_counter(LIVE_TIER_A_BASE, LIVE_TIER_A_MODEL, tools=specs)(text)
+    got = tier_a_counter(tier_a_base, tier_a_model, tools=specs)(text)
 
     def ask(body: dict) -> int:
         req = urllib.request.Request(
-            LIVE_TIER_A_BASE.rstrip("/") + "/tokenize",
+            tier_a_base.rstrip("/") + "/tokenize",
             data=json.dumps(body).encode(), method="POST",
             headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=30) as r:
             return int(json.load(r)["count"])
 
-    chat = {"model": LIVE_TIER_A_MODEL,
+    chat = {"model": tier_a_model,
             "messages": [{"role": "system", "content": text},
                          {"role": "user", "content": ""}],
             "add_generation_prompt": False, "add_special_tokens": False,
             "chat_template_kwargs": {"enable_thinking": False}}
     with_tools = ask({**chat, "tools": specs})
     without_tools = ask(chat)
-    bare = ask({"model": LIVE_TIER_A_MODEL, "prompt": text,
+    bare = ask({"model": tier_a_model, "prompt": text,
                 "add_special_tokens": False})
 
     wrapper = without_tools - bare
