@@ -147,7 +147,7 @@ is tested is its mechanism, not its condition.
 The ruling's own escalation clause — "only if the join cannot be restored from
 the id alone does this become a RYAN-DECISIONS entry" — is therefore not reached.
 
-### 3.2 `perform.rows_act` reads an `openness` key that a gate decision does not have
+### 3.2 `rows_act` read an `openness` key a gate decision never had — FIXED
 
 Measured on a real `Gate.decide` dict: 26 keys — `welcome`, `benefit`,
 `intrude`, `drive`, `gain`, `pressure`, `act_p`, `depth`, `floor`, `penalty`,
@@ -189,8 +189,18 @@ D3's state therefore reads the openness from `Moment.openness`, the live
 attribute, and `tests/rules/test_social_decide_worth.py` asserts
 `"openness" not in decision` so that nobody "simplifies" the state builder into
 reading one — which would have given the engine the word `unknown` on every call
-with the state still looking well-formed. The `rows_act` blank is a one-line fix
-in a different commit's scope and is not taken here.
+with the state still looking well-formed. The PIN is the better half of the
+repair, because the repair is obvious and the regression is not (gx10-1's
+reading).
+
+**FIXED in `18df1006`:** the band is threaded from `MomentTask._perform`,
+which holds the moment, into `rows_act`. The two kinds that were always right
+go through `bid.initiate`, which reads `self._moment.openness` (`bid.py:309`
+and `:386`); the remark path had no moment to read. The default stays `""` — a
+caller that passes none gets a blank rather than an invented band. That arm
+passes on BOTH sides of the fix and is marked as what it is, a property of the
+default and not a fix arm; the fix arm is the source assertion that `_perform`
+passes it, because the repair is only real if the live caller does.
 
 ### 3.3 `RESPONSE_TO_VERDICT` mapped onto a verdict the writer rejects
 
@@ -593,9 +603,14 @@ receipt is not comparable to gx10-1's without both skip sets beside it.
   pinned in both `row_keys` modules.
 - **D1's consumer** (§6), by Ryan's word.
 - **D4 to D9 and the vision arm** — not started; design 3.11 names them.
-- **The held-candidate `meta` loss** (§3.1) — a decision for the planning
-  session, with the privacy tension stated.
-- **`rows_act`'s blank `openness`** (§3.2) — a one-line fix in its own commit.
+- **Three changes are new on the live act path and have never run on a box:**
+  the candidate on the decision dict, the held row's `agenda_ref` with its
+  flush-site resolution, and the openness threading. The first process to
+  construct a `MomentTask` with `BRAIN_SOCIAL_MOMENT=1` is the first to exercise
+  all three, and the held-queue one is the only one whose effect needs a want to
+  WAIT for an opening before it can be read at all — so its first evidence is an
+  `l4` row carrying a non-empty `agenda_id` on a want that was held, which is a
+  query and not an absence of errors.
 - **The candidate-carrying change is new on the live act path.** It is one key on
   a dict and row-safe by construction, and it has never run on a box. The first
   process to construct a `MomentTask` with `BRAIN_SOCIAL_MOMENT=1` is the first
