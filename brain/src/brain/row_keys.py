@@ -152,6 +152,8 @@ __all__ = [
     "BODY_GESTURE_EVENT",
     "BODY_EMOTION_EVENT",
     "BODY_REST_EVENT",
+    "CAMERA_HEAL_DECIDED_EVENT",
+    "CAMERA_HEAL_OUTCOME_EVENT",
     "BODY_SFX_EVENT",
     "BODY_SFX_SUPPRESSED_EVENT",
     "BODY_SPEAKER_EVENT",
@@ -1891,6 +1893,29 @@ BODY_EMOTION_EVENT = "body.emotion"
 #: event rows in one query. It wears `gateway` and the `body.` prefix for the
 #: reason written above `BODY_POSE_EVENT`.
 BODY_REST_EVENT = "body.rest"
+#: TASK 140, 2026-10-12. THE CAMERA FREEZE SELF-HEAL'S TWO ROWS, and they are
+#: two on purpose. `brain/body/camera_heal.py` writes
+#: `body.camera_heal_decided` when a heal is CHOSEN or REFUSED -- carrying the
+#: reason (`frozen`, `refused_min_interval`, `refused_ceiling`,
+#: `refused_wedged`, `disarmed`), the frame age, the sequence, the sha16 and
+#: the consecutive count -- and `body.camera_heal_outcome` for what the heal
+#: ACHIEVED: `age_before_ms`, `age_after_ms`, `sha16_before`, `sha16_after`,
+#: `sha_changed`, `seq_before`, `seq_after`, `elapsed_s`, `restart_ok` and
+#: `healed`.
+#:
+#: WHY TWO EVENT NAMES AND NOT ONE WITH A `phase` FIELD. This project's most
+#: frequent instrument fault is the instrument reporting the ATTEMPT and not
+#: the RESULT -- six instances in one night, 2026-10-01 -- and the retired
+#: `AppRestarter` is its monument: its whole operational history is one
+#: `app_restart_requested` row with `status: None, error: TimeoutError`, from
+#: which whether the camera healed cannot be derived
+#: (`perception/ingest_head.py:1281-1289`). Two names mean the question "did a
+#: heal ever WORK" is one `event =` predicate with a denominator, rather than
+#: one predicate plus a filter on a field that a writer can forget to set.
+#: A `decided` row with `healing: true` and no matching `outcome` row is then
+#: itself a reading: the process died mid-heal.
+CAMERA_HEAL_DECIDED_EVENT = "body.camera_heal_decided"
+CAMERA_HEAL_OUTCOME_EVENT = "body.camera_heal_outcome"
 #: TASK 73, 2026-09-23. One row per `sfx` frame the brain SENDS
 #: (`brain/body/sfx.py:SfxTap._write_row`): `bank`, `variant`, `stop`,
 #: `run_id`, `session_id` and the frame's own wire stamp. Written because the
@@ -1966,6 +1991,7 @@ BODY_EVENTS: frozenset[str] = frozenset({
     BODY_POSE_EVENT, BODY_TOUCH_EVENT, BODY_IMU_EVENT, BODY_GESTURE_EVENT,
     BODY_EMOTION_EVENT, BODY_REST_EVENT, BODY_SFX_EVENT, BODY_SPEAKER_EVENT,
     BODY_SFX_SUPPRESSED_EVENT, BODY_DOA_EVENT,
+    CAMERA_HEAL_DECIDED_EVENT, CAMERA_HEAL_OUTCOME_EVENT,
 })
 
 # =====================================================================

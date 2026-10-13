@@ -360,6 +360,36 @@ def _app_state(body: Any) -> str | None:
     return "unknown"
 
 
+def current_app(*, base: str | None = None,
+                call: Callable[..., tuple[int | None, Any]] = _call,
+                ) -> tuple[str | None, str | None]:
+    """The running app's NAME and state, from `current-app-status`.
+
+    TASK 140. Added because `restart_app` below takes the name to start back
+    as an ARGUMENT and its only two callers used to supply a constant: the
+    console route defaults to `DEFAULT_APP` (a person can override it) and the
+    camera self-heal has no person to ask. The daemon's "current app" lives in
+    `AppManager.current_app`, in the daemon's memory and nowhere else -- no
+    name file, no config entry, no symlink (`body/src/body/shell/wayback.py`
+    header, results 37 B.1.1) -- so this call is the ONLY truthful source for
+    the name, and an automatic restart that hardcoded `body` would, on the day
+    another app is running, stop that app and start a different one by itself.
+
+    The live shape, read off the daemon 2026-10-12T23:06Z:
+    `{"info":{"name":"body","source_kind":"installed","description":"",
+    "url":null,"extra":{}},"state":"running","error":null}`. The name is read
+    through `_app_name` and the state through `_app_state`, so this is not a
+    second speller of either: `current-app-status` reads a bare `null` for "no
+    current app" between a stop and a start (CLAUDE.md), and `(None, None)` is
+    that answer rather than an exception.
+    """
+    base = (base or daemon_base()).rstrip("/")
+    status, body = call(base, f"{APPS}/current-app-status", "GET")
+    if status != 200:
+        return None, f"http-{status}"
+    return _app_name(body), _app_state(body)
+
+
 def restart_app(*, app: str = DEFAULT_APP, base: str | None = None,
                 call: Callable[..., tuple[int | None, Any]] = _call,
                 sleep: Callable[[float], None] = time.sleep,
@@ -468,6 +498,7 @@ __all__ = [
     "BRAIN_UNIT", "DEFAULT_APP", "DEFAULT_DAEMON_BASE", "KEPT_TABLES", "PERCEPTION_UNIT",
     "WEDGE_REPAIR", "WIPE_ENTITY_KIND", "WIPE_FAILED", "WIPE_OK", "WIPE_STATE_PREFIXES",
     "WIPE_TABLES", "WIPE_WHOLE", "WipeRefused", "backup", "daemon_base", "default_backup_dir",
-    "execute", "launch_argv", "main", "note_launch", "plan", "read_verdict", "restart_app",
+    "current_app", "execute", "launch_argv", "main", "note_launch", "plan", "read_verdict",
+    "restart_app",
     "run_wipe",
 ]

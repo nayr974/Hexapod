@@ -30,6 +30,40 @@ report and are re-read before use (`camera.py:661-665`, the non-sticky stall).
    503 with the age, never 200 with a stale JPEG; perception already treats a
    non-200 as no frame. The untidy fixture is a pipeline that is `ok` in state
    and stale in fact.
+
+   **ORDERING PRECONDITION, AND IT IS LOAD-BEARING: this item does not ship
+   until the brain-side watcher is armed and PROVEN HEALING.** A 503 makes the
+   watcher's observation BLIND, not frozen, so if this wheel lands first the
+   self-heal never fires and the whole fault is handed silently to perception's
+   dark path -- which is where it sat undetected for 22.5 h and again for
+   25.8 h.
+
+   *The mechanism, named so a reader can verify it rather than trust it.*
+   `brain/src/brain/body/camera_heal.py`'s `Probe.served` is
+   `self.status == 200 and self.sha16 is not None and self.age_ms is not None`.
+   Both of the watcher's signals need a served frame: `observe()` takes the
+   `not (first.served and second.served)` branch, sets `trigger=False` and
+   `confirmed=False`, counts a `blind_observations`, and `obs.frozen` is the
+   AND of the two, so the consecutive count resets on every tick and
+   `CONSECUTIVE_REQUIRED` is never reached. No `decided` row, no heal, ever.
+   `tests/rules/test_camera_heal.py::test_a_camera_that_will_not_answer_is_
+   not_healed` drives exactly that with `status = 503` and asserts
+   `heals == 0`, `rows == []` and `reading() == "blind"`. The brain-side
+   module's decision 1 states the same thing from the other side: "A camera
+   answering 503 or refusing connections is perception's DARK path."
+
+   *And what "proven healing" means, stated so it cannot be read as "the
+   watcher is running".* Not `BRAIN_CAMERA_HEAL_ARM=1` in the environ, not a
+   `decided` row, not a green `/health`: **a `body.camera_heal_outcome` row
+   from a heal that actually RAN against a real freeze, carrying
+   `restart_ok: true` AND `healed: true`** -- the camera came back, which that
+   row asserts on the camera's own readings (`age_after_ms` inside the bound
+   and `sha_changed: true`), not on what the daemon said. `healed: false`
+   beside `restart_ok: true` is the watcher working and the camera not coming
+   back, and it is NOT this precondition met: it says a restart is not the fix
+   for that freeze, which is a reason to hold this item rather than to ship
+   it. Until such a row exists, the 503 would be removing the only instrument
+   that has ever caught this fault and replacing it with the one that did not.
 3. **The brain says so.** When perception's `camera_ok` has read 0 for longer
    than the rebuild bound plus a margin, the brain's `/health` shows the camera
    as down with the duration, and the console shows it. No new ledger row, no

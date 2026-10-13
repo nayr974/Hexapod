@@ -193,6 +193,17 @@ REGISTRY: dict[str, Reg] = {
         "payload keys are the tap's own counters and are not a declared "
         "surface, because nothing outside this module builds one"),
 
+    "brain/src/brain/body/camera_heal.py": Reg(
+        BRAIN_KEYS, (),
+        "task 140: the WRITER of `body.camera_heal_decided` AND of "
+        "`body.camera_heal_outcome`, beside `sfx.py` and for its stated "
+        "reason -- two names that differ only in their last word, in one "
+        "file, is exactly where a literal gets typed, and the whole point of "
+        "the pair is that a reader can count OUTCOMES against DECISIONS. "
+        "Registered for the event names alone: its payload keys are the "
+        "watcher's own and are not a declared surface",
+    ),
+
     "brain/src/brain/console/health.py": Reg(
         BRAIN_KEYS, ("health",),
         "`GET /api/health` lifts twelve of `Brain.health()`'s keys to its own "

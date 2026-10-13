@@ -398,6 +398,15 @@ NET_ALLOWLIST: dict[str, str] = {
         "loopback -- the file exists precisely because a protocol nobody has "
         "run against a foreign peer is an untested rule (CLAUDE.md). Six tests, "
         "not only the end-to-end one.",
+    "tests/rules/test_camera_heal.py":
+        "TASK 140: the camera freeze self-heal against a FAKE ROBOT -- one "
+        "`http.server` on an ephemeral loopback port serving the shell's "
+        "camera route and the daemon's three app routes, driven over real "
+        "HTTP because the shapes under test are the robot's own: the "
+        "`X-Frame-*` headers, `current-app-status`'s `{\"info\":{\"name\"...}}` "
+        "and its bare `null`, and `stop-current-app`'s 200-with-a-null-body. "
+        "The real Pi is never addressed and no test here takes an app "
+        "restart on it.",
     "tests/body/test_shell_http.py":
         "The shell's own `http.server` surface: the tests bind it on loopback "
         "and fetch /status, /healthz and /camera/latest.jpg over real HTTP. "

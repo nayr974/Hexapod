@@ -1065,6 +1065,26 @@ class Config:
     #: rather than reading the moment itself, so the knob on its own is not a knob
     #: with nothing behind it; it is a door nothing is yet knocking on.
     social_speech: bool = False
+    #: TASK 140. THE CAMERA FREEZE SELF-HEAL, AND IT IS TWO KNOBS ON PURPOSE.
+    #: `BRAIN_CAMERA_HEAL` builds and runs the WATCHER -- two fetches every
+    #: `WATCH_PERIOD_S`, the two signals, the rows, the `/health` reading -- and
+    #: posts nothing. `BRAIN_CAMERA_HEAL_ARM` is what lets it take the daemon's
+    #: two-call app restart on the robot.
+    #:
+    #: SPLIT, FOR THE REASON `social_speech` IS SPLIT FROM `social_moment`:
+    #: arming the detector must never arm the ACTUATOR as a side effect. This
+    #: one restarts the robot's app by itself, which is the single most
+    #: disruptive thing this process can do unasked, and the retired
+    #: `AppRestarter` it replaces was gated the same way
+    #: (`perception/ingest_head.py:198-200`, `PERCEPTION_ALLOW_APP_RESTART`).
+    #: With HEAL on and ARM off the watcher still writes the dated row saying
+    #: "this is where a heal would have fired", which is evidence the Pi's own
+    #: journal does not keep -- it reached back about a day and a half when
+    #: that was measured, and both recorded stalls lasted longer than that.
+    #:
+    #: `_on`, the ALLOWLIST form, both off by default on every box.
+    camera_heal: bool = False
+    camera_heal_arm: bool = False
     #: The document both sides name. Read here with perception's own env name,
     #: exactly as `PERCEPTION_FACES_PATH` is read by the console route, so
     #: there is one path and not two. `None` takes
@@ -1338,6 +1358,8 @@ class Config:
             social_moment=_on(get("BRAIN_SOCIAL_MOMENT")),
             social_answer=_on(get("BRAIN_SOCIAL_ANSWER")),
             social_speech=_on(get("BRAIN_SOCIAL_SPEECH")),
+            camera_heal=_on(get("BRAIN_CAMERA_HEAL")),
+            camera_heal_arm=_on(get("BRAIN_CAMERA_HEAL_ARM")),
             gaze_path=get("PERCEPTION_GAZE_PATH") or None,
             max_tokens=int(get("BRAIN_MAX_TOKENS", "512")),
             thinking=_flag(get("BRAIN_THINKING"), DEFAULT_THINKING),
@@ -1644,6 +1666,8 @@ class Brain:
         #: advances `W` when no turn is arriving -- `self.gates.rest.tick` had
         #: one call site, inside `GateStack._decide` (`turn/gates.py:1201`).
         self.rest_watch: Any = None
+        #: TASK 140: `None` unless `BRAIN_CAMERA_HEAL` is on.
+        self.camera_heal: Any = None
         #: TASK 131 B1: the social scene and the feed that drives it. Both
         #: `None` unless `BRAIN_SOCIAL_SCENE=1`. The task is the drainer; the
         #: feed is what the store calls.
@@ -2350,6 +2374,27 @@ class Brain:
             self.gates.rest, self.hub, session_id=cfg.session_id,
             store=self.store, ledger=rest_ledger,
         )
+        if cfg.camera_heal:
+            # TASK 140: the camera freeze self-heal. Built here beside the rest
+            # watcher and for its reason -- the constructor touches no loop --
+            # and started in `_lifespan`.
+            #
+            # THE ARM IS A SECOND KNOB and `arm=cfg.camera_heal_arm` is the
+            # only place it is read. The whole argument for the split is on
+            # `Config.camera_heal`.
+            from .body.camera_heal import WRITER as CAMERA_HEAL_WRITER
+            from .body.camera_heal import CameraHealWatcher
+
+            def camera_heal_ledger(row: dict[str, Any]) -> Any:
+                return self.store.append(
+                    "ledger", {"source": TELEMETRY_SOURCE, "json": dict(row)},
+                    writer=CAMERA_HEAL_WRITER,
+                )
+
+            self.camera_heal = CameraHealWatcher(
+                arm=cfg.camera_heal_arm, ledger=camera_heal_ledger,
+                session_id=cfg.session_id)
+            log.info("camera heal: built (armed=%s)", cfg.camera_heal_arm)
         if cfg.social_scene:
             # TASK 131 B1. Built here and attached in `_lifespan`, the pattern
             # A1 to A3 use: the constructor reads the store (it reloads the
@@ -2787,6 +2832,31 @@ class Brain:
         # await is a sleep, so the teardown's cancel is a loop turn.
         if self.rest_watch is not None:
             self.rest_watch.start()
+        # TASK 140, here for the reason the rest watcher is: its only awaits are
+        # a sleep and a `to_thread`, so the teardown's cancel is a loop turn.
+        if self.camera_heal is not None:
+            # ONE RESTART AT A TIME, ACROSS THE WHOLE PROCESS, AND THIS IS THE
+            # SHARED OBJECT THAT MAKES IT TRUE. Two interleaved stop/start
+            # sequences against the Pi's daemon are how its own field wedges at
+            # "stopping" for good (task 124; CLAUDE.md on 2026-09-28, where the
+            # only lever left was `sudo systemctl restart reachy-mini-daemon`).
+            # `_robot_action`'s `app_restart` holds `api.app_restart_lock`
+            # (`console/api.py:2309-2311`) and this loop can now heal by
+            # itself, so the two askers take THE SAME lock rather than two
+            # locks that exclude nothing.
+            #
+            # BOUND HERE AND NOT IN THE CONSTRUCTOR because `_mount_console`
+            # runs AFTER the watcher is built (`start()`: the build is beside
+            # the rest watcher, the mount is the last step), and because an
+            # `asyncio.Lock` belongs to the loop that will await it -- this one.
+            #
+            # `BRAIN_CONSOLE=0` leaves it `None`, which is correct rather than
+            # a gap: with no console route there is no second asker, and a
+            # single loop task is its own exclusion. `/health` publishes
+            # `restart_lock_shared` so which case is in force is readable.
+            if self.console is not None:
+                self.camera_heal.lock = self.console.app_restart_lock
+            self.camera_heal.start()
         # TASK 131 B1, here for the reason the three above are, and for one of
         # its own: the hook hands its notifications to THIS loop with
         # `call_soon_threadsafe`, so the loop must be the one that drains them.
@@ -5348,6 +5418,17 @@ class Brain:
                 # as the hole) that is three readers, none of them a grep.
                 "motion_detail": (self.body_telemetry.motion_detail()
                                   if self.body_telemetry else None),
+                # TASK 140: THE CAMERA FREEZE WATCHER'S READING. `null` means
+                # `BRAIN_CAMERA_HEAL` is off and no process on this box is
+                # watching for the fault that twice left the robot blind for
+                # about a day. Inside it, `reading` is the one field that tells
+                # "watching and healthy" from "watching and frozen" from
+                # "healed and it worked" from "healed and it did not" from
+                # "stopped healing, ceiling hit", and `armed` says whether the
+                # POST is live at all. `last_heal` is the OUTCOME row, never
+                # the attempt.
+                "camera_heal": (self.camera_heal.snapshot()
+                                if self.camera_heal else None),
             },
             # Task 11 Part D: what the stable prefix carries beyond the
             # bootstrap files, and when it was last rebuilt.
@@ -5684,6 +5765,13 @@ class Brain:
             # before `stop()` so it cannot push into a hub whose clients are
             # being closed underneath it.
             await self.rest_watch.stop()
+        self._shutdown_step = "camera_heal"
+        if self.camera_heal is not None:
+            # Beside the rest watcher. The cancel can land inside a
+            # `to_thread` holding a heal in progress, which is why `stop`
+            # suppresses and returns rather than waiting: a teardown must not
+            # block on the daemon's 30 s stop budget.
+            await self.camera_heal.stop()
         self._shutdown_step = "social_scene"
         if self._social_scene_task is not None:
             # The feed is detached FIRST, because `Store` has no unregister and
