@@ -1160,6 +1160,33 @@ which is the caller's and not this file's. That means:
   openness is not a prediction of the next hour; on 2026-10-13 a 58-minute
   window opened on 80 minutes of his quiet and cost eight turns.
 
+* **AND THE WINDOW'S PRECONDITION IS CROSS-BOX, which the author got wrong by
+  omission on 2026-10-13 and gx10-2 caught unprompted.** At 19:26Z this box
+  deferred its receipt because Ryan had just started talking, reasoning that
+  *his presence is the scarce resource while my engine is not* — and spent that
+  presence on the in-room reads. The reasoning was about **this box's** engine
+  only. **His STT and TTS run on gx10-2**, which was mid-receipt: had those
+  gates been loading that box, his transcription would have been degrading
+  inside the very window chosen to spend on him, and nothing on gx10-1 would
+  have shown it. gx10-2 raised it without being asked and read the numbers in
+  one call — load `0.55 0.46 0.50` on **20 cores**, `/proc/pressure/cpu` some
+  avg10 `0.01`, memory pressure `0.00`, MemAvailable 45.4 GB, all eight speech
+  units running by unit name with their MainPIDs — and **probed none of them**,
+  on the ground that a probe during his conversation is a harness turn's cousin
+  and the box's own readings answered the question. So the window was safe to
+  spend, by measurement rather than by luck.
+
+  **THE PRECONDITION, stated so the next window does not rely on the other box
+  noticing: a decision about Ryan's experience is checked on every box his path
+  crosses, not on the one taking the action.** His voice path is gx10-1's brain
+  and engine, gx10-2's STT, TTS and second pass, and the Pi's app. A window
+  "safe" by one box's idleness is an unmeasured claim about the other two. The
+  cheap form is the one gx10-2 used: load, both pressure files and MemAvailable
+  read in a single call on the box that holds the path, with unit state by name
+  and no probe. This is the cross-box half of the rule that an instrument cannot
+  establish the quiet of a machine it cannot observe — here applied not to a
+  bench arm but to a judgement about a person.
+
 ## Acceptance
 
 - Each of items 1–7 landed or explicitly declined with its reason in results
