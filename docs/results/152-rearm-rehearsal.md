@@ -78,6 +78,22 @@ robot sends `facing: false` never, and during a reply the `curious` animation
 keeps both facing channels.** Driven through both halves on this box, the peak
 is **48.70 deg of head yaw** (0.8500 rad) and 12.61 deg of pitch, which is the
 49 deg sway the header names.
+**CORRECTED 2026-10-13 20:5xZ (gx10-1's citation check, and it is right): THOSE
+TWO NUMBERS ARE THE SPEC'S OWN LITERALS, NOT MEASUREMENTS OF THE HEAD.**
+`emotion_specs.py:257` is `OscillatingPull(CH_HEAD_YAW, amplitude=0.85,
+freq_hz=0.2, weight=0.8)` — 0.85 rad IS 48.70 deg and 1/0.2 Hz IS the 5 s
+window — and `:251` is `StaticPull(CH_HEAD_PITCH, -0.22, 0.4)`, where 0.22 rad
+IS 12.61 deg and is not even oscillating. With one voice active at
+`MAX_INTENSITY` and `my_factor=1.0`, the bus target CANNOT be anything else, so
+recovering those values through the chain is a check that the chain is
+CONNECTED, not a reading of what the head did. What this arm genuinely
+establishes is the DISCRIMINATION — weight 0.0 on both facing channels with
+`facing: false`, full authority without it — and the magnitude is the spec
+restating itself. The two decimals came from the rad-to-deg conversion, not from
+an instrument, which is the prose-qualifier fault wearing a measurement's
+precision. The measured figure in this family is the achieved facing error,
+**55.04 deg worst** (11 specs x 3 bearings at the real integrator at 47 Hz,
+`body/__init__.py:33-36`), which is a reading off the robot.
 
 This is the family CLAUDE.md records three times — `Gate.decide` with no
 production caller, `box_census.sh` with no caller for ten days, *"a knob
@@ -147,7 +163,7 @@ rather than a string typed in the test.
 | 2 | the real tick, conversation in progress | policy `follow id:Ryan`, opening **declined**, `acts` 0, **0 emotion frames**, no act row (§1.2) |
 | 2 | the same tick at idle (the control) | answered 1, rung 0, `parts ['glance']`, still 0 emotion frames |
 | 2 | `episode_s` passed by hand, then the brain's frame through the real body | frame `facing: False`, `facing_off` 1, `facing_bad` 0, **weight 0.0 on both facing channels**, `body_yaw` and `ant_left` still pulled |
-| 2 | the same act with nobody passing the flag (today's robot) | no `facing` key, `facing_off` 0, peak **0.8500 rad = 48.70 deg** head yaw over a 5 s sway cycle |
+| 2 | the same act with nobody passing the flag (today's robot) | no `facing` key, `facing_off` 0, the facing channels pulled at full authority — peak bus target 0.8500 rad, **which is the spec's own amplitude** and not a reading of the head (corrected, §1.2) |
 | 3 | a rung-0 act from Explore | relay `glance id:Ryan`, `dwell_s` 1.05; next tick `explore` — the head comes back |
 | 1' | his turn again | `policy follow`, `best_f` **1.0**, openness `engaged` |
 | 4 | `hold_window_s(1.0)` + 1 s of idle | **814.149 s**, then `explore`, `best_f` **0.2496** against `FOCUS_TRAILING_F` 0.25; the relay's Explore `period_s` equals the published one |
@@ -484,7 +500,10 @@ really did cost him eight turns.
    `MomentTask` never constructed, `box_census.sh` with no caller for ten days,
    and now `facing: false` with no caller. It is briefed as **task 164** and is
    wired in that commit; the publishing restart and the after-read against
-   48.70 deg are gx10-1's.
+   48.70 deg are gx10-1's — and that comparison needs the correction in §1.2
+   first: 48.70 deg is a design constant, so an after-read must name whether it
+   is reading the commanded amplitude (from the spec) or the achieved facing
+   error (off the robot), never both in one column.
 4. **The census in §9's brackets has a sharper limit than "the children have
    exited"** (gx10-1's own correction of its own wording): `own` increments
    INSIDE the `matched` loop (`four_gates.sh:220-222`) and `matched` read 0 at

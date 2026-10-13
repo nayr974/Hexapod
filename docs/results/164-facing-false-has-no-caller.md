@@ -202,13 +202,35 @@ measurement is now in the record for whoever takes it.
 
 ## 6. What is gx10-1's, and what is owed
 
-* **The publishing restart and the after-read are gx10-1's** (brief step 4). The
-  read is the peak `head.yaw` during replies with an initiated act over the
-  first hour Ryan talks, against **48.70 deg** before (0.8500 rad, driven
-  through both halves on gx10-2 over a 5 s sway cycle; the before figure's
-  method is results 152 §2's stage-2 table and
-  `tests/rules/test_rearm_sequence.py::test_STAGE_2_THE_SAME_ACT_WITH_NOBODY_PASSING_THE_FLAG_AIMS_THE_HEAD`).
-  gx10-2 does not need the box.
+* **The publishing restart and the after-read are gx10-1's** (brief step 4),
+  **and the after-read has no before-figure of its own shape — which is a
+  correction of this file.** The brief asks for the peak `head.yaw` during
+  replies against "the 48.70 deg before", and gx10-1's citation check (20:5xZ)
+  establishes that 48.70 deg is **not a measurement**: `emotion_specs.py:257` is
+  `OscillatingPull(CH_HEAD_YAW, amplitude=0.85, freq_hz=0.2, weight=0.8)`, so
+  0.85 rad IS 48.70 deg and 1/0.2 Hz IS the 5 s window, and `:251`'s
+  `StaticPull(CH_HEAD_PITCH, -0.22, 0.4)` is the 12.61 deg of pitch. With one
+  voice at `MAX_INTENSITY` and `my_factor=1.0` the bus target cannot be anything
+  else, so what
+  `tests/rules/test_rearm_sequence.py::test_STAGE_2_THE_SAME_ACT_WITH_NOBODY_PASSING_THE_FLAG_AIMS_THE_HEAD`
+  measures is that the chain is CONNECTED and that the discrimination works
+  (weight 0.0 with the flag, full authority without), not what the head did.
+  **So whoever takes the after-read states which quantity it is**: the commanded
+  amplitude, read from the spec and not from the robot, or the ACHIEVED facing
+  error, read off the robot over a bounded window with the emotion known to have
+  fired. The measured member of that family is **55.04 deg worst** (11 specs x 3
+  bearings at the real integrator at 47 Hz, `body/__init__.py:33-36`). The two
+  must not share a column: comparing a live sample against a design constant
+  reads as perfect agreement or a large regression depending only on where in
+  the 5 s cycle it lands. gx10-2 does not need the box.
+* **TWO RESULTS FILES WILL CARRY THE NUMBER 164.** This one is the name brief
+  164 gives (`docs/results/164-facing-false-has-no-caller.md`); gx10-1 has
+  written `docs/results/164-the-in-room-reads.md` for the four in-room reads it
+  took instead of its receipt window, held in its unpushed nine. CLAUDE.md's
+  rule from task 148 applies — both are kept, each points at the other, and the
+  brief's name is canonical for the work the brief names — and it is worth
+  saying that gx10-1's grep for a yaw figure "in results 164" ran against its
+  own file and was right about that file: the figure is at §6 of this one.
 * **The answer path's design question** (§4) is unowned and recorded.
 * **W605** (§5.2) is a lint-config decision for both boxes.
 * **Nothing waits on Ryan.** Both wirings change head behaviour and his next
