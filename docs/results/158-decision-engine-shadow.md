@@ -202,6 +202,16 @@ passes on BOTH sides of the fix and is marked as what it is, a property of the
 default and not a fix arm; the fix arm is the source assertion that `_perform`
 passes it, because the repair is only real if the live caller does.
 
+**THE READ AT THE RESTART, and this one needs no wait (gx10-1's addition,
+2026-10-13).** Unlike §3.1's held-queue fix, the openness threading has immediate
+first evidence: **the first `kind=remark` act row after the restart carries a band
+or it does not.** gx10-1's population measurement is the before-figure and it is
+restart-immune — 2,274 of 2,274 remark rows blank, 2026-10-04T21:51:19Z to
+2026-10-13T07:54:32Z, against 1,448 `composed` and 452 `glance` set — so one row
+decides it, and a remark row still blank is a red actionable in minutes rather
+than hours. That is a better publish check than the one this file first carried,
+which only said what the fix was.
+
 ### 3.3 `RESPONSE_TO_VERDICT` mapped onto a verdict the writer rejects
 
 Landed in `97bfbad8` as `{engaged: positive, brush_off: negative, unrelated:
@@ -509,6 +519,17 @@ review, recorded because the shapes recur:
    `[]` before the drop and would have asserted the drop's effect against a
    population that was already empty.
 
+**AND ONE FOUND BY AN END-TO-END ARM WHERE EVERY UNIT TEST WAS GREEN.** The
+first cut of §3.1's fix restored `agenda_id` alone and left D3 reading `unknown`
+for the `subject` and `origin` its state is actually about — the defect wearing a
+fix's clothes. `resolve_refs`' own round-trip test passed, because it asserted
+what that version did; the arm through `_initiate` is what read
+`assert '' == 'the dripping kitchen tap'` and refused it. A unit test written
+beside a fix agrees with the fix; the arm that drives the production path is the
+one that can disagree with it, which is the mutation-harness lesson from the
+other direction (gx10-1's reading: the end-to-end arm earning its keep over a
+green unit test).
+
 And one caught by this tree's own rule: `_Answerer.score()` in
 `test_social_initiate.py` lacked the new `decider` keyword and
 `test_the_ANSWERER_DOUBLE_MIRRORS_EVERY_KEYWORD` found it. The keyword is
@@ -516,79 +537,72 @@ mirrored, never absorbed by a `**kw`.
 
 ## 9. The whole-tree receipt
 
-**GREEN.** `tools/four_gates.sh`, run as a transient `--user` unit with an
-ABSOLUTE path and `WorkingDirectory` (the 2026-10-13 02:18Z lesson: a relative
-path died exit 127 in 0.0 s and `--collect` reaped the unit, so an empty output
-directory looked like "still starting"). Its first log line was read before it
-was called started.
+Two green receipts, both read from the `sum-of-exits` line and never the script's
+exit (which is 0 on a red tree), both run as a transient `--user` unit with an
+ABSOLUTE path and `WorkingDirectory`.
 
-```
-unit     gates158b.service (systemd-run --user --collect
-         --property=WorkingDirectory=/home/ryan/repos/Hexapod)
-log      ~/bench-archive/158/receipt-1032Z/
-HEAD     b422c76cbfddeedd9150e05f126e849ac92b53cc
-TREE     b420675fb1adb17c1987ab6cdae5266b93292756   (the union)
-cgroup   .../app.slice/gates158b.service            (its own, not the shell's)
-```
+| | receipt 1 (steps 5-8) | receipt 2 (the two fixes, on 159) |
+|---|---|---|
+| unit / log | `gates158b`, `~/bench-archive/158/receipt-1032Z/` | `gates158c`, `.../receipt-1227Z/` |
+| HEAD / TREE | `b422c76c` / `b420675f` | `9950323f` / `77c2cbb3` |
+| window | 10:32:37 → 11:21:18Z | 12:27:41 → 13:16:18Z |
+| lint | 0 | 0 |
+| test | 0, **8255 passed**, 24 skipped, 2 deselected, 2 xfailed | 0, **8269 passed**, 24 skipped, 2 deselected, 1 xfailed |
+| test-orders | 0, 8255 ×3 | 0, 8269 ×3 |
+| test-clock | 0, "the 5 known artefacts and nothing else" ×3 offsets | same |
+| anchored FAILED / ERROR | 0 / 0 every gate | 0 / 0 every gate |
+| dirty before / after | 0 / 0 | 0 / 0 |
+| nvrm-in-window | 0 (1495 since boot by the same `--since`) | 0 (1501, same mechanism) |
+| verdict | `sum-of-exits 0` | `sum-of-exits 0` |
 
-| Gate | exit | window | anchored FAILED / ERROR | counts |
-|---|---|---|---|---|
-| lint | 0 | 10:32:37 → 10:32:40Z | 0 / 0 | 575 files shadow-lint clean |
-| test | 0 | 10:32:40 → 10:39:37Z | 0 / 0 | 8255 passed, 24 skipped, 2 deselected, 2 xfailed |
-| test-orders | 0 | 10:39:37 → 11:00:31Z | 0 / 0 | 8255 / 8255 / 8255, three orders |
-| test-clock | 0 | 11:00:31 → 11:21:17Z | 0 / 0 | "OK: the 5 known artefacts and nothing else" at **each** of +30, +180, +400 |
-
-```
-dirty-lines-before 0      dirty-lines-after 0
-nvrm-in-window 0  (2 kernel lines in-window; 1497 since boot by the SAME --since
-                   mechanism, so the bound works and the window really was quiet)
-RECEIPT end 2026-10-13T11:21:18Z sum-of-exits 0
-```
-
-**The verdict is the `sum-of-exits` line, never the script's exit**, which is 0
-on a red tree (`four_gates.sh` has no `exit $rcs` after its final echo). And
 test-clock's instrument is its own `--check` verdict line per offset, NOT an
-anchored `^FAILED` count, whose expected state there is 5 per offset.
+anchored `^FAILED` count, whose expected state there is 5 per offset. The NVRM
+rows in both are non-void: the `since-mechanism-check` read a non-zero kernel-line
+count by the same `--since` form the window uses, which is the guard against the
+fault that made every earlier gx10-2 NVRM row read ABSENT rather than zero.
 
-The NVRM rows in this receipt are not void: the `since-mechanism-check` read
-**1495 kernel lines** by the same `--since` form the window uses, which is the
-guard against the fault that made every earlier gx10-2 NVRM row read ABSENT
-rather than zero (literal quotes in `journalctl --since`, stderr to /dev/null,
-`grep -c` counting zero lines of nothing).
+### 9.1 Both counts reconcile exactly, measured at the base
 
-### 9.1 The collected count reconciles exactly
-
-8195 at the previous union tree (`8b89252f`, HEAD `00f388ac`) → **8255**, +60,
-attributed by counting the same files at the base commit in a `/dev/shm`
-worktree whose `__file__` guard was asserted for all four packages BEFORE any
-count was believed:
+**8195 → 8255 (+60)** for receipt 1 and **8255 → 8269 (+14)** for receipt 2, each
+counted at its base commit in a `/dev/shm` worktree whose `__file__` guard was
+asserted for all four packages BEFORE any number was believed.
 
 | File | base | now | Δ | whose |
 |---|---|---|---|---|
-| `test_social_decide_worth.py` + `_response.py` + `_bind.py` | 0 | 57 | **+57** | this commit |
-| `test_row_keys.py` | 304 | 305 | **+1** | this commit (`DECISION_REGEX_HIT`) |
-| `test_mind_agenda.py` | 43 | 44 | **+1** | `ec3de4fd` |
-| `test_perception_entity_key_rung.py` | 15 | 16 | **+1** | gx10-1's, incoming |
+| `test_social_decide_worth/_response/_bind.py` | 0 | 57 | +57 | 158 steps 5-8 |
+| `test_row_keys.py` | 304 | 305 | +1 | `DECISION_REGEX_HIT` |
+| `test_mind_agenda.py` | 43 | 44 | +1 | the D3 prerequisite |
+| `test_perception_entity_key_rung.py` (receipt 1) | 15 | 16 | +1 | gx10-1's |
+| `test_social_candidates.py` | 15 | 20 | +5 | §3.1's fix |
+| `test_social_perform.py` | 10 | 13 | +3 | §3.2's fix |
+| `test_social_initiate.py` | 18 | 19 | +1 | §3.1's end-to-end arm |
+| `test_perception_entity_key_rung.py` (receipt 2) | 16 | 20 | +4 | gx10-1's 159 |
 
-No residue. **The `+1` on `test_row_keys` is the reason this is measured and not
-computed:** one new row key parametrizes ONE additional test, not two, although
-the name is declared in both `row_keys` modules — and earlier in this session I
-reported a test delta of 30 that was 40, by counting what I had written instead
-of what collects.
+Receipt 2's arithmetic needs one extra term and it is the reason this is measured
+rather than computed: **collected rose by 13 and `passed` by 14**, because
+gx10-1's 159 removed a strict xfail whose test now passes (`xfailed` 2 → 1;
+`xfail` occurrences in that file 6 → 3). 13 + 1 = 14, no residue.
+
+The discipline is worth stating because it has already failed once today: earlier
+in this session I reported a delta of 30 that was 40, by counting the tests I had
+written instead of what collects. A row-key declaration parametrizing ONE test
+rather than two, and an xfail becoming a pass, are both things that cannot be
+derived from a diff.
 
 ### 9.2 Skips, named because a green is scoped to what it can collect
 
-24 skipped. The two that matter to a reader of this receipt:
+24 skipped on both. The two that matter to a reader:
 
 - **the golden replays**, whose recordings live only in gx10-1's
-  `~/bench-archive/31` (the 5 MB rule), so a perception change is not landed by
-  this box;
-- **`test_perception_sev.py`'s 34 tests, which have never run on EITHER box**,
-  because `cv2` is absent from both. Stated again here because a whole-tree
-  green is blind to them and this receipt's 8255 does not include them.
+  `~/bench-archive/31` (the 5 MB rule). **So receipt 2 does NOT land gx10-1's
+  159**, which touches `perception/src/perception/track.py`; its own box ran and
+  landed that, and this green is not evidence about it. Said here rather than
+  left to imply coverage.
+- **`test_perception_sev.py`'s 34 tests, which have never run on EITHER box**, for
+  want of `cv2`. Neither 8255 nor 8269 includes them.
 
-Two boxes with different skip sets are not running the same gate, so this
-receipt is not comparable to gx10-1's without both skip sets beside it.
+Two boxes with different skip sets are not running the same gate, so neither
+figure here is comparable to gx10-1's without both skip sets beside it.
 
 ## 10. Owed, and what is untested
 
