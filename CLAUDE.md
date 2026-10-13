@@ -2948,6 +2948,28 @@ other worker's box; a brief names the box it is for.
   taken; a `cmd 2>&1 | sed` whose first command dies leaves a MISSING LINE, not
   an error, so 160's collection census had never run on gx10-1 and said nothing
   (fixed: the interpreter resolved, the absence printed as UNREAD, not a zero).
+- THE PUSH GATE'S OWN LINT STEP WAS THE UNGUARDED `uv run`, WITH ITS WITNESS
+  DISCARDED: `tools/push_gate.sh:156` (`--push-docs-union`) and `:173`
+  (`--push-docs`) ran a bare `make lint` with neither guard, `>/dev/null 2>&1`,
+  so every docs push taken from a worktree on gx10-1 built a ~249 MB venv in it
+  on the engine's NVMe (18:28:42Z, 8 s before the push, the engine serving him
+  since 18:23:53Z), printed `union lint 0` over the write it had just made, and
+  the one line that announces it (`Creating virtual environment`) went to
+  /dev/null; found by an agent reading the directory's birth time, not by the
+  operator, four hours later (gx10-1, 2026-10-13; 162 item 5: the gate exports
+  both guards, keeps uv's output and refuses on that line, and an arm asserts no
+  `.venv` under the worktree after a docs push; a sweep of past worktrees). And a
+  WINDOW'S ERROR RUNS ARE READ WITH THE SOURCE OF THE TURN EACH PAIRS WITH: the
+  17:20Z window's 6 `TierUnavailable` runs were the robot's own six `social`
+  turns, 1:1 within a second, and read bare they are the 06:55Z window's eight
+  (same table, session and error string) that really were his; the cost line
+  carries both halves (his turns, and ERROR runs split by the paired turn's
+  source) with the control. And a denominator that is STRUCTURALLY zero reads
+  like a quiet box: `own-cgroup` increments inside the `matched` loop
+  (`four_gates.sh:220-222`) and `matched` read 0 on all ten real readings, so
+  two of three denominators were zero at every call site and the classifier ran
+  over an empty candidate set; a denominator is shown non-zero once in the real
+  window, not only under test.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
