@@ -726,6 +726,12 @@ sudo nmcli con mod "Wired connection 2" ipv4.method manual ipv4.addresses 192.16
 **Recommendation:** allow both rows for this path; they are the instrument, not an extra one. **Ready:** the watcher is built and tested (ten mutations, all caught); it commits on your word either way, with the rows or with the outcome written into the existing row only.
 **Also noted:** brief 140's other two items (the shell rebuilding its camera pipeline in-process, and the camera route answering 503 on a stale frame) are body-side, need a wheel deploy, and remain unbuilt; this watcher is the detector-plus-restart outside the Pi.
 
+### 63. The right antenna: may gx10-1 read the servo's own registers on the Pi? (2026-10-13)
+**What:** your hand test (power on: smooth gears, a restoring force back to a point that grows with how far you push) says the servo holds a target with torque on and the mechanics are fine. gx10-1's read says it does not follow the small breathing command while the left does, every command acknowledged, settings identical. Two things fit both facts: (1) the target the right servo is actually holding is not moving (the goal written to that one joint is stale or not written, while the frame is acknowledged as a whole); (2) the servo's own fine-motion response is dead: its firmware deadband or minimum drive is set so small errors produce no torque while a hand-sized displacement does. A tap freeing it fits (2) better. Which it is needs the servo's own registers (goal position, present position, deadband, P gain, torque limit, moving flag) for the two antenna servos, read on the Pi. The daemon publishes none of them on any route, and gx10-1's ssh to the Pi is refused (key not accepted).
+**Cost:** a read-only Pi shell for gx10-1 (its key in the Pi's authorized_keys, by your hand), or you run the read yourself from a terminal on the Pi with a command gx10-1 writes. Nothing changed on the Pi either way.
+**Recommendation:** grant the key; the same access reads the servo registers the next time any joint misbehaves, and the alternative (you as the terminal for every read) costs you more each time. A cheaper discriminator that needs no access: the next time an emotion fires (a large antenna move), does the right antenna follow it? gx10-1 watches for that too.
+**Ready:** gx10-1 has the register read written; it waits only on the access.
+
 ## Answered
 
 ### 62. A face the robot can name but is not voting for right now: keep the name on it, or drop it? (2026-10-13)
