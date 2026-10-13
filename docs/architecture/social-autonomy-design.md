@@ -411,7 +411,11 @@ never per edge (HRI 1). **Responses on LEVEL:**
 - **none:** nothing inside the window. **Not evidence** for the posterior
   (HRI 8); the candidate cools down;
 - **negative:** a `TOLD_SILENT_RE` match (the existing constant,
-  `route.py:171-173`, now person-scoped; the phrase list is his to extend); a
+  `route.py:171-173`, now person-scoped; the phrase list is his to extend;
+  AS BUILT on 2026-10-13 this clause is NOT wired: the match stamps a global
+  `told_silent_at` damper and `bid.verdict_for` reads the attentive level
+  alone, gx10-2's reading at 158 steps 5-8; a design statement with nothing
+  behind it until a person-scoped wiring is a brief's item); a
   barge-in on autonomous speech; `attentive` low for ≥ 10 s after a rung ≥ 3
   act. **Rungs ≤ 2 are exempt from negative attribution** (RRRobot's
   doctrine). A negative sets withdrawn toward that person for the told_silent
@@ -589,7 +593,7 @@ closed questions.
 | # | layer | question (state -> options) | today | what changes | first |
 |---|---|---|---|---|---|
 | D1 | L1 scene, 3.2 | **addressed:** was that utterance to the robot, to the room, to another person, or self-talk? state: the final transcript, who is present, the conversation state | the gate row admits everything (`shadow`); DoA retired as an input (142 section 11.2); RYAN-DECISIONS 45 open | the `talking to the robot` / `talking to the room` conversation states and the "speaks to the room" opening get a real discriminator; the overheard-speech behaviour (held until the stack exists) becomes buildable | yes |
-| D2 | L3/L6, 3.6 responses | **response class:** after an act or a reply, was the person's next utterance engaged, a brush-off, or unrelated? state: the act kind and the utterance | `TOLD_SILENT_RE` (a phrase list) for negative; `attentive` level for positive | the posterior (3.10) learns from meaning instead of a regex; "be quiet" said kindly and "sure, go on" said flatly stop being the same class | yes |
+| D2 | L3/L6, 3.6 responses | **response class:** after an act or a reply, was the person's next utterance engaged, a brush-off, or unrelated? state: the act kind and the utterance | `attentive` level alone (`bid.verdict_for`); CORRECTED 2026-10-13: `TOLD_SILENT_RE` has never classified a response, it stamps one GLOBAL `told_silent_at` with no person and no act, read by the gate as a damper; 158 computes it as a sibling flag on the D2 row, deciding nothing, so the two are comparable for the first time | the posterior (3.10) learns from meaning instead of a regex; "be quiet" said kindly and "sure, go on" said flatly stop being the same class | yes |
 | D3 | L4 pre-gate, 3.8 | **worth it now:** given the agenda item and the scene, raise it now, hold it, or drop it? | the LLM may answer `STAY_SILENT` after a full generation (its "two outs", l4.py:438-467) | a 109 ms pre-gate before a 3 s call; the hold reasons become a vocabulary the held queue can act on; the hourly L4 cap is spent on items the engine says are live | yes, shadow |
 | D4 | L1 scene, 3.2 | **conversation closed:** did that exchange end, is it continuing, or was it handed to someone else? state: the last two or three turns | a conjunction with a 25 s timer (`conversation_ended`, scene.py:173) | `ended` flips on a closing exchange ("ok, thanks") in a second instead of 25, and does NOT flip on a pause mid-thought; the handoff (3.6) and the focus decay read it | second |
 | D5 | L1 scene, 3.2 | **activity and interruptible:** from the gist's sentence, which enum and how interruptible? | the gist's generative pick, confirmed across two gists (3 of 19 self-agreement, results 132) | the enum is chosen by the probability head over the gist's TEXT, deterministic, the two-gist confirm kept; `interruptible` becomes a calibrated number consumed by the availability penalty | second |
