@@ -284,15 +284,16 @@ def test_A_CONSUMED_HOLD_PUTS_THE_CANDIDATE_BACK_AND_THE_WORDS_NEVER_RUN(store):
     back = _from_row(held[0])
     assert back is not None and back.source == "agenda"
     assert back.value == 40.0 and back.lowest_rung == social_rows.RUNG_WORDS
-    #: **AND IT COMES BACK WITHOUT ITS `meta`.** `Candidate.as_row` does not
-    #: write one, so the re-offered want carries no subject, no origin and no
-    #: `agenda_id`. Asserted rather than wished away: D3's state on the second
-    #: offering reads `unknown` for two of its five fields and a consumed
-    #: `drop` on it cannot be honoured. The repair would put the item's subject
-    #: and his roster key into the persisted `state.social.moment` row, which is
-    #: a privacy call and not D3's to make -- results 158 carries it as a
-    #: finding, and this line is what will go red when it is fixed.
-    assert back.meta == {}, "the held queue's row carries no meta (results 158)"
+    #: **AND IT COMES BACK CARRYING ITS JOIN AS AN OPAQUE REF.** The held row
+    #: stores `agenda_ref`, a hash, and never the ident -- the ident is
+    #: `origin:target:slug(subject)` and carries the subject as readable text,
+    #: and this row is persisted under the `social` source. The flush site
+    #: resolves the ref against the agenda's own state, so a RE-OFFERED want is
+    #: decided with its real id on it; see test_social_candidates for the
+    #: allowlist and the round trip.
+    assert set(back.meta) == {"agenda_ref"}
+    assert back.meta["agenda_ref"] and len(back.meta["agenda_ref"]) == 16
+    assert SUBJECT not in str(held[0]), "no word of the subject reaches the row"
 
     row = _decision_rows(store)[0]
     assert row["kind"] == "worth" and row["chosen"] == dq.WORTH_HOLD

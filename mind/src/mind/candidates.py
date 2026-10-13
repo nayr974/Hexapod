@@ -23,8 +23,8 @@ already uses route's.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
-from dataclasses import dataclass, field
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from .route import (
@@ -236,12 +236,129 @@ class Candidate:
         return age_s >= self.shelf_life_s
 
     def as_row(self) -> dict[str, Any]:
-        """The held queue's entry. Counts, slugs and numbers; never words."""
-        return {"source": self.source, "target": self.target,
-                "value": round(float(self.value), 4),
-                "lowest_rung": int(self.lowest_rung),
-                "shelf_life_s": round(float(self.shelf_life_s), 1),
-                "obligation": bool(self.obligation), "why": self.why}
+        """The held queue's entry. Counts, slugs and numbers; never words.
+
+        **`meta` IS NOT STORED, AND ITS ONE IDENTIFIER IS -- AS AN OPAQUE REF.**
+        Until 2026-10-13 this row carried no trace of `meta`, so `from_row`
+        rebuilt every held candidate with `meta={}` and the agenda join was lost
+        on exactly the wants that waited for an opening: `perform` passed
+        `agenda_id=""` to `l4.words` for all of them, and task 158's D3 read
+        `unknown` for the two fields its state is about. Nothing noticed for as
+        long as the queue has existed, because nothing read the field.
+
+        **THE REF IS A HASH AND THE ID IS NOT.** The planning session's ruling
+        (2026-10-13 10:35Z) allowed "identifiers only, `agenda_id` (an opaque row
+        id) and the roster key, never the subject". `agenda_id` is NOT opaque:
+        `agenda.Item.ident()` is `f"{origin}:{target}:{slug(subject)[:48]}"` and
+        its own docstring says "Not a hash and not a counter", because the
+        same-day decline rule and the keyed upsert both read it and it has to be
+        derivable from the item. Storing it would put the subject -- readable
+        English, measured as
+        `curiosity:id:Ryan:the dripping kitchen tap he mentioned` -- into
+        `state.social.moment`, which `Moment.describe` persists under the
+        `social` source, whose rule is kinds, times and counts. So the ruling's
+        allowlist permitted in its first entry the thing its own prohibition
+        forbids, on a premise about the id's shape that does not hold. Objection
+        put to the planning session BEFORE this landed, with the measurement.
+
+        What is stored is `agenda_ref`, `REF_CHARS` of the sha256 of the ident:
+        fixed-length hex, no content, and useless to a reader of the row. The
+        flush site resolves it back to the real id by hashing the idents the
+        AGENDA's own state already holds (`candidates.resolve_refs`), so the full
+        join is restored in process memory from the store that legitimately holds
+        the subject, and no `social` row gains a word. The ruling's own escalation
+        clause -- "only if the join cannot be restored from the id alone does this
+        become a RYAN-DECISIONS entry" -- is therefore not reached.
+
+        **THE ROSTER KEY NEEDED NO DECISION: `target` is already here**, and has
+        been since this row existed. Half the ruled allowlist was already
+        satisfied.
+        """
+        row = {"source": self.source, "target": self.target,
+               "value": round(float(self.value), 4),
+               "lowest_rung": int(self.lowest_rung),
+               "shelf_life_s": round(float(self.shelf_life_s), 1),
+               "obligation": bool(self.obligation), "why": self.why}
+        ref = ref_for((self.meta or {}).get("agenda_id"))
+        if ref:
+            row["agenda_ref"] = ref
+        return row
+
+
+#: How many hex characters of the ident's sha256 the held row carries. 16 is 64
+#: bits: with a cap of 5 held entries and an agenda cap in the tens, a collision
+#: is not a practical concern, and `resolve_refs` fails CLOSED on an ambiguous
+#: ref rather than guessing which want it was.
+REF_CHARS = 16
+
+
+def ref_for(agenda_id: Any) -> str:
+    """An opaque join for one agenda ident. `""` for anything that is not one.
+
+    A HASH, because the ident is not one: `agenda.Item.ident()` is
+    `origin:target:slug(subject)` by design and carries the subject as readable
+    text. This is what makes the held row's join storable under the `social`
+    source at all -- see `Candidate.as_row`'s note for the ruling and the
+    objection.
+    """
+    import hashlib
+
+    if not isinstance(agenda_id, str) or not agenda_id:
+        return ""
+    return hashlib.sha256(agenda_id.encode()).hexdigest()[:REF_CHARS]
+
+
+def resolve_refs(candidates: Sequence[Candidate],
+                 agenda_rows: Iterable[Mapping[str, Any]]) -> list[Candidate]:
+    """Put the agenda item's id, subject and origin back on every candidate with a ref.
+
+    **ALL THREE COME FROM THE AGENDA'S OWN ROWS, not from the held row, which
+    carries only the ref.** That is the whole point of the indirection: the
+    subject is restored in PROCESS MEMORY from the store that legitimately holds
+    it (`agenda.Item.as_row` persists `subject` and `origin` as fields, and the
+    `state` table is where his slugs already live), while the row persisted under
+    the `social` source gains nothing but a hash. Restoring the id alone would
+    leave 158's D3 reading `unknown` for the two fields its state is actually
+    about, which is the defect and not a fix of it.
+
+    **A REF THAT RESOLVES TO NOTHING LEAVES THE CANDIDATE UNCHANGED**, with its
+    `meta` still carrying only the ref. That is the honest state for a want whose
+    agenda item expired or was swept while it waited: the candidate is still
+    offerable, and D3 reads `unknown` for a subject nobody can name any more
+    rather than being handed one that is not its own.
+
+    **AND AN AMBIGUOUS REF RESOLVES TO NOTHING TOO.** Two idents hashing to one
+    ref is not a practical concern at 64 bits, but the failure mode of guessing
+    would be a want raised under ANOTHER want's subject, so the ambiguous case is
+    refused by construction rather than left to the odds.
+    """
+    by_ref: dict[str, dict[str, Any] | None] = {}
+    for row in agenda_rows:
+        if not isinstance(row, Mapping):
+            continue
+        ident = row.get("id")
+        ref = ref_for(ident)
+        if not ref:
+            continue
+        #: None marks a ref seen twice: the second sighting poisons it, so an
+        #: ambiguous ref can never resolve however the rows are ordered.
+        if ref in by_ref:
+            by_ref[ref] = None
+            continue
+        by_ref[ref] = {"agenda_id": str(ident),
+                       "subject": str(row.get("subject") or ""),
+                       "origin": str(row.get("origin") or "")}
+
+    out: list[Candidate] = []
+    for candidate in candidates:
+        ref = (candidate.meta or {}).get("agenda_ref")
+        found = by_ref.get(ref) if isinstance(ref, str) else None
+        if found is None:
+            out.append(candidate)
+            continue
+        out.append(replace(candidate,
+                           meta=dict(candidate.meta or {}) | found))
+    return out
 
 
 def hold(queue: list[dict[str, Any]], candidate: Candidate, *,
@@ -282,7 +399,14 @@ def from_row(entry: Mapping[str, Any]) -> Candidate | None:
             lowest_rung=int(entry.get("lowest_rung") or 0),
             shelf_life_s=float(shelf) if isinstance(shelf, (int, float)) else SHELF_LIFE_S,
             obligation=bool(entry.get("obligation")),
-            why=str(entry.get("why") or ""))
+            why=str(entry.get("why") or ""),
+            #: THE REF AND NOTHING ELSE. `meta` comes back carrying only the
+            #: opaque join, never a subject or an origin, because only the ref
+            #: was ever stored. `resolve_refs` is what turns it into the real
+            #: `agenda_id`, at the flush site, against the agenda's own state.
+            meta=({"agenda_ref": str(entry["agenda_ref"])}
+                  if isinstance(entry.get("agenda_ref"), str) and entry["agenda_ref"]
+                  else {}))
     except (TypeError, ValueError):
         return None
 
@@ -313,10 +437,13 @@ __all__ = [
     "PRESSURE_STEADY_STATE",
     "QUEUE_CAP",
     "QUEUE_TTL_S",
+    "REF_CHARS",
     "RUNG_MIN",
     "SHELF_LIFE_S",
     "Candidate",
     "add_pressure",
+    "ref_for",
+    "resolve_refs",
     "decay_pressure",
     "due",
     "from_row",

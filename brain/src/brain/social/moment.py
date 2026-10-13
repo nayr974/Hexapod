@@ -50,7 +50,7 @@ import logging
 import math
 import re
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 #: TASK 136 D2: the gate's arithmetic, imported rather than re-implemented. The
@@ -1894,9 +1894,23 @@ class MomentTask:
         #: (D1). Taken rather than read, so one opening cannot act on the same held
         #: candidate twice, and re-gated through `candidates.from_row` because a
         #: candidate that was worth doing then may not pass now.
-        from mind.candidates import from_row
+        from mind.candidates import from_row, resolve_refs
 
         queued = [c for c in (from_row(e) for e in self._moment.flush_held()) if c]
+        #: **THE AGENDA JOIN IS RESOLVED HERE, from the opaque ref the held row
+        #: carries.** The row stores `agenda_ref` (a hash) and never the ident,
+        #: because the ident carries the subject as readable text and the held row
+        #: is persisted under the `social` source; the lookup is built from the
+        #: AGENDA's own state, which already holds each ident durably, so the
+        #: subject is restored in process memory from the store that legitimately
+        #: has it. Before this, every held candidate came back with `meta={}` and
+        #: `perform` passed `agenda_id=""` to `l4.words` for all of them -- the
+        #: join was lost on exactly the wants that waited for an opening.
+        #:
+        #: AFTER the flush and before the gate, so a re-offered want is decided
+        #: with its own id on it: 158's D3 state is the subject and the origin,
+        #: and a consumed `drop` needs the id to mark the item for the day.
+        queued = resolve_refs(queued, self._agenda_rows())
         occasions: list[tuple[str, dict[str, Any] | None]] = [
             (f"op{row_id}", opening) for row_id, opening in openings]
         if obligations and not occasions:
@@ -1952,6 +1966,31 @@ class MomentTask:
                 drained_total=dict(self.drained),
                 decided=decided_here, refused=refused_here, held=self.held))
         return decisions
+
+    def _agenda_rows(self) -> list[Mapping[str, Any]]:
+        """Every agenda row now, for `resolve_refs`'s lookup.
+
+        READ FRESH AT THE FLUSH and never cached: an item swept or expired while
+        its candidate waited must NOT resolve, because the honest answer for a
+        want whose agenda row is gone is that nobody can name its subject any
+        more -- `resolve_refs` leaves such a candidate carrying only its ref, and
+        158's D3 then reads `unknown` rather than being handed a subject that is
+        not its own.
+
+        An unreadable agenda is an EMPTY lookup, so every ref fails to resolve
+        and every held candidate is still offered. The failure direction is a
+        missed join, never a wrong one.
+        """
+        from mind import agenda
+
+        try:
+            state = agenda.load(self._store)
+        except Exception:  # noqa: BLE001 - an unreadable agenda is an empty lookup
+            log.warning("moment: the agenda could not be read for the held join",
+                        exc_info=True)
+            return []
+        return [row for row in (state.get("items") or ())
+                if isinstance(row, Mapping) and row.get("id")]
 
     def _raise_for_thoughts(self, *, queued_and_fresh: list[Any],
                             present: list[str]) -> int:

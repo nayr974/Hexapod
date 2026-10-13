@@ -209,3 +209,109 @@ def test_the_held_queue_rides_the_moment_row_and_survives_a_restart(store):
                                wall=lambda: BASE_WALL + now[0] - 1000.0)
     assert second.loaded is True
     assert [e["why"] for e in second.flush_held()] == ["q"]
+
+
+# ------------------------------- the held row's agenda join (2026-10-13) -----
+
+
+def test_THE_HELD_ROW_CARRIES_AN_OPAQUE_REF_AND_NO_WORD_OF_THE_SUBJECT():
+    """The ruled allowlist, driven with a `meta` full of text.
+
+    **THE FLIPPING ASSERTION IS FIRST.** gx10-1's reading, 2026-10-13: a pin is
+    only a tripwire if the assertion that flips is the first one that can fail --
+    its brief-159 xfail asserted pre-fix behaviour BEFORE the line it was named
+    for, so with the fix landed it would have gone on reporting XFAIL and nobody
+    would have learned. So the subject's absence is asserted before anything
+    else here: if a later edit starts persisting `meta` whole, THIS line is what
+    reds, not a key-set comparison three lines down.
+    """
+    ident = "curiosity:id:Ryan:the dripping kitchen tap he mentioned"
+    c = cand.Candidate(source="agenda", target="id:Ryan", value=40.0, lowest_rung=4,
+                  why="curiosity",
+                  meta={"agenda_id": ident, "subject": "the dripping kitchen tap",
+                        "origin": "curiosity", "note": "he sounded annoyed"})
+    row = c.as_row()
+
+    #: FIRST, and deliberately: not one word of any text field is in the row.
+    for word in ("dripping", "kitchen", "tap", "annoyed", "mentioned"):
+        assert word not in str(row), word
+    assert "subject" not in row and "note" not in row and "origin" not in row
+    assert "agenda_id" not in row, "the IDENT itself is the thing that must not land"
+
+    #: And the one identifier that does: fixed-length hex, no content.
+    assert row["agenda_ref"] == cand.ref_for(ident)
+    assert len(row["agenda_ref"]) == cand.REF_CHARS
+    assert all(ch in "0123456789abcdef" for ch in row["agenda_ref"])
+    #: The roster key was ALREADY here and needed no decision.
+    assert row["target"] == "id:Ryan"
+
+
+def test_A_CANDIDATE_WITH_NO_AGENDA_ID_ADDS_NO_REF():
+    """A curiosity or rhythm candidate has no ident, so the key is absent."""
+    c = cand.Candidate(source="curiosity", target=None, value=1.0, lowest_rung=2)
+    assert "agenda_ref" not in c.as_row()
+    assert cand.ref_for(None) == "" and cand.ref_for("") == "" and cand.ref_for(7) == ""
+
+
+def test_THE_REF_ROUND_TRIPS_THROUGH_THE_QUEUE_AND_RESOLVES_TO_THE_REAL_ID():
+    ident = "curiosity:id:Ryan:the dripping kitchen tap he mentioned"
+    c = cand.Candidate(source="agenda", target="id:Ryan", value=40.0, lowest_rung=4,
+                  why="curiosity", meta={"agenda_id": ident, "subject": "x"})
+    back = cand.from_row(cand.hold([], c, now=100.0)[0])
+    assert back is not None
+    assert back.meta == {"agenda_ref": cand.ref_for(ident)}, "only the ref survives"
+
+    rows = [{"id": ident, "subject": "the dripping kitchen tap",
+             "origin": "curiosity"}, {"id": "rhythm:-:a hum"}]
+    got = cand.resolve_refs([back], rows)
+    assert got[0].meta["agenda_id"] == ident
+    #: ALL THREE come back, and from the AGENDA's rows rather than the held row:
+    #: restoring the id alone would leave 158's D3 reading `unknown` for the two
+    #: fields its state is about, which is the defect and not a fix of it.
+    assert got[0].meta["subject"] == "the dripping kitchen tap"
+    assert got[0].meta["origin"] == "curiosity"
+    #: The ref stays beside them, so a reader of the resolved candidate can tell
+    #: a restored join from one that was never held.
+    assert got[0].meta["agenda_ref"] == cand.ref_for(ident)
+
+
+def test_AN_UNRESOLVABLE_REF_LEAVES_THE_CANDIDATE_OFFERABLE_AND_UNNAMED():
+    """An item swept while its candidate waited. The honest answer is `unknown`.
+
+    Not an error and not a drop: the want is still offered, and 158's D3 reads
+    `unknown` for a subject nobody can name any more rather than being handed
+    one that is not its own.
+    """
+    ident = "curiosity:id:Ryan:the tap"
+    c = cand.Candidate(source="agenda", target="id:Ryan", value=40.0, lowest_rung=4,
+                  why="curiosity", meta={"agenda_id": ident})
+    back = cand.from_row(cand.hold([], c, now=100.0)[0])
+    got = cand.resolve_refs([back], [{"id": "rhythm:-:something else"}])
+    assert len(got) == 1, "still offerable"
+    assert "agenda_id" not in got[0].meta
+    assert got[0].meta == {"agenda_ref": cand.ref_for(ident)}
+
+
+def test_AN_AMBIGUOUS_REF_RESOLVES_TO_NOTHING_RATHER_THAN_GUESSING():
+    """Driven by a DUPLICATE id, which is the only way to reach the branch.
+
+    The condition it exists for is a sha256 collision between two DIFFERENT
+    idents, which is not constructible here, so what is driven is the poisoning
+    path and not a real collision -- said plainly rather than implied, because a
+    guard whose true condition cannot be produced is tested for its mechanism
+    only. `agenda.add` upserts by id, so a duplicate cannot arise in production
+    either: this branch is unreachable today and exists so that the failure mode
+    of a collision is a MISSED join and never a want raised under another want's
+    subject.
+    """
+    ident = "curiosity:id:Ryan:the tap"
+    c = cand.Candidate(source="agenda", target="id:Ryan", value=40.0, lowest_rung=4,
+                  why="curiosity", meta={"agenda_id": ident})
+    back = cand.from_row(cand.hold([], c, now=100.0)[0])
+    rows = [{"id": ident, "subject": "a"}, {"id": ident, "subject": "b"}]
+    got = cand.resolve_refs([back], rows)
+    assert "agenda_id" not in got[0].meta, "a poisoned ref must not resolve"
+    assert "subject" not in got[0].meta, "and no subject is guessed either"
+    #: And the order cannot matter: the second sighting poisons whichever came
+    #: first, so a reversed list gives the same refusal.
+    assert "agenda_id" not in cand.resolve_refs([back], rows[::-1])[0].meta

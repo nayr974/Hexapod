@@ -67,30 +67,85 @@ a command line.
 
 ## 3. Two findings that are not 158's, found by building it
 
-### 3.1 A held candidate comes back without its `meta` — so the agenda join is lost on exactly the items that waited
+### 3.1 A held candidate came back without its `meta` — FIXED, as an opaque ref
 
-`Candidate.as_row()` (`mind/src/mind/candidates.py:238`) writes `source`,
-`target`, `value`, `lowest_rung`, `shelf_life_s`, `obligation` and `why`. It does
-not write `meta`, so `from_row` rebuilds a candidate with `meta={}`.
+`Candidate.as_row()` (`mind/src/mind/candidates.py`) wrote `source`, `target`,
+`value`, `lowest_rung`, `shelf_life_s`, `obligation` and `why`. It did not write
+`meta`, so `from_row` rebuilt a candidate with `meta={}`.
 
-Consequences, measured (`tests/rules/test_social_decide_worth.py`'s
-`test_A_CONSUMED_HOLD_PUTS_THE_CANDIDATE_BACK...` asserts `back.meta == {}`):
+**The defect, reproduced on pre-fix code rather than argued:** the end-to-end arm
+`test_A_HELD_AGENDA_WANT_IS_RE_OFFERED_WITH_ITS_REAL_ID_SUBJECT_AND_ORIGIN` reads
+`assert '' == 'curiosity:id:Ryan:the dripping kitchen tap'` with
+`candidates.py` and `moment.py` reverted — the empty `agenda_id` that `perform`
+has passed to `l4.words` for **every held-then-performed agenda candidate** since
+the held queue existed. The agenda join was lost on exactly the wants that waited
+for an opening, and nothing reported it because nothing read the field.
 
-- **Pre-existing, not D3's:** `perform` passes `agenda_id=""` to `l4.words` for
-  every held-then-performed agenda candidate, so the `social.l4` row carries no
-  join back to the agenda item — on precisely the wants that waited for an
-  opening. Nothing has ever reported this because nothing read the field.
-- **For D3:** a re-offered want's state reads `unknown` for `subject` and
-  `origin`, and a consumed `drop` on one cannot be honoured (counted in
-  `unhonoured`; the call runs, and it is never silently turned into a hold or a
-  drop).
+#### The ruling, and the objection put before acting
 
-**Not repaired here, and the reason is a privacy call that is not mine.**
-`Moment.describe` persists `held=list(self._held)` into `state.social.moment`
-under the `social` source, whose rule is kinds, times and counts. The item's
-`subject` is a phrase and `agenda_id` is `origin:target:subject`, which contains
-his roster key. Carrying either would put both into a persisted row. Put to the
-planning session as a decision rather than taken.
+The planning session ruled (2026-10-13 10:35Z, `af5e4cd5`) that the persisted
+`meta` is an allowlist of identifiers: `agenda_id` ("an opaque row id whose join
+lives in the mind's own store ... the id adds a join and no content") and the
+roster key, **never** the subject or any text field.
+
+**`agenda_id` is not opaque, measured at 11:26:25Z:**
+
+```
+mind/src/mind/agenda.py:234
+    return f"{self.origin}:{target}:{slug(self.subject)[:SUBJECT_CHARS]}"
+SUBJECT_CHARS = 48
+
+Item(subject='the dripping kitchen tap he mentioned', origin='curiosity',
+     target='id:Ryan')
+  slug(subject) = 'the dripping kitchen tap he mentioned'
+  ident()       = 'curiosity:id:Ryan:the dripping kitchen tap he mentioned'
+```
+
+`ident()`'s own docstring settles why it cannot be: *"Not a hash and not a
+counter: the id is what the same-day decline rule and the keyed upsert both read,
+so it has to be derivable from the item itself rather than minted."* So the
+allowlist's first entry carried the exact thing its own prohibition forbids, and
+the ruling's tie-break ("what would be his is the subject, which does not
+persist") does not hold — the subject persists verbatim inside the id, up to 48
+characters, into `state.social.moment` under the `social` source.
+
+The objection went to the planning session **before** this landed, with the
+measurement. One premise of the ruling is true and load-bearing, which is why
+this is a narrowing and not a refusal: the mind's own store already holds the
+subject durably (`Item.as_row` persists it, and CLAUDE.md already records that
+the `state` table's row keys carry his curiosity and fact slugs).
+
+#### What was built instead
+
+- **The held row carries `agenda_ref`**, `REF_CHARS` = 16 hex of the ident's
+  sha256. Fixed length, no content, useless to a reader of the row.
+- **`resolve_refs` restores `agenda_id`, `subject` AND `origin` at the flush
+  site**, from the AGENDA's own rows — so the subject is reconstructed in process
+  memory from the store that legitimately holds it, and the persisted social row
+  gains nothing but a hash. Restoring the id alone would have left D3 reading
+  `unknown` for the two fields its state is about, which is the defect and not a
+  fix of it; the first version of this change did exactly that and the end-to-end
+  arm caught it (`assert '' == 'the dripping kitchen tap'`).
+- **The roster key needed no decision at all:** `as_row` has always persisted
+  `target`, so half the ruled allowlist was already satisfied.
+- **Resolution happens between the flush and the gate** (`_initiate`), so a
+  re-offered want is decided with its own id on it — which a consumed `drop`
+  needs to mark the item for the day.
+
+Two refusals rather than guesses: a ref that resolves to **nothing** (the item
+expired or was swept while its candidate waited) leaves the candidate offerable
+with only its ref, and D3 reads `unknown` for a subject nobody can name any more;
+an **ambiguous** ref resolves to nothing too, because the failure mode of
+guessing is a want raised under another want's subject.
+
+The ambiguity guard is driven by a DUPLICATE id, which is the only way to reach
+the branch — a sha256 collision between two different idents is not
+constructible, and `agenda.add` upserts by id so a duplicate cannot arise in
+production either. The branch is unreachable today and is recorded as such: what
+is tested is its mechanism, not its condition.
+
+The ruling's own escalation clause — "only if the join cannot be restored from
+the id alone does this become a RYAN-DECISIONS entry" — is therefore not reached.
 
 ### 3.2 `perform.rows_act` reads an `openness` key that a gate decision does not have
 

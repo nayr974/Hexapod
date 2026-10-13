@@ -722,3 +722,58 @@ def test_the_ANSWERER_DOUBLE_carries_every_method_the_TASK_CALLS_ON_IT():
     double = _Answerer()
     missing = sorted(name for name in wanted if not hasattr(double, name))
     assert missing == [], f"the double lacks {missing} of {sorted(wanted)}"
+
+
+def test_A_HELD_AGENDA_WANT_IS_RE_OFFERED_WITH_ITS_REAL_ID_SUBJECT_AND_ORIGIN(store):
+    """The end-to-end arm for the lost agenda join (results 158 s3.1).
+
+    Before 2026-10-13 a held candidate came back with `meta={}`, so `perform`
+    passed `agenda_id=""` to `l4.words` for EVERY held-then-performed agenda
+    want and 158's D3 read `unknown` for the two fields its state is about. The
+    row now carries an opaque ref and the flush resolves it against the agenda's
+    own state, which is where the subject legitimately lives.
+
+    DRIVEN THROUGH `_initiate`, not through `resolve_refs` -- the unit round trip
+    is `test_social_candidates`'s, and what this asserts is that the resolution
+    happens on the real path, between the flush and the gate, so the decision the
+    gate returns carries the id a consumed `drop` needs to mark the item.
+    """
+    from mind.candidates import from_row
+
+    from mind import agenda
+
+    now = [1000.0]
+    moment, gate, task = build(store, now=now, answerer=_Answerer())
+
+    item = agenda.Item(subject="the dripping kitchen tap", origin="curiosity",
+                       target="id:Ryan", value_asked=40.0)
+    agenda.save(store, agenda.add(agenda.empty_state(), item, now=now[0]))
+    row = agenda.load(store)["items"][0]
+    candidate = agenda.to_candidate(row, now=now[0])
+    assert candidate is not None
+    assert (candidate.meta or {})["agenda_id"] == item.ident()
+
+    assert moment.hold_candidate(candidate) is True
+    #: THE ROW ITSELF carries no word of the subject, asserted first and on the
+    #: persisted shape rather than on the object.
+    assert "tap" not in str(moment._held), "the subject must not persist here"
+
+    #: What a flush WITHOUT the resolution would hand the gate, for contrast.
+    bare = from_row(moment._held[0])
+    assert bare is not None and "agenda_id" not in (bare.meta or {})
+
+    #: AND THROUGH THE REAL PATH the id is back on the decision. `_initiate` is
+    #: what flushes and resolves, and `_decide` is what puts the three keys on a
+    #: decision, so the arm is `_initiate` with an opening -- not `resolve_refs`
+    #: called by hand, which is the unit test in test_social_candidates.
+    scene_row(store)
+    decisions = task._initiate(
+        scene={"people": [{"who": "id:Ryan", "attentive": True}]},
+        present=["id:Ryan"], speaking=False, answered=set(),
+        openings=[(1, {"kind": "attentive", "who": "id:Ryan"})])
+    assert moment._held == [], "the flush must TAKE the queue"
+    acted = [d for d in decisions if d.get("act")]
+    assert len(acted) == 1, decisions
+    assert acted[0]["agenda_id"] == item.ident()
+    assert acted[0]["subject"] == "the dripping kitchen tap"
+    assert acted[0]["origin"] == "curiosity"
