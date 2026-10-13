@@ -1,0 +1,45 @@
+# task 164: the offline facing sweep, by body/src/body/__init__.py:32-38's own method
+# gx10-2, 2026-10-13T22:01:09Z, HEAD 6880161c + uncommitted 164 arm
+# body 0.8.10; real integrator at 47.0 Hz; head seeded ON the face;
+# worst |head - face| over 6.0 s (282 ticks); 11 specs x 3 bearings = 33 rows
+# bearings ((0.0, 0.0), (40.0, 10.0), (60.0, 15.0)); facing ON = today's robot (no caller passed the flag), OFF = after task 164
+
+spec          bearing   |   ON yaw  ON pitch |  OFF yaw OFF pitch
+----------------------------------------------------------------
+affectionate    0/0     |     0.00      6.15 |     0.00      0.00
+affectionate   40/10    |     2.03     11.96 |     2.03      0.51
+affectionate   60/15    |     3.04     14.87 |     3.04      0.76
+angry           0/0     |     0.58      5.15 |     0.00      0.00
+angry          40/10    |    20.21      1.87 |     2.03      0.51
+angry          60/15    |    30.14      5.23 |     3.04      0.76
+confused        0/0     |     0.00      0.00 |     0.00      0.00
+confused       40/10    |     2.03      0.51 |     2.03      0.51
+confused       60/15    |     3.04      0.76 |     3.04      0.76
+curious         0/0     |    23.36      4.24 |     0.00      0.00
+curious        40/10    |    44.48      7.93 |     2.03      0.51
+curious        60/15    |    55.04      9.78 |     3.04      0.76
+excited         0/0     |     0.00      3.33 |     0.00      0.00
+excited        40/10    |     2.03      7.52 |     2.03      0.51
+excited        60/15    |     3.04      9.61 |     3.04      0.76
+focused         0/0     |     0.00     21.37 |     0.00      0.00
+focused        40/10    |     2.03     27.75 |     2.03      0.51
+focused        60/15    |     3.04     30.95 |     3.04      0.76
+happy           0/0     |     0.00     21.25 |     0.00      0.00
+happy          40/10    |     2.03     28.15 |     2.03      0.51
+happy          60/15    |     3.04     31.60 |     3.04      0.76
+sad             0/0     |     0.00      8.21 |     0.00      0.00
+sad            40/10    |     2.03      3.70 |     2.03      0.51
+sad            60/15    |     3.04      1.45 |     3.04      0.76
+sleepy          0/0     |     0.00     12.72 |     0.00      0.00
+sleepy         40/10    |     2.02      6.96 |     2.02      0.51
+sleepy         60/15    |     3.04      4.09 |     3.04      0.76
+surprised       0/0     |     0.00     10.09 |     0.00      0.00
+surprised      40/10    |     2.03     15.37 |     2.03      0.51
+surprised      60/15    |     3.04     18.01 |     3.04      0.76
+thinking        0/0     |     5.51      3.47 |     0.00      0.00
+thinking       40/10    |    15.36      0.23 |     2.03      0.51
+thinking       60/15    |    24.57      2.08 |     3.04      0.76
+----------------------------------------------------------------
+WORST over the enumeration: facing ON 55.04 deg   facing OFF 3.04 deg   ratio 18.1x
+`confused` carries no motion rules, so its row IS the floor: 3.04 / 0.76 deg
+Every spec's OFF row equals that floor to four digits: the facing channels are GIVEN UP, not reduced.

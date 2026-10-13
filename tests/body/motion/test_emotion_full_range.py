@@ -126,8 +126,16 @@ class _Cam:
         )
 
 
-def _track(emotion: str, face_yaw_deg: float, face_pitch_deg: float):
+def _track(emotion: str, face_yaw_deg: float, face_pitch_deg: float,
+           *, facing: bool = True):
     """Head ALREADY ON the face, the emotion then fires.
+
+    `facing` is TASK 164's addition and defaults True, so every call that
+    existed before it is unchanged and this file's before-table control still
+    measures what it measured. False is what the brain now sends on an act
+    during a conversation (`bid.py:303`, `:377` -> `build_emotion(...,
+    facing=False)`), and the body withholds that activation's pulls on
+    `channels.FACING_CHANNELS`.
 
     Returns the worst |head - face| on each facing channel, in degrees.
     Seeding the head on the face isolates the emotion's contribution from
@@ -139,7 +147,7 @@ def _track(emotion: str, face_yaw_deg: float, face_pitch_deg: float):
     ch[CH_HEAD_YAW].p = cam.yaw
     ch[CH_HEAD_PITCH].p = cam.pitch
     state = EmotionState()
-    state.bump(emotion, MAX_INTENSITY, 0.0)
+    state.bump(emotion, MAX_INTENSITY, 0.0, facing=facing)
     voices: list = [
         AttentionVoice(camera_worker=cam, emotion_state=state, channels=ch),
         EmotionVoice(state),
@@ -435,3 +443,104 @@ def test_the_same_act_at_idle_keeps_its_full_restored_sway() -> None:
 
     y, _ = _track("curious", 60.0, 15.0)
     assert y == pytest.approx(CURIOUS_AT_60_15_YAW_DEG, abs=0.5)
+
+
+# ---------------------------------------------------------------------
+# TASK 164: the same sweep with a reply ACTIVE
+# ---------------------------------------------------------------------
+#
+# **THE SWEEP IS THE ONE COMPARISON 55.04 CAN TAKE PART IN.** A live
+# `|head - face|` read off the robot during replies is a single sample from an
+# uncontrolled population -- the head starts where the last tick left it, the
+# bearing is wherever his face is, one reply is one spec at one bearing -- while
+# 55.04 is a WORST over a constructed one: 33 spec-bearing pairs, head seeded ON
+# the face, 6 s from a KNOWN START, offline at this rate. Same unit, same name,
+# different quantity. So the magnitude half of task 164's after-read is this
+# arm, offline, and gx10-1's in-room step line carries only the discrimination
+# (weight 0.0 while a reply is active) and telemetry (results 164 section 6).
+#
+# The 6 s is a METHOD TERM and not a duration: it holds one full period of
+# `curious`'s 0.2 Hz sway from phase zero, which a live window at an arbitrary
+# phase cannot.
+
+
+def _sweep(*, facing: bool) -> tuple[float, dict[tuple[str, float, float],
+                                                 tuple[float, float]]]:
+    """The whole enumeration: 11 specs x 3 bearings, worst per row."""
+    rows: dict[tuple[str, float, float], tuple[float, float]] = {}
+    worst = 0.0
+    for name in sorted(EMOTION_SPECS):
+        for face_yaw, face_pitch in BEARINGS:
+            yaw, pitch = _track(name, face_yaw, face_pitch, facing=facing)
+            rows[(name, face_yaw, face_pitch)] = (yaw, pitch)
+            worst = max(worst, yaw, pitch)
+    return worst, rows
+
+
+def test_a_reply_collapses_every_row_onto_the_no_rules_row() -> None:
+    """**EVERY SPEC LANDS EXACTLY ON `confused`, WHICH IS THE WHOLE CLAIM.**
+
+    `confused` carries NO motion rules at all, so its row is the floor with
+    every emotion variable removed: `EMOTION_SUPPRESSION` 0.5 halving the
+    tracker to 0.75 against the channel's own `rest_weight` 0.1, which at a
+    60 deg bearing leaves 3.04 deg of yaw and 0.76 of pitch. Under
+    `facing: false` the emotion contributes NOTHING to the two facing channels,
+    so what remains is identical for all eleven specs by construction -- and
+    measured, it is identical to four digits.
+
+    That is a stronger statement than "near zero" and it is the one worth
+    pinning: near-zero would also be satisfied by a reduced pull, which is what
+    0.8.9's 3 deg bound was and what flattened the eleven animations. This says
+    the channel is GIVEN UP, by showing that the spec no longer makes any
+    difference to it.
+    """
+    worst_off, off = _sweep(facing=False)
+    floor = off[("confused", 60.0, 15.0)]
+    assert len(off) == len(EMOTION_SPECS) * len(BEARINGS) == 33, len(off)
+    for (name, face_yaw, face_pitch), (yaw, pitch) in off.items():
+        if (face_yaw, face_pitch) != (60.0, 15.0):
+            continue
+        assert yaw == pytest.approx(floor[0], rel=1e-3), (
+            f"{name} at 60/15 held {yaw:.4f} deg of yaw against `confused`'s "
+            f"{floor[0]:.4f}: the emotion is still reaching head.yaw under "
+            f"`facing: false`")
+        assert pitch == pytest.approx(floor[1], rel=1e-3), (
+            f"{name} at 60/15 held {pitch:.4f} deg of pitch against "
+            f"`confused`'s {floor[1]:.4f}")
+    #: AND THE WORST OVER THE WHOLE ENUMERATION, against the table's own.
+    assert worst_off == pytest.approx(CONFUSED_AT_60_15_YAW_DEG, abs=0.1), (
+        f"worst facing error under `facing: false` is {worst_off:.2f} deg; the "
+        f"floor is `confused`'s {CONFUSED_AT_60_15_YAW_DEG} deg and anything "
+        f"above it is an emotion still aiming the head during a reply")
+    assert worst_off < BEFORE_TABLE_WORST_DEG / 10.0, (
+        f"{worst_off:.2f} against the before table's "
+        f"{BEFORE_TABLE_WORST_DEG} -- 164's whole point is an order of "
+        f"magnitude here, not a trim")
+
+
+def test_the_no_reply_sweep_still_reproduces_the_before_table() -> None:
+    """THE CONTROL, in the same call shape as the arm above.
+
+    `test_the_before_table_is_reproduced_row_for_row` already asserts the rows
+    through `_track`'s default; this asserts them through `_sweep(facing=True)`,
+    so the arm and the control differ ONLY in the flag. Without it, a `_sweep`
+    that quietly passed `facing=False` both times would show a collapse and a
+    reproduction that were the same reading twice.
+    """
+    worst_on, on = _sweep(facing=True)
+    assert worst_on == pytest.approx(BEFORE_TABLE_WORST_DEG, abs=0.5), worst_on
+    assert on[("curious", 60.0, 15.0)][0] == pytest.approx(
+        CURIOUS_AT_60_15_YAW_DEG, abs=0.5)
+    assert on[("happy", 60.0, 15.0)][1] == pytest.approx(
+        HAPPY_AT_60_15_PITCH_DEG, abs=0.5)
+    assert on[("focused", 60.0, 15.0)][1] == pytest.approx(
+        FOCUSED_AT_60_15_PITCH_DEG, abs=0.5)
+    assert on[("angry", 60.0, 15.0)][0] == pytest.approx(
+        ANGRY_AT_60_15_YAW_DEG, abs=0.5)
+    assert on[("thinking", 60.0, 15.0)][0] == pytest.approx(
+        THINKING_AT_60_15_YAW_DEG, abs=0.5)
+    #: The two sweeps disagree by 18x at the worst row, which is the finding.
+    worst_off, _ = _sweep(facing=False)
+    assert worst_on / worst_off > 15.0, (
+        f"the two sweeps differ by only {worst_on / worst_off:.1f}x "
+        f"({worst_on:.2f} against {worst_off:.2f})")

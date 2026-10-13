@@ -122,6 +122,21 @@ ARMS: dict[str, dict[str, object]] = {
         "symptom": ("the INSTEAD route's lower-rung act drops it, so a reply "
                     "that answers with a smaller act still moves the head"),
     },
+    "body_skip": {
+        "path": "body/src/body/motion/voices.py",
+        #: 0.8.10's body half: the ONE place the withheld channels are chosen.
+        "old": """                skip_channels=(
+                    FACING_CHANNELS if name in self.state.no_facing else ()
+                ),""",
+        "new": """                skip_channels=(),  # REVERSE-APPLIED: pre-0.8.10""",
+        "tests": [
+            "tests/body/motion/test_emotion_full_range.py::test_a_reply_collapses_every_row_onto_the_no_rules_row",
+            "tests/body/motion/test_act_facing_off.py::test_facing_off_contributes_zero_facing_pull",
+        ],
+        "symptom": ("the body takes the flag and withholds nothing, so the "
+                    "sweep's OFF rows read the full table again (55.04 deg "
+                    "worst) with the brain sending facing:false"),
+    },
     #: ---------------------------------------------------------- task 152
     "heartbeat": {
         "path": "perception/src/perception/gaze.py",

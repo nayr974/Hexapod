@@ -281,3 +281,78 @@ measurement is now in the record for whoever takes it.
 * **Nothing waits on Ryan.** Both wirings change head behaviour and his next
   window confirms the change; his standing word is that downtime and his own
   interactions are never to be waited on.
+
+---
+
+## 7. The offline sweep: 55.04 deg becomes 3.04, and every spec lands on the same row
+
+The magnitude arm the planning session ruled at 21:0xZ, run after this task's
+own receipt had closed, so it is **its own commit** as the ruling allowed.
+Raw table: `bench/164/facing-sweep.txt`.
+
+By `body/src/body/__init__.py:32-38`'s own method and not a new one — the real
+integrator at **47 Hz**, head **seeded ON the face**, worst `|head - face|` over
+**6 s** (282 ticks), **11 specs x 3 bearings = 33 rows**, bearings
+`(0,0) / (40,10) / (60,15)` — with the only difference between the two runs
+being the flag:
+
+| spec at 60/15 | ON yaw | ON pitch | OFF yaw | OFF pitch |
+|---|---|---|---|---|
+| affectionate | 3.04 | 14.87 | **3.04** | **0.76** |
+| angry | 30.14 | 5.23 | **3.04** | **0.76** |
+| confused | 3.04 | 0.76 | **3.04** | **0.76** |
+| curious | **55.04** | 9.78 | **3.04** | **0.76** |
+| excited | 3.04 | 9.61 | **3.04** | **0.76** |
+| focused | 3.04 | 30.95 | **3.04** | **0.76** |
+| happy | 3.04 | 31.60 | **3.04** | **0.76** |
+| sad | 3.04 | 1.45 | **3.04** | **0.76** |
+| sleepy | 3.04 | 4.09 | **3.04** | **0.76** |
+| surprised | 3.04 | 18.01 | **3.04** | **0.76** |
+| thinking | 24.57 | 2.08 | **3.04** | **0.76** |
+
+**Worst over the enumeration: 55.04 deg -> 3.04 deg, a factor of 18.1.**
+
+**AND THE RESULT IS SHARPER THAN "NEAR ZERO", WHICH IS WHAT THE BRIEF ASKED
+FOR.** Every one of the eleven specs lands on the `confused` row **to four
+digits**. `confused` carries no motion rules at all, so its 3.04 / 0.76 IS the
+floor with every emotion variable removed — `EMOTION_SUPPRESSION` 0.5 halving
+the tracker to 0.75 against the channel's own `rest_weight` 0.1, which at a
+60 deg bearing leaves exactly that. Under `facing: false` the emotion
+contributes nothing to the two facing channels, so what remains cannot depend
+on which spec fired, and measured, it does not.
+
+That is a stronger claim than a small number would have been: **near zero is
+also what a REDUCED pull looks like**, and a reduced pull is precisely what
+0.8.9's 3.00 deg bound was and what flattened the eleven animations Ryan asked
+to have back. "Every spec lands on the no-rules row" says the channel is given
+up rather than rationed, by showing the spec no longer makes any difference to
+it. The pin asserts it that way (`rel=1e-3` against the `confused` row) and not
+against a threshold.
+
+**The control is in the same call shape as the arm**, which is the half that
+makes the pair a measurement: `test_the_no_reply_sweep_still_reproduces_the_before_table`
+runs `_sweep(facing=True)` and reproduces the header's table row for row
+(curious 55.04, happy pitch 31.60, focused pitch 30.95, angry 30.14, thinking
+24.57), so the two runs differ only in the flag. Without it, a `_sweep` that
+quietly passed `facing=False` both times would show a collapse and a
+reproduction that were the same reading twice.
+
+**Red on the pre-fix body**, as a fourth reverse-apply arm (`body_skip` in
+`bench/152/reverse_apply.py`): `voices.py:134-136`'s
+`FACING_CHANNELS if name in self.state.no_facing else ()` reduced to `()` —
+the body taking the flag and withholding nothing — reds both this arm and
+gx10-1's own `test_facing_off_contributes_zero_facing_pull`, with the defect's
+own words: *"affectionate at 60/15 held 14.8687 deg of pitch against
+`confused`'s 0.7595"*. Restored, bytes matching the snapshot, `git diff` clean.
+
+**THE HARNESS IS GX10-1'S AND STAYS ONE COPY.** `_track` and the before-table
+live in `tests/body/motion/test_emotion_full_range.py` (156(a)); 164 added one
+additive keyword (`facing`, default True, so every pre-existing call measures
+what it measured) threaded into `state.bump`. A second sweep in my own file
+would have been the two-spellings fault with the table as its subject.
+
+**What this arm is NOT.** It is not a reading of the robot, and it does not
+make 55.04 comparable to a live peak — that is §6's correction and it stands.
+It is the offline sweep re-run by its own method with one variable changed,
+which is the only comparison the 55.04 figure can take part in.
+
