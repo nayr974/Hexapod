@@ -576,6 +576,24 @@ reported — so the instrument is known to have teeth on that invocation form.
    2026-10-13 against my own change — it read `2 passed, 1 skipped, 8329
    deselected` as the whole run for a minute, because the last summary of a
    multi-invocation gate is structurally the least representative one.
+
+   **CORRECTED 2026-10-13 20:0xZ (gx10-1's read, driven against six real
+   summary strings).** The predicate above is wrong as I wrote it: the grep does
+   NOT require the word "passed" — two of its three alternatives accept
+   `failed` as well, so `1 failed, 3 skipped` matches. The true statement is
+   **"neither *passed* nor *failed*"**, and the mechanism is wider than the word
+   I named: `3 skipped, 8312 deselected … in 1.03s` gives 0 matches (my measured
+   case, which stands) and so does **`no tests ran in 0.5s`**, which is the more
+   dangerous shape because an EMPTY SELECTOR reaches it — a gate that selected
+   nothing looks identical to a gate whose summary the grep cannot parse. The
+   consequence in this item is unchanged: the replay arm's verdict has never
+   reached a receipt on this box. Also from the same read: **`tail -4` is
+   already AT its boundary** — 161's receipt printed exactly four summaries for
+   `test-orders`, so `make test-orders ORDERS=4` (documented at
+   `Makefile:115`) silently drops one. gx10-1's 162 replaces the shape test with
+   a COUNT (`summaries matched=<m> expected=<e>`) and deliberately does not void
+   on a mismatch: a reading fault in our own instrument is not evidence about
+   the tree.
    **NOT CHANGED HERE:** widening the pattern alters the receipt's printed shape
    on both boxes, which is not this brief's, and it belongs beside §9.1 as its
    own item. My own `GATE test-overlay` line is `tail -2` over a SINGLE

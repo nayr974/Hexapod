@@ -1183,6 +1183,18 @@ other worker's box; a brief names the box it is for.
   STATE constant, and loom.py:287 writes `mind.reverie` for it every
   night); a writer is found by following the calls, never by grepping one
   file for a constant (task 112 C.6, gx10-2).
+  AND THE WRITER'S FILE IS NOT THE WRITER'S ROW: a module that writes two row
+  types and forwards a parameter to a third writer answers a file-level grep in
+  its own favour. On 2026-10-13 results 158 named the held queue's first
+  evidence as "an `l4` row carrying a non-empty `agenda_id`", inside a sentence
+  calling itself "a query and not an absence of errors"; `l4._record`'s payload
+  carries fifteen keys and `agenda_id` is not one of them (0 of 4,407 rows,
+  against a 1,932-of-1,932 control on `social.submit`), while `grep -n
+  agenda_id l4.py` returns two hits -- `words()`'s own parameter and its
+  forwarding to `submit_mod.submit`, which is why submit carries the key on
+  every row and `l4` on none (gx10-1 found it, gx10-2 confirmed it at the
+  writer). The discriminator is WHICH PAYLOAD DICT the name appears in, and a
+  file-level grep is one step short of the rule it looks like it is obeying.
   And a fixture is chosen where the OLD reader and the NEW one disagree,
   never where they agree: on 2026-09-26 three fixtures in one session
   (a reset across a date, a pure speech_end row, an affect test seeding
@@ -2333,7 +2345,16 @@ other worker's box; a brief names the box it is for.
   lint` is green on an empty markdown file. A record edit reads, closes,
   modifies, writes in a separate `with`, and asserts the file's CONTENTS
   after (the anchor present, the length grown); the planning session's `rw`
-  helper has the same shape and gains the same post-assert. The fifth of one
+  helper has the same shape and gains the same post-assert. AND A POST-CONDITION NAMES THE
+  STATE IT COMPARES TO, never the state it expects the world to be in: the
+  reverse-apply harness asserted `git diff --quiet` on its path after restoring,
+  which equalled "restored" only because task 152's three files were committed;
+  run on task 164's three, which were uncommitted work, all three arms reported
+  "THE FILE DID NOT COME BACK CLEAN" on a tree that was perfectly restored
+  (gx10-2, 2026-10-13). It now asserts the bytes equal the snapshot AND that
+  `git diff` on that path is byte-identical to what it was BEFORE the arm,
+  printing which it saw, so a reader can tell a clean baseline from a dirty
+  one instead of inferring it. The fifth of one
   family in a night (a `tail -3`, a `tail -8`, a key whitelist, an unfiltered
   session, a write that reported success from finishing): an instrument that
   cannot tell you it is incomplete, repaired each time by asserting on the
@@ -2572,7 +2593,19 @@ other worker's box; a brief names the box it is for.
   two of them the planning session's and relayed unchecked (gx10-1, its own
   census of its brief). A citation in a brief is read in the hour it is
   written, or it carries "verify this"; and a ruling is checked against the
-  file it names before it is relayed, like the claim it is.
+  file it names before it is relayed, like the claim it is. AND A BRIEF'S SUBJECT
+  CAN BE REVERTED UNDER IT, not only its line numbers: brief 152's stage 2 asked
+  that "the commanded head goal stays within 3 deg of the face (body 0.8.9's
+  bound)" and body 0.8.10 had deleted that bound ENTIRELY on Ryan's word the day
+  before the brief's own amendment -- the bound, `motion/gazefirst.py` and the
+  suppression all gone, worst facing error back at 55.04 deg by design (gx10-2,
+  2026-10-13). A stage asserting 3 deg would have failed on the live robot for
+  the correct reason, and one asserting 55 would have asserted the lurch. So a
+  premise's own VERSION is read where it lives (the package header, the
+  CHANGE-LOG, `__version__`) in the hour the work starts, not only the citations
+  it is built from: a brief is a claim about a live system and the system
+  changes under it, which is the results-file rule pointed at the input instead
+  of the output.
 - A `file:line` FROM AN AGENT'S REPORT IS READ BEFORE IT BECOMES AN
   INSTRUCTION: on 2026-10-02 a brief told an agent to "fix
   check_live.py:375's `--max-num-seqs == 8`", and :375 is the mutation half

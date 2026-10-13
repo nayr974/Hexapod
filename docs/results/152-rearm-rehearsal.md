@@ -374,3 +374,129 @@ section reds.
 * The **DoA sign** stays Ryan's physical step (146 item 5).
 * The re-arm itself is gx10-1's, in Ryan's window, running §5's script as its
   step line.
+
+---
+
+## 9. The receipt, and three readings taken with it
+
+**GREEN, five gates, on the tree that carries this file's work.**
+
+```
+RECEIPT start 2026-10-13T18:57:52Z   HEAD b1a2f229  TREE 61ebe67181
+dirty-lines-before 0 / dirty-lines-after 0
+GATE lint          exit 0   18:57:52Z -> 18:57:55Z
+GATE test          exit 0   18:57:55Z -> 19:05:38Z   8374 passed, 24 skipped, 1 xfailed
+GATE test-overlay  exit 0   19:05:39Z -> 19:06:05Z   34 passed in 26.26s
+GATE test-orders   exit 0   19:06:06Z -> 19:29:18Z   3 x 8374 (461.73 / 461.51 / 462.22 s)
+GATE test-clock    exit 0   19:29:18Z -> 19:52:26Z   +30 / +180 / +400: "the 5 known
+                                                     artefacts and nothing else"
+RECEIPT end 2026-10-13T19:52:26Z sum-of-exits 0 over 5 gates
+```
+
+Read against its own log, not from the verdict line alone: `test-clock`'s three
+offsets each carry their own `--check` verdict (the right instrument for that
+gate, whose expected state is five failures and not zero), the collection census
+printed `34 test(s) uncollected, 17 collected, of 300 test_*.py scanned` with
+the interpreter named, and `test-overlay` then ran those 34. The census brackets
+read `foreign=0 matched=0 own-cgroup=0 ps-lines=490/491` at all eleven readings.
+NVRM: 0 in window with 2 kernel lines as the window's own denominator and
+**1515 since boot** by the same `--since` mechanism as the non-zero control, so
+the zero is a reading rather than a broken bound.
+
+### 9.1 The total reconciled by name, two independent ways
+
+8,374 = **8,334** (results 160's receipt at `ede416e5`) + **34** (this task:
+`test_rearm_sequence.py` 23 and `test_rearm_read.py` 11, each measured with
+`--collect-only`) + **6** (gx10-1's four incoming test files). The 6 is derived
+by subtraction, so it is corroborated by a second route: `git diff ede416e5
+5babf045` over those four files adds 8 and removes 2 `def test_` lines with no
+`parametrize` change, which is +6 exactly.
+
+### 9.2 The four `.pth` files did not move across a full receipt in the live tree
+
+gx10-1 handed over a hazard at 19:1xZ: `push_gate.sh:156` and `:173` run a bare
+`make lint` with neither `UV_PROJECT_ENVIRONMENT` nor `UV_NO_SYNC`, which on its
+box built a 249 MB venv inside a worktree. On gx10-2 the same missing guard has
+the opposite polarity — `.venv` here IS the live venv, so uv takes the checkout
+as the project and syncs it. Measured:
+
+```
+9c46656d1ec4d330  _editable_impl_body.pth        2026-10-13T03:08:02Z
+57854fbf2b5a81c3  _editable_impl_brain.pth       2026-09-07T10:07:10Z
+1fd49e74d272c456  _editable_impl_mind.pth        2026-09-07T10:07:10Z
+c5ba5ae4f4718076  _editable_impl_perception.pth  2026-09-12T22:16:33Z
+```
+
+All four name `/home/ryan/repos/Hexapod/<pkg>/src`, nothing is repointed, and
+the four shas are **identical before and after this receipt** — so the gates'
+own `uv run`s did not rewrite them either. The one that ever moved dates itself
+to its cause: `body/pyproject.toml`'s 0.8.10 bump is `a5aef1ed` at
+2026-10-13T03:05:27Z and that file's mtime is 03:08:02Z, 2 m 35 s later. **So
+the guard's absence is invisible here until a member's metadata changes**, which
+is the worst possible timing, because a version bump IS a publish: the one push
+where a silently rewritten `.pth` would matter most is the one push that
+rewrites it. gx10-1 took this as 162's item-5 arm ("the four shas are unchanged
+across the push", which catches both boxes' polarities with one instrument).
+What this cannot establish, since no prior sha was recorded on this box: "never
+moved" rests on mtimes, and an absence check cannot tell "never rewritten" from
+"rewritten identically". The four above are now the baseline that was missing.
+
+### 9.3 The window's cost: gx10-2 has no instrument for it
+
+CLAUDE.md requires every window to report its cost as Ryan's `role='user'` turns
+AND the engine-side ERROR runs in the same bound, on the OUTAGE bound. **This box
+cannot compute it**: `runs` and `turns` are the brain's store on gx10-1 and
+nothing here touches it. And there was no outage to bound — five CPU gates, no
+engine stopped, no unit installed, the speech units untouched, load `0.55` on 20
+cores with `/proc/pressure/cpu` some avg10 `0.01` while Ryan was in the room and
+talking (read at 19:2xZ, in the same call as the sentence). So the honest line is
+that the cost is **unmeasurable from here and structurally zero**, not a zero I
+measured. gx10-1 recorded the same shape from the other side for its own window:
+0 of his turns AND 6 `TierUnavailable` runs, all six the robot's own, pairing
+1:1 with six `social` turns against a 47-run control — and read without the
+turns' `source`, those six are indistinguishable from the 06:55Z window that
+really did cost him eight turns.
+
+---
+
+## 10. Corrections to this file, taken after it was written
+
+1. **§6's knob set is already the running set**, confirmed from the live process
+   rather than from `app.py` on both sides: gx10-1 read `BRAIN_SOCIAL_MOMENT=1`,
+   `BRAIN_GAZE_POLICY=0`, `BRAIN_SOCIAL_ANSWER=1` off the brain's CHILD (the pid
+   holding 3 fds on the store, not the `uv run` wrapper), child up since
+   16:09:27 local. My driven reading and its live reading agree, so that row of
+   the table needs no re-arm at all.
+2. **AND THAT READING FOUND A FIDELITY GAP IN MY OWN RIG.** `app.py:2438-2441`
+   builds the `Answerer` only `if cfg.social_answer`, inside the
+   `if cfg.social_moment:` block; this rig built it under the moment knob alone
+   while its docstring claimed `app.py`'s construction "line for line". Every
+   assertion in this file is true of the live configuration (ANSWER=1, which is
+   what gx10-1 measured), so nothing above is wrong — the gap was that the rig
+   could not express the combination `app.py`'s own comment calls meaningful, "a
+   moment that holds openness and focus and initiates, without answering".
+   Fixed with task 164's commit: a third knob through the same parser, defaulting
+   to the moment's value so no existing call site changes, and
+   `test_THE_ANSWERER_SITS_UNDER_ITS_OWN_KNOB_AS_APP_PY_HAS_IT` driving both
+   ways.
+3. **§1.2's finding is the FOURTH of its family**, not a new shape (gx10-1's
+   framing, and the right one): `Gate.decide` with no production caller,
+   `MomentTask` never constructed, `box_census.sh` with no caller for ten days,
+   and now `facing: false` with no caller. It is briefed as **task 164** and is
+   wired in that commit; the publishing restart and the after-read against
+   48.70 deg are gx10-1's.
+4. **The census in §9's brackets has a sharper limit than "the children have
+   exited"** (gx10-1's own correction of its own wording): `own` increments
+   INSIDE the `matched` loop (`four_gates.sh:220-222`) and `matched` read 0 at
+   every call site, so **two of the three denominators are structurally zero**
+   wherever the census is called, and the classifier ran over an empty candidate
+   set. `own-cgroup` reads 1 only nested inside the harness's own pytest.
+   `ps-lines` is the only live denominator, which is why it is the one quoted.
+5. **A second "nobody here" exists and is NOT near this file's readings**
+   (gx10-1, 2026-10-13): in a 46 s episode the roster held the `id:` key at
+   `status=known` and the scene row's `who` at rung `id:`, while `n_present`,
+   `people`, `names` and `identity_states` read empty for 38 of the 46 s — the
+   `in_view` detection-gap path (`age_s <= 4.0`), not a key demotion. Every
+   stage here reads `scene.people`, the ARRAY, which held the person throughout,
+   so no reading in this file is affected; what that episode reaches is the
+   brain's context block, which 159 scopes out explicitly.

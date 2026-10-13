@@ -708,6 +708,37 @@ figure here is comparable to gx10-1's without both skip sets beside it.
   WAIT for an opening before it can be read at all — so its first evidence is an
   `l4` row carrying a non-empty `agenda_id` on a want that was held, which is a
   query and not an absence of errors.
+  **CORRECTED 2026-10-13 19:4xZ: THAT QUERY CANNOT PRODUCE ITS OWN EVIDENCE, AND
+  THE SENTENCE CLAIMING TO BE A QUERY IS WHERE THE FAULT SAT.** `agenda_id` has
+  no writer on that row type: `l4._record`'s payload (`l4.py:574+`) carries
+  fifteen keys — `event, ts, job, admitted, reason, cap, used, kind, rung,
+  note_chars, call_ms, tier, run_id, opening, who` — and `agenda_id` is not one
+  of them. Read from the WRITER'S SOURCE, which is the rule's own order; gx10-1's
+  census agrees from the other side, 0 of 4,407 `social.l4` rows against a
+  **1,932-of-1,932 control** on `social.submit`. So the drain-at-an-opening half
+  is **UNREADABLE with today's rows** — neither confirmed nor refuted — while the
+  mechanism itself demonstrably runs (depth 0 at the read with 79 holds in the
+  hour). What would make it readable: an `l4` row carrying the held row's
+  `agenda_ref`, or a submit row that records that the candidate waited.
+  **AND THE GREP THAT LOOKS LIKE A CHECK AGREES WITH THE WRONG ANSWER:**
+  `grep -n agenda_id brain/src/brain/social/l4.py` returns two hits, `:496` and
+  `:522`, which are `words()`'s own parameter and its forwarding to
+  `submit_mod.submit` — the SUBMIT path, not this row's payload. Those two lines
+  are exactly why submit carries the key on every row and `l4` on none. So "read
+  the writer's source" needs one more step than reading the writer's FILE: the
+  discriminator is **which payload dict the name appears in**, and a module that
+  writes two row types and forwards a parameter to a third writer answers a
+  file-level grep in its own favour.
+- **`held` NAMES TWO QUANTITIES ON TWO SURFACES** (gx10-1, 2026-10-13): the
+  initiate ledger row's cumulative process-lifetime count (378 on its box)
+  against the state row's depth array (0), so a reader takes 378 as a 378-deep
+  queue against a cap of 5. Qualified here rather than renamed, because the row
+  is written and a rename is a migration; a reader of either number needs the
+  other beside it.
+- **D3 HAS NO CLIENT ON gx10-1**: all 9 `social.decision` rows there read
+  `consumed: 0, fallback_reason: not_configured`, so it has never held or
+  dropped anything on that box. The knobs are §10's, and they are Ryan's to
+  place.
 - **The candidate-carrying change is new on the live act path.** It is one key on
   a dict and row-safe by construction, and it has never run on a box. The first
   process to construct a `MomentTask` with `BRAIN_SOCIAL_MOMENT=1` is the first
