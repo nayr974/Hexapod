@@ -722,6 +722,21 @@ class Moment:
         #: means unkeyed or nothing pushed yet; the two are told apart by
         #: `_policy_kind` beside it, which is why both are published.
         self._policy_who: str | None = None
+        #: **THE QUANTITY EVERY GAZE DECISION READS, AND UNTIL NOW THE ONE
+        #: NOTHING COULD SEE.** `tick` calls `best_focus(present)` and hands the
+        #: pair to `openness_for` and `render`; neither the level nor the person
+        #: was stored, written to `moment_row`, or published, so RYAN-DECISIONS
+        #: 59 cost gx10-1 a sampler, a source read and an INFERENCE to reach a
+        #: number that was in a local variable the whole time.
+        #:
+        #: **`_best_who` IS None FOR THE OPPOSITE REASON `_policy_who` IS.**
+        #: There, `None` would mean "match everything" on a pushed policy, so an
+        #: unreadable key renders `POLICY_WHO_UNREADABLE` instead. Here `None` is
+        #: a REAL reading -- `best_focus` returns `(None, 0.0)` from an empty
+        #: roster -- and it is the exact reading 59 is about. Two conventions in
+        #: one dict is a trap, so the difference is stated rather than inferred.
+        self._best_who: str | None = None
+        self._best_f: float = 0.0
         #: who -> the monotonic instant the withdrawal expires
         self._withdrawn: dict[str, float] = {}
         self._episodes: dict[str, Any] = {}
@@ -1149,6 +1164,12 @@ class Moment:
         now = self._clock()
         factor = self.rest_factor()
         who, best = self.best_focus(present, now)
+        #: STASHED HERE AND NOT AT THE PUSH. `_policy_who` is set inside the
+        #: `set_policy` branch, which only ticks that reach a push ever enter --
+        #: and the ticks 59 is about are exactly the ones that DO NOT, falling
+        #: through both Follow arms to Explore. A reading taken only on the
+        #: ticks that succeeded cannot show the ticks that did not.
+        self._best_who, self._best_f = who, best
         resting = factor <= 0.0
         withdrawn_who = next((p for p in present if self.withdrawn_from(p)), None)
         openness = openness_for(
@@ -1366,6 +1387,9 @@ class Moment:
         #: keys" rule), and inventing one here would publish a key nothing
         #: pushed. A reload reports no key until the next tick pushes one.
         self._policy_who = None
+        #: Same rule, same reason: the moment row carries no focus level, so a
+        #: reload that published one would publish a level no tick computed.
+        self._best_who, self._best_f = None, 0.0
         self._last_row = payload
         return True
 
@@ -1382,6 +1406,20 @@ class Moment:
                 #: is the boot policy passing everything, which is armed and
                 #: testing nothing.
                 "policy_who": self._policy_who, "loaded": self.loaded,
+                #: Published together because neither is a reading alone: a
+                #: `best_f` of 0.9985 beside `policy explore` is the 59 shape,
+                #: and `best_who` None beside a non-empty `focus` map below is
+                #: what says the ROSTER was empty rather than the levels.
+                #:
+                #: **ONLY INTERPRETABLE BESIDE THE SCENE'S AGE.** `Scene.tick`
+                #: writes on change only and `compute()` returns None when there
+                #: is no `room_now` to read, so the roster `tick` reads can be
+                #: STALE rather than wrong -- and these two keys cannot tell a
+                #: genuine dropout from a frozen scene. gx10-1's sampler carries
+                #: `scene_age_s` and `scene_write_age_s` as two separate clocks
+                #: for that (never one falling back to the other: a real age of
+                #: 0.0 is falsy and an `or` would read the wrong clock).
+                "best_who": self._best_who, "best_f": round(self._best_f, 4),
                 "focus": {who: round(self.focus_of(who), 4) for who in self._focus},
                 "withdrawn": sorted(self._withdrawn),
                 "rest_factor": round(self.rest_factor(), 4),

@@ -612,6 +612,77 @@ def test_a_RELOAD_publishes_no_key_rather_than_inventing_one(store):
         f"a reload published policy_who={got['policy_who']!r}, which no push produced")
 
 
+def test_best_f_AND_best_who_ARE_PUBLISHED_AND_THE_EMPTY_ROSTER_IS_READABLE(store):
+    """**THE NUMBER EVERY GAZE DECISION READS, WHICH NO INSTRUMENT COULD SEE.**
+
+    `tick` calls `best_focus(present)` and hands the pair to `openness_for` and
+    `render`. Until this commit neither value was stored, written to
+    `moment_row` or published anywhere, so RYAN-DECISIONS 59 -- "the head stops
+    following him with his face on the wire" -- cost gx10-1 a sampler, a source
+    read and an INFERENCE to reach a quantity that was a local variable.
+
+    The reading this test pins is the 59 SHAPE itself: an empty roster beside a
+    persisted focus that is still high. `best_who` None with `focus['id:Ryan']`
+    above the follow edge says the ROSTER was empty, not that the levels
+    decayed -- which is precisely the discrimination the inference had to make
+    without data.
+    """
+    now = [1000.0]
+    relay = _Relay()
+    m = make(store, clock=lambda: now[0], relay=relay)
+
+    #: Published before any tick, so a reader never has to tell "no value yet"
+    #: from "key absent". Asserted by membership, not by truthiness: 0.0 is the
+    #: real floor and `in` is the only check a falsy value survives.
+    got = m.describe()
+    assert "best_who" in got and "best_f" in got
+    assert got["best_who"] is None and got["best_f"] == 0.0
+
+    #: An engaged person: the pair names him and carries his level.
+    _scene_row(store, who="id:Ryan", attentive=True)
+    m.note("id:Ryan", rows.FOCUS_RAISED_ADDRESSED)
+    m.tick(present=["id:Ryan"])
+    got = m.describe()
+    assert got["best_who"] == "id:Ryan"
+    assert got["best_f"] == pytest.approx(got["focus"]["id:Ryan"], abs=1e-4)
+    assert got["best_f"] >= rows.FOCUS_FOLLOW_F, got["best_f"]
+    assert got["policy"] == "follow"
+
+    #: **THE 59 ROW.** The roster drops him; his persisted focus does not move.
+    #: `best_who` None and `best_f` 0.0 BESIDE a focus map still above the
+    #: follow edge is the whole reading, and it is only a reading because both
+    #: halves are published: either alone is a decay or a dropout indifferently.
+    now[0] += 1.0
+    _scene_row(store, who="id:Ryan", attentive=False)
+    m.tick(present=[])
+    got = m.describe()
+    assert got["best_who"] is None, "an empty roster must say so, not go absent"
+    assert got["best_f"] == 0.0
+    assert got["focus"]["id:Ryan"] >= rows.FOCUS_FOLLOW_F, (
+        "the fixture must hold his level up, or this pins nothing")
+    assert got["policy"] == "explore"
+
+
+def test_A_RELOAD_PUBLISHES_NO_best_f_THAT_NO_TICK_COMPUTED(store):
+    """Same rule as `policy_who`'s, one key over: the moment row carries no
+    focus LEVEL, so a reloaded moment that published one would be publishing a
+    measurement this process never made -- the stale-stamp fault in a new place.
+    """
+    now = [1000.0]
+    first = make(store, clock=lambda: now[0], relay=_Relay())
+    _scene_row(store, who="id:Ryan", attentive=True)
+    first.note("id:Ryan", rows.FOCUS_RAISED_ADDRESSED)
+    first.tick(present=["id:Ryan"])
+    assert first.describe()["best_who"] == "id:Ryan", "precondition"
+
+    second = make(store, clock=lambda: now[0], relay=_Relay())
+    assert second._load() is True, "the row this test depends on was not written"
+    got = second.describe()
+    assert got["best_who"] is None, (
+        f"a reload published best_who={got['best_who']!r}, which no tick computed")
+    assert got["best_f"] == 0.0
+
+
 # ---------- task 156 (b): a conversation forbids the act's facing channel
 
 
