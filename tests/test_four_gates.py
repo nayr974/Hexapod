@@ -424,3 +424,167 @@ def test_THE_READING_MODES_WRITE_NOTHING():
     after = subprocess.run(["git", "status", "--porcelain"], cwd=REPO,
                            capture_output=True, text=True).stdout
     assert before == after
+
+
+# ------------------------------------------------- TASK 160 A.2: the fifth step
+#
+# **WHY THESE ARMS EXIST.** The receipt's `test` gate reports what pytest
+# COLLECTED, and a module-level `pytest.importorskip` raises during collection,
+# so 34 tests in `tests/rules/test_perception_sev.py` were outside every total
+# either box has quoted and the summary line could not have said so. The gate now
+# prints the census from the TREE and then runs the overlay that collects them.
+
+
+def test_THE_TEST_GATE_PRINTS_WHAT_IT_DID_NOT_COLLECT(tmp_path):
+    """The census line, with its denominator and its interpreter.
+
+    Asserted against the tool's own reading in the same call rather than
+    against a literal 34, because the number is a fact about this box's venv
+    and a literal here would rot the day cv2 arrives in it -- the
+    `test_console_api.py` 503 fault.
+    """
+    import sys
+    sys.path.insert(0, str(REPO / "tools"))
+    import module_level_skips as mls
+
+    env = _stub_make(tmp_path)
+    out = tmp_path / "census"
+    got = subprocess.run(["bash", str(SCRIPT), str(out)], capture_output=True,
+                         text=True, cwd=REPO, env=env)
+    assert got.returncode == 0, got.stderr
+    text = (out / "receipt.txt").read_text()
+    rows = mls.census(REPO / "tests")
+    uncollected = sum(n for _, _, _, n, ok in rows if not ok)
+    assert f"{uncollected} test(s) uncollected" in text, text
+    assert "test_*.py scanned" in text, text
+    #: The line sits under the `test` gate and BEFORE the overlay's, because its
+    #: subject is what that gate missed.
+    assert text.index("module-skips") > text.index("GATE test exit")
+    assert text.index("module-skips") < text.index("GATE test-overlay exit")
+
+
+def test_THE_CENSUS_LINE_READS_NONE_ON_A_TREE_WITH_NO_SUCH_FILE(tmp_path):
+    """**THE DIRECTION A CENSUS IS NEVER DRIVEN IN.**
+
+    An instrument shown only trees that contain its subject has never had its
+    zero read, and a tool pointed at nothing prints the same clean nothing as
+    one that found nothing (CLAUDE.md, the eighth blind instrument of
+    2026-10-03). `MODULE_SKIP_ROOT` is the handle; the real `tests/` is the
+    default, which is the pipeline-default rule.
+    """
+    empty = tmp_path / "notests"
+    empty.mkdir()
+    (empty / "test_plain.py").write_text("def test_a():" + NL + "    pass" + NL)
+    env = {**_stub_make(tmp_path), "MODULE_SKIP_ROOT": str(empty)}
+    out = tmp_path / "none"
+    got = subprocess.run(["bash", str(SCRIPT), str(out)], capture_output=True,
+                         text=True, cwd=REPO, env=env)
+    assert got.returncode == 0, got.stderr
+    text = (out / "receipt.txt").read_text()
+    assert "0 of 0 declared file(s) stop collection here" in text, text
+    assert "of 1 test_*.py scanned" in text, text
+
+
+def test_THE_OVERLAY_IS_A_FIFTH_GATE_AND_ITS_RED_REDS_THE_RECEIPT(tmp_path):
+    """A step whose exit does not reach `$rcs` is a step nothing chains on.
+
+    The whole point of the 2026-10-12 exit fix is that a red cannot leave the
+    script at 0; a fifth invocation added outside the sum would have reopened
+    exactly that hole for the one gate that had never been in a receipt.
+    """
+    env = _stub_make(tmp_path, red_gate="test-overlay")
+    out = tmp_path / "red-overlay"
+    got = subprocess.run(["bash", str(SCRIPT), str(out)], capture_output=True,
+                         text=True, cwd=REPO, env=env)
+    assert got.returncode != 0, (
+        "a red overlay step exited 0 -- the fifth gate is outside the sum:"
+        + NL + got.stdout + got.stderr)
+    text = (out / "receipt.txt").read_text()
+    assert "GATE test-overlay exit 2" in text, text
+    assert "sum-of-exits 2" in text, text
+    assert (out / "test-overlay.log").is_file(), "the overlay needs its own log"
+
+
+def test_THE_OVERLAY_STAYS_OUT_OF_make_test_SO_THE_BARE_MODE_STAYS_BARE():
+    """results 106:1576-1590 is the reason, and it is a measured one.
+
+    An overlay applied wider than the tool that needs it hides exactly the
+    tests that must not use it: that run put cv2 on both sides of a whole-tree
+    diff, so the comparison agreed with itself about the wrong environment and
+    two tests were green in a worktree and red in the live tree. So `make test`
+    must NOT gain the overlay; the receipt takes both modes instead.
+    """
+    makefile = (REPO / "Makefile").read_text()
+    recipe = makefile.split(NL + "test:", 1)[1].split(NL + NL, 1)[0]
+    assert "test-overlay" not in recipe.replace("`make test-overlay`", ""), (
+        "`make test` must stay the bare-venv mode (the Makefile's own comment "
+        "at :43-50 and results 106:1576-1590)")
+    #: And the receipt DOES take it, which is the other half of the same rule.
+    assert 'make test-overlay >"$DIR/test-overlay.log"' in SCRIPT.read_text()
+
+
+# ------------------- TASK 160 addendum: the verdict line names every gate
+#
+# Ruled by the planning session 2026-10-13 on gx10-1's finding: `sum-of-exits 0`
+# became a FIVE-term sum here and stayed a four-term sum there, two quantities
+# under one name that a cross-box reader would have read as one series. The line
+# now states the term count and each gate's exit by name.
+
+
+def test_THE_VERDICT_LINE_NAMES_EVERY_GATE_AND_STATES_HOW_MANY(tmp_path):
+    """The count is what makes the sum readable across the boxes.
+
+    `over 5 gates` is the term count the other box can compare against its own
+    before it compares the sums -- the same discipline as reading a receipt's
+    skip set before comparing its totals.
+    """
+    env = _stub_make(tmp_path)
+    out = tmp_path / "named"
+    got = subprocess.run(["bash", str(SCRIPT), str(out)], capture_output=True,
+                         text=True, cwd=REPO, env=env)
+    assert got.returncode == 0, got.stderr
+    line = [ln for ln in (out / "receipt.txt").read_text().splitlines()
+            if ln.startswith("RECEIPT end")]
+    assert len(line) == 1, line
+    assert "sum-of-exits 0 over 5 gates:" in line[0], line[0]
+    for gate in ("lint", "test", "test-overlay", "test-orders", "test-clock"):
+        assert f" {gate} 0" in line[0], (gate, line[0])
+
+
+@pytest.mark.parametrize("red_gate", ["lint", "test", "test-orders", "test-clock",
+                                      "test-overlay"])
+def test_THE_RED_GATE_IS_NAMED_BY_ITS_OWN_NON_ZERO_IN_THE_VERDICT_LINE(
+        tmp_path, red_gate):
+    """**A SUM CANNOT SAY WHICH GATE FAILED; this line can.**
+
+    Parameterised over all five because a single arm passes on an
+    implementation that records only the last gate's exit against every name --
+    the shape a `$rc` read after the loop would have, which is the same fault
+    the exit itself had until 2026-10-12.
+    """
+    env = _stub_make(tmp_path, red_gate=red_gate)
+    out = tmp_path / f"named-red-{red_gate}"
+    got = subprocess.run(["bash", str(SCRIPT), str(out)], capture_output=True,
+                         text=True, cwd=REPO, env=env)
+    assert got.returncode != 0, got.stdout
+    line = [ln for ln in (out / "receipt.txt").read_text().splitlines()
+            if ln.startswith("RECEIPT end")][0]
+    assert "sum-of-exits 2 over 5 gates:" in line, line
+    assert f" {red_gate} 2" in line, (red_gate, line)
+    #: And every OTHER gate reads 0 on the same line, so one red cannot smear.
+    others = [g for g in ("lint", "test", "test-overlay", "test-orders", "test-clock")
+              if g != red_gate]
+    for gate in others:
+        assert f" {gate} 0" in line, (gate, line)
+
+
+def test_THE_sum_of_exits_TOKEN_IS_UNCHANGED_SO_EXISTING_READERS_STILL_READ_IT():
+    """The addendum extends the line; it does not rename the number.
+
+    Both boxes' notes, this file's other arms and anything a hand reads grep
+    `sum-of-exits N`. Keeping that token verbatim is why the change costs no
+    reader anything -- the opposite of a counter renamed under its consumers.
+    """
+    text = SCRIPT.read_text()
+    assert 'sum-of-exits $rcs over $gate_count gates:$gate_exits' in text, (
+        "the verdict line no longer carries the `sum-of-exits $rcs` token first")

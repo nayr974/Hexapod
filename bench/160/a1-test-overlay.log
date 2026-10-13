@@ -1,0 +1,4 @@
+/home/ryan/.local/bin/uv run --with opencv-python-headless==5.0.0.93 pytest \
+    tests/rules/test_perception_sev.py
+..................................                                       [100%]
+34 passed in 26.67s

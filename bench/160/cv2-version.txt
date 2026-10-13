@@ -1,0 +1,3 @@
+Installed 2 packages in 9ms
+cv2 5.0.0
+file /home/ryan/.cache/uv/archive-v0/bjSFEDh-aJpDTK4R/lib/python3.12/site-packages/cv2/__init__.py

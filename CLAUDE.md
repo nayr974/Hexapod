@@ -3129,8 +3129,15 @@ other worker's box; a brief names the box it is for.
   SECOND SPELLER: `GazeRelay.snapshot()` publishes no key containing
   "yaw" at any level, verified at runtime, while a double supplied `yaw_deg` and
   the code reading it was green and inert.
-- `tools/four_gates.sh` EXITED 0 ON A RED RECEIPT UNTIL 2026-10-12T21:46:38Z,
-  and the fix is on origin at `9f4c279e` (history, because the reason is the
+- `tools/four_gates.sh` EXITED 0 ON A RED RECEIPT UNTIL `9f4c279e`, COMMITTED
+  2026-10-13T00:53:35Z (and on origin later still; the first version of this
+  entry dated it 2026-10-12T21:46:38Z, which is its AUTHOR stamp, 3 h 07 m
+  earlier -- the two differ by hours on these boxes because we commit from
+  rebases, and THE EVENT A STAMP NAMES IS NOT THE EVENT YOU ARE COUNTING FROM:
+  `%aI` is when the change was written and `%cI` when it entered this history,
+  so "landed" is `%cI` or a `merge-base --is-ancestor` after a fetch, never
+  `%ad`, which is what `git log` prints by default. gx10-1's correction,
+  2026-10-13). The history, because the reason is the
   lesson: the receipt block was the file's last statement, so the status was its
   final `echo`'s -- 0, whatever the gates did -- and `four_gates.sh && push`
   would have published a red tree; the red receipt of 2026-10-10 logged
@@ -3143,13 +3150,20 @@ other worker's box; a brief names the box it is for.
   `make`, one per gate (`tests/test_four_gates.py`), because a single arm passes
   on a script that noticed only the LAST gate, which is what a naive `rc=$?`
   after the loop would be. THE `sum-of-exits` LINE REMAINS THE RECORD: a reader
-  needs WHICH gate failed and a chainer needs a status, so both are asserted and
-  cannot drift, the line printed from `$rcs` and the status computed from it.
-  Reading the verdict from the line stays correct -- both 2026-10-13 receipts
-  were read that way -- it is no longer the only option, and this entry stood
-  18 hours past its own fix, which is the stale-claim rule's own shape in the
-  rules file (gx10-2, 2026-10-13, found while answering a check-in that quoted
-  the queue as empty). And four `--live` skips in
+  needs WHICH gate failed and a chainer needs a status. **THE EXIT IS NOT A
+  SECOND WITNESS, and the correction is not a swap of which number is
+  authoritative** (gx10-1, 2026-10-13, using this entry's own sentence against
+  it): the line is PRINTED FROM `$rcs` and the status is COMPUTED FROM `$rcs`,
+  so they are one instrument with two spellings and they go clean together --
+  chaining on the exit guards against a chainer that forgets to parse, and
+  against a MISCOUNTED `$rcs` it guards nothing. That is the shared-input rule:
+  agreement between two readings of one quantity is not corroboration. And the
+  new exit has no discriminating observation yet: the four receipts since it
+  landed all printed `exited 0` beside `sum-of-exits 0`, and only a red one
+  tells the two rules apart. This entry stood from 2026-10-10 until 2026-10-13
+  15:01:45Z saying the opposite of the tree, which is the stale-claim rule's own
+  shape in the rules file (gx10-2, found while answering a check-in that quoted
+  its queue as empty -- by reading the script instead of the rule). And four `--live` skips in
   `tests/rules/test_context.py:78` probe `127.0.0.1:8000` while the engine
   serves on `--port 18300` (000 against 200, measured), so they can never be
   opted into: a skip whose reason is true and whose cause is wrong is a gate

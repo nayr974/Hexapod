@@ -29,6 +29,7 @@ import ipaddress
 import os
 import pathlib
 import socket
+import sys
 import tempfile
 import threading
 
@@ -727,7 +728,33 @@ def pytest_runtest_protocol(item, nextitem):
 
 
 def pytest_terminal_summary(terminalreporter) -> None:
-    """In audit mode, print every outbound connection the run attempted."""
+    """The declared populations, then (in audit mode) the outbound sockets.
+
+    **TASK 160 B.2: THE POPULATION LINE, AND THIS IS THE ONLY CHANNEL THAT
+    REACHES THE RECORD.** Driven 2026-10-13: `pytest_report_header` prints
+    nothing under `-q`, which is what `pyproject.toml`'s addopts pins and every
+    receipt runs in, and the by-name skip reasons do not print either without
+    `-rs` (`grep -c '^SKIPPED'` is 0 on every receipt this box has taken). This
+    hook writes under `-q`, so it is where a population that must be
+    reconcilable across the two boxes goes.
+    //
+    **IT IS ADDED TO THE EXISTING HOOK, NOT AS A SECOND ONE.** A conftest
+    cannot hold two functions of this name: the second binding would silently
+    replace the first and take the socket audit with it, which is the kind of
+    quiet loss this file exists to prevent. It also sits ABOVE the `_AUDIT`
+    early return, or it would print only in audit mode -- the mode nobody runs.
+    """
+    try:
+        sys.path.insert(0, str(REPO_ROOT / "tools"))
+        import declared_tokenizers
+
+        terminalreporter.write_line(declared_tokenizers.population())
+    except Exception as exc:  # noqa: BLE001
+        #: A population line is a report, never a gate: it must not be able to
+        #: fail a run. But it says so out loud rather than vanishing, because a
+        #: line that silently stops printing is indistinguishable from a
+        #: population that stopped differing (the fail-open rule).
+        terminalreporter.write_line(f"tokenizers: population line unavailable: {exc!r}")
     if not _AUDIT:
         return
     terminalreporter.write_sep("=", "outbound sockets (HEXAPOD_TEST_NET_AUDIT)")

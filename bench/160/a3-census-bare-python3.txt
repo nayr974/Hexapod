@@ -1,0 +1,4 @@
+module-skips 3 of 3 declared file(s) stop collection here: 51 test(s) uncollected, 0 collected, of 297 test_*.py scanned [/usr/bin/python3]
+  body/test_shell_wsclient.py:29 needs websockets.sync.server: 6 test(s) UNCOLLECTED by make test -- make test (it imports in the live venv on both boxes, measured 2026-10-13; the guard is for a bare checkout)
+  rules/test_perception_frame_snapshot.py:20 needs numpy: 11 test(s) UNCOLLECTED by make test -- make test (numpy 2.5.2 imports in the live venv on both boxes, measured 2026-10-13; the guard is for a bare checkout)
+  rules/test_perception_sev.py:81 needs cv2: 34 test(s) UNCOLLECTED by make test -- make test-overlay (the fifth step inside the receipt's test gate since 2026-10-13; the workspace venv deliberately carries no cv2, deploy/perception.service:193)

@@ -241,17 +241,96 @@ mkdir -p "$DIR"
   echo "nvrm-this-boot $(journalctl -k -q -o cat 2>/dev/null | grep -c NVRM)  kernel-lines $(journalctl -k -q -o cat 2>/dev/null | wc -l)  boot-start $(date -u -d "@$(boot_epoch)" +%FT%TZ)"
   echo "cgroup $(cat /proc/self/cgroup)"
   rcs=0
+  #: **EVERY GATE'S EXIT BY NAME, AND HOW MANY THERE WERE** (ruled by the planning
+  #: session 2026-10-13 on gx10-1's finding). `sum-of-exits 0` was a four-term sum
+  #: on both boxes until this file grew a fifth gate, and then it was five terms
+  #: here and four there under one name -- two different quantities a cross-box
+  #: reader would have put side by side as one series. A sum also cannot say WHICH
+  #: gate failed, and a reader who wants that has to find the `GATE` lines above.
+  #: So the verdict line carries the term count and the per-gate exits, and the
+  #: `sum-of-exits N` token is kept verbatim so anything already reading it still
+  #: reads it.
+  #:
+  #: The order is EXECUTION order, which puts `test-overlay` after `test` rather
+  #: than last as the ruling's example wrote it: a reader reconciling this line
+  #: against the `GATE <g> exit N` lines above reads them in the order they ran,
+  #: and two orders for one sequence is a trap for no gain. The names are what the
+  #: ruling asked for; their sequence is this file's.
+  gate_exits=""
+  gate_count=0
   for g in lint test test-orders test-clock; do
     s=$(date -u +%FT%TZ)
     make "$g" >"$DIR/$g.log" 2>&1
     rc=$?
     rcs=$(( rcs + rc ))
+    gate_exits="$gate_exits $g $rc"
+    gate_count=$(( gate_count + 1 ))
     echo "GATE $g exit $rc  $s -> $(date -u +%FT%TZ)"
     echo "  anchored-FAILED $(grep -c '^FAILED ' "$DIR/$g.log")  anchored-ERROR $(grep -c '^ERROR ' "$DIR/$g.log")"
     grep -E '^[0-9]+ (passed|failed)|passed,|=== .* (passed|failed)' "$DIR/$g.log" | tail -4 | sed 's/^/  /'
     if [ "$g" = "test-clock" ]; then
       grep -E '^=== \+|artefact|known|no literal|CALENDAR' "$DIR/$g.log" | sed 's/^/  CLOCK /'
       for d in 30 180 400; do cp -f /tmp/test-clock.$d.log "$DIR/test-clock.$d.log" 2>/dev/null; done
+    fi
+    #: **WHAT THE `test` GATE DID NOT COLLECT, AND THEN THE GATE THAT COLLECTS IT.**
+    #:
+    #: A module-level `pytest.importorskip` raises during COLLECTION, so the file's
+    #: test functions are discovered by nobody and the summary line above cannot
+    #: mention them: `tests/rules/test_perception_sev.py`'s 34 were outside every
+    #: total either box ever quoted -- 8,121 through 8,269 -- and the file showed up
+    #: as a single entry in a `-rs` listing nobody was running (CLAUDE.md,
+    #: 2026-10-13; task 160 Part A).
+    #:
+    #: **THE CENSUS COMES FROM THE TREE, NOT FROM THIS LOG, and that corrects the
+    #: brief's own mechanism.** 160 A.2 said to count the skips by their
+    #: `SKIPPED [1] <file>:NN` form in the gate log. That form is NOT THERE: the
+    #: suite runs under `-q` with no `-rs` (`pyproject.toml`'s addopts), and
+    #: `grep -c '^SKIPPED' test.log` is 0 on every receipt this box has taken --
+    #: a parser for it would have read 0 for ever and reported "no module skipped"
+    #: on a run that collected none of the 34, which is the fault the line exists
+    #: to end, rebuilt one layer up. `tools/module_level_skips.py` walks the AST
+    #: instead, and the question it answers is a property of the tree plus the
+    #: interpreter rather than of the log's verbosity.
+    #:
+    #: **RUN WITH THE VENV'S PYTHON, because the answer depends on the venv.** A
+    #: declared file stops collection only where its module is MISSING: under
+    #: `.venv/bin/python` this box reads 34 uncollected (cv2) and 17 collected
+    #: (numpy, websockets); a bare `python3` reads 51 uncollected, also correctly,
+    #: about a different interpreter. The tool prints `sys.executable` beside its
+    #: numbers so the two readings can never be quoted as one.
+    #:
+    #: `MODULE_SKIP_ROOT` is the test's handle for the NEGATIVE arm (a tree with no
+    #: such file), the real `tests/` being the default: a check only ever shown a
+    #: tree containing the thing it looks for has never had its zero read.
+    if [ "$g" = "test" ]; then
+      "$REPO/.venv/bin/python" "$REPO/tools/module_level_skips.py" --receipt \
+        --root "${MODULE_SKIP_ROOT:-$REPO/tests}" 2>&1 | sed 's/^/  /'
+      #: **THE FIFTH STEP: the overlay's own invocation, its own log, its exit in
+      #: the sum.** Ruled by the planning session (160 A.2) conditional on A.1
+      #: being green, and A.1 was: 34 passed in 26.67 s at `e48295b8`, cv2 5.0.0
+      #: out of the uv cache with no download (`uv` installed 2 packages in 9 ms).
+      #:
+      #: It is NOT added to `make test`, deliberately. The Makefile's comment at
+      #: :43-50 is the reason: `make test` is the bare-venv mode, and an overlay
+      #: applied wider than the tool that needs it hides exactly the tests that
+      #: must not use it -- results 106:1576-1590 is that fault, where both sides
+      #: of a whole-tree diff were run under cv2 and agreed about the wrong
+      #: environment. So the bare mode stays bare and the RECEIPT takes both.
+      #:
+      #: **`sum-of-exits` NOW SUMS FIVE EXITS, NOT FOUR.** The name is unchanged
+      #: and the meaning is not, which CLAUDE.md says to say out loud rather than
+      #: leave for a reader to discover: the `GATE test-overlay exit N` line below
+      #: is what makes the new term legible, and results 160 records the receipt
+      #: at which the meaning turned.
+      s5=$(date -u +%FT%TZ)
+      make test-overlay >"$DIR/test-overlay.log" 2>&1
+      rc5=$?
+      rcs=$(( rcs + rc5 ))
+      gate_exits="$gate_exits test-overlay $rc5"
+      gate_count=$(( gate_count + 1 ))
+      echo "GATE test-overlay exit $rc5  $s5 -> $(date -u +%FT%TZ)"
+      echo "  anchored-FAILED $(grep -c '^FAILED ' "$DIR/test-overlay.log")  anchored-ERROR $(grep -c '^ERROR ' "$DIR/test-overlay.log")"
+      grep -E '^[0-9]+ (passed|failed)|passed,|=== .* (passed|failed)' "$DIR/test-overlay.log" | tail -2 | sed 's/^/  /'
     fi
   done
   echo "dirty-lines-after $(git status --porcelain | wc -l)"
@@ -285,7 +364,7 @@ mkdir -p "$DIR"
     echo "  nvrm-zero-check: $(journalctl -k -q -o cat --since "$WSTART" 2>/dev/null | wc -l) kernel lines in-window; $(journalctl -k -q -o cat --since "@$(boot_epoch)" 2>/dev/null | wc -l) since boot by the SAME --since mechanism (non-zero there means the bound works and the window really was quiet)"
   fi
   echo "gpu $(nvidia-smi --query-gpu=utilization.gpu,power.draw --format=csv,noheader 2>/dev/null | head -1)"
-  echo "RECEIPT end $(date -u +%FT%TZ) sum-of-exits $rcs"
+  echo "RECEIPT end $(date -u +%FT%TZ) sum-of-exits $rcs over $gate_count gates:$gate_exits"
 } > "$DIR/receipt.txt" 2>&1
 
 #: **THE SCRIPT EXITS NON-ZERO ON A RED RECEIPT, AND UNTIL 2026-10-12 IT DID NOT.**
@@ -293,8 +372,21 @@ mkdir -p "$DIR"
 #: status of its final `echo` -- 0, always, whatever the four gates did. So
 #: `four_gates.sh && push` would PUBLISH A RED TREE, and the red receipt of
 #: 2026-10-10 logged `sum-of-exits 2` beside a launcher reading `EXIT 0`
-#: (gx10-1's find; CLAUDE.md carries the interim rule that the verdict is the
-#: `sum-of-exits` line and nothing chains on the exit).
+#: (gx10-1's find).
+#:
+#: **THE EXIT IS NOT A SECOND WITNESS, and the `sum-of-exits` line stays the
+#: record.** CLAUDE.md carried "nothing chains on the exit" as an interim rule
+#: until this landed, and the correction is not a swap of which number is
+#: authoritative: the status is COMPUTED FROM `$rcs` and the line is PRINTED
+#: FROM `$rcs`, so they are one instrument with two spellings and they go clean
+#: together -- chaining on the exit guards against a chainer that forgets to
+#: parse, and against a miscounted `$rcs` it guards nothing (gx10-1's reading,
+#: 2026-10-13, which is the shared-input rule: agreement between two readings
+#: of one quantity is not corroboration). The line is what a reader wants
+#: because it NAMES THE GATE that failed; the exit is what a chainer needs
+#: because it cannot be read past. Neither is a check on the other, and as of
+#: 2026-10-13 no red receipt has been taken since the fix, so the new exit has
+#: four green observations and zero discriminating ones.
 #:
 #: It is this file's own subject pointed at itself. Every other instrument here
 #: was built so that no state of the box could leave it silently zero -- the

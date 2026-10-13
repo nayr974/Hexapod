@@ -1,0 +1,4 @@
+module-skips 1 of 3 declared file(s) stop collection here: 34 test(s) uncollected, 17 collected, of 297 test_*.py scanned [/home/ryan/repos/Hexapod/.venv/bin/python]
+  body/test_shell_wsclient.py:29 needs websockets.sync.server: IMPORTS here, so its 6 test(s) are IN this total -- make test (it imports in the live venv on both boxes, measured 2026-10-13; the guard is for a bare checkout)
+  rules/test_perception_frame_snapshot.py:20 needs numpy: IMPORTS here, so its 11 test(s) are IN this total -- make test (numpy 2.5.2 imports in the live venv on both boxes, measured 2026-10-13; the guard is for a bare checkout)
+  rules/test_perception_sev.py:81 needs cv2: 34 test(s) UNCOLLECTED by make test -- make test-overlay (the fifth step inside the receipt's test gate since 2026-10-13; the workspace venv deliberately carries no cv2, deploy/perception.service:193)

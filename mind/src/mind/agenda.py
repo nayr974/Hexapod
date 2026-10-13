@@ -234,7 +234,27 @@ class Item:
         return f"{self.origin}:{target}:{slug(self.subject)[:SUBJECT_CHARS]}"
 
     def as_row(self, *, now: float) -> dict[str, Any]:
-        """The stored row. Slugs, numbers and stamps; never words."""
+        """The stored row: the SUBJECT AS WORDS, plus numbers and stamps.
+
+        **THIS DOCSTRING SAID "Slugs, numbers and stamps; never words" AND SAT
+        ON THE LINE BELOW, which stores the subject as words.** `slug()` leaves
+        "the dripping kitchen tap he mentioned" unchanged, and `ident()` above
+        is the same text up to 48 characters by design (its own docstring: not
+        a hash and not a counter). So the row has always carried his phrasing
+        and the docstring denied it.
+
+        That is acceptable HERE and the reason is the store, not the content:
+        this is the mind's own store, which already holds `curiosity.<slug>`
+        state rows keyed by his subjects, and an agenda item the robot cannot
+        read is an agenda item it cannot act on. What the old wording would
+        have licensed is the damage: on 2026-10-13 a ruling called `agenda_id`
+        "an opaque id, ours not his" and would have copied it into a
+        `social.*` row, whose rule is kinds, times and counts -- refused, and
+        the held row carries a truncated sha256 `agenda_ref` resolved at the
+        flush site against this store instead (results 158 §3.1). A docstring
+        asserting "never words" is checked against the line that stores them
+        before anything is built on it (CLAUDE.md, 2026-10-13).
+        """
         return {
             "id": self.ident(),
             "subject": slug(self.subject)[:SUBJECT_CHARS],

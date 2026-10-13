@@ -1,0 +1,9 @@
+tokenizers: 4 declared, 4 resolved, 0 skipped by name on this box
+  local-inference-lab/Qwen3.8-Flash-Next-NVFP4: /home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/tokenizer.json
+      TIER A, the engine that tokenizes every prompt ALIGN_HEAD sits in (served as qwen3.8-flash-next on gx10-1). The primary case.
+  unsloth/Qwen3.6-35B-A3B-NVFP4: /home/ryan/.cache/huggingface/hub/models--unsloth--Qwen3.6-35B-A3B-NVFP4/snapshots/739af1e7aac320af1682ed1e0cce369af4c5265d/tokenizer.json
+      TIER B as served since 2026-09-25 (the 35B-A3B container unit on gx10-2); the inner voice's and the appraiser's prompts carry the same header.
+  Qwen/Qwen3.5-4B: /home/ryan/.cache/huggingface/hub/models--Qwen--Qwen3.5-4B/snapshots/851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a/tokenizer.json
+      TIER B's documented WAY BACK (task 102; needs `systemctl --user link` first). A way back whose tokenizer is unmeasured is a way back nobody has priced.
+  unsloth/Qwen3.8-27B-NVFP4: /home/ryan/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-NVFP4/snapshots/57926baca9a82b4d6906b43f2750d55315f5b10f/tokenizer.json
+      the task 99 stand-in, the engine a load-shape bench uses on gx10-2. Declared because it is the one a future stand-in arm would reach for, and a skip naming it on gx10-1 is the honest state there.

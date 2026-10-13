@@ -1,0 +1,11 @@
+RECEIPT start 2026-10-13T16:05:23Z
+HEAD ae08c502ca4e6e35f8d23467d20a29683ae49c71
+TREE b0eb7efe5ee6f11914f6c722297932cb5fe3ed7e
+dirty-lines-before 0
+since-mechanism-check: 1507 kernel lines (NOT NVRM lines) since boot (@1791837425 = 2026-10-12T20:37:05Z) by the SAME --since form the window below uses; 0 here voids every NVRM row in this receipt
+nvrm-prior-hour nvrm=0 kernel-lines=2 since=@1791903923
+nvrm-window-start 2026-10-13T16:05:23Z
+nvrm-this-boot 1  kernel-lines 1507  boot-start 2026-10-12T20:37:05Z
+cgroup 0::/user.slice/user-1000.slice/user@1000.service/app.slice/gates160.service
+GATE lint exit 0  2026-10-13T16:05:24Z -> 2026-10-13T16:05:26Z
+  anchored-FAILED 0  anchored-ERROR 0

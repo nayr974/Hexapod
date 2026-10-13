@@ -16,15 +16,31 @@ sits inside every filler run, so its length is what the filler makes up for.
 
 from __future__ import annotations
 
-import glob
+import sys
+from pathlib import Path
 
 import pytest
 from brain.context import align
 
-#: Every real tokenizer on this box, so the assertion is a measurement and not
-#: a guess. The Qwen family is Tier A's and Tier B's.
-TOKENIZERS = sorted(glob.glob(
-    "/home/ryan/.cache/huggingface/hub/models--*Qwen*/snapshots/*/tokenizer.json"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+
+import declared_tokenizers as dt  # noqa: E402
+
+#: **TASK 160 PART B: THE DECLARED SET, with the glob kept as DISCOVERY.**
+#:
+#: This was `sorted(glob.glob(".../models--*Qwen*/snapshots/*/tokenizer.json"))`
+#: parametrized directly, so the gate's case count was a function of which Qwen
+#: repos happened to be cached: 4 here against 1 on gx10-1 at the same commit
+#: on 2026-10-13, the whole of a 3-test difference between the boxes' collected
+#: totals that cost two sessions nine dead hypotheses, and it MOVED under the
+#: decision-57 cache sweep with nothing recording that the coverage had changed.
+#:
+#: Now the parametrize is over `dt.DECLARED` -- the repos the assertion is
+#: ABOUT, each with its reason in `tools/declared_tokenizers.py` -- and a
+#: declared repo with no snapshot here SKIPS BY NAME from inside the test. So
+#: the collected count is `len(DECLARED)` on every box and the difference lands
+#: in skip lines rather than in the total.
+TOKENIZERS = tuple(dt.DECLARED)
 
 
 def _count(path: str, text: str) -> int:
@@ -33,12 +49,20 @@ def _count(path: str, text: str) -> int:
     return len(Tokenizer.from_file(path).encode(text, add_special_tokens=False).ids)
 
 
-@pytest.mark.skipif(not TOKENIZERS, reason="no Qwen tokenizer on this box")
-@pytest.mark.parametrize("path", TOKENIZERS, ids=lambda p: p.split("models--")[1].split("/")[0])
-def test_the_candidate_header_holds_its_token_length(path):
+@pytest.mark.parametrize("repo", TOKENIZERS, ids=lambda r: r.split("/")[-1])
+def test_the_candidate_header_holds_its_token_length(repo):
     """THE COST ARGUMENT, MEASURED. A header one token longer is one filler
     word fewer, which is free; a header that pushes the run across a block
-    boundary is not. Counted under the real tokenizer rather than eyeballed."""
+    boundary is not. Counted under the real tokenizer rather than eyeballed.
+
+    The skip is INSIDE the test and names the repo, so `-rs` reads
+    "declared <repo>: no snapshot on this box" rather than a count a reader of
+    the other box's receipt cannot reconcile.
+    """
+    resolved = dt.resolve(repo)
+    if resolved is None:
+        pytest.skip(f"declared {repo}: no snapshot on this box")
+    path = str(resolved)
     old = _count(path, align.ALIGN_HEAD)
     new = _count(path, align.ALIGN_HEAD_CONTINUES)
     assert new == old, (
@@ -84,3 +108,88 @@ def test_the_filler_is_still_deterministic_and_prefix_stable_under_either(monkey
         assert align.align_filler(7).rstrip("\n") in align.align_filler(8)
         assert align.align_filler(0) == ""
         assert align.align_filler(5) == align.align_filler(5)
+
+
+# ---------------------------------------- TASK 160 B: the population, declared
+
+
+def test_AN_UNDECLARED_QWEN_TOKENIZER_IS_REPORTED_AND_DOES_NOT_RED_THE_GATE():
+    """A HINT, never a failure, and that asymmetry is the point.
+
+    A new checkpoint arriving on one box must not red the other -- that is the
+    fault this part exists to remove, in the opposite direction. So the glob's
+    extra finds are named in the population line and this test passes; adding
+    them to the parametrize automatically would put the coverage straight back
+    under the filesystem's control.
+    """
+    extra = dt.undeclared()
+    assert isinstance(extra, list)
+    #: The report reaches the receipt through the population line, which is
+    #: asserted to carry it rather than trusted to.
+    if extra:
+        assert "undeclared present" in dt.population(), dt.population()
+
+
+def test_THE_POPULATION_LINE_NAMES_DECLARED_RESOLVED_AND_SKIPPED():
+    """The line a reader of the OTHER box's receipt reconciles from.
+
+    `len(DECLARED)` is the collected count on every box; this line says how
+    many of them resolved here and names the ones that did not. Nine dead
+    hypotheses went into a 3-test difference that this one line states.
+    """
+    line = dt.population()
+    assert f"{len(dt.DECLARED)} declared" in line, line
+    resolved = sum(1 for r in dt.DECLARED if dt.resolve(r) is not None)
+    assert f"{resolved} resolved" in line, line
+    assert f"{len(dt.DECLARED) - resolved} skipped by name" in line, line
+
+
+def test_A_DECLARED_REPO_WITH_NO_SNAPSHOT_SKIPS_BY_NAME(tmp_path):
+    """Driven on a tmp_path hub, both ways, because the real hub has all four.
+
+    The hub root is a PARAMETER with the real path as its default (the
+    pipeline-default rule): a resolver only ever pointed at a complete hub has
+    never had its miss read, and the miss is the case the two boxes differ on.
+    """
+    hub = tmp_path / "hub"
+    repo = next(iter(dt.DECLARED))
+    snap = hub / dt.hub_dir(repo) / "snapshots" / "deadbeef"
+    snap.mkdir(parents=True)
+    #: Present, then absent, on the SAME declared repo.
+    (snap / "tokenizer.json").write_text("{}")
+    assert dt.resolve(repo, hub) == snap / "tokenizer.json"
+    (snap / "tokenizer.json").unlink()
+    assert dt.resolve(repo, hub) is None
+    line = dt.population(hub)
+    assert f"{len(dt.DECLARED)} declared" in line, line
+    assert "0 resolved" in line, line
+    assert repo in line, line
+
+
+def test_AN_UNDECLARED_REPO_ON_A_TMP_HUB_IS_FOUND_AND_NAMED(tmp_path):
+    """The reporter's positive arm, built rather than waited for.
+
+    Nothing undeclared is present on this box today (the two Qwen TTS repos
+    ship no `tokenizer.json` at all), so the branch would otherwise be an
+    untested one -- and an instrument never seen to fire is not an instrument.
+    """
+    hub = tmp_path / "hub"
+    snap = hub / "models--someone--Qwen9-Imaginary" / "snapshots" / "cafe"
+    snap.mkdir(parents=True)
+    (snap / "tokenizer.json").write_text("{}")
+    assert dt.undeclared(hub) == ["models--someone--Qwen9-Imaginary"]
+    assert "1 undeclared present" in dt.population(hub), dt.population(hub)
+
+
+def test_THE_DECLARED_SET_IS_NOT_THE_GLOBS_ANSWER_AND_THAT_IS_DELIBERATE():
+    """The pin against a well-meant "modernisation" back to the glob.
+
+    Every declared repo carries a reason, and the set is NOT required to equal
+    what is on the box -- that equality is exactly what made the coverage
+    unversioned. What IS required: each entry names a repo in the hub's own
+    spelling, so a typo cannot read as "not on this box" for ever.
+    """
+    for repo, reason in dt.DECLARED.items():
+        assert "/" in repo, f"{repo} is not an org/name repo id"
+        assert dt.hub_dir(repo).startswith("models--"), repo
+        assert len(reason) > 40, f"{repo}'s reason is too thin to maintain"
