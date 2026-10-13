@@ -2838,6 +2838,19 @@ other worker's box; a brief names the box it is for.
   plain words to him; a zero is a zero and eight is eight. The window is still
   taken (his standing word: downtime is never a concern, nothing waits on his
   silence); what changes is that the cost is a measured line in the step line.
+- AN ID IS CALLED OPAQUE ONLY AFTER ITS CONSTRUCTOR IS READ: `Item.ident()`
+  (`mind/agenda.py:234`) is `f"{origin}:{target}:{slug(subject)[:48]}"`, readable
+  English that IS the subject up to 48 characters, by design (its docstring: not a
+  hash and not a counter, derivable from the item), and `Item.as_row` stores the
+  subject as words under a docstring reading 'Slugs, numbers and stamps; never
+  words' (`slug()` leaves 'the dripping kitchen tap he mentioned' unchanged). On
+  2026-10-13 the planning session ruled `agenda_id` persistable into a social-source
+  row as 'an opaque id, ours not his', which would have copied his subject into a
+  second source whose rule is kinds, times and counts; gx10-2 read the constructor
+  before acting and narrowed it to an `agenda_ref` (truncated sha256 of the ident,
+  resolved at the flush site against the mind's own store, which already holds the
+  subject). A privacy ruling about a field names the constructor it read, and a
+  docstring asserting 'never words' is checked against the line that stores them.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
