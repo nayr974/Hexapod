@@ -2924,7 +2924,15 @@ other worker's box; a brief names the box it is for.
   indefinitely on the robot's own activity (gx10-1, caught by the gate printing
   the latest turn's source beside the clause). RULED: his turns are
   `source IN ('voice','web')`; `social` is the robot's, `overheard` is not
-  addressed to it and is counted separately by name, NULL predates the column;
+  addressed to it and is counted separately by name; and NULL is NOT "predates
+  the column" (the first wording, corrected within the hour by gx10-1's own
+  census table, whose MAX stamp was today): `_turn_source` (engine.py:323-338)
+  returns None for every `via` outside the pair, and two ROBOT paths pass
+  `via=None` unlabelled (the presence turn, presence.py:737; the proposer,
+  deliver.py:658,681; 442 rows to 2026-10-13T15:25Z, 4 that day), so NULL is
+  every internal path, three robot classes read identically to "a person on an
+  unrecognised channel", and a classifier whose docstring says it is total was
+  tested against the path somebody remembered (brief 163 labels them by name);
   clause 5, the WINDOW-COST count (his turns inside [stop, serve line]) and every
   population "about his turns" carry that filter in the query and print the
   per-source breakdown. And A MERGE GIT CALLS CLEAN CAN MERGE WRONGLY: 160's
