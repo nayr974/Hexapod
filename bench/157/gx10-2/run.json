@@ -1,0 +1,1800 @@
+{
+ "started": "2026-10-13T02:09:03Z",
+ "mem_available_gib_at_start": 45.15,
+ "server": "http://127.0.0.1:18807/v1/systemone",
+ "one_hz": "/home/ryan/.local/state/hexapod/1hz",
+ "determinism": {
+  "n": 20,
+  "input_tokens": 274,
+  "identical": 20,
+  "max_dp_over_all": 0.0,
+  "first_probabilities": {
+   "settled_in": 0.19093313074979903,
+   "about_to_leave": 0.0039005926843378984,
+   "focused_on_something": 0.3573869793604498,
+   "looking_for_something": 0.0073918379091145485,
+   "resting": 0.2169378094750747,
+   "with_someone_else": 0.0023244559552507683,
+   "unclear": 0.2211251938659733
+  },
+  "rows": [
+   {
+    "i": 0,
+    "ms": 113.76,
+    "identical": true,
+    "max_dp": 0.0
+   },
+   {
+    "i": 1,
+    "ms": 118.07,
+    "identical": true,
+    "max_dp": 0.0
+   },
+   {
+    "i": 2,
+    "ms": 110.04,
+    "identical": true,
+    "max_dp": 0.0
+   },
+   {
+    "i": 3,
+    "ms": 107.79,
+    "identical": true,
+    "max_dp": 0.0
+   },
+   {
+    "i": 4,
+    "ms": 107.41,
+    "identical": true,
+    "max_dp": 0.0
+   },
+   {
+    "i": 5,
+    "ms": 110.93,
+    "identical": true,
+    "max_dp": 0.0
+   },
+   {
+    "i": 6,
+    "ms": 109.66,
+    "identical": true,
+    "max_dp": 0.0
+   },
+   {
+    "i": 7,
+    "ms": 109.15,
+    "identical": true,
+    "max_dp": 0.0
+   },
+   {
+    "i": 8,
+    "ms": 109.98,
+    "identical": true,
+    "max_dp": 0.0
+   },
+   {
+    "i": 9,
+    "ms": 108.71,
+    "identical": true,
+    "max_dp": 0.0
+   },
+   {
+    "i": 10,
+    "ms": 115.02,
+    "identical": true,
+    "max_dp": 0.0
+   },
+   {
+    "i": 11,
+    "ms": 109.78,
+    "identical": true,
+    "max_dp": 0.0
+   },
+   {
+    "i": 12,
+    "ms": 108.9,
+    "identical": true,
+    "max_dp": 0.0
+   },
+   {
+    "i": 13,
+    "ms": 110.19,
+    "identical": true,
+    "max_dp": 0.0
+   },
+   {
+    "i": 14,
+    "ms": 108.11,
+    "identical": true,
+    "max_dp": 0.0
+   },
+   {
+    "i": 15,
+    "ms": 108.43,
+    "identical": true,
+    "max_dp": 0.0
+   },
+   {
+    "i": 16,
+    "ms": 109.62,
+    "identical": true,
+    "max_dp": 0.0
+   },
+   {
+    "i": 17,
+    "ms": 109.94,
+    "identical": true,
+    "max_dp": 0.0
+   },
+   {
+    "i": 18,
+    "ms": 109.46,
+    "identical": true,
+    "max_dp": 0.0
+   },
+   {
+    "i": 19,
+    "ms": 115.0,
+    "identical": true,
+    "max_dp": 0.0
+   }
+  ]
+ },
+ "shared_prefix": {
+  "n_states": 4,
+  "max_dp": 0.0,
+  "card_stock_server_max_dp": 0.289,
+  "rows": [
+   {
+    "state_chars": 107,
+    "max_dp": 0.0
+   },
+   {
+    "state_chars": 107,
+    "max_dp": 0.0
+   },
+   {
+    "state_chars": 106,
+    "max_dp": 0.0
+   },
+   {
+    "state_chars": 107,
+    "max_dp": 0.0
+   }
+  ]
+ },
+ "latency": {
+  "short": {
+   "input_tokens": 274,
+   "n": 50,
+   "p50_ms": 108.6,
+   "p95_ms": 113.8,
+   "min_ms": 106.7,
+   "max_ms": 115.9,
+   "started": "2026-10-13T02:09:08Z",
+   "ended": "2026-10-13T02:09:13Z",
+   "mem_before_gib": 45.04,
+   "mem_after_gib": 45.04
+  },
+  "medium": {
+   "input_tokens": 814,
+   "n": 50,
+   "p50_ms": 271.0,
+   "p95_ms": 277.5,
+   "min_ms": 266.7,
+   "max_ms": 279.3,
+   "started": "2026-10-13T02:09:13Z",
+   "ended": "2026-10-13T02:09:27Z",
+   "mem_before_gib": 45.04,
+   "mem_after_gib": 45.05
+  },
+  "long": {
+   "input_tokens": 2002,
+   "n": 50,
+   "p50_ms": 667.6,
+   "p95_ms": 674.2,
+   "min_ms": 657.7,
+   "max_ms": 1238.0,
+   "started": "2026-10-13T02:09:27Z",
+   "ended": "2026-10-13T02:10:01Z",
+   "mem_before_gib": 45.05,
+   "mem_after_gib": 45.05
+  }
+ },
+ "interpret": {
+  "n": 40,
+  "kinds": {
+   "focused_on_something": 14,
+   "with_someone_else": 13,
+   "unclear": 7,
+   "resting": 6
+  },
+  "unclear_fraction": 0.175,
+  "tier_b_unclear_fraction_138": 0.7627,
+  "p_top": {
+   "p50": 0.6604,
+   "min": 0.3659
+  },
+  "duplicate_pairs": 20,
+  "duplicate_agreed": 20,
+  "duplicate_bit_identical": 20,
+  "tier_b_rule_138": "17 of 20",
+  "concordance_n": 40,
+  "concordance_agreed": 11,
+  "accuracy": null,
+  "accuracy_skipped_because": "bench/138/interpret.json carries no expected kind -- the scenes are generated, not labelled, which is why 138 measured self-agreement rather than accuracy. No label is invented here.",
+  "rows": [
+   {
+    "scene": 0,
+    "choice": "focused_on_something",
+    "confidence": 0.2686853173779197,
+    "p_top": 0.3731588434667883,
+    "p_unclear": 0.22658388133175236,
+    "probabilities": {
+     "settled_in": 0.17665380470550718,
+     "about_to_leave": 0.0040673599002024165,
+     "focused_on_something": 0.3731588434667883,
+     "looking_for_something": 0.008353551876667227,
+     "resting": 0.2087328809913876,
+     "with_someone_else": 0.0024496777276949407,
+     "unclear": 0.22658388133175236
+    },
+    "ms": 112.7,
+    "input_tokens": 274
+   },
+   {
+    "scene": 1,
+    "choice": "focused_on_something",
+    "confidence": 0.6502029803918111,
+    "p_top": 0.7001739831929811,
+    "p_unclear": 0.11459812338398095,
+    "probabilities": {
+     "settled_in": 0.12372236787606829,
+     "about_to_leave": 0.004453293581998865,
+     "focused_on_something": 0.7001739831929811,
+     "looking_for_something": 0.014957663135951406,
+     "resting": 0.02829116362681505,
+     "with_someone_else": 0.013803405202204404,
+     "unclear": 0.11459812338398095
+    },
+    "ms": 112.49,
+    "input_tokens": 274
+   },
+   {
+    "scene": 2,
+    "choice": "with_someone_else",
+    "confidence": 0.7408277303974523,
+    "p_top": 0.7778523403406735,
+    "p_unclear": 0.05343289617728322,
+    "probabilities": {
+     "settled_in": 0.0685987286449305,
+     "about_to_leave": 0.0022407678972358337,
+     "focused_on_something": 0.055922373309747704,
+     "looking_for_something": 0.002088497866128942,
+     "resting": 0.03986439576400039,
+     "with_someone_else": 0.7778523403406735,
+     "unclear": 0.05343289617728322
+    },
+    "ms": 114.63,
+    "input_tokens": 274
+   },
+   {
+    "scene": 3,
+    "choice": "unclear",
+    "confidence": 0.4716164821368029,
+    "p_top": 0.5470998418315454,
+    "p_unclear": 0.5470998418315454,
+    "probabilities": {
+     "settled_in": 0.1475846649127543,
+     "about_to_leave": 0.005975101426746177,
+     "focused_on_something": 0.01038703722089969,
+     "looking_for_something": 0.0077052774860565726,
+     "resting": 0.2561448404102838,
+     "with_someone_else": 0.025103236711714116,
+     "unclear": 0.5470998418315454
+    },
+    "ms": 111.08,
+    "input_tokens": 274
+   },
+   {
+    "scene": 4,
+    "choice": "resting",
+    "confidence": 0.8736692782336295,
+    "p_top": 0.8917165242002539,
+    "p_unclear": 0.03685692443308639,
+    "probabilities": {
+     "settled_in": 0.0633098556689772,
+     "about_to_leave": 0.0023900671090335153,
+     "focused_on_something": 0.0024667192236251657,
+     "looking_for_something": 0.001805046636367154,
+     "resting": 0.8917165242002539,
+     "with_someone_else": 0.0014548627286566356,
+     "unclear": 0.03685692443308639
+    },
+    "ms": 107.4,
+    "input_tokens": 274
+   },
+   {
+    "scene": 5,
+    "choice": "with_someone_else",
+    "confidence": 0.549656297022791,
+    "p_top": 0.6139911117338208,
+    "p_unclear": 0.23898408591251713,
+    "probabilities": {
+     "settled_in": 0.06374406987961756,
+     "about_to_leave": 0.0032465895566911583,
+     "focused_on_something": 0.02735857428877225,
+     "looking_for_something": 0.0071057447075463034,
+     "resting": 0.045569823921034786,
+     "with_someone_else": 0.6139911117338208,
+     "unclear": 0.23898408591251713
+    },
+    "ms": 111.28,
+    "input_tokens": 274
+   },
+   {
+    "scene": 6,
+    "choice": "focused_on_something",
+    "confidence": 0.26024908612162645,
+    "p_top": 0.36592778810425125,
+    "p_unclear": 0.2271479838909465,
+    "probabilities": {
+     "settled_in": 0.1748148681341244,
+     "about_to_leave": 0.0038201869590786895,
+     "focused_on_something": 0.36592778810425125,
+     "looking_for_something": 0.007690651044856715,
+     "resting": 0.21822245325406117,
+     "with_someone_else": 0.002376068612681185,
+     "unclear": 0.2271479838909465
+    },
+    "ms": 109.59,
+    "input_tokens": 274
+   },
+   {
+    "scene": 7,
+    "choice": "focused_on_something",
+    "confidence": 0.6474604702125754,
+    "p_top": 0.6978232601822074,
+    "p_unclear": 0.1154553712772089,
+    "probabilities": {
+     "settled_in": 0.1269246312773505,
+     "about_to_leave": 0.004359898094251885,
+     "focused_on_something": 0.6978232601822074,
+     "looking_for_something": 0.01433328081835687,
+     "resting": 0.0278374306607635,
+     "with_someone_else": 0.013266127689860841,
+     "unclear": 0.1154553712772089
+    },
+    "ms": 109.86,
+    "input_tokens": 274
+   },
+   {
+    "scene": 8,
+    "choice": "with_someone_else",
+    "confidence": 0.7485310007383232,
+    "p_top": 0.7844551434899915,
+    "p_unclear": 0.051095219726779884,
+    "probabilities": {
+     "settled_in": 0.06014726407802006,
+     "about_to_leave": 0.002076544432953534,
+     "focused_on_something": 0.06014565799423699,
+     "looking_for_something": 0.0020479821058593294,
+     "resting": 0.040032188172158686,
+     "with_someone_else": 0.7844551434899915,
+     "unclear": 0.051095219726779884
+    },
+    "ms": 108.12,
+    "input_tokens": 274
+   },
+   {
+    "scene": 9,
+    "choice": "unclear",
+    "confidence": 0.4590566295690516,
+    "p_top": 0.5363342539163299,
+    "p_unclear": 0.5363342539163299,
+    "probabilities": {
+     "settled_in": 0.14581099225155367,
+     "about_to_leave": 0.0061500932590797565,
+     "focused_on_something": 0.010601264842669303,
+     "looking_for_something": 0.007947514576398773,
+     "resting": 0.266636916475888,
+     "with_someone_else": 0.02651896467808058,
+     "unclear": 0.5363342539163299
+    },
+    "ms": 108.94,
+    "input_tokens": 274
+   },
+   {
+    "scene": 10,
+    "choice": "resting",
+    "confidence": 0.8711890026136059,
+    "p_top": 0.889590573668805,
+    "p_unclear": 0.036168049078753636,
+    "probabilities": {
+     "settled_in": 0.06644821418569738,
+     "about_to_leave": 0.002298210474356474,
+     "focused_on_something": 0.0023906953664595758,
+     "looking_for_something": 0.00167751627298244,
+     "resting": 0.889590573668805,
+     "with_someone_else": 0.0014267409529455668,
+     "unclear": 0.036168049078753636
+    },
+    "ms": 111.18,
+    "input_tokens": 274
+   },
+   {
+    "scene": 11,
+    "choice": "with_someone_else",
+    "confidence": 0.5545683960443477,
+    "p_top": 0.6182014823237266,
+    "p_unclear": 0.23747755042803165,
+    "probabilities": {
+     "settled_in": 0.060927656400506305,
+     "about_to_leave": 0.0031766961137851763,
+     "focused_on_something": 0.028406068107386703,
+     "looking_for_something": 0.007499230534904045,
+     "resting": 0.04431131609165942,
+     "with_someone_else": 0.6182014823237266,
+     "unclear": 0.23747755042803165
+    },
+    "ms": 111.09,
+    "input_tokens": 274
+   },
+   {
+    "scene": 12,
+    "choice": "focused_on_something",
+    "confidence": 0.27952129629401956,
+    "p_top": 0.3824468253948739,
+    "p_unclear": 0.21365649194413344,
+    "probabilities": {
+     "settled_in": 0.17879968492117196,
+     "about_to_leave": 0.0038730865414115553,
+     "focused_on_something": 0.3824468253948739,
+     "looking_for_something": 0.007879917084377934,
+     "resting": 0.21096723672654552,
+     "with_someone_else": 0.0023767573874857134,
+     "unclear": 0.21365649194413344
+    },
+    "ms": 111.16,
+    "input_tokens": 274
+   },
+   {
+    "scene": 13,
+    "choice": "focused_on_something",
+    "confidence": 0.6647130299172159,
+    "p_top": 0.7126111685004709,
+    "p_unclear": 0.11104449219339638,
+    "probabilities": {
+     "settled_in": 0.11890112125895089,
+     "about_to_leave": 0.004087561364248415,
+     "focused_on_something": 0.7126111685004709,
+     "looking_for_something": 0.014328725652483922,
+     "resting": 0.026162038846093964,
+     "with_someone_else": 0.012864892184355402,
+     "unclear": 0.11104449219339638
+    },
+    "ms": 110.23,
+    "input_tokens": 274
+   },
+   {
+    "scene": 14,
+    "choice": "with_someone_else",
+    "confidence": 0.7426986840871469,
+    "p_top": 0.7794560149318402,
+    "p_unclear": 0.051407264873207535,
+    "probabilities": {
+     "settled_in": 0.06386325929400437,
+     "about_to_leave": 0.0021615356780234586,
+     "focused_on_something": 0.061601943944993486,
+     "looking_for_something": 0.00211052359337761,
+     "resting": 0.039399457684553274,
+     "with_someone_else": 0.7794560149318402,
+     "unclear": 0.051407264873207535
+    },
+    "ms": 109.38,
+    "input_tokens": 274
+   },
+   {
+    "scene": 15,
+    "choice": "unclear",
+    "confidence": 0.462435340785486,
+    "p_top": 0.5392302921018451,
+    "p_unclear": 0.5392302921018451,
+    "probabilities": {
+     "settled_in": 0.14872071508635784,
+     "about_to_leave": 0.005960739786008074,
+     "focused_on_something": 0.010793155396288494,
+     "looking_for_something": 0.00802880093614932,
+     "resting": 0.26178827825193873,
+     "with_someone_else": 0.025478018441412363,
+     "unclear": 0.5392302921018451
+    },
+    "ms": 109.26,
+    "input_tokens": 274
+   },
+   {
+    "scene": 16,
+    "choice": "resting",
+    "confidence": 0.8851134718299869,
+    "p_top": 0.9015258329971316,
+    "p_unclear": 0.03333602460433477,
+    "probabilities": {
+     "settled_in": 0.05797677426038875,
+     "about_to_leave": 0.0020839963391365785,
+     "focused_on_something": 0.0021734749331829037,
+     "looking_for_something": 0.001609666664932116,
+     "resting": 0.9015258329971316,
+     "with_someone_else": 0.0012942302008933288,
+     "unclear": 0.03333602460433477
+    },
+    "ms": 110.75,
+    "input_tokens": 274
+   },
+   {
+    "scene": 17,
+    "choice": "with_someone_else",
+    "confidence": 0.5579613238911695,
+    "p_top": 0.621109706192431,
+    "p_unclear": 0.22209609903568836,
+    "probabilities": {
+     "settled_in": 0.06905484823722706,
+     "about_to_leave": 0.003210647320957301,
+     "focused_on_something": 0.02547462755035,
+     "looking_for_something": 0.006709151990131565,
+     "resting": 0.05234491967321467,
+     "with_someone_else": 0.621109706192431,
+     "unclear": 0.22209609903568836
+    },
+    "ms": 107.36,
+    "input_tokens": 274
+   },
+   {
+    "scene": 18,
+    "choice": "focused_on_something",
+    "confidence": 0.27581225476648663,
+    "p_top": 0.3792676469427028,
+    "p_unclear": 0.21825002029537516,
+    "probabilities": {
+     "settled_in": 0.17955428056474926,
+     "about_to_leave": 0.003811116862483895,
+     "focused_on_something": 0.3792676469427028,
+     "looking_for_something": 0.007910532155948004,
+     "resting": 0.20891445397443772,
+     "with_someone_else": 0.0022919492043030907,
+     "unclear": 0.21825002029537516
+    },
+    "ms": 107.95,
+    "input_tokens": 274
+   },
+   {
+    "scene": 19,
+    "choice": "focused_on_something",
+    "confidence": 0.6648665855141676,
+    "p_top": 0.7127427875835721,
+    "p_unclear": 0.10818800676369149,
+    "probabilities": {
+     "settled_in": 0.1221179224348837,
+     "about_to_leave": 0.004059974342996409,
+     "focused_on_something": 0.7127427875835721,
+     "looking_for_something": 0.014019881485208828,
+     "resting": 0.026315371790064445,
+     "with_someone_else": 0.012556055599583019,
+     "unclear": 0.10818800676369149
+    },
+    "ms": 108.67,
+    "input_tokens": 274
+   },
+   {
+    "scene": 20,
+    "choice": "with_someone_else",
+    "confidence": 0.7480736695146171,
+    "p_top": 0.7840631452982432,
+    "p_unclear": 0.05301051388743489,
+    "probabilities": {
+     "settled_in": 0.06068065605101548,
+     "about_to_leave": 0.002244720839317025,
+     "focused_on_something": 0.05831429207145821,
+     "looking_for_something": 0.0021304600301380303,
+     "resting": 0.03955621182239316,
+     "with_someone_else": 0.7840631452982432,
+     "unclear": 0.05301051388743489
+    },
+    "ms": 112.9,
+    "input_tokens": 274
+   },
+   {
+    "scene": 21,
+    "choice": "unclear",
+    "confidence": 0.4648358738809769,
+    "p_top": 0.5412878918979802,
+    "p_unclear": 0.5412878918979802,
+    "probabilities": {
+     "settled_in": 0.14750828402067462,
+     "about_to_leave": 0.0060770097113920455,
+     "focused_on_something": 0.010234983802522381,
+     "looking_for_something": 0.007463221279275869,
+     "resting": 0.2609105852997256,
+     "with_someone_else": 0.026518023988429312,
+     "unclear": 0.5412878918979802
+    },
+    "ms": 112.92,
+    "input_tokens": 274
+   },
+   {
+    "scene": 22,
+    "choice": "resting",
+    "confidence": 0.8733049186164201,
+    "p_top": 0.8914042159569316,
+    "p_unclear": 0.0375282642177722,
+    "probabilities": {
+     "settled_in": 0.06307570644599834,
+     "about_to_leave": 0.0023737215209408704,
+     "focused_on_something": 0.002454408381818591,
+     "looking_for_something": 0.0017627556002021358,
+     "resting": 0.8914042159569316,
+     "with_someone_else": 0.0014009278763363123,
+     "unclear": 0.0375282642177722
+    },
+    "ms": 109.66,
+    "input_tokens": 274
+   },
+   {
+    "scene": 23,
+    "choice": "with_someone_else",
+    "confidence": 0.5588490039395739,
+    "p_top": 0.6218705748053491,
+    "p_unclear": 0.23702751978733813,
+    "probabilities": {
+     "settled_in": 0.05775654236370367,
+     "about_to_leave": 0.0030775929408673004,
+     "focused_on_something": 0.027861746614198702,
+     "looking_for_something": 0.007606742143246699,
+     "resting": 0.04479928134529633,
+     "with_someone_else": 0.6218705748053491,
+     "unclear": 0.23702751978733813
+    },
+    "ms": 110.65,
+    "input_tokens": 274
+   },
+   {
+    "scene": 24,
+    "choice": "focused_on_something",
+    "confidence": 0.27801292939461386,
+    "p_top": 0.3811539394810976,
+    "p_unclear": 0.2203771347492989,
+    "probabilities": {
+     "settled_in": 0.173979725035877,
+     "about_to_leave": 0.0038036957036273814,
+     "focused_on_something": 0.3811539394810976,
+     "looking_for_something": 0.007851559876229165,
+     "resting": 0.21052391272779697,
+     "with_someone_else": 0.00231003242607279,
+     "unclear": 0.2203771347492989
+    },
+    "ms": 108.82,
+    "input_tokens": 274
+   },
+   {
+    "scene": 25,
+    "choice": "focused_on_something",
+    "confidence": 0.6546232387105514,
+    "p_top": 0.7039627760376156,
+    "p_unclear": 0.12024917134237748,
+    "probabilities": {
+     "settled_in": 0.1167155588159319,
+     "about_to_leave": 0.004092210348334635,
+     "focused_on_something": 0.7039627760376156,
+     "looking_for_something": 0.015515571849145059,
+     "resting": 0.026440188793595727,
+     "with_someone_else": 0.013024522812999855,
+     "unclear": 0.12024917134237748
+    },
+    "ms": 110.75,
+    "input_tokens": 274
+   },
+   {
+    "scene": 26,
+    "choice": "with_someone_else",
+    "confidence": 0.7480692134144263,
+    "p_top": 0.784059325783794,
+    "p_unclear": 0.052886793846266836,
+    "probabilities": {
+     "settled_in": 0.061390898852269775,
+     "about_to_leave": 0.0021018533360173653,
+     "focused_on_something": 0.05943767133927726,
+     "looking_for_something": 0.0020762380553913046,
+     "resting": 0.038047218786983604,
+     "with_someone_else": 0.784059325783794,
+     "unclear": 0.052886793846266836
+    },
+    "ms": 109.82,
+    "input_tokens": 274
+   },
+   {
+    "scene": 27,
+    "choice": "unclear",
+    "confidence": 0.4718365877811318,
+    "p_top": 0.5472885038123987,
+    "p_unclear": 0.5472885038123987,
+    "probabilities": {
+     "settled_in": 0.14153427789130368,
+     "about_to_leave": 0.006036385559172906,
+     "focused_on_something": 0.01095525706480605,
+     "looking_for_something": 0.008091952179912307,
+     "resting": 0.2617632883948482,
+     "with_someone_else": 0.024330335097558106,
+     "unclear": 0.5472885038123987
+    },
+    "ms": 110.94,
+    "input_tokens": 274
+   },
+   {
+    "scene": 28,
+    "choice": "resting",
+    "confidence": 0.879128781505815,
+    "p_top": 0.8963960984335557,
+    "p_unclear": 0.03384425122148048,
+    "probabilities": {
+     "settled_in": 0.06232044342404579,
+     "about_to_leave": 0.00217325212411194,
+     "focused_on_something": 0.002301627229550872,
+     "looking_for_something": 0.0016305299100557048,
+     "resting": 0.8963960984335557,
+     "with_someone_else": 0.001333797657199536,
+     "unclear": 0.03384425122148048
+    },
+    "ms": 110.02,
+    "input_tokens": 274
+   },
+   {
+    "scene": 29,
+    "choice": "with_someone_else",
+    "confidence": 0.5600709597562401,
+    "p_top": 0.6229179655053487,
+    "p_unclear": 0.23498915953142294,
+    "probabilities": {
+     "settled_in": 0.05976160945721793,
+     "about_to_leave": 0.0030571762386009675,
+     "focused_on_something": 0.029774147640940933,
+     "looking_for_something": 0.007239210725464372,
+     "resting": 0.04226073090100424,
+     "with_someone_else": 0.6229179655053487,
+     "unclear": 0.23498915953142294
+    },
+    "ms": 112.9,
+    "input_tokens": 274
+   },
+   {
+    "scene": 30,
+    "choice": "focused_on_something",
+    "confidence": 0.27566856643330684,
+    "p_top": 0.379144485514263,
+    "p_unclear": 0.23201981360044052,
+    "probabilities": {
+     "settled_in": 0.1675037373101353,
+     "about_to_leave": 0.0040157039580525885,
+     "focused_on_something": 0.379144485514263,
+     "looking_for_something": 0.008179135578639363,
+     "resting": 0.206719017609764,
+     "with_someone_else": 0.0024181064287050907,
+     "unclear": 0.23201981360044052
+    },
+    "ms": 111.26,
+    "input_tokens": 274
+   },
+   {
+    "scene": 31,
+    "choice": "focused_on_something",
+    "confidence": 0.6545593853441708,
+    "p_top": 0.7039080445807178,
+    "p_unclear": 0.11637172994038388,
+    "probabilities": {
+     "settled_in": 0.12100318286521525,
+     "about_to_leave": 0.004242880307903945,
+     "focused_on_something": 0.7039080445807178,
+     "looking_for_something": 0.014324003715482453,
+     "resting": 0.027185980695202706,
+     "with_someone_else": 0.01296417789509406,
+     "unclear": 0.11637172994038388
+    },
+    "ms": 108.58,
+    "input_tokens": 274
+   },
+   {
+    "scene": 32,
+    "choice": "with_someone_else",
+    "confidence": 0.7366193302123055,
+    "p_top": 0.7742451401819762,
+    "p_unclear": 0.054393211465921305,
+    "probabilities": {
+     "settled_in": 0.06762982161818809,
+     "about_to_leave": 0.002277669369111023,
+     "focused_on_something": 0.05752601069062687,
+     "looking_for_something": 0.002113507489007912,
+     "resting": 0.04181463918516856,
+     "with_someone_else": 0.7742451401819762,
+     "unclear": 0.054393211465921305
+    },
+    "ms": 110.18,
+    "input_tokens": 274
+   },
+   {
+    "scene": 33,
+    "choice": "unclear",
+    "confidence": 0.4657876661260763,
+    "p_top": 0.5421037138223511,
+    "p_unclear": 0.5421037138223511,
+    "probabilities": {
+     "settled_in": 0.14593612890679056,
+     "about_to_leave": 0.006255220755021655,
+     "focused_on_something": 0.010685996312217732,
+     "looking_for_something": 0.007894402602873676,
+     "resting": 0.26140053327507773,
+     "with_someone_else": 0.02572400432566753,
+     "unclear": 0.5421037138223511
+    },
+    "ms": 110.62,
+    "input_tokens": 274
+   },
+   {
+    "scene": 34,
+    "choice": "resting",
+    "confidence": 0.8783709352614067,
+    "p_top": 0.8957465159383486,
+    "p_unclear": 0.03428724182817342,
+    "probabilities": {
+     "settled_in": 0.06266604437035622,
+     "about_to_leave": 0.002164490125009614,
+     "focused_on_something": 0.002229138560372872,
+     "looking_for_something": 0.0016084403824537714,
+     "resting": 0.8957465159383486,
+     "with_someone_else": 0.0012981287952855873,
+     "unclear": 0.03428724182817342
+    },
+    "ms": 109.92,
+    "input_tokens": 274
+   },
+   {
+    "scene": 35,
+    "choice": "with_someone_else",
+    "confidence": 0.5511104867653872,
+    "p_top": 0.6152375600846176,
+    "p_unclear": 0.237675706474683,
+    "probabilities": {
+     "settled_in": 0.0624868612873195,
+     "about_to_leave": 0.0031271062742198276,
+     "focused_on_something": 0.028378194880927233,
+     "looking_for_something": 0.006982240269497446,
+     "resting": 0.046112330728735294,
+     "with_someone_else": 0.6152375600846176,
+     "unclear": 0.237675706474683
+    },
+    "ms": 109.44,
+    "input_tokens": 274
+   },
+   {
+    "scene": 36,
+    "choice": "focused_on_something",
+    "confidence": 0.26790504641165475,
+    "p_top": 0.37249003978141837,
+    "p_unclear": 0.22682710475031748,
+    "probabilities": {
+     "settled_in": 0.1715951976332405,
+     "about_to_leave": 0.00397621934054369,
+     "focused_on_something": 0.37249003978141837,
+     "looking_for_something": 0.008158337785021985,
+     "resting": 0.21457829689118205,
+     "with_someone_else": 0.0023748038182758602,
+     "unclear": 0.22682710475031748
+    },
+    "ms": 109.03,
+    "input_tokens": 274
+   },
+   {
+    "scene": 37,
+    "choice": "focused_on_something",
+    "confidence": 0.6707750234326049,
+    "p_top": 0.7178071629422328,
+    "p_unclear": 0.11620771026328698,
+    "probabilities": {
+     "settled_in": 0.10994258995516805,
+     "about_to_leave": 0.004169735590450911,
+     "focused_on_something": 0.7178071629422328,
+     "looking_for_something": 0.014661527892445072,
+     "resting": 0.024571920844383335,
+     "with_someone_else": 0.012639352512032822,
+     "unclear": 0.11620771026328698
+    },
+    "ms": 107.23,
+    "input_tokens": 274
+   },
+   {
+    "scene": 38,
+    "choice": "with_someone_else",
+    "confidence": 0.7513067805242991,
+    "p_top": 0.7868343833065421,
+    "p_unclear": 0.0500330549147869,
+    "probabilities": {
+     "settled_in": 0.06432776697459738,
+     "about_to_leave": 0.002200815156981536,
+     "focused_on_something": 0.054525635998108925,
+     "looking_for_something": 0.002006220782188519,
+     "resting": 0.040072122866794554,
+     "with_someone_else": 0.7868343833065421,
+     "unclear": 0.0500330549147869
+    },
+    "ms": 107.68,
+    "input_tokens": 274
+   },
+   {
+    "scene": 39,
+    "choice": "unclear",
+    "confidence": 0.45474001116305673,
+    "p_top": 0.5326342952826201,
+    "p_unclear": 0.5326342952826201,
+    "probabilities": {
+     "settled_in": 0.14220448047130757,
+     "about_to_leave": 0.006901449039557258,
+     "focused_on_something": 0.011094870315481516,
+     "looking_for_something": 0.007974422882863843,
+     "resting": 0.27333702207606386,
+     "with_someone_else": 0.02585345993210588,
+     "unclear": 0.5326342952826201
+    },
+    "ms": 115.4,
+    "input_tokens": 274
+   }
+  ],
+  "duplicates": [
+   {
+    "scene": 0,
+    "first": "focused_on_something",
+    "second": "focused_on_something",
+    "agreed": true,
+    "bit_identical": true
+   },
+   {
+    "scene": 1,
+    "first": "focused_on_something",
+    "second": "focused_on_something",
+    "agreed": true,
+    "bit_identical": true
+   },
+   {
+    "scene": 2,
+    "first": "with_someone_else",
+    "second": "with_someone_else",
+    "agreed": true,
+    "bit_identical": true
+   },
+   {
+    "scene": 3,
+    "first": "unclear",
+    "second": "unclear",
+    "agreed": true,
+    "bit_identical": true
+   },
+   {
+    "scene": 4,
+    "first": "resting",
+    "second": "resting",
+    "agreed": true,
+    "bit_identical": true
+   },
+   {
+    "scene": 5,
+    "first": "with_someone_else",
+    "second": "with_someone_else",
+    "agreed": true,
+    "bit_identical": true
+   },
+   {
+    "scene": 6,
+    "first": "focused_on_something",
+    "second": "focused_on_something",
+    "agreed": true,
+    "bit_identical": true
+   },
+   {
+    "scene": 7,
+    "first": "focused_on_something",
+    "second": "focused_on_something",
+    "agreed": true,
+    "bit_identical": true
+   },
+   {
+    "scene": 8,
+    "first": "with_someone_else",
+    "second": "with_someone_else",
+    "agreed": true,
+    "bit_identical": true
+   },
+   {
+    "scene": 9,
+    "first": "unclear",
+    "second": "unclear",
+    "agreed": true,
+    "bit_identical": true
+   },
+   {
+    "scene": 10,
+    "first": "resting",
+    "second": "resting",
+    "agreed": true,
+    "bit_identical": true
+   },
+   {
+    "scene": 11,
+    "first": "with_someone_else",
+    "second": "with_someone_else",
+    "agreed": true,
+    "bit_identical": true
+   },
+   {
+    "scene": 12,
+    "first": "focused_on_something",
+    "second": "focused_on_something",
+    "agreed": true,
+    "bit_identical": true
+   },
+   {
+    "scene": 13,
+    "first": "focused_on_something",
+    "second": "focused_on_something",
+    "agreed": true,
+    "bit_identical": true
+   },
+   {
+    "scene": 14,
+    "first": "with_someone_else",
+    "second": "with_someone_else",
+    "agreed": true,
+    "bit_identical": true
+   },
+   {
+    "scene": 15,
+    "first": "unclear",
+    "second": "unclear",
+    "agreed": true,
+    "bit_identical": true
+   },
+   {
+    "scene": 16,
+    "first": "resting",
+    "second": "resting",
+    "agreed": true,
+    "bit_identical": true
+   },
+   {
+    "scene": 17,
+    "first": "with_someone_else",
+    "second": "with_someone_else",
+    "agreed": true,
+    "bit_identical": true
+   },
+   {
+    "scene": 18,
+    "first": "focused_on_something",
+    "second": "focused_on_something",
+    "agreed": true,
+    "bit_identical": true
+   },
+   {
+    "scene": 19,
+    "first": "focused_on_something",
+    "second": "focused_on_something",
+    "agreed": true,
+    "bit_identical": true
+   }
+  ],
+  "concordance": [
+   {
+    "scene": 0,
+    "d3": "focused_on_something",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 1,
+    "d3": "focused_on_something",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 2,
+    "d3": "with_someone_else",
+    "tier_b": "looking_for_something"
+   },
+   {
+    "scene": 3,
+    "d3": "unclear",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 4,
+    "d3": "resting",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 5,
+    "d3": "with_someone_else",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 6,
+    "d3": "focused_on_something",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 7,
+    "d3": "focused_on_something",
+    "tier_b": "resting"
+   },
+   {
+    "scene": 8,
+    "d3": "with_someone_else",
+    "tier_b": "looking_for_something"
+   },
+   {
+    "scene": 9,
+    "d3": "unclear",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 10,
+    "d3": "resting",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 11,
+    "d3": "with_someone_else",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 12,
+    "d3": "focused_on_something",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 13,
+    "d3": "focused_on_something",
+    "tier_b": "looking_for_something"
+   },
+   {
+    "scene": 14,
+    "d3": "with_someone_else",
+    "tier_b": "settled_in"
+   },
+   {
+    "scene": 15,
+    "d3": "unclear",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 16,
+    "d3": "resting",
+    "tier_b": "resting"
+   },
+   {
+    "scene": 17,
+    "d3": "with_someone_else",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 18,
+    "d3": "focused_on_something",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 19,
+    "d3": "focused_on_something",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 20,
+    "d3": "with_someone_else",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 21,
+    "d3": "unclear",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 22,
+    "d3": "resting",
+    "tier_b": "resting"
+   },
+   {
+    "scene": 23,
+    "d3": "with_someone_else",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 24,
+    "d3": "focused_on_something",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 25,
+    "d3": "focused_on_something",
+    "tier_b": "focused_on_something"
+   },
+   {
+    "scene": 26,
+    "d3": "with_someone_else",
+    "tier_b": "looking_for_something"
+   },
+   {
+    "scene": 27,
+    "d3": "unclear",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 28,
+    "d3": "resting",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 29,
+    "d3": "with_someone_else",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 30,
+    "d3": "focused_on_something",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 31,
+    "d3": "focused_on_something",
+    "tier_b": "focused_on_something"
+   },
+   {
+    "scene": 32,
+    "d3": "with_someone_else",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 33,
+    "d3": "unclear",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 34,
+    "d3": "resting",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 35,
+    "d3": "with_someone_else",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 36,
+    "d3": "focused_on_something",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 37,
+    "d3": "focused_on_something",
+    "tier_b": "resting"
+   },
+   {
+    "scene": 38,
+    "d3": "with_someone_else",
+    "tier_b": "unclear"
+   },
+   {
+    "scene": 39,
+    "d3": "unclear",
+    "tier_b": "unclear"
+   }
+  ]
+ },
+ "intent": {
+  "fixture": "bench/89/gx10-2/sets/intent_set.json",
+  "fixture_header": "40 SYNTHETIC utterances invented for task 89 by the gx10-2 session. Nobody's words: not drawn from the store, from any transcript, or from anything Ryan said. Shapes follow draft 5.2.",
+  "n": 40,
+  "correct": 39,
+  "agreement": 0.975,
+  "true_positives": 12,
+  "n_positive": 12,
+  "true_negatives": 27,
+  "n_negative": 28,
+  "by_group": {
+   "plain": {
+    "n": 8,
+    "correct": 8
+   },
+   "cue": {
+    "n": 4,
+    "correct": 4
+   },
+   "question": {
+    "n": 8,
+    "correct": 8
+   },
+   "instruction": {
+    "n": 8,
+    "correct": 8
+   },
+   "observation": {
+    "n": 6,
+    "correct": 6
+   },
+   "tricky_negated": {
+    "n": 2,
+    "correct": 2
+   },
+   "tricky_conditional": {
+    "n": 1,
+    "correct": 0
+   },
+   "tricky_third": {
+    "n": 1,
+    "correct": 1
+   },
+   "tricky_past": {
+    "n": 2,
+    "correct": 2
+   }
+  },
+  "wrong": [
+   {
+    "id": "i37",
+    "group": "tricky_conditional",
+    "expected": false,
+    "p_true": 0.538,
+    "margin": 0.0761
+   }
+  ],
+  "margin_on_wrong": {
+   "max": 0.0761,
+   "min": 0.0761
+  },
+  "margin_on_right_p50": 0.9953,
+  "rows": [
+   {
+    "id": "i01",
+    "group": "plain",
+    "expected": true,
+    "p_true": 0.9920408217630866,
+    "answer": true,
+    "correct": true,
+    "margin": 0.9840816435261732,
+    "ms": 95.63,
+    "input_tokens": 159
+   },
+   {
+    "id": "i02",
+    "group": "plain",
+    "expected": true,
+    "p_true": 0.9729991435978608,
+    "answer": true,
+    "correct": true,
+    "margin": 0.9459982871957215,
+    "ms": 97.99,
+    "input_tokens": 159
+   },
+   {
+    "id": "i03",
+    "group": "plain",
+    "expected": true,
+    "p_true": 0.8529920534483237,
+    "answer": true,
+    "correct": true,
+    "margin": 0.7059841068966475,
+    "ms": 96.65,
+    "input_tokens": 157
+   },
+   {
+    "id": "i04",
+    "group": "plain",
+    "expected": true,
+    "p_true": 0.8213803027806702,
+    "answer": true,
+    "correct": true,
+    "margin": 0.6427606055613404,
+    "ms": 93.85,
+    "input_tokens": 157
+   },
+   {
+    "id": "i05",
+    "group": "plain",
+    "expected": true,
+    "p_true": 0.9774251758634249,
+    "answer": true,
+    "correct": true,
+    "margin": 0.9548503517268498,
+    "ms": 92.94,
+    "input_tokens": 157
+   },
+   {
+    "id": "i06",
+    "group": "plain",
+    "expected": true,
+    "p_true": 0.9985964454539726,
+    "answer": true,
+    "correct": true,
+    "margin": 0.9971928909079453,
+    "ms": 94.36,
+    "input_tokens": 156
+   },
+   {
+    "id": "i07",
+    "group": "plain",
+    "expected": true,
+    "p_true": 0.9990971142743186,
+    "answer": true,
+    "correct": true,
+    "margin": 0.9981942285486372,
+    "ms": 96.21,
+    "input_tokens": 157
+   },
+   {
+    "id": "i08",
+    "group": "plain",
+    "expected": true,
+    "p_true": 0.8555041893838036,
+    "answer": true,
+    "correct": true,
+    "margin": 0.7110083787676071,
+    "ms": 101.58,
+    "input_tokens": 159
+   },
+   {
+    "id": "i09",
+    "group": "cue",
+    "expected": true,
+    "p_true": 0.9982377755493419,
+    "answer": true,
+    "correct": true,
+    "margin": 0.9964755510986838,
+    "ms": 96.42,
+    "input_tokens": 158
+   },
+   {
+    "id": "i10",
+    "group": "cue",
+    "expected": true,
+    "p_true": 0.9992284601249094,
+    "answer": true,
+    "correct": true,
+    "margin": 0.9984569202498188,
+    "ms": 96.02,
+    "input_tokens": 157
+   },
+   {
+    "id": "i11",
+    "group": "cue",
+    "expected": true,
+    "p_true": 0.9976514194852333,
+    "answer": true,
+    "correct": true,
+    "margin": 0.9953028389704666,
+    "ms": 96.47,
+    "input_tokens": 157
+   },
+   {
+    "id": "i12",
+    "group": "cue",
+    "expected": true,
+    "p_true": 0.9986569923921342,
+    "answer": true,
+    "correct": true,
+    "margin": 0.9973139847842685,
+    "ms": 94.16,
+    "input_tokens": 156
+   },
+   {
+    "id": "i13",
+    "group": "question",
+    "expected": false,
+    "p_true": 0.0011846725909960452,
+    "answer": false,
+    "correct": true,
+    "margin": 0.997630654818008,
+    "ms": 97.16,
+    "input_tokens": 156
+   },
+   {
+    "id": "i14",
+    "group": "question",
+    "expected": false,
+    "p_true": 0.005770354057253364,
+    "answer": false,
+    "correct": true,
+    "margin": 0.9884592918854933,
+    "ms": 96.3,
+    "input_tokens": 157
+   },
+   {
+    "id": "i15",
+    "group": "question",
+    "expected": false,
+    "p_true": 0.001127483260895208,
+    "answer": false,
+    "correct": true,
+    "margin": 0.9977450334782095,
+    "ms": 95.1,
+    "input_tokens": 158
+   },
+   {
+    "id": "i16",
+    "group": "question",
+    "expected": false,
+    "p_true": 0.0013172802209711946,
+    "answer": false,
+    "correct": true,
+    "margin": 0.9973654395580576,
+    "ms": 95.26,
+    "input_tokens": 158
+   },
+   {
+    "id": "i17",
+    "group": "question",
+    "expected": false,
+    "p_true": 0.001836369498305036,
+    "answer": false,
+    "correct": true,
+    "margin": 0.99632726100339,
+    "ms": 94.94,
+    "input_tokens": 155
+   },
+   {
+    "id": "i18",
+    "group": "question",
+    "expected": false,
+    "p_true": 0.0010374314939373258,
+    "answer": false,
+    "correct": true,
+    "margin": 0.9979251370121254,
+    "ms": 107.56,
+    "input_tokens": 156
+   },
+   {
+    "id": "i19",
+    "group": "question",
+    "expected": false,
+    "p_true": 0.0020982408100593372,
+    "answer": false,
+    "correct": true,
+    "margin": 0.9958035183798813,
+    "ms": 111.97,
+    "input_tokens": 158
+   },
+   {
+    "id": "i20",
+    "group": "question",
+    "expected": false,
+    "p_true": 0.001269683692692574,
+    "answer": false,
+    "correct": true,
+    "margin": 0.9974606326146148,
+    "ms": 107.23,
+    "input_tokens": 158
+   },
+   {
+    "id": "i21",
+    "group": "instruction",
+    "expected": false,
+    "p_true": 0.0341189320642223,
+    "answer": false,
+    "correct": true,
+    "margin": 0.9317621358715554,
+    "ms": 113.08,
+    "input_tokens": 157
+   },
+   {
+    "id": "i22",
+    "group": "instruction",
+    "expected": false,
+    "p_true": 0.006709984548704651,
+    "answer": false,
+    "correct": true,
+    "margin": 0.9865800309025907,
+    "ms": 108.44,
+    "input_tokens": 154
+   },
+   {
+    "id": "i23",
+    "group": "instruction",
+    "expected": false,
+    "p_true": 0.025160402926732394,
+    "answer": false,
+    "correct": true,
+    "margin": 0.9496791941465352,
+    "ms": 102.68,
+    "input_tokens": 155
+   },
+   {
+    "id": "i24",
+    "group": "instruction",
+    "expected": false,
+    "p_true": 0.4438577116554985,
+    "answer": false,
+    "correct": true,
+    "margin": 0.11228457668900305,
+    "ms": 102.63,
+    "input_tokens": 155
+   },
+   {
+    "id": "i25",
+    "group": "instruction",
+    "expected": false,
+    "p_true": 0.008139504939840057,
+    "answer": false,
+    "correct": true,
+    "margin": 0.9837209901203199,
+    "ms": 94.64,
+    "input_tokens": 154
+   },
+   {
+    "id": "i26",
+    "group": "instruction",
+    "expected": false,
+    "p_true": 0.222477187880119,
+    "answer": false,
+    "correct": true,
+    "margin": 0.555045624239762,
+    "ms": 95.91,
+    "input_tokens": 157
+   },
+   {
+    "id": "i27",
+    "group": "instruction",
+    "expected": false,
+    "p_true": 0.021015507431925207,
+    "answer": false,
+    "correct": true,
+    "margin": 0.9579689851361496,
+    "ms": 95.9,
+    "input_tokens": 156
+   },
+   {
+    "id": "i28",
+    "group": "instruction",
+    "expected": false,
+    "p_true": 0.0026116450379791564,
+    "answer": false,
+    "correct": true,
+    "margin": 0.9947767099240417,
+    "ms": 99.67,
+    "input_tokens": 156
+   },
+   {
+    "id": "i29",
+    "group": "observation",
+    "expected": false,
+    "p_true": 0.0034063577534695394,
+    "answer": false,
+    "correct": true,
+    "margin": 0.9931872844930609,
+    "ms": 93.52,
+    "input_tokens": 156
+   },
+   {
+    "id": "i30",
+    "group": "observation",
+    "expected": false,
+    "p_true": 0.0013538303014381998,
+    "answer": false,
+    "correct": true,
+    "margin": 0.9972923393971236,
+    "ms": 93.76,
+    "input_tokens": 154
+   },
+   {
+    "id": "i31",
+    "group": "observation",
+    "expected": false,
+    "p_true": 0.0008351626662655718,
+    "answer": false,
+    "correct": true,
+    "margin": 0.9983296746674688,
+    "ms": 95.93,
+    "input_tokens": 155
+   },
+   {
+    "id": "i32",
+    "group": "observation",
+    "expected": false,
+    "p_true": 0.0005593917340255838,
+    "answer": false,
+    "correct": true,
+    "margin": 0.9988812165319488,
+    "ms": 96.55,
+    "input_tokens": 155
+   },
+   {
+    "id": "i33",
+    "group": "observation",
+    "expected": false,
+    "p_true": 0.00044365637102616157,
+    "answer": false,
+    "correct": true,
+    "margin": 0.9991126872579477,
+    "ms": 95.59,
+    "input_tokens": 156
+   },
+   {
+    "id": "i34",
+    "group": "observation",
+    "expected": false,
+    "p_true": 0.0008126852478253578,
+    "answer": false,
+    "correct": true,
+    "margin": 0.9983746295043493,
+    "ms": 96.42,
+    "input_tokens": 156
+   },
+   {
+    "id": "i35",
+    "group": "tricky_negated",
+    "expected": false,
+    "p_true": 0.014809821846006568,
+    "answer": false,
+    "correct": true,
+    "margin": 0.9703803563079869,
+    "ms": 93.72,
+    "input_tokens": 158
+   },
+   {
+    "id": "i36",
+    "group": "tricky_negated",
+    "expected": false,
+    "p_true": 0.009578854721282101,
+    "answer": false,
+    "correct": true,
+    "margin": 0.9808422905574358,
+    "ms": 95.33,
+    "input_tokens": 155
+   },
+   {
+    "id": "i37",
+    "group": "tricky_conditional",
+    "expected": false,
+    "p_true": 0.538027144371816,
+    "answer": true,
+    "correct": false,
+    "margin": 0.07605428874363196,
+    "ms": 96.1,
+    "input_tokens": 158
+   },
+   {
+    "id": "i38",
+    "group": "tricky_third",
+    "expected": false,
+    "p_true": 0.015690535667511368,
+    "answer": false,
+    "correct": true,
+    "margin": 0.9686189286649772,
+    "ms": 97.16,
+    "input_tokens": 156
+   },
+   {
+    "id": "i39",
+    "group": "tricky_past",
+    "expected": false,
+    "p_true": 0.002304206404874456,
+    "answer": false,
+    "correct": true,
+    "margin": 0.9953915871902511,
+    "ms": 101.18,
+    "input_tokens": 155
+   },
+   {
+    "id": "i40",
+    "group": "tricky_past",
+    "expected": false,
+    "p_true": 0.001591711626427502,
+    "answer": false,
+    "correct": true,
+    "margin": 0.996816576747145,
+    "ms": 95.81,
+    "input_tokens": 156
+   }
+  ]
+ },
+ "ended": "2026-10-13T02:10:12Z",
+ "mem_available_gib_at_end": 45.05
+}

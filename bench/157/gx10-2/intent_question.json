@@ -1,0 +1,8 @@
+{
+ "type": "noul",
+ "instructions": "Is the speaker stating an intention to do something themselves, later? Answer true only for an intention they have not yet carried out. A question, an instruction to the robot, an observation, something already done, something decided against, and something merely conditional are all false.",
+ "criteria": {
+  "false": "no stated future intention of their own",
+  "true": "the speaker states an intention to do something later"
+ }
+}
