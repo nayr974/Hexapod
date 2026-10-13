@@ -2916,6 +2916,30 @@ other worker's box; a brief names the box it is for.
   `types.py:25`, `app.py:212`): latent, the live child carries the env name; the
   147 B.2 rule applies (a service URL is read from the env with no code default,
   or its absence fails loudly), ruled engineering, gx10-1, the shape its own.
+- A `role='user'` ROW IS NOT RYAN'S TURN: the social layer writes `role='user'`
+  rows with `source='social'` (migration 0020), so the quiet gate's clause 5
+  ("his quiet since his last turn") read 255 s on 2026-10-13 17:17Z when his last
+  VOICE turn was 71 minutes old (16:06:28Z; the four rows since all social), and
+  the ruled 600 s courtesy, had it been live, would have held a restart SHUT
+  indefinitely on the robot's own activity (gx10-1, caught by the gate printing
+  the latest turn's source beside the clause). RULED: his turns are
+  `source IN ('voice','web')`; `social` is the robot's, `overheard` is not
+  addressed to it and is counted separately by name, NULL predates the column;
+  clause 5, the WINDOW-COST count (his turns inside [stop, serve line]) and every
+  population "about his turns" carry that filter in the query and print the
+  per-source breakdown. And A MERGE GIT CALLS CLEAN CAN MERGE WRONGLY: 160's
+  fifth gate sat in its own `if` block after the loop body, so 161's census
+  before `"$g"` auto-merged conflict-free and left the fifth gate the one with no
+  census, the hole 161 exists to close, and 161's arms (count the literal once)
+  could not see it; the invariant counts against the script's own `gate_count`
+  increments, never a literal or the `for` list (gx10-1, c662ba23). And a shape
+  pin that identifies a loop by GLOBAL UNIQUENESS (`len(dones) == 1`) is
+  falsified by any unrelated loop and trains the reader to weaken it; the
+  matching `done` is the one at the same indentation. And `$REPO/.venv` exists
+  in a main checkout and NOT in a worktree, where every receipt on gx10-1 is
+  taken; a `cmd 2>&1 | sed` whose first command dies leaves a MISSING LINE, not
+  an error, so 160's collection census had never run on gx10-1 and said nothing
+  (fixed: the interpreter resolved, the absence printed as UNREAD, not a zero).
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
