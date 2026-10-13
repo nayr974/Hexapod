@@ -9,8 +9,12 @@ Author: the planning session.
 ## The standing fault, in full
 
 Since 2026-10-12, on every reply during which the social layer initiates an
-act, the robot's head leaves Ryan's face: peak `head.yaw` 48.70 deg during a
-reply, driven through both halves on gx10-2. Task 156(b) (10c77a2d) added
+act, the robot's head leaves Ryan's face: the emotion frame goes out with the
+facing channels at full authority (CORRECTED 2026-10-13 21:1xZ on gx10-1's
+read: the 48.70 deg this brief first quoted is `emotion_specs.py:257`'s
+`amplitude=0.85` rad, a spec literal recovered through the chain, not a
+measurement of the head; the measured member of that family is the worst
+facing error, 55.04 deg, results 146). Task 156(b) (10c77a2d) added
 `facing=not in_conversation` on a composed act's emotion frame
 (`bid.py:298-303` for `answer`, `:377` for `initiate`) so the body withholds
 the two channels that aim the head while he is in conversation. It is never
@@ -60,11 +64,15 @@ change; nothing here waits on him.
    openings); write it in the results with the measured `acts 0`, propose
    nothing.
 4. **Measure after the publish.** The restart is gx10-1's at its next
-   publish; the read is the peak `head.yaw` during replies with an
-   initiated act over the first hour Ryan talks, against the 48.70 deg
-   before, from `body.gaze_relay` / the head budget's rows (the before
-   figure's query named in results 152 section 8, reuse it). gx10-1 reads
-   it at the step line; gx10-2 does not need the box.
+   publish; the read NAMES ITS QUANTITY: the ACHIEVED FACING ERROR off the
+   robot (the head's measured bearing from his face during replies with an
+   initiated act, bounded window, the emotion known to have fired), against
+   the 55.04 deg worst of results 146, never the commanded amplitude (a spec
+   literal; a live sample against it reads as agreement or regression by
+   where in the cycle it lands), and never both in one column. The step
+   line's first sentence is the discrimination the arm proved: weight 0.0
+   on both facing channels with `facing: false`, full authority without.
+   gx10-1 reads it at the step line; gx10-2 does not need the box.
 5. **Clean-up found alongside, in the same commit if one-line, else
    named:** `glance_aside_period_s` has no production caller (design 3.1's
    periodic look-aside unimplemented; two test callers), so its constant
