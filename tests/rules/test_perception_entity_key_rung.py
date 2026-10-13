@@ -71,12 +71,13 @@ measured 0.267-0.330 band. Offline: no ONNX, no GPU, no camera, no store.
 
 from __future__ import annotations
 
-import pytest
 from perception.people import PersonsStage, entity_key
 from perception.track import (
     GRAVEYARD_PURGE_S,
     IDENTITY_LINGER_S,
+    KNOWN_MIN_AGE_S,
     RESURRECT_MIN_COS,
+    RESURRECT_WINDOW_S,
     STATUS_IDENTIFYING,
     STATUS_KNOWN,
     STATUS_UNCERTAIN,
@@ -387,50 +388,86 @@ def test_a_stranger_on_his_live_track_inherits_his_key_which_ryan_accepted():
         "was changed to fix")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "BRIEF 159, OPEN AND OWNED -- NOT the risk Ryan accepted in "
-        "RYAN-DECISIONS 62. He accepted a stranger on his LIVE, continuously "
-        "detected track (the test above). This is a DISCONTINUOUS track: he "
-        "leaves, the track dies inside its linger, and a stranger resurrects "
-        "it within RESURRECT_WINDOW_S 30 s at RESURRECT_IOU 0.2 on overlap "
-        "ALONE, because rules 4's Phase 2 cosine refusal -- which exists in "
-        "these words, 'a DIFFERENT person standing where a known track died "
-        "must NOT inherit its identity history' -- is gated `if dead.status "
-        "== STATUS_KNOWN` at track.py:1125 and a track that dies in its "
-        "linger is `uncertain`. Wrong under either answer to 62, and "
-        "reachable in the house: chin on hand, he leaves, somebody sits down "
-        "within half a minute. This xfail is the known gap WITH AN OWNER: "
-        "brief 159 makes the guard read a CARRIED identity rather than a "
-        "voted one, and the day it lands this goes XPASS and the marker comes "
-        "off. Do not delete it -- a deleted test is a gap nobody can find."),
-)
+def _in_view_keys(stage) -> list[str]:
+    """The keys the social layer iterates, which is the surface Ryan felt.
+
+    `_roster_row` asserts a single entity and a REFUSED resurrection
+    legitimately leaves two -- the retired one out of view and the fresh track
+    in it -- so the arms below read the in-view set instead of one row. It is
+    the writer's own field: `people.PeopleModel.snapshot()['in_view']`.
+    """
+    return list(stage.people.snapshot(stage.now)["in_view"])
+
+
+def _dead_uncertain():
+    """He is recognised, puts his hand up, then leaves: A TRACK THAT DIED
+    `uncertain` WHILE CARRYING HIS NAME.
+
+    Writer-driven throughout, as the whole file is: ten seconds of a face that
+    clears the gallery's bar, five of embeddings at cosine 0.30 until the real
+    clause lets go, then five seconds of an empty room so rules 4's Phase 4
+    stamps `dead_at` and pops it to the graveyard. Nothing sets `status`,
+    `label`, `was_known_as` or `pid`.
+    """
+    stage, faces, clock = _rig()
+    pids = _run(stage, faces, clock, [face(emb=RYAN)], 10.0)
+    assert len(pids) == 1, f"the mint is the premise of this fixture: {pids}"
+    pid = pids.pop()
+    _run(stage, faces, clock, [face(emb=HAND)], 5.0)
+    _run(stage, faces, clock, [], 5.0)
+    assert stage.tracker.live() == [], "the premise: the track is dead"
+    return stage, faces, clock, pid
+
+
 def test_a_stranger_may_not_wear_his_key_by_resurrecting_his_dead_track():
-    """PHASE 2, and a GUARD THAT DOES NOT COVER THE STATE H.1 ADDED.
+    """PHASE 2, ARMS A AND B -- BRIEF 159, LANDED. Was `xfail(strict=True)`.
 
-    `track.py:1121-1128` refuses a resurrection to a face that does not clear
-    `RESURRECT_MIN_COS` against the dead track -- the rule exists in those
+    `track.py`'s Phase 2 refuses a resurrection to a face that does not clear
+    `RESURRECT_MIN_COS` against the dead track, and the rule exists in those
     words: "a DIFFERENT person standing where a known track died must NOT
-    inherit its identity history". It is written `if dead.status ==
-    STATUS_KNOWN` (`:1125`), and task 36 Part H.1 introduced a state that
-    carries an identity and is NOT `known`: `uncertain`. So a track that dies
-    inside its linger is resurrected on overlap alone.
+    inherit its identity history". It was written `if dead.status ==
+    STATUS_KNOWN`, and task 36 Part H.1 had added a state that CARRIES an
+    identity and is not `known`: `uncertain`, `label` dropped and
+    `was_known_as` kept. So a track that died inside its linger was
+    resurrected on `RESURRECT_IOU` 0.2 alone, `RESURRECT_WINDOW_S` 30 s wide,
+    with NO cosine check at all, inheriting `was_known_as` and the pid.
 
-    Measured on 2026-10-13, both arms: the known-at-death CONTROL is refused
-    and the stranger gets a fresh `tr:` track -- asserted below, so this test
-    cannot pass or fail for want of the guard existing at all; the
-    uncertain-at-death arm resurrects the SAME `track_id`, inherits
-    `was_known_as`, inherits his pid, and `carried_identity` answers "Ryan".
+    THE GUARD NOW READS `dead.carried_identity(now) is not None`, and this test
+    is the two stranger arms of it:
 
-    The control's assertions run BEFORE the xfailing one on purpose: if the
-    guard broke for `known` too, this would still be xfail and nobody would
+      * ARM B, THE CONTROL -- he was KNOWN when the track died. Refused before
+        the change and after it, and that is structural rather than lucky:
+        `recompute`'s two `known` assignments both set a non-empty label, and a
+        falsy `best_label` scores `best_share` 0.0 so `known` with no label is
+        unreachable, therefore `status == STATUS_KNOWN` IMPLIES
+        `carried_identity(now) is not None`. The new test is a STRICT SUPERSET
+        of the old one and no previously-refused resurrection became allowed.
+      * ARM A, THE FIX -- his hand was up, so the track died `uncertain`
+        carrying "Ryan". A stranger at cosine 0.0 is refused, gets a fresh
+        track, and inherits no name, no pid and no history.
+
+    NOT the risk Ryan accepted in RYAN-DECISIONS 62. He accepted a stranger on
+    his LIVE, continuously detected track (the test above), where `misses == 0`
+    and no criterion can tell the stranger from a hand in front of his own
+    face. This is a DISCONTINUOUS track -- he left, the track DIED, somebody
+    else arrived -- so it is wrong under either answer to 62, and it is
+    reachable in his house: chin on hand, he leaves, somebody sits down within
+    half a minute.
+
+    The control's assertions run BEFORE the arm's on purpose: if the guard
+    broke for `known` too, the arm alone could still pass and nobody would
     know, so the control failing is a different and louder event.
+
+    AND ARM C, THE LEGITIMATE RETURN, IS THE ACCEPTANCE CRITERION FOR THIS
+    CHANGE, NOT THIS TEST -- a guard that refused every resurrection would
+    satisfy everything below and would forget him every time he turned his
+    head. It is the next test, and it is where a correct guard and a
+    refuse-everything guard part.
     """
     assert RESURRECT_MIN_COS == 0.40
     assert float(cosine(RYAN, STRANGER)) < RESURRECT_MIN_COS
 
-    # --- the control: he was KNOWN when the track died
+    # --- ARM B, the control: he was KNOWN when the track died
     stage, faces, clock = _rig()
     _run(stage, faces, clock, [face(emb=RYAN)], 10.0)
     known_tid = stage.tracker.live()[0].track_id
@@ -445,33 +482,265 @@ def test_a_stranger_may_not_wear_his_key_by_resurrecting_his_dead_track():
     assert control[0].was_known_as is None
     assert control[0].carried_identity(stage.now) is None
 
-    # --- the arm: his hand was up, so the track died UNCERTAIN
-    stage, faces, clock = _rig()
-    _run(stage, faces, clock, [face(emb=RYAN)], 10.0)
-    his_tid = stage.tracker.live()[0].track_id
-    _run(stage, faces, clock, [face(emb=HAND)], 5.0)
-    _run(stage, faces, clock, [], 5.0)
-    assert stage.tracker.live() == []
+    # --- ARM A, the fix: his hand was up, so the track died UNCERTAIN
+    stage, faces, clock, his_pid = _dead_uncertain()
+    his_tid = next(iter(stage.tracker.graveyard))
     dead = stage.tracker.graveyard[his_tid]
     assert dead.was_known_as == "Ryan"
     assert dead.status == STATUS_UNCERTAIN, (
-        "the gap in the guard, named: the cosine check reads `== STATUS_KNOWN`")
-    his_pid = dead.pid
+        "the state the old guard could not see: it read `== STATUS_KNOWN`")
+    assert dead.carried_identity(stage.now) == "Ryan", (
+        "and this is what the guard reads instead -- the name the dead track "
+        "is still evidence of, which is the whole of brief 159")
+    assert dead.pid == his_pid
 
     _run(stage, faces, clock, [face(emb=STRANGER)], 3.0)
     arm = stage.tracker.live()
     assert len(arm) == 1, arm
-    assert arm[0].track_id == his_tid, (
-        "a stranger resurrected his track on IoU alone, 30 s wide")
-    assert arm[0].pid == his_pid, "and inherited his pid"
-    assert arm[0].carried_identity(stage.now) == "Ryan"
+    assert arm[0].track_id != his_tid, (
+        "A STRANGER MUST NOT INHERIT HIS TRACK BY THIS ROUTE. Brief 159: the "
+        "cosine refusal now applies to a CARRIED identity and not only to a "
+        "voted one, so a face at cosine 0.0 gets its own track")
+    assert arm[0].pid != his_pid, "and does not inherit his pid"
+    assert arm[0].was_known_as is None
+    assert arm[0].carried_identity(stage.now) is None
+    assert his_tid in stage.tracker.graveyard, (
+        "the refusal leaves his dead track where it was, so his OWN return "
+        "inside the window can still have it -- which is the next test")
 
-    assert _roster_row(stage)["key"] != RYAN_KEY, (
-        "A STRANGER MUST NOT WEAR HIS KEY BY THIS ROUTE. Brief 159: this is "
-        "the DISCONTINUOUS case, not the continuous one Ryan accepted in "
-        "RYAN-DECISIONS 62, and Phase 2 already has the refusal that would "
-        "stop it -- it is simply gated on `STATUS_KNOWN` instead of on a "
-        "carried identity")
+    assert _in_view_keys(stage) != [RYAN_KEY], (
+        "and the brain is not handed his key for somebody else: this is the "
+        "DISCONTINUOUS case, not the continuous one Ryan accepted in "
+        "RYAN-DECISIONS 62")
+    assert RYAN_KEY not in _in_view_keys(stage)
+
+
+def test_the_same_face_returning_inside_the_window_still_resurrects_his_track():
+    """ARM C -- THE ACCEPTANCE CRITERION FOR BRIEF 159, AND NOT ARM A.
+
+    Arm A is satisfied by a guard that refuses everything, and a guard that
+    refuses everything is a robot that forgets him every time he turns his
+    head: a worse robot than the bug. A test in which a correct guard and a
+    refuse-everything guard agree proves nothing, so THIS is the one that
+    decides the change, and it is the reason the fix is a cosine test and not
+    a flat refusal for a carried identity.
+
+    THE CRITERION THAT SEPARATES THEM is the one rules 4 already applied to a
+    `known` death, used unchanged: the cosine of the returning face against THE
+    DEAD TRACK'S OWN LAST EMBEDDING. `_apply` assigns `track.embedding =
+    det.embedding` outright, with no EMA, so that vector is the last thing the
+    camera saw on this track -- a continuity test, not a gallery test. He goes
+    away behind his hand and comes back behind his hand at cosine 1.0, clears
+    the 0.40 bar, and his track, his pid and his carried name come back with
+    him. The stranger of the test above scores 0.0 on the very same comparison,
+    which is the whole separation in one number.
+    """
+    stage, faces, clock, his_pid = _dead_uncertain()
+    his_tid = next(iter(stage.tracker.graveyard))
+    dead = stage.tracker.graveyard[his_tid]
+    assert dead.carried_identity(stage.now) == "Ryan"
+
+    # the returning face, measured against the dead track rather than asserted:
+    # cosine 1.0, where the stranger is 0.0 and the bar is 0.40.
+    assert float(cosine(dead.embedding, HAND)) >= RESURRECT_MIN_COS
+
+    _run(stage, faces, clock, [face(emb=HAND)], 3.0)
+    back = stage.tracker.live()
+    assert len(back) == 1, back
+    assert back[0].track_id == his_tid, (
+        "THE LEGITIMATE RETURN MUST STILL BE A RESURRECTION. If you are here "
+        "because this went red, the guard has stopped separating his face "
+        "from a stranger's and is refusing both -- read brief 159's stop "
+        "condition before changing anything else")
+    assert back[0].pid == his_pid, "with his pid, so no re-mint and no re-greet"
+    assert back[0].was_known_as == "Ryan"
+    assert back[0].carried_identity(stage.now) == "Ryan"
+    assert _in_view_keys(stage) == [RYAN_KEY], (
+        "and the brain gets his key back, with the focus history under it")
+    assert his_tid not in stage.tracker.graveyard, "popped, not copied"
+
+
+def test_his_own_return_with_a_changed_face_costs_two_seconds_and_not_his_pid():
+    """ARM C's UNTIDY HALF: WHAT THIS CHANGE REALLY COSTS HIM, DRIVEN.
+
+    The guard separates on appearance ACROSS THE GAP, so it cannot tell "the
+    same man, who has since taken his hand down" from a stranger. His track
+    dies `uncertain` holding a hand-occluded embedding; he comes back face
+    clear; that is cosine 0.30 against the last thing the camera saw, below the
+    0.40 bar, and 0.30 is results 36's MEASURED hand-occlusion number
+    (0.267-0.330), not an invented one. Pre-fix this resurrected on overlap
+    alone. Now it is refused and he gets a fresh track.
+
+    WHAT THAT COSTS, MEASURED RATHER THAN ARGUED: two seconds, which is
+    `KNOWN_MIN_AGE_S`, and NOT his identity. The anonymous ledger re-matches
+    his clear face to the bank it already holds, so the fresh track carries THE
+    SAME PID; the roster reads `anon:<pid>` for about a second and `id:Ryan`
+    from 2.0 s. Set against it: a stranger wearing `id:Ryan` for as long as a
+    resurrected track lives, 30 s wide. That is the trade, taken deliberately,
+    and it is the SAME cost rules 4's `known` branch has always paid for the
+    same reason -- the change makes the `uncertain` case behave like the
+    `known` one, which is brief 159's whole goal.
+
+    THE LEVER THAT WOULD REMOVE THIS COST IS NAMED AND NOT TAKEN: the detection
+    carries the gallery's own verdict (`det.match.label`, which `_apply`
+    already reads), so Phase 2 could admit a resurrection whose match NAMES the
+    identity the dead track carries, and his clear face would come straight
+    back. That reaches the gallery into Phase 2 and is a different change from
+    brief 159's, which is scoped to the refusal; it is written down here so the
+    next reader finds the option instead of the cost alone.
+    """
+    stage, faces, clock, his_pid = _dead_uncertain()
+    his_tid = next(iter(stage.tracker.graveyard))
+    dead = stage.tracker.graveyard[his_tid]
+
+    # the number that does the work, read off the writer, not stated
+    assert float(cosine(dead.embedding, RYAN)) < RESURRECT_MIN_COS
+
+    t0 = stage.now
+    _run(stage, faces, clock, [face(emb=RYAN)], 3.0)
+    back = stage.tracker.live()
+    assert len(back) == 1, back
+    assert back[0].track_id != his_tid, (
+        "refused: his own face, but not the one that died here")
+    assert back[0].pid == his_pid, (
+        "AND THIS IS THE HALF THAT MAKES THE TRADE ACCEPTABLE -- the ledger "
+        "re-matched his clear face to the bank it already held, so the "
+        "refusal cost him a track_id and not his identity")
+    assert back[0].status == STATUS_KNOWN
+    assert _in_view_keys(stage) == [RYAN_KEY], (
+        "and the roster names him again by the end of the third second")
+    assert stage.now - t0 <= 3.0
+
+    # and the cost is bounded at KNOWN_MIN_AGE_S, not merely "eventually"
+    assert KNOWN_MIN_AGE_S == 2.0
+    stage2, faces2, clock2, pid2 = _dead_uncertain()
+    t0 = stage2.now
+    _run(stage2, faces2, clock2, [face(emb=RYAN)], 2.0 + TICK)
+    assert _in_view_keys(stage2) == [RYAN_KEY], (
+        f"id:Ryan is back {stage2.now - t0:.3f} s after his return")
+    assert stage2.tracker.live()[0].pid == pid2
+
+
+def test_a_dead_track_with_no_carried_identity_is_untouched_by_this_guard():
+    """ARM D, THE UNTIDY ONE, AND IT IS NOT SKIPPABLE.
+
+    This is the arm that says whether brief 159 is scoped to carried identities
+    or has quietly become a change to ALL resurrection. A track the gallery
+    never named carries nothing, `carried_identity` is None, the cosine clause
+    is never reached, and Phase 2 goes on resurrecting on overlap alone --
+    including for a face at cosine 0.0, which is the untidy half. It looks
+    wrong in isolation and it is rules 4's deliberate choice: with no identity
+    to protect there is nothing for a stranger to inherit, and the alternative
+    is a fresh `tr:` key on every detection gap, which is the churn task 113
+    B.3 went and fixed.
+
+    BOTH HALVES ARE PINNED because a wrong reader and a right one agree on the
+    tidy one: a guard that had leaked past its scope would still resurrect the
+    same face at cosine 1.0, and only the cosine-0.0 half catches it.
+    """
+    def _dead_anonymous():
+        stage, faces, clock = _rig()
+        _run(stage, faces, clock, [face(emb=STRANGER)], 10.0)
+        tid = stage.tracker.live()[0].track_id
+        _run(stage, faces, clock, [], 5.0)
+        assert stage.tracker.live() == []
+        dead = stage.tracker.graveyard[tid]
+        assert dead.was_known_as is None
+        assert dead.carried_identity(stage.now) is None, (
+            "the premise of this arm: nothing to inherit")
+        return stage, faces, clock, tid
+
+    # the tidy half: the same face back, cosine 1.0
+    stage, faces, clock, tid = _dead_anonymous()
+    _run(stage, faces, clock, [face(emb=STRANGER)], 3.0)
+    live = stage.tracker.live()
+    assert len(live) == 1, live
+    assert live[0].track_id == tid, "unchanged: resurrected on overlap"
+
+    # THE UNTIDY HALF: a DIFFERENT face at cosine 0.0, and it still resurrects,
+    # because this guard is about a carried identity and this track has none.
+    stage, faces, clock, tid = _dead_anonymous()
+    dead = stage.tracker.graveyard[tid]
+    assert float(cosine(dead.embedding, RYAN)) < RESURRECT_MIN_COS
+    _run(stage, faces, clock, [face(emb=RYAN)], 3.0)
+    live = stage.tracker.live()
+    assert len(live) == 1, live
+    assert live[0].track_id == tid, (
+        "STILL RESURRECTED, and that is this change's SCOPE being asserted: "
+        "brief 159 touched the carried-identity case and nothing else. If "
+        "this went red, the guard has reached every track and the churn "
+        "metric and phantom suppression moved with it -- which brief 159 "
+        "names as out of scope")
+    assert live[0].carried_identity(stage.now) is None
+
+
+def test_the_carried_identity_cannot_have_expired_where_this_guard_runs():
+    """ARM E, PINNED AS WHAT IT IS: UNREACHABLE, BY AN ORDERING OF CONSTANTS.
+
+    The brief asks for the expired-linger rung to be pinned so the expiry's
+    meaning cannot drift. At THIS site the expiry cannot be reached at all, and
+    the reason is arithmetic rather than a measurement that happened to come
+    out this way: Phase 2 has already skipped every dead track with `(now -
+    dead_at) >= RESURRECT_WINDOW_S` (30 s), while `in_identity_linger`'s DEAD
+    branch holds for `(now - dead_at) <= IDENTITY_LINGER_S` (600 s) off the
+    SAME stamp. 30 < 600, so every dead track that reaches the guard is inside
+    its linger and `carried_identity` has not expired; `GRAVEYARD_PURGE_S`
+    (300 s) removes the object long before 600 s as well.
+
+    THE ASYMMETRY THIS PINS, which is the other half of the site's own comment.
+    For a LIVE track `in_identity_linger` returns True with NO CLOCK AT ALL
+    (`if self.dead_at is None: return True`) -- deliberately, because twenty
+    minutes of a hand over a face must not expire (results 36). So
+    `carried_identity` is UNBOUNDED at `entity_key`, which reads live tracks,
+    and BOUNDED here, which reads dead ones. A reader who carries the
+    live-track intuition into this line will think this guard never expires,
+    and a reader who carries this line's intuition to the rung will think the
+    rung expires. Both are wrong in opposite directions.
+
+    If anybody raises `RESURRECT_WINDOW_S` past `IDENTITY_LINGER_S` this goes
+    red, and the expiry becomes reachable and earns a real arm.
+    """
+    assert RESURRECT_WINDOW_S < IDENTITY_LINGER_S, (
+        f"the whole of arm E: {RESURRECT_WINDOW_S} s of resurrection window "
+        f"inside {IDENTITY_LINGER_S} s of linger, so the linger is live for "
+        "every track Phase 2 can reach")
+    assert GRAVEYARD_PURGE_S < IDENTITY_LINGER_S
+
+    stage, _faces, _clock, _pid = _dead_uncertain()
+    tid = next(iter(stage.tracker.graveyard))
+    dead = stage.tracker.graveyard[tid]
+    assert dead.dead_at is not None, (
+        "a track in `tracks` always has `dead_at is None` -- Phase 4 stamps it "
+        "and pops to the graveyard in one statement group -- so 'dead' means "
+        "'in the graveyard', and that is where this guard's subject lives")
+
+    # every instant Phase 2 can still reach this track, the linger is live
+    for extra in (0.0, 1.0, 10.0, 25.0, RESURRECT_WINDOW_S - 1e-6):
+        at = dead.dead_at + extra
+        assert dead.in_identity_linger(at) is True, extra
+        assert dead.carried_identity(at) == "Ryan", extra
+
+    # and the expiry itself, which only exists far outside that window
+    assert dead.in_identity_linger(dead.dead_at + IDENTITY_LINGER_S) is True
+    assert dead.carried_identity(dead.dead_at + IDENTITY_LINGER_S + 1.0) is None, (
+        "the expiry is real -- it is simply unreachable from Phase 2")
+
+    # THE LIVE/DEAD ASYMMETRY, driven on a LIVE track of the same shape.
+    # `_known_then_occluded` is this file's own writer-driven helper and its
+    # 20 s of occlusion is load-bearing: at FIVE seconds the 10 s vote window
+    # still holds 50 percent named votes, which is exactly
+    # `LABEL_AGREEMENT_HOLD`, so the hysteresis hold keeps the LIVE track
+    # `known` and the asymmetry this test exists to pin cannot be observed.
+    # (`_dead_uncertain` reaches `uncertain` on five because the empty-room
+    # seconds that kill the track prune the named votes out of the window.)
+    stage, _faces, _clock, _pid = _known_then_occluded()
+    alive = stage.tracker.live()[0]
+    assert alive.dead_at is None
+    assert alive.status == STATUS_UNCERTAIN, (
+        "the premise of the asymmetry: a LIVE track carrying an identity")
+    assert alive.in_identity_linger(stage.now + 10 * IDENTITY_LINGER_S) is True, (
+        "NO CLOCK for a live track, which is why `entity_key`'s carried "
+        "identity is unbounded and this guard's is not")
 
 
 # =====================================================================

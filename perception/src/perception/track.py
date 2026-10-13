@@ -1119,10 +1119,50 @@ class TrackManager:
                 overlap = iou(dead.bbox, det.detection.bbox)
                 if overlap < RESURRECT_IOU:
                     continue
-                # rules 4: a `known` dead track also needs cos >= 0.40 --
-                # "a DIFFERENT person standing where a known track died must
-                # NOT inherit its identity history".
-                if dead.status == STATUS_KNOWN:
+                # rules 4: a dead track that CARRIES AN IDENTITY also needs
+                # cos >= 0.40 -- "a DIFFERENT person standing where a known
+                # track died must NOT inherit its identity history".
+                #
+                # TASK 159: THE TEST IS THE CARRIED IDENTITY, NOT THE STATUS
+                # WORD, which is the same correction `people.entity_key` took.
+                # This read `dead.status == STATUS_KNOWN`, which is all rules 4
+                # could say before task 36 Part H.1 existed; H.1 then added a
+                # state that CARRIES an identity and is not `known`
+                # (`uncertain`: `label` dropped, `was_known_as` kept), so a
+                # track that died with a hand over its face was resurrected on
+                # `RESURRECT_IOU` 0.2 alone, 30 s wide, with no cosine check at
+                # all, inheriting `was_known_as` AND the pid. Measured on the
+                # real stage with a synthetic stranger at cosine 0.0 (results
+                # 159 arm A). That is a DISCONTINUOUS track and so is NOT the
+                # live-track absorption Ryan accepted in RYAN-DECISIONS 62; it
+                # is wrong under either answer to that question.
+                #
+                # STRICTLY WIDER THAN WHAT IT REPLACES, so no resurrection that
+                # was refused before is admitted now: `recompute`'s two
+                # `STATUS_KNOWN` assignments both set a non-empty label, and a
+                # falsy `best_label` scores `best_share` 0.0 and cannot clear
+                # `LABEL_AGREEMENT`, so `known` with no label is unreachable --
+                # therefore `status == STATUS_KNOWN` IMPLIES
+                # `carried_identity(now) is not None` and the old test is a
+                # subset of this one. The pair would be redundancy, not depth.
+                #
+                # AND THE CLOCK IS LIVE HERE, UNLIKE AT THE RUNG -- state it at
+                # the site, because a reader who carries the live-track
+                # intuition into this line will think the guard never expires.
+                # `in_identity_linger` has NO CLOCK for a LIVE track ("if
+                # self.dead_at is None: return True", deliberately: twenty
+                # minutes of a hand over the face must not expire, results 36),
+                # so `carried_identity` is UNBOUNDED where `entity_key` reads
+                # it. Every track in `self.graveyard` has `dead_at` set, so the
+                # branch that runs HERE is the DEAD one and the
+                # `IDENTITY_LINGER_S` arithmetic DOES apply: this guard is
+                # bounded. In practice it cannot expire at this site at all --
+                # the window check above has already skipped anything
+                # `RESURRECT_WINDOW_S` (30 s) dead and the linger runs
+                # `IDENTITY_LINGER_S` (600 s) off the same stamp, so the dead
+                # branch is True for every track that reaches this line
+                # (results 159 arm E, pinned by a test on the two constants).
+                if dead.carried_identity(now) is not None:
                     if det.embedding is None or dead.embedding is None:
                         continue
                     if cosine(dead.embedding, det.embedding) < RESURRECT_MIN_COS:
