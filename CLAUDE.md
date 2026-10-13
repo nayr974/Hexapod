@@ -2875,6 +2875,21 @@ other worker's box; a brief names the box it is for.
   comma fraction, so `$1 >= "<ISO>"` compares a bare date to a stamp and matches
   nothing, and the blind reading prints the same `TierUnavailable 0` as the true
   one: a window count prints its total-rows denominator and a non-zero control.
+- A BRIEF WRITTEN IN THE FIRST PERSON HANDS ITS AUTHOR'S AUTHORITY TO WHOEVER READS
+  IT: on 2026-10-13 gx10-1 wrote its own brief for 161 saying "I decide" and "tell
+  me", and the results file's first draft read "decisions 1-3 were taken by Ryan"
+  plus eight more "Ryan" where it meant the box, including a decision that overrode
+  the planning session's brief; Ryan had never seen 161. A brief names its author in
+  the third person, and his word arrives only quoted from RYAN-DECISIONS or his own
+  session (the author-field rule's sibling). And A TRACKING COMMIT CAN DROP THE
+  CALLS IT WAS TRACKING: 36a904c2 tracked the receipt "so it stops carrying a blind
+  field" and carried none of the 17 `box_census.sh` call sites across from the 17
+  bench-archive receipt scripts it replaced (every one called it; the old wiring
+  printed NOTED, NOT VOID and carried on, so the 2026-10-03 rule was never enforced
+  by anything); a replacement is checked against the replaced scripts' CALL LIST, not
+  their prose. And a census taken before and after a 22-minute gate is a sampler
+  with a 22-minute blind interval, the 2026-10-03 event's own shape; a watcher is
+  continuous (161 follow-up).
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
