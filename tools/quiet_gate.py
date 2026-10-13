@@ -275,11 +275,15 @@ CLAUSE 5 -- Ryan's own quiet since his last turn. WAIVED BY DEFAULT: the
     process start cites its own measurement and does not depend on this one.
 
     WHAT IS MEASURED, AND THE CLOCK TRAPS IT STEPS AROUND.
-      * `SELECT max(ts) FROM turns WHERE role = 'user'`.
-        `brain/src/brain/store/schema.sql:47` carries the column's own CHECK,
-        `role IN ('user', 'assistant', 'system')`, so `'user'` is the writer's
-        spelling and not a guess. NO TURN TEXT IS READ OR PRINTED: the query
-        names `ts` and `role` and nothing else, because `turns.text` is where
+      * `SELECT max(ts) FROM turns WHERE role = 'user'
+        AND source IN ('voice', 'web')`.
+        `brain/src/brain/store/schema.sql:47` carries the role column's own
+        CHECK, `role IN ('user', 'assistant', 'system')`, and `:55-56` carries
+        the source column's, so neither name is a guess. WHY THE SOURCE FILTER
+        IS THERE AT ALL is THE POPULATION section below, and it is the one
+        thing about this clause most likely to be read as a tidy-up: it is not.
+        NO TURN TEXT IS READ OR PRINTED: the five queries name `ts`, `role`,
+        `source` and `count(*)` and nothing else, because `turns.text` is where
         Ryan's words live.
       * NOT `state.ts`. Per results 133 Part C `state.ts` is NOT an as-of --
         `room_now` carries a `ts` 27 days stale while `updated_at` tracks to
@@ -308,12 +312,14 @@ CLAUSE 5 -- Ryan's own quiet since his last turn. WAIVED BY DEFAULT: the
         with `now()`).
 
     THE CASES. Each is a different answer, and not one of them is a silent pass:
-      * NO `role='user'` ROW AT ALL -> OPEN. The instrument answered: there is
-        no last turn, so no courtesy is owed. This is NOT "a clause that could
-        not be evaluated", which is the FAILED case -- compare clause 2, where
-        an unreadable serve line is FAILED because the INSTRUMENT failed. The
-        distinction is the one between "I could not find it" and "it is not
-        there" (CLAUDE.md, task 99 G.1).
+      * NO TURN OF HIS AT ALL -> OPEN, with the per-source census printed, so
+        that a store holding thirty-one of the robot's rows and none of his
+        reads as what it is instead of as an empty table. The instrument
+        answered: there is no last turn, so no courtesy is owed. This is NOT "a
+        clause that could not be evaluated", which is the FAILED case --
+        compare clause 2, where an unreadable serve line is FAILED because the
+        INSTRUMENT failed. The distinction is the one between "I could not find
+        it" and "it is not there" (CLAUDE.md, task 99 G.1).
       * A STAMP AHEAD OF THIS BOX'S CLOCK -> FAILED. Both the stamp and `now`
         come from this box, so a negative elapsed is a real disagreement and
         not a rounding, and it is refused rather than clamped to zero.
@@ -338,13 +344,86 @@ CLAUSE 5 -- Ryan's own quiet since his last turn. WAIVED BY DEFAULT: the
         store whose `ts` column has two shapes is not a store this gate takes
         any verdict from. Noted here because it surprises: waiving the wait
         does not waive the shape control.
-    PRINTED AND NOT ACTED ON: the `source` of the latest user turn
-    (`schema.sql:50`, one of 'voice', 'web', 'overheard'). An 'overheard' turn
-    was not addressed to the robot, but whether that should widen or narrow the
-    clause is a design choice and this gate does not make one -- the same
-    treatment `DeadlineExceeded` gets in clause 2. `speaker` is not filtered
-    either: EVERY `role='user'` turn counts, which is the direction that shuts
-    more often.
+    THE POPULATION: `role='user' AND source IN ('voice', 'web')`.
+    A `role='user'` ROW IS NOT RYAN'S TURN, and reading it as one was a real
+    fault in this clause, not an untidiness. `schema.sql:55-56` carries the
+    column's own CHECK (`TURN_SOURCES`, quoted there verbatim with its line
+    numbers); his two channels are SLICED out of it and never retyped, the same
+    way `RYAN_ROLE = TURN_ROLES[0]` is.
+
+    WHAT WENT WRONG. Migration 0020 (`turns_source_social`, task 137 E2,
+    applied 2026-10-03) gave the social layer `role='user'` rows with
+    `source='social'`: the robot's OWN impulses, written where a person's turn
+    goes, because the user/assistant pairing is what every reader of the
+    history is built on and `role` cannot change without breaking it.
+    `brain/src/brain/context/history.py:205-222` calls such a row "THE ONE
+    PLACE A WRONG LABEL PUTS THE ROBOT'S WORDS IN RYAN'S MOUTH". This clause
+    was the second such place: it reset his quiet timer every time the robot
+    talked to itself. Measured on gx10-1's live store on 2026-10-13, the 100
+    `role='user'` rows were voice 64, web 1, social 31, NULL 4; at 17:17Z the
+    clause read his quiet as 255 s while his last VOICE turn was 71 minutes old
+    (16:06:28Z, the four rows since all the robot's), and under
+    `--courtesy-seconds 600` that would have held a restart SHUT indefinitely
+    on the robot's own activity.
+
+    HISTORY OF THE CHOICE, kept rather than deleted, the way
+    `COURTESY_SECONDS_RULED_2026_09_18` keeps the ruled 600. UNTIL 2026-10-13
+    THIS PARAGRAPH SAID THE OPPOSITE, AND SAID IT DELIBERATELY: the `source` of
+    the latest turn was "PRINTED AND NOT ACTED ON" because "whether that should
+    widen or narrow the clause is a design choice and this gate does not make
+    one", and `speaker` was not filtered either, because "EVERY `role='user'`
+    turn counts, which is the direction that shuts more often". THAT WAS TRUE
+    AND IT WAS THE SAFE DIRECTION: more rows resetting his quiet means a
+    smaller elapsed and a clause that shuts more often. It was abandoned anyway,
+    because the broad set WAS THE WRONG POPULATION -- it counted the robot's own
+    speech as his. A SAFE DIRECTION COMPUTED OVER THE WRONG SET IS NOT SAFETY,
+    and a margin on a quantity that is not the one wanted is not a margin. The
+    old reasoning is recorded here so that the next reader who reaches for "but
+    the broad set shuts more often" finds the answer already written down.
+
+    THIS EDIT MOVES THE CLAUSE IN THE OPENING DIRECTION, said plainly because
+    nothing else in this gate does: fewer rows now reset his quiet, so the
+    elapsed reads LARGER and this clause reads OPEN more often than it did
+    before 2026-10-13. With the courtesy WAIVED by default that changes no
+    verdict today -- the clause measures and prints and does not wait -- and
+    under `--courtesy-seconds 600`, the documented way back, it does.
+
+    RULED (the `hexapod-planning` session, 2026-10-13): his turns are
+    `source IN ('voice','web')`; `social` rows are the ROBOT'S; `overheard` is
+    a human who is NOT Ryan and is counted SEPARATELY BY NAME, because folding
+    it into his bucket would read as him having just spoken and folding it into
+    the robot's would be as wrong; and NULL IS NOT LEGACY. That last clause is
+    load-bearing and was corrected within the hour it was first written: four
+    `role='user'`/`source IS NULL` rows were written by `brain.turn` on
+    2026-10-13 itself (00:49:08Z, 01:48:49Z, 03:30:19Z and 15:25:45.803Z), so
+    they are not pre-column history, and the predicate is NOT widened to cover
+    the uncertainty. `docs/tasks/163-the-unlabelled-robot-turns.md` owns what
+    those rows ARE.
+
+    SO THE JOB HERE IS VISIBILITY, NOT CLASSIFICATION. Every `role='user'` row
+    is counted BY SOURCE beside the filtered figure, NULL on its OWN NAMED LINE
+    (never folded, never rendered as the empty string -- sqlite3's shell draws
+    NULL and `''` identically and this project has already shipped a reader
+    that could not tell them apart), and BOTH NUMBERS ARE PRINTED WITH THEIR
+    DENOMINATOR, so the filtered count cannot be read as the total off a pasted
+    receipt. The census CLOSES: its lines sum to `CLAUSE5_TOTAL_SQL`. And every
+    value the CHECK admits is classified into exactly one of three named
+    buckets (his channels, the robot's own, another human who is not Ryan) by
+    `source_bucket()`, with the count of classified values asserted EQUAL to
+    the domain's size in `tests/test_quiet_gate.py` -- so when brief 163's
+    migration widens the column, that test goes red NAMING the unclassified
+    value, and 163 cannot land silently.
+
+    THE SHAPE CONTROL STAYS BROAD, over every `role='user'` row, and that is a
+    judgement rather than an oversight. Narrowing it would be defensible now --
+    a malformed `social` stamp can no longer corrupt the FILTERED `max(ts)` --
+    but a store whose `ts` column has two shapes is not a store this gate takes
+    any verdict from, and broad is the shutting direction. The newest-row
+    diagnostic stays broad for the opposite reason: it is the line that CAUGHT
+    this fault (255 s printed beside `'social'`), and a narrowed version would
+    read `'voice'` for ever and see nothing. `speaker` is still not filtered,
+    for the reason it never was: `source` is the column the writer uses to say
+    which channel a row arrived on, and `speaker` is free text.
 
 ============================= THE TIMESTAMP TRAPS ==============================
 
@@ -480,6 +559,80 @@ SERVE_PATTERN = "Application startup complete"
 TURN_ROLES = ("user", "assistant", "system")
 #: Clause 5 asks about HIS turns. Derived from the tuple above, never retyped.
 RYAN_ROLE = TURN_ROLES[0]
+
+#: `brain/src/brain/store/schema.sql:55-56`, the `turns.source` CHECK, verbatim
+#: and IN THE CHECK'S OWN ORDER, because the buckets below are SLICES of it:
+#:     source        TEXT CHECK (source IS NULL OR source IN
+#:                       ('voice', 'web', 'overheard', 'social')),
+#: NOT `schema.sql:50`, and not three values: that is what this file said until
+#: 2026-10-13, because `social` arrived in migration 0020
+#: (`turns_source_social`, task 137 E2, applied 2026-10-03) and the comment was
+#: never swept. The lines above were re-read on 2026-10-13.
+#: NULL is a FOURTH legal state (`source IS NULL OR ...`) and is deliberately
+#: NOT a member of this tuple; see `TURN_SOURCE_UNLABELLED`.
+TURN_SOURCES = ("voice", "web", "overheard", "social")
+
+#: THE THREE BUCKETS, SLICED OUT OF THE CHECK ABOVE AND NEVER RETYPED -- the
+#: same convention as `RYAN_ROLE`. "A name two components both spell will be
+#: spelled two ways", so clause 5's SQL, the per-source census's labels and the
+#: domain pin in `tests/test_quiet_gate.py` are all built from these three
+#: names and there is no second copy anywhere.
+#: A value a later migration APPENDS to the CHECK lands in NO bucket: it reads
+#: `UNCLASSIFIED` in this gate's own output and
+#: `test_the_turns_source_domain_is_classified_into_exactly_three_buckets` goes
+#: red naming it. That is the test's whole purpose.
+#: HIS CHANNELS: 'voice' (the Pi) and 'web' (the console).
+RYAN_SOURCES = TURN_SOURCES[0:2]
+#: ANOTHER HUMAN WHO IS NOT RYAN, and whose turn was not addressed to the
+#: robot. Counted BY NAME and never with his: an overheard turn moving his
+#: quiet timer reads as him having just spoken when somebody else in the room
+#: did.
+OVERHEARD_SOURCES = TURN_SOURCES[2:3]
+#: THE ROBOT'S OWN IMPULSE, written `role='user'` because it stands where a
+#: person's turn goes (`brain/src/brain/context/history.py:205-222`: "THE ONE
+#: PLACE A WRONG LABEL PUTS THE ROBOT'S WORDS IN RYAN'S MOUTH").
+ROBOT_SOURCES = TURN_SOURCES[3:4]
+
+#: THE NAME FOR THE FOURTH STATE THE COLUMN ADMITS, so that the census line is
+#: NAMED rather than blank. It is not folded into any bucket and not rendered
+#: as the empty string: sqlite3's shell draws NULL and `''` identically, and a
+#: reader that filtered `IS NULL` over a column of `''` matched nothing for
+#: ever (`intent_call.gate`, 2026-09-25).
+TURN_SOURCE_UNLABELLED = "(NULL)"
+
+#: THE BUCKET LABELS, as the census prints them. Named constants rather than
+#: literals inside the renderer, because the tests assert on them.
+RYAN_BUCKET = "HIS"
+OVERHEARD_BUCKET = "another human, not Ryan"
+ROBOT_BUCKET = "the robot's own"
+#: NULL: brief 163 owns what these rows are, and the gate's own output says so,
+#: so a reader of a pasted receipt knows the decision is pending rather than
+#: taken.
+UNLABELLED_BUCKET = "unlabelled -- brief 163 owns what these are"
+#: A VALUE THE CHECK HAS GROWN AND NOBODY HAS BUCKETED. The gate says so out
+#: loud instead of silently treating it as not-his.
+UNCLASSIFIED_BUCKET = "UNCLASSIFIED -- pick a bucket (brief 163)"
+
+#: Which bucket each source belongs to, BUILT FROM THE THREE TUPLES above, so
+#: the census's labels cannot disagree with the clause's own predicate.
+TURN_SOURCE_BUCKETS = {
+    **dict.fromkeys(RYAN_SOURCES, RYAN_BUCKET),
+    **dict.fromkeys(OVERHEARD_SOURCES, OVERHEARD_BUCKET),
+    **dict.fromkeys(ROBOT_SOURCES, ROBOT_BUCKET),
+}
+
+
+def source_bucket(source: str | None) -> str:
+    """WHOSE a `role='user'` row is, by its `source`. A LABEL, never a verdict.
+
+    The clause's verdict comes from the SQL predicate built out of
+    `RYAN_SOURCES`; this names every other bucket for the census beside it, so
+    that an `overheard` row is visibly another human's and a `social` row is
+    visibly the robot's rather than both being "not his".
+    """
+    if source is None:
+        return UNLABELLED_BUCKET
+    return TURN_SOURCE_BUCKETS.get(source, UNCLASSIFIED_BUCKET)
 
 #: CLAUSE 5's RULED COURTESY, KEPT AS HISTORY AND NO LONGER THE DEFAULT.
 #: A STATED COURTESY, NOT A DERIVED BOUND -- 600 s is the ten-minute lull ruled
@@ -710,10 +863,44 @@ def clause2(db: sqlite3.Connection, serve: str | None, source: str,
 
 # --------------------------------------------------------------- clause 5
 
-#: ts AND role AND NOTHING ELSE. `turns.text` carries Ryan's words and is never
-#: selected, here or anywhere in this file.
+#: ts AND role AND source AND NOTHING ELSE. `turns.text` carries Ryan's words
+#: and is never selected, here or anywhere in this file.
+#:
+#: THE SOURCE FILTER IS THE 2026-10-13 FIX AND NOT A TIDY-UP: `role='user'` is
+#: not the set of his turns (migration 0020's `social` rows are the ROBOT'S own
+#: impulses), so this clause used to reset his quiet timer whenever the robot
+#: talked to itself. THE POPULATION in the module docstring carries the whole
+#: reasoning, the live breakdown it was measured on, and the fact that the
+#: narrowing moves the clause in the OPENING direction.
+#:
+#: THE PREDICATE IS PARAMETERISED, NOT INTERPOLATED, for two reasons. (1) The
+#: statement stays ONE string literal with no f-string in it, so
+#: `test_no_turn_text_is_selected_anywhere_in_the_gate` can still walk it as a
+#: single `ast.Constant` and check every identifier it names against an
+#: allowlist; an interpolated `IN ('voice','web')` would split the statement
+#: across AST nodes and quietly weaken the guard that keeps his words out of
+#: this tool. (2) It is arity-independent: widening `RYAN_SOURCES` changes
+#: nothing here, so the SQL and the bucket cannot drift apart.
 CLAUSE5_SQL = (
-    "SELECT count(*), max(ts) FROM turns WHERE role = :role"
+    "SELECT count(*), max(ts) FROM turns WHERE role = :role "
+    "AND source IN (SELECT value FROM json_each(:sources))"
+)
+
+#: THE DENOMINATOR, BROAD ON PURPOSE: every `role='user'` row, his or not. It is
+#: printed beside the filtered count and beside the malformed-stamp count, so
+#: neither can be read as a total -- "a figure carries its denominator or it
+#: answers a question nobody asked of it".
+CLAUSE5_TOTAL_SQL = "SELECT count(*) FROM turns WHERE role = :role"
+
+#: THE PER-SOURCE CENSUS, and a CLOSED one: every `role='user'` row grouped by
+#: `source`, COUNTS ONLY, with NULL on its own line. `ORDER BY source IS NULL`
+#: puts the unlabelled line LAST rather than first, and nothing folds it into a
+#: named channel. Its lines SUM to `CLAUSE5_TOTAL_SQL`, which is what makes it a
+#: census rather than a list: a breakdown whose parts do not close against a
+#: denominator cannot tell a missing bucket from an empty one.
+CLAUSE5_BREAKDOWN_SQL = (
+    "SELECT source, count(*) FROM turns WHERE role = :role "
+    "GROUP BY source ORDER BY source IS NULL, source"
 )
 
 #: THE SHAPE CONTROL, in the same call. `max()` on a TEXT column is
@@ -722,13 +909,28 @@ CLAUSE5_SQL = (
 #: EARLIER turn, the elapsed read LARGER than the truth, and this clause OPEN
 #: when it should be SHUT. `substr(ts, 11, 1)` is 1-based: position 11 is the
 #: `T` in `2026-10-03T01:23:33.020Z`.
+#:
+#: IT IS DELIBERATELY STILL BROAD -- every `role='user'` row, not just his --
+#: and that is a judgement, taken 2026-10-13 when the clause itself narrowed.
+#: Narrowing this too would be defensible, because a malformed `social` stamp
+#: can no longer corrupt the FILTERED `max(ts)`. It is kept broad because a
+#: store whose `ts` column has two shapes is not a store this gate takes any
+#: verdict from, and because broad is the SHUTTING direction: the filtered
+#: clause already moved one instrument toward opening and this one does not
+#: follow it.
 CLAUSE5_SHAPE_SQL = (
     "SELECT count(*) FROM turns WHERE role = :role AND ("
     "length(ts) != 24 OR substr(ts, 11, 1) != 'T' OR substr(ts, 24, 1) != 'Z')"
 )
 
-#: A DIAGNOSTIC, never a verdict: which channel his latest turn came in on.
-#: `schema.sql:50` -- 'voice', 'web' or 'overheard'. An enum, not text.
+#: A DIAGNOSTIC, never a verdict, and DELIBERATELY BROAD: the `source` of the
+#: NEWEST `role='user'` row of ANY channel, which the filtered clause above can
+#: no longer tell you. THIS IS THE LINE THAT CAUGHT THE FAULT on 2026-10-13 --
+#: the clause printed 255 s of quiet and this printed `'social'` beside it -- so
+#: a narrowed version would read `'voice'` for ever and see nothing.
+#: The domain is `schema.sql:55-56`, four values and NULL, carried as
+#: `TURN_SOURCES`; the comment here said `schema.sql:50` and listed three until
+#: 2026-10-13.
 CLAUSE5_SOURCE_SQL = (
     "SELECT source FROM turns WHERE role = :role ORDER BY ts DESC, id DESC LIMIT 1"
 )
@@ -751,44 +953,82 @@ def clause5(db: sqlite3.Connection, at: dt.datetime,
     name = ("Ryan's own quiet since his last turn -- COURTESY WAIVED (0 s)"
             if courtesy_seconds == 0 else
             f"{courtesy_seconds} s of Ryan's own quiet since his last turn")
-    params = {"role": RYAN_ROLE}
-    turns, latest = db.execute(CLAUSE5_SQL, params).fetchone()
-    malformed = db.execute(CLAUSE5_SHAPE_SQL, params).fetchone()[0] or 0
+    # HIS population, as DATA: `RYAN_SOURCES` reaches the query through
+    # `json_each` rather than through an f-string, so the SQL stays one literal.
+    params = {"role": RYAN_ROLE, "sources": json.dumps(list(RYAN_SOURCES))}
+    # BROAD, on purpose: the denominator, the census and the shape control are
+    # all about EVERY `role='user'` row, his or not.
+    broad = {"role": RYAN_ROLE}
+    ryan_turns, latest = db.execute(CLAUSE5_SQL, params).fetchone()
+    user_turns = db.execute(CLAUSE5_TOTAL_SQL, broad).fetchone()[0] or 0
+    by_source = [
+        {"source": src,
+         "label": TURN_SOURCE_UNLABELLED if src is None else src,
+         "bucket": source_bucket(src),
+         "turns": n}
+        for src, n in db.execute(CLAUSE5_BREAKDOWN_SQL, broad).fetchall()
+    ]
+    malformed = db.execute(CLAUSE5_SHAPE_SQL, broad).fetchone()[0] or 0
     out: dict[str, Any] = {
         "name": name,
         "role": RYAN_ROLE,
+        "ryan_sources": list(RYAN_SOURCES),
         "courtesy_seconds": courtesy_seconds,
         "at": _iso_ms(at),
-        "user_turns_all_time": turns,
+        # TWO NUMBERS, AND NEITHER IS EVER PUBLISHED ALONE.
+        # `ryan_turns_all_time` is this clause's own population;
+        # `user_turns_all_time` is every `role='user'` row and is the
+        # denominator that it and `malformed_stamps` are both read against.
+        "ryan_turns_all_time": ryan_turns,
+        "user_turns_all_time": user_turns,
+        # THE CLOSED CENSUS: one line per source, NULL named and on its own,
+        # and a sum a reader can check against the denominator above.
+        "turns_by_source": by_source,
+        "turns_by_source_sum": sum(r["turns"] for r in by_source),
         "last_user_turn_ts": latest,
         "malformed_stamps": malformed,
         "latest_turn_source": None,
+        "latest_turn_bucket": None,
         "elapsed_seconds": None,
         "sql": CLAUSE5_SQL,
         "sql_params": params,
+        "total_sql": CLAUSE5_TOTAL_SQL,
+        "breakdown_sql": CLAUSE5_BREAKDOWN_SQL,
         "shape_sql": CLAUSE5_SHAPE_SQL,
     }
 
     if malformed:
         out["verdict"] = FAILED
         out["reading"] = (
-            f"{malformed} of {turns} role='{RYAN_ROLE}' stamps are not the "
-            "store's 24-character T...Z shape, so max(ts) may name an EARLIER "
-            "turn than the latest and this clause would read open when it "
-            "should read shut. No verdict is taken from a column of two shapes."
+            f"{malformed} of {user_turns} role='{RYAN_ROLE}' stamps are not "
+            "the store's 24-character T...Z shape, so max(ts) may name an "
+            "EARLIER turn than the latest and this clause would read open when "
+            "it should read shut. No verdict is taken from a column of two "
+            "shapes."
         )
         return out
 
-    if not turns or latest is None:
+    # THE BROAD DIAGNOSTIC, read BEFORE the branch below rather than after it,
+    # so that a store holding only the ROBOT'S rows still prints whose they
+    # are instead of reading like an empty table. `fetchone()` is None when
+    # there is no `role='user'` row at all, which is a different answer from a
+    # row whose `source` is NULL.
+    newest = db.execute(CLAUSE5_SOURCE_SQL, broad).fetchone()
+    out["latest_turn_source"] = newest[0] if newest else None
+    out["latest_turn_bucket"] = (
+        source_bucket(newest[0]) if newest else f"no role='{RYAN_ROLE}' row")
+
+    if not ryan_turns or latest is None:
         out["verdict"] = OPEN
         out["reading"] = (
-            f"no role='{RYAN_ROLE}' turn has ever been written, so there is no "
-            "last turn and no courtesy is owed. The instrument ANSWERED; this "
-            "is not a clause that could not be evaluated."
+            f"no turn of HIS has ever been written: 0 of {user_turns} "
+            f"role='{RYAN_ROLE}' rows carry source IN {tuple(RYAN_SOURCES)}, "
+            "so there is no last turn and no courtesy is owed (the per-source "
+            "census below says whose the other rows are). The instrument "
+            "ANSWERED; this is not a clause that could not be evaluated."
         )
         return out
 
-    out["latest_turn_source"] = db.execute(CLAUSE5_SOURCE_SQL, params).fetchone()[0]
     try:
         normalised = normalise_store_ts(latest)
     except ValueError as exc:
@@ -1401,16 +1641,27 @@ def render(result: dict[str, Any]) -> str:
         f"            {c5['reading']}",
         # The duration AND the instant it was measured at, always together.
         f"            elapsed {c5['elapsed_seconds']} s  "
-        f"(last role='{c5['role']}' turn {c5['last_user_turn_ts']}, "
+        f"(HIS last turn {c5['last_user_turn_ts']}, "
         f"read at {c5['at']})",
-        f"            role='{c5['role']}' turns all-time "
-        f"{c5['user_turns_all_time']}, malformed stamps "
-        f"{c5['malformed_stamps']}"
+        # BOTH COUNTS WITH THE SAME DENOMINATOR, so the filtered figure cannot
+        # be read as the total off a pasted receipt.
+        f"            HIS turns (source IN {tuple(c5['ryan_sources'])}) "
+        f"{c5['ryan_turns_all_time']} of {c5['user_turns_all_time']} "
+        f"role='{c5['role']}' rows all-time; malformed stamps "
+        f"{c5['malformed_stamps']} of {c5['user_turns_all_time']}"
         + ("   <-- max(ts) IS NOT CHRONOLOGICAL" if c5["malformed_stamps"] else ""),
-        f"            diagnostic (NOT a clause): his latest turn's source is "
-        f"{c5['latest_turn_source']!r}",
+        # THE CLOSED CENSUS, printed in full: NULL is a NAMED line of its own.
+        f"            per-source census of all {c5['user_turns_all_time']} "
+        f"role='{c5['role']}' rows (lines sum to {c5['turns_by_source_sum']}):",
+        *[f"              {r['label']:<10} {r['turns']:>7}   [{r['bucket']}]"
+          for r in c5["turns_by_source"]],
+        f"            diagnostic (NOT a clause): the NEWEST role='{c5['role']}' "
+        f"row of ANY source is {c5['latest_turn_source']!r} "
+        f"[{c5['latest_turn_bucket']}]",
         f"            SQL: {c5['sql']}",
         f"            params: {c5['sql_params']}",
+        f"            denominator SQL: {c5['total_sql']}",
+        f"            census SQL: {c5['breakdown_sql']}",
         "",
         f"GATE {result['verdict']}   (exit {result['exit']})",
     ]

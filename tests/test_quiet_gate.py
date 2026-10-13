@@ -315,8 +315,9 @@ def ambient_held() -> BaseException:
 
 # ----------------------------------------------------------------- the wrong gates
 #
-# The three shapes that really shipped. Each test that uses one asserts it
-# DISAGREES with the gate, so the fixture is known to discriminate.
+# The shapes that really shipped. Each test that uses one asserts it DISAGREES
+# with the gate, so the fixture is known to discriminate. W4 is declared inline
+# in the malformed-stamp test, where its own premise has to be set up first.
 
 W1_COUNT_PENDING_ROWS = (
     "SELECT count(*) FROM runs WHERE state IN ('PENDING','STREAMING') AND ts >= :bound"
@@ -327,6 +328,14 @@ W2_ANY_TERMINAL_ROW_IS_DONE = (
 )
 W3_LIKE_TIER_A = (
     "SELECT count(*) FROM runs WHERE state='ERROR' AND ts >= :serve AND error LIKE '%tier a%'"
+)
+#: THE CLAUSE-5 SHAPE THAT SHIPPED AND WAS WRONG UNTIL 2026-10-13: every
+#: `role='user'` row is Ryan's. Migration 0020 gave the social layer
+#: `role='user'` rows with `source='social'` -- the ROBOT'S OWN impulses -- so
+#: this `max(ts)` names the robot's last remark whenever the robot spoke after
+#: he did, which on gx10-1's live store that day was 31 of the 100 rows.
+W5_EVERY_USER_ROW_IS_HIS = (
+    "SELECT max(ts) FROM turns WHERE role = 'user'"
 )
 
 
@@ -1930,6 +1939,66 @@ def _store_with_a_user_turn(path: Path, ago_seconds: float | None,
     return stamp
 
 
+def _append_turn(path: Path, *, source: str | None, ago_seconds: float,
+                 role: str = "user", turn_seq: int = 2,
+                 at: dt.datetime | None = None) -> str:
+    """ONE MORE `turns` ROW THROUGH THE WRITER, at a chosen instant.
+
+    `_store_with_a_user_turn` stamps BY ROLE and so moves every row of that
+    role at once; this one stamps the row it has just written, BY `id`, which
+    is what a fixture needs to hold his turn and the robot's at two different
+    instants. The stamp is hand-written for the reason named at the top of this
+    section (`utcnow()` takes no instant) and nothing else is: `source` is
+    passed to the WRITER, so the column's own CHECK is exercised by the fixture
+    rather than bypassed by an UPDATE.
+
+    NO `text` IS WRITTEN, here or in `_store_with_a_user_turn`. `turns.text`
+    carries Ryan's words and no fixture in this file has ever needed one; every
+    row here is synthetic and its stamp is invented.
+    """
+    with _open_store(path) as store:
+        store.append("turns",
+                     {"session_id": "fixture-quiet-gate", "role": role,
+                      "turn_seq": turn_seq, "source": source},
+                     writer="test-quiet-gate")
+    stamp = turn_ts((at or dt.datetime.now(dt.UTC))
+                    - dt.timedelta(seconds=ago_seconds))
+    con = sqlite3.connect(path)
+    try:
+        rowid = con.execute("SELECT max(id) FROM turns").fetchone()[0]
+        con.execute("UPDATE turns SET ts = ? WHERE id = ?", (stamp, rowid))
+        con.commit()
+    finally:
+        con.close()
+    return stamp
+
+
+def _turns_source_domain() -> tuple[str, ...]:
+    """The `turns.source` CHECK's membership, PARSED OUT OF THE TRACKED SCHEMA.
+
+    NOT out of the live store (`~/.local/share/hexapod/hexapod.db`): a test
+    that read the box would be a test of the box, and this file is hermetic by
+    design (property 4 at the top). The parse is SCOPED to the `turns` CREATE
+    TABLE block, because `schema.sql` carries two other `source` CHECKs -- the
+    head/body fusion column and `ledger.source` -- and a file-wide regex would
+    return whichever came first.
+    """
+    schema = (REPO_ROOT / "brain" / "src" / "brain" / "store"
+              / "schema.sql").read_text()
+    block = re.search(r"CREATE TABLE IF NOT EXISTS turns \((.*?)\n\);",
+                      schema, re.S)
+    assert block, "the `turns` CREATE TABLE block is not in schema.sql"
+    check = re.search(
+        r"source\s+TEXT\s+CHECK\s*\(\s*source IS NULL OR source IN\s*\(([^)]*)\)",
+        block.group(1), re.S)
+    assert check, (
+        "the `turns.source` CHECK is not in the shape this test parses. Re-read "
+        "the column in schema.sql and fix the pattern; do NOT delete the "
+        "assertion -- an absence check that cannot tell `removed` from `never "
+        "there` is the fault this whole test exists to avoid.")
+    return tuple(v.strip().strip("'") for v in check.group(1).split(","))
+
+
 def test_the_hand_written_turn_stamp_is_the_writers_own():
     """The only hand-written stamp in this file, held against the writer's.
 
@@ -1955,6 +2024,100 @@ def test_the_role_copied_into_the_gate_is_the_writers_own():
         in schema
     assert GATE.TURN_ROLES == ("user", "assistant", "system")
     assert GATE.RYAN_ROLE == "user"
+
+
+def test_the_turns_source_domain_is_classified_into_exactly_three_buckets():
+    """EVERY VALUE `turns.source` CAN HOLD HAS A BUCKET, AND THE COUNT CLOSES.
+
+    THIS TEST EXISTS IN ORDER TO GO RED. When brief 163's migration widens the
+    CHECK, the new value falls into no bucket and this fails NAMING it and
+    saying what to do, which is how the next reader is HANDED the bucket
+    decision instead of inheriting whatever `source IN ('voice','web')` happens
+    to do with a value nobody classified. A REMOVED value fails it from the
+    other side, because the domain's size is asserted against a LITERAL: a
+    bucket tuple that drifted along with the schema cannot satisfy it.
+
+    "A closed count with a denominator beats a shape to watch for." The three
+    buckets are THE TOOL'S OWN CONSTANTS, the same ones clause 5's SQL is built
+    from, not a second copy -- a name two components both spell will be spelled
+    two ways.
+
+    THE SCHEMA IS READ, THE STORE IS NOT. `schema.sql` is tracked; the live
+    database is a fact about one box at one instant.
+    """
+    domain = _turns_source_domain()
+    buckets = {
+        "Ryan's channels": GATE.RYAN_SOURCES,
+        "the robot's own": GATE.ROBOT_SOURCES,
+        "another human who is not Ryan": GATE.OVERHEARD_SOURCES,
+    }
+    classified = [v for members in buckets.values() for v in members]
+
+    # THE ACTIONABLE ASSERTION COMES FIRST, and the order matters: an earlier
+    # draft put the exact-tuple pin at the top, so a widened CHECK failed with
+    # pytest's "Left contains one more item: 'sms'" and the reader never
+    # reached the message telling them what to DO. A test written to hand
+    # somebody a decision has to fail on the sentence that names it (driven
+    # 2026-10-13 against a schema with a fifth value; the message below is what
+    # a reader now sees).
+    unclassified = [v for v in domain if v not in classified]
+    assert not unclassified, (
+        f"turns.source has grown {unclassified} and NO bucket claims it. PICK A "
+        f"BUCKET for each value in tools/quiet_gate.py: RYAN_SOURCES (one of "
+        f"HIS channels -- a row on it moves his quiet timer), ROBOT_SOURCES "
+        f"(the robot's own words) or OVERHEARD_SOURCES (a human who is not "
+        f"Ryan, counted separately by name). Then widen the literal 4 below. "
+        f"Until a bucket is picked, clause 5 treats {unclassified} as NOT HIS, "
+        f"which may be the wrong answer and is nobody's decision yet. "
+        f"docs/tasks/163-the-unlabelled-robot-turns.md owns this.")
+    removed = [v for v in classified if v not in domain]
+    assert not removed, (
+        f"the tool buckets {removed}, which turns.source no longer admits. A "
+        f"bucket for a value the column cannot hold is a dead branch that no "
+        f"row can ever reach: remove it from tools/quiet_gate.py (RYAN_SOURCES, "
+        f"ROBOT_SOURCES or OVERHEARD_SOURCES) and narrow the literal 4 below.")
+
+    # THE COUNT CLOSES AGAINST A LITERAL, which is the half that catches a
+    # REMOVAL that the bucket tuples followed: if the schema loses a value and
+    # the tool loses it too, every membership check above still passes and only
+    # this literal says the domain changed.
+    assert len(domain) == 4, (
+        f"turns.source now admits {len(domain)} values, not 4: {domain}. PICK A "
+        "BUCKET for each new one in tools/quiet_gate.py -- RYAN_SOURCES, "
+        "ROBOT_SOURCES or OVERHEARD_SOURCES -- then widen this literal. "
+        "docs/tasks/163-the-unlabelled-robot-turns.md owns that decision.")
+    assert GATE.TURN_SOURCES == domain, (
+        f"the tool's copy of the CHECK has drifted from the schema: "
+        f"{GATE.TURN_SOURCES} against {domain}. The tool quotes "
+        f"schema.sql:55-56 verbatim and slices its buckets out of that tuple, "
+        f"so it must be re-quoted in the same commit as any migration.")
+    # THE CHECK'S OWN ORDER, pinned LAST. The tool's buckets are SLICES of its
+    # copy of this tuple, so a REORDER in the schema would silently re-bucket
+    # every value while the size and the membership checks all still passed --
+    # this is the only assertion here that can see it.
+    assert domain == ("voice", "web", "overheard", "social"), (
+        f"the CHECK's values have been REORDERED to {domain}. "
+        f"tools/quiet_gate.py slices its buckets positionally "
+        f"(RYAN_SOURCES = TURN_SOURCES[0:2] and so on), so a reorder "
+        f"re-buckets every value silently: re-read the slices against the new "
+        f"order before updating this pin.")
+    assert buckets == {
+        "Ryan's channels": ("voice", "web"),
+        "the robot's own": ("social",),
+        "another human who is not Ryan": ("overheard",),
+    }, buckets
+    # EXACTLY ONE bucket each, and the count CLOSES against the domain's size.
+    assert len(classified) == len(set(classified)) == len(domain) == 4, classified
+    assert sorted(classified) == sorted(domain), (classified, domain)
+    # NULL IS THE FOURTH STATE THE CHECK ADMITS and is in NO bucket by design:
+    # `source IS NULL OR source IN (...)`. Brief 163 owns what those rows are;
+    # this gate's job is that they are VISIBLE, which the breakdown does.
+    assert None not in classified
+    assert GATE.TURN_SOURCE_UNLABELLED not in classified
+    assert GATE.TURN_SOURCE_UNLABELLED == "(NULL)", (
+        "the unlabelled line must be NAMED. sqlite3's shell renders NULL and "
+        "the empty string identically and this project has already paid for a "
+        "reader that could not tell them apart.")
 
 
 def test_the_600_is_a_copy_of_a_stated_courtesy_and_not_a_derivation():
@@ -2144,6 +2307,206 @@ def test_an_assistant_turn_is_not_his_turn(capsys, tmp_path, all_open):
     c5 = clause(payload, 5)
     assert c5["verdict"] == "OPEN"
     assert c5["user_turns_all_time"] == 0, "an assistant row was counted as his"
+
+
+def test_a_social_row_is_the_robots_own_impulse_and_not_his_turn(
+        capsys, tmp_path, all_open):
+    """THE FAULT, DRIVEN. A `role='user'`/`source='social'` row is the ROBOT
+    talking to itself, and until 2026-10-13 it reset Ryan's quiet timer.
+
+    Migration 0020 (task 137 E2) writes the social layer's own impulses with
+    `role='user'` because they stand where a person's turn goes -- the
+    user/assistant pairing is what every reader of the history is built on.
+    `brain/src/brain/context/history.py:205-222` calls that row "THE ONE PLACE
+    A WRONG LABEL PUTS THE ROBOT'S WORDS IN RYAN'S MOUTH"; this clause was the
+    second such place. On gx10-1's live store on 2026-10-13 the clause read his
+    quiet as 255 s when his last VOICE turn was 71 minutes old, and under
+    `--courtesy-seconds 600` that would have held a restart SHUT indefinitely
+    on the robot's own activity.
+
+    THE FIXTURE SITS WHERE THE WRONG GATE AND THE RIGHT ONE DISAGREE, and the
+    wrong gate's reading is ASSERTED (W5) rather than described. The courtesy
+    is passed BY VALUE so the VERDICT discriminates too: at the waived default
+    both gates read OPEN and only the elapsed would differ.
+
+    RED BEFORE (2026-10-13, the pre-change tool): `assert
+    c5["last_user_turn_ts"] == his` fails -- the clause names the robot's row,
+    reads 5 s of quiet, and the gate exits 1 on a SHUT clause 5.
+    """
+    db = tmp_path / "runs.db"
+    his = _store_with_a_user_turn(db, 3600.0)            # voice, an hour ago
+    robot = _append_turn(db, source="social", ago_seconds=5.0)
+    assert robot > his, "the premise: the robot spoke after he did"
+    assert _wrong_shape_text(db, W5_EVERY_USER_ROW_IS_HIS) == robot, \
+        "the premise: the robot's row IS the newest role='user' row"
+
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--courtesy-seconds", "600",
+                                      "--serve-since", EARLY, *all_open])
+    c5 = clause(payload, 5)
+    assert c5["last_user_turn_ts"] == his, \
+        "the robot's own impulse was read as Ryan's last turn"
+    assert c5["elapsed_seconds"] > 3000, c5["elapsed_seconds"]
+    assert c5["verdict"] == "OPEN"
+    assert code == 0, "a 600 s courtesy was held on the robot talking to itself"
+    # NOT DROPPED -- COUNTED, under the robot's own name, with the denominator.
+    assert c5["ryan_turns_all_time"] == 1
+    assert c5["user_turns_all_time"] == 2
+    lines = {r["label"]: r for r in c5["turns_by_source"]}
+    assert lines["social"]["turns"] == 1
+    assert lines["social"]["bucket"] == "the robot's own"
+    assert lines["voice"]["turns"] == 1
+
+
+def test_an_overheard_row_is_another_human_and_lands_in_its_own_count(
+        capsys, tmp_path, all_open):
+    """AN OVERHEARD TURN IS NOT RYAN'S EITHER, and is counted BY NAME.
+
+    `overheard` is a person who was not addressed to the robot and is not
+    necessarily him. The pre-2026-10-13 clause counted it as his, which reads
+    as "he has just spoken" when somebody else in the room did; the ruling of
+    2026-10-13 counts it separately rather than in either of the other two
+    buckets, because folding it into the robot's would be as wrong as folding
+    it into his.
+
+    RED BEFORE (2026-10-13): `assert c5["last_user_turn_ts"] == his` fails --
+    the clause names the overheard row, reads 7 s, and the gate exits 1.
+    """
+    db = tmp_path / "runs.db"
+    his = _store_with_a_user_turn(db, 3600.0)
+    heard = _append_turn(db, source="overheard", ago_seconds=7.0)
+    assert _wrong_shape_text(db, W5_EVERY_USER_ROW_IS_HIS) == heard, \
+        "the premise: the overheard row IS the newest role='user' row"
+
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--courtesy-seconds", "600",
+                                      "--serve-since", EARLY, *all_open])
+    c5 = clause(payload, 5)
+    assert c5["last_user_turn_ts"] == his, \
+        "another human's turn was read as Ryan's last turn"
+    assert c5["elapsed_seconds"] > 3000, c5["elapsed_seconds"]
+    assert c5["verdict"] == "OPEN"
+    assert code == 0
+    assert c5["ryan_turns_all_time"] == 1, "an overheard turn was counted as his"
+    assert "overheard" not in c5["ryan_sources"]
+    lines = {r["label"]: r for r in c5["turns_by_source"]}
+    assert lines["overheard"]["turns"] == 1
+    assert lines["overheard"]["bucket"] == "another human, not Ryan", \
+        "an overheard turn was folded into his bucket or the robot's"
+
+
+def test_an_unlabelled_turn_gets_its_own_breakdown_line_and_is_not_folded(
+        capsys, tmp_path, all_open):
+    """NULL IS NOT LEGACY, NOT THE EMPTY STRING, AND NOT ANYBODY'S BUCKET.
+
+    Four `role='user'`/`source IS NULL` rows were written by `brain.turn` on
+    2026-10-13 itself, so these are not pre-column history and the predicate is
+    NOT widened to cover the uncertainty.
+    `docs/tasks/163-the-unlabelled-robot-turns.md` owns what they ARE; this
+    clause's job is that they are VISIBLE and that 163 cannot land silently.
+
+    The empty-string check is not pedantry: sqlite3's shell renders `''` and
+    NULL identically and this project has already shipped a reader that
+    filtered `IS NULL` against a column of `''` and matched nothing for ever
+    (`intent_call.gate`, 2026-09-25).
+
+    RED BEFORE (2026-10-13): `assert "turns_by_source" in c5` fails -- clause 5
+    published no per-source breakdown at all, so an unlabelled row was
+    invisible unless it happened to be the newest one.
+    """
+    db = tmp_path / "runs.db"
+    his = _store_with_a_user_turn(db, 3600.0)
+    _append_turn(db, source=None, ago_seconds=9.0)
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--serve-since", EARLY, *all_open])
+    assert code == 0
+    c5 = clause(payload, 5)
+    assert "turns_by_source" in c5, "clause 5 publishes no per-source breakdown"
+    labels = [r["label"] for r in c5["turns_by_source"]]
+    assert GATE.TURN_SOURCE_UNLABELLED in labels, labels
+    assert "" not in labels, "a NULL source was rendered as the empty string"
+    assert None not in labels, "the NULL line is NAMED, not left as None"
+    null_line = next(r for r in c5["turns_by_source"] if r["source"] is None)
+    assert null_line["turns"] == 1
+    assert null_line["label"] == GATE.TURN_SOURCE_UNLABELLED == "(NULL)"
+    assert "163" in null_line["bucket"], (
+        "the unlabelled line must point at the brief that owns it, so a reader "
+        "of the gate's own output knows the decision is pending: "
+        f"{null_line['bucket']!r}")
+    # AND IT IS NOT HIS: his quiet is still an hour, not nine seconds.
+    assert c5["last_user_turn_ts"] == his
+    assert c5["ryan_turns_all_time"] == 1
+    assert c5["user_turns_all_time"] == 2
+
+    # THE PRINTED BLOCK CARRIES THE LINE, NAMED, WITH ITS DENOMINATOR -- so the
+    # filtered count can never be read as the total off a pasted receipt.
+    code2, out = run_gate_text(capsys, ["--window-seconds", "900", "--db", str(db),
+                                        "--serve-since", EARLY, *all_open])
+    assert code2 == 0
+    assert "(NULL)" in out, out
+    assert "1 of 2" in out, "the filtered count is printed without a denominator"
+
+
+def test_the_per_source_breakdown_is_a_closed_count_against_its_denominator(
+        capsys, tmp_path, all_open):
+    """A CLOSED COUNT WITH A DENOMINATOR, not a shape to watch for.
+
+    One row on every value the CHECK admits, plus one NULL, plus an assistant
+    row that must not enter the census at all. The breakdown's lines SUM to the
+    all-time `role='user'` total, which is what makes it a census rather than a
+    list: a breakdown whose parts do not close against a denominator cannot
+    tell a missing bucket from an empty one.
+
+    RED BEFORE (2026-10-13): `assert "turns_by_source" in c5` fails, and so
+    does `c5["ryan_turns_all_time"] == 2` -- the clause had one number and it
+    was the broad one.
+    """
+    db = tmp_path / "runs.db"
+    _store_with_a_user_turn(db, 3600.0)                              # voice
+    web = _append_turn(db, source="web", ago_seconds=1800.0, turn_seq=2)
+    _append_turn(db, source="overheard", ago_seconds=20.0, turn_seq=3)
+    _append_turn(db, source="social", ago_seconds=10.0, turn_seq=4)
+    _append_turn(db, source=None, ago_seconds=5.0, turn_seq=5)
+    _append_turn(db, source=None, ago_seconds=1.0, role="assistant", turn_seq=6)
+
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--serve-since", EARLY, *all_open])
+    assert code == 0
+    c5 = clause(payload, 5)
+    assert "turns_by_source" in c5, "clause 5 publishes no per-source breakdown"
+    rows = c5["turns_by_source"]
+
+    # THE DENOMINATOR CLOSES: five user rows, five counted, the assistant out.
+    assert c5["user_turns_all_time"] == 5, \
+        "an assistant row entered the role='user' census"
+    assert sum(r["turns"] for r in rows) == c5["user_turns_all_time"] == 5
+    assert c5["turns_by_source_sum"] == 5
+    assert {r["label"] for r in rows} == {
+        "voice", "web", "overheard", "social", "(NULL)"}, rows
+    assert [r["label"] for r in rows][-1] == GATE.TURN_SOURCE_UNLABELLED, \
+        "NULL is its own LAST line, never folded and never first"
+
+    # HIS TWO CHANNELS, AND ONLY THOSE, ARE HIS -- so his last turn is the WEB
+    # row at 1,800 s, not the social one at 10 s nor the NULL one at 5 s.
+    assert c5["ryan_turns_all_time"] == 2
+    assert tuple(c5["ryan_sources"]) == ("voice", "web")
+    assert c5["last_user_turn_ts"] == web
+    assert 1700.0 < c5["elapsed_seconds"] < 1900.0, c5["elapsed_seconds"]
+
+    # FOUR DISTINCT BUCKET LABELS over four kinds of row: his, the robot's,
+    # another human's, and the unlabelled one brief 163 owns.
+    buckets = {r["label"]: r["bucket"] for r in rows}
+    assert buckets["voice"] == buckets["web"] == "HIS", buckets
+    assert buckets["social"] == "the robot's own", buckets
+    assert buckets["overheard"] == "another human, not Ryan", buckets
+    assert "163" in buckets["(NULL)"], buckets
+    assert len(set(buckets.values())) == 4, buckets
+
+    # THE DIAGNOSTIC STAYS BROAD: the newest role='user' row of ANY source is
+    # the unlabelled one, which is the line that caught the fault live. A
+    # narrowed diagnostic would read 'web' here and see nothing.
+    assert c5["latest_turn_source"] is None, c5["latest_turn_source"]
+    assert "163" in c5["latest_turn_bucket"], c5["latest_turn_bucket"]
 
 
 def test_a_malformed_stamp_makes_the_clause_failed_rather_than_open(
@@ -2411,8 +2774,13 @@ def test_no_turn_text_is_selected_anywhere_in_the_gate():
                   and "FROM turns" in node.value
                   and node.value.strip().upper().startswith("SELECT")]
     assert statements, "clause 5's SQL was not found as a literal"
-    assert len(statements) == 3, \
-        f"clause 5 has three queries (count, shape, source); found {len(statements)}"
+    # FIVE SINCE 2026-10-13, and the number is asserted rather than bounded:
+    # a sixth query over `turns` is a new reader of the table Ryan's words live
+    # in, and it must be walked by the allowlist below before it ships.
+    assert len(statements) == 5, (
+        "clause 5 has five queries -- his count, the broad denominator, the "
+        "per-source census, the shape control and the newest row's source -- "
+        f"found {len(statements)}")
     for sql in statements:
         assert "SELECT *" not in sql.upper(), sql
         # `count(*)` is an aggregate and not a column list; the thing refused is
@@ -2430,6 +2798,14 @@ def test_no_turn_text_is_selected_anywhere_in_the_gate():
             "select", "count", "max", "from", "turns", "where", "role", "and",
             "or", "length", "ts", "substr", "t", "z", "order", "by", "desc",
             "limit", "source", "id",
+            # 2026-10-13, clause 5's population. `in`, `group`, `is` and `null`
+            # come from the source filter and the census's grouping; `value`,
+            # `json_each` and `sources` are how `RYAN_SOURCES` reaches the
+            # query as DATA instead of as an interpolated IN list -- which is
+            # what keeps these statements single `ast.Constant`s that this
+            # allowlist can still see. NO CHANNEL NAME IS IN THE SQL at all,
+            # so 'voice' and 'web' are deliberately absent from this set.
+            "in", "group", "is", "null", "value", "json_each", "sources",
         }, sorted(names)
         assert "text" not in names and "speaker" not in names, sql
     # And no `SELECT *` anywhere in the tool, on any table.
