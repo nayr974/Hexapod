@@ -423,7 +423,64 @@ the watcher armed on it reported the right thing for the right reason:
 `UNIT GONE WITH NO VERDICT LINE … LOST MEASUREMENT`, which is exactly what a
 killed receipt must not be able to look like a quiet one.
 
-*(The green receipt's figures are filled in below when it finishes.)*
+**THE GREEN RECEIPT: `gates160b`, tree `053c2182`, HEAD `b29d86e1`, 16:10:37Z ->
+17:03:39Z (53m02s).**
+
+```
+dirty-lines-before 0                    dirty-lines-after 0
+GATE lint         exit 0  16:10:37Z -> 16:10:40Z
+GATE test         exit 0  16:10:40Z -> 16:18:14Z
+  8334 passed, 24 skipped, 2 deselected, 1 xfailed, 203 warnings in 451.76s
+  module-skips 1 of 3 declared file(s) stop collection here: 34 test(s) uncollected,
+      17 collected, of 298 test_*.py scanned [/home/ryan/repos/Hexapod/.venv/bin/python]
+GATE test-overlay exit 0  16:18:15Z -> 16:18:42Z        <- the 34, in a receipt, for the first time
+  34 passed in 26.43s
+GATE test-orders  exit 0  16:18:42Z -> 16:41:10Z
+  8334 passed x3 (446.48s / 448.21s / 446.88s)
+GATE test-clock   exit 0  16:41:10Z -> 17:03:39Z
+  OK: the 5 known artefacts and nothing else   (+30, +180, +400)
+nvrm-in-window 0; nvrm-zero-check 2 kernel lines in-window, 1509 since boot by the
+  SAME --since mechanism (so the bound works and the window really was quiet)
+RECEIPT end 17:03:39Z sum-of-exits 0 over 5 gates: lint 0 test 0 test-overlay 0 test-orders 0 test-clock 0
+```
+
+Anchored `^FAILED ` 0 and `^ERROR ` 0 on every gate, and the clock gate read from
+**its own `--check` verdict line** rather than an anchored count, whose expected
+state there is five artefacts per offset.
+
+**The count reconciled BY NAME against the pre-check, never by subtraction.**
+Pre-check at 15:22Z read 8,288 on a tree that predated both gx10-1's 140 and this
+task's addendum; the receipt read 8,334. Each term measured with
+`--collect-only` on this tree:
+
+| Source | collected | Δ |
+|---|---|---|
+| pre-check, 15:22:22Z | 8,288 | — |
+| this task's addendum arms in `tests/test_four_gates.py` (1 + 5 parametrized + 1) | 31 in that file | **+7** |
+| gx10-1's `d5ebce58`, `tests/rules/test_camera_heal.py` | **39 tests collected** | **+39** |
+| | | **8,334** |
+
+8,288 + 7 + 39 = **8,334**, measured. Skipped unchanged at 24 across all four runs,
+which is the check that Part B moved nothing into the skip column on the box where
+all four declared repos resolve. `tests/rules/test_module_level_skips.py` collects
+10 and `tests/rules/test_align_head_candidate.py` 14, both already inside the
+pre-check's 8,288.
+
+**The push, and the union it went up on.** The receipted tree is `053c2182`; three
+DOCS-ONLY commits arrived under the receipt (`f0e72622`, `9233f517`, `4b845905` —
+CLAUDE.md, the handoff, and brief 152's amendment), so the pushed tree is that
+union, taken by the docs-only route: incoming paths computed against
+`merge-base HEAD origin/main` were exactly those three, `make lint` 0 on the union,
+pushed as **`d4da41bb`** at 17:05:02Z and confirmed by
+`git merge-base --is-ancestor HEAD origin/main` after a fetch.
+
+**A slip of mine inside that check, caught in the same call it was made.** My first
+incoming check used `HEAD` as the base and printed eight of MY OWN unpushed files
+under "CODE:" — which, read as written, said code had arrived and my receipt was
+void. CLAUDE.md names this exactly ("an incoming check's base is
+`merge-base HEAD origin/main`, never HEAD: the same session read its own unpushed
+app.py as CODE ARRIVED for the third time"), and it is now a fourth instance, from
+this box. Re-run with the merge-base it read three docs paths and nothing else.
 
 **The pre-check**, `make test` alone on the union-to-be at 15:22:22Z →
 15:29:27Z:
@@ -472,7 +529,21 @@ reported — so the instrument is known to have teeth on that invocation form.
    green one. **This is the `Gate.decide`-has-no-production-caller shape in the
    receipt's own toolbox**, and it is not in this brief: recorded here, named
    in the done report, and it wants its own item because the fix is a
-   behaviour change to the script both boxes gate on. **CONFIRMED
+   behaviour change to the script both boxes gate on. **AND THE CAUSE IS SHARPER
+   THAN "NEVER WIRED", AND IT IS THIS BOX'S:** gx10-1's 161 read (2026-10-13)
+   found the census HAD **17 call sites**, one in each of the bench-archive
+   receipt scripts that `tools/four_gates.sh` replaced, and that the tracking
+   commit — `36a904c2`, gx10-2's, 2026-10-06, "the receipt instrument tracked and
+   tested" — carried none of them across. It is 393 insertions and 0 deletions,
+   so nothing was deleted and no diff shows a loss: the calls simply did not
+   come forward into the new file, and the old wiring had printed NOTED, NOT VOID
+   and carried on, so the 2026-10-03 rule was never enforced by anything even
+   then. **A replacement is checked against the replaced scripts' CALL LIST, not
+   their prose** — gx10-1's wording, and the fault is mine, in the commit whose
+   whole purpose was that the receipt stop carrying a blind field. Corroborated
+   from this side: this box's own `~/bench-archive` has **0** callers in any
+   `.sh`, so the 17 were gx10-1's scripts and the replacement I wrote never had
+   the call to lose. **CONFIRMED
    INDEPENDENTLY on gx10-1** (2026-10-13), which found the same reference
    sites and nothing invoking it, and added the reason its test does not
    catch it: `tests/test_box_census.py` drives the matcher through `--stdin`,

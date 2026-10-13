@@ -2677,9 +2677,15 @@ other worker's box; a brief names the box it is for.
   brain's store is `~/.local/share/hexapod/hexapod.db`, NOT `~/.local/state/`
   (the log directory): a query against the wrong path finds no file and returns
   a zero that reads as a clean answer. And THE QUANTITY EVERY GAZE DECISION
-  READS IS PUBLISHED NOWHERE: `best_f` (moment.py:1151) goes to `openness_for`
-  and `render` and is written to no row, no `/health` key and no `describe()`;
-  the roster it is computed over is `state.social.scene.people` (scene.py:811),
+  READS WAS PUBLISHED NOWHERE UNTIL `038a45ba`: `best_f` (moment.py:1151) goes
+  to `openness_for` and `render` and was written to no row, no `/health` key and
+  no `describe()`. **IT IS PUBLISHED NOW** -- `Moment.describe()` carries
+  `"best_who"` and `"best_f"` at moment.py:1463, so the live path is
+  `/health.social.moment.best_f`, which is the one line the entry asked for
+  (gx10-2's own commit; this sentence corrected 2026-10-13 17:0xZ by reading the
+  writer, having been left standing by the commit that fixed it -- a rule that
+  outlives its own repair is the stale-claim fault, and that makes twice today in
+  this file from this box). The roster it is computed over is `state.social.scene.people` (scene.py:811),
   the literal argument at moment.py:1628-1630, and not anything on
   `/health.social.moment`, which carries no roster (A KEY COUNT IS NOT WRITTEN
   INTO A RULE: the first version of this entry said '19 keys', two typed live

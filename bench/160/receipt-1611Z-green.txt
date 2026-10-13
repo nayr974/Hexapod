@@ -1,0 +1,41 @@
+RECEIPT start 2026-10-13T16:10:37Z
+HEAD b29d86e1140c4a2a6acb81bb475daf327b4135f8
+TREE 053c2182ae8f61df5e3bbfa13b25563421c06eab
+dirty-lines-before 0
+since-mechanism-check: 1507 kernel lines (NOT NVRM lines) since boot (@1791837425 = 2026-10-12T20:37:05Z) by the SAME --since form the window below uses; 0 here voids every NVRM row in this receipt
+nvrm-prior-hour nvrm=0 kernel-lines=2 since=@1791904237
+nvrm-window-start 2026-10-13T16:10:37Z
+nvrm-this-boot 1  kernel-lines 1507  boot-start 2026-10-12T20:37:05Z
+cgroup 0::/user.slice/user-1000.slice/user@1000.service/app.slice/gates160b.service
+GATE lint exit 0  2026-10-13T16:10:37Z -> 2026-10-13T16:10:40Z
+  anchored-FAILED 0  anchored-ERROR 0
+GATE test exit 0  2026-10-13T16:10:40Z -> 2026-10-13T16:18:14Z
+  anchored-FAILED 0  anchored-ERROR 0
+  8334 passed, 24 skipped, 2 deselected, 1 xfailed, 203 warnings in 451.76s (0:07:31)
+  module-skips 1 of 3 declared file(s) stop collection here: 34 test(s) uncollected, 17 collected, of 298 test_*.py scanned [/home/ryan/repos/Hexapod/.venv/bin/python]
+    body/test_shell_wsclient.py:29 needs websockets.sync.server: IMPORTS here, so its 6 test(s) are IN this total -- make test (it imports in the live venv on both boxes, measured 2026-10-13; the guard is for a bare checkout)
+    rules/test_perception_frame_snapshot.py:20 needs numpy: IMPORTS here, so its 11 test(s) are IN this total -- make test (numpy 2.5.2 imports in the live venv on both boxes, measured 2026-10-13; the guard is for a bare checkout)
+    rules/test_perception_sev.py:81 needs cv2: 34 test(s) UNCOLLECTED by make test -- make test-overlay (the fifth step inside the receipt's test gate since 2026-10-13; the workspace venv deliberately carries no cv2, deploy/perception.service:193)
+GATE test-overlay exit 0  2026-10-13T16:18:15Z -> 2026-10-13T16:18:42Z
+  anchored-FAILED 0  anchored-ERROR 0
+  34 passed in 26.43s
+GATE test-orders exit 0  2026-10-13T16:18:42Z -> 2026-10-13T16:41:10Z
+  anchored-FAILED 0  anchored-ERROR 0
+  8334 passed, 24 skipped, 2 deselected, 1 xfailed, 203 warnings in 446.48s (0:07:26)
+  8334 passed, 24 skipped, 2 deselected, 1 xfailed, 203 warnings in 448.21s (0:07:28)
+  8334 passed, 24 skipped, 2 deselected, 1 xfailed, 203 warnings in 446.88s (0:07:26)
+GATE test-clock exit 0  2026-10-13T16:41:10Z -> 2026-10-13T17:03:39Z
+  anchored-FAILED 0  anchored-ERROR 0
+  CLOCK === +30 days ===
+  CLOCK   OK: the 5 known artefacts and nothing else
+  CLOCK === +180 days ===
+  CLOCK   OK: the 5 known artefacts and nothing else
+  CLOCK === +400 days ===
+  CLOCK   OK: the 5 known artefacts and nothing else
+  CLOCK test-clock: no literal in tests/ is inside a window the clock is
+dirty-lines-after 0
+nvrm-in-window 0  (window 2026-10-13T16:10:37Z -> now)
+  in-window nvrm=0 kernel-lines=2 since=2026-10-13T16:10:37Z  (the window's own denominator; an idle box legitimately logs none)
+  nvrm-zero-check: 2 kernel lines in-window; 1509 since boot by the SAME --since mechanism (non-zero there means the bound works and the window really was quiet)
+gpu 0 %, 10.80 W
+RECEIPT end 2026-10-13T17:03:39Z sum-of-exits 0 over 5 gates: lint 0 test 0 test-overlay 0 test-orders 0 test-clock 0

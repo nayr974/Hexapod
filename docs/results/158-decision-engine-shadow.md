@@ -212,6 +212,54 @@ decides it, and a remark row still blank is a red actionable in minutes rather
 than hours. That is a better publish check than the one this file first carried,
 which only said what the fix was.
 
+#### 3.2a The grouping that finds this fault, and the two ways it pools (2026-10-13, after gx10-1's 284)
+
+**A NULLABLE FIELD AUDITED ACROSS A `writer` POOLS EVENT TYPES; AUDITED ACROSS AN
+`event` IT POOLS WRITERS. Neither is wrong; they answer different questions, and
+`json_extract` NULL cannot tell either kind of pooling from a real blank.**
+
+gx10-1 offered a residual here: 284 `brain.social.bid` rows with **no `openness`
+key at all** — absent, not empty — earliest 2026-10-08, a different fault from the
+`""` above. It is not a fault. Read from source on gx10-2 before any row was
+counted: `bid.py:128` `act_row` takes `openness: str` keyword-only **with no
+default** and returns `"openness": openness` unconditionally, so it cannot be
+absent; `bid.py:149` `outcome_row` returns `{event, ts, act, kind, rung, who,
+verdict, posterior, window_s, level}` and has **no such key by design**, because an
+outcome is about the LEVEL read after the window and not the band at decision
+time. `git log -S` puts both in `27fdea98`, 2026-10-02 (task 135 Part A), so no
+window exists in which the column arrived late — and 2026-10-08 is not a schema
+date, it is when the layer was first armed long enough to DELIVER an act, which is
+the only kind an outcome row is written for.
+
+gx10-1's cross-tab, its rows, with the denominator and a read time (its figures
+moved 284 -> 286 and 1,914 -> 1,917 between two reads, because the writer is live
+and a live count without its stamp is a measurement with no moment):
+
+```
+social.act      openness filled   1917   (of 1917)
+social.outcome  openness absent    286   (of 286)
+                                  2203
+```
+
+**Zero crossovers in either direction, and not one empty-string row under that
+writer.** A closed partition at 100 percent on both halves, which also closes the
+sharp branch: no `social.act` row lacks the key, so there is no second writer of
+that event.
+
+**The keeper: the writer is a MODULE and the event is the ROW TYPE.** `social.act`
+itself is written by at least `brain.social.perform` and `brain.social.bid`, so
+§3.2's own all-time figure of 4,174 is the *other* pooling — and the `kind` split
+that found the cause there (2,274 `remark` against 1,448 `composed` and 452
+`glance`) worked **because `kind` was standing in for the writer**: `remark` is
+perform's gate-decision path and `composed`/`glance` are bid's. A reader auditing
+`openness` reaches for `writer` first, gets a schema pool, and sees a field that
+"mostly works".
+
+gx10-1 named the trap and was inside it in the same paragraph, which it recorded in
+that form rather than as a group-by slip. The instruction that survives is to state
+the grouping column and the read time beside any blank count, and to list the event
+types a writer emits before pooling them.
+
 ### 3.3 `RESPONSE_TO_VERDICT` mapped onto a verdict the writer rejects
 
 Landed in `97bfbad8` as `{engaged: positive, brush_off: negative, unrelated:
