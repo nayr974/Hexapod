@@ -2711,6 +2711,24 @@ other worker's box; a brief names the box it is for.
   closed.offered` is a ~10 s CLOSED WINDOW, not an instant, so 'in frame' read
   from it lags a departure by up to 10 s (the decision-59 set of 22 is
   qualified by it; the 01:58:49Z row stands on its 8/s feed).
+- A KEYED SERVICE THAT STARTS WITH NO KEY IS THE WRONG SERVICE, NOT A DEGRADED
+  ONE: llama-server with no key serves unauthenticated, and the Tier B swap of
+  2026-09-25 00:07Z did exactly that (200 where 401 was expected); the decision
+  engine's unit (158, gx10-2, 2026-10-13) FAILS CLOSED on a missing key, unlike
+  the Tier B unit it is modelled on, whose comment says a present and an absent
+  key 'both do the right thing'. And a READINESS BARRIER DECIDES A REAL
+  QUESTION, asserting the 401 BEFORE the keyed call: a `/health` barrier
+  certifies the port binding, and the decision unit's first start was refused
+  by its own barrier on a quoting bug in its probability parser, which `/health`
+  would have certified; a server that ignored its key cannot be certified by
+  the keyed call succeeding. And A GREP DENOMINATOR CAN MATCH THE DOCSTRING THAT
+  EXPLAINS THE RULE: a 'no hardcoded address' test grepped the source and the
+  dead fabric address sat in the comment saying why there is none; the check
+  walks the AST and inspects non-docstring string constants (the same family as
+  the NVRM window and the `tail -6`: a check that cannot express its own
+  failure). And a one-way rule is built as DATA, not a branch: `ADDRESSED_
+  SUPPRESSING` omits `robot`, so a near-certain 'talking to the robot' cannot
+  change anything by construction and the test asserts the SET.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
