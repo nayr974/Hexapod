@@ -2045,7 +2045,16 @@ other worker's box; a brief names the box it is for.
   under `json_extract('$.stage_counters.persons.ledger')` parses as nested
   objects and returns NULL, an empty key list that looks like the rule
   obeyed (gx10-1, 2026-09-28, caught because a busy stage cannot be empty);
-  `json_each(stage_counters) AS j1 WHERE j1.key='persons.ledger'` then
+  IT HAS NOW BITTEN A SECOND KEY, three hours
+  after this entry was quoted: `stage_counters.persons.tracker.identity_let_go`,
+  the opportunity counter the entity-key rung fix is READ BY, where the key is
+  literally `persons.tracker`, so `json_extract` returns NULL for ever and the
+  counter reads as "the instrument failed to publish" on its very first use. It
+  was found only by WALKING the row for the substring; a reader that guesses a
+  path and a counter that does not exist return the same `None`. THE KEY LOOKS
+  LIKE A PATH, which is the whole of why this keeps happening, and the next
+  reader of that counter will reach for `json_extract` exactly as gx10-1 did
+  (2026-10-13). `json_each(stage_counters) AS j1 WHERE j1.key='persons.ledger'` then
   `json_each(j1.value)` is the form, and a first counter is filed as ARRIVING,
   not moved, when the pre-restart baseline shows it absent by that read. Its second half, broken in the same
   breath: a "nothing reports X" claim is a no-writer claim and is
@@ -3116,7 +3125,10 @@ other worker's box; a brief names the box it is for.
   answerer DOUBLE (test_the_ANSWERER_DOUBLE_carries_every_method_the_TASK_CALLS_ON_IT
   caught it), never `getattr(answerer, name, None)` at the call site.
 - `brain/row_keys.py` and `perception/row_keys.py` are DELIBERATE duplicates
-  held equal by `test_row_keys.py::test_the_two_keys_modules_agree`, so a key
+  held equal by `tests/rules/test_row_keys.py::test_the_two_keys_modules_agree`
+  (the path corrected 2026-10-13: this entry and the one above cited a bare
+  `test_row_keys.py`, and `pytest tests/test_row_keys.py` is "file or directory
+  not found" -- a zero from a path that does not exist), so a key
   added to one alone is 8 anchored FAILED in a file the change never
   touched, visible only to the whole tree (task 132, gx10-2, 2026-10-02: the
   two-spellings fault arriving as a MISSING spelling; lint and the change's
@@ -3192,6 +3204,62 @@ other worker's box; a brief names the box it is for.
   pre-wipe snapshot). A copy in progress is watched by its size, never by
   waiting for an exit, and a half-copied file carries a header that says it
   is fine.
+- **A WHOLE-TREE GREEN IS BLIND TO 34 TESTS ON BOTH BOXES, AND HAS BEEN ALL
+  ALONG.** `tests/rules/test_perception_sev.py:81` is a column-0
+  `cv2 = pytest.importorskip("cv2", reason="the detector's overlay: uv run
+  --with opencv-python-headless==5.0.0.93")`, and `cv2` imports in NEITHER box's
+  live venv (measured 2026-10-13 from `.venv/bin/python` on both). A module-level
+  importorskip does not collect, so those 34 tests have never run anywhere, and
+  every `make test` total either box has quoted -- 8,121, 8,139, 8,153, 8,181,
+  8,195 -- was blind to them, including the receipts running while this was being
+  found. The skip's own text names the overlay it needs and no gate applies one:
+  the overlay goes to the TOOL that needs it, which is right for the replays and
+  leaves this file unrun. The complete class that can do this is a column-0
+  `pytest.importorskip` plus `allow_module_level`, and it is THREE files and zero
+  respectively on this tree (`test_perception_sev.py` cv2, FAILS on both;
+  `test_perception_frame_snapshot.py` numpy, imports on both;
+  `test_shell_wsclient.py` websockets.sync.server, imports on both) -- enumerate
+  that class, do not grep for it loosely: `^[A-Za-z_][A-Za-z0-9_]* *= *pytest\.importorskip`
+  is the pattern, and a bare `importorskip` or a hard-coded variable name misses
+  them (both forms were tried that night and each printed a clean wrong number).
+  A module-level `pytestmark` skipif COLLECTS and skips, so it moves the skipped
+  column and not the total; only the two forms above change what a green covers.
+
+- **A PARAMETRIZE OVER A FILESYSTEM GLOB MAKES THE GATE'S COVERAGE A FUNCTION OF
+  DISK STATE, WHICH IS NEITHER VERSIONED NOR LOGGED.**
+  `tests/rules/test_align_head_candidate.py:26` is
+  `TOKENIZERS = sorted(glob.glob("~/.cache/huggingface/hub/models--*Qwen*/snapshots/*/tokenizer.json"))`
+  parametrized at `:37`, so its case count is however many Qwen repos shipping a
+  `tokenizer.json` happen to be on that box. On 2026-10-13 that was 4 on gx10-2
+  against 1 on gx10-1 -- the whole of an unexplained 3-test difference between the
+  two boxes' collected totals (8,167 against 8,164 at the same commit), chased
+  through nine dead hypotheses across both sessions. It differs by BOX ROLE
+  (gx10-2 holds the Tier B family; pre-sweep the difference was already -1 from
+  holdings alone) AND it MOVES UNDER ANY OPERATIONAL ACT (gx10-1's 372.8 GiB cache
+  sweep under RYAN-DECISIONS 57 removed exactly 2 cases). Both halves matter: a
+  reader told only about the sweep expects the counts to converge on a
+  re-download and they will not, and a reader told only about role expects the
+  count to be stable per box and it is not. THE SHARP HALF IS THAT THE COVERAGE
+  CHANGED AND LEFT NO RECORD, because what determines it is not under version
+  control -- the pre-sweep count is known only because Ryan happened to ask which
+  checkpoints were there, and the one term still open (whether each deleted
+  snapshot was fully materialised) is unreachable for ever. Note also that
+  "blobs (N)" in that inventory does NOT predict matching: the discriminator is
+  whether the REPO ships a `tokenizer.json`, which is a published fact reachable
+  by a GET of `huggingface.co/api/models/<repo>` and NOT a question about the
+  local files -- `z-lab/Qwen3.8-27B-DFlash2` ships none (5 files, no tokenizer),
+  which is how the last open term was closed after gx10-1 had already written
+  "no longer measurable" about it. BEFORE WRITING "UNMEASURABLE" INTO A RECORD,
+  ASK WHAT THE QUESTION IS ACTUALLY ABOUT. The remedy is either clause: such a
+  test STATES ITS OWN CASE COUNT in its output, or the count is PINNED against a
+  declared set with the glob as the discovery mechanism and a skip naming what is
+  missing. The first would have let the difference be seen; the second would have
+  made it fail. And the method that found it was neither box's theorising:
+  gx10-2's framing, which earns its place here -- **BISECT BEFORE THEORISING,
+  cheaper per step and it cannot be wrong, only slow.** Nine hypotheses between
+  two sessions, every one dead; two rounds of halving the search space (total,
+  then per-directory, then per-filename-prefix) landed it exactly.
+
 - No file over 5 MB goes under `bench/`. SQLite snapshots and other large
   raw artefacts stay on the box under `~/bench-archive/<task>/` with their
   sha256 and path recorded in the results; `bench/` keeps the derived
