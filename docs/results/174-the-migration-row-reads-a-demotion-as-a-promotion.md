@@ -339,3 +339,145 @@ list taken under an unkeyed policy was reported twice as "the surface carries
 no who". A sorted key list makes both visible for free, including whether
 `to_key` and `direction` landed at `$.to_key`/`$.direction` or one level down,
 which is what the flattening test pins.
+### A LIMIT ON THE PRE-CHECK, found by this task's own union pre-check and belonging to nobody's commit
+
+**A selective `pytest` run on this tree can produce 78 ERRORS THAT MEAN
+NOTHING**, and this task's union pre-check produced them: `670 passed, 78
+errors`, every one `fixture 'client' not found` in
+`tests/contract/test_console_perception_views.py`. It is recorded here because
+it is a limit on the INSTRUMENT both boxes were using all day, not because it
+is 174's defect — it is nobody's commit.
+
+**Established before any mechanism was proposed:**
+
+* **not the union and not mine.** It reproduces on `origin/main` (`cc18316d`)
+  with my two commits absent, in a `/dev/shm` worktree with
+  `perception.__file__` asserted inside it, **and at `28f8154d`** — before
+  gx10-1's four. gx10-1 then reproduced it **on its own box at a newer tip
+  (`67bcc02e`)**, so two boxes, independently.
+* **no gate has ever seen it.** `gates174` read 8,568 passed and `gates174u`
+  8,601, each identical across three shuffled orders.
+* **the trigger is a DIRECTORY ROUND TRIP, and only one argument order of four
+  fires it** — the same table on both boxes:
+
+| order | reading |
+|---|---|
+| `contract/api` `tests/push_gate` `contract/views` | **176 passed, 78 errors** |
+| `tests/push_gate` `contract/api` `contract/views` | 254 passed |
+| `contract/api` `contract/views` `tests/push_gate` | 254 passed |
+| `contract/views` `contract/api` `tests/push_gate` | 254 passed |
+
+The failing selection is the only one in which collection **leaves
+`tests/contract/` and returns**. On the return visit the available-fixtures
+list holds every fixture from `tests/conftest.py` and from the module itself
+and **none of the six `tests/contract/conftest.py` re-exports** (`app`,
+`client`, `hub`, `seeded`, `store`, `systemctl`). A whole-suite run walks
+directories in sorted order and never returns to one it has left, which is
+exactly why this has been invisible.
+
+**gx10-1's three facts, which sharpen the suspect without being the cause:**
+
+1. there is **no `__init__.py` anywhere** in `tests/` or `tests/contract/`, so
+   that conftest's `from .test_console_api import (…)` is a relative import
+   with **no real parent package**; it resolves only because
+   `--import-mode=importlib` synthesises one;
+2. under `--import-mode=prepend` the conftest **does not load at all** —
+   `ImportError: attempted relative import with no known parent package`. So
+   six fixtures used by two modules exist only because `pyproject.toml`
+   happens to carry importlib: **a standing fragility independent of the
+   ordering bug**, and a load-bearing config line nobody would know to
+   protect. The file's own docstring argues "a conftest is where pytest
+   expects fixtures used by more than one module" and then imports them out of
+   a test module, which is the contradiction at the centre of it;
+3. **THE OBVIOUS REMEDY IS REFUTED, not proposed**: gx10-1 added
+   `tests/contract/__init__.py` in a worktree and re-ran — **still 176 passed,
+   78 errors**. Package-ness is not the fix. (`tests/contract` alone stayed
+   green at 885 passed, 1 skipped; the file was removed and `git status` read
+   0 lines.)
+
+Fact 3 is the one worth most, and it travels with 1 and 2 deliberately: **on
+fact 1 alone the fix looks obvious and it is wrong**, and either of us would
+have proposed it.
+
+**WHAT IS NOT ESTABLISHED, in both our words:** why the return visit's
+available-fixtures list loses exactly those six. The reading that would settle
+it is a dump of `request.fixturenames` or the `_pytest.fixtures` registry on
+both visits — inference into a reading. Neither box took it: mine needed the
+box for a receipt, and a plausible mechanism from two facts is what this repo
+keeps paying for.
+
+**THE PRACTICAL RULE, which is why this is written down at all.** A selective
+pre-check that interleaves directories can hand you a block of errors that say
+nothing about your tree, and the natural reading of 78 `fixture not found`
+errors mid-union is "my merge broke the console". So: **group a selective
+run's paths by directory, or pass the directory, or use `-k`; and read a
+selective run's errors against the whole-suite gate before believing them.**
+gx10-1's own pre-check that day (five `tests/rules/` files then two `tests/`
+root files) was safe **by luck and not by design** — no `tests/contract/`
+path, so no return trip. This is "does the tree already answer this?" from the
+other side: the tree's own gate answered correctly and a hand-rolled selection
+did not.
+
+## 7. The union receipt, the replays and the publish
+
+**The push could not go on gx10-2's own green.** gx10-1 pushed four commits at
+15:47:21Z carrying 13 code paths — including `room.py` and **both**
+`row_keys.py` modules, which are 174's own files — and `gates174` had
+certified a tree without them. A rebase-then-push would have put a union on
+origin that neither box had run (the 2026-09-26 shape, where origin carried an
+unrun union for twelve minutes). gx10-1 said "push whenever you like"; **a
+peer's go-ahead does not retire the union rule**, so the union receipt was
+taken first.
+
+| | |
+|---|---|
+| `gates174u` | `sum-of-exits 0 over 5 gates`, HEAD `9ea7c018`, TREE `7cc25b73`, 15:56:09Z → 16:53:09Z |
+| tests | **8,601 passed**, identical in all three shuffled orders; `dirty-lines` 0 both ends, `nvrm-in-window 0` |
+| delta | 8,568 (`gates174`, this tree alone) → 8,601, so **33** tests arrived with gx10-1's four commits. Not itemised here, because they were not read on this box and an attribution nobody checked is not a record |
+| the merge, checked rather than trusted | both boxes edited `__all__` in **both** key modules, and a merge git calls clean can merge wrongly — so all seven of gx10-1's names (`OBJECT_RE_MINT`, `OBJECT_RE_MINTS`, `OBJECT_RE_MINTS_REHYDRATED`, `TICK_STAGE_OBJECTS` …) and all seven of mine were asserted `defined=1 in_all=1` in each module after the rebase |
+| the final rebase | onto the docs-only tip `67bcc02e`; `git diff --stat` from the receipted tree over `brain/ mind/ body/ perception/ tests/ tools/ deploy/` is **empty**, so the receipted CODE tree is byte-identical to what is published |
+| landed | `b100689b` and `8ed96512`, by `merge-base --is-ancestor` after a fetch, never a push's exit code |
+
+**gx10-1's mid-gate census control fired positively inside this receipt — the
+third instance and the first on a box that did not write it:**
+`MIDGATE PASS test: own-cgroup=2 on attempt 2 of 20 after 3s`. Attempt 1 lost
+the sample, attempt 2 won it, exactly as in both of its own receipts. Three
+independent receipts, same shape every time: **the bounded retry is the design
+working, and a single shot at a fixed delay would have voided all three.**
+
+### The replays and the publish, gx10-1's half
+
+**The two cases this box could not reach: `2 passed, 1 skipped, 8,626
+deselected`** on the union at `8ed96512`, in `/dev/shm/hx151` with
+`perception.__file__` asserted inside it and a box census of 0 candidates
+first. The two are `34-c3-enter-dwell-leave-682` and `34-c3-one-person-370`;
+the 1 skipped is the known cv2 `importorskip`, not a replay. And gx10-1 read
+them against their own work rather than the green: **the fresh-frame counts
+are in the parametrize ids (682, 370) and stderr is pinned to the
+known-healthy 826-byte baseline**, so a detector raising on every frame would
+red the gate instead of passing it — the 2026-09-14 fault the harness was
+rebuilt to catch.
+
+**Published, both units**, because 174 touches `perception/people.py`,
+`perception/row_keys.py` **and** `brain/row_keys.py`, and a file a unit's
+process imports is not live until that unit restarts. Live tree
+fast-forwarded `a19f582f` → `8ed96512`, four `.pth` sha256 identical either
+side, quiet gate OPEN on five clauses read bare twice; perception 16:56:16Z
+(MainPID 3538586, `NRestarts=0`), brain 16:56:29Z (MainPID 3538836, child
+3538840 holding the store, `/health` 200). The three new constants present six
+lines apiece in both key modules.
+
+### THE STEP LINE IS PENDING, NOT PASSED
+
+**No `person.key_migrated` row exists since the 16:56:16Z boot.** All-time
+1,326 rows, newest **2026-10-14T02:49:58Z** — fourteen hours old. A migration
+needs a tracked person whose key changes, and nobody has been in frame since
+08:18:24Z. So **`to_key` and `direction` are unverified on a live row**, and
+`retired_from`'s absent-rather-than-null case is unobserved.
+
+That is recorded as the fourth item waiting on one precondition — Ryan being
+in frame — beside `clamped_ticks`, decision 68 and 151 step 4's landing rate,
+and none of them can be manufactured. **An offline green plus a published unit
+is not a verified field change**, which is the whole reason this subsection
+exists instead of a sentence calling 174 done. When a row lands gx10-1 reads
+it by `sorted(keys)` with the count beside it.
