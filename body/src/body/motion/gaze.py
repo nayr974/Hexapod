@@ -487,12 +487,19 @@ class GazeConsumer:
         """The consensus, for `/status` and for the wiring test."""
         return self._body_follow
 
-    def _waiting_phase(self) -> str | None:
-        """`"waiting"`, `"past"`, or `None` if nothing was ever tracked.
+    def _released_s(self) -> float | None:
+        """Seconds since the last release, as of THIS TICK's `_now_iso`.
 
-        The same three-phase machine `_waiting_target` reads, expressed as a
-        phase so the consensus and the head weight cannot disagree about
-        which one the tick is in.
+        TASK 168 ITEM 3. **EXTRACTED FROM `_waiting_phase`, WHICH NOW READS IT,
+        so the phase and the age on `/status` cannot be two spellings of one
+        elapsed that disagree.** That is the fault family this repo pays for
+        most often and the cheapest place to refuse it is before the second
+        reader exists.
+
+        `None` means the question has no answer rather than zero: nothing has
+        been released (the head is on a face, or never was), the tick has no
+        clock yet, or the two stamps do not subtract. A zero here would read as
+        "released this instant".
         """
         if self._released_at is None or self._last_pose is None:
             return None
@@ -501,7 +508,19 @@ class GazeConsumer:
         elapsed_ms = _ms_between_or_none(self._released_at, self._now_iso)
         if elapsed_ms is None or elapsed_ms < 0.0:
             return None
-        return "waiting" if elapsed_ms / 1000.0 < FACE_LOST_DELAY_S else "past"
+        return elapsed_ms / 1000.0
+
+    def _waiting_phase(self) -> str | None:
+        """`"waiting"`, `"past"`, or `None` if nothing was ever tracked.
+
+        The same three-phase machine `_waiting_target` reads, expressed as a
+        phase so the consensus and the head weight cannot disagree about
+        which one the tick is in.
+        """
+        elapsed_s = self._released_s()
+        if elapsed_s is None:
+            return None
+        return "waiting" if elapsed_s < FACE_LOST_DELAY_S else "past"
 
     def _drive_body_follow(self) -> None:
         """Which of the four things this tick is, for the consensus window.
@@ -732,6 +751,59 @@ class GazeConsumer:
             #: nothing wired the commanded head yaw and the consensus can
             #: never fire, which looks exactly like "the body never followed".
             "body_follow": self._body_follow.snapshot(),
+            #: TASK 168 ITEM 3: WHICH PHASE OF THE FACE-LOST MACHINE THIS IS.
+            #:
+            #: `_waiting_phase` has existed since the machine did and was
+            #: called by `_drive_body_follow` ALONE, so `motion.gaze` published
+            #: twelve keys and not one of them named the attention phase:
+            #: WAITING, CALM_HOLD, past-envelope and never-tracked were
+            #: indistinguishable from outside the process. On 2026-10-13 the
+            #: head was motionless for 27.449 s with the shell's attention
+            #: voice decayed to weight 0 and nothing on `/status` could say so
+            #: -- and `releases` (576 on the live robot) carries no timestamp,
+            #: so it cannot even date the release the silence began at.
+            #:
+            #: **NULL, NEVER AN ABSENT KEY.** A key that disappears when there
+            #: is nothing to report is the conditional-key fault this repo
+            #: records against `social.gaze_policy`'s own `who` (present on
+            #: 1,372 of 12,861 rows on this box on 2026-10-14, 10.7
+            #: percent; brief 168's 1,332 of 12,749 is the same rate a few
+            #: hours earlier, so the RATE is the figure and the count
+            #: carries its date). An absent key reads to a `.get()` as "no
+            #: target" rather than "Explore". Every key in
+            #: this block is present in every phase.
+            #:
+            #: THE FOUR STATES, AND THE PAIR THAT SEPARATES THEM:
+            #:
+            #:   phase null,  released_at null   never tracked, OR on a face
+            #:                                   right now -- `target_track_id`
+            #:                                   above is the discriminator and
+            #:                                   is already published.
+            #:   phase waiting                   inside `face_lost_delay_s`,
+            #:                                   the head still held, weight
+            #:                                   decaying 1.0 -> 0.0.
+            #:   phase past, age <  the sum      CALM_HOLD: weight 0, the head
+            #:                                   drifting home, no scanning.
+            #:   phase past, age >= the sum      past the envelope; whatever the
+            #:                                   head does now is `idle.py`'s.
+            #:
+            #: `released_age_s` IS COMPUTED HERE AND NOT LEFT TO THE READER, for
+            #: the cross-host clock rule: the Pi runs BST and the GX10s run UTC,
+            #: so a reader subtracting `released_at` from its own clock is an
+            #: hour out and would read every CALM_HOLD as past-envelope. Both
+            #: are published -- the stamp dates the release, the age classifies
+            #: it -- and the age is this process's own arithmetic, as of the
+            #: last tick, through the one expression `_waiting_phase` reads.
+            #: The two envelope constants travel with them so the block can be
+            #: classified without the source.
+            "attention": {
+                "phase": self._waiting_phase(),
+                "released_at": self._released_at,
+                "released_age_s": (None if (age := self._released_s()) is None
+                                   else round(age, 3)),
+                "face_lost_delay_s": FACE_LOST_DELAY_S,
+                "calm_hold_s": CALM_HOLD_S,
+            },
         }
 
     # -- counting, which is never state -------------------------------------

@@ -730,3 +730,190 @@ def test_a_gaze_frame_is_never_a_fault_and_never_a_reconnect() -> None:
         c.tick(at(ms))
     assert c.get_attention_target().weight == 0.0
     assert c.get_attention_target().source == "neutral"
+
+
+# ==========================================================================
+# TASK 168 ITEM 3: the attention phase is SURFACED
+# ==========================================================================
+#
+# RYAN, 2026-10-13 23:40Z: the robot "stopped tracking my face for about 15
+# seconds (even though the console showed it detected, it did not center it to
+# my track) and stayed frozen in place with only its antenna moving". The head
+# was motionless for 27.449 s. The brain-side cause is task 168 item 1's; the
+# fault HERE is that nothing outside this process could say which phase the
+# machine was in while it happened.
+#
+# `_waiting_phase` has existed since the three-phase machine did and had ONE
+# caller, `_drive_body_follow`. `snapshot()` never called it, so `/status`'s
+# `motion.gaze` published twelve keys -- acquires, body_follow, fallback, hold,
+# hold_releases, holds, local_tracker_suppressed, lock_drops, locked_track_id,
+# looks, releases, target_track_id (read from the live robot's own :8765, body
+# 0.8.10) -- and not one of them named the phase. WAITING, CALM_HOLD,
+# past-envelope and never-tracked all looked the same from outside, and
+# `releases` (576 live) carries no timestamp, so it cannot even date the
+# release a silence began at.
+
+
+def _attention(c) -> dict:
+    """The block under test, which must exist in every phase."""
+    snap = c.snapshot()
+    assert "attention" in snap, sorted(snap)
+    return snap["attention"]
+
+
+def test_the_attention_phase_is_on_the_snapshot_in_EVERY_PHASE_as_null_not_absent(
+) -> None:
+    """**ALL FOUR STATES DRIVEN, AND THE KEY PRESENT IN ALL OF THEM.**
+
+    A test per phase cannot see the fault the conditional-key rule is about,
+    because the fault is a key that is there in one state and gone in another;
+    so this is a SEQUENCE through every state the machine has, asserting the
+    same key set each time.
+
+    `social.gaze_policy`'s `who` is the precedent and the cost: present on
+    1,372 of 12,861 rows on this box on 2026-10-14, 10.7 percent; brief 168's
+    1,332 of 12,749 is the same rate a few hours earlier, so the RATE is the
+    figure and the count carries its date, because the writer adds it only when
+    non-None -- and a reader's `.get()` then cannot tell "no target" from "not
+    published". Here the equivalent would be a reader unable to tell "the head
+    is on a face" from "this body predates the key".
+    """
+    state, c = consumer()
+    keys = {"phase", "released_at", "released_age_s",
+            "face_lost_delay_s", "calm_hold_s"}
+
+    #: 1. NEVER TRACKED. The phase is null and SAYS SO; the block is there.
+    block = _attention(c)
+    assert set(block) == keys, set(block) ^ keys
+    assert block["phase"] is None
+    assert block["released_at"] is None
+    assert block["released_age_s"] is None
+    #: The envelope travels with it, so a reader classifies without the source.
+    assert block["face_lost_delay_s"] == FACE_LOST_DELAY_S == 5.0
+    assert block["calm_hold_s"] == gz.CALM_HOLD_S == 30.0
+
+    #: 2. ON A FACE. Still null -- and `target_track_id`, already published, is
+    #: what tells this null from the one above. Asserted here rather than left
+    #: implied, because a null with two causes needs its discriminator named.
+    feed(state, c, target_frame(ttl_ms=400, ts_ms=0))
+    c.tick(at(0))
+    block = _attention(c)
+    assert set(block) == keys
+    assert block["phase"] is None
+    assert block["released_at"] is None
+    assert c.snapshot()["target_track_id"] == 17
+
+    #: 3. WAITING. The face is lost and the head is still held, the weight
+    #: decaying 1.0 -> 0.0 over `face_lost_delay_s`.
+    feed(state, c, target_frame(ttl_ms=0, ts_ms=0))
+    c.tick(at(0))
+    c.tick(at(FACE_LOST_DELAY_S * 1000.0 * 0.5))
+    assert c.get_attention_target().source == "waiting"
+    block = _attention(c)
+    assert set(block) == keys
+    assert block["phase"] == "waiting"
+    #: THE RELEASE IS DATED, which `releases` -- a bare count -- cannot do.
+    assert block["released_at"] == at(0)
+    assert block["released_age_s"] == pytest.approx(FACE_LOST_DELAY_S * 0.5)
+
+    #: 4. CALM_HOLD: weight 0, the head drifting home, no scanning. The phase
+    #: is `past` and the AGE is what separates it from phase 5 -- which is the
+    #: whole reason the age is published beside the phase.
+    c.tick(at((FACE_LOST_DELAY_S + 1.0) * 1000.0))
+    assert c.get_attention_target().weight == 0.0
+    assert c.get_attention_target().source == "waiting"
+    block = _attention(c)
+    assert set(block) == keys
+    assert block["phase"] == "past"
+    assert block["released_age_s"] == pytest.approx(FACE_LOST_DELAY_S + 1.0)
+    assert block["released_age_s"] < block["face_lost_delay_s"] + block["calm_hold_s"]
+
+    #: 5. PAST THE ENVELOPE. Same phase word, and only the age says so.
+    c.tick(at((FACE_LOST_DELAY_S + gz.CALM_HOLD_S + 1.0) * 1000.0))
+    assert c.get_attention_target().source == "neutral"
+    block = _attention(c)
+    assert set(block) == keys
+    assert block["phase"] == "past"
+    assert block["released_age_s"] >= block["face_lost_delay_s"] + block["calm_hold_s"]
+
+    #: 6. AND BACK ON A FACE: the stamp clears, so a reader never reads a
+    #: release that an acquire has already ended.
+    feed(state, c, target_frame(ttl_ms=400, ts_ms=60_000, track_id=18))
+    c.tick(at(60_000))
+    block = _attention(c)
+    assert set(block) == keys
+    assert block["phase"] is None and block["released_at"] is None
+
+
+def test_the_published_phase_and_the_published_age_are_ONE_elapsed() -> None:
+    """They are read from one expression, so they cannot disagree.
+
+    Two spellings of one quantity that drift apart is this project's most
+    frequent instrument fault, and a phase computed from one subtraction beside
+    an age computed from another is exactly that shape. `_waiting_phase` reads
+    `_released_s` and `snapshot` reads `_released_s`; this asserts the boundary
+    they share lands on the same side for both, at the edge where a second
+    spelling would part company.
+    """
+    state, c = consumer()
+    feed(state, c, target_frame(ttl_ms=0, ts_ms=0))
+    c.tick(at(0))
+    for ms in (1.0, FACE_LOST_DELAY_S * 1000.0 - 1.0,
+               FACE_LOST_DELAY_S * 1000.0,
+               FACE_LOST_DELAY_S * 1000.0 + 1.0,
+               (FACE_LOST_DELAY_S + gz.CALM_HOLD_S) * 1000.0):
+        c.tick(at(ms))
+        block = _attention(c)
+        expected = "waiting" if block["released_age_s"] < FACE_LOST_DELAY_S \
+            else "past"
+        assert block["phase"] == expected, (ms, block)
+        #: AND THE PHASE AGREES WITH THE MACHINE THE HEAD IS ACTUALLY ON, which
+        #: is the thing a reader of `/status` is really asking about.
+        source = c.get_attention_target().source
+        if block["phase"] == "waiting":
+            assert source == "waiting", (ms, block, source)
+
+
+def test_the_snapshot_carries_no_head_pose_however_the_phase_is_published() -> None:
+    """**PRIVACY, ASSERTED AND NOT ASSUMED.** `_last_pose` is in this object.
+
+    Head yaw and pitch are coordinates about Ryan's home and `/status` is
+    fetched over the LAN and printed into transcripts. `_waiting_phase` reads
+    `_last_pose` to decide whether there is anything to wait for, so the
+    obvious way to publish "what the head is holding" would put the bearing on
+    the page. The block publishes a phase, a stamp and an age and no angle.
+
+    Driven with a pose that is UNMISTAKABLE in the output rather than a round
+    number, so a substring search cannot pass by coincidence.
+
+    **SCOPED TO THE BLOCK, AND THE FIRST VERSION OF THIS TEST WAS NOT.** It
+    asserted no `yaw` anywhere in `snapshot()` and passed -- because no hold
+    was in force in its fixture, so `snapshot()["hold"]` was null. `hold`
+    PUBLISHES `yaw_deg` and `pitch_deg` whenever one stands (a commanded hold
+    the brain sent, on `/status` since task 38); that predates this item and is
+    not changed here, and it is recorded in results 168 rather than silently
+    "fixed" under a task about a phase. The assertion below is the one that is
+    really a property: THE ATTENTION BLOCK carries no angle, in a fixture where
+    a hold IS in force, so the test cannot pass for the absence of one.
+    """
+    import json
+
+    state, c = consumer()
+    feed(state, c, target_frame(yaw=-37.7137, pitch=19.3171, ttl_ms=0, ts_ms=0))
+    c.tick(at(0))
+    c.tick(at(1_000))
+    assert _attention(c)["phase"] == "waiting", "the arm never reached WAITING"
+    rendered = json.dumps(_attention(c))
+    for needle in ("37.7137", "19.3171", "yaw", "pitch"):
+        assert needle not in rendered, (needle, rendered)
+
+    #: THE CONTROL, which is what makes the four needles above a measurement:
+    #: the same search over the WHOLE snapshot finds the hold's commanded pose,
+    #: so the block's silence is the block's and not the fixture's.
+    feed(state, c, hold_frame(yaw=11.2233, pitch=-4.5566, ts_ms=1_000))
+    c.tick(at(1_000))
+    whole = json.dumps(c.snapshot())
+    assert "11.2233" in whole, (
+        "the control found no pose anywhere, so the assertion above measures "
+        "nothing: this snapshot publishes no angle in any state")
+    assert "37.7137" not in json.dumps(_attention(c))
