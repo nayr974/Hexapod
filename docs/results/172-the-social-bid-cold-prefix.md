@@ -41,9 +41,12 @@ no store and no Tier A and touched neither.
    8). This file's first version attributed
    that residency to the inner-voice proposer; that was wrong and section 5a
    records how wrong.
-5. The bid's prompt is SMALLER *because* of the same mechanism: it drops the
-   six write tools' 1,324 tokens of specs. **It is smaller and slower for one
-   reason, not two.** The live arms, same window, terminal rows only (gx10-1,
+5. The bid's prompt is SMALLER, and the head is PART of why: it drops the
+   six write tools' 1,324 tokens of specs. **CORRECTED 2026-10-14 by gx10-1's
+   nearest-in-time pairing (section 5c): the measured gap is ~2,750 tokens,
+   not 1,324**, so the head is about half of it and the remainder is
+   unexplained. The original sentence here read "smaller and slower for one
+   reason, not two" and that is the claim the pairing refutes. The live arms, same window, terminal rows only (gx10-1,
    measured there): bids n=47 median uncached **4,040** and ttft **3,543 ms**;
    his voice n=126 median uncached **416** and ttft **675 ms**;
    `corr(uncached, ttft)` within bids **+0.785**.
@@ -306,6 +309,69 @@ time the history region has grown). **OPEN, with the discriminating read
 named**: compare a bid's `prompt_tokens` against HIS turn nearest in time
 rather than the two means; under this mechanism the pair should differ by
 1,324 less the tail delta, about 1,252.
+
+## 5c. CLOSED 2026-10-14: the read section 5b named was taken, MY PREDICTION WAS WRONG, and the 3,630 is real by a mechanism that is not the head
+
+Section 5b pre-registered a discriminating read — *"compare a bid's
+`prompt_tokens` against HIS turn nearest in time rather than the two means;
+under this mechanism the pair should differ by 1,324 less the tail delta,
+**about 1,252**"*. gx10-1 took exactly that read. **The prediction is
+refuted**, and the pairing was not underpowered: median bid-to-nearest-turn
+gap 11.0 min, 18 pairs inside 60 s.
+
+**THE BID'S PROMPT IS ~2,750 TOKENS SHORTER THAN HIS, negative on 51 of 52
+pairs** — more than twice the 1,324 the head can account for and about 1,500
+more than this file predicted. So the head is roughly half the size gap and
+the rest is not yet explained. That is an open residual created by closing a
+question, and it is named here rather than left implicit.
+
+**AND THE ~3,629 IS REAL, BUT IT IS `d_uncached` AND NOT `d_prompt`.** Per
+pair, `d_uncached` median **+3,630** at ≤60 s and **+3,616** over all 52, and
+it decomposes exactly — 0 violations over 184 rows against
+`uncached ≡ residue + deficit` at block 1,600:
+
+| term | median | what it is |
+|---|---|---|
+| bid cache deficit | **+3,200** | **TWO evicted 1,600-token blocks** of the bid's own trunk |
+| his cache deficit | **+0** | zero on every tight pair; 124 of 132 of his turns are 100 % block-resident |
+| residue difference | **+431** | |
+| | **+3,630** | and 3,200 + 431 = 3,631, which is the decomposition closing |
+
+**The 1,324 landmark is EMPTY — 1 of 52 — while the 3,629 band holds 14 of
+52.** So the head delta is not a term in the cache arithmetic at all, and it
+could not be: cache accounting is in whole 1,600-token blocks, and 1,324 is
+smaller than one block. **The head decides WHICH TRUNK a bid lands on; the
+deficit decides HOW MANY TOKENS MISS.** Two mechanisms, one for the family
+and one for the magnitude, and this file previously had only the first while
+implying it explained the second.
+
+**THE SECOND TRUNK, QUANTIFIED** — and it is section 0 point 4's finding with
+a half-life attached: bids with a previous read-only admission **5-30 min**
+back read median **16,000** cached, and **every bid with a gap over 30 min
+reads 0**. The trunk survives roughly ten minutes of idle and is gone by half
+an hour. Consistent with, and independent of, section 5a's proposer
+refutation: other **bids** keep it warm, and badly.
+
+**TWO INSTRUMENT NOTES FROM THAT READ, both of which would have cost somebody
+a hunt:**
+
+* **"about 3,629" is reproducible only as a MEDIAN. The mean is 6,228**,
+  dragged by the zero-cache bids. A reader taking the mean would go looking
+  for a 6,228-token prefix that does not exist — the label-is-not-the-
+  arithmetic family.
+* **it is a FLOOR, not an estimate.** Every figure is over the surviving
+  **52 of 99** bids; the other 47 terminate ERROR with NULL token fields
+  (section 8). If ERROR correlates with a cold cache — and the longest-idle
+  bids are exactly the ones reading 0 — then the true difference is larger
+  than 3,630.
+
+**What section 5b got right and what it got wrong, stated separately so the
+next reader can tell them apart.** Right: that the two MEANS were not the
+instrument, that the nearest-in-time pairing was the discriminating read, and
+that 1,324 is the whole budget the offset argument has on both boxes. Wrong:
+the predicted magnitude (~1,252 against a measured ~2,750), and the implicit
+assumption that the prompt-size gap and the uncached-token gap are the same
+question. They are not, and the decomposition above is what separates them.
 
 ## 6. Consequence two: the alignment is void for a read-only turn
 
