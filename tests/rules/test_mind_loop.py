@@ -758,8 +758,13 @@ def test_health_reports_the_loop_state_and_the_hold(store):
     assert health["enabled"] is True
     assert health["appraiser"] == {"tier": "a", "priority": 1, "timeout_s": 10.0,
                                    "max_tokens": 90}
+    #: CARRIED (task 171's follow-up): the two sleep counters joined this
+    #: block, and they are asserted BY NAME here rather than loosened to a
+    #: subset -- a key-set assertion that stops being exact stops being the
+    #: thing that caught this.
     assert health["proposals"] == {"pending": {}, "made": 0, "delivered": 0,
-                                   "consumed": 0, "declined": 0}
+                                   "consumed": 0, "declined": 0,
+                                   "asleep": 0, "asleep_unreadable": 0}
     # Task 14 Part D filled the placeholder this used to assert. The valve is
     # `brain.scheduler.hold.SpeechHold`; `tests/rules/test_yield.py` is its
     # own suite, and what this file still owns is that `/health.mind` reports
@@ -988,7 +993,9 @@ async def test_the_knob_ON_withholds_route_and_appraise_and_NOTHING_ELSE(store):
     """
     from brain.mind_loop.loop import (
         APPRAISE_JOB,
+        DELIVER_JOB,
         PRESENCE_JOB,
+        PROPOSE_JOB,
         RESIDENTS_JOB,
         ROUTE_JOB,
     )
@@ -998,12 +1005,162 @@ async def test_the_knob_ON_withholds_route_and_appraise_and_NOTHING_ELSE(store):
 
     on = make_loop(store, StubGateway())
     on.config.social_moment = True
-    assert on.superseded_jobs() == frozenset({ROUTE_JOB, APPRAISE_JOB})
+    assert on.superseded_jobs() == frozenset({ROUTE_JOB, APPRAISE_JOB, PROPOSE_JOB})
     on_names = set(on.attach(_FakeScheduler()))
 
-    assert off_names - on_names == {ROUTE_JOB, APPRAISE_JOB}
+    #: CARRIED (brief 173): `mind_propose` leaves TOO, because the only job
+    #: that can arm it is `mind_appraise` and that is one of the two. This
+    #: assertion read `== {ROUTE_JOB, APPRAISE_JOB}` and was the test that
+    #: should have caught the orphan and instead pinned it.
+    assert off_names - on_names == {ROUTE_JOB, APPRAISE_JOB, PROPOSE_JOB}
     assert on_names - off_names == set()
     assert {PRESENCE_JOB, RESIDENTS_JOB} <= on_names, "the gate's own inputs went"
+    #: AND `mind_deliver` STAYS, which is the half brief 173 had the other way
+    #: round: `tick_residents` arms it on its own `due` path and residents is
+    #: registered by design.
+    assert DELIVER_JOB in on_names
+
+
+# ================================================================= BRIEF 173
+#
+# THE INNER-VOICE PROPOSER WAS LEFT REGISTERED WITH ITS ONLY ARMING HAND
+# REMOVED. gx10-1's live read, 2026-10-14: `mind_propose` has `schedule=None`
+# and is armed only by an `act` verdict in `tick_appraise`; `superseded_jobs()`
+# drops `mind_appraise` under `BRAIN_SOCIAL_MOMENT=1`; so from
+# 2026-10-12T22:39:50Z the job stayed registered, armed, `last_status='success'`
+# and unable to fire. Its last run is 2026-10-06T15:01:16.712Z, ten
+# milliseconds after the last `act` verdict of all time, and `quiet=True` meant
+# no ledger row, no error row and no `/health` key said so.
+#
+# The three tests are: the job goes with its hand, the declared graph matches
+# the SOURCE, and no registered armed job is orphaned under any arm of the knob.
+
+
+async def test_the_knob_ON_supersedes_THE_PROPOSER_WITH_ITS_HAND_and_says_so(store, caplog):
+    """The orphan, closed. RED ON THE PRE-FIX `superseded_jobs()`, which
+    returned `{ROUTE_JOB, APPRAISE_JOB}` and left `mind_propose` registered.
+    """
+    import logging
+
+    from brain.mind_loop.loop import APPRAISE_JOB, DELIVER_JOB, PROPOSE_JOB, ROUTE_JOB
+
+    on = make_loop(store, StubGateway())
+    on.config.social_moment = True
+    assert on.superseded_jobs() == frozenset({ROUTE_JOB, APPRAISE_JOB, PROPOSE_JOB})
+
+    with caplog.at_level(logging.WARNING, logger="brain.mind"):
+        registered = set(on.attach(_FakeScheduler()))
+
+    assert PROPOSE_JOB not in registered, "a job nothing can arm stayed registered"
+    assert DELIVER_JOB in registered, "a job `tick_residents` still arms was taken"
+    #: SAID OUT LOUD ONCE, naming the job and the hand, because these jobs
+    #: leave no row at all and the boot log is where a reader will be.
+    said = [r.getMessage() for r in caplog.records if "is not registered either" in r.getMessage()]
+    assert len(said) == 1, said
+    assert PROPOSE_JOB in said[0] and APPRAISE_JOB in said[0]
+
+
+async def test_the_arming_graph_matches_the_SOURCE(store):
+    """`MindLoop.ARMED_BY` is DECLARED; this reads the `_arm(` call sites out of
+    the module and asserts the declaration against them.
+
+    So a new armed job, or a new hand for an existing one, reds this test
+    instead of silently changing what a knob orphans. Self-arms are subtracted
+    first and that is the point of the comment on the map: `run_propose`
+    re-arms `mind_propose` and `run_deliver` re-arms `mind_deliver`, but a job
+    that only re-arms itself can never START, so a self-arm is not a hand.
+    """
+    import ast
+    import pathlib
+
+    from brain.mind_loop import loop as loop_mod
+
+    source = pathlib.Path(loop_mod.__file__).read_text()
+    cls = next(n for n in ast.parse(source).body
+               if isinstance(n, ast.ClassDef) and n.name == "MindLoop")
+    #: job name -> the method that handles it, off the live mapping rather than
+    #: a second copy of it.
+    handler_of = {name: fn.__name__
+                  for name, fn in make_loop(store, StubGateway()).handlers().items()}
+    job_of_method = {method: job for job, method in handler_of.items()}
+
+    sites: dict[str, set[str]] = {}
+    for fn in cls.body:
+        if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        for node in ast.walk(fn):
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                    and node.func.attr == "_arm" and node.args
+                    and isinstance(node.args[0], ast.Name)):
+                armed = getattr(loop_mod, node.args[0].id)
+                arming = job_of_method.get(fn.name)
+                assert arming is not None, (
+                    f"`_arm({node.args[0].id})` sits in {fn.name}, which handles no "
+                    "job: the graph cannot name its hand")
+                if arming != armed:          # a self-arm is not a hand
+                    sites.setdefault(armed, set()).add(arming)
+
+    assert {job: set(hands) for job, hands in loop_mod.MindLoop.ARMED_BY.items()} == sites, (
+        f"declared {loop_mod.MindLoop.ARMED_BY} against the source's {sites}")
+
+
+async def test_NO_REGISTERED_ARMED_JOB_IS_ORPHANED_under_either_knob(store):
+    """THE INVARIANT, over the job table and both arms of the knob.
+
+    Every registered job with `schedule=None` must have at least one REGISTERED
+    job that can arm it. This is the assertion that makes the next knob safe:
+    a configuration that removes an arming job without removing what it arms
+    goes red here rather than retiring a faculty in silence eight days before
+    anybody notices.
+    """
+    from brain.mind_loop.loop import JOB_SPECS, MindLoop
+
+    armed_jobs = {spec.name for spec in JOB_SPECS
+                  if getattr(spec, "every_s", None) is None
+                  and getattr(spec, "cron", None) is None}
+    assert armed_jobs, "no `schedule=None` job found: the selector is wrong"
+
+    for social_moment in (False, True):
+        loop = make_loop(store, StubGateway())
+        loop.config.social_moment = social_moment
+        registered = set(loop.attach(_FakeScheduler()))
+        for job in sorted(armed_jobs & registered):
+            hands = MindLoop.ARMED_BY.get(job, frozenset())
+            assert hands, f"{job} is armed and the graph names no hand for it"
+            assert hands & registered, (
+                f"{job} is registered with no registered hand "
+                f"(its hands are {sorted(hands)}) at social_moment={social_moment}")
+
+
+async def test_health_publishes_WHAT_WAS_REGISTERED_AND_WHAT_WAS_WITHHELD(store):
+    """BRIEF 173 STEP 2: the detector is a key, not a `jobs.updated_at`
+    comparison against the brain's start.
+
+    Disjoint, and together the module's table -- asserted both ways, because a
+    list that merely contains the right names cannot say whether a job went
+    missing on the way (a job that RAISED in `add_job` is in neither list,
+    which is the honest answer and the reason there are two).
+    """
+    from brain.mind_loop.loop import JOB_SPECS
+
+    table = {spec.name for spec in JOB_SPECS}
+
+    off = make_loop(store, StubGateway())
+    off.attach(_FakeScheduler())
+    off_block = off.health()["jobs"]
+    assert set(off_block["superseded"]) == set()
+    assert table <= set(off_block["registered"])
+
+    on = make_loop(store, StubGateway())
+    on.config.social_moment = True
+    on.attach(_FakeScheduler())
+    block = on.health()["jobs"]
+    registered, superseded = set(block["registered"]), set(block["superseded"])
+    assert registered & superseded == set(), "a job cannot be both"
+    assert table <= registered | superseded, (
+        f"the table is not accounted for: {sorted(table - (registered | superseded))}")
+    assert superseded == {"mind_route", "mind_appraise", "mind_propose"}
+
 
 
 # ================================================================ TASK 137 E1

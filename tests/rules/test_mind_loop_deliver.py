@@ -74,13 +74,16 @@ def make_engine(store, gateway, sink=None, **kw):
     )
 
 
-def make_loop(store, engine, clock=lambda: NOW, **kw):
+def make_loop(store, engine, clock=lambda: NOW, asleep=None, **kw):
     return MindLoop(
         store=store,
         gateway=None,
         engine=engine,
         config=MindConfig(enabled=True, **kw),
         clock=clock,
+        #: TASK 171's FOLLOW-UP: `None` is AWAKE, which is what every test
+        #: above this line wants and what the brain did before the door.
+        asleep=asleep,
     )
 
 
@@ -628,3 +631,116 @@ def test_a_stale_proposal_is_cleared_when_it_is_read(store):
     assert read_state(store, deliver.row_key("moment"))["id"]
     assert deliver.read_spool(store, NOW + 46.0) == {}
     assert read_state(store, deliver.row_key("moment")) == {}
+
+
+# --------------------------------------------------------------------------
+# 11. TASK 171's FOLLOW-UP: the producer-side sleep door
+#
+# The gate's refusal (`turn/gates.py`, task 171) is the backstop and it works:
+# a robot-origin turn is refused above the `gates:not-voice` return, so no run
+# exists and nothing is spoken. What it cannot give back is what the loop SPENT
+# getting there -- `run_propose` clears `mind.pending_wake` before it submits,
+# and `run_deliver` picks a proposal out of the spool. These four arms are
+# about the spending, which is why each one asserts the STORE and not only the
+# return value.
+#
+# The `asleep` callable here is a real `RestScalar` wherever one will do
+# (`tests/conftest.py::rest_scalar_at`), because task 171's own defect was a
+# hand-written double with a bare `depth` that could not answer `asleep` at
+# all.
+# --------------------------------------------------------------------------
+
+
+async def test_a_sleeping_robot_does_not_SPEND_its_pending_observation(store):
+    """ASLEEP: the propose tick refuses and the observation is still there.
+
+    The assertion that matters is the second one. Without this door the tick
+    clears `mind.pending_wake`, submits, and the gate refuses the turn -- so
+    the robot loses the one thing it had to say and says nothing, and the next
+    tick reads "nothing pending".
+    """
+    from tests.conftest import rest_scalar_at
+
+    scalar = rest_scalar_at(1.0)
+    assert scalar.asleep is True, "the fixture must reach sleep by the production path"
+
+    engine = make_engine(store, ScriptedGateway())
+    loop = make_loop(store, engine, asleep=lambda: scalar.asleep)
+    pending = {"ts": NOW, "observation": "the sill is bare", "hint": "comment"}
+    write_state(store, "mind.pending_wake", pending, writer="test")
+
+    got = await loop.run_propose()
+
+    assert got == {"skipped": "asleep"}
+    assert loop.counters.asleep_skips == 1
+    still = read_state(store, "mind.pending_wake") or {}
+    assert still.get("observation") == "the sill is bare", (
+        "a sleeping robot must not consume its pending observation")
+    assert store.query("runs") == [], "nothing was submitted"
+
+
+async def test_a_sleeping_robot_does_not_TAKE_a_proposal_out_of_the_spool(store):
+    """ASLEEP: the deliver tick refuses and the spool is untouched."""
+    from tests.conftest import rest_scalar_at
+
+    scalar = rest_scalar_at(1.0)
+    engine = make_engine(store, ScriptedGateway())
+    loop = make_loop(store, engine, asleep=lambda: scalar.asleep)
+    spool(store)
+    before = deliver.read_spool(store, NOW)
+    assert before.get("moment"), "the fixture must spool something to take"
+
+    got = await loop.run_deliver()
+
+    assert got == {"skipped": "asleep"}
+    assert loop.counters.asleep_skips == 1
+    assert deliver.read_spool(store, NOW) == before, "the spool must be untouched"
+    assert store.query("runs") == []
+
+
+async def test_awake_is_the_DEFAULT_and_both_doors_are_open(store):
+    """THE OTHER WAY, and it is the arm that proves the door is a door rather
+    than a stop: the same two ticks with the scalar AWAKE do their work.
+
+    A knob-off arm is a test, never an assumed no-op (CLAUDE.md, task 84 B).
+    """
+    from tests.conftest import rest_scalar_at
+
+    scalar = rest_scalar_at(0.0)
+    assert scalar.asleep is False
+
+    engine = make_engine(store, ScriptedGateway())
+    loop = make_loop(store, engine, asleep=lambda: scalar.asleep)
+    spool(store)
+
+    got = await loop.run_deliver()
+
+    assert got.get("skipped") != "asleep"
+    assert loop.counters.asleep_skips == 0
+    #: And with no callable at all -- every test above this section -- the door
+    #: is open too, which is what makes those tests about what they say.
+    plain = await make_loop(store, make_engine(store, ScriptedGateway())).run_propose()
+    assert plain == {"skipped": "nothing pending"}
+
+
+async def test_an_unreadable_asleep_read_lets_the_TICK_THROUGH_and_is_counted(store):
+    """FAIL OPEN, AND COUNTED WHERE A CENSUS CAN SEE IT.
+
+    A mind loop that stops because a read raised is worse than one that
+    proposes while the robot dozes -- the gate's refusal is still behind it.
+    But "the robot is never asleep" and "nobody could tell" must not be the
+    same zero, which is why there are two counters and `/health.mind.proposals`
+    carries both (CLAUDE.md: a fail-open path increments something a census can
+    read, never only a line below ERROR).
+    """
+    def raises() -> bool:
+        raise RuntimeError("no scalar here")
+
+    engine = make_engine(store, ScriptedGateway())
+    loop = make_loop(store, engine, asleep=raises)
+
+    got = await loop.run_propose()
+
+    assert got == {"skipped": "nothing pending"}, "the tick proceeded"
+    assert loop.counters.asleep_skips == 0
+    assert loop.counters.asleep_reads_failed == 1

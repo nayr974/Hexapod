@@ -300,6 +300,14 @@ class Counters:
     proposals_delivered: int = 0
     proposals_consumed: int = 0
     proposals_declined: int = 0
+    #: TASK 171's FOLLOW-UP (results 171 section 9): proposer and deliver ticks
+    #: that did not build a turn because the robot was asleep. `asleep_skips`
+    #: and `asleep_reads_failed` are SEPARATE, because "the robot is asleep" and
+    #: "nobody could tell" are different facts and a single zero cannot say
+    #: which (the fail-open rule: a fail-open path increments something a
+    #: census can read, never only a line below ERROR).
+    asleep_skips: int = 0
+    asleep_reads_failed: int = 0
     #: Task 31 Part B.6, the wake consumer. `presence_seen` counts the
     #: perception rows this process consumed, `presence_woke` the ones that
     #: became a `trigger="presence"` turn, `presence_stale` the ones that were
@@ -336,12 +344,36 @@ class MindLoop:
         engine: Any = None,
         config: MindConfig | None = None,
         clock: Any = None,
+        #: TASK 171's FOLLOW-UP: `() -> bool`, the rest gate's own predicate
+        #: (`app.py` passes `lambda: self.gates.rest.asleep`, the same callable
+        #: `mood_push` takes). `None` -- every test that does not care, and a
+        #: brain built without a gate stack -- reads AWAKE, which is the
+        #: pre-171 behaviour and the direction that keeps a loop running rather
+        #: than silently stopping it.
+        #:
+        #: WHY THE PRODUCER NEEDS A DOOR WHEN THE GATE ALREADY REFUSES: the
+        #: refusal in `turn/gates.py` is the backstop and it works -- the turn
+        #: is refused above the `gates:not-voice` return, so no run exists and
+        #: nothing is spoken. But the loop has by then read the spool, built the
+        #: grounding block, consumed the pending observation (`run_propose`
+        #: CLEARS `PENDING_STATE` before it submits) and, for deliver, PICKED a
+        #: proposal. A door here means a sleeping robot does not spend those,
+        #: and the proposal is still there when it wakes.
+        asleep: Any = None,
     ) -> None:
         self.store = store
         self.gateway = gateway
         self.engine = engine
         self.config = config or MindConfig()
         self.clock = clock or time.time
+        self.asleep = asleep
+        #: Set by `attach` (brief 173 step 2): what this process actually
+        #: registered and what it withheld, so "the inner voice retired" is a
+        #: `/health` key and not a `jobs.updated_at` comparison against the
+        #: brain's start. Empty until `attach` runs, which is the honest state:
+        #: nothing is registered before it.
+        self.registered_jobs: list[str] = []
+        self.superseded_names: list[str] = []
         self.counters = Counters()
         self._lock = asyncio.Lock()
         self._prompt: str | None = None
@@ -366,6 +398,23 @@ class MindLoop:
         if self._prompt is None:
             self._prompt = load_prompt(self.config.appraiser.prompts_root)
         return self._prompt
+
+    def _asleep(self) -> bool:
+        """The rest gate's predicate, or AWAKE when there is nobody to ask.
+
+        Never raises into a tick: an unreadable scalar costs the counter one
+        `asleep_reads_failed` and the tick proceeds, because a mind loop that
+        stops because a read failed is worse than one that proposes while the
+        robot dozes -- and the gate's refusal is still behind it either way.
+        """
+        if self.asleep is None:
+            return False
+        try:
+            return bool(self.asleep())
+        except Exception:  # noqa: BLE001 - a bad read is not a dead loop
+            self.counters.asleep_reads_failed += 1
+            log.warning("mind: the asleep read raised; the tick proceeds", exc_info=True)
+            return False
 
     @property
     def hold_state(self) -> dict[str, Any]:
@@ -677,6 +726,15 @@ class MindLoop:
             self._hold.note_held("proactive")
             self._arm(PROPOSE_JOB, 1.0)
             return {"skipped": "held"}
+        #: TASK 171's FOLLOW-UP, and it sits ABOVE the lock deliberately: the
+        #: block below CLEARS the pending observation before it submits, so a
+        #: door taken after it would consume the one thing the robot wanted to
+        #: say and then not say it. Not re-armed either -- the job keeps its own
+        #: cadence and the next tick asks again, which is what `rest` wants: a
+        #: sleeping robot that wakes finds its observation where it left it.
+        if self._asleep():
+            self.counters.asleep_skips += 1
+            return {"skipped": "asleep"}
         now = self.now()
         async with self._lock:
             pending = read_state(self.store, PENDING_STATE) or {}
@@ -742,6 +800,11 @@ class MindLoop:
             self._hold.note_held("proactive")
             self._arm(DELIVER_JOB, 1.0)
             return {"skipped": "held"}
+        #: TASK 171's FOLLOW-UP: above `pick`, so a sleeping robot does not
+        #: take a proposal out of the spool to have it refused at the gate.
+        if self._asleep():
+            self.counters.asleep_skips += 1
+            return {"skipped": "asleep"}
         now = self.now()
         async with self._lock:
             picked = await asyncio.to_thread(
@@ -1027,6 +1090,14 @@ class MindLoop:
                 "delivered": self.counters.proposals_delivered,
                 "consumed": self.counters.proposals_consumed,
                 "declined": self.counters.proposals_declined,
+                #: TASK 171's FOLLOW-UP. Two numbers, never one: `asleep` is
+                #: ticks this process refused for sleep, `asleep_unreadable`
+                #: ticks where the predicate could not be read and the loop
+                #: went ahead. A 0 in the first with a non-zero second is an
+                #: instrument that is not working, which a single counter
+                #: reads as a robot that is never asleep.
+                "asleep": self.counters.asleep_skips,
+                "asleep_unreadable": self.counters.asleep_reads_failed,
             },
             "need_lane": {"lane": need.get("lane"), "bands": need.get("bands")},
             # Task 31 Part B.6. `enabled` is the arming flag; `last_id` is the
@@ -1051,6 +1122,16 @@ class MindLoop:
             # signals and read by the scheduler at every ambient job's fire.
             # `held_by` says which consumer yielded and how often.
             "hold": self._hold.health(),
+            #: BRIEF 173 STEP 2: what this process registered and what it
+            #: withheld, BY NAME. Lists and not counts, because the name is the
+            #: whole of what a reader needs, and two lists rather than one
+            #: because "registered" alone cannot say whether a missing job was
+            #: withheld deliberately or failed to register (`attach` logs the
+            #: second case at WARNING and it lands in neither list).
+            "jobs": {
+                "registered": list(self.registered_jobs),
+                "superseded": list(self.superseded_names),
+            },
             # TASK 100 E.2.3: the five reflective faculties' own block --
             # their knobs, their phases, their stamps and, the point of the
             # part, the per-outcome counters that say whether a faculty is
@@ -1089,6 +1170,47 @@ class MindLoop:
 
     # -------------------------------------------------------------- wiring
 
+    #: **THE ARMING GRAPH: for each `schedule=None` job, EVERY job that can arm
+    #: it.** Declared rather than derived at runtime, and
+    #: `test_mind_loop.py::test_the_arming_graph_matches_the_SOURCE` reads the
+    #: `_arm(` call sites out of this module and asserts this map against them,
+    #: so a new arming site or a new armed job reds the suite instead of
+    #: silently changing what a knob orphans (the declared-not-derived rule,
+    #: task 171's wake tuple in another file).
+    #:
+    #: WHY IT EXISTS (gx10-1's live read, 2026-10-14; brief 173): `mind_propose`
+    #: is armed ONLY by an `act` verdict inside `tick_appraise`, and
+    #: `superseded_jobs()` removes `mind_appraise` under
+    #: `BRAIN_SOCIAL_MOMENT=1`. So from 2026-10-12T22:39:50Z the proposer stayed
+    #: registered, armed, `last_status='success'` -- and could never fire again.
+    #: Its last run is 2026-10-06T15:01:16.712Z, ten milliseconds after the last
+    #: `act` verdict of all time. `quiet=True` means no ledger row and no error
+    #: row, and job registration was published on no `/health` key, so the only
+    #: detector was `jobs.updated_at` for `mind_appraise` being older than the
+    #: current brain start. A registered job nothing can arm is a fault wearing
+    #: a healthy `last_status`.
+    #:
+    #: **AND `mind_deliver` IS NOT ORPHANED, WHICH CORRECTS BRIEF 173's STEP 1**
+    #: (it asks for `DELIVER_JOB` alongside `PROPOSE_JOB`): `_arm(DELIVER_JOB)`
+    #: has two call sites and one of them is `tick_residents` (`:546`, on its
+    #: own `due` path), which `superseded_jobs` leaves registered BY DESIGN --
+    #: "the residents' bookkeeping is nobody's duplicate". Superseding it would
+    #: take a hand that still exists. What is true of `mind_deliver` under the
+    #: knob is that its spool goes empty once nothing proposes, which is a
+    #: consequence and not an orphan.
+    #: SELF-ARMS ARE NOT HANDS and are excluded: `run_propose` re-arms
+    #: `mind_propose` on its own held path and `run_deliver` re-arms
+    #: `mind_deliver`, but a job that only ever re-arms itself can never START,
+    #: so a self-arm cannot keep a job alive once its real hands are gone. The
+    #: source test subtracts them before comparing, and says so, because the
+    #: first draft of this map had `PROPOSE_JOB` arming `mind_deliver` -- which
+    #: the source refutes: `_arm(DELIVER_JOB)` is `tick_residents` and
+    #: `run_deliver` and nothing else.
+    ARMED_BY: dict[str, frozenset[str]] = {
+        PROPOSE_JOB: frozenset({APPRAISE_JOB}),
+        DELIVER_JOB: frozenset({RESIDENTS_JOB}),
+    }
+
     def superseded_jobs(self) -> frozenset[str]:
         """The jobs the moment's gate replaces, or an empty set. TASK 136 D2.
 
@@ -1099,16 +1221,40 @@ class MindLoop:
         would give the robot two deciders -- and the older one has no notion of an
         opening, a rung or a per-person refractory.
         
-        EMPTY WHEN THE KNOB IS OFF, which is every box today, so `attach`
-        registers exactly what it registered before this task.
+        EMPTY WHEN THE KNOB IS OFF, so `attach` registers exactly what it
+        registered before this task. **"which is every box today" was true when
+        this was written and is not: `BRAIN_SOCIAL_MOMENT=1` on gx10-1 since
+        2026-10-1x**, which is how the orphaned arming hand above went
+        unnoticed for eight days (gx10-1's read, 2026-10-14).
         """
         #: READ OFF `MindConfig`, which is a DECLARED field rather than a
         #: `getattr` default: a `getattr(config, "social_moment", False)` would
         #: read False for ever if the field were ever renamed, which is the
         #: reader-with-no-writer fault wearing a knob's clothes.
-        if self.config.social_moment:
-            return frozenset({ROUTE_JOB, APPRAISE_JOB})
-        return frozenset()
+        if not self.config.social_moment:
+            return frozenset()
+        return self._with_orphans(frozenset({ROUTE_JOB, APPRAISE_JOB}))
+
+    @classmethod
+    def _with_orphans(cls, removed: frozenset[str]) -> frozenset[str]:
+        """`removed`, plus every armed job left with no hand to arm it.
+
+        A fixed point rather than one pass, because an armed job can be another
+        armed job's hand (`mind_propose` arms `mind_deliver`): one pass would
+        leave a second-order orphan registered, which is the same fault one
+        link along. The loop runs over `ARMED_BY`, which is at most a handful
+        of entries, and terminates because each round either grows the set or
+        stops.
+        """
+        out = set(removed)
+        while True:
+            orphans = {
+                job for job, hands in cls.ARMED_BY.items()
+                if job not in out and hands and hands <= out
+            }
+            if not orphans:
+                return frozenset(out)
+            out |= orphans
 
     async def tick_interpret(self) -> dict[str, Any]:
         """TASK 138 E3: one scene interpretation on Tier B, or the reason there was none.
@@ -1246,6 +1392,17 @@ class MindLoop:
         #: drove is how twenty test files came to exercise a pipeline the robot
         #: was not running (task 84 B). `test_mind_loop.py` asserts both arms.
         superseded = self.superseded_jobs()
+        #: SAID ONCE PER START, at WARNING, for the armed jobs that went with
+        #: their hands rather than on their own account -- the line a reader
+        #: of the boot log needs, since these jobs leave no row at all.
+        for job in sorted(superseded):
+            hands = self.ARMED_BY.get(job)
+            if hands:
+                log.warning(
+                    "mind: %s is not registered either -- every job that can arm "
+                    "it (%s) is superseded, and a registered job nothing can arm "
+                    "is a fault wearing a healthy last_status (brief 173)",
+                    job, ", ".join(sorted(hands)))
         for spec in JOB_SPECS:
             if spec.name in superseded:
                 log.info("mind: %s not registered -- the moment's gate has it "
@@ -1292,6 +1449,12 @@ class MindLoop:
         except Exception:  # noqa: BLE001 - a missing scrobbler is not a dead loop
             log.warning("mind: the music jobs could not be registered", exc_info=True)
         log.info("mind: %d job(s) registered: %s", len(registered), ", ".join(registered))
+        #: BRIEF 173 STEP 2: recorded here, at the end, so the lists are what
+        #: this process ACTUALLY registered -- a job that raised on
+        #: `add_job` above is in neither list, which is the honest answer and
+        #: is why "registered" alone could not be the detector.
+        self.registered_jobs = list(registered)
+        self.superseded_names = sorted(superseded)
         return registered
 
 

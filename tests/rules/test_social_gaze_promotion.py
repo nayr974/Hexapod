@@ -143,9 +143,17 @@ class Rig:
     whatever `on_frame` did. A test of a component's caller drives the caller.
     """
 
-    def __init__(self, store, tmp_path: pathlib.Path) -> None:
+    def __init__(self, store, tmp_path: pathlib.Path, rest=None) -> None:
         self.chain = ChainRig(tmp_path)
         self.store = store
+        #: TASK 171's FOLLOW-UP, agreed by both boxes: `None` is what every
+        #: test in this file passed before, and it reads AWAKE -- which is the
+        #: problem, because a `Moment` built with the WRONG object read awake
+        #: too (`app.py` handed it the `RestWatcher`, which has no `depth`, and
+        #: `rest_factor()` was 1.0 for four weeks). A rig that can take a real
+        #: scalar is what lets ONE test assert the reading EVER changes
+        #: instead of six pinning the awake path.
+        self.rest = rest
         #: TASK 168 ITEM 2's SINK, wired as `app.py` wires it, so the rows this
         #: sequence writes are findable by the same census a reader would run
         #: against the live store. `ChainRig` builds the relay without one
@@ -161,7 +169,7 @@ class Rig:
         self.feed = scene_mod.SceneFeed()
         self.scene_task = scene_mod.SceneTask(store, self.feed, clock=self.clock)
         self.moment = moment_mod.Moment(store, relay=self.chain.relay,
-                                        clock=self.clock)
+                                        clock=self.clock, rest=self.rest)
         self.task = moment_mod.MomentTask(store, self.moment, clock=self.clock)
 
     # ---- what the robot's head is actually on ------------------------
@@ -598,3 +606,121 @@ def test_THE_DROP_IS_TWO_ROWS_A_CENSUS_FINDS_over_the_whole_driven_sequence(
         assert set(row) == GAZE_DROP_WRITES, set(row) ^ GAZE_DROP_WRITES
     assert rig.chain.relay.drop.rows == 2
     assert rig.chain.relay.drop.errors == 0
+
+
+# --------------------------------------------------------------------------
+# TASK 171's FOLLOW-UP: the one test that asserts the READING EVER CHANGES
+#
+# gx10-1's words, and both boxes agree: the `Moment(` constructions in this file
+# and its siblings pass no `rest=`, so `Moment.asleep()` reads False in every
+# one of them -- WHICH IS THE SAME SHAPE AS THE DEFECT TASK 171 FIXED. `app.py`
+# handed `Moment` the `RestWatcher` (no `depth`) for four weeks, `rest_factor()`
+# read 1.0 at every depth, and every test agreed with it, because an omitted
+# constructor argument and a legitimately awake robot are spelled identically.
+#
+# So: one test with a REAL `RestScalar` driven to full sleep by the production
+# path, asserting both halves -- that the reading changes, and what the robot's
+# head does about it.
+#
+# **AND THE SECOND HALF CAME OUT SHARPER THAN EITHER BOX EXPECTED**, which is
+# the whole reason for driving it rather than reasoning from the carve-out:
+# asleep, the social layer raises his focus to 1.0 exactly as it does awake,
+# but the policy in force is `Follow(None)` and not `Follow('id:Ryan')`. The
+# robot asleep tracks WHOEVER IS IN FRAME rather than HIM; awake, the same
+# sequence names him. Nobody had read that, and it is decision 68's real
+# subject.
+# --------------------------------------------------------------------------
+
+
+def _he_is_in_front_of_a(rig: Rig) -> None:
+    """One named arrival, driven WITHOUT asserting what the policy becomes.
+
+    `_he_arrives_named` above asserts `Follow(RYAN_KEY)`, which is the awake
+    answer; this helper is the same three lines with the assertion left to the
+    caller, because the whole point below is that the answer differs.
+    """
+    _perception_names_the_track(rig)
+    write_room(rig.store, roster=[_named_entry()])
+    run_row(rig.store, state="STREAMING")
+    rig.social_tick()
+
+
+def test_A_MOMENT_WITH_A_REAL_SCALAR_READS_ASLEEP_AND_FOLLOWS_NOBODY_BY_NAME(
+        store, tmp_path) -> None:
+    """THE READING CHANGES, AND SO DOES THE TARGET -- but not the tracking.
+
+    Half one: at full sleep a `Moment` built with the real scalar answers
+    `asleep()` True and `rest_factor()` 0.0 (the gain, `1 - depth`), and the
+    same sequence awake answers False and 1.0. Tests that pin only the awake
+    path cannot tell that apart from a `Moment` wired to an object with no
+    `depth` at all, which is what the live brain had for four weeks.
+
+    Half two, MEASURED HERE AND NOT DERIVED FROM THE CARVE-OUT:
+
+    * asleep -- `openness` is `resting`, his focus is still raised to 1.0, and
+      the policy in force is **`Follow(None)`**: the head tracks whatever face
+      is in frame, and his frames reach the body (`Follow(None)` passes every
+      face, which is `BRAIN_GAZE_POLICY=0`'s own behaviour);
+    * awake -- the identical sequence gives **`Follow('id:Ryan')`**, the named
+      follow the promotion tests above are about.
+
+    So `body/gaze_policy.py:730-742`'s carve-out ("`Follow` and `Glance` are
+    NOT scaled and not silenced") holds, and the thing it exempts while the
+    robot sleeps is an UNTARGETED follow. **This is DECISION 68's subject and
+    this test is where it changes when Ryan rules**: today's answer is asserted
+    deliberately, with the decision named, so the gap is pinned rather than
+    left to the six constructions that could not see it. If the ruling is the
+    sleep pose, this test goes red and its replacement asserts the pose.
+    """
+    from tests.conftest import rest_scalar_at
+
+    asleep_scalar = rest_scalar_at(1.0)
+    awake_scalar = rest_scalar_at(0.0)
+    #: THE FIXTURES REACH THEIR STATES BY THE PRODUCTION PATH, asserted rather
+    #: than assumed: a depth solved straight from the formula lands ON the
+    #: boundary, where `depth` is 1.0 and `resting` is still False, and every
+    #: "asleep" fixture in the suite was awake for exactly that reason
+    #: (CLAUDE.md, task 171).
+    assert (asleep_scalar.asleep, awake_scalar.asleep) == (True, False)
+
+    rig = Rig(store, tmp_path, rest=asleep_scalar)
+
+    #: HALF ONE: the reading, off the real object.
+    assert rig.moment.asleep() is True
+    #: `rest_factor` is the GAIN (`1 - depth`, `moment.py:844`): 0.0 at full
+    #: sleep, 1.0 awake. Written out because the author of this test had it
+    #: backwards first -- and the number that reads 1.0 for ever when the
+    #: scalar is MISSING is the same 1.0 that means wide awake, which is task
+    #: 171's whole defect in one float.
+    assert rig.moment.rest_factor() == 0.0
+
+    #: HALF TWO: the head, driven through the real chain.
+    _he_is_in_front_of_a(rig)
+
+    assert rig.moment.describe().get("openness") == "resting"
+    assert rig.moment.focus_of(RYAN_KEY) == 1.0, (
+        "sleep does not stop the focus being raised; it stops the bid")
+    assert rig.policy == Follow(None), (
+        f"a sleeping robot holds an UNTARGETED follow today (decision 68); "
+        f"got {rig.policy}")
+
+    before = rig.counts
+    faces = rig.one_frame([named_face()])
+    assert faces, (
+        f"his frames must still reach the body while the robot sleeps: "
+        f"{rig.counts} (passed, dropped) under {rig.policy}")
+    assert [f["label"] for f in faces] == [RYAN_LABEL], faces
+    assert rig.counts == (before[0] + 1, before[1]), (before, rig.counts)
+    assert rig.chain.state.target is not None, "nothing reached the body's state"
+    assert rig.chain.state.target.label == RYAN_LABEL
+
+    #: THE CONTROL, the same sequence on a second rig: awake, the promotion
+    #: NAMES him. Without this arm the assertion above reads as "the promotion
+    #: is broken" rather than "sleep changes the target", which is the
+    #: difference between a finding and a bug report.
+    awake_rig = Rig(store, tmp_path / "awake", rest=awake_scalar)
+    assert awake_rig.moment.asleep() is False
+    assert awake_rig.moment.rest_factor() == 1.0
+    _he_is_in_front_of_a(awake_rig)
+    assert awake_rig.moment.describe().get("openness") == "engaged"
+    assert awake_rig.policy == Follow(RYAN_KEY), awake_rig.policy

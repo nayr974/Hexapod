@@ -141,7 +141,8 @@ log = logging.getLogger("brain.app")
 
 #: `BRAIN_TOOL_REALIGN_MIN_S`: the floor between two runtime realigns of the
 #: stable prefix (task 12, closing addition 1). Five minutes. An integration
-#: probe fires at a 10 s floor when it is healthy, and a realign is up to ten
+#: probe fires every 600 s when it is healthy (`HEALTHY_INTERVAL_S`; it was
+#: the 10 s retry floor until 2026-10-14), and a realign is up to ten
 #: `/tokenize` POSTs plus one warm turn on Tier A; a family that flaps must
 #: cost that once per window, not once per probe. The startup alignment and
 #: the 04:00 rebuild are not throttled by it -- they happen once.
@@ -2055,9 +2056,21 @@ class Brain:
         # additions. The registry is built and the four core families are
         # registered here, before `_align`, because the chat template renders
         # the tool definitions at the HEAD of the system message: the tools
-        # text is 1,436 tokens of stable prefix on this box, and an alignment
-        # that does not count it seals a boundary 1,436 tokens past a block
+        # text is a whole block and a half of stable prefix, and an alignment
+        # that does not count it seals a boundary that far past a block
         # (`docs/results/12-brain-slice-3.md`, "Prefix warm with tools").
+        #
+        # THE SIZE IS DATED, BECAUSE IT GROWS WITH THE REGISTRY and a literal
+        # here went stale for five weeks: **1,436 tokens was measured
+        # 2026-09-06 on a SEVEN-tool registry**, before `enrolment` and `rest`
+        # existed. The same head is **2,165** through Tier A's `/tokenize`
+        # (gx10-1, 2026-10-14) and **2,170** rendered from the engine's own
+        # template on gx10-2 the same hour, at nine tools -- so anything
+        # budgeting 1,436 today is ~730 light (task 172, gx10-1's find, after
+        # the figure had been recited unqualified at four sites in this file).
+        # Nothing here depends on the number: the aligner COUNTS the rendered
+        # specs (`prefix_token_counter`) rather than reading a constant, which
+        # is why a stale comment cost nothing but a reader's confidence.
         # Integration families still come and go with their probes
         # (`REWRITE-PLAN.md:494-496`), which is what `_on_tools_changed`
         # below is for; an empty registry renders no specs, so the request
@@ -2164,7 +2177,8 @@ class Brain:
         # recorded into the region's size and never taken out again, which the
         # boot log of 2026-09-22 carries line by line (12,728 -> 12,800 with 8
         # on the count, 12,892 -> 14,400 with 9, and a region sealed 16,000 ->
-        # 17,600 that was worth 1,436). Built here, the boot align counts nine,
+        # 17,600 that was worth 1,436 -- the head at seven tools, that
+        # September). Built here, the boot align counts nine,
         # `_on_tools_changed` never fires at boot, and the startup seal's base
         # is a nine-tool count of a nine-tool prefix. Nothing below this line
         # and above `_render_prelude` is used here: `GateStack` takes only
@@ -3807,7 +3821,19 @@ class Brain:
             return None
         try:
             loop = MindLoop(
-                store=self.store, gateway=self.gateway, engine=self.engine, config=cfg
+                store=self.store, gateway=self.gateway, engine=self.engine, config=cfg,
+                #: TASK 171's FOLLOW-UP (results 171 section 9): the
+                #: producer-side door, the same callable `mood_push` takes. The
+                #: gate's refusal stays behind it as the backstop; this keeps a
+                #: sleeping robot from spending its pending observation and a
+                #: spooled proposal to be refused.
+                #:
+                #: `self.gates` is truthy here -- `_build_mind` runs after the
+                #: gate stack is built at `start()` -- and the `if` is the same
+                #: shape as the mood push's for the same reason: a brain built
+                #: without a stack reads AWAKE rather than raising inside a
+                #: lambda somebody calls every ten seconds.
+                asleep=lambda: self.gates.rest.asleep if self.gates else False,
             )
             # Read the appraiser prompt now, so a missing `prompts/appraiser.md`
             # is one line at start rather than an error row every ten seconds.
@@ -3909,8 +3935,11 @@ class Brain:
         `RunEngine._tool_specs` verbatim -- so the text the aligner pads is the
         text the turn sends, tool definitions and all. That is the whole of
         decision 1: the template puts the tools first, so a boundary computed
-        without them is a boundary 1,436 tokens into the prompt
-        (`bench/12/realign/00-aligned-totals.txt`).
+        without them is a boundary the whole tool head into the prompt --
+        1,436 tokens when that was measured (2026-09-06,
+        `bench/12/realign/00-aligned-totals.txt`, a seven-tool registry) and
+        2,165 to 2,170 at nine tools on 2026-10-14 (task 172). The count is
+        taken, never assumed, which is what this method is for.
         """
         from .context import tier_a_counter
 
@@ -4009,9 +4038,10 @@ class Brain:
         change to the tail: it shifts the whole stable prefix and invalidates
         every cache block of it. An integration family that lands on its first
         successful probe therefore leaves the brain aligned to a prompt it no
-        longer sends -- 1,436 tokens of core tools were the measured cost of
-        exactly that mistake, and an integration's family is smaller but
-        lands in the same place.
+        longer sends -- the core tools' whole head was the measured cost of
+        exactly that mistake (1,436 tokens at seven tools on 2026-09-06, 2,165
+        to 2,170 at nine on 2026-10-14) -- and an integration's family is
+        smaller but lands in the same place.
 
         So: **any registry change that moves the rendered specs triggers a
         realign and a re-warm, throttled.** Three guards, in this order:
@@ -4020,9 +4050,15 @@ class Brain:
           seal -- which is what a box that never has an integration wants and
           costs nothing there, because nothing changes.
         * a change that renders the same specs is not a change. A reachable
-          integration is re-probed at the 10 s floor and `register_family`
-          replaces it wholesale every time; comparing the rendered JSON is
-          what keeps that from re-aligning six times a minute.
+          integration is re-probed on a timer and `register_family` replaces
+          it wholesale every time; comparing the rendered JSON is what keeps
+          that from re-aligning on every probe. **The frequency in this
+          sentence was "the 10 s floor" and is now the 600 s healthy
+          interval** (`integrations/base.py`'s `HEALTHY_INTERVAL_S`, changed
+          2026-10-14 because a working integration was being probed every ten
+          seconds while a broken one waited ten minutes). The guard is not
+          weaker for it -- it is what made the old frequency survivable, and
+          it is why this change could be made without touching the realign.
         * `BRAIN_TOOL_REALIGN_MIN_S` (default 300 s) is the floor between two
           realigns. A flapping integration therefore costs at most one
           realign and one warm turn every five minutes, and the realign that
