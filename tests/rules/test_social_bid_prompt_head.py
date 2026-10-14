@@ -7,19 +7,30 @@ prompts diverge at ~13.1k tokens is NOT established") and results 169 section
 of 89 landing in 10.12 to 14.85 s.
 
 **MEASURED ON gx10-2 (results 172, by `bench/172/gx10-2/prompt_diff.py`): the
-two prompts part company at TOKEN 430 of 20,857, inside the `<tools>` block, at
+two prompts part company at TOKEN 392 of 20,857, inside the `<tools>` block, at
 the first tool that is not `read_only` -- not at ~13.1k, and not in the
 history.** `submit.remark_turn` sets `Turn.read_only=True`;
 `RunEngine._tool_specs` then renders `ToolRegistry.specs(read_only=True)`,
 which was 3 tools of 9 on that measurement; and this model's chat template
 renders the tool definitions at the HEAD of the system message, above the
 merged system content (`brain/context/tokenizer.py`'s module docstring, and
-results 12 measured the no-tools and tools streams diverging at index 3 with
-the tool text costing 1,436 tokens). So the whole aligned prefix -- bootstrap,
-prelude, filler, sealed history -- sits 1,419 tokens EARLIER in the bid's
+results 12 measured the no-tools and tools streams diverging at index 3; its
+1,436-token figure for the tool text was a seven-tool registry in September and
+the same head is 2,170 today). So the whole aligned prefix -- bootstrap,
+prelude, filler, sealed history -- sits 1,324 tokens EARLIER in the bid's
 prompt than in his, and prefix caching is positional: the bid reuses none of
 it, and the prefix warm (`Brain.warm_tool_specs`, the FULL list) never warmed
 the bid's head either.
+
+**CONFIRMED LIVE** (gx10-1, measured there, 2026-10-14): `tools_offered` is 3
+on all 94 `proactive` runs against 9 on all 670 voice turns with no exceptions,
+`turn_request.tool_count` is [3] across 119 bid requests and [9] across 292
+voice requests, `system_sha` has zero intersection between any two triggers (94
+distinct shas for 94 bids), and **10 of 47 measurable bids read `cached_tokens`
+exactly 0** while his own turns never did -- a bid reading 0 with his prefix hot
+is this fork and nothing else. The 1,324 holds on that box too, by three routes
+including the engine rendering its own template; results 172 section 2a records
+why this box first read 1,419.
 
 The three tests are the three things a reader of that finding needs pinned:
 the template's order (the premise, and the one claim a future reader will

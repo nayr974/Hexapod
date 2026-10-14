@@ -72,11 +72,38 @@ def tokenizer_path(repo: str) -> pathlib.Path:
 
 def render(template_text: str, messages, tools, *, enable_thinking: bool,
            add_generation_prompt: bool) -> str:
-    """The engine's own template, rendered the way vLLM renders it."""
-    import jinja2
+    """The engine's own template, rendered the way the ENGINE renders it.
 
-    env = jinja2.Environment(trim_blocks=False, lstrip_blocks=False,
-                             keep_trailing_newline=True)
+    **THE ENVIRONMENT IS PART OF THE INSTRUMENT, AND THE FIRST CUT GOT IT
+    WRONG BY 95 TOKENS.** vLLM renders through
+    `transformers.apply_chat_template`, whose environment is
+    `ImmutableSandboxedEnvironment(trim_blocks=True, lstrip_blocks=True)` with
+    `tojson` REPLACED by `json.dumps(..., ensure_ascii=False)`
+    (`transformers/utils/chat_template_utils.py`). Jinja2's own `tojson` is
+    `htmlsafe_json_dumps`, which escapes `<`, `>`, `&` and `'` as `\u003c` and
+    friends -- and the tool descriptions in this registry are full of
+    apostrophes, so a default environment inflates every tool block. Measured
+    on this box: the full tool head renders 2,258 tokens under jinja2's own
+    filter and 2,163 under the engine's, and the read-only head 839 either
+    way, so the HEAD DELTA came out 1,419 instead of 1,324 -- the 95 tokens
+    gx10-1 could not account for from its own three routes
+    (local `tokenizers`, Tier A `/tokenize` on the strings, and Tier A
+    rendering the template itself: 2,163/839, 2,163/839, 2,170/846, difference
+    1,324 every time).
+
+    A renderer that is not the engine's renderer is a different prompt, and
+    the error was invisible from this box: every figure it produced was
+    self-consistent and only the other box's engine-rendered reading
+    disagreed.
+    """
+    import json
+
+    import jinja2
+    import jinja2.sandbox
+
+    env = jinja2.sandbox.ImmutableSandboxedEnvironment(
+        trim_blocks=True, lstrip_blocks=True, keep_trailing_newline=True)
+    env.filters["tojson"] = lambda obj, **kw: json.dumps(obj, ensure_ascii=False, **kw)
     env.globals["raise_exception"] = lambda msg: (_ for _ in ()).throw(RuntimeError(msg))
     tmpl = env.from_string(template_text)
     return tmpl.render(messages=messages, tools=tools,
@@ -213,6 +240,7 @@ def build() -> dict:
 
         region = asm.histories.get(SESSION)
         return {"out": out, "tok": tok, "families": families, "reseed": reseed,
+                "template": template,
                 "specs_full": specs_full, "specs_ro": specs_ro,
                 "registry": registry, "asm": asm, "region": region,
                 "block": BLOCK_TOKENS}
@@ -244,6 +272,19 @@ def main() -> int:
         body = json.dumps(spec, ensure_ascii=False)
         n = len(tok.encode("\n" + body, add_special_tokens=False).ids)
         print(f"  {name:<22} read_only={name in names_ro!s:<5} {n:>5} tokens")
+    print()
+
+    print("== the tool HEAD, the quantity gx10-1 measured ==")
+    #: THE SAME STRING ON BOTH BOXES: the templated system message with an
+    #: EMPTY system content, so the number is the head and nothing else. The
+    #: index of `</tools>` in a real prompt is a different quantity and
+    #: comparing the two was half of the 95-token puzzle.
+    for label, specs in (("full", built["specs_full"]), ("read-only", built["specs_ro"])):
+        head = render(built["template"], [{"role": "system", "content": ""},
+                                          {"role": "user", "content": ""}],
+                      specs, enable_thinking=False, add_generation_prompt=False)
+        n = len(tok.encode(head, add_special_tokens=False).ids)
+        print(f"  {label:<10} head {n:>6} tokens ({len(specs)} tool(s))")
     print()
 
     print("== the prefix ==")

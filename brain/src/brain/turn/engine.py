@@ -4192,13 +4192,38 @@ class RunEngine:
         nothing else -- a broken integration must not be able to stop a reply.
 
         Task 14 Part C, and the only engine change that part needed: a turn
-        that sets `Turn.read_only` (the inner-voice proposer, and nothing else)
-        is rendered the registry's read-only subset instead of all of it
-        (`REWRITE-PLAN.md` 6.4: "The read-only tool family is a flag on the
-        registry, not a separate registry"). `run` defaults to None so the
-        prefix warm and `tests/test_prefix_warm.py` -- which compare this
-        renderer against `Brain.warm_tool_specs` -- keep calling it with no
-        argument and keep getting the full list.
+        that sets `Turn.read_only` is rendered the registry's read-only subset
+        instead of all of it (`REWRITE-PLAN.md` 6.4: "The read-only tool
+        family is a flag on the registry, not a separate registry"). `run`
+        defaults to None so the prefix warm and `tests/test_prefix_warm.py` --
+        which compare this renderer against `Brain.warm_tool_specs` -- keep
+        calling it with no argument and keep getting the full list.
+
+        **"THE INNER-VOICE PROPOSER, AND NOTHING ELSE" WAS TRUE WHEN IT WAS
+        WRITTEN AND HAS BEEN FALSE SINCE TASK 138**: `social/submit.py:216`'s
+        `remark_turn` sets it too, so the SOCIAL BID takes this branch on every
+        bid (gx10-1 read it at source, 2026-10-14). That matters beyond the
+        comment, which is why task 172 exists: the two lists are what the chat
+        template puts at the HEAD of the prompt, so a read-only turn is a
+        separate prefix family from his -- 1,324 tokens shorter here, every
+        offset below it shifted, and prefix caching is positional. Measured
+        live, `tools_offered` is 3 on all 94 `proactive` runs against 9 on all
+        670 voice turns, with 94 distinct `system_sha` values for 94 bids
+        (results 172).
+
+        **`getattr(..., "read_only", False)` CANNOT REPORT ABSENT**, which is
+        171's own defect one module over: a `run.turn` that is not a `Turn`
+        and carries no such attribute reads exactly like a turn declaring
+        False, and the reading that means "mis-wired" is spelled the same as
+        the reading that means "an ordinary turn". It is benign today --
+        `Turn` is a dataclass with the field and the fail-open answer is the
+        full list, which is the SAFE direction for the cache and the LOOSE one
+        for the offer -- and it is a named follow-up rather than a one-line
+        change here, because the honest repair needs a counter a census can
+        read (CLAUDE.md's fail-open rule) and that means a declared row key in
+        both `row_keys` modules, or an attribute check where the engine takes
+        the turn, which would refuse every double in the suite that is not a
+        real `Turn`. Recorded in results 172 section 8 with both candidates.
         """
         if self.tools is None:
             return None

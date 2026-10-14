@@ -1,7 +1,10 @@
-# task 172 step 1, gx10-2, 2026-10-14T11:00:24Z
-# HEAD fae20a0fa8088003a655153d257f88239dae8fe3
+# task 172 step 1, gx10-2, 2026-10-14T11:24:40Z
+# HEAD bd4e9fea6e87ef6f2910a95047720f84b9b35a33
 # PYTHONPATH=<a venv holding jinja2 3.1.6>/site-packages .venv/bin/python bench/172/gx10-2/prompt_diff.py
 # tokenizer and chat_template.jinja: local-inference-lab/Qwen3.8-Flash-Next-NVFP4 (tokenizers 0.23.2)
+# tokenizer.json: /home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/tokenizer.json
+# RENDERED THROUGH THE ENGINE'S OWN ENVIRONMENT (transformers': sandboxed, trim/lstrip blocks, tojson = json.dumps(ensure_ascii=False)).
+#   The first cut used jinja2's default tojson (htmlsafe) and read the head delta 95 tokens high; see results 172 section 2a.
 
 == the registry ==
 families: camera, deep_think, enrolment, memory, web, rest
@@ -21,39 +24,43 @@ per-tool spec cost (tokens of its own JSON, as the template emits it):
   web_fetch              read_only=True    105 tokens
   web_search             read_only=True    175 tokens
 
+== the tool HEAD, the quantity gx10-1 measured ==
+  full       head   2170 tokens (9 tool(s))
+  read-only  head    846 tokens (3 tool(s))
+
 == the prefix ==
-seal: HistoryReseed(session_id='reachy', reason='first', turns=120, dropped=0, blocks_before=0, blocks_after=4, prefix_tokens_before=14400, prefix_tokens_after=20800, filler_words=1489, scale=0.8535, at=1791975624.951813, layout='per_turn', promises_cut=0)
-block 1600 tokens; aligned prefix 14400 tokens (before padding 14038)
+seal: HistoryReseed(session_id='reachy', reason='first', turns=120, dropped=0, blocks_before=0, blocks_after=4, prefix_tokens_before=14400, prefix_tokens_after=20800, filler_words=1489, scale=0.8535, at=1791977081.458002, layout='per_turn', promises_cut=0)
+block 1600 tokens; aligned prefix 14400 tokens (before padding 13897)
 history region: 120 turn(s), 4676 tokens, 4 block(s), sealed_blocks 4
 
 == the two prompts ==
-voice    20857 tokens,    85285 chars,  9 tool(s)
-bid      19510 tokens,    80127 chars,  3 tool(s)
-the bid is 1347 tokens smaller (live: 3,600 smaller, results 169 section 1)
+voice    20857 tokens,    85746 chars,  9 tool(s)
+bid      19605 tokens,    80693 chars,  3 tool(s)
+the bid is 1252 tokens smaller (live: 3,600 smaller, results 169 section 1)
 
 == THE FIRST DIFFERING TOKEN ==
-index 430 of 20857 (voice) and 19510 (bid)
-  voice  ...'": "function"}\n{"function": {"description": "' || 'Think a hard question through properly: one slow, deliberate pass'...
-  bid    ...'": "function"}\n{"function": {"description": "' || 'Fetch a web page and return its text. Give a full'...
+index 392 of 20857 (voice) and 19605 (bid)
+  voice  ...'type": "function", "function": {"name": "' || 'deep_think", "description": "Think a hard question'...
+  bid    ...'type": "function", "function": {"name": "' || 'web_fetch", "description": "Fetch a web page and'...
 
 == where that index falls ==
   voice:
     <tools> opens                char       73  token      15
-    </tools> closes              char     8217  token    2124
-    our system content starts    char     9044  token    2305
-    the sealed history starts    char    56712  token   14393
-    the sealed history ends      char    85061  token   20793   (mod 1600 = 1593)
+    </tools> closes              char     8067  token    1983
+    our system content starts    char     8894  token    2164
+    the sealed history starts    char    57173  token   14393
+    the sealed history ends      char    85522  token   20793   (mod 1600 = 1593)
   bid:
     <tools> opens                char       73  token      15
-    </tools> closes              char     2758  token     705
-    our system content starts    char     3585  token     886
-    the sealed history starts    char    51253  token   12974
-    the sealed history ends      char    79602  token   19374   (mod 1600 = 174)
+    </tools> closes              char     2713  token     659
+    our system content starts    char     3540  token     840
+    the sealed history starts    char    51819  token   13069
+    the sealed history ends      char    80168  token   19469   (mod 1600 = 269)
 
 == the tail, per prompt (the directive must SURVIVE the fit) ==
   voice  user message    145 chars; the frame's first 40 chars in the system message: False
   bid    user message    313 chars; the frame's first 40 chars in the system message: True
 
 == the system messages themselves ==
-  voice  system message    76017 chars, sha-free length only; identical to the other: False
-  bid    system message    76149 chars, sha-free length only; identical to the other: False
+  voice  system message    76628 chars, sha-free length only; identical to the other: False
+  bid    system message    76760 chars, sha-free length only; identical to the other: False
