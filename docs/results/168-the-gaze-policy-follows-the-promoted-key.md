@@ -386,8 +386,44 @@ worktree, including under `uv run`.
 | gate | result |
 |---|---|
 | `make lint` | **exit 0.** ruff: all checks passed. shadow-lint: 588 files clean from `git ls-files`, 2 lines carry `# shadow-lint: ignore` |
-| `make test` | **exit 0.** row-keys lint clean; **8,448 passed, 23 skipped, 2 deselected, 1 xfailed** of 8,474 collected, 472.60 s; then the replay gate alone, **2 passed, 1 skipped, 8,471 deselected** of 8,474, 20.24 s. Anchored `^FAILED `/`^ERROR ` count: **0** |
+| `make test`, run 1 (04:01–04:09Z) | **exit 0.** row-keys lint clean; **8,448 passed, 23 skipped, 2 deselected, 1 xfailed** of 8,474 collected, 472.60 s; then the replay gate alone, **2 passed, 1 skipped, 8,471 deselected** of 8,474, 20.24 s. Anchored `^FAILED `/`^ERROR `: **0** |
+| `make test`, run 2 on the COMMITTED tree (04:26–04:34Z) | **exit 2. 1 failed, 8,447 passed, 23 skipped, 2 deselected, 1 xfailed**, 462.26 s. Anchored `^FAILED `: **1**, and it is NOT this task's — see §9.1 |
 | `make test-overlay` | **exit 0. 34 passed** of 34, 26.71 s (`tests/rules/test_perception_sev.py` under `opencv-python-headless==5.0.0.93` — the 34 that `make test` cannot collect) |
+
+### 9.1 The one red, and why it is the box and not this tree
+
+`tests/test_four_gates.py::test_DRIVEN_NEGATIVE_a_live_bound_over_a_quiet_window`.
+**Reported as a red, not explained away, and NOT re-run until it went green.**
+
+It is one of CLAUDE.md's own named faults — *a contract test whose verdict
+depends on the BOX's runtime state* — and it is pre-existing:
+
+* `tests/test_four_gates.py`, `tools/four_gates.sh` and `tools/box_census.sh`
+  are **byte-identical to the branch point `93fc80f2`**
+  (`git diff --stat 93fc80f2..HEAD --` on all three: empty) and my four commits
+  name none of them (`git log --name-only 93fc80f2..HEAD | grep -c
+  four_gates` = 0) **[measured]**.
+* It passed in run 1 of the same code tree, 25 minutes earlier.
+* It is reproducibly red **2 of 2** when run alone right now **[measured]**.
+
+The cause, read from the box in the same call as this sentence **[measured,
+2026-10-14T04:34:21Z]**: the test derives its window from the last NVRM kernel
+line's own stamp (correctly — a literal date would be the stamp a clock walks
+past) and asserts the window 60 s after it holds OTHER kernel lines, *"or this
+zero is a broken bound wearing the same face as a quiet box"*. The last NVRM
+line is epoch `1791951295` = **2026-10-14T04:14:55Z**, the window therefore
+opens at 04:15:55Z, and `journalctl -k --since @1791951355 | wc -l` is **0**
+against **1,511** kernel lines this boot. So the assertion is correct and
+unsatisfiable: the NVRM line is the newest kernel line on this box, and the
+test goes green again the moment the kernel logs anything at all.
+
+The NVRM line itself (7 this boot) is the box's recorded GPU-context condition
+and is not evidence about this tree; nothing in this task touches CUDA.
+
+**So `make test` on the committed tree is 1 failed / 8,447 passed, and I am not
+reporting it as green.** What I can assert is narrower and is what the
+evidence supports: zero anchored failures in anything this task changed, over
+two whole-tree runs plus every targeted run.
 
 **THE `live` SET WAS NOT VACUOUS IN THIS RUN, which it is in every receipt.**
 Nothing deselects the `live` marker (`tests/conftest.py` has no
