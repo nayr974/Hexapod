@@ -95,6 +95,48 @@ SOCIAL_TRIGGER = "proactive"
 #: from drifting, the same arrangement the two `row_keys` modules have.
 SOCIAL_SOURCE = "social"
 
+#: TASK 163: the OTHER THREE robot-written turn paths, named HERE for
+#: `SOCIAL_TRIGGER`'s own reason -- `turn/engine.py` reads them to label the user
+#: row and must not import `mind_loop/`, which would be the cycle
+#: `social/` already avoids in the other direction. `mind_loop/presence.py` and
+#: `mind_loop/deliver.py` import these rather than spelling them, so each
+#: trigger has ONE spelling in the tree (the fault `context/history.py:222`
+#: shows the cost of: a second `SOCIAL_SOURCE = "social"` that no import
+#: reaches, so a name added here would never arrive there).
+PRESENCE_TRIGGER = "presence"
+IV_PROPOSAL_TRIGGER = "iv_proposal"
+IV_PROPOSAL_DELIVER_TRIGGER = "iv_proposal_deliver"
+
+#: **EVERY TRIGGER THAT WRITES A `role='user'` ROW THE ROBOT PRODUCED, AND THE
+#: `turns.source` IT GETS. ONE TABLE, so `_turn_source` has no special case
+#: beside it.**
+#:
+#: Before task 163 this was one `if` for `social` and NULL for the rest, and
+#: NULL is also what a person on an unrecognised channel gets -- so for all
+#: three readers the robot's own turns were indistinguishable from his (442
+#: rows, 2026-09-06 to 2026-10-13, gx10-1 measured). `_turn_source`'s docstring
+#: claimed to be total while naming one of four paths.
+#:
+#: **ONE VALUE PER TRIGGER AND NEVER A SHARED BUCKET.** Brief 163 asked for a
+#: single `proposer` over both `deliver.py` turns; that is the widening its own
+#: step 1 forbids, and the two are different acts rather than two spellings of
+#: one -- `iv_proposal` is the robot THINKING (an observation, `read_only=True`,
+#: admission 40) and `iv_proposal_deliver` is the robot SAYING a chosen proposal
+#: out loud (admission 15). `test_turn_source.py` asserts this mapping is
+#: INJECTIVE, so a future merge of two paths into one name goes red rather than
+#: making "which of the two spoke" unanswerable.
+#:
+#: A FIFTH internal path is absent from this table, so it reads NULL and is
+#: visible as an unlabelled row -- never folded into one of these.
+#: `inner_voice` (40) and `ritual` (20) are in `PRIORITY` and build NO turn (no
+#: `trigger=` site in the tree names either), so they are deliberately absent.
+ROBOT_TURN_SOURCES = {
+    SOCIAL_TRIGGER: SOCIAL_SOURCE,
+    PRESENCE_TRIGGER: "presence",
+    IV_PROPOSAL_TRIGGER: "iv_proposal",
+    IV_PROPOSAL_DELIVER_TRIGGER: "iv_proposal_deliver",
+}
+
 #: `engine.py:265`, "Unknown trigger default", verbatim.
 DEFAULT_PRIORITY = 20
 

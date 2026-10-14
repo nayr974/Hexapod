@@ -133,7 +133,7 @@ from .pacing import (
 )
 from .played import PLAYED
 from .sampling import TurnSampling
-from .states import SOCIAL_SOURCE, SOCIAL_TRIGGER, Admission, RunState
+from .states import ROBOT_TURN_SOURCES, Admission, RunState
 from .turn_route import (
     MERGE_MAX_CHARS,
     MERGE_WINDOW_S,
@@ -321,19 +321,41 @@ Broadcast = Callable[[str, dict[str, Any]], None]
 
 
 def _turn_source(turn: Any) -> str | None:
-    """The `turns.source` for one turn: `voice`, `web`, `social`, or nothing.
+    """The `turns.source` for one turn: a person's channel, one of the robot's
+    four internal paths, or nothing.
 
     TASK 137 E2. One function, so the readers that care -- `context/history.py`'s
     renderer, `mind_loop/deliver.py`'s grounding block and the console -- are
     reading a value with one definition.
 
-    A SOCIAL ROW IS THE ROBOT'S OWN IMPULSE standing where a person's turn goes,
-    and `source` is the only column that can say so: `role` cannot change without
-    breaking the user/assistant pairing every history reader is built on, and `via`
-    names the channel a person arrived on, which on a remark is nobody.
+    A ROBOT-WRITTEN ROW IS THE ROBOT'S OWN IMPULSE standing where a person's turn
+    goes, and `source` is the only column that can say so: `role` cannot change
+    without breaking the user/assistant pairing every history reader is built on,
+    and `via` names the channel a person arrived on, which on these is nobody.
+
+    **TASK 163 MADE THIS CLAIM TRUE.** It said "the only column that can say so"
+    while naming ONE of the four paths that write such a row: `presence`,
+    `iv_proposal` and `iv_proposal_deliver` all returned NULL -- and NULL is also
+    what a person on an unrecognised channel gets, so three internal classes read
+    identically to "somebody we do not recognise" for every reader listed above.
+    442 such rows between 2026-09-06T23:34:29Z and 2026-10-13T15:25:45Z (gx10-1,
+    measured without reading text), 4 on the last day against 64 voice turns. No
+    test caught it because a classifier whose docstring states it is total was
+    tested against the path somebody remembered.
+
+    **THE 442 HISTORICAL NULLs STAY NULL.** The trigger is not on the row, so
+    relabelling them would be a guess dressed as a backfill. A reader that wants
+    them treats NULL as "an internal path written before task 163".
     """
-    if getattr(turn, "trigger", None) == SOCIAL_TRIGGER:
-        return SOCIAL_SOURCE
+    #: TASK 163: the table, not an `if` per path. Every trigger that writes a
+    #: `role='user'` row the ROBOT produced is a key of `ROBOT_TURN_SOURCES`,
+    #: so this function is now TOTAL over the robot's paths and the docstring
+    #: above is true. A trigger absent from the table falls through to the
+    #: `via` test and reads NULL, which is what an internal path we have not
+    #: named should look like -- visible, not folded into an existing name.
+    internal = ROBOT_TURN_SOURCES.get(getattr(turn, "trigger", None))
+    if internal is not None:
+        return internal
     via = getattr(turn, "via", None)
     return via if via in ("voice", "web") else None
 

@@ -220,6 +220,37 @@ USER_LABEL = "user"
 #: possible blast radius, which is why its test seeds the row through the engine's
 #: own writer rather than by hand.
 SOCIAL_SOURCE = "social"
+
+#: TASK 163. **EVERY `turns.source` THE ROBOT WRITES, AND WHAT THIS RENDERER
+#: PUTS IN PLACE OF ITS TEXT.** `None` means "keep the row's own text" and only
+#: the LABEL changes.
+#:
+#: WHY A TABLE AND NOT A SECOND `elif`: `:1312` tested `== SOCIAL_SOURCE`, so
+#: the robot's other three paths fell through to the `else` and were rendered
+#: under RYAN'S LABEL -- the exact fault task 137 E2 wrote its warning in
+#: capitals about, surviving in this file for the three paths it did not name.
+#: A table makes the renderer TOTAL over the robot's sources, and
+#: `test_turn_source.py` asserts these keys equal `turn.states`'
+#: `ROBOT_TURN_SOURCES.values()`, so a fifth source added there reds HERE
+#: instead of silently falling through again.
+#:
+#: WHY THE DUPLICATE SPELLINGS STAY: `turn/engine.py:96` imports this module, so
+#: importing `turn.states` back would be a cycle -- the same arrangement
+#: `social/rows.py` has, and the equality test is what keeps them from drifting.
+#: **`SOCIAL_SOURCE` above was held equal by NOTHING until task 163** (the
+#: existing test covers `states`, `social/rows`, `submit` and `deliver`, and not
+#: this file, which is one of the two render sites the mechanism exists for).
+#:
+#: `presence` KEEPS ITS TEXT. `wake.text` is a short description of what the
+#: robot noticed ("Ryan just arrived"), not a 200-character directive, and it is
+#: worth keeping in the history; only the attribution was wrong. The other two
+#: carry our own instruction text and take a marker, as `social` does.
+ROBOT_ROW_MARKERS: dict[str, str | None] = {
+    "social": "[spoke first, unprompted]",
+    "presence": None,
+    "iv_proposal": "[noticed something and formed an impulse]",
+    "iv_proposal_deliver": "[had an impulse waiting and voiced it]",
+}
 #: THE MARKER IS SHORT ON PURPOSE. The submitter's directive is about 200
 #: characters and would sit in the history of every remark for the rest of the
 #: session at `HISTORY_TURN_CHARS` each; what a later turn needs to know is only
@@ -1309,12 +1340,16 @@ class SessionHistory:
             # persists `""` for a SILENT run, so empty *is* the silence.
             body = text or SILENT_MARKER
             label = self.robot_label
-        elif row.get("source") == SOCIAL_SOURCE:
-            #: TASK 137 E2: the robot's own impulse, under the ROBOT's label and
-            #: with a short marker in place of the directive (see `SOCIAL_MARKER`).
-            #: Checked BEFORE the empty-text return below, so a social row can
-            #: never fall through to the user arm by being empty.
-            body = SOCIAL_MARKER
+        elif row.get("source") in ROBOT_ROW_MARKERS:
+            #: TASK 137 E2, widened to all four robot paths by task 163: the
+            #: robot's own impulse, under the ROBOT's label and with a short
+            #: marker in place of our own instruction text. Checked BEFORE the
+            #: empty-text return below, so such a row can never fall through to
+            #: the user arm by being empty.
+            marker = ROBOT_ROW_MARKERS[str(row.get("source"))]
+            #: `None` keeps the row's own words -- `presence` only needed its
+            #: ATTRIBUTION fixed, not its text hidden.
+            body = marker if marker is not None else (text or SILENT_MARKER)
             label = self.robot_label
         else:
             if not text:

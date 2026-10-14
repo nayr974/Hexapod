@@ -52,8 +52,17 @@ CREATE TABLE IF NOT EXISTS turns (
     -- with `role='user'` because it stands where a person's turn goes. Both
     -- render sites label a `role='user'` row as Ryan by default, so this column
     -- is what keeps the robot's own words out of his mouth.
+    -- Migration 0021 (task 163): the three REMAINING robot-written paths get
+    -- their own names. `_turn_source`'s docstring claimed to be total and named
+    -- one of four internal paths; NULL meant "every internal path" and was
+    -- indistinguishable from "a person on a channel we do not recognise" for
+    -- all three readers. One value per TRIGGER, never a shared bucket, so a
+    -- fifth internal path appears as a new NULL rather than hiding in one of
+    -- these. The 442 historical NULLs stay NULL: the trigger is not on the row,
+    -- so relabelling them would be a guess.
     source        TEXT CHECK (source IS NULL OR source IN
-                      ('voice', 'web', 'overheard', 'social')),
+                      ('voice', 'web', 'overheard', 'social',
+                       'presence', 'iv_proposal', 'iv_proposal_deliver')),
     run_id        TEXT,
     -- Migration 0009: what happened to this turn's audio, from what the voice
     -- gateway itself knows at `audio.end` / `audio.cancelled`. NULL on every

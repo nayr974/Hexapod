@@ -1374,8 +1374,24 @@ function transcript(log, opts) {
         const i = t.pending.findIndex(p => p.text === row.text);
         if (i >= 0) { const p = t.pending.splice(i, 1)[0]; if (p.node.parentNode) p.node.parentNode.removeChild(p.node); }
       }
+      // TASK 163: THE THIRD SITE OF ONE DEFAULT. `row.speaker || "you"` reads
+      // "you" -- Ryan, from the operator's seat -- for every `role='user'` row
+      // with no speaker, which is every turn the ROBOT writes. So a remark, a
+      // presence wake and both inner-voice turns were all attributed to him
+      // here, with the ` · <source>` chip the only thing disclosing it. That is
+      // the same default as `context/history.py`'s renderer and
+      // `mind_loop/deliver.py`'s grounding block: ATTRIBUTE TO RYAN WHATEVER
+      // YOU DO NOT RECOGNISE, in a UI, a history and a grounding block.
+      //
+      // The chip was never wrong, but a label that says "you" with a chip
+      // beside it is read as him on a channel, not as the robot. The names are
+      // `turns.source`'s own values, so this list is the CHECK's robot slice
+      // and a new one appears as itself rather than as "you".
+      const ROBOT_SOURCES = ["social", "presence", "iv_proposal", "iv_proposal_deliver"];
       let who = row.role === "user"
-        ? (row.speaker || "you") + (row.source && row.source !== "voice" ? " · " + row.source : "")
+        ? (ROBOT_SOURCES.includes(row.source)
+            ? "reachy · " + row.source
+            : (row.speaker || "you") + (row.source && row.source !== "voice" ? " · " + row.source : ""))
         : "reachy" + (row.speech_outcome && row.speech_outcome !== "spoken" ? " · " + row.speech_outcome : "");
       who += " · " + clock(row.ts).slice(11, 19);
       if (opts.detail && row.run_id) who += " · " + String(row.run_id).slice(0, 10);

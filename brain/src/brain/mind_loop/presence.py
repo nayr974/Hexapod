@@ -102,6 +102,7 @@ from ..row_keys import (
     ROSTER_STATUS_UNKNOWN_STABLE,
     SCENE_LIGHTING_CHANGE,
 )
+from ..turn.states import PRESENCE_TRIGGER
 
 log = logging.getLogger("brain.mind_loop.presence")
 
@@ -135,7 +136,12 @@ WAKES = frozenset({WAKE_EVENT})
 #: `brain/turn/states.py`, `PRIORITY["presence"] = 30`. Named here so the turn
 #: this module builds and the priority the admission rules declare cannot drift;
 #: `Turn.priority` derives it from the trigger, and a test asserts the 30.
-TRIGGER = "presence"
+#: TASK 163: TAKEN FROM `turn.states`, not spelled here. `turn/engine.py` reads
+#: this trigger to put `turns.source='presence'` on the user row and cannot
+#: import this module, so the string lives beside its admission priority -- the
+#: arrangement `social/submit.py` has had since 137 E2. The name stays `TRIGGER`
+#: so this module's own call sites are unchanged.
+TRIGGER = PRESENCE_TRIGGER
 
 #: The mind's own bookkeeping row: the cursor, the counts, and whether delivery
 #: was armed at the last tick. `state.mind.presence_wakes`, writer

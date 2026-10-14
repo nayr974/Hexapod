@@ -61,7 +61,7 @@ from typing import Any
 
 from mind.common import as_float, as_int, iso, read_state, truncate, write_state
 
-from ..turn.states import SOCIAL_SOURCE
+from ..turn.states import IV_PROPOSAL_DELIVER_TRIGGER, IV_PROPOSAL_TRIGGER, SOCIAL_SOURCE
 
 log = logging.getLogger("brain.mind_loop.deliver")
 
@@ -117,9 +117,38 @@ TERMINAL_POLL_S = 0.2
 #: this module may import from `turn` (the reverse would be the cycle).
 SOCIAL_GROUNDING_MARKER = "(chose to say something unprompted)"
 
+#: TASK 163. **WHO EACH ROBOT-WRITTEN ROW IS, AND WHAT THE INNER VOICE IS SHOWN
+#: IN PLACE OF ITS TEXT.** `None` keeps the row's own words and changes only the
+#: attribution.
+#:
+#: This module imports `turn.states` already (no cycle this way), so the KEYS
+#: are asserted equal to `ROBOT_TURN_SOURCES.values()` by `test_turn_source.py`
+#: rather than duplicated by hand -- and a fifth source added there reds here
+#: instead of falling through to "Ryan", which is what the three unnamed paths
+#: did until now.
+#:
+#: THE PHRASES ARE NOT INTERCHANGEABLE and that is the whole reason this is a
+#: table: "spoke first, unprompted" is true of a remark and FALSE of a presence
+#: wake, so folding the four into the social marker would have put a precise
+#: lie in front of the inner voice instead of a vague one. `presence` keeps
+#: `wake.text` ("Ryan just arrived") because it is a short description of what
+#: the robot noticed and the inner voice can use it; the other two carry our own
+#: directive text and are replaced.
+ROBOT_GROUNDING: dict[str, tuple[str, str | None]] = {
+    SOCIAL_SOURCE: ("you (spoke first, unprompted)", SOCIAL_GROUNDING_MARKER),
+    "presence": ("you (started a turn on noticing someone)", None),
+    "iv_proposal": ("you (noticed something and formed an impulse)",
+                    "(formed an impulse from what you noticed)"),
+    "iv_proposal_deliver": ("you (voiced an impulse that was waiting)",
+                            "(an impulse was waiting and you took it)"),
+}
+
 PROPOSER_SESSION = "reachy-iv"
-PROPOSER_TRIGGER = "iv_proposal"
-DELIVER_TRIGGER = "iv_proposal_deliver"
+#: TASK 163: TAKEN FROM `turn.states`, not spelled here, for `SOCIAL_SOURCE`'s
+#: reason -- `turn/engine.py` reads both to label the user row and cannot import
+#: this module. The local names are kept so every call site here is unchanged.
+PROPOSER_TRIGGER = IV_PROPOSAL_TRIGGER
+DELIVER_TRIGGER = IV_PROPOSAL_DELIVER_TRIGGER
 #: `IV:1372-1384`, verbatim.
 DELIVER_TEXT = "(an impulse is waiting — voice it, act on it, or let it pass)"
 
@@ -552,8 +581,15 @@ def grounding_block(store: Any, now: float, session_id: str = "reachy") -> str:
         #: directive as something Ryan had said, and would reason about his evening
         #: from a sentence he never spoke. The second of the two render sites, and
         #: the one with no test of its own before this task.
-        if role == "user" and row.get("source") == SOCIAL_SOURCE:
-            who, text = "you (spoke first, unprompted)", SOCIAL_GROUNDING_MARKER
+        robot = ROBOT_GROUNDING.get(str(row.get("source") or "")) if role == "user" else None
+        if robot is not None:
+            #: TASK 163: all FOUR robot paths, not just `social`. The other
+            #: three reached the `else` and were shown to the inner voice as
+            #: Ryan -- which is the fault the comment above describes, in the
+            #: three paths task 137 E2 did not name.
+            who, marker = robot
+            if marker is not None:
+                text = marker
         else:
             who = "Ryan" if role == "user" else "you (out loud)"
         lines.append(f"- {who}: {text[:GROUNDING_CHARS]}")

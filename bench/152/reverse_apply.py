@@ -183,6 +183,65 @@ ARMS: dict[str, dict[str, object]] = {
         "symptom": ("the fix exists and nothing wires it -- 164's own fault "
                     "one task later, which is why the construction is pinned"),
     },
+    #: ---------------------------------------------------------- task 163
+    "turn_source": {
+        "path": "brain/src/brain/turn/engine.py",
+        #: The table lookup, back to 137 E2's single `if`. Anchored on both
+        #: lines together: `ROBOT_TURN_SOURCES` appears twice in the file (the
+        #: import and this use) and `internal` would match nothing unique, so a
+        #: one-line anchor would be the four-identical-sites shape task 134 paid
+        #: for. Uniqueness asserted by the harness before the write.
+        "old": """    internal = ROBOT_TURN_SOURCES.get(getattr(turn, "trigger", None))
+    if internal is not None:
+        return internal""",
+        #: A FUNCTION-LOCAL import, because the fix made `engine.py`'s
+        #: module-level `SOCIAL_SOURCE`/`SOCIAL_TRIGGER` dead and lint removed
+        #: them. Keeping two unused imports alive so a bench harness could
+        #: inject code would be the tail wagging the dog; the injected text
+        #: carries its own import instead, and the BEHAVIOUR it restores is
+        #: identical to pre-163.
+        "new": """    # REVERSE-APPLIED: pre-163, three of four internal paths read NULL
+    from .states import SOCIAL_SOURCE, SOCIAL_TRIGGER
+    if getattr(turn, "trigger", None) == SOCIAL_TRIGGER:
+        return SOCIAL_SOURCE""",
+        "tests": [
+            "tests/rules/test_turn_source.py::test_EVERY_PRODUCTION_ROBOT_BUILDER_GETS_ITS_OWN_SOURCE",
+            "tests/rules/test_turn_source.py::test_THE_FOUR_SOURCES_ARE_DISTINCT",
+        ],
+        "symptom": ("the presence wake and both inner-voice turns write "
+                    "`turns.source` NULL, which is also what a person on an "
+                    "unrecognised channel gets -- so the history renderer, the "
+                    "inner voice's grounding block and the console all show the "
+                    "robot's own turns as RYAN'S, and the model answers its own "
+                    "directive as something he said (442 rows since 09-06)"),
+    },
+    "grounding_site": {
+        "path": "brain/src/brain/mind_loop/deliver.py",
+        "old": """        robot = ROBOT_GROUNDING.get(str(row.get("source") or "")) if role == "user" else None
+        if robot is not None:""",
+        "new": """        robot = (ROBOT_GROUNDING.get(SOCIAL_SOURCE)
+                 if role == "user" and row.get("source") == SOCIAL_SOURCE else None)
+        if robot is not None:  # REVERSE-APPLIED: pre-163, social only""",
+        "tests": [
+            "tests/rules/test_turn_source.py::test_THE_GROUNDING_BLOCK_LABELS_ALL_FOUR_AND_STILL_SAYS_RYAN_FOR_HIS",
+        ],
+        "symptom": ("the inner voice is shown the robot's own presence wake and "
+                    "both of its own proposal turns as things RYAN said, and "
+                    "reasons about his evening from sentences he never spoke -- "
+                    "137 E2's own warning, in the three paths it did not name"),
+    },
+    "history_site": {
+        "path": "brain/src/brain/context/history.py",
+        "old": """        elif row.get("source") in ROBOT_ROW_MARKERS:""",
+        "new": """        elif row.get("source") == SOCIAL_SOURCE:  # REVERSE-APPLIED: pre-163""",
+        "tests": [
+            "tests/rules/test_turn_source.py::test_THE_RENDERER_PUTS_ALL_FOUR_UNDER_THE_ROBOT_LABEL_AND_NULL_UNDER_HIS",
+        ],
+        "symptom": ("the history the model is given labels the robot's own "
+                    "presence and inner-voice turns with RYAN'S label, which is "
+                    "the fault this file's own comment calls THE ONE PLACE A "
+                    "WRONG LABEL PUTS THE ROBOT'S WORDS IN RYAN'S MOUTH"),
+    },
     #: ---------------------------------------------------------- task 169
     "social_filler": {
         "path": "brain/src/brain/body/sfx.py",
