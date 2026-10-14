@@ -83,6 +83,49 @@ def test_A_PLANTED_BRIEF_CITING_A_SECTION_THAT_DOES_NOT_EXIST_IS_RED(planted):
     assert len(bad) == 1 and "99" in bad[0], bad
 
 
+def test_A_CITATION_IS_A_LIST_AND_EVERY_MEMBER_IS_CHECKED(planted):
+    """TASK 180's deferred fix, with the planted red the old pattern PASSED.
+
+    `\\bsections?\\s+(\\d+(?:\\.\\d+)?)` captured one number after the word, so
+    "sections 4.1 and 4.2" was read as `4.1` alone -- and a brief citing a
+    section that does not exist got through as long as it was the SECOND one.
+    Brief 181 is written in exactly that shape, which is how the hole was
+    found: by pointing this checker at the next brief rather than at the ones
+    it was written for.
+    """
+    #: THE ARM THE OLD VERSION PASSED. Red now.
+    (planted / "docs/tasks/176-second-ghost.md").write_text(
+        "# A brief\n\n**Serves `personality.md` sections 3.6 and 99.9**\n")
+    bad = rc.check_briefs_name_a_section(DOC, ["docs/tasks/176-second-ghost.md"])
+    assert len(bad) == 1 and "99.9" in bad[0], bad
+
+    #: And the good shapes stay green, which is the half that matters more:
+    #: a gate red on correct input teaches people to stop citing sections.
+    for name, body in [
+        ("176-one.md", "Serves `personality.md` section 3.6."),
+        ("177-two.md", "Serves `personality.md` sections 3.6 and 13.1."),
+        ("178-three.md", "Serves sections 3, 13 and 14 of `personality.md`."),
+        ("179-amp.md", "Serves sections 3.6 & 13.1."),
+    ]:
+        (planted / "docs/tasks" / name).write_text(f"# A brief\n\n{body}\n")
+    assert rc.check_briefs_name_a_section(DOC, [
+        f"docs/tasks/{n}" for n in
+        ("176-one.md", "177-two.md", "178-three.md", "179-amp.md")]) == []
+
+
+def test_A_SINGULAR_HEAD_DOES_NOT_SWALLOW_THE_NEXT_NUMBER_IN_THE_SENTENCE(planted):
+    """The stated limit, pinned so it is a decision and not an accident.
+
+    "section 7 and 86 items" must stay ONE citation: reading `86` as a section
+    would red a brief whose prose happens to carry a number, which is the
+    failure direction this file refuses everywhere. The cost is that
+    "section 3 and 9" under-detects -- recorded, and never a false red.
+    """
+    assert rc.cited_sections("Serves section 3.6 and 86 items were fetched") == ["3.6"]
+    assert rc.cited_sections("Serves section 3 and 9") == ["3"]
+    assert rc.cited_sections("Serves sections 3 and 9") == ["3", "9"]
+
+
 def test_A_BRIEF_MAY_SAY_SERVES_NONE_WITH_A_REASON(planted):
     """The 2026-10-14 amendment: the STATEMENT is accepted, never the absence.
 
@@ -144,6 +187,47 @@ def test_A_RESULTS_FILE_NEWER_THAN_THE_AUDIT_DATE_IS_RED(planted):
     (planted / "docs/results/177-early.md").write_text(
         "# Results\n\nSomething happened on 2026-12-25.\n")
     assert rc.check_audit_date_is_not_stale(DOC, ["docs/results/177-early.md"]) == []
+
+
+def test_A_RESULTS_FILE_THAT_SAYS_NO_ROW_MOVED_IS_NOT_A_ROW_MOVE(planted):
+    """TASK 180 found this by being the next file through the gate.
+
+    Results 180 is tooling: its first paragraph says "No row of
+    `personality.md` moved and none should" -- and the trigger matched it on
+    the very words it used to say so, then read a timezone bound in a test
+    description (`2027-03-01`) as a landing date. Two narrowings, each with
+    its red beside it.
+    """
+    (planted / "docs/results/176-none.md").write_text(
+        "# Results\n\nNo audit row of `personality.md` moved: this is tooling.\n"
+        "The zone assertion runs to 2027-03-01.\n")
+    assert rc.check_audit_date_is_not_stale(DOC, ["docs/results/176-none.md"]) == []
+
+    #: THE CONTROL: the same future date in a file that DOES claim a move is
+    #: still red, so the exemption is the sentence and not the date.
+    (planted / "docs/results/177-moved.md").write_text(
+        "# Results\n\nThe audit row moved on 2027-03-01.\n")
+    bad = rc.check_audit_date_is_not_stale(DOC, ["docs/results/177-moved.md"])
+    assert len(bad) == 1 and "2027-03-01" in bad[0], bad
+
+
+def test_A_DATE_IN_PROSE_THAT_IS_NOT_ABOUT_A_LANDING_IS_NOT_A_LANDING_DATE(planted):
+    """The second narrowing, and its stated cost.
+
+    A date on a line that names neither a move nor a landing is not read, so
+    a results file can carry a tzdata bound, an upstream release or a quoted
+    stamp from somebody else's box without reddening the gate. It
+    UNDER-detects -- a landing date written on a line of its own is missed --
+    and it never reds good input, which is the direction this file errs in.
+    """
+    (planted / "docs/results/176-prose.md").write_text(
+        "# Results\n\nThe audit row is unchanged.\n"
+        "tzdata gives UTC-7 through 2027-03-01 on this host.\n")
+    assert rc.check_audit_date_is_not_stale(DOC, ["docs/results/176-prose.md"]) == []
+    #: and the cost, pinned so it is a decision: this one is MISSED.
+    (planted / "docs/results/177-bare-date.md").write_text(
+        "# Results\n\nThe audit row changed.\n\n2027-03-01\n")
+    assert rc.check_audit_date_is_not_stale(DOC, ["docs/results/177-bare-date.md"]) == []
 
 
 def test_A_PLANTED_KNOB_ABSENT_FROM_THE_DOCUMENT_IS_RED(monkeypatch):

@@ -57,9 +57,56 @@ STATUSES = ("LIVE", "BUILT-OFF", "NOT BUILT", "READ OWED")
 NUMBERED = re.compile(r"/(\d+)-")
 ATX = re.compile(r"^#+\s+(\d+)\.\s")
 RUNIN = re.compile(r"^\*\*(\d+\.\d+)\s")
-CITATION = re.compile(r"\bsections?\s+(\d+(?:\.\d+)?)")
+#: **A CITATION CAN BE A LIST, AND THE FIRST VERSION READ ONLY ITS HEAD.**
+#: `\bsections?\s+(\d+(?:\.\d+)?)` captures ONE number after the word, so brief
+#: 181's "Serves ... sections 4.1 and 4.2" was read as `4.1` alone and
+#: `"Serves section 4.1 and 99.9"` PASSED with a section that does not exist
+#: (found 2026-10-14 by pointing 179's own checker at brief 181, recorded as a
+#: limit in results 179 section 6 and fixed here, in 180's commit, with a
+#: planted red on the arm the old pattern passed).
+#:
+#: THE RUN IS CONSUMED ONLY WHERE IT IS SAFE, because the dangerous direction
+#: is a gate RED ON GOOD INPUT -- that teaches people to stop citing sections,
+#: which is the opposite of the point. A plural head (`sections 9, 13 and 14`)
+#: takes the whole run; a SINGULAR head takes a further member only if it is
+#: dotted (`section 4.1 and 4.2`), so "section 7 and 86 items" stays one
+#: citation. The stated limit: a singular head followed by a bare number
+#: ("section 7 and 9") reads as one citation and under-detects. It never reds
+#: good input, which is the direction this file errs in everywhere.
+CITATION_HEAD = re.compile(r"\bsection(s?)\s+(\d+(?:\.\d+)?)")
+_SEP = re.compile(r"\s*(?:,|and|&)\s*")
+_NUM = re.compile(r"\d+(?:\.\d+)?")
+_DOTTED = re.compile(r"\d+\.\d+")
+
+
+def cited_sections(text: str) -> list[str]:
+    """Every section number a `section`/`sections` citation names."""
+    out: list[str] = []
+    for m in CITATION_HEAD.finditer(text):
+        plural = bool(m.group(1))
+        out.append(m.group(2))
+        pos = m.end()
+        while True:
+            sep = _SEP.match(text, pos)
+            if not sep:
+                break
+            num = _NUM.match(text, sep.end())
+            if not num:
+                break
+            if not plural and not _DOTTED.fullmatch(num.group(0)):
+                break
+            out.append(num.group(0))
+            pos = num.end()
+    return out
 SERVES_NONE = re.compile(r"Serves:?\s*\*{0,2}none\*{0,2}[ ,.:;-]*([^\n]*)", re.I)
 AUDIT_DATE = re.compile(r"^Dated\s+(\d{4}-\d{2}-\d{2})", re.M)
+#: A results file that states it moved NOTHING. Written as a phrase and not a
+#: word so "no row moved" cannot be produced by accident in a file that did.
+NO_ROW_MOVED = re.compile(r"no\s+(?:audit\s+)?row\s+(?:of\s+\S+\s+)?(?:moved|changed)",
+                          re.I)
+#: A line that is about a landing or a row move, which is where a date that
+#: bounds this clause lives.
+LANDING_LINE = re.compile(r"\b(?:moved?|moves|landed|landing|Dated|audit)\b", re.I)
 KNOB_NAME = re.compile(r"BRAIN_(?:MIND|SOCIAL)_[A-Z0-9_]+")
 
 
@@ -156,7 +203,7 @@ def check_briefs_name_a_section(doc: str, briefs: list[str]) -> list[str]:
             bad.append(f"{path}: no `Serves` line naming a {DOC} section "
                        f"(add e.g. `**Serves `{DOC}` section 9**`)")
             continue
-        cited = CITATION.findall(text)
+        cited = cited_sections(text)
         if not cited:
             bad.append(f"{path}: says `Serves` but names no `section <n>`")
             continue
@@ -221,7 +268,30 @@ def check_audit_date_is_not_stale(doc: str, results: list[str]) -> list[str]:
         text = read(path)
         if "row moved" not in text and "audit row" not in text:
             continue
-        for stamp in sorted(set(re.findall(r"\b(2\d{3}-\d{2}-\d{2})\b", text))):
+        #: **A FILE THAT SAYS NO ROW MOVED IS NOT A FILE THAT MOVED A ROW**, and
+        #: the first version red-flagged exactly that: results 180 is tooling
+        #: whose own first paragraph says "No row of personality.md moved and
+        #: none should", and the trigger above matched it on the words it used
+        #: to say so. The other clause already requires a results file to
+        #: ADDRESS the document; this one is about a landing that moved a row
+        #: and left the audit's date behind (found 2026-10-14 by pointing this
+        #: tool at the next results file, the second hole found that way).
+        if NO_ROW_MOVED.search(text):
+            continue
+        #: AND THE DATES COME FROM LINES ABOUT A LANDING, not from every date
+        #: in the prose. Results 180 carries `2027-03-01` as the upper bound of
+        #: a timezone assertion in a test, which is not a claim that anything
+        #: landed in 2027; scanning the whole file read it as one. The narrowing
+        #: UNDER-detects (a landing date on a line that names neither the move
+        #: nor the landing is missed) and never reds good input, which is this
+        #: file's direction everywhere.
+        stamps = {
+            stamp
+            for line in text.splitlines()
+            if LANDING_LINE.search(line)
+            for stamp in re.findall(r"\b(2\d{3}-\d{2}-\d{2})\b", line)
+        }
+        for stamp in sorted(stamps):
             if stamp > dated:
                 bad.append(f"{path} says an audit row moved and carries the "
                            f"date {stamp}, later than {DOC}'s `Dated {dated}` "

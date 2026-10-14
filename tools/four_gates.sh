@@ -2,7 +2,12 @@
 # THE FOUR GATES on a still tree, one transient --user unit, WHOLE LOGS KEPT.
 #
 # Usage:
-#   tools/four_gates.sh <output-dir>                  take a receipt
+#   tools/four_gates.sh [grid flags] <output-dir>     take a receipt
+#     grid flags (task 180): --window-minutes <T> the caller's own ceiling;
+#     --engine-outage <name> (repeatable) what this window stops, which is what
+#     turns a grid clash into a refusal; --force-window <reason> overrides one for
+#     an announced outage, reason into the header; --grid-at <stamp> reads the grid
+#     as of a caller-supplied instant (dry runs and tests), printed as such.
 #   tools/four_gates.sh --nvrm-window <since> [<until>] [<label>]  print one NVRM reading
 #   tools/four_gates.sh --nvrm-self-test              drive the detector both ways
 #
@@ -253,7 +258,9 @@ nvrm_self_test() {
 #: `foreign=0 matched=0 ps-lines=615` is a quiet box. No state of the box leaves this
 #: reading silently zero without saying which zero it is.
 #:
-#: EXIT CODES OF THIS SCRIPT: 0 green, 1 a red gate, 97 a census VOID (including a census
+#: EXIT CODES OF THIS SCRIPT: 0 green, 1 a red gate, 95 a GRID REFUSAL (task 180: a
+#: scheduled model call falls inside the window the caller declared an outage for; a
+#: refusal is neither a red nor a void -- no gate ran at all), 97 a census VOID (including a census
 #: that could not be RUN -- an unrunnable instrument voids the measurement exactly as an
 #: overlap does). 96 is the caller's stale-pin refusal and is never emitted here (it has
 #: no occurrence in this file; `~/bench-archive/receipt-template.sh:94` is where it
@@ -484,8 +491,67 @@ case "${1:-}" in
     #: receipt path, in the reading path.
     nvrm_window "$@"; exit $? ;;
   --nvrm-self-test) nvrm_self_test; exit $? ;;
-  "" ) echo "usage: $0 <output-dir> | --nvrm-window <since> [<until>] [label] | --nvrm-self-test"; exit 2 ;;
+  "" ) echo "usage: $0 [--window-minutes T] [--engine-outage NAME] [--force-window REASON] [--grid-at STAMP] <output-dir> | --nvrm-window <since> [<until>] [label] | --nvrm-self-test"; exit 2 ;;
 esac
+
+#: ---------------------------------------------------------------- the grid flags
+#: **THE RECEIPT CONSULTS THE BRAIN'S JOB GRID BEFORE IT TAKES AN OUTAGE** (task 180).
+#: Twice on 2026-10-14 a scheduled model call was nearly killed by this box's own
+#: receipt -- the 13:17Z briefing summary finished 94 s before the engine stopped (luck),
+#: and gx10-1 deferred 176's receipt by hand at 18:26Z to clear the 19:17Z fire, then
+#: placed gates176b by hand the same evening to clear 22:17Z. Three hand calculations in
+#: one day is not a mechanism; `tools/job_grid.py` is.
+#:
+#: WHY THE CEILING IS AN ARGUMENT AND NOT A LITERAL: the window to protect is the
+#: receipt's own, so a receipt with a longer ceiling must wait longer (brief 180 step 3).
+#: This file cannot derive it -- the guard lives in the CALLER, which arms the engine's
+#: restart timer at it (line 46) -- so the caller passes it and the header records it.
+#:
+#: WHY THE OUTAGE IS DECLARED AND NOT DETECTED: this file does not stop the engine
+#: (line 29), and on gx10-2 a receipt stops nothing the grid's jobs need, so a refusal
+#: here would be a false refusal on every receipt this box takes -- and a gate that
+#: cries wolf is a gate that gets forced, which is CLAUDE.md's "a gate that fails on the
+#: clock trains the push past it". The caller names what it stops; with nothing declared
+#: the grid is still READ AND PRINTED, because the record of what was scheduled is worth
+#: having either way (brief 180 step 4), and the verdict says NOTED rather than CLEAR so
+#: nobody reads a receipt taken during an undeclared outage as having cleared anything.
+WINDOW_MIN=""
+GRID_AT=""
+FORCE_REASON=""
+OUTAGES=""
+while :; do
+  case "${1:-}" in
+    --window-minutes)
+      shift; WINDOW_MIN="${1:-}"
+      test -n "$WINDOW_MIN" || { echo "usage: --window-minutes <minutes>"; exit 2; }
+      shift ;;
+    --engine-outage)
+      shift; test -n "${1:-}" || { echo "usage: --engine-outage <name>"; exit 2; }
+      OUTAGES="${OUTAGES:+$OUTAGES,}$1"; shift ;;
+    --force-window)
+      #: A REASON IS REQUIRED. An override with no reason is a silent override, and
+      #: the whole value of the flag is that the receipt's header says why.
+      shift; FORCE_REASON="${1:-}"
+      test -n "$FORCE_REASON" || {
+        echo "usage: --force-window <reason>  (a forced window with no reason is a silent override)"
+        exit 2; }
+      shift ;;
+    --grid-at)
+      shift; GRID_AT="${1:-}"
+      test -n "$GRID_AT" || { echo "usage: --grid-at <ISO stamp>"; exit 2; }
+      shift ;;
+    --) shift; break ;;
+    -*) echo "unknown flag: $1"; exit 2 ;;
+    *) break ;;
+  esac
+done
+#: AN OUTAGE WITH NO CEILING CANNOT BE CHECKED, so it is refused rather than taken
+#: against a window this file invented.
+if [ -n "$OUTAGES" ] && [ -z "$WINDOW_MIN" ]; then
+  echo "--engine-outage $OUTAGES was declared with no --window-minutes: the grid cannot be"
+  echo "checked against a window nobody named. Pass the caller's own guard, in minutes."
+  exit 2
+fi
 
 #: THE OUTPUT DIRECTORY, read AFTER the mode switch so a mode flag is never taken for
 #: one. **This line was LOST for one run** when the header was rewritten to derive the
@@ -496,8 +562,12 @@ esac
 #: missing file -- the two instruments being mutually exclusive, exactly as CLAUDE.md
 #: says. `tests/test_four_gates.py` now drives the RECEIPT path with a stubbed `make`,
 #: because the modes that are cheap to test were the only ones being tested.
-DIR="$1"
-test -n "$DIR" || { echo "usage: $0 <output-dir>"; exit 2; }
+#: `${1:-}` AND NOT `$1`: with the grid flags above, a flag that swallowed the
+#: output directory as its value leaves nothing here, and under `set -u` a bare
+#: `$1` is an unbound-variable crash (exit 1, no message a caller can act on)
+#: where the honest answer is the usage refusal the next line already prints.
+DIR="${1:-}"
+test -n "$DIR" || { echo "usage: $0 [grid flags] <output-dir>  (see --help in the header)"; exit 2; }
 mkdir -p "$DIR"
 {
   echo "RECEIPT start $(date -u +%FT%TZ)"
@@ -507,6 +577,38 @@ mkdir -p "$DIR"
   #: 2026-10-03).
   echo "TREE $(git rev-parse HEAD^{tree})"
   echo "dirty-lines-before $(git status --porcelain | wc -l)"
+  #: ------------------------------------------------------------- THE GRID READ
+  #: Printed into the header on every path, so a later reader can see WHY a receipt
+  #: ran when it did (brief 180 step 4) -- including the paths where it could not
+  #: refuse. `job_grid.py` is stdlib and runs under the system interpreter: no
+  #: `uv run` happens before the gates, because a `uv run` in a live tree is a small
+  #: publish of its own (CLAUDE.md) and in a worktree it is a 249 MB venv.
+  GRID_RC=0
+  if [ -z "$WINDOW_MIN" ]; then
+    echo "grid: NOT CONSULTED -- no --window-minutes given, so this receipt makes no claim about the brain's job grid (declared outage: ${OUTAGES:-none})"
+  else
+    GRID_ARGS=(--window-minutes "$WINDOW_MIN")
+    if [ -n "$GRID_AT" ]; then
+      GRID_ARGS+=(--at "$GRID_AT")
+      #: SAID LOUDLY, for the reason `--nvrm-window`'s `<until>` is: a reading taken
+      #: as of a time nobody chose is a wrong window wearing a right one's face.
+      echo "grid: read as of $GRID_AT -- A CALLER-SUPPLIED STAMP, NOT THIS BOX'S CLOCK"
+    fi
+    GRID_OUT=$(python3 "$REPO/tools/job_grid.py" "${GRID_ARGS[@]}" 2>&1) || GRID_RC=$?
+    echo "$GRID_OUT"
+    if [ "$GRID_RC" -eq 0 ]; then
+      echo "grid: verdict CLEAR (declared outage: ${OUTAGES:-none})"
+    elif [ -z "$OUTAGES" ]; then
+      #: A REFUSAL WITH NOTHING DECLARED IS NOT THIS RECEIPT'S CASUALTY: it stops no
+      #: engine, so the fire it names will run. Recorded, never acted on.
+      echo "grid: verdict NOTED (grid exit $GRID_RC, no engine outage declared -- the fire above is not this receipt's to kill)"
+    elif [ -n "$FORCE_REASON" ]; then
+      echo "grid: verdict REFUSED (grid exit $GRID_RC) and FORCED by the caller: $FORCE_REASON"
+    else
+      echo "RECEIPT refused $(date -u +%FT%TZ) exit 95 (the job grid: a scheduled model call falls inside this receipt's window, and the caller declared an outage of ${OUTAGES}; --force-window <reason> overrides it for an announced outage. A REFUSAL IS NOT A RED and NOT A VOID: no gate ran.)"
+      exit 95
+    fi
+  fi
   #: THE NVRM COUNT BOUNDED TO THIS RECEIPT'S OWN WINDOW, at both ends (gx10-1's
   #: template, adopted 2026-10-03). A burst argued from two incidents is an argument;
   #: bounded per receipt on both boxes it is a rate.

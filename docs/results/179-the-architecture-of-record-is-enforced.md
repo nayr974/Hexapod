@@ -149,6 +149,11 @@ the one that goes stale.
   commit** with a list-aware pattern and a planted red on the arm this version
   passes (a list whose second member does not exist), driven against a single
   citation, `4.1 and 4.2`, and `9, 13 and 14`.
+  **LANDED 2026-10-14 in 180's commit** (results 180 section 8): a plural head
+  takes the whole run, a singular head takes a further member only if it is
+  dotted, so `section 3.6 and 86 items` stays one citation. The new stated
+  limit is that `section 3 and 9` reads as one, pinned by its own test; it
+  under-detects and never reds good input.
 
 * **`make lint` does NOT run `ruff format`, and the repo is not
   format-clean.** gx10-1 measured 3 of the 5 files it touched for 176 as

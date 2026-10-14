@@ -1649,3 +1649,204 @@ def test_THE_REAL_MATCHER_READS_NOTHING_FROM_ITS_ENVIRONMENT():
     assert "CENSUS_WHEN" not in text
     for env_read in ("$CENSUS", "getenv", "${CENSUS"):
         assert env_read not in text, env_read
+
+
+# ===========================================================================
+# TASK 180: THE RECEIPT CONSULTS THE BRAIN'S JOB GRID BEFORE IT TAKES AN OUTAGE
+# ===========================================================================
+#
+# `tools/job_grid.py` has its own suite (`tests/test_job_grid.py`) driving the
+# fires against the record. These arms are about the RECEIPT: that a clash
+# stops it before a single gate runs, that a declared outage is what turns a
+# clash into a refusal, that a force carries its reason into the header, and
+# that every one of those lines lands in `receipt.txt` where a later reader
+# can see WHY a receipt ran when it did.
+
+
+def _plant_grid(root):
+    """The real `job_grid.py` and the real `jobs.yaml`, byte-identical, inside
+    a planted repo -- so these arms drive the real reader and not a paraphrase.
+    """
+    (root / "tools" / "job_grid.py").write_text((REPO / "tools" / "job_grid.py").read_text())
+    yaml_rel = pathlib.Path("brain/src/brain/scheduler/jobs.yaml")
+    (root / yaml_rel).parent.mkdir(parents=True, exist_ok=True)
+    (root / yaml_rel).write_text((REPO / yaml_rel).read_text())
+    return root
+
+
+#: 21:30Z on 2026-10-14: the briefing fires at 22:17Z and its summary can be in
+#: flight to 22:25Z, inside a 70-minute window. A PINNED INSTANT, because a
+#: receipt test that read the wall clock would pass or fail by the hour it ran
+#: at -- the `date.today()` trap this repo has paid for twice.
+CLASH_AT = "2026-10-14T21:30:00Z"
+#: 20:45Z the same day: the same window clears the same fire by 7 minutes.
+CLEAR_AT = "2026-10-14T20:45:00Z"
+
+
+def test_THE_GRID_REFUSES_AND_NO_GATE_RUNS(tmp_path):
+    """Exit 95, and the proof that nothing ran: no `GATE ` line, no census.
+
+    A refusal is neither a red (1) nor a void (97): the tree is not wrong and
+    the measurement is not spoiled -- it was never taken."""
+    out = tmp_path / "refused"
+    got = subprocess.run(
+        ["bash", str(SCRIPT), "--window-minutes", "70", "--engine-outage", "tier-a",
+         "--grid-at", CLASH_AT, str(out)],
+        capture_output=True, text=True, cwd=tmp_path)
+    assert got.returncode == 95, got.stdout + got.stderr
+    text = (out / "receipt.txt").read_text()
+    assert "RECEIPT refused " in text, text
+    assert "exit 95" in text
+    assert "briefing_fetch fires at 2026-10-14T22:17:00Z" in text, text
+    assert "earliest clean start 2026-10-14T22:25:00Z" in text, text
+    assert "GATE " not in text, text
+    assert "census before" not in text, text
+    assert "RECEIPT end" not in text, text
+
+
+def test_THE_WINDOW_IS_THE_CALLERS_CEILING_end_to_end(tmp_path):
+    """Brief 180 step 3, through the script: one instant, two ceilings, two
+    outcomes. A 20-minute receipt at 21:30Z clears the 22:17Z fire; a
+    70-minute one does not."""
+    #: THE SHORT ARM RUNS THE GATES, so it runs them in a PLANTED repo with
+    #: `make` stubbed. The first draft pointed it at the real script in the
+    #: real tree, and a CLEAR verdict there is a real 48-minute receipt: it
+    #: launched `uv run pytest -m "not replay"` twice from inside the suite
+    #: before it was killed by pid. A test that can start the thing it is
+    #: testing is the 2026-10-02 crossing with the actor reversed.
+    planted = _plant_census_repo(tmp_path, census_own_during(os.getpid()))
+    _plant_grid(planted.parent.parent)
+    env = {**_stub_make(tmp_path), "CENSUS_CALLS": str(tmp_path / "calls-ceiling")}
+    short = subprocess.run(
+        ["bash", str(planted), "--window-minutes", "20", "--engine-outage", "tier-a",
+         "--grid-at", CLASH_AT, str(tmp_path / "short")],
+        capture_output=True, text=True, cwd=tmp_path, env=env)
+    assert short.returncode == 0, short.stdout + short.stderr
+    text = (tmp_path / "short" / "receipt.txt").read_text()
+    assert "RECEIPT refused" not in text
+    assert "grid: verdict CLEAR" in text, text
+
+    long_ = subprocess.run(
+        ["bash", str(planted), "--window-minutes", "70", "--engine-outage", "tier-a",
+         "--grid-at", CLASH_AT, str(tmp_path / "long")],
+        capture_output=True, text=True, cwd=tmp_path, env=env)
+    assert long_.returncode == 95, long_.stdout
+
+
+def test_A_CLASH_WITH_NO_DECLARED_OUTAGE_IS_NOTED_AND_NEVER_REFUSED(tmp_path):
+    """gx10-2's receipt stops nothing the grid's jobs need, so the fire it
+    names is not its casualty. The read is still printed -- a receipt that
+    silently skipped the grid and one that read it and had nothing to refuse
+    for must not look the same."""
+    planted = _plant_census_repo(tmp_path, census_own_during(os.getpid()))
+    _plant_grid(planted.parent.parent)
+    env = {**_stub_make(tmp_path), "CENSUS_CALLS": str(tmp_path / "calls-noted")}
+    out = tmp_path / "noted"
+    got = subprocess.run(
+        ["bash", str(planted), "--window-minutes", "70", "--grid-at", CLASH_AT, str(out)],
+        capture_output=True, text=True, cwd=tmp_path, env=env)
+    assert got.returncode == 0, got.stdout + got.stderr
+    text = (out / "receipt.txt").read_text()
+    assert "grid: verdict NOTED" in text, text
+    assert "no engine outage declared" in text
+    assert "briefing_fetch fires at 2026-10-14T22:17:00Z" in text
+    assert "RECEIPT refused" not in text
+    assert "sum-of-exits 0" in text
+
+
+def test_A_FORCED_WINDOW_RUNS_AND_CARRIES_ITS_REASON_INTO_THE_HEADER(tmp_path):
+    """Brief 180 step 1's override, for an announced outage. The reason is in
+    `receipt.txt`, because an override whose reason lives in somebody's
+    terminal is an override nobody can audit."""
+    planted = _plant_census_repo(tmp_path, census_own_during(os.getpid()))
+    _plant_grid(planted.parent.parent)
+    env = {**_stub_make(tmp_path), "CENSUS_CALLS": str(tmp_path / "calls-forced")}
+    out = tmp_path / "forced"
+    got = subprocess.run(
+        ["bash", str(planted), "--window-minutes", "70", "--engine-outage", "tier-a",
+         "--force-window", "announced outage: the engine is down anyway",
+         "--grid-at", CLASH_AT, str(out)],
+        capture_output=True, text=True, cwd=tmp_path, env=env)
+    assert got.returncode == 0, got.stdout + got.stderr
+    text = (out / "receipt.txt").read_text()
+    assert ("grid: verdict REFUSED (grid exit 95) and FORCED by the caller: "
+            "announced outage: the engine is down anyway") in text, text
+    assert "sum-of-exits 0" in text
+
+
+def test_A_CLEAR_WINDOW_SAYS_CLEAR_AND_RUNS(tmp_path):
+    planted = _plant_census_repo(tmp_path, census_own_during(os.getpid()))
+    _plant_grid(planted.parent.parent)
+    env = {**_stub_make(tmp_path), "CENSUS_CALLS": str(tmp_path / "calls-clear")}
+    out = tmp_path / "clear"
+    got = subprocess.run(
+        ["bash", str(planted), "--window-minutes", "70", "--engine-outage", "tier-a",
+         "--grid-at", CLEAR_AT, str(out)],
+        capture_output=True, text=True, cwd=tmp_path, env=env)
+    assert got.returncode == 0, got.stdout + got.stderr
+    text = (out / "receipt.txt").read_text()
+    assert "grid: verdict CLEAR (declared outage: tier-a)" in text, text
+    assert "grid: CLEAR" in text
+    assert "sum-of-exits 0" in text
+
+
+def test_A_CALLER_SUPPLIED_STAMP_IS_LABELLED_AS_ONE(tmp_path):
+    """The `--nvrm-window <until>` lesson: a reading taken as of a time
+    nobody chose is a wrong window wearing a right one's face, so the header
+    says the clock was not this box's."""
+    out = tmp_path / "stamped"
+    subprocess.run(
+        ["bash", str(SCRIPT), "--window-minutes", "70", "--engine-outage", "tier-a",
+         "--grid-at", CLASH_AT, str(out)],
+        capture_output=True, text=True, cwd=tmp_path)
+    text = (out / "receipt.txt").read_text()
+    assert f"grid: read as of {CLASH_AT} -- A CALLER-SUPPLIED STAMP, NOT THIS BOX'S CLOCK" in text
+
+
+def test_A_RECEIPT_WITH_NO_CEILING_SAYS_SO_RATHER_THAN_CLAIMING_CLEAR(tmp_path):
+    """The old call shape still runs -- and the header records that it made no
+    claim. `grid: NOT CONSULTED` and `grid: CLEAR` must never be confusable:
+    a blind instrument that reports the quiet answer is this file's subject."""
+    planted = _plant_census_repo(tmp_path, census_own_during(os.getpid()))
+    env = {**_stub_make(tmp_path), "CENSUS_CALLS": str(tmp_path / "calls-noceiling")}
+    out = tmp_path / "noceiling"
+    got = subprocess.run(["bash", str(planted), str(out)], capture_output=True,
+                         text=True, cwd=tmp_path, env=env)
+    assert got.returncode == 0, got.stdout + got.stderr
+    text = (out / "receipt.txt").read_text()
+    assert "grid: NOT CONSULTED" in text, text
+    assert "grid: CLEAR" not in text
+    assert "grid: verdict" not in text
+
+
+def test_AN_UNREADABLE_GRID_REFUSES_A_DECLARED_OUTAGE(tmp_path):
+    """A planted repo with NO `jobs.yaml`: the reader cannot answer, so the
+    receipt does not start. An unreadable grid is a refusal and never a clear,
+    in the script as in the helper."""
+    planted = _plant_census_repo(tmp_path, census_own_during(os.getpid()))
+    (planted.parent / "job_grid.py").write_text((REPO / "tools" / "job_grid.py").read_text())
+    env = {**_stub_make(tmp_path), "CENSUS_CALLS": str(tmp_path / "calls-blind")}
+    out = tmp_path / "blind"
+    got = subprocess.run(
+        ["bash", str(planted), "--window-minutes", "70", "--engine-outage", "tier-a",
+         "--grid-at", CLEAR_AT, str(out)],
+        capture_output=True, text=True, cwd=tmp_path, env=env)
+    assert got.returncode == 95, got.stdout + got.stderr
+    text = (out / "receipt.txt").read_text()
+    assert "unreadable grid" in text, text
+    assert "GATE " not in text
+
+
+@pytest.mark.parametrize("args,why", [
+    (["--engine-outage", "tier-a"], "an outage with no ceiling cannot be checked"),
+    (["--window-minutes"], "the flag's own value is missing"),
+    (["--window-minutes", "70", "--force-window"], "a force with no reason"),
+    (["--window-minutes", "70", "--grid-at"], "a stamp flag with no stamp"),
+    (["--windowminutes", "70"], "a typo must not be read as the output directory"),
+])
+def test_THE_ARGUMENTS_ARE_REFUSED_BEFORE_ANY_DIRECTORY_IS_MADE(tmp_path, args, why):
+    out = tmp_path / "never"
+    got = subprocess.run(["bash", str(SCRIPT), *args, str(out)],
+                         capture_output=True, text=True, cwd=tmp_path)
+    assert got.returncode == 2, (why, got.stdout, got.stderr)
+    assert not out.exists(), why

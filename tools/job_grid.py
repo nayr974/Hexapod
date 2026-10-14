@@ -1,0 +1,629 @@
+#!/usr/bin/env python3
+"""THE BRAIN'S JOB GRID, READ BEFORE A RECEIPT TAKES AN ENGINE OUTAGE (task 180).
+
+A four-gate receipt on gx10-1 stops Tier A for about 58 minutes. The brain's
+scheduler fires model calls on a published grid, and until this file existed the
+receipt consulted NOTHING: twice on 2026-10-14 a fill was nearly killed by the
+box's own receipt (the 13:17Z summary finished 94 s before the engine stopped,
+by luck; at 18:26Z gx10-1 deferred 176's receipt by hand to clear the 19:17Z
+fire; gates176b was placed by hand the same evening to clear 22:17Z). An
+operator noticing three times in one day is not a mechanism.
+
+This is not `tools/record_check.py`, whose value is being dull and fast inside
+`make lint`. This runs once, before an outage, and REFUSES.
+
+**THE BRIEF SAID "PARSES `jobs.yaml`'S CRON LINES" AND `jobs.yaml` IS NOT THE
+GRID.** Its own header says so (`jobs.yaml:22-28`): "Not every job is here ...
+`briefing_fetch` is added the same way, next to the integration it consults."
+The file declares TWO jobs; the briefing -- the very job the brief was written
+for -- is registered at runtime by `integrations/supervisor.py:296` with
+`cron=briefing_module.FETCH_CRON`, and the nightly's cron is COMPUTED at
+`scheduler/nightly.py:316` from its configured window. A helper that read only
+`jobs.yaml` would have printed a confident CLEAR through every briefing fire
+in the record: the blind-instrument fault, arriving as the subject's absence.
+
+So the grid here has two halves, and the split is deliberate:
+
+* what `jobs.yaml` DECLARES is PARSED from the file (the timezone, the 04:00
+  boundary's cron, the two wall caps). A value this tool could read and did not
+  is a value that can drift.
+* what the brain registers at RUNTIME is a DECLARED TABLE below, each entry
+  naming the module and constant it mirrors -- and
+  `tests/test_job_grid.py::test_the_runtime_table_matches_the_brain` imports
+  those constants and asserts equality, while
+  `test_every_cron_bearing_spec_in_the_brain_is_accounted_for` asserts the
+  table covers every `JobSpec` in the tree that carries a cron. A new cron job
+  in the brain REDS the suite until somebody decides whether it can call a
+  model. That is the pin pattern this repo already uses for `row_keys` and
+  `HEALTH_WRITES`; it is the only shape that cannot go quietly stale, because
+  the alternative -- importing `brain` from here -- is unavailable: this runs
+  before the gates, under the system interpreter, with no `uv run` in the live
+  tree (which is itself a small publish, CLAUDE.md).
+
+**STDLIB ONLY, INCLUDING THE YAML.** `yaml` is not in the standard library and
+this file must run under `/usr/bin/python3`, so `_read_jobs_yaml` is a STRICT
+reader of the exact shape `jobs.yaml` has: a top-level `key: value`, a `jobs:`
+list of `- key: value` items with indented continuations, `# comments`, and
+flow lists `[a, b]`. It accepts nothing else. Every line it cannot classify
+raises `UnreadableGrid`, which is a REFUSAL and never a clear -- a parser that
+silently skips what it does not understand would read a moved cron as no cron
+at all, which is the convincing zero this repo has paid for a dozen times.
+
+EXIT CODES: 0 CLEAR, 95 REFUSED, 2 usage.
+
+**95 AND NOT THE BRIEF'S 97.** 97 is TAKEN: `tools/four_gates.sh:256` documents
+it as a census VOID and three call sites emit it. Two different conditions
+sharing one code would make a grid refusal indistinguishable from a void in
+exactly the place a reader goes looking (a VOID says the measurement cannot be
+read; a REFUSAL says the measurement must not be taken yet). 96 is the caller's
+stale-pin refusal. 95 is free.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+#: `brain/src/brain/scheduler/jobs.yaml`, relative to the repo root this file
+#: derives from its own location (never typed: the two boxes spell `~/Repos`
+#: differently, and `check_live.py:25` had therefore never run on gx10-1).
+JOBS_YAML = Path("brain/src/brain/scheduler/jobs.yaml")
+
+#: The margin past the receipt's ceiling, in minutes. **IT IS NOT A ROUND
+#: NUMBER FOR TIDINESS: Tier A takes MINUTES TO LOAD.** A fire landing just
+#: after the ceiling meets an engine that is up as a container and still
+#: loading 98.57 GiB of weights (about nine minutes on the record,
+#: CLAUDE.md's restart-policy entry), and a model call into a loading engine
+#: is `TierUnavailable`, which is the outage this tool exists to prevent
+#: arriving one minute later. 15 minutes covers the load with room.
+DEFAULT_MARGIN_MIN = 15.0
+
+#: How far ahead a fire is searched for. Every cron in the grid today fires at
+#: least daily, so 8 days is slack; a cron that finds nothing inside it (a
+#: `29 2 * * *` leap-day line) is a REFUSAL naming the search bound, never a
+#: clear -- the same direction as every other failure here.
+SEARCH_DAYS = 8
+
+
+class UnreadableGrid(Exception):
+    """The grid could not be read. A refusal, never a clear."""
+
+
+# ------------------------------------------------------------------ the table
+
+
+@dataclass(frozen=True)
+class GridJob:
+    """One scheduled job, and whether its fire can reach a model."""
+
+    name: str
+    cron: str
+    #: Seconds after the fire during which a model call can still be in
+    #: flight. For a job that triggers another, it is BOTH wall caps: the
+    #: scheduler fires the trigger on the first job's success
+    #: (`scheduler.py:381`), so the model call lands at the end of the chain.
+    span_s: float
+    model: bool
+    #: Where the cron comes from, printed so a reader can check it.
+    source: str
+    why: str
+
+
+#: The briefing fetch's cron and caps (`integrations/briefing.py:117`,
+#: `FETCH_WALL_CAP_S`, `SUMMARIZE_WALL_CAP_S`). Task 175 moved
+#: `FETCH_WALL_CAP_S` from 120 to 300 for reddit's one-request-a-minute-a-host
+#: limiter, which is why the span below is 480 s and not 300.
+BRIEFING_CRON = "17 */3 * * *"
+BRIEFING_FETCH_CAP_S = 300.0
+BRIEFING_SUMMARIZE_CAP_S = 180.0
+
+#: The nightly window (`mind/nightly.py:96-97`) and its cap margin
+#: (`scheduler/nightly.py:76`). The cron is `cron_at(start)`.
+NIGHTLY_WINDOW = ("01:45", "04:45")
+NIGHTLY_CAP_MARGIN_S = 600.0
+
+#: `mind_loop/loop.py:154` and `mind_loop/briefing_music.py:78`. Both are
+#: EXCLUDED, with their reasons, because an excluded job that is not written
+#: down is indistinguishable from a job nobody thought about.
+TASTE_CRON = "*/15 6-22 * * *"
+SCROBBLE_CRON = "*/10 6-23 * * *"
+
+
+def runtime_jobs() -> tuple[GridJob, ...]:
+    """The jobs the brain registers in code, not in `jobs.yaml`."""
+    start, end = NIGHTLY_WINDOW
+    return (
+        GridJob(
+            name="briefing_fetch",
+            cron=BRIEFING_CRON,
+            span_s=BRIEFING_FETCH_CAP_S + BRIEFING_SUMMARIZE_CAP_S,
+            model=True,
+            source="integrations/briefing.py FETCH_CRON, registered at "
+            "integrations/supervisor.py's briefing_fetch",
+            why="the fetch is network and the SUMMARY is the model call, armed "
+            "by the fetch's success as a trigger, so the span is both caps",
+        ),
+        GridJob(
+            name="nightly_window",
+            cron=_cron_at(start),
+            span_s=_window_span_s(start, end) + NIGHTLY_CAP_MARGIN_S,
+            model=True,
+            source="scheduler/nightly.py window_spec, cron_at(window start)",
+            why="the faculties' model calls run the whole window",
+        ),
+        GridJob(
+            name="mind_taste",
+            cron=TASTE_CRON,
+            span_s=120.0,
+            model=False,
+            source="mind_loop/loop.py TASTE_CRON",
+            why="tick_taste calls taste.tick with NO classifier (loop.py:474, "
+            "and `classify=None` is taste.py:551's dry run), so no model call "
+            "exists on this path today; it becomes a model job the day a "
+            "classifier is wired, which is what this row is for",
+        ),
+        GridJob(
+            name="mind_music_scrobble",
+            cron=SCROBBLE_CRON,
+            span_s=45.0,
+            model=False,
+            source="mind_loop/briefing_music.py SCROBBLE_CRON",
+            why="a Roon HTTP read and store writes; no model",
+        ),
+    )
+
+
+# ------------------------------------------------------------- jobs.yaml
+
+
+def _strip_comment(line: str) -> str:
+    """Drop a trailing `#` comment. The file quotes every value that holds
+    one, so a `#` outside quotes starts a comment -- asserted by the reader
+    below refusing any line it cannot classify after this runs."""
+    out: list[str] = []
+    quote = ""
+    for ch in line:
+        if quote:
+            out.append(ch)
+            if ch == quote:
+                quote = ""
+            continue
+        if ch in "\"'":
+            quote = ch
+            out.append(ch)
+            continue
+        if ch == "#":
+            break
+        out.append(ch)
+    return "".join(out).rstrip()
+
+
+def _scalar(raw: str) -> object:
+    """A YAML scalar in the subset this file uses: a quoted string, a flow
+    list, an int, a float, or a bare word."""
+    text = raw.strip()
+    if text.startswith("[") and text.endswith("]"):
+        inner = text[1:-1].strip()
+        if not inner:
+            return []
+        return [str(_scalar(part)) for part in inner.split(",")]
+    if len(text) >= 2 and text[0] == text[-1] and text[0] in "\"'":
+        return text[1:-1]
+    for cast in (int, float):
+        try:
+            return cast(text)
+        except ValueError:
+            pass
+    return text
+
+
+def read_jobs_yaml(path: Path) -> dict:
+    """`jobs.yaml`'s shape, strictly. Anything else is `UnreadableGrid`."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise UnreadableGrid(f"cannot read {path}: {exc}") from exc
+    top: dict[str, object] = {}
+    jobs: list[dict[str, object]] = []
+    in_jobs = False
+    for lineno, raw in enumerate(text.splitlines(), start=1):
+        line = _strip_comment(raw)
+        if not line.strip():
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        body = line.strip()
+        if indent == 0:
+            if body == "jobs:":
+                in_jobs = True
+                continue
+            if ":" not in body:
+                raise UnreadableGrid(f"{path}:{lineno}: not a `key: value`: {body!r}")
+            in_jobs = False
+            key, _, value = body.partition(":")
+            top[key.strip()] = _scalar(value)
+            continue
+        if not in_jobs:
+            raise UnreadableGrid(
+                f"{path}:{lineno}: indented line outside the jobs list: {body!r}"
+            )
+        if body.startswith("- "):
+            item = body[2:].strip()
+            if ":" not in item:
+                raise UnreadableGrid(f"{path}:{lineno}: list item is not a mapping")
+            key, _, value = item.partition(":")
+            jobs.append({key.strip(): _scalar(value)})
+            continue
+        if not jobs:
+            raise UnreadableGrid(f"{path}:{lineno}: a job key before any `- ` item")
+        if ":" not in body:
+            raise UnreadableGrid(f"{path}:{lineno}: not a `key: value`: {body!r}")
+        key, _, value = body.partition(":")
+        if not value.strip():
+            raise UnreadableGrid(
+                f"{path}:{lineno}: nested or block value for {key.strip()!r}; "
+                "this reader takes scalars and flow lists only"
+            )
+        jobs[-1][key.strip()] = _scalar(value)
+    if "timezone" not in top:
+        raise UnreadableGrid(f"{path}: no `timezone:`")
+    if not jobs:
+        raise UnreadableGrid(f"{path}: no jobs")
+    top["jobs"] = jobs
+    return top
+
+
+def declared_jobs(grid: dict) -> tuple[GridJob, ...]:
+    """The `jobs.yaml` half of the grid, with its triggers folded in.
+
+    `boundary_0400 triggers: [prefix_rewarm]` and the re-warm is "one Tier A
+    /tokenize plus one 8-token generation" (`jobs.yaml:66`), so the 04:00
+    boundary IS a model fire even though its own handler is two store writes.
+    A reader of the handler alone would have cleared it.
+    """
+    by_name = {str(j.get("name")): j for j in grid["jobs"]}
+    out: list[GridJob] = []
+    for name, job in by_name.items():
+        cron = job.get("cron")
+        if cron is None:
+            continue  # triggered or armed; it has no window of its own
+        span = float(job.get("wall_cap_s", 1800.0))
+        model = False
+        why = "two store writes on a local sqlite file; no model"
+        triggered = [str(t) for t in (job.get("triggers") or [])]
+        for trigger in triggered:
+            dep = by_name.get(trigger)
+            if dep is None:
+                raise UnreadableGrid(
+                    f"{JOBS_YAML}: {name} triggers {trigger!r}, which the file "
+                    "does not declare"
+                )
+            span += float(dep.get("wall_cap_s", 1800.0))
+        if triggered:
+            model = True
+            why = (
+                "its own handler makes no model call; it TRIGGERS "
+                + ", ".join(triggered)
+                + ", and prefix_rewarm is one Tier A /tokenize plus an "
+                "8-token generation, so the span is both caps"
+            )
+        out.append(
+            GridJob(
+                name=str(name),
+                cron=str(cron),
+                span_s=span,
+                model=model,
+                source=f"{JOBS_YAML} (parsed)",
+                why=why,
+            )
+        )
+    return tuple(out)
+
+
+# ------------------------------------------------------------------- cron
+
+
+def _cron_at(hhmm: str) -> str:
+    """`"01:45"` -> `"45 1 * * *"`. `mind/nightly.py:325`'s own body."""
+    hour, _, minute = hhmm.partition(":")
+    return f"{int(minute or 0)} {int(hour)} * * *"
+
+
+def _window_span_s(start: str, end: str) -> float:
+    def mins(hhmm: str) -> int:
+        h, _, m = hhmm.partition(":")
+        return int(h) * 60 + int(m or 0)
+
+    span = mins(end) - mins(start)
+    if span <= 0:
+        span += 24 * 60
+    return float(span * 60)
+
+
+_FIELD_BOUNDS = ((0, 59), (0, 23), (1, 31), (1, 12), (0, 6))
+
+
+def _field(spec: str, lo: int, hi: int, where: str) -> frozenset[int]:
+    """One cron field, strictly. No names, no `?`, no `L`, no `#`."""
+    allowed: set[int] = set()
+    for element in spec.split(","):
+        part = element.strip()
+        if not part:
+            raise UnreadableGrid(f"{where}: empty element in {spec!r}")
+        step = 1
+        if "/" in part:
+            head, _, raw_step = part.partition("/")
+            part = head
+            if not raw_step.isdigit() or int(raw_step) < 1:
+                raise UnreadableGrid(f"{where}: bad step in {spec!r}")
+            step = int(raw_step)
+        if part == "*":
+            first, last = lo, hi
+        elif "-" in part.lstrip("-"):
+            a, _, b = part.partition("-")
+            if not (a.isdigit() and b.isdigit()):
+                raise UnreadableGrid(f"{where}: bad range in {spec!r}")
+            first, last = int(a), int(b)
+        elif part.isdigit():
+            first = last = int(part)
+        else:
+            raise UnreadableGrid(f"{where}: cannot read {part!r} in {spec!r}")
+        if first > last or first < lo or last > hi:
+            raise UnreadableGrid(
+                f"{where}: {part!r} is outside [{lo},{hi}] in {spec!r}"
+            )
+        allowed.update(range(first, last + 1, step))
+    if not allowed:
+        raise UnreadableGrid(f"{where}: {spec!r} matches nothing")
+    return frozenset(allowed)
+
+
+@dataclass(frozen=True)
+class Cron:
+    minute: frozenset[int]
+    hour: frozenset[int]
+    dom: frozenset[int]
+    month: frozenset[int]
+    dow: frozenset[int]
+    dom_restricted: bool
+    dow_restricted: bool
+
+    def matches(self, when: dt.datetime) -> bool:
+        if when.minute not in self.minute or when.hour not in self.hour:
+            return False
+        if when.month not in self.month:
+            return False
+        #: Standard cron: with BOTH day fields restricted a fire needs EITHER,
+        #: not both. Nothing in this grid restricts them, and a reader who
+        #: assumed `and` would be wrong about the first job that does.
+        dom_ok = when.day in self.dom
+        dow_ok = (when.weekday() + 1) % 7 in self.dow
+        if self.dom_restricted and self.dow_restricted:
+            return dom_ok or dow_ok
+        return dom_ok and dow_ok
+
+
+def parse_cron(line: str, *, where: str = "cron") -> Cron:
+    fields = line.split()
+    if len(fields) != 5:
+        raise UnreadableGrid(
+            f"{where}: {line!r} has {len(fields)} field(s), not 5 "
+            "(this reader takes no seconds field and no macros)"
+        )
+    minute, hour, dom, month, dow = (
+        _field(spec, lo, hi, where)
+        for spec, (lo, hi) in zip(fields, _FIELD_BOUNDS, strict=True)
+    )
+    return Cron(
+        minute=minute,
+        hour=hour,
+        dom=dom,
+        month=month,
+        dow=dow,
+        dom_restricted=fields[2] != "*",
+        dow_restricted=fields[4] != "*",
+    )
+
+
+def next_fire(cron: Cron, after: dt.datetime, zone: ZoneInfo, *, where: str) -> dt.datetime:
+    """The first fire STRICTLY after `after`, as an aware UTC datetime.
+
+    The walk is in the scheduler's own zone, one minute at a time, because
+    that is where a cron line means what it says: `17 */3` is 17 past every
+    third hour IN THE ROOM, which is 7 hours from UTC today and was 8 before
+    2026-03-08. A `date -u` walk would have put every fire an hour out for
+    part of the year, which is CLAUDE.md's jobs.yaml-zone entry verbatim.
+
+    A wall-clock minute that DOES NOT EXIST (a spring-forward gap) is skipped:
+    `astimezone` would silently invent a real instant for it. Vancouver has no
+    such gap after 2026-03-08 (British Columbia's permanent DST, tzdata 2026c),
+    so the branch is exercised only by a pre-2026-03-08 date in the tests --
+    which is why the test drives it there rather than trusting it.
+    """
+    local = after.astimezone(zone).replace(second=0, microsecond=0)
+    for _ in range(SEARCH_DAYS * 24 * 60 + 1):
+        local += dt.timedelta(minutes=1)
+        naive = local.replace(tzinfo=None)
+        candidate = naive.replace(tzinfo=zone)
+        #: **THE ROUND TRIP GOES THROUGH UTC, AND THE FIRST VERSION DID NOT.**
+        #: `aware.astimezone(same_zone)` RETURNS SELF, so `candidate.astimezone(zone)`
+        #: compared a value with itself and the branch could never be taken -- a check
+        #: that cannot fail, in the file whose whole subject is checks that cannot
+        #: fail. Found by `test_A_WALL_MINUTE_THAT_DOES_NOT_EXIST_IS_SKIPPED`, which
+        #: drove a `30 2 * * *` at the 2026-03-08 gap and got a fire at an hour the
+        #: scheduler never fires at (10:30Z, the nonexistent 02:30 resolved as PST).
+        if candidate.astimezone(dt.UTC).astimezone(zone).replace(tzinfo=None) != naive:
+            continue  # the wall clock skipped this minute
+        if cron.matches(naive):
+            return candidate.astimezone(dt.UTC)
+    raise UnreadableGrid(
+        f"{where}: no fire within {SEARCH_DAYS} days of "
+        f"{after.astimezone(dt.UTC).strftime('%FT%TZ')}"
+    )
+
+
+# --------------------------------------------------------------- the verdict
+
+
+def _iso(when: dt.datetime) -> str:
+    return when.astimezone(dt.UTC).strftime("%FT%TZ")
+
+
+@dataclass(frozen=True)
+class Fire:
+    job: GridJob
+    at: dt.datetime
+    until: dt.datetime
+
+
+def model_fires(
+    jobs: tuple[GridJob, ...], *, after: dt.datetime, zone: ZoneInfo
+) -> list[Fire]:
+    """Every model-calling job's next fire and the end of its model span."""
+    out: list[Fire] = []
+    for job in jobs:
+        if not job.model:
+            continue
+        at = next_fire(parse_cron(job.cron, where=job.name), after, zone, where=job.name)
+        out.append(Fire(job=job, at=at, until=at + dt.timedelta(seconds=job.span_s)))
+    return sorted(out, key=lambda f: f.at)
+
+
+def earliest_clean_start(
+    jobs: tuple[GridJob, ...],
+    *,
+    now: dt.datetime,
+    zone: ZoneInfo,
+    window_s: float,
+) -> dt.datetime | None:
+    """The first instant from which the whole window clears every fire."""
+    candidate = now
+    for _ in range(64):
+        fires = model_fires(jobs, after=candidate - dt.timedelta(minutes=1), zone=zone)
+        close = candidate + dt.timedelta(seconds=window_s)
+        clash = [f for f in fires if f.at < close and f.until > candidate]
+        if not clash:
+            return candidate
+        candidate = max(f.until for f in clash)
+    return None
+
+
+def report(
+    *,
+    repo: Path,
+    now: dt.datetime,
+    ceiling_min: float,
+    margin_min: float,
+) -> tuple[int, list[str]]:
+    """The grid read, as the lines the receipt's header carries, and an exit."""
+    lines: list[str] = []
+    grid = read_jobs_yaml(repo / JOBS_YAML)
+    zone_name = str(grid["timezone"])
+    try:
+        zone = ZoneInfo(zone_name)
+    except Exception as exc:  # noqa: BLE001 -- any zone failure is a refusal
+        raise UnreadableGrid(f"unknown timezone {zone_name!r}: {exc}") from exc
+    jobs = declared_jobs(grid) + runtime_jobs()
+    #: EVERY cron is parsed before any verdict, so an unreadable line in a job
+    #: this window does not touch is still a refusal. A parser run only on the
+    #: jobs that matter is a parser that reports CLEAR on a grid it could not
+    #: read.
+    for job in jobs:
+        parse_cron(job.cron, where=f"{job.name} ({job.source})")
+    offset = now.astimezone(zone).utcoffset() or dt.timedelta(0)
+    hours = offset.total_seconds() / 3600.0
+    modelling = [j for j in jobs if j.model]
+    lines.append(
+        f"grid: {zone_name} (UTC{hours:+.2f} at {_iso(now)}), "
+        f"{len(jobs)} cron job(s), {len(modelling)} that can call a model"
+    )
+    for job in sorted(jobs, key=lambda j: j.name):
+        mark = "MODEL" if job.model else "no model"
+        lines.append(
+            f"grid:   {job.name} {job.cron!r} span {job.span_s:.0f}s [{mark}] "
+            f"-- {job.source}: {job.why}"
+        )
+    window_s = (ceiling_min + margin_min) * 60.0
+    close = now + dt.timedelta(seconds=window_s)
+    lines.append(
+        f"grid: receipt window {_iso(now)} -> {_iso(close)} "
+        f"(ceiling {ceiling_min:g} min + margin {margin_min:g} min)"
+    )
+    fires = model_fires(jobs, after=now - dt.timedelta(minutes=1), zone=zone)
+    for fire in fires:
+        inside = fire.at < close and fire.until > now
+        lines.append(
+            f"grid: next model fire {fire.job.name} at {_iso(fire.at)}, "
+            f"model call in flight to {_iso(fire.until)} "
+            f"({'INSIDE' if inside else 'outside'} the window)"
+        )
+    clash = [f for f in fires if f.at < close and f.until > now]
+    if not clash:
+        lines.append("grid: CLEAR")
+        return 0, lines
+    clean = earliest_clean_start(jobs, now=now, zone=zone, window_s=window_s)
+    where = _iso(clean) if clean is not None else "none within 64 fires"
+    first = clash[0]
+    lines.append(
+        f"grid: REFUSED -- {first.job.name} fires at {_iso(first.at)} and its "
+        f"model call can be in flight to {_iso(first.until)}, inside this "
+        f"receipt's window; earliest clean start {where}"
+    )
+    return 95, lines
+
+
+def main(argv: list[str] | None = None) -> int:
+    here = Path(__file__).resolve().parent
+    ap = argparse.ArgumentParser(
+        prog="job_grid.py",
+        description="read the brain's job grid and refuse a receipt that "
+        "would start inside a scheduled model call's window",
+    )
+    #: REQUIRED, WITH NO DEFAULT. A ceiling this tool invented would be a
+    #: window nobody chose, and a receipt with a longer ceiling must wait
+    #: longer: brief 180 step 3. `BRAIN_VOICE_SECOND_PASS_URL`'s dead-host
+    #: default is the rule's other end (CLAUDE.md, 147 B.2).
+    ap.add_argument("--window-minutes", type=float, required=True,
+                    help="the receipt's own ceiling, in minutes")
+    ap.add_argument("--margin-minutes", type=float, default=DEFAULT_MARGIN_MIN,
+                    help=f"margin past the ceiling (default {DEFAULT_MARGIN_MIN:g}, "
+                         "which covers Tier A's load)")
+    ap.add_argument("--at", default=None,
+                    help="read the grid as of this UTC stamp (tests and dry runs)")
+    ap.add_argument("--repo", default=str(here.parent),
+                    help="repo root (default: the one holding this file)")
+    args = ap.parse_args(argv)
+    if args.window_minutes <= 0:
+        print("job_grid: --window-minutes must be positive", file=sys.stderr)
+        return 2
+    if args.at:
+        try:
+            now = dt.datetime.fromisoformat(args.at.replace("Z", "+00:00"))
+        except ValueError:
+            print(f"job_grid: --at {args.at!r} is not an ISO stamp", file=sys.stderr)
+            return 2
+        if now.tzinfo is None:
+            now = now.replace(tzinfo=dt.UTC)
+    else:
+        now = dt.datetime.now(dt.UTC)
+    try:
+        rc, lines = report(
+            repo=Path(args.repo),
+            now=now,
+            ceiling_min=args.window_minutes,
+            margin_min=args.margin_minutes,
+        )
+    except UnreadableGrid as exc:
+        #: AN UNREADABLE GRID IS A REFUSAL AND NEVER A CLEAR (brief 180 step 2).
+        print(f"grid: REFUSED -- unreadable grid: {exc}")
+        return 95
+    for line in lines:
+        print(line)
+    return rc
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
