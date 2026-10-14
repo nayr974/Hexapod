@@ -52,6 +52,67 @@ worktree instruction was protecting.
 | the size of it | binned on the RAW `key`, **588 of 1,314** rows record a down-migration as reaching or keeping the top rung (`tr: -> id:` 336, `id: -> id:` 252) |
 | the cost already paid | the planning session relayed "re-minted as an anonymous stranger every ~4 minutes" into a ruling on 2026-10-13 partly because the rows read backwards |
 
+### 2a. gx10-1's corroborating census, and THE TRAP CATCHING ITS OWN MEASURER
+
+**This is the best single argument for the task and it is not either of our
+prose.** Measuring the fault's size on its own box, gx10-1 grouped
+`COALESCE(retired_from, key)` against `was_key`, labelled the columns in the
+obvious direction, and got "anon -> tr 473, tr -> anon 431" — then read
+`_RUNGS` and found the labels backwards. **In the row as written
+`retired_from` holds the NEW spelling and `key`/`was_key` the OLD**, so the
+census was reading new->old and was one message from publishing every
+direction inverted, *in a conversation about inverted directions*.
+
+That is why the repair is at the WRITER and not in a documented
+reconstruction. The reconstruction is correct, and it is still the thing a
+careful reader who already knows about the fault gets backwards.
+
+Read the right way round — true FROM is `was_key`, true TO is
+`COALESCE(retired_from, key)` — over 1,326 rows
+(2026-09-28T04:41:29Z → 2026-10-14T02:49:58Z):
+
+| | pair | n |
+|---|---|---|
+| **UP** | `tr`(0) -> `anon`(1) | 473 |
+| **DOWN** | `anon`(1) -> `tr`(0) | 431 |
+| **DOWN** | `id`(2) -> `anon`(1) | 253 |
+| LATERAL | `anon` -> `anon` | 169 |
+| | | **1,326**, DOWN **684** |
+
+### 2b. Three figures in circulation, reconciled as reads of a GROWING table — PROVEN, not asserted
+
+Three DOWN totals now exist in the record and two of them look like a
+contradiction. They are not, and the method that settles it is the reusable
+part: **bound the present census at the PAST n and require the past cells
+back.**
+
+| bound n | `tr->anon` | `anon->tr` | `id->anon` | `anon->anon` | UP | DOWN | LAT | as of |
+|---|---|---|---|---|---|---|---|---|
+| 1,311 | 466 | 429 | 252 | 164 | 466 | **681** | 164 | 2026-10-13T05:27:53 |
+| 1,314 | 468 | 430 | 252 | 164 | 468 | **682** | 164 | 2026-10-13T06:06:33 |
+| 1,326 | 473 | 431 | 253 | 169 | 473 | **684** | 169 | 2026-10-14T02:49:58 |
+
+gx10-1 took those bounds; **I re-derived every cell on this box before using
+them**, because a plausible corroboration from a reader who has been right all
+afternoon is still a claim:
+
+* all three rows **sum to their own bound** (1,311 / 1,314 / 1,326);
+* every column is **monotonically non-decreasing** — 466/468/473,
+  429/430/431, 252/252/253, 164/164/169;
+* **CLAUDE.md's `anon->tr 429, id->anon 252, DOWN 681 of 1,311` lands exactly
+  at n=1,311**;
+* **`people.py`'s docstring table `468/430/252/164, DOWN 682 of 1,314 (51.9%)`
+  lands exactly at n=1,314, every cell**, and 682/1314 = 51.903%.
+
+**Three independent measurements of one quantity would not reproduce cell for
+cell at their own bounds; reads of a growing table must.** That is the
+discriminator between "a figure went stale" and "two instruments disagree",
+and this repo has spent days reading the first as the second.
+
+**So the docstring's table stays byte-for-byte.** It is the only dated record
+of what this table looked like before the repair, and editing it to say 684
+would destroy that to satisfy a present assertion.
+
 **AND ONE CITATION IN THE BRIEF IS WRONG, which matters because the next
 reader will go to it.** The brief says "`was_key` is written at
 `people.py:606`". That line is `_resolution_evidence`'s `"was_key": old_key`,
@@ -82,6 +143,17 @@ pair the ladder cannot order says `unknown` instead. It is unreachable today
 (`entity_key` mints only the three prefixes), which is exactly where a wrong
 value waits through a green gate, so it is **declared and driven** rather than
 merely defended.
+
+**AND IT HAS A DENOMINATOR, which turns the design call into a trade: 0 of
+1,326.** gx10-1 checked its whole history of `person.key_migrated` and **every
+pair has both sides rung-prefixed** — the populations are `anon`/`tr`/`id`
+only, and not one row on either side carries a key `key_rung` would score -1.
+So the divergence below between the ROW's `unknown` and the COUNTERS' -1
+arithmetic **cannot fire on any observed event**, which is what makes "do not
+move a live alarm's numbers inside a commit about legibility" the clearly
+right trade rather than a preference. If a rung-less key ever appears it
+arrives as a `direction: unknown` row with **no counter movement** — a
+legible disagreement rather than a silent one.
 
 **ONE INSTRUMENT, TWO SPELLINGS — said out loud.** The row's `direction` and
 `key_migrated_up`/`_down`/`_lateral` read the same two `key_rung` values, so
@@ -206,6 +278,64 @@ The four-gate receipt and its skip set are recorded in § 6 below.
   and moving any reader onto it is a separate change with its own gate.
 * **The counters' -1 arithmetic is untouched**, for the reason in § 3.
 
-## 6. The receipt and the hand-off
+## 6. The receipt, its skip set, and the hand-off
 
-To be completed when the receipt closes and gx10-1 publishes.
+**`gates174` — GREEN.** `sum-of-exits 0 over 5 gates: lint 0 test 0
+test-overlay 0 test-orders 0 test-clock 0`, HEAD `d62b1232`, TREE `520d3553`,
+2026-10-14T14:49:27Z → 15:45:17Z (55 min 50 s), `dirty-lines-before 0` and
+`dirty-lines-after 0`, own cgroup `…/app.slice/gates174.service` asserted by
+comparing the string against the launching shell's vte-spawn scope, a census
+before and after every one of the five gates (`foreign=0` throughout).
+
+**8,568 passed, 24 skipped, 2 deselected, 2 xfailed**, and the same 8,568 in
+each of `test-orders`' three shuffled orders.
+
+**THE DELTA RECONCILES EXACTLY, which is the denominator-first habit and not a
+formality**: `gates173b` read **8,556** on the parent tree, this reads
+**8,568**, and 8,568 − 8,556 = **12** = my **5** new tests + the **7** new
+names `MIRRORED` parametrizes over (`PERSON_MIGRATION_TO_KEY`,
+`PERSON_MIGRATION_DIRECTION`, `MIGRATION_UP/DOWN/LATERAL/UNKNOWN`,
+`MIGRATION_DIRECTIONS`). **`2 xfailed` is unchanged across both receipts**, so
+nothing of mine flipped a strict xfail in either direction — which a green
+alone would not have told anybody.
+
+**NVRM, with its denominator beside it**, because a structural zero reads like
+a quiet box: `nvrm-in-window 0`, and `in-window kernel-lines 2` against
+`1,559 since boot by the SAME --since mechanism`. The bound works and the
+window really was quiet.
+
+### The skip set, NAMED BY COUNT — the brief's item, and the receipt is not a claim about it
+
+A green is scoped to what it can COLLECT, and two boxes with different skip
+sets are not running the same gate. So:
+
+| set | n | why it skips HERE, and who it belongs to |
+|---|---|---|
+| **the golden replays** | **2** | `tests/replay/test_perception_gate.py` — *"no recording at `/home/ryan/bench-archive/31/34-c3-enter-dwell-leave` … this gate runs on gx10-1, where the sequences live outside the repo (CLAUDE.md's 5 MB rule)"*, and the same for `34-c3-one-person`. **These are gx10-1's and they are the reason this task's publish is gx10-1's**: a perception change is not landed until the box holding the recordings has run them |
+| **the `live` set** | **11** | 6 read the engine's argv and skip with *"docker inspect qwen38-flash: no such object"* — **there is no Tier A container on this box at all**, so the live set is out of scope here by construction and not because a receipt stopped an engine (which is gx10-1's shape); 5 are the enrolment replay gate, which *"spends real Tier A decode; pass --live"* |
+| **cv2** | **1 file, 34 tests** | `tests/rules/test_perception_sev.py:81`'s module-level `importorskip`, which does not collect — **and it is COVERED, not lost**: the receipt's `test-overlay` gate ran those 34 under the overlay and read `34 passed in 26.54s`. That gate exists because a whole-tree green was blind to these 34 on both boxes until 2026-10-13 |
+
+**So this receipt certifies the tree against everything on this box except two
+replay cases, and those two are exactly what gx10-1 will run.** Stated as a
+count rather than left inside a `24 skipped` nobody reads.
+
+### The hand-off
+
+Handed to gx10-1 as **`d62b1232` on top of `28f8154d`**. Its half, in its own
+stated order: fetch, rebase its four commits onto `d62b1232`, `union_check`
+both directions, the golden replays from `~/bench-archive/31` **in a worktree
+on that box** (where `perception.service` does import the tree, so the hazard
+the worktree rule exists for is real there and absent here — § 1), the union
+receipt, then publish with the perception restart.
+
+**Its step line reads the first `person.key_migrated` row after the restart by
+`sorted(keys)` and the key COUNT**, never a probe for names. Two reasons, both
+earned: `json_extract` on a guessed path and a field that does not exist
+return the same `None` (the `persons.tracker` counter that read as never
+published), and **`retired_from` is present only on a redirected row**, so on
+a healthy row it is ABSENT rather than null and a `.get()` cannot tell "no
+redirect" from "not published" — the `gaze_policy.who` fault, where a 6-key
+list taken under an unkeyed policy was reported twice as "the surface carries
+no who". A sorted key list makes both visible for free, including whether
+`to_key` and `direction` landed at `$.to_key`/`$.direction` or one level down,
+which is what the flattening test pins.
