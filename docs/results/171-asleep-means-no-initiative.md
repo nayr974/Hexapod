@@ -440,3 +440,50 @@ Not yet published: the publishing restart is gx10-1's. Its step line reads
 sleep), the first `social.submit` row's new `rest_factor`, and -- the one
 reading that settles section 1 -- whether any `rest_asleep_refusal` row
 appears after his next sleep request.
+
+## 11. The receipt, and the landing
+
+`gates171b`, the UNION receipt (gx10-2, transient `--user` unit, absolute
+path and `WorkingDirectory=/home/ryan/repos/Hexapod`, its first log line read
+before it was called started): tree `13264c05`, HEAD `e8a7e280`, from
+2026-10-14T09:42:32Z to 10:38:21Z.
+
+```
+RECEIPT end 2026-10-14T10:38:21Z sum-of-exits 0 over 5 gates: lint 0 test 0 test-overlay 0 test-orders 0 test-clock 0
+```
+
+`dirty-lines-before 0`, `dirty-lines-after 0`, `anchored-FAILED 0` and
+`anchored-ERROR 0` in every gate log, `nvrm-in-window 0`, and test-clock's
+verdict read from its OWN `--check` line at all three offsets (`OK: the 5
+known artefacts and nothing else`), never from `^FAILED`, whose expected
+count in that log is five. Whole tree on that tree: 8,543 passed, 24 skipped,
+2 deselected, 1 xfailed, exit 0; predicted before the run and unchanged by
+decision 69, which added and removed no tests and only moved what existing
+ones assert. The count reconciles as 8,514 + gx10-1's 29.
+
+It is the SECOND receipt for this task. `gates171` was stopped at its own
+unit (cgroup confirmed empty, log kept as `gates171-VOID-rebase-needed`)
+because it was running on a tree that lacked gx10-1's 168 -- sixteen incoming
+code paths including `moment.py` and `app.py` -- and a receipt on a tree that
+will never be published certifies nothing. Stopping it early rather than
+letting it finish saved about 45 minutes.
+
+**Origin moved under the gates and the receipt SURVIVED by the docs-only
+union route, not by a re-run.** `a48d135f..34698af6` arrived while the gates
+ran: two paths, `CLAUDE.md` and `docs/HANDOFF-PLANNING-SESSION.md`.
+`tools/union_check.py` rc=0 over 342 tracked files under `tests/` and
+`tools/`, READ DEPENDENCIES 0; its two non-Python MENTIONS
+(`tools/four_gates.sh`, `tools/push_gate.sh`) were read by hand and are
+comment citations at eleven lines, no script reads either file. Then the
+stronger assertion, the one the route turns on: `git diff --stat 13264c05
+83c5d49a` is exactly those two docs paths, so the receipted CODE tree is
+byte-identical to the published one, and `push_gate.sh --push-docs-union`
+printed `same` for all eleven code subtrees before it pushed.
+
+LANDED: `a2633e1a`, tree `83c5d49a`, 2026-10-14T10:40:32Z, by `git
+merge-base --is-ancestor a2633e1a origin/main` after a fetch -- not the
+push's exit code, and not `%aI`. Five commits over `34698af6`: `3c8c9c75`
+task 170, `f443748f` task 171, `88d11819` the `BRIEFING_SOURCES` comment and
+results 170 section 10, `b609fe8d` the predicate's recorded alternative and
+section 9a's census finding, `a2633e1a` decision 69. The publishing restart
+is gx10-1's; section 10's step line is still owed.

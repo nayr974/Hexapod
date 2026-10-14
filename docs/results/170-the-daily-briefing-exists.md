@@ -359,4 +359,13 @@ failing, which is section 2's finding.
   registration read from `/health`, and the Self block's live sentence. The
   publishing restart is gx10-1's and the sources are Ryan's; this file gains
   the step line when both have happened.
-- The receipt: one five-gate receipt on gx10-2, announced to gx10-1.
+- The receipt is TAKEN and 170 is on origin: `gates171b`, the UNION receipt
+  over 170 and 171 together (gx10-2, tree `13264c05`, HEAD `e8a7e280`,
+  09:42:32Z to 10:38:21Z), `sum-of-exits 0 over 5 gates: lint 0 test 0
+  test-overlay 0 test-orders 0 test-clock 0`, whole tree 8,543 passed, 24
+  skipped, exit 0; landed as `a2633e1a` (tree `83c5d49a`) at 10:40:32Z by
+  `merge-base --is-ancestor` after a fetch, never the push's exit. 170's own
+  commits are `3c8c9c75` and, for the `BRIEFING_SOURCES` comment and section
+  10, `88d11819`. The full verdict, and how the receipt survived two incoming
+  docs commits by the docs-only union route rather than a re-run, is in
+  results 171 section 11.
