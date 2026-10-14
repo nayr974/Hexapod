@@ -18,7 +18,10 @@ logic (by noise or speech)."
 
 Asleep (the rest gate enforcing, depth at its resting value), the robot
 initiates nothing: no social bid, no proposer delivery, no inner-voice
-question, no ritual. The ONLY things that end sleep are (a) a new person
+question, no ritual, AND NO BID FOR ATTENTION OF ANY KIND (Ryan, 08:3xZ,
+verbatim: "it also shouldn't make bids for attention (brightening its eyes
+or moving) while asleep, sleep should supress those things"): no glance, no
+look, no gesture, no eye brightening, no emotion frame, at any rung. The ONLY things that end sleep are (a) a new person
 detected (the presence wake) and (b) the wake logic: speech, the name, or
 noise (the stir). The robot's own triggers never wake it and are refused
 while it sleeps, with a counted refusal and no sound.
@@ -67,18 +70,32 @@ while it sleeps, with a counted refusal and no sound.
    counted on `/health`, with no sound (no chirp, no filler: 169's shape)
    and no history row; today's behaviour for such a turn (passed without a
    wake, or refused by another clause) is read first and recorded.
-2. **Each robot-origin producer stops producing while asleep**, so the
+2. **One predicate for "asleep", shared by every producer.** Today three
+   readers disagree: `bid.py:316` calls it resting only at
+   `rest_factor() <= 0.0` (depth exactly 1.0, fully asleep; `rest_factor` is
+   `1 - depth`, `moment.py:824-830`), `submit.py:139-140` at any
+   `rest_factor < 1.0` (any depth), and the eyes and idle motion have their
+   own fades. So at a partial depth (dozing) the act path still glances,
+   brightens the eyes and moves, which is what he saw. The rule is one
+   named predicate (the rest gate's own state: enforcing, depth above the
+   awake value) exposed once and read by every producer: the answer path's
+   rungs 0 to 5 (`bid.answer`, `bid.initiate`), the decision performer, the
+   L4 words, the eyes' attention cue, the mood push, the emotion tap (an
+   emotion while asleep is a bid), each driven at depth 0.5 (asleep by the
+   gate, not fully deep) and asserted silent and still, with the sleep fade
+   itself (s2.3, idle motion scaled by depth) the one motion that remains.
+3. **Each robot-origin producer stops producing while asleep**, so the
    refusal is the backstop and not the mechanism: the proposer and deliver
    jobs read the rest depth before building a turn (the mind loop already
    holds the rest scalar C1 reads, `bid.py:86`); the social submit's door is
    checked for polarity by a driven test at depth 1.0 (asleep) and 0.0
    (awake); the inner voice's and ritual's builders, if they build turns at
    all (163 found none), are named in results with the line that proves it.
-3. **Sleep's own exits are untouched and tested as the positive arms**: a
+4. **Sleep's own exits are untouched and tested as the positive arms**: a
    presence enter wakes; a voice turn wakes; the name wakes; a stir
    accumulates to a wake. Each driven through the real gate with the real
    rest scalar, red if the asleep refusal of step 1 ever catches them.
-4. **"A few minutes later" is measured**: from step 0's rows, the interval
+5. **"A few minutes later" is measured**: from step 0's rows, the interval
    from his sleep request to the wake, and the producer's own cadence that
    put a turn there; results 171 carries it with the query.
 
