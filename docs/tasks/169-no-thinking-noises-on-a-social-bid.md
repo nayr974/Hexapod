@@ -34,7 +34,12 @@ whatever the latency) and a measurement he has made with his ears (10 to
 
 ## Steps
 
-1. **Measure the wait first, from the rows.** For every run with
+1. **Measure the wait first, from the rows** (SPLIT, 02:2xZ, on gx10-2's
+   objection: the store lives on gx10-1 only, there is no hexapod.db on
+   gx10-2 and a copy would put his transcripts on a second machine; gx10-2
+   WRITES the queries with the known traps built in and a non-zero control
+   each, gx10-1 RUNS them and returns counts, latencies and quantiles only,
+   no text-bearing key; the figures go in results 169 with the queries). For every run with
    `trigger = SOCIAL_TRIGGER` since 2026-10-05 (the first live initiate),
    against his own voice turns in the same hours: ack to first delta
    (`runs` state transitions, the gateway's per-call rows, `decode_pacing`),
