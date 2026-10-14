@@ -458,21 +458,33 @@ def test_the_delivery_turn_is_priority_15_on_the_voice_session(store):
     assert deliver.DIRECTIVES["comment"] in turn.system_context
 
 
-async def test_the_proposer_is_offered_only_the_read_only_tools(store):
-    """D3d: `ToolRegistry.specs(read_only=True)` is the whole of the read-only
-    surface. "No process, no prover"."""
+async def test_the_proposer_is_offered_the_SAME_tools_as_a_voice_turn(store):
+    """**TASK 177 TURNED THIS TEST AROUND, by Ryan's decision 70: "Show the
+    full list."**
+
+    It used to assert D3d's offer-side surface -- the proposer offered only
+    `specs(read_only=True)` -- and that is exactly what decision 70 ended: the
+    tool list sits at the HEAD of the chat template, so a shorter head is a
+    different prefix family, and the robot's own turns carried none of his
+    resident prefix (5.8 s against 0.8 s, results 172). "No process, no
+    prover" still holds and the registry flag is still the mechanism; it is
+    read at EXECUTION now (`ToolRegistry.execute` against
+    `ToolContext.read_only`), which is where it was always the only wall --
+    see `test_a_tool_the_turn_was_not_offered_is_refused_not_executed` and
+    task 177's arms in `tests/rules/test_tool_loop.py`.
+    """
     registry = ToolRegistry([echo_tool(True), echo_tool(False)])
     gateway = ScriptedGateway("PROPOSE: say something")
     engine = make_engine(store, gateway, tools=registry)
     await engine.submit(deliver.proposer_turn(store, now=NOW, observation="obs"))
     await engine.drain()
-    assert [t["function"]["name"] for t in gateway.requests[0].tools] == ["look"]
-    # A voice turn on the same registry still sees both.
-    await engine.submit(Turn(text="hello", session_id="reachy"))
-    await engine.drain()
-    assert sorted(t["function"]["name"] for t in gateway.requests[1].tools) == [
+    assert sorted(t["function"]["name"] for t in gateway.requests[0].tools) == [
         "look", "play_music",
     ]
+    # A voice turn on the same registry sees the same two, which is the point.
+    await engine.submit(Turn(text="hello", session_id="reachy"))
+    await engine.drain()
+    assert gateway.requests[1].tools == gateway.requests[0].tools
 
 
 async def test_end_to_end_a_proposal_is_made_delivered_and_consumed(store):

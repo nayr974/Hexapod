@@ -332,9 +332,16 @@ def test_the_read_only_surface_excludes_enrol_face():
 
 
 @asyncio
-async def test_the_proposer_turn_is_rendered_the_read_only_surface(bench):
-    """`Turn.read_only` -> `_tool_specs` -> the narrow list. The inner-voice
-    proposer is the one turn that sets it (`mind_loop/deliver.py`)."""
+async def test_the_proposer_turn_is_rendered_THE_WHOLE_LIST_since_177(bench):
+    """**`Turn.read_only` NO LONGER NARROWS THE OFFER** (task 177, Ryan's
+    decision 70: "Show the full list").
+
+    This test asserted the narrow list, which was the mechanism until the
+    offer turned out to be the prompt's HEAD: a shorter head is a different
+    prefix family, and the robot's own turns waited 5.8 s against his 0.8 s
+    (results 172). The guarantee is unchanged and is asserted one test down,
+    where it always mattered -- at execution.
+    """
     engine, _store, _feed, _gateway, _registry = bench
     engine.tools = read_only_registry()
     proposer = make_run(text="a thought", session_id="reachy-iv")
@@ -343,20 +350,35 @@ async def test_the_proposer_turn_is_rendered_the_read_only_surface(bench):
 
     offered = engine._tool_specs(proposer)
 
-    assert {s["function"]["name"] for s in offered} == {"camera_look"}
+    assert {s["function"]["name"] for s in offered} == {"camera_look", "enrol_face"}
 
 
 @asyncio
 async def test_a_tool_the_turn_was_not_offered_is_refused_not_executed(bench):
-    """**THE HARDENING.** Removing `enrol_face` from the offered list was never
-    enough: on 2026-09-12 the proposer was offered three tools, called
-    `enrol_face` anyway and the engine RAN it. A run may now only execute what
-    its own request carried, so the exclusion is a wall and not a hint."""
+    """**THE HARDENING, AND TASK 177 IS WHY ITS NAME IS NOW HALF WRONG.**
+
+    On 2026-09-12 the proposer was offered three tools, called `enrol_face`
+    anyway and the engine RAN it, overwriting the provisional name the person
+    in the room had just given the conversation. The lesson then was that a
+    filtered OFFER is a hint and not a wall; task 177 proved it by widening
+    the offer to everything, which is the state this test now runs in --
+    `enrol_face` IS in `tool_specs` here, so `_not_offered` cannot fire, and
+    the only thing between the call and the executor is
+    `ToolRegistry.execute`'s read-only wall.
+
+    The executor in `read_only_registry` RAISES if it is ever reached, so
+    "never executed" is a fact about getting here at all.
+    """
     engine, store, _feed, _gateway, _registry = bench
     engine.tools = read_only_registry()
     proposer = make_run(text="a thought", session_id="reachy-iv", run_id="rc00989e4e42e")
     proposer.turn.read_only = True
     proposer.tool_specs = engine._tool_specs(proposer)
+    #: THE PREMISE, asserted rather than assumed: this turn WAS offered the
+    #: tool it is about to be refused. Without this line the test passes
+    #: again the day something narrows the offer, for the old reason, and
+    #: stops testing the wall.
+    assert "enrol_face" in {s["function"]["name"] for s in proposer.tool_specs}
 
     class Call:
         name = "enrol_face"
@@ -364,12 +386,15 @@ async def test_a_tool_the_turn_was_not_offered_is_refused_not_executed(bench):
 
     result = await engine._execute_tool(None, proposer, Call())
 
-    # The executor above raises if it is ever reached; getting here is half the
-    # assertion. The other half is that the model is told, in words.
     assert result.error
-    assert "not available on this turn" in str(result.result)
+    assert result.refused_read_only is True
+    assert "robot started itself" in str(result.result)
+    #: AND NO `tool_not_offered` ROW, because that guard is not what refused
+    #: it: the count a census reads for this refusal is `refused_read_only`
+    #: on the `tool_loop` row, driven through the loop in
+    #: `tests/rules/test_tool_loop.py`.
     events = [r.get("json", {}).get("event") for r in store.query("ledger", limit=20)]
-    assert "tool_not_offered" in events
+    assert "tool_not_offered" not in events
 
 
 @asyncio

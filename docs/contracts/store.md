@@ -621,6 +621,21 @@ pass over `turns.text`, which is his conversation:
 alone. **Branch on KEY PRESENCE, never on `false`**: a row from before the
 2026-09-25 restart does not carry the key, and `false` is a real verdict.
 
+**`refused_read_only`, added 2026-10-14 (task 177, Ryan's decision 70).** An
+integer: how many of this turn's calls were refused because the turn was one
+the ROBOT started itself (`Turn.read_only` — the social bid, and the inner
+voice's proposer if it ever runs again) and the tool asked for changes the
+world. From this task every turn is OFFERED the whole registry, because the
+tool list sits at the head of the chat template and a shorter head put the
+robot's own turns in a different prefix family (5.8 s against 0.8 s, results
+172); the read-only guarantee moved to `ToolRegistry.execute`, and this is the
+number that makes the wall readable instead of a log line. `tools_offered`
+therefore changes MEANING at the same restart — it reads 9 on bids where it
+read 3, which is a counter changing under a fixed name and is why this entry
+dates both. **Branch on KEY PRESENCE, never on `0`**: a row from before the
+landing restart does not carry it, and `0` is a real verdict (no call was
+refused).
+
 **Two more gateway rows have no paragraph of their own and are dated here.**
 `turn_request` (task 73 Part A.2, live since 2026-09-23T11:17:22Z) is one row
 per request the turn engine sends, declared at

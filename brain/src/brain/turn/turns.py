@@ -49,14 +49,22 @@ class Turn:
     #: shape `_record_stripped_cues` and `_record_pacing` already use for
     #: per-turn facts with no column of their own (`engine.py:3800-3805`).
     text_raw: str | None = None
-    #: Task 14 Part C. The inner-voice proposer runs on the Tier A model with a
-    #: read-only tool family (`REWRITE-PLAN.md` 6.4, D3d): "the read-only tool
-    #: family is a flag on the registry, not a separate registry". This is the
-    #: turn-side half of that -- `RunEngine._tool_specs` renders
-    #: `ToolRegistry.specs(read_only=True)` for a turn that sets it, so the
-    #: proposer is offered only the tools whose `Tool.read_only` is true and
-    #: cannot be handed an actuator. Every other turn leaves it False and the
-    #: rendered list is byte-identical to the pre-slice one.
+    #: Task 14 Part C. A turn the robot started itself: the inner-voice
+    #: proposer, and since task 138 the social bid (`social/submit.py`'s
+    #: `remark_turn`). It may not change the world.
+    #:
+    #: **WHAT THIS FLAG DOES CHANGED IN TASK 177 AND THIS COMMENT WAS ONE OF
+    #: THE TWO THAT STILL DESCRIBED THE OLD MECHANISM.** It used to make
+    #: `RunEngine._tool_specs` render `ToolRegistry.specs(read_only=True)`,
+    #: so such a turn was OFFERED only the read-only tools. Ryan's decision
+    #: 70 ("Show the full list") ended that, because the offer sits at the
+    #: head of the chat template and a shorter head is a different prefix
+    #: family: the bid carried none of his resident prefix and waited 5.8 s
+    #: against his 0.8 s (results 172). The flag now travels to
+    #: `ToolContext.read_only` and `ToolRegistry.execute` refuses a tool
+    #: whose own `read_only` is false -- the same guarantee, enforced where
+    #: it is actually a wall rather than where it was a hint. Every other
+    #: turn leaves it False.
     read_only: bool = False
     #: Task 20 Part B.5. On a delivering turn, the proposer run whose proposal
     #: this turn speaks. It lands on the assistant row (migration 0010) and is
@@ -305,6 +313,10 @@ class Run:
     #: `tool_loop` ledger row, so "the model asked and the wire cut it" is a
     #: thing a query can find.
     tool_truncated: int = 0
+    #: TASK 177. Calls refused because this turn was one the robot started
+    #: itself and the tool changes the world. On the `tool_loop` row, so the
+    #: wall is a number a census can read and not only a log line.
+    tool_refused_read_only: int = 0
     #: TASK 73 PART A.1, FIELD 1. Every `ToolCallDelta` this turn's requests
     #: produced, counted where `_consume` first sees one -- BEFORE the
     #: `if run.tool_specs:` that decides whether it is executed or thrown

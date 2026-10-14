@@ -78,6 +78,25 @@ DEFAULT_FAMILY = "core"
 #: from `registry.py:62-63`.
 UNKNOWN_TOOL = "unknown tool: {name}"
 
+#: **THE WALL ON A TURN THE ROBOT STARTED ITSELF** (task 177, Ryan's decision
+#: 70: "Show the full list"). From this task every turn is OFFERED every tool,
+#: because the tool list sits at the HEAD of the chat template and a bid
+#: rendered with a different head is a different prefix family -- it carried
+#: none of his resident prefix and waited 5.8 s against his 0.8 s (results
+#: 172). So the read-only guarantee moves from the OFFER to EXECUTION, where
+#: it was always the only wall that counted: on 2026-09-12 the inner voice's
+#: proposer was offered three tools, called `enrol_face` anyway, and the
+#: engine RAN it, overwriting the provisional name the person in the room had
+#: just given the conversation (`engine._not_offered`'s own docstring).
+#:
+#: Written as a sentence the model can act on, because the loop continues and
+#: it answers without the tool.
+NOT_ON_OWN_TURN = (
+    "`{name}` is not available on a turn the robot started itself. Nothing "
+    "was done. Think, look and search; anything that changes the world waits "
+    "for a turn somebody asked for."
+)
+
 #: **One second**: the threshold above which a tool is announced before it
 #: runs (task 12, closing addition 3, and the rule it implements).
 #: `docs/rules/tools.md` line 79 carries it from
@@ -123,6 +142,19 @@ class ToolContext:
     #: a direct call), so every caller of it is `if ctx.progress: ...` or the
     #: `_tick` helper a tool keeps.
     progress: Any = None
+    #: TASK 177. True on a turn the robot started itself (`Turn.read_only`),
+    #: and the registry refuses any tool whose own `read_only` is false.
+    #:
+    #: **A DECLARED FIELD AND NOT A `getattr`**, by the brief and by
+    #: CLAUDE.md's 2026-10-14 entry: `app.py:2575` handed `Moment` the wrong
+    #: object and `getattr(self._rest, "depth", 0.0)` read 0 at every depth
+    #: for ever, because the reading that means BROKEN was spelled the same as
+    #: the reading that means AWAKE. Here the default False is the LOOSE
+    #: direction, so a caller that forgets to set it gets the old behaviour
+    #: rather than a silent refusal -- which is why the engine sets it at both
+    #: of its `ToolContext` sites and a test asserts the field reaches the
+    #: registry from a read-only run.
+    read_only: bool = False
 
 
 #: `registry.py:20`, with the context added: every executor is async, and it
@@ -225,6 +257,13 @@ class ToolResult:
     #: True when `error` is the tool's own `timeout_s` and not the executor's
     #: own failure. Ledger and console only; the model sees the message.
     timed_out: bool = False
+    #: TASK 177. True when the call was refused because the tool changes the
+    #: world and the turn was one the robot started itself. A FLAG AND NOT A
+    #: STRING MATCH ON THE MESSAGE: the per-turn counter is read off this, and
+    #: a counter that greps its own error text breaks the day the wording is
+    #: improved (CLAUDE.md's "a reader and a writer share the key as one
+    #: constant, never as two strings").
+    refused_read_only: bool = False
 
     @property
     def ok(self) -> bool:
@@ -248,7 +287,7 @@ class ToolResult:
 
 
 def error_result(name: str, message: str, *, ms: int = 0, timed_out: bool = False,
-                 arguments: Any = None) -> ToolResult:
+                 arguments: Any = None, refused_read_only: bool = False) -> ToolResult:
     """The one shape an error takes: a result body, never an exception."""
     return ToolResult(
         name=name,
@@ -257,6 +296,7 @@ def error_result(name: str, message: str, *, ms: int = 0, timed_out: bool = Fals
         ms=ms,
         error=message,
         timed_out=timed_out,
+        refused_read_only=refused_read_only,
     )
 
 
@@ -436,6 +476,18 @@ class ToolRegistry:
         tool = self._tools.get(name)
         if tool is None:
             return error_result(name, UNKNOWN_TOOL.format(name=name))
+        #: TASK 177, AND IT IS BEFORE THE ARGUMENTS ARE PARSED ON PURPOSE: a
+        #: call that may not run at all is refused for the reason that
+        #: matters, not for the shape of arguments nobody will read. This is
+        #: the wall the read-only guarantee now stands on -- the offer is the
+        #: full list from this task, so a filter on the OFFER would guarantee
+        #: nothing, and the 2026-09-12 enrolment overwrite is the night that
+        #: proves the offer never was the wall.
+        if (context or ToolContext()).read_only and not tool.read_only:
+            log.warning("tool %s refused: a read-only turn may not change the world", name)
+            return error_result(
+                name, NOT_ON_OWN_TURN.format(name=name), refused_read_only=True
+            )
         arguments, bad = parse_arguments(arguments_json)
         if bad is not None:
             return error_result(name, bad, arguments=arguments)

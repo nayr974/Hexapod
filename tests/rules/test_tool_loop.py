@@ -629,6 +629,12 @@ async def test_one_tool_loop_ledger_row_per_turn_that_was_offered_tools(store, c
         # `"done"` does not open with a promise, and the sibling below drives
         # the `True` side through this same engine.
         "opens_with_promise": False,
+        # TASK 177. Zero on an ordinary turn, and the exactness of this
+        # assertion is what made the key announce itself: adding it to the
+        # writer reddened this test, which is the behaviour the comment above
+        # asks for. The non-zero side is driven in
+        # `test_A_READ_ONLY_TURN_IS_OFFERED_EVERYTHING_AND_MAY_RUN_ONLY_THE_READERS`.
+        "refused_read_only": 0,
     }
 
 
@@ -1347,3 +1353,143 @@ async def test_a_long_string_tool_result_is_not_clamped_either(store, clock):
 
     tool_message = list(gateway.requests[1].messages)[-1]
     assert tool_message["content"] == description
+
+
+# --------------------------------------------------------------------------
+# TASK 177: the full list is OFFERED and read-only is enforced at EXECUTION
+# --------------------------------------------------------------------------
+#
+# Ryan's decision 70, verbatim: "Show the full list." The two halves landed in
+# one commit because widening the offer WITHOUT the execution wall is not a
+# step, it is the 2026-09-12 defect restored: the inner voice was offered
+# three tools, called `enrol_face` anyway, and the engine ran it, overwriting
+# the provisional name the person in the room had just given the conversation.
+# These arms drive the offer and the wall as one property.
+
+
+def world_registry(ran: list) -> ToolRegistry:
+    """One reader and one writer, the writer recording that it ran at all.
+
+    The executor appends BEFORE it returns, so "never invoked" is a fact about
+    the list and not about the result -- a refusal that ran the tool and threw
+    the answer away would pass an assertion on the result alone.
+    """
+
+    async def look(args, ctx):
+        ran.append("look")
+        return {"saw": "a kitchen"}
+
+    async def change_the_world(args, ctx):
+        ran.append("change_the_world")
+        return {"did": "something"}
+
+    return ToolRegistry([tool("look", look, read_only=True),
+                         tool("change_the_world", change_the_world, read_only=False)])
+
+
+async def test_THE_REGISTRY_REFUSES_A_WRITER_ON_A_READ_ONLY_CONTEXT(store, clock):
+    """The wall itself, at `ToolRegistry.execute`, both ways round."""
+    ran: list = []
+    registry = world_registry(ran)
+
+    refused = await registry.execute("change_the_world", "{}", ToolContext(read_only=True))
+    assert ran == [], "the executor must never be invoked"
+    assert refused.refused_read_only is True
+    assert refused.error and "robot started itself" in refused.error
+
+    #: THE CONTROL, which is what makes the refusal a refusal and not a dead
+    #: tool: the same call on an ordinary turn runs.
+    ok = await registry.execute("change_the_world", "{}", ToolContext())
+    assert ran == ["change_the_world"]
+    assert ok.ok and ok.refused_read_only is False
+
+    #: AND A READ-ONLY TOOL RUNS ON A READ-ONLY TURN, so the flag refuses by
+    #: the TOOL's own `read_only` and not by the turn's alone.
+    reading = await registry.execute("look", "{}", ToolContext(read_only=True))
+    assert reading.ok and ran == ["change_the_world", "look"]
+
+
+async def test_A_READ_ONLY_TURN_IS_OFFERED_EVERYTHING_AND_MAY_RUN_ONLY_THE_READERS(
+    store, clock
+):
+    """THE WHOLE OF TASK 177, through the loop.
+
+    The model asks for the writer on a turn the robot started itself. The
+    request carried BOTH tools (decision 70), the executor is never invoked
+    (the guarantee), the refusal comes back as a tool message the model reads,
+    the loop continues to its answer, and the `tool_loop` row carries the
+    refusal as a NUMBER a census can find rather than only a log line.
+    """
+    ran: list = []
+    gateway = ScriptedGateway([
+        [call("change_the_world"), *text("one moment")],
+        text("I thought better of it."),
+    ])
+    engine, _ = make_engine(store, gateway, clock, world_registry(ran))
+    await engine.submit(Turn(text="(the robot's own prompt)", read_only=True))
+    await engine.settle()
+
+    offered = [s["function"]["name"] for s in (gateway.requests[0].tools or ())]
+    assert offered == ["change_the_world", "look"], offered
+    assert ran == [], "a read-only turn ran a tool that changes the world"
+
+    tool_messages = [m for m in (gateway.requests[1].messages or ())
+                     if m.get("role") == "tool"]
+    assert len(tool_messages) == 1
+    assert "robot started itself" in tool_messages[0]["content"]
+
+    row = tool_loop_rows(store)[-1]
+    assert row["tools_offered"] == 2, row
+    assert row["calls"] == 1, row
+    assert row["refused_read_only"] == 1, row
+
+
+async def test_AN_ORDINARY_TURN_STILL_RUNS_THE_WRITER_and_counts_no_refusal(
+    store, clock
+):
+    """The control for the arm above, and the one that would catch a wall
+    built in the wrong place: a flag read off the registry instead of the
+    turn would refuse HIS calls too, and every assertion above would still
+    pass."""
+    ran: list = []
+    gateway = ScriptedGateway([
+        [call("change_the_world"), *text("one moment")],
+        text("done"),
+    ])
+    engine, _ = make_engine(store, gateway, clock, world_registry(ran))
+    await run_turn(engine)
+
+    assert ran == ["change_the_world"]
+    row = tool_loop_rows(store)[-1]
+    assert row["tools_offered"] == 2 and row["calls"] == 1
+    assert row["refused_read_only"] == 0, row
+
+
+async def test_THE_ENGINE_HANDS_THE_TURNS_READ_ONLY_FLAG_TO_THE_REGISTRY(store, clock):
+    """The seam, asserted where a `getattr` could quietly answer False for ever.
+
+    `ToolContext.read_only` is a DECLARED field (`registry.py`), and this is
+    the arm that proves the engine fills it from the turn rather than leaving
+    the default: the registry's own `execute` is replaced by a recorder, so
+    the assertion is on what the engine PASSED and not on what the refusal
+    did. `app.py:2575`'s `getattr(self._rest, "depth", 0.0)` read 0 at every
+    depth for a year of nights; the shape is only safe where something reads
+    the value back.
+    """
+    seen: list = []
+
+    class Recorder(ToolRegistry):
+        async def execute(self, name, arguments_json, context=None):
+            seen.append(context)
+            return await super().execute(name, arguments_json, context)
+
+    ran: list = []
+    registry = Recorder([t for t in world_registry(ran)._tools.values()])
+    gateway = ScriptedGateway([
+        [call("look"), *text("looking")],
+        text("a kitchen"),
+    ])
+    engine, _ = make_engine(store, gateway, clock, registry)
+    await engine.submit(Turn(text="(the robot's own prompt)", read_only=True))
+    await engine.settle()
+    assert [c.read_only for c in seen] == [True], seen

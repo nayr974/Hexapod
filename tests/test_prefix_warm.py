@@ -1295,7 +1295,7 @@ def read_only_tool(name: str, *, family: str = "core") -> Tool:
                 "properties": {}}, executor=_noop, family=family, read_only=True)
 
 
-def test_the_warm_and_the_turn_hash_to_one_prompt_and_a_read_only_turn_does_not():
+def test_the_warm_the_turn_AND_a_read_only_turn_all_hash_to_one_prompt():
     """**Task 46 instrument B, both writers against one recipe.**
 
     "The warm caches the prompt the turn sends" has been asserted on this box
@@ -1308,13 +1308,22 @@ def test_the_warm_and_the_turn_hash_to_one_prompt_and_a_read_only_turn_does_not(
     (`gateway/ledger.py:LedgerRow.system_sha`) -- two writers, ONE key and ONE
     digest, both out of `brain/row_keys.py`.
 
-    **And the negative, which is the half that can fail loudly.** A
-    `Turn.read_only` turn (the inner voice's proposer, and nothing else) is
-    rendered the registry's read-only SUBSET, and this model's template puts
-    the tool definitions at the head of the system message -- so it genuinely
-    diverges at the top and MUST hash differently. A digest that could not see
-    that would call every warm equal to every turn and quietly certify task 12
-    Part E's fault (`cached 0`, TTFT 7,366 ms) as a match.
+    **THE NEGATIVE HALF WAS THE POINT OF THIS TEST UNTIL TASK 177 REMOVED ITS
+    SUBJECT, and the digest still does the work.** A `Turn.read_only` turn
+    used to be rendered the registry's read-only SUBSET, and since this
+    model's template puts the tool definitions at the head of the system
+    message it genuinely diverged at the top and HAD to hash differently.
+    Ryan's decision 70 ("Show the full list") ended the subset -- that
+    divergence was costing the robot's own turns the whole of his resident
+    prefix, 5.8 s against 0.8 s (results 172) -- so the three digests are now
+    ONE, which is the landing's own instrument: if 177 had widened the offer
+    and left anything else differing at the head, this equality would fail.
+
+    The digest's sensitivity is kept by `test_the_digest_sees_a_tool_list_change`
+    below, which changes the rendered list and watches the hash move: a
+    digest that could not see that would call every warm equal to every turn
+    and quietly certify task 12 Part E's fault (`cached 0`, TTFT 7,366 ms) as
+    a match.
     """
     from brain.gateway.gateway import _Call
     from brain.row_keys import SYSTEM_SHA
@@ -1344,7 +1353,22 @@ def test_the_warm_and_the_turn_hash_to_one_prompt_and_a_read_only_turn_does_not(
     assert turn_sha(read_only=False) == warm_sha, (
         "one assembler state, one prompt head: the warm cached what the turn sends"
     )
-    assert turn_sha(read_only=True) != warm_sha, (
-        "a read_only turn is offered a subset of the tools and diverges at the top"
+    #: TASK 177: the robot's own turn shares his prompt head, which is the
+    #: whole point of decision 70 and the thing results 172 measured the cost
+    #: of. Equality here is the landing's instrument, not a weakening: see the
+    #: sensitivity arm below.
+    assert turn_sha(read_only=True) == warm_sha, (
+        "since task 177 a read_only turn is offered the same tools and must "
+        "share the warm's prefix"
     )
-    assert turn_sha(read_only=True) != turn_sha(read_only=False)
+    assert turn_sha(read_only=True) == turn_sha(read_only=False)
+
+    #: **THE SENSITIVITY ARM, because three equalities in a row is exactly the
+    #: shape of a digest that cannot see anything.** Withdraw a family and the
+    #: rendered list changes; the hash must move. Without this, a `system_sha`
+    #: that returned a constant would pass every assertion above.
+    registry.withdraw_family("core")
+    registry.register_family("core", [tool("camera")])
+    assert turn_sha(read_only=False) != warm_sha, (
+        "the digest did not see the tool list change"
+    )

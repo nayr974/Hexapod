@@ -43,6 +43,7 @@ today's behaviour.
 
 from __future__ import annotations
 
+import json
 import pathlib
 import sys
 import time
@@ -177,14 +178,12 @@ def test_the_two_turns_system_messages_differ_ONLY_by_the_directive(tmp_path):
         assert "kettle" in voice_system and "reply 5 about the kettle" in voice_system
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "TASK 172 / DECISION 70, OPEN: a `read_only` turn is offered the "
-    "registry's read-only subset, so its prompt's HEAD differs from his and "
-    "prefix caching -- which is positional -- can carry none of the aligned "
-    "prefix below it. Making this pass means offering the full list and "
-    "enforcing read-only at EXECUTION, which changes what the model is "
-    "offered on a robot-initiated turn: Ryan's call, not a worker's. Strict, "
-    "so the day it passes this pin fails and has to be promoted."))
+#: **PROMOTED IN TASK 177** from `xfail(strict=True)`, which is what a strict
+#: pin is for: it was pre-registered as the invariant a fix would establish,
+#: before Ryan had ruled, and the day the fix lands the pin fails and has to
+#: become a plain test. The ruling is decision 70, verbatim: "Show the full
+#: list." The read-only guarantee did not go with the subset -- it moved to
+#: `ToolRegistry.execute`, driven by the arms below this one.
 def test_a_read_only_turn_is_offered_the_same_tool_list_as_a_voice_turn(tmp_path):
     """THE INVARIANT A FIX WOULD ESTABLISH, pre-registered before the ruling.
 
@@ -200,3 +199,11 @@ def test_a_read_only_turn_is_offered_the_same_tool_list_as_a_voice_turn(tmp_path
         bid = engine._tool_specs(_run(remark_turn(session_id=SESSION)))
         assert [s["function"]["name"] for s in bid or ()] == \
                [s["function"]["name"] for s in voice or ()]
+        #: **AND BYTE-EQUAL ON THE WIRE, NOT ONLY EQUAL BY NAME** (task 177
+        #: step 4). The names are what a reader checks; what the template
+        #: puts at the head of the prompt is the SERIALISED list, so a
+        #: description or a parameter schema that differed between the two
+        #: would leave them in different prefix families with this
+        #: assertion green. The invariant is about the bytes the engine
+        #: sends, so it is asserted on the bytes.
+        assert json.dumps(bid, sort_keys=True) == json.dumps(voice, sort_keys=True)

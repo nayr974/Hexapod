@@ -109,6 +109,7 @@ from ..row_keys import (
     TOOL_LOOP_EVENT,
     TOOL_LOOP_EVENT_KEY,
     TOOL_LOOP_OPENS_WITH_PROMISE,
+    TOOL_LOOP_REFUSED_READ_ONLY,
     TOOL_LOOP_RUN_ID,
     TOOL_LOOP_SOURCE,
 )
@@ -2621,6 +2622,14 @@ class RunEngine:
                         arguments=call.arguments_json,
                     )
                 run.tool_ms += result.ms
+                #: TASK 177. Counted off the RESULT'S FLAG, never off its
+                #: message text, and counted here rather than at the refusal
+                #: site so a refusal from any caller of the registry lands in
+                #: the same number. A fail-open path that writes no row is a
+                #: degradation whose only symptom is an absence (CLAUDE.md's
+                #: five instances); this one is a refusal, and it writes.
+                if getattr(result, "refused_read_only", False):
+                    run.tool_refused_read_only += 1
                 run.tool_messages.append(
                     {
                         "role": "tool",
@@ -4211,6 +4220,22 @@ class RunEngine:
         670 voice turns, with 94 distinct `system_sha` values for 94 bids
         (results 172).
 
+        **TASK 177 ENDED THE SUBSET HERE, BY RYAN'S DECISION 70: "Show the
+        full list."** Every turn is now rendered `self.tools.specs()`, so a
+        bid's prompt head is byte-identical to his and the two are one prefix
+        family again. The read-only GUARANTEE did not move with it: it lives
+        at `ToolRegistry.execute`, which refuses any tool whose own
+        `read_only` is false when the context says the turn is read-only
+        (`registry.NOT_ON_OWN_TURN`). That is where it always had to be --
+        `_not_offered` below records the night a filtered OFFER let
+        `enrol_face` run twice on a turn that was never shown it -- and the
+        two halves landed in ONE commit, because widening the offer without
+        the execution wall is the dangerous intermediate, not a step.
+
+        The paragraphs below are the history of the subset this line used to
+        render. They are kept because the measurement in them is why the
+        subset went, not because the branch is still here.
+
         **`getattr(..., "read_only", False)` CANNOT REPORT ABSENT**, which is
         171's own defect one module over: a `run.turn` that is not a `Turn`
         and carries no such attribute reads exactly like a turn declaring
@@ -4227,9 +4252,8 @@ class RunEngine:
         """
         if self.tools is None:
             return None
-        read_only = bool(getattr(getattr(run, "turn", None), "read_only", False))
         try:
-            return self.tools.specs(read_only=read_only) if read_only else self.tools.specs()
+            return self.tools.specs()
         except Exception:  # noqa: BLE001 - a broken registry is not a lost turn
             log.exception("the tool registry could not render its specs; this turn has no tools")
             return None
@@ -4290,6 +4314,21 @@ class RunEngine:
                 names.add(name)
         return frozenset(names)
 
+    @staticmethod
+    def _read_only(run: Run) -> bool:
+        """Is this a turn the robot started itself?
+
+        One reader, so the engine cannot disagree with itself about a
+        question the registry now refuses calls on. It is still a `getattr`
+        and that is still the shape CLAUDE.md warns about -- a `run.turn`
+        that is not a `Turn` reads exactly like a turn declaring False -- but
+        the fail-open direction here is the PERMISSIVE one (the call runs, as
+        it did before 177), never a silent refusal of a tool his own turn
+        asked for. The strict reading is `Turn`'s field, and results 172
+        section 8 carries the two candidates for making absence legible.
+        """
+        return bool(getattr(getattr(run, "turn", None), "read_only", False))
+
     def _not_offered(self, run: Run, name: str) -> Any:
         """A result refusing a tool this turn was never offered, or None.
 
@@ -4315,6 +4354,18 @@ class RunEngine:
         It is a refusal and not an exception: a tool call that cannot run is a
         result the model reads and answers, which is plan 432's rule for every
         other way a call can fail.
+
+        **TASK 177 MOVED THE READ-ONLY PROPERTY OUT OF THIS GUARD, AND THIS
+        PARAGRAPH IS HERE SO THE DOCSTRING ABOVE DOES NOT GO ON ASSERTING A
+        PROPERTY THE LINE NO LONGER IMPLEMENTS** (the comment-that-outlived-
+        its-line fault, which this repo files about once a day). Every turn
+        is offered the whole registry now, so "a run may only execute what its
+        own request offered" no longer EXCLUDES anything on a read-only turn:
+        the exclusion is `ToolRegistry.execute`'s, on `ToolContext.read_only`
+        against `Tool.read_only`. This guard stays, and is not redundant: it
+        is still the wall for a name no request carried (a narrowed family, a
+        later surface that offers a subset again) and it is the one that
+        writes `tool_not_offered` where a census can find it.
         """
         offered = self._offered_names(run)
         if offered is None or name in offered:
@@ -4357,6 +4408,12 @@ class RunEngine:
             session_id=run.session_id,
             run_id=run.run_id,
             progress=lambda: self._tool_progress(session, run),
+            #: TASK 177: the wall. From this task the OFFER is the full list
+            #: on every turn, so this flag is the only thing standing between
+            #: a turn the robot started itself and a tool that changes the
+            #: world. `_read_only(run)` is the one reader; the registry
+            #: refuses and the loop carries on with the refusal as a result.
+            read_only=self._read_only(run),
         )
         try:
             return await self.tools.execute(call.name, call.arguments_json, context)
@@ -4527,6 +4584,13 @@ class RunEngine:
                         "cap_hit": bool(run.tool_cap_hit),
                         "final_no_tools": bool(run.tool_final_no_tools),
                         "truncated": run.tool_truncated,
+                        #: TASK 177. How many calls this turn asked for and
+                        #: did not get because the turn was one the robot
+                        #: started itself. ARRIVING, not moved: every row
+                        #: from the landing restart carries it and no row
+                        #: before it does, so a window spanning the restart
+                        #: branches on KEY PRESENCE and never on 0.
+                        TOOL_LOOP_REFUSED_READ_ONLY: run.tool_refused_read_only,
                         "max_iterations": self.max_tool_iterations,
                         turn_rows.TOOL_DELTAS_SEEN: run.tool_deltas_seen,
                         turn_rows.TOOL_DELTAS_DROPPED: run.tool_deltas_dropped,

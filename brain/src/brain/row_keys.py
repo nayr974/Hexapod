@@ -440,6 +440,7 @@ __all__ = [
     "TOOL_LOOP_RUN_ID",
     "TOOL_LOOP_CALLS",
     "TOOL_LOOP_OPENS_WITH_PROMISE",
+    "TOOL_LOOP_REFUSED_READ_ONLY",
     "TOOL_LOOP_WRITES",
     "TOOL_LOOP_READS",
     "SWALLOWED_SOURCE",
@@ -2245,6 +2246,26 @@ TOOL_LOOP_CALLS = "calls"
 #: which is true of `turns.text` too, and is therefore the same population.
 TOOL_LOOP_OPENS_WITH_PROMISE = "opens_with_promise"
 
+#: TASK 177. Calls this turn asked for and did not get, because the turn was
+#: one the robot started itself and the tool changes the world. The wall is
+#: `ToolRegistry.execute` against `ToolContext.read_only`; this is the number
+#: that makes it readable, since a refusal that only logs is a degradation
+#: whose single symptom is an absence.
+#:
+#: **ARRIVING, NOT MOVED.** Every row written from the landing restart carries
+#: this key and no row before it does, so a window spanning that restart
+#: branches on KEY PRESENCE and never on 0 -- the `tts_trace` rule, and the
+#: same note `TOOL_LOOP_OPENS_WITH_PROMISE` carries above.
+#:
+#: BRAIN-ONLY, DELIBERATELY. The brief asked for it in BOTH `row_keys`
+#: modules; `tool_loop` is a row only the brain writes and perception's module
+#: carries no `TOOL_LOOP_*` name at all. `test_the_two_keys_modules_agree`
+#: builds `MIRRORED` from `vars(pk)`, so mirroring applies to names
+#: perception HAS -- declaring this one there would be declaring a key that
+#: module's writers never write, which is the invented-spelling fault from the
+#: declaration side (results 177).
+TOOL_LOOP_REFUSED_READ_ONLY = "refused_read_only"
+
 #: Every key `RunEngine._record_tool_loop` writes, so a reader names one of
 #: these or it names nothing -- the `pcm_sec`/`pcm_seconds` shape.
 TOOL_LOOP_WRITES: frozenset[str] = frozenset({
@@ -2262,6 +2283,7 @@ TOOL_LOOP_WRITES: frozenset[str] = frozenset({
     # predate the constant and their drift is caught by the round-trip test,
     # but a key with a name has no excuse to be a second string here.
     TOOL_LOOP_OPENS_WITH_PROMISE,
+    TOOL_LOOP_REFUSED_READ_ONLY,
 })
 
 #: What the history fold reads off the row. A strict subset of the writes,

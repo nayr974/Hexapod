@@ -29,12 +29,21 @@ does not, and where each comes from:**
    Part A.1), so the frame rides it and the engine needs no hook.
 3. *the grounding block* (D3c). Same channel, ahead of the frame.
 
-**The one engine hook this needed** is the read-only tool surface (D3d):
-`ToolRegistry.specs(read_only=True)` exists, but `RunEngine._tool_specs`
-rendered `specs()` with no argument. `Turn.read_only` and one line in
-`_tool_specs` make the proposer's turn carry only the tools flagged
-`read_only` -- "No process, no prover": the registry flag IS the mechanism,
-and the startup `tools/list` assertion is dropped with the subprocess.
+**The one engine hook this needed** was the read-only tool surface (D3d):
+`Turn.read_only` and one line in `_tool_specs` made the proposer's turn carry
+only the tools flagged `read_only` -- "No process, no prover": the registry
+flag IS the mechanism, and the startup `tools/list` assertion is dropped with
+the subprocess.
+
+**TASK 177 MOVED THAT HOOK AND THIS PARAGRAPH SAID OTHERWISE UNTIL IT DID**
+(Ryan's decision 70, "Show the full list"). `_tool_specs` renders the whole
+registry on every turn, because the offer sits at the head of the chat
+template and a shorter head is a different prefix family -- the bid carried
+none of his resident prefix and waited 5.8 s against his 0.8 s (results 172).
+The guarantee is unchanged and now lives at `ToolRegistry.execute`, which
+refuses a tool whose own `read_only` is false when `ToolContext.read_only`
+says the turn is the robot's own. The registry flag is still the mechanism;
+it is read at execution instead of at rendering.
 
 **The spool is three `state` rows**, not three files. `ivp:339-348` gives each
 row one slot -- "the freshest proposal of a row owns its one slot" -- and a
