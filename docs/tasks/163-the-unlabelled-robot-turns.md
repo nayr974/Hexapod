@@ -33,8 +33,15 @@ against the path somebody remembered.
 
 ## Steps
 
-1. **Label by name, never by widening.** `_turn_source` returns `presence`
-   for the presence trigger and `proposer` for the proposer trigger, matched
+1. **Label by name, never by widening.** (AMENDED 2026-10-14 05:1xZ on
+   gx10-2's read: `deliver.py` builds TWO turns with two triggers,
+   `PROPOSER_TRIGGER = "iv_proposal"` at :657 (the robot thinking, read-only,
+   admission 40) and `DELIVER_TRIGGER = "iv_proposal_deliver"` at :680 (the
+   robot saying a chosen proposal aloud, admission 15), so one `proposer`
+   value would be the widening this step forbids; the values are named 1:1
+   after their triggers: `presence`, `iv_proposal`, `iv_proposal_deliver`,
+   the CHECK becoming NULL plus six.) `_turn_source` returns one value per
+   trigger, matched
    on the trigger constants (the design's deliberate choice at
    `submit.py:199`'s neighbouring comment: "a trigger comparison there and
    not a widened `via` tuple"), so a FOURTH internal path appears as a new
