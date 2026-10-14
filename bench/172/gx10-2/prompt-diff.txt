@@ -1,0 +1,59 @@
+# task 172 step 1, gx10-2, 2026-10-14T11:00:24Z
+# HEAD fae20a0fa8088003a655153d257f88239dae8fe3
+# PYTHONPATH=<a venv holding jinja2 3.1.6>/site-packages .venv/bin/python bench/172/gx10-2/prompt_diff.py
+# tokenizer and chat_template.jinja: local-inference-lab/Qwen3.8-Flash-Next-NVFP4 (tokenizers 0.23.2)
+
+== the registry ==
+families: camera, deep_think, enrolment, memory, web, rest
+specs()            : 9 tool(s): camera, deep_think, enrol_face, mark_moment, note_curiosity, remember_fact, rest, web_fetch, web_search
+specs(read_only=1) : 3 tool(s): camera, web_fetch, web_search
+offered to a bid but NOT to a voice turn: -
+offered to a voice turn but NOT to a bid: ['deep_think', 'enrol_face', 'mark_moment', 'note_curiosity', 'remember_fact', 'rest']
+
+per-tool spec cost (tokens of its own JSON, as the template emits it):
+  camera                 read_only=True    360 tokens
+  deep_think             read_only=False   139 tokens
+  enrol_face             read_only=False   359 tokens
+  mark_moment            read_only=False   146 tokens
+  note_curiosity         read_only=False   168 tokens
+  remember_fact          read_only=False   348 tokens
+  rest                   read_only=False   164 tokens
+  web_fetch              read_only=True    105 tokens
+  web_search             read_only=True    175 tokens
+
+== the prefix ==
+seal: HistoryReseed(session_id='reachy', reason='first', turns=120, dropped=0, blocks_before=0, blocks_after=4, prefix_tokens_before=14400, prefix_tokens_after=20800, filler_words=1489, scale=0.8535, at=1791975624.951813, layout='per_turn', promises_cut=0)
+block 1600 tokens; aligned prefix 14400 tokens (before padding 14038)
+history region: 120 turn(s), 4676 tokens, 4 block(s), sealed_blocks 4
+
+== the two prompts ==
+voice    20857 tokens,    85285 chars,  9 tool(s)
+bid      19510 tokens,    80127 chars,  3 tool(s)
+the bid is 1347 tokens smaller (live: 3,600 smaller, results 169 section 1)
+
+== THE FIRST DIFFERING TOKEN ==
+index 430 of 20857 (voice) and 19510 (bid)
+  voice  ...'": "function"}\n{"function": {"description": "' || 'Think a hard question through properly: one slow, deliberate pass'...
+  bid    ...'": "function"}\n{"function": {"description": "' || 'Fetch a web page and return its text. Give a full'...
+
+== where that index falls ==
+  voice:
+    <tools> opens                char       73  token      15
+    </tools> closes              char     8217  token    2124
+    our system content starts    char     9044  token    2305
+    the sealed history starts    char    56712  token   14393
+    the sealed history ends      char    85061  token   20793   (mod 1600 = 1593)
+  bid:
+    <tools> opens                char       73  token      15
+    </tools> closes              char     2758  token     705
+    our system content starts    char     3585  token     886
+    the sealed history starts    char    51253  token   12974
+    the sealed history ends      char    79602  token   19374   (mod 1600 = 174)
+
+== the tail, per prompt (the directive must SURVIVE the fit) ==
+  voice  user message    145 chars; the frame's first 40 chars in the system message: False
+  bid    user message    313 chars; the frame's first 40 chars in the system message: True
+
+== the system messages themselves ==
+  voice  system message    76017 chars, sha-free length only; identical to the other: False
+  bid    system message    76149 chars, sha-free length only; identical to the other: False
