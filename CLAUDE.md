@@ -3231,6 +3231,17 @@ other worker's box; a brief names the box it is for.
   scheduler never fires at; caught only by driving it at the 2026-03-08 gap
   rather than at a date expected to pass (180's job grid, gx10-2). A calendar
   guard is driven at the transition it guards, never at a date that clears it.
+- A WATCHER'S SAMPLE FAILS LOUDLY OR 'I COULD NOT LOOK' PRINTS THE SAME LINE AS
+  'THERE WAS NOTHING TO SEE': on 2026-10-14 gx10-1's 22:17Z fetch watcher ran
+  twelve samples whose first statement was `SELECT json FROM jobs` on a table
+  with no `json` column (a schema it had printed an hour earlier), the
+  exception killed each sample before the read that would have answered, the
+  loop tested stdout while the traceback went to stderr, and it printed `no
+  fresh fetched_at seen` about a fire that had completed on time; reported, it
+  would have held a restart for a fire believed failed (self-found). The
+  receipt watchers carry a `LOST MEASUREMENT` branch; one written fresh did
+  not. Every sampler distinguishes a failed read from an empty one in its
+  output, and a negative verdict prints the count of samples that READ.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
