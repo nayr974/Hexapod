@@ -110,8 +110,19 @@ async def test_headlines_are_capped_per_source_and_truncated():
         f"<item><title>{'t' * 400} {i}</title></item>" for i in range(50)
     ) + "</rss>"
     rows = briefing_module.parse_items(body, "x")
-    assert len(rows) == briefing_module.ITEMS_PER_SOURCE == 20
+    #: RULED BY RYAN 2026-10-14T17:14Z, DECISION 72: "the top 5 from each
+    #: source would be fine. Keep reddit feeds." This read 20 until then, and
+    #: the figure is pinned to HIS number rather than to the constant alone --
+    #: `== ITEMS_PER_SOURCE` on its own would follow any future edit silently,
+    #: which is what a pin exists not to do.
+    assert len(rows) == briefing_module.ITEMS_PER_SOURCE == 5
     assert len(rows[0]["title"]) == briefing_module.TITLE_CHARS
+    #: AND THE CONSEQUENCE HIS RULING BUYS, asserted here because it is the
+    #: whole reason the number moved: eighteen sources at five apiece cannot
+    #: reach `MAX_ITEMS`, so the fetch-order truncation can no longer decide
+    #: which sources appear. At twenty it was 360 against 100 and eight
+    #: sources contributed nothing (results 175 section 3).
+    assert 18 * briefing_module.ITEMS_PER_SOURCE <= briefing_module.MAX_ITEMS
 
 
 # ==========================================================================
@@ -502,3 +513,324 @@ async def test_an_unreachable_night_is_no_news_today(store):
     night = briefing_engine.nightly(store, Context(target_date=day), day)
     assert night["status"] == "no news"
     assert read_state(store, briefing_engine.BRIEFING_STATE)["today"] == "no news today"
+# ==========================================================================
+# TASK 175: the briefing's own request rate [step 2, 2b and 4]
+#
+# MEASURED FIRST (results 175 section 2, gx10-2 2026-10-14T17:02-17:04Z, with
+# this module's own client): `www.reddit.com` allows ONE request per 60-second
+# window per HOST -- `x-ratelimit-remaining` reads 0.0 after a single request,
+# a second request 0.7 s later to a DIFFERENT PATH is 429, and `Retry-After`
+# is ABSENT on every reading including the 429. The brief's first remedy was
+# keyed on `Retry-After` alone and could never have fired here.
+#
+# NO TEST BELOW SLEEPS. The handler takes `monotonic` and `sleep` separately
+# from `clock` (a wall clock aged against a monotonic gate is silently inert,
+# 139.3), so these drive a fake clock the handler's own waits advance.
+# ==========================================================================
+
+
+class FakeDurations:
+    """A monotonic clock and a sleep that only this test advances.
+
+    `sleep` ADVANCES the clock rather than waiting, so a wait the handler
+    believes it took is observable as elapsed time without a real second
+    passing -- and the handler's own `elapsed()` reads it back, which is what
+    makes the wall-cap branch reachable in a test at all.
+    """
+
+    def __init__(self) -> None:
+        self.t = 1000.0
+        self.slept: list[float] = []
+
+    def monotonic(self) -> float:
+        return self.t
+
+    async def sleep(self, seconds: float) -> None:
+        self.slept.append(round(seconds, 3))
+        self.t += seconds
+
+
+def paced_briefing(handle, *, sources: str):
+    return briefing_module.build(
+        env(BRIEFING_SOURCES=sources), transport=httpx.MockTransport(handle)
+    )
+
+
+async def drive_paced(integration, store, clock, *, seen: list[str] | None = None):
+    """Probe, then fetch -- the production order, and the reason it matters.
+
+    `fetch_handler` CONSULTS reachability before fetching (its own docstring:
+    a job that fetches anyway and fails says `error` every three hours for a
+    house with no feed configured), so an unprobed integration returns the
+    "skipped, unreachable" record and none of the pacing runs. Without this
+    the fixtures below assert against a record with no `sources` key at all --
+    which is how they first failed, and it was the right failure.
+
+    The probe GETs the FIRST source, so `seen` is cleared afterwards: that
+    request is the consult's, not the loop's.
+    """
+    await IntegrationRunner(integration, registry=ToolRegistry(), store=store).probe_once()
+    if seen is not None:
+        seen.clear()
+    return await briefing_module.fetch_handler(
+        integration, integration.probe, store=store,
+        monotonic=clock.monotonic, sleep=clock.sleep)()
+
+
+ONE_ITEM = "<rss><item><title>A headline</title></item></rss>"
+
+
+async def test_a_200_SAYING_THE_ALLOWANCE_IS_SPENT_PACES_THE_NEXT_REQUEST(store):
+    """THE FIX, AND IT NEEDS NO 429 AT ALL.
+
+    On the live row position 7 answered **200** carrying `remaining 0.0` and
+    `reset 43`; positions 8-10 then failed. So the successful response already
+    said the next request must wait, and waiting only on a 429 would spend a
+    failed request to learn it. This asserts the loop reads the 200.
+    """
+    clock = FakeDurations()
+    _seen: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        _seen.append(str(request.url))
+        return httpx.Response(200, text=ONE_ITEM, headers={
+            "x-ratelimit-remaining": "0.0", "x-ratelimit-reset": "43"})
+
+    integration = paced_briefing(handle, sources=(
+        "https://one.example/a.rss, https://one.example/b.rss"))
+    record = await drive_paced(integration, store, clock, seen=_seen)
+
+    assert len(_seen) == 2, "both sources were still fetched"
+    #: 43 s stated + HOST_GAP_MARGIN_S, because the reset counts down in whole
+    #: seconds to a boundary and waking exactly on it races the boundary.
+    assert clock.slept == [43.0 + briefing_module.HOST_GAP_MARGIN_S]
+    rows = record["sources"]
+    assert rows[0].get("waited_s") is None, "the FIRST request waits for nothing"
+    assert rows[1]["waited_s"] == 46.0
+    #: the headers are on the row now, which they were not before 175
+    assert rows[0]["ratelimit_remaining"] == "0.0"
+    assert rows[0]["ratelimit_reset"] == "43"
+    assert "retry_after" not in rows[0], "absent, so not recorded as a blank"
+    await integration.aclose()
+
+
+async def test_a_429_IS_RETRIED_ONCE_and_the_row_says_so(store):
+    """A 429 on the second request to a host, 200 on the retry.
+
+    The brief's fixture, with its remedy corrected: the wait comes from
+    `x-ratelimit-reset`, because this host never sends `Retry-After`.
+    """
+    clock = FakeDurations()
+    _seen: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        _seen.append(str(request.url))
+        #: 429 the first time b.rss is asked, 200 on the retry
+        if str(request.url).endswith("b.rss") and _seen.count(str(request.url)) == 1:
+            return httpx.Response(429, text="", headers={"x-ratelimit-reset": "17"})
+        return httpx.Response(200, text=ONE_ITEM)
+
+    integration = paced_briefing(handle, sources=(
+        "https://one.example/a.rss, https://one.example/b.rss"))
+    record = await drive_paced(integration, store, clock, seen=_seen)
+
+    assert len(_seen) == 3, "a.rss once, b.rss twice"
+    assert clock.slept == [17.0 + briefing_module.HOST_GAP_MARGIN_S]
+    row = record["sources"][1]
+    assert row["status"] == 200 and row["ok"] is True
+    assert row["retried"] is True
+    assert row["waited_s"] == 20.0
+    await integration.aclose()
+
+
+async def test_a_host_that_429s_FOR_EVER_is_retried_once_and_then_recorded(store):
+    """The other half of the brief's fixture: one retry, not a loop.
+
+    `MAX_RETRIES_PER_SOURCE` is 1 because a second cannot help a per-window
+    allowance -- and a test that only drove the recovering case could not tell
+    one retry from five.
+    """
+    clock = FakeDurations()
+    _seen: list[str] = []
+    _probed: list[bool] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        #: THE PROBE MUST SUCCEED OR NOTHING IS FETCHED AT ALL. `fetch_handler`
+        #: consults reachability first, so a host that 429s from the very
+        #: first byte is recorded "skipped, unreachable" and the retry branch
+        #: this test is about never runs -- which is how it first failed, and
+        #: is itself the consult working. The probe's call is the one before
+        #: `_seen` is cleared, so it is `_seen`-invisible by construction.
+        if not _seen and not _probed:
+            _probed.append(True)
+            return httpx.Response(200, text=ONE_ITEM)
+        _seen.append(str(request.url))
+        return httpx.Response(429, text="", headers={"x-ratelimit-reset": "11"})
+
+    integration = paced_briefing(handle, sources="https://one.example/a.rss")
+    record = await drive_paced(integration, store, clock, seen=_seen)
+
+    assert len(_seen) == 2, "the first request and exactly ONE retry"
+    row = record["sources"][0]
+    assert row["ok"] is False and row["status"] == 429
+    assert row["retried"] is True
+    assert record["ok"] == 0
+    await integration.aclose()
+
+
+async def test_a_WAIT_THAT_WOULD_CROSS_THE_WALL_CAP_IS_A_RECORDED_SKIP(store):
+    """THE BRANCH THAT KEEPS THE FIX FROM BEING WORSE THAN THE FAULT.
+
+    `scheduler.py:389` CANCELS this handler at `FETCH_WALL_CAP_S`
+    (`supervisor.py:301` passes it), so a loop that waits past the cap does not
+    get a truncated row -- the job is cancelled and NOTHING is written, leaving
+    the previous fetch in `state.briefing.cache`. Pacing four reddit feeds at
+    60 s is 180 s, so at the old 120 s cap a naive implementation would have
+    lost the whole briefing every three hours.
+
+    Driven by a host that asks for a wait longer than the whole budget, so the
+    branch is reached deterministically rather than by arranging eighteen
+    sources. The row says `skipped: wall_cap` -- a recorded skip, never a
+    silent absence.
+    """
+    clock = FakeDurations()
+    _seen: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        _seen.append(str(request.url))
+        return httpx.Response(200, text=ONE_ITEM, headers={
+            #: capped by RETRY_WAIT_CAP_S, and still larger than what is left
+            "x-ratelimit-remaining": "0", "x-ratelimit-reset": "100000"})
+
+    #: SIX sources on ONE host, because the branch is about the budget
+    #: ACCUMULATING, not about one enormous wait: `RETRY_WAIT_CAP_S` caps any
+    #: single wait at 70 s, which on its own always fits inside the 280 s
+    #: deadline. (That is how this test first failed, and the failure was the
+    #: honest one -- it proved the hostile-header cap works before it proved
+    #: the budget does.) Five waits of 70 s reach exactly 280; the sixth
+    #: would cross it.
+    integration = paced_briefing(handle, sources=", ".join(
+        f"https://one.example/{n}.rss" for n in "abcdef"))
+    record = await drive_paced(integration, store, clock, seen=_seen)
+
+    assert len(_seen) >= 1
+    rows = record["sources"]
+    skipped = [r for r in rows if r.get("skipped") == "wall_cap"]
+    assert skipped, f"no wall_cap skip recorded in {rows}"
+    assert skipped[0]["ok"] is False and skipped[0]["items"] == 0
+    assert skipped[0]["would_wait_s"] > 0
+    #: AND THE ROW STILL LANDED, which is the whole point of skipping
+    assert store.get("state", briefing_module.CACHE_KEY) is not None
+    await integration.aclose()
+
+
+async def test_FIVE_PER_SOURCE_MEANS_EVERY_SOURCE_REACHES_THE_SUMMARY(store):
+    """DECISION 72's consequence, asserted end to end through the handler.
+
+    Ryan, 2026-10-14T17:14Z: "the top 5 from each source would be fine. Keep
+    reddit feeds." Before it, `ITEMS_PER_SOURCE` was 20 and `MAX_ITEMS` 100
+    truncated in FETCH ORDER, so on the 16:17:03.736Z fire eight of eighteen
+    sources contributed 0. This drives three sources of twenty items each and
+    asserts all three are present with five apiece -- the reverse-apply in
+    results 175 shows the third contributing nothing at the old constant.
+    """
+    clock = FakeDurations()
+    _seen: list[str] = []
+    body = "<rss>" + "".join(
+        f"<item><title>headline {i}</title></item>" for i in range(20)) + "</rss>"
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        host = request.url.host
+        return httpx.Response(200, text=body.replace("headline", f"{host} headline"))
+
+    integration = paced_briefing(handle, sources=(
+        "https://a.example/rss, https://b.example/rss, https://c.example/rss"))
+    record = await drive_paced(integration, store, clock, seen=_seen)
+
+    titles = [i["title"] for i in record["items"]]
+    assert len(titles) == 3 * briefing_module.ITEMS_PER_SOURCE == 15
+    for host in ("a.example", "b.example", "c.example"):
+        share = [t for t in titles if t.startswith(host)]
+        assert len(share) == briefing_module.ITEMS_PER_SOURCE, (
+            f"{host} contributed {len(share)}, not five -- at the old 20 the "
+            "third source was truncated away entirely")
+    #: and the per-source share differs by at most one, by construction
+    shares = [len([t for t in titles if t.startswith(h)])
+              for h in ("a.example", "b.example", "c.example")]
+    assert max(shares) - min(shares) <= 1
+    await integration.aclose()
+
+
+async def test_an_UNPACED_HOST_IS_NEVER_WAITED_FOR(store):
+    """NO BLANKET GAP, and this is the test that would catch one.
+
+    Seventeen of eighteen sources never throttle us. A fixed per-host gap
+    would cost minutes for nothing, so the loop waits only for a host that has
+    SAID it is out of allowance. A host that says nothing is fetched at once.
+    """
+    clock = FakeDurations()
+    _seen: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text=ONE_ITEM)   # no rate headers at all
+
+    integration = paced_briefing(handle, sources=(
+        "https://a.example/rss, https://a.example/two.rss, https://b.example/rss"))
+    record = await drive_paced(integration, store, clock, seen=_seen)
+
+    assert clock.slept == [], "a silent host must not be paced"
+    assert all(r.get("waited_s") is None for r in record["sources"])
+    assert record["ok"] == 3
+    await integration.aclose()
+
+
+async def test_an_HTTP_DATE_RETRY_AFTER_IS_TREATED_AS_ABSENT(store):
+    """The seconds form only, by the brief's rule -- and for a reason.
+
+    Parsing an HTTP-date here would age the host's clock against ours, and a
+    quantity aged across two clock domains is silently inert (139.3). With the
+    date form unparseable the loop falls through to `x-ratelimit-reset`, which
+    is what this asserts: 9 s, not the date.
+    """
+    clock = FakeDurations()
+    _seen: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text=ONE_ITEM, headers={
+            "retry-after": "Wed, 14 Oct 2026 18:00:00 GMT",
+            "x-ratelimit-remaining": "0", "x-ratelimit-reset": "9"})
+
+    integration = paced_briefing(handle, sources=(
+        "https://one.example/a.rss, https://one.example/b.rss"))
+    record = await drive_paced(integration, store, clock, seen=_seen)
+
+    assert clock.slept == [9.0 + briefing_module.HOST_GAP_MARGIN_S]
+    #: recorded verbatim on the row even though it was not acted on, so a
+    #: reader can tell "sent a date" from "sent nothing"
+    assert record["sources"][0]["retry_after"].endswith("GMT")
+    await integration.aclose()
+
+
+async def test_the_SECONDS_PARSERS_refuse_what_they_cannot_use():
+    """Driven directly, including the inputs that must return None.
+
+    A parser is shown an input it must reject before it is trusted.
+    """
+    date = httpx.Headers({"retry-after": "Wed, 14 Oct 2026 18:00:00 GMT"})
+    assert briefing_module._retry_after_s(date) is None
+    assert briefing_module._retry_after_s(httpx.Headers({})) is None
+    assert briefing_module._retry_after_s(httpx.Headers({"retry-after": "12"})) == 12.0
+    assert briefing_module._retry_after_s(httpx.Headers({"retry-after": "-5"})) is None
+
+    assert briefing_module._ratelimit_reset_s(httpx.Headers({})) is None
+    assert briefing_module._ratelimit_reset_s(
+        httpx.Headers({"x-ratelimit-reset": "43"})) == 43.0
+
+    #: `_out_of_allowance` has TWO signals and both are driven, including the
+    #: 200-that-says-zero which is the one the production fix turns on
+    assert briefing_module._out_of_allowance(httpx.Headers({}), 429) is True
+    assert briefing_module._out_of_allowance(
+        httpx.Headers({"x-ratelimit-remaining": "0.0"}), 200) is True
+    assert briefing_module._out_of_allowance(
+        httpx.Headers({"x-ratelimit-remaining": "7"}), 200) is False
+    assert briefing_module._out_of_allowance(httpx.Headers({}), 200) is False

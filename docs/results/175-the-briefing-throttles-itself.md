@@ -174,6 +174,149 @@ pacing options all inherit that answer:
 **Nothing is built for this and nothing is chosen here.** The pacing lands so
 that whichever way it goes is a **constant**, not a rewrite.
 
+## 7. What landed (steps 2, 2b, 3 and 4)
+
+### Decision 72 made step 2b a ONE-CONSTANT change, because the tree already had the mechanism
+
+Ryan, 2026-10-14T17:14Z, verbatim: **"the top 5 from each source would be
+fine. Keep reddit feeds."**
+
+**`ITEMS_PER_SOURCE` already existed at 20** and is `parse_items`' own limit,
+with exactly one caller taking the default. So his ruling is
+`ITEMS_PER_SOURCE = 5` and nothing else: eighteen sources yield at most **90**
+against `MAX_ITEMS` 100, the fetch-order truncation can no longer bind, and
+every source that answers reaches the summary.
+
+**A round-robin interleaver was written and then thrown away.** Planning's
+first amendment asked for one, and it would have been a second per-source
+limiter built alongside the one the module already had — "does the tree
+already answer this?" from the wrong side, caught because his ruling landed
+before it was committed. The `collected[:MAX_ITEMS]` line stays as a safety
+bound with a comment saying it becomes a content decision again past twenty
+sources.
+
+### Step 2: paced by the host's own number, never a blanket gap
+
+| constant | value | why that value |
+|---|---|---|
+| `HOST_GAP_MARGIN_S` | 3.0 | the reset counts down in whole seconds to a boundary; waking exactly on it races the boundary |
+| `RETRY_WAIT_CAP_S` | 70.0 | a hostile or mistaken header cannot hold the job |
+| `MAX_RETRIES_PER_SOURCE` | 1 | a second cannot help a per-window allowance |
+| `WALL_CAP_MARGIN_S` | 20.0 | reserved so the record always lands |
+| `FETCH_WALL_CAP_S` | **120.0 → 300.0** | below |
+
+**There is no blanket per-host gap, deliberately.** Seventeen of eighteen
+sources never throttle us; a fixed gap would cost minutes for nothing. The
+loop waits only for a host that has *said* it is out of allowance, by that
+host's own number — and **the signal usually arrives on a 200, not a 429**:
+position 7 answered 200 carrying `remaining 0.0, reset 43`, so positions 8-10
+are paced *before* they are sent. Waiting only on a 429 would spend a failed
+request to learn what the successful one already said.
+
+**`Retry-After` is honoured first where it exists and `x-ratelimit-reset` is
+the fallback that actually fires here.** The HTTP-date form is treated as
+absent — parsing it would age the host's clock against ours, which is 139.3's
+told_silent damper in a new costume.
+
+**THE WALL CAP ROSE BECAUSE THE SCHEDULER CANCELS, NOT BECAUSE 180 > 120.**
+`scheduler.py:389` cancels the handler at `wall_cap_s` (`supervisor.py:301`
+passes `FETCH_WALL_CAP_S`), so a wait crossing the cap does not truncate the
+row — **the job is cancelled, nothing is written, and `state.briefing.cache`
+keeps the previous fetch**. At 120 s the paced path would have lost the whole
+briefing every three hours, which is strictly worse than the 429s it fixes.
+The arithmetic is in the constant's comment:
+
+```
+18 requests at ~0.7 s each (measured)           12.6 s
+3 paced same-host gaps, 60 s window + 3 margin 189.0 s
+                                      expected 201.6 s
+cap 300.0 less WALL_CAP_MARGIN_S 20.0       -> 280.0 s deadline, 78.4 s spare
+4 unexpected retries would add 252 s        -> a recorded `skipped: wall_cap`
+300 s against the 3-hourly interval            2.78 %
+```
+
+**The recorded skip is load-bearing, not decoration**: it is what keeps an
+over-budget fetch from becoming a cancellation.
+
+### The writer-side item, which is why arm 0 had to exist at all
+
+The per-source row now carries `retry_after`, `ratelimit_remaining` and
+`ratelimit_reset` **when present** — recorded only when present, so an absent
+header and an unrecorded one are not the same blank. Headers and statuses
+only, never bodies. Before this, the quantity every pacing decision turns on
+was published nowhere a reader could bound to an instant, which is
+`rest_factor`'s missing column and 153 B's missing row in a third costume.
+
+**No `row_keys` change is needed, and the brief asked me to check**: neither
+`row_keys` module nor `tests/rules/test_row_keys.py` mentions `briefing` at
+all (0 occurrences), so no declared key set covers this row. The conditional
+in the acceptance resolves negative — recorded so a later reader does not
+read it as skipped.
+
+### Step 4: the fixtures, and no test waits on a real second
+
+Nine tests in `tests/rules/test_integrations_briefing_music.py`, through the
+`httpx.MockTransport` seam. `fetch_handler` takes `monotonic` and `sleep`
+**separately from `clock`** — `clock` is a wall clock for the record's
+stamps, pacing measures elapsed, and a quantity aged across two clock domains
+is silently inert. `FakeDurations.sleep` advances the fake clock instead of
+waiting, so the handler's own `elapsed()` reads the wait back and the
+wall-cap branch is reachable offline.
+
+| test | what it pins |
+|---|---|
+| `…a_200_SAYING_THE_ALLOWANCE_IS_SPENT_PACES_THE_NEXT_REQUEST` | the fix needing no 429; the 43+3 wait; the headers on the row; `retry_after` **absent, not blank** |
+| `…a_429_IS_RETRIED_ONCE_and_the_row_says_so` | one retry, `retried: true`, the wait from `x-ratelimit-reset` |
+| `…a_host_that_429s_FOR_EVER_is_retried_once_and_then_recorded` | **one** retry, not a loop |
+| `…a_WAIT_THAT_WOULD_CROSS_THE_WALL_CAP_IS_A_RECORDED_SKIP` | the skip, and that the row still lands |
+| `…FIVE_PER_SOURCE_MEANS_EVERY_SOURCE_REACHES_THE_SUMMARY` | decision 72 end to end, shares differing by at most one |
+| `…an_UNPACED_HOST_IS_NEVER_WAITED_FOR` | the absence of a blanket gap |
+| `…an_HTTP_DATE_RETRY_AFTER_IS_TREATED_AS_ABSENT` | the fallthrough to `x-ratelimit-reset`, with the date still recorded |
+| `…the_SECONDS_PARSERS_refuse_what_they_cannot_use` | every parser shown an input it must reject |
+| `test_headlines_are_capped_per_source_and_truncated` | repinned to **his number**, not to the constant alone |
+
+**THREE FIXTURE FAULTS, FOUND BY THE FIXTURES FAILING HONESTLY**, each worth
+more than the test it fixed:
+
+1. **Every fixture asserted against a record with no `sources` key.**
+   `fetch_handler` *consults reachability first* — an unprobed integration
+   returns the "skipped, unreachable" record and none of the pacing runs. The
+   production order is probe-then-fetch and the helper `drive_paced` now does
+   that, clearing the recorder because the probe's request is the consult's
+   and not the loop's.
+2. **The always-429 host failed the PROBE**, so the retry branch never ran and
+   the test read `0 == 2`. That is the consult working; the handler now
+   answers the probe 200 and 429s thereafter.
+3. **A single enormous `reset` does not reach the wall-cap branch** —
+   `RETRY_WAIT_CAP_S` caps any one wait at 70 s, which always fits the 280 s
+   deadline. The branch is about the budget *accumulating*, so it takes six
+   same-host sources. The failure proved the hostile-header cap works before
+   it proved the budget does.
+
+**And one fault of mine that reached outside its own scope**: a blanket
+rename of `seen`/`calls` in my patch script rewrote one assert in a
+**pre-existing** test (`…CARRIES_OUR_OWN_USER_AGENT`), which went red and was
+reverted. A string replace across a shared file is the harness-that-unwrites
+family; the single line is named here rather than quietly fixed.
+
+### The reverse-apply, two arms (`bench/175/gx10-2/reverse_apply.py`)
+
+```
+BASELINE, the tree as it stands: exit 0    31 passed
+ARM A  ITEMS_PER_SOURCE 5 -> 20            exit 1   2 failed
+         assert 20 == 5 ;  assert (3 * 20) == 15
+ARM B  the pacing removed                  exit 1   2 failed, 1 passed
+         assert [] == [46.0] ;  no wall_cap skip recorded
+   both arms: bytes equal snapshot, git diff byte-identical (16,554 chars,
+   dirty before the arm: True)
+```
+
+**Arm B's "1 passed" is `…an_UNPACED_HOST_IS_NEVER_WAITED_FOR`, and it is
+supposed to pass there**: it asserts that a silent host is *not* waited for,
+which removing the pacing trivially satisfies. It is the negative control and
+cannot discriminate — said here so the 1-passed is not read as a hole, the
+same note results 174 §4 needed.
+
 ## 5. What is still owed
 
 * step 2, the per-host pacing at the writer, keyed on `x-ratelimit-reset`

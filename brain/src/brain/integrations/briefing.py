@@ -82,7 +82,24 @@ CACHE_KEY = "briefing.cache"
 #: 30"); the row keeps more so that a second reader is not re-fetching, and it
 #: is capped at all because a `state` row is rewritten whole on every fetch and
 #: fires the rendered-view hook when it lands.
-ITEMS_PER_SOURCE = 20
+#: RULED BY RYAN 2026-10-14T17:14Z, DECISION 72, verbatim: **"the top 5 from
+#: each source would be fine. Keep reddit feeds."**
+#:
+#: It was 20, and that was the LARGER of task 175's two faults. `MAX_ITEMS`
+#: (100) truncates the collected list in FETCH ORDER, so on the
+#: 2026-10-14T16:17:03.736Z fire 259 items were fetched, 100 kept, and the cap
+#: fell inside position 7: eight sources contributed **0**, the reddit feed
+#: that answered 200 among them, and both local Victoria papers, the BBC and
+#: Ars Technica were fetched and discarded in full. The briefing was
+#: cbc + dailyhive + pitchfork + weather by the accident of env-var order
+#: (gx10-1's table, results 170 section 12's own correction).
+#:
+#: At five, eighteen sources yield at most **90**, under `MAX_ITEMS`, so every
+#: source that answers reaches the summary and the fetch-order truncation can
+#: no longer decide content. It becomes a safety bound rather than a ranking
+#: -- and it would become a ranking again past twenty sources, which is the
+#: condition to watch rather than a reason to remove it.
+ITEMS_PER_SOURCE = 5
 MAX_ITEMS = 100
 
 #: The longest headline kept. A feed title is a stranger's string on its way
@@ -98,7 +115,66 @@ MAX_SOURCE_BYTES = 512_000
 #: every few hours" (`wrappers.py:91-95`, the message RRRobot returns when
 #: there is no digest yet), re-derived as a cron line rather than a claim.
 FETCH_CRON = "17 */3 * * *"
-FETCH_WALL_CAP_S = 120.0
+#: RAISED FROM 120.0 UNDER DECISION 72 ("Keep reddit feeds"), because all
+#: four reddit feeds staying means the per-host pacing below must fit inside
+#: this, and `scheduler.py:389` **CANCELS** the handler at this value
+#: (`supervisor.py:301` passes it), so a wait that crosses it loses the WHOLE
+#: row -- not a partial one -- and leaves the previous fetch in
+#: `state.briefing.cache`. At 120.0 the paced path would have been cancelled
+#: every three hours, which is strictly worse than the 429s it fixes.
+#:
+#: THE ARITHMETIC, from the measured numbers (results 175 section 2):
+#:
+#:     18 requests at ~0.7 s each (measured)          12.6 s
+#:     3 paced same-host gaps, 60 s window + 3 margin 189.0 s
+#:                                           expected 201.6 s
+#:     this cap 300.0 less WALL_CAP_MARGIN_S 20.0  -> 280.0 s deadline
+#:                                               spare 78.4 s
+#:
+#: Four UNEXPECTED retries would add 252 s and cross the deadline; that path
+#: ends in a recorded `skipped: "wall_cap"` row, never a cancellation, which
+#: is why the recorded skip is load-bearing and not decoration. 300 s is
+#: 2.78 percent of the three-hour `FETCH_CRON` interval.
+FETCH_WALL_CAP_S = 300.0
+
+#: TASK 175. THE PACING CONSTANTS, AND THE ARM EACH COMES FROM.
+#:
+#: Measured on gx10-2 2026-10-14T17:02-17:04Z with this module's own client
+#: (`bench/175/gx10-2/arm0_single.py`, `arm0b_mechanism.py`, results 175
+#: section 2): `www.reddit.com` allows **one request per 60-second window per
+#: HOST** -- `x-ratelimit-remaining` reads `0.0` after a SINGLE request -- and
+#: the window is boundary-aligned, derived to 0.279 s from two readings
+#: counting down in real time. A second request 0.7 s later to a DIFFERENT
+#: PATH on the same host is 429, so the limiter has no per-endpoint component.
+#:
+#: **THERE IS NO BLANKET GAP, DELIBERATELY.** A fixed per-host gap applied to
+#: all eighteen sources would cost minutes for the seventeen hosts that never
+#: throttle us. The loop paces only a host that has SAID it is out of
+#: allowance, by that host's own number.
+#:
+#: **AND `Retry-After` IS NEVER SENT BY THIS HOST** -- `ABSENT` on all four
+#: readings including the 429. A retry keyed on it alone, which is what task
+#: 175's brief first asked for, could never have fired here: green, inert and
+#: indistinguishable from a working retry. So `Retry-After` is honoured FIRST
+#: where it exists (it is the standard) and `x-ratelimit-reset` is the
+#: fallback that actually fires on reddit.
+
+#: Added to a host's stated reset: it counts down in whole seconds to a
+#: boundary, and waking exactly on it races the boundary.
+HOST_GAP_MARGIN_S = 3.0
+
+#: A hostile or mistaken header cannot hold the job: no single wait exceeds
+#: this, whatever a host asks for.
+RETRY_WAIT_CAP_S = 70.0
+
+#: One, per source. A second cannot help a per-window allowance and doubles
+#: the wall cost of a host that is simply saturated.
+MAX_RETRIES_PER_SOURCE = 1
+
+#: Reserved out of `FETCH_WALL_CAP_S` so the record always lands: it covers
+#: the eighteen requests' own time and the row write, and the loop stops
+#: WAITING (never mid-request) once a wait would cross the difference.
+WALL_CAP_MARGIN_S = 20.0
 
 #: TASK 170 STEP 3: THE WEATHER IS NOT AN RSS FEED and is declared by a scheme
 #: inside `BRIEFING_SOURCES` rather than a second env key, so one line in
@@ -276,6 +352,81 @@ class BriefingProbe:
             f"{sanitize_error(_host(first))} answered HTTP {response.status_code}"
             f" ({of_n})"
         )
+
+
+def _retry_after_s(headers: Any) -> float | None:
+    """`Retry-After` in SECONDS form, or None.
+
+    TASK 175. The HTTP-date form is treated as ABSENT by the brief's rule, and
+    that is right for a reason beyond brevity: parsing a date here would mix
+    the host's clock with ours, and a quantity aged across two clock domains
+    is silently inert (139.3's told_silent damper).
+    """
+    raw = headers.get("retry-after")
+    if raw is None:
+        return None
+    try:
+        seconds = float(str(raw).strip())
+    except (TypeError, ValueError):
+        return None          # an HTTP-date, or junk: absent by rule
+    return seconds if seconds >= 0.0 else None
+
+
+def _ratelimit_reset_s(headers: Any) -> float | None:
+    """Seconds until this host's rate window ends, per its own header.
+
+    Derived in results 175 section 2: `x-ratelimit-reset` counts down in whole
+    seconds to a boundary, two readings 0.721 s apart implying the same
+    boundary to 0.279 s, and the next window 60.110 s later.
+    """
+    raw = headers.get("x-ratelimit-reset")
+    if raw is None:
+        return None
+    try:
+        seconds = float(str(raw).strip())
+    except (TypeError, ValueError):
+        return None
+    return seconds if seconds >= 0.0 else None
+
+
+def _out_of_allowance(headers: Any, status: int) -> bool:
+    """Has this host told us we have nothing left?
+
+    TWO INDEPENDENT SIGNALS, and the first is why the fix works at all: on the
+    production row position 7 answered **200** carrying `remaining 0.0` and
+    `reset 43`, so the loop can know positions 8-10 must wait BEFORE it sends
+    them. Waiting only on a 429 would spend a failed request to learn what the
+    successful one already said.
+    """
+    if status == 429:
+        return True
+    raw = headers.get("x-ratelimit-remaining")
+    if raw is None:
+        return False
+    try:
+        return float(str(raw).strip()) <= 0.0
+    except (TypeError, ValueError):
+        return False
+
+
+def _header_notes(headers: Any) -> dict[str, Any]:
+    """The rate headers onto the row, when PRESENT.
+
+    TASK 175's writer-side item. `Retry-After` and the `X-Ratelimit-*` family
+    were captured nowhere before this, so the quantity every pacing decision
+    turns on could not be bounded to an instant by any reader -- the same
+    shape as `rest_factor`'s missing column and 153 B's missing row. Recorded
+    only when present, so an absent header and an unrecorded one are not the
+    same blank; headers and statuses only, never bodies.
+    """
+    notes: dict[str, Any] = {}
+    for key, name in (("retry-after", "retry_after"),
+                      ("x-ratelimit-remaining", "ratelimit_remaining"),
+                      ("x-ratelimit-reset", "ratelimit_reset")):
+        raw = headers.get(key)
+        if raw is not None:
+            notes[name] = str(raw)
+    return notes
 
 
 def _host(url: str) -> str:
@@ -541,6 +692,14 @@ def fetch_handler(
     store: Any = None,
     writer: str = "brain.integrations",
     clock: Any = None,
+    #: TASK 175: the DURATION clock and the sleep, injected SEPARATELY from
+    #: `clock`. `clock` is a WALL clock returning datetimes and is where the
+    #: record's stamps come from; pacing measures ELAPSED, and a quantity aged
+    #: across two clock domains is silently inert. So the wait has its own
+    #: monotonic source and its own sleep, and a test injects both rather than
+    #: sleeping -- no test here waits on a real second.
+    monotonic: Any = None,
+    sleep: Any = None,
     #: TASK 170 STEP 2: the LEAVING edge. This job has a cron of its own and
     #: runs whether or not a summary did, so it is the only thing that
     #: reliably fires after a summary has gone stale; `apply_family` withdraws
@@ -556,9 +715,15 @@ def fetch_handler(
     row with `source = "integration"` and returns, so the row stays `success`
     and the reason is in the record.
     """
+    import asyncio as _asyncio
     import datetime as _dt
+    import time as _time
 
     now = clock or (lambda: _dt.datetime.now(_dt.UTC))
+    #: TASK 175, `time.monotonic` and not the wall clock on purpose: an NTP
+    #: step or a DST edge must not turn a 43-second wait into an hour.
+    elapsed = monotonic or _time.monotonic
+    pause = sleep if sleep is not None else _asyncio.sleep
 
     def _record(payload: dict[str, Any]) -> None:
         if store is None:
@@ -598,6 +763,12 @@ def fetch_handler(
 
         results: list[dict[str, Any]] = []
         collected: list[dict[str, Any]] = []
+        #: TASK 175: the wall budget. `scheduler.py:389` CANCELS this handler
+        #: at `FETCH_WALL_CAP_S`, so a wait that crosses the cap costs the
+        #: whole row and not a partial one. The loop stops waiting instead.
+        wall_deadline = elapsed() + max(0.0, FETCH_WALL_CAP_S - WALL_CAP_MARGIN_S)
+        #: host -> the monotonic instant that host said we may ask again.
+        host_ready_at: dict[str, float] = {}
         client = probe._open()  # noqa: SLF001 - one client per integration, on purpose
 
         #: TASK 170 STEP 3: THE WEATHER FIRST, and a failure here is a recorded
@@ -621,23 +792,86 @@ def fetch_handler(
                          type(exc).__name__)
             results.append(row)
 
+        async def _fetch_once(url: str, host: str, row: dict[str, Any]
+                              ) -> list[dict[str, Any]] | None:
+            """One request. Fills `row`, returns its items, or None on error.
+
+            TASK 175: it also records the rate headers and updates this host's
+            `host_ready_at` from whatever the host said about its allowance --
+            on a 200 as readily as on a 429, which is the half that fixes the
+            production case: position 7 answered 200 carrying
+            `remaining 0.0, reset 43`, so positions 8-10 are paced BEFORE they
+            are sent rather than after they fail.
+            """
+            try:
+                response = await client.get(url, timeout=FETCH_TIMEOUT_S)
+            except (httpx.HTTPError, OSError) as exc:
+                row.update(ok=False, error=sanitize_error(f"{type(exc).__name__}: {exc}"))
+                return None
+            body = response.content[:MAX_SOURCE_BYTES]
+            items = parse_items(body, host) if response.status_code < 400 else []
+            row.update(
+                ok=response.status_code < 400,
+                status=response.status_code,
+                bytes=len(body),
+                truncated=len(response.content) > len(body),
+                items=len(items),
+                **_header_notes(response.headers),
+            )
+            if _out_of_allowance(response.headers, response.status_code):
+                wait = _retry_after_s(response.headers)
+                if wait is None:
+                    wait = _ratelimit_reset_s(response.headers)
+                if wait is not None:
+                    host_ready_at[host] = elapsed() + min(
+                        wait + HOST_GAP_MARGIN_S, RETRY_WAIT_CAP_S)
+            return items
+
         for url in probe.sources:
             host = _host(url)
             row: dict[str, Any] = {"source": host}
-            try:
-                response = await client.get(url, timeout=FETCH_TIMEOUT_S)
-                body = response.content[:MAX_SOURCE_BYTES]
-                items = parse_items(body, host) if response.status_code < 400 else []
+
+            #: PACE FIRST, on this host's own stated window. Only a host that
+            #: has said it is out of allowance is ever waited for: there is no
+            #: blanket gap, because seventeen of eighteen sources never
+            #: throttle us and a fixed gap would cost minutes for nothing.
+            due = host_ready_at.get(host)
+            if due is not None and due > elapsed():
+                wait = due - elapsed()
+                if elapsed() + wait > wall_deadline:
+                    #: A RECORDED SKIP, NEVER A SILENT ABSENCE. The
+                    #: alternative is waiting past the cap, which gets the
+                    #: handler cancelled and loses every row.
+                    row.update(ok=False, items=0, skipped="wall_cap",
+                               would_wait_s=round(wait, 1))
+                    results.append(row)
+                    continue
+                await pause(wait)
+                row["waited_s"] = round(wait, 1)
+
+            items = await _fetch_once(url, host, row)
+
+            #: ONE retry, and only where a wait is both STATED and AFFORDABLE.
+            if (items is not None and not row.get("ok")
+                    and row.get("status") in (429, 503)
+                    and MAX_RETRIES_PER_SOURCE >= 1):
+                again = host_ready_at.get(host)
+                if again is not None and again > elapsed():
+                    wait = again - elapsed()
+                    if elapsed() + wait <= wall_deadline:
+                        await pause(wait)
+                        waited_before = row.get("waited_s", 0.0)
+                        retried: dict[str, Any] = {"source": host}
+                        items = await _fetch_once(url, host, retried)
+                        retried["retried"] = True
+                        retried["waited_s"] = round(waited_before + wait, 1)
+                        row = retried
+                    else:
+                        row["retry_skipped"] = "wall_cap"
+                        row["would_wait_s"] = round(wait, 1)
+
+            if items:
                 collected.extend(items)
-                row.update(
-                    ok=response.status_code < 400,
-                    status=response.status_code,
-                    bytes=len(body),
-                    truncated=len(response.content) > len(body),
-                    items=len(items),
-                )
-            except (httpx.HTTPError, OSError) as exc:
-                row.update(ok=False, error=sanitize_error(f"{type(exc).__name__}: {exc}"))
             results.append(row)
         record = {
             "fetched_at": utc_iso(now()),
@@ -646,6 +880,10 @@ def fetch_handler(
             # faculty summarises these when the row is fresh and writes "no
             # news today" when it is not (D10), so a fetch that reached every
             # source and found nothing to say is a *written* fact here.
+            #: Under decision 72 this cannot bind: 18 sources x
+            #: ITEMS_PER_SOURCE 5 is at most 90 against MAX_ITEMS 100. It
+            #: stays as a safety bound, and becomes a content decision again
+            #: only past twenty sources.
             "items": collected[:MAX_ITEMS],
             "ok": sum(1 for r in results if r.get("ok")),
         }
@@ -1022,6 +1260,10 @@ __all__ = [
     "FETCH_CRON",
     "FETCH_TIMEOUT_S",
     "FETCH_WALL_CAP_S",
+    "HOST_GAP_MARGIN_S",
+    "MAX_RETRIES_PER_SOURCE",
+    "RETRY_WAIT_CAP_S",
+    "WALL_CAP_MARGIN_S",
     "FAMILY",
     "MAX_SOURCE_BYTES",
     "NAME",
