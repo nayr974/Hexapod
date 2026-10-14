@@ -108,7 +108,7 @@ must fall on the side of animating, never of flattening. Driven three ways: no
 callable at all, a row that is not a dict, a row with no conversation block;
 each with a positive control so the three are not an empty instrument.
 
-The wiring at `app.py:2205` is pinned by AST — the one `emotion_tap(` call must
+The wiring is pinned by AST — the one `emotion_tap(` call in `app.py` must
 pass `in_conversation`, and the value must not be a `Constant`, because a
 literal there would be the boot's answer for ever.
 
@@ -218,6 +218,50 @@ One zero quoted nowhere: `facing` appears on 0 of 1,595,604 ledger rows, which
 is blind rather than evidence — `_write_row`'s key list has no slot for it.
 
 ---
+
+## 5a. The after-instrument has MOVED, and the doc's zero is now stale
+
+§5 said `facing_off` "was 0 before this landed and will stay 0 until a reply is
+spoken with a conversation active", and called its zero meaningless until then.
+**It has moved.** Read 2026-10-14 06:50Z from the Pi's `:8765/status` on `body`
+0.8.10 (gx10-1, measured there):
+
+| | |
+|---|---|
+| `motion.emotion.facing_off` | **16** |
+| `applied` | 392 |
+| `facing_bad` / `unknown_tag` / `cleared` | 0 / 0 / 0 |
+| `last_tag` | `thinking` |
+
+**4.1 % of emotion applications withheld the facing channels**, which is the
+tap asking `in_conversation` at EMIT and the body honouring it — the whole
+mechanism, end to end, on the robot. `facing_bad 0` beside it says no frame
+carried an unreadable `facing` key, so the 16 are decisions and not parse
+failures. The zero is no longer the reading; this number is, and it is the first
+evidence from the robot rather than from the frames this tree builds.
+
+**AND THE CITATION IN §4 WAS WRONG WHEN IT WAS WRITTEN, which is a different
+fault from a stale one.** It said the wiring was "at `app.py:2205`". At 167's
+own commit `cd9b9c00` the `emotion_tap(` call was at `:2209` and its
+`in_conversation=` argument at `:2219`; `:2205` was mid-way through an unrelated
+TASK 44 comment, and today it is a blank line. The same number went into
+`moment.py`'s new comment, into brief 167, and a third number (`app.py:2195`)
+into my own handoff message — **three numbers for one argument, none of them
+ever right** (gx10-1's census, verified here at source: the one `emotion_tap(`
+call is at `:2304`, its argument at `:2314`).
+
+The mechanism is worth naming because it is not the rot we have been logging.
+167 ADDED six comment lines immediately above `moment.py`'s expression and then
+cited the line number it had read BEFORE its own edit — so
+`moment.py:1804-1805` now points at 167's own comment *about* the thing it was
+trying to cite. A citation taken from a pre-edit read of the file you are
+editing is wrong at birth, and every later move (147 B.2 pushed the `app.py`
+site another +95) is a second layer on a pointer that never resolved once. The
+repair is not a fourth number: it is to name **the one `emotion_tap(` call in
+`app.py`**, which this task's own AST test already pins, so the citation cannot
+rot. The four code-side sites are gx10-1's in its current window; brief 167's
+`moment.py:1804-1805` is the planning session's file and is reported to it with
+the verified numbers rather than edited here.
 
 ## 6. What this does not claim, and what is owed
 
