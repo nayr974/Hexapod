@@ -49,7 +49,8 @@ the robot complains that it doesn't exist". Author: the planning session.
    `*_MSC_CitypageWeather_s0000775_en.xml` in the current or previous UTC
    hour, parsed as XML: `currentConditions` and the forecasts), NOT an RSS
    feed; (c) calendars from a `calendars.txt` in the Mac's workspace, PRIVATE
-   URLs not in any repo, which only Ryan can place (the open half of 66).
+   URLs not in any repo; RYAN, 2026-10-14 09:1xZ: "ah, leave the calendars out
+   for now", so no calendar reader is built and 66 is closed on news and weather.
    THE ENV HALF, corrected on gx10-1's live read (05:3xZ, from
    `/health.integrations.credentials`): `~/.config/hexapod/integrations.env`
    DOES NOT EXIST on gx10-1 (exists false, all four keys false; no file in
