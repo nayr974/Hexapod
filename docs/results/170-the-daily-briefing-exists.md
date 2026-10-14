@@ -1,0 +1,329 @@
+# Results 170: the daily briefing exists
+
+Box: gx10-2. Brief: `docs/tasks/170-the-daily-briefing-exists.md` (steps 2b and
+the probe ruling added 2026-10-14 ~09:0xZ). Ryan's ask, 2026-10-14 05:0xZ: "can
+we also queue a fix or the implementation of the daily briefing? the robot
+complains that it doesn't exist".
+
+Built on gx10-2, local until its receipt; the publishing restart is gx10-1's.
+
+## 1. What was wrong, and what the three halves are
+
+The fetch half existed (task 12 D.3) over an EMPTY source list, so the probe
+answered `no sources configured`, nothing ever filled `state.briefing.cache`,
+the tool family was stubbed to nothing, and the Self block printed the absence
+on every turn. That sentence is what the robot repeats when asked for the news.
+
+Three halves land here:
+
+1. **the summarise job** (`briefing_summarize`), which turns the cache into
+   `state.briefing.summary`;
+2. **the family**, one read-only tool registered only while that row is fresh;
+3. **the weather**, ported from the old robot's `update-cache.py`.
+
+## 2. THE USER-AGENT IS LOAD-BEARING, AND THE PORT DROPPED IT
+
+gx10-1 root-caused this from the live probe (`probes 2, failures 2, last_error
+"ReadTimeout:"`, re-probing every 20 s against seventeen feeds that answer) and
+sent the measurement. **Reproduced independently on gx10-2 before the fix
+landed**, same URL, same stack, `httpx 0.28.1`:
+
+```
+$ uv run --no-sync python -  # httpx.get(..., timeout=10.0, follow_redirects=True)
+httpx default UA               -> ReadTimeout after 10.107s
+Reachy/1.0 (briefing cache)    -> HTTP 200  0.094s  bytes=23215
+```
+
+gx10-1's own four readings, same byte count (23,215), on the other box:
+
+```
+httpx default UA (none set)   -> ReadTimeout after 10.091s
+"Reachy/1.0 (briefing cache)" -> HTTP 200  0.164s  bytes=23215
+"curl/8.5.0"                  -> HTTP 200  0.081s  bytes=23215
+EMPTY User-Agent              -> HTTP 200  0.090s  bytes=23215
+```
+
+**An empty agent works and `curl` works; only httpx's own default string is
+refused.** It is not a timeout that is too short -- gx10-1 reproduced the
+`ReadTimeout` at 2 s, 5 s and 10 s alike while `curl` fetched the same URL in
+71 ms. The old script's `USER_AGENT = "Reachy/1.0 (briefing cache)"` lived in
+its `fetch()` helper and the port kept it for the WEATHER calls only, where it
+was written per request; the shared `httpx.AsyncClient` was built with no
+`headers=` at all.
+
+Fixed by putting it on the CLIENT, so the probe and every feed fetch carry it
+(`briefing.py`, `USER_AGENT`, `BriefingProbe._open`). The arm is
+`test_EVERY_REQUEST_THE_INTEGRATION_MAKES_CARRIES_OUR_OWN_USER_AGENT` in
+`tests/rules/test_integrations_briefing_music.py`: it captures the agent off
+every request the production handler makes -- the probe's one and both sources'
+-- and asserts none of them starts with `python-httpx`.
+
+**Driven on the pre-fix code by reverse-applying the one line:**
+
+```
+--- REVERSE-APPLIED (the client's header removed) ---
+E  AssertionError: assert {'python-httpx/0.28.1'} == {'Reachy/1.0 (briefing cache)'}
+FAILED ...::test_EVERY_REQUEST_THE_INTEGRATION_MAKES_CARRIES_OUR_OWN_USER_AGENT
+--- RESTORED ---
+bytes equal the snapshot: YES
+git diff byte-identical to before the arm: YES
+```
+
+So the arm reproduces the live defect, with the exact string `cbc.ca` refuses,
+rather than only killing a mutant of the fix.
+
+## 3. The probe reads ONE source, and the row now says so
+
+Ruled by this box as the owner, with gx10-1's design point adopted: the probe
+GETs `sources[0]` and nothing else. That is a cheap liveness answer to "can
+this box reach the news at all" and it is **not** a check that the other
+sixteen resolve; the FETCH is that check, and it records `ok` and `failed` per
+source per run.
+
+What changed is the wording, in both directions, so a reader of `/health`
+cannot take either row for the other:
+
+```
+reachable:   https://www.cbc.ca answered HTTP 200 (1 of 17 source(s) probed; the fetch reads them all)
+unreachable: https://www.cbc.ca is unreachable (1 of 17 source(s) probed; the fetch reads them all)
+```
+
+A green row over sixteen dead feeds and a red row over sixteen live ones are
+both reachable states of this design, and the sentence is what keeps that
+readable. `tests/rules/test_integrations.py` asserts the `1 of 2` form beside
+the fetch's `ok == 2`.
+
+## 4. The family keys on the SUMMARY, never on the probe
+
+`IntegrationRunner` registers every family in an integration's `families` dict
+on the probe's first success and withdraws it on the first failure. That is
+right for Home Assistant and Roon and wrong here: `cbc.ca` answering says the
+box can reach the news, not that there is a briefing to read. So the briefing's
+`families` dict **stays empty on purpose** (`build`'s docstring now says so,
+and an arm would go red if somebody filled it), and the family is applied by
+`apply_family` from the two jobs.
+
+One predicate, `summary_state`, is the single reader of
+`state.briefing.summary` for all three consumers -- the tool, the registration
+and the Self block's sentence. Three readers of one quantity is the fault
+brief 171 exists for (`bid.py:316` reads resting as `rest_factor() <= 0.0`,
+`submit.py:139-140` as `< 1.0`), so the predicate is written once:
+`fresh = present and not no_news and stories and age <= FRESH_S`. A `no_news`
+row is a row that SAYS there is no briefing, and registering a tool over it
+would be the 2026-06-21 failure with a new name.
+
+**The two edges, and the window between them.** The ARRIVING edge is
+`briefing_summarize`'s, applied the moment the row is written, so the tool
+exists for the turn after the summary lands rather than at the next probe. The
+LEAVING edge is `briefing_fetch`'s, because the fetch has a cron of its own
+(`17 */3`) and the summarise job does not -- it is armed by the fetch's
+`triggers`. So a summary that goes stale is withdrawn **within one
+`FETCH_CRON` period (3 h here) of going stale**, against a 6 h freshness
+window, and in that window the tool can still be called. It answers with
+`stale: true` and `age_hours` rather than reading yesterday's news as today's:
+an affordance that lingers is a smaller fault than a stale answer that does
+not say it is stale. Both are driven
+(`test_THE_TOOL_SAYS_IT_IS_STALE_RATHER_THAN_READING_YESTERDAY_AS_TODAY`).
+
+The application runs in a `finally`, so a fetch that RAISES still re-evaluates:
+a stale summary must not keep its tool because the feeds went down
+(`test_a_fetch_that_raises_still_re_evaluates_the_family`).
+
+## 5. The Self block's sentence per state
+
+Four states, not three, and the fourth is why there is no double line:
+
+| state | the line |
+|---|---|
+| no summary row | nothing here -- today's "no sources configured" is the INTEGRATION's line, written by the probe and rendered by `integration_lines` only when `reachable is False` |
+| fresh | `Briefing: the news briefing was fetched at 16:17: 3 stories, ask me for them.` |
+| `no_news` | `Briefing: no news today: no items.` |
+| stale | `Briefing: no news today: stale.` |
+
+Driven at `tests/rules/test_briefing_weather_and_family.py` section 5. The time
+is rendered in the robot's own zone (23:17Z reads `16:17`), which is the zone
+the model is told the time in. The key joins `SELF_LINES` -- the Self block's
+read set is exactly that tuple -- and the line sits last, before the
+integration lines, so `_cap_lines` (which drops from the end) gives it up
+before any of section 6's. `tests/rules/test_self_block.py`'s order pin carries
+the new kind, and asserts the line renders NOTHING without its row, which is
+why section 6's eight lines are unchanged by its arrival.
+
+## 6. The weather, ported, with one bug fixed
+
+`parse_weather` and `fetch_weather` are `update-cache.py`'s, with three things
+the brief's citation (`:50-112`) would have lost -- the forecast loop and the
+`return` sit below that range (gx10-1's correction, taken before the port).
+
+**The one deliberate change is a bug fix, not a port decision:**
+
+```python
+feels = cc.find("windChill") or cc.find("humidex")     # the original
+```
+
+An `Element` with no children is FALSEY, so a childless `<windChill>` -- which
+is what EC publishes when there is a wind chill and no nested elements -- falls
+through to `humidex` and reports the wrong quantity under the right name. On
+the test's EC-shaped XML the original says **"feels like 31C" on an 8.3C windy
+evening**. It gives the answer you want most of the year in Victoria, which is
+why it survived. Python also now raises a `DeprecationWarning` for that truth
+test, so a future version flips it to always-windChill: a DIFFERENT wrong
+answer, which is why it could not be left as a comment.
+
+The port is `is not None`, and the row carries `feels_like_kind` (the
+element's own tag) so a reader never has to infer which quantity it is. The arm
+runs the ORIGINAL line against the same bytes
+(`test_THE_PORTED_TRUTHINESS_BUG_REPORTS_THE_HUMIDEX_ON_A_COLD_DAY`), so the
+number this fix is worth is in the record:
+
+```
+original line -> <humidex> 31.0   on a day whose temperature is 8.3
+ported        -> feels_like_c 2.0, feels_like_kind 'windChill'
+```
+
+**The filename is discovered, not constructed.** The EC path carries a
+timestamp, so the hour directory is listed and the newest matching file taken,
+with a one-hour fallback. Driven with an empty current hour and two files in
+the previous one, including one for another site code, which the regex must not
+take.
+
+**The old script's one hard failure is deliberately not carried.** It raised
+`RuntimeError` when no file matched and the whole cache update died with it.
+Here `fetch_weather` raises `LookupError` and the CALLER records a skip, so a
+briefing with seventeen working feeds and a quiet datamart still has a
+briefing. The fetch row counts `weather_sources` and `weather_ok` separately,
+so "the weather failed" is distinguishable from "no weather is configured" --
+the same zero in `items` otherwise.
+
+**The source scheme.** `weather:s0000775` is partitioned out of
+`BRIEFING_SOURCES` BEFORE the probe sees it: a probe handed that string would
+GET it, fail, and report the briefing unreachable while seventeen feeds worked.
+An entry that is neither a URL nor a known scheme is counted, never dropped
+silently, and `unknown_sources` returns **the scheme only** -- a misconfigured
+line could carry a private calendar URL and this number goes into a ledger row.
+
+## 7. The summarise job: why it is async and what it does not write
+
+**It calls the gateway itself.** `mind/briefing.py`'s `call_text` is
+SYNCHRONOUS and expects `ctx.gateway.complete(messages, deadline_s=,
+consumer=)` -- the shape of `mind/nightly.py`'s `GatewayProxy`, an RPC stub for
+a faculty running in a spawned child. The brain's real `ModelGateway.complete`
+is `async` and takes a `CompletionRequest`. Reusing `call_text` would have
+meant either the wrong object or a synchronous HTTP call on the event loop,
+which is invariant 16 and task 166's whole subject. The PURE halves are reused
+unchanged: `cache`, `items`, `fresh`, `prompt`, `FRESH_S`, `NO_NEWS`,
+`HIGHLIGHTS`.
+
+**It does not write `state.mind.briefing`.** That row is the nightly faculty's:
+s20's block and the digest's News row read it, and a job firing after every
+fetch would move when those are written. This writes
+`state.briefing.summary`, asserted by
+`test_IT_DOES_NOT_WRITE_THE_NIGHTLYS_OWN_ROW`.
+
+**The priority is the AMBIENT one, and that is a change of meaning.**
+`docs/contracts/model-gateway.md` numbers the priorities "0 interactive, 1
+ambient, 2 nightly", so REWRITE-PLAN 6.4's literal "priority 2" is today's
+NIGHTLY priority. The brief re-reads it as ambient deliberately, so the summary
+runs sooner than a nightly faculty would while staying behind the gateway's
+speech hold (`_check_ambient_hold` refuses tier A at priority >= 1 while the
+robot speaks) and abortable for his voice. Recorded because a reader comparing
+this to REWRITE-PLAN sees "2" and assumes nothing changed.
+
+**No cron, and that is the point.** `briefing_summarize` is armed by
+`triggers=("briefing_summarize",)` on `briefing_fetch`'s own spec
+(`jobs.yaml:48`'s `boundary_0400 triggers: [prefix_rewarm]` is the precedent,
+`scheduler.py:381` fires them on success) and guarded by
+`after=("briefing_fetch",)`, both resolved through the scheduler's ledger by
+name. **The brief's cron would have been a number to get wrong**: it asked for
+`1 6,9,12,15,18,21`, carried from the old robot's `0 6,9,...` fetch, and THIS
+tree fetches at `17 */3`, so the summary would have run 16 minutes BEFORE each
+fetch -- reading the previous one's cache, still inside `FRESH_S`, so it would
+have looked like it worked, and finding nothing at all on the first run after
+the sources are placed. It is registered at runtime rather than in `jobs.yaml`
+because `after` there is validated against the FILE (`jobs.py:170-173`) and
+`briefing_fetch` is a runtime job -- a declared dependency would raise
+`JobsError` and the brain would refuse to load its registry at boot. Read back
+off the live registry:
+
+```
+briefing_fetch       cron='17 */3 * * *'  after=() triggers=('briefing_summarize',) misfire=skip
+briefing_summarize   cron=None            after=('briefing_fetch',) triggers=() misfire=coalesce
+                     fires on its own: False   handler is coroutine fn: True
+```
+
+Every outcome is a written reason rather than a failed job: `no cache`, `no
+items`, `stale`, `no gateway`, `held` (the speech hold refusing it, which is
+the design working), `empty reply`. A reply that never produced the
+`## Highlights` marker records ZERO stories rather than inventing a split, so
+the count is visibly wrong in the row, which is what a reader needs. The ledger
+rows carry counts and the sha, never the text: `ledger` is never pruned, and
+eight summaries a day would put the news cycle in it twice over.
+
+## 8. Four corrections to the brief, each checked at the file
+
+1. **`unregister_family` does not exist.** The registry's two calls are
+   `register_family` and **`withdraw_family`** (`tools/registry.py:336`,
+   `:373`). Used as named.
+2. **`reserved_names.py` is not about tool names.** It is the list of names
+   `enrol_face` will not take from one hearing (`anon`, the robot's own names);
+   nothing there touches tools. Tool-name uniqueness is enforced by
+   `register_family` itself, which raises when another family owns the name, so
+   nothing was needed.
+3. **`CORE_FAMILIES` is the knob-selected core set** (`camera`, `deep_think`,
+   `enrolment`, `memory`, `web`), chosen by `BRAIN_TOOL_FAMILIES`. `rest` is
+   not in it either; an integration family does not belong there and was not
+   added.
+4. **`:50-112` is not the whole of the old `fetch_weather`** (gx10-1's
+   correction, adopted before the port): the forecast loop and the `return` are
+   below it.
+
+## 9. The arms
+
+`tests/rules/test_briefing_weather_and_family.py`, 22 tests:
+
+| section | what is driven |
+|---|---|
+| 1 | the truthiness bug against the original line; the six forecast periods; a partial file; the discovered filename with its one-hour fallback; the quiet datamart as a `LookupError` |
+| 2 | the weather entry partitioned out before the probe; an unknown entry counted by SCHEME with no URL echoed |
+| 3 | `summary_state` as one reader: absent, fresh, `no_news`, past `FRESH_S` |
+| 4 | a reachable briefing with no summary registering NOTHING; the family arriving with the summary and leaving at the next fetch; a raising fetch still re-evaluating; the tool through `registry.execute`; the stale answer |
+| 5 | the Self block's four states; `1 story` not pluralised |
+| 6 | the summarise job: the row and the family; not the nightly's row; a stale cache; `no cache` / `no items` / `no gateway`; a held call; counts-not-text in the ledger; a reply with no marker |
+
+Plus the user-agent arm and the `1 of N` probe wording in the two files that
+already covered this integration. No network: `httpx.MockTransport`, a stub
+gateway, or a pure function over bytes.
+
+Two tests the change made red, both carried rather than relaxed:
+`test_the_scrobble_job_is_not_in_the_integration_supervisors_list` and
+`test_attach_registers_one_probe_job_per_integration` pin the armed job list,
+which now ends `"briefing_fetch", "briefing_summarize"`; and
+`test_the_order_is_section_sixes_order` pins the Self block's line kinds. Each
+is the whole tree catching an addition, which is what they are for.
+
+## 10. Decision 66: the sources are not placed yet
+
+`BRIEFING_SOURCES` is still empty on gx10-1, so every figure above is from the
+arms and none from a live fetch. The open half is Ryan's: the seventeen feed
+URLs can be placed now (the fetch half has always taken URLs), the
+`weather:s0000775` entry is placed only after this code lands (the parser
+recognises the scheme from here), and the calendar URLs are private and his
+alone. gx10-1's classifier refuses the create as a Secret-Store write, so the
+line is Ryan's to type in that session.
+
+The after-instrument needs no code: `/health.integrations.credentials` prints
+`exists` and a four-key boolean map, `/health.tools.families` lists what is
+registered at this instant, and the probe's `no sources configured` ending is
+the transition. gx10-1 read the first half of this live already: `exists false
+-> true`, `BRIEFING_SOURCES false -> true`, and
+`integrations[briefing].detail` moving from `no sources configured` to
+`https://www.cbc.ca is unreachable` -- the transition firing and the fill
+failing, which is section 2's finding.
+
+## 11. What is not done here
+
+- **Live** (step 5): the first fetch, the first summary, the family's
+  registration read from `/health`, and the Self block's live sentence. The
+  publishing restart is gx10-1's and the sources are Ryan's; this file gains
+  the step line when both have happened.
+- The receipt: one five-gate receipt on gx10-2, announced to gx10-1.

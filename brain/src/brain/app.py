@@ -3849,7 +3849,20 @@ class Brain:
 
         try:
             supervisor = build_integrations(
-                registry=self.tools, store=self.store, config=self.config
+                registry=self.tools, store=self.store, config=self.config,
+                #: TASK 170: `briefing_summarize`'s one Tier A call, at the
+                #: ambient priority so the gateway's own speech hold keeps it
+                #: off his turns. ORDERING CHECKED rather than assumed, the
+                #: three lines re-read in the hour this landed: `self.gateway`
+                #: is DECLARED `None` at `:1791`, assigned exactly once at
+                #: `:2034` (`ModelGateway(`), and `_build_integrations` is
+                #: CALLED from `:2224`, so the real gateway is in hand here and
+                #: the closure cannot capture a `None` later filled. If someone
+                #: reorders those, the job writes `no_news` with
+                #: `reason: "no gateway"` -- a degradation a census can READ,
+                #: which is what the fail-open rule asks for, rather than a
+                #: silent "no news today" that looks like a quiet news day.
+                gateway=self.gateway,
             )
         except Exception as exc:  # noqa: BLE001 - never worth a failed start
             log.warning("integrations: could not be built (%s)", exc, exc_info=True)

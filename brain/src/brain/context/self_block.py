@@ -119,6 +119,10 @@ SOMA_KEY = "mind.soma"
 TASTE_KEY = "mind.taste"
 DURABLE_INTENT_KEY = "mind.route_intents_durable"
 REST_KEY = "rest"
+#: TASK 170 STEP 2: the summarise job's row, read through
+#: `integrations.briefing.summary_state` so the sentence, the tool and the
+#: family's registration cannot disagree about "is there a briefing".
+BRIEFING_KEY = "briefing.summary"
 
 #: §6 line 3's source is `inner_voice.json.need_bands`. The lane election that
 #: writes it is task 14 Part C's -- section 1.2, "Need lane / bands / routed
@@ -378,6 +382,61 @@ def _intent(ctx: Ctx) -> str:
     return ""
 
 
+def _briefing(ctx: Ctx) -> str:
+    """TASK 170 STEP 2: one sentence, and it is a STATE the model can read.
+
+    Three states, none of them an apology (the brief's own word):
+
+    * **no row at all** -- nothing here. Today's "no sources configured"
+      sentence is the INTEGRATION's line, written by the probe and rendered
+      by `integration_lines` below, and printing a second one would say the
+      same absence twice.
+    * **fresh** -- "The news briefing was fetched at HH:MM: N stories, ask me
+      for them." The tool exists on this turn, so the sentence tells the model
+      that asking is possible, which is what stops it improvising (the
+      2026-06-21 failure: the resident hunted cache files by hand because the
+      absence read as an error).
+    * **stale or `no_news`** -- "No news today: <reason>." A fact, and the
+      reason is the job's own word (`no cache`, `no items`, `stale`, `held`),
+      never an error string with a traceback in it.
+
+    The freshness test is NOT repeated here: `summary_state` owns it, and a
+    fourth reader of the same row is the fault brief 171 is about.
+    """
+    row = ctx.raw(BRIEFING_KEY)
+    if not isinstance(row, Mapping):
+        return ""
+    from ..integrations.briefing import summary_state
+
+    #: `summary_state` reads the store; here the row is already in hand, so it
+    #: is handed a one-row stand-in rather than the store the block does not
+    #: have. The parse, the freshness window and the `no_news` rule are the
+    #: ones the tool uses, which is the whole point of going through it.
+    class _OneRow:
+        @staticmethod
+        def get(_table: str, _key: str) -> Mapping[str, Any]:
+            return {"json": row}
+
+    when = _dt.datetime.fromtimestamp(ctx.now, _dt.UTC)
+    state = summary_state(_OneRow, now=when)
+    if not state["present"]:
+        return ""
+    if state["fresh"]:
+        local = ""
+        stamp = as_epoch(state["at"])
+        if stamp is not None:
+            try:
+                local = _dt.datetime.fromtimestamp(stamp, ZoneInfo(ctx.tz)).strftime("%H:%M")
+            except Exception:  # noqa: BLE001 - a bad zone is not a lost line
+                local = ""
+        at = f" at {local}" if local else ""
+        n = len(state["stories"])
+        return (f"Briefing: the news briefing was fetched{at}: "
+                f"{n} {'story' if n == 1 else 'stories'}, ask me for them.")
+    reason = state["reason"] or ("stale" if state["present"] else "")
+    return f"Briefing: no news today: {reason}." if reason else "Briefing: no news today."
+
+
 #: The order is §6's, top to bottom, and it is a priority order: the budget in
 #: `blocks.render_self` drops whole lines from the end
 #: (`docs/rules/brain-core.md` section 8's port note, D13).
@@ -390,6 +449,7 @@ LINES: tuple[LineSpec, ...] = (
     LineSpec("taste", "§6 line 7", (TASTE_KEY,), _taste),
     LineSpec("concept", "§6 line 8", (TASTE_KEY,), _concept),
     LineSpec("intent", "§6 line 13", (DURABLE_INTENT_KEY,), _intent),
+    LineSpec("briefing", "task 170 step 2", (BRIEFING_KEY,), _briefing),
 )
 
 

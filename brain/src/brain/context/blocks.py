@@ -894,6 +894,13 @@ SELF_LINES: tuple[tuple[str, str], ...] = (
     ("rest", "Rest"),                     # §6 line 5, `state.rest`
     ("mind.taste", "Taste"),              # §6 lines 7-8, `mind.taste`
     ("mind.route_intents_durable", "Holding an intent"),  # §6 line 13
+    #: TASK 170 STEP 2. NOT a §6 line and not an integration line: the
+    #: briefing's sentence is keyed on `state.briefing.summary`, the row the
+    #: summarise job writes, and NOT on the integration's reachability --
+    #: `cbc.ca` answering says the box can reach the news, not that there is
+    #: a briefing to read. It sits last before the integration lines because
+    #: it is the newest kind and `_cap_lines` drops from the end.
+    ("briefing.summary", "Briefing"),
     *INTEGRATION_LINES,
 )
 

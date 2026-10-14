@@ -194,9 +194,18 @@ def test_the_order_is_section_sixes_order():
         " — gently follow up if the moment fits.",                     # 13
         "Music control is unavailable.",                               # task 12 D
     ]
+    #: §6's eight, THEN task 170's briefing line. Not a §6 line and not an
+    #: integration line: its sentence is keyed on `state.briefing.summary`,
+    #: the summarise job's own row, and it sits last so `_cap_lines` -- which
+    #: drops from the end -- gives it up before any of §6's.
     assert [spec.section for spec in LINES] == [
-        f"§6 line {n}" for n in (1, 2, 3, 4, 5, 7, 8, 13)
+        *(f"§6 line {n}" for n in (1, 2, 3, 4, 5, 7, 8, 13)),
+        "task 170 step 2",
     ]
+    #: It renders NOTHING without its row, which is why the eight lines above
+    #: are unchanged by its arrival (`mind_rows()` carries no briefing row).
+    assert "briefing.summary" not in rows
+    assert not any("Briefing" in line for line in got)
 
 
 def test_every_key_a_line_reads_is_in_the_read_set():

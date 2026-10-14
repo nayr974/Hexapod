@@ -189,6 +189,43 @@ async def test_a_source_that_answers_an_error_contributes_no_headlines(store):
     await integration.aclose()
 
 
+async def test_EVERY_REQUEST_THE_INTEGRATION_MAKES_CARRIES_OUR_OWN_USER_AGENT(store):
+    """THE HEADER IS LOAD-BEARING, AND THE FIRST PORT DROPPED IT.
+
+    `cbc.ca` stalls the read for httpx's OWN default agent specifically, and
+    for no other value tried: measured on both boxes, same URL, same process,
+    same stack -- no header set, `ReadTimeout` at 2 s, 5 s and 10 s alike
+    (gx10-1) and 10.107 s here; `Reachy/1.0 (briefing cache)` HTTP 200 in
+    0.094 s, 23,215 bytes; `curl/8.5.0` and an EMPTY agent both 200. So it is
+    not a timeout that is too short and not a missing header -- it is that
+    string. Live, the ported probe read `probes 2, failures 2, last_error
+    "ReadTimeout:"` against seventeen feeds that answer (gx10-1 root-caused
+    it; reproduced here before the fix).
+
+    The arm asserts the agent on the PROBE and on EVERY fetch request, through
+    the production handler, because the client is shared and a header set on
+    one call site is not set on the other. On the pre-fix tree both sides read
+    `python-httpx/<version>` and this test is red.
+    """
+    seen: list[str | None] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers.get("user-agent"))
+        return httpx.Response(200, text=RSS)
+
+    integration = briefing_module.build(
+        env(BRIEFING_SOURCES="https://a.example/rss,https://b.example/rss"),
+        transport=httpx.MockTransport(handle),
+    )
+    await IntegrationRunner(integration, registry=ToolRegistry(), store=store).probe_once()
+    await briefing_module.fetch_handler(integration, integration.probe, store=store)()
+    await integration.aclose()
+
+    assert len(seen) == 3, seen  # the probe's one, then both sources
+    assert set(seen) == {briefing_module.USER_AGENT}
+    assert not any((a or "").startswith("python-httpx") for a in seen)
+
+
 # ==========================================================================
 # 3. The scrobble job: consult, then read [D11]
 # ==========================================================================
@@ -402,7 +439,7 @@ async def test_the_scrobble_job_is_not_in_the_integration_supervisors_list(store
     )
     armed = supervisor.attach(sched)
     assert armed == [job_name("home_assistant"), job_name("roon"),
-                     job_name("briefing"), "briefing_fetch"]
+                     job_name("briefing"), "briefing_fetch", "briefing_summarize"]
     assert briefing_music.SCROBBLE_JOB not in armed
 
 

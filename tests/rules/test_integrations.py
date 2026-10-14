@@ -609,6 +609,10 @@ async def test_attach_registers_one_probe_job_per_integration(store):
         job_name("roon"),
         job_name("briefing"),
         "briefing_fetch",
+        # TASK 170 STEP 1: armed with NO cron. It fires on `briefing_fetch`'s
+        # own `triggers` and is guarded by `after`, both resolved through the
+        # scheduler's ledger by name.
+        "briefing_summarize",
     ]
     names = {job["name"] for job in sched.health()["jobs"]}
     assert names >= set(armed) | {"boundary_0400", "prefix_rewarm"}
@@ -776,7 +780,10 @@ async def test_the_briefing_fetch_job_fills_the_cache_when_it_can(store):
     runner = IntegrationRunner(integration, registry=ToolRegistry(), store=store)
     status = await runner.probe_once()
     assert status.reachable is True
-    assert "2 source(s) configured" in status.detail
+    #: TASK 170: the row names ITS OWN SCOPE. The probe GETs `sources[0]`
+    #: alone, so a reachable briefing is not a claim that the second source
+    #: resolves -- that is the fetch's `ok` below, which reads both.
+    assert "1 of 2 source(s) probed" in status.detail
 
     handler = briefing_module.fetch_handler(integration, integration.probe, store=store)
     result = await handler()

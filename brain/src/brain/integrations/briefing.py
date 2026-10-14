@@ -36,9 +36,11 @@ job fills `state.briefing`, and the tool arrives with the summarize job.
 
 from __future__ import annotations
 
+import hashlib
 import html
 import logging
 import re
+from collections.abc import Mapping
 from typing import Any
 
 import httpx
@@ -85,12 +87,115 @@ MAX_SOURCE_BYTES = 512_000
 FETCH_CRON = "17 */3 * * *"
 FETCH_WALL_CAP_S = 120.0
 
+#: TASK 170 STEP 3: THE WEATHER IS NOT AN RSS FEED and is declared by a scheme
+#: inside `BRIEFING_SOURCES` rather than a second env key, so one line in
+#: `integrations.env` still says everything the briefing reads.
+#: `weather:s0000775` is Environment Canada's citypage code for Victoria, which
+#: is the payload the old robot hard-coded (`VICTORIA_SITE_CODE`).
+WEATHER_PREFIX = "weather:"
+
+#: Ported from the old robot's `update-caches.py` (`~/Repos/RRRobot
+#: workspace-engines/scripts/update-cache.py:33-36, :50-112`, read-only clone
+#: on gx10-1, relayed as text). **THE BRIEF CITED `:50-75` AND THE FUNCTION IS
+#: `:50-112`** -- the forecast loop and the `return` sit below the cited range,
+#: so a port that trusted the citation would have shipped the current
+#: conditions and no forecast (gx10-1's correction).
+#: No key, token or secret anywhere in that file: it is an open XML directory
+#: listing, which is why the function could travel in a message at all.
+EC_BASE = "https://dd.weather.gc.ca/today/citypage_weather/BC"
+#: THE USER-AGENT IS LOAD-BEARING, NOT POLITENESS. `cbc.ca` stalls the read
+#: for httpx's OWN default agent specifically: measured on both boxes, same
+#: URL, same process, same stack -- no header set, `ReadTimeout` at 2 s, 5 s
+#: and 10 s alike (gx10-1), 10.107 s here; this value, HTTP 200 in 0.094 s,
+#: 23,215 bytes; `curl/8.5.0` and an EMPTY agent both 200 as well. So it is
+#: the httpx default string that is refused, not a missing header and not a
+#: timeout that is too short, and the port of the old `fetch()` helper
+#: dropped exactly this line (gx10-1 root-caused it from the live probe's
+#: `ReadTimeout:` at 20 s intervals; reproduced here before the fix landed).
+#: It rides on the CLIENT, so the probe and every feed fetch carry it; the
+#: weather calls pass it per-request on their own client too.
+USER_AGENT = "Reachy/1.0 (briefing cache)"
+WEATHER_TIMEOUT_S = 20.0
+#: The old script took six forecast periods (`findall("forecast")[:6]`).
+WEATHER_FORECASTS = 6
+#: How many bytes of the hour LISTING to read before giving up. The listing is
+#: an HTML index of one directory; the cap is the feed cap's reason in a
+#: smaller form (a directory that has become something else must not fill the
+#: store), and the XML itself is read under `MAX_SOURCE_BYTES`.
+WEATHER_LISTING_BYTES = 256_000
+
+#: TASK 170 STEP 1: the summarise job. NO CRON. It is armed by `triggers` on
+#: `briefing_fetch`'s own spec and guarded by `after`, both resolved through
+#: the scheduler's LEDGER by name -- see `supervisor.py`'s registration for why
+#: a cron here would have been a number to get wrong, and why a declared
+#: `after` in `jobs.yaml` would refuse to load the registry at boot.
+SUMMARIZE_WALL_CAP_S = 180.0
+
+#: The `state` row the summarise job writes. SEPARATE from the nightly's
+#: `state.mind.briefing`: that row is the nightly faculty's, read by s20's
+#: block and the digest, and a three-hourly job rewriting it would move when
+#: the News row is written. This row is the TOOL FAMILY's and the Self block's.
+SUMMARY_KEY = "briefing.summary"
+
+#: `docs/contracts/model-gateway.md`: "0 interactive, 1 ambient, 2 nightly".
+#: **REWRITE-PLAN 6.4 SAYS "priority 2", WHICH IS TODAY'S NIGHTLY PRIORITY**;
+#: brief 170 re-reads it as AMBIENT deliberately, so the summary runs sooner
+#: than a nightly faculty would while staying behind the gateway's speech hold
+#: (`_check_ambient_hold` refuses tier A at priority >= 1 while the robot
+#: speaks) and abortable for his voice. Recorded because a reader comparing
+#: this to REWRITE-PLAN will see "2" and think nothing changed.
+SUMMARY_PRIORITY = 1
+SUMMARY_DEADLINE_S = 60.0
+
 
 def split_sources(value: str | None) -> tuple[str, ...]:
     """`a, b ,c` to `("a", "b", "c")`. Empty and whitespace give ``()``."""
     if not value:
         return ()
     return tuple(part.strip() for part in value.split(",") if part.strip())
+
+
+def partition_sources(entries: tuple[str, ...]) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """`(urls, weather_site_codes)`. TASK 170 STEP 3.
+
+    The weather entries are separated BEFORE the probe sees them, because the
+    probe GETs its first source and `weather:s0000775` is not a URL -- a probe
+    handed it would report the briefing unreachable while seventeen feeds
+    worked. The scheme is recognised here and nowhere else.
+
+    An entry that is neither a URL nor a known scheme is dropped from both
+    lists AND counted by the caller, never silently: the brief's own warning is
+    that "an unknown entry would silently contribute nothing beside seventeen
+    that work".
+    """
+    urls: list[str] = []
+    codes: list[str] = []
+    for entry in entries:
+        if entry.lower().startswith(WEATHER_PREFIX):
+            code = entry[len(WEATHER_PREFIX):].strip()
+            if code:
+                codes.append(code)
+        elif entry.lower().startswith(("http://", "https://")):
+            urls.append(entry)
+    return tuple(urls), tuple(codes)
+
+
+def unknown_sources(entries: tuple[str, ...]) -> tuple[str, ...]:
+    """Entries `partition_sources` recognises as NEITHER. Counted, not dropped.
+
+    Returned as the SCHEME only (up to the first `:`), never the whole entry: a
+    misconfigured line could carry a private calendar URL, and this number goes
+    into a ledger row.
+    """
+    urls, codes = partition_sources(entries)
+    known = set(urls) | {f"{WEATHER_PREFIX}{c}" for c in codes}
+    out: list[str] = []
+    for entry in entries:
+        if entry in known or entry.lower().startswith(WEATHER_PREFIX):
+            continue
+        scheme, sep, _ = entry.partition(":")
+        out.append(f"{scheme}:" if sep else "(no scheme)")
+    return tuple(out)
 
 
 class BriefingProbe:
@@ -117,7 +222,8 @@ class BriefingProbe:
     def _open(self) -> httpx.AsyncClient:
         if self._client is None:
             self._client = httpx.AsyncClient(
-                timeout=self.timeout_s, transport=self._transport, follow_redirects=True
+                timeout=self.timeout_s, transport=self._transport, follow_redirects=True,
+                headers={"User-Agent": USER_AGENT},
             )
         return self._client
 
@@ -130,21 +236,32 @@ class BriefingProbe:
         if not self.sources:
             # Not an error. There is nothing configured to be unreachable.
             return ProbeOutcome.absent("no sources configured")
+        #: ONE URL DECIDES THIS ROW, AND THE ROW SAYS SO (gx10-1's design point
+        #: on the 170 port, ruled here as the owner): the probe GETs
+        #: `sources[0]` and nothing else, which is a cheap liveness answer to
+        #: "can this box reach the news at all" and is NOT a check that the
+        #: other sixteen resolve. That check is the FETCH's, which reads every
+        #: source and records `ok` and `failed` per run. Both messages carry
+        #: `1 of N` so a reader of `/health` cannot take either for the other:
+        #: a green row over sixteen dead feeds and a red row over sixteen live
+        #: ones are both reachable states of this design.
         first = self.sources[0]
+        of_n = f"1 of {len(self.sources)} source(s) probed; the fetch reads them all"
         try:
             response = await self._open().get(first, timeout=self.timeout_s)
         except (httpx.HTTPError, OSError) as exc:
             return ProbeOutcome.down(
                 f"{type(exc).__name__}: {exc}",
-                detail=f"{sanitize_error(_host(first))} is unreachable",
+                detail=f"{sanitize_error(_host(first))} is unreachable ({of_n})",
             )
         if response.status_code >= 400:
             return ProbeOutcome.down(
                 f"HTTP {response.status_code} from {sanitize_error(_host(first))}"
+                f" ({of_n})"
             )
         return ProbeOutcome.reachable(
             f"{sanitize_error(_host(first))} answered HTTP {response.status_code}"
-            f" ({len(self.sources)} source(s) configured)"
+            f" ({of_n})"
         )
 
 
@@ -216,9 +333,28 @@ def build(
     timeout_s: float = PROBE_TIMEOUT_S,
     transport: Any = None,
 ) -> Integration:
-    """The integration. The family is empty this slice, by the brief."""
-    sources = split_sources(env.get(SOURCES_KEY))
+    """The integration. **`families` STAYS EMPTY, and that is step 2's point.**
+
+    `IntegrationRunner` registers every family in this dict on the probe's
+    first success and withdraws it on the first failure, which is the right
+    rule for Home Assistant and Roon and the WRONG one here: `cbc.ca`
+    answering says the box can reach the news, not that there is a briefing to
+    read. The `briefing` family is applied by `apply_family` from the two jobs
+    instead, keyed on `state.briefing.summary`'s freshness (the ruling,
+    2026-10-14). An empty dict here is therefore load-bearing, not a stub.
+    """
+    entries = split_sources(env.get(SOURCES_KEY))
+    #: TASK 170 STEP 3: the probe gets the URLs ONLY. It GETs its first source
+    #: to answer "can this box reach the news at all", and `weather:s0000775`
+    #: is not a URL -- a probe handed it would report the briefing unreachable
+    #: while seventeen feeds worked.
+    sources, weather = partition_sources(entries)
     probe = BriefingProbe(sources, timeout_s=timeout_s, transport=transport)
+    #: Carried on the probe because `fetch_handler` already takes it, and a
+    #: second parameter threaded through `build` -> supervisor -> handler would
+    #: be a third place to keep them in step.
+    probe.weather = weather
+    probe.unknown = unknown_sources(entries)
     integration = Integration(
         name=NAME,
         probe=probe,
@@ -227,8 +363,159 @@ def build(
         aclose=probe.aclose,
     )
     integration.status.family = None
-    log.info("integrations: briefing with %d source(s)", len(sources))
+    log.info("integrations: briefing with %d feed(s), %d weather source(s)%s",
+             len(sources), len(weather),
+             f", {len(probe.unknown)} unrecognised ({', '.join(probe.unknown)})"
+             if probe.unknown else "")
     return integration
+
+
+# --------------------------------------------------------------- the weather
+
+#: The old script's own regex, with the site code substituted in. The EC path
+#: carries a TIMESTAMP, so the filename cannot be constructed -- it is
+#: discovered by listing the hour directory. That is the part of the port a
+#: reader is most likely to simplify away.
+def _weather_name_re(site_code: str) -> re.Pattern[str]:
+    return re.compile(
+        rf'"([0-9]+T[0-9.]+Z_MSC_CitypageWeather_{re.escape(site_code)}_en\.xml)"'
+    )
+
+
+def _float_or_none(text: str | None) -> float | None:
+    try:
+        return float(text) if text not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
+def parse_weather(xml_bytes: bytes, site_code: str) -> dict[str, Any]:
+    """Environment Canada citypage XML to the cache's weather item. PURE.
+
+    Ported from the old robot's `fetch_weather` (`update-cache.py:50-112`) with
+    ONE deliberate change, and it is a bug fix rather than a port decision:
+
+        feels = cc.find("windChill") or cc.find("humidex")     # the original
+
+    **AN `Element` WITH NO CHILDREN IS FALSEY**, so a childless `<windChill>`
+    -- which is what EC publishes when there is a wind chill value and no
+    nested elements -- falls through to `humidex` and reports the wrong
+    quantity under the right name. It gives the answer you want most of the
+    year in Victoria, which is why it survived; it is not doing what it reads
+    as. `is not None` here, and a test drives exactly that element shape.
+
+    Never raises on a shape it does not recognise: a missing block yields a
+    missing key, because a briefing that cannot read the forecast should still
+    carry the temperature.
+    """
+    import xml.etree.ElementTree as ET  # noqa: N817 - the stdlib's own alias
+
+    root = ET.fromstring(xml_bytes)  # noqa: S314 - EC's own XML, byte-capped
+    out: dict[str, Any] = {
+        "kind": "weather",
+        "source": "environment-canada",
+        "site_code": site_code,
+    }
+
+    cc = root.find("currentConditions")
+    if cc is not None:
+        temp_el = cc.find("temperature")
+        #: `is not None`, NOT `or` -- see the docstring.
+        feels_el = cc.find("windChill")
+        if feels_el is None:
+            feels_el = cc.find("humidex")
+        wind = cc.find("wind")
+        humidity = cc.findtext("relativeHumidity")
+        out["current"] = {
+            "condition": cc.findtext("condition"),
+            "temperature_c": _float_or_none(temp_el.text if temp_el is not None else None),
+            "feels_like_c": _float_or_none(feels_el.text if feels_el is not None else None),
+            "feels_like_kind": (feels_el.tag if feels_el is not None else None),
+            "humidity_pct": int(humidity) if (humidity or "").strip().isdigit() else None,
+            "wind": (
+                f"{wind.findtext('speed') or '?'} km/h "
+                f"{wind.findtext('direction') or ''}"
+            ).strip() if wind is not None else None,
+            "observed_at": cc.findtext("dateTime[@zone='UTC']/timeStamp"),
+        }
+
+    forecasts: list[dict[str, Any]] = []
+    group = root.find("forecastGroup")
+    if group is not None:
+        for forecast in group.findall("forecast")[:WEATHER_FORECASTS]:
+            period = forecast.find("period")
+            temps = forecast.find("temperatures")
+            high = temps.findtext("temperature[@class='high']") if temps is not None else None
+            low = temps.findtext("temperature[@class='low']") if temps is not None else None
+            pop = forecast.findtext("abbreviatedForecast/pop")
+            forecasts.append({
+                "period": period.get("textForecastName") if period is not None else None,
+                "summary": _clean(forecast.findtext("textSummary") or "")[:TITLE_CHARS],
+                "temp_high_c": _float_or_none(high),
+                "temp_low_c": _float_or_none(low),
+                "pop_pct": int(pop) if (pop or "").strip().isdigit() else None,
+            })
+    out["forecast"] = forecasts
+    #: The headline the briefing reads first, built here so the tool and the
+    #: Self block do not each render their own sentence from the same fields.
+    out["title"] = weather_title(out)
+    return out
+
+
+def weather_title(item: Mapping[str, Any]) -> str:
+    """One line: the condition, the temperature and what it feels like."""
+    current = item.get("current") or {}
+    bits: list[str] = []
+    condition = current.get("condition")
+    if condition:
+        bits.append(str(condition))
+    temp = current.get("temperature_c")
+    if temp is not None:
+        bits.append(f"{temp:.0f}C")
+    feels = current.get("feels_like_c")
+    if feels is not None and temp is not None and abs(float(feels) - float(temp)) >= 1.0:
+        bits.append(f"feels {float(feels):.0f}C")
+    forecast = (item.get("forecast") or [{}])[0]
+    if forecast.get("summary"):
+        bits.append(str(forecast["summary"]))
+    return "Victoria: " + ", ".join(bits) if bits else "Victoria: weather unavailable"
+
+
+async def fetch_weather(client: Any, site_code: str, *, now: Any) -> dict[str, Any]:
+    """The EC fetch, ported. Discovers the filename; falls back one hour.
+
+    **The old script raised `RuntimeError` when no file matched and that was its
+    ONE hard failure** (it exited non-zero and the whole cache update died).
+    Brief 170 step 3 says deliberately not to carry that: the exception is
+    raised here and the CALLER records a skip, so a briefing with seventeen
+    working feeds and a quiet datamart still has a briefing.
+    """
+    pattern = _weather_name_re(site_code)
+    hour = ""
+    matches: list[str] = []
+    for delta in (0, -1):
+        hour = f"{(now().hour + delta) % 24:02d}"
+        try:
+            response = await client.get(
+                f"{EC_BASE}/{hour}/", timeout=WEATHER_TIMEOUT_S,
+                headers={"User-Agent": USER_AGENT})
+        except (httpx.HTTPError, OSError):
+            continue
+        if response.status_code >= 400:
+            continue
+        listing = response.content[:WEATHER_LISTING_BYTES].decode("utf-8", errors="replace")
+        matches = pattern.findall(listing)
+        if matches:
+            break
+    if not matches:
+        raise LookupError(
+            f"no {site_code} citypage XML in hour {now().hour:02d} or the one before")
+    name = sorted(matches)[-1]
+    response = await client.get(f"{EC_BASE}/{hour}/{name}",
+                                timeout=WEATHER_TIMEOUT_S,
+                                headers={"User-Agent": USER_AGENT})
+    response.raise_for_status()
+    return parse_weather(response.content[:MAX_SOURCE_BYTES], site_code)
 
 
 # ------------------------------------------------------------- the fetch job
@@ -241,6 +528,11 @@ def fetch_handler(
     store: Any = None,
     writer: str = "brain.integrations",
     clock: Any = None,
+    #: TASK 170 STEP 2: the LEAVING edge. This job has a cron of its own and
+    #: runs whether or not a summary did, so it is the only thing that
+    #: reliably fires after a summary has gone stale; `apply_family` withdraws
+    #: the family there. `None` in a test that is not about the registry.
+    registry: Any = None,
 ):
     """`briefing_fetch`: consult reachability, then fetch, then record.
 
@@ -264,6 +556,14 @@ def fetch_handler(
             log.warning("briefing: ledger append failed", exc_info=True)
 
     async def run() -> dict[str, Any]:
+        try:
+            return await _run()
+        finally:
+            #: `finally`, so a fetch that raises still re-evaluates: a stale
+            #: summary must not keep its tool because the feeds went down.
+            apply_family(registry, store, clock=clock)
+
+    async def _run() -> dict[str, Any]:
         status = integration.status
         assert status is not None
         if not probe.sources:
@@ -284,8 +584,30 @@ def fetch_handler(
             return outcome
 
         results: list[dict[str, Any]] = []
-        collected: list[dict[str, str]] = []
+        collected: list[dict[str, Any]] = []
         client = probe._open()  # noqa: SLF001 - one client per integration, on purpose
+
+        #: TASK 170 STEP 3: THE WEATHER FIRST, and a failure here is a recorded
+        #: skip rather than an exit. The old script's `RuntimeError` was its one
+        #: hard failure and took the whole cache update with it; brief 170 says
+        #: deliberately not to carry that, so seventeen working feeds still
+        #: produce a briefing when the datamart is quiet.
+        for code in getattr(probe, "weather", ()):
+            row: dict[str, Any] = {"source": f"{WEATHER_PREFIX}{code}", "kind": "weather"}
+            try:
+                item = await fetch_weather(client, code, now=now)
+                collected.append(item)
+                row.update(ok=True, items=1)
+            except (LookupError, httpx.HTTPError, OSError, ValueError) as exc:
+                #: `ValueError` covers `ElementTree.ParseError`, which is a
+                #: subclass of it -- a datamart file that is not XML is a skip,
+                #: not a traceback.
+                row.update(ok=False, items=0,
+                           error=sanitize_error(f"{type(exc).__name__}: {exc}"))
+                log.info("briefing fetch: weather %s skipped (%s)", code,
+                         type(exc).__name__)
+            results.append(row)
+
         for url in probe.sources:
             host = _host(url)
             row: dict[str, Any] = {"source": host}
@@ -324,7 +646,14 @@ def fetch_handler(
         # day of a hundred titles each would be the whole news cycle, twice.
         _record({"job": "briefing_fetch", "status": "fetched",
                  "fetched_at": record["fetched_at"], "ok": record["ok"],
-                 "sources": len(results), "items": len(record["items"])})
+                 "sources": len(results), "items": len(record["items"]),
+                 #: TASK 170: so a reader can tell "the weather failed" from
+                 #: "no weather is configured", which are the same zero in
+                 #: `items` otherwise.
+                 "weather_sources": len(getattr(probe, "weather", ()) or ()),
+                 "weather_ok": sum(1 for r in results
+                                   if r.get("kind") == "weather" and r.get("ok")),
+                 "unrecognised_sources": len(getattr(probe, "unknown", ()) or ())})
         log.info("briefing fetch: %d of %d source(s) answered, %d headline(s)",
                  record["ok"], len(results), len(record["items"]))
         return record
@@ -332,8 +661,348 @@ def fetch_handler(
     return run
 
 
+# ------------------------------------------------- the family, on freshness
+
+#: The one tool. `briefing_read` and not `briefing`, because the family is
+#: `briefing` and a tool may not share a family's name in the console's own
+#: grouping; and `_read` says it takes nothing and changes nothing.
+TOOL_NAME = "briefing_read"
+
+TOOL_DESCRIPTION = (
+    "Read today's news briefing: the stories from the last fetch of the "
+    "configured feeds (and the weather first, when a weather source is "
+    "configured). Takes no arguments. Only call it when asked about the news, "
+    "the headlines or the weather -- the summary's own age is in the answer, "
+    "so say how old it is if it is not from today."
+)
+
+TOOL_PARAMETERS: dict[str, Any] = {"type": "object", "properties": {},
+                                   "additionalProperties": False}
+
+
+def summary_state(store: Any, *, now: Any = None) -> dict[str, Any]:
+    """ONE READER for the summary row, used by all three consumers.
+
+    The tool, the family's registration and the Self block's sentence must
+    agree about "is there a briefing right now", and the surest way to make
+    three readers disagree is to write three of them -- which is the fault
+    brief 171 exists for, in `rest_factor` (`bid.py:316` reads resting as
+    `<= 0.0`, `submit.py:139-140` as `< 1.0`). So the predicate is here, once.
+
+    Returns `{present, fresh, age_s, at, for_date, no_news, reason, stories,
+    text}` with `present` False and everything else empty when the row has
+    never been written. `fresh` is `present and not no_news and stories and
+    age <= FRESH_S`: a `no_news` row is a row that SAYS there is no briefing,
+    and registering a tool over it is the 2026-06-21 failure with a new name.
+    """
+    import datetime as _dt
+
+    from mind.briefing import FRESH_S
+
+    blank = {"present": False, "fresh": False, "age_s": None, "at": "",
+             "for_date": "", "no_news": False, "reason": "", "stories": [],
+             "text": ""}
+    if store is None:
+        return blank
+    try:
+        row = store.get("state", SUMMARY_KEY)
+    except Exception:  # noqa: BLE001 - a store that cannot be read is no briefing
+        log.warning("briefing: state.%s could not be read", SUMMARY_KEY, exc_info=True)
+        return blank
+    payload = (row or {}).get("json")
+    if not isinstance(payload, Mapping):
+        return blank
+
+    at_text = str(payload.get("at") or "")
+    age_s: float | None = None
+    if at_text:
+        try:
+            stamp = _dt.datetime.fromisoformat(at_text.replace("Z", "+00:00"))
+            when = now() if callable(now) else (now or _dt.datetime.now(_dt.UTC))
+            age_s = max(0.0, (when - stamp).total_seconds())
+        except Exception:  # noqa: BLE001 - an unparseable stamp is an old one
+            age_s = None
+
+    stories = [str(x) for x in (payload.get("stories") or []) if str(x).strip()]
+    no_news = bool(payload.get("no_news"))
+    fresh = bool(
+        stories and not no_news and age_s is not None and age_s <= FRESH_S
+    )
+    return {
+        "present": True,
+        "fresh": fresh,
+        "age_s": age_s,
+        "at": at_text,
+        "for_date": str(payload.get("for_date") or ""),
+        "no_news": no_news,
+        "reason": str(payload.get("reason") or ""),
+        "stories": stories,
+        "text": str(payload.get("text") or ""),
+    }
+
+
+def build_tools(store: Any, *, clock: Any = None) -> list:
+    """The `briefing` family: one read-only tool over the summary row."""
+    from ..tools.registry import Tool
+
+    async def _read(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
+        target = getattr(ctx, "store", None) or store
+        state = summary_state(target, now=clock)
+        #: THE TOOL CHECKS FRESHNESS TOO, and does not trust its own
+        #: registration to have been re-evaluated. The family is withdrawn at
+        #: the next fetch after a summary goes stale, so between the stale
+        #: edge and that fetch (at most one `FETCH_CRON` period) the tool can
+        #: still be called; it answers with the age rather than yesterday's
+        #: news read as today's. An affordance that lingers is a smaller
+        #: fault than a stale answer that does not say it is stale.
+        if not state["present"]:
+            return {"ok": False, "no_news": True, "reason": "no briefing yet"}
+        if state["no_news"] or not state["stories"]:
+            return {"ok": False, "no_news": True,
+                    "reason": state["reason"] or "no news today",
+                    "for_date": state["for_date"], "at": state["at"]}
+        age = state["age_s"]
+        return {
+            "ok": True,
+            "for_date": state["for_date"],
+            "at": state["at"],
+            "age_hours": None if age is None else round(age / 3600.0, 1),
+            "stale": not state["fresh"],
+            "stories": state["stories"],
+            "text": state["text"],
+        }
+
+    return [
+        Tool(
+            name=TOOL_NAME,
+            description=TOOL_DESCRIPTION,
+            parameters=TOOL_PARAMETERS,
+            executor=_read,
+            family=FAMILY,
+            #: One `state` row read. Nothing is fetched here: the network is
+            #: the fetch job's, which is the whole point of the cache.
+            expected_s=0.0,
+            read_only=True,
+        )
+    ]
+
+
+def apply_family(registry: Any, store: Any, *, clock: Any = None) -> bool:
+    """Register `briefing` iff the summary is fresh; withdraw it otherwise.
+
+    **KEYED ON THE SUMMARY, NEVER ON THE PROBE** (the ruling, 2026-10-14): a
+    reachable `cbc.ca` says the box can reach the news, not that there is a
+    briefing to read, and `IntegrationRunner` registers a family on the probe
+    transition -- which is why the briefing's `families` dict stays EMPTY and
+    this function is called from the two jobs instead.
+
+    Called at the end of `briefing_summarize` (the arriving edge, immediately
+    after the row is written) and at the end of `briefing_fetch` (the leaving
+    edge: the fetch has a cron of its own and runs whether or not the summary
+    did, so a summary that went stale is withdrawn within one `FETCH_CRON`
+    period of going stale -- 3 h here, against the 6 h window). Returns
+    whether the family is registered after the call.
+    """
+    if registry is None:
+        return False
+    state = summary_state(store, now=clock)
+    try:
+        if state["fresh"]:
+            registry.register_family(FAMILY, build_tools(store, clock=clock))
+            return True
+        registry.withdraw_family(FAMILY)
+    except Exception:  # noqa: BLE001 - a registry mutation is never worth a job
+        log.warning("briefing: the %s family could not be applied", FAMILY, exc_info=True)
+    return False
+
+
+# --------------------------------------------------------- the summarise job
+
+
+def summary_stories(text: str) -> list[str]:
+    """The paragraphs after `## Highlights`. One per story.
+
+    `mind/briefing.py`'s prompt asks for "one or two plain sentences saying
+    what the day's news is about, then a line reading exactly '## Highlights',
+    then one short paragraph per story", so the stories are PARSED from the
+    agreed shape rather than counted by a second model call. A reply that never
+    produced the marker yields `[]` and the caller records the text with zero
+    stories rather than inventing a split -- the count is then visibly wrong in
+    the row, which is what a reader needs.
+    """
+    from mind.briefing import HIGHLIGHTS
+
+    head, sep, tail = text.partition(HIGHLIGHTS)
+    if not sep:
+        return []
+    return [block.strip() for block in tail.split("\n\n") if block.strip()]
+
+
+def summarize_handler(
+    *,
+    store: Any = None,
+    gateway: Any = None,
+    writer: str = "brain.integrations",
+    clock: Any = None,
+    #: TASK 170 STEP 2: the ARRIVING edge. The family is applied the moment
+    #: the row is written, not at the next probe, so the tool exists for the
+    #: turn after the summary lands.
+    registry: Any = None,
+):
+    """`briefing_summarize`: the cache to `state.briefing.summary`. TASK 170.
+
+    **ASYNC, AND IT CALLS THE GATEWAY DIRECTLY.** `mind/briefing.py`'s
+    `call_text` is SYNCHRONOUS and expects `ctx.gateway.complete(messages,
+    deadline_s=, consumer=)` -- the shape of `mind/nightly.py`'s
+    `GatewayProxy`, which is an RPC stub for a faculty running in a SPAWNED
+    CHILD. The brain's real `ModelGateway.complete` is `async` and takes a
+    `CompletionRequest`. So reusing `call_text` here would have meant either
+    the wrong object or a synchronous HTTP call on the event loop, which is
+    invariant 16 and task 166's whole subject. The PURE halves of
+    `mind/briefing.py` are reused unchanged -- `cache`, `items`, `fresh`,
+    `prompt`, `FRESH_S`, `NO_NEWS` -- and only the call is ours.
+
+    **IT DOES NOT WRITE `state.mind.briefing`.** That row is the nightly
+    faculty's: s20's block and the digest's News row read it, and a job running
+    after every fetch would move when those are written. This writes
+    `state.briefing.summary`, which the tool family and the Self block read.
+    The nightly keeps working unchanged, which is step 1's own requirement.
+    """
+    import datetime as _dt
+
+    from mind.briefing import NO_NEWS, cache, fresh, items, prompt
+
+    now = clock or (lambda: _dt.datetime.now(_dt.UTC))
+
+    def _record(payload: dict[str, Any]) -> None:
+        if store is None:
+            return
+        try:
+            store.append("ledger", {"source": "integration", "json": payload}, writer=writer)
+        except Exception:  # noqa: BLE001 - the job is worth more than the row
+            log.warning("briefing: ledger append failed", exc_info=True)
+
+    def _write(payload: dict[str, Any]) -> None:
+        if store is None:
+            return
+        try:
+            store.set("state", SUMMARY_KEY, {"json": payload}, writer=writer)
+        except Exception:  # noqa: BLE001
+            log.warning("briefing: state.%s could not be written", SUMMARY_KEY,
+                        exc_info=True)
+
+    async def run() -> dict[str, Any]:
+        try:
+            return await _run()
+        finally:
+            apply_family(registry, store, clock=clock)
+
+    async def _run() -> dict[str, Any]:
+        at = now()
+        stamp = utc_iso(at)
+        for_date = at.date().isoformat()
+        record = cache(store) if store is not None else {}
+        rows = items(record)
+        #: `fresh` takes EPOCH seconds, not a datetime: `mind/briefing.py`
+        #: reads `fetched_at` and compares against `now` as a float.
+        epoch = at.timestamp()
+
+        if not fresh(record, epoch) or not rows:
+            why = ("no cache" if not record
+                   else "no items" if not rows
+                   else "stale")
+            payload = {"at": stamp, "for_date": for_date, "no_news": True,
+                       "reason": why, "items": len(rows),
+                       "sources": len(record.get("sources") or ())}
+            _write(payload)
+            _record({"job": "briefing_summarize", "status": NO_NEWS,
+                     "reason": why, "items": len(rows),
+                     "sources": len(record.get("sources") or ()), "stories": 0})
+            log.info("briefing summarize: %s (%s)", NO_NEWS, why)
+            return payload
+
+        if gateway is None:
+            payload = {"at": stamp, "for_date": for_date, "no_news": True,
+                       "reason": "no gateway", "items": len(rows),
+                       "sources": len(record.get("sources") or ())}
+            _write(payload)
+            _record({"job": "briefing_summarize", "status": "unavailable",
+                     "reason": "no gateway", "items": len(rows), "stories": 0})
+            return payload
+
+        from ..gateway.types import CompletionRequest
+
+        messages = prompt(rows, at.date())
+        try:
+            completion = await gateway.complete(CompletionRequest(
+                tier="a",
+                priority=SUMMARY_PRIORITY,
+                deadline_s=SUMMARY_DEADLINE_S,
+                tags={"consumer": "briefing_summarize"},
+                messages=list(messages),
+            ))
+            text = str(getattr(completion, "text", "") or "").strip()
+            why = "" if text else "empty reply"
+        except Exception as exc:  # noqa: BLE001 - a failed call is an outcome
+            name = type(exc).__name__
+            text, why = "", ("held" if "Held" in name else sanitize_error(f"{name}: {exc}"))
+            log.info("briefing summarize: the call did not complete (%s)", why)
+
+        if not text:
+            payload = {"at": stamp, "for_date": for_date, "no_news": True,
+                       "reason": why or "empty reply", "items": len(rows),
+                       "sources": len(record.get("sources") or ())}
+            _write(payload)
+            _record({"job": "briefing_summarize", "status": "unavailable",
+                     "reason": why or "empty reply", "items": len(rows),
+                     "stories": 0})
+            return payload
+
+        stories = summary_stories(text)
+        payload = {
+            "at": stamp,
+            "for_date": for_date,
+            #: The TEXT whole. Brief 170: "the TEXT of the summary is the
+            #: robot's, not his, and may be stored whole", and the tool answers
+            #: from it rather than re-rendering a second version of it.
+            "text": text,
+            "stories": stories,
+            "text_chars": len(text),
+            "sha": hashlib.sha256(text.encode("utf-8")).hexdigest()[:16],
+            "items": len(rows),
+            "sources": len(record.get("sources") or ()),
+            "fetched_at": record.get("fetched_at"),
+        }
+        _write(payload)
+        #: COUNTS, NEVER THE TEXT: `ledger` is never pruned, and eight
+        #: summaries a day would put the news cycle in it twice over -- the
+        #: fetch job's own reasoning, applied to the summary.
+        _record({"job": "briefing_summarize", "status": "summarised",
+                 "for_date": for_date, "stories": len(stories),
+                 "items": len(rows), "text_chars": len(text),
+                 "sources": len(record.get("sources") or ()),
+                 "sha": payload["sha"]})
+        log.info("briefing summarize: %d story(ies) for %s from %d headline(s)",
+                 len(stories), for_date, len(rows))
+        return payload
+
+    return run
+
+
 __all__ = [
     "CACHE_KEY",
+    "EC_BASE",
+    "SUMMARY_KEY",
+    "SUMMARY_PRIORITY",
+    "SUMMARIZE_WALL_CAP_S",
+    "WEATHER_PREFIX",
+    "fetch_weather",
+    "parse_weather",
+    "partition_sources",
+    "summarize_handler",
+    "summary_stories",
+    "unknown_sources",
+    "weather_title",
     "ITEMS_PER_SOURCE",
     "MAX_ITEMS",
     "TITLE_CHARS",
@@ -344,6 +1013,13 @@ __all__ = [
     "MAX_SOURCE_BYTES",
     "NAME",
     "SOURCES_KEY",
+    "TOOL_DESCRIPTION",
+    "TOOL_NAME",
+    "TOOL_PARAMETERS",
+    "apply_family",
+    "build_tools",
+    "summary_state",
+    "USER_AGENT",
     "UNAVAILABLE_LINE",
     "BriefingProbe",
     "build",

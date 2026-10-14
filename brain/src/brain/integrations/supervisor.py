@@ -237,6 +237,11 @@ def build_integrations(
     connect: Any = None,
     clock: Any = None,
     only: Iterable[str] | None = None,
+    #: TASK 170: the summarise job's one Tier A call. `None` is a brain with no
+    #: gateway mounted, and the job then writes `no_news` with the reason
+    #: rather than raising -- the same shape as the fetch recording "skipped,
+    #: no sources configured".
+    gateway: Any = None,
 ) -> IntegrationSupervisor:
     """Read the credentials, build the three integrations, wire the jobs.
 
@@ -290,9 +295,48 @@ def build_integrations(
                 handler="briefing_fetch",
                 misfire="skip",
                 wall_cap_s=briefing_module.FETCH_WALL_CAP_S,
+                #: TASK 170 STEP 1: THE SUMMARY IS ARMED BY THE FETCH, not by a
+                #: cron of its own. `jobs.yaml:48`'s `boundary_0400 triggers:
+                #: [prefix_rewarm]` is the precedent, and `scheduler.py:381`
+                #: fires them on success.
+                #:
+                #: A cron would have been a number to get wrong: brief 170 asked
+                #: for `1 6,9,12,15,18,21`, carried from the old robot's
+                #: `0 6,9,…` fetch, and THIS tree fetches at `17 */3` -- so the
+                #: summary would have run 16 minutes BEFORE each fetch, reading
+                #: the previous one's cache (still inside `FRESH_S`, so it would
+                #: have looked like it worked) and finding nothing at all on the
+                #: first run after the sources are placed. A trigger has no gap
+                #: to get wrong, and it cannot drift when `FETCH_CRON` moves.
+                triggers=("briefing_summarize",),
             ),
             briefing_module.fetch_handler(
-                brief, brief.probe, store=store, clock=clock
+                brief, brief.probe, store=store, clock=clock, registry=registry
+            ),
+        )
+        #: NO CRON AND NO `every_s`: "a job with neither fires only when
+        #: something arms it" (`Scheduler.add_job`'s own docstring). Registered
+        #: HERE and not in `jobs.yaml` because `after` there is validated
+        #: against the FILE (`jobs.py:170-173`) and `briefing_fetch` is a
+        #: runtime job -- a declared dependency would raise `JobsError` and the
+        #: brain would refuse to load its registry at boot. Between two runtime
+        #: jobs the guard resolves through the LEDGER by name
+        #: (`scheduler.py:266-275`), which is what makes this work at all.
+        supervisor.add_job(
+            JobSpec(
+                name="briefing_summarize",
+                kind="internal",
+                handler="briefing_summarize",
+                misfire="coalesce",
+                wall_cap_s=briefing_module.SUMMARIZE_WALL_CAP_S,
+                #: KEPT EVEN THOUGH THE TRIGGER IMPLIES IT, for the reason
+                #: `prefix_rewarm` keeps its own: a summary can then never
+                #: precede a fetch however it was armed -- a hand-arm, a
+                #: catch-up, or a trigger added later from somewhere else.
+                after=("briefing_fetch",),
+            ),
+            briefing_module.summarize_handler(
+                store=store, gateway=gateway, clock=clock, registry=registry
             ),
         )
     return supervisor
