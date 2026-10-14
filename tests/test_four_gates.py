@@ -1556,7 +1556,9 @@ def test_A_FOREIGN_TREE_ALIVE_DURING_A_GATE_VOIDS_AT_97(tmp_path):
                          text=True, cwd=tmp_path, env=env)
     text = (out / "receipt.txt").read_text()
     assert got.returncode == 97, (f"exit {got.returncode}{NL}{text}")
-    assert "VOID: a FOREIGN pytest tree was alive DURING test, confirmed in two readings" in text, text
+    want = ("VOID: a FOREIGN pytest tree was alive DURING test, "
+            "confirmed in two readings")
+    assert want in text, text
     assert "|0::/init.scope" in text, text
     assert "CENSUS-PROC pid=1 " in text, text
     assert "argv[0..2]=/usr/bin/pytest tests/x.py -q" in text, text
