@@ -167,7 +167,7 @@ carries why, so the next reader does not read a weakened test.
 ## 7. The audit rows and the two stale comments
 
 `personality.md` row **8** (read-only) and row **3.6** (the bid's wait) moved
-to "IN THE TREE at `<sha>`, not yet on the robot" — the landing is not a field
+to "IN THE TREE at `efb98213`, not yet on the robot" — the landing is not a field
 change until gx10-1 restarts the brain (section 9). The prose of section 8
 already describes the landed behaviour and is the planning session's; I moved
 rows only.
