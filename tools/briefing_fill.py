@@ -52,7 +52,12 @@ import sqlite3
 import sys
 
 #: The default store, where the live brain keeps it.
-DEFAULT_DB = pathlib.Path.home() / ".local" / "state" / "hexapod" / "hexapod.db"
+#: THE STORE IS IN `share`, NOT `state`. `~/.local/state/hexapod/` exists on
+#: this box and holds logs and scratch -- it has never held the database, so a
+#: `state` default reads a path that is not there. `tools/rearm_read.py:63`
+#: carries the same warning and `tools/quiet_gate.py:524` the same literal;
+#: the brain's own `/health` reports `share` as its `store`.
+DEFAULT_DB = pathlib.Path.home() / ".local" / "share" / "hexapod" / "hexapod.db"
 
 #: THE LEDGER SELECTOR. `source` is a COLUMN; `job` is inside the JSON, and it
 #: is the discriminator this task exists for: a census of the same rows by
