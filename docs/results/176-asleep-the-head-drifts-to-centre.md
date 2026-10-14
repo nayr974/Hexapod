@@ -74,16 +74,42 @@ spelled out. **One constant if Ryan wants it otherwise.**
 
 ## 4. Two findings that came out of the build
 
-**4.1 THE PROMOTION RIG WAS BLIND WHILE IT ASSERTED THE CARVE-OUT.**
-`test_social_gaze_promotion.py`'s `Rig` handed the real `RestScalar` to the
-`Moment` but **not** to the gaze relay's driver: `ChainRig` built `GazeRelay`
-with no `policy=`, so a default `GazePolicyDriver` was made whose `rest_read`
-is None — **wide awake by design**. So *"his frames still reach the body while
-the robot sleeps"*, the measurement decision 68 was opened on, **was taken off
-an awake driver.** The rig now wires the one scalar to both as `app.py` does,
-and asserts that wiring before it asserts anything about frames. Ryan's ruling
-is unaffected — he ruled what he wants — but the evidence that prompted the
-question did not show what it was read as showing.
+**4.1 THE PROMOTION RIG WAS BLIND IN ONE OF ITS FOUR ASSERTIONS, AND NOT THE
+ONE DECISION 68 RESTS ON.** `test_social_gaze_promotion.py`'s `Rig` built
+`ChainRig` first with nothing and passed `rest=self.rest` **only** to
+`Moment(...)`, so the scalar reached the Moment and never the relay's
+`GazePolicyDriver`, which therefore had `rest_read=None` — **awake by
+construction**.
+
+**I FIRST WROTE THAT AS "the measurement decision 68 was opened on was taken
+off an awake driver", AND THAT OVERSTATES IT. gx10-2 read its own `Rig.__init__`
+and narrowed it; the narrowing is correct and this is the corrected form:**
+
+| assertion | read through | verdict |
+|---|---|---|
+| `asleep()` True, `rest_factor()` 0.0 | the **Moment**, which HAS the scalar | sound |
+| `openness == "resting"`, `focus_of(RYAN_KEY) == 1.0` | the Moment | sound |
+| **`policy == Follow(None)` asleep vs `Follow('id:Ryan')` awake** | the social layer's promotion, decided by the Moment and merely READ OFF the relay | **sound** |
+| `one_frame(...)` passing, `counts == (before+1, before)` | the relay's driver, `rest_read=None` | **BLIND** |
+
+**So decision 68's actual subject — asleep, the robot holds an UNTARGETED
+follow — STANDS.** The Moment made that decision knowing it was asleep. What
+does not stand is the clause after it, *"and his frames still reach the body"*,
+which was measured on a driver that did not know the robot was asleep.
+
+**And that clause is probably still TRUE and was certainly never TESTED**,
+which is the distinction worth keeping. The carve-out at the old
+`gaze_policy.py:730-742` says `Follow` and `Glance` are not scaled and not
+silenced, so it PREDICTS the frames pass; the test cited that carve-out in its
+own docstring and then asserted it against a driver with no rest input at all.
+**A test that cannot distinguish "the carve-out holds" from "the driver has no
+rest to apply" agrees with the carve-out without exercising it.**
+
+That is why the half which was blind is exactly the half 176 changes. The rig
+now wires the one scalar to both as `app.py` does and **asserts the wiring
+before it asserts anything about frames** — without which the new test passes
+either way, which is the same guard the old test needed and did not have. Ryan's
+ruling is unaffected either way: he ruled what he wants the robot to do.
 
 **4.2 `_present` CANNOT ANSWER "IS THE HEAD ON THE FACE".** The first cut
 adopted the face bearing on the resting edge when `_present(at)` was true. A
