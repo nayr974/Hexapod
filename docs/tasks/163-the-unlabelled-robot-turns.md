@@ -40,7 +40,12 @@ against the path somebody remembered.
    robot saying a chosen proposal aloud, admission 15), so one `proposer`
    value would be the widening this step forbids; the values are named 1:1
    after their triggers: `presence`, `iv_proposal`, `iv_proposal_deliver`,
-   the CHECK becoming NULL plus six.) `_turn_source` returns one value per
+   the CHECK becoming NULL plus SEVEN: voice, web, overheard, social,
+   presence, iv_proposal, iv_proposal_deliver; 'six' in the first amendment
+   was a miscount gx10-1 caught. The source domain and the trigger domain
+   share three spellings and differ on the fourth, `social` against
+   `proactive`, which results 163 says in words so nobody joins on the wrong
+   one.) `_turn_source` returns one value per
    trigger, matched
    on the trigger constants (the design's deliberate choice at
    `submit.py:199`'s neighbouring comment: "a trigger comparison there and
