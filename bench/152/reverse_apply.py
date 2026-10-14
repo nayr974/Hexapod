@@ -137,6 +137,26 @@ ARMS: dict[str, dict[str, object]] = {
                     "sweep's OFF rows read the full table again (55.04 deg "
                     "worst) with the brain sending facing:false"),
     },
+    #: ------------------------------------- task 166's own fixture fault
+    "peer_one_recv": {
+        "path": "tests/rules/test_decision_off_the_loop.py",
+        #: The fake peer's read, as it was when `make test-orders` caught it.
+        #: An arm on a TEST file because the defect WAS in the test: a fixture
+        #: whose error path produced a plausible answer, which is the thing a
+        #: reverse-apply exists to demonstrate wherever it lives.
+        "old": """                while True:
+                    chunk = conn.recv(65536)""",
+        "new": """                while False:  # REVERSE-APPLIED: one recv, pre-fix
+                    chunk = conn.recv(65536)""",
+        "tests": [
+            "tests/rules/test_decision_off_the_loop.py::test_THE_FAKE_PEER_SURVIVES_A_REQUEST_SPLIT_ACROSS_TWO_SEGMENTS",
+        ],
+        "symptom": ("one `recv` is not a request: under load the peer saw the "
+                    "headers alone, failed the parse, and answered the first "
+                    "option -- which in the response question maps to the same "
+                    "verdict the live path produces, so a lost request read as "
+                    "a collected answer"),
+    },
     #: ---------------------------------------------------------- task 167
     "tap_facing": {
         "path": "brain/src/brain/body/emotion.py",

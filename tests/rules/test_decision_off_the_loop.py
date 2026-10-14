@@ -40,7 +40,7 @@ from brain.decision.client import (
     REASON_TIMEOUT,
     DecisionClient,
 )
-from brain.decision.questions import WORTH
+from brain.decision.questions import RESPONSE, WORTH
 from brain.store import Store
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
@@ -83,6 +83,10 @@ class _Peer:
         self.sock.bind(("127.0.0.1", 0))
         self.sock.listen(8)
         self.accepted = 0
+        #: Requests this peer could not parse. Asserted 0 by every arm that
+        #: depends on the answer, so a partial read can never again pass as a
+        #: decision (the 2026-10-14 orders failure).
+        self.unparsed = 0
         self._stop = threading.Event()
         self.thread = threading.Thread(target=self._serve, daemon=True)
 
@@ -100,13 +104,21 @@ class _Peer:
         arm read a fallback and blamed the deferral. A fake peer that cannot
         answer both questions is a fake peer that tests one of them.
         """
-        kind, options = WORTH.kind, WORTH.options
+        #: **AN UNPARSED REQUEST ANSWERS NOTHING.** The first version fell
+        #: back to `WORTH`'s first option, which is a valid-looking answer to
+        #: a question that may not have been asked -- and in the response
+        #: question that option maps to the same verdict the live path
+        #: produces, so a lost request read as a collected answer. Now the
+        #: parse failure becomes a 400 the client counts as `http`, which no
+        #: arm here can mistake for a decision.
         try:
             asked = json.loads(request.split(b"\r\n\r\n", 1)[1].decode())
             (kind, spec), = asked["questions"].items()
             options = tuple(spec["criteria"])
-        except Exception:  # noqa: BLE001 - an unparsed request answers WORTH
-            pass
+        except Exception:  # noqa: BLE001 - loud, not plausible
+            self.unparsed += 1
+            return (b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n"
+                    b"Connection: close\r\n\r\n")
         want = self.answer if self.answer in options else options[0]
         payload = {"answers": {kind: {"probabilities": {
             opt: (1.0 if opt == want else 0.0) for opt in options}}}}
@@ -128,9 +140,33 @@ class _Peer:
     def _handle(self, conn: socket.socket) -> None:
         try:
             conn.settimeout(0.5)
+            #: **READ UNTIL THE BODY IS COMPLETE, NOT ONE `recv`.** A single
+            #: `recv` returned the headers alone under load -- the suite's
+            #: third order, with the whole tree running beside it -- so the
+            #: JSON parse failed, the `except` below answered the FIRST option,
+            #: and `engaged` maps to `positive`, which is also the live
+            #: verdict. The arm then could not tell "the answer was collected"
+            #: from "the answer was lost": a fake peer whose error path
+            #: produces a plausible answer is the where-a-wrong-reader-and-a-
+            #: right-one-agree fault wearing a socket's clothes. Found by
+            #: `make test-orders` at 2026-10-14T01:03:43Z, which is the gate's
+            #: whole purpose.
             request = b""
             try:
-                request = conn.recv(65536)
+                while True:
+                    chunk = conn.recv(65536)
+                    if not chunk:
+                        break
+                    request += chunk
+                    head, _, body = request.partition(b"\r\n\r\n")
+                    if not _:
+                        continue
+                    want = 0
+                    for line in head.split(b"\r\n"):
+                        if line.lower().startswith(b"content-length:"):
+                            want = int(line.split(b":", 1)[1].strip())
+                    if len(body) >= want:
+                        break
             except (TimeoutError, OSError):
                 pass
             if self.mode == "silent":
@@ -532,10 +568,13 @@ def test_PRODUCTION_COLLECTS_THE_ENGINES_VERDICT_ON_THE_NEXT_TICK(store, tmp_pat
             assert decider.fallbacks.get(REASON_DEFERRED) == 1, decider.fallbacks
 
             #: The worker finishes between the ticks, as it does in production.
+            #: `_inflight` EMPTY would make `and` short-circuit false and
+            #: spin the full 2 s for nothing, so the emptiness is the loop's
+            #: own precondition rather than part of its test.
+            assert client._inflight, "tick one submitted nothing to wait for"
             for _ in range(200):
                 time.sleep(0.01)
-                if client._inflight and all(
-                        f.done() for f in client._inflight.values()):
+                if all(f.done() for f in client._inflight.values()):
                     break
 
             #: TICK TWO: the answer is collected and the row is written once.
@@ -552,6 +591,10 @@ def test_PRODUCTION_COLLECTS_THE_ENGINES_VERDICT_ON_THE_NEXT_TICK(store, tmp_pat
             assert not rig.answerer._pending, "the act is still pending"
             #: AND THE ROW CARRIES THE ENGINE'S VERDICT, which is the point:
             #: the first option of the question is what this peer always picks.
+            assert peer.unparsed == 0, (
+                f"the fake peer failed to parse {peer.unparsed} request(s), so "
+                f"it answered 400 rather than a decision -- the arm below "
+                f"would be measuring the peer and not the collection")
             assert second[0]["verdict"] == engine, (
                 f"the row's verdict is {second[0]['verdict']!r}, not the "
                 f"engine's {engine!r} -- the answer arrived on tick two and "
@@ -596,3 +639,61 @@ def test_THE_BOUND_SCORES_ON_THE_LIVE_VERDICT_AND_COUNTS_GIVING_UP(store, tmp_pa
             assert written[0]["verdict"] == verdict_for(attentive_after=True)
         finally:
             client.close()
+
+
+def test_THE_FAKE_PEER_SURVIVES_A_REQUEST_SPLIT_ACROSS_TWO_SEGMENTS():
+    """**THE 2026-10-14 ORDERS FAILURE, REPRODUCED DETERMINISTICALLY.**
+
+    The third order failed with the row carrying `positive` where the engine
+    had answered `brush_off`/`negative`, and the cause was in this file's own
+    fake peer: `conn.recv(65536)` once, which under load returned the headers
+    alone, so the JSON parse failed and the peer answered the FIRST option --
+    `engaged`, which maps to the same verdict the live path produces. A lost
+    request read as a collected answer.
+
+    A race that cannot be summoned is not a control (task 112 C.9), so the
+    MECHANISM is proved instead: the request is split by hand into headers and
+    body with a gap between them, which is what a loaded box does by itself.
+    Under the one-`recv` peer this answers the wrong question; under the fixed
+    one it answers the question that was asked.
+    """
+    body = json.dumps({"state": "s", "questions": {RESPONSE.kind: {
+        "type": "choice", "instructions": "i",
+        "criteria": {opt: None for opt in RESPONSE.options}}}}).encode()
+    head = (b"POST /v1/systemone HTTP/1.1\r\nHost: x\r\n"
+            b"Content-Type: application/json\r\n"
+            b"Content-Length: " + str(len(body)).encode() + b"\r\n\r\n")
+
+    with _Peer("slow", delay_s=0.0, answer=RESPONSE.options[1]) as peer:
+        host, port = peer.sock.getsockname()[:2]
+        sock = socket.create_connection((host, port), timeout=5.0)
+        try:
+            sock.sendall(head)          # the headers alone...
+            time.sleep(0.05)            # ...a gap, as a loaded box produces
+            sock.sendall(body)          # ...then the body
+            got = b""
+            sock.settimeout(5.0)
+            while b"\r\n\r\n" not in got:
+                chunk = sock.recv(65536)
+                if not chunk:
+                    break
+                got += chunk
+            while True:
+                chunk = sock.recv(65536)
+                if not chunk:
+                    break
+                got += chunk
+        finally:
+            sock.close()
+
+    assert peer.unparsed == 0, (
+        "the peer could not parse a request split across two segments, which "
+        "is what the orders gate caught: one `recv` is not a request")
+    assert b"200 OK" in got, got[:80]
+    answered = json.loads(got.split(b"\r\n\r\n", 1)[1].decode())
+    probs = answered["answers"][RESPONSE.kind]["probabilities"]
+    #: THE QUESTION THAT WAS ASKED, and the option that was requested -- not
+    #: `WORTH`'s, and not the first option, which is what the old fallback
+    #: produced and which collides with the live verdict.
+    assert set(probs) == set(RESPONSE.options), probs
+    assert probs[RESPONSE.options[1]] == 1.0, probs

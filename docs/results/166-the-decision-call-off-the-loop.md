@@ -217,3 +217,75 @@ worker's reason, so a failed deferred call is not double-counted under one name.
 * **The observability minimum** (the two `describe()` dicts reachable, a WARNING
   on the three silent reasons) is gx10-1's, in its publishing commit, by its own
   right reason: it will not restart into a path it cannot read.
+
+---
+
+## 7. The fixture that could not fail, found by two gates on two boxes
+
+**ADDED 2026-10-14T01:3xZ.** `test_PRODUCTION_COLLECTS_THE_ENGINES_VERDICT_ON_THE_NEXT_TICK`
+— the arm in §3 built to prove that production collects a deferred answer —
+**could pass while the answer was lost**, and both boxes' gates caught it
+within twelve minutes of each other, by two unrelated triggers.
+
+**THE DEFECT.** The fake peer read the request with a single
+`conn.recv(65536)`. When that returned the headers alone, the JSON parse failed
+and the `except` answered **the first option** of `WORTH`. In the response
+question the first option is `engaged`, which maps to `positive` — **which is
+also `verdict_for(attentive_after=True)`, the live verdict the arm was built to
+distinguish from**. So a lost request and a collected answer wrote the same
+word, and the test could not tell them apart.
+
+A fixture whose error path produces a *plausible* answer. The arm's own comment
+already said its fixture had to go "where a wrong reader and a right one
+disagree", and its fallback sat exactly where they agree.
+
+| trigger | box | gate | reading |
+|---|---|---|---|
+| the third order's load | gx10-2 | `test-orders` exit 2 | `1 failed, 8423 passed`; `assert 'positive' == 'negative'` |
+| a **+400-day clock shift**, no load | gx10-1 | `test-clock` exit 2 | same test, same assertion, plus the client's own `WARNING ... malformed after 1 ms` |
+
+gx10-1's captured warning names the mechanism out loud — the client saw a
+*malformed* response after 1 ms, which is the peer's `except` arm answering
+after the failed parse. **Two boxes, two triggers, one cause**, and neither
+gate could have been reached by the other's path: a clock shift is not load and
+load is not a clock shift.
+
+**FIXED TWO WAYS, and the second is the one that matters.** The peer now reads
+until `Content-Length` is satisfied, so a segmented request is a request. And a
+parse failure now answers **400** and increments `peer.unparsed`, which every
+arm that depends on the answer asserts is 0 — so a partial read can never again
+pass as a decision. A loud wrong answer costs one red receipt; a plausible one
+cost an evening of false confidence in the arm that mattered most.
+
+**The mechanism is proved rather than summoned** (task 112 C.9): a new arm
+opens a socket, sends the headers, sleeps 50 ms, then sends the body — what a
+loaded box and a shifted clock both produce by themselves — and asserts the
+peer answered the question that was ASKED with the option REQUESTED. Reverse
+-applied to the one-`recv` read (`bench/152/reverse_apply.py`, arm
+`peer_one_recv`) it reds.
+
+Also fixed: the arm's own poll was `if client._inflight and all(f.done() ...)`,
+which short-circuits false on an empty map and would have spun its full 2 s
+rather than failing. The emptiness is now a precondition asserted before the
+loop instead of a silent part of its test.
+
+### 7.1 And the clock gate named the wrong cause
+
+gx10-1's `test-clock` classified the failure as:
+
+> `1 CALENDAR FINDING(S): a literal the clock has walked past` … *"a STALE
+> artefact means `tools/pytest_clock_shift.py`'s ARTEFACTS list needs
+> re-deriving"*
+
+**There is no calendar literal in this failure.** The +400-day shift is simply
+another stressor that perturbed the timing enough to segment a TCP request, as
+load did on the other box. A reader taking the gate's advice would spend the
+evening re-deriving `ARTEFACTS` for a socket race and never look at
+`conn.recv`. CLAUDE.md already records that this gate's label is its WORDING
+for any red it did not expect and not a diagnosis — *"the verdict is trusted,
+the attribution is checked against the unshifted run"* — and this is that rule
+being paid again, by a failure that is genuinely clock-INDEPENDENT. What the
+gate got right in the same run: the five failures present at all three offsets
+are the known tolerated set, and +30 and +180 both read "the 5 known artefacts
+and nothing else".
+
