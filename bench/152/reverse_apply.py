@@ -137,6 +137,32 @@ ARMS: dict[str, dict[str, object]] = {
                     "sweep's OFF rows read the full table again (55.04 deg "
                     "worst) with the brain sending facing:false"),
     },
+    #: ---------------------------------------------------------- task 167
+    "tap_facing": {
+        "path": "brain/src/brain/body/emotion.py",
+        "old": """                    tag, self.alpha, run_id=run_id,
+                    anchor_samples=anchor_samples, facing=facing,""",
+        "new": """                    tag, self.alpha, run_id=run_id,
+                    anchor_samples=anchor_samples,  # REVERSE-APPLIED: pre-167""",
+        "tests": [
+            "tests/rules/test_emotion_tap_facing.py::test_A_TAG_DURING_A_CONVERSATION_GIVES_UP_THE_HEAD",
+            "tests/rules/test_emotion_tap_facing.py::test_EVERY_WRITER_OF_AN_EMOTION_FRAME_PASSES_FACING",
+        ],
+        "symptom": ("the reply's own tag goes out with no `facing` key, which "
+                    "the wire reads as the full animation -- the robot aiming "
+                    "its head with an animation built at weight 2.0 'to "
+                    "dominate gaze tracking' while it answers him"),
+    },
+    "tap_wiring": {
+        "path": "brain/src/brain/app.py",
+        "old": "            in_conversation=self._scene_in_conversation,",
+        "new": "            # REVERSE-APPLIED: pre-167, the tap is built blind",
+        "tests": [
+            "tests/rules/test_emotion_tap_facing.py::test_APP_PY_BUILDS_THE_TAP_WITH_THE_READING",
+        ],
+        "symptom": ("the fix exists and nothing wires it -- 164's own fault "
+                    "one task later, which is why the construction is pinned"),
+    },
     #: ---------------------------------------------------------- task 152
     "heartbeat": {
         "path": "perception/src/perception/gaze.py",

@@ -1801,6 +1801,12 @@ class MomentTask:
         #: conversation, so a missing reading leaves the animation unbounded:
         #: Ryan asked for the full ranges back, so the failure must fall on the
         #: side of animating, never on the side of flattening.
+        #: TASK 167 moved this expression into `scene.in_conversation` so the
+        #: emotion tap can ask the SAME question at `app.py:2205` without a
+        #: second spelling of the state set. Read from the row this tick
+        #: already has rather than re-fetching it: the helper's own read is
+        #: for callers with no scene in hand, and two reads of one row inside
+        #: one tick could disagree.
         in_conversation = (
             str(conversation.get("state") or "") in rows.CONVERSATION_ACTIVE_STATES)
         #: TASK 164: STASHED FOR `_perform`, which is the only animating path on

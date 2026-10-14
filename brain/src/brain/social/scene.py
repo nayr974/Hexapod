@@ -383,6 +383,40 @@ def conversation_block(
     }
 
 
+def in_conversation(store: Any) -> bool:
+    """Is a conversation in progress, from the scene row the writer wrote.
+
+    **TASK 167, AND IT IS ONE READER FOR TWO CONSUMERS ON PURPOSE.**
+    `MomentTask.tick` has asked this question since 156(b) and the emotion tap
+    needs the same answer at `app.py:2205`; two call sites spelling
+    `conversation.state in CONVERSATION_ACTIVE_STATES` would be the
+    two-spellings fault with the one reading the whole social layer shares,
+    which is the fault `moment.py:1782-1789` already argues against for the
+    first consumer ("never re-derived from `speaking` and `runs_in_flight`
+    here -- that would make this a second speller of the writer's verdict").
+    So the set is named once, here, beside the `conversation_block` that
+    produces it.
+
+    **AN UNREADABLE OR ABSENT ROW IS NOT A CONVERSATION**, which is the
+    permissive direction by Ryan's rule: a missing reading leaves an
+    animation unbounded rather than flattening it, because he asked for the
+    full ranges back. Never raises -- every caller is on a path the robot is
+    already walking.
+    """
+    try:
+        stored = store.get("state", rows.SCENE_STATE)
+    except Exception:  # noqa: BLE001 - a reading never costs a frame or a tick
+        log.warning("scene: the conversation reading failed", exc_info=True)
+        return False
+    payload = (stored or {}).get("json")
+    if not isinstance(payload, dict):
+        return False
+    conversation = payload.get("conversation")
+    if not isinstance(conversation, dict):
+        return False
+    return str(conversation.get("state") or "") in rows.CONVERSATION_ACTIVE_STATES
+
+
 def opening_row(
     *, kind: str, strength: float, detector: str, window_s: float,
     who: str | None, ts: str,

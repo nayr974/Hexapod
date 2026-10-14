@@ -1858,6 +1858,20 @@ class Brain:
     #: deadline. Task 36 Part A.2.
     _shutdown_step: str = "none"
 
+    def _scene_in_conversation(self) -> bool:
+        """TASK 167: the emotion tap's reading, from the one shared reader.
+
+        `social.scene.in_conversation` is the single speller of
+        `conversation.state in CONVERSATION_ACTIVE_STATES`; this method exists
+        only to bind the store, so the tap can be built before the scene has
+        ever been written. Never raises -- the helper swallows and returns
+        False, which is the permissive direction (a missing reading animates
+        in full, Ryan's rule).
+        """
+        from .social import scene as social_scene
+
+        return social_scene.in_conversation(self.store)
+
     def _gaze_policy_row(self, policy: Any, previous: Any, at: float) -> None:
         """One `social.gaze_policy` row per policy change. Social autonomy A1."""
         from .body.gaze_policy import describe
@@ -2195,6 +2209,14 @@ class Brain:
         self.emotion = body_emotion.emotion_tap(
             self.sfx,
             ledger=emotion_ledger,
+            #: TASK 167: the reply's own emotion tag may not aim the head
+            #: while a conversation is in progress. The reading comes from
+            #: the ONE site that computes it -- the scene row's state against
+            #: `rows.CONVERSATION_ACTIVE_STATES`, which is what
+            #: `MomentTask.tick` reads at `moment.py:1804-1805` -- and never
+            #: from a second spelling of that set. A callable, because this
+            #: object is built once and the answer changes every few seconds.
+            in_conversation=self._scene_in_conversation,
             anchor=VOICE_ANCHORS.offer,
             # 2026-09-18: the offer may now be HELD for a run whose driven
             # `tts` request has not arrived (that is what made reply 1 fire

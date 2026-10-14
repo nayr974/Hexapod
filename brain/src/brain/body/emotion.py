@@ -317,9 +317,34 @@ class EmotionTap:
         max_runs: int = MAX_LIVE_RUNS,
         max_chars: int = MAX_RUN_CHARS,
         max_frames_per_run: int = MAX_FRAMES_PER_RUN,
+        in_conversation: Callable[[], bool] | None = None,
     ) -> None:
         self.downstream = downstream
         self.ledger = ledger
+        #: **TASK 167: IS A CONVERSATION IN PROGRESS, ASKED AND NOT HELD.**
+        #: A callable rather than a value because this object is built once at
+        #: boot and the answer changes every few seconds; a value captured here
+        #: would be the boot's answer for ever, which is the knob-read-once
+        #: fault with a scene reading in it.
+        #:
+        #: WHY THE TAP NEEDS IT AT ALL. `v2.build_emotion` has two production
+        #: callers. 164 gave `facing` to the act path
+        #: (`perform.perform` -> `bid.initiate`); this one -- the reply's own
+        #: `[EMOTION:<tag>]`, emitted on the voice socket -- passed none, so
+        #: every frame it has ever sent carried no `facing` key, which on the
+        #: wire means the full animation with both head-aiming channels live.
+        #: The live counter says so: `motion.emotion.facing_off` read **0** on
+        #: the robot at 2026-10-14T00:0xZ beside `emotes.fired` 99, so the
+        #: body's withholding has never once engaged (gx10-1's read of the
+        #: Pi's own `/status`).
+        #:
+        #: ABSENT MEANS `facing=True`, today's behaviour, and the boot line
+        #: says so by name. The permissive default is deliberate and is Ryan's
+        #: rule, stated at `moment.py:1802-1803`: a missing reading must fall
+        #: on the side of ANIMATING, never of flattening, because he asked for
+        #: the full ranges back. The production wiring always passes it
+        #: (`app.py:2195`), asserted by a test that walks that construction.
+        self.in_conversation = in_conversation
         #: Task 44. `(session_id, run_id, tag, spoken_offset, emit) -> took it`.
         #: `gateway_voice.anchors.ANCHORS.offer` in the brain; `None` here and
         #: in every test that does not care about timing, which is the same
@@ -354,6 +379,17 @@ class EmotionTap:
         #: `/health` whether the restoration is carrying traffic.
         self.anchored = 0
         self.immediate = 0
+        #: TASK 167. Of `sent`, how the facing question was answered at emit.
+        #: `facing_withheld` is the one that must MOVE on the first greeting
+        #: after the publish: the body's own `motion.emotion.facing_off` read
+        #: 0 on the robot before this landed, and a zero on a counter nobody
+        #: has seen move cannot tell "the fix works and no act qualified" from
+        #: "the fix is not reaching the wire". `facing_unreadable` is the
+        #: callable raising, which keeps the full animation by Ryan's rule and
+        #: must never be silent.
+        self.facing_full = 0
+        self.facing_withheld = 0
+        self.facing_unreadable = 0
         self.runs_with_a_tag = 0
         self.rows = 0
         self.row_errors = 0
@@ -382,6 +418,9 @@ class EmotionTap:
             "capped": self.capped,
             "anchored": self.anchored,
             "immediate": self.immediate,
+            "facing_full": self.facing_full,
+            "facing_withheld": self.facing_withheld,
+            "facing_unreadable": self.facing_unreadable,
             "runs_with_a_tag": self.runs_with_a_tag,
             "unknown_values": dict(self.unknown_values),
             "rows": self.rows,
@@ -498,12 +537,30 @@ class EmotionTap:
             guard: `__call__` wraps `_observe`, and the socket's caller wraps
             this (`anchors.AnchorRegistry.offer`, `session._flush_anchors`).
             """
+            #: TASK 167. Asked at EMIT and not at parse: the tag may be
+            #: anchored and held for a run whose audio has not started, so the
+            #: honest question is whether a conversation is in progress when
+            #: the frame actually goes, which is when the head would move.
+            facing = True
+            if self.in_conversation is not None:
+                try:
+                    facing = not bool(self.in_conversation())
+                except Exception:  # noqa: BLE001 - a reading never costs a frame
+                    self.facing_unreadable += 1
+                    log.warning("emotion: the conversation reading raised; "
+                                "the frame keeps its full animation",
+                                exc_info=True)
             self.downstream(
                 session_id,
                 v2.build_emotion(
-                    tag, self.alpha, run_id=run_id, anchor_samples=anchor_samples
+                    tag, self.alpha, run_id=run_id,
+                    anchor_samples=anchor_samples, facing=facing,
                 ),
             )
+            if facing:
+                self.facing_full += 1
+            else:
+                self.facing_withheld += 1
 
         # Task 44. The offer, and the fall-back that makes it an offer.
         if self.anchor is not None and not run.axis_lost:
