@@ -20,8 +20,10 @@ planning session.
   2026-10-12T22:39:50Z **the arming hand was deregistered by a knob**:
   `superseded_jobs()` (`loop.py:1092-1110`) returns `{ROUTE_JOB,
   APPRAISE_JOB}` under `BRAIN_SOCIAL_MOMENT=1` and `attach()` (`:1248-1252`)
-  skips them, while `PROPOSE_JOB` and `DELIVER_JOB` stay registered with
-  nothing that can ever arm them. Four independent live readings agree
+  skips them, while `PROPOSE_JOB` stays registered with nothing that can
+  ever arm it (CORRECTED by gx10-2's read: `DELIVER_JOB` keeps a live hand,
+  `tick_residents`' own `due` path at a second `_arm(DELIVER_JOB)` site, so
+  what happens to it is an empty spool, not an orphaning). Four independent live readings agree
   (the frozen pair; `jobs.updated_at` for the two at 2026-10-12T22:39:50
   against eight siblings at this brain's 10:43:59Z start; the moment loaded
   and writing; `mind.last_tick` absent). The docstring still says "EMPTY WHEN
