@@ -3129,6 +3129,22 @@ other worker's box; a brief names the box it is for.
   suite logs are read through it; a `-q` doubling an `addopts` `-q` is invisible
   at the call site. The blind-instrument family with a new trigger: the
   instrument was fine and the operator's own flags blinded it.
+- `engine_boot_verified` IS A BRAIN-START ROW, NOT AN ENGINE-LIVENESS INSTRUMENT: it
+  emitted ZERO rows across the longest Tier A outage in the record (2 d 14 h 40
+  min, 2026-10-10T06:55Z to 10-12T21:36Z) because nothing restarted the brain;
+  the row downstream of the engine's liveness is the 2-minute `warm` pass in
+  `source='model_gateway'` with `tier:"a"`, which ticks whether or not anyone is
+  present and bounds an outage to +-2 min; and `docker inspect` keeps only the
+  most recent stop/start pair, so it cannot bound a PAST outage at all (gx10-1,
+  2026-10-14, 173 step 4: the appraiser's 'unreachable' was that stop, a 1 ms
+  loopback refusal with three consumers failing identically and tiers b and
+  embed succeeding in the same seconds). And A STATE ROW'S STATUS OUTLIVES ITS
+  CAUSE: `/health.mind.last_appraisal` published 'appraiser unreachable' for
+  4.42 days after the engine returned, because the appraiser's presence skip
+  (`loop.py:580-587`) never reached the model to overwrite it in an empty house
+  (`appraise.py:217-219`'s own docstring: the heartbeat masks a frozen status);
+  a published status carries its stamp or its age beside it, and a reader of a
+  status row asks when it was last WRITTEN before it names the status as live.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for

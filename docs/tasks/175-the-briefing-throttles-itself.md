@@ -72,6 +72,35 @@ Author: the planning session, 2026-10-14, from gx10-1's results 170 section 12.
    `briefing_fetch` fill's per-source `ok` count and the retried count
    against 170's 14 of 18.
 
+## Amended 2026-10-14 17:1xZ (gx10-1's second sample and its cap read)
+
+- **The cap is the larger fault.** `MAX_ITEMS = 100` truncates `collected` in
+  FETCH ORDER: on the 16:17Z row 259 items were fetched, 100 kept, and eight
+  sources (positions 8 to 18, the reddit 200 included) contributed 0; the
+  briefing is cbc + dailyhive + pitchfork + weather by the accident of env-var
+  order (gx10-1's table, results 170 section 12's correction). **Step 2b,
+  engineering:** the 100 kept are taken round-robin across sources that
+  yielded items (one from each in turn until the cap), so every answering
+  source reaches the summary; `MAX_ITEMS` stays 100; the fixture asserts a
+  18-source fill keeps items from every source and the per-source share
+  differs by at most one. Which sources rank above others is RYAN-DECISIONS
+  72, not this brief.
+- **Reddit's limiter is one request per 60 s per host** (gx10-2's step 1,
+  `x-ratelimit-remaining 0.0` after one request), so pacing four reddit feeds
+  is 180 s against `FETCH_WALL_CAP_S`. Do not raise the wall cap for it: the
+  per-host gap and the one Retry-After retry stay as step 2 says, bounded by
+  the cap, and a source the cap leaves unfetched is recorded on its row as
+  `skipped: wall_cap` (a recorded skip, never a silent absence). How many
+  reddit feeds the list carries is decision 72 (recommended one); the env
+  edit is gx10-1's on his word.
+- **Two reading rules for step 1:** the 429s did NOT clear across the three
+  hours between fires, so recovery is measured from a quiet start or it
+  measures our own job; and the two boxes share one egress, so an arm on
+  gx10-2 shares reddit's budget with gx10-1's live fetch at :17 every three
+  hours and is timed away from it, the fire's stamp noted in the results.
+  `ok` counts across fires compare two populations (14 then 15 with no code
+  change); statuses are read per host.
+
 ## Out of scope
 
 - The 403 host beyond one agent attempt (a site that blocks fetchers is its
