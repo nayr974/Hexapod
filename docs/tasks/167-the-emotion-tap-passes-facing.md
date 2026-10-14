@@ -55,13 +55,17 @@ since. Who fixes it: gx10-2, here; gx10-1 publishes.
    from the one site that computes it.** The tap has no scene and no
    conversation state (it is downstream of the voice socket), so it takes a
    callable at construction, `in_conversation: Callable[[], bool] | None`,
-   injected at `app.py:2195`'s wiring line (`body_emotion.emotion_tap(...)`)
-   from the same reader `MomentTask.tick` uses at `moment.py:1804-1805`
+   injected at the ONE `body_emotion.emotion_tap(` call in `app.py` (unique,
+   asserted by 167's own AST test; the brief's first citation, `app.py:2195`,
+   was wrong when written, see the 2026-10-14 06:5xZ handoff entry)
+   from the same reader `MomentTask.tick` uses (the `in_conversation =`
+   expression in `moment.py`, below 167's own comment; the first citation
+   `:1804-1805` pointed at that comment)
    (the conversation row's state in `rows.CONVERSATION_ACTIVE_STATES`),
    never a second spelling of the state set. `emotion.py:503` passes
    `facing=not in_conversation()` when the callable is present. ABSENT
    callable means `facing=True`, today's behaviour, and the boot line says
-   so by name (Ryan's rule at moment.py:1802-1803: the failure falls on the side
+   so by name (Ryan's rule in the comment above that expression: the failure falls on the side
    of animating, never flattening); the production wiring always passes it
    and a test walks `app.py` for the construction and asserts the argument.
 2. **A reply to HIM is a conversation.** The greeting is the robot answering

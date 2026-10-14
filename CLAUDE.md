@@ -3061,6 +3061,18 @@ other worker's box; a brief names the box it is for.
   zeros from a console path that does not exist. Every author knew the
   principle; what changes behaviour is the question "does the tree already
   answer this?", which a grep settles before the assertion is typed.
+- A CITATION TAKEN FROM A PRE-EDIT READ OF THE FILE YOU ARE EDITING IS WRONG BEFORE
+  ANYONE ELSE TOUCHES IT (the BIRTH case of the stale-citation rule, gx10-2,
+  2026-10-14): 167 added six comment lines above `moment.py`'s `in_conversation`
+  expression and then cited the line number it had read BEFORE its own edit, so
+  `moment.py:1804-1805` pointed at 167's own comment about the thing it cited;
+  the `app.py` wiring site reached three places as three numbers (`:2205` in
+  results 167 and a code comment, `:2195` in brief 167 and the handoff) and none
+  was ever right, then moved +95 under 147 B.2. The writer cannot catch it by
+  re-reading, because the lines moved under their own hand. The repair is never a
+  fourth number: name the PINNED thing (the one `emotion_tap(` call in `app.py`,
+  unique by an AST test), and a brief's `file:line` for a site the same brief
+  will edit is a name, not a number.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for

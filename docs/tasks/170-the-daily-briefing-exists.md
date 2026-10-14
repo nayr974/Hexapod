@@ -99,7 +99,8 @@ the robot complains that it doesn't exist". Author: the planning session.
    state the model can read, none an apology.
 3. **The fetch half gets the weather, the old way.** `BRIEFING_SOURCES`
    today is RSS only (`:165-180`, titles by regex). Port the old
-   `fetch_weather` (update-cache.py:50-75 and on): list the datamart hour
+   `fetch_weather` (update-cache.py:50-112, 63 lines; the forecast loop and
+   the return sit below the brief's first range of :50-75): list the datamart hour
    directory, take the latest `_s0000775_en.xml`, parse `currentConditions`
    and the forecast periods with the stdlib XML parser, one weather item
    first in the cache row with `kind: weather`; the source is declared by a
