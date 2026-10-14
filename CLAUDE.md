@@ -1022,7 +1022,16 @@ other worker's box; a brief names the box it is for.
   08:07:28Z a gate printed GATE SHUT (TTS and Tier B answering 000) and
   the restart ran three seconds later because the chain was gated on
   `git status | wc -l`; the brain sat in start-pre until TTS returned
-  (gx10-1, task 108 ON landing). And an OUTAGE on one box and a RESTART
+  (gx10-1, task 108 ON landing). PAID AGAIN 2026-10-14 01:36:12Z, with his
+  turns: the quiet gate printed `GATE SHUT (exit 1)` (clause 2 FAILED, clause 3
+  SHUT, Tier A still booting from gx10-1's own receipt outage) and the brain
+  restart ran anyway because the gate was PIPED THROUGH `grep`, so `&&` tested
+  grep's exit and not the gate's; Ryan spoke six times between 01:36:03 and
+  01:36:30 (5 ERROR, 6 PENDING, 6 turn_cut, 3 ABORTED), and clause 5's own
+  `elapsed 5.6 s since his last turn` was on the screen being filtered. A gate
+  is never inside a pipeline: run it, capture `$?`, branch on the variable
+  (the pipe-exit rule's gate form, named in writing an hour earlier over
+  union_check and broken in front of a systemctl). And an OUTAGE on one box and a RESTART
   on the other are ordered by the planning session with an explicit
   "after <box>'s message that X is done" in BOTH briefs, never by two
   separate "after your own step" instructions: the same minute gx10-2's
