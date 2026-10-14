@@ -3087,6 +3087,21 @@ other worker's box; a brief names the box it is for.
   is checked for the attribute at construction and refused with one line if it
   lacks it; the fail-open branch is reserved for an explicit `None`; and a
   quantity every decision reads is written on the decision's own row.
+- A FIXTURE THAT SOLVES A BOUNDARY VALUE FROM THE FORMULA SITS ON THE BOUNDARY, AND
+  WHICH SIDE IT LANDS ON IS WHATEVER THE COMPARISON HAPPENS TO BE: 171's
+  `rest_scalar_at(1.0)` solved `w` from the depth formula and landed on
+  `w == rest_at` exactly, where `depth` is 1.0 and `resting` is still False (the
+  measure-zero point `gaze_policy.py:229-234` calls "a float coincidence ... not
+  a state the robot sits in"); harmless while `asleep` was an `or` over depth,
+  and the instant the predicate became `resting` alone every "asleep" fixture in
+  the suite was AWAKE (gx10-2, 2026-10-14, found because the arms failed the
+  honest way). A fixture reaches a state by the production path (here `w`
+  strictly below `rest_at` and the scalar's own `_recompute`, so `resting`
+  comes from production's hysteresis), never by assigning the boundary. And a
+  one-token predicate change is one token in the TREE only if no second
+  expression over the same quantity exists: `submit.py:139-140`'s
+  `rest_factor >= 1.0` was one, so the door took the predicate and the factor
+  became row telemetry, five signatures threaded, read once at the occasion.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
