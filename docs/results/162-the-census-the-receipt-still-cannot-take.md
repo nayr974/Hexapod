@@ -276,3 +276,48 @@ the current list. Not resolved here.
 **Nothing was deleted and nothing is recommended**: a removal is decided on facts
 read in the same call as the remove, and that call is the orchestrating
 session's.
+
+---
+
+## 6. THE RECEIPT'S OWN SUMMARY HAS NEVER SHOWN A CENSUS LINE (gx10-1, 2026-10-14)
+
+Found while preparing the window that certifies section 5's change, and it is
+the same fault one level out: **an instrument whose summary cannot display its
+own subject.**
+
+`~/bench-archive/window_receipt.sh:110` summarises the receipt with
+
+```
+grep -hE '^GATE |sum-of-exits|^TREE|^HEAD|dirty-lines|^VOID|^  CENSUS-PROC|^  census (before|after) ' "$R"
+```
+
+The census clause carries **two leading spaces**. `four_gates.sh`'s `census()`
+emits its reading at column zero — `census before lint: foreign=0 matched=0
+own-cgroup=0 ps-lines=475` — so **that clause has never matched anything.**
+Driven against `~/bench-archive/168-20261014/gates/receipt.txt`: the old
+pattern **0** lines, the census lines in that file **10**. Every receipt's
+summary block has silently omitted every census reading since the harness was
+written, and the per-process `CENSUS-PROC` clause (correctly indented, and
+emitted only when `foreign > 0`) is the only census output a reader of the
+summary has ever seen — which is to say, none, because `foreign` has always
+been structurally zero at a boundary.
+
+**This is why "census `foreign=0` at ten boundaries" reached a handoff.** Those
+ten readings were read out of the receipt FILE by hand, not from the summary.
+A reader of the summary would have seen no census line at all and could not
+have told a census that ran from one that did not — so the claim's provenance
+was invisible to everyone but its author, which is exactly the condition under
+which a structurally-forced zero travels as evidence.
+
+**Repaired** to `'^census (before|during|after) '`: the indent dropped, and
+`during` added, without which section 5's whole point — the one reading that
+can show the matcher works — would not have appeared in the summary either.
+Backup at `window_receipt.sh.bak-20261014`; `bash -n` clean; the new pattern
+driven against the same real receipt reads 10 census lines and 20 in total.
+
+The harness is deliberately outside the repo (a live writer must not live in
+the worktree), so only this record is in it. The lesson is the one section 5 is
+about, pointed at the reporting layer rather than the sampling layer: **a
+summary's pattern is driven against a real log before it is trusted, and a
+clause that matches nothing is indistinguishable from a subject that produced
+nothing.**
