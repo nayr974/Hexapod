@@ -40,11 +40,13 @@ import hashlib
 import html
 import logging
 import re
+import urllib.parse
 from collections.abc import Mapping
 from typing import Any
 
 import httpx
 
+from .. import row_keys as rk
 from .base import PROBE_TIMEOUT_S, Integration, ProbeOutcome, sanitize_error, utc_iso
 from .secrets import IntegrationEnv
 
@@ -682,6 +684,147 @@ async def fetch_weather(client: Any, site_code: str, *, now: Any) -> dict[str, A
     return parse_weather(response.content[:MAX_SOURCE_BYTES], site_code)
 
 
+# ------------------------------------------- the per-source record [task 182]
+
+#: TASK 182 STEP 2. WHAT THE ROW COULD NOT SAY.
+#:
+#: Measured on the live store 2026-10-14 (step 1 of brief 182): 263
+#: `briefing_fetch` ledger rows, 2026-09-06T16:17Z..2026-10-14T22:20Z, every
+#: one carrying aggregates only --
+#:
+#:     {'job': 'briefing_fetch', 'status': 'fetched', 'ok': 18, 'sources': 18,
+#:      'items': 86, 'weather_sources': 1, 'weather_ok': 1, ...}
+#:
+#: -- and `$.sources` is a COUNT (18), not a list: **zero** of the 263 rows
+#: have it as a JSON array. So `ok 15 of 18` was recoverable and "WHICH three
+#: feeds failed, and how" was not. The only place that answer ever existed was
+#: `state.briefing.cache`, which the next fetch three hours later overwrites.
+#: This list is the per-source half of the same row.
+#:
+#: **THE SIZE BOUND IS THE SOURCE COUNT, AND NOTHING ELSE.** One entry per
+#: `results` row, at most eight small scalars per entry, nothing nested and no
+#: string that comes from a feed's body -- so the list is O(sources) and
+#: cannot grow with what the feeds publish. The only variable-length field is
+#: `host`, a hostname.
+#:
+#: MEASURED, not estimated, on the eighteen-source shape the live box runs
+#: (17 rss + 1 weather; `tests/rules/test_integrations_briefing_music.py`
+#: asserts these figures so they cannot go stale), compact JSON:
+#:
+#:     18 entries, longest entry            105 B  (17-character hostname)
+#:     the per_source list                1,888 B
+#:     the whole ledger row               2,077 B
+#:     the row it replaces                  175 B
+#:
+#: So the bound at eighteen sources is about **2.1 kB per fetch**, eight
+#: fetches a day, ~16.6 kB/day on a table that is never pruned
+#: (`docs/contracts/store.md` rule 2) and 3.2 percent of the store socket's
+#: real 64 KiB line limit (`tests/rules/test_store_line_limit.py`). That
+#: comparison is why the entry carries no `bytes`, no rate headers, and above
+#: all no `error` MESSAGE.
+#:
+#: **ABSENT IS A KEY THAT IS NOT THERE. NEVER `null`.** Chosen, and stated
+#: here because a reader must be able to tell "did not apply" from "measured
+#: zero": a weather entry has no HTTP status at all, a source that was never
+#: asked has no `elapsed_s`, and a first request waits for nothing. Writing
+#: `null` would destroy the distinction from BOTH sides -- `dict.get(k, 0)`
+#: cannot tell a null from a zero, and `json_extract` returns NULL for a
+#: missing path and for a JSON null alike. Omission at least leaves
+#: `k in entry` decidable in Python, which is where the test asserts it. It is
+#: also the convention this module already keeps: `_header_notes` records a
+#: header "only when PRESENT, so an absent header and an unrecorded one are
+#: not the same blank", and `waited_s` is already absent on an unpaced
+#: request. One module, one rule.
+
+#: What `host` says when a source string has no hostname. A LITERAL, because
+#: the alternative is the string itself: `_host`'s own fallback is
+#: `sanitize_error(url)`, which keeps the PATH, and a path is the one thing
+#: this field may never contain.
+UNPARSABLE_HOST = "(unparsable)"
+
+
+def per_source_host(url: str) -> str:
+    """A source URL's HOSTNAME and nothing else.
+
+    `urlsplit(...).hostname` and deliberately not `_host`, which returns
+    `scheme://host`, and emphatically not the URL: a briefing source is a feed
+    URL that may carry a key in its query string -- which is why
+    `sanitize_error` exists at all -- and this value goes into a never-pruned
+    row and onto a printed table.
+    """
+    try:
+        host = urllib.parse.urlsplit(url).hostname
+    except ValueError:
+        return UNPARSABLE_HOST
+    return host or UNPARSABLE_HOST
+
+
+def per_source_entry(row: Mapping[str, Any]) -> dict[str, Any]:
+    """One `results` row as its declared ledger entry.
+
+    BUILT KEY BY KEY, never copied-then-pruned. The `results` rows also carry
+    `source` (a `scheme://host`), `bytes`, `truncated`, the three rate
+    headers, `would_wait_s`, `retry_skipped` and `error` -- a sanitized
+    exception MESSAGE -- and the cache row's sibling `items` is a list of
+    headlines. A list built by copying a row and deleting what it must not
+    hold is one forgotten `del` away from putting a feed's text in `ledger`;
+    building the entry forward means a field added to `results` tomorrow
+    reaches the row only if somebody adds it HERE.
+
+    `status` IS A CLASS OR A STATUS, NEVER A MESSAGE. Both writers build their
+    error field as `sanitize_error(f"{type(exc).__name__}: {exc}")`, so the
+    head before the first colon is the exception class and the tail is the
+    body; only the head travels.
+    """
+    entry: dict[str, Any] = {
+        #: `host` and `kind` are written by the loop for every row, so these
+        #: read the key rather than defaulting -- a `.get(k, "rss")` here
+        #: would report a shape it had not measured.
+        rk.BRIEFING_SOURCE_HOST: (
+            row[rk.BRIEFING_SOURCE_HOST] if rk.BRIEFING_SOURCE_HOST in row
+            else UNPARSABLE_HOST),
+        rk.BRIEFING_SOURCE_KIND: (
+            row[rk.BRIEFING_SOURCE_KIND] if rk.BRIEFING_SOURCE_KIND in row
+            else rk.BRIEFING_KIND_RSS),
+        rk.BRIEFING_SOURCE_OK: bool(row.get("ok")),
+        rk.BRIEFING_SOURCE_ITEMS: int(row.get("items") or 0),
+        #: A COUNT, bounded by `MAX_RETRIES_PER_SOURCE` (1 today), and not the
+        #: `True` the `results` row carries: a flag cannot say whether one
+        #: second attempt happened or five did, and the count's 0 is a
+        #: measurement rather than a blank -- every source is asked once, so
+        #: "retried zero times" always applies and the key is always present.
+        rk.BRIEFING_SOURCE_RETRIED: 1 if row.get("retried") else 0,
+    }
+    #: PRESENCE, not a default -- see the omit-not-null note above.
+    if rk.BRIEFING_SOURCE_STATUS in row:
+        entry[rk.BRIEFING_SOURCE_STATUS] = row[rk.BRIEFING_SOURCE_STATUS]
+    elif "error" in row:
+        entry[rk.BRIEFING_SOURCE_STATUS] = str(row["error"]).split(":", 1)[0].strip()
+    elif "skipped" in row:
+        #: NEVER ASKED, so there is no status and no error. The reason is this
+        #: module's own literal (`wall_cap`), not a stranger's string, and it
+        #: is marked as a skip so it cannot be read as an HTTP outcome.
+        entry[rk.BRIEFING_SOURCE_STATUS] = f"skipped:{row['skipped']}"
+    for key in (rk.BRIEFING_SOURCE_WAITED_S, rk.BRIEFING_SOURCE_ELAPSED_S):
+        if key in row:
+            entry[key] = row[key]
+    return entry
+
+
+def per_source_list(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The declared per-source list for one fill, in fetch order.
+
+    Asserted against `rk.BRIEFING_PER_SOURCE_KEYS` here and not only in a
+    test: a key outside the set is a leak, and the cheapest place to stop one
+    is before the row is written.
+    """
+    out = [per_source_entry(r) for r in results]
+    for entry in out:
+        extra = set(entry) - set(rk.BRIEFING_PER_SOURCE_KEYS)
+        assert not extra, f"per-source entry carries undeclared keys: {sorted(extra)}"
+    return out
+
+
 # ------------------------------------------------------------- the fetch job
 
 
@@ -777,7 +920,16 @@ def fetch_handler(
         #: deliberately not to carry that, so seventeen working feeds still
         #: produce a briefing when the datamart is quiet.
         for code in getattr(probe, "weather", ()):
-            row: dict[str, Any] = {"source": f"{WEATHER_PREFIX}{code}", "kind": "weather"}
+            #: TASK 182: `host` IS THE `source` VALUE VERBATIM --
+            #: `weather:s0000775`, the station identifier this module has
+            #: written since 170 -- and not a hostname. `dd.weather.gc.ca` is
+            #: the same string for every station on earth and would name the
+            #: datamart rather than the source, so the existing convention is
+            #: PRESERVED rather than re-chosen.
+            row: dict[str, Any] = {"source": f"{WEATHER_PREFIX}{code}",
+                                   "kind": rk.BRIEFING_KIND_WEATHER}
+            row[rk.BRIEFING_SOURCE_HOST] = row["source"]
+            began = elapsed()
             try:
                 item = await fetch_weather(client, code, now=now)
                 collected.append(item)
@@ -790,6 +942,10 @@ def fetch_handler(
                            error=sanitize_error(f"{type(exc).__name__}: {exc}"))
                 log.info("briefing fetch: weather %s skipped (%s)", code,
                          type(exc).__name__)
+            #: Both branches ASKED, so both have an elapsed. `fetch_weather`
+            #: makes up to three requests (the listing, one hour back, the
+            #: file), so this is the whole source and not one GET.
+            row[rk.BRIEFING_SOURCE_ELAPSED_S] = round(elapsed() - began, 3)
             results.append(row)
 
         async def _fetch_once(url: str, host: str, row: dict[str, Any]
@@ -803,10 +959,15 @@ def fetch_handler(
             `remaining 0.0, reset 43`, so positions 8-10 are paced BEFORE they
             are sent rather than after they fail.
             """
+            started = elapsed()
             try:
                 response = await client.get(url, timeout=FETCH_TIMEOUT_S)
             except (httpx.HTTPError, OSError) as exc:
-                row.update(ok=False, error=sanitize_error(f"{type(exc).__name__}: {exc}"))
+                #: TASK 182: an elapsed even on the failure, because "it
+                #: refused in 2 ms" and "it hung for 15 s" are the same
+                #: `ok: False` otherwise.
+                row.update(ok=False, elapsed_s=round(elapsed() - started, 3),
+                           error=sanitize_error(f"{type(exc).__name__}: {exc}"))
                 return None
             body = response.content[:MAX_SOURCE_BYTES]
             items = parse_items(body, host) if response.status_code < 400 else []
@@ -816,6 +977,11 @@ def fetch_handler(
                 bytes=len(body),
                 truncated=len(response.content) > len(body),
                 items=len(items),
+                #: TASK 182: SET HERE AND ONLY HERE, so the key is present
+                #: exactly when a request was ATTEMPTED. A `wall_cap` skip
+                #: therefore has no `elapsed_s` at all rather than a 0.0 that
+                #: reads as an instant reply.
+                elapsed_s=round(elapsed() - started, 3),
                 **_header_notes(response.headers),
             )
             if _out_of_allowance(response.headers, response.status_code):
@@ -829,7 +995,12 @@ def fetch_handler(
 
         for url in probe.sources:
             host = _host(url)
-            row: dict[str, Any] = {"source": host}
+            #: TASK 182: `host` is the HOSTNAME alone (`per_source_host`),
+            #: separate from `source`'s `scheme://host`, because the ledger
+            #: entry may carry neither a scheme nor anything else from the URL.
+            row: dict[str, Any] = {"source": host,
+                                   rk.BRIEFING_SOURCE_HOST: per_source_host(url),
+                                   "kind": rk.BRIEFING_KIND_RSS}
 
             #: PACE FIRST, on this host's own stated window. Only a host that
             #: has said it is out of allowance is ever waited for: there is no
@@ -861,7 +1032,14 @@ def fetch_handler(
                     if elapsed() + wait <= wall_deadline:
                         await pause(wait)
                         waited_before = row.get("waited_s", 0.0)
-                        retried: dict[str, Any] = {"source": host}
+                        #: TASK 182: the retry builds a FRESH row (the first
+                        #: attempt's status and headers are the wrong ones to
+                        #: keep), so `host` and `kind` are carried over
+                        #: explicitly or the entry would lose both.
+                        retried: dict[str, Any] = {
+                            "source": host,
+                            rk.BRIEFING_SOURCE_HOST: row[rk.BRIEFING_SOURCE_HOST],
+                            "kind": row["kind"]}
                         items = await _fetch_once(url, host, retried)
                         retried["retried"] = True
                         retried["waited_s"] = round(waited_before + wait, 1)
@@ -903,8 +1081,13 @@ def fetch_handler(
                  #: `items` otherwise.
                  "weather_sources": len(getattr(probe, "weather", ()) or ()),
                  "weather_ok": sum(1 for r in results
-                                   if r.get("kind") == "weather" and r.get("ok")),
-                 "unrecognised_sources": len(getattr(probe, "unknown", ()) or ())})
+                                   if r.get("kind") == rk.BRIEFING_KIND_WEATHER
+                                   and r.get("ok")),
+                 "unrecognised_sources": len(getattr(probe, "unknown", ()) or ()),
+                 #: TASK 182 STEP 2: THE PER-SOURCE HALF. The closed key set,
+                 #: the omit-not-null rule and the size bound are all stated
+                 #: at `per_source_list` above; this is the one call site.
+                 rk.BRIEFING_PER_SOURCE: per_source_list(results)})
         log.info("briefing fetch: %d of %d source(s) answered, %d headline(s)",
                  record["ok"], len(results), len(record["items"]))
         return record

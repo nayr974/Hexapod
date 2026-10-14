@@ -252,6 +252,18 @@ __all__ = [
     "TICK_WINDOW_S",
     "WAKE",
     "Surface",
+    "BRIEFING_PER_SOURCE",
+    "BRIEFING_PER_SOURCE_KEYS",
+    "BRIEFING_KIND_RSS",
+    "BRIEFING_KIND_WEATHER",
+    "BRIEFING_SOURCE_HOST",
+    "BRIEFING_SOURCE_KIND",
+    "BRIEFING_SOURCE_OK",
+    "BRIEFING_SOURCE_STATUS",
+    "BRIEFING_SOURCE_ITEMS",
+    "BRIEFING_SOURCE_WAITED_S",
+    "BRIEFING_SOURCE_RETRIED",
+    "BRIEFING_SOURCE_ELAPSED_S",
 ]
 
 
@@ -1719,3 +1731,49 @@ SWALLOWED_WRITES: frozenset[str] = frozenset({
 #: What a reader names. Everything: seven keys, each one of the questions the
 #: row was built for.
 SWALLOWED_READS: frozenset[str] = SWALLOWED_WRITES
+
+
+# =====================================================================
+# THE BRIEFING FETCH'S PER-SOURCE LIST [task 182 step 2]
+# =====================================================================
+
+#: TASK 182. A `ledger` row written by `brain/integrations/briefing.py` and
+#: read by `tools/briefing_fill.py`, which is STDLIB-ONLY and so cannot import
+#: this module -- the same constraint `tools/job_grid.py` states for itself
+#: ("the alternative -- importing `brain` from here -- is unavailable"). So the
+#: tool MIRRORS these names in a declared tuple and
+#: `tests/rules/test_integrations_briefing_music.py` asserts the two are equal,
+#: which is the pin pattern `job_grid.py`'s runtime table already uses. That is
+#: the reason the keys live here and not only in the writer.
+#:
+#: WHY THEY EXIST AT ALL. Measured on the live store 2026-10-14: 263
+#: `briefing_fetch` rows, every one carrying aggregates only (`ok 18,
+#: sources 18, items 86`), and `$.sources` is a COUNT -- zero rows have it as
+#: a JSON array. "Which three feeds 429'd at 16:17Z" was not a question the
+#: record could answer; the live cache that could answer it is overwritten by
+#: the next fetch three hours later.
+BRIEFING_PER_SOURCE = "per_source"
+BRIEFING_SOURCE_HOST = "host"
+BRIEFING_SOURCE_KIND = "kind"
+BRIEFING_SOURCE_OK = "ok"
+BRIEFING_SOURCE_STATUS = "status"
+BRIEFING_SOURCE_ITEMS = "items"
+BRIEFING_SOURCE_WAITED_S = "waited_s"
+BRIEFING_SOURCE_RETRIED = "retried"
+BRIEFING_SOURCE_ELAPSED_S = "elapsed_s"
+
+#: THE TWO VALUES OF `kind`, closed. `rss` covers Atom as well: the parser
+#: reads `<item>` and `<entry>` with one regex pair and the briefing has no
+#: third shape (`integrations/briefing.py`, `_ENTRY_RE`).
+BRIEFING_KIND_RSS = "rss"
+BRIEFING_KIND_WEATHER = "weather"
+
+#: THE CLOSED SET, in the order the reader prints it. The writer builds an
+#: entry key by key from these and never by copying its internal per-source
+#: dict, so a field added to that dict later -- a title, a body, another
+#: header -- cannot reach a never-pruned row by accident.
+BRIEFING_PER_SOURCE_KEYS: tuple[str, ...] = (
+    BRIEFING_SOURCE_HOST, BRIEFING_SOURCE_KIND, BRIEFING_SOURCE_OK,
+    BRIEFING_SOURCE_STATUS, BRIEFING_SOURCE_ITEMS, BRIEFING_SOURCE_WAITED_S,
+    BRIEFING_SOURCE_RETRIED, BRIEFING_SOURCE_ELAPSED_S,
+)

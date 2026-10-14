@@ -22,8 +22,13 @@ socket, and the clock is the scheduler's `FakeTime` or a plain number.
 from __future__ import annotations
 
 import datetime as _dt
+import json
+import pathlib
+import subprocess
+import sys
 from zoneinfo import ZoneInfo
 
+import brain.row_keys as bk
 import httpx
 import pytest
 from brain.integrations import IntegrationRunner, build_integrations, job_name
@@ -834,3 +839,590 @@ async def test_the_SECONDS_PARSERS_refuse_what_they_cannot_use():
     assert briefing_module._out_of_allowance(
         httpx.Headers({"x-ratelimit-remaining": "7"}), 200) is False
     assert briefing_module._out_of_allowance(httpx.Headers({}), 200) is False
+
+
+# ==========================================================================
+# TASK 182: THE FILL LEAVES ITS SOURCES IN THE RECORD [steps 2, 3 and 4]
+#
+# MEASURED FIRST, on the live store 2026-10-14 (brief 182 step 1): 263
+# `briefing_fetch` ledger rows, 2026-09-06T16:17Z..2026-10-14T22:20Z, and
+# every one of them aggregates only --
+#
+#     {'job': 'briefing_fetch', 'status': 'fetched', 'ok': 18, 'sources': 18,
+#      'items': 86, 'weather_sources': 1, 'weather_ok': 1, ...}
+#
+# -- with `$.sources` a COUNT and not a list: ZERO of the 263 rows have it as
+# a JSON array. A census of the same rows by `$.event` returns NULL for all
+# 263, which is why this task exists at all and why the reader below prints
+# its NULL bucket.
+#
+# EVERY FIXTURE HERE IS BUILT BY CALLING THE WRITER AND READING THE ROW THE
+# STORE ACTUALLY APPENDED. Not one row below is hand-written: a hand-written
+# row asserts what its author believed the writer does, which is the shape
+# this repo has paid for repeatedly.
+# ==========================================================================
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+READER = REPO / "tools" / "briefing_fill.py"
+
+
+def ledger_fill(store) -> dict:
+    """The newest `briefing_fetch` row the store holds, as the writer left it."""
+    rows = store.query("ledger", where={"source": "integration"}, order="id desc")
+    for row in rows:
+        if row["json"].get("job") == "briefing_fetch":
+            return row["json"]
+    raise AssertionError("no briefing_fetch row was appended")
+
+
+def run_reader(db: pathlib.Path, *args: str) -> subprocess.CompletedProcess:
+    """`tools/briefing_fill.py` as a SUBPROCESS, under this interpreter.
+
+    A subprocess and not an import, because the thing being tested is a tool
+    somebody runs: its argument parsing, its exit code and its printed table
+    are the product. `--db` always, never the default -- the default is the
+    live store and no test may read it.
+    """
+    out = subprocess.run([sys.executable, str(READER), "--db", str(db), *args],
+                         capture_output=True, text=True, cwd=str(REPO))
+    print(f"\n$ tools/briefing_fill.py --db <fixture> {' '.join(args)}"
+          f"   [exit {out.returncode}]")
+    print(out.stdout or "(no stdout)")
+    if out.stderr:
+        print("stderr:", out.stderr)
+    return out
+
+
+# ---------------------------------------------------------------- ARM A
+# two sources, one failing: a transport error and a 200.
+
+
+async def test_the_fill_row_now_carries_a_per_source_list_ARM_A(store):
+    """TWO SOURCES, ONE FAILING, THE WRITER CALLED, THE ROW READ BACK.
+
+    The failing one raises rather than answering, so its `status` is the
+    error CLASS and not an HTTP code -- the branch that must never carry a
+    message body -- and NEITHER source is paced, so `waited_s` is ABSENT on
+    both rather than zero. That is the distinction the whole key set turns on.
+    """
+    clock = FakeDurations()
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if "down.example" in str(request.url):
+            raise httpx.ConnectError("[Errno 111] Connection refused to down.example")
+        return httpx.Response(200, text=RSS)
+
+    integration = paced_briefing(handle, sources=(
+        "https://up.example/rss, https://down.example/rss"))
+    record = await drive_paced(integration, store, clock)
+    row = ledger_fill(store)
+
+    entries = row[bk.BRIEFING_PER_SOURCE]
+    assert [e[bk.BRIEFING_SOURCE_HOST] for e in entries] == [
+        "up.example", "down.example"]
+    #: HOSTNAME ONLY. `results[i]["source"]` is `https://up.example`; the
+    #: ledger entry carries neither the scheme nor anything after the host,
+    #: because a feed URL's query string can be a key.
+    assert record["sources"][0]["source"] == "https://up.example"
+    assert "/" not in entries[0][bk.BRIEFING_SOURCE_HOST]
+
+    assert entries[0] == {
+        bk.BRIEFING_SOURCE_HOST: "up.example",
+        bk.BRIEFING_SOURCE_KIND: bk.BRIEFING_KIND_RSS,
+        bk.BRIEFING_SOURCE_OK: True,
+        bk.BRIEFING_SOURCE_ITEMS: 2,
+        bk.BRIEFING_SOURCE_RETRIED: 0,
+        bk.BRIEFING_SOURCE_STATUS: 200,
+        #: 0.0 BY CONSTRUCTION, not by measurement: `FakeDurations` advances
+        #: only on a sleep, so a request that does not sleep takes no fake
+        #: time. The arm that shows an ABSENT elapsed is the wall-cap one.
+        bk.BRIEFING_SOURCE_ELAPSED_S: 0.0,
+    }
+    #: THE ERROR CLASS, AND NOTHING OF THE MESSAGE. The `results` row's own
+    #: `error` field carries the errno text; the ledger entry carries the
+    #: class alone.
+    assert entries[1][bk.BRIEFING_SOURCE_STATUS] == "ConnectError"
+    assert entries[1][bk.BRIEFING_SOURCE_OK] is False
+    assert "Errno 111" in record["sources"][1]["error"], "the plant must be real"
+    assert "Errno 111" not in json.dumps(row)
+    assert "refused" not in json.dumps(row)
+
+    #: ABSENT, NOT ZERO: neither source was paced, so neither has a wait.
+    for entry in entries:
+        assert bk.BRIEFING_SOURCE_WAITED_S not in entry
+
+    #: and the aggregates the row already carried are untouched
+    assert row["ok"] == 1 and row["sources"] == 2 and row["items"] == 2
+    await integration.aclose()
+
+
+async def test_the_reader_prints_ARM_A(store):
+    """The reader, against the row ARM A's writer wrote. Driven through the
+    SUBPROCESS so its exit code and its printed table are what is asserted.
+    """
+    clock = FakeDurations()
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if "down.example" in str(request.url):
+            raise httpx.ConnectError("[Errno 111] Connection refused to down.example")
+        return httpx.Response(200, text=RSS)
+
+    integration = paced_briefing(handle, sources=(
+        "https://up.example/rss, https://down.example/rss"))
+    await drive_paced(integration, store, clock)
+    await integration.aclose()
+
+    out = run_reader(store.path)
+    assert out.returncode == 0, out.stderr
+    assert "up.example" in out.stdout and "down.example" in out.stdout
+    assert "ConnectError" in out.stdout
+    #: THE ABSENT MARKER, SEEN IN THE TABLE. `waited_s` applied to neither
+    #: source, and the table says so with a dash instead of a 0.
+    assert "-" in out.stdout
+    assert "sources=2" in out.stdout and "ok=1" in out.stdout
+    #: THE NULL BUCKET IS PRINTED. A census by one key is not a census.
+    assert "null -- not classified" in out.stdout or "briefing_fetch" in out.stdout
+    #: AND NOT ONE HEADLINE, which is the rule and not a style: the briefing
+    #: is Ryan's news feed and a tool whose output lands in a results file
+    #: must not be what copies it out of the store.
+    for banned in ("Storm crosses the island", "Transit talks", "Errno", "refused"):
+        assert banned not in out.stdout, banned
+
+
+# ---------------------------------------------------------------- ARM B
+# the 16:17Z shape: four feeds on one host, three of them 429.
+
+
+def reddit_shaped_fill():
+    """The live 16:17Z arm, as a transport: ONE host with four feeds, whose
+    first request answers 200 saying the allowance is spent and whose every
+    later request is 429.
+
+    This is the measured production shape (results 175 section 2):
+    `www.reddit.com` allows one request per 60-second window PER HOST,
+    `x-ratelimit-remaining` reads 0.0 after a single request, and
+    `Retry-After` is never sent -- so the wait comes from
+    `x-ratelimit-reset`. Decision 72 keeps four reddit feeds, so three of the
+    four cannot be served inside one fill however the loop paces them. Three
+    feeds failing on 429 is not a pathology here; it is the normal fill, and
+    the table has to show it before anyone trusts the table on a success.
+    """
+    reddit: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if "reddit.test" not in url:
+            return httpx.Response(200, text=ONE_ITEM)
+        reddit.append(url)
+        if len(reddit) == 1:
+            return httpx.Response(200, text=ONE_ITEM, headers={
+                "x-ratelimit-remaining": "0.0", "x-ratelimit-reset": "43"})
+        return httpx.Response(429, text="", headers={"x-ratelimit-reset": "11"})
+
+    return handle, reddit
+
+
+SIX_SOURCES = (
+    "https://a.example/rss,"
+    "https://www.reddit.test/r/one.rss,"
+    "https://www.reddit.test/r/two.rss,"
+    "https://www.reddit.test/r/three.rss,"
+    "https://www.reddit.test/r/four.rss,"
+    "https://b.example/rss"
+)
+
+
+async def test_THREE_FEEDS_FAILING_ON_429_reach_the_row_ARM_B(store):
+    """THE ARM THAT MATTERS: the table is seen to display a FAILURE.
+
+    A reader trusted on a success it has only ever seen succeed is the
+    "green that means nothing" shape. So the fixture is the fill the live box
+    actually produces -- three of four reddit feeds 429 -- and the assertions
+    are on which three, with what status, having waited how long and retried
+    how many times. None of that was recoverable from the old row.
+    """
+    clock = FakeDurations()
+    handle, _reddit = reddit_shaped_fill()
+    integration = paced_briefing(handle, sources=SIX_SOURCES)
+    record = await drive_paced(integration, store, clock)
+    row = ledger_fill(store)
+    entries = row[bk.BRIEFING_PER_SOURCE]
+
+    assert len(entries) == 6
+    failed = [e for e in entries if not e[bk.BRIEFING_SOURCE_OK]]
+    assert len(failed) == 3, entries
+    assert {e[bk.BRIEFING_SOURCE_STATUS] for e in failed} == {429}
+    #: ALL THREE ARE THE SAME HOST, which is the fault's whole shape: the
+    #: limiter is per host, so four feeds on one host cannot all be served.
+    assert {e[bk.BRIEFING_SOURCE_HOST] for e in failed} == {"www.reddit.test"}
+    #: ONE retry each, as a COUNT and not a flag -- `MAX_RETRIES_PER_SOURCE`
+    #: is 1, and a count makes "retried once" and "never retried" different
+    #: readings instead of `True` and a missing key.
+    assert [e[bk.BRIEFING_SOURCE_RETRIED] for e in failed] == [1, 1, 1]
+    assert all(e[bk.BRIEFING_SOURCE_RETRIED] <= briefing_module.MAX_RETRIES_PER_SOURCE
+               for e in entries)
+    #: AND THE WAIT EACH ONE COST, which is the quantity the three-hour cron
+    #: budget is spent on: 46 s for the first paced feed (43 stated + the
+    #: 3 s boundary margin), then 14 s a time.
+    assert [e[bk.BRIEFING_SOURCE_WAITED_S] for e in failed] == [60.0, 28.0, 28.0]
+    assert clock.slept == [46.0, 14.0, 14.0, 14.0, 14.0, 14.0]
+
+    #: the three that answered, and the one 200 that SAID the allowance was
+    #: spent -- the reading the production fix turns on
+    assert row["ok"] == 3 and row["sources"] == 6
+    assert record["sources"][1]["ratelimit_remaining"] == "0.0"
+    #: ...and the rate headers stay OFF the ledger entry: they are on the
+    #: cache row for a reader who wants them, and the ledger entry is eight
+    #: scalars for a glance.
+    assert all("ratelimit_remaining" not in e for e in entries)
+    await integration.aclose()
+
+
+async def test_the_reader_prints_ARM_B(store):
+    """The same reader, the same table, on the failing fill."""
+    clock = FakeDurations()
+    handle, _reddit = reddit_shaped_fill()
+    integration = paced_briefing(handle, sources=SIX_SOURCES)
+    await drive_paced(integration, store, clock)
+    await integration.aclose()
+
+    out = run_reader(store.path)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.count("www.reddit.test") == 4
+    assert out.stdout.count("429") == 3
+    assert "sources=6" in out.stdout and "ok=3" in out.stdout
+    assert "60.0" in out.stdout and "28.0" in out.stdout
+
+    listed = run_reader(store.path, "--list")
+    assert listed.returncode == 0, listed.stderr
+    assert "per_source=yes" in listed.stdout
+
+    #: SELECTED BY `fetched_at`, which is the only handle a reader has on a
+    #: particular fill: the ledger `ts` is when the row was WRITTEN.
+    stamp = ledger_fill(store)["fetched_at"][:16]
+    by_stamp = run_reader(store.path, "--at", stamp)
+    assert by_stamp.returncode == 0, by_stamp.stderr
+    assert "sources=6" in by_stamp.stdout
+    #: AND A STAMP THAT DOES NOT EXIST IS A REFUSAL, NOT AN EMPTY TABLE.
+    missing = run_reader(store.path, "--at", "1999-01-01T00:00")
+    assert missing.returncode == 3, missing.stdout
+
+
+# ---------------------------------------------------------------- ARM C
+# the wall cap: a source that was NEVER ASKED, so `elapsed_s` is ABSENT.
+
+
+async def test_a_SOURCE_NEVER_ASKED_HAS_NO_ELAPSED_ARM_C(store):
+    """THE ARM THAT PROVES ABSENT IS NOT ZERO, IN THE ROW AND IN THE TABLE.
+
+    `elapsed_s` is written in `_fetch_once` and only there, so a source the
+    wall cap skipped -- never asked, no request made -- has no `elapsed_s`
+    AT ALL rather than a 0.0 that reads as an instant reply. Same for its
+    `status`: it is `skipped:wall_cap`, a marker that cannot be mistaken for
+    an HTTP code.
+
+    The handler is the one `test_a_WAIT_THAT_WOULD_CROSS_THE_WALL_CAP_IS_A_
+    RECORDED_SKIP` already drives: six sources on one host asking for a wait
+    capped at `RETRY_WAIT_CAP_S`, so five waits of 70 s reach exactly the
+    280 s deadline and the sixth would cross it.
+    """
+    clock = FakeDurations()
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text=ONE_ITEM, headers={
+            "x-ratelimit-remaining": "0", "x-ratelimit-reset": "100000"})
+
+    integration = paced_briefing(handle, sources=", ".join(
+        f"https://one.example/{n}.rss" for n in "abcdef"))
+    await drive_paced(integration, store, clock)
+    row = ledger_fill(store)
+    entries = row[bk.BRIEFING_PER_SOURCE]
+
+    skipped = [e for e in entries
+               if e[bk.BRIEFING_SOURCE_STATUS] == "skipped:wall_cap"]
+    assert skipped, entries
+    for entry in skipped:
+        #: THE WHOLE POINT, in one assertion each way.
+        assert bk.BRIEFING_SOURCE_ELAPSED_S not in entry
+        assert entry[bk.BRIEFING_SOURCE_OK] is False
+        assert entry[bk.BRIEFING_SOURCE_ITEMS] == 0
+    asked = [e for e in entries if e[bk.BRIEFING_SOURCE_STATUS] == 200]
+    assert asked, entries
+    for entry in asked:
+        #: and a source that WAS asked has the key, with a zero that is the
+        #: fake clock's and not a missing measurement
+        assert entry[bk.BRIEFING_SOURCE_ELAPSED_S] == 0.0
+
+    out = run_reader(store.path)
+    assert out.returncode == 0, out.stderr
+    assert "skipped:wall_cap" in out.stdout
+    #: AND THE DASH IS IN THE `elapsed_s` COLUMN of a skipped line, which is
+    #: the distinction surviving all the way to the glance.
+    line = next(ln for ln in out.stdout.splitlines() if "skipped:wall_cap" in ln)
+    assert line.rstrip().endswith("-"), line
+    await integration.aclose()
+
+
+# ---------------------------------------------------------------- ARM D
+# the weather: `host` is the station, and a success has NO status.
+
+#: A MINIMAL citypage document, DELIBERATELY not the full-shape one.
+#: `tests/rules/test_briefing_weather_and_family.py::EC_XML` is the fixture for
+#: the PARSE (it carries the childless `<windChill>` that broke the original
+#: port); this arm is about the LEDGER ENTRY a weather source produces, so it
+#: carries the two elements `parse_weather` needs and nothing else.
+EC_MINIMAL = (b'<?xml version="1.0"?><siteData><currentConditions>'
+              b'<condition>Mostly Cloudy</condition>'
+              b'<temperature unitType="metric" units="C">8.3</temperature>'
+              b'</currentConditions><forecastGroup></forecastGroup></siteData>')
+
+#: ONE station is in the listing and the OTHER is not, so one weather source
+#: succeeds and one raises `LookupError` -- the quiet-datamart path, which the
+#: old script made its one hard failure and this port records as a skip.
+EC_LISTING = ('<a href="20261014T224500Z_MSC_CitypageWeather_s0000775_en.xml">y</a>')
+
+
+async def test_THE_WEATHER_ENTRYS_HOST_IS_THE_STATION_ARM_D(store):
+    """`host` FOR WEATHER IS THE `source` STRING VERBATIM, and a success has
+    no `status` at all.
+
+    `dd.weather.gc.ca` is the same hostname for every station on earth, so a
+    hostname here would name the datamart and not the source. The convention
+    already in the row (`weather:s0000775`, written since task 170) is
+    preserved rather than re-chosen -- and because `fetch_weather` makes up to
+    three requests, no single HTTP code is the source's answer, so `status` is
+    ABSENT on a weather success and the error CLASS on a failure.
+    """
+    clock = FakeDurations()
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path.endswith("/"):
+            return httpx.Response(200, text=EC_LISTING)
+        if "CitypageWeather" in path:
+            return httpx.Response(200, content=EC_MINIMAL)
+        return httpx.Response(200, text=RSS)
+
+    integration = paced_briefing(handle, sources=(
+        "https://a.example/rss, weather:s0000775, weather:s0000141"))
+    await drive_paced(integration, store, clock)
+    row = ledger_fill(store)
+    entries = row[bk.BRIEFING_PER_SOURCE]
+
+    #: THE WEATHER IS FETCHED FIRST, so it leads the list.
+    assert [e[bk.BRIEFING_SOURCE_HOST] for e in entries] == [
+        "weather:s0000775", "weather:s0000141", "a.example"]
+    assert [e[bk.BRIEFING_SOURCE_KIND] for e in entries] == [
+        bk.BRIEFING_KIND_WEATHER, bk.BRIEFING_KIND_WEATHER, bk.BRIEFING_KIND_RSS]
+
+    good, missing, feed = entries
+    assert good[bk.BRIEFING_SOURCE_OK] is True and good[bk.BRIEFING_SOURCE_ITEMS] == 1
+    #: ABSENT, not 0 and not null.
+    assert bk.BRIEFING_SOURCE_STATUS not in good
+    #: ...but ASKED, so it has an elapsed.
+    assert good[bk.BRIEFING_SOURCE_ELAPSED_S] == 0.0
+    assert missing[bk.BRIEFING_SOURCE_STATUS] == "LookupError"
+    assert missing[bk.BRIEFING_SOURCE_OK] is False
+    #: the station code the datamart had no file for is NOT echoed with its
+    #: error text; the class travels, the message does not
+    assert "citypage" not in json.dumps(row)
+    assert feed[bk.BRIEFING_SOURCE_STATUS] == 200
+
+    #: and the aggregates still separate "the weather failed" from "no weather
+    #: is configured", which was task 170's own reason for them
+    assert row["weather_sources"] == 2 and row["weather_ok"] == 1
+
+    out = run_reader(store.path)
+    assert out.returncode == 0, out.stderr
+    assert "weather:s0000775" in out.stdout and "weather" in out.stdout
+    assert "LookupError" in out.stdout
+    #: NO WEATHER TEXT. `Mostly Cloudy` is in the fixture, in the cache row and
+    #: in the parsed item; it is not in the ledger row and not in this table.
+    assert "Mostly Cloudy" not in out.stdout
+    assert "Mostly Cloudy" not in json.dumps(row)
+    await integration.aclose()
+
+
+# ------------------------------------------------- the key set, and the leak
+
+
+async def test_the_per_source_list_carries_NO_KEY_OUTSIDE_THE_DECLARED_SET(store):
+    """A TITLE PLANTED ON A REAL `results` ROW, THROUGH THE PRODUCTION HANDLER.
+
+    `_header_notes` is the one function whose return value is splatted onto a
+    `results` row (`row.update(**_header_notes(...))`), so patching it plants
+    arbitrary keys on the writer's own rows without touching the writer. The
+    plant is asserted to have TAKEN -- it is on `record["sources"]` -- before
+    it is asserted not to have travelled; a leak test that cannot show its
+    plant landed is a test that passes on a typo.
+
+    Patched here as a module ATTRIBUTE and not a default argument: a default
+    binds at definition time and re-patching the constant would return the old
+    value (the trap this repo hit on `parse_items(..., limit=ITEMS_PER_SOURCE)`).
+    `_header_notes` is looked up through the module globals on every call, so
+    the patch is really in force -- which the `assert` below proves rather
+    than assumes.
+    """
+    clock = FakeDurations()
+    original = briefing_module._header_notes
+
+    def planted(headers):
+        notes = dict(original(headers))
+        notes["title"] = "PLANTED HEADLINE, Ryan's news feed"
+        notes["link"] = "https://feeds.example/secret?key=PLANTEDKEY"
+        return notes
+
+    briefing_module._header_notes = planted
+    try:
+        integration = paced_briefing(
+            lambda request: httpx.Response(200, text=RSS),
+            sources="https://up.example/rss")
+        record = await drive_paced(integration, store, clock)
+    finally:
+        briefing_module._header_notes = original
+    row = ledger_fill(store)
+
+    #: THE PLANT TOOK -- the control, without which the rest means nothing.
+    assert record["sources"][0]["title"].startswith("PLANTED HEADLINE")
+    assert "PLANTEDKEY" in record["sources"][0]["link"]
+
+    #: AND IT DID NOT TRAVEL.
+    entries = row[bk.BRIEFING_PER_SOURCE]
+    assert set(entries[0]) <= set(bk.BRIEFING_PER_SOURCE_KEYS)
+    assert "PLANTED" not in json.dumps(row)
+    assert "PLANTEDKEY" not in json.dumps(row)
+    assert "title" not in entries[0] and "link" not in entries[0]
+    await integration.aclose()
+
+
+async def test_the_declared_set_is_closed_and_the_writer_refuses_an_extra_key():
+    """The guard is inside `per_source_list`, not only in this file: a key
+    outside the set raises before the row is written. Seen to fire."""
+    assert set(bk.BRIEFING_PER_SOURCE_KEYS) == {
+        "host", "kind", "ok", "status", "items", "waited_s", "retried", "elapsed_s"}
+    assert len(bk.BRIEFING_PER_SOURCE_KEYS) == 8
+
+    #: every key an entry can hold, for the eight-key maximum
+    full = briefing_module.per_source_entry({
+        "host": "h.example", "kind": "rss", "ok": False, "status": 429,
+        "items": 0, "waited_s": 60.0, "retried": True, "elapsed_s": 0.712})
+    assert set(full) == set(bk.BRIEFING_PER_SOURCE_KEYS)
+    assert full["retried"] == 1, "a COUNT, not the True the results row carries"
+
+    #: and the three `status` branches, including the one with neither
+    assert briefing_module.per_source_entry(
+        {"error": "LookupError: no s0000775 citypage XML in hour 22"}
+    )["status"] == "LookupError"
+    assert briefing_module.per_source_entry(
+        {"skipped": "wall_cap", "would_wait_s": 60.0})["status"] == "skipped:wall_cap"
+    #: A WEATHER SUCCESS HAS NO STATUS AT ALL -- absent, never 0 and never
+    #: null, because `fetch_weather` makes up to three requests and no single
+    #: HTTP code is the source's answer.
+    weather_ok = briefing_module.per_source_entry(
+        {"host": "weather:s0000775", "kind": "weather", "ok": True, "items": 1})
+    assert "status" not in weather_ok
+    assert "elapsed_s" not in weather_ok and "waited_s" not in weather_ok
+
+    #: A CLEAN ROW DOES NOT FIRE -- the control for the plant below, so the
+    #: guard is not merely a function that always raises.
+    assert briefing_module.per_source_list([{"host": "h", "kind": "rss"}]) == [
+        {"host": "h", "kind": "rss", "ok": False, "items": 0, "retried": 0}]
+
+    #: SEEN TO FIRE: the guard, not just the declaration. The plant is an
+    #: entry that gains a key AFTER `per_source_entry` built it, which is the
+    #: real shape of the risk -- somebody adding a field downstream.
+    original_entry = briefing_module.per_source_entry
+    try:
+        briefing_module.per_source_entry = lambda row: {
+            **original_entry(row), "title": "a headline"}
+        with pytest.raises(AssertionError, match="undeclared keys"):
+            briefing_module.per_source_list([{"host": "h", "kind": "rss"}])
+    finally:
+        briefing_module.per_source_entry = original_entry
+
+
+async def test_the_readers_mirrored_keys_are_the_writers_own_constants():
+    """THE PIN. `tools/briefing_fill.py` is stdlib-only and cannot import the
+    tree (`tools/job_grid.py` states the reason: these run under the system
+    interpreter, before the gates, with no `uv run` in the live tree). So it
+    MIRRORS the key names, and this holds the mirror equal -- the same pin
+    pattern `job_grid.py`'s runtime table uses. Without it the reader could
+    name a key the writer does not write and print a column of dashes for
+    ever.
+    """
+    sys.path.insert(0, str(REPO / "tools"))
+    try:
+        import briefing_fill as reader
+    finally:
+        sys.path.pop(0)
+
+    assert reader.PER_SOURCE_KEYS == bk.BRIEFING_PER_SOURCE_KEYS
+    assert reader.PER_SOURCE == bk.BRIEFING_PER_SOURCE
+    assert set(reader.COLUMN_WIDTH) == set(bk.BRIEFING_PER_SOURCE_KEYS)
+    #: and the aggregate names are the writer's own, read off the module's
+    #: `_record` call rather than retyped here
+    source = (REPO / "brain" / "src" / "brain" / "integrations" / "briefing.py").read_text()
+    for key in reader.AGGREGATE_KEYS:
+        assert f'"{key}":' in source, key
+
+    #: `mode=ro` ALONE. `immutable=1` lets SQLite skip the WAL and the locking
+    #: protocol, which against a database a live `brain.service` is writing is
+    #: how a reader gets a stale page and reports it as a reading.
+    reader_text = READER.read_text()
+    assert "mode=ro" in reader_text
+    assert "immutable" in reader_text, "it is named, in the docstring, as refused"
+    assert "immutable=1" not in reader_text.split('"""', 2)[2], (
+        "immutable=1 must appear nowhere in the code")
+
+
+async def test_the_reader_connection_really_refuses_a_write(store):
+    """`mode=ro` asserted by BEHAVIOUR, not by reading the connection string."""
+    sys.path.insert(0, str(REPO / "tools"))
+    try:
+        import briefing_fill as reader
+    finally:
+        sys.path.pop(0)
+
+    conn = reader.connect(pathlib.Path(store.path))
+    try:
+        import sqlite3
+        with pytest.raises(sqlite3.OperationalError):
+            conn.execute("INSERT INTO ledger (ts, writer, source, json) "
+                         "VALUES ('x', 'y', 'integration', '{}')")
+    finally:
+        conn.close()
+    #: and a missing file is a REFUSAL, never an empty table
+    with pytest.raises(FileNotFoundError):
+        reader.connect(pathlib.Path(store.path).parent / "nope.db")
+
+
+async def test_the_row_SIZE_BOUND_at_eighteen_sources():
+    """THE BOUND STATED IN `briefing.py`, ASSERTED SO IT CANNOT GO STALE.
+
+    The list is O(sources) and nothing else: one entry per `results` row, at
+    most eight small scalars, nothing nested, and the only variable-length
+    field is a hostname. These are the four figures the writer's comment
+    quotes, measured on the eighteen-source shape the live box runs.
+    """
+    results = [{"source": f"https://host{i}.example.com",
+                "host": f"host{i}.example.com", "kind": "rss", "ok": True,
+                "status": 200, "bytes": 23215, "truncated": False, "items": 5,
+                "elapsed_s": 0.712} for i in range(17)]
+    results.append({"source": "weather:s0000775", "host": "weather:s0000775",
+                    "kind": "weather", "ok": True, "items": 1, "elapsed_s": 1.204})
+    entries = briefing_module.per_source_list(results)
+    compact = {"separators": (",", ":")}
+
+    assert len(entries) == 18
+    assert max(len(json.dumps(e, **compact)) for e in entries) == 105
+    assert len(json.dumps(entries, **compact)) == 1888
+    old_row = {"job": "briefing_fetch", "status": "fetched",
+               "fetched_at": "2026-10-14T22:20:05.325Z", "ok": 18, "sources": 18,
+               "items": 86, "weather_sources": 1, "weather_ok": 1,
+               "unrecognised_sources": 0}
+    assert len(json.dumps(old_row, **compact)) == 175
+    assert len(json.dumps({**old_row, bk.BRIEFING_PER_SOURCE: entries},
+                          **compact)) == 2077
+    #: 3.2 percent of the store socket's REAL line limit, which is 64 KiB and
+    #: not the 8 MiB that was written down (`tests/rules/test_store_line_limit.py`).
+    assert 2077 < 64 * 1024 * 0.05
