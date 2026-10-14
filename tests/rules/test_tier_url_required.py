@@ -25,9 +25,13 @@ out.
 `config_from`, the boot path (`main` -> `parse_args` -> `config_from` ->
 `serve`), which is the shape `BRAIN_PREFIX_BLOCK` has used since task 55 Part
 D: `from_env` reads it permissively to `None`, and `resolve_block_size`
-refuses at startup with `BlockSizeUnset`. `tests/rules/test_context.py:547`
-(on `d40358cd`) states that contract in one line -- `Config.from_env({})
-.prefix_block is None, "unset means: refuse to start"`. Putting the raise in
+refuses at startup with `BlockSizeUnset`. `tests/rules/test_context.py:555`
+states that contract in one line -- `Config.from_env({}).prefix_block is
+None, "unset means: refuse to start"`. (It was `:547` on `d40358cd`, where
+this file was written. The number MOVED by +8 when this commit's own fixtures
+landed above it; it was never wrong. The note stays because a renumbered
+citation with no note is indistinguishable from one that never moved, and the
+record would lose that two commits met here.) Putting the raise in
 `from_env` instead was measured: it reds 54 tests across 17 files that use
 `from_env` as a mapping reader to assert how one unrelated knob parses, and
 buys nothing at boot that this does not.

@@ -1410,8 +1410,12 @@ class Config:
             #: reason: the REFUSAL belongs at the boot path that consumes the
             #: value (`config_from`, below -- `resolve_block_size` for the
             #: block), not at the mapping reader that 57 offline tests use to
-            #: assert how one unrelated knob parses. `test_context.py:547` on
-            #: `d40358cd` states that contract for the block in one line:
+            #: assert how one unrelated knob parses. `test_context.py:555`
+            #: states that contract for the block in one line (it was `:547`
+            #: on `d40358cd`, where this was written; the number MOVED by +8
+            #: when this commit's own fixtures landed above it -- it was not
+            #: wrong, and a corrected citation with no note reads the same as
+            #: one that was always right):
             #: `Config.from_env({}).prefix_block is None, "unset means:
             #: refuse to start"`.
             tier_a_url=str(get("BRAIN_TIER_A_URL") or "").strip(),
