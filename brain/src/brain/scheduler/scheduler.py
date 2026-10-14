@@ -37,7 +37,8 @@ Task 12 Part D adds three things, all additive and none of them RRRobot's:
   fires and comes back only through this, which is how a variable interval is
   expressed on a scheduler whose loop is otherwise fixed-interval.
 * `JobSpec.quiet` -- the `jobs` row, no `ledger` history. The integration
-  probes run every 10 s when the thing is up, and `ledger` is never pruned.
+  probes run every 600 s when the thing is up (the 10 s retry floor until
+  2026-10-14), and `ledger` is never pruned.
 
 Task 14 Part D adds one more, `REWRITE-PLAN.md` 6.1's yield rule:
 

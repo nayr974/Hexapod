@@ -70,10 +70,12 @@ class JobSpec:
     cmd: str | None = None
     #: Task 12 Part D. A quiet job keeps its `jobs` row -- what it is, when it
     #: last ran, how it ended -- and writes **no** `ledger` history. It exists
-    #: for the integration probes: a reachable integration is probed every 10 s
-    #: (`brain/integrations/base.py`, the brief's backoff floor), and `ledger`
-    #: is never pruned (`docs/contracts/store.md` rule 2), so four rows a probe
-    #: would be a hundred thousand rows a day carrying no information. What
+    #: for the integration probes: a reachable integration is probed every
+    #: `HEALTHY_INTERVAL_S` (600 s; the brief's 10 s backoff floor until
+    #: 2026-10-14, when that floor turned out to be polling a WORKING
+    #: integration six times a minute), and `ledger` is never pruned
+    #: (`docs/contracts/store.md` rule 2), so four rows a probe would have
+    #: been a hundred thousand rows a day carrying no information. What
     #: does reach the ledger from an integration is one row per *transition*,
     #: written by `IntegrationRunner`.
     quiet: bool = False

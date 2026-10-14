@@ -25,9 +25,13 @@ backoff on every run, in a `finally`, so a probe cancelled at its cap still
 comes back.
 
 The probe jobs are declared `quiet`: they write their `jobs` row like every
-other job, but no `ledger` history. A reachable integration probes every 10 s
-by the brief's floor -- 8,640 runs a day, three of them -- and `ledger` is
-never pruned (`docs/contracts/store.md` rule 2). What does reach the ledger is
+other job, but no `ledger` history. A reachable integration probes every
+`HEALTHY_INTERVAL_S` (600 s, so 144 runs a day each) and `ledger` is never
+pruned (`docs/contracts/store.md` rule 2). **It was the brief's 10 s retry
+floor until 2026-10-14 -- 8,640 runs a day, three of them, and for the
+briefing that is 8,640 GETs a day at cbc.ca** while a BROKEN integration
+waited 600 s; the ladder was upside down with respect to what it was probing
+(gx10-1 read it live, task 172's window). What does reach the ledger is
 one row per *transition*, from `IntegrationRunner`, which is the record worth
 keeping and is bounded by how often the house actually breaks.
 """

@@ -357,9 +357,12 @@ class ToolRegistry:
         # `_withdraw`, not `withdraw_family`: the watchers must not see the
         # half-applied registry between the old family leaving and the new one
         # arriving. A replacement is ONE change, and on the common case -- a
-        # healthy integration re-probing at its 10 s floor with the same tools
+        # healthy integration re-probing on its 600 s timer with the same tools
         # -- it is no change at all, which is what keeps `Brain._on_tools_
-        # changed` from re-aligning the prefix six times a minute.
+        # changed` from re-aligning the prefix on every probe. (That timer was
+        # the 10 s retry floor until 2026-10-14, when a working integration
+        # turned out to be polled six times a minute; this guard is why that
+        # cost only requests and not realigns.)
         self._withdraw(family)
         for tool in members:
             self._tools[tool.name] = tool

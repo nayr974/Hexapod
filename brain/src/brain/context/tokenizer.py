@@ -11,7 +11,11 @@ chat template renders the tool definitions at the *head* of the system
 message, before the merged system content, so a prefix counted without them
 is not the prefix the turn sends: measured on 2026-09-06 the two token
 streams diverge at index 3 and the tools text costs 1,436 tokens, prepended
-(`docs/results/12-brain-slice-3.md`, "Prefix warm with tools"). `/tokenize`
+(`docs/results/12-brain-slice-3.md`, "Prefix warm with tools"). **That 1,436
+was a SEVEN-tool registry and the head grows with it**: the same head is 2,165
+through this endpoint and 2,170 rendered from the engine's own template at
+nine tools, both 2026-10-14 (task 172, both boxes). Which is why this counter
+counts the specs it is handed instead of carrying a number. `/tokenize`
 accepts `tools` -- `TokenizeChatRequest` on this box's `/openapi.json` carries
 it as `list[ChatCompletionToolsParam] | None`, "A list of tools the model may
 call" -- so the counter takes the registry's rendered specs and the alignment

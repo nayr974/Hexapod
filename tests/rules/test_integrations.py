@@ -31,6 +31,7 @@ from brain.context.blocks import INTEGRATION_LINES, SELF_LINES, render_self
 from brain.context.views import RenderedViews
 from brain.integrations import (
     FIRST_PROBE_S,
+    HEALTHY_INTERVAL_S,
     MAX_INTERVAL_S,
     MIN_INTERVAL_S,
     STATE_PREFIX,
@@ -140,15 +141,38 @@ async def test_backoff_doubles_from_ten_to_six_hundred_and_stays():
     assert backoff.consecutive_failures == 9
 
 
-async def test_backoff_resets_to_the_floor_on_a_success():
+async def test_a_success_resets_the_LADDER_and_waits_the_HEALTHY_interval():
+    """CARRIED, not relaxed (task 172's window): this asserted
+    `success() == 10.0` and that was the defect, not the contract.
+
+    "Reset to 10 s on success" is about the retry LADDER -- so the next
+    failure recovers fast -- and was implemented as re-arming the next PROBE
+    at 10 s, which made a working integration a 10-second poll: about 8,400
+    GETs a day to cbc.ca for the briefing, while a broken integration waited
+    600 s (gx10-1, read live 2026-10-14). The two numbers are now two numbers.
+    """
     backoff = Backoff()
     for _ in range(5):
         backoff.failure()
     assert backoff.delay == 320.0
-    assert backoff.success() == 10.0
+    #: THE PROBE waits the healthy interval ...
+    assert backoff.success() == HEALTHY_INTERVAL_S == 600.0
     assert backoff.consecutive_failures == 0
+    #: ... and THE LADDER is back at its floor, which is the half of "reset on
+    #: success" that was always right.
+    assert backoff.delay == 10.0
     assert backoff.failure() == 10.0          # and the ladder starts again
     assert backoff.failure() == 20.0
+
+
+async def test_the_healthy_interval_is_a_knob_and_is_validated():
+    """A caller may ask for a faster healthy poll than the ceiling; it is
+    still validated, because a zero would re-arm the probe immediately and a
+    negative would be whatever the scheduler does with one."""
+    assert Backoff(minimum=1.0, maximum=4.0).success() == 4.0
+    assert Backoff(minimum=1.0, maximum=4.0, healthy=2.0).success() == 2.0
+    with pytest.raises(ValueError):
+        Backoff(minimum=1.0, maximum=4.0, healthy=0.0)
 
 
 async def test_backoff_bounds_are_knobs():
@@ -167,10 +191,13 @@ async def test_a_flapping_probe_walks_the_ladder_and_comes_back(store):
     assert delays == [10.0, 20.0, 40.0, 80.0]
     probe.ok = True
     await runner.probe_once()
-    assert runner.next_probe_s == 10.0
+    #: CARRIED with the same change: a probe that WORKED comes back in 600 s,
+    #: not 10. This is the line that would have caught the inverted ladder,
+    #: and it asserted it instead.
+    assert runner.next_probe_s == HEALTHY_INTERVAL_S == 600.0
     probe.ok = False
     await runner.probe_once()
-    assert runner.next_probe_s == 10.0        # reset, then the ladder again
+    assert runner.next_probe_s == 10.0        # the ladder from its floor again
     await runner.probe_once()
     assert runner.next_probe_s == 20.0
 
@@ -679,16 +706,30 @@ async def test_the_probe_job_re_arms_itself_at_the_backoff_delay(store):
     await time.advance(80)
     await time.settle(30)
     calls = probe.calls
-    await time.advance(10)            # back to the floor after the success
+    #: CARRIED (task 172's window): this advanced 10 s and asserted a probe,
+    #: which is the inverted ladder -- a WORKING integration re-armed at the
+    #: retry floor. Both directions are driven now, and the first assertion is
+    #: the one that would have gone red on the old code.
+    await time.advance(10)
     await time.settle(30)
-    assert probe.calls == calls + 1
+    assert probe.calls == calls, "a healthy integration must not re-probe at the retry floor"
+    await time.advance(HEALTHY_INTERVAL_S - 10)
+    await time.settle(30)
+    assert probe.calls == calls + 1, "a healthy integration re-probes at the healthy interval"
     await sched.stop()
 
 
 async def test_the_probe_job_writes_its_row_but_no_ledger_history(store):
-    """`JobSpec.quiet`: a reachable integration probes every 10 s and `ledger`
+    """`JobSpec.quiet`: a reachable integration probes on a timer and `ledger`
     is never pruned (`docs/contracts/store.md` rule 2). The `jobs` row is the
-    current truth; the transitions are the history."""
+    current truth; the transitions are the history.
+
+    The docstring said "every 10 s" and that was the defect task 172's window
+    fixed; the rule it is about -- a quiet job writes no ledger history -- is
+    unchanged, and matters MORE now that the healthy poll is 600 s, because a
+    reader counting ledger rows to tell how often the probe runs would get a
+    different wrong answer.
+    """
     time = FakeTime(at("2026-09-07 09:00"))
     supervisor = IntegrationSupervisor(
         [Integration(name="stub", probe=Flapping(ok=True), families={})],

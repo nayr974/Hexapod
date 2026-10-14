@@ -45,6 +45,7 @@ from __future__ import annotations
 from .base import (
     BACKOFF_FACTOR,
     FIRST_PROBE_S,
+    HEALTHY_INTERVAL_S,
     MAX_INTERVAL_S,
     MIN_INTERVAL_S,
     PROBE_TIMEOUT_S,
@@ -81,6 +82,7 @@ __all__ = [
     "FIRST_PROBE_S",
     "JOB_PREFIX",
     "KEYS",
+    "HEALTHY_INTERVAL_S",
     "MAX_INTERVAL_S",
     "MIN_INTERVAL_S",
     "PROBE_TIMEOUT_S",

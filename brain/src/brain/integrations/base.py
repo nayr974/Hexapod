@@ -32,10 +32,11 @@ Four pieces:
   is down is a fact, and a fact must not be able to kill the job that found it.
 
 The row is written **only when it changes**. Two reasons. A healthy
-integration is probed every 10 s (the brief's floor), and a `state` write on
-every probe would fire the rendered-view hook (`brain/context/views.py`,
-`VIEW_TABLES = ("state", "entities")`) six times a minute per integration for
-no new information. And `since` only means anything if the row's `updated_at`
+integration is probed every `HEALTHY_INTERVAL_S` (600 s; it was the brief's
+10 s retry floor until 2026-10-14), and a `state` write on every probe would
+fire the rendered-view hook (`brain/context/views.py`, `VIEW_TABLES =
+("state", "entities")`) on every probe of every integration for no new
+information. And `since` only means anything if the row's `updated_at`
 is the moment the state changed. Liveness of the *probe* is the `jobs` row the
 scheduler keeps, not this row.
 """
@@ -60,12 +61,31 @@ WRITER = "brain.integrations"
 #: `state` keys are `integration.<name>` (`docs/contracts/store.md`).
 STATE_PREFIX = "integration."
 
-#: The backoff floor, and the interval a *reachable* integration is re-probed
-#: at. Task 12 Part D: "exponential backoff between 10 s and 10 min ... reset
-#: to 10 s on success."
+#: The backoff LADDER's floor and ceiling. Task 12 Part D: "exponential
+#: backoff between 10 s and 10 min ... reset to 10 s on success."
+#:
+#: **THE FLOOR IS NOT THE HEALTHY POLL, AND IT WAS UNTIL 2026-10-14.** "Reset
+#: to 10 s on success" was implemented as re-arming the next probe at 10 s, so
+#: a WORKING integration was probed every ten seconds -- about 8,400 GETs a day
+#: to cbc.ca for the briefing, while a BROKEN one waited 600 s. The ladder was
+#: upside down with respect to the thing being probed: the fast retry belongs
+#: to the failure, which is recovering, and the slow poll to the success, which
+#: is only being watched (gx10-1 read it live, task 172's window). So the floor
+#: is now the floor of the RETRY ladder and `HEALTHY_INTERVAL_S` is what a
+#: reachable integration waits.
 MIN_INTERVAL_S = 10.0
 MAX_INTERVAL_S = 600.0
 BACKOFF_FACTOR = 2.0
+
+#: What a REACHABLE integration waits before its next liveness probe. The
+#: ladder's ceiling, deliberately the same number rather than a fourth knob: a
+#: healthy poll and a maxed-out retry are asking the same question at the same
+#: rate, and every knob in this file has a polarity somebody can get backwards
+#: (CLAUDE.md's `_flag` denylist entry). The cost of the slower poll is named
+#: rather than hidden: a service that comes back is noticed up to 600 s later,
+#: so its tool family registers up to 600 s later, which is why
+#: `/health.integrations.<name>.next_probe_s` exists.
+HEALTHY_INTERVAL_S = MAX_INTERVAL_S
 
 #: How long after start the first probe runs. Not zero: "Integrations must not
 #: block startup: the first probe runs shortly after start on the scheduler,
@@ -232,7 +252,7 @@ class IntegrationStatus:
 
 
 class Backoff:
-    """10 s, 20, 40 ... capped at 600, back to 10 on a success.
+    """10 s, 20, 40 ... capped at 600 while failing; `healthy` when it works.
 
     The delay returned by `failure()` is the one that *precedes* the next
     probe, so the first failure waits the floor and the doubling starts after
@@ -240,6 +260,19 @@ class Backoff:
     supported and off by default -- the brief calls it optional, and the three
     integrations are already staggered by `STAGGER_S` at arming time, which is
     deterministic and therefore testable.
+
+    **`success()` RETURNS THE HEALTHY INTERVAL AND RESETS THE LADDER**, which
+    are two different numbers and were one until 2026-10-14. The ladder resets
+    to `minimum`, so the next failure waits the floor and recovers fast; the
+    PROBE is re-armed at `healthy` (the ceiling by default), so a working
+    integration is watched rather than hammered. Before this, "reset to 10 s on
+    success" armed the next probe at 10 s and the briefing's probe made about
+    8,400 requests a day to cbc.ca while a broken integration waited 600 s
+    (`MIN_INTERVAL_S`'s own comment carries the reading and who took it).
+
+    `delay` therefore means "what the next FAILURE will wait", which is what it
+    always meant; it is not what the next probe waits after a success, and the
+    caller reads the returned value rather than the property for that.
     """
 
     def __init__(
@@ -247,6 +280,7 @@ class Backoff:
         *,
         minimum: float = MIN_INTERVAL_S,
         maximum: float = MAX_INTERVAL_S,
+        healthy: float | None = None,
         factor: float = BACKOFF_FACTOR,
         jitter: float = 0.0,
         rng: Any = None,
@@ -255,6 +289,13 @@ class Backoff:
             raise ValueError(f"backoff bounds are wrong: {minimum} .. {maximum}")
         self.minimum = float(minimum)
         self.maximum = float(maximum)
+        #: `None` means the ceiling, so a caller that passes only the two
+        #: bounds gets the behaviour this class documents. A caller may ask for
+        #: a faster healthy poll, and it is validated against the same floor as
+        #: the ladder rather than left to a negative or a zero.
+        self.healthy = self.maximum if healthy is None else float(healthy)
+        if self.healthy <= 0:
+            raise ValueError(f"the healthy interval must be positive: {self.healthy}")
         self.factor = float(factor)
         self.jitter = float(jitter)
         self._rng = rng
@@ -267,9 +308,10 @@ class Backoff:
         return self._delay
 
     def success(self) -> float:
+        """Reset the retry ladder to its floor; return the HEALTHY interval."""
         self.consecutive_failures = 0
         self._delay = self.minimum
-        return self._jittered(self._delay)
+        return self._jittered(self.healthy)
 
     def failure(self) -> float:
         self.consecutive_failures += 1
@@ -542,6 +584,7 @@ __all__ = [
     "BACKOFF_FACTOR",
     "ERROR_CHARS",
     "FIRST_PROBE_S",
+    "HEALTHY_INTERVAL_S",
     "MAX_INTERVAL_S",
     "MIN_INTERVAL_S",
     "PROBE_TIMEOUT_S",
