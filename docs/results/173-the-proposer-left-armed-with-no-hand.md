@@ -274,3 +274,169 @@ published `"appraiser unreachable"` for **4.42 days** for a condition fixed on
 IV_ALIVE heartbeat keeps ticking, which masks a frozen status."* Anyone reading
 `/health` for layer 2's cause reads a stale sample of a resolved transient; the
 live state is `last_tick.state == "absent"` plus `jobs.superseded`.
+
+---
+
+## 9. DECISION 71 — WHAT OF THE INNER LIFE STILL RUNS (gx10-1, 2026-10-14T17:4xZ)
+
+Ryan has reframed the inner voice as the robot's **inner life** — mood, moments,
+memories, prepared ideas, research — not a proposer. So the question is what of
+that still runs. **Not one of the five faculties is dead code**, and the two
+that are silent are silent for two reasons, **neither of them the moment
+knob's deregistration**.
+
+### 9.1 The registrar is `reflective.py`, and these faculties cannot be orphaned
+
+`brain/src/brain/mind_loop/reflective.py:989` registers all five, reached from
+`loop.py:1437`. Every fire runs through `_pass` (`:523`) whose **`finally:`
+block calls `_rearm`** (`:440`), so an armed faculty puts itself back on the
+clock whatever happens — including on the knob-off path. `loop.py:1209`'s
+`ARMED_BY` names only `PROPOSE_JOB` and `DELIVER_JOB`, so
+`superseded_jobs()` has no hand to take from any of the five. **The orphan
+shape of section 8 is confined to the proposer.**
+
+All five bumped `jobs.updated_at` after the 16:56:29Z child start and within
+13 minutes of the read, so they are registered AND firing. Cross-checked
+against `/health.mind.reflective.outcomes` over the 2,745 s since that start:
+predict 9 fires against 9.2 predicted, loom 4 against 3, reverie 3 against 1-2,
+preoccupation 2 against 1.5, replay 5 against 4.6, belief 3 against 3.05, all
+`errors: None`. Six arithmetics, six matches.
+
+### 9.2 THE FINDING: loom and reverie think four and three times per THIRTY DAYS, for ever
+
+Both fire on schedule and both return `nothing to work on` every time, because
+`loom.prepare` checks its **arm cap first**: `live_arms(store, 'loom-', now)`
+reads **4 against `ARM_CAP = 4`** (`loom.py:65`), and reverie **3 against 3**
+(`reverie.py:38`). Saturated. Their last thought of any kind is
+**2026-10-02T22:03:20Z** (loom, 33 passes all-time) and **2026-10-02T21:01:45Z**
+(reverie, 21) — **ten days BEFORE the 10-12 boundary**, so the moment knob is
+not in it. Substrate is not the blocker either: 17 `mark_moment` rows in three
+days against `SUBSTRATE_MIN = 3`.
+
+**And the arms will not clear, by construction rather than by accident.** One
+function, three callers, one parameter, compared by AST over every call site:
+
+| call site | `expires_in_s` | `arm_id` | consequence |
+|---|---|---|---|
+| `preoccupation.py:515` | **PASSED** | fresh | arms expire; the faculty keeps working |
+| `loom.py:202` | **OMITTED** (defaults `None`, `residents.py:371`) | fresh per thought | the cap fills and stays full |
+| `social/moment.py:1196` | OMITTED | **stable** `view.<why>.<subject>` | re-touches its keys; churns instead of starving |
+
+`loom.py:202-211` passes store, now, faculty, arm_id, question, watch_terms,
+refractory_s and beat_ids — **and no expiry**. Reverie has no call site of its
+own; its arms are minted by that same line under its own spec prefix. So every
+arm either faculty will ever create is durable with `expires_at` absent, and
+`curiosity.decay_curiosities` (`mind/curiosity.py:493`) can free it only by
+(a) `expires_at` — absent; (b) `ephemeral` + 3 h — these are `ephemeral:
+False`; (c) **`DURABLE_ABANDON_S = 30 * 86400` untouched** (`residents.py:304`);
+or (d) a `REFLECTIVE_CAP = 10` overflow — and there are 9 live arms, so no
+overflow. **Decayed salience does not free an arm**: two of loom's four sit at
+salience 0.0 and still hold their slots. Last night's nightly pass reports
+`abandoned: 0, over_cap: 0`.
+
+Measured arms (dates, status and numbers only; no keys, no questions):
+
+| faculty | arms | first/last seen | `expires_at` | `times` | salience |
+|---|---|---|---|---|---|
+| loom | 4 of 4 | 2026-10-02T21:18:18 → 22:03:18 | **none** on all four | 1 each | 0.0, 0.034, 0.094, 0.0 |
+| reverie | 3 of 3 | 2026-10-02T01:44:43 → 21:01:43 | **none** on all three | 1 each | 0.168, 0.0, 0.309 |
+| preoccupation | 2 of 2 | — | **2026-10-15T22:47:30, 10-16T15:21:29** | 47, 18 | — |
+
+So the earliest release is 30 days after each arm's last touch — **≈2026-11-01**
+— whereupon loom arms four more times with no expiry and blocks itself again.
+**This is not a 10-day outage; it is a steady state of four thoughts per thirty
+days**, and reverie three. The faculty is working exactly as written and what is
+written is a ratchet.
+
+### 9.3 Replay and the hypothesis ledger: off by CODE DEFAULT, never once run
+
+Both fire (`{knob off: 5}` and `{knob off: 3}`) and return at
+`reflective.py:564`'s first line in 0-1 ms. `ENABLED_DEFAULT = False` in
+`replay.py:59` and `belief.py:59`, and **the knobs are absent from the brain
+child's environ** — read one name at a time by exact match, never the whole
+environ. Of 22 faculty knob names, **four are SET** (`BRAIN_MIND_LOOP`,
+`BRAIN_SOCIAL_MOMENT`, `BRAIN_SOCIAL_SPEECH`, `BRAIN_SOCIAL_INTERPRET`, all
+`'1'`) and **eighteen are UNSET** — every `BRAIN_MIND_*` faculty knob. So the
+entire reflective enabled set is the dataclass default and **nobody has ever
+set one of these knobs on this box**; `/health.mind.reflective.enabled` matches
+the defaults exactly, which is the independent check that `from_env` read what
+I read. Each parser is an ALLOWLIST (`reflective.py:172`), so a typo reads OFF.
+
+**Structural zeros, with controls:** `source='replay'` and `source='belief'`
+hold **35 rows each, all-time, every one `reflective_nightly`** — **zero
+`reflective_pass` ever**. `state.mind.replay.priors` is 0 entries;
+`state.mind.belief` carries `conjectures` 0 and `marginals` 0. The ledger has
+never tallied anything. Neither faculty is dead code: each registers a nightly
+`Faculty` that is NOT gated by the reflective knob
+(`brain/scheduler/nightly.py:292`), and `/health.nightly` for 2026-10-13 shows
+both `done` (435.4 ms and 419.6 ms) — a nightly prune of an empty list. **They
+are off because no one turned them on, not because anyone turned them off.**
+
+### 9.4 Prepared ideas: nine items, seven of them from 2026-10-02, none ever raised
+
+`loop.py:1303`'s `tick_agenda` (the `mind_agenda` job, every 600 s, fired
+17:36:30Z) passes loom and reverie to `agenda.collect` as writers, so they have
+a **reader running every ten minutes while they cannot think**.
+`state.mind.agenda` holds **9 items — 4 `origin='loom'`, 3 `origin='reverie'`,
+2 `origin='ritual'` — every `created_ts` 2026-10-13T20:49:29Z, and `raised` is
+0 entries.** The four and three are exactly the 2026-10-02 arms. **The robot's
+prepared ideas today are the seven thoughts it had on 2026-10-02, re-collected
+every ten minutes, none of which has ever been raised.** (`agenda_id` lengths
+only: 33/39/31/21 chars.)
+
+### 9.5 THE ONE REAL CHANGE ACROSS THE BOUNDARY IS CHURN, NOT THINKING
+
+**And the adjacent before-span is structurally dead, which had to be caught
+before any delta was read.** The brain was DOWN **2026-10-10T07:22:37Z →
+2026-10-12T20:44:53Z (≈61.4 h)**, measured on the 900 s mood heartbeat
+(96 rows/day normally; 30 on 10-10, **0 on 10-11**, 13 on 10-12). Of the 42.9 h
+span immediately before the boundary, only **1 h 55 m** had a running brain —
+so that column means "the brain was off", never "the mind stopped writing", and
+the honest comparison is the last equal span of continuous uptime,
+`2026-10-08T12:25:54 → 2026-10-10T07:22:37` (LIVE-BEFORE).
+
+Mood 171 → 164 (the heartbeat, unchanged). Moments 12 → 16. Memories 1 → 4
+facts and 1 → 2 episodes. **No faculty changed.** The one movement is
+`note_curiosity` by `$.origin`:
+
+| origin | LIVE-BEFORE | AFTER | all-time | last ever |
+|---|---|---|---|---|
+| `preoccupation` | 52 | 65 | 1,126 | 2026-10-14T15:21:31Z |
+| **`brain.social.moment`** | **0** | **880** | **880** | 2026-10-14T17:33:40Z |
+| `loom` | 0 | 0 | 32 | **2026-10-02T22:03:20Z** |
+| `reverie` | 0 | 0 | 21 | **2026-10-02T21:01:45Z** |
+
+`brain.social.moment` is a **new writer** into the mind's curiosity store, its
+first row **17 minutes after the boundary** (22:56:51Z), ≈490/day. **But it is
+25 distinct keys re-armed, not 880 curiosities** — `moment.py:1186-1204` builds
+a deliberately STABLE `arm_id`, so `times` climbs and one key is re-touched on
+each return of a thing in the room. A raw count would report "curiosities up
+18x"; the honest statement is **25 subjects, re-touched a mean of 35 times**.
+Preoccupation is the same shape slower: 65 rows over 2 distinct keys.
+
+Counted by `$.origin` rather than by `writer`, because **all 2,071 curiosity
+rows carry `writer = mind.residents`** whatever faculty armed them
+(`residents._write` calls `store.set` directly) — CLAUDE.md's rule confirmed on
+live data. Curiosity `state` rows by prefix, never listed: loom 32, reverie 21,
+preoccupation 34, other 169, total 256, 9 live arms against `REFLECTIVE_CAP` 10.
+
+**A latent hazard found and currently clear:** `read_curiosities` has
+`limit=200` with `order="key"` (`residents.py:328`) against **256** curiosity
+rows, so 56 are invisible to `live_arms` and to the decay. All 87 arm-prefix
+rows fall inside the first 200 keys today and all 56 beyond are `other` — so
+the caps are read over a complete set **now**. Because the arm bodies sort at
+`l`/`p`/`r`, roughly 56 more keys sorting below `l` would silently push loom's
+arms past the limit, the cap would read 0, and loom would start arming again
+**for the wrong reason**. Worth a pin; not a present fault.
+
+### 9.6 What this leaves for Ryan
+
+Two choices, neither a measurement. **(i) loom and reverie**: four and three
+thoughts per thirty days is the current steady state, and the lever is one
+argument at `loom.py:202` — an `expires_in_s` would make the cap a rotation
+instead of a ratchet. **(ii) replay and the hypothesis ledger** have never run:
+`belief.py`'s own header records it as measured inert ("best in-gate edge
+≈0.068 against the 0.25 bar"), so turning that on buys a tally and no sentence,
+but **replay has never been given a chance at all and its store is empty rather
+than refuted.** Both are one line in `brain.env` plus a gated restart, and
+`brain.env` writes are refused on this box, so the line is Ryan's or a hand's.
