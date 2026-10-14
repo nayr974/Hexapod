@@ -156,3 +156,121 @@ only**. It ran from gx10-1's announcement to its guard at 14:28:51Z, expired
 unanswered, and `79a5ce89` went to origin at 14:29:2xZ with `origin/main` still
 at the merge-base `c8653773` — so the receipted tree *was* the union tree and
 no rebase intervened between the gates and the push.
+
+---
+
+## 8. STEP 4 — WHY THE APPRAISER READ "unreachable", AND IT WAS NEVER A LIVE BLOCKER (gx10-1, 2026-10-14)
+
+The brief named three candidates for layer 2: (a) Tier A, (b) the appraiser's
+own client, (c) the knob's earlier arming. **It is (a), it was OUR OWN
+DELIBERATE ENGINE STOP, and it had self-healed two days before layer 3
+landed.**
+
+### 8.1 The writer, and the class is the discriminator
+
+`brain/src/brain/mind_loop/loop.py:644` inside `tick_appraise`'s
+`if appraisal is None:` branch at `:628`; the string is also
+`appraise.py:215`'s default argument for the synthetic hold verdict.
+`appraise()` returns `(None, telemetry)` on two paths and `loop.py:633-636`
+splits on exactly that: `error == "contract"` goes to `contract_failures`,
+anything else to `counters.unreachable`. So **the error CLASS in the row is the
+cause**, written verbatim by `route_effects.record_appraisal`.
+
+The row behind `/health` is **ledger id 1470380, 2026-10-10T06:57:55.496Z**,
+class **`TierUnavailable`**, `latency_ms: 1`. That class has exactly two raise
+sites in the brain, both in `_map_transport` (`gateway/gateway.py:1388` and
+`:1396`) — a connect failure or a dropped transport, nothing else constructs
+one — and `gateway.py:5` records "no router, no fallback chain, no breaker", so
+there is no cached-unavailable short circuit that could fake a 1 ms refusal
+without a syscall. The matching `model_gateway` row (id 1470379, consumer
+`appraiser`, `total_ms` 1.409) carries the inner exception
+`ConnectError('All connection attempts failed')`. **A TCP connect refusal at
+loopback — not a timeout, not a key, not an HTTP status.**
+
+### 8.2 It was ours, and the commit says so
+
+`e47b2621`, committed **2026-10-09T23:55:06-07:00 = 2026-10-10T06:55:06Z**:
+
+> "the greeting bound built (bound plus one sentence; the merge-reachable gate
+> closed); **Tier A down 06:55Z for its receipt**; two rules; handoff"
+
+**Thirty seconds before the first measured refusal at 06:55:36.680Z**, with the
+last success at 06:53:36.605Z. A worker session on this box stopped the engine
+to take task 153's receipt. Siblings from the same session say the same thing
+("153 green with the engine stopped"; "ruled: engine stopped for the whole
+receipt").
+
+### 8.3 (b) and (c) are killed by three independent discriminators
+
+1. **Three unrelated consumers failed identically on the same port** within
+   2 min 18 s: `warm` (06:55:36.680), `appraiser` (06:57:35.492), `turn`
+   (06:57:36.931), all `TierUnavailable`/`ConnectError` at 1-3 ms. An
+   appraiser-client fault cannot take the turn path down with it.
+2. **Tiers `b` and `embed` kept succeeding on the same client stack in the same
+   seconds** — `mind.predict` on tier b at **06:57:39.632Z**, four seconds
+   after the appraiser's first failure, and `recall`/`recall.write` on embed at
+   06:57:36.7. So httpx, the loop, the sockets and DNS were all fine.
+3. **No process boundary.** `brain_started` jumps 2026-10-09T23:22:36.441Z (pid
+   2553401) to 2026-10-12T20:29:52.967Z (pid 39900) with nothing between, so
+   ONE process both succeeded and failed with the same in-memory config. An
+   address, port, default, key or env knob cannot change inside a live process
+   that never reloaded — (b) needs a config change and there was none; (c)
+   needs a path change and the same code took the same path to a working engine
+   four minutes earlier.
+
+Supporting: no migration on 10-10 (version 20 on 10-03, 21 on 10-14), nothing
+written to `knobs` between 2026-09-06 and 2026-10-13, and the only `gateway`
+debris in 06:40-07:40 is 30 `swallowed_exception` rows at two sites
+(`history.reseal`, `context.warm_outer`) — downstream of the dead tier, not a
+cause.
+
+### 8.4 AND IT IS ONE OBSERVATION, NOT A CONTINUING STATE — "NOT CALLED"
+
+Measured on the instrument that counts the ATTEMPT rather than the result
+(`source='model_gateway'`, `tags.consumer == "appraiser"`): **exactly two
+appraiser calls in 10-10T06:00 -> 10-13T06:00, both at 06:57:35 and 06:57:55,
+and none since.** From the appraiser's own side: 3,306 rows all-time, the last
+at 06:57:55.496Z, **0 after**. Daily counts 10-06: 119, 10-08: 35, 10-09: 48,
+10-10: 17, then **zero on 10-11, 10-12, 10-13 and 10-14**.
+
+So "called and failed" is ruled out and **"not called"** is established.
+`mind_appraise` kept firing every 10 s and returning `success` for 2 d 15.7 h
+after the last appraisal, each fire taking `loop.py:580-587`'s
+`if not presence.present` skip, which never reaches the model.
+`/health.mind.last_tick` is `{"at": "2026-10-12T22:39:50.492Z", "state":
+"absent"}` — the same millisecond as `mind_appraise.last_start`. The house was
+empty: `turns` has **no rows at all on 10-11**, and perception logged 283 rows
+in 61 hours with one `person.enter`.
+
+**THE SENTENCE THAT CLOSES LAYER 2.** Tier A came back **2026-10-12T21:36:05.948Z**
+and the job stayed registered until **22:39:50.492Z** — a **63.7-minute window
+in which a working engine and a registered arming hand coexisted** — and the
+appraiser made **zero** calls in it, because presence was absent. Layer 2 had
+already self-healed before layer 3 landed. It is a transient that froze a
+`state` row and made `/health` look like the cause; the live blockers are layer
+3 and Ryan's absence.
+
+### 8.5 Two instrument findings worth more than the answer
+
+**`engine_boot_verified` IS NOT THE INSTRUMENT FOR "WAS THE ENGINE UP".** It is
+a BRAIN-start row, 1:1 with `brain_started`, and across the longest Tier A
+outage in the record — **2 d 14 h 40 min, 2026-10-10T06:55:36Z to
+2026-10-12T21:36:05Z**, established from 522 classified `tier:"a"` calls — it
+emitted **zero** rows, because nothing restarted the brain. The instrument that
+IS downstream of the engine's liveness is the **2-minute `warm` pass** in
+`source='model_gateway'` with `tier:"a"`: it ticks whether or not anyone is
+present and bounds the outage to +-2 min. There is no ledger event anywhere
+that records the engine stopping or starting; the outage is reconstructable
+only from consumer failures.
+
+**And `docker inspect` cannot bound a past outage at all** — it keeps only the
+most recent stop/start pair, and the container has been stopped and started
+since, so its state is a record of today. Reading it as an absence of a 10-10
+restart would be the blind-instrument fault.
+
+**`/health.mind.last_appraisal` is a frozen `state` row, not a reading.** It has
+published `"appraiser unreachable"` for **4.42 days** for a condition fixed on
+10-12, and `appraise.py:217-219`'s own docstring anticipates exactly this: *"The
+IV_ALIVE heartbeat keeps ticking, which masks a frozen status."* Anyone reading
+`/health` for layer 2's cause reads a stale sample of a resolved transient; the
+live state is `last_tick.state == "absent"` plus `jobs.superseded`.

@@ -472,3 +472,56 @@ on `state.briefing.summary`'s freshness, never registered at boot and never by
 the probe. So it is legitimately absent from any restart until the next
 `briefing_summarize`, and the Self block's sentence is the state to read in that
 gap. It self-heals at the next grid fire.
+
+### 12.5 A CORRECTION TO 12.1: THE 429s COST RYAN NOTHING, BECAUSE ELEVEN OF EIGHTEEN SOURCES NEVER REACHED HIM
+
+§12.1 says "3 of 18 sources lost to our own request rate". That is true and it
+is the weaker half of the truth, so the stronger sentence belongs here:
+**`MAX_ITEMS = 100` truncates in FETCH ORDER, and the cap is spent by position
+seven.** Measured on the 16:17:03.736Z row, cumulative arithmetic exact:
+
+| pos | host | yielded | cumulative | kept |
+|---|---|---|---|---|
+| 1 | `weather:s0000775` | 1 | 1 | 1 |
+| 2 | `www.cbc.ca` | 18 | 19 | 18 |
+| 3 | `www.cbc.ca` | 20 | 39 | 20 |
+| 4 | `dailyhive.com` | 20 | 59 | 20 |
+| 5 | `pitchfork.com` | 20 | 79 | 20 |
+| 6 | `pitchfork.com` | 20 | 99 | 20 |
+| 7 | `pitchfork.com` | 20 | 119 | **1 of 20** |
+| 8 | `www.reddit.com` (200) | 20 | 139 | **0** |
+| 9-11 | `www.reddit.com` (429 x3) | 0 | 139 | 0 |
+| 12 | `www.saanichnews.com` | 10 | 149 | **0** |
+| 13 | `www.timescolonist.com` | 20 | 169 | **0** |
+| 14 | `www.victoriabuzz.com` | 20 | 189 | **0** |
+| 15 | `feeds.bbci.co.uk` | 20 | 209 | **0** |
+| 16 | `cheknews.ca` | 10 | 219 | **0** |
+| 17 | `stereogum.com` | 20 | 239 | **0** |
+| 18 | `feeds.arstechnica.com` | 20 | 259 | **0** |
+
+**259 fetched, 100 kept, 159 discarded.** Eight sources' content thrown away
+whole; position 7 lost 19 of its 20. So the briefing Ryan hears is `cbc` +
+`dailyhive` + `pitchfork` + the weather and nothing else, **ever** — both local
+Victoria papers, victoriabuzz, cheknews, the BBC, Ars Technica, stereogum and
+every reddit feed sit below the cut.
+
+**So the reddit 429s are a correctness-and-politeness fault, not a content
+one.** The reddit feed that answers 200 with 20 items contributes 0 of 100 just
+as the three throttled ones do. §12.1's figure stands as written; what it does
+not say, and this does, is that **11 of 18 sources are lost to the cap
+regardless of the rate limit**.
+
+**And the order that decides it is an accident.** I wrote `BRIEFING_SOURCES` at
+2026-10-14T05:36:56Z as the URL halves of `feeds.txt` in that file's own order.
+I did not choose it as a priority ranking and it is functioning as one — which
+made "which sources is the briefing made of" a question nobody had asked, and
+Ryan's to answer rather than ours.
+
+**RESOLVED THE SAME DAY by decision 72 and one constant**, recorded here so a
+reader of this table does not act on it: `ITEMS_PER_SOURCE` already existed at
+20 as `parse_items`' own limit with a single caller taking the default, so his
+"top 5 from each source" is `= 5` and nothing else. Against these same yields
+that gives 1 + 5x14 = **71** items (86 with all four reddit answering), under
+`MAX_ITEMS` 100, so **the fetch-order truncation can no longer bind and every
+answering source reaches the summary**. The table above is therefore the
+PRE-FIX RECORD of 2026-10-14T16:17Z and is not edited to match the present.
