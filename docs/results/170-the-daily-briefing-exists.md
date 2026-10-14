@@ -528,10 +528,12 @@ PRE-FIX RECORD of 2026-10-14T16:17Z and is not edited to match the present.
 
 ### 12.6 Three fires decomposed, and the 19:17Z fill with `ITEMS_PER_SOURCE = 5`
 
-Every figure here was read on gx10-1 from `state.briefing.cache`. **That cache is
-the only place the per-source detail of a fetch ever exists, and the next fire
-overwrites it in place** — see §12.7 — so this section is written to be the
-record of three fires that cannot be re-read.
+Every figure here was read on gx10-1 from `state.briefing.cache`. **That cache
+is the only place the per-source detail of a fetch exists, and the next fire
+overwrites it in place** — see §12.7 — so the FAILURES column of the table
+below cannot be re-read from any store. The `sources` / `ok` / `items`
+aggregates can be: they are in the ledger's 263 `briefing_fetch` rows, keyed
+`$.job`, as §12.7 records after correcting this section's first account of it.
 
 | fire | `fetched_at` | sources | ok | items | failures |
 |---|---|---|---|---|---|
@@ -586,29 +588,53 @@ is not reaching `parse_items`' caller and the whole truncation fix is inert" —
 and the probe that suggests itself for checking it manufactures exactly that
 finding. It did not fire on any of the 17 feeds.
 
-### 12.7 The per-source detail of a fetch is destroyed every three hours
+### 12.7 What a fetch leaves in the record: the AGGREGATES survive, the ATTRIBUTION does not
 
-There is no per-source fetch row in the ledger. The only `integration` events in
-the last 400,000 rows are `briefing_summary` (6) and `music_nightly` (6), and a
-`briefing_summary` row carries `['age_s', 'briefing_digest', 'date', 'event',
-'items', 'status', 'why']` — a digest and a count, no `sources` list. The
-per-source detail lives only in the `state` table, which is keyed by `key` with
-an `updated_at` and keeps **no history**: two rows match `key LIKE 'briefing%'`,
-and each fire overwrites its row in place.
+**CORRECTED 2026-10-14T23:0xZ, by the planning session, against the writer.**
+The first version of this section said "there is no per-source fetch row in the
+ledger" and listed the only `integration` events as `briefing_summary` and
+`music_nightly`. **That was wrong, and it was wrong because of how it was
+measured.** `briefing.py`'s `_record({...})` appends a row on every successful
+fetch keyed **`$.job`**, not `$.event`, so a census of
+`json_extract(json, '$.event')` reads all of them as NULL:
 
-So the per-source decomposition of any past fire is not merely inconvenient to
-re-find, it is **gone**, on a three-hour clock. The 13:17Z and 16:17Z rows in
-§12.6 survive only because they were read while they existed, and they were
-nearly lost anyway: they were read at ~17:0xZ, written into a peer message rather
-than into this file, and two hours later this file's author offered to "re-take"
-them from the ledger — an offer that could not have been honoured. The peer
-supplied them back from the message.
+| census key, over `source='integration'` | what it returns |
+|---|---|
+| `$.event` | `briefing_summary` 35, `music_nightly` 35, `scrobble_skipped` 1, **`NULL` 938** |
+| `$.job` | **`briefing_fetch` 263**, `briefing_summarize` 4, `mind_music_scrobble` 1, `NULL` 741 |
 
-This is the ordinary rule — a result that exists only in chat does not
-exist — with a sharper edge: **our own measurements are the citations most likely
-to go missing, not the ones most likely to sound settled**, and when the primary
-source is overwritten on a schedule there is no second chance to look. A reading
-taken from `state.*` goes into a results file in the same session it is taken.
+**263 `briefing_fetch` rows exist, from 2026-09-06T16:17Z to 2026-10-14T22:20Z**,
+and the 16:17Z fill this file said was unrecoverable was re-readable the whole
+time — `id=1635320`, `{ok: 15, sources: 18, items: 100, weather_sources: 1,
+weather_ok: 1, unrecognised_sources: 0}`.
+
+**The fault was in the output, unread.** The census that produced the first
+version printed `(None, 130)` beside the two events it reported, and the section
+was written saying "nothing else". A census whose largest bucket is NULL has
+classified nothing; the denominator was on the screen. Two naming conventions
+coexist in one `source`, so **one key's census is not a census** — group by each
+candidate key and put the other beside it as the control.
+
+**WHAT STANDS, AND IT IS NARROWER THAN WHAT WAS PUBLISHED.** `$.sources` on
+those rows is a COUNT (18), not an array: **0 of 263 carry a per-source list**.
+So the aggregates are durable and re-readable, while *which host failed with
+which status* existed only in `state.briefing.cache` — keyed by name, with an
+`updated_at` and **no history**, overwritten in place by each fire. The question
+"which feed failed at 16:17Z" still has no answer in the record. **The destroyed
+thing is the ATTRIBUTION, not the measurement**, and decision 72 and 175's
+pacing were tuned on attribution the record could not have supplied.
+
+The §12.6 rows survive only because they were read while they existed and then
+pasted into a peer message, which the peer pasted back. The ordinary rule — a
+result that exists only in chat does not exist — holds, with a sharper edge:
+**our own measurements are the citations most likely to go missing, not the ones
+most likely to sound settled.** And one correction to the edge as first written:
+before offering to re-take a reading, ask which store it came from. An
+append-log (`ledger`, `runs`) can be re-read at leisure; a table keyed by name
+(`state`) cannot be re-read at all. The first version of this section got the
+conclusion right about a dig for the attribution and gave a false mechanism for
+it — and the mechanism is the half another reader builds on. Task 182 adds the
+per-source list to the row.
 
 ### 12.8 The 22:17Z fire reproduces it, and 86 was predicted before either fill
 
