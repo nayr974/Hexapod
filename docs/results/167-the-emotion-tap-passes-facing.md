@@ -245,3 +245,47 @@ is blind rather than evidence — `_write_row`'s key list has no slot for it.
   brief takes the policy fault.
 * **Brief 168** (gx10-1's) owns the root: why perception carried two live keys
   for one man with no migration between them.
+
+## 7. The receipt, and the one thing a green receipt here does not cover
+
+`gates167b`, run as a transient `--user` unit with an ABSOLUTE path and
+`WorkingDirectory=/home/ryan/repos/Hexapod` (gx10-2's own `gates157` died 0.0 s
+in at exit 127 the day before from a relative path, and `--collect` then reaped
+the unit so `is-active` read `inactive` and an empty output directory looked
+like "still starting"). Its first log line was read before it was called
+started.
+
+| | |
+|---|---|
+| window | 2026-10-14T01:32:29Z -> 02:27:42Z (measured here, `date -u` in the same call) |
+| tree | `2d9bf636e13a2c3add2a115b2e62d0a273496799`, HEAD `3e16d852`, dirty 0 |
+| verdict | `sum-of-exits 0 over 5 gates: lint 0 test 0 test-overlay 0 test-orders 0 test-clock 0` |
+| unit exit | 0 (computed from the same `$rcs` the line is printed from, so this is one instrument in two spellings and NOT a second witness) |
+| test | 8,425 passed, 24 skipped, 2 deselected, 1 xfailed |
+| test-overlay | 34 passed — the `cv2` importorskip file, which no `make test` total has ever covered |
+| test-orders | 8,425 × 3 orders, anchored-FAILED 0, anchored-ERROR 0 |
+| test-clock | its own `--check` verdict, "the 5 known artefacts and nothing else", at +30, +180 and +400 |
+| census | foreign=0 at all five gate boundaries |
+| nvrm | 0 in-window against 1,527 since boot by the SAME `--since` mechanism — the non-zero control that says the bound works and the window really was quiet |
+
+**THE GREEN IS SCOPED, AND TWO OF THE SCOPES MATTER HERE.** The `live` marker
+is deselected by nothing, and the receipt stops Tier A before its gates by
+design, so the 11 `live` tests skip inside every receipt and are OUT OF SCOPE
+by count, not by passing. And nothing in this receipt ran on the Pi: every
+assertion in section 4 is about the frame this tree BUILDS and the body code's
+treatment of it, read from the body source at 0.8.10. The robot's own
+`facing_off` counter was 0 before this landed and will stay 0 until a reply is
+spoken with a conversation active, which is section 5's point — the
+after-instrument's zero is meaningless until the first such reply, and the
+publish step line reads that first unit of real work rather than "0 ERROR in
+the first minute".
+
+**The push.** Landed `4d2eebd2` at 2026-10-14T02:28:52Z, asserted by
+`merge-base --is-ancestor HEAD origin/main` after a fetch and by `%cI`, never
+by the push command's exit code or by `%aI`. Incoming at the push: 4 paths
+(CLAUDE.md, the handoff, RYAN-DECISIONS, `docs/tasks/169`), computed against
+`merge-base HEAD origin/main` = `78317072` and never HEAD; `tools/union_check.py`
+exit 0 with 336 files scanned and 0 read dependencies, its 2 non-Python
+mentions read by hand as prose comments; `make lint` on the union tree
+`a5f061a7` exit 0 over 586 tracked files. Zero incoming code paths, so the
+receipted tree and the pushed tree differ only by those four documents.
