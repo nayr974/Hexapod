@@ -604,7 +604,7 @@ in the note.
 | 2.4 | rhythm comparator; prediction and surprise | BUILT-OFF | both tick; neither reaches a consumer |
 | 2.5 | addressed classification by the decision engine (D1) | LIVE | 158. **Shadow**: it classifies and writes rows on the robot, and its verdict reaches no gate -- the gate row still admits everything |
 | 2.5 | non-speech hearing | NOT BUILT | |
-| 3.1 | the gaze policy, rest scaling, the sleep pose | LIVE | the policy and rest scaling are live; **the sleep pose is NOT yet on the robot** -- 176 lands it |
+| 3.1 | the gaze policy, rest scaling, the sleep pose | LIVE | 176, 2026-10-14 (decision 68): asleep EVERY policy stops -- `Follow` and `Glance` too, gated in `on_frame`, where a face-passing policy actually returns its frame -- then the head drifts to centre at 10.0 deg/s over 6.0 s and holds. `SLEEP_PITCH_DEG = 0.0` is the SEND convention for the head's own rest pose; the -5.0 is the readback. Live read PENDING: needs him in frame and asleep |
 | 3.2 | openness | LIVE | |
 | 3.3 | answering (glance, perk) | LIVE | |
 | 3.4 | candidates, pressure, the held queue | LIVE | pressure is passed as a literal 0.0 at the one production call (139.1): inert |
