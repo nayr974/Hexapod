@@ -138,6 +138,28 @@ the one that goes stale.
   It catches omission. Stated here rather than left for a reader to over-trust.
 * **It does not read the prose.** Nothing checks that section 9 describes the
   briefing; only that a brief citing section 9 names a section that exists.
+* **IT CHECKS ONLY THE FIRST CITATION IN A LIST, and that is a hole found
+  before landing rather than after.** `CITATION` is
+  `\bsections?\s+(\d+(?:\.\d+)?)`, which captures one number after the word, so
+  brief 181's "**Serves ... sections 4.1 and 4.2**" is read as `4.1` alone and
+  `"Serves section 4.1 and 99.9"` **passes**. Both 4.1 and 4.2 exist, so
+  nothing in the tree is wrong today; the clause simply under-detects, which
+  is why it was not worth restarting an hour of receipt for. It is "a grep for
+  one spelling is not a search for the name" inside a regex. **Fixed in 180's
+  commit** with a list-aware pattern and a planted red on the arm this version
+  passes (a list whose second member does not exist), driven against a single
+  citation, `4.1 and 4.2`, and `9, 13 and 14`.
+
+* **`make lint` does NOT run `ruff format`, and the repo is not
+  format-clean.** gx10-1 measured 3 of the 5 files it touched for 176 as
+  needing reformatting (2026-10-14) and deliberately left them: `make lint` is
+  `ruff check .`, then `shadow_lint.py`, then this tool, and reformatting on
+  the eve of a receipt to satisfy a check the gate does not run is how a green
+  window goes red for a reason nobody asked for. Recorded here, beside the
+  description of what the lint gate checks, so a later reader proposing
+  `ruff format` in `make lint` knows it is a **tree-wide** change and not a
+  one-file tidy.
+
 * **The results clause has an empty population today** (0 files numbered 176+),
   so it is untested against the real tree and its planted red is all the
   evidence there is. The population line makes that visible on every run.

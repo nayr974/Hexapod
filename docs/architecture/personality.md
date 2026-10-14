@@ -638,7 +638,7 @@ in the note.
 | 7.4 | episodic, eras, people, weekly reflect | LIVE | the identity file's byte-guarded floor: READ OWED |
 | 8 | reflective tagging; voiced-only writeback; read-only at the registry | LIVE | read-only at execution: 177 |
 | 8 | the echo cut | READ OWED | |
-| 9 | memory, camera, briefing, deep think, enrolment tools | LIVE | the briefing filled first on 2026-10-14. **175 is IN THE TREE at `d8ca672b`, not yet on the robot**: paced per host on the host's own `x-ratelimit-reset` (reddit is one request per 60 s per host, measured), five items per source (decision 72), `FETCH_WALL_CAP_S` 300 s because the scheduler cancels at the cap. gx10-1 publishes at its next gated brain restart; this note moves to the fill itself once a post-restart `briefing_fetch` row is read |
+| 9 | memory, camera, briefing, deep think, enrolment tools | LIVE | **175 is ON THE ROBOT** since the 18:23:44Z brain restart, confirmed by the 19:17Z fill (gx10-1, `fetched_at=19:20:04.753Z`): **18 of 18 sources ok** (was 15), **86 items** (was 100, and 1 + 17x5 = 86 is now the ceiling against `MAX_ITEMS` 100, so fetch order can no longer starve a tail), every feed `items=5` (decision 72), and three reddit entries carrying `waited_s` 61/60/59 -- **180 s of pacing inside a 184 s fetch**, `retried 0`, `skipped: wall_cap` 0 |
 | 9 | home automation, Roon play | NOT BUILT | status readers only; web search and fetch are LIVE tools (`brain/tools/web.py`) |
 | 11 | the console's per-faculty views | LIVE | the six-domain map as navigation: READ OWED |
 | 12 | the body plan | LIVE | the speech box on the switch since 2026-10-12 |
