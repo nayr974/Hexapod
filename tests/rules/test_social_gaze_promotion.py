@@ -87,7 +87,12 @@ import pathlib
 
 import pytest
 from brain.body import gaze_relay
-from brain.body.gaze_policy import Explore, Follow
+from brain.body.gaze_policy import (
+    SLEEP_PITCH_DEG,
+    Explore,
+    Follow,
+    GazePolicyDriver,
+)
 from brain.row_keys import BODY_GAZE_DROP_EVENT, GAZE_DROP_WRITES
 from brain.social import moment as moment_mod
 from brain.social import rows
@@ -154,6 +159,21 @@ class Rig:
         #: scalar is what lets ONE test assert the reading EVER changes
         #: instead of six pinning the awake path.
         self.rest = rest
+        #: **AND THE SAME SCALAR GOES TO THE RELAY'S DRIVER, which is a
+        #: BLINDNESS THIS RIG HAD UNTIL TASK 176.** `app.py:2485-2488` builds
+        #: ONE driver with `rest=lambda: (self.gates.rest.depth,
+        #: self.gates.rest.resting)`; `ChainRig` builds the relay with no
+        #: `policy=` at all, so `gaze_relay.py:1297` made a default
+        #: `GazePolicyDriver(FOLLOW_ANY)` whose `rest_read` is None -- WIDE
+        #: AWAKE BY DESIGN. So this rig's `Moment` read asleep while the head's
+        #: own driver read awake, and the decision-68 test below measured an
+        #: AWAKE driver's frames and called them a sleeping robot's. Attached
+        #: here and not by changing `ChainRig`, for the reason the `ledger`
+        #: line below gives: that rig's tests are about frames, not rest.
+        if rest is not None:
+            self.chain.relay.policy = GazePolicyDriver(
+                self.chain.relay.policy.policy,
+                rest=lambda: (rest.depth, rest.resting))
         #: TASK 168 ITEM 2's SINK, wired as `app.py` wires it, so the rows this
         #: sequence writes are findable by the same census a reader would run
         #: against the live store. `ChainRig` builds the relay without one
@@ -645,9 +665,9 @@ def _he_is_in_front_of_a(rig: Rig) -> None:
     rig.social_tick()
 
 
-def test_A_MOMENT_WITH_A_REAL_SCALAR_READS_ASLEEP_AND_FOLLOWS_NOBODY_BY_NAME(
+def test_A_MOMENT_WITH_A_REAL_SCALAR_READS_ASLEEP_AND_STOPS_TRACKING_ALTOGETHER(
         store, tmp_path) -> None:
-    """THE READING CHANGES, AND SO DOES THE TARGET -- but not the tracking.
+    """THE READING CHANGES, AND SO DOES THE TRACKING. **DECISION 68 IS RULED.**
 
     Half one: at full sleep a `Moment` built with the real scalar answers
     `asleep()` True and `rest_factor()` 0.0 (the gain, `1 - depth`), and the
@@ -658,19 +678,32 @@ def test_A_MOMENT_WITH_A_REAL_SCALAR_READS_ASLEEP_AND_FOLLOWS_NOBODY_BY_NAME(
     Half two, MEASURED HERE AND NOT DERIVED FROM THE CARVE-OUT:
 
     * asleep -- `openness` is `resting`, his focus is still raised to 1.0, and
-      the policy in force is **`Follow(None)`**: the head tracks whatever face
-      is in frame, and his frames reach the body (`Follow(None)` passes every
-      face, which is `BRAIN_GAZE_POLICY=0`'s own behaviour);
+      the policy in force is still **`Follow(None)`** (the ruling did not touch
+      which policy L3 renders asleep), but **NOT ONE OF HIS FRAMES REACHES THE
+      BODY**: the relay drops them and nothing lands in the body's state;
     * awake -- the identical sequence gives **`Follow('id:Ryan')`**, the named
-      follow the promotion tests above are about.
+      follow the promotion tests above are about, and his frames pass.
 
-    So `body/gaze_policy.py:730-742`'s carve-out ("`Follow` and `Glance` are
-    NOT scaled and not silenced") holds, and the thing it exempts while the
-    robot sleeps is an UNTARGETED follow. **This is DECISION 68's subject and
-    this test is where it changes when Ryan rules**: today's answer is asserted
-    deliberately, with the decision named, so the gap is pinned rather than
-    left to the six constructions that could not see it. If the ruling is the
-    sleep pose, this test goes red and its replacement asserts the pose.
+    **THIS TEST ASSERTED THE OPPOSITE UNTIL 2026-10-14 AND SAID SO.** It held
+    the carve-out at `body/gaze_policy.py` (`Follow` and `Glance` "NOT scaled
+    and not silenced"), named DECISION 68 as its subject, and said: "If the
+    ruling is the sleep pose, this test goes red and its replacement asserts
+    the pose." **Ryan ruled, RYAN-DECISIONS 68, verbatim: "no, it should drift
+    into a sleep pose with head centered."** So the carve-out is gone, the stop
+    is `resting` alone, and this is the replacement.
+
+    **AND THE RIG WAS BLIND WHILE IT ASSERTED THAT.** The `Moment` got the real
+    scalar; the gaze relay's own `GazePolicyDriver` got none, so it read wide
+    awake (`gaze_relay.py:1297`'s default) and "his frames still reach the body
+    while the robot sleeps" was measured off an AWAKE driver. The rig now hands
+    the one scalar to both, as `app.py:2485-2488` does -- without that this
+    test passes either way and proves nothing.
+
+    The DRIFT itself is not measured here, and deliberately: the head in this
+    rig has never left centre, so the drift has nowhere to go and a drift and a
+    freeze give the same answer. It is measured in
+    `test_social_gaze_rest.py::test_asleep_the_head_drifts_to_centre_and_stops_
+    following_the_face`, which puts the head on an off-centre face first.
     """
     from tests.conftest import rest_scalar_at
 
@@ -701,18 +734,49 @@ def test_A_MOMENT_WITH_A_REAL_SCALAR_READS_ASLEEP_AND_FOLLOWS_NOBODY_BY_NAME(
     assert rig.moment.focus_of(RYAN_KEY) == 1.0, (
         "sleep does not stop the focus being raised; it stops the bid")
     assert rig.policy == Follow(None), (
-        f"a sleeping robot holds an UNTARGETED follow today (decision 68); "
-        f"got {rig.policy}")
+        f"a sleeping robot still holds an UNTARGETED follow -- decision 68 "
+        f"ruled on the HEAD, not on which policy L3 renders; got {rig.policy}")
+
+    #: THE RELAY'S DRIVER READS THE SAME SLEEP THE MOMENT DOES. Asserted, not
+    #: assumed: this is the wiring that was missing, and with it missing every
+    #: assertion below passes against a wide-awake head.
+    assert rig.chain.relay.policy._rest() == (1.0, True), (  # noqa: SLF001
+        rig.chain.relay.policy._rest(),  # noqa: SLF001
+        "the relay's driver is not reading the scalar the Moment is")
 
     before = rig.counts
     faces = rig.one_frame([named_face()])
-    assert faces, (
-        f"his frames must still reach the body while the robot sleeps: "
+    assert faces == [], (
+        f"a face reached the body while the robot was asleep -- decision 68: "
         f"{rig.counts} (passed, dropped) under {rig.policy}")
-    assert [f["label"] for f in faces] == [RYAN_LABEL], faces
-    assert rig.counts == (before[0] + 1, before[1]), (before, rig.counts)
-    assert rig.chain.state.target is not None, "nothing reached the body's state"
-    assert rig.chain.state.target.label == RYAN_LABEL
+    assert rig.counts == (before[0], before[1] + 1), (
+        before, rig.counts,
+        "the frame was neither passed nor counted as dropped")
+    assert rig.chain.state.target is None, (
+        "a target reached the body's state while the robot was asleep: "
+        f"{rig.chain.state.target}")
+    #: AND THE HEAD IS AT THE CENTRED SLEEP POSE -- it never left it in this
+    #: rig, so this is the ARRIVED arm of the drift and not the drift.
+    driver = rig.chain.relay.policy
+    assert (driver.yaw, driver.pitch) == (0.0, SLEEP_PITCH_DEG), (
+        driver.yaw, driver.pitch)
+    assert driver.counts.asleep > 0, "no tick was recorded as held asleep"
+    #: **AND THIS IS WHY IT NEVER LEFT CENTRE, pinned because the first cut of
+    #: task 176 got it wrong HERE and nowhere else.** This rig is a driver BORN
+    #: RESTING -- a brain restart while the robot sleeps -- so a face was SEEN
+    #: off centre (`last_face_yaw`, recorded by `on_frame` before the policy
+    #: check) and never SENT (`last_sent_face_at` is None, because every frame
+    #: was dropped). The drift's starting point must read the second, not the
+    #: first: adopting a seen-but-never-sent bearing pushed a synthetic target
+    #: 22 deg off centre to the body here, which is a snap AWAY from the sleep
+    #: pose followed by a slow return.
+    assert driver.last_sent_face_at is None, (
+        "the body was sent a face in a sequence where every frame was dropped")
+    assert driver.last_face_yaw is not None and abs(driver.last_face_yaw) > 1.0, (
+        driver.last_face_yaw,
+        "the fixture's face is at centre, so a drift that started from the "
+        "wrong bearing would look identical to one that started from the right "
+        "one -- this assertion is what makes the one above mean anything")
 
     #: THE CONTROL, the same sequence on a second rig: awake, the promotion
     #: NAMES him. Without this arm the assertion above reads as "the promotion
@@ -724,3 +788,10 @@ def test_A_MOMENT_WITH_A_REAL_SCALAR_READS_ASLEEP_AND_FOLLOWS_NOBODY_BY_NAME(
     _he_is_in_front_of_a(awake_rig)
     assert awake_rig.moment.describe().get("openness") == "engaged"
     assert awake_rig.policy == Follow(RYAN_KEY), awake_rig.policy
+    #: AND HIS FRAMES PASS -- the arm that makes the drop above a reading about
+    #: SLEEP rather than a reading about this rig.
+    awake_faces = awake_rig.one_frame([named_face()])
+    assert [f["label"] for f in awake_faces] == [RYAN_LABEL], (
+        f"awake, his frames must reach the body: {awake_rig.counts}")
+    assert awake_rig.chain.state.target is not None
+    assert awake_rig.chain.state.target.label == RYAN_LABEL

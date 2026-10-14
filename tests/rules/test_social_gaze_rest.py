@@ -51,16 +51,26 @@ import time as _time
 import pytest
 from brain.body.gaze_policy import (
     EXPLORE_PERIOD_S,
+    SLEEP_DRIFT_S,
+    SLEEP_PITCH_DEG,
+    SLEEP_SLEW_DEG_PER_S,
     SLEW_DEG_PER_S,
     YAW_MAX_DEG,
     Away,
     Explore,
+    Follow,
     GazePolicyDriver,
+    Glance,
     Orient,
     rest_factor,
 )
 from brain.turn import ManualClock
 from brain.turn.gates import MODE_ENFORCE, GateConfig, RestScalar
+
+#: The roster key and the wire label, IMPORTED and not re-spelled: they are one
+#: name two test files both use, and the suite's own rule is that the owner
+#: spells it once (`test_social_gaze_promotion.py` imports them from here too).
+from tests.rules.test_social_gaze_policy import RYAN_KEY, RYAN_LABEL
 
 #: 1 minute, so the decay this file drives is seconds of ManualClock and not
 #: hours. `tau_s()` floors at `REST_TAU_FLOOR_S` (60 s), which this is.
@@ -282,8 +292,24 @@ def test_the_same_driver_stops_and_resumes_as_the_one_scalar_turns() -> None:
     assert first.pushed > 0 and first.goals > 0
 
     decay_until(scalar, clock, lambda s: s.resting)
-    asleep = run_window(scalar, "resting", driver=driver, window_s=120.0,
-                        at0=first.end)
+    #: **TASK 176 / RYAN-DECISIONS 68 CHANGED WHAT THIS ARM ASSERTS.** Until
+    #: 176 the whole resting window pushed ZERO frames: the head froze wherever
+    #: the last explore goal left it (at factor 0 `_explore_step` parks the goal
+    #: and the slew rate at nothing, so it sits there). Ryan ruled on
+    #: 2026-10-13 that sleep is a DRIFT to a centred pose, so the window splits
+    #: in two -- the drift, then the silence -- because those are two different
+    #: claims and one window would average them into "it pushed a bit".
+    drift = run_window(scalar, "resting-drift", driver=driver,
+                       window_s=SLEEP_DRIFT_S, at0=first.end)
+    assert drift.pushed > 0, (
+        "the head froze on the resting edge instead of drifting to centre")
+    assert (driver.yaw, driver.pitch) == (0.0, SLEEP_PITCH_DEG), (
+        f"the drift did not reach the centred sleep pose inside "
+        f"{SLEEP_DRIFT_S} s: {(driver.yaw, driver.pitch)}")
+    assert drift.yaws[-1] == 0.0, drift.yaws[-3:]
+
+    asleep = run_window(scalar, "resting-held", driver=driver, window_s=120.0,
+                        at0=drift.end)
     assert asleep.pushed == 0 and asleep.goals == 0, asleep
     assert asleep.asleep == pytest.approx(120.0 / DT, abs=2), asleep.asleep
 
@@ -308,6 +334,16 @@ def test_at_resting_nothing_is_pushed_at_all() -> None:
     move. `Orient` is included because a sleeping robot does not turn to a
     sound; see `test_the_orient_reflex_*` in `test_social_gaze_policy.py` for
     the other half of that, its speed while awake.
+
+    **WHY THIS STILL READS ZERO AFTER TASK 176's DRIFT, and the trap in it.**
+    From 2026-10-13 (RYAN-DECISIONS 68) `_asleep` drifts the head to yaw 0 /
+    `SLEEP_PITCH_DEG` before going silent. Every driver built here starts at
+    `(0.0, 0.0)`, which IS that pose, so there is nothing to drift and the
+    counts are the same zeros either way -- a fixture where the drift and the
+    old freeze AGREE. That is fine as the "arrived" arm of the rule and it is
+    NOT the test of the drift: `test_asleep_the_head_drifts_to_centre_and_
+    stops_following_the_face` puts the head off-centre on a face first, where
+    the two implementations disagree.
     """
     scalar, clock = awake_scalar()
     decay_until(scalar, clock, lambda s: s.resting)
@@ -354,6 +390,253 @@ def test_at_resting_a_checkin_cannot_pass_a_face_either() -> None:
     assert driver.tick(2.0) is None
     assert driver._checkin_until is None, "a live check-in survived into sleep"
     assert driver.on_frame(face, 2.1) is None, "a face passed while the eyes were off"
+
+
+# ---- decision 68: the drift into a centred sleep pose -----------------------
+#
+# RYAN, RYAN-DECISIONS 68, 2026-10-13, verbatim: "no, it should drift into a
+# sleep pose with head centered."
+#
+# TWO FAULTS IN ONE RULING, and these tests are one per fault:
+#
+#   * the resting stop covered `Explore`, `Away` and `Orient` only, so `Follow`
+#     and `Glance` fell through to the tracking branches and a SLEEPING robot
+#     tracked whoever was in frame (gx10-2 measured the policy in force asleep
+#     as an untargeted `Follow(None)` at focus 1.0);
+#   * `_asleep` pushed nothing and moved nothing from the first resting tick,
+#     so widening the stop alone would have FROZEN the head on the last face
+#     target -- the 27.449 s stare Ryan reported the same day. A stop that
+#     looks like a freeze is the fault, not the fix.
+#
+# EVERY BEARING BELOW IS SYNTHESISED. `FACE_YAW`/`FACE_PITCH` are invented for
+# the arithmetic and are not a reading off the robot.
+
+#: The face's bearing in these fixtures, chosen so the drift's arithmetic is a
+#: whole number of ticks and so the head is OFF CENTRE by more than one slew
+#: step -- the only place a drift and a freeze give different answers.
+FACE_YAW = 24.0
+FACE_PITCH = 3.0
+#: `SLEEP_SLEW_DEG_PER_S` (10.0) x `DT` (0.125). Written out, not computed from
+#: the module, so a change to either constant fails here instead of following
+#: along.
+STEP_DEG = 1.25
+#: `FACE_YAW / STEP_DEG` = 19.2 -> 20 moving ticks, and the first resting tick
+#: moves nothing (it levels `_last_step_at`, so its `dt` is zero), so the head
+#: is centred 20 x `DT` = 2.5 s after the resting edge. A LITERAL, worked by
+#: hand: 24.0 deg at 10.0 deg/s is 2.4 s, on a 0.125 s tick grid 2.5 s.
+DRIFT_ARRIVES_S = 2.5
+
+
+def face_frame(yaw: float = FACE_YAW, pitch: float = FACE_PITCH) -> dict:
+    """A perception face frame, the shape `on_frame` reads.
+
+    `label` is what carries the identity on the wire (contract 4.10.1) and
+    `frame_who` turns it into the roster key `Follow` is given, so this is the
+    production join and not a hand-made pair.
+    """
+    return {"target": {"yaw_deg": yaw, "pitch_deg": pitch}, "label": RYAN_LABEL}
+
+
+def sleep_run(driver: GazePolicyDriver, *, at0: float, ticks: int,
+              face: bool = True) -> list[tuple[float, dict | None, dict | None]]:
+    """`ticks` relay polls at `DT`, each one a face frame then a tick.
+
+    Returns `(at, what on_frame returned, what tick returned)` per poll. The
+    order is perception's: a frame arrives, then the poll takes a tick -- the
+    same order `GazeRelay._poll_document` uses, so a gate that only worked when
+    the tick ran first could not pass here.
+    """
+    out = []
+    at = float(at0)
+    for _ in range(ticks):
+        at += DT
+        passed = driver.on_frame(face_frame(), at) if face else None
+        out.append((at, passed, driver.tick(at)))
+    return out
+
+
+def asleep_with_a_face(policy):
+    """A driver on a REAL scalar, asleep, holding `policy` with a face present.
+
+    The scalar reaches `resting` by its own decay (`decay_until`), never by
+    assignment, and `resting` is therefore its own `_recompute`'s answer with
+    `w` STRICTLY BELOW `rest_at` -- task 171's lesson, which the whole suite
+    pays for: a fixture that solves `depth == 1.0` lands on `w == rest_at`
+    EXACTLY, where `depth` is 1.0 and `resting` is still False, and every
+    "asleep" fixture in the suite was silently awake for that reason.
+    """
+    scalar, clock = awake_scalar()
+    driver = GazePolicyDriver(policy, rng=random.Random(SEED), at=0.0,
+                              rest=lambda: (scalar.depth, scalar.resting))
+
+    #: AWAKE FIRST, and this arm is the control: the same face, the same
+    #: policy, and it PASSES. Without it the assertions below read as "the
+    #: policy drops everything" rather than "sleep stops the tracking".
+    awake = sleep_run(driver, at0=0.0, ticks=4)
+    assert [p for _, p, _ in awake] == [face_frame()] * 4, (
+        f"the face did not pass while AWAKE under {policy.kind}: "
+        f"{[p for _, p, _ in awake]}")
+    assert all(t is None for _, _, t in awake), (
+        "a face-passing policy pushed a synthetic target while awake")
+    assert driver.counts.asleep == 0
+
+    decay_until(scalar, clock, lambda s: s.resting)
+    assert scalar.resting is True and scalar.depth == 1.0
+    return scalar, clock, driver, awake[-1][0]
+
+
+def test_asleep_the_head_drifts_to_centre_and_stops_following_the_face() -> None:
+    """THE RULING, measured: asleep the face is dropped and the head drifts.
+
+    Ryan, RYAN-DECISIONS 68, 2026-10-13: "no, it should drift into a sleep pose
+    with head centered."
+
+    Four claims, and each one is a different implementation being wrong:
+
+      1. **the face is DROPPED** -- `on_frame` returns None for every frame
+         while resting. This is the fault itself: a stop that lived only in
+         `tick` would leave the head tracking the face at perception's arrival
+         rate with the eyes off, and `tick` returning None would look like a
+         working stop in a test that never sent a frame.
+      2. **the first thing pushed is where the head ALREADY IS** (`FACE_YAW`),
+         not centre. A `_asleep` that drifted from its own stale `self.yaw`
+         (which `Follow` never touches) would push `0.0` on the first tick
+         while the head was 24 deg away, and the body's springs execute that at
+         ~86 deg/s -- a SNAP, which is the 2026-10-06 teleport again.
+      3. **it CONVERGES on 0** -- at `DRIFT_ARRIVES_S` after the resting edge,
+         inside `SLEEP_DRIFT_S`, and no step on the way is bigger than the
+         drift rate allows.
+      4. **then it stops, and `counts.asleep` records every held tick** -- the
+         existing counter at `DriverCounts.asleep`, which the ruling asked for
+         nothing new beyond.
+    """
+    #: THE ARITHMETIC THE LITERALS BELOW REST ON, pinned so a change to either
+    #: module constant fails HERE instead of being followed along by a test
+    #: that recomputes its own expectation from the code under test.
+    assert (SLEEP_SLEW_DEG_PER_S, DT) == (10.0, 0.125)
+    assert SLEEP_SLEW_DEG_PER_S * DT == STEP_DEG == 1.25
+    assert SLEEP_DRIFT_S == 6.0 and FACE_YAW == 24.0
+
+    scalar, _clock, driver, edge0 = asleep_with_a_face(Follow(RYAN_KEY))
+
+    held = int(round(SLEEP_DRIFT_S / DT)) + 24          # 48 + 24 = 72 polls
+    asleep0 = driver.counts.asleep
+    run = sleep_run(driver, at0=edge0, ticks=held)
+
+    #: CLAIM 1. Not one face frame passes.
+    assert [p for _, p, _ in run] == [None] * held, (
+        "a face passed to the body while the robot was asleep: "
+        f"{sum(1 for _, p, _ in run if p is not None)} of {held} frames")
+
+    pushes = [(at, f["target"]["yaw_deg"], f["target"]["pitch_deg"])
+              for at, _, f in run if f is not None]
+    assert pushes, "the head pushed nothing at all: a freeze, not a drift"
+
+    #: CLAIM 2. The first synthetic target is the face's own bearing: the drift
+    #: starts where the head is.
+    assert pushes[0][1] == FACE_YAW, (
+        f"the drift snapped instead of starting at the head: {pushes[0]}")
+    assert pushes[0][2] == FACE_PITCH, pushes[0]
+
+    #: CLAIM 3. It gets to centre, at the hand-worked time, and never faster
+    #: than the drift rate.
+    arrived = [at for at, yaw, pitch in pushes
+               if (yaw, pitch) == (0.0, SLEEP_PITCH_DEG)]
+    assert arrived, f"the head never reached centre: {pushes[-3:]}"
+    assert arrived[0] - edge0 == pytest.approx(DRIFT_ARRIVES_S, abs=DT), (
+        f"the drift took {arrived[0] - edge0:.3f} s, not {DRIFT_ARRIVES_S} s")
+    assert arrived[0] - edge0 <= SLEEP_DRIFT_S, (arrived[0] - edge0, SLEEP_DRIFT_S)
+    for (at_a, yaw_a, _), (at_b, yaw_b, _) in zip(pushes, pushes[1:], strict=False):
+        gap = at_b - at_a
+        assert abs(yaw_b - yaw_a) <= SLEEP_SLEW_DEG_PER_S * gap + 1e-9, (
+            f"a {abs(yaw_b - yaw_a):.2f} deg step in {gap:.3f} s is faster "
+            f"than {SLEEP_SLEW_DEG_PER_S} deg/s: a snap inside the drift")
+    assert [yaw for _, yaw, _ in pushes] == sorted(
+        (yaw for _, yaw, _ in pushes), reverse=True), (
+        "the drift did not move monotonically toward centre")
+
+    #: CLAIM 4. Arrived, it is the old stop: nothing more is pushed, and every
+    #: tick is counted as held.
+    after = [at for at, yaw, pitch in pushes if at > arrived[0]]
+    assert after == [], f"the head kept pushing after it reached centre: {after}"
+    assert driver.counts.asleep - asleep0 == held, (
+        driver.counts.asleep - asleep0, held)
+    assert (driver.yaw, driver.pitch) == (0.0, SLEEP_PITCH_DEG)
+
+
+def test_asleep_a_glance_stops_and_drifts_too() -> None:
+    """The OTHER policy the carve-out exempted. Same ruling, same drift.
+
+    `Glance` is the deliberate social act from L3, and the 2026-10-02 docstring
+    exempted it by name alongside `Follow`. Its dwell here is longer than the
+    window so `_expire` cannot end it and turn this into a test of `Follow`
+    by the back door -- which is how a test of the policy in force stops being
+    one.
+    """
+    scalar, _clock, driver, edge0 = asleep_with_a_face(
+        Glance(RYAN_KEY, dwell_s=600.0))
+    assert driver.policy.kind == "glance"
+
+    run = sleep_run(driver, at0=edge0, ticks=int(round(SLEEP_DRIFT_S / DT)))
+    assert [p for _, p, _ in run] == [None] * len(run), (
+        "a glance passed a face while the robot was asleep")
+    assert driver.policy.kind == "glance", "the glance expired mid-window"
+    pushes = [f["target"]["yaw_deg"] for _, _, f in run if f is not None]
+    assert pushes and pushes[0] == FACE_YAW, pushes[:3]
+    assert (driver.yaw, driver.pitch) == (0.0, SLEEP_PITCH_DEG), (
+        driver.yaw, driver.pitch)
+
+
+def test_the_wake_resumes_the_follow_and_the_first_frame_out_is_the_face() -> None:
+    """Step 2 of the ruling: waking, the head goes back to the person.
+
+    The drift is only half a rule. A stop that could not be left would be worse
+    than the freeze it replaces, and the way this module has failed before is a
+    clock parked where no later tick can pass it (`_next_goal_at = math.inf`
+    froze the head for the life of the process; see
+    `test_the_same_driver_stops_and_resumes_as_the_one_scalar_turns`).
+
+    So: asleep, drifted, centred -- then `wake`, which is decision 67's wake
+    set (a new person, a voice) arriving at the scalar. The FIRST thing out of
+    `on_frame` after that is the face itself, and it is out well inside one
+    explore period (`EXPLORE_PERIOD_S[0]`, 16 s), which is the brief's bar.
+
+    **`driver.yaw` IS ASSERTED TO STAY AT CENTRE**, and that is deliberate.
+    The check-in resume assigns `last_face_yaw` to the slew's internal yaw
+    because during a check-in the head WAS on the face; after a sleep drift the
+    head is at centre, and 0.0 is the true reading. A wake that copied the
+    check-in would teleport the slew's idea of the head onto a bearing it is
+    nowhere near -- the 2026-10-06 fault `_adopted_face_yaw` closed, re-armed
+    on the wake path.
+    """
+    scalar, _clock, driver, edge0 = asleep_with_a_face(Follow(RYAN_KEY))
+    asleep_run = sleep_run(driver, at0=edge0, ticks=int(round(SLEEP_DRIFT_S / DT)))
+    assert (driver.yaw, driver.pitch) == (0.0, SLEEP_PITCH_DEG)
+    assert [p for _, p, _ in asleep_run] == [None] * len(asleep_run)
+    woke_at = asleep_run[-1][0]
+
+    #: THE WAKE, through the scalar's own method -- decision 67's wake set is
+    #: what calls this on the robot, and nothing here writes `resting`.
+    scalar.wake("name")
+    assert scalar.resting is False
+
+    back = sleep_run(driver, at0=woke_at, ticks=8)
+    passed = [(at, p) for at, p, _ in back if p is not None]
+    assert passed, f"the follow never came back after a wake: {back}"
+    assert passed[0][1] == face_frame(), (
+        f"the first frame out after the wake was not the face: {passed[0]}")
+    assert passed[0][0] - woke_at <= EXPLORE_PERIOD_S[0], (
+        f"the face took {passed[0][0] - woke_at:.3f} s to reach the body, "
+        f"longer than one explore period ({EXPLORE_PERIOD_S[0]} s)")
+    assert [p for _, p, _ in back] == [face_frame()] * 8, (
+        "the wake let some frames through and not others")
+    assert all(t is None for _, _, t in back), (
+        "the woken follow pushed a synthetic target over the face")
+    assert driver._asleep_since is None, (  # noqa: SLF001 - the edge marker
+        "the sleep edge marker survived the wake; a second sleep would not "
+        "re-adopt the face bearing and would drift from a stale yaw")
+    assert (driver.yaw, driver.pitch) == (0.0, SLEEP_PITCH_DEG), (
+        "the wake teleported the slew's idea of where the head is")
 
 
 # ---- the factor-zero point ---------------------------------------------------

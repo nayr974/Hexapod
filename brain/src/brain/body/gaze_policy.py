@@ -177,6 +177,63 @@ EXPLORE_PERIOD_S = (16.0, 40.0)
 CHECKIN_S = (30.0, 90.0)
 CHECKIN_DWELL_S = 1.5
 
+#: HOW LONG THE SLEEP DRIFT TAKES. **RYAN, RYAN-DECISIONS 68, 2026-10-13,
+#: verbatim: "no, it should drift into a sleep pose with head centered."** It
+#: sits beside `EXPLORE_PERIOD_S` because it is the same kind of number -- the
+#: period of one idle motion -- and not beside the slew constants, because what
+#: Ryan ruled on is the DURATION of the move into sleep and the rate below is
+#: derived from it rather than chosen.
+#:
+#: 6.0 s, and the reach it has to cover is `YAW_MAX_DEG` (60 deg), so the drift
+#: completes from ANYWHERE the head can be inside one period. It is slower than
+#: `SLEW_DEG_PER_S` (17.5 deg/s) on purpose: a head falling asleep must not move
+#: faster than the same head watching the room, which is the whole of Ryan's
+#: 2026-10-02 halving.
+SLEEP_DRIFT_S = 6.0
+#: The rate the drift runs at, DERIVED so the two cannot disagree: the worst
+#: case in the envelope divided by the period Ryan ruled on. 10.0 deg/s.
+SLEEP_SLEW_DEG_PER_S = YAW_MAX_DEG / SLEEP_DRIFT_S
+
+#: WHERE THE DRIFT ENDS, in pitch, AND WHY IT IS NOT A NUMBER PICKED HERE.
+#: Yaw is 0 -- "head centered" has one meaning -- and pitch is THE HEAD'S OWN
+#: REST POSE, expressed in the convention THIS FRAME IS READ IN.
+#:
+#: **TWO CONVENTIONS MEET AND ONE AXIS IS INVERTED BETWEEN THEM**
+#: (`body/src/body/motion/headframe.py`, which exists to say so): the body's
+#: motion CHANNELS are `+pitch = head DOWN`, while contract 3.5/4.10 -- which
+#: is what a 4.10.1 gaze target like this one carries -- is `+pitch_deg = UP`.
+#: The body owns one rest-pitch constant across that boundary,
+#: `manager.py:147` `HEAD_PITCH_OFFSET_RAD = math.radians(5.0)`, "a global
+#: head-pitch offset applied right before pose is sent to the SDK ... +pitch =
+#: head down on this hardware".
+#:
+#: **THE OFFSET IS APPLIED ON EXACTLY ONE SIDE, AND IT IS NOT THIS ONE.**
+#: Inbound, a gaze target becomes channel radians at `motion/gaze.py:302`
+#: through `headframe.to_channels` (`pitch_rad = -radians(pitch_deg)`) and the
+#: offset is NOT subtracted; outbound, `motion/pose_out.py:222` adds it through
+#: `headframe.commanded_pitch_rad` before building the `pose` frame. So:
+#:
+#:   * the gaze target that commands the head's rest pose (channel pitch 0, the
+#:     pose with no pitch voice pulling at all) is `pitch_deg = 0.0` -- THIS
+#:     constant;
+#:   * that same pose READS BACK on `body.pose` as `pitch_deg = -5.0`, which is
+#:     the number to expect from the live instrument and NOT the number to
+#:     send. Sending -5.0 would command 5 deg BELOW rest, nodding the head
+#:     down into sleep instead of centring it.
+#:
+#: Named rather than written as a bare `0.0` at the use site for exactly that
+#: reason: the two readings differ by five degrees and the next reader must not
+#: have to re-derive which one this is.
+#:
+#: The SLEEP POSE ITSELF -- the head sinking, the ~25 deg up-tilt, the antenna
+#: droop, the breathing fade -- is the body's and already runs at `resting`
+#: (`motion/voices.py:606` `RestingVoice`, `config.py:100`
+#: `rest_pitch_target = -0.55` rad of channel). This constant deliberately does
+#: NOT go there: the gaze policy's job at sleep is to stop contributing a
+#: bearing of its own, and a gaze target chasing the doze pose would be a
+#: second speller of a pose the body renders.
+SLEEP_PITCH_DEG = 0.0
+
 
 # ---- the idle head and the rest scalar ------------------------------------
 #
@@ -192,8 +249,19 @@ CHECKIN_DWELL_S = 1.5
 #     it (sleepier means longer between goals) and the yaw amplitude and the
 #     slew rate are MULTIPLIED by it (sleepier means smaller and slower).
 #   * THE STOP. At `resting` true -- the one boolean that also turns the eyes
-#     off -- `Explore` and `Away` push NOTHING and `Orient` is off. Not less:
-#     none. A sleeping robot does not turn to a sound.
+#     off -- EVERY policy stops: `Explore` and `Away` pick no goal, `Orient` is
+#     off, and `Follow`/`Glance` stop passing perception's face frames. Not
+#     less: none. A sleeping robot does not turn to a sound and does not track
+#     whoever walks past.
+#
+#     **AND THE STOP IS A DRIFT, NOT A FREEZE.** RYAN-DECISIONS 68,
+#     2026-10-13: "no, it should drift into a sleep pose with head centered."
+#     The head slews to yaw 0 / `SLEEP_PITCH_DEG` over `SLEEP_DRIFT_S` and then
+#     pushes nothing at all; the sleep pose itself (sink, up-tilt, antenna
+#     droop, breathing fade) is the body's `RestingVoice` and is not spelled
+#     here. Before 176 the stop was immediate and silent from the first resting
+#     tick, which froze the head wherever the last target was -- the 27.449 s
+#     stare Ryan reported on 2026-10-13. See `_asleep`.
 #
 # WHY THERE IS NO FLOOR UNDER `1 - depth`, WHICH IS ALSO WHY THE GRADIENT MEETS
 # THE STOP WITHOUT A CLIFF. The period divides by the factor, so a factor of
@@ -539,6 +607,13 @@ class GazePolicyDriver:
         self.last_face_yaw: float | None = None
         self.last_face_pitch: float | None = None
         self.last_face_who: str | None = None
+        #: WHEN A FACE TARGET LAST *PASSED* -- i.e. when the body was last sent
+        #: a face, not when one was last SEEN. `last_face_at` is the seen time
+        #: and it moves on every frame including the dropped ones, so it cannot
+        #: answer "is the head on the face right now", which is the only
+        #: question the sleep drift's starting point depends on. Set in
+        #: `on_frame` at the one place a face is returned to the relay.
+        self.last_sent_face_at: float | None = None
         # the synthetic target's state
         self.yaw = 0.0
         self.pitch = 0.0
@@ -549,6 +624,14 @@ class GazePolicyDriver:
         self._next_push_at = float(at)
         self._next_checkin_at = self._draw_checkin(float(at))
         self._checkin_until: float | None = None
+        #: WHEN THE CURRENT SLEEP BEGAN, or None while awake. The one piece of
+        #: state the sleep drift needs and it is an EDGE MARKER, not a reading:
+        #: `_asleep` starts the drift where the head actually is, which can only
+        #: be decided on the first resting tick (on every later one the head is
+        #: already partway to centre and re-deciding would restart the drift for
+        #: ever while a face kept arriving). `tick` clears it the moment
+        #: `resting` goes false, so a wake cannot leave it latched.
+        self._asleep_since: float | None = None
         self.last_error: str | None = None
         self._enter(policy, float(at))
 
@@ -699,11 +782,18 @@ class GazePolicyDriver:
             self.last_face_who = frame_who(frame)
         policy = self.policy
         who = frame_who(frame) if is_face_target(frame) else self.last_face_who
+        #: **THE STOP LIVES HERE AS WELL AS IN `tick`, AND FOR `Follow` AND
+        #: `Glance` IT LIVES *ONLY* HERE.** RYAN-DECISIONS 68, 2026-10-13. A
+        #: face-passing policy does not push a synthetic target: it returns
+        #: perception's own frame from this method, so a resting stop that lived
+        #: in `tick` alone would silence nothing -- the head would go on
+        #: tracking the face at perception's arrival rate with the eyes off,
+        #: which is the fault task 176 fixes. `tick` drifts the head to centre;
+        #: this is what stops perception's frames fighting that drift.
+        resting = self._rest()[1]
         passes = False
-        if isinstance(policy, Follow):
-            passes = policy.who is None or who == policy.who
-        elif isinstance(policy, Glance):
-            passes = policy.who is None or who == policy.who
+        if isinstance(policy, (Follow, Glance)):
+            passes = (policy.who is None or who == policy.who) and not resting
         elif isinstance(policy, Explore):
             # A check-in passes a real face frame, which moves the head. Asleep
             # that is a push, and the rule says NONE -- so it is gated here as
@@ -711,7 +801,7 @@ class GazePolicyDriver:
             # driven by perception's arrival rate and not by the tick, so it
             # must not depend on a tick having run first.
             passes = (self._checkin_until is not None and at < self._checkin_until
-                      and not self._rest()[1])
+                      and not resting)
         elif isinstance(policy, Orient):
             if is_face_target(frame):
                 # A face where the sound was: the orient found what it turned
@@ -721,6 +811,8 @@ class GazePolicyDriver:
         # Away never passes a face: it is exploring away from one.
         if passes:
             self.counts.passed += 1
+            if is_face_target(frame):
+                self.last_sent_face_at = at
             return frame
         self.counts.dropped += 1
         return None
@@ -731,15 +823,30 @@ class GazePolicyDriver:
         """A synthetic target when one is due, else None.
 
         Scaled by the rest state: see the "idle head and the rest scalar" block
-        above. `Follow` and `Glance` are NOT scaled and not silenced -- they are
-        a face being tracked and a deliberate social act from L3, not idle
-        motion, and neither was what Ryan was watching.
+        above.
+
+        **ASLEEP, EVERY POLICY STOPS, AND THE HEAD DRIFTS TO A CENTRED SLEEP
+        POSE.** Ryan, RYAN-DECISIONS 68, 2026-10-13, verbatim: "no, it should
+        drift into a sleep pose with head centered." That REVERSES the premise
+        the 2026-10-02 sentence here recorded (`Follow` and `Glance` "NOT
+        scaled and not silenced ... a face being tracked"): the carve-out let
+        the two face-passing policies fall through to the tracking branches, and
+        gx10-2 measured that asleep the policy in force is an UNTARGETED
+        `Follow(None)`, so the sleeping robot tracked whoever was in frame.
+        `resting` ALONE gates it now -- `if resting`, no isinstance tuple, so
+        the stop cannot be bypassed by a policy class added later. (The tuple
+        form would have had to list every member of `Policy`, which is a list
+        that goes stale silently; `if resting` is the predicate the rule is
+        actually written in, and it is the same one boolean the quiet doors and
+        the eyes use.)
         """
         self._expire(at)
         policy = self.policy
         depth, resting = self._rest()
-        if resting and isinstance(policy, (Explore, Away, Orient)):
+        if resting:
             return self._asleep(at)
+        if self._asleep_since is not None:
+            self._on_wake(at)
         factor = rest_factor(depth)
         if isinstance(policy, Explore):
             if self._checkin_until is not None:
@@ -775,8 +882,48 @@ class GazePolicyDriver:
             return self._step_and_push(at)
         return None
 
-    def _asleep(self, at: float) -> None:
-        """The stop half: push nothing, move nothing. Always None.
+    def _asleep(self, at: float) -> Frame | None:
+        """The stop half: DRIFT to the centred sleep pose, then move nothing.
+
+        **RYAN, RYAN-DECISIONS 68, 2026-10-13: "no, it should drift into a
+        sleep pose with head centered."** Until task 176 this method pushed
+        nothing and moved nothing from the first resting tick, which is why
+        widening the stop to `Follow` could not be the whole fix: the head would
+        have HELD at the last face target, and a stop that looks like a freeze
+        is what Ryan reported on 2026-10-13 (a 27.449 s frozen stare). So:
+
+          * `goal_yaw` is 0.0 and `goal_pitch` is `SLEEP_PITCH_DEG` -- "head
+            centered", in the convention this frame is read in (see the
+            constant; the five degrees are not ours to add);
+          * the slew runs at `SLEEP_SLEW_DEG_PER_S`, so the move takes up to
+            `SLEEP_DRIFT_S` and is NEVER a snap. The rate is passed explicitly
+            rather than left to `_step_and_push`'s default, because that default
+            is `SLEW_DEG_PER_S * factor` and `factor` is `1 - depth`, which is
+            ~0 at `resting` -- the drift would have a rate of zero and the head
+            would freeze exactly as before, silently;
+          * ONCE ARRIVED it is the old stop verbatim: push nothing, move
+            nothing, return None. The body's synthetic target then releases on
+            its own `SYNTH_TTL_MS` (400 ms) and the doze pose -- the sink, the
+            up-tilt, the antenna droop, the breathing fade -- is the body's,
+            which is where RYAN-DECISIONS 34 ("totally silent while sleeping")
+            put it. Nothing is pushed for the rest of the sleep.
+
+        **WHERE THE DRIFT STARTS FROM is decided once, on the resting EDGE, and
+        it is the 2026-10-06 teleport in reverse.** `self.yaw` is the synthetic
+        slew's idea of where the head is, and under `Follow`/`Glance` it is
+        stale: those policies return perception's frames untouched and never
+        touch it. Drifting from the stale value would push a first target the
+        whole distance from the real head position in one frame -- the body's
+        springs execute that at ~86 deg/s (`_adopted_face_yaw`), i.e. the snap
+        this method exists to avoid. So on the edge the drift adopts the face
+        bearing, under exactly `_adopted_face_yaw`'s condition (the policy being
+        slept was actually PASSING faces) AND only while the body was really
+        SENT one inside the last `PRESENT_S` (`_sent_a_face`, which is NOT
+        `_present` -- see its docstring): a bearing the head was never sent to is
+        a place the head is not. On every later
+        resting tick the adoption must NOT be redone -- a face arriving each
+        tick would reset the drift to the face for ever and it would never
+        converge, which is a behaviour indistinguishable from the fault.
 
         The clocks are levelled with `at` so the first tick after a wake has a
         small `dt` and draws a fresh goal, instead of resuming against a base
@@ -786,13 +933,82 @@ class GazePolicyDriver:
         """
         self.counts.asleep += 1
         self._checkin_until = None
+        self._next_goal_at = at
+        if self._asleep_since is None:
+            self._asleep_since = at
+            face_yaw = self._adopted_face_yaw(self.policy)
+            if face_yaw is not None and self._sent_a_face(at):
+                self.yaw = face_yaw
+                if self.last_face_pitch is not None:
+                    self.pitch = self.last_face_pitch
+            self._last_step_at = at
+            self._next_push_at = at
+        self.goal_yaw = 0.0
+        self.goal_pitch = SLEEP_PITCH_DEG
+        if (self.yaw, self.pitch) == (0.0, SLEEP_PITCH_DEG):
+            # Arrived (or never left): the stop, unchanged. `slew` returns the
+            # goal EXACTLY once it is within one step, so this equality is the
+            # same arrival test `_explore_step` already relies on and not a
+            # float tolerance invented here.
+            self._last_step_at = at
+            self._next_push_at = at
+            return None
+        return self._step_and_push(at, rate=SLEEP_SLEW_DEG_PER_S)
+
+    def _on_wake(self, at: float) -> None:
+        """`resting` has gone false: re-arm the head. Task 176, step 2.
+
+        **`_on_wake`, NOT `_wake`.** `wake()` is the `RestScalar`'s own method
+        and the head must never call it (`test_social_gaze_rest.py::test_the_
+        scaling_touches_no_constant_and_no_wake_path` asserts exactly that):
+        this is the head's REACTION to the scalar having woken, read off
+        `rest_read`, and the name says which side of that line it is on.
+
+        The clocks go to `at` -- `_asleep` levelled them every tick, so this is
+        belt and braces -- and `_next_goal_at` to `at`, so an `Explore` picks a
+        FRESH goal on the next tick rather than waiting out a period measured
+        from before the sleep. A `Follow` or `Glance` resumes by the only route
+        it has: `on_frame`'s resting gate opens and the next perception frame
+        passes verbatim, so the first thing that reaches the body after a wake
+        with a face in frame IS that face.
+
+        **`self.yaw` IS DELIBERATELY NOT MOVED TO `last_face_yaw` HERE**, which
+        is what the check-in resume does (`tick`'s `Explore` branch) and what
+        task 176's own brief asked for in those words. The check-in may do it
+        because during a check-in the head WAS on the face; after a drift it is at
+        CENTRE, and `self.yaw` is 0.0 because the drift put it there -- that is
+        the true reading. Assigning the face bearing would make the slew's idea
+        of the head jump to a place it is not, and the next pushed target would
+        be the whole distance in one frame: precisely the fault
+        `_adopted_face_yaw` was written to close on 2026-10-06, re-armed on the
+        wake path. A later `_enter` into `Explore` still adopts the face bearing
+        when the policy it leaves was a face-passing one, so nothing is lost.
+        """
+        self._asleep_since = None
         self._last_step_at = at
         self._next_push_at = at
         self._next_goal_at = at
-        return None
 
     def _present(self, at: float) -> bool:
         return self.last_face_at is not None and at - self.last_face_at <= PRESENT_S
+
+    def _sent_a_face(self, at: float) -> bool:
+        """Was the body sent a face inside the last `PRESENT_S`?
+
+        **NOT `_present`, AND THE DIFFERENCE IS A FAULT THIS CAUGHT.** `_present`
+        answers "a face was SEEN recently", which is true of every dropped frame
+        too, and the sleep drift's starting point needs "the head IS on the
+        face". A driver that was BORN resting -- a brain restart while the robot
+        sleeps, which `tests/rules/test_social_gaze_promotion.py`'s rig is --
+        renders `Follow` with faces arriving and drops every one of them, so
+        `_present` is true while the head has never been sent anywhere. Adopting
+        the face bearing there would have drifted the head FROM a place it is not
+        TO centre: a 22 deg snap away from centre followed by a slow return, the
+        exact shape this drift exists to remove, and measured on that test
+        before this predicate replaced `_present` here.
+        """
+        return (self.last_sent_face_at is not None
+                and at - self.last_sent_face_at <= PRESENT_S)
 
     def _explore_step(self, at: float, period: tuple[float, float], *,
                       exclude: float | None, factor: float = 1.0) -> Frame | None:
@@ -855,11 +1071,16 @@ class GazePolicyDriver:
                     self.counts.explore_goals += 1
         return self._step_and_push(at, factor=factor)
 
-    def _step_and_push(self, at: float, *, factor: float = 1.0) -> Frame | None:
+    def _step_and_push(self, at: float, *, factor: float = 1.0,
+                       rate: float | None = None) -> Frame | None:
         dt = 0.0 if self._last_step_at is None else at - self._last_step_at
         self._last_step_at = at
-        rate = (ORIENT_SLEW_DEG_PER_S if isinstance(self.policy, Orient)
-                else SLEW_DEG_PER_S * factor)
+        if rate is None:
+            # The two awake rates. `rate` is passed explicitly by exactly one
+            # caller, `_asleep`, whose drift must not be scaled by `1 - depth`
+            # (which is ~0 at `resting`): see that method.
+            rate = (ORIENT_SLEW_DEG_PER_S if isinstance(self.policy, Orient)
+                    else SLEW_DEG_PER_S * factor)
         self.yaw = slew(self.yaw, self.goal_yaw, dt, rate=rate)
         self.pitch = slew(self.pitch, self.goal_pitch, dt, rate=rate)
         # Swept at the bearing this yaw STANDS FOR at full reach, not at the
@@ -906,6 +1127,9 @@ __all__ = [
     "ID_KEY_PREFIX",
     "ORIENT_SLEW_DEG_PER_S",
     "POLICY_ENV",
+    "SLEEP_DRIFT_S",
+    "SLEEP_PITCH_DEG",
+    "SLEEP_SLEW_DEG_PER_S",
     "SLEW_DEG_PER_S",
     "SYNTH_PERIOD_S",
     "SYNTH_TTL_MS",
