@@ -541,7 +541,8 @@ A faculty joining this architecture:
 5. **Prefers gradients**; a hard door needs Ryan's word.
 6. **Consolidates through the nightly pool** with its own deadline and gap.
 7. **Ships behind an allowlist knob** with a way back, replacing old behaviour
-   rather than dual-pathing it, and names the cleanup that collapses the knob.
+   rather than dual-pathing it, names the cleanup that collapses the knob, and
+   lists the knob in 13.1 beside the system it gates.
 8. **Is tested the project's way**: fixtures built by calling the writer, the
    defect reproduced on the pre-fix code, the sequence and not the predicates,
    the whole tree before any publish.
@@ -549,6 +550,38 @@ A faculty joining this architecture:
 10. **Degrades to yesterday's behaviour** on any failure: a dead camera, a down
     engine or a stale row produces the pre-feature behaviour, never an error
     the person sees.
+
+### 13.1 The switches
+
+Every `BRAIN_MIND_*` and `BRAIN_SOCIAL_*` name the brain reads, beside the
+system it gates and the section that describes it. A switch exists so a faculty
+can be turned off cleanly if it misbehaves, never so the robot has modes; its
+live value is a box read (the child's environ, one name at a time) and belongs
+in a results file, never here. A name read by the code and absent from this
+table is a system nobody is maintaining, and the record check (brief 179) says
+so.
+
+| switch | gates | section |
+|---|---|---|
+| `BRAIN_MIND_LOOP` | the whole mind loop: the affect ticks, the residents, presence, the agenda, the reflective faculties | 4, 5 |
+| `BRAIN_SOCIAL_SCENE` | the social scene and its openings | 2.3 |
+| `BRAIN_SOCIAL_MOMENT` | openness, focus, the moment's gate; supersedes the old appraise and route jobs by name | 3.2, 3.5 |
+| `BRAIN_SOCIAL_ANSWER` | answering the person's bids (glance, perk) | 3.3 |
+| `BRAIN_SOCIAL_SPEECH` | words for a rung 4 or 5 and the proactive submitter; the agenda's collection rides it | 3.4, 3.6 |
+| `BRAIN_SOCIAL_INTERPRET` | scene interpretation (L4 job 2) | 3.6 |
+| `BRAIN_MIND_PRESENCE_WAKES` | perception's arrival and stranger-dwell events wake the turn system | 2.1, 10 |
+| `BRAIN_MIND_YIELD` | an ambient model call yields to his voice turn | 3.6 |
+| `BRAIN_MIND_APPRAISER_TIER`, `_PRIORITY`, `_TIMEOUT_S` | the model call of the superseded appraiser (the old S1); kept for the way back | 4.1 |
+| `BRAIN_MIND_PROPOSER_SESSION` | the hidden session the inner life's turn runs on | 4.1 |
+| `BRAIN_MIND_LOOM`, `BRAIN_MIND_REVERIE`, `BRAIN_MIND_REPLAY`, `BRAIN_MIND_PREOCCUPATION`, `BRAIN_MIND_PREOCCUPATION_RECHECK`, `BRAIN_MIND_BELIEF` | the five reflective faculties, and preoccupation's re-check pass | 4.3 |
+| `BRAIN_MIND_WRITEBACK`, `BRAIN_MIND_LOOM_WRITEBACK`, `BRAIN_MIND_REVERIE_WRITEBACK` | a VOICED realisation folds back as a moment; unvoiced ones never do | 4.3, 8 |
+| `BRAIN_MIND_PREDICT`, `_CONSUME`, `_LIKELY_NEXT`, `_OFFERS`, `_PRIORITY`, `_TIER` | the prediction faculty, whether its surprise is consumed, whether it offers agenda items, and its model call | 2.4 |
+| `BRAIN_MIND_INTENT`, `BRAIN_MIND_INTENT_TIER` | intention extraction from what he said, and its model tier | 6.3 |
+| `BRAIN_MIND_CURIOSITY_CREATE` | a note from the mind becomes a curiosity | 6.2 |
+| `BRAIN_MIND_CURIOSITY_DECAY` | curiosity's decay tick | 6.2 |
+| `BRAIN_MIND_TASTE_VERDICTS` | taste verdicts mined from the robot's own voiced replies | 5.3 |
+| `BRAIN_MIND_REST_BEATS` | soma and rest transition beats admitted to the self block | 5.4 |
+| `BRAIN_MIND_SCROBBLE` | the music scrobble that feeds taste and the daily digest | 5.3, 9 |
 
 ---
 
