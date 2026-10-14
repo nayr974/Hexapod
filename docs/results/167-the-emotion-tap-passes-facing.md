@@ -27,7 +27,9 @@ resumed tracking normally."*
 reported the opposite before checking any of them:
 
 1. **Ordering.** The head's excursion is at 23:40:04.711; the `body.emotion`
-   row is at 23:40:06.141, **1.430 s later** (gx10-1's rows).
+   row is at 23:40:06.141, **1.430 s later** — gx10-1's own arithmetic over
+   its own two stamps, which it re-ran itself when we started marking
+   provenance. The head was already moving before the emotion row existed.
 2. **Sign.** `happy`'s head pull is `StaticPull(CH_HEAD_PITCH, -0.55, 2.0,
    lifetime_s=3.0)` at `emotion_specs.py:296`, and the file spells its own
    convention at `:251`: **`-pitch = up`**. The comment above happy's block
@@ -37,7 +39,19 @@ reported the opposite before checking any of them:
    excursion had 25-55 deg of yaw in it.
 
 **The freeze is a different mechanism and is not ours to fix here.** gx10-1's
-measurement: the head motionless 23:40:12.420 -> 23:40:39.869, **27.449 s**.
+measurement, re-run by it directly and not by an agent: the head motionless
+23:40:12.420 -> 23:40:39.869, **27.449 s**, over a denominator of 40 `body.pose`
+rows in `[23:39:30, 23:41:00)`. **Two independent witnesses agree to the
+millisecond** — the row's own computed `held_s` and the difference of the two
+row stamps — so the figure does not rest on `held_s` being trustworthy.
+`pose_seq` advanced 249 over those 27.449 s, 9.071/s.
+
+**PROVENANCE IS MARKED THROUGHOUT THIS SECTION**, because the two boxes spent
+part of the night mistaking each other's relayed figures for independently run
+ones. Five tiers, gx10-1's scheme: *(measured here)*, *(agent-measured,
+verified at source)*, *(agent-measured, not independently run)*, *(from the
+other box's message)*, *(from the record)*. Everything in §0 is gx10-1's and
+the tier is named where it is not the first.
 The shell's face-lost machine accounts for it — `attention.py:59`
 `FACE_LOST_DELAY_S = 5.0`, `gaze.py:167` `CALM_HOLD_S = 30.0`, and `gaze.py:838`
 is literally `if elapsed_s >= FACE_LOST_DELAY_S + CALM_HOLD_S:` — a 35.0 s
@@ -176,8 +190,12 @@ later, which is why the construction is pinned at all.
 gx10-1 established why at the writer: `build_emotion` OMITS the key when
 `facing` is true (the `anchor_samples` pattern), and the body's `_read_facing`
 (`consumer.py:312-349`) is an allowlist that counts only an explicit `false`.
-So the live `facing_off = 0` over `applied = 326` is a **true zero answering a
-different question** — "did a composed act withhold the channels", not "did the
+So the live `facing_off = 0` over `applied = 326` — a zero gx10-1 read itself,
+over a denominator that is **agent-measured and not independently run**, and
+which counts the facing reads one-for-one **unless `queue_emotion` raises**
+(verified here: `consumer.py:303-308` has the read, the queue call and the
+increment with no `try`/`except` between `:290` and `:312`, so a raise would
+undercount) — is a **true zero answering a different question** — "did a composed act withhold the channels", not "did the
 reply path engage". Pinned here by
 `test_build_emotion_OMITS_THE_KEY_WHEN_IT_IS_TRUE` so the after-read is never
 taken against an instrument that cannot move.
@@ -215,7 +233,10 @@ is blind rather than evidence — `_write_row`'s key list has no slot for it.
   sentence the emotion does explain, and it is not a fault.
 * **The 9.636 s during which the head was held 25-55 deg UP before the lurch is
   unexplained**, by gx10-1's reading and by mine, and is left unexplained here
-  rather than given a plausible voice.
+  rather than given a plausible voice. It is now MEASURED rather than inferred
+  (gx10-1, directly): `id=1594012 23:40:04.711Z moving=1 was=0 held_s=9.636`,
+  so the head was motionless from roughly 23:39:55.075. A measured bound on an
+  unexplained thing is worth more than a plausible mechanism for it.
 * **`passed`/`policy_dropped` for that window are unrecoverable**:
   `gaze_relay.ReachWindow` publishes them to `/health` and to no row, and the
   window is hours old. Its own docstring cites the 2026-10-09 22-against-8,429
