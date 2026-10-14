@@ -894,6 +894,66 @@ first-chunk cost at 4 against 19 % at 8 (results 72).
     service-quality knob instead of a latency-on-his-turns knob. Before, raising
     it made the stall worse in direct proportion.
 
+17. **A ROBOT-INITIATED TURN SUBMITTED ON THE PERSON'S SESSION PAYS A COLD
+    PREFIX, AND IT IS 7.1x HIS OWN TURNS.** Measured 2026-10-14 over 89
+    `trigger='proactive'` bids since 2026-10-05 against his 191 voice turns in
+    the same hours (gx10-1, the only box with the store; queries in
+    `bench/169/step1-queries.sql`, results 169 section 1):
+
+    | arm | n | prompt | cached | uncached | cached_frac | ttft_ms mean | max |
+    |---|---|---|---|---|---|---|---|
+    | proactive | 89 | 19,657 | 13,127 | **6,529** | **0.6625** | **5,751.4** | 14,846 |
+    | his voice | 191 | 23,286 | 22,734 | 552 | 0.9744 | 812.0 | 3,817 |
+
+    **The bid's prompt is 3,629 tokens SMALLER and takes 7.1x longer**, because
+    it recomputes 6,529 tokens against his 552. The remark is deliberately put
+    on his own session so it carries his prefix (`social/l4.py`'s "ONE CALL,
+    ruled 2026-10-03" -- it is Tier A and not Tier B for exactly that reason),
+    and 13,127 cached of 19,657 says the two prompts part company about two
+    thirds of the way in, which at this engine's 3,184-token block is roughly
+    two blocks. **WHY they diverge there is NOT established** and this entry
+    does not guess: reading the two prompts side by side is the open item.
+
+    Symptom, and it is the one a person reports: Ryan, 2026-10-14, "when the
+    robot gets a social bid, it makes 'thinking noises' for a relatively long
+    period, like 10-15s". 17 of the 89 bids land in 10.12 to 14.85 s. The mean
+    of 5.748 s reads as "a bit slow" and hides that the distribution is two
+    populations -- 42 of 89 under 6 s and 17 above 10.
+
+    Check: `ttft_ms` and `cached_tokens` per run, GROUPED BY the admitting
+    trigger, never pooled. The trigger is on the ledger's `turn_admitted` row
+    (`runs` and `turns` have no trigger column), and `runs.gate='gates:not-voice'`
+    is NOT the selector -- `gates.py:1434` sets it for every non-voice trigger,
+    so it pools proactive with presence and web.
+
+    **Three candidates this ruled OUT, each by a column rather than by
+    argument**, which is the reason the entry is worth its length: Tier A busy
+    at the submit (1 of 89); the first clause's hold (releases on an `event`
+    325 of 325, 193 ms mean); and the D3 decision call (`latency_ms` non-null on
+    6 of 116 rows, the other 110 fallbacks with no call to time). And the
+    decisive general observation: **ack-to-delta equals `ttft_ms` to three
+    digits on BOTH arms** (5.748 s / 5,751.4 ms; 0.811 s / 810.7 ms), so there
+    is no brain-side hold in either population and the whole difference is
+    prefill.
+
+    Two instrument traps paid for here. **28 of the 89 never streamed, and all
+    28 are OUR OWN receipt outages** -- 0 SILENT, 0 ABORTED, 28
+    `TierUnavailable`, 27 of them on one day, 13 provably inside named receipt
+    windows and 15 clustering five-in-45-minutes like the engine stops they
+    were; "31 % of the robot's bids are lost" was written and withdrawn within
+    the hour, and it would have been a false finding about the robot. A
+    never-streamed count is split by `final_state` before it is read, because
+    silence-by-design and a lost bid point in opposite directions. And **45 of
+    the 89 carry no token counts at all** (52 of 191 on the voice arm), sitting
+    at the overall mean rather than in a tail, so a within-arm dose-response over
+    the remainder is non-monotonic and is NOT claimed: the between-arm
+    comparison is the finding, and the banded slope is "consistent at the high
+    end, non-monotonic in the middle, half the arm unmeasured".
+
+    Second-order, and the reason this is a latency invariant and not only a
+    sound bug: a 10 s wait on a bid that then stays silent is also a 10 s hold
+    on the engine's priority queue while Ryan may be about to speak.
+
 ## Migration checklist for a new model or engine
 
 Written for the Qwen4.0-Next-Flash migration Ryan expects and for any

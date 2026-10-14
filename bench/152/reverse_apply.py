@@ -183,6 +183,29 @@ ARMS: dict[str, dict[str, object]] = {
         "symptom": ("the fix exists and nothing wires it -- 164's own fault "
                     "one task later, which is why the construction is pinned"),
     },
+    #: ---------------------------------------------------------- task 169
+    "social_filler": {
+        "path": "brain/src/brain/body/sfx.py",
+        #: The two-line call, anchored on the `if` and its body together so the
+        #: anchor is unique: `_suppress_social` is named twice in the file (its
+        #: definition and this call) and `_is_social_bid` three times, so a
+        #: one-line anchor on either would be the four-identical-sites shape
+        #: task 134 paid for. Asserted unique by the harness before the write.
+        "old": """            if run_id and _is_social_bid(frame):
+                self._suppress_social(session_id, run_id)""",
+        "new": """            # REVERSE-APPLIED: pre-169, the bid beeps while it thinks""",
+        "tests": [
+            "tests/rules/test_social_bid_is_silent.py::test_A_SOCIAL_BID_MAKES_NO_THINKING_NOISE",
+            "tests/rules/test_social_bid_is_silent.py::test_A_BID_THAT_STAYS_SILENT_MAKES_NO_SOUND_AT_ALL",
+            "tests/rules/test_social_bid_is_silent.py::test_THE_SUPPRESSION_IS_NOT_COUNTED_AS_A_CANCEL_BEFORE_SOUND",
+        ],
+        "symptom": ("the robot loops the `ambient` bank for the whole wait on "
+                    "its own social bid -- measured at a 5.75 s mean and a "
+                    "14.85 s worst over 89 bids, so 4.75 s of beeping on "
+                    "average and 13.85 s at worst, which is Ryan's '10-15s' "
+                    "exactly; and on a bid that then stays silent it is a long "
+                    "noise followed by nothing at all"),
+    },
     #: ---------------------------------------------------------- task 152
     "heartbeat": {
         "path": "perception/src/perception/gaze.py",

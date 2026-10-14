@@ -391,6 +391,13 @@ class SfxTap:
         #: reading below can say which rule each utterance took.
         self.ack_at_ack = 0
         self.ack_at_first_word = 0
+        #: TASK 169, RYAN 2026-10-14: filler timers DISARMED because the turn
+        #: was the robot's own social bid. **Its own counter and not
+        #: `cancelled_before_sound`**, which means "the reply beat the delay"
+        #: -- a good outcome of the wait. This means "there was no wait to
+        #: fill", a different silence, and folding them would make one name
+        #: carry two meanings (the counter-whose-meaning-changes rule).
+        self.social_silent = 0
         #: Runs acked that reached a terminal with no reply delta, and so made
         #: NO SOUND. **The number that says the promise rule is working**: a
         #: refused remark, a SILENT run, an engine error. Before task 143 item 5
@@ -440,6 +447,10 @@ class SfxTap:
             "ack_at_ack": self.ack_at_ack,
             "ack_at_first_word": self.ack_at_first_word,
             "ack_dropped_unspoken": self.ack_dropped_unspoken,
+            #: TASK 169. Read against `utterances`: a social bid that was
+            #: admitted and made no thinking noise. A zero here with social
+            #: runs in the window means the suppression is not reaching them.
+            "social_silent": self.social_silent,
             "speaking": self.speaking,
             #: The record's own health. `rows` below the frames sent, or
             #: `row_errors` off zero, means the ledger is not the instrument
@@ -525,6 +536,38 @@ class SfxTap:
             # chirp lands at the instant it always did -- the next frame, not
             # the next second. Ryan asked for the acknowledgement chirp
             # (2026-09-15) and nothing about his turns changes.
+            # **TASK 169: NO THINKING NOISES ON THE ROBOT'S OWN SOCIAL BID**
+            # (Ryan, 2026-10-14: "I'd rather the robot not make the thinking
+            # beeps on a internal social bid"). A ruling, held whatever the
+            # latency turns out to be.
+            #
+            # WHY HERE AND NOT AT THE ACK, which is where `_arm` runs. The ack
+            # frame carries `run_id` and NOTHING ELSE that classifies the turn
+            # (`frames.user_message_ack`); this frame is the only one that
+            # carries `trigger` (contract 4.2), and the engine emits it
+            # SYNCHRONOUSLY on this same broadcast immediately after the ack
+            # (`turn/engine.py:2415-2434`), so the armed window is zero-length
+            # in production -- no loop iteration separates them and
+            # `THINKING_DELAY_S` is 1.0 s. That ordering is load-bearing, so it
+            # is PINNED by a test that drives the real engine rather than
+            # planted frames, and the `if run.turn.text:` guard the frame sits
+            # behind is pinned too (`remark_turn`'s text is the DIRECTIVE, so
+            # it is non-empty by construction -- a future change that empties
+            # it would silently restore the beeps).
+            #
+            # `_arm` STAYS at the ack: its cancel-and-replace stops a previous
+            # turn's loop, and moving it would make a stale filler outlive the
+            # run it was filling for.
+            #
+            # THE COMPARISON IS THE ONE TRIGGER, NEVER `person_triggers()`.
+            # That set is voice+web, so its complement is every robot-initiated
+            # turn -- the presence greeting, the name-ask, the inner voice and
+            # its two delivery kinds. Ryan ruled on the SOCIAL BID; suppressing
+            # the filler for an arrival greeting would be a behaviour change
+            # nobody asked for, and the widened list is exactly the
+            # `_turn_source` shape this repo has paid for twice.
+            if run_id and _is_social_bid(frame):
+                self._suppress_social(session_id, run_id)
             if run_id and self._promised.get(session_id) == run_id and _person_spoke(
                     frame):
                 self._promised.pop(session_id, None)
@@ -706,6 +749,33 @@ class SfxTap:
         self.filler_sent += 1
         self._send(session_id, THINKING_BANK, run_id=run_id)
 
+    def _suppress_social(self, session_id: str, run_id: str) -> None:
+        """TASK 169. Drop this run's filler wait without counting it as a
+        cancel-before-sound.
+
+        Shaped like `_end` deliberately, including the different-run guard: the
+        brain can be streaming a previous run while this one is being waited
+        for, and dropping the wrong wait is a filler that plays under the reply
+        it was meant to precede. It does NOT touch `self._promised`, because the
+        CHIRP is a separate decision with its own rule (task 143 item 5 puts a
+        robot-initiated turn's chirp at its first word, and a bid that stays
+        silent reaches a terminal unspoken and is counted there).
+
+        `_stop_if_playing` is called for completeness rather than because it can
+        fire today: the trigger-carrying frame arrives in the same synchronous
+        broadcast as the ack, so nothing has had 1.0 s to start playing. If that
+        ordering ever changes, this stops the loop instead of leaving it on.
+        """
+        wait = self._waits.get(session_id)
+        if wait is None:
+            return
+        if run_id and wait.run_id != run_id:
+            return
+        self._waits.pop(session_id, None)
+        self._disarm(wait)
+        self._stop_if_playing(session_id, wait)
+        self.social_silent += 1
+
     def _end(self, session_id: str, run_id: str) -> None:
         wait = self._waits.get(session_id)
         if wait is None:
@@ -865,6 +935,40 @@ def person_triggers() -> frozenset[str]:
 
     top = PRIORITY["voice"]
     return frozenset(name for name, level in PRIORITY.items() if level == top)
+
+
+def _is_social_bid(frame: Frame) -> bool:
+    """Is this `user_message` frame the robot's own social bid? (TASK 169.)
+
+    ONE TRIGGER, read from the one place it is spelled. `social/submit.py`
+    imports `SOCIAL_TRIGGER` from `turn/states.py` for exactly this reason
+    ("so there is ONE spelling and the engine does not import this package"),
+    and this is a third reader of that same constant rather than the literal
+    `"proactive"` typed a fourth time.
+
+    NOT the complement of `person_triggers()`. That would take in `presence`,
+    `ritual`, `inner_voice`, `iv_proposal` and `iv_proposal_deliver` -- five
+    other robot-initiated kinds Ryan said nothing about -- and a sixth added to
+    the admission table would join by arithmetic, which is the right behaviour
+    for the chirp's question ("did a person produce this turn") and the wrong
+    one for this ruling ("is this the social bid").
+
+    Never raises, and an unreadable frame reads as NOT a social bid, which
+    leaves the filler armed. That is the fail-OPEN direction and it is chosen
+    with its eyes open: the alternative silences the filler on every turn whose
+    frame cannot be parsed, including Ryan's, and a sound he has lived with
+    since 2026-09-15 is not removed by a parse failure. The frame is a dict
+    built by `frames.user_message` in the same process, so the except is for
+    the broadcast's safety and not for a shape anybody expects.
+
+    The import is deferred for `person_triggers`' reason: `brain.turn` pulls in
+    the run engine, which is this module's peer and not its dependency.
+    """
+    try:
+        from ..turn.states import SOCIAL_TRIGGER
+        return str(frame.get("trigger") or "") == SOCIAL_TRIGGER
+    except Exception:  # noqa: BLE001 - never break the broadcast
+        return False
 
 
 def _person_spoke(frame: Frame) -> bool:
