@@ -159,6 +159,19 @@ __all__ = [
     "BODY_SPEAKER_EVENT",
     "BODY_SPEAKER_PLAYED_S",
     "BODY_SPEAKER_SAMPLES_OUT",
+    "BODY_GAZE_DROP_EVENT",
+    "GAZE_DROP_BLIND_POLLS",
+    "GAZE_DROP_DROPPING",
+    "GAZE_DROP_FOR_S",
+    "GAZE_DROP_FRAME_WHO",
+    "GAZE_DROP_OFFERED",
+    "GAZE_DROP_PASSED",
+    "GAZE_DROP_POLICY",
+    "GAZE_DROP_POLICY_WHO",
+    "GAZE_DROP_POLLS",
+    "GAZE_DROP_REFUSED",
+    "GAZE_DROP_TRANSITIONS",
+    "GAZE_DROP_WRITES",
     "SFX_SUPPRESSED",
     "SFX_SUPPRESSED_CLOBBERED",
     "SFX_SUPPRESSED_SPEAKING",
@@ -1986,12 +1999,69 @@ BODY_SPEAKER_PLAYED_S = "played_s"
 #: `cleared_samples`, a discard counter, and the count that measures playback
 #: was not on the row at all. Declared, not read by anything today.
 BODY_SPEAKER_SAMPLES_OUT = "samples_out"
+#: TASK 168 ITEM 2, 2026-10-14. ONE ROW PER CHANGE OF THE GAZE RELAY'S DROP
+#: STATE: frames being offered to the policy and every one refused, then not.
+#:
+#: **WHY IT EXISTS: THE PAIR REACHED NO ROW AT ALL.** `gaze_relay.ReachWindow`
+#: has carried `passed` / `policy_dropped` since task 149 item 3 and published
+#: them to `/health` ONLY. The all-time ledger census for any event matching
+#: `%gaze%` or `%relay%` returns exactly one event, `social.gaze_policy`, and
+#: nothing carrying `passed` or `policy_dropped` (gx10-1, 2026-10-14). So for
+#: the 27.449 s freeze of 2026-10-13T23:40Z the pair was unrecoverable 70
+#: minutes later and the whole chain had to be reconstructed by inference --
+#: from an instrument whose own docstring cites the 2026-10-09 reading
+#: (`passed` 22 against `dropped` 8,429) as the reason it was built.
+#:
+#: **ON CHANGE, NEVER PER TICK.** The relay polls at about 8 Hz; a row a poll
+#: is 691,200 rows a day and the camera watcher's change-of-reason rule already
+#: settles this. On change, a 36-second drop is TWO rows and a census can find
+#: the next one in one query.
+#:
+#: **A POLL THAT OFFERED THE POLICY NOTHING IS NOT A STATE.** `offered` is
+#: `passed + policy_dropped` over the span, and a span with `offered == 0` is an
+#: idle feed, which says nothing about whether frames would have been refused;
+#: those polls are COUNTED (`blind_polls`) and change no state, because a zero
+#: refusal count against zero offers is the free zero this repo keeps paying
+#: for.
+BODY_GAZE_DROP_EVENT = "body.gaze_drop"
+#: The row's own fields. **BOTH WHOS, ALWAYS PRESENT, NULL WHEN THERE IS NONE.**
+#: `social.gaze_policy`'s `who` is added only when non-None
+#: (`gaze_policy.py:307-322`) and so is present on 1,372 of 12,861 rows on
+#: this box on 2026-10-14, 10.7 percent -- brief 168's 1,332 of 12,749 is the
+#: same rate a few hours earlier, so the RATE is the figure and the count
+#: carries its date. An absent key reads to a `.get()` as "no target" rather
+#: than "Explore", which is the conditional-key fault this project has recorded
+#: twice. `policy_who` is the key the policy HOLDS and `frame_who` the key the
+#: last face frame CARRIED, both in roster-key space (`gaze_policy.frame_who`),
+#: because the whole fault is that those two were different strings for one man.
+#: NO BEARING AND NO POSE goes on the row, `describe()`'s rule: `room_now`
+#: already carries where people are.
+GAZE_DROP_DROPPING = "dropping"
+GAZE_DROP_POLICY = "policy"
+GAZE_DROP_POLICY_WHO = "policy_who"
+GAZE_DROP_FRAME_WHO = "frame_who"
+GAZE_DROP_OFFERED = "offered"
+GAZE_DROP_PASSED = "passed"
+GAZE_DROP_REFUSED = "policy_dropped"
+GAZE_DROP_FOR_S = "for_s"
+GAZE_DROP_POLLS = "polls"
+GAZE_DROP_BLIND_POLLS = "blind_polls"
+GAZE_DROP_TRANSITIONS = "transitions"
+#: The keys a `BODY_GAZE_DROP_EVENT` row may carry, for the round-trip test.
+#: EQUALITY, not containment, so a writer that drops one fails here too.
+GAZE_DROP_WRITES: frozenset[str] = frozenset({
+    EVENT, GAZE_DROP_DROPPING, GAZE_DROP_POLICY, GAZE_DROP_POLICY_WHO,
+    GAZE_DROP_FRAME_WHO, GAZE_DROP_OFFERED, GAZE_DROP_PASSED,
+    GAZE_DROP_REFUSED, GAZE_DROP_FOR_S, GAZE_DROP_POLLS,
+    GAZE_DROP_BLIND_POLLS, GAZE_DROP_TRANSITIONS,
+})
 
 BODY_EVENTS: frozenset[str] = frozenset({
     BODY_POSE_EVENT, BODY_TOUCH_EVENT, BODY_IMU_EVENT, BODY_GESTURE_EVENT,
     BODY_EMOTION_EVENT, BODY_REST_EVENT, BODY_SFX_EVENT, BODY_SPEAKER_EVENT,
     BODY_SFX_SUPPRESSED_EVENT, BODY_DOA_EVENT,
     CAMERA_HEAL_DECIDED_EVENT, CAMERA_HEAL_OUTCOME_EVENT,
+    BODY_GAZE_DROP_EVENT,
 })
 
 # =====================================================================

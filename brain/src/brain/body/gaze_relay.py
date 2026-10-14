@@ -182,6 +182,7 @@ import time
 from dataclasses import asdict, dataclass
 from typing import Any, ClassVar
 
+from .. import row_keys
 from . import v2
 from .gaze_policy import FOLLOW_ANY, GazePolicyDriver, Policy
 from .server import DEFAULT_SESSION_ID
@@ -399,6 +400,20 @@ CONDITION_DWELL_S = MAX_HORIZON_MS / 1000.0
 #: was what "working" looked like from outside for days, because the policy's
 #: name was published and the pair was not.
 REACH_WINDOW_S = 10.0
+
+#: TASK 168 ITEM 2: the `ledger.source` and the `writer` a `body.gaze_drop` row
+#: wears, named here rather than at the call site so the writer and the test
+#: that finds the row by census share them as one constant.
+#:
+#: `gateway` for `row_keys.BODY_POSE_EVENT`'s reason, restated because it is the
+#: kind of thing that gets guessed: `ledger.source` is CHECK-constrained and a
+#: new value is a rebuild of the table and its FTS index, `gateway` is already
+#: "this side of the process talking about itself", and
+#: `context/recall.py:LEDGER_SOURCES` excludes it so none of it is ever put in
+#: front of the model as a memory. The `body.` event prefix is the key a later
+#: migration would relabel on.
+LEDGER_SOURCE = "gateway"
+WRITER = "brain.body.gaze_relay"
 
 #: What the pair ADDS UP TO, in words, so that the reading is on the surface
 #: and not in a reader's head. Five values, and the same two-sided assertion
@@ -828,6 +843,168 @@ class ReachWindow:
                 "closed": self.closed}
 
 
+class DropWatch:
+    """TASK 168 ITEM 2: the drop state, and ONE ROW PER CHANGE OF IT.
+
+    **THE FAULT THIS CLOSES IS AN INSTRUMENT'S, NOT THE ROBOT'S.** `ReachWindow`
+    above carries `passed` against `policy_dropped` and publishes them to
+    `/health` and TO NO ROW. On 2026-10-13T23:40Z the policy held
+    `Follow('anon:4d3e23')` while every face frame carried `id:Ryan`, so every
+    frame was refused for 36.401 s and the head was motionless for 27.449 s; the
+    all-time ledger census for any event matching `%gaze%` or `%relay%` returns
+    exactly one event (`social.gaze_policy`) and nothing carrying either
+    counter, so seventy minutes later the pair was gone and the whole chain had
+    to be reconstructed by inference. `ReachWindow`'s own docstring cites the
+    2026-10-09 reading, `passed` 22 against `dropped` 8,429, as the reason it
+    exists -- an instrument built from that lesson that still could not answer
+    the same question an hour later.
+
+    **ON CHANGE, NOT PER TICK, which is the camera watcher's change-of-reason
+    rule.** At the relay's ~8 Hz a per-tick row is 691,200 rows a day; on change
+    a 36-second drop is exactly two rows, which is what makes it findable.
+
+    **THE STATE HAS THREE READINGS AND ONLY TWO OF THEM ARE A STATE.** `offered`
+    is `passed + policy_dropped` over the span, the frames the policy was
+    actually asked about:
+
+        offered == 0                    BLIND. The feed offered nothing, so
+                                        nothing is known about whether a frame
+                                        would have been refused. Counted
+                                        (`blind_polls`) and changes no state --
+                                        a zero refusal count against zero
+                                        offers is this project's free zero.
+        offered > 0, passed == 0        DROPPING. Everything on offer refused.
+        offered > 0, passed > 0         NOT DROPPING. Something got through.
+
+    A poll with a mixed verdict (two people in frame, one of them the policy's)
+    reads NOT DROPPING, because the head is being driven: the question the row
+    answers is "is anything reaching the body", not "was every frame accepted".
+
+    **THE SPAN A ROW DESCRIBES IS `[the previous change, this one]`, INCLUSIVE
+    OF THE POLL THAT FLIPPED IT**, and that is said here because it is exactly
+    the kind of thing a reader guesses. So the row ENDING a drop carries the
+    drop's own refusals and the handful of frames that ended it:
+    `dropping: false, for_s: 36.4, offered: 291, passed: 1, policy_dropped: 290`
+    is one row that says "the 36 seconds are over and here is what they cost".
+    The alternative -- deltas excluding the flipping poll -- would make the pair
+    of rows arithmetically tidier and would hide the edge, and the edge is the
+    one frame that proves the feed was alive.
+
+    The row carries BOTH WHOS and both are always present, null when there is
+    none: see `row_keys.GAZE_DROP_WRITES` for why a conditional key would
+    collapse Explore and "no target" into one blank. `snapshot()` carries NO
+    PERSON KEY, for `ConversationHold.snapshot`'s reason -- `/health` is
+    embedded whole in `GET /api/health` and printed in the console's Raw card.
+    """
+
+    #: The two counters a drop state is read from. `ReachWindow.FIELDS`'s own
+    #: convention: named as data so the delta, the row and the test walk one
+    #: list rather than three spellings of it.
+    FIELDS = ("passed", "policy_dropped")
+
+    def __init__(self) -> None:
+        #: None until the first poll that offered the policy a frame. NOT
+        #: False: "no frame has ever been offered" and "frames are getting
+        #: through" are different facts and a boolean cannot hold both.
+        self.dropping: bool | None = None
+        self.since: float | None = None
+        self.transitions = 0
+        self.polls = 0
+        self.blind_polls = 0
+        self.rows = 0
+        self.errors = 0
+        self.resets = 0
+        self.last_error: str | None = None
+        #: ZERO, NOT EMPTY, and the difference is one poll's worth of evidence.
+        #: A watcher that adopted its baseline from the FIRST poll would swallow
+        #: that poll's frames, and the first poll after a brain start is
+        #: exactly the one that says whether the policy this process booted with
+        #: is passing anything. The driver's counters start at zero with it.
+        self._base: dict[str, int] = dict.fromkeys(self.FIELDS, 0)
+
+    def tick(self, at: float, counts: dict[str, int], *, policy_kind: str,
+             policy_who: str | None, frame_who: str | None,
+             ) -> dict[str, Any] | None:
+        """One poll. The row to write when the state CHANGED, else None.
+
+        Pure except for its own bookkeeping: the caller owns the sink, so a
+        store that cannot take the row costs this watcher nothing and the next
+        change is still detected.
+        """
+        taken = {f: int(counts.get(f, 0)) for f in self.FIELDS}
+        if self.since is None:
+            self.since = float(at)
+        passed = taken["passed"] - self._base["passed"]
+        refused = taken["policy_dropped"] - self._base["policy_dropped"]
+        if passed < 0 or refused < 0:
+            #: A COUNTER THAT RESET IS THE TELL. `GazeRelay.policy` can be
+            #: replaced wholesale (every test that installs a policy does it,
+            #: and nothing stops a future caller), which starts a fresh
+            #: `DriverCounts` at zero and would otherwise make every delta here
+            #: negative for the rest of the process -- `offered` permanently
+            #: below zero, read as a blind feed, the instrument silently dead.
+            #: Re-baseline and count it, so the discontinuity is a number
+            #: somebody can read rather than a silence.
+            self.resets += 1
+            self._base = taken
+            self.since = float(at)
+            return None
+        offered = passed + refused
+        if offered <= 0:
+            self.blind_polls += 1
+            return None
+        self.polls += 1
+        dropping = passed == 0
+        if dropping == self.dropping:
+            return None
+        row = {
+            row_keys.EVENT: row_keys.BODY_GAZE_DROP_EVENT,
+            row_keys.GAZE_DROP_DROPPING: bool(dropping),
+            row_keys.GAZE_DROP_POLICY: str(policy_kind),
+            #: Explicit `None`, never an absent key. See GAZE_DROP_WRITES.
+            row_keys.GAZE_DROP_POLICY_WHO: (
+                policy_who if isinstance(policy_who, str) and policy_who else None),
+            row_keys.GAZE_DROP_FRAME_WHO: (
+                frame_who if isinstance(frame_who, str) and frame_who else None),
+            row_keys.GAZE_DROP_OFFERED: offered,
+            row_keys.GAZE_DROP_PASSED: passed,
+            row_keys.GAZE_DROP_REFUSED: refused,
+            #: HOW LONG THE STATE THIS ROW ENDS HAD STOOD, so the pair of rows
+            #: that bound a drop gives its duration without a join.
+            row_keys.GAZE_DROP_FOR_S: round(max(0.0, float(at) - float(
+                self.since if self.since is not None else at)), 3),
+            row_keys.GAZE_DROP_POLLS: self.polls,
+            row_keys.GAZE_DROP_BLIND_POLLS: self.blind_polls,
+            row_keys.GAZE_DROP_TRANSITIONS: self.transitions + 1,
+        }
+        self.dropping = dropping
+        self.transitions += 1
+        self.since = float(at)
+        self.polls = 0
+        self.blind_polls = 0
+        self._base = taken
+        return row
+
+    def snapshot(self, at: float) -> dict[str, Any]:
+        """`/health`'s `body.gaze_relay.dropping`. **NO PERSON KEY.**
+
+        `dropping` is null until a frame has been offered, which is not the same
+        as False and must not read as it.
+        """
+        return {
+            "dropping": self.dropping,
+            "for_s": (None if self.since is None
+                      else round(max(0.0, float(at) - self.since), 3)),
+            "transitions": self.transitions,
+            "polls": self.polls,
+            "blind_polls": self.blind_polls,
+            "rows": self.rows,
+            "errors": self.errors,
+            "resets": self.resets,
+            "last_error": self.last_error,
+        }
+
+
 class DocumentError(Exception):
     """A document that will not be relayed, and the one word for why.
 
@@ -1067,8 +1244,16 @@ class GazeRelay:
         max_frames_per_poll: int = MAX_FRAMES_PER_POLL,
         clock: Any = time.time,
         policy: GazePolicyDriver | None = None,
+        ledger: Any = None,
     ) -> None:
         self.hub = hub
+        #: TASK 168 ITEM 2: where a `body.gaze_drop` row goes, or None for "the
+        #: relay keeps its counters and writes nothing". `brain/app.py` passes
+        #: the one-line `store.append` closure, which is
+        #: `camera_heal_ledger`'s shape and its reason: the relay must not learn
+        #: the store, and a brain built without one (every test that is not
+        #: about the row) behaves exactly as it did before this existed.
+        self.ledger = ledger
         self.session_id = session_id
         self.path = pathlib.Path(path) if path is not None else gaze_path_from_env()
         #: WHERE THE PATH CAME FROM, on `/health`. It is what separates the two
@@ -1132,6 +1317,10 @@ class GazeRelay:
         #: over a bounded window with its denominator.
         self.feed = FeedCondition()
         self.reach = ReachWindow()
+        #: TASK 168 ITEM 2: the same pair as `reach`, made DURABLE at its state
+        #: changes. `reach` answers "what is it doing now" and dies with the
+        #: process; this answers "what was it doing at 23:40Z last night".
+        self.drop = DropWatch()
 
     # ---- the document ------------------------------------------------
 
@@ -1222,7 +1411,46 @@ class GazeRelay:
         # `snapshot`. A window that rolled when a reader looked at it would be
         # a window whose length depended on how often `/health` was curled.
         self.reach.tick(at, self._reach_counts())
+        # TASK 168 ITEM 2: and the same pair, on CHANGE, into a row. After the
+        # document AND after the policy's own tick, so the counters this reads
+        # are the ones this poll finished with.
+        self._drop_watch(at)
         return pushed
+
+    def _drop_watch(self, at: float) -> None:
+        """One poll of the drop state, and its row if the state changed.
+
+        **NEVER RAISES INTO THE POLL**, for `_log_once`'s reason and the camera
+        heal watcher's: an instrument that could stop the relay would be a
+        worse fault than the one it records. A write that fails is counted on
+        `drop.errors` and named on `drop.last_error`, where a census can read
+        it, rather than disappearing below ERROR -- the fail-open class's own
+        rule.
+        """
+        try:
+            policy = self.policy.policy
+            who = getattr(policy, "who", None)
+            row = self.drop.tick(
+                at, self._reach_counts(),
+                policy_kind=str(getattr(policy, "kind", "") or ""),
+                policy_who=who if isinstance(who, str) else None,
+                frame_who=self.policy.last_face_who)
+        except Exception as exc:  # noqa: BLE001 - an instrument never stops the relay
+            self.drop.errors += 1
+            self.drop.last_error = f"watch: {type(exc).__name__}: {exc}"
+            self._log_once("drop:watch", logging.ERROR,
+                           "gaze relay: the drop watch raised; the poll goes on")
+            return
+        if row is None or self.ledger is None:
+            return
+        try:
+            self.ledger(dict(row))
+            self.drop.rows += 1
+        except Exception as exc:  # noqa: BLE001 - a row never stops the relay
+            self.drop.errors += 1
+            self.drop.last_error = f"row: {type(exc).__name__}: {exc}"
+            self._log_once("drop:row", logging.ERROR,
+                           "gaze relay: a drop-state row could not be written")
 
     def set_policy(self, policy: Policy, *, now: float | None = None) -> bool:
         """Put a gaze policy in force (L3's one lever on the head). Never raises.
@@ -1766,6 +1994,11 @@ class GazeRelay:
                     None if self.last_face_delivered_at is None
                     else round(max(0.0, at - self.last_face_delivered_at), 3)),
                 "pair": self.reach.snapshot(at, self._reach_counts()),
+                #: TASK 168 ITEM 2: the drop STATE beside the window, so a
+                #: reader of `/health` can see what the rows will say. NO
+                #: PERSON KEY -- `hold`'s reason below. `dropping: null` is
+                #: "no frame has been offered yet" and is not False.
+                "dropping": self.drop.snapshot(at),
             },
             "policy": self.policy.snapshot(at=at),
             #: TASK 146 ITEM 1. `hold.snapshot` carries NO PERSON KEY -- the
@@ -1781,6 +2014,7 @@ class GazeRelay:
 __all__ = [
     "CONDITION_DWELL_S",
     "DEFAULT_TARGET_TTL_MS",
+    "LEDGER_SOURCE",
     "DOCUMENT_FIELDS",
     "ENABLED_ENV",
     "FEED_CONDITIONS",
@@ -1820,10 +2054,12 @@ __all__ = [
     "TS_PATTERN",
     "ConversationHold",
     "DocumentError",
+    "DropWatch",
     "FeedCondition",
     "GazeRelay",
     "ReachWindow",
     "RelayCounters",
+    "WRITER",
     "check_gaze_frame",
     "commanding",
     "default_gaze_path",

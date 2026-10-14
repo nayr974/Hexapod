@@ -45,7 +45,7 @@ from body.motion.gaze import TARGET_GAIN, GazeConsumer
 from body.motion.headframe import from_channels
 from brain.app import Brain, Config
 from brain.body import v2
-from brain.body.gaze_policy import Explore, Follow, GazePolicyDriver
+from brain.body.gaze_policy import Explore, Follow, GazePolicyDriver, frame_who
 from brain.body.gaze_relay import (
     CONDITION_DWELL_S,
     DEFAULT_TARGET_TTL_MS,
@@ -86,7 +86,10 @@ from brain.body.gaze_relay import (
     default_gaze_path,
     target_ttl_ms,
 )
+from brain.body.gaze_relay import LEDGER_SOURCE as GAZE_DROP_LEDGER_SOURCE
+from brain.body.gaze_relay import WRITER as GAZE_DROP_WRITER
 from brain.body.hub import Hub
+from brain.row_keys import BODY_GAZE_DROP_EVENT, GAZE_DROP_WRITES
 from perception.body_pose import PoseReader
 from perception.detect_faces import Detection, Pose
 from perception.faces_stage import Face, FrameFaces
@@ -96,6 +99,7 @@ from perception.people import PersonsStage
 from perception.pixel_scale import DECODED_H, DECODED_W
 
 from body import frames as bframes
+from brain import row_keys as bk
 from perception import gaze as pgaze
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
@@ -1667,3 +1671,344 @@ def test_the_document_survives_a_deletion_with_no_face_for_a_full_horizon(tmp_pa
         rig.relay.counters.polls - rig.relay.counters.absent
     assert rig.stage.heartbeats >= 30
     assert rig.relay.feed.condition == FEED_IDLE
+
+
+# ---- task 168 item 2: the counter pair reaches a ROW ------------------------
+#
+# RYAN, 2026-10-13 23:40Z: the robot greeted him, then "wildly looked down and
+# right and stopped tracking my face for about 15 seconds (even though the
+# console showed it detected, it did not center it to my track) and stayed
+# frozen in place with only its antenna moving". The head was motionless for
+# 27.449 s. The policy held `Follow('anon:4d3e23')` while every face frame
+# carried `id:Ryan`, so `passed` sat at 0 and `policy_dropped` climbed for
+# 36.401 s -- and SEVENTY MINUTES LATER THAT PAIR WAS GONE. `ReachWindow`
+# publishes it to `/health` and to no row; the all-time ledger census for any
+# event matching `%gaze%` or `%relay%` returns exactly one event,
+# `social.gaze_policy`, and nothing carrying `passed` or `policy_dropped`.
+#
+# So the whole chain was reconstructed by inference -- from an instrument whose
+# own docstring cites the 2026-10-09 reading (`passed` 22 against `dropped`
+# 8,429) as the reason it was built. `DropWatch` is that pair made DURABLE at
+# its state changes, which is the camera watcher's change-of-reason rule.
+
+
+def _named_target(ts: str = "2026-09-14T11:00:00.000Z") -> dict:
+    """A face frame perception NAMED, so `frame_who` answers a roster key.
+
+    Built from the relay's own frame builder rather than typed, and the label
+    is on the frame and not inside `target` -- the 2026-10-09 correction, where
+    an instrument read `frame['target']` while the identity sits one level up.
+    """
+    frame = target_frame(ts=ts)
+    frame["label"] = "Ryan"
+    assert frame_who(frame) == "id:Ryan", frame
+    return frame
+
+
+def _drop_rig(tmp_path, policy, *, now):
+    """A relay with a drop sink, and the list the sink appends to."""
+    path = tmp_path / "gaze.json"
+    hub, client = _hub_with_robot()
+    written: list[dict] = []
+    relay = GazeRelay(hub, session_id=SESSION, path=path, clock=lambda: now[0],
+                      policy=GazePolicyDriver(policy, at=now[0]),
+                      ledger=written.append)
+    return relay, client, path, written
+
+
+def _feed(relay, path, now, frame, *, polls: int, client=None, dt: float = 0.2):
+    """`polls` polls, one fresh document each, at the relay's own clock."""
+    for i in range(polls):
+        now[0] += dt
+        document(path, ts=now[0], seq=relay.cursor + 1 + i,
+                 frames=[{"seq": relay.cursor + 1 + i, "frame": frame}])
+        relay.poll()
+        if client is not None:
+            client.queue.clear()
+
+
+def test_the_drop_state_writes_one_row_per_CHANGE_and_never_one_per_poll(tmp_path):
+    """**THE WHOLE ITEM: a 36-second drop is TWO rows, not 290.**
+
+    Driven as the live sequence, in the order the rows show it: a named Follow
+    against frames carrying another key (every frame refused), then the frames
+    start carrying the policy's own key (every frame passing). One row at each
+    edge and nothing in between -- at the relay's 8 Hz a per-tick row would be
+    691,200 a day, which is why the rule is on CHANGE.
+
+    Red on a per-tick writer: `len(written)` would be the poll count.
+    """
+    now = [1_800_000_000.0]
+    relay, client, path, written = _drop_rig(tmp_path, Follow("id:Somebody"),
+                                             now=now)
+
+    #: 1. FRAMES OFFERED AND EVERY ONE REFUSED. The feed is healthy and the
+    #: knob is on, which is what made this invisible: `/health` says `follow`.
+    _feed(relay, path, now, _named_target(), polls=12, client=client)
+    assert relay.counters.documents >= 12, "the feed was not healthy"
+    assert relay.policy.counts.passed == 0
+    assert relay.policy.counts.dropped >= 12
+    assert relay.drop.dropping is True
+    assert len(written) == 1, (
+        f"{len(written)} rows for one state change over 12 polls: "
+        "a per-poll writer, not a change writer")
+    row = written[0]
+    assert row["event"] == BODY_GAZE_DROP_EVENT
+    assert row["dropping"] is True
+    #: **BOTH WHOS, WHICH IS THE WHOLE READING.** Two different strings for one
+    #: man is the fault; a row carrying one of them answers nothing.
+    assert row["policy_who"] == "id:Somebody"
+    assert row["frame_who"] == "id:Ryan"
+    assert row["policy"] == "follow"
+    #: AND ITS DENOMINATOR: `offered` is the frames the policy was asked about,
+    #: so the zero in `passed` is a refusal and not an idle feed.
+    assert row["offered"] == row["passed"] + row["policy_dropped"]
+    assert row["offered"] >= 1 and row["passed"] == 0
+    assert row["for_s"] >= 0.0
+    assert row["transitions"] == 1
+
+    #: 2. AND MORE OF THE SAME CHANGES NOTHING. The state is the row's subject;
+    #: a second row here would be the per-tick flood by another route.
+    _feed(relay, path, now, _named_target(), polls=20, client=client)
+    assert len(written) == 1, [r["dropping"] for r in written]
+    assert relay.drop.transitions == 1
+
+    #: 3. THE POLICY NAMES THE MAN ON THE WIRE. One row, the other way.
+    assert relay.set_policy(Follow("id:Ryan"), now=now[0])
+    _feed(relay, path, now, _named_target(), polls=6, client=client)
+    assert relay.policy.counts.passed >= 6
+    assert relay.drop.dropping is False
+    assert len(written) == 2, [r["dropping"] for r in written]
+    back = written[1]
+    assert back["dropping"] is False
+    assert back["policy_who"] == "id:Ryan" and back["frame_who"] == "id:Ryan"
+    assert back["transitions"] == 2
+    #: **THE SPAN THE DROP STOOD FOR, ON THE ROW THAT ENDS IT**, so the pair of
+    #: rows bounds the 36 seconds without a join -- and the refusals it cost are
+    #: on it, which is the figure the live event could not produce. The span is
+    #: inclusive of the flipping poll, so `passed` is the handful of frames that
+    #: ended the drop and `policy_dropped` is the drop's own.
+    assert back["passed"] >= 1, back
+    assert back["policy_dropped"] >= 20, (
+        back, "the refusals the drop cost are not on the row that ends it, so "
+        "its cost needs a join to the row that opened it")
+    assert back["offered"] == back["passed"] + back["policy_dropped"]
+    assert back["for_s"] > 0.0
+    assert relay.drop.rows == 2 and relay.drop.errors == 0
+
+    #: 4. AND EVERY KEY IS DECLARED, equality and not containment, so a writer
+    #: that drops one or invents one fails here.
+    for written_row in written:
+        assert set(written_row) == GAZE_DROP_WRITES, set(written_row) ^ GAZE_DROP_WRITES
+
+
+def test_a_poll_that_offered_the_policy_nothing_is_not_a_drop(tmp_path):
+    """**THE FREE ZERO, REFUSED.** No frames is not "every frame refused".
+
+    An absent or idle document offers the policy nothing, so `passed` 0 says
+    nothing at all about whether a frame would have been dropped -- and a row
+    saying `dropping: true` over it would be this project's convincing zero in
+    a new instrument. Those polls are COUNTED (`blind_polls`) so the absence
+    announces itself instead of reading as a state.
+
+    Red on a watcher that reads `passed == 0` without its denominator: the
+    first assertion below would find a row.
+    """
+    now = [1_800_000_000.0]
+    relay, client, path, written = _drop_rig(tmp_path, Follow("id:Somebody"),
+                                             now=now)
+
+    #: 1. NO DOCUMENT AT ALL. Twelve polls, nothing offered, no row, no state.
+    for _ in range(12):
+        now[0] += 0.2
+        relay.poll()
+    assert relay.counters.absent >= 12, "the arm did not reach the absent feed"
+    assert written == [], written
+    assert relay.drop.dropping is None, (
+        "an unmeasured feed read as a state; `None` is not False")
+    #: EXACTLY TWELVE, not eleven: the watcher's baseline is ZERO and not the
+    #: first poll, so no poll is swallowed into it. A watcher that adopted its
+    #: baseline from the first read would be blind to the first poll after a
+    #: brain start, which is the one that says whether the policy this process
+    #: booted with passes anything.
+    assert relay.drop.blind_polls == 12, relay.drop.snapshot(now[0])
+
+    #: 2. A STALE DOCUMENT -- a SECOND cause of the same blindness, because
+    #: `absent` and `stale` are different faults and a watcher that only
+    #: handled one would be blind on the other. The producer stopped writing
+    #: and the relay refuses the document past its horizon, so no frame is
+    #: offered and there is still nothing to read.
+    before = relay.drop.blind_polls
+    document(path, ts=now[0], seq=1,
+             frames=[{"seq": 1, "frame": _named_target()}])
+    for _ in range(8):
+        now[0] += (MAX_HORIZON_MS / 1000.0) + 1.0
+        relay.poll()
+    assert relay.counters.stale >= 8, "the arm did not reach the stale feed"
+    assert written == [], written
+    assert relay.drop.dropping is None
+    assert relay.drop.blind_polls == before + 8
+
+    #: 3. AND THE CONTROL: the same watcher DOES fire the moment a frame is
+    #: offered, so the two zeros above are absence and not a dead instrument.
+    blind = relay.drop.blind_polls
+    assert blind == 20, relay.drop.snapshot(now[0])
+    _feed(relay, path, now, _named_target(), polls=4, client=client)
+    assert len(written) == 1, written
+    assert written[0]["dropping"] is True
+    assert written[0]["blind_polls"] == blind, (
+        written[0], blind, "the blind polls were not carried onto the row, so "
+        "a reader cannot tell a 1-poll drop from a 20-poll silence before it")
+    assert written[0]["polls"] == 1, written[0]
+
+
+def test_both_whos_are_PRESENT_AND_NULL_and_never_an_absent_key(tmp_path):
+    """THE CONDITIONAL-KEY FAULT, refused at the writer.
+
+    `social.gaze_policy`'s `who` is added only when non-None
+    (`gaze_policy.py:307-322`), so it is present on 1,372 of 12,861 rows on
+    this box on 2026-10-14, 10.7 percent; brief 168's 1,332 of 12,749 is the
+    same rate a few hours earlier, so the RATE is the figure and the count
+    carries its date -- and a reader's `.get()` cannot tell "no target" from "not
+    published". Under `Follow(None)` and under `Explore` this row's two whos
+    must be PRESENT with a null value.
+
+    Red on `if who is not None: row[...] = who`: the key would vanish and
+    `set(row) == GAZE_DROP_WRITES` would fail.
+    """
+    now = [1_800_000_000.0]
+    #: `Explore` with no check-in due refuses every face frame, which is the
+    #: unkeyed dropping state -- the one `social.gaze_policy` renders as a
+    #: six-key row that reads as "no target".
+    relay, client, path, written = _drop_rig(tmp_path, Explore(), now=now)
+    #: An UNNAMED frame too, so `frame_who` is a `track:` key and not an `id:`.
+    _feed(relay, path, now, target_frame(), polls=10, client=client)
+    assert len(written) == 1, written
+    row = written[0]
+    assert row["dropping"] is True
+    assert row["policy"] == "explore"
+    assert "policy_who" in row and row["policy_who"] is None
+    assert "frame_who" in row and row["frame_who"] == "track:7"
+    assert set(row) == GAZE_DROP_WRITES
+
+
+def test_a_relay_with_no_sink_keeps_its_counters_and_a_failing_sink_is_counted(
+        tmp_path):
+    """THE WAY BACK, and the fail-open class's own rule.
+
+    No sink: the relay behaves exactly as it did before this existed, and the
+    state is still readable on `/health` -- which is what makes `ledger=None`
+    the way back rather than a second code path.
+
+    A sink that RAISES: the poll goes on, and the failure is a counter and a
+    named error a census can read, never a line below ERROR. Five instances of
+    "a degradation whose only symptom is an absence" by 2026-10-08 is why.
+    """
+    now = [1_800_000_000.0]
+    path = tmp_path / "gaze.json"
+    hub, client = _hub_with_robot()
+    relay = GazeRelay(hub, session_id=SESSION, path=path, clock=lambda: now[0],
+                      policy=GazePolicyDriver(Follow("id:Somebody"), at=now[0]))
+    assert relay.ledger is None
+    _feed(relay, path, now, _named_target(), polls=10, client=client)
+    assert relay.drop.dropping is True, "the state is kept without a sink"
+    assert relay.drop.transitions == 1
+    assert relay.drop.rows == 0 and relay.drop.errors == 0
+    snap = relay.snapshot()["reaching"]["dropping"]
+    assert snap["dropping"] is True and snap["rows"] == 0
+    #: NO PERSON KEY ON `/health`, `ConversationHold.snapshot`'s rule: the
+    #: block is embedded whole in `GET /api/health` and printed in the
+    #: console's Raw card.
+    assert "who" not in json.dumps(snap)
+
+    def boom(_row):
+        raise RuntimeError("the store is closing")
+
+    relay2 = GazeRelay(hub, session_id=SESSION, path=path, clock=lambda: now[0],
+                       policy=GazePolicyDriver(Follow("id:Somebody"), at=now[0]),
+                       ledger=boom)
+    _feed(relay2, path, now, _named_target(), polls=10, client=client)
+    assert relay2.drop.transitions == 1, "the state moved anyway"
+    assert relay2.drop.rows == 0
+    assert relay2.drop.errors == 1
+    assert "RuntimeError" in (relay2.drop.last_error or "")
+    assert relay2.snapshot()["reaching"]["dropping"]["errors"] == 1
+
+
+def test_the_row_is_declared_and_wears_the_source_a_census_can_find(tmp_path):
+    """The row's name, its source and its writer, as one constant each.
+
+    `brain.row_keys` is where a row's name is declared and `BODY_EVENTS` is
+    what puts it in the lint's event set, so a bare `"body.gaze_drop"` in a
+    registered file fails. The two spellings of the writer -- the relay's
+    constant and `app.py`'s call -- are one constant here.
+
+    **IT IS DECLARED IN `brain/row_keys.py` ONLY AND NOT MIRRORED INTO
+    `perception/row_keys.py`**, which is a deviation from brief 168's
+    acceptance line ("the row keys declared in both `row_keys.py` modules")
+    and is deliberate: no `body.*` event is mirrored (`BODY_EVENTS` does not
+    exist in perception's module at all) because perception neither writes nor
+    reads one, and `test_row_keys.py`'s `MIRRORED` is derived from
+    `vars(perception.row_keys)`, so a name declared in perception alone is what
+    reds -- a mirror here would assert a shape that is not shared.
+    """
+    from perception import row_keys as pk
+
+    assert BODY_GAZE_DROP_EVENT == "body.gaze_drop"
+    assert BODY_GAZE_DROP_EVENT in bk.BODY_EVENTS
+    assert BODY_GAZE_DROP_EVENT in bk.LINTED_EVENTS
+    assert not hasattr(pk, "BODY_GAZE_DROP_EVENT"), (
+        "a body row was mirrored into perception's module, which claims a "
+        "shape the two processes do not share")
+    assert not hasattr(pk, "BODY_EVENTS")
+    #: The source is CHECK-constrained; `gateway` is an existing value and a
+    #: new one would be a rebuild of the table and its FTS index.
+    assert GAZE_DROP_LEDGER_SOURCE == "gateway"
+    assert GAZE_DROP_WRITER == "brain.body.gaze_relay"
+    #: AND IT IS KEPT OUT OF RECALL, so none of it is ever put in front of the
+    #: model as a memory -- the reason `gateway` is the source at all.
+    from brain.context.recall import LEDGER_SOURCES
+
+    assert GAZE_DROP_LEDGER_SOURCE not in LEDGER_SOURCES
+
+
+def test_a_refused_RELEASE_counts_as_a_drop_and_that_is_stated_not_hidden(tmp_path):
+    """**WHAT `policy_dropped` IS NOT: FACE-ONLY.** Found by this test's own
+    first version asserting the opposite and being refuted.
+
+    A target-less RELEASE frame (`{"target": None}`) is neither a hold nor a
+    face target, so `on_frame` falls through to `who = self.last_face_who` and a
+    named `Follow` refuses it exactly as it refuses another person's face. So
+    `policy_dropped` -- and therefore `dropping` -- covers refused releases too,
+    and under a named `Follow` an empty room can read `dropping: true` off ONE
+    frame.
+
+    That is kept rather than fixed, for the brief's reason: item 2 is "an
+    existing pair made durable at state changes", not a new counter, and a
+    face-only counter would be a second instrument that could disagree with
+    `/health`'s. It is also a real behaviour fact and not noise: a release the
+    body never receives is a body whose face-lost machine never starts.
+
+    THE DISCRIMINATORS A READER HAS, and they are on the two surfaces already:
+    `offered`/`polls` on the row (an empty room is one frame, a drop with a
+    person in it is hundreds) and `feed.condition` on `/health` (`idle` says
+    the newest frame commands nothing).
+    """
+    now = [1_800_000_000.0]
+    relay, client, path, written = _drop_rig(tmp_path, Follow("id:Somebody"),
+                                             now=now)
+    release = {"type": "gaze", "ts": "2026-09-14T11:00:00.000Z", "target": None}
+    _feed(relay, path, now, release, polls=4, client=client)
+
+    assert relay.feed.observed == FEED_IDLE, "the newest frame commands nothing"
+    assert relay.policy.counts.dropped >= 1
+    assert len(written) == 1, written
+    row = written[0]
+    assert row["dropping"] is True
+    #: NO FACE HAS EVER BEEN SEEN, so the frame's who is null -- which is the
+    #: reading that tells this row from the 23:40Z one, where `frame_who` was
+    #: `id:Ryan` against a `policy_who` of `anon:4d3e23`.
+    assert row["frame_who"] is None, row
+    assert row["policy_who"] == "id:Somebody"
+    #: AND THE SCALE: one frame, against the hundreds a real drop accumulates.
+    assert row["offered"] <= 4, row

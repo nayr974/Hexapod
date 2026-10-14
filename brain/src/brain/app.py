@@ -2446,8 +2446,24 @@ class Brain:
             # disagree with the process. Late-bound on purpose, so the binding
             # does not depend on the gate stack still being constructed above
             # this line. Read-only: the driver never ticks or wakes the scalar.
+            # TASK 168 ITEM 2: one `body.gaze_drop` row per CHANGE of the
+            # relay's drop state. `camera_heal_ledger`'s shape and its reason:
+            # the relay must not learn the store. The counter pair this makes
+            # durable (`passed` against `policy_dropped`) reached `/health` and
+            # NO ROW, so the 27.449 s freeze of 2026-10-13T23:40Z could only be
+            # reconstructed by inference seventy minutes later.
+            from .body.gaze_relay import LEDGER_SOURCE as GAZE_DROP_SOURCE
+            from .body.gaze_relay import WRITER as GAZE_DROP_WRITER
+
+            def gaze_drop_ledger(row: dict[str, Any]) -> Any:
+                return self.store.append(
+                    "ledger", {"source": GAZE_DROP_SOURCE, "json": dict(row)},
+                    writer=GAZE_DROP_WRITER,
+                )
+
             self.gaze_relay = GazeRelay(
                 self.hub, session_id=cfg.session_id, path=cfg.gaze_path,
+                ledger=gaze_drop_ledger,
                 policy=GazePolicyDriver(
                     boot_policy(cfg.gaze_policy),
                     on_change=self._gaze_policy_row,
