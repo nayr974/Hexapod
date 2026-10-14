@@ -558,7 +558,9 @@ Dated 2026-10-14. Statuses: **LIVE** (on the robot), **BUILT-OFF** (in the
 tree, behind a switch that is off or without a caller), **NOT BUILT**, **READ
 OWED** (its status was not read in the hour this was written). A landing moves
 its row in the same push; a measurement that contradicts a row corrects it
-with the date.
+with the date. The status column holds exactly one of the four words so a
+census can count it; every qualifier (starved, shadow, building, inert) goes
+in the note.
 
 | section | system | status | note |
 |---|---|---|---|
@@ -575,15 +577,16 @@ with the date.
 | 3.4 | candidates, pressure, the held queue | LIVE | pressure is passed as a literal 0.0 at the one production call (139.1): inert |
 | 3.4 | the agenda and its writers (rituals, intentions, becoming, loom, reverie) | LIVE | collected only behind the speech knob |
 | 3.5 | the moment's gate, rungs 0 to 5 | LIVE | curiosity's value scale cannot clear rung 2 (139.1) |
-| 3.6 | L4 words with caps; the proactive submitter | LIVE | the 10 to 15 s wait is the tool-head cache fork; 177 fixes it |
+| 3.5 | the moment writes curiosities into the mind's store (`note_curiosity`) | LIVE | the largest live writer into the mind since 2026-10-12: 880 rows, 25 distinct keys re-touched a mean of 35 times (gx10-1's 71 read, results 173 section 9); counted, consumed by nothing but the gate's own candidates |
+| 3.6 | L4 words with caps; the proactive submitter | LIVE | the 10 to 15 s wait before a remark: the bid's prompt sits on a second cache trunk that goes cold after 30 min, not the tool head (results 172, the pairing read of 2026-10-14: median +3,630 uncached, two evicted blocks, the bid's prompt 2,750 tokens shorter than his); 177 moves bids onto his trunk by offering the same tool list |
 | 3.6 | scene interpretation (L4 job 2) | LIVE | telemetry by ruling |
 | 3.7 | the decision engine D1 to D3 | LIVE | on the Tier B key (64); D4 to D6 NOT BUILT |
 | 3.8 | receptivity posteriors | LIVE | 141 |
 | 3.8 | motive gains from the nightly pass | READ OWED | |
-| 4.1 | the inner life's mulling turn with self-effects | NOT BUILT | the old appraise/propose chain is retired (173); its self-effects went with it; RYAN-DECISIONS 71 |
+| 4.1 | the inner life's mulling turn with self-effects | NOT BUILT | RYAN-DECISIONS 71. History and measurement in results 173 sections 8 and 9: the appraise/propose chain and its self-effects were superseded on 2026-10-12, and the reflective faculties' silence predates that by ten days for an unrelated reason (the 4.3 row) |
 | 4.2 | research on its own; a web search tool | NOT BUILT | |
 | 4.3 | preoccupation | LIVE | 1,360 passes, newest 2026-10-14T17:34Z; its arms carry real expiries, so it keeps re-checking (71) |
-| 4.3 | loom, reverie | LIVE, starved | fire on schedule and return `nothing to work on` every time: 4/4 and 3/3 arms held since 2026-10-02, `expires_at` absent because `loom.py:202` omits `expires_in_s`, freed only at 30 days untouched. Four and three thoughts per thirty days by construction (71, 2026-10-14) |
+| 4.3 | loom, reverie | LIVE | starved (brief 178): fire on schedule and return `nothing to work on` every time: 4/4 and 3/3 arms held since 2026-10-02, `expires_at` absent because `loom.py:202` omits `expires_in_s`, freed only at 30 days untouched. Four and three thoughts per thirty days by construction (71, 2026-10-14) |
 | 4.3 | counterfactual replay, the hypothesis ledger | BUILT-OFF | **never once run**: 0 `reflective_pass` rows all-time, 0 priors, 0 conjectures. The knobs are ABSENT from the brain's environ, not set off -- 18 of 22 `BRAIN_MIND_*` names unset, so the enabled set is the dataclass default. Their nightly halves DO run, pruning empty lists (71, 2026-10-14) |
 | 4.4 | own activities (watching, reading, dozing, music) | NOT BUILT | design 3.7, plan F1; Roon play transport NOT BUILT |
 | 4.5 | the frame on an interpretation (the Glance) | NOT BUILT | plan F2 |
