@@ -352,8 +352,11 @@ lived in a directory the change never touched.
   stood here first called the broad reading a defensible default; it was not,
   and the sentence that changes that is the one below about a precedent that had
   never executed. This
-  task's predicate is `resting or depth > 0.0` -- any depth at all -- which is
-  the brief's own instruction ("driven at depth 0.5 and asserted silent"). The
+  task's predicate AS FIRST BUILT was `resting or depth > 0.0` -- any depth at
+  all -- which was the brief's own instruction ("driven at depth 0.5 and
+  asserted silent"); it is `enabled and resting` in the tree from decision 69
+  on, and the present tense here was corrected on 2026-10-14 when gx10-1 found
+  the same stale tense in `gates.py`'s own docstring at the publish. The
   gaze side uses `resting` alone, and `gaze_policy.py:205-219` reasons out why
   the two coincide THERE: `depth` reaches 1.0 exactly at `W == rest_at` and
   `resting` turns true exactly below it, with the idle motion scaled

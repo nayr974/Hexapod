@@ -794,37 +794,39 @@ class RestScalar:
         remains. What this predicate gates is every BID: the answer path's
         rungs, the initiate drain, the act funnel, the mood push.
 
-        **`or self.depth > 0.0` IS THE WHOLE RULING, AND IT IS ONE TOKEN TO
-        REVERSE.** Brief 171 step 2 asked for it ("driven at depth 0.5 and
-        asserted silent and still") and every arm drives 0.5, so that is what
-        is built. Two things a reader should have before touching it:
+        **WHAT WAS REVERSED, kept because the reversal is the lesson.** This
+        docstring argued the any-depth reading in bold until 2026-10-14 and the
+        line below it had already been changed to `resting` alone -- a comment
+        asserting a ruling its own code no longer implemented, which is this
+        repo's stale-claim fault inside the predicate the fault is about
+        (gx10-1 read it on the live tree at the publish and said so; corrected
+        here). Two things it was right about, and a reader touching this line
+        still needs both:
 
         * **the band is 20.2 minutes.** `body/gaze_policy.py:205-219` works out
           that `depth` reaches 1.0 exactly at `W == rest_at` and `resting`
           turns true just below, so the gaze side's `resting` and full depth
           coincide, and at the shipped tau the robot spends 20.2 minutes
-          decaying from `W` 0.21 to 0.15 -- awake and exploring by that side's
-          reckoning, silent on every social bid by this one. That file calls
-          the same stretch "precisely the stretch he is watching".
+          decaying from `W` 0.21 to 0.15. That file calls the same stretch
+          "precisely the stretch he is watching". Under this predicate the
+          robot is AWAKE for all of it -- it glances, brightens and may bid --
+          and goes quiet at full sleep.
         * **the precedent for the broad reading is UNTESTED BY CONSTRUCTION**
-          (gx10-1's correction, taken). `submit.py:139-140` documents its door
-          as any-depth, which is why this predicate aligns with it rather than
-          inventing a threshold -- but that door has never shut: `rest_factor()`
-          returned 1.0 at every depth for the life of the box (the task 171
-          fault), so `float(rest_factor) >= 1.0` was always open and the
-          documented semantics never once executed. 0 of 1,951 `social.submit`
-          rows shut on `resting`. So this is a behaviour nobody has observed
-          being switched on across three doors at once, not an existing one
-          extended.
+          (gx10-1's finding). `submit.py` documented its door as any-depth,
+          which is why the first cut aligned with it rather than inventing a
+          threshold -- and that door had never shut: `rest_factor()` returned
+          1.0 at every depth for the life of the box, so the comparison was
+          always open and the documented semantics never once executed, 0 of
+          1,951 `social.submit` rows. A comment is not a precedent, which is
+          the same lesson twice over in one predicate.
 
-        Ryan's own words are "While asleep, it shouldn't wake up to act" and
-        sleep "should supress" bids for attention; neither sentence reaches
-        drowsiness. The conservative alternative is `self.resting` alone, which
-        would leave ONE notion of asleep in the tree instead of two 20.2
-        minutes apart. It is put to him beside the `Follow` question (results
-        171 section 9) because they are the same question twice: how much of
-        the twenty minutes before sleep, and how much of sleep itself, should
-        still look awake.
+        **Ryan may widen it** ("quiet while dozing too"); that is the question
+        put beside the `Follow` one in results 171 section 9, since they are
+        the same question twice -- how much of the twenty minutes before sleep,
+        and how much of sleep itself, should still look awake. Widening it is
+        now one token HERE and nothing else: decision 69 moved
+        `submit.py`'s second expression over the same quantity onto this
+        predicate, so there is one place left to change.
         """
         return self.enabled and self.resting
 
@@ -1451,9 +1453,24 @@ class GateStack:
         self.wall_clock: Callable[[], float] = wall_clock or time.time
         self.writer = writer
         #: TASK 171: trigger -> how many robot-origin turns this process has
-        #: refused for being asleep. Published on `/health.gates`, and it is
-        #: an instrument that CANNOT MOVE until Ryan asks the robot to sleep,
-        #: which the publish step line says rather than reading a 0 as proof.
+        #: refused for being asleep. Published on `/health.gates`.
+        #:
+        #: **AN EMPTY MAP IS NOT A PASS, AND THE REASON IT IS EMPTY IS READ,
+        #: NOT ASSUMED.** This comment said the counter "CANNOT MOVE until
+        #: Ryan asks the robot to sleep", and a step line was written from it
+        #: on 2026-10-14; the premise is too narrow, because the predicate is
+        #: `rest.asleep` and the W-curve reaches it with nobody asking --
+        #: 20 minutes after the publish `/health.gates.asleep` read true at
+        #: depth 1.0 with `w` 0.0002 and this map still read `{}` (gx10-1,
+        #: measured there). So the precondition was LIVE and the counter was
+        #: armed and unfired, which is a third state the old wording could not
+        #: express. What actually holds it empty is the producer-side
+        #: backstops refusing first (`social/bid.py:412`), one layer above
+        #: this gate. A reader of a zero here establishes which of the three
+        #: it is -- precondition absent, precondition live and nothing
+        #: reached the gate, or the gate itself not firing -- from
+        #: `/health.gates.asleep` and the producers' own rows, never from this
+        #: number alone.
         self.asleep_refusals: dict[str, int] = {}
         self.rest = RestScalar(
             self.config, self.clock, localtime=localtime, wall_clock=self.wall_clock
