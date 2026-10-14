@@ -50,10 +50,26 @@ the robot complains that it doesn't exist". Author: the planning session.
    hour, parsed as XML: `currentConditions` and the forecasts), NOT an RSS
    feed; (c) calendars from a `calendars.txt` in the Mac's workspace, PRIVATE
    URLs not in any repo, which only Ryan can place (the open half of 66).
-   gx10-1 writes `BRIEFING_SOURCES` into `~/.config/hexapod/integrations.env`
-   from the clone's feeds.txt (public URLs, read by a parser from the file,
-   not retyped) once this brief's fetch half can take the weather source
-   (step 3), and the Self block's "no sources configured" ends there.
+   THE ENV HALF, corrected on gx10-1's live read (05:3xZ, from
+   `/health.integrations.credentials`): `~/.config/hexapod/integrations.env`
+   DOES NOT EXIST on gx10-1 (exists false, all four keys false; no file in
+   that directory carries HA_TOKEN; Home Assistant is not configured there),
+   so the write is a CREATE at 0600 with one key, not a modify. The feed
+   URLs (the URL half of the seventeen `name | url` lines, by a parser) can
+   be placed BEFORE this brief lands, since the fetch half already takes
+   URLs; the `weather:s0000775` entry is placed only AFTER step 3's parser
+   accepts that scheme (today `BRIEFING_SOURCES` is URLs only, `:56`, and
+   `grep -rl weather brain/src/brain/` is 0 files; an unknown entry would
+   silently contribute nothing beside seventeen that work). gx10-1's
+   classifier refused the brain.env write for decision 64 as a Secret-Store
+   write on a bare write, so this create is expected to be refused the same
+   way: gx10-1 prepares the script (reads feeds.txt, writes the file, prints
+   counts only) and the line is Ryan's to type in gx10-1's session, budgeted
+   now rather than discovered at the publish. THE AFTER-INSTRUMENT needs no
+   code: `/health.integrations.credentials` prints `exists` and a four-key
+   boolean map; the step line reads `exists` false -> true and
+   `keys.BRIEFING_SOURCES` false -> true, and the probe's `no sources
+   configured` ending.
 1. **The summarise job.** A scheduler job `briefing_summarize` at
    `1 6,9,12,15,18,21` in the scheduler's zone, `after: briefing_fetch`,
    misfire coalesce, calling `mind/briefing.py`'s existing prompt and digest
