@@ -102,14 +102,16 @@ the robot complains that it doesn't exist". Author: the planning session.
    working unchanged.
 2. **The `briefing` tool family**, registered ONLY when
    `state.briefing.summary` exists and is fresh (within 6 h of its `at`), and
-   unregistered when it goes stale, by `register_family` /
-   `unregister_family` on the registry (the `rest` family at `app.py:2188`
+   withdrawn when it goes stale, by `register_family` /
+   `withdraw_family` on the registry (CORRECTED by gx10-2: `unregister_family`
+   does not exist) (the `rest` family at `app.py:2188`
    is the shape): one read-only tool, `briefing_read`, returning the
    summary's stories (and the weather line first if a source is weather)
    with its `for_date` and age. With no fresh summary the family is ABSENT,
    so the model cannot call it and improvise over an empty cache (the
-   2026-06-21 rule). The tool is in `reserved_names.py` and the registry's
-   prefix tests; the Self block's sentence changes with the state: "no
+   2026-06-21 rule). Tool-name uniqueness is `register_family`'s own raise
+   (CORRECTED by gx10-2: `reserved_names.py` is the list of names `enrol_face`
+   will not take from a person, nothing to do with tools); the Self block's sentence changes with the state: "no
    sources configured" (today), "the briefing fetched at HH:MM, N stories,
    ask me" (fresh), "no news today: <reason>" (stale or failed), each a
    state the model can read, none an apology.
