@@ -369,3 +369,106 @@ failing, which is section 2's finding.
   10, `88d11819`. The full verdict, and how the receipt survived two incoming
   docs commits by the docs-only union route rather than a re-run, is in
   results 171 section 11.
+
+---
+
+## 12. THE FIRST REAL FILL, MEASURED (gx10-1, 2026-10-14)
+
+**13:17:03Z and it worked.** The chain this brief exists to build closed on its
+first run that could reach it, three hours after the publish.
+
+| instrument | reading |
+|---|---|
+| `briefing_fetch` | `running` -> `fetched` -> `success`, 13:17:03.270Z |
+| `state.briefing.cache` | 14,753 B, **18 sources, 14 ok**, 100 items |
+| `briefing_summarize` | `running` -> `summarised` -> `success`, 13:17:17.761Z |
+| `state.briefing.summary` | 3,267 B, `text_chars` 1,602, keys `[at, fetched_at, for_date, items, sha, sources, stories, text, text_chars]` |
+| `/health.tools.families` | `briefing` PRESENT — six families became seven |
+| the probe | reachable, 1,008 probes, **0 failures** |
+
+**THE 259 SKIPS BEFORE IT, AND WHY EACH WAS SKIPPED.** `briefing_fetch` had run
+**259 times since 2026-09-06 and skipped every one**: 258 with
+`reason='no sources configured'` through 07:17Z that day, then exactly ONE with
+`reason='unreachable'` at 10:17:00Z — the first run that had the seventeen
+sources and met the User-Agent stall instead. Note the two layers: the
+SCHEDULER recorded `status=success` for all 259 while the HANDLER recorded
+`skipped` for all 259, 0.4 ms apiece. Only the handler's status is about work.
+
+**THE WEATHER ENTRY PARSED AND FETCHED.** One `weather` source, `s0000775`,
+1 item, against seventeen feeds — the entry appended to
+`~/.config/hexapod/integrations.env` at 10:43:30Z, 28 s before the brain's boot,
+after reading `WEATHER_PREFIX` (`:108`), `partition_sources` (`:171`) and
+`:364-365` handing `BriefingProbe` the URLs only. Proven end to end, not just by
+the parser.
+
+### 12.1 PER-SOURCE, and the four failures state their own cause
+
+Hosts and counts only; no headlines. **14 ok:** `www.cbc.ca` 18 and 20,
+`dailyhive.com` 20, `pitchfork.com` 20/20/20, `www.reddit.com` 20,
+`www.saanichnews.com` 10, `www.timescolonist.com` 20, `feeds.bbci.co.uk` 20,
+`cheknews.ca` 10, `stereogum.com` 20, `feeds.arstechnica.com` 20,
+`weather:s0000775` 1.
+
+**THE FOUR THAT FAILED, AND THE THREE 429s ARE OURS:**
+
+```
+   7 www.reddit.com        status=200  ok=True   items=20
+   8 www.reddit.com        status=429  ok=False  items=0   bytes=0
+   9 www.reddit.com        status=429  ok=False  items=0   bytes=0
+  10 www.reddit.com        status=429  ok=False  items=0   bytes=0
+  13 www.victoriabuzz.com  status=403  ok=False  items=0   bytes=7355
+```
+
+Positions 7 to 10 are four reddit feeds fetched in sequence: the first got 200
+with 20 items and the next three were rate-limited. **So the fetch walks
+seventeen feeds with no per-host pacing, and a host holding four of them serves
+one and throttles three — every three hours, permanently, not a transient.**
+3 of 18 sources lost to our own request rate. The remedy is pacing or
+de-duplicating per host and it is a brief, not a comment.
+
+`www.victoriabuzz.com` is a **403 WITH A BODY** — 7,355 bytes returned, 0 items
+parsed — so a block page answered rather than a refusal at the connection. Same
+family as the `cbc.ca` User-Agent stall this brief fixed, different remedy, and
+distinguishable ONLY because `bytes` is on the row. A 403 at 0 bytes and a 403
+at 7,355 bytes are different problems.
+
+### 12.2 A CORRECTION OF MY OWN, AND IT IS THE READ-ONE-ELEMENT FAULT
+
+I reported to the planning session that the cache row "cannot say why a source
+failed", its per-source keys being "exactly `[items, kind, ok, source]`". **That
+was wrong and it was my reader, not the row.** I printed
+`sorted(srcs[0].keys())` — entry 0, which is the WEATHER entry — and generalised
+one element's shape to all eighteen, after which my `.get()` defaults
+manufactured `items: 0` for entries whose keys I had never looked at. Read per
+entry there are TWO shapes: **1** entry `[items, kind, ok, source]` and **17**
+entries `[bytes, items, ok, source, status, truncated]`. The row has carried
+`status` since `223029d9` (2026-09-06) and `error` on the exception branch since
+`3c8c9c75` (10:39Z that day). The planning session caught it at the WRITER,
+which is the no-writer rule pointed at a missing-field claim: a missing-field
+claim is established at the writer's source, never from a null on one surface.
+The same reader also reported `kinds={'weather': 1, 'feed': 17}` — the 17 was my
+sampler's own default, since `kind` is written only on the weather entry.
+
+### 12.3 THE 94-SECOND NEAR MISS
+
+The fetch ran 13:17:03Z, the summarise finished 13:17:17Z, and a four-gate
+receipt of mine stopped Tier A at **13:18:51Z** — 94 seconds later.
+`briefing_summarize` is a model call at AMBIENT priority, so two minutes earlier
+and the fetch would have succeeded while the summary died on a dead engine: the
+first real fill in 259 attempts would have read as a half-failure caused by the
+operator. That margin was not planned; it exists because a peer's diagnosis
+delayed the receipt by twenty minutes. **A cron and an announced outage on the
+same box are not independent, and nothing in the receipt consults the job
+grid** — `FETCH_CRON` is `17 */3 * * *` on `jobs.timezone` (UTC-7), so the UTC
+grid is 07/10/13/16/19/22/01/04 at :17 and a receipt started in the ten minutes
+before one of those loses that fill.
+
+### 12.4 AND THE FAMILY IS ABSENT AGAIN AFTER A RESTART, CORRECTLY
+
+`/health.tools.families` carried `briefing` at 13:25Z and does NOT carry it
+after the 15:50:16Z brain restart. That is the designed behaviour, not a
+regression: the family is applied by `apply_family` from the two JOBS and keyed
+on `state.briefing.summary`'s freshness, never registered at boot and never by
+the probe. So it is legitimately absent from any restart until the next
+`briefing_summarize`, and the Self block's sentence is the state to read in that
+gap. It self-heals at the next grid fire.

@@ -321,3 +321,52 @@ about, pointed at the reporting layer rather than the sampling layer: **a
 summary's pattern is driven against a real log before it is trusted, and a
 clause that matches nothing is indistinguishable from a subject that produced
 nothing.**
+
+---
+
+## 7. THE OTHER BOX MEASURED ITEM 5 AND IT DID NOT FIRE THERE (gx10-2, relayed)
+
+A scope limit, recorded because it stops the next reader generalising a
+one-box fault. Measured by gx10-2 on its own box at 2026-10-14T11:5xZ:
+`tools/push_gate.sh`'s two unguarded `make lint >/dev/null 2>&1` sites are
+present in the same file there, and **the ~249 MB write never happened**: no
+worktrees are registered on gx10-2 and the only `.venv` is the main checkout's,
+so the gate always ran where the venv already existed.
+
+So the fault is specific to **taking a docs push from a worktree**, which is
+gx10-1's shape and not gx10-2's — every receipt on this box is taken in a
+worktree, and that is why the four stray directories were all here. The repair
+is still the right one for both boxes (the guard costs nothing where it cannot
+fire, and gx10-2 will take worktree receipts the day it has a live unit
+importing one of these packages), but the EXPOSURE is one-box and the record
+should not read as if both were writing venvs.
+
+## 8. WHAT REMOVING THE FOUR STRAY `.venv` DIRECTORIES ACTUALLY FREED
+
+Three figures were produced for one question and only the third answers it:
+
+| figure | value |
+|---|---|
+| apparent size, every link counted | **1,002,397,368 B** |
+| unique inodes WITHIN the four | ~251,690,739 B |
+| inodes whose LAST link is inside the four | **1,446,448 B (1.4 MiB)** |
+
+848 of 4,234 inodes lost their last link; the other 250 MB stays linked from
+`~/.cache/uv` (24 G) and from the live venv, because **uv hardlinks from its
+cache**. 0.14 % of the apparent figure. `df` read 401 G available before and
+after, which IS the confirmation rather than a puzzle.
+
+**The middle figure is the dangerous one**, because it deduplicates within the
+set and not against the rest of the filesystem — the same error at a smaller
+scale, wearing the look of rigour. The computation that is right needs
+`st_nlink`: count the links to each inode that live inside the set being
+removed, and free only the inodes where that count reaches `st_nlink`.
+
+So the removal's justification changed under measurement: not disk, but
+clearing the fault's artefacts and unblocking those four worktrees, since the
+repaired gate refuses a push from a tree carrying one (exit 11). Taken with the
+facts read in the SAME call as the `rm` — live count asserted equal to the plan
+of 4 BEFORE the first one, holders by `readlink` over every
+`/proc/<pid>/{cwd,exe}` rather than a pattern, `git status --porcelain` empty in
+all four worktrees, each path named literally and never a glob, post-assert that
+the four were gone and the worktrees' HEADs intact.
