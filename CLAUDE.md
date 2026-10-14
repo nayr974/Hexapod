@@ -3224,7 +3224,9 @@ other worker's box; a brief names the box it is for.
   file below 176 is not a lint input). The planning session's half: its pushes
   take no gate, so every one of its commits that touches `personality.md`, a
   brief or a results file 176+ runs `python tools/record_check.py` (stdlib, runs
-  on Windows, clean on 19641c4d) before the push, or it reds both boxes' next
+  on Windows, clean on 19641c4d) AFTER `git add` (it reads the tracked tree, so an
+  untracked brief is invisible to it: 182 went up red that way) and before the
+  push, or it reds both boxes' next
   receipt from the prose side. AND AN AWARE DATETIME CONVERTED TO THE ZONE IT IS
   ALREADY IN RETURNS ITSELF, so a spring-forward guard written as `astimezone`
   compares a value with itself, passes, and yields a fire at an hour the

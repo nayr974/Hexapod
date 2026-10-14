@@ -11,7 +11,7 @@ unless step 1 changes the 9 row's note.
 
 ## Why
 
-Results 170 section 12.7 (gx10-1, 2026-10-14 23:00Z): the per-source detail of
+Results 170, its 12.7 (gx10-1, 2026-10-14 23:00Z): the per-source detail of
 a fetch is destroyed every three hours. Three fills on 2026-10-14 could be
 decomposed (13:17Z 14 ok, 16:17Z 15 ok, 19:17Z 18 of 18) only because the
 figures had been pasted into a peer message; `state.briefing.cache` is a
@@ -26,8 +26,8 @@ could not have supplied.
 "weather_ok", "unrecognised_sources"}` (and the skipped variants at `:714`).
 The row is keyed by `$.job`, not `$.event`, so a census of
 `json_extract(json,'$.event')` over `source='integration'` reads it as NULL
-and reports only `briefing_summary` and `music_nightly`, which is what 170
-section 12.7 reports ("no `briefing_fetch` row in the ledger at all"). That
+and reports only `briefing_summary` and `music_nightly`, which is what 170 12.7
+reports ("no `briefing_fetch` row in the ledger at all"). That
 sentence is checked at the writer in step 1 and corrected if the rows are
 there; what stands either way is that the row carries AGGREGATES (ok 18,
 sources 18, items 86) and no per-source list, so the question "which feed
@@ -39,7 +39,7 @@ failed at 16:17Z" has no answer in the record.
    json_extract(json,'$.status'), COUNT(*) FROM ledger WHERE
    source='integration' GROUP BY 1, 2`, plus the `$.event` census beside it as
    the control that shows why the first read missed. If `briefing_fetch` rows
-   exist, results 170 section 12.7's "no row at all" is corrected with the
+   exist, results 170 12.7's "no row at all" is corrected with the
    date and the key, and the finding is restated as "aggregates only"; if
    they do not, the reason is read from the writer's wiring (`store` None at
    the registration, the append's warning line counted in brain.log) and that
