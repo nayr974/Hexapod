@@ -70,9 +70,24 @@ the robot complains that it doesn't exist". Author: the planning session.
    boolean map; the step line reads `exists` false -> true and
    `keys.BRIEFING_SOURCES` false -> true, and the probe's `no sources
    configured` ending.
-1. **The summarise job.** A scheduler job `briefing_summarize` at
-   `1 6,9,12,15,18,21` in the scheduler's zone, `after: briefing_fetch`,
-   misfire coalesce, calling `mind/briefing.py`'s existing prompt and digest
+1. **The summarise job** (AMENDED 2026-10-14 07:2xZ on gx10-2's read: the
+   first wording, a `jobs.yaml` cron at `1 6,9,12,15,18,21` with `after:
+   briefing_fetch`, would have CRASHED THE BRAIN AT BOOT, because
+   `scheduler/jobs.py:170-173` validates every `after` name against the file
+   and `briefing_fetch` is a RUNTIME job added by `integrations.attach`
+   (`supervisor.py:285-297`), and after 147 B.2 the brain refuses to boot;
+   and the cron ran 16 minutes BEFORE each fetch, since the live
+   `FETCH_CRON` is `17 */3 * * *` (`briefing.py:85`), not the old robot's
+   `0 6,9,...`, so the summary would have read the previous fetch's cache and
+   never once the fetch it is named after). The job is added at RUNTIME
+   beside the fetch with NO cron: `briefing_fetch`'s spec gains
+   `triggers=("briefing_summarize",)` (`JobSpec.triggers`, implemented at
+   `scheduler.py:381` and live at `jobs.yaml:48`, `boundary_0400 ->
+   prefix_rewarm`), and `briefing_summarize` keeps `after=("briefing_fetch",)`
+   resolved through the ledger (`scheduler.py:266-275`) so a summary can never
+   precede a fetch however it was armed. `FETCH_CRON` is NOT changed (a
+   separate decision about how often the robot fetches news, not in Ryan's
+   ask). It calls `mind/briefing.py`'s existing prompt and digest
    path on Tier A at the ambient priority (REWRITE-PLAN 6.4's "priority 2"
    re-read against today's `AMBIENT_PRIORITY`, the gateway's speech hold and
    the abort-for-voice rule, so a summary never costs his turn); writes
