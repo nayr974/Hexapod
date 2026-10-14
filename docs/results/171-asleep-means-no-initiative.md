@@ -259,10 +259,111 @@ lived in a directory the change never touched.
   fires on a run's text (`body/emotion.py`), and a robot-origin run no longer
   exists while asleep. A voice turn wakes the robot before its run, so the tap
   on his turns is unaffected.
+- **THE EYES AND THE HEAD ARE NOT REACHED BY ANY OF THIS, AND THE REASON IS A
+  DOCUMENTED CARVE-OUT WHOSE PREMISE HIS AMENDMENT REVERSES.** Read
+  independently by both boxes (gx10-1 raised it; this box read the same lines
+  before its message arrived, and the two readings agree):
+  `body/gaze_policy.py:730-742`, the per-poll tick, silences IDLE motion while
+  resting -- `if resting and isinstance(policy, (Explore, Away, Orient)):
+  return self._asleep(at)` -- and the `Explore` check-in arm at `:714` is
+  gated on `self._rest()[1]` too, so the only face-moving path under Explore
+  is closed. **`Follow` and `Glance` are in neither**, deliberately, and the
+  docstring says why: *"`Follow` and `Glance` are NOT scaled and not silenced
+  -- they are a face being tracked and a deliberate social act from L3, not
+  idle motion, and neither was what Ryan was watching."* That carve-out was
+  made while fixing a DIFFERENT complaint of his (the idle head wandering),
+  and his 08:3xZ amendment draws no such line: he named eyes and motion
+  without exempting tracking. So **an asleep robot still turns its head to
+  follow a face**, and nothing in 171 reaches it: the refusal stops TURNS, and
+  the gaze policy runs on the relay's own poll whether or not a turn exists.
+  It is the same shape as section 8a's golden test -- a deliberate decision
+  recorded in code, whose premise a later decision reverses -- and like that
+  one it is not an accident to be quietly patched. **Put to him rather than
+  chosen here**, because the trade is his and he has spoken on both sides: a
+  head that freezes mid-track is the 27.449 s frozen-stare symptom of 168 and
+  of his 2026-10-13 report, so "silence `Follow` while asleep" may reintroduce
+  exactly that. The question is: asleep with a face present, does the head
+  CENTRE and hold, return to the rest pose, or keep tracking?
+- **TWO NOTIONS OF ASLEEP SURVIVE 171, AND THE DIFFERENCE IS MEASURED.** This
+  task's predicate is `resting or depth > 0.0` -- any depth at all -- which is
+  the brief's own instruction ("driven at depth 0.5 and asserted silent"). The
+  gaze side uses `resting` alone, and `gaze_policy.py:205-219` reasons out why
+  the two coincide THERE: `depth` reaches 1.0 exactly at `W == rest_at` and
+  `resting` turns true exactly below it, with the idle motion scaled
+  continuously to zero in between, so the gradient hands over to the stop at
+  the same point. The consequence of the difference is sizeable and worth
+  stating plainly: at the shipped tau the robot spends **20.2 minutes** in the
+  band from `W` 0.21 to 0.15 (that file's own figure), awake and exploring by
+  the gaze side's reckoning, and SILENT on every social bid by this one.
+  The precedent for taking the broad reading is that the SPEECH door was
+  already any-depth and documented as such (`submit.py:139-140`: "The gain
+  clamps to <= 0 at ANY depth, so `factor < 1.0` is resting"), so 171 aligns
+  the act and answer doors with the speech door that was already there rather
+  than inventing a threshold. **BUT THAT PRECEDENT IS UNTESTED BY
+  CONSTRUCTION** (gx10-1's correction, taken, and confirmed here from the
+  mechanism rather than its count): the door has never shut, because
+  `rest_factor()` returned 1.0 at every depth for the life of the box, so
+  `float(rest_factor) >= 1.0` was always open and the documented any-depth
+  semantics never once executed -- 0 of 1,951 `social.submit` rows shut on
+  `resting`. So this is not "the behaviour we already had, extended to two
+  more doors"; it is a behaviour nobody has observed, switched on across three
+  doors at once, in a band his own 20.2 minutes of pre-sleep decay sits inside.
+  His words -- "While asleep, it shouldn't wake up to act", and sleep "should
+  supress those things" -- reach sleep and not drowsiness. The conservative
+  alternative is `resting` alone, which would ALSO leave one notion of asleep
+  in the tree instead of two: it is the predicate the gaze side already uses,
+  with the continuous scaling doing the work below it exactly as
+  `gaze_policy.py:205-219` argues for itself. gx10-1 leans that way and said
+  so rather than hiding behind "his call"; this box built the brief's ruling
+  and records the disagreement here. **Either way it is one token** -- the
+  predicate's own `or self.depth > 0.0`, named in its docstring with this
+  reasoning beside it -- and every arm that drives depth 0.5 is the test that
+  moves with it.
+- **gx10-1's own gap, recorded here at its request** because it is in the file
+  this task's predicate should have reached: its six promotion tests construct
+  `Moment(` with no `rest=` at all, so they run the `self._rest is None`
+  awake path and pin NOTHING about promotion while asleep -- and the promotion
+  sets exactly `Follow` (`moment.py:322,326`, pushed at `:1280`), the policy
+  the carve-out above exempts. Whatever is ruled, the test that must exist is
+  one where the promotion happens at depth 1.0 and the assertion is about what
+  reaches the relay.
 - **The counter cannot move until Ryan next asks the robot to sleep.** A `0`
   in `/health.gates.asleep_refusals` is an instrument that has not fired, not
   a pass, and the publish step line says so rather than reading the zero as
   evidence.
+
+## 9a. THE RECEIPT'S OWN CENSUS CANNOT SEE WHAT IT IS FOR (not fixed here)
+
+Read off `gates171`'s output rather than found by it failing: every census
+boundary printed `foreign=0 matched=0 own-cgroup=0`. The boundaries are
+strictly BETWEEN gates (`four_gates.sh:434` before, `:436` the gate, `:442`
+after), so our own pytest is never alive at a census instant, `matched` and
+`own-cgroup` are structurally forced to 0, and `foreign = matched - own` is
+arithmetically forced to 0. Of the three numbers, only `ps-lines` is a live
+denominator and it counts a different population.
+
+**The sharp part is that there is no positive control on the matcher.** The
+`[ ! -x "$tool" ]` guard catches a missing script; nothing catches a script
+that matches nothing, so a working matcher on a clean box and a broken matcher
+print the same line character for character. And this instrument HAS failed
+that way already: `box_census.sh:35-44` records that `python -m pytest` was
+invisible because argv[1] is `-m`, a blind spot found by a receipt going wrong
+and never by the census reporting anything unusual -- every census line
+through that era read `foreign=0 matched=0` while certifying nothing about a
+whole class of process.
+
+The repair, agreed with gx10-1 and NOT taken in this window: one census taken
+while a gate is RUNNING, which must ASSERT rather than print. During `make
+test` our own pytest is live, so `matched >= 1` and `own-cgroup >= 1`; that
+single reading proves the matcher matches and the cgroup comparison
+discriminates, which is what the other ten silently assume. A mid-gate census
+reading `own-cgroup == 0` means the matcher is broken and the receipt should
+VOID. Neither box touched `four_gates.sh` during this hold: a change to the
+receipt script inside a window it is certifying is the worst place for it, and
+gx10-1 also corrected its own `gates168` message, which had reported "census
+`foreign=0` at all ten boundaries" as evidence. It belongs with 162's
+remainder, beside the skip reasons -- one column counted and never explained,
+one counted and never demonstrated.
 
 ## 10. Live
 

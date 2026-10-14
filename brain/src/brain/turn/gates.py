@@ -772,6 +772,38 @@ class RestScalar:
         through `rest_factor` and keeps doing so -- the brief's one motion that
         remains. What this predicate gates is every BID: the answer path's
         rungs, the initiate drain, the act funnel, the mood push.
+
+        **`or self.depth > 0.0` IS THE WHOLE RULING, AND IT IS ONE TOKEN TO
+        REVERSE.** Brief 171 step 2 asked for it ("driven at depth 0.5 and
+        asserted silent and still") and every arm drives 0.5, so that is what
+        is built. Two things a reader should have before touching it:
+
+        * **the band is 20.2 minutes.** `body/gaze_policy.py:205-219` works out
+          that `depth` reaches 1.0 exactly at `W == rest_at` and `resting`
+          turns true just below, so the gaze side's `resting` and full depth
+          coincide, and at the shipped tau the robot spends 20.2 minutes
+          decaying from `W` 0.21 to 0.15 -- awake and exploring by that side's
+          reckoning, silent on every social bid by this one. That file calls
+          the same stretch "precisely the stretch he is watching".
+        * **the precedent for the broad reading is UNTESTED BY CONSTRUCTION**
+          (gx10-1's correction, taken). `submit.py:139-140` documents its door
+          as any-depth, which is why this predicate aligns with it rather than
+          inventing a threshold -- but that door has never shut: `rest_factor()`
+          returned 1.0 at every depth for the life of the box (the task 171
+          fault), so `float(rest_factor) >= 1.0` was always open and the
+          documented semantics never once executed. 0 of 1,951 `social.submit`
+          rows shut on `resting`. So this is a behaviour nobody has observed
+          being switched on across three doors at once, not an existing one
+          extended.
+
+        Ryan's own words are "While asleep, it shouldn't wake up to act" and
+        sleep "should supress" bids for attention; neither sentence reaches
+        drowsiness. The conservative alternative is `self.resting` alone, which
+        would leave ONE notion of asleep in the tree instead of two 20.2
+        minutes apart. It is put to him beside the `Follow` question (results
+        171 section 9) because they are the same question twice: how much of
+        the twenty minutes before sleep, and how much of sleep itself, should
+        still look awake.
         """
         return self.enabled and (self.resting or self.depth > 0.0)
 
