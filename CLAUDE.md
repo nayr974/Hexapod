@@ -3036,6 +3036,24 @@ other worker's box; a brief names the box it is for.
   without a lifetime), and the shared property (head pulls fade at 3 s, antennae
   do not) was TRUE of both blocks, so the conclusion could not reveal the wrong
   citation; the block's own name line is the discriminator (gx10-2 caught it).
+- A CHECK A TRACKED TOOL CAN ALREADY ANSWER IS NOT RETYPED (ruled 2026-10-14 on
+  gx10-1's proposal): if the tree holds a classifier, a gate or a parser for the
+  thing being measured, a one-off query CALLS it rather than reinventing its
+  filter. "A count is reported with its query" is satisfied by a wrong query
+  pasted faithfully; this rule is upstream of it. The evidence is ten faults in
+  one night across both boxes, every one an instrument typed fresh that measured
+  something other than its subject: `source IN ('voice','web')` typed while
+  `tools/quiet_gate.py:573-640` already classified every `turns.source` value and
+  NAMED an unclassified one; a `*Config()` grep pooling twelve classes (163 for 8);
+  a backup glob read as the refused script's output; a transition-row writer
+  read as a rate; `union_check.py | tail` and `quiet_gate.py | grep &&
+  systemctl` both reporting the pipe's exit (the second restarting the brain on
+  GATE SHUT, six of Ryan's turns); a citation resolver blind to `tests/rules/`;
+  `grep -iE error` matching the column `unstreamed_error`; `pytest | tail -3`
+  unable to read a verdict in this tree (conftest prints after the summary); two
+  zeros from a console path that does not exist. Every author knew the
+  principle; what changes behaviour is the question "does the tree already
+  answer this?", which a grep settles before the assertion is typed.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
