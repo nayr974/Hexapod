@@ -217,6 +217,21 @@ is why the entry dates both.
 
 ## 9. The gates, the publish and the read
 
-(filled at the receipt; gx10-1 publishes with a gated brain restart and reads
-the first three bids: `tools_offered` 9, `cached` against the nearest voice
-turn by the 172 pairing's query, and the wait to first words from `tts_trace`)
+```
+RECEIPT start 2026-10-14T21:55:06Z   end 2026-10-14T22:52:58Z
+sum-of-exits 0 over 5 gates: lint 0 test 0 test-overlay 0 test-orders 0 test-clock 0
+HEAD 922ea641  TREE a46a9c3b  dirty-lines-before 0  dirty-lines-after 0
+8683 passed, 24 skipped, 2 deselected, 1 xfailed  (x3 orders)
+```
+
+Unit `gates180` on gx10-2, the union of 177, 180 and gx10-1's 176. **`xfailed`
+went 2 -> 1**, which is this task's own trace in the verdict line: the strict
+pin was promoted, so it is one of the 8,683 now.
+
+**The publish is gx10-1's**, with a gated brain restart, and the step line
+reads the first three bids: `tools_offered` (9, where it read 3), `cached`
+against the nearest voice turn by the 172 pairing's query, and the wait to
+first words from `tts_trace`. Two things it must branch on KEY PRESENCE and
+never on 0: `refused_read_only` does not exist on a row from before that
+restart, and `tools_offered` changes MEANING at it. The audit rows go to LIVE
+on that reading, not on this receipt.

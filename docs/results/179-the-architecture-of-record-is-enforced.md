@@ -155,6 +155,25 @@ the one that goes stale.
   limit is that `section 3 and 9` reads as one, pinned by its own test; it
   under-detects and never reds good input.
 
+* **THIS TOOL MADE THREE DOCS FAMILIES INTO INPUTS OF `make lint`, AND THE
+  DOCS-ONLY PUSH ROUTE CANNOT SEE IT** (found 2026-10-14 by gx10-1, verified
+  at source here, after its 176 docs-union push). `record_check` reads
+  `docs/architecture/personality.md` (`:43`), every brief numbered 176+ and
+  every results file numbered 176+ (`:297-298`, through `git ls-files` on a
+  directory PREFIX). `tools/union_check.py` passes all of them and is right
+  to: its `READ_CALLS` looks for a path inside a read call's own expression,
+  and this tool names no literal — there is no read dependency to find, so
+  `rc 0` is the correct answer to the question that was asked.
+  **The general form: a path classifier answers "does this publish code", not
+  "does a gate read this", and those two questions had the same answer in
+  this tree until this task.** What covers such a push is the union `make
+  lint` the push gate re-runs, not the path classification — gx10-1 reported
+  a hand read of fourteen `CLAUDE.md` mentions as the thing that made its
+  push safe and corrected itself: right answer, wrong premise, in the
+  direction of safety, which is the kind that goes stale silently. **The
+  176 floor is part of the rule**: a results file numbered BELOW 176 is not a
+  lint input, so "docs are special now" would be the wrong generalisation.
+
 * **`make lint` does NOT run `ruff format`, and the repo is not
   format-clean.** gx10-1 measured 3 of the 5 files it touched for 176 as
   needing reformatting (2026-10-14) and deliberately left them: `make lint` is

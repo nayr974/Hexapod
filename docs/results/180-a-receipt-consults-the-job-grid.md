@@ -357,4 +357,36 @@ replaces the arithmetic it has done by hand three times in one day.
 
 ## 11. The gates
 
-(filled at the receipt)
+```
+RECEIPT start 2026-10-14T21:55:06Z   end 2026-10-14T22:52:58Z
+sum-of-exits 0 over 5 gates: lint 0 test 0 test-overlay 0 test-orders 0 test-clock 0
+HEAD 922ea641  TREE a46a9c3b  dirty-lines-before 0  dirty-lines-after 0
+8683 passed, 24 skipped, 2 deselected, 1 xfailed in 488.86s  (x3 orders: 488.69 / 487.27 / 491.03)
+test-overlay 34 passed;  test-clock: the 5 known artefacts and nothing else at +30/+180/+400
+nvrm-in-window 0, kernel-lines 2 in-window against 1,574 since boot
+```
+
+Unit `gates180`, on the union of 180, 177 and gx10-1's 176 (`34bb4c33`),
+rebased with no conflict. **+61 against 179's 8,622, and it reconciles
+exactly**: 36 (`test_job_grid.py`) + 13 (the receipt's grid arms) + 4
+(`record_check`'s new reds) + 4 (177's loop arms) + 1 (177's promoted xfail,
+2 -> 1 xfailed) + 3 (176's net on gx10-1's count).
+
+**THE RECEIPT'S OWN HEADER CARRIES THE FIRST LIVE GRID READ, AND IT IS A
+REFUSAL THAT WAS NOT TAKEN.** The window opened at 21:55:06Z with a
+70-minute ceiling, so the 22:17Z briefing fire is inside it and `job_grid.py`
+exited 95; gx10-2 declared no engine outage, so the header printed the whole
+read and then:
+
+```
+grid: verdict NOTED (grid exit 95, no engine outage declared --
+      the fire above is not this receipt's to kill)
+```
+
+The premise was checked rather than trusted: `briefing.py:1189` sends the
+summary at `tier="a"`, gx10-1's engine, which this box's receipt does not
+stop. A refusal there would have been exactly the false refusal
+`--engine-outage` exists to prevent. gx10-1's reading of the same line, which
+is the one worth keeping: the printed listing IS the finding and the
+inaction is DECLARED — the opposite of a gate that prints a listing and runs
+anyway.
