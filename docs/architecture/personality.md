@@ -602,9 +602,9 @@ in the note.
 | 2.2 | scene events (SEV), the gist's closed vocabulary | LIVE | the gist's `interruptible` is telemetry (reproducibility rule) |
 | 2.3 | the social scene and openings | LIVE | since 2026-10-12 |
 | 2.4 | rhythm comparator; prediction and surprise | BUILT-OFF | both tick; neither reaches a consumer |
-| 2.5 | addressed classification by the decision engine (D1) | LIVE, shadow | 158; the gate row still admits everything |
+| 2.5 | addressed classification by the decision engine (D1) | LIVE | 158. **Shadow**: it classifies and writes rows on the robot, and its verdict reaches no gate -- the gate row still admits everything |
 | 2.5 | non-speech hearing | NOT BUILT | |
-| 3.1 | the gaze policy, rest scaling, the sleep pose | LIVE / building | 176 lands the sleep pose |
+| 3.1 | the gaze policy, rest scaling, the sleep pose | LIVE | the policy and rest scaling are live; **the sleep pose is NOT yet on the robot** -- 176 lands it |
 | 3.2 | openness | LIVE | |
 | 3.3 | answering (glance, perk) | LIVE | |
 | 3.4 | candidates, pressure, the held queue | LIVE | pressure is passed as a literal 0.0 at the one production call (139.1): inert |

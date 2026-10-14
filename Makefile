@@ -144,9 +144,15 @@ row-keys-list:  ## what the row-keys lint checks, and where its line is drawn
 # Its first whole-tree run found one live defect in the brain's voice path.
 # `make shadow` runs it alone; `make shadow-list` prints the tree it reads and
 # the four shapes it deliberately does not catch.
-lint:  ## ruff, then the shadowing lint (task 112 C.7)
+lint:  ## ruff, the shadowing lint (112 C.7), then the record check (179)
 	$(UV) run ruff check .
 	$(UV) run python tools/shadow_lint.py
+#: TASK 179, LAST and inside `lint` on purpose: `tools/four_gates.sh` and
+#: `tools/push_gate.sh` both call `make lint`, so they inherit this with
+#: nothing added to either -- a direct call in a gate script would be a second
+#: place to keep it, and the one that would go stale. Stdlib, no tree imports,
+#: under a second: it runs in gate 1 of every receipt on both boxes.
+	$(UV) run python tools/record_check.py
 
 # THE CLOCK SWEEP (task 112 C.10/C.11). Three whole suites, so it is NOT a push
 # gate: run it before any publish that touches a TTL, a linger or a window, and
