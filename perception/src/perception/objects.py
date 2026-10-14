@@ -143,7 +143,12 @@ from .room import (
     _iso,
     bearing_rad,
 )
-from .row_keys import OBJECT_ENTER, OBJECT_LEAVE, OBJECTS_REHYDRATED
+from .row_keys import (
+    OBJECT_ENTER,
+    OBJECT_LEAVE,
+    OBJECT_RE_MINT,
+    OBJECTS_REHYDRATED,
+)
 
 log = logging.getLogger(__name__)
 
@@ -329,6 +334,22 @@ class ObjectEntity:
     #: taken" -- NOT "the head was at zero" (`brain/row_keys.py:998-1000`). The
     #: matcher reads it as the first and falls back to the camera frame.
     head_yaw_deg: float | None = None
+    #: TASK 151 STEP 3. How old the pose in `head_yaw_deg` ABOVE was when it
+    #: was read, in seconds on gx10-1's clock -- the `pose_age_s` the row
+    #: carries (`row_keys.ROSTER_POSE_AGE_S`: "how old that pose was ... a row
+    #: that carried the bearing without it would be a confident angle with no
+    #: way to judge it").
+    #:
+    #: IT IS THE AGE OF *THIS* POSE AND NOT OF THE CURRENT ONE, which is the
+    #: whole of step 3 applied to the third column. The row used to carry the
+    #: age of the pose read at WRITE time beside a `head_yaw_deg` from the same
+    #: write and a `yaw` from an older sighting; now all three describe one
+    #: moment, so `head_yaw_deg - degrees(yaw)` is checkable from the row and
+    #: `pose_age_s` is the number that says how well.
+    #:
+    #: Set in exactly the places `head_yaw_deg` is set, for the same reason,
+    #: and `None` whenever that is `None`.
+    head_pose_age_s: float | None = None
 
     def __post_init__(self) -> None:
         if self.bearing is None:
@@ -343,7 +364,8 @@ class ObjectEntity:
         return float(self.bearing)
 
     def see(self, det: ObjectDetection, now: float, frame_wh: tuple[int, int],
-            *, head_yaw_deg: float | None) -> None:
+            *, head_yaw_deg: float | None,
+            head_pose_age_s: float | None = None) -> None:
         """One sighting, bookkeeping only. The ramp is the caller's.
 
         `head_yaw_deg` is keyword-only and has NO DEFAULT on purpose (task
@@ -352,6 +374,13 @@ class ObjectEntity:
         rather than an entity that silently drops back to the camera frame.
         Passing `None` is the honest no-pose arm and is allowed; omitting it is
         not a way to ask for that.
+
+        TASK 151 STEP 3: `head_pose_age_s` is how old that pose was when it was
+        read, carried with it so the ROW can describe one moment. It DOES have
+        a default, and the asymmetry is deliberate: a missing pose age costs a
+        reader its judgement of an angle, while a missing POSE costs the
+        matcher the frame it compares in -- the second is a wrong answer, the
+        first is a less well described right one.
         """
         self.last_seen = now
         self.sightings += 1
@@ -360,6 +389,7 @@ class ObjectEntity:
         self.bearing, self.width = bearing_and_width(det.bbox, self.frame_w)
         #: With the bearing, never apart from it. See the field's comment.
         self.head_yaw_deg = head_yaw_deg
+        self.head_pose_age_s = head_pose_age_s
         self.cell = grid_cell(det.bbox, frame_wh)
         self.score = max(self.score, det.score)
         self.head_positions_since_seen = 0
@@ -406,6 +436,20 @@ class ObjectCounters:
     errors: int = 0
     rehydrated: int = 0          # rows read back from `entities` at startup
     rehydrate_skipped: int = 0   # rows there but unusable (no yaw, retired)
+    #: TASK 151 STEP 4. Keys minted for a label this model ALREADY holds -- or
+    #: has held -- a key for: the RE-MINT fault, which is not a first sighting.
+    #: `ObjectModel.re_mints` is the count; `ObjectsStage._drain_events`
+    #: mirrors it here so it rides `tick_summary.stage_counters.objects`
+    #: (`row_keys.OBJECT_RE_MINTS`, `row_keys.TICK_STAGE_OBJECTS`). See
+    #: `ObjectModel._mint` for what distinguishes it from a mint.
+    re_mints: int = 0
+    #: TASK 151 STEP 4. The subset of `re_mints` above whose prior keys for
+    #: that label were REHYDRATED and never sighted by this process -- the
+    #: 78,967-row arm, and the one that can dominate the FIRST `tick_summary`
+    #: after a restart because `_rehydrate_once` adopts the whole table on the
+    #: first tick. Beside the total and never instead of it
+    #: (`row_keys.OBJECT_RE_MINTS_REHYDRATED`).
+    re_mints_rehydrated: int = 0
 
 
 class ObjectModel:
@@ -421,8 +465,81 @@ class ObjectModel:
         #: 0 for the life of a run with no head pose, which is every run before
         #: this part -- see `bump_viewpoint` and `persistence.Viewpoints`.
         self.viewpoint = 0
+        #: TASK 151 STEP 4 -- THE RE-MINT INSTRUMENT. How many keys this model
+        #: has minted for a label it ALREADY had one for, and one record per
+        #: occurrence for `ObjectsStage._drain_events` to write
+        #: (`row_keys.OBJECT_RE_MINT`). `_mint` is the only writer of both.
+        self.re_mints = 0
+        #: The subset of the above whose prior keys for that label came back
+        #: from the store and were never sighted here. See `_sighted_labels`.
+        self.re_mints_rehydrated = 0
+        self.re_mint_events: list[dict[str, Any]] = []
+        #: HOW MANY KEYS THIS MODEL HAS EVER HELD PER LABEL, which is what
+        #: makes a re-mint distinguishable from a first sighting. It must
+        #: SURVIVE `tick`'s forget, because the forget IS the dominant cause
+        #: (results 151 section 1.3: forgotten at ~22.8 s, re-detected at a
+        #: median 57.59 s) -- counting only labels still in `entities` would
+        #: read zero on exactly the fault this counts, which is CLAUDE.md's
+        #: false-ZERO shape. Keyed by LABEL, so it is bounded by the detector's
+        #: class vocabulary (80 COCO classes) and not by the 78,967 rows.
+        self._keys_per_label: dict[str, int] = {}
+        #: The monotonic `last_seen` of the most recent key DROPPED for a
+        #: label, so `since_last_seen_s` on the row can still be formed after
+        #: the entity is gone. Also keyed by label, same bound.
+        self._forgotten_last_seen: dict[str, float] = {}
+        #: LABELS THIS PROCESS HAS ACTUALLY SEEN, which is a different question
+        #: from `_keys_per_label` and the one the first minute after a restart
+        #: turns on. `adopt` does NOT add to this -- a rehydrated row is a key
+        #: the model holds and not a thing it has looked at (`sightings=0`,
+        #: `rehydrated=True`) -- so a label here but not there means every
+        #: prior key for it came out of the store. `held` cannot say this: a
+        #: freshly adopted row is LIVE, so `held` is true for a rehydration
+        #: re-mint and for a matcher refusal alike.
+        self._sighted_labels: set[str] = set()
 
-    def _mint(self, label: str) -> str:
+    def _mint(self, label: str, now: float | None = None) -> str:
+        """A new key for `label` -- and the RE-MINT record when that is what it
+        is. TASK 151 STEP 4.
+
+        **A RE-MINT IS NOT A FIRST SIGHTING, AND THAT DISTINCTION IS THE WHOLE
+        INSTRUMENT.** Every call here mints a key; only some of those calls are
+        the fault. Incrementing on all of them would measure the DETECTOR --
+        how many classes it has ever put a box around -- and would read as a
+        large number on a perfectly behaved process. What results 151 section
+        1.3 measured is narrower and is this: a key minted for a label this
+        model ALREADY HAS a key for. The tracker forgets an object after ~22.8 s
+        of non-sighting while the same object is next detected after a median
+        57.59 s, so a fresh key is minted on more than half of all
+        re-detections, and gx10-1 holds **78,967 durable `obj:` rows for 30
+        labels**. 30 is the number of first sightings; the rest is this counter.
+
+        **"ALREADY HOLDS" IS READ OVER THE LABELS THIS MODEL HAS EVER HELD, NOT
+        OVER `self.entities`.** The dominant cause deletes the entity first
+        (`tick` -> `OBJECT_FORGET_TH`) and mints second, so a test of
+        `self.entities` alone would be blind to it and would report ZERO for
+        the fault it was built to measure -- CLAUDE.md's false-zero shape, and
+        the reason `_keys_per_label` is not cleared by the forget. Both arms
+        are still distinguishable on the row: `held` is true when a live entity
+        for the label is in the model (section M's arm -- the matcher refused a
+        row it HAS, which is what step 2 repaired) and false when the label had
+        been forgotten first (section 1.3's arm).
+
+        **AND `held` IS NOT THE REHYDRATION AXIS, WHICH IS WHY THERE ARE TWO.**
+        A row adopted by `_rehydrate_once` is LIVE in `self.entities`, so
+        `held` reads true for a re-mint over a rehydrated row exactly as it
+        does for a matcher refusal of a row this process watched itself. The
+        two are told apart by `prior_sighted` -- whether any prior key for this
+        label was ever SIGHTED here (`_sighted_labels`) -- and by
+        `re_mints_rehydrated` beside the total. That matters for one reading in
+        particular: the FIRST `tick_summary` after a restart, written minutes
+        after the whole table was adopted on the first tick.
+
+        `now` is the model's monotonic clock, for `since_last_seen_s` alone. It
+        is optional because it is a diagnostic and not a rule: a caller without
+        a clock gets a row saying None rather than a number from the wrong
+        domain.
+        """
+        prior = self._keys_per_label.get(label, 0)
         key = f"{KEY_PREFIX}:{label}:{self._next_id}"
         self._next_id += 1
         while key in self.entities:
@@ -432,11 +549,46 @@ class ObjectModel:
             # this slice is repairing, in miniature.
             key = f"{KEY_PREFIX}:{label}:{self._next_id}"
             self._next_id += 1
+        self._keys_per_label[label] = prior + 1
+        if prior:
+            prior_sighted = label in self._sighted_labels
+            self.re_mints += 1
+            if not prior_sighted:
+                self.re_mints_rehydrated += 1
+            last_seen = self._last_seen_of(label)
+            self.re_mint_events.append({
+                "event": OBJECT_RE_MINT,
+                "key": key,
+                "label": label,
+                "prior_keys": prior,
+                "held": any(e.label == label for e in self.entities.values()),
+                #: False means every prior key for this label came out of the
+                #: store and was never looked at here: a rehydration-driven
+                #: re-mint. `held` does not say this; see the docstring.
+                "prior_sighted": prior_sighted,
+                "since_last_seen_s": (
+                    None if (now is None or last_seen is None)
+                    else round(max(0.0, now - last_seen), 3)),
+            })
         return key
+
+    def _last_seen_of(self, label: str) -> float | None:
+        """When a key for `label` was last SEEN -- monotonic, or None.
+
+        The live entities first, because one of them is authoritative while it
+        exists; the drop record only when none is left. Both are needed: the
+        re-mint that matters most happens after the forget, when there is no
+        live entity to ask.
+        """
+        live = [e.last_seen for e in self.entities.values() if e.label == label]
+        if live:
+            return max(live)
+        return self._forgotten_last_seen.get(label)
 
     def adopt(self, key: str, label: str, bearing: float, persistence: float,
               *, now: float, age_s: float = 0.0,
-              head_yaw_deg: float | None = None) -> ObjectEntity:
+              head_yaw_deg: float | None = None,
+              head_pose_age_s: float | None = None) -> ObjectEntity:
         """Put a remembered object back in the model. Task 36 C.1.
 
         No sighting, no ramp, no `object.enter`: this row was admitted once
@@ -450,14 +602,25 @@ class ObjectModel:
         matcher's fix would last exactly until the next restart. `None` (a row
         written with no pose, or a row from before migration 0017) is the
         camera-frame arm, which is what that row honestly supports.
+
+        TASK 151 STEP 3: `head_pose_age_s` is the row's own `pose_age_s`, which
+        belongs to that same pose, so a rehydrated row re-written on the
+        heartbeat describes the moment it was SEEN and not the moment it was
+        re-written.
         """
         entity = ObjectEntity(
             key=key, label=label, first_seen=now - age_s, last_seen=now - age_s,
             persistence=max(0.0, min(1.0, persistence)), bearing=bearing,
             admitted=True, sightings=0, rehydrated=True,
-            head_yaw_deg=head_yaw_deg,
+            head_yaw_deg=head_yaw_deg, head_pose_age_s=head_pose_age_s,
         )
         self.entities[key] = entity
+        # TASK 151 STEP 4. A ROW THAT CAME BACK IS A KEY THIS MODEL HOLDS, so
+        # the next mint for this label is a re-mint and must count as one. This
+        # is the 78,967-row arm: the restart reads the shelf back, the stale
+        # bearing refuses it, and a second shelf is minted -- which is a re-mint
+        # whether or not this process ever SAW the first one.
+        self._keys_per_label[label] = self._keys_per_label.get(label, 0) + 1
         tail = key.rsplit(":", 1)[-1]
         if tail.isdigit():
             self._next_id = max(self._next_id, int(tail) + 1)
@@ -584,7 +747,8 @@ class ObjectModel:
 
     def sight(self, detections: list[ObjectDetection], now: float,
               frame_wh: tuple[int, int],
-              head_yaw_deg: float | None = None) -> None:
+              head_yaw_deg: float | None = None,
+              head_pose_age_s: float | None = None) -> None:
         """One detector frame. rules 1, "Per-frame boost once".
 
         TASK 151: `head_yaw_deg` is the head pose THESE detections were taken
@@ -594,6 +758,10 @@ class ObjectModel:
         taken with. `None` -- the default, which every caller with no pose
         feed takes -- is the honest no-pose arm: the matcher compares in the
         camera frame and the entity records no pose. It is not a zero.
+
+        TASK 151 STEP 3: `head_pose_age_s` rides with it, recorded on the
+        entity so the `entities` row it is written to describes ONE moment --
+        the sighting's -- in all three of its pose columns.
         """
         boosted: set[str] = set()
         claimed: set[str] = set()
@@ -605,7 +773,7 @@ class ObjectModel:
                 # rules 1: "a new entity starts at 0.25" -- `sight_object(0.0)`.
                 bearing, width = bearing_and_width(det.bbox, float(frame_wh[0]))
                 entity = ObjectEntity(
-                    key=self._mint(det.label), label=det.label,
+                    key=self._mint(det.label, now), label=det.label,
                     first_seen=now, last_seen=now,
                     persistence=sight_object(0.0) if boost else 0.0,
                     bearing=bearing, width=width,
@@ -613,13 +781,21 @@ class ObjectModel:
                     cell=grid_cell(det.bbox, frame_wh),
                     frame_w=float(frame_wh[0]),
                     head_yaw_deg=head_yaw_deg,
+                    head_pose_age_s=head_pose_age_s,
                 )
                 self.entities[entity.key] = entity
             else:
-                entity.see(det, now, frame_wh, head_yaw_deg=head_yaw_deg)
+                entity.see(det, now, frame_wh, head_yaw_deg=head_yaw_deg,
+                           head_pose_age_s=head_pose_age_s)
                 if boost:
                     entity.persistence = sight_object(entity.persistence)
             claimed.add(entity.key)
+            #: TASK 151 STEP 4. This process has now SEEN this label, whether
+            #: the detection landed on a new key or an existing one. Recorded
+            #: after the mint above, so a re-mint on this same detection still
+            #: reads `prior_sighted` off the PRIOR sightings and not off this
+            #: one. `adopt` deliberately does not touch this set.
+            self._sighted_labels.add(entity.label)
             if not entity.admitted and entity.persistence >= OBJECT_ADMIT_TH:
                 entity.admitted = True
                 self.enters.append({"event": OBJECT_ENTER, "key": entity.key,
@@ -670,6 +846,14 @@ class ObjectModel:
             entity.persistence = decay(entity.persistence, dt, OBJECT_TTL_S)
             if entity.persistence >= OBJECT_FORGET_TH:
                 continue
+            # TASK 151 STEP 4. The forget is where the re-mint's clock starts,
+            # so the moment is kept before the entity goes. Recorded for BOTH
+            # drop arms below and whatever the reason, because what the row
+            # reports is "how long since anything with this label was seen",
+            # not why it stopped being held.
+            self._forgotten_last_seen[entity.label] = max(
+                self._forgotten_last_seen.get(entity.label, float("-inf")),
+                entity.last_seen)
             if not entity.admitted:
                 # rules 1, forget row: "never-admitted entities below 0.10 drop
                 # silently" -- no viewpoint clause on this half.
@@ -824,12 +1008,20 @@ class ObjectsStage:
             # whatever its `head_yaw_deg` column happens to hold -- and a row
             # written before migration 0017 has neither.
             head_yaw = row.get("head_yaw_deg")
+            # TASK 151 STEP 3: and the AGE of that pose, gated by the same
+            # frame and dropped with it -- a pose the row does not really have
+            # has no age either, and an age without a pose would be a number
+            # describing nothing.
+            pose_age = row.get("pose_age_s")
             if str(row.get("yaw_frame") or "") != BODY_FRAME:
                 head_yaw = None
+                pose_age = None
             entity = self.model.adopt(
                 str(key), str(label), float(yaw), persistence, now=now, age_s=age,
                 head_yaw_deg=(float(head_yaw)
-                              if isinstance(head_yaw, (int, float)) else None))
+                              if isinstance(head_yaw, (int, float)) else None),
+                head_pose_age_s=(float(pose_age)
+                                 if isinstance(pose_age, (int, float)) else None))
             self.counters.rehydrated += 1
             # Seeded, so the heartbeat does not rewrite the whole table on the
             # first tick of every restart: nothing here is news to the store.
@@ -914,9 +1106,13 @@ class ObjectsStage:
         # tick and the entity's with the pose of its own last sighting. The
         # pose is read here and not inside the model because the model has no
         # reader -- the same division as `entity_rows`.
-        head, _ = self._head_pose(self._wall())
+        # TASK 151 STEP 3: the AGE comes too, and is recorded on whatever
+        # entity the detection lands on. `entity_rows` no longer reads a pose
+        # of its own, so this is the only place a pose enters an object row.
+        head, head_age = self._head_pose(self._wall())
         self.model.sight(found, now, (int(w), int(h)),
-                         head_yaw_deg=None if head is None else head.yaw_deg)
+                         head_yaw_deg=None if head is None else head.yaw_deg,
+                         head_pose_age_s=None if head is None else head_age)
         self._drain_events()
         if self.write_entities:
             self._write_entities()
@@ -979,10 +1175,45 @@ class ObjectsStage:
         ask afterwards what the head was doing when this bearing was taken;
         that is why `head_yaw_deg` and `pose_age_s` are written down rather
         than looked up.
+
+        **TASK 151 STEP 3: THE ROW'S TWO ANGLES COME FROM ONE MOMENT, AND
+        UNTIL NOW THEY DID NOT.** This method used to read the CURRENT pose
+        (`self._head_pose(wall)`) and pair it with `entity.bearing_rad`, which
+        is the bearing of the entity's LAST SIGHTING -- a heartbeat write five
+        minutes after a head turn put today's head yaw beside a bearing taken
+        at another one and called the difference `body_yaw_deg`. Three
+        consequences, all measured or read in results 151 finding 3:
+
+          * the compensated angle was wrong by the whole head excursion
+            between the sighting and the write, which under face tracking is
+            the excursion that made a stored camera bearing stale in a median
+            2.54 s (section M);
+          * `head_yaw_deg` on the row claimed to be "the pose the compensation
+            used" and was, but the compensation itself was of the wrong
+            bearing, so the arithmetic checked out and the answer did not --
+            the paragraph above says a frame error can be swapped for another
+            silently, and this was the one inside the house;
+          * `_rehydrate_once` reads this very row back as "the pose that
+            applied when this bearing was taken" (step 2's `head_yaw_deg`
+            field), so **the rehydrated arm inherited it** and a restart
+            handed the repaired matcher a pose from the wrong instant.
+
+        The fix is the PERSON ROW's arrangement, which has always been right:
+        `room.py:entity_rows` forms a person's `body_yaw_deg` from the bearing
+        off `entity.bbox` and the pose of that same tick, and its own comment
+        says why -- "splitting them would leave two angles from two different
+        moments on one row". An object's bearing is older than the tick, so the
+        pose has to travel WITH it: `ObjectEntity.head_yaw_deg` and
+        `head_pose_age_s`, recorded at the sighting in `see`, and nothing here
+        asks the reader for a pose at all. The fold in `room.py:_objects` takes
+        the same three off the same entity, so the row and the snapshot are one
+        reading of one object and not two.
+
+        It is self-correcting at the next sighting, which is why the
+        instrument for it is a test and not a count.
         """
         wall = self._wall()
         now = self._clock()
-        head, head_age = self._head_pose(wall)
         rows: dict[str, dict[str, Any]] = {}
         for entity in self.model.admitted():
             #: `bearing_rad` is positive RIGHT and contract 3.5's `yaw_deg` is
@@ -995,8 +1226,10 @@ class ObjectsStage:
             #: changed NOTHING about it: same subtraction, same rounding, same
             #: value. `_match` is now the second consumer of this geometry and
             #: the comment above is the reason it may not be typed twice.
-            body_yaw = body_frame_yaw_deg(
-                None if head is None else head.yaw_deg, entity.bearing_rad)
+            #: STEP 3 changed only WHICH POSE goes in: the entity's own, from
+            #: the sighting `bearing_rad` was taken at, so both arguments are
+            #: one moment's. See this method's docstring.
+            body_yaw = body_frame_yaw_deg(entity.head_yaw_deg, entity.bearing_rad)
             body_yaw = None if body_yaw is None else round(body_yaw, 2)
             rows[entity.key] = {
                 "kind": ENTITY_KIND,
@@ -1011,8 +1244,9 @@ class ObjectsStage:
                 # angle it has, never the presence of a number.
                 "body_yaw_deg": body_yaw,
                 "yaw_frame": IDENTITY_TF if body_yaw is None else BODY_FRAME,
-                "head_yaw_deg": None if head is None else round(head.yaw_deg, 2),
-                "pose_age_s": None if head is None else head_age,
+                "head_yaw_deg": (None if entity.head_yaw_deg is None
+                                 else round(entity.head_yaw_deg, 2)),
+                "pose_age_s": entity.head_pose_age_s,
             }
         return rows
 
@@ -1075,11 +1309,21 @@ class ObjectsStage:
                             exc_info=True)
 
     def _drain_events(self) -> None:
+        # TASK 151 STEP 4. THE MODEL COUNTS, THE STAGE REPORTS -- and the mirror
+        # happens before the store check, so a run on the log fallback still
+        # carries the number on `tick_summary` and in `describe()`. Assignment
+        # and not `+=`: the model's count is cumulative for the life of the
+        # process and so is this counter, and adding a cumulative total to
+        # itself every tick is the fault this line is one keystroke away from.
+        self.counters.re_mints = self.model.re_mints
+        self.counters.re_mints_rehydrated = self.model.re_mints_rehydrated
         if self.store is None:
             self.model.enters.clear()
             self.model.leaves.clear()
+            self.model.re_mint_events.clear()
             return
-        for event in (*self.model.enters, *self.model.leaves):
+        for event in (*self.model.enters, *self.model.leaves,
+                      *self.model.re_mint_events):
             if event["event"] == OBJECT_ENTER:
                 self.counters.admitted += 1
             try:
@@ -1089,6 +1333,7 @@ class ObjectsStage:
                 log.warning("perception.objects: ledger append failed", exc_info=True)
         self.model.enters.clear()
         self.model.leaves.clear()
+        self.model.re_mint_events.clear()
 
     # ---- the record --------------------------------------------------
 

@@ -603,7 +603,15 @@ def test_health_covers_the_brain_the_units_the_store_and_the_integrations(
     # so the assertion is known to test the sentence and not merely the shape.
     # `available` is still False and still means what it meant: the brain never
     # imports perception and has no reachability probe for it.
-    assert body["perception"] == {
+    # TASK 151 STEP 4 added the nested `objects` block -- the re-mint counter,
+    # read off perception's newest `tick_summary` row. The equality is kept,
+    # with `objects` compared apart from the four above: this store has no
+    # perception row in it, so what it asserts here is the ABSENT reading, and
+    # a `re_mints: 0` on an unmeasured box would be the false zero the counter
+    # exists to replace.
+    perception = dict(body["perception"])
+    objects = perception.pop("objects")
+    assert perception == {
         "available": False,
         "reason": (
             "perception runs as its own unit (perception.service) on its own "
@@ -614,6 +622,9 @@ def test_health_covers_the_brain_the_units_the_store_and_the_integrations(
         "store_socket": None,
         "store_socket_up": False,
     }
+    assert objects["re_mints"] is None
+    assert "no 'tick_summary' row from perception" in objects["reason"]
+    assert objects["ts"] is None
     # TASK 118: the UNITS are this box's (perception and the brain); the
     # engines are readings of the addresses the brain uses, two of them on
     # gx10-2 and one a container, and none of them is asked of systemctl here.

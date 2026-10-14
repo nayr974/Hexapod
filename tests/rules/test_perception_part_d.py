@@ -1519,3 +1519,679 @@ def test_a_rehydrated_row_whose_frame_names_the_camera_is_read_as_having_no_pose
     assert stage.counters.rehydrated == 1
     assert stage.model.entities["obj:shelf:25"].head_yaw_deg is None
     assert set(stage.model.entities) == {"obj:shelf:25", "obj:shelf:26"}
+
+
+# ======================================================================
+# TASK 151 STEP 3 -- the object row's two angles come from ONE moment
+# ======================================================================
+
+
+def _pose_aged(head_yaw_deg, age_s, *, wall=1_800_000_000.0):
+    """A `PoseReader` whose yaw AND whose AGE are read out of mutable cells.
+
+    `_pose_moving` can swing the head; this can also make the pose older,
+    which is what the third pose column needs: `pose_age_s` is "how old that
+    pose was" (`row_keys.ROSTER_POSE_AGE_S`), so a test that never changed it
+    would assert the right column from a fixture in which the right and the
+    wrong answer are the same number.
+
+    Built by calling the BRAIN's own writer (`body_pose_row`), like `_pose`.
+    """
+    from brain.body.telemetry import body_pose_row
+    from perception.body_pose import PoseReader
+
+    seq = [0]
+
+    def get(table, key):
+        seq[0] += 1
+        return {"json": body_pose_row(
+            yaw_deg=head_yaw_deg[0], pitch_deg=0.0, moving=False,
+            ts="2026-09-26T11:00:00.000Z", received_at=wall - age_s[0],
+            seq=seq[0])}
+
+    return PoseReader(get, clock=lambda: wall)
+
+
+def test_a_heartbeat_row_written_after_a_head_turn_carries_the_sightings_pose():
+    """**TASK 151 STEP 3, AND IT IS ONE ROW WITH TWO MOMENTS ON IT.**
+
+    `entity_rows` used to pair the CURRENT head pose with the entity's
+    LAST-SEEN bearing, so every heartbeat write after a head turn put today's
+    yaw beside a bearing taken at another one and called the difference
+    `body_yaw_deg`. `_rehydrate_once` then reads that row back as "the pose
+    that applied when this bearing was taken", so a restart inherited it.
+
+    The drive: the shelf is seen twice at camera bearing +10 with the head at
+    0 and a pose 0.05 s old. The head then turns to +20, the pose becomes
+    0.2 s old, NOTHING is detected, and the heartbeat writes the row again.
+
+    The three pose columns must all describe the SIGHTING -- head yaw 0.0,
+    pose age 0.05, `body_yaw_deg` 0 - 10 = -10 -- and the live pose is
+    asserted to really be +20 at 0.2 s first, or this test would pass against
+    a head that never moved.
+    """
+    wall = 1_800_000_000.0
+    head, age = [0.0], [0.05]
+    pose = _pose_aged(head, age, wall=wall)
+    store = _Store()
+    now = [0.0]
+    detector = _Detector([_at_bearing("shelf", 10.0, 2.0)])
+    stage, faces = _stage(store, lambda: now[0], detector, pose=pose)
+
+    pose(_slot())
+    stage(_slot())                                   # one sighting: not admitted
+    now[0] = 1.0
+    faces.last.etag = "y"
+    pose(_slot())
+    stage(_slot())                                   # two sightings: admitted
+    first = [s for s in store.sets if s[0] == "entities"]
+    assert len(first) == 1, "the admitted shelf must have been written once"
+    key = first[0][1]
+    assert stage.model.entities[key].head_yaw_deg == pytest.approx(0.0)
+    assert stage.model.entities[key].head_pose_age_s == pytest.approx(0.05)
+
+    # the head turns away and the pose gets older; nothing is detected
+    head[0] = 20.0
+    age[0] = 0.2
+    detector.answer = []
+    now[0] = 1.0 + obj.ENTITY_HEARTBEAT_S + 1.0
+    faces.last.etag = "z"
+    pose(_slot())
+    stage(_slot())
+
+    # the live pose really is somewhere else, or there is nothing to get wrong
+    live = pose.latest(now=wall)
+    assert live is not None
+    assert live.yaw_deg == pytest.approx(20.0)
+    assert live.age_s(now=wall) == pytest.approx(0.2)
+
+    rows = [s for s in store.sets if s[0] == "entities" and s[1] == key]
+    assert len(rows) == 2, "the heartbeat must have written the row again"
+    row = rows[-1][2]
+    assert row["head_yaw_deg"] == pytest.approx(0.0), (
+        "the heartbeat row carries the pose of the WRITE, not of the sighting "
+        "its bearing came from: two angles from two moments on one row")
+    assert row["pose_age_s"] == pytest.approx(0.05)
+    assert row["yaw"] == pytest.approx(math.radians(10.0), abs=1e-4)
+    assert row["yaw_frame"] == "body"
+    assert row["body_yaw_deg"] == pytest.approx(-10.0, abs=0.01)
+    # the pair's moment equal, read off the row itself: the compensated angle
+    # IS this row's own two numbers subtracted, with nothing from outside it
+    assert (row["head_yaw_deg"] - math.degrees(row["yaw"])
+            == pytest.approx(row["body_yaw_deg"], abs=0.01))
+
+
+def test_an_object_last_seen_with_no_pose_is_not_given_the_current_one():
+    """The other direction, and the one a `getattr` default would swallow.
+
+    The shelf is seen while the body is not reporting, so there is no pose
+    that belongs to its bearing. The body then starts reporting at +20. The
+    row must still say `head_camera` and leave all four columns NULL -- the
+    pose that arrived afterwards is not the pose that bearing was taken at,
+    and `yaw_frame` is what a consumer reads to know which angle it has
+    (`brain/row_keys.py` on the four keys).
+    """
+    wall = 1_800_000_000.0
+    reporting = [False]
+    head = [20.0]
+
+    from brain.body.telemetry import body_pose_row
+    from perception.body_pose import PoseReader
+
+    seq = [0]
+
+    def get(table, key):
+        if not reporting[0]:
+            return None
+        seq[0] += 1
+        return {"json": body_pose_row(
+            yaw_deg=head[0], pitch_deg=0.0, moving=False,
+            ts="2026-09-26T11:00:00.000Z", received_at=wall, seq=seq[0])}
+
+    pose = PoseReader(get, clock=lambda: wall)
+    store = _Store()
+    now = [0.0]
+    detector = _Detector([_at_bearing("shelf", 10.0, 2.0)])
+    stage, faces = _stage(store, lambda: now[0], detector, pose=pose)
+
+    pose(_slot())
+    stage(_slot())
+    now[0] = 1.0
+    faces.last.etag = "y"
+    pose(_slot())
+    stage(_slot())                                   # admitted, with no pose
+
+    reporting[0] = True
+    detector.answer = []
+    now[0] = 1.0 + obj.ENTITY_HEARTBEAT_S + 1.0
+    faces.last.etag = "z"
+    pose(_slot())
+    stage(_slot())
+
+    assert pose.latest(now=wall) is not None, "the body must be reporting now"
+    rows = [s for s in store.sets if s[0] == "entities"]
+    assert len(rows) == 2
+    row = rows[-1][2]
+    assert row["yaw_frame"] == IDENTITY_TF
+    assert row["head_yaw_deg"] is None
+    assert row["body_yaw_deg"] is None
+    assert row["pose_age_s"] is None
+    assert row["yaw"] is not None
+
+
+# ======================================================================
+# TASK 151 STEP 4 -- the re-mint counter and row
+# ======================================================================
+
+
+def _re_mint_rows(store):
+    from perception.row_keys import OBJECT_RE_MINT
+    return [a for a in store.appends if a.get("event") == OBJECT_RE_MINT]
+
+
+def test_a_forgotten_object_re_detected_after_a_head_turn_is_one_re_mint():
+    """**THE RULED DRIVE, AND THE DOMINANT CAUSE (results 151 section 1.3).**
+
+    The tracker forgets an object after ~22.8 s of non-sighting while the same
+    object is next detected after a median 57.59 s, so a FRESH key is minted on
+    more than half of all re-detections -- 78,967 durable `obj:` rows for 30
+    labels on gx10-1. This drives exactly that, through the real stage and the
+    real viewpoint bump:
+
+      * the shelf is seen twice at camera bearing +10 and admitted;
+      * the head turns twice, 20 s apart, with nothing detected -- which is
+        what both lets the admitted row be forgotten (`object_should_leave`
+        needs `>= 2` head positions, bumped here by the real
+        `body_pose.HeadPoseMotion` off a real pose delta) and decays its
+        persistence past `OBJECT_FORGET_TH`;
+      * the head comes back to 0 and the SAME shelf is detected at the SAME
+        camera bearing, and a new key is minted for it.
+
+    **THE COUNTER MUST NOT MOVE ON EITHER OF THE FIRST TWO.** A first sighting
+    is a mint and not a fault, and forgetting is not a mint at all; the
+    assertions are placed at both so a counter that fired on every mint, or on
+    the drop, reddens here rather than on the live box. `since_last_seen_s` is
+    59.0 because the shelf was last seen at 1.0 and re-minted at 60.0 -- the
+    gap the TTL argument is about, on the row, in the clock the model reads.
+    """
+    from perception.body_pose import HeadPoseMotion
+    from perception.row_keys import OBJECT_RE_MINT
+
+    head = [0.0]
+    pose = _pose_moving(head)
+    store = _Store()
+    now = [0.0]
+    shelf = _at_bearing("shelf", 10.0, 2.0)
+    detector = _Detector([shelf])
+    stage, faces = _stage(store, lambda: now[0], detector, pose=pose)
+    motion = HeadPoseMotion(pose, objects=stage.model)
+
+    pose(_slot())
+    motion.shift(now[0])                 # the reference pose: no bump
+    stage(_slot())
+    assert len(stage.model.entities) == 1
+    first_key = next(iter(stage.model.entities))
+    assert stage.model.re_mints == 0, "a first sighting is not a re-mint"
+    assert stage.counters.re_mints == 0
+
+    now[0] = 1.0
+    faces.last.etag = "y"
+    pose(_slot())
+    motion.shift(now[0])
+    stage(_slot())
+    assert stage.model.entities[first_key].admitted
+    assert stage.counters.re_mints == 0, "a second SIGHTING is not a re-mint"
+
+    detector.answer = []
+    for i, yaw in enumerate((20.0, 40.0), start=1):
+        head[0] = yaw
+        now[0] = 1.0 + i * 20.0
+        faces.last.etag = f"turn{i}"
+        pose(_slot())
+        motion.shift(now[0])
+        stage(_slot())
+    assert stage.model.viewpoint == 2, (
+        "the head turn did not bump the viewpoint, so the admitted row could "
+        "never be forgotten and this test is not driving the fault")
+    assert first_key not in stage.model.entities
+    assert stage.counters.re_mints == 0, "forgetting is not a re-mint"
+
+    head[0] = 0.0
+    now[0] = 60.0
+    faces.last.etag = "back"
+    detector.answer = [shelf]
+    pose(_slot())
+    motion.shift(now[0])
+    stage(_slot())
+
+    assert len(stage.model.entities) == 1
+    new_key = next(iter(stage.model.entities))
+    assert new_key != first_key, (
+        "the re-detection landed on the old key, so there is no re-mint here "
+        "to count and this fixture no longer drives the fault")
+    assert stage.model.re_mints == 1
+    assert stage.counters.re_mints == 1
+    assert stage.describe()["counters"]["re_mints"] == 1
+
+    rows = _re_mint_rows(store)
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["event"] == OBJECT_RE_MINT
+    assert row["key"] == new_key
+    assert row["label"] == "shelf"
+    assert row["prior_keys"] == 1
+    assert row["held"] is False, (
+        "the label had been forgotten before the re-mint: section 1.3's arm, "
+        "not section M's")
+    assert row["prior_sighted"] is True, (
+        "this process watched the first shelf itself, so this is not a "
+        "rehydration-driven re-mint")
+    assert stage.model.re_mints_rehydrated == 0
+    assert stage.counters.re_mints_rehydrated == 0
+    assert row["since_last_seen_s"] == pytest.approx(59.0)
+
+
+def test_the_counter_reaches_the_tick_summary_row_at_an_undotted_path():
+    """`tick.stage_counters` collects every dict called `counters`, so the
+    counter is on the row a reader already has without a line in `tick.py`.
+
+    AND THE PATH HAS NO DOT IN IT, which is not decoration: a stage path with
+    a literal dot (`persons.tracker`) is NOT reachable by
+    `json_extract('$.stage_counters.persons.tracker.x')` -- the dot parses as
+    nested objects and the extract returns NULL for ever.
+    """
+    from perception.row_keys import OBJECT_RE_MINTS, TICK_STAGE_OBJECTS
+    from perception.tick import LogLedger, PerceptionTick
+
+    model = obj.ObjectModel()
+    model.sight([_at_bearing("shelf", 0.0, 2.0)], 0.0, (1920, 1080))
+    model.sight([_at_bearing("shelf", 20.0, 2.0)], 1.0, (1920, 1080))
+    store = _Store()
+    stage, _ = _stage(store, lambda: 2.0, _Detector([]))
+    stage.model = model
+    stage(_slot())                                   # drains, mirrors the count
+
+    row = PerceptionTick(stages=[stage],
+                         ledger=LogLedger("test")).summary_row()
+    assert "." not in TICK_STAGE_OBJECTS
+    assert row["stage_counters"][TICK_STAGE_OBJECTS][OBJECT_RE_MINTS] == 1
+
+
+def test_a_first_sighting_of_each_label_never_moves_the_counter():
+    """THE ARM THAT KEEPS THE COUNTER FROM MEASURING THE DETECTOR.
+
+    Three labels, each seen for the first time and then seen again and again.
+    Three keys are minted; none of them is a re-mint, and the repeated
+    sightings land on the rows that exist. A counter incremented on every
+    `_mint` would read 3 here, which is the number of CLASSES the detector saw
+    -- exactly the quantity the ruling says must not be counted.
+    """
+    model = obj.ObjectModel()
+    dets = [_at_bearing("shelf", 0.0, 38.0),
+            _at_bearing("lamp", 20.0, 2.0, y=(300.0, 400.0)),
+            _at_bearing("desk", -20.0, 2.0, y=(800.0, 900.0))]
+    for t in range(6):
+        model.sight(dets, float(t), (1920, 1080))
+        model.tick(float(t))
+    assert len(model.entities) == 3
+    assert {e.label for e in model.entities.values()} == {"shelf", "lamp", "desk"}
+    assert all(e.sightings == 6 for e in model.entities.values())
+    assert model.re_mints == 0
+    assert model.re_mint_events == []
+
+
+def test_a_matcher_refusal_of_a_row_still_held_is_a_re_mint_marked_held():
+    """SECTION M's ARM, which step 2 repaired and this counts.
+
+    No pose, so the camera frame is the only frame both angles are in and a
+    20 deg head turn is indistinguishable from the shelf moving -- the state
+    every run before a body reports is in, and the state the whole room was in
+    before step 2. The first row is STILL in the model when the second key is
+    minted, so `held` is true and the two arms are told apart on the row.
+    """
+    model = obj.ObjectModel()
+    near, _ = _turned(0.0, 10.0)
+    far, _ = _turned(0.0, 30.0)
+    assert obj.iou(near.bbox, far.bbox) == 0.0
+    model.sight([near], 0.0, (1920, 1080))
+    model.sight([far], 1.0, (1920, 1080))
+    assert len(model.entities) == 2, "this fixture must fork, or it counts nothing"
+    assert model.re_mints == 1
+    (row,) = model.re_mint_events
+    assert row["label"] == "shelf"
+    assert row["prior_keys"] == 1
+    assert row["held"] is True
+    assert row["prior_sighted"] is True
+    assert model.re_mints_rehydrated == 0
+    assert row["since_last_seen_s"] == pytest.approx(1.0)
+
+
+def test_a_re_mint_over_a_rehydrated_row_is_counted_as_one():
+    """**THE 78,967-ROW ARM, AND THE REASON `adopt` REGISTERS THE LABEL.**
+
+    A row comes back from `entities` and the model then mints a SECOND key for
+    its label. Nothing in this process ever saw the first shelf, so a counter
+    that only knew about labels it had minted itself would read 0 -- and the
+    durable table would go on growing with nothing counting it. The row below
+    is the camera-frame-labelled one from
+    `test_a_rehydrated_row_whose_frame_names_the_camera_is_read_as_having_no_
+    pose`: the rehydration must believe the frame, so the 20 deg turn forks,
+    and the fork is what this counts.
+    """
+    wall = 1_800_000_000.0
+    seen = _dt.datetime.fromtimestamp(wall - 1.0, _dt.UTC).isoformat(
+        timespec="milliseconds").replace("+00:00", "Z")
+    stage = _rehydrating_stage(
+        [_row("obj:shelf:25", "shelf", 10.0, 1.0, seen,
+              head_yaw_deg=0.0, yaw_frame=IDENTITY_TF)],
+        _pose(20.0), [_at_bearing("shelf", 30.0, 2.0)])
+    assert stage.counters.rehydrated == 1
+    assert set(stage.model.entities) == {"obj:shelf:25", "obj:shelf:26"}
+    assert stage.counters.re_mints == 1
+    rows = _re_mint_rows(stage.store)
+    assert len(rows) == 1
+    assert rows[0]["key"] == "obj:shelf:26"
+    assert rows[0]["prior_keys"] == 1
+    assert rows[0]["held"] is True
+    assert rows[0]["prior_sighted"] is False, (
+        "nothing in this process ever SIGHTED a shelf, so every prior key for "
+        "the label came out of the store")
+    assert stage.counters.re_mints_rehydrated == 1
+    assert stage.model.re_mints == 1, "the total carries it as well as the subset"
+
+
+def test_the_counter_surfaces_on_the_health_endpoints_perception_block(tmp_path):
+    """`GET /api/health`'s `perception` block, off the row perception writes.
+
+    The brain does not import perception and has no probe for it, so the
+    counter is lifted out of the newest `tick_summary` ledger row. Both halves
+    are REAL here -- a real `PerceptionTick.summary_row()` over a real
+    `ObjectsStage`, appended to a real `Store`, and read back by the real
+    `HealthMonitor` -- because what can break is the `LIKE` that finds the row
+    in the store's own serialisation, and a hand-built row would agree with a
+    reader that had it wrong.
+    """
+    from brain.console.health import HealthMonitor
+    from brain.store import Store
+    from perception.row_keys import OBJECT_RE_MINTS, OBJECT_RE_MINTS_REHYDRATED
+    from perception.tick import LogLedger, PerceptionTick
+
+    model = obj.ObjectModel()
+    model.sight([_at_bearing("shelf", 0.0, 2.0)], 0.0, (1920, 1080))
+    model.sight([_at_bearing("shelf", 20.0, 2.0)], 1.0, (1920, 1080))
+    stage, _ = _stage(_Store(), lambda: 2.0, _Detector([]))
+    stage.model = model
+    stage(_slot())
+    row = PerceptionTick(stages=[stage],
+                         ledger=LogLedger("test")).summary_row()
+    assert row["stage_counters"]["objects"][OBJECT_RE_MINTS] == 1
+
+    with Store.open(tmp_path / "health.db") as store:
+        monitor = HealthMonitor(store=store, units=(), engines=())
+        absent = monitor._perception_health()["objects"]
+        assert absent[OBJECT_RE_MINTS] is None, (
+            "with no tick_summary row the counter must read ABSENT and never 0")
+        assert "no 'tick_summary' row" in absent["reason"]
+
+        store.append("ledger", {"source": "perception", "json": row},
+                     writer="perception")
+        fresh = HealthMonitor(store=store, units=(), engines=())
+        block = fresh._perception_health()
+        assert block["objects"][OBJECT_RE_MINTS] == 1
+        assert block["objects"][OBJECT_RE_MINTS_REHYDRATED] == 0, (
+            "none of these re-mints was over a rehydrated row, and 0 here is "
+            "a measurement: the key was present on the row")
+        assert block["objects"]["reason"] is None
+        assert block["objects"]["ts"] is not None
+
+
+def test_a_perception_process_without_the_counter_reads_absent_and_says_why(tmp_path):
+    """FIVE WAYS TO HAVE NO NUMBER AND NONE OF THEM IS ZERO.
+
+    The row below is a real `tick_summary` with the counter deleted, which is
+    what the running perception process's rows look like until it is restarted
+    onto this change. A 0 there would be read as "the fault does not happen on
+    this box" by the first person to look.
+    """
+    from brain.console.health import HealthMonitor
+    from brain.store import Store
+    from perception.row_keys import OBJECT_RE_MINTS
+    from perception.tick import LogLedger, PerceptionTick
+
+    stage, _ = _stage(_Store(), lambda: 0.0, _Detector([]))
+    stage(_slot())
+    row = PerceptionTick(stages=[stage],
+                         ledger=LogLedger("test")).summary_row()
+    assert OBJECT_RE_MINTS in row["stage_counters"]["objects"]
+    del row["stage_counters"]["objects"][OBJECT_RE_MINTS]
+
+    with Store.open(tmp_path / "old.db") as store:
+        store.append("ledger", {"source": "perception", "json": row},
+                     writer="perception")
+        block = HealthMonitor(store=store, units=(), engines=())._perception_health()
+        assert block["objects"][OBJECT_RE_MINTS] is None
+        assert "predates task 151" in block["objects"]["reason"]
+
+
+def test_the_room_fold_and_the_entity_row_are_one_reading_of_one_object():
+    """TASK 151 STEP 3, THE INVARIANT `room.py:_objects` ALREADY DECLARED.
+
+    Its own comment says "the pose half moves with the entity row, or this fold
+    and that row would be two readings of one object in two frames, and
+    `_bearing_of` would be picking between them" -- `room_now.objects[]` and the
+    `entities` row ARE read by one function in the console. So when the row
+    stopped taking the current pose the fold had to stop as well, and this is
+    the assertion that says so: the shelf is seen at head 0, the head turns to
+    +20, and both surfaces must still carry the sighting's pose and the SAME
+    three numbers.
+
+    `RoomStage` is built with no persons stage on purpose: `_objects` reads
+    `self.objects.model.admitted()` and nothing else, so the fold is driven
+    here by its real writer with nothing else standing in for it.
+    """
+    from perception.room import RoomStage
+
+    wall = 1_800_000_000.0
+    head, age = [0.0], [0.05]
+    pose = _pose_aged(head, age, wall=wall)
+    store = _Store()
+    now = [0.0]
+    detector = _Detector([_at_bearing("shelf", 10.0, 2.0)])
+    stage, faces = _stage(store, lambda: now[0], detector, pose=pose)
+
+    pose(_slot())
+    stage(_slot())
+    now[0] = 1.0
+    faces.last.etag = "y"
+    pose(_slot())
+    stage(_slot())                                   # admitted at head 0
+
+    head[0] = 20.0
+    age[0] = 0.2
+    detector.answer = []
+    now[0] = 2.0
+    faces.last.etag = "z"
+    pose(_slot())
+    stage(_slot())
+
+    live = pose.latest(now=wall)
+    assert live is not None and live.yaw_deg == pytest.approx(20.0)
+
+    room = RoomStage(None, objects=stage, pose=pose, wall=lambda: wall,
+                     entities=False)
+    (fold,) = room._objects()
+    row = next(iter(stage.entity_rows().values()))
+
+    assert fold["head_yaw_deg"] == pytest.approx(0.0), (
+        "the room fold carries the CURRENT pose while the entity row carries "
+        "the sighting's: two readings of one object in two frames")
+    assert fold["pose_age_s"] == pytest.approx(0.05)
+    assert fold["yaw_deg"] == pytest.approx(-10.0, abs=0.01)
+    assert fold["yaw_frame"] == "body"
+    # and the two surfaces are ONE reading, number for number
+    assert fold["yaw_deg"] == pytest.approx(row["body_yaw_deg"])
+    assert fold["head_yaw_deg"] == pytest.approx(row["head_yaw_deg"])
+    assert fold["pose_age_s"] == pytest.approx(row["pose_age_s"])
+    assert fold["bearing_rad"] == pytest.approx(row["yaw"])
+
+
+def test_the_health_read_of_the_counter_uses_the_ledgers_expression_index(tmp_path):
+    """**THE ANSWER WAS RIGHT THE WHOLE TIME, SO ONLY THE PLAN CAN SAY THIS.**
+
+    `_object_counters` first asked for the newest `tick_summary` with a `LIKE`
+    over the `json` TEXT. It returned the correct row every time. What it also
+    did was defeat migration 0016's `ledger_source_event_id ON ledger (source,
+    json_extract(json, '$.event'), id DESC)` -- a `LIKE` over the text cannot
+    use an EXPRESSION index -- so the predicate filtered on `source` alone and
+    then sorted a temp B-tree over every perception row in the store. Measured
+    on the live store by the orchestrator (relayed, 1,621,678 ledger rows,
+    gx10-1): **3838.61 ms against 0.24 ms for the same returned id, 16,000x**,
+    on a table that never prunes. No value-asserting test could ever have
+    caught it, which is the same shape as a census whose denominator is
+    structurally zero: correct output, useless instrument.
+
+    So this asserts the PLAN, of the statement the reader REALLY issues -- the
+    SQL is recorded off the store's own connection for the duration of the real
+    `_object_counters()` call rather than retyped here, because a retyped copy
+    is a second spelling that drifts away from the subject silently. Two
+    guards keep the assertion honest: the index is asserted PRESENT first (so
+    the plan is not being read on a store that has nothing to use), and the
+    rejected `LIKE` form is EXPLAINed on the same connection as a control, so
+    the two assertions below are seen to discriminate rather than being
+    something every statement passes.
+
+    **NO WALL-CLOCK ARM, DELIBERATELY.** On this one-row temporary store both
+    forms answer in microseconds, so a timing assertion here would measure
+    nothing it claims to and would red on a busy box. The plan is the whole of
+    what is observable in a test.
+
+    A DECOY ROW is appended AFTER the `tick_summary` one, with a higher id, so
+    the event half of the predicate is doing work: drop it and `id desc limit
+    1` returns the decoy and the value assertion reddens.
+    """
+    from brain.console.health import HealthMonitor
+    from brain.store import Store
+    from perception.row_keys import OBJECT_RE_MINTS, OBJECTS_REHYDRATED
+    from perception.tick import LogLedger, PerceptionTick
+
+    model = obj.ObjectModel()
+    model.sight([_at_bearing("shelf", 0.0, 2.0)], 0.0, (1920, 1080))
+    model.sight([_at_bearing("shelf", 20.0, 2.0)], 1.0, (1920, 1080))
+    stage, _ = _stage(_Store(), lambda: 2.0, _Detector([]))
+    stage.model = model
+    stage(_slot())
+    summary = PerceptionTick(stages=[stage],
+                             ledger=LogLedger("test")).summary_row()
+    assert summary["stage_counters"]["objects"][OBJECT_RE_MINTS] == 1
+
+    class _Recorder:
+        """The store's connection, with every statement kept."""
+
+        def __init__(self, conn):
+            self._conn = conn
+            self.calls: list[tuple] = []
+
+        def execute(self, sql, params=()):
+            self.calls.append((sql, list(params)))
+            return self._conn.execute(sql, params)
+
+        def __getattr__(self, name):
+            return getattr(self._conn, name)
+
+    with Store.open(tmp_path / "plan.db") as store:
+        index = store._conn.execute(
+            "SELECT sql FROM sqlite_master WHERE type='index' AND name=?",
+            ("ledger_source_event_id",)).fetchall()
+        assert len(index) == 1, (
+            "the expression index is absent, so this store cannot tell a plan "
+            "that uses it from one that cannot")
+        assert "json_extract(json, '$.event')" in index[0]["sql"]
+
+        store.append("ledger", {"source": "perception", "json": summary},
+                     writer="perception")
+        store.append("ledger",
+                     {"source": "perception",
+                      "json": {"event": OBJECTS_REHYDRATED, "rows": 0}},
+                     writer="perception")          # the decoy, newer id
+
+        recorder = _Recorder(store._conn)
+        store._conn = recorder
+        try:
+            block = HealthMonitor(store=store, units=(), engines=())._object_counters()
+        finally:
+            store._conn = recorder._conn
+
+        # the answer, which was never the problem and is asserted anyway
+        assert block[OBJECT_RE_MINTS] == 1, (
+            "the event half of the predicate selected the decoy, so the read "
+            "is not finding the newest tick_summary at all")
+        assert block["reason"] is None
+
+        reads = [c for c in recorder.calls if c[0].lstrip().upper().startswith("SELECT")]
+        assert len(reads) == 1, "one statement, or the plan below names the wrong one"
+        sql, params = reads[0]
+        assert "json_extract(json, '$.event') = ?" in sql, (
+            "the reader is not asking for the indexed expression; a LIKE over "
+            "the json text cannot use `ledger_source_event_id`")
+        plan = [r["detail"] for r in
+                store._conn.execute("EXPLAIN QUERY PLAN " + sql, params).fetchall()]
+        assert any("ledger_source_event_id" in d and "<expr>=?" in d for d in plan), plan
+        assert not any("USE TEMP B-TREE" in d for d in plan), plan
+
+        # THE CONTROL, SEEN TO FIRE. The rejected form, on this connection:
+        # the index is still used for `source` alone and the ORDER BY falls
+        # back to a temp B-tree over every perception row.
+        like_sql = sql.replace("json_extract(json, '$.event') = ?",
+                               '"json" LIKE ?')
+        like_params = list(params)
+        like_params[1] = '%"event": "tick_summary"%'
+        like_plan = [r["detail"] for r in
+                     store._conn.execute("EXPLAIN QUERY PLAN " + like_sql,
+                                         like_params).fetchall()]
+        assert any("USE TEMP B-TREE" in d for d in like_plan), (
+            "the control did not fire, so the two assertions above are not "
+            "telling an indexed plan from an unindexed one")
+        assert not any("<expr>=?" in d for d in like_plan), like_plan
+
+
+def test_held_does_not_separate_a_rehydration_re_mint_and_prior_sighted_does():
+    """**TWO AXES, AND READING ONE FOR THE OTHER IS THE MISTAKE TO CLOSE.**
+
+    `held` says whether a live entity for the label was in the model when the
+    key was minted. A row adopted by `_rehydrate_once` IS live, so `held` is
+    TRUE for a re-mint over a rehydrated row and TRUE for a matcher refusal of
+    a row this process watched itself -- it cannot tell them apart, and the
+    first `tick_summary` after a restart is written minutes after the whole
+    table was adopted on the first tick, so that is exactly the reading where
+    it matters.
+
+    This drives both arms and asserts the collapse directly: `held` equal on
+    the two, `prior_sighted` different. Without the second assertion the first
+    would look like a bug in the instrument rather than the reason there are
+    two keys.
+    """
+    wall = 1_800_000_000.0
+    seen = _dt.datetime.fromtimestamp(wall - 1.0, _dt.UTC).isoformat(
+        timespec="milliseconds").replace("+00:00", "Z")
+    rehydrated = _rehydrating_stage(
+        [_row("obj:shelf:25", "shelf", 10.0, 1.0, seen,
+              head_yaw_deg=0.0, yaw_frame=IDENTITY_TF)],
+        _pose(20.0), [_at_bearing("shelf", 30.0, 2.0)])
+    (over_store,) = _re_mint_rows(rehydrated.store)
+
+    watched = obj.ObjectModel()
+    near, _ = _turned(0.0, 10.0)
+    far, _ = _turned(0.0, 30.0)
+    watched.sight([near], 0.0, (1920, 1080))
+    watched.sight([far], 1.0, (1920, 1080))
+    (over_watched,) = watched.re_mint_events
+
+    assert over_store["held"] == over_watched["held"] is True, (
+        "`held` is the live-vs-forgotten axis and reads the same on both, "
+        "which is why it is not the rehydration axis")
+    assert over_store["prior_sighted"] is False
+    assert over_watched["prior_sighted"] is True
+    # and the counters split the same way
+    assert (rehydrated.model.re_mints,
+            rehydrated.model.re_mints_rehydrated) == (1, 1)
+    assert (watched.re_mints, watched.re_mints_rehydrated) == (1, 0)

@@ -545,6 +545,33 @@ def test_the_roster_status_value_is_the_trackers_own_word():
     assert bk.ROSTER_STATUS_UNKNOWN_STABLE == track.STATUS_UNKNOWN_STABLE
 
 
+def test_the_re_mint_counter_name_is_the_writers_own_field():
+    """TASK 151 STEP 4. A COUNTER THE BRAIN READS OFF A ROW PERCEPTION WRITES.
+
+    `brain/console/health.py` lifts `stage_counters.objects.re_mints` onto
+    `GET /api/health`'s perception block, and the brain never imports
+    perception -- which is the exact arrangement this module exists for. The
+    writer's end is a DATACLASS FIELD NAME, which no constant can be, so this
+    is the only thing that can hold the two spellings together: the field is
+    asserted present on a real `ObjectCounters`, and the stage path against
+    `ObjectsStage.name` itself.
+
+    The dot matters. A stage path containing a literal dot is not reachable by
+    `json_extract('$.stage_counters.persons.tracker.x')` -- the dot parses as
+    nested objects and the extract returns NULL for ever -- so the counter was
+    put on the `objects` stage and not a sub-path of it.
+    """
+    from perception.objects import ObjectCounters, ObjectsStage
+
+    assert pk.OBJECT_RE_MINTS in vars(ObjectCounters()), (
+        "the declared counter name is not a field of the writer's counters")
+    assert pk.OBJECT_RE_MINTS_REHYDRATED in vars(ObjectCounters())
+    assert pk.TICK_STAGE_OBJECTS == ObjectsStage.name
+    assert "." not in pk.TICK_STAGE_OBJECTS
+    assert pk.OBJECT_RE_MINT in pk.PERCEPTION_EVENTS
+    assert pk.OBJECT_RE_MINT in pk.LINTED_EVENTS
+
+
 def test_the_mirror_is_complete_in_the_other_direction_too():
     """Every perception surface is in the brain's registry with the same sets."""
     for key, spec in pk.SURFACES.items():

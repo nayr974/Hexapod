@@ -49,6 +49,11 @@ from ..row_keys import (
     HEALTH_RECALL,
     HEALTH_REWARM,
     HEALTH_TOOLS,
+    OBJECT_RE_MINTS,
+    OBJECT_RE_MINTS_REHYDRATED,
+    TICK_STAGE_COUNTERS,
+    TICK_STAGE_OBJECTS,
+    TICK_SUMMARY,
 )
 from .events import _utcnow
 
@@ -59,6 +64,22 @@ TTL_S = 3.0
 #: One `systemctl --user show`, and one engine `/health` GET.
 SYSTEMCTL_TIMEOUT_S = 2.0
 PROBE_TIMEOUT_S = 1.5
+
+#: TASK 151 STEP 4. How long the object counters lifted off perception's newest
+#: `tick_summary` row are held. Longer than `TTL_S` ON PURPOSE and not for
+#: tidiness: `tick_summary` is written once a MINUTE (`tick.py`'s
+#: `_summary_every_s`), so a shorter window buys a console polling once a second
+#: nothing at all -- the newest row cannot have changed -- at the cost of one
+#: more indexed read per poll. The number this serves is cumulative for the
+#: life of the perception process, so a reader is differencing two scrapes
+#: minutes apart in any case.
+#:
+#: IT IS NOT WHAT MAKES THE READ CHEAP, and it must not be mistaken for that.
+#: The read is 0.24 ms because the predicate uses `ledger_source_event_id`
+#: (see `_object_counters`); while it was a `LIKE` the cache only meant that
+#: one poll in thirty cost 3.8 s instead of every poll, which is a 3.8 s
+#: `/api/health` either way.
+PERCEPTION_COUNTERS_TTL_S = 30.0
 
 #: The properties one `systemctl --user show` asks for. Deliberately few: this
 #: runs every few seconds for five units.
@@ -278,6 +299,9 @@ class HealthMonitor:
         self._cache: list[dict[str, Any]] | None = None
         self._engines_cache: list[dict[str, Any]] = []
         self._cached_at = -1e9
+        #: TASK 151 STEP 4. `_object_counters`' own cache, on its own window.
+        self._objects_cache: dict[str, Any] | None = None
+        self._objects_cached_at = -1e9
         self._lock = asyncio.Lock()
         self._last_states: dict[str, str] = {}
 
@@ -483,7 +507,117 @@ class HealthMonitor:
                        "(source 'perception'), not from this endpoint"),
             "store_socket": str(socket.path) if socket is not None else None,
             "store_socket_up": socket is not None,
+            #: TASK 151 STEP 4. NESTED INSIDE THIS BLOCK DELIBERATELY: a new
+            #: TOP-LEVEL `/health` key must be declared in
+            #: `brain/row_keys.py:HEALTH_WRITES` and is asserted EQUAL there,
+            #: and this is not a key of `Brain.health()` at all -- it is this
+            #: endpoint's own, read off a row, exactly as the `reason` above
+            #: says perception's health is read.
+            "objects": self._object_counters(),
         }
+
+    def _object_counters(self) -> dict[str, Any]:
+        """`stage_counters.objects` off perception's newest `tick_summary` row.
+
+        TASK 151 STEP 4 -- WHERE THE RE-MINT COUNTER SURFACES, AND WHY IT IS A
+        ROW READ AND NOT A PROBE. The brain does not import perception and has
+        no reachability probe for it (`_perception_health`'s `reason`), so the
+        only live reading of a perception counter available here is the row
+        perception already writes once a minute. `tick.stage_counters` collects
+        every stage's `counters` dict onto `tick_summary`, which is why nothing
+        in perception had to be plumbed for this surface.
+
+        **EVERY FAILURE IS A REASON AND NOT A ZERO.** A missing store, a ledger
+        that will not read, no `tick_summary` row yet, a row with no `objects`
+        counters, and a perception process that predates this counter are five
+        distinct states and NONE of them is "no re-mints happened". They each
+        leave `re_mints` None and name themselves in `reason`, because a
+        counter that reads 0 when it was never measured is the false-ZERO fault
+        (CLAUDE.md), and this counter exists to be believed.
+
+        `ts` is the row's own timestamp, so a reader can tell a live number
+        from one left behind by a perception process that died an hour ago.
+        """
+        from .perception_views import PERCEPTION_SOURCE
+
+        now = self.clock()
+        if (self._objects_cache is not None
+                and now - self._objects_cached_at < PERCEPTION_COUNTERS_TTL_S):
+            return self._objects_cache
+        out: dict[str, Any] = {
+            OBJECT_RE_MINTS: None,
+            OBJECT_RE_MINTS_REHYDRATED: None,
+            "ts": None,
+            "read_from": (f"the newest `ledger` row with source "
+                          f"'{PERCEPTION_SOURCE}' and event '{TICK_SUMMARY}', "
+                          f"`{TICK_STAGE_COUNTERS}.{TICK_STAGE_OBJECTS}`"),
+            "reason": None,
+        }
+        store = self.store if self.store is not None else getattr(self.brain, "store", None)
+        query = getattr(store, "query", None)
+        if store is None or not callable(query):
+            out["reason"] = "no store with a query is attached to this console"
+            self._objects_cache, self._objects_cached_at = out, now
+            return out
+        try:
+            #: **`event` IS A QUERYABLE COLUMN ON `ledger` AND THE INDEX IS
+            #: BUILT FOR EXACTLY THIS READ.** Migration 0016 added
+            #: `ledger_source_event_id ON ledger (source,
+            #: json_extract(json, '$.event'), id DESC)` -- an EXPRESSION index
+            #: -- and `store.py:_EXPR_COLUMNS` maps the `event` key to that
+            #: same `json_extract`, so this predicate, the index and the
+            #: `ORDER BY id DESC` are one thing and the row comes back off a
+            #: three-column index seek.
+            #:
+            #: THIS WAS WRITTEN AS A `LIKE` OVER THE `json` TEXT FIRST, AND THE
+            #: COMMENT HERE SAID THE EVENT NAME "LIVES INSIDE THE json TEXT, SO
+            #: THE EVENT HALF IS A LIKE". A `LIKE` over the text cannot use an
+            #: expression index, so the predicate filtered on `source` alone
+            #: and sorted a temp B-tree over every perception row in the store:
+            #: measured on the live store (1,621,678 ledger rows, gx10-1)
+            #: **3838.61 ms against 0.24 ms, the same returned id -- 16,000x**,
+            #: growing with a table that never prunes. The two forms return the
+            #: SAME ANSWER, which is why no value-asserting test could catch it
+            #: and why `tests/rules/test_perception_part_d.py` pins the QUERY
+            #: PLAN of the statement this line issues instead.
+            rows = query("ledger",
+                         {"source": PERCEPTION_SOURCE, "event": TICK_SUMMARY},
+                         "id desc", 1)
+        except Exception:  # noqa: BLE001 -- a read that fails is a reason
+            log.warning("console: the perception object counters could not be read",
+                        exc_info=True)
+            out["reason"] = "the ledger could not be read"
+            self._objects_cache, self._objects_cached_at = out, now
+            return out
+        row = dict(rows[0]) if rows else None
+        if row is None:
+            out["reason"] = (f"no '{TICK_SUMMARY}' row from perception in this "
+                             f"store yet")
+            self._objects_cache, self._objects_cached_at = out, now
+            return out
+        out["ts"] = row.get("ts")
+        payload = row.get("json")
+        counters = None
+        if isinstance(payload, dict):
+            stages = payload.get(TICK_STAGE_COUNTERS)
+            if isinstance(stages, dict):
+                counters = stages.get(TICK_STAGE_OBJECTS)
+        if not isinstance(counters, dict):
+            out["reason"] = (f"that row carries no "
+                             f"`{TICK_STAGE_COUNTERS}.{TICK_STAGE_OBJECTS}`")
+        elif OBJECT_RE_MINTS not in counters:
+            out["reason"] = (f"that row's `{TICK_STAGE_OBJECTS}` counters have "
+                             f"no `{OBJECT_RE_MINTS}`: the perception process "
+                             f"that wrote it predates task 151 step 4")
+        else:
+            out[OBJECT_RE_MINTS] = counters[OBJECT_RE_MINTS]
+            #: The rehydration subset, beside the total. Absent on a process
+            #: that carries the total and not this one, and `None` then rather
+            #: than 0 for the same reason as everything else in this block.
+            out[OBJECT_RE_MINTS_REHYDRATED] = counters.get(
+                OBJECT_RE_MINTS_REHYDRATED)
+        self._objects_cache, self._objects_cached_at = out, now
+        return out
 
     def _maybe_publish(
         self, obj: dict[str, Any], units: list[dict[str, Any]], store: dict[str, Any]

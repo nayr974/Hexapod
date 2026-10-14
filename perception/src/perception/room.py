@@ -740,15 +740,24 @@ class RoomStage:
         that row would be two readings of one object in two frames, and
         `_bearing_of` would be picking between them. The four keys are the
         roster entry's and the `entities` row's, spelled once.
+
+        **TASK 151 STEP 3, AND IT IS THE SENTENCE ABOVE BEING KEPT.** The pose
+        half moved with the entity row, so when `objects.py:entity_rows`
+        stopped pairing the CURRENT pose with the LAST-SEEN bearing this fold
+        had to stop too -- leaving it would have made exactly the two readings
+        in two frames that paragraph forbids, with `_bearing_of` picking
+        between them. All three pose values now come off the ENTITY, recorded
+        at the sighting its bearing was taken at (`ObjectEntity.head_yaw_deg`,
+        `head_pose_age_s`); `objects.py:entity_rows`' docstring carries the
+        measurement and the rehydration argument.
         """
         if self.objects is None:
             return []
         try:
-            head, head_age = self._head_pose(self._wall())
             out = []
             for e in sorted(self.objects.model.admitted(), key=lambda e: -e.persistence):
-                body_yaw = (None if head is None
-                            else round(head.yaw_deg - math.degrees(e.bearing_rad), 2))
+                body_yaw = (None if e.head_yaw_deg is None
+                            else round(e.head_yaw_deg - math.degrees(e.bearing_rad), 2))
                 out.append({
                     "key": e.key, "label": e.label,
                     "confidence": round(max(0.0, min(1.0, e.persistence)), 4),
@@ -757,8 +766,9 @@ class RoomStage:
                     "frame": IDENTITY_TF,
                     "yaw_deg": body_yaw,
                     "yaw_frame": IDENTITY_TF if body_yaw is None else BODY_FRAME,
-                    "head_yaw_deg": None if head is None else round(head.yaw_deg, 2),
-                    "pose_age_s": None if head is None else head_age,
+                    "head_yaw_deg": (None if e.head_yaw_deg is None
+                                     else round(e.head_yaw_deg, 2)),
+                    "pose_age_s": e.head_pose_age_s,
                 })
             return out
         except Exception:  # noqa: BLE001

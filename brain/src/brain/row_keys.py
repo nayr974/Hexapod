@@ -231,6 +231,9 @@ __all__ = [
     "ROOM_OBJECTS_WRITES",
     "OBJECT_ENTER",
     "OBJECT_LEAVE",
+    "OBJECT_RE_MINT",
+    "OBJECT_RE_MINTS",
+    "OBJECT_RE_MINTS_REHYDRATED",
     "PERCEPTION_EVENTS",
     "ATTENTIVE_FLIP_ATTENTIVE",
     "ATTENTIVE_FLIP_PRIOR_S",
@@ -369,6 +372,7 @@ __all__ = [
     "TICK_PULL_HZ",
     "TICK_STAGES",
     "TICK_STAGE_COUNTERS",
+    "TICK_STAGE_OBJECTS",
     "TICK_STARTED",
     "TICK_STOPPED",
     "TICK_SUMMARY",
@@ -567,6 +571,61 @@ ATTENTIVE_FLIP_PRIOR_S = "prior_s"
 OBJECT_ENTER = "object.enter"
 OBJECT_LEAVE = "object.leave"
 OBJECTS_REHYDRATED = "objects.rehydrated"
+#: TASK 151 STEP 4. ONE ROW PER RE-MINT: a key minted for a label this model
+#: ALREADY holds -- or has held -- a key for, which is the FAULT and not a
+#: first sighting. `objects.ObjectModel._mint` records it;
+#: `objects.ObjectsStage._drain_events` writes it beside `object.enter`.
+#:
+#: WHY THE DISTINCTION IS THE WHOLE INSTRUMENT. Results 151 section 1.3: the
+#: tracker forgets an object after ~22.8 s of non-sighting while the same
+#: object is next detected after a median 57.59 s, so a FRESH key is minted on
+#: more than half of all re-detections -- 78,967 durable `obj:` rows for 30
+#: labels on gx10-1. A counter over EVERY mint would measure the DETECTOR; this
+#: one measures the forgetting, which is why a first sighting of a label must
+#: not move it.
+#:
+#: Keys: `key` (the key just minted), `label`, `prior_keys` (how many keys this
+#: model has already held for that label), `held` (true when a live entity for
+#: the label is STILL in the model -- the matcher refused a row it has, section
+#: M's arm -- false when the label had been forgotten first, section 1.3's
+#: arm), `since_last_seen_s` (seconds since the most recent prior key for this
+#: label was last seen, None when nothing in this process recorded it) and
+#: `at`.
+#:
+#: NOT in `ROOM_EVENT_TYPES`: this is an instrument, and ROOM.md does not need
+#: a line saying the robot forgot a lamp and minted it again.
+OBJECT_RE_MINT = "object.re_mint"
+
+#: The COUNTER's name -- a field of `objects.ObjectCounters`, so it rides
+#: `tick_summary.stage_counters.objects` (`tick.stage_counters` collects every
+#: dict called `counters`), and the brain lifts it onto `/api/health`'s
+#: `perception` block. DECLARED IN BOTH MODULES BECAUSE THE BRAIN READS A KEY
+#: PERCEPTION WRITES and never imports perception;
+#: `tests/rules/test_row_keys.py` pins this spelling against the writer's own
+#: field name, which is the only thing that can.
+OBJECT_RE_MINTS = "re_mints"
+
+#: The SUBSET of `OBJECT_RE_MINTS` whose prior keys for that label were all
+#: REHYDRATED and never sighted by the running process -- another field of
+#: `objects.ObjectCounters`, beside the total and never instead of it.
+#:
+#: IT EXISTS FOR THE FIRST MINUTE AFTER A RESTART, which is the reading a
+#: restart is judged on. `_rehydrate_once` adopts the whole table on the first
+#: tick, so the first `tick_summary` can carry re-mints over rows this process
+#: has never seen -- the 78,967-row arm -- mixed into one total with re-mints
+#: over objects it watched itself. `held` on the row does NOT separate those
+#: two: it says whether a live entity for the label was in the model at mint
+#: time, and a freshly adopted row IS live, so `held` is true on both. The
+#: axis that separates them is `prior_sighted` on the row and this counter
+#: beside it.
+OBJECT_RE_MINTS_REHYDRATED = "re_mints_rehydrated"
+
+#: The `stage_counters` path the counter above lives at -- `ObjectsStage.name`,
+#: and the reason the counter was put on the `objects` stage and not a
+#: sub-stage of it. A stage path containing a literal dot is NOT reachable by
+#: `json_extract('$.stage_counters.persons.tracker.x')`: the dot parses as
+#: nested objects and the extract returns NULL for ever. This path has no dot.
+TICK_STAGE_OBJECTS = "objects"
 SCENE_LIGHTING_CHANGE = "scene.lighting_change"
 
 #: TASK 42 PART B. The SEV detector's four ledger events (`perception/sev.py`).
@@ -643,7 +702,8 @@ PERCEPTION_EVENTS: frozenset[str] = frozenset({
     WAKE, RETIRED_WRITE_SUMMARY,
     PERSON_ENTER, PERSON_LEAVE, PERSON_REAPPEAR, PERSON_IDENTITY_RESOLVED,
     PERSON_ATTENTIVE_FLIP,
-    OBJECT_ENTER, OBJECT_LEAVE, OBJECTS_REHYDRATED, SCENE_LIGHTING_CHANGE,
+    OBJECT_ENTER, OBJECT_LEAVE, OBJECTS_REHYDRATED, OBJECT_RE_MINT,
+    SCENE_LIGHTING_CHANGE,
     SEV_EVENT, SEV_DROPPED, SEV_SILENT, SEV_RECOVERED,
     SEV_HELD, SEV_ABORTED, SEV_CALL, SEV_PAUSED, SEV_RESUMED,
 })

@@ -376,3 +376,169 @@ demonstrates it changes the behaviour it was built to change** — two real shel
 apart in the room were merged into one row before it and are refused after — **and its
 effect on the live churn rate is unmeasured.** Those are three different claims and
 only the first two are supported tonight.
+
+---
+
+## STEPS 4 AND 3 — BUILT 2026-10-14 (gx10-1)
+
+**Provenance:** figures marked **[M]** were measured by this session on the live
+box; **[A]** by the agent that built the change, in `/dev/shm/hx151` against a
+real `Store.open` temp database. Nothing here is relayed from the other box.
+
+### 4.0 THE BRIEF'S OWN §4 IS DEAD BY RULING, AND THIS SECTION DOES NOT IMPLEMENT IT
+
+Task 151 §4 is headed "THE SMALLEST CHANGE" and recommends `OBJECT_TTL_S`
+60.0 -> 300.0 as one constant in one file. **It is not implemented and the
+constant is untouched** (`persistence.py:263` still `60.0`; `git diff` on that
+file 0 lines **[M]**). Three records refute it and the planning session ruled on
+them: §M.7 above ("`OBJECT_TTL_S` is not the lever"; 75.0 % of stores are past
+the matcher's own 1.236 deg tolerance at 60 s and 84.0 % at 300 s, so the two
+values are the same answer); CLAUDE.md's correction dated 2026-10-09 23:30Z;
+and the ruling of 2026-10-10 02:01Z, "the TTL is not ruled on it". The live
+items are the two below, step 4 before step 3 by that ruling's order.
+
+### 4.1 STEP 4 — the `re_mint` counter, and the reading the ruling left open
+
+Ruled: *"a `re_mint` counter and row, incremented where a key is minted for a
+label the model already holds under another key (the fault, as distinct from a
+first sighting)"*.
+
+Names, declared in BOTH `row_keys` modules (held equal by
+`test_the_two_keys_modules_agree`): event `object.re_mint`, counters `re_mints`
+and `re_mints_rehydrated`, stage path `objects` (asserted dot-free, because a
+dotted stage key is unreachable by `json_extract('$.stage_counters.a.b.c')`
+for ever).
+
+**THE JUDGEMENT CALL, AND ITS EVIDENCE.** "A label the model already holds" is
+read over the model's own per-label key ledger, **not** over `self.entities`.
+The reason is the dominant cause itself: `tick()` deletes the entity BEFORE
+minting, so a test of `self.entities` reads ZERO on exactly the fault the
+counter was ruled to measure. This is demonstrated, not argued — reverse-apply
+arm **4c** restores the `self.entities` reading and the ruled drive goes RED at
+`assert 0 == 1` **[A]**. A plausible reading of the ruling would have shipped a
+counter that reports nothing.
+
+**TWO AXES, BECAUSE ONE OF THEM DOES NOT SEPARATE WHAT I SAID IT DID.** I
+asked whether the first minute after a restart (re-mints over freshly adopted
+rows) was separable from sighting-driven re-mints and said `held` would do it.
+**It does not, and that is my error.** `held` is live-vs-forgotten: a row
+adopted by `_rehydrate_once` IS live in `self.entities`, so `held` reads TRUE
+for a rehydration re-mint and TRUE for a matcher refusal of a row this process
+watched. The second axis is `prior_sighted` — whether any PRIOR key for the
+label was ever SIGHTED by this process, set in `sight()` after the mint and
+deliberately not by `adopt()`, because a rehydrated row is a key the model
+holds and not a thing it has looked at. So:
+
+* `prior_sighted False` + `prior_keys >= 1` -> every prior key came from the
+  store -> **rehydration-driven**;
+* `prior_sighted True` -> this process saw a prior key itself -> sighting-driven,
+  which `held` then splits into the matcher refusal (§M's arm) and the
+  forget-then-redetect (§1.3's arm).
+
+`re_mints_rehydrated` carries that subset on `tick_summary` and `/api/health`;
+`re_mints` keeps its meaning as the TOTAL. Driven by
+`test_held_does_not_separate_a_rehydration_re_mint_and_prior_sighted_does`,
+which asserts `held` equal and true on both arms and the counters `(1,1)`
+against `(1,0)` **[A]**.
+
+**The first-sighting arm is the one a naive counter fails.** Three labels seen
+six times each gives 3 keys, 18 sightings and `re_mints == 0`; a counter on
+every mint reads 3 there, which is the number of classes the detector saw and
+not a fault at all **[A]**.
+
+### 4.2 STEP 3 — the object row's two angles from one moment
+
+Ruled: *"the object row's two angles come from ONE moment, the sighting's pose
+carried with the bearing (as the person row does)"*.
+
+`ObjectsStage.entity_rows()` read the CURRENT pose and paired it with the
+bearing of the entity's LAST SIGHTING, so a heartbeat write after a head turn
+put today's head yaw beside a bearing taken at another one and called the
+difference `body_yaw_deg`; `_rehydrate_once` then read that row back as "the
+pose that applied when this bearing was taken", so the rehydrated arm inherited
+it. `entity_rows()` now reads no pose at all and takes all three values off the
+entity; `ObjectEntity` carries `head_pose_age_s` beside `head_yaw_deg`.
+
+`room.py:_objects()` was carried too, slightly beyond the ruling's literal
+text, because that method's own comment IS the invariant ("the pose half moves
+with the entity row, or this fold and that row would be two readings of one
+object in two frames") — leaving it would have CREATED the disagreement step 3
+closes.
+
+**THE COLUMN SET IS BYTE-IDENTICAL** — `git diff` over `store/acl.py`,
+`schema.sql`, `store/migrations` and `persistence.py` is 0 lines **[M]**. Nine
+keys, same order; only which pose goes into three of their values changed. A
+before/after read of the live rows is therefore readable across the restart.
+
+Two intended consequences, both tested: `body_yaw_deg` no longer changes on a
+pan, so the heartbeat writes fewer DISTINCT rows; and an object last seen while
+the body was not reporting keeps all four pose columns NULL with
+`yaw_frame: head_camera` even after the body starts reporting, because a pose
+that arrived afterwards is not the pose that bearing was taken at.
+
+### 4.3 THE HEALTH READ WAS A 3.8-SECOND SCAN, AND NO VALUE TEST COULD SEE IT
+
+The counter reaches `/api/health` through `_perception_health` (nested, so
+`HEALTH_WRITES` is untouched). Its first form read perception's newest
+`tick_summary` with `json LIKE '%"event": "tick_summary"%'`. Measured by me on
+the live store, 1,621,678 ledger rows, **both forms returning the same id [M]**:
+
+| predicate | time | plan |
+|---|---|---|
+| `json LIKE '%"event": "tick_summary"%'` | **3838.61 ms** | `SEARCH ledger USING INDEX ledger_source_event_id (source=?)` + `USE TEMP B-TREE FOR ORDER BY` |
+| `json_extract(json,'$.event') = ?` | **0.24 ms** | `SEARCH ledger USING INDEX ledger_source_event_id (source=? AND <expr>=?)` |
+
+16,000x. `ledger_source_event_id` is an EXPRESSION index on
+`(source, json_extract(json,'$.event'), id DESC)`, which a `LIKE` over the json
+TEXT cannot use, so the query filtered on `source` alone and sorted a temp
+B-tree over every perception row in the store. A 30 s cache hid it in testing:
+one poll in thirty cost 3.8 s rather than every poll, which is a 3.8 s
+`/api/health` either way. The cache is kept on CADENCE grounds only
+(`tick_summary` is written once a minute) and its comment now says outright that
+it is not what makes the read cheap.
+
+**THE STORE ALREADY EXPRESSED THIS AND THE FIX IS ONE KEY.**
+`store.py:92-94`'s `_EXPR_COLUMNS` maps `("ledger","event")` to
+`json_extract(json, '$.event')`, and the comment four lines above it warns that
+a caller-supplied path "would lose the index silently" **[M]**. So the tool
+existed, documented the exact hazard, and the first form reinvented the
+predicate wrongly — the "a check a tracked tool can already answer is not
+retyped" rule, from the inside.
+
+**THE PIN IS ON THE PLAN, NOT THE VALUE**, because the answer was right the
+whole time: with the `LIKE` restored, the value test and the `/api/health`
+contract test both stay GREEN and only the plan test reds **[A]**. It wraps the
+store's own connection for the duration of the real `_object_counters()` call,
+EXPLAINs the statement the reader actually issued (never a retyped copy, which
+would be a second spelling free to drift), asserts the index present in
+`sqlite_master` first so the plan is not read on a store with nothing to use,
+plants a DECOY perception row with a higher id so the event half is doing work,
+and EXPLAINs the rejected `LIKE` form on the same connection as a control — so
+the two plan assertions are shown to tell an indexed plan from an unindexed one
+rather than passing on everything. No wall-clock arm: on a one-row temp store
+both forms answer in microseconds, and that absence is written into the test's
+docstring so it is not read as an oversight.
+
+### 4.4 REVERSE-APPLY: SEVEN ARMS, NONE EXITED 0 [A]
+
+Step 4: **4a** increment and record removed -> 5 RED; **4b** `adopt()` no
+longer registers the label -> 1 RED (the 78,967-durable-row arm); **4c** "holds"
+read off `self.entities` -> 1 RED, the false zero on the dominant cause;
+**4d** `adopt()` also marks the label sighted -> 2 RED (`assert True is False`,
+the two axes collapsed); **4e** the rehydrated subset never increments -> 2 RED.
+Step 3: `entity_rows` reverted to the current pose -> 2 RED (`assert 20.0 ==
+0.0`, "two angles from two moments on one row"); `room.py:_objects` reverted ->
+1 RED ("two readings of one object in two frames").
+
+### 4.5 WHAT THIS DOES NOT ESTABLISH
+
+The landing rate. Step 4's own ruling says the read "rides the same
+face-tracking window as step 2's rate", and a Follow window needs a face
+present: at the time of writing `social.moment` reads `policy='explore'`,
+`best_who=None` and 42 focus entries all 0.0, with the robot asleep at depth
+1.0 **[M]**. So the counter is live and unexercised by Ryan's own room until he
+is in it — the same precondition as decision 68 and the `clamped_ticks` window.
+Three queue items, one precondition, and it is not one this session can
+manufacture. The first `tick_summary` after the restart will carry re-mints over
+freshly adopted rows; `prior_sighted=0` is that arm and is the one to read
+first, not noise to discount.

@@ -107,7 +107,7 @@ REGISTRY: dict[str, Reg] = {
     "perception/src/perception/room.py": Reg(
         PERCEPTION_KEYS, (), "writes the wake and room-event names", events=True),
     "perception/src/perception/objects.py": Reg(
-        PERCEPTION_KEYS, (), "writes the three object event names", events=True),
+        PERCEPTION_KEYS, (), "writes the four object event names", events=True),
     "perception/src/perception/body_pose.py": Reg(
         PERCEPTION_KEYS, ("body_pose",),
         "task 38 Part E.2: the READER of `state.body_pose`, the other end of "
@@ -205,9 +205,13 @@ REGISTRY: dict[str, Reg] = {
     ),
 
     "brain/src/brain/console/health.py": Reg(
-        BRAIN_KEYS, ("health",),
+        BRAIN_KEYS, ("health", "tick_summary"),
         "`GET /api/health` lifts twelve of `Brain.health()`'s keys to its own "
-        "top level; the brain's own `/health` is its only source", events=False),
+        "top level; the brain's own `/health` is its only source. TASK 151 "
+        "STEP 4 made it a reader of ONE perception surface as well -- the "
+        "`tick_summary` row it lifts `stage_counters.objects.re_mints` off -- "
+        "so `tick_summary` is registered here and the event name with it",
+        events=True),
 
     # -- the instruments -----------------------------------------------
     "bench/19/partB/speak_trace.py": Reg(
