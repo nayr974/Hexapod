@@ -753,13 +753,15 @@ sudo nmcli con mod "Wired connection 2" ipv4.method manual ipv4.addresses 192.16
 **Ruled as the default, pending your word:** the doors shut at FULL sleep only (the same test the head's idle motion already uses, so there is one notion of asleep in the code), and the dozing band keeps today's gradual slowing. If you want the robot to go quiet earlier, say "quiet while dozing too"; if the default is right, nothing is needed.
 **Why this way:** it matches your words literally, it changes one thing at a time, and you can widen it after you have seen it.
 
+## Answered
 ### 72. Which sources is the daily briefing made of? Today it is decided by list order (2026-10-14)
 **What:** the briefing fetches 18 sources (259 headlines on the 16:17Z run) and keeps the first 100 in the order the sources are listed, so what you hear is CBC, Daily Hive, Pitchfork and the weather, and nothing else, ever: both Victoria papers, Victoria Buzz, CHEK, the BBC, Ars Technica, Stereogum and every reddit feed fall below the cut (eight sources thrown away whole; gx10-1 measured it on the live row). The order is the order the feeds file happened to be in, which nobody chose as a ranking.
 **What is being done without asking (engineering, brief 175):** the 100 kept are taken in turns across the sources (five or six from each) instead of the first 100 in a row, so every source that answers reaches the summary. The total stays at 100 because the summary's prompt budget is sized to it.
 **Yours, two things:** (a) is an even share across sources what you want, or should some rank higher (local news first, music last, or your own order)? (b) reddit: there are four reddit feeds and reddit allows this fetcher one request a minute, so fetching all four costs three minutes of waiting every run; keeping ONE reddit feed costs nothing and loses nothing you were hearing today (none of them reached you). Recommendation: an even share, and one reddit feed, you naming which (or none).
 **Ready:** the even share lands with 175 either way; the reddit choice is one line in the sources list on the brain box, gx10-1's to edit on your word; a ranking, if you want one, is a small follow-up.
+**Ryan, 2026-10-14 17:14Z, verbatim:** "72: the top 5 from each source would be fine. Keep reddit feeds."
+**Taken as:** the briefing keeps the first FIVE items from every source that answers (18 sources, at most 90 of the 100 cap, each feed's own order), no ranking; all four reddit feeds stay in the list, so brief 175 paces them at reddit's one-a-minute and the fetch's wall cap is raised to cover it (the job runs every three hours; a few minutes of fetching is nothing). Closed; 175 amended with his words.
 
-## Answered
 ### 67. Asleep means no initiative (2026-10-14, ruled by Ryan unprompted)
 **Ryan, 2026-10-14 08:1xZ, verbatim:** "there's a bit of a conflict with the autonomy pressure, I asked the robot to sleep and it put itself to sleep, but then it woke up and asked me a question a few minutes later. While asleep, it shouldn't wake up to act, besides when a new person is detected or if woken up through it's wake up logic (by noise or speech)."
 **Ryan, 08:3xZ, verbatim:** "it also shouldn't make bids for attention (brightening its eyes or moving) while asleep, sleep should supress those things".

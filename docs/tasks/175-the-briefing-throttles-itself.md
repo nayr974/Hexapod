@@ -101,6 +101,23 @@ Author: the planning session, 2026-10-14, from gx10-1's results 170 section 12.
   `ok` counts across fires compare two populations (14 then 15 with no code
   change); statuses are read per host.
 
+## Ruled 2026-10-14 17:14Z (Ryan, decision 72, verbatim: "the top 5 from each source would be fine. Keep reddit feeds.")
+
+- **Step 2b is now: the first FIVE items of every source that answered, in
+  that feed's own order**, concatenated in source order (18 sources, at most
+  90 items, under `MAX_ITEMS`, which stays). Not round-robin; a per-source
+  constant `ITEMS_PER_SOURCE = 5` with his ruling cited. The fixture asserts
+  exactly five from a 20-item source, all of a 3-item source, and no source
+  dropped; reverse-apply shows positions 8-18 contributing 0.
+- **All four reddit feeds stay.** So step 2's per-host pacing covers them at
+  reddit's measured one request per 60 s per host, and `FETCH_WALL_CAP_S`
+  RISES to cover 18 sources with four paced same-host requests plus one
+  Retry-After retry each (state the arithmetic in the constant's comment;
+  300 s is the expected order, still a small fraction of the three-hour
+  interval). `skipped: wall_cap` stays as the recorded outcome if the cap
+  is ever reached. The paragraph above saying the cap is not raised is
+  superseded by his word.
+
 ## Out of scope
 
 - The 403 host beyond one agent attempt (a site that blocks fetchers is its
