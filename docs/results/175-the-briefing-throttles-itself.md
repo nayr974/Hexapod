@@ -334,6 +334,29 @@ same note results 174 §4 needed.
   missing row in a third costume;
 * the four gates, the receipt announced to gx10-1 directly, and its publish.
 
+## 8. The architecture of record
+
+**Serves `docs/architecture/personality.md` section 9** (the hands: tools and
+being useful — the briefing row).
+
+**The audit row moved in this push**, per the convention Ryan set on
+2026-10-14: section 14's `| 9 | memory, camera, briefing, deep think,
+enrolment tools |` row keeps its **LIVE** status, because the tools are live,
+and its note now records the pacing's true state —
+
+> **175 is IN THE TREE at `d8ca672b`, not yet on the robot**
+
+— rather than "175 paces it", which would have claimed a published change.
+`LIVE` in that table means *on the robot*, the brain restart is gx10-1's, and
+an offline green plus a receipted commit is not a field change. That is the
+same distinction results 174 §6 had to make about its own step line, and it
+is the distinction the audit exists to keep. The note moves to the fill itself
+once a post-restart `briefing_fetch` row is read.
+
+**No other row changed.** 175 touches no faculty's status: the briefing was
+already LIVE and stays LIVE; what changed is how politely it fetches and how
+its hundred items are chosen.
+
 ## 6. Request budget spent, for gx10-1's record
 
 **Five requests to `www.reddit.com` between 17:02:36Z and 17:04:04Z**, all
