@@ -137,6 +137,33 @@ ROBOT_TURN_SOURCES = {
     IV_PROPOSAL_DELIVER_TRIGGER: "iv_proposal_deliver",
 }
 
+#: **TASK 171 STEP 1: THE WAKE SET IS DATA, AND THE PARTITION HAS NO
+#: REMAINDER.** Ryan, 2026-10-14 08:1xZ (RYAN-DECISIONS 67): "While asleep, it
+#: shouldn't wake up to act, besides when a new person is detected or if woken
+#: up through it's wake up logic (by noise or speech)."
+#:
+#: `turn/gates.py:1516` carried this as a literal `("voice", "web",
+#: "presence")`, and the literal is the reason `proactive` was never
+#: considered: task 43 Part B.1 ADDED `presence` to it for the arrival wake and
+#: nobody asked what the other four triggers did there. The two tuples are
+#: declared rather than derived -- `ROBOT_TRIGGERS` could be computed as
+#: `PRIORITY - WAKE_TRIGGERS` and then a sixth trigger would join it silently,
+#: which is the opposite of what step 1 asks for. `test_rest_asleep.py`
+#: asserts they PARTITION `PRIORITY`: disjoint, and their union equal to its
+#: keys, so a sixth trigger reds here rather than picking a side by default.
+#:
+#: WAKE_TRIGGERS is "a person is reaching for the robot": his voice, the
+#: console, and a person appearing in the room. Everything else in `PRIORITY`
+#: is the ROBOT'S OWN impulse, which is exactly what must not wake it.
+WAKE_TRIGGERS: tuple[str, ...] = ("voice", "web", PRESENCE_TRIGGER)
+ROBOT_TRIGGERS: tuple[str, ...] = (
+    "inner_voice",
+    IV_PROPOSAL_TRIGGER,
+    SOCIAL_TRIGGER,
+    "ritual",
+    IV_PROPOSAL_DELIVER_TRIGGER,
+)
+
 #: `engine.py:265`, "Unknown trigger default", verbatim.
 DEFAULT_PRIORITY = 20
 

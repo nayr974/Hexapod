@@ -2571,8 +2571,25 @@ class Brain:
             from .social.bid import Answerer
             from .social.moment import Gate, Moment, MomentTask
 
+            #: **TASK 171: THE SCALAR, NOT THE WATCHER.** This line passed
+            #: `rest=self.rest_watch` from the day it was written, and
+            #: `RestWatcher` has NO `depth` (AST walk of the class: it carries
+            #: `last_depth`, `last_resting`, `last_w`, `_row_depth`), so
+            #: `Moment.rest_factor()` -- `1 - getattr(self._rest, "depth",
+            #: 0.0)` -- returned 1.0 at EVERY depth and every social decision
+            #: on this box has been taken by a robot that believed it was
+            #: awake. `submit.py:140`'s resting door reads `factor >= 1.0`, so
+            #: it was permanently OPEN: 0 of 1,951 `social.submit` rows carry
+            #: `resting` in `shut`, 0 of 403 `social.openness` rows ever read
+            #: `OPENNESS_RESTING`, and the robot spoke 2,890 ms at depth 1.0 at
+            #: 08:17:57Z on 2026-10-14, 88.5 s after Ryan asked it to sleep,
+            #: then again at 08:28:50Z (gx10-1's measurement, brief 171).
+            #: `moment.py:695` states the intent this constructor did not have:
+            #: "THE REST FACTOR COMES FROM THE IN-PROCESS SCALAR". `:2474`
+            #: already hands the gaze relay the same scalar, and `self.gates`
+            #: is built well above this line.
             self.social_moment = Moment(
-                self.store, relay=self.gaze_relay, rest=self.rest_watch)
+                self.store, relay=self.gaze_relay, rest=self.gates.rest)
             if cfg.social_answer:
                 self.social_answerer = Answerer(
                     self.store, self.social_moment, hub=self.hub,
@@ -2593,7 +2610,13 @@ class Brain:
 
             # Built here, attached to the store on the running loop in
             # `_lifespan` (the hook posts to that loop).
-            self.mood_push = MoodPusher(self.hub, converge, session_id=cfg.session_id)
+            self.mood_push = MoodPusher(
+                self.hub, converge, session_id=cfg.session_id,
+                #: TASK 171: a late binding, because `self.gates` is built
+                #: before this line but a lambda keeps the reading at PUSH
+                #: time -- the depth at the instant of the push is the only
+                #: one that answers "is it asleep now".
+                asleep=lambda: self.gates.rest.asleep if self.gates else False)
         self.app = build_app(
             engine=self.engine,
             hub=self.hub,
@@ -5611,6 +5634,15 @@ class Brain:
                 "floor": self.gates.config.floor_mode if self.gates else None,
                 "wake_names": list(self.gates.config.wake_names) if self.gates else [],
                 "silence_hold": bool(self.config.silence),
+                #: TASK 171. `asleep` is the ONE predicate every producer reads
+                #: (`RestScalar.asleep`: enabled and resting or any depth), and
+                #: `asleep_refusals` counts the robot-origin turns the gate has
+                #: refused for it, BY TRIGGER -- "it tried to act in its sleep"
+                #: and "which part of it tried" are different questions. Both
+                #: are 0 / empty until Ryan next asks it to sleep, so a zero
+                #: here is an instrument that has not fired, not a pass.
+                "asleep": bool(self.gates.rest.asleep) if self.gates else None,
+                "asleep_refusals": dict(self.gates.asleep_refusals) if self.gates else {},
             },
             # Task 10 Part D / task 11 Part F, added by the addendum's flip:
             # the decode path this process is on. `mode` is `BRAIN_DECODE_PACING`

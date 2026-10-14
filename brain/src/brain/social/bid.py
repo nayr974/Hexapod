@@ -313,7 +313,12 @@ class Answerer:
         """
         kind = str(opening.get("kind") or "")
         who = opening.get("who")
-        resting = self._moment.rest_factor() <= 0.0
+        #: TASK 171 STEP 2: THE ONE PREDICATE. This read was
+        #: `rest_factor() <= 0.0`, i.e. depth EXACTLY 1.0, so a dozing robot
+        #: answered openings at every depth below full sleep -- and with
+        #: `app.py` passing the watcher the factor was 1.0 regardless, so it
+        #: could not have refused at any depth at all.
+        resting = self._moment.asleep()
         left = self._cooldown_left(who)
         if not answerable(kind=kind, speaking=speaking, resting=resting,
                           cooldown_left_s=left):
@@ -399,7 +404,12 @@ class Answerer:
         rung 3 is an expression stacked on nothing else, and on top of the
         robot's own voice it reads as a twitch rather than a feeling (plan D3).
         """
-        if speaking or self._moment.rest_factor() <= 0.0:
+        #: TASK 171 STEP 2: the ACT's own door, the third of the three, now
+        #: reading the same predicate as the gate and the drain. This is the
+        #: funnel every rung 0 to 3 reaches (`perform.py:108`), so an
+        #: `asleep()` here is "no bid for attention of any kind while asleep"
+        #: (Ryan, 08:3xZ): no beep, no expression, no composed move.
+        if speaking or self._moment.asleep():
             self.declined += 1
             return None
         queued, parts, render = self._send(rung, who, valence=valence,

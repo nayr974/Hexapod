@@ -225,10 +225,18 @@ async def submit(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
     at = time.time() if now is None else float(now)
     gate = pre_checks(store, enabled=enabled, engine=engine, rest_factor=rest_factor,
                       hold=hold, tts_ok=tts_ok, session_id=session_id, now=at)
+    #: TASK 171: THE QUANTITY EVERY SOCIAL DECISION DEPENDS ON, AND IT WAS ON
+    #: NO ROW. `rest_factor` appeared on 0 of 1,618,285 ledger rows (gx10-1):
+    #: it was published only through `Moment.describe()` -> `/health`, which
+    #: reads NOW and cannot be bound to an instant, so the four weeks in which
+    #: `app.py` passed the wrong object left no row that could have shown it.
+    #: A number, ours, on every attempt -- delivered or refused.
+    factor = round(float(rest_factor), 4)
     if not gate["open"]:
         return _record(store, {"delivered": False, "reason": gate["refusal"],
                                "checks": gate["checks"], "run_id": None,
-                               "admission": None, "agenda_id": agenda_id, "why": why})
+                               "admission": None, "agenda_id": agenda_id, "why": why,
+                               "rest_factor": factor})
 
     #: TASK 138 E3: L4 supplies the DELIBERATION FRAME here. E2's `DIRECTIVE` is the
     #: fixed marker standing where a person's turn goes; this is the system-position
@@ -243,7 +251,8 @@ async def submit(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
         log.warning("submit: the engine refused a remark", exc_info=True)
         return _record(store, {"delivered": False, "reason": "no_engine",
                                "checks": gate["checks"], "run_id": None,
-                               "admission": None, "agenda_id": agenda_id, "why": why})
+                               "admission": None, "agenda_id": agenda_id, "why": why,
+                               "rest_factor": factor})
 
     name = str(getattr(admission, "value", admission) or "").lower()
     #: BUSY is the engine-busy rule (`IV:2404-2408`): "a wake that collides with an
@@ -255,7 +264,7 @@ async def submit(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
         "delivered": delivered,
         "reason": "" if delivered else (name or "busy"),
         "checks": gate["checks"], "run_id": run_id, "admission": name,
-        "agenda_id": agenda_id, "why": why,
+        "agenda_id": agenda_id, "why": why, "rest_factor": factor,
     })
 
 
@@ -275,6 +284,13 @@ def _record(store: Any, row: dict[str, Any]) -> dict[str, Any]:
         "agenda_id": row["agenda_id"],
         "why": row["why"],
         "directive_chars": len(DIRECTIVE),
+        #: TASK 171. `.get` with a default rather than `row[...]`, because a
+        #: caller that builds the row itself (the tests, and `perform`'s own
+        #: refusal paths) must not raise for want of a telemetry field; the
+        #: default is None and NOT 1.0, so "nobody recorded it" is not spelled
+        #: the same as "awake" -- which is the whole fault this field exists
+        #: because of.
+        "rest_factor": row.get("rest_factor"),
         "shut": [name for name, open_ in (row["checks"] or {}).items() if not open_],
     }
     try:

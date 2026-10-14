@@ -593,7 +593,8 @@ def moment_row(
 def initiate_row(*, ts: str, occasion: str, opening: str | None, who: str | None,
                  skipped_answered: int, drained: dict[str, int], decided: int,
                  refused: dict[str, int], held: int,
-                 drained_total: dict[str, int] | None = None) -> dict[str, Any]:
+                 drained_total: dict[str, int] | None = None,
+                 rest_factor: float | None = None) -> dict[str, Any]:
     """`social.initiate`: one row per occasion, so a non-act leaves a trace (task 139.6).
 
     `who` is the person whose opening was answered this tick and whose own candidates were
@@ -614,6 +615,11 @@ def initiate_row(*, ts: str, occasion: str, opening: str | None, who: str | None
         "decided": int(decided),
         "refused": {str(k): int(v) for k, v in sorted(refused.items())},
         "held": int(held),
+        #: TASK 171: the rest factor at the occasion. `None` when the caller
+        #: did not supply one, NEVER 1.0, so "nobody recorded it" cannot be
+        #: read as "awake" -- the fault this field exists because of wore
+        #: awake's own value for four weeks.
+        "rest_factor": (None if rest_factor is None else round(float(rest_factor), 4)),
     }
 
 
@@ -709,6 +715,20 @@ class Moment:
     ) -> None:
         self._store = store
         self._relay = relay
+        #: **TASK 171: AN OBJECT WITHOUT `depth` IS REFUSED HERE, AT BOOT.**
+        #: `None` is still accepted and still reads awake (`rest_factor`'s own
+        #: docstring says why), but a WRONG object is a wiring bug and must not
+        #: be able to wear awake's value: `app.py` passed the `RestWatcher` for
+        #: as long as this class existed, `getattr(..., "depth", 0.0)` returned
+        #: the fail-open default on every call, and `rest_factor()` was 1.0 at
+        #: every depth with nothing anywhere able to say so. One line, at the
+        #: one instant the two cases are still distinguishable.
+        if rest is not None and not hasattr(rest, "depth"):
+            raise TypeError(
+                "Moment(rest=...) needs the RestScalar (gates.rest), which has "
+                f"`depth` and `asleep`; got {type(rest).__name__}, which has "
+                "neither -- `rest_factor()` would read 1.0 at every depth"
+            )
         self._rest = rest
         self._clock = clock
         self._wall = wall
@@ -826,16 +846,45 @@ class Moment:
 
         A missing scalar reads AWAKE rather than asleep: the robot's default is
         to be available, and a reader that treated an absent instrument as
-        sleep would silence a robot nobody had put to bed.
+        sleep would silence a robot nobody had put to bed. **That policy is
+        right and it is not what broke** (task 171).
+
+        **WHAT BROKE IS THAT `getattr(obj, "depth", 0.0)` CANNOT REPORT
+        ABSENT.** The fail-open default and the wrong-object case collapse onto
+        the same value, so "the scalar says depth 0" and "this argument has no
+        depth at all" were spelled identically -- and the one that means
+        MIS-WIRED wore awake's own number for as long as the line existed. The
+        explicit `None` branch below catches the only absence the author
+        imagined; `app.py` passed the `RestWatcher`, which has no `depth`, and
+        nothing could say so. The check moved to the CONSTRUCTOR, which refuses
+        such an object in one line at boot, so this reader can stay a reader.
         """
         if self._rest is None:
             return 1.0
         try:
-            depth = float(getattr(self._rest, "depth", 0.0) or 0.0)
+            depth = float(self._rest.depth or 0.0)
         except Exception:  # noqa: BLE001 - a reading never costs a tick
             log.warning("moment: rest depth read failed", exc_info=True)
             return 1.0
         return max(0.0, min(1.0, 1.0 - depth))
+
+    def asleep(self) -> bool:
+        """**THE ONE PREDICATE, forwarded from the scalar that owns it.**
+
+        `RestScalar.asleep` (`turn/gates.py`) is `enabled and (resting or depth
+        > 0.0)`. Forwarded rather than recomputed here from `rest_factor`,
+        because a second expression over the same quantity is how `bid.py:316`
+        and `submit.py:139-140` came to disagree about the same robot.
+
+        No scalar reads AWAKE, for `rest_factor`'s own reason above.
+        """
+        if self._rest is None:
+            return False
+        try:
+            return bool(self._rest.asleep)
+        except Exception:  # noqa: BLE001 - a reading never costs a tick
+            log.warning("moment: rest asleep read failed", exc_info=True)
+            return False
 
     def focus_of(self, who: str, now: float | None = None) -> float:
         """`F(p)` as of `now`, decayed. The stored value is the last RAISE."""
@@ -1892,7 +1941,9 @@ class MomentTask:
         #: and the act: the gate clamps the gain at any depth and `initiate` refuses
         #: again at the act's own door, and this is the cheapest of the three -- it
         #: stops the candidate drain, which is three store reads.
-        if speaking or self._moment.rest_factor() <= 0.0:
+        #: TASK 171 STEP 2: `asleep()`, not `rest_factor() <= 0.0`. Same
+        #: three doors, same predicate at each of them now.
+        if speaking or self._moment.asleep():
             return []
         #: SNAPSHOT BEFORE THE DRAIN, because the drain is ONCE PER TICK and every
         #: occasion in the tick shares its candidates -- so the row's `drained` is this
@@ -1995,7 +2046,10 @@ class MomentTask:
                          for k, v in self.drained.items()
                          if v - drained_before.get(k, 0) > 0},
                 drained_total=dict(self.drained),
-                decided=decided_here, refused=refused_here, held=self.held))
+                decided=decided_here, refused=refused_here, held=self.held,
+                #: TASK 171: read HERE, at the occasion, and not in
+                #: `initiate_row` -- the row records what the decision saw.
+                rest_factor=self._moment.rest_factor()))
         return decisions
 
     def _agenda_rows(self) -> list[Mapping[str, Any]]:

@@ -31,11 +31,16 @@ def iso(wall: float) -> str:
             .isoformat(timespec="milliseconds").replace("+00:00", "Z"))
 
 
-class _Rest:
-    """`RestScalar`'s shape: one `depth` the moment reads. Driven, not patched."""
+#: TASK 171: the double is GONE and this is the REAL `RestScalar`, sunk to a
+#: depth (`tests/conftest.py`, `rest_scalar_at`). Eleven files carried a
+#: `class _Rest` with a bare `depth`; `RestScalar.asleep` arrived in 171, no
+#: double had it, and three tests named for refusing an act while resting
+#: went green over a `Moment` that read `asleep` as False.
+def _Rest(depth: float = 0.0):  # noqa: N802 - the double's name, kept so the
+    #: call sites do not all move in the same commit as the behaviour change.
+    from tests.conftest import rest_scalar_at
 
-    def __init__(self, depth: float = 0.0) -> None:
-        self.depth = depth
+    return rest_scalar_at(depth)
 
 
 class _Relay:
@@ -325,7 +330,9 @@ def test_rest_SCALES_the_glance_cadence_and_then_SILENCES_the_policy(store):
                                                rest_factor=0.5)
     assert sinking[0] > awake[0] and sinking[1] > awake[1], "the cadence did not stretch"
 
-    rest.depth = 1.0
+    from tests.conftest import rest_sink_to
+
+    rest_sink_to(rest, 1.0)
     pushed = len(relay.policies)
     row = m.tick(present=["id:Ryan"])
     assert row["openness"] == rows.OPENNESS_RESTING

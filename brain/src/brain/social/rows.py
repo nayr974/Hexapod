@@ -242,7 +242,9 @@ OPENNESS_STATES: tuple[str, ...] = (
 INITIATE = "social.initiate"
 INITIATE_KEYS = frozenset({"event", "ts", "occasion", "opening", "who",
                            "skipped_answered", "drained", "drained_total", "decided",
-                           "refused", "held"})
+                           #: TASK 171: see `SUBMIT_ROW_KEYS`. The two rows the
+                           #: initiate path writes both carry it now.
+                           "refused", "held", "rest_factor"})
 
 PRESSURE_CEILING = "social.pressure_ceiling"
 PRESSURE_CEILING_KEYS = frozenset({"event", "ts", "size", "oldest_age_s", "dropped",
@@ -452,6 +454,12 @@ SUBMIT = "social.submit"
 SUBMIT_ROW_KEYS = frozenset({
     "event", "delivered", "reason", "admission", "run_id", "agenda_id", "why",
     "directive_chars", "shut",
+    #: TASK 171: the rest factor at the attempt. A number, ours. It is here
+    #: because the quantity every social decision depends on was on NO row at
+    #: all (0 of 1,618,285 ledger rows), published only through `/health`,
+    #: which reads NOW -- so four weeks of decisions taken by a robot that
+    #: believed it was awake left nothing that could have shown it.
+    "rest_factor",
 })
 
 # ---- E3: L4's three jobs ---------------------------------------------------

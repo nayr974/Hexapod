@@ -511,24 +511,62 @@ async def test_disabled_knob_no_gating(store, clock, wall):
 
 
 async def test_final_spoken_run_wakes_silent_does_not(store, clock, wall):
-    """CARRIED from `test_rest_gate.py::test_final_spoken_run_wakes_silent_does_not`.
+    """CARRIED from `test_rest_gate.py::test_final_spoken_run_wakes_silent_does_not`,
+    **AND CARRIED AGAIN THROUGH TASK 171, WHICH CHANGED ITS FIRST HALF.**
 
-    LATE reset tier: an autonomous run that SPOKE (FINAL) wakes the body; a
-    STAY_SILENT decline leaves it asleep (`engine.py:1493-1495`, "SILENT
-    declines never wake it"). Proactive triggers skip the early voice/web
-    reset, so this isolates the finalize hook.
+    LATE reset tier: a run that SPOKE (FINAL) wakes the body; a STAY_SILENT
+    decline leaves it asleep (`engine.py:1493-1495`, "SILENT declines never
+    wake it"). Proactive triggers skip the early voice/web reset, so this
+    isolates the finalize hook.
+
+    **WHAT 171 CHANGED.** This test used to force the body asleep and then
+    submit a `proactive` turn, which SPOKE and woke the body -- and that is
+    precisely the behaviour RYAN-DECISIONS 67 reverses ("While asleep, it
+    shouldn't wake up to act"). A robot-origin turn arriving while the robot
+    sleeps is now REFUSED by the rest gate before any run exists, so the old
+    first half can no longer reach `_finalize` at all: nothing speaks and the
+    body stays asleep. That refusal is asserted in
+    `tests/rules/test_rest_asleep.py` for every robot trigger, and the first
+    arm here asserts it too, because this is the file whose expectation moved.
+
+    The finalize hook still has its own reachable case and it is driven below:
+    the body sinks DURING a run that was admitted awake (the decay is
+    continuous and a reply takes seconds), and the FINAL reset snaps `W` back.
+    That is the hook's real job -- a robot that fell asleep mid-sentence must
+    not be left asleep holding a finished reply.
     """
+    #: 171: refused before the run, so the finalize hook is never reached.
     engine, _gateway, _sink, stack = make_engine(store, clock, wall, text="good morning")
     force_resting(stack)
-    _run_id, _ = await engine.submit(Turn(text="(wake)", trigger="proactive"))
+    _run_id, admission = await engine.submit(Turn(text="(wake)", trigger="proactive"))
     await engine.settle()
-    assert stack.rest.w == 1.0 and stack.rest.resting is False
+    assert admission is Admission.DROPPED, "a proactive turn acted while asleep"
+    assert stack.rest.resting is True and stack.rest.w == 0.05, (
+        "the refused turn moved the sleeper"
+    )
+    assert stack.asleep_refusals == {"proactive": 1}
+    assert turns_of(store) == [], "a refused turn left a history row"
 
-    engine2, _g2, _s2, stack2 = make_engine(store, clock, wall, text="")  # a silent decline
+    #: THE HOOK'S REACHABLE CASE: admitted awake, asleep by the time it
+    #: finishes. A `web` turn, because its early wake fires on admission and
+    #: this must show the LATE reset doing the work -- so the body is sunk
+    #: AFTER the submit and the wake that came with it.
+    engine2, _g2, _s2, stack2 = make_engine(store, clock, wall, text="good morning")
+    _run2, admission2 = await engine2.submit(
+        Turn(text="hello", trigger="web", via="web"))
+    assert admission2 is Admission.RUN_NOW
     force_resting(stack2)
-    _run2, _ = await engine2.submit(Turn(text="(wake)", trigger="proactive"))
     await engine2.settle()
-    assert stack2.rest.resting is True  # a silent decline never wakes the body
+    assert stack2.rest.w == 1.0 and stack2.rest.resting is False
+
+    #: And a SILENT decline on the same path never wakes it.
+    engine3, _g3, _s3, stack3 = make_engine(store, clock, wall, text="")
+    _run3, admission3 = await engine3.submit(
+        Turn(text="hello", trigger="web", via="web"))
+    assert admission3 is Admission.RUN_NOW
+    force_resting(stack3)
+    await engine3.settle()
+    assert stack3.rest.resting is True  # a silent decline never wakes the body
 
 
 async def test_presence_gate_runs_before_rest_gate(store, clock, wall):

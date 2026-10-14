@@ -253,10 +253,11 @@ def test_only_a_COST_refusal_accrues(store, why, kwargs, rest_depth):
     """
     now = [1000.0]
 
-    class _Rest:
-        depth = rest_depth
+    #: TASK 171: the real scalar at that depth, not a class with one attribute.
+    from tests.conftest import rest_scalar_at
 
-    m, g = build(store, clock=lambda: now[0], rest=_Rest(), seed=None)
+    m, g = build(store, clock=lambda: now[0],
+                 rest=rest_scalar_at(rest_depth), seed=None)
     c = agenda_candidate(value=4.0, who="id:Ryan", why="w")
     if why == "rung_not_built":
         c = Candidate(source="agenda", target="id:Ryan", value=4.0, lowest_rung=9,
@@ -612,11 +613,10 @@ def test_REST_is_the_damper_pressure_could_outlast_and_THREE_hard_gates_cover_it
     """
     assert gate_math.W_RESTING * 0.3 < cand.PRESSURE_STEADY_STATE
 
-    class _Rest:
-        depth = 0.3
+    from tests.conftest import rest_scalar_at
 
     now = [1000.0]
-    m, g = build(store, clock=lambda: now[0], rest=_Rest(), seed=None)
+    m, g = build(store, clock=lambda: now[0], rest=rest_scalar_at(0.3), seed=None)
     #: A want with pressure well past what the damper would have been.
     key = "agenda:id:Ryan:w"
     for _ in range(30):

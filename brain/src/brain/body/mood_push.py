@@ -63,7 +63,16 @@ class MoodPusher:
 
     def __init__(self, hub: Any, converge: Any, *, session_id: str,
                  min_interval_s: float = MIN_INTERVAL_S,
-                 clock: Any = time.monotonic) -> None:
+                 clock: Any = time.monotonic,
+                 #: TASK 171: `() -> bool`, the rest gate's own `asleep`
+                 #: predicate (`app.py` passes `lambda:
+                 #: self.gates.rest.asleep`). A mood frame changes the eyes
+                 #: and the posture, which is a bid for attention by Ryan's
+                 #: own words (08:3xZ: "brightening its eyes or moving"), so
+                 #: it is held while the robot sleeps. `None` is awake, the
+                 #: same fail-open direction as every other rest reader: a
+                 #: brain with no gate stack must not be silently expressionless.
+                 asleep: Any = None) -> None:
         self.hub = hub
         self.converge = converge
         self.session_id = session_id
@@ -73,8 +82,14 @@ class MoodPusher:
         self.last_push_at: float | None = None
         self._last_sig: tuple | None = None
         self._trailing: asyncio.TimerHandle | None = None
+        self.asleep = asleep
+        #: `asleep` is its OWN counter and not folded into `deferred`: a
+        #: deferral is the 2 s window and comes back, a sleep refusal does not,
+        #: and a counter whose meaning covers both would answer neither
+        #: question. It is the instrument the publish step line reads.
         self.counts = {"changes": 0, "pushed": 0, "unchanged": 0, "deferred": 0,
-                       "no_frame": 0, "dropped": 0, "no_client": 0, "faults": 0}
+                       "no_frame": 0, "dropped": 0, "no_client": 0, "faults": 0,
+                       "asleep": 0}
 
     # ---- wiring ---------------------------------------------------------
 
@@ -111,6 +126,16 @@ class MoodPusher:
         self._push(self.clock())
 
     def _push(self, now: float) -> None:
+        #: TASK 171: BEFORE the frame is built, because building it is the only
+        #: work here and a sleeping robot's posture is not wanted at all. The
+        #: read is in its own `except`: a rest reader that raised must not stop
+        #: a mood push, the same fail-open direction as the constructor's None.
+        try:
+            if self.asleep is not None and self.asleep():
+                self.counts["asleep"] += 1
+                return
+        except Exception:  # noqa: BLE001 - never worth the push
+            log.warning("mood push: the asleep read raised", exc_info=True)
         try:
             frame = self.converge._mood_frame()
         except Exception:  # noqa: BLE001 - a posture never costs the loop

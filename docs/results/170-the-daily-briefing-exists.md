@@ -307,9 +307,17 @@ is the whole tree catching an addition, which is what they are for.
 arms and none from a live fetch. The open half is Ryan's: the seventeen feed
 URLs can be placed now (the fetch half has always taken URLs), the
 `weather:s0000775` entry is placed only after this code lands (the parser
-recognises the scheme from here), and the calendar URLs are private and his
-alone. gx10-1's classifier refuses the create as a Secret-Store write, so the
-line is Ryan's to type in that session.
+recognises the scheme from here). gx10-1's classifier refuses the create as a
+Secret-Store write, so the line is Ryan's to type in that session.
+
+**THE CALENDARS ARE OUT, by his word** (2026-10-14 ~08:5xZ, verbatim: "ah,
+leave the calendars out for now"). So the briefing is the seventeen feeds plus
+the Victoria weather, and no calendar reader was built -- the partition
+recognises `http(s)://` and `weather:`, and a `webcal:` entry would be counted
+as an unrecognised SCHEME rather than read, which is the arm
+`test_an_unrecognised_entry_is_counted_by_SCHEME_and_never_echoed` already
+drives (with a private-looking calendar URL, asserting no part of it is
+echoed).
 
 The after-instrument needs no code: `/health.integrations.credentials` prints
 `exists` and a four-key boolean map, `/health.tools.families` lists what is

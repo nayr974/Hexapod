@@ -814,3 +814,46 @@ def pytest_terminal_summary(terminalreporter) -> None:
     for (nodeid, host, port, bound), n in sorted(seen.items()):
         flag = "bound-here" if bound else "NOT-BOUND-HERE"
         terminalreporter.write_line(f"{n:5d}x {flag:15s} {host}:{port}  {nodeid}")
+
+
+def rest_scalar_at(depth: float = 0.0, *, mode: str | None = None):
+    """A REAL `RestScalar` sunk to `depth`. TASK 171.
+
+    **Eleven test files carried their own `_Rest` double with a bare `depth`
+    attribute**, which is the stub-is-a-second-speller fault
+    (`CLAUDE.md`: "a hand-written STUB of a writer's type is the fixture rule's
+    fault in a class ... every stub now builds from the real class"). It cost
+    exactly what that rule predicts: `RestScalar.asleep` arrived in task 171,
+    the doubles did not have it, and three tests named for refusing an act
+    while resting went green over a `Moment` that read `asleep` as False.
+
+    So the doubles build this instead. `w` is solved from `depth` through the
+    scalar's own formula -- `depth = clamp((drowsy_at - w) / (drowsy_at -
+    rest_at), 0, 1)` -- and `resting` is set the way `tick` would, rather than
+    ticking a clock the caller does not control. Nothing here re-derives
+    `asleep`: that is the property under test and it is read off the real
+    object.
+    """
+    from brain.turn.clock import ManualClock
+    from brain.turn.gates import GateConfig, RestScalar
+
+    config = GateConfig() if mode is None else GateConfig(rest_mode=mode)
+    scalar = RestScalar(config, ManualClock())
+    span = config.rest_drowsy_at - config.rest_rest_at
+    scalar.w = config.rest_drowsy_at - max(0.0, min(1.0, float(depth))) * span
+    scalar.resting = scalar.w < config.rest_rest_at
+    return scalar
+
+
+def rest_sink_to(scalar, depth: float) -> None:
+    """Move a live `RestScalar` to `depth`. TASK 171.
+
+    `depth` is a PROPERTY on the real object (it is computed from `w`), so a
+    test that moved a double's `depth` attribute mid-test moves `w` here
+    instead. Through the scalar's own formula, never by assignment, so a change
+    to the band shows up in the tests rather than being papered over by them.
+    """
+    config = scalar.config
+    span = config.rest_drowsy_at - config.rest_rest_at
+    scalar.w = config.rest_drowsy_at - max(0.0, min(1.0, float(depth))) * span
+    scalar.resting = scalar.w < config.rest_rest_at

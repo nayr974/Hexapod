@@ -109,7 +109,7 @@ from ..row_keys import (
 from .clock import Clock, LoopClock
 from .fixups import MISHEARD_AS_REACHY
 from .gate import GateDecision
-from .states import RunState
+from .states import ROBOT_TRIGGERS, RunState
 from .turns import Run, Turn
 from .why import GateOutcome, RoomSeen, build_null_run_row, find_turn_marks_id, write_row
 
@@ -746,6 +746,35 @@ class RestScalar:
         span = max(1e-6, self.config.rest_drowsy_at - self.config.rest_rest_at)
         return max(0.0, min(1.0, (self.config.rest_drowsy_at - self.w) / span))
 
+    @property
+    def asleep(self) -> bool:
+        """**TASK 171 STEP 2: THE ONE PREDICATE EVERY PRODUCER READS.**
+
+        Ryan, 2026-10-14 08:3xZ (RYAN-DECISIONS 67), verbatim: *"it also
+        shouldn't make bids for attention (brightening its eyes or moving)
+        while asleep, sleep should supress those things"*.
+
+        Three readers disagreed before this: `bid.py:316` called it resting
+        only at `rest_factor() <= 0.0` (depth EXACTLY 1.0), `submit.py:139-140`
+        at any `rest_factor < 1.0` (any depth), and the eyes and idle motion
+        carry their own fades -- so a DOZING robot still glanced, brightened
+        and moved, which is what he saw. The predicate lives here because this
+        object IS the rest state: `resting` is the hysteretic boolean (`rules
+        6`: "ONE boolean ... flips only the genuinely binary things") and
+        `depth` is the continuous sink, and asleep is either of them.
+
+        `resting OR depth > 0.0` and not `resting` alone, because the robot
+        sinks before the boolean flips and a bid at depth 0.5 is the bid he
+        asked to be rid of. Knob off reads AWAKE, as `enabled` does
+        everywhere: "knob off => held awake".
+
+        **THIS IS NOT the glance fade.** s2.3's idle motion scales with depth
+        through `rest_factor` and keeps doing so -- the brief's one motion that
+        remains. What this predicate gates is every BID: the answer path's
+        rungs, the initiate drain, the act funnel, the mood push.
+        """
+        return self.enabled and (self.resting or self.depth > 0.0)
+
     def tau_mult(self) -> float:
         """The divisor on tau now. Knob off: today's one step (`rest_night_mult`
         inside quiet hours, else 1). Knob on: `circadian_mult` at local hour."""
@@ -1368,6 +1397,11 @@ class GateStack:
         #: Comparing the two bases is the bug this pair exists to prevent.
         self.wall_clock: Callable[[], float] = wall_clock or time.time
         self.writer = writer
+        #: TASK 171: trigger -> how many robot-origin turns this process has
+        #: refused for being asleep. Published on `/health.gates`, and it is
+        #: an instrument that CANNOT MOVE until Ryan asks the robot to sleep,
+        #: which the publish step line says rather than reading a 0 as proof.
+        self.asleep_refusals: dict[str, int] = {}
         self.rest = RestScalar(
             self.config, self.clock, localtime=localtime, wall_clock=self.wall_clock
         )
@@ -1432,6 +1466,28 @@ class GateStack:
         wall = self.wall_clock()
         self.rest.tick(now)
         if turn.trigger != "voice":
+            #: **TASK 171 STEP 1: THE ASLEEP REFUSAL, AND IT IS THE ONLY GATE
+            #: CLAUSE A ROBOT-ORIGIN TURN HAS EVER MET.** Ryan, 2026-10-14
+            #: 08:1xZ (RYAN-DECISIONS 67): asleep, "it shouldn't wake up to
+            #: act". Below this line the three gates are voice-only by design
+            #: (`engine.py:777`), so the 08:17:57Z `proactive` turn that spoke
+            #: 2,890 ms at depth 1.0 was never judged by the rest gate at all:
+            #: `runs.gate` read `gates:not-voice` and the gate's own trigger
+            #: census is `voice` 3,977 of 3,977 (gx10-1). The refusal is the
+            #: BACKSTOP -- the producers refuse first, which is where this
+            #: actually broke -- but a backstop that sits below a return is not
+            #: one, so it goes here, above it.
+            #:
+            #: Shadow mode RECORDS and admits, like every other clause, through
+            #: `_apply`. And the early wake is NOT reached on a refusal, which
+            #: is the point: a robot-origin trigger must never wake the robot,
+            #: and `WAKE_TRIGGERS` (which this refusal's complement is checked
+            #: against by a partition test) does not contain one.
+            asleep = self._asleep_ruling(turn)
+            if asleep is not None:
+                stands = self._apply(asleep, self.config.rest_mode, trace)
+                if stands is not None:
+                    return stands
             # `engine.py:777`: the three gates are voice-only. `web` still
             # takes the early wake below.
             trace.append("gates:not-voice")
@@ -1576,6 +1632,78 @@ class GateStack:
             f"camera ok, nobody visible, no presence within {self.config.presence_grace_s:.0f}s",
             detail={"reason": reason},
         )
+
+    # -- the asleep refusal (task 171) ------------------------------------
+
+    def _asleep_ruling(self, turn: Turn) -> Ruling | None:
+        """A robot-origin turn while the robot sleeps. `None` means not ours.
+
+        `None` rather than an open `Ruling` so the trace carries a token only
+        when this clause had something to say: a `web` turn is not the robot's
+        and an awake robot has no refusal to record, and a token on every
+        non-voice turn would move the `gates:not-voice` population gx10-1's
+        census is built on.
+
+        The counter is per TRIGGER, because "the robot tried to act in its
+        sleep" and "which part of it tried" are different questions and the
+        second is the one that names a producer still missing its own door.
+        """
+        if turn.trigger not in ROBOT_TRIGGERS:
+            return None
+        if self.config.rest_mode == MODE_OFF:
+            return None
+        try:
+            if not self.rest.asleep:
+                return None
+            depth = round(self.rest.depth, 3)
+        except Exception as exc:
+            log.debug("asleep refusal errored (fail-open)", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_REST, exc)
+            return None
+        self.asleep_refusals[turn.trigger] = self.asleep_refusals.get(turn.trigger, 0) + 1
+        self._write_asleep_row(turn, depth)
+        return Ruling(
+            True,
+            f"rest:asleep:{turn.trigger}",
+            f"asleep (depth {depth:.2f}), and {turn.trigger} is the robot's own",
+            detail={"w": round(self.rest.w, 3), "depth": depth,
+                    "trigger": turn.trigger},
+        )
+
+    def _write_asleep_row(self, turn: Turn, depth: float) -> None:
+        """Its OWN ledger event, never a `kind='gate'` row. Never raises.
+
+        A gate row for this would be the first `kind='gate'` row in the store
+        whose `trigger` is not `voice` (3,977 of 3,977 today), so every census
+        built on that population would change meaning under the same name --
+        the instrument-arriving fault. A new event name leaves those alone and
+        gives the refusal a row a census can read, which `_write_gate_row`'s
+        own `trigger != "voice"` return would otherwise deny it: a refusal
+        whose only trace is a counter in a live process is lost at the next
+        restart.
+        """
+        if self.store is None:
+            return
+        try:
+            self.store.append(
+                "ledger",
+                {
+                    "source": LEDGER_SOURCE,
+                    "json": {
+                        "kind": "rest_asleep_refusal",
+                        "session_id": turn.session_id,
+                        "trigger": turn.trigger,
+                        "depth": depth,
+                        "w": round(self.rest.w, 3),
+                        "resting": self.rest.resting,
+                        "mode": self.config.rest_mode,
+                    },
+                },
+                writer=self.writer,
+            )
+        except Exception:
+            log.debug("asleep refusal row write failed", exc_info=True)
 
     # -- gate 2: rest name-gate -------------------------------------------
 

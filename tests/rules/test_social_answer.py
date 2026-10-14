@@ -19,9 +19,16 @@ from brain.store import Store
 BASE_WALL = 1_760_000_000.0
 
 
-class _Rest:
-    def __init__(self, depth: float = 0.0) -> None:
-        self.depth = depth
+#: TASK 171: the double is GONE and this is the REAL `RestScalar`, sunk to a
+#: depth (`tests/conftest.py`, `rest_scalar_at`). Eleven files carried a
+#: `class _Rest` with a bare `depth`; `RestScalar.asleep` arrived in 171, no
+#: double had it, and three tests named for refusing an act while resting
+#: went green over a `Moment` that read `asleep` as False.
+def _Rest(depth: float = 0.0):  # noqa: N802 - the double's name, kept so the
+    #: call sites do not all move in the same commit as the behaviour change.
+    from tests.conftest import rest_scalar_at
+
+    return rest_scalar_at(depth)
 
 
 class _Relay:
@@ -161,7 +168,10 @@ def test_no_act_while_RESTING_and_it_is_read_from_the_scalar(store):
     m, answerer, hub, _relay = build(store, clock=lambda: now[0], rest=rest)
     m.tick(present=["id:Ryan"])
     assert answerer.answer(opening(rows.OPENING_ATTENTIVE)) is None
-    rest.depth = 0.0
+    #: TASK 171: `depth` is a property on the real scalar; `w` is what moves.
+    from tests.conftest import rest_sink_to
+
+    rest_sink_to(rest, 0.0)
     assert answerer.answer(opening(rows.OPENING_ATTENTIVE)) is not None
 
 
