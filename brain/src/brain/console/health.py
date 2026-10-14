@@ -89,13 +89,27 @@ UNITS: tuple[dict[str, Any], ...] = (
     {"name": "brain", "unit": "brain.service", "url": None},
 )
 
-#: The engines the brain USES, by name, with the fallback addresses the brain's
-#: own defaults give (`app.py:DEFAULT_TIER_*_URL`, `stt.DEFAULT_STT_URL`, the
-#: voice config's TTS default). The live list is built from the running
-#: config by `engines_from(brain)`, so the page probes what the robot talks to
-#: and not what a constant says. Their `/health` answers without a key (the
-#: gx10-2 README's exposure table). An engine is a READING: it runs on the
-#: other box or in a container, and this console has no button for it.
+#: The engines the brain USES, by name, with THIS MODULE'S OWN fallback
+#: addresses. The live list is built from the running config by
+#: `engines_from(brain)`, so the page probes what the robot talks to and not
+#: what a constant says.
+#:
+#: **THE TIER TWO ARE NO LONGER "THE BRAIN'S OWN DEFAULTS", AND THIS COMMENT
+#: USED TO SAY THEY WERE** (it cited `app.py:DEFAULT_TIER_*_URL`): 147 B.2
+#: deleted those constants, so the brain HAS no default tier address and
+#: `config_from` refuses to start without both names set. The `stt` and `tts`
+#: literals below ARE still their modules' defaults.
+#:
+#: These four are LEFT AS THEY ARE, deliberately and as adjacent work: they
+#: are a CONSOLE READING's last resort, reached only through `engines_from`'s
+#: `or e["url"]` when the running config has no address, which on a live box
+#: cannot happen any more. Removing them is a change to what the console
+#: renders with no brain attached, which is its own decision and not this
+#: one. Named here so the next reader does not take them for the brain's.
+#:
+#: Their `/health` answers without a key (the gx10-2 README's exposure table).
+#: An engine is a READING: it runs on the other box or in a container, and
+#: this console has no button for it.
 ENGINES: tuple[dict[str, Any], ...] = (
     {"name": "tier_a", "url": "http://127.0.0.1:8000"},
     {"name": "tier_b", "url": "http://127.0.0.1:8004"},

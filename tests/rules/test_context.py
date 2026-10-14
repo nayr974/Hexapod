@@ -481,6 +481,14 @@ def test_main_turns_the_refusal_into_a_named_exit_1(monkeypatch, caplog):
         raise BlockSizeUnset("BRAIN_PREFIX_BLOCK is not set (got None); set it to 1600")
 
     monkeypatch.setattr(brain_app, "serve", refuse)
+    #: 147 B.2: `config_from` now refuses before `serve` is ever reached if
+    #: either tier URL is unset, and this test's subject is the OTHER refusal
+    #: (`BlockSizeUnset`), one layer further in. So it owns a fixture address
+    #: for each tier, the way the seven gateway test files do -- `:9000`/
+    #: `:9004`, which nothing on this box serves. Without them this test would
+    #: still have exited 1, for the wrong reason, asserting the right number.
+    monkeypatch.setenv("BRAIN_TIER_A_URL", "http://127.0.0.1:9000")
+    monkeypatch.setenv("BRAIN_TIER_B_URL", "http://127.0.0.1:9004")
     with caplog.at_level(logging.CRITICAL, logger="brain.app"):
         code = brain_app.main(["--port", "0"])
     assert code == 1, "a missing required setting is a failed start"

@@ -155,4 +155,8 @@ def test_even_an_allowlisted_test_cannot_reach_the_engines_port() -> None:
     """
     with pytest.raises(OutboundSocketBlocked) as excinfo:
         socket.create_connection(("127.0.0.1", 8000), timeout=0.5)
-    assert "Port 8000 is DEFAULT_TIER_A_URL" in str(excinfo.value)
+    #: The label moved with 147 B.2: `DEFAULT_TIER_A_URL` no longer exists, so
+    #: `_KNOWN_SERVICE_PORTS` names the env name that carries the address. The
+    #: assertion is on the PORT and the name a reader would act on, not on the
+    #: whole sentence, which is prose.
+    assert "Port 8000 is BRAIN_TIER_A_URL" in str(excinfo.value)

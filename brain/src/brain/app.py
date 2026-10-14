@@ -209,8 +209,45 @@ DEFAULT_SHUTDOWN_DRAIN_S = 2.0
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_STORE_PATH = "~/.local/share/hexapod/hexapod.db"
 DEFAULT_PROMPTS_ROOT = "prompts"
-DEFAULT_TIER_A_URL = "http://127.0.0.1:8000"
-DEFAULT_TIER_B_URL = "http://127.0.0.1:8004"
+#: **THERE IS NO CODE DEFAULT FOR EITHER TIER'S ADDRESS**, which is why there
+#: is no `DEFAULT_TIER_A_URL` here any more. Until 2026-10-13 this module
+#: carried loopback `:8000` and `:8004` and `Config.from_env` handed them to
+#: any process whose env file had not set the names. NEITHER PORT IS WHAT THIS
+#: BOX SERVES: on gx10-1 the engine is on 18300 and Tier B is on gx10-2 at
+#: `:8004` OVER THE NETWORK, both set explicitly in `~/.config/hexapod/
+#: brain.env`, so the two constants were addresses pointing at nothing on this
+#: host. That is the fault class 147 B.2 exists to close -- it turns "you
+#: forgot to configure me" into a connection attempt against whatever happens
+#: to be on a loopback port, which fails late, in a different subsystem, with
+#: a message about the wrong thing.
+#:
+#: `DEFAULT_HOST` above is NOT the same kind of thing and keeps its default: it
+#: is a BIND address, which is this box's own and therefore knowable, where a
+#: service's address is a fact about another process that this module cannot
+#: know. The tier MODEL NAMES (`tier_a_model`) keep theirs for the same reason
+#: the gateway's do: nothing can be reached by a model name, and a wrong one
+#: fails on the first call with the engine's own message.
+
+
+class BrainUnconfigured(ValueError):
+    """A tier's URL is absent, and this module has NO default for one.
+
+    Task 147 B.2, already ruled: a service URL is read from the environment
+    with no code default, or its absence fails loudly. A hardcoded
+    `192.168.200.2` outlived the cable it named and every consumer carrying it
+    went on calling a dead host while each one's own health check passed; an
+    address a box cannot know is one this module must not invent.
+
+    A plain `ValueError`, exactly as `gateway.types.GatewayUnconfigured` is and
+    for the same reason: this is something the OPERATOR did not do, not
+    something an engine did, and a caller that only guards against bad
+    arguments still catches it.
+
+    Raised by `_require_tier_urls` from `config_from` -- the BOOT path, where
+    somebody is watching -- and never per call. NOT from `Config.from_env`:
+    see `_require_tier_urls`' own docstring for why, and
+    `tests/rules/test_tier_url_required.py` for the measurement behind it.
+    """
 
 #: Task 10 Part A.3, the warm turn's user text. Short, harmless, and never
 #: persisted: it goes straight to the gateway, so it reaches no session, no
@@ -871,6 +908,39 @@ def _int_or_none(value: str | None) -> int | None:
     return parsed if parsed > 0 else None
 
 
+def _require_tier_urls(config: Config) -> None:
+    """Refuse to start without both tier addresses (147 B.2).
+
+    The deliberate opposite of `_int_or_none` directly above, and the contrast
+    is the rule: a junk INTEGER leaves the brain asking the engine, so it
+    degrades to `None` with a warning; a missing ADDRESS has nothing to
+    degrade to, because the only fallback available is an address this box
+    cannot know. So this raises, naming the name.
+
+    A BLANK IS AN ABSENCE, and `from_env` has already stripped to `""`: an env
+    file line left empty is a mistake, not a request for loopback. `_flag`'s
+    denylist (where `=` reads as OFF rather than as the default) taught this
+    repository what an empty value read as a default costs, and the gateway
+    half of 147 B.2 treats a blank the same way.
+
+    Called from `config_from` -- the BOOT path -- and not from `from_env`,
+    which is the shape `BRAIN_PREFIX_BLOCK` already uses: `from_env` reads it
+    to `None`, and `resolve_block_size` refuses at startup with
+    `BlockSizeUnset`. `main` catches both the same way, so an operator gets
+    one legible CRITICAL line naming the variable and a non-zero exit that
+    makes systemd call the unit `failed` rather than `active`.
+    """
+    for field, name in (("tier_a_url", "BRAIN_TIER_A_URL"),
+                        ("tier_b_url", "BRAIN_TIER_B_URL")):
+        if not getattr(config, field):
+            raise BrainUnconfigured(
+                f"{name} is not set and this module has NO default: an "
+                f"address a box cannot know is an address it must not invent "
+                f"(147 B.2). Set {name} in the env file "
+                f"(~/.config/hexapod/brain.env) or pass "
+                f"--{name.removeprefix('BRAIN_').lower().replace('_', '-')}")
+
+
 def load_env_file(path: pathlib.Path) -> dict[str, str]:
     """A `KEY=value` file, `#` comments, no interpolation, no shell.
 
@@ -904,8 +974,20 @@ class Config:
     store_path: str = DEFAULT_STORE_PATH
     store_socket: str | None = None
     prompts_root: str = DEFAULT_PROMPTS_ROOT
-    tier_a_url: str = DEFAULT_TIER_A_URL
-    tier_b_url: str = DEFAULT_TIER_B_URL
+    #: **EMPTY, NOT A LOOPBACK ADDRESS, AND NOT REQUIRED HERE.** The two names
+    #: are required at `config_from`, the boot path (`_require_tier_urls`); the
+    #: FIELDS stay defaulted because `Config` defaults all ~30 of its fields
+    #: and is built bare or near-bare throughout `tests/`, and because a field
+    #: with no default cannot follow fields that have one -- making these two
+    #: required would force the dataclass to be reordered or made `kw_only`,
+    #: which is a change to how every caller constructs it and not a fix to
+    #: this fault. An empty string is the honest "nobody configured me" value:
+    #: `Brain._prefix_cache_totals` returns None at its first line on one
+    #: (which is what the refused connection to the dead port produced anyway,
+    #: minus the dial), and `tests/conftest.py`'s `OFFLINE_TIER_A = ""` was
+    #: already the tree's own idiom for it.
+    tier_a_url: str = ""
+    tier_b_url: str = ""
     tier_a_model: str = "tier-a"
     tier_b_model: str = "tier-b"
     #: Task 22. Tier B's key, when Tier B is gx10-2's keyed engine. Empty means
@@ -1323,8 +1405,17 @@ class Config:
             store_path=get("BRAIN_STORE_PATH", DEFAULT_STORE_PATH),
             store_socket=get("BRAIN_STORE_SOCKET", DEFAULT_SOCKET_PATH),
             prompts_root=get("BRAIN_PROMPTS_ROOT", DEFAULT_PROMPTS_ROOT),
-            tier_a_url=get("BRAIN_TIER_A_URL", DEFAULT_TIER_A_URL),
-            tier_b_url=get("BRAIN_TIER_B_URL", DEFAULT_TIER_B_URL),
+            #: **NO CODE DEFAULT, AND NO REFUSAL HERE.** Unset reads as `""`,
+            #: exactly as `prefix_block` reads as `None`, and for the same
+            #: reason: the REFUSAL belongs at the boot path that consumes the
+            #: value (`config_from`, below -- `resolve_block_size` for the
+            #: block), not at the mapping reader that 57 offline tests use to
+            #: assert how one unrelated knob parses. `test_context.py:547` on
+            #: `d40358cd` states that contract for the block in one line:
+            #: `Config.from_env({}).prefix_block is None, "unset means:
+            #: refuse to start"`.
+            tier_a_url=str(get("BRAIN_TIER_A_URL") or "").strip(),
+            tier_b_url=str(get("BRAIN_TIER_B_URL") or "").strip(),
             tier_a_model=get("BRAIN_TIER_A_MODEL", "tier-a"),
             tier_b_model=get("BRAIN_TIER_B_MODEL", "tier-b"),
             tier_b_key=get("BRAIN_TIER_B_KEY", ""),
@@ -5880,8 +5971,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--store", default=None, help=f"store path (default {DEFAULT_STORE_PATH})")
     parser.add_argument("--store-socket", default=None, help="unix socket for other processes")
     parser.add_argument("--prompts", default=None, help="prompts/ root for context assembly")
-    parser.add_argument("--tier-a-url", default=None, help=f"default {DEFAULT_TIER_A_URL}")
-    parser.add_argument("--tier-b-url", default=None, help=f"default {DEFAULT_TIER_B_URL}")
+    #: No `default=` to name: there is no code default for a service address
+    #: (147 B.2). The help says where the value comes from instead, because
+    #: "default http://127.0.0.1:8000" was the one line of the CLI that told
+    #: an operator a dead port was a supported way to run this process.
+    parser.add_argument("--tier-a-url", default=None,
+                        help="Tier A base URL (required; else BRAIN_TIER_A_URL)")
+    parser.add_argument("--tier-b-url", default=None,
+                        help="Tier B base URL (required; else BRAIN_TIER_B_URL)")
     parser.add_argument("--session", default=None, help="default session id (contract: reachy)")
     parser.add_argument(
         "--env-file", default=".env", help="KEY=value file read under the environment"
@@ -5924,6 +6021,10 @@ def config_from(args: argparse.Namespace) -> Config:
         config.align = False
     if args.debug_frames:
         config.debug_frames = True
+    #: LAST, so the flags above have had their say: a `--tier-a-url` on the
+    #: command line configures the brain just as the env name does, and
+    #: "absent" has to mean absent from BOTH. 147 B.2.
+    _require_tier_urls(config)
     return config
 
 
@@ -6136,7 +6237,24 @@ def main(argv: list[str] | None = None) -> int:
     from .context import BlockSizeUnset
 
     args = parse_args(argv)
-    config = config_from(args)
+    try:
+        config = config_from(args)
+    except BrainUnconfigured as exc:
+        # 147 B.2, and DELIBERATELY the same line as `BlockSizeUnset` below:
+        # both are "a required setting is missing", so an operator meets one
+        # sentence and one exit code for the whole class, and a reader of
+        # either arm is not learning two idioms.
+        #
+        # `basicConfig` has NOT run yet here -- its level comes from the config
+        # this call failed to build -- so this goes out through logging's
+        # `lastResort` handler, which emits WARNING and above to stderr. The
+        # unit captures stderr into brain.log (`deploy/brain.service:427`,
+        # `StandardError=append:...`, read on `d40358cd`), so the
+        # sentence lands in the same file as the other arm's, and
+        # `Restart=on-failure` will repeat it once every RestartSec until
+        # somebody sets the variable.
+        log.critical("brain: refusing to start -- %s", exc)
+        return 1
     logging.basicConfig(
         level=getattr(logging, config.log_level.upper(), logging.INFO),
         format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",

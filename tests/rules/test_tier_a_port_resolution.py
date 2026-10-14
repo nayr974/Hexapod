@@ -201,7 +201,7 @@ def test_no_module_global_in_test_context_holds_the_old_tier_a_port():
     tuple/list/dict global, must not be a Tier A URL on the old port.
 
     `http://stub:8000` is explicitly ALLOWED and that is deliberate:
-    `test_context.py:2059`, `test_context.py:2091` and `test_context.py:2153`
+    `test_context.py:2067`, `test_context.py:2099` and `test_context.py:2161`
     pass it into `tier_a_counter` as a FIXTURE string that is never dialled,
     and changing those would be the fixture-versus-dialled-default confusion
     that cost a whole sweep on task 147. The pin is about LOOPBACK, which is
@@ -214,6 +214,15 @@ def test_no_module_global_in_test_context_holds_the_old_tier_a_port():
     the three were cited in the abbreviated `:NNNN` form, which is why a
     reader could not even tell what file they were in. Each one is spelled
     with its filename for that reason.
+
+    **RENUMBERED +8 ON 2026-10-13 BY 147 B.2, WHICH MOVED THEM RATHER THAN
+    FOUND THEM WRONG** (`:2059`/`:2091`/`:2153` -> `:2067`/`:2099`/`:2161`).
+    That commit gave `test_main_turns_the_refusal_into_a_named_exit_1` two
+    fixture tier URLs -- eight lines, well above these three -- because
+    `config_from` now refuses an unset `BRAIN_TIER_*_URL` before `serve` is
+    reached. Recorded as a MOVE on purpose: a corrected citation with no note
+    is indistinguishable from one that was always right, and the record would
+    then lose the fact that this arm is what caught it. It did its job twice.
     """
     module = load_test_context()
 

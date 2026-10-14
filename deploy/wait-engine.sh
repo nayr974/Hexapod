@@ -118,9 +118,19 @@ derive_health () {
     printf '%s://%s/health' "$scheme" "$authority"
 }
 
-# The service URL keys and the loopback defaults, which are the code's own:
-# brain/src/brain/app.py DEFAULT_TIER_A_URL / DEFAULT_TIER_B_URL,
-# brain/src/brain/gateway_voice/config.py (tts_url) and voice stt.DEFAULT_STT_URL.
+# The service URL keys, and the loopback fallbacks THIS SCRIPT carries.
+#
+# For tts and stt these are still the code's own defaults
+# (brain/src/brain/gateway_voice/config.py tts_url, voice stt.DEFAULT_STT_URL).
+# For tier-a and tier-b they are NO LONGER: 147 B.2 deleted app.py's
+# DEFAULT_TIER_A_URL / DEFAULT_TIER_B_URL, and `Config.from_env` now reads the
+# two BRAIN_TIER_*_URL names with no default while `config_from` refuses to
+# start without them. The two literals below are kept anyway, because this
+# script is a readiness BARRIER and not the brain: it must have something to
+# probe when its own env lookup comes up empty, and a barrier that probes the
+# wrong port fails closed (the unit does not start) rather than letting a
+# misconfigured brain serve. They are this file's fallbacks and must not be
+# read as the brain's defaults -- the brain has none.
 case "$engine" in
     tier-a) health_key=BRAIN_TIER_A_HEALTH_URL;    url_key=BRAIN_TIER_A_URL
             url_default="http://127.0.0.1:8000" ;;

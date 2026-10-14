@@ -323,8 +323,11 @@ def _empty_speech_floor():
 #
 # WHY. `tests/test_prefix_warm.py::test_the_deferred_warm_is_issued_once_when_
 # the_last_chunk_is_out` builds `Brain(Config(prompts_root=...))`, so
-# `tier_a_url` takes the dataclass default `DEFAULT_TIER_A_URL =
-# "http://127.0.0.1:8000"` (`brain/src/brain/app.py:199`), and the warm's
+# `tier_a_url` took the dataclass default `DEFAULT_TIER_A_URL =
+# "http://127.0.0.1:8000"` (`app.py:212` on `d40358cd`; the `:199` this line
+# cited was already stale, and 147 B.2 has since DELETED the constant -- the
+# field now defaults to `""`, so this hazard no longer has a code default
+# behind it and the guard below is what caught it), and the warm's
 # prefix-cache probe (`app.py:2280`, through `asyncio.to_thread`) opened a
 # real TCP connection to loopback:8000 on every run of an offline unit test.
 # It cost 3.0 to 3.3 ms of connection refusal because gx10-1's engine is on
@@ -357,14 +360,22 @@ def _empty_speech_floor():
 
 #: What an OFFLINE test pins `Config.tier_a_url` to.
 #:
-#: A bare `Config()` takes `DEFAULT_TIER_A_URL = "http://127.0.0.1:8000"`
-#: (`brain/src/brain/app.py:199`), and the warm's prefix-cache probe then opens
-#: a real TCP connection to loopback 8000 on every run (`app.py:2280`, through
+#: A bare `Config()` USED TO take `DEFAULT_TIER_A_URL =
+#: "http://127.0.0.1:8000"` (`app.py:212` on `d40358cd`; the `:199` this line
+#: cited was already stale), and the warm's prefix-cache probe then opened a
+#: real TCP connection to loopback 8000 on every run (`app.py:2280`, through
 #: `asyncio.to_thread`). An empty string makes `Brain._prefix_cache_totals`
 #: return None at its first line -- which is exactly what the refused
 #: connection produced anyway, at the cost of a real dial at whatever is on
 #: 8000. `tests/test_prefix_warm_periodic.py` already used this shape for its
 #: FakeBrain (`SimpleNamespace(tier_a_url="")`), so it is the tree's own idiom.
+#:
+#: **147 B.2 MADE `Config()`'s OWN DEFAULT THIS SAME EMPTY STRING**, so the
+#: pin and the default now agree and this constant is belt to that braces. It
+#: is KEPT, deliberately: it is the name that says WHY a test wants an empty
+#: address, the `NET_ALLOWLIST` audit below refers to it, and a pin that
+#: happens to equal the default is the cheapest possible guard against the
+#: default drifting back to an address.
 #:
 #: 57 tests across seven files were found dialling 127.0.0.1:8000 this way --
 #: 183 connections in one whole-tree run -- by the audit below. The brief for
@@ -514,9 +525,23 @@ _DEAD_PORTS = frozenset({1, 9})
 #: Ports a REAL service of ours uses on this box, named so the refusal message
 #: can say which one. Diagnostic only: the rules below refuse every port this
 #: process did not bind, and these are exactly the ports it cannot bind.
+#:
+#: **BOTH TIER ENTRIES WERE RE-LABELLED, NOT DROPPED, BY 147 B.2.** They used
+#: to name `DEFAULT_TIER_A_URL` / `DEFAULT_TIER_B_URL`, and those constants no
+#: longer exist: `app.py` invents no address, so there is no code default to
+#: cite. Dropping the entries was the other option and is wrong, for two
+#: reasons. The table does not ENFORCE anything -- a port absent from it is
+#: refused exactly the same, by `_bound_here` -- so deleting a row buys no
+#: safety and only costs the refusal its sentence, on the two ports an offline
+#: test is most likely to dial by accident. And the hazard is not retired by
+#: the constants going away: 57 tests across seven files reached 127.0.0.1:8000
+#: through that default, and what stopped them was this guard, not the absence
+#: of a listener. So the rows now name the ENV NAME that carries the address,
+#: which is where it has always really come from on a live box.
 _KNOWN_SERVICE_PORTS = {
-    8000: "DEFAULT_TIER_A_URL, the brain's Tier A",
-    8004: "DEFAULT_TIER_B_URL, the brain's Tier B",
+    8000: "BRAIN_TIER_A_URL's removed loopback default (147 B.2) -- nothing "
+          "of ours serves it, which is exactly why a dial of it is a bug",
+    8004: "BRAIN_TIER_B_URL's port, which Tier B serves on gx10-2",
     11000: "the engine container on gx10-1 today (host networking)",
 }
 
@@ -666,10 +691,11 @@ def _refuse(item, host: str, port: int) -> None:
         "itself\n    when the engine is down, which is the contract that "
         "marker already has.\n"
         "  * Otherwise the connection is the defect, not the inconvenience. "
-        "Find the\n    address in the config it came from and pin it out: a "
-        "bare `Config()` takes\n    DEFAULT_TIER_A_URL "
-        "('http://127.0.0.1:8000'), so `Config(tier_a_url=\"\")`\n"
-        "    is usually the whole fix. Or stub the client "
+        "Find the\n    address in the config it came from and pin it out. A "
+        "bare `Config()` now\n    carries NO address at all (147 B.2 deleted "
+        "DEFAULT_TIER_A_URL; the field\n    defaults to \"\"), so a dial of "
+        "8000 from an offline test means some OTHER\n    config or fixture "
+        "named it -- find that one. Or stub the client\n    "
         "(`httpx.MockTransport`).\n"
         "\nRun the tree with HEXAPOD_TEST_NET_AUDIT=1 to see every outbound "
         "connection\nit attempts, blocking none of them.\n"
