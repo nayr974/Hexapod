@@ -95,6 +95,53 @@ because it is the evidence that this walk does something a person gets wrong —
 CLAUDE.md's jobs.yaml-zone entry arriving in a test instead of in a watcher
 armed at the wrong hour.
 
+## 3b. The table confirmed against the live `jobs` table on gx10-1
+
+gx10-1 read its own `jobs` table (mode=ro) at ~21:3xZ and every row of
+section 2 matches what is REGISTERED on the box that runs the brain:
+
+```
+nightly_window      schedule='45 1 * * *'    wall_cap_s=11400.0  last_start 2026-10-14T08:45:00.012Z
+boundary_0400       schedule='0 4 * * *'     wall_cap_s=60.0     last_start 2026-10-14T11:00:00.001Z
+briefing_fetch      schedule='17 */3 * * *'  wall_cap_s=300.0
+briefing_summarize  schedule=None            wall_cap_s=180.0
+mind_taste          '*/15 6-22 * * *'        wall_cap_s=120.0
+mind_music_scrobble '*/10 6-23 * * *'        wall_cap_s=45.0
+```
+
+Two things that were arguments are now measurements:
+
+* **the trigger chain**: `boundary_0400` last started 11:00:00.001Z and
+  `prefix_rewarm` 11:00:00.080Z — **79 ms later**, the chain in the data. The
+  60 s cap on the boundary bounds its own two store writes, not the re-warm it
+  kicks off, which is why the span here is both caps;
+* **the nightly's window** is the source default on the live box: the
+  registered cron is `45 1 * * *` and `last_start` is 08:45:00Z = 01:45 local
+  at UTC-7, so whatever `BRAIN_NIGHTLY_WINDOW` holds it is not changing the
+  fire. gx10-1 read the REGISTERED JOB rather than the env file, which is the
+  better instrument anyway (a knob is upstream of the thing that fires) and
+  touched no secret to do it. Section 9's limit is narrowed accordingly.
+
+**AND THE STORE IS NOT THE GRID EITHER, WHICH IS THE OTHER HALF OF SECTION 1.**
+That same table holds **746 rows, 746 distinct keys**, and **713 of them are
+dated one-shot registrations that can never fire again** — `nightly:*` 701
+keys (`nightly:becoming@2026-09-05` … `nightly:self_intentions@2026-10-13`,
+about 17-18 fresh keys a night over 40 days) and `weekly:*` 12. A helper that
+enumerated `jobs` would have carried 713 phantom fires, every one
+`last_status=success`, every one permanently in the past, and it would have
+looked authoritative because it came from the store. `last_status success` is
+not can-run, at scale. The `weekly:*` pair carries
+`schedule='01:45-04:45'` — the window STRING, not a cron — so both are
+sub-jobs inside the nightly span this table already declares, and neither is a
+sixth row.
+
+And the excluded pair is worse than section 2's note implies, which makes the
+exclusion more load-bearing, not less: `*/15 6-22` and `*/10 6-23` local is a
+fire every ~5 minutes for 17 hours a day between them, so counting them would
+refuse **every receipt either box takes**, not merely the daytime ones.
+(`social_interpret` is `every_s=300`, not a cron, and is outside this grid by
+construction — noted so a reader does not go looking for it.)
+
 ## 4. The zone, and a check that could not fail
 
 The walk is minute-by-minute **in `America/Vancouver`**, because that is where
@@ -280,11 +327,17 @@ reddening correct work.
   the other box's engine, which is a cross-box dependency inside the one tool
   that must work when the engine is down.
 * **The nightly window is read from the source default `01:45-04:45`**, not
-  from `BRAIN_NIGHTLY_WINDOW` in gx10-1's `brain.env` (gitignored, on the other
-  box). If that knob is ever set, the nightly row is wrong and nothing says so.
-  Reading one named key out of an env file with a non-executing parser is the
-  cheap fix and is **not built**; the pin in section 1 covers the source
-  default only.
+  from `BRAIN_NIGHTLY_WINDOW`. **Measured closed on gx10-1 today** (section
+  3b: the registered cron is `45 1 * * *` and the last fire was 08:45:00Z), so
+  the table is right on the box that matters as of 2026-10-14 — but the
+  reading is a fact about that box at that moment and not a property of the
+  tool. If the knob is ever set the row goes wrong and nothing here says so.
+  The cheap fix, unbuilt: read the one named key with a non-executing parser,
+  or better, read the REGISTERED cron out of the `jobs` table by name — which
+  is the instrument gx10-1 used and is downstream of the knob rather than
+  upstream of it. A `--jobs-table` arm would have to tell a registered job
+  from the 713 dated one-shots beside it (section 3b), which is the reason it
+  is a follow-up and not a line.
 * **It knows nothing about `every_s` jobs**, which include model callers
   (`mind_predict` every 300 s, the appraiser every tick). They cannot be dodged
   by a 58-minute window, and the receipt stopping Tier A is already their
