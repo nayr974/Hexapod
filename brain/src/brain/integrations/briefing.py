@@ -55,7 +55,20 @@ FAMILY = "briefing"
 
 UNAVAILABLE_LINE = "The news briefing is unavailable."
 
-#: `BRIEFING_SOURCES` is a comma-separated list of URLs. Empty this slice.
+#: `BRIEFING_SOURCES` is a comma-separated list of ENTRIES, each either a
+#: `http(s)://` feed URL or `weather:<site_code>` (task 170 step 3,
+#: `partition_sources` and `WEATHER_PREFIX`). An entry that is neither is
+#: dropped from both lists and COUNTED, by scheme only.
+#:
+#: **THIS LINE SAID "a comma-separated list of URLs. Empty this slice." UNTIL
+#: 170, AND BOTH HALVES OUTLIVED THEIR TRUTH.** It stopped being empty at
+#: 2026-10-14T05:36:56Z, when gx10-1 wrote seventeen feed URLs into
+#: `~/.config/hexapod/integrations.env`, and it stopped being URLs-only when
+#: the parser above landed. gx10-1 named this exact line as its reason for NOT
+#: appending `weather:s0000775` yet -- the documented shape was URLs, so an
+#: entry nothing could parse would have been a source that silently fetched
+#: nothing -- which is the stale-claim rule working from the reader's side: the
+#: comment was load-bearing for somebody else's decision, and it was wrong.
 SOURCES_KEY = "BRIEFING_SOURCES"
 
 #: The `state` row the fetch job writes: `{fetched_at, sources, items, ok}`.

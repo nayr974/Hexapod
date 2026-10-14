@@ -301,14 +301,39 @@ which now ends `"briefing_fetch", "briefing_summarize"`; and
 `test_the_order_is_section_sixes_order` pins the Self block's line kinds. Each
 is the whole tree catching an addition, which is what they are for.
 
-## 10. Decision 66: the sources are not placed yet
+## 10. Decision 66: the feeds ARE placed; only the weather entry is open
 
-`BRIEFING_SOURCES` is still empty on gx10-1, so every figure above is from the
-arms and none from a live fetch. The open half is Ryan's: the seventeen feed
-URLs can be placed now (the fetch half has always taken URLs), the
-`weather:s0000775` entry is placed only after this code lands (the parser
-recognises the scheme from here). gx10-1's classifier refuses the create as a
-Secret-Store write, so the line is Ryan's to type in that session.
+**CORRECTED 2026-10-14 ~09:3xZ on gx10-1's read, and the first version of this
+section was wrong in the direction that matters.** It said the sources were
+waiting on Ryan. They are not: gx10-1 created
+`~/.config/hexapod/integrations.env` at **05:36:56Z** with the seventeen feed
+URLs parsed out of `feeds.txt` by a script and never retyped (one assignment
+line, 1,749 bytes, 0600), and the running brain confirmed it --
+`integrations.credentials: exists true, mode "600",
+keys.BRIEFING_SOURCES true`, the other three keys false by design. So every
+figure above is still from the arms rather than a live fetch, but the reason is
+the User-Agent of section 2 and the un-landed code, NOT a missing env file.
+
+What is outstanding is **only `weather:s0000775`**, deliberately, with the
+condition stated when the file was written: it goes in once the fetch half
+accepts a non-URL scheme, because an entry nothing can parse is a source that
+silently fetches nothing. gx10-1 will append it from its own read of the
+parser once this lands, and not on the strength of a message -- the same
+discipline that had it decline to add it on the strength of the brief.
+
+That condition was load-bearing on a comment this task has now fixed:
+`briefing.py`'s `SOURCES_KEY` note read "a comma-separated list of URLs. Empty
+this slice." until 170, and BOTH halves had outlived their truth -- empty since
+05:36:56Z, URLs-only since `partition_sources`. A stale comment that another
+box correctly refused to act against is the stale-claim rule seen from the
+reader's side.
+
+So the one remaining entry is `weather:s0000775`, placed only after this code
+lands because the parser recognises the scheme from here. **The brief's
+expectation that the create would be refused as a Secret-Store write did not
+hold** -- gx10-1 wrote the file itself at 05:36:56Z -- so nothing here is
+waiting on Ryan to type a line, and the append is gx10-1's at its next
+publish.
 
 **THE CALENDARS ARE OUT, by his word** (2026-10-14 ~08:5xZ, verbatim: "ah,
 leave the calendars out for now"). So the briefing is the seventeen feeds plus
