@@ -291,3 +291,89 @@ priority queue, which is the second reason the figure belongs in that file.
 * Step 1's figures are gx10-1's. gx10-2 wrote the queries and the traps and
   verified they RUN; it has not seen a row of the store and cannot check a
   figure against it.
+
+## 7. The receipt
+
+`gates169`, a transient `--user` unit with an ABSOLUTE path and
+`WorkingDirectory=/home/ryan/repos/Hexapod`, its first log line read before it
+was called started.
+
+| | |
+|---|---|
+| window | 2026-10-14T03:38:35Z → 04:33:44Z (measured here) |
+| tree | `e00915483a05016c5b7caf75e3e46d265b1b47c9`, HEAD `1864e56f`, dirty 0 |
+| verdict | `sum-of-exits 0 over 5 gates: lint 0 test 0 test-overlay 0 test-orders 0 test-clock 0` |
+| test | 8,449 passed, 24 skipped, 2 deselected, 1 xfailed |
+| test-orders | 8,449 × 3 orders, anchored-FAILED 0, anchored-ERROR 0 |
+| test-clock | its own `--check` verdict, "the 5 known artefacts and nothing else", at +30, +180, +400 |
+| census | `foreign=0` at all ten gate boundaries |
+| nvrm | 0 in-window against 1,531 since boot by the SAME `--since` form — the non-zero control saying the bound works |
+
+Landed `f9da05fd` at 04:34Z, asserted by `merge-base --is-ancestor` after a
+fetch and by `%cI`, never by the push command's exit.
+
+### The collected count reconciles exactly, and only same-box
+
+```
+8,425   my own gates167b on THIS box
+   +7   gx10-1's net new test defs in 2d9bf636..93fc80f2 under tests/
+        (7 added, 0 removed, counted off the diff)
+  +17   mine (tests/rules/test_social_bid_is_silent.py)
+-----
+8,449   measured by the test gate
+```
+
+Nothing silently dropped — **but the middle term was counted with the WRONG
+NOUN and agreed only because of what is in that range.** `+7` is a count of
+added `def test_` lines off the diff, and the subject is COLLECTED TESTS, which
+differ whenever a `@pytest.mark.parametrize` arrives: one def can be two tests.
+Checked afterwards: no parametrize is added anywhere under `tests/` in
+`2d9bf636..93fc80f2`, and all seven defs are plain, so 7 defs really were 7
+tests here. **The chain is therefore right by the data and not by the method**,
+and the method is `pytest --collect-only`, which answers "how many tests" in
+one call — the same rule, and the same reach for a grep, as §4's union_check
+entry. gx10-1 found this in its own count in the same hour (its 14 defs plus
+one parametrized def's second case = 15, closing its 8,415 → 8,430 prediction
+exactly) and the finding transfers to this table unchanged: an arithmetic that
+comes out exact is the weakest place to notice that it measured the wrong
+quantity.
+
+**The CROSS-box arithmetic does not close and was not
+forced**: gx10-1 measured 8,430 on its box, and 8,430 + 3 (my box collects
+three more cases of `test_align_head_candidate.py`'s glob parametrize — 4 Qwen
+tokenizers here against 1 there) + 17 = 8,450 against the measured 8,449, off
+by one. CLAUDE.md's glob rule says the two boxes' sums are not a series,
+because that coverage is a function of disk state which is not versioned and
+moves under any operational act. The same-box reconciliation is the instrument;
+quoting the +3 as if it closed the gap would manufacture agreement between two
+numbers that are not comparable. The check happened at all only because gx10-1
+predicts its count and records the off-by-one rather than rounding it.
+
+### A fault of mine in the hour the rule against it landed
+
+Three planning-session docs commits arrived mid-receipt (`aec3022c`,
+`eabc630f`, `0e1d179e`; CLAUDE.md and the handoff only). To decide whether they
+voided the receipt I checked by hand whether any test READS `CLAUDE.md` —
+reading all three hits in `tests/test_union_check.py` and finding every one
+inside a string-literal FIXTURE passed to `uc.py_read_hits` rather than a
+runtime read. Correct, and entirely redundant: `tools/union_check.py` exists to
+answer exactly that question and answers it in one call (0 read dependencies
+over 338 scanned files).
+
+So I retyped a check the tree already answers, in the same hour
+**`aec3022c`** landed the rule against doing it — "A CHECK A TRACKED TOOL CAN
+ALREADY ANSWER IS NOT RETYPED" — whose evidence list cites three of my own
+faults from this task. Nothing was lost but time, because the hand reading
+agreed. The order was wrong: the tool's verdict is what goes in the record, and
+a hand reading is for when that verdict is surprising.
+
+### What the green does NOT cover
+
+* The 11 `live` tests are OUT OF SCOPE BY COUNT, not by passing: the marker is
+  deselected by nothing and the receipt stops Tier A before its gates.
+* **Nothing in this receipt ran on the robot.** Every assertion is about the
+  frames this tree builds and the engine's own statement order.
+  `social_silent` stays 0 until the publishing restart (gx10-1's) and the first
+  social bid after it, which is why the step line reads that counter rather
+  than "0 ERROR in the first minute" — a fail-open path satisfies the second
+  and not the first.

@@ -2640,9 +2640,16 @@ other worker's box; a brief names the box it is for.
   contract (`docs/contracts/body-protocol-v2.md:1026`) puts `label` (the
   identity or null) and `track_id` on every frame and perception's `gaze.py:815`
   writes both, so `frame_who()` returned the bare label `'Ryan'` while `Follow`
-  carried the ROSTER key `id:Ryan`, and `gaze_policy.py:628`'s `passes =
+  carried the ROSTER key `id:Ryan`, and `gaze_policy.py:704`'s `passes =
   policy.who is None or who == policy.who` compared `'Ryan'` to `'id:Ryan'`,
-  False for every frame (`:630`'s Glance twin the same); fixed brain-side in
+  False for every frame (`:706`'s Glance twin the same; THE LINE NUMBERS WERE
+  `:628` AND `:630` AND WENT STALE BY ~76 LINES -- 628 is now a BLANK line and
+  630 is a function signature, so a reader sent there by this entry finds
+  nothing and cannot tell a moved line from a wrong claim; re-read and corrected
+  2026-10-14 by gx10-2 with gx10-1 confirming both ends independently, on the
+  entry about the fault that froze `passed` at 22 while `dropped` climbed to
+  8,429, which is itself the stale-citation rule this file states three
+  paragraphs about); fixed brain-side in
   `frame_who` (3cf370a4, roster-key space: `id:<label>` else `track:<id>`): on 2026-10-09 with Ryan in the room and identified,
   `passed` froze at 22 while `dropped` climbed to 8,429 and the relay's cursor
   tracked the document's seq in lockstep (a healthy feed discarded whole),
