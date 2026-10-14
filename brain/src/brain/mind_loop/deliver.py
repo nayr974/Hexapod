@@ -270,7 +270,26 @@ OBSERVATION_CURIOSITY = (
 #: `ivp:55-64`, verbatim, including the permissive tag group. "A strict tag
 #: charset here would silently drop the whole proposal on `PROPOSE[Share
 #: Thought]:` — the house's thrice-repeated silent-parser-drop failure."
-SELF_EFFECT_RE = re.compile(r"^(GOAL|NOTE|REFLECT|REMEMBER)\b[ \t]*(.*)$")
+#: The grammar's kinds, as DATA, so a second faculty can take a wider set
+#: without a second parser. `parse_output` takes the regex, and both are built
+#: from these tuples -- a one-way rule built as data rather than a branch, the
+#: `ADDRESSED_SUPPRESSING` shape (CLAUDE.md, 2026-10-13).
+SELF_EFFECT_KINDS = ("GOAL", "NOTE", "REFLECT", "REMEMBER")
+
+#: TASK 181, Ryan's decision 71. The inner life's four additions: a feeling, a
+#: question it wants answered, an idea for later, and a curiosity it has
+#: resolved. They are NOT in the proposer's set above, because the proposer's
+#: grammar is the old robot's and is quoted verbatim in `IV_PROPOSER_FRAME`;
+#: widening it there would change a prompt nothing is testing today.
+INNER_LIFE_KINDS = (*SELF_EFFECT_KINDS, "FEEL", "WONDER", "IDEA", "RESOLVE")
+
+
+def effect_re(kinds: tuple[str, ...]) -> re.Pattern[str]:
+    return re.compile(rf"^({'|'.join(kinds)})\b[ \t]*(.*)$")
+
+
+SELF_EFFECT_RE = effect_re(SELF_EFFECT_KINDS)
+INNER_LIFE_RE = effect_re(INNER_LIFE_KINDS)
 PROPOSE_RE = re.compile(r"(?im)^[ \t]*PROPOSE[ \t]*(?:\[(?P<tag>[^\]\n]{0,32})\])?[ \t]*:[ \t]*")
 PROPOSE_LIKE_RE = re.compile(r"(?im)^[ \t]*PROPOSE\b")
 SENTINELS = ("STAY_SILENT", "HEARTBEAT_OK")
@@ -300,7 +319,15 @@ def _decline(text: str) -> bool:
 
 
 def parse_self_effect(kind: str, rest: str) -> dict[str, Any] | None:
-    """`ivp:178-188`: `GOAL <id> done` only; everything else is text."""
+    """`ivp:178-188`: `GOAL <id> done` only; everything else is text.
+
+    **TASK 181 ADDS FOUR KINDS AND EACH ONE HAS A SHAPE TO GET WRONG**, so each
+    is parsed here and a malformed line is `None` -- which the caller logs and
+    COUNTS as dropped, rather than applying half of it. What is checked here is
+    the SHAPE; the VOCABULARIES (mood's tags, the agenda's moments) are checked
+    where they live, in `inner_life.apply_effects`, because a parser that
+    carried a copy of another module's enum is two spellings of one list.
+    """
     if not rest:
         return None
     if kind == "GOAL":
@@ -308,10 +335,44 @@ def parse_self_effect(kind: str, rest: str) -> dict[str, Any] | None:
         if len(parts) < 2 or parts[1].lower() != "done":
             return None
         return {"kind": "GOAL", "id": parts[0], "op": "done"}
+    if kind == "FEEL":
+        #: `FEEL <tag> <intensity>`: an emotion tag and a number in [0, 1].
+        parts = rest.split()
+        if len(parts) < 2:
+            return None
+        try:
+            intensity = float(parts[1])
+        except ValueError:
+            return None
+        if not 0.0 <= intensity <= 1.0:
+            return None
+        return {"kind": "FEEL", "tag": parts[0].lower(), "intensity": intensity,
+                "text": " ".join(parts[2:])[:200]}
+    if kind == "IDEA":
+        #: `IDEA <subject> | <best moment>`. The pipe is required: an idea with
+        #: no moment is an agenda item that can be raised at any time, which is
+        #: the one thing section 3.5 says a faculty may not decide for itself.
+        subject, sep, moment = rest.partition("|")
+        if not sep or not subject.strip() or not moment.strip():
+            return None
+        return {"kind": "IDEA", "subject": subject.strip()[:200],
+                "best_moment": moment.strip().lower()[:40]}
+    if kind == "RESOLVE":
+        #: `RESOLVE <curiosity id> | <source>`. **REFUSED WITHOUT A SOURCE**
+        #: (brief 181 step 3): a resolution with no citation is the model
+        #: marking its own homework, and the whole point of giving it
+        #: `web_search` is that an answer can carry where it came from.
+        key, sep, source = rest.partition("|")
+        if not sep or not key.strip() or not source.strip():
+            return None
+        return {"kind": "RESOLVE", "key": key.strip()[:200],
+                "source": source.strip()[:500]}
     return {"kind": kind, "text": rest[:1000]}
 
 
-def parse_output(full: str) -> tuple[str, list[dict[str, Any]], str, str]:
+def parse_output(
+    full: str, *, effect_re: re.Pattern[str] | None = None
+) -> tuple[str, list[dict[str, Any]], str, str]:
     """`ivp:141-177`, verbatim: `(reasoning, self_effects, proposal, tag)`.
 
     The self-effects are lifted from the WHOLE output first (m6: "a
@@ -322,8 +383,9 @@ def parse_output(full: str) -> tuple[str, list[dict[str, Any]], str, str]:
     """
     effects: list[dict[str, Any]] = []
     kept: list[str] = []
+    matcher = effect_re if effect_re is not None else SELF_EFFECT_RE
     for line in (full or "").strip().splitlines():
-        match = SELF_EFFECT_RE.match(line.strip())
+        match = matcher.match(line.strip())
         if match:
             effect = parse_self_effect(match.group(1), match.group(2).strip())
             if effect is not None:

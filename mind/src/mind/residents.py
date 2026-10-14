@@ -90,9 +90,24 @@ MEMORY_FAMILY = "memory"
 #: (`lived.py:20-22`): a lived beat is the one non-reflective ground the
 #: faculties are allowed to cite, and putting it in this set would let a
 #: concern ground on nothing but the robot's own thoughts.
+#: TASK 181 (decision 71). The four `source` tags the inner life's moments
+#: carry -- its notes, its reflections, its facts and its completed goals.
+#: Named HERE, where `REFLECTIVE_SOURCES` lives, because `mind/` cannot import
+#: `brain/` and the writer is in `brain/mind_loop/inner_life.py`: one spelling,
+#: and the writer imports it rather than typing the strings a second time
+#: (`tests/rules/test_inner_life.py` pins what the faculty writes against it).
+INNER_LIFE_SOURCES = frozenset(
+    {"inner_life", "inner_life_reflect", "inner_life_remember", "inner_life_goal"}
+)
+
+#: **AND THE INNER LIFE IS REFLECTIVE**, which is personality.md section 8's
+#: first firewall: "reflective is not lived". A thought the robot had about a
+#: conversation is not a thing that happened in the room, and without this the
+#: nightly pass would treat its own jottings as evidence about the world --
+#: emergence feeding on itself, which is what that section exists to stop.
 REFLECTIVE_SOURCES = frozenset(
     {"loom", "reverie", "replay", "preoccupation", "belief", "contradiction", "reflection"}
-)
+) | INNER_LIFE_SOURCES
 
 #: `inner_voice.py:582-611`: the substrate is "recent moments plus lived
 #: beats", "so a realization can ground on a real thing Ryan SAID"
@@ -1000,6 +1015,7 @@ __all__ = [
     "MEMORY_SOURCE",
     "PENDING_CAP",
     "REFLECTIVE_CAP",
+    "INNER_LIFE_SOURCES",
     "REFLECTIVE_SOURCES",
     "REFLECTIVE_STATE",
     "SALIENCE_HALFLIFE_D",

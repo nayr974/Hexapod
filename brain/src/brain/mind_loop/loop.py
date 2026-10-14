@@ -240,6 +240,18 @@ class MindConfig:
     #: through `app._flag`, which is a denylist -- a new knob read through a
     #: denylist is on for every value an operator could typo.
     presence_confirm: bool = False
+    #: `BRAIN_MIND_INNER_LIFE`, TASK 181 (Ryan's decision 71). OFF here and ON
+    #: by one env line, in the ALLOWLIST form `flag` below implements (1, true,
+    #: yes, on) -- never through `app._flag`, which is a DENYLIST where a typo
+    #: turns a knob on. With it off `inner_life.register_jobs` registers
+    #: nothing at all and the faculty does not exist in this process, which is
+    #: what makes the way back one line.
+    #:
+    #: A DECLARED FIELD, so `knob_jobs`' reasoning applies: a
+    #: `getattr(config, "inner_life", False)` would read False for ever if the
+    #: field were renamed, which is the reader-with-no-writer fault wearing a
+    #: knob's clothes.
+    inner_life: bool = False
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> MindConfig:
@@ -277,6 +289,7 @@ class MindConfig:
             yield_enabled=flag("BRAIN_MIND_YIELD", cls.yield_enabled),
             presence_wakes=flag("BRAIN_MIND_PRESENCE_WAKES", cls.presence_wakes),
             presence_confirm=flag("BRAIN_PRESENCE_CONFIRM", cls.presence_confirm),
+            inner_life=flag("BRAIN_MIND_INNER_LIFE", cls.inner_life),
         )
 
 
@@ -1448,6 +1461,18 @@ class MindLoop:
             registered.extend(briefing_music.register_jobs(scheduler, self))
         except Exception:  # noqa: BLE001 - a missing scrobbler is not a dead loop
             log.warning("mind: the music jobs could not be registered", exc_info=True)
+        # TASK 181 (decision 71): the inner life, behind `BRAIN_MIND_INNER_LIFE`.
+        # Registered here for the same reason the two blocks above are, and it
+        # returns an EMPTY list when the knob is off -- so a box without the
+        # knob registers exactly what it registered before 181, and the
+        # difference between the arms is a test rather than an assumption
+        # (task 84 B's precedent).
+        try:
+            from . import inner_life
+
+            registered.extend(inner_life.register_jobs(scheduler, self))
+        except Exception:  # noqa: BLE001 - a missing faculty is not a dead loop
+            log.warning("mind: the inner life could not be registered", exc_info=True)
         log.info("mind: %d job(s) registered: %s", len(registered), ", ".join(registered))
         #: BRIEF 173 STEP 2: recorded here, at the end, so the lists are what
         #: this process ACTUALLY registered -- a job that raised on

@@ -192,7 +192,19 @@ def test_reflective_source_firewall():
     assert state["day_felt"][day] == pytest.approx(0.2)
     assert mood.REFLECTIVE_SOURCES == {
         "loom", "reverie", "replay", "preoccupation", "belief", "contradiction", "reflection",
+        #: TASK 181 (decision 71): the inner life's four. Its moments are
+        #: thoughts the robot had, not things that happened in the room, so
+        #: they are reflective -- personality.md section 8's first firewall.
+        #: This exact-set assertion is what made the addition announce itself,
+        #: which is the job it is here for.
+        "inner_life", "inner_life_reflect", "inner_life_remember", "inner_life_goal",
     }
+    #: AND IT IS THE SAME SET AS `residents`', which is two spellings of one
+    #: list: a source in one and not the other is a moment that is reflective
+    #: to the nightly pass and LIVED to this valence.
+    from mind import residents as residents_mod
+
+    assert mood.REFLECTIVE_SOURCES == residents_mod.REFLECTIVE_SOURCES
 
 
 def test_day_felt_pruned_to_fourteen():

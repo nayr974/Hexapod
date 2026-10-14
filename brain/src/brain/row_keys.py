@@ -441,6 +441,8 @@ __all__ = [
     "TOOL_LOOP_CALLS",
     "TOOL_LOOP_OPENS_WITH_PROMISE",
     "TOOL_LOOP_REFUSED_READ_ONLY",
+    "TURN_ROLE_HIS",
+    "HIS_TURN_SOURCES",
     "TOOL_LOOP_WRITES",
     "TOOL_LOOP_READS",
     "SWALLOWED_SOURCE",
@@ -2277,6 +2279,22 @@ TOOL_LOOP_OPENS_WITH_PROMISE = "opens_with_promise"
 #: module's writers never write, which is the invented-spelling fault from the
 #: declaration side (results 177).
 TOOL_LOOP_REFUSED_READ_ONLY = "refused_read_only"
+
+#: **WHOSE TURN IS HIS** (task 181). `turns.role='user'` is NOT "Ryan said
+#: this": migration 0020 gave the social layer `role='user'` rows with
+#: `source='social'` -- the robot's own impulses, written where a person's
+#: turn goes -- and two readers have already reset his quiet timer on the
+#: robot talking to itself. `overheard` is speech not addressed to it and
+#: `NULL` is every unlabelled internal path (presence, the proposer), so his
+#: two channels are these and are named ONCE.
+#:
+#: `tools/quiet_gate.py:599` slices the same pair out of the schema's own
+#: CHECK as `RYAN_SOURCES`, and that is the authority; this is the brain-side
+#: spelling because `brain/` does not import `tools/`. The two are held equal
+#: by `tests/rules/test_inner_life.py::test_his_sources_agree_with_the_quiet_gate`,
+#: which is the `row_keys` mirror rule pointed at a tool.
+TURN_ROLE_HIS = "user"
+HIS_TURN_SOURCES: tuple[str, ...] = ("voice", "web")
 
 #: Every key `RunEngine._record_tool_loop` writes, so a reader names one of
 #: these or it names nothing -- the `pcm_sec`/`pcm_seconds` shape.

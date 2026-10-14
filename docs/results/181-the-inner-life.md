@@ -1,0 +1,197 @@
+# Results 181: the inner life, a faculty that mulls between turns
+
+Box: gx10-2 builds; gx10-1 publishes with a gated brain restart and reads the
+first passes. Brief: `docs/tasks/181-the-inner-life.md`. Ruled by Ryan,
+RYAN-DECISIONS 71, verbatim: *"I would like it to be analyzing what it's
+seeing, events, looking up information, and coming up with ideas for future
+conversation or that influence its own personality."*
+
+**Serves `docs/architecture/personality.md` sections 4.1 and 4.2.** Both audit
+rows move from NOT BUILT to **BUILT-OFF** — in the tree, behind
+`BRAIN_MIND_INNER_LIFE`, which is listed in 13.1 in the same commit.
+
+Landed: `brain/mind_loop/inner_life.py` (new), the grammar's four new kinds in
+`deliver.py`, the knob and the registration in `loop.py`, the firewall in
+`mind/residents.py` and `mind/mood.py`, `HIS_TURN_SOURCES` in
+`brain/row_keys.py`, and `tests/rules/test_inner_life.py` (37 arms).
+
+---
+
+## 1. What it is
+
+One job. It ticks every 60 s, reads four rows, and when one of them has moved
+it takes **one turn on `reachy-iv` with the full tool list** and applies what
+comes back as effects. It never speaks and never moves the body: what it wants
+to say becomes an agenda item and the moment (3.5) decides when.
+
+| trigger | the row it reads | the edge |
+|---|---|---|
+| `conversation_ended` | `state.social.scene`'s `conversation.ended` | the scene row's own `ts` |
+| `scene_change` | the newest `object.enter` in the ledger | that row's id |
+| `briefing` | `state.briefing.summary`'s `fetched_at` | the stamp |
+| `quiet_pressure` | `mind.drives`' `restless` level | time: `QUIET_MIN_GAP_S` |
+
+The grammar, parsed by `deliver.parse_output` with a wider kind set:
+`FEEL <tag> <0-1>`, `NOTE`, `REFLECT`, `REMEMBER`, `WONDER <question>`,
+`IDEA <subject> | <moment>`, `RESOLVE <curiosity> | <source>`, `GOAL <id> done`.
+
+**The firewall is mechanical** (section 8): the model READS with tools and
+WRITES only through the grammar. Nothing it can call writes to the store; the
+write happens in `apply_effects`, from lines this module parsed, each checked
+against the vocabulary that owns it. A hallucinated `FEEL ecstatic 9.9` is a
+dropped line and a counter, not a mood.
+
+## 2. Four defects the tests found before the robot could
+
+Every one of these was green code that would have run and produced nothing
+anybody would have noticed for days.
+
+1. **`take_readings` asked for `scene["ended"]` and there is no such key.**
+   `scene.scene_row` puts the verdict at `scene["conversation"]["ended"]`. The
+   conversation trigger — the first one, the one the brief leads with — would
+   have read False for ever, and the faculty would have been registered,
+   ticking, and inert. Found by building the fixture with the WRITER
+   (`scene_row` + `conversation_block`) instead of by hand; a hand-written
+   fixture agrees with the reader's invention, which is task 112's whole
+   lesson.
+2. **The frame named no moments, so every `IDEA` would have been dropped.**
+   The grammar is `IDEA <subject> | <moment>` and `apply_effects` checks the
+   moment against `mind.agenda.MOMENTS` — a closed set of six the model had
+   never been shown. It would have written feelings and notes and **no ideas
+   at all**, which is the half of decision 71 Ryan named last. The frame now
+   reads the tuple out of `mind.agenda` so a sixth moment reaches the prompt
+   the day it reaches the enum.
+3. **`ledger.source` is a CHECK constraint and the first draft wrote `'mind'`,
+   which is not in it.** Every pass row would have failed with
+   `IntegrityError`. CLAUDE.md's rule — read the CHECK before a writer admits
+   a new value — paid rather than obeyed. See section 4 for what was chosen
+   instead and why not a migration.
+4. **`Readings.since_his_turn_s` was declared and never filled**, so the
+   120-second guard could not fire. A field a reading never writes is a guard
+   that can never fire, which is the shape of every blind instrument in this
+   repo's record. It is filled now, and filled from
+   `row_keys.HIS_TURN_SOURCES` rather than from `role='user'`: the social
+   layer writes `role='user'` rows with `source='social'`, and the quiet gate
+   read 255 s of quiet on a 71-minute silence for exactly that.
+
+## 3. The guards, and what each one is
+
+A tick that finds a trigger still may not take a pass:
+
+* **no engine** — nothing to submit to;
+* **resting** — the sleep rule (decision 67). Driven in the test by
+  `rest_scalar_at(1.0)`, the production path: a fixture that assigns the
+  boundary lands on the one `w` where depth is 1.0 and `resting` is still
+  False (171's finding);
+* **a run is in flight** — `SpeechHold.admission`, a run alive on his session;
+* **held** — the robot is SPEAKING (`BRAIN_MIND_YIELD`, 6.1). **Both holds are
+  asked**: a faculty that asked only `admission` would think through the end
+  of its own sentence;
+* **inside 120 s of his last turn** — his next turn pays about 1,230 ms of
+  TTFT for landing inside another request (results 106).
+
+**A BLOCK DOES NOT ADVANCE THE CURSOR.** The event has not been thought about,
+so the next tick finds it again; a cursor moved on a block would make every
+busy minute silently eat a trigger. A CAP does advance it, and the difference
+is deliberate: the hour is full, and holding the event would spend the next
+hour's first pass on a stale one. Both are asserted.
+
+## 4. Decisions taken as owner
+
+1. **A POLL, NOT FOUR ARMING CALL SITES** (brief step 1 asked for an armed
+   job). Arming from the events would put a `schedule_in` inside the scene
+   task, the perception tick, the briefing integration and the drives tick —
+   four modules that know nothing about this faculty, each a place where a
+   later edit silently stops arming it. `Gate.decide` had no production caller
+   for a fortnight for exactly that reason. Here the trigger logic is one pure
+   function with one fixture per trigger, and **the pass still happens because
+   of an event**: a tick with no trigger makes no model call and writes no
+   row. The cost is 1,440 state reads a day, which is what `mind_presence`
+   does every second.
+2. **`source='route'` on the pass row, and NOT a new `ledger.source`.** A
+   source of its own would be migration 0022, byte for byte 0018's method: a
+   full copy of `ledger` plus an FTS rebuild in one transaction with the brain
+   stopped. **gx10-1's ledger is 1.6 million rows**, so that is minutes of
+   downtime for one row type and a schema change on his live store — the
+   planning session's call, named here as the alternative with its cost rather
+   than taken by a worker. The row is found by one indexed query
+   (`source='route' AND json_extract(json,'$.event')='mind.inner_life'`, which
+   is migration 0016's expression index exactly) and the `writer` column says
+   `mind.inner_life` besides.
+3. **The frame is a constant in the module, not a file in `prompts/`** (brief
+   step 2). `prompts/` is the BOOTSTRAP: `load_bootstrap` reads it once at
+   boot into the system prompt EVERY turn carries, so a file there would put
+   the inner life's instructions in front of Ryan's turns. A per-turn frame
+   travels on `system_context`, which is what `deliver.proposer_turn` does.
+4. **The grammar is extended, not forked.** `deliver` grew
+   `INNER_LIFE_KINDS` and `parse_output` takes the regex, so the proposer's
+   set is byte-identical to what it was; the kinds are DATA and one parser
+   serves both.
+5. **The vocabularies are checked where they live.** `deliver` parses the
+   SHAPE of a line; `EMOTION_TAGS` and `MOMENTS` are asked in `apply_effects`.
+   A parser carrying a copy of either would be two spellings of one list.
+6. **`RESOLVE` is refused twice**: at the parser without a source (decision
+   71's "looking up information" is only worth having if an answer carries
+   where it came from), and at the applier when it names a curiosity no row
+   holds — the model can name a key it never saw, exactly as it can name a
+   tool it was never offered.
+7. **The caps fail CLOSED.** An unreadable ledger returns the cap, which
+   refuses the pass and costs one thought; returning 0 would uncap the faculty
+   for as long as the ledger stayed unreadable.
+
+## 5. The firewall, and a duplicate it found
+
+`INNER_LIFE_SOURCES` (its four moment tags) is declared in `mind/residents.py`
+— where `REFLECTIVE_SOURCES` lives, because `mind/` cannot import `brain/` —
+and the writer imports it rather than typing the strings again. **The inner
+life is reflective**: a thought the robot had about a conversation is not a
+thing that happened in the room, and without that the nightly pass would treat
+its own jottings as evidence about the world.
+
+Adding it found that **`REFLECTIVE_SOURCES` exists twice**, in
+`mind/residents.py` and `mind/mood.py`, as two literals. A source added to one
+and not the other is a moment that is reflective to the nightly pass and
+**lived** to the valence. Both are updated and a test now asserts they are
+equal; one module owning the set is a named follow-up.
+
+**The other half of brief step 5 has no consumer in this slice.** The brief
+asks that its notes enter becoming's corpus as "the robot's own jotted notes".
+`becoming.nightly_concepts` records its own gap for that: "no moments store in
+this slice: concepts decay, none are minted". So there is nothing to wire, and
+the exclusion is real today while the inclusion is a line in a brief for
+whoever builds the moments store. Recorded rather than quietly implemented
+against a reader that does not exist.
+
+## 6. The budgets
+
+Six passes an hour, eight agenda items a day, both **by query over its own
+rows** (the `l4.used_this_hour` shape) and both aged by **the payload's own
+`at`**, never the `ledger.ts` column: the column is stamped by the store and
+the window is computed from the clock the job was given, so a cap read off the
+column agrees in production and cannot be tested at all.
+
+## 7. What is NOT built
+
+* **No `/health` surface.** The pass rows are the record; a block on
+  `/health.mind.inner_life` is a cheap follow-up and would want the last
+  pass's trigger, its counts and its age — a status row carries its stamp or
+  a reader cannot tell a frozen one from a quiet one (173's finding).
+* **No `GOAL` consumer.** A `GOAL ... done` is recorded as a moment, as it is
+  today, and goes nowhere until 6.1 exists.
+* **The inner voice is not re-armed.** The retired proposer chain stays
+  retired; this faculty replaces its purpose, not its wiring.
+* **No live reading yet.** The knob is off, so there is no first pass, no
+  tool-call count and no cost-on-his-turns figure. Those are gx10-1's at the
+  publish and they are owed, not zero.
+
+## 8. The gates
+
+(filled at the receipt)
+
+## 9. The publish and the first passes
+
+(gx10-1: set `BRAIN_MIND_INNER_LIFE=1`, gated restart, and read the first
+three passes — trigger, effects by kind, tool calls, latency, and the cost on
+his turns: the TTFT of any voice turn that overlapped a pass against the
+baseline, the 106 describe-collision read's shape. The 4.1 and 4.2 rows go to
+LIVE on that reading.)
