@@ -3214,6 +3214,23 @@ other worker's box; a brief names the box it is for.
   cleanly-applied commit reached origin and the done report it was meant to
   carry never did (179, gx10-2, 20:4xZ; no markers published, resolved by
   hand at 13b90d69). Every command whose exit a chain tests runs bare.
+- A PATH CLASSIFIER ANSWERS 'DOES THIS PUBLISH CODE', NOT 'DOES A GATE READ THIS':
+  179 made `personality.md` and every brief and results file numbered 176+ into
+  inputs of `make lint` through `record_check.py`, which reaches them by a
+  directory prefix, so `union_check.py` (a path inside a read call) cannot see
+  them and is right not to; gx10-1's docs-union push on 2026-10-14 was safe
+  because the gate re-runs the union lint, not because of the hand read of
+  fourteen CLAUDE.md mentions it reported (results 179 section 6; a results
+  file below 176 is not a lint input). The planning session's half: its pushes
+  take no gate, so every one of its commits that touches `personality.md`, a
+  brief or a results file 176+ runs `python tools/record_check.py` (stdlib, runs
+  on Windows, clean on 19641c4d) before the push, or it reds both boxes' next
+  receipt from the prose side. AND AN AWARE DATETIME CONVERTED TO THE ZONE IT IS
+  ALREADY IN RETURNS ITSELF, so a spring-forward guard written as `astimezone`
+  compares a value with itself, passes, and yields a fire at an hour the
+  scheduler never fires at; caught only by driving it at the 2026-03-08 gap
+  rather than at a date expected to pass (180's job grid, gx10-2). A calendar
+  guard is driven at the transition it guards, never at a date that clears it.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
