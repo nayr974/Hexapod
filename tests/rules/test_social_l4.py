@@ -368,7 +368,9 @@ class _Answerer:
 
 
 def words_kwargs(store, **over):
-    kwargs = dict(enabled=True, rest_factor=1.0, hold=None, tts_ok=lambda: True,
+    #: TASK 171 / DECISION 69: `asleep` is the door, `rest_factor` the row's.
+    kwargs = dict(enabled=True, rest_factor=1.0, asleep=False, hold=None,
+                  tts_ok=lambda: True,
                   session_id=SESSION, who="id:Ryan", why="agenda",
                   now=1_791_000_000.0)
     kwargs.update(over)
@@ -456,7 +458,7 @@ def test_the_SUBMITTERS_OWN_REFUSAL_is_carried_through_with_ITS_name(store):
     `busy`) are carried, not renamed: a census that had to join two vocabularies to
     count one refusal is a census nobody runs."""
     engine = _SubmitEngine(store, "words")
-    out = run(l4.words(engine, store, **words_kwargs(store, rest_factor=0.0)))
+    out = run(l4.words(engine, store, **words_kwargs(store, asleep=True)))
     assert out["admitted"] is False and out["reason"] == "resting"
     assert engine.turns == []
 

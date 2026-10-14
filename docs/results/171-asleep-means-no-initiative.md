@@ -86,7 +86,38 @@ re-wiring to any other object is caught by a test and not by Ryan.
 
 ## 3. One predicate, and it lives where the state lives
 
-`RestScalar.asleep` (`turn/gates.py`): `enabled and (resting or depth > 0.0)`.
+`RestScalar.asleep` (`turn/gates.py`): **`enabled and resting`** -- full
+sleep.
+
+**DECISION 69 (the planning session's ruling on gx10-1's reading, 2026-10-14,
+the default pending Ryan's own word) REVERSED THIS BOX'S FIRST CUT**, which
+was `resting or depth > 0.0`, because brief 171 step 2 asked for any depth and
+because `submit.py:139-140` documented its own door that way. The reason the
+ruling is right is the reason section 9 now records: **that door had never
+once shut.** `rest_factor()` returned 1.0 at every depth for the life of the
+box, so `float(rest_factor) >= 1.0` was always open and the any-depth
+semantics never executed -- 0 of 1,951 `social.submit` rows shut on `resting`.
+A comment is not a precedent, and three doors switching on across the
+20.2-minute dozing band would have been a behaviour he has never seen, in a
+stretch `gaze_policy.py:205-219` itself calls "precisely the stretch he is
+watching". His words reach sleep, not drowsiness.
+
+So the line is the rest gate's own boolean, which is also what the gaze side
+reads: **one notion of asleep in the tree** rather than two 20.2 minutes
+apart, with the continuous scaling doing the work below it.
+
+**IT WAS NOT ONE TOKEN, AND SAYING SO IS THE POINT.** The ruling called it one
+token, and the predicate itself was. But `submit.py`'s door was a SECOND
+EXPRESSION over the same quantity (`float(rest_factor) >= 1.0`), so changing
+only the predicate would have left the speech door shutting at any depth while
+the act and answer doors shut at full sleep -- two notions again, inside one
+layer, which is exactly what the ruling set out to end. The door now takes the
+PREDICATE (`"resting": not asleep`) and `rest_factor` travels beside it as the
+row's telemetry, deciding nothing. That threads `asleep` through five
+signatures -- `submit.pre_checks`, `submit.submit`, `l4.words`,
+`perform.perform`, `perform._words` -- read once at the occasion in
+`MomentTask._perform` and never re-derived, which is what brief 171 step 2
+asked for in the first place.
 
 Three readers disagreed before this -- `bid.py:316` called it resting only at
 `rest_factor() <= 0.0` (depth EXACTLY 1.0), `submit.py:139-140` at any depth,
@@ -109,7 +140,7 @@ Every door now reads the one predicate:
 | `bid.answer` (`bid.py:316`) | `rest_factor() <= 0.0` | `asleep()` |
 | `bid.initiate` (the act funnel every rung 0-3 reaches) | `rest_factor() <= 0.0` | `asleep()` |
 | the initiate drain (`moment.py:1892`) | `rest_factor() <= 0.0` | `asleep()` |
-| `submit.pre_checks` | `rest_factor >= 1.0` | unchanged -- the POLARITY was always right; it was the factor that lied |
+| `submit.pre_checks` | `rest_factor >= 1.0`, a second expression that never shut | `not asleep`, the predicate threaded in; the factor travels for the row |
 | the mood push | no reader at all | `asleep` callable, its own counter |
 
 **The s2.3 sleep fade is untouched and is the one motion that remains**: the
@@ -202,6 +233,36 @@ Two tests needed carrying rather than relaxing: one asserted `rest.depth =
 0.0` and one `rest.depth = 1.0` on a double, and `depth` has no setter on the
 real class.
 
+## 7a. DECISION 69's REVERSAL MOVED FOUR TESTS THAT WERE NOT MINE, AND ONE FIXTURE
+## THAT WAS REACHING A SLEEP THAT DOES NOT EXIST
+
+Four pre-existing tests encoded the any-depth door, and each one is worth
+naming because each had been passing over a door that could not shut:
+
+* `test_social_submit.py::test_RESTING_refuses_at_ANY_depth_and_a_woken_robot_speaks`
+  looped `rest_factor` over 0.0, 0.5 and 0.99 expecting a refusal at each. It
+  is now `..._AT_FULL_SLEEP`, takes `asleep=True` for the shut case, and asserts
+  the doze DELIVERS at every one of those factors with the factor on the row.
+* `test_social_tts_probe.py`'s two arms passed `rest_factor=0.0` to mean
+  "resting, so the probe is not called" and `rest_factor=1.0` for the open
+  path; both now pass `asleep`.
+* `test_social_l4.py`'s refusal-carried arm passed `rest_factor=0.0` for the
+  same purpose.
+
+**AND THE FIXTURE WAS WRONG IN A WAY THAT ONLY DECISION 69 COULD EXPOSE.**
+`rest_scalar_at(1.0)` solved `w` from the depth formula, which lands on `w ==
+rest_at` EXACTLY -- where `depth` is 1.0 and `resting` is still **False**, the
+measure-zero point `gaze_policy.py:229-234` describes ("a float coincidence
+... the guard is for correctness, not for a state the robot sits in"). While
+`asleep` meant any depth that was harmless, because depth 1.0 answered True
+through the other half of the `or`. The moment the predicate became `resting`
+alone, every "asleep" fixture in the suite was AWAKE -- and the arms would have
+failed in the honest direction, which is how it was found. The helper now puts
+`w` strictly below `rest_at` (the live robot arrives there by decay, and the
+golden suite's own `force_resting` uses 0.05 against a 0.15 band) and calls the
+scalar's own `_recompute`, so `resting` is set by production's hysteresis
+rather than by an assignment in a test.
+
 ## 8. The arms
 
 `tests/rules/test_rest_asleep.py`, 24 tests:
@@ -209,11 +270,11 @@ real class.
 | section | what is driven |
 |---|---|
 | 1 | the partition over `PRIORITY`, with no remainder |
-| 2 | the predicate at depths 0.0 / 0.25 / 0.5 / 1.0 and knob off; the forward through `Moment`; the constructor refusing a real `RestWatcher`; the AST read of `app.py`'s keyword |
-| 3 | the refusal for EACH of the five robot triggers (parametrized): counter, row, no frame; at depth 0.5 too; an awake robot leaving no token; shadow recording and admitting; knob off refusing nothing |
+| 2 | the predicate AWAKE at 0.0 / 0.25 / 0.5 / 0.99 and ASLEEP at full sleep (with `resting` read off the real object, not assigned), knob off awake; the forward through `Moment`; the constructor refusing a real `RestWatcher`; the AST read of `app.py`'s keyword |
+| 3 | the refusal for EACH of the five robot triggers (parametrized): counter, row, no frame; **NOT firing in the doze** (decision 69's boundary, the arm that asserted the opposite first); an awake robot leaving no token; shadow recording and admitting; knob off refusing nothing |
 | 4 | the three wakes that must still work: web, presence, and a voice turn going to gate 2's name-gate instead of this clause |
-| 5 | the mood push held and counted at depth 0.5, pushing again when awake, and pushing when it has no reader at all (the fail-open direction); the s2.3 fade stretching and then silencing |
-| 6 | the answer path and the act door silent AND still at depth 0.5, each with an awake arm through the same objects; the submit door at any depth with its factor on the row; the initiate row's factor, `None` when unsupplied |
+| 5 | the mood push held and counted while asleep, pushing again when awake, and pushing when it has no reader at all (the fail-open direction); the s2.3 fade stretching and then silencing |
+| 6 | the answer path and the act door silent AND still while asleep, each with its awake arm AT DEPTH 0.5 through the same objects (the ruling's boundary, driven both ways); the submit door taking the predicate with the factor on the row; the initiate row's factor, `None` when unsupplied |
 
 ## 8a. A GOLDEN TEST ASSERTED THE BEHAVIOUR RYAN REVERSED
 
@@ -284,7 +345,13 @@ lived in a directory the change never touched.
   of his 2026-10-13 report, so "silence `Follow` while asleep" may reintroduce
   exactly that. The question is: asleep with a face present, does the head
   CENTRE and hold, return to the rest pose, or keep tracking?
-- **TWO NOTIONS OF ASLEEP SURVIVE 171, AND THE DIFFERENCE IS MEASURED.** This
+- ~~**TWO NOTIONS OF ASLEEP SURVIVE 171**~~ **-- CLOSED BY DECISION 69**, which
+  ruled the predicate at `resting`, so the social doors and the gaze side now
+  read the same line. The reasoning stays because it is WHY the ruling went that
+  way, and because the reversal is one token if Ryan rules the other way. What
+  stood here first called the broad reading a defensible default; it was not,
+  and the sentence that changes that is the one below about a precedent that had
+  never executed. This
   task's predicate is `resting or depth > 0.0` -- any depth at all -- which is
   the brief's own instruction ("driven at depth 0.5 and asserted silent"). The
   gaze side uses `resting` alone, and `gaze_policy.py:205-219` reasons out why
@@ -314,11 +381,12 @@ lived in a directory the change never touched.
   in the tree instead of two: it is the predicate the gaze side already uses,
   with the continuous scaling doing the work below it exactly as
   `gaze_policy.py:205-219` argues for itself. gx10-1 leans that way and said
-  so rather than hiding behind "his call"; this box built the brief's ruling
-  and records the disagreement here. **Either way it is one token** -- the
-  predicate's own `or self.depth > 0.0`, named in its docstring with this
-  reasoning beside it -- and every arm that drives depth 0.5 is the test that
-  moves with it.
+  so rather than hiding behind "his call"; this box had built the brief's
+  ruling and recorded the disagreement, and the planning session then RULED for
+  `resting` (decision 69). **One token in the predicate, and not one token in
+  the tree** -- section 3 has the second expression that had to go with it, and
+  every arm that drove depth 0.5 as asleep now drives it as AWAKE, which is the
+  ruling's own boundary.
 - **gx10-1's own gap, recorded here at its request** because it is in the file
   this task's predicate should have reached: its six promotion tests construct
   `Moment(` with no `rest=` at all, so they run the `self._rest is None`

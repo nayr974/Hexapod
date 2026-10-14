@@ -491,6 +491,9 @@ def parse_words(text: Any) -> tuple[str, int | None]:
 
 
 async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
+                #: TASK 171 / DECISION 69: forwarded to `submit`, never
+                #: re-derived from `rest_factor` here.
+                asleep: bool = False,
                 hold: Any = None, tts_ok: Any = None, answerer: Any = None,
                 session_id: str = "reachy", who: str | None = None,
                 agenda_id: str = "", why: str = "", valence: float = 0.0,
@@ -519,7 +522,8 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
     from . import submit as submit_mod
 
     sent = await submit_mod.submit(
-        engine, store, enabled=enabled, rest_factor=rest_factor, hold=hold,
+        engine, store, enabled=enabled, rest_factor=rest_factor, asleep=asleep,
+        hold=hold,
         tts_ok=tts_ok, session_id=session_id, agenda_id=agenda_id, why=why,
         system_context=WORDS_FRAME, now=at)
     if not sent.get("delivered"):

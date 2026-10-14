@@ -115,24 +115,47 @@ async def test_THE_TRIGGERS_PARTITION_WITH_NO_REMAINDER():
 # ==========================================================================
 
 
-async def test_the_one_predicate_is_asleep_at_ANY_depth_not_only_at_full_sleep():
-    """Three readers disagreed: `bid.py` called it resting only at depth
-    EXACTLY 1.0, `submit.py` at any depth, and the eyes and idle motion carry
-    their own fades -- so a DOZING robot still glanced, brightened and moved,
-    which is what he saw."""
+async def test_the_one_predicate_is_FULL_SLEEP_and_the_doze_is_awake():
+    """**DECISION 69, and the first cut of this arm asserted the opposite.**
+
+    It read "asleep at ANY depth not only at full sleep" and pinned 0.25 and
+    0.5 as asleep, which is what brief 171 step 2 asked for. The ruling
+    reversed it on gx10-1's reading: `submit.py`'s any-depth door had NEVER
+    ONCE SHUT (`rest_factor()` was 1.0 at every depth for the life of the box,
+    so `>= 1.0` was always open; 0 of 1,951 rows shut on `resting`), so it was
+    a comment and not a precedent, and three doors switching on across the
+    20.2-minute dozing band would be a behaviour he has never seen. His words
+    reach sleep, not drowsiness.
+
+    So `asleep` is the rest gate's own boolean -- which is ALSO what the gaze
+    side reads, leaving one notion of asleep in the tree instead of two 20.2
+    minutes apart, with the continuous scaling doing the work below it.
+    """
     assert rest_scalar_at(0.0).asleep is False
-    assert rest_scalar_at(0.25).asleep is True
-    assert rest_scalar_at(0.5).asleep is True
-    assert rest_scalar_at(1.0).asleep is True
+    #: THE DOZE IS AWAKE, and 0.99 is the arm that would have to move if the
+    #: line were ever put back at any depth.
+    assert rest_scalar_at(0.25).asleep is False
+    assert rest_scalar_at(0.5).asleep is False
+    assert rest_scalar_at(0.99).asleep is False
+    #: ASLEEP, and `resting` is set by the scalar's OWN `_recompute` in the
+    #: fixture, never assigned: `w` must be strictly BELOW `rest_at`, because
+    #: solving the depth formula for 1.0 lands exactly ON it, where `resting`
+    #: is still False (`gaze_policy.py:229-234`'s measure-zero point).
+    deep = rest_scalar_at(1.0)
+    assert deep.resting is True and deep.depth == 1.0 and deep.asleep is True
     #: "knob off => held awake (flipping off wakes it)", as `enabled` reads
     #: everywhere else.
     assert rest_scalar_at(1.0, mode=MODE_OFF).asleep is False
 
 
 async def test_the_moment_FORWARDS_the_predicate_and_never_recomputes_it(store):
-    scalar = rest_scalar_at(0.5)
+    scalar = rest_scalar_at(1.0)
     moment = moment_mod.Moment(store, rest=scalar)
     assert moment.asleep() is True
+    assert moment.rest_factor() == 0.0
+    rest_sink_to(scalar, 0.5)
+    #: THE DOZE: a factor the idle motion still scales by, and no refusal.
+    assert moment.asleep() is False
     assert moment.rest_factor() == pytest.approx(0.5)
     rest_sink_to(scalar, 0.0)
     assert moment.asleep() is False
@@ -210,12 +233,18 @@ async def test_a_robot_origin_turn_while_asleep_is_REFUSED_and_counted(store, tr
     assert rows[0]["depth"] == 1.0 and rows[0]["mode"] == MODE_ENFORCE
 
 
-async def test_the_refusal_fires_at_a_PARTIAL_depth_too(store):
-    """Dozing is asleep. This is the depth he saw the robot bid at."""
+async def test_THE_REFUSAL_DOES_NOT_FIRE_IN_THE_DOZE(store):
+    """**DECISION 69's boundary, and this arm asserted the opposite first.**
+
+    Dozing is AWAKE: the robot keeps bidding through the 20.2-minute band and
+    stops when it is actually asleep. The band is where the continuous scaling
+    works, not where the doors shut.
+    """
     stack = make_stack(store, rest_mode=MODE_ENFORCE)
     rest_sink_to(stack.rest, 0.5)
     decision = await stack.decide(Turn(text="", trigger="proactive"))
-    assert decision.admit is False and decision.which == "rest:asleep:proactive"
+    assert decision.admit is True
+    assert stack.asleep_refusals == {} and asleep_rows(store) == []
 
 
 async def test_an_AWAKE_robot_has_no_refusal_and_leaves_no_token(store):
@@ -314,7 +343,7 @@ async def test_the_mood_push_is_held_while_asleep_and_counted_separately():
             return {"type": "mood", "valence": 0.4}
 
     hub = Hub()
-    scalar = rest_scalar_at(0.5)
+    scalar = rest_scalar_at(1.0)
     pusher = MoodPusher(hub, Converge(), session_id="reachy",
                        asleep=lambda: scalar.asleep)
 
@@ -410,11 +439,12 @@ def social_at(store, depth: float):
     return moment, answerer, hub, relay, opening, scalar
 
 
-async def test_THE_ANSWER_PATH_IS_SILENT_AND_STILL_AT_DEPTH_0_5(store):
-    """`bid.py`'s door read `rest_factor() <= 0.0` -- depth EXACTLY 1.0 -- so a
-    dozing robot answered every opening at every lesser depth. The predicate
-    now."""
-    moment, answerer, hub, relay, opening, scalar = social_at(store, 0.5)
+async def test_THE_ANSWER_PATH_IS_SILENT_AND_STILL_WHILE_ASLEEP(store):
+    """`bid.py`'s door read `rest_factor() <= 0.0` and now reads the one
+    predicate. Same W on this arm, different route: the point is that all
+    three doors consult ONE reading, and the awake half below is at depth 0.5,
+    which decision 69 keeps bidding."""
+    moment, answerer, hub, relay, opening, scalar = social_at(store, 1.0)
     moment.tick(present=["id:Ryan"])
     #: The tick's own policy push is the s2.3 FADE and is allowed; what must
     #: not happen is a new one from the ANSWER, so the baseline is taken here.
@@ -427,21 +457,21 @@ async def test_THE_ANSWER_PATH_IS_SILENT_AND_STILL_AT_DEPTH_0_5(store):
     #: AWAKE, the same opening, through the same objects: the arm that proves
     #: the refusal is the depth and not the fixture. A rung-0 glance is a
     #: RELAY policy, not a hub frame, which is why both are asserted.
-    rest_sink_to(scalar, 0.0)
+    #: AWAKE AT DEPTH 0.5, which is the ruling: the doze bids.
+    rest_sink_to(scalar, 0.5)
     assert answerer.answer(opening) is not None
     assert len(relay.policies) > pushed
 
 
-async def test_THE_ACT_DOOR_REFUSES_EVERY_RUNG_AT_DEPTH_0_5(store):
+async def test_THE_ACT_DOOR_REFUSES_EVERY_RUNG_WHILE_ASLEEP(store):
     """`initiate` is the funnel every rung 0 to 3 reaches
     (`perform.py:108`), so this is "no bid for attention of any kind" (Ryan,
     08:3xZ): no beep, no expression, no composed move."""
     from brain.social import rows as social_rows
 
-    moment, answerer, hub, relay, _opening, scalar = social_at(store, 0.5)
+    moment, answerer, hub, relay, _opening, scalar = social_at(store, 1.0)
     moment.tick(present=["id:Ryan"])
-    #: AFTER the tick: the tick's own push is the s2.3 fade (an Explore with a
-    #: stretched period, 32-80 s here against 16-40 awake), which is the one
+    #: AFTER the tick: the tick's own push is the s2.3 fade, which is the one
     #: motion that remains. What must not happen is a push from an ACT.
     pushed_before = len(relay.policies)
 
@@ -452,16 +482,18 @@ async def test_THE_ACT_DOOR_REFUSES_EVERY_RUNG_AT_DEPTH_0_5(store):
     assert hub.frames == []
     assert len(relay.policies) == pushed_before
 
-    rest_sink_to(scalar, 0.0)
+    rest_sink_to(scalar, 0.5)  # the doze acts, by the ruling
     assert answerer.initiate(rung=social_rows.RUNG_GLANCE, who="id:Ryan",
                              why="test") is not None
 
 
-async def test_THE_SUBMIT_DOOR_SHUTS_AT_ANY_DEPTH_AND_ITS_ROW_CARRIES_THE_FACTOR(store):
-    """`submit.py`'s polarity was always right -- `factor >= 1.0` is open, so
-    any depth is resting. It was the FACTOR that lied, and the row that would
-    have shown it did not exist: `rest_factor` was on 0 of 1,618,285 ledger
-    rows, published only through `/health`, which reads now."""
+async def test_THE_SUBMIT_DOOR_TAKES_THE_PREDICATE_AND_ITS_ROW_CARRIES_THE_FACTOR(store):
+    """**The door no longer does arithmetic over the factor** (decision 69):
+    it takes `asleep`, and `rest_factor` travels for the row. Its old form,
+    `float(rest_factor) >= 1.0`, was documented as any-depth and had never
+    shut -- and the row that would have shown that did not exist either:
+    `rest_factor` was on 0 of 1,618,285 ledger rows, published only through
+    `/health`, which reads NOW and cannot be bound to an instant."""
     from brain.social import rows as social_rows
     from brain.social import submit as submit_mod
 
@@ -470,10 +502,11 @@ async def test_THE_SUBMIT_DOOR_SHUTS_AT_ANY_DEPTH_AND_ITS_ROW_CARRIES_THE_FACTOR
             raise AssertionError("the engine was asked while the robot slept")
 
     row = await submit_mod.submit(Engine(), store, enabled=True,
-                                  rest_factor=0.5, session_id="reachy")
+                                  rest_factor=0.0, asleep=True,
+                                  session_id="reachy")
     assert row["delivered"] is False and row["reason"] == "resting"
     assert row["row"]["shut"] == ["resting"]
-    assert row["row"]["rest_factor"] == 0.5
+    assert row["row"]["rest_factor"] == 0.0
     assert set(row["row"]) == social_rows.SUBMIT_ROW_KEYS
 
 

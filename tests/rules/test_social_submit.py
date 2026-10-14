@@ -68,7 +68,12 @@ def run(coro):
 
 def ok(store, **over):
     """Every door OPEN, so a test changes exactly one thing."""
-    kwargs = dict(enabled=True, rest_factor=1.0, hold=_Hold(shut=False),
+    #: TASK 171 / DECISION 69: `asleep=False` is the OPEN door, and
+    #: `rest_factor` is now telemetry the row carries rather than the door's
+    #: input -- a test that wants the door SHUT sets `asleep=True`, not a
+    #: factor.
+    kwargs = dict(enabled=True, rest_factor=1.0, asleep=False,
+                  hold=_Hold(shut=False),
                   tts_ok=lambda: True, session_id=SESSION, now=1000.0)
     kwargs.update(over)
     return kwargs
@@ -98,18 +103,38 @@ def test_with_the_knob_ON_and_every_door_open_it_submits_ONE_turn(store):
 # ------------------------------------------- the four pre-checks, SHUT and OPEN
 
 
-def test_RESTING_refuses_at_ANY_depth_and_a_woken_robot_speaks(store):
-    """RYAN-DECISIONS 26.2 and 33, and D2's own clamp: the gain clamps to <= 0
-    while rest depth > 0, so there is no shallow doze in which the robot initiates.
-    `rest_factor` is `1.0 - depth`, so anything under 1.0 is resting."""
-    for factor in (0.0, 0.5, 0.99):
-        engine = _Engine()
-        out = run(submit_mod.submit(engine, store, **ok(store, rest_factor=factor)))
-        assert out["delivered"] is False and out["reason"] == "resting", factor
-        assert engine.turns == []
-    #: OPEN at exactly 1.0, which is awake.
-    assert run(submit_mod.submit(_Engine(), store,
-                                 **ok(store, rest_factor=1.0)))["delivered"] is True
+def test_RESTING_refuses_AT_FULL_SLEEP_and_a_woken_robot_speaks(store):
+    """**REWRITTEN BY DECISION 69 (2026-10-14), AND ITS OLD FORM IS WHY.**
+
+    It read "RESTING refuses at ANY depth", looped `rest_factor` over 0.0, 0.5
+    and 0.99 expecting a refusal at each, and passed -- over a door whose
+    production input was 1.0 at every depth for the life of the box, because
+    `app.py` handed `Moment` the `RestWatcher` (task 171). So the any-depth
+    semantics this test asserted had NEVER ONCE EXECUTED in the robot: 0 of
+    1,951 `social.submit` rows ever shut on `resting`. A green test over a
+    door that cannot shut is the green-that-means-nothing shape, and when the
+    factor was finally made honest the question "is any depth asleep?" was
+    live for the first time.
+
+    Decision 69 ruled it at **full sleep** (`RestScalar.asleep` is `enabled
+    and resting`), so the robot keeps bidding through the 20.2-minute dozing
+    band and stops when it is actually asleep -- one notion of asleep in the
+    tree, the same one the gaze side reads. The door now takes the PREDICATE
+    and not arithmetic over the factor, because two expressions over one
+    quantity is how `bid.py` and this file came to disagree.
+    """
+    engine = _Engine()
+    out = run(submit_mod.submit(engine, store, **ok(store, asleep=True)))
+    assert out["delivered"] is False and out["reason"] == "resting"
+    assert engine.turns == []
+
+    #: AWAKE, including deep in the doze: the factor travels for the ROW and
+    #: decides nothing, which is the whole repair.
+    for factor in (0.0, 0.5, 0.99, 1.0):
+        row = run(submit_mod.submit(_Engine(), store,
+                                    **ok(store, rest_factor=factor, asleep=False)))
+        assert row["delivered"] is True, factor
+        assert row["row"]["rest_factor"] == factor
 
 
 def test_the_SPEECH_HOLD_reads_BACKWARDS_and_the_check_is_not_held(store):
@@ -209,8 +234,11 @@ def test_TTS_DOWN_refuses_and_is_only_PROBED_when_everything_else_is_open(store)
     assert len(calls) == 1
 
     calls.clear()
-    #: Resting, so the probe must NOT be called at all.
-    run(submit_mod.submit(_Engine(), store, **ok(store, rest_factor=0.0, tts_ok=probe())))
+    #: ASLEEP, so the probe must NOT be called at all. (Decision 69: the
+    #: condition is `asleep`, not a factor under 1.0 -- my first pass at this
+    #: edit dropped the condition entirely and the probe was called, which is
+    #: what the counting assertion is here for.)
+    run(submit_mod.submit(_Engine(), store, **ok(store, asleep=True, tts_ok=probe())))
     assert calls == []
 
 
@@ -279,7 +307,7 @@ def test_EVERY_ATTEMPT_LEAVES_ONE_ROW_and_an_undelivered_one_says_WHICH_DOOR(sto
     """Task 137's acceptance criterion: "every undelivered remark carries a reason".
     A remark that did not happen leaves a row, because "it did not speak" is not a
     measurement and "`tts_down` 14 times today" is."""
-    run(submit_mod.submit(_Engine(), store, **ok(store, rest_factor=0.0)))
+    run(submit_mod.submit(_Engine(), store, **ok(store, asleep=True)))
     run(submit_mod.submit(_Engine(), store, **ok(store)))
     found = store.query("ledger", where={"source": social_rows.SOURCE}, order="id")
     assert len(found) == 2

@@ -816,6 +816,40 @@ def pytest_terminal_summary(terminalreporter) -> None:
         terminalreporter.write_line(f"{n:5d}x {flag:15s} {host}:{port}  {nodeid}")
 
 
+def rest_sink_to(scalar, depth: float) -> None:
+    """Move a live `RestScalar` to `depth`. TASK 171.
+
+    `depth` is a PROPERTY on the real object (it is computed from `w`), so a
+    test that moved a double's `depth` attribute mid-test moves `w` here
+    instead. Through the scalar's own formula, never by assignment, so a change
+    to the band shows up in the tests rather than being papered over by them.
+
+    **`depth >= 1.0` MEANS ASLEEP, AND THAT NEEDS `w` STRICTLY BELOW
+    `rest_at`.** Solving the formula for depth 1.0 gives `w == rest_at`
+    exactly, where `resting` is still False -- the measure-zero point
+    `body/gaze_policy.py:229-234` describes ("a float coincidence ... the guard
+    is for correctness, not for a state the robot sits in"). A fixture that
+    landed there asked for sleep and got the one `w` that is not it, which
+    matters from decision 69 on, because `asleep` is now `resting` alone. The
+    live robot arrives below `rest_at` by decay, so the fixture does too.
+
+    `resting` itself is set by the scalar's OWN `_recompute`, never assigned
+    here: the hysteresis is production's to apply (`gates.py:892-898`), and a
+    test that wrote the boolean by hand would be the second speller again.
+    """
+    config = scalar.config
+    span = config.rest_drowsy_at - config.rest_rest_at
+    want = max(0.0, min(1.0, float(depth)))
+    if want >= 1.0:
+        #: Below `rest_at`, so `depth` clamps to 1.0 AND `resting` can turn
+        #: true. Half of `rest_at` is the golden suite's own `force_resting`
+        #: value (0.05 against a 0.15 band) rather than a new constant.
+        scalar.w = config.rest_rest_at / 2.0
+    else:
+        scalar.w = config.rest_drowsy_at - want * span
+    scalar._recompute(scalar.clock.now())  # noqa: SLF001 - production's own rule
+
+
 def rest_scalar_at(depth: float = 0.0, *, mode: str | None = None):
     """A REAL `RestScalar` sunk to `depth`. TASK 171.
 
@@ -839,21 +873,5 @@ def rest_scalar_at(depth: float = 0.0, *, mode: str | None = None):
 
     config = GateConfig() if mode is None else GateConfig(rest_mode=mode)
     scalar = RestScalar(config, ManualClock())
-    span = config.rest_drowsy_at - config.rest_rest_at
-    scalar.w = config.rest_drowsy_at - max(0.0, min(1.0, float(depth))) * span
-    scalar.resting = scalar.w < config.rest_rest_at
+    rest_sink_to(scalar, depth)
     return scalar
-
-
-def rest_sink_to(scalar, depth: float) -> None:
-    """Move a live `RestScalar` to `depth`. TASK 171.
-
-    `depth` is a PROPERTY on the real object (it is computed from `w`), so a
-    test that moved a double's `depth` attribute mid-test moves `w` here
-    instead. Through the scalar's own formula, never by assignment, so a change
-    to the band shows up in the tests rather than being papered over by them.
-    """
-    config = scalar.config
-    span = config.rest_drowsy_at - config.rest_rest_at
-    scalar.w = config.rest_drowsy_at - max(0.0, min(1.0, float(depth))) * span
-    scalar.resting = scalar.w < config.rest_rest_at

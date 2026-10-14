@@ -2307,7 +2307,12 @@ class MomentTask:
         return await perform_mod.perform(
             decision, store=self._store, engine=self._engine,
             answerer=self._answerer, speech_enabled=self._speech_enabled(),
-            rest_factor=self._moment.rest_factor(), hold=self._hold,
+            rest_factor=self._moment.rest_factor(),
+            #: TASK 171 / DECISION 69: the ONE predicate, read at the occasion
+            #: and threaded from here -- the single site that computes it for
+            #: the whole act path, exactly as `in_conversation` is threaded
+            #: (`perform.py`'s own "one funnel" reasoning).
+            asleep=self._moment.asleep(), hold=self._hold,
             tts_ok=self._tts_ok, opening=decision.get("opening"),
             decider=self._decider,
             #: The act row's openness band. Read from the moment HERE because the

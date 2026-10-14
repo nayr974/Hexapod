@@ -55,7 +55,15 @@ REFUSALS: tuple[str, ...] = ("not_chosen", "speech_off", "no_answerer", "no_rung
 
 async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None,
                   answerer: Any = None, speech_enabled: bool = False,
-                  rest_factor: float = 1.0, hold: Any = None,
+                  rest_factor: float = 1.0,
+                  #: TASK 171 / DECISION 69. **THE DEFAULT IS `False` (awake)
+                  #: for `in_conversation`'s own stated reason: "a missing
+                  #: reading must not quietly suppress an animation Ryan asked
+                  #: to keep."** What makes that safe here is that a default
+                  #: cannot cover a forgotten caller, so the arm that matters
+                  #: drives `MomentTask.tick` at full sleep and asserts
+                  #: nothing is performed -- the caller, not the keyword.
+                  asleep: bool = False, hold: Any = None,
                   tts_ok: Any = None, session_id: str = "reachy",
                   opening: str | None = None, valence: float = 0.0,
                   beeps: bool = True, speaking: bool = False,
@@ -99,7 +107,8 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
     if rung in (rows.RUNG_WORDS, rows.RUNG_OPEN):
         return await _words(decision, rung=rung, who=who, store=store, engine=engine,
                             answerer=answerer, speech_enabled=speech_enabled,
-                            rest_factor=rest_factor, hold=hold, tts_ok=tts_ok,
+                            rest_factor=rest_factor, asleep=asleep,
+                            hold=hold, tts_ok=tts_ok,
                             session_id=session_id, opening=opening, valence=valence,
                             decider=decider, openness=openness,
                             in_conversation=in_conversation,
@@ -124,7 +133,8 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
 
 async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                  store: Any, engine: Any, answerer: Any, speech_enabled: bool,
-                 rest_factor: float, hold: Any, tts_ok: Any, session_id: str,
+                 rest_factor: float, asleep: bool, hold: Any, tts_ok: Any,
+                 session_id: str,
                  opening: str | None, valence: float, decider: Any,
                  openness: str, at: float, wall: float | None,
                  in_conversation: bool = False) -> dict[str, Any]:
@@ -180,6 +190,7 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     #: `instead_declined` and the smaller act never happens. "Answer with a lower
     #: rung, honoured" means PERFORMED, and `bid` is what performs it.
     said = await l4.words(engine, store, enabled=True, rest_factor=rest_factor,
+                          asleep=asleep,
                           hold=hold, tts_ok=tts_ok, answerer=answerer,
                           valence=valence,
                           session_id=session_id, who=who,

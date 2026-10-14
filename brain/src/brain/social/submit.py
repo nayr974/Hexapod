@@ -120,7 +120,7 @@ def runs_in_flight(store: Any, *, session_id: str = "reachy",
     return [str(row[0]) for row in found if str(row[1]).lower() not in terminal]
 
 
-def pre_checks(store: Any, *, enabled: bool, engine: Any, rest_factor: float,
+def pre_checks(store: Any, *, enabled: bool, engine: Any, asleep: bool = False,
                hold: Any = None, tts_ok: Callable[[], bool] | None = None,
                session_id: str = "reachy", now: float | None = None) -> dict[str, Any]:
     """Every pre-check, as a dict, with the FIRST refusal named.
@@ -136,8 +136,17 @@ def pre_checks(store: Any, *, enabled: bool, engine: Any, rest_factor: float,
         #: True means OPEN (this door is not in the way).
         "knob_off": bool(enabled),
         "no_engine": engine is not None,
-        #: The gain clamps to <= 0 at ANY depth, so `factor < 1.0` is resting.
-        "resting": float(rest_factor) >= 1.0,
+        #: **TASK 171, DECISION 69: THE ONE PREDICATE, NOT A SECOND
+        #: EXPRESSION OVER THE FACTOR.** This read `float(rest_factor) >= 1.0`
+        #: under a comment saying "the gain clamps to <= 0 at ANY depth, so
+        #: `factor < 1.0` is resting" -- and it never shut once, because
+        #: `rest_factor()` was 1.0 at every depth for the life of the box. So
+        #: the any-depth semantics were never executed, and decision 69 ruled
+        #: the line at `resting` (full sleep) instead. It arrives as the
+        #: PREDICATE rather than as arithmetic here, because two expressions
+        #: over one quantity is how `bid.py` and this file came to disagree
+        #: about the same robot. `rest_factor` still travels for the ROW.
+        "resting": not asleep,
         #: `held()` IS TRUE WHEN SHUT. Inverted here, once, with the name saying
         #: which way it reads.
         "speaking": not (hold is not None and _held(hold)),
@@ -209,6 +218,11 @@ def remark_turn(*, session_id: str = "reachy", agenda_id: str = "",
 
 
 async def submit(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
+                 #: TASK 171 / DECISION 69: the DECISION. `rest_factor` beside
+                 #: it is the TELEMETRY, written to the row and read by nothing
+                 #: -- the number that was missing when this door's documented
+                 #: behaviour went four weeks without executing.
+                 asleep: bool = False,
                  hold: Any = None, tts_ok: Callable[[], bool] | None = None,
                  session_id: str = "reachy", agenda_id: str = "", why: str = "",
                  system_context: str | None = None,
@@ -223,7 +237,7 @@ async def submit(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
     different fact and gets a different row.
     """
     at = time.time() if now is None else float(now)
-    gate = pre_checks(store, enabled=enabled, engine=engine, rest_factor=rest_factor,
+    gate = pre_checks(store, enabled=enabled, engine=engine, asleep=asleep,
                       hold=hold, tts_ok=tts_ok, session_id=session_id, now=at)
     #: TASK 171: THE QUANTITY EVERY SOCIAL DECISION DEPENDS ON, AND IT WAS ON
     #: NO ROW. `rest_factor` appeared on 0 of 1,618,285 ledger rows (gx10-1):

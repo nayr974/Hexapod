@@ -256,12 +256,12 @@ def test_A_MISSING_PROBE_IS_STILL_NOT_A_PASS(store):
     a robot speaking into a voice path nobody checked.
     """
     gate = submit_mod.pre_checks(store, enabled=True, engine=object(),
-                                 rest_factor=1.0, hold=None, tts_ok=None,
+                                 asleep=False, hold=None, tts_ok=None,
                                  session_id=SESSION)
     assert gate["open"] is False and gate["refusal"] == "tts_down"
     #: And a probe that RAISES is refused too, not treated as silence.
     gate = submit_mod.pre_checks(
-        store, enabled=True, engine=object(), rest_factor=1.0, hold=None,
+        store, enabled=True, engine=object(), asleep=False, hold=None,
         tts_ok=lambda: (_ for _ in ()).throw(RuntimeError("x")),
         session_id=SESSION)
     assert gate["refusal"] == "tts_down"
@@ -280,10 +280,13 @@ def test_THE_PROBE_IS_NOT_CALLED_WHEN_A_CHEAPER_DOOR_IS_SHUT(store):
         calls.append(1)
         return True
 
-    #: RESTING: the gain clamps at any depth, so the remark is refused before the
-    #: voice box is asked anything.
+    #: ASLEEP, so the remark is refused before the voice box is asked anything.
+    #: **DECISION 69 changed this door's input**: it was `rest_factor=0.0`
+    #: under a comment reading "the gain clamps at any depth", and the door now
+    #: takes the one `asleep` predicate (full sleep) with the factor travelling
+    #: for the row -- the any-depth form had never once shut in production.
     gate = submit_mod.pre_checks(store, enabled=True, engine=object(),
-                                 rest_factor=0.0, hold=None, tts_ok=probe,
+                                 asleep=True, hold=None, tts_ok=probe,
                                  session_id=SESSION)
     assert gate["refusal"] == "resting" and calls == []
     #: And the row records it as NOT CALLED rather than as False, which would read
@@ -291,7 +294,7 @@ def test_THE_PROBE_IS_NOT_CALLED_WHEN_A_CHEAPER_DOOR_IS_SHUT(store):
     assert gate["checks"]["tts_down"] is True
 
     gate = submit_mod.pre_checks(store, enabled=True, engine=object(),
-                                 rest_factor=1.0, hold=None, tts_ok=probe,
+                                 asleep=False, hold=None, tts_ok=probe,
                                  session_id=SESSION)
     assert gate["open"] is True and calls == [1], "the open path asked once"
 

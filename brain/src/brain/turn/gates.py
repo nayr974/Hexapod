@@ -763,10 +763,31 @@ class RestScalar:
         6`: "ONE boolean ... flips only the genuinely binary things") and
         `depth` is the continuous sink, and asleep is either of them.
 
-        `resting OR depth > 0.0` and not `resting` alone, because the robot
-        sinks before the boolean flips and a bid at depth 0.5 is the bid he
-        asked to be rid of. Knob off reads AWAKE, as `enabled` does
-        everywhere: "knob off => held awake".
+**`resting` ALONE, AND NOT `or depth > 0.0`** (decision 69, the
+        planning session's ruling on gx10-1's reading, 2026-10-14; the default
+        pending Ryan's own word). The first cut was any depth, because brief
+        171 step 2 asked for it and `submit.py` documents its own door that
+        way -- **and that door had never shut**: `rest_factor()` returned 1.0
+        at every depth for the life of the box, so `float(rest_factor) >= 1.0`
+        was always open and the any-depth semantics never once executed (0 of
+        1,951 `social.submit` rows shut on `resting`). A comment is not a
+        precedent. Three doors switching on across the dozing band would have
+        been a behaviour he has never seen, in a stretch 20.2 minutes long at
+        the shipped tau (`body/gaze_policy.py:205-219`'s own figure for `W`
+        0.21 -> 0.15) that the same file calls "precisely the stretch he is
+        watching". His words -- "While asleep, it shouldn't wake up to act",
+        and sleep "should supress those things" -- reach sleep and not
+        drowsiness.
+
+        So the line is the rest gate's own boolean, which is ALSO what the
+        gaze side reads, leaving ONE notion of asleep in the tree rather than
+        two 20.2 minutes apart. Below it the continuous scaling does the work,
+        exactly as `gaze_policy.py:205-219` argues for itself: `depth` reaches
+        1.0 at `W == rest_at` and `resting` turns true just below, so the
+        gradient hands over to the stop at the same W.
+
+        Knob off reads AWAKE, as `enabled` does everywhere: "knob off => held
+        awake".
 
         **THIS IS NOT the glance fade.** s2.3's idle motion scales with depth
         through `rest_factor` and keeps doing so -- the brief's one motion that
@@ -805,7 +826,7 @@ class RestScalar:
         the twenty minutes before sleep, and how much of sleep itself, should
         still look awake.
         """
-        return self.enabled and (self.resting or self.depth > 0.0)
+        return self.enabled and self.resting
 
     def tau_mult(self) -> float:
         """The divisor on tau now. Knob off: today's one step (`rest_night_mult`
