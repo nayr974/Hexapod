@@ -3,8 +3,19 @@
 #
 # Usage:
 #   tools/four_gates.sh <output-dir>                  take a receipt
-#   tools/four_gates.sh --nvrm-window <since> [<label>]  print one NVRM reading
+#   tools/four_gates.sh --nvrm-window <since> [<until>] [<label>]  print one NVRM reading
 #   tools/four_gates.sh --nvrm-self-test              drive the detector both ways
+#
+# <until> IS OPTIONAL AND POSITIONAL BEFORE <label>, AND IS TOLD FROM A LABEL BY SHAPE:
+# an argument is an <until> only if it is `@<digits>` or starts `YYYY-MM-DD` (optionally
+# followed by a space or `T` and a time). Anything else in that position is the LABEL.
+# The rule is by shape and not by position because a label silently read as a bound
+# would be a wrong window wearing a right one's face: the reading would be CLOSED at a
+# time nobody chose and its zero would look exactly like a quiet box. Two guards beside
+# the rule: with THREE arguments the second MUST be a stamp (exit 2 if it is not, since
+# a caller passing three meant a bound), and the printed row carries `until=<bound>`
+# only when a bound was taken -- so which reading happened is legible in the row itself
+# rather than inferred from the argv.
 #
 # Verdicts are read from each gate's own log (`--collect` garbage-collects the unit, so
 # `systemctl show` would return DEFAULTS for a run that exited 1), from anchored
@@ -109,11 +120,57 @@ boot_epoch() { awk '/^btime /{print $2}' /proc/stat; }
 #: not have failed either. `-q` drops the header and `-o cat` the per-line prefixes;
 #: measured on this box, an empty window reads 0 lines and the boot reads 2,678, with
 #: the NVRM count 73 under both forms.
+#:
+#: **AND AN OPTIONAL END BOUND, BECAUSE A GATE TEST'S WINDOW IS CHOSEN FROM THE RECORD'S
+#: CONTENT AND NEVER ANCHORED TO `now` AFTER THE LAST EVENT.** With `--since` alone the
+#: only quiet window this file could name was "after the last NVRM line", whose end is
+#: the present moment -- so on the box that RUNS the engine, where an engine start drags
+#: the last NVRM line into the present, the window holds nothing at all and the
+#: `kernel-lines > 0` control is unsatisfiable by construction. That is a fact about the
+#: box, not about the bound, and a test cannot be made to pass by loosening the one
+#: control that tells a quiet box from a broken bound. With an END the caller can name a
+#: span the journal itself already closed -- the longest NVRM-free stretch of this boot
+#: that holds other kernel lines -- which is deterministic given the boot's journal and
+#: cannot be emptied by the box going quiet afterwards (brief 168; gx10-1 red
+#: 2026-10-14 with 0 kernel lines in the 27 minutes after its last NVRM line).
+#:
+#: Measured here when it was written: `--until` is INCLUSIVE of its own second, so the
+#: caller's arithmetic must land strictly inside the span. `--since @1791835938 --until
+#: @1791932574` reads nvrm=0 over 132 kernel lines and the same window one second wider
+#: (`--until @1791932575`) reads nvrm=5, which is the bound being driven both ways.
+_is_stamp() {
+  #: A BOUND LOOKS LIKE A TIME. `@<digits>` is the epoch form every caller here uses
+  #: (epoch seconds cannot be misread as a local time, the `uptime -s` trap), and
+  #: `YYYY-MM-DD[ T...]` is journalctl's own. Every label this file passes
+  #: (`since-boot`, `nvrm-prior-hour`, `in-window`, `empty`, ...) matches neither.
+  case "$1" in
+    @*[!0-9]*) return 1 ;;
+    @[0-9]*) return 0 ;;
+    [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) return 0 ;;
+    [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9][\ T]*) return 0 ;;
+  esac
+  return 1
+}
+
 nvrm_window() {
-  local since="$1" label="${2:-window}" count lines
-  count=$(journalctl -k -q -o cat --since "$since" 2>/dev/null | grep -c NVRM)
-  lines=$(journalctl -k -q -o cat --since "$since" 2>/dev/null | wc -l)
-  echo "$label nvrm=$count kernel-lines=$lines since=$since"
+  local since="$1" wuntil="" label="window" count lines
+  shift
+  if [ "$#" -ge 2 ]; then
+    #: THREE ARGUMENTS MEAN THE CALLER MEANT A BOUND, so a non-stamp here is a refusal
+    #: and never a silently relabelled reading.
+    if ! _is_stamp "$1"; then
+      echo "usage: --nvrm-window <since> [<until>] [label]; <until> must be @<epoch> or YYYY-MM-DD[ T...] -- got '$1'"
+      return 2
+    fi
+    wuntil="$1"; label="$2"
+  elif [ "$#" -eq 1 ]; then
+    if _is_stamp "$1"; then wuntil="$1"; else label="$1"; fi
+  fi
+  local -a bound=( --since "$since" )
+  [ -n "$wuntil" ] && bound+=( --until "$wuntil" )
+  count=$(journalctl -k -q -o cat "${bound[@]}" 2>/dev/null | grep -c NVRM)
+  lines=$(journalctl -k -q -o cat "${bound[@]}" 2>/dev/null | wc -l)
+  echo "$label nvrm=$count kernel-lines=$lines since=$since${wuntil:+ until=$wuntil}"
 }
 
 #: DRIVE THE DETECTOR BOTH WAYS. Exits 0 only if the mechanism is live AND agrees with
@@ -247,10 +304,14 @@ census() {
 
 case "${1:-}" in
   --nvrm-window)
-    shift; test -n "${1:-}" || { echo "usage: --nvrm-window <since> [label]"; exit 2; }
-    nvrm_window "$@"; exit 0 ;;
+    shift; test -n "${1:-}" || { echo "usage: --nvrm-window <since> [<until>] [label]"; exit 2; }
+    #: `exit $?` AND NOT `exit 0`: `nvrm_window` now has a refusal of its own (a
+    #: non-stamp where an <until> was meant), and a mode that swallowed it would print a
+    #: usage line and still chain as a success -- the shape 9f4c279e removed from the
+    #: receipt path, in the reading path.
+    nvrm_window "$@"; exit $? ;;
   --nvrm-self-test) nvrm_self_test; exit $? ;;
-  "" ) echo "usage: $0 <output-dir> | --nvrm-window <since> [label] | --nvrm-self-test"; exit 2 ;;
+  "" ) echo "usage: $0 <output-dir> | --nvrm-window <since> [<until>] [label] | --nvrm-self-test"; exit 2 ;;
 esac
 
 #: THE OUTPUT DIRECTORY, read AFTER the mode switch so a mode flag is never taken for

@@ -26,10 +26,12 @@ so the skip says so by name.
 
 from __future__ import annotations
 
+import math
 import os
 import pathlib
 import re
 import subprocess
+import time
 
 import pytest
 
@@ -224,26 +226,360 @@ def test_DRIVEN_POSITIVE_a_window_that_must_contain_every_line(nvrm_total):
     assert int(row["kernel-lines"]) > 0
 
 
-def test_DRIVEN_NEGATIVE_a_live_bound_over_a_quiet_window(nvrm_total):
-    """Zero NVRM with a NON-ZERO line total: the window really was quiet, rather than
-    the bound being broken. The window's start is DERIVED from the last NVRM line's own
-    stamp, never typed -- a literal date here would be the stamp a clock walks past,
-    which `make test-clock` exists to find (task 112 C.10)."""
+# ------------------------------------------- THE NEGATIVE ARM, AND WHERE ITS WINDOW
+# COMES FROM (brief 168)
+#
+# **A GATE TEST'S WINDOW IS CHOSEN FROM THE RECORD'S CONTENT, NEVER ANCHORED TO `now`
+# AFTER THE LAST EVENT.** That is the rule this section exists to hold, and it was
+# bought with a red.
+#
+# The negative arm used to derive its window from the last NVRM line's own stamp and
+# read forward to the present -- correctly refusing to type a literal date, which is
+# the stamp a clock walks past that `make test-clock` exists to find (task 112 C.10).
+# But the open end made the window's CONTENT a property of the box's present, and on
+# 2026-10-14 gx10-1 went red on it: last NVRM `2026-10-14T04:14:55Z` (which is also the
+# LAST kernel line of the whole boot), window open at `04:15:55Z`, and ZERO kernel lines
+# for the ~27 minutes to the reading. `kernel-lines > 0` -- the control that tells a
+# quiet window from a broken bound -- was unsatisfiable by construction.
+#
+# IT IS A BOX-ROLE FAULT AND NOT A FLAKE. gx10-1 holds 7 NVRM lines this boot: one
+# driver-load banner plus six `nvCheckOkFailedNoLog: Check failed`, five of them inside
+# one second at `2026-10-13T23:02:54Z`, inside an engine startup. gx10-2 holds exactly
+# one, its boot banner from two days back, so its anchor sits two days in the past with
+# the whole boot's lines behind it and the arm passes there BY STRUCTURE. The engine is
+# what drags the anchor into the present, so the arm was fragile on the box that runs
+# the engine and inert on the box that does not -- a gate whose green is scoped to what
+# its box can produce is not the same gate on two boxes (CLAUDE.md).
+#
+# So the arm splits in two, and NEITHER loosens the control:
+#
+#   1. A CLOSED window, both bounds derived from the journal's own content: the longest
+#      NVRM-free span of this boot that also holds a kernel line. The journal already
+#      closed it, so no amount of later silence can empty it.
+#   2. The open-ended shape kept as a SECOND arm that SKIPS BY NAME rather than reds,
+#      the reason carrying the anchor stamp and the zero. A silent skip would hide the
+#      broken bound the arm exists to catch; the reason is what keeps the box fact
+#      visible. A skip is not a pass, so its must-not-fire control is driven below.
+#
+# `kernel-lines > 0` is kept in BOTH arms. Loosening it is the one change that would
+# make this file green on a box where the bound is broken, which is the exact fault the
+# control was written for: a wrong window and a right one both read nvrm=0.
+
+
+def kernel_stamps() -> list[tuple[float, bool]]:
+    """This boot's kernel lines as `(epoch, is_nvrm)`, in journal order.
+
+    `-o short-unix` is the only form that carries a machine-readable stamp. Lines it
+    emits without one (a continuation of a multi-line message) are dropped rather than
+    guessed at, which is why this list can be ONE SHORTER than the script's own `-o cat`
+    denominator -- measured on gx10-1 2026-10-14: 1,510 here against 1,511 there. The
+    two counts are never asserted equal; this parse only CHOOSES the window, and every
+    assertion below is made against the script's own reading of it.
+    """
+    got = subprocess.run(["journalctl", "-k", "-q", "-o", "short-unix"],
+                         capture_output=True, text=True)
+    if got.returncode != 0:
+        pytest.skip("the kernel journal is not readable by this user on this box")
+    out: list[tuple[float, bool]] = []
+    for line in got.stdout.splitlines():
+        head = line.split(" ", 1)[0]
+        try:
+            stamp = float(head)
+        except ValueError:
+            continue
+        out.append((stamp, "NVRM" in line))
+    return out
+
+
+def longest_quiet_span(stamps: list[tuple[float, bool]]) -> tuple[int, int, int] | None:
+    """The longest NVRM-free span holding at least one kernel line, as `(since, until,
+    lines)` in whole epoch seconds -- or None if this boot holds no such span.
+
+    **DETERMINISTIC GIVEN THE BOOT'S JOURNAL**, and that is the whole point: no clock is
+    read, nothing is rounded to the present, and the same stamps always give the same
+    answer. The candidates are the gaps CLOSED BY NVRM LINES -- `[first kernel line,
+    nvrm[0])` and each `(nvrm[i], nvrm[i+1])`. The stretch after the LAST NVRM line is
+    deliberately NOT a candidate: its end could only come from `now`, which is the
+    anchor this function exists to replace, and it belongs to the open-ended arm.
+
+    The bounds are clamped INWARD to whole seconds, because `--until` is inclusive of
+    its own second (measured: `--until @1791932574` excludes an NVRM line at
+    `1791932574.227`, and `@1791932575` admits it). `floor(a) + 1 > a` and
+    `ceil(b) - 1 < b` hold for every real a, b, so the clamped window strictly excludes
+    both of its NVRM bookends; a gap whose clamp inverts (two NVRM lines inside one
+    second) is dropped rather than queried.
+
+    Ties go to the EARLIEST span, by comparing strictly greater -- a rule, so that two
+    equal spans cannot make the choice depend on iteration luck.
+    """
+    if not stamps:
+        return None
+    nvrm = [t for t, is_nvrm in stamps if is_nvrm]
+    if not nvrm:
+        return None
+    gaps = [(math.floor(stamps[0][0]), math.ceil(nvrm[0]) - 1)]
+    gaps += [(math.floor(a) + 1, math.ceil(b) - 1)
+             for a, b in zip(nvrm[:-1], nvrm[1:], strict=True)]
+    best: tuple[int, int, int] | None = None
+    for since, until in gaps:
+        if until < since:
+            continue
+        inside = [is_nvrm for t, is_nvrm in stamps if since <= t <= until]
+        if not inside or any(inside):
+            continue
+        if best is None or (until - since) > (best[1] - best[0]):
+            best = (since, until, len(inside))
+    return best
+
+
+# ---- the span finder, driven against inputs it must refuse (no box state involved)
+
+def test_THE_SPAN_FINDER_RETURNS_NOTHING_WITHOUT_AN_NVRM_LINE():
+    """No NVRM line means no closed gap, so there is nothing to choose. The live arm
+    reaches this only through its own `nvrm_total == 0` skip, but the function must say
+    so rather than invent a bound."""
+    assert longest_quiet_span([(100.0, False), (200.0, False)]) is None
+    assert longest_quiet_span([]) is None
+
+
+def test_THE_SPAN_FINDER_TAKES_THE_LONGEST_GAP_AND_EXCLUDES_BOTH_BOOKENDS():
+    stamps = [(100.0, False), (101.5, True), (150.0, False), (300.5, True),
+              (301.0, False), (305.5, True)]
+    got = longest_quiet_span(stamps)
+    assert got is not None
+    since, until, lines = got
+    #: the 101.5 -> 300.5 gap (198 s clamped) beats 100 -> 101.5 (1 s) and
+    #: 300.5 -> 305.5 (4 s).
+    assert (since, until) == (102, 300), got
+    assert lines == 1
+    #: and the clamp really excludes the two NVRM lines that close it
+    assert not any(is_nvrm for t, is_nvrm in stamps if since <= t <= until)
+
+
+def test_THE_SPAN_FINDER_CAN_TAKE_THE_LEADING_GAP_BEFORE_THE_FIRST_NVRM_LINE():
+    """**THE LEADING GAP'S OWN CLAMP, which no other fixture here reaches.** Added
+    because a mutant found it: changing `ceil(nvrm[0]) - 1` to `ceil(nvrm[0])` SURVIVED
+    every other test in this section, since in those fixtures the leading gap never
+    wins and the `any(inside)` guard swallows the difference. On a boot whose first NVRM
+    line sits on a whole second the mutant loses the leading span entirely and quietly
+    returns a worse window -- so the discriminating fixture is one where the leading gap
+    is BOTH the winner AND bounded by an integer-second NVRM stamp. gx10-1's real boot
+    is this shape: its driver-load banner is the first NVRM line, with 1,354 kernel
+    lines of boot chatter ahead of it."""
+    stamps = [(100.0, False), (150.0, False), (200.0, True), (201.0, False),
+              (205.0, True)]
+    got = longest_quiet_span(stamps)
+    assert got is not None
+    #: [100, 199] holds two lines and is 99 s wide; the 200 -> 205 gap clamps to
+    #: [201, 204] and holds one. The leading gap wins, and its end must still exclude
+    #: the NVRM line at exactly 200.0.
+    assert got == (100, 199, 2), got
+    assert not any(is_nvrm for t, is_nvrm in stamps if got[0] <= t <= got[1])
+
+
+def test_THE_SPAN_FINDER_REFUSES_A_GAP_THAT_HOLDS_NO_KERNEL_LINE():
+    """**THE `kernel-lines > 0` CONTROL, ENFORCED AT THE CHOICE.** A long gap with
+    nothing in it is exactly the window whose zero proves nothing, so it is not
+    eligible however long it is -- the shorter populated gap wins instead."""
+    stamps = [(100.0, False), (101.5, True), (900.5, True), (901.0, False),
+              (905.5, True)]
+    got = longest_quiet_span(stamps)
+    assert got is not None, "the populated 900.5 -> 905.5 gap should have been taken"
+    since, until, lines = got
+    assert (since, until, lines) == (901, 905, 1), got
+
+
+def test_THE_SPAN_FINDER_RETURNS_NOTHING_WHEN_NO_GAP_IS_POPULATED():
+    """The no-such-span case the live arm skips BY NAME on."""
+    assert longest_quiet_span([(100.0, True), (200.0, True), (300.0, True)]) is None
+
+
+def test_THE_SPAN_FINDER_DROPS_A_GAP_WHOSE_CLAMP_INVERTS():
+    """Two NVRM lines inside one second clamp to `until < since`, which journalctl would
+    answer as an empty window -- a convincing zero. gx10-1 holds five such lines in the
+    single second `2026-10-13T23:02:54Z`, so this is the real boot's shape and not a
+    hypothetical."""
+    stamps = [(100.0, False), (500.2, True), (500.4, True), (500.6, True),
+              (900.0, False), (999.5, True)]
+    got = longest_quiet_span(stamps)
+    assert got is not None
+    since, until, _ = got
+    #: 500.6 -> 999.5 clamps to [501, 999] and wins; the three inside-one-second gaps
+    #: clamp to [501, 500] and are dropped rather than read as quiet.
+    assert (since, until) == (501, 999), got
+
+
+def test_THE_SPAN_FINDER_BREAKS_A_TIE_TOWARDS_THE_EARLIER_SPAN():
+    """Deterministic means deterministic on equal input too."""
+    stamps = [(100.0, True), (105.0, False), (110.0, True), (115.0, False),
+              (120.0, True)]
+    got = longest_quiet_span(stamps)
+    assert got is not None
+    assert (got[0], got[1]) == (101, 109), got
+
+
+# ---- arm 1: the CLOSED window, both bounds from the record
+
+def test_DRIVEN_NEGATIVE_a_closed_quiet_window_chosen_from_the_records_content(
+        nvrm_total):
+    """Zero NVRM with a NON-ZERO line total over a span the JOURNAL closed: the window
+    really was quiet, rather than the bound being broken.
+
+    Neither bound is typed and neither is `now`. Both come from NVRM stamps this boot
+    actually holds, so the window cannot be emptied by the box falling silent afterwards
+    -- which is precisely what defeated the open-ended shape on gx10-1."""
     if nvrm_total == 0:
-        pytest.skip("no NVRM lines on this box to bound a window after")
-    stamped = subprocess.run(
-        ["journalctl", "-k", "-q", "-o", "short-unix"],
-        capture_output=True, text=True)
-    hits = [ln for ln in stamped.stdout.splitlines() if "NVRM" in ln]
-    assert hits, "NVRM lines exist under -o cat but not under -o short-unix"
-    last = float(hits[-1].split()[0])
-    got = sh("--nvrm-window", f"@{int(last) + 60}", "after-the-last")
+        pytest.skip("this box's boot holds no NVRM lines, so it holds no gap BETWEEN "
+                    "two of them; the closed arm needs one (gx10-1 has 7 in its "
+                    "2026-10-12 boot)")
+    span = longest_quiet_span(kernel_stamps())
+    if span is None:
+        pytest.skip("this boot holds no NVRM-free span that also holds a kernel line: "
+                    "every gap closed by two NVRM lines is empty, so the window this "
+                    "arm needs does not exist in the record (the stretch after the LAST "
+                    "NVRM line is the open-ended arm's and is not a candidate here)")
+    since, until, _ = span
+    got = sh("--nvrm-window", f"@{since}", f"@{until}", "longest-quiet-span")
     assert got.returncode == 0, got.stderr
     row = parse(got.stdout)
-    assert int(row["nvrm"]) == 0, "a window after the last NVRM line must hold none"
+    assert row.get("until") == f"@{until}", (
+        "the row must say it was BOUNDED, or an open reading and a closed one are "
+        f"indistinguishable in the record: {got.stdout!r}")
+    assert int(row["nvrm"]) == 0, (
+        "a span between two NVRM lines must hold none; if this fires the clamp or "
+        f"journalctl's boundary semantics have changed: {got.stdout!r}")
     assert int(row["kernel-lines"]) > 0, (
         "and the window must hold OTHER lines, or this zero is a broken bound "
         "wearing the same face as a quiet box")
+
+
+def test_THE_CLOSED_WINDOWS_until_ACTUALLY_BOUNDS(nvrm_total):
+    """**THE BOUND DRIVEN BOTH WAYS, which is what earns the zero above.** The same
+    `since` with the `until` pushed ONE SECOND PAST the NVRM line that closes the span
+    must stop reading zero. Without this, `until=` could be ignored entirely and every
+    reading above would still pass."""
+    if nvrm_total == 0:
+        pytest.skip("this box's boot holds no NVRM lines to bound against")
+    stamps = kernel_stamps()
+    span = longest_quiet_span(stamps)
+    if span is None:
+        pytest.skip("this boot holds no closed NVRM-free span holding a kernel line")
+    since, until, _ = span
+    tight = parse(sh("--nvrm-window", f"@{since}", f"@{until}", "excludes").stdout)
+    assert int(tight["nvrm"]) == 0, tight
+    wider = parse(sh("--nvrm-window", f"@{since}", f"@{until + 1}", "includes").stdout)
+    assert int(wider["nvrm"]) > 0, (
+        "one second wider must admit the NVRM line that closes the span; it read "
+        f"{wider} -- the end bound is not bounding, or the span's closing line is not "
+        "where this test thinks it is")
+    assert int(wider["kernel-lines"]) >= int(tight["kernel-lines"]), (tight, wider)
+
+
+# ---- arm 2: the OPEN-ENDED shape, which now reports a box fact as a SKIP
+
+def test_DRIVEN_NEGATIVE_the_open_ended_arm_skips_on_a_kernel_silent_box(nvrm_total):
+    """The after-the-last-NVRM shape, kept because it is the one reading that can catch
+    a bound broken at the START. It no longer REDS when the box has logged nothing
+    since: that is a fact about the box, not about the tree, and a red there is a test
+    the box makes unsatisfiable.
+
+    The skip is BY NAME and carries the anchor stamp and the zero, because a silent skip
+    would hide the broken bound this arm exists to catch. Its must-not-fire control is
+    the next test."""
+    if nvrm_total == 0:
+        pytest.skip("no NVRM lines on this box to bound a window after")
+    hits = [t for t, is_nvrm in kernel_stamps() if is_nvrm]
+    assert hits, "NVRM lines exist under -o cat but not under -o short-unix"
+    last = int(hits[-1])
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(last))
+    got = sh("--nvrm-window", f"@{last + 60}", "after-the-last")
+    assert got.returncode == 0, got.stderr
+    row = parse(got.stdout)
+    assert "until" not in row, f"this arm is the OPEN-ENDED one: {got.stdout!r}"
+    #: THE BOUND IS STILL ASSERTED. A window after the last NVRM line holding one is a
+    #: broken START bound, which is a defect of the tree and reds here as it always did.
+    assert int(row["nvrm"]) == 0, "a window after the last NVRM line must hold none"
+    lines = int(row["kernel-lines"])
+    if lines == 0:
+        pytest.skip(f"kernel silent since the last NVRM line at {stamp} "
+                    f"(0 kernel lines in the window): this box has logged nothing "
+                    f"since, so the open-ended window cannot hold the OTHER lines that "
+                    f"tell a quiet window from a broken bound. The closed arm above "
+                    f"carries the reading; this is a box fact, not a tree fact.")
+    assert lines > 0, (
+        "and the window must hold OTHER lines, or this zero is a broken bound "
+        "wearing the same face as a quiet box")
+
+
+def test_THE_OPEN_ENDED_ARMS_SKIP_DOES_NOT_FIRE_WHERE_KERNEL_LINES_EXIST(nvrm_total):
+    """**A SKIP IS NOT A PASS, so its precondition is driven the other way.** The arm
+    above skips on `kernel-lines == 0`; if that predicate were always true the arm would
+    be a hole wearing a skip's name. The SAME open-ended reading, taken from the start
+    of a span the journal is known to have populated, must read non-zero -- so the skip
+    fires for its own reason and not by construction."""
+    if nvrm_total == 0:
+        pytest.skip("this box's boot holds no NVRM lines to find a populated span in")
+    span = longest_quiet_span(kernel_stamps())
+    if span is None:
+        pytest.skip("this boot holds no closed NVRM-free span holding a kernel line")
+    since, _, _ = span
+    row = parse(sh("--nvrm-window", f"@{since}", "open-from-a-populated-start").stdout)
+    assert "until" not in row, "this control must exercise the OPEN-ENDED form"
+    assert int(row["kernel-lines"]) > 0, (
+        "the skip predicate reads TRUE over a window the journal populated, so the "
+        f"arm above would skip whatever the box did: {row}")
+
+
+# ---- the label-vs-until rule, pinned in both directions
+
+def test_A_LABEL_IN_THE_until_POSITION_IS_NOT_READ_AS_A_BOUND():
+    """**A LABEL SILENTLY READ AS A BOUND WOULD BE A WRONG WINDOW WEARING A RIGHT ONE'S
+    FACE.** The two-argument form has meant `<since> <label>` since this mode existed
+    and every caller in the script passes one (`since-boot`, `nvrm-prior-hour`,
+    `in-window`). The rule is by SHAPE: an `<until>` is `@<digits>` or starts
+    `YYYY-MM-DD`. A label matches neither, so it stays a label -- and the row proves it
+    by carrying no `until=` field."""
+    got = sh("--nvrm-window", f"@{boot_epoch()}", "since-boot")
+    assert got.returncode == 0, got.stderr
+    row = parse(got.stdout)
+    assert "until" not in row, (
+        f"a label was swallowed as an end bound: {got.stdout!r}")
+    assert got.stdout.split()[0] == "since-boot", got.stdout
+
+
+def test_A_STAMP_IN_THE_until_POSITION_IS_READ_AS_A_BOUND_AND_SAYS_SO():
+    """The other direction of the same rule, and the denominator for the test above: if
+    nothing were ever read as an `until`, that test would pass on a mode that has no end
+    bound at all."""
+    got = sh("--nvrm-window", f"@{boot_epoch()}", f"@{boot_epoch() + 1}")
+    assert got.returncode == 0, got.stderr
+    row = parse(got.stdout)
+    assert row.get("until") == f"@{boot_epoch() + 1}", got.stdout
+    assert got.stdout.split()[0] == "window", got.stdout
+
+
+def test_THREE_ARGUMENTS_REFUSE_A_NON_STAMP_IN_THE_until_POSITION():
+    """With three arguments the caller plainly meant a bound, so a non-stamp there is a
+    refusal (exit 2) and never a quietly relabelled reading. Driven against the exact
+    shape that would be dangerous: a LABEL where the bound belongs."""
+    got = sh("--nvrm-window", f"@{boot_epoch()}", "since-boot", "and-a-label")
+    assert got.returncode == 2, (
+        f"a non-stamp was accepted as an end bound: rc={got.returncode} "
+        f"{got.stdout!r}")
+    assert "must be @<epoch>" in got.stdout, got.stdout
+    assert "nvrm=" not in got.stdout, (
+        f"a refusal must print no reading: {got.stdout!r}")
+
+
+def test_THE_USAGE_TEXT_STATES_THE_LABEL_VS_until_RULE():
+    """A rule a caller cannot read is a trap. Both usage strings and the header carry
+    the shape rule, so the next reader of this mode is not left to infer it from the
+    parse."""
+    text = SCRIPT.read_text()
+    assert "--nvrm-window <since> [<until>] [label]" in text, "the dispatch usage"
+    assert "--nvrm-window <since> [<until>] [<label>]" in text, "the header usage"
+    assert "an <until> only if it is `@<digits>`" in text, (
+        "the header must SAY how an until is told from a label")
 
 
 def test_AN_EMPTY_WINDOW_READS_ZERO_LINES():
