@@ -144,3 +144,118 @@ The loop only turns if both halves move:
 The follow-up is a parallel architecture design for Hexapod's brain that states
 what each system is FOR (`docs/architecture/`, next), so that "ported" and
 "doing its job" can be told apart.
+
+
+## 6. Re-read against the architecture of record, 2026-10-14 (Ryan: "this guiding vision is missing in the Hexapod project")
+
+Ryan, 2026-10-14: "Review the architecture we were intended to port and compare it to
+what we've built ... We've changed a number of things for the better, but I
+feel like this guiding vision is missing in the Hexapod project in comparison."
+Source re-read in full: `C:\Repos\RRRobot\docs\personality-architecture.md`
+(323 lines, read-only). Hexapod read at origin/main the same hour: `mind/`,
+`brain/mind_loop/`, `brain/social/`, `brain/context/`, `brain/console/`,
+`REWRITE-PLAN.md` 6.4, `docs/architecture/social-autonomy-design.md` 2 and 3.7,
+`docs/architecture/social-autonomy-plan.md` F to H, `docs/rules/mind-*.md`.
+Live knob states are from the code's tables and the handoff, not a box read.
+
+### 6.1 The finding in one paragraph
+
+RRRobot has one document that says, in present tense, what every system of the
+mind is FOR and how they combine, with a maintenance contract ("the architecture
+of record; update it with every architectural change; mark anything not running
+BUILT-OFF or DEAD"). Hexapod has no such document. It has a port specification
+(`REWRITE-PLAN.md` 6.4: keep, re-derive, drop), three rules extractions (689
+rules with sources), a design for the SOCIAL layer (`social-autonomy-design.md`,
+requirements 1 to 7 and layers L0 to L6), a build plan for it, and this
+comparison, whose own last line promised "a parallel architecture design for
+Hexapod's brain that states what each system is FOR" and delivered the social
+half. Everything else about the mind lives in docstrings, results files and the
+handoff. So a brief is a defect or a measurement, never "the system this serves";
+a faculty can be retired as a side effect without anyone noticing what was lost
+(the inner voice, 2026-10-12 to 10-14); and a reader cannot tell "ported" from
+"doing its job" without reading code. That is the gap Ryan feels, and it is a
+document and a convention before it is any one missing engine.
+
+### 6.2 The seven commitments (RRRobot section 1), one by one
+
+| commitment | Hexapod | verdict |
+|---|---|---|
+| Grounded in real signal | reflective sources tagged; writeback only on a VOICED realisation; provenance on curiosity answers; the store is append-only ledgers with declared row keys | **kept, and stronger** (the row-key declarations and the receipts are a discipline RRRobot did not have) |
+| Pressure, not rules | the pressure formula kept constant for constant (`mind/gate.py`), but the CADENCE now comes from the person's bids and the scene's openings, with rungs and a per-person refractory, one draw per episode (design 3.4 to 3.6) | **changed for the better**: the robot acts when there is an opening, not when a timer or a threshold says so |
+| Affect is a gain, never a command | `drive_net = max(0, bid + pressure - dampers)`, gain applied after, clamped at night; `pressure` is passed as a literal 0.0 at the one production call (139.1) so D1's pressure mechanism reaches no decision | **kept exactly; one term inert** |
+| One mouth, by construction | one `submit()`, one speaker; read-only enforced at the registry today and at execution from 177 (decision 70); the inner voice and pursuit sessions do not exist to be excluded | **kept** |
+| Precision over recall in perception | deterministic room model, tri-state presence, `in_view` by detection age, the gist off the hot path; SEV describe on motion | **kept** |
+| Gradients, not gates | rest as a depth; dampers continuous; sleep is now a HARD door by Ryan's rule (67, 69) and openness has five states | **kept, with one deliberate hard gate added on his word** |
+| Knobs are rollout, not configuration | allowlist knobs, each with a way back; two knob polarities in one env file (the denylist family) | **kept; the old denylist knobs are the debt** |
+
+### 6.3 The stack, section by section
+
+| RRRobot section | what it is | Hexapod today | status |
+|---|---|---|---|
+| 2.1 room model | faces, identity banks, pose, objects, depth, `ROOM.md` | perception: faces and anonymous banks, objects with persistent keys, room row, gaze; no pose model, no depth | **live**; pose and depth not carried |
+| 2.2 SEV | motion-triggered VLM descriptions, novelty dedupe | SEV ported (`sev.py`), the gist once a minute | **live** |
+| 2.3 engagement valve | `deep_focus / available / receptive`, held impulses | the scene's openings (attentive episode, ambient gate), openness (five states), the held queue in D1 | **live, under new names** |
+| 2.4 rhythm and prediction | expected-but-not; surprise only | both ported as faculties; rhythm comparator ticks; predict's surprise reaches no consumer | **ported, consumer missing** |
+| 2.5 ambient audio | CLAP listener, seam unwired even there | not carried | **not built** (RRRobot's own status was "unwired") |
+| 3.1 Unconscious Thoughts | the 5 s appraiser with the Glance and the Watcher | the 10 s appraiser, no frame, 14 of 27 brief sections absent; SUPERSEDED by the moment gate on the robot since 2026-10-12 | **retired** |
+| 3.2 Compulsions | the pressure gate | the same arithmetic in `mind/gate.py`, called by the moment gate | **live** |
+| 3.3 the Inner Voice (S2) | the read-only deliberator: reasoning on its own session, self-effects (goal, note, reflect, remember), at most one proposal | ported as propose/deliver with `apply_self_effects`; left with no arming hand by the switch; the design's not-carried table had already deferred "the IV self-effects" to "L4 job 1 gains a self-effect channel in Phase E", and Phase E built L4 words only | **retired as a side effect; RYAN-DECISIONS 71 reframed on his word** |
+| 3.3 persist-inversion | FAST persists spoken text only | `speech_outcome` on every turn; the console renders from the live stream | **kept** |
+| 3.4 the hands | one registry, families per process; HA, Roon, briefing, search, remember, camera, rest, mute | one registry with `read_only` flags; memory, camera, deep_think, enrolment, briefing (live today), HA and Roon STATUS readers; no web search tool, no Roon play transport (`NOT_BUILT`) | **half**: the robot can remember, look and read the news; it cannot search, play music or run a home |
+| 4.1 mood, 4.2 needs, 4.5 soma and rest | | mood, drives, soma (beats not admitted), rest depth and name gate; mood pushed to the body on change (A3) | **live**; soma beats off |
+| 4.3 tastes, 4.4 opinions | the robot's own likes; concept-tastes nightly | taste store ported; verdicts, concept tastes and `taste_gain` not carried; opinions nightly | **partly**; no daytime consumer |
+| 5.1 goals | a few self-set goals with concrete revisit cues; a project closes only on an artefact | **no engine**: `becoming.py` names `goals` as having "no engine in this slice" and reads an empty corpus | **not built** |
+| 5.2 curiosity | three-tier intake with provenance | ported; `candidates.py` feeds the gate; curiosity's value is 0 to 1 against a floor of 3.0 so it can never clear rung 2 (139.1) | **live, cannot act** |
+| 5.3 intentions | perceivable trigger, doable action, scanner-fired | extraction on; `match_intent`, `fire_intent`, `record_bind` have no caller; intentions write agenda items instead | **ported, fires nothing** |
+| 5.4 rituals | learned social beats, claim/honor | modelled; an agenda writer; no claim caller | **ported, fires nothing** |
+| 6.1 proactive cadence | the 5-minute tick, needs pick the lane | replaced by openings, by design (section 2 of the social design) | **replaced, deliberately** |
+| 6.2 pursuit | hands, no mouth: research, goal steps, an artefact shelf, solo music, one share line a day | **nothing**: Phase F ("own activities": watching, reading as silent research, dozing, music) is designed and unbuilt; `mind/activities.py` does not exist; no web search tool | **not built** |
+| 6.3 solo music | hard-bounded Roon play | Roon play transport `NOT_BUILT` | **not built** |
+| 7.1 three context tiers | Room (live), Self (live), identity files | `Now` -> `Room model (live)` -> `Self (live)` in `context/assembly.py`; `bootstrap.py` for the identity files (the persona files were placeholders at results 18; whether Ryan's are in is a read owed) | **kept** |
+| 7.2 recall | two tiers, warm cache between turns | `context/recall.py`, `warm_loop.py` | **kept** |
+| 7.3 Becoming | one comprehension, fourteen integrations | the faculty pool, sized deadlines, gaps and retries; 18 faculties | **kept, and more robust** |
+| 7.4 idle cognition | loom, reverie, replay, preoccupation, beliefs | all five ported as armed jobs; loom, reverie, preoccupation ON, replay and belief OFF by the code table; their only daytime consumer is the agenda, collected only behind the speech knob | **live, half consumed** |
+| 7.5 autobiography and soul | episodic, eras, people; SOUL self-authored under a floor | episodic, eras, reflect, people ported; the weekly soul rewrite under a byte-guarded floor: not located in this read | **mostly; the soul floor a read owed** |
+| 8 firewalls | eight one-way valves | reflective tags, voiced-only writeback, read-only mechanical, provenance quarantine; the echo cut and the private-session recall exclusion not verified here | **kept where the system exists** |
+| 10 console | an observatory organised World -> Perceive -> Feel -> Think -> Act -> Remember; every faculty gets a view | `console/domain_views.py` and `mind_views.py` with per-faculty cards; the six-domain map as the navigation: not verified | **partly** |
+| 12 conventions | a faculty must feed the stack, route state, ground, prefer gradients, consolidate nightly, ship a knob, get a console view, document itself HERE | CLAUDE.md is a far stronger ENGINEERING discipline (receipts, row keys, writer-built fixtures, the privacy rules); nothing requires a change to name the system of the mind it serves or to update an architecture document | **the gap, in process terms** |
+
+### 6.4 What Hexapod did better, so it is not lost in the comparison
+
+- Openings and rungs instead of a timer: the robot acts at a moment the person
+  made, and a wordless rung costs less than words.
+- One decider, one copy of the gate arithmetic, a probability head for the
+  closed questions (3.11), per-person receptivity (G1).
+- Sleep as a rule (67, 69) and openness as a visible state the body renders.
+- The store: declared row keys, append-only ledgers, counts never text, a
+  nightly pool that records gaps and retries; receipts before any publish.
+- Perception's identity rungs and the demotion legibility (168, 174).
+
+### 6.5 What is missing against the vision, ranked
+
+1. **The document and the convention.** `docs/architecture/personality.md`:
+   Hexapod's architecture of record in RRRobot's terms (present tense, what each
+   system is FOR, how they combine, the four traces), every system marked LIVE,
+   BUILT-OFF or NOT BUILT, with the maintenance contract; and a CLAUDE.md rule
+   that every brief names the section it serves and a landing updates the
+   document in the same push. Without this the next retirement-by-side-effect is
+   certain.
+2. **The inner life** (RYAN-DECISIONS 71, reframed on his word): a between-turns
+   faculty whose outputs are writes (mood, moments, memories, curiosities, agenda
+   items) and never speech; the self-effects channel the design deferred to
+   Phase E and never built.
+3. **Hands when alone**: Phase F's own activities, a web search tool, the Roon
+   play transport; the robot has no silent doing, so stimulation is never
+   discharged by anything but talk.
+4. **Goals**: no engine at all; becoming reads an empty corpus for them, and
+   growth as a need has nothing to point at.
+5. **The firing side of wanting**: intentions and rituals plan and never fire;
+   predict's surprise and rhythm's deviation reach no consumer.
+6. **The appraiser's eyes**: the Glance (a frame on every appraisal, habituation
+   through the Watcher) was named a loss in the design and deferred to F2.
+
+### 6.6 What this re-read did not do
+
+No box was read; knob states are the code's tables. The soul floor, the echo
+cut, the private-session recall exclusion and the console's six-domain map were
+not located in this hour and are marked as reads owed rather than absent.
