@@ -200,10 +200,10 @@ The repair for any future brief on this box: name the marker
 (`-m "not live"`) in the command, rather than naming the prohibition and
 leaving the selection to the agent.
 
-## 8. The live read, PENDING
+## 8. The live read: FOUR TERMS CLOSED, THE DRIFT STILL PENDING
 
 The step line reads the policy snapshot's `rest` block and `policy` kind, and
-**the live read needs him in frame AND the robot asleep** — the fifth item on
+**the drift itself needs him in frame AND the robot asleep** — the fifth item on
 that precondition. Derived prediction, to be checked rather than assumed:
 `rest.resting: true`, `policy: follow`, `counts.asleep` climbing and
 `counts.synthetic` **not** climbing once the drift has landed; and
@@ -211,6 +211,39 @@ that precondition. Derived prediction, to be checked rather than assumed:
 ~+25 via `RestingVoice`), **not** at -5.0, because the gaze target expires and
 `RestingVoice` suppresses `AttentionVoice`.
 
+**READ 2026-10-14, after the 22:31:52Z gated restart that put 176 on the robot.**
+Four of those terms read as written, and one of them is the discriminator:
+
+    /health body.policy : policy "follow", rest.resting true, rest.depth 1.0
+                          counts: passed 0, dropped 117, asleep 393, synthetic 0
+    reaching.verdict    : "withheld" -- "the POLICY is dropping them: the head
+                          will not follow anybody"
+    gates.asleep        : true
+    body.pose (gateway) : 22:56:45.276Z moving=False pitch_deg=24.809 (chin-UP)
+    body.rest (gateway) : 22:56:44.601Z resting=true depth=1.0
+
+**`asleep: 393` under `policy: "follow"` could not have been produced by the old
+code.** Before 176 the gate read `if resting and isinstance(policy, (Explore,
+Away, Orient))` (`17fa525c:brain/src/brain/body/gaze_policy.py:741`); it now
+reads `if resting:` at `:846`, and `counts.asleep` increments inside `_asleep`
+at `:934`. `Follow` is not in that isinstance tuple, so a `follow` policy
+reaching the sleep path is structurally impossible on the pre-176 tree. The
+counter is therefore evidence and not merely a number that moved — which is the
+property a live read needs and the one most easily assumed.
+
+**TWO LIMITS, BOTH OF WHICH KEEP THIS SECTION OPEN.** First, `pitch_deg` is
+identical to twelve decimal places at 22:31:57Z and 22:56:45Z, and 24.798 an
+hour earlier: a static value cannot distinguish *driven to the doze pose* from
+*left there*, so the reading is consistent with the prediction without being
+evidence for it. Second, and more important, the doze pitch is `RestingVoice`'s
+work — **176's own claim is about YAW going to centre from a face target**, and
+with nobody in frame there is no face target to drift from. The stop half is
+confirmed live; the drift half is not, and no reading taken on an empty room
+can confirm it.
+
+So: **the stop is LIVE and measured, the drift remains PENDING on him being in
+frame.** Recording it this way rather than as "live read done" is the point —
+four terms agreeing is exactly when a fifth gets waved through.
 ## 9. Stale citations this ruling creates
 
 Three records quote the carve-out that is now gone, all citing

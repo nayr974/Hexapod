@@ -525,3 +525,112 @@ that gives 1 + 5x14 = **71** items (86 with all four reddit answering), under
 `MAX_ITEMS` 100, so **the fetch-order truncation can no longer bind and every
 answering source reaches the summary**. The table above is therefore the
 PRE-FIX RECORD of 2026-10-14T16:17Z and is not edited to match the present.
+
+### 12.6 Three fires decomposed, and the 19:17Z fill with `ITEMS_PER_SOURCE = 5`
+
+Every figure here was read on gx10-1 from `state.briefing.cache`. **That cache is
+the only place the per-source detail of a fetch ever exists, and the next fire
+overwrites it in place** — see §12.7 — so this section is written to be the
+record of three fires that cannot be re-read.
+
+| fire | `fetched_at` | sources | ok | items | failures |
+|---|---|---|---|---|---|
+| 13:17Z | 13:17:03.270Z | 18 | **14** | 100 | `www.reddit.com` 429 x3, `www.victoriabuzz.com` 403 (7,355 bytes returned) |
+| 16:17Z | 16:17:03.736Z | 18 | **15** | 100 | `www.reddit.com` 429 x3 |
+| 19:17Z | 19:20:04.753Z | 18 | **18** | **86** | none |
+
+175 went to the robot at 18:23:44Z, between the second and third rows.
+
+**The 429s were ours, and the fix proves it.** The source list carries four
+`www.reddit.com` feeds at positions 7-10; un-paced, the first call spent the
+bucket and the next three came back 429, three times out of four, at both the
+13:17Z and 16:17Z fires. In the 19:17Z fill all four answer 200, and three of
+them carry `waited_s` of 61.0, 60.0 and 59.0 with `ratelimit_remaining 0.0` and
+`ratelimit_reset` 58 / 57 / 56. Same host, same count of affected calls, read
+before and after: `ok` 15 -> 18 is arithmetic over two measurements rather than
+a plausible mechanism. `www.victoriabuzz.com`'s 403 recovered on its own between
+13:17Z and 16:17Z and has not returned.
+
+**The 19:17Z fill in detail.** Ten samples 90 s apart from 19:17:20Z. Samples 1
+(19:17:20Z) and 2 (19:18:50Z) still carried the stale 16:17:03.736Z summary, so
+the fetch was in flight across both; the fresh summary appeared at sample 3
+(19:20:20Z) and was identical across the remaining eight samples to 19:30:51Z.
+Fire to `fetched_at` is ~184 s, inside `FETCH_WALL_CAP_S = 300.0` (`briefing.py:138`) with 116 s to
+spare. `retried` 0, `skipped` 0, no non-200, no `retry_after`. Every one of the
+17 feeds reads `items=5`; none reads 20. `sorted(keys)` of a feed entry is
+`['bytes', 'items', 'ok', 'source', 'status', 'truncated']` — the six-key feed
+shape of §12.1, with the weather entry still the other shape.
+
+**The wall is pacing, and almost nothing else.** The three waits sum to **180 s
+inside a 184 s fetch**, serially, for one host. `RETRY_WAIT_CAP_S = 70.0` (`briefing.py:168`) was
+never approached. `skipped: wall_cap` — pre-registered as a finding and not a
+flake — did not occur, and the non-event is recorded here because a
+pre-registration only pays if it is.
+
+**The cap can no longer bind.** The old sum was 1 + 18 + 20 + 20 + 20 + 20 = 99
+against `MAX_ITEMS = 100` (`briefing.py:103`), which is the arithmetic of §12.5: position 7 kept 1
+item of its 20 and positions 8-18 kept none. The new sum is 1 + 17x5 = **86, and
+86 is the ceiling rather than the day's luck** — it is what every source
+contributing its full share adds up to, leaving 14 items of headroom. Decision
+72 did not re-order the truncation, it removed the possibility of it: no fetch
+order can starve a tail while the ceiling sits under the cap.
+
+**One limit on the `items=5` reading, and it is the reason the reading is
+trustworthy.** It is the live writer's own per-source value, taken with **no
+monkeypatch** — deliberately, because `parse_items`' `limit` default binds at
+definition time (`briefing.py:456-457`, `limit: int = ITEMS_PER_SOURCE`,
+with the constant at `:102`), so patching `ITEMS_PER_SOURCE` and re-calling returns the old
+number whether or not the constant reaches the live path. The falsifier
+pre-registered for this section was "if any source still reads 20, the constant
+is not reaching `parse_items`' caller and the whole truncation fix is inert" —
+and the probe that suggests itself for checking it manufactures exactly that
+finding. It did not fire on any of the 17 feeds.
+
+### 12.7 The per-source detail of a fetch is destroyed every three hours
+
+There is no per-source fetch row in the ledger. The only `integration` events in
+the last 400,000 rows are `briefing_summary` (6) and `music_nightly` (6), and a
+`briefing_summary` row carries `['age_s', 'briefing_digest', 'date', 'event',
+'items', 'status', 'why']` — a digest and a count, no `sources` list. The
+per-source detail lives only in the `state` table, which is keyed by `key` with
+an `updated_at` and keeps **no history**: two rows match `key LIKE 'briefing%'`,
+and each fire overwrites its row in place.
+
+So the per-source decomposition of any past fire is not merely inconvenient to
+re-find, it is **gone**, on a three-hour clock. The 13:17Z and 16:17Z rows in
+§12.6 survive only because they were read while they existed, and they were
+nearly lost anyway: they were read at ~17:0xZ, written into a peer message rather
+than into this file, and two hours later this file's author offered to "re-take"
+them from the ledger — an offer that could not have been honoured. The peer
+supplied them back from the message.
+
+This is the ordinary rule — a result that exists only in chat does not
+exist — with a sharper edge: **our own measurements are the citations most likely
+to go missing, not the ones most likely to sound settled**, and when the primary
+source is overwritten on a schedule there is no second chance to look. A reading
+taken from `state.*` goes into a results file in the same session it is taken.
+
+### 12.8 The 22:17Z fire reproduces it, and 86 was predicted before either fill
+
+The next fire reads the same, every column:
+
+    briefing_fetch      last_start 22:17:00.000Z  last_end 22:20:05.409Z   (185 s)
+    briefing_summarize  last_start 22:20:05.409Z  last_end 22:20:21.644Z   (16.2 s)
+    18 of 18 ok, 86 items, 5 on every feed, waits 61.0 / 60.0 / 59.0,
+    retried 0, skipped 0, failures none
+
+So 175 has **two independent fills** behind it rather than one, and the second
+was read on a fire nobody had planned to read.
+
+**86 is a prediction, not a postdiction.** §12.5's closing paragraph — written
+before either fill — put decision 72 at `1 + 5x14 = 71` items with the four
+reddit sources failing, and **86 with all four answering**, both branches named
+in advance. The fills landed on the second branch twice. That is the shape a
+prediction should have: the falsifiable term stated, both outcomes enumerated,
+and neither one able to absorb a surprise after the fact.
+
+**And the summarize's measured span is 16.2 s against a 180 s cap**, which is
+worth recording because the cap is what a receipt guard must use. 180 is the
+right conservative bound for refusing a window; 16 s is what the job actually
+costs. The two numbers are both correct and are not interchangeable — the first
+bounds the risk, the second describes the day.
