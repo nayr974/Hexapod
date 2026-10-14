@@ -766,3 +766,197 @@ def test_a_rung_departure_still_closes_a_row_that_already_exists():
     written = [(k, v) for t, k, v in rig.store.sets if t == "entities"]
     assert [k for k, _ in written] == ["tr:6c1d52"]
     assert written[0][1]["confidence"] == 0.0
+# =====================================================================
+# TASK 174: THE MIGRATION ROW READS A DEMOTION AS A PROMOTION
+#
+# These belong in THIS file because the thing they are about is the redirect
+# above -- `_ledger_event` canonicalising `key` and stamping `retired_from` --
+# and the fix's whole claim is that the redirect is UNCHANGED while the row
+# gains two fields that say the truth without it. A new file would have had to
+# hand-build this rig; the rule is that a reader's fixture is built by calling
+# the writer, and here the writer is two writers in sequence.
+# =====================================================================
+
+
+def _migration_event(was_key: str, to_key: str) -> Event:
+    """THE FIXTURE, BUILT BY CALLING THE WRITER -- never a hand-written dict.
+
+    `PeopleModel._bind` is the writer: it pops the entity held under `was_key`
+    for this track, rebinds it under `to_key`, bins the direction into its
+    counters and emits the row. We give it exactly the state that makes it take
+    the migration branch and let it produce the Event.
+
+    `status`/`label` are left at their defaults so `_bind` takes the
+    `person.key_migrated` arm and not `person.identity_resolved`: a demotion is
+    by definition a track that is no longer claiming a name.
+    """
+    from perception.people import PeopleModel, PersonEntity
+    from perception.track import Track
+
+    model = PeopleModel()
+    track = Track(track_id="t174", bbox=(0.0, 0.0, 10.0, 10.0),
+                  first_seen=900.0, last_seen=1000.0)
+    model.entities[was_key] = PersonEntity(
+        key=was_key, track_id=track.track_id, first_seen=900.0, last_seen=1000.0)
+
+    emitted: list[Event] = []
+    model._bind(to_key, track, 1000.0, emitted)
+
+    rows = [e for e in emitted if e.type == "person.key_migrated"]
+    assert len(rows) == 1, (
+        f"the writer emitted {[e.type for e in emitted]} rather than one "
+        "migration row -- the branch this fixture is about was not taken")
+    return rows[0]
+
+
+def test_THE_DEMOTION_ROW_SAYS_DOWN_WHILE_THE_REDIRECT_STILL_READS_AS_A_PROMOTION():
+    """THE FAULT AND THE FIX IN ONE ROW, end to end through both writers.
+
+    `id:Ryan` -> `anon:450ed9` is the 252-row column Ryan felt. The room's
+    redirect map points the anon key back at the id survivor, so
+    `_ledger_event` rewrites `key` to `id:Ryan` and stamps
+    `retired_from=anon:450ed9` -- and `was_key` is `id:Ryan` too, which is why
+    the row read as a promotion and why 588 of 1,314 rows binned on the raw
+    `key` recorded a down-migration as reaching or keeping the top rung.
+
+    **Both halves are asserted in one place**: the redirect behaves exactly as
+    it did (that is the regression guard -- it is right for `person.enter`
+    against a retired row, task 36 D.1), and the two new fields carry the truth
+    the redirect destroys.
+    """
+    event = _migration_event("id:Ryan", "anon:450ed9")
+    rig = _room({"anon:450ed9": "id:Ryan"})
+    rig.room._ledger_event(event)
+
+    rows = rig.event_rows("person.key_migrated")
+    assert len(rows) == 1
+    row = rows[0]
+
+    #: UNCHANGED, and this is the half a fix could have broken.
+    assert row["key"] == "id:Ryan", "the redirect still names the survivor"
+    assert row["retired_from"] == "anon:450ed9", "and still stamps the original"
+    assert rig.room.counters.retired_events == 1
+
+    #: THE ROW AS WRITTEN STILL READS AS A PROMOTION on its old fields, which
+    #: is why the new ones had to exist rather than the redirect being changed.
+    assert row["was_key"] == "id:Ryan"
+    assert row["key"] == row["was_key"], (
+        "key == was_key is exactly how a demotion disguised itself: both read "
+        "`id:Ryan`, and nothing on the old fields distinguishes this row from "
+        "a track that stayed on the top rung")
+
+    #: THE FIX: readable from the row's own fields, no COALESCE.
+    assert row["to_key"] == "anon:450ed9", (
+        "`to_key` is the spelling the entity actually migrated TO, written "
+        "before the redirect touched anything")
+    assert row["direction"] == "down"
+
+
+def test_a_promotion_and_a_lateral_take_the_other_two_values():
+    """The other two directions, so `down` is a reading and not a constant.
+
+    A test that only ever drives the interesting value cannot tell a working
+    classifier from `return "down"`.
+    """
+    up = _migration_event("tr:fc6421", "anon:450ed9")
+    lateral = _migration_event("anon:7e02e9", "anon:450ed9")
+
+    assert up.as_dict()["direction"] == "up"
+    assert up.as_dict()["to_key"] == "anon:450ed9"
+    assert lateral.as_dict()["direction"] == "lateral"
+
+    #: and the top rung, the one the alarm is about
+    down = _migration_event("id:Ryan", "tr:fc6421")
+    assert down.as_dict()["direction"] == "down"
+
+
+def test_the_two_new_fields_are_FLATTENED_onto_the_row_and_not_nested():
+    """`$.detail` IS NOT A PATH on perception's ledger rows.
+
+    `Event.as_dict` splats `**self.detail`, which is why the all-time query
+    reads `json_extract(json,'$.was_key')` and why
+    `json_extract(json,'$.detail.was_key')` is NULL for ever (CLAUDE.md,
+    2026-09-26). A reader will reach for `$.direction`, so that is asserted to
+    be where it is -- the fix is worth nothing if the field lands one level
+    down from every query written against it.
+    """
+    row = _migration_event("id:Ryan", "anon:450ed9").as_dict()
+    assert "detail" not in row, "the dataclass flattens; a `detail` key means it stopped"
+    assert row["direction"] == "down"
+    assert row["to_key"] == "anon:450ed9"
+
+
+def test_the_direction_vocabulary_is_CLOSED_and_declared_in_both_key_modules():
+    """Four values, declared, so a producer cannot add a fifth in silence.
+
+    `MIGRATION_UNKNOWN` is the one no production path reaches today, which is
+    exactly where a wrong value waits through a green gate -- so it is in the
+    declared set and driven below.
+    """
+    from perception.people import migration_direction
+
+    from brain import row_keys as bk
+    from perception import row_keys as pk
+
+    assert pk.MIGRATION_DIRECTIONS == frozenset({"up", "down", "lateral", "unknown"})
+    assert bk.MIGRATION_DIRECTIONS == pk.MIGRATION_DIRECTIONS
+    assert (pk.PERSON_MIGRATION_TO_KEY, pk.PERSON_MIGRATION_DIRECTION) == ("to_key", "direction")
+
+    #: every answer the function can give is in the declared set
+    for was, to in (("tr:a", "id:b"), ("id:b", "tr:a"), ("anon:a", "anon:b"),
+                    ("person:Ryan", "id:Ryan"), ("id:Ryan", "person:Ryan")):
+        assert migration_direction(was, to) in pk.MIGRATION_DIRECTIONS
+
+    #: AND THE FOURTH VALUE IS REACHED, not merely declared: `key_rung` returns
+    #: -1 for a spelling perception never writes, and -1 against a real rung
+    #: would otherwise read as a DIRECTION.
+    assert migration_direction("person:Ryan", "id:Ryan") == "unknown", (
+        "a pair this ladder cannot order must say so rather than produce "
+        "`up` from a sentinel")
+    assert migration_direction("id:Ryan", "person:Ryan") == "unknown"
+
+
+def test_the_row_direction_and_the_counters_cannot_disagree():
+    """ONE INSTRUMENT, TWO SPELLINGS -- said out loud, because agreement
+    between two readings of one quantity is not corroboration (CLAUDE.md).
+
+    `_bind` bins its counters from `key_rung(old) vs key_rung(new)` and
+    `migration_direction` compares the same two values, so they agree on every
+    pair the ladder orders BY CONSTRUCTION. This pins that, and names the one
+    pair where they genuinely differ instead of leaving it to be discovered:
+    with a rung-less key the COUNTERS still bin up/lateral off the -1 sentinel
+    while the ROW says `unknown`. The row is the honest one; the counters are
+    unchanged by task 174 because changing them would move a live alarm's
+    arithmetic in a commit about legibility.
+    """
+    from perception.people import PeopleModel, PersonEntity, migration_direction
+    from perception.track import Track
+
+    for was, to, counter in (("tr:a", "anon:b", "key_migrated_up"),
+                             ("id:a", "anon:b", "key_migrated_down"),
+                             ("anon:a", "anon:b", "key_migrated_lateral")):
+        model = PeopleModel()
+        track = Track(track_id="t", bbox=(0.0, 0.0, 1.0, 1.0),
+                      first_seen=0.0, last_seen=1.0)
+        model.entities[was] = PersonEntity(key=was, track_id="t",
+                                           first_seen=0.0, last_seen=1.0)
+        emitted: list[Event] = []
+        model._bind(to, track, 1.0, emitted)
+        row = emitted[0].as_dict()
+
+        assert getattr(model, counter) == 1, (was, to, counter)
+        assert row["direction"] == migration_direction(was, to)
+        assert row["direction"] == counter.removeprefix("key_migrated_")
+
+    #: THE ONE DISAGREEMENT, NAMED. `key_rung('person:x')` is -1, so the
+    #: counter's `new_rung > was_rung` reads this as UP while the row refuses
+    #: to call it a direction at all.
+    model = PeopleModel()
+    track = Track(track_id="t", bbox=(0.0, 0.0, 1.0, 1.0), first_seen=0.0, last_seen=1.0)
+    model.entities["person:x"] = PersonEntity(key="person:x", track_id="t",
+                                              first_seen=0.0, last_seen=1.0)
+    emitted = []
+    model._bind("tr:a", track, 1.0, emitted)
+    assert model.key_migrated_up == 1, "the counter's -1 arithmetic, unchanged"
+    assert emitted[0].as_dict()["direction"] == "unknown", (
+        "and the row declining to agree with it, which is the point")

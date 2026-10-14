@@ -1,0 +1,211 @@
+# Task 174: the migration row reads a demotion as a promotion
+
+Box: **gx10-2** built this (perception code). **gx10-1 runs the golden replays
+and publishes**, because the recordings live only on its box
+(`~/bench-archive/31`, the 5 MB rule) and a perception change is not landed
+until the box holding them has run them. Brief:
+`docs/tasks/174-the-migration-row-reads-a-demotion-as-a-promotion.md`
+(the planning session, 2026-10-14).
+
+## 0. The answer in five lines
+
+`person.key_migrated` now carries **`to_key`** (the new spelling, written
+BEFORE any redirect) and **`direction`** (`up` / `down` / `lateral` /
+`unknown`), computed at the writer by `people.migration_direction` from the
+same `key_rung` values the existing counters compare. `_ledger_event`'s
+redirect of `key` and its `retired_from` stamp are **unchanged** — they are
+right for a `person.enter` against a retired row (task 36 D.1) and only wrong
+for this event, whose `key` IS the new spelling. The row is now readable from
+its own fields, which an alarm whose healthy value is 0
+(`key_migrated_down`) has to be. Reproduced on the pre-fix writer, and the
+`COALESCE` reconstruction stays in the docstring as the way to read the 1,314
+rows written before this landing.
+
+## 1. Where the work happened, and why it was not a worktree
+
+**The brief says "in a worktree"; I built in the live tree, deliberately, and
+this is the choice recorded rather than messaged.**
+
+CLAUDE.md scopes the worktree rule to *the box whose LIVE UNIT imports the
+package*: "on gx10-2 no unit imports brain/ or perception/ (hexapod-1hz runs a
+stdlib script from deploy/), so an edit there in the live tree publishes
+nothing and the worktree would only carry its own .pth hazard (task 111
+OBJECT_CAP, 2026-09-28, gx10-2's deviation, **ruled the rule's scope**)".
+Verified for this task rather than remembered: nothing on this box runs
+`perception/`.
+
+A worktree here would have added hazards without removing one — the `.pth`
+rewrite, the `PYTHONPATH`/`__file__` guard, and `make lint` from a worktree
+being an unguarded `uv run` that builds a ~249 MB venv (162 item 5, and the
+`push_gate.sh` half of it which **does not fire on this box** for the same
+reason: no worktrees registered, one `.venv` in the main checkout, measured
+2026-10-14T11:5xZ). The hand-off to gx10-1 is by commit, which is what the
+worktree instruction was protecting.
+
+## 2. The fault, re-read at the writer in the hour the work started
+
+| | |
+|---|---|
+| the redirect | `room.py`'s `_ledger_event` passes every emitted event's `key` through `_redirect`; when it moves, `key` becomes the **survivor** and the original is stamped into `retired_from`. The map comes from `faces.gallery.canonical_key`, i.e. `entities.merged_into` (migration 0015) |
+| why it is right | a `person.enter` against a retired row: task 36 D.1's eight rows, `anon:450ed9` → `id:Ryan` |
+| why it is wrong **here** | for `person.key_migrated` the event's `key` IS the new spelling, so a demotion `id:Ryan` → `anon:450ed9` is written `key=id:Ryan retired_from=anon:450ed9 was_key=id:Ryan` |
+| the size of it | binned on the RAW `key`, **588 of 1,314** rows record a down-migration as reaching or keeping the top rung (`tr: -> id:` 336, `id: -> id:` 252) |
+| the cost already paid | the planning session relayed "re-minted as an anonymous stranger every ~4 minutes" into a ruling on 2026-10-13 partly because the rows read backwards |
+
+**AND ONE CITATION IN THE BRIEF IS WRONG, which matters because the next
+reader will go to it.** The brief says "`was_key` is written at
+`people.py:606`". That line is `_resolution_evidence`'s `"was_key": old_key`,
+which is **`person.identity_resolved`'s** detail — a different event. The
+`person.key_migrated` row's `was_key` is written in `_bind`'s own
+`detail={"was_key": old_key}`, about 420 lines further down, and that is the
+site this task changes. Both events carry a `was_key` and only one of them is
+this task's subject, so a reader sent to `:606` finds a true line about the
+wrong row. (The citation is not re-numbered here: `_bind`'s emitter is named
+by what it is — *the one `Event("person.key_migrated", …)` construction in
+`people.py`* — per the 167 rule that a `file:line` for a site the same work
+edits is a name, not a number.)
+
+## 3. What landed
+
+**One helper, used for the row, beside counters that are untouched.**
+
+`people.migration_direction(was_key, to_key)` returns `up`, `down`, `lateral`
+or `unknown`, comparing `key_rung` on both keys — the same function and the
+same comparison `_bind`'s counter branch already performs.
+
+**`unknown` is the value that needed a decision.** `key_rung` returns **-1**
+for a key with no rung prefix rather than raising, by design: it feeds a
+counter and "an instrument that raises stops the tick it was added to
+observe". A -1 compared against a real rung produces a *direction* — `?` →
+`tr:` reads as **up** — which is a reading nothing in the system means. So a
+pair the ladder cannot order says `unknown` instead. It is unreachable today
+(`entity_key` mints only the three prefixes), which is exactly where a wrong
+value waits through a green gate, so it is **declared and driven** rather than
+merely defended.
+
+**ONE INSTRUMENT, TWO SPELLINGS — said out loud.** The row's `direction` and
+`key_migrated_up`/`_down`/`_lateral` read the same two `key_rung` values, so
+their agreement is **not corroboration** (CLAUDE.md's shared-input rule) and
+is asserted as an identity instead. They differ on exactly one pair: with a
+rung-less key the **counters** still bin up/lateral off the -1 sentinel while
+the **row** says `unknown`. The counters are left alone — moving a live
+alarm's arithmetic inside a commit about legibility is the wrong commit — and
+the disagreement is named in the test rather than left to be found.
+
+**Both key modules, one commit.** `PERSON_MIGRATION_TO_KEY`,
+`PERSON_MIGRATION_DIRECTION`, `MIGRATION_UP/DOWN/LATERAL/UNKNOWN` and
+`MIGRATION_DIRECTIONS` are declared in `perception/row_keys.py` **and**
+`brain/row_keys.py`. `tests/rules/test_row_keys.py` builds `MIRRORED` from
+`vars(pk)`'s uppercase names, so a name added to one module alone is an
+anchored FAILED in a file this change never touches — which is the whole point
+of the duplicate.
+
+**The docstring's "NOT fixed here" is gone**, replaced by the field names, and
+the reconstruction query stays with its reason: there are now **two eras in one
+table**, and the presence of `direction` IS the discriminator — not a date,
+which a reader would have to look up and a replayed row would carry wrongly.
+Historical rows are never rewritten (out of scope).
+
+## 4. The tests, and the one that passes on the pre-fix code
+
+Five tests, in `tests/rules/test_perception_tombstone_writes.py` — **that file
+because the redirect is its subject**, and the fix's claim is that the redirect
+is unchanged. Putting them in a new file would have meant hand-building a rig
+that already exists (`Rig`, `_room(retired)`, a real `Gallery`), and a
+hand-written stand-in for a writer is the fault family this repo keeps paying
+for.
+
+**The fixture is built by CALLING the writer**, never a hand-written dict:
+`_migration_event` seeds `PeopleModel.entities` under the old key, constructs a
+real `Track`, and calls `_bind`, which emits the Event. The end-to-end test
+then passes that Event to the real `Room._ledger_event` with the redirect map
+pointing the anon key at the id survivor.
+
+| test | what it would catch |
+|---|---|
+| `test_THE_DEMOTION_ROW_SAYS_DOWN_WHILE_THE_REDIRECT_STILL_READS_AS_A_PROMOTION` | both halves in one place: `key == "id:Ryan"`, `retired_from == "anon:450ed9"` and `retired_events == 1` (the redirect, **unchanged** — the regression guard), and `to_key == "anon:450ed9"`, `direction == "down"` (the fix). It also asserts `row["key"] == row["was_key"]`, which is *how the demotion disguised itself* |
+| `test_a_promotion_and_a_lateral_take_the_other_two_values` | `return "down"` — a test that only drives the interesting value cannot tell a classifier from a constant |
+| `test_the_two_new_fields_are_FLATTENED_onto_the_row_and_not_nested` | the field landing one level down from every query written against it. `Event.as_dict` splats `**self.detail`, which is why `$.was_key` works and `$.detail.was_key` is NULL for ever (CLAUDE.md, 2026-09-26); asserts `"detail" not in row` |
+| `test_the_direction_vocabulary_is_CLOSED_and_declared_in_both_key_modules` | a fifth word in silence; the two modules drifting; **and the fourth value being declared but unreachable** — `unknown` is driven in both orders |
+| `test_the_row_direction_and_the_counters_cannot_disagree` | the row and the counters drifting apart, with the one genuine disagreement asserted rather than hidden |
+
+### The reverse-apply arm: the defect reproduced on the pre-fix writer
+
+Driven by reverse-applying **only the writer change** and running the
+committed tests against it.
+
+```
+=== ARM 1, the tree as it stands: exit 0 ===
+  5 passed, 19 deselected in 0.21s
+=== ARM 2, the writer change REVERSE-APPLIED: exit 1 ===
+  4 failed, 1 passed, 19 deselected in 0.20s
+  FAILED …::test_THE_DEMOTION_ROW_SAYS_DOWN_WHILE_THE_REDIRECT_STILL_READS_AS_A_PROMOTION
+  FAILED …::test_a_promotion_and_a_lateral_take_the_other_two_values
+  FAILED …::test_the_two_new_fields_are_FLATTENED_onto_the_row_and_not_nested
+  FAILED …::test_the_row_direction_and_the_counters_cannot_disagree
+```
+
+and the assertion itself, at `--tb=short`:
+
+```
+tests/rules/test_perception_tombstone_writes.py:849:
+    assert row["to_key"] == "anon:450ed9", (
+E   KeyError: 'to_key'
+```
+
+The pre-fix row, read from the same fixture through the same two writers:
+
+```
+pre-fix  key='id:Ryan'  was_key='id:Ryan'  to_key=None  direction=None
+fixed    key='id:Ryan'  was_key='id:Ryan'  to_key='anon:450ed9'  direction='down'
+```
+
+**`key` and `was_key` both read `id:Ryan`** and nothing on the old fields
+distinguishes this row from a track that stayed on the top rung. That is the
+588 rows.
+
+**THE ONE THAT PASSES ON THE PRE-FIX CODE IS NOT A HOLE**, and is stated so it
+is not read as one: `test_the_direction_vocabulary_is_CLOSED_…` pins
+`migration_direction` and the two key modules, which the reverse-apply does not
+touch — it reverts the **emitter** only. Its subject is the vocabulary, not the
+writer. 4 of 5 is the right number for an arm that reverts one call site.
+
+**Two harness notes, because the first version of this arm was wrong.**
+
+1. My first arm reimplemented the redirect inline (`if key in retired: …`)
+   instead of calling `_ledger_event`, which is a hand-written stand-in for the
+   writer — the exact fault family. It reproduced the same values, and that is
+   not the point: it was testing my re-typing. Replaced by running the
+   committed tests, which drive the real room.
+2. The post-condition asserts the bytes equal the snapshot **and** that `git
+   diff` for that path is byte-identical to what it was *before* the arm —
+   6,456 chars either side, over a tree that was **dirty** before it started.
+   A `git diff --quiet` post-condition, which is what this harness carried
+   until task 164 paid for it, would have reported "the file did not come back
+   clean" on a perfectly restored tree.
+
+### Gates on gx10-2
+
+| gate | reading |
+|---|---|
+| `make lint` | ruff "All checks passed!", shadow-lint 593 tracked files clean |
+| the two changed test files' neighbourhood | 24 passed in `test_perception_tombstone_writes.py` (19 pre-existing + 5 new, reconciled by name) and 332 passed across `test_row_keys.py` + `test_perception_entity_key_rung.py` |
+
+The four-gate receipt and its skip set are recorded in § 6 below.
+
+## 5. What this does NOT do
+
+* **No historical row is rewritten.** The brief puts that out of scope and the
+  `COALESCE` form reads them; the presence of `direction` is the era
+  discriminator.
+* **No change to which key a track migrates to.** That is 168's and the
+  2026-10-13 `carried_identity` fix's.
+* **No reader is re-pointed at the new fields.** The console's person story
+  joins on `was_key` (`perception_views.py`) and goes on working unchanged; a
+  reader that *wants* the direction can now have it without the reconstruction,
+  and moving any reader onto it is a separate change with its own gate.
+* **The counters' -1 arithmetic is untouched**, for the reason in § 3.
+
+## 6. The receipt and the hand-off
+
+To be completed when the receipt closes and gx10-1 publishes.

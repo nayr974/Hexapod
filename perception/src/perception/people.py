@@ -60,7 +60,13 @@ from .persons import (
 from .row_keys import (
     ATTENTIVE_FLIP_ATTENTIVE,
     ATTENTIVE_FLIP_PRIOR_S,
+    MIGRATION_DOWN,
+    MIGRATION_LATERAL,
+    MIGRATION_UNKNOWN,
+    MIGRATION_UP,
     PERSON_ATTENTIVE_FLIP,
+    PERSON_MIGRATION_DIRECTION,
+    PERSON_MIGRATION_TO_KEY,
 )
 from .track import (
     ATTENTION_MIN_SAMPLES,
@@ -406,12 +412,31 @@ def entity_key(track: Track, now: float) -> str:
     a producer left on a live track, so `key_migrated_down` is an ALARM whose
     healthy value is 0 and `key_migrated_up` is the arm that must keep moving.
 
-    THE RECONSTRUCTION IS NOT OPTIONAL, because `_ledger_event` canonicalises
-    `key` and stamps the old spelling into `retired_from`, so the row as
-    written reads a demotion as a promotion. The same rows binned on the RAW
+    THE RECONSTRUCTION IS HOW ROWS WRITTEN BEFORE TASK 174 ARE READ, and it is
+    not needed for rows written after it. `_ledger_event` canonicalises `key`
+    and stamps the old spelling into `retired_from`, so a row from before this
+    landing reads a demotion as a promotion: the same rows binned on the RAW
     `key` give `tr: -> id:` 336 and `id: -> id:` 252 -- 588 rows in which a
-    down-migration is recorded as reaching or keeping the top rung. That is a
-    record-legibility fault of its own and is NOT fixed here.
+    down-migration is recorded as reaching or keeping the top rung.
+
+    **FIXED AT THE WRITER, TASK 174**: a `person.key_migrated` row now carries
+    `to_key` (the new spelling BEFORE any redirect) and `direction` (one of
+    `row_keys.MIGRATION_DIRECTIONS`), computed by `migration_direction` from
+    the same `key_rung` values the counters above compare. The redirect of
+    `key` and the `retired_from` stamp are unchanged for every event, because
+    they are right for `person.enter` against a retired row (task 36 D.1).
+
+    So there are two eras in one table and a reader needs to know which it is
+    in. Rows WITH `direction` are read from their own fields. Rows WITHOUT it
+    predate the landing and are read by the reconstruction, which stays here
+    for exactly that reason:
+
+        COALESCE(json_extract(json,'$.retired_from'), json_extract(json,'$.key'))
+        against json_extract(json,'$.was_key')
+
+    Historical rows are never rewritten (task 174, out of scope), so the
+    presence of `direction` IS the era discriminator -- not a date, which a
+    reader would have to look up and a replayed row would carry wrongly.
 
     The false sentence is how a reader concludes this function cannot be the
     bug, so it is replaced rather than softened. `PeopleModel.key_migrated_up`,
@@ -548,6 +573,39 @@ def key_rung(key: str) -> int:
         if key.startswith(prefix):
             return rung
     return -1
+
+
+def migration_direction(was_key: str, to_key: str) -> str:
+    """Which way along rules 5's ladder a `person.key_migrated` row went.
+
+    TASK 174. `_ledger_event` redirects the row's `key` to the survivor and
+    stamps the original into `retired_from`, so the row as written reads a
+    demotion as a promotion and every reader had to reconstruct the truth with
+    `COALESCE(retired_from, key)` against `was_key`. The writer states it
+    instead.
+
+    `MIGRATION_UNKNOWN` when EITHER key has no rung prefix. `key_rung` returns
+    -1 there rather than raising (it feeds a counter, and an instrument that
+    raises stops the tick it was added to observe), and -1 compared against a
+    real rung would read as a direction: `?` -> `tr:` as "up". A pair the
+    ladder cannot order says so.
+
+    **This is ONE instrument with two spellings**, not two witnesses: the
+    counter branch in `_entity_for` compares the same `key_rung` values, so the
+    row and `key_migrated_up`/`_down`/`_lateral` cannot disagree on any pair
+    the ladder orders. `test_the_row_direction_and_the_counters_cannot_disagree`
+    pins that, and the one pair where they DO differ -- a key with no rung,
+    which the counters still bin as up or lateral -- is named there rather than
+    left for a reader to find.
+    """
+    was_rung, to_rung = key_rung(was_key), key_rung(to_key)
+    if was_rung < 0 or to_rung < 0:
+        return MIGRATION_UNKNOWN
+    if to_rung > was_rung:
+        return MIGRATION_UP
+    if to_rung < was_rung:
+        return MIGRATION_DOWN
+    return MIGRATION_LATERAL
 
 
 def may_mint_for(status: str) -> bool:
@@ -1029,9 +1087,22 @@ class PeopleModel:
                     # reusing it would put "identity resolved" lines in ROOM.md
                     # about strangers, changing what the robot is told about
                     # its own room as a side effect of an audit field.
-                    emitted.append(Event("person.key_migrated", now, key,
-                                         identity=track.label, pid=track.pid,
-                                         detail={"was_key": old_key}))
+                    #: TASK 174: `to_key` and `direction` are written HERE,
+                    #: before `_ledger_event` redirects the row's `key` to the
+                    #: survivor -- which is the whole fault: `key` is the new
+                    #: spelling for THIS event, so the redirect turned a
+                    #: demotion into a row that reads as a promotion. The
+                    #: redirect and its `retired_from` stamp are unchanged;
+                    #: these two fields make the row readable without the
+                    #: `COALESCE(retired_from, key)` reconstruction, which an
+                    #: alarm whose healthy value is 0 has to be.
+                    emitted.append(Event(
+                        "person.key_migrated", now, key,
+                        identity=track.label, pid=track.pid,
+                        detail={"was_key": old_key,
+                                PERSON_MIGRATION_TO_KEY: key,
+                                PERSON_MIGRATION_DIRECTION:
+                                    migration_direction(old_key, key)}))
                 self._rekeyed(moving, now, emitted, prior_seen)
                 return moving
             # Both keys exist: one human, two rows. Keep the older row's

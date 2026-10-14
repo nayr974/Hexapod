@@ -241,6 +241,13 @@ __all__ = [
     "PERSON_ENTER",
     "PERSON_IDENTITY_RESOLVED",
     "PERSON_KEY_MIGRATED",
+    "MIGRATION_DIRECTIONS",
+    "MIGRATION_DOWN",
+    "MIGRATION_LATERAL",
+    "MIGRATION_UNKNOWN",
+    "MIGRATION_UP",
+    "PERSON_MIGRATION_DIRECTION",
+    "PERSON_MIGRATION_TO_KEY",
     "PERSON_MINTED",
     "PERSON_LEAVE",
     "PERSON_REAPPEAR",
@@ -537,6 +544,44 @@ PERSON_IDENTITY_RESOLVED = "person.identity_resolved"
 #: resolved" lines in ROOM.md for strangers -- a change to what the robot is
 #: told about its own room, made as a side effect of an audit field.
 PERSON_KEY_MIGRATED = "person.key_migrated"
+
+#: TASK 174: THE MIGRATION ROW READS A DEMOTION AS A PROMOTION, and these two
+#: fields are the repair. `_ledger_event` (`room.py`) passes every emitted
+#: event's `key` through the redirect map and stamps the original spelling into
+#: `retired_from` -- right for a `person.enter` against a retired row (task 36
+#: D.1, the eight rows) and WRONG for this event, whose `key` IS the new
+#: spelling. A demotion `id:Ryan` -> `anon:450ed9` was written
+#: `key=id:Ryan retired_from=anon:450ed9 was_key=id:Ryan`, which reads as a
+#: promotion, and 588 of 1,314 rows on gx10-1 record a down-migration as
+#: reaching or keeping the top rung when binned on the raw `key`.
+#:
+#: So the WRITER states the direction instead of leaving every reader to
+#: reconstruct it: `to_key` is the new spelling BEFORE any redirect, and
+#: `direction` is the rung comparison. The redirect of `key` and the
+#: `retired_from` stamp are unchanged for every event -- this row is simply
+#: readable from its own fields, which an alarm whose healthy value is 0
+#: (`key_migrated_down`) has to be.
+PERSON_MIGRATION_TO_KEY = "to_key"
+PERSON_MIGRATION_DIRECTION = "direction"
+
+#: The rung ladder is `tr:` < `anon:` < `id:` (`people.key_rung`).
+MIGRATION_UP = "up"
+MIGRATION_DOWN = "down"
+MIGRATION_LATERAL = "lateral"
+#: THE FOURTH VALUE, and it is not decoration: `key_rung` returns -1 for a key
+#: with no rung prefix rather than raising, because it feeds a counter and an
+#: instrument that raises stops the tick it was added to observe. A -1 compared
+#: against a real rung would read as a DIRECTION -- `?` -> `tr:` as "up" -- so a
+#: pair this ladder cannot order says so instead of producing a reading nothing
+#: in the system means. Unreachable today (`entity_key` mints only the three
+#: prefixes), which is exactly where a wrong value waits through a green gate.
+MIGRATION_UNKNOWN = "unknown"
+
+#: The closed vocabulary, declared so a reader can check a value it did not
+#: expect and a producer cannot add a fifth word in silence.
+MIGRATION_DIRECTIONS: frozenset[str] = frozenset({
+    MIGRATION_UP, MIGRATION_DOWN, MIGRATION_LATERAL, MIGRATION_UNKNOWN,
+})
 #: TASK 113 B.0.2: one row per MINT, and the number it exists for is the one
 #: history never wrote. `_assign_one` `continue`s past every pid under its bar,
 #: so the cosine a refused match scored was retained nowhere -- and of 164
