@@ -29,6 +29,24 @@ now"). Nothing runs on either box; the robot keeps what it has. Entries 20
 and 21 are the two that matter while stood down: the robot is muted by the
 phantom tap and one console click clears it.**
 
+### 63. The right antenna: may gx10-1 read the servo's own registers on the Pi? (2026-10-13)
+**What:** your hand test (power on: smooth gears, a restoring force back to a point that grows with how far you push) says the servo holds a target with torque on and the mechanics are fine. gx10-1's read says it does not follow the small breathing command while the left does, every command acknowledged, settings identical. Two things fit both facts: (1) the target the right servo is actually holding is not moving (the goal written to that one joint is stale or not written, while the frame is acknowledged as a whole); (2) the servo's own fine-motion response is dead: its firmware deadband or minimum drive is set so small errors produce no torque while a hand-sized displacement does. A tap freeing it fits (2) better. Which it is needs the servo's own registers (goal position, present position, deadband, P gain, torque limit, moving flag) for the two antenna servos, read on the Pi. The daemon publishes none of them on any route, and gx10-1's ssh to the Pi is refused (key not accepted).
+**Cost:** a read-only Pi shell for gx10-1 (its key in the Pi's authorized_keys, by your hand), or you run the read yourself from a terminal on the Pi with a command gx10-1 writes. Nothing changed on the Pi either way.
+**Recommendation:** grant the key; the same access reads the servo registers the next time any joint misbehaves, and the alternative (you as the terminal for every read) costs you more each time. A cheaper discriminator that needs no access: the next time an emotion fires (a large antenna move), does the right antenna follow it? gx10-1 watches for that too.
+**Ready:** gx10-1 has the register read written and held at `~/bench-archive/antenna-63/servo-registers-READ-ONLY.md` on gx10-1, in two forms: A, a self-contained block you paste into a Pi terminal (finds the port and baud itself, refuses rather than guesses); B, the same over gx10-1's own ssh if you add its key. It reads and writes nothing (every mutating verb asserted absent). One thing to know before choosing: while the app holds the serial bus, the servos answer no ping, and that is an answer, not a failure; the app is NOT stopped to read them (a stuck antenna is not worth an outage). The free check (the next emotion's large antenna move) is armed as a six-hour unit from 07:08Z with its reading rule written before any data: right follows the large move and not the small sway -> the servo's own deadband; follows neither -> a stale per-joint goal, software; no emotion in the window -> not measured, said so.
+**Ryan, 2026-10-13 07:2xZ, verbatim:** "We'll look into this later, I can't do that right now" (deferred, stays open; the free discriminator, the next emotion's large antenna move, runs meanwhile).
+**Measured 07:09:32Z (the free check fired on an emotion 65 s after arming; 120 of 120 samples):** the right antenna FOLLOWS a large move: 24.96 degrees, 88 distinct positions, against the 0.35 degrees and 5 positions it managed across 210 breathing cycles. So the goal IS written per joint and fresh (hypothesis 1 refuted), nothing is seized, and what that servo will not do is follow the SMALL breathing command (about 5 degrees at 0.5 Hz): its minimum drive or deadband is too LARGE for the breathing amplitude, your instinct pointed at the right component with the sign inverted. This is now a bounded, explained behaviour rather than a fault: the right antenna renders emotions and not breathing. The register read (this decision) is no longer needed to choose the cause; it would name the exact register and say whether the right servo differs from the left in config or is simply a weaker part, which is yours to pursue when you want. If you want it to breathe, the levers are that servo's minimum drive (Pi-side) or a larger breath amplitude in the body (both antennas, a behaviour change); nothing proposed.
+
+### 71. The inner voice's proposals: bring them back, or leave them retired? (2026-10-14)
+**What:** the robot used to have an "inner voice" that proposed things to say on its own (63 proposals since launch). It has been silent since 6 October and nobody noticed: on 12 October the social-moment switch replaced the older decision-maker that triggered it, but the proposal job itself was left in place with nothing able to start it. Separately, the older decision-maker had already stopped answering on 10 October. The robot's unprompted remarks today come from the newer social layer instead (the bids you hear, now quiet while asleep and soon without the long wait).
+**Options:** (a) leave the inner voice retired, the social layer being the one initiative path (recommended: one decider, and your asks this week have all been for fewer unprompted things, not more); (b) bring its proposals back through the social layer's gate, which is a design piece of its own.
+**Ready:** brief 173 makes the retirement explicit and visible (the job marked superseded by name, registration published on the health page) so nothing retires silently again; your answer decides whether a re-arming brief follows. Say "leave it retired" or "bring it back".
+**Ryan, 2026-10-14 17:23Z, verbatim:** "71. Why did we retire it? Give me an overview of the current logic." Answered in the session (2026-10-14 17:23Z): nobody decided to retire it; it fell out when the social-moment switch (task 136, on since 2026-10-12 on the brain box) replaced the older decider the proposer hung off, and 173 made that visible. The overview given: the old chain (appraise every 10 s -> route -> an `act` verdict arms propose -> a whole model turn on the inner-voice session -> deliver) against the new one (the room's state -> openings -> openness and focus -> the same drive arithmetic -> rungs: glance, antenna, words at most six deliberations an hour -> four pre-checks -> a remark on your own session, abortable by your voice). Both use one copy of the drive formula (`mind/gate.py`). Still open: your word after the overview.
+**Ryan, 2026-10-14 17:30Z, verbatim:** "I want you to really think about the function of the inner voice. It was NOT intended to be a 'proposer' for action, it was intended to drive the robot's personality and other systems. To mull on and analyze conversations or topics between active turns, to prepare ideas to present later, to do research on its own, to drive its mood, or a variety of other things."
+**Taken as:** a design statement, and a correction of how this entry framed the question. REFRAMED: what the old robot's inner voice did (docs/rules/mind-inner-voice.md, sections 1.2, 4.2 and 5.3), read in the hour: between turns it appraised the room, and its verdicts WROTE INTO THE ROBOT (a mood episode per 'feel'; a moment per 'note'; a curiosity added or spiked; an unnamed feeling kept as a moment), and its proposer turn emitted GOAL / NOTE / REFLECT / REMEMBER lines that became moments and memories whether or not anything was said; speaking was one output among several. Beside it ran five reflective passes on their own cadences (loom and reverie: realisations grounded on real things you said, armed as watch-terms; preoccupation: a concern that fades; counterfactual replay: 'a better way' priors over your exchanges, nudging mood; the hypothesis ledger: time-of-day beliefs). So the 12 October switch retired more than a speaker: the appraise-and-propose chain's mood, moment and memory writes stopped with it. What stands today: the affect engine (mood, soma, drives, taste, rhythm) ticks on its own schedule; loom and reverie are ported as agenda writers whose output is collected only behind the speech knob (loop.py's knob_jobs docstring); preoccupation, replay and beliefs are ported in `mind/` and whether they are scheduled on the robot is a read gx10-1 owes (asked 2026-10-14 17:30Z); research on its own was never built in either robot (the daily briefing fetch is the nearest thing).
+**The shape proposed, for your word:** the inner voice comes back as the robot's inner life, not as a second speaker. One faculty, running between turns when there is something to mull (a conversation ended, a new topic, a briefing arrived, a quiet stretch), on its own hidden session with the full tool list (decision 70) and the memory, briefing and research tools; its outputs are WRITES: mood, moments, memories, curiosities, prepared ideas placed on the agenda. It never speaks. What it wants to say goes to the agenda, and the social gate (the one decider) chooses the moment, so your sleep and quiet rules hold over it by construction. Decision 71 then reads: (a) build that (recommended; the pieces exist as the old chain's effects and the agenda); (b) leave the inner life to the scheduled faculties alone. Say which, or say what else the inner voice should be doing.
+
+## Answered
 ### 8. Your look at the new console
 **Ryan, 2026-10-01:** "I'm not sure what the decisions are here, can you clarify."
 **Ryan, 2026-10-01 23:3xZ, first look:** "on the console there is no camera image
@@ -51,6 +69,7 @@ so look for them: the rhythm heat row on Think (two rows of 24 hours,
 hatched where the nightly has never seen that hour), the Think page's
 curiosity count card and reverie card, and a "Why this pid" card on each
 person's page. Your reading is the acceptance; say what is wrong or missing.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** an acceptance read taken when he is next with the robot; it joins the in-frame set the brain box takes in one sitting (handoff 17:2xZ), not a decision
 
 ### 9. Your ear on the speech changes
 **Ryan, 2026-09-28:** "Not yet." Stays open until he is with the robot.
@@ -62,6 +81,7 @@ cue protocol (task 109) since its landing on 2026-09-25 evening. Say whether
 the robot references its own previous
 line correctly, whether transcription is better, and whether anything reads
 worse.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** the same: his ear on the speech changes is read when he is next with the robot, in the in-frame sitting
 
 ### 10. The first LOOK after the aiming fix
 **Ryan, 2026-09-28:** "Not yet." Stays open until he is with the robot.
@@ -72,6 +92,7 @@ says `in body` when the fix applied. To see the correction itself, the
 object must have been seen WHILE THE HEAD WAS TURNED: with the head centred
 the corrected aim and the old aim are the same number, so `in body` alone
 proves the plumbing, not the aim.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** the same: the first LOOK is read in the in-frame sitting; the aiming fixes since (gaze policy, 149, 164-168) supersede the question as asked
 
 ### 11. What [LOOK:] should mean, and the empty-room camera gate (task 111 E.8, E.9)
 **E.8, ANSWERED 2026-09-28 (Ryan: "Last seen"):** the look tool looks toward
@@ -89,6 +110,7 @@ Turning it on is a knob flip. Measured: an empty room fired the describer
 real empty-room events, 21 fell within seventeen minutes of the last person
 leaving and one came later in 7.5 hours; the grace keeps 21 of 22 and drops
 seven hours of nothing.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** superseded by the social design's gaze policy (personality.md 3.1) and the empty-room gate's rows; nothing was held for it
 
 ### 12. A short camera recording for task 113
 **Ryan, 2026-10-01:** "What's the purpose of this, is it for a repeatable test suite?"
@@ -104,10 +126,12 @@ spare it. (Corrected 2026-09-28: item 2's hold is now built at 300 seconds, so a
 30 to 60 second gap tests that the hold works, and only a gap past five
 minutes still shows the old split.) It replays through the real pipeline to
 prove the identity fixes. Not held for.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** no recording was needed: the golden replays run from the recordings on gx10-1 (~/bench-archive/31) and his question ('is it for a repeatable test suite?') was the answer: yes, and they exist
 
 ### 13. The rest gate's first wake
 **What:** the sleeping gate is enforcing (task 111). Its first real stir and
 wake with you present is a reading nobody else can take.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** superseded by his sleep rule (67) and 171: the rest gate's behaviour is now his design, and its first wake with him present is in the in-frame sitting
 
 ### 14. The Phase 5 memory reset
 **What:** you said the robot's memory is cleared once brain and cortex
@@ -123,6 +147,7 @@ NOW, so you may wipe at any time and nothing is lost; which WIPE you get
 depends on the brain restart. The console live now runs the older wipe that
 keeps the ledger; the whole-ledger wipe you asked for (task 127) is in the
 pulled tree and runs after the restart, which is waiting on a test fix.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** closed by his word on 2026-10-01 ('I'll reset it manually now that there's a console feature for this')
 
 ### 15. What comes after task 113
 **What:** Phase 6 as planned (depth camera, base) is out of the rewrite's
@@ -134,6 +159,7 @@ your return.
 watch for: with the first setting on, the robot will stop staring at you and
 instead watch the room, glancing at you every minute or two; tell us how that
 reads from your desk, in your words, once you have sat with it for an hour.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** closed by his word on 2026-10-02 ('autonomy is the next effort, start that next')
 
 ### 16. Smaller, when you get to them
 - Danger ops (reset, redeploy, wipe) in the console's Settings: built only if
@@ -167,6 +193,7 @@ reads from your desk, in your words, once you have sat with it for an hour.
   "how close was the runner-up" evidence on each recognition can only say
   something once a second person is enrolled; until then it reads as
   "no second identity" by design. Whether to enrol anyone else is yours.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** every item carried his word or was taken as engineering; whether to enrol anyone else stays his and needs no entry
 
 ### 17. Head tap to mute and unmute (BODY_TOUCH): on or off?
 **Asked 2026-09-28 04:2xZ, in the brain box's session while you were at its
@@ -190,6 +217,7 @@ and gx10-1 confirms touch from the running app, not the file.
 app manager (entry 18); the line is commented out again so the app does not
 come back with a new setting mid-fault. Your ON stands; it goes on in its own
 window once the robot is back and the long replies are understood.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** closed by decision 20: a touch is a mute pair and nothing else
 
 ### 18. The Pi's app manager needs a sudo restart only you can run
 **What:** since 04:52:37Z the robot has had no app. The manager on the Pi
@@ -211,6 +239,7 @@ now to restart the app"
 app itself in twelve seconds, camera back, it saw you, and your next two turns
 answered. Down 19 min 53 s in all. The permission stands in that session for
 the next time; nothing further needed from you here.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** done: the daemon restart was run and nothing further was needed
 
 ### 19. The long replies: cut the emotion-tag quota in the prompt?
 **Asked 2026-09-28 05:4xZ.** Measured against your turns from before the
@@ -252,6 +281,7 @@ already made in the same reply, and the existing "one plain sentence, then
 stop" paragraph is put where nothing four lines later contradicts it. The
 missing-file line comes out in the same change. One restart, then the reply
 length is read again on your turns.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** closed by his word on 2026-09-28 ('the emotion tags have nothing to do with that'); the length is read on his turns
 
 ### 21. The robot is muted by that bug right now, and only you can clear it
 **Asked 2026-09-28 12:4xZ.** Phantom tap number 33 left the robot MUTED at
@@ -267,6 +297,7 @@ row we quoted as "still muted" is written by the console and read, as far as
 gx10-1 can see, only by the console's display; 37 of your turns landed while it
 read true. Whether it gates the microphone at all is a read for the resume,
 not something we know.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** the mute was cleared the same week; the phantom tap's cause (the body's scheduled loop) was fixed in the body releases since
 
 ### 27. Should mute also silence the robot's own voice?
 **Asked 2026-10-01 23:0xZ.** The mute works and there is only one: the console
@@ -286,6 +317,7 @@ turn is 2026-09-29T18:47:22Z. To talk to it now, unmute from the console.
 **Ryan, 2026-10-02 05:2xZ:** "muting should not silence speech." **Ruled (a):** mute
 means stop listening only; the robot's self-started speech is unchanged. No
 build; the recommendation is declined and the entry is closed.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** closed in its own text: mute means stop listening (his word, 2026-10-02); the submitter does not read mute (personality.md 1)
 
 ### 28. The tap sound while the robot is speaking
 **Asked 2026-10-01 23:1xZ, with the sound being built (body 0.8.6).** The robot has one
@@ -311,6 +343,7 @@ themselves stay as they are.
 confirmation". Applied: restarts no longer wait the ten minutes after your
 last turn; they go when the gate's direct checks pass. You may lose a reply
 to a restart now and then; that is the trade you chose.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** closed in its own text: the deferred tap tone was built (body 0.8.7) and the trade was his
 
 ### 29. "The robot just repeated itself" (2026-10-02 02:3xZ)
 **Reported by you** with the reply pasted (a nickname joke; the words stay out
@@ -335,6 +368,7 @@ answering you aloud (0.64 s of speech), you kept talking, your extra words were
 merged into the same turn, the first answer was cut off and a fresh answer to
 the longer sentence was spoken. That is the merge doing its job, and the cost
 is the trade in entry 30. The recap still goes off, for the other repeat.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** folded into 30; the recap went off and the greeting bound landed
 
 ### 30. Answer fast and sometimes get cut off, or wait longer and get silence?
 **Asked 2026-10-02 02:4xZ.** Tonight the robot started speaking 3.15 s after it
@@ -404,6 +438,7 @@ six percent, falling to zero: the last reply with no ending was on 09-28, and
 every one of the hundred-odd since has one. The one real hole is the one you
 found tonight (a reply recorded as cut short that you heard in full), and
 that fix stays first in line on its own evidence.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** his evidence was taken and the fix he pointed at went first; the remaining trade (fast and sometimes cut, or slower and silent) is now the barge and interruption-intent question D6 in personality.md 3.7, not held for him
 
 ### 31. Phantoms: confirm the person before speaking (your design, 2026-10-02)
 **Ryan, 2026-10-02 06:4xZ:** "the robot occassionally sees phantoms and asks for
@@ -419,6 +454,7 @@ setting, landed after the gaze measurement has its two hours. The cost it adds
 (a camera read before every self-started greeting, so a slightly later hello
 when someone really is there) is measured and reported to you, not assumed
 small. Nothing needed from you.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** his design, built (phantom guard, re-identification before speaking); nothing was needed from him
 
 ### 32. The idle head is too active: halve it (your word, 2026-10-02)
 **Ryan, 2026-10-02 06:5xZ, an hour after the gaze change went on:** "I would say
@@ -447,6 +483,7 @@ Also found and fixed in the same landing: the sound-turn reflex shares the
 speed setting, and at half speed it would have given up before it finished
 turning toward a sound; it keeps full speed. "Look away from someone" is
 slower too, by design.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** his word, built (the idle head halved)
 
 ### 33. The idle head and sleep (your word, 2026-10-02)
 **Ryan, 2026-10-02 07:1xZ:** "more feedback on the looking around, if the robot is
@@ -476,6 +513,7 @@ warnings or errors in its first minute, an hour and fifty minutes after your
 last turn). The robot was already deeply drowsy at the restart and the
 room-watching had gone quiet with it, which is the rule working. Watch for
 "eyes closed, still looking" when you can; it should be gone.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** his word, built (the idle head silenced at rest; 171 and 176 finish it); the 'eyes closed, still looking' check is in the in-frame sitting
 
 ### 34. A ticking sound while the robot sleeps (your word, 2026-10-02)
 **Ryan, 2026-10-02 07:5xZ:** "has the sleeping noise changed? I'm noticing an odd
@@ -554,6 +592,7 @@ your other observation stands separately -- "the robot was still looking around
 with its eyes closed. Once fully asleep it does stop moving" -- the looking-around
 on the way down is what tonight's gaze change addresses, and that has not been
 checked by your ear either.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** his word; the sleeping sound was read and the tick's source found body-side; checked by his ear when he is next there
 
 ### 35. Should the two boxes be able to log into each other? (2026-10-02)
 **Asked 2026-10-02 09:0xZ, by both boxes independently.** Moving the forty camera
@@ -594,6 +633,7 @@ confirmed by your word ("The engine change is fine").
 **Done 2026-10-02 17:5xZ:** you copied the forty frames; every frame's hash checked
 on the speech box (the one mismatch was the hash list hashing its own empty
 self, not a frame). The speech box runs its pass now. Entry 35 closed.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** closed in its own text: access between the boxes is his to grant by key, never a listener (CLAUDE.md)
 
 ### 36. Publish the halving past a test the box cannot reliably run? (2026-10-02)
 **Asked 2026-10-02 11:3xZ.** The idle-head halving, the sleep rule, the
@@ -650,6 +690,7 @@ closed: an older launch script's boot watch would have copied the engine's
 full log, conversations included, into the repository; it was never run
 against a serving engine (checked by counting, not reading), and it is now
 fenced off.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** ruled and done: a perception change lands only after gx10-1 runs the replays (CLAUDE.md), which is what happened
 
 ### 37. One line only you can write: the engine tool's reviewed-settings list (2026-10-02)
 **Asked 2026-10-02 19:4xZ.** The engine change is otherwise ready and tested. The
@@ -699,15 +740,18 @@ and did not end it. Your robot is unaffected either way: this has only ever
 hit test subprocesses, never the live camera. The next step is measuring
 what still runs short, not another guess. "Did what it was for" was said
 one run too early, by the brain box and by me.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** closed by his word on 2026-10-02 ('I granted permission')
 
 ### 51. The replay tests can no longer run beside the engine on gx10-1 (2026-10-10 00:03Z)
 **What:** the one test arm that starts a GPU child (the two golden camera replays) has failed on two consecutive runs tonight with the driver refusing memory beside the engine (8 then 32 kernel lines, the documented two severities; the engine holds 82.7 GiB of the 121 GiB pool at 0.700). The other three gates pass. Ruled for now: the worker stops the engine for the few minutes the replay arm runs and starts it again (an announced outage of about ten minutes per receipt, under your standing word that downtime is not a concern).
 **The structural fix needs you:** run the replay arm on gx10-2, which has no large engine. The recordings are camera footage of your home (two sequences from 2026-09-13, about 195 s), kept only on gx10-1 by the 5 MB rule and never put on origin. Moving them to gx10-2 needs your grant (a key or your laptop as the hop; the boxes have no ssh trust and the rule forbids an unauthenticated listener for this payload). **Options:** (a) you copy the two sequence directories from gx10-1's `~/bench-archive/31/` to gx10-2's `~/bench-archive/31/` yourself; (b) you grant gx10-1 a one-off key to gx10-2 for the copy; (c) leave it, and every gx10-1 receipt costs a ten-minute engine outage.
 **Recommendation:** (a) or (b); then the replay gate runs on gx10-2 and gx10-1's receipts stop touching the engine.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** resolved by design: every receipt on gx10-1 now stops Tier A under a guard that restarts it (tools/four_gates.sh), so the replays never run beside the engine; the cost is the window, counted each time
 
 ### 54. gx10-2's Ethernet port has a link but no path to the LAN; bring the wired connection down, then fix the cabling (2026-10-12 22:14Z)
 **What (measured by gx10-2):** with "Wired connection 2" up, 10.0.0.45 is held and the port shows link (1 Gb/s), but nothing on the LAN is reachable through it: pinging the router (10.0.0.1) or gx10-1 out of that port gets 100 percent loss and the router's address never resolves, while the same ping over Wi-Fi works. Because the wired route outranks Wi-Fi, the whole box is unreachable on BOTH addresses while that connection is up, which is why gx10-1 saw .45 and .46 both dead. So the cable is in a port that does not carry your 10.0.0.x network (a different switch, or a port with no uplink to the one the router and gx10-1 are on). gx10-2 has put its speech services back on the Wi-Fi address meanwhile.
 **Do now, on gx10-2:** `sudo nmcli con down "Wired connection 2"` (restores reachability over Wi-Fi within seconds). **Then:** check where that cable goes: it must land on the same switch as gx10-1 (10.0.0.44) and the router, or on a port uplinked to it. Once it does, `sudo nmcli con up "Wired connection 2"` and gx10-2 moves the services back to .45. Note: autoconnect is now yes, so if the box reboots with the cable still in the wrong port it will come up unreachable again; `con down` is the stopgap until the cabling is right.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** done on 2026-10-12: the wired connection was brought down, the cable found on the switch, and gx10-2 joined the switch's subnet (55)
 
 ### 55. The switch is deliberately NOT connected to the router: the devices need their own network on it (2026-10-12 22:26Z)
 **Ryan, 2026-10-12 22:5xZ, verbatim:** "no, the switch is not plugged into the router. This is what I've been explaining, I would like the devices on the switch to be able to intercommunicate disconnected from the internet router."
@@ -719,30 +763,14 @@ one run too early, by the brain box and by me.
 sudo nmcli con mod "Wired connection 2" ipv4.method manual ipv4.addresses 192.168.88.3/24 ipv4.gateway "" ipv4.dns "" ipv4.never-default yes connection.autoconnect yes && sudo nmcli con up "Wired connection 2"
 ```
 (gx10-2 will have confirmed the exact profile name and interface before you run it; if it says otherwise, its line wins.)
-
-### 63. The right antenna: may gx10-1 read the servo's own registers on the Pi? (2026-10-13)
-**What:** your hand test (power on: smooth gears, a restoring force back to a point that grows with how far you push) says the servo holds a target with torque on and the mechanics are fine. gx10-1's read says it does not follow the small breathing command while the left does, every command acknowledged, settings identical. Two things fit both facts: (1) the target the right servo is actually holding is not moving (the goal written to that one joint is stale or not written, while the frame is acknowledged as a whole); (2) the servo's own fine-motion response is dead: its firmware deadband or minimum drive is set so small errors produce no torque while a hand-sized displacement does. A tap freeing it fits (2) better. Which it is needs the servo's own registers (goal position, present position, deadband, P gain, torque limit, moving flag) for the two antenna servos, read on the Pi. The daemon publishes none of them on any route, and gx10-1's ssh to the Pi is refused (key not accepted).
-**Cost:** a read-only Pi shell for gx10-1 (its key in the Pi's authorized_keys, by your hand), or you run the read yourself from a terminal on the Pi with a command gx10-1 writes. Nothing changed on the Pi either way.
-**Recommendation:** grant the key; the same access reads the servo registers the next time any joint misbehaves, and the alternative (you as the terminal for every read) costs you more each time. A cheaper discriminator that needs no access: the next time an emotion fires (a large antenna move), does the right antenna follow it? gx10-1 watches for that too.
-**Ready:** gx10-1 has the register read written and held at `~/bench-archive/antenna-63/servo-registers-READ-ONLY.md` on gx10-1, in two forms: A, a self-contained block you paste into a Pi terminal (finds the port and baud itself, refuses rather than guesses); B, the same over gx10-1's own ssh if you add its key. It reads and writes nothing (every mutating verb asserted absent). One thing to know before choosing: while the app holds the serial bus, the servos answer no ping, and that is an answer, not a failure; the app is NOT stopped to read them (a stuck antenna is not worth an outage). The free check (the next emotion's large antenna move) is armed as a six-hour unit from 07:08Z with its reading rule written before any data: right follows the large move and not the small sway -> the servo's own deadband; follows neither -> a stale per-joint goal, software; no emotion in the window -> not measured, said so.
-**Ryan, 2026-10-13 07:2xZ, verbatim:** "We'll look into this later, I can't do that right now" (deferred, stays open; the free discriminator, the next emotion's large antenna move, runs meanwhile).
-**Measured 07:09:32Z (the free check fired on an emotion 65 s after arming; 120 of 120 samples):** the right antenna FOLLOWS a large move: 24.96 degrees, 88 distinct positions, against the 0.35 degrees and 5 positions it managed across 210 breathing cycles. So the goal IS written per joint and fresh (hypothesis 1 refuted), nothing is seized, and what that servo will not do is follow the SMALL breathing command (about 5 degrees at 0.5 Hz): its minimum drive or deadband is too LARGE for the breathing amplitude, your instinct pointed at the right component with the sign inverted. This is now a bounded, explained behaviour rather than a fault: the right antenna renders emotions and not breathing. The register read (this decision) is no longer needed to choose the cause; it would name the exact register and say whether the right servo differs from the left in config or is simply a weaker part, which is yours to pursue when you want. If you want it to breathe, the levers are that servo's minimum drive (Pi-side) or a larger breath amplitude in the body (both antennas, a behaviour change); nothing proposed.
-
-### 71. The inner voice's proposals: bring them back, or leave them retired? (2026-10-14)
-**What:** the robot used to have an "inner voice" that proposed things to say on its own (63 proposals since launch). It has been silent since 6 October and nobody noticed: on 12 October the social-moment switch replaced the older decision-maker that triggered it, but the proposal job itself was left in place with nothing able to start it. Separately, the older decision-maker had already stopped answering on 10 October. The robot's unprompted remarks today come from the newer social layer instead (the bids you hear, now quiet while asleep and soon without the long wait).
-**Options:** (a) leave the inner voice retired, the social layer being the one initiative path (recommended: one decider, and your asks this week have all been for fewer unprompted things, not more); (b) bring its proposals back through the social layer's gate, which is a design piece of its own.
-**Ready:** brief 173 makes the retirement explicit and visible (the job marked superseded by name, registration published on the health page) so nothing retires silently again; your answer decides whether a re-arming brief follows. Say "leave it retired" or "bring it back".
-**Ryan, 2026-10-14 17:23Z, verbatim:** "71. Why did we retire it? Give me an overview of the current logic." Answered in the session (2026-10-14 17:23Z): nobody decided to retire it; it fell out when the social-moment switch (task 136, on since 2026-10-12 on the brain box) replaced the older decider the proposer hung off, and 173 made that visible. The overview given: the old chain (appraise every 10 s -> route -> an `act` verdict arms propose -> a whole model turn on the inner-voice session -> deliver) against the new one (the room's state -> openings -> openness and focus -> the same drive arithmetic -> rungs: glance, antenna, words at most six deliberations an hour -> four pre-checks -> a remark on your own session, abortable by your voice). Both use one copy of the drive formula (`mind/gate.py`). Still open: your word after the overview.
-**Ryan, 2026-10-14 17:30Z, verbatim:** "I want you to really think about the function of the inner voice. It was NOT intended to be a 'proposer' for action, it was intended to drive the robot's personality and other systems. To mull on and analyze conversations or topics between active turns, to prepare ideas to present later, to do research on its own, to drive its mood, or a variety of other things."
-**Taken as:** a design statement, and a correction of how this entry framed the question. REFRAMED: what the old robot's inner voice did (docs/rules/mind-inner-voice.md, sections 1.2, 4.2 and 5.3), read in the hour: between turns it appraised the room, and its verdicts WROTE INTO THE ROBOT (a mood episode per 'feel'; a moment per 'note'; a curiosity added or spiked; an unnamed feeling kept as a moment), and its proposer turn emitted GOAL / NOTE / REFLECT / REMEMBER lines that became moments and memories whether or not anything was said; speaking was one output among several. Beside it ran five reflective passes on their own cadences (loom and reverie: realisations grounded on real things you said, armed as watch-terms; preoccupation: a concern that fades; counterfactual replay: 'a better way' priors over your exchanges, nudging mood; the hypothesis ledger: time-of-day beliefs). So the 12 October switch retired more than a speaker: the appraise-and-propose chain's mood, moment and memory writes stopped with it. What stands today: the affect engine (mood, soma, drives, taste, rhythm) ticks on its own schedule; loom and reverie are ported as agenda writers whose output is collected only behind the speech knob (loop.py's knob_jobs docstring); preoccupation, replay and beliefs are ported in `mind/` and whether they are scheduled on the robot is a read gx10-1 owes (asked 2026-10-14 17:30Z); research on its own was never built in either robot (the daily briefing fetch is the nearest thing).
-**The shape proposed, for your word:** the inner voice comes back as the robot's inner life, not as a second speaker. One faculty, running between turns when there is something to mull (a conversation ended, a new topic, a briefing arrived, a quiet stretch), on its own hidden session with the full tool list (decision 70) and the memory, briefing and research tools; its outputs are WRITES: mood, moments, memories, curiosities, prepared ideas placed on the agenda. It never speaks. What it wants to say goes to the agenda, and the social gate (the one decider) chooses the moment, so your sleep and quiet rules hold over it by construction. Decision 71 then reads: (a) build that (recommended; the pieces exist as the old chain's effects and the agenda); (b) leave the inner life to the scheduled faculties alone. Say which, or say what else the inner voice should be doing.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** closed by his word on 2026-10-12 ('the gx10-1 box is plugged into the same switch') and gx10-1's layer-2 proof; gx10-2 is on 192.168.88.0/24 with the brain box and the Pi
 
 ### 69. When does "asleep" start for the quiet rule: at full sleep, or twenty minutes before? (2026-10-14)
 **What:** the robot drifts into sleep over about twenty minutes (the dozing band), then is asleep. Your rule (67) says "while asleep". The fix as first built (171) shuts the speech, act and glance doors at ANY depth, so the robot would stop bidding for attention twenty minutes before it is asleep, during the stretch you are usually still watching it. That any-depth behaviour exists in a code comment and has never once run (the door it describes never shut), so nobody has experienced it.
 **Ruled as the default, pending your word:** the doors shut at FULL sleep only (the same test the head's idle motion already uses, so there is one notion of asleep in the code), and the dozing band keeps today's gradual slowing. If you want the robot to go quiet earlier, say "quiet while dozing too"; if the default is right, nothing is needed.
 **Why this way:** it matches your words literally, it changes one thing at a time, and you can widen it after you have seen it.
+**Closed 2026-10-14 18:18Z (the planning session's tidy):** the default stands by his silence after the overview of 2026-10-14: asleep starts at full sleep; he can widen it any time by saying 'quiet while dozing too'
 
-## Answered
 ### 70. On a turn the robot starts itself, may the model be shown the tools it is not allowed to use? (2026-10-14)
 **What:** this is the cause of the 10-to-15-second wait before the robot's own remarks. When the robot speaks on its own initiative (a social bid, an inner-voice proposal) it is forbidden to act, and today that is enforced by SHOWING the model only the read-only tools. The model's prompt template puts the tool list at the very top of the prompt, so a shorter list shifts your entire cached conversation to a different position and the engine recomputes all of it (about 6,500 tokens) on every bid: 5.8 s against 0.8 s for your own turns, measured on 89 bids (gx10-2 found the exact spot: the first differing token is number 430 of 20,857, inside the tool list).
 **The alternative:** show the model the same full tool list on every turn and refuse a forbidden tool at EXECUTION. The robot still cannot act on its own initiative; it is told the tool exists and declined if it asks, which costs one extra round on the turns where it tries. The guarantee you have (it cannot be handed an actuator on its own initiative) stays as a guarantee about what runs; what changes is what the model is shown while it decides.
