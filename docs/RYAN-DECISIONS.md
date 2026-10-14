@@ -744,6 +744,7 @@ sudo nmcli con mod "Wired connection 2" ipv4.method manual ipv4.addresses 192.16
 ! systemctl --user restart brain.service
 ```
 The first copies your Tier B key's value into `BRAIN_DECISION_KEY` in brain.env (never printing it, refusing to overwrite, backing up at the same mode, writing atomically) and prints only booleans; the second restarts the brain. gx10-1 then reads the first real decision rows.
+**DONE 2026-10-14 01:01Z, by your hand:** the script at 01:00:59Z, the restart at 01:01:52Z. The brain's boot line reads `client=True`; the first real decision landed at 01:03:54Z in 104 ms (`fallback: False`, no `not_configured`); the engine answered while Tier A was down, so the two are not coupled. 64 is closed.
 
 ### 58. Two new ledger rows for the camera self-heal, against your 'no excess instruments' line (2026-10-12)
 **What:** brief 140 (2026-10-04) carried your rule as 'no new ledger row, no new counter beyond what exists'. gx10-1's camera watcher (built tonight, uncommitted) writes two rows per heal attempt: one when it DECIDES to restart the app (frame age past 120 s, two fetches a second apart byte-identical, three observations in a row) and one for the OUTCOME (did the camera unfreeze). The path fires at most three times an hour by its own ceiling.
