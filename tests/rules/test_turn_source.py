@@ -298,6 +298,15 @@ def _check_values(text: str) -> set[str]:
     return {piece.strip().strip("'") for piece in found.group(1).split(",") if piece.strip()}
 
 
+def _check_order(text: str) -> list[str]:
+    """The CHECK's values IN ORDER, which a set comparison cannot see."""
+    found = re.search(r"source\s+TEXT CHECK \(source IS NULL OR source IN\s*\(([^)]*)\)",
+                      text, re.S)
+    assert found is not None
+    return [piece.strip().strip("'") for piece in found.group(1).split(",")
+            if piece.strip()]
+
+
 def test_THE_SCHEMA_AND_THE_MIGRATION_DECLARE_THE_SAME_SEVEN_VALUES() -> None:
     """Seven VALUES, eight states: NULL is admitted by `source IS NULL OR ...`
     and is not a member of the tuple. This file's own migration said "seven
@@ -311,6 +320,40 @@ def test_THE_SCHEMA_AND_THE_MIGRATION_DECLARE_THE_SAME_SEVEN_VALUES() -> None:
     #: Every robot source the classifier can emit is in the domain, or the
     #: first such turn on the live robot is an IntegrityError.
     assert set(states.ROBOT_TURN_SOURCES.values()) <= wanted
+
+
+def test_QUIET_GATES_VERBATIM_QUOTE_OF_THE_CHECK_IS_ACTUALLY_VERBATIM() -> None:
+    """**THIS CITATION HAS GONE STALE TWICE AND IT IS LOAD-BEARING.**
+
+    `tools/quiet_gate.py` quotes the `turns.source` CHECK in a comment and
+    slices all three of its buckets out of a tuple it says matches that quote.
+    The comment said THREE values until 2026-10-13 (`social` arrived in
+    migration 0020 and nobody swept it) and FOUR until 2026-10-14 (task 163's
+    0021 added three and the tuple was widened in the same edit while the quote
+    was not). Both times the tuple was right and the sentence claiming to quote
+    the schema was wrong, which is worse than no citation: a reader checks the
+    comment instead of the file.
+
+    A comment that keeps rotting gets pinned rather than re-written a third
+    time. This parses the VALUES out of the comment and compares them with the
+    values parsed out of `schema.sql`, so the next migration either sweeps the
+    quote or goes red here.
+    """
+    text = (REPO / "tools" / "quiet_gate.py").read_text("utf-8")
+    #: The comment block ABOVE the tuple -- bounded at the assignment, so this
+    #: reads the citation and not the code it describes.
+    head, sep, _ = text.partition("TURN_SOURCES = (")
+    assert sep, "quiet_gate.py's TURN_SOURCES assignment is gone or renamed"
+    quoted = re.findall(r"'([a-z_]+)'", head[head.rindex("the `turns.source` CHECK"):])
+    schema_values = _check_values(SCHEMA.read_text("utf-8"))
+    assert quoted, "the comment no longer quotes any value from the CHECK"
+    assert set(quoted) == schema_values, (
+        f"quiet_gate.py's 'verbatim' quote of the CHECK says {sorted(set(quoted))} "
+        f"and schema.sql says {sorted(schema_values)} -- sweep the comment")
+    #: And the ORDER, because the buckets are positional slices of it.
+    assert tuple(quoted) == tuple(_check_order(SCHEMA.read_text("utf-8"))), (
+        "the comment's ORDER differs from the schema's, and the buckets are "
+        "positional slices")
 
 
 def test_THE_LIVE_STORE_ACCEPTS_EVERY_VALUE_THE_CLASSIFIER_EMITS(tmp_path) -> None:

@@ -560,17 +560,26 @@ TURN_ROLES = ("user", "assistant", "system")
 #: Clause 5 asks about HIS turns. Derived from the tuple above, never retyped.
 RYAN_ROLE = TURN_ROLES[0]
 
-#: `brain/src/brain/store/schema.sql:55-56`, the `turns.source` CHECK, verbatim
+#: `brain/src/brain/store/schema.sql:63-65`, the `turns.source` CHECK, verbatim
 #: and IN THE CHECK'S OWN ORDER, because the buckets below are SLICES of it:
 #:     source        TEXT CHECK (source IS NULL OR source IN
-#:                       ('voice', 'web', 'overheard', 'social')),
-#: NOT `schema.sql:50`, and not three values: that is what this file said until
-#: 2026-10-13, because `social` arrived in migration 0020
-#: (`turns_source_social`, task 137 E2, applied 2026-10-03) and the comment was
-#: never swept. The lines above were re-read on 2026-10-13.
-#: NULL is a FOURTH legal state (`source IS NULL OR ...`) and is deliberately
-#: NOT a member of this tuple; see `TURN_SOURCE_UNLABELLED`.
-TURN_SOURCES = ("voice", "web", "overheard", "social")
+#:                       ('voice', 'web', 'overheard', 'social',
+#:                        'presence', 'iv_proposal', 'iv_proposal_deliver')),
+#: **THIS QUOTE HAS NOW GONE STALE TWICE, AND IT IS THE CITATION THE WHOLE
+#: DESIGN RESTS ON.** It said three values until 2026-10-13, because `social`
+#: arrived in migration 0020 (task 137 E2) and the comment was never swept; it
+#: said four until 2026-10-14, because task 163's migration 0021 added
+#: `presence`, `iv_proposal` and `iv_proposal_deliver` and the TUPLE below was
+#: widened in the same edit while this quote was not. Both times the tuple was
+#: right and the sentence claiming to quote the schema was wrong -- which is
+#: worse than no citation, because a reader checks the comment instead of the
+#: file. The line numbers moved too (55-56 -> 63-65) and were re-read here, not
+#: adjusted by arithmetic.
+#: NULL is a further legal state (`source IS NULL OR ...`) and is deliberately
+#: NOT a member of this tuple; see `TURN_SOURCE_UNLABELLED`. Seven values,
+#: EIGHT states.
+TURN_SOURCES = ("voice", "web", "overheard", "social",
+                "presence", "iv_proposal", "iv_proposal_deliver")
 
 #: THE THREE BUCKETS, SLICED OUT OF THE CHECK ABOVE AND NEVER RETYPED -- the
 #: same convention as `RYAN_ROLE`. "A name two components both spell will be
@@ -591,7 +600,16 @@ OVERHEARD_SOURCES = TURN_SOURCES[2:3]
 #: THE ROBOT'S OWN IMPULSE, written `role='user'` because it stands where a
 #: person's turn goes (`brain/src/brain/context/history.py:205-222`: "THE ONE
 #: PLACE A WRONG LABEL PUTS THE ROBOT'S WORDS IN RYAN'S MOUTH").
-ROBOT_SOURCES = TURN_SOURCES[3:4]
+#: TASK 163 widened this from `[3:4]` to `[3:7]`: `presence`, `iv_proposal` and
+#: `iv_proposal_deliver` joined `social` in the CHECK, and all four are the
+#: ROBOT'S own turns rather than his. The slice is why that was a one-line
+#: change -- an append to the tuple above moves these indices and nothing else,
+#: and the failure mode of forgetting it is LOUD (the new names land in no
+#: bucket, `source_bucket` returns UNCLASSIFIED and
+#: `test_the_turns_source_domain_is_classified_into_exactly_three_buckets` reds
+#: naming them), which is exactly what happened: that test went red in gx10-2's
+#: 163 receipt and handed over the decision, as its docstring says it exists to.
+ROBOT_SOURCES = TURN_SOURCES[3:7]
 
 #: THE NAME FOR THE FOURTH STATE THE COLUMN ADMITS, so that the census line is
 #: NAMED rather than blank. It is not folded into any bucket and not rendered

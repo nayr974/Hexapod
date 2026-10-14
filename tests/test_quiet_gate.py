@@ -2066,7 +2066,7 @@ def test_the_turns_source_domain_is_classified_into_exactly_three_buckets():
         f"BUCKET for each value in tools/quiet_gate.py: RYAN_SOURCES (one of "
         f"HIS channels -- a row on it moves his quiet timer), ROBOT_SOURCES "
         f"(the robot's own words) or OVERHEARD_SOURCES (a human who is not "
-        f"Ryan, counted separately by name). Then widen the literal 4 below. "
+        f"Ryan, counted separately by name). Then widen the literal 7 below. "
         f"Until a bucket is picked, clause 5 treats {unclassified} as NOT HIS, "
         f"which may be the wrong answer and is nobody's decision yet. "
         f"docs/tasks/163-the-unlabelled-robot-turns.md owns this.")
@@ -2075,17 +2075,23 @@ def test_the_turns_source_domain_is_classified_into_exactly_three_buckets():
         f"the tool buckets {removed}, which turns.source no longer admits. A "
         f"bucket for a value the column cannot hold is a dead branch that no "
         f"row can ever reach: remove it from tools/quiet_gate.py (RYAN_SOURCES, "
-        f"ROBOT_SOURCES or OVERHEARD_SOURCES) and narrow the literal 4 below.")
+        f"ROBOT_SOURCES or OVERHEARD_SOURCES) and narrow the literal 7 below.")
 
     # THE COUNT CLOSES AGAINST A LITERAL, which is the half that catches a
     # REMOVAL that the bucket tuples followed: if the schema loses a value and
     # the tool loses it too, every membership check above still passes and only
     # this literal says the domain changed.
-    assert len(domain) == 4, (
-        f"turns.source now admits {len(domain)} values, not 4: {domain}. PICK A "
+    #: TASK 163 WIDENED THIS FROM 4 TO 7, which is the edit this assertion
+    #: exists to demand: `presence`, `iv_proposal` and `iv_proposal_deliver`
+    #: joined the CHECK in migration 0021 and all three are ROBOT_SOURCES. The
+    #: test did its job -- it went red in gx10-2's 163 receipt with the message
+    #: below and handed over the bucket decision rather than letting clause 5
+    #: silently treat three of the robot's own paths as not-his.
+    assert len(domain) == 7, (
+        f"turns.source now admits {len(domain)} values, not 7: {domain}. PICK A "
         "BUCKET for each new one in tools/quiet_gate.py -- RYAN_SOURCES, "
         "ROBOT_SOURCES or OVERHEARD_SOURCES -- then widen this literal. "
-        "docs/tasks/163-the-unlabelled-robot-turns.md owns that decision.")
+        "A brief that widens the CHECK owns that decision, as 163 did.")
     assert GATE.TURN_SOURCES == domain, (
         f"the tool's copy of the CHECK has drifted from the schema: "
         f"{GATE.TURN_SOURCES} against {domain}. The tool quotes "
@@ -2095,7 +2101,13 @@ def test_the_turns_source_domain_is_classified_into_exactly_three_buckets():
     # copy of this tuple, so a REORDER in the schema would silently re-bucket
     # every value while the size and the membership checks all still passed --
     # this is the only assertion here that can see it.
-    assert domain == ("voice", "web", "overheard", "social"), (
+    #: TASK 163 appended three values. The ORDER matters because the tool's
+    #: buckets are POSITIONAL slices of its copy of this tuple, so the new
+    #: names go at the END and `ROBOT_SOURCES` becomes `[3:7]` -- an insert in
+    #: the middle would silently re-bucket every value after it while the size
+    #: and membership assertions above all still passed.
+    assert domain == ("voice", "web", "overheard", "social",
+                      "presence", "iv_proposal", "iv_proposal_deliver"), (
         f"the CHECK's values have been REORDERED to {domain}. "
         f"tools/quiet_gate.py slices its buckets positionally "
         f"(RYAN_SOURCES = TURN_SOURCES[0:2] and so on), so a reorder "
@@ -2103,11 +2115,16 @@ def test_the_turns_source_domain_is_classified_into_exactly_three_buckets():
         f"order before updating this pin.")
     assert buckets == {
         "Ryan's channels": ("voice", "web"),
-        "the robot's own": ("social",),
+        #: TASK 163: the robot's own turns are now FOUR paths, not one. A
+        #: presence wake, both inner-voice turns and a remark are all the
+        #: robot's and none of them is his -- so none of them may move his
+        #: quiet timer, which is what this bucket decides.
+        "the robot's own": ("social", "presence", "iv_proposal",
+                            "iv_proposal_deliver"),
         "another human who is not Ryan": ("overheard",),
     }, buckets
     # EXACTLY ONE bucket each, and the count CLOSES against the domain's size.
-    assert len(classified) == len(set(classified)) == len(domain) == 4, classified
+    assert len(classified) == len(set(classified)) == len(domain) == 7, classified
     assert sorted(classified) == sorted(domain), (classified, domain)
     # NULL IS THE FOURTH STATE THE CHECK ADMITS and is in NO bucket by design:
     # `source IS NULL OR source IN (...)`. Brief 163 owns what those rows are;

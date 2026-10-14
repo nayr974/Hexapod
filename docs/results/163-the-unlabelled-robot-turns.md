@@ -183,6 +183,64 @@ iv_proposal 2, iv_proposal_deliver 1; gx10-1, measured there). Anyone joining
 these two columns needs that one translation, and a join that looks clean
 because three quarters of it worked is the shape this repo keeps paying for.
 
+## 7a. The first receipt went RED, exactly as brief 163 said it would
+
+`gates163` (04:57:22Z, tree `2de8798e`): lint 0, **test 1 failed**, test-overlay
+0, **test-orders exit 2 with the same 1 failure in all three orders** — a
+consistent red, not an order artefact. 8,465 passed beside it.
+
+```
+FAILED tests/test_quiet_gate.py::test_the_turns_source_domain_is_classified_into_exactly_three_buckets
+AssertionError: turns.source now admits 7 values, not 4: (...). PICK A BUCKET
+for each new one in tools/quiet_gate.py -- RYAN_SOURCES, ROBOT_SOURCES or
+OVERHEARD_SOURCES -- then widen this literal.
+docs/tasks/163-the-unlabelled-robot-turns.md owns that decision.
+```
+
+**The test did precisely what its docstring says it exists to do** — *"THIS TEST
+EXISTS IN ORDER TO GO RED… which is how the next reader is HANDED the bucket
+decision instead of inheriting whatever `source IN ('voice','web')` happens to
+do with a value nobody classified"* — and it named my brief as the owner in its
+own failure message. Brief 163 step 4 predicted this red by name.
+
+**Who takes it.** The planning session had ruled the re-slice to gx10-1 and that
+the gate printing `UNCLASSIFIED` until then was the designed behaviour. That is
+true of the gate's OUTPUT and not of its TEST, which fails rather than prints —
+so with gx10-1 holding its 168 window for my done and my receipt unable to go
+green without the re-slice, the two boxes were waiting on each other. I took it:
+the brief assigns the bucket decision to this task, the failure message assigns
+it to this task, and a deadlock is not a tie to be admired. It is four lines.
+
+**What changed, and what did NOT.** `TURN_SOURCES` is the CHECK verbatim again
+and `ROBOT_SOURCES` is `TURN_SOURCES[3:7]`; all four robot paths bucket as "the
+robot's own". **Clause 5's verdict is unchanged**: those rows were `source IS
+NULL` before and are named now, and neither NULL nor any of the three names is
+in `RYAN_SOURCES`, so none of them moved his quiet timer before and none does
+now. 163 cannot regress the gate — what changes is that the census NAMES them
+instead of pooling them into the `(NULL)` line.
+
+**And the "verbatim" quote had gone stale a SECOND time.**
+`tools/quiet_gate.py:562-566` quotes the CHECK in a comment and slices all three
+buckets out of a tuple it claims matches that quote. It said three values until
+2026-10-13 (`social` arrived in 0020 and nobody swept it) and four until today
+(my own 0021 widened the tuple in the same edit and left the quote). Both times
+the tuple was right and the sentence claiming to quote the schema was wrong,
+**which is worse than no citation, because a reader checks the comment instead
+of the file**. The line numbers had moved too (55-56 → 63-65) and were re-read
+rather than adjusted by arithmetic.
+
+A comment that rots twice gets pinned, not rewritten a third time:
+`test_QUIET_GATES_VERBATIM_QUOTE_OF_THE_CHECK_IS_ACTUALLY_VERBATIM` parses the
+values AND their order out of the comment and compares both against
+`schema.sql`, so the next migration either sweeps the quote or goes red. Driven
+red on the planted fault — it reports *"says ['overheard', 'social', 'voice',
+'web'] and schema.sql says [… seven …] — sweep the comment"* — and restored
+byte-identically.
+
+**The receipt was stopped at `test-clock` through its UNIT** rather than left to
+spend twenty more minutes on a verdict already determined by two gates. The red
+is the record; `stopped.txt` beside the logs says why.
+
 ## 8. What this does not claim
 
 * **Nothing here ran on the robot.** The publishing restart is gx10-1's. The
