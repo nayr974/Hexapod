@@ -571,11 +571,11 @@ so.
 | `BRAIN_SOCIAL_INTERPRET` | scene interpretation (L4 job 2) | 3.6 |
 | `BRAIN_MIND_PRESENCE_WAKES` | perception's arrival and stranger-dwell events wake the turn system | 2.1, 10 |
 | `BRAIN_MIND_YIELD` | an ambient model call yields to his voice turn | 3.6 |
-| `BRAIN_MIND_APPRAISER_TIER`, `_PRIORITY`, `_TIMEOUT_S` | the model call of the superseded appraiser (the old S1); kept for the way back | 4.1 |
+| `BRAIN_MIND_APPRAISER_TIER`, `BRAIN_MIND_APPRAISER_PRIORITY`, `BRAIN_MIND_APPRAISER_TIMEOUT_S` | the model call of the superseded appraiser (the old S1); kept for the way back | 4.1 |
 | `BRAIN_MIND_PROPOSER_SESSION` | the hidden session the inner life's turn runs on | 4.1 |
 | `BRAIN_MIND_LOOM`, `BRAIN_MIND_REVERIE`, `BRAIN_MIND_REPLAY`, `BRAIN_MIND_PREOCCUPATION`, `BRAIN_MIND_PREOCCUPATION_RECHECK`, `BRAIN_MIND_BELIEF` | the five reflective faculties, and preoccupation's re-check pass | 4.3 |
 | `BRAIN_MIND_WRITEBACK`, `BRAIN_MIND_LOOM_WRITEBACK`, `BRAIN_MIND_REVERIE_WRITEBACK` | a VOICED realisation folds back as a moment; unvoiced ones never do | 4.3, 8 |
-| `BRAIN_MIND_PREDICT`, `_CONSUME`, `_LIKELY_NEXT`, `_OFFERS`, `_PRIORITY`, `_TIER` | the prediction faculty, whether its surprise is consumed, whether it offers agenda items, and its model call | 2.4 |
+| `BRAIN_MIND_PREDICT`, `BRAIN_MIND_PREDICT_CONSUME`, `BRAIN_MIND_PREDICT_LIKELY_NEXT`, `BRAIN_MIND_PREDICT_OFFERS`, `BRAIN_MIND_PREDICT_PRIORITY`, `BRAIN_MIND_PREDICT_TIER` | the prediction faculty, whether its surprise is consumed, whether it offers agenda items, and its model call | 2.4 |
 | `BRAIN_MIND_INTENT`, `BRAIN_MIND_INTENT_TIER` | intention extraction from what he said, and its model tier | 6.3 |
 | `BRAIN_MIND_CURIOSITY_CREATE` | a note from the mind becomes a curiosity | 6.2 |
 | `BRAIN_MIND_CURIOSITY_DECAY` | curiosity's decay tick | 6.2 |
