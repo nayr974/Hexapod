@@ -722,6 +722,63 @@ all time), and it is the price of the question *"why did `sev_call` stop for 36
 minutes"* being answerable at all. `docs/contracts/store.md` rule 2 never
 prunes `ledger`.
 
+
+### B.5 THE AFTER-CENSUS, AND B.4's PREDICTION SCORED (2026-10-14, gx10-1)
+
+B.4 is titled "The before-census" and the brief asked for the census "before and
+after the perception restart". This is the after half. Taken 2026-10-14
+11:4xZ against `file:$HOME/.local/share/hexapod/hexapod.db?mode=ro`.
+
+**THE PUBLISHING RESTART IS NOT THE CURRENT PROCESS, AND THE BOUNDS ARE
+BOTH-SIDED.** The writer landed at `2ce591d2`, 2026-10-10T03:01:49Z, and the
+first `lowmotion` row in the store's life is **2026-10-13T00:13:15.069Z** --
+1 h 32 m into the process that started 2026-10-12T22:41:13.184Z, which is
+therefore the publishing restart, three days after the commit. Perception's own
+`tick_started` rows give three processes since the commit and the counts are
+bounded on both sides by them, per the per-boot rule; a one-sided "since the
+restart" bound pooled two processes on the first attempt and read 940/88.
+
+| perception process (`tick_started` bounds) | `lowmotion` | `motion` | lowmotion share | all `sev_call` |
+|---|---|---|---|---|
+| 2026-10-12T22:41:13 -> 2026-10-13T07:55:13 | 294 | 88 | 77.0 % | 1,695 |
+| 2026-10-13T07:55:13 -> 2026-10-13T12:25:46 | **646** | **0** | **100 %** | 649 |
+| 2026-10-13T12:25:46 -> now | 1,681 | 702 | 70.5 % | 4,911 |
+
+**The before-control.** Over the seven days ending at the commit
+(2026-10-03T03:01:49Z -> 2026-10-10T03:01:49Z): `motion` 2,293 and `lowmotion`
+**ABSENT** -- no rows, so no key, which is not a zero. (B.4's 2,164 is the same
+cell over a window anchored two hours earlier; the two are different windows,
+not a discrepancy.)
+
+**THE MIDDLE PROCESS IS THE BRIEF'S PREMISE MADE VISIBLE.** For 4 h 30 m the
+low-fire decline fired **646** times and the motion decline **zero**, so
+`result_class='filtered_absent'` would have held not one row for that whole
+stretch while SEV decided 646 times not to fire. That is the shape of
+*"`sev_call` can stop for 36 minutes with no row saying why"*, four and a half
+hours long, and the fix is the only reason it is readable.
+
+**B.4's four predictions, scored.** B.4 priced this change before it shipped,
+which makes it checkable:
+
+| B.4 predicted | measured now | verdict |
+|---|---|---|
+| ceiling 3,456 rows/day (144/h, one per `lowmotion_interval_s` 25 s in a permanently empty room) | **73.8/h, 1,772/day** over 35.53 h | **51 % of the ceiling** -- right, and the gap is the room not being permanently empty |
+| 142/hour observed in an empty stretch | 73.8/h averaged over 35.5 h of a lived-in room | consistent: the empty-stretch rate is the ceiling case |
+| row size 529-533 B, mean 532.5 B (measured on the motion rows) | **532-535 B, mean 534.8 B** on the new rows | **+0.4 %**; the estimate transferred |
+| 1.76 MiB/day at the ceiling | **0.90 MiB/day** | half, by the same factor as the rate |
+
+**THE ONE PREDICTION THAT IS NOT YET TRUE, STATED AS SUCH.** B.4 wrote that this
+is *"more rows than the motion side has ever written (4,097 all time)"*. That is
+a claim about the STOCK and it is **false today**: `lowmotion` is 2,623 against
+`motion`'s 5,304 all-time, because the motion cell has been writing since long
+before this cell existed. What is true is the FLOW: `lowmotion` is 70.5-100 % of
+every decline recorded since publication. At 73.8/h the stock claim becomes true
+in about **72 hours**, and it should be re-read then rather than quoted now.
+
+**What this does NOT establish.** The rows prove the branch writes and what it
+writes; they say nothing about whether declining was the right decision at any
+of those 2,623 instants, which is `lowfire_needs_presence`'s question and not
+this one.
 ---
 
 ## C. THE FOUR UNREACHABLE SKIPS (ruled in mid-task)
