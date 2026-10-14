@@ -212,6 +212,16 @@ budgeting 1,436 is ~730 light. The figure recurred unqualified at
 `app.py:2058`, `:2059`, `:3912` and `:4012`; each now names the date and the
 registry size it was measured on rather than carrying a third literal.
 
+**AND THE ERA HAS A SECOND INSTRUMENT, INDEPENDENT OF GIT** (gx10-1,
+2026-10-14, after this section was written): the registry's size is datable
+off the LEDGER's own `tools_offered` column, with no reference to when
+`enrolment` and `rest` were committed -- **7 tools from 2026-09-06T15:58 to
+2026-09-12T05:01, 8 from 09-12T07:10 to 09-18T06:30, 9 from 09-18T15:16
+onward**. Results 12's measurement is stamped 2026-09-06, which falls inside
+the 7-tool era and inside no other. Two instruments, one conclusion, and the
+one that does not read `git log` is the one a reader can re-run against the
+store today.
+
 So the tool head is counted as part of the prefix the alignment pads -- by
 `Brain.prefix_token_counter`, whose `specs` default is `warm_tool_specs()`,
 **the FULL list** (`app.py:3100-3117`). Two consequences follow.
@@ -410,6 +420,22 @@ to take or leave:
   47 of 94, and gx10-1's means over those 47 are 12,936 cached / 6,780
   uncached against the 13,127 / 6,529 quoted here from 169's n=89. Same rows
   under different counts; the right denominator is 47.
+* **THE POPULATION IS CLEAN AGAINST THE INSTRUMENT-ARRIVING FAULT**, checked
+  by gx10-1 and refuted as a concern (it was mine: if the tool head itself
+  changed size inside the bid window, this file would be pooling eras the way
+  results 118 8.6a pooled a column's own start date). `tools_offered` has four
+  distinct values all-time -- 7, 8, 9 and 3 -- and **inside the bid window
+  (2026-10-05T22:51 onward) only 3 (96 rows) and 9 (220)**, which are exactly
+  the two sides of the fork. No 7 and no 8 row is in any figure here.
+* **THE BY-TRIGGER JOIN HAS A SECOND ROW-SELECTION PATH AND THEY AGREE TO THE
+  ROW**: the slow unindexed form reads `iv_proposal` 3/63,
+  `iv_proposal_deliver` 9/4, `presence` 9/231, `proactive` 3/94, `voice` 9/670,
+  `web` 9/1 -- identical to the indexed read, and **the six sum to 1,063,
+  exactly `turn_admitted`'s total**. So every admitted turn has a `tool_loop`
+  row, the remaining 3,318 rows are warms, probes and bench sessions, and that
+  is the population results 169's queries exclude by `session_id`. Two routes
+  to one table is weaker than two instruments, which is why the sum against an
+  independently-written total is the part that carries it.
 * ~~**the proposer has been dead for eight days**~~ **-- CAUSE FOUND, and it
   is task 173, landed in this same commit**: `mind_propose` is an armed job
   whose only hand is an `act` verdict in `tick_appraise`, and

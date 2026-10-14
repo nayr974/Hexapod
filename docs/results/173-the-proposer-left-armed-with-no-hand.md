@@ -121,3 +121,38 @@ his. What a re-arming would need, named rather than built:
   That one is still off on both boxes, so the sentence is true today; it is
   the same shape of claim and will go stale the same way, and is named here
   rather than edited in a commit about something else.
+## 7. The receipt, and the red gate that was NOT this task's
+
+**Two receipts, because the first was red for a reason that had nothing to do
+with 173.**
+
+| receipt | HEAD / TREE | window | verdict |
+|---|---|---|---|
+| `gates173` | `6fed68f3` / `94744d5a` | 2026-10-14T12:00:35Z → 12:56:31Z | **`sum-of-exits 2 over 5 gates`** — lint 0, test 0, test-overlay 0, **test-orders 2**, test-clock 0 |
+| `gates173b` | `79a5ce89` / `fed7bc05` | 2026-10-14T13:21:13Z → 14:16:53Z | **`sum-of-exits 0 over 5 gates`** — every gate 0, `dirty-lines` 0 at both ends, `nvrm-in-window 0` |
+
+`gates173`'s one anchored FAILED was
+`tests/test_voice_admission.py::test_onset_between_passes_defers_then_resumes`
+in **order 1 of 3 (seed 1620215752)**, orders 2 and 3 green — a **test-side
+wait race** in a file this task does not touch: the poll exited on
+`len(requests) >= 3` while the quantity the next assertion reads
+(`pass_state`) is published one step later. Diagnosed to its mechanism, fixed
+with a conjunction wait plus a positive control that holds the window open
+deliberately, and recorded with its denominator in
+**`docs/results/130-phase-a-arming.md`**'s new order-dependent tally (which is
+deliberately NOT the replay-gate tally in the same file: different question,
+same units).
+
+**A red gate is a red gate**: nothing published on `gates173`, the re-run rule
+covers only the replay gate's stderr-guard shape and not an order-dependent
+assertion, and the commit that landed says so. 173's own tests were green in
+both receipts.
+
+**The cross-box push hold**, for the record, because the first version of my
+own reasoning about it was wrong: gx10-1 and gx10-2 are **different machines**,
+so a receipt's `census` cannot see the other box's pytest and the two receipts
+ran concurrently without either voiding the other. The hold is about **pushes
+only**. It ran from gx10-1's announcement to its guard at 14:28:51Z, expired
+unanswered, and `79a5ce89` went to origin at 14:29:2xZ with `origin/main` still
+at the merge-base `c8653773` — so the receipted tree *was* the union tree and
+no rebase intervened between the gates and the push.

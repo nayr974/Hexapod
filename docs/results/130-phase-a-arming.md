@@ -1923,3 +1923,74 @@ the engine-free box) has to beat.
 MiB** against 82,683 before the stop, and NVRM since boot went **41 → 49** across the
 restart. Those eight are the engine's own load allocating, outside the measured
 window, and they say the headroom is tighter after a restart than before one.
+---
+
+## THE ORDER-DEPENDENT `test-orders` TALLY — a DIFFERENT family from the replay tally above, created 2026-10-14 (gx10-2)
+
+**Why this is not a row in the tally above.** Every row up there is a *box*
+condition: a replay CHILD dying, `NV_ERR_NO_MEMORY` in the kernel ring,
+`[nvimgcodec] Failed to retain CUDA primary context`, an engine resident in a
+121 GiB unified pool. The two rows below are assertion failures *inside the
+suite* — no GPU, no child process, no NVRM line, nothing to do with the
+engine — and in **both** cases the defect was in the TEST, not in the code
+under test. Pooling them with the replay flakes would be the group-by-identity
+fault this file's own § about pooled populations warns about: same units
+(`test-orders exit 2`), different question.
+
+| when | the failing test | order / seed | receipt | cause | how it was PROVED | re-run? |
+|---|---|---|---|---|---|---|
+| **2026-10-14T00:55:55Z → 01:0xZ** | `tests/rules/test_decision_off_the_loop.py::test_PRODUCTION_COLLECTS_THE_ENGINES_VERDICT_ON_THE_NEXT_TICK` (`assert 'positive' == 'negative'`) | **order 3 of 3, seed 1276277252**; orders 1 (1544396105) and 2 (1787495209) green; 8,450 collected in 302 | `~/bench-archive/167/receipt-003203Z/`, HEAD `b5f323f4`, TREE `6c957e55`, `sum-of-exits 2`, `dirty-lines-before 0` | **the FIXTURE, not the code**: 166's fake peer read the request with one `conn.recv(65536)`, and on a partial read its `except` answered the FIRST option of `WORTH` — `engaged`, which maps to `positive`, *which is also the live verdict the arm existed to distinguish from*. A lost request and a collected answer wrote the same word. Full account: **results 166 § 7** | **by mechanism, and independently on the other box**: gx10-1 hit the same test and the same assertion under a **+400-day clock shift with no load**, with the client's own `WARNING … malformed after 1 ms` naming the partial read out loud. Two boxes, two triggers, one cause; neither gate could reach the other's path | **no** — fixed (read to `Content-Length`, a 400, a `peer.unparsed` counter every dependent arm asserts 0), and the next receipt `~/bench-archive/167/receipt2-013229Z/` read `sum-of-exits 0` on the fix |
+| **2026-10-14T12:09:06Z → 12:17Z** | `tests/test_voice_admission.py::test_onset_between_passes_defers_then_resumes` | **order 1 of 3, seed 1620215752**; orders 2 (462055659) and 3 (1362527686) green; 8,582 collected in 309 | `~/bench-archive/173/gates173/`, HEAD `6fed68f3`, TREE `94744d5a`, `sum-of-exits 2`, `dirty-lines-before 0` | **the WAIT, not the code**: `self.warm = result` is assigned at the **END** of `warm_prefix` (`app.py:3526`) while the gateway appends to `requests` at the **START** of `stream_turn`, so a poll exiting on `len(requests) >= 3` reads the *deferred* call's dict (`pass_state 'growing'`) one step before the resumed call publishes `'stable'`. CLAUDE.md task 97 C.2, verbatim: a bounded wait waits on the **conjunction** of everything the assertions after it read | **by mechanism and a POSITIVE CONTROL, not by replay**: `test_the_window_between_the_third_request_and_the_published_state_EXISTS` blocks request 3 inside `stream_turn` and asserts `len(requests) == 3` **and** `pass_state == 'growing'` at the same instant, so the window is held open deliberately rather than summoned (task 112 C.9: a race you cannot summon is not a control) | **no** — fixed by `_settle(obj, *, requests, state, ticks=200)` waiting on the conjunction; landed `79a5ce89` (pre-rebase `e2687fbb`), and `~/bench-archive/173/gates173b/` read `sum-of-exits 0` with `test-orders 0` on TREE `fed7bc05` |
+
+### The denominator, and what it will and will not support
+
+**The population is every archived receipt on gx10-2 that reached a
+`test-orders` verdict**, which is readable today:
+`find ~/bench-archive -name receipt.txt` → 20 receipts, of which **12** carry a
+`test-orders N` line (the other 8 are 4-gate/union shapes or died before that
+gate; two are explicitly VOID). Of those 12: **10 green, 2 red** — the two rows
+above. At three orders each that is **2 failing orders of 36**.
+
+**And that is as far as it goes.** Three limits, stated rather than smoothed:
+
+1. **Two events, two different causes.** A pooled "order-dependence rate" would
+   be a rate of *"a test-side fault was in flight"*, not of any one defect. Both
+   defects are now fixed, so neither rate predicts the next receipt.
+2. **The archive is what I can read, not necessarily every receipt taken.**
+   Receipts kept elsewhere, or not archived in this layout, are outside it. The
+   bound is honest; the population is not provably complete.
+3. **THE FAILING SEED OF THE SECOND ROW CANNOT BE RE-DRIVEN ON THE FIXED
+   TREE.** The shuffle is keyed on what is COLLECTED, and the fix adds a test:
+   8,582 collected in 309 files on the red tree, **8,583** on the green one. So
+   `PYTEST_ORDER_SEED=1620215752` on the fixed tree is the same seed over a
+   *different order* — the asymmetry already recorded for this task's replay 2.
+   Two replays of that seed **on the pre-fix tree** at 13:0xZ were clean and
+   **byte-identical (95,327 bytes each, 0 anchored FAILED)**, which clears
+   nothing: CLAUDE.md's power line — at a 0.4 % rate, 30 solo runs see one
+   failure 11 % of the time.
+
+**So what closed each row is the MECHANISM, not the shuffle**, and in both rows
+the mechanism is deterministic and has a test that fails if it is undone. That
+is the only form of evidence available here: an order-dependent red whose cause
+is a test-side fault is not a rate to be measured, it is a defect to be named.
+
+### The instrument fault this tally exists partly to record
+
+The second row cost four instrument faults in one hour before the cause was
+read, every one mine, and the fourth is the one that matters: **`-q` passed on
+the command line DOUBLES `pyproject.toml:55`'s `addopts = "-q …"` into `-qq`,
+which suppresses pytest's summary count line.** My verdict read then demanded a
+line my own flags had removed, found it absent, and I believed the absence —
+reporting a reaped run to gx10-1 and retracting it. The other three: `nohup … &`
+stays in the terminal's cgroup; the waiter watched the `uv run` **wrapper** pid
+while the real pytest ran 40 s longer; and the waiter's only verdict read
+(`grep -E "^FAILED|^ERROR"`) **could not express its own absence**, so a LOST
+run and a GREEN run printed the same line.
+
+**THE RULE THIS EARNED, and it is new: A VERDICT READ IS DRIVEN AGAINST A RUN
+WHOSE ANSWER IS ALREADY KNOWN BEFORE IT IS USED ON A RUN WHOSE ANSWER IS NOT.**
+One `pytest` on one file under the exact flags takes ten seconds and would have
+shown the count missing before sixteen minutes of suite logs were read through
+it. It is the same family as every other blind instrument in this file, and it
+is routed to the planning session as a CLAUDE.md candidate rather than written
+there by a worker.
