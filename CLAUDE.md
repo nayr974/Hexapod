@@ -17,6 +17,10 @@ other worker's box; a brief names the box it is for.
    expectations to verify, not facts about this box.
 3. `docs/tasks/`: the brief for the task at hand. Do the task in the brief,
    not the one you infer from the plan.
+3a. `docs/architecture/personality.md` before any brief that touches the mind,
+   the social layer, perception's outputs, the body's expression or the
+   console: the architecture of record for the robot's behaviour, intention
+   in the present tense with the audit of what runs in its section 14.
 4. `docs/rules/turn-latency-invariants.md` before any investigation of
    the robot's turn latency or the engine's memory, and before any model
    or engine migration: every fault found so far, its symptom in the
@@ -3145,6 +3149,25 @@ other worker's box; a brief names the box it is for.
   (`appraise.py:217-219`'s own docstring: the heartbeat masks a frozen status);
   a published status carries its stamp or its age beside it, and a reader of a
   status row asks when it was last WRITTEN before it names the status as live.
+- `docs/architecture/personality.md` IS THE ARCHITECTURE OF RECORD FOR THE ROBOT'S
+  BEHAVIOUR (Ryan, 2026-10-14: "a coherent and maintained architecture VISION for
+  the robot's behavior ... not just document what's built, but the overall
+  intention of what will be built in the future, how they interact, and why"),
+  written because the inner voice was retired as a SIDE EFFECT of the social-moment
+  switch (2026-10-12) and nobody saw what was lost until he asked (173 recorded the
+  orphaned job and not the loss): a project whose only documents are a port spec,
+  rules extractions, results and a handoff cannot tell 'ported' from 'doing its
+  job', and a brief there is always a defect or a measurement and never 'the system
+  this serves'. Sections 1-13 are the intention in the present tense; section 14 is
+  the audit (LIVE, BUILT-OFF, NOT BUILT, READ OWED per system, dated). So: a brief
+  that touches the mind, the social layer, perception's outputs, the body's
+  expression or the console NAMES the section it serves; a landing that changes how
+  a system works or what it is for updates the section AND moves the audit row in
+  the same push (the argv-sweep rule pointed at the vision); a measurement that
+  contradicts an audit row corrects it with the date; and a faculty is never
+  superseded, deregistered or dropped without its row saying so first. The
+  planning session owns the prose; a worker moves audit rows and routes prose
+  changes to it, as with this file.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
