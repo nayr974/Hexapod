@@ -1018,8 +1018,19 @@ def test_A_CLEAN_CENSUS_LETS_THE_RECEIPT_REACH_ITS_VERDICT(tmp_path):
     was read at all). `foreign=0 matched=0 ps-lines=0` would be a broken instrument and
     reads differently from a quiet box -- the discrimination the NVRM block above exists
     to provide, in the census.
+
+    **ITS CENSUS IS NO LONGER EMPTY AT EVERY CALL, AND THAT IS TASK 162 ITEM 2.** This
+    arm used to plant `CENSUS_CLEAN`, which answers nothing to anybody, and it passed --
+    which is precisely the hole: a receipt whose matcher is totally broken reads exactly
+    like this one. The planted census now answers the MID-GATE reading with this
+    receipt's own pytest (the harness's pid, which really is alive and really is in the
+    same cgroup) and the bracket readings with nothing, so the three bracket denominators
+    below are unchanged and the receipt reaches its verdict only because the control
+    fired. `CENSUS_CLEAN` is still driven -- by
+    `test_THE_MID_GATE_CENSUS_VOIDS_WHEN_OUR_OWN_PYTEST_IS_NEVER_SEEN`, where it now
+    exits 97.
     """
-    planted = _plant_census_repo(tmp_path, CENSUS_CLEAN)
+    planted = _plant_census_repo(tmp_path, census_own_during(os.getpid()))
     env = {**_stub_make(tmp_path), "CENSUS_CALLS": str(tmp_path / "calls-green")}
     out = tmp_path / "green"
     got = subprocess.run(["bash", str(planted), str(out)], capture_output=True,
@@ -1035,10 +1046,20 @@ def test_A_CLEAN_CENSUS_LETS_THE_RECEIPT_REACH_ITS_VERDICT(tmp_path):
     assert "sum-of-exits 0" in text
     assert "RECEIPT end " in text
     assert "VOID" not in text, text
+    #: AND THE RECEIPT REACHED THAT VERDICT THROUGH THE MID-GATE CONTROL, not past it.
+    assert re.search(r"^census during test: foreign=0 matched=1 own-cgroup=1 "
+                     r"ps-lines=\d+ unreadable=0$", text, re.M), text
+    assert "MIDGATE PASS test: own-cgroup=1 on attempt 1" in text, text
     #: And `ps-lines` is a real reading, not a constant: the process table is non-empty
     #: on any box that is running this test.
     rows = [ln for ln in text.splitlines() if ln.startswith("census before")]
-    assert all(int(ln.rsplit("ps-lines=", 1)[1]) > 0 for ln in rows), rows
+    #: FIELD-WISE, not `rsplit`: the reading line gained `unreadable=N` after
+    #: `ps-lines=N` (task 162 item 2) and an int() over the tail of the line would have
+    #: died on the bucket rather than reading the denominator it was written for.
+    assert all(int(ln.split("ps-lines=", 1)[1].split()[0]) > 0 for ln in rows), rows
+    #: AND THE NEW BUCKET IS PRINTED AT ZERO, on every reading: "no churn" and "the
+    #: bucket is not wired" must not be the same blank.
+    assert all("unreadable=" in ln for ln in rows), rows
 
 
 def test_A_NON_ZERO_CENSUS_IS_A_VOID_EXIT_97_AND_NO_GATE_RUNS_AFTER_IT(tmp_path):
@@ -1230,3 +1251,399 @@ def test_THE_CENSUS_CALL_SITS_INSIDE_THE_GATE_LOOP():
     for m, a in zip(gate_makes, post, strict=True):
         assert m < a, (
             f"an end-of-gate census at line {a} does not follow its gate at {m}")
+
+
+# ============ TASK 162 ITEM 2: THE MID-GATE CENSUS, THE ONLY POSITIVE CONTROL THERE IS
+#
+# **THE FAULT.** `census foreign=0` at ten boundaries was quoted as part of a receipt's
+# green. It is not evidence. Both bracket calls fire strictly BETWEEN gates, so this
+# receipt's own pytest is never alive at a census instant: `matched=0` and
+# `own-cgroup=0` are STRUCTURALLY forced and `foreign = matched - own` is then forced to
+# 0. A clean box and a totally broken matcher print the same ten lines -- and the
+# matcher HAS been broken in exactly this invisible way: `tools/box_census.sh:35-44`
+# records `python -m pytest` (the marker at argv[2]) as having been missed by every
+# census on this box, found by a receipt going wrong and never by the census.
+#
+# **WHAT THESE ARMS ASSERT, AND THE ONE THING THEY CANNOT.** `own-cgroup >= 1` mid-gate
+# is the assertion; `matched`, `foreign` and `unreadable` are readings beside it.
+# `matched >= 1` is deliberately NOT asserted: it is satisfiable by another session's
+# pytest while ours stays invisible, which is this same fault one level in.
+#
+# The VOID arm plants a census that answers nothing, and it has to: **in this harness
+# the outer pytest driving these tests is ITSELF an own-cgroup candidate** (same cgroup,
+# really alive, `python -m pytest` at the matcher's own blind-spot shape), so an arm
+# that merely omits a spawn CANNOT read `own-cgroup=0` while the real matcher is
+# running. Stated plainly rather than engineered around -- and the matcher's live `ps`
+# path gets its own driven arm below, where a real forged-argv process IS load-bearing.
+
+PY_EXE = __import__("sys").executable
+
+
+def census_own_during(own_pid: int, *, during_extra: tuple[str, ...] = (),
+                      once_extra: str = "") -> str:
+    """A planted census: this receipt's own pytest at the MID-GATE reading, nothing at
+    the brackets.
+
+    `CENSUS_WHEN` is exported by `four_gates.sh`'s census around the tool call. The real
+    `tools/box_census.sh` reads argv and `/proc` and NOTHING from its environment (
+    asserted in `test_THE_REAL_MATCHER_READS_NOTHING_FROM_ITS_ENVIRONMENT`), so this
+    cannot change what the tracked matcher does; it is what lets a stub answer the
+    mid-gate reading differently from the bracket ones, which is what makes the churn
+    and foreign-confirmation arms deterministic rather than races against the sampler.
+
+    The forged argv is the `-m pytest` form on purpose: argv[2] is where the matcher was
+    blind, so even a planted line names the shape that mattered.
+    """
+    lines = ["#!/usr/bin/env bash", 'if [ "${CENSUS_WHEN:-}" = during ]; then',
+             f'  echo " {own_pid} 1 999 /usr/bin/python3 -m pytest tests/x.py"']
+    for extra in during_extra:
+        lines.append(f'  echo "{extra}"')
+    if once_extra:
+        #: ONCE, EVER: the first mid-gate reading only, so the second (confirming)
+        #: reading does not see it. A call COUNTER would race the sampler.
+        lines += ['  if [ ! -f "$CENSUS_ONCE" ]; then',
+                  '    : > "$CENSUS_ONCE"',
+                  f'    echo "{once_extra}"',
+                  "  fi"]
+    lines += ["fi", "exit 0"]
+    return NL.join(lines) + NL
+
+
+def _reaped_pid() -> int:
+    """A pid that really existed and is really gone -- the UNREADABLE-cgroup population.
+
+    `/bin/true` and not a pytest-shaped process: nothing here needs to be matched by
+    anything, and a real `python -m pytest` is what every other census on this box is
+    hunting."""
+    proc = subprocess.Popen(["/bin/true"])
+    assert proc.wait(timeout=10) == 0
+    for _ in range(50):
+        if not pathlib.Path(f"/proc/{proc.pid}").exists():
+            return proc.pid
+        time.sleep(0.05)
+    raise AssertionError(f"pid {proc.pid} is still present; this arm has no subject")
+
+
+def _kill_by_pid(pid: int) -> None:
+    """BY PID, never by pattern, with a ceiling and a hard kill behind it."""
+    import signal
+
+    try:
+        os.kill(pid, signal.SIGTERM)
+    except ProcessLookupError:
+        return
+    for _ in range(50):
+        if not pathlib.Path(f"/proc/{pid}").exists():
+            return
+        time.sleep(0.1)
+    try:
+        os.kill(pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+
+
+def _forged_pytest_dir(tmp_path):
+    """A `pytest` package whose `__main__` only sleeps, on PYTHONPATH.
+
+    **WHY FORGED AND NOT A REAL SUITE.** The matcher reads `/proc/<pid>/cmdline`, so
+    what it sees is `python -m pytest <n>` either way -- the exact form
+    `box_census.sh:35-44` records as the blind spot -- while this one collects nothing,
+    writes no cache into the tree and dies on its own after a bounded sleep. The stamp
+    file is the denominator: if the real pytest had resolved instead of this module, the
+    stamp would be absent and every arm using it fails loudly rather than quietly
+    measuring a different process.
+    """
+    d = tmp_path / "forged"
+    (d / "pytest").mkdir(parents=True, exist_ok=True)
+    (d / "pytest" / "__init__.py").write_text("")
+    (d / "pytest" / "__main__.py").write_text(NL.join([
+        "import os, sys, time",
+        "open(os.environ['FORGED_STAMP'], 'w').write(str(os.getpid()))",
+        "time.sleep(float(sys.argv[1]))",
+    ]) + NL)
+    return d
+
+
+def test_THE_LIVE_ps_PATH_MATCHES_A_REAL_python_m_pytest_AND_NOT_ITS_OWN_PIPELINE(
+        tmp_path):
+    """**THE MATCHER'S LIVE PATH, DRIVEN -- `tests/test_box_census.py` cannot reach it.**
+
+    That file feeds `--stdin`, which exercises the awk and never line `:157`
+    (`ps -eo pid=,ppid=,etimes=,args= | _match`). So the two things asserted here have
+    never been driven on this box: that a real process of the blind-spot shape
+    (`python -m pytest` with the marker at argv[2]) is found through the live `ps`, and
+    that the census does NOT match its own pipeline -- the `pgrep`-matches-itself
+    negative control, which is the fault the whole-line grep was replaced for.
+
+    The process is forged argv over a sleeping stub module, killed BY PID, with a
+    bounded sleep behind the kill so a failed arm cannot leave it on the box.
+    """
+    forged = _forged_pytest_dir(tmp_path)
+    stamp = tmp_path / "stamp"
+    proc = subprocess.Popen(
+        [PY_EXE, "-m", "pytest", "30"], cwd=tmp_path,
+        env={**os.environ, "PYTHONPATH": str(forged), "FORGED_STAMP": str(stamp)},
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        for _ in range(100):
+            if stamp.exists():
+                break
+            time.sleep(0.1)
+        assert stamp.exists(), "the forged pytest module never ran; this arm has no subject"
+        assert stamp.read_text().strip() == str(proc.pid), (stamp.read_text(), proc.pid)
+        census = subprocess.run(["bash", str(REPO / "tools" / "box_census.sh")],
+                                capture_output=True, text=True)
+        assert census.returncode == 0, census.stderr
+        rows = [ln for ln in census.stdout.splitlines() if ln.strip()]
+        mine = [ln for ln in rows if ln.split()[0] == str(proc.pid)]
+        assert len(mine) == 1, (
+            "the live `ps` path did not match a real `python -m pytest`, which is the "
+            f"form the matcher was once blind to: pid {proc.pid} not in {rows}")
+        assert " -m pytest " in mine[0], mine[0]
+        #: THE NEGATIVE CONTROL ON THE SAME READING: its own `ps`, its own `awk`, its
+        #: own script. A census that counts itself is an instrument with no zero.
+        for ln in rows:
+            assert "box_census.sh" not in ln, ln
+            assert not re.search(r"\bps -eo\b|\bawk\b", ln), ln
+    finally:
+        _kill_by_pid(proc.pid)
+        proc.wait(timeout=10)
+
+
+def test_THE_MID_GATE_CENSUS_VOIDS_WHEN_OUR_OWN_PYTEST_IS_NEVER_SEEN(tmp_path):
+    """**THE ARM THAT IS RED ON THE PRE-FIX SCRIPT, and the whole of item 2.**
+
+    A census that reports no candidate at any instant is a census that cannot see this
+    receipt's own pytest -- a blind matcher -- and on the pre-fix script the receipt ran
+    to `sum-of-exits 0` and read as green anyway, with ten structurally-forced zeros on
+    its face. Now it is a VOID: exit 97, no verdict line, and the reason named.
+
+    97 AND NOT 1: a void says the MEASUREMENT is worthless, not that the tree failed.
+    """
+    planted = _plant_census_repo(tmp_path, CENSUS_CLEAN)
+    env = {**_stub_make(tmp_path), "CENSUS_CALLS": str(tmp_path / "calls-void"),
+           "MIDGATE_SLEEP": "0", "MIDGATE_TRIES": "2"}
+    out = tmp_path / "midvoid"
+    got = subprocess.run(["bash", str(planted), str(out)], capture_output=True,
+                         text=True, cwd=tmp_path, env=env)
+    assert got.returncode == 97, (
+        f"a receipt whose own pytest was never seen mid-gate exited "
+        f"{got.returncode}, not 97{NL}{got.stdout}{got.stderr}")
+    text = (out / "receipt.txt").read_text()
+    assert "VOID: the mid-gate census NEVER SAW THIS RECEIPT'S OWN PYTEST" in text, text
+    assert re.search(r"^census during test: foreign=0 matched=0 own-cgroup=0 "
+                     r"ps-lines=\d+ unreadable=0$", text, re.M), text
+    assert "MIDGATE PASS" not in text, text
+    assert "RECEIPT end " not in text, "the receipt reached its verdict after a VOID"
+    assert "sum-of-exits" not in text, text
+    #: THE GATES BEFORE IT RAN AND ARE ON THE FACE; nothing after it did.
+    assert text.count("GATE ") == 2, text
+    assert "GATE lint exit 0" in text and "GATE test exit 0" in text, text
+    #: AND THE VOID IS THE SAMPLER'S OWN EXIT, not the presence of a line.
+    assert "exit 97 (mid-gate census during test, sampler exit 1" in text, text
+
+
+def test_THE_MID_GATE_CENSUS_PASSES_WITH_A_REAL_PYTEST_ALIVE_DURING_THE_GATE(tmp_path):
+    """The receipt-level positive arm: a gate that really has a pytest-shaped process of
+    its own alive while the sampler reads, driven through the REAL tracked matcher.
+
+    The stub `make` spawns the forged `python -m pytest` and then BLOCKS until the
+    sampler has written its verdict, so the gate and the control really overlap instead
+    of the gate being over before the first reading (`make test` runs for minutes on the
+    real box; a stub that returns in 2 ms is the thing a test has to repair).
+
+    **WHAT THIS ARM DOES NOT PROVE**, said out loud: `own-cgroup >= 1` here is also
+    satisfied by the outer pytest running this very file, which is in the same cgroup.
+    The spawned process is the realistic shape and the stamp proves it ran, but the
+    matcher's ability to FIND that shape is proved by
+    `test_THE_LIVE_ps_PATH_MATCHES_A_REAL_python_m_pytest_AND_NOT_ITS_OWN_PIPELINE`,
+    which has no second candidate to hide behind.
+    """
+    forged = _forged_pytest_dir(tmp_path)
+    stamp = tmp_path / "stamp"
+    pidfile = tmp_path / "forged.pid"
+    out = tmp_path / "midpass"
+    stub = tmp_path / "bin"
+    stub.mkdir(exist_ok=True)
+    (stub / "make").write_text(NL.join([
+        "#!/usr/bin/env bash",
+        "echo '1 passed in 0.01s'",
+        'if [ "$1" = "test" ]; then',
+        f'  PYTHONPATH="{forged}" FORGED_STAMP="{stamp}" "{PY_EXE}" -m pytest 30 &',
+        f'  echo $! > "{pidfile}"',
+        #: A CEILING, so a gate cannot hang on a control that never fires.
+        f'  for _ in $(seq 1 100); do [ -s "{out}/midgate-census.txt" ] && break; '
+        "sleep 0.1; done",
+        "fi",
+        "exit 0",
+    ]) + NL)
+    (stub / "make").chmod(0o755)
+    env = {**os.environ, "PATH": f"{stub}:{os.environ['PATH']}"}
+    try:
+        got = subprocess.run(["bash", str(SCRIPT), str(out)], capture_output=True,
+                             text=True, cwd=tmp_path, env=env)
+        assert got.returncode == 0, got.stdout + got.stderr
+        text = (out / "receipt.txt").read_text()
+        assert stamp.exists(), "the forged pytest never ran, so no such process existed"
+        assert int(pidfile.read_text().strip()) == int(stamp.read_text().strip()), (
+            "the pid the gate spawned is not the process that ran the forged module")
+        during = [ln for ln in text.splitlines() if ln.startswith("census during test:")]
+        assert len(during) == 1, during
+        own = int(during[0].split("own-cgroup=", 1)[1].split()[0])
+        assert own >= 1, during[0]
+        assert "MIDGATE PASS test: own-cgroup=" in text, text
+        rows = [ln for ln in text.splitlines() if "MIDGATE-OWN" in ln]
+        assert rows, text
+        #: EVERY ROW IS PYTEST-SHAPED: the control must not be satisfied by whatever
+        #: else happened to be in our cgroup.
+        for ln in rows:
+            assert "pytest" in ln, ln
+        assert "VOID" not in text, text
+        assert "sum-of-exits 0" in text, text
+    finally:
+        if pidfile.exists():
+            _kill_by_pid(int(pidfile.read_text().strip()))
+
+
+def test_AN_UNREADABLE_CGROUP_MID_GATE_IS_ITS_OWN_BUCKET_AND_DOES_NOT_VOID(tmp_path):
+    """**THE FLAKE THAT WOULD HAVE TRAINED US TO RE-RUN RECEIPTS.**
+
+    At `:279` an empty cgroup read falls through to `foreign`, which is right for a
+    bracket that only records and wrong for a mid-gate census that VOIDS: a candidate
+    that exits between the tool listing it and the `tr` reading its cgroup is not a
+    competing tree, and mid-gate -- inside a running pytest -- that churn is the normal
+    condition (measured on this box: 2 candidates at one instant, 0 across five runs
+    seconds later). The empty read IS the discriminator, so it gets its own bucket,
+    printed on every reading, and never voids.
+
+    No age filter is used: `etimes` is AGE, not lifetime, so a floor on it would discard
+    a competing tree during its first seconds, which is the overlap that matters most.
+    """
+    gone = _reaped_pid()
+    planted = _plant_census_repo(tmp_path, census_own_during(
+        os.getpid(), during_extra=(f" {gone} 1 1 /usr/bin/python3 -m pytest gone.py",)))
+    env = {**_stub_make(tmp_path), "CENSUS_CALLS": str(tmp_path / "calls-churn"),
+           "MIDGATE_SLEEP": "0"}
+    out = tmp_path / "churn"
+    got = subprocess.run(["bash", str(planted), str(out)], capture_output=True,
+                         text=True, cwd=tmp_path, env=env)
+    text = (out / "receipt.txt").read_text()
+    assert got.returncode == 0, (
+        f"a pid that had already exited voided the receipt: {got.returncode}{NL}{text}")
+    assert re.search(r"^census during test: foreign=1 matched=2 own-cgroup=1 "
+                     r"ps-lines=\d+ unreadable=1$", text, re.M), text
+    assert "MIDGATE PASS test: own-cgroup=1" in text, text
+    assert "VOID" not in text, text
+    assert "sum-of-exits 0" in text, text
+
+
+def test_A_FOREIGN_TREE_ALIVE_DURING_A_GATE_VOIDS_AT_97(tmp_path):
+    """The hazard the brackets explicitly cannot see: `:296-302` names its own residue --
+    "a tree that appears AND finishes inside a gate's run is seen by neither bracket".
+    This is the first instrument that can, so it enforces. The 2026-10-02 crossing was
+    exactly this: an agent's short `tests/rules/` runs overlapping a receipt's child.
+
+    The planted foreign candidate is pid 1 -- really alive, really in a different and
+    READABLE cgroup (`0::/init.scope`), so the own/foreign decision is taken on a live
+    `/proc` read, and it is reported at both readings so the confirmation holds.
+    """
+    planted = _plant_census_repo(tmp_path, census_own_during(
+        os.getpid(), during_extra=(" 1 0 999999 /usr/bin/pytest tests/x.py -q NOTPRINTED",)))
+    env = {**_stub_make(tmp_path), "CENSUS_CALLS": str(tmp_path / "calls-foreign"),
+           "MIDGATE_SLEEP": "0", "MIDGATE_CONFIRM_SLEEP": "0"}
+    out = tmp_path / "foreign"
+    got = subprocess.run(["bash", str(planted), str(out)], capture_output=True,
+                         text=True, cwd=tmp_path, env=env)
+    text = (out / "receipt.txt").read_text()
+    assert got.returncode == 97, (f"exit {got.returncode}{NL}{text}")
+    assert "VOID: a FOREIGN pytest tree was alive DURING test, confirmed in two readings" in text, text
+    assert "|0::/init.scope" in text, text
+    assert "CENSUS-PROC pid=1 " in text, text
+    assert "argv[0..2]=/usr/bin/pytest tests/x.py -q" in text, text
+    assert "NOTPRINTED" not in text, "argv beyond [0..2] reached a published record"
+    assert "RECEIPT end " not in text, text
+    assert "exit 97 (mid-gate census during test, sampler exit 2" in text, text
+
+
+def test_A_FOREIGN_CANDIDATE_IN_ONE_READING_ONLY_IS_NOT_A_VOID(tmp_path):
+    """**THE VOID IS A TWO-READING FACT, matched on pid AND cgroup string.**
+
+    pids are reused -- a receipt runs 48 minutes with pytest forking throughout -- so a
+    single sample cannot tell a competing tree from a pid recycled between the tool's
+    listing and the cgroup read. Here the foreign candidate is reported at the FIRST
+    mid-gate reading only: the receipt records it, says it was not confirmed, and runs
+    to its verdict. Residue, stated: a foreign tree alive for under one second is missed.
+    """
+    planted = _plant_census_repo(tmp_path, census_own_during(
+        os.getpid(), once_extra=" 1 0 999999 /usr/bin/pytest tests/x.py -q"))
+    env = {**_stub_make(tmp_path), "CENSUS_CALLS": str(tmp_path / "calls-once"),
+           "CENSUS_ONCE": str(tmp_path / "foreign-once"),
+           "MIDGATE_SLEEP": "0", "MIDGATE_CONFIRM_SLEEP": "0"}
+    out = tmp_path / "once"
+    got = subprocess.run(["bash", str(planted), str(out)], capture_output=True,
+                         text=True, cwd=tmp_path, env=env)
+    text = (out / "receipt.txt").read_text()
+    assert got.returncode == 0, (f"exit {got.returncode}{NL}{text}")
+    assert "NOT confirmed in the second" in text, text
+    assert "VOID" not in text, text
+    assert "MIDGATE PASS test: own-cgroup=1" in text, text
+    assert "sum-of-exits 0" in text, text
+
+
+def test_THE_MID_GATE_SAMPLER_BRACKETS_THE_GATE_AND_CANNOT_BE_SWITCHED_OFF():
+    """**ASSERTED ON THE SOURCE, because every arm above could pass on a script that
+    sampled the wrong gate or let an environment variable turn the control off.**
+
+    The gate list, the `make "$g"` line and the `done` are pinned by
+    `test_THE_CENSUS_CALL_SITS_INSIDE_THE_GATE_LOOP`; this pins the sampler against the
+    same landmarks and pins the two things an arm cannot see: that the sampled gate is a
+    LITERAL (not `${MIDGATE_GATE:-test}`, which would be a documented way to run a
+    receipt with no control -- the hole `box_census.sh` sat in for ten days), and that
+    the assertion is on `own-cgroup` and never on `matched`.
+    """
+    rows = _executable_numbered(SCRIPT.read_text())
+    for_n = [n for n, ln in rows if re.match(r"\s*for g in ", ln)][0]
+    make_n = [n for n, ln in rows if re.match(r'\s*make "\$g" ', ln)][0]
+    indent = re.match(r"(\s*)for g in ", [ln for n, ln in rows if n == for_n][0]).group(1)
+    done_n = [n for n, ln in rows if ln.rstrip() == f"{indent}done" and n > make_n][0]
+
+    start = [n for n, ln in rows if re.match(r'\s*midgate_start "\$g"\s*$', ln)]
+    assert len(start) == 1, ("the mid-gate sampler is missing or duplicated -- the "
+                             f"positive control is implemented by nothing: {start}")
+    assert for_n < start[0] < make_n, (
+        f"the sampler does not start between the loop head and the gate: {start} "
+        f"for={for_n} make={make_n}")
+    fin = [n for n, ln in rows if re.match(r'\s*midgate_finish "\$g" \|\| exit 97\s*$', ln)]
+    assert len(fin) == 1, (
+        f"the sampler's verdict is not collected, or does not VOID on the spot: {fin}")
+    assert make_n < fin[0] < done_n, (make_n, fin, done_n)
+
+    #: THE SAMPLED GATE IS A LITERAL, and it is one of the gates the loop runs.
+    gate_lines = [ln for n, ln in rows if re.match(r"\s*MIDGATE_GATE=", ln)]
+    assert len(gate_lines) == 1, gate_lines
+    assert re.match(r"MIDGATE_GATE=[a-z][a-z-]*$", gate_lines[0]), (
+        "the sampled gate is parameterised by the environment, which is a way to run a "
+        f"receipt with the control switched off: {gate_lines[0]}")
+    sampled = gate_lines[0].split("=", 1)[1]
+    assert f" {sampled}" in [ln for n, ln in rows if n == for_n][0], (sampled, gate_lines)
+
+    #: THE ASSERTION IS `own-cgroup`, NEVER `matched`: a count over the whole box is
+    #: satisfiable by the wrong population.
+    asserts = [ln for n, ln in rows if "CENSUS_OWN" in ln and "-ge 1" in ln]
+    assert len(asserts) == 1, asserts
+    assert not [ln for n, ln in rows if "CENSUS_MATCHED" in ln and "-ge" in ln], (
+        "`matched` is being asserted as well, which hides the point: it counts every "
+        "pytest-shaped process on the BOX, so another session's tree satisfies it")
+
+
+def test_THE_REAL_MATCHER_READS_NOTHING_FROM_ITS_ENVIRONMENT():
+    """`CENSUS_WHEN` is exported around the tool call so a planted stub can answer the
+    mid-gate reading differently from the brackets. That is only safe while the TRACKED
+    matcher ignores its environment entirely -- otherwise the test handle would be a
+    behaviour switch inside the instrument. Asserted over the source, with its own
+    denominator: the file must be non-trivial, or an empty read passes this."""
+    text = (REPO / "tools" / "box_census.sh").read_text()
+    assert len(text.splitlines()) > 100, "box_census.sh did not read as expected"
+    assert "CENSUS_WHEN" not in text
+    for env_read in ("$CENSUS", "getenv", "${CENSUS"):
+        assert env_read not in text, env_read

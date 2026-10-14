@@ -262,8 +262,8 @@ nvrm_self_test() {
 census() {
   local when="$1" gate="$2" tool="$REPO/tools/box_census.sh"
   local mine cg pid ppid etimes a0 a1 a2 rest pslines
-  local matched=0 own=0 foreign=0
-  local -a bad=()
+  local matched=0 own=0 foreign=0 unreadable=0 foreign_live=0
+  local -a bad=() ownrows=() pairs=()
   if [ ! -x "$tool" ]; then
     echo "VOID: the tracked census is not executable at $tool (census $when $gate)"
     return 1
@@ -276,14 +276,57 @@ census() {
     [ -n "${pid:-}" ] || continue
     matched=$((matched + 1))
     cg=$(tr '\n' ' ' < "/proc/$pid/cgroup" 2>/dev/null)
-    if [ -n "$cg" ] && [ "$cg" = "$mine" ]; then own=$((own + 1)); continue; fi
+    if [ -n "$cg" ] && [ "$cg" = "$mine" ]; then
+      own=$((own + 1))
+      #: THE OWN ROWS ARE KEPT, and only the mid-gate census prints them: they are this
+      #: receipt's own processes and they are the POSITIVE CONTROL's evidence -- the
+      #: three tokens say WHICH form the matcher found, so `own-cgroup=2` can be read
+      #: against the shape it counted instead of being a number to trust.
+      ownrows+=("  MIDGATE-OWN pid=$pid ppid=$ppid etimes=$etimes argv[0..2]=$a0 $a1 $a2")
+      continue
+    fi
     foreign=$((foreign + 1))
+    #: **AN EMPTY CGROUP READ IS ITS OWN BUCKET, AND IT IS THE DISCRIMINATOR** (task 162
+    #: item 2). A candidate that EXITS between the census tool listing it and the `tr`
+    #: above reads back empty -- not as a competing tree. Between gates that is rare and
+    #: `foreign` absorbing it is harmless, which is why the brackets below are unchanged;
+    #: DURING a gate, inside a running pytest, process churn is the normal condition, so
+    #: the mid-gate census must not void on it. Counted here, printed on every reading,
+    #: and never voiding on its own. `foreign_live` is the READABLE non-matching half --
+    #: a process that is there, attributable, and not ours.
+    if [ -z "$cg" ]; then
+      unreadable=$((unreadable + 1))
+    else
+      foreign_live=$((foreign_live + 1))
+      #: pid AND the cgroup string, because the mid-gate void is confirmed across two
+      #: readings and a pid alone can be reused between them.
+      pairs+=("$pid|$cg")
+    fi
     #: argv[0..2] AND NO MORE. The census's lines carry the whole command line and a
     #: receipt is a published record; three tokens name the shape without copying
     #: anyone's paths or arguments into it (brief 161's bound).
     bad+=("  CENSUS-PROC pid=$pid ppid=$ppid etimes=$etimes cgroup=${cg:-UNREADABLE} argv[0..2]=$a0 $a1 $a2")
-  done < <("$tool")
-  echo "census $when $gate: foreign=$foreign matched=$matched own-cgroup=$own ps-lines=$pslines"
+    #: **`CENSUS_WHEN` IS FOR A TEST STUB AND CHANGES NOTHING ABOUT THE REAL MATCHER.**
+    #: `tools/box_census.sh` reads argv and `/proc` and NOTHING FROM ITS ENVIRONMENT
+    #: (asserted over its source in `tests/test_four_gates.py`), so this cannot alter
+    #: what the tracked census finds. It exists so a planted stub can answer the
+    #: mid-gate reading differently from the bracket readings, which is what makes the
+    #: churn and foreign-confirmation arms deterministic instead of races against the
+    #: sampler. It is NOT a knob: no path through this file consults it.
+  done < <(CENSUS_WHEN="$when" "$tool")
+  echo "census $when $gate: foreign=$foreign matched=$matched own-cgroup=$own ps-lines=$pslines unreadable=$unreadable"
+  #: PUBLISHED TO THE CALLER, because the mid-gate sampler's verdict is an ASSERTION on
+  #: these counts and not a reading of this function's exit status. `unreadable` is
+  #: printed even at zero: otherwise "no churn" and "the bucket is not wired" are the
+  #: same blank, which is the fault family this whole item is about.
+  CENSUS_MATCHED=$matched; CENSUS_OWN=$own; CENSUS_FOREIGN=$foreign
+  CENSUS_UNREADABLE=$unreadable; CENSUS_FOREIGN_LIVE=$foreign_live
+  CENSUS_FOREIGN_PAIRS=("${pairs[@]}"); CENSUS_FOREIGN_ROWS=("${bad[@]}")
+  CENSUS_OWN_ROWS=("${ownrows[@]}")
+  #: THE MID-GATE READING HAS NO VERDICT OF ITS OWN HERE: one sample cannot distinguish
+  #: a competing tree from a pid reused between two reads, so `midgate_sample` decides
+  #: over two readings. This function's job at `during` is the counts.
+  [ "$when" = during ] && return 0
   [ "$foreign" -eq 0 ] && return 0
   if [ "$when" = before ]; then
     echo "VOID: census found $foreign other pytest trees before $gate"
@@ -300,6 +343,136 @@ census() {
   printf '%s\n' "${bad[@]}"
   echo "  (recorded, NOT a void: the pre-gate census of the next gate is the one that enforces)"
   return 0
+}
+
+#: ===================== THE MID-GATE CENSUS: THE POSITIVE CONTROL (task 162 item 2)
+#:
+#: **WHY THE TEN BRACKET READINGS WERE NOT EVIDENCE.** `census before "$g"` and `census
+#: after "$g"` both fire strictly BETWEEN gates, so THIS RECEIPT'S OWN pytest is never
+#: alive at a census instant: `matched=0` and `own-cgroup=0` are structurally forced,
+#: and `foreign = matched - own` is then arithmetically forced to 0. A clean box and a
+#: TOTALLY BROKEN MATCHER print the same ten lines. `foreign=0 at ten boundaries` was
+#: quoted as part of a receipt's green on 2026-10-13 and is not a reading of anything --
+#: the same fault CLAUDE.md records from the other side ("a denominator that is
+#: STRUCTURALLY zero reads like a quiet box"), and it has already failed silently once:
+#: `tools/box_census.sh:35-44` records that `python -m pytest` was invisible to this
+#: matcher, found by a receipt going wrong and never by the census.
+#:
+#: SO ONE CENSUS IS TAKEN WHILE A GATE IS RUNNING, and it ASSERTS rather than prints.
+#: That instant is the ONLY one at which the instrument can be shown to work, because it
+#: is the only one at which our own pytest exists.
+#:
+#: **THE ASSERTION IS `own-cgroup >= 1`, NOT `matched >= 1`.** `matched` counts every
+#: pytest-shaped process on the BOX, so it is satisfiable by another session's tree
+#: while OUR pytest stays invisible -- a denominator satisfied by the wrong population,
+#: which is this very fault one level in. `own` is a subset of `matched`, so `own >= 1`
+#: implies it; `matched`, `foreign` and `unreadable` are printed as READINGS beside it
+#: and are never second assertions.
+#:
+#: **A READABLE NON-MATCHING CGROUP VOIDS; AN EMPTY READ DOES NOT.** A foreign tree
+#: alive during a gate is the 2026-10-02 crossing to the letter (short `tests/rules/`
+#: runs overlapping a receipt's replay child), and the brackets explicitly cannot see
+#: it: `:296-302` names its own residue -- "a tree that appears AND finishes inside a
+#: gate's run is seen by neither bracket". This is the first instrument that can, so it
+#: enforces. An UNREADABLE cgroup is a DIFFERENT population: a candidate that exited
+#: between the tool's listing and the cgroup read, which is ordinary churn mid-gate and
+#: not a competing tree. It is counted and printed and never voids.
+#:
+#: **AND THE FOREIGN VOID IS CONFIRMED IN TWO READINGS, matched on pid AND the cgroup
+#: STRING.** pids are reused -- a receipt runs 48 minutes with pytest forking throughout
+#: -- so a single sample cannot tell a competing tree from a pid that was recycled
+#: between the listing and the read. Two readings a second apart, voiding only on the
+#: intersection, closes that without suppressing anything still running. **THE RESIDUE,
+#: STATED: a foreign tree alive for under one second is missed.** No age filter is used
+#: anywhere: `etimes` is AGE, not lifetime, so a floor on it would discard a competing
+#: tree during its first seconds -- which is the overlap that matters most -- and that
+#: residue would be "the cases we were lucky to see".
+#:
+#: WHICH GATE. `test` -- the only gate that reliably runs pytest for minutes (`lint` is
+#: ruff and an AST pass and spawns no pytest at all). The name is a LITERAL and not an
+#: environment lookup, deliberately: a receipt must not be able to run with the control
+#: switched off, which is the hole `tools/box_census.sh`'s own tests left for ten days.
+#: Only the sampler's PATIENCE is tunable, and both numbers are printed on the receipt.
+#:
+#: HOW IT SAMPLES WITHOUT RACING THE GATE'S START OR ITS END. A single shot at a fixed
+#: delay IS a race, so the sampler is backgrounded before `make` and takes up to
+#: $MIDGATE_TRIES readings, stopping at the FIRST that sees a candidate; it gives up
+#: when the parent writes `ended` to the state file (so a gate that fails in a second
+#: cannot hang the receipt for a minute) or at its own ceiling. It writes to a FILE that
+#: the parent cats after the gate, so nothing interleaves with the receipt's own lines.
+#:
+#: IT STAYS A READ. The sampler runs the tracked census, which is `ps` plus `awk`; it
+#: starts no pytest, imports nothing and touches no tracked file.
+MIDGATE_GATE=test
+MIDGATE_TRIES=${MIDGATE_TRIES:-20}
+MIDGATE_SLEEP=${MIDGATE_SLEEP:-3}
+MIDGATE_CONFIRM_SLEEP=${MIDGATE_CONFIRM_SLEEP:-1}
+#: A ZERO HERE WOULD BE A CONTROL THAT NEVER RUNS, so the floor is one attempt and a
+#: non-numeric reads as one rather than as "skip".
+test "${MIDGATE_TRIES}" -ge 1 2>/dev/null || MIDGATE_TRIES=1
+
+#: 0 the control PASSED, 1 VOID (our own pytest was never seen), 2 VOID (a foreign tree
+#: confirmed alive during the gate). The parent turns either void into the script's 97.
+midgate_sample() {
+  local gate="$1" i=0 t0 pair other confirmed=""
+  local -a first=()
+  t0=$(date +%s)
+  while :; do
+    i=$((i + 1))
+    census during "$gate"
+    if [ "$CENSUS_FOREIGN_LIVE" -gt 0 ]; then
+      first=("${CENSUS_FOREIGN_PAIRS[@]}")
+      printf '%s\n' "${CENSUS_FOREIGN_ROWS[@]}"
+      sleep "$MIDGATE_CONFIRM_SLEEP"
+      census during "$gate"
+      confirmed=""
+      for pair in "${first[@]}"; do
+        for other in "${CENSUS_FOREIGN_PAIRS[@]}"; do
+          [ "$pair" = "$other" ] && confirmed="$confirmed $pair"
+        done
+      done
+      if [ -n "$confirmed" ]; then
+        printf '%s\n' "${CENSUS_FOREIGN_ROWS[@]}"
+        echo "VOID: a FOREIGN pytest tree was alive DURING $gate, confirmed in two readings (pid|cgroup:$confirmed)"
+        return 2
+      fi
+      echo "  (a foreign candidate in the first reading only, NOT confirmed in the second: a recycled pid or a tree that ended, NOT a void)"
+    fi
+    if [ "$CENSUS_OWN" -ge 1 ]; then
+      printf '%s\n' "${CENSUS_OWN_ROWS[@]}"
+      echo "MIDGATE PASS $gate: own-cgroup=$CENSUS_OWN on attempt $i of $MIDGATE_TRIES after $(( $(date +%s) - t0 ))s -- this receipt's own pytest was SEEN by the tracked matcher, so the ten bracket zeros are readings and not arithmetic"
+      return 0
+    fi
+    if [ "$(cat "$MIDGATE_STATE" 2>/dev/null)" = ended ] || [ "$i" -ge "$MIDGATE_TRIES" ]; then
+      echo "VOID: the mid-gate census NEVER SAW THIS RECEIPT'S OWN PYTEST (own-cgroup=0 over $i attempt(s), $(( $(date +%s) - t0 ))s, gate-state $(cat "$MIDGATE_STATE" 2>/dev/null)): the matcher is blind, or the gate ran no pytest -- either way every census in this receipt is unverified and none of its zeros can be read"
+      return 1
+    fi
+    sleep "$MIDGATE_SLEEP"
+  done
+}
+
+midgate_start() {
+  [ "$1" = "$MIDGATE_GATE" ] || return 0
+  MIDGATE_STATE="$DIR/.midgate-state"
+  MIDGATE_OUT="$DIR/midgate-census.txt"
+  echo running > "$MIDGATE_STATE"
+  midgate_sample "$1" > "$MIDGATE_OUT" 2>&1 &
+  MIDGATE_PID=$!
+}
+
+#: THE VERDICT IS READ FROM THE SAMPLER'S OWN EXIT, after `wait` -- never from the
+#: presence of a line in its output file, which is the same mistake as reading a push's
+#: exit through a pipe.
+midgate_finish() {
+  local rc
+  [ "$1" = "$MIDGATE_GATE" ] || return 0
+  echo ended > "$MIDGATE_STATE"
+  wait "${MIDGATE_PID:-0}"
+  rc=$?
+  cat "$MIDGATE_OUT"
+  test "$rc" -eq 0 && return 0
+  echo "RECEIPT void $(date -u +%FT%TZ) exit 97 (mid-gate census during $1, sampler exit $rc; a VOID is not a red -- it says the censuses in this receipt cannot be read, not that the tree failed)"
+  return 1
 }
 
 case "${1:-}" in
@@ -433,12 +606,18 @@ mkdir -p "$DIR"
     #: CALLER's, exactly as line 18 says of the stop.
     census before "$g" || exit 97
     s=$(date -u +%FT%TZ)
+    #: THE POSITIVE CONTROL, SAMPLED INSIDE THE GATE (task 162 item 2). Backgrounded
+    #: BEFORE `make` so it cannot race the gate's start; collected after it.
+    midgate_start "$g"
     make "$g" >"$DIR/$g.log" 2>&1
     rc=$?
     rcs=$(( rcs + rc ))
     gate_exits="$gate_exits $g $rc"
     gate_count=$(( gate_count + 1 ))
     echo "GATE $g exit $rc  $s -> $(date -u +%FT%TZ)"
+    #: A VOID HERE STOPS THE RECEIPT, as a pre-gate census void does: if our own pytest
+    #: was never seen mid-gate, no census in this receipt can be read.
+    midgate_finish "$g" || exit 97
     census after "$g"
     echo "  anchored-FAILED $(grep -c '^FAILED ' "$DIR/$g.log")  anchored-ERROR $(grep -c '^ERROR ' "$DIR/$g.log")"
     grep -E '^[0-9]+ (passed|failed)|passed,|=== .* (passed|failed)' "$DIR/$g.log" | tail -4 | sed 's/^/  /'

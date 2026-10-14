@@ -43,12 +43,23 @@ def git(cwd: pathlib.Path, *args: str) -> str:
 
 
 def gate(work: pathlib.Path, *args: str) -> subprocess.CompletedProcess:
-    """The script, with its repo root pointed at the fixture by the documented override."""
+    """The script, with its repo root pointed at the fixture by the documented override.
+
+    **BOTH uv GUARDS ARE STRIPPED FROM THE INHERITED ENVIRONMENT (task 162 item 5).**
+    An agent runs this suite with `UV_PROJECT_ENVIRONMENT` and `UV_NO_SYNC` exported in
+    its own shell -- that is what CLAUDE.md tells it to do -- and `{**os.environ}` then
+    hands the gate a guard the gate did not set. Measured here: the `.venv` arms below
+    PASSED against the PRE-FIX script for exactly that reason, which would have read as
+    "the fault is not reachable" when it was only being masked by the operator's shell.
+    So the drive asserts what THIS SCRIPT exports, never what the caller happened to.
+    """
     import os
 
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("UV_PROJECT_ENVIRONMENT", "UV_NO_SYNC")}
     return subprocess.run(
         ["bash", str(SCRIPT), *args], capture_output=True, text=True,
-        cwd=work, env={**os.environ, "PUSH_GATE_REPO": str(work), "PYTHONPATH": ""})
+        cwd=work, env={**env, "PUSH_GATE_REPO": str(work), "PYTHONPATH": ""})
 
 
 @pytest.fixture()
@@ -321,3 +332,247 @@ def test_A_STRAY_FILE_NAMED_DOT_GIT_IS_STILL_NOT_A_REPO(tmp_path):
                          text=True, env={**os.environ, "PUSH_GATE_REPO": str(stray)})
     assert got.returncode == 2
     assert "not a git repo" in got.stdout
+
+
+# ======================================================= TASK 162 ITEM 5: THE UNION LINT
+#
+# **THE FAULT.** `:156` (`--push-docs-union`) and `:173` (`--push-docs`) ran a bare
+# `make lint >/dev/null 2>&1` with NEITHER uv guard, so a docs push taken from a
+# worktree on gx10-1 built a ~249 MB venv in that worktree on the engine's NVMe
+# (18:28:42Z, 8 s before the push, the engine serving him since 18:23:53Z), printed
+# `union lint 0` over the write it had just made, and sent the one line that announces
+# it (`Creating virtual environment at: .venv`) to /dev/null. Found four hours later by
+# an agent reading the directory's BIRTH TIME, not by the operator and not by anything
+# on the push path.
+#
+# **THE LINT TARGET IN THESE ARMS IS A STAND-IN FOR uv, AND IT IS KEYED ON THE GUARD.**
+# `make lint` here creates `.venv` and announces it EXACTLY WHEN
+# `UV_PROJECT_ENVIRONMENT` is unset -- which is uv 0.12.9's measured behaviour on this
+# box and the pre-fix call's exact condition. So the arms below do not assert that a
+# string appears in a script; they drive the state the fault produced. On the pre-fix
+# script `test_NO_VENV_IS_LEFT_UNDER_THE_WORKTREE_AFTER_A_DOCS_PUSH` fails with a
+# `.venv` in the pushed tree, and the two refusal arms fail by LANDING THE PUSH.
+#
+# `UV_NO_SYNC=1` is NOT a substitute for the relocation and the stand-in does not
+# pretend it is: measured on gx10-1 with uv 0.12.9 (2026-10-14), `UV_NO_SYNC=1` with
+# `UV_PROJECT_ENVIRONMENT` pointed at a missing path still printed `Creating virtual
+# environment at: .venv` and still created it.
+
+#: The stand-in: it writes a venv only when the gate failed to relocate uv's.
+LINT_LIKE_UV = NL.join([
+    "lint:",
+    '\t@if [ -z "$$UV_PROJECT_ENVIRONMENT" ]; then '
+    'echo "Creating virtual environment at: .venv"; mkdir -p .venv; fi',
+    '\t@echo "GUARD UV_PROJECT_ENVIRONMENT=[$$UV_PROJECT_ENVIRONMENT]"',
+    '\t@echo "GUARD UV_NO_SYNC=[$$UV_NO_SYNC]"',
+]) + NL
+
+#: Announces a creation and writes nothing: the string detector alone.
+LINT_ANNOUNCES_ONLY = NL.join([
+    "lint:",
+    '\t@echo "Creating virtual environment at: .venv"',
+]) + NL
+
+#: A REWORDED announcement, so the pattern is not pinned to one phrasing.
+LINT_REWORDED = NL.join([
+    "lint:",
+    '\t@echo "Created a new venv in this directory"',
+]) + NL
+
+#: Writes the directory and says NOTHING -- the case a string detector cannot see.
+LINT_SILENT_VENV = NL.join([
+    "lint:",
+    "\t@mkdir -p .venv",
+    '\t@echo "quiet"',
+]) + NL
+
+
+def lint_target(w: pathlib.Path, body: str) -> None:
+    """Install a lint recipe AND LAND IT ON ORIGIN.
+
+    It has to be on origin/main before the push under test, or the Makefile would sit
+    in the outgoing span and `union_check` would refuse the docs route at the verdict,
+    which is a refusal several lines ABOVE the lint this file is about.
+    """
+    (w / "Makefile").write_text(body)
+    git(w, "add", "Makefile")
+    git(w, "commit", "-q", "-m", "a lint recipe that behaves like uv")
+    git(w, "push", "-q", "origin", "HEAD:main")
+
+
+def origin_tip(w: pathlib.Path) -> str:
+    return git(w, "ls-remote", "origin", "refs/heads/main").split()[0]
+
+
+def venvs_under(tree: pathlib.Path) -> list[pathlib.Path]:
+    """Every `.venv` anywhere under the tree -- the FILESYSTEM fact, not a string."""
+    return [p for p in tree.rglob(".venv")]
+
+
+def test_THE_LINT_EXPORTS_BOTH_GUARDS_AND_ITS_OUTPUT_IS_KEPT(work):
+    """(a) and (b) in one drive: the guards reach `make`, and the only way this arm can
+    read them is that the output is no longer going to /dev/null.
+
+    The venv path is DERIVED (`--git-common-dir`, whose parent is the main checkout) and
+    the assertion is on the derived value, not on a literal: the two boxes do not spell
+    `~/Repos` alike."""
+    import os
+
+    lint_target(work, LINT_LIKE_UV)
+    commit_docs(work, "mine")
+    got = gate(work, "--push-docs")
+    assert got.returncode == 0, got.stdout + got.stderr
+    live = os.path.realpath(work) + "/.venv"
+    assert f"GUARD UV_PROJECT_ENVIRONMENT=[{live}]" in got.stdout, got.stdout
+    assert "GUARD UV_NO_SYNC=[1]" in got.stdout, got.stdout
+    #: THE DENOMINATOR: the kept output is a COUNT and not only a substring, so an empty
+    #: capture that happened to contain nothing cannot read as "kept".
+    lines = [ln for ln in got.stdout.splitlines() if ln.startswith("  LINT ")]
+    assert len(lines) >= 2, got.stdout
+    assert "union lint exit 0  output-lines " in got.stdout, got.stdout
+    #: And the guard WORKED: the stand-in announced nothing and wrote nothing.
+    assert "Creating virtual environment" not in got.stdout, got.stdout
+    assert venvs_under(work) == [], venvs_under(work)
+
+
+def test_A_VENV_CREATION_LINE_REFUSES_THE_DOCS_PUSH(work):
+    """(c): the creation line in the lint's own output is a refusal with its own exit
+    code, and THE PUSH DOES NOT HAPPEN. On the pre-fix script this arm fails by landing
+    the push with `union lint 0` printed over it."""
+    lint_target(work, LINT_ANNOUNCES_ONLY)
+    before = origin_tip(work)
+    commit_docs(work, "mine")
+    got = gate(work, "--push-docs")
+    assert got.returncode == 10, got.stdout + got.stderr
+    assert "ANNOUNCED A VENV CREATION" in got.stdout, got.stdout
+    assert "union lint 0" not in got.stdout, got.stdout
+    assert origin_tip(work) == before, "it pushed anyway"
+
+
+def test_A_REWORDED_CREATION_LINE_IS_STILL_CAUGHT(work):
+    """The record says `Creating virtual environment`; uv 0.12.9 on this box prints
+    `Creating virtual environment at: .venv`. The pattern is `creat...` plus
+    `virtual`/`venv`/`environment` per LINE, so a rewording does not pass silently --
+    and because a string can always be reworded once more, the filesystem detector below
+    is the one that cannot miss."""
+    lint_target(work, LINT_REWORDED)
+    commit_docs(work, "mine")
+    got = gate(work, "--push-docs")
+    assert got.returncode == 10, got.stdout + got.stderr
+    assert "Created a new venv in this directory" in got.stdout, got.stdout
+
+
+def test_THE_UNION_ROUTE_IS_GUARDED_TOO_and_not_only_the_docs_route(work):
+    """The fault was recorded at TWO call sites (`:156` and `:173`), and a fix at one of
+    them leaves the other exactly as it was."""
+    lint_target(work, LINT_ANNOUNCES_ONLY)
+    tree = commit_code(work, "mine")
+    land_on_origin(work, code=False)
+    before = origin_tip(work)
+    got = gate(work, "--push-docs-union", tree)
+    assert got.returncode == 10, got.stdout + got.stderr
+    assert "ANNOUNCED A VENV CREATION" in got.stdout, got.stdout
+    assert origin_tip(work) == before, "the union route pushed anyway"
+
+
+# ----------------------------------------- the FILESYSTEM detector, in a WORKTREE
+#
+# A worktree is where every receipt on gx10-1 is taken, and it is the tree the fault
+# wrote into. It is also the only fixture where the check can fire at all: in a MAIN
+# CHECKOUT `$REPO/.venv` IS the derived live venv and must not be refused.
+
+
+@pytest.fixture()
+def docs_worktree(work, tmp_path):
+    """A worktree whose lint recipe is already on origin, so a docs span stays docs-only."""
+    yield_wt = tmp_path / "wt-docs"
+    git(work, "worktree", "add", "-q", "-b", "docs-tree", str(yield_wt), "HEAD")
+    yield yield_wt
+    subprocess.run(["git", "worktree", "remove", "--force", str(yield_wt)],
+                   cwd=work, capture_output=True)
+    subprocess.run(["git", "worktree", "prune"], cwd=work, capture_output=True)
+
+
+def test_A_SILENT_VENV_IN_THE_WORKTREE_REFUSES_WITH_NO_STRING_AT_ALL(work, tmp_path):
+    """**THE DETECTOR THAT CANNOT BE REWORDED.** The lint writes `.venv` and announces
+    nothing, so the string check sees a clean run; the refusal comes from the
+    filesystem. Exit 11, distinct from 10, so a receipt says WHICH detector fired."""
+    lint_target(work, LINT_SILENT_VENV)
+    wt = tmp_path / "wt-silent"
+    git(work, "worktree", "add", "-q", "-b", "silent-tree", str(wt), "HEAD")
+    try:
+        (wt / "docs" / "note.md").write_text("mine" + NL)
+        git(wt, "add", "docs/note.md")
+        git(wt, "commit", "-q", "-m", "docs")
+        before = origin_tip(wt)
+        got = gate(wt, "--push-docs")
+        assert got.returncode == 11, got.stdout + got.stderr
+        assert "a .venv EXISTS UNDER THE TREE BEING PUSHED" in got.stdout, got.stdout
+        assert "Creating virtual" not in got.stdout, (
+            "this arm must refuse with NO creation string present", got.stdout)
+        assert origin_tip(wt) == before, "it pushed anyway"
+        #: AND IT DID NOT DELETE IT: the gate reports, the operator decides.
+        assert (wt / ".venv").is_dir()
+    finally:
+        subprocess.run(["git", "worktree", "remove", "--force", str(wt)],
+                       cwd=work, capture_output=True)
+        subprocess.run(["git", "worktree", "prune"], cwd=work, capture_output=True)
+
+
+def test_A_MAIN_CHECKOUTS_OWN_LIVE_VENV_IS_NOT_REFUSED(work):
+    """The other side of the same assertion, or the check would refuse every push from
+    the main checkout, where `.venv` IS the live venv and is meant to be there."""
+    lint_target(work, LINT_LIKE_UV)
+    (work / ".venv").mkdir()
+    commit_docs(work, "mine")
+    got = gate(work, "--push-docs")
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "union lint 0" in got.stdout, got.stdout
+
+
+def test_NO_VENV_IS_LEFT_UNDER_THE_WORKTREE_AFTER_A_DOCS_PUSH(work, docs_worktree):
+    """**(d) THE ARM, and the one that is RED on the pre-fix script.**
+
+    The lint behaves as uv does: it writes `.venv` into whatever tree it is standing in
+    unless `UV_PROJECT_ENVIRONMENT` relocated it. Pre-fix the push LANDS (exit 0, `union
+    lint 0`) with a `.venv` in the pushed worktree and not one word about it; post-fix
+    the push lands with nothing written. The assertion is the FILESYSTEM after the push,
+    which is how the real fault was found -- by a directory's birth time, four hours
+    late."""
+    lint_target(work, LINT_LIKE_UV)
+    wt = docs_worktree
+    git(wt, "merge", "-q", "--ff-only", "origin/main")
+    (wt / "docs" / "note.md").write_text("from the worktree" + NL)
+    git(wt, "add", "docs/note.md")
+    git(wt, "commit", "-q", "-m", "docs from a worktree")
+    head = git(wt, "rev-parse", "HEAD")
+    got = gate(wt, "--push-docs")
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert f"ON ORIGIN {head}" in got.stdout, got.stdout
+    assert venvs_under(wt) == [], (
+        "the docs push built a venv in the worktree it pushed from -- the 2026-10-13 "
+        f"fault: {venvs_under(wt)}")
+    assert "no-venv-in-tree" in got.stdout, got.stdout
+
+
+def test_THE_GUARDS_ARE_DERIVED_AND_BOTH_ARE_NAMED():
+    """Both guards are present by NAME and the path is derived from git rather than
+    spelled; `test_NO_BOX_PATH_IS_SPELLED_and_the_root_is_DERIVED` above asserts the
+    absence of `/home/` over the whole file, which is this claim's other half."""
+    text = SCRIPT.read_text()
+    assert "UV_PROJECT_ENVIRONMENT=" in text
+    assert "UV_NO_SYNC=1" in text
+    assert "--git-common-dir" in text, "the live venv path is not derived from git"
+    #: AND NOT DISCARDED: the two call sites must not have grown a `/dev/null` back.
+    #: **OVER EXECUTABLE LINES ONLY, WITH ITS OWN DENOMINATOR.** The first version of
+    #: this clause grepped the whole file and matched the COMMENT that quotes the old
+    #: form verbatim -- a grep wider than its subject, counting a pool and calling it a
+    #: population (CLAUDE.md). The denominator is asserted first: if no line invokes
+    #: `make lint` at all, this check has no subject and says nothing.
+    code = [ln for ln in text.splitlines()
+            if ln.strip() and not ln.lstrip().startswith("#")]
+    invocations = [ln for ln in code if "make lint" in ln]
+    assert len(invocations) == 1, invocations
+    assert ">/dev/null" not in invocations[0], invocations[0]
+    assert "UV_PROJECT_ENVIRONMENT=" in invocations[0], invocations[0]
+    assert "UV_NO_SYNC=1" in invocations[0], invocations[0]

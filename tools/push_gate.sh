@@ -105,6 +105,84 @@ verify_at_origin() {
   fi
 }
 
+#: ----------------------------------------------------------------- THE UNION LINT
+#: **IT RUNS WITH BOTH uv GUARDS, IT KEEPS uv's OUTPUT, AND IT REFUSES IF uv BUILT A
+#: VENV IN THE TREE BEING PUSHED** (task 162 item 5).
+#:
+#: Both call sites below were a bare `make lint >/dev/null 2>&1 || ...`, with neither
+#: guard and nothing kept. So a docs push taken from a worktree on gx10-1 BUILT A
+#: ~249 MB VENV IN THAT WORKTREE on the engine's NVMe (18:28:42Z, 8 s before the push,
+#: the engine serving since 18:23:53Z), printed `union lint 0` over the write it had
+#: just made, and sent the one line that announces it to /dev/null. It was found four
+#: hours later by an agent reading the directory's BIRTH TIME -- not by the operator and
+#: not by anything on the push path, because nothing on the push path could see it.
+#:
+#: THE GUARDS. `UV_PROJECT_ENVIRONMENT` points uv at the LIVE venv, so the lint resolves
+#: the environment this box actually has instead of building a new one where it happens
+#: to be standing; `UV_NO_SYNC=1` stops it mutating that environment from a tree that is
+#: about to be pushed. **MEASURED, because the pair is not interchangeable** (gx10-1,
+#: uv 0.12.9, 2026-10-14): with `UV_NO_SYNC=1` set and `UV_PROJECT_ENVIRONMENT` pointed
+#: at a path that did not exist, `uv run` still printed `Creating virtual environment
+#: at: .venv` and still created it. The RELOCATION is the guard that prevents the write;
+#: the no-sync is what keeps the live venv unchanged.
+#:
+#: THE VENV PATH IS DERIVED, NEVER SPELLED, for the reason the repo root is: the two
+#: boxes do not spell `~/Repos` alike. `git rev-parse --git-common-dir` answers the MAIN
+#: CHECKOUT's `.git` from inside any worktree -- which is exactly what is wanted, since
+#: every receipt here is taken in a worktree and the venv belongs to the main checkout.
+#: In the main checkout git answers the RELATIVE `.git`, so a non-absolute answer is
+#: resolved against $REPO.
+#:
+#: **AND THERE ARE TWO DETECTORS, BECAUSE ONE OF THEM IS A STRING.** uv's wording is
+#: matched per line and loosely (`creat...` plus `virtual`/`venv`/`environment`), and
+#: that cannot be the only check: a reworded uv would pass it SILENTLY, which is the
+#: whole fault class. The second detector is a fact about the FILESYSTEM -- a `.venv`
+#: under the tree being pushed that is not the derived live venv -- and no rewording
+#: defeats it. Each has its own exit code so a receipt says which one fired.
+live_venv() {
+  local common
+  common=$(git -C "$REPO" rev-parse --git-common-dir 2>/dev/null) || common=""
+  if [ -z "$common" ]; then printf '%s\n' "$REPO/.venv"; return 0; fi
+  case "$common" in /*) ;; *) common="$REPO/$common" ;; esac
+  (cd -- "$common/.." 2>/dev/null && printf '%s/.venv\n' "$(pwd -P)") ||
+    printf '%s\n' "$REPO/.venv"
+}
+
+#: PER LINE, never over the whole blob: a pattern with a `.*` gap applied to the whole
+#: output joins a `Creat...` on one line to a `venv` on another and reports a creation
+#: that never happened.
+VENV_CREATION_RE='[Cc]reat(e|ed|ing)[^"]*([Vv]irtual|[Vv]env|[Ee]nvironment)'
+
+union_lint() {
+  local venv out rc out_lines ln creation="" stray
+  venv=$(live_venv)
+  say "union lint guards: UV_PROJECT_ENVIRONMENT=$venv UV_NO_SYNC=1 (derived from --git-common-dir, not spelled)"
+  #: ITS OWN CALL, exit read on the next line -- never through a pipe (CLAUDE.md: a
+  #: `gate | grep && act` tests the grep). The output goes to a VARIABLE and then to
+  #: this receipt, which is requirement (b): kept, not discarded.
+  out=$(UV_PROJECT_ENVIRONMENT="$venv" UV_NO_SYNC=1 make lint 2>&1)
+  rc=$?
+  out_lines=$(printf '%s\n' "$out" | wc -l)
+  printf '%s\n' "$out" | sed 's/^/  LINT /'
+  say "union lint exit $rc  output-lines $out_lines"
+  test "$rc" -eq 0 || { say "UNION LINT RED"; exit 7; }
+  while IFS= read -r ln; do
+    if [[ "$ln" =~ $VENV_CREATION_RE ]]; then creation="$ln"; break; fi
+  done <<< "$out"
+  test -z "$creation" || {
+    say "REFUSING: the union lint ANNOUNCED A VENV CREATION in its own output: $creation"
+    say "  the guards above did not take effect; nothing is pushed from a tree uv just wrote into"
+    exit 10; }
+  stray="$REPO/.venv"
+  if [ -e "$stray" ] && [ "$stray" != "$venv" ]; then
+    say "REFUSING: a .venv EXISTS UNDER THE TREE BEING PUSHED: $stray (live venv is $venv)"
+    say "  birth $(stat -c %w "$stray" 2>/dev/null) size $(du -sh "$stray" 2>/dev/null | cut -f1)"
+    say "  this is the 2026-10-13 fault's own artefact; removing it is the operator's call, not this gate's"
+    exit 11
+  fi
+  say "union lint 0  no-venv-in-tree $stray  live-venv $venv"
+}
+
 do_prepare() {
   git fetch --quiet origin || { say "FETCH FAILED"; exit 2; }
   local before mb
@@ -153,8 +231,7 @@ do_push_docs_union() {
   git pull --rebase --quiet origin main || { say "REBASE FAILED"; exit 3; }
   assert_clean
   assert_code_subtrees_match "$want"
-  make lint >/dev/null 2>&1 || { say "UNION LINT RED"; exit 7; }
-  say "union lint 0"
+  union_lint
   git merge-base --is-ancestor origin/main HEAD || { say "REFUSING: origin moved again"; exit 5; }
   git push --quiet origin HEAD:main || { say "PUSH REJECTED"; exit 8; }
   verify_at_origin
@@ -170,8 +247,7 @@ do_push_docs() {
   out=$?
   say "outgoing verdict $out (must be 0 for a docs-only push with no receipt)"
   test "$out" -eq 0 || { say "REFUSING: this push is not docs-only, or something reads what it changes"; exit 4; }
-  make lint >/dev/null 2>&1 || { say "UNION LINT RED"; exit 7; }
-  say "union lint 0"
+  union_lint
   git push --quiet origin HEAD:main || { say "PUSH REJECTED"; exit 8; }
   verify_at_origin
 }
