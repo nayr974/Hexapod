@@ -4,7 +4,8 @@ Box: gx10-2 (`brain/turn/engine.py` and `brain/tools/registry.py` are brain
 code it builds; gx10-1 publishes with a brain restart and reads the first
 bids). Results: `docs/results/177-the-full-tool-list-on-the-robots-own-turns.md`.
 Author: the planning session, 2026-10-14. Ruled by Ryan, RYAN-DECISIONS 70,
-verbatim: "70. Show the full list."
+verbatim: "70. Show the full list." **Serves `docs/architecture/personality.md`
+section 8** (read-only is mechanical) and section 3.6 (the remark's wait).
 
 ## The fault (read in the hour this brief was written)
 

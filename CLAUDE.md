@@ -3167,7 +3167,19 @@ other worker's box; a brief names the box it is for.
   contradicts an audit row corrects it with the date; and a faculty is never
   superseded, deregistered or dropped without its row saying so first. The
   planning session owns the prose; a worker moves audit rows and routes prose
-  changes to it, as with this file.
+  changes to it, as with this file. RYAN, 2026-10-14 17:5xZ: "What needs to be
+  enforced is that this document is maintained and used as a guide / reference
+  for our work." So the convention is a GATE, not prose: `tools/record_check.py`
+  (brief 179) runs inside `make lint`, so every receipt and every push gate
+  fails on a brief numbered 176+ that names no section, a results file 176+
+  that does not say which audit row moved, a fifth word in the status column,
+  a cited section that does not exist, an audit older than the newest landing
+  that moved a row, or a mind or social knob the document never mentions; and
+  the planning session's check-in reads, for every push that touched code,
+  whether its brief names a section and whether personality.md moved with it.
+  The planning session reads the document before writing any brief and the
+  audit before recording any landing; a brief it writes without a section line
+  is a defect of the brief.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for

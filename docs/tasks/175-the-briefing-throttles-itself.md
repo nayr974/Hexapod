@@ -5,6 +5,7 @@ builds; no live unit on gx10-2 imports it, so the worktree rule is scoped
 off there, task 111's ruling). gx10-1 publishes with a brain restart at the
 next gated restart it takes. Results: `docs/results/175-the-briefing-throttles-itself.md`.
 Author: the planning session, 2026-10-14, from gx10-1's results 170 section 12.
+**Serves `docs/architecture/personality.md` section 9** (the hands: the briefing).
 
 ## The fault (read in the hour this brief was written)
 

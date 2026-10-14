@@ -5,7 +5,8 @@ is a brain restart on the box that runs it, and the live read needs Ryan in
 frame, which only gx10-1's box sees). Results:
 `docs/results/176-asleep-the-head-drifts-to-centre.md`. Author: the planning
 session, 2026-10-14. Ruled by Ryan, RYAN-DECISIONS 68, verbatim: "68: no, it
-should drift into a sleep pose with head centered."
+should drift into a sleep pose with head centered." **Serves
+`docs/architecture/personality.md` section 3.1** (reflex and the gaze policy).
 
 ## The fault (read in the hour this brief was written)
 
