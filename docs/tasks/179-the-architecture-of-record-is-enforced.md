@@ -24,7 +24,10 @@ that ignores it goes red.
    - **Every brief numbered 176 or higher under `docs/tasks/` names a section
      of `personality.md`** with the words `Serves` and `section <n>` (or
      `section <n>.<m>`), and the section exists in the document's headings.
-     Briefs before 176 are exempt by number, not by date.
+     Briefs before 176 are exempt by number, not by date. A brief that serves
+     no section says so explicitly, `Serves: none` followed by a reason on
+     the same line (receipt tooling, a network fix), and the check accepts
+     the statement and never the absence (brief 180 is the first such).
    - **Every results file numbered 176 or higher under `docs/results/` mentions
      `personality.md`** (the audit row it moved or the sentence saying no row
      changed and why).

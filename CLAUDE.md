@@ -3180,6 +3180,24 @@ other worker's box; a brief names the box it is for.
   The planning session reads the document before writing any brief and the
   audit before recording any landing; a brief it writes without a section line
   is a defect of the brief.
+- A BRIEF ON gx10-1 NAMES `-m "not live"` IN THE COMMAND, NEVER 'NO POST ANYWHERE' IN
+  THE PROSE: on 2026-10-14 176's build agent ran pytest twice on the files it
+  touched and two `tests/rules` tests POSTed to Tier A's `/tokenize` (a
+  non-generating route; no turn, no harm established; recorded as a crossing in
+  results 176 section 7), because the brief said both 'no POST anywhere' and 'run
+  the files you touch' in a tree where nothing deselects the `live` marker
+  (`pyproject.toml:60`), the 2026-09-25 two-rules fault again; the agent noticed.
+  And a RECEIPT IS SCHEDULED AGAINST THE JOB GRID: a 58-minute Tier A stop started
+  at 18:26Z would have killed the 19:17Z briefing summary (an ambient model call)
+  after its fetch succeeded, the second near miss in a day (the first margin was
+  94 s, by luck); gx10-1 deferred 176's receipt by hand to ~19:20Z, and brief 180
+  makes the receipt read `jobs.yaml` in the scheduler's zone and refuse to start
+  inside a scheduled model call's window. And A NOTE ABOUT A READBACK IS SILENT
+  ABOUT A WRITE: the body's rest pitch reads back -5.0 when 0.0 is SENT (the
+  offset is applied on one side), so a brief that quoted the readback as the
+  constant to send would have put the sleeping head five degrees below rest;
+  the agent measured and contradicted it (`SLEEP_PITCH_DEG = 0.0`, both readings
+  in the comment).
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
