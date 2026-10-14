@@ -1,0 +1,17 @@
+Task 12, closing addition 1: the seals with the tools text counted.
+Written by tests/rules/test_context.py::test_live_aligning_with_the_tools_text_seals_the_prompt_the_turn_sends
+at 2026-10-14T04:09:29+00:00 on gx10-1.
+
+tier A                 http://127.0.0.1:18300/tokenize, model qwen3.8-flash-next
+block                  1600 tokens
+registry               5 families ['camera', 'deep_think', 'enrolment', 'memory', 'web'], 8 tools
+tools text             1997 tokens, prepended
+bootstrap raw          13723
+bootstrap SEALED       14400 (= 9 x 1600)
++prelude SEALED        14400 (= 9 x 1600)
+the same prefix, no tools: 12403 (1203 over a block)
+
+This assembler has no daily prelude (no store), so the +prelude seal
+here is the bootstrap seal. bench/12/realign/00-aligned-totals.txt is
+the same measurement with the running brain's prelude in place.
+
