@@ -186,7 +186,7 @@ module's".
 ## 7. The audit rows and the two stale comments
 
 `personality.md` row **8** (read-only) and row **3.6** (the bid's wait) moved
-to "IN THE TREE at `efb98213`, not yet on the robot" — the landing is not a field
+to "IN THE TREE at `279aa223` (the rebase onto 176 renamed the pre-push `efb98213`; the landed one is this, by `merge-base --is-ancestor`), not yet on the robot" — the landing is not a field
 change until gx10-1 restarts the brain (section 9). The prose of section 8
 already describes the landed behaviour and is the planning session's; I moved
 rows only.
