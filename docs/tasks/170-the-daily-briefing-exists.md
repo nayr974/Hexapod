@@ -112,6 +112,18 @@ the robot complains that it doesn't exist". Author: the planning session.
    sources configured" (today), "the briefing fetched at HH:MM, N stories,
    ask me" (fresh), "no news today: <reason>" (stale or failed), each a
    state the model can read, none an apology.
+2b. **The fetch sends a User-Agent** (gx10-1's live finding at the first
+   fill, 2026-10-14 08:1xZ): `briefing.py:119-121` builds its httpx client
+   with no `headers=`, and cbc.ca stalls the read for `python-httpx/0.28.1`
+   specifically (ReadTimeout at 2, 5 and 10 s; `Reachy/1.0 (briefing cache)`
+   200 in 0.164 s, curl 200 in 0.081 s, an EMPTY UA 200 in 0.090 s). The
+   port dropped the one header the old script set on purpose
+   (`USER_AGENT = "Reachy/1.0 (briefing cache)"`); restore it as a module
+   constant, asserted on the client by a test. RULED on the probe: it reads
+   `sources[0]` only (`:129-148`) and stays so as a cheap liveness probe; the
+   per-source ok/failed counts the fetch already records are the instrument
+   for the other sixteen, and the family's registration keys on the
+   SUMMARY's freshness (step 2), never on the probe.
 3. **The fetch half gets the weather, the old way.** `BRIEFING_SOURCES`
    today is RSS only (`:165-180`, titles by regex). Port the old
    `fetch_weather` (update-cache.py:50-112, 63 lines; the forecast loop and
