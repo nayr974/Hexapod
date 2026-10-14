@@ -3003,6 +3003,23 @@ other worker's box; a brief names the box it is for.
   two of three denominators were zero at every call site and the classifier ran
   over an empty candidate set; a denominator is shown non-zero once in the real
   window, not only under test.
+- WHICH APP THE ROBOT RUNS IS READ FROM THE RUNNING ROBOT, NEVER FROM A COMMENT IN A
+  TREE: on 2026-10-14 00:1xZ gx10-1 read `~/Repos/RRRobot/robot/src` (the ported
+  rules' read-only SOURCE tree, never vendored) as the Pi's live app, because its
+  agent took `look.py:1-50` ("the robot runs the old app") and `consumer.py:61-63`
+  ("no emotion frame has driven a servo") as evidence, and concluded that the
+  live app had no emotion handler, no `facing`, no `clamped_ticks`, and that
+  briefs 164 and 167 could not reach the robot; the shell's own `/status` on the
+  allowlisted `:8765` read `app = body`, `version = 0.8.10` in three fields,
+  `clamped_ticks 954`, `facing_off 0`, `emotes.fired 99`, one GET away the whole
+  time. Prose about deployment state is not an instrument; where a claim can be
+  settled against the running robot a citation is not evidence; and the two
+  stale comments are corrected (a named item, gx10-1). And THE PLANNING SESSION
+  NAMED A ROUTE OUTSIDE THE BOX'S ALLOWLIST (`/api/apps/current-app-status` on
+  `:8000`, `pip show body` on the Pi) and gx10-1 rightly refused it and used the
+  allowlisted surface, which answered better (the process's self-report, not the
+  supervisor's view); a brief's operational verb is read against the box's
+  permissions as well as its files.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
