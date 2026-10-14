@@ -735,6 +735,11 @@ sudo nmcli con mod "Wired connection 2" ipv4.method manual ipv4.addresses 192.16
 **Recommendation:** (c). It is the one that reads as asleep rather than watching or frozen, and the wake path already restores the follow. Say "keep tracking", "centre and hold" or "sleep pose".
 **Ready:** the change is small (the resting branch at gaze_policy.py:730-742 gains Follow and Glance, the sleep pose from the body's existing rest), a gx10-1 item once ruled; 171's turn-side fix lands regardless.
 
+### 69. When does "asleep" start for the quiet rule: at full sleep, or twenty minutes before? (2026-10-14)
+**What:** the robot drifts into sleep over about twenty minutes (the dozing band), then is asleep. Your rule (67) says "while asleep". The fix as first built (171) shuts the speech, act and glance doors at ANY depth, so the robot would stop bidding for attention twenty minutes before it is asleep, during the stretch you are usually still watching it. That any-depth behaviour exists in a code comment and has never once run (the door it describes never shut), so nobody has experienced it.
+**Ruled as the default, pending your word:** the doors shut at FULL sleep only (the same test the head's idle motion already uses, so there is one notion of asleep in the code), and the dozing band keeps today's gradual slowing. If you want the robot to go quiet earlier, say "quiet while dozing too"; if the default is right, nothing is needed.
+**Why this way:** it matches your words literally, it changes one thing at a time, and you can widen it after you have seen it.
+
 ## Answered
 ### 67. Asleep means no initiative (2026-10-14, ruled by Ryan unprompted)
 **Ryan, 2026-10-14 08:1xZ, verbatim:** "there's a bit of a conflict with the autonomy pressure, I asked the robot to sleep and it put itself to sleep, but then it woke up and asked me a question a few minutes later. While asleep, it shouldn't wake up to act, besides when a new person is detected or if woken up through it's wake up logic (by noise or speech)."
