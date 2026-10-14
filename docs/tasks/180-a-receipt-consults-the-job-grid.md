@@ -25,12 +25,19 @@ dull and fast inside `make lint`.
 1. **The receipt reads the grid before the stop.** `four_gates.sh` (or a
    stdlib helper it calls, `tools/job_grid.py`) parses `jobs.yaml`'s cron
    lines in the scheduler's own zone and computes the next fire of every job
+   (AMENDED 2026-10-14 on gx10-2's read: `jobs.yaml` declares TWO jobs and
+   says so at :22-28; the briefing is registered at runtime from
+   `briefing.py:117` and the nightly's cron is computed at `nightly.py:316`,
+   so a file-only parse finds one model fire and reads CLEAR through every
+   briefing fire; the runtime jobs are a declared table pinned to the brain's
+   constants and to an AST census of every `JobSpec(... cron=...)` site)
    whose handler can call a model (the briefing summarise, the nightly
    faculties, scene interpretation's cap window is not a schedule and is
    ignored). If any such fire falls inside `[now, now + the receipt's
    ceiling + a margin]`, the receipt REFUSES to start, prints the job, its
-   next fire and the earliest clean start, and exits 97 (a new code beside
-   96, the stale-pin refusal). A `--force-window` flag overrides it with the
+   next fire and the earliest clean start, and exits 95 (AMENDED: the brief
+   said 97, which is already the census VOID in `four_gates.sh:256`; a
+   refusal must not read as a void; 96 stays the stale-pin refusal). A `--force-window` flag overrides it with the
    reason printed into the receipt's header, for an announced outage.
 2. **The helper is driven against known fires** before it is trusted: the
    briefing's `17 */3` in UTC-7 against a known `date -u`, the nightly's

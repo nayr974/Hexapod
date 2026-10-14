@@ -3198,6 +3198,22 @@ other worker's box; a brief names the box it is for.
   constant to send would have put the sleeping head five degrees below rest;
   the agent measured and contradicted it (`SLEEP_PITCH_DEG = 0.0`, both readings
   in the comment).
+- A TEST THAT DRIVES A WINDOW SCRIPT MUST NOT BE ABLE TO START ONE: on 2026-10-14
+  180's first end-to-end arm pointed the real `four_gates.sh` at the real tree
+  with a clearing window, a CLEAR verdict there runs the gates, so the test
+  launched `uv run pytest -m "not replay"`, the whole suite, from inside the
+  suite, twice across two attempts, found by pgrep and killed by PID (gx10-2;
+  nothing published, no receipt running on the box). The 2026-10-02 overlap
+  with the actor reversed: the second strand was forked by a test file, which
+  'two strands one session starts are serialised by that session' does not
+  obviously cover. A test of a script whose success path starts real work
+  stubs the work (make on PATH, the gates as no-ops) and asserts the stub was
+  CALLED, never lets the real path through. And THE PIPE-EXIT FAULT TOOK A
+  REBASE THE SAME DAY: `git rebase | tail -2 && ... && git push` returns
+  tail's exit, so an unresolved conflict did not stop the push, the one
+  cleanly-applied commit reached origin and the done report it was meant to
+  carry never did (179, gx10-2, 20:4xZ; no markers published, resolved by
+  hand at 13b90d69). Every command whose exit a chain tests runs bare.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
