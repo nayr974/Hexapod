@@ -582,8 +582,9 @@ with the date.
 | 3.8 | motive gains from the nightly pass | READ OWED | |
 | 4.1 | the inner life's mulling turn with self-effects | NOT BUILT | the old appraise/propose chain is retired (173); its self-effects went with it; RYAN-DECISIONS 71 |
 | 4.2 | research on its own; a web search tool | NOT BUILT | |
-| 4.3 | loom, reverie, preoccupation | LIVE | armed jobs; consumed only through the agenda |
-| 4.3 | counterfactual replay, the hypothesis ledger | BUILT-OFF | knobs off by the code table |
+| 4.3 | preoccupation | LIVE | 1,360 passes, newest 2026-10-14T17:34Z; its arms carry real expiries, so it keeps re-checking (71) |
+| 4.3 | loom, reverie | LIVE, starved | fire on schedule and return `nothing to work on` every time: 4/4 and 3/3 arms held since 2026-10-02, `expires_at` absent because `loom.py:202` omits `expires_in_s`, freed only at 30 days untouched. Four and three thoughts per thirty days by construction (71, 2026-10-14) |
+| 4.3 | counterfactual replay, the hypothesis ledger | BUILT-OFF | **never once run**: 0 `reflective_pass` rows all-time, 0 priors, 0 conjectures. The knobs are ABSENT from the brain's environ, not set off -- 18 of 22 `BRAIN_MIND_*` names unset, so the enabled set is the dataclass default. Their nightly halves DO run, pruning empty lists (71, 2026-10-14) |
 | 4.4 | own activities (watching, reading, dozing, music) | NOT BUILT | design 3.7, plan F1; Roon play transport NOT BUILT |
 | 4.5 | the frame on an interpretation (the Glance) | NOT BUILT | plan F2 |
 | 5.1 | mood, episodes, stance; mood pushed to the body | LIVE | |
