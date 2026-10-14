@@ -3073,6 +3073,20 @@ other worker's box; a brief names the box it is for.
   fourth number: name the PINNED thing (the one `emotion_tap(` call in `app.py`,
   unique by an AST test), and a brief's `file:line` for a site the same brief
   will edit is a name, not a number.
+- A `getattr` WITH A SAFE DEFAULT OVER A DUCK-TYPED ARGUMENT IS NOT AN INSTRUMENT,
+  BECAUSE IT CAN NEVER REPORT ABSENT: `app.py:2575` handed `Moment` the
+  `RestWatcher` (no `depth`) where `moment.py:695` says the `RestScalar` was
+  meant, and `moment.py:834`'s `getattr(self._rest, "depth", 0.0)` read 0 at every
+  depth, so `rest_factor()` was 1.0 for ever, the social `resting` door never
+  shut (0 of 1,951 submits), the openness table never read resting (0 of 403),
+  and the robot spoke a social bid 88.5 s after Ryan put it to sleep (decision
+  67; gx10-1, 2026-10-14, measured). The fail-open default was the RIGHT policy
+  for a missing scalar and the WRONG spelling for a wrong object: the reading
+  that means broken was identical to the reading that means awake, the
+  zero-that-means-absent family one level more hidden. A duck-typed dependency
+  is checked for the attribute at construction and refused with one line if it
+  lacks it; the fail-open branch is reserved for an explicit `None`; and a
+  quantity every decision reads is written on the decision's own row.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for

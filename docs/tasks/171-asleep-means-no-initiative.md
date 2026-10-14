@@ -26,6 +26,44 @@ detected (the presence wake) and (b) the wake logic: speech, the name, or
 noise (the stir). The robot's own triggers never wake it and are refused
 while it sleeps, with a counted refusal and no sound.
 
+## ROOT CAUSE (gx10-1's step 0, 2026-10-14 08:5xZ, measured on the store)
+
+`app.py:2575` builds `Moment(self.store, relay=self.gaze_relay,
+rest=self.rest_watch)`, the WATCHER, and `moment.py:834` reads
+`getattr(self._rest, "depth", 0.0)`; `RestWatcher` has no `depth` (AST
+walk: `last_depth`, `last_resting`, `last_w`, `_row_depth`), so
+`rest_factor()` returns 1.0 at EVERY depth and `submit.py:140`'s resting door
+is permanently open. The object with `.depth` is the `RestScalar`
+(`gates.py:1371`, property `:742`), which `app.py:2474` already hands the gaze
+relay, and `moment.py:695` states the intent ("THE REST FACTOR COMES FROM THE
+IN-PROCESS SCALAR") that the constructor does not have. Measured: 1,951
+`social.submit` rows all-time, 0 with `resting` in `shut`; 403
+`social.openness` rows, `OPENNESS_RESTING` on 0; 3 of 93 delivered remarks
+went out while `body.rest` read `resting: true`; `rest_factor` on 0 of
+1,618,285 ledger rows. The 08:16:28Z sleep (depth 1.0, enforce) was followed
+88.5 s later by a `proactive` turn admitted at 08:17:57Z (the opening
+`attentive_episode` from `attentive_hold`) and 2,890 ms of speech; it
+recurred at 08:28:50Z (3,210 ms at depth 1.0). The rest gate never ran for
+it (`runs.gate = gates:not-voice`; `turn/gates.py:1437` returns before
+`_rest`; the gate's trigger census is `voice` 3,977 of 3,977), and nothing
+woke it (0 turns, 0 wakes, 0 enters inside the window). The brief's
+`brain/social/gates.py:1516` citation was the wrong PATH (`brain/turn/
+gates.py:1516`), and that early wake behaved correctly.
+
+**RULED:** the fix is the PRODUCER: `rest=self.gates.rest` at the
+construction, and `moment.py:834`'s `getattr(..., "depth", 0.0)` is replaced
+by a constructor check that REFUSES an object without `depth` (a `getattr`
+with a safe default over a duck-typed argument cannot report ABSENT; the
+mis-wiring wore awake's own value), so a missing scalar still reads awake
+by the explicit `None` branch while a wrong object fails at boot with one
+line. The reverse-apply that matters is restoring `rest=self.rest_watch` and
+requiring a RED. `rest_factor` is written on every `social.submit` and
+`social.initiate` row (a number, ours) so the quantity every social decision
+depends on has a row. The early wake tuple at `turn/gates.py:1516` does NOT
+gain `proactive` (a robot-origin trigger must never wake); step 1's asleep
+refusal stays as the BACKSTOP and requires the rest gate to RUN for
+robot-origin triggers, which today it skips at `:1437`.
+
 ## What the code says today (read 2026-10-14 08:2xZ; verify before building)
 
 - The turn gates run `presence -> rest -> floor` (`turn/gates.py:7-19`). The
