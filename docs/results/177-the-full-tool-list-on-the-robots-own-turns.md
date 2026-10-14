@@ -135,6 +135,25 @@ carries why, so the next reader does not read a weakened test.
    anything**, so the test gained a sensitivity arm: withdraw a family, change
    the rendered list, watch the hash move.
 
+## 5b. And four more that only the WHOLE TREE could see
+
+`make test` on the landed tree read **4 failed, 8,676 passed** — four
+key-declaration tests in two files the change never touched, all four
+`assert 0 == 1` on a row that was never written. The cause is the rule that
+says a required field added to a shared type is followed in the same commit
+by a grep for every construction site: `_record_tool_loop` reads
+`run.tool_refused_read_only`, the doubles are `SimpleNamespace`s built field
+by field, and a missing attribute raises inside the writer's own `except`, so
+**the row disappears** rather than the test failing where the field is.
+
+That double is a `SimpleNamespace` deliberately — its own comment says so,
+from task 104's identical landing: it fails with an `AttributeError` instead
+of silently, which is why the key announced itself here instead of being
+quietly absent from a live row. Fixed by carrying the field to both doubles.
+The five files' own tests were green throughout, which is the whole content
+of "a publish is preceded by the whole tree's tests, never only the changed
+module's".
+
 ## 6. Decisions taken as owner
 
 1. **The row key is declared in `brain/row_keys.py` only, not in both

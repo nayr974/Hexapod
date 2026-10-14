@@ -139,6 +139,12 @@ def _tool_loop_row(reply: str, *, calls: int = 0) -> dict:
         run_id="r1", session_id=SESSION, tools_offered=9, tool_iterations=0,
         tool_calls_made=calls, tool_ms=0, tool_cap_hit=False,
         tool_final_no_tools=False, tool_truncated=0, tool_deltas_seen=0,
+        # TASK 177: the field the writer reads for `refused_read_only`.
+        # The double is a `SimpleNamespace` on purpose -- a missing field
+        # is an AttributeError the writer's `except` swallows, so the row
+        # vanishes and this test reads `0 == 1`, which is how the key
+        # announced itself here rather than passing silently.
+        tool_refused_read_only=0,
         tool_deltas_dropped=0, request1_finish_reason="stop", text=reply)
     RunEngine._record_tool_loop(engine, run)
     assert len(written) == 1
