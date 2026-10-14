@@ -3244,6 +3244,20 @@ other worker's box; a brief names the box it is for.
   receipt watchers carry a `LOST MEASUREMENT` branch; one written fresh did
   not. Every sampler distinguishes a failed read from an empty one in its
   output, and a negative verdict prints the count of samples that READ.
+- A CENSUS WHOSE LARGEST BUCKET IS NULL HAS CLASSIFIED NOTHING: on 2026-10-14
+  results 170 section 12.7 said there was 'no `briefing_fetch` row in the ledger
+  at all' from a census of `$.event` over `source='integration'` that printed
+  `(None, 130)` beside the two events it reported, and 263 such rows sat under
+  `$.job` since 2026-09-06 (two naming conventions in one source: `$.job` for
+  the briefing and scrobble jobs, `$.event` for the summary and nightly rows);
+  gx10-1 read past its own NULL bucket, the planning session caught it at the
+  writer (briefing.py:898) before brief 182 was built on it, and the sweep is
+  at 51add66f. A group-by over a JSON key prints its NULL bucket as the first
+  line, a NULL bucket larger than any named one is a second key to census, and
+  the two censuses are published side by side. And a dig's verdict names the
+  STORE it read: an append-log can be re-read at leisure, a state row keyed by
+  name cannot be re-read at all, and 'unrecoverable' about the former is a
+  wrong mechanism wearing a right conclusion.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
