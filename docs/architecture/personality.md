@@ -616,8 +616,8 @@ in the note.
 | 3.7 | the decision engine D1 to D3 | LIVE | on the Tier B key (64); D4 to D6 NOT BUILT |
 | 3.8 | receptivity posteriors | LIVE | 141 |
 | 3.8 | motive gains from the nightly pass | READ OWED | |
-| 4.1 | the inner life's mulling turn with self-effects | NOT BUILT | RYAN-DECISIONS 71. History and measurement in results 173 sections 8 and 9: the appraise/propose chain and its self-effects were superseded on 2026-10-12, and the reflective faculties' silence predates that by ten days for an unrelated reason (the 4.3 row) |
-| 4.2 | research on its own; a web search tool | NOT BUILT | |
+| 4.1 | the inner life's mulling turn with self-effects | NOT BUILT | brief 181 (ruled 2026-10-14, RYAN-DECISIONS 71). History and measurement in results 173 sections 8 and 9: the appraise/propose chain and its self-effects were superseded on 2026-10-12, and the reflective faculties' silence predates that by ten days for an unrelated reason (the 4.3 row) |
+| 4.2 | research on its own | NOT BUILT | `web_search` and `web_fetch` EXIST (`brain/tools/web.py`, no key; the first version of this row said otherwise); what is missing is the faculty that uses them between turns (brief 181) |
 | 4.3 | preoccupation | LIVE | 1,360 passes, newest 2026-10-14T17:34Z; its arms carry real expiries, so it keeps re-checking (71) |
 | 4.3 | loom, reverie | LIVE | starved (brief 178): fire on schedule and return `nothing to work on` every time: 4/4 and 3/3 arms held since 2026-10-02, `expires_at` absent because `loom.py:202` omits `expires_in_s`, freed only at 30 days untouched. Four and three thoughts per thirty days by construction (71, 2026-10-14) |
 | 4.3 | counterfactual replay, the hypothesis ledger | BUILT-OFF | **never once run**: 0 `reflective_pass` rows all-time, 0 priors, 0 conjectures. The knobs are ABSENT from the brain's environ, not set off -- 18 of 22 `BRAIN_MIND_*` names unset, so the enabled set is the dataclass default. Their nightly halves DO run, pruning empty lists (71, 2026-10-14) |
@@ -639,6 +639,6 @@ in the note.
 | 8 | reflective tagging; voiced-only writeback; read-only at the registry | LIVE | read-only at execution: 177 |
 | 8 | the echo cut | READ OWED | |
 | 9 | memory, camera, briefing, deep think, enrolment tools | LIVE | the briefing filled first on 2026-10-14. **175 is IN THE TREE at `d8ca672b`, not yet on the robot**: paced per host on the host's own `x-ratelimit-reset` (reddit is one request per 60 s per host, measured), five items per source (decision 72), `FETCH_WALL_CAP_S` 300 s because the scheduler cancels at the cap. gx10-1 publishes at its next gated brain restart; this note moves to the fill itself once a post-restart `briefing_fetch` row is read |
-| 9 | home automation, Roon play, web search | NOT BUILT | status readers only |
+| 9 | home automation, Roon play | NOT BUILT | status readers only; web search and fetch are LIVE tools (`brain/tools/web.py`) |
 | 11 | the console's per-faculty views | LIVE | the six-domain map as navigation: READ OWED |
 | 12 | the body plan | LIVE | the speech box on the switch since 2026-10-12 |
