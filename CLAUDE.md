@@ -3116,6 +3116,19 @@ other worker's box; a brief names the box it is for.
   of apostrophes made 172's head delta 1,419 where the engine's own rendering
   reads 1,324 (gx10-2, the same day); a count that disagrees with the engine's
   `/tokenize` by a few percent is a renderer difference before it is a finding.
+- A VERDICT READ IS DRIVEN AGAINST A RUN WHOSE ANSWER IS ALREADY KNOWN BEFORE IT IS
+  USED ON A RUN WHOSE ANSWER IS NOT, and THE FLAGS YOU CHOSE CAN REMOVE THE EVIDENCE
+  YOU THEN REASON FROM: `pyproject.toml:55` sets `addopts = "-q -p no:cacheprovider
+  --import-mode=importlib"`, so a pytest command that passes `-q` AGAIN runs at
+  `-qq`, which suppresses the summary count line; on 2026-10-14 gx10-2's replay
+  of a red test-orders seed demanded that line, found it absent, believed the
+  absence, and reported a reaped run to gx10-1 before retracting it, while both
+  logs were complete and byte-identical (95,327 bytes, 0 anchored FAILED) and
+  looked like two witnesses to a death. One `pytest` on one file under the exact
+  flags takes ten seconds and shows the count missing before sixteen minutes of
+  suite logs are read through it; a `-q` doubling an `addopts` `-q` is invisible
+  at the call site. The blind-instrument family with a new trigger: the
+  instrument was fine and the operator's own flags blinded it.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
