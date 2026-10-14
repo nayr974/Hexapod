@@ -3019,7 +3019,14 @@ other worker's box; a brief names the box it is for.
   `:8000`, `pip show body` on the Pi) and gx10-1 rightly refused it and used the
   allowlisted surface, which answered better (the process's self-report, not the
   supervisor's view); a brief's operational verb is read against the box's
-  permissions as well as its files.
+  permissions as well as its files. And A `sed -n` RANGE IS READ UP TO ITS
+  ENCLOSING `name=` LINE FIRST: twice in one window gx10-1 cited another
+  emotion's pulls for `happy` (`curious`'s :251/:257, then `sad`'s :116-128;
+  `happy` opens at :281 and its pulls are :296-298, `StaticPull(CH_HEAD_PITCH,
+  -0.55, 2.0, lifetime_s=3.0)` chin UP by the file's own sign comment, antennas
+  without a lifetime), and the shared property (head pulls fade at 3 s, antennae
+  do not) was TRUE of both blocks, so the conclusion could not reveal the wrong
+  citation; the block's own name line is the discriminator (gx10-2 caught it).
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
