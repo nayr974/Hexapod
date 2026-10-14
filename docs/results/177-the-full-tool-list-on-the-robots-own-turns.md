@@ -228,8 +228,28 @@ Unit `gates180` on gx10-2, the union of 177, 180 and gx10-1's 176. **`xfailed`
 went 2 -> 1**, which is this task's own trace in the verdict line: the strict
 pin was promoted, so it is one of the 8,683 now.
 
-**The publish is gx10-1's**, with a gated brain restart, and the step line
-reads the first three bids: `tools_offered` (9, where it read 3), `cached`
+**PUBLISHED 2026-10-14T22:56:43Z by gx10-1** (live tree `34bb4c33` ->
+`19641c4d`, child pid 4051809, NRestarts 0, `/health` 200 inside 3 s, quiet
+gate OPEN on five clauses; live `tools.count` 9 and `prefix_tools` 9, warm
+cached 17,600 of a 17,617-token prompt). The three blobs this task changed are
+byte-identical between the receipted tree `a46a9c3b` and the running one.
+
+**AND THE READ IS OWED, NOT TAKEN: `runs` holds 0 rows since the restart.**
+The robot has not bid once, so there are no first three bids and there is no
+`refused_read_only` on any row yet. That is recorded as owed rather than
+reported as a zero — a count of 0 bids and a count of 0 refusals on 94 bids
+are different facts and only one of them is a reading. The audit rows say
+ON THE ROBOT with the sha and the stamp, and do NOT claim the measurement.
+
+**One prediction of section 8 paid within seconds, on a different key.** Three
+seconds after the restart gx10-1 read `/health` and `d["body"]["policy"]`
+raised `KeyError`: the gaze relay had not started, so the key was ABSENT. A
+`.get("policy", {})` would have read `asleep=0, passed=0` and filed it as a
+176 regression against the tree just published. The warning was written about
+`refused_read_only` and it caught `body.policy`; a `getattr` default cannot
+report absent and neither can a `dict.get`.
+
+**The step line, when a bid happens**, reads: `tools_offered` (9, where it read 3), `cached`
 against the nearest voice turn by the 172 pairing's query, and the wait to
 first words from `tts_trace`. Two things it must branch on KEY PRESENCE and
 never on 0: `refused_read_only` does not exist on a row from before that

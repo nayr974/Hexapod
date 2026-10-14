@@ -142,6 +142,30 @@ refuse **every receipt either box takes**, not merely the daytime ones.
 (`social_interpret` is `every_s=300`, not a cron, and is outside this grid by
 construction — noted so a reader does not go looking for it.)
 
+## 3c. The span is a CAP, and the 22:17Z fire measured what it actually costs
+
+The 22:17Z briefing — the fire this receipt's own grid read named — ran while
+gates180 was in its test gate, and gx10-1 read it: **185 s fetch, 16.2 s
+summarize**, 18 of 18 sources, 86 items, reddit waits 61/60/59, `retried 0`,
+`skipped 0`. It reproduces the 19:17Z fill exactly, so 175 now has two
+independent fills behind it.
+
+**So `briefing_summarize` cost 16.2 s against the 180 s cap this tool adds to
+the span, and the cap is still the right number.** A refusal bounds the worst
+case: the cap is what the scheduler will let the handler take before it
+cancels the row, and a receipt that started 17 s after the fire would kill a
+summary that was going to succeed just as surely as one that started at the
+fire. The measured span describes the day; the cap describes what may happen.
+They are not interchangeable and the tool must not quietly prefer the smaller
+number — which is also why section 2's table calls the column `model span` and
+not `duration`. (gx10-1's 170 section 12.8 records the same distinction from
+the briefing's side.)
+
+The cost of the cap being generous is 8 minutes of refusal every 3 hours, or
+about 4.4 percent of the day's windows; the cost of it being tight is a fill
+killed after its network work succeeded, which is the thing 180 exists to
+prevent and which the record shows happening by luck twice in one day.
+
 ## 4. The zone, and a check that could not fail
 
 The walk is minute-by-minute **in `America/Vancouver`**, because that is where
