@@ -2095,7 +2095,8 @@ def test_the_turns_source_domain_is_classified_into_exactly_three_buckets():
     assert GATE.TURN_SOURCES == domain, (
         f"the tool's copy of the CHECK has drifted from the schema: "
         f"{GATE.TURN_SOURCES} against {domain}. The tool quotes "
-        f"schema.sql:55-56 verbatim and slices its buckets out of that tuple, "
+        f"the turns.source CHECK in schema.sql verbatim (grep the CHECK, not "
+        f"a line number) and slices its buckets out of that tuple, "
         f"so it must be re-quoted in the same commit as any migration.")
     # THE CHECK'S OWN ORDER, pinned LAST. The tool's buckets are SLICES of its
     # copy of this tuple, so a REORDER in the schema would silently re-bucket

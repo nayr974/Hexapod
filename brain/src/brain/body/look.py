@@ -1,8 +1,9 @@
 """`[LOOK:<ref>]` resolved by the brain into one `look_at` frame (contract 4.11).
 
-Task 38 Part B.3. This is what closes Pi-side item 1 -- the object look --
-**when the shell is the body**, and it is deliberately additive for the app
-that is on the robot today.
+Task 38 Part B.3. This is what closes Pi-side item 1 -- the object look -- on
+the body package that IS the app on the robot (`body/src/body`, 0.8.10), and
+it is deliberately additive: the frame it adds is new, and nothing the app
+already reads changes.
 
 WHAT IT DOES
 
@@ -16,9 +17,11 @@ WHY IT WATCHES THE DELTAS RATHER THAN THE TERMINAL
 
   Two reasons, and the second is a live finding.
 
-  1. The head should turn while the robot is speaking, which is what the
-     deployed app does today by parsing the tag out of the delta stream.
-     Waiting for the terminal would turn it after the reply was written.
+  1. The head should turn while the robot is speaking, which is what the app
+     on the robot does today by parsing the tag out of the delta stream. That
+     app is `body/src/body` at 0.8.10 -- `app` and `version` on
+     `http://192.168.88.2:8765/status` say so. Waiting for the terminal would
+     turn it after the reply was written.
 
   2. **A tag split across a delta boundary matched neither half.** On run
      `rc6c907da4b13` an `[EMOTION:` split across two deltas matched neither
@@ -37,14 +40,25 @@ WHY IT WATCHES THE DELTAS RATHER THAN THE TERMINAL
 
 WHAT IT DOES NOT CHANGE, AND THIS IS THE CONSTRAINT
 
-  **The Pi-side parser stays as it is for the old app.** The tag is NOT
-  stripped from `assistant_delta` here -- contract 4.3's plain text is a v2
-  change this part does not make, because the deployed app reads the tag out
-  of the delta itself and is the way back from every Phase 5 slice. So the
-  old app sees exactly the bytes it saw yesterday and additionally receives a
-  `look_at` frame, which v1 section 2.2 says it ignores with no effect and no
-  reply ("a reimplementation of the body must still ignore unknown types",
-  v1 section 4). The shell acts on it; the old app does not notice it.
+  **The tag is NOT stripped from `assistant_delta` here.** Contract 4.3's
+  plain-text delta is a v2 change this part does not make, and the app on the
+  robot parses the emotion tag out of the delta stream itself (reason 1
+  above), so stripping it here would take away the bytes that app acts on.
+  What this adds is one more frame: `look_at`, which v1 section 2.2 says a
+  body ignores with no effect and no reply if it does not handle the type
+  ("a reimplementation of the body must still ignore unknown types",
+  v1 section 4). So this is additive by the contract, not by a fallback.
+
+  RETIRED FRAMING, 2026-10-14. This block used to say the parser "stays as
+  it is for the old app" and that "the shell acts on it; the old app does not
+  notice it". There is no old app and no second deployed app: `body/src/body`
+  IS the application running on the robot (`app`/`version` on
+  `http://192.168.88.2:8765/status` read `body` / `0.8.10` on 2026-10-14),
+  and it DOES handle `look_at` -- `motion/consumer.py`'s `_on_look_at`,
+  counted on `/status` at `motion.look_at` (`open_loop` read 0 that day).
+  `~/Repos/RRRobot` is a read-only SOURCE tree for ported rules and runs
+  nowhere. The "way back from every Phase 5 slice" argument rested on that
+  second app and does not survive it.
 
 THE PERSON BRANCH IS OFF IN CODE, AND WAS OFF TWICE
 
@@ -72,14 +86,26 @@ THE PERSON BRANCH IS OFF IN CODE, AND WAS OFF TWICE
   motion code" is now a thing to WATCH rather than a gate to pass: if the open
   loop misbehaves on a person, the way back is removing one env line.
 
-THE CONFIDENCE FLOOR IS THE PI'S OWN
+THE CONFIDENCE FLOOR IS THE BRAIN'S OWN, AND THAT IS A CHANGE OF STATUS
 
-  `core_tools._try_object_look` refuses the turn when `yaw_deg is None or
-  bearing_conf < 0.25` (`_OBJECT_LOOK_MIN_CONF`; transcribed in
-  `brain/console/perception_views.py`'s header). The brain applies the same
-  floor, so it never commands a look the app it replaces would have refused
-  -- and a `[LOOK:x]` below the floor produces no frame at all, which leaves
-  the body's own behaviour exactly where it was.
+  The floor was inherited as a MIRROR. `_try_object_look` refuses the turn
+  when `yaw_deg is None or bearing_conf < 0.25` (`_OBJECT_LOOK_MIN_CONF`,
+  transcribed in `brain/console/perception_views.py`'s header), so the brain
+  applied the same number on the reasoning that the Pi would refuse the turn
+  anyway and commanding one would be pointless.
+
+  **THAT REASONING NO LONGER HOLDS AND THE VALUE HAS NOT BEEN RE-DECIDED.**
+  `_try_object_look` lives ONLY in `~/Repos/RRRobot`
+  (`robot/src/rrrobot/tools/core_tools.py:261`, measured 2026-10-14: zero
+  definitions of it in this repo), which is a read-only SOURCE tree for
+  ported rules and runs nowhere. The application on the robot is
+  `body/src/body` at 0.8.10, and it applies NO bearing-confidence floor at
+  all -- `bearing_conf|MIN_CONF|min_conf` matches 0 lines under
+  `body/src/body/` on that date. So `LOOK_MIN_BEARING_CONF` is not mirroring
+  a downstream refusal any more; it is the ONLY floor, which makes it a
+  policy nobody has reviewed as one rather than a transcription. A
+  `[LOOK:x]` below it still produces no frame -- what is no longer true is
+  that the body would have refused the same look.
 """
 
 from __future__ import annotations
@@ -98,14 +124,22 @@ Frame = dict[str, Any]
 #: `emotion_tags.ACTION_TAG_RE`'s label for this tag. One spelling.
 LOOK_LABEL = "LOOK"
 
-#: `core_tools._try_object_look`'s `_OBJECT_LOOK_MIN_CONF`. Below this the Pi
-#: refuses the turn, so the brain does not command one either.
+#: Transcribed from `_OBJECT_LOOK_MIN_CONF` in `~/Repos/RRRobot`'s
+#: `tools/core_tools.py` -- PROVENANCE ONLY, that tree runs nowhere. The
+#: original comment here said "below this the Pi refuses the turn, so the
+#: brain does not command one either"; the app on the robot
+#: (`body/src/body`, 0.8.10) has no bearing-confidence floor, so this is the
+#: only one and it has never been decided on its own merits. See the module
+#: docstring's floor section.
 LOOK_MIN_BEARING_CONF = 0.25
 
-#: Contract 4.11's `hold_ms`. 2.5 s is the hold in the Pi's own
-#: `look_yaw_with_hold(yaw_deg, 0.5, 2.5)`, which is what a resolved look
-#: does on the app being replaced (results 36 G.5 item 2). Carried, not
-#: re-derived: the number is Part D's to change against the real motion code.
+#: Contract 4.11's `hold_ms`. 2.5 s MATCHES THE LIVE APP, re-measured
+#: 2026-10-14: `body/src/body/motion/consumer.py:108-109` carries
+#: `LOOK_TURN_DURATION_S = 0.5` and `LOOK_HOLD_DURATION_S = 2.5`, and
+#: `_on_look_at` passes those explicitly, so `look_yaw_with_hold`'s own
+#: signature defaults (0.45 / 2.0) are never the ones in force. Unlike the
+#: floor above, this number survived the move -- "the app being replaced"
+#: was the old framing, not a wrong figure (results 36 G.5 item 2).
 LOOK_HOLD_MS = 2500
 
 #: TASK 113: the look horizon is ONE constant and it lives at the route, as

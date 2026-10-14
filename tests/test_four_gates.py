@@ -937,9 +937,10 @@ def test_THE_sum_of_exits_TOKEN_IS_UNCHANGED_SO_EXISTING_READERS_STILL_READ_IT()
 # tracked and tested that same day and the CALL was never written: over 9,579 tracked
 # files there are 33 references to it and exactly ONE executes it
 # (`tests/test_box_census.py`, through `--stdin`), the rest being prose, usage text and
-# `tools/four_gates.sh:61`'s comment citing the rule it did not implement. A tested
-# instrument with no subject -- the `Gate.decide`-has-no-production-caller shape inside
-# the thing both boxes gate with.
+# `tools/four_gates.sh`'s own comment citing that rule and implementing none of it
+# (grep `box_census.sh`, 2026-10-03, under WHY THIS FILE IS TRACKED -- it has moved
+# from `:61` to `:72` already). A tested instrument with no subject -- the
+# `Gate.decide`-has-no-production-caller shape inside the thing both boxes gate with.
 #
 # SO THESE ARMS TEST THE CALL AND NOT THE MATCHER. `tests/test_box_census.py` stays the
 # matcher's test and drives it through `--stdin`; what could not be seen from there is

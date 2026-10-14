@@ -349,8 +349,16 @@ not evidence about facing. It becomes valid the moment the tap sends `facing`.
    none.** The message governs where it is not silent, so item 1 is a test
    only. Recorded because the two documents disagree and a later reader will
    find step 1 unimplemented.
-3. **`_waiting_phase` is at `gaze.py:490`, not `:496-504`** (the brief's range
-   is its body) **[measured]**. `snapshot()` at `:710` is right.
+3. **`_waiting_phase` is at `gaze.py:513`, not the brief's `:496-504`** (that
+   range is its body) **[measured]**. `snapshot()` is at `:729`. CORRECTION,
+   2026-10-14: this item first said `:490` and `:710`, and both figures were
+   already stale at the commit that published them -- my own `09a03515`
+   extracted `_released_s` and inserted it ahead of `_waiting_phase`, so the
+   sentence described the tree one commit back, and `:490` now lands on
+   `_released_s`'s own `def`. The item's point is unchanged: the brief cited
+   the body and not the `def`. What locates these is the name --
+   `grep -n 'def _waiting_phase' body/src/body/motion/gaze.py` -- and the
+   numbers above are good only at `3023a9ff`.
 4. **Counts that moved under the brief, all in the same direction and none
    changing a ruling** **[measured]**: `social.gaze_policy` 12,861 rows with
    1,372 carrying `$.who` (10.7 %) against the brief's 12,749 / 1,332 (10.4 %);

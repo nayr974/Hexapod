@@ -277,9 +277,13 @@ CLAUSE 5 -- Ryan's own quiet since his last turn. WAIVED BY DEFAULT: the
     WHAT IS MEASURED, AND THE CLOCK TRAPS IT STEPS AROUND.
       * `SELECT max(ts) FROM turns WHERE role = 'user'
         AND source IN ('voice', 'web')`.
-        `brain/src/brain/store/schema.sql:47` carries the role column's own
-        CHECK, `role IN ('user', 'assistant', 'system')`, and `:55-56` carries
-        the source column's, so neither name is a guess. WHY THE SOURCE FILTER
+        `brain/src/brain/store/schema.sql` carries the role column's own
+        CHECK, `role IN ('user', 'assistant', 'system')` -- grep
+        `role          TEXT NOT NULL CHECK`, for the same reason as below --
+        and the same file's
+        `turns.source` CHECK carries the source column's -- grep
+        `source        TEXT CHECK`, which has moved twice and is why no line
+        number is given here. So neither name is a guess. WHY THE SOURCE FILTER
         IS THERE AT ALL is THE POPULATION section below, and it is the one
         thing about this clause most likely to be read as a tidy-up: it is not.
         NO TURN TEXT IS READ OR PRINTED: the five queries name `ts`, `role`,
@@ -346,10 +350,11 @@ CLAUSE 5 -- Ryan's own quiet since his last turn. WAIVED BY DEFAULT: the
         does not waive the shape control.
     THE POPULATION: `role='user' AND source IN ('voice', 'web')`.
     A `role='user'` ROW IS NOT RYAN'S TURN, and reading it as one was a real
-    fault in this clause, not an untidiness. `schema.sql:55-56` carries the
-    column's own CHECK (`TURN_SOURCES`, quoted there verbatim with its line
-    numbers); his two channels are SLICED out of it and never retyped, the same
-    way `RYAN_ROLE = TURN_ROLES[0]` is.
+    fault in this clause, not an untidiness. The `turns.source` CHECK in
+    `schema.sql` carries the column's own domain (quoted verbatim at
+    `TURN_SOURCES` here; grep that name rather than a line number, which has
+    moved twice); his two channels are SLICED out of it and never retyped, the
+    same way `RYAN_ROLE = TURN_ROLES[0]` is.
 
     WHAT WENT WRONG. Migration 0020 (`turns_source_social`, task 137 E2,
     applied 2026-10-03) gave the social layer `role='user'` rows with
@@ -946,9 +951,10 @@ CLAUSE5_SHAPE_SQL = (
 #: no longer tell you. THIS IS THE LINE THAT CAUGHT THE FAULT on 2026-10-13 --
 #: the clause printed 255 s of quiet and this printed `'social'` beside it -- so
 #: a narrowed version would read `'voice'` for ever and see nothing.
-#: The domain is `schema.sql:55-56`, four values and NULL, carried as
-#: `TURN_SOURCES`; the comment here said `schema.sql:50` and listed three until
-#: 2026-10-13.
+#: The domain is the `turns.source` CHECK in `schema.sql` -- SEVEN values and
+#: NULL -- carried here as `TURN_SOURCES`, which is the name to grep: this
+#: comment said `schema.sql:50` and listed three until 2026-10-13, then
+#: `:55-56` and four until 2026-10-14, while the line numbers moved to 63-65.
 CLAUSE5_SOURCE_SQL = (
     "SELECT source FROM turns WHERE role = :role ORDER BY ts DESC, id DESC LIMIT 1"
 )

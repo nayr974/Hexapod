@@ -2305,12 +2305,16 @@ class Brain:
             self.sfx,
             ledger=emotion_ledger,
             #: TASK 167: the reply's own emotion tag may not aim the head
-            #: while a conversation is in progress. The reading comes from
-            #: the ONE site that computes it -- the scene row's state against
-            #: `rows.CONVERSATION_ACTIVE_STATES`, which is what
-            #: `MomentTask.tick` reads at `moment.py:1804-1805` -- and never
-            #: from a second spelling of that set. A callable, because this
-            #: object is built once and the answer changes every few seconds.
+            #: while a conversation is in progress. The reading goes through
+            #: `scene.in_conversation`, which is the helper for callers with
+            #: no scene row in hand -- this tap is built once at boot and
+            #: holds none. `MomentTask.tick` spells the same expression
+            #: inline (grep its `in_conversation = (` read in `moment.py`)
+            #: because it already holds this tick's row and must not re-fetch
+            #: it; the comment above that read is the argument. What is named
+            #: ONCE is the SET, `rows.CONVERSATION_ACTIVE_STATES`, and
+            #: neither site re-spells it. A callable, because the answer
+            #: changes every few seconds.
             in_conversation=self._scene_in_conversation,
             anchor=VOICE_ANCHORS.offer,
             # 2026-09-18: the offer may now be HELD for a run whose driven

@@ -386,16 +386,25 @@ def conversation_block(
 def in_conversation(store: Any) -> bool:
     """Is a conversation in progress, from the scene row the writer wrote.
 
-    **TASK 167, AND IT IS ONE READER FOR TWO CONSUMERS ON PURPOSE.**
+    **TASK 167, AND IT IS THE READER FOR CALLERS WITH NO ROW IN HAND.**
     `MomentTask.tick` has asked this question since 156(b) and the emotion tap
-    needs the same answer at `app.py:2205`; two call sites spelling
-    `conversation.state in CONVERSATION_ACTIVE_STATES` would be the
-    two-spellings fault with the one reading the whole social layer shares,
-    which is the fault `moment.py:1782-1789` already argues against for the
-    first consumer ("never re-derived from `speaking` and `runs_in_flight`
-    here -- that would make this a second speller of the writer's verdict").
-    So the set is named once, here, beside the `conversation_block` that
-    produces it.
+    needs the same answer at the ONE `emotion_tap(` call in `app.py`, where it
+    arrives as that call's `in_conversation=` argument --
+    `tests/rules/test_emotion_tap_facing.py` pins that call and its argument
+    by AST, so grep the call and not a line number. The tap is built once at
+    boot and holds no scene row, which is what this helper is for.
+
+    **THE EXPRESSION HAS TWO SPELLINGS ON PURPOSE; THE SET HAS ONE.**
+    `MomentTask.tick` keeps its own inline `conversation.state in
+    CONVERSATION_ACTIVE_STATES` because it already holds this tick's row:
+    this helper's read would be a SECOND read of one row inside one tick
+    and the two could disagree. The argument is the comment above `tick`'s
+    own `in_conversation = (` read in `moment.py` -- that is where it lives
+    and what to grep. What is spelled exactly once is the SET,
+    `CONVERSATION_ACTIVE_STATES` in `rows.py`, and neither site re-types its
+    members. An earlier version of this docstring claimed one reader for two
+    consumers and argued against a second call site; the tree has always had
+    two, for the reason above.
 
     **AN UNREADABLE OR ABSENT ROW IS NOT A CONVERSATION**, which is the
     permissive direction by Ryan's rule: a missing reading leaves an

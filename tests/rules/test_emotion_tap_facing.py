@@ -90,7 +90,9 @@ def _scene_row(store, *, runs_in_flight: int) -> dict:
 
 
 def _tap(sink, store=None):
-    """The real tap, with the real reader bound exactly as `app.py:2205` binds it."""
+    """The real tap, with the real reader bound exactly as the ONE
+    `emotion_tap(` call in `app.py` binds it (grep the call).
+    """
     kw = {}
     if store is not None:
         kw["in_conversation"] = lambda: scene_mod.in_conversation(store)

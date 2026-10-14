@@ -56,14 +56,28 @@ THE INTENSITY SCALE, WHICH IS A TRAP AND IS MADE IMPOSSIBLE (the D.1 pattern)
     * `test_a_wire_intensity_of_one_reaches_the_voice_as_alpha_one` runs the
       identity form (the wire number passed straight through) and fails it.
 
-UNTESTED UNTIL THE ROBOT
+WHAT THE ROBOT HAS EXERCISED, BY COUNTER (`/status`, 2026-10-14)
+
+  `http://192.168.88.2:8765/status` carries this consumer's own counters
+  under `motion.*` -- re-measure there rather than trusting this list.
 
   * `look_at` with `kind != "person"` calls `manager.look_yaw_with_hold`,
-    whose `DirectedTurnVoice` has never turned a real head from this package.
-  * No `emotion` frame has driven a servo. What is tested is that the right
-    manager call is made with the right numbers.
-  * `sfx` will not be exercised as anything but a counter until slice 3, by
-    construction.
+    and `motion.look_at.open_loop` reads 0: that arm has never run on the
+    robot, so its `DirectedTurnVoice` has never turned a real head from this
+    package. The pair's other half is the moving control --
+    `motion.look_at.as_target` reads 96, so the counter and the frame path
+    are live and the 0 is an ABSENCE, not a blind instrument.
+  * `emotion` frames HAVE been applied on the live robot:
+    `motion.emotion.applied` reads 392, with `facing_off` 16, `facing_bad` 0,
+    `unknown_tag` 0, `cleared` 0 and `last_tag` "thinking". The line that
+    stood here until 2026-10-14 said "no `emotion` frame has driven a servo";
+    392 applications through `_on_emotion` refute it. The counter sits at
+    THIS consumer's own manager call and not at the servo, so what it proves
+    is that the frames arrived and were applied. What the tests here cover is
+    unchanged: the right manager call, with the right numbers.
+  * `sfx` is still a counter and nothing else: `motion.sfx.accepted` reads
+    601 with `dropped_no_audio` 601 -- every frame accepted, none played,
+    which is `_on_sfx` by construction until slice 3.
 """
 
 from __future__ import annotations
