@@ -3102,6 +3102,20 @@ other worker's box; a brief names the box it is for.
   expression over the same quantity exists: `submit.py:139-140`'s
   `rest_factor >= 1.0` was one, so the door took the predicate and the factor
   became row telemetry, five signatures threaded, read once at the occasion.
+- `json LIKE '%"event": "x"%'` CANNOT USE AN EXPRESSION INDEX: a ledger read measured
+  3,838.61 ms against `json_extract(json,'$.event')`'s 0.24 ms on 1,621,678 rows,
+  same id returned, 16,000x, the LIKE form filtering on `source` alone and sorting
+  a temp B-tree over every perception row, a 30 s cache hiding it at one poll in
+  thirty (gx10-1's finding, 2026-10-14, routed through gx10-2). The pin is on the
+  QUERY PLAN containing `AND <expr>=?` for the indexed expression, never on the
+  returned value, which was right the whole time (the `request_success_total
+  {abort}` family: registered, exported, never the instrument anyone thought).
+  And a prompt rendered for a token count is rendered through the ENGINE's
+  template environment: jinja2's default `tojson` is htmlsafe where
+  transformers' is `json.dumps(ensure_ascii=False)`, and tool descriptions full
+  of apostrophes made 172's head delta 1,419 where the engine's own rendering
+  reads 1,324 (gx10-2, the same day); a count that disagrees with the engine's
+  `/tokenize` by a few percent is a renderer difference before it is a finding.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
