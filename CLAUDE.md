@@ -3361,6 +3361,20 @@ other worker's box; a brief names the box it is for.
   before and after counts both printed 0 and reconciled to a tidy +0, the second
   box in two days blinded by its own flag doubling; a collection count is taken
   without `-q` and shown non-zero before it is compared.
+- A RULE WRITTEN ABOUT A POPULATION IS NOT YET A READING OF WHICH POPULATION IS IN
+  THE STORE TODAY: 178 gave every NEW loom and reverie arm an expiry and pinned
+  'an arm with no expiry is not an expired arm', and the seven arms holding both
+  caps since 2026-10-02 have no expiry, so the fix as landed changes nothing the
+  robot does until about 2026-11-01 (gx10-2, 2026-10-15; the agreed discriminator
+  'live_arms still at the cap means 178 did not take' was wrong in exactly that
+  direction; the repair is brief 190, at the data for the named prefixes, not at
+  the reader). A fix to a writer is followed one step to the rows already
+  written, counted by prefix before the brief is called done. AND `LIKE '%arm%'`
+  WAS THE CONVENIENCE THAT WIDENED A PATTERN PAST ITS SUBJECT: gx10-1's baseline
+  query selected `key` under `LIKE '%curiosit%' OR LIKE '%arm%'` and listed 37 KB
+  of `state` keys carrying his curiosity subjects (a crossing, self-reported; the
+  file removed, the reading retaken as counts by prefix). The state table's keys
+  are counted by prefix and never selected.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
