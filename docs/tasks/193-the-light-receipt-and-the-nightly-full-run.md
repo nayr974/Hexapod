@@ -8,6 +8,17 @@ planning session, 2026-10-15. **Serves: none** (the landing procedure, not the
 robot's behaviour). Ruled by Ryan, RYAN-DECISIONS 76, verbatim: "sure let's
 adopt 76".
 
+## Step 0 (small, first): the tokenizer declaration
+
+`nvidia/Qwen3.8-Flash-Next-FP4-Local` (revision b9ce18a6) joins
+`tests/rules/test_align_head_candidate.py`'s `DECLARED` with its reason (the
+next Tier A engine, downloaded 2026-10-15 by 194 stage 1), and the docstring
+of `test_AN_UNDECLARED_REPO_ON_A_TMP_HUB_IS_FOUND_AND_NAMED` gets a dated
+correction: something undeclared WAS present on gx10-1 from 22:52Z that day
+and the `if extra:` branch executed in production for the first time. The
+tokenizer is byte-identical to the live checkpoint's, so the parametrised
+case adds no new assertion, only its name.
+
 ## What changes
 
 Today every landing runs five gates (lint, test, test-overlay, test-orders,
