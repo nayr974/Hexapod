@@ -3321,6 +3321,18 @@ other worker's box; a brief names the box it is for.
   OPEN headings and read nothing beneath. The planning session's half: a line
   to Ryan saying work waits on him carries the presence read it rests on, and a
   worker's 'he is not here' is relayed only with its query.
+- A CAP THAT WRITES A ROW ON REFUSAL AND COUNTS ROWS TO DECIDE THE CAP NEVER CLEARS:
+  the inner life's `passes_this_hour` (inner_life.py:450 over :419-423, no
+  predicate on run_id or capped) counted the faculty's own `capped` rows, so
+  after six passes `used` climbed 6 to 55 one tick a minute from 06:06Z to
+  07:00Z on 2026-10-15 and the faculty was inert 54 minutes into its first hour
+  (gx10-1's first live read; brief 186). The fourth instrument-that-counts-
+  itself on one box in a day (a census matching its own shell, a MIRRORED list
+  parametrised from the module it checked, preoccupation.py:447 evaluated 1,156
+  times refusing 0). A budget counts the thing it budgets (rows with a run_id),
+  never its own bookkeeping, and the test is sixty refused ticks leaving the
+  count where it was; and a TRIGGER FIRES ON A TRANSITION, not on a standing
+  flag: all six passes fired on one conversation's `ended` inside five minutes.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
