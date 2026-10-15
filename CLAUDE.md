@@ -3438,6 +3438,18 @@ other worker's box; a brief names the box it is for.
   (`loom.py:237`), opaque; the rule 'count by prefix, never list' is stated by
   population, and a whole key list is never dumped because the convenience is
   what widens it (gx10-1's slip, two arm keys printed, nothing of his leaked).
+- TWO RECEIPT MODES FROM 2026-10-15 (Ryan, RYAN-DECISIONS 76: "sure let's adopt
+  76"; brief 193 lands them): the receipt classifies the span it certifies and
+  runs LIGHT (`make lint` and one `make test`, no engine stop, about twelve
+  minutes) unless a path is under `perception/`, is a replay-marked test, or is
+  shared test infrastructure, in which case FULL (the five gates with the engine
+  stop, as before). The orders and clock gates still run on every tree, once a
+  night on gx10-2 against origin, with a red announced to the planning session
+  that morning. The push gate's union requirement follows the mode. Every rule
+  above about the five gates and the engine stop is read as applying to FULL;
+  the reason for the change is the record of 2026-10-14/15: ~58 minutes per
+  landing at 8,803 tests, receipts voided by the other box's pushes (176, 181,
+  183 three times), and one box publishing for both.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for

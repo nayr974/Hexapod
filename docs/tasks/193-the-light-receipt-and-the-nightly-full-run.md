@@ -1,0 +1,68 @@
+# Task 193: the light receipt, the nightly full run, and the engine stop only for perception (gx10-2, after 192)
+
+Box: gx10-2 builds (`tools/four_gates.sh`, `tools/push_gate.sh`, a nightly
+timer unit under `deploy/gx10-2/`, tests); gx10-1 adopts the light mode in
+its wrapper and asserts the wiring on its box. Results:
+`docs/results/193-the-light-receipt-and-the-nightly-full-run.md`. Author: the
+planning session, 2026-10-15. **Serves: none** (the landing procedure, not the
+robot's behaviour). Ruled by Ryan, RYAN-DECISIONS 76, verbatim: "sure let's
+adopt 76".
+
+## What changes
+
+Today every landing runs five gates (lint, test, test-overlay, test-orders,
+test-clock), about 58 minutes at 8,803 tests, and a receipt on gx10-1 stops
+Tier A for the replay arm. From this brief:
+
+1. **Two receipt modes, chosen by the diff, never by hand.** The receipt
+   computes the code paths of the span it certifies (the receipted tree against
+   `merge-base` with origin/main, as the push gate does) and classifies:
+   FULL when any path is under `perception/`, is a replay test (`-m replay`
+   marked, found by collection, not by filename), or is shared test
+   infrastructure (`tests/conftest.py`, `tools/pytest_clock_shift*`,
+   `pyproject.toml`'s pytest section, the Makefile's test targets,
+   `four_gates.sh` itself); LIGHT otherwise. LIGHT runs `make lint` and one
+   `make test`, no engine stop, no grid read needed; FULL runs the five gates
+   as today with the engine stop. The mode and the classifier's reasons are
+   the receipt header's first lines, and a landing names its mode in the
+   step line.
+2. **The engine stops only in FULL mode.** The stop exists for the replay
+   arm's GPU collision with the engine (the SIGSEGV family); a LIGHT receipt
+   declares no outage and never arms the restart timer. The classifier is
+   driven against a planted `perception/` path (FULL), a planted
+   `tests/rules/` replay test (FULL), a `brain/` change (LIGHT) and a
+   `docs/` change (the docs-only route, unchanged).
+3. **The nightly full run.** A `systemd --user` timer on gx10-2 (its own
+   cgroup, absolute paths, `WorkingDirectory=`, a ceiling) checks out
+   origin/main into a tmpfs worktree at 09:30Z (after the robot's nightly
+   window and the box's quiet), runs the five gates with no engine (gx10-2
+   has none), writes the verdict to `~/bench-archive/nightly/<date>/` with the
+   tree hash, the per-gate exits and the anchored FAILED lines, and appends
+   one line to a tracked `docs/results/nightly-receipts.md` at the box's next
+   push (date, tree, verdict, the failing tests' names). A RED nightly is a
+   message from gx10-2's session to the planning session that morning with
+   the failing names; GREEN is recorded and not announced. The timer is driven
+   once by hand before it is trusted, its first log line read, and
+   `ExecMainStartTimestamp`'s emptiness on a transient unit remembered (153 A).
+4. **The push gate's union requirement follows the mode**: a code push whose
+   span classifies LIGHT needs `make lint` and `make test` on the union; FULL
+   as today. `union_check.py` is unchanged.
+5. **Tests**: the classifier's four arms above; the mode line present in the
+   header; a LIGHT receipt that arms no restart timer and declares no outage;
+   the nightly's verdict file shape with a planted red; `tests/test_four_gates.py`
+   updated for the two modes with a stubbed `make`.
+6. **gx10-1's half**: `window_receipt.sh` passes the mode through (or lets the
+   receipt choose it), asserted on gx10-1 by a dry run that prints the mode
+   for a known LIGHT span and a known FULL span, named in its next publish's
+   step line.
+
+## Constraints
+
+Receipt announcements per run with tree, mode and due time; nothing on the
+robot's engine from a LIGHT receipt; the usual refusals.
+
+## Acceptance
+
+Results 193 with the classifier arms, the first LIGHT receipt's header and
+duration, the nightly's first hand-driven run and its first timer fire, the
+push gate's two routes, and gx10-1's wiring assertion. Report once at done.
