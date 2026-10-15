@@ -38,6 +38,14 @@ spends them); it updates the 4.1 note.
 
 ## Steps
 
+0. **The scene trigger is disabled** (RYAN-DECISIONS 75, 2026-10-15: "yes
+   disable it"): `scene_change` leaves the trigger table (its arming row
+   kept as a dated comment naming 151's object churn as the reason, and the
+   return path Ryan named: the old design keyed this on a NOVELTY SCORE from
+   SEV's events, so when the trigger comes back it is armed by SEV novelty
+   above a floor, never by `object.enter`, with a specific question); the
+   other three triggers stay;
+   a test asserts the trigger set equals the three; the 4.1 note says so.
 1. The frame names the moment set; the parser keeps an IDEA with an unknown
    moment under the default, counted; fixtures by calling the parser with
    the three shapes (known, unknown, no subject); reverse-apply shows the drop.

@@ -234,8 +234,11 @@ agenda, into its own notes. What it wants to say goes on the agenda, and the
 moment (3.5) chooses when, so the sleep and quiet rules hold over it by
 construction and there is still one decider.
 
-**4.1 Mulling.** When a conversation ends, a topic arrives (a briefing, an
-object, an overheard subject it may act on), or a quiet stretch begins, the
+**4.1 Mulling.** When a conversation ends, a topic arrives (a briefing,
+something genuinely new in the frame by SEV's novelty score and never an
+object re-detection (Ryan, RYAN-DECISIONS 75; the scene trigger is off until
+that score feeds it), an overheard subject it may act on), or a quiet stretch
+begins, the
 inner life takes a turn on its own hidden session, with the full tool list
 (RYAN-DECISIONS 70; read-only is enforced where a tool would run, not by
 hiding the tool) and the memory, briefing and research tools. It reads what
