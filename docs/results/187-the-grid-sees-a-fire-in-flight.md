@@ -76,6 +76,46 @@ Two corrections to what I and CLAUDE.md have both been writing:
   worse than plain silence, because a reader watching it refuse at 10:20Z had
   every reason to believe it was watching.
 
+### 2b. The decomposition: across the 189 minutes, the nightly is never named
+
+gx10-1 drove the same 195 samples against its own live pre-187 copy and asked
+the question I had not: **which job does each refusal NAME?** Re-derived here
+on gx10-2 against a scratchpad copy of the pre-187 body (not by reverse-
+applying the tree's own file, which was under a live receipt asserting
+`dirty-lines-before 0`), and it reproduces figure for figure:
+
+```
+195 samples from 2026-10-15T08:45:00Z: 160 CLEAR, 35 REFUSED
+the refusals, by the job each one NAMES:
+  briefing_fetch   17
+  boundary_0400    17
+  nightly_window    1      <- 08:45:00Z, the one minute the grace bought
+inside the span proper [08:46Z, 11:55Z), 189 minutes:
+  155 CLEAR, 34 REFUSED, and the nightly is named 0 times
+  by job: {'briefing_fetch': 17, 'boundary_0400': 17}
+```
+
+**Across the whole interval the nightly is actually running, the grid never
+once names it.** It refuses 34 times, always for a different job, and reads
+CLEAR for the other 155. Section 2a called that worse than plain silence; this
+is why the judgement is unnecessary -- the refusals are not merely
+uninformative, they are positively misleading about which job is being
+watched. A reader who saw `REFUSED -- briefing_fetch` at 10:20Z would conclude
+the tool was tracking work in flight, and the one job in flight was the only
+one it could not see.
+
+gx10-1's reading of how it survived review, adopted: **the behaviour looks
+correct from any single observation.** Refuse, refuse, clear, refuse reads as a
+tool making distinctions. No sampled stamp can tell a grid that watches
+everything from one blind to the longest span in it; only a question about an
+INTERVAL can. That is the argument for
+`test_THE_WHOLE_BLIND_INTERVAL_IS_CLOSED_minute_by_minute` being 190 readings
+and not three, and it is a better argument than the one I wrote beside the arm.
+
+And the cliff is confirmed from both boxes to the minute: `--at 08:45:00Z` rc
+95, `--at 08:46:00Z` rc 0. Nobody sampling at five- or ten-minute spacing finds
+that edge.
+
 ## 3. The fix
 
 `tools/job_grid.py`:
@@ -124,8 +164,10 @@ directions in one arm so the asymmetry is written down where it lives.
 
 ## 4. The tests
 
-Twelve new arms in `tests/test_job_grid.py` (47 in the file, was 36) and three
-in `tests/test_four_gates.py`.
+**Eleven** new arms in `tests/test_job_grid.py` (47 in the file, was 36) and
+three in `tests/test_four_gates.py`: **fourteen**, reconciled per file against
+the receipt's totals in section 6. The first draft of this paragraph said
+"twelve" and "15", and both were wrong -- see section 6a.
 
 The three the brief names, plus the two edges it does not:
 
@@ -172,7 +214,7 @@ work launched the whole suite from inside the suite, twice.
 Per CLAUDE.md -- a fix's test reproduces the defect on the pre-fix code, not
 only kills a mutant of the fix.
 
-**Reverse-applying `model_fires` to its pre-187 body:** 9 of the 15 new arms go
+**Reverse-applying `model_fires` to its pre-187 body:** 9 of the 14 new arms go
 red.
 
 ```
@@ -187,8 +229,8 @@ red.
   RED test_THE_WHOLE_BLIND_INTERVAL_IS_CLOSED_minute_by_minute
 ```
 
-The six that stay green are the controls, and that is the right answer for each
-of them: the 08:30Z coming-fire arm and the 12:00Z clear arm describe behaviour
+The five that stay green are the controls, and that is the right answer for
+each of them: the 08:30Z coming-fire arm and the 12:00Z clear arm describe behaviour
 187 did not change, the forced-header-with-nothing-in-flight arm likewise, and
 the two `prev_fire` unit arms test a function the reversion left in place.
 
@@ -218,7 +260,71 @@ own comment so nobody loosens it back.
 
 ## 6. The receipt
 
-TO BE FILLED AT THE VERDICT.
+`gates187`, a transient `systemd-run --user` unit with an absolute path and
+`WorkingDirectory`, its first log line read before it was called started, and
+its cgroup (`app.slice/gates187.service`) compared with the launching shell's
+(a `vte-spawn` scope) rather than inferred from a parent pid.
+
+```
+RECEIPT start 2026-10-15T15:51:18Z
+HEAD 0c95395ca7c8c6d4bc73f76cd4953f340455de93
+TREE 9e78c79199bb51ce95e734a71f249e03080130eb
+dirty-lines-before 0
+grid: REFUSED -- briefing_fetch fires at 2026-10-15T16:17:00Z and its model call
+  can be in flight to 2026-10-15T16:25:00Z, inside this receipt's window;
+  earliest clean start 2026-10-15T16:25:00Z
+grid: verdict NOTED (grid exit 95, no engine outage declared -- the fire above
+  is not this receipt's to kill)
+GATE lint          exit 0  15:51:18Z -> 15:51:22Z
+GATE test          exit 0  15:51:22Z -> 15:59:47Z   8769 passed, 24 skipped, 2 deselected, 1 xfailed
+GATE test-overlay  exit 0  15:59:47Z -> 16:00:15Z
+GATE test-orders   exit 0  16:00:15Z -> 16:25:32Z   8769 passed x 3 orders
+GATE test-clock    exit 0  16:25:32Z -> 16:50:52Z   the 5 known artefacts and nothing else, at +30/+180/+400
+dirty-lines-after 0
+nvrm-in-window 0  (2 kernel lines in-window, 1612 since boot by the same --since
+  mechanism, so the bound works and the window really was quiet)
+RECEIPT end 2026-10-15T16:50:52Z sum-of-exits 0 over 5 gates:
+  lint 0 test 0 test-overlay 0 test-orders 0 test-clock 0
+```
+
+Twelve census lines, one before and one after each gate, none with `foreign`
+non-zero. Five `anchored-FAILED 0 anchored-ERROR 0` verdicts, which is the
+instrument for `test` and `test-orders`; the clock gate's instrument is its own
+`--check` line, not an anchored count, because its expected state is five
+failures and not zero.
+
+**The grid read NOTED and not CLEAR, and that is this tool working on its own
+receipt.** The briefing fires at 16:17Z inside the 85-minute window; gx10-2
+declares no engine outage, so that fire is not this receipt's to kill, and the
+clash is recorded rather than acted on. Note that the receipt ran straight
+through 16:17Z-16:25Z, which is correct here and would not be on gx10-1.
+
+### 6a. The count, reconciled per file -- which caught two wrong numbers of mine
+
+8,755 at `gates186` to 8,769 here is +14. A net that matches is not a
+reconciliation (CLAUDE.md: a net is the shape that hides two errors), so the
+two changed files were collected at this commit and at its parent, with the old
+versions checked in place and asserted byte-identical afterwards:
+
+```
+tests/test_job_grid.py    36 -> 47   (+11)
+tests/test_four_gates.py  70 -> 73   (+3)
+sum of per-file deltas:   +14        receipt totals: 8755 -> 8769  (+14)
+```
+
+The net was right and **two numbers in section 4 were wrong**: this file said
+"twelve new arms" where eleven landed, and "9 of the 15" where the total is
+fourteen and the controls are five, not six. Both followed from counting what I
+meant to write rather than what the collector found, and the per-file read is
+the only thing that could have caught them, since the total agreed either way.
+
+The counting instrument was itself wrong first: `pytest --collect-only -q`
+reads **zero** here, because `pyproject.toml:55` already sets `-q` in `addopts`
+and a second one makes it `-qq`, which suppresses the summary line. That is
+gx10-2's own fault from 2026-10-14 arriving again by the same route -- the
+flags the operator chose removing the evidence the operator then read -- and it
+printed `0` for both the before and the after, a zero denominator on both sides
+that would have reconciled to a tidy `+0`.
 
 ## 7. What is not in scope
 
