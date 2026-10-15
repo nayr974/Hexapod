@@ -3418,6 +3418,26 @@ other worker's box; a brief names the box it is for.
   list derived from what the units serve (192, 189). When a fault recurs in
   the hands of someone who knows the rule, the next line in this file is the
   tool that makes the form unreachable, not a fourth statement of the rule.
+- A REPAIR'S FORMULA IS CHECKED AGAINST THE WRITER OF EVERY FIELD IT READS BEFORE
+  THE BRIEF IS SENT: brief 190 (the planning session's) specified `expires_at =
+  updated_at + arm_ttl_s`, and `decay_curiosities` rewrites every open curiosity
+  every 300 s with `Store.set` stamping `updated_at` on each write, so all seven
+  held arms carried the same minutes-old stamp and the repair would have written
+  seven rows, printed its plan, exited 0 and freed ZERO arms, with step 4's read
+  (4/4, 3/3) indistinguishable from the repair never having run and the dry run
+  computing the same wrong value (gx10-1's agent measured 0 of 4 and 0 of 3 and
+  drove it red; 2026-10-15). The basis is `$.last_touched_ts`, written at
+  `residents.py:435` from the same `now` as `expires_at` at `:442` and rewritten
+  by no decay path. `updated_at` is the last write of ANYTHING (the state-row
+  rule, read from the repair side). And the brief's 'preoccupation's arms are
+  deliberately unexpiring' was false (`ARM_TTL_S = 172800.0`, 34 of 34 carry
+  `expires_at`); the structural reason to exclude it (no `Spec`, no `arm_ttl_s`
+  to read by import) was the right one. AND THE KEYS THAT CARRY HIS SUBJECTS ARE
+  A POPULATION, NOT THE TABLE: `curiosity.<slug>` rows (190 of 279) embed them;
+  the loom, reverie and preoccupation ARM keys are `prefix + epoch-ms in hex`
+  (`loom.py:237`), opaque; the rule 'count by prefix, never list' is stated by
+  population, and a whole key list is never dumped because the convenience is
+  what widens it (gx10-1's slip, two arm keys printed, nothing of his leaked).
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
