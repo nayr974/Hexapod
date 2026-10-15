@@ -32,6 +32,33 @@
 # whose verdict is its own --check line.
 #
 # ============================================================================
+# THE LAUNCH LINE ON gx10-2 (task 192 step 3). THIS IS THE WIRING, NOT A SUGGESTION.
+# ============================================================================
+# This script is ARMED by `tools/arm_watcher.sh`, never by a hand-rolled
+# `systemd-run` and never by `nohup ... &`:
+#
+#   tools/arm_watcher.sh --task <NNN> --unit gates<NNN> --ceiling 5100 \
+#       -- tools/four_gates.sh --window-minutes 70 ~/bench-archive/<NNN>/gates<NNN>
+#
+# gx10-1's wrapper is `window_receipt.sh` and carries its own copy of this line; each
+# box asserts its own wiring, because a test on one box that a script forwards its
+# flags says nothing about the other box's wrapper (the `--force-window` finding).
+#
+# WHY A LAUNCHER AND NOT THESE TWO COMMANDS TYPED AGAIN. Everything it does was
+# already a rule here, and the rules did not hold at the keyboard: `--collect` plus a
+# relative path made gates157 exit 127 and read as "still starting"; a watcher armed
+# with `> /dev/null 2>&1 &` recorded nothing (gates188, the third instance);
+# `tools/box_census.sh` was ruled into every receipt on 2026-10-03 and had NO CALLER
+# for ten days. The launcher makes the blinding forms unreachable rather than
+# forbidden: the streams are unit properties no argument can move, the ceiling is
+# `RuntimeMaxSec` rather than a loop that dies with its shell, and the terminal line
+# (`DONE` / `LOST MEASUREMENT`) is written by the dying unit's own `ExecStopPost`.
+#
+# `tests/test_arm_watcher.py::test_FOUR_GATES_NAMES_THE_LAUNCHER_IN_ITS_OWN_HEADER`
+# asserts this block still exists and still spells the tool's real flags -- a wiring
+# line nothing checks is how the census rule lasted ten days as prose.
+#
+# ============================================================================
 # IF YOUR CALLER STOPS TIER A FOR THE RUN, THE RESTART NEEDS AN OWNER THAT
 # OUTLIVES THE CALLER. Read this before writing another window script.
 # ============================================================================

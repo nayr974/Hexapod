@@ -1,0 +1,292 @@
+#!/usr/bin/env bash
+# ARM A LONG-RUNNING JOB SO IT CANNOT BE BLINDED AT THE KEYBOARD.
+#
+# Usage:
+#   tools/arm_watcher.sh --task <N> --unit <name> --ceiling <seconds> [--log <path>] \
+#                        [--workdir <abs dir>] -- <command> [args...]
+#       Start <command> as a transient --user unit, capture BOTH streams to the log,
+#       print the unit, the log path and the FIRST LOG LINE, then return.
+#
+#   tools/arm_watcher.sh --status --unit <name> [--task <N>] [--log <path>]
+#       Read the outcome: RUNNING, DONE, LOST MEASUREMENT, or NO LOG.
+#
+# **WHY THIS FILE EXISTS.** Both boxes know the rules it enforces and both broke them
+# at the moment of typing, three times each in one week (task 192's brief):
+#
+#   * gx10-1 armed a watcher with `> /dev/null 2>&1 &` -- the third instance in its
+#     own notes -- so the thing that was supposed to record the run recorded nothing,
+#     and a killed watcher and a quiet night printed the same file.
+#   * The nine-day waiter (2026-09-27): `until grep -q ...; do sleep 15; done` polling
+#     a log that never carried the string, from 2026-09-18, because nothing bounded it
+#     and nothing read its death.
+#   * gates188 and the 31-hour unread DONE (2026-10-08): a watcher that was correct
+#     and woke nobody.
+#
+# A rule did not stop any of them. So the blinding forms are made UNREACHABLE here:
+#
+# (1) **THE STREAMS ARE THE UNIT'S PROPERTY, NOT THE COMMAND'S.** `StandardOutput=` and
+#     `StandardError=` are set on the transient unit and both point at the same file.
+#     No argument can move them, because the command never reaches a shell.
+#
+# (2) **THE COMMAND IS EXEC'D, NEVER `sh -c`'d.** This is the load-bearing half of (1).
+#     A `>` or a `2>&1` or a trailing `&` inside <command> is then an ORDINARY ARGV
+#     WORD handed to the program, not a redirection -- `foo > /dev/null` runs `foo`
+#     with the literal arguments `>` and `/dev/null` and its output still lands in the
+#     log. The gx10-1 form cannot do what it did. It is also why `--` is mandatory.
+#
+# (3) **THE CEILING IS SYSTEMD'S, NOT A LOOP'S.** `RuntimeMaxSec=` on the unit, so a
+#     job past its ceiling is killed by the manager and reported `timeout` even if
+#     every watcher, shell and session that armed it has died. A ceiling held in a
+#     `sleep` loop dies with the loop, which is the nine-day waiter's whole mechanism.
+#
+# (4) **THE TERMINAL LINE IS WRITTEN BY THE UNIT'S OWN `ExecStopPost`**, which systemd
+#     runs on EVERY exit including SIGKILL and the ceiling. `DONE` and
+#     `LOST MEASUREMENT` are therefore written by the dying unit rather than by a
+#     reader who may never come -- and the two are distinguishable in the morning,
+#     which is the 130 s4.2 rule ("a killed watcher and a quiet night are identical
+#     otherwise, and only one is a result").
+#
+# (5) **THE LOG LIVES UNDER `~/bench-archive/<task>/`, ASSERTED**, never in the
+#     worktree: a live writer's file in the tree gets `git add`ed mid-write, survives
+#     a rebase as a replaced inode, and then blocks the next checkout (task 130 s4.3).
+#     A path outside that root is REFUSED rather than relocated.
+#
+# (6) **AN ABSOLUTE PATH AND AN EXPLICIT `WorkingDirectory`.** `systemd-run --user`
+#     does NOT inherit the caller's cwd: on 2026-10-13 gates157 died 0.0 s in, exit
+#     127, `No such file or directory`, from a relative path -- and `--collect` then
+#     reaped the unit, so `is-active` read `inactive` over an empty directory, which
+#     is indistinguishable from "still starting".
+#
+# (7) **THE FIRST LOG LINE IS READ BEFORE THIS RETURNS.** A unit is not called started
+#     because `systemd-run` exited 0; it is called started when its own output says so.
+set -uo pipefail
+
+HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+REPO=${ARM_WATCHER_REPO:-$(cd -- "$HERE/.." && pwd -P)}
+#: The archive root is overridable ONLY for the tests, which must not write into the
+#: real one. It is still asserted absolute, so an override cannot smuggle a relative
+#: path past clause (5).
+ARCHIVE=${ARM_WATCHER_ARCHIVE:-$HOME/bench-archive}
+SYSTEMD_RUN=${ARM_WATCHER_SYSTEMD_RUN:-systemd-run}
+SYSTEMCTL=${ARM_WATCHER_SYSTEMCTL:-systemctl}
+#: How long to wait for the unit's first output line before giving up on clause (7).
+FIRST_LINE_WAIT_S=${ARM_WATCHER_FIRST_LINE_WAIT_S:-20}
+
+say() { printf '%s\n' "$*"; }
+die() { printf '%s\n' "$*" >&2; exit "${2:-2}"; }
+
+TASK="" UNIT="" CEILING="" LOG="" WORKDIR="" MODE=arm
+CMD=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --task)    TASK="${2-}"; shift 2 || die "--task needs a value" ;;
+    --unit)    UNIT="${2-}"; shift 2 || die "--unit needs a value" ;;
+    --ceiling) CEILING="${2-}"; shift 2 || die "--ceiling needs a value" ;;
+    --log)     LOG="${2-}"; shift 2 || die "--log needs a value" ;;
+    --workdir) WORKDIR="${2-}"; shift 2 || die "--workdir needs a value" ;;
+    --status)  MODE=status; shift ;;
+    --end)     MODE=end; shift ;;
+    --)        shift; CMD=("$@"); break ;;
+    *)         die "unknown argument: $1 (the command goes after --)" ;;
+  esac
+done
+
+test -n "$UNIT" || die "--unit is required"
+case "$UNIT" in
+  *[!A-Za-z0-9_.-]*) die "--unit must be a bare unit name, got: $UNIT" ;;
+esac
+
+#: THE LOG PATH IS DERIVED BY DEFAULT AND ASSERTED EITHER WAY (clause 5).
+if [ -z "$LOG" ]; then
+  test -n "$TASK" || die "--task is required unless --log is given"
+  LOG="$ARCHIVE/$TASK/$UNIT.log"
+fi
+case "$ARCHIVE" in /*) ;; *) die "the archive root must be absolute, got: $ARCHIVE" ;; esac
+case "$LOG" in
+  /*) ;;
+  *) die "--log must be an absolute path, got: $LOG" ;;
+esac
+#: Compared after resolving `..`, so `$ARCHIVE/192/../../repos/x` cannot pass a
+#: prefix test. The parent must exist for the comparison to be about a real path.
+LOG_DIR=$(dirname -- "$LOG")
+mkdir -p -- "$LOG_DIR" 2>/dev/null
+LOG_DIR_REAL=$(cd -- "$LOG_DIR" 2>/dev/null && pwd -P) ||
+  die "the log's directory does not exist and could not be made: $LOG_DIR"
+LOG="$LOG_DIR_REAL/$(basename -- "$LOG")"
+case "$LOG/" in
+  "$ARCHIVE"/*) ;;
+  *) die "REFUSING: the log must live under $ARCHIVE (a live writer's file does not
+  live in the worktree -- task 130 s4.3). Got: $LOG" 5 ;;
+esac
+#: NO WHITESPACE IN THE LOG PATH. It is passed to systemd as part of an `ExecStopPost=`
+#: line, which systemd splits on spaces with its own quoting rules and not the shell's.
+#: Refused here rather than quoted, because a quoting scheme that has to be right in
+#: two parsers at once is how the FIRST version of this terminal line silently did
+#: nothing (see the ExecStopPost note below).
+case "$LOG" in
+  *[[:space:]]*) die "REFUSING: the log path contains whitespace, which systemd's
+  Exec line splitting cannot carry: $LOG" 5 ;;
+esac
+
+# ------------------------------------------------------------------------ --end
+#: RUN BY THE UNIT ITSELF, from `ExecStopPost=`, on every exit path including the
+#: ceiling and a SIGKILL. systemd puts `$SERVICE_RESULT`, `$EXIT_CODE` and
+#: `$EXIT_STATUS` in this process's environment; nothing else is read.
+#:
+#: **THIS MODE EXISTS BECAUSE THE FIRST VERSION WAS A QUOTED SHELL FRAGMENT AND IT
+#: NEVER RAN.** `--property=ExecStopPost="/bin/sh -c ${FRAGMENT@Q}"` passes bash's
+#: `$'...'` quoting to systemd, which does not speak it: the unit logged
+#: `/bin/sh: 0: -c requires an argument`, no terminal line was written, and
+#: `--status` then read a PERFECTLY SUCCESSFUL run as `LOST MEASUREMENT`. A
+#: false negative in the one instrument whose whole job is telling a dead watcher
+#: from a quiet one -- found by driving it, not by reading it. The repair is to stop
+#: quoting a program into a string: systemd execs THIS FILE with three plain
+#: arguments, and the only shell involved is this one.
+if [ "$MODE" = end ]; then
+  result="${SERVICE_RESULT:-unknown}"
+  if [ "$result" = success ]; then verdict="DONE"; else verdict="LOST MEASUREMENT"; fi
+  printf 'ARM_WATCHER %s unit=%s result=%s exit=%s status=%s at=%s\n' \
+    "$verdict" "$UNIT" "$result" "${EXIT_CODE:-none}" "${EXIT_STATUS:-none}" \
+    "$(date -u +%FT%TZ)" >> "$LOG"
+  exit 0
+fi
+
+# --------------------------------------------------------------------- --status
+#: Read the OUTCOME, in the order a reader needs it: the unit first (it may still be
+#: running), then the log's own terminal line. A `--collect` unit is GONE once it has
+#: finished, so "no unit" is not "no result" -- the log is the record, which is the
+#: 2026-09-27 rule about `systemctl show` returning defaults for a reaped unit.
+if [ "$MODE" = status ]; then
+  state=$("$SYSTEMCTL" --user is-active "$UNIT" 2>/dev/null)
+  if [ ! -f "$LOG" ]; then
+    say "NO LOG  unit=$UNIT state=${state:-gone} log=$LOG"
+    say "  the unit never wrote, or the log was removed; this is not a result"
+    exit 3
+  fi
+  #: THE LAST terminal line, not the first: a unit name can be reused and the log
+  #: appended to, and the oldest verdict is the one a `-m1` would return.
+  terminal=$(grep -a '^ARM_WATCHER \(DONE\|LOST MEASUREMENT\)' "$LOG" | tail -1)
+  if [ -n "$terminal" ]; then
+    say "$terminal"
+    case "$terminal" in
+      *"ARM_WATCHER DONE"*) exit 0 ;;
+      *) exit 1 ;;
+    esac
+  fi
+  if [ "$state" = active ] || [ "$state" = activating ]; then
+    say "RUNNING  unit=$UNIT state=$state log=$LOG lines=$(wc -l < "$LOG")"
+    exit 4
+  fi
+  #: The unit is gone and nothing wrote a terminal line: the manager itself went
+  #: away (a reboot), or the log was truncated. This is the reading the whole file
+  #: exists to make possible -- it is NOT a quiet success.
+  say "LOST MEASUREMENT  unit=$UNIT state=${state:-gone} log=$LOG lines=$(wc -l < "$LOG")"
+  say "  the unit is gone and wrote no terminal line: its manager died or the log was cut"
+  exit 1
+fi
+
+# ------------------------------------------------------------------------ --arm
+test -n "$CEILING" || die "--ceiling is required (seconds; a waiter without one is the nine-day waiter)"
+case "$CEILING" in
+  ''|*[!0-9]*) die "--ceiling must be whole seconds, got: $CEILING" ;;
+esac
+test "$CEILING" -gt 0 || die "--ceiling must be greater than 0"
+test "${#CMD[@]}" -gt 0 || die "no command: everything after -- is the command, and -- is required"
+
+#: THE PROGRAM IS RESOLVED TO AN ABSOLUTE PATH HERE (clause 6), so the failure is a
+#: readable message now rather than exit 127 inside a unit that --collect then reaps.
+WORKDIR=${WORKDIR:-$REPO}
+case "$WORKDIR" in /*) ;; *) die "--workdir must be absolute, got: $WORKDIR" ;; esac
+test -d "$WORKDIR" || die "--workdir is not a directory: $WORKDIR"
+
+#: **RESOLVED TO AN ABSOLUTE PATH, AND `command -v` IS NOT ENOUGH ON ITS OWN.** A
+#: name with a slash (`.venv/bin/python`) is returned by `command -v` UNCHANGED,
+#: because it is already a path as far as the shell is concerned -- so the first
+#: version of this block passed a relative path straight through and the unit ran
+#: only because `WorkingDirectory` happened to match the caller's cwd. That is the
+#: gates157 fault surviving the check written to stop it. A slash means resolve
+#: against the WORKDIR the unit will actually have; no slash means PATH.
+PROG="${CMD[0]}"
+case "$PROG" in
+  /*) ;;
+  */*) PROG="$WORKDIR/$PROG" ;;
+  #: `type -P` AND NOT `command -v`: `command -v echo` answers `echo`, because it
+  #: reports the shell BUILTIN, and the resolve below then turns that into
+  #: `$WORKDIR/echo`, which does not exist. Every name that is also a builtin --
+  #: `echo`, `test`, `true`, `kill`, `printf` -- resolves to a nonexistent path that
+  #: way. `type -P` searches PATH for an executable FILE and ignores builtins,
+  #: functions and aliases, which is the question actually being asked: systemd execs
+  #: a file and has no shell to find a builtin in. Found by a test arm, not by reading.
+  *)  PROG=$(type -P -- "$PROG" 2>/dev/null) ||
+        die "not found on PATH as an executable file: $PROG (a relative path dies as exit 127 inside the unit)" ;;
+esac
+test -n "$PROG" ||
+  die "not found on PATH as an executable file: ${CMD[0]} (a shell builtin is not a program systemd can exec)"
+PROG=$(cd -- "$(dirname -- "$PROG")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "$(basename -- "$PROG")") ||
+  die "cannot resolve the program's directory: ${CMD[0]}"
+test -x "$PROG" || die "not executable: $PROG (resolved from ${CMD[0]} against $WORKDIR)"
+CMD[0]="$PROG"
+
+"$SYSTEMCTL" --user is-active --quiet "$UNIT" 2>/dev/null &&
+  die "REFUSING: $UNIT is already active; stop it by name or pick another unit" 6
+
+: > "$LOG" || die "cannot write the log: $LOG"
+STARTED=$(date -u +%FT%TZ)
+{
+  printf 'ARM_WATCHER START unit=%s at=%s ceiling=%ss workdir=%s\n' \
+    "$UNIT" "$STARTED" "$CEILING" "$WORKDIR"
+  printf 'ARM_WATCHER ARGV'
+  printf ' %q' "${CMD[@]}"
+  printf '\n'
+} >> "$LOG"
+
+#: THE TERMINAL LINE, WRITTEN BY THE DYING UNIT (clause 4). systemd runs ExecStopPost
+#: on every exit path, so a SIGKILL and a ceiling both leave a line. `$SERVICE_RESULT`
+#: is `success` only on a clean exit; `timeout`, `signal`, `core-dump`, `oom-kill` and
+#: `exit-code` all land in the other branch, and each is NAMED in the line so the
+#: morning's reader knows which happened without the journal.
+#:
+#: THIS FILE IS ITS OWN ExecStopPost (`--end` above): three plain arguments, no
+#: quoting that has to survive two parsers, and `$SERVICE_RESULT` read from the
+#: environment systemd provides. See the `--end` block for what the quoted-fragment
+#: version did instead, which was nothing, silently.
+THIS=$HERE/$(basename -- "${BASH_SOURCE[0]}")
+
+"$SYSTEMD_RUN" --user --unit="$UNIT" --collect \
+  --property=WorkingDirectory="$WORKDIR" \
+  --property=RuntimeMaxSec="$CEILING" \
+  --property=StandardOutput="append:$LOG" \
+  --property=StandardError="append:$LOG" \
+  --property=ExecStopPost="$THIS --end --unit $UNIT --log $LOG" \
+  -- "${CMD[@]}" >/dev/null 2>&1 ||
+  die "systemd-run refused to start $UNIT (see: journalctl --user -u $UNIT)" 7
+
+say "unit     $UNIT"
+say "log      $LOG"
+say "ceiling  ${CEILING}s (RuntimeMaxSec, the manager's, not a loop's)"
+
+#: CLAUSE (7): the first log line, read before this says it started. The START line
+#: above is this script's own, so the wait is for the line AFTER the ARGV line --
+#: the unit's own first output. A unit that produces none within the wait is reported
+#: as exactly that, never as started.
+deadline=$(( $(date +%s) + FIRST_LINE_WAIT_S ))
+first=""
+while [ "$(date +%s)" -lt "$deadline" ]; do
+  first=$(grep -a -v '^ARM_WATCHER ' "$LOG" | head -1)
+  test -z "$first" || break
+  terminal=$(grep -a -m1 '^ARM_WATCHER \(DONE\|LOST MEASUREMENT\)' "$LOG" || true)
+  if [ -n "$terminal" ]; then
+    say "first    (none: the unit finished before writing output)"
+    say "$terminal"
+    exit 0
+  fi
+  sleep 0.2
+done
+
+if [ -n "$first" ]; then
+  say "first    $first"
+else
+  say "first    (NO OUTPUT in ${FIRST_LINE_WAIT_S}s -- armed, but nothing has been read from it yet)"
+  say "         state $("$SYSTEMCTL" --user is-active "$UNIT" 2>/dev/null || echo gone)"
+fi
+say "read it  $0 --status --unit $UNIT --log $LOG"

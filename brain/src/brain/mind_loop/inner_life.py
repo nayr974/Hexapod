@@ -631,25 +631,42 @@ def ideas_today(store: Any, *, now: float) -> int:
 
 
 def last_pass_at(store: Any, *, now: float) -> float | None:
-    """When this faculty last ran, from its own rows. None if never.
+    """When this faculty last RAN, from its own rows. None if never.
 
-    **FINDING, NOT FIXED HERE (189, routed to the planning session).** This
-    passes no predicate, so post-186 it answers with the newest row OF ANY
-    KIND -- including the `capped` row a refused tick writes. A refused tick
-    is not a run, so during and just after a cap episode this reports a
-    "last pass" that never happened, and `QUIET_MIN_GAP_S` is measured from
-    the refusal rather than from the last real pass.
+    **A PASS IS A ROW WITH A `run_id`, THE SAME PREDICATE ITS SIBLING GOT IN
+    186** (fixed by 192 step 0; found and named here by 189, which routed it
+    rather than widening its own scope). Before this it passed no predicate,
+    so post-186 it answered with the newest row OF ANY KIND -- including the
+    `capped` row every refused tick writes. A refused tick is not a run, so
+    during and just after a cap episode it reported a "last pass" that never
+    happened and `QUIET_MIN_GAP_S` was measured from the refusal, which
+    SUPPRESSES the quiet trigger exactly while the faculty is idle.
 
-    It is the same shape as the bug 186 fixed one caller along
-    (`passes_this_hour` counting its own refusals), and the fix is one
-    keyword (`needs_run_id=True`). It is left alone because 189's step 2 is
-    the LIMIT/WHERE order and 186 ruled this function's siblings explicitly
-    without touching it, which may be deliberate: the distortion is mild and
-    in the quiet direction. Named so the next reader does not have to find it
-    twice.
+    **IT IS NOT THE ONE KEYWORD THE BRIEF ASKED FOR, AND THE EXTRA PART IS
+    THE POINT.** `needs_run_id=True` alone, left beside the old `limit=1`,
+    swaps a mild fault for a worse one. The SQL predicate is deliberately
+    CONSERVATIVE (`IS NOT NULL`) and the Python `bool()` is EXACT, so they
+    disagree on a `run_id` of `""` or `0`; with `limit=1` the one row SQL
+    returns is then discarded by Python and this answers None -- and None
+    does not mean "no recent pass", it means "never", which sends
+    `_quiet_trigger` straight past its gap check. A single degenerate row
+    would un-gate the trigger entirely.
+
+    So the limit goes back to the default and the first SURVIVOR is taken.
+    The Python filter stays because it is the authority, as it is in
+    `passes_this_hour`; the SQL filter stays because it keeps the window's
+    500 from being eaten by `capped` rows, which is 189 step 2's whole
+    finding. No row this writer produces today has a falsy-but-present
+    `run_id` -- `_row` omits the key on a refusal (`:1003` is the only site
+    that sets it) -- so this is a guard against the writer changing, not a
+    bug being fixed. That is deliberate: the cost is reading rows that are
+    discarded, and the alternative is a trigger that fails open the first
+    time somebody writes `run_id=""`.
     """
     try:
-        rows = _rows_since(store, now - IDEA_WINDOW_S, limit=1)
+        rows = _rows_since(store, now - IDEA_WINDOW_S,
+                           needs_run_id=True,
+                           where=lambda row: bool(row.get("run_id")))
     except Exception:  # noqa: BLE001
         return None
     return _float(rows[0].get("at")) if rows else None

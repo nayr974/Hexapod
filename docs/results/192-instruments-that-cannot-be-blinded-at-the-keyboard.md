@@ -1,0 +1,296 @@
+# Results 192: instruments that cannot be blinded at the keyboard (gx10-2)
+
+Brief: `docs/tasks/192-instruments-that-cannot-be-blinded-at-the-keyboard.md`
+(the planning session, 2026-10-15). Box: gx10-2. No publish.
+
+**Serves `docs/architecture/personality.md` section 4.1** for step 0 only; the
+tools in steps 1-3 serve no section. **The 4.1 audit row MOVED** (the inner
+life's mulling turn, still LIVE) to record `last_pass_at`'s predicate and why
+the repair is larger than the brief's one keyword. A second, smaller
+correction went with it: the knob table's `BRAIN_MIND_INNER_LIFE` row said
+"its four triggers" and 189 made them three, which is a stale claim in the
+audit and is now dated.
+
+## 0. What this file claims, and what it does not
+
+It claims three things built and driven on this box: a predicate, a launcher
+and a reconciler. It claims the two faults in the brief's "Why" are now
+unreachable **through these tools**, not that they are unreachable everywhere
+-- a receipt armed by hand still can be blinded, which is why step 3 is a
+wiring line with a test and not a sentence.
+
+It claims nothing about the live store. This box has no `hexapod.db` and must
+never have one; every reading below is offline.
+
+## 1. Step 0: `last_pass_at` counts passes, not refusals
+
+### 1a. The fault, and its direction
+
+189 found it and routed it rather than widening its own scope. Before this,
+`last_pass_at` ran `_rows_since(store, now - IDEA_WINDOW_S, limit=1)` with no
+predicate, so post-186 -- when every refused tick writes a `capped` row -- it
+answered with **the newest row of any kind**.
+
+The direction is what makes it worth fixing. A refusal is written while the
+faculty is *idle*, and `QUIET_MIN_GAP_S` is measured from whatever this
+returns, so the stale stamp **suppresses the quiet trigger exactly when the
+robot has been doing nothing**. It is 186's fault mirrored: that one made a
+capped hour cap itself harder the more it was asked; this one stops the
+faculty getting started.
+
+### 1b. It is NOT the one keyword the brief asked for, and that is the finding
+
+`needs_run_id=True` alone, left beside the old `limit=1`, **swaps a mild fault
+for a worse one.**
+
+`_rows_since`' division of labour (189 step 2, its own docstring) is that the
+SQL predicate is deliberately CONSERVATIVE -- `json_extract(json,'$.run_id')
+IS NOT NULL` -- while the Python filter is EXACT, `bool(row.get("run_id"))`.
+They agree on every row today and disagree on a `run_id` of `""` or `0`. Under
+`limit=1` the single row SQL returns is then discarded by Python and the
+function returns `None` -- and `None` does not mean "no recent pass", it means
+**never**:
+
+```python
+last = r.last_pass_at
+if last is None or (now - last) >= QUIET_MIN_GAP_S:   # inner_life.py:367-368
+```
+
+So one degenerate row would un-gate the trigger completely. The repair drops
+`limit=1` back to the default and takes the first SURVIVOR, keeping both
+filters: the Python one because it is the authority, the SQL one because it is
+what stops 500 window rows being eaten by `capped` rows, which was 189 step
+2's whole finding.
+
+No writer produces such a row today -- `_row` omits `run_id` on a refusal and
+`inner_life.py:1003` is the only site that sets it, read at the writer rather
+than assumed -- so this half is a guard against the writer changing, and the
+test says so in its own name and docstring rather than implying a bug was
+fixed.
+
+### 1c. The three arms, and the reverse-apply
+
+`tests/rules/test_inner_life.py`, 55 -> 58:
+
+| arm | what it pins |
+|---|---|
+| `test_A_REFUSAL_AFTER_A_PASS_DOES_NOT_MOVE_THE_LAST_PASS_STAMP` | a pass 900 s old, a refusal 60 s old, the answer is 900 -- with a CONTROL deleting the pass so the 900 cannot be a number produced by accident |
+| `test_THE_QUIET_TRIGGER_IS_GATED_FROM_THE_PASS_and_not_from_the_refusal` | the CONSUMER, through `take_readings` and `choose_trigger`: the trigger is due and fires |
+| `test_A_FALSY_RUN_ID_DOES_NOT_ERASE_THE_LAST_PASS` | `""` and `0`, the clause-disagreement above |
+
+The second exists because a unit test written beside a fix agrees with the
+fix; `QUIET_MIN_GAP_S` is the only thing `last_pass_at` exists for, so the arm
+that can disagree is the one that drives the trigger.
+
+`bench/192/reverse_apply.py --base HEAD`, with the pre-192 source restored:
+
+```
+sanity `grep -c needs_run_id=True,`  post-192 2  ->  pre-192 1
+REPRODUCED  3 failed, 3 warnings in 0.72s
+1 arm(s), 1 reproduced, 0 still green
+```
+
+All three fail on the pre-192 source and the file comes back byte-identical
+with its `git diff` unchanged (baseline DIRTY, correctly reported as such).
+
+**The harness is the third copy of this shape** (152/164's, 189's, this).
+That is the signal it should become `tools/reverse_apply.py` with the arms as
+data -- a harness retyped per task is where a clause gets quietly dropped.
+**Routed to the planning session, not built here**, for the same reason 189
+routed `last_pass_at` instead of fixing it in flight.
+
+## 2. Step 1: `tools/arm_watcher.sh`
+
+### 2a. What is made unreachable, and how
+
+| clause | the form it kills | the mechanism |
+|---|---|---|
+| 1 | `> /dev/null 2>&1` | `StandardOutput=`/`StandardError=` are UNIT properties, both the same file |
+| 2 | any redirection or `&` in the command | the command is exec'd, **never** `sh -c`'d, so those are ordinary argv words |
+| 3 | a `sleep` loop that dies with its shell | `RuntimeMaxSec=`, the manager's ceiling, required |
+| 4 | a killed watcher reading like a quiet one | the unit's own `ExecStopPost` writes `DONE` or `LOST MEASUREMENT` |
+| 5 | a live writer's file in the worktree | the log must resolve under `~/bench-archive/`, refused otherwise |
+| 6 | gates157's exit 127 | absolute program path plus an explicit `WorkingDirectory` |
+| 7 | "it started" from `systemd-run`'s exit | the FIRST LOG LINE is read before the launcher returns |
+
+Clause 2 is the load-bearing one. Clause 1 alone is a rule about where the
+streams point; clause 2 is what makes it impossible to argue with.
+
+### 2b. Driven, three ways
+
+**Completes** (`aw-completes2`):
+
+```
+ARM_WATCHER START unit=aw-completes2 at=2026-10-15T21:18:45Z ceiling=60s workdir=/home/ryan/repos/Hexapod
+ARM_WATCHER ARGV /home/ryan/repos/Hexapod/.venv/bin/python -c ...
+the unit woke and wrote this
+and then finished
+ARM_WATCHER DONE unit=aw-completes2 result=success exit=exited status=0 at=2026-10-15T21:18:47Z
+```
+
+**Dies at the ceiling** (`aw-dies`, ceiling 2 s against a 300 s sleep):
+
+```
+I am going to be killed by the ceiling
+ARM_WATCHER LOST MEASUREMENT unit=aw-dies result=timeout exit=killed status=TERM at=2026-10-15T21:18:59Z
+```
+
+`--status` reads them back as exit 0 and exit 1. The two are distinguishable
+in the morning without the journal, which is the whole point.
+
+**The blinding form, as the command** (`aw-blind`), with the launcher's own
+stdout sent to `/dev/null` for good measure:
+
+```
+ARM_WATCHER ARGV ... \> /dev/null 2\>\&1 \&
+THIS LINE SURVIVED the redirection attempt
+argv the program was handed: ['>', '/dev/null', '2>&1', '&']
+ARM_WATCHER DONE unit=aw-blind result=success exit=exited status=0
+```
+
+The redirection arrived as four argv words and the output still landed in the
+log. That is gates188's fault attempted deliberately and failing.
+
+### 2c. Two faults the DRIVES found that reading did not
+
+**The terminal line never ran, and a success read as LOST MEASUREMENT.** The
+first version passed `--property=ExecStopPost="/bin/sh -c ${FRAGMENT@Q}"`.
+Bash's `@Q` emits `$'...'` quoting; systemd does not speak it. The unit logged
+`/bin/sh: 0: -c requires an argument`, no terminal line was written, and
+`--status` then reported a perfectly successful run as **LOST MEASUREMENT** --
+a false negative in the one instrument whose entire job is telling a dead
+watcher from a quiet one. Repaired by not quoting a program into a string at
+all: systemd execs this same file with `--end --unit X --log Y`, three plain
+arguments, and `$SERVICE_RESULT` comes from systemd's own environment.
+Whitespace in the log path is now refused rather than quoted, because a
+quoting scheme that must be right in two parsers at once is exactly what
+failed.
+
+**A program name that is also a shell builtin resolved to a path that does not
+exist.** `command -v echo` answers `echo`, because it reports the BUILTIN, and
+the resolver then produced `$WORKDIR/echo`. Every such name -- `echo`, `test`,
+`true`, `kill`, `printf` -- would have died as exit 127 inside a `--collect`
+unit, which is gates157's reading exactly. `type -P` asks the question
+actually being asked: a file on PATH, because systemd execs a file and has no
+shell to find a builtin in. Found by a test arm.
+
+A third, smaller: the first resolver left `.venv/bin/python` RELATIVE, because
+`command -v` returns a name containing a slash unchanged. It ran only because
+the caller's cwd happened to equal the unit's `WorkingDirectory` -- clause 6
+defeated by the check written to enforce it, visible in the log's `ARM_WATCHER
+ARGV` line and nowhere else.
+
+### 2d. The tests stub `systemd-run`
+
+`tests/test_arm_watcher.py`, 22 arms, **every one with the launcher stubbed**.
+Brief 180's first end-to-end arm pointed the real gate script at the real tree
+and launched the whole suite from inside the suite, twice; a test of a script
+whose success path starts real work stubs the work and asserts the stub was
+CALLED. The three real drives above were taken by hand and are recorded here
+rather than in the suite, because arming a transient unit from inside a test
+would put a process in the box census during the other box's receipt.
+
+## 3. Step 2: `tools/reconcile_collection.py`
+
+### 3a. The two refusals
+
+```
+$ python3 tools/reconcile_collection.py HEAD HEAD
+REFUSING: the two refs name the SAME TREE OBJECT.                        exit 3
+
+$ python3 tools/reconcile_collection.py <a> <b> --sanity brain/.../inner_life.py
+sanity brain/src/brain/mind_loop/inner_life.py   same  (51635e01 -> 51635e01)
+REFUSING: a sanity path reads IDENTICALLY on both sides                  exit 4
+```
+
+The first is 178's fault made unreachable: a tree against itself is 0 by
+construction, and that 0 is indistinguishable from a switch that did not
+happen. The refusal is on the TREE and not the ref spelling, so an empty
+commit -- a different commit, an identical tree -- is caught too.
+
+**The second refusal caught the operator on its first real use.** Reconciling
+189's own landing I passed `origin/main~2 origin/main~1`, which is the
+push-gate commit and not the one that added the tests; the sanity paths read
+identical and the tool refused. Then it refused again, because origin had
+moved under me when gx10-1 landed 190 and the relative refs now named
+different commits. The lesson is the tool's: **a `~N` ref is not a stable
+name while origin moves**, and the run that worked named explicit hashes.
+
+### 3b. The positive arm, over 189's own landing
+
+```
+$ python3 tools/reconcile_collection.py 4048b444 d5a40877 \
+      --sanity tests/rules/test_inner_life.py --sanity brain/.../inner_life.py
+sanity tests/rules/test_inner_life.py            DIFFERS  (aa0566e6 -> db4ec55a)
+sanity brain/src/brain/mind_loop/inner_life.py   DIFFERS  (0c1536a3 -> 51635e01)
+
+base 4048b444: 8812 collected over 313 file(s)
+  imports from  /dev/shm/reconcile-.../base/brain/src/brain/__init__.py | .../mind/...
+head d5a40877: 8827 collected over 313 file(s)
+  imports from  /dev/shm/reconcile-.../head/brain/src/brain/__init__.py | .../mind/...
+
+PER-FILE DELTA (only files that moved):
+    +12  tests/rules/test_inner_life.py  (43 -> 55)
+     +2  tests/test_job_grid.py  (47 -> 49)
+     +1  tests/test_four_gates.py  (73 -> 74)
+
+NET +15  (8812 -> 8827)
+  the per-file deltas above sum to exactly this; nothing is unexplained
+```
+
+24.7 s. Three design points earn their place in that output:
+
+* **Both refs are `git archive`d side by side**, never checked out and never
+  stashed. There is no switch that can fail to happen, which is 178's
+  mechanism removed rather than guarded.
+* **`-o addopts=` clears the ini flags and they are re-passed by hand.**
+  `pyproject.toml:55` carries `-q`, so a tool adding its own runs at `-qq` and
+  loses the summary -- the doubling that read ZERO on both sides of a 187
+  reconciliation and reconciled to a tidy +0. The total is asserted non-zero
+  before any delta prints.
+* **It says where it imported from**, and both sides resolve inside their own
+  extraction. A run that resolves the live tree through the venv's `.pth`
+  files passes for the wrong reason.
+
+The per-file read is the point and the net is a consequence: 183/185's
+8,748-against-8,750 was explained by one plausible story and was really -12,
++6 and +4 across three files. The tool refuses to let the two disagree -- if
+the per-file deltas do not sum to the net it exits 5 and says so.
+
+### 3c. The tests
+
+`tests/test_reconcile_collection.py`, 9 arms over a throwaway git repo built
+in `tmp_path` with real commits. Its `pyproject.toml` carries `addopts = "-q"`
+**on purpose**, so the flag-doubling repair is really exercised. The head
+commit adds one test and removes one, so **the net is zero while two files
+moved** -- the case a net-only reader calls "nothing changed".
+
+## 4. Step 3: the wiring
+
+`tools/four_gates.sh` now carries the gx10-2 launch line in its header, with
+`tests/test_arm_watcher.py::test_FOUR_GATES_NAMES_THE_LAUNCHER_IN_ITS_OWN_HEADER`
+asserting it is there **and** that every flag it spells is one the launcher
+actually parses:
+
+```
+tools/arm_watcher.sh --task <NNN> --unit gates<NNN> --ceiling 5100 \
+    -- tools/four_gates.sh --window-minutes 70 ~/bench-archive/<NNN>/gates<NNN>
+```
+
+The test checks the interface and not just the string because
+`tools/box_census.sh` was ruled into every receipt on 2026-10-03, was cited in
+a COMMENT in this same file, and had **no caller on either box for ten days**.
+A wiring line nothing checks is prose.
+
+gx10-1 owns `window_receipt.sh` and asserts its own wiring in its next
+receipt's step line; a test on one box that a script forwards its flags says
+nothing about the other box's wrapper, which is the `--force-window` finding
+from the other direction.
+
+## 5. What is owed after this
+
+* **Routed to the planning session, not numbered here:** `tools/reverse_apply.py`
+  -- the third hand-copy of one harness shape (section 1c).
+* gx10-1 publishes step 0 with its next restart and names it from the diff
+  (no engine stop was needed for this brief).
+* The first-hour re-read owed from 189 is unchanged and still owed.

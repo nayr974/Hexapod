@@ -1228,3 +1228,97 @@ def test_THE_FRAME_ASKS_FOR_AN_IDEA_in_the_words_of_decision_71():
         il.Readings(scene_ended=True, scene_ts=TS), {"armed": {il.TRIGGER_ENDED: TS}},
         now=NOW)
     assert trigger is not None and "worth returning to later" in trigger.observation
+
+
+# ------------------------------------------- 192 step 0: `last_pass_at`
+
+
+def test_A_REFUSAL_AFTER_A_PASS_DOES_NOT_MOVE_THE_LAST_PASS_STAMP(store):
+    """**Brief 192 step 0.** The fault 189 found and routed rather than fixed.
+
+    `last_pass_at` passed no predicate, so post-186 -- when every refused tick
+    writes its own `capped` row -- it answered with the newest row of ANY
+    kind. The stamp it returned was the REFUSAL's, so `QUIET_MIN_GAP_S` was
+    measured from the moment the faculty was turned away instead of from the
+    last time it actually ran.
+
+    The direction matters and it is the bad one: a refusal is written while
+    the faculty is idle, so the reading suppresses the quiet trigger exactly
+    when the robot has been doing nothing. The sibling `passes_this_hour`
+    fails in the same shape toward capping itself harder; this one fails
+    toward never getting started.
+    """
+    _pass_rows(store, 1, at=NOW - 900.0)
+    #: a refused tick 60 s ago: newer than the pass, carrying no `run_id`,
+    #: which is exactly what `_row` writes on a cap.
+    store.append("ledger", {"source": il.LEDGER_SOURCE, "json": {
+        "event": il.LEDGER_EVENT, "at": NOW - 60.0,
+        "trigger": il.TRIGGER_QUIET, "capped": "passes", "effects": {}}},
+        writer="test")
+
+    got = il.last_pass_at(store, now=NOW)
+    assert got == NOW - 900.0, (
+        f"the last PASS is 900 s old; a refusal 60 s old is not a pass (got {got})")
+
+    #: THE CONTROL, so the 900 cannot be a number produced by the reader
+    #: ignoring the refusal row for some other reason: with the pass deleted
+    #: and the same refusal in place, there is no last pass at all.
+    store._conn.execute(
+        "DELETE FROM ledger WHERE json_extract(json, '$.run_id') IS NOT NULL")
+    assert il.last_pass_at(store, now=NOW) is None
+
+
+def test_THE_QUIET_TRIGGER_IS_GATED_FROM_THE_PASS_and_not_from_the_refusal(store):
+    """The consumer that motivated the fix, driven -- not just the helper.
+
+    A unit test beside a fix agrees with the fix; this is the arm that can
+    disagree, because `QUIET_MIN_GAP_S` is the only thing `last_pass_at`
+    exists for. The pass is 1800 s old (exactly the gap, so the trigger is
+    due) and the refusal is 60 s old (well inside it, so a reader that takes
+    the refusal's stamp withholds the trigger).
+    """
+    write_restless(store, 0.9)
+    _pass_rows(store, 1, at=NOW - il.QUIET_MIN_GAP_S)
+    store.append("ledger", {"source": il.LEDGER_SOURCE, "json": {
+        "event": il.LEDGER_EVENT, "at": NOW - 60.0,
+        "trigger": il.TRIGGER_QUIET, "capped": "passes", "effects": {}}},
+        writer="test")
+
+    readings = il.take_readings(store, NOW)
+    assert readings.last_pass_at == NOW - il.QUIET_MIN_GAP_S
+    trigger = il.choose_trigger(readings, {}, now=NOW)
+    assert trigger is not None and trigger.kind == il.TRIGGER_QUIET, (
+        "the gap is measured from the last PASS, which is due; "
+        "reading the refusal's stamp instead withholds the trigger")
+
+
+def test_A_FALSY_RUN_ID_DOES_NOT_ERASE_THE_LAST_PASS(store):
+    """**Why this step is not the one keyword the brief asked for.**
+
+    `needs_run_id=True` left beside the old `limit=1` swaps a mild fault for
+    a worse one. The SQL predicate is deliberately CONSERVATIVE
+    (`IS NOT NULL`) and the Python filter is EXACT (`bool()`), so they
+    disagree on a `run_id` of `""` or `0`; under `limit=1` the single row SQL
+    returns is then dropped by Python and the function answers None.
+
+    None is not "no recent pass" -- it is "never", and `_quiet_trigger` reads
+    it as a free pass past the gap check. So one degenerate row would un-gate
+    the trigger completely, which is strictly worse than the stale stamp this
+    step set out to remove.
+
+    No writer produces this row today (`_row` omits `run_id` on a refusal and
+    `:1003` is the only site that sets it), so this is a guard against the
+    writer changing rather than a bug being fixed -- which is why the arm
+    seeds the row by hand and says so.
+    """
+    _pass_rows(store, 1, at=NOW - 900.0)
+    for falsy in ("", 0):
+        store.append("ledger", {"source": il.LEDGER_SOURCE, "json": {
+            "event": il.LEDGER_EVENT, "at": NOW - 30.0,
+            "trigger": il.TRIGGER_QUIET, "run_id": falsy, "effects": {}}},
+            writer="test")
+
+    got = il.last_pass_at(store, now=NOW)
+    assert got == NOW - 900.0, (
+        f"a falsy-but-present run_id must not erase the real pass (got {got!r}); "
+        "None here would un-gate the quiet trigger entirely")
