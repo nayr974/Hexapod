@@ -67,6 +67,15 @@ DECLARED: dict[str, str] = {
         "TIER B's documented WAY BACK (task 102; needs `systemctl --user "
         "link` first). A way back whose tokenizer is unmeasured is a way "
         "back nobody has priced.",
+    "nvidia/Qwen3.8-Flash-Next-FP4-Local":
+        "TIER A's SUCCESSOR, the QAD NVFP4 checkpoint brief 194 swaps to "
+        "(revision b9ce18a6, downloaded to gx10-1 2026-10-15T22:52Z by 194 "
+        "stage 1). Declared BEFORE it serves, so the day it becomes Tier A "
+        "the gate already covers it rather than the coverage arriving with "
+        "the engine. gx10-1 measured its tokenizer byte-identical to the "
+        "live checkpoint's, so this case adds a NAME and no new assertion; "
+        "that identity is gx10-1's reading of gx10-1's disk and is not "
+        "re-derivable here, where the repo is absent and skips by name.",
     "unsloth/Qwen3.8-27B-NVFP4":
         "the task 99 stand-in, the engine a load-shape bench uses on gx10-2. "
         "Declared because it is the one a future stand-in arm would reach "

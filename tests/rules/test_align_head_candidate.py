@@ -172,6 +172,25 @@ def test_AN_UNDECLARED_REPO_ON_A_TMP_HUB_IS_FOUND_AND_NAMED(tmp_path):
     Nothing undeclared is present on this box today (the two Qwen TTS repos
     ship no `tokenizer.json` at all), so the branch would otherwise be an
     untested one -- and an instrument never seen to fire is not an instrument.
+
+    **CORRECTION, 2026-10-15: IT HAS NOW FIRED IN PRODUCTION, ON THE OTHER
+    BOX.** 194 stage 1 downloaded `nvidia/Qwen3.8-Flash-Next-FP4-Local`
+    (revision b9ce18a6) to gx10-1 at 22:52Z, and from that moment the glob
+    found a Qwen repo shipping a `tokenizer.json` that `DECLARED` did not
+    name, so `population()`'s `if extra:` branch executed on a real hub for
+    the first time and printed it. The repo is declared as of 193 step 0, so
+    the branch is quiet again there.
+
+    That is the whole argument for this arm, now with a subject: between
+    `undeclared()` returning `[]` because nothing is undeclared and returning
+    `[]` because the reporter is broken, no production reading could ever have
+    told the difference -- and the day the difference mattered was a day
+    nobody was watching this line. A pinned-set test that never sees an extra
+    is indistinguishable from one that cannot see one.
+
+    The arm stays SYNTHETIC rather than being re-pointed at the real hub: a
+    checkpoint arriving is exactly the event that must not change what this
+    test covers, which is the fault the declared set exists to end.
     """
     hub = tmp_path / "hub"
     snap = hub / "models--someone--Qwen9-Imaginary" / "snapshots" / "cafe"
