@@ -374,7 +374,16 @@ row `capped='passes'`, with `used` climbing **6, 7, 8 … 55**.
 row, so the window never falls back under the cap while the trigger stays true.
 **The faculty does not recover.** The monotonic climb of exactly one per tick is
 what distinguishes "counting rows" from "counting passes" — six real passes
-cannot produce `used=55`.
+ cannot produce `used=55`.
+
+**It PLATEAUS rather than diverging, and the distinction matters to anyone
+reading the number.** Measured at 07:06Z: `used=55` on eight consecutive ticks
+(06:59:53Z–07:06:53Z) with **56** rows inside the 3,600 s window. A 60-second
+tick fills a one-hour window with about sixty rows and then the oldest age out
+at the rate new ones arrive, so `used` settles near the window's tick capacity
+minus the ticks that yielded to his turns. **It is a stable equilibrium at
+roughly nine times the cap, not an unbounded climb** — which is worse than a
+runaway, because nothing about the figure looks like it is still moving.
 
 **§6 is the sentence this hides behind.** "Both **by query over its own rows**"
 is true, and *its own rows* turned out to include the ones it writes to say no.
