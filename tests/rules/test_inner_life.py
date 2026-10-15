@@ -88,6 +88,19 @@ def write_restless(store, level: float) -> None:
     write_state(store, "mind.drives", {"levels": {"restless": level}}, writer="test")
 
 
+def armed(store, now=NOW, cursor=None):
+    """TASK 186: fold this tick's readings into the cursor, then choose.
+
+    Two calls because the faculty does two things on every tick: it
+    REMEMBERS the world's levels (so a flag that stays true cannot re-arm)
+    and it picks what to think about. A test that only called the chooser
+    would be testing a tick that never happens.
+    """
+    readings = il.take_readings(store, now)
+    folded, _changed = il.arm(readings, dict(cursor or {}), now=now)
+    return folded, il.choose_trigger(readings, folded, now=now)
+
+
 def write_his_turn(store, *, source: str = "voice") -> str:
     """One turn through the real writer, and its OWN `ts` back.
 
@@ -134,57 +147,81 @@ def test_the_readings_are_empty_on_an_empty_store(store):
 # ------------------------------------------------------------ the triggers
 
 
-def test_THE_CONVERSATION_ENDING_IS_A_TRIGGER_and_only_once(store):
+def test_THE_CONVERSATION_ENDING_ARMS_ONE_PASS_PER_FLIP_not_per_tick(store):
+    """TASK 186's live defect, pinned.
+
+    The scene rewrites its row every tick, so the FIRST version -- "the row
+    is newer than my cursor and `ended` is true" -- was true on every tick
+    for as long as the conversation stayed ended. Live on 2026-10-15 the
+    faculty spent its whole hourly budget, six passes in five minutes, on
+    ONE conversation ending. A level is armed on its TRANSITION.
+    """
     write_scene(store, ended=True)
-    readings = il.take_readings(store, NOW)
-    trigger = il.choose_trigger(readings, {}, now=NOW)
+    cursor, trigger = armed(store)
     assert trigger is not None and trigger.kind == il.TRIGGER_ENDED
-    #: THE EDGE: with the cursor past it, the same row is not a trigger
-    #: again. A level trigger would fire every minute all night.
-    assert il.choose_trigger(readings, trigger.cursor, now=NOW) is None
-    #: and a NEW ending is a new trigger
-    write_scene(store, ended=True, ts="2026-10-15T01:00:00Z")
-    later = il.take_readings(store, NOW)
-    assert il.choose_trigger(later, trigger.cursor, now=NOW) is not None
+
+    #: TWENTY TICKS with the flag still true and the row rewritten each
+    #: time: no second arming. This is the arm that would have caught it.
+    for minute in range(20):
+        write_scene(store, ended=True, ts=f"2026-10-15T01:{minute:02d}:00Z")
+        cursor2, _ = il.arm(il.take_readings(store, NOW), cursor, now=NOW)
+        assert cursor2["armed"].get(il.TRIGGER_ENDED), "still armed, not re-armed"
+        cursor = cursor2
+    #: once the pass takes it, it is disarmed and twenty more ticks of the
+    #: same standing flag arm nothing.
+    cursor = {**cursor, "armed": {}}
+    for minute in range(20, 40):
+        write_scene(store, ended=True, ts=f"2026-10-15T01:{minute:02d}:00Z")
+        cursor, trigger = armed(store, cursor=cursor)
+        assert trigger is None, f"re-armed on a standing flag at minute {minute}"
+
+    #: A SECOND FLIP ARMS A SECOND. false then true.
+    write_scene(store, ended=False, ts="2026-10-15T02:00:00Z")
+    cursor, trigger = armed(store, cursor=cursor)
+    assert trigger is None
+    write_scene(store, ended=True, ts="2026-10-15T02:01:00Z")
+    cursor, trigger = armed(store, cursor=cursor)
+    assert trigger is not None and trigger.kind == il.TRIGGER_ENDED
 
 
 def test_A_CONVERSATION_STILL_RUNNING_IS_NOT_A_TRIGGER(store):
     write_scene(store, ended=False)
-    assert il.choose_trigger(il.take_readings(store, NOW), {}, now=NOW) is None
+    assert armed(store)[1] is None
 
 
 def test_A_NEW_OBJECT_IS_A_TRIGGER_and_only_once(store):
     ident = write_object_enter(store)
-    readings = il.take_readings(store, NOW)
-    trigger = il.choose_trigger(readings, {}, now=NOW)
+    cursor, trigger = armed(store)
     assert trigger is not None and trigger.kind == il.TRIGGER_SCENE
-    assert trigger.cursor == {"object_id": ident}
-    assert il.choose_trigger(readings, trigger.cursor, now=NOW) is None
+    assert cursor["seen"]["object_id"] == ident
+    #: a VALUE edge needs no level: the id only moves when the event happens
+    taken = {**cursor, "armed": {}}
+    assert armed(store, cursor=taken)[1] is None
     write_object_enter(store, "obj:mug:2")
-    assert il.choose_trigger(il.take_readings(store, NOW), trigger.cursor, now=NOW) is not None
+    assert armed(store, cursor=taken)[1] is not None
 
 
 def test_A_BRIEFING_FILL_IS_A_TRIGGER_and_only_once(store):
     write_briefing(store, "2026-10-14T22:17:00Z")
-    readings = il.take_readings(store, NOW)
-    trigger = il.choose_trigger(readings, {}, now=NOW)
+    cursor, trigger = armed(store)
     assert trigger is not None and trigger.kind == il.TRIGGER_BRIEFING
-    assert il.choose_trigger(readings, trigger.cursor, now=NOW) is None
+    taken = {**cursor, "armed": {}}
+    assert armed(store, cursor=taken)[1] is None
     write_briefing(store, "2026-10-15T01:17:00Z")
-    assert il.choose_trigger(il.take_readings(store, NOW), trigger.cursor, now=NOW) is not None
+    assert armed(store, cursor=taken)[1] is not None
 
 
 def test_QUIET_WITH_PRESSURE_IS_A_TRIGGER_and_both_terms_are_required(store):
     #: restless below the floor: nothing, however long it has been quiet
     write_restless(store, il.QUIET_FLOOR - 0.01)
-    assert il.choose_trigger(il.take_readings(store, NOW), {}, now=NOW) is None
+    assert armed(store)[1] is None
     #: at the floor, with no pass ever: a trigger
     write_restless(store, il.QUIET_FLOOR)
-    trigger = il.choose_trigger(il.take_readings(store, NOW), {}, now=NOW)
+    _cursor, trigger = armed(store)
     assert trigger is not None and trigger.kind == il.TRIGGER_QUIET
-    #: **AND IT IS THE ONE TRIGGER WITH NO CURSOR**, because the thing it is
-    #: an edge against is TIME, not a row: the gap is what stops it repeating.
-    assert trigger.cursor == {}
+    #: **AND IT IS THE ONE LEVEL TRIGGER**, by brief 186 step 3: the thing it
+    #: is an edge against is TIME, not a row, and its own spacing is what
+    #: stops it repeating -- so it is not armed and not disarmed.
     readings = il.take_readings(store, NOW)
     recent = il.Readings(**{**readings.__dict__, "last_pass_at": NOW - 60.0})
     assert il.choose_trigger(recent, {}, now=NOW) is None
@@ -198,10 +235,16 @@ def test_THE_TRIGGERS_HAVE_A_PRIORITY_AND_IT_IS_THE_ROOM_FIRST(store):
     write_scene(store, ended=True)
     write_briefing(store, "2026-10-14T22:17:00Z")
     write_restless(store, 0.9)
-    trigger = il.choose_trigger(il.take_readings(store, NOW), {}, now=NOW)
+    cursor, trigger = armed(store)
     assert trigger is not None and trigger.kind == il.TRIGGER_ENDED
-    #: with the room's event seen, the next one down is taken
-    after = il.choose_trigger(il.take_readings(store, NOW), trigger.cursor, now=NOW)
+    #: with the room's event thought about (disarmed), the next one down is
+    #: taken -- and the briefing is still armed from the same tick, which is
+    #: the point of arming rather than re-deriving.
+    after = il.choose_trigger(il.take_readings(store, NOW),
+                              {**cursor, "armed": {k: v for k, v in
+                                                   cursor["armed"].items()
+                                                   if k != il.TRIGGER_ENDED}},
+                              now=NOW)
     assert after is not None and after.kind == il.TRIGGER_BRIEFING
 
 
@@ -478,10 +521,16 @@ async def test_NO_PASS_WHILE_A_RUN_IS_IN_FLIGHT(store):
     got = await faculty.run()
     assert got["skipped"] == "a run is in flight"
     assert got["trigger"] == il.TRIGGER_ENDED
-    #: **THE CURSOR DID NOT MOVE**: the event has not been thought about, so
-    #: the next tick finds it again. A cursor advanced on a block would make
-    #: every busy minute silently eat a trigger.
-    assert read_state(store, il.STATE) is None
+    #: **THE EVENT IS STILL ARMED**: it has not been thought about, so the
+    #: next free tick finds it. Disarming on a block would make every busy
+    #: minute silently eat a trigger.
+    #:
+    #: TASK 186: the LEVEL is written even on a blocked tick -- that is the
+    #: fold that stops a standing flag re-arming -- so the state row exists
+    #: and the assertion is about `armed`, not about the row's absence.
+    saved = read_state(store, il.STATE) or {}
+    assert saved["armed"].get(il.TRIGGER_ENDED)
+    assert saved["levels"] == {"ended": True}
 
 
 async def test_NO_PASS_INSIDE_120_S_OF_HIS_TURN(store):
@@ -516,7 +565,7 @@ async def test_NO_PASS_WHILE_RESTING_driven_by_the_production_rest_scalar(store)
     loop = make_loop(store, engine=object(), inner_life=True,
                      asleep=lambda: scalar.resting)
     assert (await il.InnerLife(loop).run())["skipped"] == "resting"
-    assert read_state(store, il.STATE) is None
+    assert (read_state(store, il.STATE) or {})["armed"].get(il.TRIGGER_ENDED)
 
     awake = rest_scalar_at(0.0)
     assert awake.resting is False
@@ -528,11 +577,16 @@ async def test_NO_PASS_WHILE_RESTING_driven_by_the_production_rest_scalar(store)
 # ------------------------------------------------------------ the budgets
 
 
-def _pass_rows(store, n: int, *, at: float) -> None:
+def _pass_rows(store, n: int, *, at: float, run_id: bool = True) -> None:
+    """`n` rows this faculty would have written. TASK 186: a PASS carries a
+    `run_id` -- that is the predicate the cap counts, and a row without one
+    is a refusal or a block, which must not count."""
     for i in range(n):
-        store.append("ledger", {"source": il.LEDGER_SOURCE,
-                                "json": {"event": il.LEDGER_EVENT, "at": at - i,
-                                         "trigger": il.TRIGGER_QUIET, "effects": {}}},
+        payload = {"event": il.LEDGER_EVENT, "at": at - i,
+                   "trigger": il.TRIGGER_QUIET, "effects": {}}
+        if run_id:
+            payload["run_id"] = f"r{i:012d}"
+        store.append("ledger", {"source": il.LEDGER_SOURCE, "json": payload},
                      writer="test")
 
 
@@ -547,9 +601,10 @@ async def test_THE_PASS_CAP_REFUSES_THE_NEXT_ONE_AND_WRITES_A_ROW(store):
             for r in store.query("ledger", order="id asc")]
     capped = [r for r in rows if r.get("capped")]
     assert len(capped) == 1 and capped[0]["capped"] == "passes"
-    #: THE CURSOR DOES MOVE on a cap, unlike on a block: the hour is full, and
-    #: holding the event would spend the next hour's first pass on a stale one.
-    assert (read_state(store, il.STATE) or {}).get("seen", {}).get("ended_ts") == TS
+    #: **THE EVENT STAYS ARMED ON A CAP** (task 186): the hour is full, so
+    #: the thought happens when the window clears rather than being spent by
+    #: an hour that could not take it.
+    assert (read_state(store, il.STATE) or {})["armed"].get(il.TRIGGER_ENDED)
 
 
 def test_THE_CAP_IS_A_WINDOW_not_a_total(store):
@@ -645,9 +700,11 @@ async def test_ONE_PASS_END_TO_END_lands_its_effects_and_writes_ONE_ROW(store):
     for word in ("kettle", "kitchen", "whistle"):
         assert word not in json.dumps(row), f"the row carries the text: {word}"
 
-    #: THE CURSOR ADVANCED, so the next tick does not think about the same
-    #: ending again.
-    assert (read_state(store, il.STATE) or {})["seen"]["ended_ts"] == TS
+    #: DISARMED, so the next tick does not think about the same ending again
+    #: -- and the level is remembered, so the standing flag does not re-arm.
+    saved = read_state(store, il.STATE) or {}
+    assert not saved["armed"].get(il.TRIGGER_ENDED)
+    assert saved["levels"] == {"ended": True}
     assert (await il.InnerLife(loop).run())["skipped"] == "no trigger"
 
 
@@ -678,7 +735,7 @@ async def test_THE_PASS_YIELDS_WHILE_THE_ROBOT_IS_SPEAKING(store):
     assert loop.held() is True
     got = await il.InnerLife(loop).run()
     assert got["skipped"] == "held"
-    assert read_state(store, il.STATE) is None
+    assert (read_state(store, il.STATE) or {})["armed"].get(il.TRIGGER_ENDED)
     loop._hold.release("speaking")
     #: and with the hold released the same tick gets past the valve
     assert (await il.InnerLife(make_loop(store, engine=None, inner_life=True)).run()
@@ -738,3 +795,140 @@ def test_THE_PASS_RUNS_ON_A_SESSION_RECALL_DOES_NOT_READ():
     #: recall reads the LEDGER by source, and this faculty's rows are not in
     #: that list: its bookkeeping is not handed back to the model as memory.
     assert il.LEDGER_SOURCE not in LEDGER_SOURCES
+
+
+# ======================================================================
+# TASK 186: the cap counted its own refusals, and the trigger fired on a level
+# ======================================================================
+#
+# The first live read, gx10-1, 2026-10-15: six passes 06:01-06:06Z, then 50
+# consecutive refused ticks with `used` climbing 6, 7, 8 ... 55, one a
+# minute, every row `capped='passes'`. Two defects compounding -- the cap
+# counted the rows its own refusals wrote, and the trigger re-fired on a
+# standing flag -- and both are in code I wrote a warning comment above.
+
+
+def test_THE_CAP_COUNTS_PASSES_AND_NOT_ITS_OWN_REFUSALS(store):
+    """THE LIVE DEFECT, pinned. Six passes and sixty refusals leave used at 6."""
+    _pass_rows(store, il.PASSES_PER_HOUR, at=NOW - 600)
+    assert il.passes_this_hour(store, now=NOW) == 6
+
+    #: sixty refused ticks, as the field wrote them: a row with `capped` and
+    #: NO `run_id`.
+    for i in range(60):
+        store.append("ledger", {"source": il.LEDGER_SOURCE,
+                                "json": {"event": il.LEDGER_EVENT, "at": NOW - 60 + i,
+                                         "trigger": il.TRIGGER_ENDED,
+                                         "capped": "passes", "used": 6 + i}},
+                     writer="test")
+    assert il.passes_this_hour(store, now=NOW) == 6, (
+        "the cap counted its own refusals: an instrument that counts itself")
+
+
+def test_THE_CAP_COUNTS_BY_RUN_ID_so_a_BLOCKED_or_REFUSED_row_is_not_a_pass(store):
+    """The predicate is POSITIVE -- a row that reached the model -- so a row
+    shape added later is excluded by default rather than admitted."""
+    _pass_rows(store, 3, at=NOW - 100, run_id=False)
+    assert il.passes_this_hour(store, now=NOW) == 0
+    _pass_rows(store, 3, at=NOW - 100, run_id=True)
+    assert il.passes_this_hour(store, now=NOW) == 3
+
+
+async def test_A_REFUSAL_EPISODE_IS_ONE_ROW_AND_ITS_CLOSE_SAYS_HOW_LONG(store):
+    """Brief 186 step 2. Sixty refused ticks wrote sixty rows in the field;
+    a census then has to subtract its own instrument's noise."""
+    write_scene(store, ended=True)
+    _pass_rows(store, il.PASSES_PER_HOUR, at=NOW - 600)
+    loop = make_loop(store, engine=object(), inner_life=True)
+    faculty = il.InnerLife(loop)
+
+    for tick in range(10):
+        got = await faculty.run()
+        assert got["skipped"] == "capped"
+        assert got["capped_ticks"] == tick + 1
+
+    rows = [json.loads(r["json"]) if isinstance(r["json"], str) else r["json"]
+            for r in store.query("ledger", order="id asc")]
+    capped = [r for r in rows if r.get("capped") == "passes"]
+    assert len(capped) == 1, f"{len(capped)} rows for one refusal episode"
+    assert capped[0]["used"] == il.PASSES_PER_HOUR
+
+    #: AND THE CLOSE IS ONE ROW SAYING HOW LONG, which is the fact the sixty
+    #: rows could not state: "refused for N ticks" rather than N rows.
+    faculty._cap_cleared(NOW + 600)
+    rows = [json.loads(r["json"]) if isinstance(r["json"], str) else r["json"]
+            for r in store.query("ledger", order="id asc")]
+    cleared = [r for r in rows if r.get("capped") == "cleared"]
+    assert len(cleared) == 1
+    assert cleared[0]["ticks"] == 10 and cleared[0]["for_s"] == 600.0
+
+
+async def test_THE_SEVENTH_PASS_RUNS_WHEN_THE_WINDOW_CLEARS(store):
+    """The other half of step 1: the event stays armed through the cap, so
+    the thought happens late rather than never."""
+    write_scene(store, ended=True)
+    _pass_rows(store, il.PASSES_PER_HOUR, at=NOW - 600)
+    gateway = ScriptedGateway("NOTE a thought that waited")
+    engine = make_engine(store, gateway)
+    loop = make_loop(store, engine=engine, inner_life=True)
+    faculty = il.InnerLife(loop)
+    assert (await faculty.run())["skipped"] == "capped"
+
+    #: the window moves past the six passes; nothing else changes.
+    later = NOW + il.PASS_WINDOW_S + 1
+    loop.now = lambda: later
+    faculty.now = lambda: later
+    got = await faculty.run()
+    assert got.get("run_id"), got
+    assert got["effects"]["NOTE"] == 1
+
+
+def test_THE_DROPS_ARE_COUNTED_BY_REASON_not_as_a_bare_number(store):
+    """Brief 186 step 4's instrument. The sixth live pass dropped one line
+    and the row could only say `1`; a hallucinated mood tag, an invented
+    moment and a resolution with no curiosity are three different repairs."""
+    from mind.mood import tick as mood_tick
+
+    mood_tick(store, NOW)
+    text = "\n".join([
+        "FEEL ecstatic 0.9",
+        "IDEA something | whenever",
+        "RESOLVE curiosity.nothing | https://example.invalid/x",
+        "NOTE a real one",
+    ])
+    _r, effects, _p, _t = il.deliver.parse_output(text, effect_re=il.deliver.INNER_LIFE_RE)
+    counts = il.apply_effects(store, effects, now=NOW, ideas_left=8)
+    assert counts["dropped"] == 3
+    assert counts["drops"] == {
+        "feel_unknown_tag": 1,
+        "idea_unknown_moment": 1,
+        "resolve_no_such_curiosity": 1,
+    }
+    assert counts["NOTE"] == 1
+
+
+def test_A_LINE_THE_PARSER_REFUSES_IS_COUNTED_so_the_row_can_say_IT_TRIED():
+    """A malformed line never reaches the applier, so `effects` and `dropped`
+    both miss it: "the model wrote no IDEA" and "it wrote one the parser
+    refused" were the same row. They are different findings about the model."""
+    text = "IDEA no pipe at all\nRESOLVE a key with no source\nNOTE fine"
+    _r, effects, _p, _t = il.deliver.parse_output(text, effect_re=il.deliver.INNER_LIFE_RE)
+    assert [e["kind"] for e in effects] == ["NOTE"]
+    assert il.deliver.malformed_effects(text, effect_re=il.deliver.INNER_LIFE_RE) == 2
+    #: and a well-formed output counts zero, so the number is a reading and
+    #: not a constant
+    assert il.deliver.malformed_effects(
+        "IDEA a thing | lull\nNOTE fine", effect_re=il.deliver.INNER_LIFE_RE) == 0
+
+
+def test_THE_FRAME_ASKS_FOR_AN_IDEA_in_the_words_of_decision_71():
+    """Six live passes produced feelings, notes and reflections and ZERO
+    ideas. The frame listed IDEA among seven options and the trigger's line
+    said only "think about what was said", so nothing ever asked for one."""
+    assert "IDEA" in il.FRAME
+    assert "worth returning to" in il.FRAME
+    #: and the trigger that fired all six times asks for it too
+    trigger = il.choose_trigger(
+        il.Readings(scene_ended=True, scene_ts=TS), {"armed": {il.TRIGGER_ENDED: TS}},
+        now=NOW)
+    assert trigger is not None and "worth returning to later" in trigger.observation

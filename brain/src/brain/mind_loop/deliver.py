@@ -370,6 +370,27 @@ def parse_self_effect(kind: str, rest: str) -> dict[str, Any] | None:
     return {"kind": kind, "text": rest[:1000]}
 
 
+def malformed_effects(full: str, *, effect_re: re.Pattern[str] | None = None) -> int:
+    """How many lines NAMED an effect kind and did not parse. TASK 186.
+
+    A malformed line never reaches the applier: `parse_output` logs it and
+    drops it, so `effects` and the applier's `dropped` count both miss it and
+    the pass's row cannot say whether the model tried. "No IDEA was written"
+    and "an IDEA line arrived mis-shaped" are different findings about the
+    model and the row could not tell them apart.
+
+    It CALLS the same two functions rather than restating their rules, so
+    this cannot drift into a second parser.
+    """
+    matcher = effect_re if effect_re is not None else SELF_EFFECT_RE
+    bad = 0
+    for line in (full or "").strip().splitlines():
+        match = matcher.match(line.strip())
+        if match and parse_self_effect(match.group(1), match.group(2).strip()) is None:
+            bad += 1
+    return bad
+
+
 def parse_output(
     full: str, *, effect_re: re.Pattern[str] | None = None
 ) -> tuple[str, list[dict[str, Any]], str, str]:

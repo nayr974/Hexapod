@@ -190,7 +190,18 @@ FRAME = (
     f"      the moments are: {_moments()}\n"
     "  RESOLVE <curiosity> | <source>   a question you answered, WITH where\n"
     "A RESOLVE without a source is discarded: say where you found it or do "
-    "not claim it. If there is nothing worth writing, write nothing."
+    "not claim it. If there is nothing worth writing, write nothing.\n"
+    #: TASK 186, AND IT IS A WORDING FIX WITH A MEASUREMENT BEHIND IT. The
+    #: first six live passes produced feelings, notes and reflections and
+    #: ZERO ideas -- the half of Ryan's decision 71 named last ("coming up
+    #: with ideas for future conversation"). The frame listed IDEA among
+    #: seven options and the trigger's own line said only "think about what
+    #: was said", so nothing ever asked for one. This asks, in his words,
+    #: without telling it to invent one.
+    "Of these, the IDEA line is the one that reaches the person: it is how "
+    "something you thought about becomes something you might raise later. "
+    "If anything here is worth returning to in conversation, write it as an "
+    "IDEA. If nothing is, do not."
 )
 
 
@@ -231,6 +242,55 @@ class Trigger:
     cursor: dict[str, Any] = field(default_factory=dict)
 
 
+def arm(r: Readings, cursor: dict[str, Any], *, now: float) -> tuple[dict[str, Any], bool]:
+    """Fold this tick's readings into the cursor. Returns `(cursor, changed)`.
+
+    **THE SCENE'S `ended` IS A LEVEL AND THE FIRST VERSION TREATED ITS STAMP
+    AS AN EDGE.** `scene_row` rewrites `ts` every tick, so "the row is newer
+    than my cursor AND ended is true" was true on every tick for as long as
+    the conversation stayed ended -- and live on 2026-10-15 the inner life
+    spent its whole hourly budget, six passes in five minutes, on ONE
+    conversation ending. The comment above the cursor correctly warned off
+    `updated_at` and then used a field with the same defect.
+
+    So a level is armed on its TRANSITION, false -> true, and the level is
+    remembered every tick. Two separate pieces of state and both are needed:
+
+    * `levels` is what the world looks like now, written on every tick, so a
+      flag that stays true cannot re-arm;
+    * `armed` is what has happened and not yet been thought about, which
+      SURVIVES a block or a cap. Recording the level alone would lose an
+      event the robot was too busy to think about, which is the opposite
+      failure and just as silent.
+
+    The value edges (a new `object.enter` id, a new `fetched_at`) need no
+    level: the value itself only changes when the event happens.
+    """
+    levels = dict(cursor.get("levels") or {})
+    armed = dict(cursor.get("armed") or {})
+    seen = dict(cursor.get("seen") or {})
+    changed = False
+
+    was_ended = bool(levels.get("ended"))
+    if r.scene_ended != was_ended:
+        levels["ended"] = r.scene_ended
+        changed = True
+        if r.scene_ended and not was_ended:
+            armed[TRIGGER_ENDED] = r.scene_ts or True
+
+    if r.newest_object_id is not None and int(seen.get("object_id") or 0) < r.newest_object_id:
+        armed[TRIGGER_SCENE] = r.newest_object_id
+        seen["object_id"] = r.newest_object_id
+        changed = True
+
+    if r.briefing_at and str(seen.get("briefing_at") or "") < r.briefing_at:
+        armed[TRIGGER_BRIEFING] = r.briefing_at
+        seen["briefing_at"] = r.briefing_at
+        changed = True
+
+    return ({"levels": levels, "armed": armed, "seen": seen}, changed)
+
+
 def choose_trigger(r: Readings, cursor: dict[str, Any], *, now: float) -> Trigger | None:
     """Which trigger is due, or None. PURE.
 
@@ -249,28 +309,25 @@ def choose_trigger(r: Readings, cursor: dict[str, Any], *, now: float) -> Trigge
     trigger ("the scene says ended") would fire on every tick for as long as
     the conversation stayed ended, which is all night.
     """
-    if r.scene_ended and r.scene_ts:
-        if str(cursor.get("ended_ts") or "") < r.scene_ts:
-            return Trigger(
-                TRIGGER_ENDED,
-                "the conversation ended",
-                "The conversation just ended. Think about what was said.",
-                {"ended_ts": r.scene_ts},
-            )
-    if r.newest_object_id is not None:
-        if int(cursor.get("object_id") or 0) < r.newest_object_id:
-            return Trigger(
-                TRIGGER_SCENE,
-                "something new is in the room",
-                "Something new is in the room. Look, and think about what you see.",
-                {"object_id": r.newest_object_id},
-            )
-    if r.briefing_at and str(cursor.get("briefing_at") or "") < r.briefing_at:
+    armed = dict(cursor.get("armed") or {})
+    if armed.get(TRIGGER_ENDED):
+        return Trigger(
+            TRIGGER_ENDED,
+            "the conversation ended",
+            "The conversation just ended. Think about what was said, and "
+            "whether any of it is worth returning to later.",
+        )
+    if armed.get(TRIGGER_SCENE):
+        return Trigger(
+            TRIGGER_SCENE,
+            "something new is in the room",
+            "Something new is in the room. Look, and think about what you see.",
+        )
+    if armed.get(TRIGGER_BRIEFING):
         return Trigger(
             TRIGGER_BRIEFING,
             "the briefing filled",
             "The briefing has new items. Read them for anything worth thinking about.",
-            {"briefing_at": r.briefing_at},
         )
     if r.restless >= QUIET_FLOOR:
         last = r.last_pass_at
@@ -406,7 +463,8 @@ def _newest_object_id(store: Any) -> int | None:
 # ------------------------------------------------------------- the budgets
 
 
-def _rows_since(store: Any, cutoff: float, *, limit: int = 500) -> list[dict[str, Any]]:
+def _rows_since(store: Any, cutoff: float, *, limit: int = 500,
+                where: Any = None) -> list[dict[str, Any]]:
     """This faculty's own ledger rows newer than `cutoff`, newest first.
 
     **AGED BY THE PAYLOAD'S OWN `at`, NOT THE `ledger.ts` COLUMN**, which is
@@ -434,6 +492,8 @@ def _rows_since(store: Any, cutoff: float, *, limit: int = 500) -> list[dict[str
         at = _float(payload.get("at"))
         if at is None or at < cutoff:
             continue
+        if where is not None and not where(payload):
+            continue
         out.append(payload)
     return out
 
@@ -441,13 +501,33 @@ def _rows_since(store: Any, cutoff: float, *, limit: int = 500) -> list[dict[str
 def passes_this_hour(store: Any, *, now: float) -> int:
     """How many passes this faculty has made in the window, BY QUERY.
 
+    **A PASS IS A ROW WITH A `run_id`, AND THE FIRST VERSION COUNTED ITS OWN
+    REFUSALS.** Live on 2026-10-15: six passes ran 06:01-06:06Z, the cap hit,
+    and every refused tick wrote a `capped` row that this function then
+    counted as a pass -- `used` climbed 6, 7, 8 ... 55, one a minute, and the
+    faculty was inert for 54 minutes. **An instrument that counts itself.**
+
+    `l4.used_this_hour`'s docstring says exactly this and I quoted its
+    fail-closed half into the lines below while dropping its other half:
+    "**Admitted only**: a refusal is not a model call, so a capped hour would
+    otherwise cap itself harder the more often it was asked -- the row exists
+    to record the refusal, and counting it would make the record change the
+    behaviour it records." The predicate is the whole fix.
+
+    `run_id` and not `not capped`, because it is the POSITIVE property: a row
+    with a run_id reached the model, which is what the budget is about. A
+    negative predicate would admit every future row shape that is not a cap
+    (an `admission` refusal, a block) by default, and default-admit is how
+    this went wrong once already.
+
     **FAILS CLOSED**: an unreadable ledger returns the cap, which refuses this
     pass and costs one thought. Returning 0 would uncap the faculty for as
     long as the ledger stayed unreadable, which is the direction a budget must
     never fail in (`l4.used_this_hour`, verbatim reasoning).
     """
     try:
-        return len(_rows_since(store, now - PASS_WINDOW_S))
+        return len(_rows_since(store, now - PASS_WINDOW_S,
+                               where=lambda row: bool(row.get("run_id"))))
     except Exception:  # noqa: BLE001
         log.warning("inner_life: the pass cap could not be read", exc_info=True)
         return PASSES_PER_HOUR
@@ -496,6 +576,17 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *, now: float,
 
     counts: dict[str, int] = {k: 0 for k in deliver.INNER_LIFE_KINDS}
     counts["dropped"] = 0
+    #: TASK 186. **`dropped` AS A BARE NUMBER CANNOT SAY WHY**, and the first
+    #: live read wanted exactly that: the sixth pass dropped one line and the
+    #: row could only say "1". Each reason is counted by name -- kinds and
+    #: counts, never a word of what was written -- so a census can tell a
+    #: hallucinated mood tag from an invented moment from a resolution with
+    #: no source, which are three different things to fix.
+    drops: dict[str, int] = {}
+
+    def drop(reason: str) -> None:
+        counts["dropped"] += 1
+        drops[reason] = drops.get(reason, 0) + 1
     agenda_state = None
     for effect in effects:
         kind = str(effect.get("kind"))
@@ -504,13 +595,13 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *, now: float,
             tag = str(effect.get("tag") or "")
             if tag not in EMOTION_TAGS:
                 log.info("inner_life: FEEL %r is not an emotion tag", tag)
-                counts["dropped"] += 1
+                drop("feel_unknown_tag")
                 continue
             if not route_effects.apply_emotion(
                 store, tag, float(effect.get("intensity") or 0.0),
                 now=now, nuance=text, source=SOURCE,
             ):
-                counts["dropped"] += 1
+                drop("feel_no_mood_state")
                 continue
         elif kind == "NOTE":
             route_effects.mark_moment(store, text[:500], now=now, source=SOURCE)
@@ -523,17 +614,17 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *, now: float,
             if route_effects.note_curiosity(
                 store, text[:500], now=now, why=f"{SOURCE}", topic=None
             ) is None:
-                counts["dropped"] += 1
+                drop("wonder_not_written")
                 continue
         elif kind == "IDEA":
             moment = str(effect.get("best_moment") or "")
             if moment not in MOMENTS:
                 log.info("inner_life: IDEA moment %r is not one of %s", moment, MOMENTS)
-                counts["dropped"] += 1
+                drop("idea_unknown_moment")
                 continue
             if counts["IDEA"] >= ideas_left:
                 log.info("inner_life: the day's idea budget is spent")
-                counts["dropped"] += 1
+                drop("idea_budget_spent")
                 continue
             if agenda_state is None:
                 agenda_state = load(store)
@@ -546,7 +637,7 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *, now: float,
             )
         elif kind == "RESOLVE":
             if not _resolve_curiosity(store, effect, now=now):
-                counts["dropped"] += 1
+                drop("resolve_no_such_curiosity")
                 continue
         elif kind == "GOAL":
             route_effects.mark_moment(
@@ -554,11 +645,13 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *, now: float,
                 source=f"{SOURCE}_goal", significance="normal",
             )
         else:
-            counts["dropped"] += 1
+            drop("unknown_kind")
             continue
         counts[kind] = counts.get(kind, 0) + 1
     if agenda_state is not None:
         save(store, agenda_state)
+    if drops:
+        counts["drops"] = drops  # type: ignore[assignment]
     return counts
 
 
@@ -610,6 +703,11 @@ class InnerLife:
         self.mind = mind
         self.store = mind.store
         self.now = mind.now
+        #: The refusal episode: when it started and how many ticks it has
+        #: refused. Process-lifetime, like `Counters`, and said so in
+        #: `_cap_cleared`.
+        self._capped_since: float | None = None
+        self._capped_ticks = 0
 
     # -- the guards -------------------------------------------------------
 
@@ -641,23 +739,61 @@ class InnerLife:
         store = self.store
         readings = take_readings(store, now)
         cursor = read_state(store, STATE) or {}
-        trigger = choose_trigger(readings, dict(cursor.get("seen") or {}), now=now)
+        #: THE LEVELS ARE FOLDED IN ON EVERY TICK, before anything can return:
+        #: a flag that goes true while the robot is busy must still be
+        #: REMEMBERED as true, or it arms again the moment the block lifts and
+        #: the event is counted twice.
+        cursor, changed = arm(readings, cursor, now=now)
+        if changed:
+            write_state(store, STATE, cursor, writer=WRITER)
+        trigger = choose_trigger(readings, cursor, now=now)
         if trigger is None:
+            self._cap_cleared(now)
             return {"skipped": "no trigger"}
         blocked = self._blocked(readings)
         if blocked:
-            #: THE CURSOR IS NOT ADVANCED on a block: the event has not been
-            #: thought about, so the next tick finds it again. A cursor moved
-            #: here would make every busy minute silently eat a trigger.
+            #: THE EVENT STAYS ARMED on a block: it has not been thought
+            #: about, so the next free tick finds it. Disarming here would
+            #: make every busy minute silently eat a trigger.
             return {"skipped": blocked, "trigger": trigger.kind}
         used = passes_this_hour(store, now=now)
         if used >= PASSES_PER_HOUR:
-            self._row(trigger, now=now, capped="passes", used=used)
-            _advance(store, cursor, trigger)
-            return {"skipped": "capped", "trigger": trigger.kind, "used": used}
+            #: ONE ROW PER EPISODE, NOT PER TICK. Live on 2026-10-15 this
+            #: wrote fifty rows in fifty minutes for one refusal, which a
+            #: census then has to subtract; and because the cap counted them,
+            #: the noise was also the cause. The row is written once, at the
+            #: episode's start, with the count it saw.
+            self._capped_ticks += 1
+            if self._capped_since is None:
+                self._capped_since = now
+                self._row(trigger, now=now, capped="passes", used=used)
+            return {"skipped": "capped", "trigger": trigger.kind, "used": used,
+                    "capped_ticks": self._capped_ticks}
+        self._cap_cleared(now)
         ideas_left = max(0, IDEAS_PER_DAY - ideas_today(store, now=now))
-        _advance(store, cursor, trigger)
+        cursor = _disarm(store, cursor, trigger)
         return await self._pass(trigger, now=now, ideas_left=ideas_left)
+
+    def _cap_cleared(self, now: float) -> None:
+        """Close a refusal episode with ONE row saying how long it ran.
+
+        The episode's length is the thing a census wants and the fifty rows
+        could not say: "refused for 54 minutes" is one fact, not fifty.
+
+        The state lives on the task and dies with the process, so a restart
+        inside an episode loses the tail and the next refusal opens a new
+        one. That is the honest failure -- a count that survived a restart
+        would have to live in a row, and the rows are what this is reducing.
+        """
+        if self._capped_since is None:
+            return
+        self._row(
+            Trigger(TRIGGER_QUIET, "the cap cleared", ""),
+            now=now, capped="cleared", ticks=self._capped_ticks,
+            for_s=round(now - self._capped_since, 1),
+        )
+        self._capped_since = None
+        self._capped_ticks = 0
 
     async def _pass(self, trigger: Trigger, *, now: float, ideas_left: int) -> dict[str, Any]:
         import asyncio
@@ -676,12 +812,18 @@ class InnerLife:
         _reasoning, effects, _proposal, _tag = deliver.parse_output(
             outcome.text, effect_re=deliver.INNER_LIFE_RE
         )
+        #: TASK 186: lines that NAMED a kind and did not parse. They never
+        #: reach `apply_effects`, so without this the row cannot tell "the
+        #: model wrote no IDEA" from "it wrote one the parser refused".
+        malformed = deliver.malformed_effects(
+            outcome.text, effect_re=deliver.INNER_LIFE_RE
+        )
         counts = await asyncio.to_thread(
             apply_effects, self.store, effects, now=now, ideas_left=ideas_left
         )
         ms = int((time.monotonic() - started) * 1000)
         self._row(trigger, now=now, run_id=run_id, state=outcome.state,
-                  counts=counts, ms=ms)
+                  counts=counts, ms=ms, malformed=malformed)
         return {"trigger": trigger.kind, "run_id": run_id, "state": outcome.state,
                 "effects": counts, "ms": ms}
 
@@ -726,11 +868,19 @@ class InnerLife:
             log.warning("inner_life: the pass row was not written", exc_info=True)
 
 
-def _advance(store: Any, cursor: dict[str, Any], trigger: Trigger) -> None:
-    """Move the cursor past the event this pass is about."""
-    seen = dict(cursor.get("seen") or {})
-    seen.update(trigger.cursor)
-    write_state(store, STATE, {"seen": seen}, writer=WRITER)
+def _disarm(store: Any, cursor: dict[str, Any], trigger: Trigger) -> dict[str, Any]:
+    """Clear the armed event this pass thought about, and persist.
+
+    **ONLY ON A PASS.** A block leaves it armed, because the event has not
+    been thought about; a CAP leaves it armed too, so the thought happens
+    when the window clears rather than being spent by an hour that was
+    already full.
+    """
+    armed = dict(cursor.get("armed") or {})
+    armed.pop(trigger.kind, None)
+    out = {**cursor, "armed": armed}
+    write_state(store, STATE, out, writer=WRITER)
+    return out
 
 
 # ------------------------------------------------------------ registration
