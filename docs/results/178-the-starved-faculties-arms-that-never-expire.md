@@ -388,3 +388,155 @@ session rather than written into the rules file here:
   survived its own author's re-read: in both cases the sentence was confirmed
   and the numbers were never recomputed. Reconciling the parts against the
   total is the only thing that catches either.
+
+## 8. The publish read, 2026-10-15T19:39Z (gx10-1)
+
+**178 is live on the robot and has changed nothing the robot does, for a
+stated reason: every loom and reverie arm now held was written before 178,
+and `residents.arm_curiosity` stamps `payload["expires_at"]` only at arm time
+(`residents.py:441`), so the seven held arms carry no shelf life for
+`live_arms` to drop.** Not a failure; not working either. `mind/loom.py`,
+`mind/residents.py`, `mind/reverie.py` and `brain/src/brain/row_keys.py` went
+live on gx10-1's brain restart of 19:38:59.7Z, in the span
+`1582c84c..3f718173` (16 commits, 15 code paths). This section is gx10-1's,
+appended to gx10-2's file because the brief's name is canonical.
+
+### 8.1 The two faculties at the publish
+
+| faculty | prefix | `live_arms` | cap | `expired_arms` | TTL |
+|---|---|---|---|---|---|
+| loom | `loom-` | **4** | **4** (`loom.py:65`, wired `:154`) | 0 | `ARM_TTL_S = LIVED_S = 5 * 86400` = 432,000 s / **5.00 d** (`loom.py:91`, `LIVED_S` `:74`, wired `:156`) |
+| reverie | `reverie-` | **3** | **3** (`reverie.py:38`, wired `:79`) | 0 | `ARM_TTL_S = 172800.0` = **2.00 d** (`reverie.py:52`, wired `:81`) |
+
+The TTLs are read from each faculty's own module constant, not from the
+brief. Cap comparison `loom.py:194`. `live_arms` `residents.py:349`,
+`expired_arms` `:365`. All `file:line` re-read on this box at 19:4xZ
+2026-10-15.
+
+The two numbers were computed by replicating the live reader exactly:
+`SELECT key, json FROM state WHERE key LIKE 'curiosity.%' ORDER BY key LIMIT
+200` (`residents.read_curiosities`, default `limit=200`, `store.query` at
+`brain/src/brain/store/store.py:352-383`), then the
+`status not in (archived, abandoned, resolved)` and `expires_at` predicates
+of `:349`.
+
+### 8.2 The census, counts by prefix only
+
+Re-taken 19:41Z. `state` holds 377 rows, of which `curiosity.*` is 277.
+
+```sql
+SELECT CASE
+         WHEN key LIKE 'curiosity.loom-%'          THEN 'curiosity.loom-*'
+         WHEN key LIKE 'curiosity.reverie-%'       THEN 'curiosity.reverie-*'
+         WHEN key LIKE 'curiosity.preoccupation-%' THEN 'curiosity.preoccupation-*'
+         ELSE 'curiosity.OTHER' END AS prefix,
+       json_type(json,'$.expires_at') AS exp_type,
+       COUNT(*) AS n
+FROM state WHERE key LIKE 'curiosity.%' GROUP BY 1,2 ORDER BY 1,2;
+```
+
+| prefix | total | ABSENT `expires_at` | present |
+|---|---|---|---|
+| `curiosity.OTHER` (NULL bucket, first) | 190 | 190 | 0 |
+| `curiosity.loom-*` | 32 | 32 | 0 |
+| `curiosity.reverie-*` | 21 | 21 | 0 |
+| `curiosity.preoccupation-*` | 34 | **0** | **34** |
+
+**Preoccupation at 34 of 34 present is the non-zero control**, and it is what
+proves the `json_type(json,'$.expires_at')` accessor and the path spelling
+are not themselves producing the zero on the other three prefixes.
+
+Status split: loom open 4 / archived 22 / resolved 6; reverie open 3 /
+archived 15 / resolved 3; preoccupation open 2 / archived 29 / resolved 3;
+OTHER open 22 / archived 144 / resolved 24.
+
+### 8.3 Has a new arm been written since the restart? NO. None was written.
+
+Rows at or after 19:39:02Z: `curiosity.OTHER` 2, `loom-` **0**, `reverie-`
+**0**, `preoccupation-` 0. Max `updated_at` on the three arm prefixes is
+2026-10-15T19:34:44.566Z on all three, before the restart.
+
+An `updated_at` bump could be the 300 s decay rewrite rather than a new arm,
+so the stricter discriminator was taken too:
+
+```sql
+SELECT COUNT(*) FROM state
+WHERE (key LIKE 'curiosity.loom-%' OR key LIKE 'curiosity.reverie-%')
+  AND json_extract(json,'$.first_seen') >= '2026-10-15T19:39:02';
+```
+
+-> **0**.
+
+Control against a free zero:
+
+```sql
+SELECT COUNT(*), MAX(updated_at) FROM state WHERE updated_at >= '2026-10-15T19:39:02';
+```
+
+-> **21 rows, max 19:43:57.614Z**, two of them `curiosity.*`. The new child is
+writing to `state` and to `curiosity.*` keys, so the zero on the two arm
+prefixes is a real zero and not a dead instrument. The bound was written to
+the second without a trailing `Z` so the boundary second is admitted (the
+`'.' < 'Z'` trap).
+
+No `expires_at` duration is reported, because there is no new arm to report
+one for.
+
+### 8.4 A CORRECTION TO THE OWED-READ TERMS: `REFLECTIVE_EXPIRED` cannot arrive while the caps are full
+
+The brief treated `REFLECTIVE_EXPIRED` (`"expired"`, `row_keys.py:3201`,
+written on the pass row at `loom.py:225`) as a counter to wait for. **It
+cannot arrive while the caps are full.**
+
+`prepare()` returns `None` at the cap check (`loom.py:194`) BEFORE `expired`
+is counted at `:199`, and `apply()` -- the only writer of `{"expired": ...}`
+at `:225` -- is reached only through a `Pass`. So at 4/4 and 3/3, loom and
+reverie write no `reflective_pass` row at all. The last loom pass was
+2026-10-02T22:03:20.227Z and the last reverie pass 2026-10-02T21:01:45.494Z,
+thirteen days ago, and zero since the restart.
+
+Measured, `reflective_pass` rows by source: preoccupation 1,409 (newest
+19:18:37.756Z), loom 33 (newest 2026-10-02T22:03:20.227Z), reverie 21 (newest
+2026-10-02T21:01:45.494Z). `$.expired` present on 0 of all three;
+`$.expired_arms` on 0. `reflective_nightly`: loom 36 / reverie 36, newest
+2026-10-15T08:45:01Z, `live_arms` present 36/36, `expired_arms` present
+**0/36**.
+
+The query plan was asserted on the indexed form,
+`SEARCH ledger USING INDEX ledger_source_event_id (source=? AND <expr>=?)`,
+0.02 ms over 1,794,558 rows. Control: the ledger took 373 rows between
+19:39:03.279Z and 19:43:23.741Z, so the table is alive.
+
+**So the first falsifiable arrival is `REFLECTIVE_EXPIRED_ARMS` on the
+2026-10-16T08:45Z NIGHTLY row** (`loom.py:366`), which does not gate on the
+cap and should appear at value 0. Both counters are ABSENT with the
+pre-restart baseline also ABSENT, so there is nothing to call moved, and they
+have not ARRIVED either: the honest word is **ARRIVING-pending**, and the
+nightly is the read.
+
+### 8.5 A latent hazard for brief 190: the 200-row reader is now under the population
+
+`read_curiosities`' `limit=200` is under the 277 `curiosity.*` rows in the
+store, so **77 rows are invisible to `live_arms` today**.
+
+All 77 fall in the non-arm `OTHER` bucket: the first 200 by key order are
+`{OTHER: 113, loom-: 32, preoccupation-: 34, reverie-: 21}` and rows 201+ are
+`{OTHER: 77}`. The same predicate with NO limit over all 277 gives the
+identical loom 4 / reverie 3, so **the limit does not bite today**. Nothing
+stops it biting once `OTHER` grows past the point where an arm prefix is
+pushed out of the first 200 by key order.
+
+**190's census and its live-count-equals-the-plan assertion must not be built
+on the 200-row reader.** Recorded once here rather than re-litigated in the
+brief.
+
+### 8.6 The audit row
+
+**`personality.md` audit row 4.3 (`loom, reverie`) moved in this push**, on
+gx10-1's reading: its note is rewritten to say that 178 landed
+2026-10-15T19:39Z, that new arms carry a shelf life (loom 5.00 d, reverie
+2.00 d), and that the faculties are still starved -- now by held arms the
+code fix cannot reach -- with `live_arms` 4/4 and 3/3 at the publish read and
+no new arm written since. The repair is brief 190. Status stays LIVE. Row 11
+also moved in the same push for task 188, which is recorded in
+`docs/results/188-the-console-shows-one-session-unless-asked.md`.
