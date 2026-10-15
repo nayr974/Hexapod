@@ -239,7 +239,9 @@ something genuinely new in the frame by SEV's novelty score and never an
 object re-detection (Ryan, RYAN-DECISIONS 75; the scene trigger is off until
 that score feeds it), an overheard subject it may act on), or a quiet stretch
 begins, the
-inner life takes a turn on its own hidden session, with the full tool list
+inner life takes a turn on its own hidden session (in an empty house it may be
+nearly quiet: the quiet-stretch trigger is paced and the others need an event,
+which is the design and not the budget failing), with the full tool list
 (RYAN-DECISIONS 70; read-only is enforced where a tool would run, not by
 hiding the tool) and the memory, briefing and research tools. It reads what
 was said, what it noticed and what it feels, and produces effects, never a

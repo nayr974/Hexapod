@@ -3375,6 +3375,19 @@ other worker's box; a brief names the box it is for.
   of `state` keys carrying his curiosity subjects (a crossing, self-reported; the
   file removed, the reading retaken as counts by prefix). The state table's keys
   are counted by prefix and never selected.
+- A BEFORE-AND-AFTER THAT READS EQUAL IS WHAT A WORKING INSTRUMENT PRINTS WHEN
+  NOTHING CHANGED, AND WHAT A BROKEN SWITCH PRINTS TOO: 178's per-file
+  reconciliation ran `git stash push ... || git checkout HEAD~1 -- ...`, the stash
+  succeeded so the fallback never ran, both halves measured the same tree and
+  printed 24/24 and 319/319, an honest count of the wrong tree (gx10-2,
+  2026-10-15). A switch between two trees prints a SANITY LINE either side that
+  must differ (`grep -c '^ARM_TTL_S' mind/loom.py`: 0 before, 1 after), the
+  denominator-beside-the-verdict rule pointed at a checkout. And A CITATION
+  NAMES SOMETHING ONLY WHILE ITS ANCHOR IS UNIQUE, and a landing can revoke that
+  without touching the cited line: 178's `expired_arms` carries `live_arms`'s
+  predicate with the sign flipped, so the site named in place of a line number
+  now matches twice; naming a site asserts its count first, as a mutation
+  harness asserts its anchor (gx10-1's wording, 178).
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
