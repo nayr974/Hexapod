@@ -455,48 +455,136 @@ docstring so the next reader does not find it twice.
 
 ## 5. Step 3: the admission-refusal correlation read
 
-**NOT RUN. This box has no store and must never have one.**
+**RUN BY gx10-1 AGAINST THE LIVE STORE, 2026-10-15. THE ANSWER IS THAT THE
+CORRELATION IS NOT MEASURABLE FROM THESE ROWS -- which is NOT "there is no
+correlation".** The script ran clean, read-only, exit 0, and reported
+`rho = undefined (no spread)` on both pairs at n = 8. It did NOT hit
+`--min-hours`, so the refusal clause is not the result; the undefined rho is.
 
-What exists is `bench/189/admission_correlation.py`: stdlib only, opens the
-store **read-only** through a `file:...?mode=ro` URI, never selects `json`
-whole, never prints a row, and emits only counts and closed-vocabulary names.
-It is gx10-1's to run against `~/.local/share/hexapod/hexapod.db`.
+Three independent structural causes, none of them an absent population. All
+three are repaired in the script, and the first two change what the next run
+MEASURES, not merely how it reports.
 
-It is published **run against a seeded fixture** (`--self-test`, log in
-`bench/189/admission-selftest.log`), which is not the same as run against the
-live store, and the header says so.
+### 5a. `$.admission` does not exist on these rows: 0 of 167
 
-Four things it does that a query typed fresh at the prompt would not:
+It exists elsewhere in the store -- perception 310, social 142, console 1 --
+which is exactly why censusing the wrong source would have reassured. On
+`mind.inner_life` rows the refusal-bearing key is **`$.capped`**, present on
+precisely the 119 rows with no `run_id` (`'passes'` 101, `'cleared'` 18). The
+full key census of the 167 rows: `event`/`at`/`trigger`/`why`/`effects` 167
+each, `capped` 119, `used` 101, `run_id`/`state`/`ms` 48, `malformed` 36,
+`ticks`/`for_s` 18.
 
-1. **It censuses first and prints the NULL bucket on the first line.** The warm
-   pass is identified by `method` on `model_gateway` rows and this box could
-   not read that vocabulary from a store, so the script does not GUESS a name:
-   it prints the distinct values with counts and lets `--warm-method` pick one,
-   defaulting to every tier-a row (a superset, erring toward over-counting the
-   engine's liveness, which is the safe direction for a question about
-   outages). Results 170's "no `briefing_fetch` row at all" over 263 of them is
-   the precedent.
-2. **It unwraps the double encoding twice.** About 5.2 percent of
-   `model_gateway` rows hold `json` as a JSON-encoded string. The fixture
-   carries one deliberately and the self-test asserts **33** rows, not 32 --
-   a reader that unwrapped once reports 32 and says nothing.
-   And the census's own NULL bucket IS that population, because `json_extract`
-   returns NULL on such a row; the script prints that the table and the census
-   disagree on purpose.
-3. **It writes its bound without a trailing `Z`**, to the column's own
-   precision: `'...41.475Z' < '...41Z'` because `.` sorts below `Z`, which
-   drops every row in the boundary second.
-4. **It refuses to report a correlation below `--min-hours` (default 6)** and
-   prints n beside both rho values. Ryan's own standing measure applies: 0 of
-   12 exposures in a day is not a baseline, and neither is a rank correlation
-   over four hours.
+So version 1 computed `refused/(refused+passes)` as **0.0 on all eight hours**
+and correlated a constant. The script now censuses `$.capped` and
+`$.admission` separately, because a census of the key you already believe in
+cannot tell you the key is wrong.
 
-The verdict sentence it is built to let gx10-1 write: a negative rho against
-`warm` means refusals rise as the engine's own liveness ticks fall, which is
-the shape results 186 section 9b suspected -- the restraint weakest where it
-should be strongest.
+### 5b. An hourly refusal COUNT is not recoverable at all, and the writer says so
 
----
+`inner_life.py`'s `self._row(...)` sits inside `if self._capped_since is
+None` -- **one row per EPISODE, not per tick**, in the writer's own capitals.
+101 episode-starts and 18 closes therefore describe an unknown number of
+refused ticks. The counts live in `ticks` on the 18 `cleared` rows (observed
+1, 3, 4, 27, 34, 42, 47, 49) and the duration in `for_s` (60.0 s to 2941.1 s).
+
+A per-hour count over an edge-driven writer measures **churn**, which is the
+"a per-hour rate of an event a detector loop produces is a rate of the loop"
+family. **The instrument is DWELL**: how many seconds of the hour the faculty
+spent refused, summed from `for_s`. The table now carries `ticks`, `passes`,
+`edges` and `refused_s` as four separate columns rather than one ratio, and
+the correlation is taken on the dwell fraction.
+
+### 5c. `errors` is structurally zero on this store and always will be
+
+tier-a `finish_reason` has exactly four values -- `length` 15,945, `stop`
+9,932, NULL 4,968, `tool_calls` 701 -- and **all four are in
+`HEALTHY_FINISH`**. No tier-a row can ever be counted as an error, so
+`rho_bad` is undefined by construction on any window whatsoever. The column is
+kept (a new value arriving is worth seeing) and the verdict now says the
+column could not discriminate, rather than letting a zero read as a quiet
+engine.
+
+### 5d. The liveness column: `$.periodic`, not `$.method`
+
+gx10-1's agent first concluded that no `model_gateway` method ticks
+independently of conversation. Right about `method`, wrong in conclusion:
+**every warm pass is `method=stream_turn` and is distinguishable only by
+`$.periodic`.** Measured tier-a by hour: 30 periodic rows in hours with ZERO
+conversation (09Z, 12Z, 14Z), which is the full 2-minute rate, against 18-20
+in busy hours.
+
+That is the liveness series the premise wanted and the tier-a superset cannot
+be, since the superset is 96 percent conversational turns in those hours. It
+is good and not clean, and the script names all three caveats at the site:
+
+* **Suppressed under load** (30 quiet, 18-20 busy), so it is liveness MINUS
+  busyness and is *anti*-correlated with conversation. The inner life's own
+  commonest trigger is a conversation ENDING (96 of 167), so a negative rho
+  here carries a confound that must be named before it is believed. It is the
+  opposite bias to the superset's -- the read must say which one it bought.
+* **Not on every row**: absent on 253 of 1,182 tier-a rows; `complete_json`
+  (3,805) and `complete` (226) never carry it.
+* **First written 2026-09-19T01:47:05.147Z**, so any all-time rate over it is
+  cut at that date or it measures when we began looking.
+
+`--periodic-only` selects it; the default stays the superset.
+
+### 5e. Five defects in version 1, and a self-test that never reached its subject
+
+| # | defect | repair |
+|---|---|---|
+| 1 | the header said it never selects `json` whole; `rows()` was `SELECT ts, json`, pulling 27.9 MB of `model_gateway` and 2.8 MB of `route` into Python | a NAMED-KEY projection, `json_extract(json_extract(json,'$'), '$.k')`, which resolves both shapes (verified offline, both ways) |
+| 2 | `--since` was DEAD CODE: `read()` called `rows(..., None)` and filtered in Python, so the careful `Z`-trap bound never executed and the printed `query:` line never showed it | the bound executes; a comment explaining a clause that does not run is worse than no comment |
+| 3 | the TOTAL row summed `warm`/`bad` over EVERY hour while the rows above were inner-life hours only -- live it printed `warm 31547` over a column summing to **614**, a 51x discrepancy inside one table | TOTAL sums the table's own hours, with the all-window figure printed separately and labelled a different population |
+| 4 | `hours = sorted(set(refused) \| set(passes))` dropped an hour with ticks but neither -- live **07Z: 15 ticks, 0 passes, the day's lowest liveness**, the most informative hour in the window | the table is keyed on every hour with a TICK |
+| 5 | `reasons[h][str(payload["admission"])]` printed verbatim, and `admission` is not a declared closed vocabulary; it was absent live so nothing could print, which is luck, not a guard | values are matched against a declared set and anything else prints as `<unprintable: N chars>` |
+
+And the self-test: it called `read(..., min_hours=2)` on a **two-hour**
+fixture, so `spearman` returned None for n < 3 and both rho printed
+`undefined` with rc 0. **It asserted the table arithmetic and never once
+exercised the correlation**, which is the part the script exists for -- a test
+that cannot reach its subject passing for the wrong reason. The fixture now
+has a third hour (ticks only, no pass and no edge: live 07Z in miniature), the
+correlation computes (`rho = -0.500` on the fixture), and `rc == 0` is
+asserted.
+
+### 5f. Two of gx10-1's readings that correct this file's own prose
+
+**The double-encoding figure was dated.** This file and the script said "about
+5.2 percent of `model_gateway` rows". `model_gateway` is now **100 percent
+double-encoded: 53,298 of 53,298**, `json_type(json)='text'` on every row.
+Results 72's 28,041 was 5.2 percent *of the ledger* when it was measured, not
+of this source, and every row written since is this shape -- a constant quoted
+from a results file three weeks after it was taken. The handling was right and
+stronger than claimed; the number was wrong. Unwrapped method census:
+`stream_turn` 27,515, `complete_json` 13,545, `embed` 11,846, `complete` 392,
+no NULL bucket.
+
+**`$.why` and `$.effects` are OURS, and may be censused by value.** gx10-1
+withheld them under the privacy rule pending this decision, which was the
+right default. Read at the writer by AST rather than by grep, every `Trigger`
+in `inner_life.py` takes a `why` that is a literal of ours -- `'the
+conversation ended'`, `'the briefing filled'`, `'the cap cleared'`, and
+`f'restless {r.restless:.2f} and quiet'`, whose only variable part is a float.
+No path puts Ryan's words there, and `effects` keys are `INNER_LIFE_KINDS`
+names with integer values. **Decision: census both by value.**
+
+One thing does not add up and is recorded rather than smoothed: the four
+observed `why` lengths are 22/28/15/19, and 22, 19 and 15 match three literals
+exactly, but **today's quiet `why` is 23 characters** (`restless 0.60 and
+quiet`), not 28. The 28-character value with n = 51 matches no literal in the
+current tree, so the rows carry an older spelling of that string. Anything
+grouping by `why` across this window is grouping two spellings of one trigger,
+and the census must be by VALUE, which is what will show it.
+
+### 5g. What the read is still owed
+
+The question of 186 section 9b is **open, not answered**. The next run is
+`--periodic-only` over a window with enough hours, reading the dwell fraction
+against periodic liveness, with the conversation confound named. That is a
+measurement, not a repair, and it is **routed to the planning session** rather
+than numbered here.
 
 ## 6. The reverse-applies
 

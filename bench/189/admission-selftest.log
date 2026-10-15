@@ -1,42 +1,53 @@
 ==============================================================================
 1. THE CENSUS, NULL BUCKET FIRST
 ==============================================================================
-  query: SELECT json_extract(json, ?) AS k, COUNT(*) FROM ledger WHERE source = ? GROUP BY k ORDER BY (k IS NOT NULL), COUNT(*) DESC   params=('$.event', 'route')
-    route $.event = 'mind.inner_life': 11
-  query: SELECT json_extract(json, ?) AS k, COUNT(*) FROM ledger WHERE source = ? GROUP BY k ORDER BY (k IS NOT NULL), COUNT(*) DESC   params=('$.method', 'model_gateway')
-    model_gateway $.method = NULL (unclassified by this key): 1
-    model_gateway $.method = 'warm': 32
-    (on model_gateway the NULL bucket is the double-encoded shape: `json_extract` returns NULL on a row whose json is a STRING. The hourly table below unwraps twice and counts them; this census line does not.)
+  query: SELECT json_extract(json_extract(json, '$'), '$.event') AS k, COUNT(*) FROM ledger WHERE source = ? GROUP BY k ORDER BY (k IS NOT NULL), COUNT(*) DESC   params=('route',)
+    route $.event = mind.inner_life: 10
+  query: SELECT json_extract(json_extract(json, '$'), '$.capped') AS k, COUNT(*) FROM ledger WHERE source = ? GROUP BY k ORDER BY (k IS NOT NULL), COUNT(*) DESC   params=('route',)
+    route $.capped = NULL (unclassified by this key): 6
+    route $.capped = cleared: 2
+    route $.capped = passes: 2
+    *** THE NULL BUCKET IS THE LARGEST: this census has classified nothing. A second key is needed. ***
+  query: SELECT json_extract(json_extract(json, '$'), '$.admission') AS k, COUNT(*) FROM ledger WHERE source = ? GROUP BY k ORDER BY (k IS NOT NULL), COUNT(*) DESC   params=('route',)
+    route $.admission = NULL (unclassified by this key): 10
+    *** THE NULL BUCKET IS THE LARGEST: this census has classified nothing. A second key is needed. ***
+  query: SELECT json_extract(json_extract(json, '$'), '$.method') AS k, COUNT(*) FROM ledger WHERE source = ? GROUP BY k ORDER BY (k IS NOT NULL), COUNT(*) DESC   params=('model_gateway',)
+    model_gateway $.method = stream_turn: 49
+  query: SELECT json_extract(json_extract(json, '$'), '$.periodic') AS k, COUNT(*) FROM ledger WHERE source = ? GROUP BY k ORDER BY (k IS NOT NULL), COUNT(*) DESC   params=('model_gateway',)
+    model_gateway $.periodic = NULL (unclassified by this key): 1
+    model_gateway $.periodic = 1: 48
 
 ==============================================================================
 2. THE DENOMINATORS
 ==============================================================================
-  query: SELECT ts, json FROM ledger WHERE source = ? ORDER BY id ASC   params=('route',)
-  query: SELECT ts, json FROM ledger WHERE source = ? ORDER BY id ASC   params=('model_gateway',)
-    inner life:     11 in window / 11 all time
-    model_gateway:  33 in window / 33 all time
+  query: SELECT ts, json_extract(json_extract(json, '$'), '$.event') AS event, json_extract(json_extract(json, '$'), '$.run_id') AS run_id, json_extract(json_extract(json, '$'), '$.capped') AS capped, json_extract(json_extract(json, '$'), '$.ticks') AS ticks, json_extract(json_extract(json, '$'), '$.for_s') AS for_s, json_extract(json_extract(json, '$'), '$.admission') AS admission FROM ledger WHERE source = ? ORDER BY id ASC   params=('route',)
+  query: SELECT ts, json_extract(json_extract(json, '$'), '$.event') AS event, json_extract(json_extract(json, '$'), '$.run_id') AS run_id, json_extract(json_extract(json, '$'), '$.capped') AS capped, json_extract(json_extract(json, '$'), '$.ticks') AS ticks, json_extract(json_extract(json, '$'), '$.for_s') AS for_s, json_extract(json_extract(json, '$'), '$.admission') AS admission FROM ledger WHERE source = ? ORDER BY id ASC   params=('route',)
+  query: SELECT ts, json_extract(json_extract(json, '$'), '$.tier') AS tier, json_extract(json_extract(json, '$'), '$.method') AS method, json_extract(json_extract(json, '$'), '$.finish_reason') AS finish_reason, json_extract(json_extract(json, '$'), '$.periodic') AS periodic FROM ledger WHERE source = ? ORDER BY id ASC   params=('model_gateway',)
+    inner life:     10 in window / 10 all time
+    model_gateway:  49 in window / 49 all time
 
 ==============================================================================
 3. BY HOUR
 ==============================================================================
-    hour                    refused  passes   warm  errors   reasons
-    2026-10-15T00:00Z             1       2     30       0   {'dropped': 1}
-    2026-10-15T01:00Z             8       0      3       2   {'dropped': 8}
-    TOTAL                         9       2     33       2
+    hour                   ticks passes edges refused_s periodic errors   kinds
+    2026-10-15T00:00Z          4      2     2     120.0       30      0   {'passes': 1, 'cleared': 1}
+    2026-10-15T01:00Z          2      0     2    2400.0        3      0   {'passes': 1, 'cleared': 1}
+    2026-10-15T02:00Z          4      0     0       0.0       15      0   
+    TOTAL (these hours)       10      2     4    2520.0       48      0
+    (liveness column = periodic; all-window periodic rows = 48, which is a DIFFERENT population from the column above)
 
 ==============================================================================
 4. THE VERDICT
 ==============================================================================
-    n = 2 hours with a tick.
-    refusal rate vs warm rows   rho = undefined (no spread)
-    refusal rate vs error rows  rho = undefined (no spread)
+    n = 3 hours with a tick.
+    refused-dwell fraction vs periodic  rho = -0.500
+    refused-dwell fraction vs errors    rho = undefined (no spread)
+    (the error column is ZERO BY CONSTRUCTION on this store: all four tier-a finish_reason values are in HEALTHY_FINISH, so its rho is undefined for a reason that is not about the engine)
 
-    THE SENTENCE: no correlation can be computed -- one side has no spread across these hours, which is a statement about the window and not about the mechanism.
+    THE SENTENCE: read rho against n above before quoting it. A negative rho against liveness means the faculty spends MORE of an hour refused as the engine's own liveness FALLS, which is the shape 186 section 9b suspected: the restraint weakest where it should be strongest. If the liveness column is `periodic`, remember it is suppressed by conversation, and the inner life's own commonest trigger is a conversation ENDING -- so a negative rho has a confound that must be named before it is believed.
 
 ==============================================================================
 SELF-TEST ASSERTIONS
 ==============================================================================
-  query: SELECT ts, json FROM ledger WHERE source = ? ORDER BY id ASC   params=('route',)
-  query: SELECT ts, json FROM ledger WHERE source = ? ORDER BY id ASC   params=('model_gateway',)
-  2 passes, 9 refusals, 33 gateway rows (32 plain + 1 double-encoded, unwrapped)
+  2 passes, 4 cap edges, 2520.0 s dwell, 49 gateway rows (48 periodic + 1 conversational), all tiers readable
   read() returned 0 (0 = a verdict was reported)
