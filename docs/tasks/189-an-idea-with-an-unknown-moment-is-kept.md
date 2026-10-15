@@ -54,6 +54,14 @@ spends them); it updates the 4.1 note.
    reporting a clash. `tests/test_four_gates.py`'s refusal and forced arms
    become assertions that the receipt does NOT hold, driven to fail on the
    current script first.
+0c. **`push_gate.sh:63`'s `CODE_SUBTREES` gains `console/`** (and any other
+   directory a live unit serves that the list omits; enumerate against the
+   brain unit's imports and the static files it serves): the docs-union route
+   asserted eleven subtrees byte-identical to the receipted tree and never
+   compared the directory holding 188's 115 lines (gx10-1's finding; the
+   incoming side was covered by `union_check.py`'s prefixes, the receipt-
+   validity side was not). A test plants a `console/` change and watches the
+   route refuse.
 1. The frame names the moment set; the parser keeps an IDEA with an unknown
    moment under the default, counted; fixtures by calling the parser with
    the three shapes (known, unknown, no subject); reverse-apply shows the drop.

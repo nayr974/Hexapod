@@ -24,6 +24,14 @@ life too; the fix is at the DATA, for the population named.
 
 ## Steps
 
+0. **Not through `read_curiosities`.** Its `limit=200` is now UNDER the table
+   (277 `curiosity.*` rows; 77 invisible to `live_arms`, all in the non-arm
+   bucket today so the counts agree by luck; gx10-1, 188's publish read). The
+   census and the live-count-equals-the-plan assertion below are direct SQL
+   over the `state` table by prefix, never that reader; and the reader's cap
+   is fixed in the same brief (the predicate and the prefix in the WHERE, the
+   limit after them, or no limit with the count printed), with a test that
+   seeds more rows than the cap and asserts `live_arms` still sees the arms.
 1. **Census first, by prefix, never listing keys** (the 17:2xZ crossing:
    `WHERE key LIKE '%arm%'` returned 37 KB of `state` keys carrying his
    curiosity subjects; a prefix count is the whole of what is read):

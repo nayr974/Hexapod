@@ -25,6 +25,18 @@ stream delivers them the same way: a pass arriving renders collapsed.
 
 ## Steps
 
+0. **The live stream is scoped on the SERVER.** 188 scoped the SSE path in the
+   browser only: `events.py:420-422`'s `store_tap` still publishes the newest
+   `turns` row whole (`session_id` and `text`) to a bus that `/events`
+   (`api.py:2256`) streams unfiltered to any authorised client, and
+   `console/index.html:1359-1392` drops what does not match after it has
+   crossed the wire (gx10-1, 188's publish read). The server tags each event
+   with its session and `/events` delivers to a subscriber only the sessions
+   its scope names (the conversation by default, the inner life's session by
+   name for this view, `all` only when asked); the page's client-side drop
+   becomes a belt, not the filter. Test: a subscriber scoped to the
+   conversation receives no `reachy-iv` event when one is written, asserted
+   at the socket, not in the page.
 1. **Data.** The conversation view asks for `session=conversation` plus the
    inner life's session by name (from `cfg`, the proposer-session setting,
    never a literal) through 188's `_session_scope`; the page never widens to
