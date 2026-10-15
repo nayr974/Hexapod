@@ -3388,6 +3388,18 @@ other worker's box; a brief names the box it is for.
   predicate with the sign flipped, so the site named in place of a line number
   now matches twice; naming a site asserts its count first, as a mutation
   harness asserts its anchor (gx10-1's wording, 178).
+- THE JOB GRID PRINTS AND NEVER HOLDS (Ryan, 2026-10-15 18:3xZ: "Why are we waiting
+  for clean windows? I've said over and over again times that taking down the
+  robot or making it offline is not a concern?"): briefs 180 and 187 were written
+  by the planning session to protect the briefing fills and the nightly from a
+  receipt's engine stop, and that is the caution his standing word forbids. A
+  killed fetch recovers at the next three-hourly fire and a nightly killed
+  mid-run retries its date the next night; both are small and recoverable. So a
+  receipt or restart starts when it is ready, `--force-window` with his word as
+  the reason, the grid's output kept as the line that NAMES the job the window
+  kills and what recovers it, and the record counts that cost beside his turns.
+  The inter-box hold on code pushes during a receipt is a different thing (it
+  prevents voided work, not downtime) and stays.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for

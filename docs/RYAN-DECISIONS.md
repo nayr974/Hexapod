@@ -43,6 +43,10 @@ phantom tap and one console click clears it.**
 **Recommendation:** take both. The nightly full run keeps every gate; what moves is when it runs, not whether.
 **Ready:** nothing built; a brief for gx10-2 (the Makefile targets, `four_gates.sh`'s light mode with the path classifier deciding, the nightly timer unit) on his word.
 
+### 77. Waiting for clean windows between scheduled model calls (2026-10-15, ruled by Ryan unprompted)
+**Ryan, 2026-10-15 18:24Z, verbatim:** "Why are we waiting for clean windows? I've said over and over again times that taking down the robot or making it offline is not a concern? unless this is timing windows between the two boxes?"
+**Taken as:** the windows were the planning session's caution (briefs 180 and 187 protected the news fetch and the nightly pass from a receipt's engine stop), not timing between the boxes, and his standing word covers them. The grid now prints what a window kills and never holds; a receipt or restart starts when ready, the killed job and its recovery named in the step line and counted in the record. The hold between the boxes on code pushes during a receipt stays (it prevents redone work). Closed.
+
 ## Answered
 ### 75. The inner life's scene trigger: keep "something new is in the room", or turn it off until objects are real? (2026-10-15)
 **What:** Ryan, verbatim: "I'm not convinced this 'inner voice' prompt is useful, \"Something new is in the room. Look, and think about what you see.\"" The trigger (181's `scene_change`) fires on the object detector's enter events and confirmed activity changes. Today the enter events are mostly re-detections: the tracker forgets an object after about 23 s and re-mints it when next seen (brief 151's open finding, 78,967 durable object rows for 30 labels), so the same object counts as new several times an hour. Each pass costs about 28 s of Tier A; the one such pass today produced a note, a feeling and a question, none of which reaches him or the agenda.
