@@ -779,3 +779,85 @@ def test_the_drain_over_a_fixture_day_of_replies(store):
     assert [e["run_id"] for e in state["unheard_last"]] == ["p4"]
     assert [e["run_id"] for e in state["pending"]] == ["p5"], \
         "the undelivered one is the only thing still waiting"
+
+
+# ================================================================= TASK 190
+# THE READER'S LIMIT WENT UNDER THE TABLE
+
+
+def test_the_curiosity_read_is_not_capped_under_its_own_table(store):
+    """`read_curiosities` carried `limit=200` with the `curiosity.` prefix as
+    its only predicate. On gx10-1 2026-10-15 there were 277 such rows: 77
+    were invisible to every caller, `live_arms` among them, and the arm
+    counts agreed with a direct SQL census only because all 77 cut off
+    happened to be in the non-arm bucket -- `order="key"` and `loom-` sorting
+    early. The first arm to sort past the cut would have been dropped from
+    its own cap in silence.
+
+    So: more rows than the old cap, with the arms placed where the cut used
+    to fall. The read sees all of them and `live_arms` sees the arms.
+    """
+    from mind import loom
+
+    #: `order="key"` and `z` sorts after `loom-`, so the old `limit=200` cut
+    #: here; `curiosity.z...` are not arms and the arms must survive anyway.
+    for i in range(300):
+        curiosity(store, f"curiosity.z{i:04d}", question=f"z{i}", salience=0.1,
+                  last_decay_ts=NOW, last_touched_ts=NOW)
+    for i in range(loom.ARM_CAP):
+        residents.arm_curiosity(
+            store, now=NOW, faculty="loom", arm_id=f"loom-{i}", question=f"q{i}",
+            watch_terms=["kettle"], refractory_s=600.0,
+        )
+    rows = residents.read_curiosities(store)
+    assert len(rows) == 300 + loom.ARM_CAP, "the whole table, with no cap"
+    assert len(residents.live_arms(store, "loom-", NOW)) == loom.ARM_CAP
+
+    #: And with the arms sorting AFTER the filler, which is the arrangement
+    #: the old cap would have silently lost. `a` sorts before `loom-`.
+    for i in range(300):
+        curiosity(store, f"curiosity.a{i:04d}", question=f"a{i}", salience=0.1,
+                  last_decay_ts=NOW, last_touched_ts=NOW)
+    assert len(residents.live_arms(store, "loom-", NOW)) == loom.ARM_CAP, \
+        "an arm past the old cut is still its faculty's arm"
+    assert len(residents.read_curiosities(store)) == 600 + loom.ARM_CAP
+
+
+def test_the_faculty_prefix_goes_into_the_where(store):
+    """The predicate and the prefix in the WHERE, the limit after them: a
+    caller's own bound then bounds its own population and not everybody's.
+    Driven with a limit SMALLER than the filler, which the prefixed read must
+    be unaffected by."""
+    from mind import loom
+
+    for i in range(50):
+        curiosity(store, f"curiosity.a{i:04d}", question=f"a{i}", salience=0.1,
+                  last_decay_ts=NOW, last_touched_ts=NOW)
+    for i in range(loom.ARM_CAP):
+        residents.arm_curiosity(
+            store, now=NOW, faculty="loom", arm_id=f"loom-{i}", question=f"q{i}",
+            watch_terms=["kettle"], refractory_s=600.0,
+        )
+    assert len(residents.read_curiosities(store, limit=10)) == 10, "an unprefixed cap bites"
+    narrowed = residents.read_curiosities(store, limit=10, prefix="loom-")
+    assert len(narrowed) == loom.ARM_CAP, "the prefix is in the WHERE, so the cap is not reached"
+    assert all(k.startswith("curiosity.loom-") for k, _ in narrowed)
+    assert len(residents.read_curiosities(store, prefix="reverie-")) == 0
+
+
+def test_a_caller_that_reaches_its_limit_is_told(store, caplog):
+    """A silent truncation is the fault itself. `CURIOSITY_SOFT_MAX` is the
+    same warning for the unbounded read."""
+    import logging
+
+    for i in range(20):
+        curiosity(store, f"curiosity.a{i:04d}", question=f"a{i}", salience=0.1,
+                  last_decay_ts=NOW, last_touched_ts=NOW)
+    with caplog.at_level(logging.WARNING, logger="mind.residents"):
+        residents.read_curiosities(store, limit=5)
+    assert any("hit its limit" in r.getMessage() for r in caplog.records)
+    caplog.clear()
+    with caplog.at_level(logging.WARNING, logger="mind.residents"):
+        residents.read_curiosities(store)
+    assert not caplog.records, "an unbounded read under the ceiling says nothing"
+    assert residents.CURIOSITY_SOFT_MAX == 2000

@@ -316,6 +316,10 @@ CURIOSITY_PREFIX = "curiosity."
 ARM_PREFIXES = ("loom-", "reverie-", "preoccupation-")
 
 DECAY_STATE = "mind.curiosity_decay"
+#: Task 190: not a limit, a tripwire. `read_curiosities` reads the whole
+#: `curiosity.*` population with no LIMIT, and this is the count at which it
+#: says so -- the 2026-10-15 fault was a bound nobody could see being reached.
+CURIOSITY_SOFT_MAX = 2000
 
 
 def curiosity_key(question: str, prefix: str = "") -> str:
@@ -324,15 +328,64 @@ def curiosity_key(question: str, prefix: str = "") -> str:
     return f"{CURIOSITY_PREFIX}{prefix}{body}"
 
 
-def read_curiosities(store: StoreLike, limit: int = 200) -> list[tuple[str, dict[str, Any]]]:
-    """Every `curiosity.<slug>` state row, as `(key, payload)`."""
+def read_curiosities(
+    store: StoreLike, limit: int | None = None, prefix: str = ""
+) -> list[tuple[str, dict[str, Any]]]:
+    """Every `curiosity.<prefix><slug>` state row, as `(key, payload)`.
+
+    **THE LIMIT WENT UNDER THE TABLE** (task 190). This read carried
+    `limit=200` with the prefix as its only predicate, and on gx10-1
+    2026-10-15 there were 277 `curiosity.*` rows: 77 of them were invisible
+    to every caller, `live_arms` among them. The counts agreed with a direct
+    SQL census anyway, which is the dangerous part -- the 77 cut off were all
+    in the non-arm bucket, so loom read 4 of 4 and reverie 3 of 3 BY LUCK,
+    and the first arm to sort past the cut would have been dropped from its
+    own cap silently.
+
+    So: no limit by default, and the FACULTY prefix goes into the WHERE
+    rather than being filtered in Python after a capped read, which is what
+    makes a caller's own bound (should one ever want one) a bound on its own
+    population instead of on everybody's. A caller that does pass a limit and
+    reaches it is told, because a silent truncation is exactly the fault
+    above; `CURIOSITY_SOFT_MAX` says the same thing for the unbounded read,
+    so an unbounded query over a growing table cannot grow quietly either.
+
+    **THE PREFIX NARROWS WHAT IS RETURNED, NOT WHAT IS SCANNED.** The WHERE
+    is a `LIKE`, and SQLite can use an index for a prefix `LIKE` only when
+    the column's collation matches the operator's case sensitivity:
+    `case_sensitive_like` is off by default and `state.key` is BINARY, so it
+    cannot. Measured read-only on the live store 2026-10-15:
+    `key LIKE 'curiosity.loom-%'` plans
+    `SCAN state USING COVERING INDEX sqlite_autoindex_state_1` -- a full scan
+    -- while `key >= 'curiosity.loom-' AND key < 'curiosity.loom.'` plans
+    `SEARCH ... (key>? AND key<?)`. So what `prefix` saves here is the rows
+    returned and JSON-decoded, which is the cost this function pays and the
+    one the 200-row cap was hiding; it is not a cheaper scan.
+    `tools/arm_expiry_repair.py`'s `key_range()` uses the range form and says
+    so in its own docstring. Before task 190's review the two files stated
+    opposite things about this same fact.
+    """
     try:
         rows = store.query(
-            "state", where={"key": {"like": f"{CURIOSITY_PREFIX}%"}}, order="key", limit=limit
+            "state",
+            where={"key": {"like": f"{CURIOSITY_PREFIX}{prefix}%"}},
+            order="key",
+            limit=limit,
         )
     except Exception:  # noqa: BLE001
         log.warning("residents: curiosities could not be read", exc_info=True)
         return []
+    if limit is not None and len(rows) >= limit:
+        log.warning(
+            "residents: curiosity read hit its limit (%d rows at limit=%d, prefix=%r): "
+            "rows beyond it are invisible to this caller",
+            len(rows), limit, prefix,
+        )
+    elif len(rows) >= CURIOSITY_SOFT_MAX:
+        log.warning(
+            "residents: %d curiosity rows read unbounded (prefix=%r), over the %d soft ceiling",
+            len(rows), prefix, CURIOSITY_SOFT_MAX,
+        )
     out: list[tuple[str, dict[str, Any]]] = []
     for row in rows:
         payload = row.get("json")
@@ -349,7 +402,7 @@ def is_arm(key: str) -> bool:
 def live_arms(store: StoreLike, prefix: str, now: float) -> list[tuple[str, dict[str, Any]]]:
     """The unarchived arms of one faculty, for its arm cap (`IV:710-741`)."""
     out = []
-    for key, row in read_curiosities(store):
+    for key, row in read_curiosities(store, prefix=prefix):
         body = key[len(CURIOSITY_PREFIX):]
         if not body.startswith(prefix):
             continue
@@ -379,7 +432,7 @@ def expired_arms(store: StoreLike, prefix: str, now: float) -> list[tuple[str, d
     before 178 it was loom's and reverie's whole population.
     """
     out = []
-    for key, row in read_curiosities(store):
+    for key, row in read_curiosities(store, prefix=prefix):
         body = key[len(CURIOSITY_PREFIX):]
         if not body.startswith(prefix):
             continue
@@ -1023,6 +1076,7 @@ __all__ = [
     "ARM_SALIENCE",
     "Beat",
     "CURIOSITY_PREFIX",
+    "CURIOSITY_SOFT_MAX",
     "DECAY_EVERY_S",
     "DURABLE_ABANDON_S",
     "EPHEMERAL_ABANDON_S",
