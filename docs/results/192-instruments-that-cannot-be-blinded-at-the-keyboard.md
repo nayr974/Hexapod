@@ -99,6 +99,53 @@ data -- a harness retyped per task is where a clause gets quietly dropped.
 **Routed to the planning session, not built here**, for the same reason 189
 routed `last_pass_at` instead of fixing it in flight.
 
+### 1d. THE POPULATION THIS FIX IS ABOUT: the quiet trigger has NEVER FIRED
+
+Measured by gx10-1 after step 0 was built, censused by value over all 167
+`mind.inner_life` rows: **`restless {x} and quiet` has ZERO rows.** The
+restless-and-quiet trigger has not fired once in the faculty's whole life.
+The 18 `quiet_pressure` rows all carry `'the cap cleared'` -- `_cap_cleared`
+passing a pending trigger through -- so that column is the cap closing an
+episode, not the quiet path working.
+
+`last_pass_at` exists for exactly one caller, the gap clause of that trigger.
+So **step 0 repairs a path with no live firings**, and section 1a's sentence
+("suppressing the trigger exactly while the faculty is idle") is a statement
+about the MECHANISM that has never yet been exercised in production. That
+distinction is 178's lesson aimed at this brief: a rule written about a
+population is not yet a reading of which population is in the store today,
+and the honest claim is the mechanism, not an outcome.
+
+**AND THERE IS A HYPOTHESIS HERE THAT MUST NOT BE STATED AS A FINDING.** The
+trigger needs BOTH clauses:
+
+```python
+if r.restless >= QUIET_FLOOR:            # 0.6
+    last = r.last_pass_at
+    if last is None or (now - last) >= QUIET_MIN_GAP_S:   # 1800 s
+```
+
+The bug fixed here could be *why* it has never fired: with 119 cap rows
+written across the day, the unpredicated `last_pass_at` returned a refusal's
+stamp that was usually well under 1800 s old, so the second clause would have
+refused almost continuously. If that is the cause, this fix is not a latent
+repair at all -- it is what lets the quiet trigger fire for the first time,
+and gx10-1's next publish should be watched for a `quiet` row that has never
+appeared before.
+
+**It could equally be the first clause**, if `restless` never reaches 0.6.
+Nothing in these rows distinguishes the two, because a trigger that does not
+fire writes nothing. **The discriminating read is the `restless` level series
+in `mind.drives` against `QUIET_FLOOR`**: if it crosses 0.6 and the trigger
+still never fired, the gap clause was the suppressor and this fix is load
+bearing; if it never crosses 0.6, the fix is latent and the floor is the
+question. That read needs the live store, so it is **routed to the planning
+session** with the publish, not claimed here.
+
+This is the same shape as 189's `REFLECTIVE_EXPIRED` finding: a thing that
+could not fire while something upstream was full, where freeing the upstream
+is what makes it reachable.
+
 ## 2. Step 1: `tools/arm_watcher.sh`
 
 ### 2a. What is made unreachable, and how

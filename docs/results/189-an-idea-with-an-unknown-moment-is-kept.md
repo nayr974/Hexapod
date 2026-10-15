@@ -578,6 +578,52 @@ current tree, so the rows carry an older spelling of that string. Anything
 grouping by `why` across this window is grouping two spellings of one trigger,
 and the census must be by VALUE, which is what will show it.
 
+### 5f-bis. CORRECTION: the 28-character `why`, and my prediction for step 0
+
+I guessed the unmatched 28-character string was an older spelling of the quiet
+trigger's `why`. **Wrong.** gx10-1 censused by value: it is
+`'something new is in the room'`, n = 51, trigger `scene_change` -- the
+trigger step 0 of this very task disabled. I could not find it among the
+current literals because I had removed it from the tree an hour earlier.
+
+The reasoning survives the wrong answer and is worth keeping for it: a census
+by VALUE shows this and a census by LENGTH hides it, and reading the current
+literals and stopping hides it too. **A literal deleted from the tree is still
+in the store, and the deletion is exactly what makes it unfindable by
+reading.** My error was attributing an unmatched string to the nearest
+surviving candidate instead of saying "this matches nothing, census it".
+
+The full census, denominator 167, `source='route'`,
+`$.event='mind.inner_life'`:
+
+| n | why | trigger | first .. last |
+|---|---|---|---|
+| 96 | `the conversation ended` | `conversation_ended` | 06:01:04.877Z .. 19:13:49.808Z |
+| 51 | `something new is in the room` | `scene_change` | 15:12:27.695Z .. 21:25:04.882Z |
+| 18 | `the cap cleared` | `quiet_pressure` | 16:13:45.109Z .. 21:22:04.767Z |
+| 2 | `the briefing filled` | `briefing` | 18:23:01.715Z .. 20:17:19.729Z |
+
+**AND THIS CORRECTS THIS FILE'S OWN PREDICTION FOR STEP 0.** Section 1
+recorded that `scene_change` was 9 of 13 rows in the first live hour and that
+the faculty might go near-silent without it. Over the full 167 rows
+`scene_change` is **51, or 30.5 percent**: step 0 removes about a third of the
+faculty's firings, not its voice. The 9-of-13 was a true reading of a 13-row
+window taken before the faculty had run a day, quoted forward as if it were
+the population -- the base-rate rule pointed at my own prediction. The
+outcome is milder than predicted and in the same direction.
+
+**AND THE RESTLESS-AND-QUIET TRIGGER HAS NEVER FIRED: ZERO ROWS of
+`restless {x} and quiet` in the faculty's whole life.** The 18
+`quiet_pressure` rows all carry `'the cap cleared'`, which is `_cap_cleared`
+passing a pending trigger through -- so `quiet_pressure 18` in the trigger
+column is the cap closing an episode under that label, NOT the restless path
+working. Anyone reading that column as the quiet trigger firing would be
+reading the cap.
+
+So post-189 the faculty's live triggers are `conversation_ended` (96) and
+`briefing` (2), with the quiet path unexercised. That is a sharper statement
+than step 0 set out to make and it belongs here rather than in a message.
+
 ### 5g. What the read is still owed
 
 The question of 186 section 9b is **open, not answered**. The next run is
