@@ -489,3 +489,80 @@ from the other direction.
 * gx10-1 publishes step 0 with its next restart and names it from the diff
   (no engine stop was needed for this brief).
 * The first-hour re-read owed from 189 is unchanged and still owed.
+
+## 6. The receipt, and what landed
+
+`gates192`, **armed through `tools/arm_watcher.sh` — this brief's own step 1
+running the real receipt**, by the launch line now in `four_gates.sh`'s
+header rather than a hand-rolled `systemd-run`:
+
+```
+tools/arm_watcher.sh --task 192 --unit gates192 --ceiling 5100 \
+    -- tools/four_gates.sh --window-minutes 70 /home/ryan/bench-archive/192/gates192
+
+RECEIPT start 2026-10-15T22:18:55Z
+HEAD  858df2a77628cb123dd7f0728cf21c62bf35a152
+TREE  2c59acd20f34a6072d1e3e078c4b38ac5f4897d8
+RECEIPT end   2026-10-15T23:20:17Z
+sum-of-exits 0 over 5 gates: lint 0 test 0 test-overlay 0 test-orders 0 test-clock 0
+dirty-lines-before 0 / dirty-lines-after 0
+8840 passed, 24 skipped, 2 deselected, 1 xfailed  (all four suite runs agree)
+anchored-FAILED 0 / anchored-ERROR 0 at every gate; 12 census readings; nvrm-in-window 0
+MIDGATE PASS test: own-cgroup=2 on attempt 2 of 20 after 3s
+```
+
+### 6a. The launcher told me something true on its first real use
+
+It printed `first (NO OUTPUT in 20s -- armed, but nothing has been read from
+it yet)` with `state active`, because `four_gates.sh` writes into its output
+DIRECTORY and not to stdout. That is clause 7 working: it refused to call the
+unit started on the strength of `systemd-run` exiting 0, and said which of the
+two things it knew. I then read the receipt's own first lines (`RECEIPT
+start`, HEAD, TREE, lint through) before treating it as running.
+
+A launcher that had simply printed "started" would have been wrong in the
+same breath as being useless, and this is exactly the gates157 reading --
+`inactive` over an empty directory, indistinguishable from "still starting"
+-- caught from the other side.
+
+### 6b. The grid REFUSED and the receipt proceeded, which is decision 77
+
+```
+grid: REFUSED -- briefing_fetch fired at 2026-10-15T22:17:00Z and its model
+      call CAN BE IN FLIGHT RIGHT NOW, to 2026-10-15T22:25:00Z, which is
+      inside this receipt's window; earliest clean start 2026-10-15T22:25:00Z
+grid: verdict NOTED (grid exit 95, no engine outage declared -- the fire
+      above is not this receipt's to kill)
+```
+
+**The first time the NOTED-with-no-outage path has fired anywhere.** 189
+removed the hold; this run is the case that distinguishes it from the old
+behaviour, because under the pre-189 script exit 95 would have stopped the
+receipt before gate 1 and nothing would have been certified for 85 minutes.
+The wording earns its place too: this box stops no engine, so a fire in the
+window is genuinely not this receipt's to kill, and the line says that rather
+than reporting a clash it cannot cause.
+
+### 6c. On origin
+
+Origin moved SIX commits under the receipt, every one docs (the handoff,
+RYAN-DECISIONS, briefs 193 and 194), so the docs-union route applied again:
+0 read dependencies and all twelve code subtrees byte-identical by tree hash
+to the receipted `2c59acd2`.
+
+| landed | commit |
+|---|---|
+| `7fe1740d` | 192 steps 0, 1, 2, 3 |
+| `6c2e3ba2` | results 3d, the two unrelated 34s |
+| `e81c9e0b` | 189 step 3 corrected |
+| `711ea8f7` | the quiet trigger has never fired |
+| `83b01c30` | results 1d, the discriminator does not exist |
+| `d5718d52` | step 0a, the mood row's drives |
+
+All six confirmed by `git merge-base --is-ancestor` after a fetch.
+
+**The first `--push` attempt was REFUSED** (`origin/main is not an ancestor of
+HEAD -- it moved; re-prepare and re-receipt`) and that is the gate working:
+the strict route will not push a tree whose base has moved, and choosing the
+docs-union route is a decision the gate makes on the incoming span's paths,
+not one I make by preference.
