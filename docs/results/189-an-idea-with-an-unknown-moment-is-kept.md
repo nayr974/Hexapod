@@ -102,19 +102,37 @@ is cross-box sequencing rather than disagreement:
 > `note: --force-window is accepted and IGNORED since RYAN-DECISIONS 77; the
 > grid prints and never holds, so there is nothing to force`
 
-gx10-1's `window_receipt.sh` **passes `--force-window` today** -- it did so on
-gates188 at 18:25Z, with Ryan's standing word as the reason. If 189 lands with
-the flag removed, their next receipt dies at argument parsing with `exit 2`
-before gate 1, and because the unit is `--collect` it is reaped immediately,
-so `is-active` reads `inactive` over an empty output directory -- which is
-indistinguishable from "still starting". That is the 157 failure exactly, and
-it would land on the box that stops the robot's engine.
+gx10-1 **passed `--force-window` on gates188 at 18:25Z**, with Ryan's standing
+word as the reason. If 189 lands with the flag removed, their next receipt
+dies at argument parsing with `exit 2` before gate 1, and because the unit is
+`--collect` it is reaped immediately, so `is-active` reads `inactive` over an
+empty output directory -- indistinguishable from "still starting". That is the
+157 failure exactly, on the box that stops the robot's engine.
+
+**CORRECTED BY gx10-1 BEFORE THE RECEIPT STARTED, and the correction makes the
+caution stronger rather than weaker.** I wrote above, and told them, that
+their `window_receipt.sh` *passes* the flag. **It does not.** That file's line
+33 is `GRID_ARGS=("$@")`, pure forwarding with no default and no hardcoded
+flag; the only occurrence of the string in it is a comment at line 30. The
+flag was typed by hand on the gates188 command line.
+
+I asserted a fact about another box's file without reading it, and the premise
+was checkable the whole time -- the stale-citation rule pointed at a peer's
+tree instead of my own. The conclusion survives, which is luck and not method,
+and it survives for a sharper reason than the one I gave: **a flag that lives
+in an operator's typed command and not in any file is one nobody can grep
+for.** A removal would be gated by a habit, not by a line anybody could find,
+so there is no edit that could be made first to make the removal safe. The
+middle step costs gx10-1 one word in their next invocation.
 
 The brief's reason is right and this does not dispute it, which is why the
-note's own wording says windows are never held. The sequence is: 189 lands
-accepting-and-ignoring, gx10-1 drops the flag from `window_receipt.sh`, and
-the argument is then removed outright. **Named to gx10-1 in the same message
-as this receipt's announcement so it is not left to be noticed.**
+note's own wording says windows are never held. The sequence, **agreed with
+gx10-1 before this receipt started**: 189 lands accepting-and-ignoring; they
+stop passing the flag on their next receipt and strike the line-30 comment in
+the same hand; the argument goes out entirely in whichever brief touches the
+gate next. Their reading of why the note beats the removal is the better one
+-- a reader who passes the flag gets told why it is pointless instead of
+getting a parse error.
 
 The verdict line carries what the window costs:
 
@@ -203,6 +221,51 @@ Each caught by the next assertion, listed because the pattern is one pattern:
 
 And a fifth, in the query-plan pin of step 2 (section 4b), which is the same
 shape as 2: **a check that matches the name of the thing instead of the thing.**
+
+---
+
+## 2e. Step 0c: the push gate certifies `console/`
+
+Added to the brief by the planning session at 20:0xZ, from gx10-1's own
+finding on 188's docs-union push: `--push-docs-union` asserted **eleven**
+subtrees byte-identical to the receipted tree and never compared the one
+directory 188's 115 lines lived in. Found because a subagent's stat disagreed
+with the step line, not by the gate.
+
+`console/` is **live-served, not a static asset**: `console/__init__.py:63`
+resolves `DEFAULT_CONSOLE_DIR` to that directory and `:175` mounts it as
+`StaticFiles` in the running brain, so a change there is published by the same
+restart as a change under `brain/` -- the pull-is-the-publish rule, with no
+`.py` in it.
+
+It was not an open hole at the time, because `union_check.py`'s
+`DOCS_PREFIXES` is `("bench/", "docs/")` and a `console/` path on the INCOMING
+side already exited 3. But those are two checks answering two questions, and
+the blind one is the **receipt-validity** half: is the tree I am pushing the
+tree I receipted.
+
+**A twelfth entry repairs one instance and leaves the shape**, so the list is
+now asserted against the tree it claims to cover.
+`test_EVERY_TOP_LEVEL_PATH_IS_CERTIFIED_OR_DECLARED_DOCS` requires every
+top-level entry of `git ls-files` to be in `CODE_SUBTREES` or in a declared
+`NOT_CERTIFIED` set **with its reason**, and plants a new top-level name as
+the control so the assertion is known to be able to fail. The next `console/`
+reds on the day it lands, in a file its author is not editing.
+
+The declared set, written out because two of its entries are admissions
+rather than dismissals:
+
+| entry | why it is not certified |
+|---|---|
+| `bench/`, `docs/` | the docs-only route's own prefixes |
+| the five top-level `.md` files | prose, named by the docs-only rule |
+| `base/` | five files, four of them `.gitkeep`; no unit serves it |
+| `.gitattributes`, `.gitignore` | **UNCOVERED, not docs.** `.gitignore` decides what `git ls-files` returns and therefore what every lint population IS; it is not a subtree a receipt can compare by tree hash, and the honest statement is that the receipt does not cover it |
+
+The population is read from `git ls-files` and not a directory walk, because
+the gate's population is the tracked tree -- the 2026-09-27 shadow-lint
+finding, where a walk linted two untracked build artefacts on one box and not
+the other, and a commit was green on the box that wrote the tool.
 
 ---
 
@@ -450,13 +513,24 @@ reproducing.
 | 1 | `inner_life.py` | `idea_default_moment` 2 -> 0 | 6 failed, REPRODUCED |
 | 1 | `deliver.py` | `if not subject.strip():` 1 -> 0 | 3 failed, REPRODUCED |
 | 2 | `inner_life.py` | `_rows_since_sql` 2 -> 0 | 2 failed, REPRODUCED |
+| 0c | `push_gate.sh` | `^CODE_SUBTREES=.*console` 1 -> 0 | 2 failed, REPRODUCED |
 
-**6 of 6 reproduced; 0 still green.**
+**7 of 7 reproduced; 0 still green.**
 
 Four clauses of the harness earn their place, each from a named fault:
 
-* **A precondition that the HEAD blob DIFFERS from the working file**, so
+* **A precondition that the base blob DIFFERS from the working file**, so
   running it after 189 lands fails loudly instead of measuring one tree twice.
+  **It fired on the harness itself**: the first version read the pre-189
+  source from `HEAD`, which is right only while 189 is uncommitted, and the
+  moment steps 0-2 were committed it refused with "HEAD and the working tree
+  are identical ... this harness would measure one tree twice". That is 178's
+  fault caught by the clause written to catch 178's fault, on the instrument
+  rather than on the subject. The base is now `--base <ref>` and the run is
+  `--base origin/main`. (And the flag's first version did not CONSUME its
+  value, so `origin/main` was read as the repo path -- "not a repo root:
+  .../origin/main". A flag whose value is not consumed is a positional
+  argument wearing a flag's clothes.)
 * **A sanity line either side that must differ.** 178's harness ran
   `git stash push ... || git checkout HEAD~1 -- ...`, the stash succeeded, the
   fallback never ran, and both halves measured the same tree -- an honest count

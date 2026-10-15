@@ -60,7 +60,29 @@ cd "$REPO" || exit 2
 #: The subtrees a receipt certifies. A docs-only rebase legitimately moves the TREE ID,
 #: so "the tree matches" becomes "every code subtree matches", compared by TREE HASH --
 #: which is a recursive content comparison, where a path listing would compare names.
-CODE_SUBTREES=(brain mind perception body tests tools deploy prompts Makefile pyproject.toml uv.lock)
+#:
+#: **`console` JOINED THE LIST ON 2026-10-15 (189 step 0c), AFTER IT WAS MISSED BY A
+#: REAL PUSH.** gx10-1's `--push-docs-union` for task 188 asserted ELEVEN subtrees
+#: byte-identical to the receipted tree and did not compare the one directory 188's
+#: 115 lines of change lived in; found because a subagent's stat disagreed with the
+#: step line, not by the gate. It is a live-served directory, not a static asset:
+#: `console/__init__.py:63` resolves `DEFAULT_CONSOLE_DIR` to this path and `:175`
+#: mounts it as `StaticFiles` in the running brain, so a change here is published by
+#: the same restart as a change under `brain/` -- the pull-is-the-publish rule, with
+#: no `.py` in sight.
+#:
+#: Not an open hole at the time: `union_check.py`'s `DOCS_PREFIXES` is
+#: `("bench/", "docs/")`, so a `console/` path on the INCOMING side already exited 3.
+#: But those are two checks answering two questions, and the one that was blind is the
+#: RECEIPT-VALIDITY half -- "is the tree I am pushing the tree I receipted".
+#:
+#: **THE LIST IS NOW ASSERTED AGAINST THE TREE** rather than maintained by memory:
+#: `tests/test_push_gate.py::test_EVERY_TOP_LEVEL_PATH_IS_CERTIFIED_OR_DECLARED_DOCS`
+#: requires every top-level tracked entry to be in this array or in that test's own
+#: declared docs/exempt set, so a new top-level directory reds the gate instead of
+#: being quietly uncertified. A list typed once and never compared to what it covers
+#: is the shape that produced this entry.
+CODE_SUBTREES=(brain mind perception body console tests tools deploy prompts Makefile pyproject.toml uv.lock)
 
 say() { printf '%s\n' "$*"; }
 

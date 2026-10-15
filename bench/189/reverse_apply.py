@@ -41,7 +41,26 @@ import sys
 import time
 from pathlib import Path
 
-REPO = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 \
+#: THE BASE IS AN ARGUMENT, AND THE HARNESS FOUND OUT WHY BY REFUSING ITSELF.
+#: The first version read the pre-189 source from `HEAD`, which is right only
+#: while 189 is uncommitted. The moment steps 0-2 were committed the
+#: precondition fired -- "HEAD and the working tree are identical, this harness
+#: would measure one tree twice" -- which is the 178 fault caught by the clause
+#: written to catch it, on the harness itself. `--base <ref>` is the fix, with
+#: `origin/main` the pre-189 tree once 189's own commit exists.
+#: Parsed by hand and CONSUMING the flag's value, because the first version
+#: filtered out arguments starting with `--` and left `origin/main` behind to
+#: be read as the repo path ("not a repo root: .../origin/main"). A flag whose
+#: VALUE is not consumed is a positional argument wearing a flag's clothes.
+BASE, _args = "HEAD", []
+_rest = list(sys.argv[1:])
+while _rest:
+    _a = _rest.pop(0)
+    if _a == "--base":
+        BASE = _rest.pop(0) if _rest else sys.exit("--base needs a ref")
+    elif not _a.startswith("--"):
+        _args.append(_a)
+REPO = Path(_args[0]).resolve() if _args \
     else Path(__file__).resolve().parents[2]
 assert (REPO / "pyproject.toml").is_file(), f"not a repo root: {REPO}"
 PY = REPO / ".venv/bin/python"
@@ -99,6 +118,12 @@ ARMS = [
      ["tests/rules/test_inner_life.py::test_SIX_HUNDRED_REFUSAL_ROWS_DO_NOT_HIDE_SIX_PASSES",
       "tests/rules/test_inner_life.py::test_THE_WINDOW_BOUND_IS_IN_THE_SQL_and_a_string_at_cannot_pass_it",
       "tests/rules/test_inner_life.py::test_THE_QUERY_PLAN_STILL_USES_THE_EVENT_INDEX"]),
+
+    ("0c the push gate does not certify console/, the live-served directory",
+     "tools/push_gate.sh",
+     ["grep", "-c", "^CODE_SUBTREES=.*console"],
+     ["tests/test_push_gate.py::test_A_MOVED_console_SUBTREE_REFUSES_THE_UNION_ROUTE",
+      "tests/test_push_gate.py::test_EVERY_TOP_LEVEL_PATH_IS_CERTIFIED_OR_DECLARED_DOCS"]),
 ]
 
 
@@ -145,16 +170,16 @@ def summary(text: str) -> str:
 
 
 print("=" * 78)
-print("PRECONDITION: the HEAD blob must DIFFER from the working file")
+print(f"PRECONDITION: the {BASE} blob must DIFFER from the working file")
 print("=" * 78)
 for step, path, cmd, _nodes in ARMS:
-    head = sh(["git", "show", f"HEAD:{path}"])
+    head = sh(["git", "show", f"{BASE}:{path}"])
     live = (REPO / path).read_text()
     assert head != live, (
-        f"{path}: HEAD and the working tree are identical. 189 has landed, or "
+        f"{path}: {BASE} and the working tree are identical. 189 has landed, or "
         f"nothing was changed -- either way this harness would measure one tree "
         f"twice and print a confident +0.")
-    print(f"  differs  {path}  (HEAD {len(head)} bytes, working {len(live)})")
+    print(f"  differs  {path}  ({BASE} {len(head)} bytes, working {len(live)})")
 
 print()
 print("=" * 78)
@@ -170,13 +195,13 @@ for step, path, cmd, nodes in ARMS:
 
 print()
 print("=" * 78)
-print("ARMS: the PRE-189 source restored, each arm must REPRODUCE")
+print(f"ARMS: the PRE-189 source ({BASE}) restored, each arm must REPRODUCE")
 print("=" * 78)
 still_green = 0
 for step, path, cmd, nodes in ARMS:
     target = REPO / path
     post = target.read_text()
-    pre = sh(["git", "show", f"HEAD:{path}"])
+    pre = sh(["git", "show", f"{BASE}:{path}"])
     diff_before = diff_of(path)
     s_post = sanity(cmd, path)
     try:

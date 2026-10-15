@@ -83,7 +83,8 @@ def work(tmp_path):
         (w / "tools" / f"filler_{i:02d}.py").write_text(f"X = {i}" + NL)
     (w / "docs").mkdir()
     (w / "docs" / "note.md").write_text("one" + NL)
-    for pkg in ("brain", "mind", "perception", "body", "tests", "deploy", "prompts"):
+    for pkg in ("brain", "mind", "perception", "body", "console", "tests",
+                "deploy", "prompts"):
         (w / pkg).mkdir()
         (w / pkg / "keep.txt").write_text("k" + NL)
     (w / "Makefile").write_text("lint:" + NL + "\t@true" + NL)
@@ -224,6 +225,102 @@ def test_A_MOVED_CODE_SUBTREE_REFUSES_THE_UNION_ROUTE(work):
     assert got.returncode == 6, got.stdout
     assert "DIFFERS brain" in got.stdout
     assert "code subtree(s) moved since the receipt" in got.stdout
+
+
+def test_A_MOVED_console_SUBTREE_REFUSES_THE_UNION_ROUTE(work):
+    """**189 step 0c, and it is a real miss rather than a hypothetical.**
+
+    gx10-1's `--push-docs-union` for task 188 reported eleven subtrees
+    byte-identical to the receipted tree and never compared `console/`, which
+    is where 188's 115 lines lived. It was found because a subagent's stat
+    disagreed with the step line, not by the gate.
+
+    `console/` is LIVE-SERVED, not a static asset: `console/__init__.py:63`
+    resolves `DEFAULT_CONSOLE_DIR` to that directory and `:175` mounts it as
+    `StaticFiles` in the running brain, so a change there is published by the
+    same restart as a change under `brain/` -- the pull-is-the-publish rule,
+    with no `.py` in it.
+
+    The arm is `test_A_MOVED_CODE_SUBTREE_REFUSES_THE_UNION_ROUTE` with the
+    plant moved into `console/`: before 0c this route exited 0 and pushed.
+    """
+    commit_docs(work, "mine")
+    stale = git(work, "rev-parse", "HEAD~1^{tree}")
+    (work / "console" / "index.html").write_text("<p>moved after the receipt</p>" + NL)
+    git(work, "add", "console/index.html")
+    git(work, "commit", "-q", "-m", "a console change the receipt never saw")
+    land_on_origin(work, code=False)
+    got = gate(work, "--push-docs-union", stale)
+    assert got.returncode == 6, got.stdout
+    assert "DIFFERS console" in got.stdout, got.stdout
+    assert "code subtree(s) moved since the receipt" in got.stdout
+
+
+#: Every top-level tracked entry that is NOT certified as code, with the reason
+#: it is not. Declared here rather than derived, so adding one is a decision
+#: somebody wrote down: the test below requires the union of this set and
+#: `CODE_SUBTREES` to COVER the tree, so a new top-level directory reds rather
+#: than being quietly uncertified.
+NOT_CERTIFIED = {
+    #: the docs-only route's own prefixes (`union_check.DOCS_PREFIXES`)
+    "bench/": "a results and artefact store; no module imports it",
+    "docs/": "the record",
+    #: top-level prose, which the docs-only rule names explicitly
+    "AGENTS.md": "prose", "CLAUDE.md": "prose", "DESIGN-SUMMARY.md": "prose",
+    "REWRITE-PLAN.md": "prose", "RRROBOT-ONDEVICE-REVIEW.md": "prose",
+    #: placeholders: five files, four of them `.gitkeep`, no unit reads them
+    "base/": "a placeholder tree for the ROS2 base; nothing serves it",
+    #: git's own metadata. NOT prose and NOT nothing -- `.gitignore` decides
+    #: what `git ls-files` returns and so what every lint population IS -- but
+    #: it is not a subtree a receipt can compare by tree hash, and the honest
+    #: statement is that it is uncovered rather than that it is docs.
+    ".gitattributes": "git metadata, UNCOVERED by the receipt",
+    ".gitignore": "git metadata, UNCOVERED by the receipt; it defines the "
+                  "lint population, which is a named gap and not a dismissal",
+}
+
+
+def test_EVERY_TOP_LEVEL_PATH_IS_CERTIFIED_OR_DECLARED_DOCS():
+    """**A list typed once and never compared to what it covers** is the shape
+    that let `console/` sit uncertified from the day the directory existed.
+    Adding a twelfth entry by hand repairs one instance and leaves the shape.
+
+    So the real repair is this assertion: every top-level tracked entry of the
+    REAL repo is either in `CODE_SUBTREES` or in `NOT_CERTIFIED` above, with a
+    stated reason. A new top-level directory -- the next `console/` -- fails
+    here on the day it lands, in a file its author is not editing, which is
+    the only kind of reminder that works.
+
+    Read from `git ls-files` and not from a directory walk, because the gate's
+    population is the TRACKED tree (the 2026-09-27 shadow-lint finding: a walk
+    linted two untracked build artefacts on one box and not the other).
+    """
+    import re
+    script = (REPO / "tools" / "push_gate.sh").read_text()
+    m = re.search(r"^CODE_SUBTREES=\((.*?)\)$", script, re.M)
+    assert m, "CODE_SUBTREES is not where this test expects it"
+    certified = set(m.group(1).split())
+    assert "console" in certified, "189 step 0c"
+
+    listed = subprocess.run(["git", "ls-files"], cwd=REPO, check=True,
+                            capture_output=True, text=True).stdout.split()
+    top = {p.split("/")[0] + "/" if "/" in p else p for p in listed}
+    assert len(top) > 15, f"only {len(top)} top-level entries -- the listing failed"
+
+    uncovered = sorted(
+        e for e in top
+        if e not in NOT_CERTIFIED and e.rstrip("/") not in certified)
+    assert uncovered == [], (
+        f"{len(uncovered)} top-level path(s) are neither certified by the push "
+        f"gate nor declared docs: {uncovered}. Add each to CODE_SUBTREES in "
+        f"tools/push_gate.sh, or to NOT_CERTIFIED here WITH ITS REASON.")
+
+    #: AND THE CONTROL, so the assertion above is known to be able to fail: a
+    #: planted top-level name is uncovered by both sets.
+    planted = top | {"a_new_top_level_dir/"}
+    assert [e for e in sorted(planted)
+            if e not in NOT_CERTIFIED and e.rstrip("/") not in certified] == \
+        ["a_new_top_level_dir/"]
 
 
 def test_THE_UNION_ROUTE_LANDS_WHEN_ONLY_DOCS_ARRIVED(work):
