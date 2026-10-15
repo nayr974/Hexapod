@@ -893,6 +893,44 @@ def run_reader(db: pathlib.Path, *args: str) -> subprocess.CompletedProcess:
     return out
 
 
+def reader_rows(stdout: str) -> list[dict[str, str]]:
+    """The per-source table's DATA ROWS, split into the declared fields.
+
+    WHY A PARSER AND NOT `stdout.count(...)`. Task 182 shipped
+    `out.stdout.count("429") == 3` against the reader's WHOLE PAGE. The page
+    opens with two UTC stamps printed to the millisecond -- the ledger row's
+    `ts` and the record's `fetched_at` -- so a fill whose millisecond field
+    happens to be `429` adds two matches and the assertion reads `5 == 3`.
+    It is a count whose subject is one column and whose population is the
+    document: it fails about one run in a thousand, at a rate set by the
+    clock and by nothing else, and no seed or ordering is involved.
+    `count("www.reddit.test") == 4` is the same shape and was safe only
+    because a hostname cannot occur in a timestamp.
+
+    So the subject is named instead: the header line whose fields ARE
+    `bk.BRIEFING_PER_SOURCE_KEYS` (the writer's own constants, which
+    `test_the_readers_mirrored_keys_are_the_writers_own_constants` holds
+    equal to the reader's mirror), the `-` rule under it, then every line up
+    to the blank line before the aggregates. A body line that is not exactly
+    eight fields -- the reader's `!! UNDECLARED KEYS ON THE ROW` line, say --
+    fails here loudly rather than being dropped from the count.
+    """
+    columns = bk.BRIEFING_PER_SOURCE_KEYS
+    lines = stdout.splitlines()
+    heads = [i for i, line in enumerate(lines) if tuple(line.split()) == columns]
+    assert len(heads) == 1, f"expected one table header, found {heads}:\n{stdout}"
+    rule = lines[heads[0] + 1]
+    assert set(rule.strip()) == {"-"}, f"no header rule under the header: {rule!r}"
+    rows: list[dict[str, str]] = []
+    for line in lines[heads[0] + 2:]:
+        if not line.strip():
+            break
+        fields = line.split()
+        assert len(fields) == len(columns), f"not a table row: {line!r}"
+        rows.append(dict(zip(columns, fields, strict=True)))
+    return rows
+
+
 # ---------------------------------------------------------------- ARM A
 # two sources, one failing: a transport error and a 200.
 
@@ -1088,10 +1126,17 @@ async def test_the_reader_prints_ARM_B(store):
 
     out = run_reader(store.path)
     assert out.returncode == 0, out.stderr
-    assert out.stdout.count("www.reddit.test") == 4
-    assert out.stdout.count("429") == 3
+    #: COUNTED IN THE TABLE'S OWN COLUMNS -- see `reader_rows` for why a
+    #: `stdout.count(...)` over the page is a clock-dependent assertion. The
+    #: meaning is unchanged: six rows, four of them `www.reddit.test`, three
+    #: of them 429, and those three waited 60 s, 28 s and 28 s.
+    rows = reader_rows(out.stdout)
+    assert len(rows) == 6, rows
+    assert [r[bk.BRIEFING_SOURCE_HOST] for r in rows].count("www.reddit.test") == 4, rows
+    assert [r[bk.BRIEFING_SOURCE_STATUS] for r in rows].count("429") == 3, rows
     assert "sources=6" in out.stdout and "ok=3" in out.stdout
-    assert "60.0" in out.stdout and "28.0" in out.stdout
+    assert [r[bk.BRIEFING_SOURCE_WAITED_S] for r in rows
+            if r[bk.BRIEFING_SOURCE_STATUS] == "429"] == ["60.0", "28.0", "28.0"], rows
 
     listed = run_reader(store.path, "--list")
     assert listed.returncode == 0, listed.stderr
