@@ -83,6 +83,11 @@ test's name: a wish must not outlive a pattern.
 
 ## 4. Seen to fail on the pre-fix code
 
+**Six new arms in `tests/test_mind_loom.py`** (24 in the file, was 18), plus
+two parametrized cases in `tests/rules/test_row_keys.py` from the two mirrored
+names: +8, reconciled against the receipt in section 5a. An earlier draft of
+this file and the landing commit both say "five"; see 5a.
+
 Dropping `expires_in_s=spec.arm_ttl_s` from `apply` (a scratchpad-guarded
 reverse-apply; bytes and `git diff` asserted identical to the dirty baseline
 afterwards):
@@ -93,8 +98,9 @@ afterwards):
   RED test_THE_CAP_TURNS_OVER_ONCE_THE_SHELF_LIFE_ELAPSES
 ```
 
-The two distinction arms stay green, correctly: they pin `expired_arms`'
-predicate, which the reversion leaves in place.
+Three of the six. The other three stay green, correctly: two pin
+`expired_arms`' predicate and one pins the two constants' relationship, and
+the reversion leaves all three subjects in place.
 
 ### 4a. `prepare` has two refusal clauses and the test nearly conflated them
 
@@ -134,19 +140,251 @@ rather than by the production path, or that does not check it got there.
 
 ## 5. The receipt
 
-TO BE FILLED AT THE VERDICT.
+`gates178`, a transient `systemd-run --user` unit, absolute path and
+`WorkingDirectory`, first log line read before it was called started, its
+cgroup (`app.slice/gates178.service`) compared with the launching shell's.
 
-## 6. Owed to gx10-1 at the publish
+```
+RECEIPT start 2026-10-15T17:07:00Z
+HEAD d3d9a663e00c9658e3cebbccb09acd91e272afc0
+TREE ea9de22ec12829905ee095bb58dde4a4f1981e3b
+dirty-lines-before 0
+grid: verdict CLEAR (declared outage: none)
+GATE lint          exit 0  17:07:00Z -> 17:07:04Z
+GATE test          exit 0  17:07:04Z -> 17:15:27Z   8777 passed, 24 skipped, 2 deselected, 1 xfailed
+GATE test-overlay  exit 0  17:15:28Z -> 17:15:55Z
+GATE test-orders   exit 0  17:15:55Z -> 17:41:06Z   8777 passed x 3 orders
+GATE test-clock    exit 0  17:41:06Z -> 18:06:14Z
+dirty-lines-after 0
+RECEIPT end 2026-10-15T18:06:14Z sum-of-exits 0 over 5 gates:
+  lint 0 test 0 test-overlay 0 test-orders 0 test-clock 0
+```
 
-The brief's step 5: gx10-1 publishes at its next gated brain restart and reads
-the first fresh loom pass **after the arms' shelf life elapses -- a clock, not
-Ryan**. The live arms are held from 2026-10-02, so they are already past both
-shelf lives and the first pass after the restart should arm immediately; the
-reading wanted is that pass's row with `expired` on it, and the count of arms
-freed. The audit row moves with that figure.
+The grid read CLEAR this time: the briefing's 19:17Z fire is outside the
+85-minute window, which is the same tool that read NOTED on `gates187` four
+hours earlier and is the first CLEAR since 187 taught it to see a span in
+flight.
 
-One caution for that read, from section 4a: the first pass needs SUBSTRATE as
-well as a free cap. If gx10-1 reads `nothing to work on` after the restart,
-the discriminator is `prepare`'s two clauses -- `live_arms` at the cap means
-178 did not take, and an empty substrate with the cap free means it did and
-the box has simply been quiet.
+### 5a. The count, reconciled per file -- and it caught the same error twice in one session
+
+8,769 at `gates187` to 8,777 here is +8. Collected at this commit and at its
+parent, with the old versions checked in place and asserted byte-identical
+afterwards:
+
+```
+tests/rules/test_mind_loom.py   18 -> 24   (+6)
+tests/rules/test_row_keys.py   317 -> 319   (+2)   the two mirrored names
+sum: +8                             receipt: 8769 -> 8777 (+8)
+```
+
+**I wrote "five new arms" in section 4 and in the landing commit's message,
+and six landed.** That is the same error as 187's "twelve where eleven
+landed", in the same session, by the same author, hours after writing up the
+first one -- and the per-file split is again the only thing that found it,
+because the net was +8 either way. The commit message stays wrong in the log
+(CLAUDE.md: the wrong commit stays and the next one says what happened); this
+section is the record.
+
+**And the reconciliation's own first attempt was blind.** It used
+`git stash push ... || git checkout HEAD~1 -- ...`; the stash SUCCEEDED, so
+the `||` fallback never ran, and both the "before" and the "after" measured
+the same tree and printed identical numbers. A before-and-after that reads
+equal is exactly what a working instrument prints when nothing changed, so it
+looked like a clean reconciliation of zero. The re-run checks out explicitly
+and prints a SANITY LINE either side (`grep -c '^ARM_TTL_S'` in `loom.py`:
+0 before, 1 after), which is the denominator-beside-the-verdict rule pointed
+at a checkout.
+
+## 6. Owed to gx10-1 at the publish (AMENDED by the 178-step-5 ruling)
+
+The brief's step 5 asked gx10-1 to read the first fresh loom pass after the
+arms' shelf life elapsed. **Section 7 shows that cannot happen**, and the
+planning session has amended the acceptance accordingly (7b): 178 is landed
+when the next arm carries an `expires_at`, and the fresh-pass reading belongs
+to brief 190, the data repair, on gx10-1 after 188.
+
+So what is owed here is narrower and exactly stateable:
+
+* `live_arms` and `cap` for both faculties on BOTH sides of the restart.
+  **Expect 4/4 and 3/3 after**, and record it as 178 landing with no visible
+  effect yet, for a stated reason -- not as a failure. The discriminator
+  gx10-1 and I first agreed (a change in the cap figure is the signal) is
+  wrong in precisely this direction, and the correction reached it before the
+  publish.
+* The positive evidence, named narrowly: **any arm written after the restart
+  carrying `expires_at` about five days out for loom or two for reverie.** If
+  no new arm is written there is nothing to see, and the step line says so
+  rather than reaching for the cap figures.
+* Audit row 4.3: "still starved, now by held arms the code fix cannot reach;
+  repair 190", with gx10-1's before-and-after pair.
+
+## 7. 178 CANNOT FREE THE ARMS THAT ARE STARVING THE FACULTIES TODAY
+
+Found after the landing commit, from gx10-1's baseline, and it changes what
+step 5 can produce.
+
+### 7.0 The premise, measured, with its own control
+
+gx10-1's census of the live store, bucketed by faculty prefix so no key text
+was printed (counts only; the `state` table's row keys embed curiosity
+subjects):
+
+```
+curiosity.loom-*            total  32   expires_at ABSENT  32   present   0
+curiosity.reverie-*         total  21   expires_at ABSENT  21   present   0
+curiosity.preoccupation-*   total  34   expires_at ABSENT   0   present  34
+other (question-slug keys)  total 184   ABSENT 184          present   0
+```
+
+**0 of 53 against 34 of 34**, and that pair leads this section ahead of any
+code citation, because it is the version a reader cannot argue with: the
+faculty that passes `expires_in_s` (`preoccupation.py:523`) has every arm
+expirable, and the two that omit it have none -- the omission with a measured
+population and the passing call as its control, same table, same instant.
+
+Reconciled: 32 + 21 + 34 = 87 faculty-armed rows and 87 + 184 = 271, the
+reported total. So preoccupation is **34 of 87, 39.1 percent** (gx10-1's first
+reading said 34 of 71; the conclusion is unchanged and does not need the
+round-up).
+
+`expires_at` is stamped AT ARM TIME -- `arm_curiosity`'s only assignment to
+`payload["expires_at"]`, unique in the file and named rather than numbered,
+because 178 itself inserted `expired_arms` thirty lines above it and moved
+that line from `:411` to `:441` between gx10-1 reading it and this file
+quoting it (the 167 birth case: the writer cannot catch a stale citation by
+re-reading, because the lines moved under their own hand).
+
+So a row already in the store never acquires one. Driven against the real
+code in a temp store, arming the pre-178 way:
+
+```
+armed 4 the pre-178 way, at 2026-10-02
+  13 days later: live_arms 4  expired_arms 0  cap 4
+  any expires_at?  [False, False, False, False]
+  prepare() -> None
+```
+
+gx10-1's baseline, taken before any restart, from the 08:45:01Z
+`reflective_nightly` rows: **loom `live_arms` 4 of cap 4, reverie 3 of 3.**
+Those seven arms were written by the pre-178 code. So 178 governs what the
+NEXT arm carries and nothing about the ones holding the cap, and both
+faculties stay starved after the publish. The release path is
+`decay_curiosities` at `DURABLE_ABANDON_S`, around 2026-11-01, and only
+partially: it abandoned 2 of 4 in the fixture, salience-dependent.
+
+**The discriminator gx10-1 and I had agreed is wrong in exactly this
+direction.** We had settled that `live_arms` still at the cap after the
+restart would mean 178 did not take. The post-restart reading will be 4/4 and
+3/3 and that is 178 landing correctly. Sent as a correction before the
+publish; results and audit row 4.3 carry the corrected reading.
+
+### 7a. My own pin, one step short
+
+`test_AN_ARM_WITH_NO_EXPIRY_IS_NOT_AN_EXPIRED_ARM` is in this landing and the
+rule it states is right. I did not follow it one step to **"therefore every
+arm now in the store is untouched by this fix"**. A RULE WRITTEN ABOUT A
+POPULATION IS NOT YET A READING OF WHICH POPULATION IS IN THE STORE TODAY. The
+brief did not ask and I did not ask either; it took a peer posting a baseline
+for the consequence to surface, which is 186's shape again -- a live defect
+sitting under a comment I had written warning of it.
+
+### 7b. Routed, not taken -- and RULED, 2026-10-15 17:1xZ
+
+**The planning session took option 1: a one-shot repair at the DATA, as brief
+190 on gx10-1, after 188.** `expires_at = updated_at + the faculty's arm TTL`
+on `loom-` and `reverie-` arms lacking one, preoccupation's untouched, dry run
+first, `VACUUM INTO` copy, and the live count asserted equal to the plan
+before the first write. The reader fallback (option 2) is refused for the
+reason argued below; waiting for `DURABLE_ABANDON_S` (option 3) is refused
+because the faculties have been starved since 2026-10-02.
+
+**178's acceptance is amended with it**: this task is landed when the NEXT arm
+carries an `expires_at` -- the temp-store reading in 7 is that evidence -- and
+audit row 4.3 reads *"still starved, now by held arms the code fix cannot
+reach; repair 190"* until 190's first fresh pass. So the code fix and the data
+repair are two landings with two readings, which is the honest shape: nothing
+on gx10-2 could have produced the second one.
+
+The candidates as they were put, kept because the argument is the record:
+
+
+Steps 1-4 are complete and green; step 5's acceptance was unreachable until
+November without a backfill the brief never asked for, so it went to the
+planning session rather than being substituted.
+
+1. a one-shot backfill stamping `expires_at` on arms that lack one, bounded
+   to the `loom-` and `reverie-` prefixes -- preferred, because it is explicit
+   about the population it touches and leaves a record;
+2. `live_arms` falling back to `updated_at + spec.arm_ttl_s` where
+   `expires_at` is absent -- **argued against**, and 7.0 puts a number on it:
+   the 34 preoccupation arms are 39.1 percent of the faculty-armed rows, so a
+   fallback at the reader would silently re-govern two arms in five while
+   leaving `test_AN_ARM_WITH_NO_EXPIRY_IS_NOT_AN_EXPIRED_ARM` green with its
+   subject unreachable. Also: it would silently give
+   preoccupation's deliberately-unexpiring arms a shelf life too, which is the
+   population 7a's test exists to protect. A fix at the reader changes every
+   faculty; a fix at the data changes the ones named;
+3. wait out `DURABLE_ABANDON_S` and say so in the audit row.
+
+### 7c. A crossing, gx10-1's and self-reported
+
+Taking the baseline above, gx10-1's first query was `WHERE key LIKE
+'%curiosit%' OR key LIKE '%arm%'` selecting `key`, which returned a 37 KB
+listing of `state` row keys -- and those keys embed Ryan's curiosity subjects
+in the slug, which CLAUDE.md forbids listing. It removed the persisted file
+and re-took the reading as counts by prefix with no key text, then reported it
+unprompted.
+
+Recorded as a crossing and not absorbed into the finding, with the method
+beside the figures: everything used above comes from the clean re-take and the
+`reflective_nightly` rows, not from the listing. The part worth naming is that
+`%curiosit%` was the subject and `%arm%` was the convenience, and the
+convenience is what widened the pattern past its subject -- the same shape as
+a `pgrep` pattern that matches its own shell.
+
+### 7d. The shape both boxes hit in the same hour
+
+gx10-1's wording, kept: **a rule you have just written is the easiest one to
+not apply, because writing it feels like having used it.** Mine was the pin
+about arms with no expiry (7a); its was `body.pose`'s reading convention
+quoted into a writing instruction. Two correct texts whose consequence went
+unread by the author who had just written them. Routed to the planning
+session for CLAUDE.md in those words rather than as a paraphrase.
+
+### 7e. Naming a citation by its SITE needs the site's count asserted first
+
+The repair for 7's moved line number was "name the site, not the number", and
+it holds for the stamp -- `grep -c 'payload["expires_at"]'` is 1 in both trees.
+gx10-1 proposed extending it to the read side. **178 had just made that one
+ambiguous:**
+
+```
+grep -c 'payload["expires_at"]'                  mine 1   origin 1
+grep -c 'expires = epoch(row.get("expires_at"))'  mine 2
+```
+
+`expired_arms` is `live_arms`' mirror and carries the same predicate with the
+sign flipped, so that line now appears twice and naming it by its text picks
+out nothing. It must be named by its enclosing function.
+
+This is task 134's anchor-uniqueness rule pointed at a citation rather than a
+mutant: **assert the count is 1 before relying on the name**, exactly as a
+mutation harness does before it writes. And it cuts against the fix 7 just
+adopted -- a landing can take uniqueness away from a citation without touching
+it, which is the line-number mechanism one level up.
+
+gx10-1's count on origin closes the before-and-after: pre-178 that read line
+was **unique, and inside `live_arms()`**. So the citation was well-formed when
+it was written, and this landing revoked the property without editing the
+line. Two generalisations from it, gx10-1's words, routed to the planning
+session rather than written into the rules file here:
+
+* **A citation names something only while its anchor is unique, and nothing
+  in the citation records that it depended on that.** Uniqueness is a property
+  of the file at a moment, not of the citation, and a landing can take it
+  away silently.
+* **Re-reading is not a check on arithmetic; it is a check on prose.** Which
+  is why 187's `+14` net hid eleven-and-three and why gx10-1's `34 of 71`
+  survived its own author's re-read: in both cases the sentence was confirmed
+  and the numbers were never recomputed. Reconciling the parts against the
+  total is the only thing that catches either.
