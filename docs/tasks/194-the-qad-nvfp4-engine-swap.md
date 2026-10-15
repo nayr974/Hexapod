@@ -3,9 +3,8 @@
 Box: gx10-1 (the engine's box; the download, the stand-in, the cutover).
 Results: `docs/results/194-the-qad-nvfp4-engine-swap.md`, raw under
 `bench/194/` (nothing over 5 MB; the 1 Hz records under `~/bench-archive/194/`
-with sha and path). Author: the planning session, 2026-10-15. **Serves: none**
-(the engine under the robot, not its behaviour; the behaviour effect is read
-in stage 4 by Ryan's judgement and the frozen suite). Ryan's ask, verbatim:
+with sha and path). Author: the planning session, 2026-10-15.
+**Serves: none** (the engine under the robot, not its behaviour; its effect is read in stage 4 by Ryan's judgement and the frozen suite). Ryan's ask, verbatim:
 "can we switch to this version of the qwen3.8-flash-next model? It's a
 quantized aware NVFP4 distillation directly done by nvidia:
 https://huggingface.co/nvidia/Qwen3.8-Flash-Next-FP4-Local" and "If yes, I
