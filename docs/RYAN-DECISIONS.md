@@ -46,6 +46,7 @@ phantom tap and one console click clears it.**
 **Ryan, 2026-10-15 17:29Z, verbatim:** "yes disable it. the inner voice should be visible elsewhere in the console for review, or maybe in the chat but a minimized by default that could be expanded."
 **Ryan, 2026-10-15 17:29Z, verbatim, a minute later:** "for 'something new has entered the frame' the old design relied on a novelty score from SEV events to achieve this type of behavior"
 **Taken as:** the scene trigger is disabled (brief 189, gx10-2, with the IDEA repair); when it returns it is keyed on SEV's novelty score, never on object enter events (written into personality.md 4.1 and 189's dated comment); the inner life's passes come back into the conversation view as collapsed entries, expandable, collapsed by default on every load (brief 191, gx10-1, after 188 and 190). Closed.
+**Ryan, 2026-10-15 17:31Z, verbatim:** "my 'disable it' comment was to the 'Something new is in the room' line, not the inner voice completely" (confirming the reading above: the scene trigger alone is off; the inner life and its other three triggers stay on).
 
 ### 73. Turn the inner life on: one line in gx10-1's brain.env, by your hand (2026-10-15)
 **What:** the inner life (181, your decision 71) is built, tested and on the robot's box, switched OFF. The switch is one line in `~/.config/hexapod/brain.env` on gx10-1:
