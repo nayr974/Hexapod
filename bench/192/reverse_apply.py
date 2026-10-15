@@ -44,6 +44,7 @@ PY = REPO / ".venv/bin/python"
 assert PY.is_file(), f"no interpreter at {PY}"
 
 T = "tests/rules/test_inner_life.py"
+M = "tests/rules/test_mind_mood.py"
 ARMS = [
     ("0  last_pass_at answers with the newest row of ANY kind, refusals included",
      "brain/src/brain/mind_loop/inner_life.py",
@@ -51,6 +52,18 @@ ARMS = [
      [f"{T}::test_A_REFUSAL_AFTER_A_PASS_DOES_NOT_MOVE_THE_LAST_PASS_STAMP",
       f"{T}::test_THE_QUIET_TRIGGER_IS_GATED_FROM_THE_PASS_and_not_from_the_refusal",
       f"{T}::test_A_FALSY_RUN_ID_DOES_NOT_ERASE_THE_LAST_PASS"]),
+
+    #: STEP 0a. The pre-192 builder omits `drives=`, so `MoodInputs.drives`
+    #: takes its None default and the history row's `$.drives` is `{}` -- the
+    #: shape 3,103 live rows carry. The arm that must go red is the one
+    #: driving `tick`, because the two failing-open arms pass on BOTH trees by
+    #: design: an absent row gives `{}` either way. That is correct and worth
+    #: stating -- a reverse-apply arm whose every test reddens would mean the
+    #: fail-open guarantee had been broken.
+    ("0a the mood builder never passes drives, so $.drives is {} for ever",
+     "mind/src/mind/mood.py",
+     ["grep", "-c", 'read_state(store, "mind.drives")'],
+     [f"{M}::test_THE_TICK_WRITES_A_NON_EMPTY_DRIVES_OBJECT"]),
 ]
 
 

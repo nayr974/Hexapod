@@ -1059,6 +1059,37 @@ def read_inputs(
             unknowns = max(0, int(as_float(room.get("unknowns"))))
             if room.get("camera_ok"):
                 objects = _entity_objects(store, now)
+    #: **TASK 192 STEP 0a: `drives` IS PASSED HERE, AND UNTIL IT WAS, `$.drives`
+    #: ON EVERY `mood_history` ROW WAS AN EMPTY OBJECT -- 3,103 of 3,103, from
+    #: 2026-09-06T22:50:27Z to 2026-10-15T21:54:03Z, the entire life of the
+    #: table** (censused by gx10-1 with `$.v`, `$.a`, `$.label` and `$.bored`
+    #: populated 3103/3103 as the control: a field that exists and was never
+    #: filled, not a reader looking in the wrong place).
+    #:
+    #: THE FAULT WAS HERE AND NOT AT THE WRITER, which is why the repair is one
+    #: argument in a builder. `history_row` already writes
+    #: `"drives": dict(state.get("drives") or {})`; `:595` initialises it empty
+    #: and `integrate` fills it only `if inputs.drives is not None` -- and this
+    #: constructor omitted the argument, so the field took its `None` default on
+    #: every tick ever run. `MoodInputs.drives` was a declared field with NO
+    #: PRODUCER: the `Gate.decide`-has-no-caller family hiding in a dataclass
+    #: default, where nothing fails and nothing is logged.
+    #:
+    #: TWO CONSUMERS WERE READING THE EMPTINESS. The level series that would say
+    #: whether `restless` ever crosses `QUIET_FLOOR` does not exist for those 39
+    #: days (192 step 0's own hypothesis is unfalsifiable because of it), and
+    #: `drives.chronic` (`drives.py:191`) has been taking a time-weighted mean
+    #: over `row.get("drives") or {}` -- averaging empty dicts and reporting a
+    #: number the whole time.
+    #:
+    #: Read from `state.mind.drives`, where `residents.drives_tick` writes
+    #: `{"ts", "levels", "chronic"}`. Named in full rather than as `"drives"`
+    #: even though `state_key` would prefix it either way: the bare spelling is
+    #: what made `read_state(store, "room_now")` read a row nothing writes.
+    #: Fails open to `None` like every other source here, which preserves the
+    #: old behaviour exactly when the row is missing.
+    drives_row = read_state(store, "mind.drives") or {}
+    levels = drives_row.get("levels")
     return MoodInputs(
         present=present,
         unknowns=unknowns,
@@ -1067,6 +1098,8 @@ def read_inputs(
         track=None,
         track_label=None,
         charge=resolve,
+        drives={str(k): as_float(v) for k, v in levels.items()}
+        if isinstance(levels, dict) and levels else None,
     )
 
 

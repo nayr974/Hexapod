@@ -3,10 +3,13 @@
 Brief: `docs/tasks/192-instruments-that-cannot-be-blinded-at-the-keyboard.md`
 (the planning session, 2026-10-15). Box: gx10-2. No publish.
 
-**Serves `docs/architecture/personality.md` section 4.1** for step 0 only; the
-tools in steps 1-3 serve no section. **The 4.1 audit row MOVED** (the inner
-life's mulling turn, still LIVE) to record `last_pass_at`'s predicate and why
-the repair is larger than the brief's one keyword. A second, smaller
+**Serves `docs/architecture/personality.md` sections 4.1 and 5.2** for steps 0
+and 0a; the tools in steps 1-3 serve no section. **The 4.1 audit row MOVED**
+(the inner life's mulling turn, still LIVE) to record `last_pass_at`'s
+predicate and why the repair is larger than the brief's one keyword. **The 5.2
+row's note is gx10-1's to move at the publish**, per the ruling, carrying the
+first non-empty `$.drives` row's key count -- a count this box cannot take,
+because the row does not exist until the builder runs on a live store. A second, smaller
 correction went with it: the knob table's `BRAIN_MIND_INNER_LIFE` row said
 "its four triggers" and 189 made them three, which is a stale claim in the
 audit and is now dated.
@@ -187,6 +190,78 @@ that the cheap moment to include it is before `gates192` starts.
 This is the same shape as 189's `REFLECTIVE_EXPIRED` finding: a thing that
 could not fire while something upstream was full, where freeing the upstream
 is what makes it reachable.
+
+## 1e. Step 0a: the mood row gets its drives
+
+Ruled into this brief at 22:0xZ rather than deferred, so it costs one receipt
+instead of two. The finding is gx10-1's and section 1d above carries the
+census; this section is what was built.
+
+**The repair is one argument, and it is not where it was first proposed.**
+gx10-1's first shape was a one-line change to the `mood_history` writer. Read
+at the writer, that would have changed nothing: `mood.py:1272` already writes
+`"drives": dict(state.get("drives") or {})`. The chain is
+
+* `:595` initialises `state["drives"] = {}`,
+* `:1208-1209` fills it only `if inputs.drives is not None`,
+* and the builder at `:1062` constructed `MoodInputs(...)` **with no
+  `drives=` argument**, so the field took its `None` default on every tick
+  ever run.
+
+`MoodInputs.drives` (`:825`) was a declared field with **no producer** --
+`Gate.decide`-has-no-caller, hiding in a dataclass default, where nothing
+raises and nothing is logged. The builder now reads `state.mind.drives` (where
+`residents.drives_tick` writes `{"ts", "levels", "chronic"}`, read at that
+writer rather than assumed) and passes the levels.
+
+Three details that are decisions, not incidentals:
+
+* **The row is named `"mind.drives"` in full** even though `state_key` would
+  prefix a bare `"drives"` identically. The bare spelling is exactly what made
+  `read_state(store, "room_now")` read `state.mind.room_now`, a row nothing
+  writes, in task 142.
+* **An empty `levels` dict is passed as `None`, not as `{}`.** `{}` means the
+  drives engine wrote nothing; passing it through would overwrite a real
+  reading with an absence and let `drives.chronic` average it, which relocates
+  the fault rather than ending it. An arm pins this.
+* **It fails open**, like every other source in that builder, so with no
+  drives row the behaviour is byte-for-byte the pre-192 one. That is what
+  makes it safe on a box whose unit restarts into the working tree.
+
+**A SECOND CONSUMER WAS READING THE EMPTINESS ALL ALONG**, and it is worth
+recording because nothing about it looked broken: `drives.chronic`
+(`drives.py:191`) takes a time-weighted mean over `row.get("drives") or {}`
+across seven days of `mood_history`. For 39 days it has been averaging empty
+dicts and returning a number. The zero-that-means-absent family, in a
+statistic.
+
+**The test drives the caller, as the ruling required**, and it has to: a test
+against `history_row` would have agreed with the fix and could never have
+found the fault, because `history_row` was always correct. The arm calls
+`mood.tick(store, AT)` with **no `inputs=`** -- the production path, the only
+one that exercises the builder -- and reads the row back out of the ledger
+rather than trusting a helper's return value, asserting the four siblings are
+still present so it cannot pass by the row changing shape.
+
+Reverse-apply, `bench/192/reverse_apply.py --base origin/main`:
+
+```
+step 0a the mood builder never passes drives, so $.drives is {} for ever
+  sanity `grep -c read_state(store, "mind.drives")`  post-192 1  ->  pre-192 0
+  REPRODUCED  1 failed in 0.22s
+    FAILED tests/rules/test_mind_mood.py::test_THE_TICK_WRITES_A_NON_EMPTY_DRIVES_OBJECT
+2 arm(s), 2 reproduced, 0 still green
+```
+
+Only the `tick` arm is listed for this step, deliberately: the two
+failing-open arms pass on BOTH trees by design, because an absent drives row
+gives `{}` either way. An arm whose every test reddened here would mean the
+fail-open guarantee had been broken by the fix.
+
+**Thirty-nine days are lost and unrecoverable.** What this buys is the
+fortieth, and with it the discriminator section 1d says does not exist: once
+the series is written, `restless >= 0.6` becomes a count with a denominator
+and step 0's hypothesis becomes a query instead of an argument.
 
 ## 2. Step 1: `tools/arm_watcher.sh`
 

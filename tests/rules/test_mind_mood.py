@@ -724,3 +724,84 @@ def test_mood_has_no_nightly_half_the_mood_integrate_faculty_owns_rule_23(store)
     assert not hasattr(mood, "nightly")
     assert hasattr(mood, "apply_day_offset")
     assert "mood_integrate" in faculties.ORDER
+
+
+# ------------------------------------------- 192 step 0a: the drives producer
+
+
+def _history_rows(store):
+    """The `mood_history` rows as the ledger actually holds them."""
+    import json as _json
+
+    out = []
+    for row in store.query("ledger", where={"source": mood.LEDGER_SOURCE},
+                           order="id asc"):
+        payload = row["json"]
+        if isinstance(payload, str):
+            payload = _json.loads(payload)
+        if isinstance(payload, dict) and payload.get("event") == "mood_history":
+            out.append(payload)
+    return out
+
+
+def test_THE_TICK_WRITES_A_NON_EMPTY_DRIVES_OBJECT(store):
+    """**192 step 0a, driven through `tick` with no injected inputs.**
+
+    `$.drives` was an empty object on 3,103 of 3,103 `mood_history` rows -- the
+    entire life of the table, 2026-09-06 to 2026-10-15 -- with `$.v`, `$.a`,
+    `$.label` and `$.bored` populated on every one as the control.
+
+    The row writer was NEVER at fault: `history_row` already wrote the key.
+    `read_inputs` omitted the `drives=` argument, so `MoodInputs.drives` took
+    its `None` default on every tick ever run and the assignment was skipped.
+    A declared field with NO PRODUCER -- `Gate.decide`-has-no-caller, hiding in
+    a dataclass default where nothing fails and nothing is logged.
+
+    So the arm calls `tick(store, AT)` with **no `inputs=`**, which is the
+    production path and the only one that exercises the builder, and reads the
+    row out of the ledger rather than a helper's return value. A test against
+    `history_row` would have agreed with the fix and could never have found
+    the fault, because `history_row` was always right.
+    """
+    from brain.mind_loop import residents
+
+    residents.write_state(store, residents.DRIVES_STATE,
+                          {"ts": AT, "levels": {"social": 0.25, "restless": 0.75,
+                                                "competence": 0.5},
+                           "chronic": {"social": 0.1}}, writer="test")
+
+    mood.tick(store, AT)
+
+    rows = _history_rows(store)
+    assert len(rows) == 1, rows
+    assert rows[0]["drives"] == {"social": 0.25, "restless": 0.75,
+                                 "competence": 0.5}
+    #: the four siblings that were populated throughout are still present, so
+    #: this cannot pass by the row having changed shape underneath.
+    for key in ("v", "a", "label", "bored"):
+        assert key in rows[0], key
+
+
+def test_AN_ABSENT_DRIVES_ROW_LEAVES_THE_TICK_FAILING_OPEN(store):
+    """Every source in this builder fails open, and this one must too.
+
+    With no `mind.drives` row the field stays None and the row keeps the
+    pre-192 shape exactly. That is what makes the change safe to publish on a
+    box whose unit restarts into the working tree.
+    """
+    assert mood.read_inputs(store, AT).drives is None
+    mood.tick(store, AT)
+    assert _history_rows(store)[0]["drives"] == {}
+
+
+def test_AN_EMPTY_LEVELS_DICT_IS_NOT_A_READING(store):
+    """`{}` means the drives engine wrote nothing, not that every drive is 0.0.
+
+    Passing it through would overwrite a real reading with an absence and let
+    `drives.chronic` average it -- relocating the fault instead of ending it.
+    """
+    from brain.mind_loop import residents
+
+    residents.write_state(store, residents.DRIVES_STATE,
+                          {"ts": AT, "levels": {}}, writer="test")
+    assert mood.read_inputs(store, AT).drives is None
