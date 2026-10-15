@@ -37,8 +37,14 @@ can import without a cycle.
    re-export at `:1003` stays so its public name does not move. 181's
    `INNER_LIFE_SOURCES` joins the owner's definition, not a consumer's union.
 3. **The pin.** A test over `git ls-files` by AST asserting exactly ONE
-   assignment to the name in the tree and that each known consumer reads it
-   by import (the two row_keys modules' equality test is the shape to avoid:
+   assignment to the name in the tree AND at least two production imports of
+   it, named (gx10-1's point, 2026-10-15: 'exactly one assignment' is also
+   satisfied by one definition and no consumers, a constant defined, owned,
+   pinned and dead; the upper bound says nobody forked it, the lower bound
+   says it is still the thing being used), and that each known consumer reads
+   it by import. The results say in one sentence that the pin covers forked
+   DEFINITIONS and not forked DERIVATIONS (`MINE = common.REFLECTIVE_SOURCES |
+   {"x"}` diverges the effective set without assigning to the pinned name) (the two row_keys modules' equality test is the shape to avoid:
    an equality between two known copies cannot see a third). The members are
    asserted as the set in the architecture's words (the five faculties,
    contradiction, reflection, inner_life). Reverse-apply: restore a second

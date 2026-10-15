@@ -37,6 +37,16 @@ phantom tap and one console click clears it.**
 **Ryan, 2026-10-13 07:2xZ, verbatim:** "We'll look into this later, I can't do that right now" (deferred, stays open; the free discriminator, the next emotion's large antenna move, runs meanwhile).
 **Measured 07:09:32Z (the free check fired on an emotion 65 s after arming; 120 of 120 samples):** the right antenna FOLLOWS a large move: 24.96 degrees, 88 distinct positions, against the 0.35 degrees and 5 positions it managed across 210 breathing cycles. So the goal IS written per joint and fresh (hypothesis 1 refuted), nothing is seized, and what that servo will not do is follow the SMALL breathing command (about 5 degrees at 0.5 Hz): its minimum drive or deadband is too LARGE for the breathing amplitude, your instinct pointed at the right component with the sign inverted. This is now a bounded, explained behaviour rather than a fault: the right antenna renders emotions and not breathing. The register read (this decision) is no longer needed to choose the cause; it would name the exact register and say whether the right servo differs from the left in config or is simply a weaker part, which is yours to pursue when you want. If you want it to breathe, the levers are that servo's minimum drive (Pi-side) or a larger breath amplitude in the body (both antennas, a behaviour change); nothing proposed.
 
+### 73. Turn the inner life on: one line in gx10-1's brain.env, by your hand (2026-10-15)
+**What:** the inner life (181, your decision 71) is built, tested and on the robot's box, switched OFF. The switch is one line in `~/.config/hexapod/brain.env` on gx10-1:
+
+    BRAIN_MIND_INNER_LIFE=1
+
+gx10-1's permissions refuse writes to that file (it holds secrets), and a peer cannot grant that, so the line is yours to place. Nothing else is needed: once it is there gx10-1 takes the gated brain restart and reads the first three passes (what triggered each, what it wrote by kind, tool calls, latency, and the cost on your voice turns).
+**Cost:** one line, one restart. The switch reads only `1`, `true`, `yes` or `on` as on; a typo leaves it off. The way back is deleting the line.
+**Recommendation:** place it when convenient; it is not urgent and the robot loses nothing while it waits.
+**Ready:** gx10-1 measured that `brain.env` carries no `BRAIN_MIND_INNER_LIFE` line today (names only, nothing read).
+
 ## Answered
 ### 71. The inner voice's proposals: bring them back, or leave them retired? (2026-10-14)
 **What:** the robot used to have an "inner voice" that proposed things to say on its own (63 proposals since launch). It has been silent since 6 October and nobody noticed: on 12 October the social-moment switch replaced the older decision-maker that triggered it, but the proposal job itself was left in place with nothing able to start it. Separately, the older decision-maker had already stopped answering on 10 October. The robot's unprompted remarks today come from the newer social layer instead (the bids you hear, now quiet while asleep and soon without the long wait).
