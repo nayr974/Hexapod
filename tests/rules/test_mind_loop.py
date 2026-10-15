@@ -12,13 +12,18 @@ Nothing here reaches a model or a clock: the store is a real SQLite file in
 
 from __future__ import annotations
 
+import ast
+import inspect
 import json
+import re
+import sqlite3
 
 import brain.mind_loop.appraise as ap
 import brain.mind_loop.brief as bf
 import pytest
 from brain.mind_loop import residents, route_effects
 from brain.mind_loop.loop import MindConfig, MindLoop
+from brain.row_keys import HIS_TURN_SOURCES
 from brain.store import Store
 from mind.common import iso, read_state, write_state
 
@@ -528,6 +533,123 @@ def test_mining_never_replays_history_on_first_sight(store):
     second = residents.mine_utterances(store, NOW)
     assert [i["text"] for i in second["items"]] == ["something new"]
     assert second["cursor"] == 4
+
+
+# -- task 185 step 2: the source filter is seen to KEEP, not only to drop ----
+#
+# `residents.py:197` has been measured dropping 0 of 3 and had never been seen
+# to KEEP anything: a zero from a working filter and a zero from an empty
+# population read identically. So this drives EVERY state the `turns.source`
+# CHECK allows -- read off the store's own schema, not retyped -- and asserts
+# the kept set as an EQUALITY over the whole set.
+#
+# THE DESIGN LINE, for `overheard` specifically: `docs/rules/mind-inner-voice.md:75`,
+# "Utterance mining | every spin: tail ... `turns` (role user, VIA VOICE/WEB)
+# above an id cursor". The design is NOT silent -- it names the two channels --
+# and it carries `overheard` elsewhere on purpose: `mind-inner-voice.md:148`
+# and `:424` surface "OVERHEARD (nearby talk, not addressed to me)" as its own
+# brief block, fed from `overheard.jsonl`, not from the utterance tail.
+# `overheard` is another human; mining it here would file somebody else's
+# sentence as a thing Ryan said.
+# ---------------------------------------------------------------------------
+
+
+def _turns_source_check_values(store) -> set[str]:
+    """The `turns.source` CHECK, read off the running schema.
+
+    Not retyped: an eighth value appended by a later migration lands in this
+    set, is driven through the filter below, and fails the equality naming
+    itself -- which is the only way this test can stay a census.
+    """
+    conn = sqlite3.connect(f"file:{store.path}?mode=ro", uri=True)
+    try:
+        sql = conn.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='turns'"
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    body = sql.split("source", 1)[1].split("IN", 1)[1].split(")", 1)[0]
+    found = set(re.findall(r"'([a-z_]+)'", body))
+    assert found, f"the turns.source CHECK was not parsed out of: {body!r}"
+    return found
+
+
+def test_mining_keeps_voice_and_web_and_drops_every_other_source(store):
+    """TASK 185 STEP 2. Eight states, a closed enumeration, an exact keep set.
+
+    `docs/rules/mind-inner-voice.md:75` ("role user, via voice/web") is the
+    design; `row_keys.HIS_TURN_SOURCES` is its one spelling.
+    """
+    allowed = _turns_source_check_values(store)
+    assert allowed == {"voice", "web", "overheard", "social",
+                       "presence", "iv_proposal", "iv_proposal_deliver"}, allowed
+    # SEVEN VALUES, EIGHT STATES: NULL is legal and is its own case (task 163).
+    states = sorted(allowed) + [None]
+    assert len(states) == 8
+
+    residents.mine_utterances(store, NOW)  # first sight: the cursor, no items
+    written = {}
+    for source in states:
+        label = source or "null"
+        text = f"a synthesised line written on the {label} path"
+        written[text] = source
+        add_turn(store, text, source=source)
+    assert len(written) == 8, "the population is eight distinct rows, not zero"
+
+    got = residents.mine_utterances(store, NOW)
+    kept = {i["text"] for i in got["items"]}
+
+    expected = {t for t, src in written.items() if src in HIS_TURN_SOURCES}
+    assert len(expected) == 2, "the denominator: two of the eight could be kept"
+    assert kept == expected, (
+        f"kept {sorted(kept)}; expected exactly the voice and web rows"
+    )
+    assert {written[t] for t in kept} == set(HIS_TURN_SOURCES)
+    assert got["mined"] == 2
+    # and the drop side, as a count with its denominator rather than a shape
+    assert len(written) - len(kept) == 6
+
+
+def test_mining_drops_overheard_because_it_is_another_human(store):
+    """The one the brief would not let me guess. `mind-inner-voice.md:75` names
+    voice/web; `:148` and `:424` give `overheard` its own brief block fed from
+    `overheard.jsonl`. So it is DROPPED here -- and the control beside it is a
+    `voice` row through the same call, so the drop is not an empty read."""
+    residents.mine_utterances(store, NOW)
+    add_turn(store, "someone else in the room mentioned the back door",
+             source="overheard")
+    add_turn(store, "the control line, spoken straight at the robot", source="voice")
+    got = residents.mine_utterances(store, NOW)
+    assert [i["text"] for i in got["items"]] == [
+        "the control line, spoken straight at the robot"
+    ]
+    assert "overheard" not in HIS_TURN_SOURCES
+
+
+def test_the_cursor_advances_past_a_rejected_row(store):
+    """`residents.py:188` stamps `fresh_cursor` BEFORE the source test, so a
+    dropped row is never re-offered. Asserted because it is the behaviour that
+    makes a filter bug permanent rather than self-healing."""
+    residents.mine_utterances(store, NOW)
+    dropped = add_turn(store, "the robot's own impulse", source="social")
+    got = residents.mine_utterances(store, NOW)
+    assert got["items"] == []
+    assert got["cursor"] == dropped, "the cursor moved past the row it dropped"
+    assert residents.mine_utterances(store, NOW)["mined"] == 0
+
+
+def test_the_filter_has_one_spelling_not_three(store):
+    """TASK 185 STEP 2. `test_inner_life.py:237` pins `HIS_TURN_SOURCES` to
+    `quiet_gate.RYAN_SOURCES` -- two literals, which cannot see a THIRD copy,
+    and `residents.py` held one until this task. This asserts the filter reads
+    the constant rather than a tuple that happens to match today.
+    """
+    # `ast.unparse` round-trips the CODE and drops every comment, so the
+    # explanatory comment at the filter -- which quotes the old literal -- is
+    # not what this passes or fails on.
+    code = ast.unparse(ast.parse(inspect.getsource(residents.mine_utterances)))
+    assert "HIS_TURN_SOURCES" in code
+    assert "'voice'" not in code and "'web'" not in code, "the third copy is back"
 
 
 def test_mining_drops_system_shaped_lines(store):

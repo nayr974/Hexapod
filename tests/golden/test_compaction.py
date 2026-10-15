@@ -132,7 +132,14 @@ async def test_a_silent_run_cannot_come_back_through_recall(store, clock):
     """
     await run_a_declined_turn(store, clock, f"anything to say about {_TOPIC}?")
 
-    result = recall(store, "what did you say about the camera feed going dark")
+    # TASK 185 STEP 1: `recall` refuses a call that names no session, and a
+    # refusal returns an empty hit set -- which is exactly what this test
+    # asserts, so an unscoped call here would pass for the wrong reason. The
+    # session is read off the row the turn just wrote; the last assertion
+    # below is the denominator that proves the corpus was searched at all.
+    session_id = store.query("turns", order="id asc")[0]["session_id"]
+    result = recall(store, "what did you say about the camera feed going dark",
+                    session_id=session_id)
     assistant_hits = [
         h for h in result.hits if getattr(h, "role", None) == "assistant"
     ]

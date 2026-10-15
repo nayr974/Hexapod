@@ -71,10 +71,16 @@ import dataclasses
 import json
 import logging
 import re
+import sys
 import time
 from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
+from ..row_keys import (
+    EVENT,
+    RECALL_UNSCOPED_REFUSED_EVENT,
+    RECALL_UNSCOPED_REFUSED_SOURCE,
+)
 from .blocks import approx_tokens
 
 log = logging.getLogger(__name__)
@@ -85,6 +91,12 @@ log = logging.getLogger(__name__)
 #: qmd-recall plugin config. Port note "re-derive"; carried, because the reason
 #: to re-derive it is a corpus this box does not have yet.
 MIN_QUERY_CHARS = 24
+
+#: Task 185 step 1: the `reason` a refused unscoped call comes back with.
+#: Distinct from `empty` on purpose -- "the store had nothing for you" and
+#: "you were not allowed to ask" read identically off an empty block, and
+#: the whole fault this replaces was a silence nobody could tell apart.
+UNSCOPED_REASON = "unscoped"
 
 #: `engine.py:1065-1069`, knob `recall_deadline_voice_s`, bounds 0.0-5.0.
 DEADLINE_S = 0.4
@@ -263,12 +275,37 @@ def recall(
       something a session said, and dropping those would empty the leg. A row
       stamped with a DIFFERENT session is another conversation and goes.
 
-    `None` leaves the store corpus-wide. It is not what the turn path does;
-    it is for a caller that is deliberately searching everything (a bench
-    script, a test, a future memory tool that says so).
+    `None` IS REFUSED (task 185 step 1). It used to leave the store
+    corpus-wide, which made this a denylist: the firewall was switched off by
+    an argument being *absent*, so a caller that merely forgot it got the
+    whole store -- the inner life's hidden `reachy-iv` session included. A
+    refused call returns an empty `RecallResult` whose `reason` is
+    `UNSCOPED_REASON`, logs a WARNING, and writes one
+    `recall.unscoped_refused` ledger row. There is deliberately NO escape
+    hatch: a caller that really wants to search across sessions scopes to each
+    session it means, or `_scope_to_session` learns a new rule -- it does not
+    pass None.
 
     Never raises. See the module docstring.
     """
+    # TASK 185 STEP 1, THE FIRST LINE OF THE FUNCTION ON PURPOSE: no leg is
+    # issued at all, so there is no corpus-wide read to leak even into a log.
+    #
+    # RETURN NOTHING RATHER THAN RAISE, and the weighing, because this sits in
+    # the live turn path (`RunEngine._prepare_recall`, `turn/engine.py:4642`).
+    # A raise would escape into exactly one `except Exception` that happens to
+    # be there; every other caller -- `recall_for_turn`, a bench script, a
+    # future tool -- has been promised in three docstrings that this module
+    # "never raises" (section 11, "recall is garnish"), and a privacy fix that
+    # can kill a turn is a fix that gets reverted. Returning nothing is also
+    # strictly fail-closed: zero hits cannot leak. The cost is SILENCE -- an
+    # empty block renders as no block, indistinguishable from "the store had
+    # nothing" -- and the WARNING plus the `recall.unscoped_refused` ledger
+    # row are what pay it: the refusal is countable, which is the one thing
+    # the old corpus-wide behaviour was not.
+    if session_id is None:
+        return _refuse_unscoped(store)
+
     budget = _Deadline(deadline_s, clock)
     text = (query_text or "").strip()
     if len(text) < min_chars:
@@ -316,8 +353,9 @@ def recall(
     # The rule, applied once over the merged set rather than three times
     # inside the legs: a hit is a hit whichever leg found it, and scoping in
     # one place is what stops the next leg being added unscoped (D-E4).
-    if session_id is not None:
-        hits = _scope_to_session(store, hits, session_id)
+    # Unconditional since task 185 step 1: `session_id` cannot be None here,
+    # the guard at the top of the function having refused that call outright.
+    hits = _scope_to_session(store, hits, session_id)
     ordered = sorted(hits.values(), key=_rank_key)[: k + 2 * k_fts]
     if ordered and not budget.gone(clock):
         ordered = _hydrate_turns(store, ordered)
@@ -509,6 +547,62 @@ def _turns_fts_leg(store: Any, text: str, k: int) -> list[Hit]:
             )
         )
     return hits
+
+
+def _caller_label(depth: int) -> str:
+    """`module:lineno` of the frame `depth` levels above this one, or `?`.
+
+    On the refusal path only, so the cost does not matter -- and it is the
+    whole point of the row: "someone called recall unscoped" is not actionable,
+    "`brain.tools.memory:412` called recall unscoped" is.
+    """
+    try:
+        frame = sys._getframe(depth)
+    except Exception:  # noqa: BLE001 - an instrument must not break its subject
+        return "?"
+    return f"{frame.f_globals.get('__name__', '?')}:{frame.f_lineno}"
+
+
+def _refuse_unscoped(store: Any) -> RecallResult:
+    """Task 185 step 1: a call with no session returns nothing, loudly.
+
+    The WARNING is for a human reading the log; the ledger row is for a
+    census, because a log line is not a number. One row per refused call --
+    not a rolled-up counter -- for the same reason `_record_recall` writes one
+    row per turn: the interesting question is *which caller*, and a counter
+    cannot answer it.
+
+    `source` is `gateway` (`row_keys.RECALL_UNSCOPED_REFUSED_SOURCE`): the
+    value `_record_recall` already writes recall's own row under, so the two
+    sit in one `ledger_source_event_id` scan. `mind` would have been the wrong
+    answer twice over -- it is not one of the 26 values the `ledger.source`
+    CHECK allows, and this row is written by the brain.
+    """
+    caller = _caller_label(3)
+    log.warning(
+        "recall: REFUSED a call with no session_id, from %s. Recall is scoped "
+        "to one conversation (docs/rules/brain-core.md section 8); a call "
+        "without a session would have read the whole store. Nothing was "
+        "returned and no leg was run.",
+        caller,
+    )
+    try:
+        store.append(
+            "ledger",
+            {
+                "source": RECALL_UNSCOPED_REFUSED_SOURCE,
+                "json": {
+                    EVENT: RECALL_UNSCOPED_REFUSED_EVENT,
+                    "reason": UNSCOPED_REASON,
+                    "caller": caller,
+                },
+            },
+            writer="brain.context.recall",
+        )
+    except Exception:  # noqa: BLE001 - the refusal stands whether or not it counts
+        log.warning("recall: the unscoped-refusal ledger row was not stored",
+                    exc_info=True)
+    return RecallResult(reason=UNSCOPED_REASON)
 
 
 def _scope_to_session(
@@ -789,6 +883,7 @@ __all__ = [
     "MIN_QUERY_CHARS",
     "MIN_SCORE",
     "SNIPPET_CHARS",
+    "UNSCOPED_REASON",
     "Hit",
     "RecallOrderError",
     "RecallResult",

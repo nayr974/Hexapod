@@ -15,6 +15,9 @@ real model does to that corpus is a measurement, not a test, and it is in
 
 from __future__ import annotations
 
+import json
+import logging
+import sqlite3
 import time
 
 import pytest
@@ -24,6 +27,7 @@ from brain.context.recall import (
     DEADLINE_S,
     MIN_QUERY_CHARS,
     SNIPPET_CHARS,
+    UNSCOPED_REASON,
     Hit,
     RecallOrderError,
     RecallResult,
@@ -33,7 +37,16 @@ from brain.context.recall import (
     write_embeddings_for,
 )
 from brain.gateway import HashEmbedder
+from brain.row_keys import (
+    EVENT,
+    RECALL_UNSCOPED_REFUSED_EVENT,
+    RECALL_UNSCOPED_REFUSED_SOURCE,
+    RECALL_UNSCOPED_REFUSED_WRITES,
+)
 from brain.store import Store
+
+from brain import row_keys as bk
+from perception import row_keys as pk
 
 # The fixture corpus. Five turns and two ledger rows, written the way the turn
 # engine writes them: the `turns` row first, then its embedding (rule 6).
@@ -100,7 +113,7 @@ def embed_query(embedder: HashEmbedder):
 )
 def test_below_the_trigger_length_does_not_recall(store, embedder, text, reason):
     """Rules section 8: "Recall: trigger | text >= 24 chars"."""
-    result = recall(store, text, embed=embed_query(embedder))
+    result = recall(store, text, embed=embed_query(embedder), session_id="s1")
     assert result.reason == reason
     assert result.hits == ()
     assert result.block == ""
@@ -110,7 +123,8 @@ def test_below_the_trigger_length_does_not_recall(store, embedder, text, reason)
 def test_empty_store_gives_an_empty_block(tmp_path, embedder):
     with Store.open(tmp_path / "empty.db") as st:
         result = recall(
-            st, "what did ryan say about the kitchen breaker", embed=embed_query(embedder)
+            st, "what did ryan say about the kitchen breaker",
+            embed=embed_query(embedder), session_id="s1",
         )
     assert result.hits == ()
     assert result.block == ""
@@ -120,7 +134,8 @@ def test_empty_store_gives_an_empty_block(tmp_path, embedder):
 
 def test_no_embedder_runs_the_lexical_legs_alone(store):
     """"Recall is garnish": no vector leg is a weaker recall, not a failure."""
-    result = recall(store, "what about the kitchen breaker tripping", embed=None)
+    result = recall(store, "what about the kitchen breaker tripping", embed=None,
+                    session_id="s1")
     assert "vec" not in result.legs
     assert result.hits
     assert all("fts" in hit.legs for hit in result.hits)
@@ -130,7 +145,8 @@ def test_an_embed_that_raises_degrades_to_the_lexical_legs(store):
     def boom(_text: str):
         raise RuntimeError("no model on this box")
 
-    result = recall(store, "what about the kitchen breaker tripping", embed=boom)
+    result = recall(store, "what about the kitchen breaker tripping", embed=boom,
+                    session_id="s1")
     assert "vec" not in result.legs
     assert result.hits
 
@@ -140,7 +156,8 @@ def test_an_embed_that_raises_degrades_to_the_lexical_legs(store):
 
 def test_a_row_both_legs_found_is_listed_once_and_marked(store, embedder):
     result = recall(
-        store, "the kitchen breaker keeps tripping over and over", embed=embed_query(embedder)
+        store, "the kitchen breaker keeps tripping over and over",
+        embed=embed_query(embedder), session_id="s1",
     )
     keys = [hit.key for hit in result.hits]
     assert len(keys) == len(set(keys)), "a row found by both legs must appear once"
@@ -151,7 +168,8 @@ def test_a_row_both_legs_found_is_listed_once_and_marked(store, embedder):
 
 def test_the_kitchen_turn_outranks_the_car_turn(store, embedder):
     result = recall(
-        store, "the kitchen breaker keeps tripping over and over", embed=embed_query(embedder)
+        store, "the kitchen breaker keeps tripping over and over",
+        embed=embed_query(embedder), session_id="s1",
     )
     texts = [hit.text for hit in result.hits]
     assert "kettle" in texts[0]
@@ -160,7 +178,8 @@ def test_the_kitchen_turn_outranks_the_car_turn(store, embedder):
 
 def test_hits_are_ordered_by_score_descending(store, embedder):
     result = recall(
-        store, "the kitchen breaker keeps tripping over and over", embed=embed_query(embedder)
+        store, "the kitchen breaker keeps tripping over and over",
+        embed=embed_query(embedder), session_id="s1",
     )
     scores = [hit.score for hit in result.hits]
     assert scores == sorted(scores, reverse=True)
@@ -168,7 +187,8 @@ def test_hits_are_ordered_by_score_descending(store, embedder):
 
 def test_vector_hits_outrank_lexical_only_hits(store, embedder):
     result = recall(
-        store, "the kitchen breaker keeps tripping over and over", embed=embed_query(embedder)
+        store, "the kitchen breaker keeps tripping over and over",
+        embed=embed_query(embedder), session_id="s1",
     )
     ranks = [i for i, hit in enumerate(result.hits) if "vec" in hit.legs]
     lexical = [i for i, hit in enumerate(result.hits) if hit.legs == ("fts",)]
@@ -177,7 +197,8 @@ def test_vector_hits_outrank_lexical_only_hits(store, embedder):
 
 def test_turn_hits_carry_the_speaker_and_the_turns_timestamp(store, embedder):
     result = recall(
-        store, "the kitchen breaker keeps tripping over and over", embed=embed_query(embedder)
+        store, "the kitchen breaker keeps tripping over and over",
+        embed=embed_query(embedder), session_id="s1",
     )
     turn_hits = [hit for hit in result.hits if hit.source_table == "turns"]
     assert turn_hits
@@ -190,7 +211,8 @@ def test_turn_hits_carry_the_speaker_and_the_turns_timestamp(store, embedder):
 def test_the_ledger_leg_reads_only_the_human_caused_sources(store, embedder):
     """The `model_gateway` fixture row is the better lexical match and is skipped."""
     result = recall(
-        store, "the kitchen breaker tripped and the kettle", embed=embed_query(embedder)
+        store, "the kitchen breaker tripped and the kettle",
+        embed=embed_query(embedder), session_id="s1",
     )
     ledger_hits = [hit for hit in result.hits if hit.source_table == "ledger"]
     assert ledger_hits, "the perception row is a hit"
@@ -198,12 +220,19 @@ def test_the_ledger_leg_reads_only_the_human_caused_sources(store, embedder):
 
 
 def test_session_scope_narrows_the_lexical_leg(store, embedder):
-    """Rules section 8, "Recall scope": this session only, when asked for."""
-    hit_all = recall(store, "the kitchen breaker keeps tripping over", embed=None)
+    """Rules section 8, "Recall scope": this session only.
+
+    TASK 185 STEP 1: the control used to be a call with NO session, which is
+    now refused outright. It is the fixture's own session instead -- a better
+    control anyway, because it proves the corpus is reachable through the
+    same code path the narrowing is measured on.
+    """
+    hit_mine = recall(store, "the kitchen breaker keeps tripping over", embed=None,
+                      session_id="s1")
     hit_other = recall(
         store, "the kitchen breaker keeps tripping over", embed=None, session_id="another"
     )
-    assert any(h.source_table == "turns" for h in hit_all.hits)
+    assert any(h.source_table == "turns" for h in hit_mine.hits)
     assert not any(h.source_table == "turns" for h in hit_other.hits)
 
 
@@ -249,11 +278,18 @@ def test_another_sessions_turn_never_reaches_the_block(store, embedder):
     )
     asked = "which way am I facing in the kitchen right now"
 
-    unscoped = recall(store, asked, embed=embed_query(embedder))
+    # TASK 185 STEP 1: the denominator. This used to be an UNSCOPED call,
+    # whose hit set WAS the defect; unscoped is now refused, so the control is
+    # the row's OWN session. It proves what the defect demonstration proved --
+    # the other session's line is reachable for this query -- without asking
+    # for the leak.
+    theirs = recall(store, asked, embed=embed_query(embedder),
+                    session_id="restart-probe")
     scoped = recall(store, asked, embed=embed_query(embedder), session_id="s1")
 
-    assert other in [h.source_id for h in unscoped.hits if h.source_table == "turns"], (
-        "corpus-wide, the other session's line is the best hit -- the defect"
+    assert other in [h.source_id for h in theirs.hits if h.source_table == "turns"], (
+        "in its own session the other line is a hit -- so the miss below is "
+        "the scope working and not a dead query"
     )
     assert other not in [h.source_id for h in scoped.hits if h.source_table == "turns"]
     assert "which way I am facing" not in scoped.block
@@ -298,7 +334,8 @@ def test_a_ledger_row_that_belongs_to_no_session_survives_the_scope(store, embed
 
 def test_block_format(store, embedder):
     result = recall(
-        store, "the kitchen breaker keeps tripping over and over", embed=embed_query(embedder)
+        store, "the kitchen breaker keeps tripping over and over",
+        embed=embed_query(embedder), session_id="s1",
     )
     lines = result.block.splitlines()
     assert lines[0] == BLOCK_HEADER
@@ -383,6 +420,7 @@ def test_the_deadline_returns_what_is_ready_and_marks_truncated(store, embedder)
         query_text="the kitchen breaker keeps tripping over and over",
         embed=embed_query(embedder),
         deadline_s=0.05,
+        session_id="s1",
     )
     assert result.truncated is True
     assert result.reason == "deadline"
@@ -394,7 +432,7 @@ def test_the_deadline_returns_what_is_ready_and_marks_truncated(store, embedder)
 def test_a_zero_deadline_recalls_nothing_and_never_raises(store, embedder):
     result = recall(
         store, "the kitchen breaker keeps tripping over", embed=embed_query(embedder),
-        deadline_s=0.0,
+        deadline_s=0.0, session_id="s1",
     )
     assert result.truncated is True
     assert result.hits == ()
@@ -408,6 +446,7 @@ def test_no_deadline_runs_every_leg(store, embedder):
         query_text="the kitchen breaker keeps tripping over and over",
         embed=embed_query(embedder),
         deadline_s=None,
+        session_id="s1",
     )
     assert result.truncated is False
     assert result.legs == ("vec", "turns_fts", "ledger_fts")
@@ -428,7 +467,8 @@ def test_a_leg_that_raises_does_not_raise_out_of_recall(store, embedder):
             return store.query(table, where=where, order=order, limit=limit)
 
     result = recall(
-        Broken(), "the kitchen breaker keeps tripping over", embed=embed_query(embedder)
+        Broken(), "the kitchen breaker keeps tripping over",
+        embed=embed_query(embedder), session_id="s1",
     )
     assert result.reason == "leg-error"
     assert result.hits, "the two legs that worked still answered"
@@ -436,7 +476,8 @@ def test_a_leg_that_raises_does_not_raise_out_of_recall(store, embedder):
 
 def test_embed_time_and_query_time_are_reported_separately(store, embedder):
     result = recall(
-        store, "the kitchen breaker keeps tripping over", embed=embed_query(embedder)
+        store, "the kitchen breaker keeps tripping over",
+        embed=embed_query(embedder), session_id="s1",
     )
     assert result.embed_ms > 0.0
     assert result.query_ms > 0.0
@@ -520,11 +561,152 @@ def test_a_bench_sessions_memory_row_is_not_recallable(store, embedder):
     assert not (bench_ids & {h.source_id for h in scoped.hits
                              if h.source_table == "ledger"})
 
-    # the positive control: without the scope the same query finds them, so the
-    # miss above is the rule working and not a dead query
-    unscoped = recall(store, query, embed=None, session_id=None)
-    assert bench_ids & {h.source_id for h in unscoped.hits
+    # the positive control: inside the bench session the same query finds
+    # them, so the miss above is the rule working and not a dead query.
+    # TASK 185 STEP 1: this used to be `session_id=None`, now refused -- a
+    # control that asks for the corpus is no longer available, and one scoped
+    # to the rows' own session is the stronger one regardless.
+    theirs = recall(store, query, embed=None, session_id="partE-baseline")
+    assert bench_ids & {h.source_id for h in theirs.hits
                         if h.source_table == "ledger"}
+
+
+# -- task 185 step 1: the exclusion fails CLOSED ------------------------------
+#
+# `recall.py` used to read `if session_id is not None: hits = _scope_to_session(
+# ...)`, so a caller that OMITTED the argument -- or passed None -- got a
+# corpus-wide pool. A privacy firewall an absent argument switches off is a
+# denylist. Measured at `cc7cb8e9`, the fixture below returned hits from BOTH
+# sessions on the None call; it now returns nothing, logs a WARNING and writes
+# one `recall.unscoped_refused` ledger row.
+# ---------------------------------------------------------------------------
+
+#: Synthesised. `reachy` is his conversation, `reachy-iv` is the inner life's
+#: hidden one -- the two session names the live store actually holds, with
+#: text that is this file's invention and not a row of his.
+TWO_SESSIONS = (
+    ("reachy", "the hallway charger cable needs moving before tuesday"),
+    ("reachy", "remind me the hallway charger is still on the table"),
+    ("reachy-iv", "I wonder whether the hallway charger bothers him at all"),
+    ("reachy-iv", "the hallway charger has been on that table for a week"),
+)
+TWO_SESSIONS_QUERY = "what was said about the hallway charger on the table"
+
+
+@pytest.fixture
+def two_sessions(tmp_path, embedder):
+    """A store holding `reachy` and `reachy-iv` rows, embeddings and all."""
+    with Store.open(tmp_path / "two.db") as st:
+        owner: dict[int, str] = {}
+        for seq, (session, text) in enumerate(TWO_SESSIONS):
+            turn_id = int(st.append(
+                "turns",
+                {"session_id": session, "turn_seq": seq, "role": "user",
+                 "text": text, "speaker": "ryan", "source": "voice"},
+                writer="test",
+            ))
+            owner[turn_id] = session
+            write_embeddings_for(
+                st, "turns", turn_id, text, embed=lambda t: embedder.encode([t])[0]
+            )
+        yield st, owner
+
+
+def _turn_sessions(result, owner):
+    return sorted({owner[h.source_id] for h in result.hits if h.source_table == "turns"})
+
+
+def test_each_session_recalls_only_its_own_rows(two_sessions, embedder):
+    """The denominator for the refusal test below: both halves are reachable."""
+    store, owner = two_sessions
+    mine = recall(store, TWO_SESSIONS_QUERY, embed=embed_query(embedder),
+                  session_id="reachy")
+    theirs = recall(store, TWO_SESSIONS_QUERY, embed=embed_query(embedder),
+                    session_id="reachy-iv")
+
+    assert mine.hits and theirs.hits, "neither half is an empty population"
+    assert _turn_sessions(mine, owner) == ["reachy"]
+    assert _turn_sessions(theirs, owner) == ["reachy-iv"]
+
+
+def test_a_call_with_no_session_is_refused_and_returns_nothing(two_sessions, embedder):
+    """TASK 185 STEP 1. The fail-closed half.
+
+    Before the fix this same call came back with three `turns` hits spanning
+    BOTH sessions -- the inner life's hidden conversation surfacing inside his.
+    It now runs no leg at all.
+    """
+    store, owner = two_sessions
+    refused = recall(store, TWO_SESSIONS_QUERY, embed=embed_query(embedder),
+                     session_id=None)
+
+    assert refused.hits == ()
+    assert _turn_sessions(refused, owner) == []
+    assert refused.block == ""
+    assert refused.legs == (), "no leg was issued, so there was nothing to leak"
+    assert refused.reason == UNSCOPED_REASON
+    assert refused.reason != "empty", (
+        "a refusal and an empty store must not read the same"
+    )
+
+
+def test_omitting_the_session_entirely_is_refused_too(two_sessions, embedder):
+    """ABSENT and None are the same fault and must not be two behaviours."""
+    store, owner = two_sessions
+    omitted = recall(store, TWO_SESSIONS_QUERY, embed=embed_query(embedder))
+    assert omitted.hits == ()
+    assert omitted.reason == UNSCOPED_REASON
+
+
+def test_the_refusal_writes_one_countable_ledger_row(two_sessions, embedder, caplog):
+    """The silence is the cost of returning nothing; this is what pays it.
+
+    A census must be able to ask "was recall ever called unscoped, and by
+    whom" without reading a log file.
+    """
+    store, _ = two_sessions
+    before = len(store.query("ledger", where={"source": RECALL_UNSCOPED_REFUSED_SOURCE}))
+    with caplog.at_level(logging.WARNING, logger="brain.context.recall"):
+        recall(store, TWO_SESSIONS_QUERY, embed=None, session_id=None)
+    rows = store.query("ledger", where={"source": RECALL_UNSCOPED_REFUSED_SOURCE})
+
+    assert len(rows) == before + 1, "exactly one row per refused call"
+    payload = json.loads(rows[-1]["json"]) if isinstance(rows[-1]["json"], str) \
+        else rows[-1]["json"]
+    assert payload[EVENT] == RECALL_UNSCOPED_REFUSED_EVENT
+    assert payload["reason"] == UNSCOPED_REASON
+    assert payload["caller"].startswith("tests.rules.test_recall:"), payload["caller"]
+    assert [r.levelname for r in caplog.records] == ["WARNING"]
+    assert "REFUSED" in caplog.records[0].getMessage()
+
+
+def test_the_refusal_row_is_the_declared_shape(two_sessions, embedder):
+    """The row_keys round-trip: the writer's real keys, not a second spelling.
+
+    An ENUMERATION of the whole key set, not a membership check -- a reader
+    that names a key this row does not carry is the fault `row_keys` exists
+    for, and a key the row carries but nothing declares is the other half.
+    """
+    store, _ = two_sessions
+    recall(store, TWO_SESSIONS_QUERY, embed=None, session_id=None)
+    row = store.query("ledger", where={"source": RECALL_UNSCOPED_REFUSED_SOURCE})[-1]
+    payload = json.loads(row["json"]) if isinstance(row["json"], str) else row["json"]
+    assert set(payload) == set(RECALL_UNSCOPED_REFUSED_WRITES)
+    assert bk.RECALL_UNSCOPED_REFUSED_EVENT == pk.RECALL_UNSCOPED_REFUSED_EVENT
+    assert bk.RECALL_UNSCOPED_REFUSED_SOURCE == pk.RECALL_UNSCOPED_REFUSED_SOURCE
+    assert bk.RECALL_UNSCOPED_REFUSED_WRITES == pk.RECALL_UNSCOPED_REFUSED_WRITES
+
+
+def test_the_refusal_source_is_one_the_ledger_check_allows(two_sessions):
+    """`mind` is NOT one of the 26 values `ledger.source` permits. The row is
+    written under the value `RunEngine._record_recall` already uses, so a
+    refusal and a recall are one index scan and not two."""
+    store, _ = two_sessions
+    # the proof is that the append below does not raise an IntegrityError
+    recall(store, TWO_SESSIONS_QUERY, embed=None, session_id=None)
+    assert store.query("ledger", where={"source": RECALL_UNSCOPED_REFUSED_SOURCE})
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK constraint failed: source"):
+        store.append("ledger", {"source": "mind", "json": {"event": "x"}}, writer="test")
 
 
 def test_a_hit_from_a_table_the_scope_cannot_vouch_for_is_dropped(store, embedder):

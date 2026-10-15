@@ -59,7 +59,7 @@ from mind import drives as drive_engine
 from mind import route as route_engine
 
 from ..gateway import AmbientHeld, JsonRequest
-from ..row_keys import ROOM_CAMERA_OK, ROOM_UNKNOWNS
+from ..row_keys import HIS_TURN_SOURCES, ROOM_CAMERA_OK, ROOM_UNKNOWNS
 
 log = logging.getLogger("brain.mind_loop.residents")
 
@@ -184,7 +184,17 @@ def mine_utterances(store: Any, now: float, *, limit: int = MINE_LIMIT) -> dict[
             new = []
             for row in rows:
                 fresh_cursor = as_int(row.get("id"), fresh_cursor)
-                if row.get("source") not in ("voice", "web"):
+                # `docs/rules/mind-inner-voice.md:75`: "tail ... `turns` (role
+                # user, VIA VOICE/WEB) above an id cursor". TASK 185 STEP 2:
+                # this was a literal `("voice", "web")` -- a THIRD spelling of
+                # the pair, beside `row_keys.HIS_TURN_SOURCES` and
+                # `tools/quiet_gate.py:RYAN_SOURCES`, and
+                # `test_inner_life.py:237` asserts only the other two equal, so
+                # a drift here was invisible. `overheard` is another human and
+                # is NOT mined: the design carries it on its own channel
+                # (`mind-inner-voice.md:148`, `:424`, from `overheard.jsonl`),
+                # not through the utterance tail.
+                if row.get("source") not in HIS_TURN_SOURCES:
                     continue
                 text = _minable(row.get("text") or "")
                 if text is None:

@@ -49,6 +49,9 @@ from collections.abc import Mapping
 from typing import Any, NamedTuple
 
 __all__ = [
+    "RECALL_UNSCOPED_REFUSED_EVENT",
+    "RECALL_UNSCOPED_REFUSED_SOURCE",
+    "RECALL_UNSCOPED_REFUSED_WRITES",
     "ONSET_BUSY",
     "ONSET_DEADLINE_WALL",
     "ONSET_FILENAME",
@@ -2183,6 +2186,43 @@ BODY_EVENTS: frozenset[str] = frozenset({
     CAMERA_HEAL_DECIDED_EVENT, CAMERA_HEAL_OUTCOME_EVENT,
     BODY_GAZE_DROP_EVENT,
 })
+
+# =====================================================================
+# TASK 185 STEP 1: the `recall.unscoped_refused` row
+# =====================================================================
+#
+# `brain/context/recall.py:recall` used to treat `session_id=None` as "search
+# the whole store", so a caller that merely FORGOT the argument got a
+# corpus-wide pool and the inner life's hidden `reachy-iv` session could
+# surface inside his conversation. A privacy firewall an absent argument
+# switches off is a denylist. The call is now refused and returns nothing --
+# and because the refusal is SILENT by construction (an empty block renders
+# as no block at all), this row is the only thing that can be counted.
+#
+# One row per refused call, under the SAME `ledger.source` and the same
+# `$.event` key as the `recall` row `RunEngine._record_recall` already writes,
+# so "recall on this turn" and "recall refused on this turn" are one index
+# scan of `ledger_source_event_id` and not two.
+#
+# NOT in `LINTED_EVENTS`: that set is perception's.
+
+#: `ledger.source`. `gateway` is what `_record_recall` writes recall's own
+#: cost row under (`brain/turn/engine.py:_record_recall`), and `mind` is not
+#: one of the 26 values the `ledger.source` CHECK allows (`store/schema.sql`).
+RECALL_UNSCOPED_REFUSED_SOURCE = "gateway"
+
+#: The `$.event` name. Keyed on `EVENT` above, like every other ledger event
+#: here -- a census that groups by `$.job` will not see this row, and is not
+#: meant to.
+RECALL_UNSCOPED_REFUSED_EVENT = "recall.unscoped_refused"
+
+#: Every key the refusal row carries, so a reader names one of these or it
+#: names nothing. Asserted equal to the real row in
+#: `tests/rules/test_recall.py::test_the_refusal_row_is_the_declared_shape`.
+RECALL_UNSCOPED_REFUSED_WRITES: frozenset[str] = frozenset({
+    EVENT, "reason", "caller",
+})
+
 
 # =====================================================================
 # TASK 73 D.1: the `tool_loop` row, named once for its READER
