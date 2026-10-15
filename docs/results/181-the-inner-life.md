@@ -321,3 +321,85 @@ nothing to say writes a row with `effects: {}` — so the first read is **`n`
 by key shape**, not a count: how many rows carry a `run_id`, how many carry
 a non-empty `effects`, how many carry `capped` or `admission`. A count of
 pass rows is not a count of passes that thought anything.
+
+## 10. PUBLISHED 2026-10-15T05:59:50Z — SIX PASSES, THEN CAPPED BY ITS OWN REFUSALS
+
+§9 said the publish was blocked on a line only Ryan could place. **It was,
+until he changed the terms rather than typing it.** He asked how to let gx10-1
+manage `brain.env`, was given three options with the trade-offs, and took the
+narrowest: an `Edit(…)` permission rule for that one path. gx10-1 then
+appended the line itself — backup at mode 600, the file never read, no value
+printed, 67 → 68 names with the 8 secret-looking names untouched, diff 0
+removed / 4 added. **So RYAN-DECISIONS 73 was superseded, not fulfilled**, and
+the record says the line was placed under his grant and not by his hand.
+
+    restart 2026-10-15T05:59:50Z   child 431685   NRestarts 0   /health 200
+    job registry 21 (was 20), `mind_inner_life` present
+    job row: every 60s, wall_cap_s 150
+    span carried, named off the diff: 236f2613..0bbee571, 8 code paths,
+      3 under mind/ -- 183's owner with mood.py and residents.py importing it
+
+### 10.1 The first passes
+
+| id | ts | trigger | effects | ms | tool calls |
+|---|---|---|---|---|---|
+| 1729457 | 06:01:04 | `conversation_ended` | NOTE 1, FEEL 1, WONDER 1 | 13,304 | 0 |
+| 1729548 | 06:01:55 | `conversation_ended` | — | 3,661 | 0 |
+| 1729689 | 06:03:12 | `conversation_ended` | NOTE 1, REFLECT 1, FEEL 1, WONDER 1 | 20,872 | 1 |
+| 1729886 | 06:04:18 | `conversation_ended` | NOTE 1, REFLECT 1, FEEL 1, WONDER 1 | 26,260 | 1 |
+| 1729944 | 06:05:03 | `conversation_ended` | NOTE 1, REFLECT 1, FEEL 1, WONDER 1 | 11,320 | 0 |
+| 1730050 | 06:06:01 | `conversation_ended` | NOTE 1, REFLECT 1, dropped 1 | 9,797 | 0 |
+
+Summed: **NOTE 5, FEEL 4, WONDER 4, REFLECT 4, dropped 1 — and no IDEA, ever.**
+Latency median 13.3 s, total 85.2 s across six passes. `tool_loop` on all six:
+`tools_offered` **9**, `refused_read_only` **0 and PRESENT**, `calls`
+0/0/1/1/0/0. The trigger that fired every time is `conversation_ended` — the
+one §5's defect 1 nearly broke by reading `scene["ended"]` against a key that
+lives at `conversation.ended`. It fired 61 s after the restart.
+
+### 10.2 THE DEFECT: the pass cap counts the rows it writes when refusing
+
+From 06:06:52Z the faculty refused **50 consecutive ticks**, one a minute, every
+row `capped='passes'`, with `used` climbing **6, 7, 8 … 55**.
+
+    inner_life.py:119  PASSES_PER_HOUR = 6         :120  PASS_WINDOW_S = 3600.0
+    inner_life.py:654  if used >= PASSES_PER_HOUR:
+    inner_life.py:655      self._row(trigger, now=now, capped="passes", used=used)
+    inner_life.py:450  return len(_rows_since(store, now - PASS_WINDOW_S))
+    inner_life.py:419-423  SELECT json FROM ledger WHERE source=? AND $.event=?
+                           -- no predicate on `run_id` or `capped`
+
+**A refused tick writes a row at `:655`, and `:450` counts it as a pass.** Once
+`used` reaches 6 it can only grow: sixty ticks an hour, each adding one counted
+row, so the window never falls back under the cap while the trigger stays true.
+**The faculty does not recover.** The monotonic climb of exactly one per tick is
+what distinguishes "counting rows" from "counting passes" — six real passes
+cannot produce `used=55`.
+
+**§6 is the sentence this hides behind.** "Both **by query over its own rows**"
+is true, and *its own rows* turned out to include the ones it writes to say no.
+A budget whose denominator is its own refusals is not a budget.
+
+**Two things that are NOT the defect**, so the fix does not touch them. The
+fail-closed direction at `:444-447` — an unreadable ledger returns the cap — is
+right and stays. And the two gaps in the tick series (06:31, and 06:41–06:42)
+are the faculty correctly yielding to his voice turns, so the scheduler side
+works; the whole fault is one missing predicate in one query.
+
+**It is the fourth instrument-counting-itself fault this project has paid for
+in two days**, beside a `/proc` census whose pattern matched its own shell, a
+`MIRRORED` list parametrised from the module under test, and
+`preoccupation.py:447` evaluated 1,156 times refusing 0. The family is worth
+the name: **an instrument whose reading is changed by the act of reading it.**
+
+### 10.3 The cost on his turns is ABSENT, not zero
+
+Only two of his voice turns exist since the restart — `turns` 8980 at 06:30:34Z
+and 8984 at 06:41:35Z — and **neither overlaps any of the six pass windows**,
+all of which closed by 06:06:01Z. 106's describe-collision read needs a
+collision and there was none. **The cap is why:** the faculty stopped thinking
+24 minutes before he next spoke. So the term is unmeasured, and a "no measured
+cost" reading here would be the precondition-never-recurred shape, not a
+finding.
+
+The re-read of a first hour belongs to brief 186's publish, with the cap fixed.
