@@ -542,3 +542,73 @@ Three queue items, one precondition, and it is not one this session can
 manufacture. The first `tick_summary` after the restart will carry re-mints over
 freshly adopted rows; `prior_sighted=0` is that arm and is the one to read
 first, not noise to discount.
+
+## THE LANDING RATE, READ AGAIN 2026-10-15 — AND IT IS INDISTINGUISHABLE FROM PRE-FIX
+
+The 2026-10-10 read could not carry the question because its two regimes were
+16 minutes and 74 minutes long. This one has **14.5 hours and 213,410
+detections** on one perception process (`tick_started
+2026-10-14T16:56:18.067Z`), with Ryan in frame for all of it.
+
+| window | detections | `object.enter` | per 1,000 |
+|---|---|---|---|
+| 16:56:18Z → 20:59:34Z | 61,392 | 1,221 | **19.89** |
+| 20:59:34Z → 07:26:12Z | 152,018 | 2,414 | **15.88** |
+| whole process | 213,410 | 3,635 | **17.03** |
+
+**Against section M's priors, the same quantity measured the same way:**
+
+    R3a head still        1.63        R2 head follows him   12.34
+    R4 2026-10-06        15.85        R1 explore today      18.77
+    today                15.88 .. 19.89
+
+**Today falls between R4 and R1 — the two long mixed-presence windows — and is
+not distinguishable from either.** R2's 12.34 is a short specific regime, and
+R3a's 1.63 floor has **no comparable window here at all**, for the reason in
+the next paragraph. So the read still does not establish the fix; but unlike
+2026-10-10 the reason is no longer a weakness in the measurement. **The
+quantity has not moved.**
+
+### The counter is sound, and I checked it rather than assuming it
+
+`counters.admitted` increments once per emitted `object.enter` event
+(`objects.py:1322-1328`), which is exactly what section M counted. Over
+20:59:34Z → 07:26:12Z the counter's delta is **2,414** and the `object.enter`
+rows in the ledger over the same window number **2,414** — exact agreement, so
+the figures above are comparable to the priors and not to a different stage.
+
+### A LABEL I GOT WRONG, CAUGHT BEFORE PUBLISHING
+
+I first called 16:56Z → 21:00Z the **empty-room** regime, to compare it against
+the 1.63 floor — by inference from "he arrives about 21:00Z" and nothing else.
+It is not empty. Queried:
+
+    person.enter, 16:56:18Z → 21:00:00Z : 18 rows
+      by hour: 16 -> 1, 17 -> 2, 18 -> 4, 19 -> 5, 20 -> 6
+    his voice/web turns in the window   : 8, 19:22:56Z .. 19:37:30Z
+    body.pose rows 18,368, moving=1 on 9,183
+
+**Somebody was present in every hour and the head was tracking throughout, so
+this process has no empty-room regime and the 1.63 floor cannot be tested
+against it.** That is the same unmeasured premise that produced six hours of
+"nobody in frame" reports on 2026-10-14, caught this time by running the query
+before writing the sentence rather than after being contradicted.
+
+### `re_mints` is NOT comparable to `admitted`, and the ratio is why
+
+    re_mints 13,665 over the process -> 64.03 per 1,000 detections
+    admitted  3,635                  -> 17.03 per 1,000 detections
+
+`re_mints` exceeds `admitted` by 3.8x, which is impossible if both counted
+mints. They count at different stages: `re_mints` increments in the MODEL on
+every mint for an already-held label (`objects.py:552-557`, `if prior:`), while
+`admitted` increments in the PUBLISHER, per emitted row, downstream of a
+cadence gate that discarded **575,766** ticks (`skipped_cadence`) against
+48,491 runs. **A rate built from the two together would be two denominators
+wearing one name**, so only `admitted/detections` is compared with the priors
+above, and `re_mints` is reported as its own quantity.
+
+That quantity is the one step 4's ruling asked for, and it is substantial:
+**13,665 re-mints in 14.5 hours**, with `re_mints_rehydrated` 17 and
+`rehydrated` 1,000. The fault the counter was built to measure is firing
+constantly, which is consistent with a landing rate that has not moved.
