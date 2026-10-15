@@ -3189,3 +3189,14 @@ BRIEFING_PER_SOURCE_KEYS: tuple[str, ...] = (
     BRIEFING_SOURCE_STATUS, BRIEFING_SOURCE_ITEMS, BRIEFING_SOURCE_WAITED_S,
     BRIEFING_SOURCE_RETRIED, BRIEFING_SOURCE_ELAPSED_S,
 )
+
+
+#: TASK 178: the count of this faculty's arms that EXPIRED UNSPOKEN, on the
+#: reflective pass row (`mind/loom.py`, loom and reverie) and in the nightly
+#: digest. Before the shelf life existed it was structurally absent: an arm
+#: carried no `expires_at`, `live_arms` sat at the cap for 30 days, and a
+#: faculty thinking four thoughts a month was indistinguishable from one
+#: thinking none. Declared in BOTH modules in the landing commit, so the
+#: two-modules-agree test is what notices if one half ever drifts.
+REFLECTIVE_EXPIRED = "expired"
+REFLECTIVE_EXPIRED_ARMS = "expired_arms"

@@ -362,6 +362,36 @@ def live_arms(store: StoreLike, prefix: str, now: float) -> list[tuple[str, dict
     return out
 
 
+def expired_arms(store: StoreLike, prefix: str, now: float) -> list[tuple[str, dict[str, Any]]]:
+    """`live_arms`' mirror: the arms this faculty LOST to its shelf life.
+
+    Task 178. `live_arms` drops an expired arm silently, which is right for a
+    cap and wrong for a record: once loom and reverie pass an `expires_in_s`,
+    the cap turns over by thoughts QUIETLY EXPIRING UNSPOKEN, and a faculty
+    whose every arm ages out looks identical from the ledger to one that is
+    working. So the same predicate is written once more with the sign flipped
+    and the count goes on the pass row.
+
+    NOT the same set as "not live": an archived, abandoned or resolved arm is
+    excluded here too, because those were DISPOSED OF and this counts the ones
+    nothing ever did anything with. An arm with no `expires_at` is likewise not
+    expired -- that is preoccupation's and any future faculty's business, and
+    before 178 it was loom's and reverie's whole population.
+    """
+    out = []
+    for key, row in read_curiosities(store):
+        body = key[len(CURIOSITY_PREFIX):]
+        if not body.startswith(prefix):
+            continue
+        if row.get("status") in ("archived", "abandoned", "resolved"):
+            continue
+        expires = epoch(row.get("expires_at"))
+        if expires is None or now < expires:
+            continue
+        out.append((key, row))
+    return out
+
+
 def arm_curiosity(
     store: StoreLike,
     *,

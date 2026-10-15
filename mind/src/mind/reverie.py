@@ -36,6 +36,20 @@ WRITER = "mind.reverie"
 REFRACTORY_S = 1500.0
 OFFSET_S = 300.0
 ARM_CAP = 3
+
+#: **TWO DAYS, AND SHORTER THAN LOOM'S FIVE ON PURPOSE** (task 178). Reverie is
+#: the drifting half -- "what it reminds you of, what it might become, what you
+#: would want to notice next time", this module's own SYSTEM text -- so its arm
+#: is a WISH, and a wish nobody acted on in two days has been answered by
+#: silence. Loom's is a realisation about a pattern in the lived record and
+#: keeps for the 5 days that record spans. 172,800 s is also preoccupation's
+#: `ARM_TTL_S`, and that is the precedent being followed rather than a
+#: coincidence: preoccupation's arms are wishes too.
+#:
+#: Measured before the fix (gx10-1, 2026-10-14): 3 of 3 arms held since
+#: 2026-10-02, three thoughts per thirty days. Turnover at the cap now: 3 arms
+#: per 2 days, about 45 per 30 days.
+ARM_TTL_S = 172800.0
 OPPORTUNITY_REFRACTORY_S = 10800.0
 #: Code default False for `iv_reverie_enabled` (2026-06-30); arch.md s3.9's
 #: "have since earned arm-and-fire voice paths" is the live value the port
@@ -64,6 +78,7 @@ REVERIE = Spec(
     offset_s=OFFSET_S,
     arm_cap=ARM_CAP,
     opportunity_refractory_s=OPPORTUNITY_REFRACTORY_S,
+    arm_ttl_s=ARM_TTL_S,
     system=SYSTEM,
     writer=WRITER,
     enabled_default=ENABLED_DEFAULT,

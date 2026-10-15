@@ -72,6 +72,23 @@ ENABLED_DEFAULT = True
 #: `_reflective_substrate` shares that reader.
 MOMENTS_S = 3 * 86400.0
 LIVED_S = 5 * 86400.0
+#: **THE SHELF LIFE OF A LOOM ARM, AND WITHOUT IT THE CAP NEVER TURNS OVER**
+#: (task 178). In RRRobot an arm was consumed when its realisation was VOICED
+#: (the writeback drain), so four arms were four at a time and not four ever;
+#: here speech is gated, nothing voices one, and `arm_curiosity`'s
+#: `expires_in_s` defaulted to None, so `DURABLE_ABANDON_S` (30 days untouched)
+#: was the only release. Measured on gx10-1 2026-10-14: 4 of 4 arms held since
+#: 2026-10-02 and every pass since returned `nothing to work on` -- four
+#: thoughts per thirty days by construction.
+#:
+#: FIVE DAYS, which is `LIVED_S`, and the equality is the reason and not a
+#: coincidence: an arm rests on beats drawn from that window, so when it
+#: expires the lived record it was derived from has itself turned over
+#: completely. A loom realisation is about a PATTERN in that record, which is
+#: why it outlives a wish -- preoccupation's `ARM_TTL_S` is 2 days and
+#: reverie's is the same 2 for the same reason. Turnover at the cap: 4 arms per
+#: 5 days, about 24 thoughts per 30 days against the 4 measured above.
+ARM_TTL_S = LIVED_S
 SUBSTRATE_MIN = 3
 SUBSTRATE_MAX = 16
 #: `inner_voice.py:472-473`: the LAN Qwen "thinking-off 35B", which 6.4 maps
@@ -114,6 +131,11 @@ class Spec:
     offset_s: float
     arm_cap: int
     opportunity_refractory_s: float
+    #: Seconds an arm stays live if nothing voices it. REQUIRED, with no
+    #: default: a default here would be a shelf life nobody chose, and the
+    #: whole of task 178 is that the absent one read as "forever". Two
+    #: construction sites, LOOM and REVERIE, both checked in this commit.
+    arm_ttl_s: float
     system: str
     writer: str
     enabled_default: bool = True
@@ -131,6 +153,7 @@ LOOM = Spec(
     offset_s=OFFSET_S,
     arm_cap=ARM_CAP,
     opportunity_refractory_s=OPPORTUNITY_REFRACTORY_S,
+    arm_ttl_s=ARM_TTL_S,
     system=SYSTEM,
     writer=WRITER,
     enabled_default=ENABLED_DEFAULT,
@@ -147,6 +170,10 @@ class Pass:
     user: str
     schema: dict[str, Any] = field(default_factory=lambda: dict(SCHEMA))
     beats: tuple[residents.Beat, ...] = ()
+    #: How many of this faculty's arms had expired unspoken when the cap was
+    #: checked -- carried from `prepare` to the row so the pass that was LET
+    #: THROUGH by an expiry says so (task 178 step 2).
+    expired: int = 0
     max_tokens: int = MAX_TOKENS
     timeout_s: float = TIMEOUT_S
     tier: str = TIER
@@ -166,6 +193,10 @@ def prepare(store: StoreLike, now: float, spec: Spec = LOOM) -> Pass | None:
     """
     if len(residents.live_arms(store, spec.prefix, now)) >= spec.arm_cap:
         return None
+    #: Counted HERE, at the cap check, and not in `apply`: this is the instant
+    #: the expiry mattered, and a count taken later would be taken after the
+    #: new arm was written.
+    expired = len(residents.expired_arms(store, spec.prefix, now))
     beats = residents.substrate(store, now, moments_s=MOMENTS_S, lived_s=LIVED_S)
     if len(beats) < SUBSTRATE_MIN:
         return None
@@ -175,6 +206,7 @@ def prepare(store: StoreLike, now: float, spec: Spec = LOOM) -> Pass | None:
         system=spec.system,
         user=render(beats),
         beats=beats,
+        expired=expired,
         max_tokens=spec.max_tokens,
         timeout_s=spec.timeout_s,
         tier=spec.tier,
@@ -187,17 +219,21 @@ def apply(
 ) -> dict[str, Any]:
     """The grounding gate, then the arm (`inner_voice.py:616-667`, `:655`)."""
     spec = pass_.spec
+    #: ON EVERY OUTCOME, not only the armed one: a pass that was let through by
+    #: an expiry and then found nothing is exactly the row an audit of "how
+    #: many thoughts expired unspoken" must not lose (task 178 step 2).
+    expired = {"expired": pass_.expired}
     if not isinstance(reply, Mapping):
-        return _record(store, now, spec, {"armed": None, "why": "no answer"})
+        return _record(store, now, spec, {"armed": None, "why": "no answer", **expired})
     realization = truncate(reply.get("realization"), 400).strip()
     if not realization:
-        return _record(store, now, spec, {"armed": None, "why": "nothing connected"})
+        return _record(store, now, spec, {"armed": None, "why": "nothing connected", **expired})
     watch = [str(t).strip() for t in (reply.get("watch_terms") or []) if str(t).strip()][:4]
     beats, why = residents.grounded(
         store, [str(b) for b in (reply.get("beat_ids") or [])], watch
     )
     if not beats:
-        return _record(store, now, spec, {"armed": None, "why": why})
+        return _record(store, now, spec, {"armed": None, "why": why, **expired})
     arm_id = f"{spec.prefix}{int(now * 1000):x}"
     key = residents.arm_curiosity(
         store,
@@ -207,6 +243,7 @@ def apply(
         question=realization,
         watch_terms=watch,
         refractory_s=spec.opportunity_refractory_s,
+        expires_in_s=spec.arm_ttl_s,
         beat_ids=[b.id for b in beats],
     )
     return _record(
@@ -220,6 +257,7 @@ def apply(
             "watch_terms": watch,
             "beat_ids": [b.id for b in beats],
             "why": "",
+            **expired,
         },
     )
 
@@ -315,12 +353,19 @@ NIGHTLY_STATE = "mind.loom"
 
 def nightly_for(store: StoreLike, day: date, spec: Spec) -> dict[str, Any]:
     """Retire the arms of a faculty that are no longer live, and count."""
-    live = residents.live_arms(store, spec.prefix, _end_of(day))
+    end = _end_of(day)
+    live = residents.live_arms(store, spec.prefix, end)
     row = {
         "date": day.isoformat(),
         "faculty": spec.name,
         "live_arms": len(live),
+        #: BESIDE `live_arms`, never instead of it (task 178 step 4). Before
+        #: the shelf life existed this was 0 for ever and `live_arms` sat at
+        #: the cap; the digest could not tell a faculty thinking four thoughts
+        #: a month from one thinking none, because both read `live_arms: 4`.
+        "expired_arms": len(residents.expired_arms(store, spec.prefix, end)),
         "cap": spec.arm_cap,
+        "arm_ttl_s": spec.arm_ttl_s,
     }
     state = read_state(store, f"mind.{spec.name}") or {}
     state["last_nightly"] = row
