@@ -3333,7 +3333,14 @@ other worker's box; a brief names the box it is for.
   never its own bookkeeping, and the test is sixty refused ticks leaving the
   count where it was; and a TRIGGER FIRES ON A TRANSITION, not on a standing
   flag: all six passes fired on one conversation's `ended` inside five minutes.
-- `tools/job_grid.py` IS BLIND TO A FIRE ALREADY IN FLIGHT until brief 187 lands:
+- `tools/job_grid.py` WAS BLIND TO A FIRE ALREADY IN FLIGHT (FIXED 2026-10-15 by 187,
+  533e2a90: prev_fire, the last fire at or before now, so the in-flight span is
+  yielded too; the blind interval was 189 minutes, [08:46:00Z, 11:55:00Z), because
+  `after = now - 1 minute` bought exactly the first minute, a cliff no sampling
+  finds; and across those 189 minutes the grid REFUSED 34 times for the briefing's
+  and the boundary's own fires while naming the running nightly ZERO times, so the
+  refusals misled about which job was watched; only a question about an INTERVAL,
+  190 readings and not three, could see it):
   `next_fire` is the first fire strictly after `now` (`:431-432`) and each span's
   end is computed from that next fire only (`:487-491`), so five minutes into the
   nightly's 08:45Z to 11:55Z span it prints CLEAR (driven by gx10-1, 2026-10-15:
@@ -3344,6 +3351,16 @@ other worker's box; a brief names the box it is for.
   nightly is a known-false reading. The restart that follows a receipt is a
   brain restart and the nightly runs INSIDE the brain, so a restart in that
   window kills the pass mid-flight whatever the engine is doing.
+- A TOOL'S QUESTION AND THE QUESTION IT IS READ FOR ARE TWO CLAIMS, AND THE GAP
+  BETWEEN THEM IS WHERE A BLIND INTERVAL LIVES: job_grid answered 'is a fire
+  coming' and was read as 'is it safe to stop the engine'; both sentences were
+  true and the defect was the distance between them (187, gx10-2, 2026-10-15). A
+  tool's docstring states the question it is READ FOR, and its tests ask what
+  inputs separate the two. And `pytest --collect-only -q` READS ZERO IN THIS
+  TREE because addopts already carries `-q` and a second makes it `-qq`: gx10-2's
+  before and after counts both printed 0 and reconciled to a tidy +0, the second
+  box in two days blinded by its own flag doubling; a collection count is taken
+  without `-q` and shown non-zero before it is compared.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
