@@ -3289,6 +3289,22 @@ other worker's box; a brief names the box it is for.
   confidently false, which is worse. Every publish step line states the span
   `<previous restart's tree>..<this one>` with its code-path count and names
   what went live from `git diff --name-only` over it, never from a sentence.
+- THE RECEIPT ANNOUNCEMENT IS PER RUN, NOT PER TASK, AND A CODE PUSH ASKS FIRST:
+  on 2026-10-15 gx10-2 announced gates183 (hold to 03:19Z), it closed green, and
+  the second run gates183b was launched telling only the planning session, so
+  gx10-1's 185 code landed inside its window at 03:40Z and the union was void; a
+  third receipt (gates183c) landed it at 83ed156c. The tree and the due time are
+  what the other box holds against and both change per run, so each run is
+  announced to the other box directly with its tree and due time; and the other
+  half, gx10-1's: before a code push a box asks the other whether a receipt is
+  running there, because either half alone leaves the gap open in one direction.
+  The cost landed on the cheap side (gx10-2's box, not the robot's engine) by
+  the same asymmetry that ordered 181 and 182, which is why the protocol carries
+  it and not the judgement. And A NET IS THE SHAPE THAT HIDES TWO ERRORS: the
+  union read 8,748 against 8,750 and the obvious story (182's twelve mirror keys
+  leaving perception's row_keys) was right about the mechanism and wrong by a
+  factor of six, measured by collection as -12 test_row_keys, +6 test_recall,
+  +4 test_mind_loop; a count difference is reconciled per file, never explained.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
