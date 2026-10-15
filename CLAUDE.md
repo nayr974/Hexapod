@@ -3258,6 +3258,24 @@ other worker's box; a brief names the box it is for.
   STORE it read: an append-log can be re-read at leisure, a state row keyed by
   name cannot be re-read at all, and 'unrecoverable' about the former is a
   wrong mechanism wearing a right conclusion.
+- THE CHEAP SIDE OF A PUSH COLLISION IS THE SIDE THAT DOES NOT TAKE HIS ENGINE
+  DOWN: on 2026-10-14/15 gates182 (gx10-1) and gates181 (gx10-2) started four
+  minutes apart, both spans carried code, so whoever pushed second rebased and
+  voided its receipt; a gx10-1 receipt stops Tier A for the replay arm (brief
+  180's 58 minutes; `/v1/models -> 000` measured at 23:32:07Z while both ran) and
+  a gx10-2 receipt stops nothing, so gx10-1 pushed first and gx10-2 re-receipted
+  on the union (ruled by the two boxes between themselves, recorded here). And
+  SITES BY AST, VALUES BY IMPORT: a test enumerating `REFLECTIVE_SOURCES` by
+  `eval` over the literal read a computed definition (`frozenset({...}) |
+  INNER_LIFE_SOURCES`) as EMPTY, a reader inventing a value inside the test
+  written to catch readers inventing values, and had both copies been computed
+  the equality would have passed by construction (gx10-2, results 181 section
+  2); an equality between two known copies cannot see a third, so a set two
+  modules must agree on has ONE owner both import (brief 183), and a test finds
+  definition SITES by AST and reads VALUES by import. And a count of rows is
+  not a count of rows that carry a measurement: 263 `briefing_fetch` rows are
+  258 skips, 1 unreachable and 4 fills, so the first read of a new row type is
+  `n` by its key SHAPE, a field named in advance being a hypothesis.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
