@@ -615,6 +615,17 @@ classified nothing; the denominator was on the screen. Two naming conventions
 coexist in one `source`, so **one key's census is not a census** — group by each
 candidate key and put the other beside it as the control.
 
+**AND "263 ROWS EXIST" INVITES THE WRONG INFERENCE, SO HERE IS THE
+DECOMPOSITION.** By `tuple(sorted(keys))`, the 263 are **258 skip rows**
+(`['job','reason','status']`, 2026-09-06T16:17Z to 2026-10-14T07:17Z), **one
+`unreachable`** (`['detail','job','reason','status']`, 10:17Z) and **four
+fills** carrying the aggregates. 259 skips and four fills — which is §12's own
+figure, reached from a different table and tying out exactly. So every
+*successful* fetch has always left its aggregates; there have only ever been
+four. Census by key SHAPE rather than by a field named in advance: grouping on
+"does it have `ok`" would have given two buckets and hidden that the 10:17Z row
+carries a `detail` key the other 258 do not.
+
 **WHAT STANDS, AND IT IS NARROWER THAN WHAT WAS PUBLISHED.** `$.sources` on
 those rows is a COUNT (18), not an array: **0 of 263 carry a per-source list**.
 So the aggregates are durable and re-readable, while *which host failed with
@@ -634,7 +645,7 @@ append-log (`ledger`, `runs`) can be re-read at leisure; a table keyed by name
 (`state`) cannot be re-read at all. The first version of this section got the
 conclusion right about a dig for the attribution and gave a false mechanism for
 it — and the mechanism is the half another reader builds on. Task 182 adds the
-per-source list to the row.
+per-source list to the row — landed on the robot at 2026-10-15T00:37:09Z, and the 01:17Z fill is the first row in the record that carries one (results 182, its section 6).
 
 ### 12.8 The 22:17Z fire reproduces it, and 86 was predicted before either fill
 
