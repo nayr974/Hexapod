@@ -576,3 +576,79 @@ the budget query's window and predicate ahead of its limit.
   did not measure on two demonstrably different trees (my own, section 6's
   second clause). All three are repairs at the layer that makes the mistake
   unreachable, which is why they are not CLAUDE.md lines.
+
+## 9. The receipt, and what landed
+
+`gates189`, a transient `--user` unit with an absolute path and
+`WorkingDirectory=/home/ryan/repos/Hexapod`, taken on a clean tree
+(`dirty-lines-before 0`, `dirty-lines-after 0`):
+
+```
+RECEIPT start 2026-10-15T20:06:46Z
+HEAD  e771ff120b1e9611e8687115f5a1bc5b60d54cbe
+TREE  7ed25f1ce28451ddcf94032cfb3dc7ee4b80b4d0
+RECEIPT end   2026-10-15T21:06:45Z
+sum-of-exits 0 over 5 gates: lint 0 test 0 test-overlay 0 test-orders 0 test-clock 0
+```
+
+Read from the receipt log's own anchored lines, never from `systemctl show`
+on a `--collect` unit, which returns defaults once the unit is reaped.
+
+Four readings inside it that are worth more than the verdict:
+
+* **The grid's first appearance in an artefact on this box**, and it PRINTS:
+  `grid: verdict CLEAR (declared outage: none)`, with the next model fire
+  (`briefing_fetch`, 22:17:00Z, in flight to 22:25:00Z) **outside** the
+  20:06:46Z -> 21:31:46Z window. Under decision 77 a non-clear verdict would
+  have named its casualties and the receipt would have run anyway.
+* **`MIDGATE PASS test: own-cgroup=2 on attempt 2 of 20 after 3s`.** The
+  census saw this receipt's own pytest (`uv run pytest` at argv[0..2], and the
+  inner `.venv/bin/python .venv/bin/pytest`), so the ten bracketing zeros are
+  readings and not arithmetic over an empty candidate set -- the
+  structurally-zero denominator named in CLAUDE.md, shown non-zero in the real
+  window rather than only under test.
+* **The NVRM window has a non-zero denominator**: `nvrm-in-window 0` beside
+  `kernel-lines 2` in-window and `1620 since boot by the SAME --since
+  mechanism`. A zero from a bound that works.
+* **The module-skip census**: 34 tests uncollected by `make test`
+  (`test_perception_sev.py`, cv2), all 34 run by the fifth gate `test-overlay`
+  and counted there. 8803 passed, 24 skipped, 2 deselected, 1 xfailed.
+
+**On origin** after `tools/push_gate.sh --push-docs-union
+7ed25f1ce28451ddcf94032cfb3dc7ee4b80b4d0`:
+
+| pre-rebase | landed | commit |
+|---|---|---|
+| `eaa3d95f` | **`d5a40877`** | steps 0-2 |
+| `e771ff12` | **`9b45d0d0`** | step 0c |
+
+Both confirmed by `git merge-base --is-ancestor <hash> origin/main` after a
+fetch, which is what "landed" means; the pre-rebase hashes are cited as what
+they are.
+
+**Origin moved under the receipt** (`4048b444`, the planning session's
+rulings), which is exactly the one case the docs-union route exists for: the
+incoming span was three paths (`CLAUDE.md`, the handoff, brief 192), 0 read
+dependencies, and all **twelve** code subtrees -- `console/` among them, for
+the first time, by this task's own step 0c -- compared byte-identical by tree
+hash to the receipted tree. The union lint ran under both uv guards and wrote
+no venv into the tree.
+
+### 9a. The planning session's four rulings, as built
+
+1. **The `--force-window` deviation accepted** with the agreed sequence
+   (section 2.0): gx10-1 stops passing the flag and strikes its line-30
+   comment, after which the argument is removed outright by whichever brief
+   touches the gate next. Here it is already accepted-and-ignored with a
+   printed note.
+2. **`last_pass_at`'s missing predicate (section 4d) is 192 step 0**, not
+   scope widened into this task. Consequence for 192: it now serves
+   personality.md 4.1, so its brief and results need the section line and an
+   audit-row move, or `record_check.py` reds both boxes' next receipt from the
+   prose side.
+3. **The "a closed set in a prompt is a request, not a constraint" finding and
+   `MOMENT_ANY` as the default both accepted as built** (sections 3a and 3c).
+   The keep is the load-bearing half; the frame's line is the cheap half that
+   had already been there 4.5 hours before the three refusals.
+4. **6.3 stays unmoved** for the reason given in section 7: nothing this task
+   changed alters what the agenda does with an idea once it holds one.
