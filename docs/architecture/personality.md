@@ -365,10 +365,11 @@ occasion that earned itself; an intention fires on an event.
 ## 7. Memory and becoming: one continuous character
 
 **7.1 The three tiers of context.** Live perception (the room, now, freshness
-gated), live self-state (mood, stance, needs, rest, the focus goal, the open
-question, the relationship line, composed per turn), and stable identity (the
-principles, the standing interests, the life story, loaded at start and
-surfaced topically). Stale perception is withheld and said to be withheld.
+gated), live self-state (mood, stance, needs, rest, composed per turn from
+`state`; the focus goal, the open question and the relationship line are
+intended lines of it, not yet composed: audit 7.1), and stable identity (the
+principles, the standing interests, the life story, the one tier loaded from
+files at start and surfaced topically). Stale perception is withheld and said to be withheld.
 
 **7.2 Recall that arrives on its own.** Memory reaches conversation without a
 tool call: a fast leg on the turn's critical path over the corpus and this
@@ -385,15 +386,18 @@ neutral digest. Then the faculties integrate from it in a fixed order, each
 stamped, each with its own deadline, a failed one recorded as a gap its
 dependants can see and retried for the same date: lived capture first, then
 mood carry-over, interests, goals, curiosity, ask-arming, relationships,
-fact promotion, rituals, intentions, the autobiography, concept-tastes, motive
-gains, receptivity. One comprehension, many integrations.
+fact promotion, rituals, intentions, the autobiography, concept-tastes,
+receptivity, and motive gains (intended; no step exists yet, audit 3.8). One
+comprehension, many integrations.
 
 **7.4 The autobiography.** Day episodes, narrative threads woven into the
 story, eras clustering the threads into named chapters of the robot's life,
 minted nightly and committed weekly; relationships kept as a warm one-line
 default, a fuller card, typed decaying facts, and an archive that honours
-"forget" completely. The identity file is self-authored weekly under a
-human-owned floor that the pass may realign toward but never edit.
+"forget" completely. The identity file is to be self-authored weekly under a
+human-owned floor, a marker-bounded region the pass may realign toward but
+never edit (intended; today the file is a hand's and the guard has no caller,
+audit 7.4).
 
 The conversation forgets at the session rollover; the character remembers.
 
