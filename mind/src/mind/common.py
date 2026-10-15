@@ -72,9 +72,37 @@ INNER_LIFE_SOURCES = frozenset(
     {"inner_life", "inner_life_reflect", "inner_life_remember", "inner_life_goal"}
 )
 
+#: The RETIRED proposer path's four, ruled in 2026-10-15 (planning, on gx10-1's
+#: find under audit row 8). `loop.apply_self_effects:1564-1578` writes a NOTE as
+#: `inner_voice` (or `reflection` on a share-thought carrier, which the seven
+#: above already hold), a REFLECT as `reflect`, a REMEMBER as `remember` and a
+#: GOAL as `goal` -- four source names this firewall did not hold, so those
+#: moments were not flagged reflective and entered the LIVED GROUND, the
+#: substrate a faculty cites as a real thing that happened
+#: (`preoccupation.py:447`'s non-reflective-beat guard reads it).
+#:
+#: **THEY DO NOT REACH `day_felt`, and the first telling of this said they
+#: did.** One set governs TWO disjoint vocabularies: MOMENT sources, which
+#: decide `residents.Moment.reflective`, and NUDGE sources, which decide
+#: whether `mood.nudge` stamps the day's felt valence (`mood.py:653-688`,
+#: written at `:687` and nowhere else). No path turns a moment into a nudge --
+#: all three `mark_moment`/`admit_moment` implementations write a ledger row
+#: and return -- and no live `nudge` caller passes any of these four
+#: (`music`, `object`, `tick`, `replay` are the four that exist). The harm was
+#: real and belonged to the other vocabulary; checked at the writer by both
+#: boxes before this landed (results 183 section 6).
+#:
+#: **BOUNDED TODAY**: the only production caller of `apply_self_effects` is in
+#: `mind_propose`, which `superseded_jobs` orphans whenever
+#: `BRAIN_SOCIAL_MOMENT=1`. So no new mis-tagged moment can be written while
+#: that knob is on; the names are here so that re-arming the proposer cannot
+#: quietly reintroduce the gap, which is the opposite order from the one this
+#: project usually discovers things in.
+PROPOSER_SOURCES = frozenset({"inner_voice", "reflect", "remember", "goal"})
+
 REFLECTIVE_SOURCES = frozenset(
     {"loom", "reverie", "replay", "preoccupation", "belief", "contradiction", "reflection"}
-) | INNER_LIFE_SOURCES
+) | INNER_LIFE_SOURCES | PROPOSER_SOURCES
 
 
 # --------------------------------------------------------------- arithmetic

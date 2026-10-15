@@ -52,6 +52,11 @@ MEMBERS = {
     "contradiction", "reflection",
     #: and task 181's inner life, whose moments are thoughts and not events
     "inner_life", "inner_life_reflect", "inner_life_remember", "inner_life_goal",
+    #: and the RETIRED proposer path's four (ruled 2026-10-15): the robot's
+    #: own jottings are reflective by the firewall's own definition, whoever
+    #: wrote them. `reflection` is already above -- the proposer emits it for
+    #: a share-thought NOTE.
+    "inner_voice", "reflect", "remember", "goal",
 }
 
 
@@ -110,12 +115,21 @@ def test_THE_CONSUMERS_STILL_READ_IT_which_an_upper_bound_cannot_say():
 
 
 def test_THE_MEMBERS_ARE_THE_ARCHITECTURES_WORDS():
-    from mind.common import INNER_LIFE_SOURCES, REFLECTIVE_SOURCES
+    from mind.common import (
+        INNER_LIFE_SOURCES,
+        PROPOSER_SOURCES,
+        REFLECTIVE_SOURCES,
+    )
 
     assert REFLECTIVE_SOURCES == MEMBERS
     assert INNER_LIFE_SOURCES <= REFLECTIVE_SOURCES
     #: the union HAPPENED, which is the one thing a literal reader cannot see
-    assert len(REFLECTIVE_SOURCES) == 7 + len(INNER_LIFE_SOURCES)
+    assert len(REFLECTIVE_SOURCES) == (
+        7 + len(INNER_LIFE_SOURCES) + len(PROPOSER_SOURCES))
+    #: THE THREE GROUPS ARE DISJOINT, which is what makes the arithmetic above
+    #: an assertion about the union rather than about three numbers that
+    #: happen to add up.
+    assert not (INNER_LIFE_SOURCES & PROPOSER_SOURCES)
 
 
 def test_EVERY_CONSUMER_HOLDS_THE_OWNERS_OBJECT_not_a_copy_of_its_value():

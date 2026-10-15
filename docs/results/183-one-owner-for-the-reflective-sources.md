@@ -141,6 +141,88 @@ Also not covered: the ten unrelated literal sets in section 1. They are
 different namespaces that share two words, and a check that flagged them would
 be the grep-denominator fault — a gate red on correct input.
 
+## 6b. The second commit: the four the writers speak (ruled 2026-10-15)
+
+§6 says nothing holds the WRITERS' vocabulary equal to the readers' set.
+gx10-1 found the instance under audit row 8 within the hour, and the planning
+session ruled it closed **at the owner** rather than recorded: the four moment
+sources `apply_self_effects` writes join `REFLECTIVE_SOURCES` as a named group,
+`PROPOSER_SOURCES`.
+
+| writer | source | in the set before | now |
+|---|---|---|---|
+| `loop.py:1570` NOTE (ordinary) | `inner_voice` | no | yes |
+| `loop.py:1570` NOTE (share-thought) | `reflection` | **yes** | yes |
+| `loop.py:1572` REFLECT | `reflect` | no | yes |
+| `loop.py:1572` REMEMBER | `remember` | no | yes |
+| `loop.py:1577` GOAL | `goal` | no | yes |
+
+**A NAMED GROUP AND NOT FOUR STRINGS IN THE LITERAL**, so a reader sees where
+each group comes from, and the pin's arithmetic becomes
+`7 + len(INNER_LIFE_SOURCES) + len(PROPOSER_SOURCES)` **with a disjointness
+assertion beside it** — otherwise it is three numbers that happen to add up
+rather than a statement about the union.
+
+### The writers' census, which is what made this a small repair
+
+Before widening a firewall, every production writer of the four strings:
+
+```
+source="inner_voice"  0 literal sites; computed at loop.py:1565 (note_source)
+source="reflect"      0 literal sites; computed at loop.py:1572 (kind.lower())
+source="remember"     0 literal sites; computed at loop.py:1572 (kind.lower())
+source="goal"         1 site, loop.py:1579
+every other moment writer: residents.py:516 "rest", residents.py:763 the
+  faculty name, route_effects.py:499 "felt_unnamed", :607 "rest",
+  inner_life.py the four inner_life tags
+```
+
+**Exactly one production writer each, all of it the proposer path**, so the
+widening cannot reclassify a genuine lived moment belonging to someone else.
+"Four names are missing" and "four names from one retired writer are missing"
+are different-sized repairs, and only the census tells them apart. Two of the
+four are not literals anywhere — `kind.lower()` computes them — which is why
+a grep for the strings finds one site and the call graph finds four.
+
+### And the harm is the LIVED GROUND, not the valence
+
+The first telling of this finding said a `REFLECT` the robot wrote to itself
+*"moves the day's felt valence as though Ryan had said it"*. **It does not,
+and the reason is that one set governs two disjoint vocabularies:**
+
+* **MOMENT sources** decide `residents.Moment.reflective` (`:124`), read at
+  `preoccupation.py:447`'s non-reflective-beat guard and by the substrate a
+  faculty cites as a real thing that happened. **This is the real harm.**
+* **NUDGE sources** decide whether `mood.nudge` stamps the day's felt valence
+  (`mood.py:653-688`; `day_felt` is written at `:687` and nowhere else).
+
+No path turns a moment into a nudge — all three `mark_moment` /
+`admit_moment` implementations write a ledger row and return — and no live
+`nudge` caller passes any of the four (`music`, `object`, `tick`, `replay`
+are the ones that exist). `apply_emotion`'s `source="inner_voice"` default is
+an EPISODE source, and `raise_episode` never consults the firewall. Both
+boxes checked this at the writer before the ruling landed; gx10-1 corrected
+its own row 8 at `3a250f89` and recorded the shape of the error rather than
+the slip — *it read the consumer it found first as the consumer*.
+
+**Bounded today**: `apply_self_effects`' only production caller is in
+`mind_propose`, which `superseded_jobs` orphans whenever
+`BRAIN_SOCIAL_MOMENT=1` (`ARMED_BY[PROPOSE_JOB] == {APPRAISE_JOB}` and
+`_with_orphans`' fixed point). So no new mis-tagged moment can be written
+while that knob is on, and the names are in the set so that **re-arming the
+proposer cannot quietly reintroduce the gap** — the opposite order from the
+one this project usually discovers things in.
+
+### One reader of a name being reclassified
+
+`preoccupation.py:83` is `SLICE = (("lived", 7), ("felt", 4),
+("inner_voice", 3), ("soma", 2))`: a faculty that DELIBERATELY samples three
+`inner_voice` moments as an ingredient. It selects by source name, so the
+slice still fills; what changes is that those three stop counting as
+non-reflective beats at `:447`, where `lived`'s 7 carries the guard. Not a
+blocker, and said out loud because a silent landing there is how a faculty
+quietly loses its quorum.
+
 ## 7. A deviation, recorded
 
 **The work was done in the live tree, not a worktree**, against the brief's
