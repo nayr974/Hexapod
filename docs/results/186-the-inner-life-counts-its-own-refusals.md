@@ -194,6 +194,21 @@ answers "is a fire coming" and is read as "is it safe to stop the engine"**,
 which differ exactly while a long span is in flight. The header, the flag
 name and the refusal text all promise the second.
 
+**AND THE COMMIT THAT PUSHED THIS SECTION HAS A HOLE IN ITS OWN MESSAGE.**
+`4879eaad` reads "The line that makes it mine is , a sixty-second grace" --
+the clause naming the line is gone, because I wrote the fragment in
+BACKTICKS inside a double-quoted `git commit -m`, bash ran it as a command
+substitution, and the shell's `-: command not found` on stderr was the only
+sign. CLAUDE.md records this exact fault ("a backtick-quoted fragment inside
+a double-quoted `git commit -m` runs as a command and eats the clause") and
+I read it into a message earlier the same night.
+
+**Not amended, by the same rule**: the wrong commit stays in the log and the
+next one says what happened, because a rewritten log is a worse record. The
+missing fragment is `after=now - 1 minute`, and it is spelled above where it
+belongs -- in the results file, which is the record a commit message only
+points at.
+
 Brief 187 (planning, 2026-10-15) carries the fix: the previous fire as well
 as the next, refusing when the window intersects `[prev, prev + span]`. Until
 it lands, **no receipt or restart needing the grid runs on gx10-1 between
