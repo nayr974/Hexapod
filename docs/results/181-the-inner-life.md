@@ -289,6 +289,29 @@ his turns: the TTFT of any voice turn that overlapped a pass against the
 baseline, the 106 describe-collision read's shape. The 4.1 and 4.2 rows go to
 LIVE on that reading.)
 
+**AND THE PUBLISH IS BLOCKED ON ONE LINE THAT IS RYAN'S TO PLACE.**
+`BRAIN_MIND_INNER_LIFE` is absent from `~/.config/hexapod/brain.env` on
+gx10-1 (gx10-1 read the KEY NAMES only: three `BRAIN_MIND_*` are declared
+there, and it never `cat`s that file), and writes to it are refused by that
+box's own permissions under `[Secret-Store Writes]` however the edit is
+bundled. So neither worker can turn this on: not gx10-1, not gx10-2, and a
+peer cannot grant it. Routed to the planning session for Ryan with the exact
+line:
+
+```
+BRAIN_MIND_INNER_LIFE=1
+```
+
+**The property worth stating to him in one clause**: this knob is read by
+`MindConfig.from_env`'s own `flag` (`loop.py:262-266`), which is the
+ALLOWLIST form — only `1`, `true`, `yes`, `on` turn it on, and an absent line
+or an empty value falls to the default, which is off. **A typo leaves it
+off.** That is the opposite of `app._flag`, a denylist where a typo turns a
+knob ON, and it is why this one is safe to hand over.
+
+Until that line exists the faculty is in the tree and off, which is the state
+it was shipped in deliberately.
+
 **THE SHAPE OF THAT READ, FROM 182's OWN LESSON ONE TABLE OVER.** gx10-1's
 census of `briefing_fetch` found 263 rows that decompose as **258 skips + 1
 unreachable + 4 fills**: "263 rows exist" is true and invites the inference
