@@ -255,3 +255,89 @@ first words from `tts_trace`. Two things it must branch on KEY PRESENCE and
 never on 0: `refused_read_only` does not exist on a row from before that
 restart, and `tools_offered` changes MEANING at it. The audit rows go to LIVE
 on that reading, not on this receipt.
+
+## 10. THE READ, TAKEN 2026-10-15 ON A REAL BID — AND §9's OWED LINE WAS WRONG ABOUT WHY
+
+§9 recorded the read as owed because *"`runs` holds 0 rows since the restart.
+The robot has not bid once."* **The count was real and the reason was false.**
+It was taken seconds after the 22:56:43Z restart, when nothing could yet have
+run, and then carried forward for hours as a standing fact. The robot bid 116
+times between 22:00Z and 06:00Z (`social.initiate`, gx10-1), and Ryan was in
+frame in every hour of it. The owed read was never blocked; nobody looked.
+Recorded here rather than quietly fixed above, because §9's sentence is what a
+later reader would have believed.
+
+### 10.1 The bid, and `refused_read_only` read by PRESENCE
+
+Run `rb893c377d673`, session `reachy`, the proactive remark of
+2026-10-15T06:41:20.917Z — a `social` submit at `turns` id 8982 producing the
+assistant row 8983:
+
+    tool_loop (gateway), run_id rb893c377d673
+      tools_offered           = 9
+      refused_read_only       = 0        <- the KEY IS PRESENT; this is not a default
+      calls = 0   iterations = 0   tool_deltas_seen = 0
+      request1_finish_reason  = 'stop'
+
+**`tools_offered` reads 9 on a bid**, where before 177 it read 3: the whole
+registry is offered on the robot's own turn and the read-only guarantee has
+moved to `ToolRegistry.execute`. And `refused_read_only` **exists** on this
+row, which is the only way its 0 means anything — a row written before
+22:56:43Z does not carry the key at all, so a window spanning the restart
+branches on presence and never on the value. The 0 itself is the expected
+reading: the bid asked for no tool, so nothing could be refused.
+
+### 10.2 The second term: the bid is on HIS trunk
+
+§8 pre-registered the falsifier — *"if a bid after a long gap still reads 0
+cached, that is the next finding"*. It does not read 0:
+
+    rb893c377d673 (the bid)         cached 24,000  of prompt 24,576
+    r6d01c107c6cd (his next turn)   cached 25,600  of prompt 25,868
+
+**The bid shares his cache trunk; trunk death did not occur.** One limit, and
+it is why audit row 3.6 does not move to LIVE outright: the gap from the
+previous turn (`turns` 8981 at 06:30:35Z) to the bid was **10.7 minutes**, not
+the 30-plus that §8's condition names. The 30-minute arm is still owed. The
+row therefore reads *"shares his trunk at a 10.7-minute gap; the 30-minute arm
+still owed"* — a term measured is not a term proved at the bound it was
+registered at.
+
+### 10.3 What this read also settles, and what it does not
+
+Ryan reported from his console that he replied to the remark and the robot's
+answer treated his sentence as being about the news briefing. Three mechanical
+suspects were read and **all three are clear**:
+
+| suspect | reading |
+|---|---|
+| the remark missing from context | `history_reseed` 06:41:21.189Z sealed `turns=30, dropped=0`, window ids **8942..8983** — 8983 is in it, 14 s before his reply. Composition `assistant/<none>` 14, `user/social` 8, `user/voice` 8: **nothing is excluded by source** |
+| the briefing served as counts by mistake | **by design.** `context/self_block.py:434-436` renders "N stories, ask me for them" with `n = len(state["stories"])` = 4, and `:394`'s docstring gives the reason. `state.briefing.summary` holds `text` 1,401 chars and `stories` 4; `briefing.cache` holds 86 items. Nothing serves the ledger's counts in place of the summary, and the answer's description of its own prompt was accurate |
+| his sentence truncated | `turn_cut` 06:41:35.793Z: `partial_chars` 22, `complete = true`, against 23 characters stored. One character apart |
+
+**A MECHANISM CANDIDATE, RECORDED AS A CANDIDATE.** `decode_pacing` on the
+answer run, mode `first_clause_hold`:
+
+    requests = 2   abort_used = 1
+    first_clause_spoken_chars = 50   reply_spoken_chars = 95
+    hold_s = 0.529  (hold_max_s 4.0)
+    continuation_sent_ms = 2011      continuation_first_delta_ms = 2387
+
+**50 of the 95 spoken characters left the speaker at ~529 ms; the continuation
+was not sent until 2,011 ms.** Request 1 was aborted at the first clause and
+request 2 extended what had already been said, so the opening attribution was
+committed aloud about 1.5 s before the rest of the answer existed — and the
+continuation had to stay consistent with it, because it is in the
+continuation's own context. Of 2026-10-15's 48 `tool_loop` rows:
+`stop` 24, **`aborted:first_clause` 16**, absent 5, `tool_calls` 3.
+
+**This is not offered as the cause and nothing is built on it.** It explains
+how a mis-attribution becomes unretractable; it does not show the clause would
+have been right with more time. **The falsifiable form, for when a second
+instance exists:** if mis-attributions cluster in `aborted:first_clause` turns
+against `stop` turns, the pacing is implicated; if they fall evenly across
+both, it is comprehension and the pacing only makes it audible. One instance
+cannot separate those, and this section says so rather than choosing.
+
+The briefing line's content — subjects against a count — is Ryan's to rule
+(decision 74). 170's choice stands until he does.
