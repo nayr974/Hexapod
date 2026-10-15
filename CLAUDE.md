@@ -3276,6 +3276,19 @@ other worker's box; a brief names the box it is for.
   not a count of rows that carry a measurement: 263 `briefing_fetch` rows are
   258 skips, 1 unreachable and 4 fills, so the first read of a new row type is
   `n` by its key SHAPE, a field named in advance being a hypothesis.
+- A RESTART'S SPAN IS THE PREVIOUS RESTART'S TREE TO THIS ONE, AND A PASSENGER IS
+  NAMED ONLY FROM THAT DIFF: on 2026-10-15 gx10-1's 185 step line said `mind`
+  went live 'carrying 183's REFLECTIVE_SOURCES owner' when 183 was not on
+  origin (held for its re-receipt; `grep -c` 0 in the live common.py), a peer's
+  PREDICTION ('whichever publish you take next carries it', true when written)
+  recorded as a measurement of a past event, and the span diffed was its own
+  push's (0 mind paths) rather than 19641c4d..236f2613 (25 commits, 19 code
+  paths, 2 under mind/, which were 181's additions); caught by the planning
+  session reading the claim against origin (results 185 section 3.1, adf1b033).
+  An unnamed passenger leaves the record silent; a wrongly named one leaves it
+  confidently false, which is worse. Every publish step line states the span
+  `<previous restart's tree>..<this one>` with its code-path count and names
+  what went live from `git diff --name-only` over it, never from a sentence.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
