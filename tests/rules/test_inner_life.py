@@ -17,6 +17,7 @@ agreed with the reader's invention.
 
 from __future__ import annotations
 
+import ast
 import asyncio
 import inspect
 import json
@@ -738,3 +739,60 @@ def test_THE_PASS_RUNS_ON_A_SESSION_RECALL_DOES_NOT_READ():
     #: recall reads the LEDGER by source, and this faculty's rows are not in
     #: that list: its bookkeeping is not handed back to the model as memory.
     assert il.LEDGER_SOURCE not in LEDGER_SOURCES
+
+
+def _reflective_definitions() -> set[str]:
+    """Every module that DEFINES `REFLECTIVE_SOURCES`, by AST.
+
+    **AN EQUALITY BETWEEN TWO KNOWN COPIES CANNOT SEE A THIRD** (gx10-1's
+    reading of the stopgap above). `test_THE_TWO_REFLECTIVE_SOURCE_SETS_AGREE`
+    catches a divergence between `residents` and `mood` and is blind to the
+    copy that would cause the next one: a new module assigning the name is
+    invisible to a comparison of two imports.
+
+    **SITES BY AST, VALUES BY IMPORT, and the split is the point.** "Where is
+    this name defined" is a static question and must not depend on what
+    happens to be imported; "are the definitions equal" is a question about
+    the objects, and `residents`' is `frozenset({...}) | INNER_LIFE_SOURCES`,
+    a computed expression no literal reader can evaluate. The first draft
+    tried to `eval` both and read the computed one as EMPTY -- a reader
+    inventing a value, in the test written to catch readers inventing things.
+    An import is a READER of the name and is not a definition, so only
+    `ast.Assign` targets count.
+    """
+    repo = pathlib.Path(__file__).resolve().parents[2]
+    found: set[str] = set()
+    for root in (repo / "mind" / "src", repo / "brain" / "src"):
+        for path in sorted(root.rglob("*.py")):
+            tree = ast.parse(path.read_text(), filename=str(path))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Assign) and any(
+                    isinstance(target, ast.Name)
+                    and target.id == "REFLECTIVE_SOURCES"
+                    for target in node.targets
+                ):
+                    found.add(str(path.relative_to(repo)))
+    return found
+
+
+def test_EVERY_DEFINITION_OF_REFLECTIVE_SOURCES_IS_ONE_OF_THE_TWO_KNOWN_ONES():
+    """THE CHECK THAT CAN SEE A THIRD COPY.
+
+    Task 181 added the inner life's four tags and found the name defined
+    TWICE. The stopgap asserts the two are equal; this asserts there are only
+    two. The fix is one module owning the set (`mind/common.py` is the only
+    import both can take without a cycle) and this test is what goes
+    green-and-trivial when it lands.
+    """
+    from mind.mood import REFLECTIVE_SOURCES as MOOD_SET
+    from mind.residents import INNER_LIFE_SOURCES
+    from mind.residents import REFLECTIVE_SOURCES as RESIDENTS_SET
+
+    assert _reflective_definitions() == {
+        "mind/src/mind/residents.py", "mind/src/mind/mood.py"}, (
+        "a new definition of REFLECTIVE_SOURCES: make it read the owner's, or "
+        "add it here with its reason")
+    assert MOOD_SET == RESIDENTS_SET
+    #: and the union in `residents` is asserted to have HAPPENED, not merely
+    #: to be written: it is the one definition a literal reader cannot see.
+    assert INNER_LIFE_SOURCES <= RESIDENTS_SET

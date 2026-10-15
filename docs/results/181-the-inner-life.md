@@ -108,16 +108,28 @@ hour's first pass on a stale one. Both are asserted.
    of an event**: a tick with no trigger makes no model call and writes no
    row. The cost is 1,440 state reads a day, which is what `mind_presence`
    does every second.
-2. **`source='route'` on the pass row, and NOT a new `ledger.source`.** A
-   source of its own would be migration 0022, byte for byte 0018's method: a
-   full copy of `ledger` plus an FTS rebuild in one transaction with the brain
-   stopped. **gx10-1's ledger is 1.6 million rows**, so that is minutes of
-   downtime for one row type and a schema change on his live store — the
-   planning session's call, named here as the alternative with its cost rather
-   than taken by a worker. The row is found by one indexed query
-   (`source='route' AND json_extract(json,'$.event')='mind.inner_life'`, which
-   is migration 0016's expression index exactly) and the `writer` column says
-   `mind.inner_life` besides.
+2. **`source='route'` on the pass row, and NOT a new `ledger.source`.** Two
+   objections, and they are different ones — a reviewer needs both, because
+   the second still holds if the first went away.
+
+   **It is not a worker's to decide.** A schema migration is the one change
+   whose blast radius is the whole history rather than the new rows, on a
+   store this box does not own. It is routed to the planning session with the
+   cost named rather than taken (gx10-1's framing, adopted: my own objection
+   was cost alone, which is the weaker half).
+
+   **And it is expensive.** SQLite cannot alter a CHECK in place, so a source
+   of its own is migration 0022, byte for byte 0018's method: a full copy of
+   `ledger` plus an FTS rebuild in one transaction with the brain stopped.
+   gx10-1's ledger held **1,687,648 rows at 2026-10-14** — a live count that
+   GROWS, not a constant, so a later reader should re-count rather than quote
+   this one.
+
+   The row goes under `source='route'` with `event='mind.inner_life'`, which
+   lands on migration 0016's expression index exactly (`(source,
+   json_extract(json,'$.event'), id DESC)` — the index that turns a 3,838 ms
+   scan into 0.24 ms), and the `writer` column says `mind.inner_life`
+   besides.
 3. **The frame is a constant in the module, not a file in `prompts/`** (brief
    step 2). `prompts/` is the BOOTSTRAP: `load_bootstrap` reads it once at
    boot into the system prompt EVERY turn carries, so a file there would put
@@ -151,8 +163,26 @@ its own jottings as evidence about the world.
 Adding it found that **`REFLECTIVE_SOURCES` exists twice**, in
 `mind/residents.py` and `mind/mood.py`, as two literals. A source added to one
 and not the other is a moment that is reflective to the nightly pass and
-**lived** to the valence. Both are updated and a test now asserts they are
-equal; one module owning the set is a named follow-up.
+**lived** to the valence — divergent, silent, and visible only as slightly
+wrong mood weeks later. Both are updated and a test asserts they are equal.
+
+**AND AN EQUALITY BETWEEN TWO KNOWN COPIES CANNOT SEE A THIRD**, which is
+gx10-1's correction of that stopgap and is right: the comparison is blind to
+the copy that would cause the next divergence. So a second test enumerates
+the DEFINITIONS — every `ast.Assign` to the name under `mind/src` and
+`brain/src` — and asserts the set of defining modules is exactly those two.
+An import is a reader and is not a definition.
+
+Its own first draft is worth recording: it tried to `eval` both literals and
+read `residents`' — which is `frozenset({...}) | INNER_LIFE_SOURCES`, a
+computed expression — as **EMPTY**. A reader inventing a value, inside the
+test written to catch readers inventing things. The split is now explicit:
+**sites by AST** (a static question that must not depend on what is
+imported), **values by import** (a question about the objects).
+
+One module owning the set is the fix and the follow-up; `mind/common.py` is
+the only import both can take without a cycle. gx10-1 would put it above 178
+in the queue, which is the planning session's to order.
 
 **The other half of brief step 5 has no consumer in this slice.** The brief
 asks that its notes enter becoming's corpus as "the robot's own jotted notes".
@@ -186,7 +216,32 @@ column agrees in production and cannot be tested at all.
 
 ## 8. The gates
 
-(filled at the receipt)
+```
+RECEIPT start 2026-10-14T23:29:25Z   end 2026-10-15T00:27:15Z
+sum-of-exits 0 over 5 gates: lint 0 test 0 test-overlay 0 test-orders 0 test-clock 0
+HEAD 1fa3bc4a  TREE aba534c0  dirty-lines-before 0  dirty-lines-after 0
+8720 passed, 24 skipped, 2 deselected, 1 xfailed  (x3 orders)
+grid: verdict CLEAR (declared outage: none)
+```
+
+Unit `gates181`. **+37 against gates180's 8,683, which is this file's own
+arms exactly.** The grid read CLEAR — the first clear 180's tool has printed
+in anger, after two refusals earlier the same evening.
+
+**THAT RECEIPT CERTIFIES 181's TREE AND NOT THE UNION.** gx10-1's gates182
+started four minutes before it and also carries code, so whichever of us
+pushes second must rebase, which changes its tree and voids its receipt.
+Ruled between the boxes: **gx10-1 pushes 182 first and gx10-2 takes the
+re-receipt**, on an asymmetry that is more general than the one that was
+first offered. gx10-1's argument was its own schedule (182's step 5 is
+time-boxed to the 01:17Z briefing fire and 181's knob is off, so nothing here
+waits on a clock). The stronger one is **whose downtime a re-receipt spends**:
+a gx10-2 receipt declares no engine outage and stops nothing, while a gx10-1
+receipt stops Tier A for the replay arm — which is where brief 180's "58
+minutes" comes from — so a second window there costs the robot its engine and
+a second window here costs a box nobody is talking to. Measured live while
+the two were running: `tier-a /v1/models -> 000` at 23:32:07Z on gx10-1.
+The union receipt is section 8b.
 
 ## 9. The publish and the first passes
 
@@ -195,3 +250,13 @@ three passes — trigger, effects by kind, tool calls, latency, and the cost on
 his turns: the TTFT of any voice turn that overlapped a pass against the
 baseline, the 106 describe-collision read's shape. The 4.1 and 4.2 rows go to
 LIVE on that reading.)
+
+**THE SHAPE OF THAT READ, FROM 182's OWN LESSON ONE TABLE OVER.** gx10-1's
+census of `briefing_fetch` found 263 rows that decompose as **258 skips + 1
+unreachable + 4 fills**: "263 rows exist" is true and invites the inference
+that 263 rows carry data, when four do. This faculty's rows have the same
+gap by construction — a pass that was capped, refused at admission, or had
+nothing to say writes a row with `effects: {}` — so the first read is **`n`
+by key shape**, not a count: how many rows carry a `run_id`, how many carry
+a non-empty `effects`, how many carry `capped` or `admission`. A count of
+pass rows is not a count of passes that thought anything.
