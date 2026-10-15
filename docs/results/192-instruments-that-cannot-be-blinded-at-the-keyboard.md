@@ -265,6 +265,37 @@ in `tmp_path` with real commits. Its `pyproject.toml` carries `addopts = "-q"`
 commit adds one test and removes one, so **the net is zero while two files
 moved** -- the case a net-only reader calls "nothing changed".
 
+### 3d. Both tools used on this brief's own pre-check
+
+The whole-tree pre-check was ARMED BY THE LAUNCHER, which is the only honest
+way to claim it works:
+
+```
+$ tools/arm_watcher.sh --task 192 --unit pre192 --ceiling 1800 -- make test
+first    /home/ryan/.local/bin/uv run python tools/row_keys_lint.py
+ARM_WATCHER DONE unit=pre192 result=success exit=exited status=0 at=2026-10-15T21:39:29Z
+8837 passed, 24 skipped, 2 deselected, 1 xfailed, 264 warnings in 514.00s
+0 anchored FAILED / ERROR
+```
+
+And the reconciler was then pointed at this brief's own commit, which is where
+it earned its keep twice over:
+
+```
+    +22  tests/test_arm_watcher.py  (0 -> 22)
+     +9  tests/test_reconcile_collection.py  (0 -> 9)
+     +3  tests/rules/test_inner_life.py  (55 -> 58)
+NET +34  (8829 -> 8863)
+```
+
+**The net alone would have been a trap here.** 189's receipt test gate read
+8803 and this pre-check reads 8837, a difference of +34 -- and this commit's
+own additions also total exactly 34. Two unrelated 34s. A net reader would
+have matched them to each other and been right by luck; the per-file read
+shows the three files that moved and no fourth, which is the only form of
+that answer worth anything. That is 183/185's 8,748-against-8,750 in
+miniature, caught by the tool written for it on the same day.
+
 ## 4. Step 3: the wiring
 
 `tools/four_gates.sh` now carries the gx10-2 launch line in its header, with
