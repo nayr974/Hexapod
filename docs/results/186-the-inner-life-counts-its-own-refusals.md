@@ -152,4 +152,50 @@ on the row it is answerable from the rows rather than from the log.
 
 ## 7. The gates
 
-(filled at the receipt)
+```
+RECEIPT start 2026-10-15T07:21:16Z   end 2026-10-15T08:20:07Z
+sum-of-exits 0 over 5 gates: lint 0 test 0 test-overlay 0 test-orders 0 test-clock 0
+HEAD 6b70be6c  TREE 1d0b6016  dirty-lines-before 0  dirty-lines-after 0
+8755 passed, 24 skipped, 2 deselected, 1 xfailed  (x3 orders)
+grid: REFUSED (nightly_window, in flight to 11:55:00Z) -> verdict NOTED
+```
+
+Unit `gates186`. **+7 against 183's 8,748**, which is this task's own arms.
+
+**The publish is held to after 11:55:00Z by ruling**, whatever this verdict's
+time: a gated brain restart between 08:45Z and 11:55Z kills the nightly pass
+mid-window, and this faculty has been inert since 07:00Z at no cost to him.
+Nothing in 186 is worth the nightly.
+
+## 7b. And the grid that said so is blind for 3 h 10 m a day
+
+Chasing the span that ruling rests on, gx10-1 drove `job_grid` INSIDE the
+nightly and I reproduced it here:
+
+```
+--at 08:30:00Z  rc=95  REFUSED, earliest clean start 11:55:00Z
+--at 08:50:00Z  rc=0   CLEAR   "next fire nightly_window at 2026-10-16T08:45"
+--at 11:50:00Z  rc=0   CLEAR   (five minutes before the nightly ENDS)
+```
+
+`next_fire` is "the first fire STRICTLY after `after`", and each span's end
+is computed from that next fire, so **a span that began before `now` is
+never in the list**: the moment the nightly starts the grid reports
+tomorrow's. The blind interval is the whole span, 3 h 10 m of every 24.
+
+**The line that makes it mine rather than unlucky** is
+`model_fires(jobs, after=now - 1 minute)` — a sixty-second grace written as
+a gesture at "a fire that just happened", against spans of 180 s, 480 s and
+**11,400 s**. One constant above it, the margin, is derived from a measured
+nine-minute engine load; this one was guessed.
+
+And gx10-1's sentence is the finding rather than the code: **the tool
+answers "is a fire coming" and is read as "is it safe to stop the engine"**,
+which differ exactly while a long span is in flight. The header, the flag
+name and the refusal text all promise the second.
+
+Brief 187 (planning, 2026-10-15) carries the fix: the previous fire as well
+as the next, refusing when the window intersects `[prev, prev + span]`. Until
+it lands, **no receipt or restart needing the grid runs on gx10-1 between
+08:45Z and 13:25Z on the grid's word alone** — the tool stays in use with a
+named blind interval, which is what an instrument with a known fault is for.
