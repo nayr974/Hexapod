@@ -851,6 +851,54 @@ def _flag(raw: str | None, *, name: str) -> bool:
     raise ConsoleError(422, f"{name} must be 0 or 1, got {raw!r}", {name: raw})
 
 
+#: TASK 188: THE SESSION A CONSOLE READ MEANS WHEN THE CALLER NAMES NONE.
+#:
+#: Every session-scoped read below was guarded by `if params.get("session")`,
+#: whose ABSENCE meant no `WHERE` at all and therefore every session in the
+#: store. Two tables carry a `session_id` (`turns` and `runs`) and each holds
+#: 36 distinct sessions on gx10-1: the conversation, the inner life, and 34
+#: bench and probe sessions. So the transcript, the run ledger and the prompt
+#: picker each rendered all 36 by default, and the inner life's words landed in
+#: Ryan's conversation view. It is `recall.py:319`'s shape, which task 185
+#: fixed one caller of; this is the class.
+#:
+#: The replacement is a POSITIVE predicate: the ONLY value that widens a read
+#: past one session is the literal `all`. Absent, empty, the word
+#: `conversation` and an unknown spelling all name exactly ONE session, so a
+#: parameter value nobody has thought of yet cannot widen the read either --
+#: which is what `if params.get("session")` could not promise.
+#:
+#: `conversation` exists so the PAGE can say which session it means without
+#: spelling the session's name. The name is the gateway's own
+#: `ConsoleAPI.session_id` (`brain.app._mount_console` passes `cfg.session_id`),
+#: and a literal `"reachy"` in the browser would be a second place to change
+#: it. It is the pattern `/speakers/{id}/relabel` already used.
+SESSION_ALL = "all"
+SESSION_CONVERSATION = "conversation"
+
+
+def _session_scope(params: Any, default: str) -> str:
+    """The session a read is scoped to: one session's id, or `SESSION_ALL`.
+
+    Branches on key PRESENCE, not on a `get` default: absent and empty are
+    different facts about the caller even where they resolve to the same
+    session, and a default cannot report either of them.
+    """
+    if "session" not in params:
+        return default
+    raw = str(params["session"] or "").strip()
+    if not raw or raw == SESSION_CONVERSATION:
+        return default
+    return raw
+
+
+def _session_where(scope: str) -> dict[str, Any]:
+    """The `where` fragment for a scope: a filter, or nothing for `all`."""
+    if scope == SESSION_ALL:
+        return {}
+    return {"session_id": scope}
+
+
 def _is_stamp(key: Any) -> bool:
     return isinstance(key, str) and key.startswith(STAMP_PREFIXES)
 
@@ -1116,11 +1164,10 @@ def build_router(api: ConsoleAPI) -> APIRouter:
     async def runs(request: Request) -> dict[str, Any]:
         api.authorize(request)
         params = request.query_params
-        where: dict[str, Any] = {}
+        scope = _session_scope(params, api.session_id)
+        where: dict[str, Any] = _session_where(scope)
         if params.get("since"):
             where["ts"] = {">=": params["since"]}
-        if params.get("session"):
-            where["session_id"] = params["session"]
         if params.get("run_id"):
             where["run_id"] = params["run_id"]
         limit = _limit(params.get("limit"))
@@ -1128,20 +1175,25 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         #: TASK 112 B.3: `trigger` and `was_silent`, derived from the turns
         #: rows that already carry them. ONE query for the whole page.
         rows = domain_views.run_derivations(api.store, rows)
-        return {"count": len(rows), "limit": limit, "runs": rows}
+        return {"count": len(rows), "limit": limit, "session": scope, "runs": rows}
 
     @router.get("/turns", summary="the transcript")
     async def turns(request: Request) -> dict[str, Any]:
+        """One session's transcript: the conversational one unless asked.
+
+        `?session=all` is the only way to read every session (`SESSION_ALL`),
+        and the answer always carries the `session` it read, so the page can
+        show which transcript it is showing rather than assume.
+        """
         api.authorize(request)
         params = request.query_params
-        where: dict[str, Any] = {}
-        if params.get("session"):
-            where["session_id"] = params["session"]
+        scope = _session_scope(params, api.session_id)
+        where: dict[str, Any] = _session_where(scope)
         if params.get("since"):
             where["ts"] = {">=": params["since"]}
         limit = _limit(params.get("limit"))
         rows = _query(api, "turns", where, params.get("order") or "id desc", limit)
-        return {"count": len(rows), "limit": limit, "turns": rows}
+        return {"count": len(rows), "limit": limit, "session": scope, "turns": rows}
 
     @router.get("/jobs", summary="jobs with schedule, last run, after-guard state")
     async def jobs(request: Request) -> dict[str, Any]:
@@ -1235,7 +1287,15 @@ def build_router(api: ConsoleAPI) -> APIRouter:
     @router.get("/mind/speech", summary="a day's replies and what became of their audio")
     async def mind_speech(request: Request) -> dict[str, Any]:
         api.authorize(request)
-        return mind_views.speech(api.store, date=request.query_params.get("date"))
+        params = request.query_params
+        scope = _session_scope(params, api.session_id)
+        out = mind_views.speech(
+            api.store, date=params.get("date"),
+            session=None if scope == SESSION_ALL else scope)
+        #: The scope is THIS layer's vocabulary, so this layer names it:
+        #: `mind_views` never spells `all` and takes `None` for it.
+        out["session"] = scope
+        return out
 
     # ----------------------------------------------- the prompt (task 98)
     #
@@ -1260,21 +1320,27 @@ def build_router(api: ConsoleAPI) -> APIRouter:
     async def prompt_list(request: Request) -> dict[str, Any]:
         api.authorize(request)
         params = request.query_params
-        return promptmod.listing(
-            _prompt_ring(), session=params.get("session"),
+        scope = _session_scope(params, api.session_id)
+        out = promptmod.listing(
+            _prompt_ring(), session=None if scope == SESSION_ALL else scope,
             limit=_limit(params.get("limit"), promptmod.DEFAULT_LIST_LIMIT),
             now=time.time())
+        #: As above: `prompt_views` never spells `all`.
+        out["session"] = scope
+        return out
 
     @router.get("/prompt/latest", summary="the context the robot was fed most recently")
     async def prompt_latest(request: Request) -> dict[str, Any]:
         api.authorize(request)
         ring = _prompt_ring()
-        session = request.query_params.get("session") or None
-        entry = ring.latest(session)
+        scope = _session_scope(request.query_params, api.session_id)
+        #: No `session` key on the answer: `payload` already carries the
+        #: entry's own `session_id`, which IS which session this is.
+        entry = ring.latest(None if scope == SESSION_ALL else scope)
         if entry is None:
             raise ConsoleError(
                 404, "no prompt has been assembled yet",
-                {"session": session, "ring": ring.health()})
+                {"session": scope, "ring": ring.health()})
         return promptmod.payload(entry, api=api, now=time.time())
 
     @router.get("/prompt/{prompt_id}", summary="one assembled context, whole")

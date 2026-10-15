@@ -388,7 +388,8 @@ def _in_week(day: str, sunday: str) -> bool:
 # ------------------------------------------------------------ 4. a day's speech
 
 
-def speech(store: Any, *, date: str | None = None) -> dict[str, Any]:
+def speech(store: Any, *, date: str | None = None,
+           session: str | None = None) -> dict[str, Any]:
     """Every assistant turn of one day with what became of its audio, and
     every turn of it that never became a run, with the gate that said so.
 
@@ -419,6 +420,12 @@ def speech(store: Any, *, date: str | None = None) -> dict[str, Any]:
     for that run", which is not the same as a zero and is rendered differently
     for that reason -- results 118 8.5 is the whole argument.
 
+    TASK 188: `session` SCOPES THE PAGE. `None` is every session -- the
+    console's explicit `?session=all` -- and a session id is only that one.
+    The route's default is the conversational session, because this view
+    carries the turns' own text and a day's grouping put the inner life's
+    replies on the page beside Ryan's by default.
+
     THE FIGURE COMES OFF `body.speaker`, JOINED BY `run_id` (2026-10-03). Part
     B read it off the turn's own `turn_marks` row, which is written 1.5 to
     2.0 s before the `speaker_report` the figure is made of, so the column was
@@ -429,7 +436,11 @@ def speech(store: Any, *, date: str | None = None) -> dict[str, Any]:
     day = date or _dt.datetime.now(_dt.UTC).date().isoformat()
     missing: list[str] = []
 
-    rows = _rows(store, "turns", order="id desc", limit=4000)
+    #: Scoped at the QUERY and not after it, so the 4,000-row window is
+    #: 4,000 turns OF THE SESSION ASKED FOR rather than 4,000 of any session
+    #: of which a handful might be this one.
+    rows = _rows(store, "turns", where=None if session is None else {"session_id": session},
+                 order="id desc", limit=4000)
     if not rows:
         missing.append("turns")
 
@@ -441,9 +452,9 @@ def speech(store: Any, *, date: str | None = None) -> dict[str, Any]:
 
     sessions: dict[str, dict[str, Any]] = {}
 
-    def bucket_for(session: str) -> dict[str, Any]:
-        return sessions.setdefault(session, {
-            "session_id": session, "turns": [],
+    def bucket_for(sid: str) -> dict[str, Any]:
+        return sessions.setdefault(sid, {
+            "session_id": sid, "turns": [],
             "attempted": 0, "heard": 0,
             "spoken": 0, "cut": 0, "cancelled": 0, "silent": 0,
             "no_run": 0,
@@ -452,8 +463,8 @@ def speech(store: Any, *, date: str | None = None) -> dict[str, Any]:
     for row in reversed(rows):
         if _day_of(row.get("ts")) != day:
             continue
-        session = str(row.get("session_id") or "?")
-        bucket = bucket_for(session)
+        sid = str(row.get("session_id") or "?")
+        bucket = bucket_for(sid)
         outcome = row.get(SPEECH_OUTCOME)
         entry = {
             "id": row.get("id"),
@@ -490,8 +501,10 @@ def speech(store: Any, *, date: str | None = None) -> dict[str, Any]:
                 bucket["heard"] += 1
             bucket[outcome] += 1
 
-    for entry, session in _null_run_entries(gateway, day):
-        bucket = bucket_for(session)
+    for entry, sid in _null_run_entries(gateway, day):
+        if session is not None and sid != session:
+            continue
+        bucket = bucket_for(sid)
         bucket["turns"].append(entry)
         bucket["no_run"] += 1
 

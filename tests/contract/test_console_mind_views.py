@@ -261,15 +261,21 @@ def test_night_does_not_show_another_date_s_stamps(client, store) -> None:
 
 def test_speech_counts_heard_against_attempted_and_marks_the_rest(client, store) -> None:
     day = _seed(store)
-    body = client.get(f"/api/mind/speech?date={day}", headers=auth()).json()
+    # TASK 188: `?session=` NAMES THE SESSION `_seed` WROTE. The route's
+    # default is the conversational session now, so an unnamed read is
+    # correctly empty of `s0` -- and the totals are of the scope, which is
+    # why asking for `s0` makes them exactly the ten turns seeded below
+    # rather than those plus whatever the `client` fixture's own store holds.
+    body = client.get(
+        f"/api/mind/speech?date={day}&session=s0", headers=auth()).json()
     totals = body["totals"]
     assert totals["attempted"] == 10
     assert totals["heard"] == 4, "spoken + cut were heard at all"
     assert (totals["spoken"], totals["cut"]) == (3, 1), \
         "`heard` is derived and `spoken` is an outcome; they are different keys"
     assert totals["cancelled"] == 6
-    # by session id, not by position: the console fixture seeds turns of its own
-    # and they sort wherever they sort.
+    # by session id, not by position -- kept as the assertion even though the
+    # read is now scoped, because it is the one that says WHOSE turns these are.
     mine = next(s for s in body["sessions"] if s["session_id"] == "s0")
     assert (mine["attempted"], mine["heard"]) == (10, 4)
     marks = [t["mark"] for t in mine["turns"]]

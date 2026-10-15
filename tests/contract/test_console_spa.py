@@ -1444,3 +1444,105 @@ def test_the_speakers_page_names_a_voice_one_turn_at_a_time(script: str) -> None
     assert 'x.role === "user"' in page and "x.speaker_epoch" in page
     assert "/api/state/speaker_bindings" in page and "/api/turns" in page
     assert "every(" not in page, "a poll would wipe a name being typed"
+
+
+# ---------------- task 188: every session-scoped fetch names its session ----
+
+#: The routes that read a session-scoped table or ring. `/api/turns` and
+#: `/api/runs` are the store's only two tables with a `session_id` column;
+#: `/api/prompt*` rows carry `said`, the first 120 characters of a turn's own
+#: words; `/api/mind/speech` carries the turns' text grouped by session.
+SESSION_SCOPED_ROUTES = ("/api/turns", "/api/runs", "/api/prompt", "/api/mind/speech")
+
+#: How many `api("…")` calls in the bundle reach one of those routes. A CLOSED
+#: COUNT and not a floor: a fourteenth call site is not necessarily wrong, but
+#: it is a thing to look at, and a test that only asserted "the ones I know of
+#: name a session" could not see it. Raise it here with the site's reason.
+SESSION_SCOPED_CALL_SITES = 13
+
+
+def _session_scoped_calls() -> list[tuple[int, str]]:
+    """`(line number, line)` for every bundle fetch of a session-scoped route.
+
+    `api(` AND the route, rather than the two spelled together: the Prompt
+    view's fetch is `api(id ? ("/api/prompt/" + id) : ("/api/prompt/latest" +
+    …))`, and a matcher keyed on `api("/api/prompt` passed by missing it --
+    twelve of the thirteen sites, with the thirteenth the only one in a
+    ternary. The panel definitions' `route: "/api/turns"` labels carry the
+    route without `api(` and are correctly not fetches.
+    """
+    out = []
+    for lineno, line in enumerate(BUNDLE.read_text(encoding="utf-8").splitlines(), 1):
+        if "api(" in line and any(f'"{route}' in line for route in SESSION_SCOPED_ROUTES):
+            out.append((lineno, line.strip()))
+    return out
+
+
+def test_every_session_scoped_fetch_in_the_bundle_names_its_session_task_188() -> None:
+    """Ryan saw the inner life's lines in his conversation view, and the
+    reason was that no call site here said which session it meant: the brain
+    applied a `WHERE` only when one was named, so every one of them rendered
+    all 36 sessions in the store.
+
+    Each site now names the session it means -- `conversation` for the ones
+    that are his conversation, `all` for the gate lookup that is already
+    narrowed by `run_id`, and an operator's own input on the two filter
+    forms. The ASSERTION IS THE ENUMERATION: a site that names none fails,
+    and so does a site this count has not seen.
+    """
+    calls = _session_scoped_calls()
+    assert len(calls) == SESSION_SCOPED_CALL_SITES, [c[0] for c in calls]
+    missing = [(n, line) for n, line in calls if "session" not in line]
+    assert not missing, (
+        "these fetch a session-scoped route without naming a session, so the "
+        f"brain decides for them: {missing}")
+
+
+def test_no_fetch_in_the_bundle_spells_a_session_name_task_188() -> None:
+    """The session's NAME is the brain's `BRAIN_SESSION_ID`, so no fetch here
+    may carry a copy of it: `conversation` is the word the page sends, and the
+    answer's own `session` field is what it displays. A copy would be a second
+    place to change, and the kind that goes wrong quietly -- the hidden
+    session's name is three characters away from the conversation's.
+
+    The assertion is over the VALUES the fetches pass, not over the file: the
+    word `reachy` is also the robot's display name in a transcript line
+    (`"reachy" + ...`), and the first draft of this test failed on that, which
+    is the difference between the name of a session and the name of a robot.
+    """
+    values = set()
+    for _lineno, line in _session_scoped_calls():
+        for match in re.finditer(r"session:\s*([^,}]+)", line):
+            values.add(match.group(1).strip())
+    assert values, "the matcher found no session values, so it is not a matcher"
+    allowed = {'"conversation"', '"all"', "want", "sess.value.trim()",
+               "f.session.value.trim()"}
+    assert values <= allowed, values - allowed
+    # And the hidden session is named nowhere in the page at all: there is no
+    # inner-life surface, and one may not appear by a literal.
+    assert "reachy-iv" not in BUNDLE.read_text(encoding="utf-8")
+
+
+def test_the_transcripts_live_events_are_filtered_by_session_task_188() -> None:
+    """The HISTORY read was only half of it.
+
+    `/api/turns` is what an opening page reads; these four SSE events are how
+    a turn reaches a page that is already open, and `transcript()` drew every
+    one of them whatever session it belonged to -- so with the history read
+    fixed the inner life's reply would still have arrived live in the
+    conversation view. One stream serves every client by contract
+    (`docs/contracts/console-api.md`, Event stream), so the filter has to be
+    at the consumer, and `events.py` puts a `session` on every frame it
+    publishes and the `turn` event IS the `turns` row.
+
+    The assertion is that all four subscriptions go through the one wrapper,
+    not that three of them do.
+    """
+    text = BUNDLE.read_text(encoding="utf-8")
+    start = text.index("    attach() {")
+    block = text[start:text.index("detach()", start)]
+    subs = re.findall(r'stream\.on\("(\w+)",\s*(\w+)\(', block)
+    assert {name for name, _ in subs} == {"turn", "assistant_delta", "run_state", "frame"}, subs
+    assert {wrapper for _, wrapper in subs} == {"keep"}, subs
+    # And the wrapper decides on the scope rather than on the event's name.
+    assert "if (t.keeps(d)) fn(d)" in block

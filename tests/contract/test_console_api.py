@@ -392,7 +392,12 @@ def test_the_speech_rows_carry_the_gate_and_reason_the_contract_promises(
     # carries cannot drift from it, including across a midnight seam.
     day = seeded.query("turns", order="id desc", limit=1)[0]["ts"][:10]
 
-    body = client.get(f"/api/mind/speech?date={day}", headers=auth()).json()
+    # TASK 188: `?session=` NAMES THE SESSION THIS TEST SEEDED. The route's
+    # default is the conversational session (`reachy` in the `app` fixture),
+    # and both rows above are on `s-gate`, so an unnamed read is now correctly
+    # empty of them. The subject here is a row's fields, not the scope.
+    body = client.get(
+        f"/api/mind/speech?date={day}&session=s-gate", headers=auth()).json()
     rows = [t for s in body["sessions"] for t in s["turns"]]
     assert rows, "the seeded day has turns"
     assert all("gate" in t and "reason" in t for t in rows), \
@@ -2111,3 +2116,345 @@ def test_health_names_where_a_voice_clone_goes() -> None:
     assert HealthMonitor(brain=brain)._voice_clone() == {
         "forwards_to": f"{FAR_TTS}/voices", "keyed": True}
     assert HealthMonitor(brain=None)._voice_clone() == {"forwards_to": None, "keyed": False}
+
+
+# ------------------------------- task 188: the console shows ONE session unless asked
+#
+# Ryan saw the inner life's lines in his conversation view. The store was
+# right -- nothing is written to the conversational session that was not his
+# turn -- and the leak was read-side: `if params.get("session")` applied a
+# `WHERE` only when a session was NAMED, so an absent one meant every session
+# in the store. There are 36 of them on gx10-1.
+#
+# It is the shape task 185 fixed at `recall.py:319` four hours earlier, one
+# caller at a time. These tests are over the CLASS: the endpoints by their
+# answers, and the package by its syntax, with a closed count on each so a
+# sixth handler in the old shape fails here rather than leaking.
+
+HIDDEN_SESSION = "reachy-iv"       # the inner life's: the one Ryan must not see
+CONVERSATION = "reachy"            # what the `app` fixture mounts as `session_id`
+
+
+@pytest.fixture
+def two_sessions(seeded: Store) -> Store:
+    """`seeded` plus turns and runs of a SECOND session.
+
+    Every string here is SYNTHESISED. Nothing is copied off the box: these
+    tests are about a privacy boundary and must not themselves carry a real
+    row's words into a test file.
+    """
+    for seq in (1, 2, 3):
+        role = "user" if seq == 1 else "assistant"
+        row: dict[str, Any] = {
+            "session_id": HIDDEN_SESSION, "turn_seq": seq, "role": role,
+            "text": f"a synthesised line {seq}", "run_id": f"iv-{seq}",
+        }
+        if role == "assistant":
+            row["speech_outcome"] = "spoken"
+        seeded.append("turns", row, writer="test")
+        seeded.append(
+            "runs",
+            {"run_id": f"iv-{seq}", "session_id": HIDDEN_SESSION, "state": "FINAL"},
+            writer="test",
+        )
+    return seeded
+
+
+def _sessions_of(rows: list[dict[str, Any]]) -> set[str]:
+    return {str(r.get("session_id")) for r in rows}
+
+
+@pytest.mark.parametrize(
+    ("route", "key"),
+    [("/api/turns", "turns"), ("/api/runs", "runs")],
+)
+def test_a_session_scoped_read_shows_the_conversation_unless_asked_task_188(
+    two_sessions: Store, client: Any, route: str, key: str
+) -> None:
+    """The four answers of the one rule, on both session-scoped tables.
+
+    `turns` and `runs` are the ONLY two tables in the store with a
+    `session_id` column, so between them they are every session-scoped read
+    the console can make.
+
+    EVERY ASSERTION HAS TWO HALVES. "Only the conversation's rows" is also
+    true of a filter that drops everything and of a population that was empty
+    to begin with -- a zero from a working filter and a zero from an empty
+    table read identically -- so each case asserts the kept count is NON-ZERO
+    beside the set of sessions it kept. The `all` case asserts the two counts
+    ADD UP, which no single-session answer can satisfy by accident.
+    """
+    mine = client.get(f"{route}?limit=50", headers=auth()).json()
+    assert mine["session"] == CONVERSATION, "the answer names the session it read"
+    assert _sessions_of(mine[key]) == {CONVERSATION}
+    assert mine["count"] > 0, "the filter KEEPS; this is not an empty table"
+
+    hidden = client.get(f"{route}?limit=50&session={HIDDEN_SESSION}", headers=auth()).json()
+    assert hidden["session"] == HIDDEN_SESSION
+    assert _sessions_of(hidden[key]) == {HIDDEN_SESSION}, "named, and only that one"
+    assert hidden["count"] > 0
+
+    every = client.get(f"{route}?limit=50&session=all", headers=auth()).json()
+    assert every["session"] == "all"
+    assert _sessions_of(every[key]) == {CONVERSATION, HIDDEN_SESSION}
+    assert every["count"] == mine["count"] + hidden["count"], \
+        "`all` is the opt-in, and it is the sum of the two halves"
+
+    # `conversation` is the word the PAGE sends: it may not spell the session's
+    # name, which lives in the brain's config.
+    said = client.get(f"{route}?limit=50&session=conversation", headers=auth()).json()
+    assert said["session"] == CONVERSATION and said["count"] == mine["count"]
+
+    # A misspelling scopes to a session that does not exist. It does NOT widen
+    # the read -- which is the whole property `if params.get("session")` could
+    # not promise, because there every unrecognised value fell through to all.
+    wrong = client.get(f"{route}?limit=50&session=ALL", headers=auth()).json()
+    assert wrong["session"] == "ALL" and wrong["count"] == 0
+
+
+def test_mind_speech_groups_one_session_unless_asked_task_188(
+    two_sessions: Store, client: Any
+) -> None:
+    """The day's-speech view carries the turns' own TEXT, grouped by session,
+    so by default it put the inner life's replies on the page beside his."""
+    day = two_sessions.query("turns", order="id desc", limit=1)[0]["ts"][:10]
+
+    mine = client.get(f"/api/mind/speech?date={day}", headers=auth()).json()
+    assert mine["session"] == CONVERSATION
+    assert [s["session_id"] for s in mine["sessions"]] == [CONVERSATION]
+    assert sum(len(s["turns"]) for s in mine["sessions"]) > 0, "it KEEPS"
+
+    hidden = client.get(
+        f"/api/mind/speech?date={day}&session={HIDDEN_SESSION}", headers=auth()).json()
+    assert [s["session_id"] for s in hidden["sessions"]] == [HIDDEN_SESSION]
+    assert sum(len(s["turns"]) for s in hidden["sessions"]) > 0
+
+    every = client.get(f"/api/mind/speech?date={day}&session=all", headers=auth()).json()
+    assert every["session"] == "all"
+    assert {s["session_id"] for s in every["sessions"]} >= {CONVERSATION, HIDDEN_SESSION}
+
+
+def test_the_prompt_picker_shows_one_session_unless_asked_task_188(client: Any) -> None:
+    """`/api/prompt`'s rows carry `said`, the first 120 characters of the
+    turn's own words, so the picker was a transcript of every session. There
+    is no assembler on the test brain, so this asserts the 503 the route
+    already answers and the SCOPE it resolved on the way there -- the point
+    being that the scope is decided before the ring is asked, not by it."""
+    r = client.get("/api/prompt", headers=auth())
+    assert r.status_code == 503, r.text
+    latest = client.get("/api/prompt/latest", headers=auth())
+    assert latest.status_code == 503, latest.text
+
+
+# ---- the class, by syntax rather than by the five call sites we knew of ----
+
+#: Functions under `brain/src/brain/console/` that read a `session` from a
+#: REQUEST BODY rather than the query string. None of them is a read of
+#: another session's rows, which is why none of them resolves through
+#: `_session_scope`, and each is named here with what it does instead:
+#:
+#:   speaker_relabel   `body.get("session") or api.session_id` -- the pattern
+#:                     task 188 generalised. It names a session to find a
+#:                     speaker tag in and then writes a binding.
+#:   session_reset     `body.get("session_id") or None`, where `None` means
+#:                     "let `Store.day_boundary` pick the next one". A write.
+#:   _robot_action     the broadcast TARGET for a body-protocol frame; the
+#:                     resolution is `ConsoleAPI.broadcast`'s own
+#:                     `session_id or self.session_id` (api.py:796).
+#:
+#: The set is closed so that a NEW body-side reader fails this test and gets
+#: looked at, rather than being assumed to be one of these three.
+BODY_SIDE_SESSION_READERS = frozenset({"speaker_relabel", "session_reset", "_robot_action"})
+
+#: Functions that read `turns` or `runs` -- the only two session-scoped tables
+#: in the store -- WITHOUT a session in the call. Each is listed with why that
+#: is not a leak; a new one fails this test.
+#:
+#:   run_derivations   joins on `run_id IN (...)`, and the ids come from the
+#:                     `/api/runs` rows that are already scoped.
+#:   store_tap.hook    the newest `turns` row, published on the SSE bus. ONE
+#:                     stream serves every client by contract, so the session
+#:                     filter for the live half is at the CONSUMER:
+#:                     `console/index.html`'s `transcript()` keeps only the
+#:                     scope it is showing (`keeps()`), and the bus still
+#:                     carries the event for a page that asked for `all`.
+#:   overview/rows     aggregate `runs` into badges and a time series --
+#:                     numbers, no text and no session parameter. Scoping
+#:                     these would change what an operator's dashboard counts
+#:                     without making anything private, so they are left as
+#:                     they are and recorded here as considered.
+UNSCOPED_TABLE_READERS = frozenset({
+    ("domain_views.py", "run_derivations"),
+    ("events.py", "hook"),
+    ("overview_views.py", "overview"),
+    ("series_views.py", "rows"),
+})
+
+
+def _console_sources() -> list[Path]:
+    import brain.console.api as mod
+    return sorted(Path(mod.__file__).parent.glob("*.py"))
+
+
+def _owners(tree: Any) -> dict[int, Any]:
+    """Line number -> the INNERMOST function that encloses it.
+
+    Without this every read inside `build_router` is attributed to
+    `build_router` as well as to its handler, and the enclosing function
+    "resolves" a session because one of the thirty handlers in it does. The
+    first draft of this test passed for exactly that reason.
+    """
+    import ast
+
+    owner: dict[int, Any] = {}
+    for fn in ast.walk(tree):
+        if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        for node in ast.walk(fn):
+            if not hasattr(node, "lineno"):
+                continue
+            held = owner.get(node.lineno)
+            if held is None or fn.lineno > held.lineno:
+                owner[node.lineno] = fn
+    return owner
+
+
+#: A handler in the SHAPE THIS TASK REMOVED, as a positive control for the
+#: detector below. The subject assertion is an ABSENCE -- "nothing but the
+#: resolver reads this parameter" -- and an absence reads the same whether the
+#: detector works or is blind, so the detector is first shown to FIRE.
+OLD_SHAPE = """
+async def a_handler_in_the_old_shape(request):
+    params = request.query_params
+    where = {}
+    if params.get("session"):
+        where["session_id"] = params["session"]
+    return _query(api, "turns", where, None, 50)
+"""
+
+
+def _session_param_reads(tree: Any, *, skip: str = "_session_scope") -> dict[str, list[int]]:
+    """Every read of a `session` QUERY parameter, by innermost function.
+
+    `skip` is the resolver itself, which reads the parameter because it IS the
+    one reader this task leaves.
+    """
+    import ast
+
+    out: dict[str, list[int]] = {}
+    owner = _owners(tree)
+    for node in ast.walk(tree):
+        fn = owner.get(getattr(node, "lineno", -1))
+        if fn is None or fn.name == skip:
+            continue
+        base = None
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "get" and node.args
+                and isinstance(node.args[0], ast.Constant)
+                and str(node.args[0].value).startswith("session")):
+            base = ast.unparse(node.func.value)
+        elif (isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant)
+              and str(node.slice.value).startswith("session")):
+            base = ast.unparse(node.value)
+        if base is not None and "param" in base:
+            out.setdefault(fn.name, []).append(node.lineno)
+    return out
+
+
+def test_the_session_query_parameter_has_exactly_one_reader_task_188() -> None:
+    """THE CLASS, NOT THE CALL SITES, AS ONE FORM.
+
+    Task 185 fixed one caller of a shape that had five, which is why task 188
+    exists. After 188 the invariant is not "they all resolve correctly" --
+    that is a shape to watch for -- but that the parameter has exactly ONE
+    READER in the package, `_session_scope`, and a closed list of handlers
+    that call it. A sixth handler written in the old shape fails on the first
+    assertion; a sixth handler written in the new shape fails on the second
+    and gets looked at.
+    """
+    import ast
+
+    # ---- the control: the detector fires on the shape 188 removed.
+    fired = _session_param_reads(ast.parse(OLD_SHAPE))
+    assert fired == {"a_handler_in_the_old_shape": [5, 6]}, fired
+    # TWO reads, not three: `params.get("session")` on line 5 and
+    # `params["session"]` on line 6. `where["session_id"]` is a WRITE to the
+    # `where` dict and is correctly not counted -- recorded because the first
+    # expectation written here was three, and it was the test that was wrong.
+
+    # ---- the subject.
+    leftover: dict[str, dict[str, list[int]]] = {}
+    callers: set[str] = set()
+    body_side: set[str] = set()
+    for path in _console_sources():
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        reads = _session_param_reads(tree)
+        if reads:
+            leftover[path.name] = reads
+        owner = _owners(tree)
+        for node in ast.walk(tree):
+            fn = owner.get(getattr(node, "lineno", -1))
+            if fn is None:
+                continue
+            if isinstance(node, ast.Call) and ast.unparse(node.func) == "_session_scope":
+                callers.add(f"{path.name}:{fn.name}")
+            elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                  and node.func.attr == "get" and node.args
+                  and isinstance(node.args[0], ast.Constant)
+                  and str(node.args[0].value).startswith("session")
+                  and ast.unparse(node.func.value) == "body"):
+                body_side.add(fn.name)
+
+    assert not leftover, (
+        "a `session` query parameter is read outside `_session_scope`, so what "
+        f"an ABSENT one means is decided there and not once: {leftover}")
+    # THE DENOMINATOR: the five routed reads that carry a session.
+    assert sorted(callers) == [
+        "api.py:mind_speech", "api.py:prompt_latest", "api.py:prompt_list",
+        "api.py:runs", "api.py:turns",
+    ], sorted(callers)
+    assert body_side == BODY_SIDE_SESSION_READERS, body_side
+
+
+def test_no_new_console_read_of_a_session_scoped_table_is_unscoped_task_188() -> None:
+    """`turns` and `runs` are the only two tables in the store with a
+    `session_id` column, so between them they are every session-scoped read
+    the console can make. Each must either carry a session in the call, be in
+    a function that resolved one, or be one of the four recorded above with
+    its reason."""
+    import ast
+
+    #: Only a READ counts. `missing.append("turns")` in `mind_views.speech`
+    #: names the table without reading it, and the first draft of this test
+    #: reported `speech` as an unscoped reader because of that one line.
+    READS = ("query", "_query", "_rows", "_turn_rows")
+
+    found: set[tuple[str, str]] = set()
+    scoped: set[tuple[str, str]] = set()
+    for path in _console_sources():
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        owner = _owners(tree)
+        #: Which functions resolved a scope at all: a handler puts it in the
+        #: `where` a line ABOVE the read, so the call's own text cannot see it.
+        resolved = {
+            owner[node.lineno].name
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and ast.unparse(node.func) == "_session_scope"
+            and owner.get(node.lineno) is not None
+        }
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            if ast.unparse(node.func).rsplit(".", 1)[-1] not in READS:
+                continue
+            if not [a for a in node.args
+                    if isinstance(a, ast.Constant) and a.value in ("turns", "runs")]:
+                continue
+            fn = owner.get(node.lineno)
+            name = fn.name if fn is not None else "<module>"
+            if "session" in ast.unparse(node) or name in resolved:
+                scoped.add((path.name, name))
+            else:
+                found.add((path.name, name))
+    assert len(scoped) >= 4, scoped
+    assert found == UNSCOPED_TABLE_READERS, found

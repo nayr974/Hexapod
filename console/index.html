@@ -1358,6 +1358,38 @@ function transcript(log, opts) {
   const chip = (text, cls) => { if (opts.chips) put(el("div", { class: "mchip " + (cls || "") }, text), atBottom()); };
   const t = {
     pending: [],
+    //: TASK 188: THE SESSION THIS TRANSCRIPT IS SHOWING. `all` draws every
+    //: session; a session id draws only that one. It starts `null` because the
+    //: PAGE MAY NOT SPELL THE SESSION'S NAME -- the name is the brain's
+    //: `BRAIN_SESSION_ID`, and a copy of its value here would be a second
+    //: place to change it. The page asks for `conversation` and is told, so the
+    //: scope is known one round trip in, and a live event arriving inside that
+    //: window is HELD rather than drawn or dropped: the privacy default must
+    //: not turn on which of the two round trips won.
+    //:
+    //: A transcript that never calls `history()` therefore never resolves a
+    //: scope and holds its live events. Both constructors call it (the Live
+    //: page and the chat dock), and `opts.session: "all"` resolves at once for
+    //: a caller that wants every session and no history read.
+    scope: opts.session === "all" ? "all" : null,
+    held: [],
+    scopeIs(s) {
+      t.scope = s || null;
+      if (t.scope === null) return;
+      const q = t.held; t.held = [];
+      for (const pair of q) if (t.keeps(pair[1])) pair[0](pair[1]);
+    },
+    //: A row or frame belongs here when the scope is `all`, or when the event
+    //: NAMES this scope's session. `turn` is the `turns` row itself, so it
+    //: carries `session_id`; the three frame events carry `session`, which
+    //: `events.py:401` puts on every frame the engine broadcasts. An event
+    //: carrying neither cannot be attributed to another session, so it is
+    //: kept -- and no event of the four reaches that branch.
+    keeps(d) {
+      if (t.scope === "all") return true;
+      const s = d && (d.session_id || d.session);
+      return !s || s === t.scope;
+    },
     onRow(row) {
       if (!row || row.role === "system") return;
       if (row.id !== undefined && row.id !== null) {
@@ -1432,16 +1464,39 @@ function transcript(log, opts) {
       return node;
     },
     unpend(node) { t.pending = t.pending.filter(p => p.node !== node); },
-    history(limit) {
-      return api("/api/turns" + qs({ limit })).then(r => {
+    history(limit, session) {
+      //: `conversation`, never a session's name: the brain resolves it from
+      //: its own config and names the session it read back as `r.session`.
+      const want = session || "conversation";
+      return api("/api/turns" + qs({ limit, session: want })).then(r => {
         for (const row of (r.turns || []).slice().reverse()) t.onRow(row);
+        //: AFTER the history is drawn, so the events held during the round
+        //: trip land below the older lines rather than above them.
+        t.scopeIs(r.session || want);
+        return r;
       });
     },
     attach() {
-      offs.push(stream.on("turn", e => t.onRow(e.data || {})),
-                stream.on("assistant_delta", e => t.onDelta(e.data || {})),
-                stream.on("run_state", e => t.onEnd(e.data || {})));
-      if (opts.chips) offs.push(stream.on("frame", e => t.onFrame(e.data || {})));
+      //: TASK 188, THE LIVE HALF OF THE SAME LEAK. `/api/turns` is only the
+      //: history: these four events are how a turn reaches an OPEN page, and
+      //: the transcript drew every one of them whatever session it belonged
+      //: to, so the inner life's reply arrived live in the conversation view
+      //: even with the history read fixed. The filter is at the SUBSCRIPTION
+      //: and not inside the handlers, so there is ONE site to be right rather
+      //: than four that must each remember.
+      const keep = fn => e => {
+        const d = e.data || {};
+        if (t.scope === null) {
+          t.held.push([fn, d]);
+          if (t.held.length > 200) t.held.shift();
+          return;
+        }
+        if (t.keeps(d)) fn(d);
+      };
+      offs.push(stream.on("turn", keep(d => t.onRow(d))),
+                stream.on("assistant_delta", keep(d => t.onDelta(d))),
+                stream.on("run_state", keep(d => t.onEnd(d))));
+      if (opts.chips) offs.push(stream.on("frame", keep(d => t.onFrame(d))));
       return t;
     },
     detach() { while (offs.length) offs.pop()(); }
@@ -2579,7 +2634,7 @@ const DOMAINS = [
       //: page, where the Prompt view has always shown them.
       ["What it was told", {
         route: "/api/prompt",
-        load: () => api("/api/prompt" + qs({ limit: 1 })),
+        load: () => api("/api/prompt" + qs({ limit: 1, session: "conversation" })),
         glance: r => {
           const p = ((r && r.prompts) || [])[0];
           if (!p) return el("span", { class: "dim2" }, "nothing assembled since the brain started");
@@ -2794,7 +2849,7 @@ const DOMAINS = [
       //: spoke last and when, never what.
       ["Conversation", {
         route: "/api/turns",
-        load: () => api("/api/turns" + qs({ limit: 20 })),
+        load: () => api("/api/turns" + qs({ limit: 20, session: "conversation" })),
         glance: r => {
           const ts = (r && r.turns) || [];
           const last = ts.length ? ts[ts.length - 1] : null;
@@ -2808,7 +2863,7 @@ const DOMAINS = [
       //: A day's replies against what was heard of them: the Speech page.
       ["Speech today", {
         route: "/api/mind/speech",
-        load: () => api("/api/mind/speech"),
+        load: () => api("/api/mind/speech" + qs({ session: "conversation" })),
         glance: r => {
           const t = (r && r.totals) || {};
           return el("div", null,
@@ -2858,7 +2913,7 @@ const DOMAINS = [
       ["Total run time", seriesPanel("run.total_ms")],
       ["Where the time went", {
         route: "/api/runs",
-        load: () => api("/api/runs" + qs({ limit: 60 })),
+        load: () => api("/api/runs" + qs({ limit: 60, session: "conversation" })),
         body: r => {
           //: `runs` holds one row per state TRANSITION, so a run's duration is
           //: on its terminal row and the intermediate ones carry none. The
@@ -3498,7 +3553,7 @@ VIEWS.push({ id: "speech", mode: "home", nav: false, label: "Speech", render(roo
   const load = async () => {
     body.textContent = "";
     let r;
-    try { r = await api("/api/mind/speech?date=" + encodeURIComponent(input.value)); }
+    try { r = await api("/api/mind/speech" + qs({ date: input.value, session: "conversation" })); }
     catch (e) { return fail(body, e); }
     const note = missingNote(r); if (note) body.appendChild(note);
     const t = r.totals || {};
@@ -3506,7 +3561,8 @@ VIEWS.push({ id: "speech", mode: "home", nav: false, label: "Speech", render(roo
       tile("attempted", num(t.attempted)), tile("heard", num(t.heard),
         (t.attempted && t.heard / t.attempted < 0.8) ? "bad" : "ok"),
       tile("cut", num(t.cut)), tile("cancelled", num(t.cancelled)),
-      tile("silent", num(t.silent)), tile("sessions", (r.sessions || []).length)));
+      tile("silent", num(t.silent)), tile("sessions", (r.sessions || []).length),
+      tile("session", r.session || "?")));
     body.appendChild(el("p", { class: "note" },
       "A reply marked [not spoken: …] was never heard and [cut off: …] was heard only in part. " +
       "Repetition here may be the robot's own replies being cut off and retried, not the person " +
@@ -3736,7 +3792,8 @@ VIEWS.push({ id: "overview", mode: "live", label: "Overview", render(root) {
   const load = async () => {
     let h, runs;
     try {
-      [h, runs] = await Promise.all([api("/api/health"), api("/api/runs" + qs({ limit: 12 }))]);
+      [h, runs] = await Promise.all([api("/api/health"),
+                                     api("/api/runs" + qs({ limit: 12, session: "conversation" }))]);
     } catch (e) { fail(root, e); return; }
     healthDot(h);            // task 120: the top bar's worst-of, from this same read
     $("#c-session").textContent = "session " + ((h.brain && h.brain.session_id) || "-");
@@ -3826,7 +3883,10 @@ VIEWS.push({ id: "live", mode: "live", label: "Transcript", render(root) {
       tile("window", h.first_id === undefined ? "-" : h.first_id + ".." + h.last_id),
       tile("replayed from", h.replayed_from === undefined ? "-" : h.replayed_from),
       tile("gap", h.gap === undefined ? "-" : String(h.gap), h.gap ? "warn" : "ok"),
-      tile("heartbeat", h.heartbeat_s ? h.heartbeat_s + " s" : "-")),
+      tile("heartbeat", h.heartbeat_s ? h.heartbeat_s + " s" : "-"),
+      //: TASK 188: WHICH TRANSCRIPT THIS IS. Not decoration: the page used to
+      //: draw every session into one log, so "the conversation" was a guess.
+      tile("session", tx.scope || "resolving…")),
       el("p", { class: "note" }, "GET /api/events — hello, then the Last-Event-ID replay, then live. ",
         "Timings and the gate trace are not frames: they are read from ",
         el("code", null, "/api/runs"), " and ", el("code", null, "/api/ledger?source=gateway"), "."));
@@ -3870,7 +3930,9 @@ VIEWS.push({ id: "live", mode: "live", label: "Transcript", render(root) {
   };
   const pullRun = async run_id => {
     try {
-      const r = await api("/api/runs" + qs({ run_id, limit: 10 }));
+      //: `all`: this is a lookup BY run_id, which is already narrower than a
+      //: session, and a run of any session must stay openable from its row.
+      const r = await api("/api/runs" + qs({ run_id, limit: 10, session: "all" }));
       for (const row of (r.runs || [])) {
         const cur = runs.get(row.run_id) || { run_id: row.run_id };
         runs.set(row.run_id, Object.assign(cur, row, { at: cur.at || Date.parse(row.ts) || Date.now() }));
@@ -3912,7 +3974,7 @@ VIEWS.push({ id: "live", mode: "live", label: "Transcript", render(root) {
 
   showInfo(); renderRuns(); pullGate();
   tx.history(30).catch(e => fail(root, e));
-  api("/api/runs" + qs({ limit: 15 })).then(r => {
+  api("/api/runs" + qs({ limit: 15, session: "conversation" })).then(r => {
     for (const row of (r.runs || [])) if (!runs.has(row.run_id))
       runs.set(row.run_id, Object.assign({}, row, { at: Date.parse(row.ts) || 0 }));
     renderRuns();
@@ -3942,7 +4004,9 @@ VIEWS.push({ id: "prompt", mode: "live", label: "Prompt", render(root) {
   root.appendChild(sysCard); root.appendChild(userCard);
 
   const picker = el("select", { style: "min-width:28rem" });
-  const sess = el("input", { type: "text", placeholder: "session id (blank: any)" });
+  //: TASK 188: blank is the CONVERSATION now, not "any". `all` is every
+  //: session, and a session id -- the inner life's among them -- is only it.
+  const sess = el("input", { type: "text", placeholder: "session id, blank = conversation, all" });
   const note = el("p", { class: "note" });
   let held = [];
 
@@ -4085,7 +4149,9 @@ VIEWS.push({ id: "ledgers", mode: "live", label: "Ledgers", render(root) {
 
   // ---- runs
   const f = {
-    session: el("input", { type: "text", placeholder: "session id" }),
+    //: TASK 188: empty is the CONVERSATION now, not every session; `all` is
+    //: how a reader asks for every one, and the note below says which it got.
+    session: el("input", { type: "text", placeholder: "session id, blank = conversation, all" }),
     run_id: el("input", { type: "text", placeholder: "run id" }),
     since: el("input", { type: "text", placeholder: "2026-09-06T00:00:00Z" }),
     limit: el("input", { type: "number", min: 1, max: 1000, value: 100 })
@@ -4096,7 +4162,8 @@ VIEWS.push({ id: "ledgers", mode: "live", label: "Ledgers", render(root) {
       const r = await api("/api/runs" + qs({ session: f.session.value.trim(), run_id: f.run_id.value.trim(),
                                              since: f.since.value.trim(), limit: f.limit.value }));
       runsBody.textContent = "";
-      runsBody.appendChild(el("p", { class: "note" }, r.count + " row(s), limit " + r.limit));
+      runsBody.appendChild(el("p", { class: "note" },
+        r.count + " row(s), session " + (r.session || "?") + ", limit " + r.limit));
       runsBody.appendChild(table(["ts", "run_id", "session", "state", "gate", "ttft", "total", "prompt", "cached", "completion", "error"],
         r.runs || [], (x, c) =>
           c === "ts" ? el("td", { class: "mono dim" }, clock(x.ts)) :
@@ -4278,7 +4345,7 @@ VIEWS.push({ id: "speakers", mode: "settings", label: "Speakers", render(root) {
     let t, b;
     try {
       [t, b] = await Promise.all([
-        api("/api/turns" + qs({ limit: 60 })),
+        api("/api/turns" + qs({ limit: 60, session: "conversation" })),
         api("/api/state/speaker_bindings" + qs({ order: "id desc", limit: 50 }))]);
     } catch (e) { return fail(root, e); }
     const byKey = {};
@@ -4876,7 +4943,10 @@ const dock = {
     const form = el("form", { id: "chatform" }, input, el("button", { class: "p", type: "submit" }, "send"));
     const pin = el("button", { title: "pin as a side panel" }, "pin");
     const fold = el("button", { title: "fold the panel" }, "–");
-    const head = el("div", { id: "chathead" }, el("span", null, "conversation"), pin, fold);
+    //: TASK 188: the header carries the session once the history read names
+    //: it, so the panel says which conversation it is showing.
+    const label = el("span", null, "conversation");
+    const head = el("div", { id: "chathead" }, label, pin, fold);
     // Folded until asked for: an open floating panel sits over the bottom right
     // of every page (the Act column, the radar's key) and on a phone over half
     // the screen. Open or pinned is remembered for this tab only.
@@ -4902,7 +4972,8 @@ const dock = {
     try { if (sessionStorage.getItem("hexapod.console.chatpin") === "1") setPin(true); } catch (e) {}
     form.addEventListener("submit", ev => { ev.preventDefault(); this.send(input); });
     this.t = transcript(log, { chips: true }).attach();
-    this.t.history(40).catch(() => {});
+    this.t.history(40).then(r => { label.textContent = "conversation · " + (r.session || "?"); })
+        .catch(() => {});
   },
   async send(input) {
     const text = input.value.trim();
