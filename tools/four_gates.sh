@@ -603,7 +603,16 @@ mkdir -p "$DIR"
       #: engine, so the fire it names will run. Recorded, never acted on.
       echo "grid: verdict NOTED (grid exit $GRID_RC, no engine outage declared -- the fire above is not this receipt's to kill)"
     elif [ -n "$FORCE_REASON" ]; then
-      echo "grid: verdict REFUSED (grid exit $GRID_RC) and FORCED by the caller: $FORCE_REASON"
+      #: THE OVERRIDDEN REFUSAL NAMES WHAT IS ALREADY RUNNING (brief 187 step 3).
+      #: A forced window that names only the caller's reason tells a later reader
+      #: that somebody overrode something; the one thing they need is WHICH call
+      #: was in flight when the engine went down, because that is the call the
+      #: force killed. The coming fire is already in the grid's own REFUSED line
+      #: above; an in-flight one was invisible until 187 gave it a line, so it is
+      #: lifted onto this one too. `sed -n s///p` over the captured text: no exit
+      #: is being read here, so there is no pipe-exit to get wrong.
+      IN_FLIGHT=$(printf '%s\n' "$GRID_OUT" | sed -n 's/^grid: IN FLIGHT -- //p' | tr '\n' '|' | sed 's/|$//; s/|/; /g')
+      echo "grid: verdict REFUSED (grid exit $GRID_RC) and FORCED by the caller: $FORCE_REASON${IN_FLIGHT:+ -- IN FLIGHT AND KILLED BY THIS WINDOW: $IN_FLIGHT}"
     else
       echo "RECEIPT refused $(date -u +%FT%TZ) exit 95 (the job grid: a scheduled model call falls inside this receipt's window, and the caller declared an outage of ${OUTAGES}; --force-window <reason> overrides it for an announced outage. A REFUSAL IS NOT A RED and NOT A VOID: no gate ran.)"
       exit 95

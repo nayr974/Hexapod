@@ -396,3 +396,250 @@ def test_THE_READ_IS_PRINTED_WHOLE_so_a_later_reader_sees_why_it_ran_when_it_did
     assert "America/Vancouver (UTC-7.00" in text
     assert "5 cron job(s), 3 that can call a model" in text
     assert "receipt window 2026-10-14T20:45:00Z -> 2026-10-14T22:10:00Z" in text
+
+
+# ===========================================================================
+# TASK 187: THE GRID SEES A FIRE ALREADY IN FLIGHT
+# ===========================================================================
+#
+# Everything above this line was written against "is a fire COMING". The tool
+# is READ as "is it safe to stop the engine", and the two answers differ for
+# exactly as long as a long span is running: `next_fire` is the first fire
+# strictly after `now`, each span's end was computed from that next fire
+# alone, and a span that began before `now` was therefore in no list.
+#
+# The numbers gx10-1 drove on 2026-10-15, BEFORE the fix, are the reason the
+# arms below exist and are pinned as the before-table in results 187:
+#
+#     --at 08:30:00Z  rc 95  REFUSED, earliest clean start 11:55:00Z
+#     --at 08:50:00Z  rc 0   CLEAR   "next fire nightly_window 2026-10-16"
+#     --at 11:50:00Z  rc 0   CLEAR   (five minutes before the nightly ENDS)
+#
+# 3 h 10 m of every 24, and the only job whose span is long enough for the
+# blind interval to matter -- which is also why nothing caught it: a briefing
+# is 480 s and a reader would have to ask inside eight minutes of a fire.
+
+#: The nightly's real span today, from the grid itself: `45 1 * * *` in
+#: America/Vancouver is 08:45Z, and 11400 s later is 11:55Z. Written out
+#: because every arm below is a position relative to those two instants.
+NIGHTLY_AT = "2026-10-15T08:45:00Z"
+NIGHTLY_UNTIL = "2026-10-15T11:55:00Z"
+
+
+def test_FIVE_MINUTES_INTO_THE_NIGHTLY_IS_REFUSED_AND_WAS_CLEAR_BEFORE_187():
+    """**THE DEFECT, DRIVEN.** 08:50Z is five minutes into the nightly's
+    08:45Z-11:55Z span. Before 187 this read `rc 0` and named the nightly's
+    NEXT fire, 2026-10-16T08:45:00Z, a day away -- a CLEAR with the engine
+    loaded, which is the one answer the tool must never give.
+
+    The arm asserts the refusal NAMES the running job (brief 187 step 2), not
+    merely that the exit moved: an exit alone would pass on a tool that
+    refused for the wrong reason, and the reason is the whole of what a reader
+    at 08:50Z needs."""
+    rc, text = fires("2026-10-15T08:50:00Z", ceiling=2.0)
+    assert rc == 95, text
+    assert f"grid: IN FLIGHT -- nightly_window fired at {NIGHTLY_AT}" in text, text
+    assert f"in flight to {NIGHTLY_UNTIL}" in text, text
+    assert "CAN BE IN FLIGHT RIGHT NOW" in text, text
+    assert f"earliest clean start {NIGHTLY_UNTIL}" in text, text
+    #: AND THE DAY-AWAY FIRE IS STILL LISTED, as the thing it is: a coming
+    #: fire outside the window. Before 187 it was the ONLY nightly line and
+    #: it carried the verdict.
+    assert ("grid: next model fire nightly_window at 2026-10-16T08:45:00Z, "
+            "model call in flight to 2026-10-16T11:55:00Z (outside the window)") in text
+
+
+def test_FIVE_MINUTES_BEFORE_THE_NIGHTLY_ENDS_IS_REFUSED_TOO():
+    """11:50Z, the other end of the blind interval and the uglier one: the
+    span has 5 minutes left, so a receipt started here kills a call that has
+    been running for three hours. Before 187 it read CLEAR."""
+    rc, text = fires("2026-10-15T11:50:00Z", ceiling=2.0)
+    assert rc == 95, text
+    assert f"grid: IN FLIGHT -- nightly_window fired at {NIGHTLY_AT}" in text, text
+    assert f"earliest clean start {NIGHTLY_UNTIL}" in text, text
+
+
+def test_THE_0830Z_ARM_IS_REFUSED_BY_THE_COMING_FIRE_and_says_so():
+    """The control for the two above, and the arm that already passed before
+    187: at 08:30Z the nightly has NOT started, so the refusal is in the
+    present tense and there is NO in-flight line at all.
+
+    Both stamps refuse. Only the WORDING tells a reader whether to wait for a
+    call to finish or simply not to start one, which is why the arm asserts
+    the absence of the other half rather than only the exit."""
+    rc, text = fires("2026-10-15T08:30:00Z", ceiling=2.0)
+    assert rc == 95, text
+    assert "grid: IN FLIGHT" not in text, text
+    assert (f"grid: REFUSED -- nightly_window fires at {NIGHTLY_AT} and its "
+            f"model call can be in flight to {NIGHTLY_UNTIL}") in text, text
+    assert f"earliest clean start {NIGHTLY_UNTIL}" in text, text
+
+
+def test_1200Z_IS_CLEAR_WITH_NO_IN_FLIGHT_LINE_at_all():
+    """Brief 187 step 2's third arm. The nightly ended at 11:55Z and the
+    briefing is at 13:17Z, so a 2-minute window at 12:00Z clears -- and the
+    previous fire, whose span is over, is NOT listed. A span that cannot clash
+    with any window starting at `now` is noise in a header somebody has to
+    scan, and a line that always appears teaches a reader to skip it."""
+    rc, text = fires("2026-10-15T12:00:00Z", ceiling=2.0)
+    assert rc == 0, text
+    assert "grid: IN FLIGHT" not in text, text
+    assert "grid: CLEAR" in text
+
+
+def test_NOW_EXACTLY_AT_A_FIRE_IS_COUNTED_ONCE_AND_BY_THE_IN_FLIGHT_HALF():
+    """**THE BOUNDARY WHERE BOTH HALVES HAVE A CLAIM**, and the arm the brief
+    does not name. `prev_fire` is "at or before `now`" and `next_fire` is
+    "strictly after", so at an instant that IS a fire minute exactly one of
+    them returns it, and it must be the one that puts the span AHEAD of the
+    caller.
+
+    Driven in all three directions, because the interesting failure is not a
+    wrong verdict but a DOUBLE COUNT or a GAP of one minute:
+
+      08:44:59Z  the fire is coming      -> one `next model fire` line, today
+      08:45:00Z  the fire has started    -> one `IN FLIGHT` line + tomorrow's
+      08:45:01Z  still running           -> the same as 08:45:00Z
+
+    The old caller's `after=now - 1 minute` existed to paper over exactly this
+    instant: a sixty-second grace guessed against spans of up to 11,400 s."""
+    def nightly_lines(stamp):
+        #: THE TWO LISTING PREFIXES, EXACTLY. A looser filter ("nightly_window"
+        #: anywhere, "IN FLIGHT" anywhere) also matches the REFUSED line, whose
+        #: wording carries both -- and it matched it on two of the three stamps
+        #: and not the third, so the counts came out 1, 3, 3 and the arm read as
+        #: a double count that was not there. A test that counts lines states the
+        #: shape of the line it counts.
+        _, text = fires(stamp, ceiling=2.0)
+        return [row for row in text.splitlines()
+                if (row.startswith("grid: IN FLIGHT -- nightly_window")
+                    or row.startswith("grid: next model fire nightly_window"))]
+
+    before = nightly_lines("2026-10-15T08:44:59Z")
+    assert len(before) == 1, before
+    assert before[0].startswith("grid: next model fire nightly_window at "
+                                "2026-10-15T08:45:00Z"), before
+
+    for stamp in (NIGHTLY_AT, "2026-10-15T08:45:01Z"):
+        rows = nightly_lines(stamp)
+        #: EXACTLY TWO, never three: today's run in flight and tomorrow's to
+        #: come. A third would be the double count.
+        assert len(rows) == 2, (stamp, rows)
+        assert rows[0].startswith(f"grid: IN FLIGHT -- nightly_window fired at {NIGHTLY_AT}"), rows
+        assert rows[1].startswith("grid: next model fire nightly_window at "
+                                  "2026-10-16T08:45:00Z"), rows
+
+
+def test_THE_SPANS_END_IS_THE_FIRST_CLEAN_INSTANT_to_the_second():
+    """`earliest_clean_start` offers the span's end, so that instant had
+    better clear. One second before it refuses and at it clears: the half-open
+    interval `[at, until)` stated as a pair of readings rather than as a
+    comment, because an off-by-one here would make the tool's own advice
+    refuse when taken."""
+    early, early_text = fires("2026-10-15T11:54:59Z", ceiling=2.0)
+    exact, exact_text = fires(NIGHTLY_UNTIL, ceiling=2.0)
+    assert early == 95, early_text
+    assert exact == 0, exact_text
+    assert "grid: IN FLIGHT" in early_text
+    assert "grid: IN FLIGHT" not in exact_text
+
+
+def test_A_SPAN_THAT_CROSSES_MIDNIGHT_IN_THE_ZONE_IS_STILL_IN_FLIGHT():
+    """Brief 187 step 2's last edge. No job in the real grid crosses local
+    midnight (the nightly is 01:45 to 04:45 local), so this is driven against
+    a planted job rather than not driven at all -- the walk back is minute by
+    minute in the SCHEDULER'S ZONE, and a reader could reasonably fear it
+    stops at the local day boundary.
+
+    23:50 local on the 15th with a 3600 s span runs to 00:50 local on the
+    16th. Asked at 00:20 local on the 16th, the previous fire is on the
+    PREVIOUS DATE in the zone and the span is in flight."""
+    job = jg.GridJob(name="planted_midnight", cron="50 23 * * *", span_s=3600.0,
+                     model=True, source="tests/test_job_grid.py", why="the midnight edge")
+    now = at("2026-10-16T07:20:00Z")  # 00:20 local on the 16th
+    got = jg.model_fires((job,), now=now, zone=VANCOUVER)
+    flight = [f for f in got if f.in_flight]
+    assert len(flight) == 1, got
+    started = flight[0].at.astimezone(VANCOUVER)
+    assert started.strftime("%F %H:%M") == "2026-10-15 23:50", started
+    assert flight[0].until.astimezone(VANCOUVER).strftime("%F %H:%M") == "2026-10-16 00:50"
+    #: AND THE DATES DIFFER, which is the whole point: a walk that stopped at
+    #: local midnight would have found nothing and reported CLEAR.
+    assert started.date() != now.astimezone(VANCOUVER).date()
+
+
+def test_PREV_FIRE_SKIPS_A_NONEXISTENT_WALL_MINUTE_WALKING_BACKWARDS():
+    """`next_fire`'s DST guard, in the other direction. The 2026-03-08 gap
+    (Vancouver jumps 02:00 -> 03:00) means a `30 2 * * *` job has no fire that
+    day, so the last fire before the afternoon of the 8th is on the 7th.
+
+    **COPIED WITHOUT ITS ROUND TRIP THIS WOULD BE THE SAME CHECK THAT CANNOT
+    FAIL** that 180 found in `next_fire`: `aware.astimezone(same_zone)` returns
+    self. A guard that is correct forwards is not thereby correct backwards,
+    and the only thing that settles it is driving it at the transition."""
+    cron = jg.parse_cron("30 2 * * *")
+    got = jg.prev_fire(cron, at("2026-03-08T22:00:00Z"), VANCOUVER, where="gap")
+    assert got is not None
+    assert got.astimezone(VANCOUVER).strftime("%F %H:%M") == "2026-03-07 02:30", got
+    #: THE CONTROL: a day with no gap returns ITS OWN 02:30, so the arm above
+    #: is a skip and not a tool that always walks back a day.
+    ordinary = jg.prev_fire(cron, at("2026-03-10T22:00:00Z"), VANCOUVER, where="gap")
+    assert ordinary.astimezone(VANCOUVER).strftime("%F %H:%M") == "2026-03-10 02:30"
+
+
+def test_PREV_FIRE_RETURNS_NONE_rather_than_inventing_one():
+    """A cron with no fire inside the search bound answers None, and the
+    caller treats that as "nothing is running" -- which is the correct
+    direction here, unlike `next_fire`, whose silence would be a CLEAR and so
+    is a refusal instead. The asymmetry is deliberate and this arm is where it
+    is written down: an absent PREVIOUS fire means no span can be in flight;
+    an absent NEXT fire means the tool could not see far enough."""
+    newyear = jg.parse_cron("0 0 1 1 *")
+    assert jg.prev_fire(newyear, at("2026-10-15T12:00:00Z"), VANCOUVER, where="ny") is None
+    #: AND ITS MIRROR, the refusal, so the two directions are shown together.
+    with pytest.raises(jg.UnreadableGrid) as exc:
+        jg.next_fire(newyear, at("2026-10-15T12:00:00Z"), VANCOUVER, where="ny")
+    assert f"no fire within {jg.SEARCH_DAYS} days" in str(exc.value)
+
+
+def test_THE_IN_FLIGHT_LINE_IS_MACHINE_READABLE_for_the_receipts_force_header():
+    """`four_gates.sh` lifts these lines into its `--force-window` header with
+    `sed -n 's/^grid: IN FLIGHT -- //p'`, so the prefix is a contract between
+    two files and not a sentence somebody may tidy. Asserted here, at the
+    writer, because a prefix pinned only at the reader is pinned nowhere."""
+    _, text = fires("2026-10-15T08:50:00Z", ceiling=2.0)
+    rows = [row for row in text.splitlines() if row.startswith("grid: IN FLIGHT -- ")]
+    assert len(rows) == 1, text
+    #: The remainder after the prefix is what lands on the forced header line,
+    #: so it names the job, its start and its end on its own.
+    rest = rows[0][len("grid: IN FLIGHT -- "):]
+    assert rest.startswith("nightly_window fired at ")
+    assert NIGHTLY_AT in rest and NIGHTLY_UNTIL in rest
+
+
+def test_THE_WHOLE_BLIND_INTERVAL_IS_CLOSED_minute_by_minute():
+    """**THE DEFECT WAS AN INTERVAL, NOT AN INSTANT**, so the arm is an
+    interval too: every ten minutes from the nightly's fire to its end must
+    refuse, and the two minutes either side of the span must behave. Three
+    stamps would pass on a fix that closed only the ends.
+
+    190 readings, all from the same pure function, so it costs milliseconds;
+    the alternative is trusting that two sampled points imply the 188 between
+    them, which is the sampling fault this repo pays for in other forms."""
+    start = at(NIGHTLY_AT)
+    inside = [start + dt.timedelta(minutes=m) for m in range(0, 190)]
+    bad = [_iso_min(w) for w in inside if fires(_iso_s(w), ceiling=2.0)[0] != 95]
+    assert bad == [], bad
+    #: The bookends, in the opposite direction: a minute before the fire is
+    #: refused by the COMING fire (not in flight), and the end is clear.
+    _, before_text = fires("2026-10-15T08:44:00Z", ceiling=2.0)
+    assert "grid: IN FLIGHT" not in before_text
+    assert fires(NIGHTLY_UNTIL, ceiling=2.0)[0] == 0
+
+
+def _iso_s(when: dt.datetime) -> str:
+    return when.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _iso_min(when: dt.datetime) -> str:
+    return when.strftime("%Y-%m-%dT%H:%MZ")

@@ -51,6 +51,21 @@ at all, which is the convincing zero this repo has paid for a dozen times.
 
 EXIT CODES: 0 CLEAR, 95 REFUSED, 2 usage.
 
+**TASK 187: THE GRID SEES A FIRE ALREADY IN FLIGHT.** As first written this
+file answered "is a fire COMING" and was read as "is it safe to stop the
+engine", and those are different questions for exactly as long as a long span
+is running. `next_fire` is the first fire strictly after `now` and every span's
+end was computed from that next fire alone, so a span that began before `now`
+was in no list: five minutes into the nightly's 08:45Z to 11:55Z the tool
+printed CLEAR, and 3 h 10 m of every 24 read safe with the engine loaded
+(driven 2026-10-15, before the fix: `--at 08:30Z` rc 95, `--at 08:50Z` rc 0
+naming the NEXT nightly a day away, `--at 11:50Z` rc 0 five minutes before the
+nightly ENDS). `prev_fire` is the repair, and the `after=now - 1 minute` the old
+caller passed to catch a fire exactly at `now` went with it: a sixty-second
+grace guessed against spans of up to 11,400 s, one constant below a margin
+derived from a measured nine-minute engine load.
+
+
 **95 AND NOT THE BRIEF'S 97.** 97 is TAKEN: `tools/four_gates.sh:256` documents
 it as a census VOID and three call sites emit it. Two different conditions
 sharing one code would make a grid refusal indistinguishable from a void in
@@ -465,6 +480,49 @@ def next_fire(cron: Cron, after: dt.datetime, zone: ZoneInfo, *, where: str) -> 
     )
 
 
+def prev_fire(
+    cron: Cron, at_or_before: dt.datetime, zone: ZoneInfo, *, where: str
+) -> dt.datetime | None:
+    """The last fire AT OR BEFORE `at_or_before`, or None within the search bound.
+
+    `next_fire`'s mirror, and the whole of task 187. Until this existed the grid
+    computed every span's END from the NEXT fire only, so a span that began
+    before `now` was in no list and five minutes into the nightly's 08:45Z to
+    11:55Z the tool printed CLEAR: `--at 08:30Z` refused and `--at 08:50Z`
+    cleared, 3 h 10 m of every 24 reading safe while the engine was loaded. The
+    tool answers "is a fire coming" and is read as "is it safe to stop the
+    engine", and those two differ exactly while a long span is in flight.
+
+    AT OR BEFORE, not strictly before, and that is the boundary the tests drive:
+    with `now` exactly ON a fire minute this returns `now` (the fire has just
+    started, its span is ahead of us) and `next_fire(after=now)` returns the one
+    after it, so the instant is counted once and by the right half. The old
+    caller's `after=now - 1 minute` existed to catch that fire and is gone with
+    it -- a sixty-second grace guessed against spans of up to 11,400 s.
+
+    ONLY THE LAST FIRE IS CONSIDERED. No job in this grid fires again inside its
+    own span (the briefing is 480 s every 3 h, the nightly 11,400 s a day), so
+    an earlier fire cannot still be running when a later one has started. A job
+    that overlapped itself would need a list here, and the day one is added the
+    runtime table's test is what reds.
+    """
+    local = at_or_before.astimezone(zone).replace(second=0, microsecond=0)
+    for _ in range(SEARCH_DAYS * 24 * 60 + 1):
+        naive = local.replace(tzinfo=None)
+        candidate = naive.replace(tzinfo=zone)
+        #: The UTC round trip, for the reason `next_fire` carries at length: a
+        #: wall minute inside a spring-forward gap does not exist, and
+        #: `astimezone` would invent a real instant for it. Walking BACKWARDS
+        #: does not change that; a guard written once and copied without its
+        #: round trip would be the same check-that-cannot-fail in a new
+        #: direction.
+        if candidate.astimezone(dt.UTC).astimezone(zone).replace(tzinfo=None) == naive:
+            if cron.matches(naive):
+                return candidate.astimezone(dt.UTC)
+        local -= dt.timedelta(minutes=1)
+    return None
+
+
 # --------------------------------------------------------------- the verdict
 
 
@@ -477,19 +535,44 @@ class Fire:
     job: GridJob
     at: dt.datetime
     until: dt.datetime
+    #: True when the fire is ALREADY RUNNING as of the `now` it was computed
+    #: for (`at <= now < until`), False when it is still to come. Task 187: the
+    #: grid was blind to the first kind, which is the kind that matters most,
+    #: because an outage taken inside one kills a call that is already loaded.
+    in_flight: bool = False
 
 
 def model_fires(
-    jobs: tuple[GridJob, ...], *, after: dt.datetime, zone: ZoneInfo
+    jobs: tuple[GridJob, ...], *, now: dt.datetime, zone: ZoneInfo
 ) -> list[Fire]:
-    """Every model-calling job's next fire and the end of its model span."""
+    """Every model-calling job's span that touches `now` or lies ahead of it.
+
+    Two per job at most: the PREVIOUS fire when its span has not ended (task
+    187), and the next one. A previous fire whose span is over is not listed,
+    because it cannot clash with any window starting at `now` and a line about
+    it would be noise in a header a reader has to scan.
+
+    The argument is `now` and not the old `after`, deliberately: a caller that
+    passed `after=now - 1 minute` to catch a fire exactly at `now` was buying a
+    sixty-second lookback with no relation to the spans it was guarding, and
+    `prev_fire`'s at-or-before is the honest form of the same intent.
+    """
     out: list[Fire] = []
     for job in jobs:
         if not job.model:
             continue
-        at = next_fire(parse_cron(job.cron, where=job.name), after, zone, where=job.name)
+        cron = parse_cron(job.cron, where=job.name)
+        started = prev_fire(cron, now, zone, where=job.name)
+        if started is not None:
+            until = started + dt.timedelta(seconds=job.span_s)
+            if until > now:
+                out.append(Fire(job=job, at=started, until=until, in_flight=True))
+        at = next_fire(cron, now, zone, where=job.name)
         out.append(Fire(job=job, at=at, until=at + dt.timedelta(seconds=job.span_s)))
-    return sorted(out, key=lambda f: f.at)
+    #: By START, and by NAME where two fires share one, so the header's order is
+    #: a property of the grid and not of dict iteration. An in-flight fire has
+    #: `at <= now` and so always sorts ahead of a coming one.
+    return sorted(out, key=lambda f: (f.at, f.job.name))
 
 
 def earliest_clean_start(
@@ -502,11 +585,15 @@ def earliest_clean_start(
     """The first instant from which the whole window clears every fire."""
     candidate = now
     for _ in range(64):
-        fires = model_fires(jobs, after=candidate - dt.timedelta(minutes=1), zone=zone)
+        fires = model_fires(jobs, now=candidate, zone=zone)
         close = candidate + dt.timedelta(seconds=window_s)
         clash = [f for f in fires if f.at < close and f.until > candidate]
         if not clash:
             return candidate
+        #: THE SPAN'S END, which is what brief 187 asks the refusal to offer: at
+        #: a candidate equal to an in-flight span's end, `until > candidate` is
+        #: False and that fire has stopped clashing, so the walk terminates
+        #: rather than proposing the same instant for ever.
         candidate = max(f.until for f in clash)
     return None
 
@@ -552,26 +639,53 @@ def report(
         f"grid: receipt window {_iso(now)} -> {_iso(close)} "
         f"(ceiling {ceiling_min:g} min + margin {margin_min:g} min)"
     )
-    fires = model_fires(jobs, after=now - dt.timedelta(minutes=1), zone=zone)
+    fires = model_fires(jobs, now=now, zone=zone)
     for fire in fires:
         inside = fire.at < close and fire.until > now
-        lines.append(
-            f"grid: next model fire {fire.job.name} at {_iso(fire.at)}, "
-            f"model call in flight to {_iso(fire.until)} "
-            f"({'INSIDE' if inside else 'outside'} the window)"
-        )
+        if fire.in_flight:
+            #: `IN FLIGHT --` IS A MACHINE-READABLE PREFIX, not decoration:
+            #: `four_gates.sh` lifts these lines into its `--force-window`
+            #: header so an overridden refusal names what is running (brief 187
+            #: step 3). An in-flight fire is INSIDE by construction -- it is
+            #: listed only when `until > now` -- and the word is printed anyway
+            #: so a reader comparing lines does not have to know that.
+            lines.append(
+                f"grid: IN FLIGHT -- {fire.job.name} fired at {_iso(fire.at)}, "
+                f"model call can be in flight to {_iso(fire.until)} "
+                f"({'INSIDE' if inside else 'outside'} the window)"
+            )
+        else:
+            lines.append(
+                f"grid: next model fire {fire.job.name} at {_iso(fire.at)}, "
+                f"model call in flight to {_iso(fire.until)} "
+                f"({'INSIDE' if inside else 'outside'} the window)"
+            )
     clash = [f for f in fires if f.at < close and f.until > now]
     if not clash:
         lines.append("grid: CLEAR")
         return 0, lines
     clean = earliest_clean_start(jobs, now=now, zone=zone, window_s=window_s)
     where = _iso(clean) if clean is not None else "none within 64 fires"
-    first = clash[0]
-    lines.append(
-        f"grid: REFUSED -- {first.job.name} fires at {_iso(first.at)} and its "
-        f"model call can be in flight to {_iso(first.until)}, inside this "
-        f"receipt's window; earliest clean start {where}"
-    )
+    #: THE IN-FLIGHT ONE LEADS. `fires` is sorted by start and an in-flight fire
+    #: has `at <= now`, so it already sorts first; this says so rather than
+    #: resting on it, because the whole point of 187 is that the reader must see
+    #: the running call and not the coming one. The sentence is in the PAST tense
+    #: for a fire that has started and the present for one that has not: the two
+    #: ask different things of the caller (wait for it to end; do not start).
+    in_flight = [f for f in clash if f.in_flight]
+    first = in_flight[0] if in_flight else clash[0]
+    if first.in_flight:
+        lines.append(
+            f"grid: REFUSED -- {first.job.name} fired at {_iso(first.at)} and its "
+            f"model call CAN BE IN FLIGHT RIGHT NOW, to {_iso(first.until)}, "
+            f"which is inside this receipt's window; earliest clean start {where}"
+        )
+    else:
+        lines.append(
+            f"grid: REFUSED -- {first.job.name} fires at {_iso(first.at)} and its "
+            f"model call can be in flight to {_iso(first.until)}, inside this "
+            f"receipt's window; earliest clean start {where}"
+        )
     return 95, lines
 
 

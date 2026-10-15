@@ -1850,3 +1850,112 @@ def test_THE_ARGUMENTS_ARE_REFUSED_BEFORE_ANY_DIRECTORY_IS_MADE(tmp_path, args, 
                          capture_output=True, text=True, cwd=tmp_path)
     assert got.returncode == 2, (why, got.stdout, got.stderr)
     assert not out.exists(), why
+
+
+# ===========================================================================
+# TASK 187: THE FORCED HEADER NAMES WHAT THE WINDOW IS ABOUT TO KILL
+# ===========================================================================
+
+#: 08:50Z on 2026-10-15: five minutes into the nightly's 08:45Z-11:55Z span,
+#: so the grid refuses because a call is ALREADY RUNNING rather than because
+#: one is coming. `CLASH_AT` above cannot serve: at 21:30Z every span in the
+#: grid is over and only a future fire clashes, which is the half that worked
+#: before 187. A pinned instant, for the `date.today()` reason the other
+#: stamps carry.
+IN_FLIGHT_AT = "2026-10-15T08:50:00Z"
+
+
+def test_A_FORCED_WINDOW_NAMES_THE_IN_FLIGHT_JOB_IT_IS_ABOUT_TO_KILL(tmp_path):
+    """Brief 187 step 3. A forced header that carries only the caller's reason
+    tells a later reader that somebody overrode something; what they need is
+    WHICH call was in flight when the engine went down, because that is the
+    call the force killed.
+
+    The coming fire was already legible in the grid's own REFUSED line. An
+    in-flight one did not exist as a line until 187, so it is lifted onto the
+    forced line too -- and the lift is a `sed` over a prefix, which is a
+    contract between two files, pinned at the writer in
+    `tests/test_job_grid.py::test_THE_IN_FLIGHT_LINE_IS_MACHINE_READABLE_for_the_receipts_force_header`
+    and at the reader here."""
+    planted = _plant_census_repo(tmp_path, census_own_during(os.getpid()))
+    _plant_grid(planted.parent.parent)
+    env = {**_stub_make(tmp_path), "CENSUS_CALLS": str(tmp_path / "calls-flight")}
+    out = tmp_path / "forced-in-flight"
+    got = subprocess.run(
+        ["bash", str(planted), "--window-minutes", "70", "--engine-outage", "tier-a",
+         "--force-window", "announced outage: the engine is down anyway",
+         "--grid-at", IN_FLIGHT_AT, str(out)],
+        capture_output=True, text=True, cwd=tmp_path, env=env)
+    assert got.returncode == 0, got.stdout + got.stderr
+    text = (out / "receipt.txt").read_text()
+    forced = [row for row in text.splitlines() if "FORCED by the caller" in row]
+    assert len(forced) == 1, text
+    assert "IN FLIGHT AND KILLED BY THIS WINDOW: nightly_window fired at " \
+           "2026-10-15T08:45:00Z" in forced[0], forced[0]
+    assert "2026-10-15T11:55:00Z" in forced[0], forced[0]
+    #: AND THE REASON IS STILL THERE: the addition does not displace what the
+    #: 180 arm pinned.
+    assert "announced outage: the engine is down anyway" in forced[0], forced[0]
+    assert "sum-of-exits 0" in text
+
+
+def test_A_FORCED_WINDOW_WITH_NOTHING_IN_FLIGHT_ADDS_NO_EMPTY_CLAUSE(tmp_path):
+    """The control, and the reason the clause is `${IN_FLIGHT:+...}` and not a
+    bare interpolation: at `CLASH_AT` the refusal is a COMING fire, nothing is
+    running, and the forced line must not end in a dangling `IN FLIGHT AND
+    KILLED BY THIS WINDOW:` with nothing after it. A header that prints an
+    empty list reads as an empty answer, which is the convincing zero in
+    punctuation."""
+    planted = _plant_census_repo(tmp_path, census_own_during(os.getpid()))
+    _plant_grid(planted.parent.parent)
+    env = {**_stub_make(tmp_path), "CENSUS_CALLS": str(tmp_path / "calls-noflight")}
+    out = tmp_path / "forced-no-flight"
+    got = subprocess.run(
+        ["bash", str(planted), "--window-minutes", "70", "--engine-outage", "tier-a",
+         "--force-window", "announced outage", "--grid-at", CLASH_AT, str(out)],
+        capture_output=True, text=True, cwd=tmp_path, env=env)
+    assert got.returncode == 0, got.stdout + got.stderr
+    text = (out / "receipt.txt").read_text()
+    forced = [row for row in text.splitlines() if "FORCED by the caller" in row]
+    assert len(forced) == 1, text
+    assert forced[0].endswith("announced outage"), forced[0]
+    assert "IN FLIGHT" not in forced[0], forced[0]
+
+
+def test_THE_RECEIPT_REFUSES_INSIDE_A_RUNNING_CALL_before_any_gate_runs(tmp_path):
+    """The end-to-end shape of 187: with an outage declared and no force, an
+    in-flight call stops the receipt at exit 95 and NO gate runs. Before 187
+    this stamp produced a `grid: verdict CLEAR` and 58 minutes of outage on
+    top of a model call that had been running for five.
+
+    `make` is stubbed and asserted NOT CALLED -- a receipt test whose success
+    path can start real work is the crossing of 2026-10-14, where a clearing
+    window launched the whole suite from inside the suite, twice."""
+    planted = _plant_census_repo(tmp_path, census_own_during(os.getpid()))
+    _plant_grid(planted.parent.parent)
+    calls = tmp_path / "make-calls"
+    stub = tmp_path / "bin"
+    stub.mkdir(exist_ok=True)
+    (stub / "make").write_text(NL.join([
+        "#!/usr/bin/env bash",
+        f'echo "$@" >> {calls}',
+        "echo '1 passed in 0.01s'",
+        "exit 0",
+    ]) + NL)
+    (stub / "make").chmod(0o755)
+    env = {**os.environ, "PATH": f"{stub}:{os.environ['PATH']}",
+           "CENSUS_CALLS": str(tmp_path / "calls-refused")}
+    out = tmp_path / "refused"
+    got = subprocess.run(
+        ["bash", str(planted), "--window-minutes", "70", "--engine-outage", "tier-a",
+         "--grid-at", IN_FLIGHT_AT, str(out)],
+        capture_output=True, text=True, cwd=tmp_path, env=env)
+    assert got.returncode == 95, got.stdout + got.stderr
+    text = (out / "receipt.txt").read_text()
+    assert "grid: IN FLIGHT -- nightly_window fired at 2026-10-15T08:45:00Z" in text, text
+    assert "RECEIPT refused " in text and "exit 95" in text
+    assert "GATE " not in text, text
+    #: THE STUB WAS NEVER CALLED. Asserted on the stub's own record rather than
+    #: on the absence of a `GATE` line, because a script that ran `make` and
+    #: failed to log it would pass the second check and not this one.
+    assert not calls.exists(), calls.read_text()
