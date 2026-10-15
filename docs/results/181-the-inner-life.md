@@ -243,6 +243,44 @@ a second window here costs a box nobody is talking to. Measured live while
 the two were running: `tier-a /v1/models -> 000` at 23:32:07Z on gx10-1.
 The union receipt is section 8b.
 
+## 8b. The union receipt
+
+```
+RECEIPT start 2026-10-15T00:40:05Z   end 2026-10-15T01:38:04Z
+sum-of-exits 0 over 5 gates: lint 0 test 0 test-overlay 0 test-orders 0 test-clock 0
+HEAD 0663d3fb  TREE 10a00a28  dirty-lines-before 0  dirty-lines-after 0
+8744 passed, 24 skipped, 2 deselected, 1 xfailed  (x3 orders)
+grid: verdict NOTED (grid exit 95, no engine outage declared)
+```
+
+Unit `gates181b`, on the union with gx10-1's 182 (`98ea3557`). The rebase was
+clean: **both `row_keys.py` copies moved in 182's push and neither side
+overlapped**, and `test_the_two_keys_modules_agree` derives `MIRRORED` from
+`vars(pk)`, so it covered 182's twelve new names and my two together without
+either of us listing anything.
+
+**8,744 = 8,720 + 24**, 182's additions as this box collects them. Not
+compared with gx10-1's 8,704 for gates182: same tree, different boxes, and the
+two counts are not comparable terms.
+
+**THE GRID REFUSED THIS WINDOW AND THE RECEIPT RAN, which is the designed
+answer twice over.** A 70-minute window opened at 00:40Z contains the 01:17Z
+briefing fire, so `job_grid.py` exited 95; gx10-2 declared no engine outage
+and the summary runs on gx10-1's Tier A, so the header reads `NOTED` and the
+fire was not this receipt's to kill. gx10-1 held its own restart off the same
+fire with the same tool, and its results 182 records the fill that fire
+produced — the first per-source briefing row. One grid, two boxes, one reading
+each, and neither of them arithmetic.
+
+**And a docs span arrived while it ran**, which is the class results 179 §6
+now names: `personality.md`, results 182 and brief 183 are all INPUTS to
+`make lint` through `record_check`, and `union_check` is right to pass them
+(rc 0, zero read dependencies — it looks for a path inside a read call and
+this tool reaches them through a directory prefix). What covers the push is
+the union `make lint` re-run on the merged tree: clean, 600 files,
+8 briefs and 6 results files numbered 176+. The eleven code subtrees are
+byte-identical to the receipted tree, asserted before the push.
+
 ## 9. The publish and the first passes
 
 (gx10-1: set `BRAIN_MIND_INNER_LIFE=1`, gated restart, and read the first
