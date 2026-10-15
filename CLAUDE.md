@@ -3305,6 +3305,22 @@ other worker's box; a brief names the box it is for.
   leaving perception's row_keys) was right about the mechanism and wrong by a
   factor of six, measured by collection as -12 test_row_keys, +6 test_recall,
   +4 test_mind_loop; a count difference is reconciled per file, never explained.
+- A CLAIM THAT RYAN IS OR IS NOT PRESENT CITES `person.enter` WITH ITS QUERY, OR IT
+  IS NOT MADE: from 22:30Z on 2026-10-14 to 05:xxZ gx10-1 reported 'nobody in
+  frame', 'the robot has not bid once' and 'he is not present', the planning
+  session relayed 'six reads wait on him being in frame' to Ryan three times, and
+  he had been there all evening ('I've been in frame all evening'): person.enter
+  in every hour from 21:xx to 05:xx (44 of 50 on the `id:` rung), 116
+  social.initiate rows, 18 voice turns from 03:02Z, the camera live at 20 ms,
+  the moment at best_who id:Ryan best_f 0.96. Nothing went blind but the
+  reader: absence was inferred from two readings DOWNSTREAM of presence (`runs`
+  read 0 three seconds after a restart and carried for hours; the rest scalar's
+  `resting: true, asleep: 393`, a function of time and decay that reads the
+  same with him in front of it), and the quiet gate had PRINTED `HIS last turn
+  03:02:13Z` on the restart's own step line under a `grep -c` that counted
+  OPEN headings and read nothing beneath. The planning session's half: a line
+  to Ryan saying work waits on him carries the presence read it rests on, and a
+  worker's 'he is not here' is relayed only with its query.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
