@@ -2214,6 +2214,12 @@ RECALL_UNSCOPED_REFUSED_SOURCE = "gateway"
 #: The `$.event` name. Keyed on `EVENT` above, like every other ledger event
 #: here -- a census that groups by `$.job` will not see this row, and is not
 #: meant to.
+#: BRAIN-ONLY, DELIBERATELY, on 177's precedent (the `TOOL_LOOP_REFUSED_READ_ONLY`
+#: note below). 185's brief asked for both `row_keys` modules; the row is written
+#: only by `brain.context.recall` and perception carries no `RECALL_*` name, so
+#: declaring it there would declare a key that module's writers never write.
+#: `test_the_two_keys_modules_agree` builds `MIRRORED` from `vars(pk)`, so
+#: mirroring applies to names perception HAS.
 RECALL_UNSCOPED_REFUSED_EVENT = "recall.unscoped_refused"
 
 #: Every key the refusal row carries, so a reader names one of these or it

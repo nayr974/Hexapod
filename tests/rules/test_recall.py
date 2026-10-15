@@ -692,9 +692,17 @@ def test_the_refusal_row_is_the_declared_shape(two_sessions, embedder):
     row = store.query("ledger", where={"source": RECALL_UNSCOPED_REFUSED_SOURCE})[-1]
     payload = json.loads(row["json"]) if isinstance(row["json"], str) else row["json"]
     assert set(payload) == set(RECALL_UNSCOPED_REFUSED_WRITES)
-    assert bk.RECALL_UNSCOPED_REFUSED_EVENT == pk.RECALL_UNSCOPED_REFUSED_EVENT
-    assert bk.RECALL_UNSCOPED_REFUSED_SOURCE == pk.RECALL_UNSCOPED_REFUSED_SOURCE
-    assert bk.RECALL_UNSCOPED_REFUSED_WRITES == pk.RECALL_UNSCOPED_REFUSED_WRITES
+    #: BRAIN-ONLY, and asserted as a DECISION rather than left as an absence.
+    #: 177's precedent (`row_keys.py`'s `TOOL_LOOP_REFUSED_READ_ONLY` note):
+    #: `MIRRORED` is built from `vars(pk)`, so mirroring applies to names
+    #: perception HAS, and declaring one its writers never write is the
+    #: invented-spelling fault from the declaration side. If somebody mirrors
+    #: these later, this fails and they read the note.
+    for name in ("RECALL_UNSCOPED_REFUSED_EVENT", "RECALL_UNSCOPED_REFUSED_SOURCE",
+                 "RECALL_UNSCOPED_REFUSED_WRITES"):
+        assert hasattr(bk, name), f"{name} must be declared brain-side"
+        assert not hasattr(pk, name), (
+            f"{name} is brain-only: perception writes no recall row (results 177/185)")
 
 
 def test_the_refusal_source_is_one_the_ledger_check_allows(two_sessions):

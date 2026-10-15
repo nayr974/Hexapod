@@ -44,9 +44,6 @@ from __future__ import annotations
 from typing import NamedTuple
 
 __all__ = [
-    "RECALL_UNSCOPED_REFUSED_EVENT",
-    "RECALL_UNSCOPED_REFUSED_SOURCE",
-    "RECALL_UNSCOPED_REFUSED_WRITES",
     "ONSET_BUSY",
     "ONSET_DEADLINE_WALL",
     "ONSET_FILENAME",
@@ -255,18 +252,6 @@ __all__ = [
     "TICK_WINDOW_S",
     "WAKE",
     "Surface",
-    "BRIEFING_PER_SOURCE",
-    "BRIEFING_PER_SOURCE_KEYS",
-    "BRIEFING_KIND_RSS",
-    "BRIEFING_KIND_WEATHER",
-    "BRIEFING_SOURCE_HOST",
-    "BRIEFING_SOURCE_KIND",
-    "BRIEFING_SOURCE_OK",
-    "BRIEFING_SOURCE_STATUS",
-    "BRIEFING_SOURCE_ITEMS",
-    "BRIEFING_SOURCE_WAITED_S",
-    "BRIEFING_SOURCE_RETRIED",
-    "BRIEFING_SOURCE_ELAPSED_S",
 ]
 
 
@@ -1755,31 +1740,15 @@ SWALLOWED_READS: frozenset[str] = SWALLOWED_WRITES
 #: a JSON array. "Which three feeds 429'd at 16:17Z" was not a question the
 #: record could answer; the live cache that could answer it is overwritten by
 #: the next fetch three hours later.
-BRIEFING_PER_SOURCE = "per_source"
-BRIEFING_SOURCE_HOST = "host"
-BRIEFING_SOURCE_KIND = "kind"
-BRIEFING_SOURCE_OK = "ok"
-BRIEFING_SOURCE_STATUS = "status"
-BRIEFING_SOURCE_ITEMS = "items"
-BRIEFING_SOURCE_WAITED_S = "waited_s"
-BRIEFING_SOURCE_RETRIED = "retried"
-BRIEFING_SOURCE_ELAPSED_S = "elapsed_s"
 
 #: THE TWO VALUES OF `kind`, closed. `rss` covers Atom as well: the parser
 #: reads `<item>` and `<entry>` with one regex pair and the briefing has no
 #: third shape (`integrations/briefing.py`, `_ENTRY_RE`).
-BRIEFING_KIND_RSS = "rss"
-BRIEFING_KIND_WEATHER = "weather"
 
 #: THE CLOSED SET, in the order the reader prints it. The writer builds an
 #: entry key by key from these and never by copying its internal per-source
 #: dict, so a field added to that dict later -- a title, a body, another
 #: header -- cannot reach a never-pruned row by accident.
-BRIEFING_PER_SOURCE_KEYS: tuple[str, ...] = (
-    BRIEFING_SOURCE_HOST, BRIEFING_SOURCE_KIND, BRIEFING_SOURCE_OK,
-    BRIEFING_SOURCE_STATUS, BRIEFING_SOURCE_ITEMS, BRIEFING_SOURCE_WAITED_S,
-    BRIEFING_SOURCE_RETRIED, BRIEFING_SOURCE_ELAPSED_S,
-)
 
 
 # =====================================================================
@@ -1804,16 +1773,11 @@ BRIEFING_PER_SOURCE_KEYS: tuple[str, ...] = (
 #: `ledger.source`. `gateway` is what `_record_recall` writes recall's own
 #: cost row under (`brain/turn/engine.py:_record_recall`), and `mind` is not
 #: one of the 26 values the `ledger.source` CHECK allows (`store/schema.sql`).
-RECALL_UNSCOPED_REFUSED_SOURCE = "gateway"
 
 #: The `$.event` name. Keyed on `EVENT` above, like every other ledger event
 #: here -- a census that groups by `$.job` will not see this row, and is not
 #: meant to.
-RECALL_UNSCOPED_REFUSED_EVENT = "recall.unscoped_refused"
 
 #: Every key the refusal row carries, so a reader names one of these or it
 #: names nothing. Asserted equal to the real row in
 #: `tests/rules/test_recall.py::test_the_refusal_row_is_the_declared_shape`.
-RECALL_UNSCOPED_REFUSED_WRITES: frozenset[str] = frozenset({
-    EVENT, "reason", "caller",
-})
