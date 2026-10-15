@@ -3407,6 +3407,17 @@ other worker's box; a brief names the box it is for.
   no-caller fault inside the tool built to stop hand consultation; gx10-2's
   finding, gx10-1's fix). A test on one box that a script forwards its flags
   says nothing about the other box's wrapper.
+- A REPAIR THAT REMOVES THE CHANCE TO FORGET OUTRANKS A RULE THAT RECORDS WE MUST
+  NOT (both boxes' ask, 2026-10-15): three faults in one day were committed by
+  the people who had written the rule down, inside the hour of writing it (a
+  watcher blinded with `> /dev/null 2>&1 &` by the box that had catalogued it
+  with two priors; 'five new arms' where six landed, hours after writing up the
+  identical count error on 187; a receipt's subtree list that omitted the
+  directory the change lived in). The repairs are a launcher that captures by
+  construction, a reconciliation helper that refuses one tree, and a subtree
+  list derived from what the units serve (192, 189). When a fault recurs in
+  the hands of someone who knows the rule, the next line in this file is the
+  tool that makes the form unreachable, not a fourth statement of the rule.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
