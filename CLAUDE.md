@@ -3399,7 +3399,14 @@ other worker's box; a brief names the box it is for.
   the reason, the grid's output kept as the line that NAMES the job the window
   kills and what recovers it, and the record counts that cost beside his turns.
   The inter-box hold on code pushes during a receipt is a different thing (it
-  prevents voided work, not downtime) and stays.
+  prevents voided work, not downtime) and stays. And THE WIRING IS ASSERTED ON
+  EVERY BOX THAT RUNS THE PROCEDURE: gx10-1's `window_receipt.sh:78` called
+  `four_gates.sh` with NO grid arguments, so no receipt on the box the briefs
+  were written for carried a grid line from 180's landing until gates188, while
+  gx10-2, calling the script directly, had it throughout (the `box_census.sh`
+  no-caller fault inside the tool built to stop hand consultation; gx10-2's
+  finding, gx10-1's fix). A test on one box that a script forwards its flags
+  says nothing about the other box's wrapper.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for

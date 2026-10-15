@@ -46,6 +46,14 @@ spends them); it updates the 4.1 note.
    above a floor, never by `object.enter`, with a specific question); the
    other three triggers stay;
    a test asserts the trigger set equals the three; the 4.1 note says so.
+0b. **The receipt no longer holds on the grid** (RYAN-DECISIONS 77): `tools/
+   four_gates.sh` keeps the grid read and its verdict line, which names the job
+   the window kills and what recovers it; the `exit 95` path goes and
+   `--force-window` with it (a flag that forces nothing teaches the next reader
+   that windows are held); `tools/job_grid.py` keeps its exit 95, the tool
+   reporting a clash. `tests/test_four_gates.py`'s refusal and forced arms
+   become assertions that the receipt does NOT hold, driven to fail on the
+   current script first.
 1. The frame names the moment set; the parser keeps an IDEA with an unknown
    moment under the default, counted; fixtures by calling the parser with
    the three shapes (known, unknown, no subject); reverse-apply shows the drop.
