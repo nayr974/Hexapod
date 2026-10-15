@@ -236,6 +236,80 @@ session was told before the receipt and did not ask for the worktree.
 brief's step 4: the brain unit imports this package, so the next publish there
 carries it and that publish's step line names it.
 
-## 8. The gates
+## 8. The gates, and three receipts for one task
 
-(filled at the receipt)
+```
+gates183   end 2026-10-15T02:53:04Z  sum-of-exits 0 over 5 gates
+           TREE 8d5af477  HEAD 6918cec0   8,750 passed x 3 orders
+           (the owner and the pin; the ruling not yet applied)
+gates183b  end 2026-10-15T04:01:59Z  sum-of-exits 0 over 5 gates
+           TREE ec0a1322  HEAD bd9aca73   8,750 passed x 3 orders
+           (the ruling applied; VOID as a union -- 185's code landed inside
+            its window)
+gates183c  end 2026-10-15T05:10:31Z  sum-of-exits 0 over 5 gates
+           TREE 6a033453  HEAD b39548e3   8,748 passed x 3 orders
+           (the union with 185 -- the one that certifies what is pushed)
+```
+
+All three green. The second was voided as a UNION and not as a tree: its own
+tree was certified and 185's code arrived underneath it.
+
+### Why there were three, and it was my own silence
+
+**The cross-box hold is message-based and I did not send the second message.**
+gates183 was announced to gx10-1 at 01:54Z with a hold to 03:19Z and closed
+green at 02:53Z; gates183b was launched at 03:03:09Z and announced only to the
+planning session. gx10-1 pushed 185's code at ~03:4xZ in good faith, into a
+window that existed in my terminal and nowhere else.
+
+**The rule, against myself: every receipt gets its own announcement, including
+the second one on the same task.** The announcement is per RUN, not per task,
+because the tree and the due time are what the other box holds against and
+both changed. "Still receipting 183" is not a message anybody received, and a
+hold that depends on memory is not a hold -- the standing-hold rule exists so
+the constraint lives in a message, and substituting memory for the message
+removes the only thing that made it binding.
+
+**gx10-1's half, which it volunteered:** ask before a code push when a receipt
+could plausibly be running on the other box. One message against 58 minutes,
+and it had the precedent from its own morning near-miss. **Either rule alone
+leaves the gap open in one direction**, so they are a pair: the receipt
+announces per run, the pusher asks.
+
+The cost landed on the cheap side -- 58 minutes of a box nobody is talking to,
+no engine down -- which is the asymmetry that decided the 181/182 push order.
+This is the instance that shows **the protocol has to carry that, not the
+judgement**.
+
+### The pre-check, and what a red receipt would have meant
+
+`make lint` and `make test` were run on the union BEFORE gates183c started:
+clean, and **8,748 passed**. So that window was spent on certification rather
+than discovery, and a red receipt would have meant the receipt's own
+environment and not the code -- a different and more useful finding than
+"something broke".
+
+### The -2, reconciled by collection and NOT derived from the count
+
+The union reads 8,748 against gates183b's 8,750. The obvious story -- 182's
+twelve `BRIEFING_*` mirror keys leaving `perception/row_keys.py`, since
+`MIRRORED` is derived from `vars(pk)` and parametrizes per name -- is **right
+about the mechanism and wrong by a factor of six**. Measured by
+`--collect-only` on gx10-1 against a worktree at `3a250f89`:
+
+```
+tests/rules/test_row_keys.py      329 -> 317   -12
+tests/rules/test_recall.py         36 ->  42    +6
+tests/rules/test_mind_loop.py     104 -> 108    +4
+tests/golden/test_compaction.py     2 ->   2     0
+                                              ----
+net                                             -2
+```
+
+**A NET IS THE SHAPE THAT HIDES TWO ERRORS.** Had the -2 been attributed to
+the mirror keys, the sentence would have been true and the number wrong, and
+the twelve would have gone unnoticed against the ten added -- which is the
+same shape as the morning's `gates168` near-miss, where +1 and -2 partly
+cancelled. 185's three `RECALL_*` names never enter that arithmetic at all:
+they were added and declared brain-only inside the same branch, so they were
+never in the before-tree's `vars(pk)`.
