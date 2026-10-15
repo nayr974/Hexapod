@@ -135,12 +135,54 @@ appeared before.
 
 **It could equally be the first clause**, if `restless` never reaches 0.6.
 Nothing in these rows distinguishes the two, because a trigger that does not
-fire writes nothing. **The discriminating read is the `restless` level series
-in `mind.drives` against `QUIET_FLOOR`**: if it crosses 0.6 and the trigger
-still never fired, the gap clause was the suppressor and this fix is load
-bearing; if it never crosses 0.6, the fix is latent and the floor is the
-question. That read needs the live store, so it is **routed to the planning
-session** with the publish, not claimed here.
+fire writes nothing.
+
+**AND THE DISCRIMINATING READ DOES NOT EXIST -- NOT LIVE, NOT ANYWHERE.** I
+named the `restless` level series in `mind.drives` as the cheap discriminator
+and said it only exists live. It does not exist at all. gx10-1 censused it:
+**`$.drives` is an object with ZERO KEYS on all 3,103 `mood_history` rows**,
+2026-09-06T22:50:27Z to 2026-10-15T21:54:03Z, the entire life of the table,
+with four sibling keys (`$.v`, `$.a`, `$.label`, `$.bored`) populated
+3,103 of 3,103 as the control -- a field that exists and was never filled,
+not a reader looking in the wrong place. The only reading anywhere is the
+`state.mind.drives` row, which is keyed by name and has no history: one
+instantaneous sample, `restless: 0.0`, against a floor of 0.6.
+
+One sample of a decaying quantity cannot say whether it ever crosses, so the
+floor is NOT thereby established as the answer; calling it one would be this
+file's own 9-of-13 fault with n reduced to 1.
+
+**So the hypothesis above is UNFALSIFIABLE FROM THE RECORD, and that is a
+finding about the instrument, not about the drive.** After gx10-1's publish,
+a `quiet` row appearing says the conjunction fired; a `quiet` row NOT
+appearing says nothing about which clause refused. This fix is load-bearing
+or latent and **the record looks identical either way** -- which is precisely
+the shape of the `last_pass_at` bug itself: a wrong value no reading could
+expose.
+
+**THE REPAIR, WITH ITS MECHANISM CORRECTED.** gx10-1 proposed a one-line
+change to the `mood_history` writer. Read at the writer, that is wrong and
+the conclusion still right: `mood.py:1272` ALREADY writes
+`"drives": dict(state.get("drives") or {})`. The empty object comes from
+`mood.py:595`, which initialises `"drives": {}`, and `:1208-1209`, which
+fills it only `if inputs.drives is not None` -- and the builder at
+`mood.py:1062` constructs `MoodInputs(...)` **without `drives=`**, so it
+takes the field's `None` default on every tick. `MoodInputs.drives`
+(`:825`) is a declared field with NO PRODUCER: the `Gate.decide`-has-no-caller
+family, in a dataclass default.
+
+The fix is therefore at the BUILDER -- read `state.mind.drives`' `levels` and
+pass them -- not at the row writer, and it needs a test that drives the
+caller rather than the helper. Thirty-nine days are lost and unrecoverable;
+the fortieth need not be.
+
+**NOT TAKEN INTO 192 HERE.** It is not among this brief's steps, it changes a
+live writer on the box that publishes, and it serves a personality.md section
+that would need its own audit row. A peer's view that it belongs in this
+brief is a view about scope, and scope is the planning session's -- the same
+reason 189 ROUTED `last_pass_at` instead of fixing it in flight, which is why
+this brief has a step 0 at all. Routed with the mechanism above and the note
+that the cheap moment to include it is before `gates192` starts.
 
 This is the same shape as 189's `REFLECTIVE_EXPIRED` finding: a thing that
 could not fire while something upstream was full, where freeing the upstream
