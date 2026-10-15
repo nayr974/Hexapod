@@ -664,6 +664,24 @@ def report(
     if not clash:
         lines.append("grid: CLEAR")
         return 0, lines
+    #: **WHAT THE WINDOW KILLS, AND WHAT BRINGS IT BACK** (task 189 step 0b,
+    #: RYAN-DECISIONS 77). Since the receipt no longer HOLDS for a clash, the
+    #: only thing the grid can do for its reader is say precisely what was lost
+    #: and when it returns -- and a cost with no recovery beside it reads as
+    #: permanent. The recovery is the job's OWN next fire after the one being
+    #: killed, so the briefing's is three hours out and the nightly's is the
+    #: next night, which is the clause that makes the nightly the expensive one
+    #: and the briefing the cheap one. `KILLED --` is a machine-readable prefix:
+    #: `four_gates.sh` lifts these onto its verdict line.
+    for fire in [f for f in fires if f.at < close and f.until > now]:
+        cron = parse_cron(fire.job.cron, where=fire.job.name)
+        recovery = next_fire(cron, fire.at, zone, where=fire.job.name)
+        lines.append(
+            f"grid: KILLED -- {fire.job.name} "
+            f"{'in flight from' if fire.in_flight else 'fires at'} {_iso(fire.at)} "
+            f"(model call to {_iso(fire.until)}); recovers at its next fire "
+            f"{_iso(recovery)}"
+        )
     clean = earliest_clean_start(jobs, now=now, zone=zone, window_s=window_s)
     where = _iso(clean) if clean is not None else "none within 64 fires"
     #: THE IN-FLIGHT ONE LEADS. `fires` is sorted by start and an in-flight fire

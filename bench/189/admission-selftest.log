@@ -1,0 +1,42 @@
+==============================================================================
+1. THE CENSUS, NULL BUCKET FIRST
+==============================================================================
+  query: SELECT json_extract(json, ?) AS k, COUNT(*) FROM ledger WHERE source = ? GROUP BY k ORDER BY (k IS NOT NULL), COUNT(*) DESC   params=('$.event', 'route')
+    route $.event = 'mind.inner_life': 11
+  query: SELECT json_extract(json, ?) AS k, COUNT(*) FROM ledger WHERE source = ? GROUP BY k ORDER BY (k IS NOT NULL), COUNT(*) DESC   params=('$.method', 'model_gateway')
+    model_gateway $.method = NULL (unclassified by this key): 1
+    model_gateway $.method = 'warm': 32
+    (on model_gateway the NULL bucket is the double-encoded shape: `json_extract` returns NULL on a row whose json is a STRING. The hourly table below unwraps twice and counts them; this census line does not.)
+
+==============================================================================
+2. THE DENOMINATORS
+==============================================================================
+  query: SELECT ts, json FROM ledger WHERE source = ? ORDER BY id ASC   params=('route',)
+  query: SELECT ts, json FROM ledger WHERE source = ? ORDER BY id ASC   params=('model_gateway',)
+    inner life:     11 in window / 11 all time
+    model_gateway:  33 in window / 33 all time
+
+==============================================================================
+3. BY HOUR
+==============================================================================
+    hour                    refused  passes   warm  errors   reasons
+    2026-10-15T00:00Z             1       2     30       0   {'dropped': 1}
+    2026-10-15T01:00Z             8       0      3       2   {'dropped': 8}
+    TOTAL                         9       2     33       2
+
+==============================================================================
+4. THE VERDICT
+==============================================================================
+    n = 2 hours with a tick.
+    refusal rate vs warm rows   rho = undefined (no spread)
+    refusal rate vs error rows  rho = undefined (no spread)
+
+    THE SENTENCE: no correlation can be computed -- one side has no spread across these hours, which is a statement about the window and not about the mechanism.
+
+==============================================================================
+SELF-TEST ASSERTIONS
+==============================================================================
+  query: SELECT ts, json FROM ledger WHERE source = ? ORDER BY id ASC   params=('route',)
+  query: SELECT ts, json FROM ledger WHERE source = ? ORDER BY id ASC   params=('model_gateway',)
+  2 passes, 9 refusals, 33 gateway rows (32 plain + 1 double-encoded, unwrapped)
+  read() returned 0 (0 = a verdict was reported)

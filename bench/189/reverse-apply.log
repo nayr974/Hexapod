@@ -1,0 +1,74 @@
+==============================================================================
+PRECONDITION: the HEAD blob must DIFFER from the working file
+==============================================================================
+  differs  brain/src/brain/mind_loop/inner_life.py  (HEAD 41356 bytes, working 52772)
+  differs  tools/four_gates.sh  (HEAD 58915 bytes, working 60263)
+  differs  tools/job_grid.py  (HEAD 32282 bytes, working 33446)
+  differs  brain/src/brain/mind_loop/inner_life.py  (HEAD 41356 bytes, working 52772)
+  differs  brain/src/brain/mind_loop/deliver.py  (HEAD 36572 bytes, working 37599)
+  differs  brain/src/brain/mind_loop/inner_life.py  (HEAD 41356 bytes, working 52772)
+
+==============================================================================
+BASELINE: every arm on the POST-189 tree, which must be green
+==============================================================================
+  PASS  step 0  the scene trigger is still armed and still fires
+        3 passed, 3 warnings in 0.26s
+  PASS  step 0b the receipt still HOLDS on a clash and --force-window still forces
+        6 passed in 3.49s
+  PASS  step 0b the grid names no casualty and no recovery
+        2 passed in 0.48s
+  PASS  step 1  an IDEA with an unknown moment is DROPPED, not kept
+        8 passed, 8 warnings in 0.37s
+  PASS  step 1  the shape parser requires the pipe, so a moment-less IDEA is malformed
+        7 passed, 7 warnings in 0.34s
+  PASS  step 2  the LIMIT cuts the population before the window and the predicate
+        3 passed, 3 warnings in 0.32s
+
+==============================================================================
+ARMS: the PRE-189 source restored, each arm must REPRODUCE
+==============================================================================
+  step 0  the scene trigger is still armed and still fires
+        sanity `armed\[TRIGGER_SCENE\] = r.newest_object_id`: post-189 2 -> pre-189 1  (they differ)
+        3 failed, 3 warnings in 0.27s
+        reproduced on: test_A_NEW_OBJECT_IS_NO_LONGER_A_TRIGGER, test_THE_TRIGGER_SET_IS_THE_THREE_and_scene_change_is_not_in_it, test_A_STALE_ARMED_SCENE_KEY_DOES_NOT_FIRE
+        REPRODUCED
+        restored: bytes identical, and `git diff` identical (18057 bytes, a DIRTY baseline)
+
+  step 0b the receipt still HOLDS on a clash and --force-window still forces
+        sanity `^      exit 95$`: post-189 0 -> pre-189 1  (they differ)
+        6 failed in 1.09s
+        reproduced on: test_THE_GRID_DOES_NOT_HOLD_AND_THE_GATES_RUN, test_FORCE_WINDOW_IS_ACCEPTED_AND_IGNORED_AND_SAYS_SO, test_THE_VERDICT_LINE_NAMES_THE_IN_FLIGHT_JOB_IT_KILLS, test_A_COMING_FIRE_IS_NAMED_WITHOUT_THE_IN_FLIGHT_WORDING, test_THE_RECEIPT_PROCEEDS_INSIDE_A_RUNNING_CALL_and_names_what_it_kills, test_AN_UNREADABLE_GRID_IS_NOT_AN_EMPTY_ONE_in_the_verdict
+        REPRODUCED
+        restored: bytes identical, and `git diff` identical (5171 bytes, a DIRTY baseline)
+
+  step 0b the grid names no casualty and no recovery
+        sanity `grid: KILLED -- `: post-189 1 -> pre-189 0  (they differ)
+        2 failed in 0.49s
+        reproduced on: test_THE_KILLED_LINE_NAMES_THE_JOB_AND_ITS_RECOVERY, test_A_KILLED_LINE_IS_PRINTED_FOR_EVERY_FIRE_THE_WINDOW_TOUCHES
+        REPRODUCED
+        restored: bytes identical, and `git diff` identical (1662 bytes, a DIRTY baseline)
+
+  step 1  an IDEA with an unknown moment is DROPPED, not kept
+        sanity `idea_default_moment`: post-189 2 -> pre-189 0  (they differ)
+        6 failed, 2 passed, 8 warnings in 0.39s
+        reproduced on: test_AN_IDEA_WITH_AN_UNKNOWN_MOMENT_IS_KEPT_UNDER_THE_DEFAULT[IDEA, test_AN_IDEA_WITH_AN_UNKNOWN_MOMENT_IS_KEPT_UNDER_THE_DEFAULT[IDEA, test_AN_IDEA_WITH_AN_UNKNOWN_MOMENT_IS_KEPT_UNDER_THE_DEFAULT[IDEA, test_AN_IDEA_WITH_AN_UNKNOWN_MOMENT_IS_KEPT_UNDER_THE_DEFAULT[IDEA, test_THE_DEFAULTED_MOMENT_IS_THE_AGENDAS_OWN_AND_TAKES_ANY_OPENING, test_THE_DROPS_ARE_COUNTED_BY_REASON_not_as_a_bare_number
+        REPRODUCED
+        restored: bytes identical, and `git diff` identical (18057 bytes, a DIRTY baseline)
+
+  step 1  the shape parser requires the pipe, so a moment-less IDEA is malformed
+        sanity `if not subject.strip():`: post-189 1 -> pre-189 0  (they differ)
+        3 failed, 4 passed, 7 warnings in 0.34s
+        reproduced on: test_AN_IDEA_WITH_AN_UNKNOWN_MOMENT_IS_KEPT_UNDER_THE_DEFAULT[IDEA, test_AN_IDEA_WITH_AN_UNKNOWN_MOMENT_IS_KEPT_UNDER_THE_DEFAULT[IDEA, test_A_LINE_THE_PARSER_REFUSES_IS_COUNTED_so_the_row_can_say_IT_TRIED
+        REPRODUCED
+        restored: bytes identical, and `git diff` identical (2374 bytes, a DIRTY baseline)
+
+  step 2  the LIMIT cuts the population before the window and the predicate
+        sanity `_rows_since_sql`: post-189 2 -> pre-189 0  (they differ)
+        2 failed, 1 passed, 3 warnings in 0.34s
+        reproduced on: test_SIX_HUNDRED_REFUSAL_ROWS_DO_NOT_HIDE_SIX_PASSES, test_THE_QUERY_PLAN_STILL_USES_THE_EVENT_INDEX
+        REPRODUCED
+        restored: bytes identical, and `git diff` identical (18057 bytes, a DIRTY baseline)
+
+==============================================================================
+6 of 6 arms reproduced; 0 still green
+==============================================================================

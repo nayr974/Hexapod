@@ -349,11 +349,28 @@ def parse_self_effect(kind: str, rest: str) -> dict[str, Any] | None:
         return {"kind": "FEEL", "tag": parts[0].lower(), "intensity": intensity,
                 "text": " ".join(parts[2:])[:200]}
     if kind == "IDEA":
-        #: `IDEA <subject> | <best moment>`. The pipe is required: an idea with
-        #: no moment is an agenda item that can be raised at any time, which is
-        #: the one thing section 3.5 says a faculty may not decide for itself.
-        subject, sep, moment = rest.partition("|")
-        if not sep or not subject.strip() or not moment.strip():
+        #: `IDEA <subject>` or `IDEA <subject> | <best moment>`. **THE SUBJECT
+        #: IS REQUIRED AND THE MOMENT IS NOT** (task 189 step 1).
+        #:
+        #: Until 189 the pipe was required too, on the reasoning written here
+        #: at the time: "an idea with no moment is an agenda item that can be
+        #: raised at any time, which is the one thing section 3.5 says a
+        #: faculty may not decide for itself." That reading was wrong about
+        #: WHO decides. `MOMENT_ANY` is the agenda's own default
+        #: (`agenda.py:166`), so an idea with no moment is routed by the
+        #: AGENDA, not by the faculty -- the faculty is declining to express a
+        #: preference, which is the opposite of deciding for itself.
+        #:
+        #: The cost of the old reading was measured: 186's first live hour
+        #: wrote three IDEAs and refused all three for a moment outside the
+        #: set, with the closed set already in the frame. A line this shape
+        #: refuses is the only output of the faculty that reaches the person.
+        #:
+        #: An EMPTY moment after the pipe (`IDEA tap |`) is the same case as no
+        #: pipe at all and takes the same route, because to a reader of the
+        #: row they are one thing: the model did not name a moment.
+        subject, _sep, moment = rest.partition("|")
+        if not subject.strip():
             return None
         return {"kind": "IDEA", "subject": subject.strip()[:200],
                 "best_moment": moment.strip().lower()[:40]}

@@ -5,9 +5,13 @@
 #   tools/four_gates.sh [grid flags] <output-dir>     take a receipt
 #     grid flags (task 180): --window-minutes <T> the caller's own ceiling;
 #     --engine-outage <name> (repeatable) what this window stops, which is what
-#     turns a grid clash into a refusal; --force-window <reason> overrides one for
-#     an announced outage, reason into the header; --grid-at <stamp> reads the grid
-#     as of a caller-supplied instant (dry runs and tests), printed as such.
+#     names what this window stops; --force-window <reason> is ACCEPTED AND
+#     IGNORED (189, RYAN-DECISIONS 77: the grid prints and never holds, so there
+#     is nothing to force -- it is still accepted for one landing because
+#     gx10-1's window_receipt.sh passes it, and removing it would exit 2 before
+#     gate 1 on a --collect unit, which reads as "still starting" over an empty
+#     directory); --grid-at <stamp> reads the grid as of a caller-supplied
+#     instant (dry runs and tests), printed as such.
 #   tools/four_gates.sh --nvrm-window <since> [<until>] [<label>]  print one NVRM reading
 #   tools/four_gates.sh --nvrm-self-test              drive the detector both ways
 #
@@ -531,7 +535,15 @@ while :; do
     --force-window)
       #: A REASON IS REQUIRED. An override with no reason is a silent override, and
       #: the whole value of the flag is that the receipt's header says why.
-      shift; FORCE_REASON="${1:-}"
+      shift
+      #: ACCEPTED AND IGNORED, with a line in the record (189 step 0b). The
+      #: flag forced the exit-95 hold, and the hold is gone; refusing the
+      #: argument outright would break a caller mid-window for no gain, and
+      #: silently accepting it would let an operator believe they had overridden
+      #: something. gx10-1 passed it on gates188 at 18:25Z with Ryan's standing
+      #: word as the reason, which is exactly the shape that stops being needed.
+      echo "note: --force-window is accepted and IGNORED since RYAN-DECISIONS 77; the grid prints and never holds, so there is nothing to force"
+      FORCE_REASON="${1:-}"
       test -n "$FORCE_REASON" || {
         echo "usage: --force-window <reason>  (a forced window with no reason is a silent override)"
         exit 2; }
@@ -599,23 +611,38 @@ mkdir -p "$DIR"
     if [ "$GRID_RC" -eq 0 ]; then
       echo "grid: verdict CLEAR (declared outage: ${OUTAGES:-none})"
     elif [ -z "$OUTAGES" ]; then
-      #: A REFUSAL WITH NOTHING DECLARED IS NOT THIS RECEIPT'S CASUALTY: it stops no
+      #: A CLASH WITH NOTHING DECLARED IS NOT THIS RECEIPT'S CASUALTY: it stops no
       #: engine, so the fire it names will run. Recorded, never acted on.
       echo "grid: verdict NOTED (grid exit $GRID_RC, no engine outage declared -- the fire above is not this receipt's to kill)"
-    elif [ -n "$FORCE_REASON" ]; then
-      #: THE OVERRIDDEN REFUSAL NAMES WHAT IS ALREADY RUNNING (brief 187 step 3).
-      #: A forced window that names only the caller's reason tells a later reader
-      #: that somebody overrode something; the one thing they need is WHICH call
-      #: was in flight when the engine went down, because that is the call the
-      #: force killed. The coming fire is already in the grid's own REFUSED line
-      #: above; an in-flight one was invisible until 187 gave it a line, so it is
-      #: lifted onto this one too. `sed -n s///p` over the captured text: no exit
-      #: is being read here, so there is no pipe-exit to get wrong.
-      IN_FLIGHT=$(printf '%s\n' "$GRID_OUT" | sed -n 's/^grid: IN FLIGHT -- //p' | tr '\n' '|' | sed 's/|$//; s/|/; /g')
-      echo "grid: verdict REFUSED (grid exit $GRID_RC) and FORCED by the caller: $FORCE_REASON${IN_FLIGHT:+ -- IN FLIGHT AND KILLED BY THIS WINDOW: $IN_FLIGHT}"
     else
-      echo "RECEIPT refused $(date -u +%FT%TZ) exit 95 (the job grid: a scheduled model call falls inside this receipt's window, and the caller declared an outage of ${OUTAGES}; --force-window <reason> overrides it for an announced outage. A REFUSAL IS NOT A RED and NOT A VOID: no gate ran.)"
-      exit 95
+      #: **THE GRID PRINTS AND NEVER HOLDS** (RYAN-DECISIONS 77, 2026-10-15,
+      #: Ryan unprompted: "Why are we waiting for clean windows? I've said over
+      #: and over again times that taking down the robot or making it offline is
+      #: not a concern? unless this is timing windows between the two boxes?").
+      #:
+      #: Until task 189 this block exited 95 before gate 1 and `--force-window`
+      #: existed to override it. Both are gone. Briefs 180 and 187 built the
+      #: hold out of the planning session's caution about the fills, not out of
+      #: anything Ryan asked for, and 187 had just made the refusal STRONGER by
+      #: teaching it to see a span already in flight -- four hours before he
+      #: closed the question. The grid read is worth more than the hold ever
+      #: was: it is the only thing that can say what a window cost.
+      #:
+      #: The inter-box hold on CODE PUSHES during a receipt is a different
+      #: thing and stays. That one prevents redone work, not downtime, which is
+      #: the distinction he drew himself.
+      KILLED=$(printf '%s\n' "$GRID_OUT" | sed -n 's/^grid: KILLED -- //p' | tr '\n' '|' | sed 's/|$//; s/|/; /g')
+      #: AN UNREADABLE GRID IS NOT AN EMPTY ONE. Both produce no `KILLED` line,
+      #: and collapsing them would print "nothing the grid could name" over a
+      #: grid that was never read -- the convincing zero, in the verdict line of
+      #: the tool built to stop exactly that. 180 made an unreadable grid a
+      #: refusal; 77 removed the refusal, so the distinction has to live in the
+      #: words.
+      if printf '%s\n' "$GRID_OUT" | grep -q "unreadable grid"; then
+        echo "grid: verdict PROCEEDING (grid exit $GRID_RC, outage ${OUTAGES}) -- THE GRID COULD NOT BE READ, so this receipt makes NO claim about what its window kills"
+      else
+        echo "grid: verdict PROCEEDING (grid exit $GRID_RC, outage ${OUTAGES}) -- THE WINDOW KILLS: ${KILLED:-nothing the grid could name}"
+      fi
     fi
   fi
   #: THE NVRM COUNT BOUNDED TO THIS RECEIPT'S OWN WINDOW, at both ends (gx10-1's

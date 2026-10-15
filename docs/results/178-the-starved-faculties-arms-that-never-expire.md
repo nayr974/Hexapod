@@ -218,6 +218,41 @@ So what is owed here is narrower and exactly stateable:
 * Audit row 4.3: "still starved, now by held arms the code fix cannot reach;
   repair 190", with gx10-1's before-and-after pair.
 
+### 6a. DISCHARGED AND CORRECTED, 2026-10-15T19:4xZ (gx10-1's read)
+
+Brain restarted 19:38:59.7Z carrying 178 and 188 over `1582c84c..3f718173`.
+`live_arms` **4/4 loom and 3/3 reverie**, exactly as this section predicted,
+recorded as 178 landing with no visible effect yet for the stated reason.
+**No new arm was written**, said plainly, with no substitute signal hunted
+for. The census re-taken by prefix: loom 32/32 ABSENT `expires_at`, reverie
+21/21 ABSENT, **preoccupation 0/34 ABSENT** -- the non-zero control proving
+the accessor and the path spelling are not manufacturing the zero. 0 rows with
+`first_seen >= 19:39:02` as the stricter discriminator against a decay
+rewrite, and 21 `state` rows written since the restart (two `curiosity.*`), so
+the writer is alive and the zero is not free.
+
+**AND THE OWED READ WE BOTH AGREED ON WAS POINTED AT AN UNREACHABLE COUNTER**
+(gx10-1's agent found it and contradicted gx10-1's own brief to say so; this
+correction is theirs, recorded here because the wrong expectation is in the
+bullets above). `REFLECTIVE_EXPIRED` **cannot arrive while the caps are
+full**: `prepare()` returns `None` at the cap check (`loom.py:194`) BEFORE
+`expired` is counted at `:199`, and `apply()` -- the only writer of
+`{"expired": ...}` at `:225` -- is reached only through a `Pass`. At 4/4 and
+3/3 neither faculty writes a `reflective_pass` row at all; the last loom pass
+is 2026-10-02T22:03:20.227Z and the last reverie 2026-10-02T21:01:45.494Z,
+thirteen days, zero since the restart.
+
+So the first FALSIFIABLE arrival of 178's instrumentation is
+`REFLECTIVE_EXPIRED_ARMS` on the **2026-10-16T08:45Z nightly row**
+(`loom.py:366`), which is cap-independent and should read 0. That is the read
+to take; the `expired` field is not readable until the caps clear, which is
+190's job.
+
+It is the same family as this file's own section 7 one level in: a counter
+whose arrival I reasoned about from the writer's EXISTENCE rather than from
+whether its caller can run today. Section 7 followed the fix one step to the
+rows already written; this follows it one step to the rows that will be.
+
 ## 7. 178 CANNOT FREE THE ARMS THAT ARE STARVING THE FACULTIES TODAY
 
 Found after the landing commit, from gx10-1's baseline, and it changes what

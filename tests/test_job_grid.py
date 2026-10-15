@@ -617,6 +617,76 @@ def test_THE_IN_FLIGHT_LINE_IS_MACHINE_READABLE_for_the_receipts_force_header():
     assert NIGHTLY_AT in rest and NIGHTLY_UNTIL in rest
 
 
+def test_THE_KILLED_LINE_NAMES_THE_JOB_AND_ITS_RECOVERY():
+    """**189 step 0b: the grid PRINTS and never HOLDS** (RYAN-DECISIONS 77).
+
+    With the hold gone, the only thing the grid can still do for its reader is
+    say precisely what the window costs -- and a cost with no recovery beside
+    it reads as permanent, which is the reading that made the hold look
+    reasonable in the first place. The nightly's recovery is the NEXT NIGHT and
+    the briefing's is three hours out; that asymmetry is the whole of why one
+    is expensive and the other is not, and it is now in the line rather than in
+    an operator's head.
+
+    `KILLED -- ` is the second machine-readable prefix in this file, lifted by
+    `four_gates.sh` onto its verdict line, and it is pinned here at the WRITER
+    for the same reason the in-flight prefix is: a prefix pinned only at the
+    reader is pinned nowhere."""
+    _, text = fires("2026-10-15T08:50:00Z", ceiling=2.0)
+    rows = [row for row in text.splitlines() if row.startswith("grid: KILLED -- ")]
+    assert len(rows) == 1, text
+    rest = rows[0][len("grid: KILLED -- "):]
+    #: THE JOB, THE SPAN, AND WHAT BRINGS IT BACK -- the three a reader of the
+    #: receipt alone needs, with no access to the grid or the conversation.
+    assert rest.startswith("nightly_window in flight from "), rest
+    assert NIGHTLY_AT in rest and NIGHTLY_UNTIL in rest, rest
+    assert "recovers at its next fire 2026-10-16T08:45:00Z" in rest, rest
+
+
+def test_A_KILLED_LINE_IS_PRINTED_FOR_EVERY_FIRE_THE_WINDOW_TOUCHES():
+    """One line per casualty, not one line for the first one found.
+
+    A window wide enough to span an in-flight call AND a coming fire kills
+    both, and a verdict naming only the first understates the cost by exactly
+    the thing a reader would most want to know. The control is the clear
+    window: no casualties, no lines, so an empty list cannot be produced by a
+    window that killed something.
+
+    The wording differs by tense on purpose -- `in flight from` for a call that
+    was cut off, `fires at` for one that will not happen -- because the two ask
+    different things of whoever reads the window's cost afterwards."""
+    #: A 190-minute window from inside the nightly. THE EXPECTATION IS THE
+    #: MEASURED SET AND NOT THE ONE I FIRST WROTE: this arm was drafted
+    #: expecting two casualties (the nightly and the briefing) and the grid
+    #: named THREE, because `boundary_0400` fires at 11:00Z inside the same
+    #: window. The third is the one that makes the point -- a verdict naming
+    #: only what its author remembered to look for is the understatement this
+    #: line exists to prevent.
+    _, text = fires("2026-10-15T08:50:00Z", ceiling=190.0)
+    rows = [row[len("grid: KILLED -- "):] for row in text.splitlines()
+            if row.startswith("grid: KILLED -- ")]
+    named = sorted(row.split()[0] for row in rows)
+    assert named == ["boundary_0400", "briefing_fetch", "nightly_window"], rows
+    flight = [row for row in rows if row.startswith("nightly_window")]
+    coming = [row for row in rows if row.startswith("briefing_fetch")]
+    assert "in flight from" in flight[0] and "fires at" not in flight[0], flight
+    assert "fires at" in coming[0] and "in flight from" not in coming[0], coming
+    #: and each carries its OWN recovery, which is the asymmetry that matters:
+    #: the briefing is back in three hours, the nightly not until tomorrow
+    #: night. Both are recoverable, which is exactly why ruling 77 is right
+    #: that neither is worth holding a window for -- but they are not
+    #: recoverable on the same scale, and only the line says so.
+    assert "recovers at its next fire 2026-10-16T08:45:00Z" in flight[0], flight
+    assert "recovers at its next fire 2026-10-15T13:17:00Z" in coming[0], coming
+    boundary = [row for row in rows if row.startswith("boundary_0400")]
+    assert "recovers at its next fire 2026-10-16T11:00:00Z" in boundary[0], boundary
+
+    #: THE CONTROL. A clear window names nothing, so the empty list above is
+    #: a property of the window and not of the reader.
+    rc, clear = fires(NIGHTLY_UNTIL, ceiling=2.0)
+    assert rc == 0 and "grid: KILLED" not in clear, clear
+
+
 def test_THE_WHOLE_BLIND_INTERVAL_IS_CLOSED_minute_by_minute():
     """**THE DEFECT WAS AN INTERVAL, NOT AN INSTANT**, so the arm is an
     interval too: every ten minutes from the nightly's fire to its end must

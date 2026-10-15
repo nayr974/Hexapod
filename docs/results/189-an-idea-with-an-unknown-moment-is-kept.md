@@ -1,0 +1,504 @@
+# Results 189: an IDEA with an unknown moment is kept, and the budget's query is honest
+
+Box: gx10-2. Brief: `docs/tasks/189-an-idea-with-an-unknown-moment-is-kept.md`
+(planning session, 2026-10-15). **Serves `docs/architecture/personality.md`
+sections 4.1 and 6.3.** Worker: gx10-2. Started 2026-10-15T18:0xZ on origin at
+`945218dd`; rebased onto 188 (`3f718173`) before the receipt.
+
+**Audit rows moved: 4.1.** Its status word does not change (LIVE) and the
+reasons inside it do: the faculty's four triggers become three, and the IDEA
+outcome it recorded as "no IDEA" plus "three written, three refused" becomes
+"kept under the default and counted". 6.3 is **unchanged and deliberately so**:
+the intentions row says the scanner and firing have no caller, and 189 touches
+what the agenda RECEIVES, not what raises it. An idea now reaches the agenda
+that previously did not; whether anything raises it is 6.3's own open item and
+this task did not close it. Saying that plainly is the point -- a brief that
+names two sections and moves one row should say why the other stayed.
+
+## 0. What this file claims, and what it does not
+
+Everything below was measured on gx10-2. **Nothing here is a reading of the
+live robot**: this box has no `hexapod.db` and must never have one, so every
+store in this file is a fixture built by calling the writer, and the one read
+that needs the live store (step 3) is a script handed to gx10-1 with its
+self-test, not a result. The first-hour re-read is gx10-1's after it publishes.
+
+---
+
+## 1. Step 0: the scene trigger is disabled
+
+RYAN-DECISIONS 75, 2026-10-15: *"yes disable it"*.
+
+`scene_change` leaves `TRIGGERS`; the name stays, because the rows already
+written carry the spelling and a census of past passes needs it. The arming row
+is kept as a dated comment rather than deleted, and the firing branch in
+`choose_trigger` is gone.
+
+**The reason, which is not "it was noisy".** The trigger armed on
+`r.newest_object_id` against a cursor -- a new object ID meant something new was
+in the room. Task 151 measured what an object ID is on this robot: 78,967
+durable `obj:` rows for 30 labels, because the tracker forgets an object after
+22.8 s while the median re-detection is 57.59 s, so a fresh key is minted on
+more than half of re-detections. The trigger was reading MINTING as NOVELTY. On
+gx10-1's first live hour it was 9 of 13 rows, the dominant trigger, and every
+one of them a mint rather than an arrival.
+
+**The return path is Ryan's own and is not "fix the object IDs"** (Ryan,
+2026-10-15: *"the old design relied on a novelty score from SEV events"*). When
+it comes back it is armed by SEV novelty above a floor and never by
+`object.enter`, so it does not depend on object identity being stable at all.
+The specific question that must be answered first is written into the code
+beside the disabled name: **which SEV field carries novelty today, and what is
+its distribution on a quiet hour** -- because a floor chosen without that is the
+`effective_salience` fault again, a value compared against a scale nobody
+measured.
+
+### 1a. A correction to my own report
+
+**I reported step 0 "built and green" before it was either.** The claim rested
+on a run of `tests/test_four_gates.py` and `tests/test_job_grid.py` -- 121
+passed -- which are the two files step 0 does not touch.
+`tests/rules/test_inner_life.py::test_A_NEW_OBJECT_IS_A_TRIGGER_and_only_once`
+was red the whole time, and the brief's own step-0 deliverable ("a test asserts
+the trigger set equals the three") did not exist. Found on resuming, by running
+the suite that owns the file.
+
+It is the publish-is-preceded-by-the-whole-tree rule in its smallest form: I
+ran the tests of the files I had edited in the last hour rather than the tests
+of the file I had edited first. Three arms now cover step 0:
+
+| arm | what it drives |
+|---|---|
+| `test_A_NEW_OBJECT_IS_NO_LONGER_A_TRIGGER` | twenty arrivals under twenty distinct keys (151's measured shape) arm nothing, and no `object_id` cursor is written |
+| `test_THE_TRIGGER_SET_IS_THE_THREE_and_scene_change_is_not_in_it` | `TRIGGERS` EQUALS the three, in priority order; the name still exists and is not in the set |
+| `test_A_STALE_ARMED_SCENE_KEY_DOES_NOT_FIRE` | a cursor from before the disabling still carrying `armed[scene_change]` fires nothing, and the key survives unread |
+
+The third exists because the code comment cited it before it was written. The
+key is deliberately not swept -- sweeping would lose the record of what the
+faculty was doing in the hour before 189 -- so `choose_trigger` is the thing
+that has to refuse it, and the worst available failure is a disabled faculty
+acting once on a stamp from before it was disabled.
+
+---
+
+## 2. Step 0b: the grid prints and never holds
+
+RYAN-DECISIONS 77, 2026-10-15, unprompted: *"Why are we waiting for clean
+windows? I've said over and over again times that taking down the robot or
+making it offline is not a concern? unless this is timing windows between the
+two boxes?"*
+
+`four_gates.sh` no longer exits 95 for a grid clash. `job_grid.py` keeps its
+own exit 95: that is the TOOL reporting a clash, which the ruling does not
+touch.
+
+### 2.0 A DEVIATION FROM THE BRIEF, WITH AN EXPIRY
+
+The brief says `--force-window` goes *"with it (a flag that forces nothing
+teaches the next reader that windows are held)"*. **It is still accepted here,
+ignored, with a printed note** -- a deviation, recorded as one, and its reason
+is cross-box sequencing rather than disagreement:
+
+> `note: --force-window is accepted and IGNORED since RYAN-DECISIONS 77; the
+> grid prints and never holds, so there is nothing to force`
+
+gx10-1's `window_receipt.sh` **passes `--force-window` today** -- it did so on
+gates188 at 18:25Z, with Ryan's standing word as the reason. If 189 lands with
+the flag removed, their next receipt dies at argument parsing with `exit 2`
+before gate 1, and because the unit is `--collect` it is reaped immediately,
+so `is-active` reads `inactive` over an empty output directory -- which is
+indistinguishable from "still starting". That is the 157 failure exactly, and
+it would land on the box that stops the robot's engine.
+
+The brief's reason is right and this does not dispute it, which is why the
+note's own wording says windows are never held. The sequence is: 189 lands
+accepting-and-ignoring, gx10-1 drops the flag from `window_receipt.sh`, and
+the argument is then removed outright. **Named to gx10-1 in the same message
+as this receipt's announcement so it is not left to be noticed.**
+
+The verdict line carries what the window costs:
+
+```
+grid: verdict PROCEEDING (grid exit 95, outage tier-a) -- THE WINDOW KILLS:
+  nightly_window in flight from 2026-10-15T08:45:00Z (model call to
+  2026-10-15T11:55:00Z); recovers at its next fire 2026-10-16T08:45:00Z
+```
+
+**The recovery clause is the part that makes the ruling legible.** A cost with
+no recovery beside it reads as permanent, which is the reading that made the
+hold look reasonable. Measured on a 190-minute window from inside the nightly,
+the grid names THREE casualties with three different recoveries:
+
+| job | killed | recovers |
+|---|---|---|
+| `nightly_window` | in flight from 08:45:00Z | 2026-10-16T08:45:00Z (tomorrow) |
+| `briefing_fetch` | fires at 10:17:00Z | 2026-10-15T13:17:00Z (three hours) |
+| `boundary_0400` | fires at 11:00:00Z | 2026-10-16T11:00:00Z (tomorrow) |
+
+I drafted that arm expecting TWO and the grid named three; `boundary_0400` is
+the one I had not thought to look for, and it is the whole argument for one
+line per casualty rather than one line for the first one found.
+
+### 2a. The convincing zero inside the verdict line
+
+An **unreadable** grid and an **empty** one both produce no `KILLED` line. The
+first draft of the verdict collapsed them and would have printed "nothing the
+grid could name" over a grid nobody read -- a convincing zero in the verdict
+line of the instrument built to stop convincing zeros. 180 had made an
+unreadable grid a refusal, so the distinction had been carried by the exit
+code; removing the refusal moved it into the words:
+
+```
+grid: verdict PROCEEDING (...) -- THE GRID COULD NOT BE READ, so this receipt
+  makes NO claim about what its window kills
+```
+
+### 2b. gx10-1's finding, which is the larger half of this step
+
+`window_receipt.sh:78` called `four_gates.sh "$OUT/gates"` with **no grid
+arguments**, so since 180 landed no receipt on gx10-1 had ever carried a grid
+line in its header -- the verdict existed only in messages between the boxes.
+gx10-1 added the forwarding (`shift 3` / `GRID_ARGS`) and gates188 is the first
+receipt anywhere whose header carries one.
+
+This matters for reading 189 honestly: **the thing step 0b removes (the HOLD)
+had never fired in a receipt, and the thing it keeps (the PRINT) had never
+produced anything.** Without gx10-1's fix, step 0b is a no-op dressed as a
+ruling. 180's flags were exercised end to end for the first time on 2026-10-15.
+
+### 2c. The crossing
+
+Removing `exit 95` turned `test_THE_GRID_REFUSES_AND_NO_GATE_RUNS` into a real
+receipt. That arm drove the real script against the real repo with no stubbed
+`make`, and the only thing that had ever kept it away from `make test` was the
+exit 95 it asserted. A full `uv run pytest -m "not replay"` ran against the
+live tree for about 100 s before I killed it by PID; the cgroup was checked, no
+survivors, tree clean, nothing published.
+
+**Recorded as a crossing**, and it is the 2026-10-14 crossing by a route the
+rule written after it does not cover. That rule says a test of a script whose
+SUCCESS PATH starts real work must stub the work. This arm was never driving a
+success path when it was written: **its safety was a property of the code under
+test, not of the test.** Changing the code under test revoked it.
+
+The repair is structural, not another stubbed arm.
+`test_NO_ARM_IN_THIS_FILE_CAN_REACH_THE_REAL_GATES` walks this file's own
+source for every `subprocess.run` that hands the receipt an output directory
+and asserts each passes `env=`, printing its denominator. **It found a third
+gap on its first run** -- a parametrized usage arm that is safe today only
+because every one of its argument sets happens to be malformed.
+
+### 2d. Four of my own errors inside the flip
+
+Each caught by the next assertion, listed because the pattern is one pattern:
+
+1. `"exit 95" not in text` -- wrong. The PROCEEDING line legitimately says
+   `grid exit 95`, the tool's exit, which the ruling keeps.
+2. `text.count("GATE ") == 5` read 6. A substring count; the file's older arm
+   already named each gate, and the fix is `text.count(f"GATE {gate} exit ")
+   == 1` per gate.
+3. Orphaned assertions left inside the new structural guard by a partial
+   replacement. Removed, with the one worth keeping rehomed.
+4. The unreadable-against-empty collapse in 2a above.
+
+And a fifth, in the query-plan pin of step 2 (section 4b), which is the same
+shape as 2: **a check that matches the name of the thing instead of the thing.**
+
+---
+
+## 3. Step 1: an IDEA with an unknown moment is kept
+
+### 3a. The frame was already naming the set, and it did not work
+
+The brief's repair has two halves: tell the model the closed set, and keep an
+idea whose moment is outside it. **The first half was already landed when the
+three refusals happened.** `_moments()` renders `mind.agenda.MOMENTS` into the
+frame and has done since 181, `8adced2e`, committed 2026-10-15T01:38:42Z
+(verified by reading that blob, not the log's default author date). The three
+refused IDEAs were in gx10-1's 06:06-07:00Z hour -- four and a half hours
+later.
+
+So the frame half changes nothing and the keep half is load-bearing. The
+sentence worth carrying out of this task: **a closed set in a prompt is a
+request, not a constraint.**
+
+### 3b. What changed
+
+| line | before 189 | after |
+|---|---|---|
+| `IDEA say hello \| arrival` | kept, moment `arrival` | unchanged |
+| `IDEA say hello \| whenever he is free` | **DROPPED** (`idea_unknown_moment`) | kept, moment `any`, `idea_default_moment` 1 |
+| `IDEA say hello` (no pipe) | **MALFORMED at the shape parser** | kept, moment `any`, counted |
+| `IDEA say hello \|` (empty moment) | **MALFORMED** | kept, moment `any`, counted |
+| `IDEA \| arrival` (no subject) | malformed | unchanged: malformed |
+
+Two files, because the old refusal lived in two places. `deliver._effect` made
+the pipe required; `apply_effects` checked the vocabulary. Both moved.
+
+### 3c. Which default, and why not the literal one
+
+The brief asked for *"the agenda's 'when he is back and not busy' or its
+nearest named equivalent; say which and why"*.
+
+**`MOMENT_ANY`, which is the agenda's own default** (`Item.best_moment` is
+`MOMENT_ANY` at `agenda.py:166`) and not a sixth name invented here.
+
+`arrival` is the literal reading of that phrase and it is the wrong answer: it
+would ASSERT A SPECIFIC OCCASION the model never claimed, and an item routed
+there is raised when he walks in and at no other opening. The model failed to
+name a moment, so the honest record is "no particular moment", which is what
+`any` means and how `moment_matches` reads it (`agenda.py:447-456`).
+
+The failure a wrong choice produces is **silent** -- the item sits in the
+agenda, correctly stored, and is simply never raised -- so it is driven rather
+than reasoned about. Measured against the five real openings:
+
+| `best_moment` | openings it matches |
+|---|---|
+| `any` | 5 of 5 |
+| `arrival` | 1 of 5 (`arrival`) |
+
+**The vocabulary is not widened**: `MOMENTS` has six names before 189 and six
+after, asserted.
+
+### 3d. `idea_default_moment` is a sibling of `IDEA`, not a drop
+
+It counts a KEPT idea, so counting it under `drops` would say the opposite of
+what happened; leaving it uncounted would make a model that never names a
+moment indistinguishable from one that always does, and that census is what
+decides whether the frame's vocabulary line is worth keeping.
+
+**The order of the three checks is load-bearing** and is commented as such:
+validity (a subject) first, capacity (the budget) second, routing (the moment)
+last. My first cut defaulted the moment before the budget check, so an idea
+refused for budget would still have incremented `idea_default_moment` -- the
+number whose job is to measure the frame, inflated by a cap that has nothing to
+do with it.
+
+186's drops-by-reason arm is left pointed at the same four lines on purpose and
+now reads **two** drops where it read three, with `idea_unknown_moment` absent
+from the dict rather than zero (a reason that was never counted also reads as
+zero).
+
+### 3e. The one remaining refusal is unreachable from the wire
+
+`idea_no_subject` in `apply_effects` **cannot be reached in production**:
+`deliver._effect` refuses a subjectless IDEA at the shape, so the line is
+counted by `malformed_effects` and never becomes an effect.
+
+It stays, and it is recorded as **untested-by-production rather than as
+implemented**, because the alternative is not a drop but a crash:
+`Item.__post_init__` raises `ValueError` on an empty subject, nothing between
+`apply_effects` and `asyncio.to_thread` catches it, and it would lose every
+other effect in the same pass AND the row that would have said why. The test
+drives the guard directly with `store=None` (proving it returns before any
+store call) and asserts the `ValueError` it stands in front of.
+
+**For the census: a non-zero `idea_no_subject` is a defect in the shape parser,
+not a model that wrote a bad line.**
+
+---
+
+## 4. Step 2: the window and the predicate move into the WHERE
+
+### 4a. The defect and the number that shows it
+
+`_rows_since` took the 500 newest rows of this faculty and applied the window
+bound and 186's `run_id` predicate in **Python afterwards**, so the LIMIT cut
+the population before either filter could see it.
+
+This is not a margin error. Post-186 the faculty writes a `capped` row on every
+refused tick, so the triggering condition ("a per-tick row type exists") is now
+permanently true.
+
+Driven: six real passes, then 600 refusal rows newer than them, all inside the
+window.
+
+| | `passes_this_hour` |
+|---|---|
+| before 189 | **0** -- the cap reads empty while it is fully spent |
+| after 189 | 6 |
+| control (the six passes deleted, the 600 refusals left) | 0 |
+
+600 and not 501 so the arm fails on the mechanism rather than an off-by-one,
+and the refusals are the NEWER rows because `ORDER BY id DESC` is what makes
+the limit bite on exactly the wrong end.
+
+### 4b. The SQL is a pre-filter; the Python is the authority
+
+Both filters still run in Python. They are not redundant with the SQL, they are
+its check.
+
+* **The window is exact in SQL**, through `CAST(json_extract(json,'$.at') AS
+  REAL) >= ?`. Not a bare comparison: `json_extract` returns whatever type the
+  payload carries and **in SQLite any text compares greater than any integer**,
+  so a string `at` would pass a numeric bound and be admitted for ever. `CAST`
+  matches `_float` on every shape, driven across six:
+
+  | `at` | admitted |
+  |---|---|
+  | float, inside the window | yes |
+  | float, outside | no |
+  | numeric string, outside -- **the trap** | no |
+  | numeric string, inside | yes |
+  | `"whenever"` | no |
+  | absent | no |
+
+  No writer produces a string `at` today; this is the guard for the day one
+  does, driven rather than asserted in a comment.
+
+* **The predicate is conservative in SQL and exact in Python.** `IS NOT NULL`
+  excludes only an absent or null `run_id`, which `bool()` also excludes; `""`
+  and `0` are left to Python. The asymmetry is deliberate and in the safe
+  direction, because a SQL predicate that is too narrow silently DROPS rows the
+  cap must count, which is the failure this step exists to remove.
+
+### 4c. The query plan, pinned -- and the pin's own first version was wrong
+
+Migration 0016 indexes `(source, json_extract(json,'$.event'), id DESC)`, and
+189 adds two clauses to this WHERE. A plan pin and not a timing, because the
+2026-10-14 `json LIKE` finding returned the right VALUE the whole time.
+
+The SQL is built by `_rows_since_sql` so the test plans **the application's own
+statement with bound parameters**, not a shorter stand-in.
+
+```
+used:    SEARCH ledger USING INDEX ledger_source_event_id (source=? AND <expr>=?)
+control: SEARCH ledger USING INDEX ledger_source_event_id (source=?)
+         USE TEMP B-TREE FOR ORDER BY
+```
+
+My first version asserted `"event" in plan`, **which the control satisfies**:
+the index is NAMED `ledger_source_event_id` whether or not the expression is
+being searched on. Both plans mention it; only one uses it. The pin is now
+`AND <expr>=?` present and `TEMP B-TREE` absent, with the degraded control
+asserted to degrade -- a control that does not fall over proves nothing about
+the assertion above it.
+
+### 4d. A finding named and NOT fixed
+
+`last_pass_at` passes no predicate, so post-186 it answers with the newest row
+of any kind, **including the `capped` row a refused tick writes**. A refused
+tick is not a run, so during and just after a cap episode it reports a last
+pass that never happened and `QUIET_MIN_GAP_S` is measured from the refusal.
+
+It is the same shape as the bug 186 fixed one caller along, and the fix is one
+keyword (`needs_run_id=True`). Left alone: 189's step 2 is the LIMIT/WHERE
+order, and 186 ruled this function's siblings explicitly without touching it,
+which may be deliberate. **Routed to the planning session**; named in the
+docstring so the next reader does not find it twice.
+
+---
+
+## 5. Step 3: the admission-refusal correlation read
+
+**NOT RUN. This box has no store and must never have one.**
+
+What exists is `bench/189/admission_correlation.py`: stdlib only, opens the
+store **read-only** through a `file:...?mode=ro` URI, never selects `json`
+whole, never prints a row, and emits only counts and closed-vocabulary names.
+It is gx10-1's to run against `~/.local/share/hexapod/hexapod.db`.
+
+It is published **run against a seeded fixture** (`--self-test`, log in
+`bench/189/admission-selftest.log`), which is not the same as run against the
+live store, and the header says so.
+
+Four things it does that a query typed fresh at the prompt would not:
+
+1. **It censuses first and prints the NULL bucket on the first line.** The warm
+   pass is identified by `method` on `model_gateway` rows and this box could
+   not read that vocabulary from a store, so the script does not GUESS a name:
+   it prints the distinct values with counts and lets `--warm-method` pick one,
+   defaulting to every tier-a row (a superset, erring toward over-counting the
+   engine's liveness, which is the safe direction for a question about
+   outages). Results 170's "no `briefing_fetch` row at all" over 263 of them is
+   the precedent.
+2. **It unwraps the double encoding twice.** About 5.2 percent of
+   `model_gateway` rows hold `json` as a JSON-encoded string. The fixture
+   carries one deliberately and the self-test asserts **33** rows, not 32 --
+   a reader that unwrapped once reports 32 and says nothing.
+   And the census's own NULL bucket IS that population, because `json_extract`
+   returns NULL on such a row; the script prints that the table and the census
+   disagree on purpose.
+3. **It writes its bound without a trailing `Z`**, to the column's own
+   precision: `'...41.475Z' < '...41Z'` because `.` sorts below `Z`, which
+   drops every row in the boundary second.
+4. **It refuses to report a correlation below `--min-hours` (default 6)** and
+   prints n beside both rho values. Ryan's own standing measure applies: 0 of
+   12 exposures in a day is not a baseline, and neither is a rank correlation
+   over four hours.
+
+The verdict sentence it is built to let gx10-1 write: a negative rho against
+`warm` means refusals rise as the engine's own liveness ticks fall, which is
+the shape results 186 section 9b suspected -- the restraint weakest where it
+should be strongest.
+
+---
+
+## 6. The reverse-applies
+
+`bench/189/reverse_apply.py`, log at `bench/189/reverse-apply.log`. The brief
+asked for three; there are **six**, because step 0b and step 1 each span two
+files and a shared restore has to be split by test set to say which claim it is
+reproducing.
+
+| step | file restored to pre-189 | sanity line (must differ) | result |
+|---|---|---|---|
+| 0 | `inner_life.py` | `armed[TRIGGER_SCENE] = ...` 2 -> 1 | 3 failed, REPRODUCED |
+| 0b | `four_gates.sh` | `^      exit 95$` 0 -> 1 | 6 failed, REPRODUCED |
+| 0b | `job_grid.py` | `grid: KILLED -- ` 1 -> 0 | 2 failed, REPRODUCED |
+| 1 | `inner_life.py` | `idea_default_moment` 2 -> 0 | 6 failed, REPRODUCED |
+| 1 | `deliver.py` | `if not subject.strip():` 1 -> 0 | 3 failed, REPRODUCED |
+| 2 | `inner_life.py` | `_rows_since_sql` 2 -> 0 | 2 failed, REPRODUCED |
+
+**6 of 6 reproduced; 0 still green.**
+
+Four clauses of the harness earn their place, each from a named fault:
+
+* **A precondition that the HEAD blob DIFFERS from the working file**, so
+  running it after 189 lands fails loudly instead of measuring one tree twice.
+* **A sanity line either side that must differ.** 178's harness ran
+  `git stash push ... || git checkout HEAD~1 -- ...`, the stash succeeded, the
+  fallback never ran, and both halves measured the same tree -- an honest count
+  of the wrong tree, printed as a tidy +0.
+* **A post-condition that names its comparison state.** 189's subjects are
+  uncommitted, so `git diff --quiet` would report "it did not come back clean"
+  on a perfectly restored tree (164's fault). It asserts the bytes equal the
+  snapshot AND that `git diff` on the path is byte-identical to what it was
+  before the arm, printing which it saw -- every arm here reports a **DIRTY**
+  baseline, correctly.
+* **No `-q`.** `pyproject.toml:55` already carries one and a second makes
+  `-qq`, which suppresses the summary line.
+
+One arm **passed on the pre-189 source and is recorded as such**:
+`test_THE_WINDOW_BOUND_IS_IN_THE_SQL_and_a_string_at_cannot_pass_it`. Correct
+-- the Python `_float` path already handled every shape. It is a guard for the
+new SQL, not a reproduction of a defect, and calling it a reproduction would be
+the same overstatement this section exists to avoid.
+
+---
+
+## 7. The 4.1 note
+
+The prose edit in section 4.1 is the one the brief asked for and nothing
+further; the planning session owns that file's prose and the rest of the change
+here is the audit row. The 4.1 row keeps **LIVE** and records: three triggers
+not four, with 75's return path; an IDEA with an unknown moment kept under
+`any` and counted `idea_default_moment`; the subject as the only refusal; and
+the budget query's window and predicate ahead of its limit.
+
+## 8. What is owed after this
+
+* gx10-1 publishes by a gated restart (the grid consulted and PRINTED, never
+  held) and re-reads the first hour: IDEAs by outcome (kept known, kept
+  default, refused no subject), the agenda rows with origin `inner_life`
+  counted, the budget series.
+* gx10-1 runs `bench/189/admission_correlation.py` and writes section 5's
+  verdict sentence with its n.
+* **Routed to the planning session, not numbered here:** `last_pass_at`'s
+  missing predicate (section 4d); a launcher default so a watcher captures its
+  output by construction (gx10-1's third instance of blinding its own
+  instrument); and a reconciliation helper that refuses to report a delta it
+  did not measure on two demonstrably different trees (my own, section 6's
+  second clause). All three are repairs at the layer that makes the mistake
+  unreachable, which is why they are not CLAUDE.md lines.

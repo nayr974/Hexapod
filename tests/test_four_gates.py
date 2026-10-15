@@ -1683,25 +1683,94 @@ CLASH_AT = "2026-10-14T21:30:00Z"
 CLEAR_AT = "2026-10-14T20:45:00Z"
 
 
-def test_THE_GRID_REFUSES_AND_NO_GATE_RUNS(tmp_path):
-    """Exit 95, and the proof that nothing ran: no `GATE ` line, no census.
+def test_THE_GRID_DOES_NOT_HOLD_AND_THE_GATES_RUN(tmp_path):
+    """**RYAN-DECISIONS 77, 2026-10-15: the grid PRINTS and never HOLDS.**
 
-    A refusal is neither a red (1) nor a void (97): the tree is not wrong and
-    the measurement is not spoiled -- it was never taken."""
-    out = tmp_path / "refused"
+    This arm used to be `test_THE_GRID_REFUSES_AND_NO_GATE_RUNS` and asserted
+    exit 95 with no `GATE ` line. Ryan closed the question unprompted ("Why
+    are we waiting for clean windows? I've said over and over again times that
+    taking down the robot or making it offline is not a concern?"), so the
+    clash is a line in the record and the receipt proceeds.
+
+    **THIS TEST'S OWN SAFETY WAS THE BEHAVIOUR IT TESTED**, which is why 189
+    cost a crossing. It ran the REAL script against the REAL repo with no
+    stubbed `make`, and what stopped it reaching `make test` was the exit 95 it
+    asserted. The moment the hold came out, the first run of this file
+    launched the whole suite from inside the suite -- the 2026-10-14 crossing
+    again, by a route the rule written after it did not cover, because the arm
+    was not driving a success path when it was written. It now plants a repo
+    and stubs `make`, like every other arm that can reach a gate.
+    """
+    planted = _plant_census_repo(tmp_path, census_own_during(os.getpid()))
+    _plant_grid(planted.parent.parent)
+    env = {**_stub_make(tmp_path), "CENSUS_CALLS": str(tmp_path / "calls-noholD")}
+    out = tmp_path / "proceeded"
     got = subprocess.run(
-        ["bash", str(SCRIPT), "--window-minutes", "70", "--engine-outage", "tier-a",
+        ["bash", str(planted), "--window-minutes", "70", "--engine-outage", "tier-a",
          "--grid-at", CLASH_AT, str(out)],
-        capture_output=True, text=True, cwd=tmp_path)
-    assert got.returncode == 95, got.stdout + got.stderr
+        capture_output=True, text=True, cwd=tmp_path, env=env)
+    assert got.returncode == 0, got.stdout + got.stderr
     text = (out / "receipt.txt").read_text()
-    assert "RECEIPT refused " in text, text
-    assert "exit 95" in text
+    #: THE CLASH IS STILL READ AND STILL NAMED -- the grid's value was never
+    #: the hold, it is the only thing that can say what a window cost.
     assert "briefing_fetch fires at 2026-10-14T22:17:00Z" in text, text
+    assert "grid: verdict PROCEEDING" in text, text
+    assert "THE WINDOW KILLS: briefing_fetch" in text, text
+    assert "recovers at its next fire 2026-10-15T01:17:00Z" in text, text
+    #: AND THE GATES RAN, which is the whole of what changed.
+    assert "RECEIPT refused " not in text, text
+    #: `grid exit 95` IS STILL IN THE HEADER and must be: `job_grid.py` keeps
+    #: its 95 because that is the TOOL reporting a clash, and the record wants
+    #: it. What 189 removed is the RECEIPT acting on it. Asserting the string
+    #: absent would have pinned the wrong half -- it was the first thing this
+    #: arm got wrong.
+    assert "grid exit 95" in text, text
+    #: THE WHOLE GRID READ SURVIVES, including the line that used to be the
+    #: hold's justification. Kept from the arm this replaced, because the
+    #: ruling removed an action and not a measurement.
     assert "earliest clean start 2026-10-14T22:25:00Z" in text, text
-    assert "GATE " not in text, text
-    assert "census before" not in text, text
-    assert "RECEIPT end" not in text, text
+    #: EACH GATE BY NAME, not `text.count("GATE ")`, which read 6 against my
+    #: 5 -- a substring count over a header that says "GATE" somewhere else
+    #: too. The file's older arm already used this form and I typed a weaker
+    #: one beside it.
+    for gate in ("lint", "test", "test-overlay", "test-orders", "test-clock"):
+        assert text.count(f"GATE {gate} exit ") == 1, (gate, text)
+    assert "sum-of-exits 0" in text
+
+
+def test_NO_ARM_IN_THIS_FILE_CAN_REACH_THE_REAL_GATES():
+    """**THE STRUCTURAL GUARD, because the crossing above was not caught by a
+    rule, it was caught by a 100-second test run.**
+
+    Every `subprocess.run` in this file that hands the receipt script an OUTPUT
+    DIRECTORY must pass `env=`, which is how `_stub_make` reaches it. An arm
+    that does not is one behaviour change away from launching the real suite,
+    and the reading modes (`--nvrm-*`, `-n`, `--help`) take no directory and so
+    cannot.
+
+    A denominator is printed, because a guard that finds nothing and a guard
+    pointed at nothing print the same empty list.
+    """
+    src = pathlib.Path(__file__).read_text()
+    calls = re.findall(r"subprocess\.run\(\s*\[(.*?)\][^)]*?\)", src, re.S)
+    assert len(calls) >= 15, (
+        f"only {len(calls)} subprocess.run calls found -- the regex missed some")
+    directory_arms, unguarded = 0, []
+    for whole in re.finditer(r"subprocess\.run\(\s*\[(?P<argv>.*?)\](?P<rest>.*?)\)\n", src, re.S):
+        argv, rest = whole.group("argv"), whole.group("rest")
+        if "SCRIPT" not in argv and "planted" not in argv:
+            continue
+        if "str(out)" not in argv:           # a reading mode: no directory, no gates
+            continue
+        directory_arms += 1
+        if "env=" not in rest:
+            unguarded.append(argv.strip().replace("\n", " ")[:90])
+    assert directory_arms >= 8, f"only {directory_arms} directory arms seen; the matcher is blind"
+    assert unguarded == [], (
+        f"{len(unguarded)} of {directory_arms} directory arms pass no env=, "
+        f"so they run the REAL make: "
+        + "; ".join(unguarded)
+    )
 
 
 def test_THE_WINDOW_IS_THE_CALLERS_CEILING_end_to_end(tmp_path):
@@ -1730,7 +1799,15 @@ def test_THE_WINDOW_IS_THE_CALLERS_CEILING_end_to_end(tmp_path):
         ["bash", str(planted), "--window-minutes", "70", "--engine-outage", "tier-a",
          "--grid-at", CLASH_AT, str(tmp_path / "long")],
         capture_output=True, text=True, cwd=tmp_path, env=env)
-    assert long_.returncode == 95, long_.stdout
+    #: THE CEILING STILL CHANGES THE VERDICT, which is what this arm is for
+    #: (brief 180 step 3: one instant, two ceilings, two outcomes). What it no
+    #: longer changes is whether the receipt RUNS -- both exit 0 since 189, and
+    #: the difference is CLEAR against PROCEEDING-and-naming-the-cost. An arm
+    #: that had kept asserting the exit would have been asserting the hold.
+    assert long_.returncode == 0, long_.stdout + long_.stderr
+    long_text = (tmp_path / "long" / "receipt.txt").read_text()
+    assert "grid: verdict PROCEEDING" in long_text, long_text
+    assert "THE WINDOW KILLS: briefing_fetch" in long_text, long_text
 
 
 def test_A_CLASH_WITH_NO_DECLARED_OUTAGE_IS_NOTED_AND_NEVER_REFUSED(tmp_path):
@@ -1754,10 +1831,16 @@ def test_A_CLASH_WITH_NO_DECLARED_OUTAGE_IS_NOTED_AND_NEVER_REFUSED(tmp_path):
     assert "sum-of-exits 0" in text
 
 
-def test_A_FORCED_WINDOW_RUNS_AND_CARRIES_ITS_REASON_INTO_THE_HEADER(tmp_path):
-    """Brief 180 step 1's override, for an announced outage. The reason is in
-    `receipt.txt`, because an override whose reason lives in somebody's
-    terminal is an override nobody can audit."""
+def test_FORCE_WINDOW_IS_ACCEPTED_AND_IGNORED_AND_SAYS_SO(tmp_path):
+    """**The flag outlived the thing it forced** (RYAN-DECISIONS 77, 189).
+
+    It overrode the exit-95 hold; the hold is gone. It is accepted so a caller
+    mid-window is not broken for no gain, and it PRINTS that it is ignored,
+    because silently accepting it would let an operator believe they had
+    overridden something -- which is the `_flag` denylist fault in an argument
+    parser. gx10-1 passed it on `gates188` at 18:25Z with Ryan's standing word
+    as the reason, four hours after 187 made the hold stronger; that is the
+    shape that stops being needed."""
     planted = _plant_census_repo(tmp_path, census_own_during(os.getpid()))
     _plant_grid(planted.parent.parent)
     env = {**_stub_make(tmp_path), "CENSUS_CALLS": str(tmp_path / "calls-forced")}
@@ -1769,8 +1852,10 @@ def test_A_FORCED_WINDOW_RUNS_AND_CARRIES_ITS_REASON_INTO_THE_HEADER(tmp_path):
         capture_output=True, text=True, cwd=tmp_path, env=env)
     assert got.returncode == 0, got.stdout + got.stderr
     text = (out / "receipt.txt").read_text()
-    assert ("grid: verdict REFUSED (grid exit 95) and FORCED by the caller: "
-            "announced outage: the engine is down anyway") in text, text
+    note = "--force-window is accepted and IGNORED since RYAN-DECISIONS 77"
+    assert note in got.stdout, got.stdout
+    assert "grid: verdict PROCEEDING" in text, text
+    assert "FORCED by the caller" not in text, text
     assert "sum-of-exits 0" in text
 
 
@@ -1794,11 +1879,18 @@ def test_A_CALLER_SUPPLIED_STAMP_IS_LABELLED_AS_ONE(tmp_path):
     """The `--nvrm-window <until>` lesson: a reading taken as of a time
     nobody chose is a wrong window wearing a right one's face, so the header
     says the clock was not this box's."""
+    #: PLANTED AND STUBBED, for the reason in
+    #: `test_THE_GRID_DOES_NOT_HOLD_AND_THE_GATES_RUN`: before 189 this arm was
+    #: safe only because the grid refused before gate 1, and it never asserted
+    #: the refusal, so it was relying on behaviour it did not even mention.
+    planted = _plant_census_repo(tmp_path, census_own_during(os.getpid()))
+    _plant_grid(planted.parent.parent)
+    env = {**_stub_make(tmp_path), "CENSUS_CALLS": str(tmp_path / "calls-stamped")}
     out = tmp_path / "stamped"
     subprocess.run(
-        ["bash", str(SCRIPT), "--window-minutes", "70", "--engine-outage", "tier-a",
+        ["bash", str(planted), "--window-minutes", "70", "--engine-outage", "tier-a",
          "--grid-at", CLASH_AT, str(out)],
-        capture_output=True, text=True, cwd=tmp_path)
+        capture_output=True, text=True, cwd=tmp_path, env=env)
     text = (out / "receipt.txt").read_text()
     assert f"grid: read as of {CLASH_AT} -- A CALLER-SUPPLIED STAMP, NOT THIS BOX'S CLOCK" in text
 
@@ -1819,7 +1911,7 @@ def test_A_RECEIPT_WITH_NO_CEILING_SAYS_SO_RATHER_THAN_CLAIMING_CLEAR(tmp_path):
     assert "grid: verdict" not in text
 
 
-def test_AN_UNREADABLE_GRID_REFUSES_A_DECLARED_OUTAGE(tmp_path):
+def test_AN_UNREADABLE_GRID_IS_NOT_AN_EMPTY_ONE_in_the_verdict(tmp_path):
     """A planted repo with NO `jobs.yaml`: the reader cannot answer, so the
     receipt does not start. An unreadable grid is a refusal and never a clear,
     in the script as in the helper."""
@@ -1831,10 +1923,24 @@ def test_AN_UNREADABLE_GRID_REFUSES_A_DECLARED_OUTAGE(tmp_path):
         ["bash", str(planted), "--window-minutes", "70", "--engine-outage", "tier-a",
          "--grid-at", CLEAR_AT, str(out)],
         capture_output=True, text=True, cwd=tmp_path, env=env)
-    assert got.returncode == 95, got.stdout + got.stderr
+    assert got.returncode == 0, got.stdout + got.stderr
     text = (out / "receipt.txt").read_text()
+    #: 180 made an unreadable grid a REFUSAL, never a clear. 77 removed the
+    #: refusal, so the distinction has to survive in the WORDS: an unreadable
+    #: grid and a grid with nothing to kill both produce no `KILLED` line, and
+    #: collapsing them would print "nothing the grid could name" over a grid
+    #: nobody read -- the convincing zero inside the verdict line of the tool
+    #: built to stop it.
     assert "unreadable grid" in text, text
-    assert "GATE " not in text
+    assert "THE GRID COULD NOT BE READ" in text, text
+    assert "nothing the grid could name" not in text, text
+    #: AND THE GATES RAN. Before 189 this asserted they had NOT: an unreadable
+    #: grid refused the receipt outright. Under 77 the receipt proceeds on a
+    #: grid it could not read, which is the right trade only because the header
+    #: says so in the line above -- the record carries the blindness instead of
+    #: the hold carrying it.
+    for gate in ("lint", "test", "test-overlay", "test-orders", "test-clock"):
+        assert text.count(f"GATE {gate} exit ") == 1, (gate, text)
 
 
 @pytest.mark.parametrize("args,why", [
@@ -1846,8 +1952,14 @@ def test_AN_UNREADABLE_GRID_REFUSES_A_DECLARED_OUTAGE(tmp_path):
 ])
 def test_THE_ARGUMENTS_ARE_REFUSED_BEFORE_ANY_DIRECTORY_IS_MADE(tmp_path, args, why):
     out = tmp_path / "never"
+    #: STUBBED THOUGH EVERY CASE EXITS 2 AT PARSING -- found by
+    #: `test_NO_ARM_IN_THIS_FILE_CAN_REACH_THE_REAL_GATES` on its first run.
+    #: These arguments are all malformed today, so the script never reaches a
+    #: gate; the guard's point is that nothing in the ARM says so, and one case
+    #: becoming valid would make it a real receipt silently.
     got = subprocess.run(["bash", str(SCRIPT), *args, str(out)],
-                         capture_output=True, text=True, cwd=tmp_path)
+                         capture_output=True, text=True, cwd=tmp_path,
+                         env=_stub_make(tmp_path))
     assert got.returncode == 2, (why, got.stdout, got.stderr)
     assert not out.exists(), why
 
@@ -1865,7 +1977,7 @@ def test_THE_ARGUMENTS_ARE_REFUSED_BEFORE_ANY_DIRECTORY_IS_MADE(tmp_path, args, 
 IN_FLIGHT_AT = "2026-10-15T08:50:00Z"
 
 
-def test_A_FORCED_WINDOW_NAMES_THE_IN_FLIGHT_JOB_IT_IS_ABOUT_TO_KILL(tmp_path):
+def test_THE_VERDICT_LINE_NAMES_THE_IN_FLIGHT_JOB_IT_KILLS(tmp_path):
     """Brief 187 step 3. A forced header that carries only the caller's reason
     tells a later reader that somebody overrode something; what they need is
     WHICH call was in flight when the engine went down, because that is the
@@ -1883,23 +1995,24 @@ def test_A_FORCED_WINDOW_NAMES_THE_IN_FLIGHT_JOB_IT_IS_ABOUT_TO_KILL(tmp_path):
     out = tmp_path / "forced-in-flight"
     got = subprocess.run(
         ["bash", str(planted), "--window-minutes", "70", "--engine-outage", "tier-a",
-         "--force-window", "announced outage: the engine is down anyway",
          "--grid-at", IN_FLIGHT_AT, str(out)],
         capture_output=True, text=True, cwd=tmp_path, env=env)
     assert got.returncode == 0, got.stdout + got.stderr
     text = (out / "receipt.txt").read_text()
-    forced = [row for row in text.splitlines() if "FORCED by the caller" in row]
-    assert len(forced) == 1, text
-    assert "IN FLIGHT AND KILLED BY THIS WINDOW: nightly_window fired at " \
-           "2026-10-15T08:45:00Z" in forced[0], forced[0]
-    assert "2026-10-15T11:55:00Z" in forced[0], forced[0]
-    #: AND THE REASON IS STILL THERE: the addition does not displace what the
-    #: 180 arm pinned.
-    assert "announced outage: the engine is down anyway" in forced[0], forced[0]
+    #: 187 GAVE THE IN-FLIGHT FIRE A LINE AND 189 PUT IT ON THE VERDICT, which
+    #: is where it was always headed: the question a later reader asks of a
+    #: window is not whether somebody overrode a hold, it is WHICH CALL THE
+    #: WINDOW KILLED. That answer no longer depends on an operator passing a
+    #: flag.
+    verdict = [row for row in text.splitlines() if "grid: verdict PROCEEDING" in row]
+    assert len(verdict) == 1, text
+    killed = "THE WINDOW KILLS: nightly_window in flight from 2026-10-15T08:45:00Z"
+    assert killed in verdict[0], verdict[0]
+    assert "recovers at its next fire 2026-10-16T08:45:00Z" in verdict[0], verdict[0]
     assert "sum-of-exits 0" in text
 
 
-def test_A_FORCED_WINDOW_WITH_NOTHING_IN_FLIGHT_ADDS_NO_EMPTY_CLAUSE(tmp_path):
+def test_A_COMING_FIRE_IS_NAMED_WITHOUT_THE_IN_FLIGHT_WORDING(tmp_path):
     """The control, and the reason the clause is `${IN_FLIGHT:+...}` and not a
     bare interpolation: at `CLASH_AT` the refusal is a COMING fire, nothing is
     running, and the forced line must not end in a dangling `IN FLIGHT AND
@@ -1912,21 +2025,33 @@ def test_A_FORCED_WINDOW_WITH_NOTHING_IN_FLIGHT_ADDS_NO_EMPTY_CLAUSE(tmp_path):
     out = tmp_path / "forced-no-flight"
     got = subprocess.run(
         ["bash", str(planted), "--window-minutes", "70", "--engine-outage", "tier-a",
-         "--force-window", "announced outage", "--grid-at", CLASH_AT, str(out)],
+         "--grid-at", CLASH_AT, str(out)],
         capture_output=True, text=True, cwd=tmp_path, env=env)
     assert got.returncode == 0, got.stdout + got.stderr
     text = (out / "receipt.txt").read_text()
-    forced = [row for row in text.splitlines() if "FORCED by the caller" in row]
-    assert len(forced) == 1, text
-    assert forced[0].endswith("announced outage"), forced[0]
-    assert "IN FLIGHT" not in forced[0], forced[0]
+    #: At `CLASH_AT` nothing is running and a fire is COMING, so the verdict
+    #: names it in the present tense and carries no in-flight wording. The two
+    #: ask different things of a reader -- a call was cut off, against a call
+    #: that will not happen -- and the verdict line is where that is now said.
+    verdict = [row for row in text.splitlines() if "grid: verdict PROCEEDING" in row]
+    assert len(verdict) == 1, text
+    assert "THE WINDOW KILLS: briefing_fetch fires at" in verdict[0], verdict[0]
+    assert "in flight from" not in verdict[0], verdict[0]
 
 
-def test_THE_RECEIPT_REFUSES_INSIDE_A_RUNNING_CALL_before_any_gate_runs(tmp_path):
-    """The end-to-end shape of 187: with an outage declared and no force, an
-    in-flight call stops the receipt at exit 95 and NO gate runs. Before 187
-    this stamp produced a `grid: verdict CLEAR` and 58 minutes of outage on
-    top of a model call that had been running for five.
+def test_THE_RECEIPT_PROCEEDS_INSIDE_A_RUNNING_CALL_and_names_what_it_kills(tmp_path):
+    """The end-to-end shape of 187 AFTER 189 reversed what it does with what it
+    sees. Before 187 this stamp produced a `grid: verdict CLEAR` and 58 minutes
+    of outage on top of a model call that had been running for five; 187 taught
+    the grid to see the span and made the receipt refuse; ruling 77 removed the
+    refusal and kept the sight. So with an outage declared, an in-flight call
+    now NAMES ITSELF ON THE VERDICT and every gate runs.
+
+    (This docstring said "stops the receipt at exit 95 and NO gate runs" for
+    the hour between the two steps, while the body below asserted the
+    opposite -- a comment asserting a property the line does not implement,
+    which is a named fault in this repo and is why it is spelled out here
+    rather than quietly corrected.)
 
     `make` is stubbed and asserted NOT CALLED -- a receipt test whose success
     path can start real work is the crossing of 2026-10-14, where a clearing
@@ -1950,12 +2075,19 @@ def test_THE_RECEIPT_REFUSES_INSIDE_A_RUNNING_CALL_before_any_gate_runs(tmp_path
         ["bash", str(planted), "--window-minutes", "70", "--engine-outage", "tier-a",
          "--grid-at", IN_FLIGHT_AT, str(out)],
         capture_output=True, text=True, cwd=tmp_path, env=env)
-    assert got.returncode == 95, got.stdout + got.stderr
+    assert got.returncode == 0, got.stdout + got.stderr
     text = (out / "receipt.txt").read_text()
+    #: THE READING IS UNCHANGED AND THE ACTION IS REVERSED (RYAN-DECISIONS 77).
+    #: Five minutes into the nightly's three-hour span the grid still sees it,
+    #: still names it, and the receipt now runs anyway -- which is what Ryan
+    #: ruled, and the only thing that makes the window's cost legible is this
+    #: line, so 187 was not wasted by 189: it is what 189 prints.
     assert "grid: IN FLIGHT -- nightly_window fired at 2026-10-15T08:45:00Z" in text, text
-    assert "RECEIPT refused " in text and "exit 95" in text
-    assert "GATE " not in text, text
-    #: THE STUB WAS NEVER CALLED. Asserted on the stub's own record rather than
-    #: on the absence of a `GATE` line, because a script that ran `make` and
-    #: failed to log it would pass the second check and not this one.
-    assert not calls.exists(), calls.read_text()
+    assert "THE WINDOW KILLS: nightly_window in flight from" in text, text
+    assert "RECEIPT refused " not in text, text
+    #: AND THE GATES RAN: the stub's own record, not the absence of a `GATE`
+    #: line, because a script that ran `make` and failed to log it would pass
+    #: the weaker check. The assertion is inverted from the arm this replaces,
+    #: where the stub must NEVER have been called.
+    assert calls.exists(), "no gate ran: the hold is still in the script"
+    assert calls.read_text().count("\n") == 5, calls.read_text()

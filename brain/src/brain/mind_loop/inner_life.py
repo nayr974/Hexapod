@@ -91,13 +91,38 @@ SOURCE = "inner_life"
 MOMENT_SOURCES = (SOURCE, f"{SOURCE}_reflect", f"{SOURCE}_remember", f"{SOURCE}_goal")
 
 TRIGGER_ENDED = "conversation_ended"
-TRIGGER_SCENE = "scene_change"
 TRIGGER_BRIEFING = "briefing"
 TRIGGER_QUIET = "quiet_pressure"
+
+#: **`scene_change` IS DISABLED, 2026-10-15, RYAN-DECISIONS 75: "yes disable
+#: it".** It is kept as a name because the row history carries it and a census
+#: of past passes still needs the spelling; it is NOT in `TRIGGERS` and nothing
+#: arms it.
+#:
+#: THE REASON IS THAT IT WAS READING MINTING AS NOVELTY. Its arming row was
+#: `armed[TRIGGER_SCENE] = r.newest_object_id` against a cursor -- a new object
+#: ID meant "something new is in the room". Task 151 measured what an object ID
+#: actually is on this robot: 78,967 durable `obj:` rows for 30 labels, because
+#: the tracker forgets an object after 22.8 s while the median re-detection is
+#: 57.59 s, so a fresh key is minted on more than half of re-detections. The
+#: trigger fired on the same kettle arriving for the ninth time under its ninth
+#: name. On gx10-1's first live hour it was 9 of 13 rows, the dominant trigger,
+#: and every one of them was a mint rather than an arrival.
+#:
+#: THE RETURN PATH IS RYAN'S OWN AND IS NOT "fix the object IDs" (Ryan,
+#: 2026-10-15: "the old design relied on a novelty score from SEV events"). When
+#: this comes back it is armed by SEV NOVELTY ABOVE A FLOOR and never by
+#: `object.enter`, so it does not depend on object identity being stable at all.
+#: The specific question that has to be answered first: WHICH SEV field carries
+#: novelty today, and what is its distribution on a quiet hour -- because a
+#: floor chosen without that is the `effective_salience` fault again, a value
+#: compared against a scale nobody measured.
+TRIGGER_SCENE = "scene_change"
+
 #: The order is the PRIORITY order when two are due in one tick, and it is
 #: deliberate: what just happened in the room outranks what it read, which
 #: outranks having nothing to do.
-TRIGGERS = (TRIGGER_ENDED, TRIGGER_SCENE, TRIGGER_BRIEFING, TRIGGER_QUIET)
+TRIGGERS = (TRIGGER_ENDED, TRIGGER_BRIEFING, TRIGGER_QUIET)
 
 #: How often the tick asks whether a trigger is due. Not a cadence for passes:
 #: six passes an hour is the cap and the triggers are what spend it.
@@ -278,10 +303,20 @@ def arm(r: Readings, cursor: dict[str, Any], *, now: float) -> tuple[dict[str, A
         if r.scene_ended and not was_ended:
             armed[TRIGGER_ENDED] = r.scene_ts or True
 
-    if r.newest_object_id is not None and int(seen.get("object_id") or 0) < r.newest_object_id:
-        armed[TRIGGER_SCENE] = r.newest_object_id
-        seen["object_id"] = r.newest_object_id
-        changed = True
+    #: THE `scene_change` ARMING ROW, KEPT AS A COMMENT AND NOT DELETED
+    #: (RYAN-DECISIONS 75, 2026-10-15). It read:
+    #:
+    #:     if r.newest_object_id is not None and \
+    #:             int(seen.get("object_id") or 0) < r.newest_object_id:
+    #:         armed[TRIGGER_SCENE] = r.newest_object_id
+    #:         seen["object_id"] = r.newest_object_id
+    #:         changed = True
+    #:
+    #: `newest_object_id` is still READ into `Readings` and still published, so
+    #: the quantity stays measurable while the trigger is off; what is gone is
+    #: the arming. A return goes through SEV novelty above a floor, never this
+    #: cursor -- see the TRIGGER_SCENE block above for the question that must be
+    #: answered before a floor is chosen.
 
     if r.briefing_at and str(seen.get("briefing_at") or "") < r.briefing_at:
         armed[TRIGGER_BRIEFING] = r.briefing_at
@@ -317,12 +352,11 @@ def choose_trigger(r: Readings, cursor: dict[str, Any], *, now: float) -> Trigge
             "The conversation just ended. Think about what was said, and "
             "whether any of it is worth returning to later.",
         )
-    if armed.get(TRIGGER_SCENE):
-        return Trigger(
-            TRIGGER_SCENE,
-            "something new is in the room",
-            "Something new is in the room. Look, and think about what you see.",
-        )
+    #: No `TRIGGER_SCENE` branch: nothing arms it (RYAN-DECISIONS 75). A stale
+    #: cursor from before the disabling can still CARRY `armed[scene_change]`
+    #: -- the key is not swept, because sweeping it would lose the record of
+    #: what the faculty was doing -- and this function must not fire on it,
+    #: which is what `test_A_STALE_ARMED_SCENE_KEY_DOES_NOT_FIRE` drives.
     if armed.get(TRIGGER_BRIEFING):
         return Trigger(
             TRIGGER_BRIEFING,
@@ -463,8 +497,28 @@ def _newest_object_id(store: Any) -> int | None:
 # ------------------------------------------------------------- the budgets
 
 
+def _rows_since_sql(cutoff: float, *, limit: int = 500,
+                    needs_run_id: bool = False) -> tuple[str, tuple[Any, ...]]:
+    """The statement `_rows_since` runs, built once so a test can PLAN IT.
+
+    Separated from the execution for one reason: a query plan read from a
+    shorter hand-written select is a plan nobody gets. The 2026-09-26 index
+    finding and the 2026-10-14 `json LIKE` finding were both about the plan
+    and not the value, and in both cases a simplified stand-in read
+    differently from the application's own SQL.
+    """
+    clauses = ["source = ?", "json_extract(json, '$.event') = ?",
+               "CAST(json_extract(json, '$.at') AS REAL) >= ?"]
+    params: list[Any] = [LEDGER_SOURCE, LEDGER_EVENT, float(cutoff)]
+    if needs_run_id:
+        clauses.append("json_extract(json, '$.run_id') IS NOT NULL")
+    params.append(int(limit))
+    return (f"SELECT json FROM ledger WHERE {' AND '.join(clauses)} "
+            "ORDER BY id DESC LIMIT ?", tuple(params))
+
+
 def _rows_since(store: Any, cutoff: float, *, limit: int = 500,
-                where: Any = None) -> list[dict[str, Any]]:
+                where: Any = None, needs_run_id: bool = False) -> list[dict[str, Any]]:
     """This faculty's own ledger rows newer than `cutoff`, newest first.
 
     **AGED BY THE PAYLOAD'S OWN `at`, NOT THE `ledger.ts` COLUMN**, which is
@@ -473,12 +527,42 @@ def _rows_since(store: Any, cutoff: float, *, limit: int = 500,
     the clock this job was given. In production they agree to the millisecond
     and under any injected clock they differ by the whole offset, which is why
     a cap read off the column cannot be tested at all.
+
+    **THE WINDOW AND THE PREDICATE ARE IN THE `WHERE`, AHEAD OF THE LIMIT**
+    (task 189 step 2; results 186 section 9a found it). Until 189 the SQL took
+    the 500 NEWEST rows of this faculty and the window bound and 186's
+    `run_id` predicate were applied in Python afterwards, so the limit cut the
+    population before either filter could see it. The consequence is not a
+    wrong number at the margin: post-186 the faculty writes a `capped` row on
+    every refused tick, so on a day when some per-tick row type returns, 500
+    rows can be consumed by rows the predicate would have rejected and the
+    budget reads ZERO while it is spent. A cap that reads zero when it is
+    spent is a cap that is not there.
+
+    THE DIVISION OF LABOUR, because the SQL is a PRE-FILTER and the Python is
+    the AUTHORITY, never the other way round:
+
+      * The WINDOW is exact in SQL. `CAST(... AS REAL)` and not a bare
+        comparison, because `json_extract` returns whatever type the payload
+        carries and in SQLite ANY TEXT COMPARES GREATER THAN ANY INTEGER -- a
+        string `at` would pass a numeric bound and be admitted for ever,
+        which is the epoch-against-text trap this repo has paid for twice.
+        `CAST` matches `_float` exactly on every shape a writer can produce:
+        a number stays itself, a numeric string parses, anything else and
+        NULL fall below any plausible cutoff.
+      * The PREDICATE is CONSERVATIVE in SQL and exact in Python.
+        `IS NOT NULL` excludes only an absent or null `run_id`, which the
+        Python `bool()` also excludes; `""` and `0` are left for Python. The
+        asymmetry is deliberate and in the safe direction: a SQL predicate
+        that is too narrow silently DROPS rows the cap must count, and that
+        is the failure this whole step exists to remove.
+
+    Both filters still run in Python below. They are not redundant with the
+    SQL, they are its check: if the clauses ever disagree the Python answer
+    wins and the only cost is a row read and discarded.
     """
-    found = store._conn.execute(
-        "SELECT json FROM ledger WHERE source = ? "
-        "AND json_extract(json, '$.event') = ? ORDER BY id DESC LIMIT ?",
-        (LEDGER_SOURCE, LEDGER_EVENT, int(limit)),
-    ).fetchall()
+    sql, params = _rows_since_sql(cutoff, limit=limit, needs_run_id=needs_run_id)
+    found = store._conn.execute(sql, params).fetchall()
     out: list[dict[str, Any]] = []
     for (raw,) in found:
         payload = raw
@@ -527,6 +611,7 @@ def passes_this_hour(store: Any, *, now: float) -> int:
     """
     try:
         return len(_rows_since(store, now - PASS_WINDOW_S,
+                               needs_run_id=True,
                                where=lambda row: bool(row.get("run_id"))))
     except Exception:  # noqa: BLE001
         log.warning("inner_life: the pass cap could not be read", exc_info=True)
@@ -546,7 +631,23 @@ def ideas_today(store: Any, *, now: float) -> int:
 
 
 def last_pass_at(store: Any, *, now: float) -> float | None:
-    """When this faculty last ran, from its own rows. None if never."""
+    """When this faculty last ran, from its own rows. None if never.
+
+    **FINDING, NOT FIXED HERE (189, routed to the planning session).** This
+    passes no predicate, so post-186 it answers with the newest row OF ANY
+    KIND -- including the `capped` row a refused tick writes. A refused tick
+    is not a run, so during and just after a cap episode this reports a
+    "last pass" that never happened, and `QUIET_MIN_GAP_S` is measured from
+    the refusal rather than from the last real pass.
+
+    It is the same shape as the bug 186 fixed one caller along
+    (`passes_this_hour` counting its own refusals), and the fix is one
+    keyword (`needs_run_id=True`). It is left alone because 189's step 2 is
+    the LIMIT/WHERE order and 186 ruled this function's siblings explicitly
+    without touching it, which may be deliberate: the distortion is mild and
+    in the quiet direction. Named so the next reader does not have to find it
+    twice.
+    """
     try:
         rows = _rows_since(store, now - IDEA_WINDOW_S, limit=1)
     except Exception:  # noqa: BLE001
@@ -571,7 +672,7 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *, now: float,
     carrying a copy of either would be two spellings of one list, which is how
     `pcm_sec` happened.
     """
-    from mind.agenda import MOMENTS, Item, add, load, save
+    from mind.agenda import MOMENT_ANY, MOMENTS, Item, add, load, save
     from mind.mood import EMOTION_TAGS
 
     counts: dict[str, int] = {k: 0 for k in deliver.INNER_LIFE_KINDS}
@@ -617,20 +718,97 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *, now: float,
                 drop("wonder_not_written")
                 continue
         elif kind == "IDEA":
-            moment = str(effect.get("best_moment") or "")
-            if moment not in MOMENTS:
-                log.info("inner_life: IDEA moment %r is not one of %s", moment, MOMENTS)
-                drop("idea_unknown_moment")
+            #: **AN IDEA WITH AN UNKNOWN MOMENT IS KEPT, NOT DROPPED** (task
+            #: 189 step 1, the planning session's ruling, 2026-10-15). The ONLY
+            #: refusal left on this line is an idea with no subject.
+            #:
+            #: WHY IT CHANGED. 186's first live hour wrote three IDEAs and
+            #: refused all three, every one for `idea_unknown_moment` -- the
+            #: model producing exactly the half of decision 71 Ryan named last
+            #: ("coming up with ideas for future conversation") and the parser
+            #: throwing it away for the one part of the line it was least able
+            #: to get right. An idea's VALUE is its subject; the moment is a
+            #: routing hint the agenda can supply itself.
+            #:
+            #: AND THE FRAME WAS ALREADY NAMING THE SET when those three were
+            #: refused -- `_moments()` has been in the frame since 181
+            #: (8adced2e, committed 2026-10-15T01:38:42Z, verified at that
+            #: blob), four and a half hours before the 06:06-07:00Z hour that
+            #: produced them. So "tell the model the vocabulary" was already
+            #: done and
+            #: did not work, which is the measurement that makes this half of
+            #: the repair the load-bearing one rather than a belt beside a
+            #: brace. A closed set in a prompt is a request, not a constraint.
+            subject = str(effect.get("subject") or "").strip()
+            if not subject:
+                #: THE ONE REMAINING REFUSAL -- **AND IT IS UNREACHABLE FROM
+                #: THE WIRE, RECORDED AS UNTESTED-BY-PRODUCTION RATHER THAN
+                #: AS IMPLEMENTED.** `deliver._effect` refuses a subjectless
+                #: `IDEA` line at the SHAPE, before it can become an effect at
+                #: all (deliver.py: `if not subject.strip(): return None`), so
+                #: such a line is counted by `malformed_effects` and never
+                #: arrives here. Every production path reaching this branch
+                #: today has a subject.
+                #:
+                #: It stays because the alternative is a CRASH, not a drop:
+                #: `Item.__post_init__` raises ValueError on an empty subject
+                #: ("an item with no subject cannot be raised or
+                #: de-duplicated"), nothing between here and there catches it,
+                #: and it would raise out of `apply_effects` through
+                #: `asyncio.to_thread` -- losing every other effect in the same
+                #: pass AND the row that would have said why. A guard whose
+                #: only caller today is a test is worth one line when the
+                #: failure it prevents is that shape.
+                #:
+                #: So the census reads `idea_no_subject` as a DEFECT IN THE
+                #: SHAPE PARSER if it is ever non-zero, not as a model that
+                #: wrote a bad line.
+                log.info("inner_life: an IDEA with no subject")
+                drop("idea_no_subject")
                 continue
+            #: **THE BUDGET IS CHECKED BEFORE THE MOMENT IS DEFAULTED**, and
+            #: the order is the whole reason this is three checks and not one
+            #: expression. `idea_default_moment` must count KEPT ideas only: if
+            #: it were incremented above a budget refusal, the census would
+            #: report a moment defaulted for an idea that never reached the
+            #: agenda, and the number whose job is to say whether the frame's
+            #: vocabulary line works would be inflated by a cap that has
+            #: nothing to do with it. Validity (a subject) comes first,
+            #: capacity (the budget) second, routing (the moment) last.
             if counts["IDEA"] >= ideas_left:
                 log.info("inner_life: the day's idea budget is spent")
                 drop("idea_budget_spent")
                 continue
+            moment = str(effect.get("best_moment") or "")
+            if moment not in MOMENTS:
+                #: THE DEFAULT IS `MOMENT_ANY`, WHICH IS THE AGENDA'S OWN
+                #: DEFAULT and not a sixth name invented here (`Item.
+                #: best_moment` is `MOMENT_ANY` at agenda.py:166). The brief
+                #: asked for "when he is back and not busy, or its nearest
+                #: named equivalent"; `arrival` is the literal reading of that
+                #: phrase and it is the WRONG answer, because it would assert a
+                #: specific occasion the model never claimed. The model failed
+                #: to name a moment, so the honest record is "no particular
+                #: moment", which is what `any` means and how `suits()` reads
+                #: it (agenda.py:447-456: it takes any opening). The
+                #: vocabulary is NOT widened by this: a new moment name is the
+                #: architecture's to add.
+                log.info("inner_life: IDEA moment %r is not one of %s; keeping it "
+                         "under %s", moment, MOMENTS, MOMENT_ANY)
+                moment = MOMENT_ANY
+                #: COUNTED AS ITS OWN OUTCOME, beside `IDEA` and not inside
+                #: `drops`. It is a KEPT idea, so counting it as a drop would
+                #: say the opposite of what happened; and leaving it uncounted
+                #: would make a model that never names a moment correctly
+                #: indistinguishable from one that always does, which is the
+                #: census that decides whether the frame's line is worth
+                #: keeping at all.
+                counts["idea_default_moment"] = counts.get("idea_default_moment", 0) + 1
             if agenda_state is None:
                 agenda_state = load(store)
             agenda_state = add(
                 agenda_state,
-                Item(subject=str(effect.get("subject") or ""), origin=SOURCE,
+                Item(subject=subject, origin=SOURCE,
                      best_moment=moment, shelf_life_s=IDEA_SHELF_LIFE_S,
                      why="the inner life thought of it"),
                 now=now,

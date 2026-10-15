@@ -189,16 +189,60 @@ def test_A_CONVERSATION_STILL_RUNNING_IS_NOT_A_TRIGGER(store):
     assert armed(store)[1] is None
 
 
-def test_A_NEW_OBJECT_IS_A_TRIGGER_and_only_once(store):
-    ident = write_object_enter(store)
-    cursor, trigger = armed(store)
-    assert trigger is not None and trigger.kind == il.TRIGGER_SCENE
-    assert cursor["seen"]["object_id"] == ident
-    #: a VALUE edge needs no level: the id only moves when the event happens
-    taken = {**cursor, "armed": {}}
-    assert armed(store, cursor=taken)[1] is None
-    write_object_enter(store, "obj:mug:2")
-    assert armed(store, cursor=taken)[1] is not None
+def test_A_NEW_OBJECT_IS_NO_LONGER_A_TRIGGER(store):
+    """**`scene_change` IS DISABLED** (RYAN-DECISIONS 75, 2026-10-15: "yes
+    disable it"). This arm was `test_A_NEW_OBJECT_IS_A_TRIGGER_and_only_once`
+    and it passed; it is flipped rather than deleted, because the thing worth
+    pinning is that the row the faculty used to fire on is still ARRIVING and
+    is now ignored.
+
+    Twenty object arrivals under twenty distinct keys, which is the shape task
+    151 measured as ordinary on this robot (78,967 durable `obj:` rows for 30
+    labels, a fresh key minted on more than half of re-detections). Before the
+    disabling that was twenty armings; now it is none, and no cursor is written
+    for it either.
+    """
+    for n in range(20):
+        write_object_enter(store, f"obj:kettle:{n}")
+        cursor, trigger = armed(store)
+        assert trigger is None, f"the scene trigger fired on arrival {n}"
+        assert "object_id" not in cursor.get("seen", {}), (
+            "the object cursor is still being written; nothing reads it, so it "
+            "would be a stamp nobody can act on")
+
+
+def test_THE_TRIGGER_SET_IS_THE_THREE_and_scene_change_is_not_in_it():
+    """Brief 189 step 0: the trigger set EQUALS the three.
+
+    Equality, not `scene_change not in TRIGGERS`: a containment check passes on
+    a tuple that has lost `briefing` as readily as on the right one, and the
+    priority order is itself the contract (what just happened in the room
+    outranks what it read, which outranks having nothing to do).
+
+    `TRIGGER_SCENE` is deliberately still a NAME -- the rows already written
+    carry the spelling and a census of past passes needs it -- so this asserts
+    the two things separately: the name exists, and it is not in the set.
+    """
+    assert il.TRIGGERS == (il.TRIGGER_ENDED, il.TRIGGER_BRIEFING, il.TRIGGER_QUIET)
+    assert il.TRIGGER_SCENE == "scene_change", "the spelling is kept for the census"
+    assert il.TRIGGER_SCENE not in il.TRIGGERS
+
+
+def test_A_STALE_ARMED_SCENE_KEY_DOES_NOT_FIRE(store):
+    """A cursor written BEFORE the disabling can still carry `armed[scene_change]`.
+
+    The key is not swept -- sweeping it would lose the record of what the
+    faculty was doing in the hour before 189 landed -- so the chooser is the
+    thing that must refuse it. Without the removed branch in `choose_trigger`
+    this is a pass that fires on a trigger nothing arms, which is the worst
+    shape available: a disabled faculty that still acts, once, on a stamp from
+    before it was disabled.
+    """
+    stale = {"seen": {"object_id": 41}, "armed": {il.TRIGGER_SCENE: 41}}
+    assert il.choose_trigger(il.take_readings(store, NOW), stale, now=NOW) is None
+    #: and the stale key survives the tick, unread -- the record is kept.
+    folded, _changed = il.arm(il.take_readings(store, NOW), dict(stale), now=NOW)
+    assert folded["armed"].get(il.TRIGGER_SCENE) == 41
 
 
 def test_A_BRIEFING_FILL_IS_A_TRIGGER_and_only_once(store):
@@ -367,13 +411,123 @@ def test_A_FEEL_WITH_A_TAG_THE_MOOD_ENGINE_DOES_NOT_HAVE_IS_DROPPED(store):
     assert counts["FEEL"] == 0 and counts["dropped"] == 1
 
 
-def test_AN_IDEA_WITH_A_MOMENT_THE_AGENDA_DOES_NOT_HAVE_IS_DROPPED(store):
-    _r, effects, _p, _t = il.deliver.parse_output(
-        "IDEA say hello | whenever", effect_re=il.deliver.INNER_LIFE_RE)
-    counts = il.apply_effects(store, effects, now=NOW, ideas_left=8)
-    assert counts["IDEA"] == 0 and counts["dropped"] == 1
+#: **THE THREE SHAPES OF AN IDEA LINE** (brief 189 step 1). Every fixture below
+#: goes in as TEXT through `deliver.parse_output`, never as a hand-built effect
+#: dict: the shape parser and the applier are two readers of one line and a
+#: dict written here would agree with whichever of them I had in mind, which is
+#: the reader-inventing-the-writer's-spelling fault this repo pays for in other
+#: forms. `IDEA tap |` is in as a fourth, because an empty moment after a pipe
+#: must take the same route as no pipe at all.
+@pytest.mark.parametrize("line,moment,defaulted", [
+    ("IDEA say hello | arrival", "arrival", False),
+    ("IDEA say hello | any", "any", False),
+    ("IDEA say hello | whenever he is free", "any", True),
+    ("IDEA say hello | whenever", "any", True),
+    ("IDEA say hello", "any", True),
+    ("IDEA say hello |", "any", True),
+])
+def test_AN_IDEA_WITH_AN_UNKNOWN_MOMENT_IS_KEPT_UNDER_THE_DEFAULT(
+        store, line, moment, defaulted):
+    """**THE FLIP** (RYAN-DECISIONS-adjacent: the planning session's ruling on
+    189, 2026-10-15). This arm was `..._IS_DROPPED` and it passed; what it
+    pinned was a faculty throwing away the only output that reaches the person.
+
+    186's first live hour wrote three IDEAs and refused all three for
+    `idea_unknown_moment`, with the closed set ALREADY in the frame since 181.
+    An idea's value is its subject; the moment is a routing hint, and the
+    agenda has a default for exactly that (`MOMENT_ANY`, `agenda.py:166`).
+
+    The two `defaulted=False` rows are the control: a model that names a real
+    moment must still get that moment, or the fix would be "ignore the moment"
+    rather than "default it", and the vocabulary would be dead rather than
+    unwidened."""
     from mind.agenda import load as load_agenda
-    assert (load_agenda(store).get("items") or []) == []
+
+    _r, effects, _p, _t = il.deliver.parse_output(
+        line, effect_re=il.deliver.INNER_LIFE_RE)
+    assert len(effects) == 1, f"the shape parser refused {line!r}: {effects}"
+    counts = il.apply_effects(store, effects, now=NOW, ideas_left=8)
+    assert counts["IDEA"] == 1 and counts["dropped"] == 0, counts
+    assert counts.get("idea_default_moment", 0) == (1 if defaulted else 0), counts
+    items = load_agenda(store).get("items") or []
+    assert len(items) == 1, items
+    assert items[0]["best_moment"] == moment, items[0]
+    assert items[0]["subject"] == "say hello", items[0]
+
+
+def test_THE_DEFAULTED_MOMENT_IS_THE_AGENDAS_OWN_AND_TAKES_ANY_OPENING(store):
+    """WHICH default, and why that one -- the brief asked for "when he is back
+    and not busy, or its nearest named equivalent" and that phrase has a
+    literal reading that is wrong.
+
+    `arrival` is the literal equivalent and it would ASSERT A SPECIFIC
+    OCCASION the model never claimed: an idea routed there waits for him to
+    walk in and is raised at no other opening. `any` is the agenda's own
+    default for an item that expresses no preference, and `suits()` reads it
+    as taking every opening (`agenda.py:447-456`). The failure a wrong choice
+    produces is silent -- the item sits in the agenda, correctly stored, and
+    is simply never raised -- so the discriminator is driven here rather than
+    reasoned about.
+    """
+    from mind.agenda import MOMENT_ANY, MOMENTS, OPENING_MOMENTS, moment_matches
+    from mind.agenda import load as load_agenda
+
+    _r, effects, _p, _t = il.deliver.parse_output(
+        "IDEA the dripping tap | sometime soon",
+        effect_re=il.deliver.INNER_LIFE_RE)
+    il.apply_effects(store, effects, now=NOW, ideas_left=8)
+    stored = (load_agenda(store).get("items") or [])[0]
+    assert stored["best_moment"] == MOMENT_ANY
+
+    #: IT TAKES EVERY OPENING. Driven against the real openings rather than
+    #: asserted of the constant, because the property that matters is what
+    #: `moment_matches` does with it and not what it is spelled.
+    from mind.agenda import Item
+    item = Item(subject="the dripping tap", origin="inner_life",
+                best_moment=stored["best_moment"])
+    assert [m for m in OPENING_MOMENTS if not moment_matches(item, m)] == []
+    #: and the control, which is the whole reason `arrival` is the wrong
+    #: default: an item routed there matches ONE opening of the five.
+    narrow = Item(subject="the dripping tap", origin="inner_life",
+                  best_moment="arrival")
+    assert [m for m in OPENING_MOMENTS if moment_matches(narrow, m)] == ["arrival"]
+    #: AND THE VOCABULARY IS NOT WIDENED: six names before 189 and six after.
+    assert len(MOMENTS) == 6 and MOMENT_ANY in MOMENTS
+
+
+def test_AN_IDEA_WITH_NO_SUBJECT_IS_REFUSED_AT_THE_SHAPE_and_the_applier_guards_it():
+    """The one refusal the ruling leaves -- in BOTH places it can happen, and
+    the two are different findings.
+
+    At the SHAPE: `deliver._effect` returns None, so the line is malformed and
+    never becomes an effect. That is the production path and it is what a live
+    census will see.
+
+    At the APPLIER: `idea_no_subject`. **Unreachable from the wire** (the
+    shape parser refuses first), kept because the alternative is not a drop
+    but a CRASH -- `Item.__post_init__` raises ValueError on an empty subject
+    and nothing between `apply_effects` and `asyncio.to_thread` catches it, so
+    one bad line would lose every other effect in the pass AND the row that
+    would have said why. Recorded as untested-by-production rather than as
+    implemented, which is why this test drives it directly.
+    """
+    for line in ("IDEA", "IDEA | arrival", "IDEA  |  "):
+        _r, effects, _p, _t = il.deliver.parse_output(
+            line, effect_re=il.deliver.INNER_LIFE_RE)
+        assert effects == [], f"{line!r} produced {effects}"
+
+    #: the applier's own guard, called directly because nothing else can
+    #: reach it, with the ValueError it prevents named.
+    counts = il.apply_effects(
+        None, [{"kind": "IDEA", "subject": "   ", "best_moment": "arrival"}],
+        now=NOW, ideas_left=8)
+    assert counts["IDEA"] == 0 and counts["drops"] == {"idea_no_subject": 1}
+    #: AND THE CRASH IT STANDS IN FRONT OF, so a later reader can see that the
+    #: guard is not decoration. `store=None` above proves the guard returns
+    #: before any store call; here is what happens past it.
+    from mind.agenda import Item
+    with pytest.raises(ValueError, match="no subject"):
+        Item(subject="", origin="inner_life")
 
 
 @pytest.mark.parametrize("line", [
@@ -825,6 +979,131 @@ def test_THE_CAP_COUNTS_PASSES_AND_NOT_ITS_OWN_REFUSALS(store):
         "the cap counted its own refusals: an instrument that counts itself")
 
 
+def test_SIX_HUNDRED_REFUSAL_ROWS_DO_NOT_HIDE_SIX_PASSES(store):
+    """**Brief 189 step 2, and the number is chosen to break the old code.**
+
+    `_rows_since` takes the 500 newest rows and, until 189, applied the window
+    bound and the `run_id` predicate in PYTHON afterwards -- so the LIMIT cut
+    the population before either filter could see it. 600 refusal rows
+    (`capped` ticks, no `run_id`) newer than six real passes therefore fill
+    the whole limit, the six passes never reach Python, and the cap reads
+    ZERO while it is fully spent.
+
+    That is not a margin error. Post-186 this faculty writes a row on every
+    refused tick, so the condition is "a per-tick row type exists", which is
+    now permanently true. A cap that reads zero when it is spent is not a cap.
+
+    600 and not 501 because the arm should fail on the mechanism rather than
+    on an off-by-one, and because the refusals are the NEWER rows: `ORDER BY
+    id DESC` is what makes the limit bite on exactly the wrong end.
+    """
+    #: the six real passes FIRST, so they are the OLDEST rows and the limit
+    #: reaches them last. This ordering is the arm.
+    _pass_rows(store, il.PASSES_PER_HOUR, at=NOW - 300)
+    #: then 600 refused ticks, all inside the window, none carrying a run_id.
+    for i in range(600):
+        store.append("ledger", {"source": il.LEDGER_SOURCE, "json": {
+            "event": il.LEDGER_EVENT, "at": NOW - 200 + i * 0.1,
+            "trigger": il.TRIGGER_QUIET, "capped": "passes", "effects": {}}},
+            writer="test")
+
+    assert il.passes_this_hour(store, now=NOW) == il.PASSES_PER_HOUR, (
+        "the six spent passes are invisible behind 600 newer refusals")
+
+    #: THE CONTROL, so the 6 above cannot be a number the reader produced by
+    #: accident: with the six passes removed and the same 600 refusals in
+    #: place, the answer is 0 and not 6.
+    store._conn.execute(
+        "DELETE FROM ledger WHERE json_extract(json, '$.run_id') IS NOT NULL")
+    assert il.passes_this_hour(store, now=NOW) == 0
+
+
+def test_THE_WINDOW_BOUND_IS_IN_THE_SQL_and_a_string_at_cannot_pass_it(store):
+    """The bound moved into the `WHERE`, so its TYPE handling moved with it.
+
+    `json_extract` returns whatever the payload carries, and in SQLite ANY
+    TEXT COMPARES GREATER THAN ANY INTEGER -- so a bare `json_extract(...) >=
+    ?` would admit a row whose `at` is a string FOR EVER, however old, which
+    is the epoch-against-text trap in its most dangerous direction (too many,
+    silently). `CAST(... AS REAL)` is what makes the SQL agree with `_float`
+    on every shape, and the arm drives the three shapes a payload can carry.
+
+    No writer produces a string `at` today (`_row` passes a float); this is
+    the guard for the day one does, driven rather than asserted in a comment.
+    """
+    shapes = [
+        ("a float, inside", NOW - 10, True),
+        ("a float, outside", NOW - il.PASS_WINDOW_S - 60, False),
+        ("a numeric string, outside -- the trap", str(NOW - il.PASS_WINDOW_S - 60), False),
+        ("a numeric string, inside", str(NOW - 10), True),
+        ("not a number at all", "whenever", False),
+        ("missing", None, False),
+    ]
+    for why, at, inside in shapes:
+        store._conn.execute("DELETE FROM ledger")
+        payload = {"event": il.LEDGER_EVENT, "trigger": il.TRIGGER_QUIET,
+                   "run_id": "r000000000001", "effects": {}}
+        if at is not None:
+            payload["at"] = at
+        store.append("ledger", {"source": il.LEDGER_SOURCE, "json": payload},
+                     writer="test")
+        got = il.passes_this_hour(store, now=NOW)
+        assert got == (1 if inside else 0), f"{why}: {at!r} read {got}"
+
+
+def test_THE_QUERY_PLAN_STILL_USES_THE_EVENT_INDEX(store):
+    """Migration 0016 indexes `(source, json_extract(json,'$.event'), id DESC)`,
+    and 189 added two clauses to this WHERE. A plan pin rather than a timing:
+    the 16,000x `json LIKE` finding (2026-10-14) returned the RIGHT VALUE the
+    whole time and was wrong only in the plan, so the value proves nothing
+    here either.
+
+    Asserted through the application's own SQL with bound parameters -- a
+    shorter hand-written select reads `SCAN` where the application gets
+    `SEARCH ... USING INDEX`, which is the dry-run-simplifies-the-query fault.
+    """
+    _pass_rows(store, 2, at=NOW - 10)
+    sql, params = il._rows_since_sql(NOW - il.PASS_WINDOW_S, limit=500,
+                                     needs_run_id=True)
+    plan = "\n".join(
+        str(row[-1]) for row in
+        store._conn.execute(f"EXPLAIN QUERY PLAN {sql}", params).fetchall())
+    #: PRINTED, not only asserted: a plan pin whose plan nobody can read is
+    #: one more verdict with no denominator beside it.
+    print(f"\nEXPLAIN QUERY PLAN:\n  {sql}\n  {plan}")
+    assert plan.strip(), "EXPLAIN returned nothing -- the pin is vacuous"
+    assert "ledger" in plan, plan
+    assert "SEARCH" in plan and "USING INDEX" in plan, plan
+    #: **THE DISCRIMINATOR IS THE KEY LIST, NOT THE INDEX NAME.** The first
+    #: version of this line asserted `"event" in plan`, which the control
+    #: below showed is satisfied by the string `ledger_source_event_id` --
+    #: the index is NAMED for the expression whether or not the expression is
+    #: being used. Both plans mention it; only one searches on it:
+    #:
+    #:   used:    SEARCH ledger USING INDEX ledger_source_event_id (source=? AND <expr>=?)
+    #:   unused:  SEARCH ledger USING INDEX ledger_source_event_id (source=?)
+    #:            USE TEMP B-TREE FOR ORDER BY
+    #:
+    #: `AND <expr>=?` is what SQLite prints for an indexed expression term.
+    assert "AND <expr>=?" in plan, plan
+    assert "TEMP B-TREE" not in plan, plan
+    #: THE CONTROL, driven so the assertion above is known to be able to
+    #: fail: the same query with the indexed expression replaced by a `LIKE`
+    #: over the whole json -- the exact 16,000x shape -- must NOT plan this
+    #: way.
+    like = sql.replace("json_extract(json, '$.event') = ?", "json LIKE ?")
+    like_plan = "\n".join(
+        str(row[-1]) for row in
+        store._conn.execute(f"EXPLAIN QUERY PLAN {like}",
+                            (params[0], "%mind.inner_life%", *params[2:])
+                            ).fetchall())
+    print(f"  control (json LIKE): {like_plan}")
+    assert "AND <expr>=?" not in like_plan, like_plan
+    assert "TEMP B-TREE" in like_plan, (
+        "the control did not degrade, so the pin above proves nothing: "
+        + like_plan)
+
+
 def test_THE_CAP_COUNTS_BY_RUN_ID_so_a_BLOCKED_or_REFUSED_row_is_not_a_pass(store):
     """The predicate is POSITIVE -- a row that reached the model -- so a row
     shape added later is excluded by default rather than admitted."""
@@ -898,22 +1177,39 @@ def test_THE_DROPS_ARE_COUNTED_BY_REASON_not_as_a_bare_number(store):
     ])
     _r, effects, _p, _t = il.deliver.parse_output(text, effect_re=il.deliver.INNER_LIFE_RE)
     counts = il.apply_effects(store, effects, now=NOW, ideas_left=8)
-    assert counts["dropped"] == 3
+    #: **TWO DROPS, NOT THREE, SINCE 189**: the IDEA with the invented moment
+    #: is KEPT under the default and counted as its own outcome. This arm is
+    #: left pointed at the same four lines on purpose -- the instrument 186
+    #: built to tell three repairs apart now has to tell a DROP from a KEPT
+    #: LINE THAT NEEDED HELP, which is the distinction the row exists for.
+    assert counts["dropped"] == 2
     assert counts["drops"] == {
         "feel_unknown_tag": 1,
-        "idea_unknown_moment": 1,
         "resolve_no_such_curiosity": 1,
     }
     assert counts["NOTE"] == 1
+    assert counts["IDEA"] == 1 and counts["idea_default_moment"] == 1
+    #: AND `idea_unknown_moment` IS GONE AS A REASON. Asserted by absence from
+    #: the drops dict rather than by a zero, because a zero is what a reason
+    #: that was never counted also reads as.
+    assert "idea_unknown_moment" not in counts["drops"]
 
 
 def test_A_LINE_THE_PARSER_REFUSES_IS_COUNTED_so_the_row_can_say_IT_TRIED():
     """A malformed line never reaches the applier, so `effects` and `dropped`
     both miss it: "the model wrote no IDEA" and "it wrote one the parser
     refused" were the same row. They are different findings about the model."""
-    text = "IDEA no pipe at all\nRESOLVE a key with no source\nNOTE fine"
+    #: **`IDEA no pipe at all` IS NO LONGER MALFORMED** (189 step 1): the
+    #: moment is optional, so that line is a kept idea with a defaulted
+    #: moment. The arm keeps its subject -- a line that NAMES a kind and does
+    #: not parse -- and uses a RESOLVE and a FEEL for it, because those two
+    #: still refuse at the shape and the finding this test exists for ("the
+    #: model wrote no X" against "it wrote one the parser refused") is about
+    #: the distinction, not about the IDEA line.
+    text = ("IDEA no pipe at all\nRESOLVE a key with no source\n"
+            "FEEL calm not-a-number\nNOTE fine")
     _r, effects, _p, _t = il.deliver.parse_output(text, effect_re=il.deliver.INNER_LIFE_RE)
-    assert [e["kind"] for e in effects] == ["NOTE"]
+    assert [e["kind"] for e in effects] == ["IDEA", "NOTE"]
     assert il.deliver.malformed_effects(text, effect_re=il.deliver.INNER_LIFE_RE) == 2
     #: and a well-formed output counts zero, so the number is a reading and
     #: not a constant
