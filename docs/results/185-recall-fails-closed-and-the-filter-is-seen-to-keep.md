@@ -191,10 +191,42 @@ blobs identical between origin and the receipted tree `94bc4d80`
 (`recall.py 7e840395`, `residents.py 3f42c26c`, `brain/row_keys.py 7fa4a248`,
 `perception/row_keys.py c7dc1f0f`).
 
-**`mind` is live on this box for the first time in this restart**, carrying
-183's `REFLECTIVE_SOURCES` owner — named here rather than left to ride in
-unmentioned, because an unnamed passenger in a restart is how a change gets
-credited to the wrong landing.
+### 3.1 CORRECTED: WHICH PASSENGER THE RESTART ACTUALLY CARRIED
+
+This section first said *"`mind` is live on this box for the first time in this
+restart, carrying 183's `REFLECTIVE_SOURCES` owner"*. **That was wrong twice,
+and the planning session caught it by reading the tree.**
+
+- **183 is not on origin.** `mind/src/mind/common.py` exists and contains
+  `REFLECTIVE_SOURCES` **zero times**; gx10-2's 183 commits were held for a
+  re-receipt. I took its forward-looking sentence — *"whichever publish you
+  take next carries it"* — written while 183 was in flight, and recorded it as
+  a fact about a restart that happened before 183 landed. **A relayed claim
+  about a future state, written down as a measurement of a past event.**
+- **I computed the wrong span.** A restart carries everything since the LAST
+  RESTART, not since the last push. `3a250f89..236f2613` — my push's own span —
+  holds **0** `mind/` paths. The true span is the previous restart's tree to
+  this one, `19641c4d..236f2613`: 25 commits, 19 code paths, and **2** under
+  `mind/`.
+
+**What really went live under `mind/` is 181's addition, in commit `8adced2e`,
+not 183's consolidation:** both `REFLECTIVE_SOURCES` literals
+(`mind/residents.py:108`, `mind/mood.py:108`) grew the inner life's four tags,
+and `INNER_LIFE_SOURCES` was declared at `mind/residents.py:99` — in `mind/`
+rather than beside its writer because `mind/` cannot import `brain/`. The
+duplicate literal is still a duplicate, held equal by a test, with one owner
+named as the follow-up 183 is building.
+
+**"For the first time" was wrong too:** `mind/` is imported by the brain unit
+and has been live at every restart; what was new here is those two files'
+contents.
+
+**And the shape of the error is the exact inverse of the rule I cited for
+it.** I wrote that an unnamed passenger is how a change gets credited to the
+wrong landing — then named a passenger that was not on the train, which
+credits a landing with a change it does not contain. Naming the passenger only
+helps if the name is read off the tree. The honest form is a diff between the
+previous restart's tree and this one, which is what §3.1 now carries.
 
 **The counter's presence after:**
 
