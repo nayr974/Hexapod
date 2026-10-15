@@ -3333,6 +3333,17 @@ other worker's box; a brief names the box it is for.
   never its own bookkeeping, and the test is sixty refused ticks leaving the
   count where it was; and a TRIGGER FIRES ON A TRANSITION, not on a standing
   flag: all six passes fired on one conversation's `ended` inside five minutes.
+- `tools/job_grid.py` IS BLIND TO A FIRE ALREADY IN FLIGHT until brief 187 lands:
+  `next_fire` is the first fire strictly after `now` (`:431-432`) and each span's
+  end is computed from that next fire only (`:487-491`), so five minutes into the
+  nightly's 08:45Z to 11:55Z span it prints CLEAR (driven by gx10-1, 2026-10-15:
+  `--at 08:30Z` refused, `--at 08:50Z` clear). The tool answers 'is a fire
+  coming' and was read as 'is it safe to stop the engine'; the two differ for
+  the 3 h 10 m a day the nightly runs. Until 187, no receipt or restart on gx10-1
+  between 08:45Z and 13:25Z rests on the grid's word, and a CLEAR inside the
+  nightly is a known-false reading. The restart that follows a receipt is a
+  brain restart and the nightly runs INSIDE the brain, so a restart in that
+  window kills the pass mid-flight whatever the engine is doing.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
