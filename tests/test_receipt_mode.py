@@ -26,7 +26,8 @@ REPO = Path(__file__).resolve().parents[1]
 TOOL = REPO / "tools/receipt_mode.py"
 
 sys.path.insert(0, str(REPO / "tools"))
-import receipt_mode as rm  # noqa: E402
+
+import receipt_mode as rm  # noqa: E402,I001
 
 
 #: COMPUTED ONCE. `replay_files` runs a real pytest collection (~2 s), and a

@@ -112,9 +112,9 @@ def replay_files(repo: Path) -> set[str]:
                "--import-mode=importlib", "-p", "no:cacheprovider",
                "-p", "no:randomly", "-q", "--collect-only", "-m", "replay"], repo)
     files = set()
-    for line in out.stdout.splitlines():
-        line = line.strip()
-        if "::" in line and line.endswith(")") is False:
+    for raw in out.stdout.splitlines():
+        line = raw.strip()
+        if "::" in line and not line.endswith(")"):
             files.add(line.split("::", 1)[0])
     return {f for f in files if f.endswith(".py")}
 
