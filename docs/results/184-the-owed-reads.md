@@ -225,9 +225,48 @@ that would change the number is the inner life running and writing
 path) writes moment sources `inner_voice`, `reflection`, `reflect`, `remember`
 and `goal`. `REFLECTIVE_SOURCES` contains **only `reflection`** of those five,
 and `mood.py:683` splits on `":"`, so no prefix-stripping rescues them. Four of
-five of the robot's own thoughts would be classified as **lived** and move the
-day's felt valence as though Ryan had said them. One such row is already in the
-store (`source='reflect'`, 1 row).
+five of the robot's own thoughts are therefore not flagged `reflective`. One
+such row is already in the store (`source='reflect'`, 1 row).
+
+**CORRECTED 2026-10-15T02:1xZ, by gx10-2, before this went further.** The
+sentence first published here said those moments "move the day's felt valence
+as though Ryan had said them". **They cannot, and the error is that one set
+governs two different vocabularies:**
+
+| vocabulary | consumer | what it decides |
+|---|---|---|
+| MOMENT sources | `residents.Moment.reflective` (`:124`), read at `preoccupation.py:447` | whether a moment is lived ground a faculty may cite |
+| NUDGE sources | `mood.nudge` (`mood.py:653-688`) | whether a nudge touches `day_felt` |
+
+`day_felt` is written at **`mood.py:687` and nowhere else**, inside `nudge`,
+and `mood.py:683`'s firewall is inside that same function — so it filters NUDGE
+sources, not moment sources. **No path turns a moment into a nudge:** all three
+`mark_moment`/`admit_moment` implementations (`route_effects.py:330-348`,
+`residents.py:261-297`, `tools/memory.py:418-441`) mention neither `nudge` nor
+`mood` nor `day_felt`. And every live `nudge` caller passes `"music"`
+(`mood.py:922`), `"object"` (`:960`), `"tick"` (`:1177`) or `RESIDUE_SOURCE`
+`"replay"` (`replay.py:296`) — **not one passes `inner_voice`, `reflect`,
+`remember` or `goal`.** Those four cannot reach the valence firewall in either
+direction. `raise_episode` (`mood.py:704-725`) consults neither
+`REFLECTIVE_SOURCES` nor `day_felt`, so `apply_emotion`'s `source="inner_voice"`
+default (`route_effects.py:304`) is an EPISODE source and is not this.
+
+**The real harm is smaller and it is still worth closing:** unflagged, those
+moments enter the LIVED GROUND, and `preoccupation.py:447` requires at least
+one non-reflective beat. Planning has ruled the four names into the owner's
+set in 183.
+
+**One consequence of the widening that deserves saying out loud**
+(`preoccupation.py:83`): `SLICE = (("lived", 7), ("felt", 4),
+("inner_voice", 3), ("soma", 2))` — a faculty that DELIBERATELY samples three
+`inner_voice` moments as an ingredient. It selects by source name, so the slice
+still fills; what changes is that those three stop counting as non-reflective
+beats at `:447`, where `lived`'s 7 carries the guard.
+
+**And this is the second time today I was right that a gap existed and wrong
+about its mechanism** — the first was 170 §12.7's "no row at all". The
+conclusion is the part I act on; **the mechanism is the part another reader
+builds on**, and only one of those two was load-bearing for anyone but me.
 
 **Bounded: it has no live caller today.** `apply_self_effects`' only production
 call site is `loop.py:778`, inside `run_propose()` (`:728-804`), bound at
