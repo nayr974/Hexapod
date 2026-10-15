@@ -17,7 +17,6 @@ agreed with the reader's invention.
 
 from __future__ import annotations
 
-import ast
 import asyncio
 import inspect
 import json
@@ -719,14 +718,14 @@ def test_EVERY_SOURCE_THE_FACULTY_WRITES_IS_DECLARED(store):
     assert written and written <= INNER_LIFE_SOURCES, written
 
 
-def test_THE_TWO_REFLECTIVE_SOURCE_SETS_AGREE():
-    """`mind/residents.py` and `mind/mood.py` each carry one, and a source in
-    one but not the other is a moment that is reflective to the nightly pass
-    and LIVED to the valence."""
-    from mind.mood import REFLECTIVE_SOURCES as MOOD_SET
-    from mind.residents import REFLECTIVE_SOURCES as RESIDENTS_SET
-
-    assert MOOD_SET == RESIDENTS_SET
+#: **TASK 183 MOVED THIS FILE'S TWO-COPY ARM OUT.** It asserted the two
+#: definitions equal; the set now has ONE owner and the pin lives in
+#: `tests/rules/test_reflective_sources_owner.py` with BOTH bounds -- one
+#: definition AND at least two production importers, because an upper bound
+#: alone is satisfied by a constant nobody uses (gx10-1's find: before 183
+#: the tree held two definitions and ZERO production imports). What stays
+#: here is the assertion that is about THIS faculty: its moment sources are
+#: reflective.
 
 
 def test_THE_PASS_RUNS_ON_A_SESSION_RECALL_DOES_NOT_READ():
@@ -739,60 +738,3 @@ def test_THE_PASS_RUNS_ON_A_SESSION_RECALL_DOES_NOT_READ():
     #: recall reads the LEDGER by source, and this faculty's rows are not in
     #: that list: its bookkeeping is not handed back to the model as memory.
     assert il.LEDGER_SOURCE not in LEDGER_SOURCES
-
-
-def _reflective_definitions() -> set[str]:
-    """Every module that DEFINES `REFLECTIVE_SOURCES`, by AST.
-
-    **AN EQUALITY BETWEEN TWO KNOWN COPIES CANNOT SEE A THIRD** (gx10-1's
-    reading of the stopgap above). `test_THE_TWO_REFLECTIVE_SOURCE_SETS_AGREE`
-    catches a divergence between `residents` and `mood` and is blind to the
-    copy that would cause the next one: a new module assigning the name is
-    invisible to a comparison of two imports.
-
-    **SITES BY AST, VALUES BY IMPORT, and the split is the point.** "Where is
-    this name defined" is a static question and must not depend on what
-    happens to be imported; "are the definitions equal" is a question about
-    the objects, and `residents`' is `frozenset({...}) | INNER_LIFE_SOURCES`,
-    a computed expression no literal reader can evaluate. The first draft
-    tried to `eval` both and read the computed one as EMPTY -- a reader
-    inventing a value, in the test written to catch readers inventing things.
-    An import is a READER of the name and is not a definition, so only
-    `ast.Assign` targets count.
-    """
-    repo = pathlib.Path(__file__).resolve().parents[2]
-    found: set[str] = set()
-    for root in (repo / "mind" / "src", repo / "brain" / "src"):
-        for path in sorted(root.rglob("*.py")):
-            tree = ast.parse(path.read_text(), filename=str(path))
-            for node in ast.walk(tree):
-                if isinstance(node, ast.Assign) and any(
-                    isinstance(target, ast.Name)
-                    and target.id == "REFLECTIVE_SOURCES"
-                    for target in node.targets
-                ):
-                    found.add(str(path.relative_to(repo)))
-    return found
-
-
-def test_EVERY_DEFINITION_OF_REFLECTIVE_SOURCES_IS_ONE_OF_THE_TWO_KNOWN_ONES():
-    """THE CHECK THAT CAN SEE A THIRD COPY.
-
-    Task 181 added the inner life's four tags and found the name defined
-    TWICE. The stopgap asserts the two are equal; this asserts there are only
-    two. The fix is one module owning the set (`mind/common.py` is the only
-    import both can take without a cycle) and this test is what goes
-    green-and-trivial when it lands.
-    """
-    from mind.mood import REFLECTIVE_SOURCES as MOOD_SET
-    from mind.residents import INNER_LIFE_SOURCES
-    from mind.residents import REFLECTIVE_SOURCES as RESIDENTS_SET
-
-    assert _reflective_definitions() == {
-        "mind/src/mind/residents.py", "mind/src/mind/mood.py"}, (
-        "a new definition of REFLECTIVE_SOURCES: make it read the owner's, or "
-        "add it here with its reason")
-    assert MOOD_SET == RESIDENTS_SET
-    #: and the union in `residents` is asserted to have HAPPENED, not merely
-    #: to be written: it is the one definition a literal reader cannot see.
-    assert INNER_LIFE_SOURCES <= RESIDENTS_SET

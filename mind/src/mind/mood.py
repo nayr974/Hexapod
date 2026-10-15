@@ -35,6 +35,7 @@ from typing import Any
 
 from .common import (
     DEFAULT_TZ,
+    REFLECTIVE_SOURCES,
     StoreLike,
     append_ledger,
     as_float,
@@ -95,20 +96,11 @@ SOFT_ADD_EPS = 1e-6
 RECENT_NUDGES_MAX = 10
 #: Rule 18, `mood.py:490-498`: `day_felt` keeps fourteen days.
 DAY_FELT_DAYS = 14
-#: Rule 19, `reachy_common.py:32-33`: the REFLECTIVE-SOURCE FIREWALL, live
-#: since 2026-06-30 -- "a confabulated regret stamps every moment admitted
-#: today".
-#: **THIS IS A SECOND SPELLING OF `residents.REFLECTIVE_SOURCES` and they are
-#: held equal by a test** (`test_inner_life.py`), because two copies of one
-#: list is how a source added to one and not the other becomes a moment that
-#: is reflective to the nightly pass and lived to the valence. Task 181 added
-#: the inner life's four and found the duplicate; the pin is the cheap fix,
-#: and one module owning the set is a named follow-up (`mind/common.py` is the
-#: only import both can take without a cycle).
-REFLECTIVE_SOURCES = frozenset(
-    {"loom", "reverie", "replay", "preoccupation", "belief", "contradiction", "reflection",
-     "inner_life", "inner_life_reflect", "inner_life_remember", "inner_life_goal"}
-)
+#: Rule 19's REFLECTIVE-SOURCE FIREWALL, imported from its owner
+#: (`mind/common.py`, task 183) rather than spelled again here. It used to be
+#: a literal in this module and another in `residents.py`, which is how a
+#: source could be reflective to the nightly pass and LIVED to this valence at
+#: the same time.
 #: Rule 20, `mood.py:314-341`: today's felt valence scale. "NEVER use today's
 #: valence for a past date."
 DAY_DV_SCALE = 0.4

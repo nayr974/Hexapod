@@ -45,6 +45,37 @@ DEFAULT_TZ = "America/Vancouver"
 QUIET_START_DEFAULT = 23
 QUIET_END_DEFAULT = 8
 
+#: **THE REFLECTIVE-SOURCE FIREWALL, AND THIS MODULE OWNS IT** (task 183).
+#: `docs/architecture/personality.md` section 8's first firewall: "Reflective
+#: is not lived." A moment admitted by one of these sources is something the
+#: robot THOUGHT, not something that happened in the room, so the nightly
+#: pass must not treat it as evidence about the world and today's felt valence
+#: must not be stamped by it. Rule 19, `reachy_common.py:32-33`, live since
+#: 2026-06-30: "a confabulated regret stamps every moment admitted today".
+#:
+#: **IT LIVED IN TWO MODULES UNTIL NOW, AND THAT IS WHY IT IS HERE.**
+#: `mood.py` and `residents.py` each carried a literal, and a source present
+#: in one and absent from the other is a moment that is reflective to the
+#: nightly pass and LIVED to the valence -- divergent, silent, and visible
+#: only as slightly wrong mood weeks later. Task 181 added the inner life's
+#: four to one of them by union and the test written to hold the two equal
+#: read the computed one as EMPTY on first writing, which would have passed
+#: by construction. `mind/common.py` is the owner because it imports STDLIB
+#: ONLY (no cycle is constructible) and both consumers already import from
+#: it: `mood.py:36`, `residents.py:43`.
+#:
+#: The pin is `tests/rules/test_reflective_sources_owner.py`: exactly ONE
+#: assignment to the name in the tree AND at least two production modules
+#: importing it. Both bounds, because an upper bound alone is satisfied by a
+#: constant nobody uses.
+INNER_LIFE_SOURCES = frozenset(
+    {"inner_life", "inner_life_reflect", "inner_life_remember", "inner_life_goal"}
+)
+
+REFLECTIVE_SOURCES = frozenset(
+    {"loom", "reverie", "replay", "preoccupation", "belief", "contradiction", "reflection"}
+) | INNER_LIFE_SOURCES
+
 
 # --------------------------------------------------------------- arithmetic
 

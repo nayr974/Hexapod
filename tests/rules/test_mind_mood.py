@@ -190,21 +190,18 @@ def test_reflective_source_firewall():
     assert state["valence"] > mood.BASE_V
     mood.nudge(state, 0.2, 0.0, now=AT, vb=0.28, ab=0.42, source="music")
     assert state["day_felt"][day] == pytest.approx(0.2)
-    assert mood.REFLECTIVE_SOURCES == {
-        "loom", "reverie", "replay", "preoccupation", "belief", "contradiction", "reflection",
-        #: TASK 181 (decision 71): the inner life's four. Its moments are
-        #: thoughts the robot had, not things that happened in the room, so
-        #: they are reflective -- personality.md section 8's first firewall.
-        #: This exact-set assertion is what made the addition announce itself,
-        #: which is the job it is here for.
-        "inner_life", "inner_life_reflect", "inner_life_remember", "inner_life_goal",
-    }
-    #: AND IT IS THE SAME SET AS `residents`', which is two spellings of one
-    #: list: a source in one and not the other is a moment that is reflective
-    #: to the nightly pass and LIVED to this valence.
+    #: TASK 183: ONE owner, so this is about the IMPORT GRAPH and not the
+    #: members -- restating them here would be the second literal copy 183
+    #: removed. The membership is asserted once, in
+    #: `tests/rules/test_reflective_sources_owner.py`, in the architecture's
+    #: words. Identity and not equality: two frozensets that are equal today
+    #: can diverge tomorrow, and the point of an owner is that there is
+    #: nothing to diverge from.
+    from mind import common
     from mind import residents as residents_mod
 
-    assert mood.REFLECTIVE_SOURCES == residents_mod.REFLECTIVE_SOURCES
+    assert mood.REFLECTIVE_SOURCES is common.REFLECTIVE_SOURCES
+    assert residents_mod.REFLECTIVE_SOURCES is common.REFLECTIVE_SOURCES
 
 
 def test_day_felt_pruned_to_fourteen():

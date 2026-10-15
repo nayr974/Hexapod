@@ -59,16 +59,16 @@ def curiosity(store, key, **payload):
 
 def test_constants_carry_verbatim():
     """s3 `REFLECTIVE_SOURCES`; s11's three budgets and decays; `IV:515-519`."""
-    assert residents.REFLECTIVE_SOURCES == {
-        "loom", "reverie", "replay", "preoccupation", "belief", "contradiction", "reflection",
-        #: TASK 181 (decision 71): the inner life's four. Its moments are
-        #: thoughts the robot had, not things that happened in the room, so
-        #: they are reflective -- personality.md section 8's first firewall.
-        #: This exact-set assertion is what made the addition announce itself,
-        #: which is the job it is here for.
-        "inner_life", "inner_life_reflect", "inner_life_remember", "inner_life_goal",
-    }
-    assert residents.INNER_LIFE_SOURCES <= residents.REFLECTIVE_SOURCES
+    #: TASK 183: this module no longer DEFINES the firewall, it reads it, so
+    #: the assertion here is about the IMPORT GRAPH and not about the set --
+    #: restating the members would be the second literal copy 183 removed.
+    #: The membership is asserted once, in
+    #: `tests/rules/test_reflective_sources_owner.py`, in the architecture's
+    #: words.
+    from mind import common
+
+    assert residents.REFLECTIVE_SOURCES is common.REFLECTIVE_SOURCES
+    assert residents.INNER_LIFE_SOURCES is common.INNER_LIFE_SOURCES
     assert "lived" not in residents.REFLECTIVE_SOURCES, "`lived.py:20-22`: never added"
     assert (residents.ACTIVE_CAP, residents.REFLECTIVE_CAP, residents.EPHEMERAL_CAP) == (8, 10, 10)
     assert residents.SALIENCE_HALFLIFE_D == 10.0
