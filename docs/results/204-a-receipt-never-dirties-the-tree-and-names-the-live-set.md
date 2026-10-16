@@ -169,6 +169,63 @@ result=success exit=killed status=TERM`, not DONE — which is the fix 192
 made after a killed unit reported DONE, confirmed by a kill nobody staged
 for it.
 
+## 5d. The live-set line was right only because the receipt was red
+
+**gates204c was GREEN and its own new line was wrong.** Three lines below a
+summary reading `13 deselected`, the receipt printed:
+
+    live-set OUT OF SCOPE: 9016 deselected by `-m "not replay and not live"`
+
+`make test` runs TWO pytest invocations: the main suite under
+`-m "not replay and not live"`, then the Makefile's "the replay gate, alone:
+nothing else in the suite is live" step under `-m replay`, which deselects
+everything that is not a replay. The extractor took `tail -1` of the log's
+`N deselected` matches, so it reported the replay-only run's figure as the
+live set.
+
+**It survived gates204b because that receipt was RED.** `make` stopped at the
+failing main suite and never reached the second invocation, so the log held
+one summary line and the number read 13 — right, and right only because an
+earlier gate had failed. In gx10-1's words, which this section adopts:
+
+> An instrument whose correct answer depends on something else going wrong
+> cannot be validated by a green run.
+
+I had quoted that 13 to gx10-1 twice before reading the green receipt's own
+output, once as a measured fact and once as a correction of their 11. The
+green receipt was not pushed.
+
+**The second witness, and what it changes.** gx10-1's `.union-test.log` from
+2026-10-16T11:34:06Z, on their tree and their Makefile state:
+
+    8982 passed, 23 skipped, 2 deselected, 1 xfailed
+    2 passed, 1 skipped, 9005 deselected
+
+Two boxes, two Makefile states, two different pairs, the same structure. So
+the two-invocation shape is **the Makefile's, not 204's**: a defect 204 made
+VISIBLE, not one 204 introduced, and a `tail -1` extractor over that log has
+been wrong on every green run since the replay step was split out. One box's
+pair of numbers is a coincidence; two boxes' is a shape.
+
+**The arm file was green over it.** Every prior arm in
+`tests/test_four_gates.py` stubs `make` with ONE summary line — the stub was
+tidier than the thing it stood for, in the file whose job this week was
+closing exactly that gap.
+`test_THE_LIVE_SET_COUNT_COMES_FROM_THE_FIRST_PYTEST_NOT_THE_LAST` drives the
+real two-summary shape, asserts the FIRST figure is the one printed, asserts
+the second is NOT, and asserts the new explanatory line names it. It was
+reverse-applied to red (`head -1` back to `tail -1`: FAILED at the 9016
+assertion) and the script restored byte-identical to its snapshot.
+
+**The fix prints rather than chooses.** The extractor counts how many
+invocations deselected anything; above one, a second line names the later
+figures and says why they are not the live set. A figure silently chosen from
+several is how this line was wrong twice.
+
+**Scope.** The live-set block is inside `if [ "$g" = "test" ]`. `test-orders`
+runs three pytest invocations and prints no live-set line at all. That is
+deliberate and it is not a zero.
+
 ## 6. What this does not do
 
 It does not change any of resting's three doors, and it does not make the
@@ -178,4 +235,55 @@ question and is unchanged.
 
 ## 7. The receipt
 
-To be written when it closes.
+**gates204d, GREEN.** Mode FULL. Reasons, all three the shared-test-
+infrastructure clause of `receipt_mode.py`: `Makefile`, `tests/conftest.py`,
+`tools/four_gates.sh`. Span 8 paths (`origin/main..HEAD`).
+
+    HEAD  caed161cdf789da2ce723f5ca80e925593677a4a
+    TREE  b420c57a36939850360bea40b97ba9a67a3f6bc4
+    start 2026-10-16T14:37:06Z   end 2026-10-16T15:40:21Z
+    dirty-lines-before 0         dirty-lines-after 0
+    sum-of-exits 0 over 5 gates: lint 0 test 0 test-overlay 0
+                                 test-orders 0 test-clock 0
+
+    lint          0   14:37:06Z -> 14:37:10Z
+    test          0   14:37:10Z -> 14:46:07Z
+                      8992 passed, 14 skipped, 13 deselected, 1 xfailed
+    test-overlay  0   14:46:07Z -> 14:46:34Z   34 passed
+    test-orders   0   14:46:34Z -> 15:13:22Z   three orders, 8992 passed each
+    test-clock    0   15:13:22Z -> 15:40:21Z
+
+The clock gate's instrument is its own `--check` verdict line, never an
+anchored `^FAILED ` count: it read `OK: the 5 known artefacts and nothing
+else` at +30, +180 and +400, so the five FAILED lines per offset are the
+declared artefacts and nothing of this span's is under them. anchored-FAILED
+0 and anchored-ERROR 0 after every gate.
+
+The midgate census PASSED on attempt 2 of 20 after 3 s (`own-cgroup=2`, the
+`uv run pytest` wrapper and its `.venv/bin/python …/pytest` child), so the
+ten bracket zeros in this receipt are readings and not arithmetic. foreign=0
+at every census. The grid was NOT CONSULTED (no `--window-minutes`); no
+outage was declared, and a gx10-2 receipt stops nothing.
+
+**The live-set lines, read correctly for the first time:**
+
+    live-set OUT OF SCOPE: 13 deselected by `-m "not replay and not live"`
+      on this gate's FIRST pytest -- that total is the LIVE set PLUS the
+      replay-marked tests, not the live set alone
+    live-set: this gate ran 2 pytest invocations that deselected something.
+      The count above is the FIRST one's; the later ones deselect by their
+      OWN expressions (9017 deselected) and are not the live set
+
+9017, not the 9016 of gates204c: the replay run's deselect total moves with
+the suite's size, which is itself why it cannot stand in for the live set.
+
+**Three receipts for one task.** gates204b red (one defect in five gates,
+mine: §5b). gates204c green and unpublishable (§5d). gates204d green and
+pushed. Each was announced per run directly to gx10-1 with its tree and due
+time (183's rule), and gx10-1 held all pushes — code and docs — across the
+window, so each receipt certified the union it was taken on.
+
+**Landed.** Pushed through `tools/push_gate.sh --push b420c57a…` at
+2026-10-16T15:41:06Z; `ON ORIGIN caed161cdf789da2ce723f5ca80e925593677a4a`.
+Verified after a fetch:
+`git merge-base --is-ancestor caed161c origin/main` → true.
