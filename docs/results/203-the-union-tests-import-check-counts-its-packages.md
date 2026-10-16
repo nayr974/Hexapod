@@ -358,6 +358,27 @@ claim that was true. The retraction, not the finding, is the part worth keeping:
    a test is added anywhere in the repo. The **13** does not drift with suite
    size; it is a property of the two-term selector.
 
+   **SHARPENED 2026-10-16 ~16:0xZ BY GX10-2, AND THE SHARPER FORM IS A
+   MEASUREMENT RATHER THAN A TENDENCY.** "It drifts with suite size" invites a
+   reader to ask by how much and whether it matters. The two receipts answer it
+   exactly, four minutes apart, from gx10-2's own logs:
+
+   ```
+   gates204c   8991 passed, 14 skipped, 13 deselected, 1 xfailed
+               3 skipped, 9016 deselected
+   gates204d   8992 passed, 14 skipped, 13 deselected, 1 xfailed
+               3 skipped, 9017 deselected
+   ```
+
+   **+1 passed, +1 deselected, 13 unchanged** — and the one added test is
+   gx10-2's own, the new arm they committed between the two receipts. So the
+   account is exact and nameable: the replay invocation's total is
+   **(every test in the repo) minus (the replays)**, which moves by one
+   whenever anyone anywhere adds a test, while **13 is a property of the
+   selector** and did not move across a commit that changed the suite. A
+   `tail -1` extractor therefore reads a quantity coupled to the repo's whole
+   size, reported under the name of one that is not.
+
    The UNMEASURED verdict below therefore holds **for this tree and this
    file's date**, and is now resolvable on `main`: 204's live-set block is the
    local instrument, and reading it is on gx10-1's queue (with the caution that
