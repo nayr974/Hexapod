@@ -23,6 +23,36 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 TOOL = REPO / "tools/reconcile_collection.py"
 
+
+def venv_to_symlink() -> Path:
+    """The venv this suite is running in, for the fixture repo to borrow.
+
+    **NOT `REPO / ".venv"`.** Every receipt on this box is taken in a WORKTREE,
+    which has no `.venv` at all -- the push gate refuses one under the tree being
+    pushed -- so that path dangles, `python.is_file()` in the tool is False, and
+    every refusal arm below fails for a reason that is not the refusal it tests.
+
+    **`sys.prefix`, NOT `Path(sys.executable).resolve().parents[1]`.** uv's
+    `.venv/bin/python` is a SYMLINK to the uv-managed CPython, so `.resolve()`
+    deliberately leaves the venv and lands on `sys.base_prefix`, the BASE
+    interpreter. Symlinking that as the fixture's `.venv` builds fine and then
+    fails differently -- a lone interpreter with no `pyvenv.cfg` beside it reports
+    "No module named pytest". `sys.prefix` is the venv; the inequality below is
+    the in-a-venv discriminator.
+    """
+    missing = []
+    if sys.prefix == sys.base_prefix:
+        missing.append(f"sys.prefix == sys.base_prefix ({sys.prefix}): not in a venv")
+    venv = Path(sys.prefix)
+    for rel in ("pyvenv.cfg", "bin/python"):
+        if not (venv / rel).is_file():
+            missing.append(f"no {rel} under {venv}")
+    if missing:
+        pytest.skip("cannot resolve a venv to lend the fixture repo: "
+                    + "; ".join(missing))
+    return venv
+
+
 PYPROJECT = """\
 [project]
 name = "fixture"
@@ -71,7 +101,9 @@ def fx(tmp_path: Path) -> Fixture:
     #: THE WHOLE VENV, not just its interpreter: a venv python finds its prefix from
     #: the `pyvenv.cfg` BESIDE its bin/, so a lone symlinked binary resolves its
     #: prefix to the fixture and reports "No module named pytest".
-    (repo / ".venv").symlink_to(REPO / ".venv")
+    #: The SOURCE is the running venv (`sys.prefix`), not `REPO / ".venv"`, which
+    #: does not exist in a worktree -- see `venv_to_symlink`.
+    (repo / ".venv").symlink_to(venv_to_symlink())
 
     git(repo, "init", "-q", "-b", "main")
     git(repo, "config", "user.email", "t@example.com")

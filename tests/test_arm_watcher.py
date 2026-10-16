@@ -151,7 +151,8 @@ def test_THE_UNIT_TAKES_AN_ABSOLUTE_PATH_AND_A_WORKING_DIRECTORY(box):
     assert argv[argv.index("--") + 1].startswith("/"), argv
 
 
-def test_A_PATH_WITH_A_SLASH_IS_RESOLVED_AGAINST_THE_WORKDIR_not_left_relative(box):
+def test_A_PATH_WITH_A_SLASH_IS_RESOLVED_AGAINST_THE_WORKDIR_not_left_relative(
+        box, tmp_path: Path):
     """**The bug the first version shipped, and the reason this arm exists.**
 
     `command -v .venv/bin/python` returns it UNCHANGED, because a name with a slash
@@ -159,13 +160,25 @@ def test_A_PATH_WITH_A_SLASH_IS_RESOLVED_AGAINST_THE_WORKDIR_not_left_relative(b
     straight to systemd and it ran only because the caller's cwd happened to equal
     the unit's WorkingDirectory. Found by driving it (the ARGV line in the log read
     `.venv/bin/python`), not by reading it.
+
+    ANY executable whose name holds a slash drives this; the claim is about
+    resolution, not about python. It used to be `.venv/bin/python` under
+    `--workdir REPO`, which has no `.venv` in a WORKTREE -- the push gate refuses
+    one under the tree being pushed -- so the arm failed on a missing file instead
+    of reading the resolution. A program built right here cannot go absent.
     """
+    (tmp_path / "sub").mkdir()
+    prog_file = tmp_path / "sub/prog"
+    prog_file.write_text("#!/bin/sh\nexit 0\n")
+    prog_file.chmod(0o755)
     rc, out = box("--task", "99", "--unit", "u7", "--ceiling", "30",
-                  "--workdir", str(REPO), "--", ".venv/bin/python", "-c", "pass")
+                  "--workdir", str(tmp_path), "--", "sub/prog", "-c", "pass")
     assert rc == 0, out
     argv = box.argv().splitlines()
     prog = argv[argv.index("--") + 1]
-    assert prog == str(REPO / ".venv/bin/python"), prog
+    #: `realpath` for the same reason the `/bin/echo` arm uses it: the launcher
+    #: resolves the program's directory with `pwd -P`.
+    assert prog == os.path.realpath(prog_file), prog
 
 
 def test_A_PROGRAM_THAT_DOES_NOT_EXIST_IS_REFUSED_HERE_not_as_exit_127_inside_the_unit(box):
