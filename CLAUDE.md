@@ -260,6 +260,20 @@ other worker's box; a brief names the box it is for.
   that mmaps one; at each engine swap the resident set is read with
   `mincore` and this note re-dated, and a write's outage is decided by
   that reading, not by the rule's old figure.)
+  RE-DATED 2026-10-16 (gx10-1, 194 stage 2, f744cb97): BOTH CLAUSES ABOVE WERE
+  WRONG FOR THE ENGINE SERVING SINCE 2026-10-02. It DOES mmap a table, the 26.82
+  GiB PLE packed table read on the DECODE path under `VLLM_PLE_CPU_OFFLOAD=1`,
+  and held 5,345,630 of 25,839,731 shard pages at baseline, not 884. The b12x
+  image pull (16.94 GiB on disk, taken beside the serving engine with mincore
+  before and after) took the resident set from 21.42 to 9.29 GiB and the PLE
+  table from 265,337 to 5,310 pages (98.0 percent) with no self-re-warm, so
+  EVERY TIER A LATENCY FIGURE BEFORE 2026-10-16T02:35:03Z STANDS ON A DIFFERENT
+  PAGE-CACHE STATE; the table was already 96.2 percent cold, which is why the
+  engine served throughout. The next engine's build defaults its table to
+  tmpfs (`/dev/shm/vllm-ple`), which no bulk write can evict and which costs
+  the pool ~27 GiB outright; the cost is measured in 194 stage 3 before it is
+  chosen. The clause stands: at each engine swap the resident set is read with
+  `mincore` and this note re-dated.
 - On gx10-1 the engine's n-gram table lives in the page cache, and a
   bulk write to that NVMe evicts it. The box is one 121 GiB unified
   pool with no separate VRAM; the engine holds about 84 GiB and only
