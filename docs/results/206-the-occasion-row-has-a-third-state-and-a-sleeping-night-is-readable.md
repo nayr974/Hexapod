@@ -261,4 +261,53 @@ hazard is a human grep, so the warning belongs where the grep lands.
 
 ## 8. The receipt
 
-To be written when it closes.
+**gates206b, GREEN.** Mode LIGHT, the classifier's words: "no perception path,
+no replay-marked test, no shared test infrastructure, and nothing collected
+only by test-overlay". Span 7 paths — the six 206 began with, plus the
+declaration §7 was red for.
+
+    HEAD  9badd4511de6caed383448cf14ac094d545750f9
+    TREE  5f90a83db658dcd4f25e8d0043bb3a6fdad28747
+    start 2026-10-16T16:57:08Z   end 2026-10-16T17:06:14Z
+    dirty-lines-before 0         dirty-lines-after 0
+    sum-of-exits 0 over 2 gates: lint 0 test 0
+
+    lint  0   16:57:08Z -> 16:57:12Z
+    test  0   16:57:12Z -> 17:06:13Z
+              9006 passed, 14 skipped, 13 deselected, 1 xfailed
+
+anchored-FAILED 0 and anchored-ERROR 0 after both gates, `foreign=0` at every
+census, MIDGATE PASS on attempt 2 of 20 after 3 s with `own-cgroup=2`, so the
+bracket zeros are readings and not arithmetic. Grid NOT CONSULTED (no
+`--window-minutes`, no declared outage; a gx10-2 receipt stops nothing, so
+there is no window and no window cost). `nvrm-in-window 0`.
+
+Two gates is the whole of LIGHT; `sum-of-exits 0 over 2 gates` is a different
+instrument from `over 5` and the two are not a series (161).
+
+**A fifth point on the live-set series, and it behaves.** This receipt's replay
+invocation read **9031** against gates203's 9023, with `13` unchanged again.
+The delta is +8: 206 adds seven arms to `test_social_initiate.py` and one
+declaration is not a test, so the arithmetic is seven new arms plus gx10-1's
+3b landing in between. The first figure has now held at 13 across **five
+receipts, two boxes and four commits that changed the suite**, and the second
+has moved every single time by exactly what was added. Results 203 §11.5 holds
+the series; this is its fifth row and it was not sought.
+
+**Landed.** Pushed through `tools/push_gate.sh --push-docs-union
+5f90a83db658dcd4f25e8d0043bb3a6fdad28747` — the union route and not `--push`,
+because gx10-1's 153 correction landed at 16:45:34Z, **nine seconds after**
+gates206 launched. Neither box was late: both announcements were in flight past
+each other, which is the case brief 209 exists for and the one where the
+convention cannot help, since a rule built on messages cannot close a window
+shorter than the message latency. The union route proved the incoming span
+docs-only and the code subtrees byte-identical to the receipted tree, so the
+receipt survived the rebase with no re-run.
+
+## 9. What is owed after this
+
+- **gx10-1, at the next gated restart carrying 206:** the step line reads which
+  of the two discriminators the window was (§4), and the 4.1 audit row moves
+  from IN THE TREE to LIVE with the restart's stamp.
+- **The first live night:** §5's query plus `/health`'s `declined_open`, with
+  the per-process caveat stated rather than a bare 0 reported.
