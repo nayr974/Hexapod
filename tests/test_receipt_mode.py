@@ -16,6 +16,7 @@ sets are asserted NON-EMPTY against the live tree, not only their outputs.
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -212,3 +213,82 @@ def test_THE_FIRST_LINE_IS_THE_MODE_so_a_header_can_take_it_verbatim():
     assert out.stdout.splitlines()[0] == "mode: FULL"
     out = run("--paths", "brain/x.py")
     assert out.stdout.splitlines()[0] == "mode: LIGHT"
+
+
+# ------------------------- 196-era: a trigger that could not look says so
+
+
+def test_AN_UNMEASURABLE_REPLAY_TRIGGER_RAISES_rather_than_answering_empty(tmp_path):
+    """**The hazard gx10-1 found in a worktree, and it is the dangerous kind.**
+
+    `replay_files` used to `return set()` when it found no interpreter — which
+    `classify` read as "this span touches no replay-marked test". And NO
+    WORKTREE ON gx10-1 HAS A `.venv`: its receipts run against the main
+    checkout's venv through `UV_PROJECT_ENVIRONMENT`, and the push gate
+    refuses a `.venv` under the tree being pushed. So on the box that takes
+    the expensive receipts the replay trigger was blind in every worktree,
+    always, and a span touching `tests/replay/` would have classified LIGHT
+    and run the SIGSEGV family against a live engine.
+
+    My own `test_A_REPLAY_MARKED_TEST_FORCES_FULL` could not catch it: it runs
+    in the main checkout, where the venv exists. Green on the box that has it.
+    """
+    repo = tmp_path / "norepo"
+    repo.mkdir()
+    (repo / "pyproject.toml").write_text("")
+    subprocess.run(["git", "init", "-q", str(repo)], capture_output=True)
+    old = os.environ.pop("UV_PROJECT_ENVIRONMENT", None)
+    try:
+        with pytest.raises(rm.Unmeasured) as got:
+            rm.replay_files(repo)
+    finally:
+        if old is not None:
+            os.environ["UV_PROJECT_ENVIRONMENT"] = old
+    assert "no interpreter" in str(got.value)
+
+
+def test_AN_UNMEASURED_TRIGGER_CLASSIFIES_FULL_AND_SAYS_WHY():
+    """The expensive mode is the only safe answer to a question nobody asked.
+
+    And the reason is listed FIRST, so a reader sees the verdict rests on an
+    inability to look rather than on a finding.
+    """
+    mode, reasons = rm.classify(["brain/x.py"], replay=set(), overlay=set(),
+                                unmeasured=("the replay trigger: no interpreter",))
+    assert mode == "FULL"
+    assert "could not be evaluated" in reasons[0]
+    assert "no interpreter" in reasons[0]
+
+
+def test_THE_INTERPRETER_IS_LOOKED_FOR_WHERE_A_WORKTREE_KEEPS_IT():
+    """`UV_PROJECT_ENVIRONMENT` first, then the repo's own `.venv`, then the
+    MAIN checkout's — which is how both boxes actually point a worktree at a
+    real interpreter."""
+    text = TOOL.read_text()
+    assert "UV_PROJECT_ENVIRONMENT" in text
+    assert "--git-common-dir" in text, "a worktree's main checkout is not consulted"
+
+
+def test_AN_UNREADABLE_SPAN_IS_A_REFUSAL_WITH_A_MODE_LINE(tmp_path):
+    """**gx10-1's correction: it used to `sys.exit(<str>)`, which exits 1 and
+    prints no `mode:` line at all** — so a caller reading the exit got FULL's
+    code with no verdict to quote, and one reading the first line got git's
+    error text. An unreadable span is rc 2 and says so in the same grammar as
+    every other answer.
+    """
+    repo = tmp_path / "r"
+    repo.mkdir()
+    (repo / "pyproject.toml").write_text("")
+    subprocess.run(["git", "init", "-q", str(repo)], capture_output=True)
+    got = run("--repo", str(repo), "--base", "no-such-ref", "--allow-dirty")
+    assert got.returncode == 2, got.stdout + got.stderr
+    assert got.stdout.splitlines()[0] == "mode: REFUSED", got.stdout
+
+
+def test_THE_MODE_IS_THE_FIRST_LINE_EVEN_UNDER_allow_dirty():
+    """The dirty warning used to PRECEDE the verdict, so "the first line is the
+    mode" — which this tool's docstring promises and gx10-1's wrapper relied
+    on — was false in exactly the mode a dry run uses."""
+    got = run("--repo", str(REPO), "--allow-dirty")
+    first = got.stdout.splitlines()[0]
+    assert first.startswith("mode: "), got.stdout[:200]

@@ -59,9 +59,20 @@ usage. The exit codes are NOT a verdict about the tree: they are the mode.
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 from pathlib import Path
+
+
+class Unmeasured(Exception):
+    """A trigger that could not be evaluated. NEVER an empty answer.
+
+    The whole point of this type is that it cannot be mistaken for a negative
+    result at a call site: `except Unmeasured` is a decision, `== set()` is an
+    accident.
+    """
+
 
 PERCEPTION = "perception/"
 
@@ -87,12 +98,19 @@ def span_paths(repo: Path, base: str, head: str) -> list[str]:
     base: the same session read its own unpushed work as "CODE ARRIVED" three
     times before that was written down.
     """
+    #: **A FAILURE HERE USED TO `sys.exit(<str>)`, WHICH EXITS 1 AND PRINTS NO
+    #: `mode:` LINE AT ALL** -- so a caller reading the exit saw FULL's code
+    #: with no verdict to quote, and a caller reading the first line saw git's
+    #: error (gx10-1, 2026-10-16, reading the tool rather than my notes). An
+    #: unreadable span is a REFUSAL: rc 2, and it says so in the same grammar
+    #: as every other answer.
     mb = run(["git", "merge-base", head, base], repo)
     if mb.returncode != 0:
-        sys.exit(f"cannot find a merge base for {head} and {base}: {mb.stderr.strip()}")
+        raise Unmeasured(f"cannot find a merge base for {head} and {base}: "
+                         f"{mb.stderr.strip()[:160]}")
     out = run(["git", "diff", "--name-only", f"{mb.stdout.strip()}..{head}"], repo)
     if out.returncode != 0:
-        sys.exit(f"git diff failed: {out.stderr.strip()}")
+        raise Unmeasured(f"git diff failed: {out.stderr.strip()[:160]}")
     return [p for p in out.stdout.splitlines() if p.strip()]
 
 
@@ -105,12 +123,50 @@ def replay_files(repo: Path) -> set[str]:
     suppresses the very output this parses -- the doubling that read ZERO
     collected on both sides of a reconciliation and reported a tidy +0.
     """
-    py = repo / ".venv/bin/python"
-    if not py.is_file():
-        return set()
+    #: **AN EMPTY SET IS NOT "NO REPLAY TEST", AND RETURNING ONE HERE WAS A
+    #: HAZARD, NOT A TIDY DEFAULT** (gx10-1, 2026-10-16). The first version
+    #: returned `set()` when it could not find an interpreter, which the
+    #: classifier read as "this span touches no replay-marked test" -- and NO
+    #: WORKTREE ON gx10-1 HAS A `.venv`: its receipts run against the main
+    #: checkout's venv by `UV_PROJECT_ENVIRONMENT`, and the push gate refuses
+    #: a `.venv` under the tree being pushed. So the replay trigger was BLIND
+    #: in every worktree on the box that takes the expensive receipts, always,
+    #: and a span touching `tests/replay/` there would have classified LIGHT
+    #: and run the SIGSEGV family against a live engine.
+    #:
+    #: It is the fault this whole file is written against -- a zero that means
+    #: "I could not look" wearing the face of one that means "there is nothing
+    #: there" -- and my own test asserting the sets non-empty could not catch
+    #: it, because that test runs in the main checkout where the venv exists.
+    #: Green on the box that has it, blind on the box that does not.
+    #:
+    #: So it RAISES, and `classify` turns an unmeasured trigger into FULL with
+    #: the reason named. `UV_PROJECT_ENVIRONMENT` is honoured first, because
+    #: that is how both boxes actually point a worktree at a real interpreter.
+    candidates = []
+    env_venv = os.environ.get("UV_PROJECT_ENVIRONMENT")
+    if env_venv:
+        candidates.append(Path(env_venv) / "bin/python")
+    candidates.append(repo / ".venv/bin/python")
+    #: the MAIN checkout's venv, which is where a worktree's interpreter lives
+    common = run(["git", "rev-parse", "--git-common-dir"], repo).stdout.strip()
+    if common:
+        root = (repo / common).resolve().parent if not Path(common).is_absolute() \
+            else Path(common).parent
+        candidates.append(root / ".venv/bin/python")
+    py = next((c for c in candidates if c.is_file()), None)
+    if py is None:
+        raise Unmeasured(
+            "no interpreter to collect with (tried " +
+            ", ".join(str(c) for c in candidates) + ")")
     out = run([str(py), "-m", "pytest", "-o", "addopts=",
                "--import-mode=importlib", "-p", "no:cacheprovider",
                "-p", "no:randomly", "-q", "--collect-only", "-m", "replay"], repo)
+    if out.returncode not in (0, 5):  # 5 == no tests collected, a real answer
+        raise Unmeasured(
+            f"the replay collection exited {out.returncode}: " +
+            (out.stderr or out.stdout).strip().splitlines()[-1][:160]
+            if (out.stderr or out.stdout).strip() else "no output")
     files = set()
     for raw in out.stdout.splitlines():
         line = raw.strip()
@@ -147,14 +203,21 @@ def overlay_files(repo: Path) -> set[str]:
     return out
 
 
-def classify(paths: list[str], *, replay: set[str], overlay: set[str]
-             ) -> tuple[str, list[str]]:
+def classify(paths: list[str], *, replay: set[str], overlay: set[str],
+             unmeasured: tuple[str, ...] = ()) -> tuple[str, list[str]]:
     """(mode, reasons). Every trigger that fires is named, not just the first.
 
     All of them, because a reader who fixes the one reason printed and re-runs
     should not discover a second: the receipt header carries the whole set.
     """
     reasons: list[str] = []
+    #: **AN UNMEASURED TRIGGER IS FULL, FIRST AND BY NAME.** It is listed
+    #: before the measured ones so a reader sees that the verdict rests on an
+    #: inability to look, not on a finding.
+    for why in unmeasured:
+        reasons.append(f"FULL: a trigger could not be evaluated -- {why}. The "
+                       f"expensive mode is the only safe answer to a question "
+                       f"nobody could ask.")
     for p in paths:
         if p.startswith(PERCEPTION):
             reasons.append(f"FULL: {p} is under {PERCEPTION} (the replay arm's subject)")
@@ -201,6 +264,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"not a repo root: {repo}", file=sys.stderr)
         return 2
 
+    dirty_note = None
     if args.paths is None:
         #: **A DIRTY TREE UNDER-REPORTS THE SPAN, AND SILENTLY.** The span is
         #: computed from COMMITS, so uncommitted work is invisible to it: an
@@ -220,14 +284,33 @@ def main(argv: list[str] | None = None) -> int:
                   f"--allow-dirty for a dry run.")
             return 2
         if dirty:
-            print(f"warning: DIRTY TREE ({len(dirty.splitlines())} lines) not in "
-                  f"this span -- dry run only")
+            #: PRINTED AFTER THE VERDICT, NOT BEFORE IT. It used to precede the
+            #: `mode:` line, so "the first line is the mode" -- which this
+            #: file's own docstring promised and a wrapper relied on -- was
+            #: false under `--allow-dirty` (gx10-1's second correction).
+            dirty_note = (f"warning: DIRTY TREE ({len(dirty.splitlines())} lines) "
+                          f"not in this span -- dry run only")
 
-    paths = args.paths if args.paths is not None else span_paths(repo, args.base, args.head)
-    mode, reasons = classify(paths, replay=replay_files(repo), overlay=overlay_files(repo))
+    unmeasured: list[str] = []
+    try:
+        paths = (args.paths if args.paths is not None
+                 else span_paths(repo, args.base, args.head))
+    except Unmeasured as exc:
+        print("mode: REFUSED")
+        print(f"reason: {exc}")
+        return 2
+    try:
+        replay = replay_files(repo)
+    except Unmeasured as exc:
+        replay = set()
+        unmeasured.append(f"the replay trigger: {exc}")
+    mode, reasons = classify(paths, replay=replay, overlay=overlay_files(repo),
+                             unmeasured=tuple(unmeasured))
     print(f"mode: {mode}")
     for r in reasons:
         print(f"reason: {r}")
+    if dirty_note:
+        print(dirty_note)
     print(f"span: {len(paths)} path(s) "
           f"({args.base}..{args.head})" if args.paths is None else
           f"span: {len(paths)} path(s) (given on the command line)")

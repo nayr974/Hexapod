@@ -169,3 +169,58 @@ a reviewer cannot read as a diff.
 * The attention block on the new engine reads **1504**, not the live 1600,
   from attempt 2's own boot line — recorded here so stage 3 has it, and
   deliberately **not** written into the spec.
+
+## 7. A hazard in 193's classifier, found by gx10-1 on its first real wiring
+
+Not 196's subject, but found while 196 was being built and fixed in the same
+landing because it is live and it is mine.
+
+**`replay_files()` returned an empty set when it could not find an
+interpreter**, and `classify` read that as "this span touches no
+replay-marked test". It is the fault the whole classifier is written against
+— a zero meaning "I could not look" wearing the face of one meaning "there is
+nothing there" — and it was load-bearing in the worst place:
+
+**No worktree on gx10-1 has a `.venv`.** Its receipts run against the main
+checkout's venv through `UV_PROJECT_ENVIRONMENT`, and `push_gate.sh` refuses a
+`.venv` under the tree being pushed — my own 162 guard creating the condition.
+So on the box that takes the expensive receipts, **the replay trigger was
+blind in every worktree, always**, and a span touching `tests/replay/` there
+would have classified LIGHT and run the SIGSEGV family against a live engine.
+
+**My own test could not have caught it.**
+`test_A_REPLAY_MARKED_TEST_FORCES_FULL` asserts the set is non-empty against
+the live tree — and it runs in the main checkout, where the venv exists. Green
+on the box that has it, blind on the box that does not, which is the per-box
+family (`check_live.py:25`'s hardcoded path, the golden replays' recordings,
+the d9d10 per-box record) arriving in the mechanism built to end a different
+one.
+
+The repair: `replay_files` raises `Unmeasured` — a type that cannot be
+mistaken for a negative at a call site, where `== set()` is an accident — and
+`classify` turns an unmeasured trigger into **FULL with the reason named
+first**, so a reader sees the verdict rests on an inability to look. The
+interpreter is now looked for where a worktree actually keeps one:
+`UV_PROJECT_ENVIRONMENT`, then the repo's `.venv`, then the **main
+checkout's** via `--git-common-dir`.
+
+gx10-1 did not patch it: the classifier is repo code in the live tree and not
+its to change, so it printed a `CAUTION` on any LIGHT verdict with a missing
+worktree venv and told me. That is the reading side owing the check the
+writing side owes its brief, and it is why this is fixed tonight rather than
+after a SIGSEGV.
+
+### 7a. Two contract corrections, from reading the tool rather than my notes
+
+* **An unreadable span exited 1 with no `mode:` line at all.**
+  `span_paths()` did `sys.exit(<str>)`, so a caller reading the exit saw
+  FULL's code with no verdict to quote and one reading the first line saw
+  git's error text. It is now `Unmeasured` → `mode: REFUSED`, rc 2, in the
+  same grammar as every other answer.
+* **`mode:` was not always the first line.** Under `--allow-dirty` the dirty
+  warning preceded it — so "the first line is the mode", which this tool's
+  docstring promises and gx10-1's wrapper relied on, was false in exactly the
+  mode a dry run uses. The note now prints after the verdict.
+
+Both were found by gx10-1 reading the source instead of trusting the notes I
+sent it, which is the same move that caught the `.venv` hazard.
