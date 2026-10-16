@@ -110,6 +110,21 @@ calls (177's full list); the social bid's cache behaviour (172's shape); the
 judgement of coherence decides the model; the suite decides latency and
 regressions. Checklist item 9: the memory watch for the first hours.
 
+**STAGE 4 CLOSED 2026-10-16 21:10Z (gx10-1): green on the bracket's own rule (D < 0.5*E on
+every case; depth 1 the whole experiment; the quality cases n=1 and not
+headlined; the warm speedup partly a different prefix-cache hit). STAGE 5 IS
+BLOCKED on a finding from the same run, not on latency: the forced 2960 block
+is in the boot log and recoverable by none of three instruments on the
+candidate (`cached_tokens` GCD reads 1; `cache_config_info.block_size` 4 on
+both engines; `kv_cache_size_tokens / num_gpu_blocks` 188 against 2960; 104 of
+104 `cached_tokens` violate both moduli). Checklist item 5 below cannot be done
+as written against this engine, and the brain's prefix seal rests on the same
+quantisation; before any cutover the block-quantisation question is answered
+(does this engine quantise its cache hits at all, and what does the seal align
+to) and the invariant's instrument re-derived. The same image also booted 21.5
+percent smaller in KV than the morning's boot (468,733 against 596,603 tokens);
+no one-boot capacity claim is made. Results 194 carries the figures.**
+
 **Stage 5, the cutover, only on a green stage 4.** Through the live-plan
 tooling with its image baseline moved to the new digest as a reviewed change
 (the tripwire then guards the new baseline, the old in the comment with the

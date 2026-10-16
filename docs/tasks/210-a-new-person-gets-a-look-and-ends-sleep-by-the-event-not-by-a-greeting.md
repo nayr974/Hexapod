@@ -85,6 +85,16 @@ conversation for example."
      something to say, so results 35 W.4's greet-then-ask-who pair cannot recur
      from this path. `BRAIN_MIND_PRESENCE_WAKES` governs SPEECH only; the rest
      wake on the event does not consult it. A wake, not a stir.
+   - ADDED 2026-10-16 21:10Z on the replay arm's RED (gx10-1, 2 of 2): the wake's subject
+     is a MINTED person, `anon:<pid>` or `id:`, never a `tr:` track. The
+     replays show the keyed wake firing `arrival:tr:<hex>` at ~1.1 s on a track
+     whose person mints as a different id 19 s later, two wakes for one
+     arrival; design 67 says a new PERSON is detected, and Ryan's own caveat is
+     the ghosts. So the wake is gated on the mint (the re-greet and same-tick
+     clauses asked against the minted key's own last sighting), a pre-mint
+     track is answered by ruling 3's glance when awake and by nothing when
+     asleep, and the replays' two-wake shape is the defect the arm caught, not
+     the new assertion. The worker records the mint floor it gates on.
    - Perception code is in the span, so the receipt is FULL and the replays run
      on gx10-1 before the push (the recordings are there); gx10-2 builds and asks
      gx10-1 for the replay arm.
