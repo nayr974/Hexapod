@@ -1,15 +1,18 @@
-# Task 210: a new person gets a look, and ends sleep, by the EVENT, not by a greeting (gx10-2 builds; gx10-1 reads step 1)
+# Task 210: a new person gets a look, and ends sleep, by the EVENT, not by a greeting (gx10-2 builds; gx10-1's step 1 is done and redirects the build)
 
-Box: gx10-2 for the code (`brain/src/brain/body/gaze_policy.py`,
-`brain/src/brain/social/moment.py`, `brain/src/brain/turn/gates.py`'s
-`RestScalar` and whatever consumes the roster's arrivals in the brain, tests).
-gx10-1 for step 1 (the store, read-only) and the publish. Results:
+Box: gx10-2 for the code (`perception/src/perception/people.py`'s
+`_maybe_enter` and `_maybe_arrival_wake`, `brain/src/brain/body/gaze_policy.py`,
+the pose row's writer, tests). gx10-1 for step 1 (DONE, results 210 section 1 at
+568737bf), for the replay gate on the perception half (the recordings live only
+there) and for the publish. Results:
 `docs/results/210-a-new-person-gets-a-look-and-ends-sleep-by-the-event.md`, one
-file, gx10-1's section first. Author: the planning session, 2026-10-16.
-**Serves `docs/architecture/personality.md` sections 3.1 and 3.3** (where the head
-looks is a policy, and the person's bids come before the robot's own: an arrival
-is the first bid) and the rest paragraph of section 5 ("no initiative ... until a
-new person, its name, speech or noise"). It moves the 3.1 row at the publish.
+file, gx10-1's section first. Author: the planning session, 2026-10-16; AMENDED
+the same evening on step 1's findings, which refute the first version's awake
+mechanism for Ryan and move the asleep fix to perception. **Serves
+`docs/architecture/personality.md` sections 3.1 and 3.3** (where the head looks is
+a policy, and the person's bids come before the robot's own: an arrival is the
+first bid) and the rest paragraph of section 5 ("no initiative ... until a new
+person, its name, speech or noise"). It moves the 3.1 row at the publish.
 
 ## Ryan, 2026-10-16 18:1xZ, verbatim
 
@@ -19,112 +22,93 @@ ghosts, I would still expect a mainly idle robot to at least look at a new track
 sooner. Obviously this comes with caveats, not to look away if we're in active
 conversation for example."
 
-## Why (the planning session's read of the tree, 2026-10-16 18:2xZ; every citation read this hour)
+## What step 1 measured (gx10-1, results 210 section 1, store mode=ro)
 
-Nothing in the brain reacts to the EVENT of a person appearing. Two mechanisms,
-awake and asleep, and the design says both should.
+- **Arrivals today are 25, not 87**: 62 of the 87 `person.enter`/`reappear` rows
+  on his rung fired while he was already present (gated on his own
+  `person.leave` rows; closes with no remainder).
+- **The robot was `resting` at 2 of 25**, re-derived two ways. The arrival
+  nearest his 18:1xZ report found it AWAKE, and was not an arrival at all. The two
+  resting arrivals woke in no later than 16,378 ms and 6,458 ms (bounded by the
+  rest writer's cadence), both through the GREETING path, a `presence` turn.
+- **The awake mechanism the first brief named is refuted for him.** The policy
+  named him (`Follow(him)`) at a median of 1,463 ms over 24 arrivals (min 3 ms,
+  max 13,954 ms; 22 of 24 under 2.7 s), because `render` returns `Follow(who)`
+  FIRST for a resident whose focus is in the trailing band
+  (`moment.py:320-326`), and `Explore`'s 30 to 90 s check-in is the
+  fall-through nobody in the store is on. So for Ryan the DECISION is fast.
+- **The LOOK is unmeasurable from the store.** No row records a gaze target as
+  EXECUTED; `body.gaze_drop` carries the right pair (`frame_who`, `policy_who`)
+  but only on a dropping edge, an alarm and not a trace. What would record it:
+  the `who` and the policy on the pose row the body executes, or a row per gaze
+  command the relay sends carrying `who`, policy and `pose_seq`.
+- **The asleep half's wake exists and is UNREACHABLE from both branches.**
+  `_maybe_arrival_wake` (`people.py:1272`) is called from `_maybe_enter`
+  (`:1209`, `:1244`) behind `if entity.identity:`; `person.enter` carries a
+  non-NULL `$.identity` on 0 of 98 rows today, because 71 of 98 are redirected
+  onto the `id:` rung from `anon:` by rewrite and were unnamed at emission; and
+  `person.reappear` (16 rows, identity on all 16) is the branch that never calls
+  the wake. The row with the name is in the branch that does not ask. Results
+  34's "the arrival wake: IT CAN NEVER FIRE" was fixed once (`prior_seen`); this
+  is the same wake unreachable again by a different guard.
+- Four instrument readings that would have produced a wrong number are named
+  with their controls in section 8.
 
-**Awake and idle.** Openness `available` renders `Explore`
-(`moment.py:302-336`, `render`), and `Explore` is "watch the room; check in on a
-present face now and then" (`gaze_policy.py:335-341`): the check-in is drawn
-from `CHECKIN_S = (30.0, 90.0)` (`gaze_policy.py:177`) and dwells
-`CHECKIN_DWELL_S` 1.5 s, so a person who walks into an empty room is first
-looked at when the NEXT check-in falls due, 30 to 90 s later, unless one happens
-to be due already. `Follow(who)` is named only at openness `engaged` or once the
-person's focus reaches the trailing band (`render`, `:320-326`), and focus
-builds from interaction on a half-life of about 407 s (`rows.py:377`, the
-2026-10-13 change). The driver's `tick` (`gaze_policy.py:822-884`) has no branch
-for "a who I have not seen appeared"; a new track is a face frame like any
-other. Section 3.3 says "a turn toward the robot is answered with a glance" and
-section 1 lists "an arrival" among the events the robot acts on; the gaze policy
-does not know arrivals exist.
+## Ruling (the planning session's, amended)
 
-**Asleep.** Design 67 (Ryan, 2026-10-14: "besides when a new person is detected")
-and personality.md:201-202 and :355 say a new person ends sleep. In the code the
-only arrival wake is `self.rest.wake(...)` inside the TURN gate
-(`gates.py:1643`, `turn.trigger in ("voice", "web", "presence")`), which runs
-only when a `presence` turn, a greeting, is submitted; that path is the mind's
-presence job under `BRAIN_MIND_PRESENCE_WAKES` (`loop.py:226,290`,
-`deploy/brain.env.example:1141` sets it 1, the LIVE value is read from the child's
-environ by gx10-1) and only for a wake whose `speaks` is true
-(`presence.py:578`). And perception emits `person.reappear`, not `person.enter`,
-for a return within `PERSON_ENTER_REFRACTORY_S` 600 s of a leave
-(`people.py:160,1200,1236`), so a person moving about the house is an arrival the
-greeting path never sees. With decision 68 live (asleep, every policy stops,
-tracking too), a sleeping robot in an empty house does not look at him when he
-walks in and stays asleep until he speaks. The wake is a side effect of a
-greeting that may not come; design 67 makes it a property of the detection.
-
-**The ghosts.** Perception's conservatism is `KNOWN_MIN_AGE_S` 2.0
-(`track.py:66`) and the roster's `in_view` (a detection inside 4.0 s). A glance
-at a track that then proves a ghost costs one glance; the greeting path's
-caution (identity, dwell, refractory) is about SPEAKING to a stranger and stays
-where it is. Ryan has said a glance is worth it.
-
-## Ruling (the planning session's)
-
-1. **An arrival glance.** When a `who` not in the driver's recent set appears on
-   the roster (perception's `person.enter` or `person.reappear`, or the first
-   face frame carrying a new `track:`/`id:` after the 2 s age gate; the worker
-   picks the one source that is earliest and already on the wire, and names it),
-   and the policy in force is `Explore` or `Away`, the driver glances toward the
-   new face within about one second, dwells the glance-aside dwell, and resumes.
-   Under `Follow(who)` for a DIFFERENT person (a conversation in progress) there
-   is no glance (Ryan's caveat); under `Orient` the reflex finishes first. The
-   glance is the lowest rung (section 3.4) and is never a bid: no eyes, no
-   antennas, no sound. One glance per arrival; a track that flickers in and out
-   is one arrival per `PERSON_ENTER_REFRACTORY_S`-shaped refractory of the
-   driver's own (the worker sizes it from the roster's leave gating, 42 s, and
-   records why).
-2. **An arrival ends sleep by the event.** The rest scalar's `wake("presence")`
-   fires on the arrival EVENT itself (the same source as the glance), not only
-   inside a presence turn, so it is independent of `presence_wakes`, of
-   `speaks`, and of enter-against-reappear. Design 67's words are the spec:
-   "a new person is detected". A `stir` is not enough: 68 stops every policy
-   while `resting`, and a robot that opens its eyes but does not look is the
-   freeze 68 was written to avoid. The greeting path keeps its own wake call
-   (idempotent). Being woken by an arrival still produces no bid: the glance,
-   the eyes coming up per the rest frame, nothing else; whether it then speaks is
-   the one decider's.
-3. **No new knob.** The two are the design's own behaviour under 3.1 and 67.
-   `BRAIN_MIND_PRESENCE_WAKES` keeps its meaning (whether a greeting may be
-   SUBMITTED) and nothing else.
+1. **The arrival wake fires on the DETECTION, named or not.** Both branches of
+   `_maybe_enter` (enter and reappear) call `_maybe_arrival_wake`, and the
+   `if entity.identity:` guard goes: design 67 says "a new person is detected",
+   and a robot that wakes only for a face it has already named is asleep for
+   every stranger and for Ryan on the anon rung. The 300 s clause (`prior_seen`)
+   stays as the guard against a sighting inside the same tick. Perception code,
+   so the receipt is FULL and the replays run on gx10-1 before the push (the
+   recordings are there); gx10-2 builds and asks gx10-1 for the replay arm.
+2. **The look becomes measurable, in the smaller form.** `who` (the roster key or
+   `track:`) and the policy kind go on the pose row the body executes, written
+   by the relay at command cadence, so arrival-to-first-look is one join. This
+   is an instrument for a question Ryan has asked that the store cannot answer
+   (gx10-1's section 6.1 names it); a per-command row is the larger form and is
+   not built unless the pose row cannot carry it.
+3. **The arrival glance for a NEW person stands as design**, narrowed: a `who`
+   with no focus history appearing while the policy is `Explore` or `Away` is
+   glanced at within about one second (the `CHECKIN_S` wait is the stranger's
+   path, not Ryan's); none under `Follow(other)`, his caveat; one per arrival,
+   never a bid. It is built after rulings 1 and 2, not before, because it is not
+   what he saw.
+4. **No new knob.** `BRAIN_MIND_PRESENCE_WAKES` keeps its meaning (whether a
+   greeting may be SUBMITTED).
 
 ## Steps
 
-1. **gx10-1, read-only, minutes.** For Ryan's arrivals today (voice turns and
-   `person.enter`/`person.reappear` rows on the `id:` rung, by hour): whether the
-   robot was `resting` at each (the rest rows nearest before), the live value of
-   `BRAIN_MIND_PRESENCE_WAKES` in the brain child's environ (that one name,
-   printed alone), the count of `presence` turns today against the arrival
-   count, and for three arrivals the latency from the arrival row to the first
-   gaze frame toward him (`body.gaze` or the relay's rows, by name from the
-   census). Kinds, counts and latencies; no text. Written into results 210
-   section 1, pushed docs-only, gx10-2 told directly.
-2. **gx10-2.** The arrival source chosen and named; the glance (ruling 1) with
-   its arms: a new who under `Explore` glanced within 1.0 s of its first frame;
-   the same under `Away`; NO glance under `Follow(other)`; one glance for a track
-   that flickers three times in 10 s; a ghost (a track that never reaches the
-   age gate) glanced at zero times. Reverse-apply: the pre-210 driver under
-   `Explore` first looks at the new face only at a check-in, measured as the
-   wait in a driven sequence with the check-in draw pinned.
-3. **gx10-2.** The wake (ruling 2) with its arms: `resting` true, an arrival
-   event, `w` at the wake ceiling and `resting` false on the next tick with
-   `presence_wakes` OFF and no turn submitted; the same for a `reappear` inside
-   600 s; the greeting path's own wake still idempotent; the 68 arms (asleep,
-   every policy stops) still green with no arrival; the reverse-apply on the
-   pre-210 source showing the robot still `resting` after the event.
-4. The 3.1 audit row and section 3.3's text: the planning session writes the
-   prose line ("an arrival is answered with a glance; a new person ends sleep by
-   the event") at the landing; the worker moves the row.
-5. **gx10-1, the publish** (the gated restart that carries 206 and 208 can carry
-   this; the step line names each): the first arrival after the restart read for
-   the glance latency and, if the robot was resting, the wake row.
+1. DONE (gx10-1): the census above.
+2. **gx10-2, ruling 1.** Arms: a resting robot, an unnamed `person.enter`, the
+   wake fires; a resting robot, a `person.reappear` inside 600 s, the wake fires;
+   the same-tick sighting still refused by `prior_seen`; the reverse-apply on the
+   pre-210 source with an unnamed enter showing NO wake (the defect reproduced).
+   The replay gate on gx10-1 before the push, by name in the results.
+3. **gx10-2, ruling 2.** The two keys on the pose row from the writer (the
+   fixture built by calling it); `row_keys` in both modules in one commit if a
+   pin covers the row; a reader test that joins an arrival to the first pose row
+   with his `who` and reads a latency.
+4. **gx10-1, after the restart that carries 2 and 3:** his next three arrivals
+   read for arrival-to-first-look latency with the query, and whether the robot
+   was resting at each; that number, with the policy-decision latency beside it,
+   is what says whether the slowness he reports is in the body's execution or
+   somewhere not yet named. If the look lags the decision by seconds, the next
+   brief is about the head's execution, not the policy.
+5. **gx10-2, ruling 3**, after 2 and 3: the glance with its arms (new who under
+   `Explore` glanced within 1.0 s; under `Away`; NONE under `Follow(other)`; one
+   glance for a track flickering three times in 10 s; a ghost that never reaches
+   the 2 s age gate glanced zero times); the reverse-apply showing the pre-210
+   driver first looking at a check-in.
+6. The 3.1 audit row and section 3.3's text: the planning session writes the
+   prose line at the landing; the worker moves the row.
 
 ## Acceptance
 
-Results 210 with gx10-1's section 1, both reverse-applies, the arms, the receipt
-in the classifier's mode, and the 3.1 row moved. Code to origin when green and
-gx10-1 told directly "210 on origin at <hash>". Report once at done. Order on
-gx10-2: 208 (in hand), then 210 BEFORE 209, 207, 199, because this is the robot's
-behaviour in front of Ryan and those are tooling.
+Results 210 with gx10-1's section 1, steps 2 and 3's arms and reverse-apply, the
+receipt (FULL; the replay arm on gx10-1 named), the 3.1 row moved, and step 4's
+read after the restart. Code to origin when green and gx10-1 told directly "210
+on origin at <hash>". Report once at done. Order on gx10-2: 208's done report,
+then 210 (steps 2 and 3, then 5), then 209, 207, 199.
