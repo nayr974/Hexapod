@@ -3518,6 +3518,19 @@ other worker's box; a brief names the box it is for.
   `box_census.sh` no-caller shape). 193 step 7's tracked query is the whole
   instrument, not a replacement; the first window that runs it is the first
   whose cost is in the record at all.
+- A TEST THAT DRIVES A DIFF-SELECTED FEATURE PINS THE BRANCH IT IS ABOUT, because
+  the landing that introduces such a feature can never exercise the other branch:
+  193's gate list became LIGHT or FULL by the span's paths, the span introducing it
+  touched `four_gates.sh` and so was FULL by design, every arm in
+  `tests/test_four_gates.py` that drove the real script inherited the repo's
+  current mode without saying so, and the first LIGHT landing (195, 2026-10-16,
+  gx10-2) turned eleven of them red with no edit to them; one arm then PASSED while
+  the fix was uncommitted and went red on commit, because the classifier refuses a
+  dirty tree and a refusal takes FULL, a green that meant 'you have not committed
+  yet'. The glob-parametrize fault in a gate's clothing: a test's coverage was a
+  property of the working tree. Each arm declares its mode (`_stub_make` and a
+  `_mode_tool` factory, default FULL), a grep asserts no arm builds its own, and a
+  cheap receipt is what made three reds cost 36 minutes instead of three hours.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
