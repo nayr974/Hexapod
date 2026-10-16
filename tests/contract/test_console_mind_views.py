@@ -630,12 +630,27 @@ def test_is_pass_is_a_positive_predicate_over_every_row_shape_task_191() -> None
     #: A row's SHAPE is the keyword set its call site passes, so the
     #: enumeration is read off the writer rather than described in prose.
     #: `trigger` is positional at every site and `now` is on every one.
+    #: **TWO SHAPES FROM 202, NOT FIVE** (gx10-2, 2026-10-16, the same day the
+    #: five were enumerated). RYAN-DECISIONS 83 took the inner life's five
+    #: hard doors away and `run()` became the arming tick, so the three
+    #: refusal shapes left with the refusals they recorded: the blocked
+    #: firing with `_blocked`, and both cap shapes with `PASSES_PER_HOUR`.
+    #: Resting, speaking and a run in flight are the social gate's refusals
+    #: now, and "it was wanted and held, by which term" is read off the
+    #: `social.initiate` occasion rows -- bounded by scene changes rather than
+    #: by a 60 s poll, which is the ~384-rows-a-night exposure closed at its
+    #: source instead of deduped.
+    #:
+    #: THE ENUMERATION IS KEPT AND SHRUNK rather than replaced by a count,
+    #: because its construction is the point: a shape that APPEARS prints its
+    #: own keywords and line, and a keyword RENAMED on either survivor fails
+    #: the same way. Both survivors end a tick that spent a submit, which is
+    #: their own rate limit and the reason neither needs the per-episode guard
+    #: the departed three had to have.
     shapes = {
-        "a blocked firing (197)": {"now", "blocked"},
-        "a cap refusal": {"now", "capped", "used"},
-        "a cap clear": {"now", "capped", "ticks", "for_s"},
-        "an admission refusal": {"now", "admission"},
-        "a pass": {"now", "run_id", "state", "counts", "ms", "malformed"},
+        "an admission refusal": {"now", "admission", "discharged"},
+        "a pass": {"now", "run_id", "state", "counts", "ms", "malformed",
+                   "discharged"},
     }
     tree = ast.parse(_Path(_iv_mod.__file__).read_text(encoding="utf-8"))
     sites = [n for n in ast.walk(tree)
@@ -656,9 +671,25 @@ def test_is_pass_is_a_positive_predicate_over_every_row_shape_task_191() -> None
         f"a `_row` shape this test does not name: {sorted(unnamed)} -- name it "
         "above and assert what `_is_pass` does with it, or it reaches his chat "
         "unjudged")
+    #: **AND NEITHER IS REACHABLE FROM A POLL** (202, folded in here from
+    #: gx10-2's own census rather than kept as a second AST walk over the same
+    #: call sites -- two censuses with different denominators is the collision,
+    #: not the fix). `run()` makes no model call and writes no row at all, so
+    #: this faculty's row rate is bounded by the gate's decisions and not by
+    #: `POLL_S`. That is the volume question beside this test's content one,
+    #: and it is the half that bites: 197's blocked row had no per-episode
+    #: guard where the cap branch beside it did, and 201 would have made it
+    #: ~384 rows a night.
+    import inspect as _inspect
+    import textwrap as _textwrap
+    _run_src = _textwrap.dedent(_inspect.getsource(_iv_mod.InnerLife.run))
+    assert "_row" not in _run_src and "_pass" not in _run_src, (
+        "`run` can write a row or take a pass again, so the row rate is a "
+        "function of POLL_S once more")
+
     #: And the COUNT, last, because two sites could carry one keyword set and
     #: the two assertions above would both hold.
-    assert len(sites) == len(shapes) == 5, legend
+    assert len(sites) == len(shapes) == 2, legend
 
     assert mind_views._is_pass(
         {"run_id": "r", "state": "FINAL", "effects": {"NOTE": 1}}) is True
@@ -666,15 +697,21 @@ def test_is_pass_is_a_positive_predicate_over_every_row_shape_task_191() -> None
     assert mind_views._is_pass({"capped": "cleared", "ticks": 50}) is False
     assert mind_views._is_pass({"admission": "a synthesised refusal"}) is False
 
-    #: **197's BLOCKED ROW, REFUSED -- AND THE POSITIVE HALF OF THE REFUSAL.**
-    #: The payload is the one `_row` really builds (`inner_life.py:1092-1102`)
-    #: and the kind comes from the writer's own `block_kind`, never a typed
-    #: string, so a renamed kind cannot leave this asserting a shape nobody
-    #: writes.
+    #: **197's BLOCKED ROW, REFUSED -- AND THE WRITER IS GONE WHILE THE ROWS
+    #: ARE NOT.** 202 removed `_blocked`, so nothing writes this shape any
+    #: more; `ledger` is never pruned (contract rule 2), so every blocked and
+    #: capped row already on his store is rendered by this predicate for ever.
+    #: That makes these assertions STRONGER than when they were written, not
+    #: vestigial: they are now the only thing standing between a historical
+    #: refusal and a line in his chat that reads as a thought.
+    #:
+    #: The payload is the one `_row` really built, and the kinds are the ones
+    #: the departed `BLOCK_KINDS` declared, quoted here as HISTORY with the
+    #: commit that removed them, because there is no longer a writer to
+    #: dereference. They are frozen by what is in the store, not by a constant.
     blocked = {"event": "mind.inner_life", "at": 0.0,
                "trigger": "conversation_ended", "why": "the conversation ended",
-               "effects": {}, "blocked": _iv_mod.InnerLife.block_kind("resting")}
-    assert blocked["blocked"] == "resting", blocked
+               "effects": {}, "blocked": "resting"}
     assert mind_views._is_pass(blocked) is False, (
         "197's blocked row renders as a thought")
     #: THE LINE IT WOULD HAVE DRAWN, asserted rather than claimed: it is not a
@@ -685,10 +722,14 @@ def test_is_pass_is_a_positive_predicate_over_every_row_shape_task_191() -> None
     #: cases -- `recent_turn` (the reason that embeds a number) and `other`.
     #: No count of my own here: the invariant is that NO block kind is a pass,
     #: which holds however many 197's successors add.
-    for reason in (*_iv_mod.InnerLife.BLOCK_KINDS, "37s since his last turn",
-                   "a reason nobody mapped"):
-        kind = _iv_mod.InnerLife.block_kind(reason)
+    for kind in ("no_engine", "resting", "in_flight", "held", "recent_turn",
+                 "other", "cleared"):
         assert mind_views._is_pass({**blocked, "blocked": kind}) is False, kind
+    #: AND THE CAP'S TWO, for the same reason: the writer left with
+    #: `PASSES_PER_HOUR` and the rows stay.
+    assert mind_views._is_pass({**blocked, "capped": "passes", "used": 6}) is False
+    assert mind_views._is_pass(
+        {**blocked, "capped": "cleared", "ticks": 50, "for_s": 3240.0}) is False
 
     # The belt: both at once is a refusal, not a thought.
     assert mind_views._is_pass({"run_id": "r", "capped": "passes"}) is False
@@ -815,25 +856,51 @@ def test_every_trigger_constant_is_covered_or_deliberately_excluded_task_191(
             f"`{spelling}` is excluded above AND has a word in "
             f"`TRIGGER_WORDS`; one of the two is wrong. The stated reason: "
             f"{reason}")
-    #: WHICH OF THEM THIS TREE ACTUALLY CARRIES, asserted so the live one is
-    #: tied to the set rather than sitting in it by name only. `block_cleared`
-    #: is deliberately absent from this assertion in both directions: it must
-    #: not redden now, and it must not redden when 202 lands either.
-    live = sorted(s for s in excluded if s in set(constants.values()))
-    assert "cap_cleared" in live, (
-        f"`cap_cleared` is no longer a spelling this writer declares: {live}")
+    #: **WHICH OF THEM THIS TREE CARRIES: NEITHER, FROM 202** (gx10-2,
+    #: 2026-10-16, hours after this test was written). Both excluded spellings
+    #: were episode bookkeeping for doors RYAN-DECISIONS 83 removed, so their
+    #: constants left with their writers: `TRIGGER_CAP_CLEARED` with
+    #: `_cap_cleared` and `PASSES_PER_HOUR`, `TRIGGER_BLOCK_CLEARED` with
+    #: `_blocked`. The entries below STAY, and that is the point of keying on
+    #: the spelling rather than the constant name: **`ledger` is never pruned**
+    #: (contract rule 2), so every `cap_cleared` and `capped` row already on
+    #: his store is still rendered by this view, and a spelling with no writer
+    #: is exactly the one that would quietly fall back to its raw form.
+    #:
+    #: `block_cleared` is the sharper case and is left in deliberately: it was
+    #: excluded AHEAD of a landing that then deleted it, so NO row anywhere
+    #: carries it and none ever will. It costs nothing, it documents a shape
+    #: that existed for four hours, and removing it would leave the next
+    #: reader of 197's and 202's commits with a spelling and no explanation.
+    #: `cap_cleared` IS still declared and `block_cleared` is NOT, and that
+    #: split is the assertion rather than a tidy-up: a spelling is kept by
+    #: this module when the ROWS carry it (`TRIGGER_SCENE`'s own rule) and
+    #: dropped when they do not. His store holds 33 `cap_cleared` rows and
+    #: zero `block_cleared` ones -- `e50f612a` added that writer four hours
+    #: before 202 removed it and it never published -- so one name is history
+    #: a census needs and the other would be a constant kept for rows that do
+    #: not exist, which is the declared-and-unwired fault.
+    live = sorted(sp for sp in excluded if sp in set(constants.values()))
+    assert live == ["cap_cleared"], (
+        "the set of bookkeeping spellings this writer still declares has "
+        f"changed: {live}. A spelling that can reach a row needs a word; one "
+        "that cannot needs an exclusion; one whose rows are gone needs "
+        "neither and should leave the writer.")
 
-    #: **THE EXCLUSION, EARNED.** Driven through the real `_cap_cleared` so
-    #: what is judged is the row the faculty writes and not a dict typed here.
-    faculty = _iv(store)
-    faculty._capped_since = _seed_ts() - 3240.0
-    faculty._capped_ticks = 50
-    faculty._cap_cleared(_seed_ts())
-    written = [r["json"] for r in store.query("ledger", where={"source": "route"})]
-    assert len(written) == 1, written
-    assert written[0]["trigger"] == constants["TRIGGER_CAP_CLEARED"], written[0]
-    assert "run_id" not in written[0] and written[0]["capped"] == "cleared"
-    assert mind_views._is_pass(written[0]) is False, (
+    #: **THE EXCLUSION CANNOT BE EARNED ANY MORE, AND THAT IS SAID RATHER THAN
+    #: DROPPED.** It used to be driven through the real `_cap_cleared`, which
+    #: is the right shape and is gone. What is judged instead is the row the
+    #: writer REALLY WROTE, quoted from its own call site at 197
+    #: (`capped='cleared'`, `ticks`, `for_s`, no `run_id`) -- a fixture, which
+    #: is weaker than a writer, and weaker in a way this comment states
+    #: instead of letting a green hide it. The live store is the only place
+    #: that shape now exists.
+    historical_clear = {"event": "mind.inner_life", "at": 0.0,
+                        "trigger": "cap_cleared", "why": "the cap cleared",
+                        "effects": {}, "capped": "cleared", "ticks": 50,
+                        "for_s": 3240.0}
+    assert "run_id" not in historical_clear
+    assert mind_views._is_pass(historical_clear) is False, (
         "a cap clear reaches the label after all, so it needs a word and not "
         "an exclusion")
 
@@ -843,7 +910,7 @@ def test_every_trigger_constant_is_covered_or_deliberately_excluded_task_191(
         "`conversation_ended`'s word and its fallback no longer coincide; "
         "membership is still the right instrument, but this line is no longer "
         "the reason, so state the new one")
-    assert mind_views._trigger_phrase(constants["TRIGGER_CAP_CLEARED"]) == (
+    assert mind_views._trigger_phrase("cap_cleared") == (
         "cap cleared"), "the silent fallback, asserted rather than described"
 
 

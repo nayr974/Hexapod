@@ -105,12 +105,19 @@ TRIGGER_QUIET = "quiet_pressure"
 #: It is not in `TRIGGERS`: this is not something that can fire, it is the
 #: record of an episode ending. A name in the trigger table would be the same
 #: confusion one layer up.
+#:
+#: **ITS WRITER LEFT IN 202 AND THE SPELLING STAYS, which is `TRIGGER_SCENE`'s
+#: rule below applied to a second name.** `_cap_cleared` and `PASSES_PER_HOUR`
+#: are gone with the doors (RYAN-DECISIONS 83), so nothing writes this any
+#: more -- but `ledger` is never pruned (contract rule 2) and his store
+#: carries 33 of these rows plus every `capped` row behind them, which the
+#: console still renders. A census of past passes needs the spelling, and
+#: `brain/console/mind_views.py`'s excluded set keys on it. A constant kept
+#: for the rows is not the declared-and-unwired fault; a constant kept for
+#: rows that do not exist would be, which is why `TRIGGER_BLOCK_CLEARED` --
+#: added four hours earlier in `e50f612a`, never published, and so carried by
+#: NO row anywhere -- is not here beside it.
 TRIGGER_CAP_CLEARED = "cap_cleared"
-#: The block episode's own closing kind, for `TRIGGER_CAP_CLEARED`'s reason:
-#: 197 filed the cap's clearing row under the QUIET trigger's name and made the
-#: trigger-by-why cross-tab 1:1 over all 33 rows while the real quiet why had
-#: none. A row that is not about a trigger says so in the trigger field.
-TRIGGER_BLOCK_CLEARED = "block_cleared"
 
 #: **`scene_change` IS DISABLED, 2026-10-15, RYAN-DECISIONS 75: "yes disable
 #: it".** It is kept as a name because the row history carries it and a census

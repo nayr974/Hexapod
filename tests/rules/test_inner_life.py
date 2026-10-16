@@ -1224,37 +1224,14 @@ def test_MARK_ENGAGED_HAS_A_PRODUCTION_CALLER_AT_LAST(store):
     assert any(c.startswith("mood.py") for c in callers), callers
 
 
-def test_EVERY_ROW_THIS_FACULTY_WRITES_IS_DEDUPED_OR_IS_A_PASS(store):
-    """**THE PIN, by AST over every `self._row` call site.**
+# **MY ROW CENSUS LIVES IN `tests/contract/test_console_mind_views.py` NOW**
+# (202, on the rebase onto gx10-1's 191). Two AST censuses over the same
+# `self._row` call sites with different denominators IS the collision, not the
+# fix -- gx10-1 proposed deleting theirs and keeping mine, and theirs turned
+# out to be the better instrument: it names each shape by the KEYWORD SET its
+# call site passes and prints the line and keywords of one it does not know,
+# where mine asserted a bare count. So the enumeration is theirs, shrunk from
+# five shapes to two, and the half that was only in mine -- that `run` can
+# reach neither `_row` nor `_pass`, so the row rate is not a function of
+# `POLL_S` -- is folded in beside it.
 
-    gx10-1's find was one branch having a guard its neighbour did not, and
-    nothing in the tree said the neighbour needed one. A sixth shape added
-    without a guard fails here rather than arriving as a row a minute on his
-    store -- which is `test_is_pass_is_a_positive_predicate_over_every_row_
-    shape_task_191`'s denominator discipline pointed at the volume question
-    instead of the content one.
-    """
-    import ast
-    import inspect
-    import textwrap
-
-    src = textwrap.dedent(inspect.getsource(il.InnerLife))
-    tree = ast.parse(src)
-    sites = [n.lineno for n in ast.walk(tree)
-             if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
-             and n.func.attr == "_row"]
-    #: **TWO, AND BOTH END A MODEL CALL** (202 step 2). It was six: the
-    #: block's open and close and the cap's open and close were the other
-    #: four, each guarded by a per-episode `is None` test, and all four left
-    #: with the doors they recorded. What remains is the admission and the
-    #: pass, and neither needs a guard -- a tick that reaches either has
-    #: already spent a submit, which is its own rate limit.
-    #:
-    #: A THIRD SHAPE GOES RED HERE rather than arriving as a row a minute on
-    #: his store, which is why the number is asserted and not described.
-    assert len(sites) == 2, f"a row shape arrived without a decision: {sites}"
-    #: AND NEITHER IS REACHED FROM A POLL: `run` makes no model call and
-    #: writes no row at all, so the faculty's row rate is bounded by the
-    #: gate's decisions and not by `POLL_S`.
-    run_src = textwrap.dedent(inspect.getsource(il.InnerLife.run))
-    assert "_row" not in run_src and "_pass" not in run_src
