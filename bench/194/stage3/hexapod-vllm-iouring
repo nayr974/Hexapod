@@ -1,0 +1,232 @@
+# hexapod-vllm-iouring -- AppArmor profile for the Tier A vLLM engine container on gx10-1.
+# Written 2026-10-16 for task 194 stage 3. NOT LOADED. NOT VERIFIED. CANDIDATE ONLY.
+#
+# ---------------------------------------------------------------------------
+# WHAT THIS IS
+#   docker-default, as the INSTALLED dockerd generates it, plus ONE added rule:
+#   an io_uring grant. Nothing else is added, removed or reworded. Every line
+#   below that is not a comment is byte-identical to the rendered docker-default
+#   except the profile NAME (see DEPARTURE 1) and the io_uring rule
+#   (DEPARTURE 2).
+#
+# LOADING IS NOT THIS FILE'S AUTHOR'S STEP. Ryan loads it, with his own sudo:
+#     sudo apparmor_parser -r --policy-features /sys/kernel/security/apparmor/features \
+#          /dev/shm/hx190/bench/194/stage3/hexapod-vllm-iouring
+#   The --policy-features argument is NOT optional decoration -- see
+#   "THE ABI TRAP" below. Without it the io_uring rule is compiled away to
+#   nothing and the load silently produces plain docker-default under a new name.
+#
+# SELECTION, once loaded, is per container:
+#     --security-opt apparmor=hexapod-vllm-iouring
+#   The engine container currently also passes:
+#     --security-opt label=disable
+#   (measured 2026-10-16: docker inspect qwen38-flash ->
+#    HostConfig.SecurityOpt == ["label=disable"], AppArmorProfile == "docker-default",
+#    CapAdd == ["CAP_SYS_NICE","CAP_SYS_PTRACE"], Privileged == false,
+#    NetworkMode == "host"). Keep label=disable; this profile does not replace it.
+#   AppArmor selection replaces docker-default for that container only.
+#
+# THIS IS A CANDIDATE FIX, NOT A VERIFIED ONE. Its proof is re-running the
+#   io_uring probe (stage3/iouring_probe.py) inside a container under THIS
+#   profile and seeing it report OK instead of EPERM. Until that probe passes,
+#   nothing in 194 proceeds on the strength of this file. Parse success proves
+#   only that the parser accepted the text -- it is not evidence the grant works,
+#   and on this box that distinction is load-bearing: `io_uring (bogus_perm),`
+#   also parses at rc=0 (measured).
+#
+# ---------------------------------------------------------------------------
+# WHAT I DOUBT, STATED UP FRONT
+#
+#   I DOUBT THIS PROFILE FIXES THE EPERM AT ALL. The measured evidence points at
+#   seccomp, not AppArmor:
+#     - The probe failed with errno=1 EPERM. AppArmor mediation denials surface
+#       as EACCES (13), not EPERM (1). Docker's builtin seccomp profile denies
+#       un-allowlisted syscalls with SCMP_ACT_ERRNO / defaultErrnoRet=1 = EPERM.
+#     - The string "io_uring" does not occur ANYWHERE in /usr/bin/dockerd
+#       (docker 29.2.1), while other syscall names in the same embedded
+#       allowlist blobs do occur (accept4, clone3, io_setup, ioprio_get,
+#       memfd_create all present). So io_uring_setup is not allowlisted.
+#     - `docker info` reports name=seccomp,profile=builtin, and there is no
+#       /etc/docker/daemon.json overriding it.
+#     - seccomp filters run at syscall entry, BEFORE any LSM hook, so a seccomp
+#       EPERM short-circuits the syscall and AppArmor is never consulted.
+#   If that is right, this profile changes nothing until the container also gets
+#   a seccomp profile that allows io_uring_setup/io_uring_enter/io_uring_register.
+#   I did not and cannot prove it without starting a container, which is not
+#   mine to do. The distinguishing experiment is in README-apparmor.md.
+#
+#   SECOND DOUBT: upstream AppArmor mediates io_uring through exactly two LSM
+#   hooks, and NEITHER fires for the call that failed. See DEPARTURE 2.
+#
+# ---------------------------------------------------------------------------
+# THE ABI TRAP (measured on this box, apparmor_parser 4.0.1)
+#
+#   This profile deliberately carries NO `abi <abi/N.N>,` line, because the
+#   dockerd-generated docker-default carries none and this file must differ from
+#   it in one rule only. The consequence must be understood before loading:
+#
+#     - With no abi declaration the parser warns "missing feature abi, falling
+#       back to default policy feature abi", and that default policy abi does
+#       NOT include io_uring. Under it the parser warns "io_uring rules not
+#       enforced" and the compiled policy is BYTE-IDENTICAL with and without
+#       the io_uring rule (sha256 c2b5e8b6aedeaa61..., 11729 B either way).
+#     - Adding `abi <abi/3.0>,` does not help: neither /etc/apparmor.d/abi/3.0
+#       nor /etc/apparmor.d/abi/4.0 declares io_uring (checked -- the token
+#       lists of both files contain no io_uring entry), so an abi pin to either
+#       also yields "io_uring rules not enforced".
+#     - Only compiling against the LIVE kernel feature set makes the rule real:
+#       with --policy-features /sys/kernel/security/apparmor/features the
+#       warning disappears and the compiled policy grows by 8 bytes
+#       (12481 -> 12489 B) relative to the same profile without the rule.
+#     - --kernel-features alone is NOT enough: supplying it changes nothing
+#       (compiled output stays byte-identical to the no-option case).
+#
+#   So: load with --policy-features, or the grant does not exist.
+#   Corollary worth noticing: docker-default itself has no abi line, so the
+#   dockerd-loaded docker-default most likely does not mediate io_uring at all
+#   -- which is a further reason to doubt AppArmor denied the probe's syscall.
+#
+# ---------------------------------------------------------------------------
+# PROVENANCE OF THE BASE (this is the one thing I could not read directly)
+#
+#   /sys/kernel/security/apparmor/profiles is root-only (-r--r--r-- root), so
+#   the LIVE LOADED docker-default text cannot be read on this box. I did not
+#   read it and do not claim to have.
+#
+#   What I did instead -- better than the upstream-source assumption, but still
+#   not the loaded profile: the Go template that generates docker-default is
+#   embedded as a string constant in the installed dockerd binary, and I
+#   extracted it from /usr/bin/dockerd (docker 29.2.1, build a5c7197) and copied
+#   the rule lines from that extraction rather than retyping them. So the base
+#   is the INSTALLED daemon's own template, not recalled upstream text.
+#
+#   Remaining unverified inputs, all render-time rather than rule-text:
+#     - .Imports      -> "#include <tunables/global>"      (moby renders this
+#                        when /etc/apparmor.d/tunables/global exists; it does)
+#     - .InnerImports -> "#include <abstractions/base>"    (same, file exists)
+#     - .DaemonProfile-> "unconfined"                      (measured: dockerd is
+#                        pid 2317 and /proc/2317/attr/current reads "unconfined")
+#     - whether the running dockerd loaded a profile generated by THIS binary's
+#       template. If dockerd was upgraded without restarting, the loaded
+#       docker-default came from the older binary and would differ from this.
+#       I cannot check that without reading the loaded profile set.
+#
+#   Note that .DaemonProfile rendering to "unconfined" makes the host-signal
+#   line and the daemon-signal line textually identical. Both are kept below,
+#   because that is what docker-default on this box contains. A duplicate rule
+#   is harmless to AppArmor.
+#
+# DENY-RULE COUNT: 15 in the installed dockerd template, 15 here. None added,
+#   none removed, none reworded. Verified by count and by a comment-stripped
+#   diff against the rendered docker-default.
+# ---------------------------------------------------------------------------
+
+#include <tunables/global>
+
+# DEPARTURE 1 of 2: the profile NAME.
+#   docker-default -> hexapod-vllm-iouring. Required: a per-container profile
+#   must have its own name to be selectable with --security-opt apparmor=.
+#   Flags are unchanged: flags=(attach_disconnected,mediate_deleted).
+#   CONSEQUENCE, not cosmetic: the three rules below that reference the profile's
+#   own name (signal send/receive peer=<self>, and the ptrace peer=<self> rule)
+#   now name hexapod-vllm-iouring. A container under this profile can therefore
+#   no longer exchange signals, or be ptraced/read, with containers still running
+#   under docker-default -- those peer names no longer match. Today only one
+#   container runs on this box (qwen38-flash), so the blast radius is nil, but
+#   if a second container ever needs to signal the engine, this is the line that
+#   broke it.
+profile hexapod-vllm-iouring flags=(attach_disconnected,mediate_deleted) {
+  #include <abstractions/base>
+  network,
+  capability,
+  file,
+  umount,
+
+  # DEPARTURE 2 of 2: the io_uring grant. THE ONLY ADDED RULE IN THIS FILE.
+  #
+  #   Which permission is actually required?
+  #   This kernel mediates EXACTLY two io_uring permissions. Measured, from
+  #   /sys/kernel/security/apparmor/features/io_uring/mask:
+  #       sqpoll override_creds
+  #   Upstream AppArmor implements exactly two io_uring LSM hooks, matching
+  #   those two names:
+  #       sqpoll         - checked by io_uring_setup ONLY when the caller passes
+  #                        IORING_SETUP_SQPOLL (a kernel-side submission poller).
+  #       override_creds - checked when a ring runs an operation under
+  #                        credentials registered via IORING_REGISTER_PERSONALITY.
+  #
+  #   The call that failed was a PLAIN io_uring_setup: stage3/iouring_probe.py
+  #   issues syscall(425, 8, &params) with a zeroed params struct, so flags == 0.
+  #   It therefore sets no SQPOLL flag and registers no personality, and so it
+  #   checks NEITHER of the two permissions this kernel mediates. On the
+  #   published mask, no io_uring rule of any form should change that call's
+  #   outcome. That is a reason to doubt the whole AppArmor hypothesis, and it
+  #   agrees with the seccomp evidence in the header.
+  #
+  #   I cannot settle from the mask alone whether some unadvertised path (e.g.
+  #   this kernel's root-only kernel.apparmor_restrict_unprivileged_io_uring
+  #   knob, whose VALUE I could not read) consults a profile's io_uring
+  #   mediation for a bare setup. THE PROBE UNDER THIS PROFILE IS WHAT SETTLES
+  #   IT, not this comment.
+  #
+  #   Why this rule and not a narrower one:
+  #   Measured, compiling each variant against the live kernel features and
+  #   sha256-ing the compiled policy:
+  #       no rule                            12481 B  sha 34a6e1f936d9843c...
+  #       io_uring (sqpoll),                 12489 B  sha 9579a95286bce9d8...
+  #       io_uring (override_creds),         12513 B  sha 17460a8e7aefc904...
+  #       io_uring (sqpoll, override_creds), 12489 B  sha 578b73434ab6218b...
+  #       io_uring,            (bare)        12489 B  sha 578b73434ab6218b...
+  #   The last two are BYTE-IDENTICAL: on this kernel the bare rule grants
+  #   exactly these two permissions and nothing more, because these two are the
+  #   whole class. So the rule below is not wider than a bare io_uring, and it
+  #   has the advantage of naming only permissions this kernel actually mediates
+  #   (it will not silently widen if a later kernel adds a third).
+  #   The two single-permission forms ARE strictly narrower (different compiled
+  #   policy). I did not choose one, deliberately: since the failing call checks
+  #   neither permission, a single-permission grant that still EPERMs would not
+  #   distinguish "wrong permission chosen" from "AppArmor was never the cause",
+  #   and the point of this load is to answer exactly that. Granting the full
+  #   class -- still only two permissions -- makes one probe run conclusive:
+  #   if it still EPERMs under this rule, AppArmor io_uring mediation is ruled
+  #   out and seccomp is the remaining suspect.
+  #   AFTER the probe passes, tighten to the narrowest form that still works:
+  #   try `io_uring (sqpoll),` alone and re-probe. Do not leave this at the
+  #   full class if a narrower one is shown to suffice.
+  #
+  #   CAUTION for whoever edits this line: this parser does NOT validate
+  #   io_uring permission names. `io_uring (bogus_perm),` parses at rc=0 and
+  #   compiles to the SAME policy as the full class (sha 578b73434ab6218b...).
+  #   A typo here silently grants everything rather than failing.
+  io_uring (sqpoll, override_creds),
+
+  # ---- from here down: docker-default verbatim, no departures ----
+  # Host (privileged) processes may send signals to container processes.
+  signal (receive) peer=unconfined,
+  # runc may send signals to container processes (for "docker stop").
+  signal (receive) peer=runc,
+  # crun may send signals to container processes (for "docker stop" when used with crun OCI runtime).
+  signal (receive) peer=crun,
+  # dockerd may send signals to container processes (for "docker kill").
+  signal (receive) peer=unconfined,
+  # Container processes may send signals amongst themselves.
+  signal (send,receive) peer=hexapod-vllm-iouring,
+  deny @{PROC}/* w,   # deny write for all files directly in /proc (not in a subdir)
+  # deny write to files not in /proc/<number>/** or /proc/sys/**
+  deny @{PROC}/{[^1-9],[^1-9][^0-9],[^1-9s][^0-9y][^0-9s],[^1-9][^0-9][^0-9][^0-9/]*}/** w,
+  deny @{PROC}/sys/[^k]** w,  # deny /proc/sys except /proc/sys/k* (effectively /proc/sys/kernel)
+  deny @{PROC}/sys/kernel/{?,??,[^s][^h][^m]**} w,  # deny everything except shm* in /proc/sys/kernel/
+  deny @{PROC}/sysrq-trigger rwklx,
+  deny @{PROC}/kcore rwklx,
+  deny mount,
+  deny /sys/[^f]*/** wklx,
+  deny /sys/f[^s]*/** wklx,
+  deny /sys/fs/[^c]*/** wklx,
+  deny /sys/fs/c[^g]*/** wklx,
+  deny /sys/fs/cg[^r]*/** wklx,
+  deny /sys/firmware/** rwklx,
+  deny /sys/devices/virtual/powercap/** rwklx,
+  deny /sys/kernel/security/** rwklx,
+  # suppress ptrace denials when using 'docker ps' or using 'ps' inside a container
+  ptrace (trace,read,tracedby,readby) peer=hexapod-vllm-iouring,
+}
