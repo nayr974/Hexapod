@@ -663,11 +663,28 @@ def test_THE_RECEIPT_PATH_IS_DRIVEN_with_a_stubbed_make(tmp_path):
         assert (out / f"{gate}.log").is_file(), gate
 
 
-def _stub_make(tmp_path, *, red_gate=None):
-    """`make` on PATH, exiting 2 for one named gate and 0 for the rest.
+def _stub_make(tmp_path, *, red_gate=None, mode="FULL"):
+    """`make` on PATH, exiting 2 for one named gate and 0 for the rest, AND the
+    mode pinned.
 
     The gate name is `$1`, so one stub drives the green receipt and every red
     one, and the caller names which gate fails rather than the stub deciding.
+
+    **THE MODE IS PINNED HERE BECAUSE 193 MADE THE GATE LIST A FUNCTION OF THE
+    WORKING TREE'S OWN DIFF, AND THAT REACHED THESE TESTS.** Every arm that
+    drives the real script inherited whatever this repo's current span
+    classified as: `gates193b` passed with five gates because its span touched
+    `four_gates.sh` and was FULL, and the first LIGHT landing (195) turned
+    eleven of them red at once, because the script correctly ran two gates
+    while the arms still expected five.
+
+    That is the fault 193 exists to prevent, committed inside 193: a test's
+    coverage became a property of the filesystem rather than of the
+    repository, exactly as `test_align_head_candidate.py`'s glob once made the
+    case count a property of which checkpoints were cached. The repair is the
+    same one 160 used -- declare what the test is ABOUT. An arm that wants
+    LIGHT asks for it; every other arm gets FULL and keeps the meaning it was
+    written with.
     """
     stub = tmp_path / "bin"
     stub.mkdir(exist_ok=True)
@@ -677,7 +694,14 @@ def _stub_make(tmp_path, *, red_gate=None):
     body += ["exit 0"]
     (stub / "make").write_text(NL.join(body) + NL)
     (stub / "make").chmod(0o755)
-    return {**os.environ, "PATH": f"{stub}:{os.environ['PATH']}"}
+    mode_tool = stub / f"mode_{mode.lower()}.py"
+    mode_tool.write_text(
+        "#!/usr/bin/env python3\nimport sys\n"
+        f"print('mode: {mode}')\nprint('reason: pinned {mode} by _stub_make')\n"
+        f"sys.exit({0 if mode == 'LIGHT' else 1})\n")
+    mode_tool.chmod(0o755)
+    return {**os.environ, "PATH": f"{stub}:{os.environ['PATH']}",
+            "FOUR_GATES_MODE_TOOL": str(mode_tool)}
 
 
 @pytest.mark.parametrize("red_gate", ["lint", "test", "test-orders", "test-clock"])
@@ -2242,3 +2266,37 @@ def test_THE_MODE_IS_NOT_AN_ARGUMENT():
     text = SCRIPT.read_text()
     assert "--mode)" not in text, "a --mode flag was added; the mode is the diff's"
     assert "FOUR_GATES_MODE_TOOL" in text, "the classifier is not overridable for tests"
+
+
+def test_EVERY_ARM_THAT_DRIVES_THE_SCRIPT_PINS_ITS_MODE(tmp_path):
+    """**The regression the first LIGHT landing taught, pinned.**
+
+    193 made the gate list a function of the span's diff. Every arm here that
+    runs the real script therefore inherited the repo's CURRENT classification
+    unless it said otherwise: `gates193b` ran five gates because its own span
+    touched `four_gates.sh`, and `gates195` -- the first LIGHT span -- turned
+    ELEVEN arms red at once by correctly running two.
+
+    A test whose coverage depends on what the working tree happens to contain
+    is the `test_align_head_candidate.py` glob all over again, and this time I
+    built it into the mechanism meant to stop that. So `_stub_make` pins the
+    mode, and this asserts it still does: without the pin the suite's verdict
+    moves with the diff and nothing says so.
+    """
+    env = _stub_make(tmp_path)
+    assert "FOUR_GATES_MODE_TOOL" in env, (
+        "_stub_make no longer pins the mode: every arm that drives the script "
+        "is now a function of this repo's current diff")
+    tool = pathlib.Path(env["FOUR_GATES_MODE_TOOL"])
+    assert tool.is_file() and os.access(tool, os.X_OK), tool
+    #: and the default is FULL, so an arm written without thinking about the
+    #: mode keeps the five-gate meaning it was written with.
+    got = subprocess.run([str(tool)], capture_output=True, text=True)
+    assert got.stdout.splitlines()[0] == "mode: FULL", got.stdout
+    assert got.returncode == 1, got.returncode
+    #: the LIGHT override works and is what an arm asks for deliberately
+    light = _stub_make(tmp_path, mode="LIGHT")
+    got = subprocess.run([light["FOUR_GATES_MODE_TOOL"]],
+                         capture_output=True, text=True)
+    assert got.stdout.splitlines()[0] == "mode: LIGHT"
+    assert got.returncode == 0

@@ -152,3 +152,62 @@ The reading is young and the floor is **not** thereby called unreachable: one
 short window on a quiet night in an empty house, and `restless_level` is a
 function of `last_engaged_at`, so the population that matters is a day with him
 in it. What changed is not the answer but the ability to have one.
+
+## 6. gates195: the first LIGHT receipt, and the defect only it could find
+
+```
+mode: LIGHT
+reason: LIGHT: no perception path, no replay-marked test, no shared test
+        infrastructure, and nothing collected only by test-overlay
+span: 9 path(s)
+GATE lint exit 0   05:31:29Z -> 05:31:33Z
+GATE test exit 2   05:31:33Z -> 05:40:47Z
+RECEIPT end 05:40:48Z sum-of-exits 2 over 2 gates
+```
+
+**The mode worked and the tree was red.** Two gates, nine minutes against the
+sixty a FULL run costs, the mode on the header's first line, `dirty-lines` 0
+both sides and MIDGATE PASS. Mechanically the brief's whole point, on its
+first use.
+
+Then eleven failures, every one in `tests/test_four_gates.py`, and **every one
+mine**.
+
+### 6a. I made the suite's verdict a function of the working tree's diff
+
+193 made the gate list depend on the span. Every arm in `test_four_gates.py`
+that drives the real script therefore inherited **whatever this repo's current
+span classified as**, because none of them pinned a mode:
+
+* `gates193b` ran five gates and those arms passed — its span touched
+  `four_gates.sh`, so it was FULL.
+* `gates195` is the first LIGHT span. The script correctly ran two gates, and
+  eleven arms expecting five went red at once.
+
+So between two landings, with no edit to those tests, their meaning changed.
+**That is the fault 193 exists to prevent, committed inside 193**:
+`test_align_head_candidate.py`'s glob made a case count a property of which
+checkpoints were cached, and I made a gate count a property of what the
+working tree happened to contain. Same shape, one layer up, in the mechanism
+built to stop it.
+
+The repair is 160's: declare what the test is ABOUT. `_stub_make` now pins the
+mode and defaults to **FULL**, so an arm written without thinking about modes
+keeps the meaning it was written with; an arm that wants LIGHT asks for it. A
+new arm asserts the pin is still there, because without it the suite's verdict
+moves with the diff and nothing says so.
+
+### 6b. Why no earlier gate caught it
+
+Nothing could have. The whole-tree pre-check, gates193 and gates193b all ran
+on spans that classified FULL — the span that introduces a mode-dependent gate
+list necessarily touches `four_gates.sh`, which is a FULL trigger by design.
+**The first LIGHT span in the repository's history was the first input that
+could expose it**, and it arrived one landing later.
+
+That is worth stating plainly rather than filing as bad luck: a feature whose
+two branches are selected by the diff cannot be fully tested by the landing
+that introduces it, because that landing can only produce one of the branches.
+The arms that drove LIGHT with a stubbed classifier were right and were not
+enough — they proved the script runs two gates when told LIGHT, not that the
+*rest of the suite* survives a LIGHT repo.
