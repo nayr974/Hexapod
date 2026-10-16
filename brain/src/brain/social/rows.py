@@ -571,23 +571,41 @@ RUNG_OPEN = 5
 #: sentence, no question) and rung 5 "open" (a question or a topic).
 ACT_WORDS = "remark"
 ACT_OPEN = "open"
+#: TASK 202's kind, spelled HERE so `ACT_KINDS` can name the constant rather than
+#: the string. It was a literal `"mull"` in that tuple for one commit, which is the
+#: two-spellings fault in the module whose whole job is to be the one place a name
+#: lives; `RUNG_MULL`'s block below says what the rung is for.
+ACT_MULL = "mull"
 ACT_KINDS: tuple[str, ...] = (ACT_GLANCE, ACT_EMOTION, ACT_COMPOSED,
-                              ACT_WORDS, ACT_OPEN)
+                              ACT_WORDS, ACT_OPEN, ACT_MULL)
 RUNG_COMPOSED = 2
 RUNG_VALENCE = 3
+
+#: **RUNG 6, THE MULL (task 202, RYAN-DECISIONS 83).** A thought taken between
+#: turns, performed on the robot's own hidden session: it says nothing and moves
+#: nothing, which is why it is a rung at all rather than a kind of speech -- it
+#: is a want the one gate spends, priced like any other.
+#:
+#: **THE NUMBER IS AN IDENTITY, NOT AN ORDER.** Its cost (11.0) sits BETWEEN
+#: rung 4's 8.0 and rung 5's 14.0, so 6 is not "more intrusive than open". That
+#: is safe here and the safety was checked rather than assumed: nothing in this
+#: tree compares rungs with `<`/`>` or sorts them -- every use is MEMBERSHIP in
+#: `BUILT_RUNGS` (`perform.py:103`, `moment.py:3238`). If an escalation ever
+#: orders them, this constant is the first thing that breaks and it should.
+RUNG_MULL = 6
 
 #: EVERY rung the robot can now reach. The gate refuses anything outside it with
 #: `rung_not_built`, which is a refusal a census can read rather than a silence; this
 #: tuple is the one place that set lives.
 BUILT_RUNGS: tuple[int, ...] = (RUNG_GLANCE, RUNG_EMOTION, RUNG_COMPOSED,
-                                RUNG_VALENCE, RUNG_WORDS, RUNG_OPEN)
+                                RUNG_VALENCE, RUNG_WORDS, RUNG_OPEN, RUNG_MULL)
 
 #: The kind for a rung, which is the ONE place the mapping lives: `perform` writes a
 #: row for an act it did not compose, so it must not invent the name.
 KIND_FOR_RUNG: dict[int, str] = {
     RUNG_GLANCE: ACT_GLANCE, RUNG_EMOTION: ACT_EMOTION,
     RUNG_COMPOSED: ACT_COMPOSED, RUNG_VALENCE: ACT_EMOTION,
-    RUNG_WORDS: ACT_WORDS, RUNG_OPEN: ACT_OPEN,
+    RUNG_WORDS: ACT_WORDS, RUNG_OPEN: ACT_OPEN, RUNG_MULL: ACT_MULL,
 }
 #: `rung 2 = Glance + emotion curious 0.4 + sfx face_lock`, and rung 3 is an
 #: emotion <= 0.4 BY VALENCE. The intensities are the plan's.
@@ -697,7 +715,9 @@ __all__ = [
     "L4_WINDOW_S",
     "L4_WORDS",
     "RUNG4_REFRACTORY_S",
+    "ACT_MULL",
     "BUILT_RUNGS",
+    "RUNG_MULL",
     "RUNG_OPEN",
     "RUNG_WORDS",
     "SUBMIT",

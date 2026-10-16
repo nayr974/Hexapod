@@ -1116,8 +1116,18 @@ class Moment:
 
     # ---- task 142 part 3: restlessness, the view, and the discharge ----
 
-    def _restless_level(self) -> float:
-        """`state.mind.drives`'s `levels.restless`, or the mid level with no row.
+    def _restless_level(self, *, default: float | None = 0.5) -> float | None:
+        """`state.mind.drives`'s `levels.restless`, or `default` with no row.
+
+        **TASK 202 MADE THE DEFAULT A PARAMETER RATHER THAN ADDING A SECOND
+        READER.** The mull candidate wants the same number and must NOT take
+        0.5 from a cold store -- for the cadence below, 0.5 is the known-good
+        constant this part replaced, and for a want it would be half a want
+        invented out of a missing row. Two readers of one key is how
+        `pcm_sec`/`pcm_seconds` happened, so there is still exactly one, and
+        each caller declares what an absent row means to it. `None` says
+        ABSENT, which is the distinction a float default cannot carry (the
+        `getattr(..., 0.0)` lesson of decision 67).
 
         **THE DEFAULT IS THE MID LEVEL BECAUSE THE MID LEVEL IS THE OLD
         CONSTANT.** With no drives row -- a cold store, `BRAIN_MIND_LOOP=0`, a
@@ -1135,7 +1145,7 @@ class Moment:
         levels = (row or {}).get("levels") if isinstance(row, dict) else None
         value = (levels or {}).get("restless") if isinstance(levels, dict) else None
         if not isinstance(value, (int, float)):
-            return 0.5
+            return default
         return max(0.0, min(1.0, float(value)))
 
     def _interesting_view(self) -> tuple[bool, str | None, str | None]:
@@ -2235,7 +2245,12 @@ class MomentTask:
         now = self._clock()
         for origin, source in (("agenda", self._agenda_candidates),
                                ("curiosity", self._curiosity_candidates),
-                               ("rhythm", self._rhythm_candidates)):
+                               ("rhythm", self._rhythm_candidates),
+                               #: **THE MULL (202).** A fourth source, offered
+                               #: like the others and spent by the same gate.
+                               #: Until now the inner life fired on its own
+                               #: behind five hard doors; it is a WANT now.
+                               ("mull", self._mull_candidates)):
             try:
                 got = source(scene, now) or []
             except Exception:  # noqa: BLE001
@@ -2261,6 +2276,59 @@ class MomentTask:
         from mind import curiosity
 
         return list(curiosity.candidates(self._store, self._moment._wall(), scene))
+
+    def _mull_candidates(self, scene: dict[str, Any], now: float) -> list[Any]:
+        """The inner life's want: one `mull` candidate, or none (202).
+
+        **IT IS A CANDIDATE AND NOT A TRIGGER.** The value is the stimulation
+        need's own level plus whatever pressure the events have accumulated,
+        so a conversation ending no longer FIRES a pass -- it raises a want
+        that the gate may or may not afford, and that keeps rising if it is
+        refused. RYAN-DECISIONS 83: "no hard counters or timers, only triggers
+        and pressure up or down on needs".
+
+        Returning nothing when the need is flat is not a door: a want with no
+        value is not a want held back, it is no want (the same reasoning that
+        excludes `posterior` from the pressure accrual).
+        """
+        #: THE LOCAL IMPORTS THIS FILE USES FOR `mind`, matching `:1133`'s
+        #: idiom rather than adding module-level ones: `moment` is imported by
+        #: the app at boot and `mind` pulls in five modules behind it.
+        from mind.candidates import Candidate
+        from mind.common import as_float, read_state
+        from mind.drives import VALUE_PER_RESTLESS, restless_level
+
+        wall = self._moment._wall()
+        #: ONE READER FOR THE LEVEL (`Moment._restless_level`), with `None`
+        #: meaning the drives row is ABSENT rather than the need being zero.
+        value = self._moment._restless_level(default=None)
+        if value is None:
+            #: FALL BACK TO THE RAMP ITSELF when the drives row has not been
+            #: written yet -- the same function the row is computed from
+            #: (`drives.tick` at `drives.py:288-298`), asked directly.
+            #:
+            #: **THE ANCHOR IS `state.mind.mood`'s `last_engaged_at`, NOT
+            #: ANY ROW CALLED `engagement`.** My first version read
+            #: `mind.engagement`, which is the invented key CLAUDE.md records
+            #: by name ("a route read `mind.engagement`, a valve this stack
+            #: does not have"); `read_state` fails open, so it would have
+            #: returned `None` for ever and this fallback would have been
+            #: silently dead. `mood.py:589` initialises the field, `:761`'s
+            #: `mark-engaged` op and `:1206-1208` move it, and `drives.py:292`
+            #: is the one other reader.
+            engaged = as_float((read_state(self._store, "mind.mood") or {})
+                               .get("last_engaged_at")) or None
+            value = restless_level(engaged, wall)
+        if value <= 0.0:
+            return []
+        #: **THE CONVERSION INTO THE GATE'S UNITS**, the one line 139.1's fault
+        #: was missing: the level is 0 to 1 and the table it is spent in prices
+        #: this rung at 11.0. `drives.VALUE_PER_RESTLESS` carries the arithmetic
+        #: and what the number means.
+        return [Candidate(source="mull", target=None,
+                          value=float(value) * VALUE_PER_RESTLESS,
+                          lowest_rung=rows.RUNG_MULL,
+                          why="the stimulation need")]
 
     def _rhythm_candidates(self, scene: dict[str, Any], now: float) -> list[Any]:
         from mind.common import read_state
@@ -2881,7 +2949,20 @@ EPSILON_PER_PERSON_DAY = 0.05
 #: ladder priced 50 % high would have made the robot speak less than the man asked
 #: for, under a word that was specifically "Warm".
 RUNG_COST = {rows.RUNG_GLANCE: 0.0, rows.RUNG_EMOTION: 1.0,
-             rows.RUNG_COMPOSED: 3.0, rows.RUNG_VALENCE: 5.0, 4: 8.0, 5: 14.0}
+             rows.RUNG_COMPOSED: 3.0, rows.RUNG_VALENCE: 5.0, 4: 8.0, 5: 14.0,
+             #: **THE MULL, 11.0** (202; the planning session's figure, from
+             #: results 106 and 181). Between a remark's 8.0 and an opening's
+             #: 14.0 because a pass costs the engine more than a sentence and
+             #: less than starting a conversation: a pass's median is 13.3 s of
+             #: engine time against a describe's 3.17 s, and a turn of his
+             #: landing inside one pays about +1,230 ms of TTFT.
+             #:
+             #: **IT IS A REVIEWED NUMBER AND MOVES AS ONE.** The first day's
+             #: `mull` rate is read against it and it is changed by a ruling
+             #: with its reason, never trimmed by a counter -- a cost that a
+             #: tally adjusts is a budget wearing a price's name, which is the
+             #: thing 83 removed.
+             rows.RUNG_MULL: 11.0}
 
 #: The refractories, by rung, read by QUERY over `social.act` rather than from a
 #: counter this process holds: a restart must not forget them, and a query cannot

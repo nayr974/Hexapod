@@ -203,10 +203,20 @@ def test_a_rung_THAT_IS_NOT_BUILT_is_refused_with_a_reason(store):
     and `social/l4.py`'s words job performs them, so this test now drives a rung
     OUTSIDE the design rather than a rung awaiting a phase. The set lives in one
     place (`rows.BUILT_RUNGS`) and this asserts against it rather than restating it.
+
+    **AND THE UNBUILT RUNGS ARE NOW DERIVED FROM THAT SET, NOT TYPED.** They were
+    the literals `(6, 9)`, and 202 built rung 6 (the mull), so this arm went red
+    saying "rung 6 is not refused" about a rung that is supposed to work -- a
+    correct red for a stale fixture, and exactly the restatement the docstring
+    above says this file does not do. The two smallest rungs nobody has designed
+    are computed, so the next rung to be built moves this arm by itself.
     """
     now = [1000.0]
     _m, g = build(store, clock=lambda: now[0])
-    for rung in (6, 9):
+    unbuilt = [r for r in range(max(rows.BUILT_RUNGS) + 4)
+               if r not in rows.BUILT_RUNGS][:2]
+    assert len(unbuilt) == 2, "every rung in range is built; widen the search"
+    for rung in unbuilt:
         d = g.decide(candidate(rung=rung), episode=f"e{rung}", present=["id:Ryan"])
         assert d["act"] is False and d["why"] == "rung_not_built", rung
     #: A NEGATIVE rung never reaches the gate at all: `Candidate.__post_init__`

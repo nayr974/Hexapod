@@ -28,15 +28,30 @@ agenda's through `Item.as_row` + `to_candidate`.
 
 from __future__ import annotations
 
+import ast
+import datetime as _dt
+import inspect
+import textwrap
+import zoneinfo
+
 import pytest
 from brain.social import moment as moment_mod
 from brain.store import Store
+from mind.common import write_state
 
-from mind import agenda, curiosity, rhythm
+from mind import agenda, curiosity, drives, rhythm
 from mind import candidates as cand_mod
 from mind import gate as gate_math
 
 BASE_WALL = 1_760_000_000.0
+
+#: **A DAYTIME WALL, AND THE TABLE NEEDS ONE FROM 202.** `restless_level`
+#: returns 0.0 in quiet hours whatever the anchor says, and `BASE_WALL` is
+#: 00:33 in the robot's own zone -- so a `mull` row built at it would have read
+#: 0.00-0.00 and "cannot act", a source reported unreachable because the fixture
+#: was at night. 15:00 local is the hour the brief's own first arm names.
+DAY_WALL = _dt.datetime(2026, 10, 16, 15, 0, 0,
+                        tzinfo=zoneinfo.ZoneInfo(drives.DEFAULT_TZ)).timestamp()
 
 #: The two gains the gate can apply (`moment.Gate._gain`): 0 for an untargeted
 #: candidate or a person who is not present, 0.25 for a candidate about somebody in
@@ -137,7 +152,38 @@ def _rows(store) -> list[tuple[str, int, float, float, str]]:
     assert c is not None
     out.append(("agenda:obligation", c.lowest_rung, c.value, c.value,
                 "bypasses the queue; priced here, never by the producer"))
+
+    #: **THE MULL (202), THROUGH `MomentTask._mull_candidates`** -- the producer,
+    #: like every row above, and not `VALUE_PER_RESTLESS` arithmetic done here.
+    #: The range's ends are the ramp's: just above the floor the producer itself
+    #: applies (a level of 0 returns NO candidate, which is why the low end is
+    #: the smallest level that still produces one) and fully starved.
+    task = _mull_task(store)
+    lows, highs = [], []
+    for level in (0.01, 1.0):
+        write_state(store, "mind.drives", {"ts": DAY_WALL, "levels": {"restless": level}},
+                    writer="test")
+        got = task._mull_candidates({"people": []}, 0.0)
+        assert len(got) == 1, f"the mull producer gave {len(got)} at restless {level}"
+        (lows if level == 0.01 else highs).append(got[0].value)
+    crossing = moment_mod.RUNG_COST[moment_mod.rows.RUNG_MULL] / drives.VALUE_PER_RESTLESS
+    out.append(("mull", moment_mod.rows.RUNG_MULL, lows[0], highs[0],
+                f"x {drives.VALUE_PER_RESTLESS:g}; needs pressure under "
+                f"restless {crossing:.4f}"))
     return out
+
+
+def _mull_task(store):
+    """A `MomentTask` over `store`, clocked at 15:00 in the robot's own zone.
+
+    The hour is load-bearing and not scenery: `restless_level` is zero in quiet
+    hours by design, so a mull producer driven at an arbitrary epoch measures
+    the clock rather than the scale (201 is the brief that damps that zero
+    rather than zeroing it; until it lands the daytime wall is how this table
+    reaches the need at all).
+    """
+    moment = moment_mod.Moment(store, clock=lambda: 0.0, wall=lambda: DAY_WALL)
+    return moment_mod.MomentTask(store, moment)
 
 
 def test_the_value_table_every_source_against_the_floor_it_must_clear(store, capsys):
@@ -234,19 +280,138 @@ def test_rhythms_value_clears_rung_3_and_can_NEVER_buy_speech():
     assert kinds == {6.0}
 
 
+def _sources_in_the_code() -> set[str]:
+    """The origin names `MomentTask._drain` actually iterates, BY AST.
+
+    **THE OLD VERSION OF THE TEST BELOW COULD NOT FAIL FOR THE REASON IT NAMED**
+    (found 2026-10-16 while adding 202's fourth source): it derived `in_table`
+    from `_rows()` -- this file's own table -- and compared it with a literal in
+    this file, so it asserted the table against itself and a new producer in
+    `moment.py` passed it untouched. A test named "every candidate source IN THE
+    CODE" that reads the test is the mutation-harness fault in a pin: it reports
+    coverage of a population it never looked at.
+
+    Sites by AST, values by import (181's rule): the loop's iterable is a tuple
+    of `(name, producer)` pairs, so the names are read from the parse tree. A
+    producer added any other way -- appended after the loop, say -- is NOT seen
+    here, so the count is asserted against the loop's own pair count too.
+    """
+    tree = ast.parse(textwrap.dedent(inspect.getsource(moment_mod.MomentTask._drain)))
+    names: set[str] = set()
+    pairs = 0
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.For) or not isinstance(node.iter, ast.Tuple):
+            continue
+        for elt in node.iter.elts:
+            if not isinstance(elt, ast.Tuple) or not elt.elts:
+                continue
+            first = elt.elts[0]
+            if isinstance(first, ast.Constant) and isinstance(first.value, str):
+                names.add(first.value)
+                pairs += 1
+    assert pairs and pairs == len(names), (
+        f"_drain's loop yielded {pairs} pairs and {len(names)} distinct names; "
+        "the shape this reader assumes has changed")
+    return names
+
+
 def test_every_candidate_source_in_the_code_is_in_this_table(store):
     """A new source is in the table or this fails.
 
     The four phases' fault was a value nobody compared against a cost; the guard
-    against its return is that the set of sources is PINNED here, so a fifth
-    faculty's first commit either prices itself against the floor or goes red.
+    against its return is that the set of sources is read FROM `moment.py` and
+    compared with the table, so a fifth faculty's first commit either prices
+    itself against the floor or goes red.
     """
     in_table = {row[0].split(":")[0] for row in _rows(store)}
-    assert in_table == {"curiosity", "rhythm", "agenda"}
+    in_code = _sources_in_the_code()
+    assert in_table == {"curiosity", "rhythm", "agenda", "mull"}
+    assert in_code == in_table, (
+        f"`MomentTask._drain` drains {sorted(in_code)} and this table prices "
+        f"{sorted(in_table)}")
     #: CONNECTION (design section 7, "connection level 0-10") HAS NO PRODUCER: no
     #: module builds a `Candidate(source="connection", ...)` today, so the level
     #: feeds the dampers and nothing bids on it. Recorded here rather than left to
     #: be discovered at the arming, as the two scales above were.
+
+
+def test_the_mull_converts_the_need_into_the_gates_units(store):
+    """x 16, because the gate prices a mull at 11.0 and the need is 0 to 1.
+
+    The pinned numbers are the threshold the scale exists for, and they are the
+    same shape as curiosity's: a fully starved need can think on its own, a
+    half-starved one has to have been asking.
+    """
+    assert drives.VALUE_PER_RESTLESS == 16.0
+    floor = _floor(moment_mod.rows.RUNG_MULL)
+    assert floor == 11.0, "rung 6's price moved; this scale is read against it"
+    task = _mull_task(store)
+
+    def value_at(level: float):
+        write_state(store, "mind.drives", {"ts": DAY_WALL, "levels": {"restless": level}},
+                    writer="test")
+        got = task._mull_candidates({"people": []}, 0.0)
+        return got[0].value if got else None
+
+    #: FULLY STARVED: 16.0, and it clears rung 6 with no pressure and no gain.
+    #: A mull is UNTARGETED, so `Gate._gain` is 0 for it by construction -- the
+    #: 0.25 column exists for the table's shape and no mull can ever earn it.
+    assert value_at(1.0) == pytest.approx(16.0)
+    assert _act_p(16.0, gain=GAIN_ABSENT) > floor
+
+    #: HALF STARVED: 8.0, which does not -- it must accumulate.
+    assert value_at(0.5) == pytest.approx(8.0)
+    assert _act_p(8.0, gain=GAIN_ABSENT) <= floor
+    #: AND IT GETS THERE BY ASKING, which is RYAN-DECISIONS 83's mechanism.
+    assert _act_p(8.0, gain=GAIN_ABSENT,
+                  pressure=cand_mod.PRESSURE_STEADY_STATE) > floor
+
+    #: THE CROSSING, stated as a level so a reader can convert it to minutes on
+    #: the ramp: 11/16 = 0.6875, which is 167.8 minutes of quiet.
+    crossing = floor / drives.VALUE_PER_RESTLESS
+    assert crossing == pytest.approx(0.6875)
+    minutes = (drives.RESTLESS_AFTER_MIN
+               + crossing * (drives.RESTLESS_FULL_MIN - drives.RESTLESS_AFTER_MIN))
+    assert minutes == pytest.approx(167.8125)
+    assert _act_p(value_at(crossing + 0.01), gain=GAIN_ABSENT) > floor
+    assert _act_p(value_at(crossing - 0.01), gain=GAIN_ABSENT) <= floor
+
+    #: THE RAW LEVEL, the 139.1 bug in this source's clothing, could not clear
+    #: rung 6 at any gain this candidate can reach.
+    assert _act_p(1.0, gain=GAIN_PRESENT) <= floor
+
+    #: A FLAT NEED IS NO CANDIDATE AT ALL, which is not a door: a want with no
+    #: value is not a want held back (the same reasoning that excludes
+    #: `posterior` from the pressure accrual).
+    assert value_at(0.0) is None
+
+
+def test_the_mull_falls_back_to_the_ramp_when_the_drives_row_is_absent(store):
+    """The drives tick has not run; the need is still read, from the anchor.
+
+    **AND THE ANCHOR IS `state.mind.mood`'s `last_engaged_at`.** The first cut
+    read `mind.engagement`, which is the invented key CLAUDE.md records by name;
+    `read_state` fails open, so that fallback would have returned `None` for
+    ever and nothing would have failed. This arm drives it: with NO drives row
+    and a mood anchor three and a half hours old the producer gives a candidate,
+    and with the anchor one hour old it gives none.
+    """
+    task = _mull_task(store)
+    assert task._mull_candidates({"people": []}, 0.0) == [], \
+        "with no rows at all there is no need to read"
+    write_state(store, "mind.mood", {"last_engaged_at": DAY_WALL - 60 * 60},
+                writer="test")
+    assert task._mull_candidates({"people": []}, 0.0) == [], \
+        "one hour of quiet is below the ramp's 75-minute start"
+    write_state(store, "mind.mood", {"last_engaged_at": DAY_WALL - 210 * 60},
+                writer="test")
+    got = task._mull_candidates({"people": []}, 0.0)
+    assert [c.value for c in got] == [pytest.approx(16.0)]
+    assert got[0].lowest_rung == moment_mod.rows.RUNG_MULL
+    assert got[0].target is None
+    #: THE `why` IS NOT A WORD OF HIS. It names the need, like rhythm's kind and
+    #: unlike curiosity's, whose `why` is a slug of his question.
+    assert got[0].why == "the stimulation need"
 
 
 def test_the_gate_passes_A_REAL_PRESSURE_now(store):

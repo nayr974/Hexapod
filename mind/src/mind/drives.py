@@ -58,6 +58,35 @@ SOCIAL_INTERVAL_CAP_MIN = 30.0
 #: note requires.
 RESTLESS_AFTER_MIN = 75.0
 RESTLESS_FULL_MIN = 210.0
+#: **THE STIMULATION NEED IN THE SOCIAL GATE'S UNITS (task 202).**
+#:
+#: `restless_level` is 0 to 1 and design section 7's table -- which is what the
+#: gate's `value` is denominated in -- prices an obligation at 30, a full
+#: curiosity at 8 and a rhythm deviation at 6. Handing the gate a raw 0-to-1
+#: level is the 139.1 fault exactly: curiosity passed `effective_salience`
+#: straight through and NO curiosity could ever clear rung 2's cost of 3.0,
+#: because the quantity was eight times too small for the table it was spent
+#: in. A `mull` is priced at 11.0 (`moment.RUNG_COST`), so an unconverted need
+#: could reach at most 1.0 against it and the whole faculty would be inert
+#: behind a gate that looked as if it were deciding.
+#:
+#: **WHAT 16 MEANS, which is the point of choosing it.** At an idle, untargeted
+#: want the gate's comparison reduces to `value + pressure > 11.0` (gain 0 with
+#: no target, availability penalty 1, welcome 0.5 at the prior's mean -- driven,
+#: not reasoned, in results 202). So:
+#:
+#:   * a FULLY starved need (restless 1.0) is worth 16.0 and clears rung 6 on
+#:     its own, which is the brief's "a starved need at 15:00 clears the gate";
+#:   * a HALF-starved one (0.5 -> 8.0) does NOT, and must accumulate pressure
+#:     before it can -- which is RYAN-DECISIONS 83's "pressure up or down on
+#:     needs" doing the work a counter used to do;
+#:   * the crossing is at restless 0.6875, i.e. 167.8 minutes of quiet on the
+#:     75-to-210-minute ramp above, with no pressure at all.
+#:
+#: **IT IS A STARTING VALUE AND MOVES AS A REVIEWED CHANGE**, like
+#: `VALUE_PER_SALIENCE` and like the 11.0 cost it is read against -- never
+#: trimmed by a tally, which would be a budget wearing a price's name.
+VALUE_PER_RESTLESS = 16.0
 #: Rule 103, `drives.py:39`: "3->1.5 (Ryan: 3d under-eager)" (2026-06-23), and
 #: "a MISSING growth ledger must not fake a mid need".
 COMPETENCE_FULL_DAYS = 1.5
