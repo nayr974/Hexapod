@@ -786,3 +786,626 @@ no venv into the tree.
    had already been there 4.5 hours before the three refusals.
 4. **6.3 stays unmoved** for the reason given in section 7: nothing this task
    changed alters what the agenda does with an idea once it holds one.
+
+---
+
+# Part II: the publish. gx10-1, the live robot, 2026-10-16
+
+Everything from here down is read from the live store
+(`/home/ryan/.local/share/hexapod/hexapod.db`, `mode=ro`) and the live tree
+(`/home/ryan/Repos/Hexapod`) on gx10-1. Part I above is gx10-2's; nothing in
+it is restated as a live reading, and where Part I predicted something the
+prediction is quoted and settled rather than quietly replaced.
+
+**Audit rows moved by this half: 4.1, 4.2, 4.3 (loom and reverie) and 5.2.**
+No status word changes -- all four were LIVE and all four stay LIVE -- and the
+reasons inside them all do.
+
+**The one sentence, and it has two halves.** 189's keep fired on the live
+robot and did exactly what 189 designed. Three of the four things standing
+next to it in the record are weaker than the record implies, and the weakest
+of the three is one of 189's own steps.
+
+## 10. The publish, and the keep's first exposure
+
+### 10a. What the running process carries
+
+`gateway/brain_started` **2026-10-16T02:11:50.155Z**, the 153rd and newest of
+that event all-time. Read from the ledger's own marker and not from
+`systemctl`; the first hour below is anchored on it.
+
+The live tree's HEAD is `7c7ab1a9` (2026-10-16T02:07:44Z), clean, four
+minutes before the restart, and both subjects are ancestors of it --
+`git merge-base --is-ancestor` true for `22665072` (186) and for `d5a40877`
+(189 steps 0-2). `brain/src/brain/mind_loop/inner_life.py` is byte-identical
+between the live tree and the worktree this file is written in (md5
+`b5237eaf4d04e2fa61d865ed52512b34`), so the file cited by line below is the
+file the process imported. That is the check, not the commit log: **prose
+about deployment is not an instrument.**
+
+### 10b. The keep, and the sibling counter that went 0 -> 1
+
+**The row: 2026-10-16T03:06:09.285Z**, effects
+`{"NOTE":1,"REFLECT":1,"FEEL":1,"WONDER":1,"IDEA":1,"idea_default_moment":1}`.
+First exposure of step 1 on the live robot, **54 minutes into the first hour
+after the restart.**
+
+What makes it a measurement rather than one lucky row is the history beside
+it. Every row in the faculty's life that carries an IDEA outcome, in order
+-- the whole population, not a sample:
+
+| ts | effects | reading |
+|---|---|---|
+| 2026-10-15T16:16:17.734Z | `NOTE REFLECT FEEL WONDER dropped:1 drops:{idea_unknown_moment:1}` | 186's behaviour |
+| 16:17:21.637Z | same four plus the same drop | 186's behaviour |
+| 16:24:31.064Z | same four plus the same drop | 186's behaviour |
+| 17:16:27.464Z | `NOTE REFLECT FEEL dropped:1 drops:{idea_unknown_moment:1}` (no WONDER) | 186's behaviour |
+| **17:23:38.881Z** | `NOTE REFLECT FEEL WONDER IDEA:1`, no default counter | **kept with a KNOWN moment**, pre-189 |
+| 17:24:32.012Z | `NOTE REFLECT FEEL dropped:1 drops:{idea_unknown_moment:1}` | 186's behaviour |
+| 18:23:01.715Z | `NOTE REFLECT FEEL WONDER dropped:1 drops:{idea_unknown_moment:1}` | 186's behaviour |
+| **2026-10-16T03:06:09.285Z** | `NOTE REFLECT FEEL WONDER IDEA:1 idea_default_moment:1` | **189's keep, first exposure** |
+
+All-time over the 223 rows: `idea_default_moment` **1**,
+`drops.idea_unknown_moment` **6** (all six before the restart, the last at
+18:23:01.715Z), `IDEA` kept **2**. The sibling counter went 0 -> 1 off the
+same input class that produced six drops, and **under 186's code the
+03:06:09.285Z line would have been the seventh drop and no agenda item.**
+
+Section 3b of Part I drove five shapes against a fixture. This is one of
+them arriving from a real model on a real tick, and it is the shape the
+fixture called "kept, moment `any`, `idea_default_moment` 1".
+
+### 10c. The chain, end to end on one live event
+
+model line -> `apply_effects` -> `idea_default_moment` -> `add()` -> `save()`,
+confirmed at the far end: `state.mind.agenda` holds **10 items**, origins
+**loom 4, reverie 3, ritual 2, inner_life 1**.
+
+The inner-life item, held to lengths and metadata because **the `subject`
+field carries Ryan's own words**:
+
+| field | value |
+|---|---|
+| `origin` | `inner_life` |
+| `best_moment` | `any` -- the default step 1 installed |
+| `shelf_life_s` | `21600.0`, 6 h (`IDEA_SHELF_LIFE_S`, `inner_life.py:164`, used at `:829`) |
+| `created_ts` | `1792119950.955` = **2026-10-16T03:05:50.955Z** |
+| `subject` | **24 characters**; the value is not printed here or anywhere |
+| `raised` | **the key is ABSENT**, not empty: the item's fields are `id subject origin target best_moment value shelf_life_s must_by why created_ts` and no `raised` is among them |
+
+Two readings inside that table are worth more than the chain they confirm.
+
+**The `created_ts` is off the collect's grid, and that is the proof the
+inner life wrote it directly.** `agenda_collect` fires on the ten-minute mark
+(`:01:50`, `:11:50`, `:21:50` ...) and the nine items it collects carry
+created stamps on that grid -- `20:49:03.480Z`, `20:59:03.483Z`,
+`21:19:03.572Z`, `21:39:03.586Z`. The inner-life item's `03:05:50.955Z` is on
+no grid mark; it is the tick that began the pass, 18.3 s before the ledger
+row the pass wrote. A collected item would have been on the grid. This one
+came through `add()` and `save()`.
+
+**It has not been raised**, and the absent `raised` key says so without a
+default having to be trusted -- read by key presence, the way 177's
+`refused_read_only` had to be.
+
+### 10d. A second durable trace, which I was told did not exist
+
+`social/agenda_collect` writes only counts (`added`, `dropped`, `items`,
+`writers_failed`) -- no origins, no subjects. Its `items` column is still an
+instrument, because it moved:
+
+| ts | added | dropped | items |
+|---|---|---|---|
+| 2026-10-16T02:09:04.032Z | 9 | 0 | 9 |
+| 02:21:50.313Z | 9 | 0 | 9 |
+| 02:31:50.293Z | 9 | 0 | 9 |
+| 02:41:50.531Z | 9 | 0 | 9 |
+| 02:51:50.395Z | 9 | 0 | 9 |
+| 03:01:50.432Z | 9 | 0 | 9 |
+| **03:11:50.412Z** | 9 | 0 | **10** |
+
+Six consecutive collects at 9 with `added` flat at 9 and `dropped` 0, then 10
+on the first collect after the keep. The +1 arrived from outside the nine
+collected writers, and the only writer that added an item in that window is
+the inner life's own `add()`. **This is a count that should move and did** --
+the detection shape the `quiet_pressure` finding below says to prefer over a
+return value -- and it is durable, unlike the `state` row.
+
+It carries no origin, no subject and no moment, so it corroborates the keep
+and attributes nothing. Section 15b is about what that costs.
+
+## 11. A CORRECTION OF MY OWN: the outcome counters live inside `$.effects`
+
+**I censused `$.idea_default_moment` at the top level of the row and got 0 on
+a store that holds a row with one.** The census was blind and its answer was
+correct for the wrong reason: 0 is also what it reads the day the counter
+never fires, so the instrument could not have told the two apart and I would
+have published "189 has not fired" off a clean zero.
+
+The counters are **always inside `$.effects`**, never top-level.
+`inner_life.py:1056-1058` pops `counts` out of the row's extras and writes
+`payload["effects"] = {k: v for k, v in counts.items() if v}`, and
+`apply_effects` is filling that same dict:
+
+| counter | line |
+|---|---|
+| `counts["idea_default_moment"]` | `inner_life.py:823` |
+| `counts[kind]` (the `IDEA` itself) | `:845` |
+| `counts["drops"]` | `:849` |
+| `drop("idea_no_subject")` | `:784` |
+| `drop("idea_budget_spent")` | `:797` |
+
+Run both ways on the live store over the 223 rows:
+`sum($.idea_default_moment)` = **0**; `sum($.effects.idea_default_moment)` =
+**1**. Same store, same row, one query blind.
+
+This is the **"name the state that would change this number"** rule failing at
+the cheapest point: there is no state of the robot that would ever make
+`$.idea_default_moment` non-zero, because no writer writes that path. The
+check that would have caught it costs one line -- census a path that MUST be
+populated as the control. `$.effects` is non-empty on 29 of the 74
+passes and `$.trigger` is populated on 223 of 223.
+
+**And I did it twice in the same read.** Section 14b is the second instance,
+with the same cause and the opposite consequence: there I censused
+`$.levels.restless` and `$.restless`, got 0 rows out of 1,853,010, and
+published "restless has no history anywhere" -- while `$.drives.restless` was
+carrying a live four-point series. One blind census confirmed what I
+expected and one contradicted it, and **the one that confirmed me is the one
+I nearly shipped.** Scrutinise the reading that confirms you.
+
+Two notes for the next census of this faculty:
+
+* `MOMENT_ANY = "any"` is itself a member of `MOMENTS`
+  (`mind/src/mind/agenda.py:82-83`), so **a model that writes `any` is not
+  counted as a default.** The counter fires only on a moment outside the
+  closed set of six. `idea_default_moment` measures the frame's failure, not
+  the agenda's vocabulary.
+* `drops` is a nested dict, so a reason that was never counted is **absent**
+  rather than zero (Part I section 3d). `coalesce(..., 0)` over
+  `$.effects.drops.<reason>` is the only honest aggregate.
+
+## 12. `quiet_pressure` is a name two components spell, and the trigger has never fired
+
+The trigger-by-why cross-tab over all 223 rows is exactly 1:1, which is what
+makes the collision visible at all:
+
+| trigger | why | rows | first | last |
+|---|---|---|---|---|
+| `conversation_ended` | `the conversation ended` | 101 | 2026-10-15T06:01:04.877Z | 2026-10-16T03:06:09.285Z |
+| `scene_change` | `something new is in the room` | 85 | 2026-10-15T15:12:27.695Z | 2026-10-16T01:26:13.432Z |
+| `quiet_pressure` | **`the cap cleared`** | 33 | 2026-10-15T16:13:45.109Z | 2026-10-16T01:22:13.341Z |
+| `briefing` | `the briefing filled` | 4 | 2026-10-15T18:23:01.715Z | 2026-10-16T01:23:13.814Z |
+
+**All 33 `quiet_pressure` rows are cap-clear bookkeeping wearing the trigger's
+name.** `_cap_cleared` writes its row with a hardcoded
+`Trigger(TRIGGER_QUIET, "the cap cleared", "")` at `inner_life.py:986`,
+whatever the real trigger was, and it is reached from two call sites: the
+`trigger is None` path at `:945-946`, and `:967`, immediately before a real
+pass. So a cap episode that closed on a `conversation_ended` tick is filed
+under `quiet_pressure`.
+
+Split by outcome, the trigger column has never once meant what it says:
+
+| trigger | passes | `capped="passes"` | `capped="cleared"` |
+|---|---|---|---|
+| `scene_change` | 50 | 35 | 0 |
+| `conversation_ended` | 20 | 81 | 0 |
+| `briefing` | 4 | 0 | 0 |
+| `quiet_pressure` | **0** | **0** | **33** |
+
+**The quiet trigger has not fired once in the faculty's 21.085-hour life** --
+0 passes, 0 refusals, 0 blocks. Its real `why` is the f-string
+`f"restless {r.restless:.2f} and quiet"` (`inner_life.py:371`) and it has
+**0 rows** out of 223. Part I section 5f-bis read 18 of these rows and said
+the same thing; this is the same finding against the full 33 and with the
+writer's line, and the number grew while the conclusion did not.
+
+This is **"a name two components both spell"** in its exact shape: the
+`_cap_cleared` bookkeeper and `choose_trigger` both spell `quiet_pressure`,
+one of them owns it, and the fix is to route the bookkeeping row through a
+name of its own rather than to watch for the collision. And the detection
+rule it carries is the one that worked in section 10d -- a count that should
+move, never a return value. Anyone who read `quiet_pressure 33` off this
+column as the trigger working read the cap.
+
+### 12a. Blocks are unrecorded, so "never fired" and "fired and was blocked" read alike
+
+`_blocked()` (`inner_life.py:909-928`) returns a reason string and the caller
+returns `{"skipped": blocked, ...}` **without writing a row** (`:948-953`).
+Five block reasons exist -- no engine, resting, a run in flight, held, and
+`MIN_SINCE_HIS_TURN_S` -- and none of them leaves a trace in the ledger.
+
+So the sentence above has to be said more carefully than it wants to be:
+`quiet_pressure`'s **true** history is not "never fired", it is
+**unrecoverable**. The ledger cannot distinguish a trigger that was never
+chosen from one chosen and blocked on every occasion. What IS established is
+that it never reached a pass and never reached a refusal, which is the
+largest claim these rows support.
+
+The cap's own episode accounting is the contrast, and it works: post-186
+there are **35** `capped="passes"` episode-opens and **33** `cleared` closes
+(2 unclosed, consistent with `_capped_since` living on the task and dying with
+the process, which `:978-982` documents as the honest failure). An
+unrecorded block is the same gap with no second row to pair against.
+
+## 13. The budget repair was 186's, not 189's
+
+`used` is written on `capped="passes"` rows only, 116 of them all-time.
+`PASSES_PER_HOUR = 6` (`inner_life.py:144`), so **every `used > 6` is 186's
+inflation signature**: 79 of 116 rows.
+
+| `used` | rows |
+|---|---|
+| 6 | 37 |
+| 7-21 | 2 each (30 rows) |
+| 22-54 | 1 each (33 rows) |
+| 55 | 16 |
+
+The transition is not an argument, it is a bracket:
+
+| | ts | `used` |
+|---|---|---|
+| last `used > 6` | 2026-10-15T15:38:59.981Z | 21 |
+| **`gateway/brain_started`** | **2026-10-15T15:39:43.740Z** | -- |
+| first `used == 6` after it | 2026-10-15T15:40:43.787Z | 6 |
+
+**54 seconds before the restart and 60 seconds after it.** Every `used` row
+since reads exactly 6: **35 of 35.** (All-time 37 rows read 6; two of them --
+2026-10-15T06:06:52.618Z and 15:23:59.468Z -- are before the transition and
+are the pre-186 code's honest sixes at the start of an episode, so the
+post-transition denominator is 35, not 37.)
+
+And the commits settle whose repair it was. **186 (`22665072`) committed
+2026-10-15T01:21:11-07:00 = 08:21:11Z. 189 (`d5a40877`) committed
+14:09:02-07:00 = 21:09:02Z.** The 15:39:43.740Z restart is 7 h 18 min after
+186's commit and **5 h 29 min before 189 was written at all.** The series has
+now read 6 for the 11.5 h since.
+
+### 13a. 189's own budget change is correct by reading and untested by production
+
+189 step 2 is narrower than the repair above and must not inherit its
+evidence. It adds `needs_run_id` as a **SQL** predicate in `_rows_since_sql`
+(`inner_life.py:500-517`), moving a filter that 186 already applied in Python
+afterwards.
+
+The two forms can only disagree when **more than 500 rows of this faculty
+fall inside one 3,600-second window**, because that is when `LIMIT 500` cuts
+the population before the Python filter sees it. The largest such window in
+the faculty's life is **56 rows**, measured two ways and the same both times:
+the busiest clock hour is 2026-10-15T06 at 56, and the maximum over every
+trailing 3,600 s window anchored at a row is also 56, at
+2026-10-15T07:14:54.003Z. That is a margin of **8.9x** to the limit.
+
+**So step 2 is published as correct by reading and untested by production.**
+Its reverse-apply reproduces on a fixture (Part I section 6, 2 failed) and no
+live row has ever been in a position to exercise it. It is not "confirmed
+working", and the fixture that drove it used 600 rows precisely because the
+real store has never come close.
+
+### 13b. The control, and its exposure
+
+The control that would show `used` misbehaving is
+**`used > PASSES_PER_HOUR` on any `capped="passes"` row.** It is a live,
+moving instrument and not a predicate that can only read zero: it read 7
+through 55 for 9.5 h, and 6 for the 11.5 h since.
+
+**Its exposure since the restart is zero rows**, because
+`capped="passes"` rows since 2026-10-16T02:11:50.155Z number **0** -- the
+hour never reached the cap. A zero on this control today is therefore
+`ABSENT`, not `PASS`: 0 of 0 exposures. Counting the exposures and not the
+greens is the only way that number means anything.
+
+## 14. The faculty's rate is now bounded by how often Ryan talks to it
+
+The first hour, 2026-10-16T02:11:50.155Z -> 03:11:50.155Z, holds **2 rows**:
+
+| ts | trigger | capped | state | effects |
+|---|---|---|---|---|
+| 02:26:56.269Z | `conversation_ended` | (pass) | FINAL | `{}` |
+| 03:06:09.285Z | `conversation_ended` | (pass) | FINAL | the keep |
+
+Both passes, both `conversation_ended`, no capped row, no drop, no block
+visible (and blocks are not visible at all -- section 12a). The first pass
+produced **no effects at all**, which is a model outcome and not a defect of
+189's.
+
+**Two rows cannot support a rate, and nothing below is offered as one.** The
+95% Poisson interval on an observed count of 2 runs roughly **0.24 to 7.2 per
+hour**, and it contains both available controls:
+
+| window | rows | passes |
+|---|---|---|
+| this child's first hour (02:11:50 -> 03:11:50Z) | 2 | 2 |
+| the previous child's first hour (19:39:03.279 -> 20:39:03Z) | 13 | 6 (at the cap) |
+| all time (06:01:04.877Z -> 03:06:09.285Z, 21.085 h) | 223 | 74 = **3.51 passes/h** |
+
+A sharper control than either: `conversation_ended` has taken **20 passes in
+21.085 h = 0.95/h** all-time, and this hour it took 2. The first hour is
+unremarkable for the one trigger that is still live, which is the reading the
+2 actually supports.
+
+### 14a. The closed reachability census, which is what carries the conclusion
+
+**The conclusion is carried by the structure, not by the 2**, and the
+structure is a closed reachability census over the trigger set -- four names,
+each with its own reason, and a denominator:
+
+| trigger | reachable now | why |
+|---|---|---|
+| `scene_change` | **no** | disabled: `TRIGGER_SCENE` survives as a name at `inner_life.py:120`, its arming block is a dated comment at `:306-319`, and `choose_trigger` has no branch for it (`:355-359`) |
+| `quiet_pressure` | **no** | needs `restless >= QUIET_FLOOR` 0.6 (`:152`, tested `:366`); the live level is 0.0 and the measured peak is 0.206 (14b) |
+| `briefing` | yes, rarely | 4 rows in 21.085 h |
+| `conversation_ended` | **yes, and it is the only one** | it needs Ryan to hold a conversation and end it |
+
+**`scene_change` was 50 of 74 passes = 67.6% of every pass the faculty has
+ever taken.** Removing it removes two thirds of the firings, and the
+remaining rate is whatever his conversation does. Part I section 5f-bis
+corrected its own 9-of-13 first-hour prediction down to "51 of 167, 30.5%, a
+third of the FIRINGS"; over the full 223 rows `scene_change` is **85 of 223
+rows = 38.1% of rows and 50 of 74 = 67.6% of PASSES.** Both of Part I's
+figures were right about rows; the quantity that bounds the faculty's voice
+is passes, and on that denominator the disabling is twice as large as the
+rows made it look. **Say which denominator, not which idea.**
+
+The disabling is live and holding, and the live cursor proves it the hard way:
+`state.mind.inner_life` still carries `armed = {"scene_change": 1844319}` with
+`seen.object_id` at the same `1844319`, frozen, and the faculty took its
+03:05:50.956Z pass on `conversation_ended` while holding that armed key.
+`test_A_STALE_ARMED_SCENE_KEY_DOES_NOT_FIRE` (Part I section 1a) has its
+subject in production: a stale stamp from before the disabling, carried,
+unswept, and firing nothing. `scene_change`'s last row of any kind is
+2026-10-16T01:26:13.432Z, before the restart; **0 since.**
+
+### 14b. The quiet trigger's level term is measurable for the first time, and I said it was not
+
+Section 4.1 of `personality.md` has been carrying this as owed: *"The
+discriminator is the `restless` series in `mind.drives` against
+`QUIET_FLOOR`, owed with gx10-1's next publish."*
+
+**I first reported that the series does not exist**, on a census of
+`$.levels.restless` and `$.restless` that found 0 rows in 1,853,010. Both
+paths are wrong. The series is at `$.drives.restless` on `mood/mood_history`,
+and **192 step 0a put it there** -- committed `d5718d52`,
+2026-10-15T16:21:54-07:00 = 23:21:54Z, live from this restart, with the fault
+and its 3,103-of-3,103 census written into `mind/src/mind/mood.py:1062-1090`,
+the `mind.drives` read it added at `:1091-1092`, and the one-argument repair
+at `:1101`.
+
+It worked on its first exposure. `mood_history` fires every 15 minutes; the
+very first row after the restart carried the field:
+
+| ts | `$.drives` |
+|---|---|
+| 2026-10-16T02:26:50.251Z | `{"social":0.0,"restless":0.0,"competence":0.0}` |
+| 02:41:50.230Z | `{"social":0.0,"restless":0.05760898457633124,"competence":0.0}` |
+| 02:56:50.331Z | `{"social":0.0,"restless":0.20576886692164853,"competence":0.0}` |
+| 03:11:50.218Z | `{"social":0.0,"restless":0.0,"competence":0.0}` |
+
+**4 of 4 since the restart, against 3,120 empty objects all-time** (3,124
+rows carry the key; 3,120 hold `{}`). The first row's three zeros are a real
+zero and not a missing read -- three keys present, and `state.mind.drives`
+corroborates them (`levels` all 0.0 at 03:11:50.411Z, with
+`chronic.restless` 0.00061).
+
+**And the series MOVES**, which is what makes it a discriminator rather than
+a flat zero: 0.0 -> 0.0576 -> 0.2058 -> 0.0 over 45 minutes. So the quiet
+trigger's level term now has a reading: **its peak over 4 samples is 0.206,
+against a floor of 0.6** -- about a third of the way. That is 4 samples over
+45 minutes of one quiet night and it is not the maximum `restless` can reach;
+it is the first evidence of any kind on a question that was unfalsifiable for
+39 days, and it points the same way as `QUIET_FLOOR`'s own docstring
+("only while the robot is actually restless").
+
+It does not settle whether 192 step 0's `last_pass_at` fix is latent or
+enabling, and that must still not be asserted either way: a trigger whose
+level term never clears its floor writes nothing whether its gap check is
+right or wrong.
+
+## 15. Two findings nobody asked for
+
+### 15a. A third of every model call this faculty has made ended in ERROR
+
+Over the 74 passes all-time, `$.state`:
+
+| state | passes | share |
+|---|---|---|
+| FINAL | 49 | 66.2% |
+| **ERROR** | **24** | **32.4%** |
+| STREAMING | 1 | 1.4% |
+
+**Open, undiagnosed, and recorded here with its denominator rather than left
+in a message.** Nobody asked for it, no cause is offered, and the first
+instinct -- that it is 186's cap episode -- is not tested: the cap writes
+`capped` rows, which are excluded from this population by construction, so
+these 24 are 24 model calls the faculty actually made. Both of the first
+hour's passes read FINAL, so it is not a post-189 regression either.
+
+It is routed to the planning session as a measurement, not a repair. The
+honest next step is a census of `$.state='ERROR'` by trigger, hour and
+duration against the gateway's own rows for the same runs -- which is a task,
+not a paragraph.
+
+### 15b. The agenda item's existence is not durable, and the subject is already gone
+
+The kept item expires at `created_ts + 21600 s` = **2026-10-16T09:05:50.955Z**.
+`state` keeps exactly one version of `mind.agenda` and `agenda_collect`
+rewrites it every 10 minutes. After the expiry, **nothing in the store will
+record that the item existed.**
+
+This was demonstrated on me inside this read, which is why it is here rather
+than as a caution. When the row was first read its `updated_at` was
+byte-identical to the ledger row's ts, `2026-10-16T03:06:09.285Z` -- the
+cleanest possible join between the effect and its cause. **By the time this
+section was written the same row read `2026-10-16T03:11:50.412Z`**, the next
+collect having overwritten it. The join existed for five minutes. It is the
+primary-source-overwritten-on-a-schedule shape exactly: the aggregate
+survives, the attribution does not.
+
+What survives, and what it carries:
+
+| trace | durable | origin | subject | moment | outcome of the raise |
+|---|---|---|---|---|---|
+| `$.effects.IDEA` on the route row | yes | implicit | no | no | no |
+| `$.effects.idea_default_moment` | yes | implicit | no | the fact that it defaulted | no |
+| `agenda_collect.items` 9 -> 10 | yes | **no** | no | no | no |
+| `state.mind.agenda` item | **no** -- one version, 10-min rewrite, 6-h expiry | yes | yes | yes | would be here |
+
+**Nothing anywhere carries an agenda origin into a row.** A `LIKE` census for
+`"origin": "inner_life"` over the whole ledger returns **0 of 1,853,010
+rows**, and `agenda_collect` writes only `{added, dropped, items,
+writers_failed}`.
+
+That retires a claim I made and should not have. I wrote that this is **"the
+first inner-life item in the agenda's life."** It is not a claim the store can
+support, in either direction. The 17:23:38.881Z IDEA was also kept, with a
+known moment, and whether it reached the agenda or what became of it is
+**unrecoverable** -- its own 6-hour shelf life expired around 23:23Z and the
+`state` row holding it was overwritten about 36 times before I looked. What
+is true and checkable: **it is the only inner-life item in the agenda now, and
+the second IDEA the faculty has ever kept.**
+
+The gap is real and worth a repair: the raise is the whole point of the
+feature, and today an idea can be born, sit for six hours, expire unraised,
+and leave a store in which nothing distinguishes that from an idea raised and
+acted on. Routed to the planning session as a ledger row at `add()` and at
+the raise, carrying origin, moment and outcome and no subject.
+
+### 15c. The research path runs, and has never once kept an answer
+
+Audit row 4.2 ("research on its own") had no live measurement in it at all.
+It does now, and it is two readings pointing opposite ways.
+
+**The faculty does reach for the web.** Every one of the 74 passes has a
+paired `tool_loop` row -- **74 of 74**, joined on `$.run_id` -- with
+`tools_offered` 9 or 10 on all of them. Across those 74 rows the faculty made
+**35 tool calls on 23 of the 74 passes (31.1%)**: 0 calls on 51, 1 on 18, 2 on
+3, 3 on 1, and 8 on one pass.
+
+**And it has never written an answer back.** Over the same 223 rows:
+
+| effect | all-time |
+|---|---|
+| NOTE | 28 |
+| FEEL | 27 |
+| REFLECT | 26 |
+| WONDER | 20 |
+| IDEA | 2 |
+| **REMEMBER** | **0** |
+| **RESOLVE** | **0** |
+
+`RESOLVE` is the effect that records something it found out, and a `RESOLVE`
+without a source is refused at the parser -- so the first suspicion is that
+the parser is eating them. It is not: `malformed` is **1** across the whole
+life of the faculty (present on 62 rows, 0 on 61 of them). The model is not
+writing the line at all.
+
+That is a finding about the prompt, not about the plumbing, and it is the
+same shape as section 3a's: **a closed set in a prompt is a request, not a
+constraint**, and so is an effect vocabulary. Named here, not repaired, and
+routed to the planning session with its denominator.
+
+One more reading out of the same join, which belongs to row 8 rather than to
+either of mine: **`refused_read_only` sums to 14 across 7 of the 74 passes.**
+177's executor-side read-only firewall is described in row 8 off a social bid
+that asked for no tool and refused nothing. On this faculty it is not inert --
+the inner life asks for tools that write, between turns, and is refused at
+execution. Row 8 is not moved here (it is not one of this task's four and the
+reading is a by-product), but it should be, and the figure is recorded so the
+next brief that touches it does not have to re-derive it.
+
+Note the inner-life row itself carries **no** `tools_offered` or
+`refused_read_only` key -- its key set is `event at trigger why effects run_id
+state ms capped used malformed ticks for_s` and nothing else. Row 4.1 has been
+carrying "`tools_offered` 9 and `refused_read_only` 0 PRESENT on all six" as
+though those were fields of this row; they are fields of the paired
+`tool_loop` row, and a census that looked for them here would read ABSENT on
+223 of 223 and could easily be written up as "the tools were never offered".
+
+## 16. The audit rows moved
+
+Four rows in `docs/architecture/personality.md`, all four LIVE before and
+LIVE after; the status column is untouched and the reasons inside all four
+change. Section 14's `Dated` line moves 2026-10-15 -> 2026-10-16 in the same
+edit, which `record_check.check_audit_date_is_not_stale` requires of any
+results file that says a row moved.
+
+* **4.1 (the inner life's mulling turn).** The long "LIVE, AND CAPPED BY A
+  DEFECT" note is retired: the cap defect is fixed, by **186**, bracketed by
+  the 15:39:43.740Z restart to within a minute on each side, and `used` has
+  read exactly 6 for 35 of 35 rows since. 189's keep has **fired once and
+  worked**, at 03:06:09.285Z, with the agenda item and the 9 -> 10 collect as
+  corroboration. `scene_change` is off and was **67.6% of passes**. The quiet
+  trigger has **never** fired, its name is collided with `_cap_cleared`'s
+  bookkeeping, and blocks are unrecorded so its history is unrecoverable.
+  **189's step 2 is untested by production** (56 rows against a 500 limit).
+  The owed `restless`-against-`QUIET_FLOOR` discriminator is **read**: peak
+  0.206 of 0.6 over 4 samples. And the 32.4% ERROR rate is named as an open
+  finding with its denominator.
+* **4.2 (research on its own).** The same stale "CAPPED BY A DEFECT" block,
+  duplicated into this row, is retired the same way, and the row gains the
+  measurement it never had (section 15c): **74 of 74 passes paired with a
+  `tool_loop` row, 35 tool calls on 23 of them (31.1%), and `RESOLVE` 0 of 74
+  all-time** with `malformed` 1 in the faculty's whole life, so the parser is
+  not the reason. Its live exposure is bounded by `conversation_ended`, the
+  only reachable trigger, so the research path only runs when Ryan ends a
+  conversation. And `refused_read_only` sums to 14 across 7 passes, which is
+  row 8's counter reading non-zero for the first time.
+* **4.3 (loom, reverie).** 190's freeing has a downstream reading: **7 of the
+  10 agenda items are theirs** (loom 4, reverie 3), first collected
+  2026-10-15T20:49:03.480Z to 21:39:03.586Z -- inside the hour after 190
+  applied at 20:39:07Z and their first passes in thirteen days at
+  20:44:43.877Z and 20:44:57.341Z. Both carry `best_moment`
+  `attentive_episode` and a 24-hour shelf life. The created stamps are the
+  **collect's** grid marks, not the faculties' own write times, and the row
+  says so.
+* **5.2 (needs/drives).** Gains the `$.drives` note: **192 step 0a worked on
+  its first exposure.** First non-empty `mood_history` row at
+  2026-10-16T02:26:50.251Z with 3 keys, all 0.0 and a real zero corroborated
+  by `state.mind.drives`, against **3,120 empty objects of 3,124 all-time**,
+  and 4 of 4 since the restart with the `restless` series moving 0.0 ->
+  0.0576 -> 0.2058 -> 0.0. `drives.chronic` (the
+  time-weighted mean of rule 105, averaging `row.get("drives") or {}` at
+  `mind/src/mind/drives.py:199`) has been averaging empty dicts for 39 days
+  and now has inputs.
+
+## 17. The figures this half corrects, and they were mine
+
+Part II was handed to me as a verified measurement and most of it held
+against the live store exactly -- the cross-tab (101/85/33/4 over 223), the
+`used` distribution (6 on 37, 55 on 16, 79 above the limit), the effects
+history row for row, the agenda origins, FINAL 49 / ERROR 24 / STREAMING 1,
+the commit stamps, and the first hour's two rows. These did not:
+
+| claimed | measured | why it matters |
+|---|---|---|
+| the busiest real hour was **13** rows | **56** (clock hour 2026-10-15T06; sliding 3,600 s max also 56, at 07:14:54.003Z) | the margin to the 500 limit is 8.9x, not 38x. The conclusion is unchanged and the margin was overstated fourfold |
+| every `used` row since is 6, **37 of 37** | **35 of 35** since the transition; 37 all-time, 2 of them before it | a denominator that quietly included two pre-transition rows |
+| the transition falls **between** 186's and 189's commits | it brackets `brain_started` 15:39:43.740Z by **54 s / 60 s** | the stronger evidence was available and the weaker was published |
+| `restless` has **no history anywhere** | 4 live rows at `$.drives.restless`, moving, peak 0.206 | a blind census, and the second of two in one read |
+| `$.effects.IDEA` is the **only** durable trace | `agenda_collect.items` 9 -> 10 is a second one | an absence asserted without censusing the second writer |
+| the **first** inner-life item in the agenda's life | **unverifiable**: 0 of 1,853,010 rows carry an agenda origin | a claim about history read off a row that keeps one version |
+| the `state` row's `updated_at` is byte-identical to the ledger ts | it **was**, for five minutes; now 03:11:50.412Z | the durability gap, demonstrated on the reader |
+| `agenda_id` carries the subject text | the fields are `id` and `subject`; `subject` is the 24-character one | both are held to lengths here either way, but the privacy rule has to name the right field |
+| `raised` is empty | the `raised` key is **absent** | "a getattr default cannot report ABSENT" |
+| expires 09:06:09Z | **09:05:50.955Z** (`created_ts` + 21600 s) | the shelf life runs from the tick, not from the row |
+| 2 of 2 `$.drives` rows since the restart | **4 of 4** (3,120 empty of 3,124) | read twenty minutes earlier; the later read is the stronger one |
+| 1,851,255 ledger rows | **1,853,010** at this read | a moving total, cited with its read time from here on |
+
+And eleven line citations were off by between 1 and 15 lines -- `:818` for
+`:823`, `:843` for `:845`, `:846` for `:849`, `:785` for `:784`, `:782` for
+`:797`, `:1057-1058` for `:1056-1058`, `PASSES_PER_HOUR` at `:143` for
+`:144`, `TRIGGER_SCENE` at `:124` for `:120`, the arming comment `:306-320`
+for `:306-319`, `_rows_since_sql` `:501-514` for `:500-517`, `_cap_cleared`'s
+hardcoded `Trigger` `:984-987` for `:986`, the `trigger is None` path
+`:942-944` for `:945-946`, and `_blocked` `:908-928` for `:909-928`. Every
+one of them resolves to the right function and every one of them is wrong,
+which is the stale-citation family's cheapest variety: cited from a reading of
+an earlier blob, re-read at merge time, corrected above. The quiet `why` is
+also an f-string, `f"restless {r.restless:.2f} and quiet"`, not a `%`-format.
+
+**None of the corrections touches the headline.** 189's keep fired, the chain
+is confirmed to `save()`, and the sibling counter moved off the input class
+that produced six drops. What the corrections touch is everything standing
+next to it -- which is the half of this file that was at risk of being read as
+stronger than it is.
