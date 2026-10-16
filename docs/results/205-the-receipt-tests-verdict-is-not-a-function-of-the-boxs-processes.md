@@ -159,6 +159,52 @@ pinned thing, not the number.** The comments now name `drives.tick` and its
 `last_engaged_at=` keyword, and `mood.fresh_state` / `mood.mark_engaged`
 rather than three more line numbers.
 
+## 6a. gates205 went RED, on an arm I wrote two hours earlier
+
+`sum-of-exits 2 over 2 gates: lint 0 test 2`, one anchored failure:
+`test_social_told_silent.py::test_A_RAISING_READ_IS_NO_DAMPER_rather_than_a_full_one`,
+mine, from 202's told_silent repair.
+
+    assert 19.983516653378807 == 19.983333333333334 ± 2.0e-05
+
+**A TOLERANCE FINER THAN THE CLOCK THE QUANTITY COMES FROM.** The arm
+computed its expectation from the literal 11.0 s its MONOTONIC fixture clock
+had advanced, while `W_HIS_TURN` is derived from `since_his_turn_s`, which
+measures against the WALL from a `turns.ts` **the store wrote at its own
+instant**. The millisecond between that write and the fixture's clock base
+makes the true elapsed 11.001 s. At `rel=1e-6` the allowance is ±2.0e-5 and
+one millisecond of elapsed moves the damper by 1.8e-4 — nine times the
+tolerance.
+
+It passed five times locally and failed in the receipt, which is the
+signature exactly.
+
+The repair is structural rather than a looser bound: the expectation now
+comes from **the same reader the gate uses**, so the jitter appears on both
+sides and cancels, and the arm becomes what it was meant to be — an assertion
+about the FORMULA (a linear fade of `W_HIS_TURN` over `HIS_TURN_FADE_S`)
+rather than about a clock. The tolerance stays tight without being a flake,
+and the elapsed is bounded (`11.0 <= since < 11.1`) so a reader can see what
+the arm assumes.
+
+**THE SIBLINGS WERE CHECKED RATHER THAN ASSUMED**, because "I fixed the one
+that failed" is how the second instance is found by somebody else. The two
+other arms carrying the same term assert at `rel=1e-3`:
+
+| arm | total | tolerance | 1 ms of jitter moves | margin |
+|---|---|---|---|---|
+| told_silent at +10 s | 45.870 | ±0.04587 | 0.00018 | 250x |
+| the blame arm, muted + speaking | 75.870 | ±0.07587 | 0.00018 | 420x |
+| **the arm that failed** | 19.983 | **±0.00002** | 0.00018 | **0.11x** |
+
+And the `test_social_gate.py` arms are immune by construction: `_gate_at`
+sets the wall to `stamp + since` exactly, so there is no store-written stamp
+in their arithmetic at all.
+
+Five green runs is not the evidence here and is not offered as it — at an
+unknown failure rate five runs says very little. The evidence is the
+mechanism: the jitter is now on both sides of the comparison.
+
 ## 7. What this does not do
 
 It does not make the nightly green by itself: it removes one cause of red.

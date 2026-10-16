@@ -260,7 +260,25 @@ def test_A_RAISING_READ_IS_NO_DAMPER_rather_than_a_full_one(store, monkeypatch):
     #: remainder is exactly the other term -- which is a stronger arm than the
     #: old one, because a total of 0.0 could also mean the gate had stopped
     #: summing.
-    his = moment_mod.W_HIS_TURN * (1.0 - 11.0 / moment_mod.HIS_TURN_FADE_S)
+    #: **THE EXPECTATION COMES FROM THE READING THE GATE MAKES, not from the
+    #: literal 11.0 this fixture advanced its monotonic clock by.** The first
+    #: version computed `W_HIS_TURN * (1 - 11.0/120)` and asserted it at
+    #: `rel=1e-6` -- +-2e-5 on a value of 19.98 -- and `since_his_turn_s`
+    #: measures against the WALL, from a `turns.ts` the STORE wrote at its own
+    #: instant. The millisecond between that write and this fixture's clock
+    #: base makes the true elapsed 11.001 s, so the arm read 19.983516 against
+    #: an expected 19.983333 and went red. It passed locally and failed in
+    #: gates205, which is the signature of a tolerance finer than the clock
+    #: the quantity is derived from.
+    #:
+    #: Asking the gate's own reader for `since` makes this an assertion about
+    #: the FORMULA -- a linear fade of `W_HIS_TURN` over `HIS_TURN_FADE_S` --
+    #: which is what the arm is for. The jitter is then on both sides and
+    #: cancels, and the tolerance can stay tight without being a flake.
+    from brain.mind_loop.inner_life import since_his_turn_s
+    since = since_his_turn_s(store, now=base + now[0] - 1000.0)
+    assert since is not None and 11.0 <= since < 11.1, since
+    his = moment_mod.W_HIS_TURN * (1.0 - since / moment_mod.HIS_TURN_FADE_S)
     total, why = g._dampers(now=now[0], muted=False, unmuted_at=None, speaking=False)
     assert total == pytest.approx(his, rel=1e-6) and why == "his_turn"
 
