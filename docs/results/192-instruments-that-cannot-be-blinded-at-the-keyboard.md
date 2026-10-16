@@ -263,6 +263,28 @@ fortieth, and with it the discriminator section 1d says does not exist: once
 the series is written, `restless >= 0.6` becomes a count with a denominator
 and step 0's hypothesis becomes a query instead of an argument.
 
+### 1f. ANSWERED 2026-10-16: it is the floor, so step 0's fix is LATENT
+
+Section 1d said the hypothesis was unfalsifiable from the record because no
+`restless` series existed. Step 0a built one, it went live with gx10-1's
+02:11:48Z restart, and the series began at 02:26:50Z. gx10-1's first read:
+**`$.drives.restless` peaks at 0.2058 against a `QUIET_FLOOR` of 0.6.**
+
+So of the two candidate suppressors, it is the **first clause**, not the gap
+clause: the trigger could not have fired whatever `last_pass_at` returned.
+**192 step 0 is a latent repair**, not the thing that lets the quiet trigger
+fire, and section 1d's "load-bearing or latent" is now decided against
+load-bearing. The fix is still right -- a reader that answers "never" when it
+means "no recent pass" would un-gate the trigger the day the floor is
+reached -- but it buys nothing today and this file should not imply otherwise.
+
+**The reading is young and I am not calling the floor unreachable.** It is one
+short window on a quiet night in an empty house, and `restless_level` is a
+function of `last_engaged_at`, so the population that matters is a day with
+him in it. What changed is not the answer but the ability to have one: the
+question is a count with a denominator from here on, which is exactly what
+step 0a was for.
+
 ## 2. Step 1: `tools/arm_watcher.sh`
 
 ### 2a. What is made unreachable, and how

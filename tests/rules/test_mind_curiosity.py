@@ -283,3 +283,120 @@ def test_the_decay_runs_last_even_when_the_model_call_fails(store):
     add(store, "Something open")
     out = curiosity.nightly(store, None, _dt.date(2026, 9, 6))
     assert out["decay"]["decayed"] >= 1
+
+
+# ------------------------------------------- 195: the decay pass leaves a row
+
+
+def _rows(store, event):
+    """The ledger rows of one event, as the store holds them."""
+    import json as _json
+
+    out = []
+    for row in store.query("ledger", where={"source": curiosity.LEDGER_SOURCE},
+                           order="id asc"):
+        payload = row["json"]
+        if isinstance(payload, str):
+            payload = _json.loads(payload)
+        if isinstance(payload, dict) and payload.get("event") == event:
+            out.append(payload)
+    return out
+
+
+def test_ONE_DECAY_ROW_PER_PASS_AND_ITS_COUNTS_EQUAL_THE_STATE_ROWS(store):
+    """**195 step 1.** The state row is overwritten every 300 s; the ledger is
+    the history.
+
+    On 2026-10-16 the pass at 02:21:50Z was never read and is unrecoverable --
+    the series reads 02:16:50 `over_cap 5` / NOT READ / 02:26:50 `over_cap 0`,
+    and a claim about how `over_cap` behaves over time was a spot reading. A
+    state row keyed by name has no history.
+
+    The counts are asserted EQUAL to the state row's rather than merely
+    present, so the two surfaces cannot drift into two different answers about
+    one pass.
+    """
+    add(store, "a durable question")
+    add(store, "an ephemeral one", ephemeral=True)
+
+    counts = curiosity.decay_curiosities(store, NOW + 60.0)
+
+    rows = _rows(store, curiosity.DECAY_EVENT)
+    assert len(rows) == 1, rows
+    row = rows[0]
+    state = curiosity.read_state(store, curiosity.DECAY_STATE) or {}
+    for k in ("decayed", "abandoned", "over_cap"):
+        assert row[k] == counts[k] == state[k], (k, row, state, counts)
+    #: the denominator, so one row can tell "nothing to do" from "nothing there"
+    assert row["open_before"] == 2, row
+    assert row["open_after"] == 2, row
+
+
+def test_A_PASS_THAT_ARCHIVES_NOTHING_STILL_WRITES_ITS_ROW(store):
+    """**The row's ABSENCE must mean the job did not run**, never that it had
+    nothing to do.
+
+    This is the distinction the whole brief turns on: a faculty that writes
+    only when something happened is indistinguishable from one that is not
+    running, which is the fail-open family (`sev.py`'s low-fire decline
+    returning with no row; `second_pass.transcribe` at `log.info`).
+    """
+    rows = _rows(store, curiosity.DECAY_EVENT)
+    assert rows == []
+    curiosity.decay_curiosities(store, NOW)
+    rows = _rows(store, curiosity.DECAY_EVENT)
+    assert len(rows) == 1, rows
+    assert rows[0]["decayed"] == 0 and rows[0]["abandoned"] == 0
+    assert rows[0]["over_cap"] == 0 and rows[0]["open_before"] == 0
+    assert rows[0]["archived"] == {}
+
+
+def test_AN_EXPIRED_ARM_IS_COUNTED_BY_ITS_KIND_not_by_its_key(store):
+    add(store, "an arm that expires", ephemeral=True)
+    key = next(k for k, _r in curiosity.read_curiosities(store))
+    raw = store.get("state", key)["json"]
+    raw["expires_at"] = curiosity.iso(NOW - 1.0)
+    store.set("state", key, {"json": raw}, writer="test")
+
+    curiosity.decay_curiosities(store, NOW + 1.0)
+
+    row = _rows(store, curiosity.DECAY_EVENT)[0]
+    assert row["abandoned"] == 1, row
+    assert row["archived"] == {"expired": 1}, row
+    drops = _rows(store, "curiosity.drop")
+    assert len(drops) == 1 and drops[0]["kind"] == "expired", drops
+
+
+@pytest.mark.parametrize("forbidden", ["slug", "subject", "text", "question", "key"])
+def test_NO_ROW_CARRIES_A_KEY_THAT_COULD_HOLD_HIS_CONTENT(store, forbidden):
+    """**THE MUST-FAIL (195 step 4).**
+
+    A `curiosity.<slug>` key IS his content -- which is why the `state`
+    table's keys are counted by prefix and never listed -- so these rows carry
+    counts and closed kinds and nothing else. Parametrised over the names a
+    future hand would reach for, because the risk is not today's row, it is
+    the field somebody adds to it.
+    """
+    add(store, "a question whose words must not travel")
+    key = next(k for k, _r in curiosity.read_curiosities(store))
+    curiosity.decay_curiosities(store, NOW + 1.0)
+    for event in (curiosity.DECAY_EVENT, "curiosity.drop"):
+        for row in _rows(store, event):
+            assert forbidden not in row, (event, forbidden, sorted(row))
+            #: and the slug itself appears in NO value, at any key
+            for k, v in row.items():
+                assert key not in str(v), (event, k, v)
+
+
+def test_THE_DROP_ROW_FOLDS_A_BUDGET_OVERFLOW_TO_THE_BUDGET_NAME(store):
+    """The cap's VALUE is in the writer's sentence (`over the ephemeral budget
+    (10)`), so a kind taken from it would make the cap part of the series key
+    -- and changing a cap would split one series into two with nothing saying
+    so. Asserted on the folding function, with an unknown reason landing in
+    `other` rather than travelling."""
+    from mind import residents
+
+    assert residents.drop_kind("over the ephemeral budget (10)") == "over_cap:ephemeral"
+    assert residents.drop_kind("over the durable budget (8)") == "over_cap:durable"
+    assert residents.drop_kind("expired") == "expired"
+    assert residents.drop_kind("a reason nobody declared") == "other"

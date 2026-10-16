@@ -31,6 +31,7 @@ from typing import Any
 
 from .common import (
     StoreLike,
+    append_ledger,
     as_float,
     as_int,
     decay,
@@ -66,7 +67,21 @@ from .residents import (
 log = logging.getLogger("mind.curiosity")
 
 WRITER = "mind.curiosity"
+#: **THE SOURCE IS THIS MODULE'S OWN DECLARED CONSTANT, AND BRIEF 195 SAID
+#: `mind`.** Deviation recorded in results 195 with its reason: there is NO
+#: `source='mind'` anywhere in this tree, and every faculty's ledger source is
+#: named for the FACULTY -- `mood`, `loom`, `belief`, `becoming`, `replay`,
+#: `social`, `integration`. Taking the brief literally would mint a source
+#: named for the PACKAGE, and a reader censusing curiosity's rows would look
+#: where curiosity's other rows are.
+#:
+#: This constant was DECLARED AND NEVER USED until now (the only reference in
+#: the file was its own assignment) -- a small instance of the family this
+#: week keeps turning up, a name with no writer. The event names carry the
+#: faculty, so a census of `memory` separates them by `$.event`.
 LEDGER_SOURCE = "memory"
+DECAY_EVENT = "curiosity.decay"
+DROP_EVENT = "curiosity.drop"
 
 #: s11, Ephemeral: "spike to 0.95".
 SPIKE_SALIENCE = 0.95
@@ -507,10 +522,24 @@ def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
     forwards to this and keeps the 300 s job's name.
     """
     counts = {"decayed": 0, "abandoned": 0, "over_cap": 0}
+    #: THE DENOMINATOR AND THE KINDS, for the ledger row at the end. `archived`
+    #: counts the archive REASONS by kind and never the keys, because a
+    #: `curiosity.<slug>` key is his content; `open_before` is the population
+    #: the pass started from, so a reader of one row can tell "nothing to do"
+    #: from "nothing there".
+    archived_kinds: dict[str, int] = {}
+    open_before = 0
+
+    def archive(key: str, kind: str) -> None:
+        drop_curiosity(store, key, now, kind)
+        counts["abandoned"] += 1
+        archived_kinds[kind] = archived_kinds.get(kind, 0) + 1
+
     live: list[tuple[str, dict[str, Any], float]] = []
     for key, row in read_curiosities(store):
         if row.get("status") in CLOSED_STATUSES:
             continue
+        open_before += 1
         row["salience"] = round(effective_salience(row, now), 6)
         row["last_decay_ts"] = now
         counts["decayed"] += 1
@@ -518,16 +547,13 @@ def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
         stale = now - touched
         expires = epoch(row.get("expires_at"))
         if expires is not None and now >= expires:
-            drop_curiosity(store, key, now, "expired")
-            counts["abandoned"] += 1
+            archive(key, "expired")
             continue
         if row.get("ephemeral") and stale >= EPHEMERAL_ABANDON_S:
-            drop_curiosity(store, key, now, "ephemeral untouched 3 h")
-            counts["abandoned"] += 1
+            archive(key, "ephemeral untouched 3 h")
             continue
         if not row.get("ephemeral") and stale >= DURABLE_ABANDON_S:
-            drop_curiosity(store, key, now, "durable untouched 30 d")
-            counts["abandoned"] += 1
+            archive(key, "durable untouched 30 d")
             continue
         _write_row(store, key, row)
         live.append((key, row, row["salience"]))
@@ -543,9 +569,44 @@ def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
     }
     for name, (rows, cap) in budgets.items():
         for key, _row, _sal in sorted(rows, key=lambda t: -t[2])[cap:]:
+            #: THE KIND IS THE BUDGET'S NAME, not the formatted sentence: the
+            #: row groups by kind and `over the ephemeral budget (10)` would
+            #: make the cap's VALUE part of the key, so a cap change would
+            #: split one series into two with nothing saying so.
             drop_curiosity(store, key, now, f"over the {name} budget ({cap})")
             counts["over_cap"] += 1
+            k = f"over_cap:{name}"
+            archived_kinds[k] = archived_kinds.get(k, 0) + 1
     write_state(store, DECAY_STATE, {"ts": now, "at": iso(now), **counts}, writer=WRITER)
+    #: **ONE LEDGER ROW PER PASS (brief 195).** The state row above is the
+    #: "what is it now" surface and the next pass OVERWRITES it every 300 s, so
+    #: a question about how `over_cap` behaves over time could only ever be
+    #: answered by a spot reading: on 2026-10-16 the pass at 02:21:50Z was never
+    #: read and is unrecoverable, leaving the series 02:16:50 `over_cap 5` /
+    #: NOT READ / 02:26:50 `over_cap 0`. A state row keyed by name has no
+    #: history, and the 190 publish's claim depends on this aggregate.
+    #:
+    #: **COUNTS AND KINDS ONLY, NEVER A SLUG.** The `curiosity.<slug>` keys
+    #: carry his content -- that is why the state table's keys are counted by
+    #: prefix and never listed -- so this row carries numbers and the archive
+    #: REASONS' kinds, and a test refuses any key named `slug`, `subject` or
+    #: `text`.
+    #:
+    #: Written AFTER the state row and before `_render`, so a reader comparing
+    #: the two sees the same pass's numbers; and never raising, because
+    #: accounting must not cost a decay (`_row`'s rule in the inner life).
+    try:
+        append_ledger(store, LEDGER_SOURCE, {
+            "event": DECAY_EVENT,
+            "at": now,
+            "ts": iso(now),
+            **counts,
+            "open_before": open_before,
+            "open_after": len(live) - counts["over_cap"],
+            "archived": dict(sorted(archived_kinds.items())),
+        }, writer=WRITER)
+    except Exception:  # noqa: BLE001 - the record never costs the pass
+        log.warning("curiosity: the decay row was not written", exc_info=True)
     _render(store, now)
     return counts
 

@@ -512,8 +512,40 @@ def arm_curiosity(
     return key
 
 
+#: The archive reasons this writer produces, as KINDS. A `why` outside the set
+#: is recorded as `other` and counted, never passed through: the reasons are
+#: ours (they are literals at the call sites in `curiosity.decay_curiosities`),
+#: but a row that forwards an unvetted string is one caller away from carrying
+#: a slug, and this row's whole contract is counts and kinds.
+DROP_KINDS = ("expired", "ephemeral untouched 3 h", "durable untouched 30 d")
+
+
+def drop_kind(why: str) -> str:
+    """`why` as a closed kind. The budget overflows carry their cap's value in
+    the sentence (`over the ephemeral budget (10)`), so they fold to the budget
+    name -- otherwise changing a cap would split one series in two with nothing
+    saying so."""
+    if why in DROP_KINDS:
+        return why
+    for name in ("ephemeral", "reflective", "durable"):
+        if why.startswith(f"over the {name} budget"):
+            return f"over_cap:{name}"
+    return "other"
+
+
 def drop_curiosity(store: StoreLike, key: str, now: float, why: str) -> None:
-    """Archive one row. `curiosity.py:576-591`: the overflow is abandoned."""
+    """Archive one row. `curiosity.py:576-591`: the overflow is abandoned.
+
+    **AND IT LEAVES A LEDGER ROW (brief 195 step 2).** Until now this wrote
+    only to the `state` row it archives, so a drop was recoverable solely from
+    the row's own `archived_why` -- and the pass's aggregate lived in a state
+    row overwritten every 300 s. All-time ledger events containing `decay`
+    were 0 (gx10-1's census).
+
+    The row carries the KIND and the key's BUDGET, never the key: a
+    `curiosity.<slug>` key is his content, which is why the state table's keys
+    are counted by prefix and never listed.
+    """
     row = _raw(store, key)
     if row is None:
         return
@@ -521,6 +553,19 @@ def drop_curiosity(store: StoreLike, key: str, now: float, why: str) -> None:
     row["archived_at"] = iso(now)
     row["archived_why"] = why
     _write(store, key, row)
+    #: AFTER the write, so a row that failed to archive leaves no record saying
+    #: it did; and never raising, because accounting must not cost the drop.
+    try:
+        append_ledger(store, MEMORY_SOURCE, {
+            "event": "curiosity.drop",
+            "at": now,
+            "ts": iso(now),
+            "kind": drop_kind(why),
+            "budget": ("ephemeral" if row.get("ephemeral")
+                       else "reflective" if is_arm(key) else "durable"),
+        }, writer=WRITER)
+    except Exception:  # noqa: BLE001 - the record never costs the drop
+        log.warning("residents: the curiosity drop row was not written", exc_info=True)
 
 
 def _raw(store: StoreLike, key: str) -> dict[str, Any] | None:
