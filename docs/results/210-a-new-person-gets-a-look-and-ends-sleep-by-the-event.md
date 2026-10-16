@@ -667,3 +667,301 @@ No test, no `make`, no pytest, no sudo, no `systemctl`, no docker verb, no
 `git show origin/main:<path>` and never written. The only mutation anywhere is
 this file in `/dev/shm/hx210`. 112 of the brain child's 113 environ names were
 not read. No receipt is claimed and nothing was restarted or published.
+
+---
+
+# Sections 11 onward: the build (gx10-2)
+
+Box: gx10-2. Author: gx10-2, 2026-10-16. Steps 2 and 3a of the amended brief
+(ruling 1, and the rulings that followed two stops). **Serves
+`docs/architecture/personality.md` sections 3.1 and 3.3**, and this push moves
+no row of its own: the 3.1 row moves at 210's publish, which has not happened.
+*(This push DOES move 4.1 and 3.6 — they are 206's and 208's, stale since
+gx10-1's 21:29:34.474Z restart, and the worker moves rows.)*
+
+**PROVENANCE.** *(measured here)* = run by me on gx10-2 with the command
+beside it. *(source read)* = read by me in the tree at the commit named.
+*(gx10-1)* = its box, its measurement, not re-measured here — gx10-2 has no
+`hexapod.db` and must never have one, so every store figure below is section
+1's or a message's.
+
+## 11. What was built, in one paragraph each
+
+**Perception.** `_maybe_enter`'s enter branch loses `if entity.identity:`.
+`_maybe_arrival_wake`'s subject is `identity or was_known_as or key`, in that
+order, and refuses the bottom rung of `entity_key`'s ladder: an unnamed
+subject must be at least `anon:<pid>`. A new `key_last_seen` map gives the
+unnamed subject its own pre-tick value so the 300 s clause cannot pass
+vacuously. `_rekeyed` loses its guard too, because `tr: -> anon:` is the
+instant a stranger becomes somebody to wake for.
+
+**The ledger.** `Person.arrival_wake_fired` / `arrival_wake_fired_at`, a
+SECOND latch beside the dwell speaker's, merge-sticky at both in-memory merge
+sites and across `persons_store`'s, persisted on the same row, cleared by
+rules 5's existing `> 3600 s` clause. Applied at `PersonsStage`'s drain — the
+one object holding both the model and the ledger — and only to SILENT
+arrivals. `PersonsStage.arrival_wakes_latched` counts the refusals.
+
+**The brain.** The presence job calls `rest.wake` on ANY arrival wake row,
+named or not, ABOVE the `enabled` check, the hold check and `speaks`:
+`BRAIN_MIND_PRESENCE_WAKES` governs whether the robot SPEAKS about an arrival
+and does not decide whether it may open its eyes. `GateStack.wake_now`
+factors the turn gate's three lines so both callers run them in one order;
+`app.py` pushes the frame itself, without which the body waits up to
+`WATCH_PERIOD_S` (20 s) for the rest watcher. `presence.arrival_key` makes the
+unnamed kind a deliberate NON-SPEAKING kind, logged as wake-only rather than
+as an unknown kind.
+
+## 12. Removing the identity guard alone would have changed nothing
+
+The chain that ends sleep is: perception wake row -> `presence.vocabulary`
+returns TEXT -> `Wake.speaks` -> a `trigger="presence"` TURN -> `gates.py`'s
+early rest wake. **`rest.wake` is reachable only from a turn.** No text, no
+turn, no wake.
+
+And `vocabulary` refuses every unnamed arrival spelling by construction
+*(measured here, driven against the live tree rather than read)*:
+
+    'arrival:Ryan'          -> speaks
+    'arrival:None'          -> REFUSED
+    'arrival:anon:450ed9'   -> REFUSED
+    'arrival:tr:7'          -> REFUSED
+    'unknown:450ed9:dwell'  -> speaks
+
+The `name.lower() == "none"` clause sitting in that function exists because
+somebody has already seen `arrival:None` once. So the perception half alone
+would have landed green and left the robot exactly as asleep as before, which
+is why 210 is two halves and not one.
+
+## 13. Three wrong turns, each caught by a different instrument
+
+Recorded because the sequence is the finding: **every one was caught by a
+check, and no two by the same kind of check.**
+
+### 13.1 The reappear branch — caught by a docstring written at task 36
+
+gx10-1's census said `person.reappear` carries an identity on 16 of 16 rows
+and sits in the branch that never called the wake. I read that as an
+oversight and put the call below the if/else so both branches reached it.
+
+It is not an oversight. `test_a_return_inside_the_enter_refractory_is_a_
+reappear_not_a_greeting`'s docstring says so outright: *"301 s away — past
+`REGREET_AFTER_SECONDS` 300, inside `PERSON_ENTER_REFRACTORY_S` 600 —
+produces `person.reappear` and NO greeting ... **this is a second gate in
+front of it**."* **A census counts rows; this is a rule about which branch a
+row is in.**
+
+**THE WINDOW IS WHY NOTHING ELSE CAUGHT IT.** The fault fires only between
+300 and 600 s: inside 300 the re-greet clause refuses anyway, past 600 it is
+an enter and should wake. Every fixture outside that band passes either way —
+**including my own reappear arm, which I had set at 400 s deliberately
+because both bounds held, and which asserted that a wake appears there.** I
+wrote the defect down as an expectation and then cited it to gx10-1 as
+evidence the branch was fixed.
+
+### 13.2 The bare track — caught by gx10-1's replay gate
+
+The first cut keyed the unnamed wake on `entity.key`, which includes
+`entity_key`'s bottom rung. The replays, 2 of 2 sequences *(gx10-1)*:
+`arrival:tr:df0a8a` at **1.126 s** against a person whose pid (`7c32c7`) did
+not exist until the dwell wake nineteen seconds later.
+
+**The claim it rested on was mine and was false**: *"floored by the mint rule,
+so it is one wake per newly minted anonymous person, not one per flicker"*.
+The mint floor guards the PID; `tr:` is the rung below it. A track lost and
+re-acquired takes a fresh key, so that shape was one wake per TRACK — the
+churn the `was_known_as` arm exists to prevent, arriving through the other
+arm.
+
+**The harness could not have caught it.** Its easiest fixture is a face with
+no gallery match, and the first cut asserted that wakes. The replays
+disagreed with the unit tests because the replays carry the ladder and the
+model-free harness does not.
+
+After the fix *(gx10-1's re-run)*: `arrival:anon:51f72f` at 3.001 s and
+`arrival:anon:caa5de` at 3.001 s, **the arrival's pid identical to the dwell's
+in both sequences**, so it is provably the minted person and not a track.
+
+### 13.3 The shared latch — caught by a test for a different thing
+
+With one latch for both arrival kinds, the silent wake minted at the mint
+consumed the greeting due two seconds later:
+`test_a_real_departure_still_greets_exactly_once_on_his_return` read
+`['arrival:anon:06ed28']` where it wants `['arrival:Ryan']`, **same pid**.
+Ryan woken for and never greeted on his return — the feature inverting
+against the one person it exists for, and it would have read as correct in
+every count-based assertion.
+
+A named `arrival:<name>` is a SPEECH act and keeps the gates it always had
+(the 300 s re-greet clause, the 600 s refractory); only the silent kind takes
+the latch.
+
+### 13.4 And the helper asserted the opposite of the ruling
+
+`one_arrival_per_pid` counted a silent wake and a named greeting for one pid
+as a violation. **That pair IS the designed shape** — eyes open at the mint,
+greeting when the gallery names him — and the fixture that caught it is the
+one it was written for: `arrival:anon:5e3025` at 1730.875 and `arrival:Ryan`
+at 1732.0, one visit, both correct.
+
+**Three of my own checks were wrong in the direction of their own hypothesis
+tonight, and all three were caught by running them rather than by reading
+them.** That is the useful form of the lesson: reading confirms a clause
+exists, never that it fires, and never that it fires for its own reason.
+
+## 14. "One wake per person" is now one SPEECH ACT per person per visit
+
+The latch made five more tests red, in files 210 does not touch, and they
+shared one property: `len(wakes) == 1`. That WAS the spelling of "one speech
+act per visit" while every wake spoke, and it stopped being that spelling the
+moment a silent wake existed.
+
+Ruled by the planning session, 2026-10-16: **the property is one speech act;
+"one wake of any kind per visit" is withdrawn explicitly.** The five count
+speaking wakes now and each PINS the arrival wake where its fixture makes one
+— a test that merely stopped counting it would stop noticing it.
+
+**The discrimination is imported, never respelled.** `tests/rules/
+wake_kinds.py` wraps `brain.mind_loop.presence.arrival_key`, `arrival_subject`
+and `vocabulary`; no file spells `startswith("unknown:")` for itself. Five
+files each growing their own is how `brain/row_keys.py` came to exist.
+
+Rules 5 carries the dated row: the second latch, its merge and persistence
+behaviour, the withdrawn spelling, and the five files that held it.
+
+## 15. The limit, with its mechanism and its measured ceiling
+
+**A per-pid latch cannot see a returning person at arrival time.** A re-mint
+is a new pid; the only thing that re-unifies pids is Consolidate — every 60 s
+(`CONSOLIDATE_EVERY_S`), needing `>= 3` prototype pairs at cos `>= 0.6`,
+prototypes that accrue only after the 20 s dwell. The arrival wake fires at
+~3 s. **That is why the dwell wake has never had this problem and the arrival
+wake does: the dwell fires after the ledger has something to work with.**
+
+So a stranger who re-mints inside the hour can draw a second SILENT wake. Its
+cost is a wake and never speech.
+
+**The ceiling is measured** *(gx10-1, fifteen days)*: 26.0 % of arrivals are
+within 300 s of a leave (576 of 2,219), and of the 787 such arrivals carrying
+a pid, **12 carry a pid never seen before — 1.5 %**, about one a day. Both of
+gx10-1's caveats hold: the "within 300 s" bound uses the nearest preceding
+leave of ANY subject, so the denominator is generous and 1.5 % is a ceiling
+rather than a point estimate; and 230 arrivals carry no pid at all and are
+excluded BY NAME, because an absent pid is absent and not a reused one.
+
+Ruled a limit to record and not a third mechanism to build.
+
+## 16. The receipt, and a figure that is not box-independent
+
+```
+gates210d  FULL  HEAD fdc30681  TREE 828b8c7bb27d201e8684ad6414b3027d0bdfca78
+RECEIPT end 2026-10-16T22:54:50Z
+sum-of-exits 0 over 5 gates: lint 0 test 0 test-overlay 0 test-orders 0 test-clock 0
+  lint          21:51:08Z -> 21:51:13Z
+  test          21:51:13Z -> 22:00:15Z   9033 passed, 14 skipped, 13 deselected, 1 xfailed
+  test-overlay  22:00:16Z -> 22:00:43Z   34 passed
+  test-orders   22:00:43Z -> 22:27:43Z   three passes, 9033 each
+  test-clock    22:27:43Z -> 22:54:50Z   the five known artefacts and nothing else
+MIDGATE PASS test: own-cgroup=2 on attempt 2 of 20, both pids named
+dirty-lines 1 before / 11 after -- every one an untracked receipt artefact
+nvrm-in-window 0, against a non-zero since-boot control by the same --since form
+```
+
+**Four consecutive 9033s** — the test gate and all three order passes — which
+is the reconciliation holding across shuffles rather than once.
+
+**AND THE SUITE TOTAL IS NOT BOX-INDEPENDENT.** 9033 passed **on a box
+resolving 4 of 5 declared tokenizers**; gx10-1 resolves 2 of 5, and that is
+the whole of the one-test difference between our runs
+(`test_align_head_candidate.py`'s glob-parametrized cases). CLAUDE.md already
+carries that test as the glob-parametrize entry — the 8,167-against-8,164
+chase across both sessions, nine dead hypotheses — and tonight was its second
+payment: two exchanges spent on a +1 that was a checkout artefact. **The half
+that was missing is the reader's: a suite total quoted across boxes carries
+the resolved-tokenizer count, or it is not comparable.** gx10-1's catch. It is
+the live-set series' lesson in a second instrument, and in both cases the
+figure that travels is the one nobody thought to qualify.
+
+### 16.1 And my reconciliation of it was wrong first
+
+I compared gx10-1's `passed + failed` against my `collected`, left its skips
+and xfailed out, and reported an unexplained +2 — one message after invoking
+the 183 lesson to insist on per-file reconciliation. Its composition closes
+with nothing open: 9024 + 7 + 15 + 1 = 9047 = my collected. **A net taken
+across two differently-composed totals is the fault the rule is about, and
+quoting the rule is not obeying it.**
+
+## 17. The confirming pass on gx10-1
+
+*(gx10-1, tree `828b8c7b`, checkout rc checked before anything ran)*
+
+    three changed files   56 passed, 1.39 s
+    full suite            9032 passed, 15 skipped, 13 deselected, 1 xfailed
+                          anchored ^FAILED / ^ERROR: 0
+    replay gate           2 passed, 1 skipped, 9058 deselected
+
+The replay gate is the one that matters: it is the arm that caught 13.2, and
+it passes against the four clauses **each driven to failure before being
+trusted** (§18).
+
+## 18. The replay gate pins the property, not the count
+
+`tests/replay/test_perception_gate.py` required every wake to be
+`unknown:<pid>:dwell` with `dwell_s >= 20`. That assertion could not have
+told 210's defect from 210's feature: it rejects `arrival:tr:df0a8a` and
+`arrival:anon:7c32c7` for the same reason. Replaced with four clauses: no
+subject on the `tr:` rung; an unnamed arrival names a pid the recording
+actually minted; the dwell wake unchanged; and **at most one wake per visit
+returning non-None from `vocabulary`**.
+
+Every clause was driven to failure against gx10-1's verbatim wake records
+before it was trusted *(measured here)*: the two real sequences pass, and the
+pre-fix bare track, an invented pid, a short dwell and a two-speaker visit are
+each rejected by their own clause with their own message.
+
+**AND DRIVING IT CAUGHT A DEFECT IN THE GATE ITSELF.** Clause 2's first draft
+asked a pid of EVERY arrival; a named arrival carries none in its kind, so it
+compared `""` against the minted set and rejected a correct wake — and it
+rejected the two-speaker input for THAT reason instead of clause 4's, which
+meant **clause 4 had never been exercised at all**. A gate whose clauses can
+shadow each other reports a pass for the wrong clause and a fail for the wrong
+one too, and only the must-fail inputs can show it. Narrowed to the unnamed
+arm, with the named-arrival-alone case kept as a passing control.
+
+**Two things deliberately NOT asserted**, both recorded in the file:
+
+* `wake["at"]`. The arrival fires at **3.000671 s and 3.000889 s** across two
+  different recordings — round, 0.9 ms apart, so a threshold and not a
+  coincidence. It is **not** `MINT_FRAMES` (8 at the replays' 8 Hz is 1.0 s),
+  not `KNOWN_MIN_AGE_S` (2.0), and the only 3.0 s nearby is the hold task 35
+  Part B.1 REMOVED from `_maybe_enter`. **An open term**: an assertion on it
+  would be an assertion on a constant nobody has identified.
+* `wake["delivered"]`, false on every wake because the replay harness has no
+  brain. Any delivery assertion passes vacuously here — gx10-1's catch.
+
+## 19. What 210 does NOT do
+
+* **It does not make the robot look faster at a person it already knows.**
+  gx10-1's step 1 measured the policy naming him at a median 1,463 ms over 24
+  arrivals, so for Ryan the DECISION was never slow. 210 is about the robot
+  being ASLEEP and about a STRANGER.
+* **It does not measure the look.** No row records an executed gaze target;
+  that is step 3 (ruling 2) and is not in this push.
+* **It does not add the arrival glance** (ruling 3, step 5).
+* **It adds no knob.** `BRAIN_MIND_PRESENCE_WAKES` keeps its meaning for
+  speech alone.
+
+## 20. Owed
+
+1. **210's own gated restart**, gx10-1's. The step line wants
+   `PersonsStage.arrival_wakes_latched` beside the usual reads, because **a
+   latch that is working and a room with no strangers in it print the same
+   absence**. It also wants the first arrival after the restart read for
+   whether `rest.resting` went False on the EVENT rather than on a greeting.
+2. **Step 4**, gx10-1's: his next three arrivals read for arrival-to-first-look
+   latency beside the decision latency — the measurement that says whether the
+   slowness he reported is the body's execution rather than the brain's choice.
+3. **The 3.1 audit row**, at that publish. Not moved by this push.
+4. **Steps 3 and 5** (the pose row's `who`, then the glance), mine, in that
+   order.
+5. **The 3.0 s constant** (§18), unidentified.

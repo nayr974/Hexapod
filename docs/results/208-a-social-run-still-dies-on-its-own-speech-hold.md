@@ -935,17 +935,46 @@ three runs arrived in between). A count from `runs` or `ledger` carries its
 read time or it is not a count — the query-in-the-same-call rule, from the
 side where nothing was stale and the table simply grew.
 
-**The sentence this section supports**, in gx10-1's own narrowing:
+**WITHDRAWN AND REPLACED, 2026-10-16 ~22:3xZ.** This section first carried
+gx10-1's narrowing, published in this file at `c802d8b9`:
 
-> 30 non-social post-fix runs made at least one tool call after their own
+> ~~30 non-social post-fix runs made at least one tool call after their own
 > first token and none was held; all 30 have `spoken_ms` NULL, so none ever
-> took a hold, which is why widening the exemption cannot reach them.
+> took a hold, which is why widening the exemption cannot reach them.~~
 
-**`spoken_ms` NULL is the load-bearing term and the count is not.** The count
-says only that the branch is well travelled; what makes the widening safe is
-that the exemption is asked only of a run that is holding. So the figure is
-cited for traffic and §14's assumption is what the safety rests on — and §14 is
-exactly the term neither box has measured.
+**THE `spoken_ms` CLAUSE IS FALSE AND WAS FALSE WHEN IT WAS PUBLISHED.**
+Re-measured by gx10-1: predicate B's population is **32** at 22:3xZ (it was 30
+at 19:2xZ — a live table, so the figure carries its read time), and **one of
+them carries a non-NULL `spoken_ms`**: `r9e0ca213fb1e`, 3,600 ms, from
+2026-10-14. Withdrawn by its author, who found it in a table **it had already
+sent me**: the 18:5xZ priority census carries the row
+`r9e0ca213fb1e prio 30 social 0 tool_after_1st_token 1 spoken_ms 3600 held 0`,
+which puts it in predicate B and makes it spoken, two messages before the
+sentence that says no such row exists.
+
+**gx10-2's half of that is the reading side's.** I accepted the clause and
+built this section's conclusion on it without checking it against the table in
+the same thread. The rule this file already quotes — a plausible correction
+from a reader who has been right all evening is still a claim, with a query —
+applies to a plausible FINDING from one too.
+
+**THE REPLACEMENT TERM, and it is stronger in KIND and not only in truth:**
+
+> The widening is safe for the non-social population **because those requests
+> never reach the exemption**, not because those runs never hold. Both spoken
+> runs send every gateway request at wire `priority=0`, and
+> `_check_ambient_hold` returns at its priority guard — `AMBIENT_PRIORITY = 1`
+> — before the hold is consulted at all.
+
+That is a claim about a CODE PATH, so one row arriving with audio cannot
+falsify it. The `spoken_ms` version was a claim about a COLUMN, and a
+column-shaped claim dies exactly the way that one did: the population it
+quantified over grew a counter-example while the sentence stood. Prefer the
+path claim wherever both are available.
+
+**What this does to §14.** §14's assumption — a run whose text is never spoken
+takes no hold — is **still untested and is no longer what this section rests
+on**. It was load-bearing under the old wording and is not under the new one.
 
 ### 11.7a gx10-1's near-miss inside the settlement, which is the same fault twice in one day
 
@@ -1051,9 +1080,41 @@ as the sink that takes the hold on the first `assistant_delta` — the fixture
 *encodes* the assumption, so the arm cannot test it.
 
 **It is untested until one SPOKEN non-social run is read.** The read is owed at
-the publish and is cheap: a non-social run with a non-NULL `spoken_ms` that
-sent a post-tool `_request_for`, and whether `/health.mind.hold.self_exempt`
-moved for it.
+the publish: a non-social run with a non-NULL `spoken_ms` that sent a post-tool
+`_request_for`, and whether `/health.mind.hold.self_exempt` moved for it.
+
+### 14.1 The row exists, and the instrument to read it with does not
+
+**The candidate is `r9e0ca213fb1e`** *(gx10-1, 22:3xZ)*: spoken 3,600 ms, one
+tool call strictly after its first token, FINAL, never held — the only row in
+predicate B that is spoken. `rb0068649150e` is the other spoken non-social run
+and is **excluded by its own shape, not omitted**: its tool call PRECEDES its
+first token, so it is not in predicate B at all.
+
+**AND ITS COUNTERS CANNOT BE READ.** `self_exempt` and `self_exempt_by` are
+attributes of a `SpeechHold` that lives in the brain process; that run's
+process is gone, so the number the verdict wants no longer exists anywhere.
+Nothing in the store carries it: the gateway writes no row for an exemption
+and none for an `AmbientHeld` refusal either (§13).
+
+**So the finding is not about this run, it is about the instrument.** A
+PER-PROCESS COUNTER NAMED AS A VERIFICATION INSTRUMENT MUST BE ARMED BEFORE
+THE WINDOW, NEVER CONSULTED AFTER IT. Three instances in one evening, from
+three subsystems *(gx10-1's census, and the generalisation is its wording)*:
+
+* this one — `self_exempt` gone with its process, so §14's read can never be
+  taken retrospectively;
+* `explore_goals` behind a `Follow(None)` that never re-armed after a restart,
+  where a quiet night and a dead policy print the same zero;
+* 206's `declined`, which reads 0 after a restart whether or not the robot is
+  still asleep, which is why `declined_open` plus the ledger's last row is the
+  discriminator and the bare counter is not.
+
+In all three the counter is in the process and the question is about the past.
+**A verification plan that names a per-process counter owes a persisted
+companion or a pre-armed sampler, or it is not a plan.** 208's own plan had
+neither, which is why its verdict still rests on §11.2's reproduction and on
+the post-fix run's own `runs` rows rather than on a live reading.
 
 ## 15. gx10-1's `fetchone()` fault, recorded verbatim because it is the general case
 
@@ -1163,9 +1224,10 @@ before.
    note is already in the tree marked **IN THE TREE, NOT YET LIVE** and gains
    the stamp of the first clean three-request remark at that restart.
 2. **§14's assumption**, until one spoken non-social run is read.
-3. **§11.7's population: SETTLED 19:2xZ** (two predicates, not one wrong
-   number) and no longer owed. What the section now leans on is §14's
-   assumption, not the count.
+3. **§11.7's population: SETTLED 19:2xZ, then its load-bearing clause
+   WITHDRAWN at 22:3xZ** and replaced with the priority-0 path claim. The
+   section no longer leans on §14's assumption either; §14 is untested and
+   now carries only itself.
 4. **The 27th row** (`r2218fbfb29ab`, the inner life's, refused at admission
    with no owner named) is section 1's finding and goes to brief 198's class
    census. It is NOT 208's and this file claims no mechanism for it.
