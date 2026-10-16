@@ -1947,12 +1947,28 @@ class PersonsStage:
             # mean no stranger is ever asked their name again, and the symptom
             # would be an absence (the planning session's ruling (b)).
             for wake in self.people.wakes:
+                # THE LATCH IS THE SILENT WAKE'S, NOT EVERY ARRIVAL'S, and
+                # this line is ruling (b) applied where it bites. A NAMED
+                # arrival (`arrival:Ryan`) is a SPEECH act -- the greeting --
+                # and it has its own gates: the re-greet clause's 300 s and
+                # the 600 s refractory. A silent arrival sharing one latch
+                # with it would let the anonymous wake minted at ~3 s consume
+                # the greeting that belongs at ~5 s, so Ryan would be woken
+                # for and never greeted on his return. Measured exactly that
+                # way before this line existed: `test_a_real_departure_still_
+                # greets_exactly_once_on_his_return` read `['arrival:anon:
+                # 06ed28']` where it wants `['arrival:Ryan']`, same pid, the
+                # named one latched out by the silent one.
+                if wake.get("named"):
+                    self.pending_wakes.append(wake)
+                    continue
                 pid = str(wake.get("pid") or "")
                 if not pid:
-                    # A named person the ledger has no pid for. The latch
-                    # cannot speak for them, so the re-greet clause and the
-                    # refractory are the only gates -- which is exactly the
-                    # pre-210 behaviour for a named arrival.
+                    # An UNNAMED arrival the ledger has no pid for. The
+                    # bare-track refusal in `_maybe_arrival_wake` should make
+                    # this unreachable; it is kept rather than asserted
+                    # because a wake is the cheap side and a crash in the
+                    # drain would cost the tick.
                     self.pending_wakes.append(wake)
                     continue
                 if not self.ledger.arrival_wake_due(pid):

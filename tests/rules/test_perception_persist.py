@@ -82,6 +82,13 @@ DIM = 512
 # ------------------------------------------------------------------ helpers
 
 
+from tests.rules.wake_kinds import (  # noqa: E402
+    arrivals,
+    one_arrival_per_pid,
+    speaking,
+)
+
+
 def unit(seed: int):
     """One deterministic L2-normalised 512-d float32 vector."""
     rng = np.random.default_rng(seed)
@@ -453,9 +460,13 @@ def test_a_restart_with_a_person_present_mints_no_second_wake(store):
     sink = DirectSink(store)
     first = Run(sink, mono0=1000.0, wall0=WALL0)
     first.run(ANON_WAKE_DWELL_S + 5.0, lambda n: [moving_face(PERSON_A, tick_n=n)])
-    assert len(first.wakes.wakes) == 1, "the first greeting"
-    assert first.wakes.wakes[0]["kind"].startswith("unknown:")
-    pid = first.wakes.wakes[0]["pid"]
+    # TASK 210: ONE SPEECH ACT, counted on the speakers. The visit also mints
+    # a silent `arrival:anon:<pid>`; "one wake of any kind per visit" was
+    # withdrawn by the planning session when it ruled on this test.
+    assert len(speaking(first.wakes.wakes)) == 1, "the first greeting"
+    assert speaking(first.wakes.wakes)[0]["kind"].startswith("unknown:")
+    one_arrival_per_pid(first.wakes.wakes)
+    pid = speaking(first.wakes.wakes)[0]["pid"]
     saved = first.stop()
     assert saved["saved"] is True and saved["persons"] == 1
 
@@ -467,7 +478,13 @@ def test_a_restart_with_a_person_present_mints_no_second_wake(store):
 
     second.run(ANON_WAKE_DWELL_S + 10.0, lambda n: [moving_face(PERSON_A, tick_n=n)])
     assert second.pids == [pid], "no second pid was minted for the same face"
-    assert second.wakes.wakes == [], "THE GATE: no second greeting"
+    assert speaking(second.wakes.wakes) == [], "THE GATE: no second greeting"
+    # TASK 210, AND IT IS THE RULED BEHAVIOUR RATHER THAN A CONCESSION: a
+    # person standing in front of the robot when the process comes back gets
+    # a WAKE and not SPEECH. The robot opens its eyes on a reload and does not
+    # greet a man it has already greeted. At most one per pid per process.
+    one_arrival_per_pid(second.wakes.wakes)
+    assert len(arrivals(second.wakes.wakes)) <= 1
     assert second.persons.ledger.persons[pid].wake_fired is True
 
     # THE NEGATIVE CONTROL. The same run with `wake_fired` cleared DOES greet,
@@ -477,7 +494,12 @@ def test_a_restart_with_a_person_present_mints_no_second_wake(store):
     third = Run(sink, mono0=77.0, wall0=second.wall[0] + 3.0)
     third.persons.ledger.persons[pid].wake_fired = False
     third.run(ANON_WAKE_DWELL_S + 10.0, lambda n: [moving_face(PERSON_A, tick_n=n)])
-    assert [w["pid"] for w in third.wakes.wakes] == [pid]
+    # TASK 210: the control clears the SPEAKER's latch only, so the speech
+    # comes back and the arrival latch is untouched -- which is the pair's
+    # separation (planning's ruling (b)) exercised by a fixture that was not
+    # written for it. Counted on the speakers, like every other arm here.
+    assert [w["pid"] for w in speaking(third.wakes.wakes)] == [pid]
+    one_arrival_per_pid(third.wakes.wakes)
 
 
 def test_without_the_persistence_the_same_restart_greets_again(store):
@@ -491,11 +513,12 @@ def test_without_the_persistence_the_same_restart_greets_again(store):
     first = Run(sink, mono0=1000.0, wall0=WALL0)
     first.run(ANON_WAKE_DWELL_S + 5.0, lambda n: [moving_face(PERSON_A, tick_n=n)])
     first.stop()
-    assert len(first.wakes.wakes) == 1
+    assert len(speaking(first.wakes.wakes)) == 1
 
     forgetful = Run(sink, mono0=5.0, wall0=first.wall[0] + 3.0, persist=False)
     forgetful.run(ANON_WAKE_DWELL_S + 10.0, lambda n: [moving_face(PERSON_A, tick_n=n)])
-    assert len(forgetful.wakes.wakes) == 1, "the re-greet this part exists to stop"
+    assert len(speaking(forgetful.wakes.wakes)) == 1, (
+        "the re-greet this part exists to stop")
     assert forgetful.pids != first.pids, "and a second pid for one human being"
 
 
@@ -507,14 +530,15 @@ def test_two_people_keep_their_own_pids_and_their_own_wakes_across_the_restart(s
     pair = lambda n: [moving_face(PERSON_A, x=200.0, tick_n=n),      # noqa: E731
                       moving_face(PERSON_B, x=1200.0, tick_n=n)]
     first.run(ANON_WAKE_DWELL_S + 5.0, pair)
-    assert len(first.wakes.wakes) == 2
+    assert len(speaking(first.wakes.wakes)) == 2
     first.stop()
 
     second = Run(sink, mono0=5.0, wall0=first.wall[0] + 2.0)
     assert second.load_record["persons"] == 2
     assert second.pids == first.pids
     second.run(ANON_WAKE_DWELL_S + 5.0, pair)
-    assert second.wakes.wakes == []
+    assert speaking(second.wakes.wakes) == []
+    one_arrival_per_pid(second.wakes.wakes)
     assert second.pids == first.pids
 
 

@@ -79,6 +79,13 @@ TICK = 0.125  # 8 Hz, the pull rate the unit runs at
 DIM = 512
 
 
+from tests.rules.wake_kinds import (  # noqa: E402
+    one_arrival_per_pid,
+    silent,
+    speaking,
+)
+
+
 def axis(i: int) -> np.ndarray:
     v = np.zeros(DIM, dtype=np.float32)
     v[i] = 1.0
@@ -669,12 +676,20 @@ def test_a_real_departure_still_greets_exactly_once_on_his_return():
 
     stage.pending_wakes.clear()
     _run(stage, faces, clock, [face(emb=RYAN)], 10.0)
-    assert [w["kind"] for w in stage.pending_wakes] == ["arrival:Ryan"]
+    # TASK 210: ONE SPEECH ACT. His return now mints a silent
+    # `arrival:anon:<pid>` at the mint -- the robot opens its eyes a beat
+    # before it knows who walked in -- and then the greeting when the gallery
+    # names him. The greeting is what this test is about and it is unchanged;
+    # the silent wake is PINNED below rather than filtered away.
+    assert [w["kind"] for w in speaking(stage.pending_wakes)] == ["arrival:Ryan"]
+    assert len(silent(stage.pending_wakes)) == 1, (
+        "the arrival wake that ends sleep before he is named")
+    one_arrival_per_pid(stage.pending_wakes)
 
-    # and not twice for one return
+    # and not twice for one return -- neither the greeting nor the wake
     stage.pending_wakes.clear()
     _run(stage, faces, clock, [face(emb=RYAN)], 10.0)
-    assert [w["kind"] for w in stage.pending_wakes] == []
+    assert stage.pending_wakes == []
 
 
 def test_the_stamp_stops_the_tick_the_sightings_do():
@@ -725,5 +740,22 @@ def test_a_return_inside_the_enter_refractory_is_a_reappear_not_a_greeting():
     stage.pending_wakes.clear()
     _run(stage, faces, clock, [face(emb=RYAN)], 10.0)
 
-    assert [w["kind"] for w in stage.pending_wakes] == []
+    # TASK 210: NO GREETING, which is this test's subject and is unchanged --
+    # the refractory is a second gate in front of the re-greet clause and
+    # task 36 built it that way.
+    assert speaking(stage.pending_wakes) == []
+
+    # THE RECORDED LIMIT, and it is a limit rather than a pass. He returns
+    # inside the refractory under a NEW pid, because a re-mint is a new pid
+    # and the only thing that re-unifies pids is `consolidate` -- every 60 s,
+    # needing >= 3 prototype pairs at cos >= 0.6, which accrue only after the
+    # 20 s dwell. The arrival wake fires at ~3 s, before any of that can have
+    # happened, so no per-pid latch can know he is a returner at that instant.
+    # The planning session ruled this a LIMIT to record and not a third
+    # mechanism to build: the cost is a WAKE and never SPEECH, and gx10-1
+    # reads its live rate from the store beside step 4 (its census: 26 percent
+    # of returns are inside 300 s, 1.5 percent of those carry a fresh pid --
+    # 12 events in fifteen days).
+    assert len(silent(stage.pending_wakes)) <= 1
+    one_arrival_per_pid(stage.pending_wakes)
     assert [e.type for e in stage.people.events][-1] == "person.reappear"
