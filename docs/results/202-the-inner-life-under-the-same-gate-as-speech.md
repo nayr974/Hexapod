@@ -146,7 +146,48 @@ local:
     awake  (rest depth 0.0) -> act=True   drive=16.0     floor=11.0
 
 `resting` is a REFUSAL taken before the arithmetic, which is 81's "not while
-sleeping" and decision 67. There is no quiet-hours term and no clock rule in
+sleeping" and decision 67.
+
+**CORRECTED 2026-10-16T11:5xZ, FROM THE LIVE ROBOT, AND THE CORRECTION IS THE
+USEFUL PART.** The table above is the GATE's answer, driven directly with a
+mull candidate — and in production the candidate never reaches the gate.
+`MomentTask._initiate` returns at `moment.py:1977`, BEFORE the drain:
+
+    if speaking or self._moment.asleep():
+        return []
+
+That is 171 step 2's door, the cheapest of resting's three (it stops the
+candidate drain, which is three store reads), and it predates 202. So while
+he sleeps there is no mull candidate, no gate call, and — because
+`self._append(initiate_row(...))` sits below that return inside the same
+function — **no `social.initiate` row at all**.
+
+Which makes the reading this section originally recommended impossible:
+gx10-1 was told to read the night from the occasion rows' `refused` counts,
+and on a sleeping robot there are none. Measured on the live box after the
+201+202 restart: `notified` and `ticks` climbing in lockstep (190/190,
+200/200, 213/213), `drained={}`, `decided=0`, 0 `social.initiate` rows since
+the restart against 1,927 all-time. `drained={}` is the decisive field,
+because `_drain` writes a key for every origin even at zero.
+
+Two of my readings were wrong and both were reasoning where a read was
+available: that an unchanging scene would produce no occasion (the scene row
+moved 13.2 s apart, twice measured, in an empty house at 04:53), and that the
+gate's `resting` refusal was the night's mechanism (it is `_initiate`'s, three
+doors earlier).
+
+**AND A REAL INSTRUMENT GAP FALLS OUT OF IT, ROUTED AS ITS OWN BRIEF.**
+`moment.py:2074-2076` says the row is "written for every occasion, whether or
+not anything was performed, so 'the gate refused' and 'the gate was never
+asked' are different readings at last". There is a THIRD state it neither
+names nor records — the occasion arose and `_initiate` declined before the
+drain — and that state writes nothing. So 139.6's instrument is silent for
+exactly the hours the inner life is most interesting, and the comment claims
+the opposite in the row written to prevent it. That is `sev.py:2661-2684`'s
+`filtered_absent` shape, cited in my own comment, in the row cited against
+it (gx10-1's reading). Not fixed here: the repair is a decision — a row at
+the early return, or the counters' delta published per occasion — and its
+blast radius is every occasion on a sleeping or speaking robot. There is no quiet-hours term and no clock rule in
 this gate, deliberately, and **a robot awake at 3 a.m. with a starved need
 will mull** — once, after which the discharge resets the need. Recorded as
 the design under 83 and 26.2, not as an oversight. **Ruled: no quiet damper
