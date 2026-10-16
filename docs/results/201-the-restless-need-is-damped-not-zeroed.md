@@ -591,12 +591,490 @@ alone, with reasons, in §11.
    holding — and left alone: the row says 171 is live and this landing
    confirms rather than changes it. Moving either would be this landing taking
    credit for somebody else's row.
-8. **The first night is not read yet.** The explore cadence's head-move rate
-   per hour by rest-depth band, against the previous night's — the figure the
-   brief owes Ryan under 86 — needs the sampler's full span and is not in this
-   file. The sampler was still running when this was written; its ceiling is
-   about 08:24 Vancouver.
+8. **The first night is read, and the deliverable is NOT MEASURABLE from that
+   span** — for two independent structural reasons rather than for want of
+   samples. The explore cadence's head-move rate per hour by rest-depth band,
+   the figure the brief owes Ryan under 86, cannot be taken from the sampler's
+   full span: the span holds **one** rest-depth band (`resting` True and
+   `depth` 1.0 in **330 of 330**, with `W` fully decayed), and at `resting` the
+   driver returns before `factor` is ever computed; and for the span's last
+   **3 h 48 m** the gaze policy had not been re-armed after this landing's own
+   restart, so the explore counter could not have moved at any depth. The
+   exposure that *would* have answered it is real and ordinary, and it closed
+   **2 h 01 m 30 s before the first sample**. The reading, the source table,
+   the prediction it would falsify and the span to propose are **§12**.
 9. **The chronic floor is reachable from tonight and unmeasured.**
    `becoming.py:780`'s `CHRONIC_FLOOR` 0.45 was structurally unreachable at a
    0.2058 peak (0.129 time-weighted) and is not any more. No reading is
    claimed; the first corpus that lists it is owed, per the brief.
+
+## 12. The first night, read: the deliverable is NOT MEASURABLE from that span
+
+Limit 8 closes here, and it closes as **not measurable** rather than as "not
+enough samples". The sampler reached its ceiling and lost nothing — **330
+samples, 1/min, 2026-10-16T09:54:49Z to 15:24:13Z** (02:54 -> 08:24
+Vancouver), terminal line `# CEILING 19800s reached at 2026-10-16T15:25:13Z
+samples=330 read_ok=330 read_failed=0`, **0 read failures in 330**. The span is
+clean and the figure the brief owes under 86 — the explore cadence's head-move
+rate per hour **by rest-depth band** — is unreachable from it for **two
+independent structural reasons**. The exposure that would have answered it
+exists; it closed **2 h 01 m 30 s before the first sample**.
+
+**PROVENANCE FOR THIS SECTION**, in addition to §0's. **[agent]** marks a
+figure measured on this box on 2026-10-16 by a sub-agent of this session and
+**not re-run** by this author. **[re-measured 16:0xZ]** marks what this author
+re-ran while writing, read-only, against the live store and the live
+`/health` — a second reading of the same subject at a later instant, and for
+the `/health` counters a reading in a **different regime**, which turned out
+to be the most useful instrument in the section (12j). Unmarked figures are
+read from the sampler's own file, which is outside the repo and has not moved.
+
+### 12a. ONE BAND, and the stronger statement is not "depth never moved"
+
+[re-measured 16:0xZ from `/home/ryan/bench-archive/201-nightread/night-20261016.tsv`]
+
+| column | over the 330 samples |
+|---|---|
+| `read` | **OK 330, FAILED 0** |
+| `resting` | True, **330 of 330** |
+| `depth` | **1.0**, 330 of 330 |
+| `factor` | **0.0**, 330 of 330 |
+| `last_engaged_at` | **one distinct value**, 330 of 330 |
+| `quiet_hours` | True **305**, False **25**, exactly one transition |
+| `asleep_n` | monotonic but for **one** step, seq 103 (12j) |
+
+The `quiet_hours` transition is at **seq 306, 15:00:11Z, 08:00 Vancouver**,
+against `QUIET_END = 8` (`brain/src/brain/turn/gates.py:195`). The column's
+only flip lands on the constant, which is what a column reading the gate
+rather than guessing at it looks like.
+
+So the span holds **one rest-depth band and it is the saturated one**. A rate
+"by band" over one band is not a thin result; it is no result.
+
+**AND THE STRONGER FORM COMES FROM A DIFFERENT WRITER** [re-measured]. The
+**66** `body.rest` ledger rows in the span (`writer='brain.body.rest_watch'`,
+`source='gateway'`, 66 of 66 from that one writer) all carry `resting=1,
+depth=1.0`, and the wakefulness scalar behind them was not merely under the
+threshold — it was **fully decayed**: **64 of 66 carry `w = 0.0` exactly** and
+the remaining **2 carry `w = 0.0001`**. So
+
+    depth = clamp((0.35 - 0.0) / 0.20, 0, 1) = clamp(1.75) = 1.0
+
+is **saturated 75 % past the clamp**, and `w = 0.0001` gives 1.7495, the same
+side of it. Two writers, one from the brain's own `/health` at 1/min and one
+from the gateway's rest watch on its own cadence, agree on the single band.
+
+### 12b. What `depth` and `factor` are, read at the writer
+
+| the thing | where it is |
+|---|---|
+| the `/health` block | `brain/src/brain/body/gaze_policy.py:1107-1120`, `GazePolicyDriver.snapshot`, emitting `{"depth": round(depth,3), "resting": resting, "factor": round(rest_factor(depth),3)}` from `self._rest()` (`:745-760`) |
+| `rest_factor` | `:304-310` — `1.0 - clamp(depth)` **exactly, and no floor**; the reason there is no floor is the design block at `:266-303` |
+| `depth` | `brain/src/brain/turn/gates.py:742-747` — `clamp((rest_drowsy_at - W) / (rest_drowsy_at - rest_rest_at))` |
+| `resting` | `:974-983`, hysteretic, and **only** there: entering `W < 0.15`, leaving `W >= 0.15 + 0.06` |
+| the constants | `REST_DROWSY_AT = 0.35` `:175`, `REST_REST_AT = 0.15` `:176`, `REST_STIR = 0.15` `:177`, `HYST_BAND = 0.06` `:181` |
+
+**CAN `depth` VARY WHILE `resting`? In the code yes, from one narrow state; in
+every row the writer has, it never has.**
+
+`W` only **decays** (`gates.py:874`), or is raised by **`stir`** (`+0.15`,
+`:894-900`) or **`wake`** (`:877-893`). A `wake` sets `W = max(W, ceiling)`
+with the ceiling at or above `REST_CIRCADIAN_CEILING_MIN = 0.6` (`:215`), so a
+wake **always** exits resting. `depth < 1` while resting needs
+`W ∈ [0.15, 0.21)`, and the only path into that interval is a `stir` from
+`W ∈ (0.00, 0.06)` — a window **0.06 wide**. **Store [re-measured 16:0xZ]: 0
+rows with `resting=1 AND depth<1.0` out of 8,615 `body.rest` rows**, which is
+every row that writer has ever written (`ts >= '2026-09-18'` and all-time both
+return 8,615). On this night the interval was unreachable **by construction**:
+`W` was 0.0, and a stir from 0.0 lands at exactly 0.15, which is the clamp
+edge — `depth` 1.0, still resting.
+
+**AND THE SHARP FORM IS NOT THE LOOSE ONE.** `depth` is continuous and spans
+0 -> 1 while the robot is **awake** — 12e has it sweeping 0.01 -> 0.90 in one
+pass, four to five distinct bands. It is pinned at 1.0 **whenever `resting`**
+because every mechanism that raises `W` raises it past the resting exit.
+"`depth` is pinned to 1.0 whenever resting" is **true as a measurement of this
+tree and false as a statement about the code**, and a reader who takes it for
+the latter will look for a clamp that is not there.
+
+The measured transition row says why the two thresholds coincide
+[re-measured]: the pass in 12e enters `resting` at **07:53:18.712Z with
+`W = 0.1498`** — the first reading under `W < 0.15` — and `depth` in that same
+row is `(0.35 - 0.1498)/0.20 = 1.001`, **recorded clamped to 1.0**. Falling
+asleep and saturating the depth are one threshold up to the clamp. The only
+daylight between them is the hysteresis band: resting may hold to `W = 0.21`,
+where `depth` is 0.70, so the reachable "resting with `depth < 1`" range is
+`(0.70, 1.0)` and nothing in this tree has ever been in it.
+
+### 12c. THE FIRST STRUCTURAL ZERO: `factor` is never even consulted while resting
+
+`GazePolicyDriver.tick`, `gaze_policy.py:845-847`:
+
+    depth, resting = self._rest()
+    if resting:
+        return self._asleep(at)
+
+`resting` **alone** gates it, and it gates **before** `factor` exists:
+`factor = rest_factor(depth)` is `:850`, three lines below that return. Every
+policy stops — Explore, Away, Orient, Follow, Glance — which is the design
+note at `:226-255`, `tick`'s own docstring at `:822-842`, and RYAN-DECISIONS
+68. `_asleep` (`:885-...`) drifts the head to the centred sleep pose once over
+`SLEEP_DRIFT_S` (`:192`) and then pushes nothing, incrementing `counts.asleep`
+once per tick (`:934`).
+
+So the head-move rate in the span is **structurally zero by the `resting`
+gate**, and `factor == 0.0` is a **redundant second zero** behind it:
+`_explore_step`'s `factor <= 0.0` arm (`:1016-1036`) parks the goal at the
+origin, **burns no `rng` draw**, and deliberately does **not** increment
+`explore_goals` — its own comment at `:1017-1035` gives all three reasons, and
+`:1048-1056` says why incrementing one level up would have counted ticks spent
+asleep and read as a storm of new goals while the head was still. A reader who
+reaches for `factor` as the explanation is reaching past the gate that had
+already answered.
+
+### 12d. THE SECOND STRUCTURAL ZERO, which is about a restart and not about rest
+
+**Independent of rest, and it would have held a zero even in a lit room.**
+
+Since the 11:36:02.609Z restart (§5b) the driver sat on its **boot default
+`Follow(None)`** — `gaze_relay.py:1297` (`self.policy = policy if policy is
+not None else GazePolicyDriver(FOLLOW_ANY)`), `FOLLOW_ANY` at
+`gaze_policy.py:367`, `boot_policy` at `:370-372`. And `explore_goals`
+increments only inside `if self.policy.kind == "explore"`
+(`gaze_policy.py:1070-1071`).
+
+The evidence is a **writer's own series**, not a single live read
+[re-measured 16:0xZ]:
+
+| | |
+|---|---|
+| `social.gaze_policy` rows **in the span** | **0** |
+| newest row **before** the span | **07:53:01.361Z**, `policy='explore'` |
+| first row **after** the restart, of any kind | **15:55:12.998Z**, `policy='follow'` |
+| so the un-armed stretch | **11:36:02.609Z -> 15:55:12.998Z, 4 h 19 m 10 s** |
+| of which inside the span | **3 h 48 m 10 s**, to the 15:24:13Z ceiling |
+
+**So for the last 3 h 48 m of the span the explore counter could not have
+moved even if the robot had been awake.** That is a second zero, independent of
+the first, and it is a fact about a policy that was never re-armed after a
+restart rather than a fact about rest. The restart was **this box's own gated
+restart carrying 201 and 202** (§5), so this zero is one the landing itself
+produced.
+
+*(The in-session reading that found this read it off a live `/health` as
+`policy == "follow"` with `counts.changes == 0` **[agent]**. That reading was
+true at its instant and is **no longer reproducible**: at 16:1xZ `/health`
+reads `policy == "explore"` with `changes == 17` [re-measured], because the
+room filled at 15:55:12Z. The ledger series above is the form of the claim
+that survives, and it is why it is given that way.)*
+
+### 12e. Name the state that would change this number — and the exposure that had it
+
+The project's own rule: if no state would move the figure, it is not an
+instrument. Here the state is **`RestScalar.w` rising above 0.15 while the
+policy in force is Explore** — a falling-asleep transition *while exploring*.
+
+Nothing in a quiet night produces it. No face, no voice and no sound means no
+caller for `wake` or `stir`, `W` decays monotonically to 0, and the social
+layer sets no policy. **`turns` rows in the span: 0** [re-measured]. So the
+deliverable as written is **ill-posed for a night span**: it asks for a rate
+across bands the robot only passes through on its way *into* the night, and
+the sampler was pointed at the night itself.
+
+**THE EXPOSURE EXISTS, AND THERE WERE TWO OF THEM THAT MORNING.**
+`body.rest` rows, the last passes with `0 < depth < 1` [re-measured 16:0xZ]:
+
+| ts (Z) | `w` | `depth` | `resting` | `tau_s` | reason |
+|---|---|---|---|---|---|
+| 07:39:57.648 | 0.3473 | 0.01 | 0 | 982.0 | cadence |
+| 07:40:37.740 | 0.3334 | 0.08 | 0 | 979.1 | depth |
+| 07:41:17.742 | 0.3200 | 0.15 | 0 | 976.1 | depth |
+| 07:41:57.812 | 0.3071 | 0.21 | 0 | 973.2 | depth |
+| 07:42:37.863 | 0.2947 | 0.28 | 0 | 970.3 | depth |
+| 07:43:17.999 | 0.2827 | 0.34 | 0 | 967.4 | depth |
+| 07:44:18.042 | 0.2656 | 0.42 | 0 | 963.0 | depth |
+| 07:44:58.045 | 0.2548 | 0.48 | 0 | 960.1 | depth |
+| 07:45:38.127 | 0.2444 | 0.53 | 0 | 957.3 | depth |
+| 07:46:38.373 | 0.2294 | 0.60 | 0 | 953.1 | depth |
+| 07:47:18.476 | 0.2200 | 0.65 | 0 | 950.3 | depth |
+| 07:48:18.607 | 0.2064 | 0.72 | 0 | 946.1 | depth |
+| 07:49:18.609 | 0.1937 | 0.78 | 0 | 942.0 | depth |
+| 07:50:18.613 | 0.1817 | 0.84 | 0 | 937.9 | depth |
+| 07:51:18.616 | 0.1704 | 0.90 | 0 | 933.9 | depth |
+| **07:53:18.712** | **0.1498** | **1.0** | **1** | 925.8 | **resting** |
+
+Awake throughout, `depth` sweeping **0.01 -> 0.90 and then into the clamp** in
+**13 m 21 s**, which is **four to five distinct bands in one pass** — and the
+newest `social.gaze_policy` row of the whole day before the span is
+**07:53:01.361Z with `policy='explore'`**, **17.4 s before `resting` went
+true**. The robot was being handed Explore as it fell asleep. That is exactly
+the state 86's figure needs, and the sampler's first sample is **09:54:49Z,
+2 h 01 m 30 s after the window closed**.
+
+**AND THERE WAS AN EARLIER, ABORTED ONE**, which matters because it says the
+exposure is not rare: 07:08:15.144Z to 07:19:55.842Z, `w` 0.3358 -> 0.1788,
+`depth` **0.07 -> 0.86 in 11 m 41 s**, never reaching `resting` — at
+07:24:56.403Z `w` reads **0.5532** with `depth` back to 0.0, a wake. Two
+banded passes inside three quarters of an hour, one completing. A span aimed
+at a fall-asleep has more than one chance at it.
+
+### 12f. Why these windows are short, and the dwell arithmetic CALIBRATED against them
+
+The A6 circadian knob is **ON on this box**, and that is measured rather than
+assumed and established **without reading `brain.env`**: the `body.rest` rows
+in the span carry `mode='enforce'` with `tau_mult` sweeping **4.0 -> 1.0**,
+`wake_ceiling` **0.6 -> 1.0** and `tau_s` from **900.0 s** (deep night) to
+**3600.0 s** [re-measured 16:0xZ]. The code default is **OFF**
+(`gates.py:399`), so the knob's state is a reading off the rows the running
+app writes.
+
+The gradient dwell — the time `W` spends between `REST_DROWSY_AT` and
+`REST_REST_AT`, which is exactly the time `depth` spends inside `(0, 1)` — is
+
+    t = tau * ln(0.35 / 0.15) = 0.8473 * tau
+
+which is **12 m 43 s at tau = 900** and **50 m 51 s at tau = 3600**.
+
+**AND THE TWO PASSES IN 12e CALIBRATE IT, WHICH IS WHY IT IS NOT JUST ALGEBRA**
+[re-measured]:
+
+| pass | elapsed | `w` | implied tau | `tau_s` on the rows | deviation |
+|---|---|---|---|---|---|
+| completing, 07:39:57.648 -> 07:53:18.712 | **801.064 s** | 0.3473 -> 0.1498 | **952.6 s** | 982.0 -> 925.8, mean 953.9 | **-0.13 %** |
+| aborted, 07:08:15.144 -> 07:19:55.842 | **700.698 s** | 0.3358 -> 0.1788 | **1111.8 s** | 1147.4 -> 1080.5, mean 1113.95 | **-0.20 %** |
+
+Two independent passes, each one's implied tau inside the band of `tau_s` the
+rows report over it and within a quarter of a percent of its mean. The decay
+model is the right model, so the planning arithmetic above can be used: a
+daytime fall-asleep gives a **~50-minute** banded exposure, a 03:00 one about
+**13 minutes**.
+
+### 12g. The curve such a span would test — A PREDICTION TO FALSIFY, AND ITS TOP ROW IS ALREADY REFUTED
+
+**Nothing in this subsection is a measurement of a head-move rate.** It is the
+renewal arithmetic a span would be aimed at, published so that a later reading
+can contradict it.
+
+Under the module default band `EXPLORE_PERIOD_S = (16.0, 40.0)`
+(`gaze_policy.py:176`) and `_explore_step`'s interval draw
+`rng.uniform(*period) / factor` (`:1045`), the interval between distinct
+explore goals is `U / factor` with `U ~ uniform(16, 40)`, so the renewal rate
+is `factor / 28` per second:
+
+| `depth` | `factor` | mean interval | **predicted** explore goals/h |
+|---|---|---|---|
+| 0.00 | 1.00 | 28.0 s | 128.6 |
+| 0.25 | 0.75 | 37.3 s | 96.4 |
+| 0.50 | 0.50 | 56.0 s | 64.3 |
+| 0.70 | 0.30 | 93.3 s | 38.6 |
+| 0.90 | 0.10 | 280.0 s | 12.9 |
+| 1.00 | 0.00 | infinite | **0 (structural, 12c)** |
+
+**AND BOTH OF ITS PREMISES ARE FALSE OF THE LIVE ROBOT, which is worth more
+than the table.** Measured, three `/health` reads 90 s apart at
+**16:10:12.814Z / 16:11:42.877Z / 16:13:12.888Z**, with the room occupied,
+`policy == "explore"` at all three and `rest` reading `depth 0.0, factor 1.0`
+at all three [re-measured]:
+
+    explore_goals  30 -> 36 -> 43     +13 over 180.074 s  =  259.9 / h
+    changes        15 -> 16 -> 17     +2  in the same interval
+    asleep     380710 -> 380710 -> 380710   FROZEN (12j)
+
+**259.9 goals/h against a predicted 128.6 — 2.02x.** The counter the table
+predicts is the counter that was read, so the discrepancy is the table's, and
+it has two mechanisms, each citable:
+
+1. **The period in force is not the module default.** The production path
+   arms `Explore(period_s=explore_period_s(restless=..., rest_factor=...,
+   dwell=...))` (`brain/src/brain/social/moment.py:334-336`), and
+   `explore_period_s` (`:374-423`) maps the **restless level** onto a band by
+   one exponent: `(40, 100) s` at `r = 0`, the default `(16, 40) s` at
+   `r = 0.5`, **`(6.4, 16) s` at `r = 1`** (`:411-413`). It also **divides by
+   `rest_factor` itself** (`:421-423`), so when a policy is armed at the depth
+   then in force, `depth` enters the interval **twice** — once at arming and
+   once in `_explore_step` — and the table's single `/factor` is the wrong
+   exponent for that case. §2 of this file already records the band moving to
+   `(6.4, 16) s` in an empty room while dozing; this is the same fact arriving
+   as a rate.
+2. **Every change into Explore adds a goal no renewal model contains.**
+   `_enter` sets `self._next_goal_at = at` (`gaze_policy.py:727`) on entering
+   `Explore`/`Away`, so the next tick picks a goal immediately and increments.
+   `changes` moved **+2** in the same 180 s, so up to 2 of the 13 increments
+   are arm-driven. Under the strictest reading — 2 arm-driven, 11 renewals,
+   the whole 180 s spent in Explore — the renewal mean interval is **<= 16.4 s**,
+   which is at the default band's floor; under the plainer reading of the
+   counter it is **<= 13.9 s**, below it. Either way the figure the deliverable
+   asks for is a **counter rate**, and 259.9/h is what that counter does at
+   `factor 1.0` on this robot.
+
+So the table above is the shape of the renewal term **under a premise the
+production path does not pass**, kept because the **structural zero in its last
+row is the part that holds** and because a named, falsifiable premise is worth
+more than an unstated one. A span that answers 86 must record the band in
+force, which brings its own problem:
+
+**THE PERIOD IN FORCE IS NOT OBSERVABLE.** `describe()` (`:375-390`) emits
+`{"policy": kind}` and, for `Glance`/`Orient`, one duration — **never
+`period_s`** — so `/health` does not carry it; and the `social.gaze_policy`
+row has keys `['event', 'from', 'policy']` only [re-measured], so the ledger
+does not either. The parameter that sets the predicted interval is written
+nowhere. **Routed as its own finding, not fixed here.**
+
+### 12h. Where a head-move rate could come from, with every candidate classified
+
+The only right source is **`/health`
+`body.gaze_relay.policy.counts.explore_goals`**: an in-process monotonic
+counter, one increment per distinct explore goal, guarded on
+`policy.kind == "explore"` (`gaze_policy.py:574`, `:601`, `:1070-1071`) — and
+it does **not survive a restart** (12j).
+
+| candidate | what it actually counts | verdict |
+|---|---|---|
+| `counts.explore_goals` | distinct explore goals, in process | **the source**, restart-fragile |
+| `counts.synthetic` | **pushes**, not goals (`:1094`, on `SYNTH_PERIOD_S`) | wrong quantity |
+| `gaze_relay.counters.pushed` / `polls` / `unchanged` | poll-clock counters | wrong quantity |
+| `counts.asleep` | **ticks**, at the poll rate, while resting (`:934`) | not a motion count at all (12j) |
+| `policy.since_s` | reads **1,791,836,104.995 s** at 16:10:12Z and **decreases** to 1,791,835,948.585 at 16:11:42Z [re-measured] — an epoch-scale figure, non-monotonic across reads | **must not be a denominator**; not diagnosed here, routed |
+| `ledger` `body.pose` | **edge-driven**, one row per change of `moving` (`brain/src/brain/body/telemetry.py:14-15`, `:353`); all motion sources, not just gaze; **persists**; carries `held_s` | **dwell is available here where a rate is not** |
+| `state.body_pose` | continuous, overwritten every frame, no history | a liveness surface, not a series |
+| `ledger` `social.gaze_policy` | edge-driven; which policy was in force | the **denominator's precondition**, not a move count |
+| `body.gaze_drop` | drops | not moves |
+
+**THE READS A COUNTER-BASED RATE NEEDS.** `explore_goals` at `t0` and `t1`
+with **(a)** no `brain_started` row between them, **(b)** the policy confirmed
+`"explore"` at both ends, **(c)** `rest.depth` inside the band at both ends,
+and — added by 12g, because the measurement above has it — **(d) no policy
+change between them**, i.e. `counts.changes` equal at both ends, since a change
+into Explore both forces an increment (`:727`) and breaks the denominator by
+putting non-explore time inside the interval. Rate =
+`(n1 - n0) * 3600 / (t1 - t0)`.
+
+### 12i. The absence that is a real absence: six rows, and the discriminator
+
+Exactly **6** `body.pose` ledger rows in the whole span [re-measured], all
+inside 2.198 s immediately after the restart:
+
+| ts (Z) | `moving` | `held_s` |
+|---|---|---|
+| 11:36:03.213 | True | — |
+| 11:36:04.422 | False | 1.309 |
+| 11:36:04.870 | True | 0.448 |
+| 11:36:04.871 | False | 0.001 |
+| 11:36:05.411 | True | 0.438 |
+| 11:36:05.411 | False | 0.102 |
+
+Three True/False pairs — a ~2.2-second burst of sleep-pose drift and body
+reconnect — and then **zero moving-edges for the remaining 3 h 48 m**. (The
+first row carries no `held_s`, having no prior state to have held; the
+convention is that each edge row reports the dwell of the state it is
+leaving.)
+
+**That absence is a real absence and not a dead writer, and the proof is the
+writer's own series rather than a comparison** [re-measured]: `body.pose`
+resumes at **15:55:12.990Z** and has written **1,147 rows** since, to
+16:08:58.318Z — a **4 h 19 m 07.6 s gap** closed by the same arrival that armed
+the policy at 15:55:12.998Z, 8 ms later. The continuous companion was alive
+across the gap too: `state.body_pose`'s `pose_seq` reads **139,482** at
+15:52:49.630Z **[agent]** and **148,463** at 16:08:25.343Z [re-measured], so
+the frame path advanced **8,981 poses** while the edge writer wrote nothing.
+Continuous surface alive, edge rows absent, and the edge writer demonstrably
+able to write: the discriminator holds from three directions.
+
+*(Counts, stamps and `pose_seq` only. No pose value appears here.)*
+
+### 12j. Three demonstrations, because an instrument asserted is not an instrument proved
+
+**(a) The method was driven, and it returned 0 for the structural reason.**
+Two `/health` reads **210.6 s apart at 15:51:19Z and 15:54:37Z** **[agent]**:
+`explore_goals` 0 -> 0, `synthetic` 0 -> 0, `changes` 0 -> 0, `pushed` 0 -> 0,
+and `asleep` **374,700 -> 379,855** (+5,155, **24.478/s**, 88,120/h). **The
+method works; its answer is a design fact.** It must never be published as
+"0 moves/hour at depth 1.0" without the `resting`-gate citation of 12c beside
+it — a zero from a gate three doors up the call reads exactly like a zero from
+a cadence.
+
+**(b) In-process counters die on a restart, and the sampler's own file says so.**
+`asleep_n` is **not monotonic across the span**: **153,241** at seq 102
+(11:35:56Z) -> **1,310** at seq 103 (11:36:56Z), the **only** drop in 330
+samples, **53.4 s** after the `brain_started` row at 11:36:02.609Z. One column, one
+step, and it is the whole case for (a)'s caveat (a) about `brain_started`.
+
+**(c) AND THE WAKE PROVED `asleep` IS RESTING-GATED, WHICH THE IDENTITY ONLY
+SUGGESTED** [re-measured]. The in-session reading established
+`counts.asleep == counters.polls` by **identity** at one instant — 374,700 at
+both **[agent]** — which is strong, but an identity at one instant has a
+mechanism it cannot distinguish. At 16:10/16:11/16:13 the two have **come
+apart and stayed apart**: `asleep` is **frozen at 380,710** across all three
+reads while `polls` advances 400,554 -> 402,509 -> 404,465. A counter that
+tracks polls exactly while the robot sleeps and **stops dead** the moment it
+wakes is `self.counts.asleep += 1` inside `_asleep` (`:934`) and can be
+nothing else.
+
+And the freeze **dates the wake**, from a third direction: 380,710 - 379,855
+is **855** ticks past the 15:54:37Z read, which at the measured 24.478/s is
+**34.93 s**, i.e. **15:55:11.93Z** — against the `body.pose` resume at
+15:55:12.990Z and the policy row at 15:55:12.998Z. Three unrelated writers
+place the end of the night inside 1.1 s of each other.
+
+### 12k. Corrections this reading made, two of them to this file's own arithmetic
+
+1. **`asleep_n`'s rate was wrong in an earlier in-session note**, and the
+   conclusion it supported was right. The note had it climbing
+   **4,577 -> 335,209 across the span at "~1,000/min"**. That subtraction
+   **crosses the counter reset at seq 103**, so it silently discards the first
+   process's 148,664 ticks, and then divides the remainder by the **whole**
+   19,764 s instead of each segment's own elapsed. Per segment
+   [re-measured from the TSV]:
+
+   | segment | elapsed | delta | rate |
+   |---|---|---|---|
+   | seq 1 -> 102 (pre-restart) | 6,067 s | 148,664 | **1,470.2/min = 24.50 Hz** |
+   | seq 103 -> 330 (post-restart) | 13,637 s | 333,899 | **1,469.1/min = 24.48 Hz** |
+
+   against a nominal `poll_hz = 30.0` [re-measured off `/health`], and against
+   **24.478 Hz** from 12j(a)'s independent pair — three figures, one rate. The
+   naive arithmetic gives 1,003.7/min, **32 % low**. *It is a tick counter*
+   was the right conclusion; the rate under it was wrong because the restart
+   was not in the arithmetic, which is the same shape as limit 3.
+2. **The prediction table's premises**, 12g: the period in force is
+   `explore_period_s`'s band and not `EXPLORE_PERIOD_S`, and arm-driven
+   increments are outside any renewal model. Recorded as a refutation with the
+   measurement rather than by quietly replacing the figures.
+3. **`w` in the span is not uniformly 0.0** [re-measured]: 64 of the 66
+   `body.rest` rows are `0.0` exactly and 2 are `0.0001`. An in-session
+   reading had all 66 at 0.0. No conclusion moves — both are far past the
+   clamp — and it is recorded because "all 66" is not what the table says.
+4. **Two citations in the reading were wrong and are corrected here**:
+   `depth` is `gates.py:742-747`, **not** `:892-898` (which is `stir`'s body);
+   `rest_factor` is `:304-310` and `snapshot` `:1107-1120`. Every citation in
+   this section was re-read in the live tree at this publish, which is the only
+   thing that catches the third variety of stale citation.
+
+### 12l. A near miss, and it is also what establishes the premise
+
+The in-session census of `social.gaze_policy` first grouped on
+`json_extract(json, '$.kind')` and got **NULL for every row** — the row's keys
+are `['event', 'from', 'policy']` and the policy name is the scalar at
+`$.policy`. Re-censused on the right path [re-measured 16:0xZ, 13,990 rows
+all-time]:
+
+    explore 6,679   orient 5,216   glance 1,230   follow 865
+    $.kind  -> NULL 13,990 of 13,990
+
+**The NULL bucket would have read as "no explore policy has ever been set"**,
+which is the exact opposite of the truth: Explore is the **largest** bucket and
+the normal policy. A census whose largest bucket is NULL has classified
+nothing — and the correct census is also the thing that establishes the
+premise 12e needs, that Explore is what the robot is normally handed, so the
+exposure 86's figure wants is an ordinary event and not a contrivance.
+
+### 12m. The span to propose, which is not run here
+
+A night span cannot answer it. **Instrument a daytime fall-asleep**:
+engagement, then quiet, in one sitting — sample `/health`
+`body.gaze_relay.policy.counts.explore_goals`, `policy.counts.changes` and
+`policy.rest` at **>= 1/10 s** from `depth ~ 0` until `resting` goes true, which
+at `tau = 3600` is the **~50 minutes** of 12f. It **must not straddle a
+restart** (12j(b)) and each interval it reports must satisfy (a)-(d) of 12h.
+It should also record the band in force, which per 12g means reading it from
+the arming side, because neither `/health` nor the ledger carries it.
