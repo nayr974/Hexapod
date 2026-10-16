@@ -82,6 +82,13 @@ Tier A for the replay arm. From this brief:
    inside [stop, serve line] by `session_id` (the inner life's `reachy-iv` named),
    with the query and a non-zero control. `runs.writer` is `brain.turn` on 14,025
    of 14,037 rows and does not identify the caller; `gate` does.
+   SPLIT (ruled 2026-10-16 04:5xZ on gx10-2's read: the cost line is not in
+   `four_gates.sh`, it lives in gx10-1's `window_receipt.sh`, because
+   [stop, serve line] is a window only the engine's box has and the query needs
+   `hexapod.db`, which gx10-2 must never have): gx10-2 builds the QUERY as a
+   tracked tool under `tools/` with a `--self-test` against a seeded fixture
+   (LIGHT; rides with 195, not gates193b's tree); gx10-1 wires it into
+   `window_receipt.sh`'s cost line and runs it on its next window.
 
 ## Constraints
 
