@@ -820,6 +820,18 @@ section, and both now live beside their reason in the code as well as here:
   `(kind, text)`. The confidence gate is the 600 s ripening (rule 157), so a
   deviation that reaches a candidate has already persisted.
 
+- **Stimulation: `value = restless_level x 16`** (`drives.VALUE_PER_RESTLESS`,
+  brief 202, 2026-10-16). The need is 0 to 1 and a `mull` costs 11.0, so the raw
+  level would have been refused on cost for ever behind a gate that looked as if
+  it was deciding (139.1 in a third source, found by gx10-2 before it shipped).
+  At 16 a fully starved need thinks on its own, a half-starved one (8.0) must
+  accumulate event pressure first, and the crossing at an idle untargeted want is
+  restless 0.6875, 167.8 minutes of quiet on the 75-to-210-minute ramp. At night
+  the same 16.0 meets quiet hours and rest depth in the dampers, which is where
+  "not while sleeping" lives: the need itself is never zeroed (201), and a starved
+  enough need with enough pressure still wins, which is the gradient (RYAN-
+  DECISIONS 83). A starting value, read against the first day's mull rate.
+
 **IF the arming shows rhythm never acting or always acting,** the thing to build
 is a per-kind strength from what `compare` already reads -- the distance of
 `presence_p` below `PRESENCE_UNEXPECTED_BELOW`, of `presence_p` above

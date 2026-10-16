@@ -65,6 +65,24 @@ plus the need's discharge, the turn gap is `W_CONVERSING`.
    it was; the reverse-apply arms show the counter refusing and the night
    zero. A grep asserts no `PASSES_PER_HOUR`, `IDEAS_PER_DAY`, `QUIET_FLOOR`
    or `QUIET_MIN_GAP_S` remains.
+5a. **The need's value scale** (gx10-2's finding, 2026-10-16 09:28Z): `restless_level` is
+   0 to 1 and the gate's `value` is in design section 7's units, so the raw
+   level could never clear a cost of 11.0 (139.1 in a new source).
+   `drives.VALUE_PER_RESTLESS = 16.0` is the starting value, in
+   `test_social_value_scales.py`'s table beside the others; the design document's
+   conversions list carries it. A fully starved need (16.0) thinks on its own, a
+   half-starved one accumulates pressure first; the crossing at an idle
+   untargeted want is restless 0.6875, 167.8 minutes on the ramp.
+5b. **One row per episode** (gx10-1's finding, 197's branch): the blocked row at
+   `inner_life.py:995` has no per-episode guard where the cap branch at `:1011`
+   has one, and `last_pass_at` advances only on rows with a `run_id`, so a held
+   trigger would write a row on every 60 s poll (about 384 a night once the need
+   is real). Either the branch leaves with its door, or the guard the cap branch
+   has goes on it; the test is sixty held ticks leaving one row.
+5c. **Published with 201 in one restart.** When 202 is on origin, gx10-2 messages
+   gx10-1 "202 on origin at <hash>"; gx10-1's restart carries 201 and 202
+   together and never 201 alone (the need made real with the quiet trigger still
+   in the tree would fire every night from 01:36).
 6. The knob `BRAIN_MIND_INNER_LIFE` stays the faculty's switch (allowlist);
    no new knob. Receipt in the classifier's mode; announce the run to gx10-1;
    report once at done. gx10-1's publish step line reads the first day's
