@@ -714,7 +714,7 @@ def _mark(row: Mapping[str, Any]) -> str:
 # to get right, and it is where I got it wrong first (below).
 
 #: THE EFFECT COUNTS LIVE INSIDE `$.effects`, NOT AT THE TOP LEVEL.
-#: `inner_life.py:1056-1058` collapses the whole `counts` dict into that one
+#: `inner_life.py:1099-1101` collapses the whole `counts` dict into that one
 #: key, so a reader asking for `$.NOTE` gets a CLEAN ZERO on a row that has
 #: one. I made exactly that mistake building this view, and the shape of the
 #: mistake is why the vocabulary below is IMPORTED from the writer's own module
@@ -723,7 +723,7 @@ def _mark(row: Mapping[str, Any]) -> str:
 #: silently the first time a kind is added.
 #:
 #: `drops` is NOT in it and must never be read as a count: it is a
-#: `dict[reason, n]` (`inner_life.py:849`, `counts["drops"] = drops`), so
+#: `dict[reason, n]` (`inner_life.py:862`, `counts["drops"] = drops`), so
 #: `sum(effects.values())` over the raw dict would raise or lie. It is carried
 #: beside the counts, as a breakdown.
 EFFECT_COUNT_EXTRAS = ("dropped", "idea_default_moment")
@@ -752,18 +752,46 @@ EFFECT_WORDS = {
 }
 
 #: The trigger kinds in words. Keyed on the writer's OWN constants, imported,
-#: so a renamed trigger is an ImportError here and not a label that quietly
+#: so a RENAMED trigger is an ImportError here and not a label that quietly
 #: falls back to its raw spelling.
+#:
+#: **WHAT THE IMPORT DOES NOT COVER IS AN ADDED ONE**, and this comment used to
+#: claim otherwise. A new `TRIGGER_*` constant in `inner_life.py` is not a name
+#: this dict dereferences, so nothing here fails: the spelling simply arrives at
+#: `_trigger_phrase` and takes the fallback in silence. The import protects the
+#: names this dict ALREADY SPELLS; it cannot protect the ones it does not, and
+#: 197 added one that way (below). The closed enumeration is in
+#: `test_every_trigger_constant_is_covered_or_deliberately_excluded_task_191`,
+#: which reads the constants off the writer rather than from a list anyone
+#: types here, and fails on a constant that is neither given a word nor
+#: deliberately excluded. **The rendered phrase cannot be that test's
+#: instrument and MEMBERSHIP is**: for `conversation_ended` the word and the
+#: fallback are the same string either way (measured 2026-10-16), so a missing
+#: entry for the busiest trigger of all would be invisible in the output.
 #:
 #: **`$.trigger` IS NOT A SAFE LABEL ON ITS OWN**, which is why
 #: `_is_pass` below is a positive predicate and not a trigger test. Measured
 #: on gx10-1's store, 2026-10-16: all 33 rows carrying
-#: `trigger='quiet_pressure'` are `_cap_cleared` bookkeeping, which writes a
-#: hardcoded `Trigger(TRIGGER_QUIET, "the cap cleared", "")`
-#: (`inner_life.py:986`) -- and 0 of the 76 passes carry it. A view that
-#: labelled by trigger alone would print "quiet stretch" for a cap clearing.
-#: It cannot happen here because a cap row is not a pass, and
-#: `test_a_capped_row_is_not_rendered_as_a_pass_task_191` is that guarantee.
+#: `trigger='quiet_pressure'` are `_cap_cleared` bookkeeping, which UNTIL 197
+#: (2026-10-16) filed its row as a hardcoded
+#: `Trigger(TRIGGER_QUIET, "the cap cleared", "")` -- and 0 of the 76 passes
+#: carry it. A view that labelled by trigger alone would print "quiet stretch"
+#: for a cap clearing. It cannot happen here because a cap row is not a pass,
+#: and `test_a_capped_row_is_not_rendered_as_a_pass_task_191` is that
+#: guarantee.
+#:
+#: 197 gave the cap clear its OWN name (`TRIGGER_CAP_CLEARED`,
+#: `inner_life.py:1028-1029`), and the cut date is 2026-10-16 -- so a series
+#: spanning it is SPLIT there: rows written before carry `quiet_pressure` and
+#: are still what this view will be asked to render, rows after carry
+#: `cap_cleared`. The refusal is structural, no `run_id`, so it holds for both
+#: spellings. `cap_cleared` is DELIBERATELY absent from the dict below: a word
+#: for it would be a label for a line that cannot be drawn, which is 197's own
+#: fault -- the cap wearing a trigger's name -- one layer up. That is the rule
+#: for this whole family: a spelling that is EPISODE BOOKKEEPING -- the record
+#: of something ending rather than something that can fire -- is excluded and
+#: not worded, and the exclusions live in that test as a set of SPELLINGS with
+#: a reason each, so one can be named before its constant lands here.
 def _trigger_words() -> dict[str, str]:
     """Built at import from `inner_life`'s own constants, never typed."""
     try:
