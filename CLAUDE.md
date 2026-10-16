@@ -386,6 +386,24 @@ other worker's box; a brief names the box it is for.
   seven boots the engine served Ryan's turns first-come behind the
   ambient work the brain marks lower priority, task 55 read 3). A
   recipe's argv is the recipe's; the robot's is the diff.
+  THE BASE FLIPS WHEN IMAGE AND CHECKPOINT CHANGE TOGETHER (2026-10-16, 194
+  stage 3, gx10-1; the brief that said 'the argv as the diff from the live
+  argv' was the planning session's): the vendor's own serve line for that
+  image-and-checkpoint pair is the BASE, and the live argv is what you diff
+  AGAINST it to find the robot's own policy divergences (`--host 127.0.0.1`,
+  the served model name, `--scheduling-policy priority`, the GMU derived
+  against the box's floor, MTP off for boot 1), never the other way round. Two
+  outages (75 s and ~14 min) each died on one inherited token that does not
+  carry (`kernel_config` backends left at `auto` so the PLE's b12x branch, and
+  with it `VLLM_PLE_TABLE_MEMORY`, was never consulted; `--mamba-ssm-cache-dtype
+  bfloat16` where the b12x path requires float32), and one read of the card's
+  line in the local snapshot found five more (`--load-format b12x` not lazy
+  safetensors, `--mamba-cache-mode align`, `--tool-call-parser qwen3_xml` not
+  `qwen3_coder` (registered is not correct-for-this-model), six absent flags,
+  dedicated `--linear-backend`/`--moe-backend` flags). Binary-searching inherited
+  tokens one outage at a time is the wrong instrument when the vendor's line is
+  on disk. And `--enable-log-requests` is a DIVERGENCE TO DROP, never inherited:
+  with it on, `docker logs` carries request bodies, his conversations.
 - The Claude Code harness kills a supervised background task when it
   judges the box low on memory, and on this box healthy page-cache
   growth is enough to trip it: on 2026-09-18 it killed a download at

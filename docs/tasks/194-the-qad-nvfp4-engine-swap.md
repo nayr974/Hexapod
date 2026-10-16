@@ -58,8 +58,11 @@ PID at a stated MemAvailable floor and pressure line, both printed), the 1 Hz
 memory record running from before the start (the host-memory transient of a
 load is read from the record, never computed from the weights; this is a 96
 GiB checkpoint plus MTP plus FP8 KV on a 121 GiB pool with the brain
-running). Argv as the DIFF from the live argv (checklist item 3), every
-dropped flag named, loopback binds for the API and vLLM's internal sockets,
+running). Argv built FROM THE CARD'S OWN SERVE LINE for this image and checkpoint, with
+the live argv diffed against it to state the robot's divergences (CORRECTED
+2026-10-16 after two attempts died on inherited tokens; the original wording,
+'as the diff from the live argv', was wrong for an engine whose image and
+checkpoint both change), every divergence named, loopback binds for the API and vLLM's internal sockets,
 `--gpu-memory-utilization` chosen from the record and not the card's 0.975
 (the card's box has no brain beside it). Checklist item 4: the start lines
 read (attention block, KV pool, concurrency, listeners), the restart policy
