@@ -104,6 +104,25 @@ conversation for example."
      `presence.arrival_key`; 'exactly one wake' would forbid a third
      non-speaking signal. Confirmed on gx10-1's re-run (76e7a494): both
      sequences `arrival:anon:<pid>` at 3.0 s, the dwell at 20 s, same pid.
+   - RULED 2026-10-16 21:30Z at gx10-2's second stop (7 reds on gx10-1's full suite, all
+     perception, all rules 5 'one wake per person'): (a) the arrival wake is
+     latched PER PERSON by the ledger's pid through `AnonLedger`, one per visit
+     whichever handle the person arrives under; the reset is rules 5's own
+     (perception.md:106, a gap > 3600 s clears it), never invented here. (b) The
+     latch is SEPARATE from the dwell speaker's `wake_fired`, merge-sticky as
+     persons.py:1175 keeps `wake_fired`; an arrival wake that consumed the
+     speaker's latch would mean no stranger is ever asked their name. 'One
+     wake per person' reads as one of each KIND per visit; the pin stays 'at
+     most one wake per visit speaks'. (c) The reappear branch stays as task 36
+     built it: NO wake of either kind inside the 600 s refractory; 'both
+     branches' above is WITHDRAWN (a census of rows read as a rule about
+     branches, the planning session's fault). Its cost, a return inside ten
+     minutes does not end sleep by the event, is a limit to read from the
+     store before anyone builds on it. (d) `_rekeyed` keeps the wake at the
+     mint and at identification, both through the per-pid latch. (e) Rules 5
+     gains a dated row naming the second latch in the same push as results
+     210. If a red survives (a) to (d), the test's docstring property wins and
+     the worker names which; no fourth guess.
    - Perception code is in the span, so the receipt is FULL and the replays run
      on gx10-1 before the push (the recordings are there); gx10-2 builds and asks
      gx10-1 for the replay arm.
