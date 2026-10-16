@@ -1171,3 +1171,318 @@ before.
    census. It is NOT 208's and this file claims no mechanism for it.
 5. **Not owed, and said so plainly**: no new ledger row (§13), no change to
    `submit.py`'s wire priority, and no `/health` key.
+
+---
+
+# Sections 18 onward: the publish (gx10-1)
+
+Box: gx10-1. Author: gx10-1, 2026-10-16. Brief step 4's step line (§17 item 1),
+plus two reads that belong in this file because 208's own subject bounds them.
+
+**PROVENANCE.** *(measured here)* = recomputed by me in this session from the
+two archived snapshots (`~/bench-archive/restart-20261016/health-before.json`,
+`health-after.json`), from a live read-only `/health`, or from the store
+read-only, with the read time beside the figure. *(source read)* = read by me
+in the live tree `/home/ryan/Repos/Hexapod` at 904a5257 in this hour, never
+written to. *(orchestrator, relayed)* = measured at the restart and **not
+re-measurable by me**: no `systemctl` on this box's rules, and the pre-restart
+process no longer exists. *(established)* = carried from sections 1-17 above
+and not re-laundered.
+
+## 18. The gated restart, and 208's step line
+
+### 18.1 The restart's own facts
+
+Live tree **099f3b1e → 904a5257**, fast-forward, tree clean before and after.
+Verified by me after the fact *(measured here)*: 099f3b1e **is** an ancestor of
+904a5257 (`git merge-base --is-ancestor`), the span is **49 commits over 50
+paths**, and the live tree now reads
+`904a52570a82c0d90798d702cd2f14bfec6e70fd` with `git status --porcelain` empty.
+
+**The incoming code, by path rather than by claim** *(measured here,
+`git diff --name-only 099f3b1e 904a5257`)*. Excluding `docs/`, `tests/`,
+`tools/` and `bench/`, the span touches **five** files:
+
+    brain/src/brain/gateway/gateway.py     <- 208
+    brain/src/brain/social/moment.py       <- 206
+    brain/src/brain/social/rows.py         <- 206
+    CLAUDE.md
+    Makefile
+
+**So the importable production code was exactly 206 + 208 — three modules — and
+`CLAUDE.md` and `Makefile` also moved.** The brief this section was written
+from named the three; the two others are not importable by the brain but they
+are in the span and a reader of the restart should see them named rather than
+discover them. **No perception path is in the span at all** (`grep -i percep`
+over the 50 names: zero hits), because 210 was not landed — which matters,
+since a perception path would have put this restart in a different receipt
+class.
+
+**The four `.pth` sha256 prefixes, recomputed here against the declared
+instrument, all matching** *(measured here)*:
+
+    body ecf7a632328ca39b   brain 74a52cf07e20ad19
+    mind 30109e33ee9b1501   perception 52d413a589a5e3b7
+
+The brain's own `brain_started` row for the new process reads
+**2026-10-16T21:29:34.474Z**, commit `904a52570a82`, pid 3329174,
+`tree_dirty=0`; the process it replaced started 20:27:39.317Z on
+`099f3b1e77a4`, pid 3255105, `tree_dirty=0` *(measured here)*. The brief's
+"brain started 21:29:33Z" is systemd's stamp; the ledger row is **1.2 s later**
+because the row is written at import, and the row is the one that names the
+commit (§2's instrument). `NRestarts=0`, both units active, and the five
+pre-restart import checks against the live tree are
+*(orchestrator, relayed)* — I cannot re-measure any of them. What I can
+re-measure, I did: **brain `/health` 200 and Tier A `/v1/models` 200 at
+2026-10-16T22:10:04Z** *(measured here, read-only)*.
+
+### 18.2 The step line: `/health.mind.hold`, before and after
+
+Recomputed from the two snapshots, not transcribed *(measured here)*:
+
+| key | BEFORE (pre-208 code, 099f3b1e, read 21:29:09.197Z) | AFTER (208 live, 904a5257, read 21:30:14.295Z) |
+| --- | --- | --- |
+| `self_exempt` | **1** | **0** |
+| `self_exempt_by` | **`{'gateway:turn': 1}`** | **`{}`** |
+| `held_count` | **13** | **0** |
+| `run_id` | `None` | `None` |
+
+The block carries **22 keys and the same 22 in both snapshots** *(measured
+here)*, which is `59005ed0`'s withdrawal holding: the surface 208 is read
+through exists and did not move under the restart.
+
+### 18.3 The BEFORE is the measurement worth the most, and here is its denominator
+
+**`self_exempt=1` with `self_exempt_by={'gateway:turn': 1}` is the only
+measurement of the 2026-10-13 fix doing its job that this project has.** It
+says f79bf1c5 exempted **exactly one** continuation, through the
+**burst-tagged** path, in the life of that process. That is the denominator
+208's widening has to beat, and the AFTER reading of **0** is **the per-process
+reset, not a regression** — these counters live in the process, which is the
+same discipline §10.2 of results 206 needed for `declined` and gx10-1's 201
+reading needed for `explore_goals`.
+
+**And "the life of that process" is 61.5 minutes, not three days.** The process
+started 20:27:39.317Z and was read 21:29:09.197Z: **3,689.88 s** *(measured
+here)*. In that window the box ran **19 distinct runs, of which 2 were social**
+(own `brain.social.submit` row with the run's id), both PENDING→STREAMING→FINAL,
+**0 tool calls between them, and 0 `AmbientHeld` rows** *(measured here)*. So
+the BEFORE reading is **1 exemption against 2 social runs in one hour**, and it
+is an exemption of a *burst* continuation — not of a post-tool one, because
+neither run called a tool. Stated that way the figure is a *denominator for
+208*, not a measurement of 208: the path 208 widened was never travelled in
+that process either.
+
+**`held_count=13` is not 13 exposures of this defect.** There were **0**
+`AmbientHeld` rows in that window *(measured here)*, and a refused *turn*
+continuation lands in `runs` as an ERROR carrying the string (§4.3, §7). So all
+13 were non-turn ambient consumers being held while the robot spoke — **the
+hold working as designed**. Counting `held_count` as this defect's exposures
+would be the label-not-the-arithmetic fault on a counter whose name invites it.
+
+## 19. 208's forward read is NOT YET EXPOSED, and that is an ABSENCE
+
+**Re-measured at write time, because the figures moved.** The brief this
+section was written from gives 1 social run since the restart; at
+**2026-10-16T22:07:22.926Z** *(measured here)* it is **2**:
+
+| run | first `runs` row | states | `tool_calls` rows | `tool_loop` iterations |
+| --- | --- | --- | --- | --- |
+| `r19232e7aa57b` | 2026-10-16T21:48:50.643Z | PENDING, STREAMING, FINAL | **0** | 0 |
+| `r63ea97dc816f` | 2026-10-16T22:04:09.636Z | PENDING, STREAMING, FINAL | **0** | 0 |
+
+Both `gates:not-voice`, both `admission_priority=20`, both social by their own
+submit row. **`AmbientHeld` rows since the restart: 0.** The newest
+`AmbientHeld` row in the store is still `r2218fbfb29ab` at
+2026-10-16T15:57:39.407Z — §6's third shape, from before the restart — and the
+all-time count is still **27** *(measured here, 22:07Z)*.
+
+Live `/health.mind.hold` at **22:10:04Z** *(measured here)*: `self_exempt=0`,
+`self_exempt_by={}`, `held_count=1`, `held=False`, **`holds=4`,
+`releases=4`** — so the robot has spoken four times under this process, taken
+and released four holds, refused one ambient request, and exempted nothing.
+
+**Therefore the live `self_exempt = 0` is an EXPOSURE reading, not a
+measurement. It is ABSENT, not zero.** 208's widening is only reachable by a
+social run that *calls a tool*, and the base rate of that is **2 of 161**
+prio-20 social runs — **1.2%** *(established, §5.3; the denominator has since
+grown to 175 social run ids, which is why the rate is cited from §5.3 and not
+re-derived here)*. Two social runs therefore predict about **0.025** exposures,
+and one predicts about **0.012**. **A zero is exactly what a working fix gives
+at this sample size, and it is also exactly what a fix that does nothing
+gives.** The reading cannot tell them apart and must not be written as though
+it can.
+
+**The shape this would otherwise be** is the 0-of-41-whose-precondition-never-
+recurred fault: a green count over a population whose entry condition did not
+occur in the window, published as evidence. The precondition here is "a social
+run that calls a tool", it occurred 2 times in 161 before the restart and
+**0 times in the 41 minutes after it**, and the denominator is what says so.
+
+### 19.1 What WOULD settle it, stated as a falsifiable reading
+
+**`self_exempt` moving on a continuation that carries NO `burst` tag.** That is
+the request the pre-208 code could never have exempted — it returned False at
+the `burst` line above the owner check (§10) — so an exemption of a
+non-`burst`-tagged request is 208 and nothing else. It is readable from two
+surfaces at once, and both are needed:
+
+1. `/health.mind.hold.self_exempt_by` moves past `{'gateway:turn': 1}` on a
+   process whose social run made a tool call; **and**
+2. that run's gateway rows show the exempted request's tag keys as
+   `consumer,run_id,session` with **no `burst`** — the one-row-to-one-row
+   contrast of §4.3, which the store can give for any run by
+   `tags.run_id`.
+
+**`self_exempt > 0` alone does not settle it**, because the burst-tagged path
+has been exempt since 2026-10-13 and the BEFORE snapshot is a reading of
+exactly that (§18.3). **And if `self_exempt` only ever moves on burst-tagged
+requests, 208's widening is inert — and that is a finding, not a null result**:
+it would mean the post-tool continuation is still refused somewhere above the
+exemption, and the next `AmbientHeld` row in `runs` would say so.
+
+## 20. §11.7's load-bearing term is CONTRADICTED, and §14's owed read has a row
+
+§14 owes "one spoken non-social run". Looking for it contradicted the sentence
+§11.7 rests on, so both are reported here together.
+
+**First, where `spoken_ms` lives.** It is a column of **`turns`**, not of
+`runs` *(measured here, `pragma table_info`)*: `runs` carries
+`id, ts, writer, run_id, session_id, state, admission_priority, gate, ttft_ms,
+total_ms, prompt_tokens, cached_tokens, completion_tokens, error` and no
+speech column at all. §11.7 and §14 are right about the quantity and silent
+about the table; a reader who queries `runs.spoken_ms` gets an error, and one
+who queries it through a JSON path would get a clean zero. Named so the next
+reader joins `turns`.
+
+**Second, the contradiction.** §11.7's predicate B — non-social, post-fix
+(`ts > 2026-10-13T05:33:58.876`), `gates:not-voice`, at least one `tool_calls`
+row **strictly after** that run's first `STREAMING` row — now has **32**
+members (it was 30 at 19:2xZ; the table grew again), and **1 of the 32 has a
+NON-NULL `spoken_ms`** *(measured here, 22:09:19Z)*:
+
+    r9e0ca213fb1e   STREAMING 2026-10-14T15:52:38.445Z   priority 30
+                    1 tool call after its first token, spoken_ms 3,600, FINAL
+
+That run is from **2026-10-14**, so it was already in the population when the
+30 was read: **"all 30 have `spoken_ms` NULL" was most likely already false
+when it was written**, and it is false now. Under the looser predicate (any
+`tool_calls` row, not only one after the first token) the population is **33**
+and **2** have non-NULL `spoken_ms`: `r9e0ca213fb1e` and **`rb0068649150e`**
+(9,050 ms, §21's arrival row).
+
+**Third, what that does to the safety argument — it replaces the term with a
+better one.** §11.7 said the widening cannot reach those runs *because none
+ever took a hold*. At least one of them **spoke, so by §14's own mechanism it
+did take a hold**, and it was not held. The term that actually protects them is
+measurable and it is not speech: **both spoken runs sent every gateway request
+at wire `priority=0`** *(measured here)*, and `_check_ambient_hold` returns
+before the hold is consulted at all for a request below `AMBIENT_PRIORITY`:
+
+    gateway.py:761  (in `_check_ambient_hold`, defined at :708; read 2026-10-16T22:1xZ)
+        if hold is None or int(req.priority) < AMBIENT_PRIORITY:
+            return
+    gateway.py:74   AMBIENT_PRIORITY = 1
+
+*(source read)*. `rd9d19c72d90b`'s two logged requests are `priority=1`; both
+spoken non-social runs' are `priority=0` *(measured here)*. **So the widening
+is safe for the non-social population because those requests never reach the
+exemption, not because those runs never hold** — a stronger statement, since it
+rests on a measured column and a guard I read rather than on §14's untested
+TTS-observer assumption.
+
+**§14's assumption is still untested and is now also unnecessary for §11.7.**
+What it still carries is the *other* direction — that a run which never speaks
+takes no hold — and no store row can say so (§5.4: no ledger event names a
+hold). What is discharged is §17 item 2's practical form: **a spoken non-social
+run that called a tool after its own first token exists, reached FINAL, and was
+never held** (`r9e0ca213fb1e`). Its own `self_exempt` is unreadable — its
+process is long gone and these counters are per-process — so the behavioural
+half is read and the counter half is not.
+
+## 21. The `runs` silence of 8.27 hours, bounded at both ends by this file's subject
+
+It belongs in 208 because 208's own defect closes one end of it.
+
+| | |
+| --- | --- |
+| the pivot | the self-held `AmbientHeld` ERROR, **2026-10-16T07:39:07.707Z**, run `rd9d19c72d90b` (§3) |
+| first `runs` row strictly after it | **2026-10-16T15:55:12.462Z**, run `rb0068649150e`, PENDING |
+| **silence span** | **29,764.755 s = 8.2680 h** |
+| the discriminator | in that same span the **ledger wrote 5,703 rows** and **`runs` wrote 0** |
+
+All *(measured here, 22:07:51Z)*.
+
+**A FIGURE OF THE BRIEF THIS SECTION WAS WRITTEN FROM DOES NOT RECOMPUTE.** It
+gives **5,684** ledger rows in the span; the bound `ts > pivot and ts < first`
+gives **5,703**, and no variant of the bound reproduces 5,684 — `>=`/`<=` on
+either end give 5,704 or 5,705, and dropping the trailing `Z` from either bound
+gives 5,703 or 5,704 *(measured here, all seven variants run)*. The discrepancy
+is 19 rows and I cannot account for it; **5,703 is the figure this file
+carries**, and the discriminator's substance — thousands against zero — is
+unaffected by which of the two is right.
+
+**It is not a dead writer, and the writer census says so.** `runs` is written
+by `brain.turn` (14,271 rows all-time) and by `bench19.speak_trace` (12 rows,
+a bench harness) *(measured here)* — so "only `brain.turn`" is true of
+production and the table does hold twelve bench rows, which a census of the
+column shows and a claim about the code would not. In the silent span **neither
+writer wrote anything**, while ambient consumers wrote 5,703 ledger rows:
+`perception.sev` 1,215, `perception.objects` 1,140, `brain.body` 933,
+`perception.tick` 495, `perception.gist` 495, `brain.scheduler` 390,
+`model_gateway` 336, `mind.inner_life` 76 and others *(measured here)*. **No
+turn was taken; everything else ran.** `runs` is a turn-driven writer, so an
+empty `runs` over a span with a live ledger is a robot nobody spoke to, which
+is the reading, not a broken instrument.
+
+**Bounded at both ends by real events**, which is what makes it a span rather
+than a gap: the self-held hold that killed the last turn, and the 15:55:12
+arrival that started the next. **That arrival is `rb0068649150e`** — non-social
+(0 submit rows), one tool call, `spoken_ms` 9,050, PENDING→STREAMING→FINAL,
+wire `priority=0` *(measured here)* — i.e. one of the two spoken non-social
+runs of §20, which ties the two reads together. It is a candidate row for §14's
+owed read, though the better one is `r9e0ca213fb1e`, whose tool call is
+strictly **after** its first token (`rb0068649150e`'s precedes it, which is why
+it is not in predicate B).
+
+### 21.1 The false zero that produced this span first, in the first person
+
+My first query wrote the exclusive bound as
+
+    ts > '2026-10-16T07:39:07.707'          -- no trailing Z
+
+Stored stamps carry the `Z`, so `'…707Z' > '…707'` is **true** *(verified here:
+the bad bound returns 207 rows whose `min(ts)` is the pivot's own stamp)*. **The
+pivot row matched itself, the "first row after" came back as the pivot, and the
+span was 0.00 h — a false zero**, published-shaped and wrong by eight hours.
+
+**The convention inverts.** Dropping the `Z` is *correct* for a whole-second
+**window** bound (`ts >= '2026-10-16T07:00'`), where it includes the sub-second
+stamps you want. It is **wrong for an exclusive bound on a specific row's
+stamp**, where it fails toward a **FALSE row** — the subject itself, returned as
+its own successor — rather than toward a missing one. A bound that fails by
+returning the wrong row is worse than one that returns nothing, because nothing
+is visible and a wrong row is an answer.
+
+**A sub-agent of this session had reported that exact inversion an hour
+earlier**, and the orchestrator relayed the warning to the planning session
+before committing this. It still happened. **What caught it was the shape of
+the answer** — a silence of 0.00 h between two events known to be hours apart —
+**and not a review of the query**. The rule that would have caught it is the
+one this file keeps paying for from a new direction (§11.7a, §15): the
+implausibly clean reading is the one to scrutinise, and the query says nothing
+about itself either way.
+
+### 21.2 What this publish leaves owed
+
+- **The 3.6 audit row has NOT moved to LIVE.** §17 item 1 puts that at this
+  restart; this section may write only this file and results 206, so
+  `personality.md` still reads IN THE TREE, NOT YET LIVE. The stamp to use is
+  the `brain_started` row, **2026-10-16T21:29:34.474Z**, commit
+  `904a52570a82`. Handed to the orchestrator to route.
+- **The first clean three-request remark is still owed**, and §19 says why: the
+  precondition has not recurred since the restart. §19.1 is the reading that
+  closes it.
+- **§11.7's figure needs amending** in the light of §20: the load-bearing term
+  is wire priority, which is measured, and not `spoken_ms` NULL, which is false
+  for 1 of 32.

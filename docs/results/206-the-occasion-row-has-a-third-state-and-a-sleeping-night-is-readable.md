@@ -311,3 +311,168 @@ receipt survived the rebase with no re-run.
   from IN THE TREE to LIVE with the restart's stamp.
 - **The first live night:** §5's query plus `/health`'s `declined_open`, with
   the per-process caveat stated rather than a bare 0 reported.
+
+---
+
+# Section 10: the publish (gx10-1)
+
+Box: gx10-1. Author: gx10-1, 2026-10-16. §9's first item, discharged.
+
+**PROVENANCE.** *(measured here)* = recomputed by me in this session from the
+two archived `/health` snapshots
+(`~/bench-archive/restart-20261016/health-before.json`, `health-after.json`),
+from a live read-only `/health`, or from the store
+(`sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)`),
+with the figure's read time beside it. *(orchestrator, relayed)* = measured by
+the orchestrator at the restart and **not re-measurable by me** (no
+`systemctl`, and the pre-restart process is gone). *(gx10-2)* = theirs, from
+sections 1-9 above, carried not re-laundered.
+
+## 10. The publish: the restart carried it, and the KEY SET is what it verifies
+
+The gated restart carrying 206 and 208 landed the live tree at **904a5257**
+from **099f3b1e**, fast-forward, tree clean before and after. The brain's own
+two `brain_started` rows bracket it *(measured here, read 22:07Z)*:
+
+| `brain_started` ts | commit | `pid` | `tree_dirty` |
+| --- | --- | --- | --- |
+| 2026-10-16T20:27:39.317Z | `099f3b1e77a4` | 3255105 | 0 |
+| **2026-10-16T21:29:34.474Z** | **`904a52570a82`** | 3329174 | 0 |
+
+The `before` snapshot was written **21:29:09.197Z** and the `after` snapshot
+**21:30:14.295Z** *(measured here, file mtimes)*, so the `before` read is
+**25 s before** the new process's own row and is unambiguously the 099f3b1e
+process's. `/health` carries no `pid`, so that bracket is how the two readings
+are attributed to two processes — not by assumption.
+
+### 10.1 The three keys arrived, and that is the whole claim the restart supports
+
+Recomputed from the two snapshots *(measured here)*:
+
+| key | before (099f3b1e) | after (904a5257) |
+| --- | --- | --- |
+| `social.declined` | **ABSENT** | `{'asleep': 0, 'speaking': 0}` |
+| `social.declined_episodes` | **ABSENT** | `0` |
+| `social.declined_open` | **ABSENT** | `None` |
+
+**Keys ADDED to `/health.social` by the restart: exactly those three. Keys
+REMOVED: none.** The block went from 28 keys to 31. **Top-level keys added:
+none; removed: none** — which is the measured half of §7's reading that
+`HEALTH_WRITES` is an equality over top-level keys only: three keys nested
+inside `social` moved no top-level declaration, and the snapshots show it
+rather than the source implying it.
+
+**206 is verified by its key set and NOT by its counters, and the distinction
+is this section's point.** A decline needs an occasion, and at 21:30:14Z the
+box had 40 s of process life. The counters cannot move in an empty house, so
+`declined: {asleep: 0, speaking: 0}` at the `after` read is **the just-started
+state, not a night that declined nothing** — and `declined_open: None` is that
+state too, not a zero. "The keys arrived" is a claim the restart can support;
+"the counters work" is not, and reporting the second from the first is how a
+publish gets written up as a verification.
+
+For scale, the window that was empty: in the *previous* process's 61.5 minutes
+(20:27:39.317Z to its 21:29:09.197Z read) the box ran **19 distinct runs, of
+which 2 were social**, both FINAL *(measured here)*. That is the traffic level
+the all-zero `after` reading was taken at.
+
+### 10.2 gx10-2's per-process caution, carried — and then the third state read live
+
+§4's caution is theirs and it stands *(gx10-2)*: these counters are
+**per-process**, so after a restart `declined` reads 0 with the robot possibly
+still asleep, and the discriminator between "a quiet night" and "this process
+has only just started watching" is **`declined_open` together with the
+ledger's last `declined` row**. At the `after` read the answer was the second:
+`declined_open` **None**, which is the just-started state.
+
+**41 minutes later it is neither.** Live `/health`, read-only, at
+**2026-10-16T22:10:04Z** *(measured here)*:
+
+    declined           {'asleep': 0, 'speaking': 3}
+    declined_episodes  2
+    declined_open      None
+
+and the ledger, same read *(measured here)*: **2 `declined` rows written by
+this process**, 21:48:54.005Z and 22:04:13.106Z, both `why='speaking'`, beside
+**17 `occasion` rows** from 21:29:36.325Z on. So the step line reads the
+**third** state, which §4's pair names correctly and neither of its two
+examples is: *this process has been watching, it declined three times across
+two episodes, and no run is open.* An open run would have said "watching now";
+a `declined` row older than the process start would have said "watching began
+again"; two rows *inside* this process with no open run says both halves at
+once.
+
+**The counters agree with the rows in production, not only in the arms.**
+§5's query over today *(measured here, 22:10:40Z)*:
+
+    hour           declined_rows  occasion_rows  asleep_reported  speaking_reported
+    2026-10-16T21  1              12             0                1
+    2026-10-16T22  1              5              0                2
+
+`speaking_reported` totals **3**, which is exactly `/health`'s
+`declined: {speaking: 3}`, and `declined_episodes: 2` is the two rows. That is
+`DESCRIBE_PUBLISHES_THE_COUNTERS_AND_THEY_AGREE_WITH_THE_ROWS` holding on the
+robot rather than in a fixture — and it is the counters' first live reading,
+which §9 asked for and §10.1 could not give.
+
+**Two properties of that query a reader needs, both measured, neither asserted
+in §5.** First, **it does not backfill and the store proves it**: **19 of
+2,037** all-time `social.initiate` rows carry a `kind` key, and all 19 are
+after 21:29:34.474Z *(measured here)*. §6 says the record begins at the
+restart; this is that sentence as a closed count with its denominator. Second,
+**the pre-206 hours return NULL, not 0**: `SUM(json_extract(json,'$.kind') =
+'declined')` over rows with no `kind` key sums NULLs, so every hour of this
+morning reads `None` in both row columns rather than `0`. ABSENT reads as
+ABSENT in this query **by construction**, which is the better accident — but a
+reader who wraps those columns in `COALESCE(...,0)` would convert thirteen
+hours of "not recorded" into thirteen hours of "nothing declined".
+
+**AND THAT READER IS THIS FILE.** §5's own query, as published at `:164-165`,
+wraps exactly those two columns:
+
+    COALESCE(SUM(json_extract(json, '$.declined_since_last.asleep')),   0) AS asleep_reported,
+    COALESCE(SUM(json_extract(json, '$.declined_since_last.speaking')), 0) AS speaking_reported
+
+Those two `COALESCE`es are correct for the question §5 asks — a *post-restart*
+hour with occasions but no declines really did decline nothing, and a bare NULL
+there would be a hole in a true zero. They are wrong for any hour **before**
+21:29:34.474Z, where the same expression turns "this process was not yet
+keeping the count" into "the count was nought". The query cannot tell the two
+apart because the `COALESCE` is applied after the sum, by which point the
+distinction has already been destroyed.
+
+So the warning is not about a careless future reader; it is about the
+instrument as it stands, and the fix is a bound rather than a wrapper: **run
+that query only over hours at or after the stamp, or group by whether the
+`kind` key is present and report the two groups separately.** This is the
+oldest fault in this project's record — a zero standing in for an absence —
+reaching a brand-new column within an hour of its first publish, inside the
+query written to verify it. Named here rather than in a rules file because the
+line number is what makes it actionable.
+
+### 10.3 The reader's half of §7's finding, which is gx10-2's
+
+Recorded here because §7 is the half that cost nine minutes and this is the
+half that generalises. **gx10-2's two readings were both right and neither
+covered the pin that went red** *(gx10-2)*: `INITIATE_KEYS` has two equality
+pins, and `HEALTH_WRITES` **is** an equality over top-level keys only — §10.1
+measures that second reading true from the snapshots, and it is *because* it is
+true that the social block's own key set has to be pinned somewhere else. It
+is, in a **third** file (`tests/test_health_social_block.py`), and that is the
+one that failed. A contract asserted in three places is not found by a grep
+that goes to two of them; **the count of places the contract lives is the
+thing to establish first**, and neither reading established it.
+
+### 10.4 What this publish does NOT do
+
+- **The 4.1 audit row has NOT moved to LIVE.** 206's §9 and the file's own
+  header put that move at this restart, and it is **owed**: the stamp to use is
+  the `brain_started` row, **2026-10-16T21:29:34.474Z**, commit `904a52570a82`.
+  This section may write only the two results files, so `personality.md` still
+  reads IN THE TREE, NOT YET LIVE and that is now stale rather than wrong.
+  Handed to the orchestrator to route.
+- **No sleeping night has been read.** Every decline measured here is
+  `speaking`; `asleep` is **0 across both the counters and the rows**, so the
+  reason this task was written for — a sleeping robot's whole night — is
+  **UNEXPOSED, not confirmed zero**. The first asleep decline is still owed,
+  and §5's query is what reads it.
