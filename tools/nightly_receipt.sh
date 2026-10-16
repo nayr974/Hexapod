@@ -145,10 +145,47 @@ for g in lint test test-overlay test-orders; do
   grep '^FAILED ' "$OUT/$g.log" 2>/dev/null | sed "s/^/  $g /" | tee -a "$VERDICT" >/dev/null
   grep '^FAILED ' "$OUT/$g.log" 2>/dev/null | sed "s/^/  $g /"
 done
+#: **THE CLOCK GATE'S LABEL IS NOT ITS CAUSE, AND THIS RUN CAN SETTLE IT.**
+#: `test-clock` compares each shifted run's failures against the ARTEFACTS list
+#: and calls everything else "a CALENDAR FINDING: a literal the clock has walked
+#: past". It only ever sees shifted runs, so a test that is simply red at +0 is
+#: reported as a calendar finding at every offset -- CLAUDE.md records that
+#: exact mislabel, with the instruction to check the attribution against the
+#: unshifted run on the same tree.
+#:
+#: This runner HAS the unshifted run: the `test` gate, same tree, minutes
+#: earlier. So it does the cross-check itself instead of leaving a morning
+#: reader to do it, which is the difference between a RED message that names a
+#: cause and one that names a suspicion. Driven on its first night, where all
+#: 10 "calendar findings" were already red at +0 and none was the clock's.
 if [ -s "$OUT/test-clock.log" ]; then
-  say "test-clock verdict lines (its expected state is 5 artefacts, not 0):"
-  grep -E 'OK: the|artefact|no literal' "$OUT/test-clock.log" | sed 's/^/  /' | tee -a "$VERDICT" >/dev/null
-  grep -E 'OK: the|artefact|no literal' "$OUT/test-clock.log" | sed 's/^/  /'
+  say "test-clock: its expected state is 5 declared artefacts, not 0, so its own"
+  say "  verdict line is the instrument and a bare anchored count reads 5 as reds."
+  grep -E 'CALENDAR FINDING|OK: the|no literal in tests' "$OUT/test-clock.log" \
+    | sort -u | sed 's/^/  /' | tee -a "$VERDICT" >/dev/null
+  grep -E 'CALENDAR FINDING|OK: the|no literal in tests' "$OUT/test-clock.log" \
+    | sort -u | sed 's/^/  /'
+
+  #: THE ATTRIBUTION CHECK. Any name the clock gate flagged that ALSO failed at
+  #: +0 is not a calendar finding, and saying so is the whole value.
+  grep -oE '^  tests/[^ ]+::[A-Za-z0-9_]+' "$OUT/test-clock.log" | sed 's/^  //' \
+    | sort -u > "$OUT/.clock-names" || true
+  grep -oE '^FAILED tests/[^ ]+::[A-Za-z0-9_]+' "$OUT/test.log" 2>/dev/null \
+    | sed 's/^FAILED //' | sort -u > "$OUT/.plain-names" || true
+  BOTH=$(comm -12 "$OUT/.clock-names" "$OUT/.plain-names" | wc -l)
+  CLOCKN=$(wc -l < "$OUT/.clock-names")
+  if [ "$CLOCKN" -gt 0 ]; then
+    say "  attribution: $BOTH of $CLOCKN name(s) the clock gate flagged were ALREADY"
+    say "  RED at +0 in this run's own test gate, so they are NOT the calendar's."
+    if [ "$BOTH" = "$CLOCKN" ]; then
+      say "  EVERY flagged name is red unshifted: test-clock is red for the test"
+      say "  gate's reason and carries no separate calendar finding tonight."
+    else
+      comm -13 "$OUT/.plain-names" "$OUT/.clock-names" | sed 's/^/  CALENDAR-ONLY /' \
+        | tee -a "$VERDICT" >/dev/null
+      comm -13 "$OUT/.plain-names" "$OUT/.clock-names" | sed 's/^/  CALENDAR-ONLY /'
+    fi
+  fi
 fi
 
 if [ "$rcs" -eq 0 ]; then
