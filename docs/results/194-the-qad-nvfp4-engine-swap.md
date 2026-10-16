@@ -992,7 +992,20 @@ boot's own lines are relayed. Said plainly, with what was done instead:
    596,603 / 262,144 = 2.2758 -> the reported 2.28x maximum concurrency, and
    2960 appearing twice from two different components (`interface.py:1051`
    and `kv_cache_utils.py:753`).
-5. **The 194c boot log was not saved and should be.** Attempts 1 and 2 both
+5. **The 194c boot log is SAVED** (done 2026-10-16T12:3xZ, after this
+   section was written, which is why the sentences below are in the past
+   tense of a thing that had not happened yet): `~/bench-archive/194/stage3/
+   194c-boot.log`, 245 lines, 46,121 B, sha256
+   `b98ed30f769179859a26243d...`, carrying the stand-in's own serve line
+   and `interface.py:1051`'s 2960 line as primary evidence rather than as
+   quotation. 0 `request_logger` lines in it, so it carries no request
+   bodies (`--enable-log-requests` was asserted absent on the created
+   container). The path and sha are HERE because the 5 MB rule puts them
+   in the results file and not only in a commit message -- they were in
+   the commit message alone until this edit. The original owed item,
+   verbatim and still the reason it mattered:
+
+   **The 194c boot log was not saved and should be.** Attempts 1 and 2 both
    left one (`~/bench-archive/194/standin-boot.log`,
    `standin-boot-b.log`); the successful attempt left only
    `~/bench-archive/194c-window.txt`, three lines -- **and its
