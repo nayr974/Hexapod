@@ -158,23 +158,37 @@ POLL_S = 60
 #: stays, because it is the reader that damper uses -- the door is gone, the
 #: reading is not.
 
-#: THE BACKSTOPS, NOT THE CADENCE (brief 181 step 4). Six passes an hour is
-#: one per ten minutes at the very worst, which is the rate a busy evening of
-#: arrivals and activity changes could otherwise reach; the triggers are
-#: expected to spend two or three. Eight agenda items a day because the agenda
-#: caps at 24 (`agenda.CAP`) and one faculty filling a third of it in a day is
-#: already more than the moment can raise.
-PASSES_PER_HOUR = 6
-PASS_WINDOW_S = 3600.0
-IDEAS_PER_DAY = 8
-IDEA_WINDOW_S = 86400.0
-
-#: The quiet trigger's two terms. The stimulation lane's level above a floor,
-#: and no pass for half an hour -- so a quiet house produces a pass at most
-#: twice an hour and only while the robot is actually restless.
-QUIET_FLOOR = 0.6
-QUIET_MIN_GAP_S = 1800.0
-
+#: **THE FOUR DOORS THAT LEFT (task 202 step 2), each with the term that
+#: replaced it.** RYAN-DECISIONS 83: "There should be no hard gate on inner
+#: life. ... No hard counters or timers, only triggers and pressure up or down
+#: on needs." All four were refusals this faculty took on its own, and the one
+#: gate that prices every other want now prices this one:
+#:
+#:   `QUIET_FLOOR` 0.6       -> THE VALUE. The want IS the stimulation need's
+#:                              level, converted by `drives.VALUE_PER_RESTLESS`
+#:                              into the gate's units. A floor on the level is
+#:                              a step function where the gate wants a slope.
+#:   `QUIET_MIN_GAP_S` 1800  -> THE DISCHARGE plus `acted_this_episode`. A
+#:                              completed pass moves `last_engaged_at`, so the
+#:                              ramp restarts and the want is small again; and
+#:                              the gate refuses a second act for the same
+#:                              `(subject, rung, episode)`. NOT `W_RECENCY`,
+#:                              which the brief named: that weight is in
+#:                              `mind.gate.dampers`, whose one caller is
+#:                              `mind/route.py:254`, and the social gate does
+#:                              not apply it (measured 2026-10-16).
+#:   `PASSES_PER_HOUR` 6     -> THE COST (11.0) plus the discharge. A pass is
+#:                              expensive and meeting the need makes the next
+#:                              one cheaper to refuse; a counter said "six" for
+#:                              a reason nobody could state.
+#:   `IDEAS_PER_DAY` 8       -> THE COST plus the agenda's own shelf life
+#:                              (`IDEA_SHELF_LIFE_S`, six hours). An idea for
+#:                              conversation that nobody raised by this evening
+#:                              expires; counting them was a second expiry with
+#:                              a different clock.
+#:
+#: `MIN_SINCE_HIS_TURN_S` is the fifth and left in the same task, as
+#: `moment.W_HIS_TURN`; its note is beside `since_his_turn_s` below.
 #: At most K tool calls in one pass. Four is two searches and two reads, or a
 #: look and a memory search and a fetch: enough to ground an answer, short of
 #: a research session on an engine that serves his voice. It is the engine's
@@ -287,8 +301,11 @@ class Readings:
     scene_ts: str = ""
     newest_object_id: int | None = None
     briefing_at: str = ""
+    #: The stimulation need's level. No longer a TRIGGER term (202 removed
+    #: `QUIET_FLOOR`): it is read here only for the quiet pass's `why`, and
+    #: the number that decides anything is the candidate's value in
+    #: `MomentTask._mull_candidates`.
     restless: float = 0.0
-    last_pass_at: float | None = None
     #: Seconds since HIS last turn, or None when he has never spoken on this
     #: store. **FILLED, and that is not a formality**: a field a reading
     #: never writes is a guard that can never fire, which is the shape of
@@ -400,10 +417,13 @@ def choose_trigger(r: Readings, cursor: dict[str, Any], *, now: float) -> Trigge
             "the briefing filled",
             "The briefing has new items. Read them for anything worth thinking about.",
         )
-    if r.restless >= QUIET_FLOOR:
-        last = r.last_pass_at
-        if last is None or (now - last) >= QUIET_MIN_GAP_S:
-            return quiet_trigger(r.restless)
+    #: **NO QUIET BRANCH ANY MORE** (202 step 2). It tested `restless >=
+    #: QUIET_FLOOR` and `now - last_pass_at >= QUIET_MIN_GAP_S`, and both are
+    #: gone: the level IS the want's value and the gap IS the discharge. What
+    #: is left here answers only "is there an EVENT to think about", and
+    #: `InnerLife.mull` falls back to `quiet_trigger` when there is not --
+    #: because by the time it runs the gate has already decided the pass is
+    #: worth taking, and the only thing left to choose is what it is about.
     return None
 
 
@@ -442,7 +462,6 @@ def take_readings(store: Any, now: float, *, scene_key: str = "social.scene") ->
         newest_object_id=_newest_object_id(store),
         briefing_at=str(summary.get("fetched_at") or summary.get("at") or ""),
         restless=_float(levels.get("restless")) or 0.0,
-        last_pass_at=last_pass_at(store, now=now),
         since_his_turn_s=since_his_turn_s(store, now=now),
     )
 
@@ -629,101 +648,18 @@ def _rows_since(store: Any, cutoff: float, *, limit: int = 500,
     return out
 
 
-def passes_this_hour(store: Any, *, now: float) -> int:
-    """How many passes this faculty has made in the window, BY QUERY.
-
-    **A PASS IS A ROW WITH A `run_id`, AND THE FIRST VERSION COUNTED ITS OWN
-    REFUSALS.** Live on 2026-10-15: six passes ran 06:01-06:06Z, the cap hit,
-    and every refused tick wrote a `capped` row that this function then
-    counted as a pass -- `used` climbed 6, 7, 8 ... 55, one a minute, and the
-    faculty was inert for 54 minutes. **An instrument that counts itself.**
-
-    `l4.used_this_hour`'s docstring says exactly this and I quoted its
-    fail-closed half into the lines below while dropping its other half:
-    "**Admitted only**: a refusal is not a model call, so a capped hour would
-    otherwise cap itself harder the more often it was asked -- the row exists
-    to record the refusal, and counting it would make the record change the
-    behaviour it records." The predicate is the whole fix.
-
-    `run_id` and not `not capped`, because it is the POSITIVE property: a row
-    with a run_id reached the model, which is what the budget is about. A
-    negative predicate would admit every future row shape that is not a cap
-    (an `admission` refusal, a block) by default, and default-admit is how
-    this went wrong once already.
-
-    **FAILS CLOSED**: an unreadable ledger returns the cap, which refuses this
-    pass and costs one thought. Returning 0 would uncap the faculty for as
-    long as the ledger stayed unreadable, which is the direction a budget must
-    never fail in (`l4.used_this_hour`, verbatim reasoning).
-    """
-    try:
-        return len(_rows_since(store, now - PASS_WINDOW_S,
-                               needs_run_id=True,
-                               where=lambda row: bool(row.get("run_id"))))
-    except Exception:  # noqa: BLE001
-        log.warning("inner_life: the pass cap could not be read", exc_info=True)
-        return PASSES_PER_HOUR
+#: **`passes_this_hour`, `ideas_today` AND `last_pass_at` LEFT WITH THE DOORS
+#: THEY SERVED** (202 step 2). Each existed to feed one counter, and all three
+#: were the instrument-that-counts-itself shape in waiting: `passes_this_hour`
+#: counted the faculty's OWN capped rows until 186 fixed it, and `last_pass_at`
+#: advanced only on rows carrying a `run_id`, which is what made 197's blocked
+#: row write once a minute. A budget that counts its own bookkeeping is a
+#: budget nobody can read; the gate's cost and the need's discharge do the
+#: work now and leave `social.initiate` rows a census can join.
 
 
-def ideas_today(store: Any, *, now: float) -> int:
-    """Agenda items this faculty has raised in 24 h, BY QUERY. Fails closed."""
-    try:
-        return sum(
-            int((row.get("effects") or {}).get("IDEA") or 0)
-            for row in _rows_since(store, now - IDEA_WINDOW_S)
-        )
-    except Exception:  # noqa: BLE001
-        log.warning("inner_life: the idea cap could not be read", exc_info=True)
-        return IDEAS_PER_DAY
-
-
-def last_pass_at(store: Any, *, now: float) -> float | None:
-    """When this faculty last RAN, from its own rows. None if never.
-
-    **A PASS IS A ROW WITH A `run_id`, THE SAME PREDICATE ITS SIBLING GOT IN
-    186** (fixed by 192 step 0; found and named here by 189, which routed it
-    rather than widening its own scope). Before this it passed no predicate,
-    so post-186 it answered with the newest row OF ANY KIND -- including the
-    `capped` row every refused tick writes. A refused tick is not a run, so
-    during and just after a cap episode it reported a "last pass" that never
-    happened and `QUIET_MIN_GAP_S` was measured from the refusal, which
-    SUPPRESSES the quiet trigger exactly while the faculty is idle.
-
-    **IT IS NOT THE ONE KEYWORD THE BRIEF ASKED FOR, AND THE EXTRA PART IS
-    THE POINT.** `needs_run_id=True` alone, left beside the old `limit=1`,
-    swaps a mild fault for a worse one. The SQL predicate is deliberately
-    CONSERVATIVE (`IS NOT NULL`) and the Python `bool()` is EXACT, so they
-    disagree on a `run_id` of `""` or `0`; with `limit=1` the one row SQL
-    returns is then discarded by Python and this answers None -- and None
-    does not mean "no recent pass", it means "never", which sends
-    `_quiet_trigger` straight past its gap check. A single degenerate row
-    would un-gate the trigger entirely.
-
-    So the limit goes back to the default and the first SURVIVOR is taken.
-    The Python filter stays because it is the authority, as it is in
-    `passes_this_hour`; the SQL filter stays because it keeps the window's
-    500 from being eaten by `capped` rows, which is 189 step 2's whole
-    finding. No row this writer produces today has a falsy-but-present
-    `run_id` -- `_row` omits the key on a refusal (`:1003` is the only site
-    that sets it) -- so this is a guard against the writer changing, not a
-    bug being fixed. That is deliberate: the cost is reading rows that are
-    discarded, and the alternative is a trigger that fails open the first
-    time somebody writes `run_id=""`.
-    """
-    try:
-        rows = _rows_since(store, now - IDEA_WINDOW_S,
-                           needs_run_id=True,
-                           where=lambda row: bool(row.get("run_id")))
-    except Exception:  # noqa: BLE001
-        return None
-    return _float(rows[0].get("at")) if rows else None
-
-
-# -------------------------------------------------------------- the effects
-
-
-def apply_effects(store: Any, effects: list[dict[str, Any]], *, now: float,
-                  ideas_left: int) -> dict[str, int]:
+def apply_effects(store: Any, effects: list[dict[str, Any]], *,
+                  now: float) -> dict[str, int]:
     """Every parsed line, applied by the MIND. Never by the model.
 
     The counts are the row's payload and the only record of what a pass did;
@@ -839,10 +775,12 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *, now: float,
             #: vocabulary line works would be inflated by a cap that has
             #: nothing to do with it. Validity (a subject) comes first,
             #: capacity (the budget) second, routing (the moment) last.
-            if counts["IDEA"] >= ideas_left:
-                log.info("inner_life: the day's idea budget is spent")
-                drop("idea_budget_spent")
-                continue
+            #: **NO `ideas_left` BUDGET** (202 step 2). `IDEAS_PER_DAY = 8`
+            #: counted ideas across a day and refused the ninth; the agenda's
+            #: own `IDEA_SHELF_LIFE_S` (six hours) already expires an idea
+            #: nobody raised, so the budget was a second expiry on a different
+            #: clock, and the cost of the pass that produces ideas is priced
+            #: by the gate. The drop reason `idea_budget_spent` leaves with it.
             moment = str(effect.get("best_moment") or "")
             if moment not in MOMENTS:
                 #: THE DEFAULT IS `MOMENT_ANY`, WHICH IS THE AGENDA'S OWN
@@ -945,192 +883,50 @@ class InnerLife:
         self.mind = mind
         self.store = mind.store
         self.now = mind.now
-        #: The refusal episode: when it started and how many ticks it has
-        #: refused. Process-lifetime, like `Counters`, and said so in
-        #: `_cap_cleared`.
-        self._capped_since: float | None = None
-        self._capped_ticks = 0
-        #: **THE BLOCK EPISODE, the same shape and for the same reason** (found
-        #: by gx10-1, 2026-10-16, verified at the writer here). 197's blocked
-        #: row had no dedupe of any kind while the cap branch beside it had a
-        #: per-episode guard, so a trigger that stays armed through a long
-        #: block wrote one row a minute. Latent only because the quiet trigger
-        #: has never fired (0 of 223 rows); 201 is what makes it fire, and
-        #: gx10-1's night arithmetic puts it at ~384 rows a night where there
-        #: are zero now -- which would make the blocked rows outnumber every
-        #: other row kind in the table within a week and turn "it fired and
-        #: was blocked" into a count of POLLS.
-        self._blocked_since: float | None = None
-        self._blocked_kind = ""
-        self._blocked_ticks = 0
-
-    # -- the guards -------------------------------------------------------
-
-    #: The blocking reasons as KINDS. One of the strings below embeds a NUMBER
-    #: (`f"{since:.0f}s since his last turn"`), so a row carrying the reason
-    #: verbatim would make the elapsed seconds part of the series key and split
-    #: one reason into as many rows as there are values -- 195's
-    #: `over the ephemeral budget (10)` fault, in another writer. An unmapped
-    #: reason folds to `other` and is counted, never passed through.
-    BLOCK_KINDS = {
-        "no engine": "no_engine",
-        "resting": "resting",
-        "a run is in flight": "in_flight",
-        "held": "held",
-    }
-
-    @staticmethod
-    def block_kind(reason: str) -> str:
-        """`reason` as a closed kind."""
-        if reason in InnerLife.BLOCK_KINDS:
-            return InnerLife.BLOCK_KINDS[reason]
-        if reason.endswith("since his last turn"):
-            return "recent_turn"
-        return "other"
-
-    def _blocked(self, readings: Readings) -> str:
-        """Why this tick may not take a pass, or ''. Brief 181 step 1."""
-        if getattr(self.mind, "engine", None) is None:
-            return "no engine"
-        if self.mind._asleep():
-            return "resting"
-        hold = getattr(self.mind, "_hold", None)
-        if hold is not None and getattr(hold, "admission", None) and hold.admission():
-            return "a run is in flight"
-        #: THE YIELD RULE (`BRAIN_MIND_YIELD`, 6.1: "ambient consumers yield
-        #: while the robot is speaking"). Two different holds and both are
-        #: asked: `admission` is a run ALIVE on his session, `held()` is the
-        #: robot SPEAKING. A faculty that asked only one would think through
-        #: the end of its own sentence.
-        if getattr(self.mind, "held", None) and self.mind.held():
-            hold.note_held(JOB)
-            return "held"
-        return ""
 
     async def run(self) -> dict[str, Any]:
-        """One tick. Almost always: no trigger, no row, no model call."""
+        """One tick: ARM, and nothing else. **TASK 202 step 2.**
+
+        **THE PASS DOES NOT HAPPEN HERE ANY MORE.** Until 202 this function
+        was the faculty's whole decision: it chose a trigger, asked five hard
+        gates (`QUIET_FLOOR`, `QUIET_MIN_GAP_S`, `PASSES_PER_HOUR`,
+        `IDEAS_PER_DAY`, `MIN_SINCE_HIS_TURN_S`) and took a pass if they all
+        agreed. RYAN-DECISIONS 83: "There should be no hard gate on inner
+        life. ... No hard counters or timers, only triggers and pressure up
+        or down on needs."
+
+        So the want is OFFERED and the one gate that prices every other want
+        prices it: `MomentTask._mull_candidates` reads the stimulation need
+        and the events this tick armed, `Gate.decide` affords it or does not,
+        and `social/perform.py` sends a decided mull to `InnerLife.mull`.
+        A tick that fired here as well would be a second decider with no
+        economics, and the one with no economics always wins.
+
+        What survives is the ARMING, and it has to survive: every trigger is
+        an EDGE against this cursor, so a level that goes true while the
+        robot is busy must be REMEMBERED or it is lost the moment the scene
+        flag goes false again. That is why this still runs every `POLL_S`
+        and why it still writes the cursor.
+
+        It makes no model call, writes no ledger row and asks no door. The
+        four doors and the block episode left with it (`_blocked`,
+        `BLOCK_KINDS`, `passes_this_hour`, `ideas_today`, `_cap_cleared`):
+        resting, speaking and a run in flight are the gate's refusals now,
+        and "it was wanted and held, by which term" is read off the
+        `social.initiate` occasion rows, which are bounded by scene changes
+        rather than by a 60 s poll.
+        """
         now = self.now()
         store = self.store
         readings = take_readings(store, now)
         cursor = read_state(store, STATE) or {}
-        #: THE LEVELS ARE FOLDED IN ON EVERY TICK, before anything can return:
-        #: a flag that goes true while the robot is busy must still be
-        #: REMEMBERED as true, or it arms again the moment the block lifts and
-        #: the event is counted twice.
         cursor, changed = arm(readings, cursor, now=now)
         if changed:
             write_state(store, STATE, cursor, writer=WRITER)
-        trigger = choose_trigger(readings, cursor, now=now)
-        if trigger is None:
-            self._cap_cleared(now)
-            self._block_cleared(now)
-            return {"skipped": "no trigger"}
-        blocked = self._blocked(readings)
-        if blocked:
-            #: THE EVENT STAYS ARMED on a block: it has not been thought
-            #: about, so the next free tick finds it. Disarming here would
-            #: make every busy minute silently eat a trigger.
-            #:
-            #: **AND IT LEAVES A ROW (197 step 2).** Until now a blocked
-            #: firing wrote nothing, so the ledger could not tell "the trigger
-            #: never fired" from "it fired and was blocked" -- the trigger's
-            #: true history was unrecoverable, and an absence read as the
-            #: faculty being idle when it was being held. Counts and kinds
-            #: only: the reason is folded to a closed kind by `block_kind`.
-            #:
-            #: **ONE ROW PER EPISODE, NOT PER TICK**, which 197 did not do and
-            #: the cap branch below has always done. The episode's LENGTH is
-            #: the thing a census wants; `_block_cleared` closes it.
-            return self._block(trigger, self.block_kind(blocked), blocked, now=now)
-        used = passes_this_hour(store, now=now)
-        if used >= PASSES_PER_HOUR:
-            #: ONE ROW PER EPISODE, NOT PER TICK. Live on 2026-10-15 this
-            #: wrote fifty rows in fifty minutes for one refusal, which a
-            #: census then has to subtract; and because the cap counted them,
-            #: the noise was also the cause. The row is written once, at the
-            #: episode's start, with the count it saw.
-            self._capped_ticks += 1
-            if self._capped_since is None:
-                self._capped_since = now
-                self._row(trigger, now=now, capped="passes", used=used)
-            return {"skipped": "capped", "trigger": trigger.kind, "used": used,
-                    "capped_ticks": self._capped_ticks}
-        self._cap_cleared(now)
-        self._block_cleared(now)
-        ideas_left = max(0, IDEAS_PER_DAY - ideas_today(store, now=now))
-        cursor = _disarm(store, cursor, trigger)
-        return await self._pass(trigger, now=now, ideas_left=ideas_left)
+        return {"armed": sorted(k for k, v in (cursor.get("armed") or {}).items() if v),
+                "changed": changed}
 
-    def _block(self, trigger: Trigger, kind: str, reason: str, *,
-               now: float) -> dict[str, Any]:
-        """Open or continue a block episode, writing ONE row at its start.
-
-        **A KIND CHANGE CLOSES ONE EPISODE AND OPENS ANOTHER**, because the
-        reason is the series key: a trigger held first by `resting` and then by
-        `held` is two facts, and folding them into one episode would attribute
-        the whole duration to whichever reason happened to be first. That is
-        195's `over the ephemeral budget (10)` fault from the other direction
-        -- there a value got into the key, here a key change would be lost.
-        """
-        #: THE OLD EPISODE CLOSES BEFORE THIS TICK IS COUNTED. My first cut
-        #: incremented first and reported the new tick against the OLD
-        #: episode's length -- an off-by-one that only a kind CHANGE could
-        #: show, which is why the arm that drives one exists.
-        if self._blocked_since is not None and self._blocked_kind != kind:
-            self._block_cleared(now)
-        if self._blocked_since is None:
-            self._blocked_since = now
-            self._blocked_kind = kind
-            self._blocked_ticks = 1
-            self._row(trigger, now=now, blocked=kind)
-        else:
-            self._blocked_ticks += 1
-        return {"skipped": reason, "trigger": trigger.kind,
-                "blocked_ticks": self._blocked_ticks}
-
-    def _block_cleared(self, now: float) -> None:
-        """Close a block episode with ONE row saying how long it held.
-
-        `_cap_cleared`'s shape exactly, including its honest failure: the state
-        lives on the task and dies with the process, so a restart inside an
-        episode loses the tail and the next block opens a new one. A count that
-        survived a restart would have to live in a row, and the rows are what
-        this is reducing.
-        """
-        if self._blocked_since is None:
-            return
-        self._row(
-            Trigger(TRIGGER_BLOCK_CLEARED, "the block lifted", ""),
-            now=now, blocked="cleared", block_kind=self._blocked_kind,
-            ticks=self._blocked_ticks,
-            for_s=round(now - self._blocked_since, 1),
-        )
-        self._blocked_since = None
-        self._blocked_kind = ""
-        self._blocked_ticks = 0
-
-    def _cap_cleared(self, now: float) -> None:
-        """Close a refusal episode with ONE row saying how long it ran.
-
-        The episode's length is the thing a census wants and the fifty rows
-        could not say: "refused for 54 minutes" is one fact, not fifty.
-
-        The state lives on the task and dies with the process, so a restart
-        inside an episode loses the tail and the next refusal opens a new
-        one. That is the honest failure -- a count that survived a restart
-        would have to live in a row, and the rows are what this is reducing.
-        """
-        if self._capped_since is None:
-            return
-        self._row(
-            Trigger(TRIGGER_CAP_CLEARED, "the cap cleared", ""),
-            now=now, capped="cleared", ticks=self._capped_ticks,
-            for_s=round(now - self._capped_since, 1),
-        )
-        self._capped_since = None
-        self._capped_ticks = 0
-
-    async def _pass(self, trigger: Trigger, *, now: float, ideas_left: int) -> dict[str, Any]:
+    async def _pass(self, trigger: Trigger, *, now: float) -> dict[str, Any]:
         import asyncio
 
         turn = self.turn(trigger)
@@ -1162,7 +958,7 @@ class InnerLife:
             outcome.text, effect_re=deliver.INNER_LIFE_RE
         )
         counts = await asyncio.to_thread(
-            apply_effects, self.store, effects, now=now, ideas_left=ideas_left
+            apply_effects, self.store, effects, now=now
         )
         ms = int((time.monotonic() - started) * 1000)
         #: **THE DISCHARGE** (202 step 3). On the loop thread and not inside the
@@ -1244,8 +1040,7 @@ class InnerLife:
             #: so `_disarm` on it would write the cursor back unchanged once a
             #: pass -- a state write per pass that says nothing.
             cursor = _disarm(store, cursor, trigger)
-        ideas_left = max(0, IDEAS_PER_DAY - ideas_today(store, now=at))
-        return await self._pass(trigger, now=at, ideas_left=ideas_left)
+        return await self._pass(trigger, now=at)
 
     def turn(self, trigger: Trigger) -> Any:
         """The pass's turn: the robot's own session, the full tool list.
@@ -1333,11 +1128,8 @@ __all__ = [
     "DISCHARGING_STATES",
     "FRAME",
     "QUIET_OBSERVATION",
-    "IDEAS_PER_DAY",
     "JOB",
     "MAX_TOOL_CALLS",
-    "PASSES_PER_HOUR",
-    "QUIET_FLOOR",
     "MOMENT_SOURCES",
     "SOURCE",
     "STATE",
@@ -1348,8 +1140,6 @@ __all__ = [
     "apply_effects",
     "since_his_turn_s",
     "choose_trigger",
-    "ideas_today",
-    "passes_this_hour",
     "quiet_trigger",
     "register_jobs",
     "take_readings",

@@ -53,8 +53,17 @@ def base_wall(store) -> float:
     as 0019's `strftime('%s','now')` and 138's cap: a fixture is built in the clock domain
     its subject reads.
     """
+    #: **`source='social'` AND NOT `'web'`, FROM 202.** This row exists to read
+    #: the store's clock and to prime the mining cursor, and it is not Ryan
+    #: speaking -- but `'web'` IS one of `row_keys.HIS_TURN_SOURCES`, so from
+    #: the moment `W_HIS_TURN` existed (RYAN-DECISIONS 85) every gate in this
+    #: file started life with a 22.0 damper from a probe, and four arms about
+    #: told_silent went red for a reason that had nothing to do with
+    #: told_silent. `'social'` is the robot's own lane (migration 0020), which
+    #: is what a fixture's probe actually is, and the cursor primes at
+    #: `MAX(id)` whatever the source says.
     row_id = store.append("turns", {"session_id": "clock-probe", "role": "user",
-                                    "text": "probe", "source": "web"}, writer="test")
+                                    "text": "probe", "source": "social"}, writer="test")
     rows = store.query("turns", where={"id": row_id}, limit=1)
     assert rows, "the probe row could not be read back"
     from brain.social.moment import _epoch
@@ -124,8 +133,20 @@ def test_a_person_who_said_NOT_NOW_damps_EVERY_initiate_and_the_robot_recovers(s
     decision = g.decide(intention(), episode="e1", present=["id:Ryan"])
     assert decision["act"] is False
     assert decision["why"] == "no_drive"
+#: **AND HIS TURN'S RECENCY IS IN IT TOO, FROM 202 / RYAN-DECISIONS 85.** It
+#: is not a fixture artefact and it cannot be factored out: told_silent is
+#: CAPTURED FROM A TURN OF HIS, so the two dampers always co-occur in the real
+#: world -- the moment he says "not now" is by construction a moment his turn
+#: is 0 s old. At +10 s that is 22.0 x (1 - 10/120) = 20.167, and the arms
+#: below carry it rather than hiding it, because a reader of this file is
+#: reading what the gate really subtracts.
+    his = moment_mod.W_HIS_TURN * (1.0 - 10.0 / moment_mod.HIS_TURN_FADE_S)
     assert decision["dampers"] == pytest.approx(
-        gate_math.W_TOLD_SILENT * 0.5 ** (10.0 / gate_math.TOLD_SILENT_HL_S), rel=1e-3)
+        gate_math.W_TOLD_SILENT * 0.5 ** (10.0 / gate_math.TOLD_SILENT_HL_S) + his,
+        rel=1e-3)
+    #: THE BLAME IS STILL TOLD_SILENT, which is the assertion that matters:
+    #: 25.70 against his turn's 20.17, so a census is sent to the rule that
+    #: dominates the arithmetic and not to the one that merely arrived with it.
     assert decision["damper_why"] == "told_silent"
 
     #: NOTHING IS BANKED WHILE HE IS BEING OBEYED. Pressure accrues on `cost` alone, so a
@@ -193,7 +214,12 @@ def test_TOLD_SILENT_TAKES_THE_BLAME_even_beside_another_damper(store):
     #: ALL THREE ARE IN THE TOTAL -- the dampers add, they do not choose.
     assert total == pytest.approx(
         moment_mod.POST_UNMUTE_DAMPER + gate_math.W_CONVERSING
-        + gate_math.W_TOLD_SILENT * 0.5 ** (10.0 / gate_math.TOLD_SILENT_HL_S), rel=1e-3)
+        + gate_math.W_TOLD_SILENT * 0.5 ** (10.0 / gate_math.TOLD_SILENT_HL_S)
+        #: FOUR NOW, NOT THREE (202): his turn is 10 s old because `say` wrote
+        #: it, and that is the real world -- told_silent is captured from a
+        #: turn of his.
+        + moment_mod.W_HIS_TURN * (1.0 - 10.0 / moment_mod.HIS_TURN_FADE_S),
+        rel=1e-3)
     #: AND THE BLAME IS THE LARGEST, which is told_silent.
     assert why == "told_silent"
 
@@ -228,8 +254,15 @@ def test_A_RAISING_READ_IS_NO_DAMPER_rather_than_a_full_one(store, monkeypatch):
     monkeypatch.setattr(route_engine, "load", boom)
     now[0] += 1.0                                  # a new tick, so the memo is not served
     assert g._told_silent_damper(now[0]) == 0.0
-    assert g._dampers(now=now[0], muted=False, unmuted_at=None,
-                      speaking=False) == (0.0, "")
+    #: **THE TOTAL IS HIS TURN'S AND NOTHING ELSE** (202). It was `(0.0, "")`
+    #: until 85's damper existed; `say` wrote a real turn of his 11 s ago, so
+    #: the honest assertion is that told_silent contributes ZERO and the
+    #: remainder is exactly the other term -- which is a stronger arm than the
+    #: old one, because a total of 0.0 could also mean the gate had stopped
+    #: summing.
+    his = moment_mod.W_HIS_TURN * (1.0 - 11.0 / moment_mod.HIS_TURN_FADE_S)
+    total, why = g._dampers(now=now[0], muted=False, unmuted_at=None, speaking=False)
+    assert total == pytest.approx(his, rel=1e-6) and why == "his_turn"
 
 
 def test_the_READ_IS_MEMOISED_PER_TICK_not_per_candidate(store):

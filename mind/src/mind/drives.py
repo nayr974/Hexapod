@@ -87,6 +87,33 @@ RESTLESS_FULL_MIN = 210.0
 #: `VALUE_PER_SALIENCE` and like the 11.0 cost it is read against -- never
 #: trimmed by a tally, which would be a budget wearing a price's name.
 VALUE_PER_RESTLESS = 16.0
+#: **WHAT ONE PENDING EVENT ADDS TO THE SAME WANT** (task 202 step 1, "the
+#: pressure each event adds: a conversation ending, a briefing arriving").
+#:
+#: Before 202 a conversation ending FIRED a pass outright, subject to five
+#: doors. Under RYAN-DECISIONS 83 it raises a want instead, and it keeps
+#: raising it for as long as it stays unthought-about: the inner life's cursor
+#: holds an event ARMED until a pass considers it, so the term accumulates by
+#: construction rather than by a counter.
+#:
+#: 8.0 is a full curiosity's worth, which is the comparison that sets it: an
+#: event the robot has not thought about yet is worth about as much as its
+#: loudest open question. What that means against rung 6's cost of 11.0:
+#:
+#:   * an ending alone, with the need fully discharged, is 8.0 and is HELD --
+#:     it accrues pressure and clears about two and a half minutes later, by
+#:     which time `moment.W_HIS_TURN`'s fade has also run out;
+#:   * an ending plus a half-starved need (8.0 + 8.0) clears at once;
+#:   * two pending events clear at once with no need at all.
+#:
+#: **IT IS A VALUE TERM AND NOT A CALL TO `Moment.press`**, which the brief
+#: named. `press` integrates a TIME GAP at a fixed rate and takes no amount
+#: (`candidates.press`, `moment.py:1018`), so an event bump through it would
+#: mean inventing a synthetic gap -- a second spelling of the accumulation
+#: that module exists to own. The gap-integral still runs underneath this on
+#: every `cost` refusal; the two are different quantities and both are on the
+#: decision row (`value` and `pressure`).
+VALUE_PER_EVENT = 8.0
 #: Rule 103, `drives.py:39`: "3->1.5 (Ryan: 3d under-eager)" (2026-06-23), and
 #: "a MISSING growth ledger must not fake a mid need".
 COMPETENCE_FULL_DAYS = 1.5

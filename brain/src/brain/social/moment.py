@@ -2319,7 +2319,7 @@ class MomentTask:
         #: the app at boot and `mind` pulls in five modules behind it.
         from mind.candidates import Candidate
         from mind.common import as_float, read_state
-        from mind.drives import VALUE_PER_RESTLESS, restless_level
+        from mind.drives import VALUE_PER_EVENT, VALUE_PER_RESTLESS, restless_level
 
         wall = self._moment._wall()
         #: ONE READER FOR THE LEVEL (`Moment._restless_level`), with `None`
@@ -2342,16 +2342,48 @@ class MomentTask:
             engaged = as_float((read_state(self._store, "mind.mood") or {})
                                .get("last_engaged_at")) or None
             value = restless_level(engaged, wall)
-        if value <= 0.0:
-            return []
         #: **THE CONVERSION INTO THE GATE'S UNITS**, the one line 139.1's fault
         #: was missing: the level is 0 to 1 and the table it is spent in prices
         #: this rung at 11.0. `drives.VALUE_PER_RESTLESS` carries the arithmetic
         #: and what the number means.
-        return [Candidate(source="mull", target=None,
-                          value=float(value) * VALUE_PER_RESTLESS,
+        worth = float(value) * VALUE_PER_RESTLESS
+        #: **PLUS WHAT THE PENDING EVENTS ADD**, which is the other half of the
+        #: brief's value: "a conversation ending, a briefing arriving". Those
+        #: used to FIRE a pass; under 83 they raise a want, and because the
+        #: inner life's cursor holds an event armed until a pass thinks about
+        #: it, the term ACCUMULATES rather than firing once. Read from that
+        #: cursor and not re-derived: `inner_life.arm` is the one writer, and a
+        #: second reading of the scene would be the two-spellings fault.
+        worth += VALUE_PER_EVENT * self._armed_events()
+        if worth <= 0.0:
+            return []
+        return [Candidate(source="mull", target=None, value=worth,
                           lowest_rung=rows.RUNG_MULL,
                           why="the stimulation need")]
+
+    def _armed_events(self) -> int:
+        """How many of the inner life's triggers are armed and unthought-about.
+
+        THE CURSOR IS THE INNER LIFE'S and is read, never written, here: `arm`
+        folds the levels in and `_disarm` spends one when a pass considers it,
+        so this is a pure read of somebody else's bookkeeping.
+
+        **ONLY THE TRIGGERS THAT STILL EXIST COUNT.** A cursor written before
+        RYAN-DECISIONS 75 can still carry `armed['scene_change']`, which
+        nothing arms any more and which `choose_trigger` deliberately ignores;
+        counting it would let a stale key from a disabled trigger raise the
+        want for ever. `inner_life.TRIGGERS` is that set and is imported, not
+        typed.
+        """
+        from mind.common import read_state as _read
+
+        from ..mind_loop.inner_life import STATE as IV_STATE
+        from ..mind_loop.inner_life import TRIGGERS
+
+        armed = (_read(self._store, IV_STATE) or {}).get("armed")
+        if not isinstance(armed, dict):
+            return 0
+        return sum(1 for kind in TRIGGERS if armed.get(kind))
 
     def _rhythm_candidates(self, scene: dict[str, Any], now: float) -> list[Any]:
         from mind.common import read_state

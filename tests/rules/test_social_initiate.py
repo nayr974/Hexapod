@@ -482,8 +482,27 @@ def test_EVERY_SOURCE_IS_COUNTED_BY_ORIGIN_in_describe(store):
     task.tick()
 
     seen = task.describe()
-    assert set(seen["drained"]) == {"agenda", "curiosity", "rhythm"}
+    #: **FOUR SOURCES FROM 202, AND THE SET IS READ OUT OF `_drain` BY AST**
+    #: rather than typed a fourth time. `drained` carries a key for every
+    #: source that was ASKED, including one that offered nothing -- which is
+    #: the whole point of the field ("`drained` empty means no faculty offered
+    #: anything"), and why `mull` is here at 0 on a store with no drives row.
+    #: A literal here would have to be edited by every new faculty and would
+    #: say nothing about whether the drain actually asked.
+    import ast
+    import inspect
+    import textwrap
+    tree = ast.parse(textwrap.dedent(inspect.getsource(moment_mod.MomentTask._drain)))
+    in_code = {elt.elts[0].value
+               for node in ast.walk(tree) if isinstance(node, ast.For)
+               and isinstance(node.iter, ast.Tuple)
+               for elt in node.iter.elts
+               if isinstance(elt, ast.Tuple) and elt.elts
+               and isinstance(elt.elts[0], ast.Constant)}
+    assert in_code == {"agenda", "curiosity", "rhythm", "mull"}, in_code
+    assert set(seen["drained"]) == in_code
     assert seen["drained"]["rhythm"] == 1
+    assert seen["drained"]["mull"] == 0, "no drives row and no anchor is no want"
     assert seen["decided"] >= 1
     assert "gate" in seen and seen["gate"]["draws"] >= 0
     #: RHYTHM'S PROSE NEVER REACHES A CANDIDATE: the ripened entry carries `text` for

@@ -386,6 +386,71 @@ def test_the_mull_converts_the_need_into_the_gates_units(store):
     assert value_at(0.0) is None
 
 
+def test_A_PENDING_EVENT_RAISES_THE_SAME_WANT_AND_ACCUMULATES(store):
+    """**202 step 1's other half: "the pressure each event adds".**
+
+    Before 202 a conversation ending FIRED a pass outright behind five doors.
+    Under RYAN-DECISIONS 83 it raises the want instead, and it keeps raising
+    it for as long as it stays unthought-about -- the inner life's cursor
+    holds an event ARMED until a pass considers it, so the term accumulates
+    by construction and not by a counter.
+
+    The numbers are the point: an ending ALONE is held and has to ask, an
+    ending plus half a need clears at once, and two pending events clear with
+    no need at all.
+    """
+    from brain.mind_loop import inner_life as il
+
+    floor = _floor(moment_mod.rows.RUNG_MULL)
+    task = _mull_task(store)
+
+    def value_with(restless: float, armed: list[str]) -> float:
+        write_state(store, "mind.drives", {"ts": DAY_WALL, "levels": {"restless": restless}},
+                    writer="test")
+        write_state(store, il.STATE, {"armed": {k: True for k in armed}}, writer="test")
+        got = task._mull_candidates({"people": []}, 0.0)
+        return got[0].value if got else 0.0
+
+    assert drives.VALUE_PER_EVENT == 8.0
+    #: AN ENDING ALONE, with the need fully discharged: held, and it accrues.
+    assert value_with(0.0, [il.TRIGGER_ENDED]) == pytest.approx(8.0)
+    assert _act_p(8.0, gain=GAIN_ABSENT) <= floor
+    #: PLUS HALF A NEED: clears at once.
+    assert value_with(0.5, [il.TRIGGER_ENDED]) == pytest.approx(16.0)
+    assert _act_p(16.0, gain=GAIN_ABSENT) > floor
+    #: TWO PENDING EVENTS, no need at all: clears at once.
+    assert value_with(0.0, [il.TRIGGER_ENDED, il.TRIGGER_BRIEFING]) == pytest.approx(16.0)
+    #: AND NOTHING PENDING with no need is NO WANT, not a want held back.
+    assert value_with(0.0, []) == 0.0
+
+
+def test_A_RETIRED_TRIGGERS_STALE_ARMED_KEY_RAISES_NOTHING(store):
+    """`scene_change` is armed by nothing (RYAN-DECISIONS 75) and a cursor
+    written before it was disabled still CARRIES the key -- it is not swept,
+    because sweeping it would lose the record of what the faculty was doing.
+
+    `choose_trigger` already refuses to fire on it; the value term has to
+    refuse too, or a stale key from a retired trigger raises this want for
+    ever with nothing to spend it on. The set comes from
+    `inner_life.TRIGGERS`, imported and not typed.
+    """
+    from brain.mind_loop import inner_life as il
+
+    assert il.TRIGGER_SCENE not in il.TRIGGERS
+    task = _mull_task(store)
+    write_state(store, "mind.drives", {"ts": DAY_WALL, "levels": {"restless": 0.0}},
+                writer="test")
+    write_state(store, il.STATE, {"armed": {il.TRIGGER_SCENE: 12345}}, writer="test")
+    assert task._mull_candidates({"people": []}, 0.0) == []
+    #: AND A LIVE TRIGGER IN THE SAME CURSOR STILL COUNTS, so the filter is
+    #: selective rather than a reader that found nothing.
+    write_state(store, il.STATE,
+                {"armed": {il.TRIGGER_SCENE: 12345, il.TRIGGER_ENDED: True}},
+                writer="test")
+    got = task._mull_candidates({"people": []}, 0.0)
+    assert [c.value for c in got] == [pytest.approx(drives.VALUE_PER_EVENT)]
+
+
 def test_the_mull_falls_back_to_the_ramp_when_the_drives_row_is_absent(store):
     """The drives tick has not run; the need is still read, from the anchor.
 
