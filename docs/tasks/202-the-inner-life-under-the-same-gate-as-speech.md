@@ -40,9 +40,13 @@ plus the need's discharge, the turn gap is `W_CONVERSING`.
 2. **The four doors come out**, each commit naming the term that replaces it:
    `QUIET_FLOOR` and the trigger function (value), `QUIET_MIN_GAP_S`
    (`W_RECENCY`), `PASSES_PER_HOUR` (cost plus discharge), `IDEAS_PER_DAY`
-   (cost plus the agenda's shelf life). `MIN_SINCE_HIS_TURN_S` stays until
-   Ryan answers RYAN-DECISIONS 85's one question (safety door or preference);
-   as a preference it is `W_CONVERSING` and comes out in the same way.
+   (cost plus the agenda's shelf life). `MIN_SINCE_HIS_TURN_S` becomes a DAMPER on the
+   recency of HIS turn, full at 0 s and fading to nothing by about 120 s (not
+   `W_CONVERSING`, whose window is 10 s, `gate.py:63,171`, and would let a mull
+   start 11 s after he stops), unless Ryan rules it a hard door in
+   RYAN-DECISIONS 85; its weight is set so that at today's values nothing clears
+   inside the first minute, and the test drives 30 s (held), 90 s (held at
+   today's values) and 150 s (clear).
 3. **Discharge.** A completed pass discharges the stimulation need (the
    engagement anchor the ramp reads moves) and a refused engine call
    (198's class, `TierUnavailable`) discharges NOTHING; the row written for
