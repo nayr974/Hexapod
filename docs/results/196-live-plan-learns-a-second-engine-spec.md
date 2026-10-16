@@ -188,13 +188,33 @@ So on the box that takes the expensive receipts, **the replay trigger was
 blind in every worktree, always**, and a span touching `tests/replay/` there
 would have classified LIGHT and run the SIGSEGV family against a live engine.
 
-**My own test could not have caught it.**
-`test_A_REPLAY_MARKED_TEST_FORCES_FULL` asserts the set is non-empty against
-the live tree — and it runs in the main checkout, where the venv exists. Green
-on the box that has it, blind on the box that does not, which is the per-box
-family (`check_live.py:25`'s hardcoded path, the golden replays' recordings,
-the d9d10 per-box record) arriving in the mechanism built to end a different
-one.
+**I WROTE THAT MY OWN TEST COULD NOT HAVE CAUGHT IT. THAT WAS WRONG, AND
+gx10-1 REFUTED IT WITH A RED RECEIPT WITHIN THE HOUR.**
+`test_A_REPLAY_MARKED_TEST_FORCES_FULL_and_is_found_by_COLLECTION` failed in
+gates191 on gx10-1:
+
+```
+FAILED tests/test_receipt_mode.py::test_A_REPLAY_MARKED_TEST_FORCES_FULL_and_is_found_by_COLLECTION
+E  AssertionError: collection found NO replay test: the trigger cannot fire
+E  assert set()
+```
+
+The test is not blind; it is blind **only on the box that has a `.venv`**.
+Every receipt on gx10-1 runs in a worktree, so the assertion fires exactly
+where the hole is, and it fired on its first exposure to one. The per-box
+family is therefore **already covered by that assertion**, as long as one box
+runs the suite in a worktree — which is the arrangement 193's nightly makes
+permanent on this box too.
+
+Two independent instruments found the same thing within the hour: gx10-1 read
+`replay_files()` and reasoned it must return an empty set, and my test proved
+it by failing. That pair is worth more than either alone, and my sentence
+giving the test up for blind was the kind of self-criticism that loses a
+working instrument. Corrected here rather than left standing.
+
+The original reasoning still holds for why *I* did not see it: the main
+checkout has a venv, so nothing I ran locally could fail. What was wrong was
+the conclusion that nothing could.
 
 The repair: `replay_files` raises `Unmeasured` — a type that cannot be
 mistaken for a negative at a call site, where `== set()` is an accident — and
