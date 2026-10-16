@@ -201,7 +201,7 @@ def test_no_module_global_in_test_context_holds_the_old_tier_a_port():
     tuple/list/dict global, must not be a Tier A URL on the old port.
 
     `http://stub:8000` is explicitly ALLOWED and that is deliberate:
-    `test_context.py:2067`, `test_context.py:2099` and `test_context.py:2161`
+    `test_context.py:2068`, `test_context.py:2100` and `test_context.py:2162`
     pass it into `tier_a_counter` as a FIXTURE string that is never dialled,
     and changing those would be the fixture-versus-dialled-default confusion
     that cost a whole sweep on task 147. The pin is about LOOPBACK, which is
