@@ -3556,6 +3556,24 @@ other worker's box; a brief names the box it is for.
   10:50:34.406Z) lived in two peer messages for two hours before the planning
   session heard of it; the step line goes to the record first (the perception
   restart of 2026-09-28 again).
+- A RESULTS FILE'S 'THE STATE THAT WOULD CHANGE THESE NUMBERS' IS A READ TO ARM,
+  NOT A SENTENCE TO ADMIRE, AND A RULES ENTRY ABOUT A FIXED DEFECT IS READ WITH
+  ITS FIX: results 165 (2026-10-13) named 'a non-burst ambient call from the
+  holding run' as the one shape that would put an `AmbientHeld` row back, and
+  nobody armed a read on it; on 2026-10-16 gx10-1 read 18 self-held social runs
+  (18 of 18 carrying a `brain.social.submit` row, 0 of the 8 genuinely ambient
+  ones), the newest the robot's last turn (07:39:07Z, after the fix was live),
+  and first called them an ambient path from the error text's own word
+  ('ambient' there is the gateway's class for the REQUEST, not the run's kind),
+  then quoted the hold-owner entry above as the fix still to make when f79bf1c5
+  had landed it three days earlier (brief 208). Two readings in one hour, each
+  from a text instead of the table or the tree it described. The candidate for
+  the post-fix rows is the exemption's second clause: it asks for the `burst`
+  tag, which only `_burst_request` writes, and every request after a TOOL CALL
+  comes from `_request_for` with none. A results sentence of that form becomes a
+  test arm or a scheduled read in the same landing; and this file's entries
+  describe the state at their date, so a reader cites the fix's hash beside one
+  before calling the defect open.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
