@@ -278,6 +278,16 @@ load-bearing. The fix is still right -- a reader that answers "never" when it
 means "no recent pass" would un-gate the trigger the day the floor is
 reached -- but it buys nothing today and this file should not imply otherwise.
 
+**CORRECTED 2026-10-16 by task 200's read: the floor is REACHABLE, and
+"latent" was right about that window and wrong as a property.**
+`restless_level` ramps over `RESTLESS_AFTER_MIN` 75 to `RESTLESS_FULL_MIN` 210
+minutes, so 0.6 needs **156 minutes** of disengagement outside quiet hours;
+gx10-1's 0.2058 peak is **102.8 minutes**. The honest statement is *not yet
+reached*, not *cannot be reached* -- about two and a half hours of a waking
+day with nobody engaging would clear it. (And at night the question does not
+arise at all: `restless_level` returns 0.0 outright in quiet hours, which 200
+names as the one gate that destroys the quantity rather than opposing it.)
+
 **The reading is young and I am not calling the floor unreachable.** It is one
 short window on a quiet night in an empty house, and `restless_level` is a
 function of `last_engaged_at`, so the population that matters is a day with
