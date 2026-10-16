@@ -454,3 +454,77 @@ This is the second defect in this launcher found by **using** it rather than
 reading it (the first was the `ExecStopPost` that never ran, which made a
 successful run read as LOST MEASUREMENT — the same confusion in the opposite
 direction). Both were invisible to review and obvious on the first real use.
+
+## 9. gates193b: green, and what landed
+
+```
+mode: FULL
+reason: FULL: tools/four_gates.sh is shared test infrastructure, which reaches
+        tests this span does not name
+span: 16 path(s)
+RECEIPT start 2026-10-16T04:12:20Z   HEAD 6ca46ae3   TREE f076ca8e
+GATE lint          exit 0   04:12:20Z -> 04:12:25Z
+GATE test          exit 0   04:12:25Z -> 04:21:39Z    8889 passed, 25 skipped
+GATE test-overlay  exit 0   04:21:40Z -> 04:22:07Z
+GATE test-orders   exit 0   04:22:07Z -> 04:49:53Z    8889 in each of three orders
+GATE test-clock    exit 0   04:49:53Z -> 05:17:40Z
+dirty-lines-before 0 / dirty-lines-after 0
+MIDGATE PASS test: own-cgroup=2 on attempt 2 of 20 after 3s
+RECEIPT end 2026-10-16T05:17:40Z sum-of-exits 0 over 5 gates
+```
+
+**The receipt's first line is the feature certifying its own landing**, and it
+classified that landing FULL for the right reason: the span touches
+`tools/four_gates.sh`, and a receipt script cannot certify a change to itself
+under its own reduced mode. 65 minutes, which is what this brief exists to
+stop paying for spans that do not need it.
+
+The grid refused again (`briefing_fetch` in flight) and the receipt proceeded
+under decision 77 with `verdict NOTED (grid exit 95, no engine outage declared
+-- the fire above is not this receipt's to kill)`. Second time that wording
+has been the honest one on this box.
+
+### 9a. Step 4, demonstrated by the push that landed it
+
+```
+union mode FULL
+union test SKIPPED: the span classifies FULL, whose receipt ran five gates
+```
+
+The push gate asked the same classifier the receipt asked — one owner, two
+callers, no second copy of the trigger list — and took the FULL branch. Had
+this span been LIGHT it would have run `make test` on the union instead. The
+first `--push` attempt was refused (`origin/main is not an ancestor of HEAD`)
+because seven commits had landed under the receipt; all seven were
+docs/bench/CLAUDE.md, so the docs-union route took it with twelve code
+subtrees `same` against the receipted tree.
+
+### 9b. On origin
+
+| landed | commit |
+|---|---|
+| `1d0e4d5e` | step 0, the tokenizer declaration, and the classifier |
+| `1518a47c` | the lint fix, and the commit before it that went up red |
+| `64250f79` | steps 1-4 and the nightly |
+| `4495430e` | the nightly's first run, the clock attribution cross-check |
+| `bfe67e36` | step 4 scoped to code pushes |
+| `6b691ef3` | the two structural pins, and the killed-unit verdict |
+
+All six confirmed by `git merge-base --is-ancestor` after a fetch.
+
+### 9c. What is owed, and what this does not cover
+
+* **Step 6 is gx10-1's**: `window_receipt.sh` passes the mode through, asserted
+  on that box by a dry run printing the mode for a known LIGHT span and a known
+  FULL one, named in its next publish's step line.
+* **Step 7 splits** (ruled 2026-10-16): the query is mine as a tracked tool with
+  a `--self-test` seeded fixture, LIGHT, riding with 195; the wiring into the
+  cost line is gx10-1's, because `[stop, serve line]` is a window only the box
+  with an engine has and the query needs a store this box must never hold. The
+  grep that settled it: **there is no cost line in `tools/four_gates.sh` at
+  all** — the planning session has since corrected the record to say none ever
+  existed in the receipt.
+* **The nightly has not yet seen a fixed main.** Both runs tested origin/main
+  before gx10-1's union landed (run 2 fetched 02:03:38Z against a push at
+  02:07:44Z). The 09:30Z fire is the first that will, and its line goes into
+  `nightly-receipts.md` at this box's next push.
