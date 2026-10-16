@@ -34,7 +34,10 @@ lifecycle rows to the 3.4 row's note at gx10-1's publish.
 ## Steps
 
 1. The cap-clear row carries its own trigger name (`cap_cleared`), never
-   `quiet_pressure`; the 33 historical rows are left as they are and the
+   `quiet_pressure`, at BOTH call sites of `_cap_cleared` (`:946` and `:967`,
+   gx10-1's publish read: a cap closed on a `conversation_ended` tick is also
+   filed under `quiet_pressure` today; post-186 pairing is 35 opens to 33
+   closes, and the unrecorded block is what has no second row); the 33 historical rows are left as they are and the
    results file states the cut date so a reader of the series knows where
    the name changed meaning.
 2. `_blocked()` writes one row per blocked firing: the trigger, the blocking

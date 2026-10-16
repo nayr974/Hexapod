@@ -33,6 +33,13 @@ denominator.
 3. The pass's own output on the FINAL runs: how many wrote effects, how many
    wrote an empty effects dict (a pass that completed and did nothing is a
    different population from one that failed).
+3a. `RESOLVE` and `REMEMBER` have been written 0 times in the faculty's life
+   against NOTE 28 / FEEL 27 / REFLECT 26 / WONDER 20 / IDEA 2, with `malformed`
+   1 all-time, so the parser is not eating them (results 189, the 4.2 read):
+   read the frame's own lines that define those two effects (ours, quotable
+   constants) and count, over the FINAL passes, outputs that attempt either in
+   another spelling; a closed vocabulary in a prompt is a request, and the
+   finding is whether the request is legible, named for a brief, not repaired.
 4. Lengths and kinds only; the pass's text is the robot's own but its frame
    quotes his conversation, so no text leaves the store.
 
