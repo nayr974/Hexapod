@@ -211,3 +211,29 @@ that introduces it, because that landing can only produce one of the branches.
 The arms that drove LIGHT with a stubbed classifier were right and were not
 enough — they proved the script runs two gates when told LIGHT, not that the
 *rest of the suite* survives a LIGHT repo.
+
+### 6c. The repair missed one arm, and the way it failed is the lesson
+
+gates195b ran on the fix and came back with **one** failure left:
+`test_THE_RECEIPT_PATH_IS_DRIVEN_with_a_stubbed_make`. It builds its own
+`make` stub rather than calling `_stub_make`, so the repair — which went into
+the shared helper — did not reach it. Fixing the helper and not the class is
+how a second run gets spent.
+
+**How it failed is worth more than that it failed.** The arm passed while the
+fix sat uncommitted and went red the moment the fix was committed, because the
+classifier REFUSES on a dirty tree (exit 2) and a refusal takes FULL. So its
+verdict turned on whether the working tree was dirty — the same
+state-dependence one layer further down, and a green that meant "you have not
+committed yet".
+
+Enumerated rather than patched: three arms build their own stub. The third
+drives a PLANTED repo, which holds no `receipt_mode.py`, so it took FULL
+**by accident** — and it passes `--engine-outage`, which a LIGHT receipt
+refuses outright. Deterministic by accident is not deterministic: copying the
+classifier into a fixture would have flipped it with nothing saying so. All
+three now pin the mode through a `_mode_tool` factory, and a grep asserts no
+unpinned env remains.
+
+80 arms green in the file, and the suite's verdict no longer moves with the
+diff or with whether I have committed.

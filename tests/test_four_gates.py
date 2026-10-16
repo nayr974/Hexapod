@@ -628,16 +628,18 @@ def test_THE_RECEIPT_PATH_IS_DRIVEN_with_a_stubbed_make(tmp_path):
     (argument, directory, per-gate loop, verdict lines, the NVRM rows) and makes no
     claim about the gates themselves.
     """
-    stub = tmp_path / "bin"
-    stub.mkdir()
-    (stub / "make").write_text(NL.join([
-        "#!/usr/bin/env bash",
-        "echo '1 passed in 0.01s'",
-        "exit 0",
-    ]) + NL)
-    (stub / "make").chmod(0o755)
+    #: **THROUGH `_stub_make`, WHICH PINS THE MODE.** This arm used to build its
+    #: own `make` stub and so inherited the repo's live classification -- and it
+    #: was the one arm the first LIGHT landing's repair missed, because the
+    #: repair went into the shared helper this arm did not use.
+    #:
+    #: It then passed and failed for a reason worth recording: with the working
+    #: tree DIRTY the classifier refuses (exit 2) and the receipt takes FULL, so
+    #: the arm was green while the fix sat uncommitted and red the moment it was
+    #: committed. A test whose verdict turns on whether the tree is dirty is the
+    #: same state-dependence one layer further down.
+    env = _stub_make(tmp_path)
     out = tmp_path / "receipt-out"
-    env = {**os.environ, "PATH": f"{stub}:{os.environ['PATH']}"}
     got = subprocess.run(["bash", str(SCRIPT), str(out)], capture_output=True,
                          text=True, cwd=REPO, env=env)
     assert got.returncode == 0, got.stdout + got.stderr
@@ -694,14 +696,31 @@ def _stub_make(tmp_path, *, red_gate=None, mode="FULL"):
     body += ["exit 0"]
     (stub / "make").write_text(NL.join(body) + NL)
     (stub / "make").chmod(0o755)
-    mode_tool = stub / f"mode_{mode.lower()}.py"
-    mode_tool.write_text(
-        "#!/usr/bin/env python3\nimport sys\n"
-        f"print('mode: {mode}')\nprint('reason: pinned {mode} by _stub_make')\n"
-        f"sys.exit({0 if mode == 'LIGHT' else 1})\n")
-    mode_tool.chmod(0o755)
     return {**os.environ, "PATH": f"{stub}:{os.environ['PATH']}",
-            "FOUR_GATES_MODE_TOOL": str(mode_tool)}
+            "FOUR_GATES_MODE_TOOL": _mode_tool(tmp_path, mode)}
+
+
+def _mode_tool(tmp_path, mode="FULL") -> str:
+    """A classifier stub, so an arm's gate list does not depend on this repo.
+
+    **EVERY ARM THAT DRIVES THE SCRIPT NEEDS ONE**, not just the ones using
+    `_stub_make`. Three arms here build their own `make` stub, and each was
+    state-dependent in its own way: one went red the moment the working tree
+    went clean (a DIRTY tree makes the classifier refuse, which takes FULL),
+    and the planted-repo arm took FULL only because `receipt_mode.py` does not
+    exist inside a planted repo -- deterministic by accident, and it passes
+    `--engine-outage`, which a LIGHT receipt refuses. Copying the classifier
+    into a fixture would have flipped it with nothing saying so.
+    """
+    stub = tmp_path / "bin"
+    stub.mkdir(exist_ok=True)
+    tool = stub / f"mode_{mode.lower()}.py"
+    tool.write_text(
+        "#!/usr/bin/env python3\nimport sys\n"
+        f"print('mode: {mode}')\nprint('reason: pinned {mode} by the test')\n"
+        f"sys.exit({0 if mode == 'LIGHT' else 1})\n")
+    tool.chmod(0o755)
+    return str(tool)
 
 
 @pytest.mark.parametrize("red_gate", ["lint", "test", "test-orders", "test-clock"])
@@ -1522,7 +1541,8 @@ def test_THE_MID_GATE_CENSUS_PASSES_WITH_A_REAL_PYTEST_ALIVE_DURING_THE_GATE(tmp
         "exit 0",
     ]) + NL)
     (stub / "make").chmod(0o755)
-    env = {**os.environ, "PATH": f"{stub}:{os.environ['PATH']}"}
+    env = {**os.environ, "PATH": f"{stub}:{os.environ['PATH']}",
+           "FOUR_GATES_MODE_TOOL": _mode_tool(tmp_path)}
     try:
         got = subprocess.run(["bash", str(SCRIPT), str(out)], capture_output=True,
                              text=True, cwd=tmp_path, env=env)
@@ -2129,6 +2149,11 @@ def test_THE_RECEIPT_PROCEEDS_INSIDE_A_RUNNING_CALL_and_names_what_it_kills(tmp_
     ]) + NL)
     (stub / "make").chmod(0o755)
     env = {**os.environ, "PATH": f"{stub}:{os.environ['PATH']}",
+           #: PINNED, though a planted repo holds no `receipt_mode.py` and so
+           #: takes FULL anyway: deterministic BY ACCIDENT is not deterministic,
+           #: and this arm passes `--engine-outage`, which a LIGHT receipt
+           #: refuses outright.
+           "FOUR_GATES_MODE_TOOL": _mode_tool(tmp_path),
            "CENSUS_CALLS": str(tmp_path / "calls-refused")}
     out = tmp_path / "refused"
     got = subprocess.run(
