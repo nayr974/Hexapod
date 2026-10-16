@@ -3557,7 +3557,16 @@ other worker's box; a brief names the box it is for.
   of three days; the original zero was right by accident (an empty house), the
   'correction' imported four unrelated hours, and the rule it was written to
   illustrate stands on its own. A census bounded to the window is read before a
-  figure is called the window's. And A WINDOW TAKEN AND TOLD ONLY
+  figure is called the window's. RESTORED 2026-10-16 22:01Z BY THE SAME AUTHOR,
+  THE RETRACTION WAS WRONG: the 11 were measured on the gateway LEDGER
+  (`source='model_gateway'` carrying TierUnavailable: 11 inside 10:40:09 to
+  11:00:31Z by two agreeing query paths, 108 that day), where the brain's own
+  writer records a tier failure that never becomes a `runs` row; the retraction
+  censused `runs` (0 in the window, 19 that day) and called a figure from another
+  table fabricated. Three readings of one number in a day, published, retracted as
+  zero, restored: a census over the WRONG TABLE returns a clean zero that reads as
+  a refutation, so a retraction names the table the original was read from before
+  it is sent. And A WINDOW TAKEN AND TOLD ONLY
   TO THE PEER IS UNRECORDED: the first successful 194c boot (serve line
   10:50:34.406Z) lived in two peer messages for two hours before the planning
   session heard of it; the step line goes to the record first (the perception

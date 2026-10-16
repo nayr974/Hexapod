@@ -114,16 +114,31 @@ regressions. Checklist item 9: the memory watch for the first hours.
 every case; depth 1 the whole experiment; the quality cases n=1 and not
 headlined; the warm speedup partly a different prefix-cache hit). STAGE 5 IS
 BLOCKED on a finding from the same run, not on latency: the forced 2960 block
-is in the boot log and recoverable by none of three instruments on the
-candidate (`cached_tokens` GCD reads 1; `cache_config_info.block_size` 4 on
-both engines; `kv_cache_size_tokens / num_gpu_blocks` 188 against 2960; 104 of
-104 `cached_tokens` violate both moduli). Checklist item 5 below cannot be done
+is in the boot log and the instrument the brain's seal rests on cannot see it
+(RE-WORDED 2026-10-16 22:01Z on gx10-1's correction: `cache_config_info.block_size` DOES
+read 2960 on the candidate, from its own pre-arm bank; the earlier '4 on both'
+was the live engine's reading carried over unchecked. The instrument that fails
+is invariant 1's `cached_tokens` GCD: 1600 on live, 1 on the candidate, 104 of
+104 values violating both moduli; and `block_size` cannot replace it because it
+reads 4 on live against a measured 1600). Checklist item 5 below cannot be done
 as written against this engine, and the brain's prefix seal rests on the same
 quantisation; before any cutover the block-quantisation question is answered
 (does this engine quantise its cache hits at all, and what does the seal align
 to) and the invariant's instrument re-derived. The same image also booted 21.5
 percent smaller in KV than the morning's boot (468,733 against 596,603 tokens);
-no one-boot capacity claim is made. Results 194 carries the figures.**
+no one-boot capacity claim is made. Results 194 carries the figures.
+CORRECTED 2026-10-16 22:01Z (gx10-1's results agent, from the rows): THE LATENCY RESULT
+REVERSES. The candidate's 96 warm rows are bimodal (60 cache hits at 70.7 ms, 36
+total misses at 9,774.9 ms); over the identical 96 bodies it spends 356.3 s
+against L1's 240.5 s and L2's 237.9 s, +48.2 percent, and +25.9 percent over all
+144 rows; on the two rows where neither engine hit the cache it is 4.6 and 6.6
+percent slower. The per-case medians hid a 36-row mode. D < 0.5*E still holds on
+every case. Capacity is settled from the CONTROL: the live engine's own KV swung
+654,602 to 881,894 tokens (+34.72 percent) across two boots of one container,
+larger than the candidate's swing; KV is the remainder after weights plus
+non-torch memory (70.64 against 72.7 GiB on the two candidate boots). Stage 5
+now has two reasons to wait: the GCD instrument, and a candidate slower in
+aggregate under production's own prompts.**
 
 **Stage 5, the cutover, only on a green stage 4.** Through the live-plan
 tooling with its image baseline moved to the new digest as a reviewed change

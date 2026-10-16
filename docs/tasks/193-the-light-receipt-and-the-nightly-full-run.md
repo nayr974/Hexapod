@@ -114,6 +114,15 @@ Tier A for the replay arm. From this brief:
    whose brain is STOPPED (task 69's manifest) writes no `runs` row at all, so its
    cost unit is held minutes times the arrival rate at that hour over adjacent
    days, never a `TierUnavailable` count.
+   RESTORED 2026-10-16 22:01Z (gx10-1, the same author): the retraction was wrong. The 11
+   were read on the gateway ledger (`source='model_gateway'` carrying
+   TierUnavailable: 11 inside 10:40:09 to 11:00:31Z by two agreeing paths; 108
+   that day by hour 00Z 33, 01Z 38, 02Z 5, 05Z 20, 06Z 1, 10Z 10, 11Z 1), where
+   the brain's own writer records a tier failure that never becomes a `runs`
+   row; the retraction censused `runs` (0 in the window, 19 that day). S3.6's
+   11 STANDS as the window's cost; the empty-house observation stands of `runs`
+   alone. The rule gains its reason: a census over the wrong table returns a
+   clean zero that reads as a refutation.
 
 ## Constraints
 
