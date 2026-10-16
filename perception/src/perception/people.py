@@ -381,6 +381,17 @@ class Occupancy:
         return len(self.names) + self.unknowns
 
 
+#: TASK 210: the BOTTOM rung of `entity_key`'s ladder, named because the
+#: arrival wake refuses it. An entity sits here from the moment `_bind` admits
+#: it until the ledger mints a pid, and `Track.pid_minted`'s own field comment
+#: is the principle: "a track becomes a person on the same evidence the ledger
+#: needs to mint it". The rung is read off the KEY rather than off
+#: `entity.pid`, which can hold a PROVISIONAL cluster id before the mint (the
+#: same field comment says the string cannot say which side of the mint it is
+#: on); the key can, because the model only spells `anon:` once it has decided.
+TRACK_RUNG = "tr:"
+
+
 def entity_key(track: Track, now: float) -> str:
     """rules 5, "Room-model keying" (`room_model.py:492-508`, `537-554`):
     `id:<name>` else `anon:<pid>` else `tr:<track_id>`, where the name is the
@@ -1217,11 +1228,21 @@ class PeopleModel:
                                  identity=entity.identity, pid=entity.pid,
                                  detail={"away_s": round(now - left_at, 3)}))
             return
-        # Not a re-enter, so this is the first time this name has been present
-        # in this visit: the same question `_maybe_enter` asks for a row that
-        # is born already named, asked at the moment the name arrives instead.
-        if entity.identity:
-            self._maybe_arrival_wake(entity, now, prior_seen)
+        # Not a re-enter, so this is the first time this HANDLE has been
+        # present in this visit: the same question `_maybe_enter` asks for a
+        # row that is born already named, asked at the moment the handle
+        # arrives instead.
+        #
+        # TASK 210 DROPPED THE `if entity.identity:` HERE TOO, and this is the
+        # other half of the `tr:` refusal above. The ladder is
+        # `id:<name>` / `anon:<pid>` / `tr:<track id>`, so a stranger's handle
+        # improves `tr: -> anon:` the moment the ledger mints them -- 468 such
+        # migrations in fifteen days on gx10-1 -- and THAT is the instant an
+        # unnamed person becomes someone to wake for. Without this call the
+        # mint-gated wake above could never fire for a person who arrived as a
+        # bare track, which is every stranger: `_maybe_enter` runs once per
+        # entity and by the time the pid exists the entity has already entered.
+        self._maybe_arrival_wake(entity, now, prior_seen)
 
     # ---- enter / leave ---------------------------------------------------
 
@@ -1381,6 +1402,30 @@ class PeopleModel:
         one `prior_seen` carries both without ambiguity.
         """
         name = entity.identity or entity.was_known_as or ""
+        #: **A BARE TRACK IS A CANDIDATE, NOT YET A PERSON** (gx10-1's replay
+        #: gate, 2026-10-16, and it refuted the first version of this method).
+        #:
+        #: `entity_key`'s bottom rung is `tr:<track id>`, and an entity sits
+        #: there from the moment `_bind` admits it until the ledger mints a
+        #: pid. The first cut of 210 keyed the unnamed wake on `entity.key`
+        #: and so fired on that rung: the replays show `arrival:tr:df0a8a` at
+        #: 1.126 s against a person whose pid (`7c32c7`) does not exist yet.
+        #: The claim this replaces -- "floored by the mint rule, one wake per
+        #: newly minted anonymous person" -- WAS FALSE, because the mint floor
+        #: guards the PID and the `tr:` rung is one below it. A track lost and
+        #: re-acquired takes a new `tr:` key, so that shape was one wake per
+        #: TRACK: the churn the `was_known_as` arm above exists to prevent,
+        #: arriving through the key arm instead of through a demotion.
+        #:
+        #: So an unnamed subject needs a MINTED pid. `person.enter` on the
+        #: `tr:` rung still happens and still says somebody is there; what it
+        #: does not do is wake a sleeping robot for a face the room has not
+        #: yet decided is a person. That is Ryan's own caveat in the words he
+        #: used -- "even if we are being conservative with reacting to camera
+        #: tracks because of the ghosts" -- and the promotion to `anon:<pid>`
+        #: asks this question again through `_rekeyed`, one rung later.
+        if not name and entity.key.startswith(TRACK_RUNG):
+            return
         subject = name or entity.key
         if prior_seen is not None and subject in prior_seen:
             last = prior_seen[subject]        # as it stood BEFORE this tick
