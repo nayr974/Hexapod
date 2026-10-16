@@ -56,14 +56,38 @@ conversation for example."
 
 ## Ruling (the planning session's, amended)
 
-1. **The arrival wake fires on the DETECTION, named or not.** Both branches of
-   `_maybe_enter` (enter and reappear) call `_maybe_arrival_wake`, and the
-   `if entity.identity:` guard goes: design 67 says "a new person is detected",
-   and a robot that wakes only for a face it has already named is asleep for
-   every stranger and for Ryan on the anon rung. The 300 s clause (`prior_seen`)
-   stays as the guard against a sighting inside the same tick. Perception code,
-   so the receipt is FULL and the replays run on gx10-1 before the push (the
-   recordings are there); gx10-2 builds and asks gx10-1 for the replay arm.
+1. **The arrival wake fires on the DETECTION, named or not, and the REST wake is
+   decoupled from speech** (RULED 2026-10-16 19:5xZ at gx10-2's stop, which drove
+   the chain: perception wake row, `presence.parse`, `vocabulary` must return
+   text, `Wake.speaks`, a presence TURN, `gates.py:1643`, the ONLY early rest
+   wake; `vocabulary` refuses every unnamed arrival spelling by construction
+   (`presence.py:288-292`: `arrival:None`, `arrival:`, `arrival:anon:450ed9`,
+   `arrival:tr:7` all REFUSED, driven), so the perception half alone would land
+   green and change nothing). Shape (c), with (b) load-bearing:
+   - Perception: both branches of `_maybe_enter` (enter and reappear) call
+     `_maybe_arrival_wake`, the `if entity.identity:` guard goes, and the wake is
+     KEYED ON THE ROSTER KEY, not the name (`_maybe_arrival_wake` keys
+     everything on `entity.identity or ""`, so an unnamed entity would look up
+     `""`, find nothing, and the clauses would pass VACUOUSLY, waking the robot
+     for every ghost past the mint floor): the re-greet interval
+     (`REGREET_AFTER_SECONDS`) and task 35 A's same-tick fix (`prior_seen`)
+     both ask the roster key's own last sighting, and the kind names the key
+     when there is no name (the worker's spelling, named in the results); the
+     vacuous-pass case is its own arm. Design 67: "a new person is detected".
+   - Brain: the mind's presence job, which reads every perception wake row each
+     second, calls `rest.wake("presence")` on ANY arrival wake row it parses,
+     named or not, before and independent of whether the row speaks, through
+     the same three lines the turn gate uses (the frame to the body, the save),
+     factored so both callers share them; the unnamed kind is a deliberate
+     non-speaking kind in `vocabulary` ("wake only", never logged as unknown).
+     A stranger walking in wakes the robot and it looks; it speaks only when the
+     dwell wake (`unknown:<pid>:dwell`, 20 s) or a named arrival gives it
+     something to say, so results 35 W.4's greet-then-ask-who pair cannot recur
+     from this path. `BRAIN_MIND_PRESENCE_WAKES` governs SPEECH only; the rest
+     wake on the event does not consult it. A wake, not a stir.
+   - Perception code is in the span, so the receipt is FULL and the replays run
+     on gx10-1 before the push (the recordings are there); gx10-2 builds and asks
+     gx10-1 for the replay arm.
 2. **The look becomes measurable, in the smaller form.** `who` (the roster key or
    `track:`) and the policy kind go on the pose row the body executes, written
    by the relay at command cadence, so arrival-to-first-look is one join. This
@@ -87,6 +111,12 @@ conversation for example."
    the same-tick sighting still refused by `prior_seen`; the reverse-apply on the
    pre-210 source with an unnamed enter showing NO wake (the defect reproduced).
    The replay gate on gx10-1 before the push, by name in the results.
+   Brain-half arms (added 19:5xZ): a resting robot, an unnamed arrival row,
+   `presence_wakes` OFF, no turn submitted, `resting` False on the next tick with
+   the rest frame emitted; a named arrival with `presence_wakes` ON, one wake and
+   one turn, idempotent; the dwell wake still the only speaker for an unnamed
+   person; the reverse-apply on the pre-210 brain showing the unnamed row refused
+   as an unknown kind and the robot still resting.
 3. **gx10-2, ruling 2.** The two keys on the pose row from the writer (the
    fixture built by calling it); `row_keys` in both modules in one commit if a
    pin covers the row; a reader test that joins an arrival to the first pose row
