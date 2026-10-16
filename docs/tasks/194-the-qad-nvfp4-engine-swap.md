@@ -69,11 +69,40 @@ read (attention block, KV pool, concurrency, listeners), the restart policy
 proved by read-back. Checklist item 6: MTP is the card's whole point, so it is
 ON for the bench with invariant 2's withheld-block question measured (the
 first warm's `cached_tokens`, the seal against the block) rather than assumed
-either way; a finding, not a default. The first request is production's exact
+either way; a finding, not a default. SUPERSEDED 2026-10-16 18:07Z (the planning
+session's ruling at gx10-1's stage 4 design): MTP is OFF for stage 4, as it was
+for the boot that served (`194c-boot.log:46` `speculative_config=None`,
+`standin_create_c.sh:504`) and as the migration checklist's item 6 says ('MTP
+off until the withheld block is handled', `turn-latency-invariants.md:1026`);
+the withheld block is what S3.2 found moving 1600 to 2960. The live engine runs
+without MTP (mtp0), so stage 4 compares like with like, and the ON sentence
+above was written before stage 3 found the block. The MTP arm is STAGE 4b, on
+the stand-in, after the withheld-block question has a measured answer; a green
+stage 4 licenses a cutover to a non-MTP candidate equal in features to the live
+engine, and decision 80's 'when' carries that the card's headline feature is
+untested until 4b. The first request is production's exact
 shape (`chat_template_kwargs.enable_thinking: False`, the tool list, a cached
 prefix of six blocks), never a stand-in payload.
 
-**Stage 4, the bench against the live engine, interleaved.** TTFT and decode
+**Stage 4, the bench against the live engine, interleaved.** (RULED 2026-10-16 18:07Z on
+gx10-1's design: the bracket L1, B1, L2 on one port with producers held about
+38.5 minutes is the finest affordable interleave, because one boot costs 3x one
+arm; `L2 - L1` is the box's own drift over the span, with the escalation rule
+fixed in text before L1 runs. Two engines at reduced GMU is infeasible: live
+weights 68.30 GiB plus candidate 70.64 GiB is 138.94 against 121.61 available
+before any KV. The hold is taken AS SOON AS THE HARNESS REPAIRS ARE GREEN, not
+held for the 09:00-14:00Z empty band (Ryan, 2026-10-15: the robot being offline
+is never a concern); announced to gx10-2 before the stop; the cost line is held
+minutes times his voice/web arrival rate at that hour over the three adjacent
+days, plus the jobs the grid names, because a stopped brain writes no `runs`
+row and `TierUnavailable` is zero by construction on every arm. Two harness
+repairs first: `suite.py:62` calls the deleted `GatewayConfig.default()`, and
+`run.py:18,23` hardcode `qwen38-flash`, so on the candidate arm every call
+returns the LIVE engine's serve stamp as the candidate's and the boot-identity
+guard at `:118` compares the stopped container to itself; `--container` becomes
+required with a `State.Running is True` assertion. Records are read from
+origin, never from the live checkout, which sits at the last receipted commit
+by design and was 37 commits behind when an agent read results 194 there.) TTFT and decode
 rate on the frozen conversation suite (task 60's protocol) with the control
 interleaved; tool-call parsing under `qwen3_xml` against the robot's tool
 calls (177's full list); the social bid's cache behaviour (172's shape); the

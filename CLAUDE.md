@@ -3551,7 +3551,13 @@ other worker's box; a brief names the box it is for.
   EVERY consumer that reached the engine: `runs` by gate and session AND
   `model_gateway` errors by tier, each against adjacent control windows, and a
   zero whose consumer has written nothing for hours is an exposure reading, not a
-  measurement. And A WINDOW TAKEN AND TOLD ONLY
+  measurement. RETRACTED BY THE SAME AUTHOR 2026-10-16 18:07Z: the 11 were the failed
+  stage-3 attempts at 00Z to 05Z (by hour: 9, 7, 1, 2), and the window itself
+  held 0 such rows and 0 `runs` rows of any kind, as do hours 08Z to 14Z on each
+  of three days; the original zero was right by accident (an empty house), the
+  'correction' imported four unrelated hours, and the rule it was written to
+  illustrate stands on its own. A census bounded to the window is read before a
+  figure is called the window's. And A WINDOW TAKEN AND TOLD ONLY
   TO THE PEER IS UNRECORDED: the first successful 194c boot (serve line
   10:50:34.406Z) lived in two peer messages for two hours before the planning
   session heard of it; the step line goes to the record first (the perception

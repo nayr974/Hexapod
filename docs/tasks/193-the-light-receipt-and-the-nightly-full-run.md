@@ -104,6 +104,16 @@ Tier A for the replay arm. From this brief:
    counts BOTH tables (`runs` by gate and session; `model_gateway` errors by tier),
    each beside adjacent controls, and names a zero as exposure when its consumer
    has been silent for hours.
+   RETRACTED 2026-10-16 18:07Z (gx10-1's second census of the same window): the 11 were NOT
+   in the window. By hour, tier-a `TierUnavailable` on 2026-10-16 is 00Z 9, 01Z 7,
+   02Z 1, 05Z 2 (the failed stage-3 attempts) and 0 inside 10:40:09 to 11:00:31Z,
+   where `runs` also held 0 rows of any kind; hours 08Z to 14Z carry zero runs on
+   each of 10-14, 10-15 and 10-16. The original zero stood, for a reason neither
+   reading gave: an empty house. The RULE stands (both tables, adjacent controls,
+   a silent consumer's zero is exposure); the FIGURE is withdrawn. And a window
+   whose brain is STOPPED (task 69's manifest) writes no `runs` row at all, so its
+   cost unit is held minutes times the arrival rate at that hour over adjacent
+   days, never a `TierUnavailable` count.
 
 ## Constraints
 
