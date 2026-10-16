@@ -43,6 +43,26 @@ read of what the operator was last told.
   line the chain continues past.
 - No change to what a hold means or to the receipt's own announcement; this is
   the operator's half made mechanical.
+- **ADDED 2026-10-16 19:4xZ, the third element (both boxes' finding, three
+  measured cases in one evening).** A refusal alone makes the race fair in one
+  direction only. The union route makes a RECEIPTED CODE PUSH STARVABLE: it
+  re-runs ruff, shadow-lint over 612 files and record-check (two to four
+  minutes) and then asserts origin is still an ancestor, while a docs push
+  needs no receipt and retries at no cost; with three writers on origin the
+  quiet writer loses, and a retry buys another lint's exposure (gx10-1's stage 4
+  push rejected twice at exit 8, 19:1xZ to 19:3xZ, by a planning docs push and
+  a gx10-2 docs push, the latter started before the hold request and not
+  stoppable because its captured pid was a `pgrep -f` match on the waiter's own
+  command line). An announcement cannot reach a session already mid-push, and
+  the planning session is outside the two-box loop by construction. So the gate
+  gains a way for a holder to TAKE origin for the length of one push, with the
+  asymmetry in the gate's rules and not in anyone's judgement: a receipted code
+  push outranks a docs push, because a docs push can be retaken for nothing and
+  a receipted one cannot. The worker designs the take (a short-lived marker all
+  three writers' gates honour, or a retry order that yields to a receipted
+  span; it names which and why) and states plainly what the record cannot see.
+  The planning session's own half, standing from tonight: its records are
+  batched into fewer pushes, and it holds origin on request.
 
 ## Steps
 
