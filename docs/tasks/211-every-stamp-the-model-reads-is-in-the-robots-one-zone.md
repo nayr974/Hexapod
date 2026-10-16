@@ -125,7 +125,21 @@ quoted here; those are its facts.)
    NOT ruled; if a reader cannot tolerate the split night, the worker says
    which and stops. gx10-1 reads the exposure tonight before any of this lands:
    at about 05:00Z the rendered `Today is` date beside the `## Now` line's
-   date, as two dates and the instant, never recalled text.
+   date, as two dates and the instant, never recalled text; beside them the last
+   three `boundary_0400` fire stamps from the store's own rows.
+   ADDED 2026-10-16 23:32Z: the scheduler is NOT on this path and is not changed: `jobs.yaml:29`
+   carries `timezone: America/Vancouver` as a field and `scheduler.py:119`
+   constructs `ZoneInfo(jobs.timezone)`, so every cron line runs in the robot's
+   zone whatever the box's (observed: `boundary_0400` at 11:00:03Z). The prose
+   at `jobs.yaml:18-20` ('the timezone is the box's own') is false about the
+   premise the field overrides and is corrected in 2b's commit. The census shape
+   from gx10-2's source read: `day_boundary()`'s three production callers all
+   name a session id, so `default_session_id` (the day key as a session id) is
+   a fallback; the prelude reads `state.day_boundary` first and falls back to
+   `service_day(now)`; and the boundary job fires at 04:00 Vancouver, an instant
+   where both zones' dates agree, so the stored row is right by coincidence.
+   The exposure is therefore the fallback path and first boot, which is what
+   gx10-1's 05:00Z read measures; the function is fixed either way.
 
 ## Done means
 
