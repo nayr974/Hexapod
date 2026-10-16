@@ -129,6 +129,53 @@ def empty():
 
 
 # =====================================================================
+# TASK 210 (2026-10-16): THE WAKE FIRES ON THE DETECTION, NAMED OR NOT
+# =====================================================================
+#
+# Every assertion below that reads `== ["arrival:Ryan"]` was written when the
+# call sat behind `if entity.identity:`, so the ONLY wake a visit could mint
+# was the named one. 210 removed that guard from both `_maybe_enter` branches,
+# because gx10-1's census (results 210 section 1) measured what it cost:
+# `person.enter` carried a non-NULL identity on 0 of 98 rows in a day, so the
+# wake fired zero times and a stranger -- or Ryan on the `anon:` rung -- never
+# woke the robot at all.
+#
+# SO A VISIT NOW MINTS TWO WAKES AND THIS FILE'S OWN COMMENT ALREADY SAID IT
+# WOULD: "a person is admitted on DETECTIONS about 0.9 s into a visit and named
+# by section 2's vote at 2.0 s, so the room says 'somebody came in' under the
+# anonymous key and then 'it is Ryan'". Before 210 the first of those minted
+# nothing. Now it mints `arrival:tr:<id>` -- which ENDS SLEEP and says nothing,
+# because `presence.arrival_key` makes it a deliberate non-speaking kind -- and
+# the second still mints `arrival:Ryan`, which speaks.
+#
+# THE INVARIANT THAT MATTERED IS UNCHANGED AND IS ASSERTED AS ITSELF BELOW:
+# **exactly one SPEAKING wake per arrival.** `speaking()` is the filter, and a
+# second `arrival:<name>` would still be the double-greeting these tests were
+# written to prevent.
+
+
+def speaking(wakes):
+    """The wakes that can become a sentence: a named `arrival:`, or a dwell.
+
+    `presence.vocabulary` is the decider and this mirrors its answer rather
+    than re-deriving it, because a test that invented its own spelling of
+    "speaks" is how a reader and a writer come to disagree (the whole of
+    `brain/row_keys.py`'s reason for existing).
+    """
+    from brain.mind_loop.presence import arrival_key, arrival_subject
+
+    return [w for w in wakes
+            if arrival_subject(w["kind"]) is not None and arrival_key(w["kind"]) is None]
+
+
+def wake_only(wakes):
+    """The wakes that end sleep and say nothing: an UNNAMED arrival."""
+    from brain.mind_loop.presence import arrival_key
+
+    return [w for w in wakes if arrival_key(w["kind"]) is not None]
+
+
+# =====================================================================
 # 1. the defect: a return after the linger wakes the robot, exactly once
 # =====================================================================
 
@@ -148,9 +195,14 @@ def test_a_known_identity_returning_after_the_linger_wakes_exactly_once():
     # --- the first visit: ten seconds in frame ------------------------
     room.run(10.0, present(ryan))
     first = room.take_wakes()
-    assert [w["kind"] for w in first] == ["arrival:Ryan"]
-    assert first[0]["away_s"] is None                 # never seen before
-    assert first[0]["key"] == "id:Ryan"
+    # TASK 210: the anonymous admission wakes first and says nothing; the name
+    # arrives a second later and speaks. ONE SPEAKER, which is the invariant.
+    assert [w["kind"] for w in speaking(first)] == ["arrival:Ryan"]
+    assert [w["named"] for w in speaking(first)] == [True]
+    assert len(wake_only(first)) == 1 and wake_only(first)[0]["named"] is False
+    named = speaking(first)[0]
+    assert named["away_s"] is None                    # never seen before
+    assert named["key"] == "id:Ryan"
     # TASK 35 PART C AMENDED THIS LINE, AND THE AMENDMENT IS THE DEPLOYED
     # TRUTH RATHER THAN A WEAKENING. A person is admitted on DETECTIONS about
     # 0.9 s into a visit and named by section 2's vote at 2.0 s, so the room
@@ -184,12 +236,12 @@ def test_a_known_identity_returning_after_the_linger_wakes_exactly_once():
     # --- he comes back ------------------------------------------------
     room.run(10.0, present(ryan))
     back = room.take_wakes()
-    assert [w["kind"] for w in back] == ["arrival:Ryan"], (
+    assert [w["kind"] for w in speaking(back)] == ["arrival:Ryan"], (
         "the return after the linger minted no wake: this is the ordering "
         "defect of results 34 -- the sighting that makes him known is the "
         "sighting the 300 s clause is asking about")
-    assert back[0]["away_s"] >= REGREET_AFTER_SECONDS
-    assert back[0]["away_s"] == pytest.approx(away, abs=15.0)
+    assert speaking(back)[0]["away_s"] >= REGREET_AFTER_SECONDS
+    assert speaking(back)[0]["away_s"] == pytest.approx(away, abs=15.0)
 
     # --- and staying is not arriving ----------------------------------
     room.run(30.0, present(ryan))
@@ -208,7 +260,7 @@ def test_the_stamp_is_still_current_when_the_publisher_reads_it():
     room = Room()
     ryan = face(emb=RYAN, label="Ryan")
     room.run(10.0, present(ryan))
-    assert room.kinds() == ["arrival:Ryan"]
+    assert [w["kind"] for w in speaking(room.model.wakes)] == ["arrival:Ryan"]
     assert room.model.identity_last_seen["Ryan"] == room.t
     states = room.model.identity_states(room.t, unresolved_in_frame=True)
     assert states == {"Ryan": "present"}
@@ -239,7 +291,37 @@ def test_a_return_inside_three_hundred_seconds_mints_no_wake():
     assert "id:Ryan" not in room.model.entities
     room.run(120.0, empty, dt=1.0)                    # 180 s away, inside 300
     room.run(20.0, present(ryan))                     # and back
-    assert room.take_wakes() == []
+    back = room.take_wakes()
+    # THE NAMED WAKE IS STILL REFUSED, which is this test's subject and the
+    # clause 210 did not touch: `arrival:Ryan` is asked against
+    # `identity_last_seen["Ryan"]`, 180 s < 300, no wake, no greeting.
+    assert speaking(back) == []
+
+    # TASK 210, AND IT IS A REAL BEHAVIOUR CHANGE RATHER THAN A WEAKENING:
+    # the robot DOES open its eyes, once, for the anonymous arrival.
+    #
+    # The test's own comment below already names the mechanism -- "the two
+    # `person.enter` rows are the two anonymous arrivals" -- and before 210
+    # neither of them minted anything, because the guard asked for a name they
+    # did not have yet. The second one now mints a wake-only row.
+    #
+    # WHY THAT IS THE RIGHT ANSWER AND NOT A HOLE IN THE RE-GREET RULE. The
+    # re-greet rule is about GREETING somebody by name, and nobody is greeted
+    # here: `presence.arrival_key` makes this kind non-speaking, so the robot
+    # looks up and says nothing. A person has walked back into the room and
+    # the robot cannot yet know it is the same person -- it has a fresh track
+    # under a fresh key, which is precisely what "a new person is detected"
+    # means to a camera. Refusing the wake would mean the robot stays asleep
+    # while somebody stands in front of it, which is the fault 210 exists for.
+    #
+    # AND THE COST IS FLOORED, not free: `_maybe_enter` fires once per ENTITY,
+    # and an entity exists only after `persons.MINT_FRAMES` consistent
+    # observations inside `persons.MINT_WINDOW_S`, so a flickering track does
+    # not mint a wake per flicker. The exposure is one wake per newly minted
+    # anonymous person, which is the honest reading of the ruling.
+    assert len(wake_only(back)) == 1
+    assert wake_only(back)[0]["named"] is False
+    assert wake_only(back)[0]["identity"] is None
     kinds = [t for _, t, _ in room.events]
     # `person.reappear` is the load-bearing one and it is keyed on the NAME:
     # rules 5's "a same-key re-enter within 600 s". Task 35 Part C moved the
@@ -303,13 +385,20 @@ def test_a_second_known_person_arriving_wakes_for_the_second_only():
     sam = face(x=900.0, emb=SAM, label="Sam")
 
     room.run(20.0, present(ryan))
-    assert room.kinds() == ["arrival:Ryan"]
+    assert [w["kind"] for w in speaking(room.model.wakes)] == ["arrival:Ryan"]
     room.take_wakes()
 
     room.run(20.0, present(ryan, sam))
     second = room.take_wakes()
-    assert [w["kind"] for w in second] == ["arrival:Sam"]
-    assert second[0]["key"] == "id:Sam"
+    # TASK 210: Sam is admitted anonymously and named a second later, so his
+    # visit mints a wake-only row and then the speaking one. RYAN MINTS
+    # NEITHER, which is this test's subject: a name already in the room is not
+    # an arrival, and the unnamed wake is Sam's alone -- its key is his fresh
+    # track, never Ryan's `id:Ryan`.
+    assert [w["kind"] for w in speaking(second)] == ["arrival:Sam"]
+    assert speaking(second)[0]["key"] == "id:Sam"
+    assert len(wake_only(second)) == 1
+    assert wake_only(second)[0]["key"] != "id:Ryan"
     assert set(room.model.names(room.t)) == {"Ryan", "Sam"}
     assert room.model.snapshot(room.t)["n_present"] == 2
 
@@ -337,3 +426,146 @@ def test_the_known_transition_is_the_real_state_machine_not_a_hand_set_flag():
     assert [t.status for t in live] == [STATUS_KNOWN]
     assert [t.label for t in live] == ["Ryan"]
     assert list(room.model.entities) == ["id:Ryan"]
+
+
+# =====================================================================
+# 4. TASK 210 RULING 1's own arms: the stranger, the reappear branch,
+#    the same-tick guard, and the reverse-apply
+# =====================================================================
+
+
+def stranger(x: float = 100.0) -> Face:
+    """A detected face the gallery does not know. No match, so no label ever.
+
+    The whole population ruling 1 is about: gx10-1's census found
+    `person.enter` carrying a non-NULL identity on 0 of 98 rows in a day, and
+    this is what those rows are made of.
+    """
+    det = Detection(
+        bbox=(x, 100.0, x + 200.0, 300.0), score=0.9,
+        landmarks=np.zeros((5, 2), dtype=np.float32),
+        pose=Pose(yaw_ratio=0.1, eye_roll_deg=0.0),
+        admitted=True, identifiable=True,
+    )
+    return Face(detection=det, embedding=unit(0, 0, 1, 0, 0, 0, 0, 0), match=None)
+
+
+def test_a_stranger_arriving_mints_a_wake_and_it_does_not_speak():
+    """**THE DEFECT OF 210 IN ONE TEST, perception side.** Nobody the robot can
+    name has arrived, and before 2026-10-16 that minted nothing at all."""
+    from brain.mind_loop.presence import arrival_key, vocabulary
+
+    room = Room()
+    room.run(10.0, present(stranger()))
+    wakes = room.take_wakes()
+
+    assert len(wakes) == 1, [w["kind"] for w in wakes]
+    assert wakes[0]["named"] is False
+    assert wakes[0]["identity"] is None
+    # The kind names the ROSTER KEY, and the brain reads it as a deliberate
+    # non-speaking kind rather than as an unknown one.
+    assert arrival_key(wakes[0]["kind"]) == wakes[0]["key"]
+    assert vocabulary(wakes[0]["kind"], wakes[0]) is None, "it must not speak"
+
+
+def test_the_reappear_branch_wakes_too_which_is_the_branch_that_never_asked():
+    """THE HALF THE CENSUS FOUND BY ITS ROWS RATHER THAN BY READING THE CODE:
+    `person.reappear` carried an identity on 16 of 16 rows and sat in the
+    branch that never called the wake. Both branches ask now.
+
+    Driven through the model rather than by calling `_maybe_enter`: the
+    reappear branch is reached only by a same-key re-enter inside
+    `PERSON_ENTER_REFRACTORY_S`, which is a sequence and not a flag.
+    """
+    room = Room()
+    ryan = face(emb=RYAN, label="Ryan")
+    room.run(20.0, present(ryan))
+    room.take_wakes()
+
+    # THE WINDOW THIS ARM HAS TO SIT IN, and finding it is half the test.
+    # A reappear is a same-key re-enter inside `PERSON_ENTER_REFRACTORY_S`
+    # (600 s), and a wake needs the subject unseen for `REGREET_AFTER_SECONDS`
+    # (300 s). Both hold only between 300 and 600 s, so an absence of 60 s --
+    # the obvious fixture -- reaches the branch and is CORRECTLY refused by the
+    # clause, which is a pass that would have proved nothing. 400 s is inside
+    # both bounds and the arm is therefore discriminating.
+    left_at = room.t
+    room.run(60.0, empty)
+    assert "id:Ryan" not in room.model.entities
+    room.run(340.0, empty, dt=5.0)
+    away = room.t - left_at
+    assert REGREET_AFTER_SECONDS < away < PERSON_ENTER_REFRACTORY_S, away
+    room.run(20.0, present(ryan))
+
+    kinds = [t for _, t, _ in room.events]
+    assert kinds.count("person.reappear") >= 1, "the branch was not reached"
+    back = room.take_wakes()
+    assert back, (
+        "the reappear branch minted no wake: it is the branch the row with the "
+        "name was in, and before 210 it never asked")
+
+
+def test_the_same_tick_sighting_is_still_refused_for_an_unnamed_person():
+    """`prior_seen` IS TASK 35 PART A's FIX AND 210 DID NOT WEAKEN IT -- it
+    extended it to a subject that has no name.
+
+    The fault it guards: the sighting that makes a person present is the same
+    sighting the clause asks about, so `now - last == 0.0` and no absence of
+    any length could satisfy it. For an unnamed person the pre-210 code asked
+    a NAME-keyed map for `""`, found nothing, and the clause would have passed
+    VACUOUSLY -- a guard that stops guarding without saying so. The unnamed
+    subject now has its own pre-tick value.
+    """
+    room = Room()
+    room.run(10.0, present(stranger()))
+    first = room.take_wakes()
+    assert len(first) == 1
+
+    # Standing still is not arriving, for a stranger as for a name.
+    room.run(30.0, present(stranger()))
+    assert room.take_wakes() == []
+    # And the map really is being read: the key is stamped and current.
+    key = first[0]["key"]
+    assert room.model.key_last_seen[key] == pytest.approx(room.t, abs=TICK * 2)
+
+
+def test_THE_PRE_210_SOURCE_MINTS_NO_WAKE_FOR_THE_SAME_STRANGER(monkeypatch):
+    """**THE REVERSE-APPLY: the defect reproduced, not only a mutant killed.**
+
+    The pre-210 source is `_maybe_arrival_wake` behind `if entity.identity:`,
+    which is the one condition 210 removed from `_maybe_enter`. Restored here
+    on the live class, driven on the SAME fixture as the first arm.
+
+    THE DENOMINATOR, so "no wake" is not a sequence that never ran: the
+    wrapper counts every call the enter pass made, and the identity it saw.
+    """
+    reached: list[object] = []
+    real = PeopleModel._maybe_arrival_wake
+
+    def pre_210(self, entity, now, prior_seen=None):
+        reached.append(entity.identity)
+        if entity.identity:                      # the guard 210 removed
+            real(self, entity, now, prior_seen)
+
+    monkeypatch.setattr(PeopleModel, "_maybe_arrival_wake", pre_210)
+
+    room = Room()
+    room.run(10.0, present(stranger()))
+
+    assert room.take_wakes() == [], "the pre-210 source minted a wake"
+    # The denominator: the enter pass DID reach the wake, once, and the guard
+    # refused it because the entity had no name -- which is the whole fault.
+    assert len(reached) == 1, reached
+    assert reached == [None], reached
+
+    monkeypatch.undo()
+    assert PeopleModel._maybe_arrival_wake is real, "the harness left the class patched"
+
+
+def test_THE_SAME_STRANGER_ON_THE_REAL_SOURCE_MINTS_ONE():
+    """The reverse-apply's other half, as its own arm so the pair reads as a
+    comparison and does not share a `Room` with its own before."""
+    room = Room()
+    room.run(10.0, present(stranger()))
+    wakes = room.take_wakes()
+    assert len(wakes) == 1 and wakes[0]["named"] is False

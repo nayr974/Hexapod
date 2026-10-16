@@ -1640,12 +1640,38 @@ class GateStack:
         ledger's own rest rows can be joined to the arrival that caused them.
         """
         if turn.trigger in ("voice", "web", "presence") and self.config.rest_mode != MODE_OFF:
-            self.rest.wake("name" if name else turn.trigger)
-            frame = self.rest.take_frame()
+            frame = self.wake_now("name" if name else turn.trigger)
             if frame is not None:
                 frames_out.append(frame)
-            self.rest.save(self.store, writer=self.writer)
         return GateDecision.admitted(" ".join(trace) or "gates:off")
+
+    def wake_now(self, reason: str) -> Any:
+        """Wake the scalar, take the frame, save the row. The frame, or None.
+
+        TASK 210 FACTORED THIS OUT OF `_early_wake`, WHICH WAS ITS ONLY
+        CALLER, because it has a second one now and the three lines are a
+        sequence rather than three statements: the frame must be taken AFTER
+        the wake (it is the change the wake made) and the row written whether
+        or not a frame came back (`take_frame`'s change gate legitimately
+        returns None for a wake that moved nothing, and the row is still the
+        state). A second caller that reimplemented them in a different order
+        would be a wake the body never hears about, or a row that disagrees
+        with the frame already sent.
+
+        The second caller is `brain/mind_loop/loop.py`'s presence job, which
+        wakes on an ARRIVAL EVENT with no turn behind it (task 210 ruling 1):
+        before 2026-10-16 the only way out of sleep on somebody walking in was
+        a greeting turn, so a robot that had nothing to say stayed asleep and
+        still while Ryan stood in front of it. That caller has no `frames_out`
+        to append to -- there is no decision and no run -- so it pushes the
+        returned frame itself; `rest_mode` is checked by `_early_wake`
+        above and by the mind loop's own wiring, not here, because this method
+        is the mechanism and the policy belongs with each caller.
+        """
+        self.rest.wake(reason)
+        frame = self.rest.take_frame()
+        self.rest.save(self.store, writer=self.writer)
+        return frame
 
     @staticmethod
     def _apply(ruling: Ruling, mode: str, trace: list[str]) -> GateDecision | None:

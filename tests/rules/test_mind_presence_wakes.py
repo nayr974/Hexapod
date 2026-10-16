@@ -594,3 +594,198 @@ async def test_a_disabled_consumer_reports_and_still_does_not_move(store):
     assert result["skipped"] == "disabled"
     assert result["scanned"] == presence.BATCH and result["consumed"] == 0
     assert read_state(store, presence.CURSOR_STATE)["last_id"] == before
+
+
+# ======================================================================
+# 4. TASK 210 RULING 1: the arrival ENDS SLEEP, with or without a greeting
+# ======================================================================
+#
+# Before 2026-10-16 the only way out of sleep on somebody walking in was
+# `turn/gates.py`'s early rest wake, which is reached by a `trigger="presence"`
+# TURN, which exists only if the wake row SPEAKS, which needs `vocabulary` to
+# render a NAME. gx10-1's census (results 210 section 1) measured the three
+# consequences: `person.enter` carried a non-NULL `$.identity` on 0 of 98 rows
+# in a day, so an unnamed arrival woke nothing; `person.reappear` carried one
+# on 16 of 16 and sat in the branch that never asked; and with
+# `BRAIN_MIND_PRESENCE_WAKES` off NOTHING woke the robot, because the knob
+# gates the submit.
+#
+# The fix takes the wake above all three. `presence_wakes` keeps its meaning
+# for SPEECH; a robot that may not speak may still open its eyes.
+
+
+class RestSpy:
+    """`app.py`'s `_arrival_rest_wake` closure, as the loop sees it: a callable.
+
+    The real one calls `GateStack.wake_now` and pushes the frame through the
+    hub. Both halves are driven against the REAL objects in
+    `tests/rules/test_arrival_rest_wake.py`; here the question is only whether
+    the presence job calls it, when, and how often.
+    """
+
+    def __init__(self, raises: bool = False) -> None:
+        self.reasons: list[str] = []
+        self.raises = raises
+
+    def __call__(self, reason: str) -> None:
+        self.reasons.append(reason)
+        if self.raises:
+            raise RuntimeError("the gate stack is gone")
+
+
+def arrival_row(store, subject: str, **over) -> int:
+    """A perception arrival wake row, named or not, as `people.py` writes it."""
+    payload = {"event": "wake", "kind": f"arrival:{subject}",
+               "at": NOW, "identity": over.pop("identity", None),
+               "key": over.pop("key", "tr:f566d1"), "named": over.pop("named", False),
+               "away_s": None, "source": "perception"}
+    payload.update(over)
+    return perception_row(store, payload)
+
+
+async def test_an_unnamed_arrival_wakes_the_robot_and_says_nothing(store):
+    """**THE DEFECT OF 210 IN ONE TEST.** A stranger walks in: eyes open, mouth
+    shut. Before the fix this row woke nothing and was logged as an unknown
+    wake kind."""
+    engine = StubEngine()
+    spy = RestSpy()
+    loop = make_loop(store, engine=engine)
+    loop.arrival_wake = spy
+    await prime(store, loop)
+    arrival_row(store, "tr:f566d1")
+
+    result = await loop.tick_presence()
+
+    assert spy.reasons == ["presence"], "the arrival did not wake the robot"
+    assert loop.counters.presence_rest_woke == 1
+    assert engine.turns == [], "and it must not speak: nobody has a name yet"
+    assert loop.counters.presence_woke == 0
+    assert result["consumed"] == 1, "the row is consumed, not left on the cursor"
+
+
+async def test_the_wake_does_not_consult_the_speech_knob(store):
+    """`BRAIN_MIND_PRESENCE_WAKES` OFF. The knob governs whether the robot
+    SPEAKS about an arrival; it does not decide whether it may open its eyes.
+
+    This is the arm that would have caught the fix being put below the
+    `enabled` early return, which is where it would naturally have gone."""
+    engine = StubEngine()
+    spy = RestSpy()
+    loop = make_loop(store, engine=engine, enabled=False)
+    loop.arrival_wake = spy
+    await prime(store, loop)
+    arrival_row(store, "Ryan", identity="Ryan", key="id:Ryan", named=True)
+
+    result = await loop.tick_presence()
+
+    assert result["skipped"] == "disabled", "the speech half is still disabled"
+    assert engine.turns == []
+    assert spy.reasons == ["presence"], (
+        "the rest wake was gated on the SPEECH knob; a robot that may not "
+        "speak may still wake")
+    assert loop.counters.presence_rest_woke == 1
+
+
+async def test_a_named_arrival_wakes_once_and_speaks_once(store):
+    """The named path is unchanged in what it says and gains the early wake.
+    One wake, one turn -- not one wake per row and not two turns."""
+    engine = StubEngine()
+    spy = RestSpy()
+    loop = make_loop(store, engine=engine)
+    loop.arrival_wake = spy
+    await prime(store, loop)
+    arrival_row(store, "Ryan", identity="Ryan", key="id:Ryan", named=True)
+
+    await loop.tick_presence()
+
+    assert spy.reasons == ["presence"]
+    assert [t.trigger for t in engine.turns] == ["presence"]
+    assert loop.counters.presence_woke == 1
+    assert loop.counters.presence_rest_woke == 1
+
+
+async def test_a_burst_of_arrivals_is_one_wake_and_not_one_each(store):
+    """Three people at once is one wake. The scalar's `wake` is idempotent
+    within a tick and the frame's change gate would drop the rest anyway, so a
+    call per row would be noise in the counter and nothing else."""
+    engine = StubEngine()
+    spy = RestSpy()
+    loop = make_loop(store, engine=engine)
+    loop.arrival_wake = spy
+    await prime(store, loop)
+    for who in ("tr:aaa111", "tr:bbb222", "tr:ccc333"):
+        arrival_row(store, who, key=who)
+
+    await loop.tick_presence()
+
+    assert spy.reasons == ["presence"], spy.reasons
+    assert loop.counters.presence_rest_woke == 1
+
+
+async def test_a_dwell_wake_is_not_an_arrival_and_wakes_through_its_turn(store):
+    """THE CONTROL, and it is the one that keeps the widening honest: the
+    unnamed person's OTHER wake is unchanged.
+
+    `unknown:<pid>:dwell` still speaks, still becomes a turn, and the turn's
+    own `gates.py` early wake is what wakes the robot for it -- the event wake
+    must not fire for it, or the two paths would both claim the same wake and
+    results 35 W.4's pair (greeted by name, then asked who he is) would have a
+    third way to happen."""
+    engine = StubEngine()
+    spy = RestSpy()
+    loop = make_loop(store, engine=engine)
+    loop.arrival_wake = spy
+    await prime(store, loop)
+    perception_row(store, {"event": "wake", "kind": "unknown:450ed9:dwell",
+                           "at": NOW, "pid": "450ed9", "dwell_s": 20.1,
+                           "source": "perception"})
+
+    await loop.tick_presence()
+
+    assert spy.reasons == [], "a dwell wake is not an arrival event"
+    assert loop.counters.presence_rest_woke == 0
+    assert [t.trigger for t in engine.turns] == ["presence"], "and it still speaks"
+
+
+async def test_a_wake_that_raises_never_costs_the_consumer_its_tick(store):
+    """A GUARD DRIVEN THROUGH THE HANDLER IT SITS UNDER. `arrival_wake` is a
+    closure over objects the loop does not own; if it raises, the row is still
+    consumed and the greeting still goes out. The wake is the cheap half."""
+    engine = StubEngine()
+    spy = RestSpy(raises=True)
+    loop = make_loop(store, engine=engine)
+    loop.arrival_wake = spy
+    await prime(store, loop)
+    arrival_row(store, "Ryan", identity="Ryan", key="id:Ryan", named=True)
+
+    result = await loop.tick_presence()
+
+    assert spy.reasons == ["presence"], "it was called"
+    assert loop.counters.presence_rest_woke == 0, "and not counted, having failed"
+    assert [t.trigger for t in engine.turns] == ["presence"], "the turn survived it"
+    assert result["consumed"] == 1
+
+
+async def test_THE_PRE_210_BRAIN_LEAVES_THE_UNNAMED_ARRIVAL_ASLEEP(store):
+    """**THE REVERSE-APPLY for the brain half: the defect reproduced.**
+
+    The pre-210 brain had no `arrival_wake` at all, which is exactly a loop
+    built with the parameter at its default. The same row, the same fixture:
+    nothing wakes, nothing speaks, and the only trace is a log line calling it
+    an unknown wake kind.
+
+    THE DENOMINATOR: the row WAS read and consumed, so "no wake" is not a
+    sequence that never ran.
+    """
+    engine = StubEngine()
+    loop = make_loop(store, engine=engine)
+    assert loop.arrival_wake is None, "the pre-210 brain, by construction"
+    await prime(store, loop)
+    arrival_row(store, "tr:f566d1")
+
+    result = await loop.tick_presence()
+
+    assert loop.counters.presence_rest_woke == 0
+    assert engine.turns == []
+    # The denominator: the row reached the consumer and was decided.
+    assert result["scanned"] == 1 and result["consumed"] == 1
