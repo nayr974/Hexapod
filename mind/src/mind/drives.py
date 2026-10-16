@@ -200,8 +200,34 @@ def social_level(
 
 
 def restless_level(last_engaged_at: float | None, now: float, *, tz: str = DEFAULT_TZ) -> float:
-    """Rule 102: the same ramp mood uses, zero at night and with no anchor."""
-    if last_engaged_at is None or quiet_hours(now, tz=tz):
+    """Rule 102, amended 2026-10-16 (task 201): the ramp, whatever the hour.
+
+    **NO NIGHT CONDITION, AND NO DAMPER IN ITS PLACE.** Until 201 this returned
+    0.0 inside quiet hours, which DESTROYED the quantity instead of opposing
+    it -- the one gate in the mind that did. A need is a quantity and never a
+    switch (`docs/architecture/personality.md` 5.2; RYAN-DECISIONS 83, "no hard
+    counters or timers, only triggers and pressure up or down on needs"), so
+    the night is held where a refusal belongs: in the gate, by `resting`, taken
+    before the arithmetic. A subtraction here could not be that hold -- the
+    level is clamped to [0, 1], so a subtraction d moves the mull's crossing to
+    0.6875 + d (`VALUE_PER_RESTLESS` 16.0 against a cost of 11.0), a cliff
+    whose location is d and a hard door at d >= 0.3125, which is not a
+    gradient. The slower night ramp -- the same damper on the time axis -- is
+    RYAN-DECISIONS 86 and sits with Ryan unruled, so it is not here either.
+
+    **THE NO-ANCHOR CASE KEEPS ITS BRANCH.** No engagement ever recorded is a
+    different fact from night, and 0.0 is the honest answer to it: there is no
+    interval to ramp over, not a short one.
+
+    `tz` stays in the signature and is now unread here: `levels()` passes one
+    `tz` to all three drives and `social_level` still reads quiet hours (rule
+    99's own night rule, untouched). So does `mood.bored_frustration`, over its
+    own `BORED_NIGHT_FROM/TO` 21..6 (rule 36, untouched) -- which means rule
+    102's "mirror mood.py's ramp" now refers to the two CONSTANTS and not to
+    the night behaviour. The two were never the same window (23..8 against
+    21..6); after 201 they are not the same mechanism either.
+    """
+    if last_engaged_at is None:
         return 0.0
     return ramp((now - last_engaged_at) / 60.0, RESTLESS_AFTER_MIN, RESTLESS_FULL_MIN)
 

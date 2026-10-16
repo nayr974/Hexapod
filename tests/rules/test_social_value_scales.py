@@ -45,11 +45,17 @@ from mind import gate as gate_math
 
 BASE_WALL = 1_760_000_000.0
 
-#: **A DAYTIME WALL, AND THE TABLE NEEDS ONE FROM 202.** `restless_level`
-#: returns 0.0 in quiet hours whatever the anchor says, and `BASE_WALL` is
-#: 00:33 in the robot's own zone -- so a `mull` row built at it would have read
-#: 0.00-0.00 and "cannot act", a source reported unreachable because the fixture
-#: was at night. 15:00 local is the hour the brief's own first arm names.
+#: **A DAYTIME WALL, KEPT THOUGH TASK 201 TOOK AWAY ITS REASON.** Until 201
+#: (2026-10-16) `restless_level` returned 0.0 inside quiet hours whatever the
+#: anchor said, and `BASE_WALL` is 00:33 in the robot's own zone -- so the one
+#: arm here that reaches that function rather than writing a `mind.drives` row
+#: (`test_the_mull_falls_back_to_the_ramp_when_the_drives_row_is_absent`) read
+#: 0.0 at it, and the need looked unreachable because the fixture was at night.
+#: 201 removed that condition from the need and put NO damper in its place, so
+#: the hour is no longer an input anywhere in this file. The wall stays at
+#: 15:00 -- the hour the brief's own first arm names -- because a daytime
+#: fixture is the honest setting for a table about what a source is worth, and
+#: not because anything here still depends on it.
 DAY_WALL = _dt.datetime(2026, 10, 16, 15, 0, 0,
                         tzinfo=zoneinfo.ZoneInfo(drives.DEFAULT_TZ)).timestamp()
 
@@ -176,11 +182,15 @@ def _rows(store) -> list[tuple[str, int, float, float, str]]:
 def _mull_task(store):
     """A `MomentTask` over `store`, clocked at 15:00 in the robot's own zone.
 
-    The hour is load-bearing and not scenery: `restless_level` is zero in quiet
-    hours by design, so a mull producer driven at an arbitrary epoch measures
-    the clock rather than the scale (201 is the brief that damps that zero
-    rather than zeroing it; until it lands the daytime wall is how this table
-    reaches the need at all).
+    THE HOUR WAS LOAD-BEARING AND IS NOT ANY MORE (task 201, 2026-10-16).
+    `restless_level` used to return zero in quiet hours by design, so a mull
+    producer driven at an arbitrary epoch measured the clock rather than the
+    scale. 201 removed that condition and put NO damper in its place -- the
+    older note here, "201 is the brief that damps that zero rather than zeroing
+    it", predicted a damper that planning then WITHDREW, because a subtraction
+    on a [0, 1] level is a cliff whose location is the subtraction and not a
+    gradient. The wall is kept at 15:00 regardless: it costs nothing and a
+    daytime fixture says what it means.
     """
     moment = moment_mod.Moment(store, clock=lambda: 0.0, wall=lambda: DAY_WALL)
     return moment_mod.MomentTask(store, moment)

@@ -25,6 +25,11 @@ def at(hour: int, minute: int = 0, *, day: int = 7) -> float:
 
 
 NOON = at(12)
+#: 02:00 America/Vancouver, inside the 23..8 quiet window (rule 106) -- the
+#: hour task 201 stopped being an input. Asserted quiet by
+#: `test_restless_ramps_inside_quiet_hours` rather than assumed, so a tzdata
+#: or knob move cannot turn these tests into day-time readings in disguise.
+NIGHT = at(2)
 
 
 @pytest.fixture()
@@ -156,10 +161,19 @@ def test_last_exchange_ts_bounds_the_window(store):
 @pytest.mark.parametrize(
     ("idle_min", "hour", "expected"),
     [(0, 12, 0.0), (75, 12, 0.0), (142.5, 12, 0.5), (210, 12, 1.0), (400, 12, 1.0),
-     (400, 2, 0.0)],
+     #: TASK 201, 2026-10-16: the 02:00 rows used to be the one assertion
+     #: pinning the night zero -- `(400, 2, 0.0)`. The hour is no longer an
+     #: input, so each one now carries the ramp's own value and the four of
+     #: them walk the ramp INSIDE quiet hours: below the start, at the start,
+     #: midway, and past saturation.
+     (0, 2, 0.0), (75, 2, 0.0), (142.5, 2, 0.5), (400, 2, 1.0)],
 )
 def test_restless_level(idle_min, hour, expected):
-    """[rule 102] the ramp, and zero in quiet hours."""
+    """[rule 102, amended 2026-10-16] the ramp, whatever the hour.
+
+    The night rows are the amendment: before task 201 the function returned
+    0.0 inside quiet hours whatever the ramp said, and no damper replaced it.
+    """
     now = at(hour)
     assert drives.restless_level(now - idle_min * 60, now) == pytest.approx(expected)
 
@@ -167,6 +181,85 @@ def test_restless_level(idle_min, hour, expected):
 def test_restless_without_an_anchor_is_zero():
     """[rule 102] "0 if no `last_engaged_at`"."""
     assert drives.restless_level(None, NOON) == 0.0
+
+
+def test_restless_ramps_inside_quiet_hours():
+    """[rule 102, task 201] the need is a quantity at 03:00 too, not a switch.
+
+    THE QUIET WINDOW IS ASSERTED FIRST, not assumed: if the bounds or tzdata
+    moved, `NIGHT` would be a daytime instant and this test would read the
+    day's ramp while claiming the night's -- the mirror of the fault the guard
+    in `test_rearm_sequence`'s stage 5 was put there for. The disengagement is
+    past `RESTLESS_AFTER_MIN`, which is what makes the reading non-zero and
+    what the pre-201 function zeroed.
+    """
+    assert quiet_hours(NIGHT) is True, "NIGHT is not inside quiet hours any more"
+    #: 142.5 min is the ramp's own midpoint (75 + (210 - 75) / 2), not 120 --
+    #: the first draft of this line typed 120 and read 0.3333, which is the
+    #: ramp being right about a number I had got wrong.
+    assert drives.restless_level(NIGHT - 142.5 * 60, NIGHT) == pytest.approx(0.5)
+    #: AND IT REACHES THE MULL'S CROSSING AT NIGHT, which is the whole point of
+    #: 201: `drives.VALUE_PER_RESTLESS` 16.0 against the mull's cost, which is
+    #: `moment.RUNG_COST[rows.RUNG_MULL]` 11.0
+    #: (`brain/src/brain/social/moment.py:3022`), crosses at 0.6875 -- 167.8 min
+    #: on the 75-to-210 ramp. The 16.0 is read from the constant so a change to
+    #: it moves this line too; the 11.0 is a literal because a `mind` rules test
+    #: does not import `brain.social`, and `tests/rules/test_social_value_scales.py`
+    #: is where the two are multiplied out against each other.
+    crossing = 11.0 / drives.VALUE_PER_RESTLESS
+    idle_min = drives.RESTLESS_AFTER_MIN + crossing * (
+        drives.RESTLESS_FULL_MIN - drives.RESTLESS_AFTER_MIN)
+    assert idle_min == pytest.approx(167.8125)
+    assert drives.restless_level(NIGHT - idle_min * 60, NIGHT) == pytest.approx(crossing)
+
+
+def test_restless_without_an_anchor_is_zero_at_night_too():
+    """[rule 102, task 201] the no-anchor branch SURVIVES the amendment.
+
+    "No engagement ever recorded" is a different fact from night and keeps its
+    own 0.0: there is no interval to ramp over, not a short one. Asserted
+    inside quiet hours as well as at noon so the surviving branch cannot be
+    mistaken for the removed one.
+    """
+    assert quiet_hours(NIGHT) is True
+    assert drives.restless_level(None, NIGHT) == 0.0
+
+
+def test_restless_level_does_not_read_the_hour():
+    """[rule 102, task 201] the property: equal disengagement, equal level.
+
+    ALL 24 HOURS, not a night sample against a day sample -- a closed class
+    with a denominator, so "the hour is not an input" is a count (24 of 24)
+    and not a shape to watch for. The expected value is the ramp itself,
+    computed from the shared primitive, so this cannot pass by agreeing with a
+    second copy of the same mistake.
+    """
+    idle_min = 142.5
+    expected = ramp(idle_min, drives.RESTLESS_AFTER_MIN, drives.RESTLESS_FULL_MIN)
+    readings = {
+        hour: drives.restless_level(at(hour) - idle_min * 60, at(hour))
+        for hour in range(24)
+    }
+    quiet = {hour for hour in range(24) if quiet_hours(at(hour))}
+    assert quiet, "no hour of the day is inside quiet hours: the window is gone"
+    assert [h for h, v in readings.items() if v != pytest.approx(expected)] == [], readings
+    assert len(readings) == 24 and expected == pytest.approx(0.5)
+
+
+def test_tick_carries_the_need_through_the_night(store):
+    """[rules 97, 102; task 201] the writer's own chain, not just the function.
+
+    `restless_level` -> `levels` -> `tick` is the whole production path to
+    `state.mind.drives` (`residents.drives_tick`, every 600 s), so the night
+    reading is asserted at the end of it: a 201 that fixed the leaf and left a
+    second night condition anywhere above it would pass the tests above and
+    still write 0.0 to the row the gate reads.
+    """
+    assert quiet_hours(NIGHT) is True
+    mood.tick(store, NIGHT - 4 * 3600, inputs=mood.MoodInputs(present=()))
+    assert drives.tick(store, NIGHT)["restless"] == pytest.approx(1.0)
+    assert drives.levels(
+        NIGHT, last_engaged_at=NIGHT - 142.5 * 60)["restless"] == pytest.approx(0.5)
 
 
 # ----------------------------------------------------------- competence

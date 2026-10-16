@@ -976,15 +976,36 @@ def test_STAGES_3_TO_7_THE_GLANCE_THE_IDLE_RELEASE_AND_THE_WAY_BACK(
     # -- STAGE 5: the cadence comes from the restless LEVEL -------------------
     #: THE LEVEL IS COMPUTED BY THE MIND'S OWN FUNCTION, not typed: a literal
     #: 1.0 here would pass against a `_restless_level` that had stopped reading
-    #: the row. `quiet_hours` is asserted first because `restless_level` returns
-    #: 0.0 at night whatever the ramp says, and tzdata has already moved this
+    #: the row.
+    #:
+    #: **THE HOUR IS NO LONGER AN INPUT (task 201, 2026-10-16), SO THE GUARD
+    #: THAT STOOD HERE IS RE-AIMED AND NOT DELETED.** It used to read
+    #: `quiet_hours(noon) is False` alone, because `restless_level` returned
+    #: 0.0 at night whatever the ramp said, and tzdata has already moved this
     #: zone's rules under this suite once (America/Vancouver's permanent DST,
-    #: 2026-10-01) -- so a silent 0.0 would make this stage assert the band it
-    #: was already in.
-    noon = 1_760_025_600.0
-    assert drives_mod.quiet_hours(noon) is False, (
-        "the chosen instant is inside quiet hours, where restless_level is "
-        "0.0 by definition and this stage would measure nothing")
+    #: 2026-10-01) -- so a silent 0.0 would have made this stage assert the
+    #: band it was already in. 201 removed that condition from the need and put
+    #: NO damper in its place, which leaves the old reading INERT: a tz move
+    #: can no longer zero this stage, and a guard that cannot fail is prose.
+    #: What replaces it is the property 201 establishes -- the level is the SAME
+    #: inside and outside quiet hours for equal disengagement -- which is both
+    #: why this instant is safe to pick and, unlike the reading it replaces,
+    #: something that FAILS on the pre-201 function.
+    noon = 1_760_025_600.0        # 09:00 America/Vancouver (not noon; the name
+                                  # predates this stage), outside quiet hours
+    night = noon - 8 * 3600.0     # 01:00 the same day, inside them
+    assert drives_mod.quiet_hours(noon) is False and drives_mod.quiet_hours(night) is True, (
+        f"the two instants no longer straddle quiet hours (day {noon}, night "
+        f"{night}): tzdata or the quiet bounds moved, and this guard is "
+        f"measuring nothing")
+    _idle_s = drives_mod.RESTLESS_FULL_MIN * 60.0
+    assert drives_mod.restless_level(night - _idle_s, night) == drives_mod.restless_level(
+            noon - _idle_s, noon), (
+        f"`restless_level` reads the hour again: at the same "
+        f"{drives_mod.RESTLESS_FULL_MIN:.0f} min of disengagement the night "
+        f"reads {drives_mod.restless_level(night - _idle_s, night)} and the "
+        f"day {drives_mod.restless_level(noon - _idle_s, noon)} -- the need is "
+        f"zeroed or damped at night again and task 201 has been reverted")
     levels = drives_mod.levels(
         noon, last_engaged_at=noon - drives_mod.RESTLESS_FULL_MIN * 60.0)
     assert levels["restless"] == 1.0, levels
