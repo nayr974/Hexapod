@@ -205,6 +205,34 @@ Five green runs is not the evidence here and is not offered as it — at an
 unknown failure rate five runs says very little. The evidence is the
 mechanism: the jitter is now on both sides of the comparison.
 
+### 6b. And it went red a SECOND time, on the bound I added to fix it
+
+`gates205b`: `sum-of-exits 2 over 2 gates`, same arm.
+
+    assert since is not None and 11.0 <= since < 11.1
+    AssertionError: 10.999000072479248
+
+**I had assumed the jitter could only run one way.** It cannot: `base_wall`
+writes the CLOCK PROBE first and `say()` writes HIS turn a few milliseconds
+later, and `since_his_turn_s` reads the latter — so the elapsed is 11.0
+MINUS the gap between those two writes, never plus. Two reds on one arm: the
+first from a tolerance finer than the clock, the second from reasoning about
+a stamp instead of reading **which row it comes from**, which is this repo's
+oldest lesson and which I had already applied correctly four lines above when
+I made the probe `source='social'`.
+
+The bound is now direction-agnostic (`abs(since - 11.0) < 0.1`) — loose
+enough for the write gap, tight enough that a clock-domain crossing, which
+moves this by an hour or a decade rather than a millisecond, still fails it.
+
+**The honest shape of this section is that the receipt caught the same arm
+twice and local runs caught it neither time.** That is the argument for the
+receipt being what gates the push, stated as two events rather than one: a
+local green cannot see a flake, and it is affordable to find out only because
+ruling 76 made this mode LIGHT. gates202b caught nothing because there was
+nothing to catch; gates205 and gates205b each caught something five and eight
+local runs respectively could not.
+
 ## 7. What this does not do
 
 It does not make the nightly green by itself: it removes one cause of red.

@@ -275,9 +275,22 @@ def test_A_RAISING_READ_IS_NO_DAMPER_rather_than_a_full_one(store, monkeypatch):
     #: the FORMULA -- a linear fade of `W_HIS_TURN` over `HIS_TURN_FADE_S` --
     #: which is what the arm is for. The jitter is then on both sides and
     #: cancels, and the tolerance can stay tight without being a flake.
+    #: **AND THE JITTER IS NEGATIVE, WHICH IS THE MECHANISM AND NOT A SIGN TO
+    #: GUESS AT.** My first bound was `11.0 <= since < 11.1` and gates205b read
+    #: 10.999: `base_wall` writes the CLOCK PROBE first and `say()` writes HIS
+    #: turn a few milliseconds later, and `since_his_turn_s` reads the latter.
+    #: So the elapsed is 11.0 MINUS the gap between those two writes, never
+    #: plus. Two reds on one arm, the first from a tolerance finer than the
+    #: clock and the second from assuming the clock could only run one way;
+    #: both were me reasoning about a stamp instead of reading which row it
+    #: comes from.
     from brain.mind_loop.inner_life import since_his_turn_s
     since = since_his_turn_s(store, now=base + now[0] - 1000.0)
-    assert since is not None and 11.0 <= since < 11.1, since
+    assert since is not None, "his turn is not readable, so there is no damper"
+    #: Direction-agnostic and loose enough for the write gap, tight enough that
+    #: a clock-domain crossing (which moves this by an hour or a decade, not a
+    #: millisecond) still fails it.
+    assert abs(since - 11.0) < 0.1, since
     his = moment_mod.W_HIS_TURN * (1.0 - since / moment_mod.HIS_TURN_FADE_S)
     total, why = g._dampers(now=now[0], muted=False, unmuted_at=None, speaking=False)
     assert total == pytest.approx(his, rel=1e-6) and why == "his_turn"
