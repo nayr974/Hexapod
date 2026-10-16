@@ -106,6 +106,11 @@ TRIGGER_QUIET = "quiet_pressure"
 #: record of an episode ending. A name in the trigger table would be the same
 #: confusion one layer up.
 TRIGGER_CAP_CLEARED = "cap_cleared"
+#: The block episode's own closing kind, for `TRIGGER_CAP_CLEARED`'s reason:
+#: 197 filed the cap's clearing row under the QUIET trigger's name and made the
+#: trigger-by-why cross-tab 1:1 over all 33 rows while the real quiet why had
+#: none. A row that is not about a trigger says so in the trigger field.
+TRIGGER_BLOCK_CLEARED = "block_cleared"
 
 #: **`scene_change` IS DISABLED, 2026-10-15, RYAN-DECISIONS 75: "yes disable
 #: it".** It is kept as a name because the row history carries it and a census
@@ -940,6 +945,19 @@ class InnerLife:
         #: `_cap_cleared`.
         self._capped_since: float | None = None
         self._capped_ticks = 0
+        #: **THE BLOCK EPISODE, the same shape and for the same reason** (found
+        #: by gx10-1, 2026-10-16, verified at the writer here). 197's blocked
+        #: row had no dedupe of any kind while the cap branch beside it had a
+        #: per-episode guard, so a trigger that stays armed through a long
+        #: block wrote one row a minute. Latent only because the quiet trigger
+        #: has never fired (0 of 223 rows); 201 is what makes it fire, and
+        #: gx10-1's night arithmetic puts it at ~384 rows a night where there
+        #: are zero now -- which would make the blocked rows outnumber every
+        #: other row kind in the table within a week and turn "it fired and
+        #: was blocked" into a count of POLLS.
+        self._blocked_since: float | None = None
+        self._blocked_kind = ""
+        self._blocked_ticks = 0
 
     # -- the guards -------------------------------------------------------
 
@@ -1003,6 +1021,7 @@ class InnerLife:
         trigger = choose_trigger(readings, cursor, now=now)
         if trigger is None:
             self._cap_cleared(now)
+            self._block_cleared(now)
             return {"skipped": "no trigger"}
         blocked = self._blocked(readings)
         if blocked:
@@ -1016,8 +1035,11 @@ class InnerLife:
             #: true history was unrecoverable, and an absence read as the
             #: faculty being idle when it was being held. Counts and kinds
             #: only: the reason is folded to a closed kind by `block_kind`.
-            self._row(trigger, now=now, blocked=self.block_kind(blocked))
-            return {"skipped": blocked, "trigger": trigger.kind}
+            #:
+            #: **ONE ROW PER EPISODE, NOT PER TICK**, which 197 did not do and
+            #: the cap branch below has always done. The episode's LENGTH is
+            #: the thing a census wants; `_block_cleared` closes it.
+            return self._block(trigger, self.block_kind(blocked), blocked, now=now)
         used = passes_this_hour(store, now=now)
         if used >= PASSES_PER_HOUR:
             #: ONE ROW PER EPISODE, NOT PER TICK. Live on 2026-10-15 this
@@ -1032,9 +1054,58 @@ class InnerLife:
             return {"skipped": "capped", "trigger": trigger.kind, "used": used,
                     "capped_ticks": self._capped_ticks}
         self._cap_cleared(now)
+        self._block_cleared(now)
         ideas_left = max(0, IDEAS_PER_DAY - ideas_today(store, now=now))
         cursor = _disarm(store, cursor, trigger)
         return await self._pass(trigger, now=now, ideas_left=ideas_left)
+
+    def _block(self, trigger: Trigger, kind: str, reason: str, *,
+               now: float) -> dict[str, Any]:
+        """Open or continue a block episode, writing ONE row at its start.
+
+        **A KIND CHANGE CLOSES ONE EPISODE AND OPENS ANOTHER**, because the
+        reason is the series key: a trigger held first by `resting` and then by
+        `held` is two facts, and folding them into one episode would attribute
+        the whole duration to whichever reason happened to be first. That is
+        195's `over the ephemeral budget (10)` fault from the other direction
+        -- there a value got into the key, here a key change would be lost.
+        """
+        #: THE OLD EPISODE CLOSES BEFORE THIS TICK IS COUNTED. My first cut
+        #: incremented first and reported the new tick against the OLD
+        #: episode's length -- an off-by-one that only a kind CHANGE could
+        #: show, which is why the arm that drives one exists.
+        if self._blocked_since is not None and self._blocked_kind != kind:
+            self._block_cleared(now)
+        if self._blocked_since is None:
+            self._blocked_since = now
+            self._blocked_kind = kind
+            self._blocked_ticks = 1
+            self._row(trigger, now=now, blocked=kind)
+        else:
+            self._blocked_ticks += 1
+        return {"skipped": reason, "trigger": trigger.kind,
+                "blocked_ticks": self._blocked_ticks}
+
+    def _block_cleared(self, now: float) -> None:
+        """Close a block episode with ONE row saying how long it held.
+
+        `_cap_cleared`'s shape exactly, including its honest failure: the state
+        lives on the task and dies with the process, so a restart inside an
+        episode loses the tail and the next block opens a new one. A count that
+        survived a restart would have to live in a row, and the rows are what
+        this is reducing.
+        """
+        if self._blocked_since is None:
+            return
+        self._row(
+            Trigger(TRIGGER_BLOCK_CLEARED, "the block lifted", ""),
+            now=now, blocked="cleared", block_kind=self._blocked_kind,
+            ticks=self._blocked_ticks,
+            for_s=round(now - self._blocked_since, 1),
+        )
+        self._blocked_since = None
+        self._blocked_kind = ""
+        self._blocked_ticks = 0
 
     def _cap_cleared(self, now: float) -> None:
         """Close a refusal episode with ONE row saying how long it ran.

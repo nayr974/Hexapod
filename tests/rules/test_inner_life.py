@@ -1636,3 +1636,130 @@ def test_MARK_ENGAGED_HAS_A_PRODUCTION_CALLER_AT_LAST(store):
                     callers.append(f"{path.name}:{node.lineno}")
     assert callers, "`mark_engaged` has no production caller again"
     assert any(c.startswith("mood.py") for c in callers), callers
+
+
+# ----------------------------- the block episode (gx10-1's find, 2026-10-16)
+
+
+async def test_A_LONG_BLOCK_WRITES_ONE_ROW_AND_NOT_ONE_A_MINUTE(store):
+    """**197's blocked row had no dedupe and the cap branch beside it did.**
+
+    gx10-1 found it and verified both halves at the writer: `_row` has none of
+    any kind, and the cap's guard really is per-episode. It is latent only
+    because the quiet trigger has never fired (0 of 223 rows); 201 damps the
+    night zero and makes it fire, and gx10-1's night arithmetic puts a 23:00
+    anchor above `QUIET_FLOOR` from 01:36 and at 1.00 from 02:30 -- 384 of the
+    night's 540 minutes, every one a `POLL_S` tick with `_asleep()` blocking.
+    **~384 rows a night where there are zero now**, which would make the
+    blocked rows outnumber every other kind in the table within a week and
+    turn "it fired and was blocked" into a count of POLLS.
+
+    Sixty blocked ticks, one row, and the count is on the return value where a
+    census does not have to subtract it.
+    """
+    write_scene(store, ended=True)
+    loop = make_loop(store, engine=object(), inner_life=True)
+    loop._hold.hold("speaking", run_id="r1")
+    faculty = il.InnerLife(loop)
+
+    for _ in range(60):
+        got = await faculty.run()
+        assert got["skipped"] == "held"
+    assert got["blocked_ticks"] == 60
+
+    rows = [json.loads(r["json"]) if isinstance(r["json"], str) else r["json"]
+            for r in store.query("ledger", order="id asc")]
+    blocked = [r for r in rows if r.get("blocked")]
+    assert len(blocked) == 1, f"{len(blocked)} rows for one block episode"
+    assert blocked[0]["blocked"] == "held"
+    #: AND THE EVENT IS STILL ARMED, which is what the episode is about.
+    assert (read_state(store, il.STATE) or {})["armed"].get(il.TRIGGER_ENDED)
+
+
+async def test_THE_BLOCK_EPISODE_CLOSES_WITH_ITS_LENGTH(store):
+    """"Held for 54 minutes" is one fact, not fifty-four -- `_cap_cleared`'s
+    own sentence, applied to the row that needed it."""
+    write_scene(store, ended=True)
+    engine = make_engine(store, ScriptedGateway("I have nothing to add."))
+    loop = make_loop(store, engine=engine, inner_life=True)
+    faculty = il.InnerLife(loop)
+    loop._hold.hold("speaking", run_id="r1")
+    for _ in range(3):
+        assert (await faculty.run())["skipped"] == "held"
+    #: TEN MINUTES OF BLOCK, so `for_s` is a length and not a rounding.
+    faculty._blocked_since = NOW - 600.0
+
+    #: THE BLOCK LIFTS and the pass it was holding happens, which is the path
+    #: that closes the episode.
+    loop._hold.release("speaking")
+    assert (await faculty.run())["run_id"]
+
+    rows = [json.loads(r["json"]) if isinstance(r["json"], str) else r["json"]
+            for r in store.query("ledger", order="id asc")]
+    cleared = [r for r in rows if r.get("blocked") == "cleared"]
+    assert len(cleared) == 1
+    assert cleared[0]["trigger"] == il.TRIGGER_BLOCK_CLEARED
+    assert cleared[0]["block_kind"] == "held"
+    assert cleared[0]["for_s"] == 600.0 and cleared[0]["ticks"] == 3
+    #: **THE CLOSING ROW IS NOT FILED UNDER A TRIGGER'S NAME**, which is the
+    #: fault 197 fixed for the cap: `_cap_cleared` had filed its row as
+    #: `TRIGGER_QUIET` and made the trigger-by-why cross-tab 1:1 over all 33
+    #: rows while the real quiet why had none.
+    assert il.TRIGGER_BLOCK_CLEARED not in il.TRIGGERS
+
+
+async def test_A_CHANGE_OF_REASON_IS_A_NEW_EPISODE_AND_NOT_A_LONGER_ONE(store):
+    """`resting` then `held` is two facts about two reasons.
+
+    Folding them would attribute the whole duration to whichever reason
+    happened to be first, which is the same loss as a value getting into a
+    series key -- 195's `over the ephemeral budget (10)`, from the other side.
+    """
+    write_scene(store, ended=True)
+    loop = make_loop(store, engine=object(), inner_life=True, )
+    faculty = il.InnerLife(loop)
+    loop._hold.hold("speaking", run_id="r1")
+    assert (await faculty.run())["skipped"] == "held"
+    assert (await faculty.run())["skipped"] == "held"
+    loop._hold.release("speaking")
+    loop.engine = None
+    assert (await faculty.run())["skipped"] == "no engine"
+
+    rows = [json.loads(r["json"]) if isinstance(r["json"], str) else r["json"]
+            for r in store.query("ledger", order="id asc")]
+    opened = [r["blocked"] for r in rows if r.get("blocked")]
+    assert opened == ["held", "cleared", "no_engine"], opened
+    #: THE FIRST EPISODE'S TICK COUNT IS ITS OWN, not carried into the second.
+    cleared = [r for r in rows if r.get("blocked") == "cleared"][0]
+    assert cleared["ticks"] == 2 and cleared["block_kind"] == "held"
+
+
+def test_EVERY_ROW_THIS_FACULTY_WRITES_IS_DEDUPED_OR_IS_A_PASS(store):
+    """**THE PIN, by AST over every `self._row` call site.**
+
+    gx10-1's find was one branch having a guard its neighbour did not, and
+    nothing in the tree said the neighbour needed one. A sixth shape added
+    without a guard fails here rather than arriving as a row a minute on his
+    store -- which is `test_is_pass_is_a_positive_predicate_over_every_row_
+    shape_task_191`'s denominator discipline pointed at the volume question
+    instead of the content one.
+    """
+    import ast
+    import inspect
+    import textwrap
+
+    src = textwrap.dedent(inspect.getsource(il.InnerLife))
+    tree = ast.parse(src)
+    sites = [n.lineno for n in ast.walk(tree)
+             if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+             and n.func.attr == "_row"]
+    #: Six: the block's open and its close, the cap's open and its close, the
+    #: admission, and the pass itself. The first four are guarded by a
+    #: per-episode `is None` test; the admission and the pass both end a tick
+    #: that made a MODEL CALL, which is its own rate limit.
+    assert len(sites) == 6, f"a row shape arrived without a decision: {sites}"
+    guards = [n for n in ast.walk(tree) if isinstance(n, ast.Compare)
+              and isinstance(n.ops[0], ast.Is)
+              and ast.unparse(n).endswith("is None")]
+    episode_guards = {ast.unparse(g.left) for g in guards}
+    assert {"self._blocked_since", "self._capped_since"} <= episode_guards
