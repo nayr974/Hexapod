@@ -26,6 +26,19 @@ rather than inside it:
   from the store, exactly as the contract says: `runs`, `turns` and `ledger`
   are readable through their own routes.
 
+**TASK 191 STEP 0: THE STREAM IS SCOPED BY SESSION, ON THIS SIDE OF THE
+WIRE.** 188 found the console rendering every session's turns and fixed the
+READS; the stream stayed open, so `store_tap` below published the newest
+`turns` row whole -- `session_id` AND `text` -- and `/events` handed it to any
+authorised client, which then dropped what did not match in JavaScript. The
+text had already crossed the wire. Every event now carries the session its
+payload names (`event_session`, derived from the payload so no producer can
+forget), each subscriber carries the set of sessions it asked for, and
+`Subscriber.offer` refuses an event outside that set before it enters the
+queue. The browser's own filter stays as a belt. The DEFAULT is at the route
+(`api.py`'s `/events`: the conversation), because that is the one place the
+wire reaches this module.
+
 Two taps feed it, and between them they cover every event name in the
 contract's table that has a producer in this phase:
 
@@ -66,7 +79,7 @@ import json
 import logging
 import threading
 from collections import deque
-from collections.abc import AsyncIterator, Callable, Iterable
+from collections.abc import AsyncIterator, Callable, Iterable, Mapping
 from typing import Any
 
 log = logging.getLogger("brain.console.events")
@@ -106,19 +119,63 @@ def _utcnow() -> str:
     return now.strftime("%Y-%m-%dT%H:%M:%S.") + f"{now.microsecond // 1000:03d}Z"
 
 
+#: TASK 191 STEP 0. The payload keys that NAME an event's session, in the
+#: order they are read. `turn` is the `turns` row itself, so it carries
+#: `session_id`; the three frame events and `frame` carry `session`
+#: (`frame_tap` puts it there). An event whose payload has neither is not
+#: session-scoped at all -- `job`, `knob`, `health`, `integration` -- and
+#: reaches every subscriber.
+SESSION_KEYS = ("session_id", "session")
+
+
+def event_session(data: Any) -> str | None:
+    """The session an event belongs to, or `None` when it belongs to none.
+
+    **DERIVED HERE AND NOWHERE ELSE, FROM THE PAYLOAD, so a producer cannot
+    forget to tag.** 188 scoped the console's reads and left the stream open;
+    the first draft of this fix added a `session=` argument to `publish`,
+    which is the same defect one layer down -- four call sites that must each
+    remember, and a fifth arriving later that does not. The session is already
+    IN the payload of every session-scoped event (it is why the browser could
+    filter at all), so reading it is a fact and not a convention.
+    """
+    if not isinstance(data, Mapping):
+        return None
+    for key in SESSION_KEYS:
+        value = data.get(key)
+        if isinstance(value, str) and value:
+            return value
+    return None
+
+
 class Event:
     """One published event: a monotonic id, a name, a JSON payload, a time."""
 
-    __slots__ = ("id", "name", "data", "ts")
+    __slots__ = ("id", "name", "data", "ts", "session")
 
     def __init__(self, id: int, name: str, data: Any, ts: str) -> None:
         self.id = id
         self.name = name
         self.data = data
         self.ts = ts
+        #: The session this event is about, or `None` for one that is about
+        #: none. Routing metadata: it is NOT added to the wire payload, which
+        #: already carries it under its own key where it exists.
+        self.session = event_session(data)
+
+    def for_sessions(self, sessions: frozenset[str] | None) -> bool:
+        """Whether a subscriber scoped to `sessions` may see this event.
+
+        `None` is `all`. An event with no session is about the brain and not
+        about a conversation, so every subscriber gets it.
+        """
+        if sessions is None or self.session is None:
+            return True
+        return self.session in sessions
 
     def as_dict(self) -> dict[str, Any]:
-        return {"id": self.id, "event": self.name, "ts": self.ts, "data": self.data}
+        return {"id": self.id, "event": self.name, "ts": self.ts,
+                "session": self.session, "data": self.data}
 
     def sse(self) -> str:
         """The wire form. `id:` is what a client echoes back as `Last-Event-ID`."""
@@ -139,9 +196,28 @@ class Subscriber:
     drop-and-count"), for the same reason.
     """
 
-    __slots__ = ("_queue", "_wake", "_loop", "dropped", "closed")
+    __slots__ = ("_queue", "_wake", "_loop", "dropped", "closed", "sessions", "withheld")
 
-    def __init__(self, seed: Iterable[Event], maxlen: int) -> None:
+    def __init__(
+        self,
+        seed: Iterable[Event],
+        maxlen: int,
+        *,
+        sessions: frozenset[str] | None = None,
+    ) -> None:
+        #: TASK 191 STEP 0: THE SESSIONS THIS CONNECTION MAY SEE. `None` is
+        #: `all`. The filter is HERE, in `offer`, and not in the generator
+        #: that writes the bytes, because an event that is not for this
+        #: subscriber must never enter its queue: a queue holding another
+        #: session's text is already a copy of that text, it can be read by
+        #: anything holding the subscriber, and it would spend this
+        #: connection's `maxlen` on rows it will drop.
+        self.sessions = sessions
+        #: Events this scope refused, counted, so "quiet" and "filtered" are
+        #: different readings. `dropped` above is overflow and means the
+        #: opposite thing; conflating them would make a working filter look
+        #: like a slow link.
+        self.withheld = 0
         self._queue: deque[Event] = deque(seed, maxlen=maxlen)
         self._wake = asyncio.Event()
         if self._queue:
@@ -155,6 +231,9 @@ class Subscriber:
 
     def offer(self, event: Event) -> None:
         """Called from `publish`. Never raises, never awaits, never blocks."""
+        if not event.for_sessions(self.sessions):
+            self.withheld += 1
+            return
         if len(self._queue) == self._queue.maxlen:
             self.dropped += 1
         self._queue.append(event)
@@ -245,19 +324,36 @@ class EventBus:
 
     # ----------------------------------------------------------- subscribing
 
-    def subscribe(self, last_event_id: int | None = None) -> Subscriber:
+    def subscribe(
+        self,
+        last_event_id: int | None = None,
+        *,
+        sessions: frozenset[str] | None = None,
+    ) -> Subscriber:
         """A new subscriber, seeded with the ring's events after `last_event_id`.
 
         Seeding happens under the same lock that appends, so the replay and the
         live stream cannot overlap or leave a hole: an event is either in the
         seed or delivered by `offer`, never both and never neither.
+
+        `sessions` scopes the connection (task 191 step 0); `None` is every
+        session, which is what the LIBRARY's default has to be -- the ring is
+        the brain's own history and a caller inside the process is not a
+        client. **The POLICY lives at the one route that serves the wire**
+        (`api.py`'s `/events`, which defaults to the conversation), and
+        `test_the_only_sse_stream_in_the_brain_names_its_scope_task_191`
+        asserts there is exactly one such caller and that it names a scope.
+        THE REPLAY IS FILTERED BY THE SAME PREDICATE as the live half: 188's
+        fix scoped the history read and left the live one open, and a seed
+        that was not filtered would be that fault again, inside the fix.
         """
         with self._lock:
             if last_event_id is None:
                 seed: list[Event] = []
             else:
-                seed = [e for e in self._ring if e.id > last_event_id]
-            subscriber = Subscriber(seed, self.ring_max)
+                seed = [e for e in self._ring
+                        if e.id > last_event_id and e.for_sessions(sessions)]
+            subscriber = Subscriber(seed, self.ring_max, sessions=sessions)
             self._subscribers.add(subscriber)
         return subscriber
 
@@ -330,6 +426,7 @@ async def sse_stream(
     last_event_id: int | None = None,
     heartbeat_s: float = HEARTBEAT_S,
     is_disconnected: Callable[[], Any] | None = None,
+    sessions: frozenset[str] | None = None,
 ) -> AsyncIterator[bytes]:
     """The `GET /api/events` body: replay, then live, with a heartbeat.
 
@@ -345,7 +442,7 @@ async def sse_stream(
     client's `Last-Event-ID` and a heartbeat cannot push a real event out of
     the replay window.
     """
-    subscriber = bus.subscribe(last_event_id)
+    subscriber = bus.subscribe(last_event_id, sessions=sessions)
     try:
         first_id, last_id = bus.first_id, bus.last_id
         inside = last_event_id is None or first_id == 0 or last_event_id >= first_id - 1
@@ -359,6 +456,14 @@ async def sse_stream(
                 "replayed_from": last_event_id if inside else max(first_id - 1, 0),
                 "gap": not inside,
                 "heartbeat_s": heartbeat_s,
+                #: TASK 191 STEP 0: WHICH SESSIONS THIS STREAM CARRIES, said
+                #: by the server on the first event. Not decoration: a page
+                #: that cannot see its own scope cannot tell "no inner-life
+                #: pass has happened" from "this stream was never scoped to
+                #: carry one", and a client holding a second copy of the
+                #: policy is how 188's browser filter came to be the only
+                #: one. `["all"]` is the widened stream said out loud.
+                "sessions": ["all"] if sessions is None else sorted(sessions),
             },
         }
         yield f"event: hello\ndata: {json.dumps(hello['data'])}\n\n".encode()
@@ -460,9 +565,11 @@ __all__ = [
     "FRAME_EVENTS",
     "HEARTBEAT_S",
     "RING_MAX",
+    "SESSION_KEYS",
     "Event",
     "EventBus",
     "Subscriber",
+    "event_session",
     "frame_tap",
     "parse_last_event_id",
     "sse_stream",

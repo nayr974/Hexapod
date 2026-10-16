@@ -2672,6 +2672,7 @@ class Brain:
             log.info("console: disabled (BRAIN_CONSOLE=0)")
             return
         from .console import mount_console
+        from .mind_loop import deliver as _deliver
 
         try:
             self.console = mount_console(
@@ -2681,6 +2682,17 @@ class Brain:
                 brain=self,
                 bus=self.events,
                 session_id=cfg.session_id,
+                #: TASK 191: the inner life's session, so the console can ask
+                #: for it by the word `inner_life` and never by its name. The
+                #: mind's own config is the source -- `inner_life.py:1039`
+                #: reads the same attribute to BUILD the turn, so the console
+                #: and the writer cannot disagree -- and the fallback is the
+                #: module constant rather than a literal typed here. `None`
+                #: when there is no mind: the word then narrows to the
+                #: conversation instead of widening to everything.
+                proposer_session=getattr(
+                    getattr(self.mind, "config", None), "proposer_session",
+                    _deliver.PROPOSER_SESSION) if self.mind is not None else None,
                 hub=self.hub,
                 engine=self.engine,
                 static_dir=pathlib.Path(cfg.console_dir).expanduser() if cfg.console_dir else None,

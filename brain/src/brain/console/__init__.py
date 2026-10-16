@@ -77,6 +77,10 @@ def mount_console(
     brain: Any = None,
     bus: EventBus | None = None,
     session_id: str = "reachy",
+    #: TASK 191: the inner life's session, from the MIND's own config
+    #: (`brain.app._mount_console`). `None` on a brain with no mind, and the
+    #: `inner_life` scope word then reads as the conversation -- narrower.
+    proposer_session: str | None = None,
     hub: Any = None,
     engine: Any = None,
     systemctl: Any = None,
@@ -116,6 +120,7 @@ def mount_console(
         hub=hub,
         engine=engine,
         session_id=session_id,
+        proposer_session=proposer_session,
         systemctl=systemctl,
         voice_post=voice_post,
         heartbeat_s=heartbeat_s,

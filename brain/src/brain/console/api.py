@@ -415,6 +415,7 @@ class ConsoleAPI:
         hub: Any = None,
         engine: Any = None,
         session_id: str = "reachy",
+        proposer_session: str | None = None,
         systemctl: Any = None,
         voice_post: Any = None,
         console_dir: pathlib.Path | None = None,
@@ -442,6 +443,11 @@ class ConsoleAPI:
         self.hub = hub if hub is not None else getattr(brain, "hub", None)
         self.engine = engine if engine is not None else getattr(brain, "engine", None)
         self.session_id = session_id
+        #: TASK 191: the inner life's session, resolved from the MIND's own
+        #: config by `brain.app._mount_console` and never typed here. `None`
+        #: on a brain with no mind, and `_resolve_session` then reads
+        #: `inner_life` as the conversation -- narrower, never wider.
+        self.proposer_session = (proposer_session or "").strip() or None
         #: Task 119 Part D: how a clone reaches the speech box. `None` is the
         #: real HTTP post; a test hands in the speech server's own route.
         self.voice_post = voice_post
@@ -875,9 +881,37 @@ def _flag(raw: str | None, *, name: str) -> bool:
 #: it. It is the pattern `/speakers/{id}/relabel` already used.
 SESSION_ALL = "all"
 SESSION_CONVERSATION = "conversation"
+#: TASK 191. The second WORD, for the reason `conversation` is a word: the
+#: inner life's session is `<BRAIN_SESSION_ID>-iv`
+#: (`mind_loop/deliver.py:PROPOSER_SESSION`), and 188's rule is that the page
+#: may not spell a session's NAME -- "the hidden session's name is three
+#: characters away from the conversation's". So the conversation view asks for
+#: `inner_life` and the brain resolves it from `ConsoleAPI.proposer_session`
+#: (`brain.app._mount_console` passes the mind's own `config.proposer_session`).
+#:
+#: It resolves to the CONVERSATION on a brain with no mind, rather than to
+#: nothing or to every session: an absent faculty must narrow a read, never
+#: widen it. A session literally named `inner_life` is unreadable through this
+#: vocabulary, which is the trade `conversation` already makes.
+SESSION_INNER_LIFE = "inner_life"
 
 
-def _session_scope(params: Any, default: str) -> str:
+def _resolve_session(raw: Any, default: str, inner: str | None) -> str:
+    """One `session` value, as a session id or `SESSION_ALL`.
+
+    The vocabulary in ONE place: empty and `conversation` are the default,
+    `inner_life` is the proposer's session, `all` is the only widening value,
+    and anything else names that session alone.
+    """
+    text = str(raw or "").strip()
+    if not text or text == SESSION_CONVERSATION:
+        return default
+    if text == SESSION_INNER_LIFE:
+        return inner or default
+    return text
+
+
+def _session_scope(params: Any, default: str, inner: str | None = None) -> str:
     """The session a read is scoped to: one session's id, or `SESSION_ALL`.
 
     Branches on key PRESENCE, not on a `get` default: absent and empty are
@@ -886,10 +920,39 @@ def _session_scope(params: Any, default: str) -> str:
     """
     if "session" not in params:
         return default
-    raw = str(params["session"] or "").strip()
-    if not raw or raw == SESSION_CONVERSATION:
-        return default
-    return raw
+    return _resolve_session(params["session"], default, inner)
+
+
+def _session_scopes(
+    params: Any, default: str, inner: str | None = None
+) -> frozenset[str] | None:
+    """Every session a STREAM subscriber asked for; `None` for `all`.
+
+    TASK 191 STEP 0. `/events` is the one console surface a client holds OPEN,
+    and the conversation view needs two sessions at once -- his conversation
+    and the inner life's passes -- so this is the PLURAL of `_session_scope`
+    and not a second vocabulary. `?session=a&session=b` and `?session=a,b`
+    both work; `all` anywhere in the list widens the whole stream, and is the
+    only thing that does.
+
+    188's positive predicate is kept: an absent key is the DEFAULT scope and
+    not every session, so a client that says nothing gets his conversation and
+    the events that belong to no session at all.
+    """
+    raws: list[str] = []
+    getlist = getattr(params, "getlist", None)
+    if callable(getlist):
+        raws = [str(value) for value in getlist("session")]
+    elif "session" in params:
+        raws = [str(params["session"])]
+    scopes: set[str] = set()
+    for raw in raws:
+        for part in raw.split(","):
+            resolved = _resolve_session(part, default, inner)
+            if resolved == SESSION_ALL:
+                return None
+            scopes.add(resolved)
+    return frozenset(scopes) if scopes else frozenset({default})
 
 
 def _session_where(scope: str) -> dict[str, Any]:
@@ -1164,7 +1227,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
     async def runs(request: Request) -> dict[str, Any]:
         api.authorize(request)
         params = request.query_params
-        scope = _session_scope(params, api.session_id)
+        scope = _session_scope(params, api.session_id, api.proposer_session)
         where: dict[str, Any] = _session_where(scope)
         if params.get("since"):
             where["ts"] = {">=": params["since"]}
@@ -1187,7 +1250,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         """
         api.authorize(request)
         params = request.query_params
-        scope = _session_scope(params, api.session_id)
+        scope = _session_scope(params, api.session_id, api.proposer_session)
         where: dict[str, Any] = _session_where(scope)
         if params.get("since"):
             where["ts"] = {">=": params["since"]}
@@ -1288,7 +1351,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
     async def mind_speech(request: Request) -> dict[str, Any]:
         api.authorize(request)
         params = request.query_params
-        scope = _session_scope(params, api.session_id)
+        scope = _session_scope(params, api.session_id, api.proposer_session)
         out = mind_views.speech(
             api.store, date=params.get("date"),
             session=None if scope == SESSION_ALL else scope)
@@ -1296,6 +1359,42 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         #: `mind_views` never spells `all` and takes `None` for it.
         out["session"] = scope
         return out
+
+    @router.get("/mind/inner_life", summary="the inner life's passes, collapsed")
+    async def mind_inner_life(request: Request) -> dict[str, Any]:
+        """TASK 191, RYAN-DECISIONS 75: the inner voice in the chat, minimised.
+
+        One entry per pass, newest first, each with its collapsed line, the
+        `mind.inner_life` row's counts, and the pass's two turns for the
+        expansion. `?session=` is `/api/turns`'s vocabulary, and `inner_life`
+        -- the default here, because this route is only ever about the inner
+        life -- resolves to the mind's own `proposer_session`.
+
+        **`all` IS REFUSED ON THIS ROUTE, and that is the one place the
+        vocabulary is narrower than `/api/turns`'s.** A widened read here
+        would group the conversation's own turns by `run_id` and label each as
+        a pass of the inner life, which is the 188 fault pointing the other
+        way: his words rendered as the robot's. There is no view that wants
+        it, so there is no way to ask for it.
+        """
+        api.authorize(request)
+        params = request.query_params
+        scope = _session_scope(
+            params, api.proposer_session or api.session_id, api.proposer_session)
+        if scope == SESSION_ALL:
+            raise ConsoleError(
+                422, "this route reads one session and `all` is not one",
+                {"session": SESSION_ALL,
+                 "allowed": [SESSION_INNER_LIFE, SESSION_CONVERSATION, "<a session id>"]},
+            )
+        return mind_views.inner_life(
+            api.store, session=scope,
+            #: The view's own default, not `DEFAULT_LIMIT`: the unit here is a
+            #: TURN of the inner life and the chat merges about forty of his,
+            #: so a hundred would be two and a half times as much of the
+            #: robot's own thinking as of the conversation it sits beside.
+            limit=_limit(params.get("limit"),
+                         default=mind_views.INNER_LIFE_LIMIT))
 
     # ----------------------------------------------- the prompt (task 98)
     #
@@ -1320,7 +1419,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
     async def prompt_list(request: Request) -> dict[str, Any]:
         api.authorize(request)
         params = request.query_params
-        scope = _session_scope(params, api.session_id)
+        scope = _session_scope(params, api.session_id, api.proposer_session)
         out = promptmod.listing(
             _prompt_ring(), session=None if scope == SESSION_ALL else scope,
             limit=_limit(params.get("limit"), promptmod.DEFAULT_LIST_LIMIT),
@@ -1333,7 +1432,8 @@ def build_router(api: ConsoleAPI) -> APIRouter:
     async def prompt_latest(request: Request) -> dict[str, Any]:
         api.authorize(request)
         ring = _prompt_ring()
-        scope = _session_scope(request.query_params, api.session_id)
+        scope = _session_scope(request.query_params, api.session_id,
+                               api.proposer_session)
         #: No `session` key on the answer: `payload` already carries the
         #: entry's own `session_id`, which IS which session this is.
         entry = ring.latest(None if scope == SESSION_ALL else scope)
@@ -2254,6 +2354,24 @@ def build_router(api: ConsoleAPI) -> APIRouter:
 
     @router.get("/events", summary="the SSE stream: replay, live, heartbeat")
     async def events(request: Request) -> StreamingResponse:
+        """One SSE stream, SCOPED BY SESSION on this side of the wire.
+
+        **TASK 191 STEP 0, AND IT IS A PRIVACY FIX AND NOT A FEATURE.** Before
+        it, `store_tap` published the newest `turns` row whole -- its
+        `session_id` and its `text` -- and this route handed every event to
+        every authorised client, which dropped the ones it did not want in
+        JavaScript (`console/index.html`'s `keeps()`). A console scoped to the
+        inner life therefore RECEIVED Ryan's conversation text; 188 scoped the
+        browser and not the server.
+
+        `?session=` is `/api/turns`'s vocabulary in the plural
+        (`_session_scopes`): absent is his conversation, `inner_life` is the
+        mind's proposer session, `all` is every session and has to be asked
+        for. An event that belongs to no session -- `job`, `knob`, `health`,
+        `integration`, and `hello`/`heartbeat`, which are the stream itself --
+        reaches every subscriber whatever its scope, because it is about the
+        brain and not about a conversation.
+        """
         api.authorize(request)
         last = parse_last_event_id(
             request.headers.get("last-event-id") or request.query_params.get("last_event_id")
@@ -2263,6 +2381,8 @@ def build_router(api: ConsoleAPI) -> APIRouter:
             last_event_id=last,
             heartbeat_s=api.heartbeat_s,
             is_disconnected=request.is_disconnected,
+            sessions=_session_scopes(
+                request.query_params, api.session_id, api.proposer_session),
         )
         return StreamingResponse(
             stream,

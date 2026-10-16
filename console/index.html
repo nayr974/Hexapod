@@ -386,6 +386,22 @@ a.oblk .livebit .radar{max-width:9.5rem;margin:0 auto}
 .msg.dropped .body{text-decoration:line-through;opacity:.6}
 .msg.dropped .meta{color:var(--bad)}
 .mchip{font:11px/1.6 var(--mono);color:var(--dim);margin:.2rem 0}
+/* Task 191, RYAN-DECISIONS 75: the inner life in the chat, collapsed. One dim
+   line among his own turns -- it is the robot thinking, not somebody talking
+   -- with the disclosure as the WHOLE line so it is a comfortable target on a
+   phone. The expanded body is indented and marked as the robot's own session,
+   so it can never read as part of the conversation. */
+.msg.iv{margin:.3rem 0}
+.ivline{display:flex;gap:.4rem;align-items:baseline;width:100%;text-align:left;
+  background:none;border:0;border-left:3px solid var(--dim2);border-radius:0;
+  padding:.1rem .5rem;font:11.5px/1.6 var(--mono);color:var(--dim);cursor:pointer}
+.ivline:hover{color:var(--fg);background:var(--panel2)}
+.ivmark{color:var(--dim2);width:.8rem;flex:none}
+.msg.iv.open .ivline{color:var(--fg)}
+.ivbody{display:none;margin:.2rem 0 .35rem 1.1rem;border-left:1px dashed var(--line);padding-left:.5rem}
+.msg.iv.open .ivbody{display:block}
+.ivbody .msg .body{background:transparent;border-left-color:var(--dim2)}
+.ivnote{font:10.5px/1.5 var(--mono);color:var(--dim2)}
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(13rem,1fr));gap:.7rem}
 .pcard{border:1px solid var(--line);border-radius:8px;padding:.6rem;background:var(--panel2)}
 .pcard .pic{aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:#07090d;border-radius:6px;overflow:hidden;margin-bottom:.4rem;font-size:12px}
@@ -600,7 +616,16 @@ const stream = {
   emit(name, ev) { for (const fn of (this.handlers[name] || [])) { try { fn(ev); } catch (e) { console.error(e); } } },
   start() {
     if (this.es || !tok()) return;
-    const url = "/api/events" + qs({ token: tok(), last_event_id: this.last || "" });
+    //: TASK 191 STEP 0: THE STREAM NAMES THE SESSIONS IT WANTS, AND THE BRAIN
+    //: ENFORCES IT. Before 191 this URL asked for nothing and `/api/events`
+    //: therefore delivered every session's events -- including the whole
+    //: newest `turns` row, `text` and all -- to be dropped in JavaScript after
+    //: it had crossed the wire. The scope is now server-side
+    //: (`api.py`'s `/events`, `events.py`'s `Subscriber.offer`), and this says
+    //: which two sessions this page is for: his conversation and the inner
+    //: life, by the WORDS and never by a name (188's rule). Never `all`.
+    const url = "/api/events" + qs({ token: tok(), last_event_id: this.last || "",
+                                     session: "conversation,inner_life" });
     const es = new EventSource(url);
     this.es = es;
     this.setState("opening");
@@ -1330,6 +1355,66 @@ function radar(host, opts) {
   return { stop() { off(); } };
 }
 
+// ------------------------------- task 191: which inner-life passes are open
+// RYAN-DECISIONS 75: "maybe in the chat but a minimized by default that could
+// be expanded." COLLAPSED IS THE DEFAULT ON EVERY LOAD, and the SERVER says so
+// -- `/api/mind/inner_life` marks every entry `collapsed: true`, so the default
+// is not a property of one branch of JavaScript. This set is the viewer's own
+// exceptions to it and nothing else.
+//
+// `localStorage` and not `sessionStorage`, and it is the only `localStorage` in
+// this file: a disclosure preference should survive the tab, what it holds is a
+// list of `run_id`s and never a word of what a pass thought, and it is PER
+// VIEWER -- it never reaches another browser, another device or the brain. It
+// is NEVER shared state, and the token stays in `sessionStorage` (TOKEN_KEY).
+//
+// EVERY READ AND WRITE IS WRAPPED, both for the throw and for the empty: a
+// private window, blocked site data, a cleared profile or a thumbnail capture
+// each give one or the other. Nothing degrades, because EMPTY IS THE DEFAULT
+// STATE and not a broken one -- the view a viewer with no storage at all sees
+// is exactly the view the brief asks for.
+const IV_OPEN_KEY = "hexapod.console.ivopen";
+const IV_OPEN_MAX = 200;
+const ivOpenLoad = () => {
+  try {
+    const raw = localStorage.getItem(IV_OPEN_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(list)
+      ? list.filter(x => typeof x === "string").slice(-IV_OPEN_MAX) : []);
+  } catch (e) { return new Set(); }
+};
+const ivOpenSave = set => {
+  try {
+    localStorage.setItem(IV_OPEN_KEY, JSON.stringify(Array.from(set).slice(-IV_OPEN_MAX)));
+  } catch (e) { /* a viewer with no storage keeps the default, which is right */ }
+};
+//: TASK 191: two deliveries of ONE pass, folded. The live `turn` arrives with
+//: its own row and no counts; the pull that follows arrives with the
+//: `mind.inner_life` row and both turns.
+//:
+//: THE RULE IS "THE LATER ONE WINS, BUT A ROW IS NEVER THROWN AWAY". A
+//: non-null `effects` is the test for having read the row -- `null` means
+//: there is no row (or none read yet) and `{}` means the row says the pass
+//: wrote nothing, which is exactly the distinction the server keeps -- so a
+//: refresh that has not read the row cannot overwrite counts we already have,
+//: and a fresher delivery wins everything else. The turns are unioned by row
+//: id and ordered by it, because the two deliveries overlap by one.
+const ivHasRow = e => !!e && e.effects !== null && e.effects !== undefined;
+const ivMerge = (was, now) => {
+  const rich = (ivHasRow(now) || !ivHasRow(was)) ? now : was;
+  const thin = rich === now ? (was || {}) : (now || {});
+  const turns = [], seen = new Set();
+  for (const row of [...(rich.turns || []), ...(thin.turns || [])]) {
+    if (!row) continue;
+    const id = row.id === undefined || row.id === null ? row.ts : row.id;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    turns.push(row);
+  }
+  turns.sort((a, b) => (a.id || 0) - (b.id || 0));
+  return Object.assign({}, thin, rich, { turns });
+};
+
 // ------------------------------------------------------- the transcript
 // ONE implementation of the task 51 rules, used by the chat panel on every page
 // and by Live's Transcript pane (task 117: each used to carry its own copy, and
@@ -1344,9 +1429,22 @@ function radar(host, opts) {
 // stays on screen and `run_state` only clears the live mark. Opts: `detail`
 // adds the run id and speaker to each line (Live); `chips` notes a silent,
 // failed or aborted run and each tool call and wake (the panel).
+//
+// TASK 191: AND THE INNER LIFE, COLLAPSED, IN TIME ORDER AMONG HIS OWN TURNS.
+// Two streams, merged by `ts`: his conversation from `/api/turns` and the
+// robot's own passes from `/api/mind/inner_life`, which carries each pass's
+// collapsed line (built from its `mind.inner_life` row's counts, never from
+// the turns) and the pass's two turns for the expansion. The page names
+// neither session: it sends the words `conversation` and `inner_life` and
+// displays the names the answers carry (188's rule).
 function transcript(log, opts) {
   opts = opts || {};
   const rows = new Set(), live = new Map(), offs = [];
+  //: TASK 191: `run_id` -> the collapsed entry's node, so a live `turn` on the
+  //: inner life's session lands in the pass it belongs to instead of opening a
+  //: second entry for the same thought. `ivOpen` is the viewer's own
+  //: expansions, read ONCE per transcript at construction.
+  const passes = new Map(), ivOpen = ivOpenLoad();
   const atBottom = () => log.scrollHeight - log.scrollTop - log.clientHeight < 60;
   const put = (node, follow) => {
     log.appendChild(node);
@@ -1356,6 +1454,58 @@ function transcript(log, opts) {
   const bubble = (role, who, text, cls) => el("div", { class: "msg " + role + (cls ? " " + cls : "") },
     el("div", { class: "meta" }, who), el("div", { class: "body" }, text));
   const chip = (text, cls) => { if (opts.chips) put(el("div", { class: "mchip " + (cls || "") }, text), atBottom()); };
+  //: TASK 191: ONE COLLAPSED ENTRY. The disclosure is the whole line (a
+  //: `button`, so the keyboard and a screen reader get it for free, with
+  //: `aria-expanded` saying which way it is). `open` is read from `ivOpen`
+  //: ALONE -- there is no literal here that could make a fresh viewer, whose
+  //: set is empty, see an expanded pass.
+  const passNode = (key, entry) => {
+    const open = ivOpen.has(key);
+    const mark = el("span", { class: "ivmark" }, open ? "▾" : "▸");
+    const line = el("button", {
+      class: "ivline", type: "button", "aria-expanded": open ? "true" : "false",
+      title: "the robot's own thinking — click to expand",
+    }, mark, el("span", { class: "ivtext" }, entry.line || "inner life"));
+    const body = el("div", { class: "ivbody" });
+    const node = el("div", { class: "msg iv" + (open ? " open" : "") }, line, body);
+    const toggle = () => {
+      const now = !node.classList.contains("open");
+      node.classList.toggle("open", now);
+      mark.textContent = now ? "▾" : "▸";
+      line.setAttribute("aria-expanded", now ? "true" : "false");
+      if (now) ivOpen.add(key); else ivOpen.delete(key);
+      ivOpenSave(ivOpen);
+    };
+    line.addEventListener("click", toggle);
+    node.ivFill = entry => {
+      node.ivEntry = entry;
+      line.lastChild.textContent = entry.line || "inner life";
+      body.textContent = "";
+      //: WHAT THE PASS IS, said before its words: the expansion is the
+      //: ROBOT'S OWN SESSION and must never read as part of the conversation.
+      //: `state` and `ms` are the row's; `why` is the trigger's own sentence,
+      //: which discriminates where `trigger` does not (a cap clearing carries
+      //: `quiet_pressure` with "the cap cleared").
+      const facts = ["the robot's own session"];
+      if (entry.why) facts.push(entry.why);
+      if (entry.state) facts.push(entry.state);
+      if (entry.ms !== undefined && entry.ms !== null) facts.push(ms(entry.ms));
+      if (entry.effects === null) facts.push("no mind.inner_life row for this pass");
+      body.appendChild(el("div", { class: "ivnote" }, facts.join(" · ")));
+      for (const row of (entry.turns || [])) {
+        if (!row || row.role === "system") continue;
+        body.appendChild(bubble(row.role,
+          (row.role === "user" ? "the frame it was given" : "what it thought")
+            + " · " + clock(row.ts).slice(11, 19),
+          row.text || ""));
+      }
+      const drops = entry.drops && Object.keys(entry.drops).length ? entry.drops : null;
+      if (drops) body.appendChild(el("div", { class: "ivnote" },
+        "dropped: " + Object.keys(drops).map(k => k + " " + drops[k]).join(", ")));
+    };
+    node.ivFill(entry);
+    return node;
+  };
   const t = {
     pending: [],
     //: TASK 188: THE SESSION THIS TRANSCRIPT IS SHOWING. `all` draws every
@@ -1377,7 +1527,15 @@ function transcript(log, opts) {
       t.scope = s || null;
       if (t.scope === null) return;
       const q = t.held; t.held = [];
-      for (const pair of q) if (t.keeps(pair[1])) pair[0](pair[1]);
+      //: TASK 191: a held event is replayed through the SAME two-destination
+      //: decision as a live one (`pair[2]` is its `inner` handler, if the
+      //: subscription gave one). Replaying only `keeps()` would silently drop
+      //: a pass that happened during the round trip -- which is the shape of
+      //: the fault this hold was built to avoid in the first place.
+      for (const pair of q) {
+        if (t.keeps(pair[1])) pair[0](pair[1]);
+        else if (pair[2] && t.isInner(pair[1])) pair[2](pair[1]);
+      }
     },
     //: A row or frame belongs here when the scope is `all`, or when the event
     //: NAMES this scope's session. `turn` is the `turns` row itself, so it
@@ -1389,6 +1547,53 @@ function transcript(log, opts) {
       if (t.scope === "all") return true;
       const s = d && (d.session_id || d.session);
       return !s || s === t.scope;
+    },
+    //: TASK 191: the inner life's session, as `/api/mind/inner_life` NAMES it
+    //: in its answer. `null` until that read lands or if it fails, and the
+    //: test for it is `=== t.ivScope` on a non-empty string, so a null scope
+    //: cannot match an event with no session and claim it as a pass.
+    ivScope: null,
+    isInner(d) {
+      const s = d && (d.session_id || d.session);
+      return !!(s && t.ivScope && s === t.ivScope);
+    },
+    //: ONE COLLAPSED ENTRY, keyed by the pass's `run_id`. IDEMPOTENT: a second
+    //: delivery of the same pass refills its node rather than drawing a second
+    //: line, which is how the live half (a `turn` event, which has no counts
+    //: because the `mind.inner_life` row is not written yet) and the pull that
+    //: follows it (the same pass, with its counts) end as ONE entry. Nothing
+    //: is removed and redrawn, so an entry the viewer has expanded stays
+    //: expanded while it fills.
+    onPass(entry) {
+      if (!entry) return null;
+      const key = entry.run_id || ("iv:" + (entry.ts || ""));
+      const existing = passes.get(key);
+      //: An entry `put()` has already pruned off the top of the log is NOT
+      //: still the entry: refilling a detached node writes into nothing. It
+      //: is forgotten and drawn again, which is what the viewer sees anyway.
+      if (existing && !existing.parentNode) passes.delete(key);
+      else if (existing) { existing.ivFill(ivMerge(existing.ivEntry, entry)); return existing; }
+      const follow = atBottom();
+      const node = passNode(key, entry);
+      passes.set(key, node);
+      put(node, follow);
+      return node;
+    },
+    //: A LIVE pass turn. The row that carries the counts is written when the
+    //: pass ENDS and is not a bus event, so the entry opens with the line it
+    //: can honestly show -- no trigger, no counts -- and `t.passPull` fetches
+    //: the row a moment later, exactly as the Live view already waits for a
+    //: `runs` row after a `run_state`.
+    //:
+    //: Nothing of a pass STREAMS. `assistant_delta` and `run_state` on the
+    //: inner life's session are dropped and never reach `onDelta`: a live
+    //: bubble typing the robot's private thinking into his chat is the
+    //: opposite of minimised.
+    onPassTurn(row) {
+      if (!row || row.role === "system") return;
+      t.onPass({ run_id: row.run_id, ts: row.ts, turns: [row], effects: null,
+                 line: "inner life · a pass just now" });
+      if (t.passPull) t.passPull();
     },
     onRow(row) {
       if (!row || row.role === "system") return;
@@ -1464,12 +1669,61 @@ function transcript(log, opts) {
       return node;
     },
     unpend(node) { t.pending = t.pending.filter(p => p.node !== node); },
+    //: TASK 191: THE PASSES, PULLED AND FOLDED INTO THE ENTRIES THEY BELONG
+    //: TO. One fetch, `inner_life` as the scope word so the brain resolves the
+    //: name; the answer's own `session` is what the page then knows the name
+    //: as. Coalesced, because a pass writes two turn events and each would
+    //: otherwise ask: a pull already in flight is awaited, and a pull that
+    //: fails leaves the entries as they are rather than emptying them.
+    //: THE ONE FETCH SITE for this route, so there is one place that names the
+    //: scope word and one place that learns the name back.
+    passFetch(limit) {
+      return api("/api/mind/inner_life" + qs({ limit: limit || 40, session: "inner_life" }))
+        .then(r => { t.ivScope = r.session || t.ivScope; return r; });
+    },
+    passes(limit) {
+      if (t._passing) return t._passing;
+      t._passing = t.passFetch(limit).catch(() => null).then(r => {
+        if (r) for (const entry of (r.passes || []).slice().reverse()) t.onPass(entry);
+        t._passing = null;
+        return r;
+      });
+      return t._passing;
+    },
+    passPull() {
+      //: A pass's row lands after its turns, as a `runs` row lands after its
+      //: frame. One delayed pull, not a poll.
+      if (t._passTimer) return;
+      t._passTimer = setTimeout(() => { t._passTimer = null; t.passes(8); }, 900);
+    },
     history(limit, session) {
       //: `conversation`, never a session's name: the brain resolves it from
       //: its own config and names the session it read back as `r.session`.
       const want = session || "conversation";
-      return api("/api/turns" + qs({ limit, session: want })).then(r => {
-        for (const row of (r.turns || []).slice().reverse()) t.onRow(row);
+      //: TASK 191: TWO STREAMS, MERGED BY `ts` BEFORE EITHER IS DRAWN. Drawing
+      //: one and then the other would put every pass below every one of his
+      //: lines whatever the clock said, which is not "in time order" and is
+      //: the one thing a merged view has to get right. A pass's `ts` is its
+      //: FIRST turn's (the server decides that, `mind_views.inner_life`).
+      //:
+      //: The inner-life read is allowed to FAIL without taking the
+      //: conversation with it: `/api/mind/inner_life` is new, and a page
+      //: served from a newer tree than the brain it is talking to must still
+      //: show him his conversation.
+      const inner = opts.inner === false ? Promise.resolve(null)
+        : t.passFetch(limit).catch(() => null);
+      return Promise.all([api("/api/turns" + qs({ limit, session: want })), inner])
+        .then(([r, iv]) => {
+        if (iv) t.ivScope = iv.session || t.ivScope;
+        const items = [];
+        for (const row of (r.turns || [])) items.push([row.ts, 0, () => t.onRow(row)]);
+        for (const entry of ((iv || {}).passes || []))
+          items.push([entry.ts, 1, () => t.onPass(entry)]);
+        //: Oldest first, and a tie broken by his line ahead of a pass: a pass
+        //: is a thought ABOUT what was just said, so on an equal stamp it
+        //: belongs after it.
+        items.sort((a, b) => String(a[0] || "").localeCompare(String(b[0] || "")) || (a[1] - b[1]));
+        for (const item of items) item[2]();
         //: AFTER the history is drawn, so the events held during the round
         //: trip land below the older lines rather than above them.
         t.scopeIs(r.session || want);
@@ -1484,22 +1738,37 @@ function transcript(log, opts) {
       //: even with the history read fixed. The filter is at the SUBSCRIPTION
       //: and not inside the handlers, so there is ONE site to be right rather
       //: than four that must each remember.
-      const keep = fn => e => {
+      //:
+      //: TASK 191 adds a SECOND destination and not a second filter. `keep`
+      //: still decides on the scope at the one site; an event the conversation
+      //: scope refuses is now offered to `inner` -- a handler the caller gives
+      //: for that event or none at all -- so a pass arrives COLLAPSED and
+      //: nothing else about the inner life's session is drawn. The page's
+      //: `keeps()` is a BELT since 191 step 0: the brain scopes `/events` by
+      //: session now, so an inner-life event only reaches a page that asked
+      //: for that session, and this never sees one it did not ask for. (The
+      //: session's NAME is nowhere in this file, in a comment either: it is
+      //: the brain's to spell, and a copy here is a copy to go stale.)
+      const keep = (fn, inner) => e => {
         const d = e.data || {};
         if (t.scope === null) {
-          t.held.push([fn, d]);
+          t.held.push([fn, d, inner]);
           if (t.held.length > 200) t.held.shift();
           return;
         }
         if (t.keeps(d)) fn(d);
+        else if (inner && t.isInner(d)) inner(d);
       };
-      offs.push(stream.on("turn", keep(d => t.onRow(d))),
+      offs.push(stream.on("turn", keep(d => t.onRow(d), d => t.onPassTurn(d))),
                 stream.on("assistant_delta", keep(d => t.onDelta(d))),
                 stream.on("run_state", keep(d => t.onEnd(d))));
       if (opts.chips) offs.push(stream.on("frame", keep(d => t.onFrame(d))));
       return t;
     },
-    detach() { while (offs.length) offs.pop()(); }
+    detach() {
+      if (t._passTimer) { clearTimeout(t._passTimer); t._passTimer = null; }
+      while (offs.length) offs.pop()();
+    }
   };
   return t;
 }
@@ -3886,7 +4155,12 @@ VIEWS.push({ id: "live", mode: "live", label: "Transcript", render(root) {
       tile("heartbeat", h.heartbeat_s ? h.heartbeat_s + " s" : "-"),
       //: TASK 188: WHICH TRANSCRIPT THIS IS. Not decoration: the page used to
       //: draw every session into one log, so "the conversation" was a guess.
-      tile("session", tx.scope || "resolving…")),
+      tile("session", tx.scope || "resolving…"),
+      //: TASK 191: WHICH SESSIONS THE STREAM IS CARRYING, as the SERVER
+      //: reports them in `hello`. The reading that distinguishes "no pass has
+      //: happened" from "this stream was never scoped to carry one", which is
+      //: the question a client-side filter could never answer about itself.
+      tile("stream scope", ((stream.hello || {}).sessions || []).join(" + ") || "-")),
       el("p", { class: "note" }, "GET /api/events — hello, then the Last-Event-ID replay, then live. ",
         "Timings and the gate trace are not frames: they are read from ",
         el("code", null, "/api/runs"), " and ", el("code", null, "/api/ledger?source=gateway"), "."));

@@ -25,6 +25,7 @@ could not be read, so a blank section is never mistaken for a quiet day.
 from __future__ import annotations
 
 import datetime as _dt
+import json as _json
 import logging
 from collections.abc import Mapping
 from typing import Any
@@ -695,4 +696,356 @@ def _mark(row: Mapping[str, Any]) -> str:
         return f" [{outcome}]"
 
 
-__all__ = ["affect", "night", "route", "speech"]
+
+# -------------------------------------------- task 191: the inner life's passes
+#
+# RYAN-DECISIONS 75, verbatim: "the inner voice should be visible elsewhere in
+# the console for review, or maybe in the chat but a minimized by default that
+# could be expanded." He chose the chat, so this view is what the conversation
+# view merges into his transcript: one entry per PASS, collapsed, carrying the
+# pass's own two turns for the expansion and the `mind.inner_life` row's counts
+# for the line.
+#
+# WHY THE PAIRING IS HERE AND NOT IN THE BROWSER, which is this file's standing
+# argument and it holds twice over here. The page would otherwise need a second
+# fetch of a `route`-source ledger -- gx10-1's `ledger` is 1.6 million rows and
+# `source='route'` is the mind loop's whole lane -- and it would have to
+# re-derive which rows are passes. That derivation is the part this view exists
+# to get right, and it is where I got it wrong first (below).
+
+#: THE EFFECT COUNTS LIVE INSIDE `$.effects`, NOT AT THE TOP LEVEL.
+#: `inner_life.py:1056-1058` collapses the whole `counts` dict into that one
+#: key, so a reader asking for `$.NOTE` gets a CLEAN ZERO on a row that has
+#: one. I made exactly that mistake building this view, and the shape of the
+#: mistake is why the vocabulary below is IMPORTED from the writer's own module
+#: rather than typed here: `deliver.INNER_LIFE_KINDS` is the set
+#: `apply_effects` keys its counts with, and a second copy of it would go stale
+#: silently the first time a kind is added.
+#:
+#: `drops` is NOT in it and must never be read as a count: it is a
+#: `dict[reason, n]` (`inner_life.py:849`, `counts["drops"] = drops`), so
+#: `sum(effects.values())` over the raw dict would raise or lie. It is carried
+#: beside the counts, as a breakdown.
+EFFECT_COUNT_EXTRAS = ("dropped", "idea_default_moment")
+#: The breakdown key, by name, so the split above is one constant and not a
+#: literal in three branches.
+EFFECT_DROPS = "drops"
+
+#: Each kind in Ryan's own words, as `personality.md` 4.1 names them: "a
+#: feeling (an emotion episode), a note (a moment worth keeping), a reflection
+#: or a memory, a question (a curiosity), an idea to bring up later ..., a step
+#: on a goal". Singular and plural, because "1 feelings" in a line he reads
+#: every day is the kind of small wrongness that makes a view feel like a
+#: debug dump. A kind with no entry here renders under its own name, lowered,
+#: so a new one appears as ITSELF and is never silently dropped from the line.
+EFFECT_WORDS = {
+    "NOTE": ("note", "notes"),
+    "FEEL": ("feeling", "feelings"),
+    "WONDER": ("question", "questions"),
+    "IDEA": ("idea", "ideas"),
+    "REFLECT": ("reflection", "reflections"),
+    "REMEMBER": ("memory", "memories"),
+    "GOAL": ("goal step", "goal steps"),
+    "RESOLVE": ("answer", "answers"),
+    "dropped": ("dropped line", "dropped lines"),
+    "idea_default_moment": ("idea with no moment", "ideas with no moment"),
+}
+
+#: The trigger kinds in words. Keyed on the writer's OWN constants, imported,
+#: so a renamed trigger is an ImportError here and not a label that quietly
+#: falls back to its raw spelling.
+#:
+#: **`$.trigger` IS NOT A SAFE LABEL ON ITS OWN**, which is why
+#: `_is_pass` below is a positive predicate and not a trigger test. Measured
+#: on gx10-1's store, 2026-10-16: all 33 rows carrying
+#: `trigger='quiet_pressure'` are `_cap_cleared` bookkeeping, which writes a
+#: hardcoded `Trigger(TRIGGER_QUIET, "the cap cleared", "")`
+#: (`inner_life.py:986`) -- and 0 of the 76 passes carry it. A view that
+#: labelled by trigger alone would print "quiet stretch" for a cap clearing.
+#: It cannot happen here because a cap row is not a pass, and
+#: `test_a_capped_row_is_not_rendered_as_a_pass_task_191` is that guarantee.
+def _trigger_words() -> dict[str, str]:
+    """Built at import from `inner_life`'s own constants, never typed."""
+    try:
+        from ..mind_loop import inner_life as _iv
+    except Exception:  # noqa: BLE001 - the console must not need the mind loop
+        return {}
+    return {
+        _iv.TRIGGER_ENDED: "conversation ended",
+        _iv.TRIGGER_BRIEFING: "the briefing filled",
+        _iv.TRIGGER_QUIET: "a quiet stretch",
+        #: DISABLED since RYAN-DECISIONS 75 and kept because the HISTORY
+        #: carries it: 50 of the 76 passes on gx10-1 (2026-10-16) were armed
+        #: by it, and they are the ones his conversation view will show most
+        #: of. A label that fell back to `scene change` for them would read
+        #: like a live trigger rather than a thing that used to happen.
+        _iv.TRIGGER_SCENE: "something new in the room",
+    }
+
+
+TRIGGER_WORDS: dict[str, str] = _trigger_words()
+
+#: How many of the session's turns one call reads, and the ceiling on it. The
+#: unit is a TURN and not a pass because the turns are what the conversation
+#: view is merging; a pass is two of them.
+INNER_LIFE_LIMIT = 40
+INNER_LIFE_MAX = 400
+
+
+def _effect_counts(effects: Any) -> tuple[dict[str, int], dict[str, int]]:
+    """`($.effects`'s integer counts, its `drops` breakdown)`.
+
+    Everything that is not an integer is refused rather than coerced: a count
+    is the one thing this line asserts, and `int("3")` on a payload that
+    changed shape would turn a defect into a plausible number.
+    """
+    counts: dict[str, int] = {}
+    drops: dict[str, int] = {}
+    if not isinstance(effects, Mapping):
+        return counts, drops
+    for key, value in effects.items():
+        if key == EFFECT_DROPS:
+            if isinstance(value, Mapping):
+                drops = {str(k): v for k, v in value.items() if isinstance(v, int)}
+            continue
+        if isinstance(value, bool) or not isinstance(value, int):
+            continue
+        if value:
+            counts[str(key)] = value
+    return counts, drops
+
+
+def _effect_order() -> tuple[str, ...]:
+    """The kinds in the order the line reads them, from the WRITER's tuple."""
+    try:
+        from ..mind_loop import deliver
+
+        kinds = tuple(deliver.INNER_LIFE_KINDS)
+    except Exception:  # noqa: BLE001 - the console must not need the mind loop
+        kinds = ("NOTE", "FEEL", "WONDER", "IDEA", "REFLECT", "REMEMBER",
+                 "GOAL", "RESOLVE")
+    return (*kinds, *EFFECT_COUNT_EXTRAS)
+
+
+def _effect_phrase(counts: Mapping[str, int]) -> str:
+    """"1 note, 1 feeling, 1 question", or "no effects".
+
+    The ORDER is the writer's tuple and then the two extras, so the same pass
+    reads the same way every time; an unknown key goes last, under its own
+    name, because a count nobody has a word for is still a count.
+    """
+    order = _effect_order()
+    keys = [k for k in order if counts.get(k)]
+    keys += sorted(k for k in counts if k not in order)
+    if not keys:
+        #: NOT A BUG AND THE LINE MUST NOT IMPLY ONE. `$.effects` is present on
+        #: 225 of 225 rows and non-empty on 30 (gx10-1, 2026-10-16), so most
+        #: passes correctly read "no effects": the robot thought and wrote
+        #: nothing down. A pass whose row is MISSING is a different fact and
+        #: says "not recorded" (`_pass_line`).
+        return "no effects"
+    parts = []
+    for key in keys:
+        n = counts[key]
+        singular, plural = EFFECT_WORDS.get(key, (key.lower(), key.lower() + "s"))
+        parts.append(f"{n} {singular if n == 1 else plural}")
+    return ", ".join(parts)
+
+
+def _trigger_phrase(trigger: Any) -> str:
+    """The trigger kind in words; its own spelling, readable, when unknown."""
+    key = str(trigger or "").strip()
+    if not key:
+        return ""
+    return TRIGGER_WORDS.get(key, key.replace("_", " "))
+
+
+def _pass_line(row: Mapping[str, Any] | None, counts: Mapping[str, int]) -> str:
+    """The collapsed entry's ONE line.
+
+    "inner life, conversation ended: 1 note, 1 feeling, 1 question" (the
+    brief's own example). With no `mind.inner_life` row it says so and names
+    nothing: 129 of the 205 `reachy-iv` turn pairs on gx10-1 predate the row
+    (2026-10-16 reading: 205 pairs, 76 pass rows), and a view that guessed a
+    trigger for those would be inventing the record it is supposed to show.
+    """
+    if row is None:
+        return "inner life · not recorded"
+    phrase = _trigger_phrase(row.get("trigger"))
+    head = f"inner life, {phrase}" if phrase else "inner life"
+    return f"{head}: {_effect_phrase(counts)}"
+
+
+def _is_pass(row: Mapping[str, Any]) -> bool:
+    """Whether a `mind.inner_life` row is a PASS.
+
+    **POSITIVE, and `run_id` is the property.** A row with a `run_id` reached
+    the model; `passes_this_hour` uses the same predicate for the same reason
+    ("a negative predicate would admit every future row shape that is not a
+    cap by default, and default-admit is how this went wrong once already").
+    The `capped` clause is a BELT on top of it and not the test: on gx10-1
+    149 of 225 rows carry `$.capped` (116 `passes`, 33 `cleared`) and none of
+    them carries a `run_id`, so the two agree today -- and if a future row
+    ever carried both, this refuses it rather than rendering a refusal as a
+    thought.
+    """
+    return bool(row.get("run_id")) and row.get("capped") is None
+
+
+def _inner_life_rows_sql(count: int) -> str:
+    """The statement, built so a test can read and PLAN it.
+
+    `source` plus `json_extract(json,'$.event')` is migration 0016's
+    expression index exactly (`inner_life.py:80`), which is what makes this
+    affordable against a 1.6-million-row `ledger`; the `run_id IN (...)` that
+    follows is matched against the ~225 rows that narrowing leaves. The run
+    ids come from the turns this view has already read, so the set is bounded
+    by the turn limit and never by a guessed window -- the fault
+    `_rows_since_sql` was fixed for in 189.
+    """
+    holes = ",".join("?" * count)
+    return (
+        "SELECT ts, json FROM ledger "
+        "WHERE source = ? AND json_extract(json, '$.event') = ? "
+        f"AND json_extract(json, '$.run_id') IN ({holes}) "
+        "ORDER BY id DESC"
+    )
+
+
+def _inner_life_rows(store: Any, run_ids: list[str]) -> dict[str, dict[str, Any]]:
+    """`{run_id: payload}` for those runs' `mind.inner_life` rows.
+
+    Fail-soft like every read in this file: an unreadable ledger means the
+    entries say "not recorded", which is the truth about the record rather
+    than a 500 on his conversation view.
+    """
+    if not run_ids:
+        return {}
+    from ..mind_loop.inner_life import LEDGER_EVENT, LEDGER_SOURCE
+
+    out: dict[str, dict[str, Any]] = {}
+    try:
+        found = store._conn.execute(
+            _inner_life_rows_sql(len(run_ids)),
+            (LEDGER_SOURCE, LEDGER_EVENT, *run_ids),
+        ).fetchall()
+    except Exception:  # noqa: BLE001
+        log.warning("console: the inner life's ledger rows could not be read",
+                    exc_info=True)
+        return {}
+    for ts, raw in found:
+        payload = raw
+        if isinstance(payload, str):
+            try:
+                payload = _json.loads(payload)
+            except ValueError:
+                continue
+        if not isinstance(payload, Mapping) or not _is_pass(payload):
+            continue
+        run_id = str(payload.get("run_id"))
+        #: Newest first out of the query, so the FIRST row for a run wins and
+        #: a re-written row cannot be shadowed by its own older version.
+        out.setdefault(run_id, {**payload, "row_ts": ts})
+    return out
+
+
+def inner_life(
+    store: Any, *, session: str, limit: int = INNER_LIFE_LIMIT
+) -> dict[str, Any]:
+    """The inner life's passes for the conversation view, COLLAPSED.
+
+    Task 191 steps 1 and 2. One entry per pass, newest first (`/api/turns`'s
+    order, so the page reverses both streams the same way and merges by `ts`),
+    each carrying:
+
+    * `line` -- the collapsed form, built from the `mind.inner_life` row's
+      counts and never from the turns;
+    * `collapsed: true` -- **the default state, decided HERE.** It is a server
+      fact so that it can be tested by calling this function, and so that
+      "collapsed by default" is not a property of one branch of JavaScript. A
+      viewer's own expansions are a `localStorage` convenience in the page and
+      are never shared state;
+    * `turns` -- the pass's two rows as they are stored, for the expansion.
+
+    `missing` names what could not be read, as every view in this file does.
+    `without_row` is the denominator that keeps the view honest: it says how
+    many entries have no `mind.inner_life` row behind them, so "no effects"
+    (the row says none) is never read as "not recorded" (there is no row).
+    """
+    capped = max(1, min(int(limit or INNER_LIFE_LIMIT), INNER_LIFE_MAX))
+    missing: list[str] = []
+    turns = _rows(store, "turns", where={"session_id": session},
+                  order="id desc", limit=capped)
+    if not turns:
+        missing.append("turns")
+
+    #: Grouped by `run_id`, in the order the turns arrive (newest first), so
+    #: the pass's place in the merge is its newest turn's. A turn with no
+    #: `run_id` cannot be paired and becomes its own one-turn entry rather
+    #: than being dropped: on gx10-1 every one of the 205 `reachy-iv` turns
+    #: has one, and an entry that silently vanished would be the worse failure
+    #: if that ever stopped being true.
+    groups: list[tuple[str | None, list[dict[str, Any]]]] = []
+    index: dict[str, int] = {}
+    for row in turns:
+        run_id = row.get("run_id")
+        key = str(run_id) if run_id else None
+        if key is None:
+            groups.append((None, [row]))
+            continue
+        if key not in index:
+            index[key] = len(groups)
+            groups.append((key, []))
+        groups[index[key]][1].append(row)
+
+    rows = _inner_life_rows(store, list(index))
+    passes: list[dict[str, Any]] = []
+    for key, members in groups:
+        #: Oldest first INSIDE a pass: the frame line is the `user` row and the
+        #: output is the `assistant` row, and the expansion reads them in that
+        #: order because that is the order they happened in.
+        ordered = sorted(members, key=lambda r: (r.get("id") or 0))
+        row = rows.get(key) if key else None
+        counts, drops = _effect_counts((row or {}).get("effects"))
+        first = ordered[0]
+        passes.append({
+            "run_id": key,
+            #: The entry's place in the merge: the pass's FIRST turn. Its
+            #: `mind.inner_life` row is written when the pass ENDS, so
+            #: ordering by the row would put a slow pass after turns that
+            #: happened while it ran.
+            "ts": first.get("ts") or (row or {}).get("row_ts"),
+            "state": (row or {}).get("state"),
+            "trigger": (row or {}).get("trigger"),
+            "why": (row or {}).get("why"),
+            "ms": (row or {}).get("ms"),
+            "malformed": (row or {}).get("malformed"),
+            #: ABSENT, not zero, when there is no row. `{}` would read as "a
+            #: pass that produced nothing", which is a different fact and one
+            #: this view would have no evidence for.
+            "effects": counts if row is not None else None,
+            "drops": drops if row is not None else None,
+            "line": _pass_line(row, counts),
+            #: THE DEFAULT, and the only place it is decided.
+            "collapsed": True,
+            "turns": ordered,
+        })
+
+    return {
+        "session": session,
+        "count": len(passes),
+        "limit": capped,
+        "turns_read": len(turns),
+        "with_row": sum(1 for p in passes if p["effects"] is not None),
+        "without_row": sum(1 for p in passes if p["effects"] is None),
+        #: The page reads this rather than carrying a second copy of the
+        #: vocabulary: 188's rule about the session's name, applied to the
+        #: words. A kind added to `INNER_LIFE_KINDS` reaches his line without
+        #: a change to the bundle.
+        "collapsed": True,
+        "passes": passes,
+        "missing": missing,
+    }
+
+
+__all__ = ["affect", "inner_life", "night", "route", "speech"]

@@ -313,3 +313,386 @@ def test_a_dead_mark_name_is_not_marked(client, store) -> None:
         "a name no writer emits must not be matched: matching it made the list "
         "look like it held five kinds of thing when it could only hold wakes"
     )
+
+
+# ------------------------- task 191: the inner life's passes, collapsed -----
+#
+# RYAN-DECISIONS 75, verbatim: "the inner voice should be visible elsewhere in
+# the console for review, or maybe in the chat but a minimized by default that
+# could be expanded." These are the view that feeds the chat: the three renders
+# the brief asks for (empty / passes only / mixed), the collapsed line's counts
+# against the row's own, the default-collapsed state, and the row shapes that
+# are NOT passes.
+#
+# EVERY ROW IS WRITTEN THROUGH ITS REAL WRITER. The turns go through
+# `Store.append`, which is what the turn path calls and what fires the view
+# hook; the ledger rows go through `InnerLife._row`, the faculty's own method,
+# so the `$.effects` nesting, the `if v` filter and the `source='route'` CHECK
+# constraint are all exercised rather than imagined. A hand-built ledger dict
+# would have let me keep the mistake this view's docstring records -- reading
+# `$.NOTE` and getting a clean zero off a row that has one.
+#
+# EVERY STRING IS SYNTHESISED. These tests are about a privacy boundary and
+# must not themselves carry a real row's words.
+
+IV_SESSION = "reachy-iv"
+HIS_SESSION = "reachy"
+
+
+class _StubMind:
+    """The two attributes `InnerLife.__init__` reads. Nothing else is needed:
+    `_row` takes the store, the clock and a `Trigger`."""
+
+    def __init__(self, store, clock) -> None:
+        self.store = store
+        self.now = clock
+        self.config = None
+
+
+def _iv(store):
+    from brain.mind_loop.inner_life import InnerLife
+
+    return InnerLife(_StubMind(store, lambda: _seed_ts()))
+
+
+def _pass_rows(store, *, run_id: str, trigger_kind: str, why: str, counts: dict,
+               state: str = "FINAL", ms: int = 1234, seq: int = 1,
+               session: str = IV_SESSION) -> None:
+    """One PASS as the robot writes it: two turns and one ledger row.
+
+    The frame line is the `user` row and the pass's output is the `assistant`
+    row -- both the robot's own words, never his (brief 191, "What").
+    """
+    from brain.mind_loop.inner_life import Trigger
+
+    #: `source` IS NULL, which is what the faculty really writes: all 410
+    #: `reachy-iv` turns on gx10-1 (2026-10-16) have a NULL `source`, and
+    #: `turns.source`'s CHECK constraint does not admit `inner_life` anyway.
+    #: It is also why the chat's `ROBOT_SOURCES` list (`iv_proposal`,
+    #: `iv_proposal_deliver`) never matched a PASS turn and the frame line
+    #: read as "you" -- which is the thing 191 replaces with a labelled entry.
+    store.append("turns", {
+        "session_id": session, "turn_seq": seq, "role": "user", "run_id": run_id,
+        "text": f"a synthesised frame {seq}"}, writer="test-191")
+    store.append("turns", {
+        "session_id": session, "turn_seq": seq + 1, "role": "assistant",
+        "run_id": run_id, "text": f"a synthesised thought {seq}"}, writer="test-191")
+    _iv(store)._row(Trigger(trigger_kind, why, ""), now=_seed_ts(),
+                    run_id=run_id, state=state, counts=counts, ms=ms)
+
+
+def test_the_inner_life_view_renders_on_an_empty_store_task_191(store) -> None:
+    """RENDER 1 OF 3: NO PASSES. The first thing anyone does is open this on a
+    box that has never run one, and the entry list must be EMPTY rather than
+    carrying a placeholder: the page draws the "nothing yet" line itself, and a
+    placeholder counted as a row is a row that can be expanded into nothing.
+    """
+    body = mind_views.inner_life(store, session=IV_SESSION)
+    assert body["count"] == 0
+    assert body["passes"] == []
+    assert body["turns_read"] == 0
+    assert body["with_row"] == 0 and body["without_row"] == 0
+    assert body["missing"] == ["turns"], "a section that could not be read says so"
+    # The DEFAULT survives an empty answer: a page that read `collapsed` off a
+    # store with no passes must not learn "expanded" from it.
+    assert body["collapsed"] is True
+
+
+def test_the_inner_life_view_renders_a_store_of_passes_only_task_191(store) -> None:
+    """RENDER 2 OF 3: PASSES AND NOTHING ELSE, and the brief's own example line.
+
+    `"inner life, conversation ended: 1 note, 1 feeling, 1 question"` is the
+    line the brief names, built from the row's counts and from nothing else.
+    """
+    _pass_rows(store, run_id="iv-a", trigger_kind="conversation_ended",
+               why="the conversation ended",
+               counts={"NOTE": 1, "FEEL": 1, "WONDER": 1}, seq=1)
+    body = mind_views.inner_life(store, session=IV_SESSION)
+    assert body["count"] == 1
+    entry = body["passes"][0]
+    assert entry["line"] == "inner life, conversation ended: 1 note, 1 feeling, 1 question"
+    assert entry["run_id"] == "iv-a"
+    assert entry["trigger"] == "conversation_ended"
+    assert entry["why"] == "the conversation ended"
+    assert entry["state"] == "FINAL" and entry["ms"] == 1234
+    assert [t["role"] for t in entry["turns"]] == ["user", "assistant"], \
+        "the frame line first, the output second: the order they happened in"
+    assert body["with_row"] == 1 and body["without_row"] == 0
+    assert body["missing"] == []
+
+
+def test_the_inner_life_view_renders_a_mixed_store_task_191(store) -> None:
+    """RENDER 3 OF 3: his conversation AND the passes in one store.
+
+    The view reads ONE session, so his turns are not in the answer at all --
+    and the control is that they exist: a store where nothing of his was
+    written would give the same empty reading from a broken filter.
+    """
+    for seq in (1, 2, 3):
+        store.append("turns", {
+            "session_id": HIS_SESSION, "turn_seq": seq,
+            "role": "user" if seq == 1 else "assistant",
+            "text": f"a synthesised line {seq}"}, writer="test-191")
+    _pass_rows(store, run_id="iv-b", trigger_kind="briefing",
+               why="the briefing filled", counts={"WONDER": 2}, seq=10)
+
+    assert store.query("turns", where={"session_id": HIS_SESSION}), \
+        "the control: his turns ARE in this store"
+    body = mind_views.inner_life(store, session=IV_SESSION)
+    assert body["count"] == 1
+    assert {r["session_id"] for e in body["passes"] for r in e["turns"]} == {IV_SESSION}
+    assert body["passes"][0]["line"] == "inner life, the briefing filled: 2 questions"
+
+
+def test_the_collapsed_lines_counts_are_the_rows_counts_task_191(store) -> None:
+    """THE LINE IS THE ROW, never a guess, and the row is read where the counts
+    actually live.
+
+    **`$.effects`, NOT THE TOP LEVEL.** `inner_life.py:1056-1058` collapses the
+    whole `counts` dict into that one key, so a reader asking for `$.NOTE` gets
+    a clean ZERO off a row that has one -- I made exactly that mistake building
+    this view. The assertion is the row's own payload against the entry's
+    `effects`, read out of the store rather than out of the fixture's dict.
+    """
+    counts = {"NOTE": 2, "FEEL": 1, "IDEA": 1, "dropped": 1}
+    _pass_rows(store, run_id="iv-c", trigger_kind="conversation_ended",
+               why="the conversation ended", counts=counts, seq=20)
+
+    rows = [r["json"] for r in store.query("ledger", where={"source": "route"})
+            if (r.get("json") or {}).get("event") == "mind.inner_life"]
+    assert len(rows) == 1
+    written = rows[0]
+    assert "NOTE" not in written, "the counts are NOT top-level keys"
+    assert written["effects"] == counts, "they are inside `$.effects`"
+
+    entry = mind_views.inner_life(store, session=IV_SESSION)["passes"][0]
+    assert entry["effects"] == written["effects"]
+    assert entry["line"] == (
+        "inner life, conversation ended: 2 notes, 1 feeling, 1 idea, 1 dropped line")
+
+
+def test_a_pass_with_no_effects_says_so_and_does_not_imply_a_fault_task_191(
+    store,
+) -> None:
+    """MOST PASSES WRITE NOTHING DOWN AND THAT IS NOT A BUG.
+
+    Measured on gx10-1, 2026-10-16: `$.effects` is present on 225 of 225 rows
+    and non-empty on 30. So "no effects" is the common reading and the line
+    must state it plainly -- not as an error, and not as the same words as a
+    pass whose row is MISSING, which is a different fact.
+    """
+    _pass_rows(store, run_id="iv-d", trigger_kind="conversation_ended",
+               why="the conversation ended", counts={}, seq=30)
+    entry = mind_views.inner_life(store, session=IV_SESSION)["passes"][0]
+    assert entry["line"] == "inner life, conversation ended: no effects"
+    assert entry["effects"] == {}, "the row says none; this is not an absent row"
+
+
+def test_a_pass_with_no_ledger_row_reads_not_recorded_task_191(store) -> None:
+    """ABSENT IS NOT ZERO. 205 `reachy-iv` turn pairs on gx10-1 and 76 pass
+    rows (2026-10-16), so most of the history the chat will show has no row
+    behind it -- the faculty started writing one later. Those entries say
+    "not recorded" and name no trigger: a view that guessed one would be
+    inventing the record it exists to show, and `effects: null` is what lets a
+    reader tell the two apart at all.
+    """
+    store.append("turns", {
+        "session_id": IV_SESSION, "turn_seq": 1, "role": "user", "run_id": "iv-old",
+        "text": "a synthesised frame"}, writer="test-191")
+    store.append("turns", {
+        "session_id": IV_SESSION, "turn_seq": 2, "role": "assistant",
+        "run_id": "iv-old", "text": "a synthesised thought"}, writer="test-191")
+
+    body = mind_views.inner_life(store, session=IV_SESSION)
+    entry = body["passes"][0]
+    assert entry["line"] == "inner life · not recorded"
+    assert entry["effects"] is None and entry["drops"] is None
+    assert entry["trigger"] is None
+    assert body["without_row"] == 1 and body["with_row"] == 0
+
+
+def test_a_capped_row_is_not_rendered_as_a_pass_task_191(store) -> None:
+    """**A CAP IS NOT A THOUGHT.** 149 of the 225 rows on gx10-1 carry
+    `$.capped` (116 `passes`, 33 `cleared`) and none carries a `run_id`.
+
+    And the trigger COLLIDES: `_cap_cleared` writes a hardcoded
+    `Trigger(TRIGGER_QUIET, "the cap cleared", "")` (`inner_life.py:986`), so
+    all 33 `quiet_pressure` rows in that store are cap bookkeeping and ZERO of
+    the 76 passes carry that trigger. A view that labelled by trigger would
+    print "a quiet stretch" for a cap clearing. `_is_pass` is positive --
+    `run_id` present -- so neither row shape can reach a line.
+
+    The CONTROL is the real pass written beside them: it renders, so this is a
+    predicate and not a view that refuses everything.
+    """
+    from brain.mind_loop.inner_life import TRIGGER_QUIET, Trigger
+
+    faculty = _iv(store)
+    faculty._row(Trigger(TRIGGER_QUIET, "the cap cleared", ""), now=_seed_ts(),
+                 capped="cleared", ticks=50, for_s=3240.0)
+    faculty._row(Trigger("conversation_ended", "the conversation ended", ""),
+                 now=_seed_ts(), capped="passes")
+    #: **THE DISCRIMINATING ROW, and the first version of this test did not
+    #: have it.** An ADMISSION row (`inner_life.py:1002`, a tick the gateway
+    #: refused) has no `run_id` AND no `capped`, so a NEGATIVE predicate --
+    #: "render it unless it says `capped`" -- renders it as a pass while a
+    #: positive one refuses it. With only the two capped rows above, both
+    #: predicates give the same answer and the mutant survived: I ran it,
+    #: `_is_pass` rewritten as `row.get("capped") is None` passed all twelve
+    #: of these, and this row is what catches it.
+    #:
+    #: There are ZERO admission rows in gx10-1's 225 (2026-10-16), which is
+    #: why it has to be written by hand here and why that is worth saying: the
+    #: branch is live code with no production instance yet, exactly like
+    #: `test_a_dead_mark_name_is_not_marked` above.
+    faculty._row(Trigger("conversation_ended", "the conversation ended", ""),
+                 now=_seed_ts(), admission="a synthesised refusal")
+    _pass_rows(store, run_id="iv-e", trigger_kind="conversation_ended",
+               why="the conversation ended", counts={"NOTE": 1}, seq=40)
+
+    ledger = [r["json"] for r in store.query("ledger", where={"source": "route"})]
+    assert len(ledger) == 4, "the control: all four rows ARE in the store"
+    assert sum(1 for r in ledger if r.get("capped") is None) == 2, (
+        "two rows carry no `capped`: the pass and the admission refusal, which "
+        "is what makes a negative predicate wrong")
+    body = mind_views.inner_life(store, session=IV_SESSION)
+    assert body["count"] == 1, body["passes"]
+    assert body["passes"][0]["run_id"] == "iv-e"
+    assert "quiet" not in body["passes"][0]["line"]
+
+    #: **AND THE CASE `_is_pass` ITSELF IS FOR.** The three rows above are
+    #: refused by the SQL, not by the predicate: `_inner_life_rows_sql` asks
+    #: for `$.run_id IN (<the turns' run ids>)`, so a row with no `run_id`
+    #: never reaches Python. I ran the mutant again after adding the admission
+    #: row and it STILL passed, which is the second half of the same lesson --
+    #: a guard is only tested by a row that reaches it.
+    #:
+    #: A `capped` row carrying a run_id this view is already rendering DOES
+    #: reach it. Nothing writes that shape today (116 `capped: passes` rows on
+    #: gx10-1, none with a `run_id`), and the belt is there for the day
+    #: something does: a refusal must not render as a thought.
+    faculty._row(Trigger("conversation_ended", "the conversation ended", ""),
+                 now=_seed_ts(), run_id="iv-e", capped="passes")
+    again = mind_views.inner_life(store, session=IV_SESSION)
+    assert again["count"] == 1
+    assert again["passes"][0]["effects"] == {"NOTE": 1}, (
+        "the capped row shadowed the pass it shares a run_id with")
+
+
+def test_is_pass_is_a_positive_predicate_over_every_row_shape_task_191() -> None:
+    """THE CLASS, ENUMERATED, over the four shapes `InnerLife._row` writes.
+
+    One call site writes all four (`inner_life.py`): a PASS (`run_id`, state,
+    counts), a CAP refusal (`capped: passes`), a cap CLEAR (`capped:
+    cleared`), and an ADMISSION refusal (`admission`). Three of the four are
+    not passes, and the denominator is 4 because that is every `self._row`
+    call in the module -- asserted here, so a fifth shape added to the faculty
+    fails this test rather than appearing in his chat as a thought.
+    """
+    import ast
+    from pathlib import Path as _Path
+
+    from brain.mind_loop import inner_life as _iv_mod
+
+    tree = ast.parse(_Path(_iv_mod.__file__).read_text(encoding="utf-8"))
+    sites = [n for n in ast.walk(tree)
+             if isinstance(n, ast.Call) and ast.unparse(n.func).endswith("_row")]
+    assert len(sites) == 4, [n.lineno for n in sites]
+
+    assert mind_views._is_pass(
+        {"run_id": "r", "state": "FINAL", "effects": {"NOTE": 1}}) is True
+    assert mind_views._is_pass({"capped": "passes"}) is False
+    assert mind_views._is_pass({"capped": "cleared", "ticks": 50}) is False
+    assert mind_views._is_pass({"admission": "a synthesised refusal"}) is False
+    # The belt: both at once is a refusal, not a thought.
+    assert mind_views._is_pass({"run_id": "r", "capped": "passes"}) is False
+    # And an empty `run_id` is not a run: `bool()` and not `is not None`.
+    assert mind_views._is_pass({"run_id": ""}) is False
+
+
+def test_drops_is_a_breakdown_and_never_a_count_task_191(store) -> None:
+    """`counts["drops"]` IS A DICT (`inner_life.py:849`), not a number.
+
+    It is the only non-integer value in `$.effects`, so a line that summed the
+    dict's values or printed `"1 drops"` would be reading a `reason -> n`
+    breakdown as a count. It is carried beside the counts and named as what it
+    is.
+    """
+    _pass_rows(store, run_id="iv-f", trigger_kind="conversation_ended",
+               why="the conversation ended",
+               counts={"NOTE": 1, "dropped": 2,
+                       "drops": {"feel_unknown_tag": 1, "wonder_not_written": 1}},
+               seq=50)
+    entry = mind_views.inner_life(store, session=IV_SESSION)["passes"][0]
+    assert entry["effects"] == {"NOTE": 1, "dropped": 2}, "integers only"
+    assert entry["drops"] == {"feel_unknown_tag": 1, "wonder_not_written": 1}
+    assert "drops" not in entry["line"]
+    assert entry["line"] == "inner life, conversation ended: 1 note, 2 dropped lines"
+
+
+def test_every_entry_is_collapsed_by_default_task_191(store) -> None:
+    """COLLAPSED IS THE DEFAULT AND THE SERVER SAYS SO.
+
+    Ryan's words are "a minimized by default that could be expanded", and the
+    default is stated HERE rather than only in a branch of JavaScript, so that
+    this assertion can be made by calling the function. A mutant that renders
+    expanded by default has to change this value and fails here;
+    `test_a_pass_is_collapsed_by_default_in_the_bundle_task_191` in
+    `test_console_spa.py` is the page's half of the same claim.
+    """
+    for n, run in ((60, "iv-g"), (70, "iv-h")):
+        _pass_rows(store, run_id=run, trigger_kind="conversation_ended",
+                   why="the conversation ended", counts={"NOTE": 1}, seq=n)
+    body = mind_views.inner_life(store, session=IV_SESSION)
+    assert body["count"] == 2
+    assert body["collapsed"] is True
+    assert [e["collapsed"] for e in body["passes"]] == [True, True], \
+        "every entry, not the answer in general"
+
+
+def test_the_entries_are_newest_first_and_dated_by_their_first_turn_task_191(
+    store,
+) -> None:
+    """THE ORDER AND THE STAMP, because the chat merges two streams by `ts`.
+
+    Newest first, as `/api/turns` answers, so the page reverses both streams
+    the same way. And a pass's `ts` is its FIRST turn's: the row that carries
+    the counts is written when the pass ENDS, so dating an entry by the row
+    would put a slow pass after turns that happened while it was still
+    thinking.
+    """
+    for n, run in ((80, "iv-i"), (90, "iv-j"), (100, "iv-k")):
+        _pass_rows(store, run_id=run, trigger_kind="conversation_ended",
+                   why="the conversation ended", counts={}, seq=n)
+    body = mind_views.inner_life(store, session=IV_SESSION)
+    assert [e["run_id"] for e in body["passes"]] == ["iv-k", "iv-j", "iv-i"]
+    for entry in body["passes"]:
+        first = entry["turns"][0]
+        assert first["role"] == "user"
+        assert entry["ts"] == first["ts"]
+
+
+def test_the_inner_life_route_reads_the_proposer_session_by_the_word_task_191(
+    client,
+) -> None:
+    """The ROUTE: `inner_life` is the default and `all` is refused.
+
+    The page sends the word and the brain resolves the name, which is 188's
+    rule; `all` would group his own turns by `run_id` and label each as a pass
+    of the inner life, which is 188's fault pointing the other way.
+    """
+    from .test_console_api import PROPOSER_SESSION
+
+    body = client.get("/api/mind/inner_life", headers=auth()).json()
+    assert body["session"] == PROPOSER_SESSION, "the answer NAMES the session it read"
+    assert body["collapsed"] is True
+
+    named = client.get("/api/mind/inner_life?session=inner_life", headers=auth()).json()
+    assert named["session"] == PROPOSER_SESSION
+
+    refused = client.get("/api/mind/inner_life?session=all", headers=auth())
+    assert refused.status_code == 422, refused.text
+
+
+def test_the_inner_life_route_requires_the_token_task_191(client) -> None:
+    assert client.get("/api/mind/inner_life").status_code == 401

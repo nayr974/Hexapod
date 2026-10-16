@@ -40,6 +40,15 @@ from fastapi.testclient import TestClient
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = REPO_ROOT / "docs" / "contracts" / "console-api.md"
 TOKEN = "console-token-for-the-tests"
+#: The sessions the `app` fixture mounts. SYNTHESISED SPELLINGS of the two
+#: the live brain uses, and they are only spellings: nothing here reads
+#: Ryan's store. `PROPOSER_SESSION` is what task 191 teaches the console to
+#: resolve from the word `inner_life`, and the privacy tests below turn on
+#: it being a DIFFERENT string from the conversation's -- three characters
+#: away from it, which is the whole reason the page is not allowed to spell
+#: either.
+CONVERSATION_SESSION = "reachy"
+PROPOSER_SESSION = "reachy-iv"
 #: THE SPEECH BOX'S ADDRESS AS A FIXTURE, AND NOT A REAL ONE. Every use below
 #: injects its own `post` or posts into a stub app, so nothing here dials this
 #: and the value only has to be URL-shaped: what the assertions are about is
@@ -94,6 +103,8 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     ("GET", "/api/mind/route"),
     ("GET", "/api/mind/night"),
     ("GET", "/api/mind/speech"),
+    # Task 191: the inner life's passes, collapsed, for the chat.
+    ("GET", "/api/mind/inner_life"),
     # Write paths
     ("PUT", "/api/knobs/{name}"),
     ("POST", "/api/robot/{action}"),
@@ -277,7 +288,14 @@ def app(seeded: Store, hub: Hub, systemctl: StubSystemctl, tmp_path: Path):
         store=seeded,
         token=TOKEN,
         brain=brain,
-        session_id="reachy",
+        session_id=CONVERSATION_SESSION,
+        #: TASK 191: the inner life's session, which the live brain takes from
+        #: the mind's own `config.proposer_session`. The fixture sets it
+        #: because the SCOPE tests turn on the two sessions being different
+        #: strings: with it unset, `inner_life` resolves to the conversation
+        #: (fail-closed, and right) and a test of the boundary would pass by
+        #: comparing a session to itself.
+        proposer_session=PROPOSER_SESSION,
         hub=hub,
         systemctl=systemctl,
         static_dir=static,
@@ -1579,6 +1597,257 @@ def test_the_stream_takes_the_token_in_the_query_because_eventsource_cannot(
     assert refused.status_code == 401
 
 
+# ------------------------- task 191 step 0: the stream is scoped SERVER-SIDE
+#
+# **THIS IS A PRIVACY DEFECT AND NOT A FEATURE, AND THE ASSERTION IS AT THE
+# SOCKET.** Before 191, `store_tap` published the newest `turns` row WHOLE --
+# its `session_id` and its `text` -- and `/api/events` streamed it unfiltered
+# to any authorised client, which dropped what it did not want in JavaScript
+# (`console/index.html`'s `keeps()`). So a console scoped to the inner life
+# still RECEIVED Ryan's conversation text, and a console scoped to his
+# conversation still received the robot's private thinking. 188 scoped the
+# reads and the browser; neither is the wire.
+#
+# A test in the page could not see this, so these read the bytes off a real
+# TCP socket and assert what did and did not arrive on it.
+#
+# EVERY ONE OF THEM CARRIES ITS OWN POSITIVE CONTROL. "No inner-life event
+# arrived" is also true of a stream that delivered nothing at all, of a
+# fixture whose store wrote nothing, and of a test that read the socket too
+# early -- four mechanisms, one reading. So the withheld row is written FIRST
+# and an in-scope row SECOND, and the assertion is that the next event off the
+# socket is the second one: the stream was alive, the tap fired, and the first
+# row was refused rather than merely slow.
+
+
+def _turn_on(store: Store, session: str, seq: int) -> None:
+    """One `turns` row, through the store's own writer, so the REAL view hook
+    fires and the REAL `store_tap` publishes it. Every value synthesised."""
+    store.append(
+        "turns",
+        {"session_id": session, "turn_seq": seq, "role": "user",
+         "text": f"a synthesised line {seq}", "run_id": f"r-{session}-{seq}"},
+        writer="test",
+    )
+
+
+def test_a_stream_scoped_to_the_conversation_gets_no_inner_life_event_task_191(
+    app, live, seeded: Store
+) -> None:
+    """THE STEP 0 ASSERTION: at the socket, not in the page.
+
+    A subscriber that named no session -- the default, which is his
+    conversation -- is sent a `reachy-iv` turn and must not receive it. The
+    conversation turn written after it is the control: it arrives, so the
+    stream was open and the tap was firing while the other row was refused.
+    """
+    with live.stream("GET", "/api/events", headers=auth()) as stream:
+        lines = stream.iter_lines()
+        hello = _read_event(lines)
+        assert hello["event"] == "hello"
+        assert hello["data"]["sessions"] == [CONVERSATION_SESSION], \
+            "the server says which sessions it is carrying"
+
+        _turn_on(seeded, PROPOSER_SESSION, 11)      # must NOT cross the wire
+        _turn_on(seeded, CONVERSATION_SESSION, 12)  # the control: must
+
+        seen = _next_frame(lines)
+    assert seen["event"] == "turn"
+    row = seen["data"]["data"]
+    assert row["session_id"] == CONVERSATION_SESSION, (
+        "the inner life's row crossed the wire ahead of his own: "
+        f"{row['session_id']!r}")
+    assert row["turn_seq"] == 12
+    # And the bus counted the refusal rather than silently losing it, which is
+    # how a working filter is told apart from a stream nobody was listening to.
+    assert app.state.console.bus.counts["turn"] >= 2
+
+
+def test_a_stream_scoped_to_the_inner_life_gets_no_conversation_event_task_191(
+    app, live, seeded: Store
+) -> None:
+    """The mirror, and the half the brief's step 0 names: a client scoped to
+    the inner life must not receive Ryan's conversation text.
+
+    `session=inner_life` is the WORD; the brain resolves it to the mind's own
+    `proposer_session`, so this is also the proof that the word reaches the
+    stream's scope and not only `/api/turns`.
+    """
+    with live.stream("GET", "/api/events?session=inner_life", headers=auth()) as stream:
+        lines = stream.iter_lines()
+        hello = _read_event(lines)
+        assert hello["data"]["sessions"] == [PROPOSER_SESSION]
+
+        _turn_on(seeded, CONVERSATION_SESSION, 21)  # must NOT cross the wire
+        _turn_on(seeded, PROPOSER_SESSION, 22)      # the control: must
+
+        seen = _next_frame(lines)
+    row = seen["data"]["data"]
+    assert row["session_id"] == PROPOSER_SESSION, (
+        f"his conversation crossed the wire: {row['session_id']!r}")
+    assert row["turn_seq"] == 22
+
+
+def test_the_conversation_view_asks_for_both_sessions_task_191(
+    app, live, seeded: Store
+) -> None:
+    """What the PAGE asks for: `?session=conversation,inner_life`, the two
+    words and never a name. Both arrive, in the order they were written, and
+    the page is the one that decides a pass renders collapsed."""
+    with live.stream(
+        "GET", "/api/events?session=conversation,inner_life", headers=auth()
+    ) as stream:
+        lines = stream.iter_lines()
+        hello = _read_event(lines)
+        assert sorted(hello["data"]["sessions"]) == sorted(
+            [CONVERSATION_SESSION, PROPOSER_SESSION])
+        _turn_on(seeded, PROPOSER_SESSION, 31)
+        _turn_on(seeded, CONVERSATION_SESSION, 32)
+        first, second = _next_frame(lines), _next_frame(lines)
+    assert [e["data"]["data"]["session_id"] for e in (first, second)] == [
+        PROPOSER_SESSION, CONVERSATION_SESSION]
+
+
+def test_the_stream_scope_filters_the_replay_too_task_191(app, live, seeded: Store) -> None:
+    """188 fixed the history read and left the live half open; a fix that
+    scoped the live half and left the REPLAY open would be that fault again,
+    inside the fix. `Last-Event-ID` replays from the ring, so the ring is
+    filtered by the same predicate.
+
+    The control is in the same reading: the two conversation rows DO replay,
+    so this is a filter and not an empty ring.
+    """
+    _turn_on(seeded, CONVERSATION_SESSION, 41)
+    _turn_on(seeded, PROPOSER_SESSION, 42)
+    _turn_on(seeded, CONVERSATION_SESSION, 43)
+    with live.stream("GET", "/api/events", headers=auth({"Last-Event-ID": "0"})) as stream:
+        lines = stream.iter_lines()
+        assert _read_event(lines)["event"] == "hello"
+        replayed = [_next_frame(lines) for _ in range(2)]
+    rows = [e["data"]["data"] for e in replayed]
+    assert [r["turn_seq"] for r in rows] == [41, 43]
+    assert {r["session_id"] for r in rows} == {CONVERSATION_SESSION}
+
+
+def test_an_event_that_belongs_to_no_session_reaches_every_scope_task_191(
+    app, live, seeded: Store
+) -> None:
+    """`job`, `knob`, `health` and `integration` are about the BRAIN and not
+    about a conversation, so a scope must not withhold them: a console scoped
+    to the inner life still needs the health dot.
+
+    The payload names no session, so there is nothing to compare a scope to --
+    and the rule is "deliver", not "guess".
+    """
+    with live.stream("GET", "/api/events?session=inner_life", headers=auth()) as stream:
+        lines = stream.iter_lines()
+        assert _read_event(lines)["event"] == "hello"
+        seeded.set("knobs", "gate.rest", {"value": "off"}, writer="test")
+        seen = _next_frame(lines)
+    assert seen["event"] == "knob"
+    assert seen["data"]["data"]["name"] == "gate.rest"
+
+
+def test_every_session_reaches_a_stream_that_asks_for_all_task_191(
+    app, live, seeded: Store
+) -> None:
+    """`all` still works and still has to be ASKED FOR -- 188's positive
+    predicate, carried into the stream."""
+    with live.stream("GET", "/api/events?session=all", headers=auth()) as stream:
+        lines = stream.iter_lines()
+        assert _read_event(lines)["data"]["sessions"] == ["all"]
+        _turn_on(seeded, PROPOSER_SESSION, 51)
+        _turn_on(seeded, CONVERSATION_SESSION, 52)
+        first, second = _next_frame(lines), _next_frame(lines)
+    assert [e["data"]["data"]["session_id"] for e in (first, second)] == [
+        PROPOSER_SESSION, CONVERSATION_SESSION]
+
+
+def test_an_unattributed_event_is_bounded_by_the_schema_task_191(store: Store) -> None:
+    """THE HOLE IN "DELIVER WHAT NAMES NO SESSION", MEASURED AND CLOSED.
+
+    `event_session` returns `None` for a payload with no session, and such an
+    event reaches every subscriber. That is right for `job`, `knob`, `health`
+    and `integration` -- and it would be a LEAK if a `turns` row could ever
+    arrive without one, since the `turn` event is the row itself and the row
+    carries the text.
+
+    It cannot: `turns.session_id` is `TEXT NOT NULL` in `schema.sql`, so the
+    permissive branch is unreachable for the one event that carries words.
+    The assertion is over the SCHEMA and not over a census, because a census
+    of today's rows ("0 NULL of 9,119", 188) says nothing about tomorrow's.
+    """
+    #: Read off a store the fixture OPENED, not off `schema.sql` parsed by a
+    #: bare sqlite3: the file needs the `vec0` extension the store loads, and
+    #: a schema a test cannot execute is a schema a test is not really reading.
+    columns = {row[1]: row[3]
+               for row in store._conn.execute("PRAGMA table_info(turns)")}
+    assert columns["session_id"] == 1, "a turn could arrive unattributed"
+    # The control: the detector can read a nullable column too, so a 1 here is
+    # a reading and not the only value this expression can produce.
+    assert columns["text"] == 0
+
+    from brain.console.events import event_session
+
+    assert event_session({"session_id": PROPOSER_SESSION}) == PROPOSER_SESSION
+    assert event_session({"session": PROPOSER_SESSION}) == PROPOSER_SESSION
+    # `session_id` first: a `turns` row is the authority on its own session.
+    assert event_session(
+        {"session_id": PROPOSER_SESSION, "session": CONVERSATION_SESSION}
+    ) == PROPOSER_SESSION
+    for unattributed in ({"name": "gate.rest"}, {"session": ""}, {}, None, "x"):
+        assert event_session(unattributed) is None, unattributed
+
+
+def test_the_only_sse_stream_in_the_brain_names_its_scope_task_191() -> None:
+    """THE ENUMERATION, because the LIBRARY's default is still every session.
+
+    `EventBus.subscribe(sessions=None)` means `all`, deliberately: the ring is
+    the brain's own history and a caller inside the process is not a client.
+    That makes the POLICY one route's responsibility, so the invariant is that
+    there is exactly ONE `sse_stream(` call under `brain/` and that it passes
+    `sessions=`. A second stream mounted without a scope fails here rather
+    than quietly serving every session again.
+    """
+    import ast
+
+    found: list[tuple[str, int, bool]] = []
+    for path in sorted((REPO_ROOT / "brain" / "src" / "brain").rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if (isinstance(node, ast.Call)
+                    and ast.unparse(node.func).endswith("sse_stream")):
+                named = {kw.arg for kw in node.keywords}
+                found.append((path.name, node.lineno, "sessions" in named))
+    assert len(found) == 1, found
+    assert found[0][2], f"{found[0][0]}:{found[0][1]} mounts an UNSCOPED stream"
+
+
+def test_the_session_vocabulary_has_exactly_one_decider_task_191() -> None:
+    """`conversation`, `inner_life` and `all` are decided in ONE function.
+
+    188 reduced five readers to one resolver; 191 needs a PLURAL resolver for
+    the stream, which is two functions reading the parameter. The thing that
+    must stay single is the VOCABULARY -- what each word means -- so
+    `_resolve_session` is asserted to have exactly those two callers and no
+    others, and `_session_scopes` is asserted to go through it rather than
+    re-deciding.
+    """
+    import ast
+
+    from brain.console import api as apimod
+
+    tree = ast.parse(Path(apimod.__file__).read_text(encoding="utf-8"))
+    owner = _owners(tree)
+    callers = set()
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Call)
+                and ast.unparse(node.func) == "_resolve_session"):
+            fn = owner.get(node.lineno)
+            callers.add(fn.name if fn else "<module>")
+    assert callers == {"_session_scope", "_session_scopes"}, callers
+
+
 def test_the_store_tap_publishes_turn_knob_and_integration_events(app, seeded: Store) -> None:
     """The contract's `turn`, `knob`, `job` and `integration` events."""
     bus = app.state.console.bus
@@ -2131,8 +2400,8 @@ def test_health_names_where_a_voice_clone_goes() -> None:
 # answers, and the package by its syntax, with a closed count on each so a
 # sixth handler in the old shape fails here rather than leaking.
 
-HIDDEN_SESSION = "reachy-iv"       # the inner life's: the one Ryan must not see
-CONVERSATION = "reachy"            # what the `app` fixture mounts as `session_id`
+HIDDEN_SESSION = PROPOSER_SESSION  # the inner life's: the one Ryan must not see
+CONVERSATION = CONVERSATION_SESSION  # what the `app` fixture mounts as `session_id`
 
 
 @pytest.fixture
@@ -2333,11 +2602,22 @@ async def a_handler_in_the_old_shape(request):
 """
 
 
-def _session_param_reads(tree: Any, *, skip: str = "_session_scope") -> dict[str, list[int]]:
+#: The functions allowed to read the parameter. `_session_scope` is 188's one
+#: reader; `_session_scopes` is task 191's PLURAL of it, for `/api/events`,
+#: which needs two sessions on one connection. Both are resolvers and neither
+#: decides the vocabulary: `_resolve_session` does, and
+#: `test_the_session_vocabulary_has_exactly_one_decider_task_191` asserts that
+#: those two are its only callers. A third name here is a thing to look at.
+SESSION_PARAM_READERS = ("_session_scope", "_session_scopes")
+
+
+def _session_param_reads(
+    tree: Any, *, skip: tuple[str, ...] = SESSION_PARAM_READERS
+) -> dict[str, list[int]]:
     """Every read of a `session` QUERY parameter, by innermost function.
 
-    `skip` is the resolver itself, which reads the parameter because it IS the
-    one reader this task leaves.
+    `skip` is the resolvers themselves, which read the parameter because they
+    ARE the readers this task leaves.
     """
     import ast
 
@@ -2345,7 +2625,7 @@ def _session_param_reads(tree: Any, *, skip: str = "_session_scope") -> dict[str
     owner = _owners(tree)
     for node in ast.walk(tree):
         fn = owner.get(getattr(node, "lineno", -1))
-        if fn is None or fn.name == skip:
+        if fn is None or fn.name in skip:
             continue
         base = None
         if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
@@ -2410,6 +2690,9 @@ def test_the_session_query_parameter_has_exactly_one_reader_task_188() -> None:
         f"an ABSENT one means is decided there and not once: {leftover}")
     # THE DENOMINATOR: the five routed reads that carry a session.
     assert sorted(callers) == [
+        # Task 191's one addition: the route that reads the inner life's
+        # passes, which resolves `inner_life` through the same vocabulary.
+        "api.py:mind_inner_life",
         "api.py:mind_speech", "api.py:prompt_latest", "api.py:prompt_list",
         "api.py:runs", "api.py:turns",
     ], sorted(callers)

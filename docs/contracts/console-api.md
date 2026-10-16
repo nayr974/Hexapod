@@ -51,6 +51,7 @@ Every store table (`docs/contracts/store.md`) is readable:
 | `GET /api/mind/route?since=&limit=` | *(task 23 Part A, added)* the route decisions with the fields `docs/rules/mind-inner-voice.md` names — floor score, route pressure, identity gates — carried under their own names, each row linked to its `run_id`/`session_id`, plus the durable intents split open/resolved/expired |
 | `GET /api/mind/night?date=` | *(task 23 Part A, added)* one target date: the window table from the `nightly:` stamps (faculty, start, end, ms, calls, tokens, outcome, gaps), any `weekly:` stamp whose week contains that date, the digest's eight fields verbatim, and the `daily_digest` including its spoken-against-attempted line per session. Defaults to today |
 | `GET /api/mind/speech?date=` | *(task 23 Part A, added; task 30 Part B extended)* a day's turns grouped by session, each assistant turn with `speech_outcome`, `spoken_ms`, `chunks` and becoming's own corpus mark, with per-session and whole-day totals. *(task 188)* **Scoped to the conversational session unless asked**, `?session=` as on `/api/turns`, and the answer carries the `session` it read; the totals are of that scope. The totals are `attempted` (every outcome but `silent`), `heard` (`spoken` plus `cut`), and one count per outcome under its own name, so `heard` and `spoken` are never the same number by accident. **Every row also carries `gate` and `reason`**: null on a turn that produced a run, and the deciding gate's own name and reason string (`GateStack`'s vocabulary -- `presence:empty-room`, `rest:stir`, `floor:margin:ambient`, `gateway:no-speech`) on a turn that produced none. Those turns have no `turns` row to read, so they are read from the `turn_null_run` ledger rows, appear with `role` `user`, a null `text` (a dropped turn persists no transcript), `transcript_chars`, `transcript_words`, `n_present`, `n_present_fresh` and `turn_marks_id`, and are counted by the `no_run` total. Defaults to today |
+| `GET /api/mind/inner_life?session=&limit=` | *(task 191, added)* **the inner life's passes, collapsed**, for the conversation view (RYAN-DECISIONS 75: "maybe in the chat but a minimized by default that could be expanded"). Newest first, one entry per PASS, each with `run_id`, `ts` (its FIRST turn's, which is where it belongs in a merge by time), `trigger`, `why`, `state`, `ms`, `effects` (the `mind.inner_life` row's integer counts), `drops` (that row's `reason -> n` breakdown, which is **not** a count), `line` (the collapsed form, for example `inner life, conversation ended: 1 note, 1 feeling, 1 question`), `collapsed: true` and the pass's `turns`. **A pass is a row with a `run_id`**: the faculty also writes `capped` bookkeeping rows and refusal rows, and neither renders as a pass. `effects` is **null**, not `{}`, for a turn pair with no row behind it -- `without_row` counts those -- because "no effects" and "not recorded" are different facts. `?session=` is `/api/turns`'s vocabulary with `inner_life` as the default; **`all` is 422 here**, since a widened read would label his own turns as the robot's thinking |
 | `GET /api/health` | brain, each engine's `/health`, store, perception socket, integrations' reachability, uptime, versions, and *(task 34, added)* `pulls` — what the robot has fetched from this brain. *(Task 118)* `units` is this box's `--user` units (`perception`, `brain`) read by `systemctl`; `engines` is `[{name, host, url, health}]` for Tier A, Tier B, TTS and STT, probed at the addresses the running config uses (`BRAIN_TIER_*_URL`, `BRAIN_VOICE_*_URL`), never at a constant |
 | `GET /api/knobs` | *(task 13 Part A, added)* every declared knob with its `type`, `min`, `max`, `choices`, `restart_required` and whether a write applies live. The knobs editor's list; `GET /api/state/knobs` returns the same rows undecoded |
 | `GET /api/prompt?session=&limit=` | *(task 98, added)* **the picker for the Prompt view**: the assembled contexts the brain still holds, newest first, one row per turn (`id`, `session_id`, `at`, `assemblies`, `prefix_tokens`, `tail_tokens`, `total_tokens`, `history_turns`, `truncated`, `scene_in_prompt`, and `said` — the first 120 characters of that turn's words, so a person can recognise the turn). No prompt text beyond `said`; `sessions[]` and `ring` carry the ring's bounds and counts. *(task 188)* **Scoped to the conversational session unless asked**, `?session=` as on `/api/turns`; `said` is a turn's own words, so the picker was a transcript of every session before that |
@@ -424,6 +425,25 @@ JSON `data`. Names and payloads:
 The stream sends a `heartbeat` event every 15 s. Clients reconnect with
 `Last-Event-ID`; the brain replays from an in-memory ring of the last 1,000
 events, not from the store.
+
+**`GET /api/events?session=` SCOPES THE STREAM, SERVER-SIDE** *(task 191 step
+0)*. The vocabulary is `GET /api/turns`'s, in the plural: absent is the
+conversational session (`BRAIN_SESSION_ID`), `conversation` says that
+explicitly, `inner_life` is the mind's own proposer session
+(`BRAIN_MIND_PROPOSER_SESSION`), `all` is every session and has to be asked
+for, and `?session=a&session=b` or `?session=a,b` names several. An event that
+belongs to NO session -- `job`, `knob`, `health`, `integration`, and
+`hello`/`heartbeat`, which are the stream itself -- reaches every subscriber
+whatever its scope, because it is about the brain and not about a
+conversation. The scope applies to the `Last-Event-ID` REPLAY as well as to
+the live half. `hello.sessions` is the scope the server resolved, so a client
+can read what it was given rather than assume.
+
+Until 191 this stream was unfiltered: `store_tap` published the newest `turns`
+row whole -- its `session_id` and its `text` -- to every authorised client,
+and the console dropped what it did not want in JavaScript after it had
+crossed the wire. 188 scoped the console's READS and the browser's handlers;
+the server is the filter now and the browser's is a belt.
 
 Task 13 Part A, additions to this table, all recorded in
 `docs/results/13-console-and-golden-tests.md`:

@@ -79,6 +79,8 @@ CONTRACT_PATHS = {
     "/api/mind/route",
     "/api/mind/night",
     "/api/mind/speech",
+    # Task 191: the inner life's passes, collapsed, for the chat.
+    "/api/mind/inner_life",
     "/api/perception/objects",
     # The object page's own route (task 112's entity pages).
     # `/api/perception/person` is already in this list below -- the person page
@@ -296,13 +298,44 @@ def test_the_content_security_policy_is_self_only(source: str) -> None:
 # ------------------------------------------------------------ the token rules
 
 
+#: TASK 191: the one `localStorage` use in the bundle, ENUMERATED. It is the
+#: set of inner-life passes this viewer has expanded (RYAN-DECISIONS 75's
+#: "minimized by default that could be expanded"), which the brief makes a
+#: per-viewer convenience and never shared state.
+#:
+#: The count is CLOSED and the key is named, so a second use of `localStorage`
+#: fails this file whatever it is for. `document.cookie` and `indexedDB` stay
+#: absolutely absent: a cookie is sent by the browser on its own and IndexedDB
+#: has no business here, so neither has a legitimate use to carve out.
+IV_OPEN_KEY = "hexapod.console.ivopen"
+LOCALSTORAGE_LINES = 2
+
+
 def test_the_token_is_held_in_sessionstorage_and_nowhere_else(script: str) -> None:
-    """This tab only: not `localStorage`, not a cookie, not the URL, not disk."""
+    """This tab only: not `localStorage`, not a cookie, not the URL, not disk.
+
+    THE RULE THIS TEST ENFORCES IS ABOUT THE TOKEN, and 191 is where the
+    difference started to matter: the bundle now has one `localStorage` use
+    (which passes a viewer has expanded) and the token must still not be able
+    to reach it. So `localStorage` is ENUMERATED rather than banned -- a
+    closed count, a named key, and the assertion that no line touching it
+    touches the token or any of its three helpers.
+    """
     assert "sessionStorage" in script
-    for name in ("localStorage", "document.cookie", "indexedDB"):
+    for name in ("document.cookie", "indexedDB"):
         for line in script.splitlines():
             if name in line:
                 assert line.strip().startswith("//"), f"{name} is used: {line.strip()}"
+    used = [line.strip() for line in script.splitlines()
+            if "localStorage" in line and not line.strip().startswith("//")]
+    assert len(used) == LOCALSTORAGE_LINES, used
+    for line in used:
+        assert "IV_OPEN_KEY" in line, line
+        for token_name in ("tok()", "setTok", "dropTok", "TOKEN_KEY"):
+            assert token_name not in line, f"the token reaches localStorage: {line}"
+    # And the key itself is declared once, beside the token's, so whoever
+    # changes either reads both.
+    assert f'const IV_OPEN_KEY = "{IV_OPEN_KEY}"' in script
 
 
 def test_the_token_is_never_written_to_the_dom(script: str) -> None:
@@ -1452,13 +1485,20 @@ def test_the_speakers_page_names_a_voice_one_turn_at_a_time(script: str) -> None
 #: `/api/runs` are the store's only two tables with a `session_id` column;
 #: `/api/prompt*` rows carry `said`, the first 120 characters of a turn's own
 #: words; `/api/mind/speech` carries the turns' text grouped by session.
-SESSION_SCOPED_ROUTES = ("/api/turns", "/api/runs", "/api/prompt", "/api/mind/speech")
+SESSION_SCOPED_ROUTES = ("/api/turns", "/api/runs", "/api/prompt",
+                         "/api/mind/speech",
+                         #: TASK 191: it carries the inner life's own two
+                         #: turns per pass, so it is as session-scoped as
+                         #: `/api/turns` and belongs under the same rule.
+                         "/api/mind/inner_life")
 
 #: How many `api("…")` calls in the bundle reach one of those routes. A CLOSED
 #: COUNT and not a floor: a fourteenth call site is not necessarily wrong, but
 #: it is a thing to look at, and a test that only asserted "the ones I know of
 #: name a session" could not see it. Raise it here with the site's reason.
-SESSION_SCOPED_CALL_SITES = 13
+#: 13 at 188, + 1 at 191 (`transcript().passFetch`, the one site that
+#: fetches the inner life's passes).
+SESSION_SCOPED_CALL_SITES = 14
 
 
 def _session_scoped_calls() -> list[tuple[int, str]]:
@@ -1515,8 +1555,8 @@ def test_no_fetch_in_the_bundle_spells_a_session_name_task_188() -> None:
         for match in re.finditer(r"session:\s*([^,}]+)", line):
             values.add(match.group(1).strip())
     assert values, "the matcher found no session values, so it is not a matcher"
-    allowed = {'"conversation"', '"all"', "want", "sess.value.trim()",
-               "f.session.value.trim()"}
+    allowed = {'"conversation"', '"all"', '"inner_life"', "want",
+               "sess.value.trim()", "f.session.value.trim()"}
     assert values <= allowed, values - allowed
     # And the hidden session is named nowhere in the page at all: there is no
     # inner-life surface, and one may not appear by a literal.
@@ -1546,3 +1586,165 @@ def test_the_transcripts_live_events_are_filtered_by_session_task_188() -> None:
     assert {wrapper for _, wrapper in subs} == {"keep"}, subs
     # And the wrapper decides on the scope rather than on the event's name.
     assert "if (t.keeps(d)) fn(d)" in block
+
+
+# ------------- task 191: the inner life in the chat, collapsed by default ---
+#
+# RYAN-DECISIONS 75: "the inner voice should be visible elsewhere in the
+# console for review, or maybe in the chat but a minimized by default that
+# could be expanded." The server's half of these claims is tested by calling
+# the function (`test_console_mind_views.py`); this is the page's half, and it
+# is asserted over the SOURCE because there is no JavaScript engine on this box
+# -- recorded as a limit of the method, not as a property of the code.
+
+
+def _transcript_block() -> str:
+    return BUNDLE.read_text(encoding="utf-8").split(
+        "function transcript(log, opts) {", 1)[1].split("\n}\n", 1)[0]
+
+
+def test_a_pass_is_collapsed_by_default_in_the_bundle_task_191() -> None:
+    """THE MUTANT THIS CATCHES is an entry that renders expanded.
+
+    There are exactly two ways to write one: a literal `open` state, or a
+    starting set that is not empty. Both are asserted against. The open state
+    is read from `ivOpen.has(...)` and from nothing else, the set comes from
+    `ivOpenLoad()` whose every failure path returns `new Set()`, and the
+    disclosure's `aria-expanded` is derived from the same variable rather than
+    being a second decision that could disagree with the class.
+    """
+    tx = _transcript_block()
+    assert "const open = ivOpen.has(key);" in tx
+    # The ONLY reader of the open state in the renderer.
+    reads = re.findall(r"ivOpen\.has\(", tx)
+    assert len(reads) == 1, reads
+    # Nothing opens an entry by a literal.
+    for literal in ('class: "msg iv open"', "open: true", 'open: "open"',
+                    '"aria-expanded": "true"', "ivOpen.add(key);\n"):
+        assert literal not in tx, f"an entry is opened by a literal: {literal}"
+    # The class, the marker and the ARIA state are all the one variable.
+    assert 'el("div", { class: "msg iv" + (open ? " open" : "") }' in tx
+    assert '"aria-expanded": open ? "true" : "false"' in tx
+    # And every failure path of the loader is the EMPTY set, so a viewer with
+    # no storage sees exactly the default.
+    script = BUNDLE.read_text(encoding="utf-8")
+    loader = script.split("const ivOpenLoad = () => {", 1)[1].split("\n};", 1)[0]
+    assert "catch (e) { return new Set(); }" in loader
+    assert "try {" in loader
+
+
+def test_the_expanded_set_is_a_wrapped_per_viewer_convenience_task_191() -> None:
+    """The brief: a `localStorage` convenience, wrapped, NEVER shared state.
+
+    Both accessors are inside a `try`, the stored value is validated as an
+    array of strings before it is used (a hand-edited or half-written entry is
+    not allowed to throw inside the renderer), and it is bounded so it cannot
+    grow without limit in a browser that never clears it.
+    """
+    script = BUNDLE.read_text(encoding="utf-8")
+    loader = script.split("const ivOpenLoad = () => {", 1)[1].split("\n};", 1)[0]
+    saver = script.split("const ivOpenSave = set => {", 1)[1].split("\n};", 1)[0]
+    for name, block in (("load", loader), ("save", saver)):
+        assert "try {" in block and "catch (e)" in block, name
+        assert "localStorage" in block, name
+    assert "Array.isArray(list)" in loader and 'typeof x === "string"' in loader
+    assert "slice(-IV_OPEN_MAX)" in loader and "slice(-IV_OPEN_MAX)" in saver
+    assert "const IV_OPEN_MAX = 200;" in script
+    #: It holds `run_id`s and nothing a pass THOUGHT. The guard is over what is
+    #: put in, which is the only thing the page controls: the set is keyed by
+    #: the entry's key and no text ever reaches it.
+    tx = _transcript_block()
+    for add in re.findall(r"ivOpen\.(?:add|delete)\(([^)]*)\)", tx):
+        assert add.strip() == "key", add
+
+
+def test_the_chat_merges_his_turns_and_the_passes_by_ts_task_191() -> None:
+    """"The two streams are merged by `ts`" (brief step 1).
+
+    Drawing one read and then the other would put every pass below every one
+    of his lines whatever the clock said. Both reads go into one list, which
+    is sorted by `ts` before anything is drawn, and the inner-life read is
+    allowed to fail without taking his conversation with it.
+    """
+    tx = _transcript_block()
+    history = tx.split("history(limit, session) {", 1)[1].split("\n    },", 1)[0]
+    assert "Promise.all([" in history and "t.passFetch(limit)" in history
+    assert ".catch(() => null)" in history, \
+        "a failed inner-life read must not take the conversation with it"
+    assert "items.sort(" in history and "localeCompare" in history
+    # Drawn only after the sort: no `onRow`/`onPass` call above it.
+    before, after = history.split("items.sort(", 1)
+    assert "item[2]()" in after and "item[2]()" not in before
+    assert "t.onRow(row)" in before and "t.onPass(entry)" in before, \
+        "both streams are QUEUED above the sort, which is the point"
+
+
+def test_the_passes_fetch_names_the_word_and_never_the_session_task_191() -> None:
+    """188's rule, applied to the second session: the page sends `inner_life`
+    and displays the name the answer carries. One fetch site."""
+    script = BUNDLE.read_text(encoding="utf-8")
+    sites = [line.strip() for line in script.splitlines()
+             if "api(" in line and '"/api/mind/inner_life' in line]
+    assert len(sites) == 1, sites
+    assert 'session: "inner_life"' in sites[0]
+    assert "t.ivScope = r.session" in script, \
+        "the page learns the session's NAME from the answer, never from a literal"
+
+
+def test_the_event_stream_asks_for_the_two_sessions_by_their_words_task_191() -> None:
+    """TASK 191 STEP 0's CLIENT HALF. The stream used to ask for nothing, so
+    the brain sent every session's events and the page dropped them after they
+    had crossed the wire. It now names its scope -- the two WORDS, never a
+    name, and never `all`."""
+    script = BUNDLE.read_text(encoding="utf-8")
+    url = next(line for line in script.splitlines() if '"/api/events"' in line and "qs(" in line)
+    assert 'session: "conversation,inner_life"' in script
+    assert "session" in url or 'session: "conversation,inner_life"' in script
+    starter = script.split("  start() {", 1)[1].split("\n  },", 1)[0]
+    assert 'session: "conversation,inner_life"' in starter, starter
+    assert '"all"' not in starter
+
+
+def test_nothing_of_a_pass_streams_into_the_chat_task_191() -> None:
+    """A pass arrives COLLAPSED, and only as a collapsed entry.
+
+    `turn` is the one event with a second destination; `assistant_delta` and
+    `run_state` are given none, so the robot's private thinking can never type
+    itself into a live bubble in his chat. The assertion is over which
+    subscriptions pass an `inner` handler, which is a closed set of one.
+    """
+    tx = _transcript_block()
+    block = tx[tx.index("    attach() {"):tx.index("detach()", tx.index("    attach() {"))]
+    #: Balanced-paren scan, because a handler is an arrow function with its own
+    #: parentheses and `[^,)]+` cannot see past them -- the first draft of this
+    #: matched nothing and read it as "no event has a second destination",
+    #: which is a passing assertion about a broken matcher.
+    withinner, named = [], []
+    for match in re.finditer(r'stream\.on\("(\w+)",\s*keep\(', block):
+        named.append(match.group(1))
+        depth, commas, i = 1, 0, match.end()
+        while depth:
+            char = block[i]
+            depth += (char == "(") - (char == ")")
+            if depth == 1 and char == ",":
+                commas += 1
+            i += 1
+        if commas:
+            withinner.append(match.group(1))
+    assert named == ["turn", "assistant_delta", "run_state", "frame"], named
+    assert withinner == ["turn"], withinner
+    assert "d => t.onPassTurn(d)" in block
+    # And the held-events replay makes the SAME two-destination decision, so a
+    # pass during the opening round trip is not silently dropped.
+    assert "else if (pair[2] && t.isInner(pair[1])) pair[2](pair[1]);" in tx
+
+
+def test_the_collapsed_line_comes_from_the_server_task_191() -> None:
+    """The line is the `mind.inner_life` row's, built in `mind_views` from its
+    counts. The page RENDERS `entry.line` and never composes one: a second
+    place that turned counts into words would be a second vocabulary, and the
+    words are Ryan's ("a feeling", "a note", "a question")."""
+    tx = _transcript_block()
+    assert 'entry.line || "inner life"' in tx
+    for word in ("1 note", "feeling", "question", "reflection"):
+        assert word not in tx, f"the page composes the line itself: {word}"
