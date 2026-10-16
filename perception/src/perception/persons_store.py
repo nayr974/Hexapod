@@ -287,6 +287,12 @@ def _merge_state_fields(keep: Mapping[str, Any],
         out["wake_fired"] = True
         out["wake_fired_at"] = earlier(keep.get("wake_fired_at"),
                                        gone.get("wake_fired_at"))
+    # TASK 210: the arrival latch is sticky across a merge seen one restart
+    # later, exactly as the speaker's is and for the identical reason.
+    if gone.get("arrival_wake_fired"):
+        out["arrival_wake_fired"] = True
+        out["arrival_wake_fired_at"] = earlier(keep.get("arrival_wake_fired_at"),
+                                               gone.get("arrival_wake_fired_at"))
     return out
 
 
@@ -671,6 +677,16 @@ class LedgerStore:
             observations=int(fields.get("observations") or 0),
             wake_fired=bool(fields.get("wake_fired")),
             wake_fired_at=mono(fields.get("wake_fired_at"), None),
+            # TASK 210: the arrival latch rides the same row as the speaker's
+            # and for the same reason this module's header gives for
+            # `wake_fired` -- "or the same pid is greeted again". A latch that
+            # did not survive the restart would wake the robot for a person
+            # standing in front of it who had already been woken for, which
+            # is `test_a_restart_with_a_person_present_mints_no_second_wake`
+            # measured rather than argued. Absent from an older row it reads
+            # False, which is the same conservative answer `wake_fired` takes.
+            arrival_wake_fired=bool(fields.get("arrival_wake_fired")),
+            arrival_wake_fired_at=mono(fields.get("arrival_wake_fired_at"), None),
             # Task 35 Part B.2: a restored bank is a bank that was EARNED --
             # only `bank_is_open` can put a prototype in `face_prototypes`, so
             # a row with slots passed the 20 s dwell and the attention gate at
@@ -757,6 +773,8 @@ class LedgerStore:
                                  else iso(wall_now - (now - person.last_matched))),
                 "observations": int(person.observations),
                 "wake_fired": bool(person.wake_fired),
+                "arrival_wake_fired": bool(person.arrival_wake_fired),
+                "arrival_wake_fired_at": person.arrival_wake_fired_at,
                 "wake_fired_at": (None if person.wake_fired_at is None
                                   else iso(wall_now - (now - person.wake_fired_at))),
                 "prototypes": len(person.prototypes),

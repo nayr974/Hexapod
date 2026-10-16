@@ -1276,18 +1276,40 @@ class PeopleModel:
         else:
             emitted.append(Event("person.enter", now, entity.key,
                                  identity=entity.identity, pid=entity.pid))
-        # TASK 210: BOTH BRANCHES, AND NO IDENTITY GUARD. Until 2026-10-16 the
-        # call sat inside the `else` behind `if entity.identity:`, and gx10-1's
-        # census (results 210 section 1) measured what that cost: `person.enter`
-        # carried a non-NULL `$.identity` on 0 of 98 rows in a day, because 71
-        # of them are redirected onto the `id:` rung from `anon:` by rewrite and
-        # were unnamed at emission -- so the guard was False every time -- while
-        # `person.reappear` carried one on 16 of 16 and sits in the branch that
-        # never asked. The row with the name was in the branch that did not ask,
-        # and the wake fired zero times. Design 67 says "a new person is
-        # detected"; a robot that wakes only for a face it has already named is
-        # asleep for every stranger and for Ryan on the anon rung.
-        self._maybe_arrival_wake(entity, now, prior_seen)
+            # TASK 210: THE ENTER BRANCH LOSES ITS IDENTITY GUARD, AND THE
+            # REAPPEAR BRANCH ABOVE DELIBERATELY DOES NOT GAIN THE CALL.
+            #
+            # The guard was `if entity.identity:`, and gx10-1's census
+            # (results 210 section 1) measured what it cost: `person.enter`
+            # carried a non-NULL `$.identity` on 0 of 98 rows in a day --
+            # 71 of them redirected onto the `id:` rung from `anon:` by
+            # rewrite, so unnamed when they were emitted -- which made the
+            # guard False every time and the wake fire zero times. Design 67
+            # says "a new person is detected"; a robot that wakes only for a
+            # face it has already named is asleep for every stranger and for
+            # Ryan on the anon rung.
+            #
+            # **THE REAPPEAR BRANCH IS A SECOND GATE IN FRONT OF THE RE-GREET
+            # CLAUSE, NOT AN OVERSIGHT.** That is the one thing the census
+            # could not see -- it counted rows, and this is a rule about which
+            # branch a row is in -- and a docstring written before any of 210
+            # says it outright (`tests/rules/test_perception_identity_linger
+            # .py::test_a_return_inside_the_enter_refractory_is_a_reappear_
+            # not_a_greeting`: "301 s away -- past `REGREET_AFTER_SECONDS`
+            # 300, inside `PERSON_ENTER_REFRACTORY_S` 600 -- produces
+            # `person.reappear` and NO greeting, today and before task 36 ...
+            # this is a second gate in front of it").
+            #
+            # 210's first cut put this call below the if/else so both branches
+            # reached it, on the census's reading that the branch carrying the
+            # identity was the branch that never asked. It minted a wake for a
+            # 301 s return: a person the room knows came back, which is what
+            # `person.reappear` MEANS. The window is 300 to 600 s exactly --
+            # inside 300 the re-greet clause catches it, past 600 it is an
+            # enter -- so the fault was invisible to every fixture that did
+            # not sit in it. A reappear is never an arrival, so the wake
+            # belongs to the enter branch alone.
+            self._maybe_arrival_wake(entity, now, prior_seen)
         self._departed.pop(entity.key, None)
 
     def _maybe_leave(self, entity: PersonEntity, now: float,
@@ -1442,6 +1464,13 @@ class PeopleModel:
             # and recorded as wake-only rather than as an unknown kind.
             "kind": f"arrival:{subject}",
             "at": now, "identity": entity.identity, "key": entity.key,
+            #: TASK 210: the LATCH'S subject. `PeopleModel` does not hold the
+            #: ledger -- `PersonsStage` holds both -- so the per-person latch
+            #: is applied where the wake is drained and this is the field it
+            #: is applied by. `None` for a person with no pid, which only a
+            #: NAMED entity can be here (the bare-track refusal above is what
+            #: keeps an unnamed one from reaching this line).
+            "pid": entity.pid,
             "named": bool(name),
             "away_s": None if last is None else round(now - last, 3),
         })
@@ -1628,6 +1657,12 @@ class PersonsStage:
         self.last_assign: Any = None
         self.last_events: list[Event] = []
         self.pending_wakes: list[dict[str, Any]] = []
+        #: TASK 210: arrival wakes the per-person latch refused, process-life.
+        #: A fail-open path writes a row or moves a counter a census can read;
+        #: this is that counter, and it is what tells "the latch is working"
+        #: from "no stranger has arrived" -- two readings that are otherwise
+        #: the same absence.
+        self.arrival_wakes_latched = 0
         self.ticks = 0
         self.stale_ticks = 0
         #: Task 35 Part C.1: the merges this process has performed, in order.
@@ -1896,7 +1931,35 @@ class PersonsStage:
             self.pending_wakes.append(self._wake_row(wake))
             self.ledger.mark_wake_fired(wake.pid, now)
         if self.people.wakes:
-            self.pending_wakes.extend(self.people.wakes)
+            # TASK 210: THE ARRIVAL LATCH, APPLIED HERE BECAUSE THIS IS THE
+            # ONE OBJECT THAT HOLDS BOTH THE MODEL AND THE LEDGER.
+            #
+            # Rules 5's "one wake per person" is enforced per PID and not per
+            # roster key, which is the whole of the second stop on this task:
+            # a person who re-mints, is re-identified, or is reloaded after a
+            # restart arrives under a key the room has never seen while being
+            # somebody it already knows, so a key-shaped latch cannot see
+            # them. `arrival_wake_due` fails closed on a pid the ledger does
+            # not hold.
+            #
+            # The latch is the arrival's OWN (`arrival_wake_fired`), never the
+            # dwell speaker's: an arrival that consumed `wake_fired` would
+            # mean no stranger is ever asked their name again, and the symptom
+            # would be an absence (the planning session's ruling (b)).
+            for wake in self.people.wakes:
+                pid = str(wake.get("pid") or "")
+                if not pid:
+                    # A named person the ledger has no pid for. The latch
+                    # cannot speak for them, so the re-greet clause and the
+                    # refractory are the only gates -- which is exactly the
+                    # pre-210 behaviour for a named arrival.
+                    self.pending_wakes.append(wake)
+                    continue
+                if not self.ledger.arrival_wake_due(pid):
+                    self.arrival_wakes_latched += 1
+                    continue
+                self.ledger.mark_arrival_wake_fired(pid, now)
+                self.pending_wakes.append(wake)
             self.people.wakes = []
 
     def _write_mint_crops(self, before: Any, tokens: dict[str, str],
