@@ -462,3 +462,199 @@ so today's dates on landing lines are not read as a landing that left the audit
 behind), its only section citations are two of **14**, which exists, and the
 **full six-check lint over a 27-file results population including this one is
 clean**.
+
+## 11. Step 2's behavioural arms, and the branch no test had reached (gx10-2)
+
+Author: gx10-2, 2026-10-16, discharging §9's first owed item. gx10-1's §2
+finding is confirmed and has a second half that is worse.
+
+### 11.1 The arms read the script; the one arm that DRIVES goes around the check
+
+§2 established that the five import-check arms are `read_text()` plus `in`, so
+a mutant that keeps every asserted token while making the refusal unreachable
+passes them all. True, and it understates the hole: **the one arm in the file
+that drives the union route never reaches the check either.**
+
+`tests/test_push_gate.py`'s `work` fixture copies `tools/union_check.py` into
+the fixture repo and nothing else from `tools/`. `union_mode`
+(`push_gate.sh:190-199`) runs `python3 "$REPO/tools/receipt_mode.py"`, which in
+that fixture does not exist, so the call exits non-zero and the `*)` arm —
+"unreadable spans take the expensive side here too" — returns FULL. Driven by
+hand before any arm was written, against the fixture
+`test_THE_UNION_ROUTE_LANDS_WHEN_ONLY_DOCS_ARRIVED` builds:
+
+    union lint 0  no-venv-in-tree …/work/.venv  live-venv …/work/.venv
+    union mode FULL
+    union test SKIPPED: the span classifies FULL, whose receipt ran five gates
+    ON ORIGIN 0d71c016…  tree 1c7b39d9…  at 2026-10-16T15:53:47Z
+    exit 0
+
+The arm asserts `returncode == 0`, `"union lint 0"` and `"ON ORIGIN"`, all three
+of which are satisfied by a run that executed neither the probe nor the
+PYTHONPATH export nor the import assertion. So the subject of five arms had
+never once executed under a test, and no reading of those five arms would show
+it, because the omission is in the FIXTURE and the branch it selects.
+
+This is the `box_census.sh` no-caller shape (CLAUDE.md, 2026-10-13) occurring
+inside the test file of the gate we check pushes with. The defensible-sounding
+default — an unreadable classifier takes FULL — is correct in production and is
+exactly what hid the branch in the fixture.
+
+### 11.2 The four shapes, driven
+
+The arms drive the **real** `tools/push_gate.sh` through the **real**
+`--push-docs-union` route against a fixture repo with a real bare origin. The
+only substitution is `.venv/bin/python`, which the gate invokes as
+`"$venv/bin/python" -c '<probe>'`: a stub whose output each arm chooses. That is
+the one quantity the four shapes differ in, and nothing else about the gate
+changes between them.
+
+| shape | probe prints | exit | the gate's line |
+| --- | --- | --- | --- |
+| four inside | 4 lines, each under the tree | **0**, pushes | `union imports: 4 of 4 resolved inside the tree, 4 expected` |
+| one outside | 3 inside, `mind` from another checkout | **13** | `union imports: 3 of 4 …` |
+| two of four, both inside | 2 lines, both under the tree | **13** | `union imports: 2 of 2 …`, `2 inside, 2 examined, 4 expected` |
+| a traceback | `ModuleNotFoundError` on stderr, exit 1 | **13** | `union imports: 0 of 0 …`, traceback kept under `UNION-IMPORTS` |
+
+Each refusal arm also asserts `"ON ORIGIN" not in stdout` — the outcome, not the
+exit code of the command that was supposed to produce it. The pass arm asserts
+`union mode LIGHT` first, because an arm that reached the FULL skip would
+otherwise pass on the wrong branch, which is §11.1 repeating itself one level
+down.
+
+Three design choices, recorded here as the owner's rather than in a message:
+
+- **The mode is DECLARED by a stub classifier, never inherited from the
+  fixture's tree.** The probe only runs on a LIGHT span, so a stub exiting 0 is
+  what makes the branch reachable at all. This is 195's lesson earned on this
+  box: eleven arms in `tests/test_four_gates.py` inherited the repo's current
+  mode and went red on the first LIGHT landing with no edit to them. The
+  classifier's own behaviour is `tests/test_receipt_mode.py`'s subject and is
+  not re-tested here.
+- **`.venv/bin/python` is a bash script under that name**, deliberately. A stub
+  that cannot run the real probe is what lets an arm choose the probe's output.
+  It also proves behaviourally that the gate runs the tree's own venv
+  interpreter: those lines could reach the gate's output from nowhere else.
+- **A `.gitignore` is part of the fixture.** The existing `.venv` arms get away
+  with a bare `mkdir()` because git does not track an empty directory; a stub
+  venv holds a file, and `assert_clean` would see `?? .venv/` and refuse four
+  lines above the branch under test.
+
+One fault of mine, found on the arms' first run and recorded because it is the
+cheap kind: `drive_probe` reused `commit_code(w, "mine")` and `land_on_origin`,
+so the reverse-apply arm's second drive died on `nothing to commit` and its
+third on a clone directory that already existed. Each drive now takes a nonce.
+A helper written for one call and used three times is not a helper yet.
+
+### 11.3 The reverse-apply, and what step 1 actually bought
+
+`PRE_DENOMINATOR` is the check as it stood at `a1466a48`, taken from `git show
+a1466a48:tools/push_gate.sh` and **not retyped from memory**: a reverse-apply
+whose "before" is invented tests a defect nobody had.
+
+The harness writes a **copy** of the gate with step 1 reverse-applied and drives
+the copy through the same `drive_probe` helper. It never writes the tracked
+file: a harness that mutates in place and restores can un-write work landed
+since its snapshot (CLAUDE.md, the C.3 entity pages), and a copy costs nothing
+to prefer. Both splice anchors are asserted to appear exactly once before the
+mutant is written (task 134's rule), and the real script is asserted
+**byte-identical to its snapshot** afterwards — bytes, not `git diff --quiet`,
+which reads a dirty baseline as a failed restore and a clean one as a pass.
+
+Three shapes against the reverted copy:
+
+| shape | pre-fix script | reading |
+| --- | --- | --- |
+| one outside | **13**, `a package did not resolve inside the tree` | control: the copy works |
+| a traceback | **13** | control: the copy works |
+| two of four, both inside | **0, and it PUSHES** | the defect |
+
+So **step 1 bought exactly one shape.** The pre-fix check was not useless; it
+was short. That distinction is worth having in the record: a reverse-apply that
+reds everything has proved the copy is broken rather than that the fix was
+needed, and the two controls are what make the third row a measurement.
+
+### 11.4 Step 3: the binary, asserted rather than assumed
+
+§6's table is the measurement and is not restated. What the arms add is an
+assertion: `test_THE_GATE_RUNS_THE_PROBE_UNDER_GNU_GREP_NOT_THE_AGENTS_SHELL`
+requires `bash -c 'command -v grep'` to resolve `/usr/bin/grep` and that binary
+to name itself GNU. Re-measured here independently of §6 and agreeing with it:
+the agent's interactive shell on **gx10-2** also carries `grep` as a function
+over **ugrep 7.8.4**, and a non-interactive bash gets **GNU grep 3.11**.
+
+The assertion exists because every row of §11.2's table is a statement about
+whichever implementation the gate resolved. Without it, a change to PATH or to
+the agent harness would silently reinterpret four arms, and the symptom would be
+a receipt that disagrees with a hand-diagnosis — which is how gx10-1's first
+reading of this defect nearly went out as "gx10-2's gate is non-functional".
+
+### 11.5 A third point on the live-set series, unlooked-for
+
+This receipt printed `9023 deselected` on its replay invocation. Against 204's
+two:
+
+| receipt | passed | replay-run deselected | main-run deselected |
+| --- | --- | --- | --- |
+| gates204c | 8991 | 9016 | **13** |
+| gates204d | 8992 | 9017 | **13** |
+| gates203 | 8998 | **9023** | **13** |
+
+Each delta in the second column is exactly the number of tests its commit
+added — +1 for 204's live-set arm, +6 for §11.2's — and the first column says
+so independently. The third point was not sought; it arrived because this
+landing happened to add tests.
+
+That turns results 204 §5d's claim from an argument into a measured series:
+the replay invocation's total is (every test) − (the replays) and is a property
+of the **repo's size**, while 13 is a property of the **selector** and did not
+move across three receipts that changed the suite twice. It is the reason a
+`tail -1` extractor could never have been right except by the accident of a
+red gate, and the reason the printed line now names which invocation it read.
+
+### 11.6 The receipt
+
+**gates203, GREEN.** Mode LIGHT, the classifier's own words: "no perception
+path, no replay-marked test, no shared test infrastructure, and nothing
+collected only by test-overlay". Span 1 path, `tests/test_push_gate.py`.
+
+    HEAD  dc9fda3a624ec3c711256f3225efe6dbf9433d69
+    TREE  23ff0cd865b34a6434bb520d6e56501814debe87
+    start 2026-10-16T15:58:43Z   end 2026-10-16T16:07:56Z
+    dirty-lines-before 0         dirty-lines-after 0
+    sum-of-exits 0 over 2 gates: lint 0 test 0
+
+    lint  0   15:58:43Z -> 15:58:47Z
+    test  0   15:58:47Z -> 16:07:55Z
+              8998 passed, 14 skipped, 13 deselected, 1 xfailed
+
+anchored-FAILED 0 and anchored-ERROR 0 after both gates; `foreign=0` at every
+census. MIDGATE PASS on attempt 2 of 20 after 3 s with `own-cgroup=2` (the `uv
+run pytest` wrapper and its `.venv/bin/python …/pytest` child), so this
+receipt's bracket zeros are readings and not arithmetic. The grid was NOT
+CONSULTED — no `--window-minutes`, no declared outage, and a gx10-2 receipt
+stops nothing, so there is no window and no window cost. `nvrm-in-window 0`
+over `kernel-lines 0`, printed with its denominator and with the 1,659
+since-boot control that says the `--since` bound works.
+
+The two gates are the whole of LIGHT (193): `test-overlay`, `test-orders` and
+`test-clock` are FULL's, and this span triggers none of them. Said plainly
+because `sum-of-exits 0 over 2 gates` is a different instrument from `over 5`
+and the two are not a series (161's rule).
+
+**Landed.** Pushed through `tools/push_gate.sh --push 23ff0cd8…` at
+2026-10-16T16:08:34Z; `ON ORIGIN dc9fda3a624ec3c711256f3225efe6dbf9433d69`.
+Verified after a fetch: `git merge-base --is-ancestor dc9fda3a origin/main` →
+true. gx10-1 held every origin-moving push, docs included, across the window.
+
+### 11.7 What §9 still owes after this
+
+- **Discharged:** §9's first item, step 2's behavioural arm, in all four shapes
+  with the two-of-four driven red against the pre-fix script.
+- **Still planning's:** the identity half of step 1 (§8.5), as a read.
+- **Not this file's, and named here only so it is not lost:** gx10-1 found
+  `docs/results/153-logs-and-silent-declines.md:910` stale — it says
+  `test_tier_a_port_resolution.py` is "7 test functions / 9 collected" and it
+  is 9 / 11, with no arm-table row for ARM 3b or ARM 4. It was already stale
+  before today and neither 203's landing nor this section moves those numbers.
+  gx10-1 fixes it in its own announced docs push.
