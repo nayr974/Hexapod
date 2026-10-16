@@ -164,6 +164,25 @@ the union route's `make lint` requirement is the exception ruled on 2026-09-28,
 while a LIGHT receipt ran lint and one test, so the union gets exactly the
 gates the receipt itself ran — no more, and not fewer.
 
+### 4a. A defect of mine in step 4, found by re-reading the brief
+
+The mode check began life inside `union_lint()`, which **both** push routes
+call. So `--push-docs` -- a docs-only push with no receipt, which is the
+planning session's every push and this box's results pushes -- would have
+started running an 8.5-minute `make test` over a span with no code in it at
+all.
+
+The brief's wording is precise and I had skimmed it: *"a **code** push whose
+span classifies LIGHT"*. `union_lint` now takes `code` or `docs` from its call
+site and the docs route returns early with `union test N/A`. Two arms pin the
+call sites, because the routes differ by one argument and a behavioural arm
+would need a real push to tell them apart.
+
+Found by re-reading the specification, not by a failing test -- which is the
+weaker way to find it, and worth recording as such: nothing in the suite would
+have gone red, and the cost would have been paid silently by every docs push
+from both boxes.
+
 ## 5. Step 3: the nightly, and the shape it exists to run
 
 `tools/nightly_receipt.sh`, `deploy/gx10-2/hexapod-nightly-receipt.{service,timer}`.

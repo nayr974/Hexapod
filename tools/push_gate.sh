@@ -198,8 +198,16 @@ union_mode() {
   esac
 }
 
+#: `union_lint <code|docs>`: a CODE push's union follows the mode (193 step 4);
+#: a DOCS-ONLY push with no receipt does not, and that distinction is the whole
+#: of the argument. **THE FIRST VERSION PUT THE MODE CHECK INSIDE THIS FUNCTION
+#: AND BOTH ROUTES CALL IT**, so a pure docs push -- the planning session's
+#: every push, and this box's results pushes -- would have started running an
+#: 8.5-minute `make test` on a span with no code in it at all. Caught by
+#: re-reading the brief's wording ("a code push whose span classifies LIGHT"),
+#: not by a failing test, which is the weaker way to find it.
 union_lint() {
-  local venv out rc out_lines ln creation="" stray mode
+  local kind="${1:-docs}" venv out rc out_lines ln creation="" stray mode
   venv=$(live_venv)
   say "union lint guards: UV_PROJECT_ENVIRONMENT=$venv UV_NO_SYNC=1 (derived from --git-common-dir, not spelled)"
   #: ITS OWN CALL, exit read on the next line -- never through a pipe (CLAUDE.md: a
@@ -230,6 +238,10 @@ union_lint() {
   #: THE SECOND GATE, ON A LIGHT SPAN ONLY. Its output is kept and its exit read
   #: on the next line, like the lint above: a gate whose output goes to /dev/null
   #: is the fault this file already carries a paragraph about.
+  if [ "$kind" != code ]; then
+    say "union test N/A: a docs-only push with no receipt is not a code push"
+    return 0
+  fi
   mode=$(union_mode)
   say "union mode $mode"
   if [ "$mode" = LIGHT ]; then
@@ -295,7 +307,7 @@ do_push_docs_union() {
   git pull --rebase --quiet origin main || { say "REBASE FAILED"; exit 3; }
   assert_clean
   assert_code_subtrees_match "$want"
-  union_lint
+  union_lint code
   git merge-base --is-ancestor origin/main HEAD || { say "REFUSING: origin moved again"; exit 5; }
   git push --quiet origin HEAD:main || { say "PUSH REJECTED"; exit 8; }
   verify_at_origin
@@ -311,7 +323,7 @@ do_push_docs() {
   out=$?
   say "outgoing verdict $out (must be 0 for a docs-only push with no receipt)"
   test "$out" -eq 0 || { say "REFUSING: this push is not docs-only, or something reads what it changes"; exit 4; }
-  union_lint
+  union_lint docs
   git push --quiet origin HEAD:main || { say "PUSH REJECTED"; exit 8; }
   verify_at_origin
 }

@@ -673,3 +673,35 @@ def test_THE_GUARDS_ARE_DERIVED_AND_BOTH_ARE_NAMED():
     assert ">/dev/null" not in invocations[0], invocations[0]
     assert "UV_PROJECT_ENVIRONMENT=" in invocations[0], invocations[0]
     assert "UV_NO_SYNC=1" in invocations[0], invocations[0]
+
+
+def test_A_DOCS_ONLY_PUSH_DOES_NOT_RUN_THE_UNION_TEST(tmp_path):
+    """**193 step 4 is scoped to a CODE push, and the first version was not.**
+
+    The mode check began life inside `union_lint`, which BOTH routes call, so
+    `--push-docs` -- the planning session's every push and this box's results
+    pushes -- would have started running an 8.5-minute `make test` over a span
+    with no code in it. The brief's wording is "a code push whose span
+    classifies LIGHT"; a docs-only push with no receipt is not one.
+
+    Asserted on the SOURCE, by call site, because the two routes differ by one
+    argument and a behavioural arm would need a real push to tell them apart.
+    """
+    text = (REPO / "tools/push_gate.sh").read_text()
+    assert "union_lint code" in text, "the union route must declare itself a code push"
+    assert "union_lint docs" in text, "the docs route must declare itself docs"
+    #: and the guard that makes the argument mean something
+    assert 'if [ "$kind" != code ]; then' in text, text[:0] or "no kind guard"
+
+
+def test_THE_UNION_ASKS_THE_SAME_CLASSIFIER_THE_RECEIPT_ASKS(tmp_path):
+    """One owner for the trigger list, asked twice -- never two copies.
+
+    Two spellings of one list is how `pcm_sec` happened, and a push gate with
+    its own idea of FULL would disagree with the receipt that preceded it
+    exactly when it mattered.
+    """
+    text = (REPO / "tools/push_gate.sh").read_text()
+    assert "tools/receipt_mode.py" in text, text[:0] or "the gate does not ask the tool"
+    assert "perception/" not in text.split("union_mode")[1][:400], (
+        "the push gate is re-implementing the classifier's triggers")
