@@ -234,7 +234,13 @@ MODEL='/root/.cache/huggingface/hub/models--nvidia--Qwen3.8-Flash-Next-FP4-Local
 #   any mode; I read it.  A stand-in at 0.672 WILL trip that tooling, correctly,
 #   because 0.672 is not a reviewed baseline.  Adding a dated GMU_BASELINES
 #   entry is the repair, and it is Ryan's to make in the same push as the argv.
-GMU=0.672
+GMU=0.676
+#: 2026-10-16T05:3xZ, REVISED from 0.672 on the engine's OWN boot line after the
+#: docker daemon restart. The non-torch term is NOT a constant: 3.59 GiB on the
+#: 01:59Z boot and 3.12 on the 05:20Z boot, same image. 0.676 takes the LARGER N
+#: (so a wrong guess fails at KV allocation, which is cheap, rather than at
+#: inference) and matches KV to this boot's 8.39 GiB rather than the earlier
+#: 7.92, so the two engines are compared like for like.
 
 # -----------------------------------------------------------------------------
 # PLE TABLE PLACEMENT -- NVMe (b12x io_uring), NOT tmpfs.  SEE THE ARITHMETIC.
@@ -477,6 +483,15 @@ ARGS+=( --restart no )
 ARGS+=( -v /home/ryan/.cache/huggingface:/root/.cache/huggingface )
 ARGS+=( -v /home/ryan/.cache/vllm:/root/.cache/vllm )
 
+#   The three autotune caches the model card mounts and this spec originally did
+#   not. Without them the tune is discarded at every boot, so the FIRST-boot
+#   timeout above becomes the EVERY-boot timeout and no run is ever warm.
+#   flashinfer (64M) and .triton (62M) already exist on the host; .cache/b12x
+#   was created empty for this run.
+ARGS+=( -v /home/ryan/.cache/flashinfer:/root/.cache/flashinfer )
+ARGS+=( -v /home/ryan/.triton:/root/.triton )
+ARGS+=( -v /home/ryan/.cache/b12x:/root/.cache/b12x )
+
 # --- ENV: 7 names.  Live passes 10; 3 are dead and 1 is superseded. ---------
 #
 #   KEPT FOR SECURITY.  The engine runs --network host, so these keep vLLM's own
@@ -512,6 +527,17 @@ ARGS+=( -e VLLM_USE_V2_MODEL_RUNNER=1 )
 #   pinned host bytes, no rebuild.  The ONLY one of the four modes that clears
 #   the 8.0 GiB floor.
 ARGS+=( -e VLLM_PLE_TABLE_MEMORY=disk )
+
+# -----------------------------------------------------------------------------
+# VLLM_ENGINE_READY_TIMEOUT_S -- raised, because the default KILLS this boot
+# -----------------------------------------------------------------------------
+#   envs.py:27 defaults it to 600 and the accessor is :872-873. The live engine
+#   sets it ZERO times, so it has always run on the default -- which was fine,
+#   because the old image does no autotuning. This build does: another Spark
+#   owner's notes report the 600 s default being passed by a ~135 s load plus
+#   b12x autotuning, with the engine killed MID-TUNE. A kill mid-tune is the
+#   expensive failure, because the tune is then also not cached.
+ARGS+=( -e VLLM_ENGINE_READY_TIMEOUT_S=3600 )
 
 #   DROPPED, all three confirmed 0-occurrence in this build's envs.py, and all
 #   three already warned about by the LIVE engine on its current boot
