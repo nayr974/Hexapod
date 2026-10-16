@@ -234,26 +234,42 @@ agenda, into its own notes. What it wants to say goes on the agenda, and the
 moment (3.5) chooses when, so the sleep and quiet rules hold over it by
 construction and there is still one decider.
 
-**4.1 Mulling.** When a conversation ends, a topic arrives (a briefing,
-something genuinely new in the frame by SEV's novelty score and never an
-object re-detection (Ryan, RYAN-DECISIONS 75; the scene trigger is off until
-that score feeds it), an overheard subject it may act on), or a quiet stretch
-begins, the
-inner life takes a turn on its own hidden session (in an empty house it may be
-nearly quiet: the quiet-stretch trigger is paced and the others need an event,
-which is the design and not the budget failing), with the full tool list
-(RYAN-DECISIONS 70; read-only is enforced where a tool would run, not by
-hiding the tool) and the memory, briefing and research tools. It reads what
-was said, what it noticed and what it feels, and produces effects, never a
-transcript for anyone: a feeling (an emotion episode), a note (a moment worth
-keeping), a reflection or a memory, a question (a curiosity), an idea to bring
-up later (an agenda item with its best moment), a step on a goal. **An idea
-whose moment it cannot name is still an idea**: the moment is a routing hint
-and the agenda has a default for an item that expresses no preference, so a
-line naming a moment outside the closed set is kept under that default and
-counted, and the only idea refused is one with no subject (189; before it,
-three ideas were written in one hour and all three thrown away, which is the
-half of decision 71 Ryan named last going silently missing).
+**4.1 Mulling.** Mulling is a want, and the one gate spends it (Ryan,
+RYAN-DECISIONS 83, 2026-10-16: "There should be no hard gate on inner life ...
+No hard counters or timers, only triggers and pressure up or down on needs").
+The inner life is a candidate kind, `mull`, put to the same gate as speech
+(3.5): its value is the stimulation need's level (5.2) plus the pressure each
+event adds, a conversation ending, a topic arriving (a briefing; something
+genuinely new in the frame by SEV's novelty score and never an object
+re-detection, RYAN-DECISIONS 75, the scene trigger off until that score feeds
+it; an overheard subject it may act on), a curiosity touched; events are
+pressure that accumulates, never a trigger that fires once and vanishes. Its
+dampers are the gate's own, quiet hours, rest depth, told to hush, recency, a
+live conversation, so at night the want is damped and not destroyed (a need
+zeroed is not a need damped; a starved enough need may still win, which is the
+gradient), and "not while sleeping" is met with no door. Its cost is a model
+call's engine time against his turns' latency, priced in the gate's unit
+between a remark and a question; a completed pass discharges the need and a
+refused engine call discharges nothing, so an outage spends no thinking. There
+is no hourly count, no minimum gap and no daily cap of ideas: what bounds the
+faculty is the need discharging when fed and the cost it must clear, which
+self-limits without counting. (Before 2026-10-16 the inner life was built
+beside the gate: event triggers behind a restless floor, a 30-minute gap, six
+passes an hour, eight ideas a day and a two-minute silence after his voice,
+with the need itself zeroed at night; results 200 names each and the term that
+replaces it; briefs 201 and 202 are the move.) The pass runs on its own hidden
+session with the full tool list (RYAN-DECISIONS 70; read-only is enforced where
+a tool would run, not by hiding the tool) and the memory, briefing and research
+tools. It reads what was said, what it noticed and what it feels, and produces
+effects, never a transcript for anyone: a feeling (an emotion episode), a note
+(a moment worth keeping), a reflection or a memory, a question (a curiosity),
+an idea to bring up later (an agenda item with its best moment), a step on a
+goal. **An idea whose moment it cannot name is still an idea**: the moment is
+a routing hint and the agenda has a default for an item that expresses no
+preference, so a line naming a moment outside the closed set is kept under
+that default and counted, and the only idea refused is one with no subject
+(189; before it, three ideas were written in one hour and all three thrown
+away, which is the half of decision 71 Ryan named last going silently missing).
 
 **4.2 Research.** The inner life may look things up on its own: a curiosity
 resolved by search with a citation, a briefing item followed, a question Ryan
