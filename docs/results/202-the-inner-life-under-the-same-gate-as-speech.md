@@ -330,10 +330,112 @@ RECORD of 192's arm and is left alone; a reader who runs it today gets a
 collection error, which is the honest state of a harness whose subject has
 been replaced.
 
-## 10. The receipt
+## 10. The receipts, and why there are two
 
-To be written when it closes.
+**`gates202b` is the one this landed on.** Tree `0d4d5c13`, HEAD `305f798f`,
+LIGHT by the classifier re-run on the real merged span (rc 0 over 22 paths),
+10:50:40Z to 10:59:45Z: **`sum-of-exits 0 over 2 gates: lint 0 test 0`**,
+8,973 passed, 25 skipped, `foreign=0` at every census, `dirty-lines-after 0`,
+and the mid-gate control saw its own pytest (`own-cgroup=2 on attempt 2 of
+20`), so the bracket zeros are readings and not arithmetic.
+
+`gates202` ran first and is kept as what it is: a GREEN reading of MY TREE
+ALONE (tree `ccccd4b5`, 10:35:15Z to 10:44:15Z, same verdict shape, 8,943
+passed), superseded before it finished. I fetched during it and found origin
+had moved eight CODE paths under me since `a1466a483` — 191's console commit
+`0eb6fefd` with `app.py` (+12), four `brain/console/` files and three
+contract test files. A rebase that changes a code path restarts the receipt,
+so the union was taken rather than the first one pushed on.
+
+**8,943 against 8,973 is +30, and it is reconciled per file**, not explained:
+the thirty are 191's three contract files. A net is the shape that hides two
+errors.
+
+### 10a. What the two runs together establish, which neither does alone
+
+The first whole-tree run of this work (10:45Z, before the union) read **23
+failed, 8,920 passed**; `gates202b` reads **0 failed, 8,973 passed**. The
+totals reconcile exactly (8,920 + 23 = 8,943), which is what says nothing was
+hiding inside the reds. Of those 23:
+
+* **5 were mine and real** — `test_social_initiate`'s `drained` set gaining
+  `mull`, and four `test_social_told_silent` arms. The told_silent four are
+  worth their own line: `base_wall`'s clock probe wrote `source='web'`, which
+  IS one of `row_keys.HIS_TURN_SOURCES`, so from the moment `W_HIS_TURN`
+  existed every gate in that file began life with a 22.0 damper **from a
+  fixture**. The probe is the robot's own lane now (`source='social'`); it
+  only ever existed to read the store's clock and prime the mining cursor.
+  Three of the four then kept the damper in their expected totals rather than
+  hiding it, because told_silent is CAPTURED FROM A TURN OF HIS: the two
+  always co-occur, and the moment he says "not now" is by construction a
+  moment his turn is 0 s old.
+* **18 were not mine**, and are section 10b.
+
+### 10b. A standing defect this task found and did not fix
+
+All 18 were `tests/test_four_gates.py` arms that drive the REAL receipt
+script, each voiding at exit 97 with no `RECEIPT end` line, because the box
+census found a foreign pytest tree:
+
+    VOID: census found 2 other pytest trees before lint
+      CENSUS-PROC pid=299361 cgroup=…/hexapod-nightly-receipt.service
+
+That is gx10-2's own nightly five-gate run, which fires at 09:30Z. **Those
+arms stub `make` and then drive the real `tools/box_census.sh`**, which is
+deliberately unforgeable — absolute path, no env override, the hole its own
+tests left for ten days. So the nightly reds against any pytest on the box
+INCLUDING ITS OWN SESSION'S, and the verdict becomes a property of what else
+was running. gx10-1's framing is the one to keep: *the glob-parametrize fault
+in a gate's clothing, where coverage was a function of disk state and here
+the verdict is a function of process state.* A gate that fails on the clock
+trains the push past it, and two red nightlies have already been attributed
+to the tree.
+
+The repair that keeps the census unforgeable is for those arms to drive a
+COPY of the script in a tmpfs tree beside a stub census. Routed to the
+planning session as its own brief; not taken inside 202.
+
+**And the part of it that is mine**: I was running targeted `pytest
+tests/rules/...` calls and one whole `make test` inside the nightly's own
+gates. That is the 2026-10-02 overlap with the actor reversed, and the rule
+it produced is the one I broke — two strands on one box are serialised by the
+session that can see both, and a timer starting one of them does not change
+who could see both. Recorded as a crossing in `docs/results/nightly-receipts.md`
+and not absorbed into the nightly's verdict; the proof is unrecoverable
+because pytest swept each `tmp_path`, so the mechanism is stated from my own
+run's identical void and from the timing, never as a measurement of theirs.
+
+### 10c. The union with 191, reconciled per file
+
+gx10-1's 191 enumerates the five shapes `InnerLife._row` writes; 202 removed
+three of them hours later. The enumeration kept is **theirs**, shrunk to two
+shapes — the opposite of what we agreed, and better: it names each shape by
+the keyword set its call site passes and prints an unknown shape's own line
+and keywords, where mine asserted a bare count. My census is deleted and the
+half that was only in mine is folded in beside theirs: `run` reaches neither
+`_row` nor `_pass`, so the row rate is bounded by the gate's decisions and
+not by `POLL_S`.
+
+Their refusal assertions are STRONGER now rather than vestigial: `ledger` is
+never pruned, so every historical `blocked`, `capped` and `cap_cleared` row
+is still rendered by that view, and `_pass_line` draws a blocked row
+byte-identically to a legitimate effect-free pass. The one honest loss is
+that `cap_cleared`'s exclusion can no longer be EARNED — there is no writer
+left to drive — so it is a fixture quoting the real call site, said in the
+comment rather than hidden by the green.
+
+**A leftover of mine their test caught**: 202 deleted `_cap_cleared` and
+`_blocked` and left `TRIGGER_CAP_CLEARED` and `TRIGGER_BLOCK_CLEARED` behind
+with no writer — the declared-and-unwired fault, from my own hand, found by
+the test written for exactly that. The module already had the rule three
+lines below in `TRIGGER_SCENE`: a spelling is kept when the ROWS carry it.
+`cap_cleared` is kept (33 rows on his store plus every `capped` row behind
+them); `block_cleared` is gone (`e50f612a` added that writer four hours
+before 202 removed it and it never published, so no row anywhere carries it).
+The test asserts the SPLIT, so the next shape has to say which side it is on.
 
 ## 11. The sum
 
-Six commits on top of `a1466a48`.
+Nine commits on `3f9edb8f`, on origin at `305f798f`, landed by
+`merge-base --is-ancestor` after a fetch. gx10-1 publishes 201 and 202 in one
+gated restart.
