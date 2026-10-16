@@ -907,9 +907,26 @@ this site is "already right" is withdrawn by measurement.
 
 ### C.6 The test of the fix, and what it pins
 
-`tests/rules/test_tier_a_port_resolution.py`, **7 test functions / 9
+`tests/rules/test_tier_a_port_resolution.py`, **9 test functions / 11
 collected** (one parametrized over three host forms), **nothing dialled and
 no live `docker` call** — the reader is substituted in every arm:
+
+> **COUNT AND TABLE CORRECTED 2026-10-16, AND THE FIGURES WERE STALE BEFORE
+> THAT DAY.** This section was written at **7 / 9** and the file now collects
+> **9 / 11**: the two arms below marked *(added after this section was
+> written)* postdate it, and the table had no row for either. Re-measured on
+> `origin/main` at `f319b95a`: `grep -c '^def test_'` is **9** and
+> `pytest --collect-only` reports **11 collected** — the same two figures
+> before and after that commit, so 203's ARM 3b re-anchor did not move them
+> and did not cause this correction. Recorded as a correction rather than
+> silently updated, because a corrected figure with no note is
+> indistinguishable from one that was always right, and the fact worth keeping
+> is that **a count in prose grew stale for twelve days while every arm it
+> describes was green.** It was found by a sub-agent reading the file for
+> another task, not by any gate: nothing in the suite asserts this number.
+> Results 203's ARM 3b is the general form of the same fault, caught there and
+> not here.
+
 
 | arm | what it pins |
 |---|---|
@@ -920,6 +937,8 @@ no live `docker` call** — the reader is substituted in every arm:
 | an argv with no `--port` | a **third** state, distinct from "the engine is down": the argv *was* read, the token count is in the reason, and no port is supplied |
 | the regression pin | **a VALUE scan over `test_context.py`'s module namespace**, not a text scan — a text scan reddens on its own docstring. The forbidden literal is built from parts, `http://stub:8000` is explicitly allowed (it is a fixture, not a dialled address), and the scan is **seen to fail** against a global the test plants itself |
 | the fixture's own skip | the fixture *function* is driven directly (requesting the fixture would skip this test too, and a test that skips is not a receipt); the pytest-9 `FixtureFunctionDefinition` accessor is **read, not remembered**, and asserted so an upgrade fails here with a clear message rather than leaving the arm unexercised |
+| **the citation pin** *(added after this section was written; ARM 3b)* | ARM 3's own citation of the three allowed stub sites is **machine-checked, not prose** — the one part of ARM 3 that a reader had to trust. Anchored to three LINE NUMBERS when written, which reddened on any edit above the sites and was corrected by hand twice (147 B.2 moved them +8; 204's rewrap of a docstring one file away moved them again on 2026-10-16). **Re-anchored to the AST on 2026-10-16** (results 203): the citation is the three enclosing test FUNCTION NAMES, the reading is an `ast` walk for a call spelled `tier_a_counter` whose first positional argument is the stub literal, and the hand-written side is a tuple compared as a sorted multiset plus a literal `3` that is deliberately **not** `len()` of that tuple — so a fourth site reds on the count and on the names, and a reflow reds on nothing |
+| **every `live` test takes the fixture** *(added after this section was written; ARM 4)* | a COUNT, where ARM 3 is absence-shaped: all **5** `live` tests in `test_context.py` take `tier_a_base`, **with the denominator `len(live) == 5` asserted on purpose** so the resolved count cannot be satisfied by deleting a `live` test instead of converting it. The history is checkable — 0 before task 153 C, 4 after it, 5 now — and a new `live` test reds this arm by design |
 
 **The engine-down arm is EXERCISED, not waived.** The ruling allowed *"say
 plainly that the engine-down arm is unexercised"* if both arms could not be
