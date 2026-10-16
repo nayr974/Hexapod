@@ -298,6 +298,42 @@ that passes for the wrong reason.
    fix. The branch then left with its door in the same task, and the guard
    stands as the protection for the window in which 201 lands first.
 
-## 9. The sum
+## 9. The reverse-apply
 
-Five commits on top of `a1466a48`. Receipt and push in section 10.
+`bench/202/reverse_apply.py`, output at `bench/202/reverse-apply-2026-10-16.txt`.
+**4 arms, 4 reproduced, 0 still green**, every file restored bytes-equal with
+`git diff` identical to before and the baseline CLEAN.
+
+| arm | restored | reproduced |
+|---|---|---|
+| 0 | the six production files from `origin/main`, as a SET | 6 failed |
+| 1 | `VALUE_PER_RESTLESS = 1.0` (the raw level, 139.1) | 2 failed |
+| 2 | `W_HIS_TURN = 0.0` (85's door, in its absence) | 5 failed, 1 passed |
+| 3 | `DISCHARGING_STATES` widened to every terminal | 1 failed |
+
+A whole-file restore does not decompose for this task — the four production
+files import each other's new names, so restoring one alone reddens the
+others for the wrong reason. Arm 0 restores the SET as a unit; arms 1 to 3
+are line-level restores of the three load-bearing numbers, each asserting its
+anchor count is exactly 1 before it writes.
+
+Arm 2's one PASS is honest and is printed: with no damper the 150 s case
+still clears, which is what that parameter asserts either way. An arm whose
+every test reddens would mean the fade had no fixed end.
+
+**This is the FOURTH hand-copy of this harness's shape** (152/164's, 189's,
+192's, now this), and the fourth time its clauses have been re-typed. Brief
+199 is the tool with the arms as data and is next in this box's queue.
+
+`bench/192/reverse_apply.py` names three tests this task deleted. It is a
+RECORD of 192's arm and is left alone; a reader who runs it today gets a
+collection error, which is the honest state of a harness whose subject has
+been replaced.
+
+## 10. The receipt
+
+To be written when it closes.
+
+## 11. The sum
+
+Six commits on top of `a1466a48`.

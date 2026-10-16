@@ -1,0 +1,63 @@
+==============================================================================
+PRECONDITION: the origin/main blob must DIFFER from the working file
+==============================================================================
+  differs  brain/src/brain/mind_loop/inner_life.py  (origin/main 56143 bytes, working 57192)
+  differs  brain/src/brain/social/moment.py  (origin/main 188587 bytes, working 201514)
+  differs  brain/src/brain/social/rows.py  (origin/main 40537 bytes, working 41727)
+  differs  brain/src/brain/social/perform.py  (origin/main 15483 bytes, working 20519)
+  differs  mind/src/mind/drives.py  (origin/main 11158 bytes, working 14530)
+  differs  mind/src/mind/mood.py  (origin/main 49673 bytes, working 51210)
+  anchor   mind/src/mind/drives.py  'VALUE_PER_RESTLESS = 16.0' x1
+  anchor   brain/src/brain/social/moment.py  'W_HIS_TURN = 22.0' x1
+  anchor   brain/src/brain/mind_loop/inner_life.py  'DISCHARGING_STATES = ("FINAL", "SILENT")' x1
+
+==============================================================================
+BASELINE: every arm's tests on the POST-202 tree, which must be green
+==============================================================================
+  PASS  14 passed in 1.17s
+
+==============================================================================
+WHOLE-FILE ARMS: the PRE-202 source (origin/main) restored as a SET
+==============================================================================
+
+0  the five doors, the mull candidate, the routing and the discharge
+  sanity `grep -c RUNG_MULL` over the set  post-202 8  ->  pre-202 0
+  REPRODUCED  6 failed in 0.36s
+    FAILED tests/rules/test_social_value_scales.py::test_the_mull_converts_the_need_into_the_gates_units
+    FAILED tests/rules/test_social_value_scales.py::test_A_PENDING_EVENT_RAISES_THE_SAME_WANT_AND_ACCUMULATES
+    FAILED tests/rules/test_social_perform.py::test_A_DECIDED_MULL_REACHES_THE_INNER_LIFE_AND_NOT_THE_WORDS_JOB
+    FAILED tests/rules/test_social_gate.py::test_A_FULL_OBLIGATION_STILL_ACTS_THE_INSTANT_HE_STOPS
+    FAILED tests/rules/test_inner_life.py::test_A_MULL_TAKES_THE_PASS_AND_DISCHARGES_THE_NEED
+    FAILED tests/rules/test_inner_life.py::test_THE_120_S_DOOR_IS_GONE_AND_THE_DAMPER_HAS_IT
+  restored bytes-equal True  diff-identical-to-before True  (baseline was CLEAN)
+
+==============================================================================
+LINE ARMS: one load-bearing number restored to its pre-202 behaviour
+==============================================================================
+
+1  the raw 0-to-1 level, unconverted (139.1 in a new source)
+  sanity  'VALUE_PER_RESTLESS = 16.0'  ->  'VALUE_PER_RESTLESS = 1.0'
+  REPRODUCED  2 failed in 0.26s
+    FAILED tests/rules/test_social_value_scales.py::test_the_mull_converts_the_need_into_the_gates_units
+    FAILED tests/rules/test_social_value_scales.py::test_the_value_table_every_source_against_the_floor_it_must_clear
+  restored bytes-equal True  diff-identical-to-before True  (baseline was CLEAN)
+
+2  no damper on his turn's recency (85's door, in its absence)
+  sanity  'W_HIS_TURN = 22.0'  ->  'W_HIS_TURN = 0.0'
+  REPRODUCED  5 failed, 1 passed in 0.32s
+    FAILED tests/rules/test_social_gate.py::test_HIS_TURNS_RECENCY_IS_A_FADING_DAMPER_AND_NOT_A_DOOR[0.0-False-no_drive]
+    FAILED tests/rules/test_social_gate.py::test_HIS_TURNS_RECENCY_IS_A_FADING_DAMPER_AND_NOT_A_DOOR[30.0-False-no_drive]
+    FAILED tests/rules/test_social_gate.py::test_HIS_TURNS_RECENCY_IS_A_FADING_DAMPER_AND_NOT_A_DOOR[60.0-False-cost]
+    FAILED tests/rules/test_social_gate.py::test_HIS_TURNS_RECENCY_IS_A_FADING_DAMPER_AND_NOT_A_DOOR[90.0-False-cost]
+    FAILED tests/rules/test_social_gate.py::test_THE_DAMPER_FADES_LINEARLY_AND_REACHES_EXACTLY_ZERO
+  restored bytes-equal True  diff-identical-to-before True  (baseline was CLEAN)
+
+3  the discharge on any terminal, so a dead engine discharges
+  sanity  'DISCHARGING_STATES = ("FINAL", "SILENT")'  ->  'DISCHARGING_STATES = ("FINAL", "SILENT", "ABORTED", "ERROR")'
+  REPRODUCED  1 failed in 0.24s
+    FAILED tests/rules/test_inner_life.py::test_A_REFUSED_ENGINE_CALL_DISCHARGES_NOTHING
+  restored bytes-equal True  diff-identical-to-before True  (baseline was CLEAN)
+
+==============================================================================
+4 arm(s), 4 reproduced, 0 still green
+==============================================================================
