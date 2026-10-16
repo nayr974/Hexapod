@@ -737,7 +737,7 @@ def test_THE_UNION_TEST_ASSERTS_ITS_IMPORTS_RESOLVE_IN_THE_TREE():
     believed. A path set and never checked is the same gate, one step later."""
     block = (REPO / "tools/push_gate.sh").read_text().split("union test N/A")[1]
     assert "__file__" in block, "the union test does not assert where it imported from"
-    assert "did not resolve inside the tree being pushed" in block
+    assert "did not all resolve inside the tree" in block
 
 
 def test_A_RED_UNION_TEST_KEEPS_ITS_OUTPUT():
@@ -751,3 +751,23 @@ def test_A_RED_UNION_TEST_KEEPS_ITS_OUTPUT():
     #: and the transient log is not committed: a live writer's file does not
     #: live in the worktree (task 130 s4.3).
     assert ".union-test.log" in (REPO / ".gitignore").read_text()
+
+
+def test_THE_UNION_IMPORT_CHECK_HAS_A_DENOMINATOR():
+    """**A `grep -qv` over the probe's lines passes when FEWER lines are
+    printed than there are packages** — two of four, both inside, reads clean.
+
+    gx10-1 found it in my landed version and measured it under the GNU grep a
+    receipt actually gets (its own first measurement used ugrep through a
+    shell function, which exits differently on mixed input — it caught that
+    before reporting, and the near-miss is why the arm below asserts the
+    EXAMINED count and not only the inside count).
+
+    A check that cannot say how much it looked at is the fault this repo has
+    paid for in seven instruments. Being a small check is not an exemption.
+    """
+    block = (REPO / "tools/push_gate.sh").read_text().split("union test N/A")[1]
+    assert "4 expected" in block, "the import check has no denominator"
+    assert 'examined' in block and 'inside' in block
+    #: both halves of the refusal: not-all-inside AND not-all-examined
+    assert '-ne 4 ]' in block

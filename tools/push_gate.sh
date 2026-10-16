@@ -275,9 +275,22 @@ union_lint() {
 for m in (brain, perception, mind, body):
     print(m.__name__, m.__file__)' 2>&1)
     printf '%s\n' "$where" | sed 's/^/  UNION-IMPORTS /'
-    if printf '%s\n' "$where" | grep -qv "^[a-z]* $REPO/"; then
-      say "REFUSING: a package did not resolve inside the tree being pushed;"
-      say "  the union test would have run this tree's tests against other code."
+    #: **THE DENOMINATOR, because a `grep -qv` over the printed lines passes
+    #: when FEWER LINES ARE PRINTED THAN THERE ARE PACKAGES** -- two of four,
+    #: both inside, reads clean (gx10-1, 2026-10-16, measured under the GNU
+    #: grep a receipt actually gets). A check that cannot say how much it
+    #: looked at is the fault this repo has paid for in seven instruments; it
+    #: is not excused by being a small one.
+    local inside examined
+    examined=$(printf '%s\n' "$where" | grep -c "^[a-z]* /" || true)
+    inside=$(printf '%s\n' "$where" | grep -c "^[a-z]* $REPO/" || true)
+    say "union imports: $inside of $examined resolved inside the tree, 4 expected"
+    if [ "$examined" -ne 4 ] || [ "$inside" -ne 4 ]; then
+      say "REFUSING: the union test's imports did not all resolve inside the tree"
+      say "  being pushed ($inside inside, $examined examined, 4 expected), so it"
+      say "  would have run this tree's tests against other code -- or looked at"
+      say "  less than it claimed. Four and not three: a brief on 2026-10-02"
+      say "  named three src dirs and \`mind\` resolved to the live tree."
       exit 13
     fi
     #: THE OUTPUT IS KEPT. It was `tail -5` to stdout and nowhere else, so a red
