@@ -1,0 +1,124 @@
+==============================================================================
+0. THE SWITCH, PROVED: BOTH KEYS OVER ONE DENOMINATOR
+==============================================================================
+  query: SELECT COUNT(*) AS n, SUM(json_extract(json_extract(json, '$'), '$.capped') IS NOT NULL) AS capped, SUM(json_extract(json_extract(json, '$'), '$.admission') IS NOT NULL) AS admission, SUM(json_extract(json_extract(json, '$'), '$.run_id') IS NOT NULL) AS run_id, SUM(json_extract(json_extract(json, '$'), '$.for_s') IS NOT NULL) AS for_s FROM ledger WHERE source = ? AND json_extract(json_extract(json, '$'), '$.event') = ?   params=('route', 'mind.inner_life')
+    plan: SEARCH ledger USING INDEX ledger_source_event_id (source=?)
+    the denominator: 222 rows with $.event = mind.inner_life on source = route
+    $capped     present on    149 of 222 rows
+    $admission  present on      0 of 222 rows
+    $run_id     present on     73 of 222 rows
+    $for_s      present on     33 of 222 rows
+    => THE SWITCH IS PROVED: $.admission is on 0 of 222 rows, so version 1's refusal rate was a constant 0.0 by construction. $.capped carries the refusals.
+       $.admission is NOT absent from the WRITER -- inner_life.py:1002 sets it when engine.submit returns run_id=None. That branch has never been taken here, which is a fact about the engine, not a typo.
+
+==============================================================================
+1. THE CENSUS, NULL BUCKET FIRST
+==============================================================================
+  query: SELECT json_extract(json_extract(json, '$'), '$.event') AS k, COUNT(*) FROM ledger WHERE source = ? GROUP BY k ORDER BY (k IS NOT NULL), COUNT(*) DESC   params=('route',)
+    plan: SEARCH ledger USING INDEX ledger_source_event_id (source=?)
+    plan: USE TEMP B-TREE FOR GROUP BY   <- a SORT for the GROUP BY, expected: the census groups on a json_extract expression, which no index covers
+    plan: USE TEMP B-TREE FOR ORDER BY   <- a SORT for the ORDER BY, expected: `ORDER BY id` is not the order the source index returns
+    route $.event = decision: 3184
+    route $.event = mind.inner_life: 222
+  query: SELECT json_extract(json_extract(json, '$'), '$.capped') AS k, COUNT(*) FROM ledger WHERE source = ? GROUP BY k ORDER BY (k IS NOT NULL), COUNT(*) DESC   params=('route',)
+    plan: SEARCH ledger USING INDEX ledger_source_event_id (source=?)
+    plan: USE TEMP B-TREE FOR GROUP BY   <- a SORT for the GROUP BY, expected: the census groups on a json_extract expression, which no index covers
+    plan: USE TEMP B-TREE FOR ORDER BY   <- a SORT for the ORDER BY, expected: `ORDER BY id` is not the order the source index returns
+    route $.capped = NULL (unclassified by this key): 3257
+    route $.capped = passes: 116
+    route $.capped = cleared: 33
+    *** THE NULL BUCKET IS THE LARGEST: this census has classified nothing. A second key is needed. ***
+  query: SELECT json_extract(json_extract(json, '$'), '$.admission') AS k, COUNT(*) FROM ledger WHERE source = ? GROUP BY k ORDER BY (k IS NOT NULL), COUNT(*) DESC   params=('route',)
+    plan: SEARCH ledger USING INDEX ledger_source_event_id (source=?)
+    plan: USE TEMP B-TREE FOR GROUP BY   <- a SORT for the GROUP BY, expected: the census groups on a json_extract expression, which no index covers
+    plan: USE TEMP B-TREE FOR ORDER BY   <- a SORT for the ORDER BY, expected: `ORDER BY id` is not the order the source index returns
+    route $.admission = NULL (unclassified by this key): 3406
+    *** THE NULL BUCKET IS THE LARGEST: this census has classified nothing. A second key is needed. ***
+  query: SELECT json_extract(json_extract(json, '$'), '$.method') AS k, COUNT(*) FROM ledger WHERE source = ? GROUP BY k ORDER BY (k IS NOT NULL), COUNT(*) DESC   params=('model_gateway',)
+    plan: SEARCH ledger USING INDEX ledger_source_event_id (source=?)
+    plan: USE TEMP B-TREE FOR GROUP BY   <- a SORT for the GROUP BY, expected: the census groups on a json_extract expression, which no index covers
+    plan: USE TEMP B-TREE FOR ORDER BY   <- a SORT for the ORDER BY, expected: `ORDER BY id` is not the order the source index returns
+    model_gateway $.method = stream_turn: 27791
+    model_gateway $.method = complete_json: 13640
+    model_gateway $.method = embed: 11978
+    model_gateway $.method = complete: 394
+  query: SELECT json_extract(json_extract(json, '$'), '$.periodic') AS k, COUNT(*) FROM ledger WHERE source = ? GROUP BY k ORDER BY (k IS NOT NULL), COUNT(*) DESC   params=('model_gateway',)
+    plan: SEARCH ledger USING INDEX ledger_source_event_id (source=?)
+    plan: USE TEMP B-TREE FOR GROUP BY   <- a SORT for the GROUP BY, expected: the census groups on a json_extract expression, which no index covers
+    plan: USE TEMP B-TREE FOR ORDER BY   <- a SORT for the ORDER BY, expected: `ORDER BY id` is not the order the source index returns
+    model_gateway $.periodic = NULL (unclassified by this key): 35993
+    model_gateway $.periodic = 1: 14946
+    model_gateway $.periodic = 0: 2864
+    *** THE NULL BUCKET IS THE LARGEST: this census has classified nothing. A second key is needed. ***
+
+==============================================================================
+2. THE DENOMINATORS
+==============================================================================
+  query: SELECT ts, json_extract(json_extract(json, '$'), '$.event') AS event, json_extract(json_extract(json, '$'), '$.run_id') AS run_id, json_extract(json_extract(json, '$'), '$.capped') AS capped, json_extract(json_extract(json, '$'), '$.ticks') AS ticks, json_extract(json_extract(json, '$'), '$.for_s') AS for_s, json_extract(json_extract(json, '$'), '$.admission') AS admission FROM ledger WHERE source = ? ORDER BY id ASC   params=('route',)
+    plan: SEARCH ledger USING INDEX ledger_source_event_id (source=?)
+    plan: USE TEMP B-TREE FOR ORDER BY   <- a SORT for the ORDER BY, expected: `ORDER BY id` is not the order the source index returns
+  query: SELECT ts, json_extract(json_extract(json, '$'), '$.event') AS event, json_extract(json_extract(json, '$'), '$.run_id') AS run_id, json_extract(json_extract(json, '$'), '$.capped') AS capped, json_extract(json_extract(json, '$'), '$.ticks') AS ticks, json_extract(json_extract(json, '$'), '$.for_s') AS for_s, json_extract(json_extract(json, '$'), '$.admission') AS admission FROM ledger WHERE source = ? ORDER BY id ASC   params=('route',)
+    plan: SEARCH ledger USING INDEX ledger_source_event_id (source=?)
+    plan: USE TEMP B-TREE FOR ORDER BY   <- a SORT for the ORDER BY, expected: `ORDER BY id` is not the order the source index returns
+  query: SELECT ts, json_extract(json_extract(json, '$'), '$.tier') AS tier, json_extract(json_extract(json, '$'), '$.method') AS method, json_extract(json_extract(json, '$'), '$.finish_reason') AS finish_reason, json_extract(json_extract(json, '$'), '$.periodic') AS periodic FROM ledger WHERE source = ? ORDER BY id ASC   params=('model_gateway',)
+    plan: SEARCH ledger USING INDEX ledger_source_event_id (source=?)
+    plan: USE TEMP B-TREE FOR ORDER BY   <- a SORT for the ORDER BY, expected: `ORDER BY id` is not the order the source index returns
+    inner life:     222 in window / 222 all time
+    model_gateway:  53803 in window / 53803 all time
+    (section 0's SQL count and this read's Python count agree at 222: the projection and the aggregate read the same rows)
+
+==============================================================================
+3. BY HOUR
+==============================================================================
+    hour                   ticks passes edges refused_s periodic errors   kinds
+    2026-10-15T06:00Z         56      6    50       0.0       24      0   {'passes': 50}
+    2026-10-15T07:00Z         15      0    15       0.0       29      0   {'passes': 15}
+    2026-10-15T15:00Z         23      6    17       0.0       23      0   {'passes': 17}
+    2026-10-15T16:00Z         12      6     6    2281.9       20      0   {'cleared': 3, 'passes': 3}
+    2026-10-15T17:00Z         12      6     6    3240.9       25      0   {'cleared': 3, 'passes': 3}
+    2026-10-15T18:00Z         12      6     6    3241.2       23      0   {'cleared': 3, 'passes': 3}
+    2026-10-15T19:00Z         13      6     7    3240.7       29      0   {'cleared': 3, 'passes': 4}
+    2026-10-15T20:00Z         12      6     6    2340.7       26      0   {'cleared': 3, 'passes': 3}
+    2026-10-15T21:00Z         12      6     6    3060.5       25      0   {'cleared': 3, 'passes': 3}
+    2026-10-15T22:00Z         12      6     6    3180.4       30      0   {'cleared': 3, 'passes': 3}
+    2026-10-15T23:00Z         14      6     8    3246.2       25      0   {'cleared': 4, 'passes': 4}
+    2026-10-16T00:00Z         14      6     8    3240.6       29      0   {'cleared': 4, 'passes': 4}
+    2026-10-16T01:00Z         14      6     8    3180.8       30      0   {'cleared': 4, 'passes': 4}
+    2026-10-16T02:00Z          1      1     0       0.0       15      0   
+    TOTAL (these hours)      222     73   149   30253.9      353      0
+    (liveness column = periodic; all-window periodic rows = 14946, which is a DIFFERENT population from the column above)
+    (refused ticks summed from the `cleared` rows' own `ticks` field: 489 over 149 edges -- the per-TICK count the table cannot otherwise recover)
+
+==============================================================================
+4A. WHAT IS NOT MEASURABLE HERE -- PRINTED BEFORE ANY COEFFICIENT
+==============================================================================
+    189 step 3 asked: "does the engine refuse the inner life's passes more often in the hours the engine is itself in trouble?"
+    THAT QUESTION IS NOT MEASURABLE FROM THESE ROWS. Two reasons,
+    both structural, neither an absent population:
+      (i)  THE REFUSAL SIDE IS AN EPISODE, NOT A TICK. inner_life.py:962
+           writes one row at an episode's START and inner_life.py:985 one
+           at its CLOSE. 'how often' has no denominator in these rows: the
+           refused TICKS are known only for closed episodes, from `ticks`.
+      (ii) THE ENGINE-TROUBLE SIDE HAS NO SIGNAL. `finish_reason` takes four
+           values on this store and all four are healthy, so `errors` is zero
+           by construction. It is not a measurement that the engine was well.
+    WHAT IS REPORTED INSTEAD, and it is a weaker claim: the fraction of
+    each hour the faculty spent REFUSED (a dwell, from `for_s`), against a
+    LIVENESS series that is a proxy for the engine being up -- not for the
+    engine being in trouble. A rho below is about THAT pair.
+    THE X-AXIS IS TRUNCATED, MEASURED: 33 close rows against 116 episode
+    starts, so 83 of 149 cap edges carry NO measured length
+    and score 0.0 seconds of dwell. The hours that lose a tail are the hours a
+    restart or a long episode touched, so the bias is DOWNWARD and it is not
+    random with respect to the y-axis. This alone is a reason not to publish a
+    sign from this window.
+
+==============================================================================
+4B. THE VERDICT
+==============================================================================
+    n = 14 hours with a tick.
+    refused-dwell fraction vs periodic  rho = +0.291
+    refused-dwell fraction vs errors    rho = undefined (no spread)
+    (the error column is ZERO BY CONSTRUCTION on this store: all four tier-a finish_reason values are in HEALTHY_FINISH, so its rho is undefined for a reason that is not about the engine)
+
+    THE SENTENCE: read rho against n above before quoting it. A negative rho against liveness means the faculty spends MORE of an hour refused as the engine's own liveness FALLS, which is the shape 186 section 9b suspected: the restraint weakest where it should be strongest. If the liveness column is `periodic`, remember it is suppressed by conversation, and the inner life's own commonest trigger is a conversation ENDING -- so a negative rho has a confound that must be named before it is believed.
