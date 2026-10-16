@@ -25,6 +25,7 @@ the other box).
 
 from __future__ import annotations
 
+import itertools
 import pathlib
 import shutil
 import subprocess
@@ -771,3 +772,313 @@ def test_THE_UNION_IMPORT_CHECK_HAS_A_DENOMINATOR():
     assert 'examined' in block and 'inside' in block
     #: both halves of the refusal: not-all-inside AND not-all-examined
     assert '-ne 4 ]' in block
+
+
+# ----------------------------- the union import probe, DRIVEN (203 step 2)
+#
+# **EVERY ARM ABOVE THIS LINE THAT TOUCHES THE IMPORT CHECK READS THE SCRIPT'S
+# TEXT, AND THE ONE ARM THAT DRIVES THE UNION ROUTE GOES AROUND THE CHECK
+# ENTIRELY.** Measured 2026-10-16 before these arms were written: the `work`
+# fixture carries no `tools/receipt_mode.py`, so `union_mode` gets a non-zero
+# exit, "an unreadable span takes the expensive side" returns FULL, and
+# `test_THE_UNION_ROUTE_LANDS_WHEN_ONLY_DOCS_ARRIVED` prints
+#
+#     union mode FULL
+#     union test SKIPPED: the span classifies FULL, whose receipt ran five gates
+#
+# and exits 0 having never executed the probe. So the subject of five arms had
+# never once run under a test. gx10-1 found the weaker half of this (the arms
+# grep, and a mutant making the refusal unreachable passes them all); the
+# skipped branch is the half that made it invisible, and it is the
+# `box_census.sh` no-caller shape inside the gate's own test file.
+#
+# These arms drive the REAL script, through the REAL route, with the probe
+# replaced by a stub whose output is chosen by the arm. That is the only part
+# of the path a test can control: the four shapes are properties of what the
+# probe PRINTS, and nothing else about the gate changes between them.
+
+#: **THE MODE IS DECLARED, NEVER INHERITED FROM THE FIXTURE'S TREE** (195's
+#: lesson, earned on this box: eleven arms in `test_four_gates.py` inherited
+#: the repo's current mode and went red on the first LIGHT landing with no
+#: edit to them). The probe only runs on a LIGHT span, so a stub classifier is
+#: what makes the branch reachable at all. The classifier's own behaviour is
+#: `tests/test_receipt_mode.py`'s subject and is not re-tested here; what is
+#: tested here is what the gate does with the probe's output.
+MODE_LIGHT_STUB = (
+    "#!/usr/bin/env python3" + NL
+    + "import sys" + NL
+    + 'print("LIGHT: stubbed by the push-gate fixture; the classifier has its own arms")' + NL
+    + "sys.exit(0)" + NL
+)
+
+
+def union_probe_repo(w: pathlib.Path) -> None:
+    """Land what the probe's branch needs, ON ORIGIN.
+
+    On origin for `lint_target`'s reason: a file left only in the outgoing span
+    would be refused by `union_check` several lines ABOVE the branch under test,
+    and the arm would pass on the wrong refusal.
+
+    Three things: a LIGHT classifier (above); a `test` recipe, since the pass
+    shape runs `make test` and then pushes; and a `.gitignore`, because the stub
+    venv below holds a FILE and `assert_clean` would see `?? .venv/`. (The
+    existing `.venv` arms get away with a bare `mkdir()` -- git does not track an
+    empty directory -- which is why none of them needed one.)
+    """
+    (w / "tools" / "receipt_mode.py").write_text(MODE_LIGHT_STUB)
+    (w / "Makefile").write_text("lint:" + NL + "\t@true" + NL
+                                + "test:" + NL + "\t@true" + NL)
+    (w / ".gitignore").write_text(".venv/" + NL + ".union-test.log" + NL)
+    git(w, "add", "-A")
+    git(w, "commit", "-q", "-m", "the probe branch's prerequisites")
+    git(w, "push", "-q", "origin", "HEAD:main")
+
+
+def probe_python(w: pathlib.Path, body: str) -> pathlib.Path:
+    """`.venv/bin/python` as a stub that ignores its `-c` and prints `body`.
+
+    A bash script under that name on purpose: the gate's only use of it is
+    `"$venv/bin/python" -c '<probe>'`, and a stub that cannot run the real
+    probe is exactly what lets an arm choose the probe's OUTPUT, which is the
+    one quantity the four shapes differ in. It also proves behaviourally that
+    the gate runs the TREE'S OWN venv python and not some other interpreter:
+    these lines could reach the gate's output from nowhere else.
+    """
+    p = w / ".venv" / "bin" / "python"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(body)
+    p.chmod(0o755)
+    return p
+
+
+def probe_printing(w: pathlib.Path, lines: list[str], *, rc: int = 0) -> None:
+    """The ordinary shape: one `name path` line per package, on stdout."""
+    out = NL.join(f'echo "{ln}"' for ln in lines)
+    probe_python(w, "#!/usr/bin/env bash" + NL + out + NL + f"exit {rc}" + NL)
+
+
+def four_inside(w: pathlib.Path) -> list[str]:
+    """What a healthy probe prints: four packages, each resolved under the tree."""
+    return [f"{pkg} {w}/{pkg}/src/{pkg}/__init__.py"
+            for pkg in ("brain", "perception", "mind", "body")]
+
+
+#: Each drive needs its own commit content and its own second clone: the
+#: reverse-apply arm drives THREE times against one fixture, and `commit_code`
+#: with a repeated string is "nothing to commit" while `land_on_origin` reuses
+#: a directory name. Caught on the first run of that arm, which is the cheap
+#: way to find it.
+_DRIVE = itertools.count(1)
+
+
+def drive_probe(w: pathlib.Path, *, script: pathlib.Path | None = None
+                ) -> subprocess.CompletedProcess:
+    """A code push down the union route, with origin moved by a docs commit.
+
+    `script` lets the reverse-apply arm drive a REVERTED COPY through the same
+    helper, so the control and the subject differ in the script and in nothing
+    else.
+    """
+    import os
+
+    n = next(_DRIVE)
+    tree = commit_code(w, f"mine {n}")
+    other = w.parent / f"other_docs_{n}"
+    subprocess.run(["git", "clone", "-q", str(w.parent / "origin.git"), str(other)],
+                   check=True, capture_output=True)
+    git(other, "config", "user.email", "o@example.invalid")
+    git(other, "config", "user.name", "o")
+    git(other, "config", "commit.gpgsign", "false")
+    (other / "docs" / f"other_{n}.md").write_text(f"from the other box {n}" + NL)
+    git(other, "add", "-A")
+    git(other, "commit", "-q", "-m", f"other box {n}")
+    git(other, "push", "-q", "origin", "HEAD:main")
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("UV_PROJECT_ENVIRONMENT", "UV_NO_SYNC")}
+    return subprocess.run(
+        ["bash", str(script or SCRIPT), "--push-docs-union", tree],
+        capture_output=True, text=True, cwd=w,
+        env={**env, "PUSH_GATE_REPO": str(w), "PYTHONPATH": ""})
+
+
+def test_THE_PROBES_FOUR_INSIDE_LINES_LET_THE_UNION_PUSH_THROUGH(work):
+    """SHAPE 1 of 4: four lines, each under the tree. The branch is REACHED
+    (`union mode LIGHT`, not the FULL skip every earlier drive took) and the
+    denominator reads 4 of 4."""
+    union_probe_repo(work)
+    probe_printing(work, four_inside(work))
+    got = drive_probe(work)
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "union mode LIGHT" in got.stdout, (
+        "the probe's branch was not even reached", got.stdout)
+    assert "union imports: 4 of 4 resolved inside the tree, 4 expected" in got.stdout
+    assert "ON ORIGIN" in got.stdout, got.stdout
+
+
+def test_ONE_PACKAGE_RESOLVING_OUTSIDE_THE_TREE_REFUSES_AT_13(work):
+    """SHAPE 2 of 4, the shape the check was built for: three inside, `mind`
+    from the live venv's editable `.pth`. This is gates191's 23 failures and
+    217 collection errors in one line of probe output."""
+    union_probe_repo(work)
+    lines = four_inside(work)
+    lines[2] = "mind /home/other/repos/Hexapod/mind/src/mind/__init__.py"
+    probe_printing(work, lines)
+    got = drive_probe(work)
+    assert got.returncode == 13, got.stdout + got.stderr
+    assert "union imports: 3 of 4 resolved inside the tree, 4 expected" in got.stdout
+    assert "did not all resolve inside the tree" in got.stdout
+    assert "ON ORIGIN" not in got.stdout, "it pushed anyway"
+
+
+def test_TWO_OF_FOUR_BOTH_INSIDE_REFUSES_AT_13(work):
+    """**SHAPE 3 of 4, AND THE ONE THE DENOMINATOR BOUGHT.** Two lines, both
+    resolving inside the tree, nothing outside to object to -- and two packages
+    never reported on at all.
+
+    The pre-fix check asked only "does any line fall outside", which is false
+    here, so it passed. `grep -qv` over a short answer is the `grep -c` over a
+    missing file in a new costume: the check could not say how much it had
+    looked at. Driven red against the pre-fix script by the reverse-apply arm
+    below, which is the only thing that proves this arm has a subject.
+    """
+    union_probe_repo(work)
+    probe_printing(work, four_inside(work)[:2])
+    got = drive_probe(work)
+    assert got.returncode == 13, got.stdout + got.stderr
+    assert "union imports: 2 of 2 resolved inside the tree, 4 expected" in got.stdout
+    assert "2 inside, 2 examined, 4 expected" in got.stdout, got.stdout
+    assert "or looked at" in got.stdout, (
+        "the refusal does not say which half fired", got.stdout)
+    assert "ON ORIGIN" not in got.stdout, "it pushed anyway"
+
+
+def test_A_TRACEBACK_FROM_THE_PROBE_REFUSES_AT_13(work):
+    """SHAPE 4 of 4: the probe raises. `2>&1` on the probe means the traceback
+    arrives as the probe's 'output', and a traceback line matches neither
+    pattern, so BOTH counts read 0 -- the refusal fires on the denominator
+    before it fires on anything else, and the operator sees the traceback in
+    `UNION-IMPORTS` rather than a bare exit."""
+    union_probe_repo(work)
+    probe_python(work, "#!/usr/bin/env bash" + NL
+                 + 'echo "Traceback (most recent call last):" >&2' + NL
+                 + 'echo "  File \\"<string>\\", line 1, in <module>" >&2' + NL
+                 + 'echo "ModuleNotFoundError: No module named \'mind\'" >&2' + NL
+                 + "exit 1" + NL)
+    got = drive_probe(work)
+    assert got.returncode == 13, got.stdout + got.stderr
+    assert "union imports: 0 of 0 resolved inside the tree, 4 expected" in got.stdout
+    assert "UNION-IMPORTS Traceback (most recent call last):" in got.stdout, (
+        "the probe's traceback was not kept", got.stdout)
+    assert "ModuleNotFoundError" in got.stdout
+    assert "ON ORIGIN" not in got.stdout, "it pushed anyway"
+
+
+#: The check as it stood at `a1466a48`, before 203 step 1 gave it a
+#: denominator. Taken from `git show a1466a48:tools/push_gate.sh` and not
+#: retyped from memory: a reverse-apply whose "before" is invented tests a
+#: defect nobody had.
+PRE_DENOMINATOR = (
+    '    if printf \'%s\\n\' "$where" | grep -qv "^[a-z]* $REPO/"; then' + NL
+    + '      say "REFUSING: a package did not resolve inside the tree being pushed;"' + NL
+    + '      say "  the union test would have run this tree\'s tests against other code."' + NL
+    + "      exit 13" + NL
+    + "    fi" + NL
+)
+
+
+def revert_the_denominator(tmp: pathlib.Path) -> pathlib.Path:
+    """A COPY of the gate with 203 step 1 reverse-applied. The real file is
+    never written: a harness that mutates in place and restores can un-write
+    work landed since its snapshot (CLAUDE.md, the C.3 entity pages), and a
+    copy driven through `PUSH_GATE_REPO` costs nothing to prefer."""
+    text = SCRIPT.read_text()
+    #: THE ANCHORS ARE ASSERTED UNIQUE BEFORE THE MUTANT IS WRITTEN -- a
+    #: harness whose anchor matches twice mutates the wrong site and scores a
+    #: hole that is another line's silence (task 134).
+    start, end = "    local inside examined" + NL, "      exit 13" + NL + "    fi" + NL
+    assert text.count(start) == 1, text.count(start)
+    assert text.count(end) == 1, text.count(end)
+    head, rest = text.split(start, 1)
+    _block, tail = rest.split(end, 1)
+    out = tmp / "push_gate_pre203.sh"
+    out.write_text(head + PRE_DENOMINATOR + tail)
+    return out
+
+
+def test_THE_TWO_OF_FOUR_SHAPE_IS_DRIVEN_RED_AGAINST_THE_PRE_FIX_SCRIPT(work, tmp_path):
+    """**THE REVERSE-APPLY, and the only thing that proves the arm above has a
+    subject.** A fix's test reproduces the defect on the pre-fix source; a
+    mutant-against-tests audit shows a regression would be caught and never
+    that the fault was ever real.
+
+    Three shapes through the SAME helper against the reverted copy, which is
+    what makes the result readable as a measurement of the fix and not of the
+    fixture:
+
+      one outside   -> 13, caught before 203 as well
+      a traceback   -> 13, caught before 203 as well
+      two of four   -> **0, PUSHED**, the defect
+
+    So 203 step 1 bought exactly one shape, and the two the old check already
+    caught are the control that says the reverted copy still works. A
+    reverse-apply that reds everything has proved the copy is broken, not that
+    the fix was needed.
+    """
+    before = SCRIPT.read_bytes()
+    pre = revert_the_denominator(tmp_path)
+
+    union_probe_repo(work)
+
+    #: CONTROL A: the shape the old check DID catch.
+    lines = four_inside(work)
+    lines[2] = "mind /home/other/repos/Hexapod/mind/src/mind/__init__.py"
+    probe_printing(work, lines)
+    got = drive_probe(work, script=pre)
+    assert got.returncode == 13, ("the reverted copy is broken, not lenient",
+                                  got.stdout + got.stderr)
+    assert "a package did not resolve inside the tree" in got.stdout, got.stdout
+
+    #: CONTROL B: a traceback matches neither pattern, so `grep -qv` fired.
+    probe_python(work, "#!/usr/bin/env bash" + NL
+                 + 'echo "ModuleNotFoundError: No module named \'mind\'" >&2' + NL
+                 + "exit 1" + NL)
+    got = drive_probe(work, script=pre)
+    assert got.returncode == 13, got.stdout + got.stderr
+
+    #: THE DEFECT: two lines, both inside, nothing for `-qv` to object to.
+    probe_printing(work, four_inside(work)[:2])
+    got = drive_probe(work, script=pre)
+    assert got.returncode == 0, (
+        "the pre-fix script refused the short answer, so 203 step 1 fixed "
+        "nothing and the arm above has no subject", got.stdout + got.stderr)
+    assert "ON ORIGIN" in got.stdout, got.stdout
+    assert "REFUSING" not in got.stdout, got.stdout
+    assert "4 expected" not in got.stdout, (
+        "the reverted copy still carries the denominator", got.stdout)
+
+    #: AND THE REAL FILE IS UNTOUCHED -- bytes against the snapshot, never
+    #: `git diff --quiet`, which reads a dirty baseline as a failed restore
+    #: and a clean one as a pass (CLAUDE.md, task 164).
+    assert SCRIPT.read_bytes() == before, "the harness wrote the tracked script"
+
+
+def test_THE_GATE_RUNS_THE_PROBE_UNDER_GNU_GREP_NOT_THE_AGENTS_SHELL(work):
+    """**203 step 3: the gate is driven from the environment it RUNS in.**
+
+    `grep` in an agent's interactive shell on both boxes is a FUNCTION routing
+    to ugrep 7.8.4, whose `-qv` exits differently on mixed input; a
+    non-interactive `bash`, which is how the gate is invoked here and by a
+    receipt, resolves `/usr/bin/grep`, GNU grep 3.11. gx10-1's first
+    measurement of this defect went through the shell function and had to be
+    retracted before it was reported.
+
+    So the arm asserts the resolution rather than trusting it: a probe output
+    whose counts differ between the two implementations would make every arm
+    above a statement about whichever binary happened to be first on PATH.
+    """
+    out = subprocess.run(["bash", "-c", "command -v grep"],
+                         capture_output=True, text=True)
+    assert out.stdout.strip() == "/usr/bin/grep", (
+        "the gate's grep is not the system one; re-read the arms above", out.stdout)
+    ver = subprocess.run(["/usr/bin/grep", "--version"], capture_output=True, text=True)
+    assert "GNU grep" in ver.stdout.splitlines()[0], ver.stdout
