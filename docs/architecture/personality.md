@@ -160,7 +160,10 @@ toward the robot is answered with a glance, then antennas if it holds; a
 sentence to the room gets a glance after a quiet stretch and is then
 habituated; an address goes to the turn system. Answering happens in every
 openness but resting, and its outcomes are learned separately from the
-robot's own initiations.
+robot's own initiations. An arrival is the first bid: a new person is answered
+with a glance when the robot is awake and ends sleep by the event itself, before
+any greeting; the greeting, if one comes, is a separate act, and at most one
+wake per visit speaks (210, in the tree 2026-10-16, live at its publish).
 
 **3.4 Motives and the agenda (L2).** Wants are candidates with a value in one
 cost unit: connection (from the needs), curiosity (a new object, a changed
@@ -407,6 +410,11 @@ gated), live self-state (mood, stance, needs, rest, composed per turn from
 intended lines of it, not yet composed: audit 7.1), and stable identity (the
 principles, the standing interests, the life story, the one tier loaded from
 files at start and surfaced topically). Stale perception is withheld and said to be withheld.
+Every clock the context shows is one clock, the robot's zone, named: the Now
+line, a recalled line's stamp, a history line's, a briefing's, so a memory and
+the present never disagree about what time it is (211, 2026-10-16: a recalled
+line rendered its stored UTC stamp beside a local Now line and the inner life
+spent a pass on the gap).
 
 **7.2 Recall that arrives on its own.** Memory reaches conversation without a
 tool call: a fast leg on the turn's critical path over the corpus and this
