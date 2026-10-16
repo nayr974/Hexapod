@@ -237,3 +237,44 @@ unpinned env remains.
 
 80 arms green in the file, and the suite's verdict no longer moves with the
 diff or with whether I have committed.
+
+## 7. gates195c: green, and what LIGHT actually cost
+
+```
+mode: LIGHT
+RECEIPT start 2026-10-16T05:58:08Z   TREE 4c58ada3
+GATE lint exit 0   05:58:08Z -> 05:58:13Z     (5 s)
+GATE test exit 0   05:58:13Z -> 06:07:06Z     (8 m 53 s)
+dirty-lines 0 before and after; MIDGATE PASS own-cgroup=2
+8904 passed, 25 skipped, 2 deselected, 1 xfailed
+RECEIPT end 06:07:07Z sum-of-exits 0 over 2 gates
+```
+
+**Eight minutes fifty-eight, against the 65 minutes gates193b took.** That is
+the brief's whole claim, measured on the first span that qualified: the same
+suite, the same box, the gates this span can actually reach.
+
+On origin at `f28a7f5f`, three commits, and the pushed tree is **byte-identical
+to the receipted one** — `--push` took the strict route because origin had not
+moved, so there is no union here and the LIGHT union test did not apply. (It
+applies when a union exists: the docs-union route runs `make test` on a LIGHT
+span and says so, which is 193 §9a.)
+
+### 7a. What three receipts bought
+
+| run | mode | verdict | what it found |
+|---|---|---|---|
+| gates195 | LIGHT | red, 2 gates, 9 min | 11 arms: the gate list had reached its own tests |
+| gates195b | LIGHT | red, 2 gates, 9 min | the 12th arm: the repair had gone into the helper, not the class |
+| gates195c | LIGHT | **green**, 2 gates, 9 min | — |
+
+Three receipts in 36 minutes of box time. The same three failures under the
+old regime would have been three FULL runs, about three hours, and the second
+and third would have been spent re-running `test-orders` and `test-clock`
+over a defect that lived in neither.
+
+That is the honest case for the mode, and it is not the case I expected to be
+making: the saving did not come from the green run. It came from the two reds,
+because a cheap receipt makes a red cheap to find and a mistake cheap to
+correct — which matters most on exactly the nights when mistakes are being
+made.
