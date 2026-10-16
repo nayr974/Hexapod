@@ -605,6 +605,22 @@ added — +1 for 204's live-set arm, +6 for §11.2's — and the first column sa
 so independently. The third point was not sought; it arrived because this
 landing happened to add tests.
 
+**A FOURTH POINT, AND THE FIRST CROSS-BOX ONE** (gx10-1's gates203b, same
+tree lineage, 2026-10-16T16:33:37Z):
+
+| receipt | box | passed | skipped | replay-run deselected | main-run deselected |
+| --- | --- | --- | --- | --- | --- |
+| gates203 | gx10-2 | 8998 | 14 | 9023 | **13** |
+| gates203b | gx10-1 | 8997 | 15 | **9023** | **13** |
+
+The replay figure is **identical across the two boxes** while `passed` differs
+by one: a test that passes here skips there, which is a box fact (the two boxes
+differ by holdings and overlays), and the skip compensates so the COLLECTED
+total is the same. So the second figure is a property of the REPO and is
+box-independent, `passed` is box-dependent, and 13 is constant across three
+commits and two boxes. The three-receipt series could not say the first of
+those; this was free, and it is the stronger claim.
+
 That turns results 204 §5d's claim from an argument into a measured series:
 the replay invocation's total is (every test) − (the replays) and is a property
 of the **repo's size**, while 13 is a property of the **selector** and did not
