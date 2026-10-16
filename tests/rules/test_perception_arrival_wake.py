@@ -430,6 +430,47 @@ def test_the_promotion_to_a_minted_person_is_what_wakes():
     assert wakes[0]["identity"] is None
 
 
+def test_a_reappear_inside_the_refractory_wakes_nothing():
+    """**THE REFRACTORY IS A SECOND GATE AND 210'S FIRST CUT BROKE IT.**
+
+    `_maybe_enter`'s reappear branch deliberately does NOT call the wake. The
+    first cut of 210 put the call below the if/else so both branches reached
+    it, reading gx10-1's census -- `person.reappear` carries an identity on
+    16 of 16 rows and never asked -- as an oversight. It is not: a reappear is
+    a person the room knows came back, which is what the event MEANS, and
+    `tests/rules/test_perception_identity_linger.py` has said so since task 36
+    ("301 s away ... produces `person.reappear` and NO greeting ... this is a
+    second gate in front of it").
+
+    THE WINDOW IS WHY NOTHING CAUGHT IT SOONER, and it is worth stating: the
+    fault fires only between `REGREET_AFTER_SECONDS` (300) and
+    `PERSON_ENTER_REFRACTORY_S` (600). Inside 300 s the re-greet clause
+    refuses anyway; past 600 s it is an enter and SHOULD wake. A fixture at
+    60 s or at 700 s passes either way. My own reappear arm sat at 400 s --
+    chosen deliberately because both bounds held -- and asserted that a wake
+    appears there, which is the defect written down as an expectation.
+    """
+    room = Room()
+    ryan = face(emb=RYAN, label="Ryan")
+    room.run(20.0, present(ryan))
+    room.take_wakes()
+
+    left_at = room.t
+    room.run(60.0, empty)
+    assert "id:Ryan" not in room.model.entities
+    room.run(260.0, empty, dt=5.0)
+    away = room.t - left_at
+    assert REGREET_AFTER_SECONDS < away < PERSON_ENTER_REFRACTORY_S, away
+    room.run(20.0, present(ryan))
+
+    kinds = [t for _, t, _ in room.events]
+    assert kinds.count("person.reappear") >= 1, "the branch was not reached"
+    assert room.take_wakes() == [], (
+        "a reappear inside the refractory minted a wake: the room knows this "
+        "person came back, and the refractory is a gate in front of the "
+        "re-greet clause rather than an oversight in it")
+
+
 def test_the_minted_strangers_wake_does_not_speak():
     """It ends sleep and says nothing. `unknown:<pid>:dwell` stays the only
     speaker for a person the robot cannot name, so results 35 W.4's pair --

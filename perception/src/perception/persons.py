@@ -524,6 +524,27 @@ class Person:
     observations: int = 0
     wake_fired: bool = False
     wake_fired_at: float | None = None
+    #: TASK 210: THE ARRIVAL WAKE'S OWN LATCH, and it is a SECOND pair beside
+    #: `wake_fired` rather than a reuse of it.
+    #:
+    #: Rules 5's "one wake per person" reads as one of each KIND per visit
+    #: (the planning session, 2026-10-16). The two wakes are different acts:
+    #: `unknown:<pid>:dwell` SPEAKS and asks a stranger their name, and
+    #: `arrival:<subject>` ends sleep and says nothing. An arrival that
+    #: consumed `wake_fired` would mean no stranger is ever asked their name
+    #: again -- results 35 W.4's fault inverted, and worse, because the
+    #: symptom would be an absence.
+    #:
+    #: LATCHED PER PERSON AND NOT PER KEY, which is the whole point: a person
+    #: who re-mints, is re-identified, or is reloaded after a restart arrives
+    #: under a roster key the room has never seen while being somebody it
+    #: already knows, and the three mechanisms that knew this
+    #: (`wake_fired`, the `_departed` refractory, the persistence store) are
+    #: all keyed on identifiers the arrival wake bypassed. Measured from the
+    #: other end by gx10-1: 26 percent of returns are inside 300 s and 1.5
+    #: percent of those carry a pid never seen before.
+    arrival_wake_fired: bool = False
+    arrival_wake_fired_at: float | None = None
     #: When the bank first opened (`bank_is_open`), or None while it is shut.
     #: Carried for the results and the console, and it gates nothing itself.
     banked_at: float | None = None
@@ -538,9 +559,14 @@ class Person:
         gap = now - self.last_seen if self.last_seen else 0.0
         if self.last_seen and gap > ABSENT_RESET_S:
             # rules 5: "> 3600 s clears `wake_fired` ... so a returning
-            # stranger re-greets next week".
+            # stranger re-greets next week". TASK 210: the arrival latch
+            # clears on the SAME clause and not on one of its own -- the
+            # planning session ruled the reset is rules 5's and not the
+            # worker's to invent, so there is one absence rule for both kinds.
             self.wake_fired = False
             self.wake_fired_at = None
+            self.arrival_wake_fired = False
+            self.arrival_wake_fired_at = None
         if not self.last_seen or gap > DWELL_CONTINUOUS_GAP_S:
             self.visit_start = now
         self.last_seen = now
@@ -607,6 +633,7 @@ class Person:
             "dwell_s": round(self.dwell_s(now), 3),
             "observations": self.observations,
             "wake_fired": self.wake_fired,
+            "arrival_wake_fired": self.arrival_wake_fired,
         }
 
 
@@ -1175,6 +1202,12 @@ class AnonLedger:
             keep.wake_fired = keep.wake_fired or gone.wake_fired
             if keep.wake_fired_at is None:
                 keep.wake_fired_at = gone.wake_fired_at
+            # TASK 210: the arrival latch is sticky across a merge for the
+            # same reason and in the same shape -- a re-mint merged into the
+            # surviving pid must not re-arm a wake the person already spent.
+            keep.arrival_wake_fired = keep.arrival_wake_fired or gone.arrival_wake_fired
+            if keep.arrival_wake_fired_at is None:
+                keep.arrival_wake_fired_at = gone.arrival_wake_fired_at
         if gone_pid in self._live_tokens:
             self._live_tokens.discard(gone_pid)
             self._live_tokens.add(keep_pid)
@@ -1265,6 +1298,10 @@ class AnonLedger:
                 keep.wake_fired = keep.wake_fired or gone.wake_fired
                 if keep.wake_fired_at is None:
                     keep.wake_fired_at = gone.wake_fired_at
+                keep.arrival_wake_fired = (
+                    keep.arrival_wake_fired or gone.arrival_wake_fired)
+                if keep.arrival_wake_fired_at is None:
+                    keep.arrival_wake_fired_at = gone.arrival_wake_fired_at
                 del self.persons[gone.pid]
                 dropped.add(gone.pid)
                 self._live_tokens.discard(gone.pid)
@@ -1462,6 +1499,25 @@ class AnonLedger:
         if person is not None:
             person.wake_fired = True
             person.wake_fired_at = now
+
+    def arrival_wake_due(self, pid: str) -> bool:
+        """TASK 210: may an arrival wake fire for this person on this visit?
+
+        False for a pid the ledger does not hold, which is the fail-closed
+        direction: an unknown pid is a person this ledger cannot say it has
+        already woken for, and a wake nobody can account for is the fault 210
+        was built to stop repeating.
+        """
+        person = self.persons.get(pid)
+        return person is not None and not person.arrival_wake_fired
+
+    def mark_arrival_wake_fired(self, pid: str, now: float) -> None:
+        """`mark_wake_fired`'s twin for the arrival latch. Separate on purpose;
+        see `Person.arrival_wake_fired`."""
+        person = self.persons.get(pid)
+        if person is not None:
+            person.arrival_wake_fired = True
+            person.arrival_wake_fired_at = now
 
     # ---- views ---------------------------------------------------------
 
