@@ -1,0 +1,669 @@
+# Results 210: a new person gets a look, and ends sleep, by the EVENT, not by a greeting
+
+Brief: `docs/tasks/210-a-new-person-gets-a-look-and-ends-sleep-by-the-event-not-by-a-greeting.md`
+(the planning session, 2026-10-16), from Ryan's 18:1xZ complaint.
+Box: gx10-1 for section 1 (the store, read-only) — **gx10-2 adds sections 2 and
+later**; nothing below is theirs and nothing below proposes the fix as decided.
+Author: gx10-1, 2026-10-16.
+
+**Serves `docs/architecture/personality.md` sections 3.1 and 3.3** and the rest
+paragraph of section 5. **No row of `personality.md` moved by this section and
+none should yet**: the brief puts the 3.1 row and the 3.3 prose at step 4, after
+gx10-2's code is green. Section 14's `Dated` line is left exactly as it was.
+
+**PROVENANCE.** Every figure carries a mark.
+*(measured here)* = measured by me in this session against the live store,
+read-only, with the query printed beside it.
+*(proc read)* = read from `/proc/<pid>/environ` on this box, this session.
+*(source read)* = read by me at **`origin/main`** via `git show`, never from the
+live checkout (which is a deployment pointer and was behind today).
+*(relayed)* = quoted from the brief and **not** re-measured by me.
+Nothing below is marked measured unless its query is printed.
+
+Store access throughout:
+`sqlite3.connect("file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro", uri=True)`.
+**Kinds, counts and latencies; no text.** No transcript, clause, scene text,
+intent, agenda id, agenda subject, `Item.ident()`, bearing, bbox, yaw, pose
+value, landmark, embedding or per-person cosine appears below, by construction.
+Person labels were used only to FILTER: the one enrolled identity in the window
+is called **the enrolled resident** throughout, and the one other label family
+is reported only as a count of distinct others (§2.1).
+
+**THE WINDOW IS DECLARED, NOT DEICTIC.** Every figure is over
+**`ts >= '2026-10-16T00:00:00'` and `ts < '2026-10-16T18:45:00'`**, written
+without a trailing `Z` to avoid the boundary-second trap. The cutoff is not
+decoration: the store is live and `brain.body.rest_watch` added a row *while I
+was reading it* (a first pass counted 261 `body.rest` rows and a second 262).
+At the declared cutoff the count is **260**. A figure here reproduces to the row
+only at that bound.
+
+## 0. What this section claims, and what it does not
+
+1. **The brief's own arrival filter over-counts by 3.5x, and the error is
+   structural, not noise.** `person.enter`/`person.reappear` "on the `id:`
+   rung" is **87 rows** — but **71 of those 87 were emitted on the `anon:`
+   rung and redirected to `id:` at write time**, and **62 of the 87 fired while
+   the enrolled resident was already present**. The leave-gated arrival count
+   is **25** (§2).
+2. **"The robot was resting at every arrival" is REFUTED.** It was `resting`
+   at **2 of 25** arrivals. At the arrival nearest Ryan's complaint it was
+   **awake** (`resting=False`, `depth=0.0`) on a rest row **17.2 s** old (§3).
+3. **`BRAIN_MIND_PRESENCE_WAKES=1`**, live, from the brain child's own environ
+   (§4).
+4. **8 `presence` turns against 25 leave-gated arrivals** = **0.320 per
+   arrival**; the 8 `arrival:*` wake rows match the 8 turns exactly, and
+   **none fired after 16:15:34** (§5).
+5. **The latency the brief asks for is UNMEASURABLE from the store as a gaze
+   latency.** No row family records a gaze TARGET as EXECUTED. What I can
+   measure, and label as what it is, is the **policy-decision** latency: the
+   arrival row to the first `social.gaze_policy` row naming him. Three of
+   those, and all 24, are in §6.
+6. **That measurement partly REFUTES the brief's mechanism for Ryan
+   specifically.** The brief predicts a first look "30 to 90 s later" from
+   `CHECKIN_S`. Measured, the policy named him at a **median of 1463 ms** over
+   24 arrivals (§6.3). `render` is why, and it is in the brief's own citation
+   (§6.4). The complaint is real and §7 says which measured quantity is
+   consistent with it — but it is **not** the `CHECKIN_S` path.
+7. Four instruments read in a way that would have produced a wrong number, and
+   each is named with the control that caught it (§8).
+
+It does not build, test, restart, publish, claim a receipt, or write anything in
+`/home/ryan/Repos/Hexapod`. The only file written by this work is this one, in
+the worktree `/dev/shm/hx210`.
+
+## 1. Censusing the columns before filtering on them
+
+The brief says census first. The writer census over the window *(measured
+here)*:
+
+```sql
+select writer, source, count(*) n, min(ts), max(ts) from ledger
+ where ts >= '2026-10-16T00:00:00' and ts < '2026-10-16T18:45:00'
+ group by 1,2 order by n desc;
+```
+
+47 (writer, source) pairs. The arrival family is **one** writer:
+
+```sql
+select writer, json_extract(json,'$.event') ev, count(*) n from ledger
+ where ts >= '2026-10-16T00:00:00' and ts < '2026-10-16T18:45:00'
+   and json_extract(json,'$.event') like 'person.%'
+ group by 1,2 order by n desc;
+```
+
+| writer | event | n |
+| --- | --- | --- |
+| `perception.room` | `person.attentive_flip` | 474 |
+| `perception.room` | `person.enter` | 98 |
+| `perception.room` | `person.leave` | 38 |
+| `perception.room` | `person.identity_resolved` | 23 |
+| `perception.room` | `person.reappear` | 16 |
+| `perception.room` | `person.key_migrated` | 7 |
+| `perception.room` | `person.minted` | 2 |
+
+There is **no `perception.people` writer** in the window; the arrival rows are
+`perception.room`'s. Two traps the brief warns about were live here and both
+were paid by censusing rather than guessing: the event is `person.enter`, not
+the writer's name, and the key I filter on is `$.key`, whose census is §2.
+
+## 2. His arrivals, by hour — and why the brief's filter is the wrong
+denominator
+
+### 2.1 The rung census, which is where the count goes wrong
+
+```sql
+select json_extract(json,'$.event') ev,
+       substr(json_extract(json,'$.key'), 1, instr(json_extract(json,'$.key'),':')-1) rung,
+       count(*) n,
+       sum(case when json_extract(json,'$.identity') is null then 1 else 0 end) identity_null,
+       sum(case when json_extract(json,'$.retired_from') is not null then 1 else 0 end) redirected
+  from ledger
+ where ts >= '2026-10-16T00:00:00' and ts < '2026-10-16T18:45:00'
+   and writer='perception.room'
+   and json_extract(json,'$.event') in ('person.enter','person.reappear')
+ group by 1,2 order by n desc;
+```
+
+*(measured here)*
+
+| event | rung | n | `identity` IS NULL | `retired_from` set |
+| --- | --- | --- | --- | --- |
+| `person.enter` | `id:` | 71 | **71** | **71** |
+| `person.enter` | `tr:` | 27 | 27 | 0 |
+| `person.reappear` | `id:` | 16 | 0 | 0 |
+
+**Distinct labels in the window** *(measured here; labels hashed in my scratch,
+never printed)*: exactly **one** `id:`-rung key, exactly **one**
+`$.identity` value, exactly **one** `$.pid` on any `id:` row. **Distinct other
+people with a resolved identity: 0.** So on this day the `id:` rung *is* the
+enrolled resident and the filter needs no name — but it also needs a correction,
+twice over:
+
+**(a) None of the 71 `id:` enters was emitted on the `id:` rung.** All 71 carry
+`retired_from` on the `anon:` rung, and `retired_from` is a **write-time
+redirect stamp**, not an arrival property: *(source read,
+`brain/src/brain/row_keys.py:567-572` at `origin/main`)* "`_ledger_event`
+(`room.py`) passes every emitted event's `key` through the redirect map and
+stamps the original spelling into `retired_from`". The row that says `id:` was
+emitted saying `anon:`. Consistently, `$.identity` is **NULL on all 71** — at
+emission the entity had no name. That matters for ruling 2's reachability:
+*(source read, `perception/src/perception/people.py`, `_maybe_enter`)* the
+arrival wake is guarded by `if entity.identity:`, so **the wake was not reached
+on any of the 71**.
+
+**(b) 62 of the 87 fired while he was already in the room.** Gating the stream
+on his own `person.leave` rows:
+
+```sql
+select ts, json_extract(json,'$.event') ev from ledger
+ where ts >= '2026-10-16T00:00:00' and ts < '2026-10-16T18:45:00'
+   and writer='perception.room'
+   and json_extract(json,'$.event') in ('person.enter','person.reappear','person.leave')
+   and json_extract(json,'$.key') like 'id:%'
+ order by ts, id;
+```
+
+then walking the stream with a `present` flag (`person.leave` clears it; an
+enter/reappear sets it and counts as an arrival only if it was clear):
+
+- **leave-gated arrivals: 25** *(measured here)*
+- redundant enter/reappear rows while already present: **62**
+- **25 + 62 = 87**, the full denominator, closed with no remainder.
+
+### 2.2 The hourly table
+
+Voice turns are the second source. The discriminator is `turns.source`, by
+census *(measured here)* — `select source, count(*) from turns where ts >= ... group by 1`
+gives `NULL` 152, `voice` 50, `social` 25, `presence` 8 — so:
+
+```sql
+select ts from turns
+ where ts >= '2026-10-16T00:00:00' and ts < '2026-10-16T18:45:00'
+   and role='user' and source='voice' order by ts;
+```
+
+A "voice episode" below collapses consecutive voice turns separated by less than
+**600.0 s**, the same `PERSON_ENTER_REFRACTORY_S` the roster uses, and is
+attributed to the hour of its **first** turn (which is why 03Z shows 7 turns and
+0 episodes: that episode opened at 02:52).
+
+| hour | `id:`-rung enter+reappear rows | **leave-gated arrivals** | voice user turns | voice episodes |
+| --- | --- | --- | --- | --- |
+| 00Z | 10 | 2 | 0 | 0 |
+| 01Z | 5 | 2 | 0 | 0 |
+| 02Z | 17 | 4 | 23 | 2 |
+| 03Z | 11 | 2 | 7 | 0 |
+| 04Z | 9 | 5 | 0 | 0 |
+| 05Z | 1 | 0 | 0 | 0 |
+| 06Z | 2 | 1 | 0 | 0 |
+| 07Z | 10 | 3 | 0 | 0 |
+| 08Z–14Z | 0 | 0 | 0 | 0 |
+| 15Z | 1 | 1 | 6 | 1 |
+| 16Z | 11 | 2 | 11 | 0 |
+| 17Z | 2 | 0 | 2 | 1 |
+| 18Z | 8 | 3 | 1 | 1 |
+| **total** | **87** | **25** | **50** | **5** |
+
+*(all measured here)*
+
+### 2.3 Do the two sources agree? No, and the disagreement is the finding
+
+**They cannot be averaged and they are not.** Three disagreements, each with its
+own cause:
+
+1. **`turns.speaker` is not a person.** Its distinct values in the window are
+   **two** 9-character all-lowercase strings plus NULL; `$.identity` on the
+   person rows is **one** 4-character capitalised string. Zero of 50 voice turns
+   match the identity label as a string, casefolded, as a prefix or as a
+   substring *(measured here)*. A reader who filters voice turns on the identity
+   label gets a **clean zero** and concludes he never spoke. The join is
+   `speaker_bindings`: `select distinct name from speaker_bindings` returns
+   exactly **one** non-NULL value **all-time**, and it is the resident's label;
+   **both** diariser slots bind to it, 29 of 30 bindings in the window, the
+   30th with a NULL name but the same `$.pid` *(measured here)*. So **all 50
+   voice turns are the enrolled resident's**, by the binding table and not by
+   the speaker column. This is the "a name two components both spell" shape and
+   it is routed through its owner here.
+2. **05Z and 17Z disagree in opposite directions.** 05Z has 1 `id:` row and
+   **0** leave-gated arrivals and 0 voice turns; 17Z has 2 `id:` rows, **0**
+   leave-gated arrivals and 2 voice turns in 1 episode. A voice episode with no
+   arrival means he was already present; an `id:` row with no leave-gated
+   arrival means the same. The two sources are measuring **presence** and
+   **utterance**, not arrival, and only the leave-gated column is an arrival
+   count.
+3. **The 8-hour hole is real on both sources.** 07:51:39 is the last `id:` row
+   before 15:55:10, and there is no voice turn between 03:10:04 and 15:55:37
+   *(measured here)*. Both sources say he was out of the house. That is the one
+   place they agree without correction.
+
+## 3. Was the robot `resting` at each arrival
+
+The rest rows, by the brief's own address:
+
+```sql
+select ts, json_extract(json,'$.resting') resting, json_extract(json,'$.depth') depth,
+       json_extract(json,'$.w') w, json_extract(json,'$.mode') mode,
+       json_extract(json,'$.reason') reason
+  from ledger
+ where ts >= '2026-10-16T00:00:00' and ts < '2026-10-16T18:45:00'
+   and writer='brain.body.rest_watch' and source='gateway'
+ order by ts;
+```
+
+**260 rows** *(measured here)*. **This writer qualifies as an instrument** and I
+checked that before using it: inter-row gap min **40.0 s**, p50 **300.3 s**, p90
+**300.5 s**, max **305.7 s**, and **0 gaps over 310 s** across the whole window
+— including across the 11:36:02.609Z restart *(relayed stamp; the row at
+11:36:02.669 is measured here)*. It is continuous, not edge-driven, so
+"nearest before" is never a stale carry of more than one cadence, and **an
+absent row would be unambiguous**. There are none: `resting` nearest-before was
+**ABSENT for 0 of 25** arrivals.
+
+**Nearest-before staleness over the 25 arrivals** *(measured here)*: min
+**1.7 s**, p50 **130.9 s**, max **298.5 s** — every one inside one 300 s
+cadence. No claim below rests on a row 40 minutes old.
+
+**`resting` at the 25 leave-gated arrivals: True at 2, False at 23.**
+
+I re-derived that by a second, independent route before reporting it, because
+"resting at every arrival" is exactly the too-tidy shape and the complaint
+invites it. The window has only **5** `resting` transitions:
+
+| ts | `resting` | `depth` | `w` | `reason` | `wake_ceiling` |
+| --- | --- | --- | --- | --- | --- |
+| 00:02:52.260 | False | 0.0 | 0.8143 | cadence | 1.0 |
+| 06:14:32.501 | **True** | 1.0 | 0.1498 | resting | 0.8344 |
+| 06:30:33.553 | False | 0.0 | 0.7929 | resting | 0.7988 |
+| 07:53:18.712 | **True** | 1.0 | 0.1498 | resting | 0.6149 |
+| 15:55:16.853 | False | 0.0 | 0.9988 | resting | 1.0 |
+
+*(measured here)*
+
+So `resting=True` held over exactly two intervals, 06:14:32–06:30:33 and
+07:53:18–15:55:16. Of the 25 arrival stamps, exactly **two** fall inside them:
+**06:30:17.175** and **15:55:10.395**. The interval method and the
+nearest-row method agree to the row. 2 of 25, not 25 of 25.
+
+**The two resting arrivals, and the wake latency after each** *(measured here)*:
+
+| arrival | prior rest row | staleness | first `resting=False` row after | **latency** |
+| --- | --- | --- | --- | --- |
+| 06:30:17.175 | 06:29:33.477 `resting=True depth=1.0 w=0.0828` | 43.7 s | 06:30:33.553 | **16 378 ms** |
+| 15:55:10.395 | 15:51:16.624 `resting=True depth=1.0 w=0.0` | 233.8 s | 15:55:16.853 | **6 458 ms** |
+
+Both wakes are **bounded below by the rest writer's own cadence**, so read them
+as "no later than", not as the mechanism's response time. Both are also the
+greeting path firing, not the event: a `presence` turn was submitted at
+06:30:19.571 and 15:55:12.462 (§5), which is the `gates.py` wake the brief
+cites.
+
+**The arrival nearest Ryan's complaint.** The 18:10:43.600 `id:` row, the one
+sitting at his 18:1xZ message, found the robot **awake**: nearest-before rest
+row **18:10:26.392**, `resting=False`, `depth=0.0`, `w=0.881`, staleness
+**17.2 s** *(measured here)*. **It is also not an arrival** — it is one of the
+62: his previous `person.leave` is at **16:04:38.553** and his next at
+**18:21:51.964**, with **no other `id:`-rung leave strictly between them**
+*(measured here)*. Whatever he experienced at 18:1xZ, the store says the robot
+was not asleep and the roster did not think he had just come in.
+
+**A bound trap worth recording, since the brief's advice inverts here.** The
+stored stamp carries a trailing `Z` (`'2026-10-16T18:58:25.531Z'`). Dropping the
+`Z` is right for a whole-second window bound — that is the brief's rule and it
+is used throughout above — but an **exclusive** bound written against a specific
+row's stamp *without* its `Z` is lexically **less** than that row and therefore
+**includes** it: `ts > '2026-10-16T16:04:38.553'` returned the 16:04:38.553 row.
+My first count of this gap came back as 1 leave for that reason and was 0 once
+the bound carried the full stamp.
+
+## 4. `BRAIN_MIND_PRESENCE_WAKES`
+
+Read from the brain **child** process's own environ, that one name alone, by
+locating the child with `pgrep -P` and never `pgrep -f`:
+
+```
+PARENT=2698588                      # /home/ryan/.local/bin/uv run brain
+CHILD=$(pgrep -P $PARENT)           # -> 2698593, exactly one child
+tr '\0' '\n' < /proc/$CHILD/environ | grep '^BRAIN_MIND_PRESENCE_WAKES='
+```
+
+```
+BRAIN_MIND_PRESENCE_WAKES=1
+```
+
+*(proc read)* — child pid **2698593**, started **Fri Oct 16 11:36:00 2026**,
+which is the 11:36:02.609Z restart *(start time measured here from
+`ps -o lstart=`)*. One child, so there is no ambiguity about which process was
+read. The environ holds 113 names; **112 of them were not read and are not
+reported**. `~/.config/hexapod/brain.env` was **not** read, cat'd, sourced or
+echoed, and no default was substituted.
+
+**So ruling 3's premise holds as stated**: the knob is ON, which means the
+greeting path *may* submit, and §5 shows it did — 8 times — so nothing below
+is the knob being off.
+
+## 5. `presence` turns against the arrival count
+
+```sql
+select count(*) from turns
+ where ts >= '2026-10-16T00:00:00' and ts < '2026-10-16T18:45:00'
+   and role='user' and source='presence';
+```
+
+**8** *(measured here)*. **The value was tested, not the row**: a `count(*)`
+always returns a row, so `(0,)` would have read as truthy; this is the integer.
+
+**Denominators, named, both of them:**
+
+- against the **leave-gated arrival count (25)**: **8 / 25 = 0.320** presence
+  turns per arrival. **This is the figure I stand behind**, because 25 is the
+  count of events a presence turn could answer.
+- against **the brief's literal filter (87)**: 8 / 87 = 0.092. Reported for
+  completeness and **not** to be quoted as a rate: 62 of the 87 were not
+  arrivals (§2.1b).
+
+**An independent corroboration, and it matches to the row** *(measured here)*:
+
+```sql
+select ts, json_extract(json,'$.spoke') spoke, json_extract(json,'$.admission') admission,
+       json_extract(json,'$.why') why
+  from ledger
+ where ts >= '2026-10-16T00:00:00' and ts < '2026-10-16T18:45:00'
+   and writer='brain.mind_loop' and json_extract(json,'$.event')='wake_delivered'
+   and json_extract(json,'$.kind') like 'arrival:%' order by ts;
+```
+
+**8 rows**, all `spoke=True`, all `admission=run_now`, all `why=submitted`, at
+02:03:42.740, 02:51:56.012, 03:33:46.102, 04:06:11.321, 04:57:08.126,
+06:30:19.571, 15:55:12.462, 16:15:34.896 — each within ~1.5 s of a `presence`
+turn, and the eight turns are at the eight matching stamps. Two separate
+writers, the same eight events. The full `wake_delivered` census is 282 rows,
+of which 272 carry an **empty-string** `$.kind` and 2 carry an
+`unknown:…:dwell` kind with `spoke=False`; I report the 8 as 8 of 282 and do
+not let the empty-string bucket stand for a classification.
+
+**The part that bears on the complaint: none of the 8 is after 16:15:34.896.**
+The 18Z arrivals — 18:31:25, 18:35:16, 18:36:31, all leave-gated, all with the
+robot awake — produced **0** presence turns *(measured here)*. 17 of 25
+arrivals got no presence turn at all.
+
+## 6. The gaze latency — what the store can and cannot say
+
+### 6.1 The row family, by census, and the answer is: there isn't one
+
+```sql
+select writer, json_extract(json,'$.event') ev, count(*) n from ledger
+ where ts >= '2026-10-16T00:00:00' and ts < '2026-10-16T18:45:00'
+   and (json_extract(json,'$.event') like '%gaze%' or json_extract(json,'$.event') like '%pose%'
+     or json_extract(json,'$.event') like '%look%' or json_extract(json,'$.event') like '%orient%')
+ group by 1,2 order by n desc;
+```
+
+Three families, and the key names of each were read before any of them was used
+*(measured here; key NAMES and value TYPES only — no coordinate value was
+printed at any point)*:
+
+| writer | event | n | carries a target? |
+| --- | --- | --- | --- |
+| `brain.body` | `body.pose` | 29 960 | **No.** Keys are `held_s, moving, pitch_deg, pose_seq, session_id, ts, was_moving, yaw_deg`. A direction, not a who. |
+| `brain.body.gaze_policy` | `social.gaze_policy` | 397 | A `who`, on 151 of 397 — but it is a **policy transition**, not a frame. |
+| `brain.body.gaze_relay` | `body.gaze_drop` | 4 | `frame_who` and `policy_who` — but it is a **drop diagnostic**, written on a `dropping` edge. |
+
+**So: no row family in this store records a gaze TARGET as executed.** The
+brief's "`body.gaze` or the relay's rows" — there is **no `body.gaze` event in
+the window**, and the relay writes 4 rows in 18.75 h.
+
+**The latency the brief asks for — arrival row to the first gaze frame toward
+him — is therefore UNMEASURABLE from the store.** Not zero, not large:
+UNMEASURABLE.
+
+**What would record it**, stated so it can be built rather than argued: a row
+emitted by the relay **per gaze command it actually sends**, carrying the
+`who` the command was aimed at (or the pid), the policy in force, and the
+`pose_seq` it produced — so a target can be joined to the `body.pose` row that
+executed it. `body.gaze_drop` already carries exactly the right pair
+(`frame_who`, `policy_who`); it is written only on a `dropping` **edge**, so it
+is an alarm and not a trace. Either that row at command cadence, or `who` added
+to `body.pose`, closes it.
+
+### 6.2 What I can measure, labelled as what it is
+
+**A POLICY-DECISION LATENCY, NOT A LOOK LATENCY**: the arrival row to the first
+`social.gaze_policy` row whose `who` is him.
+
+```sql
+select ts, json_extract(json,'$.policy') policy, json_extract(json,'$.who') who,
+       json_extract(json,'$.from') prev
+  from ledger
+ where ts >= '2026-10-16T00:00:00' and ts < '2026-10-16T18:45:00'
+   and writer='brain.body.gaze_policy'
+   and json_extract(json,'$.event')='social.gaze_policy'
+ order by ts, id;
+```
+
+Two corrections were needed before this number meant anything, and both are
+measured controls, not care:
+
+**(i) `who` must be resolved by `$.pid`, not by key equality.** 14 distinct
+`who` values appear; 1 is his `id:` key, 13 are `tr:`/`anon:` keys. Mapping
+every key to its `$.pid` from the `person.*` rows *(measured here: 3 keys carry
+a pid in the window, 0 of them map to more than one pid)* classifies the 397
+rows as **128 HIS**, 23 **UNATTRIBUTABLE** (a `who` with no `$.pid` on any
+`person.*` row in the window — a `tr:` key before the mint), 247 with no `who`,
+and **0 naming a different pid**. **Those 23 are not another person**; calling
+them one would have been a false finding, and two arrivals' latencies turn on
+them.
+
+**(ii) The row is EDGE-DRIVEN, so "no row" means UNCHANGED, not "not
+looking".** `$.from` equals the previous row's `$.policy` on **395 of 396**
+consecutive pairs *(measured here)* — the stream is a state machine and the
+state must be carried forward. Had I not, four 16Z–18Z arrivals would have been
+reported with latencies of **20 to 110 minutes**, which would have read as
+damning and would have been the brief's complaint "confirmed" by an instrument
+measuring silence. The single carry break is the control working: prev
+**07:53:01.361 `policy=explore`**, next **15:55:12.998 `from=follow`**, across
+a **28 931.6 s** gap that spans the 11:36:02.609Z restart. The process booted to
+its own default and the store has no row for it, so for the 15:55:10 arrival the
+**in-force policy is UNMEASURED**, not `explore`. That is the brief's own
+warning, and my first instrument broke on it.
+
+### 6.3 The three latencies, and all 24
+
+The brief asks for three. **The three most recent leave-gated arrivals**,
+which are the ones in the behaviour Ryan is complaining about:
+
+| # | arrival (`id:` rung) | policy in force | **latency to a `social.gaze_policy` row naming him** | that row's policy |
+| --- | --- | --- | --- | --- |
+| 23 | 18:31:25.033 | `explore` (row 171.2 s old) | **25 ms** | `glance` |
+| 24 | 18:35:16.275 | `explore` (row 2.1 s old) | **1 305 ms** | `follow` |
+| 25 | 18:36:31.887 | `follow`, who **UNATTRIBUTABLE** | **13 954 ms** | `follow` |
+
+*(all measured here)*
+
+**Read #23's 25 ms with suspicion, and #25's 13 954 ms with more.** 25 ms is
+not the brain reacting to the arrival event — it is the same roster tick
+emitting the enter row and the moment pipeline updating the policy, 5 ms apart
+for the first row of that burst. And #25's in-force `who` is one of the 23
+unattributable keys, so "was it already on him" is **UNMEASURED** for that
+arrival and the 13 954 ms is an upper bound on nothing better defined.
+
+For the denominator, all 25 *(measured here)*: **1** arrival found the policy
+already on him (latency **undefined**, not zero), **1** had an UNMEASURED
+in-force policy across the restart, and the measurable set is **24**:
+
+```
+3, 25, 302, 1075, 1154, 1189, 1205, 1232, 1292, 1305, 1306, 1430,
+1463, 1489, 1511, 1560, 1954, 2098, 2143, 2221, 2447, 2546, 2603, 13954   (ms)
+```
+
+**n=24, min 3 ms, p50 1 463 ms, max 13 954 ms.** 22 of the 24 are under 2.7 s.
+
+### 6.4 This refutes the brief's mechanism for the enrolled resident
+
+The brief predicts *(relayed)* that "a person who walks into an empty room is
+first looked at when the NEXT check-in falls due, **30 to 90 s** later", from
+`CHECKIN_S = (30.0, 90.0)`. **Measured, the policy named him at a median of
+1 463 ms, and not one of the 24 exceeded 14 s.** The brief's citation is not
+wrong about the constant — *(source read,
+`brain/src/brain/body/gaze_policy.py:177` at `origin/main`)* `CHECKIN_S` is
+`(30.0, 90.0)` — it is wrong about which branch the enrolled resident takes.
+*(source read, `brain/src/brain/social/moment.py`, `render`, at `origin/main`)*:
+
+```
+if openness == rows.OPENNESS_ENGAGED and who is not None:
+    return Follow(who=who)
+if band(best_f) == rows.FOCUS_BAND_TRAILING and who is not None:
+    return Follow(who=who)
+...
+return Explore(period_s=..., checkin_s=CHECKIN_S, checkin_dwell_s=CHECKIN_DWELL_S)
+```
+
+`Explore` — and therefore `CHECKIN_S` — is the **fall-through**. For the one
+person in this house whose focus sits in the trailing band, `render` returns
+`Follow(who)` as soon as `who` is him, which is the ~1.5 s measured. **The
+30–90 s wait is real for a person whose focus has decayed out of the band, and
+the store has no such person in this window** (0 rows naming a different pid,
+§6.2i). gx10-2 should size ruling 1 knowing that for Ryan the glance it adds
+lands on top of an existing ~1.5 s `follow`, and that the arms the brief
+specifies (a new `who` under `Explore`) are testing the branch his own arrivals
+do **not** take.
+
+Also from `render`, bearing on ruling 2: `if openness == rows.OPENNESS_RESTING
+or rest_factor <= 0.0: return None` — "PUSH NOTHING". *(source read)* At
+`resting` no policy is pushed at all, which is consistent with the 2 resting
+arrivals and with decision 68.
+
+## 7. The measured quantity that IS consistent with the complaint
+
+Three findings, measured, that §6's fast median does not explain away. **None of
+these is proposed as the cause**; they are the quantities whoever judges the fix
+should hold on to.
+
+1. **A 2 h 04 m silence in the policy stream across 5 "arrivals" and 20
+   openness flips.** No `social.gaze_policy` row between **16:17:35.668** and
+   **18:21:52.101** *(measured here; the largest gap in the window after the
+   restart gap: 7 456.4 s)*. Inside it:
+
+   ```sql
+   select ts, json_extract(json,'$.event') ev from ledger
+    where ts > '2026-10-16T16:17:35.668' and ts < '2026-10-16T18:21:52.101'
+      and json_extract(json,'$.event') in ('person.enter','person.reappear','person.leave')
+      and json_extract(json,'$.key') like 'id:%' order by ts;
+   ```
+
+   **5** `person.enter` rows (16:41:40.681, 16:41:41.768, 17:31:44.536,
+   17:48:15.404, 18:10:43.600) and **exactly one** `person.leave`, at
+   **18:21:51.964** — **137 ms before the policy row that ends the silence**
+   *(measured here)*. Plus **20** `social.openness` rows alternating
+   `available`/`engaged` *(measured here)*.
+
+   Read together that is two things, not one. **The policy does react to a
+   leave, in 137 ms** — so the silence is not a dead writer. And **it reacts to
+   nothing else**: with `render`, both `available` and `engaged` return
+   `Follow(him)` while his focus is in the trailing band, so the 20 flips and
+   the 5 enters changed no state and wrote no row. Which means **his real
+   walk-ins in that window produced no arrival event and no policy change,
+   because the roster never said he had left.** The roster's leave gating
+   (`age > PERSON_TTL_S` and `persistence < 0.05`, plus the 12 s hold, inside a
+   600 s identity linger) *(source read, `people.py`)* is what holds him
+   present. An event-driven design keyed on the arrival row has **5 events
+   available** in that window — each with `identity` NULL at emission (§2.1a).
+2. **The policy pointing at him is not the head going there, and the store
+   proves the two can diverge.** The one informative `body.gaze_drop` row,
+   15:55:13.129: `dropping=False`, `for_s=15550.426`, `policy=follow`,
+   `polls=57`, **`blind_polls=380657`**, `offered=23`, **`passed=1`**,
+   `policy_dropped=22` *(measured here)*. For **4 h 19 m** (11:36:02.718 to
+   15:55:13.129) the relay dropped a `follow` policy for want of a frame. The
+   proxy agrees: **9** `body.pose` rows in that whole 4 h 19 m, against 9 006
+   in the 2 h 04 m silence *(measured here)*. The head did not move for over
+   four hours while the policy said `follow`. Nobody saw it — there were no
+   arrivals between 07:51:39 and 15:55:10 — but it is the measured proof that
+   "policy names him" and "the head looked at him" are different claims, and
+   §6's latency is only the first.
+3. **17 of 25 arrivals produced no presence turn, and none after 16:15:34**
+   (§5). Ruling 2's "the wake is a side effect of a greeting that may not come"
+   is **supported** as a count: the greeting came for 8 of 25.
+
+## 8. Six instruments of mine that would have published a wrong number
+
+Each is listed with the control that caught it, because the pattern is the point
+and all four are one shape: **a reading that confirmed the complaint.**
+
+1. **A latency over an edge-driven state, read as silence.** My first pass took
+   "first `social.gaze_policy` row naming him after the arrival" without
+   carrying the state, and reported **1 241 458 ms** for the 18:10:43 row,
+   3 580 522 ms for 17:31, 6 584 377 ms for 16:41, 29 763 620 ms for 07:39. All
+   four are the policy **already** on him with no reason to write a row. Caught
+   by carrying `$.from` forward and finding 395 of 396 pairs consistent (§6.2ii).
+   This is the same family as "a rate over an edge-driven writer measures churn,
+   not presence", and it is the one that would have done real damage: four
+   figures reading as 20 to 110 minutes, in the hours Ryan is complaining about.
+2. **A carry-forward across a restart.** Having fixed (1), my instrument then
+   reported the 15:55:10 arrival's in-force policy as `explore` — carried from
+   **07:53:01**, 8 hours and one restart earlier. Caught by the `$.from`
+   mismatch control, which flagged exactly one break and it was that one. Now
+   **UNMEASURED** (§6.2ii).
+3. **"Toward him" by key equality.** Resolving `who` by string-matching the
+   `id:` key classified two arrivals' in-force policy as `follow(someone else)`
+   and the 23 lower-rung rows as a different person. By `$.pid`: **0** rows name
+   a different pid and the 23 are **UNATTRIBUTABLE** (§6.2i). I would have
+   invented a second person in the house.
+4. **A 50.0% that measures nothing.** `body.pose` shows `moving=True` on exactly
+   **4 503 of 9 006** rows in the silence window, and **332 of 664** after it.
+   Exactly half, twice — the too-tidy shape. It is not a duty cycle: the writer
+   is edge-driven on `moving`, so rows alternate False/True by construction and
+   **50% is the writer's shape, not the robot's**. Reported here only so nobody
+   quotes it as "the head moved half the time". The informative figure from the
+   same column is the **count** (9 rows in 4 h 19 m vs 9 006 in 2 h 04 m), not
+   the ratio.
+
+Two smaller ones:
+
+5. **A census whose largest bucket is empty.** The `wake_delivered` census's
+   largest bucket is an **empty-string** `$.kind` (272 of 282). That has
+   classified nothing, so the 8 `arrival:*` rows are reported as 8 of 282 with
+   the bucket named, not as "the wake kinds" (§5).
+6. **An exclusive bound written without the stamp's `Z`, which includes the row
+   it was meant to exclude** — my first read of the 16:04–18:21 leave gap
+   returned 1 leave and the 1 was the boundary row itself. Recorded at the end
+   of §3 because it is the brief's own `Z` rule applied one level too far, and
+   it fails in the direction of a FALSE row rather than a missing one.
+
+One more that is not a fault but is the shape I was told to watch for: **a
+figure too tidy, re-derived and it survived.** `resting=True at 2 of 25` was
+checked twice by independent routes (nearest-row and transition-interval) before
+being reported, precisely because it is the clean refutation of a claim the
+complaint invites (§3). Both routes agree to the row.
+
+## 9. What this hands gx10-2, and what it does not
+
+- **The arrival count to judge the fix against is 25**, not 87 and not 98. The
+  87-row filter the brief specifies includes **71 write-time redirects** and
+  **62 rows fired while he was already present**. If a fix is scored on 87, it
+  will be scored on 62 non-events.
+- **The arrival source question ruling 1 leaves to the worker has a measured
+  constraint**: every `id:`-rung `person.enter` in this window carried
+  `identity` **NULL** and `retired_from` on the `anon:` rung. A source keyed on
+  "`person.enter` with an identity" sees **0 of 71**. `person.reappear` is the
+  only arrival-family row in the window that arrives with `$.identity` set
+  (16 of 16).
+- **The glance ruling 1 adds is not what is missing for Ryan.** His arrivals
+  already reach `follow(him)` at a p50 of 1 463 ms over n=24 (§6.3), by
+  `render`'s trailing-band branch and not by `CHECKIN_S` (§6.4). The brief's
+  `Explore`-plus-new-`who` arms test a branch his arrivals do not take.
+- **The wake ruling 2 adds is supported by a count**: 8 presence turns for 25
+  arrivals, none after 16:15:34, and the `identity`-NULL guard means the
+  existing `_maybe_arrival_wake` was unreachable on all 71 enters.
+- **The term step 1 could not measure** is whether the head went anywhere. No
+  store row records a gaze target as executed (§6.1). Until a relay row carries
+  the `who` it aimed a command at, **ruling 1's "glances toward the new face
+  within about one second" is not falsifiable from the store** — only the policy
+  decision is. §6.1 names the row that would close it. If gx10-2 wants step 5's
+  publish read to mean anything, that row is worth landing with the fix.
+
+## 10. Accounting
+
+No test, no `make`, no pytest, no sudo, no `systemctl`, no docker verb, no
+`journalctl`. No git write. `/home/ryan/Repos/Hexapod` was read via
+`git show origin/main:<path>` and never written. The only mutation anywhere is
+this file in `/dev/shm/hx210`. 112 of the brain child's 113 environ names were
+not read. No receipt is claimed and nothing was restarted or published.
