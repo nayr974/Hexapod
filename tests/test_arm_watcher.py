@@ -246,10 +246,28 @@ def test_DONE_AND_LOST_MEASUREMENT_ARE_WRITTEN_BY_end_AND_ARE_DIFFERENT_LINES(bo
         EXIT_CODE="exited", EXIT_STATUS="0")
     box("--end", "--unit", "u13", "--log", str(log), SERVICE_RESULT="timeout",
         EXIT_CODE="killed", EXIT_STATUS="TERM")
+    #: AND THE ONE THAT CAUGHT ME USING IT: an operator `systemctl stop` is
+    #: SERVICE_RESULT=success to systemd, so the first version printed
+    #: `ARM_WATCHER DONE ... result=success exit=killed status=TERM` for a run
+    #: I had deliberately killed -- a killed run reported as a completed one by
+    #: the instrument whose only job is telling those apart. Observed on
+    #: gates193 at 2026-10-16T04:09:14Z. `$EXIT_CODE` is the discriminator:
+    #: `exited` means the process reached its own end, `killed` means something
+    #: stopped it. It is the 2026-09-25 SIGTERM lesson -- a signal is a CLEAN
+    #: exit, which is why `Restart=on-failure` did not fire and the robot stayed
+    #: deaf 22 s.
+    box("--end", "--unit", "u13", "--log", str(log), SERVICE_RESULT="success",
+        EXIT_CODE="killed", EXIT_STATUS="TERM")
     text = log.read_text()
-    assert "ARM_WATCHER DONE unit=u13 result=success" in text
+    assert "ARM_WATCHER DONE unit=u13 result=success exit=exited" in text
     assert "ARM_WATCHER LOST MEASUREMENT unit=u13 result=timeout" in text
     assert "status=TERM" in text
+    stopped = [ln for ln in text.splitlines()
+               if "result=success" in ln and "exit=killed" in ln]
+    assert len(stopped) == 1, stopped
+    assert stopped[0].startswith("ARM_WATCHER LOST MEASUREMENT"), (
+        "an operator-stopped unit reported DONE: systemd calls an explicit stop "
+        f"a success, and the verdict word is what a reader skims -- {stopped[0]}")
 
 
 def test_STATUS_READS_THE_LAST_VERDICT_AND_TELLS_THE_THREE_STATES_APART(box):

@@ -831,8 +831,18 @@ fi
   #: those subjects classifies FULL by construction -- that is what the classifier's
   #: four triggers are for -- so LIGHT is not a judgement that they do not matter,
   #: it is a reading that this span cannot reach them.
-  GATES="lint test test-orders test-clock"
-  test "$MODE" = FULL || GATES="lint test"
+  #: BOTH LISTS SPELLED ON A LINE OF THEIR OWN. The first version narrowed with
+  #: `test "$MODE" = FULL || GATES="lint test"`, which hides one of the two
+  #: literals inside a conditional -- and `test_THE_CENSUS_CALL_SITS_INSIDE_THE_
+  #: GATE_LOOP` could then read only one gate list and `test_THE_MID_GATE_SAMPLER
+  #: _BRACKETS_THE_GATE` could not check that EVERY mode runs the sampled gate.
+  #: A list a reader (or a test) cannot find is the gate list back under the
+  #: filesystem's control, one level up.
+  if [ "$MODE" = FULL ]; then
+    GATES="lint test test-orders test-clock"
+  else
+    GATES="lint test"
+  fi
   for g in $GATES; do
     #: THE CENSUS BEFORE EVERY GATE (brief 161). Non-zero is a VOID and not a red, so
     #: it exits 97 here and runs no further gate; the engine restart on a 97 is the

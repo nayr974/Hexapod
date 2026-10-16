@@ -370,3 +370,87 @@ numbers is the same run.
   verdict file is the instrument for green-versus-red; the launcher's terminal
   line is the instrument for ran-versus-died. Two questions, two readings, and
   conflating them is how a red tree and a dead runner come to look alike.
+
+## 8. gates193: red, then void by my own hand, and what it taught
+
+The first receipt attempt went red and I then made it worthless. Both are
+recorded because the second is the more instructive.
+
+### 8a. The red: two structural pins my own change defeated
+
+`test` and `test-orders` at exit 2, two anchored failures, 8,887 passing
+beside them:
+
+```
+FAILED tests/test_four_gates.py::test_THE_CENSUS_CALL_SITS_INSIDE_THE_GATE_LOOP
+FAILED tests/test_four_gates.py::test_THE_MID_GATE_SAMPLER_BRACKETS_THE_GATE_AND_CANNOT_BE_SWITCHED_OFF
+```
+
+Both for one reason: the loop line is now `for g in $GATES; do`, and both
+tests pinned a **literal** gate list on that line —
+`for g in lint test(\s+[a-z-]*)*; do` — because the census-inside-the-loop
+assertion needed the loop's shape pinned or it "could silently stop meaning
+anything".
+
+The tests were right to pin something and their mechanism had become wrong.
+**I did not delete the assertions to let my edit pass.** The pins moved to
+where the literals now live — the `GATES=` assignments — and the loop kept a
+shape pin of its own. One of them came back **stronger**: the sampler arm used
+to look for the sampled gate's name on the `for` line, and now asserts
+`MIDGATE_GATE`'s value is in **every** mode's gate list. A LIGHT mode of
+`lint` alone would otherwise run its gates with no mid-gate sampler, every
+census in that receipt would be unverified, and nothing would say so — the
+receipt would print its bracket zeros and reach a verdict.
+
+That also forced a change in the script worth keeping: both lists are now
+spelled on lines of their own under an `if`, where the first version hid the
+LIGHT list inside `test "$MODE" = FULL || GATES="lint test"`. A gate list a
+reader or a test cannot find is the coverage back under the filesystem's
+control, one level up.
+
+### 8b. The void: I edited the tree while the receipt was running
+
+Having said in writing that I was not touching the tree during a receipt, I
+edited it — to fix 8a — while gates193 was still in its `test-clock` gate.
+The receipt asserts `dirty-lines-after 0`, so it was void from that moment:
+**red AND void**, certifying nothing.
+
+Then I compounded it by running the suite on the same box while the receipt
+ran. 18 tests failed. Every one was the census doing its job: the receipt's
+pytest is foreign to my run's censuses and mine to its, so the mid-gate guard
+voided with `exit 97`. The 2026-10-02 overlap, with me as the launcher of both
+strands, which is the exact shape the rule names: **two strands one session
+starts are serialised by that session**, never by a precondition read between
+one's own runs.
+
+Nothing was published and nothing could have been — a red receipt pushes
+nothing. The cost was 25 minutes of box time and a receipt that has to be
+retaken. The receipt was stopped **by unit name** (`systemctl --user stop
+gates193`), never by pattern, and the box was confirmed clear afterwards: 0
+pytest by `pgrep -x`.
+
+### 8c. The finding that came out of it: a killed unit reported DONE
+
+Stopping the unit made `arm_watcher.sh` print:
+
+```
+ARM_WATCHER DONE unit=gates193 result=success exit=killed status=TERM
+```
+
+**A killed run reported as a completed one, by the instrument whose entire
+purpose is telling those apart.** `systemctl stop` is `SERVICE_RESULT=success`
+to systemd: an explicit stop is a clean outcome. It is the 2026-09-25 lesson
+in another costume — `Restart=on-failure` did not fire on a SIGTERM because a
+signal is a clean exit, and the robot stayed deaf 22 s.
+
+The fields beside the verdict were honest throughout (`exit=killed
+status=TERM`); the word was not, and the word is what a reader skims at 4 a.m.
+The verdict is now `DONE` only when `SERVICE_RESULT=success` **and**
+`$EXIT_CODE=exited`; a stop, a ceiling and a signal all read `LOST
+MEASUREMENT`. Driven on all three branches, and an arm pins the operator-stop
+case specifically.
+
+This is the second defect in this launcher found by **using** it rather than
+reading it (the first was the `ExecStopPost` that never ran, which made a
+successful run read as LOST MEASUREMENT — the same confusion in the opposite
+direction). Both were invisible to review and obvious on the first real use.

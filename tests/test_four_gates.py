@@ -1160,7 +1160,27 @@ def test_THE_CENSUS_CALL_SITS_INSIDE_THE_GATE_LOOP():
     fors = [(n, ln) for n, ln in rows if re.match(r"\s*for g in ", ln)]
     assert len(fors) == 1, fors
     for_n, for_ln = fors[0]
-    assert re.match(r"\s*for g in lint test(\s+[a-z][a-z-]*)*; do\s*$", for_ln), for_ln
+    #: **THE GATE LIST MOVED OFF THIS LINE IN 193 AND THE PIN MOVED WITH IT.**
+    #: The loop now iterates `$GATES`, because the list is the MODE's: LIGHT is
+    #: `lint test`, FULL is the five. A pin on a literal list here would have to
+    #: be deleted to let the mode exist, which is the worst way to resolve it --
+    #: so it is re-pointed at the ASSIGNMENTS, which is where the literals now
+    #: live, and the loop keeps a shape pin of its own. The property is
+    #: unchanged: the census must sit inside a loop over a gate list that can
+    #: still be read in this file.
+    assert re.match(r"\s*for g in \$GATES; do\s*$", for_ln), for_ln
+    assigns = [ln.strip() for _n, ln in rows if re.match(r'\s*GATES=', ln.strip())]
+    assert len(assigns) == 2, (
+        "expected exactly two GATES assignments, the FULL list and the LIGHT "
+        f"narrowing: {assigns}")
+    #: EVERY mode's list starts `lint test` -- pinned at the first two names and
+    #: not the whole list, for the reason the docstring gives: 160 added
+    #: `test-overlay` to this loop and a pin on the full list would have redded
+    #: that landing for no reason.
+    for a in assigns:
+        got = re.search(r'GATES="([^"]+)"', a)
+        assert got, a
+        assert got.group(1).split()[:2] == ["lint", "test"], a
 
     makes = [n for n, ln in rows if re.match(r'\s*make "\$g" ', ln)]
     assert len(makes) == 1, makes
@@ -1627,7 +1647,23 @@ def test_THE_MID_GATE_SAMPLER_BRACKETS_THE_GATE_AND_CANNOT_BE_SWITCHED_OFF():
         "the sampled gate is parameterised by the environment, which is a way to run a "
         f"receipt with the control switched off: {gate_lines[0]}")
     sampled = gate_lines[0].split("=", 1)[1]
-    assert f" {sampled}" in [ln for n, ln in rows if n == for_n][0], (sampled, gate_lines)
+    #: **THE SAMPLED GATE MUST BE IN EVERY MODE'S LIST, which is a stronger claim
+    #: than the old one and the reason this assertion changed rather than went.**
+    #: It used to look for the gate's name on the `for` line; 193 moved the list
+    #: into `$GATES`. If a mode's list ever omitted the sampled gate -- a LIGHT
+    #: mode of `lint` alone, say -- the sampler would never run, every census in
+    #: that receipt would be unverified, and NOTHING would say so: the receipt
+    #: would print its bracket zeros and reach a verdict. So each assignment is
+    #: checked, not just the one the default mode happens to use.
+    assigns = [ln.strip() for _n, ln in rows if re.match(r'\s*GATES=', ln.strip())]
+    assert assigns, "no GATES assignment: the gate list cannot be read"
+    for a in assigns:
+        got = re.search(r'GATES="([^"]+)"', a)
+        assert got, a
+        assert sampled in got.group(1).split(), (
+            f"MIDGATE_GATE={sampled} is not in {a} -- that mode would run its "
+            f"gates with no mid-gate sampler and every census in the receipt "
+            f"would be unverified, silently")
 
     #: THE ASSERTION IS `own-cgroup`, NEVER `matched`: a count over the whole box is
     #: satisfiable by the wrong population.

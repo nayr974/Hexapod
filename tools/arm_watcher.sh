@@ -144,9 +144,27 @@ esac
 #: arguments, and the only shell involved is this one.
 if [ "$MODE" = end ]; then
   result="${SERVICE_RESULT:-unknown}"
-  if [ "$result" = success ]; then verdict="DONE"; else verdict="LOST MEASUREMENT"; fi
+  code="${EXIT_CODE:-none}"
+  #: **`SERVICE_RESULT=success` IS NOT "IT FINISHED": AN OPERATOR STOP IS A
+  #: SUCCESS TO systemd.** Found by using this on 2026-10-16: `systemctl --user
+  #: stop gates193` on a run I was deliberately abandoning produced
+  #: `ARM_WATCHER DONE ... result=success exit=killed status=TERM` -- a KILLED
+  #: run reported as a completed one, by the one instrument whose entire job is
+  #: telling those apart. The fields beside it were honest the whole time; the
+  #: verdict word was not, and a reader skims the word.
+  #:
+  #: It is the 2026-09-25 lesson in another costume: `Restart=on-failure` did
+  #: not fire on a SIGTERM because a signal is a CLEAN exit, and the robot
+  #: stayed deaf 22 s. `$EXIT_CODE` is the discriminator -- `exited` for a
+  #: process that ran to its own end, `killed` for one that was stopped,
+  #: timed out or signalled.
+  if [ "$result" = success ] && [ "$code" = exited ]; then
+    verdict="DONE"
+  else
+    verdict="LOST MEASUREMENT"
+  fi
   printf 'ARM_WATCHER %s unit=%s result=%s exit=%s status=%s at=%s\n' \
-    "$verdict" "$UNIT" "$result" "${EXIT_CODE:-none}" "${EXIT_STATUS:-none}" \
+    "$verdict" "$UNIT" "$result" "$code" "${EXIT_STATUS:-none}" \
     "$(date -u +%FT%TZ)" >> "$LOG"
   exit 0
 fi
