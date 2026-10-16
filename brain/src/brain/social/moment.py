@@ -594,7 +594,11 @@ def initiate_row(*, ts: str, occasion: str, opening: str | None, who: str | None
                  skipped_answered: int, drained: dict[str, int], decided: int,
                  refused: dict[str, int], held: int,
                  drained_total: dict[str, int] | None = None,
-                 rest_factor: float | None = None) -> dict[str, Any]:
+                 rest_factor: float | None = None,
+                 kind: str = rows.INITIATE_KIND_OCCASION,
+                 why: str | None = None,
+                 declined_since_last: Mapping[str, Any] | None = None,
+                 ) -> dict[str, Any]:
     """`social.initiate`: one row per occasion, so a non-act leaves a trace (task 139.6).
 
     `who` is the person whose opening was answered this tick and whose own candidates were
@@ -602,6 +606,23 @@ def initiate_row(*, ts: str, occasion: str, opening: str | None, who: str | None
     publishes, and nothing else about a person. `drained` and `refused` are counts by origin
     and by reason; no want's key, value or words appear, because this row answers "was the
     gate asked" and not "what does the robot want".
+
+    **TASK 206: `kind` NAMES WHICH OF THREE STATES THIS ROW IS.**
+    `occasion` is the ordinary row -- the gate was asked, and `decided`/`refused`
+    say what it said. `declined` is an occasion that never reached the drain
+    because `_initiate` returned at its early door, with `why` in
+    `rows.DECLINE_REASONS`; its `drained`, `decided` and `refused` are empty by
+    construction and not by accident, because nothing ran.
+
+    ONE ROW PER DECLINE EPISODE, not per declined occasion: at an occasion every
+    ~13 s a night of sleep is about 2,700 identical rows, which is the excessive
+    instrumentation Ryan has ruled against. The count is carried instead by
+    `declined_since_last` on the NEXT row of any kind -- counts by reason and the
+    first and last declined stamps -- so a night reads as two rows and a count.
+
+    `why` and `declined_since_last` are None on an ordinary occasion and the keys
+    are still present: a reader must be able to tell "not declined" from "the
+    writer did not say", which a `.get()` on an absent key cannot.
     """
     return {
         "event": rows.INITIATE, "ts": ts, "occasion": occasion, "opening": opening,
@@ -620,7 +641,30 @@ def initiate_row(*, ts: str, occasion: str, opening: str | None, who: str | None
         #: read as "awake" -- the fault this field exists because of wore
         #: awake's own value for four weeks.
         "rest_factor": (None if rest_factor is None else round(float(rest_factor), 4)),
+        #: TASK 206. `kind` is always a string; the other two are explicitly None
+        #: rather than absent (see the docstring).
+        "kind": str(kind),
+        "why": (None if why is None else str(why)),
+        "declined_since_last": _declined_since_last(declined_since_last),
     }
+
+
+def _declined_since_last(run: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """Normalise 206's run summary: EVERY reason present, including the zeros.
+
+    A run that declined only for sleep still publishes `speaking: 0`, so a
+    reader never has to tell an absent reason from a reason that did not fire --
+    the same argument as the keys being total, one level down. The stamps are
+    passed through as written; `None` for the whole value means no decline has
+    been recorded since the last row, which is not the same as a run of zeros
+    and is why this returns None rather than an empty dict.
+    """
+    if run is None:
+        return None
+    out: dict[str, Any] = {r: int(run.get(r, 0) or 0) for r in rows.DECLINE_REASONS}
+    out["first"] = run.get("first")
+    out["last"] = run.get("last")
+    return out
 
 
 def openness_row(*, ts: str, openness: str, previous: str | None, why: str,
@@ -1676,6 +1720,20 @@ class MomentTask:
         self.decided = 0
         self.held = 0
         self.dropped: dict[str, int] = {}
+        #: TASK 206: THE DECLINES, running and by reason, so `/health` answers
+        #: "did sleep hold the mull" live rather than from an absence. Seeded
+        #: with every reason at zero, because a reason that has never fired and
+        #: a reason this build does not know about must not read alike.
+        self.declined: dict[str, int] = {r: 0 for r in rows.DECLINE_REASONS}
+        self.declined_episodes = 0
+        #: The episode guard's own state. `_decline_prev` is the reason the
+        #: PREVIOUS decline was written for, or None when the last thing that
+        #: happened was a row; `_decline_run` accumulates the current run and is
+        #: TAKEN (emptied) by the next row of any kind, never merely read.
+        self._decline_prev: str | None = None
+        self._decline_run: dict[str, int] = {}
+        self._decline_first: str | None = None
+        self._decline_last: str | None = None
         self._clock = clock
         #: TASK 164: the last tick's "a conversation is in progress" reading, for
         #: `_perform` -- which runs AFTER `tick` returns (`_run` awaits each
@@ -1976,7 +2034,14 @@ class MomentTask:
         #: stops the candidate drain, which is three store reads.
         #: TASK 171 STEP 2: `asleep()`, not `rest_factor() <= 0.0`. Same
         #: three doors, same predicate at each of them now.
-        if speaking or self._moment.asleep():
+        #: **TASK 206: THE DECLINE IS RECORDED, not merely taken.** Evaluated
+        #: into a local so the reason is read once and keeps this expression's
+        #: own short-circuit: `speaking` wins, and `asleep()` is not called when
+        #: the robot is talking, exactly as before.
+        asleep = (not speaking) and self._moment.asleep()
+        if speaking or asleep:
+            self._note_decline(
+                rows.DECLINE_SPEAKING if speaking else rows.DECLINE_ASLEEP)
             return []
         #: SNAPSHOT BEFORE THE DRAIN, because the drain is ONCE PER TICK and every
         #: occasion in the tick shares its candidates -- so the row's `drained` is this
@@ -2082,7 +2147,12 @@ class MomentTask:
                 decided=decided_here, refused=refused_here, held=self.held,
                 #: TASK 171: read HERE, at the occasion, and not in
                 #: `initiate_row` -- the row records what the decision saw.
-                rest_factor=self._moment.rest_factor()))
+                rest_factor=self._moment.rest_factor(),
+                #: TASK 206: the ordinary kind, and the run of declines since
+                #: the last row of any kind -- TAKEN here, so the counts are
+                #: reported exactly once and on the first row that follows them.
+                kind=rows.INITIATE_KIND_OCCASION, why=None,
+                declined_since_last=self._take_declined_run()))
         return decisions
 
     def _agenda_rows(self) -> list[Mapping[str, Any]]:
@@ -2238,6 +2308,82 @@ class MomentTask:
             log.warning("moment: the focus band could not be read", exc_info=True)
             return rows.AVAILABILITY_IDLE
         return rows.AVAILABILITY_FOCUSED if in_focus else rows.AVAILABILITY_IDLE
+
+    def _note_decline(self, why: str) -> None:
+        """TASK 206: one row per decline EPISODE, and a count for the rest.
+
+        **A DECLINED ROW IS ABOUT THE TICK, NOT ABOUT AN OCCASION**, and its
+        `occasion` is keyed by the clock to say so (`dc<clock>`, the shape
+        `_initiate` already uses for an obligation with no opening). The early
+        return sits ABOVE the occasion loop, so nothing here has chosen an
+        occasion yet; a tick can carry none, one or several openings, and
+        naming one of several as "the occasion" would be a half-truth of the
+        kind this row exists to stop telling. `opening` is None for the same
+        reason, and the openings that were live at this stamp remain readable
+        from the `social.opening` rows at that stamp.
+
+        **IT DELIBERATELY DOES NOT CARRY AN OPENINGS COUNT.** A first draft of
+        this docstring said it did, which it never has -- a comment asserting a
+        property the line does not implement, written into the commit whose
+        whole subject is a record that did not exist. The count would be worth
+        having (a decline on a tick with no opening would have initiated nothing
+        anyway, which matters to step 4's query), but it is a new key on a
+        pinned row surface that brief 206 does not ask for, and it is
+        recoverable from the opening rows. Named here so the next reader adds it
+        on purpose rather than discovering the gap.
+
+        An episode BOUNDARY is a decline whose reason differs from the previous
+        decline's, where "previous" means since the last row this task wrote. A
+        run that continues only increments; a run that changes reason, or that
+        starts after a row, writes one `declined` row carrying the run that just
+        ended.
+
+        **A WAKE THAT WRITES NO ROW DOES NOT END THE RUN**, and that is
+        deliberate. `_initiate` can return at `not openings and not obligations`
+        without writing anything, so clearing the run on waking would strand the
+        counts where no row ever reports them -- the absence this task exists to
+        remove, reintroduced one door along. The run is cleared only by
+        `_take_declined_run`, which is called exactly where a row is written, so
+        every decline reaches exactly one row.
+        """
+        stamp = _iso(self._moment.wall_now())
+        self.declined[why] = self.declined.get(why, 0) + 1
+        if self._decline_prev == why:
+            self._decline_run[why] = self._decline_run.get(why, 0) + 1
+            self._decline_last = stamp
+            return
+        #: The boundary: the run that just ended is reported on THIS row, and
+        #: the new run starts at one.
+        ending = self._take_declined_run()
+        self._decline_prev = why
+        self._decline_run = {why: 1}
+        self._decline_first = self._decline_last = stamp
+        self.declined_episodes += 1
+        self._append(initiate_row(
+            ts=stamp, occasion=f"dc{int(self._clock())}", opening=None, who=None,
+            skipped_answered=0, drained={}, drained_total=dict(self.drained),
+            decided=0, refused={}, held=self.held,
+            rest_factor=self._moment.rest_factor(),
+            kind=rows.INITIATE_KIND_DECLINED, why=why,
+            declined_since_last=ending))
+
+    def _take_declined_run(self) -> dict[str, Any] | None:
+        """The run of declines since the last row, TAKEN: read and cleared.
+
+        None when nothing has been declined since the last row, which a reader
+        tells apart from a run of zeros because the key is always present and
+        the zeros are spelled out when there was a run at all.
+        """
+        if not self._decline_run:
+            self._decline_prev = None
+            return None
+        out: dict[str, Any] = dict(self._decline_run)
+        out["first"] = self._decline_first
+        out["last"] = self._decline_last
+        self._decline_run = {}
+        self._decline_first = self._decline_last = None
+        self._decline_prev = None
+        return out
 
     def _append(self, row: dict[str, Any]) -> None:
         """One `social` ledger row from the task's own side. Never costs a tick.
@@ -2909,6 +3055,26 @@ class MomentTask:
                 #: different silences that look identical from outside.
                 "drained": dict(sorted(self.drained.items())),
                 "decided": self.decided, "held": self.held,
+                #: TASK 206: the FOURTH silence, and the one the three above
+                #: could not express. `drained` empty with `declined` climbing is
+                #: a robot that is asleep or talking, which reads identically to
+                #: "no faculty offered anything" without this pair.
+                #: `declined_episodes` is the row count a census should find.
+                "declined": dict(sorted(self.declined.items())),
+                "declined_episodes": self.declined_episodes,
+                #: **THE OPEN RUN, because the LEDGER CANNOT SEE IT.** A run is
+                #: reported on the next row of any kind, so a run still open
+                #: when somebody reads is in no row at all -- which on a robot
+                #: that sleeps all night and is still asleep at the morning
+                #: read is the whole night. Found by driving a synthetic night
+                #: through this writer and running step 4's query over it: a
+                #: 270-occasion speaking run read 0 in the ledger and 270 here.
+                #: So the morning answer to "did sleep hold the mull" is this
+                #: key plus the query, and neither alone.
+                "declined_open": _declined_since_last(
+                    None if not self._decline_run
+                    else {**self._decline_run, "first": self._decline_first,
+                          "last": self._decline_last}),
                 "performed": self.performed,
                 "dropped": dict(sorted(self.dropped.items(),
                                        key=lambda kv: -kv[1])),

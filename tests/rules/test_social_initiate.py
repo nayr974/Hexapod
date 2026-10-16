@@ -803,3 +803,292 @@ def test_A_HELD_AGENDA_WANT_IS_RE_OFFERED_WITH_ITS_REAL_ID_SUBJECT_AND_ORIGIN(st
     assert acted[0]["agenda_id"] == item.ident()
     assert acted[0]["subject"] == "the dripping kitchen tap"
     assert acted[0]["origin"] == "curiosity"
+
+
+# ------------------------------------- TASK 206: the occasion row's third state
+
+
+def declined_rows(store):
+    """Every `social.initiate` row of kind `declined`, oldest first."""
+    return [r["json"] for r in store.query("ledger", where={"source": rows.SOURCE},
+                                           order="id asc", limit=400)
+            if (r.get("json") or {}).get("event") == rows.INITIATE
+            and (r["json"].get("kind") == rows.INITIATE_KIND_DECLINED)]
+
+
+def initiate_rows(store):
+    """Every `social.initiate` row, oldest first, whatever its kind."""
+    return [r["json"] for r in store.query("ledger", where={"source": rows.SOURCE},
+                                           order="id asc", limit=400)
+            if (r.get("json") or {}).get("event") == rows.INITIATE]
+
+
+def sleep_through(task, now, *, ticks: int, step: float = 13.2) -> None:
+    """`ticks` occasions with the robot asleep. 13.2 s is the measured interval
+    between `social.scene` rows on the live box (results 202 §3b), so sixty of
+    them is about thirteen minutes of night rather than an abstract sixty."""
+    for _ in range(ticks):
+        task.tick()
+        now[0] += step
+
+
+def test_SIXTY_SLEEPING_OCCASIONS_LEAVE_ONE_ROW_AND_THE_WAKE_CARRIES_THE_COUNT(store):
+    """**THE WHOLE OF 206 IN ONE SEQUENCE.** Before this, a sleeping night wrote
+    NOTHING: `_initiate` returned at its early door above the row's own
+    `_append`, so `notified` and `ticks` climbed in lockstep and the ledger held
+    0 `social.initiate` rows against 1,927 all-time (results 202 §3b). The
+    record was absent with a mechanism, which is the `filtered_absent` shape the
+    row's own comment cites as the thing to prevent.
+
+    Sixty sleeping occasions leave exactly ONE row, and the first awake occasion
+    says how many there were.
+    """
+    now = [1000.0]
+    _m, _g, task = build(store, now=now, answerer=_Answerer(), rest=1.0)
+    scene_row(store)
+    an_agenda_intention(store)
+
+    sleep_through(task, now, ticks=60)
+
+    declined = declined_rows(store)
+    assert len(declined) == 1, [r["ts"] for r in declined]
+    assert declined[0]["why"] == rows.DECLINE_ASLEEP
+    assert declined[0]["kind"] == rows.INITIATE_KIND_DECLINED
+    #: NOTHING RAN, and the row says so by construction rather than by accident.
+    assert declined[0]["drained"] == {} and declined[0]["decided"] == 0
+    assert declined[0]["refused"] == {}
+    #: The first row of an episode reports no run before it.
+    assert declined[0]["declined_since_last"] is None
+    #: The live counters agree with the rows.
+    assert task.declined == {rows.DECLINE_ASLEEP: 60, rows.DECLINE_SPEAKING: 0}
+    assert task.declined_episodes == 1
+
+    #: **AWAKE, ON THE SAME TASK, BY THE ROBOT'S OWN SCALAR.** A first draft
+    #: built a second task and copied four pieces of the guard's state into it,
+    #: which is a fixture reaching its state by a shortcut -- it would have
+    #: tested the copy. Waking IS the rest scalar sinking, so that is what
+    #: moves, and the run has to survive it in the object that holds it.
+    task._moment._rest = _Rest(0.0)
+    assert not task._moment.asleep(), "the wake did not take; the arm below is vacuous"
+    an_opening(store, wall=BASE_WALL + now[0] - 1000.0)
+    task.tick()
+    awake, awake_now = task, now
+
+    ordinary = [r for r in initiate_rows(store)
+                if r["kind"] == rows.INITIATE_KIND_OCCASION]
+    assert ordinary, "the awake occasion wrote no row"
+    since = ordinary[-1]["declined_since_last"]
+    assert since is not None, ordinary[-1]
+    assert since[rows.DECLINE_ASLEEP] == 60, since
+    #: THE ZERO IS SPELLED OUT: a reason that did not fire is 0, never absent,
+    #: so a reader never has to tell "no speaking declines" from "this build
+    #: does not know about speaking".
+    assert since[rows.DECLINE_SPEAKING] == 0, since
+    assert isinstance(since["first"], str) and isinstance(since["last"], str)
+    assert since["first"] < since["last"], since
+    #: AND IT IS TAKEN, not merely read: the next row does not re-report it.
+    an_opening(store, wall=BASE_WALL + awake_now[0] - 1000.0 + 20.0)
+    awake_now[0] += 20.0
+    awake.tick()
+    again = [r for r in initiate_rows(store)
+             if r["kind"] == rows.INITIATE_KIND_OCCASION]
+    assert again[-1]["declined_since_last"] is None, again[-1]
+
+
+def test_A_SPEAKING_EPISODE_IS_THE_SAME_SHAPE_UNDER_ITS_OWN_REASON(store):
+    """The other reason, driven the same way. `speaking` wins over `asleep` by
+    the early return's own short-circuit, which this keeps."""
+    now = [1000.0]
+    _m, _g, task = build(store, now=now, answerer=_Answerer())
+    an_agenda_intention(store)
+    scene_row(store, speaking=True)
+    for _ in range(12):
+        task.tick()
+        now[0] += 13.2
+    declined = declined_rows(store)
+    assert len(declined) == 1, declined
+    assert declined[0]["why"] == rows.DECLINE_SPEAKING
+    assert task.declined == {rows.DECLINE_ASLEEP: 0, rows.DECLINE_SPEAKING: 12}
+    assert task.declined_episodes == 1
+
+
+def test_A_CHANGE_OF_REASON_IS_A_NEW_EPISODE_AND_CLOSES_THE_OLD_RUN(store):
+    """Two episodes, and the second row reports the first's run.
+
+    The brief's own clause: a decline "for the other reason" ends the previous
+    run exactly as a non-declined occasion does, so a night that turns into a
+    conversation is two rows and two counts rather than one blurred one.
+    """
+    now = [1000.0]
+    _m, _g, task = build(store, now=now, answerer=_Answerer(), rest=1.0)
+    an_agenda_intention(store)
+    scene_row(store)
+    sleep_through(task, now, ticks=5)
+
+    #: Awake, but talking: the other reason, with no row in between.
+    task._moment._rest = _Rest(0.0)
+    scene_row(store, speaking=True, wall=BASE_WALL + now[0] - 1000.0)
+    for _ in range(3):
+        task.tick()
+        now[0] += 13.2
+
+    declined = declined_rows(store)
+    assert len(declined) == 2, [(r["why"], r["ts"]) for r in declined]
+    assert declined[0]["why"] == rows.DECLINE_ASLEEP
+    assert declined[0]["declined_since_last"] is None
+    assert declined[1]["why"] == rows.DECLINE_SPEAKING
+    #: THE SECOND ROW CARRIES THE FIRST EPISODE'S RUN.
+    since = declined[1]["declined_since_last"]
+    assert since[rows.DECLINE_ASLEEP] == 5, since
+    assert since[rows.DECLINE_SPEAKING] == 0, since
+    assert task.declined_episodes == 2
+    assert task.declined == {rows.DECLINE_ASLEEP: 5, rows.DECLINE_SPEAKING: 3}
+
+
+def test_AN_AWAKE_SILENT_RUN_WRITES_NO_DECLINED_ROW_AND_NO_RUN_KEY(store):
+    """**THE CONTROL**, and the one that says the arms above measure a decline
+    rather than the writer firing on everything. An awake, silent robot writes
+    its ordinary occasion rows with `kind='occasion'`, `why=None` and
+    `declined_since_last=None` — the key present and empty, not absent."""
+    now = [1000.0]
+    _m, _g, task = build(store, now=now, answerer=_Answerer())
+    an_agenda_intention(store)
+    scene_row(store)
+    an_opening(store)
+    task.tick()
+
+    assert declined_rows(store) == []
+    ordinary = initiate_rows(store)
+    assert ordinary, "no occasion row at all"
+    for row in ordinary:
+        assert row["kind"] == rows.INITIATE_KIND_OCCASION, row
+        assert row["why"] is None, row
+        assert row["declined_since_last"] is None, row
+        assert set(row) == set(rows.INITIATE_KEYS), set(row) ^ set(rows.INITIATE_KEYS)
+    assert task.declined == {rows.DECLINE_ASLEEP: 0, rows.DECLINE_SPEAKING: 0}
+    assert task.declined_episodes == 0
+
+
+def test_DESCRIBE_PUBLISHES_THE_COUNTERS_AND_THEY_AGREE_WITH_THE_ROWS(store):
+    """Step 3: `/health` reads the same numbers a census of the rows gives.
+
+    Two independent routes to one quantity, which is the point: the counters
+    are the live reading and the rows are the record, and a counter that
+    disagrees with the rows it claims to summarise is the fault `migrated` was
+    split into four numbers over.
+    """
+    now = [1000.0]
+    _m, _g, task = build(store, now=now, answerer=_Answerer(), rest=1.0)
+    an_agenda_intention(store)
+    scene_row(store)
+    sleep_through(task, now, ticks=9)
+
+    described = task.describe()
+    assert described["declined"] == {rows.DECLINE_ASLEEP: 9,
+                                     rows.DECLINE_SPEAKING: 0}
+    assert described["declined_episodes"] == len(declined_rows(store)) == 1
+    #: AND THE FOURTH SILENCE IS DISTINGUISHABLE FROM THE OTHER THREE: `drained`
+    #: empty with `declined` climbing is asleep-or-talking, which read
+    #: identically to "no faculty offered anything" before this.
+    assert described["drained"] == {} and described["decided"] == 0
+
+
+def test_THE_PRE_206_SOURCE_WRITES_ZERO_ROWS_OVER_THE_SAME_SIXTY_OCCASIONS(
+        store, tmp_path, monkeypatch):
+    """**THE REVERSE-APPLY: the defect reproduced, not only a mutant killed.**
+
+    A fix's test must reproduce the fault on the pre-fix source. A mutant-
+    against-tests audit shows a regression would be caught; it never shows the
+    fault was real. Here the pre-206 source is the early return with no
+    `_note_decline` call above it, which is exactly the two lines 206 replaced.
+
+    The reverse-apply is done by RESTORING THE EARLY RETURN'S BEHAVIOUR on the
+    live class rather than by rewriting the module: the whole of 206's writer
+    side is the call this patches out, so removing it is the pre-206 source for
+    this path. The arm asserts afterwards that the method is back, by identity.
+    """
+    calls: list[str] = []
+
+    def pre_206_note_decline(self, why):
+        """What the pre-206 source did at the early return: nothing at all."""
+        calls.append(why)
+
+    real = moment_mod.MomentTask._note_decline
+    monkeypatch.setattr(moment_mod.MomentTask, "_note_decline",
+                        pre_206_note_decline)
+
+    now = [1000.0]
+    _m, _g, task = build(store, now=now, answerer=_Answerer(), rest=1.0)
+    scene_row(store)
+    an_agenda_intention(store)
+    sleep_through(task, now, ticks=60)
+
+    #: THE DEFECT: sixty occasions, the robot asleep, and the ledger is empty.
+    assert initiate_rows(store) == [], initiate_rows(store)
+    #: AND THE DENOMINATOR, so "zero rows" is not a sequence that never ran:
+    #: the early return WAS reached sixty times.
+    assert len(calls) == 60, len(calls)
+    assert set(calls) == {rows.DECLINE_ASLEEP}, set(calls)
+
+    monkeypatch.undo()
+    assert moment_mod.MomentTask._note_decline is real, (
+        "the harness left the class patched")
+
+
+def test_THE_SAME_SIXTY_OCCASIONS_WRITE_ONE_ROW_ON_THE_REAL_SOURCE(store):
+    """The other half of the reverse-apply, as its own arm so the pair reads as
+    a comparison: same sixty occasions, same fixture, the real source, one row.
+
+    Stated separately because a reverse-apply whose "after" lives inside the
+    same test as its "before" shares a store, and a shared store is how a
+    before-and-after that reads equal gets written (178's `git stash` that
+    measured one tree twice)."""
+    now = [1000.0]
+    _m, _g, task = build(store, now=now, answerer=_Answerer(), rest=1.0)
+    scene_row(store)
+    an_agenda_intention(store)
+    sleep_through(task, now, ticks=60)
+
+    assert len(declined_rows(store)) == 1
+    assert task.declined[rows.DECLINE_ASLEEP] == 60
+
+
+def test_DESCRIBE_CARRIES_THE_OPEN_RUN_THE_LEDGER_CANNOT_SEE(store):
+    """**THE GAP THIS DESIGN CREATES, closed on the live surface and named.**
+
+    A run is reported on the NEXT row of any kind, so a run still open when
+    somebody reads is in NO ROW AT ALL. On a robot that sleeps all night and is
+    still asleep at the morning read, that is the whole night: the ledger holds
+    one `declined` row with `declined_since_last: null` and the count exists
+    nowhere in the record.
+
+    Found by driving a synthetic night through this writer and running step 4's
+    query over it, not by reasoning: a 270-occasion speaking run read 0 in the
+    ledger and 270 in `describe()`. So the morning answer to "did sleep hold the
+    mull" is the query AND this key, and the results file says so.
+
+    `None` when no run is open, which is distinct from a run of zeros.
+    """
+    now = [1000.0]
+    _m, _g, task = build(store, now=now, answerer=_Answerer(), rest=1.0)
+    an_agenda_intention(store)
+    scene_row(store)
+    assert task.describe()["declined_open"] is None
+
+    sleep_through(task, now, ticks=40)
+
+    #: THE LEDGER'S HALF: one row, and it reports no run before it.
+    declined = declined_rows(store)
+    assert len(declined) == 1
+    assert declined[0]["declined_since_last"] is None
+    #: so a reader who had only the ledger would see an episode and no count.
+    assert sum(r.get("declined_since_last") is not None
+               for r in initiate_rows(store)) == 0
+
+    #: THE LIVE HALF: the open run, with both stamps.
+    openrun = task.describe()["declined_open"]
+    assert openrun[rows.DECLINE_ASLEEP] == 40, openrun
+    assert openrun[rows.DECLINE_SPEAKING] == 0, openrun
+    assert openrun["first"] < openrun["last"], openrun
+    #: AND THE TWO AGREE with the running counter, which is the third reading.
+    assert task.declined[rows.DECLINE_ASLEEP] == openrun[rows.DECLINE_ASLEEP]

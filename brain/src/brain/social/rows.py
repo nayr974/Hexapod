@@ -240,11 +240,40 @@ OPENNESS_STATES: tuple[str, ...] = (
 #: lesson (`sev.py:2661-2667` writes a row for its decline and `:2673-2684` does not, so
 #: 36 minutes of SEV decisions left no trace) applied to the whole initiate path.
 INITIATE = "social.initiate"
+#: TASK 206: THE OCCASION ROW'S THIRD STATE. The comment above names two
+#: readings, "the gate refused" and "the gate was never asked"; there is a
+#: third the row could not express -- the occasion arose and `_initiate`
+#: declined at its early return, before the drain, so no row was written at
+#: all. On a sleeping robot that is the whole night: 0 rows against 1,927
+#: all-time, with `notified` and `ticks` climbing in lockstep (results 202
+#: section 3b). The record was ABSENT with a mechanism, which is the
+#: `filtered_absent` shape this very comment cites as the thing to prevent.
+#:
+#: **THE REASONS ARE DATA, NEVER A BRANCH** (the `ADDRESSED_SUPPRESSING`
+#: rule): a reader counts by iterating this tuple, so a third door added to
+#: `_initiate` without a reason here cannot quietly report as one of these two.
+INITIATE_KIND_OCCASION = "occasion"
+INITIATE_KIND_DECLINED = "declined"
+DECLINE_ASLEEP = "asleep"
+DECLINE_SPEAKING = "speaking"
+DECLINE_REASONS = (DECLINE_ASLEEP, DECLINE_SPEAKING)
+
 INITIATE_KEYS = frozenset({"event", "ts", "occasion", "opening", "who",
                            "skipped_answered", "drained", "drained_total", "decided",
                            #: TASK 171: see `SUBMIT_ROW_KEYS`. The two rows the
                            #: initiate path writes both carry it now.
-                           "refused", "held", "rest_factor"})
+                           "refused", "held", "rest_factor",
+                           #: TASK 206, and TOTAL ON EVERY ROW rather than added
+                           #: when they apply. A key present only sometimes
+                           #: collapses two causes into one blank -- the
+                           #: `gaze_policy.py:307-322` fault, where `who` vanished
+                           #: under an unkeyed policy and a 6-key list was twice
+                           #: reported as "the surface carries no who". `why` is
+                           #: None on an ordinary occasion and
+                           #: `declined_since_last` is None when nothing was
+                           #: declined since the last row, which a reader can tell
+                           #: from a run of zero because the key is always there.
+                           "kind", "why", "declined_since_last"})
 
 PRESSURE_CEILING = "social.pressure_ceiling"
 PRESSURE_CEILING_KEYS = frozenset({"event", "ts", "size", "oldest_age_s", "dropped",
@@ -778,8 +807,13 @@ __all__ = [
     "MOMENT_FOCUS_KEYS",
     "MOMENT_KEYS",
     "MOMENT_OPTIONAL_KEYS",
+    "DECLINE_ASLEEP",
+    "DECLINE_REASONS",
+    "DECLINE_SPEAKING",
     "INITIATE",
     "INITIATE_KEYS",
+    "INITIATE_KIND_DECLINED",
+    "INITIATE_KIND_OCCASION",
     "PRESSURE_CEILING",
     "PRESSURE_CEILING_KEYS",
     "MOMENT_STATE",
