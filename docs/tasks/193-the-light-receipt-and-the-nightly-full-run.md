@@ -55,6 +55,13 @@ Tier A for the replay arm. From this brief:
    the failing names; GREEN is recorded and not announced. The timer is driven
    once by hand before it is trusted, its first log line read, and
    `ExecMainStartTimestamp`'s emptiness on a transient unit remembered (153 A).
+   The nightly's worktree is asserted to hold NO `.venv` before the gates run,
+   and no test fixture may build from `$REPO/.venv`: gates190b went red on ten
+   failures in 192's two new test files because both built their fixture from
+   that path, which exists in a main checkout and never in a worktree (gx10-1,
+   2026-10-16 00:30Z; fixed by borrowing the running venv through `sys.prefix`,
+   not `Path(sys.executable).resolve()`, which follows uv's symlink out of the
+   venv to the base interpreter).
 4. **The push gate's union requirement follows the mode**: a code push whose
    span classifies LIGHT needs `make lint` and `make test` on the union; FULL
    as today. `union_check.py` is unchanged.
