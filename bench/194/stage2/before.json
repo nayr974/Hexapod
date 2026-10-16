@@ -1,0 +1,428 @@
+{
+ "label": "BEFORE-PULL",
+ "utc": "2026-10-16T02:35:03Z",
+ "epoch": 1792118103.120686,
+ "census_seconds": 1.385,
+ "page_size": 4096,
+ "file_count": 41,
+ "instrument": "/tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/194s2/pagecache_mincore.py",
+ "total": {
+  "size_bytes": 134685944237,
+  "total_pages": 32882324,
+  "resident_pages": 5614122,
+  "resident_bytes": 22995443712,
+  "file_errors": 0
+ },
+ "files": [
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00001-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 4248628952,
+   "mtime": 1790012553.9198523,
+   "total_pages": 1037263,
+   "resident_pages": 0,
+   "resident_bytes": 0,
+   "pct_resident": 0.0
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00002-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 1800011248,
+   "mtime": 1790012555.3468616,
+   "total_pages": 439456,
+   "resident_pages": 0,
+   "resident_bytes": 0,
+   "pct_resident": 0.0
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00003-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 1716167248,
+   "mtime": 1790012556.9878592,
+   "total_pages": 418987,
+   "resident_pages": 65,
+   "resident_bytes": 266240,
+   "pct_resident": 0.01551360782076771
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00004-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 4248633272,
+   "mtime": 1790012560.5888355,
+   "total_pages": 1037264,
+   "resident_pages": 47401,
+   "resident_bytes": 194154496,
+   "pct_resident": 4.569810578599084
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00005-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 1800011248,
+   "mtime": 1790012562.0888257,
+   "total_pages": 439456,
+   "resident_pages": 0,
+   "resident_bytes": 0,
+   "pct_resident": 0.0
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00006-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 4248633272,
+   "mtime": 1790012565.588803,
+   "total_pages": 1037264,
+   "resident_pages": 71537,
+   "resident_bytes": 293015552,
+   "pct_resident": 6.896701321939256
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00007-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 1800011248,
+   "mtime": 1790012567.1077933,
+   "total_pages": 439456,
+   "resident_pages": 0,
+   "resident_bytes": 0,
+   "pct_resident": 0.0
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00008-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 4248645368,
+   "mtime": 1790012570.6317708,
+   "total_pages": 1037267,
+   "resident_pages": 18893,
+   "resident_bytes": 77385728,
+   "pct_resident": 1.8214210998711036
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00009-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 1800011248,
+   "mtime": 1790012571.9927623,
+   "total_pages": 439456,
+   "resident_pages": 0,
+   "resident_bytes": 0,
+   "pct_resident": 0.0
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00010-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 4248647096,
+   "mtime": 1790012575.1957421,
+   "total_pages": 1037268,
+   "resident_pages": 19343,
+   "resident_bytes": 79228928,
+   "pct_resident": 1.8648025389773906
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00011-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 1800011248,
+   "mtime": 1790012576.539734,
+   "total_pages": 439456,
+   "resident_pages": 0,
+   "resident_bytes": 0,
+   "pct_resident": 0.0
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00012-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 4248647096,
+   "mtime": 1790012580.0287123,
+   "total_pages": 1037268,
+   "resident_pages": 19320,
+   "resident_bytes": 79134720,
+   "pct_resident": 1.862585175673018
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00013-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 1800011248,
+   "mtime": 1790012581.4717035,
+   "total_pages": 439456,
+   "resident_pages": 0,
+   "resident_bytes": 0,
+   "pct_resident": 0.0
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00014-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 4248647096,
+   "mtime": 1790012584.7296839,
+   "total_pages": 1037268,
+   "resident_pages": 18947,
+   "resident_bytes": 77606912,
+   "pct_resident": 1.8266253273021051
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00015-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 1800011248,
+   "mtime": 1790012586.1636753,
+   "total_pages": 439456,
+   "resident_pages": 0,
+   "resident_bytes": 0,
+   "pct_resident": 0.0
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00016-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 4248647096,
+   "mtime": 1790012590.250651,
+   "total_pages": 1037268,
+   "resident_pages": 19655,
+   "resident_bytes": 80506880,
+   "pct_resident": 1.8948815542367063
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00017-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 1800011248,
+   "mtime": 1790012591.774642,
+   "total_pages": 439456,
+   "resident_pages": 1,
+   "resident_bytes": 4096,
+   "pct_resident": 0.00022755406684628267
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00018-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 4248647096,
+   "mtime": 1790012596.083617,
+   "total_pages": 1037268,
+   "resident_pages": 18752,
+   "resident_bytes": 76808192,
+   "pct_resident": 1.8078259427650327
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00019-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 1800011248,
+   "mtime": 1790012597.7506073,
+   "total_pages": 439456,
+   "resident_pages": 1,
+   "resident_bytes": 4096,
+   "pct_resident": 0.00022755406684628267
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00020-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 4248647096,
+   "mtime": 1790012600.9753373,
+   "total_pages": 1037268,
+   "resident_pages": 19240,
+   "resident_bytes": 78807040,
+   "pct_resident": 1.8548726076578088
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00021-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 1800011248,
+   "mtime": 1790012602.2955813,
+   "total_pages": 439456,
+   "resident_pages": 1,
+   "resident_bytes": 4096,
+   "pct_resident": 0.00022755406684628267
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00022-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 4248647096,
+   "mtime": 1790012606.14356,
+   "total_pages": 1037268,
+   "resident_pages": 26404,
+   "resident_bytes": 108150784,
+   "pct_resident": 2.5455330734197914
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00023-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 1800011248,
+   "mtime": 1790012607.4555526,
+   "total_pages": 439456,
+   "resident_pages": 1,
+   "resident_bytes": 4096,
+   "pct_resident": 0.00022755406684628267
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00024-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 4248647096,
+   "mtime": 1790012611.4485307,
+   "total_pages": 1037268,
+   "resident_pages": 689035,
+   "resident_bytes": 2822287360,
+   "pct_resident": 66.42786627949575
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00025-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 1800011248,
+   "mtime": 1790012613.5745192,
+   "total_pages": 439456,
+   "resident_pages": 1,
+   "resident_bytes": 4096,
+   "pct_resident": 0.00022755406684628267
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00026-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 4248647096,
+   "mtime": 1790012617.357499,
+   "total_pages": 1037268,
+   "resident_pages": 695833,
+   "resident_bytes": 2850131968,
+   "pct_resident": 67.08324174658816
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00027-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 1800011248,
+   "mtime": 1790012618.7084916,
+   "total_pages": 439456,
+   "resident_pages": 1,
+   "resident_bytes": 4096,
+   "pct_resident": 0.00022755406684628267
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00028-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 4248647096,
+   "mtime": 1790012622.1794734,
+   "total_pages": 1037268,
+   "resident_pages": 701092,
+   "resident_bytes": 2871672832,
+   "pct_resident": 67.59024668648797
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00029-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 1800011248,
+   "mtime": 1790012624.339462,
+   "total_pages": 439456,
+   "resident_pages": 1,
+   "resident_bytes": 4096,
+   "pct_resident": 0.00022755406684628267
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00030-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 4248647096,
+   "mtime": 1790012630.6694295,
+   "total_pages": 1037268,
+   "resident_pages": 826924,
+   "resident_bytes": 3387080704,
+   "pct_resident": 79.7213449176105
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00031-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 1800011248,
+   "mtime": 1790012633.2054167,
+   "total_pages": 439456,
+   "resident_pages": 992,
+   "resident_bytes": 4063232,
+   "pct_resident": 0.22573363431151242
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00032-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 4248647096,
+   "mtime": 1790012639.2923865,
+   "total_pages": 1037268,
+   "resident_pages": 758969,
+   "resident_bytes": 3108737024,
+   "pct_resident": 73.17000042419124
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00033-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 1800011248,
+   "mtime": 1790012641.7403746,
+   "total_pages": 439456,
+   "resident_pages": 22,
+   "resident_bytes": 90112,
+   "pct_resident": 0.005006189470618219
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00034-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 4548275968,
+   "mtime": 1790012647.907345,
+   "total_pages": 1110419,
+   "resident_pages": 723626,
+   "resident_bytes": 2963972096,
+   "pct_resident": 65.16693248224318
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00035-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 2786893032,
+   "mtime": 1790012651.6993272,
+   "total_pages": 680394,
+   "resident_pages": 667741,
+   "resident_bytes": 2735067136,
+   "pct_resident": 98.14034221348219
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model-00036-of-00036.safetensors",
+   "page_size": 4096,
+   "size_bytes": 9669968,
+   "mtime": 1790012651.7263272,
+   "total_pages": 2361,
+   "resident_pages": 1832,
+   "resident_bytes": 7503872,
+   "pct_resident": 77.59423972892841
+  },
+  {
+   "path": "/home/ryan/.cache/vllm/ple_cache/local-inference-lab--Qwen3.8-Flash-Next-NVFP4/language_model.model.layers.1.ple.ple_embedding.ngram_embedding.packed_u8",
+   "page_size": 4096,
+   "size_bytes": 28800138240,
+   "mtime": 1790012769.8532264,
+   "total_pages": 7031284,
+   "resident_pages": 265337,
+   "resident_bytes": 1086820352,
+   "pct_resident": 3.7736635300181303
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/model.safetensors.index.json",
+   "page_size": 4096,
+   "size_bytes": 33295470,
+   "mtime": 1790012651.774327,
+   "total_pages": 8129,
+   "resident_pages": 0,
+   "resident_bytes": 0,
+   "pct_resident": 0.0
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/tokenizer.json",
+   "page_size": 4096,
+   "size_bytes": 12809320,
+   "mtime": 1790012651.8333266,
+   "total_pages": 3128,
+   "resident_pages": 3128,
+   "resident_bytes": 12809320,
+   "pct_resident": 100.0
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/config.json",
+   "page_size": 4096,
+   "size_bytes": 109919,
+   "mtime": 1790012550.6684349,
+   "total_pages": 27,
+   "resident_pages": 27,
+   "resident_bytes": 109919,
+   "pct_resident": 100.0
+  },
+  {
+   "path": "/home/ryan/.cache/huggingface/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd/hf_quant_config.json",
+   "page_size": 4096,
+   "size_bytes": 99088,
+   "mtime": 1790012550.7086074,
+   "total_pages": 25,
+   "resident_pages": 0,
+   "resident_bytes": 0,
+   "pct_resident": 0.0
+  }
+ ]
+}

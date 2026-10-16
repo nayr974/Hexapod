@@ -1,0 +1,127 @@
+docker.io/eugr/spark-vllm-b12x@sha256:03a956544e9f9b4b7ba91690469fbe7848bdbef29a7d2e0f5788368467bb3595: Pulling from eugr/spark-vllm-b12x
+b8a35db46e38: Pulling fs layer
+7be1e3dd81ad: Pulling fs layer
+653ca2e1b0e9: Pulling fs layer
+66c8341e87a6: Pulling fs layer
+66c8341e87a6: Waiting
+526d5438c009: Pulling fs layer
+a2e7e61257af: Pulling fs layer
+1fb3a2ad2292: Pulling fs layer
+526d5438c009: Waiting
+ae673f68565b: Pulling fs layer
+879ba6afff8c: Pulling fs layer
+1fb3a2ad2292: Waiting
+ae673f68565b: Waiting
+a2e7e61257af: Waiting
+879ba6afff8c: Waiting
+c9a23150e219: Pulling fs layer
+704ea4a1a75a: Pulling fs layer
+c9a23150e219: Waiting
+77ca2480e1df: Pulling fs layer
+91af25cd886a: Pulling fs layer
+704ea4a1a75a: Waiting
+a63713794088: Pulling fs layer
+5b7cd378d3c2: Pulling fs layer
+91af25cd886a: Waiting
+a63713794088: Waiting
+ecd0389fcb97: Pulling fs layer
+0f9f458103e9: Pulling fs layer
+41b6f149aeee: Pulling fs layer
+231b5a4010dd: Pulling fs layer
+4f4fb700ef54: Pulling fs layer
+5a0330576e6d: Pulling fs layer
+918fd5756c33: Pulling fs layer
+98479fadedc4: Pulling fs layer
+2b92aa60317d: Pulling fs layer
+f24d23026d6f: Pulling fs layer
+cb32d4dd17f7: Pulling fs layer
+5a0330576e6d: Waiting
+77ca2480e1df: Waiting
+2b92aa60317d: Waiting
+4f4fb700ef54: Waiting
+f24d23026d6f: Waiting
+cb32d4dd17f7: Waiting
+41b6f149aeee: Waiting
+231b5a4010dd: Waiting
+918fd5756c33: Waiting
+98479fadedc4: Waiting
+ecd0389fcb97: Waiting
+0f9f458103e9: Waiting
+5b7cd378d3c2: Waiting
+7be1e3dd81ad: Verifying Checksum
+7be1e3dd81ad: Download complete
+66c8341e87a6: Verifying Checksum
+66c8341e87a6: Download complete
+526d5438c009: Download complete
+653ca2e1b0e9: Verifying Checksum
+653ca2e1b0e9: Download complete
+1fb3a2ad2292: Verifying Checksum
+1fb3a2ad2292: Download complete
+ae673f68565b: Download complete
+b8a35db46e38: Download complete
+879ba6afff8c: Verifying Checksum
+879ba6afff8c: Download complete
+704ea4a1a75a: Verifying Checksum
+704ea4a1a75a: Download complete
+b8a35db46e38: Pull complete
+7be1e3dd81ad: Pull complete
+653ca2e1b0e9: Pull complete
+66c8341e87a6: Pull complete
+526d5438c009: Pull complete
+a2e7e61257af: Download complete
+91af25cd886a: Verifying Checksum
+91af25cd886a: Download complete
+a63713794088: Verifying Checksum
+a63713794088: Download complete
+77ca2480e1df: Verifying Checksum
+77ca2480e1df: Download complete
+a2e7e61257af: Pull complete
+1fb3a2ad2292: Pull complete
+ae673f68565b: Pull complete
+879ba6afff8c: Pull complete
+c9a23150e219: Verifying Checksum
+c9a23150e219: Download complete
+0f9f458103e9: Verifying Checksum
+0f9f458103e9: Download complete
+41b6f149aeee: Verifying Checksum
+41b6f149aeee: Download complete
+231b5a4010dd: Verifying Checksum
+231b5a4010dd: Download complete
+4f4fb700ef54: Verifying Checksum
+4f4fb700ef54: Download complete
+c9a23150e219: Pull complete
+704ea4a1a75a: Pull complete
+5a0330576e6d: Verifying Checksum
+5a0330576e6d: Download complete
+918fd5756c33: Verifying Checksum
+918fd5756c33: Download complete
+98479fadedc4: Verifying Checksum
+98479fadedc4: Download complete
+2b92aa60317d: Verifying Checksum
+2b92aa60317d: Download complete
+f24d23026d6f: Verifying Checksum
+f24d23026d6f: Download complete
+cb32d4dd17f7: Verifying Checksum
+cb32d4dd17f7: Download complete
+77ca2480e1df: Pull complete
+91af25cd886a: Pull complete
+a63713794088: Pull complete
+ecd0389fcb97: Verifying Checksum
+ecd0389fcb97: Download complete
+5b7cd378d3c2: Verifying Checksum
+5b7cd378d3c2: Download complete
+5b7cd378d3c2: Pull complete
+ecd0389fcb97: Pull complete
+0f9f458103e9: Pull complete
+41b6f149aeee: Pull complete
+231b5a4010dd: Pull complete
+4f4fb700ef54: Pull complete
+5a0330576e6d: Pull complete
+918fd5756c33: Pull complete
+98479fadedc4: Pull complete
+2b92aa60317d: Pull complete
+f24d23026d6f: Pull complete
+cb32d4dd17f7: Pull complete
+Digest: sha256:03a956544e9f9b4b7ba91690469fbe7848bdbef29a7d2e0f5788368467bb3595
+Status: Downloaded newer image for eugr/spark-vllm-b12x@sha256:03a956544e9f9b4b7ba91690469fbe7848bdbef29a7d2e0f5788368467bb3595
+docker.io/eugr/spark-vllm-b12x@sha256:03a956544e9f9b4b7ba91690469fbe7848bdbef29a7d2e0f5788368467bb3595

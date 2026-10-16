@@ -1,0 +1,7 @@
+# pullwatch start_utc=2026-10-16T02:37:51Z max_s=4 dev=nvme0n1 marker=/tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/194s2/no_such_marker sentinels=3 page_size=4096
+seq	epoch	utc	MemAvailable_kB	MemFree_kB	Cached_kB	Buffers_kB	Dirty_kB	Writeback_kB	Mapped_kB	psi_mem_some_avg10	psi_mem_full_avg10	psi_mem_some_total	psi_io_some_avg10	psi_io_some_total	sect_writ	sect_read	disk_write_MBps	disk_read_MBps	pull_log_bytes	res_pg__model-00030-of-00036.safetensors	res_pg__model-00035-of-00036.safetensors	res_pg__language_model.model.layers.1.ple.ple_embedd	probe_ms
+1	1792118271.423	2026-10-16T02:37:51Z	27845412	1984572	26520416	143900	1080	0	2153340	0.00	0.00	58243625	0.00	510904731	2782645034	4291965424	-	-	ABSENT:pull_log:2	826924	667741	265376	365
+2	1792118272.423	2026-10-16T02:37:52Z	27834008	1973116	26520424	143900	1240	0	2153404	0.00	0.00	58243625	0.00	510904731	2782645210	4291965424	0.1	0.0	ABSENT:pull_log:2	826924	667741	265376	363
+3	1792118273.423	2026-10-16T02:37:53Z	27834264	1973368	26520428	143900	1268	0	2153240	0.00	0.00	58243625	0.00	510904731	2782645562	4291965424	0.2	0.0	ABSENT:pull_log:2	826924	667741	265376	361
+4	1792118274.423	2026-10-16T02:37:54Z	27825868	1964972	26520424	143908	1464	0	2153404	0.00	0.00	58243625	0.00	510904747	2782646210	4291965424	0.3	0.0	ABSENT:pull_log:2	826924	667741	265376	364
+# COVERAGE samples=4 span_s=3.001 nominal_samples_at_1Hz=4 shortfall=0 max_intersample_gap_s=1.000 first_utc=2026-10-16T02:37:51Z last_utc=2026-10-16T02:37:54Z stop=ceiling_reached
