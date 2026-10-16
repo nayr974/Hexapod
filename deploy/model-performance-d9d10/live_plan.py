@@ -38,6 +38,63 @@ PKG = '/usr/local/lib/python3.12/dist-packages/vllm/'
 # GMU_REVIEWED; only a replay of a dated record names an older entry.
 #   ADDING AN ENTRY IS THE REVIEW RECORD: date it, and never edit or delete an
 # existing one, because a frozen argv somewhere is still replayed under it.
+# ---------------------------------------------------------------- THE SPECS
+#
+# **TASK 196: THE ENGINE SPECIFICATION IS DATA, SELECTED BY IMAGE DIGEST.**
+#
+# 194's swap is a new engine SPEC, not an argv change: `eugr/spark-vllm-b12x`
+# upstreams the model natively, so eight of the nine d9d10 patched-module bind
+# TARGETS do not exist in it and the ninth would bind a dev20073-era patch over
+# dev21830's own file; the entrypoint is nvidia's shim with `Cmd=null`. Every
+# assertion below used to be a literal inside `make_plan`, which meant the
+# CORRECT new engine was refused -- right for a tool with one spec, wrong for
+# the cutover.
+#
+# **NOTHING IN THE d9d10 SPEC IS EDITED TO ADMIT THE NEW ENGINE.** Its values
+# are the literals `make_plan` has always asserted, moved verbatim; the d9d10
+# fixture must produce a byte-identical plan.
+#
+# **AND A SPEC WITHOUT MEASURED VALUES IS `pending`, NOT A GUESS.** The b12x
+# values come from results 194 stage 3's FINAL inspect of a stand-in that has
+# SERVED. As of 2026-10-16 no stand-in has served: two attempts died
+# (`PLE format 'nvfp4' requires the b12x execution backend`, then
+# `state_dtype must be torch.float32`), and reading the vendor card's own serve
+# line then found five more divergences -- `--load-format b12x`,
+# `--mamba-cache-mode align`, `--tool-call-parser qwen3_xml`, dedicated
+# `--linear-backend`/`--moe-backend` flags, and `--enable-log-requests` being
+# DROPPED because with it on `docker logs` carries his conversations. The argv
+# count, the env names and the mounts have each already changed once since the
+# first reading (44 tokens and 5 mounts were themselves a correction of 43 and
+# 2), so writing any of them here now would be a constant quoted from a reading
+# nobody has taken. The digest is the one settled fact, so it is the only thing
+# the b12x entry carries, and `make_plan` REFUSES a pending spec by name.
+class Spec:
+    """One engine's reviewed shape. `pending` means: no plan may be made."""
+
+    def __init__(self, name, *, pending=None, entrypoint=None, module_binds=None,
+                 mount_count=None, extra_destinations=(), env_allow=None,
+                 memory_bytes=None, restart_policy=None, gmu_baselines=None,
+                 expected_block=None, provenance=''):
+        self.name = name
+        self.pending = pending
+        self.entrypoint = entrypoint
+        self.module_binds = module_binds
+        self.mount_count = mount_count
+        self.extra_destinations = set(extra_destinations)
+        self.env_allow = env_allow or {}
+        self.memory_bytes = memory_bytes
+        self.restart_policy = restart_policy
+        self.gmu_baselines = gmu_baselines or {}
+        self.expected_block = expected_block
+        self.provenance = provenance
+
+    @property
+    def gmu_reviewed(self):
+        #: THE NEWEST DATED ENTRY, so each spec carries its own tripwire and the
+        #: d9d10 table is untouched by anything the new engine does.
+        return self.gmu_baselines[max(self.gmu_baselines)]
+
+
 GMU_BASELINES = {
     # The cutover: stop 20:54:57Z, `/v1/models` 200 at 21:05:11Z, old container
     # kept by rename (qwen38-flash-rollback-ee687353b1c1), never removed.
@@ -210,12 +267,90 @@ def proposed_args(args, gmu=GMU_REVIEWED):
     return args
 
 
+#: THE LIVE ENGINE'S DIGEST, read from gx10-1's own stage 2 inspect
+#: (`bench/194/stage2/live_inspect.json`: `/qwen38-flash`, entrypoint
+#: `['vllm','serve']`, 12 mounts) rather than typed from memory.
+D9D10_DIGEST = 'sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a'
+
+#: The successor's digest. A DIGEST AND NOT THE DATED ALIAS: `nightly-20261015`
+#: names the same image in the registry and does NOT exist locally -- a digest
+#: pull sets no tag, `RepoTags` is `[]` and `docker inspect eugr/spark-vllm-b12x`
+#: answers "no such object" (gx10-1, 2026-10-16). A spec keyed on the alias
+#: would match nothing on the box it is for.
+B12X_DIGEST = ('sha256:03a956544e9f9b4b7ba91690469fbe7848bdbef29a7d2e0f5788368467bb3595')
+
+#: **THE QUALIFICATION FIXTURE'S DIGEST.** `check_live.py` replays the frozen
+#: d9d10 qualification against a synthetic image id (`'sha256:' + 'a' * 64`,
+#: its `:193`). That harness is NOT to be edited -- it is the generator behind
+#: the `immutable-*` records -- so the fixture's id is declared HERE, mapped to
+#: the very same d9d10 Spec object it is a replay of. Discovered the way these
+#: things should be: the records test went red the moment the lookup started
+#: refusing unknown images, which is the lookup working.
+FIXTURE_DIGEST = 'sha256:' + 'a' * 64
+
+_D9D10 = Spec(
+        'd9d10',
+        entrypoint=['vllm', 'serve'],
+        module_binds=9,
+        mount_count=12,
+        extra_destinations=('/root/draft_vocab.txt', '/root/.cache/huggingface',
+                            '/root/.cache/vllm'),
+        env_allow=ENV_ALLOW,
+        memory_bytes=96 * 1024**3,
+        restart_policy={'Name': 'unless-stopped', 'MaximumRetryCount': 0},
+        gmu_baselines=GMU_BASELINES,
+        expected_block=1600,
+        provenance='the engine qualified 2026-09-22 and cut over 2026-10-02; '
+                   'these are the literals make_plan has always asserted',
+)
+
+SPECS = {
+    D9D10_DIGEST: _D9D10,
+    #: THE SAME OBJECT, not a copy: the fixture replays this shape, so a change
+    #: to the engine's reviewed spec must reach the replay or the harness would
+    #: certify a shape nothing runs.
+    FIXTURE_DIGEST: _D9D10,
+    B12X_DIGEST: Spec(
+        'b12x',
+        pending='results 194 stage 3 -- no stand-in has SERVED yet, so every '
+                'value but the digest would be invented. Two attempts died '
+                '(PLE backend, then state_dtype) and the card\'s serve line '
+                'holds five further divergences; the argv count and the mount '
+                'count have each already changed once since the first reading.',
+        provenance='pending results 194 stage 3\'s final inspect',
+    ),
+}
+
+
+def spec_for(image_digest):
+    """The reviewed spec for this image, or a refusal that NAMES the image.
+
+    Fail-closed on an unknown image: a tool that fell back to the one spec it
+    knows would assert the OLD engine's shape against a new one and refuse it
+    for the wrong reason -- which is what happens today and is why this table
+    exists.
+    """
+    spec = SPECS.get(image_digest)
+    need(spec is not None,
+         'no reviewed spec for image ' + str(image_digest)[:19] + '...; '
+         'add one from a stand-in that has served, never from a guess')
+    need(spec.pending is None,
+         'the ' + spec.name + ' spec is PENDING (' + str(spec.pending) + ')')
+    return spec
+
+
 def make_plan(source, image, expected_image, host, gmu=GMU_REVIEWED):
     need(source['Name'] == '/qwen38-flash' and source['State']['Running'],
          'capture requires the running named baseline')
     need(source['Image'] == image['Id'] == expected_image, 'image identity mismatch')
+    #: THE SPEC IS CHOSEN BY THE IMAGE, BEFORE ANYTHING IS ASSERTED ABOUT IT
+    #: (196). Every `need` below that carried a d9d10 literal now reads the
+    #: spec, so a new engine is refused for being PENDING rather than for
+    #: failing the OLD engine's shape -- two different answers that used to
+    #: arrive as the same message.
+    spec = spec_for(expected_image)
     config = source['Config']
-    need(config['Entrypoint'] == ['vllm', 'serve'], 'entrypoint drift')
+    need(config['Entrypoint'] == spec.entrypoint, 'entrypoint drift')
     need(source['Path'] == 'vllm' and source['Args'] == ['serve'] + config['Cmd'],
          'effective command differs from Config')
     live_env = env_map(config['Env'])
@@ -225,12 +360,12 @@ def make_plan(source, image, expected_image, host, gmu=GMU_REVIEWED):
     need(set(base_env) <= set(live_env), 'image environment entries were removed')
     overrides = []
     for key, value in live_env.items():
-        if key in ENV_ALLOW:
-            need(value == ENV_ALLOW[key], 'allowlisted environment drift: ' + key)
+        if key in spec.env_allow:
+            need(value == spec.env_allow[key], 'allowlisted environment drift: ' + key)
         if key not in base_env or base_env[key] != value:
-            need(key in ENV_ALLOW, 'unreviewed environment override; values withheld')
+            need(key in spec.env_allow, 'unreviewed environment override; values withheld')
             overrides.append(key + '=' + value)
-    for key, value in ENV_ALLOW.items():
+    for key, value in spec.env_allow.items():
         need(live_env.get(key) == value, 'required environment absent: ' + key)
     hc = source['HostConfig']
     need(hc['NetworkMode'] == 'host' and hc['IpcMode'] == 'host', 'network/IPC drift')
@@ -240,12 +375,13 @@ def make_plan(source, image, expected_image, host, gmu=GMU_REVIEWED):
         not hc.get("ContainerIDFile") and not hc.get("VolumesFrom"), "unreviewed host side effects"
     )
     need(not hc.get('LogConfig', {}).get('Config'), 'custom log options require separate review')
-    need(hc['RestartPolicy'] == {'Name': 'unless-stopped', 'MaximumRetryCount': 0},
+    need(hc['RestartPolicy'] == spec.restart_policy,
          'baseline restart policy must be qualified unless-stopped')
-    need(hc['Memory'] == hc['MemorySwap'] == 96 * 1024**3, 'memory budget drift')
+    need(hc['Memory'] == hc['MemorySwap'] == spec.memory_bytes, 'memory budget drift')
     mounts = source['Mounts']
     modules = [m for m in mounts if m['Destination'].startswith(PKG)]
-    need(len(modules) == 9, 'expected nine module mounts')
+    need(len(modules) == spec.module_binds,
+         'expected ' + str(spec.module_binds) + ' module mounts for ' + spec.name)
     stage = None
     for mount in modules:
         p = Path(mount['Source'])
@@ -256,13 +392,20 @@ def make_plan(source, image, expected_image, host, gmu=GMU_REVIEWED):
         current = Path(*p.parts[:p.parts.index('files')])
         need(stage is None or stage == current, 'modules use multiple stages')
         stage = current
-    allowed_destinations = {m['Destination'] for m in modules} | {
-        '/root/draft_vocab.txt', '/root/.cache/huggingface', '/root/.cache/vllm'}
-    need(len(mounts) == 12 and len({m['Destination'] for m in mounts}) == 12
+    allowed_destinations = {m['Destination'] for m in modules} | spec.extra_destinations
+    need(len(mounts) == spec.mount_count
+         and len({m['Destination'] for m in mounts}) == spec.mount_count
          and all(m['Destination'] in allowed_destinations and m['Type'] == 'bind' for m in mounts),
          'unreviewed mount destinations/types')
-    need(next(m for m in mounts if m['Destination'] == '/root/draft_vocab.txt')['RW'] is False,
-         'draft vocabulary must be read-only')
+    #: GUARDED BY THE SPEC'S OWN DESTINATIONS: the b12x image has no
+    #: `draft_vocab.txt` mount (its only consumer `VLLM_MTP_DRAFT_VOCAB` has 0
+    #: occurrences in that build's envs.py, against a control of 2 for a
+    #: sibling knob), and a `next()` over an empty match raises StopIteration
+    #: instead of refusing with a sentence.
+    if '/root/draft_vocab.txt' in spec.extra_destinations:
+        need(next(m for m in mounts
+                  if m['Destination'] == '/root/draft_vocab.txt')['RW'] is False,
+             'draft vocabulary must be read-only')
     # Keep all host settings and mounts, without reconstructing a subset of CLI flags.
     payload = copy.deepcopy(config)
     payload['Image'] = expected_image
@@ -279,7 +422,7 @@ def make_plan(source, image, expected_image, host, gmu=GMU_REVIEWED):
             'image_id': expected_image, 'image_config_sha256': digest(image['Config']),
             'stage': str(stage), 'memwatch': str(stage / 'files/memwatch.sh'),
             'candidate_name': 'qwen38-flash-d9d10-' + source['Id'][:12],
-            'payload': payload, 'expected_block': 1600,
+            'payload': payload, 'expected_block': spec.expected_block,
             'note': 'owner-local capture; no deployment/quality/performance claim'}
 
 

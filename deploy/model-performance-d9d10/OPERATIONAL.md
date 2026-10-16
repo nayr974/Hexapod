@@ -381,3 +381,45 @@ Reboot-persistent memwatch remains a separate documented follow-up, **not
 a prerequisite for this supervised planned boot**. The existing transient
 watchdog remains running after successful qualification until the engine
 stops or the host reboots, as before.
+
+## 2026-10-16: two engine specifications, selected by image digest (task 196)
+
+`live_plan.py` now holds its reviewed engine shape as **data**, in `SPECS`,
+keyed by the image digest, and `make_plan` reads the spec for the container it
+was handed. Before this every value was a literal inside `make_plan`, so the
+tool had exactly one engine and **refused a correct new one** — fail-closed,
+which is right for a tool with one spec and wrong for a cutover.
+
+**`d9d10` — the engine under the robot.** Digest
+`sha256:d464f3b466fa…`, read from gx10-1's own capture in
+`bench/194/stage2/live_inspect.json`. Its values are the literals `make_plan`
+has always asserted, moved verbatim: entrypoint `['vllm','serve']`, nine
+read-only patched-module binds from one stage, twelve mounts, 96 GiB memory,
+`unless-stopped`, block 1600, and its own `GMU_BASELINES` (0.700 reviewed,
+0.753 historical) **untouched**. The d9d10 plan is byte-identical before and
+after this change, verified against that captured container.
+
+**`b12x` — the successor, PENDING.** Digest
+`sha256:03a956544e9f…`. **It carries no other value, deliberately.** The
+spec's numbers must come from results 194 stage 3's final `docker inspect` of
+a stand-in that has SERVED, and as of 2026-10-16 none has: two attempts died
+(`PLE format 'nvfp4' requires the b12x execution backend`, then
+`state_dtype must be torch.float32`) and reading the vendor card's serve line
+then found five further divergences. The argv token count and the mount count
+have each already been corrected once (44 from 43; 5 from 2), so any value
+written now would be a constant quoted from a reading nobody has taken —
+which is how `0.753` outlived the engine it described, in two tools at once.
+`make_plan` REFUSES a plan from a pending spec and names it.
+
+**The key is the digest, never the dated alias.** `nightly-20261015` names the
+same image in the registry and does not exist locally: a digest pull sets no
+tag, `RepoTags` is `[]`, and `docker inspect eugr/spark-vllm-b12x` answers
+"no such object". `docker images <name>` printing an empty table is therefore
+not evidence the image is absent.
+
+**An image in no spec is refused by name**, never silently planned under the
+spec the tool happens to know — that would assert the old engine's shape
+against a new one and refuse it for the wrong reason, which is the behaviour
+this change exists to end.
+
+`check_live.py` is untouched; the `immutable-*` files remain the d9d10 record.
