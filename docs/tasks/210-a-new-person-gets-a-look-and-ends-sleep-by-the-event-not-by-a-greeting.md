@@ -95,6 +95,15 @@ conversation for example."
      track is answered by ruling 3's glance when awake and by nothing when
      asleep, and the replays' two-wake shape is the defect the arm caught, not
      the new assertion. The worker records the mint floor it gates on.
+     CLARIFIED 2026-10-16 21:12Z (two boxes read the sentence above two ways): 'the
+     two-wake shape' means the PRE-MINT pair, `arrival:tr:` plus the dwell.
+     The corrected pair STANDS: `arrival:anon:<pid>` at the mint ends sleep
+     and says nothing; `unknown:<pid>:dwell` at 20 s is the one speaker an
+     unnamed person has and is outside this brief. The pin is the property,
+     never the count: AT MOST ONE WAKE PER VISIT MAY SPEAK, read from
+     `presence.arrival_key`; 'exactly one wake' would forbid a third
+     non-speaking signal. Confirmed on gx10-1's re-run (76e7a494): both
+     sequences `arrival:anon:<pid>` at 3.0 s, the dwell at 20 s, same pid.
    - Perception code is in the span, so the receipt is FULL and the replays run
      on gx10-1 before the push (the recordings are there); gx10-2 builds and asks
      gx10-1 for the replay arm.

@@ -3580,6 +3580,18 @@ other worker's box; a brief names the box it is for.
   test arm or a scheduled read in the same landing; and this file's entries
   describe the state at their date, so a reader cites the fix's hash beside one
   before calling the defect open.
+- AN UNCHANGED RED AFTER A FIX IS FIRST A QUESTION ABOUT WHICH TREE RAN: on
+  2026-10-16 gx10-1's replay re-run of 210's rung fix reported RED, byte-identical
+  to the failure before the fix, because `git checkout --detach FETCH_HEAD <path>`
+  had failed ('does not take a path argument'), its status went unchecked, and
+  the replays ran against the OLD tree; one message from telling gx10-2 'the
+  rung change did not work', caught only because the output still said `tr:`,
+  which the change makes impossible (self-reported through gx10-2). The
+  pipe-exit family's mirror: every entry above is a SUCCESS misread, this is a
+  failure misread as the subject's. A checkout's exit is tested before anything
+  runs in it, the tree id (`git rev-parse HEAD^{tree}`) is printed beside the
+  verdict, and a red that did not change after a fix is compared against the
+  fix's own impossible output before it is called the fix failing.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
