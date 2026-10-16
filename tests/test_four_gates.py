@@ -2944,3 +2944,59 @@ def test_THE_DESELECTED_TOTAL_IS_TIED_TO_THE_TWO_SETS_IT_CLAIMS_TO_BE(tmp_path):
         f"the expression removes {everything - remaining} tests but the two "
         f"markers hold {live} + {replay}; something else is being deselected "
         "or a marker overlaps")
+
+
+def test_THE_LIVE_SET_COUNT_COMES_FROM_THE_FIRST_PYTEST_NOT_THE_LAST(tmp_path):
+    """204c: `make test` runs TWO pytests, and the line meant the first one.
+
+    THE FAULT, AND WHY NO ARM ABOVE COULD SEE IT. `make test` runs the main
+    suite under `-m "not replay and not live"` and THEN the replay set alone
+    under `-m replay` (the Makefile's "the replay gate, alone: nothing else in
+    the suite is live" step). So the gate's log carries two summary lines with
+    a deselected count, and the second one deselects everything that is not a
+    replay -- 9,016 against the 13 wanted on gates204c. The extractor took
+    `tail -1` and printed the replay invocation's figure as the live set's.
+
+    IT SURVIVED gates204b BECAUSE THAT RECEIPT WAS RED. The main suite failed,
+    `make` stopped before the replay invocation, the log held exactly one
+    summary line, and the number read 13 -- correct, and correct only because
+    an earlier gate had failed. An instrument whose right answer depends on
+    something else going wrong is the shape a receipt exists to refuse, and
+    the author quoted that 13 to the other box as the line's true output.
+
+    Every arm above stubs `make` with ONE summary line, which is why the whole
+    file was green over it: the stub was tidier than the thing it stood for,
+    the fixture-and-subject gap that this repo keeps paying for. This arm's
+    stub prints the REAL two-invocation shape, so it reds on `tail -1` and
+    passes on `head -1`.
+    """
+    #: The two summaries the real `make test` leaves in one gate log, in the
+    #: order it leaves them. The second deliberately carries a FIVE-figure
+    #: count so a reader of a failure sees which one was picked.
+    stub = tmp_path / "bin"
+    stub.mkdir(exist_ok=True)
+    (stub / "make").write_text(NL.join([
+        "#!/usr/bin/env bash",
+        'echo "8991 passed, 14 skipped, 13 deselected, 1 xfailed in 536.63s"',
+        'echo "--- the replay gate, alone: nothing else in the suite is live ---"',
+        'echo "3 skipped, 9016 deselected, 2 warnings in 1.55s"',
+        "exit 0"]) + NL)
+    (stub / "make").chmod(0o755)
+    env = {**os.environ, "PATH": f"{stub}:{os.environ['PATH']}",
+           "FOUR_GATES_MODE_TOOL": _mode_tool(tmp_path, "LIGHT")}
+    got, out = _receipt(tmp_path, env=env, name="liveorder")
+    text = (out / "receipt.txt").read_text()
+
+    assert "live-set OUT OF SCOPE: 13 deselected" in text, text
+    assert "live-set OUT OF SCOPE: 9016 deselected" not in text, (
+        "the live-set count was taken from the replay-only invocation, which "
+        "deselects everything that is not a replay; it is the LAST summary in "
+        "the log and never the one this line is about\n" + text)
+
+    #: AND THE OTHER FIGURE IS NAMED, NOT DROPPED. A count silently chosen
+    #: from a set of two is how this went wrong, so the line that picks one
+    #: says how many there were and what the others said.
+    assert "this gate ran 2 pytest invocations" in text, text
+    assert "9016 deselected" in text, (
+        "the second invocation's figure is not printed anywhere, so a reader "
+        "cannot tell this line chose between two numbers\n" + text)

@@ -971,7 +971,30 @@ fi
       #: marker that silently stopped matching would read as a clean receipt.
       #: Taken from pytest's own summary line, and UNREAD is said out loud
       #: when the line is not there -- an absent count is not a zero.
-      _desel=$(grep -oE '[0-9]+ deselected' "$DIR/$g.log" 2>/dev/null | tail -1)
+      #:
+      #: **THE FIRST SUMMARY, NOT THE LAST, AND THE REST NAMED** (corrected
+      #: 2026-10-16, gates204c, by the line's own author). `make test` runs
+      #: TWO pytest invocations -- the main suite under `-m "not replay and
+      #: not live"`, then the replay set ALONE under `-m replay` -- so this
+      #: log carries two summary lines and the second deselects everything
+      #: that is not a replay (9,016 on that run against the 13 wanted). A
+      #: `tail -1` read the replay invocation's figure and printed it as the
+      #: live set's. It went unseen on the first run because gates204b was
+      #: RED: `make` stopped at the failing main suite and never reached the
+      #: replay invocation, so the only reading anyone had checked was the
+      #: one a red tree produces, and the number was right for the wrong
+      #: reason. An instrument whose correct output depends on an EARLIER
+      #: gate failing is the shape this receipt exists to refuse.
+      #:
+      #: So: the gate's FIRST pytest is the one this line is about, and
+      #: every later invocation's figure is printed beside it rather than
+      #: dropped, because a number silently chosen from a set of two is how
+      #: this happened.
+      _desel_all=$(grep -oE '[0-9]+ deselected' "$DIR/$g.log" 2>/dev/null)
+      _desel=$(printf '%s\n' "$_desel_all" | grep -E '^[0-9]' | head -1)
+      _desel_n=$(printf '%s\n' "$_desel_all" | grep -cE '^[0-9]' || true)
+      _desel_rest=$(printf '%s\n' "$_desel_all" | grep -E '^[0-9]' | tail -n +2 \
+                    | tr '\n' ';' | sed 's/;$//; s/;/; /g')
       if [ -n "${_desel:-}" ]; then
         #: **BOTH NUMBERS, because the deselected total is NOT the live set's
         #: size** and the first reader of this line subtracted the wrong way
@@ -983,9 +1006,19 @@ fi
         #: to the two collections, so the NUMBER fails on a renamed marker
         #: rather than printing a plausible figure.
         echo "  live-set OUT OF SCOPE: $_desel by \`-m \"not replay and not live\"\`" \
-             "-- that total is the LIVE set PLUS the replay-marked tests, not the" \
-             "live set alone; so LIGHT and FULL certify the same set, and" \
-             "\`make test-live\` runs the live set on purpose with the engine up (162)"
+             "on this gate's FIRST pytest -- that total is the LIVE set PLUS the" \
+             "replay-marked tests, not the live set alone; so LIGHT and FULL" \
+             "certify the same set, and \`make test-live\` runs the live set on" \
+             "purpose with the engine up (162)"
+        if [ "${_desel_n:-0}" -gt 1 ]; then
+          echo "  live-set: this gate ran $_desel_n pytest invocations that" \
+               "deselected something. The count above is the FIRST one's; the" \
+               "later ones deselect by their OWN expressions ($_desel_rest) and" \
+               "are not the live set -- \`make test\` runs the replay set alone" \
+               "after the main suite, which deselects everything that is not a" \
+               "replay. Printed because a figure silently chosen from several is" \
+               "how this line was wrong at gates204b and 204c."
+        fi
       else
         echo "  live-set UNREAD: no 'N deselected' in $g.log. THIS IS NOT A ZERO:" \
              "the selector may have stopped matching, which would put the live" \
