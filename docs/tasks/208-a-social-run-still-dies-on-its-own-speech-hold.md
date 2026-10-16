@@ -1,118 +1,121 @@
-# Task 208: a social run still dies on its own speech hold after the 2026-10-13 fix (gx10-2 builds; gx10-1 takes step 1's read)
+# Task 208: a social run that calls a tool dies on its own speech hold (gx10-2 builds; gx10-1's step 1 read is done)
 
 Box: gx10-2 for the code (`brain/src/brain/turn/engine.py`,
 `brain/src/brain/gateway/gateway.py`, `brain/src/brain/scheduler/hold.py`,
-tests). gx10-1 for step 1 only (the store, read-only). Results:
+tests). gx10-1's step 1 (the store, read-only) is DONE and its figures are below;
+its section of results 208 is written by gx10-1. Results:
 `docs/results/208-a-social-run-still-dies-on-its-own-speech-hold.md`, one file,
-gx10-1's section first. Author: the planning session, 2026-10-16. **Serves
-`docs/architecture/personality.md` section 3** (a remark the one decider chose
-to make dies before a sample plays: Ryan's "went to speak but said nothing"). It
-moves the 3.6 row ("L4 words with caps; the proactive submitter") at the publish.
+gx10-1's section first. Author: the planning session, 2026-10-16; AMENDED the
+same day at gx10-2's stop (the first version's premise, "18 runs after the fix",
+was refuted by step 1: ONE is). **Serves `docs/architecture/personality.md`
+section 3** (a remark the one decider chose to make dies before a sample plays:
+Ryan's "went to speak but said nothing"). It moves the 3.6 row ("L4 words with
+caps; the proactive submitter") at the publish.
 
-## Why (gx10-1's two reads of `runs` and `ledger` at 15:5xZ and 16:1xZ, mode=ro)
+## What the store says (gx10-1's step 1, mode=ro, 2026-10-16 16:xxZ)
 
-`runs.error LIKE '%AmbientHeld%'`: 26 rows all-time, 26 of 26 on
-`gate='gates:not-voice'`, 2026-09-19T22:09:08.625Z to 2026-10-16T07:39:07.707Z,
-and that last row is the newest row in `runs`: the last turn the robot took ended
-this way. They split cleanly on `admission_priority`, and the split is SOCIAL
-against NOT-SOCIAL (gx10-1's second read, joining each `run_id` to the ledger's
-`brain.social.submit` rows):
+`runs.error LIKE '%AmbientHeld%'`: 26 runs all-time on `gates:not-voice`. Eight
+at `admission_priority` 40 (2026-09-19 to 10-06, 0 of 8 social) each name a
+DIFFERENT run as the holder: the hold working, and the control. Eighteen at 20
+carry a `brain.social.submit` row and name THEIR OWN run_id as the holder.
 
-- priority 40, 8 rows, 2026-09-19 to 2026-10-06, 0 of 8 carry a social row: each
-  names a DIFFERENT run as the holder (one names none). The hold doing its job,
-  and the control that refutes "the hold is simply broken".
-- priority 20, 18 rows, 2026-10-06T01:20:01.944Z to 2026-10-16T07:39:07.707Z,
-  18 of 18 carry a `brain.social.submit` row: every one names ITS OWN run_id as
-  the holder (`AmbientHeld: tier a: turn is ambient (priority 1) and the robot is
-  speaking (first token of <its own id>)`), its own PENDING row 3.64 to 15.51 s
-  earlier (median 4.94 s). The word "ambient" in the message is the gateway's
-  classification of the REQUEST (wire priority at or above `AMBIENT_PRIORITY`,
-  `submit.py:215`), not the run's kind; gx10-1's first report inherited it and
-  gx10-1 corrected itself within the hour.
+Dated by ANCESTRY, not by stamp (`merge-base --is-ancestor f79bf1c5
+<brain_started.commit>`, the row recording the git HEAD the process imported):
+the first restart carrying the 2026-10-13 fix is 2026-10-13T05:33:58.876Z, and
+of the 18, SEVENTEEN are pre-fix (`0 tool calls, 0 iterations,
+aborted:first_clause`), fully explained by the fix not yet existing, and ONE is
+post-fix: `rd9d19c72d90b`, 2026-10-16T07:39:07.707Z, the newest row in `runs`.
+No restart sits between PENDING and ERROR on any of the 18, so "the hold
+outlived a process" is excluded. The first version of this brief pooled two
+faults under one error string; the 2026-10-13 fix works for the shape it was
+written for.
 
-This is the 2026-10-13 defect (CLAUDE.md, "A HOLD THAT CANNOT NAME ITS OWNER
-KILLS ITS OWNER"), and that defect's fix LANDED: f79bf1c5, "the speech hold knows
-whose it is", live by results 165 (3 of 3 two-request social runs to FINAL after
-it, 0 `AmbientHeld` since as of 2026-10-13 20:35Z). `SpeechHold` carries
-`run_id` and `is_held_for` (`hold.py:172-275`), `_is_holder_continuation`
-(`gateway.py:181-215`) exempts the holder's own continuation. The CLAUDE.md entry
-describes the PRE-FIX state and gx10-1's correction quoted it as the fix still
-to make; it is not. gx10-1 counts 17 of the 18 through 2026-10-13 and 18
-all-time, so the OPEN defect is the row or rows AFTER the fix's restart, the
-newest at 07:39:07.707Z today, and 165's "zero since" stopped holding at some
-point gx10-1's step 1 dates. The 2026-10-13 entry's "16 of 16" is a different
-population (social runs that sent a second request) from the 18 (runs that
-ERRORed `AmbientHeld`); the two are not reconciled and are not reported as one
-count.
+The one post-fix run, end to end: request 1 finishes `tool_calls`; request 2 is
+a `_request_for` build tagged `consumer, run_id, session` with no `burst`, and
+its first token IS the STREAMING row, the token that takes the hold; request 3,
+the second post-tool follow-up, has no row anywhere and is the one refused.
+That is the mechanism the planning session and gx10-2 each read in the source
+(`_is_holder_continuation`, `gateway.py:181-215`, exempts only with the owner
+match AND the `burst` tag; `_burst_request`, `engine.py:3900-3928`, is the one
+writer of that tag; `_request_for`, `engine.py:3931-3956`, has one call site at
+`:2723` inside `_stream_continuous`, which is re-entered after a tool pass), now
+confirmed on the store. `gateway.py:160-167`'s comment, "`_request_for` (a run's
+FIRST request)", asserts a property the code does not have; the fix's
+closed-set-of-one argument is intact and the comment is stale about which
+requests `_request_for` builds.
 
-The candidate mechanism for the post-fix rows, read in the tree by the planning
-session this hour and to be PROVED on the real objects before anything is fixed:
-`_is_holder_continuation` exempts only when BOTH the owner matches AND the
-request's tags carry `BURST_TAG` (`"burst"`). That tag is written at ONE site,
-`_burst_request` (`engine.py:3900-3928`, the `first_clause_hold` continuation).
-The engine's other builder, `_request_for` (`engine.py:3931-3956`, called at
-`:2723`), writes `{"consumer": "turn", "run_id", "session"}` and no burst key,
-and every request after a TOOL CALL goes through it. A social run is
-`read_only=True` (`submit.py:216`), the shape under which the engine offers every
-tool and refuses the world-changing ones, so a remark whose model calls a tool
-sends its follow-up through `_request_for`, the second clause fails, and the run
-is held by its own first token. Results 165 named this very shape ("a non-burst
-ambient call from the holding run") as the state that would change its numbers.
-The fix's docstring defends the burst clause as "not merely some ambient call the
-holding run also made"; a holding run's own next request, burst or tool
-follow-up, IS its continuation, and holding it kills the run either way. If step
-1 shows the post-fix row carried no tool call, the mechanism is something else
-and step 2 finds it from the row before building.
+Base rate, which sets the fix's size: 2 of 161 priority-20 social runs on that
+gate made a tool call (1.2 percent), one held and one not. `tools_offered` moved
+3 to 10 on 2026-10-14T16:37:13.867Z, so the pre-fix controls are imperfect on
+exactly that axis; the verdict rests on the post-fix run's own rows. Eight
+post-fix NON-social runs sent 3 to 9 non-burst priority-1 `_request_for`
+requests after their own first token and none was held; what reconciles that
+with the mechanism is that the hold is taken through `_on_speech(active=True,
+run_id=...)` at `app.py:2910`, whose caller is the TTS observer, so a run whose
+text is never spoken takes no hold. That is read from source and not measured;
+it is the one assumption the verdict stands on, and results 208 names it as
+untested until one spoken non-social run is read.
 
-Hazard carried from gx10-2 (its read, unverified by the others):
-`SpeechHold.admission` is a holder that never calls `hold()`, so any widening of
-the exemption must still FAIL CLOSED on a missing owner (`is_held_for`'s rules
-stand) or it becomes a blanket exemption by accident.
+NOT 208's: `r2218fbfb29ab` (2026-10-16T15:57:38.624Z) was refused at admission
+with an error naming NO owner (99 chars against the 25 rows at 106 that name a
+holder), no gateway row, no STREAMING row, 0 tool calls, and it carries a
+`mind.inner_life` row, not a social submit. So "priority 20 is social" is 18 of
+19, and the third path is the inner life's. That is the admission holder
+(`SpeechHold.admission`, gx10-2's hazard: `held()` reads True with `since is
+None` and no owner under `voice_admission.busy`), which is the concrete reason
+the owner half FAILS CLOSED: an exemption that did not would turn exactly that
+row into a blanket pass. It goes to brief 198 step 1's class census by name
+(gx10-1), where whether an inner-life pass refused for a voice admission should
+be an ERROR or a deferral is the question; neither box has verified the
+mechanism and this brief does not claim it.
+
+## Ruling (the planning session's)
+
+- The fix: a request carrying the holder's own `run_id` is the holder's
+  continuation whatever builder made it. The owner half (`is_held_for`, fail
+  closed on a missing owner on either side) does not change. Whether `BURST_TAG`
+  keeps any role is decided from reading what else can carry the holding run's
+  id (the appraiser and gist tag no run_id today; check), with the reason in the
+  results. The stale comment at `gateway.py:160-167` is corrected in the same
+  commit.
+- No new ledger row for the hold decision. gx10-2 asked for one on the ground
+  that the gateway writes nothing for an `AmbientHeld` refusal and the fix would
+  be unfalsifiable in the field. The refusal IS recorded: it is the `runs` row in
+  ERROR with that string, which is how this was found and what the next census
+  reads; a run killed by its own hold cannot disappear from `runs`. The
+  exemption is counted by `note_self_exempt` on the hold, published through
+  `hold.health()` on `/health`, and the behavioural instrument is a tool-calling
+  social run reaching FINAL with three requests. Both already exist; a row per
+  hold decision is instrumentation for a question those two answer (Ryan: no
+  excessive instrumentation). If the receipt or the publish shows either of the
+  two cannot be read, that is a finding and the row comes back as a decision.
 
 ## Steps
 
-1. **gx10-1, read-only, minutes.** The 18 split at the brain restart that carried
-   f79bf1c5 (dated from `brain_started` rows, not the commit stamp): how many
-   AFTER, by run_id and stamp. For each post-fix run and for the three pre-fix
-   runs nearest the restart as control: `decode_pacing`'s `requests`; whether a
-   tool call is recorded for the run (the `tool_loop` row or the turn's tool
-   record, by name from the census); the gateway's error row for the held request
-   with its `consumer`, `priority` and whatever tag keys it carries (keys, not
-   values beyond run ids); and whether `brain_started` or a restart sits between
-   the run's PENDING and its ERROR (a hold that outlived a process is a different
-   fault). Kinds and counts; no text. Written into results 208 section 1 and
-   pushed docs-only; gx10-2 is told directly when it is on origin. Also the
-   reconciliation of 17/18 against the entry's 16 if one query gives it; if not,
-   say so and stop.
-2. **gx10-2.** Reproduce on the real objects (the 2026-10-13 fix's own method):
-   a `SpeechHold` taken with `run_id=R`, a `TurnRequest` built by `_request_for`
+1. DONE (gx10-1): the census above, written as results 208 section 1 with its
+   queries and pushed docs-only.
+2. gx10-2: reproduce on the real objects (the 2026-10-13 fix's own method): a
+   `SpeechHold` taken with `run_id=R`, a `TurnRequest` built by `_request_for`
    for run R, `_check_ambient_hold` raising `AmbientHeld`; the same request from
-   `_burst_request` passing. That pair is the candidate defect in one test. If
-   step 1 confirms a tool call on the post-fix row, the fix: a request carrying
-   the holder's own `run_id` is the holder's continuation whatever builder made
-   it, the owner half (`is_held_for`, fail closed) unchanged; whether `BURST_TAG`
-   keeps any role is decided from reading what else can carry the holding run's
-   id (the appraiser and gist tag no run_id today; check), with the reason in the
-   results. `note_self_exempt` keeps counting the population that used to die.
-   If step 1 refutes the tool call, step 2 reads the row's actual shape and fixes
-   THAT, recording the refuted candidate.
+   `_burst_request` passing. That pair is the defect in one test, red on the
+   pre-208 source. Then the fix as ruled.
 3. The arms: step 2's pair; a tool-calling social run driven end to end through
-   the engine with a real `SpeechHold` reaching FINAL (the consumer that
-   motivated the fix, not the helper); the reverse-apply showing the pre-208
-   source killing it; the 2026-10-13 tests still catching the dropped-owner
-   mutant. Receipt in the classifier's mode.
+   the engine with a real `SpeechHold`, three requests, reaching FINAL (the
+   consumer that motivated the fix, not the helper); the reverse-apply showing
+   the pre-208 source killing it at request 3 with a denominator (the patched
+   site records it was reached); the 2026-10-13 tests still catching the
+   dropped-owner mutant; the admission holder (no owner) still refusing a
+   foreign request after the widening. Receipt in the classifier's mode.
 4. At the publish (gx10-1's gated restart, with 206): the step line reads the
-   first social run with a second request after the restart to FINAL and
-   `/health`'s self-exempt counter moving. The 3.6 audit row gains the dated
-   note: the own-hold death recurred after f79bf1c5 (<n> rows, newest
-   2026-10-16T07:39:07Z), fixed at <hash>, first clean two-request remark at
-   <stamp>. Brief 198 step 1's class census takes this class by name from
-   results 208 rather than re-deriving it.
+   `/health` self-exempt counter before and after the first tool-calling social
+   run, and that run's state. The 3.6 audit row gains the dated note: one
+   post-fix own-hold death (rd9d19c72d90b, 2026-10-16T07:39:07Z, a tool-calling
+   remark; 1.2 percent of social runs call a tool), fixed at <hash>, first clean
+   three-request remark at <stamp>.
 
 ## Acceptance
 
-Results 208 with step 1's census and control, step 2's pair and the reverse-apply,
-the receipt, and the 3.6 note. Code to origin when green and gx10-1 told directly
-"208 on origin at <hash>". Report once at done. Order on gx10-2: 203's behavioural
-arm (if started), then 208, then 206, 207, 199. Order on gx10-1: step 1 before
-194 stage 4, the rest of its queue unchanged.
+Results 208 with gx10-1's section 1, step 2's pair and the reverse-apply, the
+arms, the receipt, the untested assumption named, and the 3.6 note. Code to
+origin when green and gx10-1 told directly "208 on origin at <hash>". Report
+once at done. Order on gx10-2: 206's receipt and push, then 208, 209, 207, 199.
