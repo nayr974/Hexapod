@@ -1,0 +1,59 @@
+# THE NIGHTLY FULL RUN (task 193 step 3, RYAN-DECISIONS 76). gx10-2 only.
+#
+# INSTALL ON THIS BOX: `systemctl --user link <abs path to this file>` then
+# `systemctl --user enable --now hexapod-nightly-receipt.timer`.
+#
+# **DO NOT RUN `make units-install` HERE.** It globs `deploy/*.service` only, and
+# `cp` follows the symlinks and overwrites these overlays in the checkout with
+# gx10-1's versions. That happened on 2026-09-23T08:31Z and is recorded in
+# `tts-qwen3-vc.service`'s header; the same warning is in `hexapod-1hz.service`.
+#
+# AND THE WAY BACK FOR A LINKED UNIT IS `link` FIRST: `systemctl --user disable`
+# REMOVES a linked unit, so "disable then enable" fails with "Unit not found" at
+# the moment it is needed (task 102 B, the Tier B way back). The four commands are
+# `disable --now`, `link <abs path>`, `daemon-reload`, `enable --now`.
+#
+# WHAT IT RUNS. Five gates against origin/main in a throwaway tmpfs worktree, with
+# no engine stopped because this box has none. Its purpose is the one a per-landing
+# receipt cannot serve once landings go LIGHT: noticing that main is red when
+# nothing that classified FULL was pushed.
+#
+# **IT RUNS gx10-1's WORKTREE SHAPE ON PURPOSE.** On 2026-10-15 gx10-2 pushed two
+# test files green here and ten deterministic failures there, because both fixtures
+# assumed `$REPO/.venv` exists -- true in a main checkout, false in a worktree, and
+# every receipt on gx10-1 is taken in one. The runner asserts the absence of a
+# `.venv` on both sides of the gates rather than hoping for it.
+#
+# NOT A SUBSTITUTE for gx10-1's receipt: no Tier A engine, no golden replay
+# recordings (they live in gx10-1's ~/bench-archive/31 under the 5 MB rule), no
+# robot. `tools/nightly_receipt.sh`'s header says so and so does results 193.
+
+[Unit]
+Description=Hexapod nightly five-gate run against origin/main (gx10-2)
+Documentation=file:///home/ryan/repos/Hexapod/docs/tasks/193-the-light-receipt-and-the-nightly-full-run.md
+
+[Service]
+Type=oneshot
+# AN ABSOLUTE PATH AND AN EXPLICIT WorkingDirectory. `systemd-run --user` and a
+# user unit both ignore the caller's cwd: on 2026-10-13 gates157 died 0.0 s in,
+# exit 127, `No such file or directory`, from a relative path -- and `--collect`
+# reaped the unit, so `is-active` read `inactive` over an empty output directory,
+# which is indistinguishable from "still starting".
+WorkingDirectory=/home/ryan/repos/Hexapod
+ExecStart=/home/ryan/repos/Hexapod/tools/nightly_receipt.sh
+
+# A CEILING THE MANAGER OWNS, not a loop that dies with its shell. Five gates run
+# about 60 minutes here; 150 minutes is well clear and still bounded, so a wedged
+# run is killed and reported rather than polling for nine days (the 2026-09-27
+# waiter).
+TimeoutStartSec=9000
+
+# NO HARDENING DIRECTIVES THAT A USER MANAGER CANNOT PERFORM. On 2026-10-10 the
+# logrotate unit carried ProtectKernelTunables/ProtectKernelModules, which imply a
+# capability-bounding-set drop a per-user manager cannot do: status 218/CAPABILITIES
+# before ExecStartPre ever ran, while the install, three shas, the timer and a
+# hand-run all read green (153 A). A directive survives here because it was driven
+# to a successful start, not because it looked prudent.
+
+[Install]
+WantedBy=default.target

@@ -2091,3 +2091,118 @@ def test_THE_RECEIPT_PROCEEDS_INSIDE_A_RUNNING_CALL_and_names_what_it_kills(tmp_
     #: where the stub must NEVER have been called.
     assert calls.exists(), "no gate ran: the hold is still in the script"
     assert calls.read_text().count("\n") == 5, calls.read_text()
+
+
+# ------------------------------------------- 193: the two modes, chosen by the diff
+
+
+def _stub_mode(tmp_path, mode: str, rc: int):
+    """A stand-in classifier. The receipt asks a TOOL, so the tool is stubbed.
+
+    `FOUR_GATES_MODE_TOOL` exists for exactly this and for nothing else: there
+    is deliberately no `--mode` flag, because a mode a caller passes is a mode a
+    caller gets wrong at 2 a.m. (RYAN-DECISIONS 76; the night of 2026-10-15,
+    whose one red receipt was a span that would have classified LIGHT).
+    """
+    stub = tmp_path / "bin"
+    stub.mkdir(exist_ok=True)
+    path = stub / f"mode_{mode.lower()}_{rc}.py"
+    path.write_text(
+        "#!/usr/bin/env python3\nimport sys\n"
+        f"print('mode: {mode}')\nprint('reason: stubbed {mode}')\n"
+        f"sys.exit({rc})\n")
+    path.chmod(0o755)
+    return str(path)
+
+
+def test_A_LIGHT_SPAN_RUNS_LINT_AND_ONE_TEST_and_says_so_in_its_first_lines(tmp_path):
+    """**193 step 1.** LIGHT is `make lint` and one `make test`: no test-orders,
+    no test-clock, no test-overlay.
+
+    The mode and its reasons are the header's FIRST lines, so a reader knows
+    what the receipt covers before reading what it found -- a green whose scope
+    is implicit is the "a gate's green is scoped to what it can collect" fault
+    with the scope now varying per span.
+    """
+    env = {**_stub_make(tmp_path),
+           "FOUR_GATES_MODE_TOOL": _stub_mode(tmp_path, "LIGHT", 0)}
+    out = tmp_path / "light"
+    got = subprocess.run(["bash", str(SCRIPT), str(out)], capture_output=True,
+                         text=True, cwd=REPO, env=env)
+    text = (out / "receipt.txt").read_text()
+    lines = text.splitlines()
+    assert lines[0] == "mode: LIGHT", lines[:3]
+    assert lines[1].startswith("reason: "), lines[:3]
+    assert "GATE lint exit 0" in text, text
+    assert "GATE test exit 0" in text, text
+    for absent in ("GATE test-orders", "GATE test-clock", "GATE test-overlay"):
+        assert absent not in text, f"{absent} ran in LIGHT{NL}{text}"
+    assert "sum-of-exits 0 over 2 gates" in text, text
+    assert got.returncode == 0, got.stdout + got.stderr
+
+
+def test_A_FULL_SPAN_RUNS_THE_FIVE(tmp_path):
+    env = {**_stub_make(tmp_path),
+           "FOUR_GATES_MODE_TOOL": _stub_mode(tmp_path, "FULL", 1)}
+    out = tmp_path / "full"
+    subprocess.run(["bash", str(SCRIPT), str(out)], capture_output=True,
+                   text=True, cwd=REPO, env=env)
+    text = (out / "receipt.txt").read_text()
+    assert text.splitlines()[0] == "mode: FULL", text[:200]
+    for gate in ("lint", "test", "test-orders", "test-clock", "test-overlay"):
+        assert f"GATE {gate} exit 0" in text, f"{gate} missing{NL}{text}"
+    assert "sum-of-exits 0 over 5 gates" in text, text
+
+
+def test_A_CLASSIFIER_THAT_CANNOT_ANSWER_GETS_FULL_never_LIGHT(tmp_path):
+    """**The expensive mode is the safe one when the span is unreadable.**
+
+    Exit 2 is "the tree is dirty" or "I could not read the span". A receipt that
+    took LIGHT there would be a convincing zero with an hour of gates behind it:
+    failing to FULL costs time, failing to LIGHT costs a green that covered less
+    than it looked like.
+    """
+    env = {**_stub_make(tmp_path),
+           "FOUR_GATES_MODE_TOOL": _stub_mode(tmp_path, "REFUSED", 2)}
+    out = tmp_path / "unreadable"
+    subprocess.run(["bash", str(SCRIPT), str(out)], capture_output=True,
+                   text=True, cwd=REPO, env=env)
+    text = (out / "receipt.txt").read_text()
+    assert "the classifier exited 2" in text, text
+    assert "takes FULL" in text, text
+    assert "sum-of-exits 0 over 5 gates" in text, text
+
+
+def test_A_LIGHT_RECEIPT_REFUSES_A_DECLARED_ENGINE_OUTAGE(tmp_path):
+    """**193 step 2: the engine stops only in FULL.**
+
+    The stop exists for the replay arm's GPU collision, and LIGHT does not run
+    the replay arm. An outage declared over a LIGHT span is either a wrapper
+    that has not adopted the mode or a misclassified span -- both worth a human
+    reading, which is why this refuses rather than warns. Silently accepting it
+    would let a wrapper keep stopping Tier A for a two-gate run, which is the 58
+    minutes ruling 76 exists to stop paying.
+    """
+    env = {**_stub_make(tmp_path),
+           "FOUR_GATES_MODE_TOOL": _stub_mode(tmp_path, "LIGHT", 0)}
+    out = tmp_path / "lightoutage"
+    got = subprocess.run(["bash", str(SCRIPT), "--window-minutes", "70",
+                          "--engine-outage", "tier-a", str(out)],
+                         capture_output=True, text=True, cwd=REPO, env=env)
+    assert got.returncode == 2, got.stdout + got.stderr
+    assert "REFUSING: --engine-outage tier-a was declared" in got.stdout, got.stdout
+    #: and NOTHING ran: a refusal that had already taken a gate would have spent
+    #: the thing it refused to spend.
+    assert not (out / "receipt.txt").exists() or \
+        "GATE " not in (out / "receipt.txt").read_text()
+
+
+def test_THE_MODE_IS_NOT_AN_ARGUMENT():
+    """There is no `--mode` flag, and that is the design.
+
+    Pinned because the obvious "convenience" is to add one, and the first
+    operator to pass `--mode LIGHT` on a perception span undoes the whole brief.
+    """
+    text = SCRIPT.read_text()
+    assert "--mode)" not in text, "a --mode flag was added; the mode is the diff's"
+    assert "FOUR_GATES_MODE_TOOL" in text, "the classifier is not overridable for tests"

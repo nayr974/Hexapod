@@ -175,8 +175,31 @@ live_venv() {
 #: that never happened.
 VENV_CREATION_RE='[Cc]reat(e|ed|ing)[^"]*([Vv]irtual|[Vv]env|[Ee]nvironment)'
 
+#: ------------------------------------------- THE UNION FOLLOWS THE MODE (193)
+#: Brief 193 step 4: "a code push whose span classifies LIGHT needs `make lint`
+#: and `make test` on the union; FULL as today."
+#:
+#: The reasoning, so the asymmetry is not read as a mistake: a FULL receipt ran
+#: five gates over the receipted tree and the union route's existing requirement
+#: (`make lint`, ruled 2026-09-28 after three full receipts were overtaken while
+#: publishing inert files) is what that exception was granted for. A LIGHT
+#: receipt ran only lint and one test, so the union gets exactly the gates the
+#: receipt itself ran -- no more, and not fewer.
+#:
+#: Asked of the same tool the receipt asks, never retyped here.
+union_mode() {
+  local out rc
+  out=$(python3 "$REPO/tools/receipt_mode.py" --repo "$REPO" --allow-dirty 2>&1)
+  rc=$?
+  case "$rc" in
+    0) printf 'LIGHT\n' ;;
+    1) printf 'FULL\n' ;;
+    *) printf 'FULL\n' ;;  #: unreadable spans take the expensive side here too
+  esac
+}
+
 union_lint() {
-  local venv out rc out_lines ln creation="" stray
+  local venv out rc out_lines ln creation="" stray mode
   venv=$(live_venv)
   say "union lint guards: UV_PROJECT_ENVIRONMENT=$venv UV_NO_SYNC=1 (derived from --git-common-dir, not spelled)"
   #: ITS OWN CALL, exit read on the next line -- never through a pipe (CLAUDE.md: a
@@ -203,6 +226,25 @@ union_lint() {
     exit 11
   fi
   say "union lint 0  no-venv-in-tree $stray  live-venv $venv"
+
+  #: THE SECOND GATE, ON A LIGHT SPAN ONLY. Its output is kept and its exit read
+  #: on the next line, like the lint above: a gate whose output goes to /dev/null
+  #: is the fault this file already carries a paragraph about.
+  mode=$(union_mode)
+  say "union mode $mode"
+  if [ "$mode" = LIGHT ]; then
+    out=$(UV_PROJECT_ENVIRONMENT="$venv" UV_NO_SYNC=1 make test 2>&1)
+    rc=$?
+    printf '%s\n' "$out" | tail -5 | sed 's/^/  UNION-TEST /'
+    say "union test exit $rc"
+    test "$rc" -eq 0 || { say "UNION TEST RED"; exit 12; }
+    #: THE ANCHORED COUNT, not the summary's wording: a `-q --tb=no` log names
+    #: only failures, and a summary parsed from a guessed position is how a
+    #: collection list was once read as a failure list.
+    say "union test 0  anchored-FAILED $(printf '%s\n' "$out" | grep -c '^FAILED ')"
+  else
+    say "union test SKIPPED: the span classifies FULL, whose receipt ran five gates"
+  fi
 }
 
 do_prepare() {

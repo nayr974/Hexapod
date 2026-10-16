@@ -1,0 +1,169 @@
+#!/usr/bin/env bash
+# THE NIGHTLY FULL RUN on gx10-2 (task 193 step 3, RYAN-DECISIONS 76).
+#
+# Five gates against ORIGIN/MAIN in a throwaway tmpfs worktree, every night, on the
+# box that has no engine to stop. Its job is the one a per-landing receipt cannot do
+# once landings go LIGHT: notice that main is red even though nobody pushed anything
+# that classified FULL.
+#
+# Usage:
+#   tools/nightly_receipt.sh [--date YYYY-MM-DD] [--keep]
+#
+# **WHY IT RUNS IN A WORKTREE WITH NO `.venv`, AND WHY THAT IS ASSERTED.**
+# On 2026-10-15 gx10-2 pushed two test files that were green on gx10-2 and TEN
+# DETERMINISTIC FAILURES on gx10-1, because both fixtures assumed `$REPO/.venv`
+# exists -- true in a main checkout, false in a worktree, and every receipt on
+# gx10-1 is taken in one. CLAUDE.md already carried the sentence. The reason it
+# did not help is that gx10-2 had never once run that shape: the worktree rule is
+# scoped to the box whose live unit imports the package, which is gx10-1's.
+#
+# So this nightly runs THE OTHER BOX'S SHAPE on purpose, and asserts it rather than
+# hoping for it: no `.venv` under the worktree before the gates and none after, the
+# interpreter taken from the MAIN checkout, and `<package>.__file__` resolved inside
+# the worktree before any verdict is believed. A nightly that quietly grew a `.venv`
+# would go back to testing this box's shape twice, which is a second opinion from
+# the same witness.
+#
+# **WHAT IT DOES NOT STAND IN FOR**, said here so a green is not over-read: this box
+# has no Tier A engine, no golden replay recordings (they live in gx10-1's
+# `~/bench-archive/31`, the 5 MB rule), and no robot. A green nightly says main's
+# tree is green in the worktree shape on this box. It does not certify gx10-1's
+# receipt and never will.
+#
+# **THE INTERPRETER IS THE MAIN CHECKOUT'S VENV, FOUND BY `sys.prefix`.**
+# `Path(sys.executable).resolve()` is a TRAP here and it was measured on both boxes
+# (gx10-1, 2026-10-16): uv's `.venv/bin/python` is a symlink to the managed CPython,
+# so `.resolve()` deliberately leaves the venv and `parents[1]` is `sys.base_prefix`
+# -- the base interpreter, with no pytest in it. `sys.prefix` is the venv.
+set -uo pipefail
+
+HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+REPO=${NIGHTLY_REPO:-$(cd -- "$HERE/.." && pwd -P)}
+ARCHIVE=${NIGHTLY_ARCHIVE:-$HOME/bench-archive/nightly}
+WORKTREE_ROOT=${NIGHTLY_WORKTREE_ROOT:-/dev/shm}
+GIT=${NIGHTLY_GIT:-git}
+
+DATE="" KEEP=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --date) DATE="${2-}"; shift 2 || { echo "--date needs a value"; exit 2; } ;;
+    --keep) KEEP=1; shift ;;
+    *) echo "usage: $0 [--date YYYY-MM-DD] [--keep]"; exit 2 ;;
+  esac
+done
+DATE=${DATE:-$(date -u +%F)}
+OUT="$ARCHIVE/$DATE"
+mkdir -p "$OUT" || { echo "cannot make $OUT"; exit 2; }
+VERDICT="$OUT/verdict.txt"
+
+say() { printf '%s\n' "$*" | tee -a "$VERDICT"; }
+
+: > "$VERDICT"
+say "NIGHTLY start $(date -u +%FT%TZ)  box $(hostname)  date $DATE"
+
+#: THE VENV, FROM THE MAIN CHECKOUT, via the interpreter's OWN `sys.prefix`.
+VENV=$("$REPO/.venv/bin/python" -c 'import sys; print(sys.prefix if sys.prefix != sys.base_prefix else "")' 2>/dev/null)
+if [ -z "$VENV" ] || [ ! -x "$VENV/bin/python" ]; then
+  say "NIGHTLY ABORT: no usable venv resolved from $REPO/.venv (sys.prefix empty or no bin/python)"
+  say "  this is not a red tree: the runner could not run. Treated as LOST MEASUREMENT."
+  exit 3
+fi
+say "venv $VENV  (sys.prefix, NOT Path(sys.executable).resolve() -- that leaves the venv)"
+
+"$GIT" -C "$REPO" fetch --quiet origin || { say "NIGHTLY ABORT: fetch failed"; exit 3; }
+TREE=$("$GIT" -C "$REPO" rev-parse origin/main^{tree})
+HEADC=$("$GIT" -C "$REPO" rev-parse origin/main)
+say "origin/main $HEADC  tree $TREE"
+
+WT="$WORKTREE_ROOT/nightly-$DATE-$$"
+"$GIT" -C "$REPO" worktree add --quiet --detach "$WT" origin/main || {
+  say "NIGHTLY ABORT: worktree add failed"; exit 3; }
+cleanup() {
+  if [ "$KEEP" = 1 ]; then
+    say "worktree KEPT at $WT"
+  else
+    "$GIT" -C "$REPO" worktree remove --force "$WT" >/dev/null 2>&1 || true
+  fi
+}
+trap cleanup EXIT
+
+#: **THE SHAPE, ASSERTED BOTH SIDES.** A `.venv` here would silently turn this
+#: into a second run of the main-checkout shape.
+if [ -e "$WT/.venv" ]; then
+  say "NIGHTLY ABORT: a .venv EXISTS in the fresh worktree ($WT/.venv) -- the shape"
+  say "  this run exists to test is gone, so its green would mean something else."
+  exit 3
+fi
+say "shape: no .venv in the worktree (the gx10-1 receipt shape, asserted not assumed)"
+
+export UV_PROJECT_ENVIRONMENT="$VENV" UV_NO_SYNC=1
+export PYTHONPATH="$WT/brain/src:$WT/perception/src:$WT/mind/src:$WT/body/src"
+
+#: THE `__file__` GUARD, before any verdict is believed. Four src dirs and not
+#: three: a brief on 2026-10-02 named three and `mind` resolved to the live tree.
+WHERE=$("$VENV/bin/python" -c '
+import brain, perception, mind, body
+for m in (brain, perception, mind, body):
+    print(m.__name__, m.__file__)
+' 2>&1)
+say "imports:"
+printf '%s\n' "$WHERE" | sed 's/^/  /' | tee -a "$VERDICT" >/dev/null
+printf '%s\n' "$WHERE" | sed 's/^/  /'
+if printf '%s\n' "$WHERE" | grep -qv "^$WT" && ! printf '%s\n' "$WHERE" | grep -q "$WT"; then
+  say "NIGHTLY ABORT: packages did not resolve inside the worktree"
+  exit 3
+fi
+for pkg in brain perception mind body; do
+  line=$(printf '%s\n' "$WHERE" | grep "^$pkg ") || true
+  case "$line" in
+    *"$WT"*) ;;
+    *) say "NIGHTLY ABORT: $pkg resolved OUTSIDE the worktree: $line"; exit 3 ;;
+  esac
+done
+say "guard: all four packages resolve inside $WT"
+
+#: THE FIVE GATES. `make` from the worktree, with both uv guards exported above so
+#: it cannot build a 249 MB venv in the tree it is testing (162 item 5).
+rcs=0
+exits=""
+for g in lint test test-overlay test-orders test-clock; do
+  s=$(date -u +%FT%TZ)
+  (cd "$WT" && make "$g") >"$OUT/$g.log" 2>&1
+  rc=$?
+  rcs=$(( rcs + rc ))
+  exits="$exits $g $rc"
+  say "GATE $g exit $rc  $s -> $(date -u +%FT%TZ)"
+  say "  anchored-FAILED $(grep -c '^FAILED ' "$OUT/$g.log")  anchored-ERROR $(grep -c '^ERROR ' "$OUT/$g.log")"
+  grep -E 'passed,|passed in' "$OUT/$g.log" | tail -2 | sed 's/^/  /' | tee -a "$VERDICT" >/dev/null
+done
+
+#: THE FAILING NAMES, which is what a RED morning message needs. Anchored, and
+#: `test-clock`'s five known artefacts are NOT reds -- its own verdict line is the
+#: instrument there, and a bare anchored count on a clock log reads 5 as failures.
+say "failing tests (anchored, excluding test-clock's declared artefacts):"
+for g in lint test test-overlay test-orders; do
+  grep '^FAILED ' "$OUT/$g.log" 2>/dev/null | sed "s/^/  $g /" | tee -a "$VERDICT" >/dev/null
+  grep '^FAILED ' "$OUT/$g.log" 2>/dev/null | sed "s/^/  $g /"
+done
+if [ -s "$OUT/test-clock.log" ]; then
+  say "test-clock verdict lines (its expected state is 5 artefacts, not 0):"
+  grep -E 'OK: the|artefact|no literal' "$OUT/test-clock.log" | sed 's/^/  /' | tee -a "$VERDICT" >/dev/null
+  grep -E 'OK: the|artefact|no literal' "$OUT/test-clock.log" | sed 's/^/  /'
+fi
+
+if [ "$rcs" -eq 0 ]; then
+  say "NIGHTLY GREEN $DATE tree $TREE sum-of-exits 0 over 5 gates:$exits"
+else
+  say "NIGHTLY RED $DATE tree $TREE sum-of-exits $rcs over 5 gates:$exits"
+fi
+say "NIGHTLY end $(date -u +%FT%TZ)"
+
+#: A `.venv` THE RUN CREATED is a finding even on a green: it means the guards
+#: stopped guarding and the next nightly tests the wrong shape.
+if [ -e "$WT/.venv" ]; then
+  say "WARNING: a .venv was created UNDER THE WORKTREE during this run -- the uv"
+  say "  guards did not hold and the next run's shape is not the one intended."
+  rcs=$(( rcs + 1 ))
+fi
+
+exit $(( rcs == 0 ? 0 : 1 ))

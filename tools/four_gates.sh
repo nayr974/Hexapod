@@ -608,7 +608,63 @@ fi
 DIR="${1:-}"
 test -n "$DIR" || { echo "usage: $0 [grid flags] <output-dir>  (see --help in the header)"; exit 2; }
 mkdir -p "$DIR"
+#: ------------------------------------------------------- THE MODE (task 193)
+#: **COMPUTED FROM THE DIFF, PRINTED FIRST, AND NEVER AN ARGUMENT.** RYAN-DECISIONS
+#: 76. `tools/receipt_mode.py` owns the classification and both this script and
+#: `push_gate.sh` ask it, because a check a tracked tool can already answer is not
+#: retyped -- two copies of a trigger list is how `pcm_sec` happened.
+#:
+#: There is deliberately NO `--mode` flag. A mode a caller passes is a mode a
+#: caller gets wrong at 2 a.m., and the whole of 2026-10-15 is the argument: the
+#: night's one red receipt was a span that would have classified LIGHT, and finding
+#: its 1-in-1000 timestamp collision cost a 58-minute engine outage and two killed
+#: briefing summaries.
+#:
+#: `$MODE_TOOL` is overridable so the TESTS can stub the classifier the way they
+#: stub `make`; an operator who points it at something else is choosing to, and the
+#: line below prints what answered.
+MODE_TOOL=${FOUR_GATES_MODE_TOOL:-$REPO/tools/receipt_mode.py}
+MODE_OUT=$(python3 "$MODE_TOOL" --repo "$REPO" 2>&1)
+MODE_RC=$?
+case "$MODE_RC" in
+  0) MODE=LIGHT ;;
+  1) MODE=FULL ;;
+  *) MODE=FULL ;;
+esac
+#: **A CLASSIFIER THAT CANNOT ANSWER GETS THE EXPENSIVE MODE, NEVER THE CHEAP ONE.**
+#: Exit 2 is "the tree is dirty" or "I could not read the span", and a receipt that
+#: took LIGHT on an unreadable span would be the convincing-zero fault with an hour
+#: of gates behind it. Failing to FULL costs time; failing to LIGHT costs a green
+#: that covered less than it looked like.
+if [ "$MODE_RC" != 0 ] && [ "$MODE_RC" != 1 ]; then
+  MODE_OUT="$MODE_OUT
+reason: the classifier exited $MODE_RC (it could not answer), so this receipt takes FULL -- the expensive mode is the safe one when the span is unreadable"
+fi
+
+#: **A LIGHT RECEIPT DECLARES NO OUTAGE** (brief 193 step 2). The engine stop
+#: exists for the replay arm's GPU collision with the engine -- the SIGSEGV
+#: family -- and LIGHT does not run the replay arm, so an outage declared here is
+#: either a caller that has not adopted the mode or a span that should have
+#: classified FULL. Refused rather than ignored: silently accepting it would let
+#: a wrapper keep stopping Tier A for a two-gate run, which is the 58 minutes
+#: ruling 76 exists to stop paying.
+#:
+#: This refuses the DECLARATION. The stop itself is the caller's, as line 18
+#: says, which is why the refusal names the caller's flag rather than claiming
+#: this script controls the engine.
+if [ "$MODE" = LIGHT ] && [ -n "$OUTAGES" ]; then
+  echo "REFUSING: --engine-outage $OUTAGES was declared, and this span classifies LIGHT."
+  printf '%s\n' "$MODE_OUT" | sed 's/^/  /'
+  echo "  A LIGHT receipt runs lint and one test: no replay arm, so no reason to stop an engine."
+  echo "  Either the caller has not adopted the mode, or the span is misclassified -- both are"
+  echo "  worth a human reading, which is why this is a refusal and not a warning."
+  exit 2
+fi
+
 {
+  #: THE MODE AND ITS REASONS ARE THE HEADER'S FIRST LINES (brief 193 step 1), so a
+  #: reader knows what this receipt covers before reading what it found.
+  printf '%s\n' "$MODE_OUT"
   echo "RECEIPT start $(date -u +%FT%TZ)"
   echo "HEAD $(git rev-parse HEAD)"
   #: THE TREE, not only the commit: a message amend churns the hash after the
@@ -765,7 +821,19 @@ mkdir -p "$DIR"
   #: ruling asked for; their sequence is this file's.
   gate_exits=""
   gate_count=0
-  for g in lint test test-orders test-clock; do
+  #: **THE GATE LIST IS THE MODE'S** (brief 193 step 1). LIGHT is `make lint` and
+  #: ONE `make test`; FULL is the five. `test-overlay` is nested inside the loop
+  #: after `test`, so it follows automatically.
+  #:
+  #: WHAT A LIGHT GREEN DOES NOT COVER, said here rather than left to be inferred:
+  #: the three test orders, the clock sweep at +30/+180/+400 days, the replay arm,
+  #: and the 34 cv2 tests `make test` cannot collect. A span that touches any of
+  #: those subjects classifies FULL by construction -- that is what the classifier's
+  #: four triggers are for -- so LIGHT is not a judgement that they do not matter,
+  #: it is a reading that this span cannot reach them.
+  GATES="lint test test-orders test-clock"
+  test "$MODE" = FULL || GATES="lint test"
+  for g in $GATES; do
     #: THE CENSUS BEFORE EVERY GATE (brief 161). Non-zero is a VOID and not a red, so
     #: it exits 97 here and runs no further gate; the engine restart on a 97 is the
     #: CALLER's, exactly as line 18 says of the stop.
@@ -879,6 +947,11 @@ mkdir -p "$DIR"
       #: `gate_count`. A text merge of 160 and 161 is clean here and still leaves
       #: this gap, which is why it is asserted in `test_four_gates.py` by a count
       #: over the gates rather than by a pin on one call.
+      #: **AND NOT IN LIGHT**: `make test-overlay` is the fifth gate, which LIGHT
+      #: does not run. A span touching the file it exists for (a column-0
+      #: importorskip) classifies FULL, so this is unreachable in LIGHT by the
+      #: classifier's own fourth trigger rather than only by this line.
+      test "$MODE" = FULL || continue
       census before test-overlay || exit 97
       s5=$(date -u +%FT%TZ)
       make test-overlay >"$DIR/test-overlay.log" 2>&1

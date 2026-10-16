@@ -1,0 +1,38 @@
+# 09:30Z nightly, gx10-2 (task 193 step 3). See the .service for the install route.
+#
+# **THE ZONE IS SPELLED `UTC` AND THAT IS LOAD-BEARING.** A bare `09:30:00` is the
+# BOX's local time, and this repo has paid for an unqualified stamp more than once:
+# the Pi runs BST while the GX10s run UTC, and the brain's scheduler reads
+# `jobs.yaml` in `America/Vancouver`, so "the nightly at 04:00" was wrong twice --
+# the robot's nightly window is 01:45 Vancouver, 08:45Z, and `boundary_0400` is a
+# different job at 11:00Z (task 113). A timer whose hour depends on which box reads
+# it is the same fault in systemd's clothing.
+#
+# WHY 09:30Z. After the robot's own nightly window (08:45Z to 11:55Z is the brain's
+# faculties running INSIDE the brain on gx10-1) begins but on a box that takes no
+# part in it: gx10-2 has no engine and no brain, so this run competes with nothing
+# the robot is doing. It is deliberately NOT inside gx10-1's receipt habits either.
+#
+# `Persistent=true` so a box that was down at 09:30Z runs the night's gates when it
+# comes back rather than skipping silently -- a nightly that quietly does not run
+# is the absence that reads exactly like a green.
+#
+# AND THE TIMER IS DRIVEN ONCE BY HAND BEFORE IT IS TRUSTED (`systemctl --user
+# start hexapod-nightly-receipt.service`), its first log line read, because
+# `systemctl --user show -p Result` reads `success` on a unit that has NEVER
+# EXECUTED -- that is a default, not a measurement (153 A). On a transient unit
+# `ExecMainStartTimestamp` stays empty after a successful run and the journal line
+# is the record; on a `Type=oneshot` unit file like this one the timestamps DO
+# move, which is the opposite trap. Each unit shape has its own honest field.
+
+[Unit]
+Description=Run the Hexapod nightly five-gate receipt at 09:30 UTC (gx10-2)
+
+[Timer]
+OnCalendar=*-*-* 09:30:00 UTC
+Persistent=true
+AccuracySec=1min
+Unit=hexapod-nightly-receipt.service
+
+[Install]
+WantedBy=timers.target
