@@ -3491,7 +3491,15 @@ other worker's box; a brief names the box it is for.
   with its query and a non-zero control (193 step 7). And a rate over a faculty's
   'entire life' carries that life's length: 21.6 hours with 4.6 of deliberate
   outage is not a long-run rate, and '32 percent of every call it ever made' was
-  the outages' share of a day.
+  the outages' share of a day. AND THERE WAS NO COST LINE TO BE INCOMPLETE:
+  gx10-1's grep of `window_receipt.sh` (2026-10-16 05:0xZ) found six matches for
+  cost, turn, voice, ledger, store and sqlite, all the guard and the serve-line
+  reader; the script never touches the store, every 'this window cost 0 of his
+  turns' since the 2026-10-13 rule was an ad-hoc store read in a session, and
+  the rule above about the window's close was never wired into anything (the
+  `box_census.sh` no-caller shape). 193 step 7's tracked query is the whole
+  instrument, not a replacement; the first window that runs it is the first
+  whose cost is in the record at all.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
