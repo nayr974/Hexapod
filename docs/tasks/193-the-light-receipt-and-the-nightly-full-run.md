@@ -74,6 +74,15 @@ Tier A for the replay arm. From this brief:
    for a known LIGHT span and a known FULL span, named in its next publish's
    step line.
 
+7. **The window's cost line names the faculty passes it eats** (ruled 2026-10-16
+   from 198: all 24 of the inner life's ERROR passes sat inside four receipt
+   windows, six per window, the whole hourly budget, while the cost line read
+   '0 of his turns'). Beside his turns and the ERROR runs split by the paired
+   turn's source, the line counts ERROR runs with `runs.gate = 'gates:not-voice'`
+   inside [stop, serve line] by `session_id` (the inner life's `reachy-iv` named),
+   with the query and a non-zero control. `runs.writer` is `brain.turn` on 14,025
+   of 14,037 rows and does not identify the caller; `gate` does.
+
 ## Constraints
 
 Receipt announcements per run with tree, mode and due time; nothing on the

@@ -3480,6 +3480,18 @@ other worker's box; a brief names the box it is for.
   same write (02:1xZ). The live tree receives commits by `git pull` alone; a record
   written on the box travels through the worktree with the code it describes, and a
   divergence is resolved by comparing content, never by trusting a patch-id marker.
+- A WINDOW'S COST LINE COUNTS EVERY CONSUMER THE OUTAGE SILENCED, NOT ONLY HIS
+  TURNS: on 2026-10-16 four receipt windows each reported '0 of his turns'
+  (true, 0 of 71) while each consumed all six of the inner life's hourly passes
+  on connection refusals (24 of 24 ERROR passes inside the windows, 0 of 51
+  against a live engine; results 198, gx10-1), so the robot did no thinking for
+  four of fourteen hours and the record said the outages cost nothing. The line
+  counts ERROR runs inside [stop, serve line] by `runs.gate` and `session_id`
+  (`runs.writer` is `brain.turn` on 14,025 of 14,037 rows and names no caller),
+  with its query and a non-zero control (193 step 7). And a rate over a faculty's
+  'entire life' carries that life's length: 21.6 hours with 4.6 of deliberate
+  outage is not a long-run rate, and '32 percent of every call it ever made' was
+  the outages' share of a day.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
