@@ -680,6 +680,14 @@ class PeopleModel:
         self.entities: dict[str, PersonEntity] = {}
         self.events: deque[Event] = deque(maxlen=EVENT_QUEUE_CAP)
         self.identity_last_seen: dict[str, float] = {}
+        #: TASK 210: the same clock for a person who has NO NAME, keyed by the
+        #: roster key. A SEPARATE MAP ON PURPOSE: `identity_last_seen` is
+        #: iterated as names by `identity_states`, by `room.py`'s lingering
+        #: rows and by `seed_identity_last_seen`, so an `anon:<pid>` entry in
+        #: it would be published as a person called "anon:450ed9". The two key
+        #: spaces are disjoint (a roster key carries a colon and a name does
+        #: not), which is why one `prior_seen` can carry both.
+        self.key_last_seen: dict[str, float] = {}
         self._departed: dict[str, float] = {}          # key -> when it left
         self._last_tick: float | None = None
         self.wakes: list[dict[str, Any]] = []
@@ -823,6 +831,13 @@ class PeopleModel:
                 continue
             entity.sight(track, now)
             seen.add(entity.key)
+            # TASK 210: the unnamed person's own re-greet clock, pre-tick value
+            # first, exactly as the name's is taken below. Without it
+            # `_maybe_arrival_wake` asks a name-keyed map for `""` on every
+            # unnamed arrival, finds nothing, and the 300 s clause passes
+            # VACUOUSLY -- a guard that stops guarding without saying so.
+            prior_seen.setdefault(entity.key, self.key_last_seen.get(entity.key))
+            self.key_last_seen[entity.key] = now
             if attention_read(track):
                 readings[id(entity)] = (entity, bool(track.attentive))
             # TASK 36 PART H.5: THE RE-GREET RULE MEASURES ABSENCE, AND A MAN
@@ -1240,8 +1255,18 @@ class PeopleModel:
         else:
             emitted.append(Event("person.enter", now, entity.key,
                                  identity=entity.identity, pid=entity.pid))
-            if entity.identity:
-                self._maybe_arrival_wake(entity, now, prior_seen)
+        # TASK 210: BOTH BRANCHES, AND NO IDENTITY GUARD. Until 2026-10-16 the
+        # call sat inside the `else` behind `if entity.identity:`, and gx10-1's
+        # census (results 210 section 1) measured what that cost: `person.enter`
+        # carried a non-NULL `$.identity` on 0 of 98 rows in a day, because 71
+        # of them are redirected onto the `id:` rung from `anon:` by rewrite and
+        # were unnamed at emission -- so the guard was False every time -- while
+        # `person.reappear` carried one on 16 of 16 and sits in the branch that
+        # never asked. The row with the name was in the branch that did not ask,
+        # and the wake fired zero times. Design 67 says "a new person is
+        # detected"; a robot that wakes only for a face it has already named is
+        # asleep for every stranger and for Ryan on the anon rung.
+        self._maybe_arrival_wake(entity, now, prior_seen)
         self._departed.pop(entity.key, None)
 
     def _maybe_leave(self, entity: PersonEntity, now: float,
@@ -1325,17 +1350,54 @@ class PeopleModel:
         `prior_seen` is optional: called without it (a direct unit call), the
         map is read as before. A label absent from it was not sighted this
         tick, so the map is already the pre-tick value for that name.
+
+        TASK 210: THE SUBJECT IS NOT ALWAYS A NAME, and before 2026-10-16 this
+        function could only be reached for someone who had one. Three subjects,
+        in this order, and the order is the whole of the design:
+
+          * `entity.identity` -- a named person. Unchanged in every respect:
+            same map, same clause, same `arrival:<name>` kind, same sentence.
+          * `entity.was_known_as` -- WHO THIS ROW WAS, when the gallery vote has
+            let go but the track is still being followed (Part H.1's field).
+            This is the demotion case and it is why the churn does not reach
+            here: `track.py`'s identity-linger clause sets `status, label =
+            UNCERTAIN, None` the instant the vote lapses, so a re-minted Ryan
+            arrives with `identity` None on the `anon:` rung -- 0.30 demotions
+            per `person.enter` measured (CLAUDE.md, decision 60's reading). Were
+            the subject the KEY there, every demotion would be a fresh arrival
+            and the robot would wake over and over while he sat still. Asking
+            `was_known_as` first means the clause looks his real last sighting
+            up under his real name and refuses, which is the same answer it
+            gave before 210 and the reason this widening is not a churn.
+          * `entity.key` -- a genuine stranger, `anon:<pid>` or `tr:<id>`,
+            against `key_last_seen`. A SEPARATE MAP from `identity_last_seen`
+            for the reason given where it is declared.
+
+        A SUBJECT THAT IS A NAME SPEAKS AND ONE THAT IS A KEY DOES NOT, and
+        that is decided downstream, in `brain/mind_loop/presence.py`'s
+        vocabulary, not here: perception says a person arrived and the brain
+        decides whether there is anything to say about it. The two key spaces
+        are disjoint (a roster key carries a colon, `NAME_RE` forbids one), so
+        one `prior_seen` carries both without ambiguity.
         """
-        name = entity.identity or ""
-        if prior_seen is not None and name in prior_seen:
-            last = prior_seen[name]           # as it stood BEFORE this tick
+        name = entity.identity or entity.was_known_as or ""
+        subject = name or entity.key
+        if prior_seen is not None and subject in prior_seen:
+            last = prior_seen[subject]        # as it stood BEFORE this tick
+        elif name:
+            last = self.identity_last_seen.get(subject)
         else:
-            last = self.identity_last_seen.get(name)
+            last = self.key_last_seen.get(subject)
         if last is not None and (now - last) < REGREET_AFTER_SECONDS:
             return
         self.wakes.append({
-            "kind": f"arrival:{entity.identity}",
+            # The kind NAMES THE SUBJECT: a name for someone we can greet, the
+            # roster key for someone we cannot. `presence.vocabulary` reads the
+            # difference and refuses to speak for the second -- deliberately,
+            # and recorded as wake-only rather than as an unknown kind.
+            "kind": f"arrival:{subject}",
             "at": now, "identity": entity.identity, "key": entity.key,
+            "named": bool(name),
             "away_s": None if last is None else round(now - last, 3),
         })
 

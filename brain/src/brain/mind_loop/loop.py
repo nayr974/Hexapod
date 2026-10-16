@@ -341,6 +341,15 @@ class Counters:
     presence_scanned: int = 0
     presence_woke: int = 0
     presence_stale: int = 0
+    #: TASK 210 RULING 1: ticks on which an ARRIVAL row ended sleep, named or
+    #: not. `presence_woke`'s sibling and deliberately not the same counter:
+    #: that one counts rows that became a SPEAKING turn, and an unnamed arrival
+    #: wakes the robot and says nothing, so folding them would make a counter
+    #: whose meaning changed under its own name. The pair is also the reading
+    #: that answers "did the fix take": `presence_rest_woke` climbing while
+    #: `presence_woke` does not is a robot opening its eyes for strangers,
+    #: which is exactly what 210 is for.
+    presence_rest_woke: int = 0
 
     def as_dict(self) -> dict[str, int]:
         return dict(self.__dict__)
@@ -373,6 +382,19 @@ class MindLoop:
         #: proposal. A door here means a sleeping robot does not spend those,
         #: and the proposal is still there when it wakes.
         asleep: Any = None,
+        #: TASK 210 RULING 1: `(reason: str) -> None`, called when an ARRIVAL
+        #: wake row is read, named or not, to end sleep on the EVENT.
+        #:
+        #: `app.py` passes a closure over `GateStack.wake_now` that pushes the
+        #: returned frame through the hub. `None` -- every test that does not
+        #: care, and a brain built without a gate stack -- means no event wake,
+        #: which is the pre-210 behaviour.
+        #:
+        #: WHY IT IS A CALLABLE AND NOT THE GATE STACK. The mind loop does not
+        #: hold the stack and should not learn to: `asleep` above is the same
+        #: shape for the same reason, and a loop that could reach the gates
+        #: could reach the rest scalar's policy as well as its mechanism.
+        arrival_wake: Any = None,
     ) -> None:
         self.store = store
         self.gateway = gateway
@@ -380,6 +402,7 @@ class MindLoop:
         self.config = config or MindConfig()
         self.clock = clock or time.time
         self.asleep = asleep
+        self.arrival_wake = arrival_wake
         #: Set by `attach` (brief 173 step 2): what this process actually
         #: registered and what it withheld, so "the inner voice retired" is a
         #: `/health` key and not a `jobs.updated_at` comparison against the
@@ -931,6 +954,39 @@ class MindLoop:
             )
         wakes = batch.wakes
         self.counters.presence_scanned += batch.scanned
+        # TASK 210 RULING 1: THE ROBOT WAKES ON THE ARRIVAL, NOT ON THE
+        # GREETING -- and this sits ABOVE every early return below it on
+        # purpose.
+        #
+        # Until 2026-10-16 the only way out of sleep on somebody walking in was
+        # `gates.py`'s early rest wake, reached only by a `trigger="presence"`
+        # TURN, which exists only if the wake row SPEAKS, which requires
+        # `vocabulary` to render a name. Three consequences measured by gx10-1
+        # (results 210 section 1): a stranger never woke the robot at all; Ryan
+        # on the `anon:` rung never woke it either (0 of 98 `person.enter` rows
+        # in a day carried an identity); and with `BRAIN_MIND_PRESENCE_WAKES`
+        # off NOTHING woke it, because the knob gates the submit.
+        #
+        # So the wake is taken here, before the `enabled` check, before the
+        # hold check and before `speaks` is consulted: `presence_wakes` keeps
+        # its meaning for SPEECH and does not decide whether the robot may open
+        # its eyes. It is `rest.wake`, not a stir, and it takes the turn gate's
+        # own frame path (`GateStack.wake_now`) so the awake frame reaches the
+        # body rather than waiting up to `WATCH_PERIOD_S` (20 s) for the rest
+        # watcher's next tick to notice.
+        #
+        # ONE CALL PER TICK whatever the batch holds: the scalar's `wake` is
+        # idempotent within a tick and the frame's change gate would drop the
+        # second frame anyway, so a burst of arrivals is one wake and one
+        # frame, not one each.
+        arrivals = [w for w in wakes if presence.arrival_subject(w.kind) is not None]
+        if arrivals and self.arrival_wake is not None:
+            try:
+                self.arrival_wake("presence")
+            except Exception:  # noqa: BLE001 - a wake never costs the consumer
+                log.warning("presence: the arrival rest wake raised", exc_info=True)
+            else:
+                self.counters.presence_rest_woke += 1
         pending = [w for w in wakes if w.speaks]
         if not enabled:
             if pending:

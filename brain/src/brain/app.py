@@ -3873,6 +3873,14 @@ class Brain:
                 #: without a stack reads AWAKE rather than raising inside a
                 #: lambda somebody calls every ten seconds.
                 asleep=lambda: self.gates.rest.asleep if self.gates else False,
+                #: TASK 210 RULING 1: end sleep on the ARRIVAL EVENT, with no
+                #: turn behind it. THIS LINE IS WHAT MAKES THE FIX REACHABLE --
+                #: `MindLoop` defaults it to None and a loop built without it
+                #: is the pre-210 robot with every other line of 210 in the
+                #: tree, which is the `Gate.decide`-has-no-caller shape and is
+                #: pinned by a test over this construction rather than left to
+                #: a reader of the constructor.
+                arrival_wake=self._arrival_rest_wake,
             )
             # Read the appraiser prompt now, so a missing `prompts/appraiser.md`
             # is one line at start rather than an error row every ten seconds.
@@ -3890,6 +3898,42 @@ class Brain:
             tokens,
         )
         return loop
+
+    def _arrival_rest_wake(self, reason: str) -> None:
+        """TASK 210 RULING 1: a person arrived; wake, and push the awake frame.
+
+        The mind loop's presence job calls this when it reads an arrival wake
+        row, named or not, BEFORE `BRAIN_MIND_PRESENCE_WAKES` is consulted:
+        that knob governs whether the robot SPEAKS about an arrival, and a
+        robot that may not speak may still open its eyes.
+
+        TWO THINGS IT DOES AND A THIRD IT DELIBERATELY DOES NOT.
+
+        * `GateStack.wake_now` -- the turn gate's own three lines (wake, take
+          the frame, save the row), factored in 210 so both callers run them in
+          one order. Checked for a gate stack because `_build_mind` can be
+          reached on a brain that failed to build one.
+        * The frame goes to the hub HERE, because this caller has no
+          `frames_out` to append to -- there is no decision and no run. Without
+          it the body would not hear about the wake until the rest watcher's
+          next tick, up to `WATCH_PERIOD_S` (20 s) later, which is most of what
+          Ryan was complaining about.
+        * It does NOT consult `rest_mode`. `GateStack._early_wake` checks
+          it for the turn path and the mind loop's wiring is the policy for
+          this one; `MODE_OFF` means the gate does not REFUSE on rest, not that
+          the scalar stops being the robot's wakefulness, and a robot whose
+          rest gate is off still has eyes.
+
+        Never raises: the loop wraps the call, and a wake that costs the
+        presence consumer its tick would be a worse bargain than a late wake.
+        """
+        if self.gates is None:
+            return
+        frame = self.gates.wake_now(reason)
+        if frame is None:
+            return
+        with contextlib.suppress(Exception):
+            self.hub.broadcast(self.config.session_id, frame)
 
     def _build_nightly(self) -> Any:
         """The nightly window, or None. Task 18 Part A.

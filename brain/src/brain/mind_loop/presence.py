@@ -288,12 +288,65 @@ def vocabulary(kind: str, payload: Mapping[str, Any]) -> tuple[str, str] | None:
     if kind.startswith("arrival:"):
         name = kind.split(":", 1)[1].strip()
         if not name or name.lower() == "none" or not NAME_RE.fullmatch(name):
+            # TASK 210: None here is still a refusal to SPEAK, and for an
+            # unnamed arrival (`arrival:anon:<pid>`, `arrival:tr:<id>`) it is
+            # the designed answer rather than a fault -- `arrival_key` is what
+            # tells the two apart, and the row still WAKES the robot. See its
+            # docstring; the ordering is deliberate, because an unnamed arrival
+            # must not reach `_arrival` and interpolate a roster key into a
+            # sentence the robot says.
             return None
         return _arrival(name, _as_float(payload.get("away_s")))
     pid = dwell_kind_pid(kind)
     if pid is not None:
         return _unknown_dwell(pid, _as_float(payload.get("dwell_s")))
     return None
+
+
+#: TASK 210: the roster-key spellings an UNNAMED arrival wears. Perception
+#: mints `arrival:<subject>` where the subject is the person's name when it has
+#: one and the ROSTER KEY when it does not (`people.py:_maybe_arrival_wake`),
+#: and a roster key is `anon:<pid>`, `tr:<track id>` or `id:<name>`. The two
+#: spaces are disjoint because `NAME_RE` forbids a colon, which is what lets
+#: one kind string carry both without a second field.
+ROSTER_KEY_PREFIXES = ("anon:", "tr:", "id:")
+
+
+def arrival_subject(kind: str) -> str | None:
+    """The subject of any `arrival:` wake kind, named or not. One declaration.
+
+    `dwell_kind_pid`'s sibling and for its stated reason: the mind loop decides
+    whether a row WAKES THE ROBOT and `vocabulary` decides whether it SPEAKS,
+    and if the two recognised an arrival by their own spellings a row could be
+    an arrival to one and not to the other -- so the robot would wake for rows
+    it would not speak for, or worse, speak for rows it had not woken for.
+    """
+    text = str(kind or "")
+    if not text.startswith("arrival:"):
+        return None
+    subject = text.split(":", 1)[1].strip()
+    return subject or None
+
+
+def arrival_key(kind: str) -> str | None:
+    """The ROSTER KEY of an unnamed arrival, or None for a named one.
+
+    **TASK 210: THIS IS A DELIBERATE NON-SPEAKING KIND, NOT AN UNKNOWN ONE**,
+    and the difference is the whole of why the function exists. Before 210 a
+    wake kind that `vocabulary` could not render was logged as
+    `"an unknown wake kind; not delivered"` -- a warning, correctly, because
+    every such kind was a bug. An unnamed arrival is not: perception means it,
+    the brain WAKES on it, and the robot deliberately says nothing, because
+    there is nothing to say to somebody it cannot name and `unknown:<pid>:dwell`
+    is already the wake that asks their name twenty seconds later. Logging it
+    as unknown would put a warning a second into the log for a working robot
+    and bury the real ones (results 35 W.4 is what happens when the two name
+    paths are not reconciled).
+    """
+    subject = arrival_subject(kind)
+    if subject is None or NAME_RE.fullmatch(subject):
+        return None
+    return subject if subject.startswith(ROSTER_KEY_PREFIXES) else None
 
 
 def dwell_kind_pid(kind: str) -> str | None:
@@ -624,7 +677,15 @@ def parse(row: Mapping[str, Any], *, row_id: int, ts: float) -> Wake | None:
         )
     elif kind:
         spoken = vocabulary(kind, row)
-        if spoken is None:
+        if spoken is None and arrival_key(kind) is not None:
+            # TASK 210: wake only, by design. Recorded at info so a working
+            # robot does not warn once per stranger, and named so a reader can
+            # tell this from the line below it.
+            log.info(
+                "presence: ledger row %s is an unnamed arrival %r; it wakes the "
+                "robot and does not speak (task 210 ruling 1)", row_id, kind,
+            )
+        elif spoken is None:
             log.warning(
                 "presence: ledger row %s carries an unknown wake kind %r; not delivered",
                 row_id, kind,
