@@ -44,6 +44,7 @@ lives in `tests/test_quiet_gate.py`.
 
 from __future__ import annotations
 
+import ast
 import importlib.util
 import inspect
 import pathlib
@@ -56,9 +57,53 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 #: `tests/rules/test_context.py`, the module these pins are about.
 TEST_CONTEXT = REPO / "tests" / "rules" / "test_context.py"
 
-#: Built from parts, like `bad_port` below, so this file's own source carries
-#: no copy of the string its citation pin searches for.
-STUB_URL = "http://stub:" + str(4 * 2000)
+#: The fixture string the three cited sites in `test_context.py` pass into
+#: `tier_a_counter`. Nothing dials it -- there is no host called `stub` -- and
+#: that is the whole reason ARM 3 allows it where it forbids a loopback URL on
+#: the same port.
+#:
+#: SPELLED PLAINLY SINCE 2026-10-16, and the comment that used to stand here
+#: is deleted rather than reworded because it was FALSE: it claimed the
+#: construction `"http://stub:" + str(4 * 2000)` kept "this file's own source"
+#: from carrying a copy of the string its citation pin searches for, while
+#: ARM 3's docstring below spells the string in plain prose, and the pin scans
+#: `test_context.py` anyway, so a copy here could never have mattered. A
+#: comment asserting a property its own file does not have is the fault this
+#: module's docstring names in its third clause. `bad_port` in ARM 3 is a
+#: DIFFERENT case and keeps its construction: that scan reads values out of a
+#: namespace this process has imported, and a loopback literal written here
+#: would be a value in it.
+STUB_URL = "http://stub:8000"
+
+#: ARM 3b's HAND-WRITTEN side: the three test functions in `test_context.py`
+#: that pass `STUB_URL` into `tier_a_counter`. Spelled by NAME, because a name
+#: survives a reflow of that file and a line number does not -- this pin was
+#: anchored to three integers until 2026-10-16 and an edit one file away
+#: reddened it twice. Written out HERE so the arm compares a reading of
+#: `test_context.py` against a literal of this file's own, and never against a
+#: second copy of the same reading.
+#:
+#: A TUPLE AND COMPARED AS A SORTED MULTISET, not a set: a set would collapse
+#: two sites inside one function into one name and agree with itself about
+#: three, which is the one case `CITED_STUB_SITE_COUNT` is here to catch. Kept
+#: as two non-redundant readings in both directions.
+CITED_STUB_SITE_FUNCTIONS = (
+    "test_token_counter_falls_back_when_the_template_demands_a_user_turn",
+    "test_token_counter_leaves_a_working_template_untouched",
+    "test_the_calibration_probe_carries_no_tools_so_the_tool_block_is_not_subtracted",
+)
+
+#: And the COUNT, as its own literal and deliberately NOT
+#: `len(CITED_STUB_SITE_FUNCTIONS)`: a length taken from that tuple would move
+#: with it instead of pinning it, and the two have to be able to disagree.
+CITED_STUB_SITE_COUNT = 3
+
+#: Reported in place of a function name when a stub site has no enclosing
+#: `def test_*` -- at module level, or inside a plain helper. A name is how
+#: this pin cites a site, so a site that has no name must come back as
+#: something that REDS the comparison, never as nothing: a dropped site is a
+#: silent zero, which is the fault family the whole file is written against.
+NO_TEST_FUNCTION = "<no enclosing def test_*>"
 
 
 def load_test_context():
@@ -200,29 +245,62 @@ def test_no_module_global_in_test_context_holds_the_old_tier_a_port():
     the module's NAMESPACE: every string global, and every string inside a
     tuple/list/dict global, must not be a Tier A URL on the old port.
 
-    `http://stub:8000` is explicitly ALLOWED and that is deliberate:
-    `test_context.py:2068`, `test_context.py:2100` and `test_context.py:2162`
-    pass it into `tier_a_counter` as a FIXTURE string that is never dialled,
-    and changing those would be the fixture-versus-dialled-default confusion
-    that cost a whole sweep on task 147. The pin is about LOOPBACK, which is
-    the only thing a probe can reach.
+    `http://stub:8000` is explicitly ALLOWED and that is deliberate. Three
+    tests in `test_context.py` --
 
-    THOSE THREE NUMBERS ARE MACHINE-CHECKED by the arm below, which parses
-    them back out of this docstring and asserts them EQUAL to the lines that
-    carry the string. They were wrong when written -- `:1960`, `:1992` and
-    `:2054`, eighty-eight lines off, against a pre-final draft -- and two of
-    the three were cited in the abbreviated `:NNNN` form, which is why a
-    reader could not even tell what file they were in. Each one is spelled
-    with its filename for that reason.
+      * `test_token_counter_falls_back_when_the_template_demands_a_user_turn`
+      * `test_token_counter_leaves_a_working_template_untouched`
+      * `test_the_calibration_probe_carries_no_tools_so_the_tool_block_is_not_subtracted`
+
+    -- pass it into `tier_a_counter` as a FIXTURE string that is never
+    dialled, and changing those would be the fixture-versus-dialled-default
+    confusion that cost a whole sweep on task 147. The pin is about LOOPBACK,
+    which is the only thing a probe can reach.
+
+    THOSE THREE NAMES ARE MACHINE-CHECKED by the arm below, which parses
+    `test_context.py` with `ast`, takes every `tier_a_counter` call whose
+    first argument is the stub literal, and asserts the `def test_*` those
+    calls sit in EQUAL -- as a sorted multiset -- to
+    `CITED_STUB_SITE_FUNCTIONS`, and their number equal to
+    `CITED_STUB_SITE_COUNT`. Both of those are literals of this file, so the
+    equality is a reading against a hand-written claim and not against
+    itself. It also asserts each of the three names is defined exactly once in
+    that file, because a citation by name is worth no more than the name's
+    uniqueness, and that this docstring still spells all three.
+
+    **WRONG WHEN WRITTEN, 2026-10-09**: `:1960`, `:1992` and `:2054`,
+    eighty-eight lines off, against a pre-final draft of `test_context.py`,
+    and two of the three in the abbreviated `:NNNN` form, so a reader could
+    not even tell what file they were in.
 
     **RENUMBERED +8 ON 2026-10-13 BY 147 B.2, WHICH MOVED THEM RATHER THAN
     FOUND THEM WRONG** (`:2059`/`:2091`/`:2153` -> `:2067`/`:2099`/`:2161`).
     That commit gave `test_main_turns_the_refusal_into_a_named_exit_1` two
     fixture tier URLs -- eight lines, well above these three -- because
     `config_from` now refuses an unset `BRAIN_TIER_*_URL` before `serve` is
-    reached. Recorded as a MOVE on purpose: a corrected citation with no note
-    is indistinguishable from one that was always right, and the record would
-    then lose the fact that this arm is what caught it. It did its job twice.
+    reached.
+
+    **RENUMBERED +1 ON 2026-10-16 BY 204** (`:2067`/`:2099`/`:2161` ->
+    `:2068`/`:2100`/`:2162`), when 204 rewrapped a docstring about fifteen
+    hundred lines ABOVE these three -- the live-run output path moving out of
+    `bench/` -- and it gained one line. Nothing about the sites changed; the
+    pin was red in five gates and gx10-2 corrected the integers by hand
+    (`2c56b5f4`). Each move is recorded rather than quietly fixed because a
+    corrected citation with no note is indistinguishable from one that was
+    always right, and the record would then lose the fact that this arm is
+    what caught it. It did its job three times.
+
+    **RE-ANCHORED FROM LINE NUMBERS TO THE AST ON 2026-10-16**, which is why
+    the citation above is three names and no longer three integers. THE TRADE,
+    and it was gx10-2's constraint when the repair was handed over: a reflow
+    of `test_context.py` now reds NOTHING, because a function name does not
+    move when a line above it does; a FOURTH site still reds, on the literal
+    count as well as on the name multiset; and a RENAME of one of these three
+    still reds, which is right -- a citation to a name that is gone is as stale as
+    one to a line that moved. What is given up is having the line numbers in
+    this prose, so the arm below prints the sites' CURRENT lines in its own
+    failure message: a reader who needs them gets them from the measurement
+    instead of from a sentence that cannot stay true.
     """
     module = load_test_context()
 
@@ -259,7 +337,114 @@ def test_no_module_global_in_test_context_holds_the_old_tier_a_port():
                      "above means nothing")
 
 
-def test_the_cited_stub_sites_are_the_lines_that_carry_the_stub_url():
+def callee_name(func):
+    """The NAME a call is spelled with: `f(...)` -> `"f"`, `m.f(...)` -> `"f"`.
+
+    `None` for anything else -- a call of a subscript, or of another call --
+    which is not `tier_a_counter` under any spelling either way.
+    """
+    if isinstance(func, ast.Name):
+        return func.id
+    if isinstance(func, ast.Attribute):
+        return func.attr
+    return None
+
+
+def stub_sites_by_function(source):
+    """Every `tier_a_counter(<the stub literal>, ...)` call in `source`, as
+    `(line number, enclosing function name)` pairs, found by PARSING.
+
+    THIS IS THE SEMANTIC CLAIM ARM 3'S PROSE MAKES, and it is the whole reason
+    the anchor is an AST and not a grep. `test_context.py` spells
+    `tier_a_counter` FOURTEEN times (measured 2026-10-16, anchored grep):
+    four imports -- one at module level, three inside tests -- one mention in
+    a docstring, and NINE calls. Six of those nine pass `tier_a_base`, the
+    fixture that reads Tier A's port out of the engine's own argv; three pass
+    the stub string. A text scan for the string finds the three but cannot say
+    they are arguments of that call; a text scan for `tier_a_counter` counts
+    all fourteen, five of which are not calls at all. Only the parse separates
+    them, and that separation is what ARM 3's allowance is about.
+
+    THE NAME REPORTED IS THE OUTERMOST ENCLOSING `def test_*`, not the
+    innermost `def`. That is not fastidiousness: nested helper names in
+    `test_context.py` are REUSED, measured 2026-10-16 by an AST census of all
+    109 of its definitions -- `get` four times, `query` four times, `handler`
+    three times, `__init__` three times, none of them at module level. A site
+    landing inside a nested `handler` would, under an innermost anchor, be
+    cited to a name that names three things, and this arm would pass while
+    pointing at nothing a reader could find. The outermost `def test_*` is a
+    name pytest can collect and `ARM 3b` asserts is defined exactly once.
+
+    A site with NO enclosing `def test_*` -- at module level, or inside a
+    plain helper -- comes back as `NO_TEST_FUNCTION`, which reds the
+    comparison. It is not dropped, because a dropped site is a silent zero.
+
+    THREE KNOWN BLIND SPOTS, and they are blind spots and not bugs because
+    every one of them fails toward RED -- the site vanishes, the count falls
+    to two, and the arm says so. They are PLANTED in ARM 3b's control, with
+    comments, so the boundary is found in the test rather than in a receipt:
+
+      1. the stub URL must be the FIRST POSITIONAL argument. `base=<stub>` is
+         invisible.
+      2. it must be a plain literal in argument position. `tier_a_counter(
+         SOME_CONST, ...)` with `SOME_CONST = "<the stub>"` is a real fourth
+         site this cannot see; so is a string built from parts.
+      3. the callee must be SPELLED `tier_a_counter`, as a bare name or as an
+         attribute (`tokenizer.tier_a_counter(...)` IS found -- see
+         `callee_name`). An `import ... as` ALIAS is not: the call then spells
+         another name and nothing in the AST ties it back without resolving
+         imports. `test_context.py` imports the symbol four times today (once
+         at module level, three times inside tests) and aliases it none, so
+         this is a live risk rather than a present fault.
+    """
+    sites = []
+
+    def walk(node, stack):
+        for child in ast.iter_child_nodes(node):
+            if (isinstance(child, ast.Call)
+                    and callee_name(child.func) == "tier_a_counter"
+                    and child.args
+                    and isinstance(child.args[0], ast.Constant)
+                    and child.args[0].value == STUB_URL):
+                anchor = next((n for n in stack if n.startswith("test_")),
+                              NO_TEST_FUNCTION)
+                sites.append((child.lineno, anchor))
+            inner = (
+                [*stack, child.name]
+                if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))
+                else stack)
+            walk(child, inner)
+
+    walk(ast.parse(source), [])
+    return sorted(sites)
+
+
+def def_name_census(source):
+    """Every `def` name in `source`, as `{name: (at module level, anywhere)}`.
+
+    ARM 3b cites a site by the name of the test it sits in, and NAMING A SITE
+    ASSERTS ITS COUNT FIRST: a name that is defined twice cites two things and
+    identifies neither. `(1, 1)` is the only reading that makes a citation
+    mean one place in the file.
+
+    Counted by parse rather than by an anchored `^def ` grep because a grep
+    sees only column zero, which is exactly the nested redefinitions that
+    make this check worth having.
+    """
+    tree = ast.parse(source)
+    total = {}
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            total[node.name] = total.get(node.name, 0) + 1
+    module_level = {}
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            module_level[node.name] = module_level.get(node.name, 0) + 1
+    return {name: (module_level.get(name, 0), count)
+            for name, count in total.items()}
+
+
+def test_the_cited_stub_sites_are_the_functions_that_pass_the_stub_url():
     """ARM 3b. THE CITATION IN ARM 3'S DOCSTRING IS CHECKED, NOT PROSE.
 
     A `file:line` nobody verifies goes stale and says nothing when it does,
@@ -268,30 +453,228 @@ def test_the_cited_stub_sites_are_the_lines_that_carry_the_stub_url():
     written against a pre-final draft of `test_context.py`, and no gate in the
     suite could tell -- the citation is the ONE part of ARM 3 that was prose.
 
-    So the numbers are parsed back OUT of that docstring and checked against
-    the lines that really carry the string, EQUAL and not merely contained:
-    equality is what notices a fourth site appearing as well as a cited one
-    moving. The reader's control is the sites it finds being non-zero and the
-    cited count being 3 -- a loader that read nothing, or a regex pointed at
-    the wrong text, would fail those rather than pass by emptiness.
+    THIS ARM USED TO PARSE THREE INTEGERS back out of that docstring and
+    assert them equal to the lines carrying the string. The equality was true
+    and it was anchored to the wrong thing: ANY edit above the sites reddened
+    it, and two did -- 147 B.2 on 2026-10-13 and 204 on 2026-10-16, the second
+    for a rewrap fifteen hundred lines away, red in five gates, fixed by hand.
+    Since 2026-10-16 the anchor is the parse: a site is
+    `tier_a_counter(<the stub literal>, ...)` and the citation is the name of
+    the outermost `def test_*` it sits in.
+
+    TWO HAND-WRITTEN FACTS, ONE READING, AND THEY ARE NOT ONE FACT TWICE.
+    `CITED_STUB_SITE_FUNCTIONS` and `CITED_STUB_SITE_COUNT` are literals of
+    this file; the sites come out of `test_context.py`. An equality between
+    two halves of ONE AST walk agrees with itself whatever the file says --
+    the `REFLECTIVE_SOURCES` shape -- so neither side of either equality here
+    is derived from the other. The names are compared as a SORTED MULTISET and
+    the count is written out as `3` rather than as
+    `len(CITED_STUB_SITE_FUNCTIONS)`, and those two choices are what make the
+    pair non-redundant in both directions: a fourth site in a NEW function
+    reds the names, a fourth site INSIDE one of the three cited functions reds
+    the count and leaves a set of names agreeing with itself, and a multiset
+    reds on it too.
+
+    AND A NAME IS WORTH NO MORE THAN ITS UNIQUENESS, so each cited name must
+    be defined exactly once at module level and once anywhere. This is not
+    hypothetical in that file: an AST census of its 109 definitions on
+    2026-10-16 found `get` four times, `query` four times, `handler` and
+    `__init__` three times each, every one of them NESTED. A citation to a
+    name that names three things identifies nothing, and the arm would pass
+    while pointing nowhere. All three cited names read `(1, 1)` today; the
+    assertion is there for the day one does not.
+
+    EQUALITY, NOT CONTAINMENT, which is the trade gx10-2 set when this repair
+    was handed over: **a fourth site reds on the integer and on the name
+    multiset, a moved site reds on nothing.** Containment would buy the second
+    and lose the first, and noticing a fourth site is most of what this pin is
+    for.
+
+    AND THE FINDER IS SEEN TO WORK BEFORE IT IS BELIEVED, against synthetic
+    sources written below rather than against the file under scan, and through
+    THE SAME ENTRY POINT the real assertion uses -- `stub_sites_by_function`
+    takes source text in both cases, so the control cannot certify a code path
+    the real reading never takes. The control is shown both halves of itself:
+    four sites it MUST find (including one nested inside a `handler`, the name
+    that really is defined three times, and one spelled as an ATTRIBUTE, which
+    a bare-`ast.Name` matcher would be blind to), and five it must NOT count
+    -- the `tier_a_base` fixture, a call of another name, and the three KNOWN
+    BLIND SPOTS of `stub_sites_by_function` planted with comments naming them
+    as such. A check shown only the cases it must reject has been shown half
+    of itself; a finder that silently returned nothing would satisfy every
+    count-shaped claim about absence forever, which is the fault family this
+    file exists to refuse and the reason ARM 3 plants
+    `_PLANTED_FOR_THE_CONTROL` in a namespace it has just scanned.
+
+    The synthetic sources interpolate `STUB_URL` rather than spelling the
+    string, so the control searches for the SAME needle the real assertion
+    does; a control carrying its own copy would certify a different search.
     """
+    # (1) THE CONTROL FIRST, through the same entry point as the real reading.
+    must_find = [
+        "test_one_passes_it_plainly",
+        "test_two_passes_it_with_keywords",
+        "test_three_hides_its_site_in_a_handler",
+        "test_four_spells_the_callee_as_an_attribute",
+    ]
+    synthetic = (
+        # ---- the four sites the finder MUST report, in line order ----
+        "def test_one_passes_it_plainly():\n"
+        f"    n = tier_a_counter({STUB_URL!r}, 'm')\n"
+        "\n\n"
+        "def test_two_passes_it_with_keywords():\n"
+        f"    n = tier_a_counter({STUB_URL!r}, 'm', enable_thinking=False)\n"
+        "\n\n"
+        # Nested, and nested inside `handler` -- a name test_context.py really
+        # does define three times. The site must be cited to the TEST.
+        "def test_three_hides_its_site_in_a_handler():\n"
+        "    def handler():\n"
+        f"        return tier_a_counter({STUB_URL!r}, 'm')\n"
+        "    return handler\n"
+        "\n\n"
+        # An ATTRIBUTE spelling, which `callee_name` resolves. A matcher that
+        # accepted only a bare `ast.Name` is BLIND here and reports three.
+        "def test_four_spells_the_callee_as_an_attribute():\n"
+        f"    n = tokenizer.tier_a_counter({STUB_URL!r}, 'm')\n"
+        "\n\n"
+        # ---- and the known-negatives, every one planted on purpose ----
+        # THE REAL DISTINCTION, and the one the parse is here to draw: the
+        # fixture, which reads Tier A's port out of the engine's own argv. Six
+        # calls in test_context.py look like this and none may be counted.
+        "def test_live_takes_the_fixture(tier_a_base):\n"
+        "    n = tier_a_counter(tier_a_base, 'm')\n"
+        "\n\n"
+        # A different callee entirely.
+        "def test_a_call_of_another_name():\n"
+        f"    n = other_counter({STUB_URL!r}, 'm')\n"
+        "\n\n"
+        # KNOWN BLIND SPOT 1: not the first positional argument.
+        "def test_a_keyword_argument_is_not_seen():\n"
+        f"    n = tier_a_counter('m', base={STUB_URL!r})\n"
+        "\n\n"
+        # KNOWN BLIND SPOT 2: a named constant in argument position. This is a
+        # GENUINE stub site that the parse cannot see without resolving the
+        # name, and it is the most plausible of the three to appear for real.
+        # Accepted because it fails toward RED -- the site vanishes, the count
+        # falls to two and the first assertion below says so -- never toward a
+        # false green.
+        f"SOME_CONST = {STUB_URL!r}\n"
+        "\n\n"
+        "def test_a_named_constant_is_not_seen():\n"
+        "    n = tier_a_counter(SOME_CONST, 'm')\n"
+        "\n\n"
+        # KNOWN BLIND SPOT 3: an `import ... as` alias. The call then spells
+        # another name and nothing in the tree ties it back without resolving
+        # imports. test_context.py imports the symbol four times and aliases
+        # it none, so this is a live risk and not a present fault.
+        "from brain.context.tokenizer import tier_a_counter as tac\n"
+        "\n\n"
+        "def test_an_aliased_callee_is_not_seen():\n"
+        f"    n = tac({STUB_URL!r}, 'm')\n"
+    )
+    control = stub_sites_by_function(synthetic)
+    assert [name for _, name in control] == must_find, (
+        f"the finder read {control} out of a nine-function source holding four "
+        f"sites it must find and five it must not. Expected {must_find}. "
+        "Until it reports those four and only those four, its verdict about "
+        "test_context.py below is worth nothing: an empty finder satisfies an "
+        "equality by emptiness, the fixture call and the foreign callee are "
+        "what the parse exists to exclude, and the attribute spelling is the "
+        "half a bare-name matcher would silently miss.")
+    assert all(line > 0 for line, _ in control), control
+
+    # (1b) AND THE SENTINEL IS EXERCISED, on its own source. A site with no
+    #      enclosing `def test_*` has to come back NAMED and red rather than
+    #      dropped, or the finder's claim not to drop anything is untested.
+    orphans = stub_sites_by_function(
+        f"n = tier_a_counter({STUB_URL!r}, 'm')\n"
+        "\n\n"
+        "def helper():\n"
+        f"    return tier_a_counter({STUB_URL!r}, 'm')\n")
+    assert [name for _, name in orphans] == [NO_TEST_FUNCTION] * 2, (
+        f"a module-level stub site and one inside a plain helper came back as "
+        f"{orphans}; both must be {NO_TEST_FUNCTION!r}, which reds the "
+        "comparison. If either were dropped the count below would fall "
+        "silently and read like an absence.")
+
+    # (2) THE REAL READING, by parse and not by line.
+    source = TEST_CONTEXT.read_text(encoding="utf-8")
+    sites = stub_sites_by_function(source)
+    where = ", ".join(f"{name} (line {line})" for line, name in sites)
+    assert len(sites) == CITED_STUB_SITE_COUNT, (
+        f"{TEST_CONTEXT} passes {STUB_URL!r} into `tier_a_counter` at "
+        f"{len(sites)} sites, not the {CITED_STUB_SITE_COUNT} ARM 3 cites: "
+        f"{where}. A fourth site is the thing this equality exists to notice, "
+        "including a fourth inside one of the three functions already cited: "
+        "read it, decide whether it is a fixture string like the other three "
+        "or an address something will dial, and only then raise "
+        "`CITED_STUB_SITE_COUNT` and add its function to "
+        "`CITED_STUB_SITE_FUNCTIONS`.")
+    assert sorted(name for _, name in sites) == sorted(
+            CITED_STUB_SITE_FUNCTIONS), (
+        f"the stub sites in {TEST_CONTEXT} sit in "
+        f"{sorted(name for _, name in sites)}; ARM 3 cites "
+        f"{sorted(CITED_STUB_SITE_FUNCTIONS)}. The sites are at {where}. "
+        "Compared as a sorted multiset, so a repeat counts: a name that no "
+        "longer matches is a RENAME or a relocated site, never a reflow -- "
+        "correct `CITED_STUB_SITE_FUNCTIONS` and ARM 3's docstring together, "
+        "because the two are the citation and they are checked against each "
+        "other below.")
+
+    # (2b) AND EACH CITED NAME NAMES EXACTLY ONE THING. Naming a site asserts
+    #      its count first: a name defined twice cites two places and
+    #      identifies neither, and this arm would pass while pointing nowhere.
+    census = def_name_census(source)
+    ambiguous = {n: census.get(n, (0, 0)) for n in CITED_STUB_SITE_FUNCTIONS
+                 if census.get(n, (0, 0)) != (1, 1)}
+    assert ambiguous == {}, (
+        f"{TEST_CONTEXT} does not define each name ARM 3 cites exactly once "
+        f"at module level and once anywhere: {ambiguous}, read as "
+        "(module level, anywhere). All three read (1, 1) on 2026-10-16, when "
+        "a census of that file's 109 definitions also found `get` and `query` "
+        "four times each and `handler` and `__init__` three times each, all "
+        "nested -- so a duplicate name here is a real shape, not a "
+        "hypothetical, and a citation to one is worth nothing. Fix the name "
+        "before trusting the two equalities above.")
+
+    # (3) AND THE STRING APPEARS NOWHERE ELSE IN THAT FILE. A second,
+    #     INDEPENDENT reading -- a text scan, not the parse -- and it is the
+    #     half the old line-number equality bought that the parse alone would
+    #     drop: a stub URL in a comment, or one reached through any of the
+    #     three blind spots above, leaves the AST count at three and moves
+    #     this. It is a COUNT and not a set of line numbers, so a reflow
+    #     cannot move it.
+    carry = [i for i, line in enumerate(source.splitlines(), 1)
+             if STUB_URL in line]
+    assert len(carry) == CITED_STUB_SITE_COUNT, (
+        f"{len(carry)} lines of {TEST_CONTEXT} carry {STUB_URL!r} -- lines "
+        f"{carry} -- but {len(sites)} of them are first arguments of "
+        f"`tier_a_counter`: {where}. The two readings have to agree at "
+        f"{CITED_STUB_SITE_COUNT}; where they differ the string is somewhere "
+        "the parse cannot see it as a fixture argument, which is the "
+        "ambiguity ARM 3's allowance is written to exclude.")
+
+    # (4) AND ARM 3'S PROSE STILL HAS TO AGREE WITH THE PIN. This is what the
+    #     line-number version bought and it is not given up: the docstring is
+    #     where a reader looks, so every cited name must be named in it, and
+    #     no `file:line` citation may creep back in -- nothing verifies one of
+    #     those any more, which is why they moved out.
     doc = test_no_module_global_in_test_context_holds_the_old_tier_a_port.__doc__
     assert doc, "ARM 3's docstring is where the citation lives"
-    cited = sorted({int(n) for n in re.findall(r"test_context\.py:(\d+)", doc)})
-    assert len(cited) == 3, (
-        f"ARM 3 cites {len(cited)} lines of test_context.py, {cited}; this pin "
-        "is written for the three fixture sites and its denominator is pinned "
-        "so a dropped citation cannot pass by subtraction")
-
-    lines = TEST_CONTEXT.read_text(encoding="utf-8").splitlines()
-    carry = sorted(i for i, line in enumerate(lines, 1) if STUB_URL in line)
-    assert carry, (
-        f"no line of {TEST_CONTEXT} carries {STUB_URL!r}, so this reader found "
-        "nothing and its verdict about the citation would be vacuous")
-    assert cited == carry, (
-        f"ARM 3's docstring cites {cited} as the lines passing {STUB_URL!r} "
-        f"into `tier_a_counter`; the lines that actually carry it are {carry}. "
-        "Correct the docstring -- a citation nothing verifies goes stale again.")
+    unnamed = sorted(n for n in CITED_STUB_SITE_FUNCTIONS if n not in doc)
+    assert unnamed == [], (
+        f"ARM 3's docstring does not name {unnamed}, so its prose and this "
+        "pin disagree about which sites may carry the stub URL. The pin is "
+        "the citation of record; the prose has to read like it, or the next "
+        "reader is back to trusting a sentence.")
+    stale = re.findall(r"test_context\.py:(\d+)", doc)
+    assert stale == [], (
+        f"ARM 3's docstring carries a live `file:line` citation again: "
+        f"{stale}. The citation moved to function names on 2026-10-16 exactly "
+        "because nothing can keep a line number true across a reflow of "
+        "test_context.py, and nothing in this suite checks these -- write a "
+        "line number only as a bare `:NNNN` inside the dated history, where "
+        "it records where a site WAS and claims nothing about where it is.")
 
 
 def test_every_live_test_in_test_context_takes_the_engine_resolved_fixture():
