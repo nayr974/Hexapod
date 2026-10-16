@@ -3450,6 +3450,16 @@ other worker's box; a brief names the box it is for.
   the reason for the change is the record of 2026-10-14/15: ~58 minutes per
   landing at 8,803 tests, receipts voided by the other box's pushes (176, 181,
   183 three times), and one box publishing for both.
+- NOTHING IS COMMITTED IN THE LIVE TREE, RECORDS INCLUDED: on 2026-10-15 two docs-only
+  commits (results 190 and results 194 stage 1) were made directly in gx10-1's live
+  checkout while the same files were committed in a worktree and rebased onto origin
+  with new hashes, so the live `main` could not fast-forward and `git cherry` called
+  one of them not-upstream; gx10-1 tested the CONTENT (0 of 815 added lines missing
+  from origin's copies, both files byte-identical, personality.md strictly older in
+  the live tree) and reset to origin/main guarded on HEAD and a clean tree in the
+  same write (02:1xZ). The live tree receives commits by `git pull` alone; a record
+  written on the box travels through the worktree with the code it describes, and a
+  divergence is resolved by comparing content, never by trusting a patch-id marker.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
