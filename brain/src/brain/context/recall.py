@@ -68,6 +68,7 @@ produces it. See `bench/11/partC/ASSEMBLY-NOTE.md`.
 from __future__ import annotations
 
 import dataclasses
+import datetime as _dt
 import json
 import logging
 import re
@@ -82,6 +83,7 @@ from ..row_keys import (
     RECALL_UNSCOPED_REFUSED_SOURCE,
 )
 from .blocks import approx_tokens
+from .stamps import render_stamp
 
 log = logging.getLogger(__name__)
 
@@ -241,6 +243,11 @@ def recall(
     session_id: str | None = None,
     exclude: Iterable[tuple[str, int]] = (),
     clock: Callable[[], float] = time.perf_counter,
+    #: TASK 211: the ROBOT'S zone, as a tzinfo and never a name (110 B.5).
+    #: `None` renders UTC, which is the pre-211 behaviour and is what a
+    #: caller with no zone gets -- deliberately not the BOX's zone, because
+    #: a box that happens to match the robot would hide the bug.
+    tz: _dt.tzinfo | None = None,
 ) -> RecallResult:
     """Look `query_text` up in the store and render the recall block.
 
@@ -365,7 +372,7 @@ def recall(
         reason = "empty"
     return RecallResult(
         hits=tuple(ordered),
-        block=render_recall_block(ordered, truncated=truncated),
+        block=render_recall_block(ordered, truncated=truncated, tz=tz),
         truncated=truncated,
         reason=reason,
         embed_ms=round(embed_ms, 3),
@@ -824,6 +831,7 @@ def render_recall_block(
     *,
     truncated: bool = False,
     budget_tokens: int = BLOCK_TOKENS,
+    tz: _dt.tzinfo | None = None,
 ) -> str:
     """The recall block, or "" when there is nothing to recall.
 
@@ -841,7 +849,7 @@ def render_recall_block(
         hits: list[Hit] = list(results.hits)
     else:
         hits = list(results)
-    lines = [f"- {_line(h)}" for h in hits if snippet(h.text)]
+    lines = [f"- {_line(h, tz)}" for h in hits if snippet(h.text)]
     if not lines:
         return ""
     head = [BLOCK_HEADER, BLOCK_GUARD]
@@ -860,18 +868,18 @@ def render_recall_block(
     return "\n".join(head + kept + foot)
 
 
-def _line(hit: Hit) -> str:
-    """``2026-09-05 14:32 · ryan · the kettle keeps tripping the breaker``."""
-    stamp = _short_ts(hit.ts)
+def _line(hit: Hit, tz: _dt.tzinfo | None = None) -> str:
+    """``2026-09-05 14:32 · ryan · the kettle keeps tripping the breaker``.
+
+    TASK 211: the stamp is rendered in the ROBOT'S zone, by the one renderer
+    `## Now` is made to agree with (`context.stamps.render_stamp`). Before
+    2026-10-16 this line showed the stored UTC stamp with the `T` swapped for
+    a space, seven hours off the `## Now` line beside it, and the inner life
+    spent a pass reasoning about the gap.
+    """
+    stamp = render_stamp(hit.ts, tz)
     parts = [p for p in (stamp, hit.label()) if p]
     return " · ".join([*parts, snippet(hit.text)])
-
-
-def _short_ts(ts: str | None) -> str:
-    if not ts:
-        return ""
-    text = str(ts).replace("T", " ")
-    return text[:16]  # minute granularity, like `## Now`
 
 
 __all__ = [

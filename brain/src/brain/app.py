@@ -75,6 +75,7 @@ import argparse
 import asyncio
 import contextlib
 import dataclasses
+import functools
 import logging
 import os
 import pathlib
@@ -82,6 +83,7 @@ import re
 import sys
 import time
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from . import __version__
 from .context.align import DEFAULT_TIER_A_LOG
@@ -2358,7 +2360,20 @@ class Brain:
             # Task 11 Part C: the recall block on the interactive turn, and the
             # `embeddings` row after each `turns` row (store contract rule 6).
             # Both are `None` when `BRAIN_RECALL=0`, which is the slice-1 path.
-            recall=recall_for_turn if cfg.recall else None,
+            #: TASK 211: recall's stamps are rendered in the ROBOT'S zone, and
+            #: the zone is taken from THE ASSEMBLER'S OWN `tz` rather than
+            #: from a second source, so the recall lines and the `## Now`
+            #: line cannot disagree — which is the whole defect. Before
+            #: 2026-10-16 recall rendered the stored UTC stamp and `## Now`
+            #: rendered `ZoneInfo(tz)`, seven hours apart in the same prompt,
+            #: and the inner life spent a pass reasoning about the gap
+            #: (Ryan, 23:0xZ). A tzinfo and never a name: 110 B.5 passed a
+            #: name into a `tzinfo | None` and cost every turn for six
+            #: minutes after the unmute.
+            recall=(
+                functools.partial(recall_for_turn, tz=ZoneInfo(self.assembler.tz))
+                if cfg.recall else None
+            ),
             recall_deadline_s=cfg.recall_deadline_s,
             embed=embed_turn if cfg.recall else None,
             # Task 10 Part D. `PROGRESS` is the process-wide registry the

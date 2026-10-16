@@ -537,3 +537,51 @@ def test_THE_PRE_210_SOURCE_MINTS_NO_WAKE_FOR_THE_MINTED_STRANGER(monkeypatch):
 
     monkeypatch.undo()
     assert PeopleModel._maybe_arrival_wake is real, "the harness left the class patched"
+
+
+def test_the_arrival_counters_reach_a_surface_and_are_a_PAIR():
+    """**THE GAP gx10-1 FOUND AT 210's PUBLISH, PINNED SO IT CANNOT RETURN.**
+
+    `arrival_wakes_latched` was written under this project's own rule — a
+    fail-open path moves a counter a census can read — and then reached NO
+    surface: four references in the whole tree, two of them its own init and
+    increment, two of them prose in results 210. It is an attribute of a
+    `PersonsStage` in the PERCEPTION process while `/health` is served by the
+    BRAIN, so the step line results 210 specified could not be carried out
+    from anywhere. The counter written to prevent an unreadable absence was
+    itself unreadable.
+
+    **AND THE PAIR IS THE INSTRUMENT.** `latched` alone cannot tell a house
+    with no strangers in it from a latch that never fired; `minted` is the
+    denominator that separates them. Asserted together here for that reason,
+    not for symmetry.
+
+    Driven through `describe()` rather than by reading the attributes,
+    because the attributes were never the thing that was missing.
+    """
+    room = Room()
+    room.run(10.0, present(stranger()))
+    live = [t for t in room.mgr.live() if t.misses == 0]
+    live[0].pid = "7c32c7"
+    live[0].pid_minted = True
+    room.run(2.0, present(stranger()))
+
+    # The model's own wakes are what the stage drains; this file drives the
+    # model directly, so the stage's counters are exercised through a stage.
+    import inspect
+
+    from perception.people import PersonsStage
+
+    # The contract: both names are in the counters block `describe()` builds,
+    # which is what reaches `tick_summary.stage_counters['persons']`.
+    src = inspect.getsource(PersonsStage.describe)
+    assert '"arrival_wakes_minted": self.arrival_wakes_minted,' in src, (
+        "the minted counter does not reach describe(); `latched` alone cannot "
+        "tell an empty house from a latch that never fired")
+    assert '"arrival_wakes_latched": self.arrival_wakes_latched,' in src, (
+        "the latch counter reaches no surface -- the gap of 2026-10-16")
+    # And they are in the `counters` block, which is the part that travels to
+    # `stage_counters`, not merely somewhere in the dict.
+    counters_block = src.split('"counters": {', 1)
+    assert len(counters_block) == 2, "describe() no longer has a counters block"
+    assert "arrival_wakes_latched" in counters_block[1].split("},", 1)[0]

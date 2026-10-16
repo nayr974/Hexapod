@@ -1657,6 +1657,10 @@ class PersonsStage:
         self.last_assign: Any = None
         self.last_events: list[Event] = []
         self.pending_wakes: list[dict[str, Any]] = []
+        #: TASK 210: arrival wakes MINTED, process-life -- the denominator
+        #: without which `arrival_wakes_latched` cannot be read (see the
+        #: pair's note in `describe`).
+        self.arrival_wakes_minted = 0
         #: TASK 210: arrival wakes the per-person latch refused, process-life.
         #: A fail-open path writes a row or moves a counter a census can read;
         #: this is that counter, and it is what tells "the latch is working"
@@ -1960,6 +1964,7 @@ class PersonsStage:
                 # 06ed28']` where it wants `['arrival:Ryan']`, same pid, the
                 # named one latched out by the silent one.
                 if wake.get("named"):
+                    self.arrival_wakes_minted += 1
                     self.pending_wakes.append(wake)
                     continue
                 pid = str(wake.get("pid") or "")
@@ -1975,6 +1980,7 @@ class PersonsStage:
                     self.arrival_wakes_latched += 1
                     continue
                 self.ledger.mark_arrival_wake_fired(pid, now)
+                self.arrival_wakes_minted += 1
                 self.pending_wakes.append(wake)
             self.people.wakes = []
 
@@ -2236,6 +2242,33 @@ class PersonsStage:
                 #: Read against `persons.tracker.identity_let_go` on the same
                 #: row: that is the opportunity, this is the outcome.
                 "key_demoted_from_id": self.people.key_demoted_from_id,
+                #: TASK 210, ADDED 2026-10-16 AFTER gx10-1 FOUND THE GAP AT
+                #: 210's OWN PUBLISH. `arrival_wakes_latched` was written
+                #: under the rule that a fail-open path moves a counter a
+                #: census can read, and then reached no surface at all: four
+                #: references in the tree, two of them its own init and
+                #: increment and two of them prose in results 210. It is an
+                #: attribute of a `PersonsStage` in the PERCEPTION process and
+                #: `/health` is served by the BRAIN, so the step line results
+                #: 210 specified could not be carried out from any surface
+                #: either box has. That is the `Gate.decide`-has-no-caller
+                #: shape inside the counter written to prevent it.
+                #:
+                #: THE PAIR IS THE INSTRUMENT, NOT EITHER HALF. `latched` 0
+                #: with `minted` 0 is a house with no strangers in it;
+                #: `latched` 0 with `minted` 5 is a latch that never fired;
+                #: `latched` 3 is the latch working. One number alone cannot
+                #: tell the first two apart, which is the absence this
+                #: counter exists to resolve.
+                #:
+                #: READ THEM WITH `json_each`, NEVER `json_extract`: the key
+                #: is literally `persons.tracker`-shaped -- `stage_counters`
+                #: holds `persons` as a key containing no dot here, but the
+                #: sibling `persons.ledger` and `persons.tracker` keys on the
+                #: same row DO, and a reader that guesses a path gets NULL
+                #: for ever (CLAUDE.md, the key-looks-like-a-path entry).
+                "arrival_wakes_minted": self.arrival_wakes_minted,
+                "arrival_wakes_latched": self.arrival_wakes_latched,
             },
             # Task 35 Part B.1: the admission floor, quoted from the one place
             # it is defined, with the count of sightings it turned away.
