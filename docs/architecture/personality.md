@@ -257,7 +257,7 @@ pay for it. The need itself is never zeroed (a need zeroed is not a need
 damped); it is discharged by the pass, so one mull earns the next only after
 the ramp climbs back. (Corrected 2026-10-16 09:33Z: the first text named quiet hours
 and recency as dampers of this gate; those weights are the mind router's, not
-the social gate's, gx10-2's census for 202.) Its cost is a model
+the social gate's, gx10-2's census for 202. Corrected again 2026-10-16 12:13Z, from the live robot: in production the sleep hold is `_initiate`'s early return before the candidate drain (`moment.py:1979`, 171 step 2's door), three doors before the gate, so the gate's own `resting` refusal is reached only when driven directly; the behaviour is the same and that door writes no occasion row, so the sleeping hours are unrecorded until 206 lands; gx10-2's and gx10-1's reads of the first night.) Its cost is a model
 call's engine time against his turns' latency, priced in the gate's unit
 between a remark and a question; a completed pass discharges the need and a
 refused engine call discharges nothing, so an outage spends no thinking. There
