@@ -113,6 +113,27 @@ worry. What the nightly lacked was any line telling a known, already-fixed
 defect from a new one — the same gap the census family leaves at the other
 end.
 
+### 4a. The chain, which is the strongest statement of why 205 exists
+
+gx10-1's wording, and it is sharper than "the verdict is a function of
+process state":
+
+1. gx10-1 found the `.venv`-in-a-worktree fault and **wrote it into the
+   handoff of `b8f25d35` itself**;
+2. the 00:59Z nightly then ran against that very commit and carried its
+   consequence as ten anonymous anchored reds;
+3. the fix landed 1 h 08 m later at `4efed15b`;
+4. and BOTH boxes read those ten as census noise for most of a day, because
+   eighteen census-voids were sitting in the same column. The brief's relayed
+   count of four, which this box repeated in the table, is the same noise one
+   layer up.
+
+**The defect was known, documented, and still invisible.** That is not a
+census fault — it is a genuine red made invisible by one, which is a
+different and worse thing than a gate crying wolf. A gate that cries wolf
+trains a reader to ignore it; this one buried a real finding by its author's
+own hand while the author was looking at it.
+
 ## 5. The attribution (step 4)
 
 `docs/results/nightly-receipts.md` carries both of today's reds with their
