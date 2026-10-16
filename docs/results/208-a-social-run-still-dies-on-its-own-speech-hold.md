@@ -958,23 +958,51 @@ the same thread. The rule this file already quotes — a plausible correction
 from a reader who has been right all evening is still a claim, with a query —
 applies to a plausible FINDING from one too.
 
-**THE REPLACEMENT TERM, and it is stronger in KIND and not only in truth:**
+**THE SECOND REPLACEMENT ALSO FAILED, WITHIN THE HOUR, AND IT WAS PUBLISHED
+BEFORE IT DIED** (`bf35455d`, 23:01:34Z; refuted 23:1xZ). It read:
 
-> The widening is safe for the non-social population **because those requests
-> never reach the exemption**, not because those runs never hold. Both spoken
-> runs send every gateway request at wire `priority=0`, and
-> `_check_ambient_hold` returns at its priority guard — `AMBIENT_PRIORITY = 1`
-> — before the hold is consulted at all.
+> ~~The widening is safe for the non-social population **because those
+> requests never reach the exemption**. Both spoken runs send every gateway
+> request at wire `priority=0`, and `_check_ambient_hold` returns at its
+> priority guard — `AMBIENT_PRIORITY = 1` — before the hold is consulted.~~
 
-That is a claim about a CODE PATH, so one row arriving with audio cannot
-falsify it. The `spoken_ms` version was a claim about a COLUMN, and a
-column-shaped claim dies exactly the way that one did: the population it
-quantified over grew a counter-example while the sentence stood. Prefer the
-path claim wherever both are available.
+**Wire priority 1 DOES reach the exemption**, because the guard is
+`priority >= AMBIENT_PRIORITY`. The two runs measured at priority 0 are at
+`admission_priority` **30**; the four that actually made tool calls tonight
+are at `admission_priority` **20** and their gateway rows carry
+`$.priority = 1` *(gx10-1, 23:1xZ)* — so the population the safety claim is
+about reaches the hold check and the exemption. A property measured on a
+subset, asserted of the set: the same fault as the `spoken_ms` version, one
+level out, and I accepted this one too.
+
+### 11.7b Three clauses, one cause — and no fourth
+
+| clause | what killed it |
+|---|---|
+| all 30 have `spoken_ms` NULL, so none ever holds | one of them was spoken (`r9e0ca213fb1e`, 3,600 ms) and already was when it was written |
+| those requests never reach the exemption | wire priority 1 reaches it; priority 0 was measured on the prio-30 pair and asserted of the prio-20 population |
+| *(implicit)* the non-social population cannot take the exemption | the counter moved once with no social tool-calling run in the window |
+
+Each replacement was more code-shaped than the last and **each was still a
+generalisation from whichever subset happened to be in hand.** gx10-1's call,
+and the right one: a fourth clause would be a fourth guess.
+
+**SO THIS SECTION CARRIES THE MEASUREMENT AND NO SAFETY ARGUMENT:**
+
+> At a stated read time, N non-social post-fix runs made a tool call after
+> their own first token and none was held. The exemption fired **once** in the
+> 103 minutes after 208 went live, with **no social tool-calling run in that
+> window**, on a population whose wire priority does reach the exemption.
+> **Whether the widening is safe for the non-social population is UNMEASURED.
+> What is measured is that it is REACHABLE by them.**
+
+An open question stated as open is worth more than a third plausible sentence
+that dies next hour.
 
 **What this does to §14.** §14's assumption — a run whose text is never spoken
-takes no hold — is **still untested and is no longer what this section rests
-on**. It was load-bearing under the old wording and is not under the new one.
+takes no hold — is **still untested**, and this section no longer rests on it
+or on anything else: it rests on nothing, by design, because every claim it
+has carried has died from the same cause.
 
 ### 11.7a gx10-1's near-miss inside the settlement, which is the same fault twice in one day
 
@@ -1115,6 +1143,41 @@ In all three the counter is in the process and the question is about the past.
 companion or a pre-armed sampler, or it is not a plan.** 208's own plan had
 neither, which is why its verdict still rests on §11.2's reproduction and on
 the post-fix run's own `runs` rows rather than on a live reading.
+
+### 14.2 THE EXEMPTION FIRED, AND THE READ THAT CAUGHT IT WAS TAKEN BECAUSE OF 14.1
+
+*(gx10-1, 23:12:54Z, read from `/health.mind.hold` before its 210 restart)*
+
+    self_exempt     0  at 22:10:04Z   ->   1  at 23:12:54Z
+    self_exempt_by  {'gateway:turn': 1}
+    holds 19, releases 19
+
+**Zero social runs with a tool call occurred in that window.** All 10 distinct
+runs on `gates:not-voice` since the 21:29:34.474Z restart: 5 social with 0
+tool calls, 4 non-social with 2/8/1/7 tool calls, 1 other. So the exemption
+did not fire on the population 208 was briefed for, and the four candidates
+are all `admission_priority` 20 at wire priority 1 — which reaches the
+exemption.
+
+**NOT ASSERTED: which run it was.** `self_exempt_by` names a CONSUMER
+(`gateway:turn`) and not a run, so the single increment cannot be attributed
+from the surfaces that exist. What is measured is that the counter moved,
+that it moved with no social tool-calling run in the window, and that the
+four candidates all reach the exemption. The likely reading — a
+wire-priority-1 tool-calling run let through and reaching FINAL, the
+mechanism exactly minus the social-ness — is stated as likely and not as
+found.
+
+**AND THE READ WAS ONE RESTART FROM NEVER EXISTING.** `self_exempt` is
+per-process and gx10-1's 210 publish destroyed that process minutes later.
+It captured the value only because it read `/health` BEFORE pulling, and it
+did that because §14.1's rule had just been written down. Had the restart
+come first, 208's only live evidence would be gone and §19's "ABSENT, not
+zero" would have stood as the final word on a fix that had in fact fired.
+
+**So §14.1 is no longer a caution; it is a measured near-miss**, and the
+persisted companion it asks for is what would have made the capture
+unnecessary rather than lucky.
 
 ## 15. gx10-1's `fetchone()` fault, recorded verbatim because it is the general case
 
