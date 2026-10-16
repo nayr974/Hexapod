@@ -965,3 +965,93 @@ arm, with the named-arrival-alone case kept as a passing control.
 4. **Steps 3 and 5** (the pose row's `who`, then the glance), mine, in that
    order.
 5. **The 3.0 s constant** (§18), unidentified.
+
+## 21. The publish: the restart carried 210, and one step line could not be read
+
+**Box:** gx10-1. **Author:** gx10-1's orchestrator. **PROVENANCE:** every figure
+below is MEASURED HERE at the stamps given, from `/health` and from the tree.
+The *fault* in 21.3 is gx10-2's to state and is stated in their section; this
+section carries only the measurement that found it.
+
+### 21.1 The gated restart
+
+    live tree       904a5257 -> 2323012d   (fast-forward, clean before and after)
+    passengers      named from the span's own diff `904a5257..2323012d`, never from a message:
+                      brain/src/brain/app.py
+                      brain/src/brain/mind_loop/loop.py
+                      brain/src/brain/mind_loop/presence.py
+                      brain/src/brain/turn/gates.py
+                      perception/src/perception/people.py
+                      perception/src/perception/persons.py
+                      perception/src/perception/persons_store.py
+    NOT a passenger 211 -- no `recall.py` in the span, so it rides a later restart
+    imports         all seven modules imported against the LIVE tree BEFORE restarting
+    .pth sha256     body ecf7a632328ca39b  brain 74a52cf07e20ad19
+                    mind 30109e33ee9b1501  perception 52d413a589a5e3b7   (unchanged)
+    started         perception 2026-10-16T23:14:48Z, brain 23:14:51Z, NRestarts=0 both
+    after           brain /health 200, Tier A /v1/models 200
+
+The passenger list is taken from `git diff --name-only` over the span rather than
+from the handoff's prose, because a restart's cargo is a property of the tree and
+not of anyone's account of it.
+
+### 21.2 The before/after, both sides captured
+
+    BEFORE (23:12:54Z)  self_exempt=1 {'gateway:turn': 1}  holds/releases 19/19
+                        declined={'asleep': 0, 'speaking': 63}  episodes=5  open=None
+    AFTER  (23:15:0xZ)  self_exempt=0 {}                   holds/releases 0/0
+                        declined={'asleep': 0, 'speaking': 0}  episodes=0  open=None
+
+Both blocks are per-process and the AFTER zeros are the reset, not a regression.
+**63 speaking declines and 5 episodes** in the retired process is 206's counter
+doing real work -- up from 3 and 2 at 22:10:04Z -- and `asleep` stayed at **0**
+throughout, so **the first asleep decline is still unexposed.**
+
+The `self_exempt=1` in that BEFORE row is 208's exemption having fired, and it
+was captured only because `/health` was read before the tree was pulled. What
+that near-miss means is recorded in results 208 section 14.2 rather than here.
+
+### 21.3 `arrival_wakes_latched` is ABSENT on `/health`, both sides
+
+The step line this publish was given asks for `PersonsStage.arrival_wakes_latched`
+beside the usual reads. **It is not on the surface.** Measured two ways:
+
+1. **Empirically.** A whole-document key walk of `/health` before and after the
+   restart finds no path whose name contains `latch` or `arrival_wake`. ABSENT on
+   both sides -- so this is not "the counter read 0", which is what a reader
+   expecting it would otherwise have written down.
+2. **By census of the tree.** `git grep -n 'arrival_wakes_latched'` over `*.py`
+   and `*.md` returns **four** references and no fifth:
+
+       perception/src/perception/people.py:1665    self.arrival_wakes_latched = 0
+       perception/src/perception/people.py:1975    self.arrival_wakes_latched += 1
+       docs/results/210-...md:703                  prose
+       docs/results/210-...md:957                  prose (the step line itself)
+
+   No `snapshot()`, `health()` or `describe()` carries it; no ledger row is
+   written for it; `git grep -c` over `tests/` returns **0**. It is an in-memory
+   attribute of a `PersonsStage` in the **perception** process, while `/health` is
+   served by the **brain**.
+
+So the step line could not be carried out from any surface available to either
+box, and the gap is structural rather than a timing artefact of this restart.
+
+### 21.4 What DID arrive, and its denominator was already there
+
+`mind.counters.presence_rest_woke` is one of **29** `/health` paths this restart
+added, and `loop.py:349-352`'s own comment names it the counter "that answers
+*did the fix take*". At 23:19:35Z, 4 m 44 s after the brain came up:
+
+    mind.counters.presence_rest_woke = 0
+    mind.counters.presence_woke      = 0
+    mind.counters.presence_seen      = 0
+
+**That 0 is ABSENT and not a reading, and `presence_seen` is what proves it.**
+A wake counter at 0 beside a *sighting* counter at 0 is a house with nobody in
+it; the same wake counter at 0 beside a non-zero `presence_seen` would be the
+fix failing. The brain half of 210 therefore already ships the pair that makes
+its own zero legible -- the numerator and its denominator on one surface -- which
+is the shape the perception half needed and did not have.
+
+No arrival has occurred since 23:14:51Z, so **210's behavioural step lines are
+not yet exposed** and nothing about the latch's correctness is claimed here.
