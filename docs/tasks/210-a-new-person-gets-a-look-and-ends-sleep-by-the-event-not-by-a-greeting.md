@@ -123,6 +123,19 @@ conversation for example."
      gains a dated row naming the second latch in the same push as results
      210. If a red survives (a) to (d), the test's docstring property wins and
      the worker names which; no fourth guess.
+   - RULED 2026-10-16 21:35Z on the five survivors (all `len(wakes) == 1`, written when
+     every wake spoke): the property they protect is ONE SPEECH ACT PER PERSON
+     PER VISIT; 'one wake of any kind per visit' is WITHDRAWN here. The five
+     count SPEAKING wakes (the non-speaking kind told by the shared constant
+     both modules import, never a retyped string) and each gains an assertion
+     on the arrival wake where its fixture produces one, at most once per pid
+     per process; the restart test asserts one speaking wake across both
+     processes and an arrival wake at most once per process (a wake, not
+     speech, for a person present at reload is correct under (b)). A LIMIT,
+     recorded and not mechanised: a per-pid latch cannot see a re-mint at 3 s
+     (`consolidate` runs every 60 s on prototypes that accrue after the 20 s
+     dwell), so a stranger who re-mints inside the hour can draw a second
+     non-speaking wake; gx10-1 reads its rate from the store beside step 4.
    - Perception code is in the span, so the receipt is FULL and the replays run
      on gx10-1 before the push (the recordings are there); gx10-2 builds and asks
      gx10-1 for the replay arm.
