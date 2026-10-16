@@ -65,6 +65,21 @@ plus the need's discharge, the turn gap is `W_CONVERSING`.
    it was; the reverse-apply arms show the counter refusing and the night
    zero. A grep asserts no `PASSES_PER_HOUR`, `IDEAS_PER_DAY`, `QUIET_FLOOR`
    or `QUIET_MIN_GAP_S` remains.
+2a. **Step 2's premise corrected** (gx10-2's census, 2026-10-16 09:33Z; ruled by the
+   planning session): `W_QUIET`, `W_RECENCY` and `W_RESTING` are applied by the
+   mind ROUTER (`mind.gate.dampers`, one caller `mind/route.py:254`), not by the
+   social gate (`Gate._dampers`, `moment.py:3168-3208`: `W_CONVERSING` and
+   `W_TOLD_SILENT` only, by its own docstring). So: `QUIET_MIN_GAP_S` is replaced
+   by the DISCHARGE plus the `acted_this_episode` refusal, named as such; 85's
+   fading damper is the one ADDITION to `Gate._dampers`; and NO quiet-hours
+   damper is added to the social gate: night is energy, not a gate (Ryan,
+   RYAN-DECISIONS 26.2), it reaches the decision through the gain clamp and
+   `resting`, and a 22.0 weight there would quieten every speech source too. The
+   night arm asserts what the gate DOES: resting (depth 1.0) refuses the mull
+   before the arithmetic; awake at 03:00 with a starved need (16.0) acts. The
+   gradient figure for the record: with a 22.0 quiet weight a mull at 16.0 would
+   clear a floor of 11.0 only above pressure 17.0 of a 20.0 cap (steady state
+   8.656 held); it goes to Ryan under 86 as the lever he can ask for.
 5a. **The need's value scale** (gx10-2's finding, 2026-10-16 09:28Z): `restless_level` is
    0 to 1 and the gate's `value` is in design section 7's units, so the raw
    level could never clear a cost of 11.0 (139.1 in a new source).

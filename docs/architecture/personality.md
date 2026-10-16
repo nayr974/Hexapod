@@ -187,7 +187,11 @@ intrude = cost(rung) x availability penalty x (1 - welcome)
 act     if benefit > intrude, at the strongest live opening, one draw per episode
 ```
 
-A damper that dominates zeroes the drive and no gain recovers it. The ladder
+A damper that dominates zeroes the drive and no gain recovers it. (Of the
+dampers listed, quiet hours and recency are weights of the mind ROUTER's copy
+of this formula; the social gate applies rest, told to hush and a live
+conversation, meets night through the gain clamp and sleep, and holds a repeat
+by discharge and one draw per episode; 2026-10-16, gx10-2's census.) The ladder
 is ordered by motion on this body: a glance, a perk of the antennas, a short
 non-lexical sound, a small display of emotion, one short remark, a question.
 Escalation climbs one rung per attentive episode on a positive response and
@@ -244,10 +248,16 @@ genuinely new in the frame by SEV's novelty score and never an object
 re-detection, RYAN-DECISIONS 75, the scene trigger off until that score feeds
 it; an overheard subject it may act on), a curiosity touched; events are
 pressure that accumulates, never a trigger that fires once and vanishes. Its
-dampers are the gate's own, quiet hours, rest depth, told to hush, recency, a
-live conversation, so at night the want is damped and not destroyed (a need
-zeroed is not a need damped; a starved enough need may still win, which is the
-gradient), and "not while sleeping" is met with no door. Its cost is a model
+dampers are the gate's own: rest (asleep, the robot does not mull, which is
+how "not while sleeping" is met, 81 and 67), told to hush, a live conversation,
+and the recency of his own turn fading over about two minutes (85). Night
+reaches it as energy and not as a clock (26.2): sleep comes sooner at night, and
+a robot awake at 3 a.m. with a starved need thinks, because nobody is there to
+pay for it. The need itself is never zeroed (a need zeroed is not a need
+damped); it is discharged by the pass, so one mull earns the next only after
+the ramp climbs back. (Corrected 2026-10-16 09:33Z: the first text named quiet hours
+and recency as dampers of this gate; those weights are the mind router's, not
+the social gate's, gx10-2's census for 202.) Its cost is a model
 call's engine time against his turns' latency, priced in the gate's unit
 between a remark and a question; a completed pass discharges the need and a
 refused engine call discharges nothing, so an outage spends no thinking. There
