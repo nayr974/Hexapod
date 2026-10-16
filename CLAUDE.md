@@ -1787,7 +1787,14 @@ other worker's box; a brief names the box it is for.
   the sentence that quotes it, and a timestamp from another host
   carries that host and its offset or is converted before it is
   written; a bare Z is only ever this box's own `date -u`. The Pi runs
-  BST and the GX10s run UTC (and a log whose lines carry a time and no DATE
+  BST and the GX10s run UTC (CORRECTED 2026-10-16 23:28Z, both boxes reading their own
+  `timedatectl`: gx10-1 is `Etc/UTC`, gx10-2 is `America/Vancouver`, so a bare
+  `.astimezone()` or `datetime.now()` is the ROBOT's zone on gx10-2 by
+  coincidence and a day ahead on gx10-1 from 04:00Z to 11:00Z, which is how
+  `store/boundary.py:_local_now` told the model the wrong calendar day seven hours
+  a night and was latent on the box that tested it; a conversion into 'local'
+  names its zone from the owner, never the box, brief 211 step 2b) (and a log
+  whose lines carry a time and no DATE
   is windowed by position, a `tail` known to span only today, before any
   time pattern is applied: `grep '^16:4'` over five days of the engine's
   memwatch returned five days interleaved as one window, gx10-1,

@@ -39,6 +39,22 @@ quoted here; those are its facts.)
   inner-life prompt text carries a raw stamp is a census question, not a guess:
   the briefing block's renderer (`history.py:2238`, `at=record.get("at")`) is one
   candidate for the "briefing with an incorrect timestamp" the reflection named.
+  CORRECTED 2026-10-16 23:28Z (gx10-2's census): `history.py:2238` is `adopt_summary`, the
+  summary's ADOPT site and not a renderer; the planning session labelled a line
+  from its field name. The briefing's renderer is found by the census, not named
+  here. And a second zoneless stamp is already found: `views.py`'s ROOM.md banner
+  renders a UTC isoformat and is model-visible by its own docstring; it is a row
+  in step 1's table and goes through the one renderer.
+- **THE SAME DEFECT ONE LAYER UP, ON A DATE (gx10-1, measured 2026-10-16 23:28Z, in the
+  tree):** `store/boundary.py:_local_now` is `.astimezone()` with no argument,
+  the BOX's zone, and gx10-1's box is `Etc/UTC` (read from `timedatectl`, not
+  assumed) while gx10-2's is `America/Vancouver`. `service_day` applies the
+  04:00 boundary in the box's zone and `context/prelude.py:222` renders it as
+  `Today is <weekday, month day, year>` beside a `## Now` line in the robot's
+  zone. Driven hour by hour through the real function: from 04:00Z (21:00 PDT) to
+  11:00Z (04:00 PDT) the prelude's day is one ahead of the Now line's, seven
+  hours every night. Latent on gx10-2 by coincidence (its box zone is the
+  robot's), so a fix validated there alone shows nothing.
 
 ## Steps
 
@@ -87,6 +103,29 @@ quoted here; those are its facts.)
 6. **The architecture of record.** The planning session adds the sentence to
    7.1; the worker moves no audit row unless the census changes what 7.2 says
    runs, and says so in the results either way.
+
+2b. **The day, not only the stamp (ruled 2026-10-16 23:28Z).** `_local_now` and
+   `service_day` take the robot's zone as a `tzinfo` from the owner, the way
+   `assembly.py:929` passes `ZoneInfo(self.tz)`, never the ambient default (110
+   B.5's rule applied to a function that predates it). The test's fixture is an
+   aware UTC instant inside the window (2026-10-17T05:00:00Z, say) with the
+   robot's zone passed, asserting the robot-zone day: RED on the pre-fix code on
+   a UTC box, and green by coincidence on a Vancouver box, which the results
+   state. An AST pin asserts no bare `.astimezone()` remains under
+   `brain/src/brain/store/` and `brain/src/brain/context/`. THE BOUNDARY MOVES
+   WITH IT AND NO OLD ROW IS REKEYED: `service_day` is the key the store's
+   day-scoped rows are written under (`store.py:438`, `boundary.py:62`, the
+   prelude's day; five call sites today). The worker names every WRITER and
+   READER of a day key from the source, gx10-1 counts the rows under the old
+   boundary per writer on the store (counts by key prefix, never a listing),
+   and the results record them as a known artefact that Ryan's memory reset at
+   the end of development removes (his word, 2026-09-23: stray rows are listed,
+   not deleted). The one-night cost is recorded too: on the landing night a
+   'today' reader sees two keys for one evening, once. A repair that rekeys is
+   NOT ruled; if a reader cannot tolerate the split night, the worker says
+   which and stops. gx10-1 reads the exposure tonight before any of this lands:
+   at about 05:00Z the rendered `Today is` date beside the `## Now` line's
+   date, as two dates and the instant, never recalled text.
 
 ## Done means
 
