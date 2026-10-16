@@ -93,6 +93,19 @@ MOMENT_SOURCES = (SOURCE, f"{SOURCE}_reflect", f"{SOURCE}_remember", f"{SOURCE}_
 TRIGGER_ENDED = "conversation_ended"
 TRIGGER_BRIEFING = "briefing"
 TRIGGER_QUIET = "quiet_pressure"
+#: **THE CAP'S OWN NAME, BECAUSE IT WAS BORROWING THE QUIET TRIGGER'S** (197).
+#: `_cap_cleared` filed its row as `Trigger(TRIGGER_QUIET, "the cap cleared")`,
+#: so the trigger-by-why cross-tab was 1:1 over all 33 rows --
+#: `quiet_pressure` <-> `'the cap cleared'` -- while the REAL quiet why
+#: (`restless %.2f and quiet`, below) had ZERO rows. Every count that ever read
+#: those 33 as the quiet trigger firing was counting cap bookkeeping, and the
+#: trigger that has never fired looked like the busiest one after
+#: `conversation_ended`.
+#:
+#: It is not in `TRIGGERS`: this is not something that can fire, it is the
+#: record of an episode ending. A name in the trigger table would be the same
+#: confusion one layer up.
+TRIGGER_CAP_CLEARED = "cap_cleared"
 
 #: **`scene_change` IS DISABLED, 2026-10-15, RYAN-DECISIONS 75: "yes disable
 #: it".** It is kept as a name because the row history carries it and a census
@@ -906,6 +919,28 @@ class InnerLife:
 
     # -- the guards -------------------------------------------------------
 
+    #: The blocking reasons as KINDS. One of the strings below embeds a NUMBER
+    #: (`f"{since:.0f}s since his last turn"`), so a row carrying the reason
+    #: verbatim would make the elapsed seconds part of the series key and split
+    #: one reason into as many rows as there are values -- 195's
+    #: `over the ephemeral budget (10)` fault, in another writer. An unmapped
+    #: reason folds to `other` and is counted, never passed through.
+    BLOCK_KINDS = {
+        "no engine": "no_engine",
+        "resting": "resting",
+        "a run is in flight": "in_flight",
+        "held": "held",
+    }
+
+    @staticmethod
+    def block_kind(reason: str) -> str:
+        """`reason` as a closed kind."""
+        if reason in InnerLife.BLOCK_KINDS:
+            return InnerLife.BLOCK_KINDS[reason]
+        if reason.endswith("since his last turn"):
+            return "recent_turn"
+        return "other"
+
     def _blocked(self, readings: Readings) -> str:
         """Why this tick may not take a pass, or ''. Brief 181 step 1."""
         if getattr(self.mind, "engine", None) is None:
@@ -950,6 +985,14 @@ class InnerLife:
             #: THE EVENT STAYS ARMED on a block: it has not been thought
             #: about, so the next free tick finds it. Disarming here would
             #: make every busy minute silently eat a trigger.
+            #:
+            #: **AND IT LEAVES A ROW (197 step 2).** Until now a blocked
+            #: firing wrote nothing, so the ledger could not tell "the trigger
+            #: never fired" from "it fired and was blocked" -- the trigger's
+            #: true history was unrecoverable, and an absence read as the
+            #: faculty being idle when it was being held. Counts and kinds
+            #: only: the reason is folded to a closed kind by `block_kind`.
+            self._row(trigger, now=now, blocked=self.block_kind(blocked))
             return {"skipped": blocked, "trigger": trigger.kind}
         used = passes_this_hour(store, now=now)
         if used >= PASSES_PER_HOUR:
@@ -983,7 +1026,7 @@ class InnerLife:
         if self._capped_since is None:
             return
         self._row(
-            Trigger(TRIGGER_QUIET, "the cap cleared", ""),
+            Trigger(TRIGGER_CAP_CLEARED, "the cap cleared", ""),
             now=now, capped="cleared", ticks=self._capped_ticks,
             for_s=round(now - self._capped_since, 1),
         )

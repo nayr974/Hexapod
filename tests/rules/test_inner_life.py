@@ -1322,3 +1322,75 @@ def test_A_FALSY_RUN_ID_DOES_NOT_ERASE_THE_LAST_PASS(store):
     assert got == NOW - 900.0, (
         f"a falsy-but-present run_id must not erase the real pass (got {got!r}); "
         "None here would un-gate the quiet trigger entirely")
+
+
+# ------------------------------- 197: the rows mean what they say
+
+
+def test_A_CAP_CLEAR_ROW_CARRIES_ITS_OWN_NAME_not_the_quiet_triggers(store):
+    """**197 step 1. The name collision gx10-1 measured.**
+
+    `_cap_cleared` filed its row as `Trigger(TRIGGER_QUIET, 'the cap cleared')`,
+    so the trigger-by-why cross-tab was 1:1 over all 33 rows --
+    `quiet_pressure` <-> `'the cap cleared'` -- while the REAL quiet why
+    (`restless %.2f and quiet`) had ZERO rows. Every count that read those 33
+    as the quiet trigger firing was counting cap bookkeeping, and the trigger
+    that has never fired looked like the second busiest.
+
+    `cap_cleared` is deliberately NOT in `TRIGGERS`: it is not something that
+    can fire, it is the record of an episode ending, and a name in the trigger
+    table would be the same confusion one layer up.
+    """
+    loop = make_loop(store, engine=object(), inner_life=True)
+    task = il.InnerLife(loop)
+    task._capped_since = NOW - 300.0
+    task._capped_ticks = 5
+    task._cap_cleared(NOW)
+
+    rows = [json.loads(r["json"]) if isinstance(r["json"], str) else r["json"]
+            for r in store.query("ledger", order="id asc")]
+    closes = [r for r in rows if r.get("capped") == "cleared"]
+    assert len(closes) == 1, closes
+    assert closes[0]["trigger"] == il.TRIGGER_CAP_CLEARED == "cap_cleared"
+    assert closes[0]["trigger"] != il.TRIGGER_QUIET
+    assert il.TRIGGER_CAP_CLEARED not in il.TRIGGERS
+    #: the episode's own facts survive the rename
+    assert closes[0]["ticks"] == 5 and closes[0]["for_s"] == 300.0
+
+
+@pytest.mark.parametrize("reason,kind", [
+    ("no engine", "no_engine"),
+    ("resting", "resting"),
+    ("a run is in flight", "in_flight"),
+    ("held", "held"),
+    ("47s since his last turn", "recent_turn"),
+    ("something nobody declared", "other"),
+])
+def test_A_BLOCKING_REASON_IS_FOLDED_TO_A_KIND(reason, kind):
+    """One reason embeds a NUMBER (`f"{since:.0f}s since his last turn"`), so a
+    row carrying it verbatim would make the elapsed seconds part of the series
+    key and split one reason into as many rows as there are values -- 195's
+    `over the ephemeral budget (10)` fault in another writer."""
+    assert il.InnerLife.block_kind(reason) == kind
+
+
+async def test_A_BLOCKED_FIRING_LEAVES_A_ROW(store):
+    """**197 step 2.** Until now a block wrote nothing, so the ledger could not
+    tell "the trigger never fired" from "it fired and was blocked" -- an
+    absence that read as the faculty being idle when it was being held.
+    """
+    write_scene(store, ended=True)
+    loop = make_loop(store, engine=object(), inner_life=True)
+    #: blocked by the engine being absent, the first clause of `_blocked`
+    loop.engine = None
+    got = await il.InnerLife(loop).run()
+    assert got["skipped"] == "no engine"
+
+    rows = [json.loads(r["json"]) if isinstance(r["json"], str) else r["json"]
+            for r in store.query("ledger", order="id asc")]
+    blocked = [r for r in rows if r.get("blocked")]
+    assert len(blocked) == 1, blocked
+    assert blocked[0]["blocked"] == "no_engine"
+    assert blocked[0]["trigger"] == il.TRIGGER_ENDED
+    #: counts and kinds only: no reason string travels
+    assert "no engine" not in json.dumps(blocked[0])

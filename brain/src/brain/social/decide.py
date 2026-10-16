@@ -366,7 +366,17 @@ class WorthDecider:
         try:
             state = agenda.load(self._store)
             agenda.mark_raised(state, ident, now=float(at))
-            return bool(agenda.save(self._store, state))
+            saved = bool(agenda.save(self._store, state))
+            #: **THE RAISE LEAVES A ROW (197 step 3), AND ONLY ON A SAVE.**
+            #: `mark_raised` is pure state by design, so the row is written
+            #: here, where the store is -- and AFTER the save, so a raise that
+            #: failed to persist leaves no record claiming it happened. The
+            #: row carries a `ref`, never the ident: `Item.ident()` is
+            #: `origin:target:slug(subject)[:48]` and is the subject in words.
+            if saved:
+                agenda.log_lifecycle(self._store, agenda.EVENT_RAISED,
+                                     ident=ident, now=float(at))
+            return saved
         except Exception:  # noqa: BLE001 - a failed drop is the live path
             log.warning("decide: dropping the agenda item raised", exc_info=True)
             return False

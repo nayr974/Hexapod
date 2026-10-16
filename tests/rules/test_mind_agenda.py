@@ -789,3 +789,107 @@ def test_EVERY_WRITER_takes_the_SAME_SIGNATURE_so_collect_can_call_it(store):
     #: agenda's behaviour.
     assert seeded == {"morning greeting", "welcome back"}
     assert seeded == {slug(one["id"]) for one in rituals.SEEDS}
+
+
+# ------------------------------- 197 step 3: the agenda's lifecycle rows
+
+
+SUBJECT = "the dripping kitchen tap he mentioned"
+
+
+def _lifecycle(store):
+    import json as _json
+
+    out = []
+    for row in store.query("ledger", where={"source": agenda.LEDGER_SOURCE},
+                           order="id asc"):
+        payload = row["json"]
+        if isinstance(payload, str):
+            payload = _json.loads(payload)
+        if isinstance(payload, dict) and str(payload.get("event", "")).startswith("agenda."):
+            out.append(payload)
+    return out
+
+
+class _OneItem:
+    """A faculty that offers one item, every time it is asked.
+
+    **NOT `_Writer`: that name is already taken in this file**, by the helper
+    the collect-contract tests use, and appending a second class under it
+    shadowed the first -- two of those tests went red on a TypeError, for a
+    collision rather than for anything about the agenda. A test file's own
+    helpers are a namespace like any other.
+    """
+
+    def __init__(self, it):
+        self._it = it
+
+    def agenda_items(self, store, *, now, tz):
+        return [self._it]
+
+
+def test_AN_ITEMS_CREATE_AND_EXPIRY_EACH_WRITE_ONE_ROW(store):
+    """**197 step 3.** An item lived only in `state.mind.agenda`, which
+    `collect` overwrites every ten minutes, so after it expired NOTHING
+    recorded that it had existed, been raised or been dropped -- 189's keep
+    could be shown to have fired and never shown to have MATTERED. 195's
+    fault, at the agenda.
+    """
+    it = item(subject=SUBJECT, origin="inner_life", best_moment="any",
+              shelf_life_s=3600.0)
+    agenda.collect(store, now=BASE, writers=[_OneItem(it)])
+    rows = _lifecycle(store)
+    assert [r["event"] for r in rows] == ["agenda.created"], rows
+    assert rows[0]["origin"] == "inner_life"
+    assert rows[0]["best_moment"] == "any"
+    assert rows[0]["shelf_life_s"] == 3600.0
+
+    #: RE-OFFERED, NOT RE-CREATED: `add` is a keyed upsert, so a faculty that
+    #: offers the same want every tick must not write a creation row every ten
+    #: minutes.
+    agenda.collect(store, now=BASE + 600.0, writers=[_OneItem(it)])
+    assert [r["event"] for r in _lifecycle(store)] == ["agenda.created"]
+
+    #: and the shelf runs out
+    agenda.collect(store, now=BASE + 7200.0, writers=[])
+    assert [r["event"] for r in _lifecycle(store)] == [
+        "agenda.created", "agenda.expired"]
+
+
+def test_THE_ROWS_CARRY_A_REF_AND_NEVER_THE_SUBJECT(store):
+    """**The must-fail.** `Item.ident()` is
+    `origin:target:slug(subject)[:48]` -- readable English that IS the subject
+    by its own docstring -- so the rows carry `ref_for(ident)`, 16 hex
+    characters of its sha256.
+
+    Asserted over every VALUE at any key, not over a list of field names,
+    because the first way this leaks is not a field called `subject`.
+    """
+    import json as _json
+
+    it = item(subject=SUBJECT, origin="inner_life", best_moment="any",
+              shelf_life_s=3600.0)
+    agenda.collect(store, now=BASE, writers=[_OneItem(it)])
+    agenda.collect(store, now=BASE + 7200.0, writers=[])
+    rows = _lifecycle(store)
+    assert rows, "no lifecycle row was written"
+    for row in rows:
+        blob = _json.dumps(row)
+        assert SUBJECT not in blob, row
+        assert "dripping" not in blob, row
+        assert it.ident() not in blob, row
+        assert len(row["agenda_ref"]) == cand.REF_CHARS
+        int(row["agenda_ref"], 16)  # hex, so it carries no words
+
+
+def test_THE_REF_IS_THE_SAME_SPELLER_THE_SOCIAL_ROW_USES(store):
+    """One hash of one id, imported rather than re-spelled.
+
+    Two hashes of one id is how a join silently stops matching, and
+    `candidates.ref_for` has carried the social row's `agenda_ref` since
+    2026-10-13 -- so a reader can join these rows to that one.
+    """
+    it = item(subject=SUBJECT, origin="inner_life")
+    agenda.collect(store, now=BASE, writers=[_OneItem(it)])
+    row = _lifecycle(store)[0]
+    assert row["agenda_ref"] == cand.ref_for(it.ident())

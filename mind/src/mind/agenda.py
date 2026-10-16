@@ -37,21 +37,25 @@ which is not what a knob is for.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from .candidates import QUEUE_TTL_S, Candidate
+from .candidates import QUEUE_TTL_S, Candidate, ref_for
 from .common import (
     DEFAULT_TZ,
     append_ledger,
     as_float,
     as_int,
+    iso,
     local_date,
     read_state,
     slug,
     write_state,
 )
+
+log = logging.getLogger(__name__)
 
 WRITER = "mind.agenda"
 STATE = "mind.agenda"
@@ -538,6 +542,59 @@ def to_candidate(row: Mapping[str, Any], *, now: float) -> Candidate | None:
 # ------------------------------------------------------------------ the writers
 
 
+#: The lifecycle events. NOT in `TRIGGERS`-style tables anywhere: these are
+#: records of what happened to an item, not things that can be chosen.
+EVENT_CREATED = "agenda.created"
+EVENT_RAISED = "agenda.raised"
+EVENT_EXPIRED = "agenda.expired"
+
+
+def log_lifecycle(store: Any, event: str, *, ident: str, origin: str = "",
+                  best_moment: str = "", shelf_s: float | None = None,
+                  now: float | None = None) -> None:
+    """One ledger row for an item's create, raise or expiry. Never the subject.
+
+    **WHY THE AGENDA NEEDED THIS (197 step 3).** An item lived only in
+    `state.mind.agenda`, which `collect` overwrites every ten minutes, so after
+    it expired NOTHING recorded that it had existed, been raised or been
+    dropped: 189's keep could be shown to have fired and never shown to have
+    MATTERED. That is 195's fault at the agenda -- a state row keyed by name
+    has no history -- and the repair is the same one.
+
+    **THE REF, NOT THE ID.** `Item.ident()` is `origin:target:slug(subject)[:48]`
+    and is READABLE ENGLISH -- it IS the subject, up to 48 characters, by its
+    own docstring. So the row carries `ref_for(ident)`: `REF_CHARS` of its
+    sha256, fixed length, no content. That helper is `candidates.ref_for`,
+    imported rather than re-spelled, because two hashes of one id is how a
+    join silently stops matching. It is the same construct the social row's
+    `agenda_ref` has carried since 2026-10-13, and it is resolvable against
+    this store's own agenda state, which legitimately holds the subject.
+
+    `origin`, `best_moment` and the shelf are closed vocabularies and numbers,
+    so they travel as themselves: they are what a reader of the series needs to
+    ask whether a kept IDEA ever reached an opening.
+
+    Never raises: accounting does not cost the agenda a write.
+    """
+    ref = ref_for(ident)
+    if not ref:
+        return
+    row: dict[str, Any] = {"event": event, "agenda_ref": ref}
+    if origin:
+        row["origin"] = origin
+    if best_moment:
+        row["best_moment"] = best_moment
+    if shelf_s is not None:
+        row["shelf_life_s"] = round(float(shelf_s), 1)
+    if now is not None:
+        row["at"] = round(float(now), 3)
+        row["ts"] = iso(now)
+    try:
+        append_ledger(store, LEDGER_SOURCE, row, writer=WRITER)
+    except Exception:  # noqa: BLE001 - the record never costs the write
+        log.warning("agenda: the %s row was not written", event, exc_info=True)
+
+
 def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
             tz: str = DEFAULT_TZ) -> dict[str, Any]:
     """Ask every faculty for its items, sweep, and save. Returns a count row.
@@ -548,7 +605,13 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
     `brain`'s mind loop is what hands it the real five.
     """
     state = load(store)
+    #: THE IDENTS BEFORE THE SWEEP, so `created` means created and not
+    #: re-offered: `add` is a keyed UPSERT, and a faculty that offers the same
+    #: want every tick would otherwise write a creation row every ten minutes.
+    before = {str(r.get("id")) for r in (state.get("items") or ())}
     dropped = sweep(state, now=now)
+    for ident in dropped:
+        log_lifecycle(store, EVENT_EXPIRED, ident=str(ident), now=now)
     added = 0
     failed = 0
     for writer in writers:
@@ -562,8 +625,15 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
             continue
         for item in offered:
             if isinstance(item, Item):
+                ident = item.ident()
                 add(state, item, now=now)
                 added += 1
+                if ident not in before:
+                    before.add(ident)
+                    log_lifecycle(store, EVENT_CREATED, ident=ident,
+                                  origin=str(item.origin or ""),
+                                  best_moment=str(item.best_moment or ""),
+                                  shelf_s=item.shelf, now=now)
     save(store, state)
     row = {"event": "agenda_collect", "added": added, "dropped": len(dropped),
            "items": len(state.get("items") or ()), "writers_failed": failed}
