@@ -1658,6 +1658,11 @@ class MomentTask:
         #: `BRAIN_DECIDE_WORTH` off, since `perform` then asks nobody and the act
         #: path is bit-for-bit today's.
         self._decider: Any = None
+        #: TASK 202: the inner life, injected the same way and None on every
+        #: process that did not wire it -- which is every box with
+        #: `BRAIN_MIND_INNER_LIFE` off, since `perform` then records
+        #: `no_muller` rather than guessing at a faculty.
+        self._muller: Any = None
         #: TASK 158 D2: the response decider, injected the same way and consulted
         #: only inside `Answerer.score`. Separate object from D3's because the two
         #: questions have their own knob, their own floor and their own counters,
@@ -1778,6 +1783,24 @@ class MomentTask:
         self._hold = hold
         self._tts_ok = tts_ok
         self._speech = speech
+
+    def bind_mull(self, muller: Any) -> None:
+        """Give the task what performing a rung 6 needs: the inner life. TASK 202.
+
+        A SEAM WITH A TEST ON IT, for `bind_speech`'s own reason and 143 item
+        1's: an unbound `muller` is indistinguishable from
+        `BRAIN_MIND_INNER_LIFE` being off -- the robot decides to think and
+        records `no_muller` for ever -- which is precisely the shape that cost
+        799 remarks over eighteen hours with the voice box answering.
+
+        **A CALLABLE IS ALLOWED AND IS WHAT THE APP PASSES.** The faculty does
+        not exist when this task is built: `inner_life.register_jobs` sets
+        `mind.inner_life` during the scheduler build, which happens after the
+        social block. `perform` resolves the callable at the moment of use, so
+        a knob flipped between boot and the first mull is read correctly rather
+        than captured as `None`.
+        """
+        self._muller = muller
 
     def bind_deciders(self, *, worth: Any = None, response: Any = None) -> None:
         """TASK 158: the two decision-engine consumers. A SEAM WITH A TEST ON IT.
@@ -2389,6 +2412,8 @@ class MomentTask:
             #: of 2,274 on gx10-1's store). `bid.initiate` has always read the same
             #: attribute for rungs 0 to 3, which is why those rows were right.
             openness=self._moment.openness,
+            #: TASK 202: rung 6's performer, resolved at the act by `perform`.
+            muller=self._muller,
             #: TASK 164. The read is the LAST TICK'S, taken microseconds ago by
             #: `_run`'s own await, and it is the freshest reading that exists:
             #: the scene row is only re-read on the next tick, so there is no

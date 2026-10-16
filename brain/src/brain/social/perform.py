@@ -49,8 +49,17 @@ WRITER = "brain.social.perform"
 REFUSAL_WORTH_HOLD = "worth_hold"
 REFUSAL_WORTH_DROP = "worth_drop"
 
+#: TASK 202. The mull's own two. `no_muller` is the `no_answerer` of rung 6 and is
+#: a SEPARATE name on purpose: a box with the inner life's knob off wires no
+#: faculty, and a census that folded that into `no_answerer` could not tell "the
+#: speech path is unwired" from "the thinking path is". `mull_failed` is the
+#: faculty raising, which `no_caller`-shaped silence would otherwise swallow.
+REFUSAL_NO_MULLER = "no_muller"
+REFUSAL_MULL_FAILED = "mull_failed"
+
 REFUSALS: tuple[str, ...] = ("not_chosen", "speech_off", "no_answerer", "no_rung",
-                             REFUSAL_WORTH_HOLD, REFUSAL_WORTH_DROP)
+                             REFUSAL_WORTH_HOLD, REFUSAL_WORTH_DROP,
+                             REFUSAL_NO_MULLER, REFUSAL_MULL_FAILED)
 
 
 async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None,
@@ -68,6 +77,16 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
                   opening: str | None = None, valence: float = 0.0,
                   beeps: bool = True, speaking: bool = False,
                   decider: Any = None, openness: str = "",
+                  #: TASK 202: THE MULL'S PERFORMER, injected exactly as
+                  #: `answerer` is and for the same reason -- this module
+                  #: performs a decision and does not know how to think. In
+                  #: production it is the `InnerLife` the mind registered
+                  #: (`inner_life.register_jobs` sets `mind.inner_life`),
+                  #: reached through a callable so a faculty built after the
+                  #: bind is still found. None on every box with
+                  #: `BRAIN_MIND_INNER_LIFE` off, and the refusal is recorded
+                  #: rather than guessed at.
+                  muller: Any = None,
                   in_conversation: bool = False,
                   now: float | None = None,
                   wall: float | None = None) -> dict[str, Any]:
@@ -103,6 +122,17 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
     if not isinstance(rung, int) or rung not in rows.BUILT_RUNGS:
         return {"performed": False, "reason": "no_rung", "rung": rung}
     who = decision.get("who") if isinstance(decision.get("who"), str) else None
+
+    #: **TASK 202: RUNG 6 IS THE THINKING RUNG AND IT GOES NOWHERE NEAR
+    #: `_words` OR `bid.initiate`.** Both of those perform something the room
+    #: can see; a mull says nothing and moves nothing. It is routed first
+    #: because the two branches below are an if/else over everything else, and
+    #: an unrouted rung would fall through to `answerer.initiate`, which
+    #: `bid.compose` would decline structurally -- a correct refusal under the
+    #: wrong name, which is the "two answers must not arrive as the same
+    #: message" rule.
+    if rung == rows.RUNG_MULL:
+        return await _mull(decision, rung=rung, muller=muller, at=at)
 
     if rung in (rows.RUNG_WORDS, rows.RUNG_OPEN):
         return await _words(decision, rung=rung, who=who, store=store, engine=engine,
@@ -219,6 +249,62 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         log.warning("perform: the act row failed", exc_info=True)
     return {"performed": spoke, "reason": said.get("reason") or "", "rung": rung,
             "act": row, "words": said}
+
+
+async def _mull(decision: Mapping[str, Any], *, rung: int, muller: Any,
+                at: float) -> dict[str, Any]:
+    """Rung 6: hand the decision to the inner life and report what it did (202).
+
+    **NOTHING ABOUT THE PASS CHANGES HERE.** The brief is explicit that
+    performing a `mull` is "the existing pass ... on `reachy-iv`", so this
+    function composes nothing, prompts nothing and writes no act row: it
+    resolves the faculty, calls it, and turns its answer into the same
+    `{performed, reason, rung}` shape every other rung returns. The pass's own
+    ledger row (197's) is the record of what it thought, and the decision's
+    `social.initiate` row is the record of why it was allowed to -- a third row
+    here would be a second spelling of one event with no field the other two
+    lack.
+
+    **THE RESOLUTION TELLS AN ABSENT FACULTY FROM AN UNFIT ONE**, which is
+    decision 67's lesson in a new seam: `app.py:2575` handed `Moment` a
+    `RestWatcher` where a `RestScalar` was meant and a `getattr(..., 0.0)` read
+    the wrong object exactly as it read a missing one, so the resting door never
+    shut. A `None` here is a box with `BRAIN_MIND_INNER_LIFE` off and is normal;
+    an object that cannot `mull` is a wiring fault and must not wear the same
+    name.
+
+    `performed` is the RUN, not the call: `InnerLife.mull` returns an
+    `admission` and no `run_id` when the engine refused, and that is the case
+    the brief's step 3 says discharges nothing. Reporting it as performed would
+    make the one distinction the discharge rule rests on invisible to a census.
+    """
+    faculty = muller
+    if faculty is not None and not hasattr(faculty, "mull") and callable(faculty):
+        #: A CALLABLE RESOLVER IS ALLOWED so the bind can be taken before the
+        #: mind registers its jobs -- `register_jobs` sets `mind.inner_life`
+        #: during the scheduler build, which runs after the social task is
+        #: constructed. Discriminated by the method and not by `callable`,
+        #: because a faculty that ever grows a `__call__` would otherwise be
+        #: invoked instead of asked.
+        faculty = faculty()
+    if faculty is None:
+        return {"performed": False, "reason": REFUSAL_NO_MULLER, "rung": rung}
+    if not hasattr(faculty, "mull"):
+        log.warning("perform: the muller cannot mull (%s)", type(faculty).__name__)
+        return {"performed": False, "reason": REFUSAL_MULL_FAILED, "rung": rung,
+                "detail": type(faculty).__name__}
+    why = str(decision.get("why") or "") or "the stimulation need"
+    try:
+        got = await faculty.mull(why, now=at)
+    except Exception:  # noqa: BLE001 - a failed thought is a reason, not a crash
+        log.warning("perform: the mull raised", exc_info=True)
+        return {"performed": False, "reason": REFUSAL_MULL_FAILED, "rung": rung}
+    got = got if isinstance(got, Mapping) else {}
+    run_id = got.get("run_id")
+    if not run_id:
+        return {"performed": False, "reason": str(got.get("admission") or "no_run"),
+                "rung": rung, "pass": dict(got)}
+    return {"performed": True, "reason": "", "rung": rung, "pass": dict(got)}
 
 
 def rows_act(*, rung: int, who: str | None, why: str, opening: str | None,

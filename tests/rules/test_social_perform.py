@@ -363,3 +363,189 @@ def test_THE_MOMENT_TASK_IS_WHAT_PASSES_THE_OPENNESS(store):
     bid = (pathlib.Path(__file__).resolve().parents[2]
            / "brain/src/brain/social/bid.py").read_text()
     assert bid.count("openness=self._moment.openness,") == 2
+
+
+# ------------------------------------------------------------- the mull (202)
+
+
+class _Muller:
+    """`InnerLife.mull`'s signature, recording what it was asked.
+
+    The signature is MIRRORED from the real method rather than invented, and
+    `test_the_MULLER_DOUBLE_carries_the_method_the_REAL_FACULTY_has` below
+    asserts that -- 136 D2's scheduler double accepted a call it should have
+    refused and nine registrations vanished into an `except`, and `perform`
+    has exactly such an `except` around this call.
+    """
+
+    def __init__(self, result=None, raises: bool = False):
+        self.result = result if result is not None else {
+            "trigger": "quiet_pressure", "run_id": "iv1", "state": "FINAL",
+            "effects": {}, "ms": 900, "discharged": True}
+        self.raises = raises
+        self.calls: list = []
+
+    async def mull(self, why: str = "", *, now: float | None = None):
+        self.calls.append({"why": why, "now": now})
+        if self.raises:
+            raise RuntimeError("the engine fell over")
+        return self.result
+
+
+def mull_decision(store, *, value: float = 40.0):
+    """A REAL `Gate.decide` dict at rung 6, untargeted as a mull always is."""
+    now = [1000.0]
+
+    def wall() -> float:
+        return BASE_WALL + now[0] - 1000.0
+
+    moment = moment_mod.Moment(store, rest=_Rest(0.0), clock=lambda: now[0], wall=wall)
+    gate = moment_mod.Gate(store, moment, clock=lambda: now[0], wall=wall,
+                           rng=random.Random(7))
+    decision = gate.decide(
+        Candidate(source="mull", target=None, value=value,
+                  lowest_rung=social_rows.RUNG_MULL, why="the stimulation need"),
+        episode="e1", present=["id:Ryan"])
+    assert decision["act"] is True, decision
+    assert decision["rung"] == social_rows.RUNG_MULL
+    #: UNTARGETED, so the gain is 0 by construction and the whole of what
+    #: cleared the floor is the value. Asserted because the arms below read as
+    #: "a rung 6 decision acts" and would read the same if a target had crept in.
+    assert decision["who"] is None and decision["gain"] == 0.0
+    return decision
+
+
+def test_A_DECIDED_MULL_REACHES_THE_INNER_LIFE_AND_NOT_THE_WORDS_JOB(store):
+    """202: rung 6 is performed by the pass, with no answerer and no engine.
+
+    The two Nones are the assertion as much as the call is: a mull says nothing
+    and moves nothing, so a path that reached `_words` or `bid.initiate` would
+    raise or refuse with somebody else's reason.
+    """
+    muller = _Muller()
+    answerer = _Answerer()
+    got = run(perform_mod.perform(mull_decision(store), store=store, engine=None,
+                                  answerer=answerer, speech_enabled=True,
+                                  muller=muller, now=BASE_WALL))
+    assert got["performed"] is True and got["reason"] == ""
+    assert got["rung"] == social_rows.RUNG_MULL
+    assert got["pass"]["run_id"] == "iv1"
+    assert answerer.calls == [], "a mull went to the act composer"
+    #: THE GATE'S OWN `why` TRAVELS, so the pass's row can be joined to the
+    #: decision that bought it.
+    assert muller.calls == [{"why": "act", "now": BASE_WALL}]
+
+
+def test_A_CALLABLE_MULLER_IS_RESOLVED_AT_THE_ACT_AND_NOT_CAPTURED(store):
+    """The app binds a lambda because the faculty is registered later.
+
+    Driven as the app wires it: the resolver answers `None` first (the mind has
+    not registered its jobs) and the faculty second, and the SAME `perform`
+    path gives two different answers -- which a captured object could not.
+    """
+    box: list = [None]
+    decision = mull_decision(store)
+    first = run(perform_mod.perform(decision, store=store,
+                                    muller=lambda: box[0], now=BASE_WALL))
+    assert first == {"performed": False, "reason": "no_muller",
+                     "rung": social_rows.RUNG_MULL}
+    box[0] = _Muller()
+    second = run(perform_mod.perform(decision, store=store,
+                                     muller=lambda: box[0], now=BASE_WALL))
+    assert second["performed"] is True
+
+
+def test_AN_UNWIRED_MULLER_AND_AN_UNFIT_ONE_ARE_DIFFERENT_ANSWERS(store):
+    """Decision 67's lesson at a new seam: a wrong object must not read as absent.
+
+    `app.py:2575` handed `Moment` a `RestWatcher` where a `RestScalar` was
+    meant and `getattr(..., "depth", 0.0)` read the wrong object exactly as it
+    read a missing one, so the resting door never shut and the robot spoke 88.5
+    s after Ryan put it to sleep. Here `None` is a box with the knob off, which
+    is normal, and an object that cannot `mull` is a wiring fault.
+    """
+    decision = mull_decision(store)
+    absent = run(perform_mod.perform(decision, store=store, muller=None,
+                                     now=BASE_WALL))
+    unfit = run(perform_mod.perform(decision, store=store, muller=object(),
+                                    now=BASE_WALL))
+    assert absent["reason"] == "no_muller"
+    assert unfit["reason"] == "mull_failed" and unfit["detail"] == "object"
+    assert absent["reason"] != unfit["reason"]
+    #: AND BOTH ARE IN THE DECLARED VOCABULARY, so a census joins one list.
+    for d in (absent, unfit):
+        assert d["reason"] in perform_mod.REFUSALS
+
+
+def test_A_RAISING_FACULTY_IS_A_REASON_AND_NOT_A_CRASH(store):
+    """`perform` never raises: one failed thought is not a dead moment task."""
+    got = run(perform_mod.perform(mull_decision(store), store=store,
+                                  muller=_Muller(raises=True), now=BASE_WALL))
+    assert got == {"performed": False, "reason": "mull_failed",
+                   "rung": social_rows.RUNG_MULL}
+
+
+def test_A_REFUSED_ENGINE_CALL_IS_NOT_A_PERFORMED_MULL(store):
+    """198's class: the faculty answered, the engine did not.
+
+    `performed` is the RUN and not the call, because step 3's discharge rule
+    rests on exactly this distinction: a refused call discharges nothing, and
+    reporting it as performed would make the one difference invisible to a
+    census of the first day's mulls by outcome.
+    """
+    refused = _Muller(result={"trigger": "quiet_pressure",
+                              "admission": "TierUnavailable", "discharged": False})
+    got = run(perform_mod.perform(mull_decision(store), store=store,
+                                  muller=refused, now=BASE_WALL))
+    assert got["performed"] is False
+    assert got["reason"] == "TierUnavailable"
+    assert got["pass"]["discharged"] is False
+
+
+def test_the_MULLER_DOUBLE_carries_the_method_the_REAL_FACULTY_has():
+    """The double mirrors `InnerLife.mull`, parameter for parameter.
+
+    A double one keyword short raises `TypeError` inside `perform`'s own
+    `except Exception`, so every arm above would read `mull_failed` and pass
+    for the wrong reason -- 136 D2's nine swallowed registrations, in a file
+    whose subject is a swallow-and-name-it handler.
+    """
+    import inspect
+
+    from brain.mind_loop.inner_life import InnerLife
+
+    real = inspect.signature(InnerLife.mull)
+    double = inspect.signature(_Muller.mull)
+    assert list(real.parameters) == list(double.parameters)
+    for name, param in real.parameters.items():
+        assert double.parameters[name].kind == param.kind, name
+
+
+def test_RUNG_6_IS_ROUTED_BEFORE_THE_WORDS_BRANCH_AND_BY_ITS_CONSTANT(store):
+    """The routing is on `rows.RUNG_MULL`, not on a literal 6, BY AST.
+
+    A literal here would be a second spelling of the rung whose own comment
+    says the number is an identity that may move; and the mull branch must sit
+    ABOVE the `if rung in (RUNG_WORDS, RUNG_OPEN)` test, because the branch
+    below it is an if/else over everything else and an unrouted rung 6 would
+    fall through to `answerer.initiate` -- a correct refusal under the wrong
+    name.
+    """
+    import ast
+    import inspect
+    import textwrap
+
+    src = textwrap.dedent(inspect.getsource(perform_mod.perform))
+    tree = ast.parse(src)
+    mull_line = words_line = None
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.If):
+            continue
+        text = ast.unparse(node.test)
+        if "RUNG_MULL" in text:
+            mull_line = node.lineno
+        elif "RUNG_WORDS" in text:
+            words_line = node.lineno
+    assert mull_line is not None, "nothing in `perform` tests for RUNG_MULL"
+    assert words_line is not None and mull_line < words_line
+    assert "rows.RUNG_MULL" in src and "rung == 6" not in src

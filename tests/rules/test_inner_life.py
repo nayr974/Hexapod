@@ -39,6 +39,9 @@ pytestmark = pytest.mark.asyncio
 
 NOW = 1_788_000_000.0
 TS = "2026-10-14T23:00:00Z"
+#: The repo root, for the two arms that read source (202). Derived, never
+#: spelled: the two boxes spell their checkouts differently.
+SRC = pathlib.Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture
@@ -1394,3 +1397,242 @@ async def test_A_BLOCKED_FIRING_LEAVES_A_ROW(store):
     assert blocked[0]["trigger"] == il.TRIGGER_ENDED
     #: counts and kinds only: no reason string travels
     assert "no engine" not in json.dumps(blocked[0])
+
+
+# ------------------------------------------- the mull, the gate's own pass (202)
+#
+# RYAN-DECISIONS 83: "There should be no hard gate on inner life. ... No hard
+# counters or timers, only triggers and pressure up or down on needs." So the
+# pass is AFFORDED by the one gate every other want is priced by, and
+# `InnerLife.mull` is what `social/perform.py` reaches at rung 6.
+
+
+def _mood_anchor(store) -> float | None:
+    from mind.common import as_float
+    return as_float((read_state(store, "mind.mood") or {}).get("last_engaged_at"))
+
+
+def _seed_mood(store, *, engaged_at: float):
+    """A REAL mood state, built by its own tick and then aged.
+
+    `mood.tick` writes the row; this moves the one field the ramp reads, which
+    is what an hour of quiet would have done. A hand-written mood row would be
+    fifteen invented fields, and `discharge_engagement` writes the whole row
+    back.
+    """
+    from mind.common import write_state as _write
+    from mind.mood import STATE as MOOD_STATE
+    from mind.mood import tick as mood_tick
+
+    mood_tick(store, NOW)
+    state = read_state(store, MOOD_STATE) or {}
+    state["last_engaged_at"] = engaged_at
+    _write(store, MOOD_STATE, state, writer="test")
+    assert _mood_anchor(store) == engaged_at
+
+
+async def test_A_MULL_TAKES_THE_PASS_AND_DISCHARGES_THE_NEED(store):
+    """202 steps 1 and 3, end to end through the real engine.
+
+    **THE DISCHARGE IS THE POINT.** `mood.mark_engaged` is rule 41's op and it
+    has had NO production caller since the port -- its own docstring names the
+    fault it was written against ("boredom ... would never be relieved by the
+    quiet self-directed work it triggers"), and before this a robot that had
+    just spent two minutes thinking was exactly as restless afterwards. The
+    anchor the restless ramp reads moves to the pass's own `now`, so the want
+    that bought the pass is smaller the moment it lands -- with no counter.
+    """
+    _seed_mood(store, engaged_at=NOW - 4 * 3600.0)
+    write_scene(store, ended=True)
+    engine = make_engine(store, ScriptedGateway(
+        GRAMMAR.replace("| lull", "| pause_after_speech")))
+    loop = make_loop(store, engine=engine, inner_life=True)
+
+    got = await il.InnerLife(loop).mull("act")
+    assert got["run_id"] and got["discharged"] is True
+    assert _mood_anchor(store) == NOW, "the engagement anchor did not move"
+
+    #: AND THE ROW SAYS SO, because "did this pass discharge" is the question
+    #: the first day's census asks and an absence cannot answer it.
+    rows = [json.loads(r["json"]) if isinstance(r["json"], str) else r["json"]
+            for r in store.query("ledger", order="id asc")]
+    passes = [r for r in rows if r.get("event") == il.LEDGER_EVENT]
+    assert len(passes) == 1 and passes[0]["discharged"] is True
+
+
+async def test_A_REFUSED_ENGINE_CALL_DISCHARGES_NOTHING(store):
+    """198's class, and the one distinction step 3 rests on.
+
+    The faculty answered and the engine did not, so the need is exactly where
+    it was and the want bids again. Discharging here would make an engine
+    outage look, to the ramp, like an evening of thinking -- which is what
+    results 198 measured from the other side: four receipt windows consumed
+    all six of the inner life's hourly passes on connection refusals and the
+    record said the outages cost nothing.
+    """
+    class ErroringEngine:
+        """The run is ADMITTED and dies: 198's shape, not a refused submit.
+
+        `TierUnavailable` reaches the faculty as a terminal `ERROR` row, which
+        is why `DISCHARGING_STATES` is read off the OUTCOME and not off the
+        run id -- `run_id` is truthy on every one of these.
+        """
+
+        def __init__(self):
+            self.run_id = "iv-err"
+
+        async def submit(self, turn):
+            from brain.turn.states import Admission
+            for st in ("PENDING", "ERROR"):
+                store.append("runs", {"run_id": self.run_id,
+                                      "session_id": "reachy-iv", "state": st},
+                             writer="brain.turn.engine")
+            return self.run_id, Admission.RUN_NOW
+
+    _seed_mood(store, engaged_at=NOW - 4 * 3600.0)
+    write_scene(store, ended=True)
+    loop = make_loop(store, engine=ErroringEngine(), inner_life=True)
+
+    got = await il.InnerLife(loop).mull("act")
+    assert got["run_id"] == "iv-err" and got["state"] == "ERROR"
+    assert got["discharged"] is False
+    assert _mood_anchor(store) == NOW - 4 * 3600.0, "a dead engine discharged"
+    rows = [json.loads(r["json"]) if isinstance(r["json"], str) else r["json"]
+            for r in store.query("ledger", order="id asc")]
+    passes = [r for r in rows if r.get("event") == il.LEDGER_EVENT]
+    assert len(passes) == 1 and passes[0]["discharged"] is False
+
+    #: **AND A SUBMIT THE ENGINE NEVER ADMITTED, the other half of the class.**
+    class RefusingEngine:
+        async def submit(self, turn):
+            from brain.turn.states import Admission
+            return None, Admission.DROPPED
+
+    loop2 = make_loop(store, engine=RefusingEngine(), inner_life=True)
+    write_scene(store, ended=False)
+    write_scene(store, ended=True)
+    again = await il.InnerLife(loop2).mull("act")
+    assert "run_id" not in again and again["discharged"] is False
+    assert _mood_anchor(store) == NOW - 4 * 3600.0
+
+
+async def test_A_MULL_WITH_NOTHING_ARMED_IS_THE_QUIET_PASS(store):
+    """No event pending: the pass is the quiet one, and that is not a default.
+
+    `QUIET_FLOOR` and `QUIET_MIN_GAP_S` used to decide whether a quiet pass
+    was worth taking. The VALUE term and `W_RECENCY` decide that now, before
+    `perform` ever reaches here -- so by the time this runs the question has
+    been answered and the only thing left to choose is what the pass is ABOUT.
+    """
+    _seed_mood(store, engaged_at=NOW - 4 * 3600.0)
+    write_scene(store, ended=False)
+    engine = make_engine(store, ScriptedGateway("I have nothing to add."))
+    loop = make_loop(store, engine=engine, inner_life=True)
+    assert il.choose_trigger(il.take_readings(store, NOW),
+                             read_state(store, il.STATE) or {}, now=NOW) is None
+
+    got = await il.InnerLife(loop).mull("act")
+    assert got["trigger"] == il.TRIGGER_QUIET
+    #: THE OBSERVATION IS THE ONE CONSTANT BOTH CALLERS USE, never a second
+    #: spelling of the robot's own prompt.
+    turn = il.InnerLife(loop).turn(il.quiet_trigger(0.9))
+    assert turn.text == il.QUIET_OBSERVATION
+
+
+async def test_A_MULL_WITH_AN_ARMED_EVENT_USES_IT_AND_DISARMS_IT(store):
+    """An armed event is the OBSERVATION the pass starts from, and is spent."""
+    _seed_mood(store, engaged_at=NOW - 4 * 3600.0)
+    write_scene(store, ended=True)
+    engine = make_engine(store, ScriptedGateway("I have nothing to add.", ""))
+    loop = make_loop(store, engine=engine, inner_life=True)
+
+    first = await il.InnerLife(loop).mull("act")
+    assert first["trigger"] == il.TRIGGER_ENDED
+    assert not (read_state(store, il.STATE) or {})["armed"].get(il.TRIGGER_ENDED)
+    #: THE NEXT MULL IS THE QUIET ONE: the ending has been thought about, and
+    #: the standing flag does not re-arm it.
+    second = await il.InnerLife(loop).mull("act")
+    assert second["trigger"] == il.TRIGGER_QUIET
+
+
+async def test_A_MULL_ASKS_NO_DOOR_THE_GATE_ALREADY_OWNS(store):
+    """**The whole of RYAN-DECISIONS 83 in one arm.**
+
+    The robot is speaking and a run is in flight -- both of which make
+    `run()`'s own `_blocked` refuse -- and the mull goes through, because by
+    the time `perform` calls this the gate has ALREADY priced those states:
+    speaking is its `speaking` refusal and `W_CONVERSING`, resting is its
+    `depth > 0`. A second opinion here would be a second decider, which is
+    exactly what `perform`'s own docstring refuses for speech.
+
+    Driven against `run()` on the same store in the same breath, so the
+    difference is the assertion and not a claim about one path.
+    """
+    _seed_mood(store, engaged_at=NOW - 4 * 3600.0)
+    write_scene(store, ended=True)
+    engine = make_engine(store, ScriptedGateway("I have nothing to add."))
+    loop = make_loop(store, engine=engine, inner_life=True)
+    loop._hold.hold("speaking", run_id="r1")
+    assert loop.held() is True
+
+    assert (await il.InnerLife(loop).run())["skipped"] == "held"
+    got = await il.InnerLife(loop).mull("act")
+    assert got.get("run_id"), "the mull asked a door the gate already owns"
+
+
+async def test_A_MULL_WITH_NO_ENGINE_IS_A_NAMED_SKIP_AND_NOT_A_CRASH(store):
+    """The engine check is not a door: there is nothing to submit to.
+
+    An exception here would land in `perform`'s `except` and be recorded as
+    `mull_failed`, which says the wiring is broken when the box simply has no
+    engine.
+    """
+    _seed_mood(store, engaged_at=NOW - 4 * 3600.0)
+    write_scene(store, ended=True)
+    loop = make_loop(store, engine=None, inner_life=True)
+    got = await il.InnerLife(loop).mull("act")
+    assert got == {"skipped": "no engine", "discharged": False}
+    assert _mood_anchor(store) == NOW - 4 * 3600.0
+    #: **AND THE EVENT IS ARMED, because the arming happens BEFORE the engine
+    #: is asked about.** An outage must not cost the faculty the events that
+    #: happened during it: the level goes false again when the next scene row
+    #: lands, and an edge nobody recorded is an edge lost.
+    assert (read_state(store, il.STATE) or {})["armed"].get(il.TRIGGER_ENDED)
+
+
+def test_THE_DISCHARGE_IS_FALSE_WITH_NO_MOOD_ROW_AND_INVENTS_NOTHING(store):
+    """A box whose mood has never ticked has no anchor to move.
+
+    Building a mood state here would have this faculty inventing the mood's
+    whole row -- fifteen fields it knows nothing about -- as a side effect of
+    thinking, which is the invented-shape fault with a writer's authority.
+    """
+    from mind.mood import STATE as MOOD_STATE
+    from mind.mood import discharge_engagement
+
+    assert read_state(store, MOOD_STATE) is None
+    assert discharge_engagement(store, NOW) is False
+    assert read_state(store, MOOD_STATE) is None
+
+
+def test_MARK_ENGAGED_HAS_A_PRODUCTION_CALLER_AT_LAST(store):
+    """Rule 41's op was declared and unwired since the port.
+
+    By AST over `mind/` and `brain/`, because a substring would match this
+    file's own prose and the docstrings that discuss it -- the same
+    citation-versus-dependency distinction `tools/union_check.py` exists for.
+    """
+    import ast
+
+    roots = [SRC / "mind/src/mind", SRC / "brain/src/brain"]
+    callers = []
+    for root in roots:
+        for path in root.rglob("*.py"):
+            tree = ast.parse(path.read_text())
+            for node in ast.walk(tree):
+                if (isinstance(node, ast.Call)
+                        and isinstance(node.func, ast.Name)
+                        and node.func.id == "mark_engaged"):
+                    callers.append(f"{path.name}:{node.lineno}")
+    assert callers, "`mark_engaged` has no production caller again"
+    assert any(c.startswith("mood.py") for c in callers), callers

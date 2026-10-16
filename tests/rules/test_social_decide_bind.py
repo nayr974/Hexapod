@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import pathlib
 import time
+import types
 
 import pytest
 from brain.app import Brain
@@ -186,3 +187,86 @@ def test_D1s_KNOBS_ARE_DECLARED_AND_READ_BY_NOTHING(store):
     assert dq.ADDRESSED.kind == "addressed"
     assert dq.ADDRESSED_ROBOT not in dq.ADDRESSED_SUPPRESSING
     assert dq.DEFAULT_MIN_P[dq.ADDRESSED.kind] == 0.9
+
+
+# -------------------------------------------------- the mull bind (task 202)
+
+
+class _MindBrain:
+    """Only what `_bind_social_mull` reads off `self`: `self.mind`."""
+
+    def __init__(self, mind=None):
+        self.mind = mind
+
+
+class _Faculty:
+    async def mull(self, why: str = "", *, now: float | None = None):
+        return {"run_id": "iv1"}
+
+
+def test_A_FRESH_TASK_HAS_NO_MULLER_AND_THAT_IS_TODAYS_ROBOT(store):
+    task, _moment = _task(store)
+    assert task._muller is None
+
+
+def test_THE_MULL_BIND_RESOLVES_THE_FACULTY_LATE_AND_DOES_NOT_CAPTURE_IT(store):
+    """**THE WHOLE POINT OF THE BIND, driven in the order the lifespan runs.**
+
+    `inner_life.register_jobs` sets `mind.inner_life` during the scheduler
+    build, which is BELOW the social block in `_lifespan`. A bind that captured
+    the object would capture `None` on every box -- which is `_bind_social_
+    speech`'s own hold fault, where `self.scheduler` was `None` forty lines
+    above its use and a designed door read OPEN for ever.
+
+    So: bind while the mind has no faculty, then register one, and the SAME
+    bound callable answers differently.
+    """
+    task, _moment = _task(store)
+    brain = _MindBrain(mind=types.SimpleNamespace())
+    Brain._bind_social_mull(brain, task)
+    assert callable(task._muller)
+    assert task._muller() is None, "the faculty is not registered yet"
+
+    faculty = _Faculty()
+    brain.mind.inner_life = faculty
+    assert task._muller() is faculty
+
+
+def test_THE_MULL_BIND_SURVIVES_A_BOX_WITH_NO_MIND_AT_ALL(store):
+    """`BRAIN_MIND_LOOP=0`: `self.mind` is None and the resolver says None.
+
+    `getattr(None, "inner_life", None)` is the honest answer and `perform`
+    turns it into the named `no_muller` refusal; an AttributeError here would
+    land in `perform`'s `except` and be recorded as `mull_failed`, which says
+    the wiring is broken when the knob is simply off.
+    """
+    task, _moment = _task(store)
+    Brain._bind_social_mull(_MindBrain(mind=None), task)
+    assert task._muller() is None
+
+
+def test_THE_LIFESPAN_CALLS_THE_MULL_BIND_BESIDE_THE_OTHER_TWO(store):
+    """ASSERTED ON THE SOURCE, for the reason the arm above it gives."""
+    text = (SRC / "brain/src/brain/app.py").read_text()
+    speech = text.index("self._bind_social_speech(self.social_moment_task)")
+    deciders = text.index("self._bind_social_deciders(self.social_moment_task)")
+    mull = text.index("self._bind_social_mull(self.social_moment_task)")
+    created = text.index('name="social-moment"')
+    assert speech < deciders < mull < created, "bound before the task's loop starts"
+
+
+def test_THE_TASK_PASSES_THE_MULLER_THROUGH_TO_PERFORM(store):
+    """A bind nothing forwards is the `box_census.sh` fault: tested, no caller.
+
+    By AST over `MomentTask._perform`, because the keyword is what `perform`
+    reads and a substring would match this file's own prose.
+    """
+    import ast
+    import inspect
+    import textwrap
+
+    tree = ast.parse(textwrap.dedent(inspect.getsource(moment_mod.MomentTask._perform)))
+    passed = [kw for node in ast.walk(tree) if isinstance(node, ast.Call)
+              for kw in node.keywords if kw.arg == "muller"]
+    assert len(passed) == 1, "`_perform` does not forward the muller to `perform`"
+    assert ast.unparse(passed[0].value) == "self._muller"

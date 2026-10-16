@@ -2781,6 +2781,27 @@ class Brain:
             speech=lambda: bool(self.config.social_speech),
         )
 
+    def _bind_social_mull(self, task: Any) -> None:
+        """Give the social task the inner life, as a LATE-RESOLVED callable. 202.
+
+        **IT IS A METHOD SO THAT A TEST CAN DRIVE IT**, which is task 143 item
+        1's whole story and the reason `_bind_social_speech` is one: a bind
+        buried in the lifespan is asserted by nobody, and an unbound muller
+        reads exactly like `BRAIN_MIND_INNER_LIFE` being off -- the gate
+        decides to think, `perform` records `no_muller`, and nothing anywhere
+        says the wire is missing rather than the knob.
+
+        **AND IT IS A CALLABLE, WHICH IS THE LOAD-BEARING PART.**
+        `inner_life.register_jobs` sets `mind.inner_life` while the scheduler
+        is built, and that happens BELOW the social block in `_lifespan`. This
+        is the `_bind_social_speech` hold fault exactly (`self.scheduler` was
+        `None` forty lines above its own use, so the captured hold was `None`
+        on every box and a designed door read OPEN for ever) -- so nothing is
+        captured: `perform` calls this at the act and gets whatever the mind
+        has registered by then, including `None` on a box with the knob off.
+        """
+        task.bind_mull(lambda: getattr(self.mind, "inner_life", None))
+
     def _bind_social_deciders(self, task: Any) -> None:
         """TASK 158 D3 and D2: the decision engine's two consumers. A SEAM, tested.
 
@@ -3073,6 +3094,12 @@ class Brain:
             #: are seams with their own tests, and both are what makes an
             #: otherwise-built consumer reachable at all.
             self._bind_social_deciders(self.social_moment_task)
+            #: TASK 202: rung 6's performer, bound here for the two reasons
+            #: above and one of its own -- the faculty does not exist yet. The
+            #: mind's jobs are registered during the scheduler build, which is
+            #: below this block, so a captured object would be `None` on every
+            #: box; the callable is resolved by `perform` at the act.
+            self._bind_social_mull(self.social_moment_task)
             self._social_moment_task_handle = asyncio.create_task(
                 self.social_moment_task.run(), name="social-moment")
             log.info("social moment: attached (%s)",

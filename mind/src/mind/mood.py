@@ -762,6 +762,37 @@ def mark_engaged(state: dict[str, Any], now: float) -> dict[str, Any]:
     return state
 
 
+def discharge_engagement(store: StoreLike, now: float) -> bool:
+    """Move the engagement anchor because the robot just did quiet work (202).
+
+    **THIS IS RULE 41's OP FINALLY GIVEN A CALLER.** `mark_engaged` has existed
+    since the port with no production caller anywhere in `brain/` or `mind/`
+    (one test, `test_mind_mood.py`), which is the declared-and-unwired shape
+    this repo keeps paying for -- and its own docstring names the exact fault
+    it was written against: "boredom ... would never be relieved by the quiet
+    self-directed work it triggers". The inner life's pass IS that work, and
+    before 202 nothing told the need it had been met, so a robot that had just
+    spent two minutes thinking was exactly as restless afterwards.
+
+    `last_engaged_at` is what `restless_level` ramps from, so moving it is the
+    discharge: the want that bought the pass is smaller the moment the pass
+    lands, without a counter anywhere (RYAN-DECISIONS 83).
+
+    **A MISSING STATE ROW IS `False`, NOT A FRESH ONE.** Building a mood state
+    here would have this faculty inventing the mood's whole row -- fifteen
+    fields it knows nothing about -- as a side effect of thinking; the mood
+    tick owns that, and a box whose mood has never ticked has no anchor to
+    move and no ramp reading from one either.
+    """
+    state = read_state(store, STATE)
+    if not state:
+        return False
+    mark_engaged(state, now)
+    state["updated_at"] = now
+    write_state(store, STATE, state, writer=WRITER)
+    return True
+
+
 # -------------------------------------------------------------- appraisals
 
 

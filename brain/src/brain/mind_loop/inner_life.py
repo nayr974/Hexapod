@@ -180,6 +180,20 @@ IDEA_SHELF_LIFE_S = 6 * 3600.0
 #: shorter; a pass with four tool calls in it needs room for them.
 PASS_TIMEOUT_S = 120.0
 
+#: **THE TERMINALS THAT COUNT AS A PASS HAVING HAPPENED** (202 step 3). The
+#: discharge moves the engagement anchor the restless ramp reads, so it must
+#: fire on a pass the robot actually took and on nothing else.
+#:
+#: `FINAL` is the pass. `SILENT` is a pass that thought and wrote nothing,
+#: which still spent the engine time and still met the need -- the row already
+#: treats silence as an outcome rather than an absence. `ABORTED` and `ERROR`
+#: are not passes: 198's `TierUnavailable` lands in `ERROR`, and results 198
+#: measured what the other reading costs -- four receipt windows consumed all
+#: six of the faculty's hourly passes on connection refusals while the record
+#: said the outages cost nothing. A timeout leaves a NON-terminal state here
+#: and so discharges nothing either, which is the same judgement.
+DISCHARGING_STATES = ("FINAL", "SILENT")
+
 
 #: **THE FRAME IS A CONSTANT HERE AND NOT A FILE IN `prompts/`**, which brief
 #: 181 step 2 asked for. `prompts/` is the BOOTSTRAP: `load_bootstrap` reads it
@@ -379,13 +393,23 @@ def choose_trigger(r: Readings, cursor: dict[str, Any], *, now: float) -> Trigge
     if r.restless >= QUIET_FLOOR:
         last = r.last_pass_at
         if last is None or (now - last) >= QUIET_MIN_GAP_S:
-            return Trigger(
-                TRIGGER_QUIET,
-                f"restless {r.restless:.2f} and quiet",
-                "It is quiet. Pick one of your open questions and find something out.",
-                {},
-            )
+            return quiet_trigger(r.restless)
     return None
+
+
+#: The observation a pass starts from when nothing is armed. A CONSTANT because
+#: two callers need it: `choose_trigger`'s quiet branch and `InnerLife.mull`,
+#: which the social gate reaches when it has afforded a mull and no event is
+#: pending. Two spellings of the robot's own prompt would be two faculties.
+QUIET_OBSERVATION = (
+    "It is quiet. Pick one of your open questions and find something out."
+)
+
+
+def quiet_trigger(restless: float) -> Trigger:
+    """The quiet pass's trigger, built in one place (202)."""
+    return Trigger(TRIGGER_QUIET, f"restless {restless:.2f} and quiet",
+                   QUIET_OBSERVATION, {})
 
 
 def take_readings(store: Any, now: float, *, scene_key: str = "social.scene") -> Readings:
@@ -1042,8 +1066,16 @@ class InnerLife:
         if run_id is None:
             value = getattr(admission, "value", str(admission))
             log.info("inner_life: %s", value)
-            self._row(trigger, now=now, admission=str(value))
-            return {"trigger": trigger.kind, "admission": str(value)}
+            #: **A REFUSED ENGINE CALL DISCHARGES NOTHING** (202 step 3), and the
+            #: row says so rather than leaving a reader to infer it from the
+            #: absence of a `discharged` key. 198's `TierUnavailable` is this
+            #: branch: the robot wanted to think and could not, so the need it
+            #: wanted to meet is exactly where it was and the want bids again.
+            #: Discharging here would make an engine outage look, to the ramp,
+            #: like an evening of thinking.
+            self._row(trigger, now=now, admission=str(value), discharged=False)
+            return {"trigger": trigger.kind, "admission": str(value),
+                    "discharged": False}
         outcome = await deliver.await_terminal(
             self.store, run_id, timeout_s=PASS_TIMEOUT_S
         )
@@ -1060,10 +1092,87 @@ class InnerLife:
             apply_effects, self.store, effects, now=now, ideas_left=ideas_left
         )
         ms = int((time.monotonic() - started) * 1000)
+        #: **THE DISCHARGE** (202 step 3). On the loop thread and not inside the
+        #: `to_thread` above, because this is a read-modify-write of the mood's
+        #: own state row and the mood tick runs on the same loop; a write from a
+        #: worker thread would race the one writer that owns those fifteen
+        #: fields.
+        discharged = (str(outcome.state) in DISCHARGING_STATES
+                      and self._discharge(now))
         self._row(trigger, now=now, run_id=run_id, state=outcome.state,
-                  counts=counts, ms=ms, malformed=malformed)
+                  counts=counts, ms=ms, malformed=malformed,
+                  discharged=discharged)
         return {"trigger": trigger.kind, "run_id": run_id, "state": outcome.state,
-                "effects": counts, "ms": ms}
+                "effects": counts, "ms": ms, "discharged": discharged}
+
+    def _discharge(self, now: float) -> bool:
+        """The stimulation need, met. Never costs a pass.
+
+        `mood.discharge_engagement` moves `last_engaged_at`, which is the anchor
+        `restless_level` ramps from -- so the want that bought this pass is
+        smaller the instant it lands, and no counter anywhere says how many
+        passes an hour may happen (RYAN-DECISIONS 83). `False` means the mood
+        has no state row to move, which is a fact about the box and not a
+        failure of the pass; it is on the row either way.
+        """
+        try:
+            from mind.mood import discharge_engagement
+
+            return bool(discharge_engagement(self.store, now))
+        except Exception:  # noqa: BLE001 - the discharge never costs a pass
+            log.warning("inner_life: the need could not be discharged", exc_info=True)
+            return False
+
+    async def mull(self, why: str = "", *, now: float | None = None) -> dict[str, Any]:
+        """**THE SOCIAL GATE'S ENTRY POINT (202).** One pass, because it was
+        AFFORDED -- not because a trigger fired behind five doors.
+
+        `run()` is still the tick that ARMS; this is what spends. The division
+        is the whole of RYAN-DECISIONS 83: an event raises a want, the one gate
+        that prices every other want prices this one too, and `perform` sends
+        the decision here. Nothing about the pass itself changes -- same turn,
+        same session, same read-only tool wall, same row.
+
+        **IT DOES NOT ASK `_blocked`.** Those were this faculty's own doors and
+        the gate already owns every one of them: resting is the gate's
+        `depth > 0` refusal, a run in flight and the robot speaking are its
+        `speaking` refusal and `W_CONVERSING`, and his turn's recency is the
+        damper 85 ruled. A second opinion here would be a second decider --
+        the fault `perform`'s own docstring refuses for speech.
+
+        The ENGINE check stays, because it is not a door: with no engine there
+        is nothing to submit to, and the honest answer is a named refusal
+        rather than an exception inside `perform`'s `except`.
+
+        The trigger is the OBSERVATION the pass starts from. An armed event
+        gives it one ("the conversation just ended"); with nothing armed the
+        pass is the quiet one, which is what the value term that replaced
+        `QUIET_FLOOR` has already decided is worth doing.
+        """
+        at = self.now() if now is None else float(now)
+        store = self.store
+        #: **ARMED BEFORE THE ENGINE IS ASKED ABOUT**, which is `run()`'s order
+        #: and for `run()`'s reason: a level that goes true while the robot
+        #: cannot act must still be REMEMBERED, or the edge is lost the moment
+        #: the scene flag goes false again. An engine outage must not cost the
+        #: faculty the events that happened during it.
+        readings = take_readings(store, at)
+        cursor = read_state(store, STATE) or {}
+        cursor, changed = arm(readings, cursor, now=at)
+        if changed:
+            write_state(store, STATE, cursor, writer=WRITER)
+        if getattr(self.mind, "engine", None) is None:
+            return {"skipped": "no engine", "discharged": False}
+        trigger = choose_trigger(readings, cursor, now=at)
+        if trigger is None:
+            trigger = quiet_trigger(readings.restless)
+        else:
+            #: ONLY AN ARMED EVENT IS DISARMED. The quiet trigger arms nothing,
+            #: so `_disarm` on it would write the cursor back unchanged once a
+            #: pass -- a state write per pass that says nothing.
+            cursor = _disarm(store, cursor, trigger)
+        ideas_left = max(0, IDEAS_PER_DAY - ideas_today(store, now=at))
+        return await self._pass(trigger, now=at, ideas_left=ideas_left)
 
     def turn(self, trigger: Trigger) -> Any:
         """The pass's turn: the robot's own session, the full tool list.
@@ -1148,7 +1257,9 @@ def register_jobs(scheduler: Any, mind: Any) -> list[str]:
 
 
 __all__ = [
+    "DISCHARGING_STATES",
     "FRAME",
+    "QUIET_OBSERVATION",
     "IDEAS_PER_DAY",
     "JOB",
     "MAX_TOOL_CALLS",
@@ -1167,6 +1278,7 @@ __all__ = [
     "choose_trigger",
     "ideas_today",
     "passes_this_hour",
+    "quiet_trigger",
     "register_jobs",
     "take_readings",
 ]
