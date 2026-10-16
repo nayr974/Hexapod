@@ -118,6 +118,13 @@ TICK = 0.125  # 8 Hz, the pull rate Part A runs at
 # ------------------------------------------------------------------ helpers
 
 
+from tests.rules.wake_kinds import (  # noqa: E402
+    arrivals,
+    one_arrival_per_pid,
+    speaking,
+)
+
+
 def unit(*values: float) -> np.ndarray:
     v = np.asarray(values, dtype=np.float32)
     return v / float(np.linalg.norm(v))
@@ -1002,7 +1009,16 @@ def test_the_whole_path_runs_and_produces_one_person_one_pid_one_wake():
     assert snap["n_present"] == 1
     assert len(snap["persons"]["persons"]) == 1
     wakes = stage.take_wakes()
-    assert len(wakes) == 1 and wakes[0]["kind"].endswith(":dwell")
+    # TASK 210: ONE SPEECH ACT, not one wake. The visit now also mints a
+    # silent `arrival:anon:<pid>` that ends sleep and says nothing, and the
+    # planning session withdrew "one wake of any kind per visit" when it
+    # ruled on the five tests this one is among. Both are pinned: the speaker
+    # is the dwell wake, and the arrival is latched to one per pid.
+    spoke = speaking(wakes)
+    assert len(spoke) == 1 and spoke[0]["kind"].endswith(":dwell"), (
+        [w["kind"] for w in wakes])
+    assert len(arrivals(wakes)) <= 1, [w["kind"] for w in wakes]
+    one_arrival_per_pid(wakes)
     assert stage.take_wakes() == []
     assert [e["type"] for e in snap["events"]] == ["person.enter"]
 

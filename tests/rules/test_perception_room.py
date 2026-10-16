@@ -76,6 +76,14 @@ TICK = 0.125  # 8 Hz, Part A's pull rate
 # ------------------------------------------------------------------ helpers
 
 
+from tests.rules.wake_kinds import (  # noqa: E402
+    arrivals,
+    one_arrival_per_pid,
+    silent,
+    speaking,
+)
+
+
 def unit(*values: float) -> np.ndarray:
     v = np.asarray(values, dtype=np.float32)
     return v / float(np.linalg.norm(v))
@@ -550,20 +558,45 @@ def test_a_store_that_refuses_costs_a_row_and_never_a_tick():
 # =====================================================================
 
 
-def test_one_wake_per_anonymous_person_at_twenty_seconds_reaches_the_sink():
+def test_one_speech_act_per_anonymous_person_at_twenty_seconds_reaches_the_sink():
     """rules 5, "One wake per person": `dwell_s >= 20 s` and `not
-    wake_fired`. B.2 decides it; B.3 drains `take_wakes()` exactly once."""
+    wake_fired`. B.2 decides it; B.3 drains `take_wakes()` exactly once.
+
+    **TASK 210 CHANGED THE SPELLING AND NOT THE RULE.** Until 2026-10-16 every
+    wake spoke, so `len(wakes) == 1` WAS "one speech act per person per visit".
+    210 adds a wake that deliberately says nothing -- `arrival:anon:<pid>`
+    ends sleep so a stranger walking in is looked at -- and the planning
+    session withdrew "one wake of any kind per visit" explicitly, ruling that
+    the property these tests protect is ONE SPEECH ACT. So the count moves to
+    the speakers, and the new signal is PINNED here rather than filtered out
+    and ignored: a test that only stopped counting it would stop noticing it.
+
+    The discrimination is imported from the module that decides it
+    (`tests/rules/wake_kinds.py` over `brain.mind_loop.presence`), never
+    respelled as `startswith("unknown:")` in five files.
+    """
     assert ANON_WAKE_DWELL_S == 20.0
     rig = Rig(entities=False)
     rig.run(ANON_WAKE_DWELL_S + 5.0, lambda n: [moving_face(emb=A, tick_n=n)])
     wakes = [r for r in rig.store.rows if r.get("event") == "wake"]
-    assert len(wakes) == 1
-    assert wakes[0]["kind"].endswith(":dwell") and wakes[0]["kind"].startswith("unknown:")
-    assert wakes[0]["dwell_s"] >= ANON_WAKE_DWELL_S
-    assert rig.room.counters.wakes == 1
-    # and it keeps being one for the rest of the visit
+
+    spoke = speaking(wakes)
+    assert len(spoke) == 1, [w["kind"] for w in wakes]
+    assert spoke[0]["kind"].endswith(":dwell") and spoke[0]["kind"].startswith("unknown:")
+    assert spoke[0]["dwell_s"] >= ANON_WAKE_DWELL_S
+
+    # THE NEW SIGNAL, pinned: this visit mints exactly one arrival wake, it is
+    # the silent kind, and the latch holds it to one per pid.
+    assert len(arrivals(wakes)) == 1, [w["kind"] for w in wakes]
+    assert len(silent(wakes)) == 1
+    one_arrival_per_pid(wakes)
+
+    assert rig.room.counters.wakes == len(wakes)
+    # and the speech stays at one for the rest of the visit
     rig.run(30.0, lambda n: [moving_face(emb=A, tick_n=n)])
-    assert rig.room.counters.wakes == 1
+    after = [r for r in rig.store.rows if r.get("event") == "wake"]
+    assert len(speaking(after)) == 1
+    one_arrival_per_pid(after)
 
 
 def test_a_wake_is_recorded_undelivered_and_the_socket_gains_no_wake_method():
