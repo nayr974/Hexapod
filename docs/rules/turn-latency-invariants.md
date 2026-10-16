@@ -26,6 +26,29 @@ TTFT = 237.9 ms + 0.4715 ms per uncached token (2,121 tok/s); decode
 (task 70 A.1). The old vendor engine's per-leg medians are results 56
 column A and results 55 D7 (eos→first heard 2.71 s).
 
+**RE-DATED 2026-10-16T02:35:03Z (results 194 stage 2, gx10-1): EVERY TIER A
+LATENCY FIGURE IN THIS FILE TAKEN BEFORE THAT STAMP STANDS ON A DIFFERENT
+PAGE-CACHE STATE, and a comparison across it is not a comparison.** The b12x
+image pull -- 16.94 GiB on disk, taken beside the serving engine with `mincore`
+before and after over the same 41 named files task 112 used -- took the live
+engine's resident set from **21.42 to 9.29 GiB** (5,614,122 -> 2,435,261 pages)
+and the 26.82 GiB PLE packed table, which this engine reads on the DECODE path
+under `VLLM_PLE_CPU_OFFLOAD=1`, from **265,337 to 5,310 pages: 98.0%**, with no
+self-re-warm (+104 pages in 4.5 min). The engine answered 200 throughout, in
+about 1 ms, which is the reading that explains itself: the table was **already
+96.2% cold at baseline**, so there was little left to lose on the decode path
+and a served 200 says nothing about what a warm table was worth. Two
+consequences for any investigation that starts here. (1) A decode-rate or TTFT
+figure dated before the stamp and one dated after are separated by a page-cache
+eviction nobody will remember, so the stamp is named in the comparison or the
+comparison is dropped. (2) The premise under the n-gram clause in `CLAUDE.md`
+was wrong in both halves for the engine serving since 2026-10-02 -- it DOES
+mmap a table and held 5,345,630 of 25,839,731 shard pages at baseline, not 884
+-- and that note carries its own re-dating. **The standing clause is
+unchanged**: at each engine swap the resident set is read with `mincore` and
+both notes re-dated, and a write's outage is decided by that reading rather
+than by the rule's old figure.
+
 ## Invariants
 
 1. **The brain's block pin equals the engine's attention block.**

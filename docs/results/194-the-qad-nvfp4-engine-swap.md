@@ -357,7 +357,8 @@ takes a dated correction.
 
 - That the b12x loader reads this layout (section 4).
 - That the n-gram rule can be re-dated (section 3; that is a `mincore` read,
-  stage 2's).
+  stage 2's). **SETTLED 2026-10-16T02:35:03Z, and against the premise rather
+  than for it: section S2.1.**
 - Anything about latency, tool-call parsing, the thinking flag, or coherence.
   No model was loaded and no request was served from this checkpoint.
 
@@ -384,13 +385,110 @@ stage produces something that belongs in the tree, it starts the directory.
 
 ## Stage 2, the image
 
-**Not taken yet.** No pull of `eugr/spark-vllm-b12x`, no digest pinned, no
-`mincore` read of the live engine's resident set.
+Taken 2026-10-16 (gx10-1, `f744cb97`); the stage's full narrative -- the digest
+pin, the nine dropped patched-module binds, the five rulings for stage 3 -- is
+the handoff entry of 2026-10-16 02:59Z and is not retyped here. **This heading
+carries the one reading stage 1 named as owed**: the `mincore` re-dating.
+
+### S2.1 The latency record is RE-DATED at 2026-10-16T02:35:03Z
+
+Section 3 above ran stage 1 with the engine up on a premise it then declined to
+re-date on its own evidence ("only a `mincore` read of the engine's resident
+set, before and after a bulk write, re-dates the rule, and that read is stage
+2's"). **That read is now taken and it goes the other way: the premise was
+wrong in both halves.**
+
+| `mincore`, 41 named files | before the pull | after |
+|---|---|---|
+| resident set | 21.42 GiB (5,614,122 pages) | **9.29 GiB (2,435,261 pages)** |
+| the 26.82 GiB PLE packed table | 265,337 pages | **5,310 pages, -98.0%** |
+
+The engine serving since 2026-10-02 **does** mmap a table -- the PLE packed
+table, read on the DECODE path under `VLLM_PLE_CPU_OFFLOAD=1` -- and held
+5,345,630 of 25,839,731 shard pages at baseline, **not the 884 pages the
+dated premise records for task 112's engine**. The denominator matches task
+112 file for file: two sessions, one instrument.
+
+**So every Tier A latency figure dated before 2026-10-16T02:35:03Z stands on a
+different page-cache state**, and a figure from before the stamp compared with
+one from after is not a comparison. That sentence is the entry, and it is
+carried in all three places a future reader will land:
+`docs/rules/turn-latency-invariants.md`'s baseline section, `CLAUDE.md`'s
+n-gram premise note (re-dated in both clauses), and here.
+
+**Two things this does NOT say.** It does not say the pull cost the robot
+anything measurable: the engine answered `/v1/models` 200 throughout, in about
+1 ms, last at 02:47:25Z. And the reason is not resilience -- **the table was
+already 96.2% cold at baseline**, so there was little left on the decode path
+to lose, and the 36 shards' 11.13 GiB are load-time reads the swap's own boot
+would spend anyway. A served 200 beside a 98.0% eviction is a statement about
+how cold the table already was, not about whether a warm one is worth holding.
+There was no self-re-warm either: +104 pages in 4.5 minutes.
+
+**The standing clause is unchanged and is the point of re-dating rather than
+deleting**: at each engine swap the resident set is read with `mincore` and the
+notes re-dated, and a write's outage is decided by that reading and not by the
+rule's old figure.
 
 ## Stage 3, the stand-in
 
-**Not taken yet.** No outage announced, no Tier A stop, no second-port serve,
-no argv diff.
+**No stand-in has SERVED.** Three attempts and the spec rebuilt from the card's
+own serve line are in the handoff entries of 2026-10-16 02:59Z and 04:08Z and
+in `bench/194/stage3/`; the stage is HELD with no outage, on RYAN-DECISIONS 82
+(the selected PLE mode needs io_uring and `docker-default` AppArmor refuses
+it). **The one entry this heading owes now is the tripwire consequence of the
+GMU derivation, and it is recorded here precisely because it was NOT applied.**
+
+### S3.1 The derived GMU is 0.676 and `GMU_BASELINES` is deliberately NOT edited
+
+The stand-in's `--gpu-memory-utilization` was derived from measured terms
+rather than taken from the card's 0.975 (the card's box has no brain beside
+it). The arithmetic and every term's provenance are in
+`bench/194/stage3/standin_create_c.sh:82-145`: `(W + N + A + G + K) / D` with
+W 68.302 GiB measured, N a **range** 3.12-3.59 GiB measured twice on the same
+image and binary with the LARGER taken (an over-estimate lands in a smaller KV
+cache, one visible log line; an under-estimate lands in an OOM during
+inference), A 1.92, G 0.03, K 8.39 held equal to the live engine so the
+comparison is like for like. **0.67625 -> 0.676**, with the lower N giving
+0.672, so the non-torch range maps the GMU to [0.672, 0.676].
+
+`deploy/model-performance-d9d10/live_plan.py`'s `GMU_BASELINES` (`:98-108`) is
+a dated table that **refuses anything not in it**
+(`need(gmu in GMU_BASELINES.values(), 'unreviewed --gpu-memory-utilization
+baseline')`, `:183`), and 0.676 is not in it, so that tooling refuses the
+stand-in's value -- **correctly**. The script's own header says so and says
+whose the repair is ("Adding a dated baseline is Ryan's, in the same push").
+
+**A dated entry was NOT added, and the reason is that it would move a tripwire
+rather than record a review.** Three mechanical consequences, read off the
+source rather than assumed:
+
+1. **The module-level table is the d9d10 SPEC's table** (`_D9D10` takes
+   `gmu_baselines=GMU_BASELINES`, `:301`). Adding a key to it widens the live
+   engine's reviewed set with a number derived for a different image.
+2. **`Spec.gmu_reviewed` is `self.gmu_baselines[max(self.gmu_baselines)]`**
+   (`:92-95`) -- the NEWEST dated entry. A `'2026-10-16'` key would silently
+   make **0.676 the live engine's reviewed value**, which is the opposite of
+   what a dated table is for.
+3. `proposed_args` would then ACCEPT 0.676 against the serving engine, and the
+   tool's own comment says the repair for a refusal is "to move the reviewed
+   value in the SAME push as the argv ... never to loosen the check" (`:172-182`).
+
+And the condition the table exists to encode is not met: **194's stand-in has
+not qualified.** 196 already built the right home for this -- each spec carries
+its own `GMU_BASELINES`, and the b12x spec is `pending` by name
+(`live_plan.py:313-321`), refused by `spec_for` until "a stand-in that has
+served, never from a guess". So the entry belongs in the b12x spec's own table,
+in the push that follows the first boot that serves, and it is Ryan's to make
+with the argv. **Recorded rather than done** -- which is the same ruling stage
+2 took for the perception `row_keys` declarations in results 195 section 2.
+
+**One figure to carry forward with its provenance, because two are in the
+record:** the derivation printed **0.672** at 04:08Z (the handoff entry's
+"GMU 0.672, not 0.700") and **0.676** in the rebuilt spec at
+`standin_create_c.sh:145`. They are the two ends of the same measured N range,
+not a correction of one by the other, and 0.676 is the one the script would
+boot with because it is the conservative end.
 
 ## Stage 4, the bench against the live engine
 
