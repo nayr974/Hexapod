@@ -211,6 +211,54 @@ It also does not backfill: the record begins at the restart that carries it, so
 a census over the whole ledger is reading a window that starts there, and a
 zero on `kind='declined'` before that stamp is ABSENT and not NONE.
 
-## 7. The receipt
+## 7. gates206 was RED, and the pin that caught it is the finding
+
+**`sum-of-exits 2 over 2 gates: lint 0 test 2`**, 16:45:25Z to 16:54:29Z, one
+anchored failure:
+
+    FAILED tests/test_health_social_block.py::test_the_enabled_block_names_its_whole_key_set
+
+`/health.social` has a DECLARED KEY SET, asserted by equality, whose docstring
+says exactly why: "dropping a counter from the block is then a failing test
+rather than a gap somebody finds during an outage". `describe()`'s three new
+keys are not in it, so the block the robot publishes and the block the tree
+declares disagreed, and the gate said so.
+
+**It is the pin working, and the lesson is where I looked.** Before changing
+the row I read `INITIATE_KEYS` and found its two equality pins, and I read
+`HEALTH_WRITES` and correctly established that it is an equality over
+**TOP-LEVEL** keys only — `social` is one of them whatever is nested inside, so
+no declaration moves there. Both readings were right. Neither covers this
+block, because the social block's own key set is pinned in a THIRD place, in a
+file none of the three I ran. A grep for the contract has to go where the
+contract LIVES, and I searched two of the three places it lives.
+
+The whole-tree gate is the only thing that could have caught it: the three
+files I ran before the receipt were 370 green throughout, and they still are.
+This is CLAUDE.md's "only the whole tree's run could see it" with a nine-minute
+price, which is the cheap version — the expensive version is an outage.
+
+**Fixed by declaring the three keys** with a comment at the site saying what
+they are for and that this pin is what caught 206. After it: **576 passed**
+across the seven files that name any surface 206 touches, lint clean.
+
+**And a systematic search afterwards, rather than another guess.** Every
+equality pin over a `describe()` or `health()` key set in `tests/`: one file,
+this one. Every file naming `INITIATE_KEYS`, `initiate_row`, `INITIATE_KIND` or
+`DECLINE_REASONS`: `test_health_social_block.py`, `test_rest_asleep.py`,
+`test_receptivity.py`, `test_social_initiate.py`, plus the two source modules —
+all run, all green.
+
+That search turned up a **name collision worth recording**:
+`brain/gateway_voice/anchors.py:75` already defines `DECLINE_REASONS`, task
+44's "every way an offer can fail to be dated". Unrelated to this one, in
+another package, neither importing the other, so each is correct in its own
+namespace. But `grep -rn DECLINE_REASONS` now returns two definitions with
+different subjects, and a reader who takes the first is reading about offer
+dating while thinking about sleep. Named in a comment at `rows.py`'s own
+definition rather than renamed: the names are right where they are, and the
+hazard is a human grep, so the warning belongs where the grep lands.
+
+## 8. The receipt
 
 To be written when it closes.

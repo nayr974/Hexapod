@@ -196,6 +196,19 @@ def test_the_enabled_block_names_its_whole_key_set(store):
         "looks_raised", "thoughts_raised",
         "hold_ticks", "hold_releases", "hold_episodes", "detached", "queued",
         "drained", "decided", "held", "performed", "dropped",
+        #: TASK 206: THE FOURTH SILENCE. `drained` empty with `declined`
+        #: climbing is a robot asleep or talking, which read identically to
+        #: "no faculty offered anything" until these three. `declined_open` is
+        #: here because the LEDGER CANNOT SEE an open run: a run is reported on
+        #: the next row of any kind, so a night still in progress sits in no
+        #: row at all and this key is the only live reading of it.
+        #:
+        #: THIS PIN IS WHAT CAUGHT 206, and it caught it in the whole-tree gate
+        #: rather than in the three files 206 touched: `INITIATE_KEYS` and
+        #: `HEALTH_WRITES` were both read before the change and neither covers
+        #: this block, because `HEALTH_WRITES` is an equality over TOP-LEVEL
+        #: keys and `social` is one of them whatever is nested inside it.
+        "declined", "declined_episodes", "declined_open",
         "answerer", "gate", "moment",
         #: TASK 158: the two deciders, each under its own name. Both classes'
         #: `describe()` carried a docstring naming this block and NEITHER had

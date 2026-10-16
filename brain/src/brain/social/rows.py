@@ -256,6 +256,14 @@ INITIATE_KIND_OCCASION = "occasion"
 INITIATE_KIND_DECLINED = "declined"
 DECLINE_ASLEEP = "asleep"
 DECLINE_SPEAKING = "speaking"
+#: **A NAME COLLISION, NAMED HERE SO A GREP IS NOT A JOIN.**
+#: `brain/gateway_voice/anchors.py:75` has its own `DECLINE_REASONS` — task
+#: 44's decline instrument, "every way an offer can fail to be dated" — and the
+#: two are unrelated. Neither module imports the other and each is correct in
+#: its own namespace, so this is not a conflict; but `grep -rn DECLINE_REASONS`
+#: returns two definitions with different subjects, and a reader who takes the
+#: first is reading about offer dating while thinking about sleep. One spelling
+#: for two subjects is the two-spellings-for-one-subject fault reflected.
 DECLINE_REASONS = (DECLINE_ASLEEP, DECLINE_SPEAKING)
 
 INITIATE_KEYS = frozenset({"event", "ts", "occasion", "opening", "who",
