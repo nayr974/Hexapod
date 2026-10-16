@@ -33,7 +33,7 @@ cites it as the thing to prevent.
 
 Not a row per declined occasion: at one occasion every ~13 s that is about
 2,700 rows a night saying one thing (Ryan: no excessive instrumentation). ONE ROW
-PER DECLINE EPISODE, the per-episode guard shape (e50f612a):
+PER DECLINE EPISODE, the per-episode guard shape (965d7f2ee; the pre-rebase hash e50f612a resolves nowhere on origin):
 
 - When an occasion is declined at the early return and the previous occasion was
   not declined for the same reason, write a `social.initiate` row with

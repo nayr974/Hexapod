@@ -97,6 +97,13 @@ Tier A for the replay arm. From this brief:
    that carry a `run_id` (the `runs` table, by gate and session, as above), never
    the faculty's bookkeeping rows, and prints the same count over the equal-length
    interval before the stop as its control.
+   ADDED AGAIN 2026-10-16 12:41Z (gx10-1's own correction, results 194 stage 3): the same
+   window cost 11 `model_gateway` rows with a non-null error (all `TierUnavailable`,
+   `tier='a'`) against 0 in three adjacent control windows, and `runs` had written
+   nothing since 07:39:07.707Z, so a `runs`-only line reads it clean. The cost line
+   counts BOTH tables (`runs` by gate and session; `model_gateway` errors by tier),
+   each beside adjacent controls, and names a zero as exposure when its consumer
+   has been silent for hours.
 
 ## Constraints
 

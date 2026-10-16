@@ -3541,7 +3541,17 @@ other worker's box; a brief names the box it is for.
   they reached the engine; a row without one never did. A window's cost counts
   rows that reached the engine, by `runs.gate` and `session_id`, and prints the
   equal-length interval before the stop as its control; a consumer's bookkeeping
-  rows are never its cost (193 step 7, amended). And A WINDOW TAKEN AND TOLD ONLY
+  rows are never its cost (193 step 7, amended). CORRECTED THE SAME HOUR BY ITS
+  AUTHOR: having proved the one consumer's zero, gx10-1 stopped looking, and the
+  window DID cost 11 `model_gateway` rows with a non-null error, every one
+  `TierUnavailable` on `tier='a'`, against 0 in each of three adjacent control
+  windows; and `runs` had taken 0 rows of ANY state since 07:39:07.707Z across a
+  restart (`turns` stopped 2 ms apart, consistent with no conversational run), so
+  a cost line built on `runs` alone reads this window clean. The cost line counts
+  EVERY consumer that reached the engine: `runs` by gate and session AND
+  `model_gateway` errors by tier, each against adjacent control windows, and a
+  zero whose consumer has written nothing for hours is an exposure reading, not a
+  measurement. And A WINDOW TAKEN AND TOLD ONLY
   TO THE PEER IS UNRECORDED: the first successful 194c boot (serve line
   10:50:34.406Z) lived in two peer messages for two hours before the planning
   session heard of it; the step line goes to the record first (the perception
