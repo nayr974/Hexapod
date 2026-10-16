@@ -269,10 +269,16 @@ other worker's box; a brief names the box it is for.
   table from 265,337 to 5,310 pages (98.0 percent) with no self-re-warm, so
   EVERY TIER A LATENCY FIGURE BEFORE 2026-10-16T02:35:03Z STANDS ON A DIFFERENT
   PAGE-CACHE STATE; the table was already 96.2 percent cold, which is why the
-  engine served throughout. The next engine's build defaults its table to
-  tmpfs (`/dev/shm/vllm-ple`), which no bulk write can evict and which costs
-  the pool ~27 GiB outright; the cost is measured in 194 stage 3 before it is
-  chosen. The clause stands: at each engine swap the resident set is read with
+  engine served throughout. CORRECTED 2026-10-16 04:3xZ (gx10-1's read of
+  `b12x_ple.py:92-113`, hours after the sentence was written from a relayed
+  summary): the next engine's build does NOT default its table to tmpfs; with
+  the mode unset it is `device` for an nvfp4 embedding (the whole 26.82 GiB on
+  the GPU), `/dev/shm/vllm-ple` is only the DIRECTORY for `=shared`, and the
+  `disk` mode that fits beside the brain reads the shards in place with io_uring
+  and O_DIRECT, which the `docker-default` AppArmor profile refuses (EPERM,
+  measured in a throwaway container; RYAN-DECISIONS 82). A build's default is
+  read from its selector, never from the directory a mode would use. The clause
+  stands: at each engine swap the resident set is read with
   `mincore` and this note re-dated.
 - On gx10-1 the engine's n-gram table lives in the page cache, and a
   bulk write to that NVMe evicts it. The box is one 121 GiB unified
