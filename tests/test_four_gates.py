@@ -30,7 +30,9 @@ import math
 import os
 import pathlib
 import re
+import shutil
 import subprocess
+import sys
 import time
 
 import pytest
@@ -640,8 +642,7 @@ def test_THE_RECEIPT_PATH_IS_DRIVEN_with_a_stubbed_make(tmp_path):
     #: same state-dependence one layer further down.
     env = _stub_make(tmp_path)
     out = tmp_path / "receipt-out"
-    got = subprocess.run(["bash", str(SCRIPT), str(out)], capture_output=True,
-                         text=True, cwd=REPO, env=env)
+    got, out = _receipt(tmp_path, env=env, name=out.name)
     assert got.returncode == 0, got.stdout + got.stderr
     receipt = out / "receipt.txt"
     assert receipt.is_file(), f"no receipt written to {out}"
@@ -663,6 +664,126 @@ def test_THE_RECEIPT_PATH_IS_DRIVEN_with_a_stubbed_make(tmp_path):
     #: never the record (CLAUDE.md: a tail -8 once lost a replay's assertion).
     for gate in ("lint", "test", "test-orders", "test-clock"):
         assert (out / f"{gate}.log").is_file(), gate
+
+
+#: **TASK 205: THE ARMS DRIVE A COPY OF THE SCRIPT IN A TMPFS TREE, BESIDE A
+#: STUB CENSUS, AND THAT IS THE WHOLE OF WHAT 205 CHANGES.**
+#:
+#: Until 2026-10-16 every arm below ran the TRACKED `tools/four_gates.sh` with
+#: `cwd=REPO`, which stubs `make` and then drives the REAL
+#: `tools/box_census.sh` -- deliberately unforgeable (absolute
+#: `$REPO/tools/box_census.sh`, no env override; that unforgeability is the
+#: hole 161 spent ten days closing and must stay). So the script VOIDED at
+#: exit 97 whenever any other pytest existed on the box, and eighteen arms
+#: went red for a reason that had nothing to do with the tree.
+#:
+#: **BOTH NIGHTLIES OF 2026-10-16 CAME BACK RED THAT WAY** (results
+#: `nightly-receipts.md`): the nightly runs `make test`, `make test` collects
+#: this file, this file drove the real census, and the census saw the
+#: nightly's own pytest -- a gate reddening against its own session's work.
+#: The glob-parametrize fault in a gate's clothing: there the COVERAGE was a
+#: function of disk state, here the VERDICT is a function of process state. A
+#: gate that fails on the clock trains the push past it, and a nightly that
+#: reds on the box's own activity trains the morning reader to ignore red.
+#:
+#: The copy keeps the production census unforgeable and makes the arms'
+#: reading deterministic: the fake root is a real git repo (the script
+#: compares its derived root against `git rev-parse --show-toplevel`, so a
+#: bare directory is refused by design), carries the two files the script
+#: asserts (`pyproject.toml`, `Makefile`), and holds the script beside the
+#: stub at the path `$REPO/tools/box_census.sh` resolves to.
+def _sandbox(tmp_path, *, census=None):
+    """A copy of `four_gates.sh` in its own git root, beside a stub census.
+
+    `census` maps a `CENSUS_WHEN` phase to the rows the stub prints for it.
+    `None` everywhere is an empty box, which is what almost every arm wants.
+    The phase keying is what `CENSUS_WHEN` exists for and the script's own
+    comment says so: "it exists so a planted stub can answer the mid-gate
+    reading differently from the bracket readings".
+    """
+    root = tmp_path / "sandbox"
+    if root.is_dir():
+        return root / "tools" / "four_gates.sh", root
+    (root / "tools").mkdir(parents=True)
+    (root / "pyproject.toml").write_text('[project]\nname = "s"\nversion = "0"\n')
+    (root / "Makefile").write_text("all:\n\t@true\n")
+    shutil.copy2(SCRIPT, root / "tools" / "four_gates.sh")
+    #: **THE REAL `module_level_skips.py`, COPIED AND NOT STUBBED.** Only the
+    #: CENSUS has to be a stub, because it is the one tool whose answer is a
+    #: property of the whole box rather than of the tree under test. Every
+    #: other tool the script reaches is deterministic given its input, so the
+    #: tracked one is what the arms should drive -- stubbing it would make
+    #: these arms agree with a fixture instead of with the tool.
+    shutil.copy2(REPO / "tools" / "module_level_skips.py",
+                 root / "tools" / "module_level_skips.py")
+
+    #: THE STUB'S FORMAT IS THE REAL CENSUS'S, and
+    #: `test_THE_STUB_CENSUS_PRINTS_THE_REAL_CENSUS_FORMAT` asserts that
+    #: against one real invocation rather than leaving it to this comment:
+    #: `pid ppid etimes argv...`, one line per match, exit 0 whatever it
+    #: found (the count is the reading; an exit code there would be read as a
+    #: gate's verdict, which `box_census.sh`'s own header says).
+    #: THE DEFAULT IS "the box is empty EXCEPT this receipt's own pytest",
+    #: which is what a real census reads during a healthy gate -- so the
+    #: mid-gate sampler passes and the ten bracket zeros stay readings rather
+    #: than arithmetic. An arm that wants a foreign tree says so.
+    #: **KEYED ON `CENSUS_WHEN`, WHICH IS THE PHASE AND NOT THE GATE**:
+    #: `four_gates.sh` calls `census before "$g"`, `census after "$g"` and
+    #: `census during "$gate"`, and only the first argument reaches the stub
+    #: (`CENSUS_WHEN="$when"`, `:354`). My first stub keyed on `test` and the
+    #: mid-gate sampler read own-cgroup=0 -- the receipt VOIDed and the arm
+    #: looked exactly like the defect 205 exists to remove. Driven against the
+    #: real script's own call sites rather than assumed.
+    rows = dict(census) if census else {}
+    rows.setdefault("during", [OWN_PYTEST])
+    body = ["#!/usr/bin/env bash",
+            "# STUB (task 205). Format: `pid ppid etimes argv...`, exit 0.",
+            "# `$PPID` is four_gates.sh itself, which IS in the receipt's own",
+            "# cgroup -- that is what makes an OWN row own.",
+            'case "${CENSUS_WHEN:-}" in']
+    for phase, lines in rows.items():
+        emit = NL.join(
+            f'    printf "%s {_shq_dq(line)}" "$PPID"' if line is OWN_PYTEST
+            else f"    printf '%s' {_shq(line)}" for line in lines)
+        body.append(f"  {phase})")
+        body.append(emit)
+        body.append("    ;;")
+    body += ["  *) : ;;", "esac", "exit 0"]
+    stub = root / "tools" / "box_census.sh"
+    stub.write_text(NL.join(body) + NL)
+    stub.chmod(0o755)
+
+    subprocess.run(["git", "init", "-q", "."], cwd=root, check=True)
+    subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+    subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t",
+                    "commit", "-qm", "sandbox"], cwd=root, check=True)
+    return root / "tools" / "four_gates.sh", root
+
+
+#: A SENTINEL, not a string: the row is for the receipt's OWN process and its
+#: pid is not known until the script runs, so the stub expands `$PPID` at read
+#: time. A literal pid baked in at build time would name a dead process by the
+#: time the mid-gate census read it.
+OWN_PYTEST = object()
+
+
+def _shq(text: str) -> str:
+    return "'" + text.replace("'", "'\\''") + "'"
+
+
+def _shq_dq(_marker) -> str:
+    """The OWN row's tail, for a DOUBLE-quoted printf that expands `$PPID`."""
+    return "1 2 /usr/bin/python /usr/bin/pytest -m" + "\\n"
+
+
+def _receipt(tmp_path, *args, env=None, census=None, name="out"):
+    """Run the sandboxed copy. The one seam every arm below goes through."""
+    script, root = _sandbox(tmp_path, census=census)
+    out = tmp_path / name
+    got = subprocess.run(["bash", str(script), *[str(a) for a in args], str(out)],
+                         capture_output=True, text=True, cwd=root,
+                         env=env if env is not None else _stub_make(tmp_path))
+    return got, out
 
 
 def _stub_make(tmp_path, *, red_gate=None, mode="FULL"):
@@ -747,8 +868,7 @@ def test_A_RED_GATE_EXITS_NON_ZERO_so_NOTHING_CAN_CHAIN_ON_A_RED_RECEIPT(
     """
     env = _stub_make(tmp_path, red_gate=red_gate)
     out = tmp_path / f"red-{red_gate}"
-    got = subprocess.run(["bash", str(SCRIPT), str(out)], capture_output=True,
-                         text=True, cwd=REPO, env=env)
+    got, out = _receipt(tmp_path, env=env, name=out.name)
     assert got.returncode != 0, (
         f"a red {red_gate} gate exited 0 -- `four_gates.sh && push` would publish "
         f"it:{NL}{got.stdout}{got.stderr}")
@@ -832,10 +952,17 @@ def test_THE_TEST_GATE_PRINTS_WHAT_IT_DID_NOT_COLLECT(tmp_path):
     #: this arm agree or disagree depending on the box's layout -- and in a
     #: WORKTREE `$REPO/.venv/bin/python` does not exist at all, which is how this
     #: arm first went red on gx10-1.
-    env = {**_stub_make(tmp_path), "MODULE_SKIP_PY": sys.executable}
+    #: **AND THE ROOT IS THE REAL `tests/`, NAMED** (205). The script defaults
+    #: `MODULE_SKIP_ROOT` to `$REPO/tests`, and since the arms now drive a COPY
+    #: in a sandbox root that has no `tests/` at all, the default would point
+    #: the census at nothing and this arm would compare the real tree's 34
+    #: against the sandbox's 0 -- a zero from a path that does not exist, which
+    #: is the fault this arm's sibling below exists to catch. The subject is
+    #: the census over the REAL tree, so the real tree is what it is given.
+    env = {**_stub_make(tmp_path), "MODULE_SKIP_PY": sys.executable,
+           "MODULE_SKIP_ROOT": str(REPO / "tests")}
     out = tmp_path / "census"
-    got = subprocess.run(["bash", str(SCRIPT), str(out)], capture_output=True,
-                         text=True, cwd=REPO, env=env)
+    got, out = _receipt(tmp_path, env=env, name=out.name)
     assert got.returncode == 0, got.stderr
     text = (out / "receipt.txt").read_text()
     rows = mls.census(REPO / "tests")
@@ -862,8 +989,7 @@ def test_THE_CENSUS_LINE_READS_NONE_ON_A_TREE_WITH_NO_SUCH_FILE(tmp_path):
     (empty / "test_plain.py").write_text("def test_a():" + NL + "    pass" + NL)
     env = {**_stub_make(tmp_path), "MODULE_SKIP_ROOT": str(empty)}
     out = tmp_path / "none"
-    got = subprocess.run(["bash", str(SCRIPT), str(out)], capture_output=True,
-                         text=True, cwd=REPO, env=env)
+    got, out = _receipt(tmp_path, env=env, name=out.name)
     assert got.returncode == 0, got.stderr
     text = (out / "receipt.txt").read_text()
     assert "0 of 0 declared file(s) stop collection here" in text, text
@@ -879,8 +1005,7 @@ def test_THE_OVERLAY_IS_A_FIFTH_GATE_AND_ITS_RED_REDS_THE_RECEIPT(tmp_path):
     """
     env = _stub_make(tmp_path, red_gate="test-overlay")
     out = tmp_path / "red-overlay"
-    got = subprocess.run(["bash", str(SCRIPT), str(out)], capture_output=True,
-                         text=True, cwd=REPO, env=env)
+    got, out = _receipt(tmp_path, env=env, name=out.name)
     assert got.returncode != 0, (
         "a red overlay step exited 0 -- the fifth gate is outside the sum:"
         + NL + got.stdout + got.stderr)
@@ -925,8 +1050,7 @@ def test_THE_VERDICT_LINE_NAMES_EVERY_GATE_AND_STATES_HOW_MANY(tmp_path):
     """
     env = _stub_make(tmp_path)
     out = tmp_path / "named"
-    got = subprocess.run(["bash", str(SCRIPT), str(out)], capture_output=True,
-                         text=True, cwd=REPO, env=env)
+    got, out = _receipt(tmp_path, env=env, name=out.name)
     assert got.returncode == 0, got.stderr
     line = [ln for ln in (out / "receipt.txt").read_text().splitlines()
             if ln.startswith("RECEIPT end")]
@@ -949,8 +1073,7 @@ def test_THE_RED_GATE_IS_NAMED_BY_ITS_OWN_NON_ZERO_IN_THE_VERDICT_LINE(
     """
     env = _stub_make(tmp_path, red_gate=red_gate)
     out = tmp_path / f"named-red-{red_gate}"
-    got = subprocess.run(["bash", str(SCRIPT), str(out)], capture_output=True,
-                         text=True, cwd=REPO, env=env)
+    got, out = _receipt(tmp_path, env=env, name=out.name)
     assert got.returncode != 0, got.stdout
     line = [ln for ln in (out / "receipt.txt").read_text().splitlines()
             if ln.startswith("RECEIPT end")][0]
@@ -2212,8 +2335,7 @@ def test_A_LIGHT_SPAN_RUNS_LINT_AND_ONE_TEST_and_says_so_in_its_first_lines(tmp_
     env = {**_stub_make(tmp_path),
            "FOUR_GATES_MODE_TOOL": _stub_mode(tmp_path, "LIGHT", 0)}
     out = tmp_path / "light"
-    got = subprocess.run(["bash", str(SCRIPT), str(out)], capture_output=True,
-                         text=True, cwd=REPO, env=env)
+    got, out = _receipt(tmp_path, env=env, name=out.name)
     text = (out / "receipt.txt").read_text()
     lines = text.splitlines()
     assert lines[0] == "mode: LIGHT", lines[:3]
@@ -2230,8 +2352,7 @@ def test_A_FULL_SPAN_RUNS_THE_FIVE(tmp_path):
     env = {**_stub_make(tmp_path),
            "FOUR_GATES_MODE_TOOL": _stub_mode(tmp_path, "FULL", 1)}
     out = tmp_path / "full"
-    subprocess.run(["bash", str(SCRIPT), str(out)], capture_output=True,
-                   text=True, cwd=REPO, env=env)
+    _receipt(tmp_path, env=env, name=out.name)
     text = (out / "receipt.txt").read_text()
     assert text.splitlines()[0] == "mode: FULL", text[:200]
     for gate in ("lint", "test", "test-orders", "test-clock", "test-overlay"):
@@ -2250,8 +2371,7 @@ def test_A_CLASSIFIER_THAT_CANNOT_ANSWER_GETS_FULL_never_LIGHT(tmp_path):
     env = {**_stub_make(tmp_path),
            "FOUR_GATES_MODE_TOOL": _stub_mode(tmp_path, "REFUSED", 2)}
     out = tmp_path / "unreadable"
-    subprocess.run(["bash", str(SCRIPT), str(out)], capture_output=True,
-                   text=True, cwd=REPO, env=env)
+    _receipt(tmp_path, env=env, name=out.name)
     text = (out / "receipt.txt").read_text()
     assert "the classifier exited 2" in text, text
     assert "takes FULL" in text, text
@@ -2325,3 +2445,200 @@ def test_EVERY_ARM_THAT_DRIVES_THE_SCRIPT_PINS_ITS_MODE(tmp_path):
                          capture_output=True, text=True)
     assert got.stdout.splitlines()[0] == "mode: LIGHT"
     assert got.returncode == 0
+
+
+# ===========================================================================
+# TASK 205: THE VERDICT IS NOT A FUNCTION OF THE BOX'S PROCESSES
+# ===========================================================================
+
+
+def _a_foreign_pytest(tmp_path):
+    """Start a real pytest in ITS OWN CGROUP and return `(unit, pid)`.
+
+    **A DIFFERENT CGROUP IS THE WHOLE POINT, and my first version got it
+    wrong.** `census()` counts a matched process as OWN when its
+    `/proc/<pid>/cgroup` equals the script's own, and FOREIGN otherwise -- so
+    a `subprocess.Popen` from this test is a child of the pytest running it,
+    lands in the same terminal scope as the receipt, and is counted OWN. The
+    tracked script ran GREEN against it and the "before" half proved nothing.
+    That is the census being right: the nightly's pytest was foreign because
+    it ran under `hexapod-nightly-receipt.service`, not merely because it was
+    another process.
+
+    So the forged tree is a transient `--user` SERVICE, which is the only
+    launcher that puts a job in its own cgroup on this box (`setsid nohup`
+    stays in the caller's scope; `systemd-run --scope` does too). It is also
+    exactly the shape the nightly has, which is the condition being
+    reproduced.
+
+    `python -m pytest` deliberately: argv[2], the form `box_census.sh` was
+    once blind to. One trivial sleeping test in its own directory, with
+    `RuntimeMaxSec` as a ceiling the manager owns so the unit cannot outlive
+    this test even if the test dies.
+    """
+    bed = tmp_path / "second"
+    bed.mkdir(exist_ok=True)
+    (bed / "test_sleeper.py").write_text(
+        "import time" + NL + "def test_sleep():" + NL + "    time.sleep(40)" + NL)
+    unit = f"t205-{os.getpid()}-{int(time.time())}"
+    started = subprocess.run(
+        ["systemd-run", "--user", f"--unit={unit}", "--collect",
+         "--property=RuntimeMaxSec=90", f"--working-directory={bed}",
+         sys.executable, "-m", "pytest", str(bed / "test_sleeper.py"),
+         "-p", "no:cacheprovider", "-p", "no:randomly"],
+        capture_output=True, text=True)
+    if started.returncode != 0:
+        pytest.skip(f"no user bus for a transient unit: {started.stderr.strip()}")
+
+    #: **VISIBLE TO THE REAL CENSUS, AND IN A DIFFERENT CGROUP, BOTH READ**
+    #: before the arm claims anything. A fixed sleep here would make the arm's
+    #: precondition a guess about scheduling.
+    real = REPO / "tools" / "box_census.sh"
+    mine = pathlib.Path("/proc/self/cgroup").read_text()
+    for _ in range(150):
+        seen = subprocess.run(["bash", str(real)], capture_output=True, text=True)
+        for line in seen.stdout.splitlines():
+            parts = line.split()
+            if not parts:
+                continue
+            pid = parts[0]
+            try:
+                cg = pathlib.Path(f"/proc/{pid}/cgroup").read_text()
+            except OSError:
+                continue
+            if unit in cg and cg != mine:
+                return unit, int(pid)
+        time.sleep(0.1)
+    subprocess.run(["systemctl", "--user", "stop", f"{unit}.service"],
+                   capture_output=True)
+    raise AssertionError(
+        "the forged pytest never became visible to the real census in its own "
+        "cgroup, so this arm cannot say anything about what the census sees")
+
+
+def _stop_unit(unit: str) -> None:
+    """By UNIT NAME, never by a pattern.
+
+    `pkill -f` on this box has twice killed something else, and a pattern
+    containing the word pytest would match the runner of this very test. The
+    unit is the name of the thing being stopped.
+    """
+    subprocess.run(["systemctl", "--user", "stop", f"{unit}.service"],
+                   capture_output=True)
+
+
+def test_A_SECOND_PYTEST_ON_THE_BOX_DOES_NOT_CHANGE_THE_ARMS_VERDICT(tmp_path):
+    """**THE PROPERTY 205 IS NAMED FOR, driven before and after.**
+
+    Until 2026-10-16 the arms in this file drove the TRACKED `four_gates.sh`,
+    whose census is the real `box_census.sh` -- deliberately unforgeable, with
+    no env override. So any other pytest on the box VOIDed the receipt at exit
+    97 and eighteen arms went red for a reason that had nothing to do with the
+    tree. Both nightlies of 2026-10-16 came back RED exactly that way, because
+    `make test` collects this file and the census saw the nightly's own pytest.
+
+    AFTER: the sandboxed copy reads its stub and the receipt is green with a
+    second pytest alive.
+    BEFORE: the tracked script, same moment, same process on the box, VOIDs --
+    which is the reproduction, not a mutant of the fix.
+
+    The forged tree is a transient `--user` unit -- the only launcher that
+    gives a job its own cgroup here, and the shape the nightly itself has --
+    and it is stopped BY ITS UNIT NAME, never by a pattern: on this box a
+    pattern has twice killed something else, and one containing the word
+    pytest would match the runner of this very test.
+    """
+    unit, pid = _a_foreign_pytest(tmp_path)
+    try:
+        #: AFTER -- the sandbox, which is what every other arm now drives.
+        got, out = _receipt(tmp_path, env=_stub_make(tmp_path), name="after")
+        text = (out / "receipt.txt").read_text()
+        assert "VOID" not in text, (
+            "the sandboxed copy still voids on a foreign tree" + NL + text)
+        assert "RECEIPT end" in text and got.returncode == 0, text
+        assert "sum-of-exits 0 over 5 gates" in text, text
+
+        #: BEFORE -- the tracked script with the real census, same instant.
+        #: `make` is still stubbed, so no gate of this repo can run; what is
+        #: being driven is the census, not the suite.
+        pre = tmp_path / "before"
+        was = subprocess.run(["bash", str(SCRIPT), str(pre)], capture_output=True,
+                             text=True, cwd=REPO, env=_stub_make(tmp_path))
+        before = (pre / "receipt.txt").read_text()
+        assert "VOID: census found" in before, (
+            "the pre-205 shape did NOT void with a second pytest alive, so this "
+            "arm is not reproducing the defect" + NL + before)
+        assert was.returncode == 97, was.returncode
+        #: AND THE VOID NAMES THE PROCESS THIS TEST STARTED, so the arm is
+        #: about its own subject and not about whatever else the box is doing.
+        assert f"pid={pid}" in before, (
+            f"the void did not name pid {pid}; it voided on some other tree "
+            "and this arm proved nothing" + NL + before)
+    finally:
+        _stop_unit(unit)
+
+
+def test_THE_STUB_CENSUS_PRINTS_THE_REAL_CENSUS_FORMAT(tmp_path):
+    """The stub stands in for `box_census.sh`, so its SHAPE is asserted.
+
+    A stub whose format drifted from the real tool would make every arm in
+    this file agree with a fixture instead of with the thing the receipt runs
+    -- which is the hand-written-fixture fault, in the one place it would be
+    hardest to notice. The real tool is driven through `--stdin`, which exists
+    for exactly this, and the two outputs are compared FIELD BY FIELD.
+    """
+    real = REPO / "tools" / "box_census.sh"
+    line = "4242 1 7 /usr/bin/python /usr/bin/pytest -m"
+    got = subprocess.run(["bash", str(real), "--stdin"], input=line + NL,
+                         capture_output=True, text=True)
+    assert got.returncode == 0, got.stderr
+    assert got.stdout.strip() == line, (
+        "the real census no longer passes this shape through unchanged; the "
+        f"stub's format is derived from it: {got.stdout!r}")
+
+    _script, root = _sandbox(tmp_path, census={"before": [line + NL]})
+    stub = root / "tools" / "box_census.sh"
+    out = subprocess.run(["bash", str(stub)], capture_output=True, text=True,
+                         env={**os.environ, "CENSUS_WHEN": "before"})
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.strip() == line, out.stdout
+    #: SAME FIELD COUNT AND SAME FIRST THREE FIELDS, which is what
+    #: `four_gates.sh:313` reads (`pid ppid etimes a0 a1 a2 rest`).
+    assert out.stdout.split()[:3] == got.stdout.split()[:3]
+    assert len(out.stdout.split()) == len(got.stdout.split())
+    #: AND THE STUB EXITS 0 ON AN EMPTY BOX, like the real one: the COUNT is
+    #: the reading and an exit code there would be read as a gate's verdict.
+    empty = subprocess.run(["bash", str(stub)], capture_output=True, text=True,
+                           env={**os.environ, "CENSUS_WHEN": "nosuchphase"})
+    assert empty.returncode == 0 and empty.stdout == "", empty
+
+
+def test_THE_ARMS_DRIVE_THE_COPY_AND_THE_TRACKED_CENSUS_IS_UNFORGEABLE(tmp_path):
+    """Two halves of 205, each asserted rather than described.
+
+    (1) The sandbox's census IS a stub and the tracked one is NOT reachable
+    from it, so no arm here can weaken a real receipt.
+    (2) The tracked `box_census.sh` still reads NOTHING from its environment
+    -- the property 161 earned and the reason the arms need a copy at all. If
+    it ever gained an env override, this file's sandbox would be unnecessary
+    AND every real receipt would be forgeable; that is worth one assertion.
+    """
+    import ast
+
+    _script, root = _sandbox(tmp_path)
+    stub = (root / "tools" / "box_census.sh").read_text()
+    assert "STUB (task 205)" in stub
+    assert "ps -eo" not in stub, "the sandbox census reads the real box"
+
+    tracked = (REPO / "tools" / "box_census.sh").read_text()
+    assert "ps -eo pid=,ppid=,etimes=,args=" in tracked
+    for forgeable in ("CENSUS_ROWS", "BOX_CENSUS_TOOL", "${CENSUS_OVERRIDE"):
+        assert forgeable not in tracked, (
+            f"`{forgeable}` would make the production census forgeable")
+    #: AND THE SCRIPT STILL RESOLVES IT ABSOLUTELY from its own root, which is
+    #: what makes the COPY the only way to stand in for it.
+    src = (REPO / "tools" / "four_gates.sh").read_text()
+    assert 'tool="$REPO/tools/box_census.sh"' in src, (
+        "the census path moved; the sandbox's whole mechanism is that a copy "
+        "of the script resolves it to the copy's own tools dir")
+    assert ast.parse("pass") is not None

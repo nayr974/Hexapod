@@ -2327,8 +2327,22 @@ class MomentTask:
         value = self._moment._restless_level(default=None)
         if value is None:
             #: FALL BACK TO THE RAMP ITSELF when the drives row has not been
-            #: written yet -- the same function the row is computed from
-            #: (`drives.tick` at `drives.py:288-298`), asked directly.
+            #: written yet -- `drives.tick` computes the row from this same
+            #: function, and this asks it directly.
+            #:
+            #: **NAMED AND NOT NUMBERED, because 202's own insertions moved
+            #: the lines these comments first cited.** They said
+            #: `drives.py:288-298` for the tick and `:292` for the read; the
+            #: `VALUE_PER_RESTLESS` and `VALUE_PER_EVENT` blocks this task
+            #: added above them pushed the tick to `:339` and the read to
+            #: `:348`, so both were wrong the moment they were written -- 167's
+            #: case exactly, a citation taken from a pre-edit read of a file
+            #: the same change is editing, which the author cannot catch by
+            #: re-reading because the lines moved under their own hand.
+            #: gx10-1 found them and its replacement was itself one line off
+            #: (`:347`), which is the argument for naming rather than
+            #: renumbering: `drives.tick`'s `last_engaged_at=` keyword is the
+            #: read, and it stays the read wherever it sits.
             #:
             #: **THE ANCHOR IS `state.mind.mood`'s `last_engaged_at`, NOT
             #: ANY ROW CALLED `engagement`.** My first version read
@@ -2336,9 +2350,9 @@ class MomentTask:
             #: by name ("a route read `mind.engagement`, a valve this stack
             #: does not have"); `read_state` fails open, so it would have
             #: returned `None` for ever and this fallback would have been
-            #: silently dead. `mood.py:589` initialises the field, `:761`'s
-            #: `mark-engaged` op and `:1206-1208` move it, and `drives.py:292`
-            #: is the one other reader.
+            #: silently dead. `mood.fresh_state` initialises the field,
+            #: `mood.mark_engaged` and `mood.tick`'s presence-change branch
+            #: move it, and `drives.tick` is the one other reader.
             engaged = as_float((read_state(self._store, "mind.mood") or {})
                                .get("last_engaged_at")) or None
             value = restless_level(engaged, wall)
