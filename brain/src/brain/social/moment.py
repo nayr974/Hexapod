@@ -3001,6 +3001,43 @@ REFRACTORY_S = {rows.RUNG_GLANCE: 60.0, rows.RUNG_EMOTION: 60.0,
 POST_UNMUTE_DAMPER_S = 1800.0
 POST_UNMUTE_DAMPER = 10.0
 
+#: **HIS TURN'S RECENCY, AS A FADING DAMPER** (task 202 step 2; RYAN-DECISIONS
+#: 85, "let's go with your recommendation for 85"). It replaces the inner
+#: life's `MIN_SINCE_HIS_TURN_S = 120.0`, which was a hard door: under 120 s,
+#: no pass, whatever the robot wanted. 83 forbids hard doors on the inner
+#: life, so the two minutes become a weight that is full the instant he stops
+#: and gone by `HIS_TURN_FADE_S`.
+#:
+#: **NOT `W_CONVERSING`, WHOSE WINDOW IS 10 s** (`gate.py:63,171`): a mull
+#: could start eleven seconds after he stops talking, which is what the two
+#: minutes existed to prevent. The reason the door existed at all is engine
+#: contention -- a turn of his landing inside a pass pays about +1,230 ms of
+#: TTFT (results 106) -- and that cost does not end at ten seconds.
+#:
+#: **LINEAR AND NOT A HALF-LIFE**, because 85's wording is "gone by about 120
+#: s" and a half-life never gets there: it would leave a small permanent
+#: damper on every want for ever, which is the floor-underflow question
+#: `_told_silent_damper` has to carry and this one should not have.
+#:
+#: **WHY 22.0, which is a band and not a minimum.** The weight has to hold the
+#: strongest mull that can exist and let the strongest OBLIGATION through,
+#: because an obligation is priced at "value enough to clear any availability
+#: short of a hard refusal" (design section 7) and a door on it would be the
+#: thing 83 removed wearing a damper's clothes. Driven, not reasoned:
+#:
+#:   * a fully starved mull (16.0, untargeted, floor 11.0, no pressure) is
+#:     held at 30 s and at 90 s and clears at 150 s, which is the brief's own
+#:     test, and that needs W >= 20.0;
+#:   * a full obligation (30.0, rung 4's floor 8.0, 0.25 gain at a present
+#:     person) must still act at 0 s, which needs W < 23.6.
+#:
+#: 22.0 sits inside [20.0, 23.6) and is the magnitude design section 7 already
+#: uses for a strong-but-not-absolute damper (`W_QUIET` and `W_RESTING` are
+#: both 22.0), so it is the table's own figure rather than one chosen to
+#: produce an answer. A starting value, moved by a ruling with its reason.
+W_HIS_TURN = 22.0
+HIS_TURN_FADE_S = 120.0
+
 
 class Gate:
     """D2's gate: one draw per episode, refractories by query, epsilon, the clamps.
@@ -3048,6 +3085,10 @@ class Gate:
         #: `(monotonic instant, damper)` for 139.3's told_silent read: one state read per
         #: tick however many candidates the drain produced.
         self._told_silent_cache: tuple[float, float] | None = None
+        #: 202's his-turn damper, memoised the same way and for the same
+        #: reason: one store read per tick however many candidates the drain
+        #: produced.
+        self._his_turn_cache: tuple[float, float] | None = None
         self.draws = 0
         self.refused: dict[str, int] = {}
 
@@ -3196,6 +3237,14 @@ class Gate:
         #: stamp: `capture_told_silent` writes a single `told_silent_at` with no person in
         #: it, and design section 7 prices "told_silent 26 decaying at 600 s" with no person
         #: either. "Not now" in a room is about the room.
+        #: **TASK 202 / RYAN-DECISIONS 85: HIS TURN'S RECENCY.** Added here and
+        #: not left in the inner life, because this gate is now the one place
+        #: every want is priced -- a mull included -- and a door inside one
+        #: faculty is the second decider 83 removed.
+        his = self._his_turn_damper(now)
+        if his > 0.0:
+            total += his
+            why = why or "his_turn"
         told = self._told_silent_damper(now)
         if told > 0.0:
             total += told
@@ -3206,6 +3255,45 @@ class Gate:
             #: would send a reader to the wrong rule.
             why = "told_silent"
         return total, why
+
+    def _his_turn_damper(self, now: float) -> float:
+        """`W_HIS_TURN`, fading linearly to nothing by `HIS_TURN_FADE_S`. 202.
+
+        **THE READER IS THE INNER LIFE'S `since_his_turn_s` AND NOT A QUERY
+        TYPED HERE**, which is CLAUDE.md's rule about a check a tracked tool
+        can already answer. That function carries the one thing this must not
+        get wrong: `role='user'` IS NOT HIS TURN -- the social layer writes
+        `role='user'` rows with `source='social'`, so a reader that took them
+        for his would let the robot's own remark damp its own next want. The
+        quiet gate paid exactly that on 2026-10-13, reading his quiet as 255 s
+        when his last voice turn was 71 minutes old.
+
+        **`None` IS NO CONSTRAINT, not "he has never spoken"**, which is the
+        permissive direction the source function chose and the one that
+        matches a gate with no such term at all: an unreadable `turns` table
+        must not damp every want for ever.
+
+        ONE READ PER TICK, memoised on the monotonic instant exactly as
+        `_told_silent_damper` is and for its reason: a tick decides every
+        candidate the drain produced (207 on gx10-1's store) and this is a
+        store query each time. Keyed on `now` rather than timed out, so it
+        cannot serve a stale answer into a later tick.
+        """
+        cached = self._his_turn_cache
+        if cached is not None and cached[0] == now:
+            return cached[1]
+        value = 0.0
+        try:
+            from ..mind_loop.inner_life import since_his_turn_s
+
+            since = since_his_turn_s(self._store, now=self._wall())
+            if since is not None and since < HIS_TURN_FADE_S:
+                value = W_HIS_TURN * (1.0 - since / HIS_TURN_FADE_S)
+        except Exception:  # noqa: BLE001 - a reading never costs a decision
+            log.warning("moment: his turn's recency could not be read", exc_info=True)
+            value = 0.0
+        self._his_turn_cache = (now, value)
+        return value
 
     def _told_silent_damper(self, now: float) -> float:
         """Route's `told_silent_at`, decayed, in the gate's units. 0.0 when absent.

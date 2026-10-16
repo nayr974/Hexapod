@@ -690,21 +690,41 @@ async def test_NO_PASS_WHILE_A_RUN_IS_IN_FLIGHT(store):
     assert saved["levels"] == {"ended": True}
 
 
-async def test_NO_PASS_INSIDE_120_S_OF_HIS_TURN(store):
+async def test_THE_120_S_DOOR_IS_GONE_AND_THE_DAMPER_HAS_IT(store):
+    """**TASK 202 step 2, RYAN-DECISIONS 85.** This arm used to be
+    `test_NO_PASS_INSIDE_120_S_OF_HIS_TURN` and asserted the door.
+
+    The door's reason was good -- a turn of his landing inside a pass pays
+    about +1,230 ms of TTFT (results 106) -- and a hard refusal was the wrong
+    instrument for it under 83. So the faculty no longer refuses inside two
+    minutes of his turn at all; `Gate._dampers` applies `W_HIS_TURN`, fading
+    to nothing by `HIS_TURN_FADE_S`, to EVERY want instead of this faculty to
+    its own, and `tests/rules/test_social_gate.py` drives the 30/90/150 s
+    values the brief names.
+
+    What is asserted here is the REMOVAL and that the reading survived it:
+    one second inside the old bound the faculty gets all the way to the
+    engine, and `since_his_turn_s` -- which the damper reads -- still answers.
+    """
     write_scene(store, ended=True)
     his_ts = write_his_turn(store, source="voice")
     at = il._epoch(his_ts)
-    loop = MindLoop(store=store, gateway=None, engine=object(),
+    assert not hasattr(il, "MIN_SINCE_HIS_TURN_S"), "the door is back"
+
+    loop = MindLoop(store=store, gateway=None, engine=None,
                     config=MindConfig(enabled=True, inner_life=True),
-                    clock=lambda: at + il.MIN_SINCE_HIS_TURN_S - 1.0)
+                    clock=lambda: at + 1.0)
     got = await il.InnerLife(loop).run()
-    assert "since his last turn" in got["skipped"], got
-    #: and one second the other side of the bound, the same tick passes the
-    #: guard (it goes on to the engine, which this loop does not have).
-    loop_after = MindLoop(store=store, gateway=None, engine=None,
-                          config=MindConfig(enabled=True, inner_life=True),
-                          clock=lambda: at + il.MIN_SINCE_HIS_TURN_S + 1.0)
-    assert (await il.InnerLife(loop_after).run())["skipped"] == "no engine"
+    assert got["skipped"] == "no engine", got
+    #: THE READER STAYS, because the damper in the gate is its one caller now.
+    assert il.since_his_turn_s(store, now=at + 1.0) == pytest.approx(1.0)
+    #: AND NOTHING IN THE FACULTY BLOCKS ON IT ANY MORE, by AST over `_blocked`.
+    import ast
+    import inspect
+    import textwrap
+    src = textwrap.dedent(inspect.getsource(il.InnerLife._blocked))
+    names = {n.id for n in ast.walk(ast.parse(src)) if isinstance(n, ast.Name)}
+    assert "since_his_turn_s" not in names and "MIN_SINCE_HIS_TURN_S" not in names
 
 
 async def test_NO_PASS_WHILE_RESTING_driven_by_the_production_rest_scalar(store):

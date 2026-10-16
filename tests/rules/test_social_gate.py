@@ -620,3 +620,264 @@ def test_an_act_row_with_an_UNREADABLE_STAMP_refuses_rather_than_acts(store):
     d = g.decide(candidate(), episode="e", present=["id:Ryan"])
     assert d["act"] is False and d["why"] == "refractory", \
         "an act of unknown age was treated as old enough to act again on"
+
+
+# ------------------- his turn's recency, as a fading damper (202 / decision 85)
+
+
+def _his_turn(store, *, source: str = "voice") -> float:
+    """One turn of his through the real writer; its own epoch stamp back.
+
+    **`turns.ts` IS WRITTEN BY THE STORE** (`store.py:534` refuses a caller's),
+    so a fixture cannot plant a stamp and must read the one production writes.
+    That is the better fixture anyway: the reader is asked about the column as
+    the robot fills it.
+    """
+    from brain.mind_loop.inner_life import _epoch
+    from brain.row_keys import TURN_ROLE_HIS
+
+    store.append("turns", {"session_id": "reachy", "role": TURN_ROLE_HIS,
+                           "text": "hello", "source": source}, writer="test")
+    row = store._conn.execute(
+        "SELECT ts FROM turns ORDER BY id DESC LIMIT 1").fetchone()
+    stamp = _epoch(str(row[0]))
+    assert stamp is not None, "the store wrote a stamp this reader cannot parse"
+    return stamp
+
+
+def _mull(value: float = 16.0):
+    return Candidate(source="mull", target=None, value=value,
+                     lowest_rung=rows.RUNG_MULL, why="the stimulation need")
+
+
+def _gate_at(store, *, since: float | None, stamp: float | None = None):
+    """A gate whose wall clock is exactly `since` seconds after his turn."""
+    base = stamp if stamp is not None else BASE_WALL
+    wall = base + (since or 0.0)
+    now = [1000.0]
+    m = moment_mod.Moment(store, relay=_Relay(), rest=_Rest(0.0),
+                          clock=lambda: now[0], wall=lambda: wall)
+    return moment_mod.Gate(store, m, clock=lambda: now[0], wall=lambda: wall,
+                           rng=None)
+
+
+@pytest.mark.parametrize("since,acts,why", [
+    (0.0, False, "no_drive"),
+    (30.0, False, "no_drive"),
+    (60.0, False, "cost"),
+    (90.0, False, "cost"),
+    (150.0, True, "act"),
+])
+def test_HIS_TURNS_RECENCY_IS_A_FADING_DAMPER_AND_NOT_A_DOOR(store, since, acts, why):
+    """**RYAN-DECISIONS 85, and the three values the brief names.**
+
+    The inner life's `MIN_SINCE_HIS_TURN_S = 120.0` was a hard door: under two
+    minutes, no pass, whatever the robot wanted. 83 forbids hard doors on the
+    inner life, so it becomes a WEIGHT -- full the instant he stops, gone by
+    `HIS_TURN_FADE_S`. The brief's own arm is 30 s held, 90 s held, 150 s
+    clear; 60 s is here too because the brief's other clause is that nothing
+    clears inside the first minute.
+
+    **AND THE REFUSAL'S NAME IS PART OF THE ASSERTION.** At 30 s the damper
+    dominates and the refusal is `no_drive`, which accrues NOTHING -- "no
+    drive at all is not a want held back, it is no want". At 90 s it is
+    `cost`, which DOES accrue, so a want refused through the fade is louder
+    when the fade ends. A door could not tell those two apart; that difference
+    is the whole of what 85 bought.
+    """
+    stamp = _his_turn(store)
+    d = _gate_at(store, since=since, stamp=stamp).decide(
+        _mull(), episode="e1", present=[])
+    assert d["act"] is acts and d["why"] == why, d
+    if since < moment_mod.HIS_TURN_FADE_S:
+        assert d["damper_why"] == "his_turn"
+
+
+def test_THE_DAMPER_FADES_LINEARLY_AND_REACHES_EXACTLY_ZERO(store):
+    """Linear, because 85 says "gone by about 120 s" and a half-life never is.
+
+    A half-life would leave a small permanent damper on every want for ever
+    and bring the floor-underflow question `_told_silent_damper` has to carry
+    (`TOLD_SILENT_FLOOR`) into a term that does not need it.
+    """
+    stamp = _his_turn(store)
+    seen = []
+    for since in (0.0, 30.0, 60.0, 90.0, 120.0, 1000.0):
+        g = _gate_at(store, since=since, stamp=stamp)
+        seen.append(round(g._his_turn_damper(1000.0), 6))
+    assert seen == [22.0, 16.5, 11.0, 5.5, 0.0, 0.0], seen
+    assert moment_mod.W_HIS_TURN == 22.0
+    assert moment_mod.HIS_TURN_FADE_S == 120.0
+    #: STRICTLY DECREASING over the fade, so no mutant that flips the sign or
+    #: drops the subtraction passes by landing on the same endpoints.
+    assert seen[:5] == sorted(seen[:5], reverse=True)
+
+
+def test_A_FULL_OBLIGATION_STILL_ACTS_THE_INSTANT_HE_STOPS(store):
+    """**The weight is a BAND and this is its upper bound.**
+
+    Design section 7 prices an obligation at "value enough to clear any
+    availability short of a hard refusal", so a damper that silenced one for
+    two minutes after every turn of his would be the door 83 removed wearing a
+    damper's clothes. 22.0 was chosen to sit under that: a full obligation at
+    a present person reaches `act_p` 10.0 against rung 4's floor of 8.0 with
+    the damper at FULL strength.
+    """
+    stamp = _his_turn(store)
+    g = _gate_at(store, since=0.0, stamp=stamp)
+    d = g.decide(Candidate(source="agenda", target="id:Ryan", value=30.0,
+                           lowest_rung=4, why="intention"),
+                 episode="o1", present=["id:Ryan"])
+    assert d["dampers"] == pytest.approx(moment_mod.W_HIS_TURN)
+    assert d["act"] is True and d["act_p"] == pytest.approx(10.0)
+    assert d["act_p"] > d["floor"]
+
+
+def test_THE_ROBOTS_OWN_TURN_IS_NOT_HIS_AND_DAMPS_NOTHING(store):
+    """`role='user'` IS NOT HIS TURN, which is the one thing this must not get
+    wrong.
+
+    The social layer writes `role='user'` rows with `source='social'`
+    (migration 0020), so a reader that took them for his would let the robot's
+    own remark damp its own next want -- and the quiet gate paid exactly that
+    on 2026-10-13, reading his quiet as 255 s when his last voice turn was 71
+    minutes old. The reader is the inner life's `since_his_turn_s`, whose
+    sources come from `row_keys.HIS_TURN_SOURCES` and are not typed anywhere.
+    """
+    from brain.row_keys import HIS_TURN_SOURCES, TURN_ROLE_HIS
+
+    assert "social" not in HIS_TURN_SOURCES
+    store.append("turns", {"session_id": "reachy", "role": TURN_ROLE_HIS,
+                           "text": "a remark", "source": "social"}, writer="test")
+    g = _gate_at(store, since=0.0)
+    assert g._his_turn_damper(1000.0) == 0.0
+    assert g.decide(_mull(), episode="e1", present=[])["act"] is True
+
+
+def test_AN_UNREADABLE_TURNS_TABLE_DAMPS_NOTHING_AND_DOES_NOT_CRASH(store):
+    """`None` is NO CONSTRAINT, not "he has never spoken".
+
+    The permissive direction, matching the source function's own choice and a
+    gate with no such term at all: an unreadable `turns` table must not damp
+    every want for ever. The restrictive reading would silence the robot on a
+    store hiccup, which is the failure this tree calls worse.
+    """
+    g = _gate_at(store, since=0.0)
+    #: HE HAS NEVER SPOKEN: no rows at all.
+    assert g._his_turn_damper(1000.0) == 0.0
+    #: AND THE READ ITSELF FAILING is the same answer, not an exception.
+    g2 = _gate_at(store, since=0.0)
+    g2._store = object()
+    assert g2._his_turn_damper(1000.0) == 0.0
+
+
+def test_THE_DAMPER_IS_READ_ONCE_A_TICK_AND_NOT_ONCE_A_CANDIDATE(store, monkeypatch):
+    """`_told_silent_damper`'s memo, for its reason: a tick decides every
+    candidate the drain produced -- 207 on gx10-1's store -- and this is a
+    store query each time. Keyed on the monotonic instant rather than timed
+    out, so it cannot serve a stale answer into a later tick.
+
+    **COUNTED AT THE READER AND NOT AT THE CONNECTION**: the damper's whole
+    point is that it goes through `since_his_turn_s` rather than a query
+    typed in the gate, so the reader is the right thing to count -- and a
+    count at `sqlite3.Connection.execute` is not available anyway (the
+    attribute is read-only).
+    """
+    from brain.mind_loop import inner_life as il_mod
+
+    stamp = _his_turn(store)
+    g = _gate_at(store, since=0.0, stamp=stamp)
+    reads = [0]
+    real = il_mod.since_his_turn_s
+
+    def counting(*a, **kw):
+        reads[0] += 1
+        return real(*a, **kw)
+
+    monkeypatch.setattr(il_mod, "since_his_turn_s", counting)
+    for i in range(5):
+        g.decide(_mull(), episode=f"e{i}", present=[])
+    assert reads[0] == 1, f"{reads[0]} reads for one tick's candidates"
+    #: AND A LATER TICK RE-READS, so the memo is not a cache with a lifetime.
+    g._clock = lambda: 2000.0
+    g.decide(_mull(), episode="later", present=[])
+    assert reads[0] == 2
+
+
+# -------------------------- the night, as the gate actually decides it (202 2a)
+
+
+def test_THE_NIGHT_HOLD_ON_A_MULL_IS_RESTING_AND_NOT_A_QUIET_DAMPER(store):
+    """**A BRIEF PREMISE CORRECTED, and the ruling that followed it.**
+
+    Brief 202 said every door the inner life carried "has a term waiting in
+    the gate the social layer already runs", and named `W_QUIET` as the one
+    that holds a mull at 03:00. Measured, that is not this gate: `W_QUIET`,
+    `W_RECENCY` and `W_RESTING` live in `mind.gate.dampers`, whose ONE caller
+    is `mind/route.py:254` -- the mind router. `Gate._dampers` applies
+    `W_CONVERSING` and `W_TOLD_SILENT` and, from 202, `W_HIS_TURN`. There is
+    no quiet-hours term here and no clock rule of any kind.
+
+    **RULED 2026-10-16 (the planning session, on Ryan's 26.2): none is added.**
+    "Night is energy, not a gate" -- "I'd rather this be a system that gives
+    the robot less energy / makes it fall asleep faster at night" -- and this
+    gate's own docstring is implementing exactly that: "night reaches the
+    decision through A6's energy and the rest damper, so a sleeping robot
+    initiates nothing without a clock rule anywhere in it -- and a robot awake
+    at 3 a.m. is not refused for the hour's sake."
+
+    So the arm asserts what the gate DOES, not what the brief described.
+    """
+    assert not hasattr(moment_mod, "W_QUIET")
+    used = {n for n in dir(gate_math) if n.startswith("W_")}
+    assert {"W_QUIET", "W_RECENCY", "W_RESTING"} <= used, "the router's weights moved"
+
+    import ast
+    import inspect
+    import textwrap
+    src = (textwrap.dedent(inspect.getsource(moment_mod.Gate._dampers))
+           + textwrap.dedent(inspect.getsource(moment_mod.Gate._told_silent_damper))
+           + textwrap.dedent(inspect.getsource(moment_mod.Gate._his_turn_damper)))
+    #: BOTH SPELLINGS, because `W_CONVERSING` is `gate_math.W_CONVERSING` (an
+    #: Attribute) and `W_HIS_TURN` is this module's own (a Name). A census
+    #: that walked only one would print a clean wrong number -- the
+    #: denominator-beside-the-verdict rule, in the instrument.
+    applied = {n.attr for n in ast.walk(ast.parse(src))
+               if isinstance(n, ast.Attribute) and n.attr.startswith("W_")}
+    applied |= {n.id for n in ast.walk(ast.parse(src))
+                if isinstance(n, ast.Name) and n.id.startswith("W_")}
+    assert applied == {"W_CONVERSING", "W_TOLD_SILENT", "W_HIS_TURN"}, applied
+
+
+def test_A_STARVED_MULL_IS_REFUSED_RESTING_AND_ACTS_AWAKE_AT_THREE(store):
+    """The two readings the night turns on, driven side by side.
+
+    After 201 the need no longer zeroes at night, so a fully starved mull is
+    worth 16.0 against a floor of 11.0 at 03:00. Asleep, `resting` refuses it
+    BEFORE any arithmetic -- which is 81's "not while sleeping" and decision
+    67 -- and the dampers are 0.0, so the refusal is a rule and not a sum that
+    nearly cleared. Awake, it acts, and the discharge resets the need: that is
+    the design under 83 and 26.2 and not an oversight.
+    """
+    import datetime
+    import zoneinfo
+
+    from mind.drives import DEFAULT_TZ, VALUE_PER_RESTLESS
+
+    night = datetime.datetime(2026, 10, 17, 3, 0, 0,
+                              tzinfo=zoneinfo.ZoneInfo(DEFAULT_TZ)).timestamp()
+    def decide_at(depth: float, label: str):
+        clock = (1000.0).__float__
+        m = moment_mod.Moment(store, relay=_Relay(), rest=_Rest(depth),
+                              clock=clock, wall=lambda: night)
+        g = moment_mod.Gate(store, m, clock=clock, wall=lambda: night, rng=None)
+        return g.decide(_mull(VALUE_PER_RESTLESS), episode=label, present=[])
+
+    seen = {label: decide_at(depth, label)
+            for label, depth in (("asleep", 1.0), ("awake", 0.0))}
+
+    assert seen["asleep"]["act"] is False and seen["asleep"]["why"] == "resting"
+    assert seen["asleep"]["dampers"] == 0.0, "resting is a refusal, not a damper here"
+    assert seen["awake"]["act"] is True and seen["awake"]["why"] == "act"
+    assert seen["awake"]["drive"] == pytest.approx(16.0)
+    assert seen["awake"]["floor"] == pytest.approx(11.0)

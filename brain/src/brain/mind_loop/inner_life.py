@@ -146,12 +146,17 @@ TRIGGERS = (TRIGGER_ENDED, TRIGGER_BRIEFING, TRIGGER_QUIET)
 #: six passes an hour is the cap and the triggers are what spend it.
 POLL_S = 60
 
-#: **120 s SINCE HIS LAST TURN** (brief 181 step 1). The pass is a model call
-#: on the engine his next turn will use, and his turn's TTFT pays about 1,230
-#: ms for landing inside another request (results 106). Two minutes is the
-#: scene's own `ENDED_QUIET_S` order of magnitude, long enough that a pass is
-#: not competing with a conversation that is merely pausing.
-MIN_SINCE_HIS_TURN_S = 120.0
+#: **THE DOOR THAT WAS HERE IS NOW A DAMPER IN THE GATE** (task 202 step 2,
+#: RYAN-DECISIONS 85). `MIN_SINCE_HIS_TURN_S = 120.0` refused a pass outright
+#: inside two minutes of his last turn, whatever the robot wanted. Its reason
+#: was good -- a turn of his landing inside a pass pays about +1,230 ms of
+#: TTFT (results 106) -- and a hard door was the wrong instrument for it: 83
+#: says "no hard counters or timers, only triggers and pressure up or down on
+#: needs". The replacing term is `moment.W_HIS_TURN` (22.0, fading linearly to
+#: nothing by `moment.HIS_TURN_FADE_S` 120.0), applied by `Gate._dampers` to
+#: EVERY want rather than by this faculty to its own. `since_his_turn_s` below
+#: stays, because it is the reader that damper uses -- the door is gone, the
+#: reading is not.
 
 #: THE BACKSTOPS, NOT THE CADENCE (brief 181 step 4). Six passes an hour is
 #: one per ten minutes at the very worst, which is the rate a busy evening of
@@ -1000,9 +1005,6 @@ class InnerLife:
         if getattr(self.mind, "held", None) and self.mind.held():
             hold.note_held(JOB)
             return "held"
-        since = readings.since_his_turn_s
-        if since is not None and since < MIN_SINCE_HIS_TURN_S:
-            return f"{since:.0f}s since his last turn"
         return ""
 
     async def run(self) -> dict[str, Any]:
@@ -1334,7 +1336,6 @@ __all__ = [
     "IDEAS_PER_DAY",
     "JOB",
     "MAX_TOOL_CALLS",
-    "MIN_SINCE_HIS_TURN_S",
     "PASSES_PER_HOUR",
     "QUIET_FLOOR",
     "MOMENT_SOURCES",
