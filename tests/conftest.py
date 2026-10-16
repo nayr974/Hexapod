@@ -11,7 +11,8 @@ recorded microphone audio with transcripts) is wanted on the GX10 under
 makes that corpus the replay harness's oracle.
 
 The second is where the tests marked `live` write what they measured: one
-directory per pytest run under ``bench/08/live/``, see ``live_out_dir``.
+directory per pytest run under ``~/bench-archive/08-live/`` (task 204, out
+of the tree), see ``live_out_dir``.
 
 The third is the no-outbound-sockets guard of task 97 D.3, at the bottom of
 this file: the suite may not open a TCP connection unless the test is marked
@@ -37,7 +38,21 @@ import pytest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 DEFAULT_REPLAY_ROOT = pathlib.Path.home() / "corpora" / "rrrobot"
-LIVE_ROOT = REPO_ROOT / "bench" / "08" / "live"
+#: **OUTSIDE THE TREE, FROM TASK 204.** It was `bench/08/live/<stamp>/`, in
+#: the tracked tree, and under LIGHT (193) the `live` tests started actually
+#: running inside a receipt -- so the receipt's own `make test` left the tree
+#: dirty, the push gate refused the byte-identical receipted tree
+#: (`TREE DIRTY (1 lines)`), and no two receipts could run back to back,
+#: because `receipt_mode.py` refuses a dirty tree at rc 2. That is the
+#: long-running-writer rule from CLAUDE.md applied to a test fixture: a live
+#: writer's file does not live in the worktree, and `bench/NN/` receives one
+#: deliberate copy when a record is wanted.
+#:
+#: `~` and not the repo, so it is the same path from a worktree as from the
+#: main checkout -- every receipt on gx10-1 is taken in a worktree, and a
+#: repo-relative default would put one run's output in a tree that is about
+#: to be deleted.
+LIVE_ROOT = pathlib.Path("~/bench-archive/08-live").expanduser()
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -109,10 +124,11 @@ def replay_root(request: pytest.FixtureRequest) -> pathlib.Path:
 
 @pytest.fixture(scope="session")
 def live_out_dir() -> pathlib.Path:
-    """Where this run's `live` tests write: ``bench/08/live/<UTC stamp>/``.
+    """Where this run's `live` tests write: ``~/bench-archive/08-live/<stamp>/``.
 
     One directory per pytest run, named for the UTC time the first `live`
-    test asked for it (``bench/08/live/20260906T053000Z/``), and one file per
+    test asked for it (``~/bench-archive/08-live/20260906T053000Z/``), and one
+    file per
     test inside it -- ``gateway-live.txt`` from
     `tests/contract/test_model_gateway.py::test_live_smoke`,
     ``context-align.txt`` from
@@ -124,6 +140,12 @@ def live_out_dir() -> pathlib.Path:
     ``bench/08/gateway-live.txt`` and ``bench/08/context-align.txt`` are frozen
     at their committed content -- task 08 Part B's table and Part D's alignment
     record cite them -- and no test writes to them any more.
+
+    **NOTHING THIS FIXTURE RETURNS IS INSIDE THE REPOSITORY** (task 204). The
+    committed `bench/08/live/` directories stay as the record of the runs that
+    produced them; new output goes to `~/bench-archive/08-live/`, and a run
+    worth keeping is copied into `bench/NN/` deliberately. A receipt must not
+    change the tree it certifies.
 
     The directory is not created here. A `live` test decides to skip itself
     inside its own body, after its fixtures have been set up, so creating the

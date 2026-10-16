@@ -14,7 +14,8 @@ mocked transport would test the mock.
 `test_live_smoke` is the exception: it talks to the real engines on loopback
 and is marked `live`. It runs when `--live` is given or when both tiers
 answer `/health`, and writes its numbers to `gateway-live.txt` inside this
-run's own directory under `bench/08/live/` (the `live_out_dir` fixture in
+run's own directory under `~/bench-archive/08-live/` (the `live_out_dir`
+fixture in
 `tests/conftest.py`).
 """
 
@@ -1607,7 +1608,9 @@ async def test_live_smoke(request: pytest.FixtureRequest, live_out_dir: Path,
     readiness check, and `--live` forces past Tier B's dark `/health` only.
 
     Numbers go to `gateway-live.txt` in this run's own directory under
-    `bench/08/live/` -- one file per run, written whole, never appended.
+    `~/bench-archive/08-live/` -- one file per run, written whole, never
+    appended, and OUTSIDE the repository since task 204 so a receipt cannot
+    dirty the tree it certifies.
     `bench/08/gateway-live.txt` is the frozen historical record and is not
     touched.
     """

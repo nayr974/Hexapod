@@ -692,7 +692,7 @@ def test_THE_RECEIPT_PATH_IS_DRIVEN_with_a_stubbed_make(tmp_path):
 #: bare directory is refused by design), carries the two files the script
 #: asserts (`pyproject.toml`, `Makefile`), and holds the script beside the
 #: stub at the path `$REPO/tools/box_census.sh` resolves to.
-def _sandbox(tmp_path, *, census=None):
+def _sandbox(tmp_path, *, census=None, tracked=()):
     """A copy of `four_gates.sh` in its own git root, beside a stub census.
 
     `census` maps a `CENSUS_WHEN` phase to the rows the stub prints for it.
@@ -705,6 +705,15 @@ def _sandbox(tmp_path, *, census=None):
     if root.is_dir():
         return root / "tools" / "four_gates.sh", root
     (root / "tools").mkdir(parents=True)
+    #: `tracked` is committed BEFORE the initial commit, so a later write to
+    #: one of these paths is a MODIFICATION and a new file beside one is an
+    #: addition at its own path -- git collapses an untracked tree to its
+    #: topmost new directory, so a fixture that wants a specific path in
+    #: `git status` has to have committed its parent.
+    for rel in tracked:
+        f = root / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text("committed by the sandbox" + NL)
     (root / "pyproject.toml").write_text('[project]\nname = "s"\nversion = "0"\n')
     (root / "Makefile").write_text("all:\n\t@true\n")
     shutil.copy2(SCRIPT, root / "tools" / "four_gates.sh")
@@ -2642,3 +2651,296 @@ def test_THE_ARMS_DRIVE_THE_COPY_AND_THE_TRACKED_CENSUS_IS_UNFORGEABLE(tmp_path)
         "the census path moved; the sandbox's whole mechanism is that a copy "
         "of the script resolves it to the copy's own tools dir")
     assert ast.parse("pass") is not None
+
+
+# ===========================================================================
+# TASK 204: A RECEIPT NEVER DIRTIES THE TREE IT CERTIFIES
+# ===========================================================================
+
+
+def test_THE_LIVE_SET_IS_DESELECTED_BY_NAME_IN_BOTH_MODES(tmp_path):
+    """**204 step 1, and the mode is the whole point.**
+
+    Until 2026-10-16 nothing deselected the `live` set: the 11 tests SKIPPED
+    THEMSELVES when the tier was down, and a FULL receipt stops Tier A before
+    its gates (162), so they had never run inside one. LIGHT stops nothing --
+    so under LIGHT the same `make test` RAN them, against the robot's serving
+    engine, and wrote their output into the tracked tree.
+
+    A skip is a property of the box at that instant; a DESELECTION is a
+    property of the command. Only the second makes LIGHT and FULL certify the
+    same set, which is what this asserts: the selector is in the Makefile's
+    `test`, `test-orders` and `test-clock` recipes, so every gate in every
+    mode carries it.
+
+    **READ OUT OF THE MAKEFILE, not out of a stubbed run's argv**, because
+    the gate invokes `make <gate>` and the selector is the recipe's -- a stub
+    `make` never sees it, so an arm that asserted on the stub's arguments
+    would be asserting about the stub.
+    """
+    recipes = (REPO / "Makefile").read_text()
+    for target in ("\ntest:", "\ntest-orders:", "\ntest-clock:"):
+        i = recipes.index(target)
+        body = recipes[i:recipes.index("\n\n", i)]
+        assert 'not replay and not live' in body, (
+            f"{target.strip()} no longer deselects the live set:{NL}{body}")
+    #: AND THE SET HAS A DELIBERATE RUNNER, which is what 162 ruled must
+    #: exist: "a landing that touches a live test's subject runs the `live`
+    #: set by hand with the engine UP in the publish step line".
+    assert "\ntest-live:" in recipes
+    assert "pytest -m live --live" in recipes
+
+
+def test_THE_RECEIPT_NAMES_THE_LIVE_SET_OUT_OF_SCOPE_BY_COUNT(tmp_path):
+    """162: the verdict names the live set out of scope BY COUNT.
+
+    The count and not the fact, because "deselected" with no number reads the
+    same whether 11 or 0 were held back -- and a marker that silently stopped
+    matching would put the live tests back inside the receipt, against the
+    serving engine, with the receipt still saying it had deselected something.
+    """
+    #: The stub `make` prints a summary line with a deselected count, which is
+    #: what the real one's pytest prints and what the gate greps for.
+    stub = tmp_path / "bin"
+    stub.mkdir(exist_ok=True)
+    (stub / "make").write_text(NL.join([
+        "#!/usr/bin/env bash",
+        'echo "8997 passed, 25 skipped, 13 deselected in 1.00s"',
+        "exit 0"]) + NL)
+    (stub / "make").chmod(0o755)
+    env = {**os.environ, "PATH": f"{stub}:{os.environ['PATH']}",
+           "FOUR_GATES_MODE_TOOL": _mode_tool(tmp_path, "LIGHT")}
+    got, out = _receipt(tmp_path, env=env, name="livecount")
+    text = (out / "receipt.txt").read_text()
+    assert "live-set OUT OF SCOPE: 13 deselected" in text, text
+    assert "make test-live" in text, text
+    #: AND THE LINE SAYS WHICH PART IS WHICH. The total is the live set PLUS
+    #: the replay-marked tests, and the first reader of it subtracted the
+    #: wrong way within the hour -- about to assert 11 against a line that
+    #: prints 13, which would have been a red that was the instrument working.
+    assert "PLUS the replay-marked tests, not the live set alone" in text, text
+    assert got.returncode == 0, got.stdout + got.stderr
+
+
+def test_THE_LIVE_COUNT_READS_UNREAD_AND_NOT_ZERO_WHEN_THE_LINE_IS_ABSENT(tmp_path):
+    """**The direction a count is never driven in.**
+
+    A `grep` that matches nothing prints the same clean nothing as one
+    pointed at the wrong file (CLAUDE.md, the eighth blind instrument of
+    2026-10-03). If the selector ever stops matching there is no `N
+    deselected` line at all, and that must read as UNREAD -- because the
+    consequence is the live tests back inside the receipt, which is the exact
+    thing 204 removed.
+    """
+    stub = tmp_path / "bin"
+    stub.mkdir(exist_ok=True)
+    (stub / "make").write_text(NL.join([
+        "#!/usr/bin/env bash", 'echo "9010 passed in 1.00s"', "exit 0"]) + NL)
+    (stub / "make").chmod(0o755)
+    env = {**os.environ, "PATH": f"{stub}:{os.environ['PATH']}",
+           "FOUR_GATES_MODE_TOOL": _mode_tool(tmp_path, "LIGHT")}
+    got, out = _receipt(tmp_path, env=env, name="liveunread")
+    text = (out / "receipt.txt").read_text()
+    assert "live-set UNREAD" in text, text
+    assert "THIS IS NOT A ZERO" in text, text
+    assert "OUT OF SCOPE" not in text, text
+
+
+def test_A_RECEIPT_LEAVES_THE_TREE_IT_CERTIFIES_EXACTLY_AS_IT_FOUND_IT(tmp_path):
+    """**204 step 3, driven on the SANDBOX tree and asserted with git.**
+
+    gx10-1's gates191d left `bench/08/live/<stamp>/` behind, the push gate
+    refused the byte-identical receipted tree (`TREE DIRTY (1 lines)`), and
+    no two receipts could run back to back because `receipt_mode.py` refuses
+    a dirty tree at rc 2. The receipt's own `dirty-lines-after` reads it, and
+    this asserts the same thing from OUTSIDE the script, through git, so a
+    bug in that reading cannot hide the dirt from this arm.
+    """
+    _script, root = _sandbox(tmp_path)
+    before = subprocess.run(["git", "status", "--porcelain"], cwd=root,
+                            capture_output=True, text=True).stdout
+    got, out = _receipt(tmp_path, env=_stub_make(tmp_path), name="clean")
+    after = subprocess.run(["git", "status", "--porcelain"], cwd=root,
+                           capture_output=True, text=True).stdout
+    assert got.returncode == 0, got.stdout + got.stderr
+    #: THE RECEIPT'S OWN READING AND GIT'S, both, because they can disagree.
+    text = (out / "receipt.txt").read_text()
+    assert "dirty-lines-after 0" in text, text
+    assert after == before, (
+        f"the receipt changed the tree it certifies:{NL}{before!r}{NL}{after!r}")
+
+
+def test_THE_LIVE_FIXTURE_WRITES_OUTSIDE_THE_REPOSITORY(tmp_path):
+    """**204 step 2: the output leaves the tree.**
+
+    Asserted on the fixture's own value, not on its docstring: the committed
+    `bench/08/live/` directories stay as the record of the runs that made
+    them, and nothing NEW is written inside the repository.
+    """
+    #: **BY IMPORTING THE CONFTEST BY PATH, not by name.** `--import-mode=
+    #: importlib` means `tests/conftest.py` is not on `sys.path` as a plain
+    #: module, so `import conftest` is `ModuleNotFoundError` -- and the value
+    #: is what this arm is about, so reading the source instead would be
+    #: asserting a string where the subject is a path.
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "conftest_204", REPO / "tests" / "conftest.py")
+    conf = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(conf)
+
+    assert REPO not in conf.LIVE_ROOT.parents, (
+        f"the live set writes inside the repository again: {conf.LIVE_ROOT}")
+    assert conf.LIVE_ROOT == pathlib.Path("~/bench-archive/08-live").expanduser()
+    #: AND `HEXAPOD_LIVE_OUT_DIR` STILL OVERRIDES, which is the handle a
+    #: one-off run uses and which 204 did not take away.
+    src = (REPO / "tests" / "conftest.py").read_text()
+    assert 'os.environ.get("HEXAPOD_LIVE_OUT_DIR")' in src
+
+
+def test_A_DIRTY_TREE_IS_NAMED_AND_NOT_ONLY_COUNTED(tmp_path):
+    """**204 step 3's second arm.** `dirty-lines-before 1` says the tree is
+    dirty and not WHICH FILE.
+
+    That is what cost gx10-1 the hand-moving in gates191d: the one line was
+    `bench/08/live/<stamp>/`, written by the receipt's own test gate, and
+    finding that out meant a `git status` by hand afterwards. The count
+    stays — `receipt_mode.py` refuses on it and a reader comparing before
+    with after wants the number — and the paths go beside it.
+
+    Driven by planting a file at the path that caused the original, so the
+    arm's fixture is the defect's own shape.
+    """
+    #: **THE DIRECTORY IS TRACKED FIRST, because git collapses an untracked
+    #: tree to its topmost new directory.** With nothing committed under
+    #: `bench/`, porcelain prints `?? bench/` and the arm would assert a path
+    #: the real case never produces: in this repo `bench/08/live/` already
+    #: holds committed runs, so a new stamp directory shows at its own path.
+    #: The fixture reaches the real shape rather than the convenient one.
+    _script, root = _sandbox(tmp_path, tracked=("bench/08/live/.keep",))
+    planted = root / "bench" / "08" / "live" / "20261016T120000Z"
+    planted.mkdir(parents=True)
+    (planted / "gateway-live.txt").write_text("a live test's output" + NL)
+
+    got, out = _receipt(tmp_path, env=_stub_make(tmp_path), name="dirty")
+    text = (out / "receipt.txt").read_text()
+    assert "dirty-lines-before 1" in text, text
+    assert "dirty: ?? bench/08/live/" in text, (
+        "the receipt counted the dirt and did not name it" + NL + text)
+    #: AND IT IS STILL THERE AFTERWARDS, named again: the receipt reports the
+    #: tree it was given and does not tidy it, because a receipt that cleaned
+    #: up after itself would hide the writer that made the mess.
+    assert "dirty-lines-after 1" in text, text
+    assert got.returncode == 0, got.stdout + got.stderr
+
+
+def test_THE_DIRTY_LIST_IS_BOUNDED_AND_CARRIES_PATHS_AND_NOT_CONTENT(tmp_path):
+    """A receipt is a PUBLISHED RECORD, so the list is bounded and is paths.
+
+    Bounded at ten because a tree with three hundred dirty files would
+    otherwise put three hundred lines in a record whose count already says
+    how many there are. Paths and never content, because the tree can hold
+    his words — a results file quoting a turn — and this file is read on both
+    boxes.
+    """
+    #: FOURTEEN TRACKED FILES, MODIFIED -- fourteen porcelain lines. Fourteen
+    #: new files in one new directory would be ONE line (`?? junk/`), which
+    #: is the same collapse the arm above reaches around, and would make this
+    #: bound assert on a tree that cannot occur.
+    names = tuple(f"junk/f{i:02d}.txt" for i in range(14))
+    _script, root = _sandbox(tmp_path, tracked=names)
+    for name in names:
+        (root / name).write_text("he said something private" + NL)
+
+    _got, out = _receipt(tmp_path, env=_stub_make(tmp_path), name="many")
+    text = (out / "receipt.txt").read_text()
+    assert "dirty-lines-before 14" in text, text
+    listed = [ln for ln in text.splitlines() if ln.startswith("  dirty: ")]
+    #: ELEVEN PER READING, NOT TEN: ten paths plus the "and N more" line,
+    #: which also carries the `dirty:` prefix so a reader scanning for that
+    #: prefix gets the bound as well as the paths. Two readings of one tree
+    #: (before and after), so 22.
+    assert len(listed) == 22, listed
+    paths = [ln for ln in listed if " more (paths only" not in ln]
+    assert len(paths) == 20, paths
+    assert text.count("and 4 more (paths only, bounded at ten)") == 2, text
+    assert "he said something private" not in text, (
+        "the dirty list carried a file's CONTENT into a published record")
+
+
+def test_THE_DESELECTED_TOTAL_IS_TIED_TO_THE_TWO_SETS_IT_CLAIMS_TO_BE(tmp_path):
+    """**gx10-1's gap, 2026-10-16: can the number read right on a tree where
+    the marker matched nothing?**
+
+    The arms above assert the line is PRINTED, that the count reaches the
+    receipt, and that an absent line is loud. **None of them tied the printed
+    number to the set it claims to be about** — so the UNREAD branch was
+    carrying the whole weight, and a plausible-looking figure would have
+    passed.
+
+    Work it through: if the `live` marker were renamed, `not live` would
+    match every test, the `live` term would deselect ZERO, and the line would
+    read `2 deselected`. The number DOES move — but only a reader who knows
+    13 is expected can see it, and nothing in this tree said so. This arm
+    says it, from the collections rather than from a literal:
+
+      * `-m live` must collect a NON-ZERO set. A zero there is the marker no
+        longer matching, whatever the recipes say, and it is the one failure
+        of 204's that reaches the robot — eleven live tests back inside every
+        receipt, POSTing to the serving engine inside its own window.
+      * the receipt's printed total must equal `live + replay`, so the number
+        is the instrument and not the branch.
+
+    `--collect-only`, so this starts no real work: 180's rule is that a test
+    of a thing whose success path starts real work stubs the work, and here
+    the collection IS the subject and is bounded.
+    """
+    def collected(expr: str | None) -> int:
+        """How many tests `-m expr` collects; `None` is the whole tree.
+
+        **TWO SUMMARY SHAPES, and the first version only knew one.** With a
+        marker pytest prints `N/M tests collected (K deselected)`; with no
+        marker at all it prints `N tests collected`, no slash — so `-m ""`
+        matched neither and the arm failed on its own reader rather than on
+        its subject. The whole-tree case passes no `-m` at all.
+        """
+        marker = [] if expr is None else ["-m", expr]
+        got = subprocess.run(
+            [sys.executable, "-m", "pytest", *marker, "--collect-only",
+             "-p", "no:cacheprovider", "-p", "no:randomly"],
+            cwd=REPO, capture_output=True, text=True)
+        m = re.search(r"(\d+)(?:/\d+)? tests collected", got.stdout)
+        assert m, f"no collection count for -m {expr!r}:{NL}{got.stdout[-2000:]}"
+        return int(m.group(1))
+
+    live = collected("live")
+    replay = collected("replay")
+    #: NON-ZERO, SHOWN. A census whose subject is absent prints the same clean
+    #: nothing as one pointed at the wrong tree.
+    assert live > 0, (
+        "the `live` marker matches nothing, so `-m \"not replay and not live\"` "
+        "deselects nothing by that term and the receipt's count is about the "
+        "replay set alone")
+    assert replay > 0, "the `replay` marker matches nothing"
+
+    stub = tmp_path / "bin"
+    stub.mkdir(exist_ok=True)
+    (stub / "make").write_text(NL.join([
+        "#!/usr/bin/env bash",
+        f'echo "1 passed, {live + replay} deselected in 1.00s"',
+        "exit 0"]) + NL)
+    (stub / "make").chmod(0o755)
+    env = {**os.environ, "PATH": f"{stub}:{os.environ['PATH']}",
+           "FOUR_GATES_MODE_TOOL": _mode_tool(tmp_path, "LIGHT")}
+    _got, out = _receipt(tmp_path, env=env, name="tied")
+    text = (out / "receipt.txt").read_text()
+    assert f"live-set OUT OF SCOPE: {live + replay} deselected" in text, text
+
+    #: AND THE SELECTOR REALLY REMOVES THEM BOTH, read from the collection
+    #: the recipes actually use rather than from the recipes' text -- the arm
+    #: above reads the Makefile, this one reads what the expression does.
+    everything = collected(None)
+    remaining = collected("not replay and not live")
+    assert everything - remaining == live + replay, (
+        f"the expression removes {everything - remaining} tests but the two "
+        f"markers hold {live} + {replay}; something else is being deselected "
+        "or a marker overlaps")

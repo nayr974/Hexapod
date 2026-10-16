@@ -125,6 +125,32 @@ set -uo pipefail
 #: inside a real repository every subdirectory answers `rev-parse` and only one of them
 #: is the root; the comparison refuses a stray `.git` and a subdirectory alike, and a
 #: worktree passes because git names its toplevel like any other.
+#: **A DIRTY TREE IS NAMED, NOT COUNTED** (task 204). `dirty-lines-before 1`
+#: says the tree is dirty and not WHICH FILE, which is what cost gx10-1 the
+#: hand-moving in gates191d: the one line was `bench/08/live/<stamp>/`, written
+#: by the receipt's own test gate, and finding that out meant running `git
+#: status` by hand afterwards. The count stays -- it is what `receipt_mode.py`
+#: refuses on, and a reader comparing before with after wants the number -- and
+#: the paths go beside it.
+#:
+#: BOUNDED AT TEN, because a receipt is a published record and a tree with
+#: three hundred dirty files would put three hundred paths in it; the count is
+#: already there, so the list is a pointer and not an inventory. PATHS ONLY,
+#: never `git status --porcelain -z` content or a diff: the tree can hold his
+#: words (a results file quoting a turn), and this file is read by both boxes.
+dirty_lines() {
+  local when="$1" n lines
+  lines=$(git status --porcelain)
+  n=$(printf '%s' "$lines" | grep -c . || true)
+  echo "dirty-lines-$when $n"
+  if [ "$n" -gt 0 ]; then
+    printf '%s\n' "$lines" | head -10 | sed 's/^/  dirty: /'
+    if [ "$n" -gt 10 ]; then
+      echo "  dirty: ... and $((n - 10)) more (paths only, bounded at ten)"
+    fi
+  fi
+}
+
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 REPO=$(cd -- "$HERE/.." && pwd -P)
 GIT_ROOT=$(cd -- "$REPO" && git rev-parse --show-toplevel 2>/dev/null) || GIT_ROOT=""
@@ -671,7 +697,7 @@ fi
   #: gates have run, and the tree is what was actually tested (CLAUDE.md,
   #: 2026-10-03).
   echo "TREE $(git rev-parse HEAD^{tree})"
-  echo "dirty-lines-before $(git status --porcelain | wc -l)"
+  dirty_lines before
   #: ------------------------------------------------------------- THE GRID READ
   #: Printed into the header on every path, so a later reader can see WHY a receipt
   #: ran when it did (brief 180 step 4) -- including the paths where it could not
@@ -931,6 +957,40 @@ fi
              "python3). THIS IS NOT A ZERO AND NOT A CLEAN TREE: the collection" \
              "census did not run."
       fi
+      #: **THE LIVE SET, NAMED OUT OF SCOPE BY COUNT** (task 204; 162 ruled
+      #: it). The 11 `live` tests are DESELECTED BY NAME in every mode now
+      #: (`Makefile`'s `-m "not replay and not live"`), so LIGHT and FULL
+      #: certify the same set. Before 204 nothing deselected them: they
+      #: skipped themselves when the tier was down, and a FULL receipt stops
+      #: Tier A before its gates -- so they had never run inside one, and
+      #: LIGHT, which stops nothing, ran them against the robot's serving
+      #: engine and wrote their output into the tracked tree.
+      #:
+      #: The COUNT is printed rather than the fact, because "deselected" with
+      #: no number is the same sentence whether 11 or 0 were held back, and a
+      #: marker that silently stopped matching would read as a clean receipt.
+      #: Taken from pytest's own summary line, and UNREAD is said out loud
+      #: when the line is not there -- an absent count is not a zero.
+      _desel=$(grep -oE '[0-9]+ deselected' "$DIR/$g.log" 2>/dev/null | tail -1)
+      if [ -n "${_desel:-}" ]; then
+        #: **BOTH NUMBERS, because the deselected total is NOT the live set's
+        #: size** and the first reader of this line subtracted the wrong way
+        #: (gx10-1, 2026-10-16, within the hour, about to assert 11 against a
+        #: line that prints 13). The expression deselects two terms -- `live`
+        #: AND `replay` -- so the total is their sum, and a reader who wants
+        #: the live set has to be told which part is which rather than left
+        #: to infer it from a name. `tests/test_four_gates.py` ties the total
+        #: to the two collections, so the NUMBER fails on a renamed marker
+        #: rather than printing a plausible figure.
+        echo "  live-set OUT OF SCOPE: $_desel by \`-m \"not replay and not live\"\`" \
+             "-- that total is the LIVE set PLUS the replay-marked tests, not the" \
+             "live set alone; so LIGHT and FULL certify the same set, and" \
+             "\`make test-live\` runs the live set on purpose with the engine up (162)"
+      else
+        echo "  live-set UNREAD: no 'N deselected' in $g.log. THIS IS NOT A ZERO:" \
+             "the selector may have stopped matching, which would put the live" \
+             "tests back inside the receipt against the serving engine."
+      fi
       #: **THE FIFTH STEP: the overlay's own invocation, its own log, its exit in
       #: the sum.** Ruled by the planning session (160 A.2) conditional on A.1
       #: being green, and A.1 was: 34 passed in 26.67 s at `e48295b8`, cv2 5.0.0
@@ -975,7 +1035,7 @@ fi
       grep -E '^[0-9]+ (passed|failed)|passed,|=== .* (passed|failed)' "$DIR/test-overlay.log" | tail -2 | sed 's/^/  /'
     fi
   done
-  echo "dirty-lines-after $(git status --porcelain | wc -l)"
+  dirty_lines after
   NVRM_IN=$(journalctl -k -q -o cat --since "$WSTART" 2>/dev/null | grep -c NVRM)
   echo "nvrm-in-window $NVRM_IN  (window $WSTART -> now)"
   #: SELF-CHECKING ON A ZERO (gx10-1's rule, built in rather than remembered): on 0 it

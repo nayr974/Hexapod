@@ -47,11 +47,32 @@ help:  ## this list
 # needs -- so it is a green run that exercised none of it, which is the shape
 # of task 35's two replays that "passed" from the bare venv. `make test-overlay`
 # is that command; run it when perception changes.
+# **THE `live` SET IS DESELECTED BY NAME, IN EVERY MODE** (task 204, after
+# gx10-1's gates191d). Until 2026-10-16 nothing deselected it: the 11 `live`
+# tests SKIPPED THEMSELVES when the tier was down, and a FULL receipt stops
+# Tier A before its gates, so they had never run inside one (162). LIGHT does
+# not stop the engine -- so under LIGHT the same `make test` RAN them, against
+# the robot's serving engine, and wrote their output into the tracked tree.
+#
+# Two defects in one fixture: a receipt that certifies a DIFFERENT SET
+# depending on which mode it happens to run in, and a receipt that sends
+# requests to the live engine as a side effect of certifying a tree. Named by
+# the marker rather than left to each test's own skip, because a skip is a
+# property of the box at that instant and a deselection is a property of the
+# command -- and only the second makes LIGHT and FULL certify the same set.
+#
+# `make test-live` is how the set is run on purpose, with the engine up, which
+# is what 162 ruled: "a landing that touches a live test's subject runs the
+# `live` set by hand with the engine UP in the publish step line".
 test:  ## the row-keys lint, then the suite, then the replay gate ALONE
 	$(UV) run python tools/row_keys_lint.py
-	$(UV) run pytest -m "not replay"
+	$(UV) run pytest -m "not replay and not live"
 	@echo "--- the replay gate, alone: nothing else in the suite is live ---"
 	$(UV) run pytest -m replay
+
+test-live:  ## the `live` set, ON PURPOSE, with the engine up (task 204 / 162)
+	@echo "--- the live set: these SEND REQUESTS to the serving engine ---"
+	$(UV) run pytest -m live --live
 
 test-overlay:  ## the tests that need perception's cv2 overlay (task 42 Part B)
 	$(UV) run --with opencv-python-headless==5.0.0.93 pytest \
@@ -125,7 +146,7 @@ test-orders:  ## the whole tree N times in N different module orders, counts che
 	UV="$(UV)" $(PY) tools/test_orders.py --orders $(ORDERS) \
 	    $(if $(SEEDS),--seeds "$(SEEDS)",) \
 	    $(if $(DROP),--drop $(DROP),) \
-	    $(if $(COLLECT_ONLY),--collect-only,) -- -m "not replay" $(ARGS)
+	    $(if $(COLLECT_ONLY),--collect-only,) -- -m "not replay and not live" $(ARGS)
 	@echo "--- the replay gate, alone, after the orders ---"
 	$(UV) run pytest -m replay
 
@@ -230,7 +251,7 @@ test-clock:  ## the whole suite at +30, +180 and +400 days (task 112 C.10)
 	    echo "=== +$$d days ==="; \
 	    PYTEST_CLOCK_SHIFT_DAYS=$$d PYTHONPATH=tools:$$PYTHONPATH \
 	        $(UV) run pytest -p pytest_clock_shift -p no:warnings \
-	        --tb=line -q -m "not replay" tests/ > /tmp/test-clock.$$d.log 2>&1; \
+	        --tb=line -q -m "not replay and not live" tests/ > /tmp/test-clock.$$d.log 2>&1; \
 	    echo "  per-offset log: /tmp/test-clock.$$d.log (--tb=line: one"; \
 	    echo "  path:lineno: line per failure). The verdict is the next line."; \
 	    $(UV) run python tools/pytest_clock_shift.py --check \

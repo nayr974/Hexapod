@@ -588,7 +588,8 @@ def test_turn_usage_from_a_stubbed_gateway_reports_the_uncached_count():
 def test_live_prefix_alignment_against_tier_a_tokenize(live_out_dir, tier_a_base, tier_a_model):
     """The real aligner, the real tokenizer, the real `prompts/`. Records the
     before/after counts to `context-align.txt` in this run's own directory
-    under bench/08/live/ (task 08 Part D). One file per run; the historical
+    under ~/bench-archive/08-live/ (task 08 Part D; moved out of the tree by
+    task 204). One file per run; the historical
     bench/08/context-align.txt is frozen and is not touched."""
     asm = ContextAssembler(PROMPTS, count_tokens=tier_a_counter(tier_a_base, tier_a_model))
     aligned = asm.align()
