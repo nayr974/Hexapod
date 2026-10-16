@@ -3531,6 +3531,21 @@ other worker's box; a brief names the box it is for.
   property of the working tree. Each arm declares its mode (`_stub_make` and a
   `_mode_tool` factory, default FULL), a grep asserts no arm builds its own, and a
   cheap receipt is what made three reds cost 36 minutes instead of three hours.
+- A CONSUMER'S ROW COUNT INSIDE AN OUTAGE IS NOT THE OUTAGE'S COST; THE `run_id` IS
+  THE DISCRIMINATOR: on 2026-10-16 the 194c stand-in window (Tier A stopped 20 min
+  23 s) held 20 `mind.inner_life` rows, which 198's lesson ('count every consumer
+  the outage silenced') reads as twenty passes eaten, and all 20 were
+  `blocked='resting'` with no `run_id`, matched by 20 in the 20.4 minutes before
+  the stop: the faculty was held by sleep and the engine's absence changed nothing
+  (gx10-1). 198's 24 of 24 were ERROR `runs` rows, which carry a `run_id` because
+  they reached the engine; a row without one never did. A window's cost counts
+  rows that reached the engine, by `runs.gate` and `session_id`, and prints the
+  equal-length interval before the stop as its control; a consumer's bookkeeping
+  rows are never its cost (193 step 7, amended). And A WINDOW TAKEN AND TOLD ONLY
+  TO THE PEER IS UNRECORDED: the first successful 194c boot (serve line
+  10:50:34.406Z) lived in two peer messages for two hours before the planning
+  session heard of it; the step line goes to the record first (the perception
+  restart of 2026-09-28 again).
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for

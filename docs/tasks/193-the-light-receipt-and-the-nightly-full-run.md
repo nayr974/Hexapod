@@ -89,6 +89,14 @@ Tier A for the replay arm. From this brief:
    tracked tool under `tools/` with a `--self-test` against a seeded fixture
    (LIGHT; rides with 195, not gates193b's tree); gx10-1 wires it into
    `window_receipt.sh`'s cost line and runs it on its next window.
+   ADDED 2026-10-16 12:18Z (gx10-1's 194c window, 10:40:07.842Z to 11:00:31.036Z): a
+   consumer's OWN ledger rows are not its cost. The window held 20 `mind.inner_life`
+   rows and so did the 20.4 minutes before it, every one `blocked='resting'` with
+   no `run_id`; a row without a `run_id` never reached the engine, so the outage
+   cost 0 passes where a row count would have said 20. The cost line counts rows
+   that carry a `run_id` (the `runs` table, by gate and session, as above), never
+   the faculty's bookkeeping rows, and prints the same count over the equal-length
+   interval before the stop as its control.
 
 ## Constraints
 
