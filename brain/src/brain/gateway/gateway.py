@@ -157,14 +157,31 @@ def _is_turn_path(req: Any) -> bool:
 #: (`in`), never truthiness: `str(run.bursts + 1)` is never empty today, and a
 #: burst numbered `0` tomorrow must not read as absent.
 #:
-#: **THE RIDE SURFACE IS A CLOSED SET OF ONE.** `grep -rn '"burst"'` over
-#: `brain/ mind/ perception/ body/ tools/` returns exactly one stamper,
-#: `turn/engine.py:_burst_request`. To ride this exemption a caller must both
-#: stamp `burst` AND already know the id of the run currently holding the
-#: speech hold, and today only `_burst_request` can do either. The three other
-#: places that put a `run_id` TAG on a gateway request -- `engine.py`'s
-#: `_request_for` (a run's FIRST request) and `turn/enrolment_wake.py`'s two
-#: calls -- carry no `burst` tag and are therefore never exempt.
+#: **WITHDRAWN AS A CONDITION OF THE EXEMPTION, 2026-10-16 (task 208).** The
+#: tag is still stamped by `_burst_request` and still names which burst a
+#: request is; it is no longer consulted here, and nothing else reads it.
+#:
+#: The sentence this comment used to carry -- "`engine.py`'s `_request_for` (a
+#: run's FIRST request)" -- ASSERTED A PROPERTY THE CODE DOES NOT HAVE.
+#: `_request_for` has one call site, `:2723` inside `_stream_continuous`, which
+#: is RE-ENTERED after every tool pass, so it builds a run's first request AND
+#: every post-tool request after it. With `burst` required, a social run that
+#: called a tool took its own hold on a later request's first token and was
+#: killed by that hold on the request after it: `rd9d19c72d90b`,
+#: 2026-10-16T07:39:07.707Z, with the 2026-10-13 fix live (results 208).
+#:
+#: So the exemption now names the RUN: a request carrying the holder's own
+#: `run_id` is the holder's continuation whatever builder made it. What bounds
+#: it is the owner half -- a caller must already know the id of the run
+#: currently holding the speech hold -- and that half still FAILS CLOSED on a
+#: missing owner at either end (`SpeechHold.is_held_for`), which is what keeps
+#: the admission holder (no owner, `held()` True) from becoming a blanket pass.
+#: The sites that can stamp a `run_id` tag on a gateway request are enumerated
+#: by AST and pinned in `tests/rules/test_yield.py`
+#: (`test_every_site_that_can_stamp_a_run_id_tag_is_declared`), which is where
+#: the closed-set argument lives now: a comment cannot fail, and that census
+#: does. Today they are the two turn builders and `turn/enrolment_wake.py`'s
+#: two calls, which pass the ENGINE's priority (0) and so never reach here.
 #:
 #: A THIRD condition, `consumer == "turn"`, was offered and DELIBERATELY NOT
 #: TAKEN (gx10-1's call, 2026-10-13; NOT Ryan's -- he ruled only
@@ -173,7 +190,8 @@ def _is_turn_path(req: Any) -> bool:
 #: it would make the exemption lapse IN SILENCE the day a burst path tags a
 #: different consumer -- putting the 03:35 fault back with nothing pointing at
 #: it. A guard that stops guarding without saying so is worse than a slightly
-#: wider surface, and this one is already one stamper wide.
+#: wider surface. That reasoning is the whole of why 208 widened rather than
+#: narrowed: `burst` was exactly such a guard, and it lapsed in silence.
 BURST_TAG = "burst"
 RUN_ID_TAG = "run_id"
 
@@ -191,20 +209,28 @@ def _is_holder_continuation(hold: Any, req: Any) -> bool:
     sent one, against 0 of 26 that did not. The hold exists to protect the
     audio; the continuation IS that audio.
 
-    TWO conditions, and neither is sufficient:
+    ONE condition, since 2026-10-16 (task 208):
 
     * `hold.is_held_for(tags["run_id"])` -- the hold is the one THIS run's own
       first token took. The `None` rule lives in `SpeechHold.is_held_for`: no
       owner matches nothing, and `None` does not match `None`.
-    * `BURST_TAG` is present -- this is a continuation and not merely some
-      ambient call the holding run also made.
+
+    A second condition, `BURST_TAG` present, stood here from 2026-10-13 to
+    2026-10-16 to make the exemption the continuation's rather than the run's.
+    It was too narrow and it killed the thing it was guarding: `_request_for`
+    builds every POST-TOOL request of a run and stamps no `burst`, so a social
+    run that called a tool died on its own hold at the request after the one
+    that took it (`rd9d19c72d90b`, 2026-10-16T07:39:07.707Z, with the
+    2026-10-13 fix live). See `BURST_TAG` above for what bounds the surface
+    now and where that bound is tested.
 
     Anything unreadable is NOT exempt. A hold double without `is_held_for`, a
-    valve that raises, absent tags: every one of those leaves the request held,
-    which is the direction that costs an appraisal rather than Ryan's reply.
+    valve that raises, tags that are not a mapping: every one of those leaves
+    the request held, which is the direction that costs an appraisal rather
+    than Ryan's reply.
     """
     tags = getattr(req, "tags", None) or {}
-    if not isinstance(tags, Mapping) or BURST_TAG not in tags:
+    if not isinstance(tags, Mapping):
         return False
     asks = getattr(hold, "is_held_for", None)
     if not callable(asks):

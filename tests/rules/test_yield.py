@@ -1053,25 +1053,40 @@ async def test_the_exemption_does_not_touch_the_ambient_registry():
     await gw.aclose()
 
 
-async def test_a_non_burst_ambient_call_from_the_holding_run_is_still_held():
-    """TIGHTENING 1: the exemption names the BURST, not the run.
+async def test_an_ambient_call_under_the_holders_id_is_exempt_from_208():
+    """TIGHTENING 1 AS IT STOOD, AND WHY 208 DROPPED IT. **Behaviour changed.**
 
-    `hold.run_id == tags["run_id"]` alone would exempt any ambient call a
+    Until 2026-10-16 this arm asserted the opposite: a request carrying the
+    holder's `run_id` and NO `burst` tag was HELD, on the ground that
+    `hold.run_id == tags["run_id"]` alone "would exempt any ambient call a
     holding run happens to make under the same id -- a `mind.intent`, a
-    classify -- and that is a new hole with no test pointing at it. The `burst`
-    tag is what makes the exemption the continuation's rather than the run's.
+    classify -- and that is a new hole with no test pointing at it".
+
+    The hole was hypothetical and the cost was not. `_request_for` carries the
+    run's id and no `burst` tag, and it builds every POST-TOOL request of a
+    run, so the tightening killed `rd9d19c72d90b` (2026-10-16T07:39:07.707Z)
+    at its third request. Of the two named candidates, `mind.intent` stamps no
+    `run_id` at all (`mind_loop/residents.py`, `tags={"consumer":
+    "mind.intent"}`) and the floor classify stamps `kind` and is exempt by
+    path; the census that replaced the tag is
+    `test_every_site_that_can_stamp_a_run_id_tag_is_declared`, which fails the
+    day a site that could use the hole exists.
+
+    So the arm is KEPT, inverted, and named for what it now holds: a request
+    under the holder's own id is exempt whatever consumer it names, and the
+    counter says which consumer rode the exemption -- which is how a misfire
+    announces itself rather than being an absence (brief 208 step 4 reads
+    `/health.mind.hold.self_exempt_by` at the publish).
     """
     hold = SpeechHold(clock=Clock())
     gw = gateway_with_hold(hold)
     hold.hold(f"first token of {SOCIAL_RUN}", run_id=SOCIAL_RUN)
 
-    # Same run, same session, no `burst` tag: an ambient call, not an utterance.
     went = await drain(gw, burst_request(burst=None, tags={"consumer": "mind.intent"}))
 
-    assert went == "held", "a holding run's other ambient work is not its audio"
-    assert hold.held_by == {"gateway:mind.intent": 1} and hold.held_count == 1
-    assert hold.self_exempt == 0 and hold.self_exempt_by == {}, (
-        "and the exemption counter does not move when nothing was exempted")
+    assert went == "out"
+    assert hold.self_exempt == 1 and hold.self_exempt_by == {"gateway:mind.intent": 1}
+    assert hold.held_count == 0 and hold.held_by == {}
     await gw.aclose()
 
 
@@ -1190,6 +1205,537 @@ async def test_an_owner_that_cannot_be_read_holds_rather_than_exempts(caplog):
     assert await drain(gw, burst_request()) == "held"
     assert gw.ambient_hold.held_by == {"gateway:turn": 1}
     await gw.aclose()
+
+
+# ==========================================================================
+# 5b-208. the exemption names the RUN, not the BURST TAG
+# ==========================================================================
+#
+# 2026-10-13's fix asked for TWO conditions and the second one was too narrow.
+# `_is_holder_continuation` wanted the holder's `run_id` AND the `burst` tag,
+# and `turn/engine.py` has TWO request builders:
+#
+#   `_burst_request`  tags: consumer, run_id, session, burst
+#   `_request_for`    tags: consumer, run_id, session
+#
+# `_request_for` is NOT only a run's first request: its one call site is inside
+# `_stream_continuous`, which is RE-ENTERED after every tool pass, so every
+# post-tool request of a run is a `_request_for` build with no `burst` tag.
+# A social run that calls a tool therefore takes its own hold on a later
+# request's first token and is killed by that hold on the request after it.
+# The comment above `BURST_TAG` said "`_request_for` (a run's FIRST request)",
+# which asserts a property the code does not have; corrected in 208's commit.
+#
+# MEASURED, gx10-1's step 1 (results 208 section 1): 26 all-time `AmbientHeld`
+# runs on `gates:not-voice`; the 18 at admission priority 20 each name THEIR
+# OWN run as the holder. Dated by ANCESTRY against f79bf1c5 (the 2026-10-13
+# fix), seventeen are pre-fix and ONE is post-fix -- `rd9d19c72d90b`,
+# 2026-10-16T07:39:07.707Z, the newest row in `runs` and the robot's last turn
+# before 208 was built: request 1 finished `tool_calls`, request 2 was a
+# `_request_for` build whose first token took the hold, and request 3, the
+# second post-tool follow-up, was refused.
+#
+# THE RULING (the planning session's, 2026-10-16): a request carrying the
+# holder's OWN `run_id` is that holder's continuation whatever builder made it.
+# The owner half (`is_held_for`, fail closed on a missing owner at either end)
+# does not change. `BURST_TAG` keeps NO role in the decision; what bounds the
+# surface now is WHO CAN STAMP A `run_id` TAG ON A GATEWAY REQUEST, pinned by
+# `test_every_site_that_can_stamp_a_run_id_tag_is_declared` below.
+
+
+def request_for_request(run_id: str = SOCIAL_RUN, **over):
+    """`engine._request_for`'s request for a social run: NO `burst` tag.
+
+    Spelled literally, like `burst_request` above and for the same reason (an
+    expectation computed by the code under test is not an expectation). The
+    first arm below drives the REAL builders as well, which is the other half:
+    this pins the shape, that proves the shape is the engine's.
+    """
+    from brain.gateway import AMBIENT_PRIORITY, TurnRequest
+
+    tags = {"consumer": "turn", "run_id": run_id, "session": "reachy"}
+    tags.update(over.pop("tags", {}))
+    for key in [k for k, v in tags.items() if v is None]:
+        del tags[key]
+    return TurnRequest(
+        tier="a", priority=AMBIENT_PRIORITY, deadline_s=1.0,
+        messages=[{"role": "user", "content": "x"}],
+        max_tokens=120, tags=tags, **over)
+
+
+def social_engine_and_run(run_id: str = SOCIAL_RUN):
+    """A real `RunEngine` and a real social `Run`, for the real builders.
+
+    `store=None, gateway=object(), assembler=None` is a real construction
+    (`tests/test_turn_sampling_body.py`'s `_bodies` builds the same engine);
+    with no assembler `_messages_for` takes the assembler-less path, so nothing
+    here depends on the prompt tree. `wire_priority` is `social/submit.py`'s
+    and is what makes every request of this run ambient-priority.
+    """
+    from brain.gateway import AMBIENT_PRIORITY
+    from brain.turn.turns import Run as _Run
+
+    engine = RunEngine(store=None, gateway=object(), assembler=None)
+    turn = Turn(text="a remark", session_id="reachy")
+    turn.wire_priority = AMBIENT_PRIORITY
+    run = _Run(run_id=run_id, session_id="reachy", turn=turn, generation=0,
+               started_at=0.0)
+    run.tool_specs = None
+    return engine, run
+
+
+# ------------------------------------------------- step 2: the defect's pair
+
+
+async def test_the_holders_own_post_tool_request_is_not_held_by_its_own_hold():
+    """**THE DEFECT OF 208 IN ONE TEST, on the real builders.**
+
+    A `SpeechHold` taken with `run_id=R`; a `TurnRequest` built by the REAL
+    `_request_for` for run R; the same run's `_burst_request`. Before 208 the
+    first raised `AmbientHeld` and the second passed -- one run, one hold, two
+    requests of its own, and the gateway killed the run on the builder that
+    happens not to stamp a tag.
+    """
+    from brain.gateway import AMBIENT_PRIORITY
+
+    engine, run = social_engine_and_run()
+    first = engine._request_for(run)
+    burst = engine._burst_request(run, list(first.messages), "the first clause,", 120)
+
+    # The shape the defect turns on, read off the real builders.
+    assert first.tags["run_id"] == burst.tags["run_id"] == SOCIAL_RUN
+    assert "burst" not in first.tags and "burst" in burst.tags
+    assert first.priority == burst.priority == AMBIENT_PRIORITY
+    assert first.tier == burst.tier == "a"
+
+    hold = SpeechHold(clock=Clock())
+    gw = gateway_with_hold(hold)
+    hold.hold(f"first token of {SOCIAL_RUN}", run_id=SOCIAL_RUN)
+
+    assert await drain(gw, first) == "out", (
+        "the holder's own post-tool request was held by its own speech hold: "
+        "the hold protects this run's audio and this request IS that audio")
+    assert await drain(gw, burst) == "out", "and the burst still passes"
+
+    assert hold.self_exempt == 2
+    assert hold.self_exempt_by == {"gateway:turn": 2}
+    assert hold.held_count == 0 and hold.held_by == {}
+    await gw.aclose()
+
+
+async def test_the_same_pair_off_the_literal_tags_agrees_with_the_builders():
+    """The same pair with the tags spelled here rather than built by the engine.
+
+    Two arms rather than one: the arm above would pass on an engine that had
+    stopped stamping `run_id` at all, and this one would pass on a tree whose
+    builders no longer produce these tags. Together they say the gateway lets
+    the shape through AND that the shape is what the engine sends.
+    """
+    hold = SpeechHold(clock=Clock())
+    gw = gateway_with_hold(hold)
+    hold.hold(f"first token of {SOCIAL_RUN}", run_id=SOCIAL_RUN)
+
+    assert await drain(gw, request_for_request()) == "out"
+    assert await drain(gw, burst_request()) == "out"
+    assert hold.self_exempt == 2 and hold.held_count == 0
+    await gw.aclose()
+
+
+# --------------------------------------- what the widening does NOT let through
+
+
+async def test_a_different_runs_post_tool_request_is_still_held():
+    """The widening is one run's, not every run's: the owner half is untouched."""
+    hold = SpeechHold(clock=Clock())
+    gw = gateway_with_hold(hold)
+    hold.hold(f"first token of {SOCIAL_RUN}", run_id=SOCIAL_RUN)
+
+    assert await drain(gw, request_for_request(run_id="re99999999999")) == "held"
+    assert await drain(gw, request_for_request(run_id=None)) == "held"
+    assert hold.held_by == {"gateway:turn": 2} and hold.self_exempt == 0
+    await gw.aclose()
+
+
+async def test_the_admission_holder_refuses_a_foreign_request_after_the_widening():
+    """**THE FIFTH HOLDER, and the concrete reason the owner half fails closed.**
+
+    `SpeechHold.admission` never calls `hold()`: under `voice_admission.busy`
+    `held()` reads True with `since is None` and `run_id is None`. An exemption
+    that did not fail closed on a missing owner would turn exactly that state
+    into a blanket pass for every ambient call in the process -- and 208 widens
+    the other half of the pair, so this is re-driven rather than assumed.
+    """
+    hold = SpeechHold(clock=Clock())
+    gw = gateway_with_hold(hold)
+    hold.admission = lambda: True
+
+    assert hold.held() is True, "the admission holder holds"
+    assert hold.since is None and hold.run_id is None, "with no owner at all"
+
+    assert await drain(gw, request_for_request()) == "held"
+    assert await drain(gw, burst_request()) == "held"
+    assert hold.is_held_for(None) is False and hold.is_held_for(SOCIAL_RUN) is False
+    assert hold.self_exempt == 0 and hold.held_count == 2
+    await gw.aclose()
+
+
+async def test_an_unreadable_owner_still_holds_on_the_builder_208_admits(caplog):
+    """The 2026-10-13 fail-closed arms, re-driven on the shape 208 lets in.
+
+    `_is_holder_continuation`'s refusal shapes -- a valve whose `is_held_for`
+    raises, and a valve that has none -- are what a dropped-owner mutant falls
+    into, and 208 removes a condition ABOVE them. Each is driven again with a
+    `_request_for` request, which is the shape that never reached them before:
+    until 208 every one of these arms returned False at the `burst` line and
+    the owner half was never consulted on this builder at all.
+    """
+    import logging
+
+    class Raises(SpeechHold):
+        def is_held_for(self, run_id):
+            raise RuntimeError("the owner is unreadable")
+
+    hold = Raises(clock=Clock())
+    gw = gateway_with_hold(hold)
+    hold.hold(f"first token of {SOCIAL_RUN}", run_id=SOCIAL_RUN)
+    with caplog.at_level(logging.WARNING, logger="brain.gateway"):
+        assert await drain(gw, request_for_request()) == "held"
+    assert any("the hold's owner could not be read" in r.message for r in caplog.records)
+    assert hold.self_exempt == 0 and hold.held_by == {"gateway:turn": 1}
+
+    class Old:
+        """A valve that predates the owner entirely: no `is_held_for` at all."""
+
+        reason = "speaking"
+
+        def __init__(self) -> None:
+            self.held_by: dict = {}
+
+        def held(self) -> bool:
+            return True
+
+        def note_held(self, name: str) -> None:
+            self.held_by[name] = self.held_by.get(name, 0) + 1
+
+    gw.ambient_hold = Old()
+    assert await drain(gw, request_for_request()) == "held"
+    assert gw.ambient_hold.held_by == {"gateway:turn": 1}
+    await gw.aclose()
+
+
+def test_every_site_that_can_stamp_a_run_id_tag_is_declared():
+    """**THE SURFACE `BURST_TAG` USED TO BOUND, pinned where it now lives.**
+
+    Before 208 the exemption's second condition was the `burst` tag, whose
+    whole argument was "a closed set of one stamper". 208 drops that condition,
+    so what bounds the exemption is the set of call sites that can put a
+    `run_id` TAG on a gateway request at all: a caller must stamp `run_id` AND
+    already know the id of the run currently holding the speech hold.
+
+    Found by AST, not by grep, and named by (file, enclosing function) rather
+    than by a line number, because the sites move under the edits that touch
+    them (the stale-citation rule's birth case). TWO LIMITS, stated rather than
+    implied: this sees `tags={...}` dict LITERALS only, so a tags dict built up
+    in variables is invisible to it; and a site below `AMBIENT_PRIORITY` can
+    never reach `_check_ambient_hold`'s exemption at all, which is why the two
+    `enrolment_wake` sites are declared with the priority they pass.
+    """
+    import ast
+
+    #: Every site in the brain that puts a `run_id` key in a request's `tags`.
+    #: `priority` is what the site passes to the gateway, because the hold's
+    #: check returns before the exemption below `AMBIENT_PRIORITY` (1).
+    declared = {
+        # the two turn builders: `_wire_priority(run)`, which a social run
+        # sets to AMBIENT_PRIORITY -- the only two sites 208's exemption can
+        # reach, and both are the holding run's own continuation.
+        ("brain/turn/engine.py", "RunEngine._burst_request"),
+        ("brain/turn/engine.py", "RunEngine._request_for"),
+        # the enrolment wake's two side calls: `priority=self.priority`, the
+        # ENGINE's default (0 on the one engine `app.py` builds) and never the
+        # turn's `wire_priority`, so they are structurally outside the hold.
+        ("brain/turn/enrolment_wake.py", "extract"),
+        ("brain/turn/enrolment_wake.py", "extract_assent"),
+    }
+
+    def stamps_run_id(node: ast.Call) -> bool:
+        for kw in node.keywords:
+            if kw.arg != "tags" or not isinstance(kw.value, ast.Dict):
+                continue
+            if any(isinstance(k, ast.Constant) and k.value == "run_id"
+                   for k in kw.value.keys):
+                return True
+        return False
+
+    def walk(node, where, out):
+        named = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.Call) and stamps_run_id(child):
+                out.add(".".join(where))
+            walk(child, (*where, child.name) if isinstance(child, named) else where,
+                 out)
+
+    src = REPO / "brain" / "src"
+    found: set[tuple[str, str]] = set()
+    files = 0
+    for path in sorted((src / "brain").rglob("*.py")):
+        files += 1
+        here: set[str] = set()
+        walk(ast.parse(path.read_text(encoding="utf-8"), filename=str(path)), (), here)
+        rel = path.relative_to(src).as_posix()
+        found |= {(rel, name) for name in here}
+
+    assert files > 100, f"the walk read {files} files; it has gone blind"
+    assert found == declared, (
+        "a new site can stamp the holding run's id on a gateway request. "
+        "Declare it here with the priority it passes, and say in the results "
+        f"whether it is the holder's own audio.\n  added: {found - declared}"
+        f"\n  gone:  {declared - found}")
+
+
+# -------------------------------- the consumer that motivated the fix, end to end
+
+
+def _sse208(payload: dict) -> bytes:
+    return ("data: " + json.dumps(payload) + "\n\n").encode()
+
+
+def _chunk_text(text: str) -> bytes:
+    return _sse208({"choices": [{"index": 0, "delta": {"content": text},
+                                 "finish_reason": None}]})
+
+
+def _chunk_tool(name: str, ident: str) -> bytes:
+    return _sse208({"choices": [{"index": 0, "delta": {"tool_calls": [
+        {"index": 0, "id": ident, "type": "function",
+         "function": {"name": name, "arguments": "{}"}}]}, "finish_reason": None}]})
+
+
+def _chunk_finish(reason: str) -> bytes:
+    return b"".join([
+        _sse208({"choices": [{"index": 0, "delta": {}, "finish_reason": reason}]}),
+        _sse208({"choices": [], "usage": {"prompt_tokens": 100, "completion_tokens": 9,
+                                          "total_tokens": 109,
+                                          "prompt_tokens_details": {"cached_tokens": 64}}}),
+        b"data: [DONE]\n\n",
+    ])
+
+
+#: The three requests of `rd9d19c72d90b`'s shape, as SSE the real gateway parses.
+#: Request 1 answers nothing and asks for a tool; request 2 SPEAKS (its first
+#: token is what takes the hold) and asks again; request 3 is the tool loop's
+#: tools-free finish -- the one the hold refused on the live run.
+SCRIPT_208 = [
+    _chunk_tool("look", "c1") + _chunk_finish("tool_calls"),
+    _chunk_text("Let me see. ") + _chunk_tool("look", "c2") + _chunk_finish("tool_calls"),
+    _chunk_text("A kitchen, and the kettle is on.") + _chunk_finish("stop"),
+]
+
+
+class _HoldOnFirstDelta:
+    """The broadcast sink, taking the hold on the run's first `assistant_delta`.
+
+    This is production's own shape: nothing in the brain decides to hold --
+    `app.py`'s `_on_speech(active=True, run_id=...)` is called by the TTS
+    observer when the run's first token reaches the speech path
+    (`gateway_voice/driven.py`), and `SpeechHold.hold` records that run as the
+    owner. Here the frame the observer watches is the frame this sink receives.
+
+    THE ASSUMPTION THIS CARRIES, named because results 208 names it as the one
+    untested leg of the verdict: a run whose text is never SPOKEN takes no
+    hold, because the caller of `_on_speech` is the TTS observer. That is read
+    from source and not measured on the box.
+    """
+
+    def __init__(self, hold) -> None:
+        self.hold = hold
+        self.frames: list[tuple[str, dict]] = []
+        self.took: list[str] = []
+
+    def __call__(self, session_id: str, frame: dict) -> None:
+        self.frames.append((session_id, dict(frame)))
+        if frame.get("type") == "assistant_delta" and not self.took:
+            run_id = str(frame.get("run_id") or "")
+            self.hold.hold(f"first token of {run_id}", run_id=run_id)
+            self.took.append(run_id)
+
+    def terminal(self) -> list[str]:
+        return [f["state"] for _s, f in self.frames if f.get("type") == "run_state"]
+
+    def reply(self) -> str:
+        return "".join(f["text"] for _s, f in self.frames
+                       if f.get("type") == "assistant_delta")
+
+
+def _look_registry208(seen: list):
+    from brain.tools import Tool, ToolRegistry
+
+    async def look(args, ctx):
+        seen.append(dict(args))
+        return {"saw": "a kitchen"}
+
+    return ToolRegistry([Tool(
+        name="look", description="the look tool",
+        parameters={"type": "object", "properties": {}, "additionalProperties": False},
+        executor=look, timeout_s=5.0, family="demo")])
+
+
+def _gateway_over_script(hold, script):
+    """The REAL `ModelGateway` with the real valve, over `httpx.MockTransport`.
+
+    A gateway double cannot answer this arm: the thing under test is
+    `ModelGateway._check_ambient_hold`, which a double does not have. Nothing
+    is sent anywhere -- `MockTransport` resolves no name and opens no socket.
+    """
+    from brain.gateway import GatewayConfig, ModelGateway, TierConfig
+
+    sent: list = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        index = min(len(sent), len(script) - 1)
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, content=script[index],
+                              headers={"content-type": "text/event-stream"})
+
+    config = GatewayConfig(
+        a=TierConfig(base_url="http://tier-a.invalid", served_model_name="tier-a"),
+        b=TierConfig(base_url="http://tier-b.invalid", served_model_name="tier-b"),
+    )
+    gw = ModelGateway(config, transport=httpx.MockTransport(handler),
+                      ambient_hold=hold)
+    return gw, sent
+
+
+async def _drive_social_tool_run(store, hold, *, max_tool_iterations=2):
+    """A social run that calls a tool, end to end: real engine, real gateway."""
+    from brain.gateway import AMBIENT_PRIORITY
+
+    seen: list = []
+    gw, sent = _gateway_over_script(hold, SCRIPT_208)
+    sink = _HoldOnFirstDelta(hold)
+    engine = RunEngine(store=store, gateway=gw, broadcast=sink,
+                       clock=ManualClock(1_000.0), tools=_look_registry208(seen),
+                       max_tool_iterations=max_tool_iterations)
+    turn = Turn(text="what do you see", session_id="reachy")
+    turn.wire_priority = AMBIENT_PRIORITY
+    run_id, _ = await engine.submit(turn)
+    await engine.settle()
+    await gw.aclose()
+    return run_id, sink, sent, seen
+
+
+async def test_a_tool_calling_social_run_reaches_final_with_three_requests(store):
+    """**THE CONSUMER THAT MOTIVATED THE FIX, not the helper the fix added.**
+
+    One social run at `AMBIENT_PRIORITY`, three requests through the real
+    gateway with the real `SpeechHold` installed: request 1 asks for a tool,
+    request 2 speaks (and its first delta takes the hold, as the TTS observer
+    does on the box) and asks again, request 3 is the tools-free finish -- the
+    request the live run `rd9d19c72d90b` died on. It reaches FINAL and the
+    whole reply is on the wire.
+    """
+    hold = SpeechHold(clock=Clock())
+    run_id, sink, sent, seen = await _drive_social_tool_run(store, hold)
+
+    assert len(sent) == 3, "the tool loop's three requests"
+    assert [bool(b.get("tools")) for b in sent] == [True, True, False]
+    assert len(seen) == 2, "both tool calls ran"
+    assert sink.took == [run_id], "the run's own first delta took the hold"
+    assert hold.run_id == run_id and hold.held() is True
+
+    assert sink.terminal() == ["final"], (
+        "the run died under its own speech hold; the terminal frames were "
+        f"{sink.terminal()!r}")
+    assert sink.reply() == "Let me see. A kitchen, and the kettle is on."
+    rows = store.query("turns", where={"run_id": run_id}, order="id asc")
+    assert [r["role"] for r in rows] == ["user", "assistant"]
+
+    #: And the exemption is counted, which is the field half of the verdict:
+    #: `/health.mind.hold.self_exempt`, read before and after the first
+    #: tool-calling social run at the publish (brief 208 step 4).
+    assert hold.self_exempt == 1, hold.self_exempt_by
+    assert hold.self_exempt_by == {"gateway:turn": 1}
+    assert hold.held_count == 0 and hold.held_by == {}
+
+
+async def test_THE_PRE_208_SOURCE_KILLS_THE_SAME_RUN_AT_REQUEST_THREE(
+        store, monkeypatch):
+    """**THE REVERSE-APPLY: the defect reproduced, not only a mutant killed.**
+
+    A fix's test must reproduce the fault on the pre-fix source. The pre-208
+    source is `_is_holder_continuation` with its second condition, copied here
+    byte for byte from `git show 0e14ae0c:brain/src/brain/gateway/gateway.py`,
+    and the arm drives the SAME fixture as the arm above through it.
+
+    THE DENOMINATOR is the point: "the run died" is worth nothing unless the
+    patched site was reached, because a fixture that never got to request 3
+    would read the same. `reached` counts every call of the pre-208 function
+    and `refused` counts the ones that returned False at the `burst` line.
+    """
+    import brain.gateway.gateway as gateway_mod
+
+    reached: list[str] = []
+    refused: list[str] = []
+
+    def pre_208_is_holder_continuation(hold, req):
+        """`gateway.py` at 0e14ae0c, verbatim. The `burst` line is the defect."""
+        from collections.abc import Mapping
+
+        tags = getattr(req, "tags", None) or {}
+        reached.append(str(tags.get("consumer") or "?"))
+        if not isinstance(tags, Mapping) or gateway_mod.BURST_TAG not in tags:
+            refused.append(str(tags.get("run_id") or ""))
+            return False
+        asks = getattr(hold, "is_held_for", None)
+        if not callable(asks):
+            return False
+        try:
+            return bool(asks(tags.get(gateway_mod.RUN_ID_TAG)))
+        except Exception:
+            return False
+
+    real = gateway_mod._is_holder_continuation
+    monkeypatch.setattr(gateway_mod, "_is_holder_continuation",
+                        pre_208_is_holder_continuation)
+
+    hold = SpeechHold(clock=Clock())
+    run_id, sink, sent, seen = await _drive_social_tool_run(store, hold)
+
+    #: THE DEFECT: the same run, the same three requests, and the third one is
+    #: refused by the hold its own second request took.
+    assert len(sent) == 2, (
+        "request 3 reached the engine on the pre-208 source; the fixture is "
+        "not reproducing the fault")
+    assert sink.terminal() == ["error"], sink.terminal()
+    assert hold.self_exempt == 0
+    assert hold.held_by == {"gateway:turn": 1}
+
+    #: AND THE DENOMINATOR, so "it died" is not a sequence that never ran: the
+    #: patched site WAS reached, and it refused on the `burst` line.
+    assert len(reached) == 1, reached
+    assert reached == ["turn"], reached
+    assert refused == [run_id], refused
+
+    monkeypatch.undo()
+    assert gateway_mod._is_holder_continuation is real, (
+        "the harness left the module patched")
+
+
+async def test_THE_SAME_RUN_ON_THE_REAL_SOURCE_SPEAKS_ITS_WHOLE_REPLY(store):
+    """The other half of the reverse-apply, as its own arm so the pair reads as
+    a comparison: same fixture, same store shape, the real source, FINAL.
+
+    Stated separately because a reverse-apply whose "after" lives inside the
+    same test as its "before" shares a store, and a shared store is how a
+    before-and-after that reads equal gets written (178's `git stash`).
+    """
+    hold = SpeechHold(clock=Clock())
+    run_id, sink, sent, seen = await _drive_social_tool_run(store, hold)
+
+    assert len(sent) == 3 and sink.terminal() == ["final"]
+    assert sink.reply().endswith("the kettle is on.")
+    assert hold.self_exempt == 1 and hold.held_count == 0
+    assert run_id and seen
 
 
 # ==========================================================================
