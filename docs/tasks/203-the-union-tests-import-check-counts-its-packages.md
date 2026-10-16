@@ -23,7 +23,13 @@ gx10-2's gate (a1466a483), whose exit-13 arm stays as it is.
    pipe's exit (`grep -q` under pipefail returns 141 on a successful match; the
    pipe-exit rule). Any other shape, a traceback included, is exit 13 with the
    output shown.
-2. A test arm per shape: four inside (pass); one outside (13, the existing arm);
+2. (OWNER AMENDED 2026-10-16 12:26Z: gx10-1's read found that the arms gx10-2 landed at
+   2697d8a07 GREP the script's text and none DRIVES it; a mutant making the
+   refusal unreachable while keeping every asserted token passes both. The
+   behavioural arm, a worktree whose `.venv/bin/python` is a stub printing a
+   controlled set of import lines driven through the real gate for all four
+   shapes, is gx10-2's, taken after 204 and before 206; gx10-1 wrote results 203
+   with the mutant and the restoration and built nothing.) A test arm per shape: four inside (pass); one outside (13, the existing arm);
    two of four both inside (13, the new arm, driven red against the pre-fix
    script first); a traceback (13).
 3. The check runs with `/usr/bin/grep` or no grep at all: gx10-1's agent shell
