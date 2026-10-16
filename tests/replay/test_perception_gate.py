@@ -258,6 +258,87 @@ def test_the_recorded_sequence_replays_clean(tmp_path, name, frames):
     assert data["wakes"], "no wake in a recording of a person dwelling"
 
     # BY SHAPE, NEVER BY PID LITERAL (see the module docstring).
+    #
+    # TASK 210 (2026-10-16) REPLACED A COUNT-SHAPED ASSERTION WITH THE
+    # PROPERTY IT WAS STANDING IN FOR, and the history is the reason the
+    # property is spelled out rather than tightened back up.
+    #
+    # Until 210 this loop required EVERY wake to be `unknown:<pid>:dwell`,
+    # which encoded "nothing wakes the robot before the 20 s dwell". 210's
+    # arrival wake breaks that deliberately: a person who has just been minted
+    # wakes the robot at the mint and says nothing. The first cut of 210 keyed
+    # that wake on the roster key, so it fired on the `tr:` rung at ~1.1 s
+    # against a person whose pid did not exist yet, and THIS LOOP CAUGHT IT --
+    # 2 of 2 sequences, which is the whole reason the perception half of 210
+    # runs its replays on gx10-1 before it lands.
+    #
+    # The repair was not to update the expectation. `unknown:<pid>:dwell` for
+    # every wake would ALSO have rejected the correct `arrival:anon:<pid>`, so
+    # it could not tell the defect from the feature; and "exactly N wakes"
+    # would pass today and forbid the right behaviour the moment a third
+    # non-speaking signal exists. Ruled by the planning session, 2026-10-16:
+    # **the pin is the property, never the count -- at most one wake per visit
+    # may SPEAK.**
+    #
+    # Four clauses, and the vocabulary is IMPORTED rather than respelled: a
+    # reader and a writer that each spell "speaks" for themselves is how
+    # `brain/row_keys.py` came to exist.
+    from brain.mind_loop.presence import arrival_key, arrival_subject, vocabulary
+
+    minted = {w["pid"] for w in data["wakes"] if w.get("pid")}
+    spoke = []
     for wake in data["wakes"]:
-        assert re.fullmatch(r"unknown:[0-9a-f]{6}:dwell", wake["kind"]), wake
-        assert wake["dwell_s"] >= 20.0, wake
+        kind = wake["kind"]
+        subject = arrival_subject(kind)
+
+        # 1. NO WAKE'S SUBJECT IS ON THE `tr:` RUNG. The property the red was
+        #    really about: nothing wakes the robot for a face the room has not
+        #    yet decided is a person (`people.TRACK_RUNG`).
+        assert subject is None or not subject.startswith("tr:"), (
+            f"a wake named a bare track: {wake}")
+
+        if subject is not None:
+            # 2. AN ARRIVAL WAKE NAMES A PID THIS RECORDING ACTUALLY MINTED.
+            #    If it names one no dwell wake reports, an identifier has been
+            #    invented. Measured on both sequences: 51f72f and caa5de, the
+            #    arrival's pid equal to the dwell's.
+            key = arrival_key(kind)
+            assert wake["named"] or key is not None, wake
+            # THE PID CLAUSE IS THE UNNAMED ARM'S ONLY. A named arrival
+            # (`arrival:Ryan`) carries no pid in its kind, so asking one of it
+            # compares "" against the minted set and rejects a correct wake --
+            # which is what the first draft of this loop did, caught by
+            # driving a two-speaker input through it rather than by reading.
+            if key is not None:
+                pid = key.removeprefix("anon:")
+                assert not minted or pid in minted, (
+                    f"arrival wake {kind} names a pid this recording never "
+                    f"minted; minted={sorted(minted)}")
+        else:
+            # 3. THE DWELL WAKE IS UNCHANGED, at its own time and dwell. 210
+            #    is purely additive here and this says so explicitly rather
+            #    than by the absence of a failure.
+            assert re.fullmatch(r"unknown:[0-9a-f]{6}:dwell", kind), wake
+            assert wake["dwell_s"] >= 20.0, wake
+
+        if vocabulary(kind, wake) is not None:
+            spoke.append(kind)
+
+    # 4. THE RULED PROPERTY. One visit may produce several wakes and at most
+    #    one of them may become a sentence. `unknown:<pid>:dwell` is the one
+    #    speaker an unnamed person has; the arrival wake deliberately is not.
+    #    This is what keeps results 35 W.4's pair -- greeted by name, then
+    #    asked who he is -- from recurring through the arrival path.
+    assert len(spoke) <= 1, f"more than one wake can speak in one visit: {spoke}"
+
+    # NOT ASSERTED, DELIBERATELY, AND BOTH ARE RECORDED IN RESULTS 210:
+    #   * `wake["at"]`. The arrival fires at 3.000671 s and 3.000889 s in the
+    #     two recordings -- round, and within 0.9 ms of each other across
+    #     different sequences, so a threshold rather than a coincidence. It is
+    #     NOT `MINT_FRAMES` (8 at the replays' 8 Hz is 1.0 s), not
+    #     `KNOWN_MIN_AGE_S` (2.0), and the only 3.0 s nearby is the hold task
+    #     35 Part B.1 removed from `_maybe_enter`. An assertion on `at` would
+    #     be an assertion on a constant nobody has identified.
+    #   * `wake["delivered"]`, which is `false` on every wake here because the
+    #     replay harness has no brain to deliver to. Any delivery assertion
+    #     would pass vacuously (gx10-1's catch).
