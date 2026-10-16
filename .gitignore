@@ -105,3 +105,8 @@ bench/27/gx10-2/samples.tsv
 # they predate the allowlist, and they carry no request bodies (classified
 # structurally, never read). Ruled 2026-10-02; see CLAUDE.md:2153-2160.
 bench/58/gx10-1/B-first-boot-*.log
+
+# The union test keeps its whole output (197/193 step 4); it is a transient
+# artefact of a push, never a record -- a live writer-s file does not live in
+# the worktree (task 130 s4.3).
+.union-test.log

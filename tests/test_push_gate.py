@@ -705,3 +705,49 @@ def test_THE_UNION_ASKS_THE_SAME_CLASSIFIER_THE_RECEIPT_ASKS(tmp_path):
     assert "tools/receipt_mode.py" in text, text[:0] or "the gate does not ask the tool"
     assert "perception/" not in text.split("union_mode")[1][:400], (
         "the push gate is re-implementing the classifier's triggers")
+
+
+def test_THE_UNION_TEST_EXPORTS_PYTHONPATH_OVER_THE_TREE_BEING_PUSHED():
+    """**The union test ran the merged tree's TESTS against the LIVE tree's
+    CODE** (gx10-1, 2026-10-16, measured three ways).
+
+    Without `PYTHONPATH` the imports fall through to the venv's editable
+    `.pth` files, which point at the main checkout. It reddened gates191's
+    push with 23 failures and 217 collection errors on code that was green in
+    its own receipt minutes earlier — and, the half that matters, **it goes
+    GREEN while claiming to have tested the merged tree** whenever the new
+    tests happen not to touch the new code. 193 step 4's first real LIGHT
+    union run reported `union test exit 0`; that was one of those readings.
+
+    `window_receipt.sh` had this right at its `:272-273`. Asserted on the
+    source because a behavioural arm would need a real push.
+    """
+    text = (REPO / "tools/push_gate.sh").read_text()
+    block = text.split("union test N/A")[1]
+    assert 'PYTHONPATH="$src"' in block, "the union test does not export PYTHONPATH"
+    #: FOUR SRC DIRS AND NOT THREE: a brief on 2026-10-02 named three and
+    #: `mind` resolved to the live tree.
+    for pkg in ("brain", "perception", "mind", "body"):
+        assert f"$REPO/{pkg}/src" in block, pkg
+
+
+def test_THE_UNION_TEST_ASSERTS_ITS_IMPORTS_RESOLVE_IN_THE_TREE():
+    """PYTHONPATH alone can still lose — the worktree rule's second half is
+    that a run asserts `<package>.__file__` before its first verdict is
+    believed. A path set and never checked is the same gate, one step later."""
+    block = (REPO / "tools/push_gate.sh").read_text().split("union test N/A")[1]
+    assert "__file__" in block, "the union test does not assert where it imported from"
+    assert "did not resolve inside the tree being pushed" in block
+
+
+def test_A_RED_UNION_TEST_KEEPS_ITS_OUTPUT():
+    """It was `tail -5` to stdout and nowhere else, so a red union test's 23
+    failures and 217 errors were UNRECOVERABLE: gx10-1 had to reproduce the
+    condition by hand to read them. A receipt keeps the whole log; so does
+    this."""
+    block = (REPO / "tools/push_gate.sh").read_text().split("union test N/A")[1]
+    assert ".union-test.log" in block
+    assert "full output kept at" in block
+    #: and the transient log is not committed: a live writer's file does not
+    #: live in the worktree (task 130 s4.3).
+    assert ".union-test.log" in (REPO / ".gitignore").read_text()

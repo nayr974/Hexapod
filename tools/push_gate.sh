@@ -245,15 +245,58 @@ union_lint() {
   mode=$(union_mode)
   say "union mode $mode"
   if [ "$mode" = LIGHT ]; then
-    out=$(UV_PROJECT_ENVIRONMENT="$venv" UV_NO_SYNC=1 make test 2>&1)
+    #: **PYTHONPATH OVER THE MERGED TREE'S FOUR SRC DIRS, OR THIS GATE TESTS
+    #: THE LIVE TREE'S CODE** (gx10-1, 2026-10-16, measured three ways).
+    #:
+    #: Without it the imports fall through to the venv's editable `.pth` files,
+    #: which point at the MAIN checkout -- so the union test ran the merged
+    #: tree's TESTS against the live tree's SOURCE. It reddened gates191's push
+    #: with 23 failures and 217 collection errors on code that was green in its
+    #: own receipt minutes earlier, and -- the half that matters -- **it goes
+    #: GREEN while claiming to have tested the merged tree whenever the new
+    #: tests happen not to touch the new code.** 193 step 4's first real LIGHT
+    #: union run reported `union test exit 0, anchored-FAILED 0`; that was one
+    #: of those blind readings, and it is recorded as such in results 193.
+    #:
+    #: A gate whose output goes to /dev/null is the fault this file already
+    #: carries a paragraph about; a gate that imports the wrong source is the
+    #: same fault one layer in. `window_receipt.sh:272-273` had this right.
+    #:
+    #: FOUR DIRS AND NOT THREE: a brief on 2026-10-02 named three and `mind`
+    #: resolved to the live tree.
+    local src="$REPO/brain/src:$REPO/perception/src:$REPO/mind/src:$REPO/body/src"
+    #: **AND THE IMPORT IS ASSERTED, because PYTHONPATH alone can still lose.**
+    #: The rule is the worktree rule's second half: a run sets the path AND
+    #: asserts `<package>.__file__` resolves inside the tree before its first
+    #: verdict is believed.
+    local where
+    where=$(PYTHONPATH="$src" UV_PROJECT_ENVIRONMENT="$venv" UV_NO_SYNC=1 \
+      "$venv/bin/python" -c 'import brain, perception, mind, body
+for m in (brain, perception, mind, body):
+    print(m.__name__, m.__file__)' 2>&1)
+    printf '%s\n' "$where" | sed 's/^/  UNION-IMPORTS /'
+    if printf '%s\n' "$where" | grep -qv "^[a-z]* $REPO/"; then
+      say "REFUSING: a package did not resolve inside the tree being pushed;"
+      say "  the union test would have run this tree's tests against other code."
+      exit 13
+    fi
+    #: THE OUTPUT IS KEPT. It was `tail -5` to stdout and nowhere else, so a red
+    #: union test's 23 failures and 217 errors were UNRECOVERABLE -- gx10-1 had
+    #: to reproduce the condition by hand to read them.
+    local log="$REPO/.union-test.log"
+    PYTHONPATH="$src" UV_PROJECT_ENVIRONMENT="$venv" UV_NO_SYNC=1 make test >"$log" 2>&1
     rc=$?
-    printf '%s\n' "$out" | tail -5 | sed 's/^/  UNION-TEST /'
-    say "union test exit $rc"
-    test "$rc" -eq 0 || { say "UNION TEST RED"; exit 12; }
+    tail -5 "$log" | sed 's/^/  UNION-TEST /'
+    say "union test exit $rc  (full output kept at $log)"
+    test "$rc" -eq 0 || {
+      say "UNION TEST RED -- the anchored failures:"
+      grep -E '^(FAILED|ERROR) ' "$log" | head -40 | sed 's/^/  /'
+      say "  (and $(grep -cE '^(FAILED|ERROR) ' "$log") in total; the whole log is at $log)"
+      exit 12; }
     #: THE ANCHORED COUNT, not the summary's wording: a `-q --tb=no` log names
     #: only failures, and a summary parsed from a guessed position is how a
     #: collection list was once read as a failure list.
-    say "union test 0  anchored-FAILED $(printf '%s\n' "$out" | grep -c '^FAILED ')"
+    say "union test 0  anchored-FAILED $(grep -c '^FAILED ' "$log")"
   else
     say "union test SKIPPED: the span classifies FULL, whose receipt ran five gates"
   fi

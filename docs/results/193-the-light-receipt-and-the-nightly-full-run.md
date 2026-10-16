@@ -528,3 +528,57 @@ All six confirmed by `git merge-base --is-ancestor` after a fetch.
   before gx10-1's union landed (run 2 fetched 02:03:38Z against a push at
   02:07:44Z). The 09:30Z fire is the first that will, and its line goes into
   `nightly-receipts.md` at this box's next push.
+
+## 10. CORRECTION: step 4's union test was blind, and its first green was one of its blind readings
+
+Found by gx10-1 on 2026-10-16, measured three ways, in my code.
+
+**The union test ran the merged tree's TESTS against the LIVE tree's CODE.**
+`union_lint` called `make test` with `UV_PROJECT_ENVIRONMENT` and
+`UV_NO_SYNC=1` but **no `PYTHONPATH`**, so imports fell through to the venv's
+editable `.pth` files, which point at the main checkout:
+
+```
+brain.console.events -> /home/ryan/Repos/Hexapod/brain/src/brain/console/events.py
+inside the worktree?  False
+```
+
+Two consequences, and the second is why this is a correction and not a bug
+report:
+
+1. It goes **RED on any code change whose new tests exercise new code** — 23
+   failures and 217 collection errors on gates191's push, over code that was
+   green in its own receipt ten minutes earlier.
+2. It goes **GREEN while claiming to have tested the merged tree** whenever
+   the new tests happen not to touch the new code.
+
+**Section 9a of this file reports `union test exit 0, anchored-FAILED 0` as
+step 4's first real LIGHT union run. That was case 2.** It tested the live
+tree's code and proved nothing about the merged tree. The sentence stands
+above with this correction beneath it rather than being edited away, because
+the claim reached a done report and a peer.
+
+`window_receipt.sh:272-273` had this right the whole time — it exports the
+worktree's four src dirs — which is the per-box asymmetry again: the wrapper
+that runs in a worktree had to solve it, and the gate that usually runs in a
+main checkout never noticed.
+
+**The repair is three things, not one:**
+
+* `PYTHONPATH` over the merged tree's four src dirs (four, not three: a brief
+  on 2026-10-02 named three and `mind` resolved to the live tree);
+* **the imports asserted** — `<package>.__file__` must resolve inside the tree
+  being pushed, refusing at exit 13 otherwise, because a path set and never
+  checked is the same gate one step later;
+* **the output kept** at `.union-test.log` with the anchored failures printed
+  on a red. It was `tail -5` to stdout and nowhere else, so a red union test's
+  failures were unrecoverable and gx10-1 had to reproduce the condition by
+  hand to read them — in a function whose own comment says a gate whose output
+  goes to `/dev/null` is the fault it carries a paragraph about. A gate that
+  imports the wrong source is that fault one layer in.
+
+Three arms pin all three. A fourth note for a caller:
+`union_check.py HEAD origin/main` is **direction-sensitive** — asked that way
+it lists the caller's OWN files as "incoming", because going from HEAD to
+origin means removing them. `--prepare` orders its own arguments and is the
+right entry point.
