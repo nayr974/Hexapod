@@ -694,3 +694,480 @@ difference is left open for whoever owns that entry.
   is to be the counter that shows the fix working, nothing in the store
   currently records either the exemption or the refusal, and the 46
   `ambient_exempt`-tagged rows are the nightly's, not the turn engine's.
+
+---
+
+# Sections 10 onward: the fix (gx10-2)
+
+Box: gx10-2. Author: gx10-2, 2026-10-16. Brief steps 2, 3 and the code half of
+step 4. **Serves `docs/architecture/personality.md` section 3.6** ("L4 words
+with caps; the proactive submitter"), and **moves its audit row**: the dated
+208 note lands with this push, marked IN THE TREE, NOT YET LIVE, with the
+first clean three-request remark owed to the row at gx10-1's next gated
+restart. Section 14's `Dated` line becomes "4.1 moved by 202 and again by 206,
+3.6 by 208".
+
+**PROVENANCE, same marking as section 1.** *(measured here)* = run by me on
+gx10-2 in this session, with the command beside it. *(source read)* = read by
+me in `/home/ryan/repos/Hexapod` at the commit named. *(gx10-1, relayed)* =
+their store read, not verified by me — **and this box cannot verify any of
+it**: gx10-2 has no `hexapod.db` and must never have one, so every store
+figure below is section 1's or a peer message's and is marked as such.
+
+## 10. The fix, and what it is NOT
+
+`brain/src/brain/gateway/gateway.py`, `_is_holder_continuation`, one condition
+removed *(measured here, `git show 222ce6ee`)*:
+
+```diff
+     tags = getattr(req, "tags", None) or {}
+-    if not isinstance(tags, Mapping) or BURST_TAG not in tags:
++    if not isinstance(tags, Mapping):
+         return False
+     asks = getattr(hold, "is_held_for", None)
+     if not callable(asks):
+         return False
+     try:
+         return bool(asks(tags.get(RUN_ID_TAG)))
+```
+
+Everything below that line is untouched. The owner half is
+`SpeechHold.is_held_for`, unchanged: a hold with no owner matches nothing,
+`None` does not match `None`, and a non-string or empty id on either side is
+an absent id. The three refusal shapes (`is_held_for` raising, a valve that
+has none, tags that are not a mapping) are untouched and are **re-driven** by
+208's arms, because until 208 they were unreachable on a `_request_for`
+request: the `burst` line returned False above them and the owner half was
+never consulted on that builder at all.
+
+**What the fix is not.** It is not a change to `submit.py`'s
+`wire_priority=AMBIENT_PRIORITY`, which is what lets Ryan's voice cancel a
+remark; it is not a new exemption tag; and it adds no `/health` key and no
+ledger row (§13).
+
+## 11. The arms, and the six that were red on the pre-208 source
+
+NINE new arms in `tests/rules/test_yield.py` section 5b-208, plus one
+existing arm inverted — ten in all. *(The writer commit's message said
+"eleven"; it was counted from the draft and not from the diff, and the
+message is corrected in an amend that leaves the receipted TREE untouched.)* The whole file: **68 passed in 1.49 s** after the fix
+*(measured here, `pytest tests/rules/test_yield.py -p no:randomly`)*.
+
+**Red on the pre-208 source, run before the fix was written** *(measured here,
+the same command on `0e14ae0c`'s source with the arms added)*:
+
+| arm | the assertion that failed |
+|---|---|
+| `test_the_holders_own_post_tool_request_is_not_held_by_its_own_hold` | `the holder's own post-tool request was held by its own speech hold: the hold protects this run's audio and this request IS that audio` |
+| `test_the_same_pair_off_the_literal_tags_agrees_with_the_builders` | `assert 'held' == 'out'` |
+| `test_an_ambient_call_under_the_holders_id_is_exempt_from_208` | `assert 'held' == 'out'` |
+| `test_an_unreadable_owner_still_holds_on_the_builder_208_admits` | `assert False` (no warning line: the owner half was never reached) |
+| `test_a_tool_calling_social_run_reaches_final_with_three_requests` | `AssertionError: the tool loop's three requests` (two were sent) |
+| `test_THE_SAME_RUN_ON_THE_REAL_SOURCE_SPEAKS_ITS_WHOLE_REPLY` | `assert (2 == 3)` |
+
+Green before and after, and therefore the guards rather than the subject:
+`test_a_different_runs_post_tool_request_is_still_held`,
+`test_the_admission_holder_refuses_a_foreign_request_after_the_widening`,
+`test_every_site_that_can_stamp_a_run_id_tag_is_declared`, and
+`test_THE_PRE_208_SOURCE_KILLS_THE_SAME_RUN_AT_REQUEST_THREE` (on a pre-fix
+tree the reverse-apply patches the function to what it already is, so its pass
+there is a tautology and its pass on the FIXED tree is the measurement).
+
+### 11.1 Step 2's pair, on the real builders
+
+The brief asked for the 2026-10-13 fix's own method: real objects. The arm
+builds a real `RunEngine` (`store=None, gateway=object(), assembler=None`, the
+construction `tests/test_turn_sampling_body.py` already uses) and a real `Run`
+whose turn carries `wire_priority=AMBIENT_PRIORITY`, then calls
+`engine._request_for(run)` and `engine._burst_request(run, ...)` and sends both
+through a real `ModelGateway` with a real `SpeechHold` owned by that run.
+
+Read off the real builders *(measured here)*: both carry `run_id`, both are
+tier a at priority 1, and `"burst" not in first.tags and "burst" in
+burst.tags`. That is the whole defect in one line of assertion, and it is the
+line section 1 reconstructed from the store's tags column.
+
+**Why a second arm spells the tags literally.** The file's existing convention
+("an expectation computed by the code under test is not an expectation") says
+not to import the shape from the engine. The two readings disagree here and
+both are right about a different failure: the builder arm would pass on an
+engine that had stopped stamping `run_id` at all, and the literal arm would
+pass on a tree whose builders no longer produce these tags. Both are kept, and
+the pair is the assertion.
+
+### 11.2 The consumer end to end, three requests, FINAL
+
+`test_a_tool_calling_social_run_reaches_final_with_three_requests`: one social
+run at `AMBIENT_PRIORITY` through the **real** `ModelGateway` over
+`httpx.MockTransport` (no name resolved, no socket opened), a real
+`SpeechHold`, a real `ToolRegistry`, and the real `RunEngine`. A gateway
+double cannot answer this arm, because the subject IS
+`ModelGateway._check_ambient_hold` and a double does not have one.
+
+The script is the live run's shape: request 1 asks for a tool and finishes
+`tool_calls`; request 2 speaks and asks again; request 3 is the tool loop's
+tools-free finish. **The hold is taken by the broadcast sink on the run's
+first `assistant_delta`**, which is production's own shape — nothing in the
+brain decides to hold; `app.py`'s `_on_speech(active=True, run_id=...)` is
+called by the TTS observer when the first token reaches the speech path.
+
+Measured: `[bool(b.get("tools")) for b in sent] == [True, True, False]`, both
+tool calls ran, `hold.run_id == run_id`, `hold.held() is True`, the terminal
+frame is `final`, the reply is whole on the wire, and
+`hold.self_exempt_by == {"gateway:turn": 1}`.
+
+**Source and store agree on the same three-step shape, independently.**
+gx10-1's reconstruction from the store (relayed 18:5xZ) is tool 1 at
+07:39:05.022, first token 05.838, tool 2 at 07:39:07.619, refused 88 ms later;
+this arm is the same sequence built from the source with no sight of those
+rows. Neither was derived from the other.
+
+### 11.3 The reverse-apply, with its denominator
+
+`test_THE_PRE_208_SOURCE_KILLS_THE_SAME_RUN_AT_REQUEST_THREE` monkeypatches
+`gateway._is_holder_continuation` with the pre-208 function copied byte for
+byte from `git show 0e14ae0c:brain/src/brain/gateway/gateway.py`, and drives
+**the same fixture** as §11.2. On the fixed tree:
+
+- `len(sent) == 2` — request 3 never reached the engine;
+- the terminal frame is `error`;
+- `hold.held_by == {"gateway:turn": 1}` and `self_exempt == 0`.
+
+**The denominator is the point.** "The run died" is worth nothing unless the
+patched site was reached, because a fixture that never got to request 3 reads
+the same. The patched function appends to `reached` on every call and to
+`refused` when it returns False at the `burst` line: `reached == ["turn"]` and
+`refused == [run_id]`. The arm then undoes the patch and asserts the module's
+function is the real one **by identity**.
+
+Its "after" is a separate arm (`test_THE_SAME_RUN_ON_THE_REAL_SOURCE_...`)
+rather than a second half of the same test, because a reverse-apply whose
+before and after share a store is how a before-and-after that reads equal gets
+written (178's `git stash`).
+
+### 11.4 The dropped-owner mutant
+
+Driven, not reasoned about *(measured here)*: `is_held_for`'s two refusals in
+`_is_holder_continuation` replaced by `return True`, the file restored from a
+byte snapshot afterwards and asserted equal by bytes **and** by `git diff`
+being byte-identical to what it was before the run (the 2026-10-13 post-condition
+rule). **Nine arms go red**, four of them 2026-10-13's and three of them 208's:
+
+```
+test_a_priority_one_tier_a_call_is_held_whoever_issues_it
+test_a_hold_with_no_owner_exempts_nothing_at_all
+test_a_different_runs_continuation_is_still_held
+test_an_owner_that_cannot_be_read_holds_rather_than_exempts
+test_a_different_runs_post_tool_request_is_still_held
+test_the_admission_holder_refuses_a_foreign_request_after_the_widening
+test_an_unreadable_owner_still_holds_on_the_builder_208_admits
+test_a_priority_one_tier_b_call_is_held_at_the_gateway
+test_nothing_but_the_turns_own_request_is_issued_while_it_speaks
+```
+
+So the 2026-10-13 arms still catch it, and 208's widening did not weaken them.
+
+### 11.5 The admission holder, re-driven
+
+`SpeechHold.admission` is the fifth holder and never calls `hold()`: under
+`voice_admission.busy`, `held()` reads True with `since is None` and
+`run_id is None`. 208 widens the half that sits *above* the owner check, so
+this is re-driven rather than assumed: with the admission holder up, both a
+`_request_for` and a `_burst_request` under the (absent) owner's id are HELD,
+`is_held_for(None)` and `is_held_for(SOCIAL_RUN)` are both False, and
+`self_exempt == 0` with `held_count == 2` *(measured here)*.
+
+### 11.6 gx10-1's requested arm was already in, and here is the population it needed
+
+gx10-1 asked (18:5xZ) for an arm pinning that **a hold owned by another run
+still holds**, since dropping `BURST_TAG` rests the exemption entirely on the
+owner match. Two arms already do exactly that —
+`test_a_different_runs_post_tool_request_is_still_held` (208's, on the
+`_request_for` shape) and `test_a_different_runs_continuation_is_still_held`
+(2026-10-13's, on the burst shape) — and both are in §11.4's mutant-caught
+list, which is the stronger statement: they are not merely present, they are
+the arms that fail when the owner half is removed.
+
+What they lacked is their population, which is gx10-1's and is recorded here
+rather than in the docstring because the receipt was already running against
+this tree when the message arrived *(a docstring edit would have voided it;
+the citation moves into the file on the next commit that touches it)*:
+
+- **8 priority-40 rows, 2026-09-19 to 2026-10-06, each naming a DIFFERENT run
+  as the holder, 0 of 8 carrying a `brain.social.submit` row** *(gx10-1,
+  relayed; section 1 §1)*. These are the hold working. After 208 they must
+  still be refused, which is what the two arms assert on the real objects.
+
+### 11.7 The denominator behind "the widening is safe", settled by predicate
+
+The widening reaches only runs that are HOLDING, and **a run that never speaks
+never holds** — the hold is taken on the speech path (§14). The measured
+denominator is the post-fix non-social runs that made a tool call after their
+own first token and were never held.
+
+**THE FIGURE MOVED TWICE BEFORE IT WAS A FIGURE, AND THE TWO READINGS WERE
+NEVER THE SAME POPULATION.** The amended brief (`593b3c7f`) says eight runs
+sending 3 to 9; gx10-1's 18:5xZ message says twenty-seven sending 1 to 8. Both
+the size and the range differ, in opposite directions, which is the tell: a
+disagreement in both terms at once is usually two predicates, not one wrong
+number. gx10-1 settled it at 19:2xZ with one query each *(gx10-1, relayed;
+gx10-2 has no store and must never have one, so none of this is re-measured
+here)*:
+
+| | predicate | n | range | held |
+|---|---|---|---|---|
+| **A** | `max(json_extract(json,'$.iterations')) >= 2` on `writer='brain.turn'` | 8 | iterations 2..8 | 0 of 8 |
+| **B** | at least one `tool_calls` row strictly after that run's first `STREAMING` row | 30 | tool calls 1..8 | 0 of 30 |
+
+Both non-social, post-fix (`ts >= 2026-10-13T05:33:58.876`), `gates:not-voice`.
+**A is a strict subset of B**; B adds 22 single-call runs. A's ids:
+`r9ebce8994845`, `ra8e1650e4450`, `r8d0114f53769`, `r805dea9f90b8`,
+`rfd6720f78afc`, `r36109ec2c11d`, `r5457b2c01164`, `rc57593b78559`.
+
+**The objects counted were never requests.** Both earlier sentences, the
+brief's and mine relaying it, said "`_request_for` requests"; the queries count
+**iterations** (A) and **tool-call rows** (B). Neither session ever counted
+requests. Recorded because the wrong noun is what made two readings of
+different things look like one reading that moved.
+
+**And 27 became 30 between two reads of a live table** (18:5xZ and 19:2xZ;
+three runs arrived in between). A count from `runs` or `ledger` carries its
+read time or it is not a count — the query-in-the-same-call rule, from the
+side where nothing was stale and the table simply grew.
+
+**The sentence this section supports**, in gx10-1's own narrowing:
+
+> 30 non-social post-fix runs made at least one tool call after their own
+> first token and none was held; all 30 have `spoken_ms` NULL, so none ever
+> took a hold, which is why widening the exemption cannot reach them.
+
+**`spoken_ms` NULL is the load-bearing term and the count is not.** The count
+says only that the branch is well travelled; what makes the widening safe is
+that the exemption is asked only of a run that is holding. So the figure is
+cited for traffic and §14's assumption is what the safety rests on — and §14 is
+exactly the term neither box has measured.
+
+### 11.7a gx10-1's near-miss inside the settlement, which is the same fault twice in one day
+
+Its first attempt at predicate A read `$.tool_iterations` and got NULL on 29 of
+30, so the subset read **0** and it nearly reported that the 8 could not be
+reproduced. The real key is `$.iterations`: **3,130 rows carry it, and
+`tool_iterations` exists on exactly 4 rows all-time** — a spelling one word
+longer than the real one, on a JSON path that returns a clean zero rather than
+an error (`pcm_sec` against `pcm_seconds`, the oldest entry in this project's
+rules file, arriving again). Caught only because "0 of 30" contradicted a
+figure it had already relayed, which is the same "too tidy to believe" check
+that caught `social=1` on 31 of 31 (§15). Both of today's instrument faults
+from that box were caught by a reading being *implausibly clean*, and neither
+by the instrument saying anything about itself.
+
+## 12. `BURST_TAG`: what it was for, and where that argument lives now
+
+The brief asked for this decided by reading what else can carry the holding
+run's id. Read by AST over `brain/src/brain` *(measured here)*, the sites that
+put a `run_id` key in a request's `tags` are four:
+
+| site | priority it passes | can it reach the exemption |
+|---|---|---|
+| `RunEngine._burst_request` | `_wire_priority(run)` — AMBIENT_PRIORITY for a social run | yes, and it is the holder's own audio |
+| `RunEngine._request_for` | the same | yes, and it is the holder's own audio |
+| `enrolment_wake.extract` | `priority=self.priority`, the ENGINE's default (0 on the one engine `app.py` builds), never the turn's `wire_priority` | no — `_check_ambient_hold` returns before the exemption below `AMBIENT_PRIORITY` |
+| `enrolment_wake.extract_assent` | the same | no |
+
+So `BURST_TAG` keeps **no role in the decision**. The two named candidates for
+the hole it guarded do not have the key to it: `mind.intent` stamps
+`tags={"consumer": "mind.intent"}` and no `run_id`
+(`mind_loop/residents.py`), and the floor classify stamps `kind` and is exempt
+by path. The tag is still stamped by `_burst_request` (it names which burst a
+request is) and the constant stays, documented as withdrawn from the decision.
+
+**The closed-set argument moves from a comment into a test that can fail.**
+This is the point of the change and not a tidy-up. The old comment said *"THE
+RIDE SURFACE IS A CLOSED SET OF ONE … `_request_for` (a run's FIRST
+request)"*, and that parenthesis **asserted a property the code does not
+have** — one call site, inside `_stream_continuous`, re-entered after every
+tool pass. A comment cannot fail, so it stood for three days while the thing
+it described killed a run.
+`test_every_site_that_can_stamp_a_run_id_tag_is_declared` walks the brain by
+AST, names each site by **(file, enclosing function)** rather than by a line
+number (the stale-citation rule's birth case: a brief's own edit moves the
+lines it cites), and asserts the set EQUAL. It was **driven once against a
+planted fifth site** — a `"run_id": "planted"` added to `residents.py`'s
+`mind.intent` tags — and failed with
+`added: {('brain/mind_loop/residents.py', 'extract_intents')}`, the file
+restored by bytes with `git diff --quiet` clean afterwards *(measured here)*.
+
+**Two limits of that census, stated in the test rather than implied.** It sees
+`tags={...}` dict LITERALS only, so a tags dict built up in variables is
+invisible to it; and it asserts `files > 100` so a walk that reads nothing
+announces itself rather than passing (a check that cannot express its own
+failure is the night of 2026-10-03's seventh blind instrument).
+
+## 13. The no-row ruling, tested against the tree rather than accepted
+
+gx10-2 asked for a ledger row per hold decision, on the ground that the
+gateway writes nothing for an `AmbientHeld` refusal and the fix would be
+unfalsifiable in the field. The planning session ruled no new row. **I withdrew
+the objection on evidence before building, and the evidence is in the tree, not
+in the ruling** *(source read, 2026-10-16)*:
+
+- `SpeechHold.note_self_exempt` (`brain/scheduler/hold.py:310`, read 2026-10-16T19:0xZ), called from
+  `gateway.py`'s `_check_ambient_hold` after `held()` has said yes — so it
+  counts exactly the population that used to raise `AmbientHeld`;
+- `SpeechHold.health()` (`hold.py:336`, read in the same hour) carries `run_id`, `self_exempt` and
+  `self_exempt_by`;
+- `mind_loop/loop.py:1137` puts that dict on `/health.mind.hold` as
+  `"hold": self._hold.health()` (read in the same hour).
+
+gx10-1 withdrew its own instrument claim the same day on the same surface
+(`59005ed0`: 22 keys listed on `/health.mind.hold`), so the ruling stands
+two-sided. The refusal side is the `runs` row in ERROR carrying the string,
+which is how this defect was found at all and what the next census reads.
+
+**What is still true and is not an argument for a row**: a refusal and an
+exemption are read from two different places (a `runs` row and a `/health`
+counter), the counter is process-lifetime and resets on every restart, and
+neither is in the ledger. The behavioural instrument is the one the brief
+names — a tool-calling social run reaching FINAL with three requests — and
+§11.2 is that instrument offline. If the publish (step 4) shows either surface
+cannot be read, that is a finding and the row comes back as a decision.
+
+## 14. The one assumption the verdict stands on, named as untested
+
+**A run whose text is never SPOKEN takes no hold**, because the hold is taken
+through `Brain._on_speech(active=True, run_id=...)`, whose only production
+caller is the voice gateway's per-session observer (`gateway_voice/driven.py`,
+`_accept_on_speech`; the implementors are enumerated and closed at three in
+that file's own header). That is read from source and not measured on the box,
+by either session.
+
+*(The brief cites `app.py:2910`; read in this hour it is `app.py:2885`, and
+the method's own docstring names the observer as the reporter. The line moved,
+the fact did not — but a `file:line` not read in the hour is a guess, so the
+citation here is the method's NAME and the line is dated.)* It is what reconciles the mechanism with the post-fix
+non-social runs that sent non-burst `_request_for` requests after their own
+first token and were never held (§11.7), and it is carried in §11.2's fixture
+as the sink that takes the hold on the first `assistant_delta` — the fixture
+*encodes* the assumption, so the arm cannot test it.
+
+**It is untested until one SPOKEN non-social run is read.** The read is owed at
+the publish and is cheap: a non-social run with a non-NULL `spoken_ms` that
+sent a post-tool `_request_for`, and whether `/health.mind.hold.self_exempt`
+moved for it.
+
+## 15. gx10-1's `fetchone()` fault, recorded verbatim because it is the general case
+
+Recorded at the brief's instruction, in gx10-1's own words as relayed:
+
+> `fetchone()` on an aggregate always returns `(0,)`, which is truthy, so
+> `1 if row else 0` printed `social=1` for 31 of 31.
+
+The shape is the one this project keeps paying for from a new direction: the
+instrument could not express its own negative. `COUNT(*)` never returns no
+row, so the truthiness of the row says nothing about the count, and every run
+printed the same 1 whatever the store held — a convincing constant, not a
+reading. The discriminator is the VALUE (`row[0]`), and the rule it belongs
+under is the denominator rule: a verdict is read against a control that must
+differ, and `social=1` for 31 of 31 is a column that never varied.
+
+### 15.1 And its sibling from section 1 §7, with the generalisation gx10-1 added
+
+gx10-1's own scratchpad collision belongs beside it, and the half that
+generalises is not the overwrite:
+
+> The dangerous property is not that a file was overwritten; it is that the
+> substituted output was **a well-formed measurement of the wrong subject**,
+> returned under my query at exit 0. Noise would have been caught instantly.
+> What nearly shipped was a clean census of body-rest and gaze-policy rows
+> standing in as an answer about speech holds, and it survived only because
+> the subject was obviously wrong on sight. A count, a timestamp or a rate
+> would have passed.
+
+The repair is two-part: per-agent scratch directories, and **a marker line
+inside every instrument's own output naming the query it answers**, because an
+output that cannot say what it asked cannot be audited afterwards. gx10-1
+records the brief-side half as its own: the pytest clause was in all three of
+its parallel briefs and the scratch clause in none.
+
+## 16. The receipt
+
+```
+mode: LIGHT
+reason: LIGHT: no perception path, no replay-marked test, no shared test infrastructure,
+        and nothing collected only by test-overlay
+span: 3 path(s) (origin/main..HEAD)
+RECEIPT start 2026-10-16T18:52:30Z
+HEAD 222ce6eee82186a457fef3b5ba602858910311ed
+TREE dcc4488240fb5a91deeb1be140c05f4daea7fb85
+dirty-lines-before 1   (`?? receipt.txt`, the receipt's own file)
+grid: NOT CONSULTED -- no --window-minutes given (declared outage: none)
+GATE lint exit 0  2026-10-16T18:52:31Z -> 2026-10-16T18:52:35Z
+GATE test exit 0  2026-10-16T18:52:35Z -> 2026-10-16T19:01:35Z
+MIDGATE PASS test: own-cgroup=2 on attempt 2 of 20 after 3s
+  9015 passed, 14 skipped, 13 deselected, 1 xfailed, 261 warnings in 537.07s (0:08:57)
+dirty-lines-after 5    (the five receipt artefacts, all untracked)
+nvrm-in-window 0  (1665 kernel lines since boot by the SAME --since form, so the bound works)
+RECEIPT end 2026-10-16T19:01:36Z sum-of-exits 0 over 2 gates: lint 0 test 0
+```
+
+**GREEN, first run, LIGHT.** `sum-of-exits 0 over 2 gates` is a different
+instrument from `over 5` and the two are not a series (161).
+
+The watcher: `tools/arm_watcher.sh --task 208 --unit gates208 --ceiling 1800
+--workdir /home/ryan/repos/Hexapod -- /home/ryan/repos/Hexapod/tools/four_gates.sh
+/home/ryan/repos/Hexapod`, absolute path and `WorkingDirectory` both, first log
+line read before it was called started, `ARM_WATCHER DONE ... status=0 at
+2026-10-16T19:01:36Z`. Log mirrored at `~/bench-archive/208/gates208.log` and
+the receipt at `~/bench-archive/208/receipt-gates208.txt`, paths another
+session can open.
+
+**Announced per run, not per task.** gx10-1 was told directly at 18:53Z: tree
+`dcc44882`, due 19:10Z, hold to 19:25Z. It held and said so, and its own stage-4
+harness commit (`17b53aa3`, LIGHT, 10 paths all under `bench/194/stage4/`) did
+not move origin inside the window.
+
+**MIDGATE, read and not assumed.** `own-cgroup=2` on attempt 2, with both pids
+named (`uv run pytest` and the inner `.venv/bin/python .venv/bin/pytest -m`),
+so the ten bracket zeros are readings. A denominator that is structurally zero
+reads like a quiet box; this one was shown non-zero in the real window.
+
+### 16.1 The live-set series, sixth point, and the delta is the arms
+
+| receipt | box | passed | replay-run deselected | first-pytest deselected |
+|---|---|---|---|---|
+| gates204c | gx10-2 | 8991 | 9016 | 13 |
+| gates204d | gx10-2 | 8992 | 9017 | 13 |
+| gates203 | gx10-2 | 8998 | 9023 | 13 |
+| gates203b | gx10-1 | 8997 | 9023 | 13 |
+| gates206b | gx10-2 | 9006 | 9031 | 13 |
+| **gates208** | **gx10-2** | **9015** | **9040** | **13** |
+
+**+9 passed and +9 deselected**, which is exactly the nine new arms (the tenth
+is the inverted arm, which replaced one that already existed and so is net
+zero). The replay figure moves with the suite and the **13 never moves**: it is
+the live set plus the replay-marked tests, and gx10-1's row is what makes it
+box-independent. The reconciliation is per file and not a net (183's lesson):
+all nine are in `tests/rules/test_yield.py`, 68 collected there against 59
+before.
+
+**And the 34 that no `make test` has ever run are still 34**:
+`rules/test_perception_sev.py` stops collection at its column-0
+`pytest.importorskip("cv2")`, printed by the receipt's own module-skips line.
+208 touches none of them.
+
+## 17. What this task owes, and to whom
+
+1. **The publish (step 4), gx10-1's gated restart.** The step line reads
+   `/health.mind.hold.self_exempt` and `.self_exempt_by` before and after the
+   first tool-calling social run, and that run's state. The 3.6 audit row's
+   note is already in the tree marked **IN THE TREE, NOT YET LIVE** and gains
+   the stamp of the first clean three-request remark at that restart.
+2. **§14's assumption**, until one spoken non-social run is read.
+3. **§11.7's population: SETTLED 19:2xZ** (two predicates, not one wrong
+   number) and no longer owed. What the section now leans on is §14's
+   assumption, not the count.
+4. **The 27th row** (`r2218fbfb29ab`, the inner life's, refused at admission
+   with no owner named) is section 1's finding and goes to brief 198's class
+   census. It is NOT 208's and this file claims no mechanism for it.
+5. **Not owed, and said so plainly**: no new ledger row (§13), no change to
+   `submit.py`'s wire priority, and no `/health` key.
