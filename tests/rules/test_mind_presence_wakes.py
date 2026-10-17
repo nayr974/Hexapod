@@ -111,12 +111,22 @@ async def test_an_arrival_wake_row_becomes_a_presence_turn(store):
     writes -- id 46130 in this box's store, the first `arrival:<name>` ever
     written: `{"event": "wake", "delivered": false, "kind": "arrival:Ryan",
     "identity": "Ryan", "key": "id:Ryan", "away_s": null}`.
+
+    TASK 219 STEP 4(c) ADDED `observed_s` TO THE ROW AND TO THIS FIXTURE, and
+    the row above is kept verbatim as the historical shape rather than edited,
+    because the field did not exist when id 46130 was written. The return clause
+    is now said only when the away interval fits inside the seconds perception
+    was watching, so a row asserting the clause has to carry the field -- and
+    this test went RED on the unbounded fixture, which is the fixture-omits-a-
+    field red this project has taken three times this week. 1200 > 900: the
+    whole fifteen minutes was watched.
     """
     engine = StubEngine()
     loop = make_loop(store, engine=engine)
     await prime(store, loop)
     perception_row(store, {"event": "wake", "delivered": False, "kind": "arrival:Ryan",
-                           "identity": "Ryan", "key": "id:Ryan", "away_s": 900.0})
+                           "identity": "Ryan", "key": "id:Ryan", "away_s": 900.0,
+                           "observed_s": 1200.0})
 
     result = await loop.tick_presence()
 

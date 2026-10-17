@@ -95,13 +95,19 @@ from ..row_keys import (
     ROOM_GIST,
     ROOM_IDENTITY_STATES,
     ROOM_ROSTER,
-    ROOM_STATE_KEY,
     ROSTER_IDENTITY,
     ROSTER_PID,
     ROSTER_STATUS,
     ROSTER_STATUS_UNKNOWN_STABLE,
     SCENE_LIGHTING_CHANGE,
 )
+
+#: TASK 219 STEP 4(b): THE ROOM ROW'S ONE AGE BOUND, imported from the brain's
+#: ONE reader of that row. This module used to carry its own `read_room`, a
+#: byte-for-byte sibling of `turn/gates.read_room` and equally unbounded; it is
+#: gone, `mind_loop/loop.py` calls the one reader, and the bound comes from
+#: where the bound is derived instead of being re-picked here.
+from ..turn.gates import ROOM_MAX_AGE_S, room_age
 from ..turn.states import PRESENCE_TRIGGER
 
 log = logging.getLogger("brain.mind_loop.presence")
@@ -232,9 +238,50 @@ PID_RE = re.compile(r"[A-Za-z0-9_\-]{1,24}")
 # ======================================================================
 
 
-def _arrival(name: str, away_s: float | None) -> tuple[str, str]:
+#: TASK 219 STEP 4(c): THE RETURN CLAUSE'S FLOOR, unchanged -- under a minute
+#: away is not worth a sentence about time.
+ARRIVAL_RETURN_FLOOR_S = 60.0
+
+
+def _arrival(name: str, away_s: float | None,
+             observed_s: float | None = None) -> tuple[str, str]:
+    """The arrival wake's text and directive. A GAP HAS NO RETURN CLAUSE.
+
+    TASK 219 STEP 4(c), and the row this repairs is turn 9667/9668 at
+    2026-10-17T19:39:37Z: "It has been about 13 minutes since you last saw
+    them", said to a man who had not left. `away_s` is NOT this process's
+    arithmetic -- perception computes it (`perception/people.py`, the arrival
+    wake) as `now - identity_last_seen[name]`, and
+    `people.seed_identity_last_seen` re-seeds that map from `entities.last_seen`
+    on every start. So an `away_s` of 780 s says only "the last row anybody
+    wrote about him is 780 s old". It says nothing about whether a camera was
+    pointed at the room for those 780 s, and on 2026-10-17 it was: perception
+    ticked into a log-only sink from 19:26:41.681Z and a human restart at
+    19:39:09Z ended it.
+
+    `observed_s` is the other half, and perception is the only party that has
+    it: how long the process that minted this wake had been watching, in the
+    same clock and at the same instant as `away_s`. The clause is said only
+    when the away interval fits inside it:
+
+      * `away_s <= observed_s` -- WATCHED END TO END. "It has been about N
+        minutes since you last saw them", exactly as before.
+      * `away_s > observed_s` -- A GAP. The arrival still wakes the robot and
+        he still greets the person; what he does not do is narrate an absence
+        he cannot vouch for. **An arrival with no return clause**, which is
+        also what a first meeting gets -- deliberately, because from the
+        robot's side the two are the same state: somebody is here, and he
+        cannot say when he last saw them.
+      * `observed_s` ABSENT -- a gap, by the same reading. Every wake row
+        written before step 4(c) landed has no such field, and `getattr`-style
+        optimism here would be the one shape that cannot report ABSENT. The
+        cost is bounded: `MAX_AGE_S` is 120 s, so only wake rows minted in the
+        two minutes before the restart that carries this code can be affected,
+        and the direction of the loss is one missing clause, never a false one.
+    """
     when = ""
-    if away_s and away_s >= 60:
+    if (away_s and away_s >= ARRIVAL_RETURN_FLOOR_S
+            and observed_s is not None and away_s <= observed_s):
         when = f" It has been about {round(away_s / 60)} minutes since you last saw them."
     return (
         f"[camera-presence] {name} just arrived.{when}",
@@ -296,7 +343,11 @@ def vocabulary(kind: str, payload: Mapping[str, Any]) -> tuple[str, str] | None:
             # must not reach `_arrival` and interpolate a roster key into a
             # sentence the robot says.
             return None
-        return _arrival(name, _as_float(payload.get("away_s")))
+        #: TASK 219 STEP 4(c): `observed_s` rides the same wake row `away_s`
+        #: does (`perception/people.py`, the arrival wake) and is read here
+        #: with the same tolerance -- absent means a gap, see `_arrival`.
+        return _arrival(name, _as_float(payload.get("away_s")),
+                        _as_float(payload.get("observed_s")))
     pid = dwell_kind_pid(kind)
     if pid is not None:
         return _unknown_dwell(pid, _as_float(payload.get("dwell_s")))
@@ -498,6 +549,28 @@ def name_ask_allowed(room: Any, *, pid: str, now_wall: float) -> NameAsk:
     """
     if not isinstance(room, Mapping):
         return NameAsk(False, "no room row")
+    #: TASK 219 STEP 4(b): THE ROW'S OWN AGE, BOUNDED, AND STALE IS A REFUSAL
+    #: HERE -- which is a reading this consumer's purpose demands rather than a
+    #: default. Everything below compares a FRAME COUNT against a CENSUS of who
+    #: the room model has identified as present or lingering, and the census
+    #: (`ROOM_IDENTITY_STATES`) and the roster entry carry no clock of their
+    #: own: they are only ever as current as the row they ride on. A frozen row
+    #: therefore serves a frozen census, and the direction it fails in is the
+    #: wrong one -- a person identified SINCE the freeze is missing from
+    #: `identified`, which makes `count <= identified` false and OPENS the gate.
+    #: That is the 2026-10-04 ask again, wearing a stale row. This rule's
+    #: declared discipline is "fail-closed on every unknown", so a row older
+    #: than perception's own cadence allows, or one that does not say when it
+    #: was taken, is a refusal and never an ask.
+    #:
+    #: The gist fold's OWN age is still checked separately below against
+    #: `CONFIRM_MAX_FRAME_AGE_S`: two different quantities, two bounds, and
+    #: neither is read for the other.
+    row_age = room_age(room, now_wall, max_age_s=ROOM_MAX_AGE_S)
+    if row_age.why == "no-ts":
+        return NameAsk(False, "room row has no readable ts")
+    if not row_age.fresh:
+        return NameAsk(False, f"room row {row_age.age_s:.0f}s old")
     fold = room.get(ROOM_GIST)
     if not isinstance(fold, Mapping):
         #: Perception withheld the fold (no gist in 180 s, or the stage is not
@@ -573,23 +646,13 @@ def name_ask_allowed(room: Any, *, pid: str, now_wall: float) -> NameAsk:
                    count, identified, round(age, 3))
 
 
-def read_room(store: Any) -> Mapping[str, Any] | None:
-    """`state.room_now`'s payload, or None. Never raises.
-
-    NOT `mind.common.read_state`, which prefixes every name with `mind.` and so
-    cannot reach a row perception writes -- `mind_loop/residents.py` reads this
-    row the same way and for the same reason. None on anything unexpected, and
-    `name_ask_allowed` turns None into a refusal, so a store hiccup costs a
-    name-ask and never produces one.
-    """
-    try:
-        row = store.get("state", ROOM_STATE_KEY)
-    except Exception:  # noqa: BLE001 - a read must never kill a tick
-        log.warning("presence: state.%s could not be read", ROOM_STATE_KEY,
-                    exc_info=True)
-        return None
-    payload = (row or {}).get("json")
-    return payload if isinstance(payload, Mapping) else None
+#: **THIS MODULE'S `read_room` IS GONE, AND THAT IS TASK 219 STEP 4(b).** It
+#: was a second spelling of `turn/gates.read_room` -- same row, same bare key,
+#: same fail-open to None, same absence of any age check -- and "a name two
+#: components both spell will be spelled two ways". `mind_loop/loop.py` calls
+#: `turn/gates.read_room` now, `name_ask_allowed` below bounds the row's age
+#: against `ROOM_MAX_AGE_S`, and `tests/rules/test_gates_room_age.py` fails if
+#: a reader of this row reappears in this module.
 
 
 def _roster_entry(room: Mapping[str, Any], pid: str) -> Mapping[str, Any] | None:
@@ -1074,6 +1137,7 @@ __all__ = [
     "PENDING_TTL_S",
     "PENDING_VERSION",
     "EVENT_TYPES",
+    "ARRIVAL_RETURN_FLOOR_S",
     "MAX_AGE_S",
     "SOURCE",
     "TRIGGER",

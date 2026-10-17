@@ -99,6 +99,7 @@ from .row_keys import (
     APP_RESTART_SUPPRESSED,
     CAMERA_FAULT,
     CAMERA_RECOVERED,
+    STORE_UPGRADED,
     SWALLOWED_WRITER,
     TICK_STARTED,
     TICK_STOPPED,
@@ -154,16 +155,13 @@ STORE_RETRY_EVERY_S = 5.0
 #: `WindowCounters.overruns` like any other.
 STORE_PROBE_CONNECT_TIMEOUT_S = 0.25
 
-#: THE UPGRADE ROW'S EVENT NAME, one constant in the file that writes it.
-#: Deliberately NOT added to `row_keys.PERCEPTION_EVENTS` here, and the reason
-#: is on the record rather than left to be guessed: that frozenset is mirrored
-#: name for name and value for value into `brain/row_keys.py`
-#: (`tests/rules/test_row_keys.py`'s `MIRRORED`), and this change was built
-#: under an instruction not to touch anything under `brain/`. Registering it in
-#: both modules is a two-line follow-up for an edit allowed to touch both; the
-#: lint is unaffected either way (`tools/row_keys_lint.py` fires only on names
-#: that ARE registered).
-STORE_UPGRADED = "store_upgraded"
+#: THE UPGRADE ROW'S EVENT NAME IS NOW REGISTERED and is imported above, not
+#: spelled here. 4(a) declared it locally because its instruction forbade
+#: touching `brain/` and `PERCEPTION_EVENTS` is mirrored name for name into
+#: `brain/row_keys.py`; 219 step 4(b/c) was allowed both modules and registered
+#: it, so this file keeps no second copy. The name is re-exported from
+#: `__all__` below because `tests/rules/test_perception_store_sink_recovery.py`
+#: imports it from here.
 
 
 # ------------------------------------------------------------ the timing ring

@@ -521,10 +521,182 @@ def _unknowns(room: Mapping[str, Any]) -> int:
     # no writer in this repository has ever written it, so it is a legacy
     # fallback and not a key of this surface (task 36 Part J).
     return _count(room.get("unknown_count"))
+#: `perception.room.HEARTBEAT_S`, TRANSCRIBED. `state.room_now` is "written
+#: every tick that changes it and at least every 5 s regardless"
+#: (`perception/src/perception/room.py`, `HEARTBEAT_S`), so this is the longest
+#: a LIVE perception leaves the row untouched. The brain must not import
+#: perception -- two packages, two venvs, `brain/pyproject.toml` -- so the
+#: number is copied and `tests/rules/test_gates_room_age.py` asserts the two
+#: EQUAL, where both packages import. That is the same bargain
+#: `brain/body/gaze_relay.py` takes for `MAX_PULL_HZ`, and the test going red
+#: the minute one of them drifts is the only reason copying is allowed.
+PERCEPTION_ROOM_HEARTBEAT_S = 5.0
+
+#: `perception.ingest_head.MAX_PULL_HZ`, TRANSCRIBED, and the CEILING rather
+#: than the live rate on purpose. The deployed rate on gx10-1 is 14 Hz --
+#: `PERCEPTION_PULL_HZ=14` in the unit's env, read there (not off a log line),
+#: and it is `config.pull_hz` that `perception/tick.py`'s startup line prints --
+#: so the live tick period is 71.4 ms. 15 Hz is the CODE constant a test can hold
+#: this equal to, and it is the shorter period -- 66.7 ms -- so the bound below
+#: comes out TIGHTER than the live cadence would make it. Tight is the right
+#: direction: it calls a row stale sooner, and every consumer below already
+#: fails that way.
+PERCEPTION_MAX_PULL_HZ = 15.0
+
+#: THE ROOM ROW'S ONE AGE BOUND, DERIVED AND NOT PICKED: 10.067 s.
+#:
+#: Perception ticks at `PERCEPTION_MAX_PULL_HZ` and rewrites this row at least
+#: once per `PERCEPTION_ROOM_HEARTBEAT_S` whether anything changed or not. So a
+#: row produced by a perception that is watching is 0-5 s old, and a row older
+#: than one heartbeat means a whole heartbeat -- about 70 consecutive ticks --
+#: published nothing.
+#:
+#: ONE missed heartbeat is not blindness: a long GC, a slow camera fetch or a
+#: single failed store write can eat one. TWO consecutive missed heartbeats is
+#: ~140 ticks of silence, and nothing measured on this box has produced that
+#: while perception was actually looking. So the bound is two heartbeats plus
+#: one tick period, the tick period being there only so that a row published
+#: exactly one tick late at the boundary is not called stale by rounding.
+#:
+#: WHAT IT IS NOT. It is not any of the three windows the gates below are
+#: GIVEN: `VOICE_PRESENCE_FRESH_S` (60 s) and `FLOOR_N_PRESENT_FRESH_S` (90 s)
+#: are env-overridable gate windows with their own recorded reasons, each
+#: deliberately wider than perception's cadence so that one slow heartbeat
+#: cannot change a verdict; they stay as they are (task 219 step 4(b) does not
+#: move a live gate's window). This is the bound for a consumer that is reading
+#: the SNAPSHOT'S CONTENT -- its people, its counts, its census -- and needs to
+#: know whether that content is a statement about now.
+ROOM_MAX_AGE_S = 2.0 * PERCEPTION_ROOM_HEARTBEAT_S + 1.0 / PERCEPTION_MAX_PULL_HZ
+
+
+@dataclasses.dataclass(frozen=True)
+class RoomAge:
+    """How old `state.room_now` is, from ONE reading of its `ts`.
+
+    `why` is the word a record carries: `fresh`, `stale`, `no-row`, `no-ts`.
+    `age_s` is None exactly when there is no readable `ts`, so a consumer can
+    tell "the row does not say when" from "the row says, and it is old" --
+    which the three readers this replaced could not.
+    """
+
+    age_s: float | None
+    fresh: bool
+    why: str
+
+
+def room_age(
+    room: Mapping[str, Any] | None, now: float, *, max_age_s: float = ROOM_MAX_AGE_S
+) -> RoomAge:
+    """THE ONE PLACE `state.room_now`'s AGE IS COMPUTED IN THE BRAIN.
+
+    Task 219 step 4(b). Before this, the row's `ts` was read against a window
+    in four places with three different answers to "it is stale": `read_room`
+    gave none at all (so a frozen row's people and counts were served as
+    current), `presence_decision` said BLIND and answered the turn,
+    `n_present_from` said ONE PERSON. The arithmetic is one function now; the
+    three ANSWERS are kept, because each one is deliberate and each is written
+    down at its own consumer.
+
+    Pure -- no IO, no clock of its own. `now` is the caller's wall clock, the
+    same one the row's `ts` is stamped on (`perception/room.py`: "`room_now.ts`
+    is the WALL CLOCK at the tick that produced the snapshot").
+
+    A `ts` AHEAD of `now` is reported with a negative `age_s` and is `fresh`,
+    which is what all three readers did before this and is left alone on
+    purpose: making a future stamp stale would change a live verdict, and the
+    one consumer that must refuse clock skew already refuses it for itself
+    (`mind_loop/presence.CONFIRM_MAX_FRAME_SKEW_S`).
+    """
+    if not isinstance(room, Mapping):
+        return RoomAge(None, False, "no-row")
+    ts = _epoch(room.get("ts"))
+    if ts is None:
+        return RoomAge(None, False, "no-ts")
+    age = now - ts
+    return RoomAge(age, age <= max_age_s, "fresh" if age <= max_age_s else "stale")
 
 
 def read_room(store: Any) -> dict[str, Any] | None:
-    """`state.room_now`, or None on anything the gates must fail open over."""
+    """`state.room_now`, or None on anything the gates must fail open over.
+
+    **THE READER TASK 219 STEP 4(b) COLLAPSED THE SECOND SPELLING INTO.**
+    `mind_loop/presence.read_room` was a byte-for-byte sibling of this function
+    -- same row, same bare key, same fail-open to None, same absence of any age
+    check -- and it is gone; `mind_loop/loop.py` calls this one.
+    //
+    **AND THE RULING SAID TWO SPELLINGS; AN AST CENSUS OF `brain/` FOUND FIVE.**
+    Counted by DATAFLOW -- every `store.get("state", <room_now>)` in the
+    package, not every function called `read_room` -- in
+    `tests/rules/test_gates_room_age.py`, which asserts the closed set and
+    fails on a sixth. The three that remain, each with why it is still its own
+    read:
+      * THIS ONE. The gates' reader, and `social/moment.py` routes through it.
+      * `mind_loop/residents.py:present_now` -- its own read, on a BARE
+        `"room_now"` literal rather than `ROOM_STATE_KEY` (the row-keys lint
+        does not see it: it inspects the FIRST argument of a `.get`, which here
+        is `"state"`). It DOES bound, at its own `ROOM_FRESH_S` 360 s, and
+        returns `Presence(False, "room row <n>s old")`. Not collapsed by step
+        4(b) -- a 360 s window and this 10 s one are different questions -- and
+        owed in results 219.
+      * `social/scene.py:SceneTask.compute` -- its own read, UNBOUNDED. A
+        frozen row's roster is rendered into the scene as the people here now.
+        The second live instance of this ruling's fault; owed in results 219,
+        not fixed by step 4(b).
+    And `mind.common.read_room` is a sixth, outside this package and NOT
+    collapsible: `mind/pyproject.toml` declares `dependencies = []`, so `mind`
+    can import neither `brain` nor `perception`.
+    //
+    **IT STILL RETURNS THE ROW UNBOUNDED, AND THAT IS THE DECISION.** A stale
+    row is not an absence: it is a true statement about an earlier instant, and
+    some consumers need its age while others need its content. So the read and
+    the bound are two named things -- this function and `room_age` above -- and
+    every consumer says which it is doing. Making this function return None
+    past the bound was considered and rejected: it would turn
+    `presence_decision`'s recorded reason from `daemon-stale` into
+    `no-perception` and would take the real `age_s` off `GateStack._room_seen`'s
+    record, which is the instrument that would be read to find the next one of
+    these.
+    //
+    **EVERY CONSUMER, AND WHAT A STALE ROW DOES AT EACH.** Six, closed; by
+    `file:symbol`, because these line numbers move.
+    //
+      1. `turn/gates.py:GateStack._room_seen` -- RECORD ONLY. Stale: `n_present`
+         falls to the blind 1 and the row reads `fresh=False` with the true
+         `age_s` beside it. Decides nothing; it is how a reader later tells a
+         blind gate from an empty room.
+      2. `turn/gates.py:GateStack._presence` -> `presence_decision` -- stale =>
+         BLIND => respond, reason `daemon-stale`. Fail-open and deliberate
+         (RRRobot `engine.py:469-479`: one stale sample "must never deafen a
+         live conversation"). Window: `config.presence_fresh_s`, 60 s.
+      3. `turn/gates.py:GateStack._floor` -> `n_present_from` -- stale => 1, the
+         solo bypass. Deliberate (`engine.py:532-533`). Window:
+         `config.floor_n_present_fresh_s`, 90 s.
+      4. `turn/gates.py:GateStack._floor` -> `gaze_on_robot` -- stale => False.
+         Its own `FLOOR_GAZE_WINDOW_S` is 4 s, far inside `ROOM_MAX_AGE_S`, so
+         a row this function would call stale can never present a gaze it would
+         call fresh. "Missing data must never punish."
+      5. `mind_loop/loop.py` (the presence-wake drain) ->
+         `mind_loop/presence.name_ask_allowed` -- stale => REFUSE the name-ask,
+         `room row <n>s old`. Bounded by `ROOM_MAX_AGE_S` as of 219 step 4(b);
+         it was unbounded at the row level before, and the justification for
+         treating stale as a refusal rather than as presence is at that
+         function, where it belongs.
+      6. `social/moment.py:MomentLoop._interesting_view` -> `interesting_view`
+         -- stale => THE FROZEN SNAPSHOT IS READ AS THE VIEW RIGHT NOW and the
+         held edge never breaks. **STILL UNBOUNDED.** 219 step 4(b) did not
+         change it: `social/moment.py` was another agent's file in the hour
+         this landed. Named here so the next reader does not have to
+         rediscover it, and owed in results 219.
+    //
+    For the record, the third spelling's consumers each bound for themselves
+    where they bound at all: `mind/predict.py` at its own `ROOM_FRESH_S` 60 s,
+    `mind/mood.py` at `ROOM_NOW_FRESH_S` 360 s, `mind_loop/brief.present_roster`
+    at its own `ROOM_FRESH_S` 360 s, `mind/soma.py`'s room-sense band through
+    `vitals.read_room_sense` at `ROOM_HEARTBEAT_S` 360 s. `mind/rhythm.py`'s
+    `identities_in` takes no clock and so cannot bound at all; whether
+    `rhythm.observe` bounds it downstream was not read by step 4(b) and is
+    owed.
+    """
     if store is None:
         return None
     try:
@@ -546,13 +718,21 @@ def presence_decision(
     Carried from `voice_presence_decision`, RRRobot `engine.py:91-121`:
     "Respond on EVERYTHING except the one state the bug produces: a fresh,
     camera-reachable snapshot that shows nobody at all."
+
+    **ON A STALE ROW: respond, reason `daemon-stale`.** Fail-open, deliberate,
+    unchanged by task 219 step 4(b) -- a frozen heartbeat means the robot
+    cannot see, and a robot that cannot see must not refuse to answer. The age
+    now comes from `room_age`, the one place the brain computes it, called with
+    THIS gate's own window (`fresh_s`, 60 s by default) rather than with
+    `ROOM_MAX_AGE_S`: the arithmetic is shared, the window is this gate's, and
+    step 4(b) moved neither number.
     """
     if not isinstance(room, Mapping):
         return True, "no-perception"  # dev box / perception absent => never deafen
-    ts = _epoch(room.get("ts"))
-    if ts is None:
+    age = room_age(room, now, max_age_s=fresh_s)
+    if age.why == "no-ts":
         return True, "no-perception"
-    if (now - ts) > fresh_s:
+    if not age.fresh:
         return True, "daemon-stale"  # heartbeat frozen => blind => respond
     if not room.get(ROOM_CAMERA_OK, True):
         return True, "camera-dark"  # feed unreachable => blind => respond
@@ -567,15 +747,18 @@ def n_present_from(room: Mapping[str, Any] | None, now: float, *, fresh_s: float
     1 is the solo bypass, and `engine.py:532-533` says why that is the right
     fallback: "fail-open means SOLO means respond -- the floor gate must never
     mute a one-on-one chat over a dead perception file".
+
+    **ON A STALE ROW: 1.** Deliberate, unchanged by task 219 step 4(b), and NOT
+    the room's real count: a reader who needs to tell this 1 from a genuine
+    one-person room reads `GateStack._room_seen`'s `fresh` flag beside it. The age
+    comes from `room_age` with this gate's own window (`fresh_s`, 90 s by
+    default).
     """
     if not isinstance(room, Mapping):
         return 1
-    ts = _epoch(room.get("ts"))
-    if ts is None or (now - ts) > fresh_s:
+    if not room_age(room, now, max_age_s=fresh_s).fresh:
         return 1
     return _count(room.get("people")) + _unknowns(room)
-
-
 def gaze_on_robot(room: Mapping[str, Any] | None, speaker: str | None, now: float) -> bool:
     """Was the robot looked at within the 4 s window (`floor.py:48`)?
 
@@ -2314,6 +2497,7 @@ __all__ = [
     "GateStack",
     "RemarkHold",
     "RestScalar",
+    "RoomAge",
     "Ruling",
     "SilenceHold",
     "classify_head",
@@ -2327,5 +2511,6 @@ __all__ = [
     "presence_decision",
     "read_room",
     "rest_gate_decision",
+    "room_age",
     "strip_lead",
 ]

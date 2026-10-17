@@ -701,6 +701,27 @@ class PeopleModel:
         self.key_last_seen: dict[str, float] = {}
         self._departed: dict[str, float] = {}          # key -> when it left
         self._last_tick: float | None = None
+        #: TASK 219 STEP 4(c): WHEN THIS PROCESS STARTED WATCHING, on the
+        #: tick's own monotonic clock -- the first `tick()` this model ran, not
+        #: the moment it was constructed, because the seed and the gallery load
+        #: happen between the two and watching begins at the first pass over
+        #: real tracks.
+        #:
+        #: It exists because `away_s` on the arrival wake CANNOT say whether
+        #: anybody was looking. `away_s` is `now - identity_last_seen[name]`,
+        #: and `seed_identity_last_seen` re-seeds that map from
+        #: `entities.last_seen` on every start -- so a restart produces an
+        #: `away_s` that spans the outage and reads exactly like a person who
+        #: walked out and came back. On 2026-10-17 perception ticked into a
+        #: log-only sink from 19:26:41.681Z until a human restarted it at
+        #: 19:39:09Z; the next process seeded from the last row it had managed
+        #: to write, minted `arrival:Ryan` with `away_s` about 780 s, and the
+        #: robot told a man who had not moved that it had been thirteen minutes
+        #: since it last saw him.
+        #:
+        #: `now - watching_since` is the only quantity in this process that can
+        #: contradict that, and it is published on the wake as `observed_s`.
+        self.watching_since: float | None = None
         self.wakes: list[dict[str, Any]] = []
         #: Task 35 Part B.1: sightings dropped because the track had not
         #: cleared the mint floor -- since Part C's correction, eight
@@ -796,6 +817,10 @@ class PeopleModel:
     def tick(self, tracks: Sequence[Track], now: float) -> list[Event]:
         """One room-model pass. An empty `tracks` is a legal, expected call."""
         emitted: list[Event] = []
+        #: TASK 219 STEP 4(c): the first pass is when this process began to
+        #: watch. Stamped once, on the tick's clock, never re-read.
+        if self.watching_since is None:
+            self.watching_since = now
         dt = 0.0 if self._last_tick is None else max(0.0, now - self._last_tick)
         self._last_tick = now
 
@@ -1473,6 +1498,25 @@ class PeopleModel:
             "pid": entity.pid,
             "named": bool(name),
             "away_s": None if last is None else round(now - last, 3),
+            #: TASK 219 STEP 4(c): HOW LONG THIS PROCESS HAS BEEN WATCHING, in
+            #: the same clock and at the same instant as `away_s` above, so the
+            #: two are comparable without anybody crossing a clock boundary.
+            #:
+            #: THE CONSUMER'S RULE, in one comparison: the away interval was
+            #: watched end to end only if `away_s <= observed_s`. Anything more
+            #: than that reaches back past this process's first tick, into time
+            #: nobody here can speak for -- a restart, or the 12.5 minutes of
+            #: 2026-10-17 that ended in one. `brain/mind_loop/presence._arrival`
+            #: makes exactly that comparison and drops its "since you last saw
+            #: them" clause when it fails: a gap is an arrival with no return
+            #: clause, neither a long absence nor a first meeting.
+            #:
+            #: It is the seconds and not a flag on purpose. The flag is one
+            #: comparison away, and the number is what a reader of the row needs
+            #: to price a greeting afterwards -- a gap flag would say a wake was
+            #: unobservable and not by how much.
+            "observed_s": (None if self.watching_since is None
+                           else round(now - self.watching_since, 3)),
         })
 
     # ---- views -----------------------------------------------------------

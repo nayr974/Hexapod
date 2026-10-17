@@ -358,6 +358,7 @@ __all__ = [
     "SPEECH_OUTCOME_READS",
     "SPEECH_OUTCOME_WRITES",
     "SPEECH_SPOKEN_MS",
+    "STORE_UPGRADED",
     "SURFACES",
     "SYSTEM_SHA",
     "WARM_CACHE_HITS",
@@ -517,6 +518,19 @@ EVENT = "event"
 TICK_STARTED = "tick_started"
 TICK_SUMMARY = "tick_summary"
 TICK_STOPPED = "tick_stopped"
+
+#: TASK 219 STEP 4(a), REGISTERED BY STEP 4(b/c). `tick.py`'s log-only sink
+#: retries the store socket on `STORE_RETRY_EVERY_S` and writes this row the
+#: first time a row LANDS in the store, so a human restart is never the
+#: recovery. It is here and not only in `tick.py` because the frozenset below
+#: is mirrored name for name into `brain/row_keys.py`
+#: (`tests/rules/test_row_keys.py`'s `MIRRORED`) and 4(a) was built under an
+#: instruction not to touch `brain/`; its own note said so and asked for this.
+#: The row's keys are numbers and flags only -- `attempts`, `degraded_s`,
+#: `retry_every_s`, `logged_rows`, `logged_sets`, `replayed` -- and are NOT a
+#: declared `Surface`: nothing outside `tick.py` builds or reads one, which is
+#: the same line `mic_ingest` is registered on (event name alone).
+STORE_UPGRADED = "store_upgraded"
 CAMERA_FAULT = "camera_fault"
 CAMERA_RECOVERED = "camera_recovered"
 APP_RESTART_REQUESTED = "app_restart_requested"
@@ -766,7 +780,7 @@ SEV_PAUSED = "sev_paused"
 SEV_RESUMED = "sev_resumed"
 
 PERCEPTION_EVENTS: frozenset[str] = frozenset({
-    TICK_STARTED, TICK_SUMMARY, TICK_STOPPED,
+    TICK_STARTED, TICK_SUMMARY, TICK_STOPPED, STORE_UPGRADED,
     CAMERA_FAULT, CAMERA_RECOVERED,
     APP_RESTART_REQUESTED, APP_RESTART_SUPPRESSED,
     WAKE, RETIRED_WRITE_SUMMARY,

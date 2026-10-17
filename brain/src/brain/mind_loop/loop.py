@@ -67,6 +67,7 @@ from mind import taste as taste_engine
 
 from ..scheduler.hold import SpeechHold
 from ..scheduler.jobs import JobSpec
+from ..turn import gates as gates_mod
 from . import brief as brief_mod
 from . import deliver, presence, residents, route_effects
 from .appraise import AppraiserConfig, appraise, load_prompt, unreachable
@@ -1130,7 +1131,14 @@ class MindLoop:
             if self.config.presence_confirm:
                 pid = presence.dwell_kind_pid(wake.kind)
                 if pid is not None:
-                    room = await asyncio.to_thread(presence.read_room, self.store)
+                    # TASK 219 STEP 4(b): THE ONE READER. This called
+                    # `presence.read_room`, a second spelling of this function
+                    # that is now gone. STALE ROW HERE: `name_ask_allowed`
+                    # refuses the ask (`room row <n>s old`), the wake is
+                    # consumed and the refusal's reason lands on the
+                    # `wake_delivered` row -- it never reads a frozen census as
+                    # a stranger standing there.
+                    room = await asyncio.to_thread(gates_mod.read_room, self.store)
                     verdict = presence.name_ask_allowed(room, pid=pid, now_wall=now)
                     if not verdict.allow:
                         log.info("presence: name-ask refused (%s); wake %s consumed, "
