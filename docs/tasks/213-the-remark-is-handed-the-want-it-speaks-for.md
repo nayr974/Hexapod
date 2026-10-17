@@ -36,6 +36,11 @@ robot's words are not quoted here; that is their kind and length.)
   agenda too; whether anything from 4.1's passes reaches an agenda item is a
   census question for section 1, not asserted here either way.
 
+LANDED ec4bb327 at 2026-10-17T04:19:00Z (gx10-2; results 213; LIGHT receipt green),
+steps 2, 2b, 3 and 4; NOT PUBLISHED until gx10-1's next gated restart, whose
+step line and after-census are step 1's after-read. Step 2c is replaced below
+(2026-10-17 04:23Z).
+
 ## Steps
 
 1. **Census first, gx10-1, on the store, counts only.** (a) Social words runs
@@ -125,6 +130,33 @@ robot's words are not quoted here; that is their kind and length.)
   and a raise to a row. And `decide.py:36`'s docstring claims a store write of
   the subject into `state.social.moment` that the row does not carry: the
   docstring says what the code does.
+
+## Step 2c replaced (2026-10-17 04:23Z, on gx10-2's drive and gx10-1's census; results 213 section 7a)
+
+- `agenda.created`'s writer WORKS (driven end to end; the all-time zero was the
+  instrument arriving: `log_lifecycle` first wrote 2026-10-16T20:57:39Z and no
+  new want has appeared since). 2c as written above is withdrawn.
+- The brief's 2b premise was half wrong: the inner life's shelf was always
+  `IDEA_SHELF_LIFE_S` (21,600 s, the item's own); only the VALUE sat at the
+  default. gx10-2 declared the shelf as the writer's number and the value as
+  ruled. The writer list in 'What is known' was a file-level grep; the AST walk
+  over `Item()` constructions is the census (six sites).
+- What is wrong instead, in this order, gx10-2 builds (ruled; design 3.5
+  already says once a day, so this makes the guard able to fire):
+  1. `mark_raised` is called at the site that PERFORMS the speech. Today it has
+     one caller, inside `Decider._drop`, so nothing on the speech path marks an
+     item raised and `once_per_day_per_person` is inert in both directions. The
+     test drives a performed remark and asserts the same item is refused for the
+     same person the same day; red on the pre-fix code.
+  2. A true `agenda.raised` row at that site (record only). Never landed
+     without 1: an accurate ledger over a guard that cannot fire reads as the
+     guard working.
+  3. The decline-path event renamed to say decline.
+  4. The expired path captures the item's origin before the sweep
+     (`agenda.py:614` passes ident and now only), so the series can say which
+     faculty's want timed out.
+  The planning session corrects the 3.4 prose and rows; the worker moves the
+  3.5 gate row's note when 1 lands and says so.
 
 ## Done means
 

@@ -4241,7 +4241,10 @@ other worker's box; a brief names the box it is for.
   can never appear, and brief 211 step 5 named 'a row or a count the worker
   names' as the proof a recall stamp rendered in the robot's zone when nothing
   persists a rendered recall stamp; both were caught at the reading, each costing
-  the worker a census to show the instrument did not exist. The counter rule
+  the worker a census to show the instrument did not exist (COUNT CORRECTED
+  2026-10-17: four instances, not two; 213 step 2c named two lifecycle rows as never
+  written when one's writer works and the other's writes on the decline path,
+  and gx10-1 counts gx10-2's own as a fourth). The counter rule
   ('read in docs/results/ for whether it has ever been seen to move') is this
   rule one level down; at the brief, one grep for a writer of the named row or
   key precedes the sentence, and a step line whose proof has no writer says the
