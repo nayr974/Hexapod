@@ -110,6 +110,25 @@ SHELF_LIFE_S: dict[str, float] = {
     "loom": DAY_S,
     "reverie": DAY_S,
     "spool": 1800.0,
+    #: TASK 213 step 2b: SIX HOURS, AND THIS ENTRY IS THE TABLE AGREEING WITH THE
+    #: WRITER RATHER THAN DECIDING FOR IT. `inner_life.py:821` passes
+    #: `shelf_life_s=IDEA_SHELF_LIFE_S` on every item it mints, and `Item.shelf`
+    #: prefers the item's own, so this number is never the one consulted on that
+    #: path. It is here because `ORIGINS` is `(*SHELF_LIFE_S,)` and an origin
+    #: absent from it is an UNDECLARED origin -- which is what 2b found.
+    #:
+    #: **IT IS NOT A DAY, AND THE BRIEF SAID IT WOULD BE.** Brief 213 step 2b
+    #: ruled this equal to `reverie`'s on the premise that inner-life items "take
+    #: the default shelf (86400 s) ... by fallback"; driven, they do not -- the
+    #: explicit 21600 wins and always has. Writing a day here would have put a
+    #: number in this table that no item ever has, which is the
+    #: comment-that-disagrees-with-its-code fault that cost task 211 its whole
+    #: step 2b. The VALUE half of that ruling was right and is applied below.
+    #:
+    #: The duplication with `inner_life.IDEA_SHELF_LIFE_S` is forced: `mind/`
+    #: cannot import `brain/`. Held equal by a test that imports both, the same
+    #: bargain `brain/row_keys.py` and `perception/row_keys.py` strike.
+    "inner_life": 6 * 3600.0,
 }
 DEFAULT_SHELF_LIFE_S = DAY_S
 ORIGINS: tuple[str, ...] = (*SHELF_LIFE_S,)
@@ -129,6 +148,14 @@ VALUE_BY_ORIGIN: dict[str, float] = {
     "becoming": 6.0,
     "loom": 5.0,
     "reverie": 4.0,
+    #: TASK 213 step 2b: EQUAL TO `reverie`'S, and now by declaration rather than
+    #: by coincidence. Both are the robot's own reflection reaching the agenda
+    #: (the planning session's judgement, recorded). Until 2b `inner_life` was in
+    #: no set at all and took `DEFAULT_VALUE`, which is also 4.0 -- so this entry
+    #: changes no arithmetic today and changes what happens when `DEFAULT_VALUE`
+    #: moves. A value that is right by fallback is a value nobody chose, and the
+    #: largest live bucket on the agenda (6 of 15) was taking one.
+    "inner_life": 4.0,
 }
 DEFAULT_VALUE = 4.0
 #: Design section 7: "an obligation 30" -- "value enough to clear any availability

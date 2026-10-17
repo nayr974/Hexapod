@@ -1,0 +1,280 @@
+# Task 213: the remark is handed the want it speaks for
+
+Box: gx10-2 (code, tests). gx10-1: the store census, before and after.
+Brief: `docs/tasks/213-the-remark-is-handed-the-want-it-speaks-for.md`.
+**Serves `docs/architecture/personality.md` sections 3.4 and 3.6.**
+Audit row moved: 3.6 (the words job) — the job now receives the want it speaks
+for; the row's description changes and the planning session owns the prose.
+
+Ryan, 2026-10-17 01:20Z, verbatim: *"the prompting needs improvement for the
+social statements. It lmost alaways just says "You've been sitting there for 15
+minutes." or "You've been at it for an hour" or some variation of speech, even
+if there was a recent conversation or inner voice that had richer content to
+talk about."*
+
+## 1. The defect, which is a missing wire and not a bad prompt
+
+`submit.DIRECTIVE` asks the model to "say the one thing you have been meaning to
+say" and `l4.WORDS_FRAME` asks again — and **nothing in the prompt ever said
+what that thing was.** The gate's decision has carried `subject` and `origin`
+since task 158 D3 (`moment.py:2246`, threaded because "neither is recoverable at
+the act site otherwise"); `perform.py` forwarded `agenda_id` and `why` to
+`l4.words` and dropped both. With no want in the prompt, the most salient fact
+in the model's context is the room block's presence duration — so the remark was
+a clock read aloud whatever the agenda held.
+
+The subject reached the decision engine's D3 and the act row and never the
+sentence. `WORDS_FRAME`'s own docstring never claimed to carry it, so this is a
+missing wire rather than a stale comment.
+
+## 2. What the before-census shows, and what it does not
+
+"Always" is not what the rows say, and the brief records gx10-1's correction: of
+87 spoken remarks since 2026-10-12, **23 (26.4 percent)** match the calibrated
+time-on-task regex against **6.0 percent of 201 voice replies** — a 4.4x
+enrichment, and the enrichment is VOCABULARY rather than sentence shape. The
+other half of "always the same thing" is that only **four agenda ids** were
+submitted in five days, all origin `loom`, 143 of 144 from two of them.
+
+**The acceptance is `subject_chars` against a zero before-side**, not
+`COUNT(DISTINCT text)`. gx10-1 proposed the distinct-text count and withdrew it
+within three minutes, for a reason worth keeping: step 2 deliberately holds the
+DIRECTIVE's user-position bytes fixed, so that count reads 1 after a *correct*
+landing too. Subject, origin and source are present on 0 rows of
+`social.initiate` (1,275), `social.act` (1,274), `social.submit` (144) and
+`social.decision` (425), `json_type`-proved — so a landing that does nothing
+cannot satisfy it.
+
+## 3. The fix
+
+`l4.words_frame(subject=, origin=, why=)` composes `WORDS_FRAME` (unchanged, the
+fixed part) with one of two clauses:
+
+* **`WANT_FRAME`** quotes the subject as *the robot's own note* — "The thing you
+  have been meaning to say is this note of your own: …" — names the origin, and
+  tags the gate's reason parenthetically. `why` is a token (`gate`, an opening
+  kind), not prose, so running it into the sentence would read as something to
+  complete.
+* **`NO_WANT_FRAME`** when the subject is empty, which is **reached legitimately
+  and often**: a curiosity or rhythm candidate carries no subject at all. It
+  says so and forbids the fallback in words — "Do NOT fall back on how long
+  anyone has been present … a duration is not a thing worth saying first" —
+  then offers the smallest true thing or `STAY_SILENT`. Without this branch the
+  fix would have moved the remark's shape only on the agenda path while reading
+  as complete.
+
+`perform` forwards `subject`, `origin` and `source` off the decision; `l4.words`
+takes them and builds the frame; `submit` carries it in the SYSTEM position as
+before. **The DIRECTIVE does not move**, so the user-position bytes and the
+cached prefix on Ryan's own session are untouched.
+
+The subject may be in the prompt and may not be on a row. It is the robot's slug
+of its own agenda item, on his session, in the system position; results 158's
+`agenda_ref` ruling is about ROWS, which is a different surface with a different
+rule.
+
+## 4. The rows
+
+`social.act` and `social.l4` gain `subject_chars` and `origin`, never the
+subject. Both key sets (`ACT_KEYS`, `L4_ROW_KEYS`) are declared and asserted
+EQUAL elsewhere, so both were extended in the same commit.
+
+**0 and `None` are different readings and both are wanted.** `0` is a words row
+whose decision carried no subject — a real reading, "the wire works and the
+agenda was empty". `None` is a row of a job that has no want at all (`interpret`,
+`thought`). Collapsing them would be the absent-reported-as-zero fault that cost
+this project a counter pair, and the after-census reads this column against a
+before-side of zero ROWS, not zero chars.
+
+## 5. The arms, and the red that came first
+
+`tests/rules/test_social_want_in_the_frame.py`, 13 arms. Reverse-applying
+`l4.py`, `perform.py`, `bid.py` and `rows.py` from HEAD: **10 of 13 red**, all
+four files restored byte-identical (`sha256sum -c` OK on all four).
+
+The 3 that stayed green are the shared privacy pin's, and that is correct: that
+pin guards a hazard 213 *creates* rather than a defect 213 fixes, so it must
+pass on both sides. Said here because three green arms in a red-first run look
+like a gap until you know which three.
+
+One EXISTING arm went red and the red was right:
+`test_social_l4.py` asserted `turn.system_context == l4.WORDS_FRAME` exactly.
+`WORDS_FRAME` is now the fixed PART of a composed frame. Repaired to compare
+against `l4.words_frame()` — the thing that owns the composition — rather than
+re-spelling the prompt in the test, which would make the test file a second
+author of it.
+
+### 5a. A test double that was too thin, found by driving it
+
+The first version of this file hand-wrote a `_Store` double. `l4` reads `store._conn` for its cap and its
+spacing, so the double answered by raising into a `log.warning` and the row arms
+never reached a row. Replaced with the real `Store` on `tmp_path` and the
+sibling file's `_SubmitEngine`, which writes the `runs` and `turns` rows the
+real engine writes so `deliver.await_terminal` — really called, not stubbed —
+reads what it would really read. A second double here would have been a second
+author of the terminal.
+
+## 6. Step 2b: the inner life's origin, and the half of the ruling that was wrong
+
+`inner_life.py:821` mints items with `origin="inner_life"` — the largest live
+bucket, 6 of 15 — and that string was in no declared set.
+
+**The brief's premise is half wrong and the ruling was not applied as written.**
+Driven:
+
+| brief 213 step 2b says | verdict |
+|---|---|
+| inner-life items "take the default shelf (86400 s) … by fallback" | **FALSE.** `inner_life.py:821` passes `shelf_life_s=IDEA_SHELF_LIFE_S` (21600) and `Item.shelf` prefers the item's own. The shelf has always been six hours; a day was never involved. |
+| "and the floor value (4.0) by fallback" | **TRUE.** `VALUE_BY_ORIGIN` has no `inner_life`, so `DEFAULT_VALUE` applies. |
+| "with its own shelf and value, EQUAL TO `reverie`'s" | **value yes, shelf no.** Writing `DAY_S` here would have put a number in the table that no item ever has — the comment-that-disagrees-with-its-code fault, which is exactly what cost task 211 its step 2b. |
+
+So: `VALUE_BY_ORIGIN["inner_life"] = 4.0` (equal to `reverie`'s, as ruled — both
+are the robot's own reflection reaching the agenda), and
+`SHELF_LIFE_S["inner_life"] = 6 * 3600.0`, **the writer's own number**, with the
+table agreeing with the code rather than deciding against it. Neither changes
+any arithmetic today; the value entry changes what happens the day
+`DEFAULT_VALUE` moves, which is the point of declaring it.
+
+The duplication with `inner_life.IDEA_SHELF_LIFE_S` is **forced by the
+layering** — `mind/` cannot import `brain/` — so the two are held equal by a
+test that imports both, the same bargain `brain/row_keys.py` and
+`perception/row_keys.py` strike.
+
+`tests/rules/test_agenda_origins_declared.py` pins that every origin a writer
+uses is declared: **sites by AST, values by import.** Red before 2b (2 of 4).
+
+### 6a. A file-level grep would have answered wrong, and the brief's did
+
+Brief 213 lists the agenda's writers as "`rituals` (nightly, resident, ritual),
+`rhythm`, `intentions` (self, intention), `curiosity` (pass), `becoming`,
+`agenda` (spool)". An AST walk for `Item(...)` constructions gives **six sites,
+and a different set**:
+
+| site | origin |
+|---|---|
+| `brain/mind_loop/inner_life.py:820` | `inner_life` (by import, `SOURCE`) |
+| `mind/becoming.py:926` | `becoming` |
+| `mind/intentions.py:261` | `intention` |
+| `mind/loom.py:301` | `loom` **and** `reverie` (one site, `spec.name`, two faculties) |
+| `mind/rituals.py:578` | `ritual` |
+| `mind/agenda.py:286` | `from_row`, a rehydrator — excluded by FUNCTION, not by file |
+
+`rituals.py:743`'s `origin="resident"` and `:911`'s `"nightly"` are a RITUAL
+row's origin; `curiosity.py:792`'s `"pass"` and `rhythm.py:794`'s `"rhythm"` are
+CANDIDATE origins. Different payloads in the same files — the discriminator is
+which constructor the keyword belongs to, which is results 158's `agenda_id`
+lesson in another module.
+
+`spool` is declared, real, and has no Python writer at all: migration 0019
+carries it in SQL. So the pin is one-way by design — *every writer's origin is
+declared*, never *every declared origin has a writer*, which would red on
+`spool` for ever and teach the next reader to weaken it.
+
+### 6b. Declaring the origin made an existing fact visible, and that is the point
+
+Adding `inner_life` to `VALUE_BY_ORIGIN` turned 139.1's value-scale pin red:
+
+    ['agenda:becoming', 'agenda:inner_life', 'agenda:loom', 'agenda:reverie']
+    need pressure, against the pinned
+    ['agenda:becoming', 'agenda:loom', 'agenda:reverie']
+
+**Nothing changed behaviour.** Inner-life items were already priced 4.0 —
+`VALUE_BY_ORIGIN` had no entry, so they took `DEFAULT_VALUE`, which is also 4.0
+— so they have never been able to clear rung 4 on value alone, exactly like
+`reverie`. The pin could not SEE them because it is built over the DECLARED
+origins and this one was in none.
+
+So the largest live agenda bucket (6 of 15) had been in the cannot-act-on-value
+set all along, with no instrument able to read it. **An undeclared origin is
+invisible to every instrument built over the declarations** — which is the
+undeclared-origin fault one level above where step 2b found it, and it is worth
+more than the declaration itself.
+
+The pin is asserted EQUAL by design (139.1: "a fix and a fourth source both go
+red"), so the set was updated with the date and the reason, not loosened.
+
+## 7. Step 2c: the two lifecycle rows, and why the step line looks at the wrong place
+
+**`agenda.created`'s writer is not broken.** Driven end to end against a real
+`Store` with a faculty-shaped writer: the first `collect` writes exactly one
+`agenda.created` row (carrying `agenda_ref`, origin, best_moment, shelf — and no
+subject), and a second `collect` offering the same item writes **none**, the
+upsert guard doing precisely its job. Both branches correct.
+
+So the zero in the store is not a defect at the call site. It is a statement
+about **what the five faculties offered**, and the instrument that answers it
+has been writing on every run all along: the `agenda_collect` row carries
+`added`, `dropped`, `items` and `writers_failed`. That is one query, and it is
+gx10-1's — this box has no `hexapod.db` and must never have one.
+
+**So brief 213 step 2c's "find why at the call sites" points at the wrong
+place.** That is the THIRD instance tonight of a step line naming a cause or an
+instrument without checking it exists first (results 210's perception counter on
+`/health`; brief 211 step 5's "a row or a count" for a recall render; this). The
+remedy is the same each time and it is cheap: before a step line names a cause,
+drive it; before it names an instrument, grep for a writer.
+
+A method note, against myself: I first reported that `agenda.collect` had **no
+caller**, having grepped `collect(`. It is called at `mind_loop/loop.py:1376` —
+passed as a function reference to `asyncio.to_thread`, so it carries no
+parenthesis at the call. Caught one command later by widening the grep. A grep
+for one spelling is not a search for the name, and this repo has the rule
+written down three times.
+
+`agenda.raised` (`decide.py:377`) is guarded on `saved` and sits on the raise
+path, which four agenda ids reached in five days. Its zero is the same kind of
+statement. **Not re-worded and not "fixed":** the code is correct and the 3.4
+row is about what the agenda does, not about how often it has done it.
+
+`decide.py:36`'s docstring is **left alone, and this is the `jobs.yaml:20`
+case again.** The brief reads it as claiming a store write of the subject into
+`state.social.moment` that the row does not carry. Read in full, the sentence is
+SUBJUNCTIVE — it says the repair is *not* taken here *because* such a fix would
+put the subject there. It describes a hypothetical consequence as a reason to
+refuse, which is what it should do. Correcting it would have put a false
+statement where a true one stood, for the second time in two tasks.
+
+## 8. The pin 213 and 214 share
+
+One pin, two briefs, and it **names both reasons** or the next reader removes it
+when one stops applying.
+
+`turn/rows.py:678` writes `"directive": directive if (directive_is_ours and
+directive) else None`, where `directive` is `run.turn.system_context`. That flag
+is the one switch turning a system-position frame into a persisted row. It is
+`False` at `turns.py:167` and set nowhere in any package — a fact about today,
+not a design.
+
+* **213's reason:** the remark's frame now carries the agenda subject, and a
+  subject can embed Ryan's content (`Item.ident` is readable English that IS the
+  subject up to 48 characters).
+* **214's reason:** the ended-trigger reflection is handed the conversation it
+  reflects on, which is his words verbatim.
+
+**The trap is that a later reader would be RIGHT on today's content.** The
+flag's own docstring invites a submitter that knows its directive is
+machine-composed to say so and get the text, and before 213 the remark frame
+*was* wholly machine-composed. 213 and 214 each make that reasoning unsound in a
+different file from the flag — the counter-whose-meaning-changes-under-a-fixed-
+name shape, applied to a privacy flag.
+
+The one file that sets it true is `test_promise_without_call_record.py`, which
+parametrises over it so both branches of `rows.py:678` are driven. That is the
+opposite of a crossing: it is the only reason anyone knows the True branch
+works. The pin sweeps the PACKAGES and so does not reach it, and a second arm
+asserts that file is still the only one, so the exemption cannot quietly become
+a population.
+
+## 9. Open terms
+
+1. **The after-census is gx10-1's** and is not in this file: the central regex
+   share over spoken remarks against its voice control, the new `subject_chars`,
+   and the share SPLIT by whether a voice or web turn of his preceded the remark
+   within 30 and 60 minutes. Before the landing the two conditions are
+   indistinguishable (27.9 against 25.0 percent at n 43 and 44; 28.8 against
+   21.4 at n 59 and 28) — the signature of a path the subject never reaches.
+2. **`agenda_collect.added` has never been read.** The query that explains both
+   lifecycle zeros exists and has been writing since the job landed. Named here
+   so it is not re-derived.
+3. **`spool`'s SQL-only writer** is declared and invisible to any AST walk.
+   Named so the one-way pin is not "tightened" into a two-way one.

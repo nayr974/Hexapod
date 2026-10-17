@@ -451,6 +451,61 @@ WORDS_FRAME = (
     "two, and nothing else."
 )
 
+#: TASK 213: THE WANT, WHICH THE FRAME DID NOT CARRY AND THE DIRECTIVE ASKS FOR.
+#: `WORDS_FRAME` ends by asking for "the one thing you have been meaning to say"
+#: and nothing in the prompt ever said what that thing was. The subject reached
+#: the gate's decision (`moment.py:2246`), the decision engine's D3 and the act
+#: row, and stopped at `perform` -- `l4.words` was never passed it. With no want
+#: in the prompt the most salient fact in the model's context is the room block's
+#: presence duration, which is why the remark was a clock read aloud whatever the
+#: agenda held (Ryan, 2026-10-17 01:20Z).
+#:
+#: **IT IS QUOTED AS THE ROBOT'S OWN NOTE, NOT AS A PERSON'S WORDS.** The subject
+#: is the robot's slug of its own agenda item (`Item.ident`'s rule), so it is ours
+#: to put in a prompt on his session; results 158's `agenda_ref` reading is about
+#: ROWS, which is a different surface with a different rule. Nothing here quotes
+#: him.
+WANT_FRAME = (
+    "\n\nThe thing you have been meaning to say is this note of your own:\n"
+    "  “{subject}”\n"
+    "It reached your agenda from {origin}{why}. It is your own note to yourself, "
+    "not a quotation of anyone and not a script -- say what it is about, now, in "
+    "your own words."
+)
+
+#: THE EMPTY-WANT BRANCH, and the duration clause in it is load-bearing rather
+#: than decorative. A curiosity or rhythm candidate carries no subject at all
+#: (`moment.py:2241-2245` says so), so this branch is reached legitimately and
+#: often; without it the model falls back on the same presence duration and the
+#: fix would move the remark's shape only on the agenda path.
+NO_WANT_FRAME = (
+    "\n\nYou have no particular thing noted to say. Do NOT fall back on how long "
+    "anyone has been present or how long anything has taken: a duration is not a "
+    "thing worth saying first. Either say the smallest TRUE thing about this "
+    "moment, or reply exactly STAY_SILENT."
+)
+
+
+def words_frame(*, subject: str = "", origin: str = "", why: str = "") -> str:
+    """`WORDS_FRAME` with the want the remark is for, or with the empty-want clause.
+
+    One function, because the frame and the want must agree about which branch
+    they are in: a caller that appended its own clause would be the second place
+    that knows what an absent subject means.
+
+    `why` is the GATE'S reason token (`gate`, an opening kind, a damper's name),
+    not prose, so it is parenthesised as a tag rather than run into the sentence
+    -- "because gate" reads as a sentence the model might try to complete.
+    """
+    note = str(subject or "").strip()
+    if not note:
+        return WORDS_FRAME + NO_WANT_FRAME
+    where = str(origin or "").strip() or "your own reflection"
+    tag = str(why or "").strip()
+    return WORDS_FRAME + WANT_FRAME.format(
+        subject=note, origin=where,
+        why=f", and now is the moment for it ({tag})" if tag else "")
+
 #: `INSTEAD: <n>`, anchored, with the rung as a NUMBER because that is the
 #: vocabulary the gate, the act row and `bid.compose` all already use -- naming the
 #: rungs again in words here would be the second vocabulary this repo keeps paying
@@ -497,6 +552,14 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                 hold: Any = None, tts_ok: Any = None, answerer: Any = None,
                 session_id: str = "reachy", who: str | None = None,
                 agenda_id: str = "", why: str = "", valence: float = 0.0,
+                #: TASK 213: THE WANT. Forwarded from the gate's decision by
+                #: `perform`, never re-derived here -- `l4` has no candidate and
+                #: no agenda, and a second reader of the item would be the
+                #: two-spellings fault these keywords exist to avoid. Empty is a
+                #: real and frequent value (curiosity and rhythm candidates carry
+                #: no subject), which is why `words_frame` has a branch for it
+                #: rather than a default string.
+                subject: str = "", origin: str = "", source: str = "",
                 in_conversation: bool = False,
                 now: float | None = None) -> dict[str, Any]:
     """One remark, or the reason there was none. ONE Tier A call. Never raises.
@@ -521,18 +584,24 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
 
     from . import submit as submit_mod
 
+    #: TASK 213: the frame is BUILT per remark now, because it carries the want.
+    #: `WORDS_FRAME` alone was a constant and is still the fixed part of it; the
+    #: DIRECTIVE in the user position does not move, so the cached prefix is
+    #: untouched and only the system position differs between remarks.
+    frame = words_frame(subject=subject, origin=origin, why=why)
     sent = await submit_mod.submit(
         engine, store, enabled=enabled, rest_factor=rest_factor, asleep=asleep,
         hold=hold,
         tts_ok=tts_ok, session_id=session_id, agenda_id=agenda_id, why=why,
-        system_context=WORDS_FRAME, now=at)
+        system_context=frame, now=at)
     if not sent.get("delivered"):
         #: E2's own refusal, carried through with ITS reason rather than renamed:
         #: `resting`, `speaking`, `run_in_flight`, `tts_down`, `busy`. A census that
         #: had to join two vocabularies to count one refusal is a census nobody runs.
         return _record(store, rows.L4_WORDS, gate, ts=at, admitted=False,
                        reason=str(sent.get("reason") or "busy"), who=who,
-                       run_id=sent.get("run_id"))
+                       run_id=sent.get("run_id"),
+                       subject_chars=len(subject or ""), origin=origin)
 
     run_id = str(sent.get("run_id") or "")
     started = time.monotonic()
@@ -545,13 +614,15 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
         log.warning("l4: the remark's terminal was not read", exc_info=True)
         return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
                        reason="call_failed", run_id=run_id, who=who,
-                       call_ms=int((time.monotonic() - started) * 1000))
+                       call_ms=int((time.monotonic() - started) * 1000),
+                       subject_chars=len(subject or ""), origin=origin)
 
     call_ms = int((time.monotonic() - started) * 1000)
     outcome_kind, rung = parse_words(text)
     if outcome_kind == "stay_silent":
         return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
-                       reason="stay_silent", run_id=run_id, who=who, call_ms=call_ms)
+                       reason="stay_silent", run_id=run_id, who=who, call_ms=call_ms,
+                       subject_chars=len(subject or ""), origin=origin)
     if outcome_kind == "instead" and rung is not None:
         #: ROUTED TO `bid.py`, whose `initiate` is the one thing that performs a
         #: rung: it applies the rest clamp and the speaking refusal again at the
@@ -570,13 +641,15 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                                       in_conversation=in_conversation)
         return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
                        reason="instead" if acted else "instead_declined",
-                       rung=rung, run_id=run_id, who=who, call_ms=call_ms)
+                       rung=rung, run_id=run_id, who=who, call_ms=call_ms,
+                       subject_chars=len(subject or ""), origin=origin)
     #: WORDS. The row carries the LENGTH and never the sentence: the words are the
     #: robot's own and may be recorded as lengths and kinds, and the history they
     #: render beside is HIS.
     return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True, reason="",
                    kind="words", note_chars=len(text.strip()), run_id=run_id,
-                   who=who, call_ms=call_ms)
+                   who=who, call_ms=call_ms,
+                   subject_chars=len(subject or ""), origin=origin)
 
 
 # ------------------------------------------------------------------- the row
@@ -586,7 +659,9 @@ def _record(store: Any, job: str, gate: Mapping[str, Any], *, admitted: bool,
             reason: str | None, ts: float, kind: str | None = None,
             rung: int | None = None, note_chars: int | None = None,
             call_ms: int | None = None, run_id: str | None = None,
-            opening: Any = None, who: str | None = None) -> dict[str, Any]:
+            opening: Any = None, who: str | None = None,
+            subject_chars: int | None = None,
+            origin: str | None = None) -> dict[str, Any]:
     """One `social.l4` row per attempt. **This row IS the cap's record**, which is
     why `admitted` is written on every one of them and why the cap counts only the
     admitted: the row has to be able to say "refused" without making the next
@@ -611,6 +686,21 @@ def _record(store: Any, job: str, gate: Mapping[str, Any], *, admitted: bool,
         "run_id": run_id,
         "opening": opening if isinstance(opening, str) else None,
         "who": who,
+        #: TASK 213: THE WANT'S LENGTH AND ITS SHELF, NEVER THE WANT. The subject
+        #: is the robot's own note and the `social` source's rule is kinds, times
+        #: and counts, so the row carries `len()` and the origin literal and no
+        #: text -- `note_chars` beside it has carried exactly this bargain since
+        #: E3.
+        #:
+        #: **0 AND None ARE DIFFERENT READINGS AND BOTH ARE WANTED.** `0` is a
+        #: words row whose decision carried no subject (a curiosity or rhythm
+        #: candidate, which legitimately have none); `None` is a row of a job
+        #: that has no want at all (`interpret`, `thought`). A single zero for
+        #: both would be the absent-reported-as-zero fault that cost this repo a
+        #: counter pair, and the after-census for 213 reads exactly this column
+        #: against a before-side that is zero rows, not zero chars.
+        "subject_chars": subject_chars,
+        "origin": origin,
     }
     try:
         store.append("ledger", {"source": rows.SOURCE, "json": payload}, writer=WRITER)

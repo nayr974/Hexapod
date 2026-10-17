@@ -129,6 +129,12 @@ def act_row(*, ts: str, kind: str, rung: int, who: str | None, why: str,
             opening: str | None, delivered: bool, clients: int,
             openness: str, f: float | None,
             parts: list[str] | None = None,
+            #: TASK 213: present on EVERY act row, defaulted for the rungs that
+            #: have no want (a glance and an emotion are not about an agenda
+            #: item). 0 and "" rather than None for the same reason `parts` is
+            #: `[]`: this row's own declared set is asserted EQUAL, so a key that
+            #: appears only on remarks would make two shapes of one row.
+            subject_chars: int = 0, origin: str = "",
             render: str | None = None) -> dict[str, Any]:
     """`social.act`: one row per act TRIED, delivered or not.
 
@@ -143,7 +149,8 @@ def act_row(*, ts: str, kind: str, rung: int, who: str | None, why: str,
             "delivered": bool(delivered), "clients": int(clients),
             "openness": openness,
             "f": None if f is None else round(float(f), 4),
-            "parts": list(parts or []), "render": render}
+            "parts": list(parts or []), "render": render,
+            "subject_chars": int(subject_chars), "origin": origin}
 
 
 def outcome_row(*, ts: str, act: str, kind: str, rung: int, who: str | None,

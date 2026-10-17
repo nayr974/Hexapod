@@ -391,7 +391,19 @@ def test_WORDS_IS_ONE_TIER_A_CALL_and_the_runs_reply_IS_the_words(store):
     #: position while E2's fixed marker stayed the user-position text.
     assert len(engine.turns) == 1
     turn = engine.turns[0]
-    assert turn.system_context == l4.WORDS_FRAME
+    #: TASK 213 CHANGED THIS FROM AN EQUALITY TO A BUILDER COMPARISON, and the
+    #: equality going red was correct rather than collateral. `WORDS_FRAME` is now
+    #: the FIXED PART of a frame that also carries the want, so the frame is read
+    #: from `words_frame` -- the thing that owns the composition -- instead of
+    #: being re-spelled here. Re-spelling it would make this file a second author
+    #: of the prompt, which is how a reader and a writer drift.
+    #:
+    #: This fixture passes no subject, so the empty-want branch is the one under
+    #: test, and it is asserted by NAME rather than by its text for the same
+    #: reason.
+    assert turn.system_context == l4.words_frame()
+    assert turn.system_context.startswith(l4.WORDS_FRAME)
+    assert l4.NO_WANT_FRAME in turn.system_context
     assert "STAY_SILENT" in turn.system_context and "INSTEAD" in turn.system_context
     from brain.social import submit as submit_mod
     assert turn.text == submit_mod.DIRECTIVE

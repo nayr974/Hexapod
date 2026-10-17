@@ -555,6 +555,10 @@ L4_ROW_KEYS = frozenset({
     #: a cap read off the column turned out to be untestable (task 138).
     "event", "ts", "job", "admitted", "reason", "cap", "used", "kind", "rung",
     "note_chars", "call_ms", "tier", "run_id", "opening", "who",
+    #: TASK 213: the want's LENGTH and its shelf, never the want. `None` on a job
+    #: that has no want (`interpret`, `thought`); `0` on a words row whose
+    #: decision carried no subject, which is a reading and not an absence.
+    "subject_chars", "origin",
 })
 
 # ---- C2: the acts and their outcomes --------------------------------------
@@ -586,6 +590,9 @@ ACT_KEYS = frozenset({
     #: any part of it is a stand-in. Present on every act row from task 136 on, `[]` and
     #: None at rungs 0 and 1, because a field that appears later is a parser surprise.
     "parts", "render",
+    #: TASK 213: the want's LENGTH and its shelf, never the want. 0 and "" at the
+    #: rungs that have no agenda item behind them, by the same rule as `parts`.
+    "subject_chars", "origin",
 })
 RUNG_GLANCE = 0
 RUNG_EMOTION = 1

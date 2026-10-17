@@ -82,10 +82,26 @@ PENALTY_IDLE = 1.0
 #: new faculty priced under its own rung with no pressure to lift it -- goes red here.
 VALUE_ALONE_UNREACHABLE: set[str] = set()
 
-#: The three that still cannot act ON VALUE ALONE, which is a different claim and the
+#: The ones that still cannot act ON VALUE ALONE, which is a different claim and the
 #: one s7d's degeneracy clause rests on: if these ever clear without pressure, the
 #: pressure table above is measuring the gain instead of the integration.
-NEEDS_PRESSURE = {"agenda:becoming", "agenda:loom", "agenda:reverie"}
+#:
+#: **`agenda:inner_life` ARRIVED HERE 2026-10-17 (task 213 step 2b) WITHOUT ANY
+#: BEHAVIOUR CHANGING, and that is the finding rather than the bookkeeping.** Its
+#: items were already priced 4.0 -- `VALUE_BY_ORIGIN` had no entry for the origin, so
+#: they took `DEFAULT_VALUE`, which is also 4.0 -- and so they have never been able to
+#: clear rung 4 on value alone, exactly like `reverie`. This pin could not SEE them
+#: because the origin was in no declared set, and this table is built from the
+#: declared ones. Declaring it made an existing fact visible; the largest live agenda
+#: bucket (6 of 15, gx10-1's census) had been in this set all along with nobody able
+#: to read it.
+#:
+#: So the right reading of this line arriving is NOT "213 broke something" and NOT
+#: "213 added a source" -- it is "an undeclared origin is invisible to every
+#: instrument built over the declarations", which is the undeclared-origin fault one
+#: level up from where 2b found it.
+NEEDS_PRESSURE = {"agenda:becoming", "agenda:inner_life", "agenda:loom",
+                  "agenda:reverie"}
 
 
 

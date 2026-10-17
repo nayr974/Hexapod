@@ -226,6 +226,17 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                           session_id=session_id, who=who,
                           agenda_id=str(decision.get("agenda_id") or ""),
                           why=str(decision.get("why") or "gate"),
+                          #: TASK 213: THE WANT, forwarded. The gate's decision has
+                          #: carried `subject` and `origin` since 158 D3
+                          #: (`moment.py:2246`) and this call dropped them, so the
+                          #: model was asked to say the one thing it had been
+                          #: meaning to say and was never told what that was. Three
+                          #: keywords, not a re-read of the candidate: `l4` has no
+                          #: agenda and a second reader of the item would be the
+                          #: two-spellings fault.
+                          subject=str(decision.get("subject") or ""),
+                          origin=str(decision.get("origin") or ""),
+                          source=str(decision.get("source") or ""),
                           in_conversation=in_conversation, now=at)
     #: `delivered` IS THE RUN'S OWN OUTCOME, not the submission's: `l4.words` reports
     #: `reason=""` only when the reply was words, and `stay_silent`, `instead`,
@@ -348,6 +359,13 @@ def rows_act(*, rung: int, who: str | None, why: str, opening: str | None,
         openness=openness,
         f=decision.get("value") if isinstance(decision.get("value"), (int, float)) else None,
         parts=[str(run_id)] if run_id else [],
+        #: TASK 213: THE WANT'S LENGTH AND ITS SHELF, NEVER THE WANT. Read off the
+        #: DECISION, which is the same object the frame was built from, so the row
+        #: and the prompt cannot disagree about whether there was a want. 0 is a
+        #: decision that carried no subject and is a reading; the key is on every
+        #: act row because one that appears later is a parser surprise.
+        subject_chars=len(str(decision.get("subject") or "")),
+        origin=str(decision.get("origin") or ""),
         render=None)
 
 

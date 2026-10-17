@@ -1,0 +1,229 @@
+"""TASK 213 step 2b: every origin a writer uses is DECLARED.
+
+**THE FINDING.** `inner_life.py:821` mints agenda items with `origin="inner_life"`
+— the largest live bucket on the agenda, 6 of 15 — and that string was in no
+declared set. `ORIGINS` is `(*SHELF_LIFE_S,)`, so the origin did not exist as far
+as the agenda was concerned, and the item's value came from `DEFAULT_VALUE` by
+fallback rather than from anybody's decision.
+
+**SITES BY AST, VALUES BY IMPORT**, which is this repo's own rule and the reason
+this file is not a grep. Task 181 found a test that enumerated a set by `eval`
+over its literal and read a computed definition as EMPTY — a reader inventing a
+value inside the test written to catch readers inventing values. So: the WRITERS
+are found by walking for `Item(...)` constructions, and the declared values are
+read by importing the tables.
+
+**A FILE-LEVEL GREP WOULD HAVE ANSWERED WRONG, AND NEARLY DID.** `grep origin=`
+over `mind/` returns `rituals.py:743` (`origin="resident"`), `rituals.py:911`
+(`"nightly"`), `curiosity.py:792` (`"pass"`) and `rhythm.py:794` (`"rhythm"`),
+and brief 213 lists all of them as agenda writers. None of them is one: those are
+a RITUAL row's origin and two CANDIDATE origins, different payloads in the same
+files. The discriminator is which constructor the keyword belongs to — the
+`l4.py`/`agenda_id` lesson from results 158, in another module.
+"""
+
+from __future__ import annotations
+
+import ast
+import pathlib
+
+from brain.mind_loop.inner_life import IDEA_SHELF_LIFE_S
+from brain.mind_loop.inner_life import SOURCE as INNER_LIFE_SOURCE
+from mind.agenda import (
+    DEFAULT_SHELF_LIFE_S,
+    DEFAULT_VALUE,
+    ORIGINS,
+    SHELF_LIFE_S,
+    VALUE_BY_ORIGIN,
+)
+
+from mind import loom as loom_mod
+from mind import reverie as reverie_mod
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+
+#: `agenda.from_row` rebuilds an `Item` out of a stored row, so its `origin` is
+#: whatever was written earlier and not a new one. Excluded BY NAME and by
+#: function, never by "it has no literal", because a rehydrator that started
+#: naming an origin would then slip past silently.
+REHYDRATORS = {("mind/agenda.py", "from_row")}
+
+#: `spool` has no Python writer at all: migration 0019 carries the reflective
+#: row over with `origin='spool'` in SQL (`agenda.py:33` says so). Declared and
+#: real, and invisible to any AST walk over `.py` files — which is why the
+#: assertion below is "every writer's origin is declared" and NOT "every
+#: declared origin has a writer". The converse would red on `spool` for ever
+#: and teach the next reader to weaken it.
+SQL_ONLY_ORIGINS = {"spool"}
+
+
+def _item_origins() -> dict[str, set[str]]:
+    """`{origin: {site, ...}}` for every `Item(...)` built under the packages.
+
+    A non-literal `origin=` is resolved by IMPORT where the expression names a
+    module constant or attribute this test can reach, and reported unresolved
+    otherwise — never guessed, and never skipped, because a skipped site is a
+    writer nobody checked.
+    """
+    resolved: dict[str, set[str]] = {}
+    unresolved: list[str] = []
+    for pkg in ("brain/src", "mind/src"):
+        for path in sorted((REPO / pkg).rglob("*.py")):
+            rel = path.relative_to(REPO).as_posix().replace(f"{pkg}/", "")
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            enclosing = _function_spans(tree)
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                func = node.func
+                name = (func.id if isinstance(func, ast.Name)
+                        else func.attr if isinstance(func, ast.Attribute) else None)
+                if name != "Item":
+                    continue
+                where = enclosing.get(node.lineno, "")
+                if (rel, where) in REHYDRATORS:
+                    continue
+                site = f"{rel}:{node.lineno}"
+                value = _origin_of(node)
+                if value is None:
+                    unresolved.append(site)
+                    continue
+                resolved.setdefault(value, set()).add(site)
+    assert unresolved == [], (
+        f"an `Item(...)` origin could not be resolved: {unresolved}. Resolve it "
+        "here rather than skipping the site -- a writer this test cannot read "
+        "is a writer nobody is checking.")
+    return resolved
+
+
+def _origin_of(node: ast.Call) -> str | None:
+    """The `origin=` keyword's VALUE, by literal or by import."""
+    for kw in node.keywords:
+        if kw.arg != "origin":
+            continue
+        if isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
+            return kw.value.value
+        #: `origin=SOURCE` -- a module constant, read by import.
+        if isinstance(kw.value, ast.Name) and kw.value.id == "SOURCE":
+            return INNER_LIFE_SOURCE
+        #: `origin=spec.name` -- the loom/reverie Spec, both read by import.
+        #: Resolved to BOTH, because one site serves two faculties and a test
+        #: that resolved it to one would declare half a population.
+        if (isinstance(kw.value, ast.Attribute) and kw.value.attr == "name"
+                and isinstance(kw.value.value, ast.Name)
+                and kw.value.value.id == "spec"):
+            return f"{loom_mod.LOOM.name}|{reverie_mod.REVERIE.name}"
+        return None
+    return None
+
+
+def _function_spans(tree: ast.AST) -> dict[int, str]:
+    """`{lineno: enclosing function name}`, so a rehydrator is excluded by
+    FUNCTION and not by file."""
+    spans: dict[int, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            end = getattr(node, "end_lineno", node.lineno) or node.lineno
+            for line in range(node.lineno, end + 1):
+                spans[line] = node.name
+    return spans
+
+
+def _written_origins() -> set[str]:
+    out: set[str] = set()
+    for origin in _item_origins():
+        out.update(origin.split("|"))
+    return out
+
+
+def test_EVERY_ORIGIN_A_WRITER_USES_IS_DECLARED_in_both_tables():
+    """THE PIN. Red before 2b on `inner_life`, in both tables at once.
+
+    Both tables and not one: `SHELF_LIFE_S` decides whether the origin EXISTS
+    (`ORIGINS` is derived from its keys) and `VALUE_BY_ORIGIN` decides what its
+    items are worth. An origin in one and not the other is an item that exists
+    and is priced by fallback, which is the state `inner_life` was in.
+    """
+    written = _written_origins()
+    assert written, "the AST walk found no `Item(...)` writer at all"
+
+    missing_shelf = sorted(written - set(SHELF_LIFE_S))
+    missing_value = sorted(written - set(VALUE_BY_ORIGIN))
+
+    assert missing_shelf == [], (
+        f"{missing_shelf} mint agenda items and are absent from `SHELF_LIFE_S`, "
+        f"so they are not in `ORIGINS` ({ORIGINS}) and their items expire at "
+        f"`DEFAULT_SHELF_LIFE_S` ({DEFAULT_SHELF_LIFE_S}) by fallback. Declare "
+        "the origin with the shelf its WRITER actually uses; if the writer "
+        "passes its own `shelf_life_s`, this table must agree with that number "
+        "and not with a neighbouring faculty's.")
+    assert missing_value == [], (
+        f"{missing_value} mint agenda items and are absent from "
+        f"`VALUE_BY_ORIGIN`, so they are priced at `DEFAULT_VALUE` "
+        f"({DEFAULT_VALUE}) -- a value nobody chose, which moves the day "
+        "`DEFAULT_VALUE` does.")
+
+
+def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
+    """A CHECK IS SEEN TO FAIL BEFORE IT IS TRUSTED, and its denominator is
+    printed rather than assumed.
+
+    The population is asserted EQUAL, not `>=`: a writer that disappears is as
+    interesting as one that arrives, and a `>=` here would let the walk silently
+    stop reaching a package.
+    """
+    sites = _item_origins()
+    found = {o: sorted(s) for o, s in sorted(sites.items())}
+
+    assert found == {
+        "becoming": ["mind/becoming.py:926"],
+        "intention": ["mind/intentions.py:261"],
+        "inner_life": ["brain/mind_loop/inner_life.py:820"],
+        "loom|reverie": ["mind/loom.py:301"],
+        "ritual": ["mind/rituals.py:578"],
+    }, found
+
+    #: THE PLANTED WRITER, so a walk that matched nothing cannot read as a clean
+    #: tree. Five instruments on these boxes in one night reported "no output".
+    planted = ast.parse("x = Item(subject='s', origin='not_a_faculty')\n")
+    hits = [_origin_of(n) for n in ast.walk(planted)
+            if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "Item"]
+    assert hits == ["not_a_faculty"], hits
+
+
+def test_the_inner_lifes_shelf_is_the_writers_own_number_and_NOT_a_day():
+    """THE HALF OF BRIEF 213 STEP 2b THAT WAS WRONG, pinned so it is not
+    "corrected" back.
+
+    The brief ruled this origin's shelf EQUAL to `reverie`'s on the stated
+    premise that inner-life items "take the default shelf (86400 s) ... by
+    fallback". Driven, they do not: `inner_life.py:821` passes
+    `shelf_life_s=IDEA_SHELF_LIFE_S` and `Item.shelf` prefers the item's own, so
+    the shelf has always been six hours and a day was never involved. Writing
+    `DAY_S` into the table would have put a number there that no item ever has.
+
+    The VALUE half of the ruling was right and is applied: equal to `reverie`'s,
+    both being the robot's own reflection reaching the agenda.
+
+    The duplication is forced by the layering — `mind/` cannot import `brain/` —
+    so the two constants are held equal HERE, which is the only place that can
+    import both.
+    """
+    assert SHELF_LIFE_S["inner_life"] == IDEA_SHELF_LIFE_S == 6 * 3600.0
+    assert SHELF_LIFE_S["inner_life"] != DEFAULT_SHELF_LIFE_S, (
+        "if these ever coincide, this arm stops discriminating and the table "
+        "entry's whole point (that it is NOT the default) needs re-stating")
+    assert VALUE_BY_ORIGIN["inner_life"] == VALUE_BY_ORIGIN["reverie"] == 4.0
+    assert INNER_LIFE_SOURCE in ORIGINS
+
+
+def test_a_declared_origin_with_no_python_writer_is_named_and_not_swept():
+    """`spool` is declared, real, and written only by migration 0019 in SQL.
+
+    Asserted so the pin above keeps its one-way direction on purpose. The
+    converse assertion — every declared origin has a writer — would red on
+    `spool` for ever and teach the next reader to weaken the rule, which is how
+    an allowlist becomes a population.
+    """
+    assert SQL_ONLY_ORIGINS <= set(ORIGINS)
+    assert SQL_ONLY_ORIGINS.isdisjoint(_written_origins())
