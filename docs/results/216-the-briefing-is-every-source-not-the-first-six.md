@@ -316,3 +316,101 @@ are both true of the same fire, and they are not the same quantity. The live
 rows either side of the landing read `stories 6 / items 30 / sources 18` and
 `stories 5 / items 30 / sources 18` — `items` pinned at 30 on both, which is
 the cap this task removed, visible on the row.
+
+### 8b. The cap removal is proven; the topic half is blocked by an outage
+
+Published on gx10-1 at 2026-10-17T07:49:12Z. Two readings were planned in §8a
+and labelled in advance; this records what each one turned out to be.
+
+**THE CAP REMOVAL IS PROVEN WITH THE INPUT HELD CONSTANT**, which is a stronger
+form than §8a anticipated. The cache was last FILLED at 07:20:05.361Z — 86
+items, 12 distinct `source` values — and has not been refilled since, so the
+same cache was summarised either side of the publish:
+
+| summarize | items | stories | sources | text_chars |
+|---|---|---|---|---|
+| 07:20:39.919Z (pre-216) | **30** | 6 | 18 | 1,907 |
+| 10:17:27.487Z (post-216) | **83** | 6 | 18 | 1,974 |
+| 13:17:24.789Z (post-216) | **83** | 6 | 18 | 2,673 |
+
+Identical input, 30 → 83. The cap lived in the summarize path and it is gone.
+Reading it against a held input rather than across two fetches removes the
+question of whether the cache changed underneath, which is what made §8a want
+two labelled reads in the first place.
+
+**THE TOPIC HALF IS UNMEASURED, AND THE CAUSE IS AN OUTAGE RATHER THAN THE FIX.**
+Both post-publish fetches read `status: skipped, reason: unreachable`, and the
+briefing's own probe rows say why:
+
+```
+07:49:16.945Z  reachable True    probes 1
+08:59:17.621Z  reachable False   probes 8   ConnectError: [Errno -3] Temporary failure in name resolution
+13:19:48.179Z  reachable True    probes 39
+```
+
+A **4 h 20 m DNS failure** on this box, since recovered — confirmed
+independently at 14:09Z: DNS resolves and `https://example.com` answers 200 in
+0.291 s. So no fetch has FILLED since 216 went live, **0 of 86 cached items
+carry `topic`** (85 of shape `{source,title}`, 1 the weather item), and the
+derivation cannot have run. That zero is the fallback's expected state over a
+pre-216 cache, exactly as §8a predicted, and **must not be read as 216 having
+failed**.
+
+### 8c. §8a's pinned instant was a prediction from the wrong model
+
+§8a carries "three-hourly on the :20 with no drift beyond a second, so the next
+fetch is 10:20:05Z", from eight fires at 01:20:05, 04:20:05, 07:20:05 and five
+before them. The fires since are **10:17:00.001Z and 13:17:00.001Z**.
+
+`brain/src/brain/scheduler/jobs.yaml:33-38` says `briefing_fetch` is registered
+at runtime through `Scheduler.add_job` with **an exponential backoff rather than
+a cron line**, and only two jobs are declared in that file at all. So the eight
+fires were an empirical regularity of a backoff that had settled, not a
+schedule, and the DNS outage reset it.
+
+**The measurement was right and the mechanism was wrong**, which is the inverse
+of this file's usual fault and fails the same way: the number stopped being
+usable the moment conditions changed. A schedule is read from the declaration,
+and a regularity measured off past fires is a regularity — the day-boundary
+rule's own lesson, which was quoted correctly in §8a's neighbour and still
+applied to the wrong kind of job here.
+
+### 8d. The fix's reading is armed at a CONDITION, and its capture is self-contained
+
+`briefing-fill-watch-216.timer` polls every ten minutes for the cache's
+`updated_at` moving past the pre-216 fill, rather than aiming at a predicted
+instant that §8c has just shown cannot be predicted. On the transition
+`~/bench-archive/216/fill_watch.py` writes the whole labelled reading to
+`~/bench-archive/216/fix-reading.log` — the topic census with its shapes and
+denominators, the summarize over that cache, the fill's own fetch row, and the
+comparison with each quantity named — then marks itself done with a sentinel. A
+quiet poll writes **nothing**, so the log holds captures and failures and not
+two hundred lines of "not yet"; `SuccessExitStatus=0 1 3` keeps "not yet" from
+reading as a unit failure. Driven once before the timer was trusted:
+`ExecMainStatus 1`, `Result success`, no log written.
+
+The capture is self-contained **because the reader cannot be guaranteed**. On
+2026-10-17 a `systemd` timer fired its reading at 09:00:00.113Z and the session
+cron armed to read it did not run until 14:07Z, five hours late: a session cron
+only fires while its REPL is idle and polled, so it is a reminder for a session
+already awake and not a backstop for a timed read (results 212 §13.4). The
+answer is not a better alarm but an artefact that carries its own conclusions,
+so a late reader loses latency and not the measurement.
+
+### 8e. The comparison, with each quantity named
+
+Three figures in this task count different things and two of them are easy to
+subtract from each other:
+
+- **4 of 12** (gx10-2's before-reading) — distinct sources REPRESENTED among the
+  30 headlines the summary saw, over twelve distinct source strings (eleven
+  hostnames plus the weather pseudo-source).
+- **18** (`sources` on the live row) — the feed list that ANSWERED.
+- **12** — distinct `source` values in the cache, which matches the before
+  reading's denominator and not the live row's field.
+
+Comparing 18 against 12 concludes something false about both. And gx10-2's
+2,593-token after-figure was measured on **their** box's tokenizer bounding a
+call on **this** engine, so the elapsed and the token counts for the record come
+from the live `briefing_summarize` row against `SUMMARY_DEADLINE_S` 60 s, with
+their figure cited as a prediction rather than a fact about this prompt.

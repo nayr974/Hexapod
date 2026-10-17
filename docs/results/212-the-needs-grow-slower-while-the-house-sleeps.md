@@ -326,3 +326,95 @@ While waiting on a suite the build armed a watcher using
 the monitor's own command line, the pgrep-matches-itself fault this repo records
 twice. It was caught before it reported anything, stopped, and re-armed on the
 PID. No reading in this file rests on it.
+
+## 13. The first night's read, taken inside the 4x plateau
+
+Armed as `night-read-212.timer` for 09:00:00Z — inside the curve's 4x band
+(01:00–05:00 PDT = 08:00Z–12:00Z) rather than by analogy with the day-boundary
+read's 05:00Z, where the curve sits near 1x and a wrong rule and a right one
+agree. The unit was **driven once** before the timer was trusted
+(`ExecMainStatus 0`), and the read carries its own precondition, which read
+`at_plateau False` on that 00:24 PDT dry run — the branch working rather than a
+claim about it.
+
+Fired 09:00:00.113Z. `~/bench-archive/212/night-read.log`, second of two blocks,
+located by position.
+
+```
+owner_module            /home/ryan/Repos/Hexapod/mind/src/mind/common.py
+robot_local             2026-10-17 02:00 PDT
+circadian_mult          4.0000      peak 4.0
+at_plateau              True
+drives_circadian_mult   4.0         ARRIVED
+drives_levels           restless 0.0   social 0.0   competence 0.0
+mood_history_rows       5           with_circadian_mult 5   (all-time 3,234)
+per hour                07Z  mult 3.5393  n=1
+                        08Z  mult 3.9968  n=4
+agenda.expired          17          created 0, raised 0, declined 0
+habituation entries     0           items 13
+inner_life since publish 0
+```
+
+### 13.1 Both new keys ARRIVED, and the multiplier is on the row beside the levels
+
+`state.mind.drives.circadian_mult` reads 4.0 and **5 of 5 `mood_history` rows
+since the publish carry the key**, against an all-time denominator of 3,234. So
+the append-only half of §6 works: a night's series is readable from rows, with
+the multiplier each row's levels actually grew under, not recomputed at the mood
+tick's clock. The per-hour table is the curve climbing into the plateau — 3.5393
+at 07Z, 3.9968 at 08Z — read from the rows and not from the function.
+
+### 13.2 `restless 0.0` is the lever holding the need down, derived
+
+A zero here is the reading most likely to be filed as "nothing happened", so it
+is derived rather than asserted. His last voice turn was 2026-10-17T07:08:20.540Z
+and the 08:49:13.859Z `mood_history` row is:
+
+```
+REAL elapsed        100.89 min
+EFFECTIVE elapsed    26.85 min      (the integral of dt/mult over the span)
+damped    ramp(26.9, 75, 210) = 0.0000
+undamped  ramp(100.9, 75, 210) = 0.1918
+```
+
+**So the stimulation need read 0.0 where without the curve it would have read
+0.1918**, with the mull floor at `RUNG_COST[RUNG_MULL] / VALUE_PER_RESTLESS` =
+0.6875 unreached by either. That is the lever's first live effect and it is the
+figure RYAN-DECISIONS 86 asks for.
+
+**For 86, in plain words:** *at two in the morning the robot's wanting grows at
+a quarter speed. A hundred minutes of being left alone counted as twenty-seven,
+so the need that would have been a fifth of the way up sat at nothing, and the
+multiplier it grew under is written on the row beside it. Nothing was switched
+off; the same need would still have reached the same place by morning if the
+house had stayed quiet long enough.*
+
+### 13.3 What is still unexercised, with its denominator
+
+`agenda.created`, `agenda.raised` and `agenda.declined` are all **0**, the
+habituation map holds **0 entries** over 13 items, and `agenda.expired` is 17
+(last 08:59:13.863Z). So items still fill the queue and age out without the
+robot acting, and personality.md 3.5 keeps saying **BUILT, NOT YET OBSERVED** —
+the audit row is not moved, because the guard has not been seen to fire.
+
+214's inner life is **UNEXERCISED**: 0 passes since the 07:22:19Z publish. That
+is an absence with its denominator and not "the block had no effect"; the two
+are different facts and the block is an unprotected tail slot, so they would
+read identically if the distinction were not stated.
+
+### 13.4 The read was taken five hours late, and that is a fault of mine
+
+The timer fired at 09:00:00.113Z and wrote the block above. **The reader of it
+did not run until 14:07Z.** I had armed a session cron at 09:04Z so the firing
+would not become a watcher that wakes nobody, and a session cron only fires
+while its REPL is idle and polled — so it is a reminder for a session already
+awake, not a backstop for a timed read. The disk side did its job; the half that
+turns a written block into an action is the half that does not survive an
+unpolled session.
+
+Nothing was lost — the block is a true reading of its instant — but 215's
+publish and 216's read sat owed for the same five hours, and what found it was a
+peer's hourly check-in, which dies with its own session too. The repair taken
+for the next one is in results 216 §8b: aim the watcher at a **condition**, and
+make the capture self-contained so a late reader loses latency and not the
+measurement.
