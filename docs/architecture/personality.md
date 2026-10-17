@@ -287,6 +287,11 @@ preference, so a line naming a moment outside the closed set is kept under
 that default and counted, and the only idea refused is one with no subject
 (189; before it, three ideas were written in one hour and all three thrown
 away, which is the half of decision 71 Ryan named last going silently missing).
+A pass that thinks about a conversation is shown that conversation: the
+exchange's own turns, bounded by its span and stamped on the robot's clock,
+ride with the pass into its hidden session, whose own rows never carry his
+words (214, 2026-10-17: a pass asked to reflect on a conversation it could not
+see concluded there had been none).
 
 **4.2 Research.** The inner life may look things up on its own: a curiosity
 resolved by search with a citation, a briefing item followed, a question Ryan
