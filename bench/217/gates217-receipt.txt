@@ -1,0 +1,52 @@
+mode: LIGHT
+reason: LIGHT: no perception path, no replay-marked test, no shared test infrastructure, and nothing collected only by test-overlay
+span: 3 path(s) (origin/main..HEAD)
+RECEIPT start 2026-10-17T16:21:54Z
+HEAD 1f3d56a9ba403f7e099508d0aefe0991676ec76c
+TREE a3addb0c3158971130eb98359bf37d0fe22138fe
+dirty-lines-before 0
+grid: America/Vancouver (UTC-7.00 at 2026-10-17T16:21:54Z), 5 cron job(s), 3 that can call a model
+grid:   boundary_0400 '0 4 * * *' span 180s [MODEL] -- brain/src/brain/scheduler/jobs.yaml (parsed): its own handler makes no model call; it TRIGGERS prefix_rewarm, and prefix_rewarm is one Tier A /tokenize plus an 8-token generation, so the span is both caps
+grid:   briefing_fetch '17 */3 * * *' span 480s [MODEL] -- integrations/briefing.py FETCH_CRON, registered at integrations/supervisor.py's briefing_fetch: the fetch is network and the SUMMARY is the model call, armed by the fetch's success as a trigger, so the span is both caps
+grid:   mind_music_scrobble '*/10 6-23 * * *' span 45s [no model] -- mind_loop/briefing_music.py SCROBBLE_CRON: a Roon HTTP read and store writes; no model
+grid:   mind_taste '*/15 6-22 * * *' span 120s [no model] -- mind_loop/loop.py TASTE_CRON: tick_taste calls taste.tick with NO classifier (loop.py:474, and `classify=None` is taste.py:551's dry run), so no model call exists on this path today; it becomes a model job the day a classifier is wired, which is what this row is for
+grid:   nightly_window '45 1 * * *' span 11400s [MODEL] -- scheduler/nightly.py window_spec, cron_at(window start): the faculties' model calls run the whole window
+grid: receipt window 2026-10-17T16:21:54Z -> 2026-10-17T17:06:54Z (ceiling 30 min + margin 15 min)
+grid: IN FLIGHT -- briefing_fetch fired at 2026-10-17T16:17:00Z, model call can be in flight to 2026-10-17T16:25:00Z (INSIDE the window)
+grid: next model fire briefing_fetch at 2026-10-17T19:17:00Z, model call in flight to 2026-10-17T19:25:00Z (outside the window)
+grid: next model fire nightly_window at 2026-10-18T08:45:00Z, model call in flight to 2026-10-18T11:55:00Z (outside the window)
+grid: next model fire boundary_0400 at 2026-10-18T11:00:00Z, model call in flight to 2026-10-18T11:03:00Z (outside the window)
+grid: KILLED -- briefing_fetch in flight from 2026-10-17T16:17:00Z (model call to 2026-10-17T16:25:00Z); recovers at its next fire 2026-10-17T19:17:00Z
+grid: REFUSED -- briefing_fetch fired at 2026-10-17T16:17:00Z and its model call CAN BE IN FLIGHT RIGHT NOW, to 2026-10-17T16:25:00Z, which is inside this receipt's window; earliest clean start 2026-10-17T16:25:00Z
+grid: verdict NOTED (grid exit 95, no engine outage declared -- the fire above is not this receipt's to kill)
+since-mechanism-check: 1749 kernel lines (NOT NVRM lines) since boot (@1791837425 = 2026-10-12T20:37:05Z) by the SAME --since form the window below uses; 0 here voids every NVRM row in this receipt
+nvrm-prior-hour nvrm=0 kernel-lines=2 since=@1792250514
+nvrm-window-start 2026-10-17T16:21:54Z
+nvrm-this-boot 1  kernel-lines 1749  boot-start 2026-10-12T20:37:05Z
+cgroup 0::/user.slice/user-1000.slice/user@1000.service/app.slice/gates217.service
+census before lint: foreign=0 matched=0 own-cgroup=0 ps-lines=493 unreadable=0
+GATE lint exit 0  2026-10-17T16:21:54Z -> 2026-10-17T16:21:59Z
+census after lint: foreign=0 matched=0 own-cgroup=0 ps-lines=493 unreadable=0
+  anchored-FAILED 0  anchored-ERROR 0
+census before test: foreign=0 matched=0 own-cgroup=0 ps-lines=493 unreadable=0
+GATE test exit 0  2026-10-17T16:21:59Z -> 2026-10-17T16:31:08Z
+census during test: foreign=0 matched=0 own-cgroup=0 ps-lines=496 unreadable=0
+census during test: foreign=0 matched=2 own-cgroup=2 ps-lines=499 unreadable=0
+  MIDGATE-OWN pid=3531176 ppid=3531175 etimes=2 argv[0..2]=/home/ryan/.local/bin/uv run pytest
+  MIDGATE-OWN pid=3531179 ppid=3531176 etimes=2 argv[0..2]=/home/ryan/repos/Hexapod/.venv/bin/python /home/ryan/repos/Hexapod/.venv/bin/pytest -m
+MIDGATE PASS test: own-cgroup=2 on attempt 2 of 20 after 3s -- this receipt's own pytest was SEEN by the tracked matcher, so the ten bracket zeros are readings and not arithmetic
+census after test: foreign=0 matched=0 own-cgroup=0 ps-lines=488 unreadable=0
+  anchored-FAILED 0  anchored-ERROR 0
+  9180 passed, 14 skipped, 13 deselected, 1 xfailed, 278 warnings in 545.96s (0:09:05)
+  module-skips 1 of 3 declared file(s) stop collection here: 34 test(s) uncollected, 17 collected, of 332 test_*.py scanned [/home/ryan/repos/Hexapod/.venv/bin/python]
+    body/test_shell_wsclient.py:29 needs websockets.sync.server: IMPORTS here, so its 6 test(s) are IN this total -- make test (it imports in the live venv on both boxes, measured 2026-10-13; the guard is for a bare checkout)
+    rules/test_perception_frame_snapshot.py:20 needs numpy: IMPORTS here, so its 11 test(s) are IN this total -- make test (numpy 2.5.2 imports in the live venv on both boxes, measured 2026-10-13; the guard is for a bare checkout)
+    rules/test_perception_sev.py:81 needs cv2: 34 test(s) UNCOLLECTED by make test -- make test-overlay (the fifth step inside the receipt's test gate since 2026-10-13; the workspace venv deliberately carries no cv2, deploy/perception.service:193)
+  live-set OUT OF SCOPE: 13 deselected by `-m "not replay and not live"` on this gate's FIRST pytest -- that total is the LIVE set PLUS the replay-marked tests, not the live set alone; so LIGHT and FULL certify the same set, and `make test-live` runs the live set on purpose with the engine up (162)
+  live-set: this gate ran 2 pytest invocations that deselected something. The count above is the FIRST one's; the later ones deselect by their OWN expressions (9205 deselected) and are not the live set -- `make test` runs the replay set alone after the main suite, which deselects everything that is not a replay. Printed because a figure silently chosen from several is how this line was wrong at gates204b and 204c.
+dirty-lines-after 0
+nvrm-in-window 0  (window 2026-10-17T16:21:54Z -> now)
+  in-window nvrm=0 kernel-lines=0 since=2026-10-17T16:21:54Z  (the window's own denominator; an idle box legitimately logs none)
+  nvrm-zero-check: 0 kernel lines in-window; 1749 since boot by the SAME --since mechanism (non-zero there means the bound works and the window really was quiet)
+gpu 0 %, 10.77 W
+RECEIPT end 2026-10-17T16:31:09Z sum-of-exits 0 over 2 gates: lint 0 test 0

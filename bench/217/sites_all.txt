@@ -1,0 +1,416 @@
+sites: 265 (157 read, 108 write)
+
+<Call>  (5 write, 4 read)
+    read  brain/src/brain/context/history.py:2206 in HistorySource.summary_row
+    read  brain/src/brain/mind_loop/deliver.py:577 in read_spool
+    read  brain/src/brain/mind_loop/deliver.py:658 in respool_or_consume
+    read  mind/src/mind/common.py:460 in read_state
+    write brain/src/brain/app.py:5319 in Brain._persist_summary
+    write brain/src/brain/mind_loop/deliver.py:569 in spool
+    write brain/src/brain/mind_loop/deliver.py:588 in clear
+    write brain/src/brain/mind_loop/deliver.py:667 in respool_or_consume
+    write mind/src/mind/common.py:473 in write_state
+
+<Subscript>  (0 write, 2 read)
+    read  brain/src/brain/console/domain_views.py:156 in mind_domain
+    read  brain/src/brain/console/domain_views.py:674 in mind_curiosities
+
+<attr self.state_key>  (2 write, 1 read)
+    read  brain/src/brain/body/identity.py:155 in BrainIdentity._resolve
+    write brain/src/brain/body/identity.py:170 in BrainIdentity._resolve
+    write brain/src/brain/integrations/base.py:551 in IntegrationRunner._write_state
+
+<f-string>  (1 write, 1 read)
+    read  mind/src/mind/loom.py:370 in nightly_for
+    write mind/src/mind/loom.py:372 in nightly_for
+
+<name DECAY_STATE>  (1 write, 0 read)
+    write mind/src/mind/curiosity.py:580 in decay_curiosities
+
+<name DURABLE_STATE>  (2 write, 1 read)
+    read  mind/src/mind/intentions.py:567 in durable_rows
+    write mind/src/mind/intentions.py:614 in reconcile_durable
+    write mind/src/mind/intentions.py:655 in reconcile_durable
+
+<name PENDING_STATE>  (1 write, 1 read)
+    read  brain/src/brain/mind_loop/presence.py:914 in _pending_row
+    write brain/src/brain/mind_loop/presence.py:920 in _write_pending
+
+<name PEOPLE_STATE>  (2 write, 3 read)
+    read  mind/src/mind/receptivity.py:215 in _counts_for
+    read  mind/src/mind/receptivity.py:234 in write_counts
+    read  mind/src/mind/receptivity.py:434 in nightly
+    write mind/src/mind/receptivity.py:244 in write_counts
+    write mind/src/mind/receptivity.py:445 in nightly
+
+<name ROOM_STATE_KEY>  (1 write, 3 read)
+    read  brain/src/brain/mind_loop/presence.py:586 in read_room
+    read  brain/src/brain/social/scene.py:621 in SceneTask.compute
+    read  brain/src/brain/turn/gates.py:531 in read_room
+    write perception/src/perception/room.py:984 in RoomStage._write_state
+
+<name ROON_STATE>  (0 write, 1 read)
+    read  brain/src/brain/mind_loop/briefing_music.py:144 in MusicJobs.roon_status
+
+<name SPEAKING_STATE_KEY>  (1 write, 0 read)
+    write brain/src/brain/speaking_state.py:161 in SpeakingWriter.note
+
+<name STATE>  (3 write, 1 read)
+    read  mind/src/mind/becoming.py:884 in load_row
+    write mind/src/mind/becoming.py:948 in save_digest
+    write mind/src/mind/becoming.py:963 in stamp_integrated
+    write mind/src/mind/becoming.py:973 in record_gap
+
+<name key>  (6 write, 15 read)
+    read  brain/src/brain/body/server.py:188 in ConvergeState._state
+    read  brain/src/brain/console/domain_views.py:455 in _state_body
+    read  brain/src/brain/console/events.py:545 in store_tap
+    read  brain/src/brain/console/mind_views.py:121 in _state
+    read  brain/src/brain/console/perception_views.py:243 in _state
+    read  brain/src/brain/context/assembly.py:589 in LiveBlockSource._state
+    read  brain/src/brain/context/views.py:607 in RenderedViews._state
+    read  brain/src/brain/mind_loop/brief.py:192 in _bare
+    read  brain/src/brain/mind_loop/inner_life.py:546 in _state
+    read  brain/src/brain/mind_loop/inner_life.py:547 in _state
+    read  brain/src/brain/mind_loop/loop.py:1376 in MindLoop._social_row
+    read  brain/src/brain/mind_loop/route_effects.py:406 in _raw_state
+    read  brain/src/brain/tools/memory.py:229 in _upsert_state
+    read  mind/src/mind/people.py:728 in seam_curiosity
+    read  mind/src/mind/residents.py:573 in _raw
+    write brain/src/brain/mind_loop/inner_life.py:881 in _resolve_curiosity
+    write brain/src/brain/mind_loop/route_effects.py:383 in note_curiosity
+    write brain/src/brain/mind_loop/route_effects.py:422 in spike_curiosity
+    write brain/src/brain/tools/memory.py:237 in _upsert_state
+    write mind/src/mind/people.py:730 in seam_curiosity
+    write mind/src/mind/residents.py:584 in _write
+
+beeps  (1 write, 0 read)
+    write brain/src/brain/console/api.py:2548 in _robot_action
+
+body_pose  (0 write, 1 read)
+    read  brain/src/brain/console/domain_views.py:252 in objects
+
+briefing.cache  (1 write, 1 read)
+    read  mind/src/mind/briefing.py:294 in cache
+    write brain/src/brain/integrations/briefing.py:1101 in fetch_handler
+
+briefing.summary  (1 write, 1 read)
+    read  brain/src/brain/integrations/briefing.py:1173 in summary_state
+    write brain/src/brain/integrations/briefing.py:1354 in summarize_handler
+
+day_boundary  (0 write, 2 read)
+    read  brain/src/brain/context/history.py:2181 in HistorySource.boundary_seq
+    read  brain/src/brain/context/prelude.py:297 in prelude_for_store
+
+enrolment.provisional  (1 write, 1 read)
+    read  brain/src/brain/tools/enrolment.py:475 in read_provisional
+    write brain/src/brain/tools/enrolment.py:567 in _write_provisional
+
+enrolment.refused  (1 write, 1 read)
+    read  brain/src/brain/tools/enrolment.py:524 in read_refusals
+    write brain/src/brain/tools/enrolment.py:552 in _write_refusals
+
+mind.agenda  (1 write, 1 read)
+    read  mind/src/mind/agenda.py:335 in load
+    write mind/src/mind/agenda.py:345 in save
+
+mind.appraisal  (1 write, 2 read)
+    read  brain/src/brain/mind_loop/loop.py:1156 in MindLoop.health
+    read  brain/src/brain/mind_loop/route_effects.py:627 in last_appraisal
+    write brain/src/brain/mind_loop/route_effects.py:580 in record_appraisal
+
+mind.becoming  (0 write, 1 read)
+    read  mind/src/mind/digest.py:242 in Digest.of
+
+mind.belief  (4 write, 1 read)
+    read  mind/src/mind/belief.py:114 in load
+    write mind/src/mind/belief.py:158 in tally
+    write mind/src/mind/belief.py:230 in review
+    write mind/src/mind/belief.py:296 in decay_once
+    write mind/src/mind/belief.py:318 in nightly
+
+mind.briefing  (1 write, 2 read)
+    read  mind/src/mind/becoming.py:1379 in _news_lines
+    read  mind/src/mind/mood.py:1189 in read_weather
+    write mind/src/mind/briefing.py:487 in nightly
+
+mind.curiosity  (2 write, 3 read)
+    read  mind/src/mind/curiosity.py:332 in _refractory_hit
+    read  mind/src/mind/curiosity.py:470 in _stamp_refractory
+    read  mind/src/mind/curiosity.py:499 in _render
+    write mind/src/mind/curiosity.py:479 in _stamp_refractory
+    write mind/src/mind/curiosity.py:502 in _render
+
+mind.daily_digest  (2 write, 1 read)
+    read  mind/src/mind/music.py:326 in set_digest_row
+    write mind/src/mind/becoming.py:1312 in nightly_daily_digest
+    write mind/src/mind/music.py:334 in set_digest_row
+
+mind.deliver_push  (1 write, 2 read)
+    read  brain/src/brain/mind_loop/residents.py:679 in idle_push_due
+    read  brain/src/brain/mind_loop/residents.py:705 in record_push
+    write brain/src/brain/mind_loop/residents.py:706 in record_push
+
+mind.drives  (1 write, 3 read)
+    read  brain/src/brain/mind_loop/residents.py:566 in need_lane
+    read  brain/src/brain/social/moment.py:1188 in Moment._restless_level
+    read  mind/src/mind/mood.py:1135 in read_inputs
+    write brain/src/brain/mind_loop/residents.py:613 in drives_tick
+
+mind.engagement  (0 write, 2 read)
+    read  mind/src/mind/predict.py:239 in digest
+    read  mind/src/mind/predict.py:605 in consumable
+
+mind.episodic  (1 write, 2 read)
+    read  mind/src/mind/becoming.py:743 in _corpus_story
+    read  mind/src/mind/episodic.py:216 in load
+    write mind/src/mind/episodic.py:226 in save
+
+mind.episodic_archive  (1 write, 1 read)
+    read  mind/src/mind/episodic.py:230 in load_archive
+    write mind/src/mind/episodic.py:237 in save_archive
+
+mind.eras  (1 write, 1 read)
+    read  mind/src/mind/eras.py:94 in load
+    write mind/src/mind/eras.py:222 in weekly
+
+mind.goals  (0 write, 1 read)
+    read  mind/src/mind/becoming.py:761 in _corpus_goals
+
+mind.inner_life  (3 write, 2 read)
+    read  brain/src/brain/mind_loop/inner_life.py:939 in InnerLife.run
+    read  brain/src/brain/mind_loop/inner_life.py:1046 in InnerLife.mull
+    write brain/src/brain/mind_loop/inner_life.py:942 in InnerLife.run
+    write brain/src/brain/mind_loop/inner_life.py:1049 in InnerLife.mull
+    write brain/src/brain/mind_loop/inner_life.py:1171 in _disarm
+
+mind.intentions  (1 write, 1 read)
+    read  mind/src/mind/intentions.py:159 in load
+    write mind/src/mind/intentions.py:165 in save
+
+mind.interests  (0 write, 1 read)
+    read  mind/src/mind/becoming.py:1509 in _strong_interest_words
+
+mind.lived  (0 write, 1 read)
+    read  mind/src/mind/intentions.py:457 in lived_plans
+
+mind.loop  (1 write, 3 read)
+    read  brain/src/brain/mind_loop/loop.py:656 in MindLoop.tick_appraise
+    read  brain/src/brain/mind_loop/loop.py:1157 in MindLoop.health
+    read  brain/src/brain/mind_loop/loop.py:1632 in _write_loop_state
+    write brain/src/brain/mind_loop/loop.py:1636 in _write_loop_state
+
+mind.mood  (5 write, 13 read)
+    read  brain/src/brain/mind_loop/brief.py:158 in read_inputs
+    read  brain/src/brain/mind_loop/route_effects.py:308 in apply_emotion
+    read  brain/src/brain/mind_loop/route_effects.py:631 in stance_readiness
+    read  brain/src/brain/mind_loop/route_effects.py:636 in mood_age_s
+    read  brain/src/brain/social/moment.py:2513 in MomentTask._mull_candidates
+    read  mind/src/mind/becoming.py:611 in _corpus_mood
+    read  mind/src/mind/becoming.py:1161 in nightly_mood
+    read  mind/src/mind/drives.py:496 in tick
+    read  mind/src/mind/episodic.py:691 in nightly
+    read  mind/src/mind/mood.py:791 in discharge_engagement
+    read  mind/src/mind/mood.py:1211 in tick
+    read  mind/src/mind/reflect.py:137 in nudges_since
+    read  mind/src/mind/replay.py:277 in push_residue
+    write brain/src/brain/mind_loop/route_effects.py:322 in apply_emotion
+    write mind/src/mind/becoming.py:1166 in nightly_mood
+    write mind/src/mind/mood.py:796 in discharge_engagement
+    write mind/src/mind/mood.py:1343 in tick
+    write mind/src/mind/replay.py:299 in push_residue
+
+mind.music  (4 write, 2 read)
+    read  mind/src/mind/music.py:177 in state_row
+    read  mind/src/mind/predict.py:278 in last_music_at
+    write mind/src/mind/music.py:208 in scrobble
+    write mind/src/mind/music.py:227 in scrobble
+    write mind/src/mind/music.py:255 in skipped
+    write mind/src/mind/music.py:360 in nightly
+
+mind.need_lane  (2 write, 5 read)
+    read  brain/src/brain/mind_loop/brief.py:162 in read_inputs
+    read  brain/src/brain/mind_loop/loop.py:1159 in MindLoop.health
+    read  brain/src/brain/mind_loop/residents.py:567 in need_lane
+    read  brain/src/brain/mind_loop/residents.py:577 in mark_lane_acted
+    read  brain/src/brain/mind_loop/route_effects.py:236 in context_for
+    write brain/src/brain/mind_loop/residents.py:569 in need_lane
+    write brain/src/brain/mind_loop/residents.py:581 in mark_lane_acted
+
+mind.opinions  (1 write, 1 read)
+    read  mind/src/mind/becoming.py:1450 in nightly_opinions
+    write mind/src/mind/becoming.py:1497 in nightly_opinions
+
+mind.pending_wake  (2 write, 1 read)
+    read  brain/src/brain/mind_loop/loop.py:804 in MindLoop.run_propose
+    write brain/src/brain/mind_loop/loop.py:759 in MindLoop.tick_appraise
+    write brain/src/brain/mind_loop/loop.py:811 in MindLoop.run_propose
+
+mind.people  (1 write, 1 read)
+    read  mind/src/mind/people.py:206 in load
+    write mind/src/mind/people.py:212 in save
+
+mind.people_archive  (1 write, 1 read)
+    read  mind/src/mind/people.py:216 in load_archive
+    write mind/src/mind/people.py:222 in save_archive
+
+mind.predict  (4 write, 4 read)
+    read  mind/src/mind/predict.py:462 in score_due
+    read  mind/src/mind/predict.py:569 in consumable
+    read  mind/src/mind/predict.py:675 in apply
+    read  mind/src/mind/predict.py:731 in nightly
+    write mind/src/mind/predict.py:502 in score_due
+    write mind/src/mind/predict.py:610 in consumable
+    write mind/src/mind/predict.py:679 in apply
+    write mind/src/mind/predict.py:733 in nightly
+
+mind.preoccupation  (4 write, 1 read)
+    read  mind/src/mind/preoccupation.py:168 in load
+    write mind/src/mind/preoccupation.py:217 in prune
+    write mind/src/mind/preoccupation.py:504 in _commit
+    write mind/src/mind/preoccupation.py:563 in cool
+    write mind/src/mind/preoccupation.py:609 in nightly
+
+mind.presence_wakes  (1 write, 3 read)
+    read  brain/src/brain/mind_loop/loop.py:1209 in MindLoop.health
+    read  brain/src/brain/mind_loop/loop.py:1210 in MindLoop.health
+    read  brain/src/brain/mind_loop/presence.py:848 in cursor
+    write brain/src/brain/mind_loop/presence.py:864 in save_cursor
+
+mind.proposal.ritual  (0 write, 1 read)
+    read  mind/src/mind/rituals.py:430 in spool_blocked
+
+mind.receptivity  (1 write, 1 read)
+    read  mind/src/mind/receptivity.py:338 in fold
+    write mind/src/mind/receptivity.py:405 in fold
+
+mind.reflection  (1 write, 1 read)
+    read  mind/src/mind/reflect.py:183 in nightly
+    write mind/src/mind/reflect.py:215 in nightly
+
+mind.reflective  (3 write, 1 read)
+    read  mind/src/mind/residents.py:965 in load_reflective
+    write mind/src/mind/residents.py:1009 in stamp
+    write mind/src/mind/residents.py:1034 in stamp_attempt
+    write mind/src/mind/residents.py:1068 in seed
+
+mind.replay  (3 write, 1 read)
+    read  mind/src/mind/replay.py:115 in load
+    write mind/src/mind/replay.py:197 in apply
+    write mind/src/mind/replay.py:230 in apply
+    write mind/src/mind/replay.py:337 in nightly
+
+mind.rest_beats  (1 write, 1 read)
+    read  mind/src/mind/residents.py:634 in rest_beats
+    write mind/src/mind/residents.py:645 in rest_beats
+
+mind.rhythm_baseline  (1 write, 3 read)
+    read  mind/src/mind/predict.py:227 in digest
+    read  mind/src/mind/rhythm.py:609 in tick
+    read  mind/src/mind/rhythm.py:761 in nightly
+    write mind/src/mind/rhythm.py:777 in nightly
+
+mind.rhythm_now  (1 write, 3 read)
+    read  brain/src/brain/mind_loop/brief.py:161 in read_inputs
+    read  brain/src/brain/social/moment.py:2573 in MomentTask._rhythm_candidates
+    read  mind/src/mind/rhythm.py:610 in tick
+    write mind/src/mind/rhythm.py:636 in tick
+
+mind.rituals  (1 write, 1 read)
+    read  mind/src/mind/rituals.py:236 in load
+    write mind/src/mind/rituals.py:247 in save
+
+mind.robot_intent  (0 write, 2 read)
+    read  mind/src/mind/soma.py:424 in read_inputs
+    read  mind/src/mind/soma.py:487 in tick
+
+mind.room_now  (0 write, 5 read)
+    read  brain/src/brain/mind_loop/brief.py:157 in read_inputs
+    read  mind/src/mind/mood.py:1094 in read_inputs
+    read  mind/src/mind/predict.py:257 in _observed
+    read  mind/src/mind/rhythm.py:608 in tick
+    read  mind/src/mind/vitals.py:385 in room_row
+
+mind.route  (6 write, 2 read)
+    read  brain/src/brain/mind_loop/brief.py:163 in read_inputs
+    read  mind/src/mind/route.py:524 in load
+    write brain/src/brain/mind_loop/residents.py:490 in extract_intents
+    write brain/src/brain/mind_loop/route_effects.py:436 in capture_told_silent
+    write brain/src/brain/mind_loop/route_effects.py:516 in apply
+    write mind/src/mind/route.py:545 in tick
+    write mind/src/mind/route.py:554 in tick
+    write mind/src/mind/route.py:594 in discharge
+
+mind.route_intents_durable  (1 write, 1 read)
+    read  brain/src/brain/mind_loop/residents.py:415 in extract_intents
+    write brain/src/brain/mind_loop/residents.py:492 in extract_intents
+
+mind.soma  (1 write, 1 read)
+    read  mind/src/mind/soma.py:475 in tick
+    write mind/src/mind/soma.py:588 in tick
+
+mind.taste  (1 write, 4 read)
+    read  brain/src/brain/mind_loop/brief.py:160 in read_inputs
+    read  brain/src/brain/mind_loop/loop.py:1625 in _kinds_of
+    read  brain/src/brain/mind_loop/route_effects.py:207 in taste_signal
+    read  mind/src/mind/taste.py:511 in load
+    write mind/src/mind/taste.py:515 in save
+
+mind.taste_verdicts  (1 write, 1 read)
+    read  mind/src/mind/taste.py:539 in read_cursor
+    write mind/src/mind/taste.py:544 in write_cursor
+
+mind.utterances  (2 write, 5 read)
+    read  brain/src/brain/mind_loop/residents.py:169 in mine_utterances
+    read  brain/src/brain/mind_loop/residents.py:225 in heard_window
+    read  brain/src/brain/mind_loop/residents.py:235 in last_utterance_ts
+    read  brain/src/brain/mind_loop/residents.py:408 in extract_intents
+    read  mind/src/mind/predict.py:284 in utterance_ts
+    write brain/src/brain/mind_loop/residents.py:219 in mine_utterances
+    write brain/src/brain/mind_loop/residents.py:494 in extract_intents
+
+mind.writeback  (2 write, 3 read)
+    read  brain/src/brain/mind_loop/reflective.py:886 in ReflectiveJobs.health
+    read  mind/src/mind/residents.py:726 in record_reflective_fire
+    read  mind/src/mind/residents.py:849 in writeback_drain
+    write mind/src/mind/residents.py:739 in record_reflective_fire
+    write mind/src/mind/residents.py:910 in writeback_drain
+
+mute  (1 write, 1 read)
+    read  brain/src/brain/body/mute.py:186 in MuteSwitch.read
+    write brain/src/brain/body/mute.py:217 in MuteSwitch.set
+
+perception.persons  (0 write, 1 read)
+    read  perception/src/perception/persons_store.py:461 in LedgerStore.load
+
+rest  (1 write, 3 read)
+    read  brain/src/brain/mind_loop/route_effects.py:232 in context_for
+    read  brain/src/brain/turn/gates.py:1036 in RestScalar.load
+    read  mind/src/mind/residents.py:627 in rest_beats
+    write brain/src/brain/turn/gates.py:1021 in RestScalar.save
+
+room_now  (0 write, 5 read)
+    read  brain/src/brain/mind_loop/residents.py:126 in present_now
+    read  mind/src/mind/mood.py:1158 in _room_row
+    read  mind/src/mind/predict.py:150 in gate
+    read  mind/src/mind/predict.py:260 in _observed
+    read  mind/src/mind/vitals.py:379 in room_row
+
+social.moment  (1 write, 1 read)
+    read  brain/src/brain/social/moment.py:1453 in Moment._load
+    write brain/src/brain/social/moment.py:1404 in Moment.tick
+
+social.scene  (1 write, 4 read)
+    read  brain/src/brain/social/decide.py:456 in WorthDecider._conversation
+    read  brain/src/brain/social/moment.py:2655 in MomentTask._scene
+    read  brain/src/brain/social/scene.py:416 in in_conversation
+    read  brain/src/brain/social/scene.py:548 in SceneTask._load
+    write brain/src/brain/social/scene.py:854 in SceneTask.tick
+
+stt_substitutions  (1 write, 2 read)
+    read  brain/src/brain/console/__init__.py:150 in mount_console
+    read  brain/src/brain/console/api.py:1629 in build_router
+    write brain/src/brain/console/api.py:1666 in build_router
+
+volume  (1 write, 0 read)
+    write brain/src/brain/console/api.py:2600 in _robot_action
