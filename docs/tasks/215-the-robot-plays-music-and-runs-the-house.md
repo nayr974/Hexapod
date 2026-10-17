@@ -45,7 +45,9 @@ verbatim: "the robot isn't able to control home assistant or is able to play mus
   and `roon.MUSIC_ZONE_KEY` is read beside it; the pairing token is not a key
   there and has no home yet.
 
-LANDED 9849c302 at 2026-10-17T08:18Z (gx10-2; results 215; gates215b LIGHT green);
+LANDED 9849c302, 165d5c10 and 87ac6aae, the last at 2026-10-17T08:42:45Z (gx10-2;
+results 215; gates215c LIGHT green on tree 04d721b0, 9,168; the first wording here
+said gates215b and 08:18Z, corrected 2026-10-17 14:08Z);
 NOT PUBLISHED until gx10-1's step 6 (pull, uv sync, gated restart, the pairing
 script, Ryan's Enable click).
 
