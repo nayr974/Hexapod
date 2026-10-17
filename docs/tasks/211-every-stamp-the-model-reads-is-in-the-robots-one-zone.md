@@ -153,7 +153,12 @@ quoted here; those are its facts.)
    `:2208`) and `prelude_for_store` takes the stored `state.day_boundary` day
    when the row exists; the read is RELABELLED (five surfaces, an AGREE
    expected pre-fix, kept as a check that the boundary job wrote the right
-   day). THE EVIDENCE FOR 2b IS DETERMINISTIC: `service_day` driven at every
+   day). READ 2026-10-17 05:06Z (gx10-1, fired 2026-10-17T05:00:00.120602+00:00, pre-fix
+   tree ea666053): AGREE on 2026-10-16 across the published prelude, the live
+   Now line and the stored boundary row, and `service_day` RECOMPUTED LIVE read
+   2026-10-17 while the robot lived 22:00 PDT on the 16th: the band in one live
+   instant, corroborating the drive below (results 211 section 7c). THE
+   EVIDENCE FOR 2b IS DETERMINISTIC: `service_day` driven at every
    hour of 2026-10-17 returns a date one day ahead of the robot's in 7 of 24
    hours (04:00Z to 10:00Z), and `service_day(utc)` equals
    `service_day(utc.astimezone(Vancouver))` in 24 of 24, so `_local_now`
