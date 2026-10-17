@@ -64,6 +64,24 @@ is the lever as a gradient.
 The fixtures drive the clock in the robot's zone through the production path
 (the circadian read on LOCAL hour), never by assigning a multiplier.
 
+## Arms 1 and 2 re-shaped on the measured curve (2026-10-17 05:17Z, gx10-1's stop before building; ruled)
+
+gx10-1 computed the real crossing with the real `circadian_mult` and constants
+(floor `RUNG_COST[RUNG_MULL] / VALUE_PER_RESTLESS`, `ramp(75, 210)`): a 23:00
+anchor crosses at 07:40 local under the curve and at 01:48 flat (not 01:36; the
+brief's figure implied a floor of 0.60), and an 18:00 anchor crosses at 20:48
+either way because the curve is 1x until 21:00. So the brief's 'never reaches the
+floor by 08:00' is STRUCK as the planning session's arithmetic error, and: arm 1
+asserts the DELAY (the crossing moving from the flat instant to the curved one
+under the same anchor), both endpoints DERIVED from the constants, no literal
+times; arm 2's anchor is derived so the floor falls inside the slowed band; the
+ramp divides inside the time integral (`effective_minutes = integral dt /
+mult(t)`), never `elapsed / mult(now)`, which makes the cliff the design forbids;
+the one owner is `mind/common.py` with `brain/turn/gates.py` importing it;
+`drives.py:213-215`'s 'sits with Ryan unruled' is corrected in the same push.
+Whether the needs should hold until morning is a CURVE change touching sleep
+depth: RYAN-DECISIONS 90, nothing here waits on it.
+
 ## The first night's read (86's, owed to the record, not to Ryan's yes)
 
 ARMED FOR THE PLATEAU (2026-10-17 01:55Z): the curve's 4x band is 01:00 to 05:00 PDT, which
