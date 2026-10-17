@@ -76,7 +76,18 @@ asserts the DELAY (the crossing moving from the flat instant to the curved one
 under the same anchor), both endpoints DERIVED from the constants, no literal
 times; arm 2's anchor is derived so the floor falls inside the slowed band; the
 ramp divides inside the time integral (`effective_minutes = integral dt /
-mult(t)`), never `elapsed / mult(now)`, which makes the cliff the design forbids;
+mult(t)`), never `elapsed / mult(now)` (CORRECTED 2026-10-17 05:58Z, gx10-1's measurement
+after its own arm went red: the curve rises linearly 1.0 to 2.0 from 21:00 to
+23:00 so there is no cliff at 23:00; the pointwise form is NON-MONOTONE, a need
+anchored at 17:00 and ignored reading 1.0 at 21:00, 0.33 at 01:00 and 1.0 again
+at 06:00, because a growing divisor re-rates time already lived; the integral
+never falls). The brief's 01:36 was the RETIRED `QUIET_FLOOR` 0.60's arithmetic;
+the live floor gives 01:47:48. The quiet-hours zeroing of the connection need is
+replaced by the gradient on the knob's ON path and kept verbatim OFF ('off, the
+needs grow as today'; gx10-1's ruling as owner, accepted). The night's figure is
+read from `mood_history` rows (append-only, already carrying the levels since 192,
+the multiplier taken through the drives row, None when unmeasured), not from a
+need's row, which does not exist as an append-only artefact;
 the one owner is `mind/common.py` with `brain/turn/gates.py` importing it;
 `drives.py:213-215`'s 'sits with Ryan unruled' is corrected in the same push.
 Whether the needs should hold until morning is a CURVE change touching sleep
