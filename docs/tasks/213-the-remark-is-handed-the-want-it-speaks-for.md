@@ -105,6 +105,11 @@ robot's words are not quoted here; that is their kind and length.)
   subject never reaches; after it a remark following a substantive conversation
   should stop looking statistically like one following silence. The scripts
   are at `~/bench-archive/213/` on gx10-1 with sha256s recorded.
+  THE ACCEPTANCE (2026-10-17 01:40Z, gx10-2's census) is `subject_chars` against the zero
+  before-side: subject, origin and source are present on 0 rows of
+  `social.initiate` (1,275), `social.act` (1,274), `social.submit` (144) and
+  `social.decision` (425), json_type-proved, so a landing that does nothing
+  cannot satisfy it; the distinct-prompt-text figure is the BEFORE-reading only.
 - 2b. **The inner life's origin is declared.** `inner_life.py:820` writes items
   with origin `inner_life` (the largest live bucket, 6 of 15) and that string is
   in no declared set, so its items take the default shelf (86400 s) and the
