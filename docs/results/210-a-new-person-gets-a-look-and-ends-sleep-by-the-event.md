@@ -1509,6 +1509,37 @@ the main suite, the main suite is green, and the only files naming `POSE_WHO`,
 files. The prediction was right, and it was derived rather than guessed — but
 it is not a substitute for the replay run, which stands as owed.
 
+### 25.3 THE REPLAY ARM IS GREEN, and the subject was verified before the count
+
+gx10-1, 2026-10-17T19:02:10Z, against a worktree rebased onto origin/main
+`22142571` (tree `4ec5894f`, carrying `d09a289d` and `866862fd`):
+
+```
+subject: /dev/shm/hx218m/perception/src/perception/row_keys.py
+POSE_WHO present: True   POSE_POLICY: True   POSE_WHO_AT: True
+tests/replay/test_perception_gate.py  ->  2 passed, 1 skipped, 9254 deselected in 29.38s
+```
+
+**The `__file__` assertion and the three `hasattr` checks are the reason this
+reading means anything**, and they are there because of the subject-split
+gx10-1 hit on its own tree an hour earlier: with the live venv and no
+`PYTHONPATH`, a worktree run collects the worktree's TESTS and runs them
+against the LIVE TREE's code, and 14 failures inside its own new files read
+exactly like a broken change. "The replay tests pass" is worthless if the
+module under them is the other tree's; here the import resolved inside the
+worktree and the three constants were present, so the 2 passed is about this
+change. The 1 skipped is the overlay guard, as always.
+
+gx10-1 also re-ran the cv2 overlay set on that same tree — **34 passed** in
+27.78 s — not because it was owed (25.1: a FULL receipt covers it here) but
+because that is the set where `perception/row_keys.py` is actually exercised,
+so there is now a reading of it on a tree carrying 210 AND 218 rather than
+either alone. The same 34, measured twice on two trees.
+
+**210's last owed item is closed.** Everything brief 210 asks of the two boxes
+for steps 3 and 5 is in this file: the arms, the reverse-applies, the FULL
+receipt, the named replay arm, and the 3.1 row.
+
 ## 26. The architecture of record
 
 **Audit row 3.1 moved** (the gaze policy, rest scaling, the sleep pose): it now
@@ -1519,7 +1550,7 @@ Section 14's `Dated` line says 3.1 was moved by 210 steps 3 and 5.
 
 ## 27. Owed after this
 
-1. **The replay arm from gx10-1** against origin's tree, by name (25.1).
+1. ~~The replay arm from gx10-1~~ **CLOSED 19:02:10Z, green, section 25.3.**
 2. **Step 4**, gx10-1's: his next three arrivals read for arrival-to-first-look
    latency — which step 3 has just made readable — as two populations, asleep
    and awake, under Ryan's 01:11Z ruling. The query joins `person.enter` to the
