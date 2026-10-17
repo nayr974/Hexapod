@@ -3668,6 +3668,22 @@ other worker's box; a brief names the box it is for.
   runs in it, the tree id (`git rev-parse HEAD^{tree}`) is printed beside the
   verdict, and a red that did not change after a fix is compared against the
   fix's own impossible output before it is called the fix failing.
+- THE BRAIN IS RESTARTED FIRST, AND PERCEPTION ONLY ONCE THE STORE SOCKET ANSWERS
+  (2026-10-17, gx10-1's 218 publish): `systemctl --user restart brain.service
+  perception.service` in one command races the brain's `RuntimeDirectory=hexapod`
+  teardown, which deletes the store socket perception writes through; perception
+  started inside the window, found no socket, and for 12.5 minutes (1,619 tick lines,
+  0 ledger rows, 0 state writes) wrote `frame.jpg` and `faces.json`, which are paths,
+  and nothing through the socket, while the brain's presence path read the silence as
+  an absence and greeted Ryan as returning 'after about 13 minutes' with the same
+  words it had used 42 minutes earlier (turns 9667/9668); restarting perception alone
+  fixed it in 8 s. The third casualty of that teardown (`perception.service:64-66`
+  records the SEV pause file; `gaze.json` on 2026-10-09 was the second) and the first
+  that was the socket. The order is brain, then the socket answering (not `active`),
+  then perception, as one tracked command (219 step 4c), never two unit names on one
+  line; and a perception gap is read as 'cannot see', never as 'he left' (219 step
+  4b). Why the client did not recover on its own is 219 step 4a's question, since
+  `tick.py:329-380` reconnects on every call.
 - A CHECK'S SOUNDNESS CAN DEPEND ON WHERE IT RUNS, AND ITS VERDICT NEVER SAYS SO
   (2026-10-17, gx10-2's count of one family, five in a day, the planning session's words):
   `push_gate.sh` deriving `$REPO` from its own path so a docs push from a worktree

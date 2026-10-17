@@ -233,3 +233,16 @@ rule that a faculty is never dropped without its row saying so.
 - (superseded wording:) Every one of the nine rows has a decision or an explicit undecided with its
   discriminator.
 - The results file says which audit row moved.
+
+LANDED 2026-10-17 19:56Z (gx10-1): code 78bb1beb, ada9da1a, 9f588628; results 1110a5c2 and 9621603a;
+receipt gates218d LIGHT green (9,227 passed plus 16 skipped, tree 4ec5894f); live tree
+56ac9fb3 to 7a36eacf, brain and perception restarted 19:26:41Z with 210's four files as
+passengers. All five pre-written expectations met (`tools.count` 14, `families` 8,
+`prefix_tools` 14, `core_families` 6, 0 rows at both new swallow sites beside
+`mind.jobs.registered` 21, `mind.rhythm_now.observed.present` True). Results 218's
+section 8 moved no audit row and left section 4's to the planning session; rows 2.4
+and 9 annotated in this commit. Two of the brief's premises were wrong and are
+corrected above (one blind reader, not three; four of nine writerless rows had live
+writers). The restart command raced the brain's RuntimeDirectory teardown and left
+perception without its store socket for 12.5 minutes, the cause of the spurious
+19:39Z greeting, now 219 step 4. Six owed items in results 218's owed list.
