@@ -1,0 +1,74 @@
+# Task 212: the needs grow slower while the house sleeps (gx10-1)
+
+Box: gx10-1 (`mind/src/mind/drives.py`, the one owner of the night curve, tests;
+publish in a gated restart; receipt LIGHT under 193 unless the classifier says
+otherwise). Results: `docs/results/212-the-needs-grow-slower-while-the-house-sleeps.md`.
+Author: the planning session, 2026-10-17. **Serves `docs/architecture/personality.md`
+sections 5.2 and 5.4** (a need is a quantity shaped by the robot's energy, and
+night is energy, not a gate; the one night curve the rest scalar already has is
+the energy). Ruled by Ryan, RYAN-DECISIONS 86, 2026-10-17 00:52Z, verbatim: "86. I think we should slow them at night." This is
+the optional lever gx10-1 proposed in 86 and the planning session recommended
+against for now; Ryan took it. The recommendation is withdrawn; the design below
+is the lever as a gradient.
+
+## The design
+
+- The stimulation need (and connection, which has the same shape; growth is
+  days-scaled and is left alone, the worker says why in one line) GROWS SLOWER at
+  night, by the SAME curve the rest scalar's circadian energy uses
+  (`brain/src/brain/turn/gates.py:204` `REST_CIRCADIAN_CURVE`: 1x by day, 2x at
+  23:00, 4x flat 01:00 to 05:00, back to 1x by 08:00, on the robot's LOCAL hour).
+  The need's ramp is divided by the curve's multiplier at each instant, so a need
+  anchored at 23:00 with nobody around never reaches the inner life's floor by
+  08:00 while one disengaged since dinner does (gx10-1's own framing in 86). A
+  gradient, not a switch; no new clock window, no second curve (83: "No hard
+  counters or timers, only triggers and pressure").
+- ONE OWNER. The curve lives in one module both the rest scalar and the drives
+  import; today it sits in `brain/turn/gates.py`, which `mind/` must not import.
+  The worker moves the constant to the module that both can import (its choice,
+  recorded with the reason), with the rest scalar's reader unchanged in
+  behaviour (its tests green untouched) and the two definition SITES found by
+  AST and asserted to be one (the 183 rule).
+- THE KNOB. The rest scalar's curve is behind `BRAIN_REST_CIRCADIAN` (an
+  ALLOWLIST knob, default OFF, `gates.py:442-443`). The needs follow the same knob
+  state, read from the live child's environ at the restart and printed in the
+  step line: off, the curve is 1x and the needs grow as today; on, both slow
+  together. If the knob is OFF on gx10-1 at the publish, 86's night read
+  measures nothing of this lever and the results say so; turning it on is
+  operational and is taken at the step line (nothing is held for Ryan's word),
+  with the rest scalar's own change in behaviour named beside it as the
+  passenger it is.
+- THE NEED'S ROW carries the multiplier it grew under, so a night's figure can
+  be read from rows and not re-derived (the counter-that-cannot-be-read rule,
+  results 208 14.1).
+
+## Tests, red first
+
+1. The night arm: an anchor at 23:00 local with no exchange, the clock driven to
+   08:00, the need below the inner life's floor throughout; the same anchor under
+   a flattened curve (the mutant) crosses the floor at about 01:36 (201's own
+   arithmetic), so the arm is red before the change and the mutant is caught.
+2. The dinner arm: an anchor at 18:00 local reaches the floor before 08:00, so
+   the lever slows and does not switch off.
+3. The day arm: between 08:00 and 21:00 the growth is byte-identical to today's
+   on the existing fixtures (a mutant that slows the day goes red).
+4. The knob arm: with the knob off the curve is 1x and arms 1 to 3 reduce to
+   today's behaviour; with it on they hold; the fixture sets the knob the way the
+   robot runs (the pipeline-default rule).
+5. The one-owner pin by AST; the row's multiplier field asserted written.
+The fixtures drive the clock in the robot's zone through the production path
+(the circadian read on LOCAL hour), never by assigning a multiplier.
+
+## The first night's read (86's, owed to the record, not to Ryan's yes)
+
+After the first full night live: the need's level per hour from its rows with
+the multiplier beside it, the head's moves per hour by rest depth (86's read),
+and the inner life's decisions by hour, against the previous night's rows. The
+figure goes to RYAN-DECISIONS 86 as a dated paragraph in plain words.
+
+## Done means
+
+The curve with one owner; the needs dividing by it; the row field; the five arms
+with their red-first evidence; a LIGHT receipt; the publish step line printing the
+knob's live state; the first night's read armed as a scheduled read, not an
+intention. Not done: a second night window typed into drives.py.

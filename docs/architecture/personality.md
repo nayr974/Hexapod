@@ -339,7 +339,10 @@ connection (presence-weighted time since a real exchange; busy is not
 neglecting), stimulation (the boredom clock, discharged by an exchange or a
 real solo accomplishment), growth (days since progress on a goal or a
 curiosity). The most starved need colours which candidates win; growth points
-but never pushes speech.
+but never pushes speech. The needs grow on the robot's energy: while the house
+sleeps they ramp slower, by the same night curve that deepens its rest, a
+gradient and never a clock window, so a robot alone all night is drowsy rather
+than starved (212, ruled by Ryan 2026-10-17, RYAN-DECISIONS 86).
 
 **5.3 Tastes and opinions.** The robot's likes are its own, not mirrored from
 Ryan: charges per target with confidence gates, fed by its own voiced
