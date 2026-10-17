@@ -1292,3 +1292,102 @@ acceptance evidence is a drive and not a timed read (gx10-2's note, adopted).
    (8 at 8 Hz = 1.0 s), not `KNOWN_MIN_AGE_S` (2.0), not the 3.0 s hold task 35
    B.1 removed. Carried from results 210, where it is recorded; named here only
    so it is not lost between two files.
+
+---
+
+## 8. Step 2c: the nightly's two bare conversions, and two silent attaches
+
+Built 2026-10-17 on gx10-2, after 212 landed (gx10-1 confirmed 212 does not
+touch `scheduler/nightly.py`, so the two sites were still exactly the two
+this file's pin named).
+
+### 8.1 The two conversions
+
+`scheduler/nightly.py:384` (`run_window`) and `:490` (`health`) both read
+`_dt.datetime.now().astimezone()` in their `scheduler is None` fallback,
+which asks the BOX what time it is. `timedatectl` reads `Etc/UTC` on gx10-1
+and `America/Vancouver` on gx10-2, so the nightly's own idea of the day ran
+seven hours ahead of the robot's between 04:00Z and 11:00Z **on the box that
+runs it**, and was right only by coincidence on the box that tested it.
+
+Both now take `_dt.datetime.now(_robot_zone())`. `_robot_zone` defers to
+`store.boundary.robot_zone`, which resolves `context/blocks.py`'s
+`DEFAULT_TZ` — **the same name `scheduler/jobs.py:35` reads when a jobs file
+declares no timezone**, so the present-scheduler and absent-scheduler
+branches now agree about the zone instead of differing by wherever the box
+happens to be. The import is deferred for `boundary`'s own reason: `context`
+and `store` close a cycle at module level.
+
+`/health.nightly` is the one that mattered more, and it is the one the brief
+did not emphasise: it is READ BY EYE, so a day computed from the box put the
+wrong date in front of whoever was diagnosing the night.
+
+### 8.2 `NIGHTLY_EXCEPTIONS` is empty, and one arm went vacuous when it emptied
+
+The set held both sites and is now `set()`. The equality at `:389` reds on
+any new bare conversion anywhere under `brain/src` — driven, with one
+planted back:
+
+```
+E  AssertionError: 1 conversion(s) under brain/src ask the BOX what zone it
+   is in: [('scheduler/nightly.py', 409)]. Whose clock is this meant to be? ...
+```
+
+**The second arm went VACUOUS the moment both sides emptied.**
+`test_the_nightlys_two_are_still_exactly_two_and_still_there` asserted the
+tree's nightly conversions EQUAL to the exception list; with both empty it
+became `set() == set()`, true for ever and measuring nothing. Its own
+docstring said to delete it in that case — and deleting it would have left
+the empty allowlist unguarded, because the live arm SUBTRACTS that set, so
+anyone could silence a real offender by adding a line to it.
+
+So the assertion is turned around rather than removed:
+`test_NOTHING_IS_EXCEPTED_ANY_MORE_AND_AN_EXCEPTION_WOULD_BE_DELIBERATE`
+reds if the set ever gains an entry again, which makes adding one a
+deliberate act in a diff a reviewer sees. Driven red with an entry put back.
+
+The empty set is kept rather than deleted for the reason the name carries:
+it tells the next reader there were two and why they went, where a deletion
+leaves an offender count against an unnamed baseline.
+
+### 8.3 Two silent attaches, not one
+
+`app.py`'s `_lifespan` wrapped `self.mind.attach(self.scheduler)` in
+`contextlib.suppress(Exception)`. **A mind whose ten jobs failed to register
+started a brain that looked perfectly healthy**: no line, no row, and the
+faculties simply never ran — the fail-open-below-ERROR family at the
+registration of everything the mind does, and an absence indistinguishable
+from a quiet night.
+
+Brief 211 step 2c names that one. **Its twin is two lines below**:
+`self.nightly.attach(self.scheduler)`, same shape, same failure mode. Both
+are fixed here; repairing one while its twin sat silent is how the next
+reader concludes the pattern was considered and kept.
+
+Each now logs at ERROR naming what is not registered AND writes a swallow
+row (`mind.attach`, `nightly.attach`, both declared in
+`row_keys.SWALLOWED_SITES`). A log line alone is the repair this repo has
+twice found insufficient, because a log-level count cannot see a
+degradation whose only symptom is an absence.
+
+The arm walks the AST for what ENCLOSES those two calls, never a grep:
+`contextlib.suppress` appears legitimately throughout `app.py`, so the
+question is about these two statements and only the tree can answer it.
+Driven red with one put back under `suppress`:
+
+```
+E  AssertionError: {'mind': 'try', 'nightly': 'with'}: an attach is back
+   inside a `with contextlib.suppress`. ...
+```
+
+### 8.4 Gates
+
+```
+tests/rules/test_boundary_one_zone.py          14 passed  (13 + the attach arm)
+tests/rules/test_row_keys.py + the above      333 passed
+test_nightly, test_scheduler, _week, _month   104 passed
+uv run ruff check .                           All checks passed
+```
+
+No audit row moved for 2c: section 7.2's text is unchanged by it, and the
+zone correction is the one section 8 of this file already records.

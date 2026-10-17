@@ -464,6 +464,8 @@ __all__ = [
     "SWALLOWED_EXCEPTION_EVENT",
     "SWALLOWED_SITE",
     "SWALLOWED_SITE_PREFIX_WARM",
+    "SWALLOWED_SITE_MIND_ATTACH",
+    "SWALLOWED_SITE_NIGHTLY_ATTACH",
     "SWALLOWED_SITE_WARM_OUTER",
     "SWALLOWED_SITE_HISTORY_RESEAL",
     "SWALLOWED_SITE_HISTORY_ROW",
@@ -2555,7 +2557,15 @@ SWALLOWED_SITE_GATE_REST = "turn.gate.rest"
 SWALLOWED_SITE_GATE_FLOOR = "turn.gate.floor"
 
 #: Every slug declared, so a reader can assert it knows all of them.
+#: 211 step 2c: the two attaches in `_lifespan`. A mind or a nightly whose
+#: jobs fail to register starts a brain that looks healthy and simply never
+#: does that work -- an absence indistinguishable from a quiet night, which
+#: is why the row exists and why a log line alone was not enough.
+SWALLOWED_SITE_MIND_ATTACH = "mind.attach"
+SWALLOWED_SITE_NIGHTLY_ATTACH = "nightly.attach"
+
 SWALLOWED_SITES: frozenset[str] = frozenset({
+    SWALLOWED_SITE_MIND_ATTACH, SWALLOWED_SITE_NIGHTLY_ATTACH,
     SWALLOWED_SITE_PREFIX_WARM, SWALLOWED_SITE_WARM_OUTER,
     SWALLOWED_SITE_HISTORY_RESEAL, SWALLOWED_SITE_HISTORY_ROW,
     SWALLOWED_SITE_ADMISSION_ONSET, SWALLOWED_SITE_ADMISSION_ENGINE,

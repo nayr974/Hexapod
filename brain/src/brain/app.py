@@ -123,6 +123,8 @@ from .row_keys import (
     SWALLOWED_SITE,
     SWALLOWED_SITE_HISTORY_RESEAL,
     SWALLOWED_SITE_HISTORY_ROW,
+    SWALLOWED_SITE_MIND_ATTACH,
+    SWALLOWED_SITE_NIGHTLY_ATTACH,
     SWALLOWED_SITE_PREFIX_WARM,
     SWALLOWED_SITE_WARM_OUTER,
     SWALLOWED_SOURCE,
@@ -3154,16 +3156,35 @@ class Brain:
         # Task 14 Part C: the mind's ten jobs, registered the same way and for
         # the same reason (`brain.mind_loop.loop.MindLoop.attach`).
         if self.mind is not None:
-            with contextlib.suppress(Exception):
+            #: **LOUD, NOT SUPPRESSED** (211 step 2c). `contextlib.suppress`
+            #: here meant a mind whose ten jobs failed to register started a
+            #: brain that looked perfectly healthy: no line, no row, and the
+            #: faculties simply never ran. That is the fail-open-below-ERROR
+            #: family at the registration of everything the mind does, and the
+            #: absence it produces is indistinguishable from a quiet night.
+            try:
                 self.mind.attach(self.scheduler)
+            except Exception as exc:  # noqa: BLE001 - a broken mind is not a dead brain
+                log.error("mind: attach failed (%s: %s); the mind's jobs are "
+                          "NOT registered", type(exc).__name__, exc)
+                self._record_swallow(SWALLOWED_SITE_MIND_ATTACH, exc)
         # Task 18 Part A: the nightly window's job, and its mid-window resume.
         # After the mind's attach because the faculties read the mind's state
         # rows, and before `start()` because `add_job` arms a job the loop has
         # not yet computed a first fire for.
         self.nightly = self._build_nightly()
         if self.nightly is not None:
-            with contextlib.suppress(Exception):
+            #: ITS TWIN, TWO LINES BELOW, AND FIXED IN THE SAME BREATH. Brief
+            #: 211 step 2c names the mind's attach above; this one is the same
+            #: shape with the same failure mode, and repairing one while its
+            #: twin sat silent is how the next reader concludes the pattern
+            #: was considered and kept.
+            try:
                 self.nightly.attach(self.scheduler)
+            except Exception as exc:  # noqa: BLE001 - a broken nightly is not a dead brain
+                log.error("nightly: attach failed (%s: %s); the window job is "
+                          "NOT registered", type(exc).__name__, exc)
+                self._record_swallow(SWALLOWED_SITE_NIGHTLY_ATTACH, exc)
         await self.scheduler.start()
         yield
         # Task 36 Part A.2: the teardown runs under ONE deadline, and it

@@ -344,10 +344,20 @@ def test_the_scheduler_hands_the_boundary_job_the_jobs_own_zone():
 #: ASSERTED EQUAL, NOT AS A CEILING: when 2c lands, this list goes empty and
 #: the assertion goes RED BY DESIGN, which is the point. A `<=` here would let
 #: 2c land silently and leave a stale allowlist behind it.
-NIGHTLY_EXCEPTIONS = {
-    ("scheduler/nightly.py", 384),   # run_window's `at or ... .astimezone()`
-    ("scheduler/nightly.py", 490),   # health()'s same fallback
-}
+#: **EMPTY SINCE 211 STEP 2C, AND THE EMPTYING IS THE POINT.**
+#:
+#: It held `scheduler/nightly.py:384` (`run_window`) and `:490` (`health`),
+#: the two bare `.astimezone()` fallbacks 211 step 2b could not reach. Both
+#: now take the robot's zone through `boundary.robot_zone`, so the set is
+#: empty and the EQUALITY below is what proves it: a `>=` would have let the
+#: fix land with the exceptions still listed and nobody the wiser.
+#:
+#: **A SET THAT GOES EMPTY IS NOT A SET TO DELETE.** Keeping the name with
+#: nothing in it is what makes the next bare conversion fail with a sentence
+#: that says there used to be two and why they went, instead of an offender
+#: count against an unnamed baseline. And it is the line a future exception
+#: would have to be added to deliberately, in a diff a reviewer can see.
+NIGHTLY_EXCEPTIONS: set[tuple[str, int]] = set()
 
 
 def _bare_astimezone_sites() -> set[tuple[str, int]]:
@@ -398,22 +408,33 @@ def test_no_conversion_under_brain_src_asks_the_box_what_zone_it_is_in():
         "(task 211 step 2b).")
 
 
-def test_the_nightlys_two_are_still_exactly_two_and_still_there():
-    """The exception list asserted EQUAL to what is in the tree.
+def test_NOTHING_IS_EXCEPTED_ANY_MORE_AND_AN_EXCEPTION_WOULD_BE_DELIBERATE():
+    """**THIS ARM REPLACES ONE THAT WENT VACUOUS WHEN 2C LANDED.**
 
-    Two directions, both wanted. If a line moves, this reds and the list is
-    re-dated instead of silently guarding nothing (a citation names something
-    only while its anchor holds). If 2c lands and fixes them, this reds too --
-    by design, so the list is removed in the same commit rather than left
-    behind as an allowlist for a defect that no longer exists.
+    It was `test_the_nightlys_two_are_still_exactly_two_and_still_there`,
+    asserting the tree's nightly conversions EQUAL to `NIGHTLY_EXCEPTIONS`.
+    That was discriminating while the list had two entries and became
+    `set() == set()` the moment 2c emptied both sides -- true for ever and
+    measuring nothing. Its own docstring said to delete it in that case.
+
+    Deleting it would have left the empty allowlist unguarded, and the arm
+    above SUBTRACTS that allowlist from the offenders: anyone could silence a
+    real bare conversion by adding a line to it. So the assertion is turned
+    around rather than removed. It reds if `NIGHTLY_EXCEPTIONS` ever gains an
+    entry again, which makes adding one a deliberate act in a diff a reviewer
+    sees, with this sentence attached to explain what it costs.
+
+    The empty set is kept for the same reason: a named list with nothing in
+    it tells the next reader there were two and why they went, where a
+    deleted one leaves an offender count against an unnamed baseline.
     """
-    present = {(p, n) for p, n in _bare_astimezone_sites()
-               if p == "scheduler/nightly.py"}
-    assert present == NIGHTLY_EXCEPTIONS, (
-        "the nightly's two bare conversions are not where this pin says they "
-        f"are: found {sorted(present)}, expected {sorted(NIGHTLY_EXCEPTIONS)}. "
-        "If task 211 step 2c has landed, delete NIGHTLY_EXCEPTIONS and this "
-        "test; if the lines merely moved, re-date the list.")
+    assert NIGHTLY_EXCEPTIONS == set(), (
+        f"{sorted(NIGHTLY_EXCEPTIONS)} is excepted from the bare-conversion "
+        "pin. The arm above subtracts this set, so an entry here silences a "
+        "real offender. 211 step 2c emptied it by fixing both of the "
+        "nightly's sites; if a new exception is genuinely wanted, say in "
+        "this file whose clock the site is meant to read and why it cannot "
+        "be the robot's.")
 
 
 def test_the_store_package_is_clean_and_the_pin_can_fail():
@@ -434,3 +455,70 @@ def test_the_store_package_is_clean_and_the_pin_can_fail():
 
     # And the denominator is non-zero: the walk really reaches files.
     assert len(_bare_astimezone_sites()) == len(NIGHTLY_EXCEPTIONS)
+
+
+# ------------------------------------- 211 step 2c: the two silent attaches
+
+
+def test_NEITHER_ATTACH_IS_SUPPRESSED_AND_BOTH_WRITE_A_ROW():
+    """**A MIND WHOSE JOBS NEVER REGISTERED STARTED A HEALTHY-LOOKING BRAIN.**
+
+    `app.py`'s `_lifespan` wrapped both `self.mind.attach(self.scheduler)`
+    and `self.nightly.attach(self.scheduler)` in `contextlib.suppress`, so a
+    failure left no line, no row and no registered job -- and the absence it
+    produces is indistinguishable from a quiet night. That is the
+    fail-open-below-ERROR family at the registration of everything the mind
+    and the nightly do, which is why the repair is a row and not only a log
+    line: a log-level count cannot see a degradation whose only symptom is
+    an absence.
+
+    Brief 211 step 2c names the mind's attach. The nightly's is its twin two
+    lines below with the same failure mode, and both are fixed here --
+    repairing one while its twin sat silent is how the next reader concludes
+    the pattern was considered and kept.
+
+    By AST over the two CALLS, never by a grep: `contextlib.suppress` appears
+    legitimately all over this file, so the question is what encloses THESE
+    two calls, which only the tree can answer.
+    """
+    import ast
+
+    src = REPO / "brain" / "src" / "brain" / "app.py"
+    tree = ast.parse(src.read_text(encoding="utf-8"))
+
+    #: Every `<x>.attach(` call, with the statement that encloses it.
+    found: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.With, ast.Try)):
+            continue
+        for inner in ast.walk(node):
+            if (isinstance(inner, ast.Call)
+                    and getattr(inner.func, "attr", "") == "attach"
+                    and getattr(getattr(inner.func, "value", None), "attr", "")
+                    in ("mind", "nightly")):
+                who = inner.func.value.attr
+                #: The INNERMOST enclosing statement wins, so a `try` inside
+                #: a `with` is reported as the `try` it actually is.
+                kind = "with" if isinstance(node, ast.With) else "try"
+                if who not in found or kind == "try":
+                    found[who] = kind
+
+    assert found == {"mind": "try", "nightly": "try"}, (
+        f"{found}: an attach is back inside a `with contextlib.suppress`. A "
+        "failure there registers no jobs and says nothing, and the brain "
+        "starts looking healthy.")
+
+    #: AND EACH WRITES A ROW, with a site declared in `row_keys`. A log line
+    #: alone would be the repair this repo has twice found insufficient.
+    from brain.row_keys import (
+        SWALLOWED_SITE_MIND_ATTACH,
+        SWALLOWED_SITE_NIGHTLY_ATTACH,
+        SWALLOWED_SITES,
+    )
+
+    body = src.read_text(encoding="utf-8")
+    assert "SWALLOWED_SITE_MIND_ATTACH" in body
+    assert "SWALLOWED_SITE_NIGHTLY_ATTACH" in body
+    assert {SWALLOWED_SITE_MIND_ATTACH, SWALLOWED_SITE_NIGHTLY_ATTACH} <= SWALLOWED_SITES, (
+        "a swallow site the declared set does not carry is a row no census "
+        "will find by name")

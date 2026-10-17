@@ -52,6 +52,20 @@ from typing import Any
 
 from .jobs import JobSpec
 
+
+def _robot_zone() -> _dt.tzinfo:
+    """The robot's own zone. Deferred, for `boundary.robot_zone`'s own reason.
+
+    One owner, imported, never a second copy: `store/boundary.py:48` resolves
+    it from `context/blocks.py`'s `DEFAULT_TZ`, which is the same name
+    `scheduler/jobs.py:35` reads when a jobs file declares no timezone. The
+    import is inside the function because `context` and `store` close a cycle
+    at module level, which is why `boundary` defers its own.
+    """
+    from ..store.boundary import robot_zone
+
+    return robot_zone()
+
 log = logging.getLogger("brain.scheduler.nightly")
 
 WINDOW_JOB = "nightly_window"
@@ -379,9 +393,20 @@ class NightlyWindow:
     ) -> dict[str, Any]:
         """Run one window, off the brain's loop, and record it."""
         scheduler = self._scheduler
+        #: **THE ROBOT'S ZONE, NOT THE BOX'S** (211 step 2c). This fallback
+        #: was `_dt.datetime.now().astimezone()`, which asks the BOX what time
+        #: it is: `timedatectl` reads `Etc/UTC` on gx10-1 and
+        #: `America/Vancouver` on gx10-2, so the nightly's own idea of the day
+        #: was seven hours ahead of the robot's between 04:00Z and 11:00Z on
+        #: the box that runs it, and right only by coincidence on the box that
+        #: tested it. `robot_zone()` is the one owner, and the SAME name the
+        #: scheduler's own default reads (`scheduler/jobs.py:35` imports
+        #: `DEFAULT_TZ` for a jobs file that declares none), so the present
+        #: and absent scheduler branches now agree about the zone instead of
+        #: differing by wherever the box happens to be.
         now = at or (
             scheduler.time.now() if scheduler is not None
-            else _dt.datetime.now().astimezone()
+            else _dt.datetime.now(_robot_zone())
         )
         day = self.target_date(at=now, job=job)
         self.pool.gateway_call = self._gateway_call()
@@ -487,7 +512,11 @@ class NightlyWindow:
         from mind.nightly import stamps_for, target_date_for
 
         scheduler = self._scheduler
-        now = scheduler.time.now() if scheduler is not None else _dt.datetime.now().astimezone()
+        #: The same correction as `run_window`'s, and it mattered more here:
+        #: `/health.nightly` is READ BY EYE, so a day computed from the box
+        #: put the wrong date in front of whoever was diagnosing the night.
+        now = (scheduler.time.now() if scheduler is not None
+               else _dt.datetime.now(_robot_zone()))
         day = self.target_date(at=now) if scheduler is not None else target_date_for(now)
         names = [f.name for f in self.pool.faculties()]
         rows = stamps_for(self.store, day, names)
