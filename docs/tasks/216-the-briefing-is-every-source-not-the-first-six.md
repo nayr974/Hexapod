@@ -19,8 +19,8 @@ Ryan, 2026-10-17 06:18Z, verbatim: "the robot only seems to see some news headli
   (`:97`), and both the three-hourly summary (`integrations/briefing.py:1339`,
   `rows = items(record)`) and the nightly digest (`mind/briefing.py:279`) read
   through it. Thirty of eighty-six in source order is the first SIX sources,
-  which are the news feeds at the head of the env var's list (results 170
-  section 12.5 named that order "an accident"). gx10-1's 05:5xZ read of the live
+  which are the news feeds at the head of the env var's list (results 170's
+  per-source table named that order "an accident"). gx10-1's 05:5xZ read of the live
   summary row says exactly this: 30 items over 18 sources. The music reviews,
   the hockey subreddits and everything past position six never reach the model.
   Results 170 found this truncation at the fetch; decision 72 moved it one stage
