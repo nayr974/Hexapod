@@ -4242,9 +4242,14 @@ other worker's box; a brief names the box it is for.
   names' as the proof a recall stamp rendered in the robot's zone when nothing
   persists a rendered recall stamp; both were caught at the reading, each costing
   the worker a census to show the instrument did not exist (COUNT CORRECTED
-  2026-10-17: four instances, not two; 213 step 2c named two lifecycle rows as never
-  written when one's writer works and the other's writes on the decline path,
-  and gx10-1 counts gx10-2's own as a fourth). The counter rule
+  2026-10-17, gx10-1's check of the number: FOUR briefs in three days, in TWO shapes
+  with one remedy; the two above name an instrument that cannot exist, and 213
+  step 2b named a default shelf the writer never used (`inner_life.py:821`
+  passes its own) while 213 step 2c sent the worker to call sites that were
+  correct, the zero being the instrument arriving. Before a step line names an
+  instrument, a premise about a value or a place to look, its author reads the
+  writer. The first wording of this count, 'gx10-1 counts gx10-2's own as a
+  fourth', was wrong and is corrected here, 2026-10-17 04:25Z). The counter rule
   ('read in docs/results/ for whether it has ever been seen to move') is this
   rule one level down; at the brief, one grep for a writer of the named row or
   key precedes the sentence, and a step line whose proof has no writer says the
