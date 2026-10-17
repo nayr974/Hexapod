@@ -3668,6 +3668,21 @@ other worker's box; a brief names the box it is for.
   runs in it, the tree id (`git rev-parse HEAD^{tree}`) is printed beside the
   verdict, and a red that did not change after a fix is compared against the
   fix's own impossible output before it is called the fix failing.
+- A DOCSTRING THAT ASSERTS A SCOPE THE LINE DOES NOT IMPLEMENT IS THE THIRD FACE OF
+  THE COMMENT-AGAINST-THE-LINE RULE (2026-10-17, gx10-2's 220): `scene.py:490-497` said
+  'no non-terminal run ON `reachy`' over `console/api._runs_in_flight`, which
+  counted every session, so the inner life's own run drove the scene's `ended`
+  false while it ran and true when it finished, a complete edge that survived the
+  obvious fix (filtering the quiet clause's turn read) and was found only by
+  reading the clause the fix had not touched; gx10-1 measured one pass's 49.6 s run
+  outlasting the 25 s quiet bound. The lifetime face ('taken with the rest of the
+  turn's marks') and the no-writer face are above; a docstring's scope word (on
+  this session, for this person, within this window) is checked against the query's
+  WHERE like its lifetime and its writer. And the whole family of 2026-10-17 is one
+  sentence: THE ROBOT'S OWN ROWS WERE READ AS A PERSON'S, in the scene's last turn
+  (220), its runs in flight (220), the words job's want (219), and six 'conversation
+  ended' reflections in four hours with the mic muted, four of them the inner life
+  arming itself through its own wake turn.
 - THE BRAIN IS RESTARTED FIRST, AND PERCEPTION ONLY ONCE THE STORE SOCKET ANSWERS
   (2026-10-17, gx10-1's 218 publish): `systemctl --user restart brain.service
   perception.service` in one command races the brain's `RuntimeDirectory=hexapod`
@@ -4334,6 +4349,12 @@ other worker's box; a brief names the box it is for.
   and `vitals.py:376-385` falling through to the bare key three lines on, so one
   faculty (`rhythm.py:608`) was blind, not three; a premise about a reader's
   BEHAVIOUR is read to the end of the function, not to the end of the line;
+  EIGHT by 2026-10-17 2x:xxZ in a FOURTH SHAPE, a PREDICATE: brief 220's amendment
+  said 'the source filter alone leaves the self-feed in place', and `source IN
+  ('voice','web')` is NULL for a NULL `source`, so it already refused the inner
+  life's wake turn; gx10-2's reverse-apply arm came back green against a test
+  written to claim the opposite, the cheap end (one arm, no build); a premise about
+  what a predicate admits is checked in one `sqlite3` line before it is written;
   with one remedy; the two above name an instrument that cannot exist, and 213
   step 2b named a default shelf the writer never used (`inner_life.py:821`
   passes its own) while 213 step 2c sent the worker to call sites that were

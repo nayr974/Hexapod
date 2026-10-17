@@ -147,3 +147,26 @@ writes 2.3's prose line at the landing). One receipt (LIGHT unless the span
 says FULL), announced to gx10-1 with its tree and due time. Report once at
 done. Order on gx10-2: 220 ahead of 209's remainder unless a receipt for 209 is
 already running, then 209, 207, 199, results 205's open section.
+
+LANDED 2026-10-17 22:08Z (gx10-2): c134fef3 (code, tests, bench, results 220 from section 2, the
+2.3 and 4.1 audit rows in the same push) and c9a03e19 (results sections 5 and 11);
+gates220 LIGHT green (9,253 passed plus 14 skipped, tree aea45dcf, no engine stop).
+Steps 1 to 3 as written: the scene's last turn by role, `HIS_TURN_SOURCES` and
+`rows.SCENE_SESSION` in one `IN`-shaped read; `decide.first_utterance_in_window`
+the same; `residents.py:175`'s seed left as a watermark, driven; the arming row
+`mind.inner_life.armed` with the four clause values; a pass declined when the span
+holds none of his turns. ONE FAULT THE BRIEF DID NOT NAME, found by reading the
+clause the fix had not touched: `conversation_ended`'s FIRST clause counted runs in
+flight over EVERY session (`console/api._runs_in_flight`) under a docstring saying
+'on `reachy`', so an inner-life pass drove `ended` false while it ran and true when
+it finished, a complete edge step 1 alone would have left; gx10-1 measured pass 4
+as an instance (its run 49.6 s, 24.5 s past the quiet bound). TWO PREMISES
+CORRECTED: the amendment's 'the source filter alone leaves the self-feed' was
+FALSE (`source IN ('voice','web')` is NULL for a NULL source and already refuses
+the wake turn), found by a reverse-apply arm coming back green against a test
+written to claim the opposite; the session filter stays as defence, recorded as
+untested by production. Step 4's three reads (A, B, C in results 220's publish
+section) are gx10-1's at the next restart. Owed to the planning session: the
+restless ramp (`mind/drives.py:456`) anchored on the newest turn of ANY role and
+source; the 214 span and the scene's `ended` now bounded differently on purpose,
+unruled; `tools/reverse_apply.py` (199), the fifth hand copy.

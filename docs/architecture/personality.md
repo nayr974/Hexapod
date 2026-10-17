@@ -101,7 +101,14 @@ becomes something the robot says to him.
 **2.3 The social scene.** The brain keeps one live model of the room as a
 state rather than a reading taken per turn: who is here and for how long,
 whether anyone is attending to the robot, whether a conversation is over, and
-the **openings**: moments at which the robot *could* act. An opening is a row
+the **openings**: moments at which the robot *could* act. A conversation is an
+exchange with a person: it begins and ends on the person's turns on the robot's
+own session, and nothing the robot says or thinks to itself (a greeting, a
+remark, the inner life's own wake turn or the run it makes) begins one or ends
+one; a reflection on a conversation with none of the person's turns in it is
+declined, and the moment the scene decides a conversation ended is written down
+with the four readings that decided it (220, in the tree 2026-10-17, live at its
+publish). An opening is a row
 (an attentive episode held for seconds after seconds of not attending; the
 first thing said to the room after a quiet stretch; an arrival; a task ending),
 written with a hold so the hundred raw attention flips an hour never reach a
