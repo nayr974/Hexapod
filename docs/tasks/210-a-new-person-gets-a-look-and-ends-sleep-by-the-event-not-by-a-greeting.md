@@ -150,6 +150,13 @@ conversation for example."
      design), so step 4's latency is read from the gaze policy flip and
      `body.gaze_drop`, never from a `look_at` row, and `social.focus` with
      `raised_by: look` is HIS attentive episode, never the robot's look.
+   - RYAN 2026-10-17 01:11Z, verbatim: "if the difference is sleeping versus awake then I'm okay with the slower response" So step 4 reads the asleep and awake
+     arrivals as two populations: an asleep arrival's slower wake and look is
+     ACCEPTED and reported as a figure, never a fault; the awake arrival is
+     judged against 87's bar (a glance within about a second). The one he
+     reported the bug for was most likely awake (88: asleep on 2 of 25 that
+     day, the nearest arrival awake), so the awake figure is the one that
+     answers his report.
    - Perception code is in the span, so the receipt is FULL and the replays run
      on gx10-1 before the push (the recordings are there); gx10-2 builds and asks
      gx10-1 for the replay arm.
