@@ -443,8 +443,21 @@ carries `-q`, so it ran at `-qq` and the summary count line was suppressed. The
 grep found nothing, and the exit 0 beside it was `make lint`'s, after a `;`.
 **That run produced no verdict and looked exactly like a clean one.** CLAUDE.md
 has carried this since 2026-10-14, from this box: "a `-q` doubling an `addopts`
-`-q` is invisible at the call site." Caught only because the line I expected
-was missing rather than wrong. Re-run without it: **7171 passed, 24 skipped**.
+`-q` is invisible at the call site."
+
+Caught, and the catch was weaker than it sounds: I did not notice the line was
+missing by watching for it. I went looking for the verdict in order to quote
+it, found the output held only lint, and worked back to why. Had the pipeline
+printed anything at all I would have taken it.
+
+Re-run without it: **7171 passed, 24 skipped over `tests/rules` plus
+`tests/contract`** — which is NOT the 9069 and 9079 quoted elsewhere in this
+file, those being the whole tree under `make test`. **Two populations, not a
+series** (gx10-1's catch on a draft of this section): a reader reconciling 7171
+against 9079 finds a 1,908-test deficit and invents a story about collection to
+explain it. Both denominators are named here, in the same sentence, because a
+figure whose denominator lives two sections away is the fault this file keeps
+being about.
 
 ### 7b.7 The audit row, and what it may not yet claim
 
