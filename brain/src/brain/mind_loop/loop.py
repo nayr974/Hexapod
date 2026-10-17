@@ -109,6 +109,43 @@ INTERPRET_S = 300
 #: five `state` reads and one write, with no model call anywhere in it.
 AGENDA_S = 600
 
+#: **WHOSE TICK WRITES EACH `/health.mind` FIELD THAT COMES OUT OF A `state`
+#: ROW. TASK 217.** A field whose only writers sit inside a job this process
+#: SUPERSEDED cannot be written again, so its last value stands on the surface
+#: for ever: `last_tick` read `{'at': '2026-10-12T22:39:50.492Z', 'state':
+#: 'absent'}` on a four-minute-old child while the mind had demonstrably run
+#: that morning, and a reader diagnosing a quiet robot concludes the mind is
+#: dead. `personality.md` section 11: a surface that asserts something false
+#: about right now is worse than one that is silent.
+#:
+#: THE FIELD GOES WITH ITS JOB (the planning session's ruling, 2026-10-17);
+#: nothing is renamed to keep a frozen value on the surface. `jobs.superseded`
+#: one block down names the job, so the absence has its reason beside it on the
+#: same surface -- which is why no replacement key is added here.
+#:
+#: **DATA AND NOT THREE BRANCHES**, so the publisher and
+#: `tests/rules/test_health_has_no_fossils.py` read one owner: the test walks
+#: the rows `health()` reads, finds each row's writers by following the calls,
+#: and asserts that any row whose writers lie entirely inside
+#: `superseded_jobs()` appears HERE. A branch buried in a ninety-line dict
+#: literal is a thing the test would have to go looking for.
+#:
+#: The census behind the three entries (results 217 section 2), each writer
+#: found by following the calls and not by a grep in one file:
+#:   `mind.loop`      <- `_write_loop_state`, 4 sites, ALL in `tick_appraise`
+#:   `mind.appraisal` <- `route_effects.record_appraisal`, 2 sites, ALL in
+#:                       `tick_appraise` (:700, :737)
+#:   the spool        <- `deliver.spool`, 1 site, in `run_propose`; CLEARED by
+#:                       live paths, so `pending` cannot be stale -- it is
+#:                       permanently `{}`, which asserts "the proposer has
+#:                       nothing pending" where the truth is "there is no
+#:                       proposer". It goes with `mind_propose`.
+FIELD_JOB: dict[str, str] = {
+    "last_tick": APPRAISE_JOB,
+    "last_appraisal": APPRAISE_JOB,
+    "proposals.pending": PROPOSE_JOB,
+}
+
 #: `IV:83`: `TICK_INTERVAL_S`, 10 s, "the tick floor was a model-speed bound".
 #: **SHARED BY `ROUTE_JOB`, `APPRAISE_JOB` AND `RESIDENTS_JOB`, AND BY NOTHING
 #: ELSE FROM TASK 143 ITEM 2.** `PRESENCE_JOB` used to read it too and now has
@@ -1157,7 +1194,7 @@ class MindLoop:
         loop_row = read_state(self.store, LOOP_STATE) or {}
         spool = deliver.read_spool(self.store, now)
         need = read_state(self.store, residents.NEED_STATE) or {}
-        return {
+        return self._without_fossils({
             "enabled": self.config.enabled,
             "appraiser": {
                 "tier": self.config.appraiser.tier,
@@ -1236,7 +1273,56 @@ class MindLoop:
             "reflective": self._reflective_health(),
             "counters": self.counters.as_dict(),
             "last_error": self.last_error,
-        }
+        })
+
+    def _without_fossils(self, block: dict[str, Any]) -> dict[str, Any]:
+        """`block` minus every `FIELD_JOB` field this process cannot write. 217.
+
+        **BUILD-THEN-PRUNE, NOT THREE CONDITIONALS IN THE LITERAL.** The dict
+        above is ninety lines and the rule is one sentence; pruning here keeps
+        the rule in one place a reader and a test can both find, and the cost
+        is a `state` read whose value is then dropped.
+
+        TWO REASONS A FIELD IS DROPPED, and they are different facts:
+        the job is SUPERSEDED (nothing can write the row again, which is 217's
+        whole subject), or `attach` ran and did not register the job at all
+        (`attach` logs that at WARNING and the job appears in neither list, so
+        without this clause a registration failure would leave the same frozen
+        field with no `jobs.superseded` entry to explain it).
+
+        **THE SUPERSEDED SET IS READ FROM `superseded_names`, THE SAME LIST
+        `jobs.superseded` PUBLISHES, AND NOT FROM `superseded_jobs()`.** The two
+        answer different questions -- what `attach` WITHHELD against what the
+        config DECLARES -- and the first cut pruned on the declaration while the
+        surface showed the measurement, so an unattached loop dropped the field
+        and published an empty `superseded` list: the absence and its reason
+        disagreeing on one surface, which is the two-spellings fault inside the
+        fix for a surface that lies. One spelling, so a reader who misses a
+        field finds the job in the list beside it.
+
+        `registered_jobs` EMPTY MEANS NOT ATTACHED YET, not "nothing is
+        registered": before `attach` the fields publish, because a loop built
+        and never attached has not had a chance to write anything and its
+        `/health` is a unit-test shape rather than the robot's surface. The
+        zero-that-means-absent family, declared rather than left to a reader.
+        """
+        superseded = set(self.superseded_names)
+        #: `field` is `dataclasses.field` at module scope (:57), so the loop
+        #: variable is named for the thing it is: a dotted path on the block.
+        for dotted, job in FIELD_JOB.items():
+            if job not in superseded and (
+                    not self.registered_jobs or job in self.registered_jobs):
+                continue
+            path = dotted.split(".")
+            target = block
+            for part in path[:-1]:
+                nxt = target.get(part)
+                if not isinstance(nxt, dict):
+                    target = {}
+                    break
+                target = nxt
+            target.pop(path[-1], None)
+        return block
 
     def _reflective_health(self) -> dict[str, Any] | None:
         """`/health.mind.reflective`, or `None` before the jobs are attached.
