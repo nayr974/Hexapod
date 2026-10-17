@@ -87,8 +87,10 @@ SHARED_INFRA = (
 )
 
 
-def run(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(args, cwd=cwd, capture_output=True, text=True)
+def run(args: list[str], cwd: Path,
+        env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(args, cwd=cwd, capture_output=True, text=True,
+                          env=env)
 
 
 def span_paths(repo: Path, base: str, head: str) -> list[str]:
@@ -159,9 +161,31 @@ def replay_files(repo: Path) -> set[str]:
         raise Unmeasured(
             "no interpreter to collect with (tried " +
             ", ".join(str(c) for c in candidates) + ")")
+    #: **AND THE RUN MUST IMPORT THE TREE BEING CLASSIFIED** (gx10-1,
+    #: 2026-10-17, found by 212's own receipt). The interpreter fix above
+    #: protects the VENV from the worktree and NOTHING HERE PROTECTED THE RUN
+    #: FROM THE VENV: with no `PYTHONPATH`, the packages resolve through the
+    #: live venv's editable `.pth` files to the MAIN checkout, so collection
+    #: imports the worktree's test files against the live tree's source. Any
+    #: span that ADDS A NAME then fails collection, the trigger is Unmeasured,
+    #: and the classifier answers FULL -- a ~58-minute engine outage for a span
+    #: that needs none. 212 (11 code paths, no `perception/` path, no
+    #: replay-marked test) classified FULL for exactly this reason, and the
+    #: replay collection exits 0 with its 2 tests the moment the path is set.
+    #:
+    #: It is the SAME SENTENCE as the comment above, one layer in: green in a
+    #: span that adds no name, blind in a span that does. `UV_NO_SYNC` is set
+    #: with it so this call can never be the small publish a bare `uv`-adjacent
+    #: run in a tree would be.
+    srcs = [repo / pkg / "src" for pkg in ("brain", "perception", "mind", "body")]
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join(
+        [str(s) for s in srcs if s.is_dir()] + [env["PYTHONPATH"]]
+        if env.get("PYTHONPATH") else [str(s) for s in srcs if s.is_dir()])
+    env["UV_NO_SYNC"] = "1"
     out = run([str(py), "-m", "pytest", "-o", "addopts=",
                "--import-mode=importlib", "-p", "no:cacheprovider",
-               "-p", "no:randomly", "-q", "--collect-only", "-m", "replay"], repo)
+               "-p", "no:randomly", "-q", "--collect-only", "-m", "replay"], repo, env=env)
     if out.returncode not in (0, 5):  # 5 == no tests collected, a real answer
         raise Unmeasured(
             f"the replay collection exited {out.returncode}: " +

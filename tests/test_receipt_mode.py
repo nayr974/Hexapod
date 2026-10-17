@@ -292,3 +292,63 @@ def test_THE_MODE_IS_THE_FIRST_LINE_EVEN_UNDER_allow_dirty():
     got = run("--repo", str(REPO), "--allow-dirty")
     first = got.stdout.splitlines()[0]
     assert first.startswith("mode: "), got.stdout[:200]
+
+
+def test_THE_REPLAY_COLLECTION_IMPORTS_THE_TREE_BEING_CLASSIFIED(monkeypatch, tmp_path):
+    """**The interpreter fix protected the VENV from the worktree; nothing
+    protected the RUN from the venv** (gx10-1, 2026-10-17, found by 212's own
+    receipt).
+
+    With no `PYTHONPATH`, the collection resolves packages through the live
+    venv's editable `.pth` files to the MAIN checkout, so it imports the
+    worktree's test files against the live tree's source. A span that ADDS A
+    NAME then fails collection, the trigger is `Unmeasured`, and the classifier
+    answers FULL -- a ~58-minute engine outage for a span that needs none. 212
+    classified FULL for exactly that reason with 11 code paths, no
+    `perception/` path and no replay-marked test.
+
+    This asserts the ENV the collection is handed, not the source text, because
+    a text grep would pass on a line that builds the path and never passes it.
+    Driven to fail by reverting the `env=` argument: the captured env then has
+    no `PYTHONPATH` and this arm reds by name.
+    """
+    import receipt_mode as rm
+
+    for pkg in ("brain", "perception", "mind", "body"):
+        (tmp_path / pkg / "src").mkdir(parents=True)
+    (tmp_path / ".venv" / "bin").mkdir(parents=True)
+    (tmp_path / ".venv" / "bin" / "python").write_text("#!/bin/sh\n")
+    (tmp_path / ".venv" / "bin" / "python").chmod(0o755)
+
+    seen: dict[str, object] = {}
+
+    def fake_run(args, cwd, env=None):
+        seen["args"] = args
+        seen["env"] = env
+        import subprocess
+        return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(rm, "run", fake_run)
+    rm.replay_files(tmp_path)
+
+    env = seen["env"]
+    assert env is not None, (
+        "the collection was handed no env at all, so it inherits the parent's "
+        "and resolves packages through the live venv's .pth files"
+    )
+    path = env.get("PYTHONPATH", "")
+    missing = [pkg for pkg in ("brain", "perception", "mind", "body")
+               if str(tmp_path / pkg / "src") not in path]
+    assert not missing, (
+        f"PYTHONPATH is missing {missing}; four src dirs and not three -- a brief "
+        "on 2026-10-02 named three and `mind` resolved to the live tree"
+    )
+    assert env.get("UV_NO_SYNC") == "1", (
+        "UV_NO_SYNC guards this call from being the small publish a uv-adjacent "
+        "run in a live tree is"
+    )
+    assert "-q" in seen["args"], (
+        "the file parser matches `path::test` lines, which is -q's format; "
+        "without it --collect-only prints a tree and the parsed set is EMPTY -- "
+        "the zero-that-means-I-could-not-look this whole module is written against"
+    )
