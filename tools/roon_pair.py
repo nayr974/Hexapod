@@ -3,8 +3,12 @@
 
 Run on the box that reaches the Roon core (gx10-1):
 
-    python3 tools/roon_pair.py --core <host[:port]> --token-file <path>
-    python3 tools/roon_pair.py --core <host[:port]> --token-file <path> --dry-run
+    python3 tools/roon_pair.py --token-file <path>
+    python3 tools/roon_pair.py --token-file <path> --dry-run
+
+The core address is READ FROM `integrations.env`, not passed on argv. See
+"THE CORE IS AN INPUT" below for why that is the opposite treatment from the
+token path, and why the two are not inconsistent.
 
 **THE TOKEN PATH IS REQUIRED AND HAS NO DEFAULT, AND THAT IS THE POINT.**
 Brief 215 step 3 said the token lives "in its own 600 file under
@@ -20,7 +24,27 @@ purpose is not a worker's to do, in either direction. So this file names no
 location at all: the operator passes one their own settings permit, and the
 brain is pointed at it by `ROON_TOKEN_FILE` in `integrations.env`.
 
-**THE TOKEN IS NEVER PRINTED.** Not on success, not in an error, not under
+**THE CORE IS AN INPUT AND IS NEVER PUT ON A COMMAND LINE.** `--core` was
+required with no default in this script's first version, and that was wrong
+for the reason the token path's required-with-no-default is right. The two
+are opposite because the values are opposite: the token path is a
+DESTINATION whose choice belongs at the point of use, so a default there
+would be this file deciding where a secret lands; the core address is an
+INPUT that already has one canonical home the brain reads, and requiring it
+on argv moves a private LAN address out of a 600 file and into
+`/proc/<pid>/cmdline`, which is world-readable, for the whole 180 s of the
+wait. gx10-1 could not have supplied it anyway: it does not read
+`integrations.env`, and the `integration.roon` state row carries no address
+field its own redaction would let through.
+
+So `--core` defaults to `ROON_CORE` read through `load_integration_env`, the
+parser the brain already uses -- which reads the file without printing it
+and is the reason that function exists. `--core` stays as an explicit
+OVERRIDE for a box with no env file, which is a different thing from a
+default.
+
+**THE TOKEN IS NEVER PRINTED, AND NEITHER IS THE CORE'S HOST.** Not on
+success, not in an error, not under
 `--dry-run`, not in a traceback this script writes. The only outputs are the
 path, a state word, and a count of seconds. That is the 2026-09-20 rotation's
 rule, and it is why the token is saved BY this script rather than shown to a
@@ -119,11 +143,38 @@ def save_token(path: pathlib.Path, token: str) -> None:
             "directory only the owner can write (700).")
 
 
+def _core_from_env(env_file: str | None) -> tuple[str | None, str]:
+    """`ROON_CORE` through the brain's own parser. `(value, where)`.
+
+    **THE TRACKED PARSER, NOT A SECOND ENV READER.** `load_integration_env`
+    reads the file without printing it, overlays the process environment for
+    the keys in `KEYS`, and warns if the mode is not 600 -- all of which a
+    retyped five-line parser here would lose, and a check a tracked tool can
+    already answer is not retyped.
+    """
+    try:
+        from brain.integrations.secrets import (
+            DEFAULT_INTEGRATIONS_ENV,
+            load_integration_env,
+        )
+    except ImportError:
+        return None, "integrations.env (brain is not importable here)"
+    loaded = load_integration_env(env_file)
+    where = str(getattr(loaded, "path", None) or env_file or DEFAULT_INTEGRATIONS_ENV)
+    return loaded.get("ROON_CORE"), where
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="roon_pair.py", description="Pair the robot's Roon extension.")
-    ap.add_argument("--core", required=True,
-                    help="the Roon core as host or host:port (port 9330 default)")
+    #: OPTIONAL, AND READ FROM THE ENV FILE WHEN ABSENT. An override, not a
+    #: default: see the module docstring on why this is the opposite
+    #: treatment from `--token-file` and why that is not inconsistent.
+    ap.add_argument("--core", default=None,
+                    help="override the core address; normally read from "
+                         "ROON_CORE in integrations.env and never put on argv")
+    ap.add_argument("--env-file", default=None,
+                    help="the integrations env file to read ROON_CORE from")
     #: REQUIRED, NO DEFAULT. See the module docstring: this script chooses no
     #: location for a secret, and will not grow one.
     ap.add_argument("--token-file", required=True,
@@ -135,14 +186,28 @@ def main(argv: list[str] | None = None) -> int:
                     help="print what would be done and touch nothing")
     args = ap.parse_args(argv)
 
+    core, whence = args.core, "--core"
+    if not core:
+        core, whence = _core_from_env(args.env_file)
+        if not core:
+            print("roon_pair: ROON_CORE is not set in "
+                  f"{whence}; set it there or pass --core", file=sys.stderr)
+            return 2
     try:
-        host, port = split_core(args.core)
+        host, port = split_core(core)
     except ValueError:
-        print(f"roon_pair: --core {args.core!r} is not host or host:port", file=sys.stderr)
+        #: THE VALUE IS NOT ECHOED EVEN IN THE PARSE ERROR: a malformed
+        #: address is still his address.
+        print(f"roon_pair: the core address from {whence} is not host or "
+              "host:port", file=sys.stderr)
         return 2
     path = pathlib.Path(args.token_file).expanduser()
 
-    print(f"roon_pair: core {host}:{port}")
+    #: THE HOST IS REDACTED, the port is not. A diagnosis needs to know which
+    #: port was dialled and whether an address was found at all; neither
+    #: needs the host, and this output lands in a transcript.
+    print(f"roon_pair: core from {whence}, host redacted ({len(host)} chars), "
+          f"port {port}")
     print(f"roon_pair: token file {path}")
     print(f"roon_pair: extension {EXTENSION_INFO['display_name']!r} "
           f"({EXTENSION_INFO['extension_id']})")
@@ -150,9 +215,10 @@ def main(argv: list[str] | None = None) -> int:
     #: the rule for a script handed to another box: `bash -n` checks grammar
     #: and not what a call would do.
     if args.dry_run:
-        print(f"roon_pair: DRY RUN -- would connect to {host}:{port}, wait up to "
-              f"{args.wait_seconds:g}s for the Enable click, then write the token "
-              f"to {path} with mode 600. Nothing was written.")
+        print(f"roon_pair: DRY RUN -- would connect to the core on port {port}, "
+              f"wait up to "
+              f"{args.wait_seconds:g}s for the Enable click, then write the "
+              f"token to {path} with mode 600. Nothing was written.")
         print(f"roon_pair: writes exactly one path, {path}; no other file is touched")
         return 0
 

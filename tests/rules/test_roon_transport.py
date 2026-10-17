@@ -274,6 +274,56 @@ def test_A_LOOSE_PARENT_IS_REFUSED_EVEN_THOUGH_THE_FILE_IS_600(tmp_path):
     assert stat.S_IMODE((made / "token").stat().st_mode) == 0o600
 
 
+def test_THE_CORE_IS_NOT_REQUIRED_ON_ARGV_AND_ITS_HOST_IS_NEVER_PRINTED(tmp_path):
+    """**A PRIVATE LAN ADDRESS MUST NOT PASS THROUGH THE PROCESS TABLE.**
+
+    `--core` was required with no default in the script's first version, and
+    that is the opposite of what `--token-file` needs even though both are
+    arguments. The token path is a DESTINATION whose choice belongs at the
+    point of use, so a default would be this tree deciding where a secret
+    lands. The core address is an INPUT with one canonical home the brain
+    already reads, and requiring it on argv moves a private value out of a
+    600 file into `/proc/<pid>/cmdline`, which is world-readable, for the
+    whole 180 s of the wait (gx10-1, 2026-10-17, who also could not have
+    supplied it: it does not read `integrations.env`, and the
+    `integration.roon` row carries no address field its redaction passes).
+
+    So the default is `ROON_CORE` through `load_integration_env` -- the
+    tracked parser, not a retyped one -- and `--core` is an override.
+    """
+    import ast
+    import subprocess
+    import sys
+
+    src = pathlib.Path(__file__).resolve().parents[2] / "tools" / "roon_pair.py"
+    tree = ast.parse(src.read_text(encoding="utf-8"))
+    args = {}
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Call)
+                and getattr(node.func, "attr", "") == "add_argument" and node.args):
+            args[node.args[0].value] = {k.arg: k.value for k in node.keywords}
+
+    assert args["--core"].get("required") is None, (
+        "--core is required again: that puts the core address on argv")
+    assert isinstance(args["--core"]["default"], ast.Constant)
+    assert args["--core"]["default"].value is None
+    #: AND THE TRACKED PARSER, not a second env reader written here.
+    assert "load_integration_env" in src.read_text(encoding="utf-8")
+
+    #: DRIVEN, not only read: the host must appear in no line of the output.
+    out = subprocess.run(
+        [sys.executable, str(src), "--core", "192.168.88.9:9330",
+         "--token-file", str(tmp_path / "t"), "--dry-run"],
+        capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stderr
+    assert "192.168.88.9" not in out.stdout + out.stderr, (
+        "the core's host reached the script's output, which lands in a transcript")
+    assert "host redacted" in out.stdout and "port 9330" in out.stdout, (
+        "the port and the fact an address was found must still print: a "
+        "diagnosis needs both and neither is private")
+    assert not (tmp_path / "t").exists()
+
+
 def test_THE_PAIRING_SCRIPT_CHECKS_THE_PARENT_THE_SAME_WAY():
     """The two writers are deliberately the same shape, asserted by AST.
 
@@ -432,7 +482,12 @@ def test_THE_PAIRING_SCRIPT_NAMES_NO_SECRET_LOCATION_AND_REQUIRES_THE_PATH():
     assert "default" not in args["--token-file"], (
         "--token-file grew a default; the operator chooses the path under "
         "their own permission settings, and this file chooses no location")
-    assert args["--core"]["required"].value is True
+    #: **THIS ARM MAKES NO CLAIM ABOUT `--core` ANY MORE.** It asserted
+    #: `--core` required=True, which was right when the two arguments were
+    #: treated alike and became wrong the moment they stopped being --
+    #: `test_THE_CORE_IS_NOT_REQUIRED_ON_ARGV_...` owns that property now and
+    #: states the opposite for the opposite reason. An arm that pins two
+    #: subjects reds for the wrong one.
 
     #: AND NO `~/.config` PATH ANYWHERE OUTSIDE THE PROSE. Every mention must
     #: be inside the module docstring, which is where the reason lives.

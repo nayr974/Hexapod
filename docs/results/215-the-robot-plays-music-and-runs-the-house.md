@@ -306,6 +306,65 @@ TRAVELS, so the exposure is latent everywhere rather than absent here.
 
 ---
 
+## 5c. The third link: the core address must not reach argv either
+
+gx10-1, before running anything: **`--core` required on argv was wrong for
+the opposite reason `--token-file` required is right**, and it could not
+have supplied the value anyway.
+
+- **It cannot read `ROON_CORE`.** That lives in `integrations.env`, which it
+  never reads, and the `integration.roon` state row carries no address field
+  its own redaction would pass.
+- **And argv is the wrong place regardless.** `/proc/<pid>/cmdline` is
+  world-readable; `ps -eo args` showed it 487 processes' arguments at the
+  time. A LAN core address is a private URL by this repo's rule, and
+  `--core <host:port>` would hold it in the process table for the whole
+  180 s of the wait.
+
+**The asymmetry is the finding, and it is why the two arguments want
+opposite treatments.** The token path is a DESTINATION whose choice belongs
+at the point of use, so a default there would be this tree deciding where a
+secret lands — which is what section 2 declined. The core address is an
+INPUT that already has one canonical home the brain reads, and requiring it
+on argv moves a private value OUT of a 600 file and into a world-readable
+one. Required-with-no-default was right for the first and wrong for the
+second, and "both are arguments" is the surface similarity that hid it.
+
+So `--core` now defaults to `ROON_CORE` read through `load_integration_env`
+— the tracked parser the brain already uses, which reads the file without
+printing it and warns on a bad mode, rather than a retyped five-line reader
+— and `--core` stays as an explicit OVERRIDE for a box with no env file. The
+invocation gx10-1 runs is:
+
+    tools/roon_pair.py --token-file /home/ryan/.local/state/hexapod/roon/token
+
+**And the host is redacted in every line of output**, because the script's
+output lands in whichever transcript ran it. The port and the token's path
+print in full: a diagnosis needs both and neither is private. Driven:
+
+```
+roon_pair: core from --core, host redacted (12 chars), port 9330
+...
+grep -c '192.168.88.9' over stdout+stderr -> 0
+```
+
+(The address in this file's earlier dry run was a fixture of mine, not
+Ryan's core. gx10-1 flagged it without assuming either way, which is the
+right handling of a value that might be private.)
+
+### The chain went one link further three times
+
+The token's write, then the pointer's write, then the input's transport.
+**Each time the thing just fixed was right and the next link had the same
+property**, and each time we stopped at the link we had been looking at.
+gx10-1's reading is the one to keep: this is not carelessness but a shape,
+and the remedy is to ask *"and what else does this value have to pass
+through"* once more than feels necessary. A secret's resting place, the
+pointer to it, and the address it is fetched from are three different values
+with one rule between them.
+
+---
+
 ## 6. The audit row
 
 **The section 9 Roon row moved** (NOT BUILT → BUILT-OFF, the transport in the
