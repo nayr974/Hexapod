@@ -403,3 +403,110 @@ which is what the late binding is for.
 If every path gx10-1 can write is refused by its settings, that is an
 addendum to RYAN-DECISIONS 89 for Ryan and **not a workaround either box
 builds**.
+
+## 8. Step 6's step line, read at 2026-10-17T16:1x-16:3xZ
+
+The publish landed at 14:10Z. What follows is the step line the brief asked
+for, with the half that cannot be read yet named as an absence and not left
+blank.
+
+**The dependency is in the live environment**: `roonapi` **0.1.6** at
+`.venv/lib/python3.12/site-packages/roonapi`, declared at
+`brain/pyproject.toml:32` as `roonapi>=0.1.6`.
+
+**THE FOUR `.pth` SHA256 PREFIXES DID NOT MOVE**, though section 7 said this is
+the one pull where they legitimately may: `ecf7a632328ca39b` body,
+`74a52cf07e20ad19` brain, `30109e33ee9b1501` mind, `52d413a589a5e3b7`
+perception — identical to the control. The anticipation was sound and the
+mechanism says it could not have happened: a `.pth` encodes the editable path
+mapping for *our four packages*, and a third-party wheel adds a directory to
+`site-packages` without touching any of them. So the control reading survives
+as a control, and `uv sync` adding a dependency is not an event that can move
+those four hashes.
+
+**The family list, live**: 14 tools in 8 families —
+`briefing, camera, deep_think, enrolment, home_assistant, memory, rest, web`.
+The **house half of 215 is LIVE**: `ha_call_service`, `ha_get_state`,
+`ha_list_areas`, `ha_list_entities` are all offered, with
+`state.integration.home_assistant` reachable since 14:10:11.985Z.
+**The music half offers nothing at all**: `roon.py:650-668` declares six tools
+(`roon_zones`, `roon_now_playing`, `roon_search`, `roon_play`,
+`roon_transport`, `roon_volume`) and **zero are in the live names list**.
+
+**That is correct, and the brief's own step line predicted something that
+cannot happen.** `roon.py:395-396` states the shipped rule — "an unpaired or
+unreachable core registers no family at all" — which agrees with the brief's
+section 3 ("the family is registered only when reachable AND paired") and
+contradicts section 7's parenthetical, "expect `roon_status` alone — unpaired".
+Those two sentences in one brief cannot both be true, and the code implements
+the first. There is no `roon_status` tool in the tree at all. **The expectation
+in a step line is as citable as a claim** and this one would have had the next
+reader hunting for a withheld tool that was never built.
+
+**`state.integration.roon`**, read live rather than from the row's stamp:
+`reachable False`, `detail "<core>:9330 is unreachable"`, `last_error
+"OSError: [Errno 113] Connect call failed"`, `since 2026-10-17T14:10:15.304Z`.
+The counters are the liveness and the row is not: `/health.integrations.roon`
+reads **probes 17, failures 17, next_probe_s 600.0**. `base.py:35-40` writes
+that state row **only when the state CHANGES**, so `since` is the transition
+instant — a two-hour-old stamp there is an unchanged state, not a stopped
+probe, and reading it as staleness would have been the edge-driven-writer
+fault. The probe is alive and the core is not.
+
+**THE SCROBBLER'S ARRIVAL ROW: 0 rows all time.** An absence with a
+denominator *and* a cause:
+
+- `ledger` rows with `$.event = "scrobble"`: **0**, all time.
+- The job is demonstrably firing: `state.mind.music.last_check` at
+  **2026-10-17T09:10:00-07:00** (16:10:00Z), on `briefing_music.py:78`'s
+  `*/10 6-23` in the robot's zone, every fire returning
+  `{status: skipped, reason: unreachable}` with the core's own sentence.
+- The **3** `scrobble_skipped` ledger rows all time are **NOT a sample count**:
+  `briefing_music.py:162` writes one only when the *reason changes*
+  (`if str(before.get("reason") or "") != reason`). The sample count lives in
+  the state row and the in-process counters. A reader who divides 3 by the
+  fire grid concludes the job is dead.
+- `state.mind.music.day.date` reads `2026-10-16` while the robot's local date
+  is the 17th, and that is **correct, not a task-211 instance**: the `day`
+  block's owner is `mind/music.py:340 nightly()`, which writes it with the
+  nightly's own `target_date`, and the nightly for the 16th ran at 08:45Z.
+
+**And the one thing the step line cannot settle, with the reason it cannot.**
+`app.py:3946` sets `loop.roon_now_playing = now_playing_source(...)` — step 4's
+writer, created because the reader had none. Post-publish **every** skip has
+been `unreachable`, and `briefing_music.py:177-184` consults the probe *before*
+calling the reader, so **the source has never been reached** and no row says
+whether it is the real one or `None`. Two constructs make that unobservable
+rather than merely unobserved, and they compose:
+
+```
+app.py:3942          with contextlib.suppress(Exception):      # the wiring
+app.py:3946              loop.roon_now_playing = now_playing_source(...)
+briefing_music.py:129    else getattr(mind, "roon_now_playing", None),   # the reader
+```
+
+**THIS IS THE FAULT 211 STEP 2C REPAIRED, IN THE SAME FILE, ABOUT 790 LINES
+AWAY.** If `now_playing_source` or `load_integration_env` raises, the attribute
+is never set, the `getattr` default hands the scrobbler `None`, the stub
+behaviour returns, and the symptom is a `skipped` row indistinguishable from
+waiting for the core — no log line, no swallow row, no `SWALLOWED_SITES` entry.
+The fail-open default is *right* (a broken music source must not take the mind
+down) and that is exactly why `getattr` must not be the thing delivering it.
+The evidence says the wiring probably succeeded — `/health.integrations.credentials`
+reads `ROON_CORE: True` through the same `load_integration_env`, and
+`now_playing_source` needs only that key — but **"probably" is the whole
+finding**: 211 step 2c declared the two attaches loud so that a registration
+failure could never again look like a quiet night, and this seam is still
+silent. The repair is the same shape and now cheap, because the site list and
+the row exist: a `try/except` that logs at ERROR and writes a swallow row under
+a new declared site. **Not done here** — it is brain code outside 215's span
+and not a step-line read; it is routed to the planning session as a
+candidate with this file:line pair (`app.py:3942` at origin/main `789bcf23`;
+the live tree numbers it 3921, which is why the citation is pinned to a tree).
+
+**What still waits on Ryan**: `tools/roon_pair.py`, his Enable click, the
+script's second run, and the first asked-for play. All four are behind one
+condition — the core answering — and none of them is behind this box.
+`ROON_TOKEN_FILE` is present in the env (his line landed) and
+`ROON_VOLUME_CAP` is absent, which is fine: `roon.py:780` takes the
+conservative default and says a bad value does the same.

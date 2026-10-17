@@ -369,6 +369,14 @@ failed**.
 
 ### 8c. §8a's pinned instant was a prediction from the wrong model
 
+> **WITHDRAWN 2026-10-17T16:33:02Z — see §8g.** This section's *mechanism* is
+> wrong: `briefing_fetch` carries `cron="17 */3 * * *"`
+> (`briefing.py:125`, `supervisor.py:296-299`), so §8a's three-hourly grid
+> was right and this correction withdrew a true claim. What survives below
+> is the measurement — the fires ARE at :17:00.001 and not :20:05 — and the
+> habit at the end, which is the thing that should have been applied to the
+> declaration instead of to a count of past fires.
+
 §8a carries "three-hourly on the :20 with no drift beyond a second, so the next
 fetch is 10:20:05Z", from eight fires at 01:20:05, 04:20:05, 07:20:05 and five
 before them. The fires since are **10:17:00.001Z and 13:17:00.001Z**.
@@ -425,3 +433,96 @@ Comparing 18 against 12 concludes something false about both. And gx10-2's
 call on **this** engine, so the elapsed and the token counts for the record come
 from the live `briefing_summarize` row against `SUMMARY_DEADLINE_S` 60 s, with
 their figure cited as a prediction rather than a fact about this prompt.
+
+### 8f. THE FIX'S READING, over a cache the fix's own code fetched
+
+The condition §8d armed for arrived at **2026-10-17T16:20:06.801Z**: the fetch
+fired at 16:17:00.001Z, filled the cache with **86 items from 18 of 18 sources
+OK**, and the summarize followed on its trigger at **16:20:24.395Z** reading
+**items=81, stories=7, sources=18, text_chars=1781**. `fill_watch.py` captured
+the whole labelled reading at the 16:30:00.119Z poll and marked its sentinel;
+the artefact is `~/bench-archive/216/fix-reading.log`, and its topic census
+reads **85 of 86 rows carrying `topic`** across **7 distinct topics**, the one
+row without it being the weather pseudo-source, whose shape is
+`{current, forecast, kind, site_code, source, title}` and has no topic to carry.
+
+So the task has both readings the brief wanted, and they were taken on opposite
+sides of an input change:
+
+| summarize at | items | the cache it read | what it proves |
+|---|---|---|---|
+| 2026-10-16T01:20:05Z .. 2026-10-17T07:20:39Z, **eleven fires** | **30** every time | 81 items, then 86 | the cap, held flat across 30 hours and two different inputs |
+| 10:17:27.487Z and 13:17:24.789Z | **83** | the IDENTICAL 07:20:05.361Z cache, 86 items | the cap gone, with the input held constant (§8b) |
+| 16:20:24.395Z | **81** | a FRESH fill, 86 items | the cap gone on a cache the post-216 fetch produced |
+
+**81 against 83 is the item SET changing with the fetch, not the cap returning.**
+The denominator is 86 in both, and the five-or-three-item gap is the summary's
+own date and shape filtering over different stories; the pre-216 reader returned
+30 whatever the cache held, which is the whole difference between a cap and a
+filter.
+
+**AND THE REFUTATION IS NOW CLOSED ALL-TIME RATHER THAN OVER A WINDOW.** Of the
+**23** `briefing_summarize` rows carrying an `items` figure before 2026-10-17
+10:00Z, **0** ever read above 30, and the all-time maximum was exactly **30**.
+That is the denominator §1's before-reading deserved: not "30 the day we looked"
+but "30 every time the field has ever been written, and never once more".
+
+### 8g. §8c IS WITHDRAWN: `briefing_fetch` IS a cron job, and my correction broke a true claim
+
+§8c above says `briefing_fetch` runs on an exponential backoff rather than a
+cron line, and withdraws §8a's three-hourly grid on that basis. **§8c is wrong,
+and §8a's mechanism was right.** The declaration:
+
+```
+brain/src/brain/integrations/briefing.py:125    FETCH_CRON = "17 */3 * * *"
+brain/src/brain/integrations/supervisor.py:296-299
+        JobSpec(name="briefing_fetch", cron=briefing_module.FETCH_CRON,
+                kind="internal", handler="briefing_fetch", misfire="skip", ...)
+```
+
+`jobs.yaml:34-38` (the range §8c cited as 33-38) says the integration
+**probes** "are registered at runtime through `Scheduler.add_job`, because which
+integrations exist depends on what ... `integrations.env` carries **and** their
+interval is an exponential backoff rather than a cron line", and then that
+`briefing_fetch` "is added the same way".
+
+**THAT SENTENCE BUNDLES TWO PROPERTIES INTO ONE "THE SAME WAY", AND THE
+ANTECEDENT IS GENUINELY AMBIGUOUS**: the registration ROUTE (at runtime, not in
+the file) and the INTERVAL (a backoff, not a cron) are joined by an `and`, so
+"the same way" has two possible referents and the comment does not choose. Only
+the registration route travels — `supervisor.py:296-299` passes a `cron=`, and
+`supervisor.py:320-328` gives the route's actual reason (a declared `after:` on a
+runtime job would raise `JobsError` and the brain would refuse its registry at
+boot, which has nothing to do with intervals). **I resolved the ambiguity the
+wrong way and withdrew a true claim on the strength of it, without opening the
+`JobSpec` eleven lines away that settles it.** The prose should be repaired where
+it stands: this is the same defect 211 step 2b fixed six lines above in the same
+file, a comment whose citation a reader follows and lands somewhere that does not
+state the claim.
+
+Two things make this worth more than a one-line erratum.
+
+**The regularity was real and the minute was still wrong, for a mechanical
+reason.** The cron fires at **:17** and the fetch COMPLETES about three minutes
+later at **:20:05** — the fill stamps a reader naturally looks at are the
+completions, so eight of them at :20:05 invite exactly the inference §8a made.
+A schedule is read at its declaration; a stamp written by the WORK is not the
+stamp of the FIRE, and the gap between them is the work's own duration.
+
+**The grid is on the robot's zone, which is why it looks like a UTC grid here.**
+`17 */3` resolves against `jobs.yaml:41`'s `timezone: America/Vancouver`, so the
+fires are local hours 0, 3, 6, 9, 12, 15, 18, 21 at :17 — **07:17, 10:17, 13:17,
+16:17, 19:17, 22:17, 01:17, 04:17 UTC**, which is precisely the observed fire
+set for the day and the reason 16:17 was predictable to the minute once the
+declaration was read. That is task 211's own lesson landing in the file 211 step
+2b corrected: `*/3` is a wall-clock divisor on the app's declared zone, and a box
+that runs UTC hides the difference until something asks for a local date.
+
+**And the nine-hour gap in the cache had a different cause than freshness.** The
+10:17 and 13:17 fires did not skip because the cache was still inside `FRESH_S`;
+they skipped with `reason="unreachable"` (`briefing.py:921-934` consults the
+probe's state before fetching), because the outage §8b records was still on at
+both. The probe recovered at 14:10:12.953Z and the first fetch window after that
+filled. Two consecutive windows lost to the outage is why a 07:20 cache was still
+the live one at 16:00, and it is a cleaner statement than "the backoff had
+stretched": nothing stretched, two fires were refused at the gate.
