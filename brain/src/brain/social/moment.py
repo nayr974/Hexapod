@@ -1678,6 +1678,7 @@ class MomentTask:
         self, store: Any, moment: Moment, *, answerer: Any = None,
         gate: Any = None,
         clock: Callable[[], float] = time.monotonic,
+        circadian: Callable[[], bool] | None = None,
     ) -> None:
         self._store = store
         self._moment = moment
@@ -1707,6 +1708,16 @@ class MomentTask:
         #: `BRAIN_MIND_INNER_LIFE` off, since `perform` then records
         #: `no_muller` rather than guessing at a faculty.
         self._muller: Any = None
+        #: TASK 212: `BRAIN_REST_CIRCADIAN`, as a CALLABLE for the same reason
+        #: `self._speech` is one -- read at the moment of use, never captured
+        #: at boot. It is consulted on ONE path only: `_mull_candidates`'
+        #: cold-store fallback, where `state.mind.drives` has not been written
+        #: yet and the ramp is asked directly. Everywhere else the level comes
+        #: off that row, which `residents.drives_tick` already computed under
+        #: the knob, so there is one reader of the knob per path and no second
+        #: spelling. `None` reads OFF, which is the code default everywhere in
+        #: 212 and the way back.
+        self._circadian: Callable[[], bool] | None = circadian
         #: TASK 158 D2: the response decider, injected the same way and consulted
         #: only inside `Answerer.score`. Separate object from D3's because the two
         #: questions have their own knob, their own floor and their own counters,
@@ -2501,7 +2512,16 @@ class MomentTask:
             #: move it, and `drives.tick` is the one other reader.
             engaged = as_float((read_state(self._store, "mind.mood") or {})
                                .get("last_engaged_at")) or None
-            value = restless_level(engaged, wall)
+            #: **AND IT FOLLOWS THE NIGHT CURVE'S KNOB** (task 212): this is
+            #: the same function `drives.tick` calls, so asking it with a
+            #: different `circadian` than the row would have carried would make
+            #: the cold-store want larger than the warm one at 4 a.m. -- the
+            #: two-spellings fault in a fallback. `_circadian` is None on every
+            #: process that wired nothing, which reads OFF.
+            value = restless_level(
+                engaged, wall,
+                circadian=bool(self._circadian() if self._circadian else False),
+            )
         #: **THE CONVERSION INTO THE GATE'S UNITS**, the one line 139.1's fault
         #: was missing: the level is 0 to 1 and the table it is spent in prices
         #: this rung at 11.0. `drives.VALUE_PER_RESTLESS` carries the arithmetic

@@ -30,6 +30,7 @@ from .common import (
     DEFAULT_TZ,
     StoreLike,
     as_float,
+    circadian_effective_minutes,
     epoch,
     quiet_hours,
     ramp,
@@ -162,22 +163,72 @@ def social_rate(sample: PresenceSample) -> float:
     return SOCIAL_PRESENT_RATE
 
 
+def _interval_minutes(
+    at: float, span_s: float, *, tz: str, circadian: bool
+) -> float:
+    """The minutes one presence interval is worth to the connection need.
+
+    **THE KNOB IS THE WHOLE OF THE DIFFERENCE** (task 212). Off, this is the
+    interval in minutes and `social_level` keeps its quiet-hours branch, which
+    is today's robot byte for byte. On, the interval is weighted by `1 / mult`
+    at each instant -- the same gradient the stimulation need uses -- and the
+    quiet-hours branch is not consulted at all.
+
+    The thirty-minute cap stays on the REAL span and is applied by the caller
+    before this is reached, because the cap means "a gap in the samples is not
+    evidence of anything" and that is a statement about wall time; the damper
+    then divides the time that was actually credited.
+    """
+    if span_s <= 0:
+        return 0.0
+    if not circadian:
+        return span_s / 60.0
+    return circadian_effective_minutes(at, at + span_s, tz=tz)
+
+
 def social_level(
     samples: Sequence[PresenceSample],
     now: float,
     *,
     last_exchange_ts: float = 0.0,
     tz: str = DEFAULT_TZ,
+    circadian: bool = False,
 ) -> float:
     """Rule 100, `drives.py:93-114`: connection debt since the last exchange.
 
     The walk starts at `max(last_exchange_ts, now - 12h)` and reads samples
     from `start - 660 s` so the state *entering* the window is known. Each
     interval is capped at thirty minutes -- a gap in the samples is not
-    evidence of anything -- weighted by the **previous** sample's state, and
-    counted only when that previous sample was outside quiet hours.
+    evidence of anything -- and weighted by the **previous** sample's state.
+
+    **THE NIGHT, AMENDED 2026-10-17 (TASK 212, RYAN-DECISIONS 86, verbatim "I
+    think we should slow them at night").** Until 212 an interval whose
+    previous sample fell inside quiet hours (23..8) was counted as ZERO: a
+    hard switch, the last one left in the mind after 201 took the same switch
+    out of `restless_level`. A need is a quantity and never a switch
+    (`docs/architecture/personality.md` 5.2; RYAN-DECISIONS 83, "no hard
+    counters or timers, only triggers and pressure up or down on needs"), and
+    **you cannot slow something that is already zero** -- zero divided by any
+    multiplier is zero -- so the only implementation of 86 for this need is to
+    replace the zeroing with the same `1 / mult` weighting the stimulation
+    need now uses. That is the owning worker's decision, recorded in
+    `docs/results/212-...` with this reason.
+
+    **IT CHANGES THE CONNECTION NEED'S VALUES MATERIALLY AND IS NOT COSMETIC.**
+    Today the level is flat at whatever it reached by 23:00 and accrues nothing
+    until 08:00; after 212 (knob on) it accrues all night at a quarter rate
+    through the 4x plateau. A night alone that used to read 0 debt now reads
+    some.
+
+    **THE KNOB IS THE WAY BACK AND IT IS EXACT.** With `circadian` false this
+    function is today's arithmetic including the quiet-hours zeroing, line for
+    line: brief 212's own words are "off, the curve is 1x and the needs grow as
+    today", and 1x weighting would NOT be today (it would count the night in
+    full, which is a third behaviour nobody designed). So the branch below is
+    on the knob and not on the multiplier.
     """
     start = max(last_exchange_ts, now - SOCIAL_LOOKBACK_S)
+    cap_s = SOCIAL_INTERVAL_CAP_MIN * 60.0
     ordered = sorted(samples, key=lambda s: s.ts)
     acc = 0.0
     prev: PresenceSample | None = None
@@ -186,50 +237,98 @@ def social_level(
             prev = sample
             continue
         if prev is not None:
-            span = max(0.0, min(sample.ts, now) - max(prev.ts, start))
-            minutes = min(span / 60.0, SOCIAL_INTERVAL_CAP_MIN)
-            if minutes > 0 and not quiet_hours(prev.ts, tz=tz):
-                acc += minutes * social_rate(prev)
+            at = max(prev.ts, start)
+            span = min(max(0.0, min(sample.ts, now) - at), cap_s)
+            if span > 0 and (circadian or not quiet_hours(prev.ts, tz=tz)):
+                acc += _interval_minutes(
+                    at, span, tz=tz, circadian=circadian
+                ) * social_rate(prev)
         prev = sample
     if prev is not None and prev.ts < now:
-        span = max(0.0, now - max(prev.ts, start))
-        minutes = min(span / 60.0, SOCIAL_INTERVAL_CAP_MIN)
-        if minutes > 0 and not quiet_hours(prev.ts, tz=tz):
-            acc += minutes * social_rate(prev)
+        at = max(prev.ts, start)
+        span = min(max(0.0, now - at), cap_s)
+        if span > 0 and (circadian or not quiet_hours(prev.ts, tz=tz)):
+            acc += _interval_minutes(
+                at, span, tz=tz, circadian=circadian
+            ) * social_rate(prev)
     return min(1.0, acc / SOCIAL_FULL_MIN)
 
 
-def restless_level(last_engaged_at: float | None, now: float, *, tz: str = DEFAULT_TZ) -> float:
-    """Rule 102, amended 2026-10-16 (task 201): the ramp, whatever the hour.
+def restless_level(
+    last_engaged_at: float | None,
+    now: float,
+    *,
+    tz: str = DEFAULT_TZ,
+    circadian: bool = False,
+) -> float:
+    """Rule 102: the ramp over the time since engagement, slower at night.
 
-    **NO NIGHT CONDITION, AND NO DAMPER IN ITS PLACE.** Until 201 this returned
-    0.0 inside quiet hours, which DESTROYED the quantity instead of opposing
-    it -- the one gate in the mind that did. A need is a quantity and never a
-    switch (`docs/architecture/personality.md` 5.2; RYAN-DECISIONS 83, "no hard
-    counters or timers, only triggers and pressure up or down on needs"), so
-    the night is held where a refusal belongs: in the gate, by `resting`, taken
-    before the arithmetic. A subtraction here could not be that hold -- the
+    **NO NIGHT CONDITION AND NO SUBTRACTION** (task 201, 2026-10-16). Until
+    201 this returned 0.0 inside quiet hours, which DESTROYED the quantity
+    instead of opposing it -- the one gate in the mind that did. A need is a
+    quantity and never a switch (`docs/architecture/personality.md` 5.2;
+    RYAN-DECISIONS 83, "no hard counters or timers, only triggers and pressure
+    up or down on needs"). A subtraction could not be the night either -- the
     level is clamped to [0, 1], so a subtraction d moves the mull's crossing to
     0.6875 + d (`VALUE_PER_RESTLESS` 16.0 against a cost of 11.0), a cliff
     whose location is d and a hard door at d >= 0.3125, which is not a
-    gradient. The slower night ramp -- the same damper on the time axis -- is
-    RYAN-DECISIONS 86 and sits with Ryan unruled, so it is not here either.
+    gradient.
+
+    **THE DAMPER IS ON THE TIME AXIS AND RYAN RULED IT: RYAN-DECISIONS 86,
+    2026-10-17 00:52Z, verbatim "I think we should slow them at night" (task
+    212).** The sentence that stood here until 212 said the slower night ramp
+    "sits with Ryan unruled, so it is not here either", which a later reader
+    could cite as evidence the lever had been deliberately left out. It had
+    not; it was owed. With `circadian` on, the ramp's input is
+    `integral dt / mult(t)` from the anchor to `now` on the robot's local hour
+    (`common.circadian_effective_minutes`), over the ONE night curve the rest
+    scalar's circadian energy reads (`common.REST_CIRCADIAN_CURVE`, moved
+    there by 212 so there is one owner). An hour of 4 a.m. is worth fifteen
+    minutes of want.
+
+    **`elapsed / mult(now)` WOULD MAKE THE NEED FALL**, which is the thing the
+    paragraph above rules out in another costume. Brief 212 forbade it as a
+    cliff and that arithmetic does not reproduce -- the curve rises linearly
+    from 21:00, so the pointwise form is continuous (corrected at
+    `common.circadian_effective_minutes`, measured 2026-10-17). What it really
+    does is SHRINK the need as the evening deepens: anchored at 17:00 it reads
+    1.0000 at 21:00 and 0.3333 at 01:00, because the growing divisor is applied
+    to the whole elapsed span and re-rates time already lived. The damper
+    belongs INSIDE the integral, where an instant can only ever be discounted
+    at the rate in force while it was being lived.
+
+    **THE KNOB IS EXACT IN BOTH POSITIONS.** `circadian` false is
+    `(now - anchor) / 60`, which is 201's arithmetic unchanged, and the
+    multiplier is 1.0 all day anyway so the day arm is the same number either
+    way. The default is False so the way back is the code default; the live
+    value is `BRAIN_REST_CIRCADIAN`, threaded in as a parameter from the
+    brain's caller because `mind` must not read the brain's env.
 
     **THE NO-ANCHOR CASE KEEPS ITS BRANCH.** No engagement ever recorded is a
     different fact from night, and 0.0 is the honest answer to it: there is no
-    interval to ramp over, not a short one.
+    interval to ramp over, not a short one. It is checked BEFORE the integral,
+    so a missing anchor can never be walked from.
 
-    `tz` stays in the signature and is now unread here: `levels()` passes one
-    `tz` to all three drives and `social_level` still reads quiet hours (rule
-    99's own night rule, untouched). So does `mood.bored_frustration`, over its
-    own `BORED_NIGHT_FROM/TO` 21..6 (rule 36, untouched) -- which means rule
-    102's "mirror mood.py's ramp" now refers to the two CONSTANTS and not to
-    the night behaviour. The two were never the same window (23..8 against
-    21..6); after 201 they are not the same mechanism either.
+    `tz` was unread here between 201 and 212 and is read again now -- by the
+    curve, on local hour, not by a window. `social_level` keeps rule 99's own
+    night rule on the knob's off path and `mood.bored_frustration` keeps its
+    `BORED_NIGHT_FROM/TO` 21..6 (rule 36, untouched), so rule 102's "mirror
+    mood.py's ramp" still refers to the two CONSTANTS and not to the night
+    behaviour.
     """
     if last_engaged_at is None:
         return 0.0
-    return ramp((now - last_engaged_at) / 60.0, RESTLESS_AFTER_MIN, RESTLESS_FULL_MIN)
+    if circadian:
+        #: `cap_minutes` is EXACT here, not an approximation: `ramp` is 1.0 for
+        #: every input at or above `RESTLESS_FULL_MIN`, so the walk may stop
+        #: the moment it has accrued that much. It is what bounds the work for
+        #: an anchor days old.
+        minutes = circadian_effective_minutes(
+            last_engaged_at, now, tz=tz, cap_minutes=RESTLESS_FULL_MIN
+        )
+    else:
+        minutes = (now - last_engaged_at) / 60.0
+    return ramp(minutes, RESTLESS_AFTER_MIN, RESTLESS_FULL_MIN)
 
 
 def competence_level(timestamps: Iterable[float | None], now: float) -> float:
@@ -237,6 +336,13 @@ def competence_level(timestamps: Iterable[float | None], now: float) -> float:
 
     "a MISSING growth ledger must not fake a mid need": with no timestamp at
     all the level is 0, not 0.5 (spec 03 line 94's recorded fix).
+
+    **NO NIGHT CURVE HERE, DELIBERATELY** (task 212, and the brief says so):
+    growth is DAYS-SCALED over 1.5 days, so every one of its ramps contains
+    whole nights and whole days in a ratio the curve would barely move -- a
+    damper on a quantity whose unit is a day expresses nothing about whether
+    the house is asleep, and dividing it would make the growth need a function
+    of what time of day it is sampled at.
     """
     stamps = [t for t in timestamps if t is not None]
     if not stamps:
@@ -253,11 +359,22 @@ def levels(
     last_engaged_at: float | None = None,
     growth_timestamps: Iterable[float | None] = (),
     tz: str = DEFAULT_TZ,
+    circadian: bool = False,
 ) -> dict[str, float]:
-    """The three levels, as pure functions of what was passed in."""
+    """The three levels, as pure functions of what was passed in.
+
+    `circadian` is `BRAIN_REST_CIRCADIAN`'s live state, threaded in as a
+    PARAMETER exactly as `tz` is: `mind` declares `dependencies = []` and must
+    never read the brain's environment, so the knob arrives from the brain's
+    caller (`residents.drives_tick` <- `MindLoop.tick_drives` <-
+    `MindConfig.rest_circadian`) or it does not arrive at all. Default False,
+    so the code default is the way back (task 212).
+    """
     return {
-        "social": social_level(samples, now, last_exchange_ts=last_exchange_ts, tz=tz),
-        "restless": restless_level(last_engaged_at, now, tz=tz),
+        "social": social_level(
+            samples, now, last_exchange_ts=last_exchange_ts, tz=tz, circadian=circadian
+        ),
+        "restless": restless_level(last_engaged_at, now, tz=tz, circadian=circadian),
         "competence": competence_level(growth_timestamps, now),
     }
 
@@ -362,9 +479,19 @@ def read_history(store: StoreLike, now: float, *, days: int = CHRONIC_DAYS, limi
     return out
 
 
-def tick(store: StoreLike, now: float, *, tz: str = DEFAULT_TZ) -> dict[str, float]:
+def tick(
+    store: StoreLike, now: float, *, tz: str = DEFAULT_TZ, circadian: bool = False
+) -> dict[str, float]:
     """Compute the three levels from the store. Writes nothing: rule 97's engine
     owns no state, and the snapshot into `mind.mood` is the mood tick's write.
+
+    **WRITES NOTHING, WHICH IS WHY TASK 212'S ROW FIELD IS NOT HERE.** Brief
+    212 named this function as the likely writer of the drives row; it is not a
+    writer at all. The durable row is `residents.drives_tick`'s
+    `state.mind.drives`, and the multiplier the levels grew under is put on
+    that row AND on the append-only `mood_history` ledger row (which already
+    carries the levels), because a `state` row keeps no history and a night's
+    series cannot be read from one.
     """
     mood_state = read_state(store, "mind.mood") or {}
     return levels(
@@ -374,4 +501,5 @@ def tick(store: StoreLike, now: float, *, tz: str = DEFAULT_TZ) -> dict[str, flo
         last_engaged_at=epoch(mood_state.get("last_engaged_at")),
         growth_timestamps=(),  # curiosities and goals are task 15's faculties
         tz=tz,
+        circadian=circadian,
     )

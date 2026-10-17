@@ -179,6 +179,21 @@ def local_hour(now: float, tz: str = DEFAULT_TZ) -> int:
     return local_dt(now, tz).hour
 
 
+def local_hour_float(now: float, tz: str = DEFAULT_TZ) -> float:
+    """The local hour as a FRACTION, which is what the night curve reads.
+
+    `local_hour` above truncates to the int the wall-clock window rules want
+    (`quiet_hours`'s "23..8"); the circadian curve is continuous and a
+    truncated hour would make it a six-step staircase.
+    """
+    moment = local_dt(now, tz)
+    return (
+        moment.hour
+        + moment.minute / 60.0
+        + (moment.second + moment.microsecond / 1_000_000.0) / 3600.0
+    )
+
+
 def local_date(now: float, tz: str = DEFAULT_TZ) -> str:
     """`YYYY-MM-DD` local, the key `day_felt` and the rhythm ledger use."""
     return local_dt(now, tz).strftime("%Y-%m-%d")
@@ -203,6 +218,196 @@ def quiet_hours(
     if start < end:
         return start <= hour < end
     return hour >= start or hour < end
+
+
+# --------------------------------------------------- the night curve (212)
+
+#: **THE ONE NIGHT CURVE, AND THIS MODULE OWNS IT** (task 212, RYAN-DECISIONS
+#: 86, 2026-10-17 00:52Z, verbatim: "I think we should slow them at night").
+#:
+#: It was `brain/turn/gates.py:204` until 212, read only by the rest scalar's
+#: circadian energy. 212 makes the stimulation and connection needs divide
+#: their ramps by the SAME curve, and `mind` must not import `brain`
+#: (`mind/pyproject.toml` declares `dependencies = []`; `brain` imports `mind`
+#: in thirteen files, `mind` imports `brain` in none), so the owner moved HERE
+#: and `gates.py` imports it. ONE DEFINITION SITE, asserted by AST
+#: (`tests/rules/test_mind_night_curve.py`, the 183 rule): a second assignment
+#: in either package is the two-spellings fault, and a curve the rest scalar
+#: and the needs disagreed about would be two night curves wearing one name.
+#:
+#: `(hour, divisor)` anchors on LOCAL hour, linear between, hours past midnight
+#: written as 24+ so the list is monotone and spans exactly one day (8.0 to
+#: 32.0). 1x through the day, 2x at 23:00, 4x flat from 01:00 to 05:00, back to
+#: 1x by 08:00. For the rest scalar it divides tau (at 4x a 60-minute tau is 15
+#: minutes); for a need it divides the TIME AXIS of the ramp.
+REST_CIRCADIAN_CURVE: tuple[tuple[float, float], ...] = (
+    (8.0, 1.0),
+    (21.0, 1.0),
+    (23.0, 2.0),
+    (25.0, 4.0),
+    (29.0, 4.0),
+    (32.0, 1.0),
+)
+
+
+def circadian_mult(hour: float) -> float:
+    """The curve's divisor at local `hour` (fractional, 0 <= hour < 24).
+
+    Piecewise linear over `REST_CIRCADIAN_CURVE`; an hour before the first
+    anchor (08:00) is read as the next day's (hour + 24).
+
+    Moved here from `brain/turn/gates.py:639` by task 212, unchanged line for
+    line, because the needs and the rest scalar must read one curve and `mind`
+    cannot import `brain`. `gates.py` imports this name, so the rest scalar's
+    behaviour and `tests/rules/test_rest_circadian.py` are untouched.
+    """
+    points = REST_CIRCADIAN_CURVE
+    h = float(hour) % 24.0
+    if h < points[0][0]:
+        h += 24.0
+    for (h0, m0), (h1, m1) in zip(points, points[1:], strict=False):
+        if h0 <= h <= h1:
+            return m0 if h1 == h0 else m0 + (m1 - m0) * (h - h0) / (h1 - h0)
+    return points[-1][1]
+
+
+def _circadian_pieces(
+    curve: tuple[tuple[float, float], ...] = REST_CIRCADIAN_CURVE,
+) -> tuple[tuple[float, float, float, float], ...]:
+    """The curve as linear pieces over HOUR-OF-DAY: `(h0, h1, mult_at_h0, k)`.
+
+    `k` is the slope per hour. **DERIVED FROM THE CURVE, never typed out**, so
+    a change to an anchor cannot leave a stale second copy -- the same reason
+    the curve has one owner at all. Each of the curve's segments is split at
+    every multiple of 24 inside it, so the 23:00-to-01:00 segment becomes
+    `[23, 24)` at 2.0 rising and `[0, 1)` at 3.0 rising: the pieces then tile
+    `[0, 24)` exactly and midnight needs no special case anywhere above.
+    """
+    out: list[tuple[float, float, float, float]] = []
+    for (h0, m0), (h1, m1) in zip(curve, curve[1:], strict=False):
+        if h1 <= h0:
+            continue
+        k = (m1 - m0) / (h1 - h0)
+        a = h0
+        while a < h1:
+            b = min(h1, (math.floor(a / 24.0) + 1) * 24.0)
+            end = b % 24.0 or 24.0
+            out.append((a % 24.0, end, m0 + k * (a - h0), k))
+            a = b
+    return tuple(sorted(out))
+
+
+#: Built once at import: six pieces tiling `[0, 24)` for today's curve.
+CIRCADIAN_PIECES = _circadian_pieces()
+
+
+def _piece_at(hour: float) -> tuple[float, float, float, float]:
+    """The piece containing hour-of-day `hour`."""
+    h = float(hour) % 24.0
+    for piece in CIRCADIAN_PIECES:
+        if piece[0] <= h < piece[1]:
+            return piece
+    #: Unreachable while the pieces tile the day; the last piece is the honest
+    #: answer for an `h` that floated onto 24.0 rather than a raise, because a
+    #: need must not die on a rounding.
+    return CIRCADIAN_PIECES[-1]
+
+
+def circadian_mult_at(now: float, *, tz: str = DEFAULT_TZ) -> float:
+    """The curve's divisor at the local hour of epoch `now`.
+
+    The one converter from epoch to the curve, so no caller spells
+    `hour + minute / 60` for itself (`gates.py:838` is the rest scalar's own,
+    on a `struct_time` it already holds).
+    """
+    return circadian_mult(local_hour_float(now, tz))
+
+
+def circadian_effective_minutes(
+    start: float,
+    end: float,
+    *,
+    tz: str = DEFAULT_TZ,
+    cap_minutes: float | None = None,
+) -> float:
+    """`integral from start to end of dt / mult(t)`, in MINUTES, exactly.
+
+    **THE GRADIENT INSIDE THE TIME INTEGRAL, WHICH IS THE WHOLE POINT** (task
+    212, RYAN-DECISIONS 86). A need's ramp divides by the curve's multiplier
+    *at each instant* between its anchor and now. The arithmetic is closed
+    form per piece -- `integral dh / (m0 + k h)` is `ln(...) / k`, and `h / m0`
+    where `k` is zero -- accumulated over the pieces the span crosses, so this
+    is exact and costs at most six steps a day rather than a fixed-step loop
+    on a function called every tick.
+
+    **`elapsed / mult(now)` IS NOT THIS AND IS SPECIFICALLY WRONG -- THOUGH
+    NOT FOR THE REASON BRIEF 212 GAVE.** The brief called it a cliff ("at
+    22:59 the level is `ramp(299) = 1.0`; at 23:01 it would be
+    `ramp(301) / 2.02 = 0.495`, halving the need in two minutes"), and that
+    arithmetic does not hold for this curve: `REST_CIRCADIAN_CURVE` rises
+    LINEARLY from 1.0 at 21:00 to 2.0 at 23:00, so `circadian_mult` at 22:59
+    is already 1.9917 and at 23:01 it is 2.0167. The curve is continuous, so
+    the pointwise form is continuous too and there is no two-minute halving
+    anywhere in it (measured 2026-10-17, task 212; the first test arm written
+    for the brief's figure went red on it).
+
+    **The real fault is worse than a cliff: the pointwise form is
+    NON-MONOTONE.** With an anchor at 17:00 and nobody in the room it reads
+    1.0000 at 21:00, 0.9259 at 22:00, 0.7778 at 23:00, 0.4815 at midnight and
+    0.3333 at 01:00 -- the need SHRINKING by two thirds across eight hours of
+    being ignored, because the divisor under the whole elapsed span grows as
+    the evening deepens; then it climbs again at dawn. A need that falls while
+    it is unmet is not a slower need, it is a different quantity, and a cliff
+    at least announces itself at one instant where this is wrong for four
+    hours at a stretch. The integral cannot do it: every instant it adds is
+    discounted at the rate in force while it was lived and nothing already
+    accrued is ever re-rated.
+    `tests/rules/test_mind_night_curve.py` drives both readings.
+
+    Correct across midnight and over multi-day gaps by construction: the
+    pieces tile `[0, 24)` (`_circadian_pieces`) and the local hour is re-read
+    from the zone at every step, so a day boundary and a DST change are both
+    just the next step starting in a different piece.
+
+    `cap_minutes` stops the walk once that many effective minutes have
+    accrued. It is EXACT for a caller whose ramp saturates there (`ramp(x, lo,
+    hi)` is 1.0 for every `x >= hi`), and it bounds the work for an anchor
+    days old: 210 effective minutes cannot take more than about a day of wall
+    clock even at 4x. Returns 0.0 for an empty or inverted span.
+    """
+    if not (end > start):
+        return 0.0
+    cap_hours = None if cap_minutes is None else max(0.0, cap_minutes) / 60.0
+    if cap_hours == 0.0:
+        return 0.0
+    cur = float(start)
+    stop = float(end)
+    effective_hours = 0.0
+    #: The bound is DERIVED, not chosen: at most one step per piece per day
+    #: plus a slack of two for the partial pieces at either end. A counted
+    #: loop cannot spin on a float that fails to advance.
+    limit = int(math.ceil((stop - cur) / 86400.0)) * len(CIRCADIAN_PIECES) + 2
+    for _ in range(limit):
+        if cur >= stop:
+            break
+        hour = local_hour_float(cur, tz)
+        h0, h1, m_h0, k = _piece_at(hour)
+        m_cur = m_h0 + k * (hour - h0)
+        if m_cur <= 0.0:  # pragma: no cover - a curve anchor at or below zero
+            return 0.0
+        step_s = min((h1 - hour) * 3600.0, stop - cur)
+        step_h = step_s / 3600.0
+        if k == 0.0:
+            effective_hours += step_h / m_cur
+        else:
+            effective_hours += math.log((m_cur + k * step_h) / m_cur) / k
+        #: A step of zero is impossible while `hour < h1`, but the local hour
+        #: carries microsecond granularity, so the smallest real step is 1 us
+        #: and `cur` always moves.
+        cur += max(step_s, 1e-6)
+        if cap_hours is not None and effective_hours >= cap_hours:
+            break
+    return effective_hours * 60.0
 
 
 # ------------------------------------------------------------------- store

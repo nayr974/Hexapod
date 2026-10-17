@@ -96,6 +96,8 @@ from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
+from mind.common import REST_CIRCADIAN_CURVE, circadian_mult
+
 from ..body import frames
 from ..gateway import GatewayError, JsonRequest
 from ..row_keys import (
@@ -201,14 +203,18 @@ QUIET_END = 8
 #: midnight written as 24+ so the list is monotone. 1x through the day, 2x at
 #: 23:00, 4x flat from 01:00 to 05:00, back to 1x by 08:00. At 4x a 60-minute
 #: tau is 15 minutes: awake to drowsy (W 0.35) in 15*ln(1/0.35) = 15.7 min.
-REST_CIRCADIAN_CURVE: tuple[tuple[float, float], ...] = (
-    (8.0, 1.0),
-    (21.0, 1.0),
-    (23.0, 2.0),
-    (25.0, 4.0),
-    (29.0, 4.0),
-    (32.0, 1.0),
-)
+#:
+#: **THE CURVE AND ITS READER MOVED TO `mind/common.py` IN TASK 212** and are
+#: IMPORTED above, not re-assigned here. RYAN-DECISIONS 86 (2026-10-17 00:52Z,
+#: "I think we should slow them at night") makes the stimulation and connection
+#: needs divide their ramps by this same curve, and `mind` must not import
+#: `brain` -- so the one owner is the module both can read. These two names
+#: stay in this namespace deliberately: `RestScalar` below reads them, and
+#: every existing importer (`tests/rules/test_rest_circadian.py:42`) keeps
+#: working, because a move that renames a reader's import is a move that breaks
+#: a green test for no behavioural reason. Nothing about the rest scalar
+#: changed; `REST_CIRCADIAN_CEILING_MIN`/`_MARGIN` below are the rest scalar's
+#: OWN wake arithmetic and stay here, since no need reads them.
 #: What a wake grants at the curve's peak: `wake_ceiling = 1 - (1 - this) *
 #: (mult - 1) / (peak - 1)`, so 1.0 by day and 0.6 at 4x. Floored at
 #: `rest_drowsy_at + REST_CIRCADIAN_CEILING_MARGIN` so a woken robot is awake.
@@ -634,22 +640,6 @@ def is_quiet(hour: int, start: int, end: int) -> bool:
     if start < end:
         return start <= hour < end
     return hour >= start or hour < end
-
-
-def circadian_mult(hour: float) -> float:
-    """The tau divisor at local `hour` (fractional, 0 <= hour < 24), A6.
-
-    Piecewise linear over `REST_CIRCADIAN_CURVE`; an hour before the first
-    anchor (08:00) is read as the next day's (hour + 24).
-    """
-    points = REST_CIRCADIAN_CURVE
-    h = float(hour) % 24.0
-    if h < points[0][0]:
-        h += 24.0
-    for (h0, m0), (h1, m1) in zip(points, points[1:], strict=False):
-        if h0 <= h <= h1:
-            return m0 if h1 == h0 else m0 + (m1 - m0) * (h - h0) / (h1 - h0)
-    return points[-1][1]
 
 
 def _zone_localtime(

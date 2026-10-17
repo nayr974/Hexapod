@@ -2626,7 +2626,15 @@ class Brain:
             self.social_gate = Gate(self.store, self.social_moment)
             self.social_moment_task = MomentTask(
                 self.store, self.social_moment, answerer=self.social_answerer,
-                gate=self.social_gate)
+                gate=self.social_gate,
+                #: TASK 212: `BRAIN_REST_CIRCADIAN`, late-bound like
+                #: `mood_push`'s rest reading above, and taken from the
+                #: GateConfig the rest scalar itself reads -- so the needs'
+                #: night curve and the rest scalar's can never disagree about
+                #: what the operator set. Consulted only on the mull's
+                #: cold-store fallback; the warm path reads the multiplier off
+                #: `state.mind.drives`.
+                circadian=lambda: self.gates.config.rest_circadian)
             log.info("social moment: built (answerer=%s, gate=yes)",
                      self.social_answerer is not None)
         log.info(

@@ -693,7 +693,13 @@ def test_tick_writes_the_state_row_and_the_history_ledger(store):
     assert len(ledger) == 1
     payload = ledger[0]["json"]
     assert payload["event"] == "mood_history"
-    assert set(payload) == {"event", "ts", "v", "a", "label", "bored", "r", "drives"}
+    #: TASK 212: `circadian_mult` -- the night curve's divisor the `drives`
+    #: beside it grew under, read through `state.mind.drives`. `None` here
+    #: because this tick's `MoodInputs` were built by hand and carry none,
+    #: which is the honest reading for a row with no drives row behind it.
+    assert set(payload) == {"event", "ts", "v", "a", "label", "bored", "r",
+                            "drives", "circadian_mult"}
+    assert payload["circadian_mult"] is None, payload["circadian_mult"]
     assert payload["drives"] == {"social": 0.4}
     assert state["suggested_emotion"] in ("", *mood.EMOTION_TAGS)
 

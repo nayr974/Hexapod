@@ -252,6 +252,26 @@ class MindConfig:
     #: field were renamed, which is the reader-with-no-writer fault wearing a
     #: knob's clothes.
     inner_life: bool = False
+    #: `BRAIN_REST_CIRCADIAN`, TASK 212 (Ryan's decision 86, 2026-10-17 00:52Z,
+    #: verbatim "I think we should slow them at night"). The ONE night curve --
+    #: `mind.common.REST_CIRCADIAN_CURVE`, which the rest scalar's circadian
+    #: energy reads through `gates.py` -- divides the stimulation and
+    #: connection needs' ramps at each instant when this is on.
+    #:
+    #: **READ HERE AS WELL AS IN `GateConfig` (`gates.py:442-443`), SAME NAME
+    #: AND SAME ALLOWLIST FORM**, which is the precedent `social_moment` above
+    #: states and the reason it is safe: the two cannot disagree about what the
+    #: operator set, and the alternative -- the mind loop reaching into the
+    #: gates' config for a knob - would couple two subsystems to read one env
+    #: line. `flag` below IS the allowlist (1/true/yes/on), never `app._flag`,
+    #: which is a DENYLIST where a typo turns a knob on.
+    #:
+    #: **OFF HERE AND THAT IS THE WAY BACK.** Off, `circadian` reaches
+    #: `drives.levels` as False and both needs are 201's arithmetic exactly.
+    #: It is `=1` in the live brain child on gx10-1 (read 2026-10-17 01:55Z),
+    #: so the lever is live there; the restart's step line prints the value it
+    #: is actually running with rather than this default.
+    rest_circadian: bool = False
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> MindConfig:
@@ -290,6 +310,7 @@ class MindConfig:
             presence_wakes=flag("BRAIN_MIND_PRESENCE_WAKES", cls.presence_wakes),
             presence_confirm=flag("BRAIN_PRESENCE_CONFIRM", cls.presence_confirm),
             inner_life=flag("BRAIN_MIND_INNER_LIFE", cls.inner_life),
+            rest_circadian=flag("BRAIN_REST_CIRCADIAN", cls.rest_circadian),
         )
 
 
@@ -499,9 +520,16 @@ class MindLoop:
             )
 
     async def tick_drives(self) -> dict[str, Any]:
+        """Task 212: the night curve's knob is threaded in beside `tz`.
+
+        `mind` declares `dependencies = []` and never reads the brain's
+        environment, so this is the only way the needs can follow
+        `BRAIN_REST_CIRCADIAN` -- the same shape `tz` already has.
+        """
         async with self._lock:
             return await asyncio.to_thread(
-                residents.drives_tick, self.store, self.now(), tz=self.config.tz
+                residents.drives_tick, self.store, self.now(), tz=self.config.tz,
+                circadian=self.config.rest_circadian,
             )
 
     async def tick_taste(self) -> dict[str, Any]:

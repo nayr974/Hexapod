@@ -1010,7 +1010,10 @@ def test_STAGES_3_TO_7_THE_GLANCE_THE_IDLE_RELEASE_AND_THE_WAY_BACK(
         noon, last_engaged_at=noon - drives_mod.RESTLESS_FULL_MIN * 60.0)
     assert levels["restless"] == 1.0, levels
     #: The row's SHAPE is the production writer's, asserted against it.
-    row = {"ts": noon, "levels": levels, "chronic": {}}
+    #: TASK 212 added `circadian_mult` to the production writer's row (the
+    #: multiplier the levels grew under). 1.0 is the knob-off reading, which
+    #: is what `drives_tick` writes for the `reference` below.
+    row = {"ts": noon, "levels": levels, "chronic": {}, "circadian_mult": 1.0}
     reference = residents_mod.drives_tick(
         Store.open(tmp_path / "drives-shape.db"), noon)
     assert set(row) == set(reference), set(row) ^ set(reference)

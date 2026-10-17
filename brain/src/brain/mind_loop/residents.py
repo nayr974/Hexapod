@@ -47,6 +47,7 @@ from mind.common import (
     append_ledger,
     as_float,
     as_int,
+    circadian_mult_at,
     epoch,
     iso,
     local_date,
@@ -580,17 +581,35 @@ def mark_lane_acted(store: Any, lane: str | None, now: float) -> None:
     write_state(store, NEED_STATE, row, writer=WRITER)
 
 
-def drives_tick(store: Any, now: float, *, tz: str = DEFAULT_TZ) -> dict[str, Any]:
+def drives_tick(
+    store: Any, now: float, *, tz: str = DEFAULT_TZ, circadian: bool = False
+) -> dict[str, Any]:
     """The drives engine's job: levels now, chronic over seven days.
 
     `drives.tick` writes nothing (rule 97: the engine owns no state), so the
     job's durable output is this row -- the need lane's input, re-elected every
     ten seconds by `need_lane` above without re-walking twelve hours of
     presence samples and a week of mood history.
+
+    `circadian` is `BRAIN_REST_CIRCADIAN`'s live state, arriving as a parameter
+    from `MindLoop.tick_drives` because `mind` must not read the brain's env
+    (task 212).
+
+    **`circadian_mult` ON THE ROW ANSWERS "WHAT IS IT NOW", AND ONLY THAT.**
+    This is a `state` row keyed by name and overwritten every ten minutes, so
+    it keeps no history and a night's series cannot be read from it -- the
+    `state`-row rule CLAUDE.md states ("a state row answers what is it now,
+    never how long has it been"). The series lives on the append-only
+    `mood_history` ledger rows, which already carry the three levels and now
+    carry this multiplier beside them (`mood.history_row`, read through from
+    this very field so the number on a history row is literally the multiplier
+    those levels grew under, not one recomputed at the mood tick's own clock).
+    1.0 with the knob off, which is the honest reading and not a placeholder.
     """
-    levels = drive_engine.tick(store, now, tz=tz)
+    levels = drive_engine.tick(store, now, tz=tz, circadian=circadian)
     chronic = drive_engine.chronic(drive_engine.read_history(store, now), now)
-    row = {"ts": now, "levels": levels, "chronic": chronic}
+    mult = circadian_mult_at(now, tz=tz) if circadian else 1.0
+    row = {"ts": now, "levels": levels, "chronic": chronic, "circadian_mult": mult}
     write_state(store, DRIVES_STATE, row, writer=WRITER)
     return row
 

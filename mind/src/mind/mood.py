@@ -594,6 +594,10 @@ def fresh_state(now: float, *, alone: bool, tz: str = DEFAULT_TZ) -> dict[str, A
         "frustration": 0.0,
         "drives": {},
         "drives_updated_at": None,
+        #: Task 212: the night curve's divisor the `drives` above grew under.
+        #: `None` until a drives row has been read, never 1.0, because "not
+        #: measured" and "1x" are different facts (the three-zeros rule).
+        "circadian_mult": None,
         "stance": {"vector": dict(NEUTRAL_STANCE), "bands": {}, "line": ""},
         "label": "",
         "energy": "",
@@ -854,6 +858,15 @@ class MoodInputs:
     curiosity_salience: float = 0.0
     curiosity_question: str = ""
     drives: Mapping[str, float] | None = None
+    #: **THE MULTIPLIER THOSE `drives` GREW UNDER** (task 212). Read through
+    #: from `state.mind.drives.circadian_mult`, where `residents.drives_tick`
+    #: writes it, rather than recomputed at this tick's clock -- the mood tick
+    #: runs every 900 s and the drives tick every 600 s, so a recomputed value
+    #: would be a different instant's multiplier sitting beside those levels.
+    #: `None` means the drives row carried none (a store written before 212),
+    #: which `integrate` leaves off the state rather than filling with 1.0: a
+    #: pre-212 row and a 1x row are different facts.
+    circadian_mult: float | None = None
 
 
 def standing_appraisal(
@@ -1121,6 +1134,10 @@ def read_inputs(
     #: old behaviour exactly when the row is missing.
     drives_row = read_state(store, "mind.drives") or {}
     levels = drives_row.get("levels")
+    #: TASK 212: the multiplier beside the levels, read from the SAME row in
+    #: the same call, so the pair on a `mood_history` row is one reading. A
+    #: missing key reads None (a store written before 212), not 1.0.
+    row_mult = drives_row.get("circadian_mult")
     return MoodInputs(
         present=present,
         unknowns=unknowns,
@@ -1131,6 +1148,7 @@ def read_inputs(
         charge=resolve,
         drives={str(k): as_float(v) for k, v in levels.items()}
         if isinstance(levels, dict) and levels else None,
+        circadian_mult=float(row_mult) if isinstance(row_mult, (int, float)) else None,
     )
 
 
@@ -1272,6 +1290,15 @@ def tick(
     if inputs.drives is not None:
         state["drives"] = dict(inputs.drives)
         state["drives_updated_at"] = now
+    #: TASK 212, and SEPARATELY from `drives` above on purpose: a drives row
+    #: can carry the multiplier with empty levels (a cold store ten minutes
+    #: into a boot), and gating this on `inputs.drives` would have made the
+    #: multiplier invisible exactly in the window where the levels are
+    #: uninformative. `None` leaves the field as it was, which is 192 step 0a's
+    #: lesson applied before it can happen again: a declared field whose
+    #: producer never runs reads as "never measured" for the life of the table.
+    if inputs.circadian_mult is not None:
+        state["circadian_mult"] = float(inputs.circadian_mult)
 
     # Derived, in the order the consumers read them.
     vb = valence_baseline(
@@ -1334,7 +1361,26 @@ def history_row(state: Mapping[str, Any], now: float) -> dict[str, Any]:
         "bored": round(as_float(state.get("bored")), 4),
         "r": round(as_float((state.get("stance") or {}).get("vector", {}).get("readiness")), 4),
         "drives": dict(state.get("drives") or {}),
+        #: **THE NIGHT'S FIGURE, READABLE FROM ROWS** (task 212, item 4). These
+        #: rows are append-only and already carry the three levels, so one key
+        #: here turns "what is the need now" into "the need's level per hour
+        #: with the multiplier beside it", which is what RYAN-DECISIONS 86's
+        #: first-night read asks for and what the `state.mind.drives` row the
+        #: brief named could never answer (it is overwritten every ten minutes
+        #: and by morning holds one value).
+        #:
+        #: **`None` IS A READING AND NOT A MISSING NUMBER**: it says this row
+        #: predates 212 or no drives row had been written yet. 1.0 says the
+        #: knob was off or the hour was a daytime hour, which is a measurement.
+        #: Collapsing the two would be the three-zeros fault (a zero meaning
+        #: "not measured" beside zeros that were measured).
+        "circadian_mult": _mult_or_none(state.get("circadian_mult")),
     }
+
+
+def _mult_or_none(value: Any) -> float | None:
+    """`round(value, 4)` for a number, `None` for anything else."""
+    return round(float(value), 4) if isinstance(value, (int, float)) else None
 
 
 # Rule 23's day offset is NOT here, and mood has no nightly half. It runs as the
