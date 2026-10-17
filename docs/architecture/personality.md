@@ -145,7 +145,12 @@ posture on its own; the brain's gaze policy chooses *where the head is looking*
 as a policy, not a target: explore the room with check-ins, follow a person,
 glance, look away, orient to a sound. Rest scales and then silences every idle
 policy; asleep, every policy stops and the head drifts to a centred sleep pose,
-tracking resuming only on a wake (RYAN-DECISIONS 68). Focus on a person decays
+tracking resuming only on a wake (RYAN-DECISIONS 68). Every pose row names
+the person the head was being told to look at, under which policy and when
+(`who`, `policy`, `who_at`), and a row is written when the target changes as
+well as when the head starts or stops, so where the head looked is a record and
+not an inference, and arrival-to-first-look is one join (210 step 3, in the tree
+2026-10-17, live at its publish). Focus on a person decays
 with interaction, so the robot does not stare (26.6).
 
 **3.2 Openness (the visible state).** One variable, rendered as a motion
@@ -163,7 +168,11 @@ openness but resting, and its outcomes are learned separately from the
 robot's own initiations. An arrival is the first bid: a new person is answered
 with a glance when the robot is awake and ends sleep by the event itself, before
 any greeting; the greeting, if one comes, is a separate act, and at most one
-wake per visit speaks (210, in the tree 2026-10-16, live at its publish).
+wake per visit speaks (210, in the tree 2026-10-16, live at its publish). The
+glance is gated on the person being minted, never on a timer, so a stranger is
+looked at on the first frame rather than at the next check-in up to ninety
+seconds away, and the robot never glances at the person it is looking away from
+(210 step 5, in the tree 2026-10-17, live at its publish).
 
 **3.4 Motives and the agenda (L2).** Wants are candidates with a value in one
 cost unit: connection (from the needs), curiosity (a new object, a changed

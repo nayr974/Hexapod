@@ -214,3 +214,22 @@ receipt (FULL; the replay arm on gx10-1 named), the 3.1 row moved, and step 4's
 read after the restart. Code to origin when green and gx10-1 told directly "210
 on origin at <hash>". Report once at done. Order on gx10-2: 208's done report,
 then 210 (steps 2 and 3, then 5), then 209, 207, 199.
+
+LANDED 2026-10-17 19:06Z (gx10-2): steps 3 and 5 on origin at d09a289d and 866862fd, results
+210's receipt and step sections at 22142571, gates210 GREEN and FULL (five gates,
+9,209 passed plus 14 skipped in each of three orders, the clock at three offsets);
+the 3.1 audit row moved in the same push (4e2b257f) and the planning session wrote
+the prose lines in sections 3.1 and 3.3 at this landing. Step 3 carries a THIRD key
+(`who_at`) where this brief said two, so that `who` is not a fossil once the relay
+stops commanding, and the ledger edge fires on a target change as well as
+`moving`, because a moving-only edge misses the retarget of a head already in
+motion, the case step 4 asks about; pose-row volume rises by that rate, unmeasured
+live. Step 5 gates the glance on the MINT, not a timer, and `Away` never glances at
+the person it avoids (the first cut did; its own arm caught it). Owed: step 4
+(gx10-1, after the restart that carries this code, which is 218's) and the two
+replay-marked tests on gx10-1 against origin's tree; the cv2 overlay set is not
+owed, a FULL receipt on gx10-2 runs it. Two faults of gx10-2's in the record:
+results sections appended under the BRIEF's filename, a second results file for
+one task, refused by `record_check` at the push gate and folded back; and suite
+counts quoted as bare `passed`, which results 210's receipt section corrects to
+passed plus skipped with the skip set named.

@@ -3668,6 +3668,27 @@ other worker's box; a brief names the box it is for.
   runs in it, the tree id (`git rev-parse HEAD^{tree}`) is printed beside the
   verdict, and a red that did not change after a fix is compared against the
   fix's own impossible output before it is called the fix failing.
+- A CHECK'S SOUNDNESS CAN DEPEND ON WHERE IT RUNS, AND ITS VERDICT NEVER SAYS SO
+  (2026-10-17, gx10-2's count of one family, five in a day, the planning session's words):
+  `push_gate.sh` deriving `$REPO` from its own path so a docs push from a worktree
+  rebased the live tree; `make lint` from a worktree building a venv inside it on
+  the engine's disk; a worktree's tests resolving the live tree's packages for want
+  of a PYTHONPATH; `--push-docs`'s hash check sound only because of the order two
+  commands happened to be typed; and a results append under the brief's filename
+  while every read used a glob that matched the real file, so the build never saw
+  the second file (caught by `record_check` at the gate, 210). Every one PRINTED the
+  path it had resolved and none warned, because the place was derived and trusted
+  rather than handed in and asserted. The form: a tool takes the place it acts on
+  as an argument (the tree, the file, the src dir), prints what that argument
+  resolved to beside what it was handed, and refuses when they differ; a glob is a
+  discovery step whose match is asserted to be the file about to be written, never
+  the write's target; and a results append targets the file that already holds the
+  task's sections, read from `ls`, not the brief's name. And a SUITE COUNT TRAVELS
+  AS PASSED PLUS SKIPPED WITH THE SKIP SET NAMED (results 210's receipt section,
+  gx10-1's reconciliation): two runs on one box an hour apart read 9,199+15 and
+  9,198+16, both 9,214, one test moved between buckets by the environment, so a
+  bare `passed` compares two denominators and a difference of one between boxes
+  is a skip, not a test.
 - A WATCHER'S COMPLETION DRIVES THE NEXT ACTION, OR IT IS THE NINE-DAY WAITER IN
   A SHORTER FORM: on 2026-10-08 gx10-2's receipt gatespg2 closed GREEN at
   08:49:39Z, its watcher wrote DONE at 08:49:58Z, and nobody read the log for
