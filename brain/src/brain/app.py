@@ -2007,9 +2007,10 @@ class Brain:
         )
         from .context.recall import embed_turn, recall_for_turn
         from .gateway import GatewayConfig, ModelGateway, TierConfig, store_ledger_sink
+        from .social.l4 import speakable as _l4_speakable
         from .store import Store, StoreServer
         from .turn import LoopClock, RunEngine
-        from .turn.gates import GateStack, SilenceHold
+        from .turn.gates import GateStack, RemarkHold, SilenceHold
 
         cfg = self.config
         self.store = Store.open(pathlib.Path(cfg.store_path).expanduser())
@@ -2428,6 +2429,22 @@ class Brain:
             gate=self.gates,
             silence=(
                 (lambda: SilenceHold(gate_cfg.head_hold_max_chars)) if cfg.silence else None
+            ),
+            #: TASK 219 STEP 2: THE REMARK'S HOLD, AND THE ONE PLACE THE TWO
+            #: HALVES MEET. The engine holds a remark run's speech to the
+            #: terminal and asks THIS predicate whether the classified reply may
+            #: be spoken; the predicate is `brain.social.l4.speakable`, which is
+            #: `parse_words` plus the 400-character bound pinned beside the
+            #: frame text that asks for "a sentence or two". `turn/` cannot
+            #: import `social/` (the cycle `turn/states.py`'s `SOCIAL_TRIGGER`
+            #: note names), so the wiring is here, where both are already in
+            #: scope -- the same arrangement the gates and the recall hooks have.
+            #:
+            #: Behind `cfg.silence` beside `silence` itself: with the head-hold
+            #: off there is no hold to extend, and a remark then streams as it
+            #: did before 219, which is the honest meaning of that knob.
+            remark_silence=(
+                (lambda: RemarkHold(speak=_l4_speakable)) if cfg.silence else None
             ),
             # Task 11 Part C: the recall block on the interactive turn, and the
             # `embeddings` row after each `turns` row (store contract rule 6).

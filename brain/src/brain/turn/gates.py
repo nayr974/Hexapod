@@ -1380,6 +1380,131 @@ class SilenceHold:
         return held, False
 
 
+class RemarkHold(SilenceHold):
+    """**TASK 219 STEP 2: the remark's head-hold, extended to the TERMINAL.**
+
+    A remark run (`states.SOCIAL_TRIGGER`, the string `"proactive"` -- never
+    the admission priority 20, which `ritual` shares) is a DELIBERATION until
+    its last token: `l4.words` reads the whole reply at the terminal and only
+    then knows whether it was `words`, `STAY_SILENT` or an `INSTEAD: <n>`.
+    `SilenceHold` releases at the first character that is not a possible
+    sentinel, which for a remark is the first character of the deliberation --
+    so on turn 9661 (2026-10-17 19:20:49.048Z, 1,085 chars, 14 clauses,
+    76,900 ms of speech) four clauses were handed to TTS before the terminal
+    existed, three had finished playing, and the first clause's audio was
+    requested **12,910 ms before the reply could be classified**. The robot
+    said its reasoning out loud. That is the live defect this subclass closes.
+
+    So: `feed` **never** releases, and there is no fail-open cap -- the whole
+    point is that the cap is what let the head out. `flush` is the one decision
+    point, and it has three outcomes:
+
+    * the reply carries the sentinel anywhere -> `("", True)`, the decline,
+      byte-identical to `SilenceHold`'s own path, so `_terminal_for` reads
+      `structural-silence` and the assistant row is `""` exactly as today;
+    * `speak(reply)` is true -> `(reply, False)`: the words leave as ONE
+      release, which is the first thing the speaker hears of this run;
+    * otherwise -> `("", False)` with the text on `withheld`: the record keeps
+      what the robot wrote (rules 4's M1, "else withheld prose ... is lost
+      from wire AND log" -- and `l4` reads it off the `turns` row through
+      `deliver.await_terminal` to write the `overlong` row), and the speaker
+      never receives a byte of it.
+
+    **THE MECHANISM'S COST, MEASURED, AND IT IS THE FIRST SPOKEN WORD.**
+    Extending the hold to the terminal necessarily delays the first word of a
+    remark by the time between the first clause's audio request and the run's
+    terminal. Taken on gx10-1 2026-10-17 23:26Z over every `kind='words'`
+    remark that has a `tts_trace` and a terminal (n=137, measured here):
+    **median 54 ms**, mean 759 ms, p95 2,650 ms, p99 3,525 ms, max 12,910 ms.
+    The max is turn 9661 itself, which this hold now refuses outright, so the
+    cost on the replies that are still SPOKEN is the n=136 subset inside the
+    400-character bound: mean 670 ms, **worst case 3,525 ms**. Half of all
+    remarks are delayed by less than a sixteenth of a second. The query is in
+    `docs/results` beside this step; it joins `l4_words.run_id` to the
+    `tts_trace` row's `t0_ts` and `MIN(clauses[].t_request_ms)` and to the
+    `runs` row's terminal `ts`, projecting those columns and never a clause.
+
+    **`speak` IS INJECTED AND IS NOT SPELLED HERE.** The predicate is
+    `l4.speakable` -- `parse_words` plus the 400-character bound, both of which
+    live beside the frame text that asks for "a sentence or two". `turn/`
+    importing `brain/social/` would be the cycle `turn/states.py` exists to
+    avoid (its `SOCIAL_TRIGGER` note says so), and a second spelling of the
+    bound here would be a gate and a row that could disagree about whether the
+    robot was allowed to speak. `app.py` wires the two together; a hold built
+    with no predicate speaks NOTHING, because no predicate is not a pass.
+    """
+
+    __slots__ = ("speak", "withheld")
+
+    #: Read by `engine._flush_hold`: this hold is not flushed by a mid-run
+    #: event. The ToolCallDelta branch flushes the ordinary head-hold on
+    #: purpose ("a tool call means this is a WORKING turn ... flush it as
+    #: speech NOW"), and turn 9661's run made a tool call BETWEEN its two
+    #: `turn_request`s -- so a hold that honoured that flush would hand the
+    #: deliberation to the speaker through the one door this step closes.
+    holds_to_terminal = True
+
+    def __init__(self, speak: Any = None) -> None:
+        # `max_chars` is the base class's 512-character fail-open and is DEAD
+        # here -- `feed` below never consults it. Set to 0 rather than left at
+        # 512 so a reader who prints this hold's `max_chars` is not told a
+        # bound that is not applied; the only bound a remark has is `speak`'s.
+        super().__init__(max_chars=0)
+        self.speak = speak
+        self.withheld = ""
+
+    def feed(self, text: str) -> str:
+        """Hold. Always, to the terminal, with no cap and no fail-open."""
+        if not text:
+            return ""
+        if not self.classifying:
+            # Post-flush, exactly as the base class: the hold is spent and a
+            # late delta (a continuation after the terminal decision) passes.
+            return text
+        self.held += text
+        return ""
+
+    def flush(self) -> tuple[str, bool]:
+        if self._flushed:
+            return "", self._declined
+        self._flushed = True
+        held, self.held = self.held, ""
+        self.classifying = False
+        if contains_sentinel(held):
+            self._declined = True
+            return "", True
+        if held and self._speakable(held):
+            return held, False
+        self.withheld = held
+        return "", False
+
+    def take_withheld(self) -> str:
+        """The unspoken reply, ONCE, and emptied by the taking.
+
+        **Why this is a take and not a read.** `_flush_hold` is called twice on
+        every run -- `_terminal_for` first, then `_finalize` for the abort and
+        error paths -- and `flush` itself is idempotent by a latch, so a reader
+        that merely *read* an attribute here would append the whole reply to
+        `run.text` a second time. It did, the first time this was written, and
+        the arm that caught it is
+        `test_an_overlong_remark_reaches_the_speaker_not_at_all`'s record
+        assertion: the assistant row held 2,170 characters for an 1,085-
+        character reply. A latch beside a latch is one latch too few.
+        """
+        held, self.withheld = self.withheld, ""
+        return held
+
+    def _speakable(self, text: str) -> bool:
+        """The injected verdict, never an exception and never a default pass."""
+        if self.speak is None:
+            return False
+        try:
+            return bool(self.speak(text))
+        except Exception:  # noqa: BLE001 - a raising predicate is a refusal
+            log.warning("remark hold: the speakable predicate raised", exc_info=True)
+            return False
+
+
 # ------------------------------------------------------------- the stack
 
 
@@ -2187,6 +2312,7 @@ __all__ = [
     "FloorTracker",
     "GateConfig",
     "GateStack",
+    "RemarkHold",
     "RestScalar",
     "Ruling",
     "SilenceHold",

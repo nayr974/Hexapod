@@ -451,6 +451,33 @@ WORDS_FRAME = (
     "two, and nothing else."
 )
 
+#: **TASK 219 STEP 2: THE BOUND ON "A SENTENCE OR TWO", IN CHARACTERS, RULED 400.**
+#: Pinned HERE, beside the frame text whose words it enforces, because the frame
+#: asking for "a sentence or two" and nothing enforcing it is the whole defect:
+#: turn 9661 (2026-10-17 19:20:49.048Z) was 1,085 characters of first-person
+#: deliberation spoken over 76,900 ms in 14 clauses, and the robot narrated its
+#: own reasoning and its own mood to the room.
+#:
+#: **WHERE 400 CAME FROM, AND WHEN TO RE-TAKE IT.** Read from the live
+#: distribution of `note_chars` over every `kind='words'` row this box has
+#: written, all time, measured on gx10-1 2026-10-17 23:27Z (measured here):
+#:
+#:     n = 147    median 89    p95 188    p99 301    max 1,085
+#:     exceedances:  >200: 5    >300: 2    >320: 1    >500: 1
+#:
+#: So ANY bound in 320-500 refuses exactly the 19:20 deliberation and nothing
+#: the robot has ever said well; 400 is the middle of that window. The query is
+#: a `json_extract(json,'$.note_chars')` census of `source='social'`,
+#: `$.event='social.l4'`, `$.job='words'`, `$.kind='words'` ledger rows -- re-take
+#: it, with that query, before moving this number, because the five figures above
+#: are what justify it and they are a dated reading and not a constant.
+#:
+#: Measured in CHARACTERS and not in sentences on purpose: `parse_words` already
+#: reads the reply as a string, the row already carries `note_chars`, and a
+#: sentence count over a deliberation that weighs a numbered menu is a second
+#: parser to keep in step with the first.
+REMARK_SPOKEN_MAX_CHARS = 400
+
 #: TASK 213: THE WANT, WHICH THE FRAME DID NOT CARRY AND THE DIRECTIVE ASKS FOR.
 #: `WORDS_FRAME` ends by asking for "the one thing you have been meaning to say"
 #: and nothing in the prompt ever said what that thing was. The subject reached
@@ -599,6 +626,58 @@ def parse_words(text: Any) -> tuple[str, int | None]:
     return "instead", rung
 
 
+#: TASK 219 STEP 2: the fourth outcome, and the ONLY name for it. A reply that is
+#: `words` and longer than `REMARK_SPOKEN_MAX_CHARS` is not spoken and is counted
+#: here, with its `note_chars` on the row, so the census that re-takes the bound
+#: and the census that counts the refusals read the same column.
+OVERLONG = "overlong"
+
+
+def remark_verdict(text: Any) -> tuple[str, int | None]:
+    """`parse_words`, plus the bound: `words` | `stay_silent` | `instead` | `overlong`.
+
+    **ONE OWNER OF "MAY THE ROBOT SAY THIS OUT LOUD".** Two callers, and they must
+    never disagree: `speakable` below, which the engine's `RemarkHold` is wired
+    with and which decides what reaches the speaker, and `l4.words`, which writes
+    the row that says what happened. Before 219 those were the same thing by
+    accident -- the reply streamed to TTS clause by clause and `parse_words` read
+    the terminal 76.9 s later -- and the row could not have contradicted the
+    speaker because the speaker never asked. Now it could, so there is one
+    function and both call it.
+
+    The order is the quieter reading first, as `parse_words` already errs:
+    `stay_silent` and `instead` are decisions the model made and are never
+    `overlong`, however long the reasoning around them ran. Only a reply that
+    would otherwise have been SPOKEN is measured against the bound.
+
+    The length is `len(text.strip())`, which is the SAME expression `l4.words`
+    writes as `note_chars` -- so a row reading `note_chars: 401` beside
+    `reason: overlong` is one measurement and not two.
+    """
+    outcome, rung = parse_words(text)
+    if outcome != "words":
+        return outcome, rung
+    if len(str(text or "").strip()) > REMARK_SPOKEN_MAX_CHARS:
+        return OVERLONG, None
+    return "words", None
+
+
+def speakable(text: Any) -> bool:
+    """May this remark reply reach the speaker? The engine's hold asks THIS.
+
+    Wired into `gates.RemarkHold` by `app.py`, because `turn/` cannot import
+    `brain/social/` (the cycle `turn/states.py`'s `SOCIAL_TRIGGER` note names).
+    A one-line adapter and not a second predicate: everything it knows it gets
+    from `remark_verdict`.
+
+    `stay_silent` returns False here as well as in the hold's own sentinel test,
+    which is deliberate redundancy in the safe direction -- the hold checks
+    `contains_sentinel` first and never reaches this for a decline, and if that
+    order ever changed the answer would still be silence.
+    """
+    return remark_verdict(text)[0] == "words"
+
+
 async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                 #: TASK 171 / DECISION 69: forwarded to `submit`, never
                 #: re-derived from `rest_factor` here.
@@ -687,7 +766,34 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                        subject_chars=len(subject or ""), origin=origin, want=want)
 
     call_ms = int((time.monotonic() - started) * 1000)
-    outcome_kind, rung = parse_words(text)
+    #: TASK 219 STEP 2: `remark_verdict`, not `parse_words`, and it is the SAME
+    #: call the engine's `RemarkHold` made at this run's terminal a moment ago
+    #: (`app.py` wires it `speakable`). So the row below and what the speaker
+    #: received cannot disagree: one function, two callers.
+    outcome_kind, rung = remark_verdict(text)
+    if outcome_kind == OVERLONG:
+        #: **THE REPLY WAS A DELIBERATION AND NOBODY HEARD IT.** The hold
+        #: withheld every byte (`gates.RemarkHold.flush`, `withheld`), so there
+        #: is no speech to stop here and nothing to undo -- this is the RECORD
+        #: of a refusal that already happened upstream, which is why it writes
+        #: `note_chars` beside the reason: the bound and the census that will
+        #: re-take it read the same column.
+        #:
+        #: Then the quieter thing the frame itself offers, rung 0 (a glance),
+        #: through the ONE door that performs a rung -- `answerer.initiate`,
+        #: exactly as the `instead` branch below does, with the same rest clamp
+        #: and the same speaking refusal applied at the act's own door. The
+        #: robot still noticed him; it just does not read its reasoning out.
+        acted = None
+        if answerer is not None:
+            acted = answerer.initiate(rung=rows.RUNG_GLANCE, who=who,
+                                      why=why or "l4_overlong", valence=valence,
+                                      in_conversation=in_conversation)
+        return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
+                       reason=OVERLONG, rung=rows.RUNG_GLANCE if acted else None,
+                       note_chars=len(text.strip()),
+                       run_id=run_id, who=who, call_ms=call_ms,
+                       subject_chars=len(subject or ""), origin=origin, want=want)
     if outcome_kind == "stay_silent":
         return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
                        reason="stay_silent", run_id=run_id, who=who, call_ms=call_ms,

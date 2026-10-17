@@ -134,7 +134,7 @@ from .pacing import (
 )
 from .played import PLAYED
 from .sampling import TurnSampling
-from .states import ROBOT_TURN_SOURCES, Admission, RunState
+from .states import ROBOT_TURN_SOURCES, SOCIAL_TRIGGER, Admission, RunState
 from .turn_route import (
     MERGE_MAX_CHARS,
     MERGE_WINDOW_S,
@@ -545,6 +545,12 @@ class RunEngine:
         pacing: PacingConfig | None = None,
         speech_progress: Callable[[str], SpeechProgress | None] | None = None,
         silence: Callable[[], Any] | None = None,
+        #: TASK 219 STEP 2: the REMARK run's hold (`gates.RemarkHold`), which
+        #: holds every delta to the terminal. A separate factory and not a flag
+        #: on `silence`, because the predicate it carries is
+        #: `brain.social.l4.speakable` and this module cannot import it: `app.py`
+        #: builds both and hands them over. `None` is today's behaviour.
+        remark_silence: Callable[[], Any] | None = None,
         recall: Callable[..., Any] | None = None,
         recall_deadline_s: float = RECALL_DEADLINE_S,
         embed: Callable[..., Any] | None = None,
@@ -612,6 +618,7 @@ class RunEngine:
         #: still the zero-delta terminal, only now nothing can produce it but
         #: an empty reply.
         self.silence = silence
+        self.remark_silence = remark_silence
         #: Task 11 Part C, wired here by `brain.app`. `recall` is the awaited
         #: hook that produces this turn's recall block --
         #: `brain.context.recall.recall_for_turn(store, text, deadline_s=...,
@@ -2561,7 +2568,7 @@ class RunEngine:
         while True:
             with_tools = run.tool_iterations < self.max_tool_iterations
             run.tool_specs = specs if with_tools else None
-            mark = len(run.text)
+            mark = len(self._written(run))
             state, reason = await self._stream_once(session, run)
             calls, run.pending_tool_calls = run.pending_tool_calls, []
             if not with_tools:
@@ -2584,7 +2591,8 @@ class RunEngine:
             # The dead-air backstop, BEFORE the assistant message is built, so
             # a line the robot says is a line the model is shown it said.
             self._speak_placeholder(session, run, calls)
-            run.tool_messages.append(self._assistant_tool_message(run, calls, run.text[mark:]))
+            run.tool_messages.append(
+                self._assistant_tool_message(run, calls, self._written(run)[mark:]))
             # The run stays WATCHED across its tools (the 6.1 additions of
             # 2026-09-06). The watchdog is an inactivity timer, and until this
             # line every streaming path disarmed it in its own `finally`, so a
@@ -2692,6 +2700,20 @@ class RunEngine:
         resume. See `_stream`, "Interaction with the paced and hold modes".
         """
         if run.tool_iterations:
+            return await self._stream_continuous(session, run)
+        if self._holds_to_terminal(run):
+            # **TASK 219 STEP 2, AND THIS IS NOT AN OPTIMISATION.** Both paced
+            # modes measure their own progress in RELEASED text -- `_one_request`
+            # returns `"".join(parts)`, and `parts` is what `_consume` let out --
+            # so a run that releases nothing until its terminal reads as a reply
+            # that produced nothing. Live (`BRAIN_DECODE_PACING=first_clause_hold`,
+            # `~/.config/hexapod/brain.env:97`) that would have hit
+            # `_stream_first_clause_hold`'s `done = not aborted and (not text or
+            # produced < take)`: `text` is `""`, so `done` is True and the remark
+            # would be TRUNCATED at request 1's token budget and never continued.
+            # A remark has no first clause to pace -- nothing of it is audible
+            # before the terminal either way -- so it takes the one path that
+            # measures nothing: continuous.
             return await self._stream_continuous(session, run)
         if (self.pacing.paced or self.pacing.hold) and self._progress_for(
             run.session_id
@@ -3641,7 +3663,7 @@ class RunEngine:
             # NOW" (`engine.py:1198-1206`, 2026-06-14): the held head is the
             # spoken placeholder in front of the tool, and holding it until the
             # tool returns is the dead air the placeholder exists to prevent.
-            self._flush_hold(session, run)
+            self._flush_hold(session, run, mid_run=True)
             if run.tool_specs:
                 run.pending_tool_calls.append(delta)
             else:
@@ -3680,14 +3702,68 @@ class RunEngine:
         return ""
 
     def _hold_for(self, run: Run) -> Any:
-        """This run's head-hold, made on first use (task 11 Part B.4)."""
+        """This run's head-hold, made on first use (task 11 Part B.4).
+
+        **TASK 219 STEP 2: a REMARK run gets a different hold.** Selected on the
+        trigger STRING (`SOCIAL_TRIGGER`, `"proactive"`) and never on the
+        admission priority 20, which `ritual` shares -- a priority test would
+        put every ritual turn behind the terminal too. A remark's reply is a
+        deliberation until its last token and `l4.words` only classifies it at
+        the terminal, so `gates.RemarkHold` holds every delta that far; the
+        ordinary hold, and therefore every ordinary reply, is untouched.
+
+        `remark_silence` unwired means today's behaviour, deliberately: this
+        picks the remark hold only when the app has given it one, so a caller
+        that wires `silence` alone (every test harness written before 219, and
+        `BRAIN_SILENCE=0`) still gets exactly the hold it asked for.
+        """
         hold = self._holds.get(run.run_id)
         if hold is None:
-            hold = self.silence() if self.silence is not None else None
+            factory = self.silence
+            if run.turn.trigger == SOCIAL_TRIGGER and self.remark_silence is not None:
+                factory = self.remark_silence
+            hold = factory() if factory is not None else None
             self._holds[run.run_id] = hold
         return hold
 
-    def _flush_hold(self, session: _Session, run: Run) -> bool:
+    def _written(self, run: Run) -> str:
+        """Everything the model has written on this run: RELEASED plus still HELD.
+
+        **TASK 219 STEP 2, and it is the tool loop's correctness and not a
+        nicety.** `run.text` is the released text, and for an ordinary turn
+        that is the whole of it -- this returns `run.text` unchanged and every
+        pre-219 reading is byte-identical. For a remark the hold is still
+        holding the head when the tool result comes back, so
+        `_assistant_tool_message(run, calls, run.text[mark:])` would hand the
+        model an EMPTY assistant message and the model would start its reply
+        again from the top. The hold still holds the first attempt, so the two
+        would then be released as one reply: a duplicated deliberation, longer
+        than either, and more likely to be refused `overlong` for a reason that
+        was the engine's and not the model's.
+
+        The held text is NOT taken by this read. The model continues from it
+        (it is in the message) and the hold still holds it, so at the terminal
+        the hold's verdict is taken over head + continuation, which is the
+        whole reply exactly once.
+        """
+        hold = self._holds.get(run.run_id)
+        if hold is None or not getattr(hold, "holds_to_terminal", False):
+            return run.text
+        return run.text + (getattr(hold, "held", "") or "")
+
+    def _holds_to_terminal(self, run: Run) -> bool:
+        """Is this run's speech held until its terminal? (219 step 2.)
+
+        Read off the HOLD rather than off the trigger, so the one question
+        "will anything leave this run before its terminal" has one answer and
+        the two readers (`_flush_hold`'s mid-run refusal and `_stream_once`'s
+        routing) cannot disagree about a run.
+        """
+        return bool(getattr(self._hold_for(run), "holds_to_terminal", False))
+
+    def _flush_hold(
+        self, session: _Session, run: Run, *, mid_run: bool = False
+    ) -> bool:
         """End the head-hold classification. Returns "the run declined".
 
         The two rules of rules section 4 that live here: `engine.py:1240-1245`
@@ -3701,14 +3777,50 @@ class RunEngine:
         hold = self._holds.get(run.run_id)
         if hold is None:
             return False
+        if mid_run and getattr(hold, "holds_to_terminal", False):
+            # TASK 219 STEP 2. The ONE caller that passes `mid_run` is the
+            # `ToolCallDelta` branch, whose rule ("a tool call means this is a
+            # WORKING turn ... flush it as speech NOW") is right for an answer
+            # and is the exact door the 19:20 deliberation would still have
+            # walked out of: run `r7eaa9651b420` made a tool call BETWEEN its
+            # two `turn_request`s. A remark holds through it. Nothing else
+            # changes -- the tool_call FRAME is still emitted above this, so
+            # the console's chip still shows while the tool runs; what is
+            # withheld is the speech, which is the whole step.
+            return False
         released, declined = hold.flush()
+        take = getattr(hold, "take_withheld", None)
+        withheld = take() if callable(take) else ""
+        if withheld:
+            # TASK 219 STEP 2: THE RECORD WITHOUT THE WIRE. Rules 4's M1 says
+            # withheld prose must not be "lost from wire AND log"; 219 takes it
+            # off the wire on purpose, so the log is the only place left and it
+            # has to be kept. `run.text` is what `_persist_assistant_turn`
+            # writes, which is where `deliver.await_terminal` reads it and
+            # `l4.words` measures `note_chars` to write the `overlong` row.
+            # NOT emitted, and `run.seq` therefore stays where it was: the
+            # delta count is still the honest "nothing reached the speaker",
+            # which is what invariant 4 is defined on.
+            run.text += withheld
         if released:
             run.text += released
             self._emit_delta(session, run, released)
         return declined
 
     def _terminal_for(self, session: _Session, run: Run) -> tuple[RunState, str]:
-        declined = self._flush_hold(session, run)
+        # **TASK 219 STEP 2: THIS IS CALLED PER TOOL-LOOP ITERATION AND IS NOT
+        # ALWAYS THE TERMINAL.** `_tool_loop` runs `_stream_once` in a while
+        # loop and every path out of it ends here, so a run that asked for a
+        # tool reaches this method with more requests to come. For an ordinary
+        # turn flushing here is the point -- the head in front of the tool is
+        # the spoken placeholder. For a remark it would hand the deliberation's
+        # head to the speaker through the back of the same door `_consume`'s
+        # ToolCallDelta branch was closed at, and run `r7eaa9651b420` made a
+        # tool call, so this is the live shape and not a hypothetical. Pending
+        # calls ARE "the loop will go round again": `_tool_loop` continues on
+        # exactly `calls` being non-empty.
+        declined = self._flush_hold(
+            session, run, mid_run=bool(run.pending_tool_calls))
         if declined:
             # Rules 4, "Whole-turn SILENT test": the head never became speech.
             # `engine.py:1444-1456`: a SILENT on a direct turn is a misfire,
@@ -4477,6 +4589,18 @@ class RunEngine:
         the whole turn" is the rule's own wording.
         """
         if run.seq or run.finalized or self.tools is None:
+            return
+        if self._holds_to_terminal(run):
+            # TASK 219 STEP 2. The placeholder goes out through `_emit_delta`,
+            # which is the speaker, and `run.seq` -- the guard above -- is 0 for
+            # a remark precisely BECAUSE its hold has released nothing, so that
+            # guard reads "this turn has said nothing yet" and lets the line
+            # through. For a remark the honest reading of a zero seq is "and it
+            # may never say anything": the reply is still unclassified and may
+            # be `overlong` or `STAY_SILENT`, and a backstop line spoken in
+            # front of a refusal is the robot announcing a remark it then does
+            # not make. The dead air it exists to prevent is dead air a LISTENER
+            # is waiting through; nobody is waiting on an unprompted remark.
             return
         get = getattr(self.tools, "get", None)
         if get is None:
