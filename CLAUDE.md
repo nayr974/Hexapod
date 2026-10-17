@@ -4290,7 +4290,13 @@ other worker's box; a brief names the box it is for.
   FIVE by 05:2xZ, when brief 214 step 2 bounded a block by start and `ended`
   stamps on `scene.conversation`, which has no start field and a boolean `ended`,
   the first instance where the missing instrument was the mechanism and not the
-  proof (gx10-2 derived the span from the turns instead);
+  proof (gx10-2 derived the span from the turns instead); SEVEN by 2026-10-17 17:3xZ, in
+  a THIRD SHAPE, the line read without its consumer: brief 218 said three of five
+  `room_now` readers were blind from the planning session's read of the five cited
+  LINES, gx10-1's step 0 repeated the read, and the blob shows `predict.py:255-263`
+  and `vitals.py:376-385` falling through to the bare key three lines on, so one
+  faculty (`rhythm.py:608`) was blind, not three; a premise about a reader's
+  BEHAVIOUR is read to the end of the function, not to the end of the line;
   with one remedy; the two above name an instrument that cannot exist, and 213
   step 2b named a default shelf the writer never used (`inner_life.py:821`
   passes its own) while 213 step 2c sent the worker to call sites that were

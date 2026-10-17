@@ -57,7 +57,22 @@ rule that a faculty is never dropped without its row saying so.
   bare key "the gates' fixture", which is wrong: it is perception's live row),
   so they pay a dead read every tick and then get the room; THREE do not
   (`predict.py:257`, `rhythm.py:608`, `vitals.py:385`) and have read None on
-  every tick since they were written. CLAUDE.md records this row with one
+  every tick since they were written. [CORRECTED 2026-10-17 17:24Z, gx10-1 against the blob
+  at f0e01cd9: ONE is blind, not three. `predict.py:255-263` falls through to the
+  bare key on None; `vitals.py:376-385` reads the bare key FIRST and `read_state`
+  last; `rhythm.py:608` alone has no fallback. The planning session read the
+  cited line and not the three lines after it, and gx10-1's step 0 repeated the
+  read; both are the read-the-consumer rule broken at the line that quotes it.
+  The live footprint of the one blind faculty, all time: `state.mind.rhythm_now`
+  written every tick with `observed.present` None and 0 deviations, 0 ledger rows
+  with `source='rhythm'`, beside `mind.mood` and `mind.soma` writing the same
+  minute. AND THE SEAM ALONE WOULD MAKE RHYTHM WRONG: `tick_rhythm`
+  (`loop.py:577-581`) calls `tick()` with no `inputs`, `RhythmInputs.identities_present`
+  defaults to 0, so a sighted room with nobody counted emits `absence_unexpected`
+  with somebody standing there (measured on the live row: blind -> present None,
+  no deviations; seam only -> present False, `absence_unexpected`; seam plus the
+  derivation -> present True, none); the worker derives `identities_present`
+  through one copy (`rhythm.identities_in`), the right call.] CLAUDE.md records this row with one
   reader; the census says five. `read_state`'s docstring (`common.py:451-457`)
   says a read that fails proceeds without it, which is why no ERROR ever said
   so: the fail-open class, in the mind's own words.
@@ -135,7 +150,11 @@ rule that a faculty is never dropped without its row saying so.
    fixture-from-the-writer rule; `RoomStage.payload`, or the smallest real
    builder of that row) and asserts each of the five consumers sees it; on the
    pre-fix tree, by reverse-apply, `predict`, `rhythm` and `vitals` see None on
-   the same fixture, and that red is in the test's text. The results record,
+   the same fixture, and that red is in the test's text. [CORRECTED 2026-10-17 17:24Z: the
+   red is `rhythm` alone seeing None; `predict` and `vitals` already fall through.
+   The honest form is one blind faculty plus a per-reader before/after table with
+   a no-room control, and the publish's discriminator is the first `rhythm`
+   ledger row or non-null `observed.present` there has ever been.] The results record,
    per reader, what the faculty does differently with a room than without one
    (from its code, one line each), because that is the behaviour that has been
    missing. 3.1 of section 14 and the 4.x rows are the worker's to move if a
@@ -186,8 +205,14 @@ rule that a faculty is never dropped without its row saying so.
 - Section 2: the new site's row on the raising fixture; the pre-fix silence by
   reverse-apply; the live reader's kind.
 - Section 3: the comment before and after; what the two jobs.yaml tests assert.
-- Section 4: the five consumers before and after; the three reds on the pre-fix
-  tree; per faculty, the one line of behaviour a room changes.
+- Section 4: the five consumers before and after; the one red (`rhythm`) on the
+  pre-fix tree (corrected from three, 2026-10-17 17:24Z); per faculty, the one line of
+  behaviour a room changes; the `absence_unexpected` hazard and its derivation.
+- Section 8 names, not built: `residents.py:126`'s bare `"room_now"` literal where
+  `ROOM_STATE_KEY` exists; `vitals.py:210`'s 'absent until Phase 4' docstring;
+  `app.py:3156`'s bare `contextlib.suppress` on `self.integrations.attach(self.scheduler)`,
+  a fourth member of 2c's family directly above the new block; `supervisor.py:325`
+  citing `jobs.py:170-173` for a loop at 171-175.
 - Section 5: the nine-row decision table.
 - Section 6: the receipt and the publish step line.
 - Section 7: which audit rows moved, or that none did and why.
