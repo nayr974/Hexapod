@@ -1793,7 +1793,14 @@ other worker's box; a brief names the box it is for.
   coincidence and a day ahead on gx10-1 from 04:00Z to 11:00Z, which is how
   `store/boundary.py:_local_now` told the model the wrong calendar day seven hours
   a night and was latent on the box that tested it; a conversion into 'local'
-  names its zone from the owner, never the box, brief 211 step 2b) (and a log
+  names its zone from the owner, never the box, brief 211 step 2b; and ITS ROOT
+  WAS A CIRCULAR CITATION, gx10-1 2026-10-17 01:03Z: `jobs.yaml:18` said 'the box's own'
+  citing `boundary.py`, eleven lines above its own `timezone: America/Vancouver`,
+  and `boundary.py:9-11` cited `jobs.yaml:197-202`, lines a 69-line file does not
+  have, so the bare `.astimezone()` was deliberate on the authority of a file that
+  points back at it, and a reviewer who checked the citation found a citation; a
+  premise's citation is followed to a LINE THAT STATES IT, and two files that
+  cite each other for one premise have no source between them) (and a log
   whose lines carry a time and no DATE
   is windowed by position, a `tail` known to span only today, before any
   time pattern is applied: `grep '^16:4'` over five days of the engine's

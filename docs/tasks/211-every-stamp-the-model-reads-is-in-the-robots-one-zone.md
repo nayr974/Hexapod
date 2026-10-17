@@ -140,6 +140,32 @@ quoted here; those are its facts.)
    where both zones' dates agree, so the stored row is right by coincidence.
    The exposure is therefore the fallback path and first boot, which is what
    gx10-1's 05:00Z read measures; the function is fixed either way.
+   CORRECTED 2026-10-17 01:03Z (gx10-1, measured): two of the three `day_boundary`
+   callers deliberately pass NO session id (`scheduler/handlers.py:46-52`,
+   `console/api.py:1799`; only `app.py:2031` names one), so THE DAY KEY IS THE
+   SESSION ID NIGHTLY BY DESIGN (`store.py:439`; stored ids read as ISO dates,
+   len 10); it is right today only because the job fires at 11:00Z where both
+   zones agree. And the 05:00Z read could not catch the defect: `/health`'s
+   `prelude.service_day` is a boot constant (`app.py:5358`, one caller at
+   `:2208`) and `prelude_for_store` takes the stored `state.day_boundary` day
+   when the row exists; the read is RELABELLED (five surfaces, an AGREE
+   expected pre-fix, kept as a check that the boundary job wrote the right
+   day). THE EVIDENCE FOR 2b IS DETERMINISTIC: `service_day` driven at every
+   hour of 2026-10-17 returns a date one day ahead of the robot's in 7 of 24
+   hours (04:00Z to 10:00Z), and `service_day(utc)` equals
+   `service_day(utc.astimezone(Vancouver))` in 24 of 24, so `_local_now`
+   DISCARDS the zone it is handed; acceptance is that drive reading 0 of 24
+   ahead and the zone honoured. 2b's scope, smaller: `_local_now`,
+   `service_day`, `next_boundary` and `boundary_at` (the last two exported and
+   imported nowhere, fixed with the line they share), the `Today is` line,
+   direct callers outside the 11:00Z instant, and the two CIRCULAR comments
+   corrected: `jobs.yaml:18` cites `boundary.py` for 'the box's own' while
+   `:29` declares the zone, and `boundary.py:9-11` cites `jobs.yaml:197-202`,
+   lines that do not exist in a 69-line file. The memory-file half is latent
+   on this box (`~/.local/share/hexapod/memory` absent, `prelude.files: []`,
+   no writer under brain/) and is recorded, not built. The day-key count
+   becomes: session ids and day rows whose ISO date disagrees with the
+   robot-zone date of their own `ts`, counted by gx10-1, expected near zero.
 
 ## Done means
 
