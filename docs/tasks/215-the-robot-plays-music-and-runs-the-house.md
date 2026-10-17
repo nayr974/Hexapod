@@ -47,7 +47,13 @@ verbatim: "the robot isn't able to control home assistant or is able to play mus
 
 ## Steps
 
-0. **The house (gx10-1, when Ryan has written the two lines).** After RYAN-
+0. **The house (gx10-1, when Ryan has written the two lines).** DONE 2026-10-17 05:58Z:
+   restart 05:55:05.900Z to 05:55:08.251Z on the unchanged tree d07363ea (no code
+   published; the credentials file the one variable), gate OPEN all five clauses,
+   home_assistant reachable True with its family registered, roon reachable True
+   with `roon_status` offered, the briefing unchanged before and after (reachable,
+   summary fresh at 04:20:27Z, 30 items over 18 sources); 0 ERROR 3 WARNING in
+   the first minute, reseed lag 0.480 s. The first house request is Ryan's test. After RYAN-
    DECISIONS 89's first half lands in `integrations.env` (he writes `HA_URL`
    and `HA_TOKEN`; nobody reads the file back, its mode stays 600), gx10-1 takes
    a gated brain restart (operational, not held). AMENDED 2026-10-17 05:20Z on gx10-1's
