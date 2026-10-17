@@ -356,11 +356,74 @@ cannot be fitted afterwards: `/health.mind` 12 keys -> **10**, losing
 `pending`; `jobs.superseded` unchanged at the three. **Any other key moving is
 a finding, not noise** — one arm asserts exactly that offline.
 
+### 7.3 THE AFTER READ: it matches, and nothing else moved
+
+gx10-1, 2026-10-17T16:39:19.740Z, brain restarted 16:39:07Z into live tree
+`56ac9fb3` with `1f3d56a9` confirmed an ancestor of it.
+
+`/health.mind` key count 12 -> **10**: `appraiser`, `counters`, `enabled`,
+`hold`, `jobs`, `last_error`, `need_lane`, `presence_wakes`, `proposals`,
+`reflective`. `last_tick` present=False, `last_appraisal` present=False.
+`proposals` 7 -> **6**, `pending` gone. `jobs.registered` 21 unchanged,
+`jobs.superseded` unchanged at the three.
+
+**By set subtraction, which is what the offline arm asserts**:
+before-minus-`{last_tick, last_appraisal}` is byte-equal to after, and
+proposals-before-minus-`{pending}` is byte-equal to proposals-after. No third
+key moved. The prediction in 7.2 was written before the read and is unedited.
+
+That closes the brief's "done means": the census table, the fields gone, the
+test red on the pre-fix tree and green after, and the before/after key lists
+both in the record.
+
+### 7.4 A TOOLING FINDING FROM THE PUBLISH, verified at source
+
+gx10-1 hit this on its own docs push and sent it; it is checked here rather
+than relayed, because a correction from a reader who has been right all
+evening is still a claim.
+
+`tools/push_gate.sh:44-45` derives the repo from **the script's own location**
+(`HERE=$(dirname "${BASH_SOURCE[0]}")`, `REPO=${PUSH_GATE_REPO:-$HERE/..}`) and
+`:58` does `cd "$REPO"`. So invoking the MAIN CHECKOUT's copy by absolute path
+from a worktree operates on the main checkout. `verify_at_origin`
+(`:118-123`) then prints `ON ORIGIN <HEAD> tree <tree>` **for `$REPO`'s HEAD**
+and exits 0 — a true sentence about the wrong HEAD, over a push that was a
+no-op, with the caller's commit still unpushed and the verdict green. The
+documented override is `PUSH_GATE_REPO=<the worktree>` (`:42-43` says so, "for
+a worktree or a test fixture").
+
+**The sharp edge, stated more precisely than the symptom.** `--push` takes the
+receipted tree and ASSERTS it (`do_push`: `test "$have" = "$want"`, exit 4),
+so that route cannot report on a tree you did not hand it. **`--push-docs`
+takes no tree argument at all**, so on the docs route nothing compares what you
+meant to push with what was pushed, and `ON ORIGIN` is the only line — which
+answers "is `$REPO`'s HEAD on origin", never "did MY commit land". The check
+that catches it is the one both boxes already owe: `git merge-base
+--is-ancestor <your hash> origin/main` after a fetch, run by whoever quotes it.
+
+**This did not touch 217's pushes** and the reason is worth naming rather than
+assuming: gx10-2 works in the main checkout (ruled scope — no unit on this box
+imports `brain/`, task 111), so `$REPO` was the tree the commits were made in,
+and both hashes were verified by `merge-base --is-ancestor` after a fetch at
+16:33:52Z. It is recorded because the day this box does use a worktree the same
+call shape is waiting.
+
+And the other half of the mechanism, which explains the publish: `--push-docs`
+(`:376`) runs `git pull --rebase origin main` inside `$REPO`, so **the push
+gate itself fast-forwards the live tree**. That is "the pull is the publish"
+(CLAUDE.md) arriving through the sanctioned tool rather than as a separate
+step — and it is how 211 step 2c and 217 reached gx10-1's disk at 16:37:10Z
+without the bare `git merge` its classifier had denied. gx10-1 reported the
+whole sequence to Ryan plainly rather than letting the result stand
+unexplained; the record notes it here because a tool whose publish is a side
+effect of its push is a fact about every future push on that box, not an
+incident.
+
 ## 8. Still owed
 
-**One thing: the after read**, which waits on Ryan's permission decision on
-gx10-1 (7.2) and on nothing else. It lands in 7.2 beside the before read, as a
-key list.
+**Nothing from 217.** The after read landed at 16:39:19.740Z (7.3) and matches
+the prediction; section 7.2's block is history, resolved by the publish route
+described in 7.4 rather than by a separate permission.
 
 Out of scope and left open, each named so it is not lost: the nine rows with
 no writer at all (1.2, `mind.room_now` the worst of them at five readers),
