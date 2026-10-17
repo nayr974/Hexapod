@@ -32,7 +32,7 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
-from .common import StoreLike, as_float, epoch, read_state
+from .common import StoreLike, as_float, epoch
 
 log = logging.getLogger("mind.soma")
 
@@ -371,15 +371,3 @@ def perception_heartbeat(store: StoreLike, now: float) -> float | None:
     if not rows:
         return None
     return epoch(rows[0].get("ts"))
-
-
-def room_row(store: StoreLike) -> dict[str, Any] | None:
-    """`state.room_now`, the contract's row, or None."""
-    try:
-        row = store.get("state", "room_now")
-    except Exception:  # noqa: BLE001
-        return None
-    payload = (row or {}).get("json")
-    if isinstance(payload, dict):
-        return payload
-    return read_state(store, "room_now")

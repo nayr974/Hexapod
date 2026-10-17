@@ -467,6 +467,63 @@ def read_state(store: StoreLike, name: str) -> dict[str, Any] | None:
     return payload if isinstance(payload, dict) else None
 
 
+#: `state.room_now`, PERCEPTION's row. The same constant with the same name is
+#: `perception/src/perception/row_keys.py:832` and
+#: `brain/src/brain/row_keys.py:1011`. It is REPEATED here and not imported, for
+#: the same reason `DEFAULT_TZ` above is repeated: `mind/pyproject.toml` declares
+#: `dependencies = []`, so `mind` imports neither `perception` nor `brain`. The
+#: name is kept letter-for-letter identical because a SECOND SPELLING of this
+#: row's name is the whole defect task 218 found, and
+#: `tests/rules/test_mind_room_seam.py` asserts all three constants are one
+#: string -- so a drift fails a test instead of going quiet.
+ROOM_STATE_KEY = "room_now"
+
+
+def read_room(store: StoreLike) -> dict[str, Any] | None:
+    """`state.room_now` -- perception's row -- or None. Never raises.
+
+    **THE BARE KEY ONLY. IT NEVER TRIES `state.mind.room_now` FIRST.** That is a
+    decision, not an omission:
+
+    * Nothing writes the prefixed row. `state.mind.room_now` is absent from the
+      live store entirely, while the bare row is written by `perception.room`
+      (`perception/room.py:984`) every few seconds. A prefix-first read is a
+      dead store round trip on every tick of five faculties, and `mood` and the
+      brief pay exactly that today.
+    * `STATE_PREFIX` MEANS "a row the mind owns" -- the comment on it says so.
+      The room is perception's row, so putting it through `state_key` asserts an
+      ownership that is false. Bare is not merely the cheaper read; it is the
+      correct one.
+    * A fallback would be this defect's own shape again. `read_state` fails
+      open, so if a future writer ever did create a mind-owned room row, a
+      prefix-first seam would silently REPLACE perception's room for all five
+      faculties with no error anywhere -- which is exactly how this stayed
+      invisible for as long as it did. No brief asks for a mind-owned room row;
+      when one is wanted it should cost one deliberate edit, here, beside this
+      comment.
+    * The brain already repaired this same defect this way:
+      `brain/turn/gates.py:526-531`'s `read_room` reads the bare key only, and
+      `brain/social/moment.py:1198-1210` is a second instance routed through it.
+      A second reader of one row that behaves differently is the fault family.
+
+    **It takes no key argument, on purpose.** `read_state(store, name)` can be
+    called with the wrong name, and that call IS this defect. A seam whose
+    signature has nowhere to put a name cannot be called with the wrong one.
+
+    Fails open to None like every read here -- the mind's rule, stated on
+    `read_state` above.
+    """
+    try:
+        row = store.get("state", ROOM_STATE_KEY)
+    except Exception:  # noqa: BLE001 - a read must never kill a tick
+        log.warning("mind: state %s could not be read", ROOM_STATE_KEY, exc_info=True)
+        return None
+    if not row:
+        return None
+    payload = row.get("json")
+    return payload if isinstance(payload, dict) else None
+
+
 def write_state(store: StoreLike, name: str, payload: Mapping[str, Any], *, writer: str) -> bool:
     """Write one `state` row. Returns whether it landed. Never raises."""
     try:

@@ -43,6 +43,7 @@ from .common import (
     epoch,
     local_date,
     local_dt,
+    read_room,
     read_state,
     write_state,
 )
@@ -345,6 +346,33 @@ class Observed:
     heard_30m: int
 
 
+def identities_in(room: Mapping[str, Any] | None) -> int:
+    """`identities_present` for `observe`, from perception's room row.
+
+    ONE COPY, which is rule 163's port note ("re-derive to one `observe`")
+    applied to `observe`'s own argument. `predict._observed` held the only copy
+    of this expression and `tick`'s default `RhythmInputs` held none, so the
+    live comparator -- `brain/mind_loop/loop.py:577-581` calls `tick` with no
+    `inputs` -- passed `identities_present=0` forever.
+
+    TASK 218: that mattered the moment the room started arriving. While the room
+    read `None`, `observe` returned `present=None` and `compare` short-circuited
+    on it, so the zero was invisible. With the row present and the count still
+    zero, `present` would be False in an occupied room, and `compare` would emit
+    `absence_unexpected` ("usually here by now") with somebody standing there.
+    The seam and this derivation have to land together or the seam is a
+    regression.
+
+    The expression is `predict`'s, unchanged: `people` is perception's COUNT of
+    named tracks and `names` is the labels for them, so a named person counts
+    twice. Only `> 0` is ever asked of the result, so the double count changes
+    nothing, and it is left as it was rather than silently re-derived here.
+    """
+    if not isinstance(room, Mapping):
+        return 0
+    return as_int(room.get("people")) + len(list(room.get("names") or []))
+
+
 def observe(
     room: Mapping[str, Any] | None,
     now: float,
@@ -605,7 +633,12 @@ def tick(
     `inner_voice.py:2502-2505` throttles it to 60 s; the throttle belongs to
     the loop (Part C) and not here, so this is safe to call from a job.
     """
-    inputs = inputs or RhythmInputs(room=read_state(store, "room_now"))
+    if inputs is None:
+        #: TASK 218: the room comes from `common.read_room` (perception's bare
+        #: key; `read_state` asked for `state.mind.room_now`, a row nothing
+        #: writes) AND the identity count comes with it -- see `identities_in`.
+        room = read_room(store)
+        inputs = RhythmInputs(room=room, identities_present=identities_in(room))
     baseline = read_state(store, BASELINE_STATE) or empty_baseline()
     previous = read_state(store, NOW_STATE) or {}
     key = cell_key(now, tz=tz)

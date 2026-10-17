@@ -45,6 +45,7 @@ from mind.common import (
     epoch,
     local_dt,
     quiet_hours,
+    read_room,
     read_state,
     truncate,
 )
@@ -154,7 +155,7 @@ def read_inputs(store: Any, now: float, *, tz: str = DEFAULT_TZ) -> BriefInputs:
     return BriefInputs(
         now=now,
         tz=tz,
-        room=read_state(store, "room_now") or _bare(store, "room_now"),
+        room=read_room(store),
         mood=read_state(store, "mind.mood"),
         rest=_bare(store, "rest"),
         taste=read_state(store, "mind.taste"),
@@ -187,7 +188,14 @@ def _alive_preoccupations(store: Any, now: float) -> list[dict[str, Any]]:
 
 
 def _bare(store: Any, key: str) -> dict[str, Any] | None:
-    """A `state` row written by somebody other than the mind (no prefix)."""
+    """A `state` row written by somebody other than the mind (no prefix).
+
+    TASK 218: `room_now` used to come through here as a fallback behind a
+    `read_state` that could never hit. It now comes through
+    `mind.common.read_room`, the one seam for perception's row. This is kept for
+    `state.rest`, its remaining caller at `:159` -- a bare row with no seam of
+    its own.
+    """
     try:
         row = store.get("state", key)
     except Exception:  # noqa: BLE001 - every read here is best-effort

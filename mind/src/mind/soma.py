@@ -45,6 +45,7 @@ from .common import (
     as_int,
     epoch,
     quiet_hours,
+    read_room,
     read_state,
     write_state,
 )
@@ -57,7 +58,6 @@ from .vitals import (
     read_memory,
     read_room_sense,
     read_sight,
-    room_row,
 )
 
 log = logging.getLogger("mind.soma")
@@ -420,7 +420,7 @@ def read_inputs(
 ) -> tuple[SomaInputs, Intent, float | None]:
     """Run the five readers once. Returns the inputs, the intent and the dark clock."""
     state = state or {}
-    room = room_row(store)
+    room = read_room(store)
     intent = effective_intent(read_state(store, INTENT_STATE), state.get("intent_seen"), now)
 
     dark_since = epoch(state.get("sight_dark_since"))

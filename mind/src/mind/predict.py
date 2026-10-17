@@ -53,6 +53,7 @@ from .common import (
     epoch,
     iso,
     local_dt,
+    read_room,
     read_state,
     truncate,
     write_state,
@@ -146,11 +147,7 @@ def gate(store: StoreLike, now: float) -> Gate:
     gate's 360 s (`IV:103-122`) -- a forecast is a claim about the next
     quarter hour and is held to the tighter read.
     """
-    try:
-        row = store.get("state", "room_now")
-    except Exception:  # noqa: BLE001
-        row = None
-    payload = (row or {}).get("json") if isinstance(row, Mapping) else None
+    payload = read_room(store)
     if isinstance(payload, Mapping):
         ts = epoch(payload.get("ts"))
         fresh = ts is not None and now - ts <= ROOM_FRESH_S
@@ -254,20 +251,11 @@ def digest(store: StoreLike, now: float, *, tz: str = DEFAULT_TZ) -> dict[str, A
 
 def _observed(store: StoreLike, now: float, *, tz: str = DEFAULT_TZ) -> rhythm.Observed:
     """One `observe`, rhythm's (rule 163's port note: "re-derive to one")."""
-    room = read_state(store, "room_now")
-    if room is None:
-        try:
-            raw = store.get("state", "room_now")
-        except Exception:  # noqa: BLE001
-            raw = None
-        room = (raw or {}).get("json") if isinstance(raw, Mapping) else None
-    identities = 0
-    if isinstance(room, Mapping):
-        identities = as_int(room.get("people")) + len(list(room.get("names") or []))
+    room = read_room(store)
     return rhythm.observe(
         room,
         now,
-        identities_present=identities,
+        identities_present=rhythm.identities_in(room),
         last_music_at=last_music_at(store),
         utterance_ts=utterance_ts(store),
     )

@@ -45,6 +45,7 @@ from .common import (
     local_date,
     local_hour,
     ramp,
+    read_room,
     read_state,
     slug,
     truncate,
@@ -1085,13 +1086,15 @@ def read_inputs(
     `camera_ok`, `names` and its own observation `ts`. It carries **no
     objects** -- objects are `entities` rows of kind `object` -- so rule 49's
     freshness gate is applied to the room row and the object list is read from
-    `entities` behind it. Perception is absent until Phase 4, so today the room
-    row is a fixture's and `present` is None.
+    `entities` behind it. The row is PERCEPTION's, written by `perception.room`
+    and read through `common.read_room`. TASK 218: it was described here as a
+    fixture's and read under the mind's own prefix, which is a row nothing
+    writes; the bare-key fallback beside it is what kept this faculty working.
     """
     from . import taste as taste_engine  # local: taste imports nothing from mood
 
     resolve = charge or (lambda key: taste_engine.resolve(store, key))
-    room = read_state(store, "room_now") or _room_row(store)
+    room = read_room(store)
     present: tuple[str, ...] | None = None
     unknowns = 0
     objects: tuple[str, ...] | None = None
@@ -1150,16 +1153,6 @@ def read_inputs(
         if isinstance(levels, dict) and levels else None,
         circadian_mult=float(row_mult) if isinstance(row_mult, (int, float)) else None,
     )
-
-
-def _room_row(store: StoreLike) -> dict[str, Any] | None:
-    """`state.room_now` written under the bare key by the gates' fixture."""
-    try:
-        row = store.get("state", "room_now")
-    except Exception:  # noqa: BLE001
-        return None
-    payload = (row or {}).get("json")
-    return payload if isinstance(payload, dict) else None
 
 
 def _entity_objects(store: StoreLike, now: float) -> tuple[str, ...] | None:
