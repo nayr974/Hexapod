@@ -228,8 +228,58 @@ Brain and mind code, no `perception/` path, so **LIGHT**. Announced per run to
 gx10-1 directly with its tree and due time, the due time carrying the union
 suite and not the receipt's ceiling alone.
 
-gx10-1 publishes at its next gated restart and reads the first summary after
-it, which is also the reading section 4 defers to: `items` and `sources` on the
-`briefing_summarize` row, the summary's STORIES count, how many distinct
-topics the stories cover (a count by topic, never a headline), and the call's
-elapsed against `SUMMARY_DEADLINE_S`. Before and after, same query.
+**gates216 GREEN**: LIGHT, 2026-10-17T07:37:00Z -> 07:46:14Z, `sum-of-exits 0
+over 2 gates: lint 0 test 0`, **9,145 passed**, 14 skipped, 13 deselected,
+1 xfailed in 545.61 s, `dirty-lines-before 0` and `dirty-lines-after 0`,
+`foreign=0` at every census with the midgate matcher SEEN (own-cgroup=2), so
+the bracket zeros are readings. nvrm 0 in window against 1,705 since boot by
+the same `--since` mechanism.
+
+**Reconciled on this box, per file, never across boxes**: 9,087 (the tree
+gates214b certified) + 31 (212's additions, inherited when this span rebased
+onto `ed738520`) + 27 of this landing's own (21 in
+`test_briefing_every_source.py`, 6 in `test_receipt_mode.py`) = **9,145**.
+gx10-1's gates212 read 9,117 with 15 skipped against 14 here; that difference
+is the per-box tokenizer glob and the two totals are not a series.
+
+### 8a. TWO READS AFTER THE PUBLISH, AND THE FIRST ONE IS NOT THE FIX'S
+
+**Every row in the cache at the moment this lands has no `topic`**, so
+`topic_of`'s host fallback groups them — and a pre-216 reddit row reads
+`other`, because the host is all that row kept. The first summary after the
+publish therefore UNDER-COUNTS HOCKEY by construction. That is the fallback
+working, not the fix failing, and the only thing that stops the first number
+being quoted as the fix's is saying so before it is taken: the metric's
+definition changes with its writer, and the pre-change number is a different
+measurement wearing the same name.
+
+gx10-1 pinned the boundary to an instant rather than to this file's first
+wording of "at most three hours later", read from the job's own record of
+eight past fires rather than from a constant:
+
+```
+SELECT ts FROM ledger WHERE source='integration'
+  AND json_extract(json,'$.job')='briefing_fetch' ORDER BY id DESC LIMIT 8
+07:20:05.361Z  04:20:05.447Z  01:20:05.549Z  22:20:05.734Z
+19:20:05.464Z  16:20:06.158Z  13:20:05.828Z  10:20:05.509Z
+```
+
+Three-hourly on the :20 with no drift beyond a second, and the summarize
+follows its fetch by about 22 s. **So the next fetch is 2026-10-17T10:20:05Z**,
+and the two reads are:
+
+1. **At the publish** — the same figures below, recorded explicitly as *the
+   fallback's reading over a pre-216 cache*. A low topic count here is the
+   fallback.
+2. **After 10:20:05Z** — the same figures over a cache the new fetch wrote.
+   **This one measures 216** and is the reading that belongs in this file.
+
+The figures, both times: `items` and `sources` on the `briefing_summarize`
+row, the summary's STORIES count, how many distinct topics the stories cover
+(a count by topic, never a headline), and the call's elapsed against
+`SUMMARY_DEADLINE_S`. Before and after, same query.
+
+Section 4's token figures are this box's tokenizer bounding a call on gx10-1's
+engine, so the elapsed and the token counts come from the live
+`briefing_summarize` row and this file's numbers are not quoted as facts about
+that prompt.
