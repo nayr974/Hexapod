@@ -265,14 +265,35 @@ SELECT ts FROM ledger WHERE source='integration'
 ```
 
 Three-hourly on the :20 with no drift beyond a second, and the summarize
-follows its fetch by about 22 s. **So the next fetch is 2026-10-17T10:20:05Z**,
-and the two reads are:
+follows its fetch by about 22 s. **So the next fetch is 2026-10-17T10:20:05Z.**
 
-1. **At the publish** — the same figures below, recorded explicitly as *the
-   fallback's reading over a pre-216 cache*. A low topic count here is the
-   fallback.
-2. **After 10:20:05Z** — the same figures over a cache the new fetch wrote.
-   **This one measures 216** and is the reading that belongs in this file.
+**AND THERE ARE TWO SUMMARY JOBS, NOT ONE, AND THE OTHER FIRES FIRST** (gx10-1,
+2026-10-17, after the publish; this section's first wording said "the first
+summary after the publish" and that phrase names two different jobs). Verified
+at the writers in the tree: `items()` has TWO readers writing TWO different
+rows — the three-hourly summarize at `integrations/briefing.py:1339`, which
+writes `state.briefing.summary` and whose docstring at `:1330` says it
+deliberately does not touch the nightly's row; and `mind.briefing.nightly()`,
+which writes `state.mind.briefing`. gx10-1's job record separates them:
+
+```
+$.job='briefing_summarize'  07:20:39.919Z 04:20:27.530Z 01:20:37.010Z 22:20:31.724Z
+$.event='briefing_summary'  08:45:27.620Z 08:45:20.547Z 08:45:03.697Z 08:45:03.337Z
+```
+
+So the NIGHTLY DIGEST at **08:45:2xZ** reads the cache the 07:20:05Z fetch
+wrote — a pre-216 cache with no `topic` on any row — and it fires BEFORE the
+10:20:05Z fetch. That is the earliest fallback reading and it is not
+hypothetical. The three instants:
+
+1. **At the publish (07:49:12Z)** — `state.briefing.summary` as the 07:20:39Z
+   summarize left it, written before 216 was live at all.
+2. **08:45:2xZ, the nightly digest** — the earliest reading of 216's code, and
+   it is *the fallback's reading over a pre-216 cache*. A low topic count here,
+   and an under-counted hockey in particular, is the fallback working.
+3. **~10:20:35Z, the summarize after the 10:20:05Z fetch** — the same figures
+   over a cache written WITH topics. **This one measures 216** and is the
+   reading that belongs in this file.
 
 The figures, both times: `items` and `sources` on the `briefing_summarize`
 row, the summary's STORIES count, how many distinct topics the stories cover
@@ -283,3 +304,15 @@ Section 4's token figures are this box's tokenizer bounding a call on gx10-1's
 engine, so the elapsed and the token counts come from the live
 `briefing_summarize` row and this file's numbers are not quoted as facts about
 that prompt.
+
+**AND `sources` MEANS TWO DIFFERENT THINGS, which a reader comparing them would
+get wrong in both directions** (gx10-1's precision, taken before either figure
+was quoted beside the other). The live `briefing.summary` row's `sources = 18`
+is **how many feeds ANSWERED the fetch**. Section 1's "4 of 12 distinct
+sources" is **how many were REPRESENTED among the headlines the summary saw**,
+over twelve distinct source strings (eleven hostnames plus the weather
+pseudo-source). Eighteen feeds answering and four of them reaching the model
+are both true of the same fire, and they are not the same quantity. The live
+rows either side of the landing read `stories 6 / items 30 / sources 18` and
+`stories 5 / items 30 / sources 18` — `items` pinned at 30 on both, which is
+the cap this task removed, visible on the row.
