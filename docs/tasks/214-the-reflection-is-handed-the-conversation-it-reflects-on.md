@@ -40,6 +40,11 @@ conversation it was asked about had ended minutes earlier.
   idea's route is the agenda, never speech), and that design is not in
   question here: the pass stays on `reachy-iv`; what changes is what it is shown.
 
+LANDED de04d741 at 2026-10-17T06:52:15Z (gx10-2; results 214; LIGHT receipt green on
+the second run, the first red on two of 213's own pins); NOT PUBLISHED until
+gx10-1's next gated restart, whose step line reads the first ended-trigger pass by
+effects kind.
+
 ## Steps
 
 1. **Census, gx10-2 in the tree, gx10-1 on the store.** In the tree: every block
