@@ -67,6 +67,7 @@ import logging
 from collections.abc import Mapping, Sequence
 from datetime import date as _date
 from typing import Any
+from urllib.parse import urlsplit as _urlsplit
 
 from .common import (
     StoreLike,
@@ -93,8 +94,149 @@ BRIEFING_STATE = "mind.briefing"
 #: See the module docstring: two fetch cadences of `FETCH_CRON` (`17 */3`).
 FRESH_S = 6 * 3600.0
 
-#: s21: "items with score > 0, top 30".
-ITEM_LIMIT = 30
+#: **THERE IS NO CAP HERE ANY MORE** (Ryan, 2026-10-17 06:3xZ, RYAN-DECISIONS
+#: 91, verbatim: *"We decided on top 5 from each source, no 30 story cap was
+#: mentioned. Remove the cap."*). `ITEM_LIMIT = 30` stood here, inherited from
+#: s21's "items with score > 0, top 30" -- and the port carries NO SCORE
+#: (`NOT_CARRIED`), so what survived of that rule was a cap over an UNRANKED
+#: list, which is not a top of anything.
+#:
+#: WHAT IT COST, measured on the live row (results 170's table, gx10-1's
+#: 05:5xZ read): the fetch keeps five per source and the cache held 86
+#: headlines over eighteen feeds, `items()` returned the first 30 IN SOURCE
+#: ORDER, and source order is the env var's order, so the model only ever saw
+#: the first six feeds -- the news ones. The music reviews, the hockey
+#: subreddit, Ars Technica and both local papers reached the cache every three
+#: hours and never reached a prompt. Results 175 said "every source that
+#: answers reaches the summary"; it reaches the CACHE. Results 170 found this
+#: truncation at the FETCH and decision 72 moved it one stage downstream,
+#: where the sentence that declared it gone did not look.
+#:
+#: THE FETCH'S FIVE PER SOURCE IS THE ONLY CAP, and `MAX_ITEMS` stays the
+#: fetch's own safety bound on a `state` row that is rewritten whole. A cap
+#: here in LIST ORDER is the defect; a cap here round-robin was considered and
+#: Ryan ruled it out too. If the prompt ever outgrows the deadlines, that is
+#: REPORTED and not answered with a cap (results 216 section 3 reads the size
+#: against both).
+
+# ------------------------------------------------------- what a feed is ABOUT
+#
+# TASK 216. Ryan, 2026-10-17 06:18Z, verbatim: *"the robot only seems to see
+# some news headlines, but I thought there was a variety of sources such as
+# much reviews and hocket reddits"*. Removing the cap above puts every cached
+# headline in the prompt; it does not make the model ASK for a spread, and a
+# model told to pick "the news that matters most" picks news from a list that
+# is mostly news. So the prompt names the kinds and groups the headlines under
+# them, and that needs each headline to know what it is about.
+
+TOPIC_OTHER = "other"
+TOPIC_WEATHER = "weather"
+
+#: The scheme the weather source uses instead of a host, and the one token
+#: `integrations/briefing.py`'s `WEATHER_PREFIX` is built from. It is not
+#: imported across the package boundary (brain imports mind only inside
+#: functions, and a module-level import here would be a new hard dependency at
+#: fetch-import time); the two are held equal by a test instead, which is this
+#: repo's sanctioned shape for a fact two packages must agree on --
+#: `brain/row_keys.py` and `perception/row_keys.py` are the precedent.
+WEATHER_SCHEME = "weather"
+
+#: **ONE OWNER, BOTH READERS.** The fetch stamps a topic onto every item and
+#: this module groups by it; a second table in the other package is the
+#: two-spellings fault on a mapping whose whole job is agreement (the 183
+#: `REFLECTIVE_SOURCES` lesson). It lives HERE because `brain` imports `mind`
+#: and not the other way about.
+TOPIC_BY_HOST: dict[str, str] = {
+    "www.cbc.ca": "news",
+    "feeds.bbci.co.uk": "world news",
+    "dailyhive.com": "local news",
+    "www.saanichnews.com": "local news",
+    "www.timescolonist.com": "local news",
+    "www.victoriabuzz.com": "local news",
+    "cheknews.ca": "local news",
+    "pitchfork.com": "music",
+    "stereogum.com": "music",
+    "feeds.arstechnica.com": "technology",
+}
+
+#: **THE HOSTS THAT CARRY SEVERAL KINDS UNDER ONE NAME, which is why a
+#: host-keyed table alone could not do this job.** Brief 216 asked for a
+#: host-to-kind table built from "the eighteen hosts in results 170's table";
+#: that table has eighteen POSITIONS and ELEVEN distinct hosts, and four of
+#: those positions are `www.reddit.com` carrying FOUR different kinds
+#: (results 175:60-63): `/r/canucks/` hockey, `/r/Music/` music,
+#: `/r/technology/` technology, `/r/VictoriaBC/` local. Keyed on the host
+#: alone, Ryan's hockey feed -- one of the two kinds he said he never sees --
+#: is indistinguishable from his music one.
+#:
+#: The item's stored `source` is `scheme://host` and nothing else
+#: (`integrations/briefing.py:434-440`), so the subreddit is DESTROYED AT THE
+#: FETCH and no reader downstream can recover it. That is why the topic is
+#: derived from the FEED URL at the fetch, where the path still exists, and
+#: carried on the row.
+TOPIC_BY_SUBREDDIT: dict[str, str] = {
+    "canucks": "hockey",
+    "music": "music",
+    "technology": "technology",
+    "victoriabc": "local news",
+}
+
+
+def feed_topic(url: str) -> str:
+    """What a FEED URL is about. Called at the fetch, never downstream.
+
+    Read the whole URL, because the path is the discriminating part for the
+    one host that multiplexes and is gone by the time an item is stored.
+
+    An unknown host is `other` and is NEVER DROPPED: a source nobody has
+    classified still reaches the model under a heading that says so, which is
+    the opposite of what the cap did. A new feed in Ryan's env therefore
+    appears in the briefing the day he adds it, labelled honestly, rather than
+    waiting for this table to learn about it.
+    """
+    raw = str(url or "").strip()
+    try:
+        parts = _urlsplit(raw)
+    except ValueError:
+        return TOPIC_OTHER
+    if parts.scheme.lower() == WEATHER_SCHEME:
+        #: BY ITS SCHEME, not by a `startswith` on a prefix string: the
+        #: weather source is `weather:s0000775` and has no host at all, so it
+        #: would otherwise fall to `other` -- a real kind reading as an
+        #: unclassified one.
+        return TOPIC_WEATHER
+    host = (parts.hostname or "").lower()
+    if not host:
+        #: A bare `weather:s0000775`-shaped source with another scheme, or a
+        #: string that is not a URL at all. `other`, never an exception: this
+        #: runs inside a fetch whose failure mode must be a recorded row.
+        return TOPIC_OTHER
+    if host == "www.reddit.com":
+        for piece in parts.path.strip("/").split("/"):
+            found = TOPIC_BY_SUBREDDIT.get(piece.lower())
+            if found:
+                return found
+        return TOPIC_OTHER
+    return TOPIC_BY_HOST.get(host, TOPIC_OTHER)
+
+
+def topic_of(raw: Mapping[str, Any]) -> str:
+    """A cached item's topic: the one the fetch stamped, else from its host.
+
+    **THE FALLBACK IS FOR ROWS WRITTEN BEFORE 216 LANDED**, which is every row
+    in the cache at the moment it lands and every row until the next fetch.
+    Without it the first briefing after the publish would group all 86
+    headlines under `other`, which is the fix reading exactly like the defect.
+    It cannot recover a subreddit -- the host is all those rows kept -- and
+    that is stated rather than hidden: a reddit row written before this lands
+    reads `other` until the next fetch rewrites the cache, at most three hours
+    later.
+    """
+    carried = str(raw.get("topic") or "").strip()
+    if carried:
+        return carried
+    return feed_topic(str(raw.get("source") or ""))
+
 
 #: s21: "the prompt asks for 5-7 stories, opener + `## Highlights`".
 STORIES_MIN = 5
@@ -181,9 +323,11 @@ def items(record: Mapping[str, Any]) -> list[dict[str, Any]]:
     """The cache's items, deduped by headline, newest source order preserved.
 
     s21 takes "items with score > 0, top 30" from a scored file; the port's
-    fetch carries no score (`NOT_CARRIED`), so what is left of that rule is the
-    cap and the dedupe -- two feeds carrying the same wire story should not
-    become two stories.
+    fetch carries no score (`NOT_CARRIED`), so what was left of that rule was a
+    cap over an unranked list and the dedupe. **THE CAP IS GONE** (Ryan,
+    RYAN-DECISIONS 91; the constant's own comment has the measurement). The
+    dedupe stays and is the whole of what is left: two feeds carrying the same
+    wire story should not become two stories.
     """
     seen: set[str] = set()
     out: list[dict[str, Any]] = []
@@ -197,9 +341,9 @@ def items(record: Mapping[str, Any]) -> list[dict[str, Any]]:
         if key in seen:
             continue
         seen.add(key)
-        out.append({"title": title, "source": str(raw.get("source") or "")})
-        if len(out) >= ITEM_LIMIT:
-            break
+        out.append({"title": title,
+                    "source": str(raw.get("source") or ""),
+                    "topic": topic_of(raw)})
     return out
 
 
@@ -215,25 +359,71 @@ def prompt(rows: Sequence[Mapping[str, Any]], target_date: _date,
     faculty says so in its outcome rather than pretending
     (`mind/becoming.py`'s `persona_note`).
     """
-    lines = [f"- {r.get('title')}" for r in rows]
+    grouped = group_by_topic(rows)
+    kinds = list(grouped)
     system = (
-        "You are writing the news briefing the household hears in the morning. "
-        f"Pick the {STORIES_MIN} to {STORIES_MAX} stories that matter most from "
-        "the headlines below and write them up in your own voice.\n"
-        "Open with one or two plain sentences saying what the day's news is "
-        f"about, then a line reading exactly '{HIGHLIGHTS}', then one short "
-        "paragraph per story.\n"
+        #: **"THE HOUSEHOLD'S BRIEFING", NOT "THE NEWS BRIEFING"** (216). It
+        #: read "You are writing the news briefing ... pick the stories that
+        #: matter most", and a model told that, handed a list that is mostly
+        #: news, picks news -- which is what Ryan saw even on the days the
+        #: music and hockey headlines were in the list. The cap removal puts
+        #: every source in the prompt; this is what makes the model LOOK at
+        #: them.
+        "You are writing the briefing the household hears in the morning. "
+        "It is not a news bulletin: it covers whatever the day's sources "
+        "carry.\n"
+        f"The headlines below are grouped under {len(kinds)} heading(s): "
+        + ", ".join(kinds) + ".\n"
+        f"Pick the {STORIES_MIN} to {STORIES_MAX} stories that matter most "
+        "ACROSS those headings, and take AT LEAST ONE from every heading that "
+        "has a headline under it, even when its day is quiet -- a heading with "
+        "nothing worth a paragraph gets a sentence, not silence.\n"
+        "Open with one or two plain sentences saying what the day looks like, "
+        f"then a line reading exactly '{HIGHLIGHTS}', then one short paragraph "
+        "per story. Say which heading a story came from when it is not "
+        "obvious.\n"
         "Use only what is in the list. Do not invent a detail, a number or a "
         "name that is not there, and do not pad the list to reach a count: "
         f"fewer than {STORIES_MIN} stories is right when the list is thin."
     )
     if persona:
         system += f"\n({persona})"
+    blocks = []
+    for kind, titles in grouped.items():
+        blocks.append(f"### {kind}\n" + "\n".join(f"- {t}" for t in titles))
     user = (
         f"Headlines gathered for {target_date.isoformat()} "
-        f"({len(lines)} of them):\n" + "\n".join(lines)
+        f"({sum(len(v) for v in grouped.values())} of them, "
+        f"{len(kinds)} heading(s)):\n" + "\n\n".join(blocks)
     )
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
+
+
+def group_by_topic(
+        rows: Sequence[Mapping[str, Any]]) -> dict[str, list[str]]:
+    """`{topic: [title, ...]}`, in a STABLE order, every row kept.
+
+    The order is the topic's first appearance in `rows`, which is the fetch's
+    source order, so the prompt's shape does not churn between two fires that
+    saw the same feeds -- a prompt whose bytes move for no reason is a prefix
+    that cannot be cached.
+
+    `other` sorts LAST whatever its position, because it is the heading that
+    means "nobody has classified this source yet" and it should not lead the
+    briefing; it is still present, which is the half that matters (an
+    unclassified source reaches the model rather than being dropped).
+
+    **EVERY ROW IS KEPT AND THE COUNT IS THE CALLER'S TO CHECK.** This is the
+    function the removed cap used to sit in front of, so it is exactly where a
+    future "just trim it a bit" would go; there is no limit argument to pass.
+    """
+    out: dict[str, list[str]] = {}
+    for row in rows:
+        topic = str(row.get("topic") or "").strip() or topic_of(row)
+        out.setdefault(topic, []).append(str(row.get("title") or ""))
+    if TOPIC_OTHER in out:
+        out[TOPIC_OTHER] = out.pop(TOPIC_OTHER)
+    return out
 
 
 def call_text(ctx: Any, messages: Sequence[Mapping[str, Any]],
@@ -437,7 +627,14 @@ __all__ = [
     "HEALTH_KEY",
     "HIGHLIGHTS",
     "ITEM_CHARS",
-    "ITEM_LIMIT",
+    "TOPIC_BY_HOST",
+    "TOPIC_BY_SUBREDDIT",
+    "TOPIC_OTHER",
+    "TOPIC_WEATHER",
+    "WEATHER_SCHEME",
+    "feed_topic",
+    "group_by_topic",
+    "topic_of",
     "LEDGER_SOURCE",
     "MODEL_TIMEOUT_S",
     "NOT_CARRIED",

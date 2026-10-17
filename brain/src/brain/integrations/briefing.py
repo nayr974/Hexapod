@@ -79,11 +79,17 @@ SOURCES_KEY = "BRIEFING_SOURCES"
 #: `docs/contracts/store.md`, "`state.briefing.cache`".
 CACHE_KEY = "briefing.cache"
 
-#: How many headlines are kept per source, and in the row as a whole. The
-#: summary takes the top 30 (`mind/briefing.py`, `ITEM_LIMIT`, s21's own "top
-#: 30"); the row keeps more so that a second reader is not re-fetching, and it
-#: is capped at all because a `state` row is rewritten whole on every fetch and
-#: fires the rendered-view hook when it lands.
+#: How many headlines are kept per source, and in the row as a whole.
+#: CORRECTED 2026-10-17 (task 216, Ryan's RYAN-DECISIONS 91): this said "the
+#: summary takes the top 30 (`mind/briefing.py`, `ITEM_LIMIT`, s21's own 'top
+#: 30')". There was no top and there is now no 30. The port carries no score
+#: (`NOT_CARRIED`), so `ITEM_LIMIT` was a cap over an UNRANKED list in source
+#: order -- the first six feeds of eighteen, the news ones -- and Ryan removed
+#: it outright: *"We decided on top 5 from each source, no 30 story cap was
+#: mentioned. Remove the cap."* The summary now takes EVERY cached headline.
+#: The row keeps more than one reader needs so that a second reader is not
+#: re-fetching, and it is capped at all because a `state` row is rewritten
+#: whole on every fetch and fires the rendered-view hook when it lands.
 #: RULED BY RYAN 2026-10-14T17:14Z, DECISION 72, verbatim: **"the top 5 from
 #: each source would be fine. Keep reddit feeds."**
 #:
@@ -456,13 +462,36 @@ _TAG_RE = re.compile(r"<[^>]+>")
 
 
 def parse_items(body: bytes | str, source: str, *,
-                limit: int = ITEMS_PER_SOURCE) -> list[dict[str, str]]:
+                limit: int = ITEMS_PER_SOURCE,
+                url: str | None = None) -> list[dict[str, str]]:
     """The headlines in one feed body, in feed order, at most `limit`.
 
     Titles only. The port's cache is what the nightly summary reads, and s21's
     prompt is over headlines ("5-7 stories" from "top 30"); a body, a link and
     a date would triple the row for nothing this slice reads.
+
+    **TASK 216: EACH ITEM CARRIES WHAT ITS FEED IS ABOUT, AND IT HAS TO BE
+    STAMPED HERE.** `source` is `scheme://host` (`_host`), so by the time an
+    item reaches `mind/briefing.items` the PATH is gone -- and the path is the
+    only thing that tells `/r/canucks/` from `/r/Music/`, four feeds that
+    share the host `www.reddit.com` and carry four different kinds. Keyed on
+    the host downstream, Ryan's hockey feed is indistinguishable from his
+    music one, which is one of the two kinds he said he never sees. So the
+    topic is derived from the FULL URL at the one place that still has it.
+
+    `url` falls back to `source` so a caller that has only the host still gets
+    a host-keyed answer rather than an exception; the live call passes the
+    URL. The topic vocabulary has ONE owner, `mind.briefing`, imported inside
+    the function as every other `mind` import in `brain` is.
+
+    The field is `topic` and NOT `kind`: `kind` is already taken on the
+    per-source RESULT row for the fetch's own transport kind
+    (`rk.BRIEFING_KIND_RSS`), and a second meaning under one name is a counter
+    changing meaning under a fixed name.
     """
+    from mind.briefing import feed_topic
+
+    topic = feed_topic(url if url is not None else source)
     if isinstance(body, bytes):
         text = body.decode("utf-8", "replace")
     else:
@@ -475,7 +504,8 @@ def parse_items(body: bytes | str, source: str, *,
         title = _clean(found.group(1))
         if not title:
             continue
-        out.append({"title": title[:TITLE_CHARS], "source": source})
+        out.append({"title": title[:TITLE_CHARS], "source": source,
+                    "topic": topic})
         if len(out) >= limit:
             break
     return out
@@ -970,7 +1000,8 @@ def fetch_handler(
                            error=sanitize_error(f"{type(exc).__name__}: {exc}"))
                 return None
             body = response.content[:MAX_SOURCE_BYTES]
-            items = parse_items(body, host) if response.status_code < 400 else []
+            items = (parse_items(body, host, url=url)
+                     if response.status_code < 400 else [])
             row.update(
                 ok=response.status_code < 400,
                 status=response.status_code,

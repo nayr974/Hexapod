@@ -1,0 +1,235 @@
+# Results 216: the briefing is every source, not the first six
+
+Box: gx10-2 (the code). Brief:
+`docs/tasks/216-the-briefing-is-every-source-not-the-first-six.md`.
+**Serves `docs/architecture/personality.md` section 9** (the briefing: five
+items from every source, summarised once). Written 2026-10-17 on gx10-2.
+
+Ryan, 2026-10-17 06:18Z, verbatim: *"the robot only seems to see some news
+headlines, but I thought there was a variety of sources such as much reviews
+and hocket reddits, is the briefing only taking a top 5 overall instead of
+from each source?"* And at 06:3xZ, on being shown the answer: *"We decided on
+top 5 from each source, no 30 story cap was mentioned. Remove the cap."*
+(RYAN-DECISIONS 91).
+
+---
+
+## 1. The before-reading, which is his complaint in one number
+
+Driven through the real fetch writer and the real prompt builder on the
+pre-216 tree, with the live eighteen-feed source list:
+
+```
+headlines in the prompt: 30
+distinct sources reaching the model: 4 of 12
+chars 3832  tokens 921
+```
+
+**Four sources of twelve.** The fetch kept five per source and the cache held
+them all; `items()` returned the first 30 in SOURCE ORDER, and source order is
+the env var's order, so the model saw the weather line, both CBC feeds and
+`dailyhive` — and never the music reviews, never the hockey subreddit, never
+Ars Technica, never either local paper. He described the symptom precisely and
+guessed the stage one too early: the cut is not at the fetch, it is at
+`mind/briefing.items`.
+
+Results 170 found a truncation at the FETCH and decision 72 moved it one stage
+downstream; results 175 then wrote "every source that answers reaches the
+summary". It reaches the CACHE. That sentence is corrected in section 6.
+
+---
+
+## 2. The brief's host-to-kind table could not have named hockey
+
+Step 2 asked for the kind to come "from the source's host, a small closed
+host-to-kind table in `mind/briefing.py`". **That cannot work, and the reason
+is measurable.** Reported to the planning session before building and ruled
+(2026-10-17): the topic is derived from the feed URL at the fetch instead, and
+this worker's scope widened to `integrations/briefing.py`'s item writer.
+
+- **Four of the eighteen feeds share one host and carry four kinds**
+  (results 175:60-63): `www.reddit.com/r/canucks/` hockey,
+  `/r/Music/` music, `/r/technology/` technology, `/r/VictoriaBC/` local.
+- **The subreddit is destroyed at the fetch.** `_host()`
+  (`integrations/briefing.py:434-440`) returns `f"{parsed.scheme}://{parsed.host}"`
+  and `parse_items(body, host)` stamped that on every item, so all four feeds
+  stored `https://www.reddit.com` and the path was gone before any reader
+  downstream could see it.
+- So a host-keyed table maps Ryan's hockey feed — **one of the two kinds he
+  said he never sees** — to whatever label reddit gets.
+
+This is the brief-names-an-instrument-the-writer-does-not-produce family
+(CLAUDE.md counts four instances in three days) in a new shape: not a missing
+writer, but a writer that discards the discriminating field one stage before
+the reader needs it.
+
+**Two smaller corrections to the same premise.** Results 170's table has
+eighteen POSITIONS and **eleven distinct hostnames** (cbc ×2, pitchfork ×3,
+reddit ×4), not "eighteen hosts"; and one source is not a host at all —
+`weather:s0000775` (`WEATHER_PREFIX`, `integrations/briefing.py:186`) — so a
+hostname-keyed table has a non-URL member on day one and would have dropped
+the weather line to `other`.
+
+---
+
+## 3. What was built
+
+**The cap is gone** (step 1). `ITEM_LIMIT` is removed, not raised and not made
+round-robin, per Ryan's ruling. The dedupe stays and is now the whole of what
+survived s21's "items with score > 0, top 30": the port carries no score
+(`NOT_CARRIED`), so the cap was over an unranked list and was never a top.
+
+**The topic is derived at the fetch** (step 2). `mind.briefing.feed_topic(url)`
+reads the whole URL — the path for the one host that multiplexes, the scheme
+for the weather source that has no host — and `parse_items` stamps it on every
+item as `topic`. The vocabulary has **one owner**, `mind/briefing.py`, which
+`brain` imports inside the function as it imports every other `mind` name
+(the 183 `REFLECTIVE_SOURCES` lesson: a mapping two modules must agree on has
+one owner both import).
+
+The field is `topic` and **not `kind`**, because `kind` is already taken on the
+per-source result row for the fetch's own transport kind
+(`rk.BRIEFING_KIND_RSS`). A second meaning under one name is a counter
+changing meaning under a fixed name.
+
+**An unknown host is `other` and is never dropped**, and `other` sorts last so
+it does not lead the briefing. A feed Ryan adds to his env therefore appears in
+the next briefing, honestly labelled, rather than waiting for the table to
+learn about it — the opposite of what the cap did.
+
+**A pre-216 row still groups.** `topic_of` falls back to the host table when no
+topic was stamped, which covers every row in the cache at the moment this lands
+and every row until the next fetch; without it the first briefing after the
+publish would file all 86 headlines under `other`, the fix reading exactly like
+the defect. It cannot recover a subreddit — the host is all those rows kept —
+so a pre-216 reddit row reads `other` until the next fetch rewrites the cache,
+at most three hours later. That is pinned by an arm rather than left to be
+discovered.
+
+**The prompt asks across kinds** (step 2). It no longer opens "You are writing
+the news briefing" and no longer asks for "the stories that matter most"; it
+says the briefing is not a news bulletin, names the headings present, asks for
+stories ACROSS them with **at least one from every heading that has a
+headline**, and the user block groups the headlines under `### heading`. The
+`{STORIES_MIN}`–`{STORIES_MAX}` count, the `## Highlights` line and the
+do-not-invent clause are unchanged.
+
+`group_by_topic` orders headings by first appearance in the fetch's source
+order, so the prompt's bytes do not churn between two fires that saw the same
+feeds — a prefix that moves for no reason is a prefix that cannot be cached.
+
+---
+
+## 4. The prompt's size, against both deadlines
+
+Measured with the engine's own tokenizer on this box
+(`models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4`), through the real
+writers:
+
+| case | headlines | headings | chars | tokens | prompt build |
+|---|---|---|---|---|---|
+| before (the cap, flat list) | 30 | — | 3,832 | 921 | — |
+| after, live shape (5 × 18 feeds) | 90 | 7 | 10,811 | **2,593** | 0.04 ms |
+| after, worst case (titles at `ITEM_CHARS` 300) | 90 | 7 | 28,311 | **5,873** | 0.03 ms |
+
+`SUMMARY_DEADLINE_S = 60.0` (the three-hourly summary),
+`MODEL_TIMEOUT_S = 60.0` (the nightly digest), `FACULTY_TIMEOUT_S = 120.0`.
+
+**What this settles and what it does not.** Prompt construction is 0.04 ms, so
+no deadline is at risk from the building. Prefill of 2,593 tokens is small
+against a bootstrap this engine already carries at ~13,000, and the GENERATION
+is bounded by the prompt's own unchanged instruction (5–7 stories), so the
+deadline risk is low. But both deadlines bound a MODEL CALL on gx10-1's engine,
+and this box cannot time that call. **The confirming read is gx10-1's first
+summary after the publish**, and it is in step 5's list.
+
+Per Ryan's ruling, a size problem would be REPORTED here and not answered with
+a cap. There is none to report: 2,593 tokens is 2.8× the before-figure and well
+inside any sane bound.
+
+---
+
+## 5. The arms, red first
+
+`tests/rules/test_briefing_every_source.py` (21 arms) plus the repointed cap
+arm in `tests/rules/test_mind_briefing.py`.
+
+| arm | what it pins |
+|---|---|
+| (a) `test_EVERY_CACHED_HEADLINE_REACHES_THE_MODEL` | 90 headlines over eighteen feeds, every host in the prompt, the weather line included |
+| (d) `test_THE_LAST_SOURCE_IS_PRESENT_WHICH_IS_WHERE_A_LIST_ORDER_CUT_SHOWS` | the mutant: any list-order cut reds on the LAST feed, never the first |
+| (b) `test_THE_PROMPT_NAMES_THE_KINDS_AND_GROUPS_THE_HEADLINES_UNDER_THEM` | the kinds named, the one-per-kind floor, `### heading` groups, the old framing gone |
+| — | `test_HOCKEY_IS_NAMEABLE_AT_ALL_WHICH_A_HOST_TABLE_COULD_NOT_DO` — section 2's finding, end to end |
+| (c) `test_THE_DEDUPE_STILL_DROPS_A_WIRE_STORY_CARRIED_BY_TWO_FEEDS` | removing the cap did not remove the dedupe |
+| — | every live source's topic; unknown → `other`; `other` sorts last; stable order; the two packages agree about the weather scheme; a pre-216 row groups by host |
+| — | `test_EVERY_cached_headline_survives_and_the_dedupe_stays` (repointed from `test_items_are_capped_at_thirty_and_deduped`) |
+
+**Reverse-applied: 22 failed, 31 passed on the pre-216 tree; 53 passed after.**
+Both source files were snapshotted, reverted with `git checkout HEAD --`, run,
+restored, and asserted byte-identical by sha256:
+
+```
+sanity line, pre-fix:  grep -c '^ITEM_LIMIT = 30' mind/src/mind/briefing.py -> 1
+post-restore sha256:   cbff2c5b… mind/briefing.py   2e8bd99b… integrations/briefing.py   (both OK)
+```
+
+Arm (c) is green on BOTH trees by design: the dedupe already worked and the arm
+is a regression guard, not a defect reproduction. It is named as such rather
+than counted among the reds.
+
+### 5a. The fixture was wrong twice, in the same direction, and the code was right
+
+Worth recording because it is the same lesson twice in one task and both times
+the tidy fixture hid the answer.
+
+The first cache fixture titled every headline `{host} story {i}`, so the two
+CBC feeds, the three pitchfork feeds and the four reddit feeds produced
+IDENTICAL titles — and the dedupe correctly collapsed 90 rows to 60. It read
+exactly like a cap. The fixture now carries the feed's position, as live feeds
+do.
+
+The size harness then put its discriminating suffix at the END of a long
+title, `ITEM_CHARS` truncation cut it off at 300, every title became the same
+300 bytes, and the dedupe collapsed 90 headlines to **1** — a measurement of
+the prompt's worst case reading as its best. The discriminator now leads.
+
+Both are the where-a-wrong-reader-and-a-right-one-agree family from the
+fixture side: the tidiest input produced the tidiest answer to a question
+nobody meant to ask.
+
+---
+
+## 6. The sentences that were wrong, corrected where they stand
+
+- **`integrations/briefing.py:83-86`** said the summary "takes the top 30
+  (`mind/briefing.py`, `ITEM_LIMIT`, s21's own 'top 30')". There was no top and
+  there is now no 30. Corrected in place with the date, the ruling and what the
+  cap actually cost.
+- **Results 175's "every source that answers reaches the summary"** — corrected
+  in that file with the date: it reaches the CACHE, and until this task the
+  summary saw the first six feeds.
+
+---
+
+## 7. The audit row
+
+**The section 9 briefing row moved**, and section 14's `Dated` line was
+re-dated in the same push. Section 9's prose already says five from every
+source, which is what the fetch does and what the summary now does; the row
+records that the summary's own cap made the prose false between decision 72
+and this landing, names the topic grouping, and marks it IN THE TREE and NOT
+YET LIVE until gx10-1's next gated restart.
+
+---
+
+## 8. Receipt and publish
+
+Brain and mind code, no `perception/` path, so **LIGHT**. Announced per run to
+gx10-1 directly with its tree and due time, the due time carrying the union
+suite and not the receipt's ceiling alone.
+
+gx10-1 publishes at its next gated restart and reads the first summary after
+it, which is also the reading section 4 defers to: `items` and `sources` on the
+`briefing_summarize` row, the summary's STORIES count, how many distinct
+topics the stories cover (a count by topic, never a headline), and the call's
+elapsed against `SUMMARY_DEADLINE_S`. Before and after, same query.

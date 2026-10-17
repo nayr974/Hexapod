@@ -187,6 +187,19 @@ with exactly one caller taking the default. So his ruling is
 against `MAX_ITEMS` 100, the fetch-order truncation can no longer bind, and
 every source that answers reaches the summary.
 
+> **CORRECTED 2026-10-17 (task 216, gx10-2): it reaches the CACHE, not the
+> summary.** The sentence above is true of the FETCH and false of the thing it
+> names. `mind/briefing.items` then cut the cache to the first `ITEM_LIMIT`
+> (30) **in source order**, and source order is the env var's order, so the
+> model only ever saw the feeds at its head. Measured through the real writers
+> on the pre-216 tree with the live eighteen-feed list: **30 headlines from 4
+> of 12 distinct sources**. The music reviews, the hockey subreddit, Ars
+> Technica and both local papers reached the cache every three hours and never
+> reached a prompt — which is what Ryan reported on 2026-10-17 06:18Z. Results
+> 170 found this truncation at the fetch and decision 72 moved it one stage
+> downstream, where this sentence did not look. The cap is removed in 216
+> (RYAN-DECISIONS 91); after it, 90 headlines from 12 sources under 7 headings.
+
 **A round-robin interleaver was written and then thrown away.** Planning's
 first amendment asked for one, and it would have been a second per-source
 limiter built alongside the one the module already had — "does the tree

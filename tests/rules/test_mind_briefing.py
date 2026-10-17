@@ -301,14 +301,28 @@ def test_becomings_news_reader_reads_this_faculty_s_field(store):
 # ==========================================================================
 
 
-def test_items_are_capped_at_thirty_and_deduped(store):
-    """s21: "items with score > 0, top 30". The port carries the cap; the score
-    is `NOT_CARRIED` and says why."""
+def test_EVERY_cached_headline_survives_and_the_dedupe_stays(store):
+    """**THE CAP IS GONE** (task 216; Ryan, RYAN-DECISIONS 91: *"We decided on
+    top 5 from each source, no 30 story cap was mentioned. Remove the cap."*).
+
+    This arm was `test_items_are_capped_at_thirty_and_deduped` and asserted
+    `len(rows) == ITEM_LIMIT == 30`, citing s21's "items with score > 0, top
+    30". There was no top: the port carries no score, so the cap fell on an
+    UNRANKED list in source order and kept the first six feeds of eighteen --
+    the news ones. The dedupe was the only part of s21's rule that survived
+    the port, and it is the only part asserted here now.
+
+    The 41 distinct titles matter: under the old cap this fixture returned 30,
+    so the arm reds on the pre-fix code by its own count rather than by a
+    missing name.
+    """
     record = {"fetched_at": utc(60), "items":
               [{"title": "Same story"} for _ in range(5)]
               + [{"title": f"Story {i}"} for i in range(40)]}
     rows = briefing_engine.items(record)
-    assert len(rows) == briefing_engine.ITEM_LIMIT == 30
+    assert len(rows) == 41, "a cap is back: 40 distinct stories plus the deduped one"
+    assert not hasattr(briefing_engine, "ITEM_LIMIT"), (
+        "the constant is back; a cap in list order is the defect itself")
     assert rows[0]["title"] == "Same story"
     assert [r["title"] for r in rows].count("Same story") == 1
 
