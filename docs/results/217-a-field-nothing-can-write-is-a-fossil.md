@@ -53,24 +53,65 @@ an empty house. That mechanism is real and is one cause. **A deregistered
 writer is a second cause, and it is the one that cannot be waited out.** The
 entry is left for the planning session to amend, with this file cited.
 
-### 1.2 The rows with no writer at all, found on the way
+### 1.2 The rows with no writer — CORRECTED, and four of the nine had live writers
 
-Not in scope and not touched, recorded because the census had the denominator
-in hand and a later reader should not have to re-derive it. Rows read in the
-tree with **no writer anywhere** under `brain/`, `mind/`, `perception/` or
-`body/`:
+**THE FIRST VERSION OF THIS SECTION WAS WRONG ABOUT FOUR OF ITS NINE ROWS, AND
+THE EVIDENCE WAS IN MY OWN OUTPUT.** Corrected 2026-10-17 17:0xZ on the
+planning session's flag (its step 0 of brief 218, read against the store's
+`state.writer` column on gx10-1), each of the four then verified here at
+source. The wrong claim is left named rather than quietly replaced, because the
+error is in how it was derived.
 
-`mind.room_now` (5 readers: `brain/mind_loop/brief.py:157`, `mind/mood.py:1094`,
-`mind/predict.py:257`, `mind/rhythm.py:608`, `mind/vitals.py:385`),
-`mind.engagement` (2), `mind.becoming` (1), `mind.goals` (1),
-`mind.interests` (1), `mind.lived` (1), `mind.robot_intent` (2),
-`body_pose` (1), `day_boundary` (2).
+Rows with a LIVE writer that this section called writerless:
 
-`mind.room_now` is CLAUDE.md's own entry (`read_state` prefixes every name with
-`mind.`, so a reader that wants perception's `room_now` gets a row nothing
-writes) and the entry records **one** reader; there are five. None of the nine
-is published on `/health`, which is why none is 217's business; the honest
-place for them is a brief of their own.
+| row | writer | the site, read at source | why the census missed it |
+| --- | --- | --- | --- |
+| `body_pose` | `brain.body` | `body/telemetry.py:365` `self._set("state", BODY_POSE_STATE_KEY, row)` -> `_set:687` `self.store.set(table, key, …)` | inside the wrapper the table is the PARAMETER `table`, so the `args[0] == "state"` filter never matched |
+| `room_now` (bare) | `perception.room` | `perception/room.py:984` `self.store.set("state", ROOM_STATE_KEY, …)`, every tick | `ROOM_STATE_KEY` is a bare name IMPORTED from `perception/row_keys.py`, and the constant table is per FILE |
+| `day_boundary` | `brain.scheduler` | `Store.day_boundary` (`store/store.py:421`), called from `scheduler/handlers.py:66` and `console/api.py:1809` | a write inside a dedicated STORE METHOD, which no `store.set(...)` call shape can see |
+| `mind.becoming` | `mind.becoming` | `mind/becoming.py:948`, `:963`, `:973` `write_state(store, STATE, …)` where `STATE = BECOMING_STATE` imported from `.digest` | the key is a name bound to ANOTHER name, so a one-hop constant table stops short |
+
+The five that stand as ABSENT: `mind.engagement` (2 readers), `mind.goals` (1),
+`mind.interests` (1), `mind.lived` (1), `mind.robot_intent` (2). gx10-1 is
+deciding those under brief 218.
+
+`mind.room_now` — the PREFIXED row, distinct from the bare `room_now` above —
+stands too: it is CLAUDE.md's own entry (`read_state` prefixes every name with
+`mind.`, so a reader that wants perception's row gets one nothing writes), and
+the entry records **one** reader where there are five.
+
+**THE FAULT IS NOT "THE AST IS THE WRONG TOOL", IT IS THAT I READ PAST MY OWN
+NULL BUCKET.** `bench/217/sites_all.txt` line 46 says
+`<name ROOM_STATE_KEY>  (1 write, 3 read)` — the write was THERE, counted,
+under an unresolved key, three lines from the top of the file. The unresolved
+buckets sort first and I treated them as noise while reading the resolved rows
+as the population. CLAUDE.md states this exactly ("a census whose largest
+bucket is NULL has classified nothing; a group-by prints its NULL bucket as the
+first line"), and the output was already printing them first.
+
+Three distinct resolution failures, all on the WRITE side while the READ side
+resolved — which is the asymmetry that manufactures a false reader-with-no-
+writer: a wrapper's parameter, an imported bare name, and a write inside a
+store method. A key that does not resolve is **not** a row with no writer, and
+the two must be printed as different answers.
+
+**The complementary instrument, which is the right one for this question.** The
+store's `state.writer` column is the dataflow answer for every row that has
+ever been written, and it is silent for a row that has never been written —
+where the AST is the right tool. Neither alone answers "has this row a writer";
+together they do, and the table above wants the column beside it. gx10-2 cannot
+take that half: **this box has no `hexapod.db` and must never have one**, so the
+column read is gx10-1's and is cited as theirs.
+
+**What this does NOT touch: section 1's three fossils.** Their writers resolved
+(a literal `"mind.appraisal"`, the in-file `LOOP_STATE`, `deliver.row_key`'s own
+prefix), each was then verified by reading the writer's source and grepping its
+call sites, and the test asserts the site counts by AST (section 4, arm 2). The
+residual risk the correction implies — a write to one of those three through an
+unresolved key — is what the before/after live read in 7.3 closes from the other
+end: the fields' values never moved on a running robot, and after the publish
+they are gone with no third key moving. A `state.writer` and `updated_at` read
+on the three rows would confirm it by dataflow, and is asked of gx10-1 in 8.
 
 Also noted: `route_effects.last_appraisal` (`route_effects.py:626`) has **no
 caller** in the tree — a reader with no reader.
@@ -451,11 +492,20 @@ incident.
 
 ## 8. Still owed
 
-**Nothing from 217.** The after read landed at 16:39:19.740Z (7.3) and matches
-the prediction; section 7.2's block is history, resolved by the publish route
-described in 7.4 rather than by a separate permission.
+**One thing, and it is a confirmation rather than a gap:** a `state.writer` and
+`updated_at` read of `mind.loop`, `mind.appraisal` and the spool rows, from
+gx10-1 (this box has no store and must never have one). It closes section 1.2's
+residual risk by dataflow — the writer column says who last wrote each row and
+when, which an AST census cannot — and the expected answer is stated here
+before it is taken: writer `brain.mind_loop` on `mind.loop` with a stamp of
+2026-10-12T22:39:50Z and nothing newer, which is the fossil claim in the
+store's own words. A newer stamp or a different writer would be the finding.
 
-Out of scope and left open, each named so it is not lost: the nine rows with
-no writer at all (1.2, `mind.room_now` the worst of them at five readers),
+The after read landed at 16:39:19.740Z (7.3) and matches the prediction;
+section 7.2's block is history, resolved by the publish route in 7.4.
+
+Out of scope and left open, each named so it is not lost: the **five** rows
+that are genuinely writerless (1.2, now gx10-1's under brief 218),
+`mind.room_now`'s five readers against CLAUDE.md's one (1.2),
 `route_effects.last_appraisal`'s absent caller (1.2), and the `appraiser`
 config block (2.4).
