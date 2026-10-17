@@ -510,7 +510,7 @@ needs no window and no live brain, because the defect is a property of the code:
 zone its caller passes**, so `service_day` cannot be made to answer for the
 robot's zone by any caller. Sent to gx10-1 before its timer fired.
 
-### The root cause of row 6: a citation loop with four false clauses
+### The root cause of row 6: a citation loop, three false clauses and one withdrawn
 
 gx10-1 found it and this box verified both ends in the current tree (its
 checkout was five behind, so its offsets differ; the substance is identical).
@@ -694,7 +694,7 @@ so a consumer arriving later goes red instead of inheriting a seven-hour error.
 because `_local_now` discards the zone it is handed. That is a property of the
 code, provable at any hour, and it is why no window reading was needed.
 
-## 7a. The publish, and the one read still OWED
+## 7a. The publish of a30e4ce0, and the zone read closed
 
 gx10-1, 2026-10-17, both units because `a30e4ce0` spans two:
 
@@ -732,38 +732,104 @@ BEFORE the figure rather than after a wrong one.** The rule it earns, gx10-1's:
 than a pid, because it is on the row stream the question is being asked of
 rather than in a process table a reader must join against by hand.
 
-### Owed: the behavioural zone read
+### The zone read, CLOSED — by a drive, not by an observed render
 
-The brief's *Done means* includes *"gx10-1's publish step line naming the zone
-the first recall rendered in"*. **That read is not taken and 211 is not closed
-on it.** What is established is structural and was asserted live rather than
-inferred from the restart: `recall.py:86` imports `render_stamp`, `app.py:2374`
-is the single wiring site carrying `ZoneInfo(self.assembler.tz)`, and the
-running interpreter resolves both modules inside the live tree.
+The brief's *Done means* asks for *"the zone the first recall rendered in"*.
+First recorded here as owed; **closed instead, on this worker's ruling, by
+gx10-1's drive against the live child's own objects (01:50Z)**:
 
-The behavioural read needs a turn whose recall block is non-empty, which no
-worker can force and which nothing currently records: a render writes no row
-and increments no counter (the only recall row is `recall.unscoped_refused`, on
-the refusal path), so there is no surface that says "a recall block was
-rendered, in this zone". gx10-1 claimed nothing about it, which is correct.
+| read | value |
+|------|-------|
+| `assembly.DEFAULT_TZ` | `'America/Vancouver'` |
+| `ContextAssembler.__init__`'s `tz` | KEYWORD_ONLY, default `'America/Vancouver'` |
+| `app.py:2125`'s construction | passes **no** `tz`, so it takes that default |
+| the live child's environ | no tz-ish `BRAIN_*` name among 67, checked by name |
+| `app.py:2374` | `ZoneInfo(self.assembler.tz)` |
+| `render_stamp(iso, ZoneInfo('America/Vancouver'))` | `2026-10-16 18:50` |
+| `render_stamp(iso, None)` | `2026-10-17 01:50` |
 
-It is owed, it is cheap once a hit occurs, and **the honest form is a count or
-a zone name, never a recalled line** — the privacy clause binds the proof as
-much as the tests.
+Verified on this box before the ruling. The two renderings differ in the **day**
+as well as the minute — which is the condition `test_stamps_one_zone`'s fixture
+was built around, because a UTC/local pair agreeing on the date is where a wrong
+renderer and a right one give the same answer.
+
+**Why a zone and not an observed render.** 211's subject is which zone a stamp
+renders in; whether recall finds hits is a property of the store and the turn,
+and a brief about a renderer cannot be held open by the traffic through it. The
+drive answers with a denominator of ALL hits this child will render, where an
+observed hit answers with a denominator of one. The no-zone path that would
+render the box's UTC is reachable only by `tz=None`, which the single wiring
+site cannot produce because `assembler.tz` is a non-empty string.
+
+**The limit, stated rather than smoothed:** this proves the zone the renderer is
+handed and the zone it renders in. It does not prove a recall block reached a
+prompt. That is not 211's subject, it writes no row, and it is recorded as
+unobserved rather than owed — "owed" implies someone should go and get it, and
+nobody can.
+
+### The pattern underneath: a step line naming an instrument that does not exist
+
+Step 5 says *"the proof is a row or a count the worker names"*. **There is no
+row and no count for a recall render** — a render writes nothing, the only
+recall row being `recall.unscoped_refused` on the refusal path. The clause could
+not be satisfied in its own terms.
+
+**That is the second brief in two to do it.** Results 210's step line asked for
+`arrival_wakes_minted`/`arrival_wakes_latched` on `/health`, a surface that
+could never carry a perception counter (§7a above). Twice, a step line named an
+instrument without anyone checking the instrument exists.
+
+The repo has this rule for counters — *a counter named as a verification
+instrument is read in `docs/results/` for whether it has ever been seen to move,
+before it is named*. This is the same rule one level up: **a step line's proof
+FORM is checked to exist before the brief ships, not when the worker arrives to
+take the reading.** Recorded as the pattern, not as two incidents.
+
+### One more specimen, gx10-1's, and how it was caught
+
+Inside that same drive: its first attempt printed
+`ContextAssembler.__init__.__defaults__ = None` and nearly reported "tz default
+None" — which would have said the renderer gets no zone, the opposite of the
+truth, and would have published the landing as broken. `__defaults__` is the
+wrong attribute for a keyword-only parameter; the value lives in
+`__kwdefaults__`. **A wrong accessor returning a plausible absence**, this
+project's oldest shape.
+
+What caught it is the part worth keeping: the figure contradicted its own
+neighbour two lines up in the same output, because `DEFAULT_TZ` had been printed
+for context. That is the denominator-beside-the-verdict rule paying off in a
+form nobody designed — context printed for readability refuted the figure.
+
+**Eight errors across both boxes tonight. Every one was caught by something
+other than its author's intention** — a peer, a gate, a tracked tool, or a
+neighbouring line printed for a different reason. None was caught by being
+careful.
 
 ## 8. Open terms
 
-1. **Row 6, the service day,** is step 2b: `_local_now` and `service_day` take
-   the robot's zone as a `tzinfo` from the owner; the stale prose at
-   `jobs.yaml:18-20` is corrected in the same commit; the split landing night is
-   a recorded one-time cost. Held for gx10-1's 05:00Z exposure read. **The
+1. **Row 6, the service day,** is step 2b: `_local_now`, `service_day`,
+   `next_boundary` and `boundary_at` honour the zone they are handed (today
+   `_local_now` discards it); the prose correction is **three clauses across
+   two files** — `jobs.yaml:18`, `:19` and `boundary.py:9-11` plus `:13-14` —
+   with `jobs.yaml:20` left alone because it is TRUE; the split landing night
+   is a recorded one-time cost. Acceptance is the deterministic 24-hour drive,
+   0 of 24 ahead and the handed zone honoured, not a timed read. Held for
+   gx10-1's 05:00Z exposure read, which is relabelled as a check that the
+   boundary job wrote the right day. **The
    scheduler is NOT on this path and is not changed** — verified in the tree
    rather than taken from the answer: `jobs.yaml:29` carries
    `timezone: America/Vancouver` as a field and `scheduler.py:119` builds
    `ZoneInfo(jobs.timezone)`, so every cron line runs in the robot's zone
    whatever the box's. The cron is correct; only the comment above it is false.
 2. **Arm 3's two unpinned shapes and the `mind_loop/` package** — closed in 2b
-   with the allowlist described in section 3.
+   by a pin sweeping all of `brain/src`, whose population is FOUR bare
+   `.astimezone()` sites, not the two this file first reported: `boundary.py:29`
+   and `:48` (fixed by 2b, via the line they share) and `nightly.py:384` and
+   `:490` (a named, dated exception asserted EQUAL). Step **2c**, ruled after
+   2b, makes the suppressed attach at `app.py:3156-3158` loud and gives the
+   nightly fallback the robot's zone, shrinking that exception list to empty —
+   which reds the EQUAL assertion by design and is why it was chosen over a
+   coverage note.
 3. **`docs/contracts/store.md`'s Scope line** calls the rendered views "the
    markdown surfaces the model reads" when nothing reads them. Routed to the
    planning session; not edited here.
