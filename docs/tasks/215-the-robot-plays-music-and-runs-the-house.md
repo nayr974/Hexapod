@@ -87,7 +87,13 @@ verbatim: "the robot isn't able to control home assistant or is able to play mus
    regenerated in the same commit; the client lives behind one adapter so the
    tests fake the adapter and never the library.
 3. **Pairing is a state the status row can say.** The token lives in its own
-   600 file under `~/.config/hexapod/` (the worker names the path), written by
+   600 file under `~/.config/hexapod/` (the worker names the path) [CORRECTED
+   2026-10-17 08:09Z: NOT under `~/.config/hexapod/`, which is the secret store gx10-1's
+   settings refuse to write (both of the brain's env files live there,
+   `deploy/brain.service:65-66`); the pairing script takes the token path as a
+   REQUIRED argument with no default, and the brain is pointed at it by
+   `ROON_TOKEN_FILE=<path>` in `integrations.env`, the one line Ryan writes
+   beside his Enable click, RYAN-DECISIONS 89], written by
    the client on approval and refreshed by it, never printed, never in a row.
    The status row gains a third state beside reachable and unreachable:
    `unpaired` ("the core answers; the extension is not enabled in Roon"), and
@@ -99,7 +105,11 @@ verbatim: "the robot isn't able to control home assistant or is able to play mus
    within N s", and exits non-zero on the latter. Ryan's click is RYAN-
    DECISIONS 89's second half; the script is run again after it.
 4. **The scrobbler reads the real zone.** `stub_now_playing` is retired in favour
-   of the adapter's now-playing for `MUSIC_ZONE`; `briefing_music` is untouched
+   of the adapter's now-playing for `MUSIC_ZONE` [CORRECTED 2026-10-17 08:09Z: there was
+   no default to swap; `briefing_music.py:129` reads `mind.roon_now_playing` and
+   nothing in any package ever set it, so the stub was the only path and the
+   worker CREATED the writer; gx10-1's first scrobble row is an ARRIVAL with an
+   all-time denominator, not a change in a series]; `briefing_music` is untouched
    by design (step 1's shape). A passenger named for 5.3 in the step line.
 5. **Tests, red first.** (a) with the adapter faked paired and a zone list, each
    tool's happy path and its refusal (unknown zone, ambiguous zone, volume over
