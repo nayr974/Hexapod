@@ -133,6 +133,12 @@ step line and after-census are step 1's after-read. Step 2c is replaced below
 
 ## Step 2c replaced (2026-10-17 04:23Z, on gx10-2's drive and gx10-1's census; results 213 section 7a)
 
+LANDED c9f4b5f3 at 2026-10-17T04:56:45Z (gx10-2; results 213 section 7b; LIGHT
+receipt green), all four items; NOT PUBLISHED until gx10-1's next gated restart,
+whose step line reads the guard as exercised or not with its denominator. The
+rename `declined_today` to `spent_today`, forced by item 1 (one map, two readers
+with opposite names), accepted 2026-10-17 04:58Z.
+
 - `agenda.created`'s writer WORKS (driven end to end; the all-time zero was the
   instrument arriving: `log_lifecycle` first wrote 2026-10-16T20:57:39Z and no
   new want has appeared since). 2c as written above is withdrawn.
