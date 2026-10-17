@@ -136,6 +136,20 @@ conversation for example."
      (`consolidate` runs every 60 s on prototypes that accrue after the 20 s
      dwell), so a stranger who re-mints inside the hour can draw a second
      non-speaking wake; gx10-1 reads its rate from the store beside step 4.
+   - FIRST EXPOSURE READ 2026-10-17 01:07Z (gx10-1, results 210 step lines; n = 1): the
+     arrival at 2026-10-17T00:36:44.435Z found the robot DOZING (depth 0.89, w
+     0.1729 against 0.15, `resting` False), so the asleep case is UNTESTED;
+     both wake paths fired in one tick; the head reached him within 1122 ms,
+     first audio at +2554 ms. Two findings for the build (gx10-2, after 211
+     2b): (i) `wake_delivered.why` reads 'unknown wake kind' for the designed
+     unnamed arrival, because `arrival_key` is consulted only for the log line
+     (`presence.py:680`) and the row's `why` comes from `loop.py:1035`; the row
+     carries the kind, a test asserts it on the arrival fixture; (ii) the first
+     look is NOT MEASURABLE from rows (`look_at` asks are in-memory counters,
+     `look.py:365,382,415`; `gaze_relay.py:150` writes no per-frame row by
+     design), so step 4's latency is read from the gaze policy flip and
+     `body.gaze_drop`, never from a `look_at` row, and `social.focus` with
+     `raised_by: look` is HIS attentive episode, never the robot's look.
    - Perception code is in the span, so the receipt is FULL and the replays run
      on gx10-1 before the push (the recordings are there); gx10-2 builds and asks
      gx10-1 for the replay arm.

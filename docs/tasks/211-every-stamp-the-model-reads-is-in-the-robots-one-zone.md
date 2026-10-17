@@ -166,6 +166,24 @@ quoted here; those are its facts.)
    no writer under brain/) and is recorded, not built. The day-key count
    becomes: session ids and day rows whose ISO date disagrees with the
    robot-zone date of their own `ts`, counted by gx10-1, expected near zero.
+   CORRECTED 2026-10-17 01:07Z, twice. The count's predicate applies `BOUNDARY_HOUR`
+   (04:00) in the robot's zone, never the calendar date: every row between
+   00:00 and 04:00 PDT belongs to the previous service day by design (about 7
+   to 9 percent of each table), so the first wording would have flagged
+   innocent rows (gx10-1's measurement). And 'the two circular comments' are
+   THREE false clauses, with a fourth candidate TRUE and left alone (gx10-2,
+   verified in the tree against gx10-1's objection): (a) `jobs.yaml:18` 'the
+   box's own' is false about a MECHANISM, not a value: `jobs.py:35` imports
+   `DEFAULT_TZ` from `context/blocks.py:50`, so deleting `:29` leaves the zone
+   the robot's and no path reads the box's zone for the scheduler; (b)
+   `jobs.yaml:19`'s citation of boundary.py is the loop; (c) `jobs.yaml:20`
+   'the brain's config may override it; nothing in this slice does' is TRUE
+   (`load_jobs(path, timezone=...)`, `jobs.py:161,177`, one caller defaulting
+   None) and is NOT corrected; (d) `boundary.py:9-11`'s citation of lines a
+   69-line file lacks AND `:13-14`'s purpose, which names a scheduler caller
+   of `next_boundary`/`boundary_at` that was never written. The AST pin's
+   population is exactly `boundary.py:29` and `:48`, both 2b's subjects, so it
+   reads zero after the fix with no allowlist.
 
 ## Done means
 
