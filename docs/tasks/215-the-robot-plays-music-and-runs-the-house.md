@@ -50,9 +50,14 @@ verbatim: "the robot isn't able to control home assistant or is able to play mus
 0. **The house (gx10-1, when Ryan has written the two lines).** After RYAN-
    DECISIONS 89's first half lands in `integrations.env` (he writes `HA_URL`
    and `HA_TOKEN`; nobody reads the file back, its mode stays 600), gx10-1 takes
-   a gated brain restart (operational, not held). The step line reads
-   `state.integration.home_assistant` (status, since) and the registry's
-   family list, and the first house request is Ryan's test ("turn the office
+   a gated brain restart (operational, not held). AMENDED 2026-10-17 05:20Z on gx10-1's
+   pre-read: THE FILE ALREADY EXISTS AND IS IN USE (1,766 bytes, mode 600,
+   holding `BRIEFING_SOURCES` for the live briefing), so his edit is an APPEND of
+   two lines to a file a working integration depends on, never a new file; a
+   malformed line would take the briefing down with it. The step line therefore
+   reads the BRIEFING family's status BEFORE the restart as a baseline and again
+   after, beside `state.integration.home_assistant` (status, since) and the
+   registry's family list, and the first house request is Ryan's test ("turn the office
    light off"); the results carry the tool's `ok` and ms, never the entity list
    beyond counts. If `GET /api/` is unreachable from gx10-1 the status says so
    and the route (which network, which port) is read before anything else.
