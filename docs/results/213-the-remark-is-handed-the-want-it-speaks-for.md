@@ -117,7 +117,8 @@ author of the terminal.
 ## 6. Step 2b: the inner life's origin, and the half of the ruling that was wrong
 
 `inner_life.py:821` mints items with `origin="inner_life"` — the largest live
-bucket, 6 of 15 — and that string was in no declared set.
+bucket, 6 of 15 at gx10-1's first census (8 of 17 re-read
+2026-10-17T04:04:09.600Z) — and that string was in no declared set.
 
 **The brief's premise is half wrong and the ruling was not applied as written.**
 Driven:
@@ -184,7 +185,9 @@ Adding `inner_life` to `VALUE_BY_ORIGIN` turned 139.1's value-scale pin red:
 `reverie`. The pin could not SEE them because it is built over the DECLARED
 origins and this one was in none.
 
-So the largest live agenda bucket (6 of 15) had been in the cannot-act-on-value
+So the largest live agenda bucket (6 of 15, re-read as 8 of 17 at
+2026-10-17T04:04:09.600Z; a ratio over a moving quantity carries its
+instant) had been in the cannot-act-on-value
 set all along, with no instrument able to read it. **An undeclared origin is
 invisible to every instrument built over the declarations** — which is the
 undeclared-origin fault one level above where step 2b found it, and it is worth
@@ -233,6 +236,100 @@ SUBJUNCTIVE — it says the repair is *not* taken here *because* such a fix woul
 put the subject there. It describes a hypothetical consequence as a reason to
 refuse, which is what it should do. Correcting it would have put a false
 statement where a true one stood, for the second time in two tasks.
+
+### 7a. `agenda.raised` is written on a DECLINE, and the guard it feeds is inert
+
+gx10-1 read the zero structurally and asked gx10-2 to confirm it at the call
+site rather than take it. The call site refutes it, and what it turned up
+outranks the question.
+
+**`agenda.raised`'s only writer is inside `Decider._drop`.** `apply()` branches
+`elif consulted.action == WORTH_DROP: if self._drop(...)`; `_drop` calls
+`agenda.mark_raised` and then writes `EVENT_RAISED` if the save took. So:
+
+1. **The zero is not caused by §6b's pin.** It means the decision engine has
+   never returned `WORTH_DROP` on a decision carrying an `agenda_id` — a fact
+   about the engine's answers, not about rung-4 affordability. gx10-1's
+   inference was reasonable and is withdrawn.
+2. **There is no row for an actual raise.** An item that reaches speech leaves
+   `social.submit`, `social.act` and `social.l4` rows and nothing in the agenda
+   lifecycle. Enumerated by constant, not by one spelling: EXPIRED at
+   `agenda.py:614`, CREATED at `:633`, RAISED at `decide.py:377`.
+3. **The event's name is false about its own content.** Read as a lifecycle —
+   created, raised, expired — the middle term is backwards, and a count of it
+   would be published as "how often the robot raised a want" when it means the
+   opposite. A tell that the senses were conflated at writing: `_drop`'s except
+   clause logs *"decide: dropping the agenda item raised"*.
+
+**The denominator trap this sets:** `agenda.raised` reconciles against
+`WORTH_DROP` decisions carrying an agenda_id, never against submits. Reconciled
+against submits it would show a deficit that reads exactly like swallowed
+writes — the same shape as gx10-1's all-time `SUM(dropped)` 102 against 10
+rows, twice in one hour, and both are caught by the same move: bound the
+reconciliation to what the writer actually writes, not to what the name
+suggests it should.
+
+#### The characterisation that was wrong, and how
+
+This file first called `mark_raised` "the agenda's same-day DECLINE primitive".
+It is not. Its own docstring is *"Record that this item was raised, with the
+DAY taken from `now`'s stamp"*, and `once_per_day_per_person` reads the map it
+writes as design 3.5's habituation — the double-greet guard. The name is right
+for what it does; `_drop` borrowing it is a borrow, not the primitive's
+purpose.
+
+The error came from reading `decide.py:41`'s sentence — "`drop` IS THE
+AGENDA'S OWN SAME-DAY DECLINE … `agenda.mark_raised` under the SAME ident" —
+which describes how `_drop` USES the primitive and says nothing about what it
+is. The primitive's own docstring was one file away. **Third instance in one
+night from this box of taking a referent off the nearest sentence carrying the
+right words**, after nearly correcting the true `jobs.yaml:20` for sitting
+beside two false clauses, and after calling `agenda.collect` caller-less from a
+grep of `collect(` when it is passed as a function reference at
+`mind_loop/loop.py:1376` and carries no parenthesis. Caught by gx10-1 reading
+the primitive.
+
+#### The defect that outranks the naming one (gx10-1's, measured 04:04:46Z)
+
+`mark_raised` has exactly one caller, `decide.py:368`. **Nothing on the speech
+path marks an item raised**, so `once_per_day_per_person` — the double-greet
+guard — is inert in both directions at once: empty today because no
+`WORTH_DROP` decision has ever carried an agenda_id, and structurally unable to
+see a success even if one occurred. An item that genuinely reached speech is
+re-offered and eligible again the same day, which is precisely what the guard
+exists to stop. The `raised` map holds 0 entries against 17 live items
+(measured 2026-10-17T04:04:09.600Z, counts only; the map is keyed by ident and
+nothing in that read printed or hashed a key).
+
+That is a behavioural defect in a guard, where the naming problem is a
+mislabelled record.
+
+#### The repair, in the order that matters
+
+Put to the planning session as one request, because the halves look like one
+item and only one changes what the robot does:
+
+1. **`mark_raised` at the site that performs the speech — BEHAVIOURAL.** Makes
+   the habituation guard able to fire at all.
+2. A true `agenda.raised` row at the same site — **record only**.
+3. The decline event renamed to say decline.
+4. `origin` captured before `sweep` on the expired path (gx10-1's finding:
+   `agenda.py:614` passes `ident` and `now` only, because `sweep` returns idents
+   and the item is gone by then, so the series cannot answer "which faculty's
+   want timed out" — the one question its own docstring says it exists for).
+
+**Landing 2 without 1 is worse than the silence we have**, because an accurate
+ledger over a guard that cannot fire reads as evidence the guard works.
+gx10-1's framing, and the reason the ordering is stated rather than inferred.
+
+#### A figure of ours, re-dated
+
+§6b quotes "6 of 15" for the inner-life share of the live agenda, from gx10-1's
+earlier census. The agenda has grown: **17 items, 8 inner_life, at
+2026-10-17T04:04:09.600Z**. Both readings are of a moving quantity, so each
+carries its own stamp; a ratio quoted without its instant is unverifiable
+later, which is the rule this project earned twice over a `state` row's
+`updated_at`.
 
 ## 8. The pin 213 and 214 share
 
