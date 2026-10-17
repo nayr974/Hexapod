@@ -1028,6 +1028,85 @@ four that were not, and three of those four should not have been
 *for the wrong reason* — both spellings collapsed onto the box — which is
 said in its own docstring, because "equal 24 of 24" was never the evidence).
 
+### 7b.9 The receipt that was cheap and the push that was not: LIGHT's deferred gate
+
+2b is the first LIGHT landing to meet a moved origin, and the pair of costs is
+not what either box had written down.
+
+`gates211-2b` was LIGHT by `tools/receipt_mode.py` (exit 0; 6 paths, no
+`perception/` path, no replay-marked test, no shared test infrastructure):
+**lint + one `make test`, 9 min 08 s, no engine stop, `sum-of-exits 0 over 2
+gates`**, tree `c19243af`, 9052 passed / 14 skipped, dirty 0 at both ends,
+`foreign=0` at every census bracket with the midgate matcher seen on attempt 2
+so the bracket zeros are readings and not arithmetic. 9052 reconciles **per
+file** against gates211b's 9039 plus this file's 13 arms — the form that
+catches what a net cannot (the 8,748-against-8,750 case was right about the
+mechanism and wrong by six).
+
+Then origin moved (one commit, `14baabc0`, two docs paths) and the push took
+the `--push-docs-union` route, which **re-ran the whole suite**: another 9 min
+02 s, 9052 passed again, landed `9841387c` at 03:38:43Z.
+
+**THE ASYMMETRY, which is gx10-1's sharper form of this finding and is its
+reading, verified here line by line against `tools/push_gate.sh`:**
+
+| situation | what the push gate runs |
+|---|---|
+| origin unmoved → `--push <tree>` | **nothing** — `:335-350` is assert_clean, tree equality, `merge-base --is-ancestor`, push |
+| origin moved docs-only, span **LIGHT** | rebase, code-subtree assertion, union lint, **and a whole `make test`** (`:247` → `:300`) |
+| origin moved docs-only, span **FULL** | rebase, code-subtree assertion, union lint; test **skipped** (`:314`, "the span classifies FULL, whose receipt ran five gates") |
+
+So **a FULL span's union push is cheaper at the push gate than a LIGHT one.**
+LIGHT's saving is real and large — no engine stop, three gates fewer — but it
+is partly a **deferral**: the suite is re-run at the gate if origin moved under
+you, and not re-run if your receipt was FULL. The cost is therefore not a
+property of the span at all. It is the span crossed with *whether origin
+moved*, which is the planning session's push cadence and nothing either box
+controls. On a quiet origin LIGHT is strictly better; each collision narrows
+the gap by about nine minutes.
+
+The first wording of this, in a message, was "two gates and not one" — true,
+and too weak, because it made the cost sound like a fixed property of LIGHT
+rather than a conditional one. Recorded against **193**, whose two-mode ruling
+costed the receipt and not the push.
+
+**An operational consequence, since it is the part that bites:** a receipt
+announcement's due time is the RECEIPT's ceiling and is not the hold the other
+box actually needs. gates211-2b was announced "due 03:40Z" off the receipt
+ceiling; the push gate's own suite ran to 03:38 and the push landed at
+03:38:43Z, inside it by under two minutes and by luck rather than by
+arithmetic. **A LIGHT span's announcement adds the union suite's time to the
+due time, or it is short whenever origin moves.** The hold was extended to
+03:52Z by hand once the gate was seen running `make test`; it should not have
+needed seeing.
+
+**Two guards read and found sound rather than assumed** (gx10-1's reading,
+checked here):
+
+* `$REPO/.union-test.log` is gitignored (`.gitignore:112`), so the union
+  test's own live writer cannot dirty the tree it is about to push or collide
+  with the next `pull --rebase`. The bench/130 live-writer-in-the-worktree
+  shape does not apply. Confirmed on this box *while the file was being
+  written*: present, 10,909 bytes, `git status --porcelain` 0 lines.
+* `push_gate.sh:268-297` sets PYTHONPATH to four src dirs over the merged tree
+  and then asserts **`4 of 4 resolved inside the tree, 4 expected`** with the
+  denominator printed, rather than `grep -qv` over the printed lines, which
+  passes when fewer lines print than there are packages. That is what makes
+  the union test a reading instead of a claim; without it a LIGHT union push
+  goes green while exercising the live tree's source whenever the new tests
+  happen not to touch the new code.
+
+**And one figure in the gate's own tail is not the one to quote.** The visible
+last line reads `3 skipped, 9077 deselected ... in 1.75s`: that is the REPLAY
+invocation, which `make test` runs alone after the main suite and which
+deselects everything that is not a replay. The main suite's line is at
+`.union-test.log:1088` — 9052 passed, 14 skipped, matching the receipt
+exactly. The gate's own verdict is `anchored-FAILED 0` over the whole log,
+which is the right instrument; the tail is not. This is the gates204b/204c
+fault (a figure silently chosen from several) and the receipt prints a warning
+about it for that reason — the warning was read, which is why the count above
+was taken from line 1088 and not from the screen.
+
 ## 8. Open terms
 
 1. **Row 6, the service day — CLOSED 2026-10-17 by step 2b, section 7b.**
