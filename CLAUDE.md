@@ -4235,6 +4235,17 @@ other worker's box; a brief names the box it is for.
   MOVE and the test went red); a counter that cannot fail is split into the
   numbers that discriminate (`migrated`, `migration_rows`, `migrations_empty`,
   `migrations_stale`) and the test asserts the move's EFFECT on the level.
+- A BRIEF'S STEP LINE NAMES AN INSTRUMENT ONLY AFTER ITS AUTHOR HAS FOUND THE
+  WRITER (2026-10-17, gx10-2's reading of two briefs in two days): brief 210's
+  step line named a perception counter on `/health`, where a perception counter
+  can never appear, and brief 211 step 5 named 'a row or a count the worker
+  names' as the proof a recall stamp rendered in the robot's zone when nothing
+  persists a rendered recall stamp; both were caught at the reading, each costing
+  the worker a census to show the instrument did not exist. The counter rule
+  ('read in docs/results/ for whether it has ever been seen to move') is this
+  rule one level down; at the brief, one grep for a writer of the named row or
+  key precedes the sentence, and a step line whose proof has no writer says the
+  worker builds one and names it in the results.
 - Review results by reading the files, then write the next brief. And a
   worker's FINDING becomes a numbered brief only after its cheapest cross-check
   is in the report: on 2026-10-09 gx10-1 read `clients: 0` on 106 remark rows as

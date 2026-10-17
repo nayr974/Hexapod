@@ -104,7 +104,10 @@ quoted here; those are its facts.)
    7.1; the worker moves no audit row unless the census changes what 7.2 says
    runs, and says so in the results either way.
 
-2b. **The day, not only the stamp (ruled 2026-10-16 23:28Z).** `_local_now` and
+2b. **The day, not only the stamp (ruled 2026-10-16 23:28Z). LANDED 9841387c at
+    2026-10-17T03:38:43Z (gx10-2; results 211 section 7b; LIGHT receipt green);
+    NOT PUBLISHED until gx10-1's 05:04Z read of the pre-fix surfaces is in the
+    record.** `_local_now` and
    `service_day` take the robot's zone as a `tzinfo` from the owner, the way
    `assembly.py:929` passes `ZoneInfo(self.tz)`, never the ambient default (110
    B.5's rule applied to a function that predates it). The test's fixture is an
