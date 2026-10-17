@@ -20,6 +20,32 @@ against those stamps is owed into results 220's first section (the planning
 session asked for it at 20:5xZ); the mechanism below predicts one ended pass
 about 25 s after each robot utterance, and the brief is written on the code.
 
+**MEASURED 2026-10-17 21:10Z (gx10-1, live tree 7a36eacf, store `mode=ro`, re-derived by the
+session itself): SIX ended passes in four hours, not three, every one with ZERO
+human turns in the 600 s before it and the microphone muted throughout (muted
+08:32:14Z to 19:51:24Z, again from 19:54:20Z); `effects {}` on 6 of 6; all-time
+`conversation_ended` passes 145, 7 since 214 went live at the 07:22:21Z restart.**
+Passes 1 and 2 follow the two utterances as the mechanism predicts (18:57:32Z to
+18:58:42Z; 19:20:49Z to 19:23:06Z, the reply having played 76.9 s and `speaking`
+being a clause). **Pass 3 at 19:39:14Z PRECEDES the 19:39:39Z greeting by 50 s and
+was not caused by it**: the only `role='user'` row before it is pass 2's OWN WAKE
+TURN in session `reachy-iv` (`source IS NULL`, 106 chars, written 3 ms after pass
+2), so the inner life armed itself, and passes 4, 5 and 6 (20:15:17Z, 20:17:31Z,
+20:23:46Z) are that chain running three deep in 8 min 29 s. So `scene.py:735` is
+missing TWO filters, not one: the source AND the session. The live scene row at
+21:01:28Z read `since_last_turn_end_s=637.049`, which lands on turn 9695,
+`source='social'`, the robot's own: the clock is measuring the robot right now.
+214's block was handed to all six, two turns each, 0 of 12 his, byte-identical
+across passes 2 and 3 and across 4, 5 and 6; `attribute_turn` rendered them as
+the robot's, so the model was told three times in nine minutes that a conversation
+it had held with itself had just ended. Not measured, because nothing persists
+them: which clause produced the FALSE half of each edge, and the arm-to-pass
+delay; pass 3's attribution to pass 2 is inference from the only candidate row,
+with the 19:26:42Z brain restart between passes 2 and 3 not separable from it.
+The cursor also holds an `armed.scene_change` entry not in `TRIGGERS` that can
+never be spent, and `seen.ended_ts` two days stale. gx10-1 writes this reading
+as results 220's first section with its queries; the rest of the file is gx10-2's.
+
 ## The mechanism, read in the tree this hour
 
 The scene's `ended` is a conjunction of four (`social/scene.py:173-194`,
@@ -61,8 +87,11 @@ that defines what a conversation IS for the whole social layer.
    that mean his are in scope.
 
 1. **The scene's last turn is his.** `_since_last_turn_end` reads the newest
-   `turns` row with `role` `TURN_ROLE_HIS` and `source IN HIS_TURN_SOURCES`,
-   both imported from `row_keys` (never a third spelling of the pair; the
+   `turns` row with `role` `TURN_ROLE_HIS`, `source IN HIS_TURN_SOURCES` AND
+   `session_id` equal to the session the scene is about (`reachy`; the inner
+   life's wake turns live in `reachy-iv` with `source IS NULL` and fed the
+   faculty its own edge three times tonight, so the source filter alone is not
+   the fix), the role and sources imported from `row_keys` (never a third spelling of the pair; the
    store's `query` may need an `in` shape or two reads, the worker chooses
    and records). `conversation_ended`'s docstring and `rows.py:157-159`'s
    comment say what a conversation is: an exchange with a person; the robot's
@@ -79,10 +108,20 @@ that defines what a conversation IS for the whole social layer.
    path (scene row written from the fixture's turns, `take_readings`, `arm`,
    `choose_trigger`) with three robot-only rows and asserts nothing is armed;
    a second with one voice row then quiet asserts one arming, and a third
-   robot row after it asserts no second arming. Record, not build: whether
-   the 214 conversation block handed to an ended pass contains the robot's
-   own autonomous rows as lines (`deliver.py:691`'s `ROBOT_GROUNDING`), and
-   whether that is wanted, as a line for the planning session.
+   robot row after it asserts no second arming. And two brakes gx10-1's reading asks for,
+   both built: (a) THE ARMING WRITES A ROW. `arm`'s false-to-true edge leaves a
+   ledger row carrying the four clause values of the scene's `conversation`
+   at that tick (`runs_in_flight`, `speaking`, `onset_busy`,
+   `since_last_turn_end_s`; numbers and booleans, no text), so the next such
+   question is one query and not a reconstruction from stamps; the `inner_life.run`
+   tick itself stays rowless. (b) A CONVERSATION WITH NONE OF HIS TURNS IS NOT
+   ONE: when the 214 block's turns include zero of his (`HIS_TURN_SOURCES`), the
+   ended pass is declined with a counted reason and the arming is spent, the way
+   `conversation_lines` already declines a stale span; a test drives a block of
+   two robot rows to the refusal and a block with one voice turn to the pass.
+   Record, not build: whether the robot's own autonomous rows belong in the
+   block as lines at all (`deliver.py:691`'s `ROBOT_GROUNDING`), as a line for
+   the planning session.
 
 3. **The other readers found in step 0 that mean his turn** take the same
    import, each with a test that drives a robot-written row through it and
@@ -101,8 +140,8 @@ that defines what a conversation IS for the whole social layer.
 ## Acceptance
 
 Results 220 with step 0's consumer table and query list, steps 1 to 3 landed
-with their reverse-apply reds, step 2's recording, the live three-pass read
-from gx10-1 quoted with provenance, the two publish reads named, and the 2.3
+with their reverse-apply reds, step 2's recording, gx10-1's live read as the
+file's first section (six passes, written by gx10-1 with its queries), the two publish reads named, and the 2.3
 and 4.1 audit rows moved in the same push as the code (the planning session
 writes 2.3's prose line at the landing). One receipt (LIGHT unless the span
 says FULL), announced to gx10-1 with its tree and due time. Report once at
