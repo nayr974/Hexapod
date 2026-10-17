@@ -287,6 +287,23 @@ would have caught it.
 
 Re-driven: refused, and `files in the loose dir: []`.
 
+**The rule, in gx10-1's wording, which generalises further than mine did:**
+for any guard that refuses an action, the arm asserts BOTH that it raised
+AND that the thing it refused did not happen. "It raised" is a fact about
+control flow; "nothing was written" is the fact the guard exists for. **And
+a post-condition is only a guard when the effect is reversible — otherwise
+it is a detector wearing a guard's name.**
+
+It is the same shape as section 8a of results 216 from the other side: there
+a caveat was right about its mechanism and unresolved about its subject;
+here a guard was right about its hazard and wrong about its moment. In both,
+being right about the hard part is what stopped anyone looking at the easy
+part.
+
+**And the enclosing-permission layout is identical on both boxes**, which is
+a stronger reason for the fix than either of us first had: the masking
+TRAVELS, so the exposure is latent everywhere rather than absent here.
+
 ---
 
 ## 6. The audit row
@@ -302,7 +319,7 @@ line was re-dated in the same push.
 Brain code and one new dependency, no `perception/` path, so **LIGHT**;
 announced per run to gx10-1 with its tree and due time.
 
-**gates215 was GREEN on the pre-change tree** (LIGHT, 9,165 passed,
+**gates215b is the receipt that certifies what landed**: LIGHT, 9,167 passed, `sum-of-exits 0 over 2 gates`, `foreign=0` at every census, reconciling as 9,165 + 2 arms. **gates215 was GREEN on the pre-change tree** (LIGHT, 9,165 passed,
 `sum-of-exits 0`, reconciling as 9,145 + 20 new arms) and is SUPERSEDED by
 section 5b's change; `gates215b` certifies what landed. The green is kept as
 a real reading of the other ten paths in the span, and the receipt was let
