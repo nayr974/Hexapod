@@ -805,9 +805,237 @@ other than its author's intention** — a peer, a gate, a tracked tool, or a
 neighbouring line printed for a different reason. None was caught by being
 careful.
 
+## 7b. Step 2b: the day the model is told, in the robot's zone
+
+**The subject.** Step 1 put every *stamp* the model reads through one
+renderer. One layer up the model is also told a *date* — `Today is <weekday,
+month day, year>` (`context/prelude.py:222`) — and that date came from
+`store/boundary.service_day`, which went through a bare `.astimezone()`. A
+bare `.astimezone()` reads **the box**. gx10-1's box is `Etc/UTC` and the
+robot's zone is `America/Vancouver`, so from 04:00Z to 10:00Z every night the
+prelude named tomorrow while the `## Now` line beside it named tonight: a
+whole calendar day apart, in one prompt, seven hours a night. The same shape
+as Ryan's observation, one layer above the renderer that fixed it.
+
+### 7b.1 The red, measured before the fix
+
+Reverse-applied `boundary.py` from `HEAD` and drove the real `service_day` at
+every hour of 2026-10-17, under three box zones forced with `TZ` and
+`time.tzset()`. The file was restored byte-identical, sha256
+`54a70701…` asserted equal before and after.
+
+| box zone (`TZ`) | hours naming a day *ahead* of the robot's | which |
+|---|---|---|
+| `Etc/UTC` (gx10-1) | **7 of 24** | 04Z–10Z |
+| `Asia/Tokyo` | 16 of 24 | 00Z–10Z, 19Z–23Z |
+| `America/Vancouver` (gx10-2) | **0 of 24** | — |
+
+After the fix: **0 of 24 under all three**, which is the brief's acceptance.
+
+The 7-of-24 figure and its hours reproduce gx10-1's independent measurement
+exactly, from the other box and by a different route — it drove the live
+child's clock, this drove `TZ` on a box whose own zone is the robot's.
+
+**The Vancouver row is the finding, not the footnote.** This box's zone *is*
+the robot's, so every arm written the obvious way is green here before the
+fix. That is precisely how the defect survived on the box that tested it, and
+it is why the arms in `tests/rules/test_boundary_one_zone.py` force the box's
+zone with `TZ` + `time.tzset()` rather than asking the box a question it
+would answer in our favour. The one arm that needs no `tzset`
+(`test_the_zone_handed_in_is_the_zone_that_decides`: two zones, one instant,
+days that must differ) is red on every box including this one.
+
+### 7b.2 What changed
+
+`brain/src/brain/store/boundary.py` — `_local_now`, `service_day`,
+`boundary_at`, `next_boundary` and `default_session_id` take `tz: tzinfo |
+None`. A **tzinfo, never a name** (task 110 B.5). The three shapes of `now`
+are named individually because the wrong one is silent:
+
+* **aware** → converted into `tz`. One instant spelled UTC or Vancouver is one
+  service day, which it must be.
+* **naive** → *labelled* `tz`, not converted from the box. A naive value here
+  came from a cron-shaped wall clock, which is the room's.
+* **None** → `datetime.now(tz)`.
+
+**`tz=None` means the ROBOT's zone here and UTC in `context/stamps.py`, and
+the difference is deliberate.** Two modules landing in one task with opposite
+defaults is the sort of thing a later reader "fixes", so both docstrings say
+why. `render_stamp` has callers that genuinely hold no zone and UTC is honest
+for them. Every caller of `service_day` is naming the day the robot is living
+in, and a UTC default would move the boundary from 04:00 in the room to 04:00
+UTC — the same defect pointing the other way. What neither may default to is
+the box. An arm asserts the pair.
+
+The zone's one owner is `context/blocks.py:50`'s `DEFAULT_TZ`, which
+`scheduler/jobs.py:35` already imports for the same purpose; `boundary.py`
+imports it rather than keeping a second copy (brief 183's ruling), deferred to
+call time because `context/prelude.py` imports *this* module inside its own
+functions and the two would otherwise close a cycle at import. It does not
+fall back: the fallback that suggests itself is `.astimezone()`, which is the
+bug.
+
+### 7b.3 The owner that owns it
+
+The brief asked for the zone "from the owner … never the ambient default", and
+there is exactly one caller that owns one. `build_scheduler` reads
+`jobs.yaml`'s `timezone:` and now hands `ZoneInfo(jobs.timezone)` down through
+`make_handlers` → `boundary_handler` → `Store.day_boundary(tz=…)` →
+`service_day`.
+
+This is not decoration. `load_jobs(path, timezone=…)` (`jobs.py:161,177`) lets
+config override the file, so the job's zone is authoritative *for the job* and
+may legitimately differ from `DEFAULT_TZ`; before 2b the handler fired on
+`ZoneInfo(jobs.timezone)` and then named its day off the box. The other two
+`Store.day_boundary` callers — `console/api.py:1809`'s on-demand reset and
+`app.py:2033`'s first boot — own no zone and are carried by the default.
+
+It also discharges a standing rule: a new parameter with no production caller
+is this repo's `Gate.decide` fault. An arm drives `build_scheduler` with
+`timezone="Asia/Tokyo"` and asserts the handler was handed it, so the thread
+is pinned rather than believed.
+
+### 7b.4 The three prose clauses, and the fourth left alone
+
+The defect's root was a **circular citation**, and correcting it is part of
+2b rather than tidying after it:
+
+| clause | verdict | what was done |
+|---|---|---|
+| `jobs.yaml:18` "the timezone is the box's own" | **false about a mechanism** | rewritten: `jobs.py:35` imports `DEFAULT_TZ` and `scheduler.py:119` builds `ZoneInfo(jobs.timezone)`, so deleting `timezone:` leaves the zone the *robot's*; no path reads the box's for the scheduler |
+| `jobs.yaml:19` citing `brain/store/boundary.py` | **the loop** | replaced; the dated correction names the loop so the next reader sees why the citation was not evidence |
+| `boundary.py:9-11` citing `jobs.yaml:197-202` | **lines a 69-line file lacks** | rewritten; the boundary entry is at `:44` |
+| `boundary.py:13-14` "so the scheduler can ask when the next one is" | **a caller that was never written** | rewritten; `next_boundary`/`boundary_at` are recorded as unreached (below) |
+| `jobs.yaml:20` "the brain's config may override it; nothing in this slice does" | **TRUE** | **left alone**, verbatim |
+
+The fourth is the one worth naming. It reads like part of the same false
+paragraph and it is not: `load_jobs(path, *, timezone=None)` documents
+"`timezone` overrides the file's own (config wins)", `:177` is `timezone or
+data.get("timezone") or DEFAULT_TZ`, and the one caller defaults to `None`.
+Correcting it would have put a false statement where a true one stood. It was
+very nearly corrected, on the strength of sitting next to two that were wrong
+— the referent read off the nearest line carrying the right word.
+
+### 7b.5 The pin
+
+`test_no_conversion_under_brain_src_asks_the_box_what_zone_it_is_in` walks
+**all of `brain/src`** by AST for an `astimezone()` call with no arguments.
+
+By AST and not grep, for a reason already recorded twice in this repo: a
+grep's denominator matches the prose explaining the rule. `stamps.py:58`
+carries the words `.astimezone()` inside the docstring saying why not to use
+it, and the dead-address test that matched its own comment is the filed shape.
+A call node cannot be a sentence.
+
+Over all of `brain/src` and not the two directories the brief first named,
+**because the two-directory figure was this task's own error**: a sweep of
+`store/` and `context/` was written up as a property of the tree, and the
+population is four, not two. The pin now reaches every directory, so the next
+bare conversion cannot land in a third.
+
+`nightly.py:384` and `:490` are a **named, dated exception asserted EQUAL, not
+a ceiling.** When 2c lands they go away and the assertion reds *by design*,
+which is the point: a `<=` would let 2c land silently and leave a stale
+allowlist guarding nothing. A second arm asserts the two are still exactly
+where the list says, so a line that merely moves reds too and gets re-dated
+rather than quietly guarding the wrong place.
+
+The failure message is worded as **the question**, not as a prohibition — "whose
+clock is this meant to be?" with the two ways to answer it — because the next
+person to write one will be reaching for something reasonable.
+
+And the pin is **seen to fail**: an arm plants a bare `.astimezone()` in a
+parsed string and asserts the walk finds it at the right line, and asserts the
+site count is non-zero. Seven instruments in one night on these boxes have
+reported "no output" and meant "I could not look".
+
+### 7b.6 The day key: every writer and reader, from the source
+
+`service_day` is not only prose. It is the key the store's day-scoped rows are
+written under, and `default_session_id` makes that day the **session id** on
+most nights, because two of the three `Store.day_boundary` callers
+deliberately name none.
+
+**Writers**
+
+| site | what it writes |
+|---|---|
+| `store.py:456` | `state.day_boundary.service_day`, the ISO day |
+| `store.py:449` | `state.session_id`, which is `default_session_id(...)` — the ISO day — whenever the caller names none |
+| `prelude.py:398,433` | `PreludeRewarm.service_day`, published on `/health`, not stored |
+
+**Readers**
+
+| site | what it does with the day |
+|---|---|
+| `prelude.py:297-305` | takes `state.day_boundary.service_day` in preference to recomputing |
+| `prelude.py:222` | renders it as `Today is …` — the model-visible end |
+| `prelude.py:232` | selects `memory/<day>.md` for day and day−1 — **latent, see below** |
+| `app.py:5743` | `/health`'s `prelude.service_day` |
+| `app.py:5382` | a log line |
+| `history.py:2167-2183` | scopes on **`boundary_seq`**, an integer turn id — *not* the day |
+
+**THE SPLIT NIGHT COSTS NOTHING STRUCTURAL, and the check that settles it is
+one grep: no reader parses a session id as a date.** `fromisoformat` appears
+nowhere near a session id under `brain/src` or `mind/src`. The session id is an
+opaque label to every consumer — they filter `session_id = X` — so on the
+landing night a "today" reader sees two labels for one evening and no reader
+does arithmetic on either. History scoping, the one place where getting the
+boundary wrong would cut the model's memory, is on `boundary_seq` and never on
+the day. **No reader is unable to tolerate the split, so the brief's "say which
+and stop" does not fire.** No row is rekeyed; the stray keys are listed, not
+deleted, per Ryan 2026-09-23.
+
+The count of rows whose ISO day disagrees with the robot-zone day of their own
+`ts` is gx10-1's to run — **this box has no `hexapod.db` and must never have
+one.** Expected near zero by the 11:00Z coincidence.
+
+### 7b.7 Two things recorded rather than built
+
+1. **The memory-file half has no subject on this box.**
+   `~/.local/share/hexapod/memory` is **absent** (not empty), `/health` reads
+   `prelude.files: []`, and no writer exists under `brain/`. `prelude.py:232`'s
+   day-offset selection is structurally zero and latent. Recorded, not built —
+   and it is the half that would be hardest to notice going wrong, because a
+   wrong day there loads the wrong recollection silently.
+2. **`next_boundary` and `boundary_at` have no production caller.** Exported
+   from `brain.store.__init__` and imported nowhere under `brain/src` or
+   `mind/src`; the only consumers are tests. They are fixed because they share
+   the defect's one line, and the docstring now *says* they are unreached
+   rather than describing a service ("so the scheduler can ask when the next
+   one is") that nobody asks for. Third no-caller finding of this task, after
+   `Turn.system_context_ours` and `boundary.py:13-14`'s stated purpose.
+
+### 7b.8 A fixture that does not discriminate, found by driving it
+
+The first naive-datetime arm used `2026-10-17 03:59`, mirroring
+`tests/contract/test_store.py:332`'s existing contract. It passed against the
+pre-fix code, against the fix, **and against a mutant that converts a naive
+value from the box** — because 03:59 is before 04:00 whichever zone it is read
+as, so all three give the same date. The tidiest input usually sits exactly
+where a wrong reader and a right one agree.
+
+Replaced with a naive `05:00`: labelled Vancouver it is the 17th, and read as
+the box's clock and converted it is the 16th from UTC, Tokyo and Sydney alike.
+Driven against that mutant it is the **only** arm of the thirteen that reds,
+so it is pinning its own property and not borrowing another's. The 03:59 case
+is kept beside it, labelled non-discriminating, so nobody re-derives this.
+
+Found only because every arm was driven against the mutant rather than against
+the fix. Nine of thirteen red on the pre-fix behaviour; this one was in the
+four that were not, and three of those four should not have been
+(`test_one_instant_spelled_two_ways_is_one_service_day` is green pre-fix
+*for the wrong reason* — both spellings collapsed onto the box — which is
+said in its own docstring, because "equal 24 of 24" was never the evidence).
+
 ## 8. Open terms
 
-1. **Row 6, the service day,** is step 2b: `_local_now`, `service_day`,
+1. **Row 6, the service day — CLOSED 2026-10-17 by step 2b, section 7b.**
+   0 of 24 hours ahead under three box zones, the three prose clauses
+   corrected with `jobs.yaml:20` left alone as TRUE, the pin over all of
+   `brain/src`, and the split night shown to cost nothing structural (no
+   reader parses a session id as a date). The term as it was written:
+   step 2b: `_local_now`, `service_day`,
    `next_boundary` and `boundary_at` honour the zone they are handed (today
    `_local_now` discards it); the prose correction is **three clauses across
    two files** — `jobs.yaml:18`, `:19` and `boundary.py:9-11` plus `:13-14` —
@@ -821,7 +1049,9 @@ careful.
    `timezone: America/Vancouver` as a field and `scheduler.py:119` builds
    `ZoneInfo(jobs.timezone)`, so every cron line runs in the robot's zone
    whatever the box's. The cron is correct; only the comment above it is false.
-2. **Arm 3's two unpinned shapes and the `mind_loop/` package** — closed in 2b
+2. **Arm 3's two unpinned shapes and the `mind_loop/` package — CLOSED
+   2026-10-17 by step 2b's pin** (section 7b.5), which walks all of
+   `brain/src` by AST. The term as it was written: closed in 2b
    by a pin sweeping all of `brain/src`, whose population is FOUR bare
    `.astimezone()` sites, not the two this file first reported: `boundary.py:29`
    and `:48` (fixed by 2b, via the line they share) and `nightly.py:384` and

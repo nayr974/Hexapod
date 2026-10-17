@@ -15,9 +15,21 @@
 # wall_cap_s = cancel the run at this many seconds and record it (s10 line 207,
 #   port note: "re-derive per job on GX10 timings").
 #
-# The timezone is the box's own, and it is what makes `0 4 * * *` mean 04:00 in
-# the room rather than 04:00 UTC (brain/store/boundary.py). The brain's config
-# may override it; nothing in this slice does.
+# The timezone is the ROBOT'S, declared at `timezone:` below, and it is what
+# makes `0 4 * * *` mean 04:00 in the room rather than 04:00 UTC. The box's own
+# zone reaches no part of this: `jobs.py:35` imports `DEFAULT_TZ` from
+# `context/blocks.py` for a file that declares none, and `scheduler.py:119`
+# builds `ZoneInfo(jobs.timezone)`, so deleting the line below would leave the
+# zone the robot's and not the box's. The brain's config may override it;
+# nothing in this slice does.
+#
+# CORRECTED 2026-10-17 (task 211 step 2b). This comment used to read "the
+# timezone is the box's own" and cite `brain/store/boundary.py`, eleven lines
+# above the declaration that refutes it; `boundary.py` cited this file back,
+# at lines 197-202, which a 69-line file does not have. The bare
+# `.astimezone()` in `boundary.py` stood on that loop for as long as it
+# existed, and a reviewer who followed either citation found the other one. A
+# premise's citation is followed to a line that STATES it.
 
 # Not every job is here. Task 12 Part D's integration probes are registered at
 # runtime through `Scheduler.add_job`, because which integrations exist depends

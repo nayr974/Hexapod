@@ -24,10 +24,12 @@ there is one warm.
 
 from __future__ import annotations
 
+import datetime as _dt
 import logging
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from .jobs import DEFAULT_JOBS_PATH, load_jobs
 from .ledger import WRITER, JobLedger
@@ -41,7 +43,8 @@ REWARM_JOB = "prefix_rewarm"
 
 
 def boundary_handler(
-    store: Any, *, time: Timebase | None = None, session_id: str | None = None
+    store: Any, *, time: Timebase | None = None, session_id: str | None = None,
+    tz: _dt.tzinfo | None = None,
 ) -> Handler:
     """`Store.day_boundary`: a boundary, not a delete (contract rule 1).
 
@@ -49,11 +52,19 @@ def boundary_handler(
     session after the service day (`brain/store/boundary.py`,
     `default_session_id`). The 04:00 job is the one place that is right: the
     day it opens is the day the prelude is about to render.
+
+    ``tz`` IS THE JOB'S OWN ZONE, handed down from `build_scheduler` where
+    `jobs.yaml`'s `timezone:` is read (task 211 step 2b). The scheduler fires
+    this job on `ZoneInfo(jobs.timezone)` (`scheduler.py:119`), so the day it
+    names is read in the same zone it fired in rather than in a constant that
+    a config override could leave behind. `None` falls to the robot's zone in
+    `boundary._local_now`, never to the box's.
     """
 
     def run() -> None:
         now = time.now() if time is not None else None
-        row = store.day_boundary(writer=WRITER, session_id=session_id, now=now)
+        row = store.day_boundary(writer=WRITER, session_id=session_id, now=now,
+                                 tz=tz)
         record = row.get("json") if isinstance(row, dict) else None
         log.info("04:00 boundary: %s", record)
 
@@ -108,10 +119,15 @@ def make_handlers(
     rewarm: Callable[[], Awaitable[Any]],
     time: Timebase | None = None,
     session_id: str | None = None,
+    tz: _dt.tzinfo | None = None,
 ) -> dict[str, Handler]:
-    """The handler table `jobs.yaml`'s `handler:` names index."""
+    """The handler table `jobs.yaml`'s `handler:` names index.
+
+    ``tz`` is the jobs file's own zone, forwarded to the 04:00 boundary so the
+    day it names is read in the zone it fired in (task 211 step 2b).
+    """
     return {
-        BOUNDARY_JOB: boundary_handler(store, time=time, session_id=session_id),
+        BOUNDARY_JOB: boundary_handler(store, time=time, session_id=session_id, tz=tz),
         REWARM_JOB: rewarm_handler(rewarm),
     }
 
@@ -128,9 +144,17 @@ def build_scheduler(
 ) -> Scheduler:
     """A scheduler over `jobs.yaml`, this slice's handlers and the store."""
     jobs = load_jobs(jobs_path, timezone=timezone)
+    # THE JOB'S ZONE, READ ONCE, HANDED TO THE HANDLER THAT NAMES A DAY: the
+    # same value `Scheduler.__init__` turns into `self.tz` (`scheduler.py:119`)
+    # and fires the cron line on. Before task 211 step 2b the boundary handler
+    # fired in this zone and then named its day with a bare `.astimezone()`,
+    # which is the BOX -- one day ahead of the robot's from 04:00Z to 10:00Z on
+    # gx10-1, every night.
+    zone = ZoneInfo(jobs.timezone)
     return Scheduler(
         jobs=jobs,
-        handlers=make_handlers(store=store, rewarm=rewarm, time=time, session_id=session_id),
+        handlers=make_handlers(store=store, rewarm=rewarm, time=time,
+                               session_id=session_id, tz=zone),
         ledger=JobLedger(store, history=history),
         time=time,
     )

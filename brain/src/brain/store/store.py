@@ -424,6 +424,7 @@ class Store:
         writer: str,
         session_id: str | None = None,
         now: _dt.datetime | None = None,
+        tz: _dt.tzinfo | None = None,
     ) -> Row:
         """Close the robot's day and open the next one. Deletes nothing.
 
@@ -433,10 +434,19 @@ class Store:
         (`session.py:181`, "monotonic, unambiguous regardless of ms
         granularity"), so history queries scope with ``id > boundary_seq``.
 
+        ``tz`` is the zone the 04:00 boundary is read in, a **tzinfo** and
+        never a name. `None` means the robot's own zone, never the box's
+        (task 211 step 2b; `boundary._local_now`). THE SCHEDULER PASSES ITS
+        OWN: `jobs.yaml`'s `timezone:` is overridable by config
+        (`jobs.py:161,177`), so the job's zone is authoritative for the job
+        and may legitimately differ from `DEFAULT_TZ`; the default carries
+        the other two callers (`console/api.py`'s on-demand reset and
+        `app.py`'s first boot), neither of which owns a zone.
+
         Returns the `state.day_boundary` row it wrote.
         """
-        day = service_day(now)
-        new_session = session_id or default_session_id(now)
+        day = service_day(now, tz)
+        new_session = session_id or default_session_id(now, tz)
         previous_row = self.get("state", "session_id")
         previous = previous_row["json"] if previous_row else None
         with self._lock:
