@@ -40,7 +40,7 @@ stated, and pinned by a test so nobody reads the `unknown` as a bug in D3.
 
 **`drop` IS THE AGENDA'S OWN SAME-DAY DECLINE, not a second mechanism.**
 `agenda.mark_raised` under the SAME ident `agenda.due` checks with
-`declined_today` -- `str(row["id"] or item.ident())`, the expression
+`spent_today` -- `str(row["id"] or item.ident())`, the expression
 `to_candidate` already uses for `agenda_id`. A private "dropped" set here would
 be a second place the rule lives, and the first time the two disagreed the item
 would come back the same evening.
@@ -374,11 +374,19 @@ class WorthDecider:
             #: row carries a `ref`, never the ident: `Item.ident()` is
             #: `origin:target:slug(subject)[:48]` and is the subject in words.
             if saved:
-                agenda.log_lifecycle(self._store, agenda.EVENT_RAISED,
+                #: TASK 213 item 3: `EVENT_DECLINED`, not `EVENT_RAISED`. This
+                #: path is the engine saying DON'T, and it wrote the raise event
+                #: for as long as that event existed -- so `agenda.raised` has
+                #: always counted declines and never a raise. `mark_raised`
+                #: above is still the right primitive: its map is a spent-today
+                #: marker and a decline does spend the item's turn. Only the
+                #: ledger event's name was wrong.
+                agenda.log_lifecycle(self._store, agenda.EVENT_DECLINED,
                                      ident=ident, now=float(at))
             return saved
         except Exception:  # noqa: BLE001 - a failed drop is the live path
-            log.warning("decide: dropping the agenda item raised", exc_info=True)
+            log.warning("decide: the agenda item could not be declined",
+                        exc_info=True)
             return False
 
     # ---- record ------------------------------------------------------

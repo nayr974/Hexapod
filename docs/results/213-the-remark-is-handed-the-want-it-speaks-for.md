@@ -331,6 +331,134 @@ carries its own stamp; a ratio quoted without its instant is unverifiable
 later, which is the rule this project earned twice over a `state` row's
 `updated_at`.
 
+## 7b. Items 1-4: the speech path marks the item raised
+
+Ruled by the planning session 2026-10-17 04:23Z (brief 213, "Step 2c
+replaced"), in gx10-2's proposed order, on gx10-2's drive and gx10-1's census.
+
+| item | what landed |
+|---|---|
+| 1 | `_mark_raised` at the site that PERFORMS the speech (`perform.py`), gated on `spoke` |
+| 2 | a true `agenda.raised` row there, written only after the state write took |
+| 3 | the decline path writes `agenda.declined` (`decide.py`), a new event |
+| 4 | the expired path captures each item's origin BEFORE the sweep (`agenda.py`) |
+
+### 7b.1 Item 1, and why the gate is `spoke`
+
+`mark_raised` had exactly one caller — `Decider._drop`, on the decline path —
+so nothing anywhere marked an item raised when the robot actually said it.
+`once_per_day_per_person`, design 3.5's double-greet guard, was therefore inert
+in both directions at once: empty in the store, and structurally unable to see
+a success even when one happened.
+
+The call is gated on `spoke`, which is the RUN'S own outcome and not the
+submission's. **A remark that was admitted and then answered `STAY_SILENT` did
+not raise the want and must not spend its day** — marking it there would turn
+the robot's choosing not to speak into a day-long silence about that item,
+which is the opposite of what habituation is for. That is an arm, not a
+comment.
+
+A decision with no `agenda_id` marks nothing: a curiosity or rhythm candidate
+has no day to spend, and `once_per_day_per_person` matches by `origin:` prefix,
+so a junk key in the map could silence a real faculty.
+
+### 7b.2 Item 2's ordering is load-bearing and is driven
+
+The row is written only after `agenda.save` returns true, the same bargain
+`_drop` strikes. A row claiming a raise over a `raised` map that does not have
+it is worse than no row: the next reader sees a guard that fired and a map that
+is empty, and cannot tell which is lying. Driven by making the save fail — the
+remark still performs and no row appears.
+
+And the guard never costs the remark: a raised `agenda.load` leaves
+`performed: True`, warned and swallowed like every other row writer here.
+
+### 7b.3 THE NAME COLLISION THE WHOLE-TREE RUN FOUND
+
+Adding the missing caller turned `test_social_decide_worth.py::
+test_AN_OBLIGATION_CANNOT_BE_HELD_AND_IS_NOT_DROPPED_INSTEAD` red, and the red
+was right.
+
+**`declined_today` and `once_per_day_per_person` read the SAME map with
+opposite meanings.** `declined_today`'s own docstring quotes the design rule it
+serves — ivp:56, *"an item raised and not taken up is not raised again the same
+day"* — so a raise spending the day is exactly the rule, and the **name** is
+what went false. It was accurate only while a decline was the map's one writer;
+the map was never a decline map, it only had a decline writer.
+
+Renamed `spent_today`, with the rule and the history in its docstring. One
+production caller (`agenda.py`'s due filter), one docstring, `__all__`, and six
+test references.
+
+**The alternative was a second map, and it was refused on the module's own
+advice**: `decide.py`'s docstring says the drop "IS THE AGENDA'S OWN SAME-DAY
+DECLINE, not a second mechanism". Two maps for one rule is two mechanisms.
+
+The obligation arm's discriminating question moved to the LEDGER, which items 2
+and 3 are precisely what make answerable: a raise leaves `agenda.raised`, a
+decline leaves `agenda.declined`. Asserting "raised, not dropped" is now a
+thing a reader can check instead of inferring from a shared map. **The arm got
+stronger for the change** — it previously could not have told the two apart
+even in principle.
+
+### 7b.4 Items 3 and 4
+
+The decline keeps a row, because it is a real event; only its NAME was wrong.
+`_drop`'s except line, which read "decide: dropping the agenda item raised" and
+is a tell that the two senses were conflated at writing, now says declined.
+
+The expired path captures `{ident: origin}` from state **before** `sweep`
+removes the items, because `sweep` returns idents and the item is gone by the
+time the row is written — gx10-1's finding, `origin` NULL on all ten rows.
+
+**Not read back out of the ident**, and an arm pins that: `Item.ident()` is
+`origin:target:slug(subject)` and its own docstring says "Nothing ever PARSES
+this back apart"; `id:Ryan` contains a colon, so a `split(":")` reading gives
+the wrong answer on every targeted item. The arm uses a target with a colon,
+which is the only fixture that tells a captured origin from a parsed one.
+
+### 7b.5 Red-first
+
+`tests/rules/test_agenda_raised_on_speech.py`, 10 arms. Reverse-applying
+`perform.py`, `decide.py` and `agenda.py` from HEAD: **6 of 10 red**, all three
+restored byte-identical (`sha256sum -c` OK).
+
+The 4 that stayed green are the negative arms — silence does not spend the day,
+a decision with no agenda id marks nothing, the row lands only after the save,
+the guard never costs the remark. They guard against the fix OVERREACHING
+rather than against the defect, so passing on both sides is correct and is said
+here because four green arms in a red-first run read like a gap otherwise.
+
+### 7b.6 Two of my own, corrected by reading rather than guessing
+
+The first version of the test file passed `who=` and `at=` to `perform`, which
+takes neither — `who` rides ON THE DECISION (`perform.py:124`) and the clock
+keyword is `now`. And it used `RUNG_COMPOSED` where a remark is `RUNG_WORDS`,
+so every arm refused with `no_answerer` at rung 2. Both fixed by reading
+`inspect.signature` and `KIND_FOR_RUNG` instead of a third guess.
+
+**And a documented trap, hit on the box that recorded it.** The first
+whole-suite run was `pytest … -q`, and `pyproject.toml`'s `addopts` already
+carries `-q`, so it ran at `-qq` and the summary count line was suppressed. The
+grep found nothing, and the exit 0 beside it was `make lint`'s, after a `;`.
+**That run produced no verdict and looked exactly like a clean one.** CLAUDE.md
+has carried this since 2026-10-14, from this box: "a `-q` doubling an `addopts`
+`-q` is invisible at the call site." Caught only because the line I expected
+was missing rather than wrong. Re-run without it: **7171 passed, 24 skipped**.
+
+### 7b.7 The audit row, and what it may not yet claim
+
+The 3.5 row is moved, which the ruling makes the worker's. It says the guard
+CAN FIRE and that it is **BUILT, NOT YET OBSERVED FIRING** — it needs a remark
+that reaches speech after the publish, and until one does this is a rule
+nothing has exercised. A rule that cannot be exercised yet is recorded as
+untested, not as implemented; the two tonight-correct-looking pieces of code
+that were wrong on the first night they could run are why.
+
+The row also carries the two consequences in the same change, so a reader of
+the ledger is not left to discover them: `agenda.raised` now means a raise, and
+the map's reader is `spent_today`.
+
 ## 8. The pin 213 and 214 share
 
 One pin, two briefs, and it **names both reasons** or the next reader removes it

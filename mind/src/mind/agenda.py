@@ -424,10 +424,29 @@ def raised_day(state: Mapping[str, Any], ident: str) -> str:
     return str(value) if isinstance(value, str) else ""
 
 
-def declined_today(state: Mapping[str, Any], ident: str, *, now: float,
-                   tz: str = DEFAULT_TZ) -> bool:
-    """Design 3.5's rule, ported from `ivp:56`: "an item raised and not taken up is
-    not raised again the same day"."""
+def spent_today(state: Mapping[str, Any], ident: str, *, now: float,
+                tz: str = DEFAULT_TZ) -> bool:
+    """Has this item had its turn today, by either route?
+
+    Design 3.5's rule, ported from `ivp:56`: "an item raised and not taken up is
+    not raised again the same day". BOTH routes spend the day — the robot saying
+    it, and the decision engine declining it — because the rule is about the
+    item's turn and not about the outcome.
+
+    **RENAMED FROM `declined_today` BY TASK 213, BECAUSE ITS NAME WENT FALSE THE
+    MOMENT THE RULE GOT ITS SECOND WRITER.** Until then `mark_raised` had exactly
+    one caller, `Decider._drop`, so every entry in the map WAS a decline and the
+    old name was accurate. 213 item 1 added the missing caller on the speech
+    path — the one the rule was always about, since ivp:56 says *raised* — and a
+    predicate named `declined_today` then returned True for an item the robot had
+    just said out loud. The map was never a decline map; it only had a decline
+    writer.
+
+    "Was it raised or was it declined" is a different question and is answered
+    from the LEDGER (`agenda.raised` against `agenda.declined`), not from here. A
+    second map would have made two mechanisms for one rule, which is what
+    `decide.py`'s own docstring warns against.
+    """
     return raised_day(state, ident) == local_date(now, tz)
 
 
@@ -509,7 +528,7 @@ def due(state: Mapping[str, Any], *, now: float, moment: str | None,
         if item.target is not None and item.target not in tuple(present):
             continue
         ident = str(row.get("id") or item.ident())
-        if not item.obligation and declined_today(state, ident, now=now, tz=tz):
+        if not item.obligation and spent_today(state, ident, now=now, tz=tz):
             continue
         out.append((float(item.value), dict(row)))
     #: Value descending, and an OBLIGATION ahead of everything at equal value:
@@ -572,7 +591,18 @@ def to_candidate(row: Mapping[str, Any], *, now: float) -> Candidate | None:
 #: The lifecycle events. NOT in `TRIGGERS`-style tables anywhere: these are
 #: records of what happened to an item, not things that can be chosen.
 EVENT_CREATED = "agenda.created"
+#: **`agenda.raised` MEANS THE ROBOT RAISED IT, and until task 213 it did not.**
+#: Its only writer was `Decider._drop`, on the DECLINE path, so a lifecycle read
+#: of created / raised / expired had the middle term backwards and a count of it
+#: would have been published as "how often the robot raised a want" when it meant
+#: the opposite. The writer is now the site that PERFORMS the speech
+#: (`social/perform.py`), and the decline keeps its own event below.
 EVENT_RAISED = "agenda.raised"
+#: TASK 213: the decline, named for what it is. `Decider._drop` spends the item's
+#: turn for the day (`mark_raised` is the right primitive for that: its map is a
+#: spent-today marker and `once_per_day_per_person` reads it as one) and that is
+#: a real event worth a row -- it was only ever the NAME that was wrong.
+EVENT_DECLINED = "agenda.declined"
 EVENT_EXPIRED = "agenda.expired"
 
 
@@ -636,9 +666,25 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
     #: re-offered: `add` is a keyed UPSERT, and a faculty that offers the same
     #: want every tick would otherwise write a creation row every ten minutes.
     before = {str(r.get("id")) for r in (state.get("items") or ())}
+    #: TASK 213 item 4: THE ORIGIN IS CAPTURED BEFORE THE SWEEP, because `sweep`
+    #: returns idents and the item is gone by the time the row is written. Until
+    #: this, `agenda.expired` carried `ident` and `now` only, so the series could
+    #: not say WHICH FACULTY'S want timed out -- the one question its own
+    #: docstring says it exists for (189's keep "could be shown to have fired and
+    #: never shown to have MATTERED"). Measured by gx10-1 on its first real read:
+    #: `origin` NULL on all ten rows.
+    #:
+    #: Not read back off the ident. `Item.ident()` is `origin:target:slug(subject)`
+    #: and its own docstring says "Nothing ever PARSES this back apart"; a target
+    #: may contain a colon (`id:Ryan` does), so a split would mangle every
+    #: targeted item -- the same reason 158 D3 threads subject and origin as their
+    #: own keys instead of parsing `agenda_id`.
+    origins = {str(r.get("id")): str(r.get("origin") or "")
+               for r in (state.get("items") or ())}
     dropped = sweep(state, now=now)
     for ident in dropped:
-        log_lifecycle(store, EVENT_EXPIRED, ident=str(ident), now=now)
+        log_lifecycle(store, EVENT_EXPIRED, ident=str(ident),
+                      origin=origins.get(str(ident), ""), now=now)
     added = 0
     failed = 0
     for writer in writers:
@@ -699,7 +745,7 @@ __all__ = [
     "add",
     "collect",
     "count",
-    "declined_today",
+    "spent_today",
     "due",
     "empty_state",
     "from_row",

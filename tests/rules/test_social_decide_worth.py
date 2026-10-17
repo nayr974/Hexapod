@@ -334,7 +334,7 @@ def test_A_CONSUMED_DROP_RETIRES_THE_ITEM_THROUGH_THE_AGENDAS_OWN_SAME_DAY_RULE(
     assert after == [], "the item is retired for the day"
     #: And it is the SAME-DAY rule and not a deletion: the item is still there.
     assert len(agenda.load(store)["items"]) == 1
-    assert agenda.declined_today(agenda.load(store),
+    assert agenda.spent_today(agenda.load(store),
                                  decision["agenda_id"], now=BASE_WALL) is True
     assert decider.dropped == 1
 
@@ -464,8 +464,25 @@ def test_AN_OBLIGATION_CANNOT_BE_HELD_AND_IS_NOT_DROPPED_INSTEAD(store):
     assert len(engine.turns) == 1
     assert moment.flush_held() == [], "nothing went onto the queue"
     #: And NOTHING was dropped: the item is still raisable today.
-    assert agenda.declined_today(agenda.load(store), decision["agenda_id"],
-                                 now=BASE_WALL) is False
+    #: TASK 213 CHANGED WHAT THIS CAN ASSERT, and the red was correct. This arm
+    #: used to read `declined_today` on the `raised` map to mean "it was not
+    #: dropped". Since 213 item 1 the speech path marks the map too, so an
+    #: obligation that was RAISED is spent — by design, ivp:56 — and the map can
+    #: no longer tell a raise from a decline. It never could; it only had one
+    #: writer.
+    #:
+    #: The discriminating question moves to the LEDGER, which is what items 2
+    #: and 3 are for: a raise leaves `agenda.raised` and a decline leaves
+    #: `agenda.declined`, so "raised, not dropped" is now a thing a reader can
+    #: actually check instead of inferring from a shared map.
+    assert agenda.spent_today(agenda.load(store), decision["agenda_id"],
+                              now=BASE_WALL) is True, (
+        "an obligation that was raised has had its turn today")
+    _events = [r["json"].get("event") for r in store.query(
+        "ledger", where={"source": agenda.LEDGER_SOURCE}, order="id")
+        if isinstance(r.get("json"), dict)]
+    assert agenda.EVENT_DECLINED not in _events, (
+        "the obligation was raised and the ledger says it was declined")
 
     row = _decision_rows(store)[0]
     assert row["chosen"] == dq.WORTH_HOLD, "the engine's answer is still recorded"

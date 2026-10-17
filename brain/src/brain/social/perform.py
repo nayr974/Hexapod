@@ -251,6 +251,29 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     if consulted is not None:
         decider.record(consulted, live_answer=decide_mod.live_answer_for(said),
                        at=row_at, run_id=said.get("run_id"))
+    #: **TASK 213 ITEMS 1 AND 2: THE SPEECH PATH MARKS THE ITEM RAISED.**
+    #:
+    #: Until this, `agenda.mark_raised` had exactly one caller -- `Decider._drop`,
+    #: on the DECLINE path -- so nothing anywhere marked an item raised when the
+    #: robot actually said it. `agenda.once_per_day_per_person` reads that map as
+    #: design 3.5's habituation, the double-greet guard, and it was therefore
+    #: inert in both directions at once: empty in the store, and structurally
+    #: unable to see a success even when one happened. An item that genuinely
+    #: reached speech was re-offered and eligible again the same day, which is
+    #: exactly what the guard exists to stop (gx10-1's finding, 2026-10-17).
+    #:
+    #: **GATED ON `spoke`, WHICH IS THE RUN'S OWN OUTCOME**, not on submission.
+    #: A remark that was admitted and then answered `STAY_SILENT` did not raise
+    #: the want and must not spend its day -- marking it there would turn the
+    #: robot's choosing not to speak into a day-long silence about that item,
+    #: which is the opposite of what the guard is for.
+    #:
+    #: THE STATE WRITE IS THE BEHAVIOURAL HALF AND THE ROW IS ONLY THE RECORD,
+    #: and they land together for a reason worth keeping: an accurate
+    #: `agenda.raised` series over a guard that still could not fire would read
+    #: as evidence the guard was working.
+    if spoke:
+        _mark_raised(store, decision, at=row_at)
     row = rows_act(rung=rung, who=who, why=str(decision.get("why") or "gate"),
                    opening=opening, delivered=spoke, decision=decision,
                    openness=openness, run_id=said.get("run_id"), at=row_at)
@@ -367,6 +390,39 @@ def rows_act(*, rung: int, who: str | None, why: str, opening: str | None,
         subject_chars=len(str(decision.get("subject") or "")),
         origin=str(decision.get("origin") or ""),
         render=None)
+
+
+def _mark_raised(store: Any, decision: Mapping[str, Any], *, at: float) -> bool:
+    """Spend the agenda item's day and record the raise. Never raises.
+
+    Returns whether the state write took, so a caller could branch on it; today
+    nobody does, and a failure costs the guard one day rather than the remark.
+
+    **THE ROW IS WRITTEN ONLY AFTER THE SAVE**, the same bargain `Decider._drop`
+    strikes: a raise that failed to persist must not leave a record claiming it
+    happened, because the next reader would see a guard that fired and a map
+    that is empty and have no way to tell which is lying.
+    """
+    ident = str(decision.get("agenda_id") or "")
+    if not ident:
+        #: Only an agenda item HAS a day to spend. A curiosity or rhythm
+        #: candidate carries no agenda id and no row to mark, and inventing one
+        #: here would put a key in the habituation map that no faculty owns.
+        return False
+    from mind import agenda
+
+    try:
+        state = agenda.load(store)
+        agenda.mark_raised(state, ident, now=float(at))
+        saved = bool(agenda.save(store, state))
+        if saved:
+            agenda.log_lifecycle(store, agenda.EVENT_RAISED, ident=ident,
+                                 origin=str(decision.get("origin") or ""),
+                                 now=float(at))
+        return saved
+    except Exception:  # noqa: BLE001 - the guard never costs the remark
+        log.warning("perform: the raised item could not be marked", exc_info=True)
+        return False
 
 
 def _iso(epoch: float) -> str:

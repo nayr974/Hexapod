@@ -230,15 +230,15 @@ def test_ONCE_PER_DAY_the_day_from_the_RAISES_OWN_STAMP_and_the_ZONE_NAMED():
     state = agenda.empty_state()
     agenda.add(state, item(subject="x", origin="loom"), now=BASE)
     ident = "loom:-:x"
-    assert agenda.declined_today(state, ident, now=BASE, tz=TZ) is False
+    assert agenda.spent_today(state, ident, now=BASE, tz=TZ) is False
     agenda.mark_raised(state, ident, now=BASE, tz=TZ)
     assert agenda.raised_day(state, ident) == "2026-10-02"
-    assert agenda.declined_today(state, ident, now=BASE, tz=TZ) is True
+    assert agenda.spent_today(state, ident, now=BASE, tz=TZ) is True
     #: Eleven hours later is 23:00 the SAME day: still declined.
-    assert agenda.declined_today(state, ident, now=BASE + 11 * 3600, tz=TZ) is True
+    assert agenda.spent_today(state, ident, now=BASE + 11 * 3600, tz=TZ) is True
     #: Thirteen hours later is 01:00 the NEXT day: available again, although it is
     #: less than 24 hours. This is the assertion a 24-hour window fails.
-    assert agenda.declined_today(state, ident, now=BASE + 13 * 3600, tz=TZ) is False
+    assert agenda.spent_today(state, ident, now=BASE + 13 * 3600, tz=TZ) is False
 
 
 def test_the_SAME_DAY_MARK_goes_when_its_item_does(store):
