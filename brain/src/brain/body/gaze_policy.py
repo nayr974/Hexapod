@@ -175,6 +175,37 @@ BUCKET_RANGE_DEG = 120.0
 #: ratio between "look somewhere new" and "look back at the person" doubles too.
 EXPLORE_PERIOD_S = (16.0, 40.0)
 CHECKIN_S = (30.0, 90.0)
+
+#: **TASK 210 RULING 3: THE ARRIVAL GLANCE.** A person the robot has no focus
+#: history for, appearing while it is exploring or looking away, is looked at
+#: once -- "a new person is detected" (design 67). Without this a stranger
+#: waits for the next CHECK-IN, which is `CHECKIN_S` above: 30 to 90 s of a
+#: robot that has plainly seen somebody arrive and does not turn its head.
+#: That wait is the stranger's path and was never Ryan's, which is why
+#: results 210 found his own look latency fine (a median 1,463 ms over 24
+#: arrivals) while his report was about a robot that seemed not to notice.
+#:
+#: **GATED ON THE MINT, NOT ON A TIMER, AND THAT IS RULING 1's LESSON REUSED.**
+#: A glance is owed to a PERSON. Perception mints `anon:<pid>` (or resolves
+#: `id:<name>`) once a track has earned it; before that a `track:` handle is a
+#: candidate that may be a coat on a chair, and gx10-1's replay arm caught the
+#: arrival WAKE firing on exactly such a handle 19 s before the person behind
+#: it minted. So a ghost that never mints is glanced ZERO times by
+#: construction rather than by a 2 s timer somebody has to keep correct, and
+#: a flickering track draws one glance when its person appears, not one per
+#: flicker.
+GLANCE_KEY_SPACES = ("id:", "anon:")
+
+#: How long a `who` stays in the driver's focus history, after which an
+#: arrival is a new arrival and earns another glance. **NOT INVENTED HERE**:
+#: it is the 600 s the reappear refractory already uses for the same judgement
+#: one layer up (task 36's `person.reappear` window, kept by 210 ruling 1(c)),
+#: so a person who steps out and comes back inside ten minutes is the same
+#: visit to the head as to the roster. Declared rather than imported because
+#: `brain` must not import `perception`; the two are held together by this
+#: comment and by `test_social_gaze_arrival_glance.py`, which names the
+#: precedent.
+GLANCE_HISTORY_S = 600.0
 CHECKIN_DWELL_S = 1.5
 
 #: HOW LONG THE SLEEP DRIFT TAKES. **RYAN, RYAN-DECISIONS 68, 2026-10-13,
@@ -614,6 +645,17 @@ class GazePolicyDriver:
         #: question the sleep drift's starting point depends on. Set in
         #: `on_frame` at the one place a face is returned to the relay.
         self.last_sent_face_at: float | None = None
+        #: TASK 210 RULING 3. `who` -> when the head was last sent to them,
+        #: which IS this driver's focus history: a who absent from here has
+        #: never been looked at by this process and is owed a glance.
+        #: Written at the one place a face is returned to the relay, so it
+        #: cannot drift from `last_sent_face_at` above.
+        self._focus_history: dict[str, float] = {}
+        #: Glances given, and glances a policy refused. Two numbers because a
+        #: zero in the first means "no stranger arrived" OR "the glance is not
+        #: reaching the head", and the second tells them apart.
+        self.glances = 0
+        self.glances_refused = 0
         # the synthetic target's state
         self.yaw = 0.0
         self.pitch = 0.0
@@ -769,6 +811,41 @@ class GazePolicyDriver:
 
     # ---- the per-frame decision --------------------------------------
 
+    def _glance_due(self, frame: Frame, who: str | None, at: float,
+                    resting: bool) -> bool:
+        """Is this frame the arrival glance a new person is owed? TASK 210.
+
+        Five clauses, each one a case ruling 3 names:
+
+        * a FACE frame -- a glance is a look at somebody, not at a synthetic
+          target;
+        * a MINTED `who` (`id:` or `anon:`), never a `track:` handle: a ghost
+          that never mints is glanced zero times BY CONSTRUCTION, which is
+          ruling 1's own lesson after the replay arm caught the arrival wake
+          firing on a bare track;
+        * no focus history inside `GLANCE_HISTORY_S` -- "one per arrival", and
+          a track flickering three times in ten seconds draws ONE glance
+          because the first one writes the history the other two read;
+        * AWAKE. Asleep every policy stops and the head drifts centred
+          (RYAN-DECISIONS 68), and a glance is a push like any other. A
+          stranger arriving at a sleeping robot is ruling 1's rest wake's
+          business, not this one's -- it ends sleep, and the glance follows
+          when the robot is awake;
+        * and it is counted when a policy REFUSES it, so a zero in `glances`
+          can be told from a glance that never reached the head.
+        """
+        if not is_face_target(frame) or not who:
+            return False
+        if not who.startswith(GLANCE_KEY_SPACES):
+            return False
+        last = self._focus_history.get(who)
+        if last is not None and (at - last) < GLANCE_HISTORY_S:
+            return False
+        if resting:
+            self.glances_refused += 1
+            return False
+        return True
+
     def on_frame(self, frame: Frame, at: float) -> Frame | None:
         """The frame to push for this perception frame, or None to drop it."""
         self._expire(at)
@@ -802,6 +879,13 @@ class GazePolicyDriver:
             # must not depend on a tick having run first.
             passes = (self._checkin_until is not None and at < self._checkin_until
                       and not resting)
+            #: TASK 210 RULING 3: or a new person, now rather than at the next
+            #: check-in. OR'd in rather than replacing the clause above, so the
+            #: check-in path is untouched and a reverse-apply of this one line
+            #: puts the stranger back on the 30-to-90 s wait.
+            if not passes and self._glance_due(frame, who, at, resting):
+                passes = True
+                self.glances += 1
         elif isinstance(policy, Orient):
             if is_face_target(frame):
                 # A face where the sound was: the orient found what it turned
@@ -809,10 +893,29 @@ class GazePolicyDriver:
                 self.set(self._resolve_then(policy.then), at)
                 return self.on_frame(frame, at)
         # Away never passes a face: it is exploring away from one.
+        #: EXCEPT FOR A NEW PERSON (ruling 3 names `Away` beside `Explore`).
+        #: `Away` is a deliberate look-elsewhere and a stranger walking in is
+        #: exactly the event that outranks it for one frame; the policy is not
+        #: changed and the next frame is refused again, so this is a glance
+        #: and not a takeover.
+        #: **AND NEVER THE PERSON `Away` IS AVOIDING.** `Away(who=X)` means
+        #: "explore, avoiding X's bearing; never pass X's frames", so a
+        #: glance at X would be this policy doing the one thing it exists to
+        #: refuse -- and X is exactly the who most likely to have no focus
+        #: history on a fresh process. Found by the arm below, not by review.
+        elif (isinstance(policy, Away) and who != policy.who
+                and self._glance_due(frame, who, at, resting)):
+            passes = True
+            self.glances += 1
         if passes:
             self.counts.passed += 1
             if is_face_target(frame):
                 self.last_sent_face_at = at
+                if who:
+                    #: THE FOCUS HISTORY IS WRITTEN WHERE THE FACE IS SENT,
+                    #: not where it is seen: a who the head was never aimed at
+                    #: has no history with this robot, whatever perception saw.
+                    self._focus_history[who] = at
             return frame
         self.counts.dropped += 1
         return None
@@ -1115,6 +1218,14 @@ class GazePolicyDriver:
             "since_s": round(max(0.0, at - self.since), 3),
             "checkin": self._checkin_until is not None and at < self._checkin_until,
             "counts": dict(self.counts.__dict__),
+            #: TASK 210 RULING 3, AS A PAIR. `glances` alone cannot say
+            #: whether a zero is an empty house or a glance that never
+            #: reaches the head; `refused` beside it is the discriminator,
+            #: and `known` is the focus history's size so a reader can tell
+            #: "nobody new" from "this process has never seen anybody".
+            "glances": self.glances,
+            "glances_refused": self.glances_refused,
+            "focus_known": len(self._focus_history),
             "last_error": self.last_error,
         }
 
@@ -1122,6 +1233,8 @@ class GazePolicyDriver:
 __all__ = [
     "CHECKIN_DWELL_S",
     "CHECKIN_S",
+    "GLANCE_HISTORY_S",
+    "GLANCE_KEY_SPACES",
     "EXPLORE_PERIOD_S",
     "FOLLOW_ANY",
     "ID_KEY_PREFIX",

@@ -374,7 +374,15 @@ def test_at_resting_a_checkin_cannot_pass_a_face_either() -> None:
     driver = GazePolicyDriver(Explore(checkin_s=(0.1, 0.2), checkin_dwell_s=60.0),
                               rng=random.Random(SEED), at=0.0,
                               rest=lambda: (scalar.depth, scalar.resting))
-    face = {"target": {"yaw_deg": 12.0, "pitch_deg": 1.0}, "label": "ryan"}
+    #: **UNLABELLED ON PURPOSE SINCE TASK 210 RULING 3.** A face carrying a
+    #: MINTED who (`id:ryan` from a `label`) that this driver has no focus
+    #: history for now passes its first frame under `Explore` as the arrival
+    #: glance, which would make the `is None` below fail for a reason that has
+    #: nothing to do with resting. This arm's subject is the REST gate, so it
+    #: uses a face with no who; the glance has its own file
+    #: (`test_social_gaze_arrival_glance.py`) and that is where its resting
+    #: case is asserted. One property, one owner.
+    face = {"target": {"yaw_deg": 12.0, "pitch_deg": 1.0}}
 
     # awake. The first face is DROPPED -- `Explore` passes a face only during a
     # check-in -- but it records the presence the check-in needs; the tick then
