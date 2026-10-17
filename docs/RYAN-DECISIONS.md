@@ -67,6 +67,7 @@ phantom tap and one console click clears it.**
 ### 91. The briefing's shape once every source reaches it: how many stories, and must every kind appear? (2026-10-17, open; optional, a default is taken)
 **What:** you asked (2026-10-17 06:18Z) why the robot sees only news headlines. The fetch keeps five from each of your eighteen sources as you ruled (72), but the summary step then takes the first 30 of those 86 in list order, which is the six news feeds at the top of the list, and its prompt asks for 'the news that matters most'. Brief 216 sends every headline to the model, grouped by kind (local, national, music, hockey, tech, weather), and asks for stories across the kinds, at least one from each kind that has a headline, still 5 to 7 stories.
 **Yours, optional:** keep 5 to 7, or say a number; and whether you want a fixed shape (one story per kind) or the model's judgement across kinds. **Recommendation:** 5 to 7 across kinds with the one-per-kind floor; read the first week's summaries before changing it.
+**Ryan, 2026-10-17 06:39Z, verbatim:** "We decided on top 5 from each source, no 30 story cap was mentioned. Remove the cap." Ruled: the 30-item cut in the summary is REMOVED outright (not raised, not round-robin); five per source at the fetch is the only cap. Brief 216 step 1 amended. The story count and the shape stay optional.
 
 ## Answered
 ### 86. The robot's restlessness becomes real at night: three things you will notice, one choice (2026-10-16, open; a read, and one optional yes)

@@ -35,13 +35,14 @@ Ryan, 2026-10-17 06:18Z, verbatim: "the robot only seems to see some news headli
 
 ## Steps
 
-1. **Every cached headline reaches the model.** `items()` keeps the dedupe and
-   loses the cut: `ITEM_LIMIT` goes to `MAX_ITEMS` (100) or is removed, with the
-   worker reading the prompt's size at 86 headlines (about 300 chars each at
-   most, `ITEM_CHARS`) against the summary's `SUMMARY_DEADLINE_S` and the
-   nightly's `MODEL_TIMEOUT_S`, and recording both. If a cap must stay, it is
-   applied ROUND-ROBIN across sources (one from each in turn) so no source is
-   ever below it, never in list order.
+1. **Every cached headline reaches the model.** RULED BY RYAN 2026-10-17 06:39Z, verbatim:
+   "We decided on top 5 from each source, no 30 story cap was mentioned. Remove the cap." So `ITEM_LIMIT` is REMOVED, not raised and not made round-robin:
+   `items()` keeps the dedupe and nothing else bounds it; the fetch's five per
+   source (decision 72) is the only cap, and `MAX_ITEMS` stays the fetch's
+   safety bound as results 175 described it. The worker reads the prompt's size
+   at 86 headlines (`ITEM_CHARS` 300 at most each) against `SUMMARY_DEADLINE_S`
+   and `MODEL_TIMEOUT_S` and records both; a size problem is reported, never
+   answered with a cap.
 2. **The prompt asks for the household's briefing, not the news.** The system
    text names the kinds the sources carry (local news, national news, music
    reviews and releases, hockey, technology, the weather line) and asks for
