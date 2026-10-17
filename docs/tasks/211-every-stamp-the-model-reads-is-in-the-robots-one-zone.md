@@ -56,6 +56,11 @@ quoted here; those are its facts.)
   hours every night. Latent on gx10-2 by coincidence (its box zone is the
   robot's), so a fix validated there alone shows nothing.
 
+STEP 2c LANDED aa445f40 at 2026-10-17T14:34Z (gx10-2; results 211 section 8; the
+second receipt green after gates211c went red on a count in a test's name); NOT
+PUBLISHED until gx10-1's next gated restart. Steps 2 and 2b are LIVE (01:44Z and
+07:22Z restarts).
+
 ## Steps
 
 1. **Census, before any edit.** Every site in `brain/src/brain/` that puts a
