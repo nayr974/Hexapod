@@ -36,6 +36,11 @@ is the lever as a gradient.
   together. If the knob is OFF on gx10-1 at the publish, 86's night read
   measures nothing of this lever and the results say so; turning it on is
   operational and is taken at the step line (nothing is held for Ryan's word),
+  READ 2026-10-17 01:55Z (gx10-1, at the 01:44Z restart, from the brain child's environ by
+  the one name): `BRAIN_REST_CIRCADIAN=1`, ALLOWLIST parser, so the knob is ON
+  and this step needs no flip and names no passenger; the step line still prints
+  the live value. The curve is 1x from 08:00 to 21:00 PDT, so a `tau_s` read by
+  day cannot tell it from the default; it is proved only in its band (below).
   with the rest scalar's own change in behaviour named beside it as the
   passenger it is.
 - THE NEED'S ROW carries the multiplier it grew under, so a night's figure can
@@ -60,6 +65,12 @@ The fixtures drive the clock in the robot's zone through the production path
 (the circadian read on LOCAL hour), never by assigning a multiplier.
 
 ## The first night's read (86's, owed to the record, not to Ryan's yes)
+
+ARMED FOR THE PLATEAU (2026-10-17 01:55Z): the curve's 4x band is 01:00 to 05:00 PDT, which
+is 08:00Z to 12:00Z on this box; 2x at 06:00Z, about 1.5x at 05:00Z, 1x by day.
+The night read is scheduled inside 08:00Z to 12:00Z, never at 04:00Z or 05:00Z by
+analogy with the day-boundary read, where it would measure almost nothing. The
+05:04Z day reader carries a `tau_s` witness at about 1.5x as a free second reading.
 
 After the first full night live: the need's level per hour from its rows with
 the multiplier beside it, the head's moves per hour by rest depth (86's read),
