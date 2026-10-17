@@ -65,6 +65,7 @@ import asyncio
 import logging
 import re
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -670,6 +671,30 @@ def respool_or_consume(store: Any, row: str, *, spoke: bool) -> str:
 # --------------------------------------------------------- the two runs
 
 
+def attribute_turn(row: Mapping[str, Any], text: str) -> tuple[str, str]:
+    """Who said this row, and the text to show for it. ONE OWNER, TWO READERS.
+
+    **`who` WAS HARDCODED "Ryan" FOR EVERY `role='user'` ROW**, and the
+    proactive submitter writes one of those for the robot's own impulse -- so
+    without this the inner voice is shown the robot's own directive as
+    something Ryan said, and reasons about his evening from a sentence he never
+    spoke (task 137 E2). Task 163 widened it from one robot path to all FOUR;
+    the other three had been reaching the `else` and reading as Ryan.
+
+    Extracted by task 214 because the ended-trigger pass needs the same
+    attribution with stamps and a different bound. A second copy of this
+    mapping is the two-spellings fault on the one piece of logic in this file
+    whose failure mode is putting words in his mouth -- and it has already been
+    got wrong twice, which is why it is a function and not a convention.
+    """
+    role = row.get("role")
+    robot = ROBOT_GROUNDING.get(str(row.get("source") or "")) if role == "user" else None
+    if robot is not None:
+        who, marker = robot
+        return who, (marker if marker is not None else text)
+    return ("Ryan" if role == "user" else "you (out loud)"), text
+
+
 def grounding_block(store: Any, now: float, session_id: str = "reachy") -> str:
     """`ivp:513-538`: what the actuator just said, and the actions it took."""
     lines: list[str] = []
@@ -690,17 +715,7 @@ def grounding_block(store: Any, now: float, session_id: str = "reachy") -> str:
         #: directive as something Ryan had said, and would reason about his evening
         #: from a sentence he never spoke. The second of the two render sites, and
         #: the one with no test of its own before this task.
-        robot = ROBOT_GROUNDING.get(str(row.get("source") or "")) if role == "user" else None
-        if robot is not None:
-            #: TASK 163: all FOUR robot paths, not just `social`. The other
-            #: three reached the `else` and were shown to the inner voice as
-            #: Ryan -- which is the fault the comment above describes, in the
-            #: three paths task 137 E2 did not name.
-            who, marker = robot
-            if marker is not None:
-                text = marker
-        else:
-            who = "Ryan" if role == "user" else "you (out loud)"
+        who, text = attribute_turn(row, text)
         lines.append(f"- {who}: {text[:GROUNDING_CHARS]}")
     for call in recent_tool_calls(store, session_id, now - GROUNDING_WINDOW_S, GROUNDING_CALLS):
         name, args = str(call.get("name") or ""), str(call.get("args") or "")[:80]
@@ -709,6 +724,146 @@ def grounding_block(store: Any, now: float, session_id: str = "reachy") -> str:
     if not lines:
         return ""
     return GROUNDING_HEADER + "\n" + "\n".join(lines[-(GROUNDING_TURNS + 6):])
+
+
+# ------------------------------------- task 214: the conversation, for a pass
+
+#: THE SPAN'S OWN SHAPE, because `scene.conversation` HAS NO SPAN.
+#:
+#: Brief 214 step 2 asks for the exchange "bounded by the scene's own
+#: conversation span (its start and `ended` stamps from `scene.conversation`)".
+#: Measured in the tree: `scene.conversation_block` returns exactly seven keys
+#: and `rows.SCENE_CONVERSATION_KEYS` declares the same set -- `state`,
+#: `ended`, `runs_in_flight`, `speaking`, `onset_busy`,
+#: `since_last_turn_end_s`, `muted`. **`ended` is a BOOLEAN and there is no
+#: start field at all**, and the scene is a state row rewritten every tick, so
+#: no history of a conversation's beginning exists anywhere.
+#:
+#: So the span is derived from the TURNS, which is still a span and not the
+#: fixed count the brief rules out: walk back from the newest turn while the
+#: gap to the previous one stays under `CONVERSATION_GAP_S`, and stop at the
+#: first larger gap. A three-turn exchange renders three lines; a long one
+#: renders up to the ceiling. The bound is the conversation's own shape.
+#:
+#: 300 s, and the number is argued rather than picked: `conversation_ended`
+#: treats the conversation as over once `since_last_turn_end_s` passes its own
+#: threshold, so a gap larger than that is by the scene's own definition a
+#: different conversation. Erring LONG would pull in an earlier exchange and
+#: show the model a conversation he did not just have, which is the failure
+#: this task exists to stop, in the other direction.
+CONVERSATION_GAP_S = 300.0
+
+#: `GROUNDING_TURNS` AS A CEILING, which is the role brief 214 allows it ("the
+#: old shape and a ceiling at most"). It bounds the block's tokens; the SPAN
+#: bounds its meaning. Both, because a two-hour conversation inside one gap is
+#: a real shape and the pass's prompt is not the place to discover it.
+CONVERSATION_HEAD = "## The conversation that just ended"
+
+
+def conversation_lines(
+    store: Any, *, now: float, tz: Any, anchor: float | None = None,
+    session_id: str = "reachy",
+    gap_s: float = CONVERSATION_GAP_S, ceiling: int = GROUNDING_TURNS,
+) -> list[tuple[str, str, str]]:
+    """`(stamp, who, text)` for the turns of the exchange that just ended.
+
+    Newest-first out of the store, walked back by GAP, returned oldest-first so
+    the block reads in the order it was said. Attribution is
+    `attribute_turn`'s, never respelled here.
+
+    `tz` is a **tzinfo**, never a zone name (task 110 B.5), and the stamp goes
+    through task 211's one renderer so a recalled line and the `## Now` line
+    beside it cannot disagree about the time of day -- which is the half of
+    Ryan's report this block would otherwise reproduce.
+
+    **`anchor` BOUNDS THE SPAN AT ITS NEWEST END**, and without it this
+    function would hand the pass whatever the last conversation was, however
+    old: the walk below finds a span's START and nothing in it asks whether
+    that span is the one the scene says just ended. The anchor is the
+    caller's instant for the ending (`conversation_block` passes the scene's
+    derived `ended_at`), and a newest turn more than `gap_s` before it means
+    this is a DIFFERENT conversation -- so nothing renders, which is the
+    honest answer and not an empty one. It defaults to `now` only because a
+    caller with no scene has nothing better; `now` is the WEAKER bound,
+    because a pass that fires late would then lose the exchange it is about,
+    which is the whole defect of task 214.
+    """
+    from ..context.stamps import render_stamp
+
+    try:
+        rows = store.query("turns", where={"session_id": session_id},
+                           order="id desc", limit=max(1, int(ceiling)))
+    except Exception:  # noqa: BLE001 - a missing block never costs the pass
+        log.warning("deliver: the conversation could not be read", exc_info=True)
+        return []
+
+    out: list[tuple[str, str, str]] = []
+    previous: float | None = None
+    at_anchor = float(now if anchor is None else anchor)
+    for row in rows:
+        at = _turn_epoch(row)
+        if at is None:
+            continue
+        if previous is None and (at_anchor - at) > float(gap_s):
+            #: THE NEWEST TURN IS NOT THIS CONVERSATION'S. Returning the
+            #: previous exchange here would show the model a conversation it
+            #: did not just have, which is this task's own failure in the
+            #: other direction.
+            return []
+        #: THE GAP IS MEASURED BETWEEN CONSECUTIVE TURNS, not from `now`.
+        #: From `now` it would be a window, and a window is a count wearing a
+        #: clock: a pass that fires late would lose the start of the very
+        #: conversation it is about.
+        if previous is not None and (previous - at) > float(gap_s):
+            break
+        previous = at
+        text = str(row.get("text") or "").strip().replace("\n", " ")
+        if row.get("role") not in ("user", "assistant") or not text:
+            continue
+        who, text = attribute_turn(row, text)
+        out.append((render_stamp(at, tz), who, text[:GROUNDING_CHARS]))
+    out.reverse()
+    return out
+
+
+def _turn_epoch(row: Mapping[str, Any]) -> float | None:
+    """A turn row's instant as an epoch, from the store's ISO `ts`."""
+    import datetime as _dt
+
+    raw = str(row.get("ts") or "").strip()
+    if not raw:
+        return None
+    try:
+        at = _dt.datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if at.tzinfo is None:
+        at = at.replace(tzinfo=_dt.UTC)
+    return at.timestamp()
+
+
+def conversation_block(store: Any, *, now: float, tz: Any,
+                       ended_at: float | None = None,
+                       session_id: str = "reachy") -> str:
+    """The exchange that just ended, for the ended-trigger pass. `""` if none.
+
+    The head says WHEN it ended, computed once from `ended_at` and `now`, so
+    the model is not left to work it out from stamps -- which is precisely what
+    it did wrong (Ryan, 2026-10-17 01:27Z: "again convinced that there was no
+    conversation"). `ended_at` is the caller's, derived from the scene row,
+    because this function has no scene and a second reader of that row would
+    be the two-spellings fault.
+    """
+    lines = conversation_lines(store, now=now, tz=tz, anchor=ended_at,
+                               session_id=session_id)
+    if not lines:
+        return ""
+    head = CONVERSATION_HEAD
+    if ended_at is not None:
+        minutes = max(0, int((float(now) - float(ended_at)) // 60))
+        head = f"{head} ({'just now' if minutes < 1 else f'ended {minutes} min ago'})"
+    body = "\n".join(f"- {stamp} {who}: {text}" for stamp, who, text in lines)
+    return f"{head}\n{body}"
 
 
 def observation_for(

@@ -43,7 +43,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from mind.common import append_ledger, read_state, write_state
+from mind.common import DEFAULT_TZ, append_ledger, read_state, write_state
 
 from . import deliver, route_effects
 
@@ -284,7 +284,17 @@ FRAME = (
     "Of these, the IDEA line is the one that reaches the person: it is how "
     "something you thought about becomes something you might raise later. "
     "If anything here is worth returning to in conversation, write it as an "
-    "IDEA. If nothing is, do not."
+    "IDEA. If nothing is, do not.\n"
+    #: TASK 214, AND IT IS THE CONTRADICTION THE PASS ITSELF NOTICED. The frame
+    #: says the robot cannot speak or move, and the shared prompt head (decision
+    #: 70: the pass carries his prefix) plus the pass's own past replies carry
+    #: the SPEAKING persona's tag grammar -- so the model found its instructions
+    #: and its history disagreeing and spent the pass on that. `malformed_effects`
+    #: already counts stray lines; this says which lines are stray. One line, no
+    #: other wording change.
+    "The lines above are the whole of your output: the speaking self's tags "
+    "([EMOTION:...], [LOOK:...]) belong to a turn somebody hears and never to "
+    "a pass."
 )
 
 
@@ -1066,10 +1076,67 @@ class InnerLife:
             session_id=getattr(self.mind.config, "proposer_session", deliver.PROPOSER_SESSION),
             trigger=SOURCE,
             via=None,
-            system_context=FRAME,
+            #: TASK 214: THE ENDED-TRIGGER PASS IS HANDED THE CONVERSATION IT IS
+            #: ASKED ABOUT. The directive says "the conversation just ended, think
+            #: about what was said" and the pass could not see what was said: the
+            #: history region is per session (`assembly.py:885-887`) and this runs
+            #: on `reachy-iv`, so its history is its OWN previous passes talking to
+            #: system prompts -- which is exactly what the model concluded (Ryan,
+            #: 2026-10-17 01:27Z).
+            #:
+            #: IN THE SYSTEM POSITION, so the hidden session's rows carry no words
+            #: of his: `_persist_user_turn` writes `run.turn.text`, the USER
+            #: position, and the one site that could persist a system context is
+            #: `turn/rows.py:678`'s `directive`, gated on `system_context_ours`
+            #: which is False and set nowhere in any package (verified at the
+            #: writer, task 214 step 2's STOP condition; the pin is shared with
+            #: 213 and names both reasons).
+            #:
+            #: ONLY THIS TRIGGER. A quiet or briefing pass is not about what was
+            #: said and gets `FRAME` alone.
+            system_context=self._frame_for(trigger),
             read_only=True,
             wire_priority=AMBIENT_PRIORITY,
         )
+
+    def _frame_for(self, trigger: Trigger) -> str:
+        """`FRAME`, plus the conversation when the trigger is about one."""
+        if trigger.kind != TRIGGER_ENDED:
+            return FRAME
+        try:
+            from zoneinfo import ZoneInfo
+
+            tz = ZoneInfo(str(getattr(self.mind.config, "tz", "") or DEFAULT_TZ))
+            now = self.now()
+            block = deliver.conversation_block(
+                self.store, now=now, tz=tz, ended_at=self._ended_at(now))
+        except Exception:  # noqa: BLE001 - a missing block never costs the pass
+            log.warning("inner life: the conversation block was not built",
+                        exc_info=True)
+            return FRAME
+        return f"{FRAME}\n\n{block}" if block else FRAME
+
+    def _ended_at(self, now: float) -> float | None:
+        """When the conversation ended, from the scene row. None if unreadable.
+
+        **DERIVED, BECAUSE THE SCENE CARRIES NO STAMP FOR IT.**
+        `scene.conversation` has seven keys and `ended` is a BOOLEAN; there is
+        no start or end instant anywhere on the row, and it is a state row
+        rewritten every tick so no history exists either (task 214's finding
+        against its own brief, which named "its start and `ended` stamps"). The
+        end instant is the scene's own `ts` less `since_last_turn_end_s`, both
+        of which do exist and are live. The START is recovered from the turns'
+        own gaps, in `deliver.conversation_lines`.
+        """
+        scene = _state(self.store, "social.scene") or {}
+        conversation = scene.get("conversation")
+        if not isinstance(conversation, dict):
+            return None
+        since = conversation.get("since_last_turn_end_s")
+        if not isinstance(since, (int, float)):
+            return None
+        at = deliver._turn_epoch({"ts": scene.get("ts")})
+        return (at if at is not None else float(now)) - float(since)
 
     def _row(self, trigger: Trigger, *, now: float, **extra: Any) -> None:
         """One ledger row per pass: kinds and counts, never a word of text."""
