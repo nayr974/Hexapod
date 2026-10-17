@@ -20,6 +20,16 @@ dependencies = [
     "pillow>=11.0",
     "pydantic>=2.13.5",
     "pyyaml>=6.0.3",
+    # roonapi: the Roon core speaks its own WebSocket protocol on 9330 and has
+    # no unauthenticated HTTP surface, so transport control needs a PAIRED
+    # extension token and there is no stdlib route to one (task 12 D.2's note,
+    # `roon.py`'s module docstring). Task 215. It is a plain dependency rather
+    # than an extra because the integration is already gated at runtime by its
+    # probe and its paired state: an unpaired or unreachable core registers no
+    # family, so importing the library costs nothing when the core is absent.
+    # The client lives behind ONE adapter (`roon.RoonAdapter`) so the tests
+    # fake the adapter and never the library.
+    "roonapi>=0.1.6",
     "sqlite-vec>=0.1.9",
     "tokenizers>=0.22",
     "uvicorn[standard]>=0.52.4",

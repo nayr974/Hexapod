@@ -1,0 +1,384 @@
+"""TASK 215: the robot plays music, behind pairing and closed schemas.
+
+**Serves `docs/architecture/personality.md` section 9** (the tools the robot
+is offered, and the integrations they sit behind). Ryan, 2026-10-17 05:17Z,
+asked why the robot cannot control Home Assistant or play music; the house
+half was two credential lines (215 step 0, gx10-1), and this is the music
+half.
+
+Every arm fakes the ADAPTER and never `roonapi`. A test that faked the
+library would be asserting our idea of someone else's package -- the
+hand-written-stub fault at a dependency boundary -- so the seam is one small
+class and everything above it is driven for real here.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import pathlib
+import stat
+
+import pytest
+from brain.integrations import roon
+from brain.integrations.base import IntegrationStatus
+from brain.integrations.secrets import IntegrationEnv
+
+#: A token that would be unmistakable in a row, a log line or a prompt. The
+#: privacy arm greps for it.
+FIXTURE_TOKEN = "roon-token-ZZQQ-must-never-appear-anywhere"
+
+ZONES = [
+    {"zone": "Office", "state": "playing", "title": "Teardrop", "artist": "Massive Attack"},
+    {"zone": "Office Bath", "state": "stopped", "title": "", "artist": ""},
+    {"zone": "Kitchen", "state": "paused", "title": "Alright", "artist": "Kendrick Lamar"},
+]
+
+
+class FakeAdapter:
+    """The seam, faked. Records what it was asked, refuses what it should."""
+
+    def __init__(self, *, zones=None, fail: str = "") -> None:
+        self._zones = list(ZONES if zones is None else zones)
+        self.calls: list[tuple] = []
+        self.fail = fail
+
+    def _maybe_fail(self, what: str) -> None:
+        if self.fail == what:
+            raise RuntimeError(f"the core dropped the {what} call")
+
+    def zones(self):
+        self._maybe_fail("zones")
+        return list(self._zones)
+
+    def zone_names(self):
+        return [z["zone"] for z in self.zones()]
+
+    def now_playing(self, zone):
+        self.calls.append(("now_playing", zone))
+        for row in self._zones:
+            if row["zone"] == zone:
+                return {"state": row["state"], "title": row["title"],
+                        "artist": row["artist"], "album": "", "zone": zone}
+        return None
+
+    def search(self, query, kind, limit):
+        self.calls.append(("search", query, kind, limit))
+        return [{"title": f"{query} {i}"} for i in range(limit)]
+
+    def play(self, zone, query, kind):
+        self.calls.append(("play", zone, query, kind))
+        return True
+
+    def transport(self, zone, action):
+        self.calls.append(("transport", zone, action))
+        return True
+
+    def volume(self, zone, percent):
+        self.calls.append(("volume", zone, percent))
+        return True
+
+
+def tools(adapter=None, *, cap: int = roon.VOLUME_CAP_DEFAULT):
+    return {t.name: t for t in roon.build_transport(
+        IntegrationStatus(name="roon"), "h:9330", adapter or FakeAdapter(),
+        volume_cap=cap)}
+
+
+def call(tool, **args):
+    return asyncio.run(tool.executor(args, None))
+
+
+# ------------------------------------------------------------------ arm (a)
+
+
+def test_EVERY_TRANSPORT_TOOL_HAS_A_CLOSED_SCHEMA():
+    """T6's rule, which is the whole reason the wrapper could not come across.
+
+    RRRobot's `roon` tool was `bash .../roon.sh <args>` with a free-form argv.
+    Asserted over EVERY tool rather than spot-checked, so a seventh tool
+    cannot arrive open.
+    """
+    for name, tool in tools().items():
+        assert tool.parameters["additionalProperties"] is False, name
+        assert tool.parameters["type"] == "object", name
+        for prop, spec in tool.parameters["properties"].items():
+            assert "type" in spec, f"{name}.{prop} has no type"
+
+
+def test_THE_HAPPY_PATH_OF_EACH_TOOL():
+    a = FakeAdapter()
+    t = tools(a)
+    assert call(t["roon_zones"])["zones"][0]["zone"] == "Office"
+    got = call(t["roon_now_playing"], zone="Office")
+    assert got["ok"] and got["playing"]["title"] == "Teardrop"
+    assert call(t["roon_search"], query="Kendrick", type="artist")["ok"]
+    assert call(t["roon_play"], zone="Kitchen", query="Alright", type="track")["ok"]
+    assert call(t["roon_transport"], zone="Kitchen", action="pause")["ok"]
+    assert call(t["roon_volume"], zone="Kitchen", percent=40)["ok"]
+    assert ("play", "Kitchen", "Alright", "track") in a.calls
+
+
+def test_AN_UNKNOWN_ZONE_IS_REFUSED_AND_THE_ZONES_ARE_NAMED():
+    got = call(tools()["roon_now_playing"], zone="Attic")
+    assert got["ok"] is False and "Attic" in got["error"] and "Kitchen" in got["error"]
+
+
+def test_AN_AMBIGUOUS_ZONE_IS_REFUSED_RATHER_THAN_GUESSED():
+    """**CHOOSING SILENTLY IS HOW MUSIC STARTS IN THE WRONG ROOM.**
+
+    `Office` and `Office Bath` both contain "Off", and the model can ask again
+    with a longer name in one turn. The candidates are named so it can.
+    """
+    got = call(tools()["roon_play"], zone="Off", query="x", type="track")
+    assert got["ok"] is False
+    assert "Office" in got["error"] and "Office Bath" in got["error"]
+    #: AND AN EXACT MATCH WINS OVER A SUBSTRING, so the zone literally called
+    #: `Office` is reachable even though it is a prefix of another.
+    assert call(tools()["roon_play"], zone="Office", query="x", type="track")["ok"]
+
+
+def test_A_VOLUME_OVER_THE_CAP_IS_REFUSED_AND_NOT_CLAMPED():
+    """**A CLAMP WOULD ANSWER "DONE" TO A REQUEST IT DID NOT CARRY OUT.**
+
+    The model would then have no way to tell a loud room from a capped one,
+    which is the report-the-attempt-not-the-result fault at a tool boundary.
+    """
+    a = FakeAdapter()
+    got = call(tools(a, cap=70)["roon_volume"], zone="Kitchen", percent=95)
+    assert got["ok"] is False and "70" in got["error"]
+    assert a.calls == [], "the cap let the call through and then reported a refusal"
+    #: AND THE SCHEMA SAYS SO TOO, so a well-behaved model never sends it.
+    assert tools(cap=70)["roon_volume"].parameters["properties"]["percent"]["maximum"] == 70
+
+
+@pytest.mark.parametrize("action", ["eject", "", "PAUSE"])
+def test_AN_UNKNOWN_TRANSPORT_ACTION_IS_REFUSED(action):
+    got = call(tools()["roon_transport"], zone="Kitchen", action=action)
+    assert got["ok"] is False and "action must be one of" in got["error"]
+
+
+def test_THE_ENUMS_AND_THE_DISPATCH_CANNOT_DRIFT():
+    """The verbs are DATA, so the schema's enum IS the executor's allowlist."""
+    t = tools()
+    assert (t["roon_transport"].parameters["properties"]["action"]["enum"]
+            == list(roon.TRANSPORT_ACTIONS))
+    assert (t["roon_search"].parameters["properties"]["type"]["enum"]
+            == list(roon.SEARCH_TYPES))
+
+
+def test_A_CORE_THAT_DROPS_THE_CALL_IS_A_REFUSAL_AND_NEVER_A_RAISE():
+    """A Roon outage costs a refusal, never the turn it was asked during."""
+    got = call(tools(FakeAdapter(fail="zones"))["roon_zones"])
+    assert got["ok"] is False and "RuntimeError" in got["error"]
+
+
+# ------------------------------------------------------------------ arm (b)
+
+
+def test_UNPAIRED_OFFERS_roon_status_ALONE_AND_SAYS_WHAT_IS_WANTED(tmp_path):
+    """(b) The core answers and the extension is not enabled.
+
+    That is neither "working" nor "down", and it read as one of the two
+    before this task: a third state exists so the robot can say what it is
+    waiting for instead of reporting a fault.
+    """
+    env = IntegrationEnv({"ROON_CORE": "1.2.3.4",
+                          "ROON_TOKEN_FILE": str(tmp_path / "absent")})
+    integration = build_absent_safe(env)
+    names = [t.name for t in integration.families[roon.FAMILY]()]
+    assert names == ["roon_status"], names
+    assert integration.status.line == roon.UNPAIRED_LINE
+    assert integration.status.detail == roon.UNPAIRED_DETAIL
+    assert "enabled" in roon.UNPAIRED_LINE.lower()
+
+
+def build_absent_safe(env, *, adapter=None):
+    async def never(*_a, **_k):
+        raise AssertionError("the probe must not run in these arms")
+    return roon.build(env, connect=never, adapter=adapter)
+
+
+# ------------------------------------------------------------------ arm (c)
+
+
+def test_PAIRED_OFFERS_THE_TRANSPORT_AND_THE_TOKEN_IS_READ_PER_BUILD(tmp_path):
+    """(c) Paired registers the family -- and the paired state is read LATE.
+
+    The token file appears while the brain is already running: gx10-1 runs
+    the pairing script and Ryan clicks Enable. A paired state decided once at
+    startup would leave the robot mute until the next restart for a click
+    that had already happened, so the family builder reads the token on every
+    probe and this arm drives exactly that transition.
+    """
+    path = tmp_path / "token"
+    env = IntegrationEnv({"ROON_CORE": "1.2.3.4", "ROON_TOKEN_FILE": str(path)})
+    integration = build_absent_safe(env, adapter=FakeAdapter())
+
+    assert [t.name for t in integration.families[roon.FAMILY]()] == ["roon_status"]
+
+    roon.write_token(path, FIXTURE_TOKEN)
+    names = [t.name for t in integration.families[roon.FAMILY]()]
+    assert "roon_play" in names and "roon_volume" in names and len(names) == 6, names
+    assert "roon_status" not in names, (
+        "the status tool says transport is unavailable; offering it beside the "
+        "transport would contradict six working tools")
+
+
+def test_THE_TOKEN_FILE_IS_WRITTEN_0600_AND_THE_MODE_IS_READ_BACK(tmp_path):
+    path = tmp_path / "sub" / "token"
+    roon.write_token(path, FIXTURE_TOKEN)
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert roon.read_token(path) == FIXTURE_TOKEN
+    assert roon.read_token(tmp_path / "nope") is None
+
+
+def test_A_BAD_VOLUME_CAP_FAILS_SHUT_TO_THE_DEFAULT():
+    """A knob whose typo OPENS the guard is the `_flag` denylist fault."""
+    for bad in ("", "lots", "0", "-5", "101"):
+        env = IntegrationEnv({"ROON_CORE": "h", roon.VOLUME_CAP_KEY: bad})
+        assert roon._volume_cap(env) == roon.VOLUME_CAP_DEFAULT, bad
+    assert roon._volume_cap(IntegrationEnv({roon.VOLUME_CAP_KEY: "35"})) == 35
+
+
+# ------------------------------------------------------------------ arm (d)
+
+
+def test_THE_PRE_215_TREE_OFFERED_roon_status_ALONE(tmp_path):
+    """(d) The reverse-apply arm, as a property rather than a revert.
+
+    Before this task `build_family` was the only builder and `roon_status`
+    said "transport control is not built yet". The transport now exists, so
+    the thing to pin is that an unpaired core still lands exactly where the
+    old tree did -- one read-only tool -- and that `roon_status`'s note no
+    longer claims transport is unbuilt, because it is.
+    """
+    status = IntegrationStatus(name="roon")
+    built = roon.build_family(status, "h:9330")
+    assert [t.name for t in built] == ["roon_status"]
+    note = asyncio.run(built[0].executor({}, None))["note"]
+    assert "not built yet" not in note, (
+        "the status tool still says transport is unbuilt; it is built and "
+        "merely unpaired, and that is a different sentence")
+    assert "Enable" in note and "Extensions" in note
+
+
+# ------------------------------------------------------------------ arm (e)
+
+
+def test_THE_TOKEN_REACHES_NO_ROW_NO_LOG_AND_NO_TOOL_ANSWER(tmp_path, caplog):
+    """(e) The privacy pin, driven with a token that would be easy to leak.
+
+    The token is a credential for Ryan's house. It is read to decide PAIRED
+    and handed to the library, and it must appear in no status row, no tool
+    answer and no log line -- the `brain.log`-carries-transcripts rule
+    pointed at a secret.
+    """
+    import json
+    import logging
+
+    path = tmp_path / "token"
+    roon.write_token(path, FIXTURE_TOKEN)
+    env = IntegrationEnv({"ROON_CORE": "1.2.3.4", "ROON_TOKEN_FILE": str(path)})
+
+    with caplog.at_level(logging.DEBUG):
+        integration = build_absent_safe(env, adapter=FakeAdapter())
+        built = integration.families[roon.FAMILY]()
+        answers = [call(t, zone="Office", query="x", type="track",
+                        action="pause", percent=10) for t in built]
+
+    blob = json.dumps(answers) + json.dumps(integration.status.__dict__, default=str)
+    blob += caplog.text + " ".join(t.description for t in built)
+    assert FIXTURE_TOKEN not in blob, "the token escaped into an answer, a row or a log"
+    #: AND NOT THE PATH EITHER IN THE LOG: a path is not a secret but it is a
+    #: map to one, and the boot line is read by eye.
+    assert str(path) not in caplog.text
+
+
+def test_THE_SCROBBLERS_SOURCE_IS_LATE_BINDING_ON_THE_PAIRED_STATE(tmp_path):
+    """Step 4: the stub retires, and `mind.roon_now_playing` HAD NO WRITER.
+
+    `briefing_music.py:129` reads that attribute and nothing in any package
+    set it, so `stub_now_playing` was not the documented default -- it was
+    the only path, and retiring it meant creating the writer. This drives the
+    source across the same unpaired-to-paired transition the family crosses.
+    """
+    path = tmp_path / "token"
+    env = IntegrationEnv({"ROON_CORE": "1.2.3.4", "ROON_TOKEN_FILE": str(path),
+                          roon.MUSIC_ZONE_KEY: "Office"})
+    source = roon.now_playing_source(env, adapter=FakeAdapter())
+    assert asyncio.run(source("Office")) is None, "unpaired must read as no reading"
+
+    roon.write_token(path, FIXTURE_TOKEN)
+    got = asyncio.run(source("Office"))
+    assert got is not None and got["title"] == "Teardrop" and got["zone"] == "Office"
+    #: THE SHAPE IS THE STUB'S, which is why `briefing_music` is untouched:
+    #: `RoonNowPlaying` unwraps exactly these keys (step 1's census).
+    assert set(got) == {"state", "title", "artist", "album", "zone"}
+
+
+def test_NO_CORE_MEANS_NO_SOURCE_AT_ALL():
+    assert roon.now_playing_source(IntegrationEnv({})) is None
+
+
+def test_ZONE_ANY_TAKES_THE_FIRST_PLAYING_ZONE(tmp_path):
+    path = tmp_path / "token"
+    roon.write_token(path, FIXTURE_TOKEN)
+    env = IntegrationEnv({"ROON_CORE": "1.2.3.4", "ROON_TOKEN_FILE": str(path),
+                          roon.MUSIC_ZONE_KEY: roon.ZONE_ANY})
+    got = asyncio.run(roon.now_playing_source(env, adapter=FakeAdapter())(roon.ZONE_ANY))
+    assert got["zone"] == "Office", "the only `playing` zone in the fixture"
+
+
+# ------------------------------------------------- the pairing script itself
+
+
+def test_THE_PAIRING_SCRIPT_NAMES_NO_SECRET_LOCATION_AND_REQUIRES_THE_PATH():
+    """**THE DESIGN DECISION, PINNED SO IT CANNOT REGRESS INTO A DEFAULT.**
+
+    Brief 215 step 3 said the token lives under `~/.config/hexapod/`. On
+    gx10-1 a write there is refused by that box's own permission settings,
+    and naming a directory outside the guard would be guard shopping: a guard
+    on secret-store writes exists so a HUMAN decides where secrets land. So
+    the script names no location and the operator passes one.
+
+    Asserted by AST over the argparse definition, not by a grep of the source:
+    a grep passes on a line that mentions the flag and never defines it, and
+    the thing being pinned is that `--token-file` has no default.
+    """
+    import ast
+
+    src = pathlib.Path(__file__).resolve().parents[2] / "tools" / "roon_pair.py"
+    tree = ast.parse(src.read_text(encoding="utf-8"))
+    args = {}
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Call)
+                and getattr(node.func, "attr", "") == "add_argument"
+                and node.args):
+            kw = {k.arg: k.value for k in node.keywords}
+            args[node.args[0].value] = kw
+
+    assert "--token-file" in args, "the flag is gone"
+    assert isinstance(args["--token-file"].get("required"), ast.Constant)
+    assert args["--token-file"]["required"].value is True
+    assert "default" not in args["--token-file"], (
+        "--token-file grew a default; the operator chooses the path under "
+        "their own permission settings, and this file chooses no location")
+    assert args["--core"]["required"].value is True
+
+    #: AND NO `~/.config` PATH ANYWHERE OUTSIDE THE PROSE. Every mention must
+    #: be inside the module docstring, which is where the reason lives.
+    #: The docstring is identified by POSITION (the module's first statement),
+    #: not by comparing against `ast.get_docstring`, which cleans indentation
+    #: and strips the trailing newline -- so an equality against it fails on
+    #: whitespace and reads as a leak. Found by this arm going red on its own
+    #: correct input.
+    first = tree.body[0].value if (tree.body and isinstance(tree.body[0], ast.Expr)
+                                   ) else None
+    offenders = [
+        node.value[:60] for node in ast.walk(tree)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str)
+        and ".config" in node.value and node is not first
+    ]
+    assert offenders == [], (
+        f"a `.config` path outside the module docstring: {offenders}; this "
+        "script must name no secret location")

@@ -32,7 +32,10 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import Mapping
+import os
+import pathlib
+import stat
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from ..tools import Tool, ToolContext
@@ -195,10 +198,442 @@ def now_playing(env: IntegrationEnv | None = None, *, source: Any = None,
     return RoonNowPlaying(zone, source=source, timeout_s=timeout_s)
 
 
+# ------------------------------------------------- task 215: the transport
+#
+# T6's rule throughout: every tool below has a CLOSED schema. RRRobot's `roon`
+# tool was `bash .../roon.sh <args>` with a free-form argv
+# (`wrappers.py:102-103`), which is the shape this port exists to remove.
+
+#: **THE TOKEN'S PATH IS A KNOB WITH NO DEFAULT, AND THAT IS A DECISION.**
+#: Brief 215 step 3 said the token "lives in its own 600 file under
+#: `~/.config/hexapod/` (the worker names the path)". It does not, and the
+#: reason is not convenience: on gx10-1 a write under `~/.config/hexapod/` is
+#: refused by that box's own permission settings as a secret-store write, and
+#: `tools/roon_pair.py` is a script THIS box hands THAT box to run.
+#:
+#: The tempting repair -- name a directory outside the guard -- is guard
+#: shopping: a guard on secret-store writes exists so a HUMAN decides where
+#: secrets land, and picking a path that clears its letter while defeating its
+#: purpose is not ours to do (gx10-1 proposed it, withdrew it, and the
+#: exchange is in results 215). So this file names no location at all. The
+#: pairing script takes the path as a required argument under the operator's
+#: own settings, and the brain reads it from this knob, which Ryan maintains
+#: in the same `integrations.env` as `ROON_CORE`.
+#:
+#: Hand-placing the token was the other route and is worse on its own merits,
+#: independent of any record: the token is MINTED by the pairing flow, so for
+#: a human to place it the script must PRINT it, which puts a live credential
+#: in a transcript. That is 2026-09-20's key rotation in a new costume.
+TOKEN_FILE_KEY = "ROON_TOKEN_FILE"
+
+#: The extension's own identity, as Roon shows it in Settings -> Extensions.
+#: Ryan clicks Enable on this name, so it is the robot's and not a library
+#: default.
+EXTENSION_INFO = {
+    "extension_id": "ca.ctrlaltdelight.hexapod",
+    "display_name": "Hexapod",
+    "display_version": "1.0.0",
+    "publisher": "ctrlaltdelight",
+    "email": "ryan@ctrlaltdelight.ca",
+}
+
+#: **THE VOLUME CAP, AND WHY 70 AND NOT 100.** `roon_volume` takes an ABSOLUTE
+#: percent, so a model that misreads a request can put a zone to full in one
+#: call, and the robot shares a house. 70 is chosen as the highest value that
+#: is still unmistakably "loud music" rather than "an emergency", so the cap
+#: never gets in the way of a normal request and does bound the bad one. It is
+#: a knob because the right number is Ryan's room and not this file's opinion;
+#: the default is the conservative end, which is the direction a cap should
+#: fail. There is no relative form in this slice, so no sequence of small
+#: steps can walk past the cap either.
+VOLUME_CAP_KEY = "ROON_VOLUME_CAP"
+VOLUME_CAP_DEFAULT = 70
+
+#: The transport verbs, as DATA and not as a branch, so the schema's enum and
+#: the executor's dispatch cannot drift apart (the `ADDRESSED_SUPPRESSING`
+#: lesson: a one-way rule built as data cannot be contradicted by a branch).
+TRANSPORT_ACTIONS = ("pause", "resume", "stop", "next", "previous")
+SEARCH_TYPES = ("track", "album", "artist", "playlist")
+SEARCH_LIMIT_DEFAULT = 5
+SEARCH_LIMIT_MAX = 20
+
+#: The third status, beside reachable and unreachable. The core answers and
+#: the extension is not enabled, which is neither "working" nor "down" and
+#: reads as a fault if it has to be one of the two.
+UNPAIRED_LINE = ("Music control is waiting for the Roon extension to be "
+                 "enabled in Roon, Settings, Extensions.")
+UNPAIRED_DETAIL = "the core answers; the extension is not enabled in Roon"
+
+
+def token_path(env: IntegrationEnv | None) -> pathlib.Path | None:
+    """Where the token lives, or None if nobody has said. Never a default."""
+    raw = (env.get(TOKEN_FILE_KEY) if env is not None else None) or ""
+    text = str(raw).strip()
+    return pathlib.Path(text).expanduser() if text else None
+
+
+def read_token(path: pathlib.Path | None) -> str | None:
+    """The token, or None. **NEVER LOGGED, NEVER RETURNED IN A ROW.**
+
+    Every caller here uses it only to decide PAIRED or not, or hands it
+    straight to the library. A reader that wanted to print it would have to
+    write that line itself, which is the point of keeping this the one door.
+    """
+    if path is None:
+        return None
+    try:
+        text = path.read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    return text or None
+
+
+def write_token(path: pathlib.Path, token: str) -> None:
+    """Write the token 0600, asserting the mode AFTER the write.
+
+    The mode is set on the descriptor at creation (`os.open` with 0o600) AND
+    read back, because `chmod` after `write_text` leaves a window in which the
+    file exists at the umask's mode, and because a post-condition that names
+    the state it compares to is the only kind this repo trusts.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.write(fd, token.encode("utf-8"))
+    finally:
+        os.close(fd)
+    os.chmod(path, 0o600)
+    mode = stat.S_IMODE(path.stat().st_mode)
+    if mode != 0o600:
+        raise OSError(f"{path} is mode {mode:o} after the write, wanted 600")
+
+
+def resolve_zone(name: str, zones: Sequence[str]) -> tuple[str | None, str]:
+    """`(zone, error)`. Exact first, then substring, ambiguity REFUSED.
+
+    An ambiguous name names its candidates rather than picking one: choosing
+    silently is how a request for "the office" starts music in the bedroom,
+    and the model can ask again with a longer name in one turn.
+    """
+    wanted = (name or "").strip()
+    if not wanted:
+        return None, "no zone given"
+    for zone in zones:
+        if zone.lower() == wanted.lower():
+            return zone, ""
+    hits = [z for z in zones if wanted.lower() in z.lower()]
+    if len(hits) == 1:
+        return hits[0], ""
+    if not hits:
+        if not zones:
+            return None, f"no zone called {wanted!r} and the core listed none"
+        return None, (f"no zone called {wanted!r}; the zones are "
+                      + ", ".join(sorted(zones)))
+    return None, (f"{wanted!r} matches more than one zone: "
+                  + ", ".join(sorted(hits)) + " -- say which")
+
+
+class RoonAdapter:
+    """THE ONE SEAM over `roonapi`, so every test fakes this and not a library.
+
+    A test that fakes `roonapi` itself would be asserting our idea of someone
+    else's package -- the hand-written-stub fault at a dependency boundary.
+    Everything above this class is ours and is driven for real in the tests;
+    everything below it is one small surface that the pairing script exercises
+    against the live core.
+
+    Not constructed until something needs it: importing `roonapi` costs
+    nothing when the core is absent, and an unpaired or unreachable core
+    registers no family at all.
+    """
+
+    def __init__(self, host: str, port: int, token: str | None,
+                 *, api: Any = None) -> None:
+        self.host, self.port, self._token = host, port, token
+        self._api = api
+
+    def connect(self) -> Any:
+        """The live client, built once. Raises if the library is absent."""
+        if self._api is None:
+            from roonapi import RoonApi
+
+            self._api = RoonApi(EXTENSION_INFO, self._token, self.host,
+                                self.port, blocking_init=True)
+        return self._api
+
+    def zones(self) -> list[dict[str, Any]]:
+        api = self.connect()
+        out = []
+        for zone in (api.zones or {}).values():
+            now = (zone.get("now_playing") or {}).get("three_line") or {}
+            out.append({
+                "zone": str(zone.get("display_name") or ""),
+                "state": str(zone.get("state") or ""),
+                "title": str(now.get("line1") or ""),
+                "artist": str(now.get("line2") or ""),
+            })
+        return out
+
+    def zone_names(self) -> list[str]:
+        return [z["zone"] for z in self.zones() if z["zone"]]
+
+    def now_playing(self, zone: str) -> dict[str, Any] | None:
+        for row in self.zones():
+            if row["zone"] == zone:
+                return {"state": row["state"], "title": row["title"],
+                        "artist": row["artist"], "album": "", "zone": zone}
+        return None
+
+    def search(self, query: str, kind: str, limit: int) -> list[dict[str, str]]:
+        api = self.connect()
+        found = api.search_media(self._first_zone_id(api), kind, query) or []
+        return [{"title": str(x)} for x in found[:limit]]
+
+    def play(self, zone: str, query: str, kind: str) -> bool:
+        api = self.connect()
+        return bool(api.play_media(self._zone_id(api, zone), [kind, query]))
+
+    def transport(self, zone: str, action: str) -> bool:
+        api = self.connect()
+        return bool(api.playback_control(self._zone_id(api, zone), action))
+
+    def volume(self, zone: str, percent: int) -> bool:
+        api = self.connect()
+        output = self._output_id(api, zone)
+        return bool(api.change_volume_percent(output, percent)) if output else False
+
+    @staticmethod
+    def _zone_id(api: Any, zone: str) -> Any:
+        for zid, row in (api.zones or {}).items():
+            if str(row.get("display_name") or "") == zone:
+                return zid
+        return None
+
+    @staticmethod
+    def _first_zone_id(api: Any) -> Any:
+        return next(iter(api.zones or {}), None)
+
+    @classmethod
+    def _output_id(cls, api: Any, zone: str) -> Any:
+        for row in (api.zones or {}).values():
+            if str(row.get("display_name") or "") == zone:
+                outputs = row.get("outputs") or []
+                return outputs[0].get("output_id") if outputs else None
+        return None
+
+
+def now_playing_source(env: IntegrationEnv | None, *, adapter: Any = None) -> Any:
+    """The scrobbler's `source`, LATE-BINDING on the paired state, or None.
+
+    **THE TOKEN IS READ ON EVERY CALL AND NOT ONCE AT BUILD**, for the reason
+    `_family` reads it on every probe: the file appears when gx10-1 runs the
+    pairing script and Ryan clicks Enable, with the brain already running. A
+    source bound once at startup would leave the scrobbler on the stub until
+    the next restart for a click that had already happened -- and "it is not
+    paired" would be indistinguishable from "it was not paired an hour ago",
+    which is the state-row-outlives-its-cause fault at a seam that cannot
+    report it.
+
+    Returns None when `ROON_CORE` is absent, which is the one state that
+    cannot change under a running brain without an env edit and a restart.
+    """
+    core = env.get("ROON_CORE") if env is not None else None
+    if not core:
+        return None
+    host, port = split_core(str(core))
+    path = token_path(env)
+    zone_key = (env.get(MUSIC_ZONE_KEY) if env is not None else None) or ZONE_DEFAULT
+
+    async def source(zone: str) -> dict[str, Any] | None:
+        token = read_token(path)
+        if not token:
+            #: UNPAIRED. `RoonNowPlaying` turns a None into `{"ok": false}`
+            #: with its own reason, which the scrobbler records as a skip --
+            #: never as a failure and never as silence.
+            return None
+        built = adapter or RoonAdapter(host, port, token)
+        return await adapter_now_playing(built, zone_key)(zone)
+
+    return source
+
+
+def adapter_now_playing(adapter: Any, zone_key: str) -> Any:
+    """The scrobbler's `source`, from the adapter. Retires `stub_now_playing`.
+
+    Shape-compatible with the stub by construction: it returns the same
+    `{state, title, artist, album, zone}` or None that `RoonNowPlaying`
+    already unwraps, so `briefing_music` is untouched -- which is step 1's
+    census finding and the reason the seam was worth having.
+    """
+
+    async def source(zone: str) -> dict[str, Any] | None:
+        want = zone or zone_key
+        if want == ZONE_ANY:
+            playing = [z for z in adapter.zones() if z.get("state") == "playing"]
+            if not playing:
+                return None
+            want = playing[0]["zone"]
+        return await asyncio.to_thread(adapter.now_playing, want)
+
+    return source
+
+
+def _refusal(exc: BaseException) -> dict[str, Any]:
+    """Every executor's error shape. `{"ok": false, "error": ...}`, never a raise."""
+    return {"ok": False,
+            "error": sanitize_error(f"{type(exc).__name__}: {exc}")}
+
+
+def build_transport(status: IntegrationStatus, address: str, adapter: Any,
+                    *, volume_cap: int = VOLUME_CAP_DEFAULT) -> list[Tool]:
+    """The six transport tools, every schema CLOSED.
+
+    Each executor runs the adapter's blocking call in a thread -- `roonapi` is
+    a synchronous WebSocket client and the tool loop is the event loop the
+    robot's turn runs on -- and returns `{"ok": false, "error": ...}` for any
+    failure, so a Roon outage costs a refusal and never the turn.
+    """
+
+    async def _call(fn: Any, *args: Any) -> Any:
+        return await asyncio.to_thread(fn, *args)
+
+    async def _zone_for(name: str) -> tuple[str | None, dict[str, Any] | None]:
+        names = await _call(adapter.zone_names)
+        zone, err = resolve_zone(name, names)
+        return (zone, None) if zone else (None, {"ok": False, "error": err})
+
+    async def roon_zones(args: Mapping[str, Any], ctx: ToolContext) -> Any:
+        del args, ctx
+        try:
+            return {"ok": True, "zones": await _call(adapter.zones)}
+        except Exception as exc:  # noqa: BLE001 - a refusal, never the turn
+            return _refusal(exc)
+
+    async def roon_now_playing(args: Mapping[str, Any], ctx: ToolContext) -> Any:
+        del ctx
+        try:
+            zone, bad = await _zone_for(str(args.get("zone") or ""))
+            if bad:
+                return bad
+            return {"ok": True, "zone": zone,
+                    "playing": await _call(adapter.now_playing, zone)}
+        except Exception as exc:  # noqa: BLE001
+            return _refusal(exc)
+
+    async def roon_search(args: Mapping[str, Any], ctx: ToolContext) -> Any:
+        del ctx
+        kind = str(args.get("type") or "")
+        if kind not in SEARCH_TYPES:
+            return {"ok": False, "error": f"type must be one of {', '.join(SEARCH_TYPES)}"}
+        try:
+            limit = max(1, min(int(args.get("limit") or SEARCH_LIMIT_DEFAULT),
+                               SEARCH_LIMIT_MAX))
+            found = await _call(adapter.search, str(args.get("query") or ""), kind, limit)
+            return {"ok": True, "type": kind, "results": found}
+        except Exception as exc:  # noqa: BLE001
+            return _refusal(exc)
+
+    async def roon_play(args: Mapping[str, Any], ctx: ToolContext) -> Any:
+        del ctx
+        kind = str(args.get("type") or "")
+        if kind not in SEARCH_TYPES:
+            return {"ok": False, "error": f"type must be one of {', '.join(SEARCH_TYPES)}"}
+        try:
+            zone, bad = await _zone_for(str(args.get("zone") or ""))
+            if bad:
+                return bad
+            query = str(args.get("query") or "")
+            done = await _call(adapter.play, zone, query, kind)
+            return ({"ok": True, "zone": zone, "played": query} if done else
+                    {"ok": False, "error": f"the core did not play {query!r} in {zone}"})
+        except Exception as exc:  # noqa: BLE001
+            return _refusal(exc)
+
+    async def roon_transport(args: Mapping[str, Any], ctx: ToolContext) -> Any:
+        del ctx
+        action = str(args.get("action") or "")
+        if action not in TRANSPORT_ACTIONS:
+            return {"ok": False,
+                    "error": f"action must be one of {', '.join(TRANSPORT_ACTIONS)}"}
+        try:
+            zone, bad = await _zone_for(str(args.get("zone") or ""))
+            if bad:
+                return bad
+            done = await _call(adapter.transport, zone, action)
+            return ({"ok": True, "zone": zone, "action": action} if done else
+                    {"ok": False, "error": f"the core refused {action} in {zone}"})
+        except Exception as exc:  # noqa: BLE001
+            return _refusal(exc)
+
+    async def roon_volume(args: Mapping[str, Any], ctx: ToolContext) -> Any:
+        del ctx
+        try:
+            percent = int(args.get("percent"))
+        except (TypeError, ValueError):
+            return {"ok": False, "error": "percent must be a whole number"}
+        #: THE CAP IS A REFUSAL, NOT A CLAMP. Clamping would answer "done" to
+        #: a request it did not carry out, and the model would have no way to
+        #: tell a loud room from a capped one.
+        if not 0 <= percent <= volume_cap:
+            return {"ok": False,
+                    "error": f"percent must be between 0 and the cap {volume_cap}"}
+        try:
+            zone, bad = await _zone_for(str(args.get("zone") or ""))
+            if bad:
+                return bad
+            done = await _call(adapter.volume, zone, percent)
+            return ({"ok": True, "zone": zone, "percent": percent} if done else
+                    {"ok": False, "error": f"the core refused the volume in {zone}"})
+        except Exception as exc:  # noqa: BLE001
+            return _refusal(exc)
+
+    def _tool(name: str, description: str, properties: dict[str, Any],
+              required: list[str], executor: Any, *, read_only: bool) -> Tool:
+        return Tool(
+            name=name, description=description,
+            parameters={"type": "object", "properties": properties,
+                        "required": required, "additionalProperties": False},
+            executor=executor, timeout_s=NOW_TIMEOUT_S, family=FAMILY,
+            read_only=read_only)
+
+    zone_arg = {"type": "string", "description": "The zone's name, as Roon shows it."}
+    return [
+        _tool("roon_zones", "List the music zones and what each is playing.",
+              {}, [], roon_zones, read_only=True),
+        _tool("roon_now_playing", "What is playing in one zone.",
+              {"zone": zone_arg}, ["zone"], roon_now_playing, read_only=True),
+        _tool("roon_search", "Search the music library.",
+              {"query": {"type": "string"},
+               "type": {"type": "string", "enum": list(SEARCH_TYPES)},
+               "limit": {"type": "integer", "minimum": 1,
+                         "maximum": SEARCH_LIMIT_MAX}},
+              ["query", "type"], roon_search, read_only=True),
+        _tool("roon_play", "Play something in a zone now.",
+              {"zone": zone_arg, "query": {"type": "string"},
+               "type": {"type": "string", "enum": list(SEARCH_TYPES)}},
+              ["zone", "query", "type"], roon_play, read_only=False),
+        _tool("roon_transport", "Pause, resume, stop or skip in a zone.",
+              {"zone": zone_arg,
+               "action": {"type": "string", "enum": list(TRANSPORT_ACTIONS)}},
+              ["zone", "action"], roon_transport, read_only=False),
+        _tool("roon_volume",
+              f"Set a zone's volume, 0 to {volume_cap} percent.",
+              {"zone": zone_arg,
+               "percent": {"type": "integer", "minimum": 0, "maximum": volume_cap}},
+              ["zone", "percent"], roon_volume, read_only=False),
+    ]
+
+
 def build_family(status: IntegrationStatus, address: str) -> list[Tool]:
-    """`roon_status`, and nothing else this slice."""
+    """`roon_status` ALONE, which is what an UNPAIRED core can honestly offer.
+
+    Kept as its own builder rather than folded into the transport: the status
+    tool is the thing the model has when the extension is not enabled, and it
+    must say so rather than offering six tools that would all refuse.
+    """
 
     async def roon_status(args: Mapping[str, Any], ctx: ToolContext) -> Any:
+        del args, ctx
         return {
             "ok": True,
             "core": address,
@@ -206,9 +641,10 @@ def build_family(status: IntegrationStatus, address: str) -> list[Tool]:
             "since": status.since,
             "detail": status.detail,
             "note": (
-                "The Roon core is reachable. Transport control -- what is "
-                "playing, play, pause, skip, volume, zones -- is not built yet; "
-                "say so rather than pretending to have done it."
+                "The Roon core is reachable but this robot's Roon extension "
+                "is not enabled, so it cannot play, pause or change anything. "
+                "It is one click: Roon, Settings, Extensions, Enable. Say "
+                "that rather than pretending to have done it."
             ),
         }
 
@@ -234,6 +670,7 @@ def build(
     *,
     timeout_s: float = PROBE_TIMEOUT_S,
     connect: Any = None,
+    adapter: Any = None,
 ) -> Integration:
     """The integration, real or address-less."""
     core = env.get("ROON_CORE")
@@ -257,15 +694,72 @@ def build(
         probe=probe,
         unavailable_line=UNAVAILABLE_LINE,
     )
-    integration.families = {
-        FAMILY: lambda: build_family(integration.status, probe.address)
-    }
+
+    path = token_path(env)
+    cap = _volume_cap(env)
+
+    def _family() -> list[Tool]:
+        """**THE PAIRED STATE IS READ AT BUILD TIME, NOT CACHED AT IMPORT.**
+
+        The token file appears when gx10-1 runs the pairing script and Ryan
+        clicks Enable, which happens while the brain is already running. A
+        paired state decided once at startup would leave the robot mute until
+        the next restart for a click that had already happened; the family
+        builder runs on every probe, so the transport arrives on the first
+        probe after the click.
+        """
+        token = read_token(path)
+        if not token:
+            integration.status.detail = UNPAIRED_DETAIL
+            integration.status.line = UNPAIRED_LINE
+            return build_family(integration.status, probe.address)
+        built = adapter or RoonAdapter(host, port, token)
+        return build_transport(integration.status, probe.address, built,
+                               volume_cap=cap)
+
+    integration.families = {FAMILY: _family}
     integration.status.family = FAMILY
-    log.info("integrations: roon core at %s", sanitize_error(probe.address))
+    #: THE ADDRESS, NEVER THE TOKEN, AND NOT THE TOKEN'S PATH EITHER: a path
+    #: is not a secret but it is a map to one, and this line is in a log file
+    #: that is read by eye.
+    log.info("integrations: roon core at %s, token file %s",
+             sanitize_error(probe.address), "set" if path else "unset")
     return integration
 
 
+def _volume_cap(env: IntegrationEnv | None) -> int:
+    """`ROON_VOLUME_CAP`, or the conservative default. A bad value is the default.
+
+    An unparseable cap must not read as "no cap": a knob whose typo opens the
+    guard is the `_flag` denylist fault, and this one fails SHUT.
+    """
+    raw = (env.get(VOLUME_CAP_KEY) if env is not None else None) or ""
+    try:
+        value = int(str(raw).strip())
+    except (TypeError, ValueError):
+        return VOLUME_CAP_DEFAULT
+    return value if 1 <= value <= 100 else VOLUME_CAP_DEFAULT
+
+
 __all__ = [
+    "now_playing_source",
+    "write_token",
+    "token_path",
+    "resolve_zone",
+    "read_token",
+    "build_transport",
+    "adapter_now_playing",
+    "RoonAdapter",
+    "VOLUME_CAP_KEY",
+    "VOLUME_CAP_DEFAULT",
+    "UNPAIRED_LINE",
+    "UNPAIRED_DETAIL",
+    "TRANSPORT_ACTIONS",
+    "TOKEN_FILE_KEY",
+    "SEARCH_TYPES",
+    "SEARCH_LIMIT_MAX",
+    "SEARCH_LIMIT_DEFAULT",
+    "EXTENSION_INFO",
     "DEFAULT_PORT",
     "FAMILY",
     "MUSIC_ZONE_KEY",

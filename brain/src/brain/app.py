@@ -3905,6 +3905,25 @@ class Brain:
                 #: a reader of the constructor.
                 arrival_wake=self._arrival_rest_wake,
             )
+            #: TASK 215 step 4: THE SCROBBLER'S SOURCE, AND IT HAD NO WRITER.
+            #: `briefing_music.py:129` reads `mind.roon_now_playing` and
+            #: NOTHING IN ANY PACKAGE SET IT (grep: one reader, zero writers),
+            #: so `roon.stub_now_playing` was not the default it is documented
+            #: as -- it was the only path, and retiring the stub meant
+            #: creating this writer rather than swapping a value. The
+            #: reader-with-no-writer fault, found by following the call rather
+            #: than by reading the docstring that describes the seam.
+            #:
+            #: Late-binding by construction: `now_playing_source` reads the
+            #: token on every call, so the scrobbler starts reading the real
+            #: zone on the first scrobble after Ryan's Enable click, with no
+            #: restart.
+            with contextlib.suppress(Exception):
+                from .integrations.roon import now_playing_source
+                from .integrations.secrets import load_integration_env
+
+                loop.roon_now_playing = now_playing_source(
+                    load_integration_env(self.config.integrations_env))
             # Read the appraiser prompt now, so a missing `prompts/appraiser.md`
             # is one line at start rather than an error row every ten seconds.
             tokens = len(loop.prompt)

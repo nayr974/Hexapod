@@ -479,8 +479,13 @@ async def test_the_credentials_file_is_not_on_this_box_and_that_is_not_fatal():
     loaded = load_integration_env("/nonexistent/integrations.env", environ={})
     assert loaded.exists is False
     assert "HA_URL" not in loaded
+    #: TASK 215 added `ROON_TOKEN_FILE` and `ROON_VOLUME_CAP` to `KEYS`. The
+    #: equality is kept rather than loosened to a subset: a key ARRIVING in
+    #: this line is exactly what a reader of `describe()` needs to see, and a
+    #: `in`-style assertion would let the next one land unannounced.
     assert loaded.describe() == (
-        "HA_URL=absent HA_TOKEN=absent ROON_CORE=absent BRIEFING_SOURCES=absent"
+        "HA_URL=absent HA_TOKEN=absent ROON_CORE=absent ROON_TOKEN_FILE=absent "
+        "ROON_VOLUME_CAP=absent BRIEFING_SOURCES=absent"
     )
 
 
@@ -1133,11 +1138,17 @@ async def test_roon_probe_is_a_tcp_connect_and_the_family_is_status_only(store):
 
     assert dialled == [("core.lan", 9330)]
     assert status.reachable is True
+    #: TASK 215: still `roon_status` ALONE, because this fixture is an
+    #: UNPAIRED core -- the transport exists now and is gated on the token.
+    #: The note changed with it and the change is the point: "transport is
+    #: not built yet" was true and is now false, and a status tool that went
+    #: on saying it would be the stale-claim fault in the robot's own mouth.
     assert registry.names() == ("roon_status",)
     result = await registry.execute("roon_status", "{}")
     assert result.result["core"] == "core.lan:9330"
     assert result.result["reachable"] is True
-    assert "not built yet" in result.result["note"]
+    assert "not built yet" not in result.result["note"]
+    assert "not enabled" in result.result["note"]
 
 
 async def test_roon_refused_is_unreachable_and_withdraws(store):
@@ -1175,7 +1186,9 @@ async def test_health_reports_every_integration_and_no_secret(store):
     ha_health = health["integrations"][0]
     assert ha_health["reachable"] is True and ha_health["registered"] is True
     assert health["credentials"]["keys"] == {
-        "HA_URL": True, "HA_TOKEN": True, "ROON_CORE": False, "BRIEFING_SOURCES": False
+        "HA_URL": True, "HA_TOKEN": True, "ROON_CORE": False,
+        "ROON_TOKEN_FILE": False, "ROON_VOLUME_CAP": False,
+        "BRIEFING_SOURCES": False
     }
     assert stub.token not in json.dumps(health)
     await supervisor.aclose()

@@ -43,7 +43,8 @@ DEFAULT_INTEGRATIONS_ENV = "~/.config/hexapod/integrations.env"
 #: The keys this slice reads. Named here so `describe()` can say which are
 #: present without a caller passing a list, and so the env example and the
 #: contract have one source.
-KEYS = ("HA_URL", "HA_TOKEN", "ROON_CORE", "BRIEFING_SOURCES")
+KEYS = ("HA_URL", "HA_TOKEN", "ROON_CORE", "ROON_TOKEN_FILE",
+        "ROON_VOLUME_CAP", "BRIEFING_SOURCES")
 
 #: What the brief asks the file to be.
 WANTED_MODE = 0o600
