@@ -1107,6 +1107,152 @@ fault (a figure silently chosen from several) and the receipt prints a warning
 about it for that reason — the warning was read, which is why the count above
 was taken from line 1088 and not from the screen.
 
+## 7c. The armed 05:00Z read: an AGREE that announces it could not have disagreed
+
+Armed on gx10-1 as `day-boundary-read.timer` and fired at 05:00:00Z on
+2026-10-17, read by a scheduled reader four minutes later so the firing did not
+become a watcher that wakes nobody (CLAUDE.md, the gatespg2 rule). The block is
+`~/bench-archive/211/day-boundary-read.log:26-45`, the third of three; the first
+two are this session's 23:30:17Z and 23:33:43Z dry runs, located **by position**
+(`grep -n '^=== fired\|^exit='`) rather than by a time pattern, because a log
+windowed by a time pattern over several days returns them interleaved as one.
+
+```
+utc_instant                2026-10-17T05:00:00.120602+00:00
+robot_zone / boundary_hour America/Vancouver / 4
+robot_local                2026-10-16 22:00 PDT
+prelude_service_day_LIVE   2026-10-16
+service_day_recomputed     2026-10-17
+now_line_date              2026-10-16   source LIVE render_now()
+now_line_date_renderings   1  (2026-10-16)
+now_line_distinct_dates    1  (2026-10-16)
+now_line_date_recomputed   2026-10-16   agrees with the renderer
+inside_window              True
+boundary_0400_fire         2026-10-16T11:00:00.109Z   robot zone (04:00 PDT)
+boundary_0400_fire         2026-10-16T11:00:00.108Z   robot zone (04:00 PDT)
+boundary_0400_fire         2026-10-15T11:00:00.000Z   robot zone (04:00 PDT)
+rewarm_service_day         ABSENT  (no boundary job has run since the restart)
+stored_day_boundary        2026-10-16  written by the 04:00 job; agrees with the prelude
+stored_session_id_is_iso_date  True  len 10
+VERDICT                    AGREE, both 2026-10-16
+exit=0
+```
+
+### 7c.1 The label the read carries, and why the AGREE is not evidence
+
+This read was **armed under one label and is reported under another**, and the
+relabelling is the substance of the section. It was armed to catch
+`service_day` telling the model the wrong calendar day. It cannot: three of the
+four day surfaces in that block are structurally incapable of disagreeing at
+this instant.
+
+- `/health`'s `prelude.service_day` is a **boot constant**. `self.prelude` is
+  assigned once, at `app.py:5358` inside `_render_prelude()`, whose one caller
+  is the constructor at `app.py:2208`. It is frozen at the restart (01:44Z) and
+  no later boundary can move it.
+- `prelude_for_store` computes `service_day(now)` and then **overrides it** from
+  the `state.day_boundary` row, which the 04:00 job writes at 11:00Z — an hour
+  where `Etc/UTC` and `America/Vancouver` agree on the date. So the stored day
+  is right by coincidence of the firing hour, not by the conversion being right.
+- `render_now()` is not what step 2a changed, so `now_line_date_renderings 1` is
+  the correct and expected shape and **not** a failed publish.
+
+So an AGREE was guaranteed before the timer was set. It is recorded here because
+an AGREE that states in its own verdict line that it could not have disagreed is
+a different artefact from a bare AGREE, and only one of the two is quotable
+later. The read was relabelled rather than deleted for that reason; deleting it
+would have left the next reader to re-arm the same instrument.
+
+### 7c.2 What the block does show: the first passive live reading of the defect
+
+`service_day_recomputed` is the **one term in the block that calls the function
+live**, and at 05:00:00.120602Z it returns **2026-10-17 while the robot is
+living 2026-10-16 at 22:00 PDT**. Three surfaces say the 16th — the published
+prelude, the live `render_now()` Now line, the stored boundary row — and the
+recomputation says the 17th.
+
+That is the 7-of-24 band (04:00Z–10:00Z, §7b.1) appearing in a single live
+instant with nobody's hand on it. It corroborates and does not replace step 2b's
+acceptance evidence, which is the deterministic drive the planning session
+ruled: 7 of 24 hours a date ahead, and `service_day(utc) == service_day(utc.
+astimezone(Vancouver))` in 24 of 24, so no caller can make the function answer
+for the robot's zone. The defect now has **three independent routes on two
+boxes**: gx10-2's `tzset()` drive around the real function with `boundary.py`
+reverse-applied and sha-asserted restored; gx10-1's drive replacing
+`blocks.render_now`; and this passive reading.
+
+### 7c.3 Provenance, which decides what that term means
+
+**The read ran PRE-FIX code.** Appended to the log under its own
+`=== provenance appended ... NOT part of the 05:00Z firing ===` header so a
+reader of the log alone has it:
+
+```
+live_tree_HEAD   ea6660531b7c4ddd7ad9bdb399870376021af42c
+git merge-base --is-ancestor 9841387c HEAD  -> 1  (2b is NOT in the live tree)
+boundary.py:29 in the tree the read imported:
+    return (_dt.datetime.now() if now is None else now).astimezone()
+```
+
+Step 2b landed on origin at `9841387c` (03:38:43Z) and gx10-1's live tree is six
+commits behind at `ea666053`; the pull has not been taken and the running brain
+child predates it. This matters more than it looks: **if the live tree carried
+the fix, 2026-10-17 would mean the opposite** — a regression in 2b rather than
+the old code answering — and the whole of §7c would invert. gx10-2 raised that
+asymmetry and asked for the `merge-base` to be in the log rather than only in a
+peer message, which is why it is above. A provenance claim that lives only in a
+message is the §7b.9 fault in another costume.
+
+### 7c.4 Two readings stated plainly rather than smoothed
+
+**`inside_window` is True, so the arming was correct.** 05:00Z sits inside the
+04:00Z–10:00Z band where the two zones disagree, which is the only reason the
+recomputed term could show anything. Had it read False, the firing would have
+measured nothing and that would be a fault in this instrument, not a result.
+
+**`rewarm_service_day` is ABSENT, not zero.** `PreludeRewarm.service_day`
+(`prelude.py:329`, published at `app.py:5732`) *is* live off the 04:00 job, and
+reads `None` until the first boundary fire after a restart. The units restarted
+at 01:44Z and the next fire is 11:00Z, so there has been no opportunity. An
+expected-state absence, named as one — a zero here would have been a different
+and worse reading.
+
+All three `boundary_0400` stamps land at 11:00:00Z, i.e. 04:00 PDT: the job
+fires on the robot's zone exactly as `jobs.yaml:29` declares. **The scheduler's
+zone was never the defect**; `service_day`'s own conversion was. That is the
+distinction the circular citation protected — `jobs.yaml:18` claiming "the
+box's own" eleven lines above its own `timezone: America/Vancouver`, and
+`boundary.py:9-11` citing `jobs.yaml:197-202`, lines a 69-line file does not
+have (§7b.1).
+
+### 7c.5 Two faults in this instrument, found by driving it
+
+Recorded because the read was nearly reported from a broken detector, and both
+were caught by driving a branch rather than by reading the code:
+
+1. The date finder **de-duplicated renderings by VALUE**, so a post-fix line
+   whose two zones agree read as "the pre-211 shape". Occurrences and distinct
+   values are now separate terms, which is why the block above carries both
+   `now_line_date_renderings` and `now_line_distinct_dates`.
+2. `\b(\d{4})-(\d{2})-(\d{2})\b` **can never match inside
+   `2026-10-17T05:00Z`** — `7` and `T` are both word characters — so the ISO
+   half matched nothing, ever, and the detector reported a present fix as
+   ABSENT. Fixed with `(?<!\d)`/`(?!\d)`. A detector that fails toward
+   ABSENT is the one that reads as good news.
+
+### 7c.6 The after-half, and the instant that discriminates
+
+The matching post-fix reading is owed when gx10-1 pulls 2b and restarts. It will
+be taken from **the publish's own step line** rather than by arming a second
+timer, the way §7a's owed read was closed by driving the renderer.
+
+The term that discriminates is only readable **inside 04:00Z–10:00Z**. A publish
+outside that band yields an AGREE on every surface and proves nothing, so if the
+restart lands outside it the step line says so and reads the recomputed term by
+**driving** `service_day` at an in-band instant instead. The drive is
+deterministic and needs no window, which is the whole reason step 2b's
+acceptance evidence is a drive and not a timed read (gx10-2's note, adopted).
+
 ## 8. Open terms
 
 1. **Row 6, the service day — CLOSED 2026-10-17 by step 2b, section 7b.**
