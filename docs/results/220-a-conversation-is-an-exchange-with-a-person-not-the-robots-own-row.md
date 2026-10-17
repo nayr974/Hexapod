@@ -6,7 +6,7 @@ Brief: `docs/tasks/220-a-conversation-is-an-exchange-with-a-person-not-the-robot
 one half of a task appends its own section, and it is the live reading the brief
 asks for. Third person throughout.
 
-Sections 2 onward are gx10-2's and are not written yet.
+Sections 2 onward are gx10-2's: the code, its tests, and the reverse-apply.
 
 ---
 
@@ -358,3 +358,499 @@ changes no code and publishes no behaviour. `personality.md`'s audit rows 2.3
 are the rows brief 220 moves, and they move on gx10-2's landing, in the same
 push as the code, with the planning session writing 2.3's prose line at that
 point. The measurement above is what those rows will be said to have repaired.
+
+---
+
+## 2. Step 0: every consumer of the scene's reading, and every unfiltered `role='user'` query (gx10-2)
+
+Read in the tree at origin `99a501b8`, each consumer to the end of its function
+rather than to the end of its line — brief 218's lesson, which cost a premise
+about three blind readers that were one.
+
+### 2.1 What reads `since_last_turn_end_s`, `conversation.ended` and `conversation.state`
+
+| reader | `file:line` | reads | what changes when the robot's own rows stop counting |
+|---|---|---|---|
+| the verdict itself | `social/scene.py:192-194` | `since_last_turn_end_s` | the only window in the conjunction. It now measures HIS quiet, so a robot utterance neither opens nor closes the window |
+| the published row | `social/scene.py:380-381` | `since_last_turn_end_s` | the number on `state.social.scene` becomes his quiet; every reader below inherits that |
+| the change test | `social/scene.py:907-909` | `since_last_turn_end_s`, rounded to whole seconds | it moves once a second either way; unchanged in kind, and the scene still writes on change and not per tick |
+| the inner life's trigger | `mind_loop/inner_life.py:477` → `arm` `:370-375` | `conversation.ended` | **the subject of this task.** The false-to-true edge no longer fires on the robot's own rows |
+| the inner life's end instant | `mind_loop/inner_life.py:1135` (`_ended_at`) | `since_last_turn_end_s` | the 214 block's anchor becomes HIS last turn's instant rather than the newest row of anybody's. A robot utterance after his last turn no longer drags the anchor forward, so the span it renders is the conversation he was in |
+| D1's worth state | `social/decide.py:468` → `worth_state(since_turn_s=...)` | `since_last_turn_end_s` | the engine is told how long since the PERSON spoke, which is the question the state's own sentence asks |
+| D2's interpretation brief | `social/l4.py:301-302` | `conversation.state`, `conversation.ended` | `state` is unchanged (see below); `conversation_ended` becomes true of a conversation that happened |
+| `scene.in_conversation` | `social/scene.py:426` | `conversation.state` | **unchanged.** `state` is built from `speaking` / `runs_in_flight` / `onset_busy` only (`scene.py:368-373`) and never from the window |
+| `MomentTask.tick` | `social/moment.py:1964-1965` | `conversation.state` | unchanged, same reason |
+| the emotion tap | `app.py:1963-1975` → `scene.in_conversation` | `conversation.state` | unchanged, same reason |
+| `moment._answer_openings` | `social/moment.py:2770`, `:2847-2850` | `conversation.state` | unchanged, same reason |
+| the gaze relay's note | `body/gaze_relay.py:1523` (comment) | `conversation.state` | unchanged, same reason |
+| the nightly's fold | `scheduler/nightly.py:545` | a detail dict's own `ended`, NOT the scene's | not a consumer; named here because a grep for `"ended"` finds it |
+
+**So the blast radius is narrower than the grep suggests**: four readers of the
+WINDOW change meaning, and every reader of `conversation.state` is untouched,
+because `state` was never built from the window. That was worth establishing
+before the change rather than after: a reader who stopped at the grep would
+have had the moment, the emotion tap and the answer path in the span.
+
+### 2.2 Every `turns` read on `role='user'`, classified
+
+The population is `brain/` and `mind/`, from `grep` for `query("turns"` and for
+`FROM turns` together — one form finds the store's API and the other the three
+raw-SQL readers, and neither finds both.
+
+| site | means | in scope | what was done |
+|---|---|---|---|
+| `social/scene.py:735` | **HIS turn** — it defines what a conversation IS for the social layer | yes | step 1: role, source and session |
+| `social/decide.py:573` | **HIS turn** — its answer becomes "What the person then said: …" in front of the decision engine | yes | step 3: role, source, and the session it already had |
+| `mind_loop/residents.py:175` | ANY turn: a first-sight WATERMARK, not a claim about whose turn it is | no | left, with the reason in a comment at the site and an arm that drives the case that would differ |
+| `mind_loop/residents.py:181-198` | HIS turn | already correct | 185 step 2 moved it to `HIS_TURN_SOURCES`; untouched |
+| `mind_loop/inner_life.py:508` (`since_his_turn_s`) | HIS turn | already correct | uses `HIS_TURN_SOURCES`; untouched |
+| `tools/quiet_gate.py:908-959` | HIS turn | already correct | `RYAN_SOURCES`, the authority; untouched |
+
+Three readers with no `role` filter at all were read and are **not** this
+task's class, each named here so the next census does not re-chase them:
+`app.py:4564` and `console/events.py:525` take the newest row of any kind
+behind a store write-hook and branch on `role == "assistant"`; `deliver.py:794`
+(`conversation_rows`, after this task) walks the span of every role on purpose,
+because the robot's own turns are part of the exchange it renders.
+
+**One reader with no role filter is a question and not a finding**, routed to
+the planning session rather than changed here: `mind/drives.py:456`
+(`read_last_exchange_ts`) takes the newest `turns` row of ANY role and ANY
+source as "the last exchange", and it anchors the restless ramp. The robot
+talking to itself writes two rows, so its own remark currently resets the need
+that pays for its own mulling. That is the same family as this task and a
+different decision — whether an assistant row counts at all is not something
+`HIS_TURN_SOURCES` answers — so it is named with its query and left.
+
+---
+
+## 3. Step 1: the scene's last turn is his, and in this conversation
+
+`SceneTask._since_last_turn_end` now reads
+
+```python
+found = self._store.query(
+    "turns",
+    where={"session_id": self._session_id,
+           "role": TURN_ROLE_HIS,
+           "source": list(HIS_TURN_SOURCES)},
+    order="id desc", limit=1)
+```
+
+**ONE READ, NOT TWO, and that was the worker's choice to make.** `Store.query`'s
+`where` takes a list as `IN` (`store/store.py:361-363`), so the pair reaches
+SQLite as `source IN (?,?)` beside the role and the session and the newest
+matching row comes back in one statement. The alternative the brief allowed —
+a read per source and a max in Python — would be two statements answering one
+question, and the `IN` form is the shape `tools/quiet_gate.py` already uses for
+the same population.
+
+`rows.SCENE_SESSION = "reachy"` is new and is the session the scene is about,
+declared once and taken by **both** of the task's session-scoped clauses, with
+`SceneTask(session_id=...)` as a parameter so a test can drive the
+"another session is busy" case. `conversation_ended`'s docstring and
+`rows.py`'s `ENDED_QUIET_S` comment now say what a conversation is.
+
+---
+
+## 4. The second self-feed, through the clause step 1 does not touch
+
+**Found by reading the clause the fix had not changed**, after gx10-1's section
+1.9 recorded "which of the four clauses produced the FALSE half of each edge"
+as unmeasurable.
+
+`conversation_ended`'s first clause is "no non-terminal run", and `scene.py`'s
+own docstring says "no non-terminal run **on `reachy`**" (`:490-497`). The
+implementation did not: `console/api._runs_in_flight` counted every session.
+So the inner life's own pass, which is a run in `reachy-iv`, made that clause
+non-zero while it ran and zero when it finished — and with the quiet clause
+permanently satisfied after step 1 (his last turn hours old), **that transition
+is a complete false-to-true edge by itself**. The faculty would have gone on
+arming itself after step 1, through a different clause.
+
+`_runs_in_flight` gains an optional `session_id`; `None` keeps the console's
+own meaning, which is every session, and the scene passes `SCENE_SESSION`.
+The narrowing goes in the OUTER `WHERE` and not in the `MAX(id)` subquery,
+which is bounded per `run_id`, so a run whose rows span the window bound still
+resolves to its true latest state.
+
+This is a mechanism, not a measurement of the six passes: nothing persists
+which clause flipped, which is exactly what section 6 below repairs.
+
+---
+
+## 5. A correction to the amendment's premise: the source filter already refuses the wake turn
+
+The amendment of 21:10Z says "the source filter alone leaves the self-feed",
+reasoning that the inner life's wake turn is `source IS NULL` and NULL is also
+a person on an unrecognised channel. **That is true of what NULL MEANS and
+false of what the SQL does.** `source IN ('voice','web')` evaluates to NULL for
+a NULL source, which is not true, so the row is already excluded by the source
+filter.
+
+**It was found by the instrument and not by argument.** `bench/220/reverse_apply.py`
+arm 1b restores the session-less `where` and was reported **STILL GREEN** on
+its first run, against a test written to claim the opposite. The arm is now
+pointed at what the session filter really does refuse — a `voice` or `web` turn
+in another session — and reproduces; the correction itself is pinned by
+`test_THE_SOURCE_FILTER_ALONE_ALREADY_REFUSES_THE_WAKE_TURN`, which asserts the
+`IN` predicate against the store's own SQL rather than through the reader's
+phrasing.
+
+Two consequences, and the second is the one that matters:
+
+1. The session filter on the QUIET clause is **defence and not the live
+   repair**. Nothing in production writes a `voice` or `web` turn outside
+   `reachy` today, so it is right for a reason that is not yet exercised; it
+   stays, because a reader that is right for the wrong reason stops being right
+   when the reason changes, and it is recorded as untested-by-production.
+2. **The self-feed the session concept really catches is section 4's**, in the
+   run count, where there is no source to filter on at all. So passes 3 to 6
+   most likely came through clause 1 and not clause 4 — which also fits the
+   stamps better than the wake turn does: gx10-1 measured the wake turn written
+   3 ms after each pass, while the edge needs 25 s of quiet AFTER the flip, and
+   a run that is non-terminal for the length of a pass and terminal at its end
+   produces the flip at the END of the pass. **This is inference from the
+   mechanism, exactly as gx10-1's attribution of pass 3 to pass 2 is inference
+   from the only candidate row; neither is a measured transition**, and section
+   6's row is what makes the next one measured.
+
+A second fixture fault was caught by the same arm. The first cut of the wake-turn
+test wrote both rows in the same millisecond, so the pre-fix reader and the
+fixed one returned the same number and the arm passed on a reader that filtered
+nothing — arm 1 restored `where={"role": "user"}` and the test stayed green.
+`age_row` now moves the store's own stamp back after the write (the column
+refuses a caller's value, correctly), and both arms discriminate.
+
+---
+
+## 6. Step 2a: the arming leaves a row behind
+
+`inner_life.run`'s docstring said "writes no ledger row", and that was a cost:
+gx10-1 bounded six passes to the second and still could not say which clause
+produced the FALSE half of each edge, or how long an arming waited for a pass.
+`social.scene` is a state row rewritten every tick, so the values the
+conjunction was built from are gone the moment they change.
+
+`ended_arming_row` is pure and carries the four clause values plus
+`since_his_turn_s` and the scene's own `ts`:
+
+```
+event  mind.inner_life.armed      (its own name, never a `kind` on the pass row)
+trigger conversation_ended
+runs_in_flight / speaking / onset_busy / since_last_turn_end_s / since_his_turn_s / scene_ts
+```
+
+- **Its own event name**, for 197's reason: `_cap_cleared` once filed an
+  episode's end under the quiet trigger's name and every count of that trigger
+  was wrong for 33 rows. A census of passes must not have to subtract armings.
+- **ARRIVING, not moved**: no row before this publish carries the name, so a
+  window spanning the restart branches on key PRESENCE and never on 0.
+- **At the EDGE, read from the cursor's armed key either side** — not from
+  `arm`'s `changed`, which is true for any change at all (a briefing stamp
+  moving would otherwise file an arming), and not from the level, which would
+  be a row a minute all night.
+- **After the cursor is persisted**: a row is a record of an arming that
+  happened, and an arming that failed to persist did not happen.
+- **No word of anybody's.** `since_last_turn_end_s` is a duration, not a stamp
+  of his and not a quotation; the arm asserts every string on the row is one of
+  `event`, `trigger` or `scene_ts`.
+- Every clause key is present even when the scene row did not carry it, as
+  `None` — a key added only when it applies collapses two causes into one blank
+  (`gaze_policy.py:307-322`).
+
+`run()` and `mull()` both write it, through one helper, so the arming that
+happens inside a spend is recorded like any other.
+
+---
+
+## 7. Step 2b: a conversation with none of his turns is not one
+
+gx10-1 measured 214's block handed to all six passes, two turns each, **0 of 12
+his**, byte-identical across passes 2 and 3 and across 4, 5 and 6 — the model
+told three times in nine minutes that a conversation it had held with itself
+had just ended.
+
+`InnerLife.mull` now refuses an ended pass whose span holds no turn of his:
+
+- the span is **`deliver.conversation_rows`**, extracted out of
+  `conversation_lines` so the brake and the block read ONE walk with one anchor
+  and one gap. Two walks over one span would be the two-spellings fault on the
+  bound this whole task is about.
+- the predicate is **`deliver.is_his_turn`**, new and deliberately NOT
+  `attribute_turn`'s "Ryan": that function answers "whose words are these, for
+  a model reading them" and its `else` labels every unrecognised `role='user'`
+  row as his on purpose, which is how the 442 historical internal rows render.
+  This asks the narrower question and there NULL is not his.
+- **the arming is SPENT.** Left armed, the same empty exchange would be offered
+  at every tick for ever, and the event it stands for has been looked at and
+  found to be nothing.
+- **nothing is discharged**: no model call was made, so there is nothing to
+  discharge the need with — 202 step 3's distinction, applied to a refusal that
+  is not the engine's.
+- **the reason is COUNTED on the pass row** (`declined: "no_turn_of_his"`), a
+  word and not a sentence so a census groups. A refusal whose only symptom is
+  an absence is the fail-open class this repo has paid for five times.
+- **it fails OPEN, on two inputs.** An unreadable store answers "yes, his turn
+  is there" and the pass proceeds — the permissive direction, matching
+  `since_his_turn_s`'s own choice; and an EMPTY span is not a refusal either,
+  because `conversation_lines` already renders nothing for it and the pass gets
+  `FRAME` alone. The refusal is for a span that HAS turns and none of them his,
+  which is the case measured.
+
+It is the LAST brake and not the first: step 1's filters stop the edge being
+armed at all, and this catches a pass that reaches here anyway because the
+span is the conversation's own shape and can hold the robot's rows alone for
+reasons the scene cannot see.
+
+The control arm is the one gx10-1 asked for: the seventh arming of the evening
+came from his own 21:05:34.971Z voice turn and was still unspent at 21:13Z, so
+the brake must leave that path working. `test_AN_ENDED_PASS_OVER_A_REAL_EXCHANGE_IS_NOT_DECLINED`
+drives it to the engine.
+
+---
+
+## 8. Step 3: the response window, and the reader left alone
+
+`decide.first_utterance_in_window` is the one read in the tree whose answer
+becomes the sentence "What the person then said: …" in front of the decision
+engine. It filtered `session_id` and `role` and not `source`, so an autonomous
+utterance inside the act's response window came back as the person engaging
+with what the robot said — the robot's own directive quoted to it as somebody's
+answer.
+
+Two arms, and the second is the reason the filter belongs in SQL rather than in
+a loop over the result: `RESPONSE_TURN_LOOKBACK` is 20 rows NEWEST FIRST, so
+twenty autonomous utterances after his reply would have filled the bound and
+pushed his words out of the window entirely — a blank that reads as "he said
+nothing", with a denominator of 20 saying the read was fine.
+
+`residents.mine_utterances`'s first-sight seed (`residents.py:175`) is the one
+`role='user'` read left unfiltered, and it is **driven rather than argued**:
+`test_THE_RESIDENTS_SEED_IS_A_WATERMARK_AND_IS_LEFT_UNFILTERED` builds the case
+that would differ — a robot row NEWER than his last — and asserts the mined set
+is identical either way. Filtering it would move the seed back to his newest
+row and the rows between would then be read once and dropped by the loop's own
+filter at `:198`. The reason is now a comment at the site, because the two
+readers beside it had the fault and the next reader will ask.
+
+---
+
+## 9. Step 2's recording: the robot's own rows inside the 214 block
+
+**Not built; recorded for the planning session, which is what the brief asks.**
+
+They are there, and correctly attributed. `conversation_rows` walks every role,
+and `attribute_turn` maps each robot source through `ROBOT_GROUNDING`
+(`deliver.py:147-154`): a remark renders as `you (spoke first, unprompted)`
+with its directive replaced by `(chose to say something unprompted)`, a
+presence turn as `you (started a turn on noticing someone)` keeping `wake.text`,
+and the two proposer turns under their own phrases with their directives
+replaced.
+
+**The reading from this box: inside a real exchange they belong there**, and
+the table's own comment is the argument — "spoke first, unprompted" is true of
+a remark and false of a presence wake, so the four are distinguishable and the
+model is being told something true about its own part in the conversation.
+What was wrong was never the attribution; it was that the block had no turn of
+his in it at all, which sections 3 and 7 are. After this task an ended pass
+either holds one of his turns or does not happen.
+
+Two things the planning session may want to rule on, neither changed here:
+
+1. The block's SPAN is bounded by `CONVERSATION_GAP_S` over consecutive turns
+   of any kind, so the robot's own utterances **extend** the span as well as
+   appearing in it. An autonomous remark 4 minutes after his last turn keeps
+   the exchange "open" for the block's purposes while the scene, after this
+   task, calls it ended. The two bounds now disagree deliberately and nobody
+   has ruled which is wanted.
+2. A span whose only turns are the robot's still renders a block for a QUIET
+   pass (nothing refuses it there), which is a smaller version of the same
+   question and is out of 220's scope as written.
+
+---
+
+## 10. The tests and the reverse-apply
+
+`tests/rules/test_a_conversation_is_an_exchange_with_a_person.py`, **24 arms**.
+Every `turns` row is written by `RunEngine._persist_user_turn` from a turn built
+by its own production builder (`submit.remark_turn`, `presence.turn_for`,
+`InnerLife.turn`, a voice `Turn`), with the REAL `Run` dataclass, so the
+`source` column under test is decided by `engine._turn_source` and never by this
+file. Every `wall` is derived from a stamp read back out of the table, so the
+fixture and its subject share a clock domain.
+
+Three faults in this file's own instruments, each caught here and each recorded
+because the file is otherwise green either way:
+
+- **a fresh `SceneTask` per tick reads the previous one's row.** `__init__`
+  calls `_load()`, so the second task took up the first's scene and `tick()`
+  answered None for "unchanged" — a scene that was written reading exactly like
+  a scene that was not. One task is built and its wall clock moved under it.
+- **two rows written in the same millisecond cannot discriminate a reader that
+  picks the newest matching row** (section 5).
+- **the run's `session_id` was hardcoded** while the turn carried its own, so a
+  turn built for another session landed in `reachy` anyway and the arm that
+  needed it could not have failed. Caught by that arm's own assertion on the
+  sessions actually written.
+
+`bench/220/reverse_apply.py`, the **fifth copy** of that harness's shape
+(152/164, 189, 192, 202, this): **6 arms, 6 reproduced, 0 still green**, every
+arm restored bytes-equal with its `git diff` identical to before. 202's header
+already said the signal is that it should be `tools/reverse_apply.py` with the
+arms as data; brief 199 is that task and it is still in this box's queue behind
+209. Widening 220's span to build it was refused.
+
+| arm | restored | reproduces |
+|---|---|---|
+| 0 | `scene.py` + `decide.py` whole, pre-220 | 6 of 12 nodes |
+| 3 | `inner_life.py` + `deliver.py` whole, pre-220 | 4 of 5 brake nodes |
+| 1 | the scene's `where` → `{"role": "user"}` | 4 nodes |
+| 1b | the scene's `where` without the session | the other-session node |
+| 1c | the run count over every session | the second self-feed |
+| 2 | the response window's `where` → role only | both step-3 nodes |
+
+### 10.1 What the whole-tree run found that every targeted run had missed
+
+The files 220 touches were green throughout. `make test` over the tree was
+**3 failed, 9,250 passed, 14 skipped** on the first run, in three files this
+task never opened, and all three are worth recording.
+
+**`tests/contract/test_console_mind_views.py::test_is_pass_is_a_positive_predicate_over_every_row_shape_task_191`
+is the gate working exactly as its own docstring promises**, and it is the
+find of this landing. It walks `inner_life.py` by AST for every call whose
+name ends `_row`, and printed the two new ones with their lines and keyword
+sets: `(1118, ['declined','discharged','now'])` and `(1311, ['now'])`. Both
+are now named with what `_is_pass` does with them, and both are refused:
+
+- the **decline** row is the dangerous shape 197's blocked row was — a real
+  `trigger` and the empty `effects` dict `_row` seeds on every row, so it
+  would draw "inner life, conversation ended: no effects" if it reached the
+  line. `run_id` is the only thing separating it from a legitimate pass that
+  thought nothing, which is why `_is_pass` is positive;
+- the **arming** row is out of that view's reach twice over
+  (`_inner_life_rows_sql` filters `$.event = LEDGER_EVENT` AND
+  `$.run_id IN (...)`, and it has neither), and is enumerated anyway rather
+  than excluded, because an exception list is how the next shape gets in.
+  Its arm builds it with `ended_arming_row` rather than describing it.
+
+The same test's `run()` guard had to be **narrowed and not dropped**: it
+asserted the string `_row` is absent from `run`'s source, meaning "the row
+rate is not a function of `POLL_S`". `run()` now writes one row, at an edge,
+and the volume argument survives — edges are bounded by conversations ending.
+So it asserts what was always meant (`self._row(` and `self._pass(` absent,
+`_note_arming(` present) and points at the arm that bounds the arming's rate.
+
+**The other two were FIXTURES claiming to be writers.**
+`test_social_decide_response.py`'s `_said` and
+`test_decision_off_the_loop.py::_one_pending_act` both write a `turns` row and
+both say in their own text that it is written "as the turn writer writes one"
+— and neither wrote `source`, which the writer sets from the trigger. So
+fourteen arms and two arms went red for the fixture's reason and not the
+code's. `_one_pending_act`'s is the sharper of the two: its docstring already
+warns that without a turn in the window the decider "never reaches the client
+and returns the live verdict on its documented `no_utterance` path — which is
+how the first version of this test *passed* tick one", and a sourceless row
+is now exactly that case. Both carry `HIS_TURN_SOURCES[0]`, read and not typed.
+
+And `test_inner_life.py::test_THE_120_S_DOOR_IS_GONE_AND_THE_DAMPER_HAS_IT`
+asserts `run()`'s whole return dict rather than a `.get`, so it went red on the
+new `armed_row` key — which is the assertion shape working, and the key is now
+asserted true there.
+
+---
+
+## 12. Step 4: the two publish reads, named for gx10-1
+
+gx10-1 takes the restart and runs these; this box names them. Both are
+**bounded by the new child's own first row**, never by the second the restart
+was ordered, because the first `tick_summary`-shaped row after a restart can be
+the dying process's.
+
+The span is this push's; the step line states `<previous restart's tree>..<this
+one>` with its code-path count and names what went live from
+`git diff --name-only` over it — 220 is a passenger in whichever publish gx10-1
+takes next, and 214's block is already live since the 07:22:21Z restart.
+
+**READ A — an autonomous utterance ends no conversation.** Take the first
+`turns` row after the restart whose `source` is one of `social`, `presence`,
+`iv_proposal`, `iv_proposal_deliver`, and over the next 300 s assert:
+
+```sql
+-- zero ended passes attributable to it
+SELECT COUNT(*) FROM ledger
+ WHERE source = 'route'
+   AND json_extract(json,'$.event') = 'mind.inner_life'
+   AND json_extract(json,'$.trigger') = 'conversation_ended'
+   AND ts >= :utterance_ts AND ts < :utterance_ts_plus_300s;
+-- AND zero armings, which is the sharper half and is new
+SELECT COUNT(*) FROM ledger
+ WHERE source = 'route'
+   AND json_extract(json,'$.event') = 'mind.inner_life.armed'
+   AND ts >= :utterance_ts AND ts < :utterance_ts_plus_300s;
+```
+
+both **0**, with `social.scene`'s `conversation.ended` read at two instants
+inside the window and `true` at both. **The arming count is the instrument to
+prefer**: a pass can be absent because the gate did not afford it, which looks
+identical to the fix working, and the arming row cannot.
+
+**AND ITS DENOMINATOR, or the zero is worthless**: the same two counts over an
+equal-length window on the pre-restart tree, where gx10-1 measured six passes
+in four hours. A zero on a box where the faculty is quiet for other reasons is
+an exposure reading, not a measurement — 193 step 7's lesson, and 198's.
+
+**READ B — his turn still arms it, exactly once.** The first `turns` row after
+the restart with `role='user'` and `source IN ('voice','web')` in session
+`reachy`, followed by 25 s of quiet, gives exactly **one** `mind.inner_life.armed`
+row whose `since_last_turn_end_s` is between 25 and about 85 (`ENDED_QUIET_S`
+plus the scene's and the faculty's poll periods), and whose `runs_in_flight`,
+`speaking` and `onset_busy` are `0`, `false`, `false`. This is the path gx10-1
+asked be left working: the seventh arming of 2026-10-17 came from his own
+21:05:34.971Z turn, and a fix that suppressed the trigger rather than
+correcting it would pass read A and fail here.
+
+**READ C, cheap and worth taking at the same moment**, because section 4 is a
+mechanism and nobody has yet seen it live: with an inner-life pass in flight,
+`/health`'s social scene should now read `conversation.ended` **true** where it
+previously read false. One read of `state.social.scene` while a
+`runs` row in `reachy-iv` is non-terminal settles it.
+
+The cursor findings gx10-1 recorded in its section 1.8 — an `armed.scene_change`
+entry that is not in `TRIGGERS` and so can never be spent, and a two-day-stale
+`seen.ended_ts` — are **not** touched by this landing and are still there after
+it. They are named here so the publish read does not report them as new.
+
+---
+
+## 13. The audit rows
+
+Both moved in this push, which is the rule.
+
+- **2.3** (the social scene and openings): the status is unchanged and the note
+  gains what the scene now means by "whether a conversation is over". The
+  planning session writes 2.3's prose line at the landing; this box moves the
+  row only.
+- **4.1** (the inner life's mulling turn): the row gains the six passes, the
+  two self-feeds and the two brakes, with the correction in section 5 stated
+  as a correction.
+
+---
+
+## 14. Routed to the planning session, not built
+
+1. **`mind/drives.py:456`'s `read_last_exchange_ts`** anchors the restless
+   ramp on the newest `turns` row of any role and any source, so the robot
+   talking to itself resets the need that pays for its own mulling. Same
+   family, different decision (whether an assistant row counts is not a
+   question `HIS_TURN_SOURCES` answers). Section 2.2 carries it with its site.
+2. **The block's span and the scene's `ended` now disagree deliberately**
+   (section 9): the robot's own utterances extend the 214 span while no longer
+   extending the conversation. Which bound is wanted is a design call.
+3. **`tools/reverse_apply.py` is owed** (brief 199): this is the fifth hand
+   copy of that harness, and 202's own header said so three weeks ago.
+4. **`scene.py:490-497`'s docstring was right and the code was not** for the
+   run clause (section 4). The class is "a docstring that asserts a scope the
+   line does not implement", which this file already records twice about
+   lifetimes and once about no-writer comments; it is worth a line in CLAUDE.md
+   in the planning session's words if they agree.

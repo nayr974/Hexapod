@@ -647,10 +647,36 @@ def test_is_pass_is_a_positive_predicate_over_every_row_shape_task_191() -> None
     #: the same way. Both survivors end a tick that spent a submit, which is
     #: their own rate limit and the reason neither needs the per-episode guard
     #: the departed three had to have.
+    #: **TWO MORE FROM 220** (gx10-2, 2026-10-17), and this test is what found
+    #: them: both were written, the suite was green on every file 220 touched,
+    #: and this AST census in a file 220 never opened printed their lines and
+    #: keyword sets. That is the enumeration doing exactly the job its own
+    #: docstring claims.
+    #:
+    #: A DECLINE is a `_row` shape and reaches the same renderer: the ended
+    #: trigger fired, the 214 span held no turn of his, so the pass was not
+    #: taken and the arming was spent (`inner_life.DECLINE_NO_TURN_OF_HIS`).
+    #: It carries a REAL `trigger` and the empty `effects` dict `_row` seeds,
+    #: which is 197's blocked row exactly -- so it would draw "inner life,
+    #: conversation ended: no effects" if it reached the line, and `run_id` is
+    #: again the only thing that separates it from a legitimate pass that
+    #: thought nothing. Refused below.
+    #:
+    #: AN ARMING is a different row ENTIRELY and is named here because the
+    #: census matches any call whose name ends `_row`, which is the right
+    #: breadth: `ended_arming_row` is a pure builder for
+    #: `mind.inner_life.armed`, its own event name, written at the false-to-true
+    #: edge with the four clause values. It is doubly out of this view's reach
+    #: -- `_inner_life_rows_sql` filters `$.event = LEDGER_EVENT` AND
+    #: `$.run_id IN (...)`, and it has neither -- but it is enumerated rather
+    #: than excluded, because an exception list is how the next shape gets in.
     shapes = {
         "an admission refusal": {"now", "admission", "discharged"},
         "a pass": {"now", "run_id", "state", "counts", "ms", "malformed",
                    "discharged"},
+        "a decline: the ended trigger over a conversation of the robot's own":
+            {"now", "declined", "discharged"},
+        "an arming, which is not a `_row` row at all": {"now"},
     }
     tree = ast.parse(_Path(_iv_mod.__file__).read_text(encoding="utf-8"))
     sites = [n for n in ast.walk(tree)
@@ -683,19 +709,47 @@ def test_is_pass_is_a_positive_predicate_over_every_row_shape_task_191() -> None
     import inspect as _inspect
     import textwrap as _textwrap
     _run_src = _textwrap.dedent(_inspect.getsource(_iv_mod.InnerLife.run))
-    assert "_row" not in _run_src and "_pass" not in _run_src, (
-        "`run` can write a row or take a pass again, so the row rate is a "
-        "function of POLL_S once more")
+    #: **220 CHANGED WHAT THIS MAY SAY, AND NARROWED IT RATHER THAN DROPPING
+    #: IT.** `run()` now writes ONE row -- the arming -- and the volume
+    #: argument above survives, because an arming is written at a false-to-true
+    #: EDGE and the edges are bounded by conversations ending, not by `POLL_S`.
+    #: The string test could not express that (`run`'s own docstring names
+    #: `ended_arming_row`, which contains `_row`), so what is asserted is the
+    #: thing that was always meant: `run` takes no PASS and writes no PASS row.
+    #: The arming's own rate is bounded by
+    #: `tests/rules/test_a_conversation_is_an_exchange_with_a_person.py::
+    #: test_THE_ROW_IS_WRITTEN_AT_THE_EDGE_AND_NOT_WHILE_IT_STAYS_ARMED`,
+    #: which ticks a standing `ended` four times and asserts ONE row.
+    assert "self._row(" not in _run_src and "self._pass(" not in _run_src, (
+        "`run` can write a pass row or take a pass again, so the row rate is "
+        "a function of POLL_S once more")
+    assert "_note_arming(" in _run_src, (
+        "the arming row is gone from the tick, so a false-to-true edge leaves "
+        "nothing behind again and which clause flipped is unrecoverable")
 
     #: And the COUNT, last, because two sites could carry one keyword set and
     #: the two assertions above would both hold.
-    assert len(sites) == len(shapes) == 2, legend
+    assert len(sites) == len(shapes) == 4, legend
 
     assert mind_views._is_pass(
         {"run_id": "r", "state": "FINAL", "effects": {"NOTE": 1}}) is True
     assert mind_views._is_pass({"capped": "passes"}) is False
     assert mind_views._is_pass({"capped": "cleared", "ticks": 50}) is False
     assert mind_views._is_pass({"admission": "a synthesised refusal"}) is False
+    #: **220's DECLINE, REFUSED, and it is the dangerous one**: a real trigger
+    #: and an empty `effects`, with no `run_id`. Built from the constant and
+    #: not from the word, so a rename goes red here too.
+    assert mind_views._is_pass(
+        {"trigger": "conversation_ended", "effects": {},
+         "declined": _iv_mod.DECLINE_NO_TURN_OF_HIS,
+         "discharged": False}) is False
+    #: And the ARMING row, built by its own writer rather than described, so
+    #: this cannot pass on a shape the builder does not produce.
+    _armed = _iv_mod.ended_arming_row(_iv_mod.Readings(scene_ended=True), now=1.0)
+    assert mind_views._is_pass(_armed) is False
+    assert _armed["event"] == _iv_mod.ARMED_EVENT != _iv_mod.LEDGER_EVENT, (
+        "the arming shares the pass's event name, so every census of passes "
+        "now counts armings too -- 197's fault in a new row")
 
     #: **197's BLOCKED ROW, REFUSED -- AND THE WRITER IS GONE WHILE THE ROWS
     #: ARE NOT.** 202 removed `_blocked`, so nothing writes this shape any

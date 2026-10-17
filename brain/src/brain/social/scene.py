@@ -51,7 +51,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from ..row_keys import ROOM_STATE_KEY
+from ..row_keys import HIS_TURN_SOURCES, ROOM_STATE_KEY, TURN_ROLE_HIS
 from . import rows
 
 log = logging.getLogger("brain.social.scene")
@@ -177,6 +177,14 @@ def conversation_ended(
     """**A CONJUNCTION OF FOUR, and the brief names each.** No non-terminal run
     on `reachy`, not speaking, onset not busy, and `ENDED_QUIET_S` since the
     last turn ended.
+
+    **A CONVERSATION IS AN EXCHANGE WITH A PERSON** (task 220). The robot's own
+    utterances -- a presence greeting, a social remark, a voiced impulse --
+    neither begin one nor end one, so `since_last_turn_end_s` is measured from
+    HIS last turn and from nothing else (`SceneTask._since_last_turn_end`,
+    `row_keys.HIS_TURN_SOURCES`). Without that, each autonomous utterance
+    started a conversation of nobody's and ended it 25 s later, and the
+    inner life spent a reflection on it.
 
     `since_last_turn_end_s is None` means **no turn has ended that we know of**,
     which is not the same as a long quiet: a fresh process with no `turns` row
@@ -502,11 +510,16 @@ class SceneTask:
         self, store: Any, feed: SceneFeed, *,
         clock: Callable[[], float] = time.monotonic,
         wall: Callable[[], float] = time.time,
+        session_id: str = rows.SCENE_SESSION,
     ) -> None:
         self._store = store
         self._feed = feed
         self._clock = clock
         self._wall = wall
+        #: THE CONVERSATION THIS SCENE IS ABOUT (task 220). A parameter and not
+        #: a literal at the two call sites, so a test can drive the "another
+        #: session is busy" case and the two clauses cannot drift apart.
+        self._session_id = session_id
         self._last_row: dict[str, Any] | None = None
         self._ambient = AmbientGateWindow()
         #: Per-person attentive history, for the hold task 130 s1 earned: when
@@ -582,9 +595,23 @@ class SceneTask:
     # ---- the readings ---------------------------------------------------
 
     def _runs_in_flight(self) -> int:
+        """Runs in flight IN THIS SCENE'S OWN SESSION.
+
+        **TASK 220: THE SECOND SELF-FEED, through the other clause.** The
+        count was over every session, so the inner life's own pass on
+        `reachy-iv` made this clause non-zero, `ended` false while it ran and
+        true again when it finished -- the false-to-true edge the faculty arms
+        its next pass on. Filtering `_since_last_turn_end` alone would have
+        left that running, with the quiet clause permanently satisfied (his
+        last turn hours old) so the run count became the whole edge. Found by
+        reading the clause the fix had NOT touched, after gx10-1's reading
+        named the self-feed and said which clause produced the false half was
+        unmeasured.
+        """
         from ..console.api import _runs_in_flight
         try:
-            return len(_runs_in_flight(self._store, self.RUNS_WINDOW_S))
+            return len(_runs_in_flight(self._store, self.RUNS_WINDOW_S,
+                                       self._session_id))
         except Exception:  # noqa: BLE001 - a reading never costs the task
             log.warning("scene: runs-in-flight read failed", exc_info=True)
             return 0
@@ -724,16 +751,53 @@ class SceneTask:
         return bool(snap.get("busy_effective"))
 
     def _since_last_turn_end(self) -> float | None:
-        """Seconds since the last turn ended, or None when none is known.
+        """Seconds since HIS last turn ended, or None when none is known.
 
         The mic path emits no end-of-turn event the brain can subscribe to, so
         the end of a turn is the `turns` row with `role="user"` (brief 131).
         `None` is "no turn has ended that we know of" and must not read as a long
         quiet -- see `conversation_ended`.
+
+        **A CONVERSATION IS AN EXCHANGE WITH A PERSON, SO THE ROW IS HIS** (task
+        220). `role='user'` is NOT "Ryan said this": migration 0020 gave the
+        social layer `role='user'` rows with `source='social'` and task 163
+        labelled the presence path and the proposer the same way, so until this
+        filter landed EVERY autonomous utterance the robot made was, to this
+        reader, a turn that had just ended -- `ended` went false at the robot's
+        own row and true again `ENDED_QUIET_S` later, which is the false-to-true
+        edge `mind_loop/inner_life.arm` fires on. Ryan got three "the
+        conversation ended" reflections in a row on 2026-10-17 with nobody
+        having spoken to the robot.
+
+        `row_keys.HIS_TURN_SOURCES` is the owner this tree already names, and
+        this was the THIRD reader of it never corrected: the inner life's own
+        reading uses it (`inner_life.since_his_turn_s`) and 185 step 2 moved
+        the residents' tail onto it. This one defines what a conversation IS
+        for the whole social layer, which is why it mattered most and was
+        missed longest.
+
+        **AND THE SESSION, NOT ONLY THE SOURCE** (the amendment of 2026-10-17
+        21:10Z, on gx10-1's live read of six passes in four hours). Three of
+        the six were the inner life arming ITSELF: its own wake turn is a
+        `role='user'` row in `reachy-iv` with `source IS NULL`, and NULL is
+        every unlabelled internal path AND a person on a channel we do not
+        recognise, so no source filter can refuse it. The session can: the
+        scene models ONE conversation and it is `rows.SCENE_SESSION`.
+
+        **ONE READ, NOT TWO.** `Store.query`'s `where` takes a list as `IN`
+        (`store.py:361-363`), so the pair reaches SQL as `source IN (?,?)`
+        beside the role and the newest matching row comes back in the same
+        statement. The alternative -- a read per source and a max in Python --
+        would be two statements answering one question, and the `IN` form is
+        what `tools/quiet_gate.py` already uses for the same population.
         """
         try:
-            found = self._store.query("turns", where={"role": "user"},
-                                      order="id desc", limit=1)
+            found = self._store.query(
+                "turns",
+                where={"session_id": self._session_id,
+                       "role": TURN_ROLE_HIS,
+                       "source": list(HIS_TURN_SOURCES)},
+                order="id desc", limit=1)
         except Exception:  # noqa: BLE001
             log.warning("scene: last-turn read failed", exc_info=True)
             return None

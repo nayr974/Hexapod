@@ -2416,17 +2416,35 @@ def _perception_unavailable(what: str, detail: dict[str, Any] | None) -> Console
     )
 
 
-def _runs_in_flight(store: Any, window_s: int) -> list[str]:
+def _runs_in_flight(store: Any, window_s: int,
+                    session_id: str | None = None) -> list[str]:
     """Run ids whose LATEST state in the window is not terminal.
 
     `runs` holds one row per state transition, so a finished run leaves PENDING
     and STREAMING rows behind for ever; only the latest row per run says where
     it is (CLAUDE.md, the quiet gate's first clause, task 71).
+
+    **`session_id` NARROWS IT TO ONE CONVERSATION, and `None` keeps every one**
+    (task 220). The console's own question is "is anything running on this
+    robot", which is every session; the social scene's is "is the conversation
+    I model in flight", which is `reachy` alone. Until this parameter existed
+    the scene counted the inner life's own hidden pass on `reachy-iv` as a run
+    in its conversation, so each pass drove `conversation.ended` false and the
+    pass finishing drove it true again -- a false-to-true edge the faculty arms
+    the NEXT pass on, which is the self-feed gx10-1 measured three deep on
+    2026-10-17, reached through this clause as well as through the quiet one.
+    The inner clause is the subquery's: it is bounded per `run_id`, so the
+    narrowing goes in the OUTER where and a run whose states span the bound
+    still resolves to its true latest state.
     """
     cutoff = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(time.time() - window_s))
-    rows = store._conn.execute(
-        "SELECT run_id, state FROM runs r WHERE ts >= ? AND id = "
-        "(SELECT MAX(id) FROM runs WHERE run_id = r.run_id)", (cutoff,)).fetchall()
+    sql = ("SELECT run_id, state FROM runs r WHERE ts >= ? AND id = "
+           "(SELECT MAX(id) FROM runs WHERE run_id = r.run_id)")
+    params: list[Any] = [cutoff]
+    if session_id is not None:
+        sql += " AND r.session_id = ?"
+        params.append(session_id)
+    rows = store._conn.execute(sql, params).fetchall()
     terminal = {"final", "silent", "aborted", "error"}
     return [str(r[0]) for r in rows if str(r[1]).lower() not in terminal]
 

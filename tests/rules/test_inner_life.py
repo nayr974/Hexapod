@@ -703,7 +703,13 @@ async def test_THE_120_S_DOOR_IS_GONE_AND_THE_DAMPER_HAS_IT(store):
     #: and refuses nothing. There is no `skipped` key to read any more,
     #: because there is nothing left to skip.
     got = await il.InnerLife(loop).run()
-    assert got == {"armed": [il.TRIGGER_ENDED], "changed": True}, got
+    #: `armed_row` is task 220 step 2a: the false-to-true edge now leaves one
+    #: ledger row carrying the four clause values, so "which clause produced
+    #: the FALSE half" is a query and not a reconstruction from stamps.
+    #: Asserted as part of the WHOLE dict rather than with a `.get`, so a key
+    #: that stops being returned goes red here.
+    assert got == {"armed": [il.TRIGGER_ENDED], "changed": True,
+                   "armed_row": True}, got
     #: THE READER STAYS, because the damper in the gate is its one caller now.
     assert il.since_his_turn_s(store, now=at + 1.0) == pytest.approx(1.0)
     #: AND THE FACULTY HAS NO BLOCKING PATH AT ALL -- `_blocked` left with the

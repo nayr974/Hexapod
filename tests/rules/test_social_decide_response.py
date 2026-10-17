@@ -22,6 +22,7 @@ import time
 import pytest
 from brain.decision import client as dc
 from brain.decision import questions as dq
+from brain.row_keys import HIS_TURN_SOURCES
 from brain.social import bid as bid_mod
 from brain.social import decide as decide_mod
 from brain.social import moment as moment_mod
@@ -29,6 +30,7 @@ from brain.social import rows as social_rows
 from brain.store import Store
 from mind.route import TOLD_SILENT_RE
 
+_HIS = HIS_TURN_SOURCES[0]
 SESSION = "reachy"
 BASE_WALL = 1_791_000_000.0
 ENGAGED_WORDS = "yes, the tap has been dripping since Tuesday"
@@ -154,8 +156,18 @@ def _decider(store, *, client, on=True, min_p=""):
     return decide_mod.ResponseDecider(client=client, get=_env(**env), store=store)
 
 
-def _said(store, text, *, role="user", session=SESSION):
+def _said(store, text, *, role="user", session=SESSION, source=_HIS):
     """A turn in the store, written as the turn writer writes one.
+
+    **IT NOW CARRIES `source`, AND IT ALWAYS SHOULD HAVE** (task 220). This
+    helper's own first line claims the row is written as the turn writer
+    writes one, and the writer sets `source` from the TRIGGER
+    (`engine._turn_source`): a person's voice turn is `voice` and the robot's
+    own impulse is `social`, `presence` or one of the proposer's two. Every
+    row this file wrote carried NULL, which is neither -- so when
+    `first_utterance_in_window` learned to read HIS turns only, fourteen arms
+    went red for the fixture's reason and not the code's. `_HIS` is
+    `row_keys.HIS_TURN_SOURCES[0]`, read and not typed.
 
     **`turns.ts` IS WRITTEN BY THE STORE AND THE CALLER MAY NOT PASS ONE**
     (`ColumnError: turns.ts is written by the store, not the caller`), which is
@@ -168,7 +180,10 @@ def _said(store, text, *, role="user", session=SESSION):
     would have read empty, green and meaningless (the two-clock-domain fault).
     """
     store.append("turns", {"session_id": session, "turn_seq": 1, "role": role,
-                           "text": text}, writer="brain.turn.engine")
+                           "text": text,
+                           #: An assistant row carries none in production.
+                           "source": source if role == "user" else None},
+                 writer="brain.turn.engine")
 
 
 def _answerer(store, *, now, offset=0.0):

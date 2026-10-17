@@ -81,6 +81,21 @@ STATE = "mind.inner_life"
 #: and the `writer` column says `mind.inner_life` besides.
 LEDGER_SOURCE = "route"
 LEDGER_EVENT = "mind.inner_life"
+#: **A SECOND EVENT NAME, FOR THE ARMING AND NOT THE PASS** (task 220 step 2a).
+#: Its own name rather than a `kind` key on `LEDGER_EVENT`, for 197's reason:
+#: `_cap_cleared` filed an episode's end under the quiet trigger's name and
+#: every count of that trigger was wrong for 33 rows. An arming is not a pass
+#: and a census of passes must not have to subtract these.
+#:
+#: **ARRIVING, NOT MOVED**: no row before 220's publish carries this name, so a
+#: window spanning that restart branches on key PRESENCE and never on 0 -- the
+#: `tts_trace` rule this file already applies to `TOOL_LOOP_*`.
+ARMED_EVENT = "mind.inner_life.armed"
+#: The reason an ended pass is refused when the conversation it would reflect
+#: on holds none of his turns (task 220 step 2b). A WORD and not a sentence,
+#: so a census groups; `BLOCK_KINDS` went with 202's doors and this is not a
+#: door, it is the trigger's own precondition read at the moment it is spent.
+DECLINE_NO_TURN_OF_HIS = "no_turn_of_his"
 #: What every row, moment and curiosity this faculty writes is tagged with, so
 #: becoming can tell its notes from the lived ground (personality.md 7.3) and
 #: a census can find them.
@@ -328,6 +343,20 @@ class Readings:
     #: never writes is a guard that can never fire, which is the shape of
     #: every blind instrument in this repo's record.
     since_his_turn_s: float | None = None
+    #: **THE FOUR CLAUSES BEHIND `scene_ended`, CARRIED SO THE ARMING ROW CAN
+    #: SAY WHICH ONE MOVED** (task 220, the amendment's step 2a). gx10-1's read
+    #: of the six passes of 2026-10-17 could not say which clause produced the
+    #: FALSE half of each edge, because nothing persisted it and the scene is a
+    #: state row rewritten every tick. These are `scene.conversation_block`'s
+    #: own numbers and booleans, read unchanged off the row; no text, and
+    #: `since_last_turn_end_s` is a duration and not a stamp of his.
+    #:
+    #: `None` on each is "the scene row did not carry it", which is a different
+    #: reading from a zero and is written as such.
+    scene_runs_in_flight: int | None = None
+    scene_speaking: bool | None = None
+    scene_onset_busy: bool | None = None
+    scene_since_turn_s: float | None = None
 
 
 @dataclass(frozen=True)
@@ -476,6 +505,10 @@ def take_readings(store: Any, now: float, *, scene_key: str = "social.scene") ->
     return Readings(
         scene_ended=bool(conversation.get("ended")),
         scene_ts=str(scene.get("ts") or ""),
+        scene_runs_in_flight=_int_or_none(conversation.get("runs_in_flight")),
+        scene_speaking=_bool_or_none(conversation.get("speaking")),
+        scene_onset_busy=_bool_or_none(conversation.get("onset_busy")),
+        scene_since_turn_s=_float_or_none(conversation.get("since_last_turn_end_s")),
         newest_object_id=_newest_object_id(store),
         briefing_at=str(summary.get("fetched_at") or summary.get("at") or ""),
         restless=_float(levels.get("restless")) or 0.0,
@@ -925,23 +958,34 @@ class InnerLife:
         flag goes false again. That is why this still runs every `POLL_S`
         and why it still writes the cursor.
 
-        It makes no model call, writes no ledger row and asks no door. The
-        four doors and the block episode left with it (`_blocked`,
-        `BLOCK_KINDS`, `passes_this_hour`, `ideas_today`, `_cap_cleared`):
-        resting, speaking and a run in flight are the gate's refusals now,
-        and "it was wanted and held, by which term" is read off the
-        `social.initiate` occasion rows, which are bounded by scene changes
-        rather than by a 60 s poll.
+        It makes no model call and asks no door. The four doors and the block
+        episode left with it (`_blocked`, `BLOCK_KINDS`, `passes_this_hour`,
+        `ideas_today`, `_cap_cleared`): resting, speaking and a run in flight
+        are the gate's refusals now, and "it was wanted and held, by which
+        term" is read off the `social.initiate` occasion rows, which are
+        bounded by scene changes rather than by a 60 s poll.
+
+        **IT WRITES ONE ROW NOW, AND ONLY AT THE EDGE** (task 220 step 2a).
+        This docstring said "writes no ledger row" and that was a cost: the
+        six ended passes of 2026-10-17 could be bounded to the second and
+        still nobody could say which clause had produced the FALSE half of
+        each edge. `ended_arming_row` carries the four clause values at the
+        arming instant. A tick that arms nothing still writes nothing, so the
+        1,440-ticks-a-day cost is unchanged.
         """
         now = self.now()
         store = self.store
         readings = take_readings(store, now)
         cursor = read_state(store, STATE) or {}
+        before = cursor
         cursor, changed = arm(readings, cursor, now=now)
         if changed:
             write_state(store, STATE, cursor, writer=WRITER)
+        #: AFTER the cursor is persisted: the row is a record of an arming that
+        #: happened, and an arming that failed to persist did not happen.
+        noted = _note_arming(store, readings, before, cursor, now=now)
         return {"armed": sorted(k for k, v in (cursor.get("armed") or {}).items() if v),
-                "changed": changed}
+                "changed": changed, "armed_row": noted}
 
     async def _pass(self, trigger: Trigger, *, now: float) -> dict[str, Any]:
         import asyncio
@@ -1044,9 +1088,11 @@ class InnerLife:
         #: faculty the events that happened during it.
         readings = take_readings(store, at)
         cursor = read_state(store, STATE) or {}
+        before = cursor
         cursor, changed = arm(readings, cursor, now=at)
         if changed:
             write_state(store, STATE, cursor, writer=WRITER)
+        _note_arming(store, readings, before, cursor, now=at)
         if getattr(self.mind, "engine", None) is None:
             return {"skipped": "no engine", "discharged": False}
         trigger = choose_trigger(readings, cursor, now=at)
@@ -1057,7 +1103,51 @@ class InnerLife:
             #: so `_disarm` on it would write the cursor back unchanged once a
             #: pass -- a state write per pass that says nothing.
             cursor = _disarm(store, cursor, trigger)
+        if trigger.kind == TRIGGER_ENDED and not self._his_turn_in_the_conversation(at):
+            #: **A CONVERSATION WITH NONE OF HIS TURNS IS NOT ONE** (task 220
+            #: step 2b). The arming is SPENT above, deliberately: leaving it
+            #: armed would offer the same empty exchange at every tick for ever,
+            #: and the event it stands for has been looked at and found to be
+            #: nothing. The pass is not taken and the need is not discharged --
+            #: no model call was made, so there is nothing to discharge it with.
+            #:
+            #: This is the last brake and not the first: step 1's two filters
+            #: stop the edge being armed at all. It is here because the block's
+            #: span is the conversation's own shape and can hold the robot's
+            #: rows alone for reasons the scene cannot see.
+            self._row(trigger, now=at, declined=DECLINE_NO_TURN_OF_HIS,
+                      discharged=False)
+            log.info("inner_life: ended pass declined, %s", DECLINE_NO_TURN_OF_HIS)
+            return {"trigger": trigger.kind, "declined": DECLINE_NO_TURN_OF_HIS,
+                    "discharged": False}
         return await self._pass(trigger, now=at)
+
+    def _his_turn_in_the_conversation(self, now: float) -> bool:
+        """Does the exchange a pass would be handed hold a turn OF HIS?
+
+        Over the SAME SPAN the 214 block renders (`deliver.conversation_rows`,
+        the same anchor and the same gap), never a second walk: two readers of
+        one bound is the two-spellings fault on the thing this task is about.
+
+        **TRUE ON AN UNREADABLE STORE**, which is the permissive direction and
+        matches `since_his_turn_s`'s own choice one screen up: a brake that
+        fails SHUT would silence the faculty for ever on a store hiccup, and
+        a pass too many costs one model call. A span with NO rows at all is
+        also not a refusal here -- `conversation_lines` already renders nothing
+        for it, so the pass gets `FRAME` alone and is the quiet pass in all but
+        name; the refusal is for a span that HAS turns and none of them his,
+        which is the case gx10-1 measured (2 turns each, 0 of 12 his).
+        """
+        try:
+            span = deliver.conversation_rows(
+                self.store, now=now, anchor=self._ended_at(now))
+        except Exception:  # noqa: BLE001 - a brake never costs a pass by raising
+            log.warning("inner_life: the conversation span could not be read",
+                        exc_info=True)
+            return True
+        if not span:
+            return True
+        return any(deliver.is_his_turn(row) for _at, row in span)
 
     def turn(self, trigger: Trigger) -> Any:
         """The pass's turn: the robot's own session, the full tool list.
@@ -1155,6 +1245,73 @@ class InnerLife:
             append_ledger(self.store, LEDGER_SOURCE, payload, writer=WRITER)
         except Exception:  # noqa: BLE001 - accounting never costs a pass
             log.warning("inner_life: the pass row was not written", exc_info=True)
+
+
+def _int_or_none(value: Any) -> int | None:
+    return int(value) if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _bool_or_none(value: Any) -> bool | None:
+    return bool(value) if isinstance(value, bool) else None
+
+
+def _float_or_none(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
+
+
+def ended_arming_row(r: Readings, *, now: float) -> dict[str, Any]:
+    """The row written when `ended` goes FALSE TO TRUE. PURE.
+
+    **TASK 220 step 2a, and it exists because the question was asked and could
+    not be answered.** gx10-1's read of the six passes of 2026-10-17 bounded
+    every one of them to the second and still could not say which clause
+    produced the FALSE half of each edge, or how long the arming waited for a
+    pass: `social.scene` is a state row rewritten every tick, so the values the
+    conjunction was built from are gone the moment they change. One row at the
+    EDGE -- not per tick, which would be 1,440 a day saying nothing -- makes the
+    next such question one query.
+
+    KINDS, COUNTS AND BOOLEANS. `since_last_turn_end_s` is a DURATION, not a
+    stamp and not a word of anybody's; `scene_ts` is the scene's own field.
+    Nothing here can carry his text, which is why the clause values and not the
+    turn are on the row.
+    """
+    return {
+        "event": ARMED_EVENT,
+        "at": now,
+        "trigger": TRIGGER_ENDED,
+        "scene_ts": r.scene_ts,
+        #: The four, each present even when the scene row did not carry it, so
+        #: a reader cannot mistake "not published" for a zero -- the
+        #: `gaze_policy.py:307-322` fault, refused here.
+        "runs_in_flight": r.scene_runs_in_flight,
+        "speaking": r.scene_speaking,
+        "onset_busy": r.scene_onset_busy,
+        "since_last_turn_end_s": r.scene_since_turn_s,
+        "since_his_turn_s": r.since_his_turn_s,
+    }
+
+
+def _note_arming(store: Any, r: Readings, before: dict[str, Any],
+                 after: dict[str, Any], *, now: float) -> bool:
+    """Write the arming row when THIS fold armed the ended trigger. Never raises.
+
+    The edge is read from the cursor either side rather than from `changed`,
+    which is true for any change at all; and from the ARMED key rather than
+    from the level, because a level that was already true and is re-read is not
+    an edge and must not write a row.
+    """
+    was = bool((before.get("armed") or {}).get(TRIGGER_ENDED))
+    now_armed = bool((after.get("armed") or {}).get(TRIGGER_ENDED))
+    if was or not now_armed:
+        return False
+    try:
+        append_ledger(store, LEDGER_SOURCE, ended_arming_row(r, now=now), writer=WRITER)
+    except Exception:  # noqa: BLE001 - accounting never costs the arming
+        log.warning("inner_life: the arming row was not written", exc_info=True)
+    return True
 
 
 def _disarm(store: Any, cursor: dict[str, Any], trigger: Trigger) -> dict[str, Any]:

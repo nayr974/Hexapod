@@ -695,6 +695,28 @@ def attribute_turn(row: Mapping[str, Any], text: str) -> tuple[str, str]:
     return ("Ryan" if role == "user" else "you (out loud)"), text
 
 
+def is_his_turn(row: Mapping[str, Any]) -> bool:
+    """Is this `turns` row a turn OF HIS -- a person, on a channel we know?
+
+    **NOT `attribute_turn`'s "Ryan", and the difference is the point** (task
+    220). That function answers "whose words are these, for a model reading
+    them", and its `else` branch labels every `role='user'` row we do not
+    recognise as his, deliberately: the 442 historical internal rows and a
+    person on an unrecognised channel both render under his name and 163 did
+    not relabel them. This answers a narrower question -- may this row begin
+    or end a conversation, and may it make a reflection worth taking -- and
+    there NULL is not his, because NULL is also the inner life's own wake
+    turn, which armed the faculty three times on the evening of 2026-10-17.
+
+    `row_keys.HIS_TURN_SOURCES` is the one owner of the pair; this adds no
+    second spelling, only the predicate.
+    """
+    from ..row_keys import HIS_TURN_SOURCES, TURN_ROLE_HIS
+
+    return (row.get("role") == TURN_ROLE_HIS
+            and str(row.get("source") or "") in HIS_TURN_SOURCES)
+
+
 def grounding_block(store: Any, now: float, session_id: str = "reachy") -> str:
     """`ivp:513-538`: what the actuator just said, and the actions it took."""
     lines: list[str] = []
@@ -790,6 +812,40 @@ def conversation_lines(
     """
     from ..context.stamps import render_stamp
 
+    span = conversation_rows(store, now=now, anchor=anchor, session_id=session_id,
+                             gap_s=gap_s, ceiling=ceiling)
+    out: list[tuple[str, str, str]] = []
+    for at, row in span:
+        text = str(row.get("text") or "").strip().replace("\n", " ")
+        if row.get("role") not in ("user", "assistant") or not text:
+            continue
+        who, text = attribute_turn(row, text)
+        out.append((render_stamp(at, tz), who, text[:GROUNDING_CHARS]))
+    out.reverse()
+    return out
+
+
+def conversation_rows(
+    store: Any, *, now: float, anchor: float | None = None,
+    session_id: str = "reachy",
+    gap_s: float = CONVERSATION_GAP_S, ceiling: int = GROUNDING_TURNS,
+) -> list[tuple[float, Mapping[str, Any]]]:
+    """`(epoch, row)` for the turns of the exchange that just ended, NEWEST FIRST.
+
+    **THE SPAN WALK, EXTRACTED BY TASK 220** so a second reader can ask a
+    question about the same rows without a second walk. `conversation_lines`
+    renders them; `InnerLife._his_turn_in_the_conversation` asks whether any of
+    them is his, which is the brake gx10-1's reading asked for after a pass was
+    handed a two-turn "conversation" that was the robot talking to itself.
+    Extracted rather than re-derived: two walks over one span is the
+    two-spellings fault on the bound this whole task is about.
+
+    THE ROLE AND TEXT FILTERS STAY IN THE RENDERER, deliberately. The gap is
+    measured between CONSECUTIVE rows of any shape, so a row this block does
+    not render still bounds the span -- which is the behaviour before the
+    extraction and is what makes the span the conversation's and not the
+    renderable lines'.
+    """
     try:
         rows = store.query("turns", where={"session_id": session_id},
                            order="id desc", limit=max(1, int(ceiling)))
@@ -797,7 +853,7 @@ def conversation_lines(
         log.warning("deliver: the conversation could not be read", exc_info=True)
         return []
 
-    out: list[tuple[str, str, str]] = []
+    out: list[tuple[float, Mapping[str, Any]]] = []
     previous: float | None = None
     at_anchor = float(now if anchor is None else anchor)
     for row in rows:
@@ -817,12 +873,7 @@ def conversation_lines(
         if previous is not None and (previous - at) > float(gap_s):
             break
         previous = at
-        text = str(row.get("text") or "").strip().replace("\n", " ")
-        if row.get("role") not in ("user", "assistant") or not text:
-            continue
-        who, text = attribute_turn(row, text)
-        out.append((render_stamp(at, tz), who, text[:GROUNDING_CHARS]))
-    out.reverse()
+        out.append((at, row))
     return out
 
 

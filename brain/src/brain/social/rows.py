@@ -45,6 +45,22 @@ GAZE_POLICY_KEYS = frozenset({"event", "policy", "from", "who", "dwell_s", "ttl_
 #: and not when perception last wrote.
 SCENE_STATE = "social.scene"
 
+#: **THE SESSION THE SCENE IS ABOUT** (task 220, on gx10-1's live reading of
+#: 2026-10-17 21:10Z). The scene models ONE conversation -- the robot's with the
+#: room -- and that conversation is session `reachy`. Both of the clauses that
+#: read a per-session quantity take this: the quiet window
+#: (`SceneTask._since_last_turn_end`) and the run count
+#: (`SceneTask._runs_in_flight`).
+#:
+#: It is named here rather than defaulted per reader because the SELF-FEED it
+#: stops needed both: the inner life's own pass runs in `reachy-iv`, and its
+#: wake turn is a `role='user'` row (`source IS NULL`, the unlabelled internal
+#: path) that fed the faculty its own false-to-true edge three times in 8 min
+#: 29 s. A source filter alone leaves it, because that row's source is NULL and
+#: NULL is also a person on an unrecognised channel; the session is what says
+#: the row belongs to a conversation the scene is not about.
+SCENE_SESSION = "reachy"
+
 #: The two fields task 132's gist fold fills (B1.1). Named constants and not
 #: literals because three places key on them now -- this set, the row builder,
 #: and the reader that takes the previous scene's activity up at a restart -- and
@@ -156,6 +172,14 @@ ATTENTIVE_HELD_S = 5.0
 
 #: `ended`: how long after the last turn's end the conversation is over. The
 #: other three clauses are instantaneous readings; this is the only window.
+#:
+#: **AND THE TURN IS HIS** (task 220). A conversation is an exchange with a
+#: PERSON: the robot's own greetings and remarks are `role='user'` rows too
+#: (migration 0020, task 163) and they neither begin a conversation nor end
+#: one, so the window is measured from the newest turn carrying
+#: `row_keys.HIS_TURN_SOURCES` and never from the newest `role='user'` row.
+#: Measured from any row, every autonomous utterance opened a conversation of
+#: nobody's and closed it this many seconds later.
 ENDED_QUIET_S = 25.0
 
 #: An ambient gate row is an opening only if the room has been quiet this long,
@@ -866,6 +890,7 @@ __all__ = [
     "SCENE_KEYS",
     "SCENE_PERSON_KEYS",
     "PERCEPTION_SOURCE",
+    "SCENE_SESSION",
     "SCENE_STATE",
     "SOURCE",
     "UNKNOWN",

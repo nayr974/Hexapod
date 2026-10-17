@@ -172,6 +172,16 @@ def mine_utterances(store: Any, now: float, *, limit: int = MINE_LIMIT) -> dict[
     fresh_cursor = cursor
     try:
         if cursor < 0:
+            #: **THE SEED IS A WATERMARK, NOT A CLAIM ABOUT WHOSE TURN IT IS**,
+            #: so it is deliberately left unfiltered where task 220 filtered
+            #: the scene's and the response window's reads. First sight starts
+            #: at the newest `role='user'` row of ANY source and mines nothing;
+            #: the loop below is the reader that means HIS turn and it applies
+            #: `HIS_TURN_SOURCES` per row. Filtering here would move the seed
+            #: back to his newest row, and the rows in between would then be
+            #: read once and dropped by that same filter -- identical output,
+            #: one more read. Checked rather than assumed, because the two
+            #: readers beside it had the fault.
             rows = store.query("turns", where={"role": "user"}, order="id desc", limit=1)
             fresh_cursor = as_int(rows[0]["id"]) if rows else 0
             new: list[dict[str, Any]] = []

@@ -41,6 +41,7 @@ from brain.decision.client import (
     DecisionClient,
 )
 from brain.decision.questions import RESPONSE, WORTH
+from brain.row_keys import HIS_TURN_SOURCES, TURN_ROLE_HIS
 from brain.store import Store
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
@@ -508,8 +509,12 @@ def _one_pending_act(rig):
     how the first version of this test "passed" tick one by writing a row for a
     reason that had nothing to do with deferral. The turn is written the way the
     turn writer writes one (no caller-supplied `ts`: the store owns that
-    column), and the answerer's `wall` is real time, which is what puts the
-    act's stamp and the turn's in the SAME clock domain —
+    column, and `source` from the TRIGGER, which task 220 made load-bearing:
+    `first_utterance_in_window` now reads HIS turns only, so a row with no
+    `source` is nobody's and this helper would take the very `no_utterance`
+    path the paragraph above exists to avoid), and the answerer's `wall` is
+    real time, which is what puts the act's stamp and the turn's in the SAME
+    clock domain —
     `first_utterance_in_window` ages one against the other, and a fixture clock
     here would have put them decades apart and read every window empty
     (`test_social_decide_response._said`'s own warning).
@@ -520,7 +525,9 @@ def _one_pending_act(rig):
                                 why="gate")
     assert row is not None and rig.answerer._pending, "no act went pending"
     rig.store.append("turns", {"session_id": "reachy", "turn_seq": 1,
-                               "role": "user", "text": "that is interesting"},
+                               "role": TURN_ROLE_HIS,
+                               "text": "that is interesting",
+                               "source": HIS_TURN_SOURCES[0]},
                      writer="brain.turn.engine")
     return row
 

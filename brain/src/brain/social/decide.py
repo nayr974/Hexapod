@@ -567,11 +567,24 @@ def first_utterance_in_window(store: Any, *, session_id: str, after_ts: str,
     nothing in the window" and `""` from "this read is blind" are the same value
     and mean opposite things -- the convincing-zero rule. A caller with a zero
     denominator does not ask the engine.
+
+    **AND THE PERSON'S WORDS ARE THE PERSON'S** (task 220). This read is the one
+    place in the tree where a `role='user'` row becomes the sentence "What the
+    person then said: ..." in front of the engine, and `role='user'` is NOT his:
+    the social layer's own remark is such a row (migration 0020) and so are the
+    presence greeting and the two proposer turns (task 163). An autonomous
+    utterance inside the act's response window would have been read back as the
+    person engaging with what the robot said -- the robot's own words quoted to
+    it as somebody's answer, which is `attribute_turn`'s fault one module over.
+    `row_keys.HIS_TURN_SOURCES` is the one spelling; the list reaches SQL as
+    `source IN (?,?)` through `Store.query`'s own `IN` shape.
     """
     try:
-        rows_found = store.query("turns",
-                                 where={"session_id": session_id, "role": "user"},
-                                 order="id desc", limit=int(lookback))
+        rows_found = store.query(
+            "turns",
+            where={"session_id": session_id, "role": rk.TURN_ROLE_HIS,
+                   "source": list(rk.HIS_TURN_SOURCES)},
+            order="id desc", limit=int(lookback))
     except Exception:  # noqa: BLE001 - an unreadable store is a fallback
         log.warning("decide: the response window's turns could not be read",
                     exc_info=True)
