@@ -85,7 +85,17 @@ def save_token(path: pathlib.Path, token: str) -> None:
     the mode is asserted afterwards because a post-condition that checks the
     attempt rather than the result is the fault this repo keeps paying for.
     """
-    path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.parent.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        os.chmod(path.parent, 0o700)
+    #: BEFORE THE WRITE. Checking after raised the right refusal with the
+    #: token already written into the directory the refusal was about.
+    parent_mode = stat.S_IMODE(path.parent.stat().st_mode)
+    if parent_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        raise OSError(
+            f"{path.parent} is mode {parent_mode:o}: a token there could be "
+            "unlinked and replaced by someone who cannot read it. Use a "
+            "directory only the owner can write (700).")
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     try:
         os.write(fd, token.encode("utf-8"))
@@ -95,6 +105,18 @@ def save_token(path: pathlib.Path, token: str) -> None:
     mode = stat.S_IMODE(path.stat().st_mode)
     if mode != 0o600:
         raise OSError(f"{path} is mode {mode:o} after the write, wanted 600")
+    #: AND AGAIN AFTER, which notices a parent loosened between the check
+    #: and the write. `unlink` needs write on the DIRECTORY and not on the
+    #: file, so a 600 token in a group-writable directory can be removed and
+    #: replaced by someone who cannot read it, and the brain would then load
+    #: an attacker's token from a file whose own mode looks perfect. The same
+    #: check as `roon.write_token`, deliberately the same shape.
+    parent_mode = stat.S_IMODE(path.parent.stat().st_mode)
+    if parent_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        raise OSError(
+            f"{path.parent} is mode {parent_mode:o}: a token there could be "
+            "unlinked and replaced by someone who cannot read it. Use a "
+            "directory only the owner can write (700).")
 
 
 def main(argv: list[str] | None = None) -> int:

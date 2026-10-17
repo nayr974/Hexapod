@@ -288,6 +288,38 @@ def read_token(path: pathlib.Path | None) -> str | None:
     return text or None
 
 
+def _assert_parent_tight(path: pathlib.Path) -> None:
+    """Refuse a parent directory anyone but the owner can write.
+
+    **A 600 FILE PROTECTS ITS CONTENTS AND NOT ITS IDENTITY.** `unlink` needs
+    write on the DIRECTORY, not on the file, so a mode-600 token in a
+    group-writable directory can be removed and replaced by anyone who can
+    write that directory -- and the brain would then read an attacker's token
+    from a file whose own mode looks perfect. Asserting the file's mode alone
+    is an assertion about the weaker half (gx10-1's wording, 2026-10-17).
+
+    **MEASURED EXPOSURE, STATED HONESTLY: there is none on either box today.**
+    `~/.local/state/hexapod` is mode 775 on both, and it is enclosed by a
+    `~/.local/state` at 700, so nothing but the owner can traverse to it
+    whatever the inner mode says; and the owning group has exactly one
+    member, the owner. So this closes a hazard the enclosing permissions
+    currently MASK rather than one that is live.
+
+    It is kept for the reason that survives that, and is strengthened by it:
+    the masking is a property of these two boxes today that neither this
+    function nor its test can see, and it changes without anyone noticing --
+    a `.local/state` that became 755, a second member in the group, or this
+    code running anywhere else. A writer that asserts its parent is the only
+    thing that would notice.
+    """
+    mode = stat.S_IMODE(path.parent.stat().st_mode)
+    if mode & (stat.S_IWGRP | stat.S_IWOTH):
+        raise OSError(
+            f"{path.parent} is mode {mode:o}: a token there could be unlinked "
+            "and replaced by someone who cannot read it. Use a directory only "
+            "the owner can write (700).")
+
+
 def write_token(path: pathlib.Path, token: str) -> None:
     """Write the token 0600, asserting the mode AFTER the write.
 
@@ -296,7 +328,20 @@ def write_token(path: pathlib.Path, token: str) -> None:
     file exists at the umask's mode, and because a post-condition that names
     the state it compares to is the only kind this repo trusts.
     """
-    path.parent.mkdir(parents=True, exist_ok=True)
+    #: 0700 WHEN WE CREATE IT, so the parent is tight by construction rather
+    #: than by the operator having read this file. `mkdir` applies the umask,
+    #: which is 0002 on these boxes, so the mode is set explicitly after.
+    if not path.parent.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        os.chmod(path.parent, 0o700)
+    #: **BEFORE THE WRITE, AND THAT ORDER IS THE WHOLE GUARD.** The first
+    #: version of this checked the parent AFTER writing, so driving it
+    #: against a 775 directory raised the right refusal with the token
+    #: already on disk in the directory the refusal was about -- a
+    #: post-condition that detects the hazard by creating it. Found by
+    #: running it rather than by the unit arm, which asserted the raise and
+    #: not the absence of the file.
+    _assert_parent_tight(path)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     try:
         os.write(fd, token.encode("utf-8"))
@@ -306,6 +351,10 @@ def write_token(path: pathlib.Path, token: str) -> None:
     mode = stat.S_IMODE(path.stat().st_mode)
     if mode != 0o600:
         raise OSError(f"{path} is mode {mode:o} after the write, wanted 600")
+    #: AND AGAIN AFTER, cheap, because the parent could have been loosened
+    #: between the two; the one above is what prevents the write, this one
+    #: is what notices a race.
+    _assert_parent_tight(path)
 
 
 def resolve_zone(name: str, zones: Sequence[str]) -> tuple[str | None, str]:

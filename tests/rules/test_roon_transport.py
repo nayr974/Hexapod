@@ -15,6 +15,7 @@ class and everything above it is driven for real here.
 from __future__ import annotations
 
 import asyncio
+import os
 import pathlib
 import stat
 
@@ -230,6 +231,74 @@ def test_THE_TOKEN_FILE_IS_WRITTEN_0600_AND_THE_MODE_IS_READ_BACK(tmp_path):
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert roon.read_token(path) == FIXTURE_TOKEN
     assert roon.read_token(tmp_path / "nope") is None
+
+
+def test_A_LOOSE_PARENT_IS_REFUSED_EVEN_THOUGH_THE_FILE_IS_600(tmp_path):
+    """**A 600 FILE PROTECTS ITS CONTENTS AND NOT ITS IDENTITY.**
+
+    `unlink` needs write on the DIRECTORY, not on the file, so a mode-600
+    token in a group-writable directory can be removed and replaced by
+    someone who cannot read it -- and the brain would load an attacker's
+    token from a file whose own mode looks perfect. Asserting the file alone
+    is an assertion about the weaker half (gx10-1, 2026-10-17).
+
+    **THE EXPOSURE IS MASKED ON BOTH BOXES TODAY AND THIS ARM SAYS SO.**
+    `~/.local/state/hexapod` is 775 on each, enclosed by a `~/.local/state`
+    at 700, and the owning group has one member; so nothing can traverse to
+    it but the owner. A risk claim carries its denominator the way a count
+    does, and the honest statement is that this closes a hazard the
+    enclosing permissions currently mask. It is kept because that masking is
+    invisible to this code and changes without anyone noticing.
+    """
+    loose = tmp_path / "loose"
+    loose.mkdir(mode=0o775)
+    os.chmod(loose, 0o775)
+    with pytest.raises(OSError) as e:
+        roon.write_token(loose / "token", FIXTURE_TOKEN)
+    assert "unlinked and replaced" in str(e.value)
+    #: **AND NOTHING WAS WRITTEN, WHICH IS THE HALF THE FIRST VERSION OF THIS
+    #: ARM MISSED.** It asserted the raise and stopped there, and the guard
+    #: ran AFTER the write -- so driving the script by hand produced the
+    #: right refusal with the token sitting in the directory the refusal was
+    #: about. A post-condition that detects the hazard by creating it. The
+    #: check moved before the open; this line is what would have caught it.
+    assert list(loose.iterdir()) == [], (
+        "the token was written and then refused: the guard is after the write")
+
+    #: AND THE DIRECTORY THIS WRITER CREATES IS TIGHT BY CONSTRUCTION, so the
+    #: script is correct run by somebody who never read any of this. `mkdir`
+    #: applies the umask (0002 on these boxes), hence the explicit chmod.
+    made = tmp_path / "fresh" / "roon"
+    roon.write_token(made / "token", FIXTURE_TOKEN)
+    assert stat.S_IMODE(made.stat().st_mode) == 0o700
+    assert stat.S_IMODE((made / "token").stat().st_mode) == 0o600
+
+
+def test_THE_PAIRING_SCRIPT_CHECKS_THE_PARENT_THE_SAME_WAY():
+    """The two writers are deliberately the same shape, asserted by AST.
+
+    A second spelling of this check is the two-spellings fault on the one
+    piece of logic whose failure mode is loading somebody else's credential.
+    """
+    import ast
+
+    src = pathlib.Path(__file__).resolve().parents[2] / "tools" / "roon_pair.py"
+    tree = ast.parse(src.read_text(encoding="utf-8"))
+    body = [n for n in tree.body
+            if isinstance(n, ast.FunctionDef) and n.name == "save_token"]
+    assert body, "save_token is gone from the pairing script"
+    text = ast.unparse(body[0])
+    assert "S_IWGRP" in text and "S_IWOTH" in text, (
+        "the script writes a token without checking its parent directory")
+    #: THE MODE IS ASSERTED AS A VALUE AND NOT AS A SPELLING. The first
+    #: version of this line looked for the string "0o700" in `ast.unparse`'s
+    #: output, and unparse renders an octal literal in DECIMAL (448), so the
+    #: arm went red on a script that was correct. A text check over
+    #: normalised source is a check on the normaliser.
+    modes = {n.value for n in ast.walk(body[0])
+             if isinstance(n, ast.Constant) and isinstance(n.value, int)}
+    assert 0o700 in modes, "the script does not create its parent tight"
+    assert 0o600 in modes, "the script does not write the token 600"
 
 
 def test_A_BAD_VOLUME_CAP_FAILS_SHUT_TO_THE_DEFAULT():

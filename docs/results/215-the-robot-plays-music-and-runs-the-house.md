@@ -229,6 +229,66 @@ docstring never equalled itself. It identifies the docstring by POSITION now.
 
 ---
 
+## 5b. The token's parent, and a guard that created what it refused
+
+gx10-1 chose the token's path and caught the weakness in the writer in the
+same message: `write_token` asserted the FILE's mode and not its PARENT's,
+which is "an assertion about the weaker half". The path, theirs:
+
+    ROON_TOKEN_FILE=/home/ryan/.local/state/hexapod/roon/token
+
+**The mechanism is real**: `unlink` needs write on the DIRECTORY, not on the
+file, so a mode-600 token in a group-writable directory can be removed and
+replaced by someone who cannot read it, and the brain would then load an
+attacker's token from a file whose own mode looks perfect.
+
+**AND THE EXPOSURE IS MASKED ON BOTH BOXES TODAY, which the first version of
+this finding overstated.** I measured `~/.local/state/hexapod` at 775 and
+never looked at what encloses it; gx10-1 did. On each box:
+
+```
+700 ryan:ryan  ~/.local/state          <- the traversal gate
+775 ryan:ryan  ~/.local/state/hexapod
+getent group ryan -> ryan:x:1000:      (no members but the owner)
+```
+
+Nothing but the owner can traverse to that directory whatever its own mode
+says, and the owning group has one member. So the mechanism has no actor
+here. A risk claim carries its denominator the way a count does, and the
+honest statement is that this closes a hazard the enclosing permissions
+currently **mask**.
+
+**It is kept for the reason that survives that and is strengthened by it**:
+the masking is a property of these two boxes today that neither the writer
+nor its test can see, and it changes without anyone noticing — a
+`~/.local/state` that became 755, a second member in the group, or this code
+running anywhere else. A writer that asserts its parent is the only thing
+that would notice. The writer now creates its parent 0700 and refuses a
+group- or world-writable one, in both `roon.write_token` and the script's
+`save_token`, held to the same shape by an arm.
+
+### The guard's first version created the hazard it refused
+
+Driving the script by hand — not the unit arm — found that the parent check
+ran **after** the write:
+
+```
+refused: <dir> is mode 775: a token there could be unlinked and replaced ...
+files in the loose dir: ['token']
+```
+
+The refusal was honest and the credential was already on disk in the
+directory the refusal was about: a post-condition that detects the hazard by
+creating it. **The unit arm could not see it because it asserted the raise
+and stopped there.** The check moved before the open (a second copy stays
+after, which notices a parent loosened between the check and the write), and
+the arm now asserts the directory is EMPTY after the refusal — the half that
+would have caught it.
+
+Re-driven: refused, and `files in the loose dir: []`.
+
+---
+
 ## 6. The audit row
 
 **The section 9 Roon row moved** (NOT BUILT → BUILT-OFF, the transport in the
@@ -241,6 +301,13 @@ line was re-dated in the same push.
 
 Brain code and one new dependency, no `perception/` path, so **LIGHT**;
 announced per run to gx10-1 with its tree and due time.
+
+**gates215 was GREEN on the pre-change tree** (LIGHT, 9,165 passed,
+`sum-of-exits 0`, reconciling as 9,145 + 20 new arms) and is SUPERSEDED by
+section 5b's change; `gates215b` certifies what landed. The green is kept as
+a real reading of the other ten paths in the span, and the receipt was let
+close rather than killed three-quarters through, which is how a void gets
+manufactured.
 
 **This is the one pull where the four `.pth` sha256s may legitimately move**,
 because the span adds a dependency. gx10-1's control reading, taken across
