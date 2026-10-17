@@ -29,6 +29,13 @@ at 14:2xZ, on gx10-1's live read.
   keys (`test_row_keys.py:376`); a key nested under `mind` needs no declaration
   there, which is how this one stayed.
 
+LANDED 1f3d56a9 (code, test, the 4.1 note in personality.md) and 789bcf23
+(results 217, census script, receipt) at 2026-10-17T16:20:56Z and 16:32:47Z
+(gx10-2; gates217 LIGHT green 16:21:54Z to 16:31:09Z, 9,180 passed). The census
+found THREE fossil fields, not one: `last_tick`, `last_appraisal` (the brief's
+contrast case, itself a fossil) and `proposals.pending`. The after read waits on
+gx10-1's publish (RYAN-DECISIONS 92).
+
 ## Steps
 
 1. **Census.** Every key `/health` publishes, and every `state` row a `/health`
@@ -55,6 +62,8 @@ at 14:2xZ, on gx10-1's live read.
    what it shows now.
 5. **The architecture of record.** The worker notes the removed key beside the
    4.2 row's superseded entry and says so; the planning session owns the prose.
+   [CORRECTED 2026-10-17 16:36Z on gx10-2's read: 4.2 is research on its own; the
+   superseded appraise/propose chain lives in the 4.1 row, where the note went.]
 
 ## Done means
 

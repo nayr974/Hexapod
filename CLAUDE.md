@@ -3210,6 +3210,22 @@ other worker's box; a brief names the box it is for.
   (`appraise.py:217-219`'s own docstring: the heartbeat masks a frozen status);
   a published status carries its stamp or its age beside it, and a reader of a
   status row asks when it was last WRITTEN before it names the status as live.
+  AMENDED 2026-10-17 (217, gx10-2's census of the writers): the empty-house mechanism is
+  real AND there is a second one that cannot be waited out: `state.mind.appraisal`'s
+  one writer (`route_effects.record_appraisal`) has both call sites inside
+  `tick_appraise`, the job `superseded_jobs()` removes under `BRAIN_SOCIAL_MOMENT=1`,
+  so after 2026-10-12 the appraiser could not run at all and the status could
+  never heal; at 16:30:34Z on 2026-10-17 its `age_s` read 7.40 days, the 4.42
+  having ACCRUED, which is the fossil's signature: the one live-looking number on
+  a row nothing can write measures how long it has been dead. Three such fields
+  on `/health.mind` (`last_tick`, `last_appraisal`, `proposals.pending`, the last
+  a permanently empty dict reading as 'nothing pending' where there is no
+  proposer) are published only while their job is (`loop.FIELD_JOB`), with
+  `jobs.superseded` carrying the reason on the same surface (1f3d56a9). And a
+  writer census by CALL GRAPH misses a NAME LOAD: `tick_appraise` reaches
+  `_write_loop_state` through `asyncio.to_thread(...)`, so a call-only search
+  says `mind.loop` has no writer, the confident opposite; sites are enumerated
+  and their enclosing functions read (results 217 section 7).
 - `docs/architecture/personality.md` IS THE ARCHITECTURE OF RECORD FOR THE ROBOT'S
   BEHAVIOUR (Ryan, 2026-10-14: "a coherent and maintained architecture VISION for
   the robot's behavior ... not just document what's built, but the overall
