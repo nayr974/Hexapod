@@ -80,6 +80,39 @@ robot's words are not quoted here; that is their kind and length.)
    3.6; the worker moves the 3.6 row's note if the words job's description
    changes, and says so either way.
 
+## Before-census findings and two more steps (2026-10-17 01:37Z, gx10-1's census)
+
+- The acceptance instrument: 143 social remark runs since 2026-10-12, every
+  user turn the fixed DIRECTIVE, `COUNT(DISTINCT text) = 1` against 4 distinct
+  agenda subjects. Still 1 after the landing means the subject did not reach
+  the model. And the subject is NEVER FORWARDED, not dropped: `perform.py:223-229`
+  passes `agenda_id` and `why` only.
+- 'Every' is not what the rows show: of 87 SPOKEN remarks, 23 (26.4 percent)
+  match the calibrated time-on-task regex against 6.0 percent of 201 voice
+  replies, a 4.4x enrichment; the enrichment is vocabulary, not sentence shape.
+  Only FOUR agenda ids were submitted in five days, all origin `loom`, 143 of
+  144 from two of them, which is the other half of 'always the same thing'.
+- Step 1(b) as written is NOT MEASURABLE: `social.decision` rows carry none of
+  source, why, origin, subject or agenda_id (the writer selects keys by name),
+  and the subject is persisted nowhere as a value. The after-read's instruments
+  are the distinct-prompt-text count, the CENTRAL regex share over spoken
+  remarks against its voice control, and the new `subject_chars`.
+- 2b. **The inner life's origin is declared.** `inner_life.py:820` writes items
+  with origin `inner_life` (the largest live bucket, 6 of 15) and that string is
+  in no declared set, so its items take the default shelf (86400 s) and the
+  floor value (4.0) by fallback. Declare it in every origin set with its own
+  shelf and value, EQUAL TO `reverie`'s (both are the robot's own reflection
+  reaching the agenda; the planning session's judgement, recorded), with a test
+  asserting every origin a writer uses is declared (the set found by AST over
+  the writers, the values by import). `spool` is added to 3.4's writer list.
+- 2c. **Two lifecycle rows never write.** `agenda.created` and `agenda.raised`
+  are 0 all-time (only `agenda.expired` 10 exists) with the events declared at
+  `agenda.py:547-548` and called at `:633` and `decide.py:377`; find why at the
+  call sites, fix it or re-word the 3.4 row, with a test that drives a create
+  and a raise to a row. And `decide.py:36`'s docstring claims a store write of
+  the subject into `state.social.moment` that the row does not carry: the
+  docstring says what the code does.
+
 ## Done means
 
 The before census; the want in the frame; the lengths on the rows; five arms
