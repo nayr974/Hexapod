@@ -583,6 +583,18 @@ L4_ROW_KEYS = frozenset({
     #: that has no want (`interpret`, `thought`); `0` on a words row whose
     #: decision carried no subject, which is a reading and not an absence.
     "subject_chars", "origin",
+    #: TASK 219 step 1: the FRAME's own verdict on the want, as a count. "" when
+    #: the frame carried a want it could speak, `want_unresolved` when the item
+    #: carried its producing faculty's exact store key and the note resolved to
+    #: nothing (the structural refusal), `None` on a job with no want at all and
+    #: on a words row refused at the gate, before any frame existed.
+    #:
+    #: It is a SECOND COLUMN and not a value of `reason` on purpose: `perform`
+    #: reads `reason == ""` as `spoke` and marks the agenda item raised on it, so
+    #: a refusal spelled there would stop the once-a-day mark. The two answer
+    #: different questions -- this one is about the frame the call was given,
+    #: `reason` is about what the reply was.
+    "want",
 })
 
 # ---- C2: the acts and their outcomes --------------------------------------

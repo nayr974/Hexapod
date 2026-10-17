@@ -2256,6 +2256,19 @@ class MomentTask:
                 #: `unknown` rather than inventing one.
                 "subject": (getattr(candidate, "meta", None) or {}).get("subject", ""),
                 "origin": (getattr(candidate, "meta", None) or {}).get("origin", ""),
+                #: TASK 219 step 1: THE PRODUCING FACULTY'S EXACT STORE KEY, and
+                #: it travels for one reason: `subject` above is the SLUGGED
+                #: subject (`agenda.Item.as_row` stores `slug(subject)`), so for
+                #: a loom or reverie item it is `curiosity loom <hex>` and
+                #: resolves to nothing. This is the key verbatim, and
+                #: `perform._words` resolves the note from it.
+                #:
+                #: "" for every candidate whose producer has no row to point at,
+                #: which is most of them (curiosity and rhythm candidates have no
+                #: meta at all; becoming, intentions, rituals and the spool carry
+                #: no key), and `words_frame` reads that as "quote the subject,
+                #: as before". It is a JOIN KEY and is never spoken.
+                "store_key": (getattr(candidate, "meta", None) or {}).get("store_key", ""),
                 #: **THE CANDIDATE OBJECT ITSELF TRAVELS, and this is the one key on
                 #: a decision that is not data.** TASK 158 D3 needs it: a consumed
                 #: `hold` "returns the candidate to the held queue with its reason"

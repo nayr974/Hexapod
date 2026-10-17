@@ -179,6 +179,12 @@ CAP = 24
 #: A slug's bound, the same 48 `intentions.ID_CHARS` uses, so an id built from one
 #: faculty's id survives the trip without being re-truncated differently here.
 SUBJECT_CHARS = 48
+#: TASK 219 step 1: `store_key`'s bound. The one live producer's keys are
+#: `curiosity.<prefix><body>`, whose body `residents.curiosity_key` already caps
+#: at 48, so 128 is headroom and cuts nothing today -- it is here so that an
+#: unbounded key from some later faculty cannot grow this state row without
+#: anybody noticing, which is 190's unseen-bound fault in a new place.
+STORE_KEY_CHARS = 128
 
 
 @dataclass(frozen=True)
@@ -204,6 +210,25 @@ class Item:
     #: availability short of a hard gate".
     must_by: float | None = None
     why: str = ""
+    #: TASK 219 step 1: **THE PRODUCING FACULTY'S EXACT STORE KEY**, or "" when
+    #: the faculty has no row to point at (becoming, intentions, rituals, the
+    #: spool -- their subjects are already the words).
+    #:
+    #: WHY A FIELD AND NOT `meta`, AND WHY NOT `subject`. `meta` is NOT
+    #: PERSISTED: `as_row` below writes ten keys and `meta` is not one of them,
+    #: so loom's `meta={"curiosity_key": key}` (`loom.py:310`) died at the first
+    #: `collect` and had no reader anywhere in the tree -- measured on the live
+    #: store 2026-10-17, 10 key names across all 9 items, `meta` absent. And
+    #: `subject` CANNOT serve: `as_row` stores `slug(subject)`, and `slug`
+    #: (`common.py:156-161`) maps every non-alphanumeric run to one space, so
+    #: `curiosity.loom-<hex>` is persisted as `curiosity loom <hex>` -- which
+    #: space was a dot is unrecoverable, so no `state` lookup can resolve it.
+    #: This field is the key VERBATIM, and it is the only thing that can be.
+    #:
+    #: IT IS NOT IN `ident()`. The id stays `origin:target:slug(subject)`, so
+    #: adding this field renames no item, orphans no entry in the `raised` map
+    #: and re-keys no upsert.
+    store_key: str = ""
     meta: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -296,6 +321,14 @@ class Item:
             "shelf_life_s": round(self.shelf, 1),
             "must_by": None if self.must_by is None else round(float(self.must_by), 3),
             "why": self.why,
+            #: TASK 219 step 1: the producing faculty's exact store key, VERBATIM
+            #: and never slugged -- the whole point of it is that `subject` above
+            #: is slugged and therefore unresolvable. "" for every faculty that
+            #: has no row to point at, and ABSENT on every row written before
+            #: this field existed; `from_row` reads both as "no key" because
+            #: both mean the same thing (there is nothing to resolve), and
+            #: neither may read as "a key that would not resolve".
+            "store_key": str(self.store_key or "")[:STORE_KEY_CHARS],
             #: THE ROW'S OWN STAMP, which every age in this module is measured
             #: from. 135's three restart faults were all a level aged against
             #: something other than the row that carried it.
@@ -319,6 +352,15 @@ def from_row(row: Mapping[str, Any]) -> Item | None:
             shelf_life_s=as_float(row.get("shelf_life_s")) or None,
             must_by=None if row.get("must_by") is None else as_float(row.get("must_by")),
             why=str(row.get("why") or ""),
+            #: TASK 219 step 1. `.get` IS THE TOLERANCE, and it is the whole
+            #: compatibility story for the 9 items live when this landed (all 9
+            #: written without this key, measured read-only 2026-10-17): an
+            #: absent `store_key` reads "" exactly as an empty one does, which
+            #: is "this item carries no key", which is how every pre-219 item
+            #: and every keyless faculty must read. There is no third state and
+            #: no migration: the next `collect` rewrites loom's and reverie's
+            #: rows through `as_row` with the key in them.
+            store_key=str(row.get("store_key") or ""),
         )
     except (TypeError, ValueError):
         return None
@@ -580,8 +622,19 @@ def to_candidate(row: Mapping[str, Any], *, now: float) -> Candidate | None:
         #: IS his roster key and is deliberately NOT added here -- the state is
         #: about the want, not about who it is aimed at, and `who` already travels
         #: separately for the one consumer that needs it.
+        #: TASK 219 step 1: `store_key` RIDES HERE BESIDE THEM, for the same
+        #: reason and under the same rule. It is ours and not his -- the
+        #: faculty's own `state` key for its own row -- and it is what the act
+        #: site resolves the note from, so without it `perform` would have to
+        #: re-read the agenda and be the second reader of the item.
+        #:
+        #: It is a JOIN KEY AND NEVER A STRING TO SPEAK. Nothing downstream
+        #: formats it into a prompt; `words_frame` reads it only as present or
+        #: absent and quotes the RESOLVED note, which is the fault 213 shipped
+        #: (the key reached the model as the thing the robot meant to say).
         meta={"agenda_id": str(row.get("id") or item.ident()),
-              "subject": item.subject, "origin": item.origin},
+              "subject": item.subject, "origin": item.origin,
+              "store_key": item.store_key},
     )
 
 

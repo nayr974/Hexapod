@@ -512,6 +512,65 @@ def arm_curiosity(
     return key
 
 
+#: TASK 219 step 1: the bound on a note handed out of this module.
+#:
+#: 320 CHARACTERS, read from the live population and not invented. All
+#: `curiosity.{loom,reverie,preoccupation}-*` rows holding a `question`,
+#: measured read-only on gx10-1 2026-10-17 (lengths only, no text): n=98,
+#: min 42, median 135, p95 279, max 292. So 320 truncates 0 of 98 -- it is a
+#: ceiling on the pathological row, not a cut on the real ones, and the figures
+#: are pinned here to be re-read when the distribution is next taken.
+#:
+#: **THIS IS NOT STEP 2'S 400 AND MUST NOT BE RECONCILED WITH IT.** 400 bounds
+#: the REPLY the robot speaks; this bounds the NOTE handed in to it. Different
+#: subject, different population, different consequence for exceeding it -- a
+#: clamp bounds a quantity only in the units it was derived for.
+#:
+#: The write side is 2,000 (`arm_curiosity` above, `truncate(question, 2000)`),
+#: which is why a bound HERE is needed at all: a 2,000-character realization
+#: would otherwise reach a prompt whole.
+NOTE_CHARS = 320
+
+
+def note_for_key(store: StoreLike, key: str, *, limit: int = NOTE_CHARS) -> str:
+    """TASK 219 step 1: one curiosity key in, that row's own `question` out.
+
+    **THE ONE RESOLVER, and it lives here because this is where the row is
+    WRITTEN** (`arm_curiosity` above writes `question`). The act site
+    (`brain/social/perform._words`) calls this and nothing else; there is
+    deliberately no second spelling in `brain`, because two readers of one
+    row is the fault this repo keeps paying for.
+
+    WHAT IT IS FOR. The agenda item carries the faculty's key
+    (`agenda.Item.store_key`) and never the realization text -- the text is the
+    robot's own sentence and lives in this row. Before 219 nothing joined the
+    two, so 213's frame quoted the KEY to the model as the thing the robot had
+    been meaning to say.
+
+    **A MISS IS "" AND NEVER A GUESS.** No row, no `question`, a non-string, a
+    store that raises, or a key outside this module's own namespace: all of them
+    return "", and the caller's branch on "" is structural (a key was carried
+    and nothing resolved) rather than a judgement about the key's shape. There
+    is no regex here and no grammar: the only test is whether this store has
+    that row with that text.
+
+    The namespace guard is not a discriminator -- it is this reader refusing to
+    read rows it does not own. Without it an arbitrary `state` key with a
+    `question` field would resolve, which would make the note's provenance
+    whatever the caller happened to pass.
+    """
+    name = str(key or "")
+    if not name.startswith(CURIOSITY_PREFIX):
+        return ""
+    row = _raw(store, name)
+    if not isinstance(row, Mapping):
+        return ""
+    question = row.get("question")
+    if not isinstance(question, str):
+        return ""
+    return truncate(question.strip(), int(limit))
+
+
 #: The archive reasons this writer produces, as KINDS. A `why` outside the set
 #: is recorded as `other` and counted, never passed through: the reasons are
 #: ours (they are literals at the call sites in `curiosity.decay_curiosities`),
@@ -1130,6 +1189,7 @@ __all__ = [
     "EPHEMERAL_PROMOTE_SPIKES",
     "MEMORY_FAMILY",
     "MEMORY_SOURCE",
+    "NOTE_CHARS",
     "PENDING_CAP",
     "REFLECTIVE_CAP",
     "INNER_LIFE_SOURCES",
@@ -1157,6 +1217,7 @@ __all__ = [
     "last_attempt",
     "live_arms",
     "load_reflective",
+    "note_for_key",
     "read_curiosities",
     "record_reflective_fire",
     "resolve",

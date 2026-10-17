@@ -215,6 +215,32 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                     "rung": rung, "gate_reason": str(decision.get("why") or ""),
                     "worth": consulted.action}
 
+    #: **TASK 219 STEP 1: THE WANT IS RESOLVED TO THE ROBOT'S OWN WORDS HERE.**
+    #:
+    #: The agenda item carries its producing faculty's exact store key
+    #: (`agenda.Item.store_key`, through `to_candidate`'s meta and the decision)
+    #: and never the realization text, because the text is the robot's own
+    #: sentence and lives in the faculty's own row. 213 forwarded `subject`,
+    #: which `as_row` SLUGS, so for a loom or reverie item the model was handed
+    #: `curiosity loom <hex>` as the thing it had been meaning to say -- and it
+    #: said so out loud, 7 of 7 post-213 loom and reverie remarks.
+    #:
+    #: THIS IS THE ONE SITE AND `residents.note_for_key` IS THE ONE RESOLVER.
+    #: It lives beside the row's writer (`mind.residents.arm_curiosity`), it is
+    #: bounded there (`NOTE_CHARS`), and it returns "" for every miss. There is
+    #: no second spelling in `brain` and no shape test anywhere: whether the
+    #: frame refuses is decided by `store_key` being present and `note` being
+    #: empty, which is structural.
+    store_key = str(decision.get("store_key") or "")
+    note = ""
+    if store_key:
+        try:
+            from mind import residents as mind_residents
+
+            note = mind_residents.note_for_key(store, store_key)
+        except Exception:  # noqa: BLE001 - an unresolved note is a refusal, not a crash
+            log.warning("perform: the want's note could not be resolved", exc_info=True)
+            note = ""
     #: **THE ANSWERER IS FORWARDED**, and the first version passed None, which the
     #: brief's own third sequence caught: with no answerer a lower-rung reply reads as
     #: `instead_declined` and the smaller act never happens. "Answer with a lower
@@ -237,6 +263,15 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                           subject=str(decision.get("subject") or ""),
                           origin=str(decision.get("origin") or ""),
                           source=str(decision.get("source") or ""),
+                          #: TASK 219 step 1: THE NOTE, RESOLVED HERE, ONCE.
+                          #: `store_key` is the key verbatim and `note` is the
+                          #: faculty's own `question` text for it, resolved just
+                          #: above by the one resolver that lives beside the
+                          #: row's writer. `l4` is handed both and reads the key
+                          #: only as present-or-absent: with a key and no note
+                          #: the frame refuses structurally, with no key it
+                          #: quotes the subject as it did before 219.
+                          store_key=store_key, note=note,
                           in_conversation=in_conversation, now=at)
     #: `delivered` IS THE RUN'S OWN OUTCOME, not the submission's: `l4.words` reports
     #: `reason=""` only when the reply was words, and `stay_silent`, `instead`,

@@ -486,25 +486,79 @@ NO_WANT_FRAME = (
 )
 
 
-def words_frame(*, subject: str = "", origin: str = "", why: str = "") -> str:
+#: TASK 219 step 1: the frame's own reason token for a want that carried a key
+#: and resolved to nothing. It is a COUNT, read by query over the rows this
+#: module writes -- never an in-process counter, which this module's header
+#: rules out for the cap and for the same reason (a restart forgets it).
+#:
+#: **IT IS NOT WRITTEN TO `reason`, DELIBERATELY.** `perform` reads
+#: `reason == ""` as `spoke` and marks the agenda item raised on it
+#: (`perform.py`, task 213 items 1 and 2), so putting this in `reason` would
+#: silently stop the once-a-day guard being marked for every refused want --
+#: 213's regression in a new place. And the two facts are independent: this is
+#: about the FRAME the call was given, `reason` is about what the reply was, and
+#: a row needs to be able to say both. Census: `json_extract(json,'$.want')`.
+WANT_UNRESOLVED = "want_unresolved"
+
+
+def words_frame(*, subject: str = "", origin: str = "", why: str = "",
+                note: str = "", store_key: str = "") -> str:
     """`WORDS_FRAME` with the want the remark is for, or with the empty-want clause.
 
     One function, because the frame and the want must agree about which branch
     they are in: a caller that appended its own clause would be the second place
     that knows what an absent subject means.
 
+    **WHAT IS QUOTED, AND THE REFUSAL, TASK 219 step 1.** Three cases, and the
+    discriminator is `store_key` being present, which is STRUCTURAL -- there is
+    no regex here, no prefix test and no grammar for the subject's shape:
+
+    * a `store_key` AND a `note`: the note is quoted. It is the producing
+      faculty's own `question` text, resolved at the act site by the one
+      resolver that lives beside the row's writer.
+    * a `store_key` and NO `note`: `NO_WANT_FRAME`, and the caller counts
+      `WANT_UNRESOLVED`. The subject is NOT a fallback here and that is the
+      whole point: for a keyed item the subject is `as_row`'s SLUG of the key
+      (`curiosity loom <hex>`), and quoting it is exactly the defect 213
+      shipped -- the robot was handed its own id as the thing it had been
+      meaning to say and told the room so, 7 of 7 post-213 loom and reverie
+      remarks. A third faculty that ships a key and no readable row cannot put
+      it in the robot's mouth, because this branch does not depend on
+      recognising that faculty's spelling.
+    * NO `store_key`: the subject is quoted exactly as before 219. becoming,
+      intentions, rituals and the spool are these, and their subjects ARE
+      words.
+
+    `store_key` IS NEVER FORMATTED INTO THE RETURNED TEXT. It is read here only
+    as present or absent. Anything that interpolates it reintroduces the defect.
+
     `why` is the GATE'S reason token (`gate`, an opening kind, a damper's name),
     not prose, so it is parenthesised as a tag rather than run into the sentence
     -- "because gate" reads as a sentence the model might try to complete.
     """
-    note = str(subject or "").strip()
-    if not note:
+    keyed = bool(str(store_key or "").strip())
+    quoted = str(note or "").strip() if keyed else str(subject or "").strip()
+    if not quoted:
         return WORDS_FRAME + NO_WANT_FRAME
     where = str(origin or "").strip() or "your own reflection"
     tag = str(why or "").strip()
     return WORDS_FRAME + WANT_FRAME.format(
-        subject=note, origin=where,
+        subject=quoted, origin=where,
         why=f", and now is the moment for it ({tag})" if tag else "")
+
+
+def want_reason(*, note: str = "", store_key: str = "") -> str:
+    """`WANT_UNRESOLVED` or "", by the SAME predicate `words_frame` branches on.
+
+    One expression of "a key was carried and nothing resolved", so the row and
+    the frame cannot disagree about which branch the call was in. A row that
+    said the frame refused while the frame quoted the note (or the reverse)
+    would be a census reading the opposite of what the model was asked.
+    """
+    keyed = bool(str(store_key or "").strip())
+    if keyed and not str(note or "").strip():
+        return WANT_UNRESOLVED
+    return ""
 
 #: `INSTEAD: <n>`, anchored, with the rung as a NUMBER because that is the
 #: vocabulary the gate, the act row and `bid.compose` all already use -- naming the
@@ -560,6 +614,16 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                 #: no subject), which is why `words_frame` has a branch for it
                 #: rather than a default string.
                 subject: str = "", origin: str = "", source: str = "",
+                #: TASK 219 step 1: THE NOTE AND ITS KEY, both forwarded from
+                #: `perform`, neither resolved here. `store_key` is the
+                #: producing faculty's exact `state` key and `note` is that
+                #: row's own `question` text; `l4` reads the key ONLY as
+                #: present-or-absent (`words_frame`'s structural branch) and
+                #: never formats it into a prompt, because `subject` for a keyed
+                #: item is the SLUG of this key and quoting that is the defect
+                #: 213 shipped. The resolver lives beside the row's writer
+                #: (`mind.residents.note_for_key`) and there is exactly one.
+                note: str = "", store_key: str = "",
                 in_conversation: bool = False,
                 now: float | None = None) -> dict[str, Any]:
     """One remark, or the reason there was none. ONE Tier A call. Never raises.
@@ -588,7 +652,12 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
     #: `WORDS_FRAME` alone was a constant and is still the fixed part of it; the
     #: DIRECTIVE in the user position does not move, so the cached prefix is
     #: untouched and only the system position differs between remarks.
-    frame = words_frame(subject=subject, origin=origin, why=why)
+    frame = words_frame(subject=subject, origin=origin, why=why,
+                        note=note, store_key=store_key)
+    #: TASK 219 step 1: computed ONCE, from the same predicate the frame branched
+    #: on, and carried onto every row written after the frame exists. It is a
+    #: fact about the FRAME, so it is written whatever the reply turns out to be.
+    want = want_reason(note=note, store_key=store_key)
     sent = await submit_mod.submit(
         engine, store, enabled=enabled, rest_factor=rest_factor, asleep=asleep,
         hold=hold,
@@ -601,7 +670,7 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
         return _record(store, rows.L4_WORDS, gate, ts=at, admitted=False,
                        reason=str(sent.get("reason") or "busy"), who=who,
                        run_id=sent.get("run_id"),
-                       subject_chars=len(subject or ""), origin=origin)
+                       subject_chars=len(subject or ""), origin=origin, want=want)
 
     run_id = str(sent.get("run_id") or "")
     started = time.monotonic()
@@ -615,14 +684,14 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
         return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
                        reason="call_failed", run_id=run_id, who=who,
                        call_ms=int((time.monotonic() - started) * 1000),
-                       subject_chars=len(subject or ""), origin=origin)
+                       subject_chars=len(subject or ""), origin=origin, want=want)
 
     call_ms = int((time.monotonic() - started) * 1000)
     outcome_kind, rung = parse_words(text)
     if outcome_kind == "stay_silent":
         return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
                        reason="stay_silent", run_id=run_id, who=who, call_ms=call_ms,
-                       subject_chars=len(subject or ""), origin=origin)
+                       subject_chars=len(subject or ""), origin=origin, want=want)
     if outcome_kind == "instead" and rung is not None:
         #: ROUTED TO `bid.py`, whose `initiate` is the one thing that performs a
         #: rung: it applies the rest clamp and the speaking refusal again at the
@@ -642,14 +711,14 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
         return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
                        reason="instead" if acted else "instead_declined",
                        rung=rung, run_id=run_id, who=who, call_ms=call_ms,
-                       subject_chars=len(subject or ""), origin=origin)
+                       subject_chars=len(subject or ""), origin=origin, want=want)
     #: WORDS. The row carries the LENGTH and never the sentence: the words are the
     #: robot's own and may be recorded as lengths and kinds, and the history they
     #: render beside is HIS.
     return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True, reason="",
                    kind="words", note_chars=len(text.strip()), run_id=run_id,
                    who=who, call_ms=call_ms,
-                   subject_chars=len(subject or ""), origin=origin)
+                   subject_chars=len(subject or ""), origin=origin, want=want)
 
 
 # ------------------------------------------------------------------- the row
@@ -661,7 +730,8 @@ def _record(store: Any, job: str, gate: Mapping[str, Any], *, admitted: bool,
             call_ms: int | None = None, run_id: str | None = None,
             opening: Any = None, who: str | None = None,
             subject_chars: int | None = None,
-            origin: str | None = None) -> dict[str, Any]:
+            origin: str | None = None,
+            want: str | None = None) -> dict[str, Any]:
     """One `social.l4` row per attempt. **This row IS the cap's record**, which is
     why `admitted` is written on every one of them and why the cap counts only the
     admitted: the row has to be able to say "refused" without making the next
@@ -701,6 +771,22 @@ def _record(store: Any, job: str, gate: Mapping[str, Any], *, admitted: bool,
         #: against a before-side that is zero rows, not zero chars.
         "subject_chars": subject_chars,
         "origin": origin,
+        #: TASK 219 step 1: "" when the frame carried a want it could speak (a
+        #: resolved note, or a keyless item whose subject IS words), and
+        #: `want_unresolved` when the item carried its faculty's key and the
+        #: note resolved to nothing -- the structural refusal, counted.
+        #:
+        #: **None IS A THIRD READING AND IS WANTED**, exactly as it is for
+        #: `subject_chars` above: None is a row of a job with no want at all
+        #: (`interpret`, `thought`) or a words row refused at the GATE, before a
+        #: frame existed to carry one. Folding that to "" would count every
+        #: capped remark as a want that resolved fine.
+        #:
+        #: NOT in `reason`: `perform` reads `reason == ""` as `spoke` and marks
+        #: the agenda item raised on it, so a refusal written there would stop
+        #: the once-a-day guard being marked. The two columns answer different
+        #: questions -- this one is about the frame, `reason` is about the reply.
+        "want": want,
     }
     try:
         store.append("ledger", {"source": rows.SOURCE, "json": payload}, writer=WRITER)
@@ -727,6 +813,7 @@ __all__ = [
     "INTERPRET_TIMEOUT_S",
     "REFUSALS",
     "SPEECH_ENV",
+    "WANT_UNRESOLVED",
     "WORDS_FRAME",
     "WORDS_TIMEOUT_S",
     "WRITER",
@@ -740,4 +827,6 @@ __all__ = [
     "since_last_admitted",
     "spacing_for",
     "used_this_hour",
+    "want_reason",
+    "words_frame",
 ]

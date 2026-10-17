@@ -291,8 +291,14 @@ def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ,
     `arm_curiosity` writes one of those (`residents.py:362`). This is not a
     duplicate: rung 2 is a glance with no words, and this is the rung-4 want to
     actually raise it. They cannot both act in one episode at one rung (136 D2's
-    one draw per (person, rung, episode)), and the item's `meta` carries the
-    curiosity key so a reader can join the two routes instead of guessing. Whether
+    one draw per (person, rung, episode)), and the item's `store_key` carries the
+    curiosity key so a reader can join the two routes instead of guessing --
+    **`meta` DID NOT, and this docstring said it did** until task 219 step 1:
+    `as_row` persists ten keys and `meta` is not one of them, so the key died at
+    the first `collect` and nothing in the tree ever read it. The consequence was
+    not only a lost join: 213's `WANT_FRAME` then quoted the SLUGGED subject to
+    the model as the thing the robot had been meaning to say, and the robot said
+    so out loud (7 of 7 post-213 loom and reverie remarks). Whether
     the pair reads as "showed interest, then raised it" or as one want counted
     twice is a question for the arming, and it is named in results 137 as such.
     """
@@ -307,6 +313,16 @@ def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ,
             target=row.get("person") if isinstance(row.get("person"), str) else None,
             best_moment=agenda.MOMENT_ATTENTIVE,
             why=spec.name,
+            #: TASK 219 step 1: THE KEY, PERSISTED AND VERBATIM. `subject` above
+            #: is the same string but `as_row` slugs it, so the stored subject is
+            #: `curiosity loom <hex>` and cannot be looked up; this field is what
+            #: `residents.note_for_key` resolves at the act site.
+            store_key=key,
+            #: `meta` IS NOT PERSISTED (`agenda.Item.as_row` writes ten keys and
+            #: this is not one) and it has no reader anywhere, so it is a
+            #: structure for this tick only. It is kept because it costs nothing
+            #: and it is the shape the two-route join above describes; it is NOT
+            #: the join itself, and the docstring above used to say it was.
             meta={"curiosity_key": key, "arm_id": row.get("arm_id")},
         ))
     return out
