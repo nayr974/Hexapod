@@ -171,17 +171,40 @@ def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
     The population is asserted EQUAL, not `>=`: a writer that disappears is as
     interesting as one that arrives, and a `>=` here would let the walk silently
     stop reaching a package.
+
+    **THE POPULATION IS `origin -> FILE` AND A COUNT, NOT `file:line`, AND THAT
+    IS A CORRECTION OF THIS ARM'S FIRST VERSION** (2026-10-17, task 214, by the
+    author of the first version). It pinned `inner_life.py:820` and went red on
+    214's landing because 214 added ten lines to `FRAME`, two hundred lines
+    above the writer: the pin was reporting a line number that had moved, not a
+    writer that had changed, and the repair for that is never a fourth number
+    (CLAUDE.md, the stale-citation rule: "name the PINNED thing"). Nothing
+    discriminating is lost. A writer arriving, a writer disappearing, a writer
+    moving to another file and a SECOND site appearing in the same file all
+    still red; only the line number, which cannot change meaning without also
+    changing the file or the count, is out. The line numbers are PRINTED in the
+    failure message so a reader is still sent to the site.
     """
     sites = _item_origins()
     found = {o: sorted(s) for o, s in sorted(sites.items())}
+    files = {o: sorted({s.rsplit(":", 1)[0] for s in ss}) for o, ss in found.items()}
 
-    assert found == {
-        "becoming": ["mind/becoming.py:926"],
-        "intention": ["mind/intentions.py:261"],
-        "inner_life": ["brain/mind_loop/inner_life.py:820"],
-        "loom|reverie": ["mind/loom.py:301"],
-        "ritual": ["mind/rituals.py:578"],
+    assert files == {
+        "becoming": ["mind/becoming.py"],
+        "intention": ["mind/intentions.py"],
+        "inner_life": ["brain/mind_loop/inner_life.py"],
+        "loom|reverie": ["mind/loom.py"],
+        "ritual": ["mind/rituals.py"],
     }, found
+
+    #: ONE SITE PER ORIGIN, asserted separately, because the file-level
+    #: population above would read a second `Item(...)` in the same file as the
+    #: same entry -- and a second writer of one origin is exactly the kind of
+    #: thing this walk exists to see (CLAUDE.md: "naming a site asserts its
+    #: count first").
+    assert {o: len(ss) for o, ss in found.items()} == {
+        "becoming": 1, "intention": 1, "inner_life": 1,
+        "loom|reverie": 1, "ritual": 1}, found
 
     #: THE PLANTED WRITER, so a walk that matched nothing cannot read as a clean
     #: tree. Five instruments on these boxes in one night reported "no output".

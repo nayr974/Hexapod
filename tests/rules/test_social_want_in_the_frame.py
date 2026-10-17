@@ -417,14 +417,38 @@ def test_the_one_file_that_sets_it_true_is_a_test_and_drives_both_branches():
     is the only reason anyone knows the True branch works. The pin above sweeps
     the PACKAGES and so does not reach it; this arm asserts the file is still
     the only place, so the exemption cannot quietly become a population.
+
+    **IT FINDS SETTERS BY AST, AND THAT IS A CORRECTION OF THIS ARM'S FIRST
+    VERSION** (2026-10-17, task 214, by the author of the first version). It
+    grepped `tests/` for the SUBSTRING, so it counted this file -- which
+    contains the name only because it is the file that pins it -- and went red
+    on 214's new test file for a docstring sentence explaining why the flag
+    makes the privacy claim safe. That is CLAUDE.md's "a grep denominator can
+    match the docstring that explains the rule", committed inside the test
+    written to pin the rule. A file that NAMES the flag is not a file that
+    SETS it, and only setting it matters: the discriminator is the same AST
+    walk the arm above drives against a planted file, reused here rather than
+    spelled a second way.
     """
     hits = []
     for path in sorted((REPO / "tests").rglob("*.py")):
-        text = path.read_text(encoding="utf-8")
-        if "system_context_ours" in text:
-            hits.append(path.relative_to(REPO).as_posix())
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.keyword) and node.arg == "system_context_ours":
+                hits.append(path.relative_to(REPO).as_posix())
+                break
+            if isinstance(node, ast.Assign) and any(
+                    getattr(t, "attr", getattr(t, "id", "")) == "system_context_ours"
+                    for t in node.targets):
+                hits.append(path.relative_to(REPO).as_posix())
+                break
 
-    assert hits == [OURS_TEST_FILE, "tests/rules/test_social_want_in_the_frame.py"], hits
+    assert hits == [OURS_TEST_FILE], hits
+
+    #: THE DENOMINATOR, printed as a count rather than assumed: a walk that
+    #: parsed nothing would return the empty list and read as "the exemption is
+    #: gone", which is the convincing zero this repo keeps paying for.
+    assert len(list((REPO / "tests").rglob("*.py"))) > 100
 
 
 def test_an_empty_want_reads_0_on_the_row_and_not_None(store):

@@ -257,9 +257,14 @@ uv run --no-sync pytest tests/rules/test_inner_life_sees_the_conversation.py
 uv run --no-sync pytest tests/rules/test_inner_life.py
                         tests/rules/test_mind_loop.py
                         -p no:randomly                         156 passed
+uv run --no-sync pytest tests/rules/test_agenda_origins_declared.py
+                        tests/rules/test_social_want_in_the_frame.py
+                        tests/rules/test_inner_life_sees_the_conversation.py
+                        tests/rules/test_promise_without_call_record.py
+                        -p no:randomly                         43 passed (after 7a)
 ```
 
-The receipt and its mode are section 8.
+The receipt is section 7a (red, repaired) and section 8.
 
 ---
 
@@ -272,6 +277,94 @@ about, that the row's own history of "the faculty reads a real need at last"
 now has a prompt to match, and that it is IN THE TREE and NOT YET LIVE until
 gx10-1's next gated restart. The prose of section 4.1 itself is the planning
 session's and is not touched here.
+
+---
+
+## 7a. The first receipt was RED, and both reds were this box's own pins
+
+`gates214`, LIGHT, 2026-10-17T06:30:09Z -> 06:39:19Z: **lint 0, test 2 — 2
+failed, 9,085 passed, 14 skipped, 13 deselected** in 543.82 s. The receipt is
+a genuine red and not a void: `foreign=0` at every census, and the midgate saw
+this receipt's own pytest on attempt 2 of 20 (`own-cgroup=2`), so the bracket
+zeros are readings and not arithmetic.
+
+**Neither red was 214's subject. Both were pins this box wrote for 213 three
+hours earlier, and both failed in a way this repo's rules already name.** They
+are recorded here rather than quietly fixed, because the interesting thing is
+not the repair.
+
+### The first: a pin on a `file:line` that 214's own edit moved
+
+```
+FAILED tests/rules/test_agenda_origins_declared.py::
+       test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail
+E  {'inner_life': ['brain/mind_loop/inner_life.py:830']}
+       != {'inner_life': ['brain/mind_loop/inner_life.py:820']}
+```
+
+213's AST walk over `Item(...)` constructions asserted the population as
+`origin -> ["file:line"]`. Step 3 of this task added ten lines to `FRAME`, two
+hundred lines above that writer, and the pin reported a line number that had
+moved as though a writer had changed. **That is CLAUDE.md's stale-citation
+rule in its birth case** — a citation taken from a pre-read of the file you
+are editing, wrong before anyone else touches it — and the rule's own repair
+is "never a fourth number: name the PINNED thing".
+
+So the population is now `origin -> [file]` with the site COUNT asserted
+separately, and the line numbers printed in the failure message. Nothing
+discriminating is lost: a writer arriving, disappearing, moving to another
+file, or a SECOND site appearing in the same file all still red. Only the line
+number is out, and it cannot change meaning without also changing the file or
+the count.
+
+### The second: a grep that matched the docstring explaining the rule
+
+```
+FAILED tests/rules/test_social_want_in_the_frame.py::
+       test_the_one_file_that_sets_it_true_is_a_test_and_drives_both_branches
+E  ['tests/rules/test_inner_life_sees_the_conversation.py',
+    'tests/rules/test_promise_without_call_record.py',
+    'tests/rules/test_social_want_in_the_frame.py']
+```
+
+The arm exists so the `system_context_ours` exemption "cannot quietly become a
+population", and it looked for the flag by SUBSTRING over `tests/`. It
+therefore counted itself — the file that pins the flag names it — and went red
+on 214's new test file for one docstring sentence explaining why that flag is
+what makes this task's privacy claim safe. **A file that NAMES the flag is not
+a file that SETS it**, and this is CLAUDE.md's "a grep denominator can match
+the docstring that explains the rule", committed inside the test written to
+pin the rule, with the correct AST discriminator already in the arm
+immediately above it in the same file.
+
+The arm now finds setters by that same AST walk (a `system_context_ours=`
+keyword or an assignment to the attribute), reused rather than spelled a
+second way, with the file count printed so a walk that parsed nothing cannot
+read as "the exemption is gone".
+
+### Both repairs were seen to fail
+
+A planted test file that really does set the flag was dropped into `tests/`
+and the repaired arm went red naming it, then removed and the tree checked
+clean:
+
+```
+E  AssertionError: ['tests/rules/test_promise_without_call_record.py',
+                    'tests/rules/test_zz_planted_setter_delete_me.py']
+```
+
+The other half — a file that only mentions the flag must NOT count — is driven
+by 214's own test file, which sits in the tree doing exactly that and is
+green. For the first pin, the walk's planted-writer arm was already there and
+still passes.
+
+**The honest reading of this section**: a cheap LIGHT receipt caught two
+defects in instruments, nine minutes after they were committed, and neither
+would have been visible to the files 214 touched. Both were written by the
+author of the rules they broke. That is the record of 2026-10-15's entry —
+"when a fault recurs in the hands of someone who knows the rule, the next line
+is the tool that makes the form unreachable" — and in both cases the tool
+already existed one arm away.
 
 ---
 
