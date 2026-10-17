@@ -267,6 +267,17 @@ SELECT ts FROM ledger WHERE source='integration'
 Three-hourly on the :20 with no drift beyond a second, and the summarize
 follows its fetch by about 22 s. **So the next fetch is 2026-10-17T10:20:05Z.**
 
+> **CORRECTED 2026-10-17, SEE §8c: the mechanism in the two sentences above
+> is wrong and the prediction they make is void.** `briefing_fetch` is
+> registered at runtime with an EXPONENTIAL BACKOFF, not a cron line
+> (`scheduler/jobs.yaml:33-38`), so the eight fires are a settled backoff's
+> regularity and not a schedule; a DNS outage reset it and the fires since
+> were 10:17:00.001Z and 13:17:00.001Z. The reading stands as what the job
+> did. The sentence beginning "So the next fetch is" does not, and it is
+> left in place rather than edited away because the correction is about how
+> it was derived — reading a schedule off past fires instead of off the
+> declaration — and deleting it would hide the lesson with the error.
+
 **AND THERE ARE TWO SUMMARY JOBS, NOT ONE, AND THE OTHER FIRES FIRST** (gx10-1,
 2026-10-17, after the publish; this section's first wording said "the first
 summary after the publish" and that phrase names two different jobs). Verified
