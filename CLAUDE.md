@@ -2172,6 +2172,15 @@ other worker's box; a brief names the box it is for.
   new child's tick_started, and read two arriving counters as still absent,
   one message from reporting a publish had not taken; and the same hour a
   per-boot reseed read with no upper bound borrowed the next boot's row.
+  Its third payment, and the first where the marker was read FIRST (gx10-1,
+  2026-10-17 01:48Z, 211's publish): the first `tick_summary` 42 ms after the restart
+  stamp was the dying child's final write and carried neither new counter,
+  reading exactly like a publish that did not land; `tick_stopped` and
+  `tick_started` on the row stream settle which child wrote a row, a better
+  discriminator than a pid because it needs no process table. And a counter PAIR
+  is designed so its zeros mean something only when both are present: `latched
+  0, minted 0` is an empty house and `latched 0, minted 5` a latch that never
+  fired, so an ABSENT `minted` is reported as absent, never as a zero.
   And a REST-RATE WINDOW does not start until the counter has been flat across
   at least two reads, and a window asserting that a counter STOPPED is
   published beside a counter that is still moving: three figures for body
