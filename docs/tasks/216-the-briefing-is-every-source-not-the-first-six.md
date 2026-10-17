@@ -48,10 +48,22 @@ Ryan, 2026-10-17 06:18Z, verbatim: "the robot only seems to see some news headli
    reviews and releases, hockey, technology, the weather line) and asks for
    stories ACROSS them, at least one from each kind that has a headline, the
    count staying {STORIES_MIN} to {STORIES_MAX} unless the worker finds the
-   kinds cannot fit and says so. The kind comes from the source's host, a small
-   closed table in `mind/briefing.py` (the worker builds it from the eighteen
-   hosts in results 170's table; an unknown host is "other", never dropped). The
-   rendered list groups headlines under their kind so the model sees the shape.
+   kinds cannot fit and says so. AMENDED 2026-10-17 07:27Z (gx10-2's measurement, a stop
+   before building): the kind CANNOT come from the host. The four reddit feeds
+   are four subreddits (hockey, music, technology, local) behind ONE host, and
+   the item's stored `source` is `scheme://host` only (`_host()` at
+   `integrations/briefing.py:434-440`, stamped by `parse_items` at `:973`), so the
+   subreddit is destroyed at the fetch; and results 170's table has eighteen
+   positions over ELEVEN distinct hosts, with the weather row not a host at all
+   (`weather:s0000775`). So the TOPIC is derived from the FEED URL at the fetch,
+   where the path still exists (the one call site, `_fetch_once`), carried on
+   the item row as `topic` (never `kind`, which is the per-source row's transport
+   kind, `rk.BRIEFING_KIND_RSS`); `mind/briefing.py` groups by the carried topic,
+   with a host table only as the fallback for rows written before this lands;
+   the weather row is its own topic by its scheme. The worker's scope therefore
+   includes `integrations/briefing.py`'s item writer and its tests; the fetch's
+   pacing, retry, rows and cron stay untouched. The rendered list groups
+   headlines under their topic so the model sees the shape.
 3. **The sentence that was wrong is corrected where it stands.** Results 175's
    "every source that answers reaches the summary" gains a dated correction;
    `integrations/briefing.py:83-86`'s "top 30" comment says what the code does.
