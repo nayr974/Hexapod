@@ -371,6 +371,43 @@ already existed one arm away.
 ## 8. Receipt and publish
 
 Brain code only, no `perception/` path, so **LIGHT** by `tools/receipt_mode.py`.
+
+**gates214b GREEN and 214 IS ON ORIGIN at 2026-10-17T06:52:15Z.**
+
+| | run 1 `gates214` | run 2 `gates214b` |
+|---|---|---|
+| tree | `c2fd5f07` | `27ffb2ab` |
+| window | 06:30:09Z → 06:39:19Z | 06:42:23Z → 06:51:42Z |
+| lint | 0 | 0 |
+| test | **2** | 0 |
+| suite | 2 failed, 9,085 passed, 14 skipped, 13 deselected, 543.82 s | 9,087 passed, 14 skipped, 13 deselected, 550.50 s |
+| verdict | `sum-of-exits 2 over 2 gates` | `sum-of-exits 0 over 2 gates` |
+| census | `foreign=0` throughout; midgate saw its own pytest | `foreign=0` throughout |
+| nvrm | 0 in window, 1,700 since boot by the same `--since` | 0 in window, 1,702 since boot |
+
+**The two runs reconcile exactly: 9,085 passed + 2 failed = 9,087 passed.**
+That is the figure that says section 7a's repairs were repairs and not
+deletions — a pin removed rather than fixed would have landed at 9,085, and
+the two numbers are only one test apart each, which is where a quiet deletion
+would hide.
+
+Landed by `merge-base --is-ancestor` after a fetch, and **not under the hashes
+announced to gx10-1**, because the rebase onto `8c9fc5f1` renamed both
+(`7ef0b03f`→`de04d741`, and the second commit kept `e96624fc`):
+
+```
+de04d741  214: the ended-trigger pass is handed the conversation it reflects on
+e96624fc  214's receipt red: two 213 pins repaired at the pin, not the number
+tree 27ffb2ab4273059c6b008fd70f16f0b2015eeab0   (the tree gates214b certified)
+```
+
+The run-2 announcement was sent per RUN and not per task, superseding run 1's
+06:59:37Z due time with 07:03:55Z against a new tree, which is the correction
+this box made against itself on 2026-10-15. gx10-1 confirmed before run 1 that
+no receipt was running there and held its 212 code push throughout; it closed
+at 06:51:42Z against a 07:03:55Z ceiling, so gx10-1's 08:00–12:00Z circadian
+band kept a clear hour and its pre-214-tree fallback was not needed.
+
 Announced per run to gx10-1 directly with its tree and its due time, and the
 due time carries the union suite's own run and not the receipt's ceiling
 alone — the correction this box made against itself on 2026-10-17, after an
