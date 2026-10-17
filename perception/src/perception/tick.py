@@ -131,6 +131,40 @@ WRITER = "perception.tick"
 
 DEFAULT_SOCKET_PATH = "/run/hexapod/store.sock"
 
+#: HOW OFTEN A LOG-ONLY SINK RETRIES THE SOCKET IT WANTED, and the bound is
+#: here rather than at a caller because there is one caller (`open_ledger`) and
+#: the figure belongs beside the mechanism it paces.
+#:
+#: 5 s is read off the outage it repairs (results 218 section 6.4, results 219
+#: step 4(a)): the brain's store server answered 13.5 s after its restart on
+#: this box (2026-10-17 22:14:34Z restart, 22:14:47.682Z first answer), so a
+#: 5 s cadence spends about three attempts getting there and recovers within
+#: 5 s of the socket appearing -- against the 12.5 minutes and a second human
+#: restart it cost on 2026-10-17 19:26Z. The cost is one `connect(2)` on a unix
+#: path per 5 s per process, taken on a write that was going to the log anyway:
+#: at the deployed 14 Hz that is one attempt per ~70 ticks and NEVER one per
+#: write.
+STORE_RETRY_EVERY_S = 5.0
+
+#: THE PROBE'S CONNECT BOUND, which is not `StoreSocketLedger`'s 2.0 s
+#: request/reply bound. A connect on an absent or refused unix path fails in
+#: microseconds; the only way it blocks is a listener with a full accept
+#: backlog, and that cost would be paid inside a 71 ms tick. 0.25 s caps it at
+#: about three ticks once per cadence, and such a tick is counted by
+#: `WindowCounters.overruns` like any other.
+STORE_PROBE_CONNECT_TIMEOUT_S = 0.25
+
+#: THE UPGRADE ROW'S EVENT NAME, one constant in the file that writes it.
+#: Deliberately NOT added to `row_keys.PERCEPTION_EVENTS` here, and the reason
+#: is on the record rather than left to be guessed: that frozenset is mirrored
+#: name for name and value for value into `brain/row_keys.py`
+#: (`tests/rules/test_row_keys.py`'s `MIRRORED`), and this change was built
+#: under an instruction not to touch anything under `brain/`. Registering it in
+#: both modules is a two-line follow-up for an edit allowed to touch both; the
+#: lint is unaffected either way (`tools/row_keys_lint.py` fires only on names
+#: that ARE registered).
+STORE_UPGRADED = "store_upgraded"
+
 
 # ------------------------------------------------------------ the timing ring
 
@@ -297,9 +331,16 @@ class StoreSocketLedger:
     row is logged instead and the connection is retried on the next write.
     """
 
-    def __init__(self, path: str = DEFAULT_SOCKET_PATH, *, timeout: float = 2.0) -> None:
+    def __init__(self, path: str = DEFAULT_SOCKET_PATH, *, timeout: float = 2.0,
+                 connect_timeout: float | None = None) -> None:
         self.path = path
         self._timeout = timeout
+        #: THE CONNECT'S OWN BOUND, which is not the call's. `timeout` is the
+        #: request/reply bound and 2.0 s is right for it; a CONNECT that blocks
+        #: for 2 s is paid inside a 71 ms tick, so `RetryingLogLedger`'s probe
+        #: passes a short one here. The default is `timeout`, so every caller
+        #: that existed before this parameter behaves exactly as it did.
+        self._connect_timeout = timeout if connect_timeout is None else connect_timeout
         self._sock: socket.socket | None = None
         self._file: Any = None
         self._next_id = 0
@@ -327,8 +368,9 @@ class StoreSocketLedger:
 
     def _connect(self) -> None:
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        s.settimeout(self._timeout)
+        s.settimeout(self._connect_timeout)
         s.connect(self.path)
+        s.settimeout(self._timeout)
         self._sock = s
         self._file = s.makefile("rwb")
 
@@ -463,6 +505,233 @@ class StoreSocketLedger:
             raise
 
 
+class RetryingLogLedger(LogLedger):
+    """A `LogLedger` that wanted the socket, and keeps asking for it.
+
+    WHY THIS EXISTS, FROM THE OUTAGE IT REPAIRS (results 218 section 6.4,
+    results 219 step 4(a)). On 2026-10-17 a `systemctl --user restart
+    brain.service perception.service` restarted both IN ONE COMMAND; perception
+    started 0 s after the brain, inside the window where the brain's
+    `RuntimeDirectory=hexapod` (`deploy/brain.service:234`, no
+    `RuntimeDirectoryPreserve` line in either unit so systemd's default `no`
+    applies) had been deleted, and `open_ledger` found no socket at
+    19:26:41.681Z. `open_ledger` connects ONCE per process, so the `LogLedger`
+    it returned was the sink for the LIFE of the process: perception then
+    ticked NORMALLY into the log for 12.5 minutes -- 1,662 `perception.tick`
+    INFO lines, ERROR 0, write-failure warnings 0, `frame.jpg` and `faces.json`
+    still written, healthy on every surface but the only one that mattered --
+    until a SECOND HUMAN RESTART at 19:39:09Z ended it. `source='perception'`
+    rows in [19:26:39, 19:39:12) were 3 (the old process's shutdown) against
+    564 in the 12.5 minutes before and 1,513 after.
+
+    The per-call reconnect in `StoreSocketLedger._write_call` did not help and
+    could not: it belongs to the socket client, and this process never held
+    one. So the retry belongs HERE, at the sink chosen in its place, and a
+    human restart stops being the recovery.
+
+    WHAT IT DOES. Every write asks whether the cadence is due
+    (`STORE_RETRY_EVERY_S`); at most one `connect(2)` is spent per cadence, and
+    the upgrade is committed only when a row has LANDED -- `_upgrade` writes
+    the `store_upgraded` row through the candidate and keeps the candidate only
+    if the candidate's own counters say that write succeeded. A connect that
+    returns and a store that takes a row are two different facts, and only the
+    second one is the recovery.
+
+    WHAT IT DOES NOT DO, said plainly rather than implied:
+
+      * NOTHING WRITTEN WHILE DEGRADED IS REPLAYED. Those rows are in
+        `perception.log` and in `self.rows`/`self.sets`, and this class does
+        not and will not push them into the store: they have no ids, their
+        order against other writers is lost, and a replay would write minutes
+        of stale `state.room_now` over the live one. The upgrade row carries
+        their COUNTS so the gap has a size, and `replayed` is on it as a 0 so
+        no reader has to wonder.
+
+      * THE READ LEGS DO NOT UPGRADE. This class has no `query` and no `get`,
+        deliberately: `GistStage`, `ObjectsStage`, `SevStage`,
+        `persons_store.LedgerStore` and `StoreIdleProbe` all probe for them
+        with `getattr` AT CONSTRUCTION, once, before any upgrade can have
+        happened. A sink that grew a `query` later would hand them a method
+        they had already decided not to use, and one that had it from the start
+        would reverse the documented degradation on a box that has no store at
+        all. Those readers stay degraded until the process restarts. The
+        WRITES -- every event row, every wake, the whole room model -- do not.
+
+    WHY NOT A THREAD OR A TIMER. `StoreSocketLedger` is one socket with no lock
+    and a strict request/reply discipline (`gist.py:561`, `sev.py:3211`), so a
+    second thread writing through it is a protocol error and not a speed-up.
+    The cadence rides on the writes the loop was making anyway and costs the
+    loop nothing it was not already paying.
+    """
+
+    def __init__(self, why: str = "", *, path: str = DEFAULT_SOCKET_PATH,
+                 retry_every_s: float | None = None,
+                 clock: Callable[[], float] = time.monotonic,
+                 make_socket: Callable[[], Any] | None = None) -> None:
+        super().__init__(why)
+        self.path = path
+        #: Read off the MODULE at construction, not bound as a default
+        #: argument, so the cadence can be set for a process (and a test can
+        #: set it to 0 and drive the mechanism without waiting 5 s).
+        self.retry_every_s = (STORE_RETRY_EVERY_S if retry_every_s is None
+                              else float(retry_every_s))
+        self._clock = clock
+        self._make_socket = make_socket or (
+            lambda: StoreSocketLedger(
+                self.path, connect_timeout=STORE_PROBE_CONNECT_TIMEOUT_S))
+        self._started = clock()
+        #: The first retry is one whole cadence away: `open_ledger` has just
+        #: tried this very path and failed, microseconds ago.
+        self._next_try = self._started + self.retry_every_s
+        #: Connect attempts spent, the successful one included.
+        self.attempts = 0
+        #: The last attempt's failure, for a reader who has the summary row and
+        #: not the log. A socket error and a path; never scene content.
+        self.last_attempt_error: str | None = None
+        #: The socket client, once one has taken a row. `None` is degraded.
+        self.sock: StoreSocketLedger | None = None
+        #: Monotonic seconds from this sink's construction to the upgrade.
+        self.upgraded_after_s: float | None = None
+
+    # ---- the two write legs ------------------------------------------------
+
+    def append(self, value: dict[str, Any], *, writer: str = WRITER) -> None:
+        sock = self._live()
+        if sock is not None:
+            sock.append(value, writer=writer)
+            return
+        super().append(value, writer=writer)
+
+    def set(self, table: str, key: str, value: dict, *, writer: str) -> None:
+        sock = self._live()
+        if sock is not None:
+            sock.set(table, key, value, writer=writer)
+            return
+        super().set(table, key, value, writer=writer)
+
+    # ---- the cadence -------------------------------------------------------
+
+    def _live(self) -> StoreSocketLedger | None:
+        """The socket if this sink holds one, else AT MOST ONE attempt per cadence.
+
+        The two early returns are the whole guarantee: once upgraded this is an
+        attribute read, and while degraded a write that arrives before
+        `_next_try` costs a clock read and nothing else. The cadence is
+        advanced BEFORE the attempt, so an attempt that blocks on a pathological
+        listener cannot be followed immediately by another one.
+        """
+        if self.sock is not None:
+            return self.sock
+        now = self._clock()
+        if now < self._next_try:
+            return None
+        self._next_try = now + self.retry_every_s
+        self.attempts += 1
+        candidate = self._make_socket()
+        try:
+            candidate._connect()
+        except OSError as exc:
+            self.last_attempt_error = f"{type(exc).__name__}: {exc}"
+            candidate.close()
+            return None
+        if not self._upgrade(candidate, now):
+            self.last_attempt_error = (
+                candidate.last_failure or "connected, but the upgrade row did not land")
+            candidate.close()
+            return None
+        return self.sock
+
+    def _upgrade(self, candidate: StoreSocketLedger, now: float) -> bool:
+        """Commit the upgrade if, and only if, a row LANDS in the store.
+
+        THE COUNTED ROW IS THE INSTRUMENT, and it is numbers and flags only:
+        the attempts spent, how long the sink was degraded, the cadence that
+        paced it (so a reader of the row needs no copy of this file to know
+        what bound it), how many ledger rows and keyed writes went to the log
+        in that time, and `replayed: 0` -- which is not a placeholder, it is
+        the statement that those rows are NOT in the store and are not coming.
+
+        It asserts the EFFECT and not the call: `StoreSocketLedger.append`
+        swallows and counts its own transport failures and never raises, so a
+        bare `append` here would have proved only that the method was called.
+        `consecutive_failures` and `last_ok_ts` are the candidate's own reading
+        of whether the row reached the store.
+        """
+        row = {
+            "event": STORE_UPGRADED,
+            "attempts": self.attempts,
+            "degraded_s": round(now - self._started, 3),
+            "retry_every_s": self.retry_every_s,
+            "logged_rows": len(self.rows),
+            "logged_sets": len(self.sets),
+            "replayed": 0,
+        }
+        candidate.append(row, writer=WRITER)
+        if candidate.consecutive_failures or candidate.last_ok_ts is None:
+            return False
+        self.sock = candidate
+        self.upgraded_after_s = row["degraded_s"]
+        log.warning(
+            "perception: the store socket at %s answered after %.3f s and %d "
+            "attempt(s); %d ledger rows and %d state writes went to the log only "
+            "in that time and are NOT replayed",
+            self.path, row["degraded_s"], self.attempts,
+            row["logged_rows"], row["logged_sets"],
+        )
+        return True
+
+    # ---- what the tick already reads off its sink --------------------------
+
+    def close(self) -> None:
+        """Let go of the socket, if this sink took one.
+
+        `PerceptionTick.run` calls `close` through `getattr` at shutdown and a
+        `LogLedger` had nothing to close. This one can, and must: an asyncio
+        `StoreServer` cannot finish `wait_closed()` while a client connection
+        is open, so a sink that upgraded and never closed would hang the
+        brain's shutdown (`StoreSocketLedger.close`).
+        """
+        if self.sock is not None:
+            self.sock.close()
+
+    @property
+    def failures(self) -> int:
+        """Store writes that did not land -- `faults.store_writes`' source.
+
+        While degraded this is EVERY write, because every write is a store
+        write that went to the log instead, and THAT IS THE NUMBER THE OUTAGE
+        NEVER PRODUCED: 12.5 minutes of `tick_summary` rows carrying
+        `faults.store_writes` 0 and `store` null while not one row reached the
+        store. After the upgrade it is the socket client's own lifetime count;
+        `PerceptionTick._store_failures_this_window` clamps the step at 0 and
+        its comment already names "a client swapped mid-run".
+        """
+        if self.sock is not None:
+            return int(self.sock.failures)
+        return len(self.rows) + len(self.sets)
+
+    def snapshot(self) -> dict[str, Any]:
+        """The `tick_summary.store` reading, degraded or upgraded.
+
+        The keys are `StoreSocketLedger.snapshot`'s six and no others
+        (`row_keys.TICK_STORE`'s comment names them), so no reader of that row
+        needs anything new. While degraded `ok` is False, `last_ok_ts` is None
+        and `last_failure` is why the socket was not there: exactly the reading
+        the outage's own rows did not carry, on the row a reader already has.
+        """
+        if self.sock is not None:
+            return self.sock.snapshot()
+        logged = len(self.rows) + len(self.sets)
+        return {
+            "calls": logged,
+            "failures": logged,
+            "consecutive_failures": logged,
+            "ok": False,
+            "last_ok_ts": None,
+            "last_failure": self.last_attempt_error or self.why,
+        }
+
+
 def _no_pose_get(table: str, key: str) -> None:  # noqa: ARG001
     """The `get` a `LogLedger` does not have. Always `None`, never a raise.
 
@@ -476,7 +745,28 @@ def _no_pose_get(table: str, key: str) -> None:  # noqa: ARG001
 
 
 def open_ledger(path: str | None = None) -> tuple[LedgerSink, str]:
-    """The store socket if it is there, the log if it is not. Says which."""
+    """The store socket if it is there, the log if it is not. Says which.
+
+    TWO `LogLedger`s WITH TWO DIFFERENT CAUSES, AND ONLY ONE OF THEM RETRIES.
+    The cause is the reason string this function already returned, and the two
+    causes are two classes, so the disabled one has no retry code to reach
+    rather than a flag that could be set wrong:
+
+      * `PERCEPTION_STORE_SOCKET` EMPTY is the socket DELIBERATELY DISABLED --
+        every `--record` and `--replay` cell forces it (results 31 Part C, "why
+        the tick's store sink is OFF for every cell"), `bench/31/.../run_partd.py`
+        and `partC2/run_c2.py` set it empty on purpose, and a box with no brain
+        on it runs this way for ever. A sink that started polling a path nobody
+        asked for would spend a connect every cadence for the life of those
+        runs, and on this box -- where the env file points at the LIVE socket --
+        a replay could end up writing a person into the live room. It stays a
+        plain `LogLedger`.
+
+      * A SOCKET THAT WAS ASKED FOR AND DID NOT ANSWER is the 2026-10-17
+        outage, and it is the one that retries: `RetryingLogLedger`, which
+        upgrades itself the moment the socket answers and writes a counted row
+        saying so.
+    """
     p = path or os.environ.get("PERCEPTION_STORE_SOCKET", DEFAULT_SOCKET_PATH)
     if not p:
         return LogLedger("PERCEPTION_STORE_SOCKET is empty"), "log (socket disabled)"
@@ -486,11 +776,15 @@ def open_ledger(path: str | None = None) -> tuple[LedgerSink, str]:
     except OSError as exc:
         why = f"{p}: {type(exc).__name__}: {exc}"
         log.warning(
-            "perception: no store socket at %s (%s); ledger rows go to the log. "
+            "perception: no store socket at %s (%s); ledger rows go to the log "
+            "and THE SOCKET IS RETRIED every %.1f s until it answers, when this "
+            "sink upgrades itself and writes a '%s' row. "
             "The brain skips the socket when its parent directory does not exist "
-            "(deploy/brain.service, 'No /run/hexapod').", p, exc,
+            "(deploy/brain.service, 'No /run/hexapod').",
+            p, exc, STORE_RETRY_EVERY_S, STORE_UPGRADED,
         )
-        return LogLedger(why), f"log ({why})"
+        return (RetryingLogLedger(why, path=p),
+                f"log ({why}); retrying the socket every {STORE_RETRY_EVERY_S:g}s")
     return sink, f"store socket {p}"
 
 
@@ -1879,8 +2173,10 @@ def _replay(args: Any, config: Config, sink: LedgerSink, where: str) -> int:
 __all__ = [
     "DEFAULT_SOCKET_PATH", "INGEST_ONLY", "RING_TICKS", "SNAPSHOT_ENV",
     "STAGES_ENV",
+    "STORE_PROBE_CONNECT_TIMEOUT_S", "STORE_RETRY_EVERY_S", "STORE_UPGRADED",
     "SUMMARY_EVERY_S", "WRITER",
-    "LedgerSink", "LogLedger", "PerceptionTick", "Stage", "StageRing",
+    "LedgerSink", "LogLedger", "PerceptionTick", "RetryingLogLedger", "Stage",
+    "StageRing",
     "StoreSocketLedger", "WindowCounters", "build_stages", "main", "open_ledger",
 ]
 
