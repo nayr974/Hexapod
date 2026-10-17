@@ -1380,7 +1380,36 @@ E  AssertionError: {'mind': 'try', 'nightly': 'with'}: an attach is back
    inside a `with contextlib.suppress`. ...
 ```
 
-### 8.4 Gates
+### 8.4 The receipt was RED on a count in a test's NAME
+
+`gates211c` (LIGHT, 14:13:25Z -> 14:22:39Z) read `lint 0, test 2` with
+`foreign=0` at every census — a genuine red, one failure:
+
+```
+FAILED tests/rules/test_swallowed_exception.py::
+       test_the_eleven_sites_are_the_eleven_that_are_declared
+```
+
+Adding two legitimate swallow sites made thirteen, and the pin asserted
+eleven **with the count in the function's own name**. The equality was right
+and is kept — a site arriving must be visible, and a site vanishing just as
+much — but the number in the name turned a correct change into a red whose
+message is an arithmetic disagreement with an identifier.
+
+This repo already records the shape: *"a count on a surface under
+development rots on its next commit and teaches a reader to check a number
+instead of listing the keys."* The NAME is the worst place for it, because
+renaming is the repair a reader is least likely to reach for; the tempting
+alternative is to edit the literal and leave the name lying. Renamed to
+`test_THE_DECLARED_SITES_ARE_THE_ONES_IN_THE_TREE`, with the two new sites
+listed and commented.
+
+That makes three this task: an arm that went vacuous when its subject
+ceased, a set whose emptiness needed its own assertion, and a count in an
+identifier. All three are the same thing from different sides — a test
+whose subject moved out from under its wording.
+
+### 8.5 Gates
 
 ```
 tests/rules/test_boundary_one_zone.py          14 passed  (13 + the attach arm)

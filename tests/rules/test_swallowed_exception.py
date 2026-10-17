@@ -227,13 +227,32 @@ async def test_the_2026_09_25_line_itself_leaves_the_pre_warm_row(store, monkeyp
     assert brain.ready is True, "and readiness is still set, as before"
 
 
-def test_the_eleven_sites_are_the_eleven_that_are_declared():
-    """The four of 2026-09-28, and the seven task 123's census chose."""
+def test_THE_DECLARED_SITES_ARE_THE_ONES_IN_THE_TREE():
+    """Every swallow site, asserted EQUAL and listed by name.
+
+    The four of 2026-09-28, the seven task 123's census chose, and the two
+    211 step 2c added for the attaches in `_lifespan`.
+
+    **THE COUNT LEFT THIS TEST'S NAME ON PURPOSE** (2026-10-17). It was
+    `test_the_eleven_sites_are_the_eleven_that_are_declared`, and adding two
+    legitimate sites turned a correct change into a red whose message was an
+    arithmetic disagreement with a function name. This repo already records
+    the shape -- "a count on a surface under development rots on its next
+    commit and teaches a reader to check a number instead of listing the
+    keys" -- and a count in the NAME is the worst place for it, because
+    renaming is the one repair a reader is least likely to reach for.
+
+    The EQUALITY stays, and is the point: a site arriving must be visible
+    here, and a site vanishing just as much.
+    """
     assert bk.SWALLOWED_SITES == {
         "context.prefix_warm", "context.warm_outer",
         "history.reseal", "history.reseed_row",
         "voice_admission.onset", "voice_admission.engine", "gateway.ambient_hold",
         "history.boundary", "turn.gate.presence", "turn.gate.rest", "turn.gate.floor",
+        #: 211 step 2c: the mind's and the nightly's attach in `_lifespan`,
+        #: which were `contextlib.suppress` and left no row at all.
+        "mind.attach", "nightly.attach",
     }
 
 
