@@ -1,0 +1,716 @@
+# Task 211: every stamp the model reads is in the robot's one zone
+
+Box: gx10-2 (code, tests, receipt). gx10-1 publishes and takes the first read
+after. Brief: `docs/tasks/211-every-stamp-the-model-reads-is-in-the-robots-one-zone.md`.
+**Serves `docs/architecture/personality.md` sections 7.1 and 7.2.**
+Audit row: none moved — see section 6.
+
+Ryan, 2026-10-16 23:0xZ: *"there's some inconsistancy in the context log's
+timestamps that I think is throwing the model off."* The inner life's `## Now`
+line read 3:49 PM PDT, the recalled events beside it read about 10 PM, and the
+pass spent its words on the gap instead of on what it was for. The reflection's
+own text is the robot's and is not quoted here or anywhere in this file.
+
+---
+
+## 1. The census, taken before any edit
+
+Every site under `brain/src/brain/` that puts a wall-clock stamp into text a
+model reads. Found by walking the call graph out of each prompt assembler, not
+by one grep for `strftime` — a stamp can arrive already formatted by its
+writer. Re-read in the tree at 2026-10-17 00:4xZ for this file rather than
+quoted from the working session, per the citation rule.
+
+Rows are cited by FUNCTION where this landing moves the lines around them,
+because a number written beside an edit the same commit makes is the
+stale-citation rule's birth case: 167 cited a line its own comment had just
+pushed down. Line numbers appear only where the line is not being edited, and
+row 2's name a commit.
+
+| # | Site | Renders | Zone | Where the zone comes from | Names the zone? |
+|---|------|---------|------|---------------------------|-----------------|
+| 1 | `context/blocks.py`, `render_now` | the `## Now` line | robot's | `ZoneInfo(tz)` through the assembler | **yes**, `%Z` |
+| 2 | `context/recall.py`, `_short_ts` (at `:870-874` **in `348ce7ea`**, deleted by this landing) | a recalled line's stamp | **none — stored UTC, unconverted** | — | **no** |
+| 3 | `context/history.py:779,785,791` (`line_stamp`, `line_day`, `day_label`) | the history region's line stamps and day markers | robot's | a real `tzinfo` from `assembly.py:929`, `ZoneInfo(self.tz)` | no (agrees with Now) |
+| 4 | `context/self_block.py:429` | `at HH:MM` on a story line | robot's | `ZoneInfo(ctx.tz)` | no (agrees with Now) |
+| 5 | `mind_loop/brief.py:231,429` | `%H:%M` and `%a %H:%M` | robot's | `local_dt(inp.now, inp.tz)` | no (agrees with Now) |
+| 6 | `context/prelude.py:222` | `Today is <weekday, month day, year>` | **the BOX's** | `service_day` ← `store/boundary.py:_local_now`, a bare `.astimezone()` | n/a (a date) |
+| 7 | `context/views.py:167,219,239` | `Rendered <iso>` in `SELF.md`, `ROOM.md`, the mind views | UTC | `_dt.UTC`, explicit | **yes**, `+00:00` in the isoformat |
+
+**Row 2 is the defect Ryan found.** `str(ts).replace("T", " ")` then `text[:16]`,
+under a comment reading *"minute granularity, like `## Now`"*. It was like
+`## Now` in its granularity and unlike it in its zone, which is the dimension a
+reader uses it in. `2026-10-16T22:38:..Z` rendered as `2026-10-16 22:38` beside
+a Now line reading `3:49 PM PDT`; 22:38Z **is** 3:38 PM PDT. The stale-comment
+fault inside a renderer: the comment asserts the property the line does not
+implement.
+
+**Row 6 is a second defect, one layer up and on a DATE, and it is not fixed in
+this landing.** It is step 2b, its own commit and its own receipt, landed after
+gx10-1's 05:00Z exposure read. Latent on this box by coincidence — gx10-2's box
+zone is `America/Vancouver`, the robot's — so a fix validated here alone shows
+nothing, which is stated again in 2b's own results.
+
+**Row 7 is NOT a defect, and the brief was wrong about it.** Brief 211 says
+`views.py`'s banner "is model-visible by its own docstring". Its docstring says
+the opposite: the files are *"an export … for a person with a text editor, for
+`scp`, for a diff after a night of nightly jobs"*, *"Nothing in `brain/` opens
+them"*, and `tests/rules/test_context.py:1858
+::test_nothing_reads_the_rendered_views` asserts it by AST over the whole
+`brain/src/brain` package. Checked outside that package too: no reader of
+`ROOM.md`, `SELF.md` or `STORY.md` in `mind/`, `perception/`, `body/`,
+`prompts/`, `tools/` or `deploy/` — the hits there are all prose about what the
+files show. `prompts/AGENTS.md` names `SELF.md` and `STORY.md` to the model,
+but their CONTENT reaches it through the context blocks built from the rows,
+never by reading the file.
+
+The brief's error is traceable and worth recording, because it is a shape that
+will recur: `views.py`'s docstring OPENS by quoting `docs/contracts/store.md`'s
+Scope line, *"The markdown surfaces **the model reads** (`SELF.md`, `STORY.md`,
+`ROOM.md`, `memory/*.md`)"*, and then spends four paragraphs contradicting it.
+The brief read the quoted contract sentence and stopped before the module's own.
+**A quotation inside a docstring is the quoted document's claim, not the
+module's.** The contract prose is the stale half and is the planning session's
+to correct (it owns `docs/contracts/`); routed, not edited here.
+
+Row 7 also differs from row 2 in the way that matters: its isoformat carries
+`+00:00`, so a reader of one line can tell its clock. Row 2 carried no zone at
+all. The discriminator for "is this stamp a defect" is not "is it UTC" but
+"can a reader of this one line tell which clock it is on" — rows 1 and 7 can,
+rows 3, 4 and 5 agree with the Now line in the same prompt, and row 2 could not.
+
+### A citation in the brief that does not resolve
+
+Brief 211 named `history.py:2238` (`at=record.get("at")`) as a candidate for
+the briefing renderer. That line is `adopt_summary`, the summary's ADOPT site,
+not a renderer — the planning session labelled a line from its field name. The
+brief was corrected at 23:28Z from this census before any edit was made. The
+briefing's own renderer carries no raw stamp into prompt text; `inner_life.py:468-470`
+holds `scene_ts` and `briefing_at` as raw ISO strings and uses them at `:365-384`
+to ARM triggers by comparison, never rendering them.
+
+---
+
+## 2. The one renderer
+
+`brain/src/brain/context/stamps.py` (new): `MINUTE_FMT = "%Y-%m-%d %H:%M"` and
+`render_stamp(ts, tz)`.
+
+- **It takes a `tzinfo`, never a zone name.** Task 110 B.5 passed a zone name
+  into a component declaring `tzinfo | None`, two modules agreeing on the word
+  `tz` and disagreeing on its type, and every one of Ryan's turns errored for
+  six minutes after the unmute. The annotation is `_dt.tzinfo | None`.
+- **`tz=None` renders UTC, deliberately not `.astimezone()`.** A bare
+  `.astimezone()` reads the BOX, which on this box happens to be the robot's
+  zone — the fix would then be green here and wrong on gx10-1. The one choice
+  in this module that exists to stop this box hiding the bug. Pinned by its own
+  arm (`test_no_zone_renders_utc_and_not_the_boxs_zone`).
+- **It never raises.** An unparseable stamp returns `""`: a recalled line losing
+  its date is a smaller harm than a turn losing its context block.
+- **It is a module, not a helper in either file,** because two renderers that
+  must agree is the shape this project has paid for repeatedly (`brain/row_keys.py`
+  exists for it; `pcm_sec` against `pcm_seconds`; `present_duration_s` against
+  `present_s`). One function both modules import.
+
+Wiring: `recall.py:86` imports it, `_line(hit, tz)` calls it at `:880`,
+`_short_ts` is deleted, and `tz` is threaded through `recall()` and
+`render_recall_block()`. The zone reaches it from the assembler, the same
+`ZoneInfo` the Now block resolves and not a second constant —
+`app.py`: `recall=functools.partial(recall_for_turn, tz=ZoneInfo(self.assembler.tz))`.
+
+### Token cost: unchanged, by construction rather than by measurement
+
+The pre-fix renderer was `str(ts).replace("T", " ")` then `text[:16]` — sixteen
+characters. `MINUTE_FMT` is `%Y-%m-%d %H:%M` — sixteen characters. The rendered
+stamp's width is identical on both sides, so the recalled line's byte count
+cannot move and no line can be pushed out of `BLOCK_TOKENS` by this change.
+Only the VALUE differs. The measured line (66 chars / 28 tokens, unchanged
+across the fix) agrees, and the derivation is the stronger statement because it
+holds for every stamp rather than for the fixture's.
+
+### What did NOT go through the helper, and why — a deviation from step 2
+
+Step 2 says every row in the table renders through the one helper. Rows 1, 3, 4
+and 5 do not, and I did not route them:
+
+They already take a real `tzinfo` and already render in the robot's zone; what
+they do not share is a FORMAT. Row 1 is `%A, %B %-d, %Y · %-I:%M %p %Z`, row 3
+is three different formats, rows 4 and 5 are `%H:%M` and `%a %H:%M`. Putting
+them through one function means giving it a format parameter, which is the
+retyped format string the brief forbids, relocated into an argument. The
+property the brief is actually protecting — no site renders a stamp without the
+robot's zone — is held for those rows by their own construction sites, and row 3's
+is **checked** at `assembly.py:929` rather than assumed, which is what step 1
+asked for.
+
+Recorded as a deviation rather than silently met: a reader comparing the brief's
+"every row through one helper" against the tree will find four rows that are not,
+and this is the reason.
+
+---
+
+## 3. The tests, and the red that came first
+
+`tests/rules/test_stamps_one_zone.py`, five arms.
+
+The fixture is `UTC_STAMP = "2026-10-17T05:30:00.000Z"` → `LOCAL_DAY = "2026-10-16"`,
+`LOCAL_HHMM = "22:30"`. **The UTC and local DAYS differ**, which is where a
+wrong renderer and a right one part; a fixture whose two sides agree on the date
+is the tidy input that proves nothing.
+
+| Arm | Asserts | Red-first evidence |
+|-----|---------|--------------------|
+| 1 `test_a_recalled_stamp_is_the_robots_local_day_and_hour` | the LOCAL day and hour on a hit whose UTC day differs | red on the pre-fix `_short_ts` with the UTC hour in the message |
+| 2 `test_recall_and_the_now_line_agree_to_the_minute` | the recall stamp and the Now line, same instant, one prompt | the comment's claim, made true and pinned |
+| 3 `test_no_prompt_renderer_builds_a_stamp_by_slicing_an_iso_string` | AST: no `replace("T", " ")` under `context/` | driven red by a planted site first |
+| 4 `test_the_renderer_fails_soft_and_reads_a_naive_stamp_as_utc` | `""` for None/empty/garbage; a naive stamp read as UTC | — |
+| 5 `test_no_zone_renders_utc_and_not_the_boxs_zone` | `tz=None` is UTC, not the box | the arm that stops this box hiding the bug |
+
+Arm 3 is found by AST, not grep, so a comment or docstring mentioning
+`replace("T", " ")` does not count — a grep denominator that matches the prose
+explaining its own rule is this project's recorded fault.
+
+### Arm 3 is narrower than the brief asked, and where it is closed
+
+Step 3 named three shapes (`replace("T", " ")`, slice-to-16, and tz-less
+`fromtimestamp(...).strftime`) over two packages (`context/` and `mind_loop/`).
+Arm 3 as landed pins **one shape over one package**. The gap is real: the
+tz-less `fromtimestamp(...).strftime` shape is exactly what a new renderer
+reaches for, and it is the shape row 7 uses.
+
+It is closed in **2b's commit**, not left open, because 2b is already adding an
+AST pin over `store/` and `context/` for bare `.astimezone()` and the two walks
+are one walk. The pin needs an allowlist: row 7's three sites are legitimately
+UTC and not model-visible, so they are named individually with that reason and
+the allowlist is asserted to be exactly those three, so a new offender cannot
+hide inside it.
+
+---
+
+## 4. Privacy
+
+Fixture text only. No live hit, snippet or label was rendered, printed or
+quoted — not into a transcript, a log, this file, or a peer message. The census
+reports sites and zones; it reads no rows. The robot's own reflection, which is
+what Ryan pasted, is not quoted anywhere in this landing.
+
+---
+
+## 5. Receipt and publish
+
+### The first run was RED, and the cause was the 210 counter fix riding along
+
+`gates211`, FULL, tree `5d0f1bb460b5c2e2884e6519692c9122d997bc20`, HEAD
+`01c79c88`, 23:24:27Z → 00:28:05Z. **`sum-of-exits 6 over 5 gates`:** lint 0,
+test 2, test-overlay 0, test-orders 2, test-clock 2. Log kept at
+`~/bench-archive/211/red-5d0f1bb4/`.
+
+All three reds were the SAME single test, failing identically in all four suite
+runs: `tests/rules/test_perception_entity_key_rung.py::test_the_ladder_only_goes_up_now_and_the_counters_say_which_way`.
+The test-clock gate's *"1 CALENDAR FINDING: a literal the clock has walked
+past"* at +30, +180 and +400 is that same test under a shifted clock, not a
+date literal — the gate words any red it did not expect that way, which this
+file's rules section already records and which cost nothing here only because
+the unshifted run named the same test.
+
+**The cause.** That test's `assert stage.describe()["counters"] == {...}` is the
+`PersonsStage` counters-block membership pin, as an exact dict. 210's counter
+fix added `arrival_wakes_minted` and `arrival_wakes_latched` to that block, so
+the equality read six keys against four.
+
+**The pin did its job; the publish looked one level too low.** The publish
+site's own comment names `test_perception_identity_linger.py`'s exact-dict pin
+on the **tracker's** counters and deliberately stays out of that block — *"a
+counter added there would red a file this change has no business in"* — and
+never asked whether the **stage's** own counters were pinned the same way. They
+are, in a file the change never touched. Knowing the shape of a trap one level
+down did not prevent walking into it one level up.
+
+**And the test written to close gx10-1's gap could not have caught it.**
+`test_the_arrival_counters_reach_a_surface_and_are_a_PAIR` asserted the two
+names appeared in `inspect.getsource(PersonsStage.describe)` — a claim about the
+FILE, not the dict — under a docstring that said it drove `describe()`. A
+source grep cannot see a publish fail. The comment-asserts-a-property-the-line-
+does-not-implement fault, inside the test written hours earlier to close a gap
+of exactly that shape.
+
+**The two repairs** (`150d156c`, rebased as `df7f275e`):
+
+1. The ladder test takes the pair, **read from the stage rather than as
+   literals**. That assertion's subject is the ladder; these two are a foreign
+   pair owned by `test_perception_arrival_wake.py`. As literals they would red
+   the ladder test on any legitimate arrival-wake change and send the reader to
+   the wrong file. Read from the stage, membership stays pinned — a third
+   counter arriving still reds here, which is what the equality is for — and
+   the values stay with their owner.
+2. The arrival-wake test now **drives** `describe()` for the values and reads
+   the source for the sites. Both kept; either alone is an instrument that
+   cannot fail.
+
+Both new checks were driven red once by reverse-applying the minted publish from
+`people.py` behind a snapshot (2 failed, 31 passed), and the file restored
+byte-identical (sha256 `bb0b1881…`, `git diff` on the path empty afterwards).
+
+### The rule that would have caught it, and the three denominators it took
+
+gx10-1's wording, which is better than mine: *a comment that identifies a trap
+asserts nothing about the second instance of the same trap — if anything it
+retires the search.* The check is to **enumerate every exact-shape counters pin
+in the span and show the count**, not to dodge the one already known.
+
+Run afterwards, the enumeration failed twice before it was right:
+
+| Method | Count | Verdict |
+|--------|-------|---------|
+| grep, by variable name | 2 | missed one |
+| AST, by variable name | 15 | **missed the one that went red** |
+| AST, by dataflow | 3 | correct |
+
+The AST-by-name sweep excluded its own motivating case because the assertion
+reads `assert described == {...}`, where `described` is bound from
+`stage.describe()["counters"]` on the line above: **a filter keyed on a NAME
+cannot see a rename.** A check written to answer the denominator rule produced a
+confident 15 that did not contain the defect it was written for — the third
+wrong denominator in one repair, each blind in a different direction.
+
+The true population, which is what belonged in front of the publish:
+
+| Pin | Shape | Block |
+|-----|-------|-------|
+| `test_perception_entity_key_rung.py:1004` | exact dict | the **stage's** counters — went red |
+| `test_perception_identity_linger.py:607` | exact dict | the **tracker's** counters |
+| `test_perception_identity_linger.py:574` | set of keys | the **ledger's** counters |
+
+The publish-site comment named `test_perception_identity_linger.py` as the
+hazard, and staying out of the tracker block dodged **both** of that file's
+pins — which is likely why the search felt finished. Two of three avoided by
+one named instance, and the third sat in the file nobody was looking at.
+
+### The batching deviation
+
+Brief 211 says *"Brain code only, so LIGHT unless the census reaches
+perception."* The receipt classified **FULL**, and the classifier is right: the
+span carries `perception/src/perception/people.py`. That path is not 211's — it
+is the 210 counter fix gx10-1 asked for at 210's publish, committed in the same
+commit as 211's renderer because both were in hand at the same moment.
+
+**The cost of that batching is this landing's whole story.** A LIGHT receipt is
+two gates and about twelve minutes; FULL is five gates and about sixty-four. The
+bundle bought a FULL receipt, then spent it going red on the perception half,
+and the brain half — which was green in every run — waited on it. Had the two
+landed separately, 211 would have taken a twelve-minute LIGHT receipt and gx10-1's
+counter fix would have taken its own FULL one, and the red would have named its
+own subject instead of arriving under 211's name.
+
+Recorded as a deviation taken by this worker, with its reason (both changes in
+hand, one receipt looked cheaper) and its measured cost (the above). The rule it
+re-earns is the repo's own: a receipt certifies a SPAN, and a span that mixes
+two subjects reports one verdict for both.
+
+### The second run
+
+`gates211b`, FULL, tree `8e61a865ba99a20b766faed4457f3058c756fcc2`, HEAD
+`df7f275e`, rebased onto origin/main `348ce7ea` (incoming was docs-only — five
+paths, all `CLAUDE.md` and `docs/` — so the union brought no code). Announced to
+gx10-1 directly with its tree and due time, per run and not per task. Armed
+through `tools/arm_watcher.sh` (unit, absolute path, `WorkingDirectory`,
+`RuntimeMaxSec=5400`, first log line read before it was called started).
+
+**GREEN.** `RECEIPT end 2026-10-17T01:39:35Z — sum-of-exits 0 over 5 gates:
+lint 0 test 0 test-overlay 0 test-orders 0 test-clock 0`, unit exited 0, and
+the receipted tree asserted equal to the pushed tree (`8e61a865`) before the
+push ran.
+
+The clock gate's verdict is its own line — *"OK: the 5 known artefacts and
+nothing else"* at +30, +180 and +400 — never an anchored-`FAILED` count, which
+reads 5 on a clean run of that gate and 0 only if the artefacts had stopped
+failing.
+
+Suite total **9039 passed**, 14 skipped, 13 deselected, 1 xfailed. It
+reconciles exactly against the red run's `1 failed, 9038 passed`: 9039 either
+way, two tests modified and none added.
+
+**No window cost.** A gx10-2 receipt stops nothing — Tier A is on gx10-1 and
+was bound and serving throughout — so there is no outage interval to count his
+turns or any other consumer's calls inside.
+
+### The push
+
+Route `--push-docs-union 8e61a865`, because origin moved five commits under the
+receipt while it ran (the planning session's; recorded by it as a crossing of
+its own standing rule to hold pushes during an announced receipt). The route
+survives it: all nine incoming paths classify as docs, so no code subtree moved.
+
+The gate's own output settled the clause no reader could: `incoming verdict 0`,
+`READ DEPENDENCIES (0)` over 366 scanned tracked files, three non-Python
+mentions in shell comments only, twelve code subtrees `same`, union lint 0
+(ruff, shadow-lint 616 files, record-check clean), and `union test SKIPPED: the
+span classifies FULL, whose receipt ran five gates`.
+
+Two things the push itself taught:
+
+**The gate refused once first** — `TREE DIRTY (11 lines)`, exit 4 — on the
+receipt's own untracked artefacts. They are the run's record, so they moved to
+`~/bench-archive/211/green-8e61a865/` rather than being deleted, and the tree id
+was re-read as unchanged before the second attempt.
+
+**And the base-must-be-merge-base error happened one command before the one
+that mattered.** `union_check.py HEAD origin/main` reported `CODE ARRIVED` over
+this worker's own seven unpushed paths; with `merge-base` as the base it exits
+0. CLAUDE.md records three prior instances. It is the fifth wrong denominator
+of the night and **the first an instrument caught rather than a peer** — and it
+came one command after hand-rolling an AST sweep for the read-dependency
+question that `union_check.py` already answers, which is the repo's
+*a-check-a-tracked-tool-can-answer-is-not-retyped* rule, broken by the worker
+who had quoted it at the other box that evening.
+
+### Landed
+
+The push rebased both commits, so the hashes quoted while the receipt ran
+resolve on no ref. Mapped by patch-id and verified with
+`merge-base --is-ancestor` after a fetch at 01:40:43Z:
+
+| pre-rebase | landed | what |
+|------------|--------|------|
+| `00c7ff35` | **`a30e4ce0`** | 211's renderer, and 210's counter reaching a surface |
+| `df7f275e` | **`16b75308`** | the counters-pin repair |
+
+`a30e4ce0` is the hash gx10-1's publish step line names.
+
+### Publish — and it is TWO units, not one
+
+gx10-1 publishes in its next gated restart. The step line reads, from the new
+child's first recall render, the zone it rendered in — a row or a count, never a
+line of recalled text.
+
+**`a30e4ce0` spans two units and only one of them is the brain.** Its six paths
+are `brain/app.py`, `context/recall.py`, `context/stamps.py` (the brain's),
+`perception/src/perception/people.py`, and two test files. Nothing under
+`brain/` imports `perception` — zero import sites — so a brain restart publishes
+the renderer and leaves the counter pair absent. The precedent is exact and on
+the books: 2026-09-24, a brain restart reported as publishing task 88 whose gist
+half lived in the perception unit, caught by that unit's uptime rather than by
+the numbers.
+
+**And the counter pair is not on `/health`, which is the finding that made the
+fix necessary.** They are attributes of a `PersonsStage` in the PERCEPTION
+process; `/health` is served by the BRAIN. Results 210's step line specified a
+read no surface either box has could satisfy, and `a30e4ce0` did not move them
+to `/health` — it gave them a surface in the process that owns them:
+`PersonsStage.describe()["counters"]` → `tick.py:860`'s `"stage_counters"` →
+the perception `tick_summary` row, under the `persons` key.
+
+The read is `json_each`, never `json_extract`: the sibling keys on that row are
+literally `persons.ledger` and `persons.tracker`, names containing dots, so a
+path read parses the dot as nesting and returns NULL for ever. `persons` itself
+carries no dot and would work by luck; the walk is used anyway, because the next
+counter a reader reaches for is on `persons.tracker` — which is exactly where
+this bit twice before, the second time three hours after the rule was quoted.
+
+**`arrival_wakes_minted` is new, so before the perception restart it is ABSENT
+from the row, not zero**, and the before-side prints that word. The pair exists
+so that `latched 0, minted 0` (an empty house) is distinguishable from
+`latched 0, minted 5` (a latch that never fired); an absent `minted` destroys
+the one distinction the counter was added for.
+
+---
+
+## 6. The architecture of record
+
+No audit row moved. The census changed nothing about what section 7.2 says
+runs: every site it names was already running, and the defect was the zone one
+of them rendered in, not whether it rendered. Section 7.1's sentence is the
+planning session's to add — it owns the prose.
+
+---
+
+## 7. The day-key census, for 2b
+
+Step 2b asks the worker to name every WRITER and READER of a day key from the
+source. Read in the tree 2026-10-17 00:5xZ. gx10-1's remaining queue was gated
+on this.
+
+**Writers — exactly one function.** `Store.day_boundary` (`store.py:421-455`)
+writes two rows:
+
+- `state.day_boundary`, whose `$.service_day` is `service_day(now).isoformat()`,
+  set **unconditionally** at `:438` — every boundary write stamps a box-zoned day;
+- `state.session_id`, set to `session_id or default_session_id(now)`, where
+  `default_session_id` is the day key as a string.
+
+Its three production callers: `app.py:2033` (boot, `writer="brain.app"`),
+`scheduler/handlers.py:56` (the 04:00 cron), `console/api.py:1809` (the console
+button).
+
+**Readers.** `prelude.py:293-305` (the row first, `service_day(now)` as the
+fallback), `prelude.py:396` (the second fallback), `prelude.py:222` (renders
+`Today is`), `prelude.py:232` (**selects** which `memory/<day>.md` files load),
+`prelude.py:245` (**labels** them "today" / "yesterday"), `app.py:5382` and
+`app.py:5743` (publishes to `/health`), `console/api.py:1801-1809`.
+
+**Not day-key sites despite the spelling.** `gateway_voice/server.py:93,141` and
+`body/server.py:313,363` each have a `default_session_id` **parameter** with a
+literal default; neither imports `boundary`. A grep for the name returns four
+hits that are not the function — the two-spellings trap in the one direction
+that inflates rather than hides.
+
+### A correction to the brief's census shape — same conclusion, different mechanism
+
+Brief 211 says `day_boundary`'s "three production callers all name a session id,
+so `default_session_id` … is a fallback". **Two of the three deliberately do
+not.** `scheduler/handlers.py:44` defaults `session_id` to `None` under a
+docstring saying the store should name the day's session after the service day,
+and `console/api.py:1805` reads `body.get("session_id") or None` under a comment
+calling it "optional and usually absent". So the day key **becomes the session
+id nightly, by design**.
+
+The brief's conclusion survives — the exposure really is the fallback path and
+first boot — but for the other reason it already states: the boundary job fires
+at 04:00 Vancouver = 11:00Z, an instant where the UTC and Vancouver dates agree,
+so the stored day is right by coincidence on a UTC box. The mechanism is what a
+later reader reasons from, so it is corrected here rather than left to stand
+because the answer matched.
+
+### The day key is not only rendered
+
+`prelude.py:232` uses it to SELECT the `memory/<day>.md` files and `:245` to
+LABEL them. In the 04:00Z–10:00Z window on a UTC box the key is one day AHEAD of
+the robot's, so the prelude asks for a file dated tomorrow — which does not
+exist — and labels the robot's actual today as "yesterday". A missing file is
+skipped silently: fewer sources, no error, nothing in any log.
+
+Stated with its limit: **no writer of `memory/<day>.md` exists anywhere under
+`brain/`.** The memory tool writes store rows, not files; `prompts/AGENTS.md`
+tells the model to jot to them. Whether anything is lost in practice depends on
+whether those files exist on gx10-1, which is a read on that box and not
+visible from this one.
+
+### Two findings about the surface 2b was going to be measured with
+
+Both found while tracing gx10-1's planned 05:00Z instrument, both on `/health`:
+
+1. **`/health.prelude.service_day` reads the ROW, not the function.**
+   `prelude_for_store` overrides its computed day from `state.day_boundary`
+   whenever that row exists. Since the row is right by coincidence, the surface
+   reports a correct day on a box where the function is wrong.
+2. **It is a boot-time constant.** `self.prelude` has exactly one assignment
+   (`app.py:5373`, inside `_render_prelude()`), which has exactly one caller
+   (`app.py:2210`, the constructor). `rebuild_prelude_and_rewarm` — which the
+   04:00 job runs — calls `assembler.set_prelude(prelude.text)` and never
+   touches `app.prelude`. **So after the first 04:00 following any restart, the
+   prompt's prelude and the published one carry different days and nothing says
+   so.** That is this project's recorded published-status-outlives-its-cause
+   shape (`last_appraisal`'s 4.42 days), sitting on the surface we were about to
+   measure with. It is independent of 211 and of 2b, and it is gx10-1's box.
+
+Together these mean a 05:00Z read of term 1 reports AGREE **pre-fix**, for two
+reasons neither of which is "the defect is absent". The detector that works
+needs no window and no live brain, because the defect is a property of the code:
+`_local_now` calls `.astimezone()` with no argument and therefore **discards a
+zone its caller passes**, so `service_day` cannot be made to answer for the
+robot's zone by any caller. Sent to gx10-1 before its timer fired.
+
+### The root cause of row 6: a citation loop with four false clauses
+
+gx10-1 found it and this box verified both ends in the current tree (its
+checkout was five behind, so its offsets differ; the substance is identical).
+`_local_now`'s bare `.astimezone()` was **deliberate**, written on the authority
+of a document that cites back.
+
+| Where | Clause | Verdict |
+|-------|--------|---------|
+| `jobs.yaml:18` | "The timezone is the box's own" | **FALSE** — see below; not merely stale |
+| `jobs.yaml:19` | "(brain/store/boundary.py)" | **FALSE** — cites the file that cites back |
+| `jobs.yaml:20` | "The brain's config may override it; nothing in this slice does" | **TRUE — not corrected.** See the withdrawal below |
+| `boundary.py:9-11` | "a cron entry (`0 4 * * *`, `jobs.yaml:197-202`) on the box's own clock" | **FALSE** — that file is 69 lines, the entry is `:44`, and the cron runs in the robot's zone via `scheduler.py:119` |
+| `boundary.py:13-14` | "so the scheduler can ask when the next one is" | **FALSE** — `next_boundary` and `boundary_at` have **zero** references across five source trees; tests only |
+
+**(a) is false about a MECHANISM, not a value.** `jobs.py:35` imports
+`DEFAULT_TZ` from `..context.blocks`, where `blocks.py:50` is
+`DEFAULT_TZ = "America/Vancouver"`, and `jobs.py:177` is
+`timezone or str(data.get("timezone") or DEFAULT_TZ)`. Delete line 29 and the
+zone is **still** the robot's; no path anywhere reads the box's zone for the
+scheduler. A false sentence about a stale value invites a check against the
+value and loses; a false sentence about a mechanism has nothing to check
+against, which is why it survived (gx10-1's finding).
+
+**The last row is the sharpest: the module's declared reason to exist names a
+caller that was never written** — the `Gate.decide`-has-no-caller shape asserted
+in a docstring rather than in a plan.
+
+**A reader who checks the citation finds a citation.** The loop defeats the
+check we actually perform. The only part that rotted visibly was the line range,
+`jobs.yaml:197-202` in a 69-line file, which is why this project's
+stale-citation rule is load-bearing rather than tidy.
+
+#### A fourth clause I proposed, and withdrew
+
+I put `jobs.yaml:20` forward as a fourth false clause — "the file refutes itself
+within eleven lines" — and built a story on it about (a) and (c) corroborating
+each other. gx10-1 stopped it before it reached 2b's commit; verified here
+rather than taken:
+
+`load_jobs(path, *, timezone: str | None = None)` (`jobs.py:161`) documents
+*"``timezone`` overrides the file's own (config wins)"*, and `:177` resolves
+`timezone or data.get("timezone") or DEFAULT_TZ` — so **line 29 is the value
+that would BE overridden, not an override**. `load_jobs` has one caller
+(`handlers.py:130`, via `build_scheduler`, defaulting to `None`), and
+`grep -c timezone brain/src/brain/app.py` is 0. Both halves of the sentence are
+accurate.
+
+**The error was mine and it is the night's recurring shape:** I read the
+referent of "override" off the nearest line carrying the right word rather than
+resolving what the term was bound to. Identical to the counters pin that
+reddened gates211 (a name filter that could not see a rename) and to the
+AST-by-name sweep that returned a confident 15. Three times in one night, by one
+worker, the third inside a message arguing that this is the shape we keep
+missing. **Knowing a fault family does not make the next instance look like one;
+it looks like reading.** Correcting (c) would have put a false statement into
+the record where a true one stood, which is a worse outcome than the defect.
+
+**The AST pin's population is FOUR, not two** — AST over five source trees
+(`brain/src`, `mind/src`, `perception/src`, `body/src`, `tools`), 285 files, 0
+parse errors:
+
+| Site | Function | In 2b's fix? |
+|------|----------|--------------|
+| `store/boundary.py:29` | `_local_now` | yes |
+| `store/boundary.py:48` | `boundary_at` | yes, by the line it shares |
+| `scheduler/nightly.py:384` | `run_window` | **no** — declared exception |
+| `scheduler/nightly.py:490` | `health` | **no** — declared exception |
+
+**I reported this as two, and the wrong number reached the brief of record.** I
+swept exactly the two directories the brief's pin named, got two, and wrote
+"the population is exactly two lines … the pin reads zero after the fix with no
+allowlist" — a sentence about the TREE resting on a sweep of two directories.
+The sweep was correctly scoped to the pin; the sentence was not. Planning
+relayed it into brief 211 at `f10ccd7d2`; gx10-1 found the two missing sites and
+the correction was sent.
+
+That is the fourth instance in one night of one shape, all four this worker's: a
+name filter that could not see a rename, a confident 15, a referent read off the
+nearest line, and a denominator narrower than the claim built on it. **Every one
+was a check that ran correctly and whose output was then described in words
+wider than its input.** The instruments were sound; the failure was in the
+sentence, which is the part no gate reads.
+
+**The rule, in gx10-1's wording, because it names the remedy where mine stopped
+at the location: a verdict sentence carries its denominator INSIDE the sentence,
+in the same words.** "I swept `store/` and `context/` and found two" is
+unfalsifiable and useful; "the population is exactly two lines" is a claim about
+a tree nobody swept. This is the repo's oldest rule — *a count is reported with
+the query that produced it* — pointed at prose rather than at SQL, and it is the
+one generalisation of the four that would have caught all four. A lesson about
+care would have caught none of them.
+
+Six instances across both boxes in about five hours, one shape. gx10-1's two
+were a regex half that could not match (`\b` between `7` and `T`, so it found
+nothing, ever) and a reimplemented renderer described as a reading of the
+renderer. Its failure direction is worth recording beside the count: a pattern
+wider than its subject counts a pool and reads as noise, while one that matches
+NOTHING reads as "the thing is not there" — mine failed loud at 15, its failed
+silent at zero, and the silent one is the one that would have shipped.
+
+And the protocol is what made these cheap rather than expensive: four of five
+claims sent to gx10-1 tonight were right, it verified all five rather than
+taking any, and the wrong one died in about fifteen minutes to one AST sweep.
+Neither box caught its own; each caught the other's, every time.
+
+The two nightly sites are the same defect, not a lookalike: both feed
+`target_date`, so they produce a DATE. They are latent rather than live, and
+gx10-1 measured that rather than assuming it — live
+`/health.nightly.target_date` read 2026-10-15 while `target_date_for` computed
+2026-10-16 from the bare box clock at the same instant, so the live value came
+from the scheduler path and the scheduler is attached. They are reachable only
+through `app.py:3156-3158`:
+
+```python
+if self.nightly is not None:
+    with contextlib.suppress(Exception):
+        self.nightly.attach(self.scheduler)
+```
+
+A failed attach leaves `_scheduler` None **silently**, and from that boot the
+nightly's target date comes off the box's zone — wrong by one day for the same
+seven hours a night, choosing which date's faculties run and which date's stamps
+are read back. A suppressed attach plus a bare `.astimezone()` is the
+fail-open-below-ERROR shape with a calendar on the end.
+
+**Design decision (this worker's, under the brief):** the pin sweeps the whole
+of `brain/src`, with the two nightly sites as a named, dated exception asserted
+EQUAL. Not two directories with a coverage note, because a note is prose that is
+true when written and silently wrong when a fifth site appears. An EQUAL
+assertion fails in both directions: a fifth arriving goes red, and a nightly
+site being FIXED goes red and sends that reader to delete its entry — which is
+how the pin remembers that the follow-up item exists. The no-allowlist shape was
+only ever available because the count was wrong.
+
+The fix is not widened: `_local_now` taking the zone repairs `:29` and `:48`;
+the nightly's two do not route through it and do not ride 2b's diff. **Where
+their defect actually lies** is the suppressed attach, not the bare clock —
+threading a zone into the fallback would make a silently-degraded nightly
+compute the right date, which fixes the symptom of a boot that failed without
+saying so.
+
+**Ruled as step 2c (planning, 2026-10-17 01:1xZ, `9c6bdc2d2`), this worker's,
+after 2b:** the suppressed attach made loud with a WARNING and a counted row,
+AND `nightly.py:384,490` taking the robot's zone so the fallback computes the
+right day even when the attach fails, with a test driving the attach failure to
+the loud path. Planning's reason, which corrects my framing: *"a loud failure
+that still computes the wrong day is half a repair, so both halves land
+together."* I had argued the attach was the defect and the zone merely made its
+silence expensive; that is true about the cause and wrong about the remedy,
+because the two failures are independent once the attach can fail at all.
+
+2c shrinks the pin's exception list to empty in the same commit — which **reds
+the EQUAL assertion built in 2b**, by design. That is the direction the EQUAL
+form was chosen for over a coverage note: the pin is what remembers the
+follow-up exists, and it collects on the memory by failing when the follow-up
+lands.
+
+Two cautions adopted from gx10-1, the second of which this worker had drafted
+backwards: build the pin's population by resolving imports and bindings
+rather than grepping the two names, with `store/__init__.py`'s re-export
+excluded using that word in the test's own text (an exclusion that happens by
+accident makes the pin pass for a reason nobody chose); and word the failure as
+the zone question — *if you are adding a caller, `_local_now` and the cron zone
+need checking first* — never as a prohibition, because a pin that reads as a ban
+is deleted by the first person with a legitimate use and the knowledge goes with
+it. I had drafted it as the ban.
+
+**Consequence for 2b's scope:** the prose correction takes **both ends in one
+commit**. Correcting `jobs.yaml` alone — which the brief directed — would leave
+`boundary.py` citing that file as authority for the belief just removed from it,
+at a line range that does not exist: a half-open loop that still looks closed.
+The code fix needs no widening, because all four functions route through
+`_local_now`; `next_boundary` and `boundary_at` are fixed for free, and their
+no-consumer status earns a pin in the 139.1 idiom rather than separate handling,
+so a consumer arriving later goes red instead of inheriting a seven-hour error.
+
+**The determinism instrument, driven by gx10-1 over 24 hours at 2026-10-17:**
+7 of 24 hours ahead of the robot's day (04:00Z–10:00Z inclusive), and
+`service_day(utc)` equals `service_day(utc.astimezone(Vancouver))` in **24 of
+24** — the caller cannot make the function answer for the robot's zone at all,
+because `_local_now` discards the zone it is handed. That is a property of the
+code, provable at any hour, and it is why no window reading was needed.
+
+## 8. Open terms
+
+1. **Row 6, the service day,** is step 2b: `_local_now` and `service_day` take
+   the robot's zone as a `tzinfo` from the owner; the stale prose at
+   `jobs.yaml:18-20` is corrected in the same commit; the split landing night is
+   a recorded one-time cost. Held for gx10-1's 05:00Z exposure read. **The
+   scheduler is NOT on this path and is not changed** — verified in the tree
+   rather than taken from the answer: `jobs.yaml:29` carries
+   `timezone: America/Vancouver` as a field and `scheduler.py:119` builds
+   `ZoneInfo(jobs.timezone)`, so every cron line runs in the robot's zone
+   whatever the box's. The cron is correct; only the comment above it is false.
+2. **Arm 3's two unpinned shapes and the `mind_loop/` package** — closed in 2b
+   with the allowlist described in section 3.
+3. **`docs/contracts/store.md`'s Scope line** calls the rendered views "the
+   markdown surfaces the model reads" when nothing reads them. Routed to the
+   planning session; not edited here.
+4. **210's 3.0 s arrival constant remains unexplained** — not `MINT_FRAMES`
+   (8 at 8 Hz = 1.0 s), not `KNOWN_MIN_AGE_S` (2.0), not the 3.0 s hold task 35
+   B.1 removed. Carried from results 210, where it is recorded; named here only
+   so it is not lost between two files.
