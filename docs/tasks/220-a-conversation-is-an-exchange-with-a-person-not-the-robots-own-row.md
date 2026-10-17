@@ -170,3 +170,18 @@ section) are gx10-1's at the next restart. Owed to the planning session: the
 restless ramp (`mind/drives.py:456`) anchored on the newest turn of ANY role and
 source; the 214 span and the scene's `ended` now bounded differently on purpose,
 unruled; `tools/reverse_apply.py` (199), the fifth hand copy.
+
+LIVE 2026-10-17 22:59Z (gx10-1): brain restarted 22:14:34Z under the quiet gate (OPEN, his quiet
+2,551 s printed), span d7f804d2..f27ddfb8, 22 paths, 7 under brain/src, 220's code
+and not 219's; the ORDERED restart worked: the store socket answered 13.5 s after
+the brain (a connect test, not the file's existence), perception restarted only then
+and its startup line reads `ledger -> store socket`, 1,024 perception rows in the
+first ten seconds. THE THREE READS ARE UNEXERCISED, NOT PASSED: the robot has been
+alone since the 21:53:39Z `person.leave` (no `person.enter` since, against 4,801
+and 1,723 all time), his last turn 21:31:12Z, the mic muted since 21:05:35Z, the last
+`l4 words` row 21:37:24Z under the OLD code, so the silence predates the landing;
+the faculty is alive (68 gaze rows, 4 `agenda_collect`, 8 `l4 interpret` since).
+gx10-1 did not unmute the microphone to produce read B. A watcher with a 3-hour
+ceiling captures A, B and C as each becomes available and reports its exits with
+the four denominators. Read A's denominator: of 23 autonomous utterances today, 9
+were followed by an ended pass within 300 s.
