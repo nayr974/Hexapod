@@ -623,10 +623,6 @@ def directed_bid_met(store: Any, now: float, *, tz: str = DEFAULT_TZ) -> bool:
     )
 
 
-def last_appraisal(store: Any) -> dict[str, Any] | None:
-    return read_state(store, "mind.appraisal")
-
-
 def stance_readiness(store: Any) -> float:
     state = read_state(store, mood_engine.STATE) or {}
     return as_float((state.get("stance") or {}).get("readiness"))

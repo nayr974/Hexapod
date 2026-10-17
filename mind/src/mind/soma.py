@@ -26,8 +26,18 @@ verdict in, so this module stays free of a knobs reader.
 
 State: one `state` row, `mind.soma`, whose payload is `soma.json`'s keys
 (version 3, rule 96). Beats and transitions: `ledger`, `source = "soma"`.
-The robot's on/off intent is `state.mind.robot_intent`, written by the console
-(`docs/contracts/console-api.md`'s writer), read here and never written here.
+The robot's on/off intent is `state.mind.robot_intent`, read here and never
+written here -- **and NOTHING in this tree writes it** (task 218 step 4,
+2026-10-17). This sentence used to cite "`docs/contracts/console-api.md`'s
+writer"; that contract does not mention the key. The writer is the OLD
+robot's console start/stop route (`docs/rules/mind-affect.md:480`,
+`docs/results/14-mind-slice-1.md:81`, which records the owner as "the
+console ... read by soma, never written by it") and it was never ported.
+That is not a defect here: `effective_intent` below is built for the
+absence -- rule 84, "no row or an unparseable one reads **on**: an absent
+console is not a power-down" -- so the row being missing is a state this
+module decides deliberately. A reader whose absence is designed for, with
+the design written down, is the opposite of the blind readers 218 repaired.
 """
 
 from __future__ import annotations
