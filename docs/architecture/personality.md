@@ -212,6 +212,10 @@ a question, and may decline. Scene interpretation runs the same way on a
 confirmed change. Every act is composed from one vocabulary (gaze, emotion,
 sound, speech) and recorded with whether it was delivered; outcomes are scored
 only on delivered acts. No emotion frame while speaking; none while resting.
+The words job is handed the want it speaks for, the item's subject and where
+it came from, so the sentence is that want in the robot's words; a remark asked
+for without its want is the room's clock read aloud (213, 2026-10-17, on Ryan's
+observation that every remark had become a time-on-task line).
 
 **3.7 The decision engine: the snap judgement.** A second, small model on the
 speech box answers the closed questions with a calibrated probability per

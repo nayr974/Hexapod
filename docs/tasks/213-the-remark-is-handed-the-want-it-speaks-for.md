@@ -1,0 +1,88 @@
+# Task 213: the remark is handed the want it speaks for (gx10-2 builds; gx10-1 reads the store)
+
+Box: gx10-2 for the code (`brain/src/brain/social/perform.py`, `l4.py`,
+`submit.py`, tests). gx10-1 for the store census before and after (section 1).
+Results: `docs/results/213-the-remark-is-handed-the-want-it-speaks-for.md`.
+Author: the planning session, 2026-10-17. **Serves `docs/architecture/personality.md`
+sections 3.4 and 3.6** (the agenda is the one list of things the robot means to
+bring up and the only path from wanting to speech; the words job exists to put
+ONE want into a sentence). Ryan, 2026-10-17 01:20Z, verbatim: "the prompting needs improvement for the social statements. It lmost alaways just says "You've been sitting there for 15 minutes." or "You've been at it for an hour" or some variation of speech, even if there was a recent conversation or inner voice that had richer content to talk about." He pasted one example
+from the console: a conversation turn with substance, then twelve minutes later
+the remark directive, then a seven-word remark of the time-on-task shape. (The
+robot's words are not quoted here; that is their kind and length.)
+
+## What is known before the brief is sent (read 2026-10-17 01:20Z in the tree at origin/main)
+
+- The gate's decision CARRIES the want: `social/moment.py:2238-2246` writes
+  `source`, `agenda_id`, `why` and `subject` (from the candidate's `meta`, which
+  `mind/agenda.py:538` fills with the item's subject and origin, threaded for
+  task 158 D3 because "neither is recoverable at the act site otherwise").
+- The words route DROPS it: `perform.py:222-229` forwards only `agenda_id` and
+  `why` to `l4.words`; `l4.py:493-501` forwards them to `submit` as bookkeeping
+  fields; `submit.py:193-209` builds the turn with `text=DIRECTIVE` (fixed: "say
+  the one thing you have been meaning to say") and `system_context=WORDS_FRAME`
+  (fixed: the two outs and "say the one thing you have been meaning to say").
+  **The model is asked to say the one thing it has been meaning to say and is
+  never told what that thing is.** With no want in the prompt, the most salient
+  fact in its context is the room block's presence duration, which is why the
+  remark is a clock read aloud whatever the agenda held. The subject reached the
+  decision engine's D3 and the act row and never the sentence.
+- `WORDS_FRAME`'s docstring (`l4.py:437-441`) says the directive "stands where a
+  person's turn goes" and the frame "offers the model its two outs"; neither
+  claims to carry the want, so this is a missing wire and not a stale comment.
+- The agenda's writers by origin literal in source: `rituals` (nightly, resident,
+  ritual), `rhythm`, `intentions` (self, intention), `curiosity` (pass),
+  `becoming`, `agenda` (spool). Section 3.4 says the inner life writes to the
+  agenda too; whether anything from 4.1's passes reaches an agenda item is a
+  census question for section 1, not asserted here either way.
+
+## Steps
+
+1. **Census first, gx10-1, on the store, counts only.** (a) Social words runs
+   since 2026-10-12 (`turns.source = 'social'`, the assistant row paired to each
+   remark run): how many, and how many of the robot's remark texts match a
+   time-on-task shape (a count by a regex over the assistant text, the regex and
+   the count in the results, never a line of text); (b) the decisions behind them
+   (`social.initiate` and the act rows): `source` and `why`/origin by count, and
+   the distribution of `subject` LENGTH (zero against non-zero); (c) agenda items
+   by origin prefix (counts), and whether any origin names the inner life. The
+   same three reads are repeated after the publish as the after-read.
+2. **The want rides in the words call (gx10-2).** `perform._words` forwards the
+   decision's `subject`, `source` and origin to `l4.words`, and the frame handed
+   to `submit` carries them: the thing you have been meaning to say IS <subject>,
+   from <origin>, because <why>; when the subject is empty the frame says so and
+   asks for the smallest true thing about the moment or `STAY_SILENT`, never a
+   duration. The DIRECTIVE text stays fixed (it is the marker in the user position
+   and is recorded verbatim by rule); the want goes in the SYSTEM position with
+   `WORDS_FRAME`, so the user-position bytes and the cached prefix do not move.
+   The worker decides the exact wording and records it; the one constraint is
+   that the subject is QUOTED to the model as the robot's own note, not as his
+   words (it is the robot's slug of a subject; a subject that embeds his content
+   is already the robot's by `Item.ident`'s rule, results 158's agenda_ref
+   reading applies to ROWS and not to the prompt on his own session).
+3. **Rows carry lengths.** The act row and the `l4` row gain `subject_chars` and
+   the origin, never the subject; the existing `note_chars` stays.
+4. **Tests, red first.** (a) A decision with a subject renders a system frame
+   containing that subject and a user text equal to `DIRECTIVE`; on the pre-fix
+   code the frame lacks it (the red is in the results). (b) An empty subject
+   renders the empty-want clause and no duration word. (c) A mutant that drops
+   the subject from the forwarded kwargs goes red at the frame, not only at a
+   row. (d) The row carries `subject_chars` and no key whose value equals the
+   subject (a privacy pin driven by a fixture subject that would be easy to leak).
+   (e) The reverse-apply arm: the pre-fix `perform` driven on the same fixture
+   shows the frame without the want, the defect reproduced and not only the
+   mutant killed.
+5. **Receipt and publish.** Brain code only, LIGHT; gx10-2 announces the receipt
+   per run to gx10-1 directly; gx10-1 publishes at its next gated restart, names
+   the passenger from the span's diff, and the step line reads the first remark
+   after it as `subject_chars` and its act row, never the words.
+6. **The architecture of record.** The planning session adds the sentence to
+   3.6; the worker moves the 3.6 row's note if the words job's description
+   changes, and says so either way.
+
+## Done means
+
+The before census; the want in the frame; the lengths on the rows; five arms
+with their red-first evidence; a LIGHT receipt green; the publish step line;
+the after census showing the time-on-task share moved, with its denominator.
+Not done: a prompt rewording that still omits the subject, or a subject on a row.
