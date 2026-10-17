@@ -1238,6 +1238,19 @@ other worker's box; a brief names the box it is for.
   `$.chain.eos_to_first_heard_ms` would have put the attach-anchored span
   (1.4 s short) back on a chart labelled as the true leg; built, then
   reverted unpushed when gx10-2 read the writer first (task 112 B.5).
+  AND THE RULE HAS A SECOND SIDE (2026-10-17, gx10-1's step 0 of 218): a 'no writer'
+  census by AST over write-CALL sites is not the writer's source either. Results
+  217 listed nine `state` rows 'read with no writer anywhere', and the `state`
+  table's own `writer` column refuted four of them in one SELECT: `body_pose`
+  (`brain.body`, through `self._set("state", KEY, row)`, written every frame),
+  bare `room_now` (`perception.room`), `day_boundary` (`brain.scheduler`, through
+  the dedicated method `Store.day_boundary`) and `mind.becoming` (a writer whose
+  module name equals its writer string). A call-site census cannot see a write
+  through a store method, a generic helper, or a name it is not looking for. The
+  column answers for every row ever written and is silent for ABSENT rows, where
+  the AST census is the right tool; a 'no writer' table carries both, and the
+  planning session carried the nine into brief 218 without the SELECT (its fault;
+  the cross-check rule for a worker's finding, broken from the brief side).
   And a COMMENT that says a field has no writer is the census fault
   inherited as documentation: `world.camera_ok`'s reader said no writer
   existed while `perception/room.py:670` writes the flag every tick (the

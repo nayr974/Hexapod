@@ -66,7 +66,7 @@ rule that a faculty is never dropped without its row saying so.
   14 tools in 8 families before, 13 in 7 after, no `briefing` family, while
   `summary_state` read fresh, 7 stories, age 1,611.6 s against `FRESH_S` 21,600;
   its first two readings said `fresh False` from a store stub returning the
-  payload where `briefing.py:1176` does `(row or {}).get("json")`, and the third,
+  payload where `briefing.py:1177` (not :1176; corrected on gx10-1's step 0) does `(row or {}).get("json")`, and the third,
   with the real Row shape, is the one quoted). `apply_family`
   (`briefing.py:1255`, 'register `briefing` iff the summary is fresh; withdraw
   it otherwise') has exactly two callers, `:915` in `briefing_fetch`'s `finally`
@@ -142,6 +142,23 @@ rule that a faculty is never dropped without its row saying so.
    row's status changes; the prose is the planning session's.
 
 4. **The other eight rows and the uncalled function, decided one at a time.**
+   [RE-SCOPED 2026-10-17 16:57Z, RULED (a) on gx10-1's step 0: FOUR of the nine have LIVE
+   writers the AST census could not see, read from the `state` table's own
+   `writer` column: `body_pose` (`brain.body`, `telemetry.py:365` through
+   `self._set("state", KEY, row)`, every frame), bare `room_now`
+   (`perception.room`, step 3's subject), `day_boundary` (`brain.scheduler`,
+   the dedicated method `Store.day_boundary` at `store.py:421`, called from
+   `handlers.py:66` and `api.py:1809`) and `mind.becoming` (`mind.becoming`,
+   written today 08:46Z). They are recorded as census errors with the column
+   and stamp beside each, nothing built. The step decides the FIVE that are
+   ABSENT from the store: `mind.engagement` (already recorded as invented,
+   `overview_views.py:46`, `moment.py:2506-2507`), `mind.lived` (its reader's
+   docstring at `intentions.py:448` declares the wait), `mind.goals`
+   (`becoming.py:761`), `mind.interests` (`becoming.py:1509`),
+   `mind.robot_intent` (`soma.py:29` says the console writes it and nothing
+   ever has), plus `route_effects.last_appraisal`'s caller search. The
+   planning session's fault: the nine were carried from results 217's table
+   without the cheapest cross-check, one SELECT on `writer`.]
    For each of `mind.engagement`, `mind.becoming`, `mind.goals`,
    `mind.interests`, `mind.lived`, `mind.robot_intent`, `body_pose`,
    `day_boundary` and `route_effects.last_appraisal`: the readers (from results
@@ -185,6 +202,9 @@ rule that a faculty is never dropped without its row saying so.
   row through one seam, proven on a writer-built fixture.
 - The comment in `jobs.yaml` names the fetch's cron and the probes' backoff as
   two things.
-- Every one of the nine rows has a decision or an explicit undecided with its
+- Every one of the five absent rows has a decision or an explicit undecided with its
+  discriminator, and the four with live writers carry the column that refutes
+  the census.
+- (superseded wording:) Every one of the nine rows has a decision or an explicit undecided with its
   discriminator.
 - The results file says which audit row moved.
