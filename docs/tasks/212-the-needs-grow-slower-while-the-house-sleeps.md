@@ -12,8 +12,9 @@ against for now; Ryan took it. The recommendation is withdrawn; the design below
 is the lever as a gradient.
 
 LANDED 97b20075 at 2026-10-17T07:10:36Z (gx10-1; results 212; LIGHT receipt green);
-the publish is gx10-1's gated restart, its step line owed to the record; the
-first-night read is armed inside 08:00Z to 12:00Z.
+PUBLISHED at the 07:22:19Z restart; the first-night read taken 09:00:00.113Z at
+the 4x plateau and in the record at results 212 section 13 (d8a748b2): the need
+read 0.0 where it would have read 0.19 undamped, the multiplier on the row.
 
 ## The design
 
