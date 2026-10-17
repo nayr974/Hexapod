@@ -69,6 +69,14 @@ phantom tap and one console click clears it.**
 **Yours, optional:** keep 5 to 7, or say a number; and whether you want a fixed shape (one story per kind) or the model's judgement across kinds. **Recommendation:** 5 to 7 across kinds with the one-per-kind floor; read the first week's summaries before changing it.
 **Ryan, 2026-10-17 06:39Z, verbatim:** "We decided on top 5 from each source, no 30 story cap was mentioned. Remove the cap." Ruled: the 30-item cut in the summary is REMOVED outright (not raised, not round-robin); five per source at the fetch is the only cap. Brief 216 step 1 amended. The story count and the shape stay optional.
 
+### 92. One permission in gx10-1's own session so 211's last step can reach the robot (2026-10-17, open; your hand, no design choice)
+
+WHAT: gx10-1's permission classifier refused the first half of a publish, bringing the live tree up to origin (`git merge --ff-only origin/main`, then `git pull --ff-only origin main`, both refused as [Modify Shared Resources]). Everything after it is staged and checked: the quiet gate open on all five clauses at 16:07:35Z, the live tree clean, the venv's four pointer files unchanged. gx10-1 stopped on the refusal, looked for no other route and asked gx10-2 for nothing, which is right.
+
+COST: 211's last step (the nightly on the robot's clock, the two silent job-registration catches made loud) sits on origin since 14:34Z and not in the robot; 217's after read waits on the same restart.
+
+WHAT YOU DO: in gx10-1's session, approve the fast-forward when it asks, or allow that one command for the live tree so every publish stops asking. One sentence from you there is enough; nothing here needs a design choice.
+
 ## Answered
 ### 86. The robot's restlessness becomes real at night: three things you will notice, one choice (2026-10-16, open; a read, and one optional yes)
 **The first night's read, 2026-10-17 14:27Z (results 212 section 13, gx10-1, 09:00Z at the 4x plateau):** at two in the morning the robot's wanting grows at a quarter speed. A hundred minutes of being left alone counted as twenty-seven, so the need that would have been a fifth of the way up sat at nothing, and the multiplier it grew under is written on the row beside it. Nothing was switched off.
