@@ -87,6 +87,53 @@ SHARED_INFRA = (
 )
 
 
+#: The four editable packages, which is what `.venv/lib/.../*.pth` installs and
+#: what both the union gate and this module must resolve inside the tree being
+#: judged. FOUR AND NOT THREE: a brief on 2026-10-02 named three and `mind`
+#: resolved to the live tree.
+PACKAGES = ("brain", "perception", "mind", "body")
+
+
+def assert_imports_inside(py: Path, repo: Path, env: dict[str, str]) -> list[str]:
+    """Refuse unless all four packages import from `repo`. Returns the lines.
+
+    MODELLED ON `tools/push_gate.sh:268-297`, which has done exactly this at
+    the union gate since 2026-10-16, down to the denominator: a check that
+    says how many packages it LOOKED AT as well as how many were inside, because
+    a filter over printed lines passes when fewer lines are printed than there
+    are packages (two of four, both inside, reads clean). Read before writing
+    rather than after, on gx10-1's pointer.
+
+    It fails CLOSED: `Unmeasured` is what `classify` turns into FULL with the
+    reason named, so an unanswerable question costs a slow receipt and never a
+    wrong cheap one. That is the same bargain as the interpreter refusal above.
+
+    It also catches the edit nothing else here can see. `python -I` implies
+    `-E` and drops `PYTHONPATH` -- this repo has paid for that once already,
+    and `-I` is a form a reader has reason to add -- so the env arm would stay
+    green while the collection went back to the live tree. Here the probe
+    reports the live tree and the trigger goes `Unmeasured` instead of quietly
+    answering from the wrong source.
+    """
+    root = str(Path(repo).resolve())
+    probe = run([str(py), "-c",
+                 "import brain, perception, mind, body\n"
+                 "for m in (brain, perception, mind, body):\n"
+                 "    print(m.__name__, m.__file__)\n"], repo, env=env)
+    lines = [ln.strip() for ln in probe.stdout.splitlines() if ln.strip()]
+    examined = [ln for ln in lines if " /" in ln]
+    inside = [ln for ln in examined if ln.split(" ", 1)[1].startswith(root + "/")]
+    if len(examined) != len(PACKAGES) or len(inside) != len(PACKAGES):
+        raise Unmeasured(
+            f"the replay collection would not have imported the tree being "
+            f"classified: {len(inside)} of {len(examined)} resolved inside "
+            f"{root}, {len(PACKAGES)} expected"
+            + (" [" + "; ".join(examined) + "]" if examined else
+               " (the probe printed nothing: "
+               + (probe.stderr or "no output").strip().splitlines()[-1][:120] + ")"))
+    return examined
+
+
 def run(args: list[str], cwd: Path,
         env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
     return subprocess.run(args, cwd=cwd, capture_output=True, text=True,
@@ -177,12 +224,29 @@ def replay_files(repo: Path) -> set[str]:
     #: span that adds no name, blind in a span that does. `UV_NO_SYNC` is set
     #: with it so this call can never be the small publish a bare `uv`-adjacent
     #: run in a tree would be.
-    srcs = [repo / pkg / "src" for pkg in ("brain", "perception", "mind", "body")]
+    srcs = [repo / pkg / "src" for pkg in PACKAGES]
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join(
         [str(s) for s in srcs if s.is_dir()] + [env["PYTHONPATH"]]
         if env.get("PYTHONPATH") else [str(s) for s in srcs if s.is_dir()])
     env["UV_NO_SYNC"] = "1"
+    #: **AND THE PATH IS ASSERTED, BECAUSE PYTHONPATH ALONE CAN STILL LOSE**
+    #: (gx10-2, 2026-10-17, the follow-up gx10-1's fix above named). The rule
+    #: this module keeps breaking has TWO halves -- a run sets the path AND
+    #: asserts `<package>.__file__` resolves inside the tree before its first
+    #: verdict is believed -- and the env above is only the first.
+    #:
+    #: THE WEAKER ARM WAS PROPOSED FIRST AND MEASURED NOT TO DISCRIMINATE.
+    #: "The parsed set is non-empty and a collected path lies under `repo`"
+    #: passes under the defect, because pytest walks the filesystem from
+    #: `cwd=repo` and the collected id is worktree-relative WHATEVER the
+    #: imports did. Measured in a throwaway worktree with PYTHONPATH unset:
+    #: all four packages resolved to the live tree, collection still exited 0
+    #: with `2/9114 tests collected`, and `tests/replay/test_perception_gate.py`
+    #: existed under the worktree -- every clause of that arm green with every
+    #: import coming from somewhere else. The collected path is a fact about
+    #: the filesystem walk; only an import can report where an import went.
+    assert_imports_inside(py, repo, env)
     out = run([str(py), "-m", "pytest", "-o", "addopts=",
                "--import-mode=importlib", "-p", "no:cacheprovider",
                "-p", "no:randomly", "-q", "--collect-only", "-m", "replay"], repo, env=env)

@@ -323,9 +323,18 @@ def test_THE_REPLAY_COLLECTION_IMPORTS_THE_TREE_BEING_CLASSIFIED(monkeypatch, tm
     seen: dict[str, object] = {}
 
     def fake_run(args, cwd, env=None):
+        import subprocess
+        #: THE PROBE CALL IS ANSWERED, NOT SWALLOWED. `replay_files` now runs
+        #: `assert_imports_inside` before the collection (gx10-2's follow-up),
+        #: and a fake that returned "" for every call would make that refuse
+        #: and this arm fail for the wrong reason -- which is why the two calls
+        #: are told apart by their argv rather than by their order.
+        if "-c" in args:
+            return subprocess.CompletedProcess(args, 0, stderr="", stdout="".join(
+                f"{pkg} {tmp_path / pkg / 'src' / pkg}/__init__.py\n"
+                for pkg in ("brain", "perception", "mind", "body")))
         seen["args"] = args
         seen["env"] = env
-        import subprocess
         return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
 
     monkeypatch.setattr(rm, "run", fake_run)
@@ -352,3 +361,125 @@ def test_THE_REPLAY_COLLECTION_IMPORTS_THE_TREE_BEING_CLASSIFIED(monkeypatch, tm
         "without it --collect-only prints a tree and the parsed set is EMPTY -- "
         "the zero-that-means-I-could-not-look this whole module is written against"
     )
+
+
+# ----------------------------------------------- the import probe (gx10-2)
+#
+# The second half of the rule gx10-1's env fix above is the first half of.
+# `tools/push_gate.sh:268-297` has done exactly this at the union gate since
+# 2026-10-16 and is the model, denominator included.
+
+
+def _probe_lines(pkgs, root) -> str:
+    return "".join(f"{pkg} {root}/{pkg}/src/{pkg}/__init__.py\n" for pkg in pkgs)
+
+
+def _fake(stdout: str, stderr: str = ""):
+    def fake_run(args, cwd, env=None):
+        return subprocess.CompletedProcess(args, 0, stdout=stdout, stderr=stderr)
+    return fake_run
+
+
+ALL_FOUR = ("brain", "perception", "mind", "body")
+
+
+def test_THE_PROBE_PASSES_WHEN_ALL_FOUR_RESOLVE_INSIDE_THE_TREE(monkeypatch, tmp_path):
+    monkeypatch.setattr(rm, "run", _fake(_probe_lines(ALL_FOUR, tmp_path)))
+    got = rm.assert_imports_inside(Path("python"), tmp_path, {})
+    assert len(got) == 4
+
+
+def test_THE_PROBE_REFUSES_WHEN_THE_IMPORTS_RESOLVE_OUTSIDE_THE_TREE(
+        monkeypatch, tmp_path):
+    """THE DEFECT ITSELF, which is the state a worktree is in with no PYTHONPATH.
+
+    Measured on gx10-2 in a throwaway worktree on 2026-10-17: with PYTHONPATH
+    unset all four packages resolved to the LIVE tree while cwd was the
+    worktree, and the replay collection still exited 0 with
+    `2/9114 tests collected` and a collected path that existed under the
+    worktree. So neither the collection's exit nor the collected path can see
+    this; only the import can.
+    """
+    monkeypatch.setattr(
+        rm, "run", _fake(_probe_lines(ALL_FOUR, Path("/elsewhere/Hexapod"))))
+    with pytest.raises(rm.Unmeasured) as e:
+        rm.assert_imports_inside(Path("python"), tmp_path, {})
+    assert "0 of 4 resolved inside" in str(e.value), str(e.value)
+
+
+def test_THE_PROBE_CARRIES_ITS_DENOMINATOR_so_fewer_lines_cannot_read_clean(
+        monkeypatch, tmp_path):
+    """**TWO OF FOUR, BOTH INSIDE, MUST NOT READ CLEAN.**
+
+    This is the fault `push_gate.sh:268-297` records paying for under the GNU
+    grep a receipt actually gets: a filter over printed lines passes when
+    FEWER LINES ARE PRINTED THAN THERE ARE PACKAGES. Here the same shape is an
+    import that died half way, or a probe whose output was cut.
+    """
+    monkeypatch.setattr(
+        rm, "run", _fake(_probe_lines(("brain", "mind"), tmp_path)))
+    with pytest.raises(rm.Unmeasured) as e:
+        rm.assert_imports_inside(Path("python"), tmp_path, {})
+    assert "2 of 2 resolved inside" in str(e.value) and "4 expected" in str(e.value)
+
+
+def test_A_SILENT_PROBE_IS_A_REFUSAL_THAT_NAMES_WHY(monkeypatch, tmp_path):
+    """A probe that printed nothing is the zero-that-means-I-could-not-look,
+    and it must not read as four-of-four by an empty comparison. The stderr's
+    last line rides along, because a refusal nobody can act on costs the next
+    reader the reproduction."""
+    monkeypatch.setattr(
+        rm, "run", _fake("", stderr="ModuleNotFoundError: No module named 'mind'"))
+    with pytest.raises(rm.Unmeasured) as e:
+        rm.assert_imports_inside(Path("python"), tmp_path, {})
+    assert "the probe printed nothing" in str(e.value)
+    assert "No module named" in str(e.value)
+
+
+def test_THE_PROBE_RUNS_FOR_REAL_IN_THIS_CHECKOUT_AND_FINDS_FOUR():
+    """THE INSTRUMENT IS DRIVEN AGAINST THE REAL TREE, not only against fakes.
+
+    Four fakes agreeing about a function nobody has run is the shape this
+    module exists to refuse. This resolves a real interpreter, builds the real
+    env the way `replay_files` does, and asserts four real `__file__`s under
+    this checkout.
+    """
+    py = REPO / ".venv/bin/python"
+    if not py.is_file():
+        pytest.skip(f"no interpreter at {py}; this arm needs the real venv")
+    srcs = [REPO / pkg / "src" for pkg in rm.PACKAGES]
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join(str(s) for s in srcs if s.is_dir())
+    env["UV_NO_SYNC"] = "1"
+    got = rm.assert_imports_inside(py, REPO, env)
+    assert len(got) == 4, got
+    assert {ln.split(" ", 1)[0] for ln in got} == set(rm.PACKAGES), got
+
+
+def test_replay_files_ASKS_THE_PROBE_BEFORE_IT_TRUSTS_THE_COLLECTION(
+        monkeypatch, tmp_path):
+    """ORDER MATTERS: a collection whose imports went elsewhere has already
+    answered the wrong question, so the probe runs first and its refusal is
+    what the caller sees -- never a collection result taken on a bad path."""
+    for pkg in rm.PACKAGES:
+        (tmp_path / pkg / "src").mkdir(parents=True)
+    (tmp_path / ".venv" / "bin").mkdir(parents=True)
+    (tmp_path / ".venv" / "bin" / "python").write_text("#!/bin/sh\n")
+    (tmp_path / ".venv" / "bin" / "python").chmod(0o755)
+
+    calls = []
+
+    def fake_run(args, cwd, env=None):
+        calls.append(args)
+        if "-c" in args:
+            return subprocess.CompletedProcess(
+                args, 0, stderr="",
+                stdout=_probe_lines(rm.PACKAGES, Path("/elsewhere/Hexapod")))
+        return subprocess.CompletedProcess(
+            args, 0, stdout="tests/replay/x.py::t\n", stderr="")
+
+    monkeypatch.setattr(rm, "run", fake_run)
+    with pytest.raises(rm.Unmeasured):
+        rm.replay_files(tmp_path)
+    assert not any("--collect-only" in a for a in calls), (
+        "the collection ran even though the probe had already refused")
