@@ -482,3 +482,104 @@ see; §3.5 and the 5.x rows are untouched by this task.
    the same shape that caused step 3.
 6. **`vitals.py:210`**'s docstring still says "Both are absent until Phase 4" —
    a dated premise; perception is live.
+
+### 6.3 The publish, and all five expectations MET
+
+**Published.** Live tree `56ac9fb3` → `7a36eacf` through `push_gate.sh --prepare`
+(the pull that is the publish, results 211 §8.6); `brain.service` and
+`perception.service` restarted **19:26:41 UTC**, perception again at
+**19:39:12 UTC** for the reason in §6.4. The quiet gate read OPEN before each
+restart with its exit captured in a variable and branched on beside a 0-line
+`git status --porcelain`, never piped. The four `.pth` sha256 prefixes unchanged.
+
+The span carries **218 and 210 together**: `brain/app.py`, `row_keys.py`,
+`scheduler/jobs.yaml`, `mind_loop/brief.py`, `mind_loop/route_effects.py`,
+`mind/common.py`, `mood.py`, `predict.py`, `rhythm.py`, `soma.py`, `vitals.py`
+(218) and `body/gaze_policy.py`, `body/gaze_relay.py`, `body/telemetry.py`,
+`perception/row_keys.py` (210 steps 3 and 5, gx10-2's, passengers here).
+`perception/src` in the span is why perception restarted at all.
+
+| expectation, written at 18:12Z before the restart | reading | verdict |
+|---|---|---|
+| `tools.count` 13 → **14**, `tools.families` 7 → **8** gaining `briefing` | 14, 8, `briefing` present, `briefing_read` offered | **MET** |
+| `prefix_tools` 13 → **14** — the SEAL, not the registry | **14** | **MET** |
+| `core_families` **unchanged at 6** | 6, no `briefing` | **MET** |
+| **0** rows at the two new swallow sites, with `mind.jobs.registered 21` as the control | 0 and 0 since boot and all-time; registered **21** | **MET** |
+| `mind.rhythm_now.observed.present` **non-null** | `True` | **MET** |
+
+**The second expectation is the one that mattered**, and it is the difference
+between this publish and §4's half-fix: 8 families with `prefix_tools` 13 would
+have been a tool the robot has and cannot see. 14 and 14 is the tool in the seal
+the model is served. And the third is the negative control: `core_families` 6
+means nobody re-added `briefing` to `tool_families`, so `/health` is not claiming
+a core family that leaves when the summary goes stale.
+
+**§5.2's repair, demonstrated on the live path and not only in the fixture.**
+The honest reading needed a paired sample, because the first one was not
+attributable: at 19:39:43 rhythm read `present=False` while the room row I then
+read said `n_present=1` — but that room row was 16 s LATER than the rhythm fire,
+so it said nothing about what rhythm saw. Sampling both rows until the next fire:
+
+```
+rhythm fired at 2026-10-17T19:40:43.045Z   present=True  deviations=0
+last room row at or before it: 19:40:42.247Z  n_present=1
+of the last 6 room rows before the fire, 6 had n_present>0
+```
+
+**`present=True` in an occupied room, and no deviation** — so `identities_in`
+reaches the live comparator and the false `absence_unexpected` §5.2 predicted
+did not occur. `ledger source='rhythm'` is still 0, which is correct and not a
+failure: a deviation needs a baseline AND a departure from it, and this is the
+agreement case.
+
+### 6.4 A PUBLISH HAZARD FOUND BY CAUSING IT: `restart brain perception` races the store socket
+
+`systemctl --user restart brain.service perception.service` restarted both in one
+command, and **perception then ran for twelve minutes writing nothing to the
+store.** Its own first line said so:
+
+```
+2026-10-17 19:26:41,681 WARNING perception.tick: perception: no store socket at
+                                /run/user/1000/hexapod/store.sock ([Errno ...
+2026-10-17 19:26:46,546 WARNING perception.room: perception.room: wake
+                                'arrival:anon:...' recorded to the ledger only
+```
+
+`deploy/brain.service:234` owns that directory with `RuntimeDirectory=hexapod`.
+**There is no explicit `RuntimeDirectoryPreserve` line in either unit** — it is
+systemd's default `no`, confirmed on the live unit (`systemctl --user show
+brain.service` reports `RuntimeDirectoryPreserve=no`), so the brain's STOP
+deletes `/run/user/1000/hexapod`. Perception started inside that window and
+found no socket.
+
+**AND THE TREE ALREADY RECORDS THIS MECHANISM, for a different file in the same
+directory.** `deploy/perception.service:64-66` says it outright:
+"`RuntimeDirectoryPreserve` defaults to `no`, so every brain STOP deleted them
+-- and `PauseReader` reads an absent file as RUNNING, so SEV silently resumed on
+every brain restart and left no row". That is the SEV pause file; 2026-10-09's
+`gaze.json` was the second instance; **this is the third, and the first where
+the casualty is the SOCKET every store write needs rather than a file.** The
+note is eleven lines from the top of the very unit I restarted, and a reader
+following it would have predicted the outage I then caused. It never retried: 1,619 `perception.tick` INFO lines in those twelve
+minutes, 0 ledger rows, 0 state writes, `frame.jpg` and `faces.json` still being
+written because those are file paths and not the socket. **A faculty that looks
+perfectly healthy by every surface except the one that matters** — the same
+shape as this task's own subject, caused by its own publish.
+
+Restarting `perception.service` alone against a live socket fixed it in **8
+seconds** (room row at 19:39:20.186Z, 1,022 ledger rows in the next minute, zero
+socket warnings), which also proves the twelve minutes were not model warm-up:
+the TensorRT load was already done.
+
+**So the publish order is brain first, then perception once the socket exists,
+and never both in one `systemctl restart`.** This is `RuntimeDirectoryPreserve=no`
+biting one level up from the 2026-10-09 `gaze.json` instance — there a FILE the
+owner's restart deleted, here the SOCKET every store write needs.
+
+Three of my own instruments were blind while diagnosing it, each caught by one
+check: a grep of `~/.local/state/hexapod/perception.log`, **a path that does not
+exist** (the log is under `log/`), reporting 0 matches; an `awk` bound of
+`"2026-10-17T19:26:41"` against a log whose lines read `2026-10-17 19:26:41,681`
+with a SPACE, matching nothing; and an `ls | head -6` that cut `store.sock` out
+of its own listing while I asked whether the socket was there. Every one printed
+a confident nothing.
