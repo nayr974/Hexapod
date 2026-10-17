@@ -694,6 +694,63 @@ so a consumer arriving later goes red instead of inheriting a seven-hour error.
 because `_local_now` discards the zone it is handed. That is a property of the
 code, provable at any hour, and it is why no window reading was needed.
 
+## 7a. The publish, and the one read still OWED
+
+gx10-1, 2026-10-17, both units because `a30e4ce0` spans two:
+
+| unit | restarted | MainPID | NRestarts |
+|------|-----------|---------|-----------|
+| `perception.service` | 01:44:05Z | 3555514 (was 3450986) | 0 |
+| `brain.service` | 01:44:07Z | 3555616 (was 3451090) | 0 |
+
+Span `5b353c16..d07363ea`, 17 commits, 7 code paths, passengers named from
+`git diff --name-only` and `a30e4ce0` asserted an ancestor of HEAD. Quiet gate
+five clauses OPEN with its exit captured in a variable and branched on, never
+piped. The four `.pth` sha256s identical across the pull. Boot: 306 lines in
+the first minute, 4 WARNING by logger name, 0 ERROR, against 140,861 anchored
+lines as the denominator; `history_reseed` in state 1 at a 386 ms lag with no
+swallow rows.
+
+**`arrival_wakes_minted = 0`, `arrival_wakes_latched = 0`**, read from the new
+perception child's first `tick_summary` (id 1973509, 01:45:07.430Z) through the
+`json_each` walk. The pair's design point holds live: `latched 0, minted 0`
+reads as an empty house, which is a different statement from `latched 0,
+minted 5`.
+
+**THE DYING-CHILD TRAP WAS LAID AND SPRUNG CORRECTLY.** Row id 1972332 at
+01:44:05.171Z carries NEITHER key — 42 ms after the restart stamp, inside the
+window bound, first by id, satisfying every naive definition of "the first row
+after the restart", and reading exactly like the publish having failed. The
+ledger named its owner: `tick_stopped` at 01:44:05.174Z against `tick_started`
+at 01:44:07.395Z, so 1972332 is the dying child writing 3 ms before it stopped.
+Reported from, it would have said `a30e4ce0` did not take.
+
+That is this project's third instance of "the newest row was the dying
+process's final write" and **the first where the boot marker was consulted
+BEFORE the figure rather than after a wrong one.** The rule it earns, gx10-1's:
+`tick_stopped`/`tick_started` is a better discriminator for a perception boot
+than a pid, because it is on the row stream the question is being asked of
+rather than in a process table a reader must join against by hand.
+
+### Owed: the behavioural zone read
+
+The brief's *Done means* includes *"gx10-1's publish step line naming the zone
+the first recall rendered in"*. **That read is not taken and 211 is not closed
+on it.** What is established is structural and was asserted live rather than
+inferred from the restart: `recall.py:86` imports `render_stamp`, `app.py:2374`
+is the single wiring site carrying `ZoneInfo(self.assembler.tz)`, and the
+running interpreter resolves both modules inside the live tree.
+
+The behavioural read needs a turn whose recall block is non-empty, which no
+worker can force and which nothing currently records: a render writes no row
+and increments no counter (the only recall row is `recall.unscoped_refused`, on
+the refusal path), so there is no surface that says "a recall block was
+rendered, in this zone". gx10-1 claimed nothing about it, which is correct.
+
+It is owed, it is cheap once a hit occurs, and **the honest form is a count or
+a zone name, never a recalled line** — the privacy clause binds the proof as
+much as the tests.
+
 ## 8. Open terms
 
 1. **Row 6, the service day,** is step 2b: `_local_now` and `service_day` take
