@@ -71,6 +71,10 @@ is 08:00Z to 12:00Z on this box; 2x at 06:00Z, about 1.5x at 05:00Z, 1x by day.
 The night read is scheduled inside 08:00Z to 12:00Z, never at 04:00Z or 05:00Z by
 analogy with the day-boundary read, where it would measure almost nothing. The
 05:04Z day reader carries a `tau_s` witness at about 1.5x as a free second reading.
+STRUCK 2026-10-17 03:07Z (gx10-1's correction): the reader as armed carries NO `tau_s`
+witness; it reads the five day surfaces and the three `boundary_0400` fire stamps
+only. `tau_s` is this brief's quantity, read in its band, never at 05:00Z where
+the curve and the default nearly agree.
 
 After the first full night live: the need's level per hour from its rows with
 the multiplier beside it, the head's moves per hour by rest depth (86's read),
