@@ -84,9 +84,11 @@ robot's words are not quoted here; that is their kind and length.)
 
 - The acceptance instrument: 143 social remark runs since 2026-10-12, every
   user turn the fixed DIRECTIVE, `COUNT(DISTINCT text) = 1` against 4 distinct
-  agenda subjects. Still 1 after the landing means the subject did not reach
-  the model. And the subject is NEVER FORWARDED, not dropped: `perform.py:223-229`
-  passes `agenda_id` and `why` only.
+  agenda subjects. WITHDRAWN 2026-10-17 01:40Z as an AFTER-instrument (gx10-1's own
+  retraction): step 2 keeps the DIRECTIVE's user-position bytes fixed and puts
+  the want in the system position, so the count reads 1 after a CORRECT landing
+  too; it stands only as the before-side description. And the subject is NEVER
+  FORWARDED, not dropped: `perform.py:223-229` passes `agenda_id` and `why` only.
 - 'Every' is not what the rows show: of 87 SPOKEN remarks, 23 (26.4 percent)
   match the calibrated time-on-task regex against 6.0 percent of 201 voice
   replies, a 4.4x enrichment; the enrichment is vocabulary, not sentence shape.
@@ -95,8 +97,14 @@ robot's words are not quoted here; that is their kind and length.)
 - Step 1(b) as written is NOT MEASURABLE: `social.decision` rows carry none of
   source, why, origin, subject or agenda_id (the writer selects keys by name),
   and the subject is persisted nowhere as a value. The after-read's instruments
-  are the distinct-prompt-text count, the CENTRAL regex share over spoken
-  remarks against its voice control, and the new `subject_chars`.
+  are the CENTRAL regex share over spoken remarks against its voice control, the
+  new `subject_chars`, and (ADDED 2026-10-17 01:40Z) the share SPLIT by whether a voice or
+  web turn of his preceded the remark within 30 and 60 minutes: before the
+  landing the two conditions are indistinguishable (27.9 against 25.0 percent at
+  n 43 and 44; 28.8 against 21.4 at 59 and 28), the signature of a path the
+  subject never reaches; after it a remark following a substantive conversation
+  should stop looking statistically like one following silence. The scripts
+  are at `~/bench-archive/213/` on gx10-1 with sha256s recorded.
 - 2b. **The inner life's origin is declared.** `inner_life.py:820` writes items
   with origin `inner_life` (the largest live bucket, 6 of 15) and that string is
   in no declared set, so its items take the default shelf (86400 s) and the
