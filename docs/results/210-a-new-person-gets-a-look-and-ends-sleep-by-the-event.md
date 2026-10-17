@@ -1055,3 +1055,211 @@ is the shape the perception half needed and did not have.
 
 No arrival has occurred since 23:14:51Z, so **210's behavioural step lines are
 not yet exposed** and nothing about the latch's correctness is claimed here.
+
+## 22. The first exposure: he walked in, and the rows say it was not the sleeping case
+
+Ryan, 2026-10-17 00:51Z, verbatim through the planning session: *"When I just
+walked in, it acted as I expected now. Previously when I reported the bug, it
+took about 10-15 seconds of me sitting in place before it reacted to me."*
+
+That closes decision 88 on his words, and his sentence does the one thing no
+instrument of ours can: it compares against the 10-15 seconds **he** reported
+the bug for, a baseline we never measured and now never need to. Everything
+below is the row-level read of that arrival. **n = 1. It is a report, not a
+verification**, and section 22.2 is the reason the distinction is load-bearing
+rather than a formality.
+
+### 22.1 The arrival is 00:36:44.435Z, not "shortly before 00:51Z"
+
+A first window of 00:40-00:56 found arrival wake rows only at 00:53:50/51Z,
+*after* he wrote, so the window was widened to the restart. The walk-in is
+**2026-10-17T00:36:44.435Z**, 14.3 minutes before his message. Four facts pin
+it, all measured here:
+
+* It is the **only** arrival wake between the 23:14:51Z restart and the
+  snapshot. Five `wake` rows exist in 23:10Z-00:56Z; the arrival-kind ones are
+  the 00:36:44 pair and the 00:53:50/51 pair, and the 00:53 pair is **after**
+  the snapshot's `presence_wakes.last_id` 1964765 at 00:53:29.578Z, so
+  `presence_rest_woke = 1` belongs to 00:36:44 alone.
+* `person.leave` id=1948970 at 23:12:04.519Z (`present_s` 278.526) is the only
+  leave in the window -- he was out about 84.7 minutes.
+* The named wake carries `away_s` **5122.03** s (85.4 min), consistent with
+  that leave.
+* His first voice turn after it is 00:37:07.724Z.
+
+**Flagged:** the 14-minute gap makes this an inference from the rows, not a
+stamp match to his words. Bounds used, trailing `Z` dropped on both because
+they are whole-second window bounds: `ts >= '2026-10-16T23:10:00' AND ts <
+'2026-10-17T00:56:00'`, and the narrower `>= '2026-10-17T00:40:00'`.
+
+The three rows of the arrival itself:
+
+| row | id | `ledger.ts` | `$.event` | key | identity |
+|---|---|---|---|---|---|
+| enter | 1960957 | 00:36:44.435Z | `person.enter` | `id:Ryan`, `retired_from: anon:450ed9` | **null** |
+| wake A | 1960958 | 00:36:44.442Z | `wake` | `anon:450ed9` | null, `named:false`, `away_s` null, kind `arrival:anon:450ed9` |
+| wake B | 1960963 | 00:36:44.492Z | `wake` | `id:Ryan` | **"Ryan"**, `named:true`, `away_s` 5122.03, kind `arrival:Ryan` |
+
+The enter row's `identity` is **null** and its key was redirected
+(`row_keys.py:565-580`), so the event was emitted on the `anon:` rung with no
+identity -- precisely the case this task's removal of `if entity.identity:`
+unblocked. Wake A is that un-guarded call; wake B is minted 50 ms later once
+the identity landed.
+
+### 22.2 The robot was NOT resting, so this exposure did not test the defect's case
+
+Read from a row, not inferred from the absence of activity. Nearest preceding
+`brain.body.rest_watch` row, id=1960942 at **00:36:36.665Z**, 7.77 s before the
+enter:
+
+    resting  false
+    depth    0.89
+    w        0.1729
+    reason   "depth"
+    mode     enforce
+
+`REST_REST_AT` is **0.15** (`brain/src/brain/turn/gates.py:176`), so `w` sat
+**0.0229 above** the threshold, roughly 500 s from crossing. `gates.asleep`
+reads **False** in the live snapshot. The bracketing rows are -7.77 s and
++293 s (the next is 00:41:37.025Z, `w` 0.9979, `reason` "cadence"), so the
+instant itself is interpolated across a 300 s gap; `state.rest` keeps no
+history and its live value belongs to a later wake, so it was not used.
+
+**So the robot was dozing at depth 0.89, not asleep.** The arrival wake still
+did real work -- `RestScalar.wake()` mints its frame event whenever `resting or
+depth > 0.0`, and the rest watcher would otherwise have been up to
+`WATCH_PERIOD_S` 20 s behind -- but **the sleeping case this task was written
+for has not occurred since the publish**, and nothing here is evidence about
+it.
+
+### 22.3 Both wake paths fired in the same tick
+
+* **The arrival path (this task's):** `presence_rest_woke` = **1**, incremented
+  at `mind_loop/loop.py:989` only after `arrival_wake("presence")` returns.
+  It is the **only** instrument that exists for this path:
+  `arrival_wakes_latched` is still ABSENT from `/health` with no publisher, as
+  section 21.3 recorded, so its absence is read as ABSENT and not as zero.
+* **The ordinary speaking presence path:** `presence_woke` = **1**, run
+  `r88be5745ebf1`, `turn_admitted` id=1960970 at 00:36:44.569Z, trigger
+  `presence`, `n_present` 1.
+* Both `wake_delivered` rows (ids 1960966, 1960969) carry the identical
+  mind-loop stamp **00:36:44.541Z**: one `arrival_wake()` call for both rows,
+  which is `loop.py:982-991`'s design and is consistent with
+  `presence_rest_woke` = 1. Wake A was consumed non-speaking; wake B spoke.
+
+**This exposure therefore cannot isolate the new path.** The pre-fix speaking
+path fired in the same tick and would, on this arrival, have produced the same
+turn at the same millisecond.
+
+### 22.4 The first-look latency is NOT MEASURABLE as specified
+
+**Because no ledger row records a `look_at` ask.** `asks`/`sent`/`unresolved`
+are in-memory only (`brain/src/brain/body/look.py:365,382,415`) and reach only
+`/health`; censuses over the window for `json LIKE '%look_at%'` and
+`'%LOOK:%'` returned **0 rows** each. The snapshot's `body.look_at.asks` 17 is
+the `[LOOK:<ref>]` speech-clause tap, a different mechanism, and
+`gaze_relay.py:150` says a per-frame row is deliberately not written.
+
+What could be joined to `id:Ryan`, the same spelling the arrival rows carry:
+
+| the robot's look | row | stamp | from the enter |
+|---|---|---|---|
+| gaze policy `explore` -> **`follow`**, `who: "id:Ryan"` | id=1960978 `social.gaze_policy` | 00:36:45.526Z | **+1092 ms** |
+| a face frame for him actually passed: `dropping:false`, `policy_who`/`frame_who` both `id:Ryan`, `offered:5`, `passed:1` | id=1960979 `body.gaze_drop` | 00:36:45.556Z | **+1122 ms** |
+
+Its predecessor id=1960960 at 00:36:44.448Z reads `dropping:true`,
+`for_s:4912.07`, `policy:"explore"`, `blind_polls:119981` -- the relay had had
+nothing to pass for 81.9 minutes. A `body.gaze_drop` row's span is
+`[previous change, this one]`, so the first passed face frame lies inside
+**[00:36:44.448Z, 00:36:45.556Z]**: the head reached him **within 1122 ms** and
+the rows cannot narrow it further.
+
+**An alternative reading that matters, and it is not excluded:** the robot-side
+focus raise is id=1960977 at 00:36:45.526Z with `raised_by:"addressed"`, in the
+same millisecond as the policy flip, so on this arrival **the head going onto
+him is downstream of the TURN, not of the rest wake** -- attributable to the
+pre-fix path.
+
+**A trap that nearly became a 53 ms first look:** `social.focus` id=1960962 at
+00:36:44.487Z carries `who:"id:Ryan"`, `raised_by:"look"`. That is
+`FOCUS_RAISED_LOOK` (`social/rows.py:437`), raised on **his** attentive
+episode -- him looking at the robot, not the robot looking at him.
+
+The reference stamps for the same arrival: wake consumed 00:36:44.541Z
+(+107 ms), presence turn admitted 00:36:44.569Z (+135 ms), ambient thinking sfx
++1141 ms, ack sfx +1763 ms, **first TTS audio 00:36:46.988Z (+2554 ms)** (from
+`turn_marks` id=1960996, `anchor_ts` 00:36:46.210Z plus
+`attach_to_first_audio_ms` 778.574; `speech_outcome` spoken, `spoken_ms` 2660).
+That +2554 ms is the figure closest to his "it reacted to me", against the
+10-15 s he reported.
+
+### 22.5 The denominator
+
+    mind.counters.presence_rest_woke    1
+    mind.counters.presence_seen        22
+    mind.counters.presence_scanned   6759
+    mind.counters.presence_woke         1
+    mind.counters.presence_stale        0
+
+Captured here at **2026-10-17T00:53:31.338Z**, kept at
+`~/bench-archive/211/health-at-20261017T005331Z.json`, before anything could
+reset it -- which is the whole reason the figure exists, since a restart zeroes
+it.
+
+**`presence_seen` counts consumed rows of every event type, not arrivals, so
+1-of-22 is not an arrival hit rate and is not published as one.** The
+arrival-specific denominators are **1 of 1 arrival ticks since the restart**,
+and **2 arrival `wake` rows -> 1 `arrival_wake()` call** by design.
+
+### 22.6 A defect found in passing: `wake_delivered.why` cannot name this task's own case
+
+`wake_delivered.why` reads **"unknown wake kind"** for the deliberate unnamed
+arrival -- both at 00:36:44 and for the 00:53 pair. `arrival_key` is consulted
+only for the log line (`presence.py:680`); the row's `why` comes from
+`loop.py:1035` and never sees it. So a `wake_delivered` census cannot tell this
+task's designed non-speaking arrival from a genuine unknown kind, which is what
+`arrival_key`'s own docstring says it exists to prevent -- achieved in the log
+and not in the row. Recorded here, owned by gx10-2.
+
+### 22.7 Correcting section 21.4's closing sentence
+
+Section 21.4 ends "No arrival has occurred since 23:14:51Z, so 210's
+behavioural step lines are not yet exposed". That was true when written and is
+superseded by this section: the first arrival is 00:36:44.435Z. The sentence it
+replaces is left in place, because a results file's superseded sentence with a
+dated correction beside it is the record and a silently edited one is not.
+
+**No row of `personality.md` moved by this section** -- it is a read of a
+landing already recorded, under the same rows section 1 names, and the audit
+stands as that push left it.
+
+### 22.8 Ryan's ruling on the two populations, and what it does to 22.2
+
+Ryan, 2026-10-17 01:3xZ, verbatim through the planning session: *"if the
+difference is sleeping versus awake then I'm okay with the slower response"*
+(RYAN-DECISIONS 88).
+
+That changes how this section should be read, and it is worth saying plainly
+because 22.2 was written an hour earlier under the other assumption. **An asleep
+arrival's slower wake and look is accepted and is reported as a figure, never as
+a fault. An awake arrival is judged against decision 87's bar, a glance within
+about a second.** So the two populations are read SEPARATELY, split by the
+`brain.body.rest_watch` bracket exactly as 22.2 does for this arrival.
+
+The consequence for 22.2 is a reframing and not a retraction. Every measurement
+there stands: `resting` false, depth 0.89, `w` 0.1729 against `REST_REST_AT`
+0.15, `gates.asleep` False. What changes is that being awake is **not a gap in
+the exposure** -- it is the population his report is about. The planning session
+reads the arrival he originally reported the bug for as most likely awake, so
+**this arrival's figures are the ones that answer his report**, not a near miss
+of the case we wanted (that reading of the original arrival is relayed from
+decision 88 and is not re-derived here).
+
+What stays true in 22.2's own words is narrower and still worth keeping: the
+*sleeping* case has not occurred since the publish, so nothing here is evidence
+about it, and it remains visible as untested rather than as a shortfall. Under
+his ruling that is a figure still owed, not a defect still open.
+
+Step 4 therefore reads his next arrivals as two populations by the same bracket,
+with the awake set measured against the one-second bar and the asleep set
+reported as its own figure.
