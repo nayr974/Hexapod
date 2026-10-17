@@ -558,6 +558,21 @@ def test_the_arrival_counters_reach_a_surface_and_are_a_PAIR():
 
     Driven through `describe()` rather than by reading the attributes,
     because the attributes were never the thing that was missing.
+
+    **THAT SENTENCE WAS FALSE WHEN IT WAS WRITTEN (corrected 2026-10-17).**
+    The first cut of this test asserted the two names were present in
+    `inspect.getsource(PersonsStage.describe)` -- a claim about the FILE,
+    not about the dict -- under a docstring saying it drove the call: the
+    comment-asserts-a-property-the-line-does-not-implement fault, in the
+    test written to close a gap of exactly that shape, hours after writing
+    it up. A source grep cannot see the publish fail, and it did not see
+    the collision these two keys caused in the stage's counters-block
+    membership pin (test_perception_entity_key_rung.py), which is what went
+    red in three gates of the 211 receipt instead.
+
+    So: the call is DRIVEN for the values, and the source is read for the
+    SITES, which is this project's own division (sites by AST, values by
+    import). Either alone is the instrument that cannot fail.
     """
     room = Room()
     room.run(10.0, present(stranger()))
@@ -572,8 +587,23 @@ def test_the_arrival_counters_reach_a_surface_and_are_a_PAIR():
 
     from perception.people import PersonsStage
 
-    # The contract: both names are in the counters block `describe()` builds,
-    # which is what reaches `tick_summary.stage_counters['persons']`.
+    # THE VALUES, BY DRIVING THE CALL. A bare stage publishes the pair at
+    # zero; the ladder file drives the same block after a real arrival and
+    # reads minted 1. Both halves are needed: a key present and a key
+    # carrying its attribute are different claims, and only the call can
+    # tell them apart.
+    published = PersonsStage(None).describe()["counters"]
+    assert published.get("arrival_wakes_minted") == 0, published
+    assert published.get("arrival_wakes_latched") == 0, published
+    assert "arrival_wakes_minted" in published and \
+           "arrival_wakes_latched" in published, (
+        "the pair does not reach the published counters block at all -- "
+        "the gap of 2026-10-16, which is what this test exists for")
+
+    # THE SITES, BY SOURCE. Both names are in the counters block
+    # `describe()` builds, which is what reaches
+    # `tick_summary.stage_counters['persons']` -- a value read off a bare
+    # stage cannot say WHICH block of the dict it came from.
     src = inspect.getsource(PersonsStage.describe)
     assert '"arrival_wakes_minted": self.arrival_wakes_minted,' in src, (
         "the minted counter does not reach describe(); `latched` alone cannot "

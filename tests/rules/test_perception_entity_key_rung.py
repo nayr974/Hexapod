@@ -1006,6 +1006,27 @@ def test_the_ladder_only_goes_up_now_and_the_counters_say_which_way():
         "key_migrated_down": 0,
         "key_migrated_lateral": model.key_migrated_lateral,
         "key_demoted_from_id": 0,
+        # TASK 210's ARRIVAL PAIR, ADDED HERE 2026-10-17 BECAUSE THIS
+        # EQUALITY IS THE STAGE'S COUNTERS-BLOCK MEMBERSHIP PIN AND IT DID
+        # ITS JOB. The publish of `arrival_wakes_minted`/`_latched` read the
+        # TRACKER's exact-dict pin in test_perception_identity_linger.py,
+        # deliberately stayed out of that block to avoid reddening a file it
+        # had no business in, and did not look one level up at this one: the
+        # stage's own counters are pinned the same way, and the 211 receipt
+        # went red in three gates on it.
+        #
+        # READ FROM THE STAGE, NOT AS LITERALS, ON PURPOSE. This assertion's
+        # subject is the LADDER; these two are a foreign pair whose values
+        # are owned by test_perception_arrival_wake.py, which drives them
+        # through this same block. Pinned as literals here, a legitimate
+        # change to the arrival wake would red the ladder test and send the
+        # reader to the wrong file; read from the stage, membership stays
+        # pinned (a third counter arriving still reds here, which is what
+        # this equality exists for) and the values stay where they belong.
+        # This episode produces minted 1 / latched 0 -- one arrival, nothing
+        # latched -- asserted as values in the file that owns them.
+        "arrival_wakes_minted": stage.arrival_wakes_minted,
+        "arrival_wakes_latched": stage.arrival_wakes_latched,
     }, described
     assert isinstance(stage, PersonsStage)
     # THE PAIR, ON ONE ROW: `persons.key_demoted_from_id` is the outcome and
