@@ -569,3 +569,288 @@ async def test_a_reply_without_the_marker_records_zero_stories_rather_than_inven
         store=store, gateway=StubGateway("just some prose, no marker"), clock=at())()
     assert payload["stories"] == []
     assert payload["text_chars"] == len("just some prose, no marker") == 26
+
+
+# ==========================================================================
+# TASK 218 STEP 1b: the family is applied at BOOT, INSIDE THE STARTUP SEAL
+# ==========================================================================
+#
+# **MEASURED LIVE BEFORE THIS WAS WRITTEN** (gx10-1, 2026-10-17). After a
+# 16:39:07Z restart `/health.tools` read 13 tools in 7 families with no
+# `briefing` family, while `summary_state` read `fresh=True`, `age_s 1611.6`,
+# 7 stories against `FRESH_S` 21600. A fresh briefing the robot could not be
+# asked for, because `apply_family` had exactly two callers -- the `finally` of
+# `briefing_fetch` and the `finally` of `briefing_summarize` -- so the tool
+# arrived at the first fetch after a restart and not at the restart. The family
+# is keyed on the SUMMARY and not on the probe, which is precisely why
+# `IntegrationRunner`'s probe transition (the thing that registers every other
+# integration's family) leaves the briefing's `families` dict empty and could
+# never have covered this.
+#
+# **AND "REGISTERED" IS NOT "CALLABLE", WHICH IS WHY THE POSITION IS TESTED
+# AND NOT ONLY THE CALL.** The model is served the SEAL -- `aligned_tool_specs`
+# -- not `self.tools`. A family registered after `app.py:2283`'s `_align()`
+# shows up on `/health.tools` and is absent from the prompt, and reaching the
+# prompt then depends on `_on_tools_changed`: gated by `BRAIN_TOOL_REALIGN`
+# (default True, so `BRAIN_TOOL_REALIGN=0` loses it entirely), floored by
+# `BRAIN_TOOL_REALIGN_MIN_S` at 300 s, and paid for with a warm turn. The
+# mirror arm below DRIVES that state so the distinction is a reading and not a
+# claim.
+
+
+def boot_stamp(when: _dt.datetime) -> str:
+    """`mind.briefing.epoch`'s shape, which is what `fetched_at` is read as."""
+    return when.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+async def written_by_the_summarise_job(store, *, when: _dt.datetime) -> dict:
+    """A summary row built by `briefing_summarize`'s OWN writer, at `when`.
+
+    **NOT A HAND-WRITTEN DICT.** `write_summary` above is three fields and a
+    literal, which is fine for the predicate's own arms and wrong here: the
+    thing under test is what a REAL boot finds in the store, and a fixture
+    whose shape drifted from the writer's would pass while production failed.
+    So the cache is seeded and `summarize_handler` is called, and the row is
+    whatever its `_write` put there.
+
+    `registry=None` on purpose: `summarize_handler`'s `finally` calls
+    `apply_family` itself, and a fixture that registered the family would be
+    the arm answering its own question.
+    """
+    store.set("state", briefing_module.CACHE_KEY, {"json": {
+        "fetched_at": boot_stamp(when),
+        "sources": [{"source": "https://feed.example", "ok": True, "items": 4}],
+        "items": [{"title": f"headline {i}", "source": "https://feed.example"}
+                  for i in range(4)],
+        "ok": 1,
+    }}, writer="test")
+    payload = await briefing_module.summarize_handler(
+        store=store, gateway=StubGateway(SUMMARY_TEXT),
+        clock=lambda: when, registry=None)()
+    assert payload["stories"], "the fixture must be a SUMMARISED row, not no_news"
+    assert "no_news" not in payload
+    return payload
+
+
+def sealed_tool_names(brain) -> tuple[str, ...]:
+    """The names in `aligned_tool_specs` -- the seal the model is served.
+
+    **`aligned_tool_specs is None` IS AMBIGUOUS AND IS NOT THE DISCRIMINATOR,
+    which this helper exists to get right.** It is `None` both when nothing was
+    ever sealed AND when the seal was computed over an empty registry, because
+    `warm_tool_specs` returns `None` and never `[]` for a registry with nothing
+    to offer -- its own docstring says so, and `ToolRegistry.specs` is where
+    that comes from. Measured here while writing this arm: a brain with an
+    empty registry logs `prefix aligned ... 0 tool(s) counted` and leaves
+    `aligned_tool_specs` None, so an arm that read None as "not sealed" would
+    have refused a perfectly good reading, and one that read it as "the tool is
+    absent" would have passed on a brain that never aligned at all.
+
+    The exact discriminator is `brain.aligned`, which `_align_now` sets on the
+    line above `aligned_tool_specs` and which `app.py:4308` itself uses for
+    "nothing sealed yet". So: assert the seal HAPPENED on `aligned`, then read
+    the names, where no tools is an empty tuple.
+    """
+    assert brain.aligned is not None, (
+        "nothing was sealed: `_align` returned early (align off, or the token "
+        "counter raised), so this arm has no subject -- NOT evidence that the "
+        "tool is missing")
+    return tuple((spec.get("function") or {}).get("name")
+                 for spec in (brain.aligned_tool_specs or ()))
+
+
+def a_sealing_brain(store, monkeypatch):
+    """A brain that can compute `start()`'s real seal with no Tier A.
+
+    `_align` -> `_align_now` -> `self.prefix_token_counter(specs)` is the ONE
+    thing on that path that POSTs to Tier A `/tokenize`, so it is replaced with
+    `tests/rules/test_history.py`'s `stub_tokens` -- the substitution
+    `test_swallowed_exception.py`'s own `a_brain` makes, for the same reason.
+    Everything else is real: a real `ToolRegistry`, a real assembler over a
+    real store, the real `warm_tool_specs()` -> `ToolRegistry.specs()` render,
+    and the real `_align`.
+    """
+    from brain.app import Brain, Config
+
+    from tests.conftest import OFFLINE_TIER_A
+    from tests.rules.test_history import PROMPTS, SESSION, assembler, stub_tokens
+
+    monkeypatch.setattr(Brain, "prefix_token_counter",
+                        lambda self, specs=None: stub_tokens)
+    brain = Brain(Config(prompts_root=str(PROMPTS), tier_a_url=OFFLINE_TIER_A,
+                         session_id=SESSION, history_layout="spend_down"))
+    brain.store = store
+    brain.tools = ToolRegistry()
+    brain.assembler = assembler(store)
+    assert brain.config.align is True, "the seal must be on for this arm to have a subject"
+    assert brain.aligned is None, "nothing is sealed before `_align`"
+    return brain
+
+
+async def test_A_FRESH_SUMMARY_IS_IN_THE_STARTUP_SEAL_AND_NOT_ONLY_THE_REGISTRY(
+        store, monkeypatch):
+    """**THE DEFECT, DRIVEN: a restart lost `briefing_read` until the next fetch
+    -- and the weaker repair would have left it registered but uncallable.**
+
+    Two surfaces, both named, because they are two different facts:
+      * `brain.tools.names()` -- what `/health.tools` reports;
+      * `aligned_tool_specs` -- **what the model is actually served.**
+
+    What makes this arm FAIL, written down before it was made to pass:
+      * no `apply_family` at boot at all -- the pre-fix tree, where BOTH
+        surfaces come back empty;
+      * the call below `_align()` -- the registry assertion still passes and
+        the SEAL assertion fails, which is the mirror driven in the second half
+        of this arm and the red recorded in the results file;
+      * a call placed where `self.tools` or `self.store` is not built -- it
+        raises, or `apply_family(None, ...)` returns False and registers
+        nothing;
+      * the family keyed on the probe again instead of the summary, which on
+        this fixture (no integrations at all) registers nothing.
+    """
+    payload = await written_by_the_summarise_job(
+        store, when=_dt.datetime.now(_dt.UTC))
+    state = briefing_module.summary_state(store)
+    assert state["fresh"] is True, f"the fixture is not fresh: {state}"
+    assert state["stories"] == payload["stories"]
+
+    brain = a_sealing_brain(store, monkeypatch)
+    assert briefing_module.TOOL_NAME not in brain.tools.names(), (
+        "the registry starts empty, so the arm cannot pass by inheritance")
+
+    #: `start()`'s order: the family is applied, THEN the prefix is sealed.
+    assert briefing_module.apply_family(brain.tools, brain.store, clock=None) is True
+    brain._align()
+
+    assert briefing_module.TOOL_NAME in brain.tools.names()
+    assert briefing_module.FAMILY in brain.tools.families()
+    #: **AND IT IS IN THE SEAL, which is the half that makes it callable.**
+    assert briefing_module.TOOL_NAME in sealed_tool_names(brain), (
+        f"the tool is registered but NOT in the prefix the model is served; "
+        f"the seal held {sealed_tool_names(brain)}")
+
+    #: ---- THE MIRROR, in the same arm: the weaker placement, driven. ----
+    #: Seal first, apply after -- which is what the call would do below
+    #: `app.py:2283`. The registry says yes and the model is served no, and
+    #: getting it into the prompt then costs a realign behind a knob and a
+    #: 300 s floor. This half is why the position is load-bearing and not a
+    #: preference.
+    late = a_sealing_brain(store, monkeypatch)
+    late._align()
+    assert briefing_module.apply_family(late.tools, late.store, clock=None) is True
+    assert briefing_module.TOOL_NAME in late.tools.names(), (
+        "the mirror must differ from the subject ONLY in the order")
+    assert briefing_module.TOOL_NAME not in sealed_tool_names(late), (
+        "if a family registered after the seal were already in the seal, the "
+        "arm above would be asserting nothing")
+
+
+async def test_A_STALE_SUMMARY_REGISTERS_NOTHING_AT_BOOT(store, monkeypatch):
+    """**THE OTHER HALF, AND IT IS NOT A SUBSET OF THE ARM ABOVE.** A boot that
+    registered the tool over a seven-hour-old summary would be the 2026-06-21
+    failure with a new name: the robot answers from yesterday's news and
+    nothing says so.
+
+    The row is written by the same writer at the same call, seven hours back,
+    so the ONLY difference from the arm above is the stamp -- which is what
+    makes this a test of the freshness predicate on the boot path rather than
+    of a different fixture.
+
+    What makes this FAIL: a boot call that registers unconditionally (driven
+    red against exactly that mutation), or a boot that reads the PROBE -- a
+    reachable `cbc.ca` says the box can reach the news, not that there is a
+    briefing to read.
+    """
+    when = _dt.datetime.now(_dt.UTC) - _dt.timedelta(hours=7)
+    await written_by_the_summarise_job(store, when=when)
+    state = briefing_module.summary_state(store)
+    assert state["present"] is True and state["stories"], (
+        "the row must exist with stories -- an ABSENT row would pass this arm "
+        "for the wrong reason")
+    assert state["fresh"] is False and state["age_s"] > 6 * 3600.0
+
+    brain = a_sealing_brain(store, monkeypatch)
+    assert briefing_module.apply_family(brain.tools, brain.store, clock=None) is False
+    brain._align()
+
+    assert briefing_module.TOOL_NAME not in brain.tools.names()
+    assert briefing_module.TOOL_NAME not in sealed_tool_names(brain)
+
+
+async def test_THE_BOOT_CALL_IS_IN_START_ABOVE_THE_SEAL_AND_NOT_IN_THE_LIFESPAN():
+    """**WHERE THE CALL IS, asserted on the tree and named as the weaker arm.**
+
+    `Brain.start()` is not driven by any test in this tree -- it opens the
+    store, builds the gateway and the engine and spends `/tokenize` POSTs on
+    the live Tier A; `tests/rules/test_brain_started_row.py:577` records that
+    ruling for the same file. So the arm above drives the real `_align` and the
+    real registry in `start()`'s ORDER, and this one checks that `start()` is
+    the thing that has that order. Neither is the other, and both are needed:
+    the arm above would pass with the call sitting in a function nobody calls.
+
+    By AST over `Brain.start`'s own body, never by a grep: `_align` and
+    `subscribe` appear elsewhere in a 6000-line file, and the question is what
+    order THESE three statements are in, which only the tree can answer.
+    """
+    import ast
+    import pathlib
+
+    src = (pathlib.Path(__file__).resolve().parents[2]
+           / "brain" / "src" / "brain" / "app.py")
+    tree = ast.parse(src.read_text(encoding="utf-8"))
+
+    funcs = {}
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            funcs.setdefault(node.name, node)
+    assert "start" in funcs and "_lifespan" in funcs, (
+        f"the method names moved: {sorted(funcs)[:8]}")
+
+    def line_of(fn, predicate) -> int | None:
+        hits = [n.lineno for n in ast.walk(fn)
+                if isinstance(n, ast.Call) and predicate(n.func)]
+        assert len(hits) <= 1, f"more than one match in {fn.name}: {hits}"
+        return hits[0] if hits else None
+
+    def is_apply(f) -> bool:
+        #: The import is aliased, so the Name is what the call site spells.
+        return isinstance(f, ast.Name) and f.id == "apply_briefing_family"
+
+    def is_align(f) -> bool:
+        return (isinstance(f, ast.Attribute) and f.attr == "_align"
+                and isinstance(f.value, ast.Name) and f.value.id == "self")
+
+    def is_subscribe(f) -> bool:
+        return (isinstance(f, ast.Attribute) and f.attr == "subscribe"
+                and getattr(f.value, "attr", "") == "tools")
+
+    apply_at = line_of(funcs["start"], is_apply)
+    align_at = line_of(funcs["start"], is_align)
+    subscribe_at = line_of(funcs["start"], is_subscribe)
+
+    #: THE DENOMINATOR: all three really were found, so an `assert a < b` over
+    #: two `None`s cannot be what passes here.
+    assert apply_at is not None, (
+        "`apply_briefing_family` is not called in `Brain.start` at all; a boot "
+        "then leaves `briefing_read` to the next `briefing_fetch`")
+    assert align_at is not None and subscribe_at is not None, (
+        f"the seal or the subscribe moved out of `start`: "
+        f"align={align_at} subscribe={subscribe_at}")
+
+    #: INSIDE THE SEAL: applied before `_align()` renders the specs, and
+    #: therefore before `subscribe` arms `_on_tools_changed` -- so this family
+    #: costs no realign, no 300 s throttle and no warm turn, and it survives
+    #: `BRAIN_TOOL_REALIGN=0`.
+    assert apply_at < align_at, (
+        f"the briefing family is applied at line {apply_at}, AFTER the startup "
+        f"seal at {align_at}: it would be on `/health.tools` and absent from "
+        f"the prompt the model is served")
+    assert align_at < subscribe_at, (
+        "the subscribe moved above the seal; the premise of the line above is "
+        "that nothing is subscribed while the core families register")
+
+    #: AND NOT IN THE LIFESPAN TOO. Two calls would re-apply the family after
+    #: the seal on every boot, which is the state this step exists to remove.
+    assert line_of(funcs["_lifespan"], is_apply) is None, (
+        "the family is applied in `_lifespan` as well; the second call lands "
+        "after the seal and is exactly the weaker placement")

@@ -33,6 +33,7 @@ the other side:
 
 from __future__ import annotations
 
+import json
 import logging
 import time
 
@@ -253,6 +254,15 @@ def test_THE_DECLARED_SITES_ARE_THE_ONES_IN_THE_TREE():
         #: 211 step 2c: the mind's and the nightly's attach in `_lifespan`,
         #: which were `contextlib.suppress` and left no row at all.
         "mind.attach", "nightly.attach",
+        #: 218 step 1: the scrobbler's now-playing source in `_build_mind`,
+        #: the third `contextlib.suppress` of that family -- a raise there
+        #: left the scrobbler recording `skipped, no transport`, which is
+        #: byte-identical to a box with no Roon core.
+        "mind.scrobbler_source",
+        #: 218 step 1b: `briefing.apply_family` on the lifespan. The family is
+        #: keyed on the summary row, so no probe transition applies it and
+        #: before 1b nothing applied it at a boot at all.
+        "briefing.family_boot",
     }
 
 
@@ -500,3 +510,117 @@ async def test_a_brain_with_no_store_logs_at_error_rather_than_going_quiet(
               if r.levelno >= logging.ERROR and r.name == "brain.app"]
     assert len(errors) == 1
     assert bk.SWALLOWED_SITE_HISTORY_RESEAL in errors[0].getMessage()
+
+
+# =====================================================================
+# 5. TASK 218 STEP 1: the scrobbler's source, the third silent `suppress`
+# =====================================================================
+
+#: An `integrations.env` the process cannot read. The path is in the message
+#: and NOT in the row -- `_record_swallow` stores the class name and a sha8 of
+#: `repr(exc)`, never `str(exc)` -- which is the privacy half of this field and
+#: is asserted below rather than taken on trust.
+THE_UNREADABLE_ENV = PermissionError(
+    "[Errno 13] Permission denied: '/home/ryan/.config/hexapod/integrations.env'")
+
+
+def a_mind_brain(store) -> Brain:
+    """A brain whose mind loop is ENABLED, which is what `_build_mind` needs.
+
+    `a_brain` above leaves `config.mind` None (the `BRAIN_MIND_LOOP=0` brain),
+    and `_build_mind` returns before the scrobbler's wiring in that case -- a
+    fixture that could never reach the handler under test.
+    """
+    brain = Brain(Config.from_env({
+        "BRAIN_MIND_LOOP": "1",
+        "BRAIN_PROMPTS_ROOT": str(PROMPTS),
+        "BRAIN_TIER_A_URL": OFFLINE_TIER_A,
+        "BRAIN_PREFIX_WARM": "0",
+    }))
+    brain.store = store
+    return brain
+
+
+def test_the_scrobblers_source_is_wired_and_writes_nothing_when_it_works(store):
+    """**THE CONTROL, AND IT RUNS FIRST.** An arm that only ever drives the
+    failure cannot tell "the handler recorded it" from "this code path writes
+    a row no matter what", so the happy path is pinned here: the attribute is
+    SET and the ledger has no swallow row at all.
+
+    What makes this fail: a `_record_swallow` call that escaped its `except`,
+    or a wiring that raises on a perfectly readable env.
+    """
+    brain = a_mind_brain(store)
+
+    loop = brain._build_mind()
+
+    assert loop is not None
+    assert getattr(loop, "roon_now_playing", "<absent>") != "<absent>", (
+        "the writer task 215 step 4 created is gone; `briefing_music.py:129` "
+        "has a reader with no writer again")
+    assert swallow_rows(store) == [], "a working wiring records nothing"
+
+
+def test_THE_SCROBBLERS_SOURCE_LEAVES_A_ROW_AND_STILL_FALLS_BACK_TO_THE_STUB(
+        store, monkeypatch, caplog):
+    """**TASK 218 STEP 1: THE THIRD `contextlib.suppress` OF THE 211 FAMILY.**
+
+    `_build_mind` wired the scrobbler's now-playing source inside `with
+    contextlib.suppress(Exception)`. A raise there left `roon_now_playing`
+    ABSENT, so `briefing_music.py:129`'s `getattr(mind, "roon_now_playing",
+    None)` fell back to `roon.stub_now_playing`, which returns `None`, and its
+    caller recorded `skipped, no transport` -- **byte-identical to the record a
+    box with no Roon core at all produces.** No amount of reading `skipped, no
+    transport` could tell those two apart, and nothing else was written.
+
+    THE FALLBACK IS CORRECT AND THIS ARM PINS THAT IT DID NOT CHANGE: the mind
+    is still built, the attribute is still absent, the consumer's `getattr`
+    default still answers `None`. Only the silence goes.
+
+    What makes this FAIL, stated as the arm was written:
+      * the row's absence (the `suppress` back, or the `_record_swallow` call
+        dropped) -- `len(rows) == 1` goes to 0, which is exactly what the
+        reverse-apply on the pre-fix tree prints;
+      * a row at the wrong site, or a site the declared set does not carry
+        (`test_THE_DECLARED_SITES_ARE_THE_ONES_IN_THE_TREE` is the other half);
+      * a handler that RE-RAISES, which the outer `except Exception` of
+        `_build_mind` would turn into `loop is None` -- a mind lost to a
+        scrobbler, far worse than the defect;
+      * the fallback changed: `hasattr` true, or the consumer's `getattr`
+        default no longer reached.
+    """
+    import brain.integrations.secrets as secrets
+    monkeypatch.setattr(secrets, "load_integration_env",
+                        raise_with(THE_UNREADABLE_ENV))
+    brain = a_mind_brain(store)
+
+    with caplog.at_level(logging.ERROR, logger="brain.app"):
+        loop = brain._build_mind()
+
+    #: 1. the behaviour is UNCHANGED.
+    assert loop is not None, "a failed scrobbler wiring must not cost the mind"
+    assert not hasattr(loop, "roon_now_playing")
+    #: `briefing_music.py:129`'s own expression, verbatim -- the stub is what
+    #: the scrobbler gets, and `skipped, no transport` is still what it records.
+    assert getattr(loop, "roon_now_playing", None) is None
+
+    #: 2. and the silence is gone: one row, at the new site.
+    rows = swallow_rows(store)
+    assert len(rows) == 1, "one swallow, one row"
+    row = rows[0]
+    assert row[bk.SWALLOWED_SITE] == bk.SWALLOWED_SITE_SCROBBLER_SOURCE
+    assert row[bk.SWALLOWED_SITE] == "mind.scrobbler_source"
+    assert row[bk.SWALLOWED_EXC_TYPE] == "PermissionError"
+    assert row[bk.SWALLOWED_EXC_SHA8] == swallow_sha8(THE_UNREADABLE_ENV)
+    assert 0.0 <= row[bk.SWALLOWED_SINCE_START_S] < 60.0
+
+    #: 3. the row carries no path. A path is not a secret but it is a map to
+    #: one, and this handler's exception is the one that names the env file.
+    assert "integrations.env" not in json.dumps(row)
+
+    #: 4. an ERROR line, which is the level the first-minute count reads, and
+    #: it says what is NOT wired rather than only that something failed.
+    errors = [r for r in caplog.records
+              if r.levelno >= logging.ERROR and r.name == "brain.app"]
+    assert len(errors) == 1
+    assert "scrobbler" in errors[0].getMessage()

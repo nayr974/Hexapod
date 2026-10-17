@@ -121,11 +121,13 @@ from .row_keys import (
     SWALLOWED_SESSION_ID,
     SWALLOWED_SINCE_START_S,
     SWALLOWED_SITE,
+    SWALLOWED_SITE_BRIEFING_FAMILY_BOOT,
     SWALLOWED_SITE_HISTORY_RESEAL,
     SWALLOWED_SITE_HISTORY_ROW,
     SWALLOWED_SITE_MIND_ATTACH,
     SWALLOWED_SITE_NIGHTLY_ATTACH,
     SWALLOWED_SITE_PREFIX_WARM,
+    SWALLOWED_SITE_SCROBBLER_SOURCE,
     SWALLOWED_SITE_WARM_OUTER,
     SWALLOWED_SOURCE,
     SWALLOWED_WRITER,
@@ -2207,6 +2209,74 @@ class Brain:
             self.tool_families = list(self.tool_families) + ["rest"]
             log.info("tools: the rest family is registered (self-doze over the gate "
                      "stack's own scalar)")
+        #: TASK 218 STEP 1b: **THE `briefing` FAMILY IS APPLIED AT BOOT, AND
+        #: THE POSITION IS THE POINT.** Before this line nothing applied it at
+        #: a boot at all: the family is keyed on the SUMMARY ROW and not on the
+        #: probe (`integrations/briefing.py:1255`'s docstring, the 2026-10-14
+        #: ruling), so `IntegrationRunner`'s probe transition -- the thing that
+        #: registers every other integration's family -- deliberately leaves
+        #: the briefing's `families` dict empty and could never have covered a
+        #: restart. `apply_family`'s only two callers were the two jobs'
+        #: `finally` blocks, so `briefing_read` arrived at the first
+        #: `briefing_fetch` AFTER a restart and not at the restart. Measured on
+        #: this box at 16:39:07Z: `/health.tools` dropped from 14 tools in 8
+        #: families to 13 in 7 with no `briefing` family, while `summary_state`
+        #: read `fresh=True` at age 1611.6 s against a 21600 s window. A fresh
+        #: briefing the robot could not be asked for.
+        #:
+        #: **ABOVE `_align()`, WHICH IS WHAT MAKES IT CALLABLE AND NOT MERELY
+        #: REGISTERED.** `:4308-4311` states the rule in `_on_tools_changed`
+        #: itself -- "the startup alignment renders the specs itself, so a
+        #: family registered before it is already counted" -- and `:2284-2289`
+        #: below says why the core families sit on this side of the seal.
+        #: Registered AFTER the seal, `briefing_read` would be in
+        #: `self.tools` and NOT in `aligned_tool_specs`: the model is served
+        #: the seal, so the tool would be visible on `/health.tools` and
+        #: uncallable. Getting into the prompt would then depend on
+        #: `_on_tools_changed`, which is gated by `BRAIN_TOOL_REALIGN`
+        #: (`:1491`, default True -- so `BRAIN_TOOL_REALIGN=0` would lose the
+        #: tool entirely), floored by `BRAIN_TOOL_REALIGN_MIN_S`
+        #: (`:155`, 300 s) and costs a realign and a warm turn. Inside the
+        #: seal there is no realign, no throttle, no warm turn and no knob.
+        #: This is the `rest` family's own position -- `:2208`, immediately
+        #: above this block -- for the same reason.
+        #:
+        #: `self.store` (`:2015`) and `self.tools` (`:2084`) are both built
+        #: above this line in this same method, and `start()` runs to
+        #: completion before uvicorn enters `_lifespan`, so the family is also
+        #: registered before any job of the boot catch-up can fire.
+        #:
+        #: `clock=None` is what the two job call sites really pass:
+        #: `_build_integrations` does not pass `clock` to `build_integrations`
+        #: and `IntegrationSupervisor` does not keep one, so their
+        #: `clock=clock` is `None` on this box too and `summary_state` reads
+        #: `datetime.now(UTC)`.
+        #:
+        #: WRAPPED, AND THE HANDLER IS NAMED. `apply_family` guards its own
+        #: registry mutation but NOT `summary_state`'s
+        #: `from mind.briefing import FRESH_S`; an unimportable `mind` on the
+        #: startup path would be a brain that does not start, which is strictly
+        #: worse than a brain with no briefing tool. The row is why this is not
+        #: a bare `suppress`: a boot that failed to apply the family looks
+        #: exactly like a boot with no fresh summary.
+        try:
+            from .integrations.briefing import apply_family as apply_briefing_family
+
+            if apply_briefing_family(self.tools, self.store, clock=None):
+                #: NOT appended to `self.tool_families`, which the `rest`
+                #: family above does: that list is published as
+                #: `/health.core_families` (`:5973`) and is never updated on a
+                #: WITHDRAWAL, so one fresh boot would make `/health` claim
+                #: `briefing` as a core family for the life of the process --
+                #: and this family leaves again the moment the summary goes
+                #: stale. `self.tools` is the live surface; that list is not.
+                log.info("tools: the briefing family is registered at boot, "
+                         "inside the startup seal")
+        except Exception as exc:  # noqa: BLE001 - no tool is worth a failed start
+            log.error("briefing: the family could not be applied at boot "
+                      "(%s: %s); the tool arrives at the next fetch",
+                      type(exc).__name__, exc)
+            self._record_swallow(SWALLOWED_SITE_BRIEFING_FAMILY_BOOT, exc)
         # Task 11 Part D.2: the prelude joins the stable prefix *before* it is
         # aligned, so the padding lands after it and the whole thing caches.
         self._render_prelude()
@@ -3949,12 +4019,30 @@ class Brain:
             #: token on every call, so the scrobbler starts reading the real
             #: zone on the first scrobble after Ryan's Enable click, with no
             #: restart.
-            with contextlib.suppress(Exception):
+            #: TASK 218 STEP 1: **LOUD, NOT SUPPRESSED**, the shape 211 step
+            #: 2c built for the two attaches in `_lifespan` -- `:3236-3240`
+            #: (the mind) and `:3253-3257` (the nightly), re-read at merge
+            #: because step 1b's own block moved both. The
+            #: FALLBACK IS CORRECT AND DOES NOT CHANGE: `briefing_music.py:129`
+            #: reads `getattr(mind, "roon_now_playing", None)`, so a failure
+            #: here leaves the attribute absent, the scrobbler uses
+            #: `roon.stub_now_playing`, and its caller records `skipped, no
+            #: transport`. What was missing is that this is the SAME record a
+            #: box with no Roon core produces, so a raise here was
+            #: indistinguishable from an unconfigured house -- and no reader of
+            #: `skipped, no transport` could ever tell them apart.
+            try:
                 from .integrations.roon import now_playing_source
                 from .integrations.secrets import load_integration_env
 
                 loop.roon_now_playing = now_playing_source(
                     load_integration_env(self.config.integrations_env))
+            except Exception as exc:  # noqa: BLE001 - the stub is still a scrobbler
+                log.error("mind: the scrobbler's now-playing source is NOT "
+                          "wired (%s: %s); the stub answers and every scrobble "
+                          "records `skipped, no transport`",
+                          type(exc).__name__, exc)
+                self._record_swallow(SWALLOWED_SITE_SCROBBLER_SOURCE, exc)
             # Read the appraiser prompt now, so a missing `prompts/appraiser.md`
             # is one line at start rather than an error row every ten seconds.
             tokens = len(loop.prompt)

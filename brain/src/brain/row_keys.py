@@ -469,6 +469,8 @@ __all__ = [
     "SWALLOWED_SITE_PREFIX_WARM",
     "SWALLOWED_SITE_MIND_ATTACH",
     "SWALLOWED_SITE_NIGHTLY_ATTACH",
+    "SWALLOWED_SITE_SCROBBLER_SOURCE",
+    "SWALLOWED_SITE_BRIEFING_FAMILY_BOOT",
     "SWALLOWED_SITE_WARM_OUTER",
     "SWALLOWED_SITE_HISTORY_RESEAL",
     "SWALLOWED_SITE_HISTORY_ROW",
@@ -2587,9 +2589,36 @@ SWALLOWED_SITE_GATE_FLOOR = "turn.gate.floor"
 #: is why the row exists and why a log line alone was not enough.
 SWALLOWED_SITE_MIND_ATTACH = "mind.attach"
 SWALLOWED_SITE_NIGHTLY_ATTACH = "nightly.attach"
+#: TASK 218 STEP 1: the scrobbler's now-playing source, wired in
+#: `_build_mind` and until now inside a `with contextlib.suppress(Exception)`.
+#: `briefing_music.py:129` reads `getattr(mind, "roon_now_playing", None)`, so
+#: a failed wiring leaves the attribute ABSENT and the scrobbler falls back to
+#: `roon.stub_now_playing`, which returns `None` and whose caller records
+#: `skipped, no transport` -- the same record a box with no Roon core at all
+#: produces. The fallback is correct and does not change; what was missing is
+#: the ability to tell "no core here" from "the wiring raised", which no
+#: amount of reading `skipped, no transport` can do.
+#:
+#: The slug is `mind.<thing>` because the slugs in this file name the OWNER of
+#: the handler first (`context.`, `history.`, `turn.gate.`, `voice_admission.`,
+#: `gateway.`, `mind.`, `nightly.`) and this handler is the mind's build; the
+#: tail is the constant's own tail, which is how `mind.attach` and
+#: `SWALLOWED_SITE_MIND_ATTACH` already agree.
+SWALLOWED_SITE_SCROBBLER_SOURCE = "mind.scrobbler_source"
+#: TASK 218 STEP 1b: `briefing.apply_family` on the brain's lifespan, which is
+#: what makes the `briefing` tool survive a restart. Named for the CALL SITE
+#: (`_boot`) and not just the family, because `apply_family` has three callers
+#: -- `briefing_fetch`'s `finally`, `briefing_summarize`'s `finally`, and this
+#: one -- and the two jobs re-evaluate within one `FETCH_CRON` period while a
+#: boot failure is silent until the next fetch. `apply_family` guards its own
+#: registry mutation; what it does NOT guard is `summary_state`'s
+#: `from mind.briefing import FRESH_S`, and an unimportable `mind` on the
+#: startup path would be a brain that does not start.
+SWALLOWED_SITE_BRIEFING_FAMILY_BOOT = "briefing.family_boot"
 
 SWALLOWED_SITES: frozenset[str] = frozenset({
     SWALLOWED_SITE_MIND_ATTACH, SWALLOWED_SITE_NIGHTLY_ATTACH,
+    SWALLOWED_SITE_SCROBBLER_SOURCE, SWALLOWED_SITE_BRIEFING_FAMILY_BOOT,
     SWALLOWED_SITE_PREFIX_WARM, SWALLOWED_SITE_WARM_OUTER,
     SWALLOWED_SITE_HISTORY_RESEAL, SWALLOWED_SITE_HISTORY_ROW,
     SWALLOWED_SITE_ADMISSION_ONSET, SWALLOWED_SITE_ADMISSION_ENGINE,
