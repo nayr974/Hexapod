@@ -2503,6 +2503,16 @@ class Brain:
                     boot_policy(cfg.gaze_policy),
                     on_change=self._gaze_policy_row,
                     rest=lambda: (self.gates.rest.depth, self.gates.rest.resting)))
+            # TASK 210 RULING 2: every `body_pose` row carries the gaze
+            # command in force when the frame came back, which is what makes
+            # arrival-to-first-look one join over append-only rows. Through
+            # the SETTER, which re-checks the callable -- the telemetry is
+            # built at :2431, before this relay exists, so this cannot be a
+            # constructor argument and a bare attribute assignment would walk
+            # past the guard. With the relay off nothing is pointed at it and
+            # every pose row reads `who: None`, which is true: with no relay
+            # nothing is commanding the head.
+            self.body_telemetry.set_gaze_target(self.gaze_relay.gaze_target)
             log.info("gaze relay: policy %s (BRAIN_GAZE_POLICY=%s)",
                      self.gaze_relay.policy.policy.kind,
                      "1" if cfg.gaze_policy else "0")

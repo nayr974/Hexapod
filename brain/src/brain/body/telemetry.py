@@ -121,9 +121,12 @@ from ..row_keys import (
     EVENT,
     POSE_MOVING,
     POSE_PITCH_DEG,
+    POSE_POLICY,
     POSE_RECEIVED_AT,
     POSE_SEQ,
     POSE_TS,
+    POSE_WHO,
+    POSE_WHO_AT,
     POSE_YAW_DEG,
 )
 from ..turn.played import PLAYED
@@ -241,6 +244,12 @@ def head_speed_counters(value: Any) -> dict[str, Any] | None:
     return out
 
 
+#: NOT `None`, WHICH IS A VALUE THIS FIELD TAKES. `_pose_who` starts here so
+#: the first pose of a process is an edge whatever the relay says, including
+#: the very case a `None` start would hide: no target, then a target.
+_NO_WHO = "\x00<unset>"
+
+
 def body_pose_row(
     *,
     yaw_deg: float,
@@ -249,12 +258,22 @@ def body_pose_row(
     ts: str | None,
     received_at: float,
     seq: int,
+    who: str | None = None,
+    policy: str | None = None,
+    who_at: float | None = None,
 ) -> dict[str, Any]:
     """The `state.body_pose` payload. THE writer of that surface.
 
     Named in `brain/row_keys.py:SURFACES["body_pose"]` and built by
     `tests/rules/test_row_keys.py` so `set(row) == BODY_POSE_WRITES` is
     asserted against the real thing on every run, in both directions.
+
+    **TASK 210 RULING 2.** `who`, `policy` and `who_at` are the gaze command in
+    force when this pose came back -- see `row_keys.py` for why the stamp is a
+    key and not an assumption. All three DEFAULT TO None and the three travel
+    together: a caller with no relay to ask writes the keys as None rather
+    than omitting them, because an absent key and a null key are different
+    answers to a reader and only one of them is "nothing was being commanded".
     """
     return {
         POSE_TS: ts,
@@ -263,6 +282,9 @@ def body_pose_row(
         POSE_MOVING: bool(moving),
         POSE_RECEIVED_AT: float(received_at),
         POSE_SEQ: int(seq),
+        POSE_WHO: who if isinstance(who, str) and who else None,
+        POSE_POLICY: policy if isinstance(policy, str) and policy else None,
+        POSE_WHO_AT: float(who_at) if who_at is not None else None,
     }
 
 
@@ -289,6 +311,7 @@ class BodyTelemetry:
         source: str = LEDGER_SOURCE,
         clock: Callable[[], float] = time.time,
         on_doa: Callable[..., Any] | None = None,
+        gaze_target: Callable[[], tuple[str | None, str | None, float | None]] | None = None,
     ) -> None:
         self.store = store
         self.writer = writer
@@ -297,6 +320,25 @@ class BodyTelemetry:
         #: reflex (`brain/body/orient.py`). A consumer that raises is counted
         #: and stepped over; the instrument never stops the robot.
         self.on_doa = on_doa
+        #: TASK 210 RULING 2. Called with no arguments for `(who, policy,
+        #: who_at)` -- the gaze command in force -- and supplied by `app.py`
+        #: from the relay, which is the one place that knows it.
+        #:
+        #: **CHECKED AT CONSTRUCTION AND REFUSED WITH ONE LINE**, never read
+        #: through a `getattr` with a safe default: `app.py:2575` handed
+        #: `Moment` an object with no `depth` and `getattr(self._rest,
+        #: "depth", 0.0)` read 0 at every depth for weeks, because the reading
+        #: that means BROKEN was identical to the reading that means AWAKE
+        #: (decision 67). A wrong object here would mean every pose row says
+        #: "nothing was being commanded", which is a sentence this row is
+        #: being added to make trustworthy. `None` -- no relay on this process
+        #: -- is the explicit case and is allowed.
+        self.gaze_target: Callable[..., Any] | None = None
+        self.set_gaze_target(gaze_target)
+        #: A relay that RAISED, counted. Zero with a live relay means the
+        #: stamps are readings; a climbing number means the pose rows' `who`
+        #: is blank for a reason that is not "nothing was commanded".
+        self.gaze_target_errors = 0
         self.source = source
         self.clock = clock
         #: None until the first pose of this process. The first pose is a
@@ -305,8 +347,19 @@ class BodyTelemetry:
         #: changes are.
         self._moving: bool | None = None
         self._moving_since: float | None = None
+        #: TASK 210 RULING 2. The `who` the LAST pose row carried, so a target
+        #: change is an edge of its own. Starts as a sentinel rather than
+        #: `None`, because `None` is a legitimate `who` ("nothing is being
+        #: commanded") and starting there would swallow the first edge from
+        #: no-target to a target -- the zero-that-means-absent family in an
+        #: initialiser.
+        self._pose_who: str | None = _NO_WHO
         self.poses = 0
         self.pose_edges = 0
+        #: Edges written because the TARGET changed while the head kept
+        #: moving, counted apart from `pose_edges` so the two causes can never
+        #: be read as one number (`edge` on the row says which).
+        self.pose_who_edges = 0
         self.touches = 0
         self.imu_events = 0
         #: Contract 3.11, added 2026-09-24. Stays 0 against a body older than
@@ -350,10 +403,53 @@ class BodyTelemetry:
 
     # -- the three frames ---------------------------------------------------
 
+    def set_gaze_target(
+        self,
+        fn: Callable[[], tuple[str | None, str | None, float | None]] | None,
+    ) -> None:
+        """Point the pose row's stamp at the relay. The ONE way in.
+
+        **A SETTER AND NOT A BARE ATTRIBUTE, SO THE CHECK CANNOT BE WALKED
+        PAST.** The telemetry is built before the relay exists (`app.py:2431`
+        against `:2499`), so this arrives by assignment, and a plain
+        `telemetry.gaze_target = x` would skip the constructor's guard --
+        which is the whole protection against the `getattr`-with-a-safe-
+        default fault this field was written to avoid (decision 67: a wrong
+        object read 0 at every depth for weeks because broken and awake
+        printed the same number). `None` is the explicit no-relay case.
+        """
+        if fn is not None and not callable(fn):
+            raise TypeError(
+                "gaze_target must be callable or None; got "
+                f"{type(fn).__name__}. It is asked for (who, policy, who_at) "
+                "on every pose frame.")
+        self.gaze_target = fn
+
+    def _gaze_target(self) -> tuple[str | None, str | None, float | None]:
+        """The gaze command in force, or three `None`s. NEVER RAISES.
+
+        The instrument never takes the robot down (this class's own rule), and
+        a relay that raised is COUNTED rather than swallowed: three blanks
+        from no relay and three blanks from a broken one are the same row, and
+        `gaze_target_errors` beside them on `/health` is what tells them
+        apart.
+        """
+        if self.gaze_target is None:
+            return None, None, None
+        try:
+            who, policy, who_at = self.gaze_target()
+        except Exception:  # noqa: BLE001 - a stamp never costs a pose row
+            self.gaze_target_errors += 1
+            log.warning("body telemetry: the gaze target could not be read",
+                        exc_info=True)
+            return None, None, None
+        return who, policy, who_at
+
     def pose(self, data: dict[str, Any], *, session_id: str = "") -> None:
         """Contract 3.5. The state row every time, a ledger row on the edge."""
         now = self.clock()
         self.poses += 1
+        who, policy, who_at = self._gaze_target()
         row = body_pose_row(
             yaw_deg=data.get("yaw_deg") or 0.0,
             pitch_deg=data.get("pitch_deg") or 0.0,
@@ -361,18 +457,41 @@ class BodyTelemetry:
             ts=data.get("ts"),
             received_at=now,
             seq=self.poses,
+            who=who,
+            policy=policy,
+            who_at=who_at,
         )
         self._set("state", BODY_POSE_STATE_KEY, row)
         self._head_yaw = row[POSE_YAW_DEG]
 
         moving = bool(row[POSE_MOVING])
-        if moving == self._moving:
+        who = row[POSE_WHO]
+        #: **TASK 210 RULING 2: THE EDGE IS MOVING *OR* THE TARGET.** The state
+        #: row above is overwritten every frame, so it cannot answer a LATENCY
+        #: question at all -- "arrival to first look" is a join over these
+        #: append-only edge rows, and that is what ruling 2's one join means.
+        #:
+        #: A moving-only edge would miss the case the question is about: a head
+        #: ALREADY IN MOTION when the relay retargets it writes no edge, so the
+        #: first pose row carrying his `who` would be whenever the head next
+        #: happened to stop -- a latency measuring the end of an unrelated
+        #: movement. The two causes are told apart on the row by `edge`, not
+        #: left to a reader comparing `moving` against `was_moving`, because
+        #: an implicit discriminator is one a query writer has to rediscover.
+        who_changed = who != self._pose_who
+        if moving == self._moving and not who_changed:
+            self._pose_who = who
             return
         was = self._moving
+        was_who = self._pose_who
         held_s = None if self._moving_since is None else round(now - self._moving_since, 3)
-        self._moving = moving
-        self._moving_since = now
-        self.pose_edges += 1
+        self._pose_who = who
+        if moving != self._moving:
+            self._moving = moving
+            self._moving_since = now
+            self.pose_edges += 1
+        else:
+            self.pose_who_edges += 1
         self._append({
             EVENT: BODY_POSE_EVENT,
             "session_id": session_id,
@@ -383,6 +502,11 @@ class BodyTelemetry:
             POSE_YAW_DEG: row[POSE_YAW_DEG],
             POSE_PITCH_DEG: row[POSE_PITCH_DEG],
             POSE_SEQ: row[POSE_SEQ],
+            POSE_WHO: who,
+            POSE_POLICY: row[POSE_POLICY],
+            POSE_WHO_AT: row[POSE_WHO_AT],
+            "was_who": was_who,
+            "edge": "moving" if moving != was else "who",
         })
 
     def touch(self, data: dict[str, Any], *, session_id: str = "") -> None:
@@ -553,6 +677,11 @@ class BodyTelemetry:
         return {
             "poses": self.poses,
             "pose_edges": self.pose_edges,
+            "pose_who_edges": self.pose_who_edges,
+            #: A reading and not a flag: a relay that never answered and a
+            #: robot nobody looked at print the same zero above, and this
+            #: tells them apart.
+            "gaze_target_errors": self.gaze_target_errors,
             "moving": self._moving,
             "touches": self.touches,
             "imu_events": self.imu_events,

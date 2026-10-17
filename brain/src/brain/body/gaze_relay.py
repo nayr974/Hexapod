@@ -183,7 +183,7 @@ from dataclasses import asdict, dataclass
 from typing import Any, ClassVar
 
 from .. import row_keys
-from . import v2
+from . import gaze_policy, v2
 from .gaze_policy import FOLLOW_ANY, GazePolicyDriver, Policy
 from .server import DEFAULT_SESSION_ID
 
@@ -1274,6 +1274,16 @@ class GazeRelay:
         self.last_refusal: str | None = None
         self.last_error: str | None = None
         self.last_push_at: float | None = None
+        #: TASK 210 RULING 2: `(who, policy kind, at)` of the last gaze
+        #: command, read by `BodyTelemetry` for every pose row. Three `None`s
+        #: until the first command, which is the honest answer for a process
+        #: that has not aimed the head yet -- and distinguishable from a
+        #: command whose `who` is None, because `at` is set in that case.
+        self.last_target: tuple[str | None, str | None, float | None] = (None, None, None)
+        #: `_note_target` raised. A blank `who` on a pose row with this at
+        #: zero is "nothing was commanded"; with it climbing it is a broken
+        #: stamp, and the two must not read alike.
+        self.target_errors = 0
         #: The last push of a PERCEPTION face target, as against any push.
         #: The orient reflex (A2) reads this: "no face on the slot" is a face
         #: push older than the target TTL, and a synthetic explore target the
@@ -1775,7 +1785,18 @@ class GazeRelay:
     def _push(self, frame: Frame, at: float) -> int:
         """Hand one frame to the hub. Returns the number of client queues that
         took it, which is the only thing that makes `delivered` a reading --
-        see `_reach_verdict`: pushed is not delivered."""
+        see `_reach_verdict`: pushed is not delivered.
+
+        **TASK 210 RULING 2: THIS IS THE COMMAND CADENCE**, so this is where
+        the target the pose rows are stamped with is recorded. It is taken
+        BEFORE the broadcast's outcome is known and kept whatever that outcome
+        is, on purpose: `who` on a pose row answers "what was the head being
+        told to look at", and a frame the hub dropped was still commanded. The
+        reading that says it arrived is `delivered`, one field over, and
+        conflating the two would make a dropped frame look like a head that
+        was never aimed.
+        """
+        self._note_target(frame, at)
         queued, dropped = self.hub.broadcast_robot(self.session_id, frame)
         self.counters.pushed += 1
         self.counters.delivered += queued
@@ -1792,6 +1813,43 @@ class GazeRelay:
                            "are being dropped (they are lossy by "
                            "declaration and no run is aborted for one)")
         return queued
+
+    def _note_target(self, frame: Frame, at: float) -> None:
+        """Record `(who, policy kind, at)` for `body_pose`'s stamp. TASK 210.
+
+        **THE FRAME'S `who` FIRST, THE POLICY'S SECOND, AND THE TWO ARE NOT
+        THE SAME QUESTION.** The frame's who is where the head is being sent
+        on THIS command; the policy's is who the policy is about, which under
+        `Explore` is nobody and under a stale `Follow` can name a person no
+        frame has carried for seconds. The pose row wants the first, so a
+        latency joined on it reads when the head was aimed at him; the policy
+        kind rides beside it so an `explore` sweep that happens to pass him is
+        not read as a look, which is the whole of why the kind is a key.
+
+        Never raises: it is called on the push path and a stamp that could
+        stop a gaze frame would be a far worse fault than a blank `who`.
+        """
+        try:
+            who = gaze_policy.frame_who(frame)
+            if not who:
+                policy_who = getattr(self.policy.policy, "who", None)
+                who = policy_who if isinstance(policy_who, str) and policy_who else None
+            kind = str(getattr(self.policy.policy, "kind", "") or "") or None
+            self.last_target = (who, kind, at)
+        except Exception as exc:  # noqa: BLE001 - a stamp never stops a frame
+            self.target_errors += 1
+            self.last_error = f"target: {type(exc).__name__}: {exc}"
+            self._log_once("target:note", logging.ERROR,
+                           "gaze relay: the pose-row target could not be noted")
+
+    def gaze_target(self) -> tuple[str | None, str | None, float | None]:
+        """`(who, policy kind, at)` of the last command. `BodyTelemetry` asks.
+
+        A plain tuple and not the `Policy` object, so the telemetry has no
+        opinion about the relay's types and the pose row cannot grow a field
+        by somebody adding one to `Policy`.
+        """
+        return self.last_target
 
     def _join_at_newest(self, doc_seq: int, held: int, why: str) -> None:
         """Take the newest frame and count the backlog behind it as skipped.

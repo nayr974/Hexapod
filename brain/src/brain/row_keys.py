@@ -180,9 +180,12 @@ __all__ = [
     "SFX_SUPPRESSED_SPEAKING",
     "POSE_MOVING",
     "POSE_PITCH_DEG",
+    "POSE_POLICY",
     "POSE_RECEIVED_AT",
     "POSE_SEQ",
     "POSE_TS",
+    "POSE_WHO",
+    "POSE_WHO_AT",
     "POSE_YAW_DEG",
 
     "APP_RESTART_SUPPRESSED",
@@ -1314,9 +1317,30 @@ POSE_RECEIVED_AT = "received_at"
 #: because `seq` is already `assistant_delta`'s field.
 POSE_SEQ = "pose_seq"
 
+#: **TASK 210 RULING 2: WHAT THE HEAD WAS BEING TOLD TO LOOK AT WHEN THIS POSE
+#: ARRIVED.** `who` is the roster key (`id:Ryan`, `anon:<pid>`) or a `track:`
+#: handle, `policy` is the gaze policy's kind, and both are stamped from the
+#: relay's LAST COMMAND at the instant the body's pose frame came back -- the
+#: command cadence ruling 2 asks for, carried on the pose row rather than in a
+#: per-command row of its own (the larger form, "not built unless the pose row
+#: cannot carry it").
+#:
+#: WHY THERE IS A THIRD KEY WHERE THE BRIEF SAYS TWO. `who` alone is a fossil
+#: the moment the relay stops commanding: a pose row written an hour after the
+#: last gaze command would carry a target the head is no longer being sent to,
+#: and a reader joining on `who` would read a look that is not happening --
+#: exactly the surface task 217 has just removed from `/health`. `who_at` is
+#: the COMMAND's own instant, so every reader can age the pair against the
+#: row's `received_at` and choose its own bound; and it tells `None` because
+#: no command has ever been sent from `None` because the command is old, which
+#: one key collapses into a single blank. A published pair carries its stamp.
+POSE_WHO = "who"
+POSE_POLICY = "policy"
+POSE_WHO_AT = "who_at"
+
 BODY_POSE_WRITES: frozenset[str] = frozenset({
     POSE_TS, POSE_YAW_DEG, POSE_PITCH_DEG, POSE_MOVING, POSE_RECEIVED_AT,
-    POSE_SEQ,
+    POSE_SEQ, POSE_WHO, POSE_POLICY, POSE_WHO_AT,
 })
 
 #: What rules 4's camera-motion compensation needs, and nothing else: where
