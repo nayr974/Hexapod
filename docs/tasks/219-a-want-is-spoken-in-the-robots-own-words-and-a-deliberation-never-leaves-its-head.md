@@ -191,6 +191,105 @@ marks it.
    reaches the words job in the hour after the publish, the row is recorded
    OWED with the query that will read it, never manufactured.
 
+## Amendments ruled 2026-10-17 22:12Z, on gx10-1's step 0 (live tree 7a36eacf, no code
+## difference from origin; five claims of the brief did not reproduce)
+
+The defect is LIVE and firing: 7 of 7 post-213 `l4_words` rows with `origin IN
+('loom','reverie')` are `kind='words'` with `subject_chars=26`, the first
+19:20:49Z, the seventh 21:30:58Z. Citations that moved, for the record: `WANT_FRAME`
+is `l4.py:468-474`; the forwarding is `moment.py:2257-2258` and `perform.py:237-238`;
+the under-floor branch `decide.py:305-309`; `_arrival` `presence.py:235-243`;
+`l4.py:489-507` is `words_frame`, `l4.words` is 548-652. The remark's trigger is
+`SOCIAL_TRIGGER = "proactive"` (`turn/states.py:90`); 20 is its priority (`:78`),
+so a test selecting the remark run selects on the trigger string, never on 20.
+
+**Step 1, re-ruled: THE KEY TRAVELS AS A FIELD, NOT AS A GRAMMAR.** Two of the
+brief's premises were wrong: `Item.as_row()` (`agenda.py:289-303`) persists ten
+keys and not `meta`, so `meta.curiosity_key` dies at the first `collect` and has no
+reader anywhere; and `as_row` stores `slug(subject)`, where `slug` (`common.py:156-161`)
+maps every non-alphanumeric run to a space, so the live subject is
+`curiosity loom <11 hex>` (26 chars, 2 spaces, 0 dots, 0 hyphens on all 9 live
+items), which no `state` lookup can resolve and no imported spelling can match.
+So: the agenda item gains ONE persisted field carrying the producing faculty's
+EXACT store key (the worker names it; written by `as_row`, read by `from_row`,
+carried by `to_candidate` into the decision, tolerated absent on every row written
+before it existed), and the NOTE is resolved at `perform._words` by one faculty
+function (`residents`, beside the row's writer: key in, the row's `question` text
+out, bounded) and handed to `l4.words` beside `subject`. `words_frame`'s refusal
+becomes STRUCTURAL and needs no matcher: an item that carries a key and whose note
+did not resolve takes `NO_WANT_FRAME` with the counted `want_unresolved`; an item
+with no key (becoming, intentions, the spool: their subjects are already words)
+quotes its subject as today. Tests as before, the fixture through `arm_curiosity`
+and `agenda_items` and a round trip through `as_row`/`from_row`, the reverse-apply
+showing the slugged key in the frame. The state-shape change is named in the
+results with the row count it touched.
+
+**Step 2, confirmed and bounded: 400 characters.** The bound is read from the
+live distribution (n=147 `kind='words'` rows: median 89, p95 188, p99 301, max
+1,085; exceedances >200: 5, >300: 2, >320: 1, >500: 1), so any bound in 320-500
+refuses exactly the 19:20 deliberation and nothing the robot has said well; 400
+sits in the middle of that window and is pinned beside the frame text with the
+four figures in the comment, to be re-read when the distribution is next taken.
+The gate's identity is established: every `TextDelta` is broadcast at
+`engine.py:3615-3624` once the `STAY_SILENT` head-hold (`gates.py:1322`, wired
+`app.py:2430`) passes, and no length or structure gate exists on the delta path;
+`SAY:` is recognised and consumed (`gates.py:73-81`), not a gate. Measured on turn
+9661: 4 of 14 clauses were handed to TTS before the terminal existed, 3 had
+finished playing, the first clause's audio requested 12.91 s before the reply
+could be classified. The worker extends the hold for a remark run (trigger
+`proactive`) to the terminal, classifies, and releases words within the bound or
+refuses `overlong`; the mechanism choice and its latency cost in the results.
+
+**Step 3 is a record.** Ledger row 2056089: `min_p=0.8`, probs raise 0.2147 /
+hold 0.3816 / drop 0.4038, `consumed=0`; max p under the floor, so the drop could
+never have been consumed (`decide.py:305-309`), the scoring design working. Second
+route: of 463 `consumed=False` rows, 342 under-floor and 121 fallbacks, 0
+unhonoured applies; `agenda.declined` 0 rows ever. Nothing changes.
+
+**Step 4, re-ruled on the measured mechanism.** (a) The gap's mechanism is
+`open_ledger` (`perception/tick.py:478-494`): it calls `sink._connect()` ONCE at
+process start and on `OSError` returns a `LogLedger` for the life of the process;
+the per-call reconnect the brief cited belongs to `StoreSocketLedger`, which the
+process never held. Perception ticked normally into a log-only sink from
+19:26:41.681Z (started 0 s after the brain, inside its RuntimeDirectory window) until
+a SECOND HUMAN RESTART at 19:39:09Z ended it; `source='perception'` rows in
+[19:26:39, 19:39:12) are 3, the old process's shutdown, against 564 before and
+1,513 after; `systemctl show` keeps only the latest transition and `NRestarts`
+counts automatic restarts only, so the unit's fields read as if perception never
+ran. The fix is at the sink: a `LogLedger` chosen for want of the socket RETRIES the
+socket on a bounded cadence and upgrades to the `StoreSocketLedger` when it answers,
+with a counted row for the upgrade, so no human restart is ever the recovery; plus
+the ordered restart tool as written (brain, the socket answering, then perception).
+Test: a sink built with the socket absent, the socket appearing, the next write
+landing in the store. (b) The stale-room reader is `presence.py:576-592` `read_room`,
+which checks no age at all, so a frozen room row reads as PRESENCE; `gates.read_room`
+(`:526-538`) is a second spelling of the same reader, also unbounded, while
+`gates.py:541-561` reads stale as blind and `:564+` as one person: three answers.
+One reader with one age bound (named from perception's tick cadence), both
+spellings collapsed to it, every consumer's behaviour on a stale row written down.
+(c) `away_s` is not the brain's: `_arrival` takes it from the wake row
+(`presence.py:299`) and perception computes it (`people.py:1475`) across its own
+outage. So the wake row carries whether perception was watching the whole interval
+(the worker names the field: observed seconds, or a gap flag set from the process's
+own start), and `_arrival` says 'since you last saw them' only when it was; a gap
+reads as an arrival with no return clause. (d) RECORD, and a brief of its own:
+`agenda.once_per_day_per_person` (`agenda.py:468`) has ZERO production callers
+(8 matches: its definition and two test files; control `mark_raised(` 5 production
+hits); the live same-day gate is the per-item `spent_today` (`:427-451`, called at
+`:531`); so personality.md 3.4's guard predicate is written and unread. And one
+`agenda_ref` was raised twice today (19:47:41Z and 21:20:26Z; 7 `agenda.raised`
+rows, 6 distinct refs, 4 entries in `state.mind.agenda.raised`), plausibly expiry
+pruning the entry and a re-mint (30 `agenda.expired` rows today), unverified; both
+go to results 219's owed list with their queries.
+
+The 3.6 audit row reads '213 BUILT, NOT YET PUBLISHED' while 213 is live; it moves
+at this landing, twice. Two instrument faults recorded: the sub-agent's
+`json_extract(json,'$.ref')` guessed path (0 chars on all 7 rows, a rank of 1 for
+every one, reading cleanly as 'all seven are the same item'; the writer's key is
+`agenda_ref`); and gx10-1's own `SELECT` of a whole `tts_trace` row, which printed
+the robot's spoken clause text into its session, a crossing by the rule (project
+the columns, never the row), recorded in results 219 in those words.
+
 ## Not in scope
 
 The remark turn's two `turn_request` calls with a `tool_loop` between them (a
