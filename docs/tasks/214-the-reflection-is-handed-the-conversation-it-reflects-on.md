@@ -56,7 +56,13 @@ conversation it was asked about had ended minutes earlier.
    the system position beside `FRAME`, the conversation it is to think about:
    the exchange's turns on `reachy` bounded by the scene's own conversation span
    (its start and `ended` stamps from `scene.conversation`, never a fixed count;
-   `GROUNDING_TURNS` is the old shape and a ceiling at most), his turns and the
+   `GROUNDING_TURNS` is the old shape and a ceiling at most) [CORRECTED 2026-10-17 05:12Z,
+   gx10-2's measurement: `scene.conversation` has no start field and its `ended`
+   is a boolean, so no span exists on the scene row; the span is DERIVED from the
+   `reachy` turns, anchored on the end instant `scene.ts` minus
+   `since_last_turn_end_s`, walked back while consecutive gaps stay under a stated
+   threshold, `GROUNDING_TURNS` the ceiling; 4(b)'s arm places its turn beyond
+   the gap, not beyond a count], his turns and the
    robot's replies as the robot already renders history, each line stamped in
    the robot's zone through 211's one renderer (211 lands first), with a head
    line saying when it ended ("ended N minutes ago", from the scene row's stamp

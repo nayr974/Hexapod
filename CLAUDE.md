@@ -4242,7 +4242,11 @@ other worker's box; a brief names the box it is for.
   names' as the proof a recall stamp rendered in the robot's zone when nothing
   persists a rendered recall stamp; both were caught at the reading, each costing
   the worker a census to show the instrument did not exist (COUNT CORRECTED
-  2026-10-17, gx10-1's check of the number: FOUR briefs in three days, in TWO shapes
+  2026-10-17, gx10-1's check of the number: FOUR briefs in three days, in TWO shapes;
+  FIVE by 05:2xZ, when brief 214 step 2 bounded a block by start and `ended`
+  stamps on `scene.conversation`, which has no start field and a boolean `ended`,
+  the first instance where the missing instrument was the mechanism and not the
+  proof (gx10-2 derived the span from the turns instead);
   with one remedy; the two above name an instrument that cannot exist, and 213
   step 2b named a default shelf the writer never used (`inner_life.py:821`
   passes its own) while 213 step 2c sent the worker to call sites that were
