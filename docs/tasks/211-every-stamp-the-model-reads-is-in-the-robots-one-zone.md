@@ -184,6 +184,26 @@ quoted here; those are its facts.)
    of `next_boundary`/`boundary_at` that was never written. The AST pin's
    population is exactly `boundary.py:29` and `:48`, both 2b's subjects, so it
    reads zero after the fix with no allowlist.
+   CORRECTED 2026-10-17 01:09Z (gx10-2, its own sentence; gx10-1 found the two): the
+   population over the whole tree is FOUR bare `.astimezone()` calls:
+   `boundary.py:29`, `:48`, `scheduler/nightly.py:384` (`run_window`) and
+   `:490` (`health`). The two-line figure was a sweep of two directories
+   stated as a property of the tree. The nightly's two are the same defect
+   (both feed a DATE) and LATENT: each is the `else` of 'no scheduler
+   attached', and the live `/health.nightly.target_date` comes from the
+   scheduler path. They matter because `app.py:3156-3158` attaches the nightly
+   under `contextlib.suppress(Exception)`, so a failed attach silently puts
+   the nightly's date on the box's clock for that boot. gx10-2's decision
+   under this brief: the pin sweeps ALL of brain/src with the two nightly
+   sites a named, dated exception asserted EQUAL; 2b fixes `:29` and `:48`
+   through `_local_now` and does not widen.
+2c. **The nightly's two, their own item after 2b (gx10-2).** The suppressed
+   attach made loud (a WARNING and a counted row, since the bare clock is
+   reachable only through it) AND `nightly.py:384,490` taking the robot's zone
+   so the fallback computes the right day even when the attach fails; the
+   exception list in the pin shrinks to empty in the same commit, and a test
+   drives the attach failure to the loud path. A loud failure that still
+   computes the wrong day is half a repair, so both halves land together.
 
 ## Done means
 
