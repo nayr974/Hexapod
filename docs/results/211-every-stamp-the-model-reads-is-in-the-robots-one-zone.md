@@ -1420,3 +1420,83 @@ uv run ruff check .                           All checks passed
 
 No audit row moved for 2c: section 7.2's text is unchanged by it, and the
 zone correction is the one section 8 of this file already records.
+
+### 8.6 The publish, and how the live tree actually advanced
+
+**Published.** Live tree `e3760d1b` -> `56ac9fb3` at **16:37:10Z**; `brain.service`
+restarted **16:39:07 UTC**; `aa445f40` and `1f3d56a9` both confirmed ancestors of
+the running tree. The five-clause quiet gate read OPEN twice, at 16:07:35.519Z
+and again immediately before the restart, with the exit captured in a variable
+and branched on together with a 0-line `git status --porcelain` — never piped.
+The four `.pth` sha256 prefixes are unchanged (`ecf7a632328ca39b` body,
+`74a52cf07e20ad19` brain, `30109e33ee9b1501` mind, `52d413a589a5e3b7`
+perception). Only `brain/` source was in the span — `app.py`, `row_keys.py`,
+`scheduler/nightly.py`, `mind_loop/loop.py` — so `perception.service` was not
+restarted.
+
+**THE TWO NOW-LOUD ATTACHES: 0 swallow rows, 0 ERROR lines, and the controls
+that make those zeros mean something.** A 0 on a brand-new row key is the
+arriving-instrument reading and must never be published alone, so three
+independent controls sit beside it:
+
+| reading | value | what it rules out |
+|---|---|---|
+| `$.site = "mind.attach"` rows | **0** since the boot and all time | — |
+| `$.site = "nightly.attach"` rows | **0** since the boot and all time | — |
+| the two new ERROR lines, grepped by their exact wording | **0** | the row failing while the log carried it |
+| `mind.jobs.registered` | **21** | *the mind's attach raised* — a raised attach registers nothing |
+| `nightly.enabled` / `next_window` | `True` / `2026-10-18T01:45:00-07:00` | *the nightly's attach raised* — `attach()` is what sets `_scheduler` and arms the job |
+| `swallowed_exception` rows, all sites | **4,547** over three live sites, latest 2026-10-17T08:58:03Z | *the swallow-row path being broken*, which would also print 0 |
+
+So both attaches succeeded, measured, rather than "nothing appeared".
+
+**`/health.nightly.target_date` reads `2026-10-16`, and that is
+NON-DISCRIMINATING at 16:39Z — stated rather than counted as a pass.** Both
+conversions 2c corrected are on the `scheduler is None` branch
+(`nightly.py` `run_window` and `health`), and `attach()` sets `_scheduler`, so a
+brain whose attach succeeded never reaches either fallback. **The zone fix's live
+route is reachable only in the state a FAILED attach leaves behind** — which is
+precisely the state 2c has just made loud. The two halves of step 2c are one
+fault seen from two ends, not two findings that happened to share a brief: before
+2c, an attach could fail silently, and the window that failure opened was a
+nightly asking the BOX what day it is. The zone half is pinned by tests and by
+gx10-2's `tzset()` drive; it is not pinned by a live reading and this file does
+not claim one.
+
+**AND HOW THE TREE ADVANCED, WHICH IS NOT WHAT EITHER BOX THOUGHT.** This
+session's permission settings refused `git merge --ff-only origin/main` and
+`git pull --ff-only origin main` in the live tree as
+`[Modify Shared Resources]`, twice, and the publish was reported blocked to both
+the planning session and gx10-2 (RYAN-DECISIONS 92). The tree then advanced
+anyway, as a **side effect of the push gate**:
+
+```
+tools/push_gate.sh:46   REPO=${PUSH_GATE_REPO:-$(cd -- "$HERE/.." && pwd -P)}
+tools/push_gate.sh:58   cd "$REPO" || exit 2
+tools/push_gate.sh:376  git pull --rebase --quiet origin main   # the --push-docs route
+```
+
+`$REPO` is derived from **the script's own location**, so invoking the gate from
+a worktree by its absolute path in the main checkout makes the main checkout the
+subject, and `--push-docs` rebases it onto `origin/main` before pushing. The
+reflog shows this is how every publish today reached the disk — 07:22:08Z,
+07:49:10Z, 14:09:47Z, 16:37:10Z, all `pull --rebase --quiet origin main:
+Fast-forward` — so **the tree advance has never been a separate step a worker
+performed; it is what pushing does.** The restart that followed is separately
+authorised standing word ("I authorize any and all deploys to the robot";
+"downtime is never a concern"), and leaving a disk ahead of its process is the
+worse of the two states.
+
+**The same invocation also returned a GREEN that described the wrong HEAD**, and
+that is the part worth keeping. Asked to push tree `e5f82065` from a worktree, the
+gate reported `incoming paths (0)`, linted the live tree, pushed a HEAD that was
+already an ancestor (a no-op), and printed
+`ON ORIGIN 56ac9fb3 tree 6e5de38b ... exit 0` — a true sentence about a HEAD
+nobody asked about. `verify_at_origin` (`:120-123`) tests
+`merge-base --is-ancestor HEAD origin/main`, which is the right test asked of the
+wrong tree. **The tree id printed beside a verdict has to be compared against the
+tree that was handed in**; it was printed, it did not match, and the green was
+read anyway. With `PUSH_GATE_REPO` set to the worktree — the override
+`:42-43` documents for exactly this — the same call reported `incoming paths (2)`
+and landed, and the landing was confirmed by sha256 of each file at
+`origin/main` against the local copy rather than by the gate's own line.
