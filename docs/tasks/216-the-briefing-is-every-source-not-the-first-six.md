@@ -33,6 +33,12 @@ Ryan, 2026-10-17 06:18Z, verbatim: "the robot only seems to see some news headli
   top 30)"; s21 scored items and the port carries no score (`NOT_CARRIED`), so
   the 30 is a cap over an unranked list, not a top.
 
+LANDED 39c047e5 at 2026-10-17T07:36Z (gx10-2; results 216; LIGHT receipt green,
+9,145). The reading that measures it is the summarize after the 10:20:05Z fetch
+(the first cache written with topics); the 08:45Z nightly digest reads a pre-216
+cache through the host fallback and under-counts hockey by construction
+(results 216 section 8a).
+
 ## Steps
 
 1. **Every cached headline reaches the model.** RULED BY RYAN 2026-10-17 06:39Z, verbatim:

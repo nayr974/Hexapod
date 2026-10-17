@@ -11,6 +11,10 @@ the optional lever gx10-1 proposed in 86 and the planning session recommended
 against for now; Ryan took it. The recommendation is withdrawn; the design below
 is the lever as a gradient.
 
+LANDED 97b20075 at 2026-10-17T07:10:36Z (gx10-1; results 212; LIGHT receipt green);
+the publish is gx10-1's gated restart, its step line owed to the record; the
+first-night read is armed inside 08:00Z to 12:00Z.
+
 ## The design
 
 - The stimulation need (and connection, which has the same shape; growth is
