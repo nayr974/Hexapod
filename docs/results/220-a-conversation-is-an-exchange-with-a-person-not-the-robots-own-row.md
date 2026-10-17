@@ -193,10 +193,25 @@ itself: pass 2's wake turn opens a window that closes 25 s later into the edge
 pass 3 spends. Passes 4, 5 and 6 are that chain running three deep in
 **8 min 29 s** (20:15:17.820Z, 20:17:31.736Z, 20:23:46.467Z).
 
-This is why the source filter alone is not the fix. The robot's remark and its
-greeting are caught by `source IN HIS_TURN_SOURCES`; **the inner life's own wake
-turn is `source IS NULL` and would still be read**, so the session filter is the
-half that stops the faculty feeding itself.
+> **WITHDRAWN 2026-10-17T22:2xZ — see section 5.** The paragraph below is wrong
+> about the SQL: `NULL IN ('voice','web')` evaluates to NULL, not false, so the
+> source filter alone DOES refuse the inner life's `source IS NULL` wake turn.
+> gx10-2 found it with a reverse-apply arm (`bench/220/reverse_apply.py` arm 1b)
+> that stayed green against a test written to assert the opposite; this box
+> verified it independently against `sqlite3` directly and against
+> `store.query`'s own docstring ("a scalar means `=`; a list means `IN`",
+> `brain/src/brain/store/store.py:361-362`). **The claim was true of what NULL
+> MEANS and false of what the SQL does.** The derivation, the self-feed that
+> really does survive step 1 (the run count, which has no source to filter on),
+> and this box's own measurement of it — all six passes' `runs` rows, and pass 4
+> as the one instance the stamps can attribute — live in **section 5**, written
+> by the box that owns that code. They are deliberately not repeated here: one
+> claim, one place to read it.
+
+~~This is why the source filter alone is not the fix. The robot's remark and its
+greeting are caught by `source IN HIS_TURN_SOURCES`; the inner life's own wake
+turn is `source IS NULL` and would still be read, so the session filter is the
+half that stops the faculty feeding itself.~~
 
 **Stated as inference, not as measurement:** nothing persists the false-to-true
 transitions (1.7), so attributing pass 3 to pass 2's wake turn is a derivation
@@ -345,8 +360,11 @@ the finding does not turn on it.
 ### 1.10 What this section asked of brief 220, and where it went
 
 Three asks went to the planning session at 21:10Z and all three are in the brief
-on origin at `99a501b8`: the **session filter beside the source filter** (step 1,
-because the source filter alone leaves the `reachy-iv` self-feed in place); **an
+on origin at `99a501b8`: the **session filter beside the source filter** (step 1
+— **the stated reason was wrong and section 5 settles it**: the source filter
+alone already refuses the wake turn, so on the quiet clause the session filter is
+defence, untested by production, and the self-feed it was asked for is section
+4's run count instead); **an
 arming row carrying the four clause values** (step 2a, so the next such question
 is one query rather than a reconstruction from stamps); and **a pass declined
 when none of the block's turns are his** (step 2b, a second brake that holds even
