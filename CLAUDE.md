@@ -780,6 +780,21 @@ other worker's box; a brief names the box it is for.
   never at origin's tip, and pulls, receipts and restarts together when
   there is a reason to restart (gx10-1, 2026-09-28, holding cfcf9ca1 with
   origin seven commits ahead including B.7's code).
+  AMENDED 2026-10-17 (gx10-1's read of its own reflog, results 217 section 7.4):
+  on gx10-1 THE PUSH GATE IS WHAT ADVANCES THE LIVE TREE. `tools/push_gate.sh:44-45`
+  derives `$REPO` from the script's own location, `:58` cds there, and `--push-docs`
+  (`:376`) runs `git pull --rebase origin main` inside it, so invoking the main
+  checkout's copy by absolute path from a worktree rebases the LIVE tree as a side
+  effect of a docs push; every publish of 2026-10-17 reached the disk that way
+  (07:22:08Z, 07:49:10Z, 14:09:47Z, 16:37:10Z), while a bare `git merge --ff-only
+  origin/main` in the live tree was refused by that session's classifier. The two
+  were both true and unjoined for a day. And `--push-docs` takes NO tree argument,
+  so its `ON ORIGIN <HEAD>` answers for `$REPO`'s HEAD and never for the caller's
+  commit (`--push` asserts the tree it was handed and exits 4 otherwise); a docs
+  push from a worktree sets `PUSH_GATE_REPO=<the worktree>` or verifies its own
+  hash by `merge-base --is-ancestor` after a fetch. The clause above is read with
+  this: the live tree's HEAD is wherever the last push put it, and the gated
+  restart is still the publish of the PROCESS.
 - A restart is a publish. The brain's unit runs `uv run brain` from the
   repository working tree, so a restart puts whatever is on disk at that
   instant into the robot, landed or not. Restart the brain only when
