@@ -505,15 +505,60 @@ Two consequences, and the second is the one that matters:
    stays, because a reader that is right for the wrong reason stops being right
    when the reason changes, and it is recorded as untested-by-production.
 2. **The self-feed the session concept really catches is section 4's**, in the
-   run count, where there is no source to filter on at all. So passes 3 to 6
-   most likely came through clause 1 and not clause 4 — which also fits the
-   stamps better than the wake turn does: gx10-1 measured the wake turn written
-   3 ms after each pass, while the edge needs 25 s of quiet AFTER the flip, and
-   a run that is non-terminal for the length of a pass and terminal at its end
-   produces the flip at the END of the pass. **This is inference from the
-   mechanism, exactly as gx10-1's attribution of pass 3 to pass 2 is inference
-   from the only candidate row; neither is a measured transition**, and section
-   6's row is what makes the next one measured.
+   run count, where there is no source to filter on at all.
+
+**AND THE FIRST VERSION OF THIS SECTION THEN OVERSTATED IT, with an argument
+that does not hold.** It read: "passes 3 to 6 most likely came through clause 1
+and not clause 4 — which also fits the stamps better than the wake turn does:
+gx10-1 measured the wake turn written 3 ms after each pass, while the edge
+needs 25 s of quiet AFTER the flip, and a run that is non-terminal for the
+length of a pass and terminal at its end produces the flip at the END of the
+pass." gx10-1 refuted the timing half from the live rows within the hour and
+this box accepts the refutation: **the run's FINAL arrives 2 to 3 s into a
+pass, long before the 25 s quiet bound, so in five of six the quiet clause
+bound LATER and the stamps cannot tell the two mechanisms apart at all.**
+
+What the rows do establish (gx10-1's measurement, on the live store, quoted
+with its provenance and not re-derived here):
+
+- **the clause was genuinely exercised, not merely available**: all six passes
+  wrote `runs` rows PENDING → STREAMING → FINAL with `session_id='reachy-iv'`,
+  18 rows for the six, and `console/api.py:2419-2431` bounds only on `ts` and
+  latest-state-per-run, so every one of them counted;
+- **pass 4 is a measured instance of the clause-1 mechanism and the other five
+  are not attributable**: its run took 49.6 s, outlasting the quiet bound by
+  24.5 s, so its earliest possible `ended=true` (20:16:07.335Z) is the RUN
+  going terminal and nothing else. One of six, which is one more than this box
+  had.
+
+| pass | wake + 25 s | run FINAL | earliest `ended=true` | gated by |
+|---|---|---|---|---|
+| 1 | 18:59:07.720 | 18:58:44.908 | 18:59:07.720 | the quiet clause |
+| 2 | 19:23:31.351 | 19:23:09.277 | 19:23:31.351 | the quiet clause |
+| 3 | 19:39:39.518 | 19:39:17.436 | 19:39:39.518 | the quiet clause |
+| 4 | 20:15:42.825 | **20:16:07.335** | **20:16:07.335** | **the run going terminal** |
+| 5 | 20:17:56.853 | 20:17:33.609 | 20:17:56.853 | the quiet clause |
+| 6 | 20:24:11.473 | 20:23:48.331 | 20:24:11.473 | the quiet clause |
+
+Both columns are **bounds and not instants**: `speaking` and `onset_busy` can
+hold `ended` false past either and neither is persisted, so the table gives the
+earliest possible true and the real edge is at or after it. That is the same
+gap section 6's arming row closes, now stated from the other side.
+
+**So the honest reading is narrower than the one this box sent and wider than
+the one the amendment carried.** Both self-feeds were live; the quiet clause
+gated five of six on stamps and the run clause provably gated the sixth; and
+the source filter alone would have stopped the first five while leaving the
+sixth, which is why both fixes are in this landing and neither is ceremony.
+
+A note on how the exchange went, because the method is the transferable part:
+this box corrected gx10-1's premise from a reverse-apply arm, gx10-1 verified
+it against the SQL directly and then refuted this box's own supporting
+argument from the live rows, and each side adopted the other's wording rather
+than defending its own. Two inferences met and produced one measurement
+(pass 4) that neither had. The thing that made it possible is that both claims
+named what they were — inference from mechanism, inference from the only
+candidate row — instead of arriving as findings.
 
 A second fixture fault was caught by the same arm. The first cut of the wake-turn
 test wrote both rows in the same millisecond, so the pre-fix reader and the
@@ -757,6 +802,71 @@ And `test_inner_life.py::test_THE_120_S_DOOR_IS_GONE_AND_THE_DAMPER_HAS_IT`
 asserts `run()`'s whole return dict rather than a `.get`, so it went red on the
 new `armed_row` key — which is the assertion shape working, and the key is now
 asserted true there.
+
+---
+
+## 11. The receipt
+
+**gates220, LIGHT, GREEN.** `tools/arm_watcher.sh --task 220 --unit gates220
+--ceiling 1800 --workdir /home/ryan/repos/Hexapod --
+/home/ryan/repos/Hexapod/tools/four_gates.sh
+/home/ryan/bench-archive/220/gates220`, armed 2026-10-17T21:44:54Z, closed
+21:54:14Z (9 min 20 s). `bench/220/gates220-receipt.txt` is the receipt
+verbatim.
+
+```
+mode: LIGHT
+reason: no perception path, no replay-marked test, no shared test
+        infrastructure, and nothing collected only by test-overlay
+span:  15 path(s) (origin/main..HEAD)
+HEAD   c134fef38f007381ffad7eccd4a6a391cee0afe8
+TREE   aea45dcf9ea5dbe54f1aef1828e5c1dbf46593ee
+dirty-lines-before 0 ... dirty-lines-after 0
+GATE lint exit 0   21:44:56Z -> 21:45:00Z   anchored-FAILED 0  anchored-ERROR 0
+GATE test exit 0   21:45:00Z -> 21:54:13Z   anchored-FAILED 0  anchored-ERROR 0
+  9253 passed, 14 skipped, 13 deselected, 1 xfailed in 549.20s
+RECEIPT end sum-of-exits 0 over 2 gates: lint 0 test 0
+```
+
+**THE COUNT TRAVELS AS PASSED PLUS SKIPPED WITH THE SKIP SET NAMED**: 9,253 +
+14 = **9,267**, and the receipt prints why each skip is one. The 13 deselected
+are the live set PLUS the replay-marked tests on the FIRST invocation, which is
+the receipt's own distinction and not this file's. Thirty-four tests in
+`tests/rules/test_perception_sev.py` are UNCOLLECTED here (its column-0
+`importorskip("cv2")`, which the workspace venv deliberately cannot satisfy)
+and are out of a LIGHT receipt's scope by construction — stated, because a
+green that covers none of them looks exactly like one that does.
+
+**No engine stopped and no outage was declared**, which is what LIGHT buys:
+`grid: NOT CONSULTED` is honest here rather than a gap, since this receipt
+makes no claim about the brain's job grid and took no window.
+
+**The census read `foreign=0` at every bracket, and the zero is a reading
+rather than arithmetic**: `MIDGATE PASS test: own-cgroup=2 on attempt 2 of 20`
+— the tracked matcher SAW this receipt's own two pytest processes
+(`uv run pytest` and the inner `.venv/bin/python .../pytest`, which is the
+shape that outlives a killed wrapper), so the surrounding zeros are a quiet box
+and not a blind matcher. That is 161's repair working in production.
+
+**NVRM**: 0 in the window, against 1,762 kernel lines since boot by the SAME
+`--since` form, so the bound works and the window really was quiet. 1 NVRM line
+this boot, none in the prior hour.
+
+**One thing the receipt does NOT carry, and it is this box's to say**: the
+`arm_watcher` log holds three lines (START, ARGV, DONE), because `four_gates.sh`
+writes its gates into its output directory and not to stdout. So the terminal
+line proves the unit lived and died cleanly and the VERDICT is in
+`receipt.txt`; a reader who went to the watcher's log for the counts would find
+none. The two are consistent here (`exit=0` beside `sum-of-exits 0`) and are
+one instrument with two spellings, not two witnesses — CLAUDE.md's own
+correction on that pair, which is why the anchored-FAILED counts are quoted
+beside both.
+
+A pre-check `make test` on this tree an hour earlier found the three reds in
+section 10.1 and was re-run after the repairs; **its verdict was NOT taken from
+the harness's exit code**, which read 0 on the run that printed
+`make: *** [Makefile:69: test] Error 1`. The receipt above is the first reading
+of this tree that carries its own log.
 
 ---
 

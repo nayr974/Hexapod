@@ -1,0 +1,39 @@
+mode: LIGHT
+reason: LIGHT: no perception path, no replay-marked test, no shared test infrastructure, and nothing collected only by test-overlay
+span: 15 path(s) (origin/main..HEAD)
+RECEIPT start 2026-10-17T21:44:55Z
+HEAD c134fef38f007381ffad7eccd4a6a391cee0afe8
+TREE aea45dcf9ea5dbe54f1aef1828e5c1dbf46593ee
+dirty-lines-before 0
+grid: NOT CONSULTED -- no --window-minutes given, so this receipt makes no claim about the brain's job grid (declared outage: none)
+since-mechanism-check: 1762 kernel lines (NOT NVRM lines) since boot (@1791837425 = 2026-10-12T20:37:05Z) by the SAME --since form the window below uses; 0 here voids every NVRM row in this receipt
+nvrm-prior-hour nvrm=0 kernel-lines=2 since=@1792269896
+nvrm-window-start 2026-10-17T21:44:56Z
+nvrm-this-boot 1  kernel-lines 1762  boot-start 2026-10-12T20:37:05Z
+cgroup 0::/user.slice/user-1000.slice/user@1000.service/app.slice/gates220.service
+census before lint: foreign=0 matched=0 own-cgroup=0 ps-lines=494 unreadable=0
+GATE lint exit 0  2026-10-17T21:44:56Z -> 2026-10-17T21:45:00Z
+census after lint: foreign=0 matched=0 own-cgroup=0 ps-lines=494 unreadable=0
+  anchored-FAILED 0  anchored-ERROR 0
+census before test: foreign=0 matched=0 own-cgroup=0 ps-lines=494 unreadable=0
+GATE test exit 0  2026-10-17T21:45:00Z -> 2026-10-17T21:54:13Z
+census during test: foreign=0 matched=0 own-cgroup=0 ps-lines=497 unreadable=0
+census during test: foreign=0 matched=2 own-cgroup=2 ps-lines=499 unreadable=0
+  MIDGATE-OWN pid=4046840 ppid=4046839 etimes=2 argv[0..2]=/home/ryan/.local/bin/uv run pytest
+  MIDGATE-OWN pid=4046843 ppid=4046840 etimes=2 argv[0..2]=/home/ryan/repos/Hexapod/.venv/bin/python /home/ryan/repos/Hexapod/.venv/bin/pytest -m
+MIDGATE PASS test: own-cgroup=2 on attempt 2 of 20 after 3s -- this receipt's own pytest was SEEN by the tracked matcher, so the ten bracket zeros are readings and not arithmetic
+census after test: foreign=0 matched=0 own-cgroup=0 ps-lines=493 unreadable=0
+  anchored-FAILED 0  anchored-ERROR 0
+  9253 passed, 14 skipped, 13 deselected, 1 xfailed, 278 warnings in 549.20s (0:09:09)
+  module-skips 1 of 3 declared file(s) stop collection here: 34 test(s) uncollected, 17 collected, of 336 test_*.py scanned [/home/ryan/repos/Hexapod/.venv/bin/python]
+    body/test_shell_wsclient.py:29 needs websockets.sync.server: IMPORTS here, so its 6 test(s) are IN this total -- make test (it imports in the live venv on both boxes, measured 2026-10-13; the guard is for a bare checkout)
+    rules/test_perception_frame_snapshot.py:20 needs numpy: IMPORTS here, so its 11 test(s) are IN this total -- make test (numpy 2.5.2 imports in the live venv on both boxes, measured 2026-10-13; the guard is for a bare checkout)
+    rules/test_perception_sev.py:81 needs cv2: 34 test(s) UNCOLLECTED by make test -- make test-overlay (the fifth step inside the receipt's test gate since 2026-10-13; the workspace venv deliberately carries no cv2, deploy/perception.service:193)
+  live-set OUT OF SCOPE: 13 deselected by `-m "not replay and not live"` on this gate's FIRST pytest -- that total is the LIVE set PLUS the replay-marked tests, not the live set alone; so LIGHT and FULL certify the same set, and `make test-live` runs the live set on purpose with the engine up (162)
+  live-set: this gate ran 2 pytest invocations that deselected something. The count above is the FIRST one's; the later ones deselect by their OWN expressions (9278 deselected) and are not the live set -- `make test` runs the replay set alone after the main suite, which deselects everything that is not a replay. Printed because a figure silently chosen from several is how this line was wrong at gates204b and 204c.
+dirty-lines-after 0
+nvrm-in-window 0  (window 2026-10-17T21:44:56Z -> now)
+  in-window nvrm=0 kernel-lines=0 since=2026-10-17T21:44:56Z  (the window's own denominator; an idle box legitimately logs none)
+  nvrm-zero-check: 0 kernel lines in-window; 1762 since boot by the SAME --since mechanism (non-zero there means the bound works and the window really was quiet)
+gpu 0 %, 11.09 W
+RECEIPT end 2026-10-17T21:54:14Z sum-of-exits 0 over 2 gates: lint 0 test 0
