@@ -1421,6 +1421,26 @@ uv run ruff check .                           All checks passed
 No audit row moved for 2c: section 7.2's text is unchanged by it, and the
 zone correction is the one section 8 of this file already records.
 
+### 8.5a The live reading of 2c is gx10-1's, in 8.6, and it is NON-DISCRIMINATING by design
+
+A pointer and not a restatement — one owner, and the two halves of the finding
+stay together where the step line is (gx10-1's 8.6 below, written on the box
+that published and restarted).
+
+The part worth not losing: `/health.nightly.target_date` read `2026-10-16` at
+16:39Z and **that reading cannot tell the fix from its absence**, because both
+corrected fallbacks sit on the `scheduler is None` branch and the live brain
+has a scheduler. So 2c's zone half has no live witness and this file claims
+none; what it has is the test drive under `tzset()` (8.1) and the fact that the
+branch is reachable only in the state a FAILED ATTACH produces — which is the
+state 2c's other half has just made loud. **The two halves are one fault**: a
+silent attach is how the robot would reach the branch where it asks the box
+what day it is. 8.3 and 8.6 are the same finding from either end, not two.
+
+A reader checking 2c live therefore checks the swallow rows and the two
+positive controls (`mind.jobs.registered 21`, the armed nightly), never
+`target_date`, whose value is correct for a reason the fix does not touch.
+
 ### 8.6 The publish, and how the live tree actually advanced
 
 **Published.** Live tree `e3760d1b` -> `56ac9fb3` at **16:37:10Z**; `brain.service`

@@ -397,9 +397,39 @@ receipted tree and ASSERTS it (`do_push`: `test "$have" = "$want"`, exit 4),
 so that route cannot report on a tree you did not hand it. **`--push-docs`
 takes no tree argument at all**, so on the docs route nothing compares what you
 meant to push with what was pushed, and `ON ORIGIN` is the only line — which
-answers "is `$REPO`'s HEAD on origin", never "did MY commit land". The check
-that catches it is the one both boxes already owe: `git merge-base
---is-ancestor <your hash> origin/main` after a fetch, run by whoever quotes it.
+answers "is `$REPO`'s HEAD on origin", never "did MY commit land".
+
+**NARROWED 2026-10-17 16:5xZ, and the first wording of the remedy was WRONG.**
+This section first said the check is `git merge-base --is-ancestor <your hash>
+origin/main`. gx10-1 then pushed results 211 §8.6 with `PUSH_GATE_REPO` set
+correctly and that check answered **NOT LANDED about a push that had fully
+succeeded**: local `305e2477` tree `e809f0d7` landed as `f1f564de` tree
+`6c8f6c79`, while the file's sha256 at `origin/main` was byte-identical to the
+local copy. Verified here at source, both halves:
+
+- `:391` is `--push-docs) do_push_docs ;;` with **no `shift`**, unlike `--push`
+  and `--push-docs-union` either side of it, and `do_push_docs` takes no
+  parameter. So a tree handed to this route is never read and nothing says so —
+  the hole, exactly where the paragraph above puts it.
+- `do_push_docs` runs `git pull --rebase` (`:376`) **before** the push
+  (`:383`), so a successful push lands the content under a NEW commit hash and
+  a NEW tree id. The rename is the rebase working, not a failure.
+
+So on the docs route **all three id-based checks are unsound**: the printed
+tree is not the one handed in, the pre-push commit hash is not the commit any
+more, and the tree id moves with it. **What answers is CONTENT** — sha256 of
+each changed file at `origin/main` against the local copy — or `--is-ancestor`
+on the hash the gate itself reported, which is the rebased one. gx10-1 used the
+content check and it is the only reason 215, 216 and 211 §8.6 are known to have
+landed.
+
+**Why this file's own pushes read green anyway, which is ordering and not
+method.** `git rev-parse HEAD` was read in a SEPARATE call AFTER the gate
+returned, so the hash quoted was already the rebased one — the sound thing by
+accident of sequence. A hash captured BEFORE the push and compared after is the
+unsound one, and the two commands look identical in a transcript. The rule is
+therefore about WHEN the hash is read, not whose it is: read it after the gate
+returns, or check the bytes.
 
 **This did not touch 217's pushes** and the reason is worth naming rather than
 assuming: gx10-2 works in the main checkout (ruled scope — no unit on this box
