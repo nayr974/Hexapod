@@ -185,3 +185,17 @@ gx10-1 did not unmute the microphone to produce read B. A watcher with a 3-hour
 ceiling captures A, B and C as each becomes available and reports its exits with
 the four denominators. Read A's denominator: of 23 autonomous utterances today, 9
 were followed by an ended pass within 300 s.
+
+READS 2026-10-18 00:07Z (gx10-1): B PASSES on every named value, the first `mind.inner_life.armed`
+row ever written (23:51:38.854Z, `since_last_turn_end_s` 49.843 inside the 25-85
+band, the three booleans as specified, exactly 1 arming all time for a conversation
+of four of his turns, and `since_his_turn_s` 51.702 landing on his turn 9719, the
+quiet clock measuring HIS turn); C PASSES, the first live sight of the runs-in-flight
+fix (`ended=1, runs_in_flight=0` at 23:52:03Z while a `reachy-iv` run was
+STREAMING); A is VOID by its own control (three of his turns inside the window; the
+one pass and one arming there belong to a real conversation, which is the fix
+redirecting the faculty and not suppressing it) and is re-armed for a window with no
+human turn. gx10-1's watcher first reported B as 0: its window end was built with
+`date -d "+95 seconds"`, whole seconds, bound 23:51:38 against an arming at
+23:51:38.854, missed by 104 ms; re-armed keeping milliseconds with the bound test
+printed. Turn 9722 (4,436 chars) was in `reachy-iv` and not spoken.
