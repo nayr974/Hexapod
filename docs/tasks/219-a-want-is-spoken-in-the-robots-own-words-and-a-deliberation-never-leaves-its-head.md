@@ -338,3 +338,5 @@ beside it). One receipt (LIGHT unless the span says FULL), announced to gx10-2
 with its tree and due time. Report once at done. Order on gx10-1: 218's done
 report and publish step line, then 219, with 210 step 4's read taken as his
 arrivals come.
+
+DONE 2026-10-18 23:45Z (gx10-1): results 219 (1,096 lines, sha256 e518b474 byte-identical to local) and the 3.6 audit row ('219 IS LIVE'; 213's half a correction) at origin as 181b28b4, by `--push-docs` from a worktree with `PUSH_GATE_REPO` so the live tree stays at fed7e580, the receipted tree it restarted into; the push hit the Dated-line conflict with gx10-2's 221 push and the gate refused rather than crossing it (exit 3), gx10-1's first resolution silently dropped its own 3.6 edit (caught by a `comm -23` deletion check against both sides) and was redone to replace only the conflict lines. Live since 02:28:57Z by the ordered restart; the power cut re-published the same tree at 21:19:30Z.
