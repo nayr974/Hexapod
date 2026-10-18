@@ -70,13 +70,20 @@ _DELIBERATION_CLAUSES = (
     "A glance, the 0, fits what I actually have. ",
     "I will take the glance. ",
 )
-_DELIBERATION = "".join(_DELIBERATION_CLAUSES)
-_DELIBERATION = _DELIBERATION + "And the rest of the weighing ran on in the "
-_DELIBERATION = _DELIBERATION + "same voice, sentence after sentence, which is "
-_DELIBERATION = _DELIBERATION + "the part that was audible. " * 3
+#: ONE module-level assignment of `_DELIBERATION`, because
+#: `test_row_shapes.py::test_no_module_level_constant_is_assigned_twice` scans the
+#: whole tracked tree for a constant written more than once -- the first cut of this
+#: file built it in five successive assignments and that tree-wide checker was in no
+#: per-file "affected" list, so only the receipt found it.
+_DELIBERATION_TAIL = (
+    "And the rest of the weighing ran on in the "
+    "same voice, sentence after sentence, which is "
+    + "the part that was audible. " * 3
+)
+_DELIBERATION_HEAD = "".join(_DELIBERATION_CLAUSES) + _DELIBERATION_TAIL
 #: Padded to the measured 1,085 with whole words, so the fixture's length IS
 #: the row's `note_chars` and a reader can check it against ledger 2056088.
-_DELIBERATION = _DELIBERATION + "x" * (1085 - len(_DELIBERATION))
+_DELIBERATION = _DELIBERATION_HEAD + "x" * (1085 - len(_DELIBERATION_HEAD))
 assert len(_DELIBERATION) == 1085, len(_DELIBERATION)
 assert len(_DELIBERATION.strip()) == 1085
 
