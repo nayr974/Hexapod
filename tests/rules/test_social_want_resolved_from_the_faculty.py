@@ -57,11 +57,11 @@ import dataclasses
 from typing import Any
 
 import pytest
-from brain.social import l4
+from brain.social import l4, rows
 from brain.social import moment as moment_mod
 from brain.social import perform as perform_mod
-from brain.social import rows
 from brain.store import Store
+
 from mind import agenda, loom, residents
 
 #: THE ENGINE DOUBLE IS THE SIBLING FILE'S, for the reason that file states: it
