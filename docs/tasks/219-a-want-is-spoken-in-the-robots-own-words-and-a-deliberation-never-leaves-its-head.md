@@ -290,6 +290,20 @@ every one, reading cleanly as 'all seven are the same item'; the writer's key is
 the robot's spoken clause text into its session, a crossing by the rule (project
 the columns, never the row), recorded in results 219 in those words.
 
+LANDED ON ORIGIN 2026-10-18 02:29Z (gx10-1; fed7e580, six commits: steps 1, 2, 4a, 4b/c plus a
+ruff I001 fix and a module-level-assignment fix caught by `test_row_shapes`' tree-wide
+rule, in no step's file list); FULL receipt green through five gates on tree d28edd51
+(9,308 passed plus 16 skipped; replay 2 passed; overlay 34; three orders; clock at
+three offsets), the THIRD attempt: attempt 1 was the subject split (no PYTHONPATH,
+the worktree's tests against the live tree's code, `ImportError` on a name the
+branches add; the fifth instance), attempt 2 red on one test. NOT YET LIVE: the gated
+restart (the ordered one step 4a shipped) and results 219 follow; the 3.6 audit row
+moves with results 219 in one push, the code push having moved none. D1 RULED as
+gx10-1 acted: `presence_decision`'s 60 s and `n_present_from`'s 90 s windows stay;
+retuning a live gate's score is its own brief with a number, not a rider on 4b's
+read bound. A five-line NVRM out-of-memory burst at 00:59:55Z inside test-orders'
+third order, Tier A untouched (up 30 h, 200), chased and not filed.
+
 ## Not in scope
 
 The remark turn's two `turn_request` calls with a `tool_loop` between them (a
