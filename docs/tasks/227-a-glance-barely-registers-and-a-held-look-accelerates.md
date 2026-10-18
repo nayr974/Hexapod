@@ -163,8 +163,12 @@ post-repair migration count of zero makes churn unlikely). Eight top-ups in 13.8
 minutes (one per 103 s, matching the 98 s from the episode gaps); three of them
 (+0.1109, +0.1101, +0.0486) are `FOCUS_LOOK` 0.2 truncated by the 1.0 clamp, so the
 visible step sizes UNDERSTATE the arrival rate. Bounded at `tick_started` 21:53:03Z,
-the robot followed him 21:53:05.727Z to 22:47:51.262Z, 54 min 46 s unbroken, 55 of 56
-samples `follow`, `glances 0` throughout; his '45 minutes' was an underestimate. The
+the robot followed him 21:53:05.727Z to 22:47:48.143Z, 54 min 42 s unbroken (CONFIRMED
+2026-10-18 22:51Z: `person.leave` on his `id:` rung at 22:47:48.143Z, the policy leaving `follow`
+3.1 s later; the camera healthy through it, six `tick_summary` rows 22:45 to 22:50 with
+`camera_ok 1` and 502 to 551 fresh frames each; not a roster dropout), 55 of 56 samples
+`follow`, `glances 0` throughout, F below the release line ZERO times with him present;
+his '45 minutes' was an underestimate. The
 focus curve has been shown live never to release while he is in the room; the relief
 is the asides (226), and 95's ruling stands on a measurement rather than a model. The
 sampler's log and its correction file are at `~/bench-archive/227/`.
