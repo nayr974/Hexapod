@@ -148,7 +148,15 @@ documented; every arm asserts the CALL SHAPE against the generated fake, and one
 bench `roon_search` by gx10-1's hand at the publish is the owed live read, marked
 owed in results 221 rather than implied by a green suite.
 
-## Step 6, added 2026-10-18 02:42Z on gx10-1's measurement of the socket churn (step 4 is answered)
+## Step 6 WITHDRAWN 2026-10-18 02:44Z: it is BRIEF 222, as step 4's second branch ruled in
+## advance; gx10-2 declined it for 221 with reasons the planning session accepts (a
+## pin moves `uv.lock`, both boxes' venv; a wrapper needs its version range written
+## beside it; the decision wants a brief that names it). The text below stands as
+## the measurement that produced 222. ONE CORRECTION inside it: "gx10-2's probe got
+## real browse keys from the core" was gx10-1's sentence and is WITHDRAWN; the probe
+## ran against a generated fake and proves the call shape, not a round trip.
+
+## Step 6 (withdrawn), added 2026-10-18 02:42Z on gx10-1's measurement of the socket churn (step 4 is answered)
 
 The churn has a root cause and it is the library's: `roonapi/roonapisocket.py:122-126`
 carries a shim written for `websocket-client` 0.49 (`if not message: message =
