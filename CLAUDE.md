@@ -4756,7 +4756,16 @@ other worker's box; a brief names the box it is for.
   from the clock the job was given agree in production and differ by the
   whole offset under any injected clock, so the cap was UNTESTABLE rather than
   wrong; a windowed row carries its writer's own stamp and is aged against
-  that.
+  that. A THIRD CLOCK DOMAIN, 2026-10-18 (gx10-2, 209's hold record on gates221c): `push_gate.sh`
+  compares the hold's expiry with bash's `date -u +%s`, which `pytest_clock_shift`
+  cannot move, while the arms stamped their fixtures from Python's shifted
+  `datetime.now()`, so at +30 days an 'expired' hold sat a month in the gate's future
+  and read LIVE, the gate refused correctly, and five expiry arms went red at every
+  offset (`sum-of-exits 2`); fixed by the fixture taking the gate's own clock
+  (`gate_now()` reading `date -u +%s`), never an ARTEFACTS entry, with a pin that is
+  vacuous at +0 and load-bearing only under the shift, the honest shape for a fault
+  no ordinary run can see. A fixture is stamped in the clock domain the SUBJECT
+  compares against, and a shell tool's `date` is a domain of its own.
   And the QUIET form of the literal-stamp trap: a fixture whose two stamps
   sit a year apart (an epoch-float wall clock against a 2026 literal frame
   stamp) makes every age negative, so a staleness test reads fresh at every
