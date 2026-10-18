@@ -293,3 +293,79 @@ gx10-1 nothing. Announced to gx10-1 per run with its tree and due time, as the
 2026-10-15 rule requires.
 
 *(receipt figures appended at §10.1 when it closes)*
+
+---
+
+## 11. A passenger: `four_gates.sh` asserts the import site before gate 1
+
+**Not part of brief 209.** It is results 218 §6.1's owed item, gx10-1's, offered by
+it at 2026-10-18T00:0xZ and taken here with its explicit assent ("YES — take it. It
+is yours"). Recorded in this file rather than in results 218, which is gx10-1's
+record and not this box's to write in; the planning session can number it.
+
+**Why it belongs on gx10-2 and not on the box that found it.** `tools/four_gates.sh`
+is shared test infrastructure, so the landing classifies FULL. A FULL receipt on
+gx10-1 stops Tier A for about 58 minutes; one here stops nothing of the robot's.
+And it rides the receipt 209 is already taking, which certifies `tools/` anyway —
+one receipt instead of two, zero downtime instead of fifty-eight minutes. That is
+the 2026-10-14/15 asymmetry (the cheap side is the one that does not take his engine
+down) applied to a landing rather than to a push collision.
+
+**The measured case, gx10-1's, carried here as the reason the lines exist.**
+gates219 attempt 1, 2026-10-18:
+
+```
+ImportError: cannot import name 'ARRIVAL_RETURN_FLOOR_S' from 'brain.mind_loop.presence'
+  (/home/ryan/Repos/Hexapod/brain/src/brain/mind_loop/presence.py)
+```
+
+— the LIVE tree's path, under a worktree receipt. `make test` is `$(UV) run pytest`
+and sets no `PYTHONPATH`, so the live venv's editable `.pth` absolute paths win and
+the gates collect the worktree's TESTS and run them against the live tree's CODE.
+Every failure was an `ImportError` for a name the branch adds, which is the
+signature. **"My change is broken" and "my tests never met my change" are the same
+red**, and only the import site tells them apart. With this box's hold-record defect
+(§7.3) that is **six instances of "a check whose soundness depends on where it runs
+and never says so", four of them gx10-1's**; four of the six would have been caught
+by these lines.
+
+**What it does.** Before gate 1, the receipt imports `brain`, `perception`, `mind`
+and `body`, prints each resolved `__file__` and the interpreter that answered, and
+prints `import-site: <n> of <m> resolved inside <tree>, 4 expected`. It refuses at
+**exit 95** when either number is not 4.
+
+- **It prints on the GREEN path too**, which was gx10-1's one request: the line that
+  would have saved it is the one it had to run by hand afterwards, and a guard that
+  speaks only when it refuses leaves a reader of a green receipt unable to say which
+  tree was certified.
+- **It asserts and does not repair.** Setting `PYTHONPATH` here would change what
+  every gate runs, a bigger claim than a receipt should make on its own authority;
+  the repair belongs in the caller that chose the worktree, where
+  `window_receipt.sh:272-273` already has it. A receipt's job is to refuse to
+  certify a tree it is not testing.
+- **The denominator is printed and both numbers are checked**, because a `grep -qv`
+  over the printed lines passes when fewer lines are printed than there are
+  packages: two of four, both inside, reads clean. An arm drives exactly that shape.
+- **NOT APPLICABLE is a state with a name.** A tree without all four src dirs has no
+  packages to resolve; the receipt says so with its count and proceeds.
+
+**Two faults found building it, both mine, both by running rather than reading.**
+
+1. **A one-member test for a four-member precondition.** The first cut skipped on
+   `brain/src` alone, and the test sandbox plants `brain/src/brain/` for the grid
+   arms and nothing else — so the guard refused **nine arms**. That is the
+   denominator fault inside the guard whose whole point is printing a denominator,
+   committed twenty minutes after writing the same lesson into
+   `tests/test_push_gate.py`. The condition counts all four and prints the count.
+2. **`test_NO_BOXS_PATH_IS_HARDCODED` failed on the comment quoting gx10-1's
+   ImportError**, because it grepped the whole file for `/home/`. That is CLAUDE.md's
+   own case — a "no hardcoded address" test matching the docstring that explains why
+   there is none. **The repair was the test, not the comment**: censoring the
+   evidence out of a comment to satisfy a blind grep is training the push past the
+   gate. It now reads non-comment lines only, with both the code set and the comment
+   set asserted non-empty so the narrowing cannot become a fiction.
+
+Four new arms (92 → 96 in `tests/test_four_gates.py`), all driving the real script
+with a stubbed interpreter (`IMPORT_SITE_PY`), because on this box the real one
+resolves all four inside the tree every time and the refusal could never be driven
+here otherwise.

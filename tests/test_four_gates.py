@@ -30,6 +30,7 @@ import math
 import os
 import pathlib
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -102,9 +103,23 @@ def test_NO_BOXS_PATH_IS_HARDCODED_and_the_root_is_DERIVED():
 
     The DENOMINATOR is asserted: the script must actually resolve a root, or an absent
     `/home/` proves nothing about a script that hardcodes something else.
+
+    **IT READS THE EXECUTABLE LINES, NOT THE COMMENTS** (narrowed 2026-10-18 by the
+    import-site guard). The first version grepped the whole file, so a comment
+    QUOTING the live tree's path as the evidence for why a check exists failed the
+    test written to forbid hardcoding that path -- CLAUDE.md's own case, where a "no
+    hardcoded address" test matched the docstring explaining why there is none. A
+    comment is not a path anything runs. The narrowing is bounded two ways: the
+    stripped set is asserted non-empty (or this passes by deleting the file) and the
+    comment set is asserted non-empty too (or the strip did nothing and the
+    narrowing is a fiction).
     """
     text = SCRIPT.read_text()
-    assert "/home/" not in text, [ln for ln in text.splitlines() if "/home/" in ln]
+    lines = text.splitlines()
+    code = [ln for ln in lines if not ln.lstrip().startswith("#")]
+    comments = [ln for ln in lines if ln.lstrip().startswith("#")]
+    assert len(code) > 100 and len(comments) > 100, (len(code), len(comments))
+    assert "/home/" not in NL.join(code), [ln for ln in code if "/home/" in ln]
     assert "BASH_SOURCE" in text, "the root is not derived from the file's own location"
     assert "pyproject.toml" in text, "the derived root is not checked"
 
@@ -3000,3 +3015,111 @@ def test_THE_LIVE_SET_COUNT_COMES_FROM_THE_FIRST_PYTEST_NOT_THE_LAST(tmp_path):
     assert "9016 deselected" in text, (
         "the second invocation's figure is not printed anywhere, so a reader "
         "cannot tell this line chose between two numbers\n" + text)
+
+
+# ------------------------------------------------- the import-site guard (218 §6.1)
+
+
+def _four_src(root):
+    """The four src dirs the guard's precondition counts, planted on a sandbox root."""
+    for pkg in ("brain", "perception", "mind", "body"):
+        (root / pkg / "src").mkdir(parents=True, exist_ok=True)
+    return root
+
+
+def _isp(tmp_path, lines):
+    """An interpreter stub printing `<name> <path>` lines, the shape the guard reads.
+
+    STUBBED AND NOT REAL, because on this box the real interpreter resolves all four
+    packages inside the tree every time, so the refusal could never be driven here --
+    a guard that cannot fail succeeds loudly while measuring nothing. `IMPORT_SITE_PY`
+    is the handle, the same role `MODULE_SKIP_PY` plays for the collection census.
+    """
+    stub = tmp_path / "bin"
+    stub.mkdir(exist_ok=True)
+    f = stub / "isp"
+    body = ["#!/usr/bin/env bash"] + [f"echo {shlex.quote(ln)}" for ln in lines]
+    f.write_text(NL.join(body + ["exit 0"]) + NL)
+    f.chmod(0o755)
+    return str(f)
+
+
+def test_THE_IMPORT_SITE_IS_READ_AND_PRINTED_ON_THE_GREEN_PATH_TOO(tmp_path):
+    """**THE LINE THAT WOULD HAVE SAVED gx10-1 IS THE ONE IT HAD TO RUN BY HAND
+    AFTERWARDS** (its own request, 2026-10-18). A guard that prints only when it
+    refuses leaves a reader of a GREEN receipt unable to say which tree was tested,
+    which is the whole question the guard exists to answer.
+    """
+    _script, root = _sandbox(tmp_path)
+    _four_src(root)
+    inside = [f"{p} {root}/{p}/src/{p}/__init__.py"
+              for p in ("brain", "perception", "mind", "body")]
+    env = {**_stub_make(tmp_path), "IMPORT_SITE_PY": _isp(tmp_path, inside)}
+    got, out = _receipt(tmp_path, env=env, name="isp-green")
+    assert got.returncode == 0, got.stdout + got.stderr
+    text = (out / "receipt.txt").read_text()
+    assert "import-site: 4 of 4 resolved inside" in text, text
+    for p in ("brain", "perception", "mind", "body"):
+        assert f"IMPORT-SITE {p} {root}/{p}/src" in text, (p, text)
+    #: BEFORE GATE 1 AND NOT BESIDE IT: a reading taken after the gates ran would
+    #: certify the tree it had already failed to test.
+    assert text.index("import-site:") < text.index("GATE lint exit")
+
+
+def test_ONE_PACKAGE_RESOLVING_OUTSIDE_THE_TREE_REFUSES_BEFORE_GATE_1(tmp_path):
+    """**THE SUBJECT SPLIT, DRIVEN.** gx10-1's gates219 attempt 1: `make test` is
+    `$(UV) run pytest` with no `PYTHONPATH`, the live venv's editable `.pth` absolute
+    paths won, and the worktree's TESTS ran against the LIVE TREE's CODE -- every
+    failure an `ImportError` for a name the branch adds. The receipt refuses rather
+    than certifying a tree it is not testing.
+    """
+    _script, root = _sandbox(tmp_path)
+    _four_src(root)
+    lines = [f"{p} {root}/{p}/src/{p}/__init__.py"
+             for p in ("brain", "perception", "body")]
+    lines.insert(2, "mind /somewhere/else/Hexapod/mind/src/mind/__init__.py")
+    env = {**_stub_make(tmp_path), "IMPORT_SITE_PY": _isp(tmp_path, lines)}
+    got, out = _receipt(tmp_path, env=env, name="isp-red")
+    assert got.returncode == 95, got.stdout + got.stderr
+    text = (out / "receipt.txt").read_text()
+    assert "import-site: 3 of 4 resolved inside" in text, text
+    assert "REFUSING BEFORE GATE 1" in text, text
+    #: AND NO GATE RAN. A refusal that printed and then ran the gates anyway is the
+    #: printed-listing fault this whole file exists against.
+    assert "GATE lint exit" not in text, text
+
+
+def test_THE_DENOMINATOR_CATCHES_TWO_OF_FOUR_BOTH_INSIDE(tmp_path):
+    """**THE SHAPE THE DENOMINATOR BOUGHT**, carried over from the same check in
+    `push_gate.sh`: two lines, both resolving inside the tree, nothing to object to
+    -- and two packages never reported on at all. A `grep -qv` over the printed
+    lines reads that clean. Four and not three: a brief on 2026-10-02 named three
+    src dirs and `mind` resolved to the live tree.
+    """
+    _script, root = _sandbox(tmp_path)
+    _four_src(root)
+    lines = [f"{p} {root}/{p}/src/{p}/__init__.py" for p in ("brain", "perception")]
+    env = {**_stub_make(tmp_path), "IMPORT_SITE_PY": _isp(tmp_path, lines)}
+    got, out = _receipt(tmp_path, env=env, name="isp-two")
+    assert got.returncode == 95, got.stdout + got.stderr
+    text = (out / "receipt.txt").read_text()
+    assert "import-site: 2 of 2 resolved inside" in text, text
+    assert "2 inside, 2 examined, 4 expected" in text, text
+
+
+def test_A_TREE_WITH_NO_PACKAGES_SAYS_NOT_APPLICABLE_AND_RUNS(tmp_path):
+    """**THE SKIP STATE IS PINNED, because a silent skip and a pass are the same
+    output.** A planted root is not a checkout of this repo, so there is nothing to
+    resolve; the receipt says which it is, with its count, and proceeds.
+
+    The first cut tested `brain/src` ALONE and refused nine arms, because the
+    sandbox plants `brain/src/brain/` for the grid arms and nothing else -- a
+    one-member test for a four-member precondition, inside the guard whose point is
+    printing a denominator.
+    """
+    got, out = _receipt(tmp_path, name="isp-na")
+    assert got.returncode == 0, got.stdout + got.stderr
+    text = (out / "receipt.txt").read_text()
+    assert "import-site NOT APPLICABLE" in text, text
+    assert "of 4 src dirs under" in text, text
+    assert "GATE lint exit" in text, "the receipt did not proceed"

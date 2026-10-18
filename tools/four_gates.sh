@@ -869,6 +869,92 @@ fi
   else
     GATES="lint test"
   fi
+  #: ========================================================================
+  #: **THE SUBJECT SPLIT, ASSERTED BEFORE GATE 1** (results 218 §6.1's owed item,
+  #: offered by gx10-1 2026-10-18T00:0xZ and built here because this file is shared
+  #: test infrastructure: the landing wants a FULL receipt, and a FULL receipt on
+  #: gx10-1 stops Tier A for ~58 minutes while one here stops nothing of the
+  #: robot's.)
+  #:
+  #: `make test` is `$(UV) run pytest` and sets no `PYTHONPATH`, so from a worktree
+  #: the live venv's editable `.pth` ABSOLUTE paths win and the gates run THIS
+  #: tree's tests against the LIVE tree's code. gx10-1's gates219 attempt 1 is the
+  #: measured case: every failure an `ImportError` for a name its branches add,
+  #: naming `/home/ryan/Repos/Hexapod/brain/src/brain/mind_loop/presence.py` --
+  #: the live tree's path, from a worktree receipt. **"My change is broken" and "my
+  #: tests never met my change" are the same red**, and only this reading tells
+  #: them apart. It is the FIFTH instance of "a check whose soundness depends on
+  #: where it runs and never says so" (CLAUDE.md, 2026-10-17); four of the five
+  #: would have been caught by these lines.
+  #:
+  #: **IT ASSERTS AND DOES NOT REPAIR.** Setting `PYTHONPATH` here would change what
+  #: every gate runs, which is a bigger claim than a receipt should make on its own
+  #: authority; the repair belongs in the caller that chose the worktree
+  #: (`window_receipt.sh:272-273` already has it right). A receipt's job is to
+  #: refuse to certify a tree it is not actually testing.
+  #:
+  #: **AND IT PRINTS ITS DENOMINATOR**, because `grep -qv` over the printed lines
+  #: passes when FEWER LINES ARE PRINTED THAN THERE ARE PACKAGES: two of four, both
+  #: inside, reads clean (gx10-1, 2026-10-16, measured under the GNU grep a receipt
+  #: actually gets). Four and not three: a brief on 2026-10-02 named three src dirs
+  #: and `mind` resolved to the live tree.
+  #:
+  #: On gx10-2, where the receipt runs in the main checkout, this passes every
+  #: time -- which is why it is DRIVEN RED by an arm with a stubbed interpreter
+  #: (`IMPORT_SITE_PY`) rather than trusted for passing here. A guard that cannot
+  #: fail succeeds loudly while measuring nothing.
+  #: ========================================================================
+  #: **NOT APPLICABLE IS A STATE WITH A NAME, not a silence**, and the condition is
+  #: ALL FOUR src dirs, not one. A planted or sandboxed root (every arm in
+  #: `tests/test_four_gates.py` is one) has no packages to resolve, so there is no
+  #: subject here and the line says so with the count it found.
+  #:
+  #: The first cut tested `brain/src` alone and refused nine arms, because the
+  #: sandbox plants `brain/src/brain/` for the grid arms and nothing else: a
+  #: one-member test for a four-member precondition, which is the DENOMINATOR fault
+  #: in the guard whose whole point is printing a denominator. Caught by running the
+  #: suite rather than by reading the patch, 20 minutes after writing the same
+  #: lesson into `tests/test_push_gate.py`.
+  isp_dirs=0
+  for _p in brain perception mind body; do
+    test -d "$REPO/$_p/src" && isp_dirs=$(( isp_dirs + 1 ))
+  done
+  if [ "$isp_dirs" -ne 4 ]; then
+    echo "import-site NOT APPLICABLE: $isp_dirs of 4 src dirs under $REPO --" \
+         "this tree is not a checkout of this repo, so there are no packages" \
+         "to resolve and the gates below are not about them."
+  else
+  ISP_PY=""
+  for _cand in "${IMPORT_SITE_PY:-}" "$REPO/.venv/bin/python" \
+               "${UV_PROJECT_ENVIRONMENT:-/nonexistent}/bin/python" \
+               "$(command -v python3 2>/dev/null)"; do
+    if [ -n "$_cand" ] && [ -x "$_cand" ]; then ISP_PY="$_cand"; break; fi
+  done
+  if [ -z "$ISP_PY" ]; then
+    echo "IMPORT-SITE UNREAD: no interpreter found (tried IMPORT_SITE_PY," \
+         "\$REPO/.venv/bin/python, \$UV_PROJECT_ENVIRONMENT/bin/python, python3)."
+    echo "  THIS IS NOT A PASS: the gates below may be testing another tree."
+    exit 95
+  fi
+  isp_out=$("$ISP_PY" -c 'import brain, perception, mind, body
+for m in (brain, perception, mind, body):
+    print(m.__name__, m.__file__)' 2>&1)
+  printf '%s\n' "$isp_out" | sed 's/^/  IMPORT-SITE /'
+  echo "  IMPORT-SITE interpreter $ISP_PY"
+  isp_seen=$(printf '%s\n' "$isp_out" | grep -c "^[a-z]* /" || true)
+  isp_inside=$(printf '%s\n' "$isp_out" | grep -c "^[a-z]* $REPO/" || true)
+  echo "import-site: $isp_inside of $isp_seen resolved inside $REPO, 4 expected"
+  if [ "$isp_seen" -ne 4 ] || [ "$isp_inside" -ne 4 ]; then
+    echo "REFUSING BEFORE GATE 1: the gates would not be testing this tree."
+    echo "  $isp_inside inside, $isp_seen examined, 4 expected, tree $REPO"
+    echo "  A package resolving elsewhere means \`make test\` collects THIS tree's"
+    echo "  tests and runs them against that one -- green or red, the receipt would"
+    echo "  certify a tree nobody built. The caller sets PYTHONPATH over this tree's"
+    echo "  four src dirs (brain, perception, mind, body) and runs again."
+    exit 95
+  fi
+  fi
+
   for g in $GATES; do
     #: THE CENSUS BEFORE EVERY GATE (brief 161). Non-zero is a VOID and not a red, so
     #: it exits 97 here and runs no further gate; the engine restart on a 97 is the
