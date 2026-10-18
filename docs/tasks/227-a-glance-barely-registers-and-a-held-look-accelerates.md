@@ -42,6 +42,39 @@ The scene already publishes the held duration (`attentive_since`, `scene.py:
 (`ATTENTIVE_HELD_S` 5.0, `rows.py:171`), so the quantity his ruling wants is on
 the row today and read by one consumer.
 
+## The release defect, attributed (gx10-1, 22:4xZ): THE ROBOT'S OWN THOUGHT SETS
+## FOCUS TO FULL
+
+The decay is exactly as designed (implied half-lives 381, 438, 407 s from the
+15-second sampler against the declared 407.1 s; the earlier 7.5x was two-point fits
+straddling a re-anchor and is withdrawn). What holds the stare: `own_thought`,
+declared as an ADD of `FOCUS_OWN_THOUGHT` 0.1 (`rows.py:471-475`'s `FOCUS_RAISE_ADDS`;
+the constant's own comment at `:447-455`: 'a thought is evidence about the ROBOT ...
+it should colour where the head rests and never capture it; at 0.1 a thought alone
+never reaches even the trailing band'), behaves as a SET to 1.0. Two `social.focus`
+rows 0.742 s apart: 22:28:17.584Z `look` f=0.2274 (high to SILENT, the release one
+tick away), 22:28:18.326Z `own_thought` f=0.9988; an add of 0.1 predicts 0.3271 (error
+0.67), a set to 1.0 decayed 0.742 s predicts 0.9987 (error 0.00006). `raise_to`
+(`moment.py:150-178`) has two branches, `if reason in (ADDRESSED, REPLY): return 1.0`
+else the adds table, so either a thought reaches the turn branch with a wrong reason
+while the row's `raised_by` is written from another variable, or the thought path
+bypasses `raise_to` and sets 1.0 itself; the two have different fixes and gx10-1's
+agent names the line. The inner life thinks every 60 to 110 s in `reachy-iv`, and 1.0
+takes 300 s to fall through `FOCUS_FOLLOW_F`, so a faculty that thinks more often than
+every five minutes holds the head on him permanently with nobody looking at anybody.
+The seven top-ups since 21:53:03Z: reply 2 (legitimately 1.0, the robot's spoken reply
+to him is an exchange), addressed 1, look 3, own_thought 1 (the one whose label and
+value disagree). The detector hypothesis stays refuted as the stare's CAUSE (28
+attentive flips against 3 look raises) and stays miscalibrated for its own reason.
+
+**STEP 0.5, FIRST, before the three below:** a thought raises focus by
+`FOCUS_OWN_THOUGHT` and by nothing else, at the line the agent names; a test drives a
+thought from the silent band and asserts the level stays silent and the row's `f`
+equals the add; by reverse-apply the pre-fix tree sets 1.0 (the live defect). Step
+1 is refined: the robot's REPLY to his turn may set 1.0 (one exchange, his turn
+already did), a robot-INITIATED utterance (a greeting, a remark) may not; only an
+exchange resets.
+
 ## Steps
 
 0. **Re-read the premises against the tree and gx10-1's attribution** (asked
