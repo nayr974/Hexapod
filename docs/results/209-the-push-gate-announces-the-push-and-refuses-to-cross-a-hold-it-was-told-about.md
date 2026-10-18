@@ -253,6 +253,53 @@ first, which is the only place that shows the whole set.
 | 13 | a package did not resolve inside the tree |
 | **14** | **a hold or a take the other box owns (209)** |
 
+### 7.5 The receipt went RED on five of my own arms, and the clock gate is why
+
+**gates221c, `test-clock` exit 2, `sum-of-exits 2 over 5 gates`** — lint, test,
+test-overlay and test-orders all 0, and the clock sweep red at **every** offset
+(+30, +180, +400) on the same five arms, all of them 209's:
+
+```
+tests/test_push_gate.py::test_AN_EXPIRED_HOLD_DOES_NOT_REFUSE_ANY_ROUTE[--push]
+                                                            [--push-docs-union]
+                                                            [--push-docs]
+tests/test_push_gate.py::test_AN_EXPIRED_HOLD_REFUSES_NOTHING_and_says_how_long_ago
+tests/test_push_gate.py::test_AN_EXPIRED_TAKE_IS_SWEPT_AND_REFUSES_NOTHING
+5 CALENDAR FINDING(S): a literal the clock has walked past
+```
+
+**Two clock domains.** `tools/pytest_clock_shift` moves PYTHON's clock;
+`push_gate.sh` compares with **bash's `date -u +%s`**, which it cannot move. So
+at +30 days a stamp built from `datetime.now()` is a month in the FUTURE by the
+gate's clock: an "expired" hold is live, the gate refuses correctly, and the arm
+asserting it refuses nothing reads the refusal. Every failing arm is an EXPIRY
+arm and no other arm moved, which is the signature — a future-dated take or hold
+is still live in both domains, so those arms could not see it.
+
+**The gate's behaviour is correct and unchanged.** In production both sides read
+the same wall clock. What was wrong was the arms' belief about whose clock they
+were building a stamp in.
+
+**The fix is `gate_now()`, which reads `date -u +%s`, and `iso()` derives from
+it.** This is CLAUDE.md's SQLite case in a shell — *"a `.sql` MIGRATION THAT
+READS `now` IS IN SQLITE'S CLOCK DOMAIN, which the clock shift cannot move …
+fixed by building the fixture in the clock domain its subject reads
+(`_sqlite_now(conn)`), **never by an ARTEFACTS entry**, which would hide the next
+real regression inside an expected failure."* An ARTEFACTS entry was available
+and is not taken: these are fixtures, not artefacts. Verified at **+30 and
++400: 67 passed** where five were red.
+
+**And the pin can only fail under the shift**, which is why it is worth having:
+`test_THE_FIXTURES_CLOCK_IS_THE_GATES_CLOCK_AND_NOT_PYTHONS` asserts `iso(d)`
+parses back to `gate_now() + d`, a relation that holds at +0 in both domains and
+breaks at +30 the moment `iso` reads Python's clock again. 68 arms.
+
+**This is the second time in two days this suite measured the operator's
+environment instead of its subject** (§7.3 was the real hold record read by five
+arms that built their own env). Same family, different axis: there the place,
+here the clock. Both were invisible to every ordinary run and both were found by
+a gate rather than by reading.
+
 ## 8. One divergence between this gate and the message that first used it
 
 gx10-1's gates219 announcement said "Hold CODE pushes … **docs are fine**", which is

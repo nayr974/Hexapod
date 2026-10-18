@@ -119,8 +119,37 @@ def gate_as(work: pathlib.Path, box: str, *args: str) -> subprocess.CompletedPro
         cwd=work, env={**env, "PUSH_GATE_REPO": str(work), "PYTHONPATH": ""})
 
 
+def gate_now() -> int:
+    """**THE SUBJECT'S OWN CLOCK**, read with `date -u +%s` as the gate reads it.
+
+    **FOUND BY `make test-clock` ON 2026-10-18, FIVE ARMS RED AT EVERY OFFSET.**
+    `tools/pytest_clock_shift` moves PYTHON's clock; `push_gate.sh` compares with
+    bash's `date -u +%s`, which it cannot move. So a stamp built from
+    `datetime.now()` at +30 days is a month in the FUTURE by the gate's clock: an
+    "expired" hold is live, the gate refuses, and
+    `test_AN_EXPIRED_HOLD_DOES_NOT_REFUSE_ANY_ROUTE` reads the refusal it was
+    written to prove absent.
+
+    This is CLAUDE.md's SQLite case in a shell: *"a `.sql` MIGRATION THAT READS
+    `now` IS IN SQLITE'S CLOCK DOMAIN, which the clock shift cannot move ...
+    fixed by building the fixture in the clock domain its subject reads
+    (`_sqlite_now(conn)`), **never by an ARTEFACTS entry**, which would hide the
+    next real regression inside an expected failure."* `gate_now()` is that
+    function's bash twin, and the five arms are fixtures, not artefacts.
+
+    The gate's behaviour is CORRECT and unchanged: in production both sides read
+    the same wall clock. What was wrong was the arms' belief about whose clock
+    they were building a stamp in -- the two-clock-domains fault, and the second
+    time in two days that this suite measured the operator's environment instead
+    of its subject (the other was the real hold record, §7.3 of results 209).
+    """
+    out = subprocess.run(["date", "-u", "+%s"], capture_output=True, text=True,
+                         check=True)
+    return int(out.stdout.strip())
+
+
 def iso(delta_s: int) -> str:
-    """A stamp `delta_s` from now, in the form an announcement carries.
+    """A stamp `delta_s` from the GATE's now, in the form an announcement carries.
 
     EPOCH ARITHMETIC, never `date -d "<stamp> +15 minutes"`, which parses `+15` as a
     TIMEZONE -- the fault that produced a window ending before its own start and a
@@ -128,8 +157,8 @@ def iso(delta_s: int) -> str:
     """
     import datetime as dt
 
-    return (dt.datetime.now(dt.UTC)
-            + dt.timedelta(seconds=delta_s)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return dt.datetime.fromtimestamp(gate_now() + delta_s, dt.UTC).strftime(
+        "%Y-%m-%dT%H:%M:%SZ")
 
 
 @pytest.fixture()
@@ -1385,9 +1414,8 @@ def test_A_RECEIPTED_PUSH_TAKES_ORIGIN_AND_RELEASES_IT(work):
 
 def test_A_DOCS_PUSH_YIELDS_TO_ANOTHER_BOXS_LIVE_TAKE(work):
     """The case the take exists for, driven as two boxes against one origin."""
-    import time
 
-    ref = f"refs/push-take/boxB-{int(time.time()) + 600}"
+    ref = f"refs/push-take/boxB-{gate_now() + 600}"
     git(work, "push", "-q", "origin", f"HEAD:{ref}")
     commit_docs(work, "two")
 
@@ -1402,9 +1430,8 @@ def test_AN_EXPIRED_TAKE_IS_SWEPT_AND_REFUSES_NOTHING(work):
     with no object fetch and a session that dies mid-push cannot hold origin for the
     night. The sweep is done by whoever next notices, which is why it needs no daemon.
     """
-    import time
 
-    ref = f"refs/push-take/boxB-{int(time.time()) - 60}"
+    ref = f"refs/push-take/boxB-{gate_now() - 60}"
     git(work, "push", "-q", "origin", f"HEAD:{ref}")
     commit_docs(work, "two")
 
@@ -1415,9 +1442,8 @@ def test_AN_EXPIRED_TAKE_IS_SWEPT_AND_REFUSES_NOTHING(work):
 
 def test_A_BOX_IS_NOT_BLOCKED_BY_ITS_OWN_TAKE(work):
     """A lock that locks out its own holder is a lock that gets crossed by habit."""
-    import time
 
-    ref = f"refs/push-take/boxA-{int(time.time()) + 600}"
+    ref = f"refs/push-take/boxA-{gate_now() + 600}"
     git(work, "push", "-q", "origin", f"HEAD:{ref}")
     commit_docs(work, "two")
     got = gate(work, "--push-docs")
@@ -1427,9 +1453,8 @@ def test_A_BOX_IS_NOT_BLOCKED_BY_ITS_OWN_TAKE(work):
 def test_THE_TAKE_IS_CROSSABLE_WITH_THE_SAME_ONE_OVERRIDE(work):
     """One override for one family of refusal: two flags for "I know, do it anyway" is
     how one of them gets used without reading."""
-    import time
 
-    ref = f"refs/push-take/boxB-{int(time.time()) + 600}"
+    ref = f"refs/push-take/boxB-{gate_now() + 600}"
     git(work, "push", "-q", "origin", f"HEAD:{ref}")
     commit_docs(work, "two")
     got = gate(work, "--cross-hold", "boxB's push finished, its ref is stale",
@@ -1462,12 +1487,11 @@ def test_AN_ARM_THAT_INHERITS_A_HOLD_RECORD_ANSWERS_7_WHERE_IT_WANTED_13(
     was wrong was the arm's belief about which question it had asked. The autouse
     fixture makes this reachable only by setting the variable deliberately, as here.
     """
-    import time
 
     d = tmp_path / "someone-elses-hold"
     d.mkdir()
     (d / "push-hold").write_text(
-        f"e6dc07d8 FULL {int(time.time()) + 600} 2026-10-18T00:07:12Z" + NL)
+        f"e6dc07d8 FULL {gate_now() + 600} 2026-10-18T00:07:12Z" + NL)
     monkeypatch.setenv("PUSH_HOLD_DIR", str(d))
 
     union_probe_repo(work)
@@ -1521,3 +1545,28 @@ def test_NO_TWO_REFUSALS_WITH_DIFFERENT_REMEDIES_SHARE_AN_EXIT_CODE():
     #: And the two that 209 collided: same number means same remedy, so they differ.
     assert 'exit 7; }' in src and 'UNION LINT RED' in src
     assert src.count("exit 14") >= 2, "the hold and the take both refuse at 14"
+
+
+def test_THE_FIXTURES_CLOCK_IS_THE_GATES_CLOCK_AND_NOT_PYTHONS():
+    """**THIS ARM CAN ONLY FAIL UNDER `make test-clock`, WHICH IS THE POINT.**
+
+    At +0 the two clocks agree, so a revert of `iso()` to `datetime.now()` is
+    invisible here and red at +30. That is exactly the shape of the fault it
+    pins: five arms passed every ordinary run of this suite for a day and were
+    red at every offset, because the gate compares with bash's `date -u +%s`
+    and the shift moves Python's clock only.
+
+    So the assertion is the RELATION, not a value: `iso(d)` parses back to
+    `gate_now() + d`. Under the shift that holds only while `iso` reads the
+    gate's clock; the moment it reads Python's, the two are a month apart.
+    """
+    import datetime as dt
+
+    base = gate_now()
+    for delta in (0, 60, -3600):
+        parsed = dt.datetime.strptime(iso(delta), "%Y-%m-%dT%H:%M:%SZ").replace(
+            tzinfo=dt.UTC)
+        #: 2 s of slack for the second boundary between the two `date` calls,
+        #: and no more: a wider window would admit the whole 30-day offset.
+        assert abs(int(parsed.timestamp()) - (base + delta)) <= 2, (
+            delta, parsed, base)
