@@ -19,6 +19,18 @@
 #       a pure docs-only push with no receipt at all: the OUTGOING span must itself be
 #       docs-only with no read dependency.
 #
+#   tools/push_gate.sh --hold-from "<tree> <mode> <due ISO>"   (task 209)
+#   tools/push_gate.sh --hold-done | --hold-show | --takes
+#       the local record of the hold THIS box was told about, written in one command
+#       when the other box's announcement arrives and cleared on "done". Every route
+#       that moves origin prints the announcement line to send and REFUSES (exit 14)
+#       while that record is live.
+#
+#   tools/push_gate.sh --cross-hold "<reason>" <route> ...
+#       push anyway, with the reason printed and appended to the crossings log. For
+#       the case where the other box said "done" by voice and the record was not
+#       cleared -- a crossing is counted, never only spoken.
+#
 # **WHY THIS FILE IS TRACKED.** It replaces two scripts that lived in a session
 # scratchpad under `/tmp` and DID NOT SURVIVE A REBOOT (2026-10-08), while
 # `tools/four_gates.sh` did because it had been ruled tracked two days earlier. Those
@@ -125,6 +137,267 @@ verify_at_origin() {
     say "NOT ON ORIGIN -- the push reported success and the ref does not contain it"
     exit 9
   fi
+}
+
+#: ------------------------------------------------- TASK 209: THE HOLD AND THE TAKE
+#:
+#: **THE OPERATOR'S HALF OF THE INTER-BOX RULE, MADE MECHANICAL.** Since 2026-10-03 a
+#: box starting a receipt announces it to the other box with its tree and due time and
+#: the other holds pushes until "done" or the ceiling. On 2026-10-16 both boxes agreed
+#: to the widened form (every push that moves origin, not only a code push) and each
+#: broke it within minutes of agreeing. A rule two sessions can recite and still break
+#: wants a tool -- the 2026-10-15 ruling, "a repair that removes the chance to forget
+#: outranks a fourth statement of the rule".
+#:
+#: **THE SOURCE OF TRUTH FOR A HOLD IS STILL THE MESSAGE BETWEEN THE BOXES.** This gate
+#: reads a LOCAL record of the last announcement THIS box received, written by one
+#: tracked command when the message arrives. Nothing here reads origin for a hold and
+#: nothing here involves the planning session, which is outside that loop by
+#: construction (its pushes take no gate at all).
+#:
+#: THE RECORD IS NEVER IN THE WORKTREE and never under `bench/`: a live writer's file in
+#: the tree gets `git add`ed mid-write and then blocks the next checkout (task 130 s4.3).
+#: `$PUSH_HOLD_DIR` overrides it for a test fixture, the way `$PUSH_GATE_REPO` overrides
+#: the root -- and it is an ARGUMENT the script prints beside what it resolved to,
+#: because a check whose soundness depends on WHERE it runs and never says so is the
+#: five-instance family of 2026-10-17.
+HOLD_DIR=${PUSH_HOLD_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/hexapod}
+HOLD_FILE="$HOLD_DIR/push-hold"
+HOLD_CROSSINGS="$HOLD_DIR/push-hold-crossings.log"
+
+#: **AND THE RULE IS ENFORCED AND NOT STATED**, because the first version of this
+#: code broke it: the test fixture pointed `$PUSH_HOLD_DIR` inside the worktree, the
+#: crossing branch wrote its log there, and the SECOND `assert_clean` of the docs
+#: route refused the push the gate had just announced -- the gate dirtying the tree
+#: it was about to push, which is task 130 s4.3 committed inside the tool that
+#: carries the comment about it. A path inside the repo is REFUSED here rather than
+#: relocated, the way `arm_watcher.sh` refuses a log outside `~/bench-archive/`.
+case "$(cd -- "$(dirname -- "$HOLD_DIR")" 2>/dev/null && pwd -P || echo "$HOLD_DIR")/" in
+  "$REPO"/*) say "REFUSING: the hold record would live inside the worktree ($HOLD_DIR)."
+             say "  a live writer's file in the tree is git-added mid-write and then"
+             say "  blocks the next checkout (task 130 s4.3). Point PUSH_HOLD_DIR"
+             say "  outside $REPO."
+             exit 2 ;;
+esac
+
+#: How long after the announced due time a hold stays live. The inter-box rule's own
+#: number: "until done or T plus 15 minutes, whichever first".
+HOLD_GRACE_S=900
+
+#: How long a TAKE on origin lasts. Long enough for a union lint (two to four minutes)
+#: plus the push and the verify, short enough that a session that dies mid-push cannot
+#: hold origin for the night -- the expiry is in the REF NAME, so a reader tells a live
+#: take from a dead one with no object fetch and a crashed taker needs nobody's hand.
+TAKE_TTL_S=900
+TAKE_PREFIX="refs/push-take"
+
+#: The box, for the take's name and the announcement line. `hostname -s` and not a
+#: spelled name: the two boxes spell their checkouts differently and would spell this
+#: differently too. `$PUSH_BOX` overrides it, and that override is LOAD-BEARING rather
+#: than a convenience: without it no test can drive "the OTHER box holds origin", which
+#: is the only case the take exists for -- a lock whose contended path cannot be driven
+#: is a lock nobody has seen work.
+BOX=${PUSH_BOX:-$(hostname -s 2>/dev/null || echo unknown)}
+
+#: An ISO stamp as epoch seconds, or empty. **EPOCH ARITHMETIC EVERYWHERE BELOW**:
+#: `date -d "$STAMP +15 minutes"` parses `+15` AS A TIMEZONE and silently answers an
+#: hour earlier (CLAUDE.md, 2026-10-03, a window that came out before its own start and
+#: printed a clean zero over 178 lines).
+epoch_of() { date -u -d "$1" +%s 2>/dev/null || true; }
+
+hold_write() {
+  local spec="${1:-}" tree mode due due_at
+  test -n "$spec" || { say "usage: $0 --hold-from \"<tree> <mode> <due ISO>\""; exit 2; }
+  read -r tree mode due <<<"$spec"
+  test -n "$tree" && test -n "$mode" && test -n "$due" || {
+    say "REFUSING: --hold-from wants three fields, <tree> <mode> <due ISO>; got: $spec"
+    exit 2; }
+  case "$mode" in
+    LIGHT|FULL) ;;
+    *) say "REFUSING: mode must be LIGHT or FULL (the receipt prints it); got: $mode"; exit 2 ;;
+  esac
+  due_at=$(epoch_of "$due")
+  test -n "$due_at" || {
+    say "REFUSING: the due time does not parse as a stamp: $due"; exit 2; }
+  mkdir -p "$HOLD_DIR" || { say "cannot create $HOLD_DIR"; exit 2; }
+  #: READ, CLOSE, WRITE, THEN ASSERT THE CONTENTS. `open(p,"w").write(open(p).read()...)`
+  #: emptied a 957-line results file on origin under a message claiming the opposite
+  #: (2026-10-02); the lesson generalises to any record edit, and the post-assert is
+  #: the half that would have caught it.
+  printf '%s %s %s %s\n' "$tree" "$mode" "$due_at" "$(date -u +%FT%TZ)" > "$HOLD_FILE"
+  test -s "$HOLD_FILE" || { say "the hold record was not written"; exit 2; }
+  say "HOLD RECORDED  tree $tree  mode $mode  due $(date -u -d "@$due_at" +%FT%TZ)"
+  say "  live until   $(date -u -d "@$((due_at + HOLD_GRACE_S))" +%FT%TZ)  (due + ${HOLD_GRACE_S}s)"
+  say "  file         $HOLD_FILE"
+}
+
+hold_clear() {
+  if [ -f "$HOLD_FILE" ]; then
+    rm -f "$HOLD_FILE"
+    say "HOLD CLEARED  $HOLD_FILE"
+  else
+    say "NO HOLD to clear at $HOLD_FILE"
+  fi
+}
+
+#: Prints the record and whether it is LIVE. Exit 0 when nothing holds, 14 when one
+#: does -- the same code the routes refuse with, so a caller can ask before it starts.
+#:
+#: **14 AND NOT 7, FOUND 2026-10-18 BY READING THE WHOLE TABLE AND NOT THE DIFF.** The
+#: first cut of 209 took 7, which `--push-docs-union` has used for UNION LINT RED since
+#: the file was written. A chainer branching on 7 would have had to tell "the other box
+#: holds origin, wait" from "your tree does not lint, fix it" -- two opposite remedies
+#: behind one number, and the kind of thing nothing fails on until the day it matters.
+#: A new exit code is chosen by listing every `exit <n>` in the file, never by picking
+#: the next number the author remembers.
+hold_show() {
+  local tree mode due_at at now
+  if [ ! -f "$HOLD_FILE" ]; then say "NO HOLD  $HOLD_FILE"; return 0; fi
+  read -r tree mode due_at at < "$HOLD_FILE"
+  now=$(date -u +%s)
+  say "HOLD  tree $tree  mode $mode  due $(date -u -d "@$due_at" +%FT%TZ)  recorded $at"
+  if [ "$now" -lt "$((due_at + HOLD_GRACE_S))" ]; then
+    say "  LIVE  for another $((due_at + HOLD_GRACE_S - now))s"
+    return 14
+  fi
+  say "  EXPIRED  $((now - due_at - HOLD_GRACE_S))s ago -- it refuses nothing"
+  return 0
+}
+
+#: **THE REFUSAL IS AN EXIT CODE THE CHAIN TESTS, never a printed line it continues
+#: past.** That is this repo's oldest unlearned lesson in its newest place: a gate
+#: printed GATE SHUT and the restart ran three seconds later because the chain was
+#: gated on another command's exit (2026-09-25), and again on 2026-10-14 through a
+#: `grep` in the pipeline, with six of Ryan's turns inside it.
+assert_no_hold() {
+  local route="$1" tree mode due_at at now
+  if [ -n "$CROSS_HOLD" ]; then
+    mkdir -p "$HOLD_DIR" 2>/dev/null
+    printf '%s %s crossed: %s\n' "$(date -u +%FT%TZ)" "$route" "$CROSS_HOLD" \
+      >> "$HOLD_CROSSINGS" 2>/dev/null
+    say "CROSSING A HOLD DELIBERATELY  route $route  reason: $CROSS_HOLD"
+    say "  recorded in $HOLD_CROSSINGS -- a crossing is counted, never only spoken"
+    return 0
+  fi
+  test -f "$HOLD_FILE" || return 0
+  read -r tree mode due_at at < "$HOLD_FILE"
+  now=$(date -u +%s)
+  test "$now" -lt "$((due_at + HOLD_GRACE_S))" || {
+    say "hold record EXPIRED (due $(date -u -d "@$due_at" +%FT%TZ) + ${HOLD_GRACE_S}s), not refusing"
+    return 0; }
+  say "REFUSING: the other box announced a receipt and this box recorded it."
+  say "  their tree $tree  mode $mode"
+  say "  due        $(date -u -d "@$due_at" +%FT%TZ)   live until $(date -u -d "@$((due_at + HOLD_GRACE_S))" +%FT%TZ)"
+  say "  recorded   $at   from $HOLD_FILE"
+  say "  clear it with:  $0 --hold-done        (when they say the receipt is done)"
+  say "  or cross it:    $0 --cross-hold \"<reason>\" $route ..."
+  exit 14
+}
+
+#: **THE ANNOUNCEMENT THE OPERATOR SENDS, PRINTED FROM WHAT THE GATE ALREADY KNOWS.**
+#: The gate computes the outgoing span in every route; retyping it into a message is
+#: where the figures drift. The operator's job becomes copying one line.
+announce_push() {
+  local route="$1" mode="${2:-}" base n
+  base=$(git rev-parse origin/main 2>/dev/null)
+  n=$(git diff --name-only "$base..HEAD" 2>/dev/null | wc -l | tr -d ' ')
+  say "ANNOUNCE  $BOX  $route  ${n} path(s)${mode:+  mode $mode}  tree $(tree_now)  at $(date -u +%FT%TZ)"
+  say "  send this to the other box before or with the push; it is the gate's own"
+  say "  figures and not a retyped span."
+}
+
+#: ----------------------------------------------------------------- THE TAKE
+#:
+#: **A REFUSAL ALONE MAKES THE RACE FAIR IN ONE DIRECTION ONLY** (both boxes, three
+#: measured cases on 2026-10-16). The union route re-runs ruff, shadow-lint over 600+
+#: files and record-check, two to four minutes, and THEN asserts origin is still an
+#: ancestor; a docs push needs no receipt and retries for nothing. With three writers
+#: the quiet writer loses, and each retry buys another lint's exposure (gx10-1's stage 4
+#: rejected twice at exit 8 inside twenty minutes). An announcement cannot reach a
+#: session already mid-push.
+#:
+#: **SO THE ASYMMETRY GOES IN THE GATE'S RULES AND NOT IN ANYONE'S JUDGEMENT: a
+#: RECEIPTED push may TAKE origin for the length of one push, and a docs push yields to
+#: a live take.** A receipted push cannot be retaken for nothing and a docs push can.
+#:
+#: WHY A REF AND NOT A FILE. The boxes share exactly one medium, and it is origin. A
+#: marker on `main` would be the very thing being contended; a lightweight ref under
+#: `refs/push-take/` is pushed and deleted without touching `main` and is read by one
+#: `git ls-remote`, which is one round trip and no fetch.
+#:
+#: **THE EXPIRY IS IN THE REF NAME**, `<box>-<epoch>`, so a reader tells a live take
+#: from a dead one without fetching the object, and a session that dies mid-push cannot
+#: hold origin for the night -- the nine-day waiter's lesson pointed at a lock. A stale
+#: ref is deleted by whoever next notices it, so the cleanup needs no daemon.
+#:
+#: WHAT THIS CANNOT SEE, stated rather than left: the PLANNING SESSION's pushes take no
+#: gate, so nothing here binds them. The take makes the two BOXES' race fair; the third
+#: writer is covered only by its own half of the 2026-10-16 ruling (batching its records
+#: into fewer pushes and holding origin on request). A take that claimed to cover all
+#: three would be a lock with a hole somebody would learn to trust.
+take_name() { printf '%s/%s-%s' "$TAKE_PREFIX" "$BOX" "$1"; }
+
+#: Every live take at origin, as `<ref> <expiry>`, newest bound last. Expired refs are
+#: reported separately so a caller can sweep them.
+takes_live() {
+  local now ref expiry
+  now=$(date -u +%s)
+  git ls-remote origin "$TAKE_PREFIX/*" 2>/dev/null | while read -r _sha ref; do
+    expiry=${ref##*-}
+    case "$expiry" in
+      ''|*[!0-9]*) continue ;;
+    esac
+    if [ "$expiry" -gt "$now" ]; then printf 'LIVE %s %s\n' "$ref" "$expiry"
+    else printf 'DEAD %s %s\n' "$ref" "$expiry"; fi
+  done
+}
+
+#: Refuse when ANOTHER box holds origin. `$CROSS_HOLD` overrides this too, with the
+#: same recorded crossing: one override for one family of refusal, because two flags
+#: for "I know, do it anyway" is how one of them gets used without reading.
+assert_no_take() {
+  local route="$1" state ref expiry mine
+  mine="$TAKE_PREFIX/$BOX-"
+  while read -r state ref expiry; do
+    test "$state" = LIVE || { git push --quiet origin --delete "$ref" 2>/dev/null; continue; }
+    case "$ref" in "$mine"*) continue ;; esac
+    if [ -n "$CROSS_HOLD" ]; then
+      say "CROSSING A TAKE DELIBERATELY  $ref  reason: $CROSS_HOLD"
+      continue
+    fi
+    say "REFUSING: the other box has TAKEN origin for a receipted push."
+    say "  take     $ref"
+    say "  expires  $(date -u -d "@$expiry" +%FT%TZ)  (in $((expiry - $(date -u +%s)))s)"
+    say "  a docs push yields to a receipted one, because a docs push can be"
+    say "  retaken for nothing and a receipted one cannot. Wait, or cross it with"
+    say "  $0 --cross-hold \"<reason>\" $route ..."
+    exit 14
+  done < <(takes_live)
+}
+
+TAKEN_REF=""
+
+#: Take origin for this push. Non-fatal on failure: a take that cannot be pushed is a
+#: race lost, not a reason to refuse a receipted push -- the gate's own ancestry check
+#: is still the thing that keeps the push correct.
+take_origin() {
+  local ref
+  ref=$(take_name "$(( $(date -u +%s) + TAKE_TTL_S ))")
+  if git push --quiet origin "HEAD:$ref" 2>/dev/null; then
+    TAKEN_REF="$ref"
+    trap 'release_origin' EXIT
+    say "TAKEN  $ref  for ${TAKE_TTL_S}s -- a docs push on the other box now yields"
+  else
+    say "TAKE FAILED (origin refused the marker ref); continuing without it"
+  fi
+}
+
+release_origin() {
+  test -n "$TAKEN_REF" || return 0
+  git push --quiet origin --delete "$TAKEN_REF" 2>/dev/null \
+    && say "RELEASED  $TAKEN_REF" \
+    || say "RELEASE FAILED  $TAKEN_REF -- it expires by its own name at ${TAKEN_REF##*-}"
+  TAKEN_REF=""
 }
 
 #: ----------------------------------------------------------------- THE UNION LINT
@@ -337,6 +610,13 @@ do_push() {
   local want="${1:-}" have
   test -n "$want" || { say "usage: $0 --push <receipted-tree-id>"; exit 2; }
   assert_clean
+  #: 209: BEFORE ANY WORK. A hold the operator was told about refuses here, and a
+  #: receipted push TAKES origin for its own length so a docs push elsewhere cannot
+  #: land inside it.
+  assert_no_hold --push
+  assert_no_take --push
+  announce_push --push
+  take_origin
   have=$(tree_now)
   #: ASSERTED EQUAL, not printed beside. A step line that prints two hashes and pushes
   #: anyway is the printed-listing fault.
@@ -354,6 +634,14 @@ do_push_docs_union() {
   local want="${1:-}" mb inc
   test -n "$want" || { say "usage: $0 --push-docs-union <receipted-tree-id>"; exit 2; }
   assert_clean
+  #: 209: the take goes BEFORE the union lint and not after it. The lint is the two
+  #: to four minutes this route loses the race in, so a take armed after it would
+  #: guard the one second that was never the problem -- the arm-before-the-stop
+  #: shape of `four_gates.sh`'s restart guard, in a push.
+  assert_no_hold --push-docs-union
+  assert_no_take --push-docs-union
+  announce_push --push-docs-union
+  take_origin
   git fetch --quiet origin || { say "FETCH FAILED"; exit 2; }
   mb=$(git merge-base HEAD origin/main)
   union_verdict "$mb" origin/main
@@ -372,6 +660,11 @@ do_push_docs_union() {
 do_push_docs() {
   local out
   assert_clean
+  #: 209: this route YIELDS and never takes. A docs push can be retaken for nothing;
+  #: the receipted push it would starve cannot.
+  assert_no_hold --push-docs
+  assert_no_take --push-docs
+  announce_push --push-docs
   git fetch --quiet origin || { say "FETCH FAILED"; exit 2; }
   git pull --rebase --quiet origin main || { say "REBASE FAILED"; exit 3; }
   assert_clean
@@ -384,10 +677,34 @@ do_push_docs() {
   verify_at_origin
 }
 
+#: **`--cross-hold "<reason>"` IS STRIPPED FROM argv BEFORE THE ROUTE IS CHOSEN**, so
+#: it composes with every route and there is no second spelling per route. It carries a
+#: MANDATORY reason: an override with no reason is a flag somebody adds to a chain once
+#: and never removes, and the reason is what a later reader has.
+CROSS_HOLD=""
+ARGS=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --cross-hold)
+      shift
+      test $# -gt 0 && test -n "${1:-}" || {
+        say "usage: $0 --cross-hold \"<reason>\" <route> ..."; exit 2; }
+      CROSS_HOLD="$1"; shift ;;
+    *) ARGS+=("$1"); shift ;;
+  esac
+done
+set -- ${ARGS+"${ARGS[@]}"}
+
 case "${1:-}" in
   --prepare)          do_prepare ;;
   --push)             shift; do_push "${1:-}" ;;
   --push-docs-union)  shift; do_push_docs_union "${1:-}" ;;
   --push-docs)        do_push_docs ;;
-  *) say "usage: $0 --prepare | --push <tree> | --push-docs-union <tree> | --push-docs"; exit 2 ;;
+  --hold-from)        shift; hold_write "${1:-}" ;;
+  --hold-done)        hold_clear ;;
+  --hold-show)        hold_show ;;
+  --takes)            takes_live ;;
+  *) say "usage: $0 [--cross-hold \"<reason>\"] --prepare | --push <tree> | --push-docs-union <tree> | --push-docs"
+     say "       $0 --hold-from \"<tree> <mode> <due ISO>\" | --hold-done | --hold-show | --takes"
+     exit 2 ;;
 esac

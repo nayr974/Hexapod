@@ -37,6 +37,30 @@ SCRIPT = REPO / "tools" / "push_gate.sh"
 NL = chr(10)
 
 
+@pytest.fixture(autouse=True)
+def _no_arm_can_reach_the_operators_hold_record(tmp_path, monkeypatch):
+    """**EVERY ARM IN THIS FILE RUNS WITH AN ISOLATED HOLD RECORD, BY CONSTRUCTION.**
+
+    FOUND BY THE FIRST REAL USE, 2026-10-18T00:0xZ, and it is the 2026-10-15 rule
+    against itself: `gate()` and `gate_as()` below pass `PUSH_HOLD_DIR` as an
+    argument, which is right, and FIVE arms that predate 209 build their own env
+    (`drive_probe`, the four `.venv`/probe shapes) and so inherited NOTHING. The
+    gate then fell back to its real default, `~/.local/state/hexapod/`, read the
+    hold this operator had just recorded from the other box's announcement, and
+    answered 7 where the arm wanted 13 -- five green arms turned red with no edit
+    to the tree, by a file outside it. That is exactly the family this suite's own
+    comments name: a check whose soundness depends on WHERE it runs and never says
+    so. A per-helper argument cannot fix it, because the next helper written will
+    forget again; the fixture is autouse so forgetting is unreachable.
+
+    It sets the environment the CHILD inherits, so every `{**os.environ}` copy in
+    this file carries it, and `gate()`'s `setdefault` still gives each arm its own
+    directory under its own `work.parent`.
+    """
+    monkeypatch.setenv("PUSH_HOLD_DIR", str(tmp_path / "hold-isolated"))
+    monkeypatch.setenv("PUSH_BOX", "boxA")
+
+
 def git(cwd: pathlib.Path, *args: str) -> str:
     out = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
     assert out.returncode == 0, f"git {args}: {out.stderr}"
@@ -58,9 +82,54 @@ def gate(work: pathlib.Path, *args: str) -> subprocess.CompletedProcess:
 
     env = {k: v for k, v in os.environ.items()
            if k not in ("UV_PROJECT_ENVIRONMENT", "UV_NO_SYNC")}
+    #: TASK 209: the hold record and the box name are ARGUMENTS here for the same
+    #: reason the root is -- a check whose soundness depends on WHERE it runs and
+    #: never says so is the five-instance family of 2026-10-17. `PUSH_HOLD_DIR`
+    #: keeps every arm's record inside its own `tmp_path` (the real one lives under
+    #: `~/.local/state/hexapod/` and this suite must never touch it), and `PUSH_BOX`
+    #: is what makes "the OTHER box has taken origin" drivable at all.
+    #: SET, not `setdefault`: the autouse fixture above puts an isolated directory
+    #: in the environment for every arm, and a `setdefault` would then leave this
+    #: helper's per-fixture path unused and `hold_file()` pointing at a record the
+    #: gate never wrote. The two isolations have different jobs -- the fixture makes
+    #: the operator's record unreachable from ANY helper, this line gives the arms
+    #: that go through `gate()` a path they can also read back from Python.
+    env["PUSH_HOLD_DIR"] = str(work.parent / "hold")
+    env["PUSH_BOX"] = "boxA"
     return subprocess.run(
         ["bash", str(SCRIPT), *args], capture_output=True, text=True,
         cwd=work, env={**env, "PUSH_GATE_REPO": str(work), "PYTHONPATH": ""})
+
+
+def gate_as(work: pathlib.Path, box: str, *args: str) -> subprocess.CompletedProcess:
+    """The gate run as ANOTHER box, sharing this fixture's origin and nothing else.
+
+    Its hold record is its own directory, because a hold record is per box by
+    construction: it is what THIS box was told, and two boxes reading one file would
+    be the shared-append-only-log fault (CLAUDE.md, the handoff).
+    """
+    import os
+
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("UV_PROJECT_ENVIRONMENT", "UV_NO_SYNC")}
+    env["PUSH_HOLD_DIR"] = str(work.parent / f"hold-{box}")
+    env["PUSH_BOX"] = box
+    return subprocess.run(
+        ["bash", str(SCRIPT), *args], capture_output=True, text=True,
+        cwd=work, env={**env, "PUSH_GATE_REPO": str(work), "PYTHONPATH": ""})
+
+
+def iso(delta_s: int) -> str:
+    """A stamp `delta_s` from now, in the form an announcement carries.
+
+    EPOCH ARITHMETIC, never `date -d "<stamp> +15 minutes"`, which parses `+15` as a
+    TIMEZONE -- the fault that produced a window ending before its own start and a
+    clean zero over 178 lines (CLAUDE.md, 2026-10-03).
+    """
+    import datetime as dt
+
+    return (dt.datetime.now(dt.UTC)
+            + dt.timedelta(seconds=delta_s)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 @pytest.fixture()
@@ -343,6 +412,9 @@ def test_A_RED_UNION_LINT_REFUSES_THE_UNION_ROUTE(work):
     git(work, "commit", "-q", "-m", "a red lint")
     tree = git(work, "rev-parse", "HEAD^{tree}")
     got = gate(work, "--push-docs-union", tree)
+    #: 7, NOT 14: a red union lint is the caller's own tree failing, and the hold
+    #: refusal 209 added is the other box asking for the line. Different remedies,
+    #: different codes -- see `test_NO_TWO_REFUSALS_...SHARE_AN_EXIT_CODE`.
     assert got.returncode == 7, got.stdout
     assert "UNION LINT RED" in got.stdout
 
@@ -1082,3 +1154,370 @@ def test_THE_GATE_RUNS_THE_PROBE_UNDER_GNU_GREP_NOT_THE_AGENTS_SHELL(work):
         "the gate's grep is not the system one; re-read the arms above", out.stdout)
     ver = subprocess.run(["/usr/bin/grep", "--version"], capture_output=True, text=True)
     assert "GNU grep" in ver.stdout.splitlines()[0], ver.stdout
+
+
+# ------------------------------------------- TASK 209: the hold, the announcement
+#
+# **WHY THE GATE GREW THIS.** The inter-box rule since 2026-10-03 is that a receipt is
+# announced per run with its tree and due time and the other box holds pushes until
+# "done" or the ceiling. On 2026-10-16 both boxes agreed to the widened form and each
+# broke it within minutes of agreeing, gx10-2 first by its own account. The 2026-10-15
+# ruling is the reason this is code and not a fifth statement of the rule: a repair
+# that removes the chance to forget outranks one.
+#
+# EVERY ARM BELOW DRIVES THE ENTRY POINT. Not one reads the refusal out of the source:
+# `bash -n` checks the grammar and not the argv, and this file's own header says so.
+
+
+def hold_file(work: pathlib.Path, box: str = "boxA") -> pathlib.Path:
+    #: OUTSIDE the worktree, which the gate now REFUSES to do otherwise -- see
+    #: `test_THE_RECORD_LIVES_OUTSIDE_THE_WORKTREE_AND_SAYS_WHERE`.
+    return work.parent / ("hold" if box == "boxA" else f"hold-{box}") / "push-hold"
+
+
+# ---------------------------------------------------------------- the record
+
+
+def test_THE_HOLD_RECORD_IS_WRITTEN_AND_READ_BACK_BY_THE_SAME_TOOL(work):
+    """One command when the message arrives, and one when it is done. That hand step
+    REPLACES the hand step of remembering; it does not add to it."""
+    assert "NO HOLD" in gate(work, "--hold-show").stdout
+    assert gate(work, "--hold-show").returncode == 0
+
+    got = gate(work, "--hold-from", f"abc123 FULL {iso(60)}")
+    assert got.returncode == 0, got.stdout
+    assert "HOLD RECORDED" in got.stdout and "abc123" in got.stdout
+    assert hold_file(work).is_file()
+
+    shown = gate(work, "--hold-show")
+    assert shown.returncode == 14, shown.stdout
+    assert "LIVE" in shown.stdout and "abc123" in shown.stdout
+
+    assert gate(work, "--hold-done").returncode == 0
+    assert not hold_file(work).exists()
+    assert "NO HOLD" in gate(work, "--hold-show").stdout
+
+
+def test_THE_RECORD_LIVES_OUTSIDE_THE_WORKTREE_AND_SAYS_WHERE(work):
+    """A live writer's file in the tree gets `git add`ed mid-write and then blocks the
+    next checkout (task 130 s4.3). The default is under `~/.local/state/hexapod/`; the
+    override is what keeps this suite off the real one, and the path is PRINTED so a
+    reader of a transcript can tell which record a refusal read."""
+    got = gate(work, "--hold-from", f"abc123 LIGHT {iso(60)}")
+    assert str(work.parent / "hold" / "push-hold") in got.stdout
+    assert git(work, "status", "--porcelain") == "", (
+        "the hold record landed inside the worktree")
+
+    #: **AND THE GATE REFUSES A RECORD INSIDE THE REPO, which is not a hypothetical:
+    #: the first version of this suite pointed it there, the crossing branch wrote
+    #: its log into the worktree, and the docs route's SECOND `assert_clean` refused
+    #: the push the gate had just announced.** The tool dirtying the tree it was
+    #: about to push is task 130 s4.3 inside the tool that carries the comment about
+    #: it, so the rule is enforced here rather than stated.
+    import os
+
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("UV_PROJECT_ENVIRONMENT", "UV_NO_SYNC")}
+    inside = subprocess.run(
+        ["bash", str(SCRIPT), "--hold-show"], capture_output=True, text=True,
+        cwd=work, env={**env, "PUSH_GATE_REPO": str(work), "PYTHONPATH": "",
+                       "PUSH_HOLD_DIR": str(work / "docs" / "hold")})
+    assert inside.returncode == 2, inside.stdout
+    assert "inside the worktree" in inside.stdout
+    assert not (work / "docs" / "hold").exists(), "it created it anyway"
+
+
+@pytest.mark.parametrize("spec,why", [
+    ("abc123 FULL", "three fields"),
+    ("abc123 SORTOF 2026-10-17T22:00:00Z", "LIGHT or FULL"),
+    ("abc123 FULL not-a-stamp", "does not parse"),
+    ("", "wants three fields"),
+])
+def test_A_MALFORMED_ANNOUNCEMENT_IS_REFUSED_rather_than_recorded(work, spec, why):
+    """A record that cannot be read later is worse than no record: it refuses nothing
+    and looks like a hold. The mode is checked against the two words the receipt
+    actually prints, and the due time must PARSE -- an unparseable stamp would make
+    `epoch_of` empty and the comparison below it meaningless."""
+    got = gate(work, "--hold-from", spec)
+    assert got.returncode == 2, got.stdout
+    assert not hold_file(work).exists(), "a malformed announcement was recorded anyway"
+
+
+def test_AN_EXPIRED_HOLD_REFUSES_NOTHING_and_says_how_long_ago(work):
+    """"until done or T plus 15 minutes, whichever first" -- the grace is the rule's
+    own number. A hold that never expired would need a hand to clear it, and the hand
+    is the thing this tool exists to remove."""
+    gate(work, "--hold-from", f"abc123 FULL {iso(-1000)}")
+    shown = gate(work, "--hold-show")
+    assert shown.returncode == 0, shown.stdout
+    assert "EXPIRED" in shown.stdout and "refuses nothing" in shown.stdout
+
+
+# ---------------------------------------------- the refusal, on all three routes
+
+
+@pytest.mark.parametrize("route", ["--push", "--push-docs-union", "--push-docs"])
+def test_EVERY_ROUTE_THAT_MOVES_ORIGIN_REFUSES_A_LIVE_HOLD(work, route):
+    """**THE REFUSAL IS AN EXIT CODE THE CHAIN TESTS**, which is this repo's oldest
+    unlearned lesson in its newest place: a gate printed GATE SHUT and the restart ran
+    three seconds later because the chain tested another command's exit, and again on
+    2026-10-14 through a `grep` in the pipeline with six of Ryan's turns inside it.
+
+    Driven with a tree argument that would ITSELF be refused (exit 4) by the route's
+    own check, so a 7 proves the hold was read FIRST and not that something else
+    happened to fail.
+    """
+    tree = commit_docs(work, "two")
+    gate(work, "--hold-from", f"deadbeef FULL {iso(60)}")
+    args = [route] if route == "--push-docs" else [route, "0" * 40]
+    got = gate(work, *args)
+    assert got.returncode == 14, got.stdout
+    assert "REFUSING" in got.stdout and "deadbeef" in got.stdout
+    assert "--hold-done" in got.stdout, "the refusal does not say how to clear it"
+    #: AND NOTHING MOVED. The refusal is before the push, not a report after one.
+    assert git(work, "rev-parse", "origin/main") != git(work, "rev-parse", "HEAD")
+    assert tree
+
+
+@pytest.mark.parametrize("route", ["--push", "--push-docs-union", "--push-docs"])
+def test_AN_EXPIRED_HOLD_DOES_NOT_REFUSE_ANY_ROUTE(work, route):
+    """The discriminating pair for the clause: the same arm with the stamp moved.
+    Without it the refusal above could be a gate that refuses everything, which is the
+    seen-to-fail rule from the other side."""
+    commit_docs(work, "two")
+    gate(work, "--hold-from", f"deadbeef FULL {iso(-1000)}")
+    args = [route] if route == "--push-docs" else [route, "0" * 40]
+    got = gate(work, *args)
+    assert got.returncode != 7, got.stdout
+    assert "not refusing" in got.stdout
+
+
+def test_A_CROSSING_IS_ALLOWED_WITH_A_REASON_AND_IS_COUNTED(work):
+    """For the case the ruling names: the other box said "done" by voice and the
+    record was not cleared. The reason is MANDATORY and is appended to a log, because
+    a crossing recorded only in a transcript is a crossing nobody can count -- and
+    this repo's rule is that a self-reported crossing is recorded as a crossing."""
+    commit_docs(work, "two")
+    gate(work, "--hold-from", f"deadbeef FULL {iso(60)}")
+    got = gate(work, "--cross-hold", "they said done at 22:04Z", "--push-docs")
+    assert got.returncode == 0, got.stdout
+    assert "CROSSING A HOLD DELIBERATELY" in got.stdout
+    assert "they said done at 22:04Z" in got.stdout
+    log = (work.parent / "hold" / "push-hold-crossings.log").read_text()
+    assert "they said done at 22:04Z" in log and "--push-docs" in log
+    assert git(work, "rev-parse", "origin/main") == git(work, "rev-parse", "HEAD")
+
+
+def test_A_CROSSING_WITH_NO_REASON_IS_A_USAGE_ERROR(work):
+    """An override with no reason is a flag somebody adds to a chain once and never
+    removes. The reason is what a later reader has."""
+    assert gate(work, "--cross-hold").returncode == 2
+    assert gate(work, "--cross-hold", "", "--push-docs").returncode == 2
+
+
+def test_THE_OVERRIDE_COMPOSES_WITH_EVERY_ROUTE_AND_IS_STRIPPED_FROM_ARGV(work):
+    """One spelling for the whole script, so a route cannot acquire its own. The
+    stripping is what the arm proves: the tree argument still reaches `--push`."""
+    commit_docs(work, "two")
+    got = gate(work, "--cross-hold", "a reason", "--push", "0" * 40)
+    assert got.returncode == 4, got.stdout
+    assert "the tree has moved since the receipt" in got.stdout
+
+
+# ------------------------------------------------------------ the announcement
+
+
+@pytest.mark.parametrize("route,args", [
+    ("--push", ["0" * 40]),
+    ("--push-docs-union", ["0" * 40]),
+    ("--push-docs", []),
+])
+def test_EVERY_ROUTE_PRINTS_THE_ANNOUNCEMENT_BEFORE_IT_PUSHES(work, route, args):
+    """The operator's job becomes copying a line. **THE SPAN FIGURE IS READ FROM THE
+    ARM'S OWN COMMIT AND NOT RETYPED** -- that is the brief's own requirement and it is
+    also the only way this arm can fail for the right reason: a hardcoded 2 would pass
+    against a gate that printed any number at all."""
+    commit_docs(work, "two", name="a.md")
+    commit_docs(work, "three", name="b.md")
+    want = len(git(work, "diff", "--name-only", "origin/main..HEAD").splitlines())
+    got = gate(work, route, *args)
+    line = [ln for ln in got.stdout.splitlines() if ln.startswith("ANNOUNCE ")]
+    assert len(line) == 1, got.stdout
+    assert f" {want} path(s)" in line[0], (want, line[0])
+    assert route in line[0] and "boxA" in line[0]
+    assert git(work, "rev-parse", "HEAD^{tree}") in line[0]
+
+
+def test_THE_ANNOUNCEMENT_COMES_BEFORE_THE_WORK_AND_NOT_AFTER_IT(work):
+    """A line printed after a push that failed is a line nobody sends. Asserted by
+    ORDER in the output against a route that then refuses."""
+    commit_docs(work, "two")
+    got = gate(work, "--push", "0" * 40)
+    out = got.stdout.splitlines()
+    announce = next(i for i, ln in enumerate(out) if ln.startswith("ANNOUNCE "))
+    refusal = next(i for i, ln in enumerate(out) if "the tree has moved" in ln)
+    assert announce < refusal, got.stdout
+
+
+# ------------------------------------------------------------------- the take
+
+
+def take_refs(work: pathlib.Path) -> list[str]:
+    out = git(work, "ls-remote", "origin", "refs/push-take/*")
+    return [ln.split()[1] for ln in out.splitlines() if ln.strip()]
+
+
+def test_A_RECEIPTED_PUSH_TAKES_ORIGIN_AND_RELEASES_IT(work):
+    """**THE ASYMMETRY IS IN THE GATE'S RULES AND NOT IN ANYONE'S JUDGEMENT.** The
+    union route runs a two-to-four-minute lint and THEN asserts origin is still an
+    ancestor, so with three writers the quiet one loses and each retry buys another
+    lint's exposure (three measured cases on 2026-10-16). A receipted push may take
+    origin for its own length; a docs push, which can be retaken for nothing, may not.
+    """
+    tree = commit_docs(work, "two")
+    got = gate(work, "--push-docs-union", tree)
+    assert got.returncode == 0, got.stdout
+    assert "TAKEN " in got.stdout and "RELEASED " in got.stdout
+    #: AND IT IS GONE AFTERWARDS. A lock left behind is the nine-day waiter in a
+    #: shorter form.
+    assert take_refs(work) == [], take_refs(work)
+
+
+def test_A_DOCS_PUSH_YIELDS_TO_ANOTHER_BOXS_LIVE_TAKE(work):
+    """The case the take exists for, driven as two boxes against one origin."""
+    import time
+
+    ref = f"refs/push-take/boxB-{int(time.time()) + 600}"
+    git(work, "push", "-q", "origin", f"HEAD:{ref}")
+    commit_docs(work, "two")
+
+    got = gate(work, "--push-docs")
+    assert got.returncode == 14, got.stdout
+    assert "has TAKEN origin" in got.stdout and "boxB" in got.stdout
+    assert git(work, "rev-parse", "origin/main") != git(work, "rev-parse", "HEAD")
+
+
+def test_AN_EXPIRED_TAKE_IS_SWEPT_AND_REFUSES_NOTHING(work):
+    """**THE EXPIRY IS IN THE REF NAME**, so a reader tells a live take from a dead one
+    with no object fetch and a session that dies mid-push cannot hold origin for the
+    night. The sweep is done by whoever next notices, which is why it needs no daemon.
+    """
+    import time
+
+    ref = f"refs/push-take/boxB-{int(time.time()) - 60}"
+    git(work, "push", "-q", "origin", f"HEAD:{ref}")
+    commit_docs(work, "two")
+
+    got = gate(work, "--push-docs")
+    assert got.returncode == 0, got.stdout
+    assert take_refs(work) == [], "the dead take was not swept"
+
+
+def test_A_BOX_IS_NOT_BLOCKED_BY_ITS_OWN_TAKE(work):
+    """A lock that locks out its own holder is a lock that gets crossed by habit."""
+    import time
+
+    ref = f"refs/push-take/boxA-{int(time.time()) + 600}"
+    git(work, "push", "-q", "origin", f"HEAD:{ref}")
+    commit_docs(work, "two")
+    got = gate(work, "--push-docs")
+    assert got.returncode == 0, got.stdout
+
+
+def test_THE_TAKE_IS_CROSSABLE_WITH_THE_SAME_ONE_OVERRIDE(work):
+    """One override for one family of refusal: two flags for "I know, do it anyway" is
+    how one of them gets used without reading."""
+    import time
+
+    ref = f"refs/push-take/boxB-{int(time.time()) + 600}"
+    git(work, "push", "-q", "origin", f"HEAD:{ref}")
+    commit_docs(work, "two")
+    got = gate(work, "--cross-hold", "boxB's push finished, its ref is stale",
+               "--push-docs")
+    assert got.returncode == 0, got.stdout
+    assert "CROSSING A TAKE DELIBERATELY" in got.stdout
+
+
+def test_THE_OTHER_BOX_CAN_DRIVE_THE_SAME_GATE_WITH_ITS_OWN_RECORD(work):
+    """`PUSH_BOX` and `PUSH_HOLD_DIR` are per box by construction: a hold record is
+    what THIS box was told, and two boxes reading one file would be the shared
+    append-only log fault. Without this the contended path could not be driven at all,
+    and a lock nobody has seen work is a claim."""
+    gate(work, "--hold-from", f"aaa FULL {iso(600)}")
+    assert gate(work, "--hold-show").returncode == 14
+    assert gate_as(work, "boxB", "--hold-show").returncode == 0, (
+        "boxB read boxA's hold record")
+
+
+def test_AN_ARM_THAT_INHERITS_A_HOLD_RECORD_ANSWERS_7_WHERE_IT_WANTED_13(
+    work, tmp_path, monkeypatch
+):
+    """**THE CONTAMINATION PATH, DRIVEN, so the autouse isolation above is a fix that
+    has been SEEN to be needed rather than a precaution.**
+
+    This is the live incident of 2026-10-18T00:0xZ reproduced on purpose: a helper
+    that builds its own environment inherits whatever `PUSH_HOLD_DIR` is set, the
+    gate's hold check runs BEFORE the union probe, and a refusal at 7 arrives where
+    the arm was asserting 13. Both numbers are correct behaviour of the gate; what
+    was wrong was the arm's belief about which question it had asked. The autouse
+    fixture makes this reachable only by setting the variable deliberately, as here.
+    """
+    import time
+
+    d = tmp_path / "someone-elses-hold"
+    d.mkdir()
+    (d / "push-hold").write_text(
+        f"e6dc07d8 FULL {int(time.time()) + 600} 2026-10-18T00:07:12Z" + NL)
+    monkeypatch.setenv("PUSH_HOLD_DIR", str(d))
+
+    union_probe_repo(work)
+    lines = four_inside(work)
+    lines[2] = "mind /home/other/repos/Hexapod/mind/src/mind/__init__.py"
+    probe_printing(work, lines)
+    got = drive_probe(work)
+    assert got.returncode == 14, (
+        "the hold check no longer runs before the union probe, so the incident "
+        "this arm records could not happen again -- re-read the route order",
+        got.stdout + got.stderr)
+    assert "union imports:" not in got.stdout, (
+        "the probe ran anyway; the refusal is supposed to come first", got.stdout)
+
+
+def test_NO_TWO_REFUSALS_WITH_DIFFERENT_REMEDIES_SHARE_AN_EXIT_CODE():
+    """**THE EXIT CODE TABLE IS DECLARED HERE AND ASSERTED AGAINST THE SCRIPT.**
+
+    209's first cut gave the hold refusal exit 7, which `--push-docs-union` has used
+    for UNION LINT RED since the file was written: a chainer branching on 7 would
+    have had to tell "the other box holds origin, wait" from "your tree does not
+    lint, fix it". Nothing fails on that until the day something branches on it, and
+    the author had read the diff rather than the table. So the table is pinned: a
+    new code is added HERE first, which is the only place that shows the whole set.
+    """
+    import re
+
+    declared = {
+        2: "usage, not a repo, fetch failed",
+        3: "rebase failed",
+        4: "tree dirty, or the tree moved off the receipted one",
+        5: "origin moved, or the incoming span is not docs-only",
+        6: "a code subtree moved since the receipt",
+        7: "union lint red",
+        8: "push rejected by origin",
+        9: "this commit is not on origin",
+        10: "the union test gate is red",
+        11: "the union test gate printed no verdict",
+        12: "a .venv appeared under the worktree",
+        13: "a package did not resolve inside the tree",
+        14: "a hold or a take the other box owns (task 209)",
+    }
+    src = SCRIPT.read_text()
+    found = {int(m) for m in re.findall(r"(?:^|;|\s)(?:exit|return) ([0-9]+)\b", src)}
+    found.discard(0)
+    assert found == set(declared), (
+        "the script's exit codes and this table disagree -- add the new code to the "
+        "table with its meaning, and check first that no other refusal already uses "
+        "it", sorted(found), sorted(declared))
+
+    #: And the two that 209 collided: same number means same remedy, so they differ.
+    assert 'exit 7; }' in src and 'UNION LINT RED' in src
+    assert src.count("exit 14") >= 2, "the hold and the take both refuse at 14"
