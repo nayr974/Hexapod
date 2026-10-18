@@ -1,8 +1,10 @@
 # 227: a glance barely registers, and a held look accelerates
 
-Box: **gx10-2** builds (the moment's focus inputs in `brain/social/`, the
-attention threshold in `perception/track.py`); **gx10-1** runs the replay arm
-(perception is in the span) and takes the publish. Author: the planning session,
+Box: **gx10-1** (REASSIGNED 2026-10-18 22:42Z by locality: `moment.py`, `rows.py`, `scene.py`
+and `perception/track.py` are imported by its live units; the detector, the camera,
+the 15-second focus sampler and the complaint are on its box; the replay arm and the
+publish are its own). Ahead of 225 (the stare is live; the boot race is latent until
+the next reboot). Author: the planning session,
 2026-10-18 22:3xZ, on Ryan's rulings tonight, verbatim: "then the tuning is
 wrong, I've barely looked directly at it and it's done nothing at all except
 stare directly at me for 45 minutes" and "35 degrees is too wide. In my opinion
@@ -42,8 +44,25 @@ The scene already publishes the held duration (`attentive_since`, `scene.py:
 (`ATTENTIVE_HELD_S` 5.0, `rows.py:171`), so the quantity his ruling wants is on
 the row today and read by one consumer.
 
+## WITHDRAWN 2026-10-18 22:42Z (gx10-1's own retraction): the own-thought finding below rested
+## on two rows of an `anon:` key, not his (`who` never projected); it stays only as an
+## owed oddity. THE STARE'S MECHANISM IS THE LOOK INPUT, this brief's original premise,
+## confirmed with the denominator: `social.focus` rows are BAND CROSSINGS (782 of 782
+## carry `from_band`, the one write at `moment.py:1376` inside `if was != now_band`), so
+## `/health.social` is the instrument: `focus_raised 494`, `looks_raised 73`,
+## `thoughts_raised 141`, `focus_rows 14`, 480 of 494 top-ups wrote nothing. The decay
+## is exact (six pairs 406.2 to 408.2 s against 407.07). Each attentive EPISODE adds
+## 0.2 (`track.py:818` to the roster to `scene.py:660-664` to `moment.py:2917-2921`,
+## joined at the millisecond twice); the equilibrium `F* = 0.2 / (1 - 0.5^(T/407.07))`
+## crosses 0.6 at T = 238.1 s and the live median gap between episodes is 46.1 s (27
+## edges since 21:53:03Z, 2 of 26 gaps over 238 s), so a man in a chair pins F above
+## the follow edge indefinitely; a forward simulation of +0.2 per edge reproduces
+## three spot samples within 0.0007. The suite's 211 tests pin single episodes and
+## fixed counts and NONE asserts anything about the episode ARRIVAL RATE, which
+## decides whether Follow ever releases. The heading below is kept as the record.
+
 ## The release defect, attributed (gx10-1, 22:4xZ): THE ROBOT'S OWN THOUGHT SETS
-## FOCUS TO FULL
+## FOCUS TO FULL (WITHDRAWN, see above)
 
 The decay is exactly as designed (implied half-lives 381, 438, 407 s from the
 15-second sampler against the declared 407.1 s; the earlier 7.5x was two-point fits
@@ -67,13 +86,22 @@ to him is an exchange), addressed 1, look 3, own_thought 1 (the one whose label 
 value disagree). The detector hypothesis stays refuted as the stare's CAUSE (28
 attentive flips against 3 look raises) and stays miscalibrated for its own reason.
 
-**STEP 0.5, FIRST, before the three below:** a thought raises focus by
-`FOCUS_OWN_THOUGHT` and by nothing else, at the line the agent names; a test drives a
-thought from the silent band and asserts the level stays silent and the row's `f`
-equals the add; by reverse-apply the pre-fix tree sets 1.0 (the live defect). Step
-1 is refined: the robot's REPLY to his turn may set 1.0 (one exchange, his turn
-already did), a robot-INITIATED utterance (a greeting, a remark) may not; only an
-exchange resets.
+STEP 0.5 IS WITHDRAWN with the finding; the `anon:` key's 0.9988 under `own_thought`
+(22:28:18.326Z) goes to results 227's owed list as an oddity to read at the writer.
+Step 1's refinement stands: the robot's REPLY to his turn may set 1.0 (one exchange,
+his turn already did); a robot-INITIATED utterance (a greeting, a remark) may not.
+STEP 2 GAINS THE MISSING ARM: N attentive episodes at a stated cadence (the live 46 s)
+for ten minutes, each a short hold under the floor, then silence, asserting
+`focus_of(who) <= FOCUS_FOLLOW_F` inside 300 s of the last one; red today, for his
+reason. gx10-1's three alternatives (a 238 s per-person refractory, which breaks
+`FOCUS_LOOK_REACHES` and reds RYAN-DECISIONS 46's pin; a minimum away-time of about
+60 s before a new episode counts, measured to keep 6 of 27 edges with peak F 0.557;
+denying looks the follow band, which contradicts 43) are recorded in the results and
+not built: the ruled ramp releases the follow without re-opening 43 or 46 (a short
+episode adds next to nothing; three HELD looks still reach follow). The away-time
+hysteresis is the detector's own stated intent (`track.py:147-150`, 'so a momentary
+glance away does not flip it', hysteresis in angle where time was meant) and may be
+taken in step 3 if the narrowed cone alone leaves sub-2 s episodes.
 
 ## Steps
 
@@ -137,5 +165,6 @@ the publish read, and the 3.1 audit row annotated (the focus inputs re-tuned on
 his word, dated) in the same push as the code (the planning session writes 3.1's
 prose line at the landing). One receipt (FULL by `perception/`), announced to
 gx10-1 with its tree and due time; the replay arm and the restart gx10-1's.
-Report once at done. Order on gx10-2: 224, 227, 226, 222, 223, 207, 199, results
-205's open section.
+Report once at done. Order on gx10-1: results 219's push after gates221d, then 227, then 225, then 210
+step 4 as his arrivals come. gx10-2's order: 224, 226, 228, 222, 223, 207, 199,
+results 205's open section.
