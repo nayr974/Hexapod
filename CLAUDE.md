@@ -3677,6 +3677,24 @@ other worker's box; a brief names the box it is for.
   runs in it, the tree id (`git rev-parse HEAD^{tree}`) is printed beside the
   verdict, and a red that did not change after a fix is compared against the
   fix's own impossible output before it is called the fix failing.
+- HELD WORK GOES INTO A COMMIT, NEVER INTO A SCRATCH DIRECTORY, BECAUSE A COMMIT IN
+  TMPFS IS DURABLE AND A FILE IN TMPFS IS NOT (2026-10-18, the power cut of
+  03:12:46Z to 21:14:46Z): gx10-2's 142-line patch for brief 222 sat in a `/tmp`
+  scratchpad and was gone with the reboot (rebuilt from the brief, not recovered),
+  eighteen hours after its author had committed the paragraph at the top of
+  `push_gate.sh` explaining why that file is tracked; and gx10-1's `/dev/shm`
+  worktree for results 219 lost its checkout while its COMMIT d1d2044c, tree
+  63c2c975 and the 68,318-byte results blob all survived, because a worktree
+  commit writes to the shared object database under the main repo's `.git`, held
+  only by a prunable worktree ref until gx10-1 anchored it as
+  `refs/heads/task-219-results`. Both boxes' watchers under `/dev/shm` died with
+  the power too. A patch, a results draft or a watcher's log that must outlive
+  the hour is committed on a throwaway branch (or written under
+  `~/bench-archive/`), and a tmpfs worktree's commit is anchored to a branch the
+  moment it exists. And a box's hard stops are counted against `journalctl
+  --list-boots`, not against the gap between a stamp and the next boot: gx10-2
+  first read gates221b's death as eighteen hours BEFORE the reboot (a fifth
+  unexplained stop) when it died four seconds before the box did.
 - A DOCSTRING THAT ASSERTS A SCOPE THE LINE DOES NOT IMPLEMENT IS THE THIRD FACE OF
   THE COMMENT-AGAINST-THE-LINE RULE (2026-10-17, gx10-2's 220): `scene.py:490-497` said
   'no non-terminal run ON `reachy`' over `console/api._runs_in_flight`, which
