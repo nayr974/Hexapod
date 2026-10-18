@@ -57,9 +57,12 @@ import contextlib
 import dataclasses
 import json
 import logging
+import re
 import time
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from typing import Any
+
+from brain import row_keys as rk
 
 log = logging.getLogger(__name__)
 
@@ -115,6 +118,104 @@ SLOW_TOOL_S = 1.0
 #: backstop for a tool that did not, an integration family's above all, and it
 #: is the most neutral of the three.
 DEFAULT_PLACEHOLDER = "One moment."
+
+
+#: ===================================================================
+#: TASK 221: ONE LEDGER ROW PER TOOL CALL.
+#: ===================================================================
+
+
+def _error_class(text: str) -> str:
+    """The leading `ClassName` of a `"ClassName: message"` string, or `""`.
+
+    **THE CLASS AND NEVER THE MESSAGE.** A message carries whatever the
+    exception carried -- a path, a host, an argument, in the Roon case a
+    search query that is Ryan's own words -- and this row is a service record.
+    The token is returned only if it LOOKS like an exception class
+    (identifier, initial capital), so a free-text refusal cannot smuggle its
+    first word in as a class name.
+    """
+    head, sep, _ = text.partition(": ")
+    if not sep or not head.isidentifier() or not head[:1].isupper():
+        return ""
+    return head
+
+
+def _body_refusal(result: Any) -> str | None:
+    """`""` or a class name when the RESULT body says the call did not do it.
+
+    **A TOOL THAT RETURNS `{"ok": false}` HAS NOT SUCCEEDED, AND THE REGISTRY'S
+    OWN `ok` CANNOT SEE IT.** `ToolResult.ok` is "the executor did not raise",
+    which is exactly what the Roon tools did for a month: `_refusal` turns
+    every `AttributeError` into a well-formed `{"ok": false, "error":
+    "AttributeError: ..."}` body and returns it, so the registry saw a clean
+    success on a tool that could never work. A row built on `res.ok` alone
+    would have recorded those calls as fine -- the instrument agreeing with
+    the defect. This reads the body the model reads.
+    """
+    if not isinstance(result, Mapping) or result.get("ok") is not False:
+        return None
+    return _error_class(str(result.get("error") or ""))
+
+
+def _body_reason(result: Any) -> str:
+    """Our own refusal reason, only if it is a SLUG.
+
+    A tool that returns prose under `reason` contributes nothing rather than
+    smuggling a sentence -- and a sentence is where a zone name, a path or a
+    search query would ride into a service record.
+    """
+    if not isinstance(result, Mapping):
+        return ""
+    value = result.get(rk.TOOL_CALL_REASON)
+    return value if isinstance(value, str) and re.match(
+        rk.TOOL_CALL_REASON_RE, value) else ""
+
+
+def _record_tool_call(ctx: ToolContext, tool: Tool, res: ToolResult) -> None:
+    """One `ledger` row for this call. Never raises into the turn.
+
+    **THE POPULATION IS EVERY CALL THAT NAMED A REAL TOOL**, successes,
+    refusals, timeouts and read-only refusals alike -- said here because a
+    census needs its denominator and "tool calls" could mean three things. A
+    name no tool answers to writes nothing (there is no family to file it
+    under, and the model's spelling mistakes are not tool failures).
+
+    **ARGUMENT KEYS, SORTED, NEVER VALUES**, for the reason `row_keys` gives:
+    a query is Ryan's words and this row is a service record.
+    """
+    store = getattr(ctx, "store", None)
+    if store is None:
+        return
+    try:
+        body_class = _body_refusal(res.result)
+        ok = res.ok and body_class is None
+        if res.error:
+            error_class = _error_class(res.error) or (
+                "Timeout" if res.timed_out else "ToolError")
+        elif body_class is not None:
+            error_class = body_class or "Refused"
+        else:
+            error_class = ""
+        args = res.arguments if isinstance(res.arguments, Mapping) else {}
+        store.append("ledger", {
+            "source": rk.TOOL_CALL_SOURCE,
+            "json": {
+                "event": rk.TOOL_CALL_EVENT,
+                rk.TOOL_CALL_FAMILY: str(tool.family or ""),
+                rk.TOOL_CALL_NAME: str(tool.name),
+                rk.TOOL_CALL_OK: bool(ok),
+                rk.TOOL_CALL_ERROR_CLASS: error_class,
+                rk.TOOL_CALL_REASON: _body_reason(res.result),
+                rk.TOOL_CALL_MS: int(res.ms),
+                rk.TOOL_CALL_ARG_KEYS: sorted(str(k) for k in args),
+                rk.TOOL_CALL_RUN_ID: str(getattr(ctx, "run_id", "") or ""),
+                "session_id": str(getattr(ctx, "session_id", "") or ""),
+            },
+        })
+    except Exception:  # noqa: BLE001 - an instrument never costs the turn
+        log.warning("the tool_call row for %s was not written", tool.name,
+                    exc_info=True)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -475,6 +576,9 @@ class ToolRegistry:
         """
         tool = self._tools.get(name)
         if tool is None:
+            #: NO ROW: there is no tool, so there is no family to file it
+            #: under and no call was made. A row here would count the model's
+            #: spelling mistakes as tool failures.
             return error_result(name, UNKNOWN_TOOL.format(name=name))
         #: TASK 177, AND IT IS BEFORE THE ARGUMENTS ARE PARSED ON PURPOSE: a
         #: call that may not run at all is refused for the reason that
@@ -485,12 +589,19 @@ class ToolRegistry:
         #: proves the offer never was the wall.
         if (context or ToolContext()).read_only and not tool.read_only:
             log.warning("tool %s refused: a read-only turn may not change the world", name)
-            return error_result(
+            refused = error_result(
                 name, NOT_ON_OWN_TURN.format(name=name), refused_read_only=True
             )
+            #: RECORDED (221). It named a real tool and did not run, which is a
+            #: thing a census about this tool wants to count; leaving it out
+            #: would make "calls" mean two populations one line apart.
+            _record_tool_call(context or ToolContext(), tool, refused)
+            return refused
         arguments, bad = parse_arguments(arguments_json)
         if bad is not None:
-            return error_result(name, bad, arguments=arguments)
+            unparsed = error_result(name, bad, arguments=arguments)
+            _record_tool_call(context or ToolContext(), tool, unparsed)
+            return unparsed
         ctx = dataclasses.replace(
             context or ToolContext(), tool_name=name, timeout_s=tool.timeout_s
         )
@@ -499,6 +610,10 @@ class ToolRegistry:
         def elapsed() -> int:
             return int((time.monotonic() - started) * 1000)
 
+        def record(res: ToolResult) -> ToolResult:
+            _record_tool_call(ctx, tool, res)
+            return res
+
         try:
             result = await asyncio.wait_for(tool.executor(arguments, ctx), tool.timeout_s)
         except TimeoutError:
@@ -506,15 +621,18 @@ class ToolRegistry:
             # task has been cancelled by `wait_for` already.
             message = f"{name} timed out after {tool.timeout_s:g} s"
             log.warning("tool %s timed out after %.3g s", name, tool.timeout_s)
-            return error_result(name, message, ms=elapsed(), timed_out=True, arguments=arguments)
+            return record(error_result(name, message, ms=elapsed(),
+                                       timed_out=True, arguments=arguments))
         except asyncio.CancelledError:
             # Not ours: the run was aborted or the loop is closing.
             raise
         except Exception as exc:  # noqa: BLE001 - registry.py:64-67, the whole point
             message = f"{type(exc).__name__}: {exc}"
             log.warning("tool %s raised", name, exc_info=True)
-            return error_result(name, message, ms=elapsed(), arguments=arguments)
-        return ToolResult(name=name, arguments=arguments, result=result, ms=elapsed())
+            return record(error_result(name, message, ms=elapsed(),
+                                       arguments=arguments))
+        return record(ToolResult(name=name, arguments=arguments, result=result,
+                                 ms=elapsed()))
 
     # --------------------------------------------------------------- reading
 

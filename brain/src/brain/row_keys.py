@@ -2404,6 +2404,68 @@ TOOL_LOOP_WRITES: frozenset[str] = frozenset({
     TOOL_LOOP_REFUSED_READ_ONLY,
 })
 
+# =====================================================================
+# TASK 221: THE PER-CALL ROW. One `ledger` row per TOOL CALL, written at the
+# registry's one run site, because the `tool_loop` row above is per RUN and
+# cannot answer "which tool, and did it work".
+#
+# **IT EXISTS BECAUSE A QUESTION COULD NOT BE ANSWERED FROM THE STORE.** Six
+# Roon tools were offered to Ryan on 2026-10-17 and two of them -- `roon_search`
+# and `roon_play` -- could never have worked (`search_media` is not on the
+# installed `roonapi`, and `play_media` was handed `[kind, query]` where it
+# wants a browse path). Every call returned a polite `{"ok": false, "error":
+# ...}` refusal, which is the designed behaviour, so nothing raised, nothing
+# logged above INFO, and the store held no row naming the tool: the fail-open
+# family (CLAUDE.md, five instances by 2026-10-08) wearing a correct refusal's
+# clothes. A degradation whose only symptom is an absence needs a row a census
+# can read.
+#
+# **ARGUMENT KEYS, NEVER VALUES.** A tool's arguments carry Ryan's words -- a
+# search query is what he asked for -- and this row is a service record, not
+# his conversation. The keys say which shape was called; the words stay in the
+# brain's own store where his turns live. Same rule as the TTS timing lines
+# and the clip ledger carrying chars and not content.
+TOOL_CALL_EVENT = "tool_call"
+TOOL_CALL_SOURCE = "gateway"
+#: The family (`roon`, `memory`, ...) so a census can ask about an integration
+#: without matching on tool-name prefixes, which is two strings for one fact.
+TOOL_CALL_FAMILY = "family"
+TOOL_CALL_NAME = "tool"
+TOOL_CALL_OK = "ok"
+#: The exception's CLASS, never its message: a message can carry a path, a
+#: host or an argument the row is not allowed to hold, and the class is what a
+#: census groups by. `AttributeError` here is exactly the row that would have
+#: named the Roon defect on its first call.
+TOOL_CALL_ERROR_CLASS = "error_class"
+#: **OUR OWN REFUSAL REASON, AS A SLUG AND NEVER A SENTENCE** (221 step 3).
+#: `error_class` says what went wrong in the library; this says what WE refused
+#: and why, which is the difference between "the core is unhappy" and "the model
+#: called it wrong". A slug because a sentence carries whatever the sentence
+#: carries -- a zone name, a path, a query that is his words -- and because a
+#: census groups by it. The writer records it only when it matches the slug
+#: shape, so a tool that returns prose under this key contributes nothing
+#: rather than smuggling a sentence in.
+TOOL_CALL_REASON = "reason"
+#: `[a-z][a-z0-9_]{0,39}`: lowercase, no spaces, bounded. A refusal message
+#: cannot satisfy it by accident.
+TOOL_CALL_REASON_RE = r"\A[a-z][a-z0-9_]{0,39}\Z"
+TOOL_CALL_MS = "ms"
+TOOL_CALL_ARG_KEYS = "arg_keys"
+TOOL_CALL_RUN_ID = "run_id"
+
+#: Every key the registry's run site writes, so a reader names one of these or
+#: it names nothing.
+TOOL_CALL_WRITES: frozenset[str] = frozenset({
+    "event", TOOL_CALL_FAMILY, TOOL_CALL_NAME, TOOL_CALL_OK,
+    TOOL_CALL_ERROR_CLASS, TOOL_CALL_REASON, TOOL_CALL_MS, TOOL_CALL_ARG_KEYS,
+    TOOL_CALL_RUN_ID, "session_id",
+})
+
+#: BRAIN-ONLY, for the reason `TOOL_LOOP_REFUSED_READ_ONLY` gives above:
+#: perception writes no tool-call row, and declaring the name in its module
+#: would declare a key that module's writers never write.
+
+
 #: What the history fold reads off the row. A strict subset of the writes,
 #: asserted as one in `tests/rules/test_promise_history_cut.py`.
 TOOL_LOOP_READS: frozenset[str] = frozenset({

@@ -254,6 +254,39 @@ VOLUME_CAP_DEFAULT = 70
 #: lesson: a one-way rule built as data cannot be contradicted by a branch).
 TRANSPORT_ACTIONS = ("pause", "resume", "stop", "next", "previous")
 SEARCH_TYPES = ("track", "album", "artist", "playlist")
+#: TASK 221. Roon's search hierarchy answers with CATEGORY HEADINGS and the
+#: results sit one level inside the one you want. The titles are the CORE's
+#: words, read from Roon's browse API and not from us, so a mismatch is
+#: reported with what the core did offer rather than swallowed as "no matches".
+SEARCH_CATEGORY = {"track": "Tracks", "album": "Albums",
+                   "artist": "Artists", "playlist": "Playlists"}
+SEARCH_HIERARCHY = "search"
+#: The hierarchies a key may name. A key is `<hierarchy>:<item_key>` because an
+#: `item_key` is scoped to the hierarchy that issued it, and a bare key would
+#: let a search result be replayed under `browse`, where it may or may not mean
+#: the same thing -- see `play_key`.
+BROWSE_HIERARCHIES = frozenset({"search", "browse"})
+#: **THE KEY'S LIFETIME, NAMED** (brief 221 step 1). A browse `item_key` is
+#: issued inside a SESSION and means nothing outside it: the next search in the
+#: same session sends `pop_all` and resets the stack, after which the same
+#: `item_key` may address a different item. So a key carries the GENERATION of
+#: the search that issued it, and the adapter refuses a key from an earlier
+#: generation instead of browsing it.
+#:
+#: **A STALE KEY IS A COUNTED REFUSAL AND NEVER A DIFFERENT ITEM.** That is the
+#: whole reason the generation is in the key rather than tracked loosely: the
+#: failure we must not have is music starting that nobody asked for, which is
+#: what browsing a recycled key can do. The lifetime is "until the next search
+#: in the same zone, or until the brain restarts", and both ends are refusals
+#: and not surprises.
+#:
+#: The session is per ZONE (`multi_session_key`), so a search in the kitchen
+#: does not invalidate one in the office.
+STALE_KEY_REASON = "stale_key"
+#: `roonapi.roonapi.PAGE_SIZE`, read from the installed package and spelled
+#: here rather than imported: a private module constant is not an API, and the
+#: value is a page size we choose for our own calls.
+BROWSE_PAGE = 100
 SEARCH_LIMIT_DEFAULT = 5
 SEARCH_LIMIT_MAX = 20
 
@@ -400,6 +433,8 @@ class RoonAdapter:
                  *, api: Any = None) -> None:
         self.host, self.port, self._token = host, port, token
         self._api = api
+        #: zone id -> the generation of the last search issued for it.
+        self._search_gen: dict[str, int] = {}
 
     def connect(self) -> Any:
         """The live client, built once. Raises if the library is absent."""
@@ -433,14 +468,131 @@ class RoonAdapter:
                         "artist": row["artist"], "album": "", "zone": zone}
         return None
 
-    def search(self, query: str, kind: str, limit: int) -> list[dict[str, str]]:
-        api = self.connect()
-        found = api.search_media(self._first_zone_id(api), kind, query) or []
-        return [{"title": str(x)} for x in found[:limit]]
+    #: ====================================================================
+    #: TASK 221: SEARCH AND PLAY, AGAINST THE SURFACE THE INSTALLED LIBRARY
+    #: ACTUALLY HAS.
+    #:
+    #: The pre-221 pair could not have worked and was never driven:
+    #: `search` called `api.search_media(...)`, which `roonapi` 0.1.6 does not
+    #: define (41 public members on `RoonApi`, enumerated), so every call
+    #: raised `AttributeError` and `_refusal` reported it; and `play` handed
+    #: `play_media` the list `[kind, query]` where that method wants a real
+    #: browse path from the root (`["Library", "Artists", "Neil Young",
+    #: "Harvest"]`, its own docstring). Both shipped because every test in the
+    #: tree faked THIS class and nothing ever faked `RoonApi` -- the
+    #: hand-written-stub fault (CLAUDE.md, 2026-09-27) with the stub one level
+    #: too high. `tests/rules/test_roon_adapter_against_the_library.py`
+    #: GENERATES its fake from the installed class, so a method that does not
+    #: exist cannot be called green.
+    #: ====================================================================
 
-    def play(self, zone: str, query: str, kind: str) -> bool:
+    def search(self, zone: str, query: str, kind: str,
+               limit: int) -> list[dict[str, str]]:
+        """The core's own search, in the zone named, as `{key, title, subtitle}`.
+
+        **THE ZONE IS RESOLVED BY NAME.** The pre-221 code took
+        `next(iter(api.zones))` -- a POSITIONAL pick out of a listing, which is
+        the fault CLAUDE.md calls worse than a pattern (2026-09-26, the first
+        pid of every listening socket). Which zone a search runs in decides
+        which outputs its play actions offer, so an arbitrary one is a silent
+        wrong answer, not a convenience.
+        """
         api = self.connect()
-        return bool(api.play_media(self._zone_id(api, zone), [kind, query]))
+        zid = self._require_zone(api, zone)
+        gen = self._search_gen.get(str(zid), 0) + 1
+        self._search_gen[str(zid)] = gen
+        opts = {"hierarchy": SEARCH_HIERARCHY, "zone_or_output_id": zid,
+                "multi_session_key": str(zid),
+                "search_input": query, "pop_all": True, "count": BROWSE_PAGE}
+        api.browse_browse(opts)
+        categories = self._load(api, zid, count=BROWSE_PAGE)
+        want = SEARCH_CATEGORY[kind]
+        chosen = self._category(categories, want)
+        #: **AN ABSENT CATEGORY NAMES WHAT THE CORE DID OFFER, rather than
+        #: returning an empty list.** Roon's search hierarchy answers with
+        #: category headings and the exact titles are the CORE's, not ours;
+        #: this box has no core to read them from, so the first live call has
+        #: to be able to tell "no matches" from "we asked for a heading that
+        #: is not what it is called". An empty list reads identically to both,
+        #: which is the convincing-zero fault, and it would be unfalsifiable
+        #: afterwards.
+        if chosen is None:
+            offered = ", ".join(sorted(self._titles(categories))) or "(nothing)"
+            raise LookupError(
+                f"the core's search offered no {want!r} heading; it offered: {offered}")
+        api.browse_browse({"hierarchy": SEARCH_HIERARCHY, "zone_or_output_id": zid,
+                           "multi_session_key": str(zid), "item_key": chosen})
+        rows = self._load(api, zid, count=max(1, int(limit)))
+        out: list[dict[str, str]] = []
+        for item in rows[:max(1, int(limit))]:
+            key = item.get("item_key")
+            if not key:
+                continue
+            out.append({"key": f"{SEARCH_HIERARCHY}:{gen}:{key}",
+                        "title": str(item.get("title") or ""),
+                        "subtitle": str(item.get("subtitle") or "")})
+        return out
+
+    def play_key(self, zone: str, key: str) -> bool:
+        """Play one item a search returned, by the key it handed back.
+
+        **THE KEY CARRIES ITS HIERARCHY AND THE WALK STAYS IN IT.** `play_id`
+        looks like the method for this and is not: its own source hardcodes
+        `"hierarchy": "browse"`, while a search browses under `"search"`, and
+        an `item_key` is scoped to the hierarchy and session that issued it.
+        A search key handed to `play_id` is a cross-hierarchy key that MAY
+        resolve, and when it does not it fails exactly like a stale key --
+        the worst failure to read afterwards. So the action walk is done here
+        in the hierarchy the key came from; it is the same walk `play_id` and
+        the tail of `play_media` do, pointed at the right place.
+        """
+        api = self.connect()
+        zid = self._require_zone(api, zone)
+        hierarchy, gen, item_key = self._split_key(key)
+        #: **THE STALE-KEY REFUSAL, BEFORE ANY BROWSE.** A later search in this
+        #: zone reset the session with `pop_all`, so this `item_key` no longer
+        #: addresses what the model was shown -- it may address something else
+        #: entirely. Refusing is the only safe answer: the failure mode of
+        #: browsing it is music starting that nobody asked for.
+        current = self._search_gen.get(str(zid), 0)
+        if gen != current:
+            raise StaleKeyError(
+                f"{key!r} is from an earlier search in {zone!r} "
+                f"(search {gen}, current {current}); search again and play a "
+                f"key from that answer")
+        opts = {"hierarchy": hierarchy, "zone_or_output_id": zid,
+                "multi_session_key": str(zid), "item_key": item_key}
+        api.browse_browse(opts)
+        items = self._load(api, zid, hierarchy=hierarchy, item_key=item_key,
+                           session=str(zid))
+        first = items[0] if items else None
+        if first is None:
+            raise LookupError(f"the core loaded nothing for {key!r}")
+        hint = str(first.get("hint") or "")
+        #: An `action_list` is one level above the actions ("Play Now", "Queue",
+        #: "Start Radio"); an `action` is already one. Anything else is a LIST,
+        #: and browsing it would silently navigate instead of playing.
+        if hint == "action_list":
+            api.browse_browse({**opts, "item_key": first.get("item_key")})
+            items = self._load(api, zid, hierarchy=hierarchy,
+                               item_key=first.get("item_key"), session=str(zid))
+            first = items[0] if items else None
+            hint = str((first or {}).get("hint") or "")
+        if first is None or hint != "action":
+            raise LookupError(
+                f"{key!r} is not playable here: the core offered "
+                f"{str((first or {}).get('title') or '(nothing)')!r} with hint {hint!r}")
+        api.browse_browse({**opts, "item_key": first.get("item_key")})
+        return True
+
+    def play_path(self, zone: str, path: Sequence[str]) -> bool:
+        """`play_media` kept for what it is for: a GENUINE path from the root.
+
+        Behind its own argument, never reached by a search, because the whole
+        pre-221 defect was a `[kind, query]` pair posing as a path.
+        """
+        api = self.connect()
+        return bool(api.play_media(self._require_zone(api, zone), list(path)))
 
     def transport(self, zone: str, action: str) -> bool:
         api = self.connect()
@@ -458,9 +610,57 @@ class RoonAdapter:
                 return zid
         return None
 
+    #: `_first_zone_id` IS GONE (221). It was `next(iter(api.zones or {}), None)`,
+    #: a positional pick out of a listing of everything, and its only caller was
+    #: the search that could never run.
+
+    @classmethod
+    def _require_zone(cls, api: Any, zone: str) -> Any:
+        zid = cls._zone_id(api, zone)
+        if zid is None:
+            raise LookupError(f"no zone named {zone!r}")
+        return zid
+
     @staticmethod
-    def _first_zone_id(api: Any) -> Any:
-        return next(iter(api.zones or {}), None)
+    def _load(api: Any, zid: Any, *, hierarchy: str = SEARCH_HIERARCHY,
+              count: int = BROWSE_PAGE, item_key: Any = None,
+              session: Any = None) -> list[dict[str, Any]]:
+        opts: dict[str, Any] = {"hierarchy": hierarchy, "zone_or_output_id": zid,
+                                "multi_session_key": str(session if session is not None
+                                                         else zid),
+                                "offset": 0, "count": int(count)}
+        if item_key is not None:
+            opts["item_key"] = item_key
+        return list(((api.browse_load(opts) or {}).get("items")) or [])
+
+    @staticmethod
+    def _titles(items: Sequence[Mapping[str, Any]]) -> list[str]:
+        return [str(i.get("title") or "") for i in items if i.get("title")]
+
+    @staticmethod
+    def _category(items: Sequence[Mapping[str, Any]], want: str) -> Any:
+        """The heading's `item_key`, matched case-insensitively, or None.
+
+        Case-insensitive and nothing cleverer: a fuzzy match here would turn
+        "the core calls it something else" into a wrong category, which is the
+        failure the caller's LookupError exists to make visible.
+        """
+        for item in items:
+            if str(item.get("title") or "").strip().lower() == want.lower():
+                return item.get("item_key")
+        return None
+
+    @staticmethod
+    def _split_key(key: str) -> tuple[str, int, str]:
+        hierarchy, _, rest = str(key).partition(":")
+        gen, _, item_key = rest.partition(":")
+        if (not item_key or hierarchy not in BROWSE_HIERARCHIES
+                or not gen.isdigit()):
+            raise ValueError(
+                f"{key!r} is not a key from roon_search "
+                f"(wanted <hierarchy>:<search>:<item_key>, hierarchy one of "
+                f"{', '.join(sorted(BROWSE_HIERARCHIES))})")
+        return hierarchy, int(gen), item_key
 
     @classmethod
     def _output_id(cls, api: Any, zone: str) -> Any:
@@ -527,9 +727,41 @@ def adapter_now_playing(adapter: Any, zone_key: str) -> Any:
     return source
 
 
+class StaleKeyError(LookupError):
+    """A play key from a search this zone has since replaced (221 step 1).
+
+    Its own class so the tool can give it a REASON SLUG and a census can count
+    "the model played a key it had been shown two searches ago" apart from "the
+    core could not find it", which want different fixes.
+    """
+
+
+#: **A REASON IS A SLUG, NOT A SENTENCE** (brief 221 step 3). The row records our
+#: own refusal reason, and a sentence would carry whatever the sentence carries --
+#: a zone name, a path, a query that is Ryan's words. A closed set of slugs is
+#: countable and can hold nothing of his.
+REASON_STALE_KEY = STALE_KEY_REASON
+REASON_BAD_TYPE = "bad_type"
+REASON_BAD_ZONE = "bad_zone"
+REASON_KEY_OR_PATH = "key_or_path"
+REASON_BAD_PATH = "bad_path"
+REASON_BAD_PERCENT = "bad_percent"
+REASON_OVER_CAP = "over_cap"
+REASON_BAD_ACTION = "bad_action"
+REASON_CORE_REFUSED = "core_refused"
+REASON_LIBRARY = "library"
+REFUSAL_REASONS = frozenset({
+    REASON_STALE_KEY, REASON_BAD_TYPE, REASON_BAD_ZONE, REASON_KEY_OR_PATH,
+    REASON_BAD_PATH, REASON_BAD_PERCENT, REASON_OVER_CAP, REASON_BAD_ACTION,
+    REASON_CORE_REFUSED, REASON_LIBRARY,
+})
+
+
 def _refusal(exc: BaseException) -> dict[str, Any]:
     """Every executor's error shape. `{"ok": false, "error": ...}`, never a raise."""
     return {"ok": False,
+            "reason": (REASON_STALE_KEY if isinstance(exc, StaleKeyError)
+                       else REASON_LIBRARY),
             "error": sanitize_error(f"{type(exc).__name__}: {exc}")}
 
 
@@ -549,7 +781,8 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
     async def _zone_for(name: str) -> tuple[str | None, dict[str, Any] | None]:
         names = await _call(adapter.zone_names)
         zone, err = resolve_zone(name, names)
-        return (zone, None) if zone else (None, {"ok": False, "error": err})
+        return ((zone, None) if zone else
+                (None, {"ok": False, "reason": REASON_BAD_ZONE, "error": err}))
 
     async def roon_zones(args: Mapping[str, Any], ctx: ToolContext) -> Any:
         del args, ctx
@@ -573,28 +806,62 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
         del ctx
         kind = str(args.get("type") or "")
         if kind not in SEARCH_TYPES:
-            return {"ok": False, "error": f"type must be one of {', '.join(SEARCH_TYPES)}"}
+            return {"ok": False, "reason": REASON_BAD_TYPE,
+                    "error": f"type must be one of {', '.join(SEARCH_TYPES)}"}
         try:
             limit = max(1, min(int(args.get("limit") or SEARCH_LIMIT_DEFAULT),
                                SEARCH_LIMIT_MAX))
-            found = await _call(adapter.search, str(args.get("query") or ""), kind, limit)
-            return {"ok": True, "type": kind, "results": found}
+            #: **THE ZONE IS NAMED AND RESOLVED (221).** It was the first zone in
+            #: the listing, which decides which outputs the results' play actions
+            #: offer -- a positional pick, and the fault CLAUDE.md rates worse
+            #: than a pattern.
+            zone, bad = await _zone_for(str(args.get("zone") or ""))
+            if bad:
+                return bad
+            found = await _call(adapter.search, zone, str(args.get("query") or ""),
+                                kind, limit)
+            return {"ok": True, "zone": zone, "type": kind, "results": found}
         except Exception as exc:  # noqa: BLE001
             return _refusal(exc)
 
     async def roon_play(args: Mapping[str, Any], ctx: ToolContext) -> Any:
+        """Play a KEY from `roon_search`, or a genuine browse path from the root.
+
+        **EXACTLY ONE OF THE TWO, AND THE REFUSAL IS EXPLICIT.** The pre-221
+        tool took `query` and `type` and built `[kind, query]` as if it were a
+        path, so the model could never say what it meant and the core was asked
+        for a path that does not exist. A key comes from a search the model has
+        already seen the titles of, which is the only route on which it knows
+        what it is about to play.
+        """
         del ctx
-        kind = str(args.get("type") or "")
-        if kind not in SEARCH_TYPES:
-            return {"ok": False, "error": f"type must be one of {', '.join(SEARCH_TYPES)}"}
+        key = str(args.get("key") or "")
+        path = args.get("path")
+        if bool(key) == bool(path):
+            return {"ok": False, "reason": REASON_KEY_OR_PATH,
+                    "error": "give exactly one of key (from roon_search) or path "
+                             "(a browse path from the root, e.g. "
+                             "[\"Library\", \"Artists\", \"Neil Young\"])"}
         try:
             zone, bad = await _zone_for(str(args.get("zone") or ""))
             if bad:
                 return bad
-            query = str(args.get("query") or "")
-            done = await _call(adapter.play, zone, query, kind)
-            return ({"ok": True, "zone": zone, "played": query} if done else
-                    {"ok": False, "error": f"the core did not play {query!r} in {zone}"})
+            if key:
+                done = await _call(adapter.play_key, zone, key)
+                what: Any = key
+            else:
+                if not isinstance(path, Sequence) or isinstance(path, (str, bytes)):
+                    return {"ok": False, "reason": REASON_BAD_PATH,
+                            "error": "path must be a list of strings"}
+                steps = [str(x) for x in path]
+                if not steps:
+                    return {"ok": False, "reason": REASON_BAD_PATH,
+                            "error": "path must not be empty"}
+                done = await _call(adapter.play_path, zone, steps)
+                what = steps
+            return ({"ok": True, "zone": zone, "played": what} if done else
+                    {"ok": False, "reason": REASON_CORE_REFUSED,
+                     "error": f"the core did not play {what!r} in {zone}"})
         except Exception as exc:  # noqa: BLE001
             return _refusal(exc)
 
@@ -602,7 +869,7 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
         del ctx
         action = str(args.get("action") or "")
         if action not in TRANSPORT_ACTIONS:
-            return {"ok": False,
+            return {"ok": False, "reason": REASON_BAD_ACTION,
                     "error": f"action must be one of {', '.join(TRANSPORT_ACTIONS)}"}
         try:
             zone, bad = await _zone_for(str(args.get("zone") or ""))
@@ -610,7 +877,8 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
                 return bad
             done = await _call(adapter.transport, zone, action)
             return ({"ok": True, "zone": zone, "action": action} if done else
-                    {"ok": False, "error": f"the core refused {action} in {zone}"})
+                    {"ok": False, "reason": REASON_CORE_REFUSED,
+                     "error": f"the core refused {action} in {zone}"})
         except Exception as exc:  # noqa: BLE001
             return _refusal(exc)
 
@@ -619,12 +887,13 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
         try:
             percent = int(args.get("percent"))
         except (TypeError, ValueError):
-            return {"ok": False, "error": "percent must be a whole number"}
+            return {"ok": False, "reason": REASON_BAD_PERCENT,
+                    "error": "percent must be a whole number"}
         #: THE CAP IS A REFUSAL, NOT A CLAMP. Clamping would answer "done" to
         #: a request it did not carry out, and the model would have no way to
         #: tell a loud room from a capped one.
         if not 0 <= percent <= volume_cap:
-            return {"ok": False,
+            return {"ok": False, "reason": REASON_OVER_CAP,
                     "error": f"percent must be between 0 and the cap {volume_cap}"}
         try:
             zone, bad = await _zone_for(str(args.get("zone") or ""))
@@ -632,7 +901,8 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
                 return bad
             done = await _call(adapter.volume, zone, percent)
             return ({"ok": True, "zone": zone, "percent": percent} if done else
-                    {"ok": False, "error": f"the core refused the volume in {zone}"})
+                    {"ok": False, "reason": REASON_CORE_REFUSED,
+                     "error": f"the core refused the volume in {zone}"})
         except Exception as exc:  # noqa: BLE001
             return _refusal(exc)
 
@@ -651,16 +921,24 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
               {}, [], roon_zones, read_only=True),
         _tool("roon_now_playing", "What is playing in one zone.",
               {"zone": zone_arg}, ["zone"], roon_now_playing, read_only=True),
-        _tool("roon_search", "Search the music library.",
-              {"query": {"type": "string"},
+        _tool("roon_search",
+              "Search the music library. Returns a key for each result; "
+              "pass one to roon_play.",
+              {"zone": zone_arg, "query": {"type": "string"},
                "type": {"type": "string", "enum": list(SEARCH_TYPES)},
                "limit": {"type": "integer", "minimum": 1,
                          "maximum": SEARCH_LIMIT_MAX}},
-              ["query", "type"], roon_search, read_only=True),
-        _tool("roon_play", "Play something in a zone now.",
-              {"zone": zone_arg, "query": {"type": "string"},
-               "type": {"type": "string", "enum": list(SEARCH_TYPES)}},
-              ["zone", "query", "type"], roon_play, read_only=False),
+              ["zone", "query", "type"], roon_search, read_only=True),
+        _tool("roon_play",
+              "Play a result from roon_search in a zone now, by its key.",
+              {"zone": zone_arg,
+               "key": {"type": "string",
+                       "description": "A key from roon_search."},
+               "path": {"type": "array", "items": {"type": "string"},
+                        "description": "Instead of a key: a browse path from "
+                                       "the root, e.g. [\"Library\", "
+                                       "\"Artists\", \"Neil Young\"]."}},
+              ["zone"], roon_play, read_only=False),
         _tool("roon_transport", "Pause, resume, stop or skip in a zone.",
               {"zone": zone_arg,
                "action": {"type": "string", "enum": list(TRANSPORT_ACTIONS)}},

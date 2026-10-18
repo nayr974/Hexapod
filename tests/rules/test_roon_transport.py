@@ -62,12 +62,25 @@ class FakeAdapter:
                         "artist": row["artist"], "album": "", "zone": zone}
         return None
 
-    def search(self, query, kind, limit):
-        self.calls.append(("search", query, kind, limit))
-        return [{"title": f"{query} {i}"} for i in range(limit)]
+    #: TASK 221: these mirror `RoonAdapter`'s post-221 surface -- `search` takes
+    #: the ZONE (the first-in-the-listing pick is gone) and `play` is split into
+    #: a key route and a root-path route. The hand-written fake is kept HERE
+    #: because this file's subject is the six tools' shapes and refusals; that
+    #: it matches the real adapter at all is asserted by
+    #: `test_THE_FAKE_ADAPTER_CARRIES_EVERY_METHOD_THE_TOOLS_CALL` below, and
+    #: whether the real adapter's calls into `roonapi` exist is a different
+    #: question answered in `test_roon_adapter_against_the_library.py`.
+    def search(self, zone, query, kind, limit):
+        self.calls.append(("search", zone, query, kind, limit))
+        return [{"key": f"search:k{i}", "title": f"{query} {i}", "subtitle": ""}
+                for i in range(limit)]
 
-    def play(self, zone, query, kind):
-        self.calls.append(("play", zone, query, kind))
+    def play_key(self, zone, key):
+        self.calls.append(("play_key", zone, key))
+        return True
+
+    def play_path(self, zone, path):
+        self.calls.append(("play_path", zone, list(path)))
         return True
 
     def transport(self, zone, action):
@@ -112,11 +125,15 @@ def test_THE_HAPPY_PATH_OF_EACH_TOOL():
     assert call(t["roon_zones"])["zones"][0]["zone"] == "Office"
     got = call(t["roon_now_playing"], zone="Office")
     assert got["ok"] and got["playing"]["title"] == "Teardrop"
-    assert call(t["roon_search"], query="Kendrick", type="artist")["ok"]
-    assert call(t["roon_play"], zone="Kitchen", query="Alright", type="track")["ok"]
+    assert call(t["roon_search"], zone="Kitchen", query="Kendrick",
+                type="artist")["ok"]
+    assert call(t["roon_play"], zone="Kitchen", key="search:k0")["ok"]
+    assert call(t["roon_play"], zone="Kitchen",
+                path=["Library", "Artists", "Neil Young"])["ok"]
     assert call(t["roon_transport"], zone="Kitchen", action="pause")["ok"]
     assert call(t["roon_volume"], zone="Kitchen", percent=40)["ok"]
-    assert ("play", "Kitchen", "Alright", "track") in a.calls
+    assert ("play_key", "Kitchen", "search:k0") in a.calls
+    assert ("play_path", "Kitchen", ["Library", "Artists", "Neil Young"]) in a.calls
 
 
 def test_AN_UNKNOWN_ZONE_IS_REFUSED_AND_THE_ZONES_ARE_NAMED():
@@ -130,12 +147,12 @@ def test_AN_AMBIGUOUS_ZONE_IS_REFUSED_RATHER_THAN_GUESSED():
     `Office` and `Office Bath` both contain "Off", and the model can ask again
     with a longer name in one turn. The candidates are named so it can.
     """
-    got = call(tools()["roon_play"], zone="Off", query="x", type="track")
+    got = call(tools()["roon_play"], zone="Off", key="search:k0")
     assert got["ok"] is False
     assert "Office" in got["error"] and "Office Bath" in got["error"]
     #: AND AN EXACT MATCH WINS OVER A SUBSTRING, so the zone literally called
     #: `Office` is reachable even though it is a prefix of another.
-    assert call(tools()["roon_play"], zone="Office", query="x", type="track")["ok"]
+    assert call(tools()["roon_play"], zone="Office", key="search:k0")["ok"]
 
 
 def test_A_VOLUME_OVER_THE_CAP_IS_REFUSED_AND_NOT_CLAMPED():
@@ -506,3 +523,19 @@ def test_THE_PAIRING_SCRIPT_NAMES_NO_SECRET_LOCATION_AND_REQUIRES_THE_PATH():
     assert offenders == [], (
         f"a `.config` path outside the module docstring: {offenders}; this "
         "script must name no secret location")
+
+
+def test_THE_FAKE_ADAPTER_CARRIES_EVERY_METHOD_THE_TOOLS_CALL():
+    """**A DOUBLE THAT DRIFTS FROM ITS SUBJECT IS A GREEN SUITE OVER A DEAD
+    PATH**, which is exactly how 221's defect lived: nothing compared the fake
+    to the thing it stood for. Every public method on `RoonAdapter` is on this
+    fake, so a method added there without a mirror here goes red instead of
+    being quietly untested.
+    """
+    import inspect
+
+    real = {n for n, _ in inspect.getmembers(roon.RoonAdapter, inspect.isfunction)
+            if not n.startswith("_") and n != "connect"}
+    mine = {n for n, _ in inspect.getmembers(FakeAdapter, inspect.isfunction)
+            if not n.startswith("_")}
+    assert real and real <= mine, ("the fake is missing", sorted(real - mine))
