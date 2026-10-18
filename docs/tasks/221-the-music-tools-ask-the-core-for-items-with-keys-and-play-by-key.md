@@ -148,6 +148,33 @@ documented; every arm asserts the CALL SHAPE against the generated fake, and one
 bench `roon_search` by gx10-1's hand at the publish is the owed live read, marked
 owed in results 221 rather than implied by a green suite.
 
+## Step 6, added 2026-10-18 02:42Z on gx10-1's measurement of the socket churn (step 4 is answered)
+
+The churn has a root cause and it is the library's: `roonapi/roonapisocket.py:122-126`
+carries a shim written for `websocket-client` 0.49 (`if not message: message =
+w_socket`) and the live venv holds `websocket-client` 1.9.2, so a frame with a FALSY
+payload (the keepalives) substitutes the `WebSocketApp` object for the message and
+`.decode` raises `AttributeError: 'WebSocketApp' object has no attribute 'decode'`,
+6,240 of 6,240 occurrences identical and zero of the `'str'` variant; the exception
+tears the socket down, the client reconnects, the next keepalive repeats it. Measured
+by line position in `brain.log` with a before-control: 00:09:10Z to 02:28:54Z,
+31,618 roon-tagged lines, 3,120 exceptions and 3,187 socket losses (about 22 and 23 a
+minute); since the 02:28:57Z restart 1 and 1 in 11.3 minutes, a 250x drop whose
+cause is NOT established and is not claimed. So the integration works between
+keepalives (gx10-2's probe got real browse keys from the core) and its transport is
+destroyed by every empty frame; both faults are real, and gx10-1's earlier account
+stated the API misuse as if it were the only one. STEP 6: the fix at OUR boundary,
+never an edit to the installed package: either a corrected socket class handed to
+`RoonApi` (a falsy payload dropped, not substituted) or a pin on `websocket-client`
+to a version the shim is correct for, the worker reading the library's constructor to
+see which it allows and recording the choice with the shim's lines quoted; a test
+drives an empty frame through our socket wrapper and asserts no exception and no
+teardown, and by reverse-apply the installed shim raises on it. The publish read:
+exceptions and losses per minute in `brain.log` before and after, counted by line
+position with the before-control non-zero. Whether it rides gates221 or follows as a
+second 221 commit with its own LIGHT receipt is gx10-2's call; one landing is
+preferred because the tools are in use tonight.
+
 ## Acceptance
 
 Results 221 with step 0's package reading quoted (version, `__file__`, the two
