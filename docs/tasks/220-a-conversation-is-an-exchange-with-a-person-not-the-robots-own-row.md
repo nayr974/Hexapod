@@ -199,3 +199,18 @@ human turn. gx10-1's watcher first reported B as 0: its window end was built wit
 `date -d "+95 seconds"`, whole seconds, bound 23:51:38 against an arming at
 23:51:38.854, missed by 104 ms; re-armed keeping milliseconds with the bound test
 printed. Turn 9722 (4,436 chars) was in `reachy-iv` and not spoken.
+
+READ A 2026-10-18 22:17Z (gx10-1): ran on the 21:30:15Z presence turn, 0 of his turns in the
+window (a real reading), printed FAILS, and the verdict is WRONG on all three clauses,
+so it is recorded INCONCLUSIVE and 220's clock is confirmed by a second independent
+reading. The scene clause read `$.ended` at the top level (NULL) where the field is
+`$.conversation.ended` (TRUE): the clause passes. The two armings in the window
+(21:30:32Z, 21:31:32Z) carry `since_his_turn_s` 66,442 s, eighteen and a half hours,
+his last voice turn before tonight: the trigger armed on HIS long quiet, which is the
+fix working; an arming from the robot's own utterance would have carried 25 to 85 s.
+So read A as specified cannot tell 'the autonomous utterance armed it' from 'his long
+quiet armed it inside the window' and must read FAILS whenever he has been away for
+hours; its clause gains the row's own discriminator (an arming counts against the
+utterance only if `since_last_turn_end_s` is consistent with it), the scene path is
+the nested one, values printed rather than booleans. gx10-1 rewrites the watcher and
+drives the control first.
