@@ -103,6 +103,27 @@ hysteresis is the detector's own stated intent (`track.py:147-150`, 'so a moment
 glance away does not flip it', hysteresis in angle where time was meant) and may be
 taken in step 3 if the narrowed cone alone leaves sub-2 s episodes.
 
+## Three layers, not one (gx10-1's step 0, 2026-10-18 22:43Z)
+
+`Follow` DOES NOT RELEASE AT `FOCUS_FOLLOW_F` 0.6. `render` (`moment.py:302-327`)
+returns `Follow(who)` for the ENGAGED openness AND for the whole trailing band
+(`band()` at `:105-111`, 0.25 to 0.6), so the head follows until F falls below
+`FOCUS_TRAILING_F` 0.25: 814 s (13.6 min) from a full raise, not 300 s; measured live
+by the 15-second sampler, eight consecutive samples through 0.6 (0.6600 to 0.5843) with
+the policy `follow` throughout and the decay clean at 395 to 436 s. By design: the
+trailing band is where the look-asides were to live ('follow, with a look aside every
+6-12 s'), delivered as follow with nothing. So the stare has three layers: (1) the look
+top-ups pinning F above 0.6 (this brief's steps 2 and 3); (2) the release at 0.25, so
+the break-even between looks for Follow to END is 945 s, not 238, against a measured
+median gap of 46 s; (3) the trailing band's missing asides (brief 226). A ramp alone
+leaves his last reply holding the head 13.6 minutes, 8.6 of them in a band whose
+design says glancing away. RULED: 226 and 227 are read TOGETHER at the publish (gx10-1
+takes both reads in one window, whatever order they land), and the length of the
+trailing hold (13.6 minutes to let go after the last exchange, 5 of them engaged) is put
+to Ryan as his number to confirm or shorten (`FOCUS_TRAILING_F` or the cross), not
+changed here. The sampler's 'F CROSSED 0.6, the follow should release now' marker was a
+wrong expectation of gx10-1's and is corrected in its log.
+
 ## Steps
 
 0. **Re-read the premises against the tree and gx10-1's attribution** (asked
