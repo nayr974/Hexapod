@@ -124,6 +124,33 @@ to Ryan as his number to confirm or shorten (`FOCUS_TRAILING_F` or the cross), n
 changed here. The sampler's 'F CROSSED 0.6, the follow should release now' marker was a
 wrong expectation of gx10-1's and is corrected in its log.
 
+## The ramp costed against his real episodes (gx10-1's step 0, 2026-10-18 22:46Z)
+
+31 attentive episodes in 21:53:03Z to 22:43:44Z (3,041 s), holds in seconds: 0.89 1.02
+1.37 1.73 2.19 2.24 2.93 | 5.57 6.29 7.11 7.63 8.92 9.32 | 12.95 14.42 19.5 21.13 22.22
+22.65 23.94 24.05 28.5 41.52 48.51 64.0 68.64 74.5 103.28 118.07 156.17 281.8; under 5 s
+7 (23 percent), 5 to 10 s 6, over 10 s 18 (58 percent); mean 38.8 s, one per 98 s;
+control, the pre-cut healthy window, 36 episodes, mean 83.5 s. THE SHORT EPISODES THE
+RAMP DISCOUNTS ARE THE MINORITY. Costed by the even-spacing equilibrium against the
+RELEASE line 0.25: today (+0.2 each) F* 1.000; a ramp with floor 2 s saturating at 10 s
+0.934; floor 5 s saturating at 30 s 0.645; floor 10 s saturating at 60 s 0.436; every
+shape stays PINNED above 0.25, because `FOCUS_LOOK` 0.2 is 80 percent of the release
+line, so one full look alone lands a hair under release and two within several minutes
+hold it; the break-even gap for release is 945 s against his sparsest plausible ramp's
+293 s. SO THE RAMP BUYS A CALMER F AND NOT A RELEASED HEAD against this attention rate;
+what he feels is relieved by 226's asides (whether the head ever looks away while
+pointed), the trailing branch's own promise. Limits of the model: even spacing (his gaps
+cluster; the sampler will say whether F ever dips below 0.25 between bursts); the ramp
+shapes are gx10-1's reading of his words; one evening with one man at a desk is not a
+base rate. NOT YET COSTED: step 3's narrower cone, which is the intended discriminator
+between a face that is merely frontal and a face turned to the robot; gx10-1 is asked
+to re-cut the 31 episodes by their yaw ratio at tighter thresholds, since a cone that
+removes the desk-facing episodes changes the table above before any knob does. The
+three knobs that WOULD release at this rate are Ryan's (RYAN-DECISIONS 95): raise
+`FOCUS_TRAILING_F` (a narrower trailing band), cut `FOCUS_LOOK` below the release line
+(re-opens 46's three-looks rule), or shorten `FOCUS_FOLLOW_CROSS_S` (the whole curve
+faster). 227 changes none of them without his word.
+
 ## Steps
 
 0. **Re-read the premises against the tree and gx10-1's attribution** (asked
