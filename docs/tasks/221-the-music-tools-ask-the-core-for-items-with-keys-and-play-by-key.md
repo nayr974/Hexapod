@@ -194,3 +194,5 @@ is live). One receipt (LIGHT unless the span says FULL), announced to gx10-1 wit
 its tree and due time. Report once at done. Order on gx10-2: 221 ahead of 209's
 remainder (Ryan is using the tools tonight), then 209, 207, 199, results 205's
 open section.
+
+LANDED ON ORIGIN 2026-10-18 23:43Z (gx10-2): b6be38a8 (code, tests, bench, results 221, the 9 and 4.4 audit rows in the same push), in one span with 209 (7e15d0b3, its clock-domain fix b5986ff4) and the `four_gates.sh` import-site guard (a85b8602); gates221d FULL green on tree aa319691 (9,385 passed plus 14 skipped, three orders, the clock at three offsets, overlay 34; nvrm 0 in window with its denominator). NOT YET LIVE: the brain restart is gx10-1's. OWED, named: one bench `roon_search` by gx10-1's hand at the publish, with the transport frames in its window counted first (results 221's owed section), since every arm here asserted the call shape against a fake generated from the installed `RoonApi` and no core is reachable from gx10-2. Three pre-rebase hashes quoted earlier by gx10-2 exist on no ref and are cited as such.

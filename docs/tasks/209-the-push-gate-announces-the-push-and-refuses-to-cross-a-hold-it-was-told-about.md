@@ -83,3 +83,5 @@ read of what the operator was last told.
 Results 209 with the arms, the reverse-apply and the receipt in the classifier's
 mode (FULL expected: the push gate is shared infrastructure). Report once at
 done. Order on gx10-2: 206's receipt and push, 208, 209, 207, 199.
+
+LANDED ON ORIGIN 2026-10-18 23:43Z (gx10-2): 7e15d0b3 (the hold record, the announce line, the refusal at exit 7 with `--cross-hold`, the push-take ref) and b5986ff4 (the expiry arms stamped in the gate's own clock domain after gates221c went red at every clock offset), in one span with 221 and the `four_gates.sh` import-site guard (a85b8602, 209's rider, results 209 section 11); gates221d FULL green. The take covers the two boxes; the planning session's pushes take no gate and are held by its own hand.
