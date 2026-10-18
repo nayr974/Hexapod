@@ -37,6 +37,37 @@ him. The focus logic itself is already key-agnostic: `Moment.focus_of(who)`
 scene carries, and `render` passed the `anon:` key into `Follow` tonight. Only
 the frame cannot say who it is about.
 
+## Premise corrected 2026-10-18 21:57Z (gx10-1's root cause; brief 225)
+
+Tonight's head never followed him for a cause UPSTREAM of this brief: perception's
+pose reader was bound to a stub at start (a boot race put it on a log-only sink
+with no `.get`), so the gaze stage built ZERO targets all boot (`targets_no_pose
+9,890`, `frames_new 0`), nothing reached `frame_who`, and the anon-drop this brief
+fixes never ran; the same cause broke recognition (camera-motion compensation never
+ran, every key churned `anon:`). A perception-only restart at 21:53Z restored
+targets, recognition and following in one step. That is brief 225 (gx10-1). This
+brief's subject stands on the tree alone: `Follow('anon:…')` drops every frame by
+construction, pinned by the test it flips; the sentence above about tonight is
+withdrawn as its evidence. The pose row's `who` stamp (ruling 2) is SOUND: `who`
+NULL on 463 rows was a true reading of a head nothing aimed, and 206 of 207 rows
+carried a `who` the moment a face reached it (the pre-reboot control, 7,323
+`follow` rows with `who` set). TWO ADDED STEPS from the same reading: (6) the relay's
+`gaze_target()` (`gaze_relay.py:1845-1852`) returns `self.last_target`, a latch
+written only inside `_push` (`:1838`), so under `Follow` or `Glance` with no frames
+the pose row keeps reporting the last EXPLORE stamp (age mean 154.5 s, max 336.9 s;
+166 of 195 `explore` rows outside the two windows explore was in force); it returns
+the live kind and `who` off `self.policy.policy` (the read `_drop_watch` already does
+at `:1441-1442`) with the latched instant as the third element, and
+`test_pose_row_carries_the_look.py:88-124`, which calls `relay._push` directly and so
+never exercises `Follow` in force with no push, gains that arm. (7) `GLANCE_KEY_SPACES
+= ("id:", "anon:")` is tested against `frame_who`, which can never return a bare
+`anon:` key today, so the glance refuses every unnamed person at `gaze_policy.py:839`;
+step 1's `who` on the frame fixes it by construction, and the arm
+`test_BOTH_MINTED_SPACES_COUNT_AND_NOTHING_ELSE_DOES`, whose frame carries the
+literal `"anon:450ed9"` as its LABEL and so passes through the `id:` prefix, is
+rebuilt from `build_target` with a real `anon:` roster key so it would go red with
+`("id:",)` alone.
+
 ## Steps
 
 0. **Re-read the premises against the tree**: the two frame builders
