@@ -1,0 +1,24 @@
+port /dev/ttyAMA3
+before right 17 ping True {'hardware_error_status': 1, 'torque_enable': False, 'present_input_voltage': 74, 'present_temperature': 33, 'current_limit': 1750, 'pwm_limit': 885, 'goal_current': 1750, 'goal_pwm': 885, 'present_position': -3.05108778710454, 'present_current': 0, 'present_pwm': 0, 'shutdown': 52, 'operating_mode': 3}
+before left 18 ping True {'hardware_error_status': 1, 'torque_enable': False, 'present_input_voltage': 74, 'present_temperature': 36, 'current_limit': 1750, 'pwm_limit': 885, 'goal_current': 1750, 'goal_pwm': 885, 'present_position': 3.048019825528769, 'present_current': 0, 'present_pwm': 0, 'shutdown': 52, 'operating_mode': 3}
+after right 17 ping True {'hardware_error_status': 1, 'torque_enable': True, 'present_input_voltage': 74, 'present_temperature': 34, 'current_limit': 1750, 'pwm_limit': 885, 'goal_current': 1750, 'goal_pwm': 885, 'present_position': -3.05108778710454, 'present_current': 0, 'present_pwm': 0, 'shutdown': 52, 'operating_mode': 3}
+after left 18 ping True {'hardware_error_status': 1, 'torque_enable': True, 'present_input_voltage': 75, 'present_temperature': 36, 'current_limit': 1750, 'pwm_limit': 885, 'goal_current': 1750, 'goal_pwm': 885, 'present_position': 3.046485844740883, 'present_current': 1, 'present_pwm': 1, 'shutdown': 52, 'operating_mode': 3}
+steps 1000 comm_errors {'right': (0, []), 'left': (0, [])}
+left hw_error values ['1'] torque values ['True'] voltage min/max (74, 75)
+right range_deg 24.9 stalled_steps 296 of 1000 | tracking: med|I| mA 15 med|pwm| 65514 | stalled: med|I| mA 2 max|I| 18 med|pwm| 0 max|pwm| 65535
+left range_deg 25.3 stalled_steps 296 of 1000 | tracking: med|I| mA 8 med|pwm| 15 | stalled: med|I| mA 0 max|I| 8 med|pwm| 0 max|pwm| 65535
+left stall t= 1.52- 2.24s (0.72s) at  178.07 deg  err up to  16.6 deg  I(mA) [0]  pwm [0]..0
+left stall t= 4.04- 4.72s (0.68s) at  179.21 deg  err up to  15.5 deg  I(mA) [0, 7]  pwm [0, 1]..1
+left stall t= 6.52- 7.24s (0.72s) at  177.98 deg  err up to  16.6 deg  I(mA) [0, 2, 6]  pwm [0, 1]..1
+left stall t= 9.04- 9.72s (0.68s) at  179.21 deg  err up to  15.5 deg  I(mA) [0, 1, 8]  pwm [0, 2]..2
+left stall t=11.52-12.24s (0.72s) at  177.98 deg  err up to  16.7 deg  I(mA) [0, 2, 4]  pwm [0, 1]..1
+left stall t=14.04-14.72s (0.68s) at  179.21 deg  err up to  15.5 deg  I(mA) [0]  pwm [0, 1]..1
+left stall t=16.52-17.24s (0.72s) at  177.98 deg  err up to  16.6 deg  I(mA) [0, 1, 5]  pwm [0, 1]..1
+left stall t=19.04-19.72s (0.68s) at  179.21 deg  err up to  15.5 deg  I(mA) [0]  pwm [0]..0
+left stall t=21.52-22.24s (0.72s) at  178.07 deg  err up to  16.6 deg  I(mA) [0, 2, 3]  pwm [0, 1]..1
+left stall t=24.04-24.72s (0.68s) at  179.21 deg  err up to  15.5 deg  I(mA) [0, 8]  pwm [0, 1]..1
+left stall t=26.52-27.24s (0.72s) at  178.07 deg  err up to  16.6 deg  I(mA) [0, 1, 2, 5]  pwm [0, 1]..1
+left stall t=29.04-29.72s (0.68s) at  179.21 deg  err up to  15.5 deg  I(mA) [0, 7]  pwm [0, 1]..1
+left stall t=31.52-32.24s (0.72s) at  177.98 deg  err up to  16.6 deg  I(mA) [0, 1, 4]  pwm [0, 1]..1
+left stall t=34.04-34.72s (0.68s) at  179.21 deg  err up to  15.5 deg  I(mA) [0, 8]  pwm [0, 2, 65535]..65535
+left stall t=36.52-37.24s (0.72s) at  178.07 deg  err up to  16.6 deg  I(mA) [0, 1, 2, 4]  pwm [0, 1]..1

@@ -1,0 +1,36 @@
+start 01:44:10 Z mode wiggle dur 30.0 loop (0, 49.5, 'enabled', None)
+hold-at-0 idx0 SDK-right mean_deg -0.44 spread_deg 0.0 ticks 1
+hold-at-0 idx1 SDK-left mean_deg 0.34 spread_deg 0.088 ticks 2
+t=   1s  range_last_1s idx0=25.4 idx1=25.8  loop=(0, 49.4, 'enabled', None)  fails=0
+t=   2s  range_last_1s idx0=41.2 idx1=40.5  loop=(0, 49.5, 'enabled', None)  fails=0
+t=   3s  range_last_1s idx0=47.9 idx1=47.1  loop=(0, 49.4, 'enabled', None)  fails=0
+t=   4s  range_last_1s idx0=37.0 idx1=36.9  loop=(0, 49.3, 'enabled', None)  fails=0
+t=   5s  range_last_1s idx0=22.3 idx1=22.0  loop=(0, 49.4, 'enabled', None)  fails=0
+t=   6s  range_last_1s idx0=25.2 idx1=26.1  loop=(0, 48.9, 'enabled', None)  fails=0
+t=   7s  range_last_1s idx0=41.3 idx1=40.7  loop=(0, 48.7, 'enabled', None)  fails=0
+t=   8s  range_last_1s idx0=48.1 idx1=47.9  loop=(0, 49.2, 'enabled', None)  fails=0
+t=   9s  range_last_1s idx0=38.1 idx1=38.8  loop=(0, 49.6, 'enabled', None)  fails=0
+t=  10s  range_last_1s idx0=21.7 idx1=21.2  loop=(0, 49.3, 'enabled', None)  fails=0
+t=  11s  range_last_1s idx0=26.0 idx1=26.7  loop=(0, 49.2, 'enabled', None)  fails=0
+t=  12s  range_last_1s idx0=41.2 idx1=40.8  loop=(0, 49.1, 'enabled', None)  fails=0
+t=  13s  range_last_1s idx0=47.4 idx1=47.8  loop=(0, 49.1, 'enabled', None)  fails=0
+t=  14s  range_last_1s idx0=36.6 idx1=36.6  loop=(0, 49.7, 'enabled', None)  fails=0
+t=  15s  range_last_1s idx0=21.9 idx1=21.4  loop=(0, 49.3, 'enabled', None)  fails=0
+t=  16s  range_last_1s idx0=25.9 idx1=26.6  loop=(0, 49.1, 'enabled', None)  fails=0
+t=  17s  range_last_1s idx0=41.0 idx1=40.6  loop=(0, 49.0, 'enabled', None)  fails=0
+t=  18s  range_last_1s idx0=47.5 idx1=47.3  loop=(0, 49.4, 'enabled', None)  fails=0
+t=  19s  range_last_1s idx0=36.7 idx1=36.7  loop=(0, 49.4, 'enabled', None)  fails=0
+t=  20s  range_last_1s idx0=21.7 idx1=21.4  loop=(0, 49.2, 'enabled', None)  fails=0
+t=  21s  range_last_1s idx0=25.9 idx1=26.5  loop=(0, 49.5, 'enabled', None)  fails=0
+t=  22s  range_last_1s idx0=40.6 idx1=40.3  loop=(0, 49.0, 'enabled', None)  fails=0
+t=  23s  range_last_1s idx0=47.9 idx1=47.9  loop=(0, 49.4, 'enabled', None)  fails=0
+t=  24s  range_last_1s idx0=37.0 idx1=36.7  loop=(0, 49.3, 'enabled', None)  fails=0
+t=  25s  range_last_1s idx0=22.4 idx1=21.8  loop=(0, 49.5, 'enabled', None)  fails=0
+t=  26s  range_last_1s idx0=25.0 idx1=26.1  loop=(0, 49.4, 'enabled', None)  fails=0
+t=  27s  range_last_1s idx0=41.2 idx1=40.7  loop=(0, 48.9, 'enabled', None)  fails=0
+t=  28s  range_last_1s idx0=47.6 idx1=47.2  loop=(0, 48.9, 'enabled', None)  fails=0
+t=  29s  range_last_1s idx0=37.1 idx1=37.3  loop=(0, 49.2, 'enabled', None)  fails=0
+samples 750 http_fails 0 loop_before (0, 49.3, 'enabled', None) loop_after (0, 49.3, 'enabled', None)
+idx0 SDK-right {"cmd_range_deg": 50.0, "meas_range_deg": 50.45, "distinct_ticks": 382, "lag_ms": 40, "rms_err_deg": 0.87, "max_err_deg": 2.59, "stuck_episodes": 0, "stuck_total_s": 0, "stuck_list(t,dur_s,cmd_moved_deg,at_deg,cmd_deg_at_start,where,distinct_raw)": []}
+idx1 SDK-left {"cmd_range_deg": 50.0, "meas_range_deg": 50.71, "distinct_ticks": 361, "lag_ms": 40, "rms_err_deg": 0.9, "max_err_deg": 3.2, "stuck_episodes": 0, "stuck_total_s": 0, "stuck_list(t,dur_s,cmd_moved_deg,at_deg,cmd_deg_at_start,where,distinct_raw)": []}
+end 01:44:45 Z

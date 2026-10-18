@@ -1,0 +1,7 @@
+start 01:30:32 Z mode sweep dur 20.0 loop (0, 49.5, 'enabled', None)
+hold-at-0 idx0 SDK-right mean_deg 1.05 spread_deg 0.0 ticks 1
+hold-at-0 idx1 SDK-left mean_deg 0.32 spread_deg 0.088 ticks 2
+samples 500 http_fails 0 loop_before (0, 49.4, 'enabled', None) loop_after (0, 49.2, 'enabled', None)
+idx0 SDK-right {"cmd_range_deg": 50.0, "meas_range_deg": 50.45, "distinct_ticks": 315, "lag_ms": 80, "rms_err_deg": 0.91, "max_err_deg": 2.79, "stuck_episodes": 0, "stuck_total_s": 0, "stuck_list(t,dur_s,cmd_moved_deg,at_deg)": []}
+idx1 SDK-left {"cmd_range_deg": 50.0, "meas_range_deg": 53.09, "distinct_ticks": 275, "lag_ms": 80, "rms_err_deg": 11.23, "max_err_deg": 48.62, "stuck_episodes": 2, "stuck_total_s": 3.6, "stuck_list(t,dur_s,cmd_moved_deg,at_deg)": [[0.0, 1.68, 47.0, 0.26], [18.04, 1.92, 50.0, -23.73]]}
+end 01:30:56 Z

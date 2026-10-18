@@ -1,0 +1,277 @@
+before right {'hardware_error_status': 1, 'torque_enable': False, 'present_input_voltage': 74, 'present_temperature': 32, 'position_p_gain': 200, 'position_i_gain': 0, 'position_d_gain': 0, 'goal_current': 1750, 'pwm_limit': 885, 'operating_mode': 3}
+before left {'hardware_error_status': 1, 'torque_enable': False, 'present_input_voltage': 75, 'present_temperature': 35, 'position_p_gain': 200, 'position_i_gain': 0, 'position_d_gain': 0, 'goal_current': 1750, 'pwm_limit': 885, 'operating_mode': 3}
+t=   4.5s cycle  0 target L= +20 right=ok(-20.1) left=ok(19.9)
+t=   7.0s cycle  1 target L= -20 right=ok(19.9) left=ok(-20.6)
+t=  13.5s cycle  2 target L=  +5 right=ok(-5.1) left=ok(4.9)
+t=  17.0s cycle  3 target L= -30 right=ok(29.9) left=ok(-29.8)
+t=  22.5s cycle  4 target L= +30 right=ok(-30.1) left=ok(30.0)
+t=  27.0s cycle  5 target L=  +0 right=ok(-0.4) left=ok(0.1)
+t=  29.5s cycle  6 target L= -10 right=ok(9.8) left=ok(-9.8)
+t=  36.0s cycle  7 target L= +25 right=ok(-25.1) left=ok(25.0)
+t=  39.4s cycle  8 target L= -25 right=ok(25.0) left=ok(-25.5)
+t=  44.9s cycle  9 target L= +10 right=ok(-10.0) left=ok(9.8)
+t=  49.4s cycle 10 target L=  -5 right=ok(4.9) left=MISS(9.6)
+   LEFT FREEZE: still frozen after 15 s
+   (s, pos_deg, pwm, mA, vel, torque, hw_err, volt) samples:
+       0.0    9.58  -130    -5     0 True    1  75
+       0.1    9.58  -130    -5     0 True    1  75
+       0.2    9.58  -130    -6     0 True    1  75
+       0.3    9.58  -130    -5     0 True    1  75
+       1.3    9.58  -130    -6     0 True    1  75
+       2.4    9.58  -130    -6     0 True    1  75
+       3.4    9.58  -130    -5     0 True    1  75
+       4.4    9.58  -130    -5     0 True    1  75
+       5.5    9.58  -130    -6     0 True    1  75
+       6.5    9.58  -130    -5     0 True    1  75
+       7.5    9.58  -130    -5     0 True    1  75
+       8.6    9.58  -130    -5     0 True    1  75
+       9.6    9.58  -130    -6     0 True    1  75
+      10.6    9.58  -130    -6     0 True    1  75
+      11.7    9.58  -130    -6     0 True    1  75
+      12.7    9.58  -130    -5     0 True    1  75
+      13.7    9.58  -130    -5     0 True    1  75
+      14.8    9.58  -130    -6     0 True    1  75
+      14.9    9.58  -130    -6     0 True    1  75
+      15.0    9.58  -130    -5     0 True    1  74
+t=  67.0s cycle 11 target L= +35 right=ok(-35.1) left=MISS(9.6)
+   LEFT FREEZE: still frozen after 15 s
+   (s, pos_deg, pwm, mA, vel, torque, hw_err, volt) samples:
+       0.0    9.58   225     5     0 True    1  75
+       0.1    9.58   225     5     0 True    1  75
+       0.2    9.58   225     5     0 True    1  75
+       0.3    9.58   225     5     0 True    1  75
+       1.3    9.58   225     5     0 True    1  75
+       2.4    9.58   225     5     0 True    1  75
+       3.4    9.58   225     5     0 True    1  75
+       4.4    9.58   225     5     0 True    1  75
+       5.5    9.58   225     4     0 True    1  75
+       6.5    9.58   225     5     0 True    1  75
+       7.5    9.58   225     5     0 True    1  75
+       8.6    9.58   225     5     0 True    1  75
+       9.6    9.58   225     5     0 True    1  75
+      10.6    9.58   225     5     0 True    1  75
+      11.7    9.58   225     5     0 True    1  75
+      12.7    9.58   225     6     0 True    1  75
+      13.7    9.58   225     5     0 True    1  75
+      14.8    9.58   225     5     0 True    1  75
+      14.9    9.58   225     5     0 True    1  75
+      15.0    9.58   225     5     0 True    1  75
+t=  88.6s cycle 12 target L= -35 right=ok(35.1) left=MISS(9.6)
+   LEFT FREEZE: still frozen after 15 s
+   (s, pos_deg, pwm, mA, vel, torque, hw_err, volt) samples:
+       0.0    9.58  -396    -5     0 True    1  75
+       0.1    9.58  -396    -5     0 True    1  75
+       0.2    9.58  -396    -5     0 True    1  75
+       0.3    9.58  -396    -6     0 True    1  75
+       1.3    9.58  -396    -6     0 True    1  75
+       2.4    9.58  -396    -6     0 True    1  75
+       3.4    9.58  -396    -5     0 True    1  75
+       4.4    9.58  -396    -5     0 True    1  75
+       5.5    9.58  -396    -5     0 True    1  75
+       6.5    9.58  -396    -6     0 True    1  75
+       7.5    9.58  -396    -5     0 True    1  75
+       8.6    9.58  -396    -5     0 True    1  75
+       9.6    9.58  -396    -6     0 True    1  75
+      10.6    9.58  -396    -5     0 True    1  75
+      11.7    9.58  -396    -5     0 True    1  75
+      12.7    9.58  -396    -6     0 True    1  75
+      13.7    9.58  -396    -5     0 True    1  75
+      14.8    9.58  -396    -6     0 True    1  75
+      14.9    9.58  -396    -6     0 True    1  75
+      15.0    9.58  -396    -5     0 True    1  75
+t= 107.2s cycle 13 target L= +15 right=ok(-15.2) left=MISS(9.6)
+   LEFT FREEZE: still frozen after 15 s
+   (s, pos_deg, pwm, mA, vel, torque, hw_err, volt) samples:
+       0.0    9.58    47     5     0 True    1  75
+       0.1    9.58    47     6     0 True    1  75
+       0.2    9.58    47     5     0 True    1  75
+       0.3    9.58    47     5     0 True    1  75
+       1.3    9.58    47     4     0 True    1  75
+       2.4    9.58    47     4     0 True    1  75
+       3.4    9.58    47     5     0 True    1  75
+       4.4    9.58    47     4     0 True    1  75
+       5.5    9.58    47     4     0 True    1  75
+       6.5    9.58    47     4     0 True    1  75
+       7.5    9.58    47     5     0 True    1  75
+       8.6    9.58    47     4     0 True    1  75
+       9.6    9.58    47     5     0 True    1  75
+      10.6    9.58    47     5     0 True    1  75
+      11.7    9.58    47     4     0 True    1  75
+      12.7    9.58    47     5     0 True    1  75
+      13.7    9.58    47     5     0 True    1  75
+      14.8    9.58    47     4     0 True    1  75
+      14.9    9.58    47     5     0 True    1  75
+      15.0    9.58    47     5     0 True    1  75
+t= 127.7s cycle 14 target L= -15 right=ok(14.6) left=MISS(9.6)
+   LEFT FREEZE: still frozen after 15 s
+   (s, pos_deg, pwm, mA, vel, torque, hw_err, volt) samples:
+       0.0    9.58  -218    -5     0 True    1  75
+       0.1    9.58  -218    -6     0 True    1  75
+       0.2    9.58  -218    -5     0 True    1  74
+       0.3    9.58  -218    -6     0 True    1  75
+       1.3    9.58  -218    -5     0 True    1  75
+       2.4    9.58  -218    -6     0 True    1  75
+       3.4    9.58  -218    -5     0 True    1  75
+       4.4    9.58  -218    -6     0 True    1  75
+       5.5    9.58  -218    -5     0 True    1  75
+       6.5    9.58  -218    -5     0 True    1  75
+       7.5    9.58  -218    -5     0 True    1  75
+       8.6    9.58  -218    -6     0 True    1  75
+       9.6    9.58  -218    -6     0 True    1  75
+      10.6    9.58  -218    -5     0 True    1  75
+      11.7    9.58  -218    -5     0 True    1  75
+      12.7    9.58  -218    -6     0 True    1  75
+      13.7    9.58  -218    -6     0 True    1  75
+      14.8    9.58  -218    -5     0 True    1  75
+      14.9    9.58  -218    -5     0 True    1  75
+      15.0    9.58  -218    -6     0 True    1  75
+t= 147.3s cycle 15 target L=  +0 right=ok(0.0) left=MISS(9.6)
+   LEFT FREEZE: still frozen after 15 s
+   (s, pos_deg, pwm, mA, vel, torque, hw_err, volt) samples:
+       0.0    9.58   -86    -6     0 True    1  75
+       0.1    9.58   -86    -5     0 True    1  74
+       0.2    9.58   -86    -5     0 True    1  74
+       0.3    9.58   -86    -4     0 True    1  74
+       1.3    9.58   -86    -4     0 True    1  74
+       2.4    9.58   -86    -5     0 True    1  75
+       3.4    9.58   -86    -6     0 True    1  75
+       4.4    9.58   -86    -5     0 True    1  75
+       5.5    9.58   -86    -6     0 True    1  75
+       6.5    9.58   -86    -5     0 True    1  75
+       7.5    9.58   -86    -6     0 True    1  75
+       8.6    9.58   -86    -6     0 True    1  75
+       9.6    9.58   -86    -5     0 True    1  75
+      10.6    9.58   -86    -5     0 True    1  75
+      11.7    9.58   -86    -4     0 True    1  75
+      12.7    9.58   -86    -5     0 True    1  75
+      13.7    9.58   -86    -6     0 True    1  75
+      14.8    9.58   -86    -6     0 True    1  75
+      14.9    9.58   -86    -6     0 True    1  75
+      15.0    9.58   -86    -5     0 True    1  75
+t= 164.9s cycle 16 target L= +30 right=ok(-30.0) left=MISS(9.6)
+   LEFT FREEZE: still frozen after 15 s
+   (s, pos_deg, pwm, mA, vel, torque, hw_err, volt) samples:
+       0.0    9.58   181     5     0 True    1  75
+       0.1    9.58   181     5     0 True    1  75
+       0.2    9.58   181     5     0 True    1  75
+       0.3    9.58   181     5     0 True    1  75
+       1.3    9.58   181     5     0 True    1  75
+       2.4    9.58   181     6     0 True    1  75
+       3.4    9.58   181     4     0 True    1  75
+       4.4    9.58   181     5     0 True    1  75
+       5.5    9.58   181     6     0 True    1  75
+       6.5    9.58   181     5     0 True    1  75
+       7.5    9.58   181     5     0 True    1  75
+       8.6    9.58   181     5     0 True    1  75
+       9.6    9.58   181     5     0 True    1  75
+      10.6    9.58   181     4     0 True    1  75
+      11.7    9.58   181     5     0 True    1  75
+      12.7    9.58   181     5     0 True    1  75
+      13.7    9.58   181     5     0 True    1  75
+      14.8    9.58   181     5     0 True    1  75
+      14.9    9.58   181     5     0 True    1  75
+      15.0    9.58   181     5     0 True    1  75
+t= 186.5s cycle 17 target L= -30 right=ok(29.9) left=MISS(9.6)
+   LEFT FREEZE: still frozen after 15 s
+   (s, pos_deg, pwm, mA, vel, torque, hw_err, volt) samples:
+       0.0    9.58  -351    -6     0 True    1  74
+       0.1    9.58  -351    -5     0 True    1  75
+       0.2    9.58  -351    -5     0 True    1  75
+       0.3    9.58  -351    -5     0 True    1  75
+       1.3    9.58  -351    -6     0 True    1  75
+       2.4    9.58  -351    -6     0 True    1  75
+       3.4    9.58  -351    -5     0 True    1  75
+       4.4    9.58  -351    -7     0 True    1  75
+       5.5    9.58  -351    -5     0 True    1  75
+       6.5    9.58  -351    -6     0 True    1  75
+       7.5    9.58  -351    -5     0 True    1  75
+       8.6    9.58  -351    -5     0 True    1  75
+       9.6    9.58  -351    -6     0 True    1  75
+      10.6    9.58  -351    -5     0 True    1  75
+      11.7    9.58  -351    -6     0 True    1  75
+      12.7    9.58  -351    -5     0 True    1  75
+      13.7    9.58  -351    -6     0 True    1  75
+      14.8    9.58  -351    -5     0 True    1  75
+      14.9    9.58  -351    -5     0 True    1  75
+      15.0    9.58  -351    -6     0 True    1  75
+t= 205.0s cycle 18 target L=  +8 right=ok(-8.2) left=ok(9.6)
+t= 210.5s cycle 19 target L=  -8 right=ok(7.9) left=MISS(9.6)
+   LEFT FREEZE: still frozen after 15 s
+   (s, pos_deg, pwm, mA, vel, torque, hw_err, volt) samples:
+       0.0    9.58  -157    -5     0 True    1  75
+       0.1    9.58  -157    -5     0 True    1  75
+       0.2    9.58  -157    -6     0 True    1  75
+       0.3    9.58  -157    -5     0 True    1  75
+       1.3    9.58  -157    -5     0 True    1  75
+       2.4    9.58  -157    -6     0 True    1  75
+       3.4    9.58  -157    -5     0 True    1  75
+       4.4    9.58  -157    -5     0 True    1  75
+       5.5    9.58  -157    -5     0 True    1  75
+       6.5    9.58  -157    -5     0 True    1  75
+       7.5    9.58  -157    -6     0 True    1  75
+       8.6    9.58  -157    -5     0 True    1  74
+       9.6    9.58  -157    -5     0 True    1  74
+      10.6    9.58  -157    -5     0 True    1  75
+      11.7    9.58  -157    -6     0 True    1  75
+      12.7    9.58  -157    -4     0 True    1  75
+      13.7    9.58  -157    -6     0 True    1  75
+      14.8    9.58  -157    -6     0 True    1  75
+      14.9    9.58  -157    -6     0 True    1  75
+      15.0    9.58  -157    -6     0 True    1  75
+t= 230.1s cycle 20 target L= +22 right=ok(-22.1) left=MISS(9.6)
+   LEFT FREEZE: still frozen after 15 s
+   (s, pos_deg, pwm, mA, vel, torque, hw_err, volt) samples:
+       0.0    9.58   110     5     0 True    1  75
+       0.1    9.58   110     5     0 True    1  75
+       0.2    9.58   110     5     0 True    1  75
+       0.3    9.58   110     5     0 True    1  75
+       1.3    9.58   110     5     0 True    1  75
+       2.4    9.58   110     4     0 True    1  75
+       3.4    9.58   110     4     0 True    1  75
+       4.4    9.58   110     5     0 True    1  75
+       5.5    9.58   110     4     0 True    1  75
+       6.5    9.58   110     5     0 True    1  75
+       7.5    9.58   110     5     0 True    1  75
+       8.6    9.58   110     4     0 True    1  75
+       9.6    9.58   110     5     0 True    1  75
+      10.6    9.58   110     5     0 True    1  75
+      11.7    9.58   110     4     0 True    1  74
+      12.7    9.58   110     5     0 True    1  75
+      13.7    9.58   110     5     0 True    1  75
+      14.8    9.58   110     5     0 True    1  74
+      14.9    9.58   110     5     0 True    1  75
+      15.0    9.58   110     5     0 True    1  75
+t= 247.7s cycle 21 target L= -22 right=ok(21.9) left=MISS(9.6)
+   LEFT FREEZE: released by itself after 15.0 s
+   (s, pos_deg, pwm, mA, vel, torque, hw_err, volt) samples:
+       0.0    9.58  -281    -6     0 True    1  75
+       0.1    9.58  -281    -5     0 True    1  75
+       0.2    9.58  -281    -5     0 True    1  75
+       0.3    9.58  -281    -5     0 True    1  75
+       1.3    9.58  -281    -5     0 True    1  74
+       2.4    9.58  -281    -5     0 True    1  75
+       3.4    9.58  -281    -5     0 True    1  75
+       4.4    9.58  -281    -6     0 True    1  75
+       5.5    9.58  -281    -5     0 True    1  75
+       6.5    9.58  -281    -6     0 True    1  75
+       7.5    9.58  -281    -5     0 True    1  75
+       8.6    9.58  -281    -5     0 True    1  75
+       9.6    9.58  -281    -5     0 True    1  75
+      10.6    9.58  -281    -5     0 True    1  75
+      11.7    9.58  -281    -5     0 True    1  75
+      12.7    9.58  -281    -5     0 True    1  75
+      13.7    9.58  -281    -5     0 True    1  75
+      14.8    9.58  -281    -6     0 True    1  75
+      14.9  -14.77   -61     0  -398 True    1  75
+      15.0  -21.45    -6    -9    96 True    1  75
+t= 269.1s cycle 22 target L=  +0 right=ok(-0.4) left=ok(0.3)
+t= 272.6s cycle 23 target L= +28 right=ok(-28.2) left=ok(28.0)
+t= 278.1s cycle 24 target L= -28 right=ok(27.7) left=ok(-27.6)
+t= 282.6s cycle 25 target L= +12 right=ok(-12.1) left=ok(12.0)
+t= 285.1s cycle 26 target L= -12 right=ok(12.0) left=ok(-12.0)
+t= 291.6s cycle 27 target L= +33 right=ok(-33.0) left=ok(33.0)
+t= 295.1s cycle 28 target L= -33 right=ok(33.0) left=ok(-33.2)
+t= 300.6s cycle 29 target L=  +0 right=ok(-0.4) left=ok(0.0)
+after right {'hardware_error_status': 1, 'torque_enable': True, 'present_input_voltage': 74, 'present_temperature': 32}
+after left {'hardware_error_status': 1, 'torque_enable': True, 'present_input_voltage': 75, 'present_temperature': 35}
+cycles 30 left freezes [(10, -5, False, 15.0), (11, 35, False, 15.0), (12, -35, False, 15.0), (13, 15, False, 15.0), (14, -15, False, 15.0), (15, 0, False, 15.0), (16, 30, False, 15.0), (17, -30, False, 15.0), (19, -8, False, 15.0), (20, 22, False, 15.0), (21, -22, True, 15.0)] read/write errors {'right': 0, 'left': 0}
