@@ -304,6 +304,20 @@ retuning a live gate's score is its own brief with a number, not a rider on 4b's
 read bound. A five-line NVRM out-of-memory burst at 00:59:55Z inside test-orders'
 third order, Tier A untouched (up 30 h, 200), chased and not filed.
 
+LIVE 2026-10-18 02:32Z (gx10-1): the ordered restart took at 02:28:57Z (brain) and 02:28:59Z
+(perception); the store socket answered 1.133 s after the brain on two probes (a
+connect and one `get`, never a file test) before perception started; both units
+active, `NRestarts=0`; perception wrote 1,861 ledger rows in the first 90 s against 3
+in 12.5 minutes during the 19:26Z outage, so the socket sink was chosen. Results 219
+and the 3.6 audit row go up in one push after gx10-2's gates221 verdict (due 03:35Z;
+the hold covers docs by the night's ruling). Two findings from the restart's own
+verification, neither 219's: `object.leave` about 1,000 rows at EVERY restart
+(999 at 22:14Z, 1,005 at 19:39Z, each beside one `objects.rehydrated`), a
+rehydrate-then-expire storm at process start, pre-existing; and perception's
+`ingest_head.fetch` writing a `swallowed_exception` row (`ConnectionRefusedError`)
+42.7 times a minute with no backoff while Ryan's head is switched off for the antenna
+repair (3,409 rows in 79.8 minutes from 01:11:08Z, half of everything the store took
+in that time), harmless to the robot and a brief of its own.
 ## Not in scope
 
 The remark turn's two `turn_request` calls with a `tool_loop` between them (a
