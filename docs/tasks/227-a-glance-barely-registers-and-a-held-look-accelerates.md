@@ -151,6 +151,24 @@ three knobs that WOULD release at this rate are Ryan's (RYAN-DECISIONS 95): rais
 (re-opens 46's three-looks rule), or shorten `FOCUS_FOLLOW_CROSS_S` (the whole curve
 faster). 227 changes none of them without his word.
 
+## The departure, measured (gx10-1's sampler, 2026-10-18 22:50Z)
+
+`Follow` DID NOT RELEASE BY DECAY. The 15-second sampler (56 samples, 22:34:04Z to
+22:47:51Z) saw F enter the trailing band eleven times and be lifted out every time
+before the release line; the one sample below 0.25 is the departure itself, `best_f`
+0.0000 with `who` null, which is `best_focus` over an EMPTY present set: the follow
+ended because he left the roster, not because the robot let go (gx10-1 checks the
+`person.leave` row before writing 'he left'; a roster dropout has two causes, and the
+post-repair migration count of zero makes churn unlikely). Eight top-ups in 13.8
+minutes (one per 103 s, matching the 98 s from the episode gaps); three of them
+(+0.1109, +0.1101, +0.0486) are `FOCUS_LOOK` 0.2 truncated by the 1.0 clamp, so the
+visible step sizes UNDERSTATE the arrival rate. Bounded at `tick_started` 21:53:03Z,
+the robot followed him 21:53:05.727Z to 22:47:51.262Z, 54 min 46 s unbroken, 55 of 56
+samples `follow`, `glances 0` throughout; his '45 minutes' was an underestimate. The
+focus curve has been shown live never to release while he is in the room; the relief
+is the asides (226), and 95's ruling stands on a measurement rather than a model. The
+sampler's log and its correction file are at `~/bench-archive/227/`.
+
 ## Steps
 
 0. **Re-read the premises against the tree and gx10-1's attribution** (asked
