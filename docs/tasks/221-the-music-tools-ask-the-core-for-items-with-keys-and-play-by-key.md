@@ -126,6 +126,28 @@ library against this core); `search`'s `AttributeError` never reaches the socket
    215's "zero of six offered" line corrected (1 of 6 before the pairing, 6 of 6
    after, the swap explained), which gx10-1 writes with 219's results.
 
+## Amendment ruled 2026-10-18 01:07Z, on gx10-2's step 0 (the installed package read, not
+## remembered)
+
+Step 2's "`play_id` with the item's media_id, or the item's Play Now action,
+whichever the installed library supports" is corrected: `play_id` hardcodes
+`"hierarchy": "browse"` in its own opts (source read), while a search browses under
+`"hierarchy": "search"`, and an `item_key` is scoped to the hierarchy and session it
+was issued in, so a search key handed to `play_id` is a cross-hierarchy key that
+sometimes resolves and otherwise fails exactly like a stale one. So `play` walks the
+action itself in the hierarchy the key came from (browse the key, load, the
+`action_list` or `action` item, browse the Play Now action, the same walk `play_id`
+and the tail of `play_media` do, in the right hierarchy), and the key `search` hands
+back NAMES its hierarchy, self-describing rather than opaque. `play_media` stays
+behind its own argument for a genuine root path. Step 0's extra finding stands in
+the record: no test in the tree named `search_media`, `_first_zone_id` or
+`play_media`; every fake imitated our adapter and never `RoonApi`, which is why the
+generated-surface test is the repair and not a nicety. What gx10-2 cannot settle
+(no core reachable from its box): whether the `search` hierarchy answers as
+documented; every arm asserts the CALL SHAPE against the generated fake, and one
+bench `roon_search` by gx10-1's hand at the publish is the owed live read, marked
+owed in results 221 rather than implied by a green suite.
+
 ## Acceptance
 
 Results 221 with step 0's package reading quoted (version, `__file__`, the two

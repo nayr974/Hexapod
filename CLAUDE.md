@@ -3410,6 +3410,15 @@ other worker's box; a brief names the box it is for.
   leaving perception's row_keys) was right about the mechanism and wrong by a
   factor of six, measured by collection as -12 test_row_keys, +6 test_recall,
   +4 test_mind_loop; a count difference is reconciled per file, never explained.
+  RULED 2026-10-18 (gx10-2's ask at 209's first real use, results 209 section 8): THE HOLD
+  COVERS EVERY PUSH THAT MOVES ORIGIN, DOCS INCLUDED, for the receipt's window; the
+  2026-10-03 wording 'docs are fine' is superseded and a receipt announcement that
+  repeats it does not license a crossing. A docs commit landing under a receipt
+  forces the receipted box to rebase before it can push, and a refusal that is
+  crossed routinely stops being a refusal; the cost of waiting is under an hour
+  of latency on prose. 209's gate enforces it on both boxes (`--cross-hold
+  "<reason>"` the one override, its reason logged); the planning session's pushes
+  take no gate and are held by its own hand under the same rule.
 - A CLAIM THAT RYAN IS OR IS NOT PRESENT CITES `person.enter` WITH ITS QUERY, OR IT
   IS NOT MADE: from 22:30Z on 2026-10-14 to 05:xxZ gx10-1 reported 'nobody in
   frame', 'the robot has not bid once' and 'he is not present', the planning
