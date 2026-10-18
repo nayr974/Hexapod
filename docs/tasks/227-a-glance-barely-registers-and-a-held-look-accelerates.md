@@ -186,7 +186,32 @@ faster). 227 changes none of them without his word.
    through the scene's own writer, never a hand dict; reverse-apply shows a
    one-second flap earning 0.2.
 
-3. **The attention cone narrows.** `ATTENTION_YAW_MAX` 0.35 ("roughly 35
+3. **The attention cone narrows, in two acts, the first a publication.** (RULED
+   2026-10-18 22:49Z on gx10-1's read: the median yaw ratio that `ATTENTION_YAW_MAX` is a
+   threshold on is PUBLISHED ON NO SURFACE: not on the `attentive_flip` row (the
+   flag only), not in any perception ledger row, not on `room_now`, the scene,
+   `/health` or `faces.json`; it lives in memory at `track.py:505/754/763/817`. So
+   the 31 episodes cannot be re-cut and a live sample has nothing to sample; gx10-1
+   rightly refused to derive a head pose from the landmarks in `faces.json`, which
+   are coordinates about his home.) ACT ONE: publish the ratio: the per-episode
+   median (the value the comparison at `:818` computes, dimensionless, not a
+   coordinate) on the `person.attentive_flip` row, and a distribution on
+   `tick_summary`, declared in both `row_keys`; the threshold table at 0.30, 0.25
+   and 0.20 is then built from a DAY of his real desk posture, never from one
+   evening, and the results carry the cone's row as EMPTY and labelled 'not
+   measurable until the ratio is published' until then. ACT TWO, independent of
+   the cone: `ATTENTION_YAW_HYST` 0.12 is hysteresis on the ANGLE where
+   `track.py:147-150`'s stated intent ('so a momentary glance away does not flip
+   it') is about TIME, and 31 episodes with four under two seconds and one at
+   0.89 s show it is not holding; a time debounce (a minimum away-time before a
+   new episode counts, the worker deriving it from the published distribution, in
+   the tens of seconds by the measured gaps) is the repair of that intent, a
+   separate knob from the cone. The cone itself narrows only after act one's day
+   of data, by Ryan's word on the table; the arithmetic bounds what it buys (even
+   two thirds of the episodes removed leaves one per 294 s against a 945 s
+   break-even, so the cone makes 'attentive' honest and does not release the
+   head, which stays 226's). The original text of this step follows.
+   **The attention cone narrows.** `ATTENTION_YAW_MAX` 0.35 ("roughly 35
    degrees") is too wide on his word; the worker reads rules 3's scale ("~0.3
    at 30 deg, ~0.5 at 45 deg, ~0.8 at 60 deg") and gx10-1's live yaw-ratio
    samples on his track (step 0) to choose a value that reads a desk-facing head
