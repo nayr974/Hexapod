@@ -1,0 +1,108 @@
+# 227: a glance barely registers, and a held look accelerates
+
+Box: **gx10-2** builds (the moment's focus inputs in `brain/social/`, the
+attention threshold in `perception/track.py`); **gx10-1** runs the replay arm
+(perception is in the span) and takes the publish. Author: the planning session,
+2026-10-18 22:3xZ, on Ryan's rulings tonight, verbatim: "then the tuning is
+wrong, I've barely looked directly at it and it's done nothing at all except
+stare directly at me for 45 minutes" and "35 degrees is too wide. In my opinion
+as well, attentive should accelerate. A brief glance should barely register.
+Prolonged looking for 5-10 seconds might strongly increase it's rate"
+(RYAN-DECISIONS 93). Serves **`docs/architecture/personality.md` section 3.1**
+("focus on a person decays with interaction, so the robot does not stare"),
+**section 2.1** (attention is one of the room model's readings) and section 14's
+rule. Third person throughout.
+
+## The inputs today, read in the tree (origin 3fee7678)
+
+The head's focus level per person (`Moment.focus_of`, decaying with half-life
+`FOCUS_HALF_LIFE_S` 407 s, following at or above `FOCUS_FOLLOW_F` 0.6 and
+letting go below `FOCUS_TRAILING_F` 0.25) is raised by three inputs:
+
+1. **A turn by EITHER party sets it to 1.0** (`_raise_focus`, `moment.py:2807-
+   2830`, "a turn by EITHER PARTY raises focus to 1.0"; `FOCUS_ADDRESSED` 1.0,
+   `rows.py:402`, "an addressed utterance, or a reply of the robot's"). So the
+   robot's own greeting at 21:30:17Z and its remark at 21:30:56Z each reset its
+   own clock on him: the robot's rows read as a person's, the family 219 and 220
+   closed elsewhere.
+2. **An attentive EPISODE adds `FOCUS_LOOK`** (0.2, a third of the follow band;
+   `_raise_for_looks`, `:2882-2928`, one raise per episode edge read as a drop in
+   the scene's `attentive_since`). The episode is perception's flag: median yaw
+   ratio over a 1.5 s window at or below `ATTENTION_YAW_MAX` 0.35, "a head within
+   roughly 35 degrees of the camera" (`track.py:141-145`), held until 0.47
+   (`ATTENTION_YAW_HYST` 0.12). A person at a desk facing the robot satisfies it
+   most of the time, and its flapping is a run of "looks": 32 `person.attentive_
+   flip` rows in the twenty minutes after 21:53Z while, in his words, he barely
+   looked at it. A flag edge is not a look, and a one-second glance earns the
+   same 0.2 as ten seconds of looking.
+3. **An answered bid adds 0.3**, and the robot's own thought half a look.
+
+The scene already publishes the held duration (`attentive_since`, `scene.py:
+302-320`) and already uses a 5 s hold for its own attentive OPENING
+(`ATTENTIVE_HELD_S` 5.0, `rows.py:171`), so the quantity his ruling wants is on
+the row today and read by one consumer.
+
+## Steps
+
+0. **Re-read the premises against the tree and gx10-1's attribution** (asked
+   22:2xZ: the focus raises by reason since 21:53Z, the `attentive_flip` rows by
+   direction with their median gap, his voice turns with stamps, the flag and
+   yaw ratio on his track now), quoted with provenance; the three input sites,
+   `FOCUS_RAISED_*` reasons, the decay, the scene's `attentive_since` writer and
+   `ATTENTIVE_HELD_S`'s consumer; `tests/rules/test_social_focus_inputs.py`'s
+   pins (the three-looks derivation, the epsilon). Record any line that does
+   not reproduce.
+
+1. **Only his turn resets focus.** `_raise_focus` raises to 1.0 on a turn whose
+   source is in `HIS_TURN_SOURCES` (`row_keys`, the one owner) and on nothing
+   the robot says itself; the robot's reply to him is already covered by his
+   turn that caused it. A test drives a presence greeting and a social remark
+   with no turn of his and asserts the level unchanged; a voice turn of his
+   raises it; reverse-apply shows the robot's own remark resetting the level.
+
+2. **Attention accelerates with the hold, and a glance barely registers.** The
+   look input becomes a function of the HELD duration read from
+   `attentive_since` (never the flag edge): nothing, or next to nothing, for a
+   hold under a floor (the worker names it from his words, about a second or
+   two, so a glance does not move the band), then a rate that rises with the
+   hold so that five to ten seconds of looking adds strongly (his "might
+   strongly increase its rate"): the shape and its two numbers (the floor, the
+   duration at which the rate is full) are the worker's with the derivation in
+   the results, applied per tick on the growing `attentive_since` and bounded so
+   a stare held for a minute saturates at the follow band rather than climbing
+   without limit. The `FOCUS_LOOK`-per-edge raise and `FOCUS_LOOK_REACHES` go,
+   their pins replaced by pins on the ramp's own properties (a 1 s glance leaves
+   the band silent; 5 to 10 s held reaches follow; 60 s held does not exceed
+   1.0), driven across a fixture whose `attentive_since` grows tick by tick
+   through the scene's own writer, never a hand dict; reverse-apply shows a
+   one-second flap earning 0.2.
+
+3. **The attention cone narrows.** `ATTENTION_YAW_MAX` 0.35 ("roughly 35
+   degrees") is too wide on his word; the worker reads rules 3's scale ("~0.3
+   at 30 deg, ~0.5 at 45 deg, ~0.8 at 60 deg") and gx10-1's live yaw-ratio
+   samples on his track (step 0) to choose a value that reads a desk-facing head
+   as NOT attentive and a head turned to the robot as attentive, states the
+   degrees it corresponds to, keeps the hysteresis proportionate, and records
+   the choice; the replay arm on gx10-1 is the check that the recordings' known
+   attentive episodes survive the narrowing (the rule that reads them is named
+   with its count before and after). perception's `row_keys` are untouched; the
+   flag's meaning changes, so the `attentive_flip` series carries the version at
+   which it turned (the counter-meaning rule).
+
+4. **The publish read** (gx10-1): over the first thirty minutes with Ryan in
+   frame, the focus raises by reason (no raise from a robot turn; look raises
+   only on holds past the floor), the `attentive_flip` count against the
+   pre-landing twenty minutes' 32, the longest unbroken `follow` and the
+   `follow` share of the span, with queries; and Ryan's own word on whether it
+   still stares, which is his and goes to RYAN-DECISIONS 93.
+
+## Acceptance
+
+Results 227 with step 0's premises and attribution, steps 1 to 3 landed with
+their reverse-apply reds and the ramp's derivation, the replay line from gx10-1,
+the publish read, and the 3.1 audit row annotated (the focus inputs re-tuned on
+his word, dated) in the same push as the code (the planning session writes 3.1's
+prose line at the landing). One receipt (FULL by `perception/`), announced to
+gx10-1 with its tree and due time; the replay arm and the restart gx10-1's.
+Report once at done. Order on gx10-2: 224, 227, 226, 222, 223, 207, 199, results
+205's open section.
