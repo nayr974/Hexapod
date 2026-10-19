@@ -1,0 +1,125 @@
+# 226: following a face includes looking away from it
+
+Box: **gx10-2** (the brain's gaze policy and the moment's render; gx10-1 takes
+the publish). Author: the planning session, 2026-10-18 22:1xZ, on Ryan's word
+(verbatim: "have we disabled the robot's idle behavior? It now is just looking
+at me 100% of the time"), the hour after the pose reader was repaired (brief 225)
+and the head began following him again. Serves **`docs/architecture/personality.md`
+section 3.2** (engaged is "following, with glances away") and **section 3.1**
+("focus on a person decays with interaction, so the robot does not stare"; the
+policy vocabulary includes glance and look away), and section 14's rule. Third
+person throughout.
+
+## The mechanism, read in the tree (origin 3fee7678)
+
+Nothing is disabled; the look-aside was never built. `moment.render`
+(`moment.py:300-337`) returns `Follow(who)` for the ENGAGED openness and for the
+trailing focus band, with the comment "`follow`, with a look aside every 6-12 s;
+still Follow: the looks aside are the relay's glances, not a different policy"
+(`:323-326`). The cadence those looks would be drawn from is
+`glance_aside_period_s` (`moment.py:339-360`: `GLANCE_ASIDE_HIGH_S` 15 to 40 s at
+F at or above 0.6, `GLANCE_ASIDE_TRAILING_S` 6 to 12 s in the trailing band,
+halved while the robot speaks, stretched by `rest_factor`; the dwell
+`GLANCE_ASIDE_DWELL_S` 0.6 to 1.5 s, `rows.py:479-485`), and it has NO
+PRODUCTION CALLER: `tests/rules/test_rearm_sequence.py:1080-1125`
+(`test_STAGE_3_THE_PERIODIC_ASIDE_HAS_NO_PRODUCTION_CONSUMER`) pins exactly that,
+with its reason ("an aside cadence in the relay is a behaviour change on the
+head, days before a window whose purpose is CONFIRMING, and it is not this
+brief's item", results 152 stage 3). The policy's own `tick` (`gaze_policy.py:
+925-986`) explores and avoids for `Explore` and `Away` and does nothing for
+`Follow`, whose every face frame passes (`on_frame`, `:871-873`) at perception's
+rate, so the body's local idle never gets the head back (the frame's `ttl_ms` is
+refreshed at about 9 Hz) and the robot holds his face without a break. With him
+looking at it and talking, F is topped up (`FOCUS_ADDRESSED` 1.0 on an addressed
+turn, `FOCUS_LOOK` on a look) faster than it decays (half-life 407 s), so the
+engaged state and the stare persist as long as he is attentive, which is the
+designed openness rendered without its designed relief. The 3.2 audit row reads
+LIVE with no qualification and is corrected at this landing (the glances-away
+half BUILT-OFF until 226).
+
+## Measured live (gx10-1, 22:1xZ, the twenty minutes after 225's repair)
+
+`follow` in force unbroken for 18 m 43 s, passing 9,868 of 9,876 frames (99.92
+percent), `glances 0`, no `away`, no `explore`; three `social.gaze_policy` rows
+since 21:53Z, all inside two seconds of the restart, nothing since. `best_f`
+0.9416 on his `id:` rung against `FOCUS_FOLLOW_F` 0.6, with 32 `person.attentive_
+flip` rows and 7 voice turns of his in the span, each topping F up; so at this F
+the band would be `GLANCE_ASIDE_HIGH_S` 15 to 40 s (the 6 to 12 s is the TRAILING
+band), 28 to 75 asides due over the span and 0 taken. THE DOUBLE LOCK: the aside
+has no caller, and the rung-0 glance that could stand in is refused outright
+while the policy is already `follow` (`bid.py:118,123-124`), which is correct
+and stays. Why nobody saw it before tonight: `Follow` had never held a
+recognised person with frames flowing (before the reboot the target was on the
+`anon:` rung and dropped every frame; after it there were no frames), so 225's
+repair was the first time in the robot's life this path ran. gx10-1's own census:
+10 mentions of `glance_aside_period_s` tree-wide, 0 production callers; the
+consumed sibling `explore_period_s` 27 mentions, live at three sites. RULED on
+Ryan's word: built, as this brief, its own landing and its own confirmation from
+him, never a rider on 225. He has unmuted (7 voice turns since 21:53Z).
+
+## Steps
+
+0. **Re-read the premises against the tree**: `render`, `glance_aside_period_s`
+   and its two test callers, the pin at `test_rearm_sequence.py:1080-1125`,
+   `Follow`'s path through `on_frame` and `tick`, `Away`'s `_explore_step` with
+   `exclude` (`:1048-1051`) and `coldest(exclude=...)` (`:553-575`,
+   `AWAY_CLEAR_DEG` 35), the relay's `set()` and what it resets (`policy_sets`
+   and the per-instance counters, so an aside must not be built as a policy
+   swap that resets 210's glance counters), and gx10-1's live reading of the
+   stare (how long `follow` held unbroken, F and its top-ups), quoted with
+   provenance. Record any line that does not reproduce.
+
+1. **The aside lives inside `Follow`, as a timed state of the policy driver,
+   not a policy swap.** While `Follow(who)` is in force and the robot is not
+   resting, the driver draws the next aside from `glance_aside_period_s(f,
+   robot_speaking, rest_factor)` (the ONE owner of the cadence; the moment
+   passes `f`, `robot_speaking` and `rest_factor` to the relay beside the
+   policy on each `set`, or the driver reads them through the seam the worker
+   names, never a second copy of the bands); at the aside's instant `on_frame`
+   stops passing the face for a dwell drawn from `GLANCE_ASIDE_DWELL_S` and
+   `tick` pushes one synthetic target at the coldest bucket EXCLUDING the
+   person's last bearing (the `Away` machinery, `coldest(exclude=...)`), then
+   the face passes again and the next aside is drawn. A `None` from
+   `glance_aside_period_s` (the band has no asides, or rest at 0) means no
+   aside. An aside is counted on the relay's cumulative counters (boot-wide,
+   never on the policy instance) and leaves a `social.gaze_policy` row of kind
+   `aside` with its dwell and the bucket's bearing (numbers only), so the
+   publish read is one query. The pin flips: `glance_aside_period_s` gains its
+   production caller and the test's own message tells the worker to drive the
+   aside in 152's sequence and correct results 152 stage 3.
+
+2. **Speaking and listening differ as the design says.** While the robot
+   speaks the band is halved (a speaker looks away to think); while he speaks
+   the robot keeps looking (a listener looks at the speaker): the aside is
+   drawn but deferred while a voice turn of his is in flight or his speech
+   onset is busy, the worker reading the existing instruments for both
+   (`speech_onset`, the run state) rather than inventing one. Recorded as
+   read, with the line.
+
+3. **Tests.** The driver under `Follow` with a real cadence and a fixed random
+   seed: asides land inside the band, the face is not passed during the dwell,
+   exactly one synthetic target is pushed per aside at a bearing at least
+   `AWAY_CLEAR_DEG` from the person's, the face passes again after the dwell;
+   the trailing band draws from the shorter band; the robot speaking halves it;
+   `rest_factor` 0 yields none; `resting` yields none; a `Glance` or `Explore`
+   policy is untouched; 210's glance-on-mint arms still pass; and the
+   boot-wide counter moves while the policy-instance counters do not reset. By
+   reverse-apply the pre-fix driver passes every face frame for 60 s of
+   simulated `Follow` with zero asides (the live defect).
+
+4. **The publish read** (gx10-1): with Ryan in frame and `follow` in force, the
+   first `aside` row and the asides per minute over ten minutes against the
+   band's expectation, the relay's `passed` dipping for each dwell, and the
+   pose row's `who` set share falling from near 1.0 to the band's fraction;
+   counts with queries. If nobody is in frame after the publish, the read is
+   OWED with its query.
+
+## Acceptance
+
+Results 226 with step 0's premises and gx10-1's live stare reading quoted, steps
+1 to 3 landed with the flipped pin and the reverse-apply red, step 2's lines,
+the publish read, and the 3.2 audit row moved in the same push as the code (the
+glances-away half from BUILT-OFF to LIVE; the planning session writes 3.2's
+prose line at the landing). One receipt (LIGHT unless the span says FULL),
+announced to gx10-1 with its tree and due time. Report once at done. Order on
+gx10-2: 224, then 226, then 222, 223, 207, 199, results 205's open section.
