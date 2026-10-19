@@ -97,3 +97,5 @@ race and its repair) in the same push as the code. One receipt (FULL by
 `perception/`), announced to gx10-2 with its tree and due time. Report once at
 done. Order on gx10-1: results 219's push after gates221c, then 225, then 210
 step 4 as his arrivals come.
+
+LANDED, LIVE AND DONE 2026-10-19 11:33Z (gx10-1): code at 8d8be5d3 (gates225 FULL green), the wrong-order publish taken (results 225), records at 7ea5bf4a (results 225, 987 lines; results 227 and 229 updated; the room-model row 718 moved for 225, 227 and 229, rows 719 and 720 byte-identical to before), verified at origin by content because the rebase renamed every commit. Seven read legs, not four, declared as `tick.READ_LEGS`. Owed (results 225 section 9): the face-chain half of step 3 and 227's publish read (the Pi on and him in frame), 230 step 5 (a warm-up gap CONTAINING a turn of his; the 09:18:46Z to 09:21:36Z gap held none, so UNMEASURED, not clean), 229's closing row (his power-on). Open in results 225 section 10: the declared Tier A outage did not occur in 4 of 4 FULL receipts (`qwen38-flash` unbroken since 2026-10-18T21:14:57Z), a read of gx10-1's own wrapper owed before it is a brief.
