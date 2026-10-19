@@ -2,21 +2,27 @@
 
 Box: gx10-1. A FINDING NOTE, not a landing: no code changed, nothing was
 published, and no brief number was spent before this file existed (the planning
-session's ruling, 2026-10-19).
-
-Serves `docs/architecture/personality.md` section 2.1 (the room model:
-perception's gallery, the anonymous banks for strangers, and the three rungs an
-identity is spelled on).
+session's ruling, 2026-10-19). Serves `docs/architecture/personality.md`
+section 2.1 (the room model: perception's gallery, the anonymous banks for
+strangers, and the three rungs an identity is spelled on).
 
 **No audit row moved by this note, and that is deliberate.** An audit row
 records what the robot DOES; this note records a reading of the store and
 changes nothing the robot does, so there is nothing for a row to say. The
-second reason is a collision that already happened tonight: gx10-2 holds
-section 2.1's row inside a running receipt (gates230), a previous agent moved
-that row and had to revert it, so **this note does not touch
-`personality.md` at all** and that file is byte-identical to `origin/main`'s.
-The reading below belongs to 2.1 and will be annotated there by whoever lands
-the mechanism, once the mechanism is known.
+second reason is a collision that already happened tonight: section 2.1's row
+is gx10-2's (a hold on the gates230 receipt was relayed to this note, and a
+previous agent moved that row and had to revert it), so **this note does not
+touch `personality.md` at all** -- its commit changes no byte of that file.
+
+**CORRECTED IN PLACE 2026-10-19, before the push.** An earlier draft of the
+line above said that file is byte-identical to `origin/main`'s. It is not, and
+the claim was never checked when it was written. This branch's copy differs
+from `origin/main`'s for two reasons that are not this note's: 227's 3.1 audit
+move landed here at `6bcac32c` (which is not on `origin/main`), and
+`origin/main` has since gained `4494dd3c` (230, gx10-2), which carries the 2.1
+row this branch does not. What this note can say is the narrower thing: its own
+commit touches one path, and that path is this file. The reading below belongs
+to 2.1 and is annotated there by whoever lands the mechanism.
 
 **PRIVACY.** This note is about face data, so it carries counts, lengths,
 thresholds, dimensionless ratios and dates, and nothing else. No embeddings, no
@@ -28,14 +34,13 @@ because they are hex handles (`450ed9`, `dae668`). No third identity appears,
 named or hinted.
 
 **PROVENANCE.** Every figure below was **measured on gx10-1** on 2026-10-19,
-read-only, against the live store. This file was written in the records worktree
-by a session that ran no store query of its own, so the SQL printed beside a
+read-only, against the live store. This file was written in the records
+worktree by a session that ran no store query of its own, so the SQL beside a
 count is **the query FORM the figure stands on**, written here against
-`brain/src/brain/store/schema.sql`, and is not a transcript of the command
-gx10-1 typed. Where that distinction matters it is marked. The three code
-citations in section 3 and the one in section 2.1 were **re-read in this hour**
-in both `/home/ryan/Repos/hexapod-227rec` and the live tree, and the verdicts
-are stated. The only relayed item is the gates230 hold above.
+`brain/src/brain/store/schema.sql`, and is not a transcript of what gx10-1
+typed. The code citations in sections 2.1 and 3 were **re-read in this hour**
+in both the worktree and the live tree, and each verdict is stated. The only
+relayed item is the gates230 hold above.
 
 ---
 
@@ -47,10 +52,10 @@ Throughout that span `/health.social.moment` read `best_who` = `anon:` and
 an unrecognised person while holding **42 facts** and a **100-character
 summary** about him.
 
-**THE STATED SPAN AND THE STATED DURATION DISAGREE AND ARE BOTH KEPT HERE.**
-The bracket above is **26 min 52 s**; gx10-1's own words for it were "~24
-minutes". One of the two is a sampled sub-window and the note does not know
-which, so the stamps lead and the duration is not used in any arithmetic.
+**THE STATED SPAN AND THE STATED DURATION DISAGREE AND BOTH ARE KEPT.** The
+bracket above is **26 min 52 s**; gx10-1's own words for it were "~24 minutes".
+One of the two is a sampled sub-window and this note does not know which, so
+the stamps lead and the duration feeds no arithmetic.
 
 At the **21:53Z** restart earlier the same evening the robot HAD recognised
 him: `person.enter` on the `id:` rung, twice. So this is a change inside one
@@ -69,11 +74,9 @@ otherwise go first, and one of them was gx10-1's own false alarm.
 ### 2.1 Not the gallery read leg
 
 225 step 0 named a silent leg in the consolidate hook: the gallery reload
-cannot be allowed to cost a tick, so its failures are swallowed, and a gallery
-that never loaded would read exactly like a gallery that voted and refused.
-
-It loaded. **139 prototype rows across 48 person keys** were bound and
-available to the vote.
+cannot cost a tick, so its failures are swallowed, and a gallery that never
+loaded reads exactly like a gallery that voted and refused. It loaded: **139
+prototype rows across 48 person keys** were bound and available to the vote.
 
 ```sql
 SELECT COUNT(*), COUNT(DISTINCT person_key) FROM face_prototypes;
@@ -81,12 +84,9 @@ SELECT COUNT(*), COUNT(DISTINCT person_key) FROM face_prototypes;
 
 **CITATION, re-read in this hour.** The brief for this note cites that leg at
 `perception/src/perception/tick.py:1490`. In both trees `:1490` is `if
-persist:`; the swallowed reload is the next statement but one, `:1492`
-(`faces.reload_gallery()`), and the docstring sentence that names the swallow is
-`:1484-1486` ("`LedgerStore.save` swallows its own store failures, and
-`FaceStage.reload_gallery` swallows its own"). The citation lands in the right
-function and on the wrong line; the function is `make_on_consolidate` and the
-leg is real.
+persist:`; the swallowed reload is `:1492` (`faces.reload_gallery()`) and the
+docstring sentence naming the swallow is `:1484-1486`. The citation lands in
+the right function and on the wrong line; the leg is real.
 
 ### 2.2 Not lighting
 
@@ -104,11 +104,9 @@ SELECT COUNT(*) FROM ledger
 **Withdrawn 2026-10-19, same night, by gx10-1, before it reached any other
 file.** An exact-equality join read:
 
-| the wrong reading | what it would have meant |
-| --- | --- |
-| **0** prototypes for `id:Ryan` | his bank does not exist |
-| **0 of 2** named rows with any vectors | no named person has a bank |
-| **48 of 48** banks orphaned | every bank unreachable from any person row |
+* **0** prototypes for `id:Ryan` -- his bank does not exist;
+* **0 of 2** named rows with any vectors -- no named person has a bank;
+* **48 of 48** banks orphaned -- no bank reachable from any person row.
 
 That is a catastrophic store defect, and it was an artefact of the reader.
 `face_prototypes.person_key` is **rung-prefixed** (`'anon:450ed9'`; the column's
@@ -131,12 +129,10 @@ SELECT e.key, e.face_person_id, COUNT(p.id)
  GROUP BY e.key;
 ```
 
-| the corrected reading | |
-| --- | --- |
-| `id:Ryan` -> pid `450ed9` | **12** prototypes |
-| `id:Siddhang` -> pid `dae668` | **12** prototypes |
-| named rows with vectors | **2 of 2** |
-| banks unreachable from an `id:` row | **46 of 48**, which is expected: those 46 are anon strangers |
+* `id:Ryan` -> pid `450ed9` -> **12** prototypes; `id:Siddhang` -> pid
+  `dae668` -> **12**; named rows with vectors **2 of 2**;
+* banks unreachable from an `id:` row **46 of 48**, which is expected: those
+  46 are anon strangers.
 
 **The gallery itself documents both key shapes**, verbatim at
 `perception/src/perception/gallery.py:395-399`:
@@ -165,11 +161,9 @@ All three citations below were **re-read in this hour and all three resolve**,
 at identical line numbers in the records worktree (`6bcac32c`) and in the live
 tree (`45ca4ab8`):
 
-| citation | line | resolves |
-| --- | --- | --- |
-| `gallery.py:68` | `MATCH_THRESHOLD = 0.4` | yes |
-| `gallery.py:252` | `if score < MATCH_THRESHOLD:` -> `continue` | yes |
-| `gallery.py:72` | `SCORE_TOPK = 3` | yes |
+* `gallery.py:68` is `MATCH_THRESHOLD = 0.4` -- **resolves**;
+* `gallery.py:252` is `if score < MATCH_THRESHOLD:` -> `continue` -- **resolves**;
+* `gallery.py:72` is `SCORE_TOPK = 3` -- **resolves**.
 
 `score` is the mean of the top `SCORE_TOPK` similarities for that person
 (`:247`), so the refusal at `:252` is a refusal against a three-sample mean and
@@ -215,14 +209,13 @@ under a bank that merges to someone else, while the roster key stayed `anon:`.**
 
 **TWO READINGS HERE ARE ONE READING, and the note says so rather than counting
 them twice.** `anon:dae668` is the bank `id:Siddhang`'s `face_person_id`
-resolves to in 2.3, and `person_key` is unique per bank with
-`prototype_index` capped at 0..11 (`schema.sql:354`), so the twelve prototypes
-attributed to `id:Siddhang` in 2.3 and the twelve-vector bank built tonight are
-**the same twelve rows**. They are not two independent measurements. A
-consequence follows IF the bank's `first_seen` above is the minimum over its
-twelve rows: then that bank holds only tonight's vectors, i.e. its slots turned
-over completely. The aggregation was not stated to this note, so that is an open
-reading and not a claim.
+resolves to in 2.3, and `person_key` is unique per bank with `prototype_index`
+capped at 0..11 (`schema.sql:354`), so `id:Siddhang`'s twelve prototypes in 2.3
+and the twelve-vector bank built tonight are **the same twelve rows** -- not
+two independent measurements. IF that bank's `first_seen` is the minimum over
+its twelve rows, the bank holds only tonight's vectors and its slots turned
+over completely; the aggregation was not stated to this note, so that is an
+open reading and not a claim.
 
 ### THE MECHANISM IS OPEN
 
@@ -253,9 +246,8 @@ SELECT COUNT(*) FROM entities WHERE key LIKE 'id:%';
 SELECT COUNT(*) FROM entities WHERE face_person_id IS NOT NULL;
 ```
 
-The arithmetic is consistent with 2.1's census: five banks at >= 8 account for
-58 of the 139 prototype rows, leaving 81 spread across the other 43 person
-keys.
+Consistent with 2.1's census: five banks at >= 8 hold 58 of the 139 prototype
+rows, leaving 81 across the other 43 person keys.
 
 ---
 
@@ -266,10 +258,10 @@ Both are **OWED**, and neither is manufactured here.
 **6a. The writer read (OWED).** The three paths named in section 4 as unread:
 the append path that chooses a bank for a new prototype, the demotion clause
 that lets an `id:` rung go, and the one writer of `entities.merged_into`. Until
-those are read, section 4 stays a correlation. The starting points, by name and
-not by line number, because this note's own citation check in 2.1 found a line
-number one statement off: `persons_store.save` (the 60 s bank pass),
-`perception/src/perception/persons.py`, the identity-linger clause in
+those are read, section 4 stays a correlation. The starting points are given by
+NAME and not by line number, because this note's own citation check in 2.1
+found a cited number one statement off: `persons_store.save` (the 60 s bank
+pass), `perception/src/perception/persons.py`, the identity-linger clause in
 `perception/src/perception/track.py`, and the `merged_into` writer reachable
 from `brain/src/brain/store/acl.py:284`'s column set.
 
@@ -279,7 +271,7 @@ from `brain/src/brain/store/acl.py:284`'s column set.
 SELECT writer, COUNT(*) FROM face_prototypes GROUP BY writer;
 ```
 
-**6b. A live re-check when Ryan is next in frame (OWED).** Read, in one call,
+**6b. A live re-check when Ryan is next in frame (OWED).** Read
 `/health.social.moment`'s `best_who` and `policy_who`, and in the same minute:
 
 ```sql
@@ -292,16 +284,16 @@ SELECT person_key, COUNT(*), MAX(last_seen) FROM face_prototypes
 The discriminating question is whether a NEW bank is being opened under a
 merged `anon:` key while he is recognised, or only while he is not.
 
----
-
 ## 7. The record
 
 * **No audit row moved.** `docs/architecture/personality.md` is untouched by
-  this note and byte-identical to `origin/main`'s; section 2.1's row moves with
-  **230**, gx10-2's, which was inside a running receipt (gates230) when this
-  was written. The reading above belongs to 2.1 and is annotated there by
-  whoever lands the mechanism.
+  this note's commit, which carries one path and it is this file; section 2.1's
+  row is gx10-2's, carried by **230** (`4494dd3c` on `origin/main`, read at
+  this note's commit). The byte-identity claim this file first made about that
+  file is corrected in place at the head, with what differs and why. The
+  reading above belongs to 2.1 and is annotated there by whoever lands the
+  mechanism.
 * Nothing was fixed and nothing is proposed here.
-* The retraction in 2.3 is dated in place, 2026-10-19, and the two figures it
-  withdrew (`0` prototypes for `id:Ryan`; `48 of 48` banks orphaned) must not
-  be quoted from anywhere.
+* The retraction in 2.3 is dated in place, 2026-10-19; its withdrawn figures
+  (`0` prototypes for `id:Ryan`, `48 of 48` banks orphaned) are quotable from
+  nowhere.
