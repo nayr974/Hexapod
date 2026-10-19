@@ -1561,3 +1561,243 @@ Section 14's `Dated` line says 3.1 was moved by 210 steps 3 and 5.
    `focus_known` on `/health`, read after the restart that carries this. A zero
    in the first with a zero in the second is an empty house; a zero in the first
    with the second climbing is a glance that is not reaching the head.
+
+---
+
+## 28. Step 4 (gx10-1, owed since 218's publish): the look does NOT lag the decision — max 181 ms over 14 arrivals
+
+*Measured here* on gx10-1, 2026-10-19, store opened read-only throughout. Read by
+an agent of this session; **four load-bearing figures re-derived by the session
+itself** before anything was written here (28.7).
+
+### 28.1 The publish instant, and why every population is bounded on `id`
+
+210's code went live at **2026-10-17T19:26:42.666Z**, ledger id **2057011**,
+commit **`7a36eacf`** — the first `brain_started` row whose `$.commit` contains
+both 210 commits by `git merge-base --is-ancestor`. The boot before it
+(`56ac9fb3`) contains neither. Corroborated two further ways: the last pre-210
+pose row is 19:26:39.299Z and the first row carrying the new `edge` key is
+19:26:43.264Z, so the boot row sits **in the gap**; and results 218 §6.3 *(read
+from the record)* puts the restart at 19:26:41Z.
+
+Populations are bounded `id > 2057011`, **not on `ts`** — that sidesteps all
+three timestamp traps at once (T-against-space, epoch-against-text, the
+boundary-second `Z`) and is monotonic with insert order.
+
+### 28.2 The pose row as it exists, and the volume rise that was "unmeasured live"
+
+Writer `brain/src/brain/body/telemetry.py` (`body_pose_row()` / `pose()`),
+`writer='brain.body'`, `source='gateway'`, event `body.pose`. **The three keys
+210 step 3 added are `who`, `policy` and `who_at`** — brief-side memory had the
+third as unknown; it is `policy`, and `who_at` is the latch (a float epoch). The
+**ledger** row carries two further step-3 keys the state row does not: `edge`
+and `was_who`. All 14 keys present on all 32,237 post-publish rows.
+
+The edge fires on `moving != was_moving` **OR** `who != _pose_who`, and
+`_pose_who` starts at a sentinel rather than `None`, so a process's first pose is
+always an edge.
+
+**The rise is +0.050 %, so the brief's "volume rises by that rate, unmeasured
+live" does not bite:**
+
+```sql
+SELECT COALESCE(json_extract(json,'$.edge'),'<NULL>'), COUNT(*) FROM ledger
+ WHERE source='gateway' AND json_extract(json,'$.event')='body.pose' AND id>2057011 GROUP BY 1;
+```
+`edge='moving'` **32,221**, `edge='who'` **16**, total **32,237**; the all-time
+control without the bound adds 941,257 `<NULL>` rows (the pre-210 population), so
+the bound filters. 996.4 rows/h over the 32.35 h span; 2,302.6 per *connected*
+hour over the 14 clock-hours that contain a pose row.
+
+**9 of the 16 who-edges fired with the head already in motion** — the exact case
+step 3's deviation from the brief was written for, firing live. The sharpest pair
+is 223 ms apart under `explore`, a `track:` key promoted to his `id:` key
+mid-sweep.
+
+### 28.3 The arrival population: 15, all his, closed with no remainder
+
+`person.arrive` does not exist (the census was run first; its NULL-`$.event`
+bucket was printed first and resolved — 1,112 rows key on `$.job`, and 2,470 are
+`model_gateway` whose `json_type(json)` reads **`text`** against `object` for all
+21 other sources, i.e. the double-encoding and not a missing key).
+
+`person.enter` is **not** an arrival count. Re-using results 210 §2.1(b)'s
+leave-gated walk rather than inventing one, on his rung: stream rows **73** =
+enter 45 + reappear 12 + leave 16; **leave-gated arrivals 15**;
+redundant-while-present 42; **15 + 42 = 57 = enter + reappear, closed with no
+remainder**. Exactly **one** distinct `id:`-rung key and one `$.pid` across all
+73 (key sha8 `dbbcf678`; the key itself never printed).
+
+**The brief's own caution did not hold.** This session told the agent that fewer
+than three qualifying arrivals was the likely answer, with the Pi off and Ryan
+asleep, and that stretching the population to reach three was the failure mode.
+There were **15** — the body was connected for 32 h after the publish. The
+caution was right to be written and wrong on the facts.
+
+Two properties read at the writer, not assumed: all 45 `id:`-rung enters carry
+`retired_from` on the `anon:` rung, which is a **write-time redirect stamp**
+(`perception/room.py:1283-1292`) and not an arrival property — the row that says
+`id:` was *emitted* saying `anon:`. And a **shape control before the join**,
+because that redirect could have broken it: 1 distinct `id:` `who` on pose rows,
+1 distinct `id:` `key` on arrival rows, exact-join matches **1**.
+
+### 28.4 THE VERDICT: not the head's execution
+
+Look = first `body.pose` ledger row after the arrival whose `who` is his key.
+Decision = first `social.gaze_policy` row naming him.
+
+* **first-look latency, fresh looks only: n=14, min 27 ms, p50 1,509.5 ms, max 15,212 ms**
+* **policy-decision latency: n=15, min 2 ms, p50 1,454 ms, max 48,418 ms**
+* **paired look − decision: n=14.** Look after the decision on **11 of 14** —
+  min **25 ms**, **p50 58 ms**, **max 181 ms**. Look *before* any policy row
+  named him on **3 of 14**, all three with `look pol='explore'`: an Explore
+  check-in reached him before the Follow flip. **Execution lag ≥ 1,000 ms: 0 of 14.**
+* **the latch at every look row is fresh, 0.006 s to 0.161 s** — no look latency
+  rests on a stale `who`.
+
+**So by the brief's own branch, the next brief is NOT about the head's
+execution.** And the rows say where it is instead: **when the response is slow,
+the decision is slow with it.** The one slow arrival read decision 15,162 ms and
+look 15,212 ms — **50 ms apart, the robot awake** (`openness='available'`, not
+resting). Another put the head on him at 1,752 ms while the Follow flip took
+48,418 ms; a third took 27,544 ms to a policy row with the head already on him.
+The slowness lives **upstream of the gaze relay, in whatever produces the
+policy** — the `moment` → `openness` → `render` path — which is the brief's
+"somewhere not yet named".
+
+That slow case was checked against the edge-driven-writer trap before it was
+reported: three pose rows at +3.26 s carry `who=NULL` under `explore`, proving
+the head was demonstrably **not** on him, and the 11.9 s silence after them is
+safe only because a retarget would have fired a `who` edge and none did.
+
+**One arrival in 15 was asleep, and it is the FAST one.** `social.openness` reads
+`resting` until +1,217 ms, then `available` (`why='focus'`), then `engaged` at
++1,725 ms; the look landed at **1,627 ms**. The robot woke and had its head on
+him inside 1.63 s — faster than the awake median.
+
+**The brief's rest premise did not hold and was repaired rather than worked
+around.** `social.gaze_policy` carries **no rest field**: a key-presence census
+over all 670 post-publish rows gives `policy` 670, `from` 670, `event` 670, `who`
+158, `dwell_s` 49. There is no per-decision rest row anywhere. The nearest true
+thing is `social.openness` (74 rows), whose value is literally what `render`
+tests. It is edge-driven, so it is carried forward **per boot, never across one**,
+with a control: `$.from` equals the previous row's `$.openness` on **73 of 73**
+consecutive pairs, 0 breaks. `openness == 'resting'` at **1 of 15** arrivals, and
+the independent `body.rest` route agrees **to the row**.
+
+**5 of the 15 first-look rows are `edge='who'` rows** — a moving-only edge would
+not have written them, so a third of these latencies would otherwise have been
+"whenever the head next happened to stop". Step 3's deviation earned itself.
+
+### 28.5 The latch-age distribution, the synthetic exclusion, and 224's zero exposure
+
+The synthetic predicate comes from the writer, not a guess: `tick()` returns a
+synthetic frame only under `Explore`/`Away`/`Orient`/asleep, and **`Follow` and
+`Glance` push none**; a synthetic carries no `who`, so under `explore`
+`who IS NULL` ⟺ synthetic. Live policies on pose rows are only `follow` (28,762)
+and `explore` (3,464), so that predicate covers the whole live population.
+
+| class | n |
+|---|---|
+| no command at all (`who_at IS NULL`) | 11 |
+| **SYNTHETIC — excluded** (`policy='explore' AND who IS NULL`) | **3,448** |
+| real face pushes — the latch population | **28,778** |
+| | 11 + 3,448 + 28,778 = **32,237, closed** |
+
+| population | n | p50 | p90 | p99 | max | >60 s |
+|---|---|---|---|---|---|---|
+| all with a latch | 32,226 | 0.076 | 0.265 | 324.835 | **1,905.958** | 681 |
+| **excluding synthetics** | **28,778** | **0.068** | **0.237** | **2.968** | **41.636** | **0** |
+| the excluded synthetics | 3,448 | 0.133 | 307.221 | 1,136.864 | 1,905.958 | 681 |
+
+**The exclusion is the whole distribution**: with synthetics in, p99 is 324.8 s
+and the max 1,906 s; without, nothing exceeds 60 s. The excluded tail **is** the
+fault results 224 §6 measured (166 of 195 explore rows, mean 154.5 s, max
+336.9 s); this tail is longer only because the window is 32 h rather than one
+session.
+
+**AND THIS IS THE PRE-224 CODE, which was nearly published as current.** 224's
+latch validation landed at `dbc4511d`, which by `merge-base --is-ancestor` is in
+**none** of the three boot commits any of the 15 arrivals ran on. Split at the
+first post-224 boot (id 2198567, 2026-10-19T06:11:05.577Z): **pre-224 32,237 pose
+rows, post-224 0.** So **224's latch fix has had ZERO live exposure.** The zero is
+"body off", not a broken instrument: `body.pose` stopped at
+2026-10-19T03:47:52.663Z while the brain is demonstrably alive, and the positive
+control for the zero is the identical query with only the `id` bound changed,
+which returns 32,237.
+
+### 28.6 Four further findings, each with its denominator
+
+1. **The pose row cannot measure an unnamed person's look at all**, because two
+   components spell the tracker rung differently: `frame_who`'s fallback is
+   `track:<id>` (`gaze_policy.py:446`) and perception's key is `tr:<id>`
+   (`perception/people.py:588`). All-time pose-row `who` prefixes are `id:`
+   28,760 and `track:` **12**, with **zero `anon:` ever**; person-row keys are
+   `id:` 16,528, `anon:` 2,177, `tr:` 1,072. An exact tracker-rung join returns a
+   clean zero for ever. That is the population step 5's glance-on-mint exists
+   for, and with 0 post-224 pose rows it is **UNMEASURED**.
+2. **49 `glance` decisions reached 0 pose rows** (0 of 32,237 carry
+   `policy='glance'`). Pre-224 that is consistent with two mechanisms at once —
+   the glance pushed nothing, or the stale latch never recorded the kind — and
+   **these rows cannot separate them.** Recorded as an open pair, not a cause.
+3. **A latent instrument hazard with measured zero exposure**: under
+   `Away(who=X)` a synthetic push would latch `who=X` from the policy fallback,
+   stamping "the head was aimed at X" on a sweep whose purpose is to avoid X.
+   Live exposure **0** — no `away` row in either census. Written down before an
+   `Away` ever fires.
+4. **`edge='who'` labels only a LONE target change**: `edge = "moving" if moving
+   != was else "who"` collapses a simultaneous change into `moving`, so 10 of the
+   15 first-look rows read `edge='moving'` with `who` changed. A reader counting
+   retargets by `edge='who'` undercounts; `was_who != who` is the right
+   predicate and the row carries it.
+
+### 28.7 What this session re-derived, and one naming precision
+
+Four figures re-run here rather than taken (*measured here*, 11:42–11:44Z):
+
+* the claimed **maximum** execution lag: rows 2152648 → 2152655, **181.0 ms** exactly;
+* **0** post-224 pose rows against the **32,237** control;
+* **one** distinct `id:`-rung key over 73 stream rows (the rung spread including
+  leaves reads `id:` 73/1, `anon:` 42/11, `tr:` 19/15; the agent's 57/26/15 is
+  the same walk with the leaves excluded, which reconciles);
+* the rest rows.
+
+**And a precision that nearly became a false correction of mine.** The report
+names the rest instrument `rest_watch`. There is **no `rest_watch` event** —
+0 rows all-time, and it is not a `state` key — so a census of event names reads
+it as an instrument that does not exist. It is the **WRITER** string:
+`brain.body.rest_watch`, whose event is `body.rest` (9,305 rows all-time, 301
+since the publish, `resting` present on 301 of 301). The row cited at
+2026-10-19T11:37:13.751Z **exists**, id 2201867, and the flip dated
+2026-10-17T23:50:04.055Z exists, id 2092459. So every figure stands and the fault
+is one word in prose — but this session censused the EVENT name and was one step
+from recording a correct reading as fabricated. Two readers right about different
+referents, which is why the writer and the event are both named here.
+
+One instrument fault of this session's own, in writing this very section: the
+post-write assertion that the new heading appeared exactly once used the pattern
+`"## 28."`, which also matches inside `"### 28.1"`, so it counted **9** and
+raised — *after* the file had already been written correctly. A pattern wider
+than its subject, with the extra hazard that a post-condition failing after its
+write reads exactly like a write that did not happen. Re-checked anchored
+(`^## 28\.` → 1, `^### 28\.` → 8) with the matches printed, and `comm -23`
+against HEAD showing **0** removed lines.
+
+The report's own six instrument faults are kept in its hand-back rather than
+restated; the one that mattered to this record is that it first populated the rest
+column from `body.rest` nearest-before (staleness to 270.5 s) — a reconstruction
+the brief had excluded — and repaired it by censusing which rows carry a rest key
+at all. On the asleep arrival the two routes agree on the boolean, but `body.rest`
+dates the wake **11.5 s later** than the decision's own read, so the
+reconstruction would have mis-stated the mechanism while getting the verdict right.
+
+### 28.8 What step 4 does NOT say
+
+It is a verdict about **the enrolled resident on the `id:` rung**: 15 arrivals,
+one person, one key, 2026-10-17T19:26Z → 2026-10-18T23:38Z, **all on pre-224
+code**. It says nothing about an unnamed person's look, and finding 1 above is
+why it structurally cannot. The brief's "if the look lags the decision by
+seconds, the next brief is about the head's execution" resolves to **no**; the
+positive claim about where the latency does live (upstream of the relay, in the
+policy producer) is read off three slow arrivals and is a direction for a brief,
+not a measured cause.
