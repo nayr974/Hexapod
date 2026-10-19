@@ -105,11 +105,22 @@ def _moment(store, *, clock, relay=None, rest=None):
 
 
 def _scene_row(store, *, who="id:Ryan", attentive=True, interruptible=0.9,
-               speaking=False, ts=None):
-    """`state.social.scene` as B1's own builders write it."""
+               speaking=False, ts=None, held_s=0.5):
+    """`state.social.scene` as B1's own builders write it.
+
+    **`held_s` IS A GLANCE BY DEFAULT SINCE TASK 227, AND IT IS A PRECONDITION OF THE
+    SEQUENCES BELOW RATHER THAN A DETAIL.** `attentive_since` is what the look input is
+    worth now (`moment.look_credit`), and a hold at or past `FOCUS_LOOK_FULL_S` puts the
+    target in the FOLLOW band -- where task 139.5's `_penalty_for` prices every want
+    about him at `AVAILABILITY_FOCUSED` (3x, design 3.6) and the gate refuses the rungs
+    these sequences drive. This fixture carried 6.0 s, which before 227 was worth a flat
+    `FOCUS_LOOK` 0.2 and left him in the SILENT band, so the precondition was INHERITED
+    rather than stated; it is stated now. An arm that wants a HELD look passes `held_s`,
+    and the ramp's own pins live in `tests/rules/test_social_focus_inputs.py`.
+    """
     person = scene_mod.scene_person(
         who=who, identity=rows.IDENTITY_NAMED, since_s=40.0, bearing_deg=-5.0,
-        attentive=attentive, attentive_since_s=6.0, absence_before_s=None)
+        attentive=attentive, attentive_since_s=held_s, absence_before_s=None)
     conversation = scene_mod.conversation_block(
         runs_in_flight=0, speaking=speaking, onset_busy=False,
         since_last_turn_end_s=None, muted=False)
@@ -194,6 +205,12 @@ def test_the_enabled_block_names_its_whole_key_set(store):
         "focus_raised", "migrated", "migration_rows", "migrations_empty",
         "migrations_stale",
         "looks_raised", "thoughts_raised",
+        #: TASK 227 STEP 1: the conversation states the robot produced by talking to
+        #: itself, refused rather than setting `F` to 1.0 on him. Read BESIDE
+        #: `focus_raised`: this climbing with that flat is the fix working, and both
+        #: flat while he talks is the raise gone -- which `focus_raised` alone
+        #: cannot distinguish.
+        "focus_not_his",
         "hold_ticks", "hold_releases", "hold_episodes", "detached", "queued",
         "drained", "decided", "held", "performed", "dropped",
         #: TASK 206: THE FOURTH SILENCE. `drained` empty with `declined`

@@ -37,10 +37,16 @@ real process-wide `speaking_state` writer, and the `runs` rows in the shape
 from __future__ import annotations
 
 import math
+import time
 
 import pytest
 from brain.body.gaze_policy import Explore, Follow
-from brain.row_keys import PERSON_KEY_MIGRATED, ROOM_STATE_KEY
+from brain.row_keys import (
+    HIS_TURN_SOURCES,
+    PERSON_KEY_MIGRATED,
+    ROOM_STATE_KEY,
+    TURN_ROLE_HIS,
+)
 from brain.social import moment as moment_mod
 from brain.social import rows
 from brain.social import scene as scene_mod
@@ -106,16 +112,66 @@ def write_room(store, *, roster=(), ts="2026-10-05T06:00:00.000Z"):
     }}, writer=PERCEPTION)
 
 
-def run_row(store, *, run_id="r1", state="STREAMING"):
+def run_row(store, *, run_id="r1", state="STREAMING", his=True):
     """One `runs` row, in the shape `RunEngine._append_run_row` writes.
 
     ONE ROW PER STATE TRANSITION, which is why `console.api._runs_in_flight` --
     the reading the scene takes -- asks for the LATEST state per `run_id` and
     never a count (task 71: every finished run leaves PENDING and STREAMING
     behind for ever).
+
+    **AND THE `turns` ROW BESIDE IT, SINCE TASK 227 STEP 1.** `_drive` appends
+    `PENDING` and then calls `_persist_user_turn` nineteen lines later
+    (`turn/engine.py:2412` and `:2431`), so a run in flight for a person's turn has
+    BOTH rows, and the scene's `since_last_turn_end_s` reads the second one
+    (`role='user'` AND `source IN HIS_TURN_SOURCES`, task 220). A bare `runs` row
+    with no turn behind it is what the robot's OWN remark looks like -- it submits
+    on this same `reachy` session -- so `his=False` is how a test drives that, and
+    the default writes his turn because that is what these fixtures have always
+    MEANT by "a run in flight". Written once per `run_id`: `run_row` is called again
+    per transition and a turn row per transition would be a conversation of four.
     """
     store.append("runs", {"run_id": run_id, "session_id": SESSION, "state": state},
                  writer="brain.turn.engine")
+    if his and not store.query("turns", where={"run_id": run_id}, limit=1):
+        turn_row(store, run_id=run_id, source=HIS_TURN_SOURCES[0])
+
+
+def turn_row(store, *, run_id="r1", source="voice", session=SESSION, role=None):
+    """One `turns` row in `_persist_user_turn`'s own shape. Returns its id.
+
+    `source` is the column migration 0021 added so the robot's own words stay out
+    of his mouth: `voice`/`web` are HIS two channels (`row_keys.HIS_TURN_SOURCES`,
+    the one spelling), and `social`, `presence` and `iv_proposal*` are the robot's
+    own paths written with `role='user'` because they stand where a person's turn
+    goes. The CHECK on the column is what refuses a typo here.
+    """
+    return store.append("turns", {
+        "run_id": run_id, "session_id": session,
+        "role": TURN_ROLE_HIS if role is None else role,
+        "source": source, "text": "x"}, writer="brain.turn.engine")
+
+
+def turn_epoch(store, row_id):
+    """The epoch of one `turns` row's stamp, READ THROUGH THE SCENE'S OWN PARSER.
+
+    **WHOSE CLOCK: `Store.append` stamps `ts` itself** (`store.py:284`, `utcnow()`
+    overwrites any `ts` in the payload), so the row's instant is the STORE'S and a
+    test cannot type it. The scene then ages that stamp against ITS OWN `wall`
+    (`SceneTask._since_last_turn_end` -> `_age_s(ts, self._wall())`), so an arm that
+    wants "his turn was `d` seconds ago" sets the scene's wall to this epoch plus
+    `d` and asserts the round trip on the published row.
+
+    Derived through `scene_mod._age_s` rather than by parsing the stamp here, so
+    there is no second spelling of the format to drift: `_age_s` clamps at zero, so
+    it is asked from far in the future and the answer subtracted back.
+    """
+    row, = [r for r in store.query("turns", order="id asc")
+            if int(r["id"]) == int(row_id)]
+    far = time.time() + 1_000_000.0
+    age = scene_mod._age_s(row["ts"], far)
+    assert age is not None, f"the scene could not read its own stamp: {row['ts']!r}"
+    return far - age
 
 
 def arm_migrations(task, store):
@@ -166,11 +222,22 @@ class _Relay:
         return True
 
 
-def _wired(store, *, clock=None):
-    """The scene task and the moment task, wired as `app.py` wires them."""
+def _wired(store, *, clock=None, wall=None):
+    """The scene task and the moment task, wired as `app.py` wires them.
+
+    **TWO CLOCKS, AND THEY ARE DIFFERENT QUESTIONS.** `clock` is the monotonic one
+    the focus decay and the attentive hold are measured in; `wall` is the one the
+    scene ages ISO STAMPS against (`_since_last_turn_end`, the gist's freshness,
+    the row's own `ts`). An arm about a `turns` row's age must move `wall` and an
+    arm about decay must move `clock`, and passing the monotonic one to both -- the
+    tempting shortcut -- would make a 1000.0 "epoch" of 1970 and age every stamp at
+    minus fifty-six years, which `_age_s` clamps to 0.0 and reads as "his turn just
+    ended". `wall` left None keeps `SceneTask`'s own default (`time.time`).
+    """
     now = clock or (lambda: 1000.0)
     feed = scene_mod.SceneFeed()
-    scene_task = scene_mod.SceneTask(store, feed, clock=now)
+    scene_task = (scene_mod.SceneTask(store, feed, clock=now) if wall is None
+                  else scene_mod.SceneTask(store, feed, clock=now, wall=wall))
     relay = _Relay()
     moment = moment_mod.Moment(store, relay=relay, clock=now)
     task = moment_mod.MomentTask(store, moment, clock=now)
@@ -225,24 +292,29 @@ def test_A_TURN_RAISES_FOCUS_ON_A_KEY_best_focus_MATCHES_AND_RENDERS_FOLLOW(stor
     write_room(store, roster=[roster_entry(attentive=True)])
     scene_task, task, moment, relay = _wired(store)
 
-    #: BEFORE: the room is seen and nobody has spoken. **THIS ASSERTION CHANGED WITH
-    #: TASK 142 PART 2 AND THE CHANGE IS THE POINT.** The fixture's person is
-    #: `attentive=True`, and a look now raises the level by `FOCUS_LOOK` (RYAN-DECISIONS
-    #: 43), so "nothing is in focus" is no longer true and reading it as a regression
-    #: would be the instrument-arriving fault: a new WRITER exists, so the pre-change
-    #: number is a different measurement wearing the same name.
+    #: BEFORE: the room is seen and nobody has spoken. **THIS ASSERTION CHANGED
+    #: TWICE AND BOTH CHANGES ARE THE POINT.** 142 Part 2 made the fixture's
+    #: `attentive=True` worth `FOCUS_LOOK` 0.2 on the episode EDGE, so "nothing is
+    #: in focus" stopped being true; TASK 227 made a look worth `look_credit(held)`
+    #: on the HELD duration, and the scene's first attentive tick publishes
+    #: `attentive_since` 0.0 -- a look that has been held no time at all -- so it is
+    #: worth EXACTLY NOTHING again and the level is back to 0.0. Reading either
+    #: number as a regression would be the instrument-arriving fault: the writer
+    #: changed, so the pre-change number is a different measurement under one name.
     #:
     #: What this test is about -- a TURN raising the level to follow -- is unchanged,
-    #: and the property that keeps it honest is asserted instead: one look is
-    #: `FOCUS_LOOK`, which is BELOW the follow band, so the rendered policy is still
-    #: Explore and the turn below is still what crosses the edge.
+    #: and the property that keeps it honest is asserted instead: the look has
+    #: earned nothing, so the rendered policy is Explore and the turn below is still
+    #: what crosses the edge. The ramp's own pins are in
+    #: `tests/rules/test_social_focus_inputs.py`, driven over a GROWING hold.
     _publish(scene_task, store)
     task.tick()
     who_before, level_before = moment.best_focus(["id:Ryan"])
-    assert (who_before, level_before) == ("id:Ryan", rows.FOCUS_LOOK)
+    assert (who_before, level_before) == (None, 0.0)
+    assert moment.focus_of("id:Ryan") == 0.0
     assert level_before < rows.FOCUS_FOLLOW_F
     assert isinstance(relay.policies[-1], Explore)
-    assert task.focus_raised == 1 and task.looks_raised == 1
+    assert task.focus_raised == 0 and task.looks_raised == 0
 
     #: HIS TURN. A run in flight on his session is what the scene reads as a turn
     #: to the robot, and the row is written in the engine's own shape.
@@ -253,10 +325,10 @@ def test_A_TURN_RAISES_FOCUS_ON_A_KEY_best_focus_MATCHES_AND_RENDERS_FOLLOW(stor
     task.tick()
 
     #: 1. A LEVEL EXISTS, raised to 1.0 and attributed to his turn. `focus_raised` is
-    #: 2 because the look above was the first; `FOCUS_RAISED_ADDRESSED` SETS 1.0, so the
-    #: turn overwrites the look rather than adding to it, which is the asymmetry design
-    #: 3.1 states and 142 Part 2 kept.
-    assert task.focus_raised == 2 and task.looks_raised == 1
+    #: 1 because the look above earned nothing (227: a hold of 0.0 s is not a look);
+    #: `FOCUS_RAISED_ADDRESSED` SETS 1.0, so a turn overwrites a look rather than
+    #: adding to it, which is the asymmetry design 3.1 states and 142 Part 2 kept.
+    assert task.focus_raised == 1 and task.looks_raised == 0
     assert moment.focus_of("id:Ryan") == 1.0
     #: 2. ON A KEY `best_focus(present)` MATCHES -- the one the pre-fix tree could
     #: not do, and the one a bare name or a diarizer tag would fail.
@@ -275,17 +347,32 @@ def test_A_TURN_RAISES_FOCUS_ON_A_KEY_best_focus_MATCHES_AND_RENDERS_FOLLOW(stor
 
 
 def test_THE_ROBOTS_OWN_REPLY_RAISES_IT_TOO_and_the_reason_says_which(store):
-    """"a turn by EITHER party". The robot's reply starting is the second instant.
+    """"a turn by EITHER party" -- **AND THE PARTY HAS TO BE HIM SINCE 227 STEP 1.**
+
+    The reply arm is kept and its reason is kept, because the robot answering him IS
+    his exchange; what it is admitted BY changed. `speaking` is a bare boolean about
+    the robot's own audio with no source on it, so the reply is let through by HIS
+    TURN being inside the scene's own conversation window and not by the speech. The
+    test below this one drives the same `speaking` state with no turn of his and
+    asserts the level does not move.
 
     Driven through the REAL process-wide `speaking_state` writer, which is what
     the scene reads (`speaking_state.writer().describe()["busy"]`) and what the
     voice gateway notes on every reply.
     """
     write_room(store, roster=[roster_entry()])
-    scene_task, task, moment, relay = _wired(store)
-    _publish(scene_task, store)
+    #: HIS TURN, and the clock it is stamped in is the STORE'S: `turn_epoch` reads
+    #: it back through the scene's own parser and the scene's `wall` is then set to
+    #: that instant plus `d`, so the age on the row is asserted and not assumed.
+    his = turn_row(store, source=HIS_TURN_SOURCES[0])
+    base = turn_epoch(store, his)
+    wall = [base + 2.0]
+    scene_task, task, moment, relay = _wired(store, wall=lambda: wall[0])
+    scene = _publish(scene_task, store)
+    assert scene["conversation"]["since_last_turn_end_s"] == pytest.approx(
+        2.0, abs=0.002), "the round trip: the scene's wall is his turn + 2 s"
     task.tick()
-    assert moment.focus_of("id:Ryan") == 0.0
+    assert moment.focus_of("id:Ryan") == 0.0, "idle: nothing is in flight yet"
 
     #: BOUND FIRST: `SpeakingWriter.note` returns early with no store, so an
     #: unbound writer would leave the scene reading `idle` and this test green for
@@ -304,6 +391,123 @@ def test_THE_ROBOTS_OWN_REPLY_RAISES_IT_TOO_and_the_reason_says_which(store):
     assert stored["focus"][0]["raised_by"] == rows.FOCUS_RAISED_REPLY
     assert rows.FOCUS_RAISED_REPLY in rows.FOCUS_RAISED_REASONS
     assert isinstance(relay.policies[-1], Follow)
+    assert task.focus_not_his == 0
+
+
+def test_ONLY_HIS_TURN_RESETS_FOCUS_a_greeting_and_a_remark_of_its_own_do_not(store):
+    """**TASK 227 STEP 1, RYAN-DECISIONS 93, and it is a sequence of four states.**
+
+    Ryan, 2026-10-18 22:2xZ, verbatim: "then the tuning is wrong, I've barely looked
+    directly at it and it's done nothing at all except stare directly at me for 45
+    minutes". Ruled: "only your turn resets focus (the robot's own greetings and
+    remarks no longer do)".
+
+    **WHAT MAKES THIS FAIL, read before what makes it pass.** On the pre-change tree
+    both of the middle arms raise the level to 1.0: the greeting because a presence
+    wake is submitted on `rows.SCENE_SESSION` (`mind_loop/loop.py:1155` passes
+    `config.session_id`, which is `reachy`) so its run makes `runs_in_flight`
+    non-zero and the scene reads `to_robot`; the remark because `speaking` is a bare
+    boolean about the robot's own audio and the scene reads `speaking`. Each arm
+    asserts the level is UNMOVED and the refusal is COUNTED, so a fix that simply
+    stopped raising altogether fails the last arm instead.
+
+    **WHOSE CLOCK.** His turn's `ts` is the STORE'S stamp (`Store.append` overwrites
+    it) and the scene ages it against its own `wall`, so the arms set `wall` to that
+    stamp plus `d` and assert the published `since_last_turn_end_s` is `d`. Nothing
+    here is measured in the test process's wall clock, and the monotonic `clock` the
+    decay uses is a different parameter.
+    """
+    write_room(store, roster=[roster_entry()])
+    #: The robot's own paths write `role='user'` rows too (migration 0021), so the
+    #: fixture carries them: neither is in `HIS_TURN_SOURCES` and that is the point.
+    greeting = turn_row(store, run_id="greet", source="presence")
+    base = turn_epoch(store, greeting)
+    wall = [base + 1.0]
+    scene_task, task, moment, relay = _wired(store, wall=lambda: wall[0])
+
+    #: 1. THE PRESENCE GREETING: a run in flight on `reachy` with no turn of HIS.
+    run_row(store, run_id="greet", state="STREAMING", his=False)
+    scene = _publish(scene_task, store)
+    assert scene["conversation"]["state"] == rows.CONVERSATION_TO_ROBOT, (
+        "precondition: the greeting's own run reads as a turn to the robot")
+    assert scene["conversation"]["since_last_turn_end_s"] is None, (
+        "precondition: no turn of HIS exists, which is NOT zero seconds ago")
+    task.tick()
+    assert moment.focus_of("id:Ryan") == 0.0, "the robot's greeting reset the level"
+    assert task.focus_raised == 0 and task.focus_not_his == 1
+    assert isinstance(relay.policies[-1], Explore)
+
+    #: 2. A SOCIAL REMARK: its own audio going out, still no turn of his.
+    run_row(store, run_id="greet", state="FINAL", his=False)
+    turn_row(store, run_id="remark", source="social")
+    speaking_state.writer().bind(store)
+    speaking_state.writer().note(True, "tts_first_chunk", session_id=SESSION)
+    scene = _publish(scene_task, store)
+    assert scene["conversation"]["state"] == rows.CONVERSATION_SPEAKING
+    assert scene["conversation"]["since_last_turn_end_s"] is None
+    task.tick()
+    assert moment.focus_of("id:Ryan") == 0.0, "the robot's own remark reset the level"
+    assert task.focus_raised == 0 and task.focus_not_his == 2
+
+    #: 3. AN OLD TURN OF HIS IS NOT A LIVE ONE EITHER, which is the arm that says the
+    #: window is read and not merely the existence of a row: `ENDED_QUIET_S` is the
+    #: scene's own definition of the conversation being over.
+    stale = turn_row(store, run_id="old", source=HIS_TURN_SOURCES[0])
+    wall[0] = turn_epoch(store, stale) + rows.ENDED_QUIET_S * 2.0
+    scene = _publish(scene_task, store)
+    assert scene["conversation"]["since_last_turn_end_s"] == pytest.approx(
+        rows.ENDED_QUIET_S * 2.0, abs=0.002), "the round trip on the stale arm"
+    task.tick()
+    assert moment.focus_of("id:Ryan") == 0.0
+    assert task.focus_raised == 0 and task.focus_not_his == 3
+
+    #: 4. HIS VOICE TURN: the one thing that still sets 1.0, and the arm that stops
+    #: "it raises nothing any more" from passing as a fix.
+    fresh = turn_row(store, run_id="his", source=HIS_TURN_SOURCES[0])
+    wall[0] = turn_epoch(store, fresh) + 0.5
+    scene = _publish(scene_task, store)
+    assert scene["conversation"]["since_last_turn_end_s"] == pytest.approx(
+        0.5, abs=0.002)
+    task.tick()
+    assert moment.focus_of("id:Ryan") == 1.0
+    stored = store.get("state", rows.MOMENT_STATE)["json"]
+    assert stored["focus"][0]["raised_by"] == rows.FOCUS_RAISED_REPLY, (
+        "the robot is still speaking, so the reason is its reply TO HIS TURN")
+    assert task.focus_raised == 1 and task.focus_not_his == 3
+    assert isinstance(relay.policies[-1], Follow)
+
+
+def test_HIS_TURN_LIVE_IS_A_CLAUSE_OVER_THE_SCENES_OWN_TWO_READINGS():
+    """`his_turn_live`, arm by arm, with no store: the whole discriminator.
+
+    **`None` ANSWERS FALSE, AND THAT IS THE ONE THAT MATTERS.** A missing key and
+    "no turn of his has ever been seen" are the same answer here on purpose and it
+    is the fail-closed one -- the opposite direction from a `.get(..., 0.0)`, which
+    would read every absence as a turn that had just ended and re-open the defect
+    with a default instead of a branch.
+    """
+    live = moment_mod.his_turn_live
+    #: The microphone's onset: only a person drives it, so it carries the turn on
+    #: its own even before the admission has written a row.
+    assert live({"onset_busy": True}) is True
+    assert live({"onset_busy": True, "since_last_turn_end_s": None}) is True
+    #: His turn inside the scene's own conversation window.
+    assert live({"onset_busy": False, "since_last_turn_end_s": 0.0}) is True
+    assert live({"onset_busy": False,
+                 "since_last_turn_end_s": rows.ENDED_QUIET_S}) is True
+    #: And outside it.
+    assert live({"onset_busy": False,
+                 "since_last_turn_end_s": rows.ENDED_QUIET_S + 0.001}) is False
+    #: ABSENT, in both of its spellings.
+    assert live({"onset_busy": False, "since_last_turn_end_s": None}) is False
+    assert live({}) is False
+    assert live({"onset_busy": False}) is False
+    #: Not a mapping at all -- a reader handed the whole scene instead of its
+    #: conversation half answers False rather than raising into the tick.
+    assert live(None) is False
+    #: `True` is not a number of seconds. `bool` is an `int` in Python and a
+    #: truthy flag arriving in this field would otherwise read as 1 second ago.
+    assert live({"onset_busy": False, "since_last_turn_end_s": True}) is False
 
 
 def _seconds_to_fall_below(target_f: float) -> float:

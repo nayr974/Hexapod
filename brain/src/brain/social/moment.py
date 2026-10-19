@@ -147,7 +147,7 @@ def hold_window_s(f: float, *, half_life_s: float = rows.FOCUS_HALF_LIFE_S) -> f
     return float(half_life_s) * math.log2(float(f) / rows.FOCUS_TRAILING_F)
 
 
-def raise_to(f: float, reason: str) -> float:
+def raise_to(f: float, reason: str, *, amount: float | None = None) -> float:
     """`F` after an interaction. Addressed or a reply SETS 1; an answered bid ADDS.
 
     The asymmetry is the design's and it matters: being spoken to is not a
@@ -169,13 +169,133 @@ def raise_to(f: float, reason: str) -> float:
     sixth still raises `ValueError`. The ADDS come from `rows.FOCUS_RAISE_ADDS` rather
     than being listed here, because the set of adding reasons and their amounts spelled
     in two places is the `row_keys` pair with nothing holding it equal.
+
+    **AND A LOOK'S AMOUNT IS NO LONGER A CONSTANT (TASK 227, RYAN-DECISIONS 93).** It is
+    `look_credit(held_s)` on the scene's own hold, so `FOCUS_RAISED_LOOK` is NOT in
+    `rows.FOCUS_RAISE_ADDS` and this function REQUIRES `amount` for it. A default here
+    -- 0.0 or the saturated credit -- would be the getattr-default fault in arithmetic:
+    a caller that forgot to measure the hold would be indistinguishable from a glance
+    that earned nothing, for ever and in the quiet direction. It raises instead.
     """
     if reason in (rows.FOCUS_RAISED_ADDRESSED, rows.FOCUS_RAISED_REPLY):
         return 1.0
+    if reason == rows.FOCUS_RAISED_LOOK:
+        if amount is None:
+            raise ValueError(
+                "a look's amount is the HELD duration's credit "
+                "(`look_credit`), and it has no default: pass `amount=`")
+        return max(0.0, min(1.0, float(f) + float(amount)))
     adds = rows.FOCUS_RAISE_ADDS.get(reason)
     if adds is not None:
         return max(0.0, min(1.0, float(f) + adds))
     raise ValueError(f"not a reason F rises for: {reason!r}")
+
+
+def look_credit(held_s: float) -> float:
+    """What one attentive episode held `held_s` seconds has earned IN TOTAL.
+
+    **TASK 227 / RYAN-DECISIONS 93, and the shape is Ryan's sentence.** "A brief glance
+    should barely register. Prolonged looking for 5-10 seconds might strongly increase
+    it's rate" (2026-10-18 22:3xZ, verbatim). Before 227 a look was a flat
+    `FOCUS_LOOK` 0.2 per EPISODE EDGE, so his 0.89 s flap of perception's flag earned
+    what ten seconds of looking earned, 31 times in fifty minutes.
+
+        credit(h) = FOCUS_LOOK_FULL * x ** FOCUS_LOOK_CURVE
+        x         = clamp((h - FOCUS_LOOK_FLOOR_S)
+                          / (FOCUS_LOOK_FULL_S - FOCUS_LOOK_FLOOR_S), 0, 1)
+
+    with today's constants (floor 2.0 s, full 5.0 s, full credit 0.6, curve 2.0):
+
+        1 s  -> 0.0000   the band stays SILENT; a glance earns NOTHING, not a little
+        2 s  -> 0.0000   the floor itself
+        3 s  -> 0.0667   silent
+        4 s  -> 0.2667   trailing
+        5 s  -> 0.6000   FOLLOW, by construction -- `FOCUS_LOOK_FULL` is the band edge
+        60 s -> 0.6000   saturated, so a minute of staring is one held look and no more
+
+    **IT IS A TOTAL AND NOT AN INCREMENT, and that is what makes it tick-rate
+    independent.** `MomentTask._raise_for_looks` pays only the DIFFERENCE between this
+    and what the current episode has already been credited, so a 1 Hz tick and a 5 Hz
+    tick leave the same level -- which the per-edge raise could only do by refusing to
+    look at the duration at all. A rate expressed per tick is the "a rate over an
+    edge-driven writer" fault waiting for the loop period to change.
+
+    **THE SHAPE IS CONVEX ON PURPOSE**: `d(credit)/d(held)` is 0 at the floor and
+    greatest at saturation, which is the arithmetic of "attentive should accelerate".
+    A negative or unreadable hold earns 0.0 rather than raising: the scene's
+    `attentive_since` is `None` when it did not say, and the caller skips that case
+    before it ever gets here, but a float that went backwards inside an episode is a
+    reading and not a credit.
+    """
+    try:
+        held = float(held_s)
+    except (TypeError, ValueError):
+        return 0.0
+    span = rows.FOCUS_LOOK_FULL_S - rows.FOCUS_LOOK_FLOOR_S
+    if not span > 0.0:
+        #: A floor at or past saturation is a misconfiguration, not a cliff: the
+        #: look is all-or-nothing at the floor rather than dividing by zero.
+        return rows.FOCUS_LOOK_FULL if held >= rows.FOCUS_LOOK_FULL_S else 0.0
+    x = (held - rows.FOCUS_LOOK_FLOOR_S) / span
+    if x <= 0.0:
+        return 0.0
+    if x >= 1.0:
+        return rows.FOCUS_LOOK_FULL
+    return rows.FOCUS_LOOK_FULL * math.pow(x, rows.FOCUS_LOOK_CURVE)
+
+
+def his_turn_live(conversation: Mapping[str, Any]) -> bool:
+    """Is the conversation the scene is reporting HIS? TASK 227 STEP 1.
+
+    **RYAN-DECISIONS 93: "only your turn resets focus (the robot's own greetings and
+    remarks no longer do)".** `_raise_focus` set `F` to 1.0 on the scene's conversation
+    STATE, and both of the states it fires on can be produced by the robot talking to
+    itself:
+
+      `speaking`  is `speaking_state.writer().describe()["busy"]`, a BARE BOOLEAN about
+                  the robot's own audio going out. It carries no source, no role and no
+                  session -- the row underneath it has `session_id` and `run_id`, and
+                  the scene projects neither -- so a presence greeting, a social remark
+                  and an inner-life remark are all indistinguishable from a reply here.
+      `to_robot`  is `runs_in_flight > 0 or onset_busy` on `rows.SCENE_SESSION`, and a
+                  social remark (`social/submit.remark_turn`) and a presence greeting
+                  (`mind_loop/loop.py:1155`) are BOTH submitted on that same `reachy`
+                  session, so each of them puts a run in flight and reads as his turn.
+                  (The inner life's own pass is already excluded, on the session, by
+                  task 220.)
+
+    So neither state is evidence about WHOSE turn it is, and the brief's "a turn whose
+    `source` is in `HIS_TURN_SOURCES`" has no turn and no source to read at that call
+    site. The evidence that does exist is on the row already, and it is the scene's,
+    filtered by that very owner:
+
+      `onset_busy`               the microphone's effective onset. Only a PERSON drives
+                                 it; the robot's own audio is `speaking`, never this.
+      `since_last_turn_end_s`    the age of the newest `turns` row with
+                                 `role=TURN_ROLE_HIS` AND `source IN HIS_TURN_SOURCES`
+                                 on this session (`SceneTask._since_last_turn_end`,
+                                 task 220). The robot's own rows carry `social`,
+                                 `presence`, `iv_proposal*` or NULL and cannot reach it.
+
+    **`None` IS "NO EVIDENCE", AND IT ANSWERS FALSE.** A missing key and "no turn of his
+    has ever been seen" are the same answer here on purpose, and it is the fail-closed
+    one: the level is not reset by something we cannot attribute to him. That is the
+    opposite direction from a `.get(..., 0.0)`, which would read every absence as a turn
+    that just ended.
+
+    The window is `rows.ENDED_QUIET_S`, the scene's OWN definition of when a
+    conversation is over -- not a new knob, and not one of RYAN-DECISIONS 95's five.
+    Inside it the robot's reply IS his exchange, which is why step 1 needs no separate
+    allowance for a reply: his turn that caused it is what the window sees.
+    """
+    if not isinstance(conversation, Mapping):
+        return False
+    if bool(conversation.get("onset_busy")):
+        return True
+    since = conversation.get("since_last_turn_end_s")
+    if not isinstance(since, (int, float)) or isinstance(since, bool):
+        return False
+    return float(since) <= rows.ENDED_QUIET_S
 
 
 def focus_keys(*, resolved: Sequence[str], present: Sequence[str]) -> list[str]:
@@ -721,8 +841,10 @@ __all__ = [
     "focus_keys",
     "focus_row",
     "glance_aside_period_s",
+    "his_turn_live",
     "hold_window_s",
     "interruptible_reading",
+    "look_credit",
     "moment_row",
     "openness_for",
     "openness_row",
@@ -949,7 +1071,8 @@ class Moment:
 
     # ---- the notes ---------------------------------------------------
 
-    def note(self, who: str, reason: str) -> float:
+    def note(self, who: str, reason: str, *,
+             amount: float | None = None) -> float:
         """An interaction with `who`. Returns the new `F`. Writes nothing.
 
         A LOOK IS NOT A REASON (design 3.1), so a caller that wants to answer a
@@ -957,9 +1080,13 @@ class Moment:
         anything outside the three reasons, which is what makes "a glance raises
         F" a mutant this module's vocabulary refuses rather than a number to get
         wrong.
+
+        `amount` is forwarded and never defaulted here: since task 227 a look's
+        amount is `look_credit(held_s)` on the scene's hold, and `raise_to` is
+        the one place that decides what a missing amount means (it refuses).
         """
         now = self._clock()
-        f = raise_to(self.focus_of(who, now), reason)
+        f = raise_to(self.focus_of(who, now), reason, amount=amount)
         self._focus[who] = (f, reason, now)
         return f
 
@@ -1799,10 +1926,26 @@ class MomentTask:
         self.focus_raised = 0
         #: TASK 142 PART 2: the two inputs RYAN-DECISIONS 43 named, each counted so a
         #: census can say which one is doing the work -- and so `looks_raised` 0 with
-        #: people attentive reads as the edge detector being broken rather than as a
-        #: quiet room, which is the fault 142 Part 0 was.
+        #: people attentive reads as the look input being broken rather than as a
+        #: quiet room, which is the fault 142 Part 0 was. Since 227 it counts the TICKS
+        #: THAT PAID the ramp and not the episodes; `describe()` carries the warning.
         self.looks_raised = 0
         self.thoughts_raised = 0
+        #: TASK 227 STEP 1: THE TURNS THAT WERE NOT HIS. A conversation state the
+        #: robot produced by talking to itself -- a presence greeting, a social
+        #: remark, an inner-life remark -- no longer sets `F` to 1.0, and this is
+        #: the reading that says so on a live box. `focus_not_his` climbing while
+        #: `focus_raised` does not is the fix working; both flat with him in frame
+        #: and speaking is the raise having stopped altogether, which is the
+        #: opposite fault and reads identically in `focus_raised` alone.
+        #:
+        #: **IT COUNTS TICKS AND NOT UTTERANCES**, because `_raise_focus` is
+        #: sampled on the scene's cadence and not fired on an edge (see its
+        #: docstring): one social remark the robot takes eight ticks to say is
+        #: eight here, exactly as the raise it replaces would have been eight
+        #: `focus_raised`. A publish read that wants the number of REMARKS reads
+        #: the `social.submit` rows, not this.
+        self.focus_not_his = 0
         #: TASK 146 ITEM 1: ticks the hold was ARMED on and ticks it was
         #: RELEASED on, counted apart because the pair is the only thing that
         #: distinguishes "no conversation happened" from "the hold never armed".
@@ -1824,15 +1967,20 @@ class MomentTask:
         self.hold_ticks = 0
         self.hold_releases = 0
         self.hold_episodes = 0
-        #: **THE LOOK'S EDGE, keyed by person, holding the scene's own
-        #: `attentive_since`.** A look has to fire ONCE PER EPISODE and the scene
-        #: publishes a LEVEL (`attentive`) with a duration beside it, so raising on the
-        #: level would ramp: `FOCUS_LOOK` added on every tick a held look lasts would
-        #: reach 1.0 in three ticks and make a stare stronger than being spoken to. The
-        #: duration is monotone WITHIN an episode and resets at a new one, so a DROP in
-        #: it (or its first appearance) is the edge -- the same shape as the opening
-        #: cursor, without a second reader of the ledger.
-        self._attentive_seen: dict[str, float] = {}
+        #: **THE LOOK'S EPISODE, keyed by person: `(attentive_since, credited)`.**
+        #: The scene publishes attention as a LEVEL (`attentive`) with a HELD DURATION
+        #: beside it; the duration is monotone WITHIN an episode and resets at a new
+        #: one, so a DROP in it (or its first appearance) is the episode edge -- the
+        #: same shape as the opening cursor, without a second reader of the ledger.
+        #:
+        #: **TASK 227 PUT A SECOND NUMBER IN HERE AND IT IS WHAT BOUNDS THE RAMP.** The
+        #: raise is no longer once per edge: `look_credit(held)` is a TOTAL for the
+        #: episode and each tick pays `total - credited`, so a held look accelerates
+        #: toward `FOCUS_LOOK_FULL` and stops there however long it is held and however
+        #: fast this task ticks. Pre-227 this held the stamp alone and one flat
+        #: `FOCUS_LOOK` was added per edge, which is the 0.89-s-flap-earns-0.2 defect
+        #: RYAN-DECISIONS 93 names.
+        self._attentive_seen: dict[str, tuple[float, float]] = {}
         #: The thought's once-per-(person, episode), keyed as the gate's `_acted` is and
         #: for the same reason: a want sits in the held queue and is re-offered every
         #: tick until it acts or expires, so one raise per offer would ramp too.
@@ -2806,14 +2954,15 @@ class MomentTask:
 
     def _raise_focus(self, conversation: dict[str, Any], present: list[str], *,
                      people: list[dict[str, Any]] | None = None) -> int:
-        """A turn by EITHER PARTY raises focus to 1.0 on a person key. TASK 142 PART 0.
+        """**HIS TURN** raises focus to 1.0 on a person key. TASK 142 PART 0, 227 STEP 1.
 
-        **AND A LOOK FROM THE PERSON RAISES IT BY `FOCUS_LOOK`** (142 Part 2,
-        RYAN-DECISIONS 43's "noticing attention from a person (looking at the robot)").
-        Read from the scene's own `attentive` / `attentive_since` pair and from nothing
-        else, which is this task's own rule, and fired on the EPISODE EDGE rather than
-        the level -- see `_attentive_seen`. It is additive and never a gate, so a turn
-        still dominates it: three looks reach the follow band where one turn does.
+        **AND A LOOK FROM THE PERSON RAISES IT BY `look_credit(held_s)`** (142 Part 2,
+        RYAN-DECISIONS 43's "noticing attention from a person (looking at the robot)";
+        the amount became a ramp on the HELD duration in task 227 and was a flat
+        `FOCUS_LOOK` 0.2 per EPISODE EDGE before that). Read from the scene's own
+        `attentive` / `attentive_since` pair and from nothing else, which is this task's
+        own rule -- see `_raise_for_looks`. It is additive and never a gate, so a turn
+        still dominates it: a turn SETS 1.0 where a full held look adds the follow band.
 
         **THE FAULT THIS CLOSES.** `Moment.note` is the only writer of the focus
         map and had NO PRODUCTION CALLER anywhere in `brain/src` or `mind/src`.
@@ -2855,6 +3004,23 @@ class MomentTask:
         The REASON is the design's closed vocabulary, `rows.FOCUS_RAISED_*`, so a
         census can tell a level raised by his voice from one raised by the
         robot's reply.
+
+        **AND SINCE TASK 227 THE TURN HAS TO BE HIS** (RYAN-DECISIONS 93: "only your
+        turn resets focus (the robot's own greetings and remarks no longer do)"). The
+        state alone could not say whose turn it was: `speaking` is a bare boolean about
+        the robot's own audio, and `to_robot` is a run in flight on `rows.SCENE_SESSION`
+        -- which a social remark and a presence greeting both produce, because both are
+        submitted on that same session. `his_turn_live` is the whole discriminator and
+        its docstring carries the argument and the two readings it is built from. A
+        state the robot produced on its own is counted in `focus_not_his` and raises
+        nothing, so the greeting at 21:30:17Z and the remark at 21:30:56Z that reset
+        their own clock on him would now leave the level where his last turn left it.
+
+        **THE REPLY ARM STAYS AND IT IS NOT AN EXCEPTION.** A reply carries NONE of his
+        source at this call site, so it is admitted by HIS TURN being inside the scene's
+        own conversation window and not by being a reply: `FOCUS_RAISED_REPLY` keeps its
+        writer and the census keeps the distinction, and the robot speaking with no turn
+        of his behind it is refused by the same clause that refuses `to_robot`.
         """
         raised = self._raise_for_looks(people or [], present)
         state = conversation.get("state")
@@ -2863,6 +3029,9 @@ class MomentTask:
         elif state == rows.CONVERSATION_TO_ROBOT:
             reason = rows.FOCUS_RAISED_ADDRESSED
         else:
+            return raised
+        if not his_turn_live(conversation):
+            self.focus_not_his += 1
             return raised
         #: `resolved=()`: the roster resolves no diarizer tag to a person key and
         #: this module invents no join. `focus_keys`'s docstring has the whole
@@ -2880,21 +3049,42 @@ class MomentTask:
 
     def _raise_for_looks(self, people: list[dict[str, Any]],
                          present: list[str]) -> int:
-        """One raise per ATTENTIVE EPISODE, per person. TASK 142 PART 2.
+        """A look is worth ITS HELD DURATION, per person. TASK 142 PART 2, 227 STEP 2.
 
-        **THE EDGE IS A DROP IN `attentive_since`, OR ITS FIRST APPEARANCE.** The scene
-        publishes attention as a level with a duration beside it, and the duration grows
-        within an episode and resets when a new one begins (`scene.py`'s
-        `_attentive_since`), so a decrease is a new episode and an increase is the same
-        look still being held. Raising on the level instead would add `FOCUS_LOOK` every
-        tick and make a held stare stronger than being spoken to in three ticks, which
-        is the "a per-person LEVEL persisted is a trap" family (task 135) in a counter.
+        **THE EPISODE IS STILL A DROP IN `attentive_since`, OR ITS FIRST APPEARANCE, AND
+        THE AMOUNT IS NO LONGER THE EDGE.** The scene publishes attention as a level with
+        a duration beside it; the duration grows within an episode and resets when a new
+        one begins (`scene.py`'s `_attentive_since`), so a decrease is a new episode and
+        an increase is the same look still being held.
+
+        Until 227 the edge was the whole input: one flat `FOCUS_LOOK` 0.2 per episode, so
+        a 0.89 s flap of perception's flag earned what ten seconds of looking earned, and
+        31 episodes in fifty minutes pinned `F` at 1.000 (RYAN-DECISIONS 93: "I've barely
+        looked directly at it and it's done nothing at all except stare directly at me
+        for 45 minutes"). Now each tick pays the DIFFERENCE between `look_credit(held)`
+        and what this episode has already been credited:
+
+          * a glance under `FOCUS_LOOK_FLOOR_S` pays EXACTLY ZERO, for ever, however
+            often it repeats -- "a brief glance should barely register";
+          * a hold accelerating toward `FOCUS_LOOK_FULL_S` pays the convex ramp, so the
+            RATE rises with the hold -- "attentive should accelerate";
+          * at saturation it stops: `credited` reaches `FOCUS_LOOK_FULL` and the episode
+            pays nothing more however long it is held -- which is the bound that keeps a
+            level read per tick from being the ramp-to-1.0 trap (task 135's family) this
+            function's own edge rule was written to avoid.
+
+        **TICK-RATE INDEPENDENT BY CONSTRUCTION**, because the credit is a TOTAL on the
+        hold and not a rate per tick: halve the loop period and the same held look leaves
+        the same level. A per-tick amount would have made the loop period a focus knob.
 
         A PERSON WHO IS NOT PRESENT IS NOT LOOKED AT: the key must be in `present`, so a
         stale scene row cannot raise the level of somebody who has gone. And
         `attentive_since` of `None` means "the scene did not say", which is not zero
-        seconds and is not an edge -- it is skipped rather than guessed, the
+        seconds and is not a hold -- it is skipped rather than guessed, the
         null-is-not-zero rule the scene's own builder states for `absence_before_s`.
+        `looks_raised` counts the TICKS THAT PAID, so it no longer equals the episode
+        count: `/health`'s `looks_raised` 0 with people attentive still means the input
+        is dead, and the pair to read it against is now the ramp's own arithmetic.
         """
         raised = 0
         for person in people:
@@ -2902,8 +3092,9 @@ class MomentTask:
             if not isinstance(who, str) or who not in present:
                 continue
             if not person.get("attentive"):
-                #: The episode is over, so the next one is a fresh edge. Forgetting the
-                #: stamp here is what makes look, away, look TWO raises rather than one.
+                #: The episode is over, so the next one starts from zero credit.
+                #: Forgetting the stamp here is what makes look, away, look TWO
+                #: episodes rather than one held look.
                 self._attentive_seen.pop(who, None)
                 continue
             since = person.get("attentive_since")
@@ -2914,14 +3105,22 @@ class MomentTask:
             except (TypeError, ValueError):
                 continue
             seen = self._attentive_seen.get(who)
-            self._attentive_seen[who] = since
-            if seen is not None and since >= seen:
-                continue                      # the same look, still held
+            #: A DROP (or a first appearance) is a new episode, so the credit starts
+            #: again; an increase is the same look and keeps what it has been paid.
+            credited = 0.0 if seen is None or since < seen[0] else seen[1]
+            owed = look_credit(since) - credited
+            if owed <= 0.0:
+                self._attentive_seen[who] = (since, credited)
+                continue
             try:
-                self._moment.note(who, rows.FOCUS_RAISED_LOOK)
+                self._moment.note(who, rows.FOCUS_RAISED_LOOK, amount=owed)
             except Exception:  # noqa: BLE001 - a note never costs a tick
                 log.warning("moment: raising focus for a look failed", exc_info=True)
+                #: The cursor still moves to the new episode: a failed note that
+                #: left `credited` behind would pay the same hold again next tick.
+                self._attentive_seen[who] = (since, credited)
                 continue
+            self._attentive_seen[who] = (since, credited + owed)
             self.looks_raised += 1
             self.focus_raised += 1
             raised += 1
@@ -3064,10 +3263,20 @@ class MomentTask:
                 "migrations_empty": self.migrations_empty,
                 "migrations_stale": self.migrations_stale,
                 #: TASK 142 PART 2: which of RYAN-DECISIONS 43's inputs is doing the
-                #: work. `looks_raised` 0 with people attentive is the edge detector
-                #: broken, not a quiet room.
+                #: work. `looks_raised` 0 with people attentive is the look input
+                #: broken, not a quiet room. **SINCE 227 IT COUNTS THE TICKS THAT
+                #: PAID, NOT THE EPISODES**: a held look pays over several ticks of
+                #: the ramp and a sub-floor glance pays on none, so it is no longer
+                #: an episode count and a census that reads it as one over-counts
+                #: the long looks and misses the short ones entirely. The episode
+                #: rate lives on `person.attentive_flip`.
                 "looks_raised": self.looks_raised,
                 "thoughts_raised": self.thoughts_raised,
+                #: TASK 227 STEP 1: the conversation states the robot produced on
+                #: its own, refused. Read BESIDE `focus_raised`: this climbing with
+                #: that flat is the robot no longer resetting its own clock on him;
+                #: both flat while he talks is the raise gone.
+                "focus_not_his": self.focus_not_his,
                 #: TASK 146 ITEM 1. The pair is the reading: `held` 0 with
                 #: `focus_raised` above zero is the hold never arming, and
                 #: `hold_episodes` is how many conversations it has held across.

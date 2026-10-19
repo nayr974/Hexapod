@@ -3891,6 +3891,12 @@ other worker's box; a brief names the box it is for.
   float step under the edge and did land exactly on it at 0.6, which a change
   to the band edge would spend in silence; the checkable form is
   `FOCUS_LOOK * FOCUS_LOOK_REACHES > FOCUS_FOLLOW_F` strictly (142 Part 2).
+  **Those two constants were REMOVED by task 227** (a look is a ramp on the
+  held duration now, not a flat per-edge amount); the rule is unchanged and
+  its live spellings are `FOCUS_LOOK_FULL > FOCUS_FOLLOW_F` strictly and
+  `FOCUS_OWN_THOUGHT * FOCUS_OWN_THOUGHT_REACHES > FOCUS_FOLLOW_F`, both in
+  `tests/rules/test_social_focus_inputs.py`. Named here rather than silently
+  rewritten, because the example is the thing somebody greps for.
 - A HAND-FOLDED UPSTREAM CHANGE IS INVISIBLE TO `git log`: s2.3 (e9728a2f,
   parent 9247a736, before the halving) carried the halving's constants
   folded in by hand, so its message could assert "assumes the halved 8-20 s
