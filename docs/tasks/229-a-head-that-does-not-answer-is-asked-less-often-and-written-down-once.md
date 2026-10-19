@@ -1,0 +1,75 @@
+# 229: a head that does not answer is asked less often, and written down once
+
+Box: **gx10-1** (perception's head fetch; the store; the Pi link). Author: the
+planning session, 2026-10-19 01:1xZ, on gx10-1's count during the antenna repair
+(2026-10-18 01:11Z to 03:12Z) and Ryan's word tonight ("the robot is shut down for
+now, but keep working"). Serves **`docs/architecture/personality.md` section 2.1**
+(the room model's camera leg and its honesty about absence) and section 14's
+rule. Third person throughout.
+
+## The fault, measured (results 218 and gx10-1's 2026-10-18 readings)
+
+`HeadFetcher.fetch` (`perception/ingest_head.py:660`, called once per pull at
+`:1464`) writes one `swallowed_exception` ledger row per failed fetch at
+`site=ingest_head.fetch`, with no backoff. While the head is ABSENT from the
+network the failure is a `TimeoutError` and the timeout is the cadence: 23.75
+rows a minute (1,939 rows in 77.9 minutes, 01:11Z to 02:28Z). While the head is
+UP WITH NOTHING LISTENING the failure is a `ConnectionRefusedError` returned
+instantly, so the loop runs at the 14 Hz pull rate: 759.7 rows a minute (18,630
+rows in 24.4 minutes, 02:28Z to 02:53Z), rows 71 ms apart. The whole episode
+wrote 35,328 rows in about two hours and stopped only because the box lost
+power; a six-hour window would write about 8,550 rows absent and about 273,500
+refused. The class and the site are identical on every row, so the rows carry
+no information after the first. Tonight the Pi is switched off by Ryan's hand
+for the night with perception running, which is the same episode again unless
+something changes.
+
+## Steps
+
+0. **Re-read the premises** (`ingest_head.py:640-680` and the pull site at
+   `:1455-1470`, the swallow-row writer and `SWALLOWED_SITES`, the camera leg's
+   counters on `tick_summary` (`camera_ok`, `connection`, `frames_in`,
+   `pull_hz`), and whether the pull loop has any pacing today), and count the
+   rows since Ryan's shutdown tonight by hour and class as the baseline. Record
+   any line that does not reproduce.
+
+1. **The fetch backs off.** A failed fetch schedules the next attempt on a
+   bounded exponential (the worker names the floor and ceiling; the ceiling in
+   the tens of seconds, since a head that returns should be seen inside that),
+   reset to the pull rate on the first success; a refused connection and a
+   timeout take the same schedule, since the difference between them is the
+   network's and not the robot's. The pull loop's other work (nothing else
+   depends on the fetch, the worker confirms) is untouched.
+
+2. **One row per transition, plus a counter.** The swallow row at
+   `ingest_head.fetch` is written on the TRANSITION (the first failure after a
+   success, with its class; the first success after failures, with the outage's
+   length and attempt count), never per attempt; a counter on `tick_summary`
+   (attempts, failures, the current backoff, the outage's start) carries the
+   rest, so a census can read the outage's shape from two rows and one counter
+   instead of thirty-five thousand rows. The two failure classes are kept
+   distinct on the row (absent against refused), because they told two
+   different stories on 2026-10-18.
+
+3. **Tests.** A fetcher driven against a refusing endpoint for a simulated hour
+   writes one transition row and a bounded number of attempts (the schedule's
+   count), never one per 71 ms; against a timing-out endpoint the same; the
+   first success writes the closing row with the outage's length; by
+   reverse-apply the pre-fix fetcher writes a row per attempt (the live defect,
+   a count asserted). The replay arm on gx10-1 (perception is in the span).
+
+4. **The publish read**, which tonight provides for free: with the Pi still
+   off, the swallow rows per hour at `ingest_head.fetch` before and after the
+   restart, with the counter's shape beside them; and when Ryan switches the
+   robot back on, the closing transition row with the outage's length, and the
+   first frame's age.
+
+## Acceptance
+
+Results 229 with the baseline count, steps 1 to 3 landed with the reverse-apply
+red, the replay line, the publish read, and the 2.1 audit row annotated in the
+same push as the code. FULL receipt (perception), announced to gx10-2 with its
+tree and due time. Order on gx10-1: inside 227's window if the receipt has not
+launched (both are perception, one FULL receipt), else immediately after 227 and
+before 225; meanwhile perception is STOPPED while the Pi is off (ruled 2026-10-19
+01:1xZ), restarted in the ordered form when Ryan says the robot is back.
