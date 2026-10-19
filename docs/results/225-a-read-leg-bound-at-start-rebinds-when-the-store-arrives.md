@@ -7,6 +7,13 @@ policy follows a person; it cannot without a frame), under section 14's rule.
 The two sections are the brief's own header, re-read here: brief 225 names
 **2.1**, **3.1** and section 14's rule.
 
+**AMENDED 2026-10-19, the commit after this file's**: the same row now also
+carries **227 act one's and 229's** annotations, landed there at gx10-1's ask
+after this file found that their deferral to "230's 2.1 move" had pointed at
+nothing (section 9, item 3, which carries what landed and keeps the gap
+readable). Everything below describes 225's own clause and is unchanged by it;
+rows 719 and 720 were untouched by both commits.
+
 **Audit row moved by this push: 2.1, one row** — the FIRST of the three
 `| 2.1 |` rows in section 14, the one whose system cell is the section's own
 headline claim (`room model: faces, anonymous banks, identity rungs, objects,
@@ -323,6 +330,20 @@ is wrong in its noun while the substance is right:**
   returns that one commit). So a reader sent to "step 4(a)'s commit" finds the
   limitation recorded, and the honest correction is **"the commit's own file,
   not its message"**, not "it was never recorded".
+* **AND THAT IS A CORRECTION OF GX10-1'S OWN FINDING, not only of the brief's
+  attribution.** gx10-1 reported "neither commit contains either" and "a reader
+  sent to the commit finds nothing and may conclude the limitation was never
+  recorded" — in two messages, into the handoff at 08:08Z, and again in the
+  brief for this record, which asked for that sentence to be published here. It
+  is wrong: `7c2b7256` recorded the limitation in the file it added, which is
+  the stronger place for it than a message would have been. gx10-1 also
+  reported the phrase as being on origin "only in brief 225"; `git grep -i
+  "retry cannot help" origin/main` returns **six files** (*measured here*),
+  including the two that matter most — the one that recorded the limitation
+  (`tools/restart_ordered.py:31`) and the one that is right about where it
+  lives (`tick.py:2308`, 225's own new comment, which cites results 219). Both
+  errors are the same shape as the fault they were about: a claim about where a
+  sentence lives, made without running the search that finds it.
 * **The sentence's home in the record is results 219** `:283-289` (the body) and
   `:871-876` (its owed list), and `:871` says "stated in the commit itself" —
   which is where the brief's wording came from, and is TRUE of the commit's
@@ -574,6 +595,18 @@ and whose legs rebound is its child, **1459972**, which is also unchanged, from
 activation, no restart, `NRestarts=0`, both pids alive for 1 h 37 m), and the
 pid that carries it is the child's.
 
+**gx10-1 broke that rule in the sentence where the pid WAS the proof**, which is
+the only place it costs anything: "the same process rebound its legs" is the
+whole arm, and the identity offered for "the same process" was the supervisor's
+wrapper. **And the two readings that replace it are better evidence than the pid
+ever was**, because neither is a number this session chose: `store.sock`'s own
+mtime (09:21) is 2 m 48 s younger than the process that needs it, and the sink's
+`degraded_s 170.016` lands within ~2 s of the brain's `ActiveEnterTimestamp`
+09:21:34 — the filesystem, systemd and the sink's own writer, three witnesses
+with no shared input, where a pid is one reading of one table. The pid is kept in
+the row above as the child's, with the wrapper's beside it so nobody re-derives
+the error from this file.
+
 ### 7.1 Degraded, then upgraded, in one process
 
 **DEGRADED** — read from `perception.log`, **because the store cannot carry its
@@ -719,6 +752,24 @@ wrote to a log nothing reads. Temporary, bounded, and visible as
    `| 2.1 |` rows returns 0, 0, 0). 225 did not take another task's annotation
    onto the row it moved — not its content to write — and names the state here
    and in the audit's `Dated` line so it is not inferred from silence.
+
+   **CLOSED THE SAME DAY, 2026-10-19, in the commit after this file's**
+   (amended in place rather than rewritten, so the gap and its cause stay
+   readable): gx10-1, as the session whose yielded row caused the gap, asked for
+   both annotations to be landed on the row 225 had just moved, and they were —
+   227 act one (the per-episode median yaw ratio on `person.attentive_flip`
+   `yaw_median` / `prior_yaw_median` / `prior_yaw_n` at `version` 2, the
+   six-band `tick_summary` distribution on Ryan's own threshold edges,
+   `ATTENTION_YAW_MAX` unchanged at 0.35 with the cone's row EMPTY as ruled, and
+   `ATTENTION_AWAY_MIN_S` 10.0 taking his evening from 31 episodes to 26 through
+   the real tracker) and 229 (the two ceilings by failure class, one row per
+   transition, the `head_fetch` counter, 24.83 rows a minute → 1 and 0.38 → 7.40
+   ticks a second), each citing its own results file so a reader can get from
+   the row to the measurement. **Rows 719 and 720 were not touched by that
+   commit either**, and the same checks were run (section 11.1). What is OWED
+   from those two tasks remains theirs: 229's closing transition row waits on
+   Ryan's power-on, and 227's cone row stays empty until the distribution has a
+   day of data and he rules on the table.
 
 ---
 
