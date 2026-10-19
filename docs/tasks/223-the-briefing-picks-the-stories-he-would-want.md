@@ -117,3 +117,5 @@ writes 9's prose line at the landing). One receipt (LIGHT unless the span says
 FULL), announced to gx10-1 with its tree and due time. Report once at done.
 Order on gx10-2: after 222, before 207; then 207, 199, results 205's open
 section.
+
+LANDED AND DONE 2026-10-19 06:09Z (gx10-2): the task at 6e261f29 (gates223 LIGHT green, 9,419 passed plus 14 skipped), results section 7 at d85ac294 and 7.2 amended at f7fbc3d5 after gx10-1's population read refuted the first catch-up mechanism (two triggers, one missing guard: the one model-dependent nightly leg has no readiness condition and no retry across its window; brief 232). Shaped and unbuilt: 7.3, each surface's provenance carrying its own state (absent, stale with its date, present) instead of a membership list. The interest frame's digest reach-back is RYAN-DECISIONS 96.

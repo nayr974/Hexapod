@@ -1,0 +1,94 @@
+# 232: the one nightly leg that needs the model waits for it, and tries again
+
+Box: **gx10-2** (mind code and the brain's scheduler; no unit on gx10-2 imports
+them); **gx10-1** publishes at its next gated brain restart and reads the first
+nightly after it. Author: the planning session, 2026-10-19 06:1xZ, on results 223
+section 7.2 (gx10-2's finding, gx10-1's population read). Serves
+**`docs/architecture/personality.md` section 7.3** (the nightly becoming: "a
+failed one recorded as a gap its dependants can see and retried for the same
+date") and section 14's rule; the 7.3 audit row reads LIVE and its retry clause
+is not true of the tree, so the row moves with this brief. Third person.
+
+## The fault, measured (results 223 section 7.2; the queries live there)
+
+785 `nightly:*` job rows, every one a dated one-shot, 21 legs over 39 nights,
+`last_status` 782 success, 1 timeout, 2 error; `becoming` owns BOTH errors and
+is the one leg that needs a model call. The two have different triggers: the
+2026-10-17 leg fired at the brain's boot catch-up on 2026-10-18 21:19:33Z, 4.6
+minutes into the engine's weight load, and died in 0.546 s on `ConnectError`;
+the 2026-09-28 leg fired on the scheduled grid at 08:45:00.404Z into an ordinary
+bad minute of Tier A (32 gateway rows 08:44 to 08:47Z, 4 with an error) and died
+in 0.369 s. Neither was retried; both digests are lost, and `mind.becoming`
+still holds the 2026-10-16 digest, which `digest.py:243`'s date guard correctly
+refuses for any later day, so the briefing's interest frame (223) has run
+without its richest surface since.
+
+The tree's own retry is narrower than 7.3 says (verify these in the hour): the
+per-(faculty, date) stamp makes a FAILED leg count as missing
+(`mind/nightly.py:454-468`, `stamped` true only on `success`; `missing_for` at
+`:517`), and `brain/scheduler/nightly.py:478-506` re-arms the window job for
+the missing legs, but only while `now` is INSIDE that night's window. A leg
+that fails at the window's end, or at a boot catch-up outside it, is never
+offered its date again, because the next window targets the next date. The
+one-shot job row `nightly:becoming@<date>` carries the `error` and the
+scheduler never re-fires a dated one-shot. Twenty green legs beside one red is
+the shape nobody reads.
+
+## Steps
+
+0. **Re-read the premises** (the stamp and `missing_for`; the window resume at
+   `brain/scheduler/nightly.py:478-506` and the boot catch-up it refuses; where
+   `becoming` makes its model call and how `GatewayFailed` reaches the stamp;
+   `tools/quiet_gate.py`'s engine-answering clause, the one tracked reader of
+   "Tier A is up" by its live argv, which is reused and not retyped). Record
+   any line that does not reproduce.
+
+1. **A readiness condition on the model-dependent leg.** Before `becoming`
+   fires, the engine must answer (the quiet gate's clause 3 shape: the port
+   from the live argv, `/v1/models` 200); if it does not, the leg is DEFERRED
+   inside its window (re-armed after a bounded delay the worker names) and
+   stamped `deferred` with the reason, never `error`. The deterministic legs
+   are untouched; only the leg whose spec declares a model call takes the
+   condition, read from the faculty's own declaration and not a name list.
+
+2. **A retry for the same date across the window's end.** A leg stamped
+   `error` or `deferred` for date D is offered D again at the next window (and
+   at the next boot catch-up that finds it) for up to N days, N the worker's
+   with its reason (the digest's inputs are ledger rows and keep; a digest
+   three days late is still that day's digest), after which it is stamped
+   `abandoned` with the count, a gap its dependants can see. The rule "fan-out
+   is non-atomic, do not wholesale re-run" stays: only the missing legs for D
+   run, by the stamp, as today.
+
+3. **The one-shot job row follows the stamp**, or is replaced by the stamp as
+   the record of the leg: a reader of `jobs` sees a retried leg as retried,
+   not as a dated row frozen at `error`. The worker chooses the shape and
+   says why in the results.
+
+4. **Tests.** The pre-fix scheduler leaves a FAILED `becoming` for D unoffered
+   once the window for D closes (the live defect, a count asserted by
+   reverse-apply); the fixed one offers D at the next window and stamps
+   success; a leg deferred on a non-answering engine fires when it answers and
+   never writes `error`; the deterministic legs' behaviour is unchanged (a
+   count of their runs per night equal before and after); the N-day bound
+   stamps `abandoned` and stops. Fixtures stamp in the clock domain the
+   scheduler reads (the 180 job grid's lesson; the robot's zone, not the
+   box's).
+
+5. **The publish read** (gx10-1, at the first nightly after the publish): the
+   2026-10-17 `becoming` digest produced on the retry (its date on the
+   `mind.becoming` row), or the leg's `deferred`/`abandoned` stamp with its
+   reason; `/health.nightly` for the night; counts with queries. The
+   2026-09-28 digest is past any sane N and is recorded as lost.
+
+## Acceptance
+
+Results 232 with the chain and queries, steps 1 to 4 landed with the
+reverse-apply red, the 7.3 audit row moved in the same push as the code (the
+retry clause now true of the tree; the planning session writes 7.3's prose
+line at the landing). Receipt by `tools/receipt_mode.py` (brain scheduler and
+mind: LIGHT), announced to gx10-1 with its tree and due time. Order on gx10-2:
+after 230, before 226 (226 waits on 227's landing; 232's paths,
+`brain/scheduler/nightly.py` and `mind/nightly.py`, are disjoint from 227's
+span). RYAN-DECISIONS 96 (how old a digest the interest frame may use) is a
+separate knob on `digest.py:243`'s guard and is not this brief's.
