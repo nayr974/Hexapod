@@ -1,5 +1,20 @@
 # 236: one spelling for the tracker rung
 
+**WITHDRAWN 2026-10-19 11:53Z, minutes after it was numbered, on gx10-2's retraction verified
+at the writer.** Not a live defect. `frame_who` reads the frame's own `who` FIRST
+and returns it unchanged, so `id:`, `anon:` and `tr:` all pass through in
+perception's spelling (`gaze.py:1064` writes `who=entity.key`, placed on the frame
+at `:490`); the `track:` ladder runs only for a frame carrying NO `who`, an older
+perception's, a deliberate and documented legacy path pinned by
+`tests/rules/test_social_gaze_policy.py:831`. And `3cf370a4` did not introduce the
+spelling: `track:` was in its parent (3 hits) and dates from `0365c8fd`
+(2026-09-30); the provenance sentence below is false. The guard this brief
+proposed (the two spellings held equal) would have broken a working path. The
+census's 12 `track:` rows against 0 `anon:` is 224's zero live exposure showing
+through (no keyed frame has run yet, the body off), not a broken contract. The
+planning session numbered a brief on a claim it did not open the function for; the
+file stays as the record of that. Nothing below is to be built.
+
 Box: **gx10-2** (brain code; a half-hour change). Author: the planning session,
 2026-10-19 12:0xZ, on gx10-2's read confirmed by gx10-1's census. Serves
 **`docs/architecture/personality.md` section 3.1** (the gaze policy: the person

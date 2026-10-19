@@ -2757,7 +2757,7 @@ other worker's box; a brief names the box it is for.
   entry about the fault that froze `passed` at 22 while `dropped` climbed to
   8,429, which is itself the stale-citation rule this file states three
   paragraphs about); fixed brain-side in
-  `frame_who` (3cf370a4, roster-key space: `id:<label>` else `track:<id>`; AND THAT COMMIT INVENTED THE TRACKER RUNG'S SPELLING, `track:` where perception writes `tr:` (`people.py:414,588`), so a fix for a namespace mismatch shipped a second one a rung down, 12 `track:` pose rows against 1,072 `tr:` person keys and 0 `anon:` pose rows ever; brief 236, gx10-2, 2026-10-19; a rung's spelling has one owner both packages import): on 2026-10-09 with Ryan in the room and identified,
+  `frame_who` (3cf370a4, roster-key space: `id:<label>` else `track:<id>`; A CLAUSE WRITTEN HERE AT 2026-10-19 12:0xZ SAYING THAT COMMIT INVENTED `track:` WAS FALSE AND STOOD TWENTY MINUTES: `track:` dates from 0365c8fd (2026-09-30) and is the deliberate legacy ladder for a frame carrying no `who`, while 224's frames carry perception's own key and pass through `frame_who` unchanged on every rung; the '12 `track:` pose rows against 0 `anon:` ever' was 224's zero live exposure (the body off), not a broken contract; brief 236 withdrawn. The planning session numbered the brief and wrote the clause from two readers' agreement without opening the one function, and gx10-2 retracted it at the writer; the stale-claim rule inside the rules file, a third time): on 2026-10-09 with Ryan in the room and identified,
   `passed` froze at 22 while `dropped` climbed to 8,429 and the relay's cursor
   tracked the document's seq in lockstep (a healthy feed discarded whole),
   which from outside read as `policy: follow`, i.e. working; the fault dates
