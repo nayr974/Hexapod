@@ -84,6 +84,7 @@ from .ingest_head import (
     ERROR,
     FRESH,
     LEDGER_SOURCE,
+    SKIPPED,
     UNCHANGED,
     AppRestarter,
     Config,
@@ -99,8 +100,17 @@ from .row_keys import (
     APP_RESTART_SUPPRESSED,
     CAMERA_FAULT,
     CAMERA_RECOVERED,
+    HEAD_FETCH_RECOVERED,
     STORE_UPGRADED,
     SWALLOWED_WRITER,
+    TICK_HEAD_ATTEMPTS,
+    TICK_HEAD_BACKOFF_S,
+    TICK_HEAD_FAIL_CLASS,
+    TICK_HEAD_FAILURES,
+    TICK_HEAD_FETCH,
+    TICK_HEAD_OUTAGE_S,
+    TICK_HEAD_OUTAGE_SINCE,
+    TICK_HEAD_SKIPPED,
     TICK_STARTED,
     TICK_STOPPED,
     TICK_SUMMARY,
@@ -853,6 +863,9 @@ class PerceptionTick:
         #: Dropped `counters` paths already logged, so the warning is once per
         #: process per path rather than once a minute for ever (Part I).
         self._counter_drops_logged: set[str] = set()
+        #: TASK 229: once per process, not once per summary row -- a warning on
+        #: every row for the life of a replay is a log nobody reads.
+        self._head_snapshot_warned = False
         self._clock = clock
         self._sleep = sleep
         self._summary_every_s = summary_every_s
@@ -921,6 +934,16 @@ class PerceptionTick:
             c.frames_dark += 1
         elif result.kind == ERROR:
             c.frames_errors += 1
+        elif result.kind == SKIPPED:
+            # TASK 229: a tick the head's backoff declined counts in NEITHER
+            # column. `frames_errors` means "an attempt was made and failed"
+            # to every reader of `tick_summary.faults.errors`, and counting
+            # non-attempts there would inflate the one number a reader uses to
+            # size an outage, under its own name. The declined ticks are
+            # counted under `head_fetch.skipped`, where they say what they are;
+            # `attempts + skipped == ticks` is the identity that keeps them
+            # findable.
+            pass
         # Last wins, and a 503 or a transport error leaves the previous frame
         # standing rather than blanking it -- the window's newest named frame.
         if result.etag:
@@ -946,6 +969,26 @@ class PerceptionTick:
                 "pull_hz": self.config.pull_hz,
                 **fault.detail,
             })
+
+        # 1b. TASK 229: the head fetch's own recovery, once, on the first
+        # success after failures. Written HERE and not in the fetcher, so
+        # every transition row this module produces goes out of one place in
+        # one order (`camera_fault`, this, `camera_recovered`), and the fetcher
+        # keeps holding no ledger.
+        #
+        # WHY IT IS NOT `camera_recovered`, which is ten lines below and looks
+        # like the same edge: that row fires only once `dark_after_s` 15 s has
+        # elapsed, so an outage shorter than fifteen seconds produces fetch
+        # failures and no camera row at all; and it describes the CAMERA's
+        # state where this describes the FETCH's exception class and attempt
+        # count. Measured on the live store for the 2026-10-19 episode: 679
+        # `swallowed_exception` rows beside 15 `camera_fault` and 0
+        # `camera_recovered`, all one event. A census that wants outages reads
+        # this one; a census that wants the camera's health reads that one; and
+        # neither double-counts the other.
+        recovery = self.ingest.take_head_fetch_recovery()
+        if recovery is not None:
+            self.ledger.append({"event": HEAD_FETCH_RECOVERED, **recovery})
 
         # 2. the recovery, once, on the transition back
         if health.state == CAMERA_OK and self._camera_was != CAMERA_OK:
@@ -1187,9 +1230,46 @@ class PerceptionTick:
             # froze for seventeen hours. `last_ok_ts` separates "never wrote"
             # from "wrote and stopped".
             "store": self._store_snapshot(),
+            # TASK 229: the head fetch's three window counters and four gauges.
+            # Lifted off the ingest BY NAME, like `camera`, `camera_ok` and
+            # `store` above, because the ingest is NOT in `self.stages` and the
+            # `stage_counters` walk cannot see it (see `row_keys`'
+            # TICK_HEAD_FETCH note). The window counters are TAKEN here, which
+            # is why this is called exactly once per row.
+            TICK_HEAD_FETCH: self._head_fetch_snapshot(),
             "decoder": self.ingest.decoder_info.name,
             "decoder_device": self.ingest.decoder_info.device,
             "connection": self.ingest.connection_mode,
+        }
+
+    def _head_fetch_snapshot(self) -> dict[str, Any]:
+        """`tick_summary.head_fetch`, or an all-zero shape when the ingest
+        cannot answer.
+
+        GUARDED RATHER THAN ASSUMED, for the reason `_store_snapshot` is: a
+        replay and a test inject their own ingest (`tick.py`'s `--replay`,
+        `tests/rules/test_perception_ingest.py`), and a fake with no
+        `head_fetch_snapshot` must not cost the summary row. The fallback is an
+        all-zero dict with the declared keys present and the gauges `None`,
+        never `{}` and never a missing key: an absent key and a zero counter
+        are different claims, and a reader that has to tell "the ingest could
+        not answer" from "nothing happened" gets `attempts` 0 with
+        `outage_since` None either way -- so the absence is recorded where it
+        can be seen, in the log, once.
+        """
+        snap = getattr(self.ingest, "head_fetch_snapshot", None)
+        if callable(snap):
+            return snap()
+        if not self._head_snapshot_warned:
+            self._head_snapshot_warned = True
+            log.warning(
+                "perception: this ingest has no head_fetch_snapshot(), so "
+                "%s on tick_summary is an all-zero placeholder (task 229)",
+                TICK_HEAD_FETCH)
+        return {
+            TICK_HEAD_ATTEMPTS: 0, TICK_HEAD_SKIPPED: 0, TICK_HEAD_FAILURES: 0,
+            TICK_HEAD_BACKOFF_S: 0.0, TICK_HEAD_FAIL_CLASS: None,
+            TICK_HEAD_OUTAGE_SINCE: None, TICK_HEAD_OUTAGE_S: None,
         }
 
     def _store_snapshot(self) -> dict[str, Any] | None:

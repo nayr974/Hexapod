@@ -313,6 +313,94 @@ CAMERA_RECOVERED = "camera_recovered"
 APP_RESTART_REQUESTED = "app_restart_requested"
 APP_RESTART_SUPPRESSED = "app_restart_suppressed"
 
+# ----------------------------------------------------------------- task 229
+# THE HEAD FETCH'S OWN RECOVERY ROW, and why it is a new event rather than a
+# wider `swallowed_exception`.
+#
+# Brief 229 step 2 asks the swallow row at `ingest_head.fetch` to carry, on the
+# first success after failures, "the outage's length and attempt count".
+# IT CANNOT. `SWALLOWED_WRITES` is exactly seven keys and is ONE DESIGN SHARED
+# WITH THE GATEWAY'S HALF in `brain/row_keys.py` -- same event name, same seven
+# keys, `source` telling them apart, so one query finds every swallowed
+# exception in the robot (`swallow.py`'s own header). Widening it here would
+# change a row another process also writes. And the closing edge is a SUCCESS:
+# there is no exception to swallow, so a `swallowed_exception` row for it would
+# be a row about an exception that did not happen.
+#
+# So the episode is written on two rows of two kinds, each honest about what it
+# is, and the brief's intent is met without bending either:
+#   * the OPENING edge is the existing `swallowed_exception` row, now written
+#     ONCE per outage (and again if the failure class changes) instead of once
+#     per attempt. Its `exc_type` already carries the class. No shape change.
+#   * the CLOSING edge is this row, written once on the first success, carrying
+#     the outage's length, its attempt count and the attempts the backoff
+#     declined to make.
+#
+# THE NAME AND SHAPE FOLLOW `CAMERA_RECOVERED`, which is the same edge one layer
+# up and is written by the same `_publish` ("the recovery, once, on the
+# transition back"). Two reasons not to reuse that row instead: it fires only
+# after `dark_after_s` 15 s has elapsed, so a shorter outage produces no camera
+# row at all while still producing fetch failures; and it is about the CAMERA's
+# state (dark, frozen, error) where this is about the FETCH's exception class.
+# A census that wants outages counts this one; a census that wants the camera's
+# health counts that one. Measured 2026-10-19 on the live store for the episode
+# this task exists for: 679 `swallowed_exception` rows beside 15 `camera_fault`
+# rows and 0 `camera_recovered`, all describing one event.
+HEAD_FETCH_RECOVERED = "head_fetch_recovered"
+
+#: Which failure the backoff was holding when the head came back, one of
+#: `FETCH_FAIL_CLASSES`. Spelled `fail_class` and not a bare `class`: the row
+#: goes in a store whose `ledger.json` is read with `json_extract` by hand all
+#: night, and one generic word is how `pcm_sec` against `pcm_seconds` happened.
+HEAD_FETCH_CLASS = "fail_class"
+#: The first failed attempt of the outage, ISO, converted from the fetcher's
+#: monotonic stamp the way `CameraHealth._recompute` already converts
+#: `_fault_since` -- `_iso(time.time() - (now - since))` -- so the row carries
+#: an instant a reader can join on rather than an uptime.
+HEAD_FETCH_SINCE = "since"
+#: Its length in seconds at the moment of recovery, so no reader subtracts.
+HEAD_FETCH_SECONDS = "seconds"
+#: Attempts actually MADE during the outage, failures included. Against
+#: `HEAD_FETCH_SKIPPED` this is what says the backoff worked: on 2026-10-19 the
+#: live code made 678 attempts in 183 s and this rule makes 20.
+HEAD_FETCH_ATTEMPTS = "attempts"
+#: Ticks on which the backoff DECLINED to attempt. The denominator of the
+#: saving, and the number that distinguishes "the backoff held" from "the head
+#: came back at once".
+HEAD_FETCH_SKIPPED = "skipped"
+
+HEAD_FETCH_RECOVERED_WRITES: frozenset[str] = frozenset({
+    EVENT, HEAD_FETCH_CLASS, HEAD_FETCH_SINCE, HEAD_FETCH_SECONDS,
+    HEAD_FETCH_ATTEMPTS, HEAD_FETCH_SKIPPED,
+})
+
+#: THE TWO FAILURE CLASSES, AND THE CLASSIFIER IS TOTAL.
+#:
+#: Brief 229 calls them "absent against refused". The vocabulary here is
+#: `refused` and `unreachable`, and the second word is deliberate: measured on
+#: the live store 2026-10-19, FOUR exception types have reached this site
+#: all-time (37,072 `ConnectionRefusedError`, 1,516 `TimeoutError`, 372
+#: `OSError`, 9 `ConnectionResetError`), and every one of them is an `OSError`
+#: subclass -- read from the interpreter, not from memory:
+#: `ConnectionRefusedError` and `ConnectionResetError` through `ConnectionError`,
+#: `TimeoutError` directly. So "absent" would be a claim this class cannot
+#: support: a reset is the app dying mid-connection with the Pi still on, and
+#: tonight's single reset at 00:52:59.550Z was exactly that -- the transition
+#: itself, not an absence. A row that said `absent` there would be read as "the
+#: Pi was off" about a moment when it was not.
+#:
+#: `ConnectionRefusedError` IS THE ONE SEPARABLE CASE, and the separation is
+#: what earns the two ceilings: something answered and said no, so the host is
+#: UP, the attempt cost nothing (no timeout), and the app can return in
+#: seconds. Everything else either costs a full `timeout_s` or means the host
+#: is not reachable at all. Hence a TOTAL classifier with no NULL bucket --
+#: one named type and a default -- rather than a map over four types that a
+#: fifth would fall out of (the census-whose-largest-bucket-is-NULL fault, in
+#: a classifier instead of a query).
+FETCH_FAIL_REFUSED = "refused"
+FETCH_FAIL_UNREACHABLE = "unreachable"
+FETCH_FAIL_CLASSES: tuple[str, ...] = (FETCH_FAIL_REFUSED, FETCH_FAIL_UNREACHABLE)
+
 #: `room.py`. The wake row (delivered or withheld) and task 36 Part D's
 #: redirected-write summary.
 WAKE = "wake"
@@ -684,7 +772,7 @@ SEV_RESUMED = "sev_resumed"
 #: unique in the tree, and a typo in one is a query that returns nothing.
 PERCEPTION_EVENTS: frozenset[str] = frozenset({
     TICK_STARTED, TICK_SUMMARY, TICK_STOPPED, STORE_UPGRADED,
-    CAMERA_FAULT, CAMERA_RECOVERED,
+    CAMERA_FAULT, CAMERA_RECOVERED, HEAD_FETCH_RECOVERED,
     APP_RESTART_REQUESTED, APP_RESTART_SUPPRESSED,
     WAKE, RETIRED_WRITE_SUMMARY,
     PERSON_ENTER, PERSON_LEAVE, PERSON_REAPPEAR, PERSON_IDENTITY_RESOLVED,
@@ -1233,6 +1321,71 @@ TICK_CONNECTION = "connection"
 #: a warning that carries on.
 TICK_STORE = "store"
 
+# ----------------------------------------------------------------- task 229
+# THE HEAD FETCH'S COUNTER, AND WHY IT IS A TOP-LEVEL KEY AND NOT A STAGE
+# COUNTER.
+#
+# Task 227 put a distribution at `tick_summary.stage_counters.persons` because
+# `stage_counters` walks `describe()` on everything in `PerceptionTick.stages`
+# and collects SCALARS ONLY. **That route is not available here and the reason
+# is structural, not a preference:** the ingest is NOT a stage. `tick.py:886`
+# calls `self.ingest.poll()` directly, BEFORE the `for stage in self.stages`
+# loop, so the walk cannot see it however its counters are shaped. The tick
+# holds the ingest BY NAME, which is why `camera`, `camera_ok`, `decoder`,
+# `connection` and `store` are already top-level keys lifted off it -- this
+# joins them.
+#
+# AND BECAUSE IT IS NOT UNDER `counters`, IT MAY CARRY A NON-SCALAR, which is
+# what the brief's "the outage's start" needs: an INSTANT is not a counter.
+# `TICK_LAST_FRESH_TS` is already an ISO instant at this level, so the row's own
+# convention carries it and nothing is bent to fit.
+#
+# THE ROW MIXES TOTALS AND GAUGES AND SAYS SO, because `stage_counters`' own
+# note warns a reader that it does not: `attempts`, `skipped` and `failures` are
+# THIS WINDOW's (reset when the row is written, like `ticks` and `frames_*`);
+# `backoff_s`, `fail_class`, `outage_since` and `outage_s` are GAUGES read off
+# the fetcher at write time. A rate comes from the three counters over
+# `window_s` on the same row; the four gauges answer "what is it doing right
+# now" and are never differenced across rows.
+TICK_HEAD_FETCH = "head_fetch"
+
+#: Attempts MADE this window. At the live `pull_hz` 14.0 a healthy 60 s window
+#: is about 840; through an outage the backoff's ceiling sets it (6 at the
+#: refused ceiling, 2 at the unreachable one).
+TICK_HEAD_ATTEMPTS = "attempts"
+#: Ticks this window on which the backoff DECLINED to attempt. `attempts +
+#: skipped == ticks` is the identity that says this pair partitions the
+#: window's ticks rather than counting something else, and a test asserts it.
+TICK_HEAD_SKIPPED = "skipped"
+#: Attempts this window that raised. Equal to `attempts` through an outage and
+#: 0 through a healthy window, so the pair tells an outage from a quiet camera
+#: without a second row.
+TICK_HEAD_FAILURES = "failures"
+#: The delay now in force, seconds; 0.0 when nothing is held back. That zero is
+#: unambiguous because a backoff of zero is not a state the schedule can be in:
+#: its smallest value is `HEAD_BACKOFF_FLOOR_S`.
+TICK_HEAD_BACKOFF_S = "backoff_s"
+#: The class the backoff is holding, or `None` when there is no outage. `None`
+#: and never `""`: sqlite3's shell renders the two identically and a reader
+#: filtering `IS NULL` would match nothing for ever (CLAUDE.md).
+TICK_HEAD_FAIL_CLASS = "fail_class"
+#: The first failed attempt of the CURRENT outage, ISO, or `None`. The instant
+#: brief 229 step 2 asks for.
+TICK_HEAD_OUTAGE_SINCE = "outage_since"
+#: Its length at this row, seconds, or `None`. On the row so a reader of ONE
+#: row knows how long the head has been gone without differencing two.
+TICK_HEAD_OUTAGE_S = "outage_s"
+
+#: The sub-object's own keys, declared as a set so a round trip can assert the
+#: writer's real dict EQUALS it -- the `*_WRITES` discipline one level down,
+#: which `faults` and `store` do not have and which is why a key dropped from
+#: either of those would pass every test it has today.
+TICK_HEAD_FETCH_WRITES: frozenset[str] = frozenset({
+    TICK_HEAD_ATTEMPTS, TICK_HEAD_SKIPPED, TICK_HEAD_FAILURES,
+    TICK_HEAD_BACKOFF_S, TICK_HEAD_FAIL_CLASS, TICK_HEAD_OUTAGE_SINCE,
+    TICK_HEAD_OUTAGE_S,
+})
+
 # ------------------------------------------------------- task 227 act one
 # THE YAW-RATIO DISTRIBUTION ON `tick_summary`, AND WHERE ON THE ROW IT LIVES.
 #
@@ -1297,7 +1450,7 @@ TICK_SUMMARY_WRITES: frozenset[str] = frozenset({
     TICK_PULL_HZ, TICK_STAGES, TICK_STAGE_COUNTERS, TICK_FAULTS, TICK_CAMERA,
     TICK_CAMERA_OK, TICK_CAMERA_DARK_S, TICK_CAMERA_FROZEN_S,
     TICK_LAST_FRESH_TS, TICK_LAST_ETAG, TICK_LAST_SEQ, TICK_DECODER,
-    TICK_DECODER_DEVICE, TICK_CONNECTION, TICK_STORE,
+    TICK_DECODER_DEVICE, TICK_CONNECTION, TICK_STORE, TICK_HEAD_FETCH,
 })
 
 #: `bench/31/gx10-1/partD/run_partd.py`, `bench/36/gx10-1/partB/remeasurement.md`
@@ -1308,6 +1461,12 @@ TICK_SUMMARY_READS: frozenset[str] = frozenset({
     TICK_IN_HZ, TICK_FRESH_HZ, TICK_STAGES, TICK_STAGE_COUNTERS, TICK_FAULTS,
     TICK_CAMERA, TICK_CAMERA_OK, TICK_LAST_SEQ, TICK_DECODER,
     TICK_DECODER_DEVICE, TICK_CONNECTION, TICK_STORE,
+    #: TASK 229 step 4's publish read is the first reader: the swallow rows per
+    #: hour at `ingest_head.fetch` before and after the restart WITH THE
+    #: COUNTER'S SHAPE BESIDE THEM, which is this key. Declared as a read at
+    #: the landing rather than left to be added later, because a `*_READS` set
+    #: that lags its own reader is the half of this module that catches nothing.
+    TICK_HEAD_FETCH,
 })
 
 #: `tick_summary.faults` -- `WindowCounters`, one level down.

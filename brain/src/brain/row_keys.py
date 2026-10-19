@@ -190,6 +190,16 @@ __all__ = [
 
     "APP_RESTART_SUPPRESSED",
     "CAMERA_FAULT",
+    "FETCH_FAIL_CLASSES",
+    "FETCH_FAIL_REFUSED",
+    "FETCH_FAIL_UNREACHABLE",
+    "HEAD_FETCH_ATTEMPTS",
+    "HEAD_FETCH_CLASS",
+    "HEAD_FETCH_RECOVERED",
+    "HEAD_FETCH_RECOVERED_WRITES",
+    "HEAD_FETCH_SECONDS",
+    "HEAD_FETCH_SINCE",
+    "HEAD_FETCH_SKIPPED",
     "CAMERA_RECOVERED",
     "EVENT",
     "GENERIC_KEYS",
@@ -401,6 +411,15 @@ __all__ = [
     "TICK_SUMMARY_WRITES",
     "TICK_TICKS",
     "TICK_WINDOW_S",
+    "TICK_HEAD_ATTEMPTS",
+    "TICK_HEAD_BACKOFF_S",
+    "TICK_HEAD_FAILURES",
+    "TICK_HEAD_FAIL_CLASS",
+    "TICK_HEAD_FETCH",
+    "TICK_HEAD_FETCH_WRITES",
+    "TICK_HEAD_OUTAGE_S",
+    "TICK_HEAD_OUTAGE_SINCE",
+    "TICK_HEAD_SKIPPED",
     "YAW_DIST_BUCKET_KEYS",
     "YAW_DIST_KEYS",
     "YAW_DIST_N",
@@ -542,6 +561,69 @@ TICK_STOPPED = "tick_stopped"
 STORE_UPGRADED = "store_upgraded"
 CAMERA_FAULT = "camera_fault"
 CAMERA_RECOVERED = "camera_recovered"
+
+# ----------------------------------------------------------------- task 229
+# MIRRORED from `perception/row_keys.py`, where the writer and the full
+# reasoning live, and held equal to it by
+# `tests/rules/test_row_keys.py::test_the_two_keys_modules_agree`.
+#
+# THE HEAD FETCH'S RECOVERY ROW. `HeadFetcher.fetch` wrote one
+# `swallowed_exception` row per FAILED ATTEMPT with no backoff: measured on the
+# live store, 785 rows a minute while the Pi's OS was up with its app down
+# (the failure is instant) and 24 a minute once it was powered off (the 3.0 s
+# timeout paced it), 38,969 rows all-time at that one site, every row carrying
+# the same class and the same site. Task 229 gives the fetch a bounded backoff
+# and writes the episode on two rows: the OPENING edge stays the existing
+# `swallowed_exception` row, now once per outage instead of once per attempt,
+# and the CLOSING edge is this one.
+#
+# WHY A NEW EVENT RATHER THAN A WIDER SWALLOW ROW: `SWALLOWED_WRITES` is
+# exactly seven keys and is one design shared with THIS module's half of it --
+# same event name, same keys, `source` telling them apart -- so widening it
+# would change a row the gateway also writes; and the closing edge is a
+# SUCCESS, with no exception to swallow.
+#
+# WHY IT IS NOT `CAMERA_RECOVERED`, the same edge one layer up: that row fires
+# only after `dark_after_s` 15 s, so a shorter outage produces fetch failures
+# and no camera row at all, and it describes the CAMERA's state where this
+# describes the FETCH's exception class and attempt count. Measured for the
+# 2026-10-19 episode: 679 swallow rows beside 15 `camera_fault` and 0
+# `camera_recovered`, all one event.
+HEAD_FETCH_RECOVERED = "head_fetch_recovered"
+
+#: Which failure the backoff was holding, one of `FETCH_FAIL_CLASSES`. Spelled
+#: `fail_class` and not a bare `class`, which is one generic word in a store
+#: read by hand with `json_extract` all night.
+HEAD_FETCH_CLASS = "fail_class"
+#: The first failed attempt of the outage, ISO.
+HEAD_FETCH_SINCE = "since"
+#: Its length in seconds at recovery, so no reader subtracts.
+HEAD_FETCH_SECONDS = "seconds"
+#: Attempts MADE during the outage. On 2026-10-19 the live code made 678 in
+#: 183 s where this rule makes about 20.
+HEAD_FETCH_ATTEMPTS = "attempts"
+#: Ticks the backoff DECLINED. The denominator of the saving.
+HEAD_FETCH_SKIPPED = "skipped"
+
+HEAD_FETCH_RECOVERED_WRITES: frozenset[str] = frozenset({
+    EVENT, HEAD_FETCH_CLASS, HEAD_FETCH_SINCE, HEAD_FETCH_SECONDS,
+    HEAD_FETCH_ATTEMPTS, HEAD_FETCH_SKIPPED,
+})
+
+#: THE TWO FAILURE CLASSES, and the classifier that produces them is TOTAL.
+#: Brief 229 calls them "absent against refused"; the second word here is
+#: `unreachable` because FOUR exception types have reached this site all-time
+#: (37,072 `ConnectionRefusedError`, 1,516 `TimeoutError`, 372 `OSError`, 9
+#: `ConnectionResetError`) and every one is an `OSError` subclass, so "absent"
+#: would be a claim the class cannot support: a reset is the app dying
+#: mid-connection with the Pi still on. `ConnectionRefusedError` is the one
+#: separable case -- something answered and said no, so the host is up and the
+#: attempt cost no timeout -- and everything else, seen or not yet seen, is
+#: `unreachable`. One named type and a default, so there is no NULL bucket for
+#: a fifth type to fall into.
+FETCH_FAIL_REFUSED = "refused"
+FETCH_FAIL_UNREACHABLE = "unreachable"
+FETCH_FAIL_CLASSES: tuple[str, ...] = (FETCH_FAIL_REFUSED, FETCH_FAIL_UNREACHABLE)
 APP_RESTART_REQUESTED = "app_restart_requested"
 APP_RESTART_SUPPRESSED = "app_restart_suppressed"
 WAKE = "wake"
@@ -866,7 +948,7 @@ SEV_RESUMED = "sev_resumed"
 
 PERCEPTION_EVENTS: frozenset[str] = frozenset({
     TICK_STARTED, TICK_SUMMARY, TICK_STOPPED, STORE_UPGRADED,
-    CAMERA_FAULT, CAMERA_RECOVERED,
+    CAMERA_FAULT, CAMERA_RECOVERED, HEAD_FETCH_RECOVERED,
     APP_RESTART_REQUESTED, APP_RESTART_SUPPRESSED,
     WAKE, RETIRED_WRITE_SUMMARY,
     PERSON_ENTER, PERSON_LEAVE, PERSON_REAPPEAR, PERSON_IDENTITY_RESOLVED,
@@ -1354,6 +1436,48 @@ TICK_CONNECTION = "connection"
 #: seventeen hours at `camera_ok: false` while the camera was fine.
 TICK_STORE = "store"
 
+# ----------------------------------------------------------------- task 229
+# THE HEAD FETCH'S COUNTER, MIRRORED. A TOP-LEVEL `tick_summary` key and not a
+# stage counter, and the reason is structural: the ingest is NOT in
+# `PerceptionTick.stages` (`tick.py:886` calls `self.ingest.poll()` directly,
+# before the stage loop), so the `stage_counters` walk cannot see it however
+# its counters are shaped. The tick holds the ingest by name, which is why
+# `camera`, `camera_ok`, `decoder`, `connection` and `store` are already
+# top-level keys lifted off it. Being outside `counters` it may also carry a
+# non-scalar, which is what the outage's START needs: an instant is not a
+# counter, and `TICK_LAST_FRESH_TS` is already an ISO instant at this level.
+#
+# TOTALS AND GAUGES ON ONE OBJECT, LABELLED: `attempts`, `skipped` and
+# `failures` are THIS WINDOW's and reset when the row is written; `backoff_s`,
+# `fail_class`, `outage_since` and `outage_s` are gauges read at write time and
+# are never differenced across rows.
+TICK_HEAD_FETCH = "head_fetch"
+
+#: Attempts MADE this window (about 840 in a healthy 60 s at `pull_hz` 14.0).
+TICK_HEAD_ATTEMPTS = "attempts"
+#: Ticks this window the backoff DECLINED. `attempts + skipped == ticks`.
+TICK_HEAD_SKIPPED = "skipped"
+#: Attempts this window that raised.
+TICK_HEAD_FAILURES = "failures"
+#: The delay now in force, seconds; 0.0 when nothing is held back.
+TICK_HEAD_BACKOFF_S = "backoff_s"
+#: The class being held, or `None` outside an outage -- `None` and never `""`,
+#: which sqlite3's shell renders identically.
+TICK_HEAD_FAIL_CLASS = "fail_class"
+#: The current outage's first failed attempt, ISO, or `None`.
+TICK_HEAD_OUTAGE_SINCE = "outage_since"
+#: Its length at this row, seconds, or `None`.
+TICK_HEAD_OUTAGE_S = "outage_s"
+
+#: The sub-object's keys, so a round trip can assert the writer's dict EQUALS
+#: them -- the `*_WRITES` discipline one level down, which `faults` and `store`
+#: do not have.
+TICK_HEAD_FETCH_WRITES: frozenset[str] = frozenset({
+    TICK_HEAD_ATTEMPTS, TICK_HEAD_SKIPPED, TICK_HEAD_FAILURES,
+    TICK_HEAD_BACKOFF_S, TICK_HEAD_FAIL_CLASS, TICK_HEAD_OUTAGE_SINCE,
+    TICK_HEAD_OUTAGE_S,
+})
+
 # ------------------------------------------------------- task 227 act one
 # THE YAW-RATIO DISTRIBUTION, AND WHERE ON THE ROW IT LIVES. MIRRORED from
 # `perception/row_keys.py`.
@@ -1407,7 +1531,7 @@ TICK_SUMMARY_WRITES: frozenset[str] = frozenset({
     TICK_PULL_HZ, TICK_STAGES, TICK_STAGE_COUNTERS, TICK_FAULTS, TICK_CAMERA,
     TICK_CAMERA_OK, TICK_CAMERA_DARK_S, TICK_CAMERA_FROZEN_S,
     TICK_LAST_FRESH_TS, TICK_LAST_ETAG, TICK_LAST_SEQ, TICK_DECODER,
-    TICK_DECODER_DEVICE, TICK_CONNECTION, TICK_STORE,
+    TICK_DECODER_DEVICE, TICK_CONNECTION, TICK_STORE, TICK_HEAD_FETCH,
 })
 
 TICK_SUMMARY_READS: frozenset[str] = frozenset({
@@ -1415,6 +1539,8 @@ TICK_SUMMARY_READS: frozenset[str] = frozenset({
     TICK_IN_HZ, TICK_FRESH_HZ, TICK_STAGES, TICK_STAGE_COUNTERS, TICK_FAULTS,
     TICK_CAMERA, TICK_CAMERA_OK, TICK_LAST_SEQ, TICK_DECODER,
     TICK_DECODER_DEVICE, TICK_CONNECTION, TICK_STORE,
+    #: TASK 229 step 4's publish read is the first reader.
+    TICK_HEAD_FETCH,
 })
 
 TICK_FAULT_WRITES: frozenset[str] = frozenset({

@@ -552,3 +552,141 @@ def test_the_recordings_attentive_episodes_survive_the_away_debounce(
     assert sum(bands.values()) == persons["yaw_n"], (persons["yaw_n"], bands)
     print(f"### MARKER 227-cone-agent {name} yaw distribution: "
           f"n={persons['yaw_n']} {bands}")
+
+
+# =====================================================================
+# TASK 229: THE REPLAY ARM, AND WHAT A REPLAY CAN AND CANNOT SAY
+#
+# BRIEF 229 step 3 asks for "the replay arm on gx10-1 (perception is in the
+# span)". IT CANNOT EXERCISE THE BACKOFF, and saying so is the point of this
+# block rather than something to discover from a green run.
+#
+# `--replay` does not use `HeadFetcher` at all: `tick.py:_replay` builds
+# `HeadIngest(config, fetcher=ReplayFetcher(seq, clock), clock=clock.mono)`,
+# and `ReplayFetcher.fetch` reads a row from the manifest. There is no socket,
+# no `ConnectionRefusedError`, no `TimeoutError`, and therefore no outage and
+# no backoff. An arm here asserting "the backoff held" would be asserting it
+# about a code path the replay never enters -- a green that means nothing.
+#
+# WHAT THE REPLAY IS THE RIGHT INSTRUMENT FOR, and it is not small: 229 adds a
+# FIFTH `FetchResult.kind`, a branch to `CameraHealth.observe`, a branch to
+# `PerceptionTick._count`, a new top-level key on every `tick_summary`, and a
+# new method contract every fetcher must answer. The replay runs the real
+# tick, the real health, the real counters and the real summary row over 370
+# and 682 recorded frames. So the arm is a REGRESSION arm: the recorded
+# sequences still replay clean, their rules still pass, and the new counter is
+# on their summary rows with the values a replay should produce.
+#
+# IT ALREADY CAUGHT ITS DEFECT, BEFORE IT RAN. `head_fetch_snapshot()` asks
+# the fetcher for three methods; `ReplayFetcher` had none of them, so
+# `summary_row()` would have raised `AttributeError` on the first summary of
+# every replay. Found by reading which fetcher `--replay` installs rather than
+# by watching this go red -- recorded here because the next person to add a
+# field to that row will reach for the live fetcher and forget this one.
+#
+# WHAT MAKES THIS FAIL: the sequence not replaying clean (the sibling arm's
+# own conditions), the `head_fetch` block missing or mis-keyed on the summary
+# row, or its values disagreeing with what a replay must produce -- `skipped`
+# 0 and no outage, because a replay declines nothing and has nothing to back
+# off from.
+# =====================================================================
+
+
+@pytest.mark.slow
+@pytest.mark.replay
+@pytest.mark.parametrize("name,frames", sorted(SEQUENCES.items()))
+def test_the_recorded_sequences_carry_the_head_fetch_counter(
+        tmp_path, name, frames):
+    """TASK 229's regression arm: the recordings still replay clean with the
+    fifth fetch kind and the new counter, and the counter is on their rows."""
+    seq = ARCHIVE / name
+    if not seq.is_dir():
+        pytest.skip(
+            f"no recording at {seq} -- this gate runs on gx10-1, where the "
+            f"sequences live outside the repo (CLAUDE.md's 5 MB rule).")
+    if shutil.which("uv") is None:                         # pragma: no cover
+        pytest.skip("no uv on PATH to build the overlay with")
+
+    from perception.row_keys import (
+        TICK_HEAD_ATTEMPTS,
+        TICK_HEAD_BACKOFF_S,
+        TICK_HEAD_FAIL_CLASS,
+        TICK_HEAD_FAILURES,
+        TICK_HEAD_FETCH,
+        TICK_HEAD_FETCH_WRITES,
+        TICK_HEAD_OUTAGE_S,
+        TICK_HEAD_OUTAGE_SINCE,
+        TICK_HEAD_SKIPPED,
+    )
+
+    watched = [seq / "manifest.jsonl", seq / "meta.json"]
+    before = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in watched}
+    listing_before = sorted(p.name for p in seq.iterdir())
+
+    report = tmp_path / f"{name}-229.json"
+    derived = tmp_path / f"{name}-229-derived"
+    cmd = (["uv", "run", "--no-sync", *_overlay(), "perception-tick",
+            "--replay", str(seq), "--assert-rules", "--report", str(report),
+            "--derived-dir", str(derived)])
+    run = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_S,
+                         cwd=str(UNIT.parents[1]),
+                         env={**os.environ, "PERCEPTION_MINT_CROPS": "0"})
+
+    assert {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in watched} == before, f"the replay changed {seq}"
+    assert sorted(p.name for p in seq.iterdir()) == listing_before
+
+    verdict = _stderr_verdict(run.stderr, tmp_path / f"{name}-229.stderr.txt")
+    assert run.returncode == 0, (
+        f"`{' '.join(cmd)}` exited {run.returncode}\n" + (verdict or "stderr clean"))
+    assert not verdict, verdict
+
+    #: THE ARTEFACT'S SIZE AND CONTENT BEFORE ITS EXIT CODE.
+    assert report.is_file(), f"no report at {report}"
+    raw = report.read_bytes()
+    print(f"### MARKER 227-cone-agent replay 229 {name}: report {len(raw)} bytes "
+          f"sha16 {hashlib.sha256(raw).hexdigest()[:16]}")
+    assert len(raw) > 1000, f"report is {len(raw)} bytes"
+    data = json.loads(raw)
+    assert data["ticks"] > 0, data
+
+    failed = {c["name"]: c.get("detail") for c in data["checks"]
+              if c.get("status") == "fail"}
+    assert not failed, failed
+    assert data["room"]["counters"]["entity_writes"] > 0, "the run saw nobody"
+
+    #: THE COUNTER, ON THE REPLAY'S OWN SUMMARY ROW, read through the real
+    #: `summary_row()` the report embeds.
+    summary = data["summary"]
+    assert TICK_HEAD_FETCH in summary, sorted(summary)
+    block = summary[TICK_HEAD_FETCH]
+    assert set(block) == set(TICK_HEAD_FETCH_WRITES), (
+        f"the writer's keys and the declared set disagree: {sorted(block)}")
+
+    #: THE VALUES A REPLAY MUST PRODUCE, asserted rather than merely present:
+    #: it attempts on every tick (it reads the manifest), declines none, and
+    #: has no outage to back off from. A `skipped` above zero here would mean
+    #: the live fetcher's backoff had somehow been installed on the replay
+    #: path, and a non-None `fail_class` would mean an outage the recording
+    #: cannot contain.
+    assert block[TICK_HEAD_ATTEMPTS] > 0, block
+    assert block[TICK_HEAD_SKIPPED] == 0, block
+    assert block[TICK_HEAD_BACKOFF_S] == 0.0, block
+    assert block[TICK_HEAD_FAIL_CLASS] is None, block
+    assert block[TICK_HEAD_OUTAGE_SINCE] is None, block
+    assert block[TICK_HEAD_OUTAGE_S] is None, block
+    #: `failures` is the manifest running out, which the last window may or may
+    #: not contain, so it is bounded rather than pinned.
+    assert 0 <= block[TICK_HEAD_FAILURES] <= block[TICK_HEAD_ATTEMPTS], block
+
+    #: AND NO CLOSING ROW: a replay has no outage, so `head_fetch_recovered`
+    #: must never appear. This is the arm that would see the recovery record
+    #: leaking out of a path that never had an outage.
+    from perception.row_keys import HEAD_FETCH_RECOVERED
+
+    events = [e for e in data["events"]
+              if e.get("type") == HEAD_FETCH_RECOVERED
+              or e.get("event") == HEAD_FETCH_RECOVERED]
+    assert events == [], f"a replay produced a recovery row: {events}"
+
+    print(f"### MARKER 227-cone-agent replay 229 {name} head_fetch: {block}")

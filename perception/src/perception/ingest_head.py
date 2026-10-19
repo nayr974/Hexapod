@@ -125,6 +125,7 @@ import datetime as _dt
 import http.client
 import importlib
 import logging
+import math
 import os
 import sys
 import time
@@ -139,9 +140,23 @@ from typing import Any, Protocol
 # nothing at all by its own contract. Kept to these two so the module stays as
 # close to standalone as it has always been in practice.
 from .row_keys import (
+    FETCH_FAIL_REFUSED,
+    FETCH_FAIL_UNREACHABLE,
+    HEAD_FETCH_ATTEMPTS,
+    HEAD_FETCH_CLASS,
+    HEAD_FETCH_SECONDS,
+    HEAD_FETCH_SINCE,
+    HEAD_FETCH_SKIPPED,
     SWALLOWED_SITE_HEAD_FETCH,
     SWALLOWED_SITE_HEAD_IDLE_RUNS,
     SWALLOWED_SITE_HEAD_IDLE_TURNS,
+    TICK_HEAD_ATTEMPTS,
+    TICK_HEAD_BACKOFF_S,
+    TICK_HEAD_FAIL_CLASS,
+    TICK_HEAD_FAILURES,
+    TICK_HEAD_OUTAGE_S,
+    TICK_HEAD_OUTAGE_SINCE,
+    TICK_HEAD_SKIPPED,
 )
 from .swallow import no_swallow_recorder
 
@@ -194,6 +209,145 @@ FAULT_REPORT_EVERY_S = 10.0
 #: daemon's restart once ... and do not request again for an hour."
 RESTART_AFTER_DARK_S = 120.0
 RESTART_COOLDOWN_S = 3600.0
+
+# ----------------------------------------------------------------- task 229
+# THE BACKOFF, AND IT IS A SKIPPED TICK AND NEVER A SLEEP.
+#
+# `HeadFetcher.fetch` wrote one `swallowed_exception` row per FAILED ATTEMPT
+# with no backoff. Measured on the live store for the two phases of one
+# episode: while the Pi's OS was up with the app down the failure is a
+# `ConnectionRefusedError` returned INSTANTLY, so the loop ran at the pull rate
+# and wrote 626 rows in 47.855 s (13.08 a second, 785 a minute); once it was
+# powered off the failure is a `TimeoutError` after `timeout_s` and the timeout
+# itself paced it, 52 rows in 132.430 s (24 a minute). 38,969 rows all-time at
+# this one site. The class and the site are identical on every row, so the rows
+# carry no information after the first.
+#
+# **WHY IT MUST BE A SKIPPED TICK.** `HeadIngest.poll()` is called from
+# `tick.py:886` INSIDE THE SINGLE-THREADED TICK, before the `for stage in
+# self.stages` loop that runs pose, detect, identify, assign, update, objects,
+# gist, sev, room, gaze, faces_feed and snapshot; and the loop already paces
+# itself (`tick.py:1256-1271`: tick, `next_at += period`, an overrun counter
+# with catch-up, then sleep to the deadline). So a backoff implemented as a
+# sleep, a longer `timeout_s`, or anything that blocks inside `fetch()` stalls
+# ELEVEN OTHER STAGES behind a dead camera -- and caveat 8's whole rule is that
+# every stage is called on every tick whatever the camera is doing, because a
+# stage that is not called cannot age a track.
+#
+# That is not hypothetical: it is what the absent phase already costs. Measured
+# on the two `tick_summary` rows before the stop, `ticks` 19 over `window_s`
+# 43.867 and 23 over 62.348 -- **0.43 and 0.37 ticks a second against a
+# configured `pull_hz` of 14.0**, because each blocking 3.0 s timeout paced the
+# entire tick. The eleven other stages ran 19 times in 44 seconds. So the
+# backoff's second and larger prize is the tick rate, not the row count.
+#
+# The decision is therefore taken BEFORE the attempt and returns at once with
+# `kind=SKIPPED`, so the tick's own pacer keeps the cadence and the stages run.
+
+#: The first delay after a failure. Roughly three pull periods at the live
+#: 14.0 Hz (71.4 ms), so a single refused fetch during an app restart costs
+#: almost nothing and the schedule still starts below half a second.
+HEAD_BACKOFF_FLOOR_S = 0.25
+
+#: Doubling. Named rather than written as a literal `2` in the arithmetic, so
+#: the schedule's shape is one thing a reader can change.
+HEAD_BACKOFF_FACTOR = 2.0
+
+#: The ceiling for a REFUSED head: something answered and said no, so the Pi's
+#: OS is up, the attempt cost no timeout, and the app can be back in seconds.
+#: 10 s is the low end of the brief's "tens of seconds" and the fastest of the
+#: two, because this is the case where a fast return is both cheap to watch for
+#: and likely.
+HEAD_BACKOFF_CEILING_REFUSED_S = 10.0
+
+#: The ceiling for an UNREACHABLE head: a timeout, no route, or a reset, every
+#: one of which costs a full `timeout_s` 3.0 s of the TICK. A powered-off Pi
+#: comes back in minutes, not seconds, and at 30 s the stall is 3 s in every 30
+#: -- a tenth of the tick's time rather than all of it.
+#:
+#: BRIEF 229 AMENDED 2026-10-19 01:02Z to allow two ceilings where the worker
+#: names the reason, against its first wording's "one schedule". The reason is
+#: the 33x rate difference above and the asymmetry in what an attempt COSTS:
+#: a refused attempt is free and a timeout is 3 s of twelve stages.
+HEAD_BACKOFF_CEILING_UNREACHABLE_S = 30.0
+
+#: `FetchResult.kind` for a tick the backoff declined to attempt. A FIFTH kind
+#: and not a reuse of `ERROR`, because `ERROR` means "an attempt was made and
+#: failed" to `CameraHealth._consecutive`, `WindowCounters.frames_errors` and
+#: the `fetch` stage timing alike, and a non-attempt counted as a failure is a
+#: counter changing meaning under its own name.
+SKIPPED = "skipped"
+
+
+def fetch_failure_class(exc: BaseException) -> str:
+    """Which backoff schedule this failure earns. TOTAL, by construction.
+
+    `ConnectionRefusedError` is the ONE separable case and the only one named:
+    something answered and said no, so the host is up and the attempt cost
+    nothing. Everything else -- `TimeoutError`, a bare `OSError` (no route),
+    `ConnectionResetError`, and anything not yet seen -- is `unreachable`.
+    Measured on the live store 2026-10-19, four types have reached this site
+    all-time (37,072 refused, 1,516 timeout, 372 OSError, 9 reset) and EVERY
+    ONE is an `OSError` subclass, read from the interpreter rather than from
+    memory, so a map over the four would have no way to be sure it was complete
+    and a fifth type would fall into a NULL bucket. One named type and a
+    default has no bucket to fall into.
+    """
+    return FETCH_FAIL_REFUSED if isinstance(exc, ConnectionRefusedError) else (
+        FETCH_FAIL_UNREACHABLE)
+
+
+def head_backoff_ceiling(fail_class: str) -> float:
+    """The ceiling for a class. Reads the pair above in one place so the two
+    constants cannot be paired differently at two call sites."""
+    return (HEAD_BACKOFF_CEILING_REFUSED_S if fail_class == FETCH_FAIL_REFUSED
+            else HEAD_BACKOFF_CEILING_UNREACHABLE_S)
+
+
+#: THE EXPONENT'S OWN CEILING, AND IT IS NOT COSMETIC. Derived, not written:
+#: the smallest number of doublings that takes the floor to or past the LARGER
+#: of the two ceilings. Past it the schedule is pinned anyway, so every further
+#: step is arithmetic nobody reads -- and that arithmetic OVERFLOWS.
+#:
+#: FOUND BY THIS TASK'S OWN REVERSE-APPLY, before it shipped, and it would have
+#: fired on the first night. `2.0 ** 1024` raises `OverflowError`, so a streak
+#: of 1,025 failed attempts kills the expression: 1,024 attempts at the refused
+#: ceiling is 2.84 HOURS of continuous outage, and at the unreachable ceiling
+#: 8.53 hours -- which is exactly the shape of the episode this task exists
+#: for, a Pi switched off for the night.
+#:
+#: AND IT WOULD NOT HAVE BEEN A CAMERA FAULT, IT WOULD HAVE BEEN A DEAD TICK.
+#: `_note_failure` is called from inside `fetch()`'s `except`, whose whole
+#: contract is that the caller never sees the failure; a raise there escapes
+#: `fetch()` into `poll()` and into `tick.py:886`, which sits OUTSIDE the `for
+#: stage in self.stages` try/except, so it takes the loop down. Perception
+#: would have stopped ticking overnight with the camera as the apparent cause.
+#:
+#: The repair is the ARITHMETIC being total rather than a `try` around it: a
+#: guard here would swallow the next bug in this expression, and the reason a
+#: raise is fatal is precisely that the handler above it swallows everything.
+MAX_BACKOFF_STEPS = math.ceil(math.log(
+    max(HEAD_BACKOFF_CEILING_REFUSED_S, HEAD_BACKOFF_CEILING_UNREACHABLE_S)
+    / HEAD_BACKOFF_FLOOR_S, HEAD_BACKOFF_FACTOR))
+
+
+def head_backoff_next(streak: int, fail_class: str) -> float:
+    """The delay after `streak` consecutive failed attempts, bounded.
+
+    `streak` is 1 on the first failure, so the first delay is the floor and
+    nothing is held back before a failure has happened. Bounded at the class's
+    ceiling, which is what makes the schedule's attempt count over any window
+    a number a test can assert instead of an unbounded doubling.
+
+    THE EXPONENT IS CLAMPED AND NOT ONLY THE RESULT. `min(floor * factor **
+    (streak - 1), ceiling)` is correct for every streak it can evaluate and
+    raises `OverflowError` on the ones it cannot; see `MAX_BACKOFF_STEPS`.
+    """
+    if streak < 1:
+        return 0.0
+    steps = min(streak - 1, MAX_BACKOFF_STEPS)
+    delay = HEAD_BACKOFF_FLOOR_S * (HEAD_BACKOFF_FACTOR ** steps)
+    return min(delay, head_backoff_ceiling(fail_class))
 
 #: The env var that arms the restart POST outside a test. Off unless the
 #: deployed unit's env file sets it; see `deploy/perception.service`.
@@ -607,6 +761,7 @@ class HeadFetcher:
 
     def __init__(self, config: Config, *,
                  swallowed: Callable[[str, BaseException], None] | None = None,
+                 clock: Callable[[], float] = time.monotonic,
                  ) -> None:
         #: TASK 113. The fetch handler returns an ERROR FetchResult, which the
         #: stage counts -- but the counter says "a fetch failed", not what it
@@ -620,6 +775,39 @@ class HeadFetcher:
         self._last_etag: str | None = None
         self._persistent: bool | None = None
         self._evidence: dict[str, Any] = {"probed": False}
+        # ------------------------------------------------------- task 229
+        #: THE SAME CLOCK `CameraHealth` TAKES, threaded from `HeadIngest` so
+        #: the health window and the backoff are one domain. Same keyword, same
+        #: `time.monotonic` default. A damper aged against the wrong clock is
+        #: silently inert (CLAUDE.md, `told_silent`), and these two are read
+        #: within one tick of each other.
+        self._clock = clock
+        #: Consecutive FAILED ATTEMPTS, never incremented by a skipped tick.
+        #: The schedule's exponent.
+        self._fail_streak = 0
+        #: The class the current outage is in, or None when there is no outage.
+        self._fail_class: str | None = None
+        #: The delay now in force, a gauge for the row. 0.0 outside an outage.
+        self._backoff_s = 0.0
+        #: The clock reading the next attempt is allowed at, or None.
+        self._next_attempt_at: float | None = None
+        #: The first failed attempt of the current outage, in `_clock`'s
+        #: domain. The ONE source for both the ISO instant and the length --
+        #: see `_outage_since_iso`.
+        self._outage_since: float | None = None
+        #: Attempts made and ticks declined during the current outage.
+        self._outage_attempts = 0
+        self._outage_skipped = 0
+        #: Window counters, reset by `take_window_counts()` when the summary
+        #: row is written -- the same lifetime as `WindowCounters`.
+        self._w_attempts = 0
+        self._w_skipped = 0
+        self._w_failures = 0
+        #: The closing record, set on the first success after failures and
+        #: TAKEN by the tick (swapped to None), never read: a per-event value
+        #: that survives its event is consulted by an event it does not belong
+        #: to (CLAUDE.md, the `_audio_run_id` rule).
+        self._recovery: dict[str, Any] | None = None
 
     # ---- what the endpoint turned out to allow -----------------------------
 
@@ -640,9 +828,160 @@ class HeadFetcher:
 
     # ---- the request -------------------------------------------------------
 
+    # ---- task 229: the backoff's own reading ------------------------------
+
+    def _outage_since_iso(self) -> str | None:
+        """The current outage's start as an ISO instant, or None.
+
+        ONE SOURCE FOR TWO FIELDS, AND THAT IS THE POINT. The length
+        (`seconds`, `outage_s`) is a difference in `_clock`'s domain; a reader
+        who wants the start as a joinable instant needs a WALL stamp. Taking
+        the wall stamp separately, at the open, makes `since + seconds` a wrong
+        instant under any injected clock -- the two-clock-domains fault, which
+        on this stack made a damper silently inert. Derived here from the
+        monotonic delta instead, exactly as `CameraHealth._recompute` derives
+        `_fault_since_ts` (`_iso(time.time() - (now - since))`), so the two
+        fields agree by construction in every clock domain, a test's included.
+        """
+        if self._outage_since is None:
+            return None
+        return _iso(time.time() - max(0.0, self._clock() - self._outage_since))
+
+    def backoff_snapshot(self) -> dict[str, Any]:
+        """The four GAUGES for `tick_summary.head_fetch`, read at write time.
+
+        Separate from `take_window_counts()` because these are state and those
+        are totals; `row_keys`' declaration says which is which, and mixing
+        them silently on one object is the thing that note exists to prevent.
+        """
+        since = self._outage_since
+        return {
+            TICK_HEAD_BACKOFF_S: round(self._backoff_s, 3),
+            TICK_HEAD_FAIL_CLASS: self._fail_class,
+            TICK_HEAD_OUTAGE_SINCE: self._outage_since_iso(),
+            TICK_HEAD_OUTAGE_S: (None if since is None
+                                 else round(max(0.0, self._clock() - since), 3)),
+        }
+
+    def take_window_counts(self) -> dict[str, Any]:
+        """The three WINDOW counters, and reset them. A TAKE, not a read.
+
+        Called once per `tick_summary`, so the row's `attempts + skipped`
+        equals that window's `ticks` and nothing accumulates across rows. Reset
+        here rather than by the caller because a counter whose reset lives in
+        another object is a counter two windows can share.
+        """
+        out = {
+            TICK_HEAD_ATTEMPTS: self._w_attempts,
+            TICK_HEAD_SKIPPED: self._w_skipped,
+            TICK_HEAD_FAILURES: self._w_failures,
+        }
+        self._w_attempts = self._w_skipped = self._w_failures = 0
+        return out
+
+    def take_recovery(self) -> dict[str, Any] | None:
+        """The closing record, once, or None. Swapped to None on the way out."""
+        out, self._recovery = self._recovery, None
+        return out
+
+    @property
+    def backoff_s(self) -> float:
+        """The delay now in force. 0.0 when nothing is held back."""
+        return self._backoff_s
+
+    def _skipped_result(self, t0: float, recv_mono: float) -> FetchResult:
+        """What a declined tick returns: a result, not an exception and not a
+        frame. `error` names the class being held so a reader of the result
+        knows WHY nothing was attempted, and `fetch_ms` is the real (near-zero)
+        cost of deciding, because that is what the tick's `fetch` timing
+        measured."""
+        return FetchResult(
+            kind=SKIPPED,
+            error=self._fail_class,
+            fetch_ms=(time.perf_counter() - t0) * 1000.0,
+            recv_ts=utcnow(),
+            recv_monotonic=recv_mono,
+            connection_reused=False,
+            arrived_at=time.time(),
+        )
+
+    def _note_failure(self, exc: BaseException) -> bool:
+        """Record a failed attempt and arm the next one. Returns True if this
+        is a TRANSITION worth a `swallowed_exception` row.
+
+        Two transitions earn a row and nothing else does: the FIRST failure of
+        an outage, and a failure whose CLASS differs from the one the outage
+        has been in -- which is the sequence the live episode actually took
+        (refused while the app was down, then unreachable once the Pi was
+        powered off, with one reset at the hand-off). Without the second
+        clause the 2026-10-19 episode would have written one row saying
+        `refused` and nothing at all about the three minutes of unreachable
+        that followed.
+        """
+        now = self._clock()
+        fail_class = fetch_failure_class(exc)
+        first = self._outage_since is None
+        if first:
+            self._outage_since = now
+            self._outage_attempts = 0
+            self._outage_skipped = 0
+        changed = fail_class != self._fail_class
+        if changed and not first:
+            #: A CLASS CHANGE RESTARTS THE RAMP. The exponent was derived under
+            #: the other class and the other ceiling, so carrying it forward
+            #: mixes two schedules: on the live episode it would have taken a
+            #: streak of 10 refused failures straight to the unreachable
+            #: ceiling, 30 s, with no quick attempts at all -- and in the other
+            #: direction (a powered-off Pi coming back with its app still down)
+            #: it would hold a 30 s wait over a head that is answering again.
+            #: The class change is itself new information; it costs a handful
+            #: of cheap attempts and buys each class its own ramp.
+            self._fail_streak = 0
+        self._fail_class = fail_class
+        self._fail_streak += 1
+        self._outage_attempts += 1
+        self._backoff_s = head_backoff_next(self._fail_streak, fail_class)
+        self._next_attempt_at = now + self._backoff_s
+        return first or changed
+
+    def _note_success(self) -> None:
+        """Clear the backoff and, if an outage was running, leave its record.
+
+        The record is LEFT rather than written: this object holds no ledger,
+        and `tick.py:_publish` is where every other transition row in this
+        module is written (`camera_fault`, `camera_recovered`), so the closing
+        row goes out from the same place and in the same order as its sibling.
+        """
+        if self._outage_since is not None:
+            self._recovery = {
+                HEAD_FETCH_CLASS: self._fail_class,
+                HEAD_FETCH_SINCE: self._outage_since_iso(),
+                HEAD_FETCH_SECONDS: round(
+                    max(0.0, self._clock() - self._outage_since), 3),
+                HEAD_FETCH_ATTEMPTS: self._outage_attempts,
+                HEAD_FETCH_SKIPPED: self._outage_skipped,
+            }
+        self._fail_streak = 0
+        self._fail_class = None
+        self._backoff_s = 0.0
+        self._next_attempt_at = None
+        self._outage_since = None
+        self._outage_attempts = 0
+        self._outage_skipped = 0
+
+    # ---- the request -------------------------------------------------------
+
     def fetch(self) -> FetchResult:
         t0 = time.perf_counter()
         recv_mono = time.monotonic()
+        # TASK 229: THE DECISION IS TAKEN BEFORE THE ATTEMPT, and returns at
+        # once. Never a sleep: `poll()` runs inside the single-threaded tick
+        # ahead of eleven other stages (see the backoff constants' note).
+        if self._next_attempt_at is not None and self._clock() < self._next_attempt_at:
+            self._w_skipped += 1
+            self._outage_skipped += 1
+            return self._skipped_result(t0, recv_mono)
+        self._w_attempts += 1
         reused = self._conn is not None
         try:
             if self._conn is None:
@@ -657,7 +996,12 @@ class HeadFetcher:
             resp = self._conn.getresponse()
             body = resp.read()
         except Exception as exc:  # noqa: BLE001 -- a failed pull is a result
-            self._swallowed(SWALLOWED_SITE_HEAD_FETCH, exc)
+            self._w_failures += 1
+            # TASK 229: ONE ROW PER TRANSITION, never one per attempt. 38,969
+            # rows at this site all-time said the same thing; this says it on
+            # the edge and leaves the rest to the counter.
+            if self._note_failure(exc):
+                self._swallowed(SWALLOWED_SITE_HEAD_FETCH, exc)
             self._drop()
             return FetchResult(
                 kind=ERROR,
@@ -669,6 +1013,12 @@ class HeadFetcher:
                 arrived_at=time.time(),
             )
 
+        # TASK 229: THE ATTEMPT COMPLETED, so the backoff is cleared and an
+        # outage that was running leaves its closing record. "Completed" and
+        # not "carried a frame": a 503 and a 304 are the app ANSWERING, which
+        # is what the fetch's backoff is about -- a camera with no frame is
+        # `CameraHealth`'s business and has its own rows.
+        self._note_success()
         self._note_connection(resp, local_port)
         if resp.will_close or not self._persistent:
             self._drop()
@@ -966,6 +1316,26 @@ class CameraHealth:
             self._consecutive += 1
             self._last_error = result.error
             self._last_status = result.status
+        elif result.kind == SKIPPED:
+            # TASK 229, AND THIS BRANCH IS LOAD-BEARING. A tick the backoff
+            # declined is NOT an observation: nothing was asked, so nothing
+            # was learned. Every field is left exactly as it was and
+            # `_recompute` is still called below, so the state goes on ageing
+            # toward `CAMERA_ERROR` on the clock while we stop probing --
+            # which is the truth: the camera IS in error, we are simply not
+            # asking it again this tick.
+            #
+            # WITHOUT THIS BRANCH A DEAD CAMERA READS HEALTHY. `SKIPPED` would
+            # fall to the `else` below, which is UNCHANGED's branch: it clears
+            # `_error_since`, zeroes `_consecutive`, and `_recompute` then
+            # finds no fault and publishes `camera_ok` true with the head
+            # switched off. The free zero, manufactured by the fix.
+            #
+            # And `_consecutive` is deliberately NOT incremented: it reaches a
+            # reader as `camera_fault.detail.consecutive`, where it means
+            # consecutive FAILURES, and counting non-attempts there is a
+            # counter changing meaning under its own name.
+            pass
         else:  # UNCHANGED: the socket is healthy; only the encoder is silent.
             self._dark_since = None
             self._error_since = None
@@ -1411,13 +1781,43 @@ class HeadIngest:
         self._cfg = config or Config.from_env()
         #: TASK 113: threaded to the fetcher this builds, so the one recorder
         #: the process holds reaches the handler that drops a frame.
-        self._fetcher = fetcher or HeadFetcher(self._cfg, swallowed=swallowed)
+        #: TASK 229: `clock` goes to the fetcher too, so the backoff and the
+        #: health window are one domain. A caller that supplies its own
+        #: `fetcher` owns its clock, which is what every test that builds a
+        #: `HeadFetcher` directly already does.
+        self._fetcher = fetcher or HeadFetcher(
+            self._cfg, swallowed=swallowed, clock=clock)
         if decoder is None:
             decoder, tried = probe_decoders(self._cfg.decoder)
             self.decoder_attempts = tried
         else:
             self.decoder_attempts = [f"{decoder.info.name}: supplied by the caller"]
         self._decoder = decoder
+        #: TASK 229: THE FETCHER IS CHECKED FOR THE COUNTER CONTRACT HERE, AND
+        #: REFUSED WITH ONE LINE, rather than guarded at every read.
+        #:
+        #: `head_fetch_snapshot()` asks the fetcher for these three and
+        #: `tick.py:summary_row` puts the answer on every `tick_summary`, so a
+        #: fetcher without them raises `AttributeError` inside the summary --
+        #: and `--replay` installs a DIFFERENT fetcher (`replay.ReplayFetcher`),
+        #: which is how this was found before the replay arm ran.
+        #:
+        #: A `getattr(..., None)` fallback here would be worse than a refusal:
+        #: it would publish zeros, and a zero counter and a fetcher that cannot
+        #: answer read identically on the row (CLAUDE.md -- a getattr default
+        #: cannot report ABSENT). Checked at CONSTRUCTION and not at the read,
+        #: because a long-running process must not carry a decision it cannot
+        #: act on, and the three tracked injection sites all satisfy it.
+        missing = [name for name in
+                   ("take_window_counts", "backoff_snapshot", "take_recovery")
+                   if not callable(getattr(self._fetcher, name, None))]
+        if missing:
+            raise TypeError(
+                f"{type(self._fetcher).__name__} is missing "
+                f"{', '.join(missing)}: a fetcher must answer the head-fetch "
+                f"counter contract, because tick_summary carries it on every "
+                f"row (task 229). `HeadFetcher` and `replay.ReplayFetcher` "
+                f"both implement it.")
         self.health = CameraHealth(self._cfg, clock=clock)
         self._clock = clock
         self._last_frame: Frame | None = None
@@ -1459,6 +1859,20 @@ class HeadIngest:
     @property
     def connection_evidence(self) -> dict[str, Any]:
         return self._fetcher.connection_evidence
+
+    # ---- task 229: the head fetch's row and counter ------------------------
+
+    def head_fetch_snapshot(self) -> dict[str, Any]:
+        """`tick_summary.head_fetch`: this window's three counters and the four
+        gauges, in one dict. The window counters are TAKEN, so this is called
+        once per summary row and not twice."""
+        row = self._fetcher.take_window_counts()
+        row.update(self._fetcher.backoff_snapshot())
+        return row
+
+    def take_head_fetch_recovery(self) -> dict[str, Any] | None:
+        """The closing `head_fetch_recovered` record, once, or None."""
+        return self._fetcher.take_recovery()
 
     def poll(self) -> tuple[FrameSlot, FetchResult]:
         result = self._fetcher.fetch()
@@ -1538,10 +1952,14 @@ def describe(ingest: HeadIngest) -> dict[str, Any]:
 __all__ = [
     "ARM_ENV", "CAMERA_DARK", "CAMERA_ERROR", "CAMERA_FROZEN", "CAMERA_OK",
     "DARK", "DEFAULT_CAMERA_URL", "DEFAULT_DAEMON_BASE", "DEFAULT_PULL_HZ",
-    "ERROR", "FRESH", "LEDGER_SOURCE", "MAX_PULL_HZ", "RESTART_ROUTE", "UNCHANGED",
+    "ERROR", "FRESH", "HEAD_BACKOFF_CEILING_REFUSED_S",
+    "HEAD_BACKOFF_CEILING_UNREACHABLE_S", "HEAD_BACKOFF_FACTOR",
+    "HEAD_BACKOFF_FLOOR_S",
+    "LEDGER_SOURCE", "MAX_PULL_HZ", "RESTART_ROUTE", "SKIPPED", "UNCHANGED",
     "AppRestarter", "CameraHealth", "Config", "Decoder", "DecoderInfo", "Fault",
     "FetchResult", "Frame", "FrameSlot", "HeadFetcher", "HeadIngest", "IdleProbe",
     "NeverIdle", "RestartBlocked", "RestartOutcome", "StoreIdleProbe",
-    "describe", "parse_etag", "probe_decoders", "restart_block_reason",
-    "under_test", "utcnow",
+    "describe", "fetch_failure_class", "head_backoff_ceiling",
+    "head_backoff_next", "parse_etag", "probe_decoders",
+    "restart_block_reason", "under_test", "utcnow",
 ]

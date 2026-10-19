@@ -39,13 +39,19 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 from perception.ingest_head import (  # noqa: E402
     ARM_ENV,
     CAMERA_DARK,
+    CAMERA_ERROR,
     CAMERA_FROZEN,
     CAMERA_OK,
     DARK,
     DEFAULT_PULL_HZ,
+    ERROR,
     FRESH,
+    HEAD_BACKOFF_CEILING_REFUSED_S,
+    HEAD_BACKOFF_CEILING_UNREACHABLE_S,
+    HEAD_BACKOFF_FLOOR_S,
     LEDGER_SOURCE,
     MAX_PULL_HZ,
+    SKIPPED,
     UNCHANGED,
     AppRestarter,
     CameraHealth,
@@ -57,9 +63,33 @@ from perception.ingest_head import (  # noqa: E402
     NeverIdle,
     RestartBlocked,
     StoreIdleProbe,
+    fetch_failure_class,
+    head_backoff_ceiling,
+    head_backoff_next,
     parse_etag,
     restart_block_reason,
     under_test,
+)
+from perception.row_keys import (  # noqa: E402
+    FETCH_FAIL_CLASSES,
+    FETCH_FAIL_REFUSED,
+    FETCH_FAIL_UNREACHABLE,
+    HEAD_FETCH_ATTEMPTS,
+    HEAD_FETCH_CLASS,
+    HEAD_FETCH_RECOVERED,
+    HEAD_FETCH_RECOVERED_WRITES,
+    HEAD_FETCH_SECONDS,
+    HEAD_FETCH_SINCE,
+    HEAD_FETCH_SKIPPED,
+    TICK_HEAD_ATTEMPTS,
+    TICK_HEAD_BACKOFF_S,
+    TICK_HEAD_FAIL_CLASS,
+    TICK_HEAD_FAILURES,
+    TICK_HEAD_FETCH,
+    TICK_HEAD_FETCH_WRITES,
+    TICK_HEAD_OUTAGE_S,
+    TICK_HEAD_OUTAGE_SINCE,
+    TICK_HEAD_SKIPPED,
 )
 from perception.tick import (  # noqa: E402
     LogLedger,
@@ -162,6 +192,19 @@ def frame_response(
 
 def not_modified(seq: int, *, salt: str = "6aa488c3") -> FakeResponse:
     return FakeResponse(304, {"ETag": f'"{salt}-j{seq}"', "Server": "BaseHTTP/0.6"})
+
+
+def _script_factory(script):
+    """The `fake_http` fixture's own factory, as a function a test can install
+    MID-RUN -- which is what an arm that drives an outage and then a recovery
+    needs. Spelled once here rather than re-typed in each such arm, because two
+    copies of a factory is two places a response script can be attached to the
+    wrong connection (task 229)."""
+    def factory(host, port, timeout=None):
+        conn = FakeConnection(host, port, timeout)
+        conn.responses = script
+        return conn
+    return factory
 
 
 def dark_response() -> FakeResponse:
@@ -1020,3 +1063,599 @@ def test_the_decoder_probe_records_every_binding_it_tried():
                for line in tried)
     assert decoder.info.name in {"nvimgcodec", "torchvision", "cv2", "pillow", "none"}
     assert decoder.info.device in {"gpu", "cpu", "-"}
+
+
+# =====================================================================
+# TASK 229: THE HEAD FETCH BACKS OFF, AND THE EPISODE IS WRITTEN DOWN ONCE
+#
+# THE DEFECT, MEASURED ON THE LIVE STORE 2026-10-19. `HeadFetcher.fetch` wrote
+# one `swallowed_exception` row per FAILED ATTEMPT with no backoff: 626 rows
+# over 47.855 s while the Pi's OS was up with its app down (a
+# `ConnectionRefusedError` returned instantly, so the loop ran at the pull
+# rate: 785 rows a minute) and 52 rows over 132.430 s once it was powered off
+# (a `TimeoutError` after `timeout_s`, which paced it: 24 a minute). 38,969
+# rows all-time at that one site, every one carrying the same class and the
+# same site, so they carry no information after the first.
+#
+# WHAT MAKES EACH ARM BELOW FAIL, read before what makes it pass:
+#   * the two hour-long arms fail if the schedule is unbounded (the attempt
+#     count rises without limit) or if the row is written per attempt -- which
+#     is what the reverse-apply drives, and the count is asserted, not the
+#     direction;
+#   * the closing-row arm fails if the recovery is not written, is written
+#     twice (it is a TAKE), or carries a length that disagrees with its own
+#     start -- the two-clock-domains check;
+#   * `test_the_backoff_is_a_skipped_tick_and_the_other_stages_keep_ticking`
+#     fails if the backoff is ever implemented as a sleep or a longer timeout:
+#     it asserts the STAGE was called on every tick while the fetcher attempted
+#     a small fraction of them. This is the arm for the constraint the brief
+#     does not state, and §"the backoff" in `ingest_head.py` is why;
+#   * `test_a_skipped_tick_does_not_make_a_dead_camera_read_healthy` fails if
+#     `SKIPPED` falls through to `CameraHealth.observe`'s `else` branch, which
+#     is UNCHANGED's and clears the error -- the free zero the fix would
+#     otherwise manufacture;
+#   * the identity arm fails if `attempts + skipped != ticks`, which is what
+#     says the pair partitions the window rather than counting something else.
+# =====================================================================
+
+
+class RaisingConnection:
+    """A connection whose CONSTRUCTOR raises, which is where a refused or
+    unreachable head fails: `http.client.HTTPConnection(...)` is inside the
+    try, so the real failure never reaches `getresponse`."""
+
+    exc: type[BaseException] = ConnectionRefusedError
+    built = 0
+
+    def __init__(self, host, port, timeout=None):
+        type(self).built += 1
+        raise type(self).exc()
+
+
+@pytest.fixture
+def raising_http(monkeypatch):
+    """Point the ingest module's `HTTPConnection` at `RaisingConnection`, and
+    hand the test the class so it can change the exception mid-run -- which is
+    the sequence the live episode took (refused, then unreachable)."""
+    import perception.ingest_head as ih
+
+    RaisingConnection.built = 0
+    RaisingConnection.exc = ConnectionRefusedError
+    monkeypatch.setattr(ih.http.client, "HTTPConnection", RaisingConnection)
+    return RaisingConnection
+
+
+def _rows_at_the_fetch_site():
+    """A recorder and the list it appends to, for the swallow rows only."""
+    from perception.row_keys import SWALLOWED_SITE_HEAD_FETCH
+
+    rows: list[str] = []
+
+    def recorder(site: str, exc: BaseException) -> None:
+        if site == SWALLOWED_SITE_HEAD_FETCH:
+            rows.append(type(exc).__name__)
+
+    return recorder, rows
+
+
+def _drive(fetcher, clock, seconds: float, *, hz: float = 14.0):
+    """Tick the fetcher for `seconds` of the FETCHER'S OWN CLOCK at the live
+    pull rate. Returns the kinds it returned, counted."""
+    kinds: dict[str, int] = {}
+    end = clock.t + seconds
+    while clock.t < end:
+        kinds_key = fetcher.fetch().kind
+        kinds[kinds_key] = kinds.get(kinds_key, 0) + 1
+        clock.advance(1.0 / hz)
+    return kinds
+
+
+@pytest.mark.parametrize(
+    "exc,fail_class,ceiling",
+    [(ConnectionRefusedError, FETCH_FAIL_REFUSED, HEAD_BACKOFF_CEILING_REFUSED_S),
+     (TimeoutError, FETCH_FAIL_UNREACHABLE, HEAD_BACKOFF_CEILING_UNREACHABLE_S)],
+)
+def test_an_hour_of_failure_writes_one_row_and_a_bounded_number_of_attempts(
+        raising_http, exc, fail_class, ceiling):
+    """Brief 229 step 3: "a fetcher driven against a refusing endpoint for a
+    simulated hour writes one transition row and a bounded number of attempts
+    (the schedule's count), never one per 71 ms; against a timing-out endpoint
+    the same".
+
+    The attempt count is asserted against the SCHEDULE's own arithmetic rather
+    than a remembered number, so a change to the floor, the factor or the
+    ceiling moves the expectation with it instead of reding this arm for the
+    wrong reason.
+    """
+    raising_http.exc = exc
+    clock = FakeClock()
+    recorder, rows = _rows_at_the_fetch_site()
+    fetcher = HeadFetcher(Config(), swallowed=recorder, clock=clock)
+
+    kinds = _drive(fetcher, clock, 3600.0)
+    ticks = sum(kinds.values())
+    counts = fetcher.take_window_counts()
+
+    assert rows == [exc.__name__], (
+        f"one transition row for one hour of one failure class, got {rows}")
+
+    #: THE BOUND, FROM THE SCHEDULE AND NOT FROM MEMORY. Every attempt after
+    #: the ramp is `ceiling` apart, so an hour cannot hold more than the ramp's
+    #: own attempts plus 3600/ceiling, and the live code's figure is `ticks`.
+    ramp = 0
+    while head_backoff_next(ramp + 1, fail_class) < ceiling:
+        ramp += 1
+    bound = ramp + 2 + int(3600.0 / ceiling)
+    assert counts[TICK_HEAD_ATTEMPTS] <= bound, (
+        f"{counts[TICK_HEAD_ATTEMPTS]} attempts against the schedule's bound "
+        f"{bound}")
+    assert counts[TICK_HEAD_ATTEMPTS] >= int(3600.0 / ceiling), (
+        "the ceiling must still be reached, or the backoff has stopped "
+        "attempting at all and a returning head would never be seen")
+    assert counts[TICK_HEAD_FAILURES] == counts[TICK_HEAD_ATTEMPTS], (
+        "every attempt failed in this arm")
+
+    #: AND THE SAVING, AGAINST THE LIVE CODE'S OWN NUMBER: the pre-fix fetcher
+    #: attempted on every tick and wrote a row on every attempt.
+    assert counts[TICK_HEAD_ATTEMPTS] < ticks / 50, (
+        f"{counts[TICK_HEAD_ATTEMPTS]} of {ticks} ticks attempted is not a "
+        "backoff")
+    assert fetcher.backoff_s == ceiling, "the schedule must sit at its ceiling"
+
+
+def test_attempts_plus_skipped_is_exactly_the_windows_ticks(raising_http):
+    """The identity that says the pair PARTITIONS the window's ticks. Without
+    it, `skipped` could be counting anything and the row would still look
+    plausible."""
+    clock = FakeClock()
+    recorder, _ = _rows_at_the_fetch_site()
+    fetcher = HeadFetcher(Config(), swallowed=recorder, clock=clock)
+    kinds = _drive(fetcher, clock, 120.0)
+    counts = fetcher.take_window_counts()
+    assert counts[TICK_HEAD_ATTEMPTS] + counts[TICK_HEAD_SKIPPED] == sum(kinds.values())
+    assert kinds[SKIPPED] == counts[TICK_HEAD_SKIPPED]
+    assert kinds[ERROR] == counts[TICK_HEAD_ATTEMPTS]
+    #: And TAKING them resets them, so two windows never share a count.
+    assert fetcher.take_window_counts() == {
+        TICK_HEAD_ATTEMPTS: 0, TICK_HEAD_SKIPPED: 0, TICK_HEAD_FAILURES: 0}
+
+
+def test_the_first_success_writes_the_closing_row_with_the_outages_length(
+        raising_http):
+    """Brief 229 step 2: "the first success after failures, with the outage's
+    length and attempt count".
+
+    ONE HTTP FIXTURE, DELIBERATELY. The first cut took `raising_http` AND
+    `fake_http`; pytest applies them in order, so `fake_http`'s patch won and
+    the whole outage ran against an empty response script whose `IndexError`
+    classifies as `unreachable` -- the arm then failed asserting `refused`
+    about a fixture that had never refused anything. Two fixtures patching one
+    module attribute is one patch too many.
+    """
+    import perception.ingest_head as ih
+
+    clock = FakeClock()
+    recorder, rows = _rows_at_the_fetch_site()
+    fetcher = HeadFetcher(Config(), swallowed=recorder, clock=clock)
+    _drive(fetcher, clock, 200.0)
+    assert fetcher.take_recovery() is None, "no recovery while it is still down"
+    assert rows == ["ConnectionRefusedError"], rows
+
+    #: The head comes back. A 503 is the app ANSWERING, which is what the
+    #: FETCH's backoff is about -- the chosen fixture, because a reader might
+    #: reasonably expect only a frame to count, and that reading would leave
+    #: the backoff armed over a live app with no picture.
+    script = [dark_response() for _ in range(4)]
+    ih.http.client.HTTPConnection = _script_factory(script)
+    #: BOUNDED ON THE SUBJECT'S OWN CLOCK, not on a tick count: at the
+    #: unreachable ceiling a fixed 40 ticks would never outlast the backoff,
+    #: which is how the sibling arm below first failed.
+    deadline = clock.t + HEAD_BACKOFF_CEILING_UNREACHABLE_S * 2
+    while fetcher.fetch().kind == SKIPPED:
+        clock.advance(1.0 / 14.0)
+        assert clock.t < deadline, "the fetcher never attempted again"
+
+    rec = fetcher.take_recovery()
+    assert rec is not None, "the first success must leave the closing record"
+    assert set(rec) | {"event"} == HEAD_FETCH_RECOVERED_WRITES, (
+        f"the writer's keys and the declared set disagree: {sorted(rec)}")
+    assert rec[HEAD_FETCH_CLASS] == FETCH_FAIL_REFUSED
+    assert rec[HEAD_FETCH_ATTEMPTS] >= 1
+    assert rec[HEAD_FETCH_SKIPPED] > rec[HEAD_FETCH_ATTEMPTS], (
+        "most of an outage's ticks are declined, or there was no backoff")
+    assert rec[HEAD_FETCH_SECONDS] >= 200.0
+
+    #: IT IS A TAKE, NOT A READ. A per-event value that survives its event is
+    #: consulted by an event it does not belong to.
+    assert fetcher.take_recovery() is None
+
+    #: AND THE BACKOFF IS CLEARED, so the next tick attempts.
+    assert fetcher.backoff_s == 0.0
+    snap = fetcher.backoff_snapshot()
+    assert snap[TICK_HEAD_FAIL_CLASS] is None
+    assert snap[TICK_HEAD_OUTAGE_SINCE] is None
+    assert snap[TICK_HEAD_OUTAGE_S] is None
+
+
+def test_the_outages_start_and_its_length_agree_in_one_clock_domain(raising_http):
+    """THE TWO-CLOCK-DOMAINS CHECK, and it is the reason `since` is derived
+    from the monotonic delta rather than stamped at the open.
+
+    `seconds` is a difference in the fetcher's injected clock; `since` must be
+    a WALL instant a reader can join on. Stamped separately at the open, the
+    two disagree by the whole offset under any injected clock and `since +
+    seconds` is a wrong instant -- which is how a damper on this stack came to
+    be silently inert. Derived from one source, they agree in every domain,
+    and this arm is the one that would see it.
+    """
+    import datetime as dt
+
+    clock = FakeClock()
+    recorder, _ = _rows_at_the_fetch_site()
+    fetcher = HeadFetcher(Config(), swallowed=recorder, clock=clock)
+    _drive(fetcher, clock, 90.0)
+
+    wall_before = dt.datetime.now(dt.UTC)
+    snap = fetcher.backoff_snapshot()
+    wall_after = dt.datetime.now(dt.UTC)
+
+    since = dt.datetime.fromisoformat(
+        snap[TICK_HEAD_OUTAGE_SINCE].replace("Z", "+00:00"))
+    length = snap[TICK_HEAD_OUTAGE_S]
+    assert length == pytest.approx(90.0, abs=0.2), length
+    #: `since + length` lands at the moment the snapshot was taken, which is
+    #: between the two wall reads either side of it. The fake clock has moved
+    #: 90 s and the wall clock has moved almost none, so a `since` stamped at
+    #: the open would fail this by about ninety seconds.
+    landed = since + dt.timedelta(seconds=length)
+    assert wall_before - dt.timedelta(seconds=1) <= landed <= (
+        wall_after + dt.timedelta(seconds=1)), (
+        f"since + seconds = {landed}, outside the wall window "
+        f"[{wall_before}, {wall_after}] -- the two fields are in different "
+        "clock domains")
+
+
+def test_a_class_change_writes_its_own_row_and_restarts_the_ramp(raising_http):
+    """The sequence the live episode took: refused while the app was down, then
+    unreachable once the Pi was powered off. Without the class clause the
+    episode writes one row saying `refused` and says nothing at all about the
+    minutes of unreachable that follow."""
+    clock = FakeClock()
+    recorder, rows = _rows_at_the_fetch_site()
+    fetcher = HeadFetcher(Config(), swallowed=recorder, clock=clock)
+    _drive(fetcher, clock, 60.0)
+    assert rows == ["ConnectionRefusedError"]
+    assert fetcher.backoff_s == HEAD_BACKOFF_CEILING_REFUSED_S
+
+    raising_http.exc = TimeoutError
+    #: One attempt at the new class: the ramp restarts at the floor rather
+    #: than carrying the refused streak's exponent straight to 30 s.
+    while fetcher.fetch().kind == SKIPPED:
+        clock.advance(1.0 / 14.0)
+    assert rows == ["ConnectionRefusedError", "TimeoutError"], rows
+    assert fetcher.backoff_s == HEAD_BACKOFF_FLOOR_S, (
+        "a class change restarts the ramp; carrying the exponent would jump "
+        f"straight to the new ceiling, got {fetcher.backoff_s}")
+    snap = fetcher.backoff_snapshot()
+    assert snap[TICK_HEAD_FAIL_CLASS] == FETCH_FAIL_UNREACHABLE
+    #: ONE OUTAGE, NOT TWO: the start does not move when the class does, so
+    #: the closing row's length covers the whole episode.
+    assert snap[TICK_HEAD_OUTAGE_S] >= 60.0
+
+
+def test_the_backoff_is_a_skipped_tick_and_the_other_stages_keep_ticking(
+        raising_http):
+    """THE ARM FOR THE CONSTRAINT THE BRIEF DOES NOT STATE.
+
+    `HeadIngest.poll()` is called from `tick.py:886` inside the
+    single-threaded tick, BEFORE the `for stage in self.stages` loop, and the
+    loop already paces itself. So the backoff must be a DECISION NOT TO
+    ATTEMPT, taken before the fetch; implemented as a sleep, a longer
+    `timeout_s`, or anything blocking inside `fetch()`, it would stall every
+    other stage behind a dead camera -- and caveat 8's rule is that every
+    stage is called on every tick whatever the camera is doing, because a
+    stage that is not called cannot age a track.
+
+    THIS IS NOT HYPOTHETICAL. It is what the absent phase already costs:
+    measured on the two `tick_summary` rows before the 2026-10-19 stop,
+    `ticks` 19 over `window_s` 43.867 and 23 over 62.348 -- 0.43 and 0.37
+    ticks a second against a configured `pull_hz` of 14.0, because each
+    blocking 3.0 s timeout paced the whole tick.
+
+    The assertion is the conjunction: the stage ran on EVERY tick while the
+    fetcher attempted a small fraction of them. Either half alone passes on a
+    sleep.
+    """
+    raising_http.exc = TimeoutError
+    clock = FakeClock()
+    stage = RecordingStage("detect")
+    ingest = HeadIngest(Config(), decoder=CountingDecoder(), clock=clock)
+    tick = PerceptionTick(
+        Config(), ingest=ingest, stages=[stage], ledger=LogLedger(),
+        clock=clock, sleep=lambda s: clock.advance(s),
+    )
+    n = 400
+    for _ in range(n):
+        tick.tick()
+        clock.advance(1.0 / 14.0)
+
+    assert len(stage.slots) == n, (
+        f"the stage ran {len(stage.slots)} times in {n} ticks: a backoff that "
+        "blocks inside fetch() stalls every stage behind it")
+    snap = ingest.head_fetch_snapshot()
+    assert snap[TICK_HEAD_ATTEMPTS] + snap[TICK_HEAD_SKIPPED] == n
+    assert snap[TICK_HEAD_ATTEMPTS] < n / 10, (
+        f"{snap[TICK_HEAD_ATTEMPTS]} of {n} ticks attempted is not a backoff")
+    #: And the stage was told the truth about the camera throughout.
+    assert stage.slots[-1].camera == CAMERA_ERROR
+    assert stage.slots[-1].camera_ok is False
+
+
+def test_a_skipped_tick_does_not_make_a_dead_camera_read_healthy(raising_http):
+    """THE FREE ZERO THE FIX WOULD OTHERWISE MANUFACTURE.
+
+    `CameraHealth.observe` branches on `result.kind`, and its final `else` is
+    UNCHANGED's: it clears `_error_since`, zeroes `_consecutive`, and
+    `_recompute` then finds no fault. A `SKIPPED` kind falling into that branch
+    would publish `camera_ok` true with the head switched off -- a dead camera
+    reading healthy BECAUSE of the backoff. The explicit branch is what stops
+    it and this is the arm that sees it.
+    """
+    raising_http.exc = TimeoutError
+    clock = FakeClock()
+    ingest = HeadIngest(Config(), decoder=CountingDecoder(), clock=clock)
+    for _ in range(600):                      # ~43 s at 14 Hz, well past 15 s
+        ingest.poll()
+        clock.advance(1.0 / 14.0)
+
+    assert ingest.health.state == CAMERA_ERROR, ingest.health.state
+    assert ingest.health.camera_ok is False, (
+        "a camera that is not being probed is still not a healthy camera")
+    #: AND THE SKIPS WERE THE MAJORITY, so this arm really did exercise the
+    #: branch rather than passing on a run that attempted every tick.
+    snap = ingest.head_fetch_snapshot()
+    assert snap[TICK_HEAD_SKIPPED] > snap[TICK_HEAD_ATTEMPTS] * 10, snap
+
+    #: AND `_consecutive` COUNTS FAILURES, NOT NON-ATTEMPTS. It reaches a
+    #: reader as `camera_fault.detail.consecutive`, where it means consecutive
+    #: FAILURES; counting declined ticks there is a counter changing meaning
+    #: under its own name.
+    fault = ingest.health.due_report()
+    if fault is not None:
+        assert fault.detail["consecutive"] <= snap[TICK_HEAD_ATTEMPTS], (
+            "`consecutive` is counting ticks the backoff declined")
+
+
+def test_the_counter_reaches_the_tick_summary_row_with_the_declared_keys(
+        raising_http):
+    """Brief 229 step 2's counter, on the row a reader already has, through the
+    real `summary_row()` and not read off the fetcher."""
+    raising_http.exc = ConnectionRefusedError
+    clock = FakeClock()
+    ingest = HeadIngest(Config(), decoder=CountingDecoder(), clock=clock)
+    tick = PerceptionTick(
+        Config(), ingest=ingest, stages=[], ledger=LogLedger(),
+        clock=clock, sleep=lambda s: clock.advance(s),
+    )
+    for _ in range(300):
+        tick.tick()
+        clock.advance(1.0 / 14.0)
+
+    row = tick.summary_row()
+    assert TICK_HEAD_FETCH in row, sorted(row)
+    block = row[TICK_HEAD_FETCH]
+    assert set(block) == set(TICK_HEAD_FETCH_WRITES), (
+        f"the writer's keys and the declared set disagree: {sorted(block)} "
+        f"against {sorted(TICK_HEAD_FETCH_WRITES)}")
+
+    #: THE VALUES, BY DRIVING THE CALL. A key present and a key carrying its
+    #: quantity are different claims.
+    assert block[TICK_HEAD_ATTEMPTS] > 0
+    assert block[TICK_HEAD_SKIPPED] > 0
+    assert block[TICK_HEAD_FAILURES] == block[TICK_HEAD_ATTEMPTS]
+    assert block[TICK_HEAD_BACKOFF_S] > 0.0
+    assert block[TICK_HEAD_FAIL_CLASS] == FETCH_FAIL_REFUSED
+    assert block[TICK_HEAD_OUTAGE_SINCE] is not None
+    assert block[TICK_HEAD_OUTAGE_S] >= 20.0
+
+    #: A HEALTHY WINDOW READS THE OTHER WAY, and `None` is how a reader tells
+    #: "no outage" from "an outage of zero seconds" -- never `""`, which
+    #: sqlite3's shell renders the same as NULL.
+    fetcher_ok = HeadFetcher(Config(), clock=clock)
+    quiet = fetcher_ok.backoff_snapshot()
+    assert quiet[TICK_HEAD_FAIL_CLASS] is None
+    assert quiet[TICK_HEAD_OUTAGE_SINCE] is None
+    assert quiet[TICK_HEAD_OUTAGE_S] is None
+    assert quiet[TICK_HEAD_BACKOFF_S] == 0.0
+
+
+def test_a_declined_tick_is_not_counted_as_a_frame_error(raising_http):
+    """`tick_summary.faults.errors` means "an attempt was made and failed" to
+    every reader who sizes an outage from it. Counting declined ticks there
+    would inflate the one number such a reader uses, under its own name."""
+    raising_http.exc = TimeoutError
+    clock = FakeClock()
+    ingest = HeadIngest(Config(), decoder=CountingDecoder(), clock=clock)
+    tick = PerceptionTick(
+        Config(), ingest=ingest, stages=[], ledger=LogLedger(),
+        clock=clock, sleep=lambda s: clock.advance(s),
+    )
+    for _ in range(300):
+        tick.tick()
+        clock.advance(1.0 / 14.0)
+
+    row = tick.summary_row()
+    attempts = row[TICK_HEAD_FETCH][TICK_HEAD_ATTEMPTS]
+    assert row["faults"]["errors"] == attempts, (
+        f"faults.errors {row['faults']['errors']} against {attempts} attempts "
+        "-- declined ticks have leaked into the error count")
+    assert row["ticks"] == 300
+    assert row["faults"]["errors"] < row["ticks"] / 10
+
+
+def test_the_closing_row_goes_out_of_publish_once(raising_http):
+    """The row itself, through the tick's own `_publish`, so this asserts the
+    LEDGER row and not the fetcher's record -- and that it is written once.
+
+    THE SECOND HALF IS DRIVEN ON THE CLOCK AND NOT ON A TICK COUNT. The first
+    cut ran 40 ticks after the head returned and read 0 closing rows: 40 ticks
+    at 14 Hz is 2.86 s and the backoff was sitting at its ceiling, so no
+    attempt was made at all. A fixed tick count is a wrong instrument for a
+    schedule measured in seconds.
+    """
+    import perception.ingest_head as ih
+
+    raising_http.exc = ConnectionRefusedError
+    clock = FakeClock()
+    ledger = LogLedger()
+    ingest = HeadIngest(Config(), decoder=CountingDecoder(), clock=clock)
+    tick = PerceptionTick(
+        Config(), ingest=ingest, stages=[], ledger=ledger,
+        clock=clock, sleep=lambda s: clock.advance(s),
+    )
+    for _ in range(300):
+        tick.tick()
+        clock.advance(1.0 / 14.0)
+    assert not [r for r in ledger.rows if r.get("event") == HEAD_FETCH_RECOVERED]
+
+    script = [frame_response(i) for i in range(1, 200)]
+    ih.http.client.HTTPConnection = _script_factory(script)
+    deadline = clock.t + HEAD_BACKOFF_CEILING_REFUSED_S * 3
+    while clock.t < deadline:
+        tick.tick()
+        clock.advance(1.0 / 14.0)
+
+    recovered = [r for r in ledger.rows if r.get("event") == HEAD_FETCH_RECOVERED]
+    assert len(recovered) == 1, f"{len(recovered)} closing rows, want exactly 1"
+    row = recovered[0]
+    assert set(row) == HEAD_FETCH_RECOVERED_WRITES, sorted(row)
+    assert row[HEAD_FETCH_CLASS] == FETCH_FAIL_REFUSED
+    assert row[HEAD_FETCH_SECONDS] >= 20.0
+    assert row[HEAD_FETCH_SINCE] is not None
+    assert row[HEAD_FETCH_ATTEMPTS] >= 1
+    assert row[HEAD_FETCH_SKIPPED] >= 1
+
+
+def test_the_failure_classifier_is_total_and_names_one_type():
+    """One named type and a default, so no fifth exception type falls into a
+    NULL bucket. Measured on the live store 2026-10-19: four types have
+    reached this site all-time and every one is an `OSError` subclass, so a map
+    over the four could not know it was complete."""
+    assert fetch_failure_class(ConnectionRefusedError()) == FETCH_FAIL_REFUSED
+    for exc in (TimeoutError(), OSError(), ConnectionResetError(),
+                ConnectionError(), ValueError("not even an OSError")):
+        assert fetch_failure_class(exc) == FETCH_FAIL_UNREACHABLE, exc
+    #: The hierarchy the classifier rests on, read rather than remembered: a
+    #: classifier keyed on `OSError` could not separate any of them.
+    for exc_type in (ConnectionRefusedError, TimeoutError, ConnectionResetError):
+        assert issubclass(exc_type, OSError), exc_type
+    assert set(FETCH_FAIL_CLASSES) == {FETCH_FAIL_REFUSED, FETCH_FAIL_UNREACHABLE}
+
+
+def test_the_schedule_survives_an_outage_longer_than_a_float_exponent():
+    """THE ARM WHOSE ABSENCE LET A LATENT CRASH THROUGH, written after this
+    task's own reverse-apply found it.
+
+    The first cut was `min(FLOOR * FACTOR ** (streak - 1), ceiling)`. `2.0 **
+    1024` raises `OverflowError`, so a streak of 1,025 failed attempts killed
+    the expression -- 1,024 attempts at the refused ceiling is 2.84 HOURS of
+    continuous outage and at the unreachable ceiling 8.53 hours, which is
+    exactly this task's own subject: a Pi switched off for the night. It would
+    have fired the first night the fix was live.
+
+    AND IT WOULD NOT HAVE LOOKED LIKE A CAMERA FAULT. `_note_failure` runs
+    inside `fetch()`'s `except`, whose contract is that the caller never sees
+    the failure, so the raise escapes into `poll()` and into `tick.py:886` --
+    outside the `for stage in self.stages` try/except -- and takes the whole
+    tick loop down with the camera as the apparent cause.
+
+    Why no other arm saw it: every other arm here drives a BOUNDED window, and
+    with the backoff working the streak only grows once per ceiling. Only the
+    reverse-apply, which removes the skip gate and so attempts on every tick,
+    reached a streak of that size -- and it reached it in 0.2 s.
+    """
+    for fail_class in FETCH_FAIL_CLASSES:
+        ceiling = head_backoff_ceiling(fail_class)
+        #: Streaks either side of the float exponent's limit, and far past it.
+        for streak in (1023, 1024, 1025, 100_000, 10 ** 9):
+            delay = head_backoff_next(streak, fail_class)   # must not raise
+            assert delay == ceiling, (streak, fail_class, delay)
+
+    #: AND THE CLAMP IS DERIVED FROM THE CONSTANTS, not a literal, so a change
+    #: to a ceiling or the factor moves it instead of leaving it short.
+    from perception.ingest_head import MAX_BACKOFF_STEPS
+
+    biggest = max(HEAD_BACKOFF_CEILING_REFUSED_S,
+                  HEAD_BACKOFF_CEILING_UNREACHABLE_S)
+    assert HEAD_BACKOFF_FLOOR_S * (2.0 ** MAX_BACKOFF_STEPS) >= biggest, (
+        "the clamp cuts the ramp before it reaches its own ceiling")
+    assert HEAD_BACKOFF_FLOOR_S * (2.0 ** (MAX_BACKOFF_STEPS - 1)) < biggest, (
+        "the clamp is further out than it needs to be, so the schedule's own "
+        "shape is not what the constants say")
+
+
+def test_the_schedule_is_bounded_and_starts_at_the_floor():
+    """The two ceilings, their reason, and the one property that matters: the
+    schedule is bounded, so the attempt count over any window is a number a
+    test can assert."""
+    assert HEAD_BACKOFF_FLOOR_S == 0.25
+    assert HEAD_BACKOFF_CEILING_REFUSED_S == 10.0
+    assert HEAD_BACKOFF_CEILING_UNREACHABLE_S == 30.0
+    #: Both in the brief's "tens of seconds"; refused is the shorter because
+    #: the host is UP (something answered and said no), the attempt cost no
+    #: timeout, and the app can be back in seconds.
+    assert HEAD_BACKOFF_CEILING_REFUSED_S < HEAD_BACKOFF_CEILING_UNREACHABLE_S
+    assert head_backoff_ceiling(FETCH_FAIL_REFUSED) == HEAD_BACKOFF_CEILING_REFUSED_S
+    assert head_backoff_ceiling(FETCH_FAIL_UNREACHABLE) == (
+        HEAD_BACKOFF_CEILING_UNREACHABLE_S)
+
+    #: NOTHING IS HELD BACK BEFORE A FAILURE, and the first delay is the floor.
+    assert head_backoff_next(0, FETCH_FAIL_REFUSED) == 0.0
+    assert head_backoff_next(1, FETCH_FAIL_REFUSED) == HEAD_BACKOFF_FLOOR_S
+    for fail_class in FETCH_FAIL_CLASSES:
+        ceiling = head_backoff_ceiling(fail_class)
+        seq = [head_backoff_next(n, fail_class) for n in range(1, 40)]
+        assert seq == sorted(seq), "the schedule must be monotone"
+        assert max(seq) == ceiling, "and reach its ceiling"
+        assert all(d <= ceiling for d in seq), "and never exceed it"
+
+
+def test_a_fetcher_without_the_counter_contract_is_refused_at_construction():
+    """The guard that stopped `--replay` from raising inside `summary_row()`.
+
+    `head_fetch_snapshot()` asks the fetcher for three methods and
+    `tick.py:summary_row` puts the answer on EVERY `tick_summary`, so a
+    fetcher without them raises `AttributeError` on the first summary -- and
+    `--replay` installs a different fetcher class, which is how this was found
+    before the replay arm ran rather than by it going red.
+
+    REFUSED AT CONSTRUCTION AND NOT GUARDED AT THE READ. A `getattr(...,
+    None)` fallback would publish zeros, and a zero counter and a fetcher that
+    cannot answer read identically on the row.
+    """
+    class Bare:
+        connection_mode = "bare"
+        connection_evidence: dict = {}
+        last_etag = None
+
+        def fetch(self):
+            return FetchResult(kind=ERROR, error="x")
+
+    with pytest.raises(TypeError) as caught:
+        HeadIngest(Config(), fetcher=Bare(), decoder=CountingDecoder())
+    message = str(caught.value)
+    assert "Bare" in message, "the refusal must name the class it refused"
+    for name in ("take_window_counts", "backoff_snapshot", "take_recovery"):
+        assert name in message, f"the refusal must name {name}"
+
+    #: AND BOTH REAL FETCHERS SATISFY IT, which is the half that says the
+    #: guard is a contract and not an obstacle. Asserted by CONSTRUCTING, not
+    #: by listing attributes: the three tracked injection sites in the tree
+    #: (`tick.py:_replay`, `tests/rules/test_perception_replay.py`,
+    #: `bench/35/gx10-1/arrival_replay.py`) all pass a `ReplayFetcher` or a
+    #: subclass of one.
+    from perception.replay import ReplayFetcher
+
+    for cls in (HeadFetcher, ReplayFetcher):
+        for name in ("take_window_counts", "backoff_snapshot", "take_recovery"):
+            assert callable(getattr(cls, name, None)), (cls.__name__, name)
