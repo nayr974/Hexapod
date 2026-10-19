@@ -56,6 +56,24 @@ assembles, it does not comprehend): the exposure follows the call, not the
 order. The cited lines reproduce exactly; `brain/scheduler/nightly.py:495`'s
 window test is the defect.
 
+SUPERSEDED 2026-10-19 10:48Z by gx10-2's further read: no `Faculty` field is added. Every
+nightly model call goes through one seam, `becoming.call_json` (verified: no
+faculty reaches `complete_json` or `stream_json` by any other route), so the
+condition placed there covers every model-calling leg by construction; and the
+seam's own connection-class failure (returned in 0.546 s on 2026-10-17) IS the
+readiness answer, so step 1's `/v1/models` probe is not built either, a second
+instrument that could say up while the real call is refused. `failed_outcome`
+turns a connection-class failure into `deferred`, `error` keeps meaning 'reached
+a model and did not do its job'; `attempts` rides in `after_guards` (the `jobs`
+columns are fixed; `Store.set` raised `ColumnError` on the first cut);
+`RETRY_MAX_DAYS = 3` with its reason (a leg's corpus is ledger rows for its date,
+which do not expire). A `GatewayHeld` failure still stamps `error` and loses its
+date; left alone with no evidence it has hit a nightly leg, a census of gx10-1's
+store named in results 232. And `mind.becoming` advanced to 2026-10-18 when all
+21 legs succeeded for that date at the 08:45Z window, so the live symptom (223's
+frame without its digest) is gone and only the 10-17 day is lost; the premise
+stands.
+
 ## Steps
 
 0. **Re-read the premises** (the stamp and `missing_for`; the window resume at
