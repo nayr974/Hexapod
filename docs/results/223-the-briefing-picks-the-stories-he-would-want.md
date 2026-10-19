@@ -235,6 +235,33 @@ The becoming digest for 2026-10-17 is lost, not deferred. That is the
 twenty greens masking one error, and the error unrecoverable rather than
 pending.
 
+**AMENDED 04:5xZ, and the amendment matters because the obvious fix closes
+only half of it.** The boot catch-up above is the trigger of ONE of the two
+errors, not the mechanism. gx10-1's population read: 785 `nightly:*` rows,
+**every one a dated one-shot**, 21 legs over 39 nights, `last_status` 782
+success / 1 timeout / 2 error — and **`becoming` owns both errors while the
+other twenty legs have never errored once**. The single model-dependent leg
+carries the entire error history of the nightly.
+
+The two errors have *different* triggers:
+
+| row | fired at | context |
+|---|---|---|
+| `nightly:becoming@2026-10-17` | 2026-10-18T21:19:33.868Z, dur 0.546 s | boot catch-up, 4.6 min into the engine's weight load |
+| `nightly:becoming@2026-09-28` | 2026-09-29T08:45:00.404Z, dur 0.369 s | **the scheduled grid, not a boot**; Tier A failing anyway (32 `model_gateway` rows 08:44–08:47Z, 4 carrying an error field) |
+
+So it is not "the catch-up runs too early". It is that **the one leg needing a
+model has no readiness condition and no retry**, and it dies in under 0.6 s to
+whatever is wrong with the engine at the instant it fires — early boot, or an
+ordinary bad minute at the scheduled hour. Two triggers, one missing guard.
+A repair aimed at the catch-up ordering would have left 2026-09-28's case
+exactly where it is, which is why the record carries the population and not
+just the instance I happened to meet.
+
+`nightly:people@2026-09-12` is a third and different mode, kept separate so
+nobody folds it in: **timeout**, 904.6 s against a 900 s cap — too slow, not
+too early, and the one of the three where a retry is arguably wrong.
+
 ### 7.3 A gap of my own, of the family 224 fixed
 
 **The provenance cannot tell "there was no digest" from "there was one and it
