@@ -280,6 +280,88 @@ clean, exit 0" **before the commit**, and its own output says *"from git ls-file
 untracked, so it had not looked at either. Caught by reading the instrument's
 denominator line instead of its exit code; re-run after the commit: 644 files.
 
+## 9a. FIRST PRODUCTION RUN, and the rider it forced: `GUARD_MIN` 70 -> 90
+
+*Measured here* 2026-10-19, during 237's FULL receipt, which was 235's owed
+read. **The guard worked and its ceiling was structurally wrong**, and a stub
+could not have shown either.
+
+**It did its job, in order, from its own log**: `GUARD ARMED, fires Mon
+2026-10-19 16:25:52 UTC regardless of what happens to this script` at
+15:15:52.010Z, then `TIER A OUTAGE START` in the same second, then the stop. The
+unit's real `ExecStart` read `argv[]=/usr/bin/docker start qwen38-flash` —
+**exactly the argv the stubbed arm asserts**, so stub and production agree, which
+is the only thing that makes a stubbed test of an engine-stopping script worth
+anything. `docker inspect` either side is in section 9.
+
+**AND THE GUARD FIRED, 46 s after the wrapper's own `docker start`.** Not bad
+luck — arithmetic:
+
+| | |
+|---|---|
+| gates (stop → `four_gates.sh` exit) | **69.2 min** |
+| engine serve wait (`docker start` → `/v1/models` 200) | **9.1 min (558 s)** |
+| total outage | **78.4 min** |
+| `GUARD_MIN` | **70 min**, firing 16:25:52Z |
+
+The wrapper cancels the guard **only on a confirmed-up finish**, and
+confirmation polls until the engine *serves* — correct, and it means the guard
+fires inside the serve wait whenever the gates exceed **60.9 min**. That run's
+gates took 69.2, so at 70 **it was always going to fire**. It ran `docker start`
+on an already-running container (a no-op), and the wrapper's own
+`guard disarmed (clean finish)` came at 16:34:21.535Z, **8.5 minutes after the
+guard had already gone off**. Harmless here — a double start is idempotent and
+an engine back early is better for Ryan — but harmless **by luck**: on a slower
+receipt it fires mid-gates and restarts the engine under the replay arm the stop
+exists for.
+
+**THE RIDER: default 90, and a bad ceiling now REFUSES.** 90 clears the
+`arm_watcher` ceiling the header recommends (5,100 s = 85 min) plus the load.
+Receipt **gates235r GREEN**, LIGHT, 2 paths, `sum-of-exits 0 over 2 gates`,
+9,628 passed / 16 skipped — **+3 against gates237's 9,625, which is exactly the
+three new arms**, reconciled per file.
+
+**And the arm written to pin the default found a worse latent defect than the one
+it was written for.** `GUARD_MIN="${3:-90}"` defaults only when there is no third
+argument **at all**, and the documented invocation always carries grid flags
+after it — so omitting the ceiling makes `$3` the first flag, and the guard armed
+as:
+
+```
+systemd-run --user --on-active=--window-minutesmin --unit=hexapod-tier-a-restore ...
+```
+
+which systemd cannot parse. **The window would have run with no usable restore
+timer while the log said `GUARD ARMED`** — the 62-hour fault wearing an armed
+guard's clothes, and invisible from the log that was written to prevent it. A
+non-numeric ceiling now refuses with **exit 92** before anything is armed,
+stopped or created, the same fail-closed shape as the repo-root refusal.
+
+**Why no existing arm could see any of this**: all 19 pass `70` **explicitly**,
+so each pins the *caller's* ceiling and the default was unreachable — raising it
+turned none of them red. A default no test can reach is where a wrong number
+waits through a green receipt.
+
+### 9a.1 Three faults of this session's own, in the file and here
+
+1. **The refusal refused correctly and said nothing.** It first used `log`, which
+   is defined **35 lines later**; the exit code was right and every message read
+   `log: command not found`. Caught only because the arm asserted the **message**
+   and not just the status. Now `echo … >&2`, with the reason at the line.
+2. **The default assertion passed on the unfixed script.** It first sat as a
+   second invocation inside another arm, and `box.calls()` **accumulates**, so
+   `next(... startswith "systemd-run")` read the *first* call's arming and never
+   the second's. Found by the reverse-apply, not by reading. Now its own arm with
+   its own fixture: a test sharing a harness with another invocation is the first
+   one answered twice.
+3. **`ruff` was run over a `.sh` file** and its 618 parse errors briefly read as
+   findings. ruff lints Python; the shell file's check is `bash -n`.
+
+The reverse-apply is what settled 1 and 2: **2 of the 3 new arms fail on
+origin's script**, and the third correctly passes because it pins the caller's
+explicit ceiling, which the old script already honoured. Restored
+byte-identical, 49 green on the fixed tree.
+
 ## 10. What stays OWED
 
 1. **The first FULL receipt taken THROUGH the tracked wrapper**, with its
