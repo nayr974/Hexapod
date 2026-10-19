@@ -2,7 +2,7 @@
 
 Box: **gx10-2** (owner of `tools/push_gate.sh` since 209; a tools path, so a
 receipt). Author: the planning session, 2026-10-19 11:4xZ, on gx10-1's
-measurement at 11:30:11Z (results 225 section 8.1). Serves
+measurement at 11:30:11Z (results 225's push-span part). Serves
 **`docs/architecture/personality.md` section 14's rule** (the record's gates:
 the ANNOUNCE line is the instrument the two boxes use to tell each other what
 is moving). Third person.
