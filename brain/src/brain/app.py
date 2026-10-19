@@ -1984,6 +1984,76 @@ class Brain:
         self.store.append("ledger", {"source": social_rows.SOURCE, "json": row},
                           writer="brain.body.gaze_policy")
 
+    def _gaze_aside_row(self, dwell_s: float, bearing_deg: float, at: float) -> None:
+        """One `social.gaze_policy` row of kind `aside`. TASK 226.
+
+        Separate from `_gaze_policy_row` because an aside is NOT a policy
+        change -- `set` is never called for one -- so it cannot ride the
+        `on_change` callback. Numbers only: the dwell and the bearing the head
+        actually went to, never who it looked away from.
+        """
+        from .social import rows as social_rows
+
+        row = {"event": social_rows.GAZE_POLICY, "policy": "aside",
+               "from": "follow", "dwell_s": round(float(dwell_s), 3),
+               "bearing_deg": round(float(bearing_deg), 1)}
+        self.store.append("ledger", {"source": social_rows.SOURCE, "json": row},
+                          writer="brain.body.gaze_policy")
+
+    def _aside_band(self, factor: float) -> tuple[float, float] | None:
+        """The look-aside period band now, or None. TASK 226's cadence seam.
+
+        **LATE-BOUND ON PURPOSE.** `self.social_moment` is built at the social
+        block far below the relay's own construction, so this cannot be a value
+        handed to `GazePolicyDriver`; it is a method the driver calls per draw,
+        by which time the moment exists (or does not, and the driver counts the
+        refusal rather than going quiet).
+
+        `f` is the moment's own best focus. `robot_speaking` comes from the
+        SCENE'S conversation row and not from the moment, because the moment
+        does not retain it -- it is threaded through the decision pass and
+        discarded. `rest_factor` is the DRIVER's, passed in, so the cadence and
+        the slew that executes it scale by one reading of one quantity.
+        """
+        moment = self.social_moment
+        if moment is None:
+            return None
+        from .social.moment import glance_aside_period_s
+
+        try:
+            speaking = bool((self._scene_conversation() or {}).get("speaking"))
+        except Exception:  # noqa: BLE001 - a cadence read never stops the head
+            speaking = False
+        return glance_aside_period_s(f=float(getattr(moment, "_best_f", 0.0)),
+                                     robot_speaking=speaking, rest_factor=factor)
+
+    def _scene_conversation(self) -> Any:
+        """The scene's conversation row, or None. One keyed `get`."""
+        try:
+            row = self.store.get("state", "social.scene")
+        except Exception:  # noqa: BLE001
+            return None
+        payload = (row or {}).get("json") or {}
+        got = payload.get("conversation")
+        return got if isinstance(got, dict) else None
+
+    def _aside_defer(self) -> bool:
+        """TASK 226 step 2: hold a due aside while a turn of HIS is live.
+
+        `his_turn_live` is task 227 step 1's own function, reused rather than
+        retyped -- the rule that a check a tracked tool already answers is not
+        written again.
+        """
+        from .social.scene import his_turn_live
+
+        conversation = self._scene_conversation()
+        if not conversation:
+            return False
+        try:
+            return bool(his_turn_live(conversation))
+        except Exception:  # noqa: BLE001
+            return False
+
     async def start(self) -> Any:
         from .body import BodyTelemetry, BrainIdentity, ConvergeState, Hub, build_app
         from .body import emotion as body_emotion
@@ -2007,6 +2077,7 @@ class Brain:
         )
         from .context.recall import embed_turn, recall_for_turn
         from .gateway import GatewayConfig, ModelGateway, TierConfig, store_ledger_sink
+        from .social import rows as _social_rows
         from .social.l4 import speakable as _l4_speakable
         from .store import Store, StoreServer
         from .turn import LoopClock, RunEngine
@@ -2589,6 +2660,13 @@ class Brain:
                 policy=GazePolicyDriver(
                     boot_policy(cfg.gaze_policy),
                     on_change=self._gaze_policy_row,
+                    #: TASK 226: the look-aside's three seams. All READERS,
+                    #: called per draw rather than values handed over here --
+                    #: `self.social_moment` does not exist yet at this line.
+                    aside_band=self._aside_band,
+                    aside_dwell=_social_rows.GLANCE_ASIDE_DWELL_S,
+                    on_aside=self._gaze_aside_row,
+                    aside_defer=self._aside_defer,
                     rest=lambda: (self.gates.rest.depth, self.gates.rest.resting)))
             # TASK 210 RULING 2: every `body_pose` row carries the gaze
             # command in force when the frame came back, which is what makes

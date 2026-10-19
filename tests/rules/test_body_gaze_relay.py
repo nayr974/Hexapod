@@ -673,7 +673,17 @@ def test_the_snapshot_key_set_is_pinned_in_both_directions(tmp_path) -> None:
     #: count is the policy's own (`DriverCounts`) and the relay only nests it.
     counts = set(rig.relay.snapshot()["policy"]["counts"])
     declared_counts = {"passed", "dropped", "synthetic", "checkins",
-                       "changes", "asleep", "explore_goals"}
+                       "changes", "asleep", "explore_goals",
+                       #: TASK 226's look-aside, declared here because this pin
+                       #: is what makes `/health` a surface rather than whatever
+                       #: the dataclass happens to hold. `asides` is the event;
+                       #: the other four are WHY ONE DID NOT HAPPEN, and they are
+                       #: mutually exclusive and addable -- `asides 0` alone
+                       #: cannot tell a band that correctly says none from a
+                       #: cadence seam that was never wired, and the second is
+                       #: reachable whenever `BRAIN_SOCIAL_MOMENT` is off.
+                       "asides", "asides_unwired", "asides_no_band",
+                       "asides_band_error", "asides_deferred"}
     assert counts == declared_counts, (
         f"policy.counts drifted: +{sorted(counts - declared_counts)} "
         f"-{sorted(declared_counts - counts)}")

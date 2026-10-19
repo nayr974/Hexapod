@@ -1095,70 +1095,58 @@ def test_STAGES_3_TO_7_THE_GLANCE_THE_IDLE_RELEASE_AND_THE_WAY_BACK(
         f"the relay did not take the policy back: {rig.policy!r}")
 
 
-def test_STAGE_3_THE_PERIODIC_ASIDE_HAS_NO_PRODUCTION_CONSUMER():
-    """**THE BRIEF'S "GLANCE ASIDE AND BACK" IS A DESIGN LINE, NOT A PATH.**
+def test_STAGE_3_THE_PERIODIC_ASIDE_NOW_HAS_ITS_PRODUCTION_CONSUMER():
+    """**FLIPPED BY TASK 226, 2026-10-19.** This pinned the opposite for a
+    reason that expired: `glance_aside_period_s` owned a cadence nothing called,
+    which was the `Gate.decide`/`box_census.sh` shape -- a tested function with
+    no subject. Its own text said why it was pinned rather than wired: "an aside
+    cadence in the relay is a behaviour change on the head, days before a window
+    whose purpose is CONFIRMING, and it is not this brief's item."
 
-    Design 3.1 is "follow, with a look aside every 6-12 s", and `render`'s own
-    comment says "the looks aside are the relay's glances, not a different
-    policy" (`moment.py:324-325`). The band those glances would be drawn from
-    is `glance_aside_period_s`, and no code under `brain/`, `mind/`,
-    `perception/`, `body/` or `tools/` calls it: it is exported in
-    `moment.__all__`, asserted by two lines of
-    `tests/rules/test_social_moment.py`, and consumed by nothing. So there is
-    no periodic aside on this robot, and the only glance it can perform is the
-    rung-0 act the sequence above drives -- a glance TO a face from Explore,
-    refused outright while the head already follows (`bid.py:118,123-124`).
+    226 is that item, on Ryan's word ("have we disabled the robot's idle
+    behavior? It now is just looking at me 100% of the time"). The cadence now
+    has exactly one production consumer, and the assertion is the MIRROR of the
+    old one: a caller must exist, and it must be the app's seam rather than a
+    second copy of the bands somewhere.
 
-    This is the `Gate.decide`/`box_census.sh` shape again: a tested function
-    with no subject. Pinned rather than wired -- an aside cadence in the relay
-    is a behaviour change on the head, days before a window whose purpose is
-    CONFIRMING, and it is not this brief's item.
-
-    **AND THE FIRST VERSION OF THIS PIN WAS BLIND**, which is why the
-    denominator is printed. It excluded lines starting with `moment.py` by
-    substring, which also excludes `test_social_moment.py`, so it reported "no
-    callers anywhere" where the truth is "two, both tests". One substring, two
-    files, and the stronger claim; the same shape as `box_census.sh` being
-    reported with "no caller anywhere" this morning. The population here is
-    named by DIRECTORY and the full occurrence list is in the message.
+    The denominator is still printed, for the reason the old pin recorded: its
+    own first version excluded `moment.py` by substring, which also excluded
+    `test_social_moment.py`, and reported "no callers anywhere" where the truth
+    was "two, both tests". The population is named by DIRECTORY and every
+    occurrence is in the message.
     """
     import subprocess
-    found = subprocess.run(
-        ["git", "grep", "-n", "glance_aside_period_s", "--", "*.py"],
-        cwd=REPO, capture_output=True, text=True).stdout.strip().splitlines()
-    assert len(found) >= 3, (
-        f"only {len(found)} occurrence(s) of the name in the tree: {found}. "
-        f"Under three, this pin is searching for something that has moved -- "
-        f"re-read stage 3 of results 152")
-    #: The production population, by directory and not by a substring.
-    source = tuple(f"{pkg}/src/" for pkg in ("brain", "mind", "perception", "body"))
-    callers = [line for line in found
-               if (line.startswith(source) or line.startswith("tools/"))
-               and not line.startswith("brain/src/brain/social/moment.py")]
-    assert callers == [], (
-        f"`glance_aside_period_s` now has {len(callers)} PRODUCTION caller(s): "
-        f"{callers}. The periodic aside exists -- drive it in the sequence "
-        f"above and correct results 152 stage 3.\n"
-        f"(all {len(found)} occurrences: {found})")
-    #: THE CONTROL for the matcher itself: the two test callers ARE found, so a
-    #: grep that matched nothing cannot pass this as "no production caller".
-    tests = [line for line in found if line.startswith("tests/")]
-    assert tests, (
-        f"the control failed: not one test line matched, so the empty "
-        f"production list above is an empty instrument, not a reading. All "
-        f"occurrences: {found}")
 
+    out = subprocess.run(
+        ["git", "grep", "-n", "glance_aside_period_s", "--",
+         "brain/", "mind/", "perception/", "body/", "tools/"],
+        cwd=REPO, capture_output=True, text=True)
+    lines = [ln for ln in out.stdout.splitlines() if ln.strip()]
+    assert lines, "the cadence function vanished entirely"
+    #: **CALLS AND IMPORTS, NOT MENTIONS.** The first cut of this flipped pin
+    #: asserted the name was absent from `gaze_policy.py` and went red on that
+    #: module's own COMMENTS explaining why it cannot import the cadence -- the
+    #: grep-denominator-matches-the-docstring fault, committed inside the arm
+    #: whose predecessor had recorded the same shape two paragraphs up. A
+    #: reference is a line that CALLS the function or IMPORTS it.
+    def is_reference(line: str) -> bool:
+        body = line.split(":", 2)[-1].lstrip()
+        if body.startswith("#"):
+            return False
+        return "glance_aside_period_s(" in body or "import" in body
 
-# --------- STAGE 8: the document heartbeats, and `absent` stops meaning four
-#
-# 149 ITEM 2, the third fix the brief names. Before it, `GazeStage` wrote only
-# on a `send()`, so a brain restart with nobody in frame left NO DOCUMENT at
-# all until the next person walked in -- twelve minutes of that measured on
-# 2026-10-09 with 0 ERROR and 0 WARNING at either end. The heartbeat rewrites
-# the file with an unchanged `seq` and a moving envelope `ts`, so the relay
-# counts `unchanged`, pushes nothing, and the document "stops being absent
-# without becoming new".
-
+    production = [ln for ln in lines
+                  if not ln.startswith(("tests/", "brain/src/brain/social/moment.py"))
+                  and is_reference(ln)]
+    #: THE CONSUMER, by name. `app.py:_aside_band` is the seam the driver calls
+    #: per draw; `gaze_policy.py` must NOT appear, because it cannot import the
+    #: cadence (`social/moment.py` already imports from it -- the reverse is a
+    #: cycle) and a hit there would mean somebody copied the bands.
+    assert any("brain/src/brain/app.py" in ln for ln in production), (
+        "no production caller; occurrences:\n" + "\n".join(lines))
+    assert not any("body/gaze_policy.py" in ln for ln in production), (
+        "the driver must reach the cadence through its seam, never by import "
+        "(that direction is an import cycle); occurrences:\n" + "\n".join(lines))
 
 def test_STAGE_8_THE_HEARTBEAT_KEEPS_THE_FEED_FRESH_WITHOUT_PUSHING_A_FRAME(
         store, tmp_path):

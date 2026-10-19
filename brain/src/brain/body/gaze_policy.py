@@ -117,6 +117,45 @@ Frame = dict[str, Any]
 #:      hysteresis, `wake`) with no type coupling here and nothing stubbed.
 RestRead = Callable[[], tuple[float, bool]]
 
+#: TASK 226: the look-aside period band as of NOW, or None for "no asides in
+#: this band". Wired to `social/moment.py:glance_aside_period_s`, which owns the
+#: bands and the speaking and rest modifiers; read at the moment an aside is
+#: drawn, never cached, so the cadence follows `f` and the robot's own speech
+#: instead of freezing at whatever they were when the policy was set.
+#:
+#: **IT TAKES THE DRIVER'S OWN REST FACTOR** rather than reading rest for
+#: itself. The driver already computed `rest_factor(depth)` from `_rest()` this
+#: tick, and two readings of one quantity taken microseconds apart is the
+#: shared-input fault with nothing gained: the cadence and the slew that
+#: executes it must scale by the SAME number or the aside stretches while the
+#: head does not. `f` and `robot_speaking` are the caller's to supply --
+#: `robot_speaking` is NOT retained on the `Moment` (it is threaded through the
+#: decision pass from the scene's `conversation.speaking` and discarded), so a
+#: wiring that read it off the moment would read a value that is not there.
+AsideBandRead = Callable[[float], "tuple[float, float] | None"]
+
+#: TASK 226: how long to wait before asking the cadence seam again after it
+#: returned None. Two seconds, and the number is bounded on both sides rather
+#: than picked: shorter and a quiet `Explore` pays a store read for nothing
+#: several times a second; longer and the first aside after `f` climbs back
+#: into the trailing band is delayed by the recheck instead of by the band,
+#: which would be this module deciding a cadence that `glance_aside_period_s`
+#: owns. Two seconds is under a third of the shortest band's floor (6 s), so
+#: the delay it can add is smaller than the jitter already in the draw.
+ASIDE_RECHECK_S = 2.0
+
+
+#: TASK 226 STEP 2: is a turn of HIS in flight right now?
+#:
+#: Design 3.1: "somewhat more often while the robot speaks (a speaker looks away
+#: to think; a listener looks at the speaker)". The first half is the band's,
+#: halved inside `glance_aside_period_s`. The second half is THIS: while HE
+#: speaks the robot keeps looking at him, so a due aside is DEFERRED rather than
+#: dropped -- the draw stands and fires when he stops. Dropping it would make a
+#: talkative person produce fewer asides for ever, which is backwards: a listener
+#: who never looks away is the stare 226 exists to end, just with a better excuse.
+AsideDeferRead = Callable[[], bool]
+
 #: The knob. OFF in code: the relay then runs `Follow(None)`, which passes
 #: every face frame exactly as before this module existed. `1` makes the boot
 #: policy `Explore`, the design's default for "available". Read by
@@ -621,6 +660,28 @@ class DriverCounts:
     #: would hand that consumer a delta of goals it must NOT discharge for, so
     #: the restriction is in the name and enforced at the increment.
     explore_goals: int = 0
+    #: TASK 226: look-asides taken while `Follow` was in force, BOOT-WIDE on
+    #: this counter and not on the policy instance -- an aside is a timed state
+    #: inside one `Follow`, never a policy swap, so nothing about it may reset
+    #: 210's per-instance `glances`/`glances_refused`.
+    asides: int = 0
+    #: TASK 226: why no aside was taken, counted so a ZERO SAYS WHICH ZERO IT IS.
+    #: `asides 0` alone cannot tell "the band says none in this focus state"
+    #: (correct, and what `Explore` gets) from "nothing is wired" (the robot back
+    #: to staring with nothing saying why). The second is possible in production:
+    #: the cadence reads `f` off `self.social_moment`, which `app.py` builds only
+    #: under `BRAIN_SOCIAL_MOMENT`, so with that knob off the seam is None and the
+    #: asides vanish silently -- the fail-open-below-ERROR family, which this repo
+    #: has five recorded instances of. These are the three readings a `/health`
+    #: reader needs beside `asides`.
+    asides_unwired: int = 0
+    asides_no_band: int = 0
+    asides_band_error: int = 0
+    #: TASK 226 step 2: ticks on which an aside was due and held back because a
+    #: turn of HIS was live. A FIFTH distinguishable zero -- `asides 0` with
+    #: `asides_deferred` high is "he has been talking", which is the robot
+    #: behaving correctly, and reads nothing like the other four.
+    asides_deferred: int = 0
 
 
 class GazePolicyDriver:
@@ -637,16 +698,76 @@ class GazePolicyDriver:
 
     def __init__(self, policy: Policy = FOLLOW_ANY, *, rng: random.Random | None = None,
                  on_change: Any = None, at: float = 0.0,
-                 rest: RestRead | None = None) -> None:
+                 rest: RestRead | None = None,
+                 aside_band: AsideBandRead | None = None,
+                 aside_dwell: tuple[float, float] | None = None,
+                 on_aside: Any = None,
+                 aside_defer: AsideDeferRead | None = None) -> None:
         self.rng = rng or random.Random()
         #: `(depth, resting)` from the brain's one in-process `RestScalar`, or
         #: None for "awake". See `RestRead`. READ ONLY, never ticked or woken
         #: from here: the wake path is the scalar's own business.
         self.rest_read = rest
+        #: **TASK 226: THE LOOK ASIDE'S CADENCE, READ LIVE AND NOT COPIED.**
+        #:
+        #: `social/moment.py:glance_aside_period_s` is the one owner of the bands
+        #: (`rows.GLANCE_ASIDE_HIGH_S` 15-40 s, `GLANCE_ASIDE_TRAILING_S` 6-12 s,
+        #: halved while the robot speaks, stretched by `rest_factor`). This module
+        #: CANNOT import it: `social/moment.py:62` already imports from this file,
+        #: so the dependency runs social -> body and the reverse is a cycle. The
+        #: seam is therefore forced by the layering rather than chosen, which is
+        #: the same shape `brain/room_sight.py` took for task 230.
+        #:
+        #: AND IT IS A READER, NOT A VALUE PASSED AT `set`. The brief offered
+        #: both; they are not equivalent. `set` fires only on a POLICY CHANGE and
+        #: an aside fires repeatedly while one `Follow` stays in force, so values
+        #: handed over at `set` would freeze while `f` decays on its 407 s
+        #: half-life and the robot starts and stops speaking -- and the
+        #: speaking-halves-the-band clause could then never fire at all, a knob
+        #: wired to a constant. `rest_read` above is the same seam for the same
+        #: reason; this one is its sibling.
+        #:
+        #: None means NO ASIDES, which is today's behaviour and what every
+        #: existing caller gets.
+        self.aside_band = aside_band
+        #: `rows.GLANCE_ASIDE_DWELL_S`, handed in by the owner rather than
+        #: defaulted here, because a default would be a second copy of a
+        #: constant that already has a home. Asides need both this and
+        #: `aside_band`; either alone leaves them off.
+        self.aside_dwell = aside_dwell
+        #: The wall of the current dwell, and when the next aside falls due.
+        #: Both None on a driver with no aside seam, so the whole feature is
+        #: inert rather than merely unused.
+        self._aside_until: float | None = None
+        self._aside_due: float | None = None
+        #: TASK 226: when to ask the cadence seam again after it said "no asides
+        #: in this band". Without it the seam is asked on EVERY tick while the
+        #: band is None -- 10 Hz -- and the wiring behind it reads the scene's
+        #: conversation row for `robot_speaking`, so a quiet `Explore` would
+        #: have cost a store read ten times a second for nothing. In the healthy
+        #: path the seam is already asked once per aside (every 15-40 s), so this
+        #: only bounds the refusing case.
+        self._aside_recheck_at: float = 0.0
+        #: The dwell actually drawn for the aside in flight, as a degenerate
+        #: band. See `_aside_step`: handing `_explore_step` the BAND instead of
+        #: the draw gave some asides two targets.
+        self._aside_period: tuple[float, float] = (0.0, 0.0)
         #: called with `(policy, previous, at)` on every change; the relay's
         #: owner writes the `social.gaze_policy` row from it. Never raises
         #: into the relay (see `set`).
         self.on_change = on_change
+        #: TASK 226: called with `(dwell_s, bearing_deg, at)` when an aside
+        #: STARTS. Separate from `on_change` because an aside is deliberately
+        #: NOT a policy change -- `set` is never called for one -- so the row
+        #: that records it cannot ride the change callback. Never raises into
+        #: the tick, for the reason `set` does not: a row never stops the head.
+        self.on_aside = on_aside
+        #: TASK 226 step 2. True while a turn of HIS is live. Read at the
+        #: moment an aside would START, never cached -- the same seam shape as
+        #: `rest_read` and `aside_band`, and for the same reason. None means
+        #: "never defer", which is the pre-226 behaviour of a feature that did
+        #: not exist.
+        self.aside_defer = aside_defer
         self.counts = DriverCounts()
         self.buckets = Buckets()
         self.policy: Policy = policy
@@ -889,6 +1010,18 @@ class GazePolicyDriver:
         passes = False
         if isinstance(policy, (Follow, Glance)):
             passes = (policy.who is None or who == policy.who) and not resting
+            #: **TASK 226: AND NOT MID-ASIDE.** The stop for a face-passing
+            #: policy has to live here as well as in `tick` -- RYAN-DECISIONS 68's
+            #: reason, one block up: `on_frame` returns perception's own frame, so
+            #: an aside that only pushed a synthetic target from `tick` would be
+            #: fighting the face frames arriving at ~9 Hz and the head would never
+            #: leave him. `Glance` is included by the isinstance it shares with
+            #: `Follow` but can never be mid-aside: `_aside_step` runs only under
+            #: `Follow`, so `_aside_until` is None for a glance unless one was
+            #: already in flight when the glance took force -- in which case
+            #: refusing the frame is right, the head is away.
+            if passes and self._aside_until is not None and at < self._aside_until:
+                passes = False
         elif isinstance(policy, Explore):
             # A check-in passes a real face frame, which moves the head. Asleep
             # that is a push, and the rule says NONE -- so it is gated here as
@@ -1001,7 +1134,184 @@ class GazePolicyDriver:
             # (see `ORIENT_SLEW_DEG_PER_S`). Sleep does not slow the reflex; it
             # switches it OFF, above.
             return self._step_and_push(at)
+        if isinstance(policy, Follow):
+            return self._aside_step(at, policy, factor=factor)
         return None
+
+    def _aside_step(self, at: float, policy: Follow, *,
+                    factor: float = 1.0) -> Frame | None:
+        """**TASK 226: FOLLOWING A FACE INCLUDES LOOKING AWAY FROM IT.**
+
+        Ryan, 2026-10-18, verbatim: *"have we disabled the robot's idle
+        behavior? It now is just looking at me 100% of the time"*. Nothing was
+        disabled; the look-aside had never been built. `moment.render` returns
+        `Follow(who)` for the engaged band with a comment promising "a look
+        aside every 6-12 s", `glance_aside_period_s` has owned the cadence
+        since, and it had NO PRODUCTION CALLER -- pinned as such by
+        `test_STAGE_3_THE_PERIODIC_ASIDE_HAS_NO_PRODUCTION_CONSUMER`, which
+        this landing flips. `tick` had no `Follow` branch at all: a
+        face-passing policy pushes nothing from here, so the head held his face
+        at perception's ~9 Hz arrival rate with no break. Measured on gx10-1:
+        `follow` in force unbroken 18 m 43 s, 9,868 of 9,876 frames passed,
+        `glances 0`, 28 to 75 asides due over the span and 0 taken.
+
+        **AN ASIDE IS A TIMED STATE INSIDE ONE `Follow`, NEVER A POLICY SWAP**,
+        and the reason is stronger than tidiness: `set` reassigns the
+        glance/orient return target, bumps the boot-wide `changes`, and routes
+        through `_adopted_face_yaw` -- the repair for Ryan's "large fast
+        movements randomly", where moving the slew's idea of the head to
+        `last_face_yaw` on the wrong transition produced a teleport executed in
+        ONE frame at ~86 deg/s, 2.5x this module's declared slew. An aside
+        every 15-40 s would re-enter that path several times a minute, on
+        exactly its `last_face_yaw`-is-fresh-and-far precondition.
+
+        **EXACTLY ONE SYNTHETIC TARGET PER ASIDE.** `_explore_step` is
+        goal-gated on `_next_goal_at`, so the aside forces one goal at its
+        start and hands the DWELL as the period: the next draw would land at
+        the dwell's end, by which time the aside is over and the face passes
+        again. Every later tick inside the dwell only slews toward that one
+        goal.
+
+        The bearing comes from the `Away` machinery -- `coldest(exclude=...)`
+        with the person's own last bearing excluded -- so the robot looks at
+        the coldest part of the room that is not him, rather than anywhere.
+        """
+        if self.aside_band is None or self.aside_dwell is None:
+            #: NOT a silent return: see `DriverCounts.asides_unwired`. A reader
+            #: of `/health` must be able to tell this from a band that correctly
+            #: says there are no asides in the current focus state.
+            self.counts.asides_unwired += 1
+            return None
+        if self._aside_until is not None:
+            if at < self._aside_until:
+                #: Mid-dwell: keep slewing to the one goal already drawn. The
+                #: face is refused in `on_frame` for the same window, which is
+                #: where a face-passing policy's stop has to live (RYAN-DECISIONS
+                #: 68: `tick` alone silences nothing).
+                return self._explore_step(at, self._aside_period,
+                                          exclude=self._aside_exclude(policy),
+                                          factor=factor)
+            self._aside_until = None
+            self._aside_due = None           # redrawn below against live inputs
+        if self._aside_due is None:
+            if at < self._aside_recheck_at:
+                #: Backing off a seam that said no. Counted as `asides_no_band`
+                #: anyway, so the counter still measures TICKS spent without a
+                #: band rather than only the ticks that asked -- a reader of
+                #: `/health` wants "how long was there no cadence", not "how
+                #: often did we enquire".
+                self.counts.asides_no_band += 1
+                return None
+            band, errored = self._aside_band(factor)
+            if errored:
+                #: MUTUALLY EXCLUSIVE WITH `asides_no_band`. The first cut let a
+                #: throwing seam increment both, so a reader saw `no_band 600,
+                #: err 600` and could not tell whether that was 600 events or
+                #: 1,200 -- an ambiguity in the very counter added to remove one.
+                return None
+            if band is None:
+                #: The CORRECT zero: `Explore` has check-ins rather than asides,
+                #: and `glance_aside_period_s` returns None below the trailing
+                #: band. Counted separately from the unwired case above.
+                self.counts.asides_no_band += 1
+                self._aside_recheck_at = at + ASIDE_RECHECK_S
+                return None
+            low, high = band
+            self._aside_due = at + self.rng.uniform(low, high)
+            return None
+        if at < self._aside_due:
+            return None
+        if self._his_turn_live():
+            #: DEFERRED, NOT DROPPED: `_aside_due` is left where it is, so the
+            #: aside fires on the first tick after he stops rather than being
+            #: re-drawn to a fresh 15-40 s away. A re-draw would mean the more
+            #: he talks the less the robot ever looks away, which inverts the
+            #: design's own reason for the rule.
+            self.counts.asides_deferred += 1
+            return None
+        dwell = self.rng.uniform(*self.aside_dwell)
+        self._aside_until = at + dwell
+        #: **THE DRAWN DWELL, KEPT, AND NOT THE BAND IT CAME FROM.** Passing the
+        #: BAND to `_explore_step` drew a SECOND goal inside about half of all
+        #: asides: the goal interval and the dwell come from the same (0.6, 1.5)
+        #: and `_explore_step` schedules `_next_goal_at = at + uniform(band)`, so
+        #: whenever that draw came out shorter than the dwell draw, the aside got
+        #: two targets. Measured at seed 7 over 120 s: asides 1, 2 and 4 took one
+        #: goal and aside 3 took two (-50.0 and 50.0). Passing the DRAWN dwell as
+        #: a degenerate band puts `_next_goal_at` exactly at `_aside_until`, and
+        #: the dwell-expiry check above runs BEFORE `_explore_step`, so the aside
+        #: ends on that tick instead of redrawing. One target per aside by
+        #: construction rather than by luck.
+        self._aside_period = (dwell, dwell)
+        self._aside_due = None
+        self.counts.asides += 1
+        #: FORCE the goal draw: without this the aside would slew toward
+        #: whatever goal a previous `Explore` or `Away` left scheduled, which is
+        #: a bearing chosen for a different policy and possibly the person's own.
+        self._next_goal_at = at
+        frame = self._explore_step(at, self._aside_period,
+                                   exclude=self._aside_exclude(policy),
+                                   factor=factor)
+        #: AFTER the step, so the row carries the bearing actually chosen rather
+        #: than the one about to be. Numbers only -- a dwell and a bearing -- so
+        #: the row says what the head did without naming who it looked away from.
+        if self.on_aside is not None:
+            try:
+                self.on_aside(dwell, float(self.goal_yaw), at)
+            except Exception as exc:  # noqa: BLE001 - a row never stops the head
+                self.last_error = f"on_aside: {type(exc).__name__}: {exc}"
+        return frame
+
+    def _his_turn_live(self) -> bool:
+        """True while a turn of his is in flight. Never raises into the tick.
+
+        A throw reads as NOT live, so the aside goes ahead: the failure mode is
+        the robot looking away during his sentence, which is rude, against the
+        alternative of a seam fault silently restoring the stare 226 exists to
+        end. The louder failure is the right one, and it lands in `last_error`.
+        """
+        if self.aside_defer is None:
+            return False
+        try:
+            return bool(self.aside_defer())
+        except Exception as exc:  # noqa: BLE001 - a read never stops the head
+            self.last_error = f"aside_defer: {type(exc).__name__}: {exc}"
+            return False
+
+    def _aside_exclude(self, policy: Follow) -> float | None:
+        """The bearing an aside must NOT pick: the person being followed.
+
+        `last_face_yaw` only when it is HIS -- the same test the `Away` branch
+        makes, because a stale bearing from somebody else is not an exclusion
+        worth making and `Follow(None)` has no particular person to avoid.
+        """
+        if policy.who is not None and self.last_face_who != policy.who:
+            return None
+        return self.last_face_yaw
+
+    def _aside_band(self, factor: float) -> tuple[tuple[float, float] | None, bool]:
+        """The live period band, or None. Never raises into the tick.
+
+        Returns `(band, errored)`. `errored` is what keeps `asides_no_band` and
+        `asides_band_error` MUTUALLY EXCLUSIVE, so neither double-counts the
+        other and a reader can add them.
+
+        The same contract `_rest` keeps and for the same reason: a cadence read
+        that throws must not stop the head. A throw reads as "no asides", which
+        is the pre-226 behaviour, and lands in `last_error` where `/health` sees
+        it -- the head goes on following and the fault is visible, rather than
+        the robot staring with nobody able to say why.
+        """
+        try:
+            band = self.aside_band(factor) if self.aside_band is not None else None
+        except Exception as exc:  # noqa: BLE001 - a cadence read never stops the head
+            self.last_error = f"aside_band: {type(exc).__name__}: {exc}"
+            self.counts.asides_band_error += 1
+            return None, True
+        if band is None:
+            return None, False
+        low, high = band
+        return (float(low), float(high)), False
 
     def _asleep(self, at: float) -> Frame | None:
         """The stop half: DRIFT to the centred sleep pose, then move nothing.
@@ -1274,6 +1584,7 @@ __all__ = [
     "GazePolicyDriver",
     "Orient",
     "Policy",
+    "AsideBandRead",
     "RestRead",
     "boot_policy",
     "describe",
