@@ -2784,7 +2784,16 @@ other worker's box; a brief names the box it is for.
   session's hourly check-in is NOT a backstop for this: it fires only while
   that session's terminal is open, and it was silent for the same 62 hours;
   a robot-level outage needs a watcher on a box, not on Ryan's laptop. The
-  guard's shape is in `tools/four_gates.sh`'s header (bb9eddb6): arm before
+  guard's shape is in `tools/four_gates.sh`'s header (bb9eddb6; AND ITS CEILING IS
+  90, NOT 70, 2026-10-19: the guard cancels only on a confirmed-up finish and
+  confirmation polls until the engine SERVES, 558 s, so at 70 it fired inside the
+  serve wait whenever the gates passed 60.9 min, the wrapper and the guard both
+  running `docker start`; and with the third positional omitted `$3` became the
+  first grid flag, the guard armed as `--on-active=--window-minutesmin`, a window
+  with no usable restore timer while the log said GUARD ARMED, the 62-hour fault
+  wearing an armed guard's clothes; all 19 existing arms passed 70 explicitly, so
+  the default was unreachable by any test, where a wrong number waits through a
+  green receipt; 235's rider, a8ab69db, exit 92 on a non-numeric ceiling): arm before
   the stop, refuse the stop if it did not arm, cancel only on a confirmed-up
   finish, leave it armed if the engine is not confirmed, drive it once. And a
   TRANSIENT unit's `ExecMainStartTimestamp` stays EMPTY after a successful

@@ -105,8 +105,8 @@ that has stopped is told apart from a camera that broke: the room record's
 age is read before the camera flag, so a record nobody is writing says that
 nothing is watching, a fresh record with the camera down says the camera is not
 ok, and the first seeing block after a blind stretch says so once, so the robot
-does not carry a blind sentence forward as its own (230, in the tree 2026-10-19,
-live at gx10-1's next restart).
+does not carry a blind sentence forward as its own (230, live 2026-10-19 by
+gx10-1's corrected row).
 
 **2.2 The temporal stream.** The room row says what *is*; two slower readers
 say what is *happening*. The scene-event detector captures a moment on
@@ -198,7 +198,8 @@ follow itself, never a change of policy, every 15 to 40 s while attention is
 high and 6 to 12 s as it trails, the band stretching as the robot rests and
 halving while it speaks, each glance one goal held for a second or so and then
 back; and when no glance comes the counters say why, the band or nothing wired;
-226, in the tree 2026-10-19, live at gx10-1's next restart), *absorbed* (in its own
+226, live 2026-10-19 19:44Z, measured at 2.6 glances away per minute of
+following against a band of 1.5 to 4.0), *absorbed* (in its own
 activity, a look still answered one rung lower), *withdrawn* (toward a person
 who asked for quiet, until the cooldown), *resting*. It is written on change
 and persisted, so the robot's body says what its gate is doing.
@@ -557,7 +558,7 @@ not acting), **the briefing** (news and weather fetched every three hours and
 summarised once into about five stories chosen by what the robot knows of him,
 his people record, his recent threads and the newest digest of his days it has,
 whatever that digest's age, with its date beside it, served read-only to every
-turn; 223 and 238, in the tree 2026-10-19, live at gx10-1's next restart; Ryan:
+turn; 223 live 2026-10-19 06:11Z and 238 live 2026-10-19 21:03Z; Ryan:
 "the last successful is fine, no matter how old"), **looking things up** (web search and fetch with citations, and a
 one-shot on the strongest model for a genuinely hard question), **the home**
 (lights, climate, media, done the way he likes), **music** (asked-for play
