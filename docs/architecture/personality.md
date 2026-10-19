@@ -94,7 +94,12 @@ connection from an absent host, and the outage is written down once when it
 opens and once when it closes, with a counter carrying the rest; the pull loop's
 other work keeps its rate while the head is away (229, live 2026-10-19 06:11Z:
 24.8 rows a minute and 0.38 ticks a second against 7.4 before the fix). A reader
-that has stopped is not yet told from a camera that broke (230, not built).
+that has stopped is told apart from a camera that broke: the room record's
+age is read before the camera flag, so a record nobody is writing says that
+nothing is watching, a fresh record with the camera down says the camera is not
+ok, and the first seeing block after a blind stretch says so once, so the robot
+does not carry a blind sentence forward as its own (230, in the tree 2026-10-19,
+live at gx10-1's next restart).
 
 **2.2 The temporal stream.** The room row says what *is*; two slower readers
 say what is *happening*. The scene-event detector captures a moment on

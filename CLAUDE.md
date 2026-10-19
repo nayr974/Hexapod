@@ -1280,7 +1280,15 @@ other worker's box; a brief names the box it is for.
   `wake`, the one name both a dead five-name list and its repair accept)
   sat exactly where a wrong reader and a right one give the same answer,
   because the tidiest input usually does; the discriminating row is the
-  untidy one (task 112 group 5, gx10-2's own reading).
+  untidy one (task 112 group 5, gx10-2's own reading). PREDICTED BEFORE THE RUN,
+  2026-10-19 (230, gx10-2): the two arms pinning the room block's camera wording
+  (`test_context.py:947`, `test_perception_room.py:385`) both built FRESH rows with
+  `camera_ok=False`, which take the camera branch under either ordering, so 288
+  existing tests ran green across a reordering that changed the robot's sentence
+  to Ryan, and the zero was called in step 0 before the suite ran; the row that
+  discriminates (stale AND dark together) existed in no fixture because no fixture
+  author had a reason to build an untidy one. A fix's step 0 names the row the
+  old and new readers disagree on and asks whether any arm holds it.
   And a renderer is rendered against the EMPTY store as well as the
   seeded one: six per-node rules for one status dot agreed on seeded data
   and disagreed on an empty store (a zero read green in one domain and
