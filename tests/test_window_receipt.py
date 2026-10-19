@@ -197,7 +197,13 @@ def box(tmp_path: Path):
     path = str(bindir)
     _assert_stubs_first(bindir, path)
 
-    def call(*args: str, tool: Path | None = None, **env_extra: str):
+    def call(*args: str, tool: Path | None = None,
+             guard_min: str | None = "70", **env_extra: str):
+        #: `guard_min=None` OMITS the argument, which is the only way an arm
+        #: can reach the script's DEFAULT. Every other arm passes 70
+        #: explicitly and so pins the CALLER's ceiling, not the default --
+        #: which is why raising the default from 70 to 90 was invisible to
+        #: all 19 of them and needed an arm of its own (results 237 s9).
         env = {
             "PATH": path,
             "HOME": str(tmp_path),
@@ -212,7 +218,10 @@ def box(tmp_path: Path):
             "GIT_CONFIG_SYSTEM": "/dev/null",
             **env_extra,
         }
-        p = subprocess.run([str(tool or TOOL), str(w), str(out), "70", *args],
+        argv = [str(tool or TOOL), str(w), str(out)]
+        if guard_min is not None:
+            argv.append(guard_min)
+        p = subprocess.run([*argv, *args],
                            capture_output=True, text=True, env=env)
         return p.returncode, p.stdout + p.stderr
 
@@ -658,3 +667,70 @@ def test_THE_PATHS_BLOCK_PRINTS_ITS_DERIVATION_AND_WHAT_IT_CANNOT_RESOLVE(box):
     assert "UV_PROJECT_ENVIRONMENT=" in out
     assert "from the caller's environment" in out
     assert "not derivable from the repo root" in out
+
+
+def test_AN_OMITTED_GUARD_CEILING_REFUSES_INSTEAD_OF_EATING_A_GRID_FLAG(box):
+    """Omit the third positional and the script REFUSES, arming and stopping nothing.
+
+    **THIS IS THE DEFECT THE DEFAULT-PINNING ARM FOUND.** `GUARD_MIN="${3:-90}"`
+    defaults only when there is no third argument at all, and the documented
+    invocation always has grid flags after it -- so omitting the ceiling makes
+    `$3` the first flag and the guard armed as
+    `--on-active=--window-minutesmin`, which systemd cannot parse. The window
+    would then have run with NO usable restore timer while the log said GUARD
+    ARMED: the 62-hour fault wearing an armed guard's clothes.
+
+    The assertion is on the EFFECT, not the raise: nothing armed, nothing
+    stopped, read against a printed denominator.
+    """
+    rc, out = box("--window-minutes", "70", "--engine-outage", "tier-a",
+                  guard_min=None, WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 92, f"expected the guard-ceiling refusal, got {rc}: {out}"
+    assert "guard minutes must be a whole number" in out, out
+    lines = box.calls()
+    assert _calls(lines, "systemd-run") == [], f"armed something: {lines}"
+    assert _calls(lines, "docker stop") == [], f"STOPPED THE ENGINE: {lines}"
+    assert len(lines) == 0, f"{len(lines)} call(s) recorded, expected 0: {lines}"
+
+
+def test_THE_GUARD_CEILING_IS_THE_ONE_THE_CALLER_PASSES_AND_90_IS_THE_DEFAULT(box):
+    """90 is the default, and an explicit ceiling still wins.
+
+    70 was structurally too short (gx10-1, this script's FIRST PRODUCTION RUN,
+    2026-10-19, results 237 section 9): the guard is cancelled only on a
+    CONFIRMED-UP finish, confirmation polls until the engine SERVES, and that
+    took **558 s**. So the guard fires inside the serve wait whenever the gates
+    exceed about 61 minutes; that run's gates took 69.2 and the guard fired 46 s
+    after the script's own `docker start` -- harmless by luck, not design.
+
+    Every other arm passes 70 explicitly, so each pins the CALLER's ceiling and
+    none could see the default: raising it turned no arm red. Hence this one.
+    """
+    rc, out = box("--window-minutes", "70", "--engine-outage", "tier-a",
+                  guard_min="90", WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 0, out
+    armed = next(ln for ln in box.calls() if ln.startswith("systemd-run "))
+    assert "--on-active=90min" in armed, armed
+    stops = _calls(box.calls(), "docker stop")
+    arms = _calls(box.calls(), "systemd-run")
+    assert arms and stops and arms[0] < stops[0], f"arm {arms} before stop {stops}"
+
+
+def test_WITH_NO_FURTHER_ARGUMENTS_THE_DEFAULT_CEILING_IS_90(box):
+    """$3 absent => the default, and the default is 90.
+
+    **ITS OWN ARM, WITH ITS OWN FIXTURE, BECAUSE `box.calls()` ACCUMULATES.**
+    This assertion first lived as a second invocation inside the arm above, and
+    the reverse-apply caught it passing on the UNFIXED script: the shared calls
+    log still held the earlier explicit `--on-active=90min` line, so
+    `next(... startswith "systemd-run")` read the FIRST call's arming and never
+    the second's. A test that shares a harness with another invocation is not
+    coverage of the second one -- it is the first one answered twice.
+    """
+    rc, out = box(guard_min=None, WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 0, out
+    lines = box.calls()
+    armed = [ln for ln in lines if ln.startswith("systemd-run ")]
+    assert len(armed) == 1, f"expected exactly one arming, got {len(armed)}: {lines}"
+    assert "--on-active=90min" in armed[0], (
+        f"with no third positional the default must be 90: {armed[0]}")

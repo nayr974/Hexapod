@@ -90,7 +90,44 @@ if [ "$IN_TREE" != 0 ] || [ ! -f "$SELF_REPO/tools/four_gates.sh" ]; then
   exit 91
 fi
 
-W="${1:?worktree}"; OUT="${2:?archive dir}"; GUARD_MIN="${3:-70}"
+#: **THE DEFAULT IS 90 MINUTES AND 70 WAS STRUCTURALLY TOO SHORT** (gx10-1,
+#: measured on this script's FIRST PRODUCTION RUN, 2026-10-19, results 237
+#: section 9). The guard is cancelled only on a CONFIRMED-UP finish, and
+#: confirmation means polling until the engine SERVES -- which took **558 s**
+#: after `docker start`, because the engine loads ~99 GiB of weights. So the
+#: guard fires inside the serve wait whenever the gates exceed about 61
+#: minutes; that run's gates took 69.2, so at 70 it was ALWAYS going to fire.
+#: It did, 46 s after the script's own `docker start`, as a harmless no-op on
+#: an already-running container -- harmless by luck, not by design, since on a
+#: slower receipt it would fire mid-gates and restart the engine under the
+#: replay arm the stop exists for. 90 clears the `arm_watcher` ceiling the
+#: header recommends (5100 s = 85 min) plus the load.
+W="${1:?worktree}"; OUT="${2:?archive dir}"; GUARD_MIN="${3:-90}"
+#: **AND IT IS VALIDATED, BECAUSE AN OMITTED POSITIONAL EATS THE FIRST GRID
+#: FLAG.** `${3:-90}` defaults only when there is no third argument AT ALL; in
+#: the documented invocation there are always grid flags after it, so omitting
+#: the ceiling makes `$3` the flag -- measured: the guard armed as
+#: `--on-active=--window-minutesmin`, which systemd cannot parse, so the window
+#: would have run with NO usable restore timer while the log said GUARD ARMED.
+#: That is the 62-hour fault wearing an armed guard's clothes. Found by the arm
+#: written to pin the default (`test_THE_DEFAULT_GUARD_CEILING_IS_90_MINUTES...`),
+#: not by reading. So a non-numeric ceiling REFUSES here, before anything is
+#: armed, stopped or created -- the same fail-closed shape as the repo-root
+#: refusal above, and for the same reason: the failure is invisible otherwise.
+case "$GUARD_MIN" in
+  ''|*[!0-9]*)
+    #: **`echo`, NOT `log`, BECAUSE THIS RUNS BEFORE `log()` IS DEFINED.** The
+    #: first cut used `log` here and every line read `log: command not found`
+    #: while the exit code was still 92 -- a refusal that refuses correctly and
+    #: says nothing, which is the one shape a reader cannot act on. Found by the
+    #: arm asserting the MESSAGE and not only the status.
+    echo "REFUSING: guard minutes must be a whole number, got '$GUARD_MIN'." >&2
+    echo "  The third positional is the guard ceiling; if you omitted it, \$3 is your" >&2
+    echo "  first grid flag and the guard would arm at a ceiling systemd cannot parse." >&2
+    echo "  NOTHING HAS BEEN ARMED, STOPPED OR CREATED. Re-run as:" >&2
+    echo "    tools/window_receipt.sh <worktree> <archive-dir> <guard-min> [grid flags]" >&2
+    exit 92 ;;
+esac
 shift 3 2>/dev/null || shift $#
 #: 2026-10-15: EVERY REMAINING ARGUMENT IS FORWARDED TO `four_gates.sh`, which is
 #: how task 180's grid flags reach the receipt HEADER. Until today this script
