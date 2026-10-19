@@ -16,7 +16,7 @@ planning session numbered a brief on a claim it did not open the function for; t
 file stays as the record of that. Nothing below is to be built.
 
 Box: **gx10-2** (brain code; a half-hour change). Author: the planning session,
-2026-10-19 12:0xZ, on gx10-2's read confirmed by gx10-1's census. Serves
+2026-10-19 (the author line first read '12:0xZ', a typed stamp; the commit that numbered it is cfc5fb7c at 11:5xZ and the withdrawal at 11:54Z, both from the clock), on gx10-2's read confirmed by gx10-1's census. Serves
 **`docs/architecture/personality.md` section 3.1** (the gaze policy: the person
 the head follows is named by perception's own roster key) and section 14's
 rule. Third person.
