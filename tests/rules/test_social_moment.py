@@ -170,36 +170,52 @@ def test_a_LOOK_RAISES_F_NOW_by_RYANS_WORD_and_the_vocabulary_is_still_CLOSED(st
     assert set(rows.FOCUS_RAISED_REASONS) == {
         "addressed", "reply", "answered_bid", "look", "own_thought"}
 
-    #: ONE look: below the trailing edge, so the robot does not even begin to trail
-    #: toward a single glance from a passer-by.
-    f = moment_mod.raise_to(0.0, rows.FOCUS_RAISED_LOOK)
-    assert f == pytest.approx(rows.FOCUS_LOOK)
-    assert f < rows.FOCUS_TRAILING_F
+    #: **A LOOK HAS NO AMOUNT OF ITS OWN SINCE TASK 227** (RYAN-DECISIONS 93): it is
+    #: `look_credit(held_s)` on the scene's hold, and `raise_to` REFUSES a look with no
+    #: amount rather than defaulting one -- a caller that forgot to measure the hold
+    #: would otherwise be indistinguishable from a glance that earned nothing.
+    with pytest.raises(ValueError):
+        moment_mod.raise_to(0.0, rows.FOCUS_RAISED_LOOK)
+
+    #: ONE GLANCE: nothing at all, so the robot does not even begin to trail toward a
+    #: passer-by who looked up. Before 227 this was `FOCUS_LOOK` 0.2, below the
+    #: trailing edge; it is zero now, which is the same property held more tightly.
+    glance = moment_mod.look_credit(1.0)
+    assert glance == 0.0
+    f = moment_mod.raise_to(0.0, rows.FOCUS_RAISED_LOOK, amount=glance)
+    assert f == 0.0
     assert moment_mod.band(f) == rows.FOCUS_BAND_SILENT
 
-    #: `FOCUS_LOOK_REACHES` looks: the follow band, by construction and not by luck.
-    #: The strict inequality is the machine-checkable form of "the derivation has
-    #: margin" -- `FOLLOW_F / 3` summed three times can land one float step BELOW the
-    #: edge, and at today's 0.6 it happens not to, which is luck a change to the band
-    #: edge would spend silently.
-    assert rows.FOCUS_LOOK * rows.FOCUS_LOOK_REACHES > rows.FOCUS_FOLLOW_F
-    f = 0.0
-    for i in range(1, rows.FOCUS_LOOK_REACHES + 1):
-        f = moment_mod.raise_to(f, rows.FOCUS_RAISED_LOOK)
-        expected = (rows.FOCUS_BAND_HIGH if i >= rows.FOCUS_LOOK_REACHES
-                    else rows.FOCUS_BAND_SILENT if i == 1
-                    else rows.FOCUS_BAND_TRAILING)
-        assert moment_mod.band(f) == expected, (i, f)
+    #: ONE HELD LOOK: the follow band, which is his "prolonged looking for 5-10
+    #: seconds might strongly increase it's rate". `FOCUS_LOOK_REACHES` carried
+    #: "three looks reach follow" and three HELD looks still do, a fortiori.
+    full = moment_mod.look_credit(rows.FOCUS_LOOK_FULL_S)
+    assert full == pytest.approx(rows.FOCUS_LOOK_FULL)
+    f = moment_mod.raise_to(0.0, rows.FOCUS_RAISED_LOOK, amount=full)
+    assert moment_mod.band(f) == rows.FOCUS_BAND_HIGH, f
+    for _ in range(2):
+        f = moment_mod.raise_to(f, rows.FOCUS_RAISED_LOOK, amount=full)
+    assert moment_mod.band(f) == rows.FOCUS_BAND_HIGH and f <= 1.0
 
-    #: A THOUGHT IS HALF A LOOK and never reaches even the trailing band alone.
+    #: AND THE RAMP IS MONOTONE AND CONVEX between the two, which is what
+    #: "accelerate" means: every longer hold is worth at least as much, and the second
+    #: half of the window is worth more than the first.
+    ladder = [moment_mod.look_credit(h) for h in (0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 60.0)]
+    assert ladder == sorted(ladder), ladder
+    assert ladder[:3] == [0.0, 0.0, 0.0], ladder
+    assert ladder[-1] == ladder[-2] == pytest.approx(rows.FOCUS_LOOK_FULL)
+    assert (ladder[5] - ladder[4]) > (ladder[3] - ladder[2]), ladder
+
+    #: A THOUGHT IS THE SMALLEST INPUT and never reaches even the trailing band alone.
     t = moment_mod.raise_to(0.0, rows.FOCUS_RAISED_OWN_THOUGHT)
     assert t == pytest.approx(rows.FOCUS_OWN_THOUGHT)
     assert t < rows.FOCUS_TRAILING_F
-    assert rows.FOCUS_OWN_THOUGHT < rows.FOCUS_LOOK
+    assert rows.FOCUS_OWN_THOUGHT < rows.FOCUS_LOOK_FULL
 
     #: AND A TURN STILL DOMINATES ALL OF THEM: it SETS, where they ADD.
     assert moment_mod.raise_to(0.0, rows.FOCUS_RAISED_ADDRESSED) == 1.0
-    assert moment_mod.raise_to(0.9, rows.FOCUS_RAISED_LOOK) == 1.0, "clamped at 1.0"
+    assert moment_mod.raise_to(
+        0.9, rows.FOCUS_RAISED_LOOK, amount=full) == 1.0, "clamped at 1.0"
 
 
 def test_an_answered_bid_ADDS_where_being_addressed_SETS(store):
@@ -426,11 +442,22 @@ def test_the_moment_row_is_written_on_change_and_its_clocks_do_not_count(store):
 
 
 def _scene_row(store, *, who="id:Ryan", attentive=True, interruptible=0.9,
-               speaking=False, ts=None):
-    """`state.social.scene` as B1's own builders write it."""
+               speaking=False, ts=None, held_s=0.5):
+    """`state.social.scene` as B1's own builders write it.
+
+    **`held_s` IS A GLANCE BY DEFAULT SINCE TASK 227, AND IT IS A PRECONDITION OF THE
+    SEQUENCES BELOW RATHER THAN A DETAIL.** `attentive_since` is what the look input is
+    worth now (`moment.look_credit`), and a hold at or past `FOCUS_LOOK_FULL_S` puts the
+    target in the FOLLOW band -- where task 139.5's `_penalty_for` prices every want
+    about him at `AVAILABILITY_FOCUSED` (3x, design 3.6) and the gate refuses the rungs
+    these sequences drive. This fixture carried 6.0 s, which before 227 was worth a flat
+    `FOCUS_LOOK` 0.2 and left him in the SILENT band, so the precondition was INHERITED
+    rather than stated; it is stated now. An arm that wants a HELD look passes `held_s`,
+    and the ramp's own pins live in `tests/rules/test_social_focus_inputs.py`.
+    """
     person = scene_mod.scene_person(
         who=who, identity=rows.IDENTITY_NAMED, since_s=40.0, bearing_deg=-5.0,
-        attentive=attentive, attentive_since_s=6.0, absence_before_s=None)
+        attentive=attentive, attentive_since_s=held_s, absence_before_s=None)
     conversation = scene_mod.conversation_block(
         runs_in_flight=0, speaking=speaking, onset_busy=False,
         since_last_turn_end_s=None, muted=False)

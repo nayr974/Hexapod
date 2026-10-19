@@ -567,8 +567,18 @@ def _through_the_body(frame: dict, *, t: float = 0.0
 
 
 def _scene(rig: Rig, *, runs_in_flight: int, attentive: bool = True,
-           who: str = "id:Ryan") -> dict:
+           who: str = "id:Ryan", held_s: float = 0.5) -> dict:
     """`state.social.scene`, built by the writer's own row constructors.
+
+    **`held_s` IS A GLANCE BY DEFAULT SINCE TASK 227, AND IT IS A PRECONDITION OF THE
+    SEQUENCES BELOW RATHER THAN A DETAIL.** `attentive_since` is what the look input is
+    worth now (`moment.look_credit`), and a hold at or past `FOCUS_LOOK_FULL_S` puts the
+    target in the FOLLOW band -- which holds the head (so a rung-0 glance can never
+    reach the relay, `bid.py:118`) and prices every want about him at
+    `AVAILABILITY_FOCUSED` (3x, task 139.5). This helper carried 12.0 s, which before
+    227 was worth a flat `FOCUS_LOOK` 0.2 and left him in the SILENT band, so the
+    precondition was INHERITED rather than stated; stages 6 and 7 pass `held_s`
+    deliberately and everything above them is a glance.
 
     `scene_person` validates the identity class and `conversation_block`
     DERIVES the state, so the conversation word under test is the writer's
@@ -585,7 +595,7 @@ def _scene(rig: Rig, *, runs_in_flight: int, attentive: bool = True,
         people=[scene_mod.scene_person(
             who=who, identity=rows.IDENTITY_NAMED, since_s=30.0,
             bearing_deg=4.0, attentive=attentive,
-            attentive_since_s=12.0 if attentive else None,
+            attentive_since_s=held_s if attentive else None,
             absence_before_s=None)],
         conversation=scene_mod.conversation_block(
             runs_in_flight=runs_in_flight, speaking=False, onset_busy=False,
@@ -1041,38 +1051,46 @@ def test_STAGES_3_TO_7_THE_GLANCE_THE_IDLE_RELEASE_AND_THE_WAY_BACK(
         "142 Part 3's bands are meant to TILE: the high band's top lands on "
         "the mid band's floor")
 
-    # -- STAGES 6 AND 7: a look raises focus, and Follow returns --------------
-    #: ON THE EPISODE EDGE, which is why the scene goes not-attentive between
-    #: the looks: `_attentive_seen` fires the raise once per episode, so three
-    #: ticks with `attentive` held True are one look and not three.
+    # -- STAGES 6 AND 7: a HELD look raises focus, and Follow returns ---------
+    #: ON THE EPISODE, which is why the scene goes not-attentive between the
+    #: looks: `_attentive_seen` carries one credit per episode, so ticks with
+    #: `attentive` held True are one look and not several.
+    #:
+    #: **AND THE LOOK IS HELD SINCE TASK 227** (RYAN-DECISIONS 93): a glance earns
+    #: nothing at all now, so this stage drives the hold the scene already calls a
+    #: held look (`rows.ATTENTIVE_HELD_S`, which is `FOCUS_LOOK_FULL_S`) and gets a
+    #: FULL credit for it. The hold reaches the scene through the row the real
+    #: writer builds, as everything in this rig does.
     rig.clock.advance(5.0)
     _scene(rig, runs_in_flight=0, attentive=False)
     _tick(rig)
     before = rig.social_health()["moment"]["best_f"]
     rig.clock.advance(5.0)
-    _scene(rig, runs_in_flight=0, attentive=True)
+    _scene(rig, runs_in_flight=0, attentive=True,
+           held_s=rows.FOCUS_LOOK_FULL_S)
     _tick(rig)
     looked = rig.social_health()["moment"]
     assert looked["best_f"] > before, (
         f"a look from him did not raise focus ({before} -> {looked['best_f']}) "
         f"-- 142 Part 2, RYAN-DECISIONS 43")
-    assert looked["best_f"] - before > rows.FOCUS_LOOK / 2.0, (
+    assert looked["best_f"] - before > rows.FOCUS_LOOK_FULL / 2.0, (
         f"focus moved by {looked['best_f'] - before:.4f}, which is less than "
-        f"half of FOCUS_LOOK {rows.FOCUS_LOOK}: the raise is arriving as decay "
-        f"noise rather than as the look")
-    #: STAGE 7 -- Follow again, from the TRAILING band and not from engaged:
-    #: one look is not a turn, and `render`'s trailing arm is what brings the
-    #: head back (`moment.py:323-326`). The openness is still `available`,
-    #: which is the discriminating reading: a test asserting `engaged` here
-    #: would need three looks and would be asserting the wrong mechanism.
+        f"half of a full held look {rows.FOCUS_LOOK_FULL}: the raise is arriving "
+        f"as decay noise rather than as the look")
+    #: STAGE 7 -- Follow again, and since 227 from the FOLLOW band rather than the
+    #: trailing one: his ruling is that five to ten seconds of looking adds
+    #: strongly, so ONE held look reaches the band where three edges used to be
+    #: needed, and the openness that follows it is `engaged`. The discriminating
+    #: reading is the pair: the band AND the openness, so a look worth the old flat
+    #: 0.2 fails on both rather than on neither.
     assert looked["policy"] == "follow" and looked["policy_who"] == "id:Ryan", (
         looked)
-    assert moment_mod.band(looked["best_f"]) == rows.FOCUS_BAND_TRAILING, (
+    assert moment_mod.band(looked["best_f"]) == rows.FOCUS_BAND_HIGH, (
         looked["best_f"])
-    assert looked["openness"] == rows.OPENNESS_AVAILABLE, (
-        f"one look reached {looked['openness']!r}; FOCUS_LOOK is "
-        f"{rows.FOCUS_LOOK} and FOCUS_FOLLOW_F is {rows.FOCUS_FOLLOW_F}, so "
-        f"engaged takes more than one")
+    assert looked["openness"] == rows.OPENNESS_ENGAGED, (
+        f"one HELD look reached {looked['openness']!r}; FOCUS_LOOK_FULL is "
+        f"{rows.FOCUS_LOOK_FULL} and FOCUS_FOLLOW_F is {rows.FOCUS_FOLLOW_F}, so "
+        f"a hold past {rows.FOCUS_LOOK_FULL_S} s reaches engaged on its own")
     assert rig.policy.kind == "follow" and rig.policy.who == "id:Ryan", (
         f"the relay did not take the policy back: {rig.policy!r}")
 

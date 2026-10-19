@@ -113,10 +113,23 @@ def build(store, *, now, answerer=None, rest=0.0):
     return moment, gate, task
 
 
-def scene_row(store, *, who="id:Ryan", attentive=True, speaking=False, wall=BASE_WALL):
+def scene_row(store, *, who="id:Ryan", attentive=True, speaking=False,
+              wall=BASE_WALL, held_s=0.5):
+    """`state.social.scene` through the writer's own builders.
+
+    **`held_s` IS A GLANCE BY DEFAULT SINCE TASK 227, AND IT IS A PRECONDITION OF THE
+    SEQUENCES BELOW RATHER THAN A DETAIL.** `attentive_since` is what the look input is
+    worth now (`moment.look_credit`), and a hold at or past `FOCUS_LOOK_FULL_S` puts the
+    target in the FOLLOW band -- where task 139.5's `_penalty_for` prices every want
+    about him at `AVAILABILITY_FOCUSED` (3x, design 3.6) and the gate refuses the rungs
+    these sequences drive. This fixture carried 6.0 s, which before 227 was worth a flat
+    `FOCUS_LOOK` 0.2 and left him in the SILENT band, so the precondition was INHERITED
+    rather than stated; it is stated now. An arm that wants a HELD look passes `held_s`,
+    and the ramp's own pins live in `tests/rules/test_social_focus_inputs.py`.
+    """
     person = scene_mod.scene_person(
         who=who, identity=rows.IDENTITY_NAMED, since_s=40.0, bearing_deg=-5.0,
-        attentive=attentive, attentive_since_s=6.0, absence_before_s=None)
+        attentive=attentive, attentive_since_s=held_s, absence_before_s=None)
     conversation = scene_mod.conversation_block(
         runs_in_flight=0, speaking=speaking, onset_busy=False,
         since_last_turn_end_s=None, muted=False)

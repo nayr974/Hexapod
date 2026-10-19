@@ -419,33 +419,105 @@ FOCUS_ANSWERED_BID = 0.3      # an answered bid adds this
 #: **BOTH ADD AND NEITHER GATES.** A set would make a look as strong as being spoken
 #: to, which is the one reading his "also influence" rules out.
 #:
-#: WHY A LOOK IS `FOCUS_FOLLOW_F / 3`, derived rather than chosen: THREE looks in one
-#: decay window reach the follow band and one does not. Fewer and a passer-by's single
-#: glance captures the head, which is the opposite of "track me during conversation"
-#: (RYAN-DECISIONS 46); more and somebody looking repeatedly is ignored. It falls out
-#: at 0.2, and the consequence worth naming is that 0.2 < `FOCUS_TRAILING_F` (0.25), so
-#: ONE look from silence leaves the band SILENT -- the robot does not even begin to
-#: trail toward a single glance. `tests/rules/test_social_focus_inputs.py` asserts both
-#: properties off the constants, so moving a band edge re-derives them.
+#: **TASK 227, RYAN-DECISIONS 93: A LOOK IS THE HELD DURATION NOW, NOT THE EDGE.**
+#: Ryan, 2026-10-18 22:3xZ, verbatim: "35 degrees is too wide. In my opinion as well,
+#: attentive should accelerate. A breif glace should barely register. Prolonged looking
+#: for 5-10 seconds might strongly increase it's rate".
 #:
-#: **AND IT CARRIES A DELIBERATE EPSILON, because the property is about repeated
-#: ADDITION.** `raise_to` adds the amount to a stored level, so the question is whether
-#: `FOLLOW_F / 3` summed three times reaches `FOLLOW_F` -- and in binary it can land one
-#: step BELOW the edge. At today's 0.6 it happens to land exactly on it (0.2 + 0.2 + 0.2
-#: == 0.6 in IEEE double), **which is luck and not design**: a change to `FOCUS_FOLLOW_F`
-#: would spend that luck silently and the third look would stop working with nothing
-#: failing. A few float steps, behaviourally nil at 1.8e-15 against a band width of 0.35,
-#: make the derivation true by construction. The machine-checkable form of "there is
-#: margin" is `FOCUS_LOOK * FOCUS_LOOK_REACHES > FOCUS_FOLLOW_F` STRICTLY, which the test
-#: asserts beside driving `raise_to` three times for real.
-FOCUS_LOOK_REACHES = 3        # ... in this many looks, which is the amount's derivation
-FOCUS_LOOK = (FOCUS_FOLLOW_F / FOCUS_LOOK_REACHES
-              + 8.0 * sys.float_info.epsilon)
+#: Until 227 every attentive EPISODE EDGE added a flat `FOCUS_LOOK` 0.2, so a 0.89 s
+#: flap of perception's flag earned exactly what ten seconds of looking earned. With 31
+#: episodes in 3,041 s on his track (gx10-1's step 0, 2026-10-18), 7 of them under 5 s,
+#: the equilibrium `0.2 / (1 - 0.5 ** (T / HALF_LIFE))` sat at 1.289 clamped to 1.000 and
+#: the head followed him 54 min 42 s unbroken.
+#:
+#: **THE CADENCE `T` IS EPISODE START-TO-START AND NOTHING ELSE**, mean 99.05 s and
+#: median 64.64 s over that window: a raise is paid per EPISODE, so the away gap (median
+#: 23.47 s) and the any-edge gap (median 22.55 s) count instants at which nothing is
+#: paid. Brief 227's published "median gap between episodes 46.1 s" does not reproduce
+#: as any of the four cuts and is retracted (gx10-1, 2026-10-19); the brief's other
+#: figure, "one episode per 98 s", is the mean start-to-start and does.
+#:
+#: So the amount is a CREDIT ON THE HOLD -- `moment.look_credit(held_s)`, read from the
+#: scene's own `attentive_since` and paid per tick as it grows, bounded per episode so a
+#: stare SATURATES instead of climbing. Four numbers, each with its reason:
+#:
+#:   * `FOCUS_LOOK_FLOOR_S` -- under this hold a look earns EXACTLY ZERO. "A brief
+#:     glance should barely register", and his "about a second or two" is the floor's
+#:     whole derivation. At 2.0 s it retires 4 of his 31 measured episodes (0.89, 1.02,
+#:     1.37, 1.73 s) outright and leaves the three between 2 and 3 s earning under 0.06.
+#:     ZERO rather than "next to nothing", because a floor that still pays a fraction is
+#:     a floor that a high enough flap rate climbs through -- which is the whole fault.
+#:   * `FOCUS_LOOK_FULL_S` -- the hold at which a look earns its FULL credit, DERIVED
+#:     AND NOT PICKED: `ATTENTIVE_HELD_S`, the hold the scene already requires before it
+#:     will call a look an OPENING (`:171`). One definition of "a held look" in this
+#:     file, so the two cannot drift. It lands at the BOTTOM of his "5 to 10 seconds",
+#:     which is the end that has to be honoured: the pin is that a hold anywhere in 5 to
+#:     10 s reaches the follow band, so the full credit must be in hand BY five seconds.
+#:   * `FOCUS_LOOK_FULL` -- what a full held look is worth: `FOCUS_FOLLOW_F`, so ONE look
+#:     held past `FOCUS_LOOK_FULL_S` reaches the follow band and the head goes to a
+#:     person who really is watching it. His "might strongly increase it's rate" is this
+#:     number, and the old flat 0.2 was a THIRD of it. **CARRIED BACK ACROSS THE RAMP
+#:     WINDOW, and that factor is DERIVED, NOT A MARGIN SOMEBODY TUNED**: the credit is
+#:     paid in pieces as the hold grows, so the first pieces have been DECAYING for up
+#:     to `FOCUS_LOOK_FULL_S - FOCUS_LOOK_FLOOR_S` seconds by the time the last one
+#:     lands. A saturation credit of exactly `FOCUS_FOLLOW_F` therefore arrives at
+#:     0.5992 and leaves the follow band unreached -- measured, not feared. Dividing by
+#:     the decay across the window makes the WORST case (every piece paid at the floor)
+#:     land exactly on the edge and the real convex case land just above it; the
+#:     correction is 0.51 percent, 0.6031 against 0.6.
+#:   * `FOCUS_LOOK_CURVE` -- the exponent, which is what ACCELERATE means in arithmetic:
+#:     the credit is `FULL * x ** CURVE` over the normalised hold `x`, so at 2.0 the RATE
+#:     `d(credit)/d(held)` is zero at the floor and greatest at saturation. A LINEAR ramp
+#:     would pay a 3 s look a third of a full one; this pays it a ninth.
+#:
+#: **AND `FOCUS_LOOK_FULL` CARRIES THE SAME DELIBERATE EPSILON `FOCUS_LOOK` DID**, for a
+#: band edge rather than for repeated addition: the saturated credit is handed to
+#: `band()`, whose test is `f >= FOCUS_FOLLOW_F`, and a credit EQUAL to the edge asserts
+#: a tie. A few float steps, behaviourally nil at 1.8e-15 against a band width of 0.35,
+#: make "a full held look reaches follow" true STRICTLY.
+#:
+#: **RYAN-DECISIONS 46'S THREE-LOOKS RULE SURVIVES A FORTIORI**, which `FOCUS_LOOK_REACHES
+#: = 3` used to carry: three HELD looks still reach follow, because ONE does. The other
+#: half of 46's derivation -- "a passer-by's single glance does not capture the head" --
+#: moves from the COUNT to the FLOOR, and is carried more tightly than before: a glance
+#: earns 0.0 where it used to earn 0.2. `tests/rules/test_social_focus_inputs.py` asserts
+#: both halves off these constants, so moving a band edge re-derives them.
+#:
+#: **WHAT THE RAMP DOES NOT BUY, stated here because the arithmetic is the honest part.**
+#: It does NOT release the head against his measured attention rate. 24 of his 31
+#: episodes are held past 5 s, so they earn `FOCUS_LOOK_FULL` 0.603 where they used to
+#: earn 0.2: the mean credit per episode RISES from 0.200 to 0.469 and the even-spacing
+#: equilibrium goes from 1.289 to 3.022 at the mean start-to-start cadence of 99.05 s
+#: (4.500 at the 64.64 s median), all clamped to 1.000, and no gap exists at which it
+#: releases at all -- one full held look alone is more than twice `FOCUS_TRAILING_F`,
+#: where the old 0.2 had a break-even gap of 945 s. What the ramp buys is an HONEST look
+#: input -- the flag's sub-2 s flapping now earns nothing at all, where 7 flaps in ten
+#: minutes used to leave F at 0.893 and still following 150 s later -- and
+#: that is the class Ryan was complaining about ("I've barely looked directly at it").
+#: The genuine held looks it counts harder are 227 step 3's subject (the cone that
+#: decides whether a desk-facing head is "attentive" at all) and 226's (the glances away
+#: inside following). RYAN-DECISIONS 95 holds the three knobs that would release it.
+FOCUS_LOOK_FLOOR_S = 2.0
+FOCUS_LOOK_FULL_S = ATTENTIVE_HELD_S
+FOCUS_LOOK_CURVE = 2.0
+FOCUS_LOOK_FULL = (
+    FOCUS_FOLLOW_F / math.pow(0.5, (FOCUS_LOOK_FULL_S - FOCUS_LOOK_FLOOR_S)
+                              / FOCUS_HALF_LIFE_S)
+    + 8.0 * sys.float_info.epsilon)
 
-#: WHY THE ROBOT'S OWN THOUGHT IS HALF A LOOK, and deliberately the smallest input:
-#: a thought is evidence about the ROBOT, not about the person engaging with it, so it
-#: should colour where the head rests and never capture it. At 0.1 a thought alone
+#: WHY THE ROBOT'S OWN THOUGHT IS `FOCUS_FOLLOW_F / 6`, and deliberately the smallest
+#: input: a thought is evidence about the ROBOT, not about the person engaging with it,
+#: so it should colour where the head rests and never capture it. At 0.1 a thought alone
 #: never reaches even the trailing band and it takes six to reach follow.
+#:
+#: **THE DERIVATION MOVED IN 227 AND THE NUMBER DID NOT.** It was `FOCUS_LOOK / 2.0`
+#: ("half a look") and `FOCUS_LOOK` is gone, so it is written as the property the old
+#: comment already claimed for it -- six reach follow -- which is the same 0.1 to within
+#: 9e-16. It is NOT re-derived from `FOCUS_LOOK_FULL`: half of a full HELD look would be
+#: 0.3, which is above `FOCUS_TRAILING_F`, and a thought that starts the head trailing
+#: toward a person on its own is the one thing this constant exists to refuse. The
+#: epsilon is `FOCUS_LOOK`'s, for its original reason: the property is about repeated
+#: ADDITION, and `FOLLOW_F / 6` summed six times can land one float step below the edge.
 #:
 #: **AND IT IS THE ONE INPUT THAT CAN FEED BACK ON ITSELF**, which is the real reason
 #: it is the smallest: a thought raises the level, a raised level affords an act
@@ -453,7 +525,9 @@ FOCUS_LOOK = (FOCUS_FOLLOW_F / FOCUS_LOOK_REACHES
 #: focus band), and an act is a thing the robot can then have thoughts about. The other
 #: inputs are driven from outside the robot and cannot loop. Bounded by `raise_to`'s
 #: clamp and by one raise per person per episode, never by this number alone.
-FOCUS_OWN_THOUGHT = FOCUS_LOOK / 2.0
+FOCUS_OWN_THOUGHT_REACHES = 6   # ... in this many thoughts, the amount's derivation
+FOCUS_OWN_THOUGHT = (FOCUS_FOLLOW_F / FOCUS_OWN_THOUGHT_REACHES
+                     + 8.0 * sys.float_info.epsilon)
 
 FOCUS_RAISED_ADDRESSED = "addressed"
 FOCUS_RAISED_REPLY = "reply"
@@ -465,12 +539,17 @@ FOCUS_RAISED_REASONS: tuple[str, ...] = (
     FOCUS_RAISED_ADDRESSED, FOCUS_RAISED_REPLY, FOCUS_RAISED_ANSWERED_BID,
     FOCUS_RAISED_LOOK, FOCUS_RAISED_OWN_THOUGHT,
 )
-#: The reasons that ADD to the level rather than setting it. `raise_to` reads this
-#: rather than listing the names a second time: the set and the arithmetic in two
-#: places is the `row_keys` pair with nothing holding it equal.
+#: The reasons that ADD A FIXED AMOUNT to the level rather than setting it. `raise_to`
+#: reads this rather than listing the names a second time: the set and the arithmetic in
+#: two places is the `row_keys` pair with nothing holding it equal.
+#:
+#: **`FOCUS_RAISED_LOOK` IS NOT IN HERE SINCE 227, AND ITS ABSENCE IS THE DECLARATION**
+#: that a look has no fixed amount any more: it is `moment.look_credit(held_s)` on the
+#: scene's own hold, so a table entry for it would be a number that disagrees with every
+#: raise the ramp actually makes. `raise_to` therefore REQUIRES an explicit `amount` for
+#: a look and raises `ValueError` without one, rather than reading a default out of here.
 FOCUS_RAISE_ADDS: dict[str, float] = {
     FOCUS_RAISED_ANSWERED_BID: FOCUS_ANSWERED_BID,
-    FOCUS_RAISED_LOOK: FOCUS_LOOK,
     FOCUS_RAISED_OWN_THOUGHT: FOCUS_OWN_THOUGHT,
 }
 
@@ -818,9 +897,12 @@ __all__ = [
     "FOCUS_ADDRESSED",
     "FOCUS_ANSWERED_BID",
     "FOCUS_BANDS",
-    "FOCUS_LOOK",
-    "FOCUS_LOOK_REACHES",
+    "FOCUS_LOOK_CURVE",
+    "FOCUS_LOOK_FLOOR_S",
+    "FOCUS_LOOK_FULL",
+    "FOCUS_LOOK_FULL_S",
     "FOCUS_OWN_THOUGHT",
+    "FOCUS_OWN_THOUGHT_REACHES",
     "FOCUS_RAISED_LOOK",
     "FOCUS_RAISED_OWN_THOUGHT",
     "FOCUS_RAISE_ADDS",
