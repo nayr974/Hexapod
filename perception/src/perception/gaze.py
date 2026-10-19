@@ -447,12 +447,27 @@ def build_target(
     image: dict[str, float] | None = None,
     track_id: int | None = None,
     label: str | None = None,
+    who: str | None = None,
     confidence: float | None = None,
     ts: str,
 ) -> dict[str, Any]:
     """Contract 4.10.1. Every argument keyword-only; `ts` and `frame_ts` have
     no defaults, so a frame cannot be built without saying which clock stamped
     it and when the pixels were taken.
+
+    `who` IS THE ROSTER KEY AND IS NOT DERIVED FROM `label` (task 224). The
+    caller passes `PersonEntity.key`, which `people.entity_key` produced for
+    this person at the tick the row was bound (`people.py:860-861`, stored at
+    `:1170` and moved at `:1098`); it is `id:<name>`, `anon:<pid>` or
+    `tr:<track_id>`, or None where the stage has no entity. It exists because
+    `label` and `track_id` cannot spell the middle rung between them: an
+    unrecognised person is `anon:<pid>` in every roster the social layer
+    renders a `Follow` from, while the frame could only say `track:<int>`, so
+    `brain/body/gaze_policy.py`'s `frame_who` answered in a namespace no
+    `Follow` was ever named in and dropped every frame of a person the robot
+    was talking to. Writing the entity's OWN key rather than re-deriving it
+    from the track is the point: the frame and the room row then carry one
+    object, not two agreeing derivations taken at different instants.
 
     Why this exists beside `brain/body/v2.py:build_gaze_target`, which builds
     the same frame: `perception` may take no dependency on `brain`
@@ -472,6 +487,7 @@ def build_target(
         "ttl_ms": int(ttl_ms),
         "track_id": track_id,
         "label": label,
+        "who": who,
         "confidence": confidence,
     }
     if image is not None:
@@ -1033,6 +1049,19 @@ class GazeStage:
                                   frame_h=self.frame_h),
             track_id=self._wire_track_id(entity.track_id),
             label=entity.identity,
+            #: TASK 224. The entity's OWN key, never `entity_key(track, now)`
+            #: re-derived here: `select` returns a row out of
+            #: `persons.people.entities`, so this is the key that row is filed
+            #: under, taken at the instant `_bind` set it. A second derivation
+            #: would be a second ladder, which is the drift the two `row_keys`
+            #: modules and the builders' key-set test exist to refuse.
+            #:
+            #: Read as a plain attribute like `bbox`, `track_id` and
+            #: `identity` three lines up, NOT `getattr(entity, "key", None)`:
+            #: a safe default over a duck-typed argument can never report
+            #: absent, so a stage handed the wrong object would publish a
+            #: null `who` for ever and read exactly like an unkeyed person.
+            who=entity.key,
             confidence=_confidence(entity),
             ts=iso_ms(self._wall()),
         )

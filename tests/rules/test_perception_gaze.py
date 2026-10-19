@@ -623,14 +623,28 @@ def test_the_builders_produce_the_same_frames_the_brains_own_builders_do():
     """
     mine = pgaze.build_target(yaw_deg=1.0, pitch_deg=2.0, frame_ts="a",
                               ts="b", ttl_ms=400, track_id=3, label="ryan",
-                              confidence=0.5,
+                              who="id:ryan", confidence=0.5,
                               image={"x": 0.1, "y": 0.1, "w": 0.1, "h": 0.1})
     theirs = v2.build_gaze_target(yaw_deg=1.0, pitch_deg=2.0, frame_ts="a",
                                   ts="b", ttl_ms=400, track_id=3, label="ryan",
-                                  confidence=0.5,
+                                  who="id:ryan", confidence=0.5,
                                   image={"x": 0.1, "y": 0.1, "w": 0.1, "h": 0.1})
     assert set(mine) == set(theirs)
     assert mine == theirs
+    #: TASK 224. Named, not left to the equality above: both builders could
+    #: drop `who` together and the set comparison would still be equal, which
+    #: is the way a key set drifts without a test noticing. The VALUE is
+    #: asserted too, because a builder that accepted the argument and never
+    #: wrote it would pass a presence check.
+    assert "who" in mine and "who" in theirs, (sorted(mine), sorted(theirs))
+    assert mine["who"] == theirs["who"] == "id:ryan"
+    #: And it is written UNCONDITIONALLY, null when the caller has no key: a
+    #: key that disappears when it is null collapses "no roster key" and
+    #: "this producer does not publish one" into one blank.
+    assert pgaze.build_target(yaw_deg=0.0, pitch_deg=0.0, frame_ts="a",
+                              ts="b")["who"] is None
+    assert v2.build_gaze_target(yaw_deg=0.0, pitch_deg=0.0, frame_ts="a",
+                                ts="b", ttl_ms=400)["who"] is None
     assert set(pgaze.build_release(ts="b")) == set(v2.build_gaze_release(ts="b"))
     assert set(pgaze.build_hold(yaw_deg=0.0, pitch_deg=0.0, ts="b")) == set(
         v2.build_gaze_hold(yaw_deg=0.0, pitch_deg=0.0, ttl_ms=1, ts="b"))

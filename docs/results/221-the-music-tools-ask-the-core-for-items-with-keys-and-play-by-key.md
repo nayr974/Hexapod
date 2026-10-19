@@ -253,3 +253,47 @@ rider, taken on the union after gates219 lands — one receipt for the three rat
 than three receipts, and a FULL receipt on gx10-2 stops nothing of the robot's.
 
 *(figures appended when it closes)*
+
+## 12. The per-call row's `ok` against gx10-1's census (asked 2026-10-19 00:5xZ, answered from the writer)
+
+**NO FINDING AGAINST 221: the row already carries the result's own `ok`, and
+it was built for exactly the blindness gx10-1 measured.**
+
+The census: eight roon tool calls in `tool_calls` from 2026-10-18 00:09-00:23Z
+on pre-221 code (`roon_play` x4 ok=false, `roon_search` x2 ok=false at 0-1 ms,
+`roon_zones` x2 ok), with `tool_calls.error` NULL on all eight. That column is
+pre-221 and is blind for the reason the ruling gives: a column that reads
+clean over six failed calls is not the instrument.
+
+221's row is a different row -- a `ledger` row, `source='gateway'`,
+`event='tool_call'` -- and it carries three fields the old column does not:
+
+| field | `registry.py` | what it answers |
+|---|---|---|
+| `ok` | `:191` | did the call DO it |
+| `error_class` | `:192-198` | what kind of failure |
+| `reason` | `:209` | our own refusal slug |
+
+The discriminator the ruling is really about is one line, `registry.py:191`:
+
+    body_class = _body_refusal(res.result)
+    ok = res.ok and body_class is None
+
+`ToolResult.ok` alone means only "the executor did not raise", which is
+precisely what the Roon tools did for a month: `_refusal` turns every
+`AttributeError` into a well-formed `{"ok": false, "error": "..."}` body and
+returns it cleanly, so a row built on `res.ok` would have recorded those six
+failures as successes -- the instrument agreeing with the defect.
+`_body_refusal` (`:144-158`) reads the BODY the model reads, and its docstring
+records that reason. So the eight calls above, replayed on 221's writer, would
+read `ok=false` on six with an `error_class` of `AttributeError`.
+
+Pinned by `tests/rules/test_tool_call_row.py::test_A_REFUSAL_BODY_IS_NOT_A_
+SUCCESS_AND_CARRIES_THE_EXCEPTION_CLASS`, which is one of the six arms the
+reverse-apply harness drives red against the pre-221 tree
+(`bench/221/reverse_apply.py`, arm 2).
+
+Nothing to fix, in 221 or inside 222. The two pre-221 searches stand as 222's
+control row unchanged, and a 222 read classifying by `result.ok` and the
+signature of `result.error` is reading the same quantity this row already
+stores.

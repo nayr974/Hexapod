@@ -914,22 +914,175 @@ def test_the_readable_instrument_is_passed_against_dropped_over_a_window(
         before, after, "frames passed for a person the policy does not name")
 
 
-def test_an_unnamed_person_still_cannot_be_followed(tmp_path) -> None:
-    """THE HALF THAT IS NOT FIXED, pinned so a later fix goes red DELIBERATELY.
+def mint_anon(rig: Rig, pid: str = "1b7ef7") -> str:
+    """Give this rig's live track a pid and let the room model re-key it.
 
-    A person perception has not named is `anon:<pid>` or `tr:<hex>` in the
-    roster (rules 5). The frame carries neither: `perception/gaze.py`'s
-    `_wire_track_id` maps the tracker's 6-hex id to the contract's integer and
-    nothing turns it back, so `frame_who` answers `track:<int>` and a
-    `Follow('anon:…')` waits for ever. Recorded as a known limitation in
-    `docs/results/gazewho-the-roster-key-seam.md`, NOT cured by letting an
-    unmatched frame pass, which would take away the one thing a targeted
-    policy does: refuse the frames of the person it is not about.
+    THE KEY IS PRODUCED BY PRODUCTION, NOT BY THIS HELPER. The pid is set on
+    the `Track` and then the real `PeopleModel` is ticked: `people.py:860`
+    calls `entity_key(track, now)`, which takes the `anon:` rung because the
+    track carries a pid and no carried identity, and `_bind` migrates the
+    existing row onto the new key at `:1098`. So the returned string is the
+    roster key the room really filed this person under -- asserted below
+    against `people.entities`, because a helper that merely FORMATTED
+    `f"anon:{pid}"` would agree with a wrong `entity_key` and this is the
+    fixture that has to be able to disagree with the code.
+
+    `Rig.face` has no embedding, so the gallery's own mint path (a cluster
+    reaching `MINT_FRAMES`) cannot run here; the pid is injected at the one
+    attribute that path would set, which leaves the LADDER and the MIGRATION
+    -- the two things these arms are about -- entirely production's.
+    """
+    tracks = list(rig.persons.tracker.detected())
+    assert len(tracks) == 1, [t.track_id for t in tracks]
+    tracks[0].pid = pid
+    for _ in range(3):
+        rig.tick([face()])
+    key = f"anon:{pid}"
+    assert set(rig.persons.people.entities) == {key}, (
+        sorted(rig.persons.people.entities),
+        "the room model did not re-key the row onto the anon rung, so the "
+        "arms below would be measuring the tr: rung under an anon: name")
+    assert rig.persons.people.key_migrated_up == 1, (
+        rig.persons.people.key_migrated_up,
+        "the row did not MIGRATE; a second row was opened instead")
+    return key
+
+
+def test_an_unnamed_person_is_followed_once_the_frame_carries_the_roster_key(
+        tmp_path) -> None:
+    """TASK 224: THE HALF THAT WAS NOT FIXED, NOW FIXED -- THIS ARM FLIPPED.
+
+    It used to be `test_an_unnamed_person_still_cannot_be_followed`, and it
+    pinned the limitation so that a fix would go red deliberately. This is
+    that red, resolved: contract 4.10.1 now carries `who`, the roster key off
+    perception's own `PersonEntity.key` (`perception/gaze.py:build_target`),
+    so `frame_who` answers `anon:<pid>` where it could only answer
+    `track:<int>` before and a `Follow('anon:…')` matches the person it is
+    about. Ryan, who asked for it: "It should still track and look at a face
+    that it is in an active conversation with, following the same decaying
+    logic as with a known face."
+
+    WHAT CLOSED IT IS THE FRAME, NOT A LOOSER MATCHER. The companion arm below
+    drives a frame for one `anon:` person under a `Follow` naming another and
+    asserts it is still dropped -- letting an unmatched frame pass would take
+    away the one thing a targeted policy does.
+
+    The frame is built by perception's real `build_target` inside the rig's
+    real `GazeStage`, from a key the real `entity_key` produced; see
+    `mint_anon`. No hand-written dict appears in either arm, because a fixture
+    that spelled the key itself would agree with a wrong writer.
     """
     rig = Rig(tmp_path)
     rig.acquire()                      # the UNNAMED face `Rig.face` builds
-    driver = with_policy(rig, Follow("anon:deadbeef"))
+    key = mint_anon(rig)
+    driver = with_policy(rig, Follow(key))
+    frames = run(rig, 3.0)
+    assert any(is_face(f) for _, f in frames), (
+        "no face frame reached the body for a Follow on the person's own "
+        "roster key: the anon rung is still being dropped")
+    assert driver.counts.passed > 0, driver.counts
+    assert driver.counts.dropped == 0, driver.counts
+    #: The seam itself, asserted where it broke: the frame's own answer.
+    face_frames = [f for _, f in frames if is_face(f)]
+    assert frame_who(face_frames[-1]) == key, (
+        frame_who(face_frames[-1]), key,
+        "the frame's who is not the roster key the room filed the person "
+        "under, which is the whole of the fault this arm covers")
+
+
+def test_a_frame_for_another_anon_person_is_still_dropped(tmp_path) -> None:
+    """The refusal the flip above must NOT have cost: same rung, other person.
+
+    `anon:aaaa` under `Follow('anon:bbbb')` is a frame about somebody the
+    policy is not about, and it is dropped. Without this arm the flip is
+    satisfiable by a matcher that passes everything, which is the cure the
+    old docstring refused by name.
+    """
+    rig = Rig(tmp_path)
+    rig.acquire()
+    key = mint_anon(rig, pid="aaaaaa")
+    other = "anon:bbbbbb"
+    assert other != key
+    driver = with_policy(rig, Follow(other))
     frames = run(rig, 3.0)
     assert not any(is_face(f) for _, f in frames)
     assert driver.counts.dropped > 0, driver.counts
     assert driver.counts.passed == 0, driver.counts
+
+
+def test_the_bottom_rung_is_carried_too_and_is_not_the_wire_integer(
+        tmp_path) -> None:
+    """A person with no pid yet is `tr:<hex>`, and the frame says so.
+
+    This is the rung the OLD code could not spell at all: `_wire_track_id`
+    maps the tracker's 6-hex id to the contract's integer, so `frame_who`
+    answered `track:<int>` -- a namespace no roster ever uses. It now answers
+    the tracker's own `tr:<hex>`, which is what `people.entity_key` returns
+    before a pid is minted, so the two agree by construction.
+
+    Whether a `Follow('tr:…')` is ever RENDERED is the moment's business (its
+    roster is the scene's people, `id:` and `anon:`) and is recorded as read,
+    not changed here -- brief 224 step 2.
+    """
+    rig = Rig(tmp_path)
+    rig.acquire()
+    keys = sorted(rig.persons.people.entities)
+    assert len(keys) == 1 and keys[0].startswith("tr:"), keys
+    driver = with_policy(rig, Follow(keys[0]))
+    frames = run(rig, 3.0)
+    face_frames = [f for _, f in frames if is_face(f)]
+    assert face_frames, "the bottom rung passed no frame"
+    assert frame_who(face_frames[-1]) == keys[0]
+    assert not frame_who(face_frames[-1]).startswith(TRACK_WHO_PREFIX), (
+        "the frame fell back to the wire-integer spelling, so `who` was "
+        "absent from a frame perception built on this code")
+    assert driver.counts.passed > 0 and driver.counts.dropped == 0, driver.counts
+
+
+def test_a_frame_from_an_older_perception_still_reads_by_the_old_ladder(
+        tmp_path) -> None:
+    """The fallback's reason: a brain restarted before perception.
+
+    The two processes publish independently, so this brain can be handed
+    frames built before `who` existed. Those read by the old ladder --
+    `id:<label>` else `track:<id>` -- and a `Follow('id:Ryan')` on such a
+    frame still works, which is what keeps a restart from blinding the head.
+
+    Built by CALLING the real builder and then removing the key, rather than
+    by typing a dict, so the arm keeps testing a real 4.10.1 frame minus one
+    field and cannot drift from the writer's shape.
+    """
+    import perception.gaze as pgaze_mod
+
+    frame = pgaze_mod.build_target(
+        yaw_deg=1.0, pitch_deg=2.0, frame_ts="t", ttl_ms=400,
+        track_id=7, label="Ryan", who="id:Ryan", ts="t")
+    assert frame_who(frame) == "id:Ryan"
+    del frame["who"]
+    assert frame_who(frame) == f"{ID_KEY_PREFIX}Ryan"
+    del frame["label"]
+    assert frame_who(frame) == f"{TRACK_WHO_PREFIX}7"
+
+
+def test_a_null_who_from_a_keyed_producer_is_not_rewritten_into_a_label_key(
+        tmp_path) -> None:
+    """The fallback is for an ABSENT key, and this arm is why it is not for a
+    null one -- except that it is, and deliberately, with the reason pinned.
+
+    `build_target` writes `who` UNCONDITIONALLY (null when the stage has no
+    key), never `if who is not None`, because a key that vanishes when it is
+    null collapses "no roster key" and "this producer does not publish one"
+    into the same blank -- the fault `gaze_policy.py`'s own policy snapshot
+    had. So a null `who` beside a `label` is a frame from a keyed producer
+    that genuinely had no key, and reading it as `id:<label>` is the right
+    answer for it AND for the older-perception frame above; what matters is
+    that the KEY is always present, which is what this asserts.
+    """
+    import perception.gaze as pgaze_mod
+
+    frame = pgaze_mod.build_target(
+        yaw_deg=1.0, pitch_deg=2.0, frame_ts="t", ttl_ms=400,
+        track_id=7, label="Ryan", ts="t")
+    assert "who" in frame, sorted(frame)
+    assert frame["who"] is None
+    assert frame_who(frame) == f"{ID_KEY_PREFIX}Ryan"

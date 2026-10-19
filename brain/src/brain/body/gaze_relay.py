@@ -1848,8 +1848,54 @@ class GazeRelay:
         A plain tuple and not the `Policy` object, so the telemetry has no
         opinion about the relay's types and the pose row cannot grow a field
         by somebody adding one to `Policy`.
+
+        **TASK 224 STEP 6: THE KIND IS LIVE AND THE LATCH IS VALIDATED, BECAUSE
+        A LATCH READ UNDER ANOTHER POLICY IS A MEASUREMENT OF THE PAST WEARING
+        THE PRESENT'S CLOTHES.** `last_target` is written ONLY inside `_push`,
+        so under a `Follow` or a `Glance` that pushes nothing -- which is the
+        whole of the fault brief 224 fixes, a policy naming somebody no frame
+        could match -- the row went on reporting the previous `explore` stamp
+        as if it were current: 166 of 195 `explore` rows sat outside the two
+        windows explore was actually in force, at a mean age of 154.5 s and a
+        max of 336.9 s. A reader joining a latency on that `who` read it as
+        "the head was aimed at him then", and nothing on the row said
+        otherwise.
+
+        So the kind is read LIVE off the policy in force (the read
+        `_drop_watch` already takes), and the latch is used for `who` and the
+        instant only while it belongs to the policy now in force:
+
+        * a latched kind that is not the live kind is from a previous policy;
+        * a live policy that NAMES somebody, against a latch about somebody
+          else, is a `Follow(A)` replaced by a `Follow(B)` with no push since.
+
+        Either way the answer is the live policy's own `who` with **`None` for
+        the instant** -- "this policy is in force and has aimed the head at
+        nobody yet", which is a different sentence from any stamp and is what
+        the pose row could not say before.
+
+        **THE FRAME'S `who` IS STILL PREFERRED WHERE THE LATCH IS GOOD**, and
+        that is deliberate rather than an oversight of the simpler fix: under
+        `Explore` and under `FOLLOW_ANY` the policy names nobody while the
+        frames name Ryan, so returning the policy's `who` unconditionally
+        would blank the one field the 2026-10-13 reading found useful on every
+        ordinary row. The validation above is only ever allowed to REJECT a
+        latch, never to replace a good one.
         """
-        return self.last_target
+        who, kind, at = self.last_target
+        try:
+            policy = self.policy.policy
+            live_kind = str(getattr(policy, "kind", "") or "") or None
+            live_who = getattr(policy, "who", None)
+            live_who = live_who if isinstance(live_who, str) and live_who else None
+        except Exception as exc:  # noqa: BLE001 - an instrument never raises here
+            self.target_errors += 1
+            self.last_error = f"gaze_target: {type(exc).__name__}: {exc}"
+            return who, kind, at
+        stale = kind != live_kind or (live_who is not None and who != live_who)
+        if stale:
+            return live_who, live_kind, None
+        return who, live_kind, at
 
     def _join_at_newest(self, doc_seq: int, held: int, why: str) -> None:
         """Take the newest frame and count the backlog behind it as skipped.

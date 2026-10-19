@@ -557,6 +557,7 @@
         "image": { "$ref": "#/$defs/image_bbox" },
         "track_id": { "type": ["integer", "null"], "description": "Stable while the person is tracked; a change drops the body's local lock, as today." },
         "label": { "type": ["string", "null"], "description": "The identity, or null." },
+        "who": { "type": ["string", "null"], "description": "The roster key perception files this person under: id:<name>, anon:<pid> or tr:<track_id>, or null. Task 224. The key itself, off the room's own entity row, not a spelling derived from label: label and track_id between them cannot say anon:, which is what every roster calls a person the robot has not recognised. The body does not read it; 2.2's .get rule means an older body ignores it." },
         "confidence": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
         "ttl_ms": { "type": "integer", "minimum": 0, "description": "On a TARGET frame: the body holds the target this long past `ts` and then releases to its own behaviour (idle glances). On a HOLD frame: how long the hold stands. REQUIRED on a hold." },
         "hold": {

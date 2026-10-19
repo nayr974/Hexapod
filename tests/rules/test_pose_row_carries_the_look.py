@@ -102,9 +102,14 @@ def test_THE_RELAYS_OWN_METHOD_HAS_THE_SHAPE_THE_DOUBLE_ABOVE_RETURNS(tmp_path):
     relay = GazeRelay(Hub(), session_id="reachy", path=tmp_path / "gaze.json",
                       clock=lambda: now,
                       policy=GazePolicyDriver(Follow(who=RYAN)))
-    #: BEFORE ANY COMMAND: three Nones, and that is a reading -- this process
-    #: has not aimed the head at anything yet.
-    assert relay.gaze_target() == (None, None, None)
+    #: BEFORE ANY COMMAND, TASK 224 STEP 6: the POLICY in force and a null
+    #: instant. This used to assert three Nones, which said "nothing has been
+    #: aimed" and also, wrongly, "no policy is in force" -- the two collapsed
+    #: into one blank. The null is now carried by the INSTANT alone, which is
+    #: its own field on the row (`who_at`), so a reader joining a latency
+    #: still finds nothing to join on while the row can say what the head has
+    #: been told to do.
+    assert relay.gaze_target() == (RYAN, "follow", None)
 
     frame = {"type": "gaze", "label": "Ryan", "track_id": 7,
              "target": {"yaw_deg": -4.0, "pitch_deg": 1.0}}
@@ -137,6 +142,53 @@ def test_A_COMMANDED_FRAME_THE_HUB_DROPPED_IS_STILL_A_COMMAND(tmp_path):
                           "target": {"yaw_deg": 0.0, "pitch_deg": 0.0}}, NOW)
     assert queued == 0, "the fixture wants a hub with nobody listening"
     assert relay.gaze_target()[0] == RYAN
+
+
+def test_A_POLICY_THAT_HAS_PUSHED_NOTHING_DOES_NOT_REPORT_THE_LAST_ONES_STAMP(
+        tmp_path):
+    """TASK 224 STEP 6, the measured fault: a latch outliving its policy.
+
+    `last_target` is written ONLY in `_push`. Before this, a `Follow` or a
+    `Glance` that matched no frame left the previous `explore` stamp standing
+    on the pose row -- 166 of 195 `explore` rows outside the windows explore
+    was in force, mean age 154.5 s, max 336.9 s -- and a latency joined on it
+    read as "the head was aimed at him then".
+
+    Two arms, because there are two ways a latch outlives its policy, and the
+    second survives a fix that only compares the kind.
+    """
+    from brain.body.gaze_policy import Explore, Follow, GazePolicyDriver
+    from brain.body.gaze_relay import GazeRelay
+    from brain.body.hub import Hub
+
+    now = NOW
+    relay = GazeRelay(Hub(), session_id="reachy", path=tmp_path / "gaze.json",
+                      clock=lambda: now, policy=GazePolicyDriver(Explore()))
+    relay._push({"type": "gaze", "label": "Ryan", "track_id": 7,
+                 "target": {"yaw_deg": -4.0, "pitch_deg": 1.0}}, now + 0.4)
+    assert relay.gaze_target() == (RYAN, "explore", now + 0.4), (
+        "the good latch must survive: under Explore the policy names nobody "
+        "and the FRAME's who is the one thing the row can say")
+
+    # (a) a different KIND now in force, nothing pushed under it
+    assert relay.set_policy(Follow(who="anon:1b7ef7"), now=now + 1.0)
+    who, kind, at = relay.gaze_target()
+    assert kind == "follow", "the row reported a policy that is not in force"
+    assert at is None, (
+        at, "the previous policy's instant was reported under this one")
+    assert who == "anon:1b7ef7"
+
+    # (b) the SAME kind, a different person, nothing pushed since
+    relay._push({"type": "gaze", "who": "anon:1b7ef7",
+                 "target": {"yaw_deg": 0.0, "pitch_deg": 0.0}}, now + 1.5)
+    assert relay.gaze_target() == ("anon:1b7ef7", "follow", now + 1.5)
+    assert relay.set_policy(Follow(who="anon:cccccc"), now=now + 2.0)
+    who, kind, at = relay.gaze_target()
+    assert at is None, (
+        at, "a Follow on a SECOND person reported the first one's stamp: a "
+        "kind-only check cannot see this and the row stays wrong")
+    assert who == "anon:cccccc"
+    assert relay.target_errors == 0
 
 
 # ------------------------------------------------------------------ 1. values

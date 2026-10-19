@@ -521,10 +521,17 @@ def build_gaze_target(
     image: dict[str, float] | None = None,
     track_id: int | None = None,
     label: str | None = None,
+    who: str | None = None,
     confidence: float | None = None,
     ts: str | None = None,
 ) -> Frame:
     """Contract 4.10.1. A live target, in the HEAD frame.
+
+    `who` is the ROSTER KEY for this person (`id:<name>`, `anon:<pid>` or
+    `tr:<track_id>`), or null. Mirrors `perception/gaze.py:build_target`,
+    whose docstring carries the reason; the two are held to one key set by
+    `tests/rules/test_perception_gaze.py`. It is not derived from `label`
+    here either -- this builder's callers pass the key they already hold.
 
     `frame_ts` is required on this shape and is the whole of 4.10.4: it is
     the camera's clock, relayed, so `ts - frame_ts` is perception's latency
@@ -543,6 +550,7 @@ def build_gaze_target(
         "ttl_ms": int(ttl_ms),
         "track_id": track_id,
         "label": label,
+        "who": who,
         "confidence": confidence,
     }
     if image is not None:

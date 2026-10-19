@@ -1011,7 +1011,8 @@ on the same frame.**
  "frame_ts": "2026-09-11T23:20:14.480Z",
  "target": {"yaw_deg": -12.4, "pitch_deg": 3.1},
  "image": {"x": 0.62, "y": 0.41, "w": 0.08, "h": 0.11},
- "track_id": 17, "label": "ryan", "confidence": 0.87, "ttl_ms": 400}
+ "track_id": 17, "label": "ryan", "who": "id:ryan",
+ "confidence": 0.87, "ttl_ms": 400}
 ```
 
 * `target` is in the **head frame** (yaw positive left, pitch positive up,
@@ -1024,6 +1025,15 @@ on the same frame.**
   from one frame.**
 * `track_id` is stable while the person is tracked; a change drops the body's
   local lock, as today. `label` is the identity or null.
+* `who` is the **roster key** perception files this person under —
+  `id:<name>`, `anon:<pid>` or `tr:<track_id>` — or null. It is the key
+  itself, taken off the room's own entity row, not a spelling derived from
+  `label`: `label` and `track_id` between them cannot say `anon:`, which is
+  what every roster calls a person the robot has not recognised, so a brain
+  policy aimed at one could never match a frame about them (task 224). The
+  body does not read it and needs no version for it — 2.2's `.get` rule means
+  an older body ignores it — and `label` and `track_id` are unchanged for the
+  body's own tracker.
 * `ttl_ms`: the body holds the target this long past `ts` and then releases to
   its own behaviour (idle glances).
 * `frame_ts` is the Pi's frame time as perception received it. See 4.10.4.

@@ -467,15 +467,33 @@ def frame_who(frame: Frame) -> str | None:
     f"id:{track.label}"`. One expression, one source string -- so this is the
     key by construction and not a join across two namespaces.
 
-    **THE FIX IS PARTIAL AND THE OTHER HALF IS NAMED, not papered over.** A
-    person perception has NOT named is `anon:<pid>` or `tr:<hex>` in the roster
-    (rules 5) and the frame carries neither: its only other handle is the wire
-    integer, so `Follow('anon:…')` still drops every frame. That is pinned by
-    `test_an_unnamed_person_still_cannot_be_followed` so a later fix goes red
-    deliberately; it is NOT cured by letting an unmatched frame pass, which
-    would take away the only thing a targeted policy does -- refuse the frames
-    of the person it is not about.
+    **THE OTHER HALF IS CLOSED BY THE FRAME, TASK 224, AND THE DOCSTRING
+    ABOVE IS HISTORY FROM HERE DOWN.** It used to say a person perception had
+    not named was unreachable, because `anon:<pid>` was a rung the frame could
+    not spell and the wire integer was its only other handle. Contract 4.10.1
+    now carries `who`, the roster key off perception's own entity row
+    (`perception/gaze.py:build_target`, `PersonEntity.key`), so all three
+    rungs arrive and a `Follow('anon:…')` matches the person it is about.
+
+    **THE FALLBACK IS FOR A BRAIN THAT RESTARTED BEFORE PERCEPTION, NOT FOR A
+    MISSING KEY.** The two processes publish independently, so a brain on this
+    code can be handed frames from a perception that predates it; those frames
+    have no `who` and the old ladder is what they can still be read by. A
+    frame that carries `who` is read by it alone -- the fallback is never
+    consulted beside a key, or a null `who` from a keyed producer would be
+    silently rewritten into `id:<label>` and the two eras would be
+    indistinguishable.
+
+    **IT IS STILL NOT CURED BY LETTING AN UNMATCHED FRAME PASS**, which would
+    take away the only thing a targeted policy does -- refuse the frames of
+    the person it is not about. A frame for `anon:aaaa` under
+    `Follow('anon:bbbb')` is dropped, and `test_a_frame_for_another_person_is_
+    still_dropped` asserts it beside the arm that flipped.
     """
+    who = frame.get("who")
+    if isinstance(who, str) and who:
+        return who
+    #: Only a frame from a perception that predates task 224 reaches here.
     label = frame.get("label")
     if isinstance(label, str) and label:
         return f"{ID_KEY_PREFIX}{label}"

@@ -50,6 +50,25 @@ def face(*, label=None, track=None, yaw=12.0):
     return frame
 
 
+def built_face(*, who, label=None, track=None, yaw=12.0):
+    """A REAL 4.10.1 frame from perception's own builder, carrying `who`.
+
+    TASK 224. `face` above is a hand dict, which is fine for the arms that
+    only need a target and a label, and NOT fine for the key-space arm: with
+    no `who` the only way to reach the `anon:` rung was to put the literal
+    `"anon:450ed9"` in `label`, where `frame_who` prefixed it into
+    `id:anon:450ed9` -- a string that starts with `id:` and so cleared the
+    allowlist through the WRONG member. The arm passed with
+    `GLANCE_KEY_SPACES == ("id:",)` and could never have failed for the
+    reason it exists.
+    """
+    import perception.gaze as pgaze_mod
+
+    return pgaze_mod.build_target(
+        yaw_deg=yaw, pitch_deg=1.0, frame_ts="a", ts="b", ttl_ms=400,
+        track_id=track, label=label, who=who)
+
+
 def driver(policy, *, resting=False, depth=0.0):
     return GazePolicyDriver(policy, rng=random.Random(SEED), at=0.0,
                             rest=lambda: (depth, resting))
@@ -169,10 +188,50 @@ def test_BOTH_MINTED_SPACES_COUNT_AND_NOTHING_ELSE_DOES():
     quietly start drawing glances.
     """
     assert GLANCE_KEY_SPACES == ("id:", "anon:")
-    for label, glanced in (("Ryan", True), ("anon:450ed9", True)):
+    #: TASK 224: DRIVEN THROUGH `who`, SO THE `anon:` MEMBER IS LOAD-BEARING.
+    #: Before 224 this loop passed `"anon:450ed9"` as the LABEL, which
+    #: `frame_who` turned into `id:anon:450ed9`: both cases cleared the
+    #: allowlist through `id:`, so the arm named for the two spaces was
+    #: exercising one and would have stayed green with `("id:",)`. The frames
+    #: now come from perception's real builder with a real roster key, and
+    #: `tr:` is driven as the member that must NOT glance -- a bare track is
+    #: ruling 1's coat on a chair, glanced zero times BY CONSTRUCTION.
+    for who, glanced in (("id:Ryan", True),
+                         ("anon:450ed9", True),
+                         ("tr:450ed9", False)):
         d = driver(Explore())
-        frame = face(label=label)
-        assert (d.on_frame(frame, 1.0) is frame) is glanced, label
+        frame = built_face(who=who)
+        assert (d.on_frame(frame, 1.0) is frame) is glanced, who
+        assert d.glances == (1 if glanced else 0), who
+
+
+def test_THE_ANON_MEMBER_IS_SEEN_TO_BE_LOAD_BEARING(monkeypatch):
+    """The arm above is DRIVEN against the allowlist it is about.
+
+    A check is seen to fail before it is trusted, and this is the failure:
+    with `GLANCE_KEY_SPACES` narrowed to `("id:",)` the `anon:` frame must
+    stop drawing a glance. Until task 224 that narrowing changed nothing,
+    because the fixture reached `anon:` through a label the `id:` prefix
+    already accepted -- the allowlist had a member no test could remove.
+
+    Narrowing is done on the MODULE attribute, which is what
+    `_arrival_glance` reads, not on this file's import of the name.
+    """
+    import brain.body.gaze_policy as gp
+
+    anon = built_face(who="anon:450ed9")
+    assert driver(Explore()).on_frame(anon, 1.0) is anon
+
+    monkeypatch.setattr(gp, "GLANCE_KEY_SPACES", ("id:",))
+    d = driver(Explore())
+    assert d.on_frame(built_face(who="anon:450ed9"), 1.0) is None, (
+        "removing `anon:` from the allowlist did not stop the glance, so "
+        "the member is decorative and the arm above proves nothing")
+    assert d.glances == 0
+    #: and `id:` still works under the narrowed set, so the arm above failed
+    #: for the member removed and not because the frame stopped being read.
+    assert driver(Explore()).on_frame(
+        built_face(who="id:Ryan"), 1.0) is not None
 
 
 # ------------------------------------------------------- asleep, and the pair
