@@ -774,6 +774,40 @@ other way, and this session broke it on the outgoing side, where nothing in the
 file said so. Both directions of a span are bounded at the merge-base; a bare
 `A..B` path list over two refs that have both moved answers neither question.
 
+**THE SHARPER STATEMENT IS gx10-2's, 2026-10-19 11:39Z, and it names why two
+careful readings disagreed: `A..B` IS ONE NOTATION WITH TWO SEMANTICS.** To
+`git log` it is a COMMIT RANGE and already excludes the other side's commits —
+which is why the "outgoing commits" listing in this same verification was right
+all along, and why nothing in that listing needed changing. To `git diff` it is a
+**TREE PAIR**. So the agent's 4 and this session's 7 were not two readings of one
+quantity at all: the agent had used the commit sense and the hand reading the
+diff sense, one line apart in the same check. That is the two-spellings family
+with no misspelling in it — the same four characters meaning different things to
+two subcommands.
+
+gx10-2 landed the gate's half as **task 233** (its own brief, assigned by the
+planning session; gx10-1 does not take it): `announce_push` now diffs from
+`merge-base HEAD origin/main`, **fetches for itself** rather than running before
+its route's fetch, and **prints its base** so the figure is re-derivable. The
+closing sentence this section complained about — "it is the gate's own figures and
+not a retyped span", authority asserted in a tool's own output — is replaced by
+one that says the base is printed so the figures can be re-derived. An unreadable
+span now prints `SPAN UNREADABLE` rather than announcing zero. Its fixture is
+asserted to REPRODUCE the defect (the tree-to-tree form must return MORE paths,
+and a specific file must be in that set and not in the merge-base set) before the
+fix is asserted, so it cannot pass over a fixture where nothing moved.
+
+Two expressions it read and deliberately did NOT change, which is the part worth
+keeping: the `git log --oneline origin/main..HEAD` listing, correct as a commit
+range, because *"rewriting correct code to match the fix is how the next reader
+learns the wrong rule"*; and `union_verdict "$(git rev-parse origin/main)" HEAD`
+on the docs route, sound **only** because the rebase two lines above makes HEAD a
+descendant of origin/main, so it equals the merge-base at that point and nowhere
+else in the file — this project's own 2026-10-17 family, a check whose soundness
+depends on where it runs and whose verdict never says so. A comment now states
+that at the line, so moving the call above the rebase cannot silently reintroduce
+it.
+
 Counted as the fourth instrument fault of this task, beside section 7.3's three.
 
 ---
@@ -827,7 +861,7 @@ Counted as the fourth instrument fault of this task, beside section 7.3's three.
 
 ---
 
-## 10. One finding beyond 225: the declared Tier A outage has not happened in 4 of 4 FULL receipts — OPEN
+## 10. One finding beyond 225: the declared Tier A outage has not happened in 4 of 4 FULL receipts — ANSWERED the same day in 10.1
 
 *Measured here* (gx10-1, 2026-10-19, across the night's own receipt records).
 
@@ -835,7 +869,11 @@ Counted as the fourth instrument fault of this task, beside section 7.3's three.
 **gates227, gates227b, gates227c and gates225**, every one of which declared
 `--engine-outage tier-a`. **Every replay arm in those four receipts passed
 against a RESIDENT engine**, and `nvrm-in-window` read 0 in three of the four
-windows and 4 in the other. So the premise the FULL mode's engine stop exists
+windows and 4 in the other. **[CORRECTED 2026-10-19 11:3xZ, section 10.1: that
+sentence is false as written — gates227's replay execution read 2 failed, 3
+passed (227's own invariant assertions, not the CUDA signature). The claim that
+survives is 0 of 7 replay EXECUTIONS producing the signature, and 3 of 3 in the
+fatal position.]** So the premise the FULL mode's engine stop exists
 for — the replay/engine CUDA collision — did not reproduce once in four
 windows.
 
@@ -851,12 +889,144 @@ a replay child, and four windows is **not a rate**: the collision's base rate wa
 measured in bursts clustered on GPU work, not per hour, and **nobody has read
 why the stop does not fire** — whether the engine's memory posture changed at a
 swap, whether the replay child's CUDA demand changed, or whether four windows is
-simply four. Until someone reads the mechanism, the grid's "THE WINDOW KILLS"
+simply four. **[ANSWERED in 10.1: none of those three. The stop was never
+CALLED: all four receipts invoked `four_gates.sh` directly under
+`arm_watcher.sh`, and neither touches the engine; the wrapper that owns the stop
+is untracked and was not in the path.]** Until someone reads the mechanism, the grid's "THE WINDOW KILLS"
 line is a **worst case** rather than a cost, which is a different sentence from
 the one it is usually read as. Recorded here because the exposure count (0 of 4)
 is the kind of figure that goes missing between receipts, and because a zero
 whose precondition may never have recurred is an exposure reading and not a
 measurement.
+
+### 10.1 ANSWERED, 2026-10-19 11:3xZ: the stop was never in the path, and the script that owns it is UNTRACKED
+
+Section 10 above closed on "**nobody has read why the stop does not fire**". The
+planning session made that read gx10-1's before it made it a brief. It is done,
+and the answer is not about the engine at all.
+
+**(a) `four_gates.sh` does not stop anything, and says so.** `tools/four_gates.sh`
+at the note the ruling cited: *"This file does not touch the engine; stopping it
+is the caller's business."* `--engine-outage <name>` is a **DECLARATION** that
+feeds the grid line and nothing else — `grep -n 'docker stop' tools/four_gates.sh`
+returns no stop, only comments about one. So every `grid: verdict CLEAR (declared
+outage: tier-a)` line in those four receipts is a receipt **announcing an outage
+that nothing in its own process ever took**.
+
+**(b) The caller that owns the stop is `window_receipt.sh`, and it was in none of
+the four.** Each receipt's launcher log carries its own ARGV (*measured here*):
+
+```
+$ cat ~/bench-archive/{225/gates225,227/gates227,227/gates227b,227/gates227c}.log
+ARM_WATCHER ARGV /usr/bin/env UV_PROJECT_ENVIRONMENT=... UV_NO_SYNC=1 PYTHONPATH=... \
+  <worktree>/tools/four_gates.sh --window-minutes 75 --engine-outage tier-a <out>
+```
+
+**4 of 4 invoke `four_gates.sh` directly under `arm_watcher.sh`.** `window_receipt.sh`
+appears in no ARGV. `arm_watcher.sh` runs a command in a transient unit and touches
+no engine either. So the stop did not fail — **it was never called**, and the
+mechanism exists and is intact: the wrapper's `if [ "$MODE" = FULL ]` branch arms
+the restore timer and runs `docker stop -t 30 qwen38-flash` two lines below it.
+
+**(c) AND THAT WRAPPER IS NOT IN THE REPOSITORY.** `git ls-tree -r --name-only
+origin/main | grep -c window_receipt` is **0**, and `git log --all --diff-filter=ADR
+-- '*window_receipt*'` is **empty**: it has never been on origin. It lives at
+`/home/ryan/bench-archive/window_receipt.sh` (419 lines, mtime 2026-10-16
+09:07:12Z) beside **five** dated `.bak` copies (`-20261014`, `-20261015`,
+`-20261015-forcewindow`, `-20261016-pre-193-steps67`,
+`-20261016-pre-caution-delete`). It has also grown **4x in three days while
+untracked** — 6,598 B on Oct 13, 25,645 B now — and the newest `.bak`
+(`-pre-caution-delete`, 25,906 B) is **larger than the live file**, so a deletion
+in it is readable only by diffing two paths nobody is versioning. This is the
+`box_census.sh` fault exactly —
+*"the receipt's instruments are TRACKED … unversioned and duplicated, which is
+how it carried a blind matcher and a missing gate"* — sitting on the script that
+owns **both** the engine stop and the guard timer written after Tier A was down
+**62 hours**. And CLAUDE.md's 2026-10-15 entry already cites
+"`window_receipt.sh:78`" as though it were a tracked file a reader could open.
+
+**(d) No guard was armed in any of the four.** Harmless here, because nothing was
+stopped and there was nothing to restore — which is the wrapper's own stated
+design (the arm is bound to the same `if` as the stop, deliberately, so a FULL
+run cannot lose it). It is worth writing down only because the 62-hour fault's
+one defence is a file no gate, no test and no push can see.
+
+#### A correction to section 10's own wording, dated here
+
+Section 10 says "**Every replay arm in those four receipts passed** against a
+RESIDENT engine". **That sentence is false as written** and the right figure is
+narrower and stronger. Counted by EXECUTION rather than by receipt (*measured
+here*):
+
+| receipt | gates reached | replay executions | result |
+|---|---|---|---|
+| gates227 | 3 (killed in `test`) | 1 | **2 failed, 3 passed** |
+| gates227b | 5 | 2 | 5 passed, 2 skipped ×2 |
+| gates227c | 5 | 2 | 5 passed, 2 skipped ×2 |
+| gates225 | 5 | 2 | 5 passed, 2 skipped ×2 |
+
+So **7 replay executions, not 4 arms**, and one of them was RED — gates227's
+`test` gate exited 2. Those two failures were 227's own invariant assertions
+(section 8's `attempts: 0`), **not** the CUDA signature. The claim that survives
+is about the signature and carries its denominator: **0 of 7 executions produced
+`Failed to retain CUDA primary context`, SIGSEGV, exit 139 or returncode −11**
+(`grep -rhoE` over all 7/11/11/11 files in the four receipt directories: 0 hits
+each), and the replay children's stderr read the **826-byte healthy baseline
+three times in each** of the three receipts that finished — never the **896 B**
+fatal signature nor the **1,175 B** non-fatal nvjpeg one that results 130's tally
+maps.
+
+#### The premise in the gate's own header mis-states our record
+
+`four_gates.sh`'s note says the arm *"SIGSEGVs with the engine resident"*, and
+**results 130's flake tally says the opposite in its own words**, re-read at
+origin rather than from memory: the 2026-10-10 01:34:54Z row records a
+**within-receipt, constant-engine pass/fail pair** — the same arm passing in
+`make test` and dying in `test-orders` 20 minutes later with `VLLM::Worker` at
+89,217 MiB throughout — and concludes "**engine residency is not the
+discriminator**", pointing instead at accumulated process/driver state after
+`test-orders`' three further complete suites.
+
+That changes which of my 7 executions bear on the premise, because the
+discriminator is **position**, not residency. Both recorded fatals were
+`test-orders`' TRAILING invocation. Split that way:
+
+* `make test`'s trailing invocation (the position that passed even on the fatal
+  nights): **4 of 4 clean**, which says nothing new;
+* **`test-orders`' trailing invocation, the fatal position: 3 of 3 clean**
+  (gates227b, gates227c, gates225), each after three further complete suites —
+  the exact condition the tally names.
+
+**3 of 3 in the fatal position is the figure, and it is not yet a rate.** I have
+not established the 2026-10-09/10 per-execution base rate from the tally's own
+denominator, so I am publishing no p-value: a power claim built on a remembered
+"1 in 2" is the figure-from-prose fault, and a `grep` of the tally did not find
+that number where I expected it.
+
+**gates227b's 4 NVRM lines are NOT attributed.** `nvrm-in-window` is bounded at
+the **receipt's** start (03:15:08Z → now), not to a replay arm's own window, and
+its own `in-window nvrm=4 kernel-lines=10` carries no per-gate bound; the window
+also contains `test-clock`, which runs `-m "not replay"`. With all three of that
+receipt's replay stderrs at 826 B, the 4 lines are not attributable to the replay
+children **by the evidence available**, and 4 happens to sit inside the tally's
+non-fatal 4–8 band, which is why I am naming the ambiguity instead of resolving
+it in either direction.
+
+#### What this supports, and what it does not
+
+It supports a brief, and the brief is **not** "FULL need not stop Tier A". It is
+two narrower things: the wrapper that owns the stop and the 62-hour guard becomes
+**tracked, with a test that asserts the stop and the arm live in the same branch**;
+and `four_gates.sh` either **refuses `--engine-outage` it cannot verify** (it can
+read the container's state itself) or prints that the flag is a declaration its
+caller may not have honoured, so no future receipt can announce an outage nobody
+took. The residency premise in its header is corrected against the tally in the
+same change.
+
+It does not support relaxing the stop. Three executions in the fatal position, on
+one boot of one engine configuration, is an exposure count — and section 10's own
+closing sentence about a zero whose precondition may never have recurred applies
+to this read as much as to the one it answers.
 
 ---
 
