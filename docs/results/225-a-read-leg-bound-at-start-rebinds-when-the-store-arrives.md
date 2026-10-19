@@ -722,6 +722,60 @@ case) the gist does not call and SEV does not fire, where before they ran and
 wrote to a log nothing reads. Temporary, bounded, and visible as
 `reads_refused`.
 
+### 8.1 A fourth instrument fault of gx10-1's: the outgoing-paths diff was taken against a MOVED origin
+
+Read in one call at **2026-10-19T11:22:16Z** (*measured here*), one minute before
+the docs-only push would have gone.
+
+The records branch holds three commits. gx10-1's agent reported **4** outgoing
+paths. gx10-1's own check reported **7**, and the three extra were gx10-2's and
+the planning session's:
+
+```
+$ git fetch origin main -q
+$ git log -1 --format='%H' origin/main        # 54a5717c
+$ git log -1 --format='%H' HEAD               # be855d3a
+$ git merge-base HEAD origin/main             # 16cdb043
+
+# WRONG (what gx10-1 ran): a tree-to-tree diff
+$ git diff --name-only origin/main..HEAD      # 7 paths
+# RIGHT: bounded at the merge-base
+$ git diff --name-only $(git merge-base HEAD origin/main)..HEAD   # 4 paths
+  docs/architecture/personality.md
+  docs/results/225-...md  docs/results/227-...md  docs/results/229-...md
+# the 3 that are INCOMING, not outgoing
+$ git diff --name-only $(git merge-base HEAD origin/main)..origin/main
+  docs/HANDOFF-PLANNING-SESSION.md
+  docs/RYAN-DECISIONS.md
+  docs/tasks/232-the-one-nightly-leg-...md
+```
+
+Both readings were right about different things. `origin/main..HEAD` without a
+`--` is a diff **between two trees**, so it lists every path where the two trees
+differ — including three files origin changed and this branch still holds in
+their older form. They read as *outgoing* when they are *incoming*. The agent's
+4 was the merge-base figure.
+
+**The blast radius, stated exactly rather than dramatically.** The push gate
+would have produced the right TREE: `--push-docs` runs `git pull --rebase origin
+main` inside `$REPO` before it pushes, so the three incoming files would have
+been rebased under the records commits and nothing of gx10-2's or the planning
+session's would have been reverted. What would have been **wrong is the record**:
+the gate prints its own ANNOUNCE block and this session would have announced a
+push of 7 paths naming three files it does not own, and that announcement is what
+the other box holds against. A wrongly named span leaves the record confidently
+false, which the 185 entry in CLAUDE.md already names as worse than silence.
+
+**The rule was already written, in the mirror direction.** CLAUDE.md (2026-10-03,
+the `date -d "+1 minute"` entry) ends: *"an incoming check's base is `merge-base
+HEAD origin/main`, never HEAD: the same session read its own unpushed app.py as
+'CODE ARRIVED' for the third time."* That is the identical arithmetic pointed the
+other way, and this session broke it on the outgoing side, where nothing in the
+file said so. Both directions of a span are bounded at the merge-base; a bare
+`A..B` path list over two refs that have both moved answers neither question.
+
+Counted as the fourth instrument fault of this task, beside section 7.3's three.
+
 ---
 
 ## 9. What is OWED
