@@ -36,9 +36,13 @@ something changes.
 1. **The fetch backs off.** A failed fetch schedules the next attempt on a
    bounded exponential (the worker names the floor and ceiling; the ceiling in
    the tens of seconds, since a head that returns should be seen inside that),
-   reset to the pull rate on the first success; a refused connection and a
-   timeout take the same schedule, since the difference between them is the
-   network's and not the robot's. The pull loop's other work (nothing else
+   reset to the pull rate on the first success. AMENDED 2026-10-19 01:02Z on gx10-1's
+   baseline: the two classes arrive as a SEQUENCE (refused while the Pi's OS is
+   up with the app down, then timeout once it is powered off), so the worker may
+   give them different ceilings if it names the reason in the results (the app
+   can return in seconds; a powered-off head in minutes); the first wording,
+   'one schedule, the difference is the network's', is withdrawn as a premise and
+   left as the default where the worker sees no reason. The pull loop's other work (nothing else
    depends on the fetch, the worker confirms) is untouched.
 
 2. **One row per transition, plus a counter.** The swallow row at
@@ -63,6 +67,16 @@ something changes.
    restart, with the counter's shape beside them; and when Ryan switches the
    robot back on, the closing transition row with the outage's length, and the
    first frame's age.
+
+## Baseline (gx10-1, 2026-10-19 00:5xZ, before the stop)
+
+His shutdown dates by the rows to 00:52:59.550Z (one `ConnectionResetError`, the
+transition itself); refused phase 626 rows over 47.855 s (13.08 a second, 785 a
+minute); absent phase 52 rows over 132.430 s (0.39 a second, 24 a minute); the
+2026-10-18 figures (759.7 and 23.75) reproduce. All-time at the site 38,969 rows
+since 2026-10-01T22:52:34Z (37,072 refused, 1,516 timeout, 372 OSError, 9 reset).
+Step 2's rule would have written 2 rows tonight where the live code wrote 678.
+Perception stopped 00:56:03.340Z (cgroup gone; 0 rows at or after the stop).
 
 ## Acceptance
 
