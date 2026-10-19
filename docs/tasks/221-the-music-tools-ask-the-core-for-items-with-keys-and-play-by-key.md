@@ -123,8 +123,15 @@ library against this core); `search`'s `AttributeError` never reaches the socket
    `ok` with the zone named, which is Ryan's to ask for at an hour of his
    choosing (gx10-1 never plays music in his house to prove a tool; it may drive
    `roon_search` once with a bench query); the socket counts from step 4; results
-   215's "zero of six offered" line corrected (1 of 6 before the pairing, 6 of 6
-   after, the swap explained), which gx10-1 writes with 219's results.
+   215's "zero of six offered" line corrected, which gx10-1 writes from the code
+   (AMENDED 2026-10-19 01:05Z: the first wording here, '1 of 6 before the pairing', was
+   loose; `roon_status` is not one of the six. `build()` at `roon.py:717-775` has
+   three states on the TOKEN FILE: no `ROON_CORE`, zero tools; core set and no
+   token, `roon_status` ALONE; token present, the six with `roon_status` removed;
+   `_family()` runs on every probe, so the swap needs no restart. Results 215
+   section 8 carried three errors: the denominator, 'no `roon_status` in the tree'
+   written 8 h after its own code commit added it, and a refutation of a correct
+   brief on the authority of the adapter's class docstring at `:395-396`).
 
 ## Amendment ruled 2026-10-18 01:07Z, on gx10-2's step 0 (the installed package read, not
 ## remembered)

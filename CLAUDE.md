@@ -3710,6 +3710,22 @@ other worker's box; a brief names the box it is for.
   (220), its runs in flight (220), the words job's want (219), and six 'conversation
   ended' reflections in four hours with the mic muted, four of them the inner life
   arming itself through its own wake turn.
+  ITS FOURTH FACE, 2026-10-19 (gx10-1's read of `roon.py` for the 215 correction):
+  the misreading SPENT ON REFUTING A CORRECT BRIEF, so nothing went red and it sat
+  two days. Results 215 section 8 cited the `RoonAdapter` class docstring
+  (`roon.py:395-396`, 'an unpaired or unreachable core registers no family at
+  all', a sentence about not CONSTRUCTING the adapter, ~280 lines from the
+  registration branch) as 'the shipped rule' and called brief 215's own
+  prediction ('expect `roon_status` alone, unpaired') one that 'cannot happen';
+  `build()` at `:717-775` has three states on the TOKEN FILE (no core: zero
+  tools; core and no token: `roon_status` alone; token: the six, `roon_status`
+  removed; `_family()` re-read on every probe, so the pairing swapped the set
+  with no restart), reachability gates nothing, and the brief was right. The
+  same results file denied a tool (`roon_status`) its own code commit had added
+  eight hours earlier. A results file that refutes its brief names the LINE the
+  refutation stands on and reads that line's subject (what it constructs, what
+  it registers) before the brief is blamed; and a 'not in the tree' is checked
+  against the results' own commit's diff.
 - THE BRAIN IS RESTARTED FIRST, AND PERCEPTION ONLY ONCE THE STORE SOCKET ANSWERS
   (2026-10-17, gx10-1's 218 publish): `systemctl --user restart brain.service
   perception.service` in one command races the brain's `RuntimeDirectory=hexapod`
