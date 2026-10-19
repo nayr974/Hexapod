@@ -193,7 +193,12 @@ built.
 
 **3.2 Openness (the visible state).** One variable, rendered as a motion
 pattern the person can read without asking: *available* (exploring with
-check-ins), *engaged* (following, with glances away), *absorbed* (in its own
+check-ins), *engaged* (following, with glances away: a timed state inside the
+follow itself, never a change of policy, every 15 to 40 s while attention is
+high and 6 to 12 s as it trails, the band stretching as the robot rests and
+halving while it speaks, each glance one goal held for a second or so and then
+back; and when no glance comes the counters say why, the band or nothing wired;
+226, in the tree 2026-10-19, live at gx10-1's next restart), *absorbed* (in its own
 activity, a look still answered one rung lower), *withdrawn* (toward a person
 who asked for quiet, until the cooldown), *resting*. It is written on change
 and persisted, so the robot's body says what its gate is doing.
