@@ -277,3 +277,5 @@ gx10-1 with its tree and due time; the replay arm and the restart gx10-1's.
 Report once at done. Order on gx10-1: results 219's push after gates221d, then 227, then 225, then 210
 step 4 as his arrivals come. gx10-2's order: 224, 226, 228, 222, 223, 207, 199,
 results 205's open section.
+
+LANDED AND LIVE 2026-10-19 06:15Z (gx10-1): on origin at 45ca4ab8 (the receipted tree 6de3e9e5, no rebase), gates227c FULL green (05:01:55Z to 06:09:32Z, 5 gates 0, 9,480 passed plus 16 skipped on all three orders, clock OK at +30/+180/+400); live from the ordered restart (brain, socket answering at 1.178 s, perception `tick_started` 06:11:10.337Z), span fed7e580..45ca4ab8 carrying 221, 222, 223 and 224 as passengers. Step 3's cone row EMPTY as ruled; the publish read that needs him in frame OWED (the robot resting, the Pi off). RESULTS 227 AND THE 3.1 AUDIT ROW ARE OWED: the push carried no docs path, and a result that exists only in a message does not exist.

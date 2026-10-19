@@ -88,7 +88,13 @@ the detection's age (`in_view` within four seconds) and a roster that outlives
 a glance away by tens of seconds, two different zeros. Objects carry persistent
 keys across sightings and a bearing in the body's frame, so the robot can turn
 toward something it remembers. Every tick writes `room_now`; a dark camera is
-withheld and said to be withheld, never presented as an empty room.
+withheld and said to be withheld, never presented as an empty room. A head that
+does not answer is asked less and less often, on a schedule that tells a refused
+connection from an absent host, and the outage is written down once when it
+opens and once when it closes, with a counter carrying the rest; the pull loop's
+other work keeps its rate while the head is away (229, live 2026-10-19 06:11Z:
+24.8 rows a minute and 0.38 ticks a second against 7.4 before the fix). A reader
+that has stopped is not yet told from a camera that broke (230, not built).
 
 **2.2 The temporal stream.** The room row says what *is*; two slower readers
 say what is *happening*. The scene-event detector captures a moment on
@@ -164,7 +170,14 @@ to the same decay as a known one (224, in the tree 2026-10-19, live at its
 publish; Ryan 2026-10-18: "It should still track and look at a face that it is
 in an active conversation with, following the same decaying logic as with a
 known face"). Focus on a person decays
-with interaction, so the robot does not stare (26.6).
+with interaction, so the robot does not stare (26.6): only the person's own turn
+(or the robot's reply to it) resets the decay, never the robot's own activity;
+and a look is worth its held duration, a glance barely registering and a look
+held for seconds counting strongly, so attention is a ramp and not a tally of
+flips (227, live 2026-10-19 06:11Z; Ryan 2026-10-18: "A brief glance should
+barely register. Prolonged looking for 5-10 seconds might strongly increase
+its rate"). The looks away that belong inside following are 226's, not yet
+built.
 
 **3.2 Openness (the visible state).** One variable, rendered as a motion
 pattern the person can read without asking: *available* (exploring with
