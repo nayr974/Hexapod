@@ -138,6 +138,37 @@ captured before the gate runs, with the reason at the line.
 
 ## 5. Owed
 
-Nothing. The fix is in a tool both boxes run, so the first announcement after
-it lands is its own live read: gx10-1's next push will print a base beside its
-count, and either box can re-derive the figure from the line.
+**CORRECTED 2026-10-19 11:5xZ, and the first wording was wrong in the way this
+whole task is about.** It read: *"Nothing. The fix is in a tool both boxes run,
+so the first announcement after it lands is its own live read."* It is not.
+
+**A TOOL ON ORIGIN IS NOT A TOOL THAT RAN.** gx10-1 pushed at 11:51:29Z, 89 s
+after 233 landed, and its ANNOUNCE line read **11 paths for a true span of 2**
+— the defect, unchanged — because it invoked
+`/home/ryan/Repos/Hexapod/tools/push_gate.sh`, the LIVE TREE's copy, which sat
+at `8d8be5d3` and predates the landing. Verified from this box rather than
+taken:
+
+```
+git show 8d8be5d3:tools/push_gate.sh   | sed -n '/^announce_push()/,/^}/p' | grep -c merge-base   -> 0
+git show origin/main:tools/push_gate.sh| sed -n '/^announce_push()/,/^}/p' | grep -c merge-base   -> 3
+```
+
+So 233 is correct on origin and **inert on gx10-1 until its live tree pulls**.
+That is THE PULL IS THE PUBLISH applied to a tool rather than to the robot: the
+rule is written in CLAUDE.md about units that `uv run` from the working tree,
+and a gate script invoked by absolute path from the live checkout is the same
+mechanism wearing different clothes. Nothing in 233 could have made the fix
+take effect on a box that had not pulled, and the original sentence asserted
+otherwise.
+
+It compounds with section 3's own disclaimer rather than being separate from
+it: this landing's push agreed with the old form because nothing of the other
+box's had landed, and gx10-1's push disagreed because it ran the old code. Two
+consecutive announcements, neither of which exercised the fix, for two
+different reasons. **The first announcement that tests it is gx10-1's next push
+after its publish**, from a day when the two forms do not agree, and it is
+OWED: gx10-1 is sending that line verbatim so both boxes can check the
+arithmetic across the wire.
+
+Everything else stands: the arms are the evidence, the reverse-apply first.
