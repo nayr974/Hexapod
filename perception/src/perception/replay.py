@@ -405,7 +405,7 @@ class ReplayFetcher:
         self.served = 0
         self._last_etag: str | None = None
         #: TASK 229: the window counters `HeadIngest.head_fetch_snapshot()`
-        #: asks every fetcher for. Reset by `take_window_counts()`.
+        #: asks every fetcher for. Reset by `reset_window_counts()`.
         self._w_attempts = 0
         self._w_failures = 0
 
@@ -440,13 +440,22 @@ class ReplayFetcher:
     # finds `skipped` 0 and `backoff_s` 0.0 on a replay row is reading a fact
     # rather than a hole.
 
-    def take_window_counts(self) -> dict[str, Any]:
-        """Attempts since the last call. A TAKE, matching `HeadFetcher`'s."""
-        out = {TICK_HEAD_ATTEMPTS: self._w_attempts,
-               TICK_HEAD_SKIPPED: 0,
-               TICK_HEAD_FAILURES: self._w_failures}
+    def window_counts(self) -> dict[str, Any]:
+        """Attempts this window. A PURE READ, matching `HeadFetcher`'s.
+
+        IT WAS A TAKE, AND THIS PATH IS WHERE THAT SHOWED. `summary_row()` has
+        two callers and `run()`'s `finally` reaches the first before
+        `tick.py:2219` builds the report, so a take here published
+        `attempts: 0, skipped: 0` into every replay report over a run that
+        attempted on all 370 or 682 ticks. The reset is
+        `reset_window_counts()`, called from `write_summary()`.
+        """
+        return {TICK_HEAD_ATTEMPTS: self._w_attempts,
+                TICK_HEAD_SKIPPED: 0,
+                TICK_HEAD_FAILURES: self._w_failures}
+
+    def reset_window_counts(self) -> None:
         self._w_attempts = self._w_failures = 0
-        return out
 
     def backoff_snapshot(self) -> dict[str, Any]:
         """No backoff exists on this path, so the gauges read as no outage."""

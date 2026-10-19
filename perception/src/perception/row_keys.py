@@ -1353,9 +1353,22 @@ TICK_HEAD_FETCH = "head_fetch"
 #: is about 840; through an outage the backoff's ceiling sets it (6 at the
 #: refused ceiling, 2 at the unreachable one).
 TICK_HEAD_ATTEMPTS = "attempts"
-#: Ticks this window on which the backoff DECLINED to attempt. `attempts +
-#: skipped == ticks` is the identity that says this pair partitions the
-#: window's ticks rather than counting something else, and a test asserts it.
+#: Ticks this window on which the backoff DECLINED to attempt.
+#:
+#: `attempts + skipped` IS THE WINDOW'S TICKS WITHIN ONE, NOT EXACTLY, and the
+#: off-by-one is structural rather than slack. `tick()` polls the head FIRST
+#: and calls `_count` LAST, and the summary row is written from `_publish` in
+#: between -- so the tick whose publish wrote the row has had its fetch counted
+#: and its own tick not. Measured on a 559-tick replay: rows of 480 attempts
+#: against 479 ticks and 79 against 80.
+#:
+#: THE EXACT IDENTITY IS ACROSS THE PROCESS, and it is the one a census should
+#: use: the sum of `attempts + skipped` over every row equals the sum of
+#: `ticks` (480 + 79 = 479 + 80 = 559 on that replay). The per-row figure is
+#: within one, and the error CANCELS at the next boundary -- which is why the
+#: first wording of this field claimed an exact per-row identity and no unit
+#: arm caught it: every one of them drove the fetcher directly or called
+#: `write_summary()` by hand after the ticks, where nothing is in flight.
 TICK_HEAD_SKIPPED = "skipped"
 #: Attempts this window that raised. Equal to `attempts` through an outage and
 #: 0 through a healthy window, so the pair tells an outage from a quiet camera

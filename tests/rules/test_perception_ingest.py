@@ -91,6 +91,9 @@ from perception.row_keys import (  # noqa: E402
     TICK_HEAD_OUTAGE_SINCE,
     TICK_HEAD_SKIPPED,
 )
+from perception.row_keys import (  # noqa: E402
+    TICK_SUMMARY as TICK_SUMMARY_EVENT,
+)
 from perception.tick import (  # noqa: E402
     LogLedger,
     PerceptionTick,
@@ -1174,7 +1177,7 @@ def test_an_hour_of_failure_writes_one_row_and_a_bounded_number_of_attempts(
 
     kinds = _drive(fetcher, clock, 3600.0)
     ticks = sum(kinds.values())
-    counts = fetcher.take_window_counts()
+    counts = fetcher.window_counts()
 
     assert rows == [exc.__name__], (
         f"one transition row for one hour of one failure class, got {rows}")
@@ -1203,20 +1206,34 @@ def test_an_hour_of_failure_writes_one_row_and_a_bounded_number_of_attempts(
     assert fetcher.backoff_s == ceiling, "the schedule must sit at its ceiling"
 
 
-def test_attempts_plus_skipped_is_exactly_the_windows_ticks(raising_http):
-    """The identity that says the pair PARTITIONS the window's ticks. Without
-    it, `skipped` could be counting anything and the row would still look
-    plausible."""
+def test_attempts_plus_skipped_is_every_tick_at_the_fetcher(raising_http):
+    """The identity that says the pair PARTITIONS the ticks -- AT THE FETCHER,
+    which is the only place it is exact.
+
+    THE SCOPE IS THE POINT, and the first wording of this arm got it wrong.
+    Driven straight at the fetcher there is nothing in flight, so every tick is
+    either an attempt or a skip and the sum is exact. ON THE ROW it is within
+    ONE, because `tick()` polls first and calls `_count` last and the summary
+    is written from `_publish` in between -- see
+    `test_the_counter_survives_a_summary_row_being_read_twice` for the row's
+    own statement and `row_keys.TICK_HEAD_SKIPPED` for the arithmetic. This arm
+    passing said nothing about the row, which is how the declaration came to
+    claim an exact per-row identity that a 559-tick replay refuted.
+    """
     clock = FakeClock()
     recorder, _ = _rows_at_the_fetch_site()
     fetcher = HeadFetcher(Config(), swallowed=recorder, clock=clock)
     kinds = _drive(fetcher, clock, 120.0)
-    counts = fetcher.take_window_counts()
+    counts = fetcher.window_counts()
     assert counts[TICK_HEAD_ATTEMPTS] + counts[TICK_HEAD_SKIPPED] == sum(kinds.values())
     assert kinds[SKIPPED] == counts[TICK_HEAD_SKIPPED]
     assert kinds[ERROR] == counts[TICK_HEAD_ATTEMPTS]
-    #: And TAKING them resets them, so two windows never share a count.
-    assert fetcher.take_window_counts() == {
+    #: READING THEM TWICE GIVES THE SAME ANSWER -- the property whose absence
+    #: published `attempts: 0` into every replay report. The reset is
+    #: `reset_window_counts()`, and only then do the counters start again.
+    assert fetcher.window_counts() == counts, "window_counts() is not a pure read"
+    fetcher.reset_window_counts()
+    assert fetcher.window_counts() == {
         TICK_HEAD_ATTEMPTS: 0, TICK_HEAD_SKIPPED: 0, TICK_HEAD_FAILURES: 0}
 
 
@@ -1645,7 +1662,8 @@ def test_a_fetcher_without_the_counter_contract_is_refused_at_construction():
         HeadIngest(Config(), fetcher=Bare(), decoder=CountingDecoder())
     message = str(caught.value)
     assert "Bare" in message, "the refusal must name the class it refused"
-    for name in ("take_window_counts", "backoff_snapshot", "take_recovery"):
+    for name in ("window_counts", "reset_window_counts", "backoff_snapshot",
+                 "take_recovery"):
         assert name in message, f"the refusal must name {name}"
 
     #: AND BOTH REAL FETCHERS SATISFY IT, which is the half that says the
@@ -1657,5 +1675,94 @@ def test_a_fetcher_without_the_counter_contract_is_refused_at_construction():
     from perception.replay import ReplayFetcher
 
     for cls in (HeadFetcher, ReplayFetcher):
-        for name in ("take_window_counts", "backoff_snapshot", "take_recovery"):
+        for name in ("window_counts", "reset_window_counts", "backoff_snapshot",
+                     "take_recovery"):
             assert callable(getattr(cls, name, None)), (cls.__name__, name)
+
+
+def test_the_counter_survives_a_summary_row_being_read_twice(raising_http):
+    """THE ARM WHOSE ABSENCE PUBLISHED ZEROS INTO EVERY REPLAY REPORT.
+
+    `summary_row()` is a pure read with TWO callers: `write_summary()` and the
+    replay's report assembly (`tick.py:2219`), and `run()`'s `finally` reaches
+    the first before the second. The first cut of this counter RESET inside
+    `summary_row()`, so the replay's published report carried `attempts: 0,
+    skipped: 0` over a run that attempted on every one of 370 and 682 ticks --
+    the row lying about the replay in exactly the way the declaration says it
+    must not.
+
+    WHY NO UNIT ARM SAW IT, which is the part worth keeping: every other arm
+    here ticks for about 21 s against a 60 s `SUMMARY_EVERY_S`, so
+    `write_summary()` never runs in them and `summary_row()` is only ever
+    called once. They were green for a reason that does not generalise. 229's
+    replay arm, which runs the real loop to completion, is what caught it.
+
+    So this drives the sequence that discriminates: tick, read the row, WRITE a
+    summary (which is what resets the window), read it again, and tick on.
+    """
+    raising_http.exc = ConnectionRefusedError
+    clock = FakeClock()
+    ledger = LogLedger()
+    ingest = HeadIngest(Config(), decoder=CountingDecoder(), clock=clock)
+    tick = PerceptionTick(
+        Config(), ingest=ingest, stages=[], ledger=ledger,
+        clock=clock, sleep=lambda s: clock.advance(s),
+    )
+    for _ in range(200):
+        tick.tick()
+        clock.advance(1.0 / 14.0)
+
+    #: READ TWICE, UNCHANGED. A take would halve the second answer to zero.
+    first = tick.summary_row()[TICK_HEAD_FETCH]
+    second = tick.summary_row()[TICK_HEAD_FETCH]
+    assert first[TICK_HEAD_ATTEMPTS] > 0, first
+    assert second == first, (
+        f"summary_row() is not idempotent for {TICK_HEAD_FETCH}: "
+        f"{first} then {second}")
+
+    #: AND THE ROW THE LEDGER GETS CARRIES THE SAME THING, within one tick.
+    #: `attempts + skipped` is the window's `ticks` TO WITHIN ONE and not
+    #: exactly: `tick()` polls the head first and calls `_count` last, and the
+    #: summary is written from `_publish` in between, so a row written mid-tick
+    #: has that tick's fetch counted and its tick not. Here `write_summary` is
+    #: called by hand with nothing in flight, so it lands exactly -- and the
+    #: bound is asserted rather than the equality, because the bound is what is
+    #: true on both paths.
+    row = tick.write_summary()
+    block = row[TICK_HEAD_FETCH]
+    assert abs(block[TICK_HEAD_ATTEMPTS] + block[TICK_HEAD_SKIPPED]
+               - row["ticks"]) <= 1, (f"{block} against ticks {row['ticks']}")
+    assert block == first, (
+        "the written row must carry what the reads carried, not a third value")
+
+    #: THEN THE WINDOW STARTS AGAIN, both halves together: `write_summary` is
+    #: the one caller that resets `WindowCounters` and these three, so the next
+    #: row's identity holds too.
+    after = tick.summary_row()[TICK_HEAD_FETCH]
+    assert after[TICK_HEAD_ATTEMPTS] == 0 and after[TICK_HEAD_SKIPPED] == 0, after
+    assert after[TICK_HEAD_FAILURES] == 0, after
+    #: The GAUGES are not window counters and do NOT reset: the outage is still
+    #: running, and a reader of the next row must still see it.
+    assert after[TICK_HEAD_FAIL_CLASS] == FETCH_FAIL_REFUSED, after
+    assert after[TICK_HEAD_OUTAGE_SINCE] is not None, after
+    assert after[TICK_HEAD_OUTAGE_S] >= 10.0, after
+
+    for _ in range(200):
+        tick.tick()
+        clock.advance(1.0 / 14.0)
+    row2 = tick.write_summary()
+    block2 = row2[TICK_HEAD_FETCH]
+    assert abs(block2[TICK_HEAD_ATTEMPTS] + block2[TICK_HEAD_SKIPPED]
+               - row2["ticks"]) <= 1
+    assert block2[TICK_HEAD_ATTEMPTS] >= 1, (
+        "a second window must still attempt, or the backoff has stalled")
+
+    #: AND THE EXACT IDENTITY, WHICH IS ACROSS THE PROCESS AND NOT PER ROW:
+    #: the sum over every row equals the sum of their ticks. This is the one a
+    #: census should use, and it is the form the replay measured (480 + 79 =
+    #: 479 + 80 = 559).
+    written = [r for r in ledger.rows if r.get("event") == TICK_SUMMARY_EVENT]
+    assert len(written) == 2, [r.get("event") for r in ledger.rows]
+    assert (sum(r[TICK_HEAD_FETCH][TICK_HEAD_ATTEMPTS]
+                + r[TICK_HEAD_FETCH][TICK_HEAD_SKIPPED] for r in written)
+            == sum(r["ticks"] for r in written)), written

@@ -1306,8 +1306,34 @@ class PerceptionTick:
         self.ledger.append(row)
         self._store_failures_mark = int(getattr(self.ledger, "failures", 0) or 0)
         self.counters = WindowCounters(started_mono=self._clock())
+        # TASK 229, AND IT BELONGS HERE AND NOWHERE ELSE. The head-fetch
+        # window counters are reset beside `WindowCounters`, by the same caller
+        # at the same instant, which is why `head_fetch.attempts +
+        # head_fetch.skipped == ticks` on the row rather than nearly.
+        #
+        # THE FIRST CUT RESET THEM INSIDE `summary_row()`, which is a pure read
+        # with TWO callers: this one and the replay's report assembly at
+        # `:2219`. `run()`'s `finally` reaches this one first, so the replay's
+        # published report carried `attempts: 0` over a run that attempted on
+        # every one of 370 and 682 ticks. Every unit arm was green -- they tick
+        # for 21 s against a 60 s summary window, so `write_summary` never ran
+        # in them -- and 229's own replay arm is what caught it.
+        self._reset_head_fetch_window()
         self.ring.clear()
         return row
+
+    def _reset_head_fetch_window(self) -> None:
+        """Start the head fetch's next window, guarded like its reader.
+
+        Same reason `_head_fetch_snapshot` is guarded: a replay and a test
+        inject their own ingest, and a fake without the method must not cost
+        the summary row. A missing reset makes the counters CUMULATIVE rather
+        than per-window, which the row's own declaration would then be wrong
+        about -- so the absence is logged once by the reader beside it rather
+        than passing in silence."""
+        reset = getattr(self.ingest, "reset_head_fetch_window", None)
+        if callable(reset):
+            reset()
 
     # ---- the loop ----------------------------------------------------------
 

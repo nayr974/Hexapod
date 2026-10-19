@@ -798,8 +798,10 @@ class HeadFetcher:
         #: Attempts made and ticks declined during the current outage.
         self._outage_attempts = 0
         self._outage_skipped = 0
-        #: Window counters, reset by `take_window_counts()` when the summary
-        #: row is written -- the same lifetime as `WindowCounters`.
+        #: Window counters, reset by `reset_window_counts()` when the summary
+        #: row is written -- the same caller, the same instant and the same
+        #: lifetime as `tick.WindowCounters`, which is what makes
+        #: `attempts + skipped == ticks` true rather than nearly true.
         self._w_attempts = 0
         self._w_skipped = 0
         self._w_failures = 0
@@ -850,9 +852,9 @@ class HeadFetcher:
     def backoff_snapshot(self) -> dict[str, Any]:
         """The four GAUGES for `tick_summary.head_fetch`, read at write time.
 
-        Separate from `take_window_counts()` because these are state and those
-        are totals; `row_keys`' declaration says which is which, and mixing
-        them silently on one object is the thing that note exists to prevent.
+        Separate from `window_counts()` because these are state and those are
+        totals; `row_keys`' declaration says which is which, and mixing them
+        silently on one object is the thing that note exists to prevent.
         """
         since = self._outage_since
         return {
@@ -863,24 +865,48 @@ class HeadFetcher:
                                  else round(max(0.0, self._clock() - since), 3)),
         }
 
-    def take_window_counts(self) -> dict[str, Any]:
-        """The three WINDOW counters, and reset them. A TAKE, not a read.
+    def window_counts(self) -> dict[str, Any]:
+        """The three WINDOW counters. A PURE READ -- it resets nothing.
 
-        Called once per `tick_summary`, so the row's `attempts + skipped`
-        equals that window's `ticks` and nothing accumulates across rows. Reset
-        here rather than by the caller because a counter whose reset lives in
-        another object is a counter two windows can share.
+        IT WAS A TAKE AND THAT WAS A DEFECT, caught by 229's own replay arm
+        against a tree whose unit arms were all green. `summary_row()` is a
+        pure read of `WindowCounters` and has TWO callers --
+        `write_summary()` and the replay's report assembly
+        (`tick.py:2219`) -- and `run()`'s `finally` calls the first before the
+        second. So a take inside `summary_row()` meant the replay's published
+        report row read `attempts: 0, skipped: 0` over a run that attempted on
+        every one of 370 and 682 ticks: the row lying about the replay in
+        exactly the way this block's own note says it must not.
+        
+        The reset now lives in `reset_window_counts()`, called from
+        `write_summary()` at the same instant and by the same caller that
+        replaces `WindowCounters` -- which is where every other window counter
+        on that row has always been reset. `summary_row()` is therefore
+        idempotent for these three, like it is for `ticks` and `frames_*`, and
+        `attempts + skipped == ticks` holds because one caller resets both at
+        one instant.
         """
-        out = {
+        return {
             TICK_HEAD_ATTEMPTS: self._w_attempts,
             TICK_HEAD_SKIPPED: self._w_skipped,
             TICK_HEAD_FAILURES: self._w_failures,
         }
+
+    def reset_window_counts(self) -> None:
+        """Start a new summary window. Called from `write_summary()` beside the
+        `WindowCounters` replacement, never from a read."""
         self._w_attempts = self._w_skipped = self._w_failures = 0
-        return out
 
     def take_recovery(self) -> dict[str, Any] | None:
-        """The closing record, once, or None. Swapped to None on the way out."""
+        """The closing record, once, or None. Swapped to None on the way out.
+
+        THIS ONE IS A TAKE AND STAYS ONE, and the difference from
+        `window_counts` above is the lifetime, not a preference. A recovery is
+        a ONE-SHOT EVENT with exactly one consumer -- `_publish`, called once
+        per tick -- and a per-event value that survives its event is consulted
+        by an event it does not belong to. The window counters are a STATE read
+        by whoever asks, as often as they ask.
+        """
         out, self._recovery = self._recovery, None
         return out
 
@@ -1809,7 +1835,8 @@ class HeadIngest:
         #: because a long-running process must not carry a decision it cannot
         #: act on, and the three tracked injection sites all satisfy it.
         missing = [name for name in
-                   ("take_window_counts", "backoff_snapshot", "take_recovery")
+                   ("window_counts", "reset_window_counts", "backoff_snapshot",
+                    "take_recovery")
                    if not callable(getattr(self._fetcher, name, None))]
         if missing:
             raise TypeError(
@@ -1864,11 +1891,16 @@ class HeadIngest:
 
     def head_fetch_snapshot(self) -> dict[str, Any]:
         """`tick_summary.head_fetch`: this window's three counters and the four
-        gauges, in one dict. The window counters are TAKEN, so this is called
-        once per summary row and not twice."""
-        row = self._fetcher.take_window_counts()
+        gauges, in one dict. A PURE READ, callable as often as a reader likes
+        -- see `HeadFetcher.window_counts` for the defect that taught that."""
+        row = self._fetcher.window_counts()
         row.update(self._fetcher.backoff_snapshot())
         return row
+
+    def reset_head_fetch_window(self) -> None:
+        """Start a new summary window for the head-fetch counters. Called from
+        `tick.write_summary()` beside the `WindowCounters` replacement."""
+        self._fetcher.reset_window_counts()
 
     def take_head_fetch_recovery(self) -> dict[str, Any] | None:
         """The closing `head_fetch_recovered` record, once, or None."""

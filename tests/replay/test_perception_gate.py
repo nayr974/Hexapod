@@ -511,6 +511,36 @@ def test_the_recordings_attentive_episodes_survive_the_away_debounce(
             f"(flips {b['flips']}, keys {b['keys']}), so there is nothing "
             f"for the debounce to merge; the counts are printed above")
 
+    #: THE ARM DECLARES ITS OWN COVERAGE, AND THIS IS NOT COSMETIC.
+    #:
+    #: Read on 2026-10-19 after the arm went green: `34-c3-one-person` carries
+    #: ZERO attentive episodes (skipped above) and `34-c3-enter-dwell-leave`
+    #: carries exactly ONE, which never closes (`closed` 0, so `attentive_s` 0
+    #: on both sides). So on these two recordings:
+    #:   * the MERGE property is NOT EXERCISED -- a merge needs two episodes
+    #:     and a gap between them, and one episode cannot be merged into
+    #:     anything. 1 -> 1 satisfies "merged, never split" vacuously;
+    #:   * the ATTENTIVE-TIME property is NOT EXERCISED -- with no closing
+    #:     edge, `attentive_s` is 0 either side and the clause compares 0
+    #:     against 0.
+    #: Only "never erased" (after >= 1) carries content here.
+    #:
+    #: THE RECORDINGS SIMPLY DO NOT CONTAIN THE SUBJECT, which is a fact about
+    #: them and not a defect to fix -- there are two sequences on this box and
+    #: neither holds a second episode. What WOULD be a defect is a green that
+    #: hides it, so the arm prints its coverage and a reader of a pass sees
+    #: which clauses were exercised. The evidence for the merge is elsewhere
+    #: and is named rather than implied: the measured cut of his 31 live
+    #: episodes (5 merged at 10 s, driven through the real tracker) and the
+    #: unit arms in `tests/rules/test_perception_tracker.py`.
+    merge_exercised = b["episodes"] >= 2
+    time_exercised = b["closed"] >= 1
+    print(f"### MARKER 227-cone-agent {name} COVERAGE: "
+          f"merge {'exercised' if merge_exercised else 'NOT EXERCISED'} "
+          f"(before {b['episodes']} episode(s); a merge needs 2), "
+          f"attentive-time {'exercised' if time_exercised else 'NOT EXERCISED'} "
+          f"(before {b['closed']} closed episode(s))")
+
     #: 1. MERGED, NEVER SPLIT.
     assert a["episodes"] <= b["episodes"], (
         f"the debounce SPLIT episodes on {name}: "
@@ -522,14 +552,16 @@ def test_the_recordings_attentive_episodes_survive_the_away_debounce(
         f"the debounce erased every attentive episode on {name}: "
         f"{b['episodes']} -> 0")
 
-    #: 3. THE ATTENTIVE TIME DOES NOT SHRINK. The flag is held longer by the
-    #: debounce and never less, so the summed episode length can only rise.
-    #: Measured on the CLOSED episodes of each arm, which is what `prior_s`
-    #: reports; the tolerance is one tick, for an episode still open at the
-    #: end of the recording.
-    assert a["attentive_s"] >= b["attentive_s"] - 0.125, (
-        f"the debounce lost attentive time on {name}: "
-        f"{b['attentive_s']} s -> {a['attentive_s']} s")
+    #: 3. THE ATTENTIVE TIME DOES NOT SHRINK -- only where there is any. The
+    #: flag is held longer by the debounce and never less, so the summed
+    #: episode length can only rise. Measured on the CLOSED episodes, which is
+    #: what `prior_s` reports; guarded on `time_exercised` so the clause is
+    #: skipped out loud rather than comparing 0 against 0 and reading as
+    #: passed (neither recording closes an episode today).
+    if time_exercised:
+        assert a["attentive_s"] >= b["attentive_s"] - 0.125, (
+            f"the debounce lost attentive time on {name}: "
+            f"{b['attentive_s']} s -> {a['attentive_s']} s")
 
     #: 4. ACT ONE RODE THE SAME RUN. The ratio is on the flip rows and the
     #: distribution is on the persons block, measured on real frames rather
@@ -655,29 +687,88 @@ def test_the_recorded_sequences_carry_the_head_fetch_counter(
     assert not failed, failed
     assert data["room"]["counters"]["entity_writes"] > 0, "the run saw nobody"
 
-    #: THE COUNTER, ON THE REPLAY'S OWN SUMMARY ROW, read through the real
-    #: `summary_row()` the report embeds.
+    #: THE REPORT'S EMBEDDED `summary` IS A POST-RUN FRESH WINDOW, and that is
+    #: the whole lesson of this arm's first red.
+    #:
+    #: `_replay` calls `tick.run(...)`, whose `finally` writes the last summary
+    #: and then replaces `WindowCounters`; the report's `"summary":
+    #: tick.summary_row()` at `tick.py:2219` is called AFTER that. So every
+    #: window-scoped field on it reads empty -- measured on a 559-tick replay:
+    #: `ticks` 0, `frames_in` 0, `window_s` 0.0, `stages` {}. That has been
+    #: true since the report existed and is not a 229 defect.
+    #:
+    #: THE FIRST CUT OF THIS ARM ASSERTED `attempts > 0` ON THAT ROW. It went
+    #: red in the receipt, correctly: it was asking a row that carries no
+    #: window for a count, the same way asking it for `ticks` would. The row to
+    #: read is the one the replay WROTE.
     summary = data["summary"]
     assert TICK_HEAD_FETCH in summary, sorted(summary)
     block = summary[TICK_HEAD_FETCH]
     assert set(block) == set(TICK_HEAD_FETCH_WRITES), (
         f"the writer's keys and the declared set disagree: {sorted(block)}")
+    assert summary["ticks"] == 0, (
+        "this row is expected to be a post-run fresh window; if `ticks` is no "
+        "longer 0 the report's assembly has moved and the three counters "
+        f"below should be read instead of pinned at 0: {summary['ticks']}")
+    for key in (TICK_HEAD_ATTEMPTS, TICK_HEAD_SKIPPED, TICK_HEAD_FAILURES):
+        assert block[key] == 0, (
+            f"{key} on the embedded summary should be 0 for the same reason "
+            f"`ticks` is: {block}")
 
-    #: THE VALUES A REPLAY MUST PRODUCE, asserted rather than merely present:
-    #: it attempts on every tick (it reads the manifest), declines none, and
-    #: has no outage to back off from. A `skipped` above zero here would mean
-    #: the live fetcher's backoff had somehow been installed on the replay
-    #: path, and a non-None `fail_class` would mean an outage the recording
-    #: cannot contain.
-    assert block[TICK_HEAD_ATTEMPTS] > 0, block
-    assert block[TICK_HEAD_SKIPPED] == 0, block
+    #: THE GAUGES ARE NOT WINDOW-SCOPED AND DO SURVIVE, so they are the part of
+    #: this row that carries a fact: a replay has no outage and no backoff.
     assert block[TICK_HEAD_BACKOFF_S] == 0.0, block
     assert block[TICK_HEAD_FAIL_CLASS] is None, block
     assert block[TICK_HEAD_OUTAGE_SINCE] is None, block
     assert block[TICK_HEAD_OUTAGE_S] is None, block
-    #: `failures` is the manifest running out, which the last window may or may
-    #: not contain, so it is bounded rather than pinned.
-    assert 0 <= block[TICK_HEAD_FAILURES] <= block[TICK_HEAD_ATTEMPTS], block
+
+    #: THE ROWS THE REPLAY ACTUALLY WROTE, which is what a census reads. They
+    #: reach us as `LogLedger.append`'s own INFO lines (`--replay` forces the
+    #: log sink), so the subprocess's stdout IS the ledger here.
+    written = []
+    for line in run.stdout.splitlines():
+        match = re.search(r"ledger\[perception\] writer=\S+ (\{.*\})$", line)
+        if match is None:
+            continue
+        try:
+            row_json = json.loads(match.group(1))
+        except json.JSONDecodeError:                       # pragma: no cover
+            continue
+        if row_json.get("event") == "tick_summary":
+            written.append(row_json)
+    assert written, (
+        "no tick_summary row in the replay's own log output -- either the log "
+        "sink changed or the run wrote no summary, and either way the counter "
+        "below would be read off nothing")
+    print(f"### MARKER 227-cone-agent replay 229 {name}: "
+          f"{len(written)} tick_summary rows written")
+
+    for row_json in written:
+        hf = row_json[TICK_HEAD_FETCH]
+        assert set(hf) == set(TICK_HEAD_FETCH_WRITES), sorted(hf)
+        #: A replay attempts on every tick (it reads the manifest) and declines
+        #: none. `skipped` above zero would mean the live fetcher's backoff had
+        #: somehow reached the replay path.
+        assert hf[TICK_HEAD_ATTEMPTS] > 0, row_json
+        assert hf[TICK_HEAD_SKIPPED] == 0, row_json
+        assert hf[TICK_HEAD_FAIL_CLASS] is None, row_json
+        assert hf[TICK_HEAD_OUTAGE_SINCE] is None, row_json
+        #: WITHIN ONE, NOT EXACT: `tick()` polls first and `_count`s last and
+        #: the summary is written from `_publish` in between, so the tick that
+        #: wrote the row has its fetch counted and its tick not. See
+        #: `row_keys.TICK_HEAD_SKIPPED`.
+        assert abs(hf[TICK_HEAD_ATTEMPTS] + hf[TICK_HEAD_SKIPPED]
+                   - row_json["ticks"]) <= 1, row_json
+        assert 0 <= hf[TICK_HEAD_FAILURES] <= hf[TICK_HEAD_ATTEMPTS], row_json
+        print(f"###   ticks {row_json['ticks']:>5} window_s "
+              f"{row_json['window_s']:>8}  head_fetch {hf}")
+
+    #: AND THE EXACT IDENTITY, ACROSS THE PROCESS: the off-by-one cancels at
+    #: every boundary, so the sums agree. This is the form a census should use
+    #: and the form that would catch a counter drifting rather than slipping.
+    assert (sum(r[TICK_HEAD_FETCH][TICK_HEAD_ATTEMPTS]
+                + r[TICK_HEAD_FETCH][TICK_HEAD_SKIPPED] for r in written)
+            == sum(r["ticks"] for r in written)), written
 
     #: AND NO CLOSING ROW: a replay has no outage, so `head_fetch_recovered`
     #: must never appear. This is the arm that would see the recovery record
@@ -689,4 +780,5 @@ def test_the_recorded_sequences_carry_the_head_fetch_counter(
               or e.get("event") == HEAD_FETCH_RECOVERED]
     assert events == [], f"a replay produced a recovery row: {events}"
 
-    print(f"### MARKER 227-cone-agent replay 229 {name} head_fetch: {block}")
+    print(f"### MARKER 227-cone-agent replay 229 {name} embedded summary "
+          f"head_fetch (a post-run fresh window): {block}")
