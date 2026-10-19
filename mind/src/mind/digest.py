@@ -244,6 +244,52 @@ class Digest:
                 return cls.from_payload(row, date=day)
         return cls(date=day)
 
+    @classmethod
+    def newest(cls, store: StoreLike | None) -> Digest | None:
+        """The stored digest WHATEVER ITS DATE, or None if none was ever written.
+
+        **TASK 238, AND RYAN'S WORD IS THE WHOLE SPECIFICATION.** RYAN-DECISIONS
+        96, verbatim: *"the last successful is fine, no matter how old. I might
+        go on vacation for a week, that doesn't mean what's there is wrong."*
+
+        `of` refuses a row for another date and returns an EMPTY digest, which
+        is right for the seven nightly legs that call it -- each is integrating
+        ONE target date and a row for another day is not that day's digest
+        (s4.4's re-run guard turns on exactly that comparison). It is wrong for
+        a reader asking "what does the robot know of him", which is the
+        briefing's interest frame: on any morning whose nightly failed, 223's
+        frame lost its richest surface in silence and filled from the people
+        record alone. Measured over 2026-10-17 to 19 in results 223 section 7,
+        and the cause was a leg that could never be retried, which task 232 has
+        since fixed -- but a nightly that fails is always possible and his
+        ruling does not depend on the retry.
+
+        **A SEPARATE ENTRY POINT, NOT A LOOSENED GUARD**, because the two
+        questions are different and both are live. The guard stays exactly as
+        it is for the legs; this is for the readers that want the newest thing
+        there is. The caller gets the digest's own `date` on it and is expected
+        to carry it where it renders, so neither the model nor a reader has to
+        assume the day.
+
+        NO AGE LIMIT, deliberately. A week old is his own example of a digest
+        that is still right.
+        """
+        if store is None:
+            return None
+        try:
+            row = read_state(store, BECOMING_STATE)
+        except Exception:  # noqa: BLE001 - a read never stops the briefing
+            return None
+        if not isinstance(row, Mapping):
+            return None
+        day = str(row.get("date") or "")
+        if not day:
+            #: A row with no date is not a digest anybody can place in time, and
+            #: the frame's whole job here is to say how old the day is. Absent
+            #: rather than guessed.
+            return None
+        return cls.from_payload(row, date=day)
+
     # -- reading -----------------------------------------------------------
 
     def get(self, key: str, default: Any = None) -> Any:

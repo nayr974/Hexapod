@@ -456,8 +456,19 @@ def interest_frame(store: StoreLike, *, now: float,
               for n in (record.get("notes") or ())],
         ])
 
+        #: **TASK 238: THE NEWEST DIGEST, WHATEVER ITS AGE.** RYAN-DECISIONS 96,
+        #: verbatim: "the last successful is fine, no matter how old. I might go
+        #: on vacation for a week, that doesn't mean what's there is wrong."
+        #:
+        #: This read `Digest.of(store, None, target_date)`, whose date guard is
+        #: correct for the seven nightly legs integrating ONE day and wrong here:
+        #: on any morning whose nightly failed, the frame's richest surface
+        #: vanished in silence and the block filled from the people record alone
+        #: (results 223 section 7, measured 2026-10-17 to 19). `Digest.newest`
+        #: is a SEPARATE entry point rather than a loosened guard, because both
+        #: questions are live and the legs still need theirs.
         try:
-            day = digest_mod.Digest.of(store, None, target_date)
+            day = digest_mod.Digest.newest(store)
         except Exception:  # noqa: BLE001
             day = None
         if day is not None:
@@ -465,10 +476,18 @@ def interest_frame(store: StoreLike, *, now: float,
                      if isinstance(p, Mapping)
                      and str(p.get("name") or "").lower().startswith(
                          people_mod.PRIMARY)]
+            #: THE DATE TRAVELS WITH WHAT IT PRODUCED. Without it a seven-day-old
+            #: theme reads to the model as last night's, which is the stale-row
+            #: fault 230 fixed in the room block -- a true statement about an
+            #: earlier instant, served as a statement about now. "last night"
+            #: only when it IS last night.
+            target = (target_date.isoformat() if hasattr(target_date, "isoformat")
+                      else str(target_date))
+            when = "last night" if day.date == target else f"on {day.date}"
             take("digest", [
-                *[_frame_line("Lately it has been about: ", t)
+                *[_frame_line(f"Lately it has been about ({when}): ", t)
                   for t in (day.themes or ())],
-                *[_frame_line("About him last night: ", n) for n in notes],
+                *[_frame_line(f"About him {when}: ", n) for n in notes],
             ])
 
         episodic = read_state(store, "mind.episodic") or {}
