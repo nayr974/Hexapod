@@ -42,6 +42,12 @@ typed. The code citations in sections 2.1 and 3 were **re-read in this hour**
 in both the worktree and the live tree, and each verdict is stated. The only
 relayed item is the gates230 hold above.
 
+**AMENDED 2026-10-19, follow-up commit on the planning session's ruling: the
+literal SQL gx10-1 ran is now in section 8**, beside the forms rather than in
+place of them. The sentence above still holds for every fenced block in
+sections 1 to 6 -- those are forms. Section 8 is the transcript, and it names
+the one figure in this note that no SQL produced.
+
 ---
 
 ## 1. The subject
@@ -295,5 +301,132 @@ merged `anon:` key while he is recognised, or only while he is not.
   mechanism.
 * Nothing was fixed and nothing is proposed here.
 * The retraction in 2.3 is dated in place, 2026-10-19; its withdrawn figures
-  (`0` prototypes for `id:Ryan`, `48 of 48` banks orphaned) are quotable from
-  nowhere.
+  (`0` prototypes for `id:Ryan`, `48 of 48` banks orphaned) are quotable as
+  readings from nowhere. The QUERY that produced the first of them is on the
+  page in section 8, labelled as the false alarm, because that is what makes
+  the retraction checkable.
+
+---
+
+## 8. The literal SQL, as gx10-1 typed it (added 2026-10-19)
+
+**Added as a follow-up commit, not a silent edit** (the planning session's
+ruling, 2026-10-19, discharging what the first version of this note recorded as
+owed). Everything in sections 1 to 6 is a query **FORM**, written against
+`brain/src/brain/store/schema.sql` in this tree. The block below is **the SQL
+gx10-1 ran, in the order it ran it**, read-only against
+`file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro`. The forms stay where
+they are; these sit beside them. Parameter values are given where a query took
+one.
+
+**`best_who` AND `policy_who` WERE NOT SQL, AND THAT IS THE POINT OF THIS
+SECTION.** Section 1's whole-span reading came from `GET
+http://127.0.0.1:18792/health`, read as `.social.moment.best_who` and
+`.social.moment.policy_who` with **only the rung prefix kept**. A reader who
+goes looking for the query behind section 1 will not find one, because there is
+none.
+
+**THE FALSE ALARM IS ON THE PAGE ON PURPOSE.** The bare-equality query below is
+the retracted instrument of 2.3, kept here because a retraction is checkable
+only with the wrong query beside the right one. Its two aggregate consequences
+(`0 of 2` named rows with vectors, `48 of 48` banks orphaned) were **not handed
+over as literal SQL**: they are the two `EXISTS` / `NOT EXISTS` queries below
+with the `LIKE '%:' || ...` disjunct removed. That last sentence is a
+derivation stated as one, not a transcript.
+
+**TWO SAMPLE VALUES ARE REDACTED TO THEIR SHAPE.** The shape control printed
+three `person_key`s and three `face_person_id`s, and the shape is the entire
+load-bearing content of that control. The particular handles it printed are
+neither `450ed9` nor `dae668` and are not in the record, so they are given as
+shapes here under this note's privacy rule; nothing else in the block is
+altered.
+
+```sql
+-- the gallery's inputs
+SELECT count(*) FROM entities WHERE key LIKE 'id:%';                              -- 2
+SELECT count(*) FROM entities WHERE face_person_id IS NOT NULL AND face_person_id <> '';  -- 205
+SELECT count(*), count(DISTINCT person_key) FROM face_prototypes;                 -- 139, 48
+
+-- the named rows and their pids
+SELECT key, face_person_id, enrolled_by, last_seen, merged_into, retired_reason, source, kind
+  FROM entities WHERE key LIKE 'id:%';
+
+-- THE FALSE ALARM: exact equality, which matches nothing ever
+SELECT count(*) FROM face_prototypes WHERE person_key = ?;                        -- ('450ed9',) -> 0
+
+-- the shape control, printed BEFORE the corrected join ran
+SELECT person_key FROM face_prototypes LIMIT 3;                                   -- 'anon:<6 hex>' x3, rung-prefixed [values redacted]
+SELECT face_person_id FROM entities WHERE face_person_id IS NOT NULL LIMIT 3;      -- '<6 hex>' x3, bare [values redacted]
+
+-- THE CORRECTED SUFFIX JOIN
+SELECT count(*) FROM face_prototypes WHERE person_key = ? OR person_key LIKE ?;
+  -- ('450ed9', '%:450ed9') -> 12      ('dae668', '%:dae668') -> 12
+SELECT count(*) FROM entities e
+ WHERE e.key LIKE 'id:%' AND e.face_person_id IS NOT NULL
+   AND EXISTS (SELECT 1 FROM face_prototypes p
+                WHERE p.person_key = e.face_person_id
+                   OR p.person_key LIKE '%:' || e.face_person_id);                -- 2 of 2
+SELECT count(DISTINCT p.person_key) FROM face_prototypes p
+ WHERE NOT EXISTS (SELECT 1 FROM entities e WHERE e.key LIKE 'id:%'
+                    AND (p.person_key = e.face_person_id
+                      OR p.person_key LIKE '%:' || e.face_person_id));            -- 46 of 48
+
+-- the >=8-vector banks and what points at each
+SELECT person_key, count(*) n, min(first_seen), max(last_seen)
+  FROM face_prototypes GROUP BY person_key HAVING n >= 8 ORDER BY n DESC;          -- 5 banks: 12,12,12,12,10
+SELECT key, merged_into, retired_reason FROM entities WHERE face_person_id = ?;
+SELECT key, merged_into, retired_reason FROM entities WHERE key LIKE ?;            -- ('%' || <pid>,)
+
+-- TONIGHT'S BANK
+SELECT person_key FROM face_prototypes
+ GROUP BY person_key HAVING min(first_seen) >= '2026-10-19T03:00'
+ ORDER BY count(*) DESC LIMIT 1;                                                   -- 'anon:dae668'
+SELECT key, merged_into, retired_reason, last_seen FROM entities WHERE key LIKE '%dae668';
+  -- rung anon:, merged_into 'id:Siddhang', last_seen 2026-10-19T03:48:56.858Z
+
+-- 450ed9, the pid id:Ryan points at
+SELECT count(*) FROM face_prototypes WHERE person_key = '450ed9';                  -- 0 (bare; the trap)
+SELECT key, merged_into, retired_reason, last_seen FROM entities
+ WHERE key LIKE '%450ed9' OR face_person_id = '450ed9';                            -- 2 rows
+
+-- lighting and the camera flags
+SELECT json, updated_at FROM state WHERE key = 'room_now';
+  -- lighting {'class': 'normal', 'mean': 0.4155}; camera 'ok'; camera_ok True; camera_dark_s 0.0
+
+-- the identity churn in his half hour
+SELECT json_extract(json,'$.event') e, count(*) n FROM ledger
+ WHERE source = 'perception' AND ts >= '2026-10-19T03:19:00Z'
+   AND (json_extract(json,'$.event') LIKE '%merge%'
+     OR json_extract(json,'$.event') LIKE '%migrat%'
+     OR json_extract(json,'$.event') LIKE '%mint%'
+     OR json_extract(json,'$.event') LIKE '%enrol%')
+ GROUP BY e ORDER BY n DESC;        -- object.re_mint 1923, person.key_migrated 39, person.minted 9
+```
+
+### 8a. Two readings of that block a reader must not take
+
+**`object.re_mint 1923` IS NOT ABOUT FACES AND MUST NOT SIT BESIDE
+`person.minted 9`.** It is the OBJECT tracker's re-mint rate, swept in because
+the last query's predicate is `LIKE '%mint%'` -- wider than its subject. The
+object re-mint rate is a standing, separately recorded condition of this box
+(the tracker forgets an object sooner than the same object is next detected, so
+a fresh key is minted on more than half of re-detections) and it says nothing
+about a face, a bank or an identity. Only `person.key_migrated` **39** and
+`person.minted` **9** are this note's figures. This is the
+print-what-the-pattern-matched shape with the largest bucket belonging to
+another subject entirely: the predicate is a convenience, the subject is
+`person.*`, and the two are told apart here rather than in a reader's head.
+
+**One form in section 5 is weaker than the SQL that ran.** Section 5's form
+for the 205 is `WHERE face_person_id IS NOT NULL`; the literal carries `AND
+face_person_id <> ''` as well, which matters on this store because sqlite3
+renders `''` and NULL identically and an `IS NULL` filter would miss the empty
+ones. The literal is the one the figure stands on.
+
+**The `state` read selects a whole row, and its OUTPUT is not reproduced
+here.** `SELECT json ... WHERE key = 'room_now'` is the query gx10-1 typed and
+is on the page as the record; `room_now` carries fields this note does not
+publish, so only the four the lighting refutation needs are quoted in its
+comment (`lighting.class`, `lighting.mean`, `camera`, `camera_ok`,
+`camera_dark_s`). A reader re-running it gets more than section 2.2 quotes, by
+design.
