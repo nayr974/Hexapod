@@ -101,6 +101,15 @@ from .row_keys import (
     CAMERA_FAULT,
     CAMERA_RECOVERED,
     HEAD_FETCH_RECOVERED,
+    READ_LEGS_BOUND,
+    READ_LEGS_N,
+    READ_LEGS_ONCE,
+    READ_LEGS_REFUSED,
+    READ_LEGS_SERVED,
+    READ_LEGS_SINK,
+    READ_LEGS_STORE_BOUND,
+    READ_LEGS_UNBOUND,
+    READ_LEGS_WHY,
     STORE_UPGRADED,
     SWALLOWED_WRITER,
     TICK_HEAD_ATTEMPTS,
@@ -111,6 +120,7 @@ from .row_keys import (
     TICK_HEAD_OUTAGE_S,
     TICK_HEAD_OUTAGE_SINCE,
     TICK_HEAD_SKIPPED,
+    TICK_READ_LEGS,
     TICK_STARTED,
     TICK_STOPPED,
     TICK_SUMMARY,
@@ -272,6 +282,37 @@ class LedgerSink(Protocol):
     def append(self, value: dict[str, Any], *, writer: str = ...) -> None: ...
 
 
+class StoreNotYet(OSError):
+    """A read leg asked a sink that wants the socket and has not got it yet.
+
+    TASK 225. An `OSError` on purpose, because that is already the read
+    contract every consumer of `query`/`get` was written against:
+    `StoreSocketLedger.query` "raises on failure, never guesses", and
+    `gist.SpeechProbe`, `ingest_head.StoreIdleProbe`,
+    `persons_store.LedgerStore.load`, `objects.ObjectsStage._rehydrate_once`
+    and `gallery.load_gallery` each already catch it and record the refusal in
+    their own words. So a sink that CANNOT read yet refuses in the one way they
+    all already understand, instead of handing back an empty list.
+
+    **AND THAT IS THE WHOLE REASON IT IS NOT A RETURN VALUE.** `[]` from
+    `query` and `None` from `get` are legitimate answers -- no named people, no
+    pose row -- so a degraded sink that returned them would turn "I could not
+    ask" into "I asked and the answer is nothing": the false ZERO, which is
+    strictly worse than the stub this task removes, because the stub at least
+    could not be mistaken for a measurement. `load_gallery` is the sharpest
+    case: a callable `query` that returned `[]` would publish
+    `provenance["queried"] = True, person_rows: 0` -- a claim that the store
+    holds no named faces, from a process that never reached the store.
+    """
+
+
+#: The words `StoreNotYet` carries. One string, so the log line, the
+#: `tick_summary` reading and a test quote the same sentence.
+STORE_NOT_YET = ("no store yet: this sink wanted the store socket, has not got "
+                 "it, and is retrying it; the read is REFUSED rather than "
+                 "answered with an empty result")
+
+
 class LogLedger:
     """Where rows go when the store socket is not there. Nothing is dropped."""
 
@@ -279,6 +320,20 @@ class LogLedger:
         self.rows: list[dict[str, Any]] = []
         self.sets: list[tuple[str, str, dict[str, Any]]] = []
         self.why = why
+
+    @property
+    def store_bound(self) -> bool:
+        """Whether this sink's reads and writes reach the store. Never for this
+        class: a plain `LogLedger` is the socket DELIBERATELY DISABLED (see
+        `open_ledger`), it has no `get` and no `query`, and task 225 leaves it
+        exactly so -- the documented degradation for a box with no brain on it.
+
+        Declared rather than inferred by `isinstance`, so `read_leg_binding`
+        can tell "this sink says no" from "this sink does not say", which a
+        `getattr(sink, "store_bound", False)` could not (CLAUDE.md: a getattr
+        default cannot report ABSENT).
+        """
+        return False
 
     def append(self, value: dict[str, Any], *, writer: str = WRITER) -> None:
         self.rows.append(value)
@@ -512,6 +567,13 @@ class StoreSocketLedger:
             self._close()
             raise
 
+    @property
+    def store_bound(self) -> bool:
+        """Always: this sink IS the store socket. See `LogLedger.store_bound`
+        for why the three sinks declare this rather than being told apart by
+        `isinstance` at each reader."""
+        return True
+
 
 class RetryingLogLedger(LogLedger):
     """A `LogLedger` that wanted the socket, and keeps asking for it.
@@ -555,15 +617,53 @@ class RetryingLogLedger(LogLedger):
         their COUNTS so the gap has a size, and `replayed` is on it as a 0 so
         no reader has to wonder.
 
-      * THE READ LEGS DO NOT UPGRADE. This class has no `query` and no `get`,
-        deliberately: `GistStage`, `ObjectsStage`, `SevStage`,
-        `persons_store.LedgerStore` and `StoreIdleProbe` all probe for them
-        with `getattr` AT CONSTRUCTION, once, before any upgrade can have
-        happened. A sink that grew a `query` later would hand them a method
-        they had already decided not to use, and one that had it from the start
-        would reverse the documented degradation on a box that has no store at
-        all. Those readers stay degraded until the process restarts. The
-        WRITES -- every event row, every wake, the whole room model -- do not.
+      * TASK 225 CLOSED THE READ LEGS, AND THIS PARAGRAPH USED TO SAY THEY
+        COULD NOT BE. It read: "THE READ LEGS DO NOT UPGRADE. This class has no
+        `query` and no `get`, deliberately: `GistStage`, `ObjectsStage`,
+        `SevStage`, `persons_store.LedgerStore` and `StoreIdleProbe` all probe
+        for them with `getattr` AT CONSTRUCTION, once, before any upgrade can
+        have happened." Two of those five were MISATTRIBUTED (read in the tree,
+        2026-10-19): `ObjectsStage` probes at CALL time inside
+        `_rehydrate_once` (`objects.py:972`) and `persons_store.LedgerStore`
+        probes at call time in `why` (`persons_store.py:397`); both hold the
+        SINK and would have followed it already -- what they actually do is
+        READ ONCE, AT START, which no rebinding can help and which is recorded
+        under `read_leg_binding` as `once_at_start`. The four legs that really
+        captured a bound method are `faces_stage.FaceStage` (the gallery's
+        `query`), `body_pose.PoseReader` (`get`), and `gist.SpeechProbe` /
+        `sev.SpeechProbe` (`query`), plus `StoreIdleProbe` in `main`, which was
+        gated out by `isinstance` and so was never built at all.
+
+        THE COST OF THAT PARAGRAPH, MEASURED. In the cold boot of
+        2026-10-18T21:14Z perception started before `store.sock` existed, so
+        `tick.build_stages` bound `PoseReader` to `_no_pose_get` for the life
+        of the process: `pose.absent 24,602 of 24,602`, `poses_seen 0`,
+        `gaze.targets_no_pose 9,890`, `targets_built 0`,
+        `camera_motion.skipped_no_pose 24,602 of 24,602`, seven `person.enter`
+        rows and no `id:` among them -- a head sweeping its explore pattern for
+        34 minutes with Ryan in front of it. A perception-only restart fixed
+        all of it in one step. `PoseReader` was not on the list above and is
+        the leg that mattered most.
+
+        SO THIS CLASS NOW HAS `query` AND `get`, AND THEY FOLLOW THE SOCKET.
+        `getattr(sink, "get", None)` returns a bound method of THIS object, and
+        that method resolves `self.sock` on every call, so the reader that took
+        it at start upgrades the instant this sink does, with no restart and no
+        change at any call site. Both legs REFUSE while degraded, raising
+        `StoreNotYet` -- never `[]` and never `None`, for the reason that
+        exception's docstring gives: an empty result is a legitimate answer and
+        would turn "I could not ask" into "I asked and there is nothing". Every
+        consumer already handles a raising read, because
+        `StoreSocketLedger.query` has always raised.
+
+        A plain `LogLedger` -- the socket DELIBERATELY DISABLED -- still has
+        neither method, so "a sink that had it from the start would reverse the
+        documented degradation on a box that has no store at all" stays true
+        where it was ever true: the two causes are two classes, which is this
+        class's whole reason for existing.
+
+        The WRITES -- every event row, every wake, the whole room model -- are
+        unchanged.
 
     WHY NOT A THREAD OR A TIMER. `StoreSocketLedger` is one socket with no lock
     and a strict request/reply discipline (`gist.py:561`, `sev.py:3211`), so a
@@ -600,6 +700,17 @@ class RetryingLogLedger(LogLedger):
         self.sock: StoreSocketLedger | None = None
         #: Monotonic seconds from this sink's construction to the upgrade.
         self.upgraded_after_s: float | None = None
+        #: TASK 225, the read legs' own two counters. `reads_refused` is reads
+        #: this sink turned away while degraded and `reads_served` reads it
+        #: passed to the socket, so "every read leg upgraded" is a number and
+        #: not an inference: a sink that upgraded and then served nothing has a
+        #: reader that gave up, which reads differently from one that never
+        #: asked. The per-reader counts stay where they already are
+        #: (`pose.absent`/`pose.errors`, `SpeechProbe.read_errors`, the
+        #: gallery's `provenance`, `LedgerStore.failures`); these two are the
+        #: SINK's side of it, on the row `read_leg_binding` publishes.
+        self.reads_refused = 0
+        self.reads_served = 0
 
     # ---- the two write legs ------------------------------------------------
 
@@ -688,6 +799,49 @@ class RetryingLogLedger(LogLedger):
         )
         return True
 
+    # ---- the two read legs, TASK 225 --------------------------------------
+    #
+    # Each resolves `self.sock` AT THE CALL, which is what makes a reader that
+    # captured the bound method at start follow this sink into the store. The
+    # cadence is NOT driven from here: a read is not a write, `_live()` spends
+    # a connect and writes the `store_upgraded` row through the candidate, and
+    # a read that could trigger an upgrade would put that write inside
+    # `PoseReader.poll`, eight times a second, on the one path whose contract
+    # is "a lost read costs a pose, never a tick". The writes carry the
+    # cadence; the reads ride whatever the writes have achieved. The tick
+    # writes `tick_summary` once a minute and `state.room_now` every 5 s, so
+    # the upgrade is at most one `STORE_RETRY_EVERY_S` behind the socket.
+
+    def query(self, table: str, where: dict | None = None,
+              order: str | None = None, limit: int | None = None) -> list[dict]:
+        """`StoreSocketLedger.query` once upgraded; `StoreNotYet` before that."""
+        if self.sock is not None:
+            self.reads_served += 1
+            return self.sock.query(table, where=where, order=order, limit=limit)
+        self.reads_refused += 1
+        raise StoreNotYet(f"{STORE_NOT_YET} (query {table}; {self.why})")
+
+    def get(self, table: str, key: str) -> dict | None:
+        """`StoreSocketLedger.get` once upgraded; `StoreNotYet` before that.
+
+        NOT `None`: `PoseReader` counts a `None` as `absent` ("there is no pose
+        row") and an exception as `errors` ("the read failed"), and on a sink
+        that wanted the socket and has not got it the second is the true one --
+        which is exactly the distinction `_no_pose_get`'s docstring draws, kept
+        for the OTHER cause, where "never had one" makes `absent` right.
+        """
+        if self.sock is not None:
+            self.reads_served += 1
+            return self.sock.get(table, key)
+        self.reads_refused += 1
+        raise StoreNotYet(f"{STORE_NOT_YET} (get {table}/{key}; {self.why})")
+
+    @property
+    def store_bound(self) -> bool:
+        """Whether the reads and writes reach the store RIGHT NOW. See
+        `LogLedger.store_bound`; this is the one of the three that moves."""
+        return self.sock is not None
+
     # ---- what the tick already reads off its sink --------------------------
 
     def close(self) -> None:
@@ -748,8 +902,131 @@ def _no_pose_get(table: str, key: str) -> None:  # noqa: ARG001
     "the read failed". A box with no store socket has the first and not the
     second, and a stub that raised would report a broken socket on every tick
     of a run that never had one.
+
+    TASK 225 NARROWED WHICH SINK REACHES THIS, AND THE SENTENCE ABOVE IS WHY.
+    It is now the DISABLED cause only -- a plain `LogLedger`, which is
+    `PERCEPTION_STORE_SOCKET` empty, every `--record`/`--replay` cell and a box
+    with no brain on it. For those "a run that never had one" is the literal
+    truth and `absent` is the honest count. A `RetryingLogLedger` has its own
+    `get`, which raises `StoreNotYet` while degraded and delegates to the
+    socket once it answers, because there the socket WAS asked for and a
+    counted `errors` is the true reading. The two causes are two classes and
+    now they are two answers.
     """
     return None
+
+
+@dataclass(frozen=True)
+class ReadLeg:
+    """One declared read leg off the tick's sink. TASK 225 step 0's population.
+
+    A DECLARED TABLE AND NOT AN ENUMERATION OF THE LIVE OBJECTS, for the
+    reason `row_keys` already gives about building a grid: a census that walks
+    whatever this process happens to have built cannot report a leg that was
+    never built (`StoreIdleProbe` under a log-only sink is exactly that), and
+    "absent because it was gated out" is the reading this row exists for.
+    `tests/rules/test_perception_store_sink_recovery.py` holds the table equal
+    to the call sites, so a leg added in `build_stages` and not here reds.
+    """
+
+    #: The name on the row. Short, stable, and the reader's job rather than
+    #: its class, because a class gets renamed and a job does not.
+    name: str
+    #: The sink method this leg resolves -- `get` or `query`.
+    method: str
+    #: Who holds it, as module.Class, for a reader with the row and not the tree.
+    reader: str
+    #: Where THIS leg's own refusals are already counted, so step 1's
+    #: "counted per reader" is a citation and not a new counter per leg.
+    counted: str
+    #: True when the leg resolves the sink's method AT EVERY CALL, so an
+    #: upgrade reaches it with no restart. False when the leg reads ONCE, at
+    #: start, which no rebinding can repair -- that is a re-read, not a bind,
+    #: and it is out of task 225's scope.
+    follows: bool
+
+
+#: EVERY READ LEG BOUND FROM THE SINK AT START, and the bound on the search
+#: that closes the count (results 225 step 0 carries the census itself):
+#:
+#:   * the sink leaves `build_stages` in exactly SEVEN places -- an AST census
+#:     of Load uses of the local name `sink` in that function -- of which two
+#:     are `getattr(sink, ...)` and five hand it the object;
+#:   * `getattr` over a sink/store/ledger name appears TWELVE times in
+#:     `perception/src`, of which four take `query` or `get`;
+#:   * exactly ONE attribute of a sink/store/ledger name is captured without
+#:     being called anywhere in `perception/src`: `sink.query` at the
+#:     `StoreIdleProbe` in `main`.
+#:
+#: `RoomStage` takes the sink and has `set`/`append` only, so it is not a read
+#: leg; `people`/`persons_store`'s many `ledger.` reads are the `AnonLedger`,
+#: a different object that shares the word.
+READ_LEGS: tuple[ReadLeg, ...] = (
+    ReadLeg("pose", "get", "body_pose.PoseReader",
+            "pose.absent / pose.errors on tick_summary.stage_counters", True),
+    ReadLeg("gallery", "query", "faces_stage.FaceStage",
+            "gallery.provenance.queried/error on the tick_started row", True),
+    ReadLeg("gist_speech", "query", "gist.SpeechProbe",
+            "gist.yield.read_errors on the tick_started row", True),
+    ReadLeg("sev_speech", "query", "sev.SpeechProbe",
+            "sev.yield.read_errors on the tick_started row", True),
+    ReadLeg("idle_probe", "query", "ingest_head.StoreIdleProbe",
+            "AppRestarter's own idle reason; a refused read is NOT idle", True),
+    ReadLeg("anon_ledger", "query", "persons_store.LedgerStore",
+            "persons_store.load.error and .failures (ONE read, at start)", False),
+    ReadLeg("objects_rehydrate", "query", "objects.ObjectsStage",
+            "objects.rehydrate.error (ONE read, on the first tick)", False),
+)
+
+
+def read_leg_binding(sink: Any) -> dict[str, Any]:
+    """`tick_summary.read_legs` and the `tick_started` row: is every read leg
+    on the store?
+
+    TASK 225 STEP 2. The startup line already names the sink class it chose
+    (`ledger -> store socket ...` against `log (...); retrying ...`), and that
+    line is in a log file. This is the same fact on the row a reader already
+    has, so a publish step line reads it instead of inferring it from
+    `targets_built` an hour later -- which is how the 2026-10-18 boot race was
+    found, 34 minutes in.
+
+    NO INSTANT AND NO AGE IS PUBLISHED HERE, deliberately. The sink already
+    carries both on its `store_upgraded` row (`degraded_s`, stamped once, by
+    the writer, at the upgrade) and on `tick_summary.store.last_ok_ts`. A
+    second derivation of the same quantity on a sibling key is how a reader
+    ends up asserting "this published instant plus this published age is now",
+    which is the shape that cost task 229 a whole receipt the same night.
+    These are flags, names and counts.
+
+    `store_bound` has THREE states and the third one matters: `None` means
+    this sink does not declare the property at all -- a replay's injected
+    ledger, a test fake -- which reads differently from a sink that says no.
+    A `getattr(sink, "store_bound", False)` could not tell those apart, and
+    that is this task's own subject turned on its instrument.
+    """
+    bound = sink.store_bound if hasattr(sink, "store_bound") else None
+    resolves = {leg.name: callable(getattr(sink, leg.method, None))
+                for leg in READ_LEGS}
+    on_store = [n for n, ok in resolves.items() if ok and bound is True]
+    return {
+        READ_LEGS_STORE_BOUND: bound,
+        READ_LEGS_SINK: type(sink).__name__,
+        READ_LEGS_N: len(READ_LEGS),
+        READ_LEGS_BOUND: len(on_store),
+        #: Legs whose method does not resolve on this sink AT ALL, by name.
+        #: On a plain `LogLedger` that is every one of them, which is the
+        #: documented degradation and not a fault.
+        READ_LEGS_UNBOUND: sorted(n for n, ok in resolves.items() if not ok),
+        #: Declared legs that read ONCE, at start. An upgrade does not repair
+        #: these, so `bound` must not be read as "every leg has the store's
+        #: answer" -- it is "every leg's method reaches the store now".
+        READ_LEGS_ONCE: sorted(leg.name for leg in READ_LEGS if not leg.follows),
+        #: The sink's own two read counters, or None when it keeps none.
+        READ_LEGS_REFUSED: getattr(sink, "reads_refused", None),
+        READ_LEGS_SERVED: getattr(sink, "reads_served", None),
+        #: Why this sink is not the socket, verbatim from `open_ledger`.
+        READ_LEGS_WHY: (getattr(sink, "why", None) or None) if bound is not True else None,
+    }
 
 
 def open_ledger(path: str | None = None) -> tuple[LedgerSink, str]:
@@ -1237,6 +1514,14 @@ class PerceptionTick:
             # TICK_HEAD_FETCH note). The window counters are TAKEN here, which
             # is why this is called exactly once per row.
             TICK_HEAD_FETCH: self._head_fetch_snapshot(),
+            # TASK 225 STEP 2: whether every read leg off this sink is on the
+            # store, on the row a reader already has. Top-level beside `store`
+            # and `head_fetch` for the reason `row_keys.TICK_READ_LEGS` gives:
+            # the walk under `stage_counters` takes SCALARS ONLY and would drop
+            # this object's two name lists, and the legs are not a stage, so
+            # there is no `describe()` for it to reach. Read off the LEDGER, so
+            # a row written after an upgrade reports the upgrade.
+            TICK_READ_LEGS: read_leg_binding(self.ledger),
             "decoder": self.ingest.decoder_info.name,
             "decoder_device": self.ingest.decoder_info.device,
             "connection": self.ingest.connection_mode,
@@ -1593,6 +1878,29 @@ def build_stages(
     # construction on every run this repo has ever made and nobody had asked
     # the store anything (task 32 Part A.2). A sink with no `query` -- the log
     # fallback -- passes None and the reason lands on the gallery's provenance.
+    #
+    # TASK 225, AND THE LINE IS UNCHANGED BECAUSE THE SINK IS WHAT CHANGED.
+    # `getattr` here returns a BOUND METHOD of the sink, so on a
+    # `RetryingLogLedger` -- the socket wanted and not yet there -- this is
+    # `RetryingLogLedger.query`, which resolves `self.sock` at every call and
+    # therefore follows the sink into the store: the 60 s
+    # `FaceStage.reload_gallery` off the consolidate pass reads the real
+    # gallery within one minute of the socket answering, with no restart. While
+    # degraded it raises `StoreNotYet` and `load_gallery` records
+    # `provenance["queried"] = False` with the error, which is what it has
+    # always done for an unreachable store. The `callable` guard still matters
+    # for the plain `LogLedger` (the socket DELIBERATELY disabled), which has
+    # no `query` at all and must go on reporting `queried: False`.
+    #
+    # WHAT THE COMMENT ABOVE CLAIMS AND WHERE IT LANDS, re-read 2026-10-19:
+    # `Gallery.provenance` DOES exist (`gallery.py`'s `load_gallery` builds it
+    # with `source`, `reason`, `queried` and on failure `error`) and
+    # `Gallery.describe()` splats it, so `FaceStage.describe()["gallery"]`
+    # carries it onto the `tick_started` row. It is NOT on `tick_summary`:
+    # `stage_counters` collects dicts named `counters` and `FaceStage.counters()`
+    # holds none of it, so a gallery leg that never asked says so ONCE, at
+    # start, and is silent on the row a reader has every minute. That is what
+    # `read_leg_binding` is for.
     query = getattr(sink, "query", None)
     faces = FaceStage(query=query if callable(query) else None)
     # TASK 35 PART D: THE MINT'S CROP, AND IT IS NOT A STAGE. `MintCrops` is
@@ -1618,6 +1926,19 @@ def build_stages(
     # and the reader counts `absent` on every tick rather than being absent
     # itself: a run that never saw a pose must look different from a run that
     # never asked, and both must look different from a healthy one.
+    #
+    # TASK 225: THIS LINE IS THE ONE THE BOOT RACE COST 34 MINUTES OF. On
+    # 2026-10-18T21:14Z the sink was a `RetryingLogLedger` with no `get`, so
+    # `pose` was bound to `_no_pose_get` for the life of the process:
+    # `pose.absent 24,602 of 24,602`, `poses_seen 0`, `targets_built 0`, the
+    # tracker unable to hold a bearing across frames, and the head sweeping its
+    # explore pattern with Ryan in front of it. The sink now has `get` and that
+    # bound method resolves `self.sock` at every call, so the reader upgrades
+    # when the sink does, with no restart. `_no_pose_get` stays for the
+    # DISABLED cause, where "never asked" is the truth and `absent` is honest;
+    # a retrying sink raises `StoreNotYet` instead, which `PoseReader` counts
+    # as `errors` with the words on `last_error` -- the reading that says "the
+    # store is not here", as against `absent`'s "there is no pose row".
     get = getattr(sink, "get", None)
     pose = PoseReader(
         get if callable(get) else _no_pose_get,
@@ -1859,6 +2180,13 @@ def build_stages(
         "pose": pose.describe(),
         "gaze": gaze.describe(),
         "motion": motion.describe(),
+        # TASK 225 STEP 2, ON THE `tick_started` ROW AS WELL AS ON EVERY
+        # `tick_summary`. Here it is the binding AT BUILD TIME, which is the
+        # fact the boot race turned on; on the summary row it is live, so the
+        # two together say whether the legs started degraded and whether they
+        # recovered. Taken from the same function, so the two readings cannot
+        # disagree about what a leg is.
+        TICK_READ_LEGS: read_leg_binding(sink),
     }
 
     def close_all() -> None:
@@ -1973,8 +2301,22 @@ def main(argv: list[str] | None = None) -> int:
     # would need a fixture in every test that builds a stage.
     swallow = SwallowRecorder(
         lambda row: sink.append(row, writer=SWALLOWED_WRITER))
+    # TASK 225: A CAPABILITY CHECK, NOT AN `isinstance`. This read
+    # `isinstance(sink, StoreSocketLedger)`, so a `RetryingLogLedger` got
+    # `NeverIdle()` for the life of the process and the camera self-heal's idle
+    # gate could never pass after a boot race -- the one leg results 219 named
+    # by name ("the sink's retry cannot help a perception that needs the socket
+    # at start for a read leg: `StoreIdleProbe`, the gist's speech probe, the
+    # anonymous ledger's load"). `sink.query` is now a bound method that
+    # follows the sink, and the direction is SAFE while it is degraded: a
+    # raising `query` makes `StoreIdleProbe.idle()` return
+    # `(False, "runs query failed (StoreNotYet); not assumed idle")`, which is
+    # `NeverIdle`'s own answer -- "a restart that cannot be proved safe is not
+    # issued". So this changes nothing before the upgrade and restores the
+    # ordinary gate after it. A plain `LogLedger` still has no `query` and
+    # still gets `NeverIdle()`.
     idle = (StoreIdleProbe(sink.query, swallowed=swallow)
-            if isinstance(sink, StoreSocketLedger) else NeverIdle())
+            if callable(getattr(sink, "query", None)) else NeverIdle())
 
     if args.replay:
         return _replay(args, config, sink, where)

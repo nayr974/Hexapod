@@ -523,6 +523,20 @@ __all__ = [
     "BRIEFING_SOURCE_WAITED_S",
     "BRIEFING_SOURCE_RETRIED",
     "BRIEFING_SOURCE_ELAPSED_S",
+    # TASK 225: the `tick_summary.read_legs` reading and its nine sub-keys.
+    # Appended rather than merged into the alphabetical runs above, so this
+    # change moves no existing line (no lint rule orders `__all__` here).
+    "TICK_READ_LEGS",
+    "TICK_READ_LEGS_WRITES",
+    "READ_LEGS_STORE_BOUND",
+    "READ_LEGS_SINK",
+    "READ_LEGS_N",
+    "READ_LEGS_BOUND",
+    "READ_LEGS_UNBOUND",
+    "READ_LEGS_ONCE",
+    "READ_LEGS_REFUSED",
+    "READ_LEGS_SERVED",
+    "READ_LEGS_WHY",
 ]
 
 
@@ -1499,6 +1513,81 @@ TICK_HEAD_FETCH_WRITES: frozenset[str] = frozenset({
     TICK_HEAD_OUTAGE_S,
 })
 
+# ------------------------------------------------------------- task 225
+# `tick_summary.read_legs` AND `tick_started.stages.read_legs`: WHETHER EVERY
+# READ LEG OFF THE SINK IS ON THE STORE.
+#
+# TOP-LEVEL ON THE ROW, LIKE `head_fetch` AND `store` BESIDE IT, AND THE REASON
+# IS THE ROW'S OWN CONTRACT RATHER THAN EITHER PRECEDENT. `stage_counters`'
+# docstring states it: "The one thing a stage must do to be visible here is put
+# its counters in a dict called `counters`", and that walk collects SCALARS
+# ONLY, counting every nested dict it drops into `stage_counters.dropped`. This
+# reading is neither -- it is a per-leg object, with two name LISTS and a
+# three-state flag in it, so under `counters` the lists and the flag would be
+# dropped and counted as faults of their own author. It is also not a stage:
+# the legs are wired in `tick.build_stages` and the sink is held by
+# `PerceptionTick.ledger`, so there is no `describe()` for the walk to reach,
+# which is the same argument `head_fetch` makes for the ingest. `store` is the
+# closest sibling: the sink's own reading, lifted by name.
+#
+# WHAT IT IS NOT. It carries NO instant and NO age. `store_upgraded.degraded_s`
+# is stamped once, by the sink, at the upgrade, and `store.last_ok_ts` is the
+# client's own; a third derivation of the same span on a sibling key is how a
+# reader comes to assert "this instant plus this age is now", which is the
+# shape that cost task 229 its own field (`TICK_HEAD_OUTAGE_SINCE`'s note).
+TICK_READ_LEGS = "read_legs"
+
+#: True when this sink's reads and writes reach the store, False when it says
+#: they do not, and **None when the sink does not declare the property at all**
+#: -- a replay's injected ledger, a test fake. The third state is the field's
+#: whole point: `getattr(sink, "store_bound", False)` would report an
+#: undeclared sink as degraded, which is the "a getattr default cannot report
+#: ABSENT" fault inside the instrument built for it.
+READ_LEGS_STORE_BOUND = "store_bound"
+#: The sink's class name, so the row says WHICH of the three it was:
+#: `StoreSocketLedger`, `RetryingLogLedger` (the socket wanted and retried) or
+#: `LogLedger` (the socket deliberately disabled). The startup log line already
+#: names it; this is the same fact on a row.
+READ_LEGS_SINK = "sink"
+#: The DECLARED number of read legs (`tick.READ_LEGS`). The denominator,
+#: without which `bound` is a count and not a reading.
+READ_LEGS_N = "legs"
+#: How many of them resolve their method on a store-bound sink RIGHT NOW.
+#: `bound == legs` is the healthy row; `0` with `store_bound` False is the
+#: 2026-10-18 boot race, legible on the FIRST summary row instead of 34
+#: minutes later through `targets_built`.
+READ_LEGS_BOUND = "bound"
+#: The legs whose method does not resolve on this sink at all, BY NAME. On a
+#: plain `LogLedger` that is every one, which is the documented degradation for
+#: a box with no brain and not a fault.
+READ_LEGS_UNBOUND = "unbound"
+#: The declared legs that read ONCE, at start, by name. An upgrade does not
+#: repair these -- they need a re-read, not a rebind -- so a reader must not
+#: take `bound == legs` as "every leg holds the store's answer". It means
+#: "every leg's method reaches the store now".
+READ_LEGS_ONCE = "once_at_start"
+#: Reads the sink turned away while degraded, lifetime, or None when the sink
+#: keeps no such counter. Never 0 for a sink that cannot count: an absent
+#: counter and a counter at zero are different claims.
+READ_LEGS_REFUSED = "reads_refused"
+#: Reads the sink passed to the socket, lifetime, or None. The pair is how
+#: "every reader upgraded with the sink" becomes a number: a sink that upgraded
+#: and has served nothing has a reader that stopped asking, which reads
+#: differently from one that never asked.
+READ_LEGS_SERVED = "reads_served"
+#: Why this sink is not the socket, verbatim from `open_ledger`, or None when
+#: it is. Numbers and a socket path; never scene content.
+READ_LEGS_WHY = "why"
+
+#: The sub-object's own keys, asserted EQUAL to what `tick.read_leg_binding`
+#: returns, the same `*_WRITES` discipline `TICK_HEAD_FETCH_WRITES` keeps.
+TICK_READ_LEGS_WRITES: frozenset[str] = frozenset({
+    READ_LEGS_STORE_BOUND, READ_LEGS_SINK, READ_LEGS_N, READ_LEGS_BOUND,
+    READ_LEGS_UNBOUND, READ_LEGS_ONCE, READ_LEGS_REFUSED, READ_LEGS_SERVED,
+    READ_LEGS_WHY,
+})
+
+
 # ------------------------------------------------------- task 227 act one
 # THE YAW-RATIO DISTRIBUTION, AND WHERE ON THE ROW IT LIVES. MIRRORED from
 # `perception/row_keys.py`.
@@ -1553,6 +1642,9 @@ TICK_SUMMARY_WRITES: frozenset[str] = frozenset({
     TICK_CAMERA_OK, TICK_CAMERA_DARK_S, TICK_CAMERA_FROZEN_S,
     TICK_LAST_FRESH_TS, TICK_LAST_ETAG, TICK_LAST_SEQ, TICK_DECODER,
     TICK_DECODER_DEVICE, TICK_CONNECTION, TICK_STORE, TICK_HEAD_FETCH,
+    # TASK 225: top-level for the reason `TICK_READ_LEGS`' own note gives
+    # (`stage_counters` takes scalars only, and the legs are not a stage).
+    TICK_READ_LEGS,
 })
 
 TICK_SUMMARY_READS: frozenset[str] = frozenset({

@@ -50,6 +50,7 @@ directory; `/run/user/1000/hexapod` is never read or written.
 
 from __future__ import annotations
 
+import ast
 import asyncio
 import pathlib
 import socket
@@ -63,15 +64,23 @@ sys.path.insert(0, str(REPO / "tools"))
 
 import restart_ordered  # noqa: E402
 from perception.tick import (  # noqa: E402
+    READ_LEGS,
     LogLedger,
     PerceptionTick,
     RetryingLogLedger,
+    StoreNotYet,
+    StoreSocketLedger,
     open_ledger,
+    read_leg_binding,
 )
 
+from perception import row_keys as pk  # noqa: E402
 from perception import tick as tick_mod  # noqa: E402
 
 PERCEPTION_ROWS = {"source": "perception"}
+
+#: TASK 225 step 0's census reads the tick's own source for its call sites.
+TICK_PY = REPO / "perception" / "src" / "perception" / "tick.py"
 
 
 class FakeClock:
@@ -547,3 +556,565 @@ def test_the_first_probe_is_spent_before_any_sleep():
     assert waited <= 2.4, waited
     assert len(tries) == probes >= 2
     assert "connect:" in why
+
+
+# =====================================================================
+# 8. TASK 225: a read leg bound at start rebinds when the store arrives
+#
+# WHAT EACH ARM BELOW WOULD FAIL ON. Driven against the UNMODIFIED tree before
+# the fix as well as after, because a green whose red nobody can state is a
+# green-first arm:
+#
+#   * `..._the_declared_read_legs_are_the_sites_in_the_tree` -- reds if a leg
+#     is wired in `build_stages` or `main` and not declared in `READ_LEGS`, or
+#     declared and not wired. It is step 0's population held to the code.
+#   * `..._a_degraded_read_refuses_rather_than_answering_empty` -- reds on the
+#     pre-fix tree (no `get`/`query` at all: AttributeError) AND reds on any
+#     future sink that returns `[]` or `None` while degraded, which is the
+#     false ZERO this task must not introduce.
+#   * the four `..._leg_follows_the_sink_...` arms -- each reds on the pre-fix
+#     tree, where the leg is bound to its stub (or not built) at start and
+#     stays there after the socket answers. They assert the read LANDING from a
+#     real `Store` behind a real unix socket, never that a method was called.
+#   * `..._the_pre_fix_pose_leg_keeps_the_stub_after_the_upgrade` -- the live
+#     defect, reproduced here rather than described: the arm BUILDS the pre-fix
+#     binding (a sink with the two read legs taken off) and asserts that the
+#     pose reader is still `_no_pose_get` after the upgrade. Its defect half is
+#     GREEN on the pre-fix tree, on purpose -- that is what makes it a
+#     reproduction and not an assertion about the fix. MEASURED, not assumed:
+#     under the reverse-apply it reds at its LAST THREE LINES only
+#     (`read_leg_binding(sink)[store_bound] is True` reads None there, because
+#     step 2's property is part of the fix), and every assertion above those
+#     passes. Said here because "green on the pre-fix tree" was this comment's
+#     first wording and the reverse-apply refuted it.
+#
+#   * `..._the_declared_read_legs_are_the_sites_in_the_tree` and the two
+#     instrument arms below ALSO pass on the pre-fix tree, and should: step 0's
+#     population is a fact about the call sites, which the fix does not move,
+#     and the instrument's three-state flag is testable without a sink that
+#     upgrades. 18 of the 25 arms in this file are green under the
+#     reverse-apply; the 7 that red are named in the verdict.
+#   * `..._the_first_tick_summary_says_whether_every_read_leg_is_on_the_store`
+#     -- reds on the pre-fix tree, whose `tick_summary` has no such key, and
+#     reds if the reading stops being live (it is read off the LEDGER, so a row
+#     written after an upgrade must report the upgrade).
+#   * `..._the_reading_declares_an_undeclared_sink_as_None` -- reds if anyone
+#     writes `getattr(sink, "store_bound", False)`, which is this task's own
+#     subject (a getattr default cannot report ABSENT) inside its instrument.
+#
+# NOTHING HERE TOUCHES A SERVICE, as in every section above: every socket is
+# one this process made in a tmp directory.
+# =====================================================================
+
+def _store_and_socket(tmp_path):
+    """A real `Store` behind a real `StoreServer` on a real unix socket."""
+    from brain.store.server import StoreServer
+    from brain.store.store import Store
+
+    return Store, StoreServer, tmp_path / "store.sock"
+
+
+def test_the_declared_read_legs_are_the_sites_in_the_tree():
+    """STEP 0'S POPULATION, HELD TO THE CODE BY A CLOSED COUNT.
+
+    `READ_LEGS` is a declared table, which is the right shape (a grid is built
+    from a declaration, never by enumerating what this process happened to
+    build -- `StoreIdleProbe` under a log-only sink is a leg that exists and is
+    not built). The price of a declaration is that it can drift, so this arm is
+    the census that bounds it, and it PRINTS WHAT IT MATCHED rather than a
+    count: the three denominators are in the assertion messages.
+
+    The census is by DATAFLOW and not by name: it walks `tick.py`'s AST for
+    every use of the local `sink` inside `build_stages` and `main`, which is
+    every place the sink can leave those functions at all.
+    """
+    tree = ast.parse(TICK_PY.read_text())
+    fns = {n.name: n for n in ast.walk(tree)
+           if isinstance(n, ast.FunctionDef)}
+
+    # (a) every Load use of the local name `sink` in the two functions that
+    #     hold it. This is the closed set the legs must come out of.
+    uses: dict[str, list[str]] = {}
+    for fname in ("build_stages", "main"):
+        for node in ast.walk(fns[fname]):
+            if isinstance(node, ast.Name) and node.id == "sink" and isinstance(
+                    node.ctx, ast.Load):
+                uses.setdefault(fname, []).append(str(node.lineno))
+    assert len(uses["build_stages"]) >= 7, uses
+    assert len(uses["main"]) >= 5, uses
+
+    # (b) the READ legs among them: a `getattr(sink, "<m>", ...)` or a bare
+    #     `sink.<m>` for a method that reads. Both forms, because the two in
+    #     the tree today are one of each.
+    readers = {"get", "query"}
+    found: set[str] = set()
+    for fname in ("build_stages", "main"):
+        for node in ast.walk(fns[fname]):
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                    and node.func.id == "getattr" and len(node.args) >= 2
+                    and isinstance(node.args[0], ast.Name)
+                    and node.args[0].id == "sink"
+                    and isinstance(node.args[1], ast.Constant)
+                    and node.args[1].value in readers):
+                found.add(node.args[1].value)
+            if (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+                    and node.value.id == "sink" and node.attr in readers):
+                found.add(node.attr)
+    assert found == readers, (
+        f"the sink's read methods reached in build_stages/main are {sorted(found)}; "
+        f"the table declares {sorted({leg.method for leg in READ_LEGS})}")
+
+    # (c) the declared table is exactly those methods, with no leg naming a
+    #     method the sinks do not have, and every name distinct.
+    assert {leg.method for leg in READ_LEGS} == readers
+    names = [leg.name for leg in READ_LEGS]
+    assert len(names) == len(set(names)) == 7, names
+    for leg in READ_LEGS:
+        assert hasattr(StoreSocketLedger, leg.method), leg
+        assert leg.reader and leg.counted, leg
+
+    # (d) the two legs that read ONCE are named as such, because `bound ==
+    #     legs` must not be read as "every leg holds the store's answer".
+    assert sorted(leg.name for leg in READ_LEGS if not leg.follows) == [
+        "anon_ledger", "objects_rehydrate"]
+
+
+def test_a_degraded_read_refuses_rather_than_answering_empty(tmp_path):
+    """THE FALSE ZERO, REFUSED. `[]` from `query` and `None` from `get` are
+    legitimate answers -- no named people, no pose row -- so a degraded sink
+    that returned them would turn "I could not ask" into "I asked and there is
+    nothing", which is worse than the stub this task removes."""
+    sink = RetryingLogLedger("not there", path=str(tmp_path / "no.sock"),
+                             retry_every_s=5.0, clock=FakeClock())
+    assert sink.store_bound is False
+
+    with pytest.raises(StoreNotYet) as g:
+        sink.get("state", "body_pose")
+    with pytest.raises(StoreNotYet) as q:
+        sink.query("entities", where={"kind": "person"})
+
+    # The words are the sink's own constant, so a reader of a counted row and
+    # a reader of the log quote one sentence.
+    for exc in (g, q):
+        assert tick_mod.STORE_NOT_YET in str(exc.value)
+        assert "not there" in str(exc.value), "the refusal does not carry WHY"
+    # An OSError, because that is the read contract every consumer already
+    # catches (`StoreSocketLedger.query` has always raised).
+    assert isinstance(g.value, OSError)
+
+    assert sink.reads_refused == 2 and sink.reads_served == 0
+    # Not one connect was spent: a read does not drive the cadence, because
+    # `_live()` writes the upgrade row and `PoseReader.poll` runs at the tick
+    # rate.
+    assert sink.attempts == 0, f"{sink.attempts} connects spent by two reads"
+
+    # The DISABLED cause is untouched and still has neither leg: a box with no
+    # brain on it degrades exactly as documented.
+    disabled = LogLedger("PERCEPTION_STORE_SOCKET is empty")
+    assert disabled.store_bound is False
+    assert not hasattr(disabled, "get") and not hasattr(disabled, "query")
+
+
+@pytest.mark.asyncio
+async def test_the_pose_leg_follows_the_sink_into_the_store(tmp_path, monkeypatch):
+    """THE LEG THE BOOT RACE BROKE. Absent, asked, appearing, upgrading, and the
+    NEXT read landing from the store with no restart.
+
+    THE CLOCK IS NAMED AT THE SITE AND THE ROUND TRIP IS ASSERTED AGAINST THAT
+    SUBJECT'S OWN `now`: the pose row's `received_at` is a `time.time()`
+    reading taken IN THE WRITER'S PROCESS (`body_pose.py`'s module docstring:
+    the one cross-process comparison this file makes is against the brain's
+    `time.time()` on the same box), and `PoseReader`'s staleness is measured
+    with the `clock` it was handed. So this arm stamps the row from the same
+    callable it gives the reader, ONCE, stores it, and asserts `latest(now=...)`
+    against that stored instant plus a delta -- never a published age plus a
+    published instant, which is the shape that cost task 229 a field.
+    """
+    from perception.body_pose import BODY_POSE_STATE_KEY, POSE_TABLE, PoseReader
+
+    Store, StoreServer, sock = _store_and_socket(tmp_path)
+    monkeypatch.setattr(tick_mod, "STORE_RETRY_EVERY_S", 0.0)
+
+    sink, where = open_ledger(str(sock))           # the socket is NOT there yet
+    assert isinstance(sink, RetryingLogLedger), where
+
+    # The reader's clock, handed in and used for every instant this arm
+    # publishes or compares. `stamped_at` is taken ONCE, here, and stored.
+    clock = FakeClock(1_700_000_000.0)
+    stamped_at = clock()
+
+    # THE BINDING IS THE PRODUCTION ONE, taken exactly as `build_stages` takes
+    # it, because the whole defect was in this line.
+    get = getattr(sink, "get", None)
+    assert callable(get), "the retrying sink has no `get`; the pre-fix tree"
+    pose = PoseReader(get, clock=clock)
+
+    # Asked with the socket absent. The refusal is COUNTED, as `errors` and not
+    # as `absent`: "the store is not here" is not "there is no pose row".
+    assert pose.poll() is None
+    assert pose.reads == 1 and pose.errors == 1 and pose.absent == 0
+    assert "StoreNotYet" in (pose.last_error or "")
+    assert pose.poses_seen == 0
+    assert sink.reads_refused == 1
+
+    row = {
+        "pose_seq": 41,
+        "yaw_deg": 3.0,
+        "pitch_deg": -5.0,
+        "moving": False,
+        # The writer's own wall instant, taken from the reader's clock so the
+        # two agree about which clock this span is in, and STORED.
+        "received_at": stamped_at,
+        "ts": "2026-10-19T07:00:00.000Z",
+    }
+
+    with Store.open(tmp_path / "hexapod.db") as store:
+        server = StoreServer(store, sock)
+        await server.start()
+        try:
+            store.set(POSE_TABLE, BODY_POSE_STATE_KEY, {"json": row},
+                      writer="brain.body")
+            # The socket now answers. A WRITE is what upgrades the sink (the
+            # cadence rides the writes the loop was making anyway), and the
+            # upgrade is committed only when a row LANDS.
+            await asyncio.to_thread(sink.append, {"event": "tick_summary", "ticks": 1})
+            assert sink.sock is not None, "the sink did not upgrade"
+            assert sink.store_bound is True
+
+            # THE NEXT READ, THROUGH THE METHOD CAPTURED AT START, NO RESTART.
+            got = await asyncio.to_thread(pose.poll)
+        finally:
+            await asyncio.to_thread(sink.close)
+            await server.stop()
+
+    assert got is not None, "the pose leg did not follow the sink into the store"
+    assert got.seq == 41
+    assert pose.poses_seen == 1
+    assert pose.reads == 2 and pose.errors == 1
+    assert sink.reads_served == 1
+
+    # The round trip against the SUBJECT's own clock: fresh at the stamp, stale
+    # one whole staleness window past it. `stamped_at` is the stored instant;
+    # the deltas are the only arithmetic.
+    assert pose.latest(now=stamped_at) is not None
+    assert pose.latest(now=stamped_at + pose.stale_s + 1.0) is None
+    assert pose.stale_still == 1
+
+
+@pytest.mark.asyncio
+async def test_the_gallery_leg_follows_the_sink_into_the_store(tmp_path, monkeypatch):
+    """The gallery's `query`, absent then landing, through `FaceStage`'s own
+    60 s reload -- which is the path `tick.consolidate_hook` drives.
+
+    The pre-fix tree passes `None` here (`callable(query)` is False on a
+    retrying sink with no `query`), and `reload_gallery` returns False on the
+    first line for a `None` query, so the gallery could never arrive for the
+    life of the process however long the socket was up.
+    """
+    from perception.faces_stage import FaceStage
+
+    Store, StoreServer, sock = _store_and_socket(tmp_path)
+    monkeypatch.setattr(tick_mod, "STORE_RETRY_EVERY_S", 0.0)
+    sink, _ = open_ledger(str(sock))
+
+    query = getattr(sink, "query", None)
+    assert callable(query), "the retrying sink has no `query`; the pre-fix tree"
+    # `embed=False` and a stub detector: this leg is the store read, and the
+    # models are not on every box this suite runs on.
+    faces = FaceStage(detector=object(), embed=False, query=query)
+
+    # Built with the socket absent: the gallery is empty AND SAYS WHY, with
+    # `queried` False -- never `queried: True, person_rows: 0`, which is the
+    # claim a sink returning `[]` would have published.
+    assert len(faces.gallery) == 0
+    assert faces.gallery.provenance["queried"] is False
+    assert "StoreNotYet" in faces.gallery.provenance.get("error", "")
+    assert faces.gallery_reloads == 0
+
+    with Store.open(tmp_path / "hexapod.db") as store:
+        server = StoreServer(store, sock)
+        await server.start()
+        try:
+            store.set("entities", "id:Ryan",
+                      {"kind": "person", "label": "Ryan",
+                       "face_person_id": "anon:abc123"},
+                      writer="brain.console")
+            await asyncio.to_thread(sink.append, {"event": "tick_summary", "ticks": 1})
+            assert sink.sock is not None
+            # The 60 s consolidate pass, with no restart in between.
+            reloaded = await asyncio.to_thread(faces.reload_gallery)
+        finally:
+            await asyncio.to_thread(sink.close)
+            await server.stop()
+
+    assert reloaded is True, "the gallery leg did not follow the sink"
+    assert faces.gallery.provenance["queried"] is True
+    assert faces.gallery.provenance["person_rows"] == 1
+    assert faces.gallery_reloads == 1
+
+
+@pytest.mark.asyncio
+async def test_the_speech_probe_legs_follow_the_sink_into_the_store(
+        tmp_path, monkeypatch):
+    """`gist.SpeechProbe`, which is the ONE object both the gist and SEV build
+    off `getattr(store, "query", None)` at construction (`gist.py:1273`,
+    `sev.py:2441` -- "one rule, one spelling"), so one arm covers both legs and
+    the arm says so rather than being run twice over the same class.
+
+    While degraded the probe is BUSY with `store_unreadable` and counts the
+    refusal, which is the designed direction ("unknown is not quiet"): the gist
+    yields and no speech is taken from the robot's mouth. After the upgrade it
+    reads the real `runs` table.
+    """
+    from perception.gist import REASON_UNREADABLE, SpeechProbe
+    from perception.sev import SpeechProbe as SevSpeechProbe
+
+    assert SevSpeechProbe is SpeechProbe, (
+        "SEV's yield is no longer gist's SpeechProbe; this arm covers one leg, "
+        "not two, and a second arm is owed")
+
+    Store, StoreServer, sock = _store_and_socket(tmp_path)
+    monkeypatch.setattr(tick_mod, "STORE_RETRY_EVERY_S", 0.0)
+    sink, _ = open_ledger(str(sock))
+
+    query = getattr(sink, "query", None)
+    assert callable(query), "the retrying sink has no `query`; the pre-fix tree"
+    probe = SpeechProbe(query)
+
+    busy, reason, detail = probe.busy()
+    assert busy is True and reason == REASON_UNREADABLE, (busy, reason)
+    assert "StoreNotYet" in detail["error"]
+    assert probe.reads == 1 and probe.read_errors == 1
+
+    with Store.open(tmp_path / "hexapod.db") as store:
+        server = StoreServer(store, sock)
+        await server.start()
+        try:
+            await asyncio.to_thread(sink.append, {"event": "tick_summary", "ticks": 1})
+            assert sink.sock is not None
+            # An empty `runs` table is the honest "nothing speaking", and it is
+            # reachable only now that the read lands.
+            got = await asyncio.to_thread(probe.busy)
+        finally:
+            await asyncio.to_thread(sink.close)
+            await server.stop()
+
+    assert got == (False, "", {}), got
+    assert probe.reads == 2 and probe.read_errors == 1, (
+        "the probe did not follow the sink; it refused again")
+
+
+@pytest.mark.asyncio
+async def test_the_idle_probe_follows_the_sink_and_is_never_assumed_idle(
+        tmp_path, monkeypatch):
+    """`StoreIdleProbe` is the leg results 219 named FIRST, and `main` gated it
+    out with `isinstance(sink, StoreSocketLedger)`, so a boot race left
+    `NeverIdle()` for the life of the process and the camera self-heal's idle
+    gate could never pass.
+
+    The direction while degraded is the safe one and this arm asserts it: a
+    refused read is NOT idle, which is `NeverIdle`'s own answer, so the change
+    cannot make the self-heal fire on a store it could not read.
+    """
+    from perception.ingest_head import NeverIdle, StoreIdleProbe
+
+    Store, StoreServer, sock = _store_and_socket(tmp_path)
+    monkeypatch.setattr(tick_mod, "STORE_RETRY_EVERY_S", 0.0)
+    sink, _ = open_ledger(str(sock))
+
+    # The gate `main` now applies: a capability, not a class.
+    assert callable(getattr(sink, "query", None))
+    assert not isinstance(sink, StoreSocketLedger), (
+        "the pre-fix gate would have built the probe; this arm proves nothing")
+    probe = StoreIdleProbe(sink.query)
+
+    idle, why = probe.idle()
+    assert idle is False, "a refused read was read as idle"
+    assert "StoreNotYet" in why and "not assumed idle" in why, why
+    # The same verdict `NeverIdle` gives, which is what makes the swap safe.
+    assert NeverIdle().idle()[0] is False
+
+    with Store.open(tmp_path / "hexapod.db") as store:
+        server = StoreServer(store, sock)
+        await server.start()
+        try:
+            await asyncio.to_thread(sink.append, {"event": "tick_summary", "ticks": 1})
+            assert sink.sock is not None
+            got = await asyncio.to_thread(probe.idle)
+        finally:
+            await asyncio.to_thread(sink.close)
+            await server.stop()
+
+    # An empty store IS idle, and that answer is reachable only after the
+    # upgrade -- the gate restored, with no restart.
+    assert got[0] is True, got
+    assert sink.reads_served >= 1
+
+
+@pytest.mark.asyncio
+async def test_the_pre_fix_pose_leg_keeps_the_stub_after_the_upgrade(
+        tmp_path, monkeypatch):
+    """THE LIVE DEFECT, REPRODUCED. The one arm here that is GREEN on the
+    pre-fix tree, by construction: it BUILDS the pre-fix binding by taking the
+    two read legs off a real `RetryingLogLedger` subclass, and asserts that the
+    pose reader is still `_no_pose_get` after the socket answers.
+
+    Without this, every arm above could pass over a fix that happened to work
+    and nobody would have seen the fault happen.
+    """
+    from perception.body_pose import BODY_POSE_STATE_KEY, POSE_TABLE, PoseReader
+
+    class PreFixSink(RetryingLogLedger):
+        """`RetryingLogLedger` as it stood before task 225: the write legs and
+        the cadence, and NO read legs (the class docstring's old paragraph,
+        'THE READ LEGS DO NOT UPGRADE')."""
+
+        get = None        # type: ignore[assignment]
+        query = None      # type: ignore[assignment]
+
+    Store, StoreServer, sock = _store_and_socket(tmp_path)
+    monkeypatch.setattr(tick_mod, "STORE_RETRY_EVERY_S", 0.0)
+    sink = PreFixSink("the socket was not there", path=str(sock), retry_every_s=0.0)
+
+    # `build_stages`' line, verbatim, against the pre-fix surface.
+    get = getattr(sink, "get", None)
+    assert not callable(get), "PreFixSink still has a `get`; the arm is void"
+    pose = PoseReader(get if callable(get) else tick_mod._no_pose_get, clock=FakeClock())
+    assert pose._get is tick_mod._no_pose_get
+
+    with Store.open(tmp_path / "hexapod.db") as store:
+        server = StoreServer(store, sock)
+        await server.start()
+        try:
+            store.set(POSE_TABLE, BODY_POSE_STATE_KEY,
+                      {"json": {"pose_seq": 7, "yaw_deg": 1.0, "pitch_deg": -5.0,
+                                "moving": False, "received_at": 1_700_000_000.0,
+                                "ts": "2026-10-19T07:00:00.000Z"}},
+                      writer="brain.body")
+            await asyncio.to_thread(sink.append, {"event": "tick_summary", "ticks": 1})
+            assert sink.sock is not None, "the WRITE leg did not upgrade either"
+            got = await asyncio.to_thread(pose.poll)
+        finally:
+            await asyncio.to_thread(sink.close)
+            await server.stop()
+
+    # THE DEFECT: the socket is up, the row is in the store, the sink upgraded,
+    # and the reader is still on the stub.
+    assert got is None, "the pre-fix binding read a pose; the defect is not reproduced"
+    assert pose.absent == 1 and pose.poses_seen == 0
+    assert pose._get is tick_mod._no_pose_get
+    # And nothing says so on `tick_summary` except the counters, which is the
+    # 34 minutes: `read_leg_binding` reports the sink as store-bound while two
+    # of its legs do not resolve at all.
+    reading = read_leg_binding(sink)
+    assert reading[pk.READ_LEGS_STORE_BOUND] is True
+    assert reading[pk.READ_LEGS_BOUND] == 0
+    assert reading[pk.READ_LEGS_UNBOUND] == sorted(leg.name for leg in READ_LEGS)
+
+
+def test_the_first_tick_summary_says_whether_every_read_leg_is_on_the_store(
+        tmp_path):
+    """STEP 2. The startup line names the sink class in a LOG FILE; this is the
+    same fact on the row a reader already has, so a publish step line reads it
+    instead of inferring it from `targets_built` an hour later."""
+    sink = RetryingLogLedger("the socket was not there", path=str(tmp_path / "no.sock"),
+                             retry_every_s=5.0, clock=FakeClock())
+    tick = PerceptionTick(stages=[], ledger=sink)
+
+    row = tick.summary_row()
+    assert pk.TICK_READ_LEGS in row, "the summary row does not say; the pre-fix tree"
+    legs = row[pk.TICK_READ_LEGS]
+
+    # The declared keys and no others: the `*_WRITES` discipline one level
+    # down, which `faults` and `store` do not have.
+    assert set(legs) == pk.TICK_READ_LEGS_WRITES, (
+        set(legs) ^ pk.TICK_READ_LEGS_WRITES)
+    assert pk.TICK_READ_LEGS in pk.TICK_SUMMARY_WRITES
+
+    # The boot race, legible on the FIRST row.
+    assert legs[pk.READ_LEGS_STORE_BOUND] is False
+    assert legs[pk.READ_LEGS_SINK] == "RetryingLogLedger"
+    assert legs[pk.READ_LEGS_BOUND] == 0
+    assert legs[pk.READ_LEGS_N] == len(READ_LEGS) == 7
+    # Every leg's METHOD resolves (that is this task's fix); none is on the
+    # store yet (that is the sink's state). The two readings are distinct and
+    # the row carries both.
+    assert legs[pk.READ_LEGS_UNBOUND] == []
+    assert legs[pk.READ_LEGS_ONCE] == ["anon_ledger", "objects_rehydrate"]
+    assert legs[pk.READ_LEGS_WHY] == "the socket was not there"
+
+    # NO INSTANT AND NO AGE. The sink's `store_upgraded` row carries
+    # `degraded_s`, stamped once by its writer, and `store.last_ok_ts` is the
+    # client's own; a third derivation here is the shape that invites "this
+    # published instant plus this published age equals now".
+    for key, value in legs.items():
+        assert not isinstance(value, float), (key, value)
+        assert "_ts" not in key and not key.endswith("_s"), key
+
+    # LIVE, not a boot constant: the same function on a store-bound sink reads
+    # the other way. A field frozen at the restart beside a live sibling is its
+    # own fault family.
+    tick.ledger = StoreSocketLedger(str(tmp_path / "no.sock"))
+    after = tick.summary_row()[pk.TICK_READ_LEGS]
+    assert after[pk.READ_LEGS_STORE_BOUND] is True
+    assert after[pk.READ_LEGS_BOUND] == 7
+    assert after[pk.READ_LEGS_SINK] == "StoreSocketLedger"
+
+
+def test_the_read_legs_reading_declares_an_undeclared_sink_as_None():
+    """A getattr default cannot report ABSENT -- which is this task's whole
+    subject, so the instrument must not reintroduce it. A replay's injected
+    ledger and a test fake declare nothing, and `None` there reads differently
+    from a sink that says no."""
+
+    class Fake:
+        """No `store_bound`, no read legs: `tick.py --replay`'s shape."""
+
+        def append(self, value, *, writer="perception.tick"):
+            pass
+
+    reading = read_leg_binding(Fake())
+    assert reading[pk.READ_LEGS_STORE_BOUND] is None, (
+        "an undeclared sink read as a definite answer")
+    assert reading[pk.READ_LEGS_BOUND] == 0
+    assert reading[pk.READ_LEGS_SINK] == "Fake"
+    assert reading[pk.READ_LEGS_REFUSED] is None and reading[pk.READ_LEGS_SERVED] is None
+    # And a sink that SAYS no is a different reading on the same key.
+    assert read_leg_binding(LogLedger("x"))[pk.READ_LEGS_STORE_BOUND] is False
+
+
+def test_the_read_legs_reading_is_not_a_stage_counter():
+    """WHY IT IS TOP-LEVEL, asserted rather than argued. `stage_counters`
+    collects SCALARS ONLY out of a dict called `counters` and counts every
+    nested value it drops, so this object's two name LISTS would be dropped and
+    reported as faults of their own author -- and the legs are not a stage, so
+    there is no `describe()` for the walk to reach."""
+
+    class Stage:
+        name = "legs"
+
+        def describe(self):
+            return {"counters": read_leg_binding(LogLedger("x"))}
+
+        def __call__(self, slot):
+            pass
+
+    reading = read_leg_binding(LogLedger("x"))
+    tick = PerceptionTick(stages=[Stage()], ledger=LogLedger("x"))
+    counters = tick.stage_counters()
+    dropped = counters.get("dropped", {})
+
+    # DERIVED, NOT COUNTED BY HAND: every non-scalar value of the reading, by
+    # the walk's own rule (a bool is not a scalar there). Seven of the nine
+    # keys survive the trip only as a WARNING, and the two that do not are
+    # `legs` and `bound`, which is the whole argument in one assertion.
+    expect = {f"legs.{k}" for k, v in reading.items()
+              if isinstance(v, bool) or not isinstance(v, (int, float))}
+    assert set(dropped) - {"n", "paths"} == expect, (dropped, expect)
+    assert dropped["n"] == len(expect) == 7, dropped
+    assert counters["legs"] == {pk.READ_LEGS_N: 7, pk.READ_LEGS_BOUND: 0}
+    for key in (pk.READ_LEGS_UNBOUND, pk.READ_LEGS_ONCE, pk.READ_LEGS_STORE_BOUND):
+        assert f"legs.{key}" in dropped, (key, dropped)
+    # Which is why the real row carries it at the top level, beside `store`.
+    assert pk.TICK_READ_LEGS in pk.TICK_SUMMARY_WRITES
+    assert pk.TICK_READ_LEGS not in pk.TICK_FAULT_WRITES
