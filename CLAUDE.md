@@ -4398,6 +4398,17 @@ other worker's box; a brief names the box it is for.
   life's wake turn; gx10-2's reverse-apply arm came back green against a test
   written to claim the opposite, the cheap end (one arm, no build); a premise about
   what a predicate admits is checked in one `sqlite3` line before it is written;
+  NINE by 2026-10-19 02:2xZ in a FIFTH SHAPE, A FIGURE WITHOUT ITS WINDOW: brief
+  224 step 6's census ('166 of 195 explore rows, mean age 154.5 s, max 336.9 s')
+  was measured across the boot-race window the brief's OWN premise-correction
+  section describes (`targets_no_pose 9,890`, `frames_new 0`: no pushes at all), so
+  a latch written only inside `_push` reported whatever was last pushed and the
+  degenerate case reached the brief as a property of the field; the healthy leg
+  (4,214 rows after 21:53Z, latch age p50 0.066 s, none over 60 s) is the other
+  degenerate leg of one evening, and neither is a rate (gx10-2, results 224; it had
+  quoted the figures back to gx10-1 twice as its own). A census in a brief carries
+  the window it was read over beside the number, and the window is checked against
+  the brief's own account of what was running in it;
   with one remedy; the two above name an instrument that cannot exist, and 213
   step 2b named a default shelf the writer never used (`inner_life.py:821`
   passes its own) while 213 step 2c sent the worker to call sites that were

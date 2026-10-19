@@ -113,6 +113,15 @@ him, never a rider on 225. He has unmuted (7 voice turns since 21:53Z).
    pose row's `who` set share falling from near 1.0 to the band's fraction;
    counts with queries. If nobody is in frame after the publish, the read is
    OWED with its query.
+   [AMENDED 2026-10-19 02:16Z on gx10-2's reading of step 0, a fault NOT introduced by
+   this brief: `_push` falls back to the policy's `who` when `frame_who` returns
+   nothing, and `synthetic_target` is person-less by construction, so under
+   `Away(who)` the pose row today names the person the head is deliberately
+   avoiding, fresh not stale, so no age bound sees it. Step 1 as written would
+   extend that to every aside and this step's `who` set share would sit at 1.0
+   over working asides, reading them as absent. gx10-2 handles it inside 226
+   with its own arm, the discriminator being `is_synthetic` (already in the
+   test file); a synthetic target's pose row carries no `who`.]
 
 ## Acceptance
 
