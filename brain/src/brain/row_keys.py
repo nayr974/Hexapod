@@ -190,6 +190,16 @@ __all__ = [
 
     "APP_RESTART_SUPPRESSED",
     "CAMERA_FAULT",
+    "FETCH_FAIL_CLASSES",
+    "FETCH_FAIL_REFUSED",
+    "FETCH_FAIL_UNREACHABLE",
+    "HEAD_FETCH_ATTEMPTS",
+    "HEAD_FETCH_CLASS",
+    "HEAD_FETCH_RECOVERED",
+    "HEAD_FETCH_RECOVERED_WRITES",
+    "HEAD_FETCH_SECONDS",
+    "HEAD_FETCH_SINCE",
+    "HEAD_FETCH_SKIPPED",
     "CAMERA_RECOVERED",
     "EVENT",
     "GENERIC_KEYS",
@@ -242,7 +252,13 @@ __all__ = [
     "OBJECT_RE_MINTS_REHYDRATED",
     "PERCEPTION_EVENTS",
     "ATTENTIVE_FLIP_ATTENTIVE",
+    "ATTENTIVE_FLIP_DETAIL_KEYS",
     "ATTENTIVE_FLIP_PRIOR_S",
+    "ATTENTIVE_FLIP_PRIOR_YAW_MEDIAN",
+    "ATTENTIVE_FLIP_PRIOR_YAW_N",
+    "ATTENTIVE_FLIP_SCHEMA",
+    "ATTENTIVE_FLIP_VERSION",
+    "ATTENTIVE_FLIP_YAW_MEDIAN",
     "PERSON_ATTENTIVE_FLIP",
     "PERSON_ENTER",
     "PERSON_IDENTITY_RESOLVED",
@@ -395,6 +411,18 @@ __all__ = [
     "TICK_SUMMARY_WRITES",
     "TICK_TICKS",
     "TICK_WINDOW_S",
+    "TICK_HEAD_ATTEMPTS",
+    "TICK_HEAD_BACKOFF_S",
+    "TICK_HEAD_FAILURES",
+    "TICK_HEAD_FAIL_CLASS",
+    "TICK_HEAD_FETCH",
+    "TICK_HEAD_FETCH_WRITES",
+    "TICK_HEAD_OUTAGE_S",
+    "TICK_HEAD_OUTAGE_SINCE",
+    "TICK_HEAD_SKIPPED",
+    "YAW_DIST_BUCKET_KEYS",
+    "YAW_DIST_KEYS",
+    "YAW_DIST_N",
     "TURN_MARKS_EVENT",
     "TURN_MARKS_READS",
     "MARKS_SECOND_PASS_CHARS",
@@ -533,6 +561,69 @@ TICK_STOPPED = "tick_stopped"
 STORE_UPGRADED = "store_upgraded"
 CAMERA_FAULT = "camera_fault"
 CAMERA_RECOVERED = "camera_recovered"
+
+# ----------------------------------------------------------------- task 229
+# MIRRORED from `perception/row_keys.py`, where the writer and the full
+# reasoning live, and held equal to it by
+# `tests/rules/test_row_keys.py::test_the_two_keys_modules_agree`.
+#
+# THE HEAD FETCH'S RECOVERY ROW. `HeadFetcher.fetch` wrote one
+# `swallowed_exception` row per FAILED ATTEMPT with no backoff: measured on the
+# live store, 785 rows a minute while the Pi's OS was up with its app down
+# (the failure is instant) and 24 a minute once it was powered off (the 3.0 s
+# timeout paced it), 38,969 rows all-time at that one site, every row carrying
+# the same class and the same site. Task 229 gives the fetch a bounded backoff
+# and writes the episode on two rows: the OPENING edge stays the existing
+# `swallowed_exception` row, now once per outage instead of once per attempt,
+# and the CLOSING edge is this one.
+#
+# WHY A NEW EVENT RATHER THAN A WIDER SWALLOW ROW: `SWALLOWED_WRITES` is
+# exactly seven keys and is one design shared with THIS module's half of it --
+# same event name, same keys, `source` telling them apart -- so widening it
+# would change a row the gateway also writes; and the closing edge is a
+# SUCCESS, with no exception to swallow.
+#
+# WHY IT IS NOT `CAMERA_RECOVERED`, the same edge one layer up: that row fires
+# only after `dark_after_s` 15 s, so a shorter outage produces fetch failures
+# and no camera row at all, and it describes the CAMERA's state where this
+# describes the FETCH's exception class and attempt count. Measured for the
+# 2026-10-19 episode: 679 swallow rows beside 15 `camera_fault` and 0
+# `camera_recovered`, all one event.
+HEAD_FETCH_RECOVERED = "head_fetch_recovered"
+
+#: Which failure the backoff was holding, one of `FETCH_FAIL_CLASSES`. Spelled
+#: `fail_class` and not a bare `class`, which is one generic word in a store
+#: read by hand with `json_extract` all night.
+HEAD_FETCH_CLASS = "fail_class"
+#: The first failed attempt of the outage, ISO.
+HEAD_FETCH_SINCE = "since"
+#: Its length in seconds at recovery, so no reader subtracts.
+HEAD_FETCH_SECONDS = "seconds"
+#: Attempts MADE during the outage. On 2026-10-19 the live code made 678 in
+#: 183 s where this rule makes about 20.
+HEAD_FETCH_ATTEMPTS = "attempts"
+#: Ticks the backoff DECLINED. The denominator of the saving.
+HEAD_FETCH_SKIPPED = "skipped"
+
+HEAD_FETCH_RECOVERED_WRITES: frozenset[str] = frozenset({
+    EVENT, HEAD_FETCH_CLASS, HEAD_FETCH_SINCE, HEAD_FETCH_SECONDS,
+    HEAD_FETCH_ATTEMPTS, HEAD_FETCH_SKIPPED,
+})
+
+#: THE TWO FAILURE CLASSES, and the classifier that produces them is TOTAL.
+#: Brief 229 calls them "absent against refused"; the second word here is
+#: `unreachable` because FOUR exception types have reached this site all-time
+#: (37,072 `ConnectionRefusedError`, 1,516 `TimeoutError`, 372 `OSError`, 9
+#: `ConnectionResetError`) and every one is an `OSError` subclass, so "absent"
+#: would be a claim the class cannot support: a reset is the app dying
+#: mid-connection with the Pi still on. `ConnectionRefusedError` is the one
+#: separable case -- something answered and said no, so the host is up and the
+#: attempt cost no timeout -- and everything else, seen or not yet seen, is
+#: `unreachable`. One named type and a default, so there is no NULL bucket for
+#: a fifth type to fall into.
+FETCH_FAIL_REFUSED = "refused"
+FETCH_FAIL_UNREACHABLE = "unreachable"
+FETCH_FAIL_CLASSES: tuple[str, ...] = (FETCH_FAIL_REFUSED, FETCH_FAIL_UNREACHABLE)
 APP_RESTART_REQUESTED = "app_restart_requested"
 APP_RESTART_SUPPRESSED = "app_restart_suppressed"
 WAKE = "wake"
@@ -652,6 +743,82 @@ PERSON_MINTED = "person.minted"
 PERSON_ATTENTIVE_FLIP = "person.attentive_flip"
 ATTENTIVE_FLIP_ATTENTIVE = "attentive"
 ATTENTIVE_FLIP_PRIOR_S = "prior_s"
+
+# ------------------------------------------------------- task 227 act one
+# MIRRORED from `perception/row_keys.py`, where the writer and the full
+# reasoning live, and held equal to it by
+# `tests/rules/test_row_keys.py::test_the_two_keys_modules_agree`. `brain` must
+# not import `perception` and `perception` may take no dependency, so the
+# declaration is written twice by contract -- which is why a new row key lands
+# in both modules in ONE COMMIT (CLAUDE.md).
+#
+# WHAT THEY ARE. The median yaw ratio that `track.ATTENTION_YAW_MAX` is a
+# threshold on was published on NO surface until 2026-10-19: not on this row
+# (the flag only), not in any perception ledger row, not on `room_now`, not on
+# the scene, not on `/health`, not in `faces.json`. It lived as a local in
+# `Track._update_attention`, so the 31 attentive episodes measured on
+# 2026-10-18 could not be re-cut at a tighter cone and a live sample had
+# nothing to sample. RYAN-DECISIONS 93 narrows the cone from a DAY of his real
+# desk posture on a threshold table at 0.30 / 0.25 / 0.20; these fields are
+# what make that table buildable.
+#
+# IT IS A RATIO, NOT A COORDINATE: dimensionless, on rules 3's scale
+# ("~0.3 at 30 deg, ~0.5 at 45 deg, ~0.8 at 60 deg"). No bearing, bbox,
+# landmark, raw yaw angle or pose is published anywhere by this change.
+#
+# ABSENT IS `None` WITH `prior_yaw_n` 0, written unconditionally. A reader that
+# defaults a missing field cannot tell "nothing measured" from a perfectly
+# frontal head's legitimate 0.0 -- the getattr-default fault -- so the key is
+# always present and the count is the independent second witness.
+
+#: The decision-window median THIS flip's comparison acted on (over
+#: `ATTENTION_WINDOW_S` 1.5 s). NOT the figure to cut a threshold table on: at
+#: a flip the median is pinned NEAR THE BAR by construction, so a table cut on
+#: this column would measure the bar and not his posture. It is on the row
+#: because it says what the comparison saw.
+ATTENTIVE_FLIP_YAW_MEDIAN = "yaw_median"
+
+#: THE PER-EPISODE MEDIAN, and the one figure the threshold table reads: the
+#: median of the per-tick decision-window medians over the state interval that
+#: just ENDED, mirroring `ATTENTIVE_FLIP_PRIOR_S`'s interval exactly. It
+#: EXCLUDES the readings act two's away-hold ignored, or it would be a figure
+#: about the debounce (measured before it shipped: a 6 s look followed by a
+#: sustained look-away read 0.8, the away value, instead of 0.1).
+ATTENTIVE_FLIP_PRIOR_YAW_MEDIAN = "prior_yaw_median"
+
+#: The denominator of the field above, on the row: a median over 7 samples (a
+#: 0.89 s episode at the 8 Hz tick) and one over 2,250 are different claims. 0
+#: exactly when the median is `None`, which is what makes ABSENT
+#: distinguishable from a measured 0.0 by a second, independent field.
+ATTENTIVE_FLIP_PRIOR_YAW_N = "prior_yaw_n"
+
+#: THE ROW'S SHAPE VERSION, and the reason it exists is the COUNTER-MEANING
+#: RULE: task 227 act two gives the flag a minimum away-time
+#: (`track.ATTENTION_AWAY_MIN_S` 10.0 s), so this series' EPISODE BOUNDARIES
+#: move -- a drop and a return inside the debounce is now one episode where it
+#: used to be two, and `prior_s` on a flip away includes the held debounce. A
+#: series whose meaning changes under its own name is renamed or carries the
+#: version at which the meaning turned (CLAUDE.md); renaming this event would
+#: retire the series' whole history and every reader of the name.
+#:
+#: The form is the one `ONSET_VERSION`/`ONSET_SCHEMA` and
+#: `SPEAKING_VERSION`/`SPEAKING_SCHEMA` already use in this module, with
+#: `perception/persons_store.py`'s rule for when it moves: "bumped when a field
+#: changes meaning, never when one is added". A row with NO `version` key is a
+#: pre-227 row; version 1 is never written, because the pre-227 writer wrote no
+#: version at all and claiming 1 for those rows would be a claim about rows
+#: this code never touched.
+ATTENTIVE_FLIP_VERSION = "version"
+ATTENTIVE_FLIP_SCHEMA = 2
+
+#: Every key `perception/people.py:PeopleModel._attention_flips` puts in the
+#: row's `detail`. `key`, `identity` and `pid` are the `Event`'s own columns,
+#: not detail keys, and are not here.
+ATTENTIVE_FLIP_DETAIL_KEYS: frozenset[str] = frozenset({
+    ATTENTIVE_FLIP_ATTENTIVE, ATTENTIVE_FLIP_PRIOR_S,
+    ATTENTIVE_FLIP_YAW_MEDIAN, ATTENTIVE_FLIP_PRIOR_YAW_MEDIAN,
+    ATTENTIVE_FLIP_PRIOR_YAW_N, ATTENTIVE_FLIP_VERSION,
+})
 OBJECT_ENTER = "object.enter"
 OBJECT_LEAVE = "object.leave"
 OBJECTS_REHYDRATED = "objects.rehydrated"
@@ -781,7 +948,7 @@ SEV_RESUMED = "sev_resumed"
 
 PERCEPTION_EVENTS: frozenset[str] = frozenset({
     TICK_STARTED, TICK_SUMMARY, TICK_STOPPED, STORE_UPGRADED,
-    CAMERA_FAULT, CAMERA_RECOVERED,
+    CAMERA_FAULT, CAMERA_RECOVERED, HEAD_FETCH_RECOVERED,
     APP_RESTART_REQUESTED, APP_RESTART_SUPPRESSED,
     WAKE, RETIRED_WRITE_SUMMARY,
     PERSON_ENTER, PERSON_LEAVE, PERSON_REAPPEAR, PERSON_IDENTITY_RESOLVED,
@@ -1269,13 +1436,123 @@ TICK_CONNECTION = "connection"
 #: seventeen hours at `camera_ok: false` while the camera was fine.
 TICK_STORE = "store"
 
+# ----------------------------------------------------------------- task 229
+# THE HEAD FETCH'S COUNTER, MIRRORED. A TOP-LEVEL `tick_summary` key and not a
+# stage counter, and the reason is structural: the ingest is NOT in
+# `PerceptionTick.stages` (`tick.py:886` calls `self.ingest.poll()` directly,
+# before the stage loop), so the `stage_counters` walk cannot see it however
+# its counters are shaped. The tick holds the ingest by name, which is why
+# `camera`, `camera_ok`, `decoder`, `connection` and `store` are already
+# top-level keys lifted off it. Being outside `counters` it may also carry a
+# non-scalar, which is what the outage's START needs: an instant is not a
+# counter, and `TICK_LAST_FRESH_TS` is already an ISO instant at this level.
+#
+# TOTALS AND GAUGES ON ONE OBJECT, LABELLED: `attempts`, `skipped` and
+# `failures` are THIS WINDOW's and reset when the row is written; `backoff_s`,
+# `fail_class`, `outage_since` and `outage_s` are gauges read at write time and
+# are never differenced across rows.
+TICK_HEAD_FETCH = "head_fetch"
+
+#: Attempts MADE this window (about 840 in a healthy 60 s at `pull_hz` 14.0).
+TICK_HEAD_ATTEMPTS = "attempts"
+#: Ticks this window on which the backoff DECLINED to attempt.
+#:
+#: `attempts + skipped` IS THE WINDOW'S TICKS WITHIN ONE, NOT EXACTLY, and the
+#: off-by-one is structural rather than slack. `tick()` polls the head FIRST
+#: and calls `_count` LAST, and the summary row is written from `_publish` in
+#: between -- so the tick whose publish wrote the row has had its fetch counted
+#: and its own tick not. Measured on a 559-tick replay: rows of 480 attempts
+#: against 479 ticks and 79 against 80.
+#:
+#: THE EXACT IDENTITY IS ACROSS THE PROCESS, and it is the one a census should
+#: use: the sum of `attempts + skipped` over every row equals the sum of
+#: `ticks` (480 + 79 = 479 + 80 = 559 on that replay). The per-row figure is
+#: within one, and the error CANCELS at the next boundary -- which is why the
+#: first wording of this field claimed an exact per-row identity and no unit
+#: arm caught it: every one of them drove the fetcher directly or called
+#: `write_summary()` by hand after the ticks, where nothing is in flight.
+TICK_HEAD_SKIPPED = "skipped"
+#: Attempts this window that raised.
+TICK_HEAD_FAILURES = "failures"
+#: The delay now in force, seconds; 0.0 when nothing is held back.
+TICK_HEAD_BACKOFF_S = "backoff_s"
+#: The class being held, or `None` outside an outage -- `None` and never `""`,
+#: which sqlite3's shell renders identically.
+TICK_HEAD_FAIL_CLASS = "fail_class"
+#: The current outage's first failed attempt, ISO, or `None`. STAMPED ONCE
+#: WHEN THE OUTAGE OPENS AND STORED, never derived at read time: `summary_row()`
+#: is read more than once and a published instant that differs between two
+#: reads of one row is a lying row. `TICK_HEAD_OUTAGE_S` beside it IS derived,
+#: because an age is supposed to grow. `since + outage_s` is not an instant a
+#: reader should compute -- the stamp is wall, the age monotonic, and the row's
+#: own `ts` says when it was written.
+TICK_HEAD_OUTAGE_SINCE = "outage_since"
+#: Its length at this row, seconds, or `None`.
+TICK_HEAD_OUTAGE_S = "outage_s"
+
+#: The sub-object's keys, so a round trip can assert the writer's dict EQUALS
+#: them -- the `*_WRITES` discipline one level down, which `faults` and `store`
+#: do not have.
+TICK_HEAD_FETCH_WRITES: frozenset[str] = frozenset({
+    TICK_HEAD_ATTEMPTS, TICK_HEAD_SKIPPED, TICK_HEAD_FAILURES,
+    TICK_HEAD_BACKOFF_S, TICK_HEAD_FAIL_CLASS, TICK_HEAD_OUTAGE_SINCE,
+    TICK_HEAD_OUTAGE_S,
+})
+
+# ------------------------------------------------------- task 227 act one
+# THE YAW-RATIO DISTRIBUTION, AND WHERE ON THE ROW IT LIVES. MIRRORED from
+# `perception/row_keys.py`.
+#
+# These are NOT top-level `tick_summary` keys and are deliberately absent from
+# `TICK_SUMMARY_WRITES`, which the round trip asserts EQUALS the top-level keys
+# the writer produces. They live one level down, at
+# `tick_summary.stage_counters.persons.<key>`, which is where
+# `perception/tick.py:PerceptionTick.stage_counters` puts any stage's
+# `counters` dict -- scalars only, by that method's documented contract, which
+# is why the bands are flat integers and not a nested object.
+#
+# READ THEM WITH `json_each`, NEVER `json_extract` (CLAUDE.md, the
+# key-looks-like-a-path entry): `stage_counters` holds `persons` as a key with
+# no dot, but its siblings `persons.tracker` and `persons.ledger` carry literal
+# dots on the same row, and a reader that guesses a path there gets NULL for
+# ever.
+#
+# WHAT A READER DOES WITH THEM. The bands are Ryan's own threshold-table values
+# (0.30 / 0.25 / 0.20) plus today's enter bar 0.35 and hysteresis bar 0.47, so
+# "how many of his readings would a 0.25 cone have called attentive" is
+# `yaw_le_020 + yaw_le_025` over `yaw_n`, with no interpolation and no second
+# definition of the bar. The counts are CUMULATIVE FOR THE LIFE OF THE PROCESS,
+# like every other stage counter on this row, so a window is the newest row's
+# counts minus an earlier row's OF THE SAME PROCESS (`tick_started` /
+# `tick_stopped` on the row stream say which child wrote a row).
+#
+# `yaw_n` 0 with every band 0 is ABSENT -- a process that computed no median,
+# nobody in frame or every track under `ATTENTION_MIN_SAMPLES` -- and is
+# distinguishable from a frontal-head reading, which puts `yaw_n` at 1 or more
+# with the count in `yaw_le_020`.
+
+#: How many decision-window medians have been tallied, over every track. The
+#: DENOMINATOR, without which a band count is not a distribution.
+YAW_DIST_N = "yaw_n"
+
+#: The bands, in `track.YAW_DIST_EDGES` order. Held equal to
+#: `track.YAW_BUCKET_NAMES` (where the medians are tallied) by
+#: `tests/rules/test_person_attentive_flip.py`.
+YAW_DIST_BUCKET_KEYS: tuple[str, ...] = (
+    "yaw_le_020", "yaw_le_025", "yaw_le_030",
+    "yaw_le_035", "yaw_le_047", "yaw_gt_047")
+
+#: Every key the yaw distribution contributes to
+#: `tick_summary.stage_counters.persons`.
+YAW_DIST_KEYS: frozenset[str] = frozenset({YAW_DIST_N, *YAW_DIST_BUCKET_KEYS})
+
 TICK_SUMMARY_WRITES: frozenset[str] = frozenset({
     EVENT, TICK_WINDOW_S, TICK_FROM, TICK_TO, TICK_TICKS, TICK_FRAMES_IN,
     TICK_FRAMES_FRESH, TICK_FRAMES_UNCHANGED, TICK_IN_HZ, TICK_FRESH_HZ,
     TICK_PULL_HZ, TICK_STAGES, TICK_STAGE_COUNTERS, TICK_FAULTS, TICK_CAMERA,
     TICK_CAMERA_OK, TICK_CAMERA_DARK_S, TICK_CAMERA_FROZEN_S,
     TICK_LAST_FRESH_TS, TICK_LAST_ETAG, TICK_LAST_SEQ, TICK_DECODER,
-    TICK_DECODER_DEVICE, TICK_CONNECTION, TICK_STORE,
+    TICK_DECODER_DEVICE, TICK_CONNECTION, TICK_STORE, TICK_HEAD_FETCH,
 })
 
 TICK_SUMMARY_READS: frozenset[str] = frozenset({
@@ -1283,6 +1560,8 @@ TICK_SUMMARY_READS: frozenset[str] = frozenset({
     TICK_IN_HZ, TICK_FRESH_HZ, TICK_STAGES, TICK_STAGE_COUNTERS, TICK_FAULTS,
     TICK_CAMERA, TICK_CAMERA_OK, TICK_LAST_SEQ, TICK_DECODER,
     TICK_DECODER_DEVICE, TICK_CONNECTION, TICK_STORE,
+    #: TASK 229 step 4's publish read is the first reader.
+    TICK_HEAD_FETCH,
 })
 
 TICK_FAULT_WRITES: frozenset[str] = frozenset({

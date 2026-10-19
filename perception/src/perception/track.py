@@ -161,6 +161,94 @@ ATTENTION_WINDOW_S = 1.5
 #: rather than guessing.
 ATTENTION_MIN_SAMPLES = 2
 
+#: TASK 227 STEP 3 ACT TWO, 2026-10-19. THE MINIMUM AWAY-TIME BEFORE A NEW
+#: ATTENTIVE EPISODE COUNTS -- the repair of `ATTENTION_YAW_HYST`'s OWN STATED
+#: INTENT, which is above this line in angle where the comment it carries is
+#: about time ("so a momentary glance away doesn't flip it").
+#:
+#: WHAT IT DOES, AND WHAT IT IS NOT. Once the flag is attentive and the median
+#: has risen past the hysteresis bar, the flag is held attentive until an
+#: above-bar reading has persisted for this long. A drop and a return inside
+#: the window is therefore THE SAME EPISODE CONTINUING, not a new one -- which
+#: is the quantity the brain's look input is keyed on (it raises focus once per
+#: EPISODE EDGE, read as a drop in the scene's `attentive_since`). It is NOT a
+#: floor on how long a look must be held to count: a 0.89 s look preceded by a
+#: long absence is still its own episode after this change, and discounting it
+#: is the ramp's job (227 step 2) and not this knob's.
+#:
+#: WHERE 10.0 COMES FROM -- THE DESIGN'S OWN NUMBER FIRST. `person.attentive_
+#: flip`'s row note in `docs/rules/perception.md` section 3, and
+#: `people.PeopleModel._attention_flips`' own docstring, both already name the
+#: bar for a NEW look: "the design's 'a look' opening is 'to true after >= 10 s
+#: not attentive'". That bar was written as a CONSUMER's rule and left to a
+#: consumer that never applied it (`prior_s` is on the row for exactly this
+#: arithmetic and no reader does it). This is that same 10 s, applied where the
+#: episode is defined instead of where somebody was supposed to re-derive it.
+#:
+#: AND THE MEASUREMENT AGREES, WITH ITS COST PRICED. gx10-1 measured his 31
+#: attentive episodes of 2026-10-18 21:53:03Z to 22:43:44Z; this session read
+#: the same 31 back out of `person.attentive_flip.prior_s` (the holds reproduce
+#: the brief's list exactly) and took the AWAY GAPS from the `prior_s` of each
+#: flip to attentive: n=31, median 23.47 s, mean 52.25 s, min 2.48 s, max
+#: 264.38 s.
+#:
+#: THE MERGE COUNT IS 5 OF 31, DRIVEN THROUGH THIS CODE AND NOT COMPUTED FROM
+#: THE GAPS -- and the two methods disagree, which is why the product's figure
+#: is the one here. Arithmetic on the raw gaps says SIX are under 10 s (2.48,
+#: 3.31, 4.21, 6.58, 8.49, 9.52). Replaying that (gap, hold) sequence through
+#: the real `TrackManager` at this value merges FIVE: the 2.48 s gap is the
+#: FIRST episode's, and an episode with no predecessor inside the window has
+#: nothing to merge into. A count of short gaps is not a count of merges, and
+#: the gap-arithmetic figure would have overstated the change by one.
+#:
+#: So: 31 episodes become 26, and the episode arrival rate falls from one per
+#: 98.1 s to one per 117.0 s over the same 3,041 s. THE COST, read off the same
+#: run: every one of the five merged episodes was ITSELF a short look (holds
+#: 1.02, 2.19, 5.57, 7.63, 9.32 s, all under ten seconds) -- a return inside
+#: ten seconds into a look under ten seconds is the flapping the hysteresis
+#: comment was written about, and none of the five reads as a man leaving the
+#: robot's attention and coming back to it. 12 s is the first value that merges
+#: a sustained look: it takes 7, and two of them held 21.13 s and 22.22 s
+#: across gaps of 10.16 and 10.83 s. 15 s absorbs a 281.80 s look into the
+#: 1.37 s flap before it. So the cost cliff is between 10 and 12 s and this
+#: sits under it. There is no empty band in the gap distribution at 10 s --
+#: 9.52 s and 10.16 s are neighbours -- so the discriminator is the cost
+#: column, not a hole in the data, and that is said here rather than implied.
+#:
+#: ONE EVENING WITH ONE MAN AT A DESK IS NOT A BASE RATE. The figures above are
+#: his, on one track, over fifty minutes; act one publishes the yaw ratio so
+#: the same cut can be taken over a day before any of it is tuned again.
+ATTENTION_AWAY_MIN_S = 10.0
+
+#: TASK 227 STEP 3 ACT ONE: the bucket edges the published yaw-ratio
+#: distribution is counted into, and they are the THRESHOLD TABLE's own values.
+#: Ryan's table is to be read at 0.30 / 0.25 / 0.20 (RYAN-DECISIONS 93, brief
+#: 227 step 3), so the edges are those three plus today's two bars -- the enter
+#: bar `ATTENTION_YAW_MAX` 0.35 and the hysteresis bar 0.47. A reader asking
+#: "how many of his readings would a 0.25 cone have called attentive" adds the
+#: buckets at or below 0.25 and divides by `n`, with no interpolation and no
+#: second definition of the bar.
+#:
+#: rules 3's scale, quoted so the degrees are on the row's own page:
+#: "~0.3 at 30 deg, ~0.5 at 45 deg, ~0.8 at 60 deg" (`docs/rules/
+#: perception.md` section 3, "Yaw ratio").
+YAW_DIST_EDGES: tuple[float, ...] = (
+    0.20, 0.25, 0.30, ATTENTION_YAW_MAX, ATTENTION_YAW_MAX + ATTENTION_YAW_HYST)
+
+#: The resolution the tally keeps a median to. The tally is a COUNTER keyed on
+#: the rounded ratio rather than a list of every sample, because a non-attentive
+#: state can hold for hours at 8 Hz and a list would grow without bound inside a
+#: live unit; at 0.001 the key space is bounded by `YAW_TALLY_CAP / YAW_TALLY_
+#: STEP` and the median is exact to a thousandth, which is twenty times finer
+#: than the coarsest step in Ryan's threshold table.
+YAW_TALLY_STEP = 0.001
+
+#: Ratios at or above this are tallied into one over-bucket. 2.0 is already a
+#: head turned far past profile on rules 3's scale (0.8 at 60 deg), and the
+#: detector's own embed gate refuses past 0.35, so nothing downstream reads a
+#: distinction above it.
+YAW_TALLY_CAP = 2.0
+
 # ======================================================================
 # section 4 -- the four phases. Two re-derives and the rest carries.
 # ======================================================================
@@ -481,6 +569,111 @@ class NoCameraMotion:
 
 
 # ======================================================================
+# TASK 227 STEP 3 ACT ONE -- the published yaw-ratio tally
+# ======================================================================
+
+
+#: The bucket names, in the order `YAW_DIST_EDGES` defines, declared here and
+#: MIRRORED in `row_keys.YAW_BUCKET_KEYS`, which the row-keys round trip holds
+#: equal. The spellings carry the edge values so a reader of a `tick_summary`
+#: row needs neither this file nor the threshold table to know what the band
+#: is: `le_020` is "at or below 0.20".
+YAW_BUCKET_NAMES: tuple[str, ...] = (
+    "le_020", "le_025", "le_030", "le_035", "le_047", "gt_047")
+
+
+class YawTally:
+    """A bounded tally of DECISION-WINDOW yaw medians, with its own median.
+
+    WHAT IT TALLIES, AND WHY THAT IS THE ONE QUANTITY. Every value added here
+    is a reading of the SAME number the threshold acts on: the median yaw ratio
+    over `ATTENTION_WINDOW_S` that `Track._update_attention` compares against
+    `ATTENTION_YAW_MAX` (or the hysteresis bar). It is NOT the per-frame ratio
+    and NOT a per-episode average of anything else, so a threshold table built
+    from the buckets or the median reads straight off the live comparison with
+    no second definition of "attentive" anywhere.
+
+    WHY A COUNTER AND NOT A LIST. A not-attentive state can hold for hours at
+    the 8 Hz tick, and a list of samples on a long-lived entity grows without
+    bound inside a live unit. Keying on `round(ratio, 3)` bounds the key space
+    at `YAW_TALLY_CAP / YAW_TALLY_STEP` + 1 whatever the duration, and the
+    median is still EXACT to a thousandth -- twenty times finer than the
+    coarsest step in the threshold table this exists to make measurable.
+
+    ABSENT IS NOT ZERO, AND THAT IS THE WHOLE POINT OF `median()` RETURNING
+    `None`. A perfectly frontal head reads 0.0, which is a legitimate
+    measurement; nothing added at all is ABSENT. A `median()` that returned 0.0
+    for an empty tally would make the two identical on every published surface,
+    which is the getattr-default fault with a different spelling. `n` is the
+    denominator a reader checks: `n == 0` exactly when `median()` is `None`.
+    """
+
+    __slots__ = ("counts", "n")
+
+    def __init__(self) -> None:
+        self.counts: dict[float, int] = {}
+        self.n = 0
+
+    def add(self, ratio: float) -> None:
+        """One decision-window median. A NaN or an infinity is not a reading
+        and is refused: `Track.yaw_ratio` defaults to `inf` and
+        `_update_attention` already keeps non-finite ratios out of `yaws`, so
+        this only ever fires on a caller that has stopped doing that."""
+        r = float(ratio)
+        if r != r or r in (float("inf"), float("-inf")):
+            return
+        key = round(min(max(r, 0.0), YAW_TALLY_CAP), 3)
+        self.counts[key] = self.counts.get(key, 0) + 1
+        self.n += 1
+
+    def median(self) -> float | None:
+        """The exact-to-`YAW_TALLY_STEP` median, or `None` for ABSENT.
+
+        The lower of the two middle keys on an even count, not their mean: the
+        value published must be one the threshold could have compared, and the
+        mean of two tallied keys is not necessarily a reading that happened.
+        """
+        if self.n == 0:
+            return None
+        target = self.n // 2 if self.n % 2 else self.n // 2 - 1
+        seen = 0
+        for key in sorted(self.counts):
+            seen += self.counts[key]
+            if seen > target:
+                return key
+        # Unreachable while `n` equals the sum of the counts; a tally that
+        # disagrees with itself returns ABSENT rather than a wrong number.
+        return None  # pragma: no cover
+
+    def buckets(self) -> dict[str, int]:
+        """The counts per `YAW_DIST_EDGES` band, every band present at zero.
+
+        Every band is always a key, so a reader can tell "no reading landed in
+        this band" from "this band is not published": a band missing from the
+        dict would be the absent-against-zero fault one level down from
+        `median()`'s own.
+        """
+        out = {name: 0 for name in YAW_BUCKET_NAMES}
+        for key, count in self.counts.items():
+            out[YAW_BUCKET_NAMES[_yaw_band(key)]] += count
+        return out
+
+    def reset(self) -> None:
+        self.counts = {}
+        self.n = 0
+
+
+def _yaw_band(ratio: float) -> int:
+    """The index into `YAW_BUCKET_NAMES` for one ratio. `<=` on each edge, so
+    a ratio exactly AT a threshold falls on the attentive side of it, which is
+    what `median <= bar` at `Track._update_attention` does."""
+    for i, edge in enumerate(YAW_DIST_EDGES):
+        if ratio <= edge:
+            return i
+    return len(YAW_DIST_EDGES)
+
+
+# ======================================================================
 # the track
 # ======================================================================
 
@@ -545,6 +738,29 @@ class Track:
     sightings: int = 1
     motion_validated: bool = False
     attentive: bool = False
+    #: TASK 227 STEP 3 ACT ONE: THE DECISION-WINDOW MEDIAN THIS TICK'S
+    #: COMPARISON ACTED ON, stashed so it can be published. Before this task
+    #: the number `ATTENTION_YAW_MAX` is a threshold on was a local in
+    #: `_update_attention` and reached no surface at all -- not the
+    #: `person.attentive_flip` row, not a perception ledger row, not
+    #: `room_now`, not the scene, not `/health`, not `faces.json` -- so the
+    #: cone could not be re-cut at a tighter value and a live sample had
+    #: nothing to sample (brief 227 step 3, gx10-1's read).
+    #:
+    #: `None` MEANS NOT COMPUTED THIS TICK, which is a different fact from a
+    #: perfectly frontal head's 0.0: `_update_attention` returns early below
+    #: `ATTENTION_MIN_SAMPLES` yaws and leaves the flag as it was, and that is
+    #: the state this `None` records. It is set to `None` at the top of every
+    #: `_update_attention` so a stale median from an earlier tick can never be
+    #: published as this tick's reading.
+    yaw_median: float | None = None
+    #: TASK 227 STEP 3 ACT TWO: WHEN THE MEDIAN FIRST ROSE PAST THE
+    #: HYSTERESIS BAR while the flag was attentive, in the TRACKER's clock (the
+    #: `now` the tick hands `update`, never a fresh `time.monotonic()`).
+    #: `None` whenever the newest reading is attentive, or whenever the flag is
+    #: not attentive -- there is no away period to time in either case.
+    #: `ATTENTION_AWAY_MIN_S` is measured from this.
+    attention_away_since: float | None = None
     pid: str | None = None
     #: TASK 35 PART B.1. `pid` is the anonymous ledger's answer, and before the
     #: mint that answer is a PROVISIONAL cluster id -- the same string the pid
@@ -810,16 +1026,109 @@ class Track:
             self.motion_validated = True
 
     def _update_attention(self, now: float) -> bool:
-        """rules 3: the **median** yaw ratio over the window, with hysteresis.
-        Returns True if the flag flipped (the `person.attentive_flip` event)."""
+        """rules 3: the **median** yaw ratio over the window, with hysteresis,
+        and TASK 227 ACT TWO's minimum away-time on the falling edge.
+        Returns True if the flag flipped (the `person.attentive_flip` event).
+
+        `now` IS THE TRACKER'S CLOCK, handed down from `TrackManager.update`,
+        which the tick calls with its own reading. Nothing here reads a clock,
+        so `attention_away_since` and the `now - attention_away_since` the
+        debounce turns on are in the same domain as `last_seen`, the yaw
+        window's own stamps and the `prior_s` `people.py` writes from them.
+
+        THE TWO KNOBS COMPOSE AND NEITHER IS REDUNDANT. `ATTENTION_YAW_HYST`
+        decides WHICH READINGS COUNT AS AWAY AT ALL: while the flag is
+        attentive the bar is the wide one, so a median between 0.35 and 0.47
+        is not an away reading and starts no timer. `ATTENTION_AWAY_MIN_S`
+        then decides HOW LONG such a reading must persist before the episode
+        ends. Removing the angle hysteresis would start the timer on every
+        wobble past 0.35; removing the time debounce ends an episode on the
+        first 1.5 s window past 0.47, which is what 31 measured episodes with
+        four under two seconds and one at 0.89 s are the evidence against.
+
+        WHAT THE HOLD COSTS, SAID AT THE SITE. The flag -- and so
+        `roster[].attentive`, `faces.json.attentive`, `gaze`'s attentive pool
+        and `persons.bank_is_open`'s second arm -- now reads attentive for up
+        to `ATTENTION_AWAY_MIN_S` after he has looked away, and the published
+        `prior_s` of the episode is inflated by however much of the debounce
+        elapsed before the drop. Every one of those consumers is widened, not
+        narrowed, by the hold, which is the safe direction for each: the head
+        keeps aiming at the person it was aiming at, and the banking gate's
+        other arm is a 20 s dwell. It is the honest consequence of "a drop and
+        a return inside the debounce is the same episode", and the reason the
+        row carries `ATTENTIVE_FLIP_SCHEMA`.
+
+        NO READING IS NOT AN ATTENTIVE READING. Below
+        `ATTENTION_MIN_SAMPLES` this returns early and the away timer keeps
+        running on a clock it is not re-anchored against, so a face lost
+        mid-away still ends its episode on time. That is deliberate: the timer
+        measures "how long since the last attentive reading", and crediting a
+        detection gap to the away side errs toward RELEASING the flag rather
+        than holding it on no evidence. A track with no detections at all dies
+        at `TRACK_TTL_S` 4 s, well inside the debounce, and its flag is then
+        nobody's reading.
+        """
+        self.yaw_median = None
         if len(self.yaws) < ATTENTION_MIN_SAMPLES:
             return False
         median = statistics.median(y for _, y in self.yaws)
+        self.yaw_median = median
         bar = ATTENTION_YAW_MAX + ATTENTION_YAW_HYST if self.attentive else ATTENTION_YAW_MAX
-        now_attentive = median <= bar
+        reads_attentive = median <= bar
+        if reads_attentive or not self.attentive:
+            #: An attentive reading cancels any away period outright, and
+            #: while the flag is already not attentive there is nothing to
+            #: debounce -- the RISING edge is unchanged by this task, because
+            #: discounting a short look is the ramp's job (227 step 2) and not
+            #: this knob's.
+            self.attention_away_since = None
+            now_attentive = reads_attentive
+        else:
+            if self.attention_away_since is None:
+                self.attention_away_since = now
+            #: WRITTEN SO THAT `ATTENTION_AWAY_MIN_S = 0.0` IS EXACTLY THE
+            #: PRE-227 BEHAVIOUR, which is what makes the replay arm's BEFORE
+            #: and AFTER one measurement on one tree: on the first above-bar
+            #: tick the elapsed is 0.0, so `0.0 < 0.0` is False and the flag
+            #: drops that tick, as `median <= bar` alone used to. An earlier
+            #: cut set the anchor and returned True unconditionally on that
+            #: first tick, which held the flag one tick longer at every value
+            #: including zero and would have made the BEFORE arm a third
+            #: behaviour belonging to neither side.
+            now_attentive = (now - self.attention_away_since) < ATTENTION_AWAY_MIN_S
+            if not now_attentive:
+                self.attention_away_since = None
         flipped = now_attentive != self.attentive
         self.attentive = now_attentive
         return flipped
+
+    def attention_reading_counts(self) -> bool:
+        """Is this tick's `yaw_median` a reading OF THE PUBLISHED STATE?
+
+        TASK 227, FOUND BY ACT ONE'S OWN TEST BEFORE IT SHIPPED. While act
+        two holds the flag attentive through a short away period, the medians
+        arriving are ABOVE the bar: they are readings the flag is deliberately
+        ignoring, not readings of the look. Crediting them to the episode's own
+        median corrupts the one figure act one exists to publish -- measured on
+        the fixture that caught it, a 6 s look followed by a sustained
+        look-away published a per-episode median of 0.8 (the away value)
+        instead of 0.1 (the look), because the 10 s debounce contributed twice
+        as many ticks to the episode's tally as the look itself did.
+        `prior_yaw_median` would then have been a figure about the debounce,
+        and Ryan's threshold table would have been cut on it.
+
+        So the tally takes only the ticks where the reading and the published
+        state agree. Under today's two knobs that set is exactly "not inside
+        an away hold", which is what this reads -- and it is the writer's own
+        field for it, never a second `median <= bar` comparison here
+        (`persons.py:326-329`: a re-test of the ratio "would be a second,
+        worse answer to the same question").
+
+        The cost is stated on the row rather than hidden: `prior_yaw_n` falls
+        short of `prior_s / tick` by exactly the held ticks on a flip away,
+        which is why the denominator is published beside the median.
+        """
+        return self.attention_away_since is None
 
     def recompute(self, now: float) -> tuple[str, str | None]:
         """rules 2 in order: strict entry, hysteresis hold, unknown-stable, the
@@ -968,6 +1277,23 @@ class TrackManager:
         self.motion = motion or NoCameraMotion()
         self.births = 0
         self.deaths = 0
+        #: TASK 227 STEP 3 ACT ONE: every decision-window yaw median this
+        #: process has computed, over every track, tallied for publication as
+        #: a DISTRIBUTION on `tick_summary`. CUMULATIVE FOR THE LIFE OF THE
+        #: PROCESS, like every other stage counter on that row
+        #: (`tick.PerceptionTick.stage_counters`' own note), which is the right
+        #: shape here rather than a per-window reset: the threshold table at
+        #: 0.30 / 0.25 / 0.20 is to be built from a DAY of his real desk
+        #: posture, and a cumulative tally is read as the newest row's counts
+        #: minus the first row's of the same process with no risk of a lost
+        #: window in between.
+        #:
+        #: IT IS NOT A COORDINATE. A count per dimensionless-ratio band carries
+        #: no bearing, no bbox, no landmark, no angle and no person: the bands
+        #: are the threshold table's own values and the counts are integers
+        #: over all tracks together, with no key and no identity on the row.
+        #: Raw yaw ANGLES, bearings, boxes and landmarks stay unpublished.
+        self.yaw_dist = YawTally()
         #: TASK 149, 2026-10-13: THE OPPORTUNITY TO DEMOTE AN IDENTITY, counted
         #: where the opportunity happens.
         #:
@@ -1275,6 +1601,13 @@ class TrackManager:
             if lost_before is None and track.identity_lost_at is not None:
                 self.identity_let_go += 1
             flipped = track._update_attention(now)
+            #: TASK 227 ACT ONE: tallied HERE, at the one call of the one
+            #: method that computes the quantity, so the published distribution
+            #: cannot be a second derivation of it. `is not None` and not
+            #: truthiness: 0.0 is a perfectly frontal head and a reading that
+            #: counts.
+            if track.yaw_median is not None:
+                self.yaw_dist.add(track.yaw_median)
             if (track.status, track.label) != (was_status, was_label) or flipped:
                 transitions.append({
                     "track_id": track.track_id,
@@ -1529,6 +1862,7 @@ def derivation_record() -> dict[str, Any]:
 
 __all__ = [
     "ASSIGN_ALPHA_IOU", "ASSIGN_BETA_EMBEDDING", "ASSIGN_COMBINED_THRESHOLD",
+    "ATTENTION_AWAY_MIN_S",
     "ATTENTION_MIN_SAMPLES", "ATTENTION_WINDOW_S", "ATTENTION_YAW_HYST",
     "ATTENTION_YAW_MAX", "AssignResult", "CameraMotion",
     "EMBEDDING_MERGE_GRAVEYARD_S", "EMBEDDING_MERGE_THRESHOLD",
@@ -1541,5 +1875,7 @@ __all__ = [
     "STATUS_UNCERTAIN",
     "STATUS_UNKNOWN_STABLE", "TRACK_TTL_S", "Track", "TrackManager",
     "UNKNOWN_STABLE_SECONDS", "VELOCITY_MAX_DELTAS", "Vote", "WINDOW_SECONDS",
+    "YAW_BUCKET_NAMES", "YAW_DIST_EDGES", "YAW_TALLY_CAP", "YAW_TALLY_STEP",
+    "YawTally",
     "cosine", "derivation_record", "displacement_for_iou", "iou",
 ]

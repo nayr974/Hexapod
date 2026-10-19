@@ -342,3 +342,443 @@ def test_the_recorded_sequence_replays_clean(tmp_path, name, frames):
     #   * `wake["delivered"]`, which is `false` on every wake here because the
     #     replay harness has no brain to deliver to. Any delivery assertion
     #     would pass vacuously (gx10-1's catch).
+
+
+# =====================================================================
+# TASK 227 STEP 3 ACT TWO: the recordings' attentive episodes, before and
+# after the away-time debounce.
+#
+# THE RULE THAT READS THEM, NAMED: there is none. `perception/replay.py`
+# declares R1, R2, R3, R3b, R4 and R5 and `grep -c attentive` over it is 0, so
+# no replay rule has ever asserted anything about the attention flag and none
+# can report a count before and after. The instrument is therefore BUILT here
+# and named here: `count_attentive_episodes`, which counts
+# `person.attentive_flip` rows with `attentive` true in the replay report's own
+# `events` array (`RunObserver.__call__` records every event the people model
+# emits, and `room.py` flattens the detail onto the row, so the new act-one
+# fields ride it too).
+#
+# BEFORE AND AFTER ARE ONE MEASUREMENT ON ONE TREE. The BEFORE arm runs the
+# same tree with `ATTENTION_AWAY_MIN_S` overridden to 0.0 in the child, which
+# `_update_attention` is written to make exactly the pre-227 behaviour (the
+# elapsed on the first above-bar tick is 0.0 and `0.0 < 0.0` is False, so the
+# flag drops that tick as `median <= bar` alone used to). Nothing in the tree
+# is edited, no production knob is added, and the override is visible in the
+# command. That the override TOOK is not assumed: the arm asserts the child
+# printed the value it was given, and the two arms' counts are reported
+# whatever they are.
+#
+# WHAT MAKES THIS FAIL: a debounce that SPLITS episodes (after > before), a
+# debounce that erases a recording's attention entirely (after == 0 where
+# before > 0), a debounce that SHORTENS the total attentive time (the flag is
+# held longer, never less), or an override that did not take (the two arms
+# reading identical counts on a recording that has any flap at all is reported,
+# not asserted, because a recording may legitimately contain none).
+# =====================================================================
+
+#: The override the BEFORE arm runs with, and the one the AFTER arm runs with
+#: (None = the tree's own value, read back from the child so the report carries
+#: what actually ran rather than what this file believes).
+_PRE_227_AWAY_MIN_S = 0.0
+
+
+def _replay_cmd(seq: pathlib.Path, report: pathlib.Path,
+                derived: pathlib.Path, away_min_s: float | None) -> list[str]:
+    """`perception-tick --replay ...`, optionally with the away minimum
+    overridden in the child.
+
+    The override runs the console script's own entry point
+    (`perception.tick:main`, `perception/pyproject.toml:69`) rather than a
+    reimplementation of it, so the BEFORE arm exercises the same code path as
+    the AFTER arm and differs in one float.
+    """
+    tail = ["--replay", str(seq), "--assert-rules", "--report", str(report),
+            "--derived-dir", str(derived)]
+    if away_min_s is None:
+        return ["uv", "run", "--no-sync", *_overlay(), "perception-tick", *tail]
+    prelude = (
+        "import sys;"
+        "import perception.track as _t;"
+        f"_t.ATTENTION_AWAY_MIN_S = {away_min_s!r};"
+        "print('### MARKER 227-cone-agent replay child "
+        "ATTENTION_AWAY_MIN_S =', _t.ATTENTION_AWAY_MIN_S, flush=True);"
+        "from perception.tick import main as _m;"
+        "sys.exit(_m())"
+    )
+    return ["uv", "run", "--no-sync", *_overlay(), "python", "-c", prelude, *tail]
+
+
+def count_attentive_episodes(report: dict) -> dict[str, float]:
+    """THE INSTRUMENT, and it prints what it matched.
+
+    An EPISODE is one `person.attentive_flip` row whose `attentive` is true --
+    the opening edge -- which is the same definition `brain`'s look input uses
+    (one raise per episode edge). The closing edges carry `prior_s`, the
+    episode's own length, so the total attentive time comes off the same rows.
+
+    Returns the count, the closed-episode count, the total attentive seconds,
+    and the per-key breakdown, so a zero can be told from a blind read: a
+    report with no `events` array at all raises rather than returning 0.
+    """
+    events = report["events"]            # KeyError, not a zero, if absent
+    flips = [e for e in events
+             if e.get("type") == "person.attentive_flip"
+             or e.get("event") == "person.attentive_flip"]
+    opened = [e for e in flips if e.get("attentive") is True]
+    closed = [e for e in flips if e.get("attentive") is False]
+    return {
+        "flips": len(flips),
+        "episodes": len(opened),
+        "closed": len(closed),
+        "attentive_s": round(sum(float(e.get("prior_s") or 0.0) for e in closed), 3),
+        "keys": len({e.get("key") for e in flips}),
+    }
+
+
+@pytest.mark.slow
+@pytest.mark.replay
+@pytest.mark.parametrize("name,frames", sorted(SEQUENCES.items()))
+def test_the_recordings_attentive_episodes_survive_the_away_debounce(
+        tmp_path, name, frames):
+    """TASK 227 ACT TWO's check on the recordings: known attentive episodes
+    survive the minimum away-time -- they are merged, never split, never
+    erased, and the attentive time never shrinks."""
+    seq = ARCHIVE / name
+    if not seq.is_dir():
+        pytest.skip(
+            f"no recording at {seq} -- this gate runs on gx10-1, where the "
+            f"sequences live outside the repo (CLAUDE.md's 5 MB rule).")
+    if shutil.which("uv") is None:                         # pragma: no cover
+        pytest.skip("no uv on PATH to build the overlay with")
+
+    from perception.track import ATTENTION_AWAY_MIN_S
+
+    watched = [seq / "manifest.jsonl", seq / "meta.json"]
+    before_sha = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in watched}
+    listing_before = sorted(p.name for p in seq.iterdir())
+
+    arms: dict[str, dict] = {}
+    for arm, override in (("before", _PRE_227_AWAY_MIN_S), ("after", None)):
+        report = tmp_path / f"{name}-{arm}.json"
+        derived = tmp_path / f"{name}-{arm}-derived"
+        cmd = _replay_cmd(seq, report, derived, override)
+        run = subprocess.run(cmd, capture_output=True, text=True,
+                             timeout=TIMEOUT_S, cwd=str(UNIT.parents[1]),
+                             env={**os.environ, "PERCEPTION_MINT_CROPS": "0"})
+        assert run.returncode == 0, (
+            f"[{arm}] `{' '.join(cmd)}` exited {run.returncode}\n"
+            f"--- stdout tail ---\n{run.stdout[-2000:]}\n"
+            f"--- stderr, whole ---\n{run.stderr}")
+        #: THE ARTEFACT'S SIZE AND CONTENT BEFORE ITS EXIT CODE: an empty
+        #: instrument exits 0, and e3b0c442 is the sha256 of nothing.
+        assert report.is_file(), f"[{arm}] no report at {report}"
+        raw = report.read_bytes()
+        print(f"### MARKER 227-cone-agent replay {name} {arm}: report "
+              f"{len(raw)} bytes sha16 "
+              f"{hashlib.sha256(raw).hexdigest()[:16]}")
+        assert len(raw) > 1000, f"[{arm}] report is {len(raw)} bytes"
+        data = json.loads(raw)
+        assert data["ticks"] > 0, data
+
+        #: THE OVERRIDE TOOK, asserted and not assumed. The child prints the
+        #: value it is running with; the AFTER arm runs the console script and
+        #: so prints nothing, and its value is the tree's own.
+        if override is not None:
+            marker = f"ATTENTION_AWAY_MIN_S = {override}"
+            assert marker in run.stdout, (
+                f"[{arm}] the child never printed the override; "
+                f"stdout tail:\n{run.stdout[-2000:]}")
+        arms[arm] = data
+
+    #: The recording is read-only input, on both arms.
+    after_sha = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in watched}
+    assert after_sha == before_sha, f"the replay changed the recording at {seq}"
+    assert sorted(p.name for p in seq.iterdir()) == listing_before
+
+    counts = {arm: count_attentive_episodes(data) for arm, data in arms.items()}
+    print(f"### MARKER 227-cone-agent {name} ATTENTION_AWAY_MIN_S "
+          f"{_PRE_227_AWAY_MIN_S} -> {ATTENTION_AWAY_MIN_S}: {counts}")
+
+    b, a = counts["before"], counts["after"]
+
+    #: A BLIND READ IS NOT A ZERO. If the pre-227 arm found no episodes at all
+    #: there is nothing for this gate to say, and it says so rather than
+    #: passing on two zeros.
+    if b["episodes"] == 0:
+        pytest.skip(
+            f"{name} carries no attentive episode even at "
+            f"ATTENTION_AWAY_MIN_S {_PRE_227_AWAY_MIN_S} "
+            f"(flips {b['flips']}, keys {b['keys']}), so there is nothing "
+            f"for the debounce to merge; the counts are printed above")
+
+    #: THE ARM DECLARES ITS OWN COVERAGE, AND THIS IS NOT COSMETIC.
+    #:
+    #: Read on 2026-10-19 after the arm went green: `34-c3-one-person` carries
+    #: ZERO attentive episodes (skipped above) and `34-c3-enter-dwell-leave`
+    #: carries exactly ONE, which never closes (`closed` 0, so `attentive_s` 0
+    #: on both sides). So on these two recordings:
+    #:   * the MERGE property is NOT EXERCISED -- a merge needs two episodes
+    #:     and a gap between them, and one episode cannot be merged into
+    #:     anything. 1 -> 1 satisfies "merged, never split" vacuously;
+    #:   * the ATTENTIVE-TIME property is NOT EXERCISED -- with no closing
+    #:     edge, `attentive_s` is 0 either side and the clause compares 0
+    #:     against 0.
+    #: Only "never erased" (after >= 1) carries content here.
+    #:
+    #: THE RECORDINGS SIMPLY DO NOT CONTAIN THE SUBJECT, which is a fact about
+    #: them and not a defect to fix -- there are two sequences on this box and
+    #: neither holds a second episode. What WOULD be a defect is a green that
+    #: hides it, so the arm prints its coverage and a reader of a pass sees
+    #: which clauses were exercised. The evidence for the merge is elsewhere
+    #: and is named rather than implied: the measured cut of his 31 live
+    #: episodes (5 merged at 10 s, driven through the real tracker) and the
+    #: unit arms in `tests/rules/test_perception_tracker.py`.
+    merge_exercised = b["episodes"] >= 2
+    time_exercised = b["closed"] >= 1
+    print(f"### MARKER 227-cone-agent {name} COVERAGE: "
+          f"merge {'exercised' if merge_exercised else 'NOT EXERCISED'} "
+          f"(before {b['episodes']} episode(s); a merge needs 2), "
+          f"attentive-time {'exercised' if time_exercised else 'NOT EXERCISED'} "
+          f"(before {b['closed']} closed episode(s))")
+
+    #: 1. MERGED, NEVER SPLIT.
+    assert a["episodes"] <= b["episodes"], (
+        f"the debounce SPLIT episodes on {name}: "
+        f"{b['episodes']} -> {a['episodes']}")
+
+    #: 2. NEVER ERASED. The recordings' known attention survives: a person who
+    #: looked at the robot still produces an episode.
+    assert a["episodes"] >= 1, (
+        f"the debounce erased every attentive episode on {name}: "
+        f"{b['episodes']} -> 0")
+
+    #: 3. THE ATTENTIVE TIME DOES NOT SHRINK -- only where there is any. The
+    #: flag is held longer by the debounce and never less, so the summed
+    #: episode length can only rise. Measured on the CLOSED episodes, which is
+    #: what `prior_s` reports; guarded on `time_exercised` so the clause is
+    #: skipped out loud rather than comparing 0 against 0 and reading as
+    #: passed (neither recording closes an episode today).
+    if time_exercised:
+        assert a["attentive_s"] >= b["attentive_s"] - 0.125, (
+            f"the debounce lost attentive time on {name}: "
+            f"{b['attentive_s']} s -> {a['attentive_s']} s")
+
+    #: 4. ACT ONE RODE THE SAME RUN. The ratio is on the flip rows and the
+    #: distribution is on the persons block, measured on real frames rather
+    #: than a fixture -- and a row that carries the keys with nothing in them
+    #: would pass a presence check, so the values are read.
+    after_events = [e for e in arms["after"]["events"]
+                    if e.get("type") == "person.attentive_flip"
+                    or e.get("event") == "person.attentive_flip"]
+    assert after_events, "no flip row on the after arm to read act one off"
+    for row in after_events:
+        assert row["version"] == 2, row
+        assert row["yaw_median"] is not None, row
+        assert (row["prior_yaw_median"] is None) == (row["prior_yaw_n"] == 0), (
+            f"ABSENT and 0.0 are not distinguishable on this row: {row}")
+    persons = arms["after"]["persons"]["counters"]
+    assert persons["yaw_n"] > 0, (
+        f"the yaw distribution is empty on a recording of a face: {persons}")
+    bands = {k: v for k, v in persons.items() if k.startswith("yaw_")
+             and k != "yaw_n"}
+    assert sum(bands.values()) == persons["yaw_n"], (persons["yaw_n"], bands)
+    print(f"### MARKER 227-cone-agent {name} yaw distribution: "
+          f"n={persons['yaw_n']} {bands}")
+
+
+# =====================================================================
+# TASK 229: THE REPLAY ARM, AND WHAT A REPLAY CAN AND CANNOT SAY
+#
+# BRIEF 229 step 3 asks for "the replay arm on gx10-1 (perception is in the
+# span)". IT CANNOT EXERCISE THE BACKOFF, and saying so is the point of this
+# block rather than something to discover from a green run.
+#
+# `--replay` does not use `HeadFetcher` at all: `tick.py:_replay` builds
+# `HeadIngest(config, fetcher=ReplayFetcher(seq, clock), clock=clock.mono)`,
+# and `ReplayFetcher.fetch` reads a row from the manifest. There is no socket,
+# no `ConnectionRefusedError`, no `TimeoutError`, and therefore no outage and
+# no backoff. An arm here asserting "the backoff held" would be asserting it
+# about a code path the replay never enters -- a green that means nothing.
+#
+# WHAT THE REPLAY IS THE RIGHT INSTRUMENT FOR, and it is not small: 229 adds a
+# FIFTH `FetchResult.kind`, a branch to `CameraHealth.observe`, a branch to
+# `PerceptionTick._count`, a new top-level key on every `tick_summary`, and a
+# new method contract every fetcher must answer. The replay runs the real
+# tick, the real health, the real counters and the real summary row over 370
+# and 682 recorded frames. So the arm is a REGRESSION arm: the recorded
+# sequences still replay clean, their rules still pass, and the new counter is
+# on their summary rows with the values a replay should produce.
+#
+# IT ALREADY CAUGHT ITS DEFECT, BEFORE IT RAN. `head_fetch_snapshot()` asks
+# the fetcher for three methods; `ReplayFetcher` had none of them, so
+# `summary_row()` would have raised `AttributeError` on the first summary of
+# every replay. Found by reading which fetcher `--replay` installs rather than
+# by watching this go red -- recorded here because the next person to add a
+# field to that row will reach for the live fetcher and forget this one.
+#
+# WHAT MAKES THIS FAIL: the sequence not replaying clean (the sibling arm's
+# own conditions), the `head_fetch` block missing or mis-keyed on the summary
+# row, or its values disagreeing with what a replay must produce -- `skipped`
+# 0 and no outage, because a replay declines nothing and has nothing to back
+# off from.
+# =====================================================================
+
+
+@pytest.mark.slow
+@pytest.mark.replay
+@pytest.mark.parametrize("name,frames", sorted(SEQUENCES.items()))
+def test_the_recorded_sequences_carry_the_head_fetch_counter(
+        tmp_path, name, frames):
+    """TASK 229's regression arm: the recordings still replay clean with the
+    fifth fetch kind and the new counter, and the counter is on their rows."""
+    seq = ARCHIVE / name
+    if not seq.is_dir():
+        pytest.skip(
+            f"no recording at {seq} -- this gate runs on gx10-1, where the "
+            f"sequences live outside the repo (CLAUDE.md's 5 MB rule).")
+    if shutil.which("uv") is None:                         # pragma: no cover
+        pytest.skip("no uv on PATH to build the overlay with")
+
+    from perception.row_keys import (
+        TICK_HEAD_ATTEMPTS,
+        TICK_HEAD_BACKOFF_S,
+        TICK_HEAD_FAIL_CLASS,
+        TICK_HEAD_FAILURES,
+        TICK_HEAD_FETCH,
+        TICK_HEAD_FETCH_WRITES,
+        TICK_HEAD_OUTAGE_S,
+        TICK_HEAD_OUTAGE_SINCE,
+        TICK_HEAD_SKIPPED,
+    )
+
+    watched = [seq / "manifest.jsonl", seq / "meta.json"]
+    before = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in watched}
+    listing_before = sorted(p.name for p in seq.iterdir())
+
+    report = tmp_path / f"{name}-229.json"
+    derived = tmp_path / f"{name}-229-derived"
+    cmd = (["uv", "run", "--no-sync", *_overlay(), "perception-tick",
+            "--replay", str(seq), "--assert-rules", "--report", str(report),
+            "--derived-dir", str(derived)])
+    run = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_S,
+                         cwd=str(UNIT.parents[1]),
+                         env={**os.environ, "PERCEPTION_MINT_CROPS": "0"})
+
+    assert {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in watched} == before, f"the replay changed {seq}"
+    assert sorted(p.name for p in seq.iterdir()) == listing_before
+
+    verdict = _stderr_verdict(run.stderr, tmp_path / f"{name}-229.stderr.txt")
+    assert run.returncode == 0, (
+        f"`{' '.join(cmd)}` exited {run.returncode}\n" + (verdict or "stderr clean"))
+    assert not verdict, verdict
+
+    #: THE ARTEFACT'S SIZE AND CONTENT BEFORE ITS EXIT CODE.
+    assert report.is_file(), f"no report at {report}"
+    raw = report.read_bytes()
+    print(f"### MARKER 227-cone-agent replay 229 {name}: report {len(raw)} bytes "
+          f"sha16 {hashlib.sha256(raw).hexdigest()[:16]}")
+    assert len(raw) > 1000, f"report is {len(raw)} bytes"
+    data = json.loads(raw)
+    assert data["ticks"] > 0, data
+
+    failed = {c["name"]: c.get("detail") for c in data["checks"]
+              if c.get("status") == "fail"}
+    assert not failed, failed
+    assert data["room"]["counters"]["entity_writes"] > 0, "the run saw nobody"
+
+    #: THE REPORT'S EMBEDDED `summary` IS A POST-RUN FRESH WINDOW, and that is
+    #: the whole lesson of this arm's first red.
+    #:
+    #: `_replay` calls `tick.run(...)`, whose `finally` writes the last summary
+    #: and then replaces `WindowCounters`; the report's `"summary":
+    #: tick.summary_row()` at `tick.py:2219` is called AFTER that. So every
+    #: window-scoped field on it reads empty -- measured on a 559-tick replay:
+    #: `ticks` 0, `frames_in` 0, `window_s` 0.0, `stages` {}. That has been
+    #: true since the report existed and is not a 229 defect.
+    #:
+    #: THE FIRST CUT OF THIS ARM ASSERTED `attempts > 0` ON THAT ROW. It went
+    #: red in the receipt, correctly: it was asking a row that carries no
+    #: window for a count, the same way asking it for `ticks` would. The row to
+    #: read is the one the replay WROTE.
+    summary = data["summary"]
+    assert TICK_HEAD_FETCH in summary, sorted(summary)
+    block = summary[TICK_HEAD_FETCH]
+    assert set(block) == set(TICK_HEAD_FETCH_WRITES), (
+        f"the writer's keys and the declared set disagree: {sorted(block)}")
+    assert summary["ticks"] == 0, (
+        "this row is expected to be a post-run fresh window; if `ticks` is no "
+        "longer 0 the report's assembly has moved and the three counters "
+        f"below should be read instead of pinned at 0: {summary['ticks']}")
+    for key in (TICK_HEAD_ATTEMPTS, TICK_HEAD_SKIPPED, TICK_HEAD_FAILURES):
+        assert block[key] == 0, (
+            f"{key} on the embedded summary should be 0 for the same reason "
+            f"`ticks` is: {block}")
+
+    #: THE GAUGES ARE NOT WINDOW-SCOPED AND DO SURVIVE, so they are the part of
+    #: this row that carries a fact: a replay has no outage and no backoff.
+    assert block[TICK_HEAD_BACKOFF_S] == 0.0, block
+    assert block[TICK_HEAD_FAIL_CLASS] is None, block
+    assert block[TICK_HEAD_OUTAGE_SINCE] is None, block
+    assert block[TICK_HEAD_OUTAGE_S] is None, block
+
+    #: THE ROWS THE REPLAY ACTUALLY WROTE, which is what a census reads. They
+    #: reach us as `LogLedger.append`'s own INFO lines (`--replay` forces the
+    #: log sink), so the subprocess's stdout IS the ledger here.
+    written = []
+    for line in run.stdout.splitlines():
+        match = re.search(r"ledger\[perception\] writer=\S+ (\{.*\})$", line)
+        if match is None:
+            continue
+        try:
+            row_json = json.loads(match.group(1))
+        except json.JSONDecodeError:                       # pragma: no cover
+            continue
+        if row_json.get("event") == "tick_summary":
+            written.append(row_json)
+    assert written, (
+        "no tick_summary row in the replay's own log output -- either the log "
+        "sink changed or the run wrote no summary, and either way the counter "
+        "below would be read off nothing")
+    print(f"### MARKER 227-cone-agent replay 229 {name}: "
+          f"{len(written)} tick_summary rows written")
+
+    for row_json in written:
+        hf = row_json[TICK_HEAD_FETCH]
+        assert set(hf) == set(TICK_HEAD_FETCH_WRITES), sorted(hf)
+        #: A replay attempts on every tick (it reads the manifest) and declines
+        #: none. `skipped` above zero would mean the live fetcher's backoff had
+        #: somehow reached the replay path.
+        assert hf[TICK_HEAD_ATTEMPTS] > 0, row_json
+        assert hf[TICK_HEAD_SKIPPED] == 0, row_json
+        assert hf[TICK_HEAD_FAIL_CLASS] is None, row_json
+        assert hf[TICK_HEAD_OUTAGE_SINCE] is None, row_json
+        #: WITHIN ONE, NOT EXACT: `tick()` polls first and `_count`s last and
+        #: the summary is written from `_publish` in between, so the tick that
+        #: wrote the row has its fetch counted and its tick not. See
+        #: `row_keys.TICK_HEAD_SKIPPED`.
+        assert abs(hf[TICK_HEAD_ATTEMPTS] + hf[TICK_HEAD_SKIPPED]
+                   - row_json["ticks"]) <= 1, row_json
+        assert 0 <= hf[TICK_HEAD_FAILURES] <= hf[TICK_HEAD_ATTEMPTS], row_json
+        print(f"###   ticks {row_json['ticks']:>5} window_s "
+              f"{row_json['window_s']:>8}  head_fetch {hf}")
+
+    #: AND THE EXACT IDENTITY, ACROSS THE PROCESS: the off-by-one cancels at
+    #: every boundary, so the sums agree. This is the form a census should use
+    #: and the form that would catch a counter drifting rather than slipping.
+    assert (sum(r[TICK_HEAD_FETCH][TICK_HEAD_ATTEMPTS]
+                + r[TICK_HEAD_FETCH][TICK_HEAD_SKIPPED] for r in written)
+            == sum(r["ticks"] for r in written)), written
+
+    #: AND NO CLOSING ROW: a replay has no outage, so `head_fetch_recovered`
+    #: must never appear. This is the arm that would see the recovery record
+    #: leaking out of a path that never had an outage.
+    from perception.row_keys import HEAD_FETCH_RECOVERED
+
+    events = [e for e in data["events"]
+              if e.get("type") == HEAD_FETCH_RECOVERED
+              or e.get("event") == HEAD_FETCH_RECOVERED]
+    assert events == [], f"a replay produced a recovery row: {events}"
+
+    print(f"### MARKER 227-cone-agent replay 229 {name} embedded summary "
+          f"head_fetch (a post-run fresh window): {block}")

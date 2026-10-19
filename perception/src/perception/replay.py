@@ -92,6 +92,13 @@ from .row_keys import (
     ROSTER_LAST_SEEN_AGE_S,
     ROSTER_PERSISTENCE,
     ROSTER_PRESENT_S,
+    TICK_HEAD_ATTEMPTS,
+    TICK_HEAD_BACKOFF_S,
+    TICK_HEAD_FAIL_CLASS,
+    TICK_HEAD_FAILURES,
+    TICK_HEAD_OUTAGE_S,
+    TICK_HEAD_OUTAGE_SINCE,
+    TICK_HEAD_SKIPPED,
 )
 
 log = logging.getLogger(__name__)
@@ -397,6 +404,10 @@ class ReplayFetcher:
         self.exhausted = False
         self.served = 0
         self._last_etag: str | None = None
+        #: TASK 229: the window counters `HeadIngest.head_fetch_snapshot()`
+        #: asks every fetcher for. Reset by `reset_window_counts()`.
+        self._w_attempts = 0
+        self._w_failures = 0
 
     @property
     def connection_mode(self) -> str:
@@ -412,11 +423,60 @@ class ReplayFetcher:
     def last_etag(self) -> str | None:
         return self._last_etag
 
+    # ---- task 229: the head-fetch counter's half of the fetcher contract ---
+    #
+    # `HeadIngest.head_fetch_snapshot()` asks its fetcher for these, and
+    # `tick.py:summary_row` puts the answer on every `tick_summary`. Without
+    # them a replay raises `AttributeError` inside `summary_row()` on its first
+    # summary -- every replay red, the gate included. Found before the replay
+    # arm ran, by reading which fetcher `--replay` installs.
+    #
+    # THE VALUES ARE TRUE AND NOT PLACEHOLDERS, which is why they are
+    # implemented here rather than guarded away in `HeadIngest`: this fetcher
+    # really does attempt on every tick (it reads the manifest), really never
+    # declines one, and really has no backoff, so `attempts == served`,
+    # `skipped == 0` and the four gauges are the no-outage reading. A replay's
+    # `head_fetch` block therefore says what a replay did, and a reader who
+    # finds `skipped` 0 and `backoff_s` 0.0 on a replay row is reading a fact
+    # rather than a hole.
+
+    def window_counts(self) -> dict[str, Any]:
+        """Attempts this window. A PURE READ, matching `HeadFetcher`'s.
+
+        IT WAS A TAKE, AND THIS PATH IS WHERE THAT SHOWED. `summary_row()` has
+        two callers and `run()`'s `finally` reaches the first before
+        `tick.py:2219` builds the report, so a take here published
+        `attempts: 0, skipped: 0` into every replay report over a run that
+        attempted on all 370 or 682 ticks. The reset is
+        `reset_window_counts()`, called from `write_summary()`.
+        """
+        return {TICK_HEAD_ATTEMPTS: self._w_attempts,
+                TICK_HEAD_SKIPPED: 0,
+                TICK_HEAD_FAILURES: self._w_failures}
+
+    def reset_window_counts(self) -> None:
+        self._w_attempts = self._w_failures = 0
+
+    def backoff_snapshot(self) -> dict[str, Any]:
+        """No backoff exists on this path, so the gauges read as no outage."""
+        return {TICK_HEAD_BACKOFF_S: 0.0, TICK_HEAD_FAIL_CLASS: None,
+                TICK_HEAD_OUTAGE_SINCE: None, TICK_HEAD_OUTAGE_S: None}
+
+    def take_recovery(self) -> dict[str, Any] | None:
+        """A replay has no outage to recover from."""
+        return None
+
+    @property
+    def backoff_s(self) -> float:
+        return 0.0
+
     def fetch(self) -> FetchResult:
+        self._w_attempts += 1
         try:
             row = next(self._rows)
         except StopIteration:
             self.exhausted = True
+            self._w_failures += 1
             # One empty tick rather than an exception: the loop's stop check
             # runs before the next tick, and a half-finished tick would put a
             # tick's worth of ageing into the timeline that the recording
