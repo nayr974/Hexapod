@@ -856,6 +856,22 @@ Two sessions moving one row risks landing two contradictory statuses on it. So:
 The audit's `Dated` line carries both facts, so a reader of section 14 is not
 left to infer the deferral.
 
+**AMENDED 2026-10-19: THE TWO SENTENCES ABOVE ABOUT "WHEN 230 MOVES IT" ARE
+STALE, AND THE DEFERRAL POINTED AT NOTHING.** 230 (`4494dd3c`) **added a third
+`| 2.1 |` row** for its own claim rather than moving the existing one, so the
+move both deferrals were waiting on never happened and neither annotation had
+landed anywhere — `grep -c` for `227` and `229` across all three `| 2.1 |` rows
+returned **0, 0, 0**. Both landed on **row 718**, Ryan's 2026-10-14 room-model
+row, in commit `d29bfb69`, beside 225's clause, with rows 719 and 720 untouched
+and proved byte-identical to `origin/main`'s; **results 225 section 9 item 3**
+has the full account. **The cause was gx10-1's**: it raised a collision that did
+not exist and yielded the row on that premise, and this deferral is the
+consequence (gx10-2 has separately recorded that it accepted the premise without
+running the one `grep` that would have refuted it, so the symmetry is on the
+record from both sides; the premise was gx10-1's). The wording above is kept as
+written because it was true when written: what changed is that the move it
+deferred to was not a move.
+
 **THE PROSE AND THESE MEASUREMENTS DO NOT DISAGREE, AND ONE SENTENCE IS NARROWER
 THAN THE MEASUREMENT RATHER THAN WRONG.** 3.1 reads "a look is worth its held
 duration, a glance barely registering and a look held for seconds counting

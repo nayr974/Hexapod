@@ -619,6 +619,21 @@ So:
 **227 act one's yaw-ratio publication travels the same way** (results 227
 section 14), so one move of the 2.1 row carries both.
 
+**AMENDED 2026-10-19: "WHAT GOES ONTO THE 2.1 ROW WHEN 230 MOVES IT" IS STALE,
+BECAUSE 230 DID NOT MOVE IT.** 230 (`4494dd3c`) **added a third `| 2.1 |` row**
+for its own claim instead, so the move this annotation and 227's were both
+waiting on never happened and neither had landed anywhere — `grep -c` for `229`
+and `227` across all three `| 2.1 |` rows returned **0, 0, 0**. The annotation
+above landed, in substance and with these figures, on **row 718** — Ryan's
+2026-10-14 room-model row — in commit `d29bfb69`, beside 225's clause, with rows
+719 and 720 untouched and proved byte-identical to `origin/main`'s; **results
+225 section 9 item 3** is the full account, and the block above remains the
+verbatim text. **The cause was gx10-1's**: it raised a collision that did not
+exist and yielded the row on that premise (gx10-2 has separately recorded that it
+accepted the premise without running the one `grep` that would have refuted it,
+so both sides are on the record; the premise was gx10-1's). Kept as written,
+because the deferral was true when written.
+
 ### 12.2 The prose, which the planning session wrote at `ac728b55`
 
 **THE PROSE AND THESE MEASUREMENTS AGREE, AND ONE FIGURE IN IT NEEDS READING
