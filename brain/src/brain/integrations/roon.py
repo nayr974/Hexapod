@@ -415,6 +415,121 @@ def resolve_zone(name: str, zones: Sequence[str]) -> tuple[str | None, str]:
                   + ", ".join(sorted(hits)) + " -- say which")
 
 
+#: TASK 222. The `websocket-client` releases this wrapper is known correct for,
+#: and the upstream lines it stands in front of, DATED -- so it does not become
+#: the next `v0.49` comment, which is the thing it exists to repair.
+#:
+#: Measured 2026-10-19 on gx10-2: `roonapi` 0.1.6, `websocket-client` 1.9.2.
+#: `roonapi/roonapisocket.py:122-127`:
+#:
+#:     def on_message(self, w_socket, message=None):
+#:         if not message:
+#:             message = w_socket   # compatability fix ... websocket-client v0.49
+#:         try:
+#:             message = message.decode("utf-8")
+#:
+#: That shim is for websocket-client 0.49, which called `on_message(message)`
+#: with ONE argument. 1.9.2 always passes two: `_app.py:498` is
+#: `self._callback(self.on_message, data)` and `_callback` (`:682-685`) calls
+#: `callback(self, *args)`. So `message` is never None here -- but it IS falsy
+#: for an empty frame, the shim substitutes the `WebSocketApp`, and
+#: `.decode` raises `AttributeError: 'WebSocketApp' object has no attribute
+#: 'decode'`. websocket-client catches it (`_app.py:687`), calls `on_error`,
+#: the socket is torn down, the client reconnects, and the next keepalive does
+#: it again: 3,120 exceptions and 3,187 `Socket connection lost` in 140
+#: minutes (gx10-1, 2026-10-18 00:09-02:28Z).
+#:
+#: WHY ONLY EMPTY FRAMES DIE, which the version range turns on: at `:496-497`
+#: a TEXT frame is already `str` by the time it reaches the callback, and
+#: `str` has no `.decode` either -- so if Roon sent text, EVERY frame would
+#: raise. gx10-1 measured 6,240 of 6,240 failures on the `'WebSocketApp'`
+#: branch and 0 on the `'str'` branch, which says Roon sends BINARY frames:
+#: `bytes` keep `.decode`, so a real payload works and only `b""` does not.
+ROON_WS_CLIENT_MEASURED = "1.9.2"
+ROON_API_MEASURED = "0.1.6"
+#: Boot-wide and on the CLASS, never on an instance: the instance is replaced
+#: on every reconnect (see `install_keepalive_fix`), so a per-instance counter
+#: would reset at exactly the event worth counting.
+EMPTY_FRAMES_DROPPED = "roon.empty_frames_dropped"
+
+
+def keepalive_safe_socket_class(base: type) -> type:
+    """`base` with the empty-frame substitution removed. One override.
+
+    A falsy payload is DROPPED, never substituted: an empty frame carries no
+    Roon message, so there is nothing to parse and nothing to report. A real
+    payload goes to the library untouched -- this wrapper does not re-implement
+    the decode, the parse or the dispatch, because the only line that is wrong
+    is the substitution.
+    """
+
+    class KeepaliveSafeRoonSocket(base):  # type: ignore[valid-type,misc]
+        """`roonapi`'s socket, minus the 0.49 shim. Task 222."""
+
+        #: Class-level for the reason above; read off `/health` by name.
+        empty_frames_dropped = 0
+
+        def on_message(self, w_socket: Any, message: Any = None) -> Any:
+            if not message:
+                #: THE CLASS BY NAME, NOT `type(self)`: `type(self)` writes the
+                #: attribute onto whatever subclass the instance really is, so
+                #: a subclass would silently start its own count at zero and
+                #: this one would read 0 for ever. Found by driving the counter
+                #: through a subclass rather than by reading the line.
+                KeepaliveSafeRoonSocket.empty_frames_dropped += 1
+                return None
+            return super().on_message(w_socket, message)
+
+    return KeepaliveSafeRoonSocket
+
+
+def install_keepalive_fix(roonapi_mod: Any = None) -> type | None:
+    """Make every FUTURE socket a keepalive-safe one. Idempotent; never raises.
+
+    **THE SEAM IS THE MODULE ATTRIBUTE, AND THE REASON IS THE RECONNECT.**
+    `RoonApi` takes no socket class and no socket instance: `roonapi.py:842`
+    hardcodes `self._roonsocket = RoonApiWebSocket(ws_address)` inside
+    `_server_setup`. So the obvious fix -- wrap the callback on the live object
+    after `connect()`, at `api._roonsocket._socket.on_message` -- is reachable
+    (`WebSocketApp` stores it as a plain attribute at `_app.py:149` and reads it
+    at dispatch, `:498`) AND WRONG: `_socket_watcher` (`roonapi.py:1003-1013`)
+    calls `_server_setup` AGAIN on a lost connection, which builds a new
+    `RoonApiWebSocket` and a new `WebSocketApp`, so an instance-level wrapper is
+    gone at the first reconnect -- the very event this brief is about. It would
+    have tested green and evaporated in the field.
+
+    `roonapi/roonapi.py:15` does `from .roonapisocket import RoonApiWebSocket`,
+    binding the name in that module, and `_server_setup` resolves it at CALL
+    time. Rebinding it to the subclass therefore covers the first connection and
+    every reconnection after it.
+
+    Returns the installed class, or None when the library is absent or its shape
+    has changed. Never raises: a music link is not worth a brain that will not
+    start.
+    """
+    try:
+        if roonapi_mod is None:
+            from roonapi import roonapi as roonapi_mod  # type: ignore[no-redef]
+        base = getattr(roonapi_mod, "RoonApiWebSocket", None)
+        if not isinstance(base, type):
+            log.warning("roon: no RoonApiWebSocket to wrap; keepalive fix NOT "
+                        "installed (roonapi's shape has changed)")
+            return None
+        #: Idempotent, and by a MARKER rather than by the class's name: a second
+        #: install would otherwise subclass our own subclass on every connect
+        #: and grow a chain one deep per call.
+        if getattr(base, "_hexapod_keepalive_safe", False):
+            return base
+        wrapped = keepalive_safe_socket_class(base)
+        wrapped._hexapod_keepalive_safe = True  # type: ignore[attr-defined]
+        roonapi_mod.RoonApiWebSocket = wrapped
+        return wrapped
+    except Exception as exc:  # noqa: BLE001 - never costs the brain its start
+        log.warning("roon: the keepalive fix could not be installed: %s: %s",
+                    type(exc).__name__, exc)
+        return None
+
+
 class RoonAdapter:
     """THE ONE SEAM over `roonapi`, so every test fakes this and not a library.
 
@@ -437,10 +552,18 @@ class RoonAdapter:
         self._search_gen: dict[str, int] = {}
 
     def connect(self) -> Any:
-        """The live client, built once. Raises if the library is absent."""
+        """The live client, built once. Raises if the library is absent.
+
+        TASK 222: the keepalive fix is installed BEFORE `RoonApi` is
+        constructed, because `RoonApi.__init__` reaches `_server_setup` and
+        builds the first socket on the way through -- installing after would
+        leave the first connection on the unpatched class until its first
+        reconnect, which is a fix that works only once it has already failed.
+        """
         if self._api is None:
             from roonapi import RoonApi
 
+            install_keepalive_fix()
             self._api = RoonApi(EXTENSION_INFO, self._token, self.host,
                                 self.port, blocking_init=True)
         return self._api
