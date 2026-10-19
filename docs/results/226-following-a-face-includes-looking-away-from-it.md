@@ -228,6 +228,89 @@ other four are why one did not happen. The cost was one 9.5-minute LIGHT
 receipt, which is the cheap end of this fault -- it is the same shape that cost
 a 58-minute FULL receipt on 2026-10-16.
 
+## 4.2 Step 4: the publish and the read (gx10-1's section)
+
+*Measured here*, gx10-1, 2026-10-19. The code is gx10-2's; the publish and this
+read are gx10-1's.
+
+**THE PUBLISH.** Live HEAD `f167c8af`, tree `faae68bb`, ordered restart at
+19:44:51Z — brain, then **the store socket ANSWERING after 1.157 s on probe 2**,
+then perception. Quiet gate OPEN on five clauses, re-read in the same call and
+chained on a variable. Brain child **2298833** with **3 fds** on the store,
+`brain_started` carrying **`commit=f167c8af`**, perception's new child
+`tick_started` at **+2.9 s**, all four `.pth` shas unchanged, `porcelain 0`.
+**`BRAIN_SOCIAL_MOMENT=1` read from the NEW child's environ**, not carried
+forward from the earlier read, because it is one restart away from being a
+different answer.
+
+**THE READING, AND IT IS INSIDE THE BAND.** 20 samples over 570 s, `policy`
+sampled **inside** the window:
+
+| | |
+|---|---|
+| samples that READ | **20 of 20** (0 failed) |
+| samples in `Follow` | **13 of 20** → **390 s of sampled dwell** |
+| `asides` | **+17** |
+| `asides_no_band` / `band_error` / `deferred` / `unwired` | **+0 / +0 / +0 / +0** |
+| `passed` / `dropped` | +1,244 / +194 |
+| **rate** | **2.615 asides per minute of DWELL** against the design band's **1.5–4.0** |
+
+The policy moved `follow → explore` inside the window, so **sampled dwell (390 s)
+is well under wall time (570 s)**; dividing by wall gives 1.79/min and understates
+it by a third. That is why the denominator is dwell and not the clock — the
+rate-over-an-edge-driven-writer rule, which here is a rate over a *state* that
+comes and goes with him.
+
+All four refusal counters reading **+0 while `asides` climbed 17** is the
+cleanest available statement that the band is being consulted and answering.
+
+### 4.2.1 gx10-1's FIRST reading of this was wrong, and gx10-2 caught it
+
+At 19:45:17Z — **26 seconds after the restart** — gx10-1 read
+`asides 0, asides_no_band 75, policy explore` and reported it. The figures were
+right and **the pairing was not**: `DriverCounts.asides*` are **BOOT-WIDE
+cumulative** (its own docstring, `gaze_policy.py:663`) and `policy` is
+instantaneous, so the two describe **different moments**. Verified at the source
+after gx10-2's flag:
+
+* `_aside_step` is reached **only** under `Follow` (`gaze_policy.py:1137-1139`,
+  `return None` otherwise), so the counter **cannot** move under Explore;
+* `glance_aside_period_s` returns `None` outside the HIGH/TRAILING focus bands —
+  its own comment: *"Explore has check-ins, not asides"* — and when
+  `rest_factor <= 0.0`;
+* `boot_policy(enabled)` is `Explore()` when `BRAIN_GAZE_POLICY` is **on** and
+  `Follow(None)` when off, and the live knob is **0**, so the **boot** policy is
+  a Follow.
+
+So the 75 accrued in the first seconds under the boot `Follow(None)` with
+`f=0.0` and nobody in frame, where the band correctly returns None — and it has
+**not moved since**, which the window proves at `+0`. This is the
+`reaching.pair.closed.offered` shape: a cumulative count read beside a point
+state. **An hour of correct Explore refusals and one genuine `Follow` failure
+would land in the same number**, and nothing would separate them.
+
+**gx10-2 named the flaw in its own counters rather than defending them**: five
+were built to make a zero legible and none was given a window, so they answer
+"has this ever happened since boot" — right for `unwired`, wrong for `no_band`.
+The read was rebuilt as **deltas across a bounded window with `policy` sampled
+inside it**, and it prints **how many samples actually read** so a negative
+verdict carries its denominator.
+
+**And gx10-1 did not record the 75 as a fault against 226**, which was the one
+correct instinct in that first pass: 75 on an empty room is a reading, not a
+measurement.
+
+### 4.2.2 Not 226's, flagged before it could be read as 226's
+
+The publishing boot's first minute carries **40 ERROR and 165 WARNING** lines —
+every ERROR `websocket:`, the warnings `roonapi` 81, `roonapi` 41,
+`roonapisocket` 40. The **previous** boot's first minute was **31 / 130**, the
+same shape, so it predates both 226 and the 235 rider; the 12:05Z boot's **0 / 8**
+is the contrast that makes that evidence rather than assertion. It is the Roon
+client's reconnect noise, task 222's subject. Recorded because a step line
+normally prints "0 ERROR in the first minute" and this one **cannot do so
+honestly**.
+
 ## 5. Owed
 
 * **Step 4, the publish read — gx10-1's**, at its next gated brain restart:
