@@ -16,6 +16,35 @@ collected only by test-overlay".
 
 ---
 
+## 0. The finding, ahead of the fix: a green suite that could not have caught this
+
+The ordering bug is the easy half. The half worth carrying is that **the suite
+was green over it and structurally could not have been otherwise.**
+
+Two arms pin the camera wording — `test_context.py:947` and
+`test_perception_room.py:385` — and **both build a FRESH row** with
+`camera_ok=False` (`room_row(camera_ok=False)` at default age; `rig.payload`
+rendered at `rig.wall[0]`). A fresh dark row takes the camera branch under
+flag-first and under age-first alike. So neither arm could distinguish the two
+orderings, and no arm anywhere held the row that does: **stale AND dark
+together**.
+
+This is the project's "a green that means nothing", with a denominator
+attached. The existing suites ran **288 passed / 0 failed** across this change
+(section 5.2), which reads as reassurance and is not: the zero was predicted in
+step 0 *before* the suites were run, from reading the two fixtures. A suite
+cannot refute a defect its fixtures cannot reach, and the tidiest fixture is
+usually the one that cannot reach it — the discriminating row here is the
+untidy one, which is the 2026-09-26 "a fixture is chosen where the OLD reader
+and the NEW one disagree" rule arriving again in a new costume.
+
+**What 230 adds is that fixture.** The ordering change is three lines; the arm
+that would have caught it in 2026-06 is the deliverable. Stated here at the
+front on gx10-1's reading, which put it better than the original draft did:
+this is the more general finding, and it belongs ahead of the fix itself.
+
+---
+
 ## 1. The chain, as gx10-1 measured it (not re-derived here)
 
 Quoted with provenance from gx10-1's 2026-10-19 03:3xZ reading, carried in brief
