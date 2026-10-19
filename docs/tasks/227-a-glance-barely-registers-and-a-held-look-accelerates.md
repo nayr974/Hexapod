@@ -56,6 +56,17 @@ the row today and read by one consumer.
 ## joined at the millisecond twice); the equilibrium `F* = 0.2 / (1 - 0.5^(T/407.07))`
 ## crosses 0.6 at T = 238.1 s and the live median gap between episodes is 46.1 s (27
 ## edges since 21:53:03Z, 2 of 26 gaps over 238 s), so a man in a chair pins F above
+## [AMENDED 2026-10-19 01:37Z: the 46.1 s DOES NOT REPRODUCE as any cut of the same 31
+## episodes (gx10-1's own figure, relayed; its step-3 agent re-measured from
+## `person.attentive_flip.prior_s` on the `id:` rung, 21:53:03Z to 22:43:44Z, the 31
+## holds reproduced exactly): away gaps median 23.47 s (n 31, mean 52.25); episode
+## START-TO-START median 64.64 s, mean 99.05 s (n 30); any-edge median 22.55 s (n 61);
+## the '2 of 26 over 238 s' is the any-edge cut over the first 27 edges, median 16.23.
+## The sound figure is 'one episode per 98 s' (start-to-start mean 99.05). The ramp
+## costing below rests on the wrong cut and is RE-DERIVED by the step-2 arm on the
+## start-to-start cut, the cut named in the test's own text; results 227 carries the
+## four cuts and the correction. The conclusion may survive (FOCUS_LOOK 0.2 is 80
+## percent of the 0.25 release line) and is re-derived, not carried.]
 ## the follow edge indefinitely; a forward simulation of +0.2 per edge reproduces
 ## three spot samples within 0.0007. The suite's 211 tests pin single episodes and
 ## fixed counts and NONE asserts anything about the episode ARRIVAL RATE, which
@@ -133,7 +144,10 @@ wrong expectation of gx10-1's and is corrected in its log.
 control, the pre-cut healthy window, 36 episodes, mean 83.5 s. THE SHORT EPISODES THE
 RAMP DISCOUNTS ARE THE MINORITY. Costed by the even-spacing equilibrium against the
 RELEASE line 0.25: today (+0.2 each) F* 1.000; a ramp with floor 2 s saturating at 10 s
-0.934; floor 5 s saturating at 30 s 0.645; floor 10 s saturating at 60 s 0.436; every
+0.934; floor 5 s saturating at 30 s 0.645; floor 10 s saturating at 60 s 0.436 [these
+four F* were computed at an even spacing taken from the 46.1 s figure above, which
+does not reproduce; superseded by the step-2 arm's recomputation on the
+start-to-start cut, results 227]; every
 shape stays PINNED above 0.25, because `FOCUS_LOOK` 0.2 is 80 percent of the release
 line, so one full look alone lands a hair under release and two within several minutes
 hold it; the break-even gap for release is 945 s against his sparsest plausible ramp's
