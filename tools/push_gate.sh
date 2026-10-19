@@ -297,13 +297,58 @@ assert_no_hold() {
 #: **THE ANNOUNCEMENT THE OPERATOR SENDS, PRINTED FROM WHAT THE GATE ALREADY KNOWS.**
 #: The gate computes the outgoing span in every route; retyping it into a message is
 #: where the figures drift. The operator's job becomes copying one line.
+#: **TASK 233: THE BASE IS THE MERGE-BASE, AND THE LINE SAYS WHICH ONE.**
+#:
+#: This counted `git diff --name-only origin/main..HEAD`, which is a TREE-TO-TREE
+#: diff and therefore counts every path THE OTHER BOX changed on origin that this
+#: branch still holds in its older form. Measured by gx10-1 at 2026-10-19T11:30:11Z
+#: on its own 225/227/229 docs push: the gate announced **12 paths for a true span
+#: of 4**, and eight of the twelve were gx10-2's and the planning session's files.
+#: Staleness was excluded as the cause -- the ref had been fetched 95 s earlier --
+#: so the diff form alone did it.
+#:
+#: THE TRAP IS THAT `A..B` MEANS TWO DIFFERENT THINGS. To `git log` it is a COMMIT
+#: range and already excludes the other side's work, which is why `:606`'s
+#: "outgoing commits" listing was right all along; to `git diff` the same spelling
+#: is the tree pair. One notation, two semantics, and the file used both.
+#:
+#: CLAUDE.md's 2026-10-03 entry had already written the mirror of this for the
+#: INCOMING direction ("an incoming check's base is `merge-base HEAD origin/main`,
+#: never HEAD"); the outgoing direction had never been written down, here or there.
+#: gx10-1 made the same error BY HAND one minute before the push, reading 7 where
+#: its agent read 4.
+#:
+#: And the second half: every caller announced BEFORE its route's own fetch
+#: (`:618`, `:643`, `:667` against the fetches at `:645` and `:668`), so the base
+#: could also be stale. This fetches for itself and SAYS whether it managed to,
+#: rather than printing a figure whose freshness the reader cannot see.
 announce_push() {
-  local route="$1" mode="${2:-}" base n
-  base=$(git rev-parse origin/main 2>/dev/null)
+  local route="$1" mode="${2:-}" base n stamp
+  if git fetch --quiet origin 2>/dev/null; then
+    stamp="fetched $(date -u +%FT%TZ)"
+  else
+    #: Not fatal here -- the route's own fetch is the one that gates the push, and
+    #: an announcement that refused to print would cost the operator the line the
+    #: other box is waiting for. It says so instead, which is the honest shape: a
+    #: reader can tell "as of now" from "as of whenever this ref last moved".
+    stamp="NOT FETCHED, base is as of the last fetch"
+  fi
+  base=$(git merge-base HEAD origin/main 2>/dev/null) || base=""
+  if [ -z "$base" ]; then
+    say "ANNOUNCE  $BOX  $route  SPAN UNREADABLE (no merge-base with origin/main)${mode:+  mode $mode}  tree $(tree_now)  at $(date -u +%FT%TZ)"
+    say "  the span is NOT zero; it could not be computed. Do not read this as a"
+    say "  small push -- re-run after a successful fetch."
+    return 0
+  fi
   n=$(git diff --name-only "$base..HEAD" 2>/dev/null | wc -l | tr -d ' ')
   say "ANNOUNCE  $BOX  $route  ${n} path(s)${mode:+  mode $mode}  tree $(tree_now)  at $(date -u +%FT%TZ)"
+  #: TASK 233 step 3: the base, so a reader can re-derive the count instead of
+  #: taking the next line on faith. The old wording told the reader not to retype
+  #: the span, which is the authority-asserted-in-its-own-output shape -- it is
+  #: only true while the figure is right, and for 12-against-4 it was not.
+  say "  base $(git rev-parse --short "$base")  (merge-base HEAD origin/main; $stamp)"
   say "  send this to the other box before or with the push; it is the gate's own"
-  say "  figures and not a retyped span."
+  say "  figures, and the base above is printed so they can be re-derived."
 }
 
 #: ----------------------------------------------------------------- THE TAKE
@@ -603,6 +648,12 @@ do_prepare() {
   say "RECEIPT-TREE   $(tree_now)"
   say "RECEIPT-HEAD   $(git rev-parse HEAD)"
   say "outgoing commits:"
+  #: TASK 233 READ THIS AND LEFT IT: `A..B` IS A COMMIT RANGE TO `git log` and a
+  #: TREE PAIR to `git diff`. One notation, two semantics. The log form already
+  #: excludes the other box's commits, so this line was right while
+  #: `announce_push`'s identical-looking spelling was wrong by 12 against 4. It is
+  #: NOT changed to a merge-base: it does not need one, and rewriting correct code
+  #: to look like the fix is how the next reader learns the wrong rule.
   git log --oneline "$(git rev-parse origin/main)..HEAD" | sed 's/^/  /'
 }
 
@@ -668,6 +719,13 @@ do_push_docs() {
   git fetch --quiet origin || { say "FETCH FAILED"; exit 2; }
   git pull --rebase --quiet origin main || { say "REBASE FAILED"; exit 3; }
   assert_clean
+  #: TASK 233: SOUND HERE, AND ONLY HERE. `origin/main` is the right base for this
+  #: OUTGOING check solely because the rebase two lines up made HEAD a descendant
+  #: of it, so it equals `merge-base HEAD origin/main` at this point and nowhere
+  #: else in the file. That is the 2026-10-17 family -- a check whose soundness
+  #: depends on where it runs, and whose verdict never says so. Moving this call
+  #: above the rebase, or copying the expression to another route, reintroduces
+  #: exactly the fault 233 fixed in `announce_push`.
   union_verdict "$(git rev-parse origin/main)" HEAD
   out=$?
   say "outgoing verdict $out (must be 0 for a docs-only push with no receipt)"

@@ -1570,3 +1570,91 @@ def test_THE_FIXTURES_CLOCK_IS_THE_GATES_CLOCK_AND_NOT_PYTHONS():
         #: and no more: a wider window would admit the whole 30-day offset.
         assert abs(int(parsed.timestamp()) - (base + delta)) <= 2, (
             delta, parsed, base)
+
+
+# ------------------------------------------- 233: the announced span is OURS
+
+
+def announced(out: str) -> int:
+    """The path count off the ANNOUNCE line, or -1 if it did not print one."""
+    for line in out.splitlines():
+        if line.startswith("ANNOUNCE "):
+            parts = line.split()
+            return int(parts[parts.index("path(s)") - 1])
+    return -1
+
+
+def announced_base(out: str) -> str:
+    for line in out.splitlines():
+        if line.strip().startswith("base "):
+            return line.split()[1]
+    return ""
+
+
+def test_THE_ANNOUNCED_SPAN_EXCLUDES_WHAT_THE_OTHER_BOX_PUSHED(work):
+    """TASK 233, THE LIVE DEFECT. Measured by gx10-1 at 2026-10-19T11:30:11Z: its
+    docs push announced **12 paths for a true span of 4**, eight of them gx10-2's
+    and the planning session's files, because the span was a TREE-TO-TREE diff
+    against origin/main's tip rather than against the merge-base.
+
+    Here: this box changes ONE doc, the other box lands a DIFFERENT doc the
+    pushing branch never touches, and the announcement must still read 1.
+    """
+    commit_docs(work, "mine")
+    land_on_origin(work, code=False)          # origin gains docs/other.md
+    git(work, "fetch", "-q", "origin")
+
+    #: THE DENOMINATOR: the tree-to-tree form, run here so the arm proves the
+    #: fixture really does separate the two readings rather than passing because
+    #: nothing moved. 2 is the defect's answer, 1 is the truth.
+    tip = git(work, "rev-parse", "origin/main")
+    stale = git(work, "diff", "--name-only", f"{tip}..HEAD").split()
+    mb = git(work, "merge-base", "HEAD", "origin/main")
+    true = git(work, "diff", "--name-only", f"{mb}..HEAD").split()
+    assert len(stale) > len(true), (
+        f"the fixture does not reproduce the defect: {stale} vs {true}")
+    assert "docs/other.md" in stale and "docs/other.md" not in true
+
+    got = gate(work, "--push-docs")
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert announced(got.stdout) == len(true) == 1, got.stdout
+    assert announced_base(got.stdout), "the ANNOUNCE line names no base"
+
+
+def test_A_PATH_THIS_BOX_DID_CHANGE_IS_STILL_COUNTED(work):
+    """The other half, so the fix is not 'announce a smaller number'."""
+    commit_docs(work, "mine", name="note.md")
+    commit_docs(work, "also mine", name="second.md")
+    git(work, "fetch", "-q", "origin")
+    got = gate(work, "--push-docs")
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert announced(got.stdout) == 2, got.stdout
+
+
+def test_THE_ANNOUNCE_LINE_NAMES_A_BASE_A_READER_CAN_RE_DERIVE(work):
+    """Step 3. The old line told the reader the figures were 'not a retyped
+    span', which is authority asserted in a tool's own output -- true only while
+    the figure is right, and for 12-against-4 it was not. The base is printed so
+    the claim is checkable instead of asserted."""
+    commit_docs(work, "mine")
+    git(work, "fetch", "-q", "origin")
+    #: TAKEN BEFORE THE GATE RUNS. The route rebases and pushes, so HEAD moves
+    #: and `merge-base HEAD origin/main` afterwards is a DIFFERENT commit than
+    #: the one announced. The first cut of this arm compared against the
+    #: post-push value and failed on correct output -- the stale-reading rule,
+    #: inside a test for a stale-base defect.
+    mb = git(work, "merge-base", "HEAD", "origin/main")
+    got = gate(work, "--push-docs")
+    short = announced_base(got.stdout)
+    assert short, got.stdout
+    assert mb.startswith(short), f"{short} is not the merge-base {mb}"
+    assert "merge-base HEAD origin/main" in got.stdout
+
+
+def test_AN_UNREADABLE_SPAN_IS_NOT_ANNOUNCED_AS_ZERO(work):
+    """A span that could not be computed must not read as a small push. The
+    convincing-zero rule, in the line the other box acts on."""
+    text = SCRIPT.read_text()
+    assert "SPAN UNREADABLE" in text
+    i = text.index("SPAN UNREADABLE")
+    assert "NOT zero" in text[i:i + 400], "the refusal does not say so"
