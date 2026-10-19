@@ -122,7 +122,12 @@ library against this core); `search`'s `AttributeError` never reaches the socket
    row after the restart `ok` with its item count; the first `roon_play` row
    `ok` with the zone named, which is Ryan's to ask for at an hour of his
    choosing (gx10-1 never plays music in his house to prove a tool; it may drive
-   `roon_search` once with a bench query); the socket counts from step 4; results
+   `roon_search` once with a bench query [WITHDRAWN 2026-10-19 06:49Z: this brief named an
+   instrument that does not exist; `ToolRegistry.execute` is in-process and the
+   console exposes no tool route, so the only way to drive it is a second `RoonApi`
+   connection to his live core, which gx10-1 rightly refused; the three-row table
+   is read off the rows of his FIRST ASK after the landing instead, the two pre-221
+   searches its control, and `roon_search` is driven by nobody]); the socket counts from step 4; results
    215's "zero of six offered" line corrected, which gx10-1 writes from the code
    (AMENDED 2026-10-19 01:05Z: the first wording here, '1 of 6 before the pairing', was
    loose; `roon_status` is not one of the six. `build()` at `roon.py:717-775` has

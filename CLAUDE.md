@@ -4465,6 +4465,13 @@ other worker's box; a brief names the box it is for.
   life's wake turn; gx10-2's reverse-apply arm came back green against a test
   written to claim the opposite, the cheap end (one arm, no build); a premise about
   what a predicate admits is checked in one `sqlite3` line before it is written;
+  TEN by 2026-10-19 06:5xZ, the FIRST SHAPE again: brief 221 step 5 and the 227
+  landing ruling told gx10-1 to drive `roon_search` once as a bench, and no route
+  exists (`ToolRegistry.execute` is in-process, the console exposes no tool route;
+  the only way is a second client on Ryan's live core, which gx10-1 refused at 06:30
+  with the link reconnecting 124 times a minute until 90 minutes before); the read
+  moves to his first ask, and a brief that names a bench call names the ROUTE the
+  call takes;
   NINE by 2026-10-19 02:2xZ in a FIFTH SHAPE, A FIGURE WITHOUT ITS WINDOW: brief
   224 step 6's census ('166 of 195 explore rows, mean age 154.5 s, max 336.9 s')
   was measured across the boot-race window the brief's OWN premise-correction
