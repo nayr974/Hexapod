@@ -3552,6 +3552,15 @@ other worker's box; a brief names the box it is for.
   (`loom.py:237`), opaque; the rule 'count by prefix, never list' is stated by
   population, and a whole key list is never dumped because the convenience is
   what widens it (gx10-1's slip, two arm keys printed, nothing of his leaked).
+  THE SECOND INSTANCE BY A DIFFERENT ROUTE, 2026-10-19 (gx10-1, self-reported, 223's
+  step-0 census): an instrument WRITTEN TO HONOUR THE RULE grouped `state` keys by
+  their first TWO dot-segments, `curiosity.<slug>` IS two segments, so the grouping
+  collapsed nothing and printed ~250 curiosity keys carrying his subjects into the
+  session transcript (stdout only; nothing written, nothing copied). A grouping
+  function ASSERTS THAT IT REDUCED ITS INPUT (groups strictly fewer than rows, and
+  no group of size one over a text-bearing family) before anything is printed;
+  retaken by first segment only (416 rows, 19 segments, `curiosity.*` 312 in six
+  sub-families, no leaf printed).
 - TWO RECEIPT MODES FROM 2026-10-15 (Ryan, RYAN-DECISIONS 76: "sure let's adopt
   76"; brief 193 lands them): the receipt classifies the span it certifies and
   runs LIGHT (`make lint` and one `make test`, no engine stop, about twelve
