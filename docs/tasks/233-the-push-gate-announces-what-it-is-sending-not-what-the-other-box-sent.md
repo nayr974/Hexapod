@@ -66,3 +66,5 @@ case right after it. No personality.md row moves (section 14's rule, not a
 system).
 
 LANDED AND DONE 2026-10-19 11:52Z (gx10-2): on origin at b66a14c8 with results 233; gates233 LIGHT green on tree b460086d (11:40:04Z to 11:49:33Z, 2 gates 0, 9,549 passed plus 14 skipped, 4 new arms); no rebase. The ANNOUNCE line now names its base and fetch stamp (`base 98b4b33e (merge-base HEAD origin/main; fetched 11:49:56Z)`), and its own push's agreement with the old form is NOT evidence (nothing of the other box's had landed); the arms are, the reverse-apply first. Two expressions read and deliberately left: the `git log` outgoing-commits range (always correct: `A..B` is a COMMIT range to `git log` and a TREE PAIR to `git diff`, two meanings one line apart) and `union_verdict`'s base on the docs route (sound only because the rebase above it makes HEAD a descendant; annotated, not copied).
+
+LIVE 2026-10-19 13:51Z on gx10-1 with 232 (the 12:05:34Z restart) and demonstrated on its pushes: the pre-233 copy announced 12 for 4 and 11 for 2; origin's copy 1 for 1 with its base and fetch stamp.
