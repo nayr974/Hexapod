@@ -998,14 +998,46 @@ class RoomStage:
         signature = self._signature_of(payload)
         due = (self.last_written_at is None
                or (mono - self.last_written_at) >= self.heartbeat_s)
+        # TASK 237: THE EVENT DRAIN IS UNCONDITIONAL, AND IT WAS NOT.
+        #
+        # THE DEFECT, MEASURED. This loop sat BELOW the `return` four lines
+        # down, so a tick's events reached the ledger only when the room
+        # stage had also decided to write `state.room_now` -- a signature
+        # change or the 5 s heartbeat. `PersonsStage.update_stage` REPLACES
+        # `last_events` on every tick, so an event emitted on a skipped tick
+        # was not deferred, it was DESTROYED.
+        #
+        # `_signature_of` is deliberately narrow -- "the signature is over
+        # what a consumer DECIDES on: blindness, occupancy, who, the
+        # tri-state, the events, the lighting class" -- and `payload["events"]`
+        # is `_events()`, which filters to `ROOM_EVENT_TYPES`. Every event
+        # that is an INSTRUMENT rather than a room event is therefore invisible
+        # to the signature that decides whether its own row is written.
+        #
+        # A 140-tick fixture run with one dwelling person measured
+        # `person.bank_append` EMITTED 2, LEDGERED 0 -- against `state_writes`
+        # 9 and `state_skipped` 131. The three room-shaped events of the same
+        # run (`person.enter`, `person.key_migrated`, `person.minted`) each
+        # got through 1 of 1, because each happens on a tick that moves
+        # occupancy or `who` and so writes anyway. That is exactly the trap
+        # brief 237 warns about: a key nothing writes reads identically to a
+        # key with a writer that never fires, and this one had a writer that
+        # fired and a delivery path that threw it away.
+        #
+        # THE EVENTS ARE EDGES, so draining them always writes exactly the
+        # edges and changes no rate: nothing here is emitted per tick.
+        # `person.attentive_flip` is the busiest and is about 100 an hour of
+        # presence. The five existing event types do get MORE rows after this
+        # -- the ones that were being dropped -- which is the defect being
+        # repaired and not a new cost.
+        for event in self.persons.last_events:
+            self._ledger_event(event)
         if signature == self._signature and not due:
             self.counters.state_skipped += 1
             self.last_payload = payload
             return
         if signature == self._signature:
             self.counters.heartbeats += 1
-        for event in self.persons.last_events:
-            self._ledger_event(event)
         self.last_payload = payload
         self._signature = signature
         self.last_written_at = mono

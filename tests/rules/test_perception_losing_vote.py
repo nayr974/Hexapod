@@ -640,6 +640,14 @@ class Rig:
         self.room = RoomStage(self.persons, faces=self.faces, store=sink,
                               wall=lambda: self.wall[0], wakes=_Wakes())
         self.events: list = []
+        #: WHAT WAS EMITTED, counted per tick BEFORE `room()` runs. It has to
+        #: be taken here: `update_stage` replaces `last_events` every tick, so
+        #: after the fact there is nothing left to compare the ledger against
+        #: -- which is exactly why the drop this file's section 7 asserts
+        #: against went unnoticed.
+        from collections import Counter
+
+        self.emitted: Counter = Counter()
         self.image = np.zeros((1080, 1920, 3), np.uint8)
 
     def tick(self, vector) -> None:
@@ -652,6 +660,7 @@ class Rig:
         self.persons.assign_stage(None)
         self.persons.update_stage(None)
         self.events.extend(self.persons.last_events)
+        self.emitted.update(e.type for e in self.persons.last_events)
         self.room(slot)
         self.mono[0] += self.step
         self.wall[0] += self.step
@@ -995,3 +1004,47 @@ def test_the_rung_helper_publishes_a_prefix_and_never_a_key():
         assert key_prefix(key) is not None
         assert key[len(key_prefix(key)):] not in (key_prefix(key),)
         assert len(key_prefix(key)) < len(key), "a prefix, never the key"
+
+
+# =====================================================================
+# 7. EVERY EMITTED ROW REACHES THE LEDGER -- the defect this task found
+# =====================================================================
+
+
+def test_every_emitted_event_reaches_the_ledger_on_a_skipped_write_tick(store):
+    """THE DEFECT FOUND BY MEASURING THE DELIVERY AND NOT BY READING IT.
+
+    `RoomStage._maybe_write` drained `persons.last_events` into the ledger
+    BELOW its own early `return`, so a tick's events were written only when the
+    room stage had also decided to write `state.room_now` -- a signature change
+    or the 5 s heartbeat. `PersonsStage.update_stage` REPLACES `last_events`
+    every tick, so an event emitted on a skipped tick was not deferred, it was
+    destroyed.
+
+    `_signature_of` is narrow by design and `payload["events"]` filters to
+    `ROOM_EVENT_TYPES`, so an event that is an INSTRUMENT is invisible to the
+    signature that decides whether its own row gets written. Measured on this
+    fixture before the repair: `person.bank_append` EMITTED 2, LEDGERED 0,
+    against `state_writes` 9 and `state_skipped` 131.
+
+    THE ASSERTION IS EMITTED == LEDGERED PER EVENT TYPE, with `state_skipped`
+    asserted LARGE first -- on a run where every tick wrote, this arm cannot
+    fail and would be green-first.
+    """
+    gallery, _base, sink, _pid = _writer_built_gallery(store)
+    rig = _bank_run(sink, gallery, ticks=140)
+    emitted = rig.emitted
+    assert rig.room.counters.state_skipped > 50, (
+        f"only {rig.room.counters.state_skipped} ticks skipped the state "
+        "write; on a run that writes every tick this arm cannot fail")
+    assert emitted.get(pk.PERSON_BANK_APPEND, 0) > 0, "nothing was emitted"
+
+    from collections import Counter
+
+    ledgered = Counter(r["json"].get("event")
+                       for r in sink.store.query("ledger"))
+    for name, n in sorted(emitted.items()):
+        assert ledgered.get(name, 0) == n, (
+            f"{name}: emitted {n}, ledgered {ledgered.get(name, 0)} -- "
+            "an event emitted on a skipped write tick is destroyed, not "
+            "deferred")
