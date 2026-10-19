@@ -4473,6 +4473,15 @@ other worker's box; a brief names the box it is for.
   life's wake turn; gx10-2's reverse-apply arm came back green against a test
   written to claim the opposite, the cheap end (one arm, no build); a premise about
   what a predicate admits is checked in one `sqlite3` line before it is written;
+  TWELVE by 2026-10-19 09:1xZ, the 214 shape again (the missing thing the MECHANISM)
+  plus a count wrong by twelve to one: brief 232 step 1 told the worker to read 'the
+  faculty's own declaration' of a model call, and `Faculty` has no such field (`tier`
+  names which engine, not whether; all 23 legs carry one); and its premise that
+  `becoming` is 'the one leg that needs a model call' is false, 12 of 23 run bodies
+  call the gateway (gx10-2's step 0, two censuses with denominators, the one-level
+  one a lower bound). Before a brief says 'the one X', the population is counted
+  by import or by AST with its denominator, and a field the brief tells a worker to
+  read is shown to exist in the dataclass;
   ELEVEN by 2026-10-19 08:1xZ in a SIXTH SHAPE, A SENTENCE ATTRIBUTED TO THE WRONG
   SOURCE: brief 225 sent its reader to 219 step 4(a)'s COMMIT MESSAGE for 'the sink's
   retry cannot help a perception that needs the socket AT START for a read leg' and

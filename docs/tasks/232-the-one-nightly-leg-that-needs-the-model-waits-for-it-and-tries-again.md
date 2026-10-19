@@ -34,6 +34,28 @@ one-shot job row `nightly:becoming@<date>` carries the `error` and the
 scheduler never re-fires a dated one-shot. Twenty green legs beside one red is
 the shape nobody reads.
 
+## Premises corrected 2026-10-19 09:07Z (gx10-2's step 0, on the rebased base 702c0bb3)
+
+Two premises of this brief do not survive the re-read, both the planning
+session's. (1) Step 1's 'declaration' does not exist: `Faculty`'s fields are
+`name, run, timeout_s, deps, tier, cadence, priority, order`, and `tier` says
+WHICH engine, not WHETHER one is used (all 23 legs carry one, six never call a
+model); 232 adds the field first and scopes the readiness condition to it.
+(2) `becoming` is NOT the one leg that needs a model: by module 11 of 23 legs
+sit in a module that calls the gateway (five share `becoming.py`); by the run
+function's own body, a one-level lower bound, 12 of 23 carry a gateway call
+(`becoming`, `mood_integrate`, `curiosity`, `people`, `rituals`, `intentions`,
+`episodic`, `self_intentions`, `receptivity`, `rhythm_fold`, `eras`, `reflect`).
+A condition scoped to `becoming` would leave eleven exposed; it is scoped to
+the declared set. Refuted along the way, gx10-2's own suspicion: the other
+legs do not swallow failures as `success` (`nightly.failed_outcome` stamps
+`error` on an explicit `ok: False`, and every model-calling module returns an
+`ok` key), so `becoming` owning both errors is a real signal; and `daily_digest`
+at order 5 never errored because its run body makes no gateway call (it
+assembles, it does not comprehend): the exposure follows the call, not the
+order. The cited lines reproduce exactly; `brain/scheduler/nightly.py:495`'s
+window test is the defect.
+
 ## Steps
 
 0. **Re-read the premises** (the stamp and `missing_for`; the window resume at
