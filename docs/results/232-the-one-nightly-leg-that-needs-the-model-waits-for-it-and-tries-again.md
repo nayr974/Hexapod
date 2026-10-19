@@ -223,3 +223,103 @@ red with `assert 'failed' == 'deferred'`. The module was restored and asserted
   though the frame is still missing a surface.
 * **`exit_code 0` beside `state "failed"`** (section 2) is untouched by 232 and
   is a trap for any future reader keying on it.
+
+---
+
+## 6. The publish on gx10-1 (gx10-1's section; the code is gx10-2's)
+
+*Measured here*, 2026-10-19. 232 was published on gx10-1 as the **ordinary
+publish of gx10-2's code**, not as a restart staged to produce a reading — and
+by arithmetic rather than by intent that keeps **2026-10-17 inside
+`RETRY_MAX_DAYS = 3`** for the 2026-10-20 08:45Z nightly, where waiting a day
+would have been *choosing* the `abandoned` stamp.
+
+**THE SPAN** (the 185 rule: the previous restart's tree to this one, with what
+went live read from `git diff --name-only`, never from a sentence):
+
+* previous boot `8d8be5d3`, tree **`1b76336b`**, 2026-10-19T09:21:35.746Z
+* this boot `2156a901`, tree **`10853be0`**, 2026-10-19T12:05:34.500Z
+* **19 paths, 6 of them code**: `brain/src/brain/scheduler/nightly.py`,
+  `mind/src/mind/becoming.py`, `mind/src/mind/nightly.py`,
+  `tests/rules/test_nightly_retry.py`, `tests/test_push_gate.py`,
+  `tools/push_gate.sh`
+* **passengers named rather than inferred**: 232 (this task) and **233** (the
+  push gate's ANNOUNCE span). Nothing else; the other 13 paths are records.
+
+**THE MODE AND THE RECEIPT.** `tools/receipt_mode.py` classified the span
+**LIGHT** — no perception path, no replay-marked test, no shared test
+infrastructure, nothing collected only by `test-overlay` — so **no engine stop
+and no outage declared**, and `four_gates.sh` would have refused an
+`--engine-outage` under LIGHT anyway. Receipt **gates232pub GREEN**, `sum-of-exits
+0 over 2 gates: lint 0 test 0`, 11:53:16Z → 12:03:51Z, worktree `/dev/shm/hx232pub`
+at tree `10853be0`:
+
+* **9,547 passed / 16 skipped**; replay set **5 passed / 2 skipped**
+* `dirty-lines` 0 before and after; `import-site: 4 of 4 resolved inside
+  /dev/shm/hx232pub`; `MIDGATE PASS own-cgroup=2`, so the bracket zeros are
+  readings and not arithmetic
+* **cross-box reconciliation is exact**: gx10-1 9,547+16 and gx10-2's gates233
+  9,549+14 are both **9,563**. The difference is the skip set, which is why a
+  bare `passed` is never compared across boxes.
+
+**THE GATE AND THE ORDER.** Quiet gate **OPEN on all five clauses**, re-read in
+the same call as the restart and chained on `$?` in a variable, never through a
+pipe. Clause 5 printed his quiet as **29,759.8 s** and did not wait on it
+(courtesy waived by standing word). `tools/restart_ordered.py` exit 0: brain,
+then **the store socket ANSWERED after 1.056 s on probe 2** (connect plus a
+`get`), then perception — never two unit names on one line, because that races
+the brain's `RuntimeDirectory` teardown and cost 12.5 blind minutes on
+2026-10-17.
+
+**THE LIVE TREE SITS AT THE RECEIPTED COMMIT, NOT ORIGIN'S TIP.** Origin had
+moved to `91048251` by the restart, and the incoming span `2156a901..origin/main`
+was **0 code paths** (CLAUDE.md, four briefs, two results files), so the tree was
+fast-forwarded to **`2156a901`** — the commit the receipt certifies. All four
+`.pth` shas unchanged across the merge (`ecf7a632`, `74a52cf0`, `30109e33`,
+`52d413a5`), tree clean at 0 porcelain lines.
+
+**THE DONE LINE READS THE NEW CHILDREN'S OWN FIRST ROWS**, not `systemctl`'s exit:
+
+* brain wrapper 1576894 → **child 1576897**, holding **3 fds** on `hexapod.db`
+  (the wrapper holds 0; a step line names the pid that holds the store)
+* perception wrapper 1576968 → **child 1576979**
+* `brain_started` id 2202143 at 12:05:34.500Z, **`commit=2156a901`**, matching the
+  tree the units run from
+* **perception's new-child `tick_started` at 12:05:37.962Z — 2.98 s** after
+  `systemctl` returned. A perception restart is not done until that row exists:
+  at 03:18Z the gap was **13.9 s** and Ryan spoke 0.9 s into it, and the room
+  block said "the camera is not ok" about a camera serving 30 ms frames. The gap
+  is short here *because the camera is absent*, so there is no decoder warm-up —
+  a shorter gap is not a better restart.
+* first minute: **0 ERROR, 7 WARNING**, every one chased and every one the
+  Pi-is-off shape — 6 `brain.body.gaze_relay` "gaze feed: stale, the document is
+  not being rewritten" and 1 "gaze relay: stale (757 ms against a 400 ms
+  horizon)". Counts and module names only; this log carries transcripts.
+* one `swallowed_exception`, site **`ingest_head.fetch`** — 229's own subject
+  with the Pi off, and 229's backoff is what kept it to one row. Read live in
+  results 229 section 14.
+* `history_reseed` **absent**, with **no swallow row at any `context.*` or
+  `history.*` site** in the window: the fourth of that clause's four states
+  (nothing was unsealed), not a fault. The mic is unmuted (`state.mute` false),
+  so this is recorded as the honest quiet-boot shape rather than inferred.
+* knobs the new child runs with, read from its own environ: `BRAIN_SOCIAL_MOMENT=1`,
+  `SOCIAL_ANSWER=1`, `SOCIAL_SCENE=1`, `SOCIAL_SPEECH=1`, `SOCIAL_INTERPRET=1`,
+  `BRAIN_GAZE_POLICY=0`, `BRAIN_REST_CIRCADIAN=1`, `BRAIN_PRESENCE_CONFIRM=1`,
+  `BRAIN_FIRST_CLAUSE_RELEASE=event`, `BRAIN_FIRST_CLAUSE_MIN_S=2.0`,
+  `BRAIN_CLAUSE_TRIM_HEAD=0`.
+
+**THE WINDOW'S COST: none, and the clause is a measurement rather than an
+assumption.** LIGHT stops no engine, so there was no outage to cost anything, and
+the restart's own mute is bounded by the two stamps above. Re-read at 13:48:12Z,
+1 h 42 m after the publish: **0 turns of his** (`source IN ('voice','web')`) and
+**0 `role='user'` rows of any source** since 12:05:34Z, **0 `person.enter` /
+`reappear` / `leave`** rows, the Pi still answering `000` (curl exit 7, which does
+not distinguish powered-off from an app not listening), both units `active` with
+**NRestarts 0**. The scheduler is firing normally through it (`mind_soma`,
+`mind_drives`, `mind_agenda` ×20 each by 13:45Z; `briefing_summarize` twice, which
+is a model call, so Tier A is serving).
+
+**232 step 5 remains owed** and is the 2026-10-20 08:45Z nightly: whether the
+retry produces the 2026-10-17 digest or stamps it `deferred`/`abandoned` with its
+reason. This session has **not** read whether the 3-day edge is inclusive and is
+not assuming it clears.
