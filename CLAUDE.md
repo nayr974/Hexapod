@@ -3695,6 +3695,20 @@ other worker's box; a brief names the box it is for.
   --list-boots`, not against the gap between a stamp and the next boot: gx10-2
   first read gates221b's death as eighteen hours BEFORE the reboot (a fifth
   unexplained stop) when it died four seconds before the box did.
+- A WRAPPER ON A RECONNECTING CLIENT'S LIVE OBJECT DIES AT THE FIRST RECONNECT, WHICH IS
+  THE EVENT IT WAS BUILT FOR (222, gx10-2, 2026-10-19): `roonapi.py:842` hardcodes the
+  socket's construction and `_socket_watcher` calls `_server_setup` again on every
+  lost connection, building a new `RoonApiWebSocket` and a new `WebSocketApp`, so
+  wrapping `api._roonsocket._socket.on_message` after connect would have passed every
+  test and evaporated in the field on the first night; the repair rebinds the NAME the
+  rebuild resolves at call time (`roonapi.roonapi.RoonApiWebSocket`) before the client
+  is constructed. A fix at a third-party boundary is placed where the library's own
+  RE-CREATION path will find it, and a test of it drives the reconnect. The same
+  landing: `type(self).counter += 1` writes onto whichever subclass the instance is, so
+  the installed class read zero for ever while the drops happened (caught by driving,
+  not reading); and three column-0 `pytest.importorskip` calls on a HARD dependency
+  hid 14 arms from the suite total for a condition that cannot occur
+  (`test_module_level_skips.py` caught it; the declared set stays at three).
 - A BACKOFF COMPUTED AS `2.0 ** streak` OVERFLOWS, AND AN EXCEPTION RAISED INSIDE AN
   `except` WHOSE CONTRACT IS TO SWALLOW ESCAPES PAST EVERY GUARD ABOVE IT (229's near
   miss, gx10-1, 2026-10-19, found by the task's own reverse-apply, which removed the
