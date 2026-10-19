@@ -35,7 +35,7 @@ from what exists and **writes no `mind.interests` row**, pinned by
 `test_THE_OWED_INTERESTS_ENGINE_IS_NAMED_AND_NOT_INVENTED`. The design's own
 home for this block is that engine; this brief is the frame, not the engine.
 
-**Step 0's store census is gx10-1's and is OWED at this writing.** The store
+**Step 0's store census is gx10-1's and arrived after the landing; it is section 7.** The store
 is on its box; the request went at 03:2xZ for counts and lengths only (the
 people record's `summary` length and `facts` count, the latest digest's date
 and its `themes`/`questions` counts, `mind.episodic`'s `lately` length and
@@ -43,7 +43,8 @@ open-thread count, and the open curiosity rows **counted by prefix, never
 listed**, because those keys embed his subjects). The census decides only
 which branch is live on day one — a store with nothing in it renders the
 honest one-liner, and that path is tested either way — so the build did not
-wait on it. The figures land here when they arrive.
+wait on it. **The figures arrived at 04:5xZ and are section 7**, with one row of
+them censused twice because the first pass read the wrong table.
 
 ## 2. Step 1: one owner renders what the robot knows of him
 
@@ -168,3 +169,97 @@ it asserts the unchanged path, and the unchanged path is what the pre tree is.
   the engine.
 * Whether the briefing feels chosen for him is Ryan's to say after a morning
   or two, and goes to RYAN-DECISIONS 91 when he says it.
+
+## 7. Step 0's census, arriving after the landing (gx10-1's read)
+
+Received 2026-10-19 04:5xZ, after 223 landed at `6e261f29`. Counts and
+lengths only; the `curiosity.*` keys were counted by prefix and never listed.
+Recorded here because the census decides which branch is live on his store,
+and the answer changes one sentence of section 2's account.
+
+| surface | reading | reaches the block? |
+|---|---|---|
+| people record | `summary` 100 chars, `facts` 42, `notes` 0 | yes, and it alone offers 43 candidate lines |
+| nightly digest (`mind.becoming`) | row EXISTS, `date` **2026-10-16**, `digest` sub-object present, `themes` 4 · `events` 6 · `people` 1 · `reactions` 4 · `questions` 3 · `intentions` 4 · `day_summary` 887 chars | **no** — see 7.2 |
+| episodic | `lately` 140 chars, `threads` 7 (upper bound; only `open`/`developing` are taken), row `updated_at` 2026-10-17T08:46:45.263Z | yes |
+| curiosity | 312 rows by prefix: model-authored 99, who-is 83, preoccupation 37, loom 36, view 30, reverie 27 | reached only through `live_arms`, and cut first when the block is full |
+
+**So the honest one-liner path is NOT this store's path.** `FRAME_EMPTY_LINE`
+is reachable and tested, and tonight the people record alone overflows the
+14-line block. That makes **the ordering arm the one doing production work**:
+`test_THE_ORDER_IS_THE_PRIORITY_WHEN_THE_BLOCK_IS_FULL` is not a synthetic
+over-full fixture, it is tonight.
+
+### 7.1 The first census read the wrong row, and the wrong row looked like a refutation
+
+gx10-1's first pass censused **`mind.daily_digest`** (fields `date, line,
+quiet, rows`) and reported that four of the five digest fields step 0 names
+do not exist. They exist. `Digest.of` reads `BECOMING_STATE = "mind.becoming"`
+(`digest.py:55,242`) and `from_payload` unwraps the nested `digest`
+sub-object; `themes`, `people`, `questions`, `reactions` and `day_summary`
+are all `Digest` dataclass fields. `mind.daily_digest` is a different row that
+this path never reads.
+
+This is the **census-over-the-wrong-table** shape CLAUDE.md records against
+the eleven `TierUnavailable` rows: a clean absence from the wrong row reads
+exactly like a refutation, and it would have entered this file as "the digest
+surface is inert". Withdrawn by its author on the re-read.
+
+Kept from that pass as findings in their own right, neither about 223:
+`mind.daily_digest` carries only those four fields; and **`mind.briefing`'s
+`sources` and `items` are ints, not lists**, so `json_array_length` returns 0
+on both and reads identically to an empty briefing — a live trap for the next
+reader who counts them.
+
+### 7.2 The digest is rejected tonight, and TWO things are true at once
+
+The row's `date` is 2026-10-16 against the robot's local today 2026-10-18, so
+`digest.py:243` falls through to an empty `Digest` and the surface contributes
+nothing. **The guard is working and there is a defect behind it**, and the
+record says both rather than letting the first explain away the second.
+
+The defect is gx10-1's to carry and is named here because it decides what my
+block shows: the `nightly:becoming@2026-10-17` leg has status `'error'`.
+Twenty of the twenty-one `nightly:*` legs for 10-17 succeeded; `becoming`
+alone failed, inside the 7-second span 21:19:32→21:19:37 on 10-18, which is
+the brain's own boot — the whole nightly ran as a catch-up at boot, not at its
+scheduled 08:45Z. The gateway row in that second reads `tier a is not
+answering: ConnectError`, `total_ms` **1.899**, against an engine container
+started 21:14:57 and still loading weights. `becoming` is the one leg that
+needs a model call, so it was the only leg that *could* fail, and it failed in
+under 2 ms with no retry.
+
+**It is a dated one-shot with status `'error'`, so it will never fire again.**
+The becoming digest for 2026-10-17 is lost, not deferred. That is the
+`last_status success is not can-run` family with its polarity reversed:
+twenty greens masking one error, and the error unrecoverable rather than
+pending.
+
+### 7.3 A gap of my own, of the family 224 fixed
+
+**The provenance cannot tell "there was no digest" from "there was one and it
+was two days old".** Both leave `digest` absent from `surfaces`, so a reader
+of the row sees one blank for two causes — which is exactly the fault 224
+closed in `build_target` by writing `who` unconditionally rather than
+`if who is not None`, and exactly the fault CLAUDE.md records against the
+gaze policy's conditional `who` key. I wrote the correct form on one task and
+the collapsing form on the other in the same window.
+
+Tonight it is load-bearing rather than theoretical: the digest is absent for a
+reason (a stale row behind a failed leg) that the row cannot express, so the
+morning's record will say the briefing had no digest when the truth is that it
+had one and refused it.
+
+Not fixed here: 223 is landed and receipted, and this is a field addition
+rather than a correction to what was certified. Named as the follow-up it is,
+with the shape already decided — the provenance carries the surface's own
+state (`absent` / `stale` with the row's date / `present`), not a membership
+list that collapses them.
+
+**The design question behind it is Ryan's, not mine, and is not assumed here.**
+A two-day-old digest full of content sits one guard away from the block.
+`Digest.of`'s date comparison is right for *integration* (s4.4's re-run guard:
+do not integrate an old digest as today's) and is not obviously right for
+*interest*, where "what he has been talking about lately" survives being two
+days old. Whether the frame should reach back, and how far before "lately"
+becomes false, goes to him rather than into a constant I choose.
