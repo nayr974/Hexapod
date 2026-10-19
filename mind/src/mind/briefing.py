@@ -350,8 +350,164 @@ def items(record: Mapping[str, Any]) -> list[dict[str, Any]]:
 # --------------------------------------------------------------- the prompt
 
 
+#: TASK 223. The bounds on the interest frame, and the reasons they are these.
+#:
+#: `FRAME_LINE_CHARS` is one line's ceiling: a fact or a thread title is a
+#: phrase, and anything longer is a paragraph that has wandered into a list.
+#: `FRAME_MAX_LINES` is the block's, chosen so the frame cannot come to
+#: outweigh the headlines it is meant to select FROM -- the summary's own list
+#: is eighteen feeds deep and a frame longer than it would make the model
+#: write about him instead of about the day.
+FRAME_LINE_CHARS = 160
+FRAME_MAX_LINES = 14
+#: What the block says when the robot has learned nothing yet. HONEST, and
+#: never an invented interest: on day one of a fresh store every surface below
+#: is empty, and a frame that made something up would be indistinguishable in
+#: the prompt from one that knew him.
+FRAME_EMPTY_LINE = "I do not know his interests yet."
+
+
+def _frame_line(prefix: str, text: Any) -> str | None:
+    """One bounded line, or None when there is nothing to say."""
+    body = " ".join(str(text or "").split())
+    if not body:
+        return None
+    return truncate(f"{prefix}{body}", FRAME_LINE_CHARS)
+
+
+def interest_frame(store: StoreLike, *, now: float,
+                   target_date: _date) -> tuple[list[str], dict[str, Any]]:
+    """What the robot has learned of him, as first-person lines for the prompt.
+
+    Returns `(lines, provenance)`. **The LINES carry his subjects and the
+    robot's notes about him and go only into the prompt**, which is rendered
+    on the local engine his own turns go to. The PROVENANCE is counts and
+    names of surfaces -- never text -- and is the only half that may reach a
+    row, a log or a results file (task 223 step 1).
+
+    **EVERY SURFACE IS READ THROUGH ITS OWN READER**, never a second spelling
+    of a key: `people.load`, `digest.Digest.of`, `becoming`'s own
+    `mind.episodic` row, and `residents.live_arms`. A reader that re-spelled
+    one of these would be the invented-shape fault at four seams at once.
+
+    **THE ORDER IS THE PRIORITY WHEN THE BLOCK IS FULL**, most durable first:
+
+    1. what he has said he cares about and how he likes things done (the
+       people record's summary and facts) -- the longest-lived and the most
+       certainly his;
+    2. what the last digest found (themes, and its note about him) -- recent
+       and already distilled;
+    3. what has been going on lately (episodic `lately` and open threads);
+    4. what the robot is wondering about him (open curiosity arms) -- LAST
+       deliberately, because these are the robot's own questions rather than
+       anything he said, and they are the lines a thin store fills up with.
+
+    The curiosity arms are the one surface whose KEYS embed his subjects, so
+    they are read through `live_arms` and their payload fields are used; the
+    keys themselves are never rendered, logged or counted by anything but
+    their prefix.
+
+    Never raises: a briefing without a frame is a briefing; a briefing that
+    does not run is a morning without one.
+    """
+    lines: list[str] = []
+    had: list[str] = []
+
+    def take(surface: str, produced: list[str | None]) -> None:
+        """Append what fits, and record the surface ONLY if something did.
+
+        THE ORDER OF THESE TWO MATTERS AND THE FIRST CUT HAD IT WRONG. It
+        added the surface to `had` as soon as the surface produced any line,
+        before the bound was applied, so a surface whose every line was
+        dropped for want of room still appeared in the row's `surfaces` --
+        provenance claiming content reached the prompt when none of it did.
+        A reader of the row would have seen four surfaces behind a block that
+        carried two. Found by the ordering arm, not by reading the line.
+        """
+        added = 0
+        for line in produced:
+            if not line:
+                continue
+            if len(lines) >= FRAME_MAX_LINES:
+                break
+            lines.append(line)
+            added += 1
+        if added:
+            had.append(surface)
+
+    try:
+        from . import digest as digest_mod
+        from . import people as people_mod
+        from . import residents as residents_mod
+        from .common import read_state
+
+        try:
+            record = (people_mod.load(store).get("people") or {}).get(
+                people_mod.PRIMARY) or {}
+        except Exception:  # noqa: BLE001
+            record = {}
+        take("people", [
+            _frame_line("What I know of him: ", record.get("summary")),
+            *[_frame_line("He has told me: ", f.get("text")
+                          if isinstance(f, Mapping) else f)
+              for f in (record.get("facts") or ())],
+            *[_frame_line("I have noticed: ", n.get("text")
+                          if isinstance(n, Mapping) else n)
+              for n in (record.get("notes") or ())],
+        ])
+
+        try:
+            day = digest_mod.Digest.of(store, None, target_date)
+        except Exception:  # noqa: BLE001
+            day = None
+        if day is not None:
+            notes = [p.get("note") for p in (day.people or ())
+                     if isinstance(p, Mapping)
+                     and str(p.get("name") or "").lower().startswith(
+                         people_mod.PRIMARY)]
+            take("digest", [
+                *[_frame_line("Lately it has been about: ", t)
+                  for t in (day.themes or ())],
+                *[_frame_line("About him last night: ", n) for n in notes],
+            ])
+
+        episodic = read_state(store, "mind.episodic") or {}
+        if isinstance(episodic, Mapping):
+            threads = [t.get("title") for t in (episodic.get("threads") or {}).values()
+                       if isinstance(t, Mapping)
+                       and t.get("status") in ("open", "developing")]
+            take("episodic", [
+                _frame_line("Lately: ", episodic.get("lately")),
+                *[_frame_line("Still going: ", t) for t in threads],
+            ])
+
+        try:
+            arms = residents_mod.live_arms(store, "", float(now))
+        except Exception:  # noqa: BLE001
+            arms = []
+        take("curiosity", [
+            _frame_line("I have been wondering: ",
+                        row.get("question") or row.get("topic"))
+            for _key, row in arms if isinstance(row, Mapping)
+        ])
+    except Exception as exc:  # noqa: BLE001 - a frame never costs the briefing
+        log.warning("briefing: the interest frame could not be built: %s: %s",
+                    type(exc).__name__, exc)
+
+    if not lines:
+        lines = [FRAME_EMPTY_LINE]
+        had = []
+    provenance = {
+        "surfaces": had,
+        "lines": len(lines),
+        "chars": sum(len(line) for line in lines),
+        "known": bool(had),
+    }
+    return lines, provenance
+
+
 def prompt(rows: Sequence[Mapping[str, Any]], target_date: _date,
-           *, persona: str = "") -> list[dict[str, str]]:
+           *, persona: str = "", frame: Sequence[str] = ()) -> list[dict[str, str]]:
     """s21's prompt: 5-7 stories, an opener, then `## Highlights`.
 
     The register is the persona's -- the brief names the persona files as "the
@@ -374,18 +530,39 @@ def prompt(rows: Sequence[Mapping[str, Any]], target_date: _date,
         "carry.\n"
         f"The headlines below are grouped under {len(kinds)} heading(s): "
         + ", ".join(kinds) + ".\n"
-        f"Pick the {STORIES_MIN} to {STORIES_MAX} stories that matter most "
-        "ACROSS those headings, and take AT LEAST ONE from every heading that "
-        "has a headline under it, even when its day is quiet -- a heading with "
-        "nothing worth a paragraph gets a sentence, not silence.\n"
+        #: **TASK 223, RYAN-DECISIONS 91.** His word: "5 stories is a good
+        #: guide, but the robot should be directed to base the choices by
+        #: things it thinks I would like or be interested in based on what
+        #: it's learned of my personality or recent conversations."
+        #:
+        #: THE ONE-PER-HEADING FLOOR IS GONE. It read "take AT LEAST ONE from
+        #: every heading that has a headline under it, even when its day is
+        #: quiet -- a heading with nothing worth a paragraph gets a sentence,
+        #: not silence", which is COVERAGE as the rule. His ruling replaces
+        #: coverage with his interest, and the two cannot both bind: a floor
+        #: that guarantees every heading a story is a floor that spends his
+        #: five on headings he does not care about. The grouping stays, as
+        #: context for the model; only the obligation goes.
+        f"Pick about {STORIES_MIN} stories from across those headings -- "
+        "fewer when the list is thin -- judged by what HE would most want to "
+        "hear, given what you have learned of him below. A heading with "
+        "nothing he would care about is left out; there is no obligation to "
+        "cover every heading.\n"
         "Open with one or two plain sentences saying what the day looks like, "
         f"then a line reading exactly '{HIGHLIGHTS}', then one short paragraph "
         "per story. Say which heading a story came from when it is not "
-        "obvious.\n"
+        "obvious, and when a story is chosen for a reason the headline does "
+        "not show, say in a clause why it is for him.\n"
         "Use only what is in the list. Do not invent a detail, a number or a "
         "name that is not there, and do not pad the list to reach a count: "
         f"fewer than {STORIES_MIN} stories is right when the list is thin."
     )
+    if frame:
+        #: In the SYSTEM position beside the persona: this is standing
+        #: knowledge about the listener, not part of today's headlines, and a
+        #: model handed it in the user turn reads it as something to summarise.
+        system += ("\n\nWhat you have learned of him:\n"
+                   + "\n".join(f"- {line}" for line in frame))
     if persona:
         system += f"\n({persona})"
     blocks = []
@@ -469,7 +646,11 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     rows = items(record)
     age = age_s(record, at)
 
-    status, text, why = _summarise(digest, record, rows, at, window, target_date)
+    #: TASK 223: ONE read of his surfaces per summary, here, so the prompt
+    #: and the row's provenance cannot disagree about what the model saw.
+    frame, frame_provenance = interest_frame(store, now=at, target_date=target_date)
+    status, text, why = _summarise(digest, record, rows, at, window, target_date,
+                                   frame=frame)
 
     payload = {
         "date": day,
@@ -481,6 +662,10 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         "items": len(rows),
         "sources": len(record.get("sources") or ()),
         "why": why,
+        #: TASK 223: PROVENANCE ONLY -- which surfaces had content, how many
+        #: lines, how many characters. The frame's LINES carry his subjects
+        #: and never reach a row, a log or a results file.
+        "frame": dict(frame_provenance),
     }
     if status == "summarised":
         payload["paragraphs"] = 1 + text.count("\n\n")
@@ -489,6 +674,9 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     append_ledger(store, LEDGER_SOURCE, {
         "event": "briefing_summary", "date": day, "status": status,
         "items": len(rows), "age_s": payload["age_s"], "why": why,
+        "frame_lines": frame_provenance["lines"],
+        "frame_chars": frame_provenance["chars"],
+        "frame_surfaces": list(frame_provenance["surfaces"]),
         # s21: "records health `briefing_digest` false" on a model failure.
         HEALTH_KEY: status != "unavailable",
     }, writer=WRITER)
@@ -502,14 +690,21 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         "age_s": payload["age_s"],
         "chars": len(text),
         "why": why,
+        "frame": dict(frame_provenance),
         "gaps": dict(getattr(digest, "gaps", None) or {}),
     }
 
 
 def _summarise(digest: Any, record: Mapping[str, Any], rows: list[dict[str, Any]],
-               at: float, window: float,
-               target_date: _date) -> tuple[str, str, str]:
-    """`(status, text, why)`. The three branches of the table above."""
+               at: float, window: float, target_date: _date,
+               *, frame: Sequence[str] = ()) -> tuple[str, str, str]:
+    """`(status, text, why)`. The three branches of the table above.
+
+    `frame` is task 223's interest block. It is passed in rather than built
+    here so the ONE call that reads his surfaces happens at the caller, beside
+    the row that records its provenance -- a second read here would be a
+    second chance for the two to disagree about what was in the prompt.
+    """
     if not fresh(record, at, fresh_s=window):
         age = age_s(record, at)
         why = (
@@ -519,7 +714,8 @@ def _summarise(digest: Any, record: Mapping[str, Any], rows: list[dict[str, Any]
             else "cache has no fetched_at"
         )
         return "no news", NO_NEWS, why
-    text, why = call_text(digest, prompt(rows, target_date, persona=_persona()))
+    text, why = call_text(digest, prompt(rows, target_date,
+                                        persona=_persona(), frame=frame))
     if not text:
         return "unavailable", SENTINEL, why or "empty reply"
     return "summarised", text, ""
@@ -640,8 +836,12 @@ __all__ = [
     "NOT_CARRIED",
     "NO_NEWS",
     "SENTINEL",
+    "FRAME_EMPTY_LINE",
+    "FRAME_LINE_CHARS",
+    "FRAME_MAX_LINES",
     "STORIES_MAX",
     "STORIES_MIN",
+    "interest_frame",
     "SUMMARY_CHARS",
     "WRITER",
     "age_s",

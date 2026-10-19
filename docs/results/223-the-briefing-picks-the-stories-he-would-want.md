@@ -1,0 +1,170 @@
+# 223: the briefing picks the stories he would want
+
+Box: gx10-2. Brief: `docs/tasks/223-the-briefing-picks-the-stories-he-would-want.md`.
+Serves `docs/architecture/personality.md` section 9 (the briefing) and section
+7.1 (the stable identity tier). Audit row moved: 9.
+
+Ryan, RYAN-DECISIONS 91, verbatim: "5 stories is a good guide, but the robot
+should be directed to base the choices by things it thinks I would like or be
+interested in based on what it's learned of my personality or recent
+conversations."
+
+## 1. Step 0: the premises against the tree
+
+Read 2026-10-19T03:3xZ on origin f77061bc. Every reader named below was opened
+in this hour.
+
+| surface | reader used | where |
+|---|---|---|
+| the people record | `people.load(store)` → `["people"]["ryan"]` | `people.py:204-208`, `PRIMARY = "ryan"` at `:80` |
+| the nightly digest | `digest.Digest.of(store, None, target_date)` | `digest.py`, `BECOMING_STATE = "mind.becoming"` at `:55` |
+| the episodic story | `read_state(store, "mind.episodic")`, threads filtered `open`/`developing` | the shape `becoming.py:740-750`'s `_corpus_story` reads |
+| open curiosity arms | `residents.live_arms(store, prefix, now)` | `residents.py:402`, `CURIOSITY_PREFIX` at `:313` |
+
+**Each is the surface's OWN reader, never a second spelling of a key.** Four
+seams in one function is four chances to invent a shape, and the fixture rule
+cuts both ways: a reader that re-spelled one of these would agree with a
+hand-written test and with nothing the writers produce.
+
+**THE OWED ENGINE IS REAL AND IS NOT INVENTED HERE.** `mind.interests` has no
+writer — the interests integrator is one of the four of eleven with no engine
+(`becoming.py:31-34`; the absent row is results 218's). `becoming.py:1507-1509`
+already reads it defensively (`_strong_interest_words` returns an empty set
+when the row is absent), which is the shape 223 copies: the frame is built
+from what exists and **writes no `mind.interests` row**, pinned by
+`test_THE_OWED_INTERESTS_ENGINE_IS_NAMED_AND_NOT_INVENTED`. The design's own
+home for this block is that engine; this brief is the frame, not the engine.
+
+**Step 0's store census is gx10-1's and is OWED at this writing.** The store
+is on its box; the request went at 03:2xZ for counts and lengths only (the
+people record's `summary` length and `facts` count, the latest digest's date
+and its `themes`/`questions` counts, `mind.episodic`'s `lately` length and
+open-thread count, and the open curiosity rows **counted by prefix, never
+listed**, because those keys embed his subjects). The census decides only
+which branch is live on day one — a store with nothing in it renders the
+honest one-liner, and that path is tested either way — so the build did not
+wait on it. The figures land here when they arrive.
+
+## 2. Step 1: one owner renders what the robot knows of him
+
+`mind/briefing.py`'s `interest_frame(store, *, now, target_date)` returns
+`(lines, provenance)`.
+
+**THE TWO HALVES ARE SEPARATED ON PURPOSE.** The LINES carry his subjects and
+the robot's notes about him, and go only into the prompt, which is rendered on
+the local engine his own turns already go to. The PROVENANCE is counts and
+surface names — never text — and is the only half that reaches a row, a log or
+this file. Asserted, not intended:
+`test_THE_ROW_CARRIES_PROVENANCE_AND_NEVER_THE_FRAMES_TEXT` seeds a sentence
+into the record, proves the fixture by finding it in the lines, and then
+requires it absent from `json.dumps(provenance)`; the end-to-end arm does the
+same against the written `state` row.
+
+### 2.1 The bounds, and why they are these
+
+* `FRAME_LINE_CHARS = 160` — one line is a phrase. A fact or a thread title
+  longer than that is a paragraph that has wandered into a list.
+* `FRAME_MAX_LINES = 14` — the block must not come to outweigh the headlines
+  it selects FROM. The summary's list is eighteen feeds deep; a frame longer
+  than it would make the model write about him instead of about the day.
+
+### 2.2 The order, which is the priority when the block is full
+
+Most durable first: **people record → digest → episodic → curiosity arms.**
+The arms are LAST deliberately — they are the robot's own open questions
+rather than anything he said, and they are what a thin store would otherwise
+fill the block with. Pinned by
+`test_THE_ORDER_IS_THE_PRIORITY_WHEN_THE_BLOCK_IS_FULL`, which over-fills the
+record and requires the arm's line absent.
+
+### 2.3 A defect in my own provenance, found by the ordering arm
+
+The first cut recorded a surface in `provenance["surfaces"]` as soon as that
+surface produced any line, **before** the block's bound was applied. A surface
+whose every line was then dropped for want of room still appeared in the row:
+provenance claiming content reached the prompt when none of it had, and a
+reader of the row would have seen four surfaces behind a block carrying two.
+Found by the ordering arm going red, not by reading the line. `take()` now
+counts what it actually appended and records the surface only if that is
+non-zero.
+
+## 3. Step 2: the prompt chooses for him, and the floor is gone
+
+The selection sentence was "Pick the 5 to 7 stories that matter most ACROSS
+those headings, and take AT LEAST ONE from every heading that has a headline
+under it, even when its day is quiet". It is now "Pick about 5 stories from
+across those headings — fewer when the list is thin — judged by what HE would
+most want to hear, given what you have learned of him below. A heading with
+nothing he would care about is left out; there is no obligation to cover every
+heading."
+
+**COVERAGE AND HIS INTEREST CANNOT BOTH BE THE RULE.** A floor that guarantees
+every heading a story is a floor that spends his five on headings he does not
+care about, which is the opposite of what he asked for. The grouping by
+heading stays as context for the model; only the obligation goes. The range
+phrasing went with it: "5 to 7" reads as a quota to fill, and his word was
+"about five". `STORIES_MIN` is now the guide the sentence quotes and
+`STORIES_MAX` remains the ceiling the anti-padding clause refuses to reach
+for.
+
+The frame goes in the **system** position beside the persona, not the user
+turn: it is standing knowledge about the listener, and a model handed it in
+the user turn reads it as something to summarise. Pinned both ways — the
+frame's text present in `system` and absent from `user`.
+
+`prompt()` is unchanged for any caller that passes no frame
+(`test_THE_FRAME_IS_ABSENT_FROM_THE_PROMPT_WHEN_NOT_PASSED`), and the one read
+of his surfaces happens at `nightly`'s call site beside the row that records
+its provenance — a second read inside `_summarise` would be a second chance
+for the prompt and the row to disagree about what the model saw.
+
+## 4. Step 3: the tests
+
+`tests/rules/test_briefing_interest_frame.py`, 14 arms. **Every fixture is
+built by calling the writer** — `people.new_record` and `people.add_fact`,
+`Digest.to_state`, `residents.arm_curiosity` — never a dict shaped like a row.
+
+Two existing arms were FLIPPED rather than deleted, each with its docstring
+rewritten to say what changed and why: `test_THE_PROMPT_NAMES_THE_KINDS_...`
+pinned "AT LEAST ONE from every heading" since 216 and now pins its ABSENCE,
+and `test_the_prompt_asks_for_five_to_seven_stories_...` now pins "about 5".
+A re-added floor reds the first; a restored range reds the second.
+
+The fail-open path is driven, not assumed: `test_A_BROKEN_SURFACE_COSTS_THE_
+BRIEFING_NOTHING` makes `people.load` raise and requires the honest one-liner,
+because a handler is only worth having if it is seen to catch something.
+
+## 5. Reverse-apply
+
+`bench/223/reverse_apply.py`, the TENTH hand copy. Against `origin/main`:
+
+```
+CONTROL  the briefing arms 223 does not touch   16 passed
+PROBE    pre-223 carries the floor              True
+         pre-223 asks what HE would want        False
+         pre-223 `prompt` accepts a `frame`     False
+sanity   grep -c interest_frame                 post 3 -> pre 0
+the frame's own arms      REPRODUCED   13 failed, 1 passed
+the two arms 223 FLIPPED  REPRODUCED   2 failed
+the controls on the PRE tree          still green  69 passed
+restored bytes-equal True  diff-identical-to-before True
+```
+
+3 checks, 3 reproduced, 0 scoring failures. The probe reads the two claims
+straight off the pre-223 prompt string rather than inferring them from a red
+suite. The one arm that passes on the pre tree is
+`test_THE_FRAME_IS_ABSENT_FROM_THE_PROMPT_WHEN_NOT_PASSED`, which is correct:
+it asserts the unchanged path, and the unchanged path is what the pre tree is.
+
+## 6. What is owed, and to whom
+
+* **gx10-1's step 0 census** (section 1), counts and lengths only.
+* **The publish read is gx10-1's** (step 4): the first `briefing_summarize`
+  row after the restart with the frame's provenance — line count above 0 if
+  its census found content, the honest one-liner otherwise — stories between
+  3 and 7, `status summarised`, and the headings represented against the
+  headings offered so the record shows the floor is gone.
+* **The `interests` engine** stays owed and named; 223 built the frame, not
+  the engine.
+* Whether the briefing feels chosen for him is Ryan's to say after a morning
+  or two, and goes to RYAN-DECISIONS 91 when he says it.

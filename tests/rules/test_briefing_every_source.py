@@ -135,7 +135,16 @@ def test_THE_LAST_SOURCE_IS_PRESENT_WHICH_IS_WHERE_A_LIST_ORDER_CUT_SHOWS():
 
 
 def test_THE_PROMPT_NAMES_THE_KINDS_AND_GROUPS_THE_HEADLINES_UNDER_THEM():
-    """(b) The prompt asks ACROSS kinds, with the one-per-kind floor."""
+    """(b) The prompt asks ACROSS kinds. THE ONE-PER-KIND FLOOR IS GONE (223).
+
+    This arm pinned "AT LEAST ONE from every heading" from 216 until task 223
+    removed it on RYAN-DECISIONS 91: "the robot should be directed to base the
+    choices by things it thinks I would like". Coverage and his interest
+    cannot both be the rule -- a floor that guarantees every heading a story
+    spends his five on headings he does not care about -- so the floor went
+    and the grouping stayed. The arm now pins the ABSENCE as deliberately as
+    it pinned the presence, so a re-added floor goes red.
+    """
     rows = be.items(cache())
     system, user = (m["content"] for m in be.prompt(rows, date(2026, 10, 17)))
 
@@ -143,7 +152,11 @@ def test_THE_PROMPT_NAMES_THE_KINDS_AND_GROUPS_THE_HEADLINES_UNDER_THEM():
     #: and not left to infer it from a flat list.
     for kind in ("hockey", "music", "technology", "local news", "weather"):
         assert kind in system, f"the prompt never names {kind!r}"
-    assert "AT LEAST ONE from every heading" in system
+    assert "AT LEAST ONE from every heading" not in system, (
+        "the one-per-heading floor is back; RYAN-DECISIONS 91 replaced "
+        "coverage with his interest as the selection rule")
+    assert "what HE would most want to hear" in system
+    assert "no obligation to cover every heading" in system
     assert "not a news bulletin" in system
 
     #: AND THE HEADLINES ARE GROUPED UNDER THEM in the user block.

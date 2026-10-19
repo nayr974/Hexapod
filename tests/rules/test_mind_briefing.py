@@ -334,11 +334,18 @@ def test_a_headline_is_truncated_and_a_blank_one_dropped():
 
 
 def test_the_prompt_asks_for_five_to_seven_stories_with_an_opener_and_highlights():
-    """s21: "prompt asks for 5-7 stories, opener + `## Highlights`"."""
+    """s21's shape, with 223's count: "about 5", not "5 to 7".
+
+    RYAN-DECISIONS 91: "5 stories is a good guide". `STORIES_MIN` is now the
+    guide the sentence quotes and `STORIES_MAX` is the ceiling the padding
+    clause still refuses to reach for; the range phrasing went with the
+    coverage floor, because "5 to 7" reads as a quota to fill.
+    """
     messages = briefing_engine.prompt([{"title": "A storm"}, {"title": "A strike"}], DAY)
     system = messages[0]["content"]
     assert messages[0]["role"] == "system" and messages[1]["role"] == "user"
-    assert "5 to 7 stories" in system
+    assert "about 5 stories" in system
+    assert "5 to 7 stories" not in system
     assert briefing_engine.HIGHLIGHTS == "## Highlights" and "'## Highlights'" in system
     assert "opener" in system.lower() or "Open with" in system
     assert "A storm" in messages[1]["content"] and "2026-09-06" in messages[1]["content"]
