@@ -4483,6 +4483,11 @@ other worker's box; a brief names the box it is for.
   life's wake turn; gx10-2's reverse-apply arm came back green against a test
   written to claim the opposite, the cheap end (one arm, no build); a premise about
   what a predicate admits is checked in one `sqlite3` line before it is written;
+  THIRTEEN by 2026-10-19 18:5xZ, the first shape: brief 226 step 1 told the worker the
+  moment passes `robot_speaking` beside `f`, and no `self._robot_speaking` exists on the
+  `Moment`; the value is a keyword threaded from the scene's `conversation.get
+  ('speaking')` into the decision pass and discarded, so a wiring reading it off the
+  moment reads nothing (gx10-2's build; step 2 sources it from the conversation row);
   TWELVE by 2026-10-19 09:1xZ, the 214 shape again (the missing thing the MECHANISM)
   plus a count wrong by twelve to one: brief 232 step 1 told the worker to read 'the
   faculty's own declaration' of a model call, and `Faculty` has no such field (`tier`
