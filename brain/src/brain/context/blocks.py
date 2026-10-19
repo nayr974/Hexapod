@@ -45,6 +45,7 @@ from types import MappingProxyType
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from ..room_sight import ROOM_FRESH_S, Sight, room_sight
 from ..row_keys import ROOM_CAMERA_OK, ROOM_GIST, ROOM_UNKNOWNS
 
 DEFAULT_TZ = "America/Vancouver"
@@ -53,7 +54,12 @@ TAIL_BUDGET_TOKENS = 500
 #: `docs/rules/brain-core.md` section 8, "Room model freshness":
 #: ``ROOM_NOW_FRESH_S`` 360 s, port note "verbatim rule; re-derive 360". The
 #: value is carried until perception exists to re-derive it against.
-ROOM_FRESH_S = 360.0
+#:
+#: TASK 230: the number now lives in `brain/room_sight.py` beside the ordering
+#: that reads it, and reaches this module by the import above -- `blocks.ROOM_FRESH_S`
+#: still resolves, which is what `assembly.py` and four test files use. One owner,
+#: the old spelling kept working; the comment stays here because this is where a
+#: reader of the room block looks for it.
 
 #: Same section, "Soma freshness": the Body line only when `soma` was updated
 #: within 1,500 s -- "never speak a stale `degraded` through a dead soma-tick,
@@ -201,19 +207,32 @@ def as_epoch(value: Any) -> float | None:
     return None
 
 
+def lasting(seconds: float | None) -> str:
+    """A DURATION in `ago`'s buckets, without the "ago": "12 s", "4 min", "3 h".
+
+    Task 230's transition clause says how long the robot was blind, which is a
+    span and not an instant; `ago` would have rendered "after 4 min ago blind".
+    The two share one bucket table on purpose, so a change to the coarseness
+    cannot move only one of them.
+    """
+    if seconds is None:
+        return "an unknown time"
+    seconds = max(0.0, seconds)
+    if seconds < 90:
+        return f"{int(round(seconds))} s"
+    if seconds < 5400:
+        return f"{int(round(seconds / 60))} min"
+    if seconds < 172_800:
+        return f"{int(round(seconds / 3600))} h"
+    return f"{int(round(seconds / 86_400))} days"
+
+
 def ago(seconds: float | None) -> str:
     """"12 s ago", "4 min ago", "3 h ago". Coarse on purpose: a per-turn block
     that changes every second is a per-turn block that is never cached."""
     if seconds is None:
         return "at an unknown time"
-    seconds = max(0.0, seconds)
-    if seconds < 90:
-        return f"{int(round(seconds))} s ago"
-    if seconds < 5400:
-        return f"{int(round(seconds / 60))} min ago"
-    if seconds < 172_800:
-        return f"{int(round(seconds / 3600))} h ago"
-    return f"{int(round(seconds / 86_400))} days ago"
+    return f"{lasting(seconds)} ago"
 
 
 def _text(value: Any) -> str:
@@ -278,13 +297,37 @@ def _cap_lines(lines: Sequence[str], header: str, budget: int | None,
 ROOM_HEADER = "## Room model (live)"
 
 
+def room_sight_of(room: Mapping[str, Any] | None, now: float, *,
+                  fresh_s: float = ROOM_FRESH_S) -> Sight:
+    """What this row lets the block say, parsed with THIS module's `as_epoch`.
+
+    Task 230. `render_room` and its caller both need the verdict -- the block to
+    choose its clause, `assembly.LiveBlockSource` to notice the blind-to-seeing
+    transition -- and two readings of one row could disagree about the instant,
+    since `now` moves between them. One function, called once per block, handed
+    to both.
+
+    `brain/room_sight.py` owns the ORDERING; this owns only the parse, which is
+    `as_epoch` and not `gates._epoch`, so the block keeps reading exactly the
+    stamps it read before 230.
+    """
+    if not isinstance(room, Mapping):
+        return room_sight(has_row=False, age_s=None, camera_ok=False, fresh_s=fresh_s)
+    seen = as_epoch(room.get("ts"))
+    age = None if seen is None else max(0.0, now - seen)
+    return room_sight(has_row=True, age_s=age,
+                      camera_ok=bool(room.get(ROOM_CAMERA_OK, False)),
+                      fresh_s=fresh_s)
+
+
 def render_room(room: Mapping[str, Any] | None, entities: Sequence[Mapping[str, Any]] = (),
                 *, now: float, fresh_s: float = ROOM_FRESH_S,
                 budget: int | None = ROOM_BUDGET_TOKENS,
                 count_tokens: TokenCounter = approx_tokens,
                 max_entities: int = ROOM_MAX_ENTITIES,
                 present_s: float = ROOM_PRESENT_S,
-                provisional: Mapping[str, str] = MappingProxyType({})) -> str:
+                provisional: Mapping[str, str] = MappingProxyType({}),
+                seeing_after_blind_s: float | None = None) -> str:
     """The room the robot believes it is in, or the blind block.
 
     `docs/rules/brain-core.md` section 8, "Room model freshness":
@@ -307,10 +350,19 @@ def render_room(room: Mapping[str, Any] | None, entities: Sequence[Mapping[str, 
     ``entities`` are `entities` rows, which the contract names as the roster's
     home ("the roster the `Room model` block renders comes from `entities`").
 
-    Blind means: no row at all, a payload that is not an object, no usable
-    `ts`, a `ts` older than ``fresh_s``, or ``camera_ok`` false. In every one
-    of those the body is withheld and the block says so, which is information
-    the roster is not.
+    Blind means one of THREE things, and task 230 made the block say which,
+    testing them in this order (`brain/room_sight.py` owns the ordering):
+
+    * **no row at all**, or a payload that is not an object -- nothing has ever
+      been written here.
+    * **nothing is watching** -- a `ts` older than ``fresh_s``, or no usable
+      `ts`. The reader stopped, or has not published yet. This says NOTHING
+      about the camera, and before 230 it was reported as though it did.
+    * **the camera is not ok** -- a FRESH row whose ``camera_ok`` is false,
+      which is a live reader's statement about now.
+
+    In every one of the three the body is withheld and the block says so,
+    which is information the roster is not.
 
     Note the difference from the presence *gate*, which fails open on exactly
     these conditions (contract, "Staleness and the fail-open rule"): the gate
@@ -321,17 +373,37 @@ def render_room(room: Mapping[str, Any] | None, entities: Sequence[Mapping[str, 
         return ROOM_HEADER + "\nBlind: no room model has been written yet."
     seen = as_epoch(room.get("ts"))
     age = None if seen is None else max(0.0, now - seen)
-    if not bool(room.get(ROOM_CAMERA_OK, False)):
+    #: TASK 230, AND THE ORDER IS THE FIX. `room_sight` tests the AGE before the
+    #: FLAG, because a row left behind by a reader that stopped carries whatever
+    #: `camera_ok` that reader last wrote, and the flag is then exactly as stale
+    #: as the row. Reversed -- which is what this function did until 230 -- the
+    #: robot told Ryan his camera was not ok at 03:18:55.645Z while the Pi served
+    #: frames at 30 ms age: perception had been stopped for 2 h 22 m and `room_now`
+    #: had frozen on a tick reading `camera_frozen_s` 183.9.
+    sight = room_sight_of(room, now, fresh_s=fresh_s)
+    if sight.unwatched:
+        return (ROOM_HEADER + "\nBlind: nothing is watching the room right now -- "
+                f"the room model is stale ({ago(age)}, the freshness window is "
+                f"{int(fresh_s)} s), so it says nothing about the camera. "
+                "The roster is withheld.")
+    if sight.blind:
         return (ROOM_HEADER + "\nBlind: the camera is not ok. The roster is "
                 f"withheld (last observation {ago(age)}).")
-    if age is None or age > fresh_s:
-        return (ROOM_HEADER + f"\nBlind: the room model is stale ({ago(age)}, "
-                f"the freshness window is {int(fresh_s)} s). The roster is withheld.")
 
     ordered_all = sorted(entities, key=_entity_sort_key(now))
     head = f"Seen {ago(age)}. " + _room_sentence(
         room, ordered_all, now=now, provisional=provisional)
     lines = [head]
+    #: TASK 230 step 2. The model has the blind sentence in its history and will
+    #: go on repeating it -- at 03:18:55Z the robot told Ryan the camera was dark
+    #: and then said it again across 25 later turns, long after the roster was
+    #: rendering. The block corrects its own earlier sentence ONCE, so Ryan does
+    #: not have to. The caller owns the one-shot (`assembly.LiveBlockSource`);
+    #: this renders what it is handed and never decides when.
+    if seeing_after_blind_s is not None:
+        lines.append(f"(Seeing again, after {lasting(seeing_after_blind_s)} blind; "
+                     "anything said earlier about not being able to see is out "
+                     "of date.)")
     scene = _gist_line(room, now=now)
     if scene:
         lines.append(scene)

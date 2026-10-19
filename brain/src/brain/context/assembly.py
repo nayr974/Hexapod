@@ -69,6 +69,7 @@ from .blocks import (
     GIST_MAX_AGE_S,
     GIST_MAX_CHARS,
     ROOM_BUDGET_TOKENS,
+    ROOM_FRESH_S,
     SELF_BUDGET_TOKENS,
     SELF_LINES,
     TAIL_BUDGET_TOKENS,
@@ -81,6 +82,7 @@ from .blocks import (
     render_room,
     render_self,
     render_tail,
+    room_sight_of,
     scene_line,
 )
 from .history import (
@@ -583,6 +585,15 @@ class LiveBlockSource:
         self.self_budget = self_budget
         self.soma_enabled = soma_enabled
         self.log = logger or _LOG
+        #: TASK 230 step 2's one-shot: the wall clock at which the CURRENT blind
+        #: stretch began, or None when the last block rendered a roster. It lives
+        #: here rather than in `render_room` because the block is a pure function
+        #: of its row by design (`blocks.py`'s own note) and because this object
+        #: is per-process, so the clause fires once per transition and not once
+        #: per reader. It is deliberately NOT persisted: after a brain restart
+        #: there is no conversation history carrying the stale blind sentence, so
+        #: there is nothing to correct and the clause would be noise.
+        self._blind_since: float | None = None
 
     def _state(self, key: str) -> Any:
         try:
@@ -618,9 +629,34 @@ class LiveBlockSource:
             entities = []
         text = render_room(room, entities, now=now,
                            budget=self.room_budget, count_tokens=self.count_tokens,
-                           provisional=self._provisional(now))
+                           provisional=self._provisional(now),
+                           seeing_after_blind_s=self._blind_transition(room, now))
         gist = room.get(ROOM_GIST) if isinstance(room, Mapping) else None
         return text, (gist if isinstance(gist, Mapping) else None)
+
+    def _blind_transition(self, room: Any, now: float) -> float | None:
+        """How long the robot was blind, on the FIRST seeing block after a
+        blind stretch, and None on every other block. Task 230 step 2.
+
+        The one-shot is the assignment to None on the way out: the clause is
+        returned once and the stretch is forgotten, so the NEXT block gets None
+        even though it is also a seeing block. Driven both ways by
+        `test_the_transition_clause_fires_once_and_not_on_the_next_block`.
+
+        A store read that failed open to `room is None` counts as blind, which
+        is the honest reading -- a brain that cannot read the row cannot see --
+        and means a store hiccup mid-conversation is also corrected once when
+        it clears.
+        """
+        if room_sight_of(room, now, fresh_s=ROOM_FRESH_S).blind:
+            if self._blind_since is None:
+                self._blind_since = now
+            return None
+        if self._blind_since is None:
+            return None
+        blind_for = max(0.0, now - self._blind_since)
+        self._blind_since = None
+        return blind_for
 
     def _provisional(self, now: float) -> dict[str, str]:
         """Task 32 Part B.2: entity key -> an unconfirmed name, from one row.

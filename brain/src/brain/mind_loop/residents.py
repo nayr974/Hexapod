@@ -60,6 +60,7 @@ from mind import drives as drive_engine
 from mind import route as route_engine
 
 from ..gateway import AmbientHeld, JsonRequest
+from ..room_sight import ROOM_FRESH_S, room_sight
 from ..row_keys import HIS_TURN_SOURCES, ROOM_CAMERA_OK, ROOM_UNKNOWNS
 
 log = logging.getLogger("brain.mind_loop.residents")
@@ -105,7 +106,10 @@ DRIVES_STATE = "mind.drives"
 PUSH_STATE = "mind.deliver_push"
 
 #: `IV:103-122`: the presence gate's freshness window.
-ROOM_FRESH_S = 360.0
+#: TASK 230: `ROOM_FRESH_S` now comes from `brain/room_sight.py` (imported
+#: above) so the window and the ordering that reads it have one owner. Three
+#: copies of 360.0 existed before 230; `mind_loop/brief.py` still has its own
+#: and is recorded in results 230 rather than changed here.
 
 
 # ------------------------------------------------------------- presence
@@ -132,12 +136,23 @@ def present_now(store: Any, now: float) -> Presence:
     if row is None:
         return Presence(True, "no room row (fail open until Phase 4)")
     ts = epoch(row.get("ts"))
-    if ts is None:
-        return Presence(False, "room row has no ts")
-    age = now - ts
-    if age > ROOM_FRESH_S:
-        return Presence(False, f"room row {age:.0f}s old")
-    if row.get(ROOM_CAMERA_OK) is False:
+    age = None if ts is None else now - ts
+    #: TASK 230: ONE owner for the age-before-flag ordering (`brain/room_sight.py`).
+    #: This reader was already age-first and its VERDICTS are unchanged; what
+    #: changes is that the two blind reasons can no longer be confused when they
+    #: are read back, because the stale one now names the READER that stopped
+    #: rather than only the row that is old. `camera_ok` ABSENT still reads as ok
+    #: here -- the opposite of `blocks.render_room`'s default, a disagreement that
+    #: predates 230 and is left at each caller, since moving either would move a
+    #: live verdict.
+    sight = room_sight(has_row=True, age_s=age,
+                       camera_ok=row.get(ROOM_CAMERA_OK) is not False,
+                       fresh_s=ROOM_FRESH_S)
+    if sight.unwatched:
+        return Presence(False, "no perception publishing (room row has no ts)"
+                        if age is None else
+                        f"no perception publishing (room row {age:.0f}s old)")
+    if sight.blind:
         return Presence(False, "camera dark")
     people = as_int(row.get("people"))
     unknowns = as_int(row.get(ROOM_UNKNOWNS))
