@@ -693,6 +693,13 @@ def test_the_angle_hysteresis_and_the_time_debounce_are_two_knobs():
 
     outside = 0.60
     assert outside > ATTENTION_YAW_MAX + ATTENTION_YAW_HYST
+    #: AND THE SECOND LEG IS ASSERTED ON ITS TIMING, not only on its end
+    #: state. The first cut of this arm ran until the flag dropped and
+    #: asserted False, which pre-227 code also satisfies (it drops on the
+    #: first above-bar window) -- a green-first arm for half of what the
+    #: docstring claims, caught by reverse-applying act two and watching this
+    #: one pass. The drop must take at least the away minimum.
+    leg_started = t
     end = t + ATTENTION_AWAY_MIN_S + 3.0
     while t < end and track.attentive:
         run(mgr, [face(emb=A, yaw=outside)], t)
@@ -700,6 +707,10 @@ def test_the_angle_hysteresis_and_the_time_debounce_are_two_knobs():
     assert track.attentive is False, (
         "a median past the hysteresis bar does end the episode, after the "
         "away minimum -- that is the time knob")
+    assert t - leg_started >= ATTENTION_AWAY_MIN_S, (
+        "the episode ended in "
+        f"{t - leg_started:.3f} s, under ATTENTION_AWAY_MIN_S "
+        f"{ATTENTION_AWAY_MIN_S}: the time knob is not holding")
 
 
 def test_the_decision_window_median_is_published_on_the_track():
