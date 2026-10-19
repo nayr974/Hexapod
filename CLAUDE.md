@@ -4488,7 +4488,12 @@ other worker's box; a brief names the box it is for.
   a three-name list; neither 4(a) commit carries either, the sentence lives in
   results 219 (`:285`, `:873`, which itself says 'stated in the commit itself'), and
   `git grep` on origin finds the phrase only in brief 225, so a reader sent to the
-  commit finds nothing and may conclude the limitation was never recorded; and the
+  commit finds nothing and may conclude the limitation was never recorded [CORRECTED
+  2026-10-19 11:3xZ, gx10-2: the sentence IS in that commit, in its DIFF at
+  `tools/restart_ordered.py:28-33`, not its message; brief 225 said 'commit message'
+  and gx10-1 grepped messages only, so the brief was wrong by one word and the
+  refutation by one grep: a commit is read with its diff before 'nothing' is said of
+  it]; and the
   list it inherited from `RetryingLogLedger`'s docstring was wrong about two of its
   five names (`ObjectsStage` and `LedgerStore` probe at CALL time, `objects.py:972`,
   `persons_store.py:397`) since the docstring was written (gx10-1's 225 agent). A

@@ -485,7 +485,14 @@ dependants can see and retried for the same date: lived capture first, then
 mood carry-over, interests, goals, curiosity, ask-arming, relationships,
 fact promotion, rituals, intentions, the autobiography, concept-tastes,
 receptivity, and motive gains (intended; no step exists yet, audit 3.8). One
-comprehension, many integrations.
+comprehension, many integrations. A leg whose model never answered, whether the
+engine was down or the robot was speaking and the call was held, is not a
+failure of the leg: it is stamped deferred and offered its date again at the
+next window for up to three days, then abandoned with the count, so a bad
+minute at the scheduled hour or a boot into a loading engine costs a night's
+delay and not the day (232, in the tree 2026-10-19, live at gx10-1's next
+restart). A leg that reached a model and did not do its job is an error, and
+stays one.
 
 **7.4 The autobiography.** Day episodes, narrative threads woven into the
 story, eras clustering the threads into named chapters of the robot's life,
